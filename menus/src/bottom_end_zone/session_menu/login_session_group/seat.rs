@@ -22,9 +22,10 @@ use sottomano_system_readings::login_session_presence::logind_session_facts::{
 };
 use sottomano_toml_config::Config;
 
-use super::{LoginRowInput, LoginSessionReadings};
+use super::LoginSessionReadings;
 use crate::group_indicators::node_tree::{
-    IndicatorState, NodeAction, NodePlace, NodeStateMessage, NodeValue, PanelItem, PanelNode,
+    HoverCarded, IndicatorState, NodeAction, NodeCard, NodePlace, NodeStateMessage, NodeValue,
+    PanelItem, PanelNode, PlacedReading,
 };
 
 pub(super) const SEAT_NAME: &str = "Seat";
@@ -77,61 +78,52 @@ pub struct SeatRow {
     pub state: IndicatorState,
 }
 
-impl SeatRow {
-    pub fn name(&self) -> NodeName {
-        NodeName::fixed(SEAT_NAME)
-    }
-
-    pub fn sections(&self, readings: &LoginSessionReadings) -> Vec<Section> {
-        readings.identity.sections_described_by(seat_sections)
-    }
-
-    pub fn icon_view<'node>(&self, config: &Config) -> Element<'node, NodeStateMessage> {
-        IconGlyph::from(Phosphor::Keyboard(Weight::Regular))
-            .view(config.theme.font.icon_size_px, text_color)
-    }
-
-    pub fn value_view<'node>(
-        &self,
-        config: &'node Config,
-        readings: &'node LoginSessionReadings,
-    ) -> Element<'node, NodeStateMessage> {
-        NodeValue::from(&readings.identity).view(config, |identity| {
-            let seat_text = match identity.virtual_terminal {
-                VirtualTerminal::Console(console) => format!("tty{console}"),
-                VirtualTerminal::NoConsole => identity.seat.clone(),
-            };
-            if seat_text.is_empty() {
-                Space::new().into()
-            } else {
-                panel_text(&config.theme.font, seat_text).into()
-            }
-        })
-    }
-}
+impl SeatRow {}
 
 impl PanelNode for SeatRow {
     type Message = NodeStateMessage;
-    type Input<'input> = LoginRowInput<'input>;
+    type Input<'input> = PlacedReading<'input, LoginSessionReadings>;
 
     fn view<'node>(
         &'node self,
         config: &'node Config,
         _clock: Clock,
-        input: LoginRowInput<'node>,
+        input: PlacedReading<'node, LoginSessionReadings>,
     ) -> Element<'node, NodeStateMessage> {
+        fn value_view<'node>(
+            config: &'node Config,
+            readings: &'node LoginSessionReadings,
+        ) -> Element<'node, NodeStateMessage> {
+            NodeValue::from(&readings.identity).view(config, |identity| {
+                let seat_text = match identity.virtual_terminal {
+                    VirtualTerminal::Console(console) => format!("tty{console}"),
+                    VirtualTerminal::NoConsole => identity.seat.clone(),
+                };
+                if seat_text.is_empty() {
+                    Space::new().into()
+                } else {
+                    panel_text(&config.theme.font, seat_text).into()
+                }
+            })
+        }
+
+        fn icon_view<'node>(config: &Config) -> Element<'node, NodeStateMessage> {
+            IconGlyph::from(Phosphor::Keyboard(Weight::Regular))
+                .view(config.theme.font.icon_size_px, text_color)
+        }
+
         match input.place {
             NodePlace::MenuRow(layout) | NodePlace::MenuHeader(layout) => MenuRow::new(
                 MenuRowContent::new(self.name().to_string())
-                    .icon(move |_engagement| self.icon_view(config))
-                    .value(self.value_view(config, input.readings))
+                    .icon(move |_engagement| icon_view(config))
+                    .value(value_view(config, input.reading))
                     .toggles(self.state.toggles(config)),
             )
             .view(layout, menu_metrics(config)),
-            NodePlace::PanelItem => PanelItem::new(self.icon_view(config))
-                .value(self.value_view(config, input.readings))
+            NodePlace::PanelItem => PanelItem::new(icon_view(config))
+                .value(value_view(config, input.reading))
                 .view(&self.state, config),
-            NodePlace::Handle(_) => self.value_view(config, input.readings),
+            NodePlace::Handle(_) => value_view(config, input.reading),
         }
     }
 
@@ -142,5 +134,24 @@ impl PanelNode for SeatRow {
         _clock: Clock,
     ) -> NodeAction<NodeStateMessage> {
         self.state.update(message)
+    }
+}
+
+impl HoverCarded for SeatRow {
+    type CardInput<'input> = PlacedReading<'input, LoginSessionReadings>;
+
+    fn name(&self) -> NodeName {
+        NodeName::fixed(SEAT_NAME)
+    }
+
+    fn card<'node>(
+        &'node self,
+        config: &'node Config,
+        _clock: Clock,
+        input: Self::CardInput<'node>,
+    ) -> NodeCard {
+        let readings = input.reading;
+        let sections = { readings.identity.sections_described_by(seat_sections) };
+        NodeCard::described(sections, &self.gestures(config, input))
     }
 }

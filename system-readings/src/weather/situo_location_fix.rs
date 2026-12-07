@@ -1,10 +1,7 @@
 use std::time::Duration;
 
 use futures::{Stream, TryStreamExt};
-use situo_client::{
-    FixOrigin, GeoCoordinates, LocationFix, LocationUpdate, UpdateSchedule, UpdateStatus,
-    location_updates,
-};
+use situo_client::{FixOrigin, GeoCoordinates, LocationUpdate, location_updates};
 use uom::si::time::second;
 
 use super::Error;
@@ -13,13 +10,6 @@ use crate::{
     delivery_cadence_drivers::{DeliveryCadence, PeriodicPolling},
     system_protocol_clients::dbus_desktop_buses::SystemBus,
 };
-
-#[derive(Debug, Clone, PartialEq)]
-pub struct Location {
-    pub geo: LocationFix,
-    pub update_schedule: UpdateSchedule,
-    pub update_status: UpdateStatus,
-}
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ForecastGrid {
@@ -35,7 +25,8 @@ impl ForecastGrid {
         }
     }
 
-    fn snapped(self, position: GeoCoordinates) -> GeoCoordinates {
+    #[must_use]
+    pub fn snapped(self, position: GeoCoordinates) -> GeoCoordinates {
         let cell_size = self.cell_size_degrees();
         let snap_degrees = |degrees: f64| (degrees / cell_size).round() * cell_size;
         GeoCoordinates::from_degrees(
@@ -46,62 +37,25 @@ impl ForecastGrid {
     }
 }
 
-impl Location {
-    #[must_use]
-    pub const fn position(&self) -> GeoCoordinates {
-        self.geo.position
-    }
-
-    #[must_use]
-    pub fn position_on(&self, forecast_grid: ForecastGrid) -> GeoCoordinates {
-        forecast_grid.snapped(self.geo.position)
-    }
-
-    #[must_use]
-    pub fn fallback_interval(&self) -> Duration {
-        Duration::from_secs_f64(self.update_schedule.fallback_interval.get::<second>())
-    }
-
-    #[must_use]
-    pub fn cell_check_interval(&self) -> Duration {
-        Duration::from_secs_f64(self.update_schedule.cell_check_interval.get::<second>())
-    }
-
-    #[must_use]
-    pub fn delivery_cadence(&self) -> DeliveryCadence {
-        match self.geo.origin {
-            FixOrigin::Manual | FixOrigin::Pinned => DeliveryCadence::LivePush,
-            FixOrigin::Estimated(_) => DeliveryCadence::LivePushWithRecheck(
-                PeriodicPolling::every(self.fallback_interval()),
-            ),
-        }
-    }
-}
-
-impl From<LocationUpdate> for Location {
-    fn from(location_update: LocationUpdate) -> Self {
-        Self {
-            geo: location_update.fix,
-            update_schedule: location_update.update_schedule,
-            update_status: location_update.update_status,
-        }
-    }
-}
-
-impl SnapshotSource for Location {
+impl SnapshotSource for LocationUpdate {
     type Error = Error;
     type StreamInputs = SystemBus;
 
     const NAME: &'static str = "Location";
 
     fn snapshot_stream(system_bus: SystemBus) -> impl Stream<Item = SnapshotFetch<Self>> + Send {
-        location_updates(system_bus.connection)
-            .map_ok(Location::from)
-            .map_err(Error::from)
+        location_updates(system_bus.connection).map_err(Error::from)
     }
 
     fn delivery_cadence(&self) -> DeliveryCadence {
-        DeliveryCadence::LivePush
+        match self.fix.origin {
+            FixOrigin::Manual | FixOrigin::Pinned => DeliveryCadence::LivePush,
+            FixOrigin::Estimated(_) => {
+                DeliveryCadence::LivePushWithRecheck(PeriodicPolling::every(
+                    Duration::from_secs_f64(self.update_schedule.fallback_interval.get::<second>()),
+                ))
+            }
+        }
     }
 }
 

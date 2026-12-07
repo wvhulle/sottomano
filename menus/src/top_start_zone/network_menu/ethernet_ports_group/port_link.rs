@@ -20,10 +20,13 @@ use sottomano_system_readings::network_connectivity::{
 };
 use sottomano_toml_config::Config;
 
-use super::ethernet_port::{EthernetPortReadings, EthernetRowInput};
+use super::ethernet_port::EthernetPortReadings;
 use crate::group_indicators::{
     indicator_drawing::superscripted,
-    node_tree::{IndicatorState, NodeAction, NodePlace, NodeStateMessage, PanelItem, PanelNode},
+    node_tree::{
+        HoverCarded, IndicatorState, NodeAction, NodeCard, NodePlace, NodeStateMessage, PanelItem,
+        PanelNode, PlacedReading,
+    },
 };
 
 pub(super) const LINK_NAME: &str = "Link";
@@ -79,28 +82,10 @@ pub struct PortLink {
     pub state: IndicatorState,
 }
 
+impl PortLink {}
+
 impl PortLink {
-    pub fn name(&self) -> NodeName {
-        NodeName::fixed(LINK_NAME)
-    }
-
-    pub fn sections(&self, readings: &EthernetPortReadings) -> Vec<Section> {
-        let port = &readings.port;
-        [Section::new(
-            "Port",
-            dictionary_table([
-                LabeledValue::new("Port", port.name.as_str()),
-                LabeledValue::new("Attachment", attachment_description(port.attachment)),
-                LabeledValue::new("Connection", port.link_state.label()),
-            ]),
-        )]
-        .into_iter()
-        .chain(readings.port_detail_sections(port_identity_sections))
-        .collect()
-    }
-
-    pub(super) fn icon_view<'node>(
-        &self,
+    pub fn icon_view<'node>(
         config: &Config,
         readings: &EthernetPortReadings,
     ) -> Element<'node, NodeStateMessage> {
@@ -130,23 +115,23 @@ impl PortLink {
 
 impl PanelNode for PortLink {
     type Message = NodeStateMessage;
-    type Input<'input> = EthernetRowInput<'input>;
+    type Input<'input> = PlacedReading<'input, EthernetPortReadings>;
 
     fn view<'node>(
         &'node self,
         config: &'node Config,
         _clock: Clock,
-        input: EthernetRowInput<'node>,
+        input: PlacedReading<'node, EthernetPortReadings>,
     ) -> Element<'node, NodeStateMessage> {
         match input.place {
             NodePlace::MenuRow(layout) | NodePlace::MenuHeader(layout) => MenuRow::new(
                 MenuRowContent::new(self.name().to_string())
-                    .icon(move |_engagement| self.icon_view(config, input.readings))
+                    .icon(move |_engagement| Self::icon_view(config, input.reading))
                     .toggles(self.state.toggles(config)),
             )
             .view(layout, menu_metrics(config)),
             NodePlace::PanelItem => {
-                PanelItem::new(self.icon_view(config, input.readings)).view(&self.state, config)
+                PanelItem::new(Self::icon_view(config, input.reading)).view(&self.state, config)
             }
             NodePlace::Handle(_) => Space::new().into(),
         }
@@ -159,5 +144,37 @@ impl PanelNode for PortLink {
         _clock: Clock,
     ) -> NodeAction<NodeStateMessage> {
         self.state.update(message)
+    }
+}
+
+impl HoverCarded for PortLink {
+    type CardInput<'input> = PlacedReading<'input, EthernetPortReadings>;
+
+    fn name(&self) -> NodeName {
+        NodeName::fixed(LINK_NAME)
+    }
+
+    fn card<'node>(
+        &'node self,
+        config: &'node Config,
+        _clock: Clock,
+        input: Self::CardInput<'node>,
+    ) -> NodeCard {
+        let readings = input.reading;
+        let sections = {
+            let port = &readings.port;
+            [Section::new(
+                "Port",
+                dictionary_table([
+                    LabeledValue::new("Port", port.name.as_str()),
+                    LabeledValue::new("Attachment", attachment_description(port.attachment)),
+                    LabeledValue::new("Connection", port.link_state.label()),
+                ]),
+            )]
+            .into_iter()
+            .chain(readings.port_detail_sections(port_identity_sections))
+            .collect()
+        };
+        NodeCard::described(sections, &self.gestures(config, input))
     }
 }

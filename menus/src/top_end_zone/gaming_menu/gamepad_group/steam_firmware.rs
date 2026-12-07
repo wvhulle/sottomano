@@ -26,7 +26,8 @@ use sottomano_toml_config::{Config, severity::Severity};
 
 use super::ControllerRowInput;
 use crate::group_indicators::node_tree::{
-    IndicatorState, NodeAction, NodePlace, NodeStateMessage, PanelItem, PanelNode,
+    HoverCarded, IndicatorState, NodeAction, NodeCard, NodePlace, NodeStateMessage, PanelItem,
+    PanelNode,
 };
 
 pub(super) const STEAM_FIRMWARE_NAME: &str = "Firmware update";
@@ -95,15 +96,7 @@ pub struct SteamFirmwareRow {
     pub state: IndicatorState,
 }
 
-impl SteamFirmwareRow {
-    pub fn name(&self) -> NodeName {
-        NodeName::fixed(STEAM_FIRMWARE_NAME)
-    }
-
-    pub fn sections(&self, input: ControllerRowInput<'_>) -> Vec<Section> {
-        SteamFirmware::pending(input.link).map_or_else(Vec::new, |firmware| firmware.hover_card())
-    }
-}
+impl SteamFirmwareRow {}
 
 impl PanelNode for SteamFirmwareRow {
     type Message = NodeStateMessage;
@@ -162,5 +155,26 @@ impl PanelNode for SteamFirmwareRow {
         _clock: Clock,
     ) -> NodeAction<NodeStateMessage> {
         self.state.update(message)
+    }
+}
+
+impl HoverCarded for SteamFirmwareRow {
+    type CardInput<'input> = ControllerRowInput<'input>;
+
+    fn name(&self) -> NodeName {
+        NodeName::fixed(STEAM_FIRMWARE_NAME)
+    }
+
+    fn card<'node>(
+        &'node self,
+        config: &'node Config,
+        _clock: Clock,
+        input: Self::CardInput<'node>,
+    ) -> NodeCard {
+        let sections = {
+            SteamFirmware::pending(input.link)
+                .map_or_else(Vec::new, |firmware| firmware.hover_card())
+        };
+        NodeCard::described(sections, &self.gestures(config, input))
     }
 }

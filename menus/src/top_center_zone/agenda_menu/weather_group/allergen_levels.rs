@@ -13,20 +13,14 @@ use sottomano_system_readings::weather::open_meteo_pollen::{
 };
 use sottomano_toml_config::Config;
 
-use super::pollen::{AllergenLevel, PollenRowInput, allergen_alert};
+use super::pollen::{AllergenLevel, allergen_alert};
 use crate::group_indicators::{
     node_tree::{
-        AlertDeclaration, GroupSetting, IndicatorState, NodeAction, NodePlace, NodeStateMessage,
-        PanelNode, PinState, Presence, RestoredStates,
+        AlertDeclaration, GroupSetting, HoverCarded, IndicatorState, NodeAction, NodePlace,
+        NodeStateMessage, PanelNode, PinState, PlacedReading, Presence, RestoredStates,
     },
     subscribed_snapshot::SubscribedSnapshot,
 };
-
-#[derive(Clone, Copy)]
-pub struct AllergenLevelsInput<'input> {
-    pub pollen: &'input SubscribedSnapshot<Pollen>,
-    pub place: NodePlace,
-}
 
 pub struct AllergenLevels {
     pub group: IndicatorGroupIdentity,
@@ -128,8 +122,8 @@ impl AllergenLevels {
         pollen: &'node SubscribedSnapshot<Pollen>,
         layout: MenuRowLayout,
     ) -> Vec<MenuItem<'node, AllergenLevelsMessage>> {
-        let row_input = PollenRowInput {
-            pollen,
+        let row_input = PlacedReading {
+            reading: pollen,
             place: NodePlace::MenuRow(layout),
         };
         self.levels
@@ -148,22 +142,22 @@ impl AllergenLevels {
 
 impl PanelNode for AllergenLevels {
     type Message = AllergenLevelsMessage;
-    type Input<'input> = AllergenLevelsInput<'input>;
+    type Input<'input> = PlacedReading<'input, SubscribedSnapshot<Pollen>>;
 
     fn view<'node>(
         &'node self,
         config: &'node Config,
         clock: Clock,
-        input: AllergenLevelsInput<'node>,
+        input: PlacedReading<'node, SubscribedSnapshot<Pollen>>,
     ) -> Element<'node, AllergenLevelsMessage> {
         let listed = self
             .levels
             .iter()
-            .filter(|allergen_level| allergen_level.presence(input.pollen) == Presence::Listed);
+            .filter(|allergen_level| allergen_level.presence(input.reading) == Presence::Listed);
         match input.place {
             NodePlace::MenuRow(layout) | NodePlace::MenuHeader(layout) => {
-                let row_input = PollenRowInput {
-                    pollen: input.pollen,
+                let row_input = PlacedReading {
+                    reading: input.reading,
                     place: NodePlace::MenuRow(layout),
                 };
                 Column::with_children(listed.map(|allergen_level| {
@@ -174,8 +168,8 @@ impl PanelNode for AllergenLevels {
                 .into()
             }
             NodePlace::PanelItem => {
-                let row_input = PollenRowInput {
-                    pollen: input.pollen,
+                let row_input = PlacedReading {
+                    reading: input.reading,
                     place: NodePlace::PanelItem,
                 };
                 row(listed

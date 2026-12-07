@@ -24,12 +24,13 @@ use sottomano_toml_config::{
     severity::{Crossing, Severity, SeverityLimits},
 };
 
-use super::mounted_filesystem_group::{FilesystemReadings, FilesystemRowInput};
+use super::mounted_filesystem_group::FilesystemReadings;
 use crate::group_indicators::{
     gauge::{Gauge, percent_fill},
     indicator_alert::NodeAlert,
     node_tree::{
-        IndicatorState, NodeAction, NodePlace, NodeStateMessage, NodeValue, PanelItem, PanelNode,
+        HoverCarded, IndicatorState, NodeAction, NodeCard, NodePlace, NodeStateMessage, NodeValue,
+        PanelItem, PanelNode, PlacedReading,
     },
 };
 
@@ -81,35 +82,7 @@ pub struct FilesystemSpace {
 }
 
 impl FilesystemSpace {
-    pub fn name(&self) -> NodeName {
-        NodeName::fixed(FilesystemUsage::NAME)
-    }
-
-    pub fn sections(&self, readings: &FilesystemReadings) -> Vec<Section> {
-        readings
-            .usage
-            .sections_described_by(filesystem_usage_hover_card)
-    }
-
-    fn icon_view<'node>(
-        &self,
-        config: &Config,
-        readings: &FilesystemReadings,
-    ) -> Element<'node, NodeStateMessage> {
-        let look = match readings.usage.get() {
-            Some(usage) => StatusLook {
-                severity: Crossing::Below.severity(&usage.free, &free_space_limits(usage)),
-                ..StatusLook::default()
-            },
-            None => StatusLook::default(),
-        };
-
-        IconGlyph::from(Phosphor::Folders(Weight::Regular))
-            .view(config.theme.font.icon_size_px, look.glyph_color())
-    }
-
     pub fn value_view<'node, Message: 'node>(
-        &self,
         config: &'node Config,
         readings: &'node FilesystemReadings,
     ) -> Element<'node, Message> {
@@ -130,26 +103,42 @@ impl FilesystemSpace {
 
 impl PanelNode for FilesystemSpace {
     type Message = NodeStateMessage;
-    type Input<'input> = FilesystemRowInput<'input>;
+    type Input<'input> = PlacedReading<'input, FilesystemReadings>;
 
     fn view<'node>(
         &'node self,
         config: &'node Config,
         _clock: Clock,
-        input: FilesystemRowInput<'node>,
+        input: PlacedReading<'node, FilesystemReadings>,
     ) -> Element<'node, NodeStateMessage> {
+        fn icon_view<'node>(
+            config: &Config,
+            readings: &FilesystemReadings,
+        ) -> Element<'node, NodeStateMessage> {
+            let look = match readings.usage.get() {
+                Some(usage) => StatusLook {
+                    severity: Crossing::Below.severity(&usage.free, &free_space_limits(usage)),
+                    ..StatusLook::default()
+                },
+                None => StatusLook::default(),
+            };
+
+            IconGlyph::from(Phosphor::Folders(Weight::Regular))
+                .view(config.theme.font.icon_size_px, look.glyph_color())
+        }
+
         match input.place {
             NodePlace::MenuRow(layout) | NodePlace::MenuHeader(layout) => MenuRow::new(
                 MenuRowContent::new(self.name().to_string())
-                    .icon(move |_engagement| self.icon_view(config, input.readings))
-                    .value(self.value_view(config, input.readings))
+                    .icon(move |_engagement| icon_view(config, input.reading))
+                    .value(Self::value_view(config, input.reading))
                     .toggles(self.state.toggles(config)),
             )
             .view(layout, menu_metrics(config)),
-            NodePlace::PanelItem => PanelItem::new(self.icon_view(config, input.readings))
-                .value(self.value_view(config, input.readings))
+            NodePlace::PanelItem => PanelItem::new(icon_view(config, input.reading))
+                .value(Self::value_view(config, input.reading))
                 .view(&self.state, config),
-            NodePlace::Handle(_) => self.value_view(config, input.readings),
+            NodePlace::Handle(_) => Self::value_view(config, input.reading),
         }
     }
 
@@ -160,5 +149,28 @@ impl PanelNode for FilesystemSpace {
         _clock: Clock,
     ) -> NodeAction<NodeStateMessage> {
         self.state.update(message)
+    }
+}
+
+impl HoverCarded for FilesystemSpace {
+    type CardInput<'input> = PlacedReading<'input, FilesystemReadings>;
+
+    fn name(&self) -> NodeName {
+        NodeName::fixed(FilesystemUsage::NAME)
+    }
+
+    fn card<'node>(
+        &'node self,
+        config: &'node Config,
+        _clock: Clock,
+        input: Self::CardInput<'node>,
+    ) -> NodeCard {
+        let readings = input.reading;
+        let sections = {
+            readings
+                .usage
+                .sections_described_by(filesystem_usage_hover_card)
+        };
+        NodeCard::described(sections, &self.gestures(config, input))
     }
 }

@@ -29,10 +29,11 @@ use uom::{
     si::{f64::Frequency, frequency::megahertz},
 };
 
-use super::gpu_device_access::{GpuDevice, GpuDeviceAccess, GpuRowInput};
+use super::gpu_device_access::{GpuDevice, GpuDeviceAccess};
 use crate::group_indicators::{
     node_tree::{
-        IndicatorState, NodeAction, NodePlace, NodeStateMessage, PanelItem, PanelNode, Presence,
+        HoverCarded, IndicatorState, NodeAction, NodeCard, NodePlace, NodeStateMessage, PanelItem,
+        PanelNode, PlacedReading,
     },
     subscribed_snapshot::SubscribedSnapshot,
 };
@@ -128,76 +129,50 @@ impl From<NodeStateMessage> for GpuCoreClockMessage {
     }
 }
 
-impl GpuCoreClock {
-    pub fn name(&self) -> NodeName {
-        NodeName::fixed("GPU clock")
-    }
-
-    pub fn presence(&self, device: &GpuDevice) -> Presence {
-        match device.clock_label() {
-            Some(_) => Presence::Listed,
-            None => Presence::Unlisted,
-        }
-    }
-
-    pub fn sections(&self, device: &GpuDevice) -> Vec<Section> {
-        let GpuDeviceAccess::Readable { snapshot, .. } = &device.access else {
-            return Vec::new();
-        };
-        let clock_sections = match device.clock_label() {
-            Some(clock_label) => snapshot.hover_card_with(clock_label.hover_card()),
-            None => Vec::new(),
-        };
-        clock_sections
-            .into_iter()
-            .chain(self.clocks.sections_described_by(gpu_clocks_sections))
-            .collect()
-    }
-
-    fn icon_view<'node>(&self, config: &Config) -> Element<'node, GpuCoreClockMessage> {
-        IconGlyph::from(Phosphor::WaveSine(Weight::Regular))
-            .view(config.theme.font.icon_size_px, text_color)
-    }
-
-    fn value_view<'node>(
-        &self,
-        config: &'node Config,
-        device: &'node GpuDevice,
-    ) -> Element<'node, GpuCoreClockMessage> {
-        device
-            .snapshot_value()
-            .unlisted_while_missing()
-            .view(config, |_snapshot| match device.clock_label() {
-                Some(clock_label) => {
-                    panel_text(&config.theme.font, megahertz_text(clock_label.current)).into()
-                }
-                None => Space::new().into(),
-            })
-    }
-}
+impl GpuCoreClock {}
 
 impl PanelNode for GpuCoreClock {
     type Message = GpuCoreClockMessage;
-    type Input<'input> = GpuRowInput<'input>;
+    type Input<'input> = PlacedReading<'input, GpuDevice>;
 
     fn view<'node>(
         &'node self,
         config: &'node Config,
         _clock: Clock,
-        input: GpuRowInput<'node>,
+        input: PlacedReading<'node, GpuDevice>,
     ) -> Element<'node, GpuCoreClockMessage> {
+        fn value_view<'node>(
+            config: &'node Config,
+            device: &'node GpuDevice,
+        ) -> Element<'node, GpuCoreClockMessage> {
+            device
+                .snapshot_value()
+                .unlisted_while_missing()
+                .view(config, |_snapshot| match device.clock_label() {
+                    Some(clock_label) => {
+                        panel_text(&config.theme.font, megahertz_text(clock_label.current)).into()
+                    }
+                    None => Space::new().into(),
+                })
+        }
+
+        fn icon_view<'node>(config: &Config) -> Element<'node, GpuCoreClockMessage> {
+            IconGlyph::from(Phosphor::WaveSine(Weight::Regular))
+                .view(config.theme.font.icon_size_px, text_color)
+        }
+
         match input.place {
             NodePlace::MenuRow(layout) | NodePlace::MenuHeader(layout) => MenuRow::new(
                 MenuRowContent::new(self.name().to_string())
-                    .icon(move |_engagement| self.icon_view(config))
-                    .value(self.value_view(config, input.device))
+                    .icon(move |_engagement| icon_view(config))
+                    .value(value_view(config, input.reading))
                     .toggles(self.state.toggles(config)),
             )
             .view(layout, menu_metrics(config)),
-            NodePlace::PanelItem => PanelItem::new(self.icon_view(config))
-                .value(self.value_view(config, input.device))
+            NodePlace::PanelItem => PanelItem::new(icon_view(config))
+                .value(value_view(config, input.reading))
                 .view(&self.state, config),
-            NodePlace::Handle(_) => self.value_view(config, input.device),
+            NodePlace::Handle(_) => value_view(config, input.reading),
         }
     }
 
@@ -214,5 +189,36 @@ impl PanelNode for GpuCoreClock {
             }
             GpuCoreClockMessage::State(message) => self.state.update(message),
         }
+    }
+}
+
+impl HoverCarded for GpuCoreClock {
+    type CardInput<'input> = PlacedReading<'input, GpuDevice>;
+
+    fn name(&self) -> NodeName {
+        NodeName::fixed("GPU clock")
+    }
+
+    fn card<'node>(
+        &'node self,
+        config: &'node Config,
+        _clock: Clock,
+        input: Self::CardInput<'node>,
+    ) -> NodeCard {
+        let device = input.reading;
+        let sections = 'sections: {
+            let GpuDeviceAccess::Readable { snapshot, .. } = &device.access else {
+                break 'sections Vec::new();
+            };
+            let clock_sections = match device.clock_label() {
+                Some(clock_label) => snapshot.hover_card_with(clock_label.hover_card()),
+                None => Vec::new(),
+            };
+            clock_sections
+                .into_iter()
+                .chain(self.clocks.sections_described_by(gpu_clocks_sections))
+                .collect()
+        };
+        NodeCard::described(sections, &self.gestures(config, input))
     }
 }

@@ -1,5 +1,8 @@
 use iced::Task;
-use sottomano_surfaces::indicator_group_identity::NodeName;
+use sottomano_surfaces::{
+    background_runtime::clock::Clock,
+    indicator_group_identity::{IndicatorGroupFamily, NodeName},
+};
 use sottomano_toml_config::Config;
 
 use super::{
@@ -13,7 +16,7 @@ use super::{
     sqlite_quiet_hours::QuietHoursSchedule,
 };
 use crate::group_indicators::{
-    node_tree::{NodeCard, NodePlace, PanelNode},
+    node_tree::{HoverCarded, NodeCard, NodePlace, PanelNode},
     slider_control::{Action, ControlMessage, SliderControl},
 };
 
@@ -110,9 +113,21 @@ impl QuietScheduleGroup {
             Action::None | Action::Right | Action::Adjust(_) => Task::none(),
         }
     }
+}
 
-    #[must_use]
-    pub fn card(&self, row: &NodeName, config: &Config) -> NodeCard {
+impl HoverCarded for QuietScheduleGroup {
+    type CardInput<'input> = &'input NodeName;
+
+    fn name(&self) -> NodeName {
+        NodeName::fixed(IndicatorGroupFamily::QuietSchedule.title())
+    }
+
+    fn card<'node>(
+        &'node self,
+        config: &'node Config,
+        _clock: Clock,
+        row: &'node NodeName,
+    ) -> NodeCard {
         match row {
             name if *name == self.follow_schedule.name() => NodeCard::described(
                 Vec::new(),

@@ -29,14 +29,14 @@ use uom::si::{
 };
 
 use super::{
-    ReachabilityReadings, ReachabilityRowInput,
+    ReachabilityReadings,
     sqlite_daily_metered_traffic::{MeteredVolumeTotals, TransferTotals},
 };
 use crate::group_indicators::{
     gauge::Gauge,
     node_tree::{
-        IndicatorState, NodeAction, NodePlace, NodeStateMessage, NodeValue, PanelItem, PanelNode,
-        Presence,
+        HoverCarded, IndicatorState, NodeAction, NodeCard, NodePlace, NodeStateMessage, NodeValue,
+        PanelItem, PanelNode, PlacedReading, Presence,
     },
 };
 
@@ -127,13 +127,6 @@ pub struct DirectionThroughput {
 }
 
 impl DirectionThroughput {
-    pub fn name(&self) -> NodeName {
-        NodeName::fixed(match self.direction {
-            NetworkTrafficDirection::Upload => "Upload",
-            NetworkTrafficDirection::Download => "Download",
-        })
-    }
-
     fn throughput<'samples>(&self, samples: &'samples InterfaceThroughput) -> &'samples Throughput {
         match self.direction {
             NetworkTrafficDirection::Download => &samples.down,
@@ -158,25 +151,6 @@ impl DirectionThroughput {
             NodeValue::Missing(cause) => cause.presence,
             NodeValue::Fresh(_) | NodeValue::Stale(_) | NodeValue::Valueless => Presence::Listed,
         }
-    }
-
-    pub fn sections(&self, readings: &ReachabilityReadings) -> Vec<Section> {
-        readings.throughput.sections_described_by(|samples| {
-            let throughput = self.throughput(samples);
-            let metered = match samples.metering {
-                Metering::Metered => readings
-                    .metered_volume
-                    .displayed_totals()
-                    .map(|totals| metered_section(&totals, throughput.direction))
-                    .into_iter()
-                    .collect(),
-                Metering::Unmetered => Vec::new(),
-            };
-            [throughput_rate_section(throughput)]
-                .into_iter()
-                .chain(metered)
-                .collect()
-        })
     }
 
     fn icon_view<'node>(
@@ -218,26 +192,26 @@ impl DirectionThroughput {
 
 impl PanelNode for DirectionThroughput {
     type Message = NodeStateMessage;
-    type Input<'input> = ReachabilityRowInput<'input>;
+    type Input<'input> = PlacedReading<'input, ReachabilityReadings>;
 
     fn view<'node>(
         &'node self,
         config: &'node Config,
         _clock: Clock,
-        input: ReachabilityRowInput<'node>,
+        input: PlacedReading<'node, ReachabilityReadings>,
     ) -> Element<'node, NodeStateMessage> {
         match input.place {
             NodePlace::MenuRow(layout) | NodePlace::MenuHeader(layout) => MenuRow::new(
                 MenuRowContent::new(self.name().to_string())
-                    .icon(move |_engagement| self.icon_view(config, input.readings))
-                    .value(self.value_view(config, input.readings))
+                    .icon(move |_engagement| self.icon_view(config, input.reading))
+                    .value(self.value_view(config, input.reading))
                     .toggles(self.state.toggles(config)),
             )
             .view(layout, menu_metrics(config)),
-            NodePlace::PanelItem => PanelItem::new(self.icon_view(config, input.readings))
-                .value(self.value_view(config, input.readings))
+            NodePlace::PanelItem => PanelItem::new(self.icon_view(config, input.reading))
+                .value(self.value_view(config, input.reading))
                 .view(&self.state, config),
-            NodePlace::Handle(_) => self.value_view(config, input.readings),
+            NodePlace::Handle(_) => self.value_view(config, input.reading),
         }
     }
 
@@ -248,5 +222,44 @@ impl PanelNode for DirectionThroughput {
         _clock: Clock,
     ) -> NodeAction<NodeStateMessage> {
         self.state.update(message)
+    }
+}
+
+impl HoverCarded for DirectionThroughput {
+    type CardInput<'input> = PlacedReading<'input, ReachabilityReadings>;
+
+    fn name(&self) -> NodeName {
+        NodeName::fixed(match self.direction {
+            NetworkTrafficDirection::Upload => "Upload",
+            NetworkTrafficDirection::Download => "Download",
+        })
+    }
+
+    fn card<'node>(
+        &'node self,
+        config: &'node Config,
+        _clock: Clock,
+        input: Self::CardInput<'node>,
+    ) -> NodeCard {
+        let readings = input.reading;
+        let sections = {
+            readings.throughput.sections_described_by(|samples| {
+                let throughput = self.throughput(samples);
+                let metered = match samples.metering {
+                    Metering::Metered => readings
+                        .metered_volume
+                        .displayed_totals()
+                        .map(|totals| metered_section(&totals, throughput.direction))
+                        .into_iter()
+                        .collect(),
+                    Metering::Unmetered => Vec::new(),
+                };
+                [throughput_rate_section(throughput)]
+                    .into_iter()
+                    .chain(metered)
+                    .collect()
+            })
+        };
+        NodeCard::described(sections, &self.gestures(config, input))
     }
 }

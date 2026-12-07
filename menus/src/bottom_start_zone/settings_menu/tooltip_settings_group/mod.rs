@@ -20,7 +20,8 @@ use crate::{
         settings_group_header::{settings_group_header, settings_panel_strip},
     },
     group_indicators::node_tree::{
-        GroupState, NodeAction, NodeCard, NodeOpening, NodePlace, NodeStateMessage, PanelNode,
+        GroupState, HoverCarded, NodeAction, NodeCard, NodeOpening, NodePlace, NodeStateMessage,
+        PanelNode,
     },
 };
 
@@ -59,11 +60,6 @@ impl TooltipSettingsGroup {
     }
 
     #[must_use]
-    pub fn name(&self) -> NodeName {
-        NodeName::fixed(IndicatorGroupFamily::TooltipSettings.title())
-    }
-
-    #[must_use]
     pub fn rows_view<'node>(
         &'node self,
         config: &'node Config,
@@ -75,11 +71,6 @@ impl TooltipSettingsGroup {
             .into_iter()
             .map(|row| row.map(TooltipSettingsMessage::Appearance))
             .collect()
-    }
-
-    #[must_use]
-    pub fn card(&self, row: &NodeName, config: &Config) -> NodeCard {
-        self.layer.card(row, config).unwrap_or_default()
     }
 }
 
@@ -162,5 +153,22 @@ impl PanelNode for TooltipSettingsGroup {
                 ])
             }
         }
+    }
+}
+
+impl HoverCarded for TooltipSettingsGroup {
+    type CardInput<'input> = &'input NodeName;
+
+    fn name(&self) -> NodeName {
+        NodeName::fixed(IndicatorGroupFamily::TooltipSettings.title())
+    }
+
+    fn card<'node>(
+        &'node self,
+        config: &'node Config,
+        _clock: Clock,
+        row: &'node NodeName,
+    ) -> NodeCard {
+        self.layer.card(row, config).unwrap_or_default()
     }
 }

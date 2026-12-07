@@ -24,11 +24,11 @@ use sottomano_system_readings::network_connectivity::{
 };
 use sottomano_toml_config::{Config, severity::Severity};
 
-use super::{VpnReadings, VpnRowInput};
+use super::VpnReadings;
 use crate::group_indicators::{
     node_tree::{
-        GestureResponse, IndicatorState, NodeAction, NodeGesture, NodeGestures, NodePlace,
-        NodeStateMessage, NodeValue, PanelItem, PanelNode,
+        GestureResponse, HoverCarded, IndicatorState, NodeAction, NodeCard, NodeGesture,
+        NodeGestures, NodePlace, NodeStateMessage, NodeValue, PanelItem, PanelNode, PlacedReading,
     },
     toggle_control::SwitchPosition,
 };
@@ -139,18 +139,6 @@ impl VpnConnectionRow {
         NodeName::Named(connection.name.clone().into())
     }
 
-    #[must_use]
-    pub fn name(&self) -> NodeName {
-        Self::row_name(&self.connection)
-    }
-
-    #[must_use]
-    pub fn sections(&self, readings: &VpnReadings) -> Vec<Section> {
-        readings
-            .network_manager_vpns
-            .hover_card_with(vpn_connection_hover_card(&self.connection))
-    }
-
     fn icon_view<'node>(&self, config: &Config) -> Element<'node, VpnConnectionMessage> {
         status_glyph(
             Phosphor::LockKey(Weight::Regular).into(),
@@ -158,26 +146,16 @@ impl VpnConnectionRow {
             config.theme.font.icon_size_px,
         )
     }
-
-    fn value_view<'node>(
-        &'node self,
-        config: &'node Config,
-        readings: &'node VpnReadings,
-        gestures: &NodeGestures<'node, VpnConnectionMessage>,
-    ) -> Element<'node, VpnConnectionMessage> {
-        NodeValue::from(&readings.network_manager_vpns)
-            .view(config, |_| gestures.power_glyph().view(config))
-    }
 }
 
 impl PanelNode for VpnConnectionRow {
     type Message = VpnConnectionMessage;
-    type Input<'input> = VpnRowInput<'input>;
+    type Input<'input> = PlacedReading<'input, VpnReadings>;
 
     fn gestures<'node>(
         &'node self,
         _config: &'node Config,
-        _input: VpnRowInput<'node>,
+        _input: PlacedReading<'node, VpnReadings>,
     ) -> NodeGestures<'node, VpnConnectionMessage> {
         let vpn_switch = self.connection.switch();
         NodeGestures {
@@ -206,22 +184,31 @@ impl PanelNode for VpnConnectionRow {
         &'node self,
         config: &'node Config,
         _clock: Clock,
-        input: VpnRowInput<'node>,
+        input: PlacedReading<'node, VpnReadings>,
     ) -> Element<'node, VpnConnectionMessage> {
+        fn value_view<'node>(
+            config: &'node Config,
+            readings: &'node VpnReadings,
+            gestures: &NodeGestures<'node, VpnConnectionMessage>,
+        ) -> Element<'node, VpnConnectionMessage> {
+            NodeValue::from(&readings.network_manager_vpns)
+                .view(config, |_| gestures.power_glyph().view(config))
+        }
+
         let gestures = self.gestures(config, input);
         match input.place {
             NodePlace::MenuRow(layout) | NodePlace::MenuHeader(layout) => gestures
                 .menu_row(MenuRow::new(
                     MenuRowContent::new(self.name().to_string())
                         .icon(move |_engagement| self.icon_view(config))
-                        .value(self.value_view(config, input.readings, &gestures))
+                        .value(value_view(config, input.reading, &gestures))
                         .toggles(self.state.toggles(config)),
                 ))
                 .view(layout, menu_metrics(config)),
             NodePlace::PanelItem => PanelItem::new(
                 row![
                     self.icon_view(config),
-                    self.value_view(config, input.readings, &gestures)
+                    value_view(config, input.reading, &gestures)
                 ]
                 .spacing(config.theme.spacing.item_gap)
                 .align_y(Alignment::Center)
@@ -229,7 +216,7 @@ impl PanelNode for VpnConnectionRow {
             )
             .pressed_by(gestures)
             .view(&self.state, config),
-            NodePlace::Handle(_) => self.value_view(config, input.readings, &gestures),
+            NodePlace::Handle(_) => value_view(config, input.reading, &gestures),
         }
     }
 
@@ -247,5 +234,28 @@ impl PanelNode for VpnConnectionRow {
             .into(),
             VpnConnectionMessage::State(message) => self.state.update(message),
         }
+    }
+}
+
+impl HoverCarded for VpnConnectionRow {
+    type CardInput<'input> = PlacedReading<'input, VpnReadings>;
+
+    fn name(&self) -> NodeName {
+        Self::row_name(&self.connection)
+    }
+
+    fn card<'node>(
+        &'node self,
+        config: &'node Config,
+        _clock: Clock,
+        input: Self::CardInput<'node>,
+    ) -> NodeCard {
+        let readings = input.reading;
+        let sections = {
+            readings
+                .network_manager_vpns
+                .hover_card_with(vpn_connection_hover_card(&self.connection))
+        };
+        NodeCard::described(sections, &self.gestures(config, input))
     }
 }

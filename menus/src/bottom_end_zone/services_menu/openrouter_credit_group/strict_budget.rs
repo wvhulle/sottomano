@@ -29,8 +29,8 @@ use sottomano_toml_config::{Config, secrets::StoredSecret, severity::Severity};
 use crate::group_indicators::{
     indicator_alert::NodeAlert,
     node_tree::{
-        BusLink, IndicatorState, Liveness, NodeAction, NodeFeed, NodePlace, NodeStateMessage,
-        NodeValue, PanelItem, PanelNode, Presence,
+        BusLink, HoverCarded, IndicatorState, Liveness, NodeAction, NodeCard, NodePlace,
+        NodeStateMessage, NodeValue, PanelItem, PanelNode, Presence,
     },
     subscribed_snapshot::SubscribedSnapshot,
 };
@@ -109,10 +109,6 @@ impl From<NodeStateMessage> for StrictBudgetMessage {
 }
 
 impl StrictBudget {
-    pub fn name(&self) -> NodeName {
-        NodeName::fixed(OpenRouterStrictBudget::NAME)
-    }
-
     pub fn presence(&self) -> Presence {
         match NodeValue::from(&self.budget) {
             NodeValue::Fresh(budget) | NodeValue::Stale(budget) => {
@@ -121,22 +117,6 @@ impl StrictBudget {
             NodeValue::Missing(cause) => cause.presence,
             NodeValue::Valueless => Presence::Listed,
         }
-    }
-
-    pub fn sections(&self) -> Vec<Section> {
-        self.budget.sections_described_by(strict_budget_hover_card)
-    }
-
-    fn icon_view<'node>(
-        &self,
-        config: &Config,
-        look: StatusLook,
-    ) -> Element<'node, StrictBudgetMessage> {
-        status_glyph(
-            Phosphor::Wallet(Weight::Regular).into(),
-            look,
-            config.theme.font.icon_size_px,
-        )
     }
 
     fn status_look(&self) -> StatusLook {
@@ -172,16 +152,27 @@ impl PanelNode for StrictBudget {
         _clock: Clock,
         place: NodePlace,
     ) -> Element<'node, StrictBudgetMessage> {
+        fn icon_view<'node>(
+            config: &Config,
+            look: StatusLook,
+        ) -> Element<'node, StrictBudgetMessage> {
+            status_glyph(
+                Phosphor::Wallet(Weight::Regular).into(),
+                look,
+                config.theme.font.icon_size_px,
+            )
+        }
+
         let look = self.status_look();
         match place {
             NodePlace::MenuRow(layout) | NodePlace::MenuHeader(layout) => MenuRow::new(
                 MenuRowContent::new(self.name().to_string())
-                    .icon(move |_engagement| self.icon_view(config, look))
+                    .icon(move |_engagement| icon_view(config, look))
                     .value(self.value_view(config, look))
                     .toggles(self.state.toggles(config)),
             )
             .view(layout, menu_metrics(config)),
-            NodePlace::PanelItem => PanelItem::new(self.icon_view(config, look))
+            NodePlace::PanelItem => PanelItem::new(icon_view(config, look))
                 .value(self.value_view(config, look))
                 .view(&self.state, config),
             NodePlace::Handle(_) => self.value_view(config, look),
@@ -216,15 +207,31 @@ impl PanelNode for StrictBudget {
         };
         match self.state.liveness() {
             Liveness::Closed => Subscription::none(),
-            Liveness::Open | Liveness::Pinned | Liveness::Watched => {
-                NodeFeed::keyed_on_bus::<OpenRouterStrictBudget, _, PathBuf>(
-                    &self.system_bus,
+            Liveness::Open | Liveness::Pinned | Liveness::Watched => self
+                .system_bus
+                .keyed_snapshot_subscription::<OpenRouterStrictBudget, PathBuf>(
                     management_key.clone(),
                     |bus, inputs| OnBus { bus, inputs },
-                    |_management_key, delivery| StrictBudgetMessage::Budget(delivery),
                 )
-                .subscription()
-            }
+                .map(|(_management_key, delivery)| StrictBudgetMessage::Budget(delivery)),
         }
+    }
+}
+
+impl HoverCarded for StrictBudget {
+    type CardInput<'input> = NodePlace;
+
+    fn name(&self) -> NodeName {
+        NodeName::fixed(OpenRouterStrictBudget::NAME)
+    }
+
+    fn card<'node>(
+        &'node self,
+        config: &'node Config,
+        _clock: Clock,
+        input: Self::CardInput<'node>,
+    ) -> NodeCard {
+        let sections = { self.budget.sections_described_by(strict_budget_hover_card) };
+        NodeCard::described(sections, &self.gestures(config, input))
     }
 }

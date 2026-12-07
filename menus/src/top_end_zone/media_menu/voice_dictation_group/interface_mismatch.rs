@@ -26,8 +26,8 @@ use sottomano_toml_config::{Config, severity::Severity};
 use crate::group_indicators::{
     indicator_alert::NodeAlert,
     node_tree::{
-        BusLink, IndicatorState, Liveness, NodeAction, NodeFeed, NodePlace, NodeStateMessage,
-        NodeValue, PanelItem, PanelNode, Presence,
+        BusLink, HoverCarded, IndicatorState, Liveness, NodeAction, NodeCard, NodePlace,
+        NodeStateMessage, NodeValue, PanelItem, PanelNode, Presence,
     },
     subscribed_snapshot::SubscribedSnapshot,
 };
@@ -81,28 +81,11 @@ impl From<NodeStateMessage> for InterfaceMismatchMessage {
 }
 
 impl InterfaceMismatch {
-    pub fn name(&self) -> NodeName {
-        NodeName::fixed(NotulistInterfaceMismatch::NAME)
-    }
-
     pub fn presence(&self) -> Presence {
         match NodeValue::from(&self.mismatch) {
             NodeValue::Missing(cause) => cause.presence,
             NodeValue::Fresh(_) | NodeValue::Stale(_) | NodeValue::Valueless => Presence::Listed,
         }
-    }
-
-    pub fn sections(&self) -> Vec<Section> {
-        self.mismatch
-            .sections_described_by(notulist_interface_mismatch_hover_card)
-    }
-
-    fn icon_view<'node>(&self, config: &Config) -> Element<'node, InterfaceMismatchMessage> {
-        status_glyph(
-            IconGlyph::from(Phosphor::LinkBreak(Weight::Regular)),
-            MISMATCH_LOOK,
-            config.theme.font.icon_size_px,
-        )
     }
 
     fn value_view<'node>(
@@ -123,15 +106,23 @@ impl PanelNode for InterfaceMismatch {
         _clock: Clock,
         place: NodePlace,
     ) -> Element<'node, InterfaceMismatchMessage> {
+        fn icon_view<'node>(config: &Config) -> Element<'node, InterfaceMismatchMessage> {
+            status_glyph(
+                IconGlyph::from(Phosphor::LinkBreak(Weight::Regular)),
+                MISMATCH_LOOK,
+                config.theme.font.icon_size_px,
+            )
+        }
+
         match place {
             NodePlace::MenuRow(layout) | NodePlace::MenuHeader(layout) => MenuRow::new(
                 MenuRowContent::new(self.name().to_string())
-                    .icon(move |_engagement| self.icon_view(config))
+                    .icon(move |_engagement| icon_view(config))
                     .value(self.value_view(config))
                     .toggles(self.state.toggles(config)),
             )
             .view(layout, menu_metrics(config)),
-            NodePlace::PanelItem => PanelItem::new(self.icon_view(config))
+            NodePlace::PanelItem => PanelItem::new(icon_view(config))
                 .value(self.value_view(config))
                 .view(&self.state, config),
             NodePlace::Handle(_) => self.value_view(config),
@@ -167,14 +158,31 @@ impl PanelNode for InterfaceMismatch {
     fn subscription(&self, _config: &Config) -> Subscription<InterfaceMismatchMessage> {
         match self.state.liveness() {
             Liveness::Closed => Subscription::none(),
-            Liveness::Open | Liveness::Pinned | Liveness::Watched => {
-                NodeFeed::on_bus::<NotulistInterfaceMismatch, _>(
-                    &self.session_bus,
-                    |bus, ()| bus,
-                    InterfaceMismatchMessage::Mismatch,
-                )
-                .subscription()
-            }
+            Liveness::Open | Liveness::Pinned | Liveness::Watched => self
+                .session_bus
+                .snapshot_subscription::<NotulistInterfaceMismatch>(|bus| bus)
+                .map(InterfaceMismatchMessage::Mismatch),
         }
+    }
+}
+
+impl HoverCarded for InterfaceMismatch {
+    type CardInput<'input> = NodePlace;
+
+    fn name(&self) -> NodeName {
+        NodeName::fixed(NotulistInterfaceMismatch::NAME)
+    }
+
+    fn card<'node>(
+        &'node self,
+        config: &'node Config,
+        _clock: Clock,
+        input: Self::CardInput<'node>,
+    ) -> NodeCard {
+        let sections = {
+            self.mismatch
+                .sections_described_by(notulist_interface_mismatch_hover_card)
+        };
+        NodeCard::described(sections, &self.gestures(config, input))
     }
 }

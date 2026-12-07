@@ -26,14 +26,14 @@ use sottomano_system_readings::network_connectivity::{
 use sottomano_toml_config::{Config, severity::Severity};
 
 use super::{
-    TailnetReadings, TailnetRowInput,
+    TailnetReadings,
     exit_lan_access::{lan_access_entry, running_exit_node_choices},
     tailnet_presses::{TailnetPress, TailnetRowMessage},
 };
 use crate::group_indicators::{
     node_tree::{
-        GestureResponse, IndicatorState, NodeAction, NodeGesture, NodeGestures, NodePlace,
-        NodeValue, PanelItem, PanelNode,
+        GestureResponse, HoverCarded, IndicatorState, NodeAction, NodeCard, NodeGesture,
+        NodeGestures, NodePlace, NodeValue, PanelItem, PanelNode, PlacedReading,
     },
     toggle_control::SwitchPosition,
 };
@@ -48,10 +48,6 @@ pub struct ExitNodeChoice {
 impl ExitNodeChoice {
     pub fn row_name(option: &ExitNodeOption) -> NodeName {
         NodeName::Named(format!("Exit via {}", option.name).into())
-    }
-
-    pub fn name(&self) -> NodeName {
-        Self::row_name(&self.option)
     }
 
     fn status_section(&self, exit_node_choices: &ExitNodeChoices) -> Section {
@@ -90,15 +86,6 @@ impl ExitNodeChoice {
         )
     }
 
-    pub fn sections(&self, readings: &TailnetReadings) -> Vec<Section> {
-        let Some(exit_node_choices) = running_exit_node_choices(readings) else {
-            return Vec::new();
-        };
-        readings
-            .exit_nodes
-            .hover_card_with(vec![self.status_section(exit_node_choices)])
-    }
-
     fn icon_view<'node>(&self, config: &Config) -> Element<'node, TailnetRowMessage> {
         status_glyph(
             Phosphor::SignOut(Weight::Regular).into(),
@@ -130,14 +117,14 @@ impl ExitNodeChoice {
 
 impl PanelNode for ExitNodeChoice {
     type Message = TailnetRowMessage;
-    type Input<'input> = TailnetRowInput<'input>;
+    type Input<'input> = PlacedReading<'input, TailnetReadings>;
 
     fn gestures<'node>(
         &'node self,
         _config: &'node Config,
-        input: TailnetRowInput<'node>,
+        input: PlacedReading<'node, TailnetReadings>,
     ) -> NodeGestures<'node, TailnetRowMessage> {
-        let readings = input.readings;
+        let readings = input.reading;
         let Some(exit_node_choices) = running_exit_node_choices(readings) else {
             return NodeGestures::default();
         };
@@ -166,7 +153,7 @@ impl PanelNode for ExitNodeChoice {
         &'node self,
         config: &'node Config,
         _clock: Clock,
-        input: TailnetRowInput<'node>,
+        input: PlacedReading<'node, TailnetReadings>,
     ) -> Element<'node, TailnetRowMessage> {
         let gestures = self.gestures(config, input);
         match input.place {
@@ -174,14 +161,14 @@ impl PanelNode for ExitNodeChoice {
                 .menu_row(MenuRow::new(
                     MenuRowContent::new(self.name().to_string())
                         .icon(move |_engagement| self.icon_view(config))
-                        .value(self.value_view(config, input.readings, &gestures))
+                        .value(self.value_view(config, input.reading, &gestures))
                         .toggles(self.state.toggles(config)),
                 ))
                 .view(layout, menu_metrics(config)),
             NodePlace::PanelItem => PanelItem::new(
                 row![
                     self.icon_view(config),
-                    self.value_view(config, input.readings, &gestures)
+                    self.value_view(config, input.reading, &gestures)
                 ]
                 .spacing(config.theme.spacing.item_gap)
                 .align_y(Alignment::Center)
@@ -189,7 +176,7 @@ impl PanelNode for ExitNodeChoice {
             )
             .pressed_by(gestures)
             .view(&self.state, config),
-            NodePlace::Handle(_) => self.value_view(config, input.readings, &gestures),
+            NodePlace::Handle(_) => self.value_view(config, input.reading, &gestures),
         }
     }
 
@@ -203,5 +190,31 @@ impl PanelNode for ExitNodeChoice {
             TailnetRowMessage::Press(_) => NodeAction::None,
             TailnetRowMessage::State(message) => self.state.update(message),
         }
+    }
+}
+
+impl HoverCarded for ExitNodeChoice {
+    type CardInput<'input> = PlacedReading<'input, TailnetReadings>;
+
+    fn name(&self) -> NodeName {
+        Self::row_name(&self.option)
+    }
+
+    fn card<'node>(
+        &'node self,
+        config: &'node Config,
+        _clock: Clock,
+        input: Self::CardInput<'node>,
+    ) -> NodeCard {
+        let readings = input.reading;
+        let sections = 'sections: {
+            let Some(exit_node_choices) = running_exit_node_choices(readings) else {
+                break 'sections Vec::new();
+            };
+            readings
+                .exit_nodes
+                .hover_card_with(vec![self.status_section(exit_node_choices)])
+        };
+        NodeCard::described(sections, &self.gestures(config, input))
     }
 }

@@ -25,8 +25,7 @@ use uom::si::{f64::Ratio, ratio::ratio};
 
 pub use self::{
     library_groups::{SteamGame, SteamGameInput, SteamGameMessage},
-    steam_games_collection::SteamGamesInput,
-    steam_tools::{SteamTools, SteamToolsMessage, ToolsInput},
+    steam_tools::{SteamTools, SteamToolsMessage},
 };
 use crate::group_indicators::{
     node_tree::{NodePlace, NodeStateMessage, RestoredStates},

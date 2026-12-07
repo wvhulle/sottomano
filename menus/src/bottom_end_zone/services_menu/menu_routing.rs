@@ -17,7 +17,7 @@ use super::{
     pending_upgrades_group::PendingUpgradesMessage, systemd_manager_group::SystemdManagerMessage,
 };
 use crate::group_indicators::node_tree::{
-    CascadeGroup, NodeAction, NodeCard, NodePlace, NodeStateMessage, PanelNode,
+    CascadeGroup, HoverCarded, NodeAction, NodeCard, NodePlace, NodeStateMessage, PanelNode,
 };
 
 #[derive(Debug, Clone)]
@@ -226,17 +226,19 @@ impl ServicesMenu {
     pub fn card(&self, key: &IndicatorKey, config: &Config, clock: Clock) -> NodeCard {
         let row = NodeName::Named(key.name.clone());
         match key.group.family {
-            IndicatorGroupFamily::LlamaServer => self.llama_server.card(&row, config),
-            IndicatorGroupFamily::CiRuns => self.ci_runs.card(&row, config),
-            IndicatorGroupFamily::ClaudeUsage => self.claude_usage.card(&row, config, clock),
-            IndicatorGroupFamily::CopilotUsage => self.copilot_usage.card(&row, config),
+            IndicatorGroupFamily::LlamaServer => self.llama_server.card(config, clock, &row),
+            IndicatorGroupFamily::CiRuns => self.ci_runs.card(config, clock, &row),
+            IndicatorGroupFamily::ClaudeUsage => self.claude_usage.card(config, clock, &row),
+            IndicatorGroupFamily::CopilotUsage => self.copilot_usage.card(config, clock, &row),
             IndicatorGroupFamily::OpenRouterCredit => {
-                self.openrouter_credit.card(&row, config, clock)
+                self.openrouter_credit.card(config, clock, &row)
             }
-            IndicatorGroupFamily::SystemdManager => self.systemd_manager.card(&row, config),
-            IndicatorGroupFamily::SystemJournal => self.system_journal.card(&row, config, clock),
-            IndicatorGroupFamily::UserJournal => self.user_journal.card(&row, config, clock),
-            IndicatorGroupFamily::PendingUpgrades => self.pending_upgrades.card(&row, config),
+            IndicatorGroupFamily::SystemdManager => self.systemd_manager.card(config, clock, &row),
+            IndicatorGroupFamily::SystemJournal => self.system_journal.card(config, clock, &row),
+            IndicatorGroupFamily::UserJournal => self.user_journal.card(config, clock, &row),
+            IndicatorGroupFamily::PendingUpgrades => {
+                self.pending_upgrades.card(config, clock, &row)
+            }
             _ => NodeCard::default(),
         }
     }

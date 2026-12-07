@@ -26,10 +26,13 @@ use sottomano_system_readings::{
 };
 use sottomano_toml_config::{Config, severity::Severity};
 
-use super::bluetooth_adapter::{BluetoothAdapterReadings, BluetoothRowInput};
+use super::bluetooth_adapter::BluetoothAdapterReadings;
 use crate::group_indicators::{
     indicator_drawing::{ReadoutBadge, badged},
-    node_tree::{IndicatorState, NodeAction, NodePlace, NodeStateMessage, PanelItem, PanelNode},
+    node_tree::{
+        HoverCarded, IndicatorState, NodeAction, NodeCard, NodePlace, NodeStateMessage, PanelItem,
+        PanelNode, PlacedReading,
+    },
 };
 
 pub(super) const BLUETOOTH_ADAPTER_NAME: &str = "Bluetooth adapter";
@@ -82,44 +85,7 @@ pub struct AdapterRadio {
 }
 
 impl AdapterRadio {
-    pub fn name(&self) -> NodeName {
-        NodeName::fixed(BLUETOOTH_ADAPTER_NAME)
-    }
-
-    pub fn sections(&self, readings: &BluetoothAdapterReadings, clock: Clock) -> Vec<Section> {
-        let adapter = &readings.adapter;
-        let connected_count = match &adapter.power {
-            AdapterPower::On(powered) => vec![LabeledValue::new(
-                "Connected",
-                Quantity::count(powered.connected.len()),
-            )],
-            AdapterPower::Off | AdapterPower::SwitchingOn | AdapterPower::SwitchingOff => {
-                Vec::new()
-            }
-        };
-        let overview = Section::new(
-            format!("Bluetooth {}", adapter.controller_name),
-            dictionary_table(
-                once(LabeledValue::new(
-                    "Power",
-                    power_description(&adapter.power),
-                ))
-                .chain(connected_count),
-            ),
-        );
-        let kernel_errors = adapter_kernel_errors(readings, clock);
-        once(overview)
-            .chain(
-                KernelErrorListing {
-                    kernel_errors: &kernel_errors,
-                }
-                .section(),
-            )
-            .collect()
-    }
-
-    pub(super) fn icon_view<'node>(
-        &self,
+    pub fn icon_view<'node>(
         config: &Config,
         readings: &BluetoothAdapterReadings,
         clock: Clock,
@@ -137,8 +103,7 @@ impl AdapterRadio {
         )
     }
 
-    pub(super) fn value_view<'node>(
-        &self,
+    pub fn value_view<'node>(
         config: &'node Config,
         readings: &'node BluetoothAdapterReadings,
         clock: Clock,
@@ -166,26 +131,26 @@ impl AdapterRadio {
 
 impl PanelNode for AdapterRadio {
     type Message = NodeStateMessage;
-    type Input<'input> = BluetoothRowInput<'input>;
+    type Input<'input> = PlacedReading<'input, BluetoothAdapterReadings>;
 
     fn view<'node>(
         &'node self,
         config: &'node Config,
         clock: Clock,
-        input: BluetoothRowInput<'node>,
+        input: PlacedReading<'node, BluetoothAdapterReadings>,
     ) -> Element<'node, NodeStateMessage> {
         match input.place {
             NodePlace::MenuRow(layout) | NodePlace::MenuHeader(layout) => MenuRow::new(
                 MenuRowContent::new(self.name().to_string())
-                    .icon(move |_engagement| self.icon_view(config, input.readings, clock))
-                    .value(self.value_view(config, input.readings, clock))
+                    .icon(move |_engagement| Self::icon_view(config, input.reading, clock))
+                    .value(Self::value_view(config, input.reading, clock))
                     .toggles(self.state.toggles(config)),
             )
             .view(layout, menu_metrics(config)),
-            NodePlace::PanelItem => PanelItem::new(self.icon_view(config, input.readings, clock))
-                .value(self.value_view(config, input.readings, clock))
+            NodePlace::PanelItem => PanelItem::new(Self::icon_view(config, input.reading, clock))
+                .value(Self::value_view(config, input.reading, clock))
                 .view(&self.state, config),
-            NodePlace::Handle(_) => self.value_view(config, input.readings, clock),
+            NodePlace::Handle(_) => Self::value_view(config, input.reading, clock),
         }
     }
 
@@ -196,5 +161,54 @@ impl PanelNode for AdapterRadio {
         _clock: Clock,
     ) -> NodeAction<NodeStateMessage> {
         self.state.update(message)
+    }
+}
+
+impl HoverCarded for AdapterRadio {
+    type CardInput<'input> = PlacedReading<'input, BluetoothAdapterReadings>;
+
+    fn name(&self) -> NodeName {
+        NodeName::fixed(BLUETOOTH_ADAPTER_NAME)
+    }
+
+    fn card<'node>(
+        &'node self,
+        config: &'node Config,
+        clock: Clock,
+        input: Self::CardInput<'node>,
+    ) -> NodeCard {
+        let readings = input.reading;
+        let sections = {
+            let adapter = &readings.adapter;
+            let connected_count = match &adapter.power {
+                AdapterPower::On(powered) => vec![LabeledValue::new(
+                    "Connected",
+                    Quantity::count(powered.connected.len()),
+                )],
+                AdapterPower::Off | AdapterPower::SwitchingOn | AdapterPower::SwitchingOff => {
+                    Vec::new()
+                }
+            };
+            let overview = Section::new(
+                format!("Bluetooth {}", adapter.controller_name),
+                dictionary_table(
+                    once(LabeledValue::new(
+                        "Power",
+                        power_description(&adapter.power),
+                    ))
+                    .chain(connected_count),
+                ),
+            );
+            let kernel_errors = adapter_kernel_errors(readings, clock);
+            once(overview)
+                .chain(
+                    KernelErrorListing {
+                        kernel_errors: &kernel_errors,
+                    }
+                    .section(),
+                )
+                .collect()
+        };
+        NodeCard::described(sections, &self.gestures(config, input))
     }
 }

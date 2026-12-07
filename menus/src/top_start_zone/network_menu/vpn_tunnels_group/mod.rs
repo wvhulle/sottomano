@@ -33,8 +33,8 @@ use self::{
 };
 use crate::group_indicators::{
     node_tree::{
-        BusLink, GroupState, IndicatorState, NodeAction, NodeCard, NodeFeed, NodePlace,
-        NodeStateMessage, PanelItem, PanelNode, PinState, RestoredStates,
+        BusLink, GroupState, HoverCarded, IndicatorState, NodeAction, NodeCard, NodePlace,
+        NodeStateMessage, PanelItem, PanelNode, PinState, PlacedReading, RestoredStates,
     },
     subscribed_snapshot::SubscribedSnapshot,
 };
@@ -46,12 +46,6 @@ pub mod wireguard_tunnel;
 pub struct VpnReadings {
     pub wireguard: SubscribedSnapshot<Wireguard>,
     pub network_manager_vpns: SubscribedSnapshot<NetworkManagerVpns>,
-}
-
-#[derive(Clone, Copy)]
-pub struct VpnRowInput<'input> {
-    pub readings: &'input VpnReadings,
-    pub place: NodePlace,
 }
 
 pub struct VpnTunnelsGroup {
@@ -113,11 +107,6 @@ impl Default for VpnTunnelsGroup {
 }
 
 impl VpnTunnelsGroup {
-    #[must_use]
-    pub fn name(&self) -> NodeName {
-        NodeName::fixed(IndicatorGroupFamily::VpnTunnels.title())
-    }
-
     fn new_row_state(&self, name: NodeName) -> IndicatorState {
         let mut state = IndicatorState::from(self.state.row_key(name));
         self.restored.prepare(&mut state, &self.state.setting());
@@ -178,11 +167,6 @@ impl VpnTunnelsGroup {
             .collect();
     }
 
-    fn icon_view<'node>(&self, config: &Config) -> Element<'node, VpnTunnelsMessage> {
-        IconGlyph::from(Phosphor::ShieldCheck(Weight::Regular))
-            .view(config.theme.font.icon_size_px, text_color)
-    }
-
     fn placed_rows<'node, Placed>(
         &'node self,
         config: &'node Config,
@@ -191,8 +175,8 @@ impl VpnTunnelsGroup {
         shown: impl Fn(&IndicatorState) -> bool,
         placed: impl Fn(&IndicatorState, Element<'node, VpnTunnelsMessage>) -> Placed,
     ) -> Vec<Placed> {
-        let input = VpnRowInput {
-            readings: &self.readings,
+        let input = PlacedReading {
+            reading: &self.readings,
             place,
         };
         self.tunnels
@@ -235,36 +219,6 @@ impl VpnTunnelsGroup {
             |_| true,
             IndicatorState::menu_item,
         )
-    }
-
-    #[must_use]
-    pub fn card(&self, config: &Config, row: &NodeName) -> NodeCard {
-        let readings = &self.readings;
-        let input = VpnRowInput {
-            readings,
-            place: NodePlace::PanelItem,
-        };
-        let tunnel_card = self
-            .tunnels
-            .values()
-            .find(|tunnel| tunnel.name() == *row)
-            .map(|tunnel| {
-                NodeCard::described(tunnel.sections(readings), &tunnel.gestures(config, input))
-            });
-        let connection_card = self
-            .connections
-            .values()
-            .find(|connection| connection.name() == *row)
-            .map(|connection| {
-                NodeCard::described(
-                    connection.sections(readings),
-                    &connection.gestures(config, input),
-                )
-            });
-        tunnel_card.or(connection_card).unwrap_or_else(|| NodeCard {
-            sections: Vec::new(),
-            press_actions: Vec::new(),
-        })
     }
 
     fn to_rows(
@@ -315,17 +269,22 @@ impl PanelNode for VpnTunnelsGroup {
         clock: Clock,
         place: NodePlace,
     ) -> Element<'node, VpnTunnelsMessage> {
+        fn icon_view<'node>(config: &Config) -> Element<'node, VpnTunnelsMessage> {
+            IconGlyph::from(Phosphor::ShieldCheck(Weight::Regular))
+                .view(config.theme.font.icon_size_px, text_color)
+        }
+
         match place {
             NodePlace::MenuHeader(layout) | NodePlace::MenuRow(layout) => MenuRow::new(
                 MenuRowContent::new(self.name().to_string())
-                    .icon(move |_engagement| self.icon_view(config))
+                    .icon(move |_engagement| icon_view(config))
                     .value(Space::new())
                     .toggles(self.state.toggles(config, MenuRowEmphasis::Plain)),
             )
             .view(layout, menu_metrics(config)),
             NodePlace::PanelItem => Row::with_children(
                 (self.state.pin == PinState::Pinned)
-                    .then(|| PanelItem::new(self.icon_view(config)).group_view(&self.state, config))
+                    .then(|| PanelItem::new(icon_view(config)).group_view(&self.state, config))
                     .into_iter()
                     .chain(self.placed_rows(
                         config,
@@ -337,7 +296,7 @@ impl PanelNode for VpnTunnelsGroup {
             )
             .align_y(Alignment::Center)
             .into(),
-            NodePlace::Handle(_) => self.icon_view(config),
+            NodePlace::Handle(_) => icon_view(config),
         }
     }
 
@@ -392,18 +351,12 @@ impl PanelNode for VpnTunnelsGroup {
     fn subscription(&self, config: &Config) -> Subscription<VpnTunnelsMessage> {
         Subscription::batch(
             [
-                NodeFeed::on_bus::<Wireguard, _>(
-                    &self.system_bus,
-                    |bus, ()| bus,
-                    VpnTunnelsMessage::Wireguard,
-                )
-                .subscription(),
-                NodeFeed::on_bus::<NetworkManagerVpns, _>(
-                    &self.system_bus,
-                    |bus, ()| bus,
-                    VpnTunnelsMessage::NetworkManagerVpns,
-                )
-                .subscription(),
+                self.system_bus
+                    .snapshot_subscription::<Wireguard>(|bus| bus)
+                    .map(VpnTunnelsMessage::Wireguard),
+                self.system_bus
+                    .snapshot_subscription::<NetworkManagerVpns>(|bus| bus)
+                    .map(VpnTunnelsMessage::NetworkManagerVpns),
             ]
             .into_iter()
             .chain(self.tunnels.iter().map(|(tunnel_name, tunnel)| {
@@ -413,5 +366,40 @@ impl PanelNode for VpnTunnelsGroup {
                     .map(|(tunnel_name, message)| VpnTunnelsMessage::Tunnel(tunnel_name, message))
             })),
         )
+    }
+}
+
+impl HoverCarded for VpnTunnelsGroup {
+    type CardInput<'input> = &'input NodeName;
+
+    fn name(&self) -> NodeName {
+        NodeName::fixed(IndicatorGroupFamily::VpnTunnels.title())
+    }
+
+    fn card<'node>(
+        &'node self,
+        config: &'node Config,
+        clock: Clock,
+        row: &'node NodeName,
+    ) -> NodeCard {
+        let readings = &self.readings;
+        let input = PlacedReading {
+            reading: readings,
+            place: NodePlace::PanelItem,
+        };
+        let tunnel_card = self
+            .tunnels
+            .values()
+            .find(|tunnel| tunnel.name() == *row)
+            .map(|tunnel| tunnel.card(config, clock, input));
+        let connection_card = self
+            .connections
+            .values()
+            .find(|connection| connection.name() == *row)
+            .map(|connection| connection.card(config, clock, input));
+        tunnel_card.or(connection_card).unwrap_or_else(|| NodeCard {
+            sections: Vec::new(),
+            press_actions: Vec::new(),
+        })
     }
 }

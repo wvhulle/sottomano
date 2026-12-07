@@ -9,7 +9,9 @@ use super::{
     mounted_filesystem_group::{FilesystemCard, FilesystemMessage},
     subvolume_usage::{SubvolumeSpace, subvolume_row_name},
 };
-use crate::group_indicators::node_tree::{IndicatorState, NodeAction, NodeStateMessage, PanelNode};
+use crate::group_indicators::node_tree::{
+    HoverCarded, IndicatorState, NodeAction, NodeStateMessage, PanelNode,
+};
 
 impl FilesystemCard {
     pub(super) fn usage_alerts(

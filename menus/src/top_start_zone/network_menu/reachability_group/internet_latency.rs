@@ -6,12 +6,12 @@ use corredo::{
 };
 use iced::{Element, Subscription, widget::Space};
 use sottomano_surfaces::{
-    background_runtime::clock::Clock,
+    background_runtime::{background_work::snapshot_subscription, clock::Clock},
     glyph_icons::{
         icon_glyph::IconGlyph,
         phosphor::{Phosphor, Weight},
     },
-    hover_cards::hover_card_body::{Section, SectionTitle},
+    hover_cards::hover_card_body::SectionTitle,
     indicator_group_identity::NodeName,
     shell_theme::{menu_row_metrics::menu_metrics, status_look::StatusLook},
 };
@@ -26,8 +26,8 @@ use crate::{
         gauge::Gauge,
         indicator_alert::NodeAlert,
         node_tree::{
-            IndicatorState, Liveness, NodeAction, NodeFeed, NodePlace, NodeStateMessage, NodeValue,
-            PanelItem, PanelNode,
+            HoverCarded, IndicatorState, Liveness, NodeAction, NodeCard, NodePlace,
+            NodeStateMessage, NodeValue, PanelItem, PanelNode,
         },
         subscribed_snapshot::SubscribedSnapshot,
     },
@@ -63,28 +63,6 @@ impl From<NodeStateMessage> for InternetRoundTripMessage {
 }
 
 impl InternetRoundTrip {
-    pub fn name(&self) -> NodeName {
-        NodeName::fixed(InternetLatency::NAME)
-    }
-
-    pub fn sections(&self) -> Vec<Section> {
-        self.latency.sections_described_by(|latency| {
-            vec![probe_window_section(
-                SectionTitle::captioned(
-                    "Ping",
-                    "Echo round trips every five seconds to a host on the internet, through \
-                     whichever connection carries the traffic.",
-                ),
-                &latency.window,
-            )]
-        })
-    }
-
-    fn icon_view<'node>(&self, config: &Config) -> Element<'node, InternetRoundTripMessage> {
-        IconGlyph::from(Phosphor::Timer(Weight::Regular))
-            .view(config.theme.font.icon_size_px, text_color)
-    }
-
     fn value_view<'node>(
         &'node self,
         config: &'node Config,
@@ -117,15 +95,20 @@ impl PanelNode for InternetRoundTrip {
         _clock: Clock,
         place: NodePlace,
     ) -> Element<'node, InternetRoundTripMessage> {
+        fn icon_view<'node>(config: &Config) -> Element<'node, InternetRoundTripMessage> {
+            IconGlyph::from(Phosphor::Timer(Weight::Regular))
+                .view(config.theme.font.icon_size_px, text_color)
+        }
+
         match place {
             NodePlace::MenuRow(layout) | NodePlace::MenuHeader(layout) => MenuRow::new(
                 MenuRowContent::new(self.name().to_string())
-                    .icon(move |_engagement| self.icon_view(config))
+                    .icon(move |_engagement| icon_view(config))
                     .value(self.value_view(config))
                     .toggles(self.state.toggles(config)),
             )
             .view(layout, menu_metrics(config)),
-            NodePlace::PanelItem => PanelItem::new(self.icon_view(config))
+            NodePlace::PanelItem => PanelItem::new(icon_view(config))
                 .value(self.value_view(config))
                 .view(&self.state, config),
             NodePlace::Handle(_) => self.value_view(config),
@@ -155,12 +138,40 @@ impl PanelNode for InternetRoundTrip {
         match self.state.liveness() {
             Liveness::Closed => Subscription::none(),
             Liveness::Open | Liveness::Pinned | Liveness::Watched => {
-                NodeFeed::snapshot_feed::<InternetLatency>(
+                snapshot_subscription::<InternetLatency>(
                     config.panel_menus.network.reachability.latency_target,
-                    InternetRoundTripMessage::Latency,
                 )
-                .subscription()
+                .map(InternetRoundTripMessage::Latency)
             }
         }
+    }
+}
+
+impl HoverCarded for InternetRoundTrip {
+    type CardInput<'input> = NodePlace;
+
+    fn name(&self) -> NodeName {
+        NodeName::fixed(InternetLatency::NAME)
+    }
+
+    fn card<'node>(
+        &'node self,
+        config: &'node Config,
+        _clock: Clock,
+        input: Self::CardInput<'node>,
+    ) -> NodeCard {
+        let sections = {
+            self.latency.sections_described_by(|latency| {
+                vec![probe_window_section(
+                    SectionTitle::captioned(
+                        "Ping",
+                        "Echo round trips every five seconds to a host on the internet, through \
+                         whichever connection carries the traffic.",
+                    ),
+                    &latency.window,
+                )]
+            })
+        };
+        NodeCard::described(sections, &self.gestures(config, input))
     }
 }

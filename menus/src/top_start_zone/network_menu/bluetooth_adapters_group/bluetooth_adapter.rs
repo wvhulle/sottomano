@@ -31,8 +31,8 @@ use super::{
 };
 use crate::{
     group_indicators::node_tree::{
-        GroupState, IndicatorState, NodeAction, NodeCard, NodePlace, NodeStateMessage, PanelItem,
-        PanelNode, PinState, RestoredStates,
+        GroupState, HoverCarded, IndicatorState, NodeAction, NodeCard, NodePlace, NodeStateMessage,
+        PanelItem, PanelNode, PinState, PlacedReading, RestoredStates,
     },
     top_end_zone::gaming_menu::gamepad_group::GamepadGroup,
     top_start_zone::network_menu::discovery_freshness::DiscoveryFreshness,
@@ -43,12 +43,6 @@ pub struct BluetoothAdapterReadings {
     pub naming: AdapterNaming,
     pub kernel_errors: Vec<DeviceKernelError>,
     pub freshness: DiscoveryFreshness,
-}
-
-#[derive(Clone, Copy)]
-pub struct BluetoothRowInput<'input> {
-    pub readings: &'input BluetoothAdapterReadings,
-    pub place: NodePlace,
 }
 
 #[derive(Clone, Copy)]
@@ -154,16 +148,11 @@ impl BluetoothAdapterGroup {
             .collect();
     }
 
-    fn row_input(&self, place: NodePlace) -> BluetoothRowInput<'_> {
-        BluetoothRowInput {
-            readings: &self.readings,
+    fn row_input(&self, place: NodePlace) -> PlacedReading<'_, BluetoothAdapterReadings> {
+        PlacedReading {
+            reading: &self.readings,
             place,
         }
-    }
-
-    fn icon_view<'node>(&self, config: &Config) -> Element<'node, BluetoothAdapterMessage> {
-        IconGlyph::from(Phosphor::BluetoothConnected(Weight::Regular))
-            .view(config.theme.font.icon_size_px, text_color)
     }
 
     fn headline_view<'node>(
@@ -264,14 +253,8 @@ impl BluetoothAdapterGroup {
         let readings = &self.readings;
         let input = self.row_input(NodePlace::PanelItem);
         match row {
-            name if *name == self.radio.name() => NodeCard::described(
-                self.radio.sections(readings, clock),
-                &self.radio.gestures(config, input),
-            ),
-            name if *name == self.power.name() => NodeCard::described(
-                self.power.sections(readings),
-                &self.power.gestures(config, input),
-            ),
+            name if *name == self.radio.name() => self.radio.card(config, clock, input),
+            name if *name == self.power.name() => self.power.card(config, clock, input),
             name => self
                 .peripherals
                 .values()
@@ -288,10 +271,7 @@ impl BluetoothAdapterGroup {
                             reconnects,
                             place: NodePlace::PanelItem,
                         };
-                        NodeCard::described(
-                            peripheral.sections(peripheral_input, clock),
-                            &peripheral.gestures(config, peripheral_input),
-                        )
+                        peripheral.card(config, clock, peripheral_input)
                     },
                 ),
         }
@@ -338,10 +318,15 @@ impl PanelNode for BluetoothAdapterGroup {
         clock: Clock,
         input: BluetoothAdapterInput<'node>,
     ) -> Element<'node, BluetoothAdapterMessage> {
+        fn icon_view<'node>(config: &Config) -> Element<'node, BluetoothAdapterMessage> {
+            IconGlyph::from(Phosphor::BluetoothConnected(Weight::Regular))
+                .view(config.theme.font.icon_size_px, text_color)
+        }
+
         match input.place {
             NodePlace::MenuHeader(layout) | NodePlace::MenuRow(layout) => MenuRow::new(
                 MenuRowContent::new(self.name.to_string())
-                    .icon(move |_engagement| self.icon_view(config))
+                    .icon(move |_engagement| icon_view(config))
                     .value(self.headline_view(config, clock, NodePlace::Handle(Default::default())))
                     .toggles(self.state.toggles(config, MenuRowEmphasis::Plain)),
             )
@@ -350,13 +335,11 @@ impl PanelNode for BluetoothAdapterGroup {
                 (self.state.pin == PinState::Pinned)
                     .then(|| {
                         PanelItem::new(
-                            self.radio
-                                .icon_view(config, &self.readings, clock)
+                            AdapterRadio::icon_view(config, &self.readings, clock)
                                 .map(BluetoothAdapterMessage::Radio),
                         )
                         .value(
-                            self.radio
-                                .value_view(config, &self.readings, clock)
+                            AdapterRadio::value_view(config, &self.readings, clock)
                                 .map(BluetoothAdapterMessage::Radio),
                         )
                         .group_view(&self.state, config)
@@ -373,7 +356,7 @@ impl PanelNode for BluetoothAdapterGroup {
             .align_y(Alignment::Center)
             .into(),
             NodePlace::Handle(_) => row![
-                self.icon_view(config),
+                icon_view(config),
                 self.headline_view(config, clock, input.place)
             ]
             .spacing(config.theme.spacing.item_gap)

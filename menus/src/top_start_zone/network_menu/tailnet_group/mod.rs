@@ -9,7 +9,10 @@ use iced::{
     widget::{Row, Space},
 };
 use sottomano_surfaces::{
-    background_runtime::clock::Clock,
+    background_runtime::{
+        background_work::{first_delivery, snapshot_subscription},
+        clock::Clock,
+    },
     glyph_icons::{icon_glyph::IconGlyph, simple_icons::SimpleIcon},
     indicator_group_identity::{IndicatorGroupFamily, IndicatorGroupIdentity, NodeName},
     shell_theme::menu_row_metrics::menu_metrics,
@@ -32,8 +35,8 @@ use self::{
 };
 use crate::group_indicators::{
     node_tree::{
-        BusLink, GroupState, IndicatorState, Liveness, NodeAction, NodeFeed, NodePlace,
-        NodeStateMessage, NodeValue, PanelItem, PanelNode, PinState, Presence,
+        BusLink, GroupState, HoverCarded, IndicatorState, Liveness, NodeAction, NodePlace,
+        NodeStateMessage, NodeValue, PanelItem, PanelNode, PinState, PlacedReading, Presence,
     },
     subscribed_snapshot::SubscribedSnapshot,
 };
@@ -54,12 +57,6 @@ mod tailnet_rows;
 pub struct TailnetReadings {
     pub tailscale: SubscribedSnapshot<Tailscale>,
     pub exit_nodes: SubscribedSnapshot<TailscaleExitNodes>,
-}
-
-#[derive(Clone, Copy)]
-pub struct TailnetRowInput<'input> {
-    pub readings: &'input TailnetReadings,
-    pub place: NodePlace,
 }
 
 pub struct TailnetGroup {
@@ -107,8 +104,8 @@ pub fn running_presence(tailscale: &SubscribedSnapshot<Tailscale>) -> Presence {
 
 fn refreshed_feeds() -> Task<TailnetMessage> {
     Task::batch([
-        NodeFeed::snapshot_feed::<Tailscale>((), TailnetMessage::Tailscale).refresh(),
-        NodeFeed::snapshot_feed::<TailscaleExitNodes>((), TailnetMessage::ExitNodes).refresh(),
+        first_delivery::<Tailscale>(()).map(TailnetMessage::Tailscale),
+        first_delivery::<TailscaleExitNodes>(()).map(TailnetMessage::ExitNodes),
     ])
 }
 
@@ -157,20 +154,11 @@ impl TailnetGroup {
         }
     }
 
-    #[must_use]
-    pub fn name(&self) -> NodeName {
-        NodeName::fixed(IndicatorGroupFamily::Tailnet.title())
-    }
-
-    pub(super) fn row_input(&self, place: NodePlace) -> TailnetRowInput<'_> {
-        TailnetRowInput {
-            readings: &self.readings,
+    pub(super) fn row_input(&self, place: NodePlace) -> PlacedReading<'_, TailnetReadings> {
+        PlacedReading {
+            reading: &self.readings,
             place,
         }
-    }
-
-    fn icon_view<'node>(&self, config: &Config) -> Element<'node, TailnetMessage> {
-        IconGlyph::from(SimpleIcon::Tailscale).view(config.theme.font.icon_size_px, text_color)
     }
 
     fn to_rows(
@@ -216,17 +204,21 @@ impl PanelNode for TailnetGroup {
         clock: Clock,
         place: NodePlace,
     ) -> Element<'node, TailnetMessage> {
+        fn icon_view<'node>(config: &Config) -> Element<'node, TailnetMessage> {
+            IconGlyph::from(SimpleIcon::Tailscale).view(config.theme.font.icon_size_px, text_color)
+        }
+
         match place {
             NodePlace::MenuHeader(layout) | NodePlace::MenuRow(layout) => MenuRow::new(
                 MenuRowContent::new(self.name().to_string())
-                    .icon(move |_engagement| self.icon_view(config))
+                    .icon(move |_engagement| icon_view(config))
                     .value(Space::new())
                     .toggles(self.state.toggles(config, MenuRowEmphasis::Plain)),
             )
             .view(layout, menu_metrics(config)),
             NodePlace::PanelItem => Row::with_children(
                 (self.state.pin == PinState::Pinned)
-                    .then(|| PanelItem::new(self.icon_view(config)).group_view(&self.state, config))
+                    .then(|| PanelItem::new(icon_view(config)).group_view(&self.state, config))
                     .into_iter()
                     .chain(self.placed_rows(
                         config,
@@ -238,7 +230,7 @@ impl PanelNode for TailnetGroup {
             )
             .align_y(Alignment::Center)
             .into(),
-            NodePlace::Handle(_) => self.icon_view(config),
+            NodePlace::Handle(_) => icon_view(config),
         }
     }
 
@@ -315,9 +307,8 @@ impl PanelNode for TailnetGroup {
         .any(|liveness| liveness != Liveness::Closed);
         let shared_readings = if readers_live {
             Subscription::batch([
-                NodeFeed::snapshot_feed::<Tailscale>((), TailnetMessage::Tailscale).subscription(),
-                NodeFeed::snapshot_feed::<TailscaleExitNodes>((), TailnetMessage::ExitNodes)
-                    .subscription(),
+                snapshot_subscription::<Tailscale>(()).map(TailnetMessage::Tailscale),
+                snapshot_subscription::<TailscaleExitNodes>(()).map(TailnetMessage::ExitNodes),
             ])
         } else {
             Subscription::none()

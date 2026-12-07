@@ -12,7 +12,7 @@ use self::{
     wifi_adapters_group::WifiAdapters,
 };
 use crate::{
-    group_indicators::node_tree::{NodeCard, NodePlace},
+    group_indicators::node_tree::{HoverCarded, NodeCard},
     top_end_zone::gaming_menu::gamepad_group::GamepadGroup,
 };
 
@@ -28,12 +28,6 @@ pub mod reachability_group;
 pub mod tailnet_group;
 pub mod vpn_tunnels_group;
 pub mod wifi_adapters_group;
-
-#[derive(Clone, Copy)]
-pub struct NetworkMenuInput<'input> {
-    pub gamepad: &'input GamepadGroup,
-    pub place: NodePlace,
-}
 
 pub struct NetworkMenu {
     pub wifi_adapters: WifiAdapters,
@@ -73,15 +67,21 @@ impl NetworkMenu {
         let identity = &key.group;
         let row = NodeName::Named(key.name.clone());
         match identity.family {
-            IndicatorGroupFamily::WifiAdapters => self.wifi_adapters.card(config, identity, &row),
-            IndicatorGroupFamily::MobileModems => self.mobile_modems.card(config, identity, &row),
-            IndicatorGroupFamily::EthernetPorts => self.ethernet_ports.card(config, identity, &row),
+            IndicatorGroupFamily::WifiAdapters => {
+                self.wifi_adapters.card(config, identity, &row, clock)
+            }
+            IndicatorGroupFamily::MobileModems => {
+                self.mobile_modems.card(config, identity, &row, clock)
+            }
+            IndicatorGroupFamily::EthernetPorts => {
+                self.ethernet_ports.card(config, identity, &row, clock)
+            }
             IndicatorGroupFamily::BluetoothAdapters => self
                 .bluetooth_adapters
                 .card(config, clock, identity, &row, gamepad),
-            IndicatorGroupFamily::Reachability => self.reachability.card(config, &row),
+            IndicatorGroupFamily::Reachability => self.reachability.card(config, clock, &row),
             IndicatorGroupFamily::Tailnet => self.tailnet.card(config, clock, &row),
-            IndicatorGroupFamily::VpnTunnels => self.vpn_tunnels.card(config, &row),
+            IndicatorGroupFamily::VpnTunnels => self.vpn_tunnels.card(config, clock, &row),
             _ => NodeCard::default(),
         }
     }

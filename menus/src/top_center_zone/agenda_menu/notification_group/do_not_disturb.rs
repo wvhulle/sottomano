@@ -8,7 +8,6 @@ use iced::{Alignment, Element, widget::row};
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
     glyph_icons::phosphor::{Phosphor, Weight},
-    hover_cards::hover_card_body::Section,
     indicator_group_identity::NodeName,
     shell_theme::{
         engaged_looks::status_glyph, menu_row_metrics::menu_metrics, status_look::StatusLook,
@@ -19,12 +18,10 @@ use sottomano_toml_config::Config;
 use super::NotificationInput;
 use crate::{
     group_indicators::node_tree::{
-        GestureResponse, IndicatorState, NodeAction, NodeGesture, NodeGestures, NodePlace,
-        NodeStateMessage, PanelItem, PanelNode,
+        GestureResponse, HoverCarded, IndicatorState, NodeAction, NodeCard, NodeGesture,
+        NodeGestures, NodePlace, NodeStateMessage, PanelItem, PanelNode,
     },
-    top_center_zone::agenda_menu::quiet_schedule_group::{
-        QuietScheduleGroup, quiet_window::QuietPhase,
-    },
+    top_center_zone::agenda_menu::quiet_schedule_group::quiet_window::QuietPhase,
 };
 
 pub(super) const DO_NOT_DISTURB_NAME: &str = "Do not disturb";
@@ -45,27 +42,7 @@ impl From<NodeStateMessage> for DoNotDisturbMessage {
     }
 }
 
-impl DoNotDisturb {
-    pub fn name(&self) -> NodeName {
-        NodeName::fixed(DO_NOT_DISTURB_NAME)
-    }
-
-    pub fn sections(&self, quiet_schedule: &QuietScheduleGroup, clock: Clock) -> Vec<Section> {
-        quiet_schedule.do_not_disturb_hover_card(clock)
-    }
-
-    fn icon_view<'node>(
-        &self,
-        config: &Config,
-        quiet_phase: QuietPhase,
-    ) -> Element<'node, DoNotDisturbMessage> {
-        status_glyph(
-            Phosphor::Prohibit(Weight::Regular).into(),
-            StatusLook::from(quiet_phase),
-            config.theme.font.icon_size_px,
-        )
-    }
-}
+impl DoNotDisturb {}
 
 impl PanelNode for DoNotDisturb {
     type Message = DoNotDisturbMessage;
@@ -77,19 +54,30 @@ impl PanelNode for DoNotDisturb {
         _clock: Clock,
         input: NotificationInput<'node>,
     ) -> Element<'node, DoNotDisturbMessage> {
+        fn icon_view<'node>(
+            config: &Config,
+            quiet_phase: QuietPhase,
+        ) -> Element<'node, DoNotDisturbMessage> {
+            status_glyph(
+                Phosphor::Prohibit(Weight::Regular).into(),
+                StatusLook::from(quiet_phase),
+                config.theme.font.icon_size_px,
+            )
+        }
+
         let gestures = self.gestures(config, input);
         let value: Element<'node, DoNotDisturbMessage> = gestures.power_glyph().view(config);
         match input.place {
             NodePlace::MenuRow(layout) | NodePlace::MenuHeader(layout) => gestures
                 .menu_row(MenuRow::new(
                     MenuRowContent::new(self.name().to_string())
-                        .icon(move |_engagement| self.icon_view(config, input.status.quiet_phase))
+                        .icon(move |_engagement| icon_view(config, input.status.quiet_phase))
                         .value(value)
                         .toggles(self.state.toggles(config)),
                 ))
                 .view(layout, menu_metrics(config)),
             NodePlace::PanelItem => PanelItem::new(
-                row![self.icon_view(config, input.status.quiet_phase), value]
+                row![icon_view(config, input.status.quiet_phase), value]
                     .spacing(config.theme.spacing.item_gap)
                     .align_y(Alignment::Center)
                     .into(),
@@ -131,5 +119,24 @@ impl PanelNode for DoNotDisturb {
             DoNotDisturbMessage::Pressed => NodeAction::None,
             DoNotDisturbMessage::State(message) => self.state.update(message),
         }
+    }
+}
+
+impl HoverCarded for DoNotDisturb {
+    type CardInput<'input> = NotificationInput<'input>;
+
+    fn name(&self) -> NodeName {
+        NodeName::fixed(DO_NOT_DISTURB_NAME)
+    }
+
+    fn card<'node>(
+        &'node self,
+        config: &'node Config,
+        clock: Clock,
+        input: Self::CardInput<'node>,
+    ) -> NodeCard {
+        let quiet_schedule = input.quiet_schedule;
+        let sections = { quiet_schedule.do_not_disturb_hover_card(clock) };
+        NodeCard::described(sections, &self.gestures(config, input))
     }
 }

@@ -33,7 +33,7 @@ use super::{
 use crate::{
     bottom_end_zone::session_menu::RowSelection,
     group_indicators::node_tree::{
-        AlertDeclaration, GroupState, IndicatorState, NodeAction, NodeCard, NodePlace,
+        AlertDeclaration, GroupState, HoverCarded, IndicatorState, NodeAction, NodeCard, NodePlace,
         NodeStateMessage, PanelItem, PanelNode, PinState,
     },
 };
@@ -112,11 +112,6 @@ impl ControllerGroup {
             },
             state,
         }
-    }
-
-    fn icon_view<'node>(&self, config: &Config) -> Element<'node, ControllerMessage> {
-        IconGlyph::from(Phosphor::Joystick(Weight::Regular))
-            .view(config.theme.font.icon_size_px, text_color)
     }
 
     pub fn rows_view<'node>(
@@ -246,30 +241,14 @@ impl ControllerGroup {
                 self.connected.sections(&input.connected_controller(config)),
                 &self.connected.gestures(config, row_input),
             ),
-            name if *name == self.compositor_driving.name() => NodeCard::described(
-                self.compositor_driving.sections(input),
-                &self.compositor_driving.gestures(config, row_input),
-            ),
-            name if *name == self.link.name() => NodeCard::described(
-                self.link.sections(input, clock),
-                &self.link.gestures(config, row_input),
-            ),
-            name if *name == self.radio.name() => NodeCard::described(
-                self.radio.sections(input),
-                &self.radio.gestures(config, row_input),
-            ),
-            name if *name == self.battery.name() => NodeCard::described(
-                self.battery.sections(input),
-                &self.battery.gestures(config, row_input),
-            ),
-            name if *name == self.firmware.name() => NodeCard::described(
-                self.firmware.sections(input),
-                &self.firmware.gestures(config, row_input),
-            ),
-            name if *name == self.usb_cable.name() => NodeCard::described(
-                self.usb_cable.sections(input),
-                &self.usb_cable.gestures(config, row_input),
-            ),
+            name if *name == self.compositor_driving.name() => {
+                self.compositor_driving.card(config, clock, row_input)
+            }
+            name if *name == self.link.name() => self.link.card(config, clock, row_input),
+            name if *name == self.radio.name() => self.radio.card(config, clock, row_input),
+            name if *name == self.battery.name() => self.battery.card(config, clock, row_input),
+            name if *name == self.firmware.name() => self.firmware.card(config, clock, row_input),
+            name if *name == self.usb_cable.name() => self.usb_cable.card(config, clock, row_input),
             _ => NodeCard::default(),
         }
     }
@@ -320,13 +299,16 @@ impl PanelNode for ControllerGroup {
         clock: Clock,
         input: ControllerRowInput<'node>,
     ) -> Element<'node, ControllerMessage> {
+        fn icon_view<'node>(config: &Config) -> Element<'node, ControllerMessage> {
+            IconGlyph::from(Phosphor::Joystick(Weight::Regular))
+                .view(config.theme.font.icon_size_px, text_color)
+        }
+
         let connected = input.connected_controller(config);
         let headline: Element<'node, ControllerMessage> = row![
-            self.connected
-                .icon_view(config, &connected, connected.status_look())
+            ConnectedControllerRow::icon_view(config, &connected, connected.status_look())
                 .map(ControllerMessage::Connected),
-            self.connected
-                .value_view(config, &connected)
+            ConnectedControllerRow::value_view(config, &connected)
                 .map(ControllerMessage::Connected),
         ]
         .spacing(config.theme.spacing.item_gap)
@@ -335,7 +317,7 @@ impl PanelNode for ControllerGroup {
         match input.place {
             NodePlace::MenuHeader(layout) | NodePlace::MenuRow(layout) => MenuRow::new(
                 MenuRowContent::new(self.name.to_string())
-                    .icon(move |_engagement| self.icon_view(config))
+                    .icon(move |_engagement| icon_view(config))
                     .value(headline)
                     .toggles(self.state.toggles(config, MenuRowEmphasis::Plain)),
             )
@@ -353,7 +335,7 @@ impl PanelNode for ControllerGroup {
                 .align_y(Alignment::Center)
                 .into()
             }
-            NodePlace::Handle(_) => row![self.icon_view(config), headline]
+            NodePlace::Handle(_) => row![icon_view(config), headline]
                 .spacing(config.theme.spacing.item_gap)
                 .align_y(Alignment::Center)
                 .into(),

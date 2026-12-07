@@ -23,12 +23,12 @@ use sottomano_system_readings::cpu_memory_compute::{
 };
 use sottomano_toml_config::{Config, severity::Severity};
 
-use super::{ComputeReadings, ComputeRowInput, core_grid_sections::cpu_ranges};
+use super::{ComputeReadings, core_grid_sections::cpu_ranges};
 use crate::group_indicators::{
     indicator_alert::NodeAlert,
     node_tree::{
-        IndicatorState, NodeAction, NodePlace, NodeStateMessage, NodeValue, PanelItem, PanelNode,
-        Presence,
+        HoverCarded, IndicatorState, NodeAction, NodeCard, NodePlace, NodeStateMessage, NodeValue,
+        PanelItem, PanelNode, PlacedReading,
     },
 };
 
@@ -90,105 +90,75 @@ pub struct CpuClockLimits {
 }
 
 impl CpuClockLimits {
-    pub fn name(&self) -> NodeName {
-        NodeName::fixed(CPU_CLOCK_LIMITS_NAME)
-    }
-
-    pub fn presence(&self, readings: &ComputeReadings) -> Presence {
-        match readings.cpu_clock.get() {
-            Some(cpu_clock) if cpu_clock.limited_cores() > 0 => Presence::Listed,
-            Some(_) | None => Presence::Unlisted,
-        }
-    }
-
     pub fn limits_alert(&self, cpu_clock: &CpuClock) -> NodeAlert<NodeStateMessage> {
         NodeAlert::from(match cpu_clock.limit_kind() {
             ClockLimitKind::Thermal => Severity::Critical,
             ClockLimitKind::NonThermal => Severity::Warning,
         })
     }
-
-    pub fn sections(&self, readings: &ComputeReadings) -> Vec<Section> {
-        readings.cpu_clock.sections_described_by(|cpu_clock| {
-            vec![Section::new(
-                "Published limits",
-                dictionary_table(cause_spreads(cpu_clock).iter().map(|spread| {
-                    let spread_text = if spread.cpus.len() == cpu_clock.limit_causes.len() {
-                        "all CPUs".to_owned()
-                    } else {
-                        format!("CPUs {}", cpu_ranges(spread.cpus.iter().copied()))
-                    };
-                    LabeledValue::new(cause_text(spread.cause), spread_text)
-                        .level(cause_level(spread.cause))
-                })),
-            )]
-        })
-    }
-
-    fn icon_view<'node>(
-        &self,
-        config: &Config,
-        readings: &ComputeReadings,
-    ) -> Element<'node, NodeStateMessage> {
-        let look = match readings.cpu_clock.get() {
-            Some(cpu_clock) if cpu_clock.limited_cores() > 0 => StatusLook {
-                severity: match cpu_clock.limit_kind() {
-                    ClockLimitKind::Thermal => Severity::Critical,
-                    ClockLimitKind::NonThermal => Severity::Warning,
-                },
-                ..StatusLook::default()
-            },
-            Some(_) | None => StatusLook::default(),
-        };
-
-        IconGlyph::from(Phosphor::Gauge(Weight::Regular))
-            .view(config.theme.font.icon_size_px, look.glyph_color())
-    }
-
-    fn value_view<'node>(
-        &self,
-        config: &'node Config,
-        readings: &'node ComputeReadings,
-    ) -> Element<'node, NodeStateMessage> {
-        NodeValue::from(&readings.cpu_clock).view(config, |cpu_clock| {
-            let spreads = cause_spreads(cpu_clock);
-            match spreads.first() {
-                Some(most_severe) => panel_text(
-                    &config.theme.font,
-                    match spreads.len() - 1 {
-                        0 => cause_text(most_severe.cause),
-                        others => format!("{} +{others}", cause_text(most_severe.cause)),
-                    },
-                )
-                .into(),
-                None => Space::new().into(),
-            }
-        })
-    }
 }
 
 impl PanelNode for CpuClockLimits {
     type Message = NodeStateMessage;
-    type Input<'input> = ComputeRowInput<'input>;
+    type Input<'input> = PlacedReading<'input, ComputeReadings>;
 
     fn view<'node>(
         &'node self,
         config: &'node Config,
         _clock: Clock,
-        input: ComputeRowInput<'node>,
+        input: PlacedReading<'node, ComputeReadings>,
     ) -> Element<'node, NodeStateMessage> {
+        fn value_view<'node>(
+            config: &'node Config,
+            readings: &'node ComputeReadings,
+        ) -> Element<'node, NodeStateMessage> {
+            NodeValue::from(&readings.cpu_clock).view(config, |cpu_clock| {
+                let spreads = cause_spreads(cpu_clock);
+                match spreads.first() {
+                    Some(most_severe) => panel_text(
+                        &config.theme.font,
+                        match spreads.len() - 1 {
+                            0 => cause_text(most_severe.cause),
+                            others => format!("{} +{others}", cause_text(most_severe.cause)),
+                        },
+                    )
+                    .into(),
+                    None => Space::new().into(),
+                }
+            })
+        }
+
+        fn icon_view<'node>(
+            config: &Config,
+            readings: &ComputeReadings,
+        ) -> Element<'node, NodeStateMessage> {
+            let look = match readings.cpu_clock.get() {
+                Some(cpu_clock) if cpu_clock.limited_cores() > 0 => StatusLook {
+                    severity: match cpu_clock.limit_kind() {
+                        ClockLimitKind::Thermal => Severity::Critical,
+                        ClockLimitKind::NonThermal => Severity::Warning,
+                    },
+                    ..StatusLook::default()
+                },
+                Some(_) | None => StatusLook::default(),
+            };
+
+            IconGlyph::from(Phosphor::Gauge(Weight::Regular))
+                .view(config.theme.font.icon_size_px, look.glyph_color())
+        }
+
         match input.place {
             NodePlace::MenuRow(layout) | NodePlace::MenuHeader(layout) => MenuRow::new(
                 MenuRowContent::new(self.name().to_string())
-                    .icon(move |_engagement| self.icon_view(config, input.readings))
-                    .value(self.value_view(config, input.readings))
+                    .icon(move |_engagement| icon_view(config, input.reading))
+                    .value(value_view(config, input.reading))
                     .toggles(self.state.toggles(config)),
             )
             .view(layout, menu_metrics(config)),
-            NodePlace::PanelItem => PanelItem::new(self.icon_view(config, input.readings))
-                .value(self.value_view(config, input.readings))
+            NodePlace::PanelItem => PanelItem::new(icon_view(config, input.reading))
+                .value(value_view(config, input.reading))
                 .view(&self.state, config),
-            NodePlace::Handle(_) => self.value_view(config, input.readings),
+            NodePlace::Handle(_) => value_view(config, input.reading),
         }
     }
 
@@ -199,5 +169,39 @@ impl PanelNode for CpuClockLimits {
         _clock: Clock,
     ) -> NodeAction<NodeStateMessage> {
         self.state.update(message)
+    }
+}
+
+impl HoverCarded for CpuClockLimits {
+    type CardInput<'input> = PlacedReading<'input, ComputeReadings>;
+
+    fn name(&self) -> NodeName {
+        NodeName::fixed(CPU_CLOCK_LIMITS_NAME)
+    }
+
+    fn card<'node>(
+        &'node self,
+        config: &'node Config,
+        _clock: Clock,
+        input: Self::CardInput<'node>,
+    ) -> NodeCard {
+        let readings = input.reading;
+        let sections = {
+            readings.cpu_clock.sections_described_by(|cpu_clock| {
+                vec![Section::new(
+                    "Published limits",
+                    dictionary_table(cause_spreads(cpu_clock).iter().map(|spread| {
+                        let spread_text = if spread.cpus.len() == cpu_clock.limit_causes.len() {
+                            "all CPUs".to_owned()
+                        } else {
+                            format!("CPUs {}", cpu_ranges(spread.cpus.iter().copied()))
+                        };
+                        LabeledValue::new(cause_text(spread.cause), spread_text)
+                            .level(cause_level(spread.cause))
+                    })),
+                )]
+            })
+        };
+        NodeCard::described(sections, &self.gestures(config, input))
     }
 }

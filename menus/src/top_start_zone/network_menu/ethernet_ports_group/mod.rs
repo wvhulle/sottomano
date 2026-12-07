@@ -26,8 +26,8 @@ use self::{
 use super::{discovery_freshness::DiscoveryFreshness, interface_group_titles::AttachmentTitles};
 use crate::group_indicators::{
     node_tree::{
-        BusLink, CascadeGroup, NodeAction, NodeCard, NodeFeed, NodePlace, NodeStateMessage,
-        PanelNode, RestoredStates,
+        BusLink, CascadeGroup, NodeAction, NodeCard, NodePlace, NodeStateMessage, PanelNode,
+        RestoredStates,
     },
     subscribed_snapshot::SubscribedSnapshot,
 };
@@ -176,6 +176,7 @@ impl EthernetPorts {
         config: &Config,
         identity: &IndicatorGroupIdentity,
         row: &NodeName,
+        clock: Clock,
     ) -> NodeCard {
         self.ports
             .values()
@@ -185,7 +186,7 @@ impl EthernetPorts {
                     sections: Vec::new(),
                     press_actions: Vec::new(),
                 },
-                |port| port.card(config, row),
+                |port| port.card(config, row, clock),
             )
     }
 }
@@ -256,12 +257,9 @@ impl PanelNode for EthernetPorts {
     fn subscription(&self, config: &Config) -> Subscription<EthernetPortsMessage> {
         Subscription::batch(
             once(
-                NodeFeed::on_bus::<Ethernet, _>(
-                    &self.system_bus,
-                    |bus, ()| bus,
-                    EthernetPortsMessage::Discovered,
-                )
-                .subscription(),
+                self.system_bus
+                    .snapshot_subscription::<Ethernet>(|bus| bus)
+                    .map(EthernetPortsMessage::Discovered),
             )
             .chain(self.ports.iter().map(|(port_name, port)| {
                 port.subscription(config)

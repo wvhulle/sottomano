@@ -31,7 +31,7 @@ use super::{
 };
 use crate::{
     group_indicators::node_tree::{
-        BusLink, CascadeGroup, Liveness, NodeAction, NodeCard, NodeFeed, NodePlace,
+        BusLink, CascadeGroup, HoverCarded, Liveness, NodeAction, NodeCard, NodePlace,
         NodeStateMessage, PanelNode, RestoredStates,
     },
     panel_menus::menu_update::ShellRequest,
@@ -354,18 +354,12 @@ impl PanelNode for GamepadGroup {
             .any(|group| group.state.liveness() == Liveness::Open);
         let link_sources = if link_cards_open {
             Subscription::batch([
-                NodeFeed::on_bus::<Wifi, _>(
-                    &self.system_bus,
-                    |bus, ()| bus,
-                    |delivery| GamepadMessage::Wifi(Box::new(delivery)),
-                )
-                .subscription(),
-                NodeFeed::on_bus::<Ethernet, _>(
-                    &self.system_bus,
-                    |bus, ()| bus,
-                    |delivery| GamepadMessage::Ethernet(Box::new(delivery)),
-                )
-                .subscription(),
+                self.system_bus
+                    .snapshot_subscription::<Wifi>(|bus| bus)
+                    .map(|delivery| GamepadMessage::Wifi(Box::new(delivery))),
+                self.system_bus
+                    .snapshot_subscription::<Ethernet>(|bus| bus)
+                    .map(|delivery| GamepadMessage::Ethernet(Box::new(delivery))),
             ])
         } else {
             Subscription::none()

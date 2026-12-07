@@ -1,17 +1,17 @@
 use corredo::{engagement::Engagement, popovers::MenuRowLayout};
 use iced::{Element, Subscription};
-use sottomano_surfaces::background_runtime::clock::Clock;
+use sottomano_surfaces::{background_runtime::clock::Clock, indicator_group_identity::NodeName};
 use sottomano_toml_config::Config;
 
 pub mod bus_link;
 pub mod cascade_entries;
 pub mod node_action;
 pub mod node_card;
-pub mod node_feed;
 pub mod node_gesture;
 pub mod node_state;
 pub mod node_value;
 pub mod panel_item;
+pub mod placed_reading;
 pub mod restored_states;
 
 pub use self::{
@@ -19,7 +19,6 @@ pub use self::{
     cascade_entries::CascadeGroup,
     node_action::{NodeAction, NodeAlerts},
     node_card::{NodeCard, hovered_card_key},
-    node_feed::NodeFeed,
     node_gesture::{GestureResponse, NodeGesture, NodeGestures, PowerGlyph},
     node_state::{
         AddressedChange, GroupSetting, GroupState, IndicatorState, MenuFocus, NodeStateChange,
@@ -27,6 +26,7 @@ pub use self::{
     },
     node_value::{AlertDeclaration, MissingCause, NodeValue, Presence},
     panel_item::PanelItem,
+    placed_reading::PlacedReading,
     restored_states::RestoredStates,
 };
 
@@ -83,4 +83,19 @@ pub trait PanelNode {
     fn subscription(&self, _config: &Config) -> Subscription<Self::Message> {
         Subscription::none()
     }
+}
+
+pub trait HoverCarded {
+    type CardInput<'input>: Copy
+    where
+        Self: 'input;
+
+    fn name(&self) -> NodeName;
+
+    fn card<'node>(
+        &'node self,
+        config: &'node Config,
+        clock: Clock,
+        input: Self::CardInput<'node>,
+    ) -> NodeCard;
 }

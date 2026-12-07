@@ -1,7 +1,7 @@
 use corredo::popovers::{MenuRow, MenuRowContent};
 use iced::{Element, Subscription};
 use sottomano_surfaces::{
-    background_runtime::clock::Clock,
+    background_runtime::{background_work::snapshot_subscription, clock::Clock},
     glyph_icons::phosphor::{Phosphor, Weight},
     hover_cards::{
         hover_card_body::{Section, dictionary_table},
@@ -35,8 +35,8 @@ use crate::{
     group_indicators::{
         indicator_alert::NodeAlert,
         node_tree::{
-            IndicatorState, Liveness, NodeAction, NodeFeed, NodePlace, NodeStateMessage, NodeValue,
-            PanelItem, PanelNode, Presence,
+            HoverCarded, IndicatorState, Liveness, NodeAction, NodeCard, NodePlace,
+            NodeStateMessage, NodeValue, PanelItem, PanelNode, Presence,
         },
         subscribed_snapshot::SubscribedSnapshot,
     },
@@ -131,29 +131,6 @@ impl From<NodeStateMessage> for CcusagePeriodsMessage {
 }
 
 impl CcusagePeriodsRow {
-    #[must_use]
-    pub fn name(&self) -> NodeName {
-        NodeName::fixed(ClaudeCcusagePeriods::NAME)
-    }
-
-    #[must_use]
-    pub fn sections(&self, clock: Clock) -> Vec<Section> {
-        self.periods
-            .sections_described_by(|periods| claude_ccusage_periods_hover_card(periods, clock))
-    }
-
-    fn icon_view<'node>(
-        &self,
-        config: &Config,
-        look: StatusLook,
-    ) -> Element<'node, CcusagePeriodsMessage> {
-        status_glyph(
-            Phosphor::CalendarDots(Weight::Regular).into(),
-            look,
-            config.theme.font.icon_size_px,
-        )
-    }
-
     fn status_look(&self, clock: Clock) -> StatusLook {
         StatusLook {
             severity: self
@@ -195,16 +172,27 @@ impl PanelNode for CcusagePeriodsRow {
         clock: Clock,
         place: NodePlace,
     ) -> Element<'node, CcusagePeriodsMessage> {
+        fn icon_view<'node>(
+            config: &Config,
+            look: StatusLook,
+        ) -> Element<'node, CcusagePeriodsMessage> {
+            status_glyph(
+                Phosphor::CalendarDots(Weight::Regular).into(),
+                look,
+                config.theme.font.icon_size_px,
+            )
+        }
+
         let look = self.status_look(clock);
         match place {
             NodePlace::MenuRow(layout) | NodePlace::MenuHeader(layout) => MenuRow::new(
                 MenuRowContent::new(self.name().to_string())
-                    .icon(move |_engagement| self.icon_view(config, look))
+                    .icon(move |_engagement| icon_view(config, look))
                     .value(self.value_view(config, look))
                     .toggles(self.state.toggles(config)),
             )
             .view(layout, menu_metrics(config)),
-            NodePlace::PanelItem => PanelItem::new(self.icon_view(config, look))
+            NodePlace::PanelItem => PanelItem::new(icon_view(config, look))
                 .value(self.value_view(config, look))
                 .view(&self.state, config),
             NodePlace::Handle(_) => self.value_view(config, look),
@@ -236,13 +224,33 @@ impl PanelNode for CcusagePeriodsRow {
     fn subscription(&self, config: &Config) -> Subscription<CcusagePeriodsMessage> {
         match self.state.liveness() {
             Liveness::Closed => Subscription::none(),
-            Liveness::Open | Liveness::Pinned | Liveness::Watched => {
-                NodeFeed::snapshot_feed::<ClaudeCcusagePeriods>(
-                    claude_local_logs(config, &self.credentials),
-                    CcusagePeriodsMessage::Delivered,
-                )
-                .subscription()
-            }
+            Liveness::Open | Liveness::Pinned | Liveness::Watched => snapshot_subscription::<
+                ClaudeCcusagePeriods,
+            >(
+                claude_local_logs(config, &self.credentials),
+            )
+            .map(CcusagePeriodsMessage::Delivered),
         }
+    }
+}
+
+impl HoverCarded for CcusagePeriodsRow {
+    type CardInput<'input> = NodePlace;
+
+    fn name(&self) -> NodeName {
+        NodeName::fixed(ClaudeCcusagePeriods::NAME)
+    }
+
+    fn card<'node>(
+        &'node self,
+        config: &'node Config,
+        clock: Clock,
+        input: Self::CardInput<'node>,
+    ) -> NodeCard {
+        let sections = {
+            self.periods
+                .sections_described_by(|periods| claude_ccusage_periods_hover_card(periods, clock))
+        };
+        NodeCard::described(sections, &self.gestures(config, input))
     }
 }

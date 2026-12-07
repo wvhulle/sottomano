@@ -27,11 +27,11 @@ use sottomano_system_readings::{
 };
 use sottomano_toml_config::Config;
 
-use super::{LoginRowInput, LoginSessionReadings};
+use super::LoginSessionReadings;
 use crate::group_indicators::{
     node_tree::{
-        BusLink, IndicatorState, Liveness, NodeAction, NodeFeed, NodePlace, NodeStateMessage,
-        NodeValue, PanelItem, PanelNode,
+        BusLink, HoverCarded, IndicatorState, Liveness, NodeAction, NodeCard, NodePlace,
+        NodeStateMessage, NodeValue, PanelItem, PanelNode, PlacedReading,
     },
     subscribed_snapshot::SubscribedSnapshot,
 };
@@ -136,62 +136,48 @@ impl From<NodeStateMessage> for LoginMessage {
     }
 }
 
-impl LoginRow {
-    pub fn name(&self) -> NodeName {
-        NodeName::fixed(LOGIN_NAME)
-    }
-
-    pub fn sections(&self, readings: &LoginSessionReadings) -> Vec<Section> {
-        readings
-            .identity
-            .sections_described_by(login_manager_sections)
-            .into_iter()
-            .chain(self.session.sections_described_by(session_info_sections))
-            .collect()
-    }
-
-    pub fn icon_view<'node>(&self, config: &Config) -> Element<'node, LoginMessage> {
-        IconGlyph::from(Phosphor::SignIn(Weight::Regular))
-            .view(config.theme.font.icon_size_px, text_color)
-    }
-
-    pub fn value_view<'node>(
-        &self,
-        config: &'node Config,
-        readings: &'node LoginSessionReadings,
-    ) -> Element<'node, LoginMessage> {
-        NodeValue::from(&readings.identity).view(config, |identity| {
-            if identity.login_manager.is_empty() {
-                Space::new().into()
-            } else {
-                panel_text(&config.theme.font, identity.login_manager.clone()).into()
-            }
-        })
-    }
-}
+impl LoginRow {}
 
 impl PanelNode for LoginRow {
     type Message = LoginMessage;
-    type Input<'input> = LoginRowInput<'input>;
+    type Input<'input> = PlacedReading<'input, LoginSessionReadings>;
 
     fn view<'node>(
         &'node self,
         config: &'node Config,
         _clock: Clock,
-        input: LoginRowInput<'node>,
+        input: PlacedReading<'node, LoginSessionReadings>,
     ) -> Element<'node, LoginMessage> {
+        fn value_view<'node>(
+            config: &'node Config,
+            readings: &'node LoginSessionReadings,
+        ) -> Element<'node, LoginMessage> {
+            NodeValue::from(&readings.identity).view(config, |identity| {
+                if identity.login_manager.is_empty() {
+                    Space::new().into()
+                } else {
+                    panel_text(&config.theme.font, identity.login_manager.clone()).into()
+                }
+            })
+        }
+
+        fn icon_view<'node>(config: &Config) -> Element<'node, LoginMessage> {
+            IconGlyph::from(Phosphor::SignIn(Weight::Regular))
+                .view(config.theme.font.icon_size_px, text_color)
+        }
+
         match input.place {
             NodePlace::MenuRow(layout) | NodePlace::MenuHeader(layout) => MenuRow::new(
                 MenuRowContent::new(self.name().to_string())
-                    .icon(move |_engagement| self.icon_view(config))
-                    .value(self.value_view(config, input.readings))
+                    .icon(move |_engagement| icon_view(config))
+                    .value(value_view(config, input.reading))
                     .toggles(self.state.toggles(config)),
             )
             .view(layout, menu_metrics(config)),
-            NodePlace::PanelItem => PanelItem::new(self.icon_view(config))
-                .value(self.value_view(config, input.readings))
+            NodePlace::PanelItem => PanelItem::new(icon_view(config))
+                .value(value_view(config, input.reading))
                 .view(&self.state, config),
-            NodePlace::Handle(_) => self.value_view(config, input.readings),
+            NodePlace::Handle(_) => value_view(config, input.reading),
         }
     }
 
@@ -215,13 +201,37 @@ impl PanelNode for LoginRow {
 
     fn subscription(&self, _config: &Config) -> Subscription<LoginMessage> {
         match self.state.liveness() {
-            Liveness::Open => NodeFeed::on_bus::<SessionInfo, _>(
-                &self.system_bus,
-                |bus, ()| bus,
-                |delivery| LoginMessage::Session(Box::new(delivery)),
-            )
-            .subscription(),
+            Liveness::Open => self
+                .system_bus
+                .snapshot_subscription::<SessionInfo>(|bus| bus)
+                .map(|delivery| LoginMessage::Session(Box::new(delivery))),
             Liveness::Pinned | Liveness::Watched | Liveness::Closed => Subscription::none(),
         }
+    }
+}
+
+impl HoverCarded for LoginRow {
+    type CardInput<'input> = PlacedReading<'input, LoginSessionReadings>;
+
+    fn name(&self) -> NodeName {
+        NodeName::fixed(LOGIN_NAME)
+    }
+
+    fn card<'node>(
+        &'node self,
+        config: &'node Config,
+        _clock: Clock,
+        input: Self::CardInput<'node>,
+    ) -> NodeCard {
+        let readings = input.reading;
+        let sections = {
+            readings
+                .identity
+                .sections_described_by(login_manager_sections)
+                .into_iter()
+                .chain(self.session.sections_described_by(session_info_sections))
+                .collect()
+        };
+        NodeCard::described(sections, &self.gestures(config, input))
     }
 }

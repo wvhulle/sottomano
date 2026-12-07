@@ -44,8 +44,9 @@ use super::failed_unit_toasts::{failed_units_alert, service_outcome_reason};
 use crate::group_indicators::{
     indicator_drawing::{ReadoutBadge, badged},
     node_tree::{
-        BusLink, GestureResponse, IndicatorState, Liveness, NodeAction, NodeFeed, NodeGesture,
-        NodeGestures, NodePlace, NodeStateMessage, NodeValue, PanelItem, PanelNode, Presence,
+        BusLink, GestureResponse, HoverCarded, IndicatorState, Liveness, NodeAction, NodeCard,
+        NodeGesture, NodeGestures, NodePlace, NodeStateMessage, NodeValue, PanelItem, PanelNode,
+        Presence,
     },
     subscribed_snapshot::SubscribedSnapshot,
 };
@@ -130,13 +131,6 @@ impl From<NodeStateMessage> for FailedUnitsMessage {
 }
 
 impl FailedUnitsRow {
-    pub fn name(&self) -> NodeName {
-        NodeName::fixed(match self.scope {
-            SystemdUnitScope::UserSession => "Failed user units",
-            SystemdUnitScope::SystemWide => "Failed system units",
-        })
-    }
-
     pub fn presence(&self) -> Presence {
         match NodeValue::from(&self.failed) {
             NodeValue::Fresh(failed) | NodeValue::Stale(failed)
@@ -148,10 +142,6 @@ impl FailedUnitsRow {
             NodeValue::Missing(cause) => cause.presence,
             NodeValue::Valueless => Presence::Listed,
         }
-    }
-
-    pub fn sections(&self) -> Vec<Section> {
-        self.failed.sections_described_by(failed_units_hover_card)
     }
 
     fn badge(&self) -> ReadoutBadge {
@@ -286,15 +276,34 @@ impl PanelNode for FailedUnitsRow {
     fn subscription(&self, _config: &Config) -> Subscription<FailedUnitsMessage> {
         match self.state.liveness() {
             Liveness::Closed => Subscription::none(),
-            Liveness::Open | Liveness::Pinned | Liveness::Watched => {
-                NodeFeed::keyed_on_bus::<FailedUnits, _, SystemdUnitScope>(
-                    &self.scope_bus,
+            Liveness::Open | Liveness::Pinned | Liveness::Watched => self
+                .scope_bus
+                .keyed_snapshot_subscription::<FailedUnits, SystemdUnitScope>(
                     self.scope,
                     |bus, inputs| OnBus { bus, inputs },
-                    |_scope, delivery| FailedUnitsMessage::Failed(delivery),
                 )
-                .subscription()
-            }
+                .map(|(_scope, delivery)| FailedUnitsMessage::Failed(delivery)),
         }
+    }
+}
+
+impl HoverCarded for FailedUnitsRow {
+    type CardInput<'input> = NodePlace;
+
+    fn name(&self) -> NodeName {
+        NodeName::fixed(match self.scope {
+            SystemdUnitScope::UserSession => "Failed user units",
+            SystemdUnitScope::SystemWide => "Failed system units",
+        })
+    }
+
+    fn card<'node>(
+        &'node self,
+        config: &'node Config,
+        _clock: Clock,
+        input: Self::CardInput<'node>,
+    ) -> NodeCard {
+        let sections = { self.failed.sections_described_by(failed_units_hover_card) };
+        NodeCard::described(sections, &self.gestures(config, input))
     }
 }

@@ -1,3 +1,6 @@
+use sottomano_surfaces::background_runtime::background_work::snapshot_subscription;
+
+use crate::group_indicators::node_tree::HoverCarded;
 mod limited_cgroup_row;
 
 use std::{collections::BTreeMap, mem::take};
@@ -29,8 +32,8 @@ pub use self::limited_cgroup_row::{LimitedCgroupMessage, LimitedCgroupRow};
 use super::reconciled_rows::reconciled_rows;
 use crate::group_indicators::{
     node_tree::{
-        GroupState, Liveness, NodeAction, NodeCard, NodeFeed, NodePlace, NodeStateMessage,
-        NodeValue, PanelItem, PanelNode, PinState, RestoredStates,
+        GroupState, Liveness, NodeAction, NodeCard, NodePlace, NodeStateMessage, NodeValue,
+        PanelItem, PanelNode, PinState, RestoredStates,
     },
     subscribed_snapshot::SubscribedSnapshot,
 };
@@ -73,15 +76,6 @@ impl Default for CgroupMemoryLimitsGroup {
 }
 
 impl CgroupMemoryLimitsGroup {
-    #[must_use]
-    pub fn name(&self) -> NodeName {
-        NodeName::fixed(IndicatorGroupFamily::CgroupMemoryLimits.title())
-    }
-
-    pub fn icon_view<'node>(&self, config: &Config) -> Element<'node, CgroupMemoryLimitsMessage> {
-        cgroups_glyph().view(config.theme.font.icon_size_px, text_color)
-    }
-
     fn headline_view<'node>(
         &'node self,
         config: &'node Config,
@@ -131,17 +125,6 @@ impl CgroupMemoryLimitsGroup {
             .collect()
     }
 
-    #[must_use]
-    pub fn card(&self, row: &NodeName, config: &Config, _clock: Clock) -> NodeCard {
-        match self.cgroups.get(&row.to_string()) {
-            Some(cgroup) => NodeCard::described(
-                cgroup.sections(),
-                &cgroup.gestures(config, NodePlace::PanelItem),
-            ),
-            None => NodeCard::default(),
-        }
-    }
-
     fn to_cgroups(
         &mut self,
         message: &NodeStateMessage,
@@ -174,10 +157,14 @@ impl PanelNode for CgroupMemoryLimitsGroup {
         clock: Clock,
         place: NodePlace,
     ) -> Element<'node, CgroupMemoryLimitsMessage> {
+        fn icon_view<'node>(config: &Config) -> Element<'node, CgroupMemoryLimitsMessage> {
+            cgroups_glyph().view(config.theme.font.icon_size_px, text_color)
+        }
+
         match place {
             NodePlace::MenuHeader(layout) | NodePlace::MenuRow(layout) => MenuRow::new(
                 MenuRowContent::new(self.name().to_string())
-                    .icon(move |_engagement| self.icon_view(config))
+                    .icon(move |_engagement| icon_view(config))
                     .value(self.headline_view(config))
                     .toggles(self.state.toggles(config, MenuRowEmphasis::Plain)),
             )
@@ -186,7 +173,7 @@ impl PanelNode for CgroupMemoryLimitsGroup {
                 let pinned_group: Vec<Element<'node, _>> = match self.state.pin {
                     PinState::Pinned => vec![
                         PanelItem::new(
-                            row![self.icon_view(config), self.headline_view(config)]
+                            row![icon_view(config), self.headline_view(config)]
                                 .spacing(config.theme.spacing.item_gap)
                                 .align_y(Alignment::Center)
                                 .into(),
@@ -211,7 +198,7 @@ impl PanelNode for CgroupMemoryLimitsGroup {
                 .align_y(Alignment::Center)
                 .into()
             }
-            NodePlace::Handle(_) => row![self.icon_view(config), self.headline_view(config)]
+            NodePlace::Handle(_) => row![icon_view(config), self.headline_view(config)]
                 .spacing(config.theme.spacing.item_gap)
                 .align_y(Alignment::Center)
                 .into(),
@@ -259,10 +246,29 @@ impl PanelNode for CgroupMemoryLimitsGroup {
                 .values()
                 .any(|cgroup| cgroup.state.liveness() != Liveness::Closed);
         if listed {
-            NodeFeed::snapshot_feed::<LimitedCgroups>((), CgroupMemoryLimitsMessage::Cgroups)
-                .subscription()
+            snapshot_subscription::<LimitedCgroups>(()).map(CgroupMemoryLimitsMessage::Cgroups)
         } else {
             Subscription::none()
+        }
+    }
+}
+
+impl HoverCarded for CgroupMemoryLimitsGroup {
+    type CardInput<'input> = &'input NodeName;
+
+    fn name(&self) -> NodeName {
+        NodeName::fixed(IndicatorGroupFamily::CgroupMemoryLimits.title())
+    }
+
+    fn card<'node>(
+        &'node self,
+        config: &'node Config,
+        clock: Clock,
+        row: &'node NodeName,
+    ) -> NodeCard {
+        match self.cgroups.get(&row.to_string()) {
+            Some(cgroup) => cgroup.card(config, clock, NodePlace::PanelItem),
+            None => NodeCard::default(),
         }
     }
 }

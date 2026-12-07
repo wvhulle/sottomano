@@ -7,7 +7,7 @@ use corredo::{
 };
 use iced::{Element, Subscription, futures::Stream};
 use sottomano_surfaces::{
-    background_runtime::clock::Clock,
+    background_runtime::{background_work::snapshot_subscription, clock::Clock},
     glyph_icons::{
         icon_glyph::IconGlyph,
         phosphor::{Phosphor, Weight},
@@ -30,8 +30,8 @@ use super::TICK;
 use crate::group_indicators::{
     indicator_controls::IndicatorPinning,
     node_tree::{
-        IndicatorState, Liveness, NodeAction, NodeFeed, NodePlace, NodeStateMessage, NodeValue,
-        PanelItem, PanelNode,
+        HoverCarded, IndicatorState, Liveness, NodeAction, NodeCard, NodePlace, NodeStateMessage,
+        NodeValue, PanelItem, PanelNode,
     },
     subscribed_snapshot::SubscribedSnapshot,
 };
@@ -101,18 +101,6 @@ impl From<NodeStateMessage> for TimeOfDayMessage {
 }
 
 impl TimeOfDay {
-    pub fn name(&self) -> NodeName {
-        NodeName::fixed(LocalTime::NAME)
-    }
-
-    pub fn sections(&self) -> Vec<Section> {
-        self.time.sections_described_by(LocalTime::hover_card)
-    }
-
-    fn icon_view<'node>(&self, config: &Config) -> Element<'node, TimeOfDayMessage> {
-        IconGlyph::from(LOCAL_TIME_GLYPH).view(config.theme.font.icon_size_px, text_color)
-    }
-
     fn value_view<'node>(&'node self, config: &'node Config) -> Element<'node, TimeOfDayMessage> {
         NodeValue::from(&self.time).view(config, |time| {
             panel_text(
@@ -134,15 +122,19 @@ impl PanelNode for TimeOfDay {
         _clock: Clock,
         place: NodePlace,
     ) -> Element<'node, TimeOfDayMessage> {
+        fn icon_view<'node>(config: &Config) -> Element<'node, TimeOfDayMessage> {
+            IconGlyph::from(LOCAL_TIME_GLYPH).view(config.theme.font.icon_size_px, text_color)
+        }
+
         match place {
             NodePlace::MenuRow(layout) | NodePlace::MenuHeader(layout) => MenuRow::new(
                 MenuRowContent::new(self.name().to_string())
-                    .icon(move |_engagement| self.icon_view(config))
+                    .icon(move |_engagement| icon_view(config))
                     .value(self.value_view(config))
                     .toggles(self.state.toggles(config)),
             )
             .view(layout, menu_metrics(config)),
-            NodePlace::PanelItem => PanelItem::new(self.icon_view(config))
+            NodePlace::PanelItem => PanelItem::new(icon_view(config))
                 .value(self.value_view(config))
                 .view(&self.state, config),
             NodePlace::Handle(_) => self.value_view(config),
@@ -169,8 +161,26 @@ impl PanelNode for TimeOfDay {
         match self.state.liveness() {
             Liveness::Closed => Subscription::none(),
             Liveness::Open | Liveness::Pinned | Liveness::Watched => {
-                NodeFeed::snapshot_feed::<LocalTime>((), TimeOfDayMessage::Time).subscription()
+                snapshot_subscription::<LocalTime>(()).map(TimeOfDayMessage::Time)
             }
         }
+    }
+}
+
+impl HoverCarded for TimeOfDay {
+    type CardInput<'input> = NodePlace;
+
+    fn name(&self) -> NodeName {
+        NodeName::fixed(LocalTime::NAME)
+    }
+
+    fn card<'node>(
+        &'node self,
+        config: &'node Config,
+        _clock: Clock,
+        input: Self::CardInput<'node>,
+    ) -> NodeCard {
+        let sections = { self.time.sections_described_by(LocalTime::hover_card) };
+        NodeCard::described(sections, &self.gestures(config, input))
     }
 }

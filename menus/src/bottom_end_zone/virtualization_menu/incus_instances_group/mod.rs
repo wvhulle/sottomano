@@ -1,3 +1,6 @@
+use sottomano_surfaces::background_runtime::background_work::snapshot_subscription;
+
+use crate::group_indicators::node_tree::HoverCarded;
 mod incus_instance_row;
 
 use std::{collections::BTreeMap, mem::take};
@@ -32,8 +35,8 @@ pub use self::incus_instance_row::{IncusInstanceMessage, IncusInstanceRow, Incus
 use super::{engine_containers::engine_failure_label, reconciled_rows::reconciled_rows};
 use crate::group_indicators::{
     node_tree::{
-        GroupState, Liveness, NodeAction, NodeCard, NodeFeed, NodePlace, NodeStateMessage,
-        PanelItem, PanelNode, PinState, RestoredStates,
+        GroupState, Liveness, NodeAction, NodeCard, NodePlace, NodeStateMessage, PanelItem,
+        PanelNode, PinState, RestoredStates,
     },
     snapshot_absence::AbsenceCause,
     subscribed_snapshot::SubscribedSnapshot,
@@ -89,11 +92,6 @@ impl Default for IncusInstancesGroup {
 }
 
 impl IncusInstancesGroup {
-    #[must_use]
-    pub fn name(&self) -> NodeName {
-        NodeName::fixed(IndicatorGroupFamily::IncusInstances.title())
-    }
-
     fn probe_availability(&self, instance_daemon: InstanceDaemon) -> Option<Availability> {
         self.probes
             .get(&instance_daemon)?
@@ -200,17 +198,6 @@ impl IncusInstancesGroup {
                 )
             })
             .collect()
-    }
-
-    #[must_use]
-    pub fn card(&self, row: &NodeName, config: &Config, _clock: Clock) -> NodeCard {
-        match self.instances.get(&row.to_string()) {
-            Some(instance) => NodeCard::described(
-                instance.record.sections(),
-                &instance.gestures(config, NodePlace::PanelItem),
-            ),
-            None => NodeCard::default(),
-        }
     }
 
     fn to_instances(
@@ -345,33 +332,47 @@ impl PanelNode for IncusInstancesGroup {
             || rows_liveness().any(|liveness| liveness == Liveness::Open);
         Subscription::batch(WATCHED_DAEMONS.into_iter().flat_map(|instance_daemon| {
             [
-                NodeFeed::keyed::<InstanceDaemonProbe, InstanceDaemon>(
-                    instance_daemon,
-                    instance_daemon,
-                    IncusInstancesMessage::Probe,
-                )
-                .subscription(),
+                snapshot_subscription::<InstanceDaemonProbe>(instance_daemon)
+                    .with(instance_daemon)
+                    .map(|(key, fetch)| IncusInstancesMessage::Probe(key, fetch)),
                 if listed {
-                    NodeFeed::keyed::<FamilyListings<DaemonInstanceListing>, InstanceDaemon>(
-                        instance_daemon,
-                        instance_daemon,
-                        IncusInstancesMessage::Listings,
-                    )
-                    .subscription()
+                    snapshot_subscription::<FamilyListings<DaemonInstanceListing>>(instance_daemon)
+                        .with(instance_daemon)
+                        .map(|(key, fetch)| IncusInstancesMessage::Listings(key, fetch))
                 } else {
                     Subscription::none()
                 },
                 if detailed {
-                    NodeFeed::keyed::<FamilyDetails<DaemonInstance>, InstanceDaemon>(
-                        instance_daemon,
-                        instance_daemon,
-                        IncusInstancesMessage::Details,
-                    )
-                    .subscription()
+                    snapshot_subscription::<FamilyDetails<DaemonInstance>>(instance_daemon)
+                        .with(instance_daemon)
+                        .map(|(key, fetch)| IncusInstancesMessage::Details(key, fetch))
                 } else {
                     Subscription::none()
                 },
             ]
         }))
+    }
+}
+
+impl HoverCarded for IncusInstancesGroup {
+    type CardInput<'input> = &'input NodeName;
+
+    fn name(&self) -> NodeName {
+        NodeName::fixed(IndicatorGroupFamily::IncusInstances.title())
+    }
+
+    fn card<'node>(
+        &'node self,
+        config: &'node Config,
+        _clock: Clock,
+        row: &'node NodeName,
+    ) -> NodeCard {
+        match self.instances.get(&row.to_string()) {
+            Some(instance) => NodeCard::described(
+                instance.record.sections(),
+                &instance.gestures(config, NodePlace::PanelItem),
+            ),
+            None => NodeCard::default(),
+        }
     }
 }

@@ -8,7 +8,7 @@ use iced::{
     widget::{Space, row},
 };
 use sottomano_surfaces::{
-    background_runtime::clock::Clock,
+    background_runtime::{background_work::snapshot_subscription, clock::Clock},
     glyph_icons::{
         icon_glyph::IconGlyph,
         phosphor::{Phosphor, Weight},
@@ -38,8 +38,8 @@ use crate::group_indicators::{
     gauge::Gauge,
     indicator_alert::NodeAlert,
     node_tree::{
-        IndicatorState, Liveness, NodeAction, NodeFeed, NodePlace, NodeStateMessage, NodeValue,
-        PanelItem, PanelNode, Presence,
+        HoverCarded, IndicatorState, Liveness, NodeAction, NodeCard, NodePlace, NodeStateMessage,
+        NodeValue, PanelItem, PanelNode, Presence,
     },
     subscribed_snapshot::SubscribedSnapshot,
 };
@@ -135,26 +135,11 @@ impl From<NodeStateMessage> for SwapPagingMessage {
 
 impl SwapPaging {
     #[must_use]
-    pub fn name(&self) -> NodeName {
-        NodeName::fixed(SwapActivity::NAME)
-    }
-
-    #[must_use]
     pub fn presence(&self) -> Presence {
         match self.activity.get().map(|activity| &activity.swap) {
             Some(Swap::Configured { .. }) => Presence::Listed,
             Some(Swap::NotConfigured) | None => Presence::Unlisted,
         }
-    }
-
-    pub fn sections(&self) -> Vec<Section> {
-        self.activity
-            .sections_described_by(swap_activity_hover_card)
-            .into_iter()
-            .chain([self
-                .swapped_processes
-                .section_described_by(swapped_processes_section)])
-            .collect()
     }
 
     fn icon_view<'node>(&self, config: &Config) -> Element<'node, SwapPagingMessage> {
@@ -253,20 +238,42 @@ impl PanelNode for SwapPaging {
     }
 
     fn subscription(&self, _config: &Config) -> Subscription<SwapPagingMessage> {
-        let activity = || {
-            NodeFeed::snapshot_feed::<SwapActivity>((), SwapPagingMessage::Activity).subscription()
-        };
+        let activity =
+            || snapshot_subscription::<SwapActivity>(()).map(SwapPagingMessage::Activity);
         match self.state.liveness() {
             Liveness::Closed => Subscription::none(),
             Liveness::Pinned | Liveness::Watched => activity(),
             Liveness::Open => Subscription::batch([
                 activity(),
-                NodeFeed::snapshot_feed::<SwappedProcesses>(
-                    (),
-                    SwapPagingMessage::SwappedProcesses,
-                )
-                .subscription(),
+                snapshot_subscription::<SwappedProcesses>(())
+                    .map(SwapPagingMessage::SwappedProcesses),
             ]),
         }
+    }
+}
+
+impl HoverCarded for SwapPaging {
+    type CardInput<'input> = NodePlace;
+
+    fn name(&self) -> NodeName {
+        NodeName::fixed(SwapActivity::NAME)
+    }
+
+    fn card<'node>(
+        &'node self,
+        config: &'node Config,
+        _clock: Clock,
+        input: Self::CardInput<'node>,
+    ) -> NodeCard {
+        let sections = {
+            self.activity
+                .sections_described_by(swap_activity_hover_card)
+                .into_iter()
+                .chain([self
+                    .swapped_processes
+                    .section_described_by(swapped_processes_section)])
+                .collect()
+        };
+        NodeCard::described(sections, &self.gestures(config, input))
     }
 }

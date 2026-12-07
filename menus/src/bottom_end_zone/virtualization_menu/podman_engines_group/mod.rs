@@ -9,7 +9,7 @@ use iced::{
     widget::{Row, Space},
 };
 use sottomano_surfaces::{
-    background_runtime::clock::Clock,
+    background_runtime::{background_work::snapshot_subscription, clock::Clock},
     glyph_icons::{icon_glyph::IconGlyph, simple_icons::SimpleIcon},
     indicator_group_identity::{IndicatorGroupFamily, IndicatorGroupIdentity, NodeName},
     shell_theme::{
@@ -40,7 +40,7 @@ use crate::{
     },
     group_indicators::{
         node_tree::{
-            BusLink, GroupState, Liveness, NodeAction, NodeCard, NodeFeed, NodePlace,
+            BusLink, GroupState, HoverCarded, Liveness, NodeAction, NodeCard, NodePlace,
             NodeStateMessage, PanelItem, PanelNode, PinState, RestoredStates,
         },
         snapshot_absence::AbsenceCause,
@@ -93,15 +93,6 @@ impl Default for PodmanEnginesGroup {
 }
 
 impl PodmanEnginesGroup {
-    #[must_use]
-    pub fn name(&self) -> NodeName {
-        NodeName::fixed(IndicatorGroupFamily::PodmanEngines.title())
-    }
-
-    pub fn icon_view<'node>(&self, config: &Config) -> Element<'node, PodmanEnginesMessage> {
-        podman_glyph().view(config.theme.font.icon_size_px, text_color)
-    }
-
     fn adopt_discovered(&mut self) {
         let mut engines: Vec<DiscoveredPodmanEngine> = self
             .services
@@ -183,17 +174,6 @@ impl PodmanEnginesGroup {
         )
     }
 
-    #[must_use]
-    pub fn card(&self, row: &NodeName, config: &Config, clock: Clock) -> NodeCard {
-        match self.containers.get(&row.to_string()) {
-            Some(container) => NodeCard::described(
-                container.record.sections(clock),
-                &container.gestures(config, NodePlace::PanelItem),
-            ),
-            None => NodeCard::default(),
-        }
-    }
-
     fn to_containers(
         &mut self,
         message: &NodeStateMessage,
@@ -228,6 +208,10 @@ impl PanelNode for PodmanEnginesGroup {
         clock: Clock,
         place: NodePlace,
     ) -> Element<'node, PodmanEnginesMessage> {
+        fn icon_view<'node>(config: &Config) -> Element<'node, PodmanEnginesMessage> {
+            podman_glyph().view(config.theme.font.icon_size_px, text_color)
+        }
+
         match place {
             NodePlace::MenuHeader(layout) | NodePlace::MenuRow(layout) => MenuRow::new(
                 MenuRowContent::new(self.name().to_string())
@@ -243,7 +227,7 @@ impl PanelNode for PodmanEnginesGroup {
             NodePlace::PanelItem => {
                 let pinned_group: Vec<Element<'node, _>> = match self.state.pin {
                     PinState::Pinned => {
-                        vec![PanelItem::new(self.icon_view(config)).group_view(&self.state, config)]
+                        vec![PanelItem::new(icon_view(config)).group_view(&self.state, config)]
                     }
                     PinState::Unpinned => Vec::new(),
                 };
@@ -263,7 +247,7 @@ impl PanelNode for PodmanEnginesGroup {
                 .align_y(Alignment::Center)
                 .into()
             }
-            NodePlace::Handle(_) => self.icon_view(config),
+            NodePlace::Handle(_) => icon_view(config),
         }
     }
 
@@ -321,12 +305,9 @@ impl PanelNode for PodmanEnginesGroup {
                 .any(|container| container.state.liveness() != Liveness::Closed);
         let engine_feeds = if listed {
             Subscription::batch(self.engines.iter().map(|engine| {
-                NodeFeed::keyed::<EngineListing, PathBuf>(
-                    engine.socket_path.clone(),
-                    engine.socket_path.clone(),
-                    PodmanEnginesMessage::Engine,
-                )
-                .subscription()
+                snapshot_subscription::<EngineListing>(engine.socket_path.clone())
+                    .with(engine.socket_path.clone())
+                    .map(|(key, fetch)| PodmanEnginesMessage::Engine(key, fetch))
             }))
         } else {
             Subscription::none()
@@ -336,5 +317,28 @@ impl PanelNode for PodmanEnginesGroup {
                 .map(PodmanEnginesMessage::Services),
             engine_feeds,
         ])
+    }
+}
+
+impl HoverCarded for PodmanEnginesGroup {
+    type CardInput<'input> = &'input NodeName;
+
+    fn name(&self) -> NodeName {
+        NodeName::fixed(IndicatorGroupFamily::PodmanEngines.title())
+    }
+
+    fn card<'node>(
+        &'node self,
+        config: &'node Config,
+        clock: Clock,
+        row: &'node NodeName,
+    ) -> NodeCard {
+        match self.containers.get(&row.to_string()) {
+            Some(container) => NodeCard::described(
+                container.record.sections(clock),
+                &container.gestures(config, NodePlace::PanelItem),
+            ),
+            None => NodeCard::default(),
+        }
     }
 }

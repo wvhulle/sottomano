@@ -1,3 +1,4 @@
+use crate::group_indicators::node_tree::{HoverCarded, PlacedReading};
 pub mod appearance_presets;
 pub mod appearance_presets_group;
 pub mod compositor_styling_group;
@@ -28,14 +29,14 @@ use self::{
     appearance_presets::ShellAppearance,
     appearance_presets_group::{AppearancePresetsGroup, AppearancePresetsInput},
     compositor_styling_group::CompositorStylingGroup,
-    launcher_settings_group::{LauncherSettingsGroup, LauncherSettingsInput},
+    launcher_settings_group::LauncherSettingsGroup,
     menu_routing::SettingsMenuMessage,
     notification_settings_group::{
         NotificationSettingsGroup, NotificationSettingsInput, ToastArrangement,
     },
-    panel_settings_group::{PanelSettingsGroup, PanelSettingsInput},
+    panel_settings_group::PanelSettingsGroup,
     screen_edge_group::ScreenEdgeGroup,
-    sidebar_settings_group::{SidebarSettingsGroup, SidebarSettingsInput},
+    sidebar_settings_group::SidebarSettingsGroup,
     tooltip_settings_group::TooltipSettingsGroup,
 };
 use crate::{
@@ -91,8 +92,8 @@ impl SettingsMenu {
                 .view(
                     config,
                     clock,
-                    PanelSettingsInput {
-                        window_list: input.window_list,
+                    PlacedReading {
+                        reading: input.window_list,
                         place,
                     },
                 )
@@ -101,8 +102,8 @@ impl SettingsMenu {
                 .view(
                     config,
                     clock,
-                    SidebarSettingsInput {
-                        workspace_switcher: input.workspace_switcher,
+                    PlacedReading {
+                        reading: input.workspace_switcher,
                         place,
                     },
                 )
@@ -130,8 +131,8 @@ impl SettingsMenu {
                 .view(
                     config,
                     clock,
-                    LauncherSettingsInput {
-                        app_launcher_menu: input.app_launcher_menu,
+                    PlacedReading {
+                        reading: input.app_launcher_menu,
                         place,
                     },
                 )
@@ -144,32 +145,34 @@ impl SettingsMenu {
         &self,
         key: &IndicatorKey,
         config: &Config,
-        _clock: Clock,
+        clock: Clock,
         input: SettingsMenuInput<'_>,
     ) -> NodeCard {
         let row = &NodeName::Named(key.name.clone());
         match key.group.family {
             IndicatorGroupFamily::AppearancePresets => {
                 self.appearance_presets_group
-                    .card(row, config, input.shell_appearance)
+                    .card(row, config, input.shell_appearance, clock)
             }
             IndicatorGroupFamily::PanelSettings => {
                 self.panel_settings_group
-                    .card(row, config, input.window_list)
+                    .card(row, config, input.window_list, clock)
             }
             IndicatorGroupFamily::SidebarSettings => {
                 self.sidebar_settings_group
-                    .card(row, config, input.workspace_switcher)
+                    .card(row, config, input.workspace_switcher, clock)
             }
             IndicatorGroupFamily::NotificationSettings => {
                 self.notification_settings_group
-                    .card(row, config, input.toast_arrangement)
+                    .card(row, config, input.toast_arrangement, clock)
             }
-            IndicatorGroupFamily::TooltipSettings => self.tooltip_settings_group.card(row, config),
+            IndicatorGroupFamily::TooltipSettings => {
+                self.tooltip_settings_group.card(config, clock, row)
+            }
             IndicatorGroupFamily::CompositorStyling => {
-                self.compositor_styling_group.card(row, config)
+                self.compositor_styling_group.card(config, clock, row)
             }
-            IndicatorGroupFamily::ScreenEdge => self.screen_edge_group.card(row, config),
+            IndicatorGroupFamily::ScreenEdge => self.screen_edge_group.card(config, clock, row),
             IndicatorGroupFamily::LauncherSettings => {
                 self.launcher_settings_group
                     .card(row, config, input.app_launcher_menu)

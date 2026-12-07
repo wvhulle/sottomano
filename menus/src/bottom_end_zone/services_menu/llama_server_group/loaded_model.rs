@@ -23,9 +23,8 @@ use sottomano_system_readings::ai_usage_spend::llama_server_slots::{
 };
 use sottomano_toml_config::Config;
 
-use super::LlamaServerInput;
 use crate::group_indicators::node_tree::{
-    IndicatorState, NodeAction, NodePlace, NodeStateMessage, PanelItem, PanelNode,
+    IndicatorState, NodeAction, NodePlace, NodeStateMessage, PanelItem, PanelNode, PlacedReading,
 };
 
 pub(super) fn llama_model_status_cell(status: LlamaModelStatus) -> ValueCell {
@@ -86,64 +85,62 @@ impl ServedModelRow {
     pub fn name(&self) -> NodeName {
         NodeName::Named(Cow::Owned(self.title.clone()))
     }
-
-    fn icon_view<'node>(
-        &self,
-        config: &Config,
-        server: &LlamaServer,
-    ) -> Element<'node, NodeStateMessage> {
-        let look = match server.resident_model() {
-            Some(resident) => llama_model_state(resident),
-            None => StatusLook {
-                activity: Activity::Off,
-                ..StatusLook::default()
-            },
-        };
-        status_glyph(
-            Phosphor::Brain(Weight::Regular).into(),
-            look,
-            config.theme.font.icon_size_px,
-        )
-    }
-
-    fn value_view<'node>(
-        &self,
-        config: &'node Config,
-        server: &'node LlamaServer,
-    ) -> Element<'node, NodeStateMessage> {
-        match server.resident_model() {
-            Some(resident) if !resident.id.is_empty() => {
-                panel_text(&config.theme.font, resident.id.as_str())
-                    .style(llama_model_state(resident).text_style())
-                    .into()
-            }
-            Some(_) | None => Space::new().into(),
-        }
-    }
 }
 
 impl PanelNode for ServedModelRow {
     type Message = NodeStateMessage;
-    type Input<'input> = LlamaServerInput<'input>;
+    type Input<'input> = PlacedReading<'input, LlamaServer>;
 
     fn view<'node>(
         &'node self,
         config: &'node Config,
         _clock: Clock,
-        input: LlamaServerInput<'node>,
+        input: PlacedReading<'node, LlamaServer>,
     ) -> Element<'node, NodeStateMessage> {
+        fn value_view<'node>(
+            config: &'node Config,
+            server: &'node LlamaServer,
+        ) -> Element<'node, NodeStateMessage> {
+            match server.resident_model() {
+                Some(resident) if !resident.id.is_empty() => {
+                    panel_text(&config.theme.font, resident.id.as_str())
+                        .style(llama_model_state(resident).text_style())
+                        .into()
+                }
+                Some(_) | None => Space::new().into(),
+            }
+        }
+
+        fn icon_view<'node>(
+            config: &Config,
+            server: &LlamaServer,
+        ) -> Element<'node, NodeStateMessage> {
+            let look = match server.resident_model() {
+                Some(resident) => llama_model_state(resident),
+                None => StatusLook {
+                    activity: Activity::Off,
+                    ..StatusLook::default()
+                },
+            };
+            status_glyph(
+                Phosphor::Brain(Weight::Regular).into(),
+                look,
+                config.theme.font.icon_size_px,
+            )
+        }
+
         match input.place {
             NodePlace::MenuRow(layout) | NodePlace::MenuHeader(layout) => MenuRow::new(
                 MenuRowContent::new(self.title.clone())
-                    .icon(move |_engagement| self.icon_view(config, input.server))
-                    .value(self.value_view(config, input.server))
+                    .icon(move |_engagement| icon_view(config, input.reading))
+                    .value(value_view(config, input.reading))
                     .toggles(self.state.toggles(config)),
             )
             .view(layout, menu_metrics(config)),
-            NodePlace::PanelItem => PanelItem::new(self.icon_view(config, input.server))
-                .value(self.value_view(config, input.server))
+            NodePlace::PanelItem => PanelItem::new(icon_view(config, input.reading))
+                .value(value_view(config, input.reading))
                 .view(&self.state, config),
-            NodePlace::Handle(_) => self.value_view(config, input.server),
+            NodePlace::Handle(_) => value_view(config, input.reading),
         }
     }
 

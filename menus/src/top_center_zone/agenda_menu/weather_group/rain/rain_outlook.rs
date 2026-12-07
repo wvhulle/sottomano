@@ -2,7 +2,6 @@ use corredo::popovers::{MenuRow, MenuRowContent};
 use iced::{Element, widget::Space};
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
-    hover_cards::hover_card_body::Section,
     indicator_group_identity::NodeName,
     shell_theme::{
         engaged_looks::status_glyph, menu_row_metrics::menu_metrics, status_look::StatusLook,
@@ -21,8 +20,8 @@ use super::{
 };
 use crate::group_indicators::{
     node_tree::{
-        IndicatorState, MissingCause, NodeAction, NodePlace, NodeStateMessage, NodeValue,
-        PanelItem, PanelNode, Presence,
+        HoverCarded, IndicatorState, MissingCause, NodeAction, NodeCard, NodePlace,
+        NodeStateMessage, NodeValue, PanelItem, PanelNode, Presence,
     },
     subscribed_snapshot::SubscribedSnapshot,
 };
@@ -47,11 +46,6 @@ impl From<NodeStateMessage> for RainOutlookMessage {
 }
 
 impl RainOutlook {
-    #[must_use]
-    pub fn name(&self) -> NodeName {
-        NodeName::fixed(RAIN_INDICATOR_NAME)
-    }
-
     fn rain_forecast<'forecast>(
         &'forecast self,
         config: &'forecast Config,
@@ -101,36 +95,6 @@ impl RainOutlook {
             NodeValue::Missing(cause) => cause.presence,
             NodeValue::Fresh(_) | NodeValue::Stale(_) | NodeValue::Valueless => Presence::Listed,
         }
-    }
-
-    #[must_use]
-    pub fn sections(&self, config: &Config, clock: Clock) -> Vec<Section> {
-        let Some(forecast) = self.rain_forecast(config) else {
-            let radar_sections = self
-                .rain
-                .sections_described_by(|snapshot| rain_hover_card(snapshot, clock));
-            if radar_sections.is_empty() {
-                return self.precipitation_model.sections_described_by(|snapshot| {
-                    precipitation_model_hover_card(snapshot, clock)
-                });
-            }
-            return radar_sections;
-        };
-        let forecast_sections = forecast.hover_card(clock);
-        let forecast_card = match forecast.sources {
-            RainSources::Model(_) => self.precipitation_model.hover_card_with(forecast_sections),
-            RainSources::RadarAndModel { .. } | RainSources::Radar(_) => {
-                self.rain.hover_card_with(forecast_sections)
-            }
-        };
-        let radar_failure = self
-            .rain
-            .failure()
-            .map(|_| self.rain.hover_card_with(Vec::new()));
-        forecast_card
-            .into_iter()
-            .chain(radar_failure.into_iter().flatten())
-            .collect()
     }
 
     fn icon_view<'node>(
@@ -223,5 +187,52 @@ impl PanelNode for RainOutlook {
             }
             RainOutlookMessage::State(message) => self.state.update(message),
         }
+    }
+}
+
+impl HoverCarded for RainOutlook {
+    type CardInput<'input> = NodePlace;
+
+    fn name(&self) -> NodeName {
+        NodeName::fixed(RAIN_INDICATOR_NAME)
+    }
+
+    fn card<'node>(
+        &'node self,
+        config: &'node Config,
+        clock: Clock,
+        input: Self::CardInput<'node>,
+    ) -> NodeCard {
+        let sections = 'sections: {
+            let Some(forecast) = self.rain_forecast(config) else {
+                let radar_sections = self
+                    .rain
+                    .sections_described_by(|snapshot| rain_hover_card(snapshot, clock));
+                if radar_sections.is_empty() {
+                    break 'sections self.precipitation_model.sections_described_by(|snapshot| {
+                        precipitation_model_hover_card(snapshot, clock)
+                    });
+                }
+                break 'sections radar_sections;
+            };
+            let forecast_sections = forecast.hover_card(clock);
+            let forecast_card = match forecast.sources {
+                RainSources::Model(_) => {
+                    self.precipitation_model.hover_card_with(forecast_sections)
+                }
+                RainSources::RadarAndModel { .. } | RainSources::Radar(_) => {
+                    self.rain.hover_card_with(forecast_sections)
+                }
+            };
+            let radar_failure = self
+                .rain
+                .failure()
+                .map(|_| self.rain.hover_card_with(Vec::new()));
+            forecast_card
+                .into_iter()
+                .chain(radar_failure.into_iter().flatten())
+                .collect()
+        };
+        NodeCard::described(sections, &self.gestures(config, input))
     }
 }

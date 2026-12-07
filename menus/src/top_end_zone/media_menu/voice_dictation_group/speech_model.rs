@@ -27,14 +27,14 @@ use sottomano_system_readings::{
 };
 use sottomano_toml_config::{Config, severity::Severity};
 
-use super::{VoiceReadings, VoiceRowInput};
+use super::VoiceReadings;
 use crate::{
     bottom_end_zone::services_menu::llama_server_group::huggingface_hub_sections::hugging_face_model_card_sections,
     group_indicators::{
         indicator_alert::NodeAlert,
         node_tree::{
-            IndicatorState, NodeAction, NodePlace, NodeStateMessage, NodeValue, PanelItem,
-            PanelNode, Presence,
+            HoverCarded, IndicatorState, NodeAction, NodeCard, NodePlace, NodeStateMessage,
+            NodeValue, PanelItem, PanelNode, PlacedReading,
         },
     },
 };
@@ -193,91 +193,59 @@ pub struct SpeechModel {
 }
 
 impl SpeechModel {
-    pub fn name(&self) -> NodeName {
-        NodeName::fixed(NotulistEngine::NAME)
-    }
-
-    pub fn presence(&self, readings: &VoiceReadings) -> Presence {
-        match NodeValue::from(&readings.engine) {
-            NodeValue::Fresh(speech) | NodeValue::Stale(speech) => match speech.engine {
-                EngineState::LoadingSpeechModel => Presence::Unlisted,
-                EngineState::SpeechModelReady(_) | EngineState::SpeechModelUnavailable(_) => {
-                    Presence::Listed
-                }
-            },
-            NodeValue::Missing(cause) => cause.presence,
-            NodeValue::Valueless => Presence::Listed,
-        }
-    }
-
-    pub fn sections(&self, readings: &VoiceReadings) -> Vec<Section> {
-        readings
-            .engine
-            .sections_described_by(notulist_engine_hover_card)
-            .into_iter()
-            .chain(
-                readings
-                    .model_card
-                    .sections_described_by(hugging_face_model_card_sections),
-            )
-            .collect()
-    }
-
     pub fn alert(speech: &NotulistEngine) -> NodeAlert<NodeStateMessage> {
         NodeAlert::from(engine_look(&speech.engine))
-    }
-
-    fn icon_view<'node>(
-        &self,
-        config: &Config,
-        readings: &VoiceReadings,
-    ) -> Element<'node, NodeStateMessage> {
-        let size = config.theme.font.icon_size_px;
-        let Some(speech) = readings.engine.get() else {
-            return IconGlyph::from(NOTULIST_ENGINE_GLYPH).view(size, text_color);
-        };
-        let glyph = match &speech.engine {
-            EngineState::SpeechModelReady(engine) if !engine.model_repository.is_empty() => {
-                IconGlyph::from(SimpleIcon::HuggingFace)
-            }
-            EngineState::SpeechModelReady(_)
-            | EngineState::LoadingSpeechModel
-            | EngineState::SpeechModelUnavailable(_) => IconGlyph::from(NOTULIST_ENGINE_GLYPH),
-        };
-        status_glyph(glyph, engine_look(&speech.engine), size)
-    }
-
-    fn value_view<'node>(
-        &self,
-        config: &'node Config,
-        readings: &'node VoiceReadings,
-    ) -> Element<'node, NodeStateMessage> {
-        NodeValue::from(&readings.engine).view(config, |_| Space::new().into())
     }
 }
 
 impl PanelNode for SpeechModel {
     type Message = NodeStateMessage;
-    type Input<'input> = VoiceRowInput<'input>;
+    type Input<'input> = PlacedReading<'input, VoiceReadings>;
 
     fn view<'node>(
         &'node self,
         config: &'node Config,
         _clock: Clock,
-        input: VoiceRowInput<'node>,
+        input: PlacedReading<'node, VoiceReadings>,
     ) -> Element<'node, NodeStateMessage> {
+        fn value_view<'node>(
+            config: &'node Config,
+            readings: &'node VoiceReadings,
+        ) -> Element<'node, NodeStateMessage> {
+            NodeValue::from(&readings.engine).view(config, |_| Space::new().into())
+        }
+
+        fn icon_view<'node>(
+            config: &Config,
+            readings: &VoiceReadings,
+        ) -> Element<'node, NodeStateMessage> {
+            let size = config.theme.font.icon_size_px;
+            let Some(speech) = readings.engine.get() else {
+                return IconGlyph::from(NOTULIST_ENGINE_GLYPH).view(size, text_color);
+            };
+            let glyph = match &speech.engine {
+                EngineState::SpeechModelReady(engine) if !engine.model_repository.is_empty() => {
+                    IconGlyph::from(SimpleIcon::HuggingFace)
+                }
+                EngineState::SpeechModelReady(_)
+                | EngineState::LoadingSpeechModel
+                | EngineState::SpeechModelUnavailable(_) => IconGlyph::from(NOTULIST_ENGINE_GLYPH),
+            };
+            status_glyph(glyph, engine_look(&speech.engine), size)
+        }
+
         match input.place {
             NodePlace::MenuRow(layout) | NodePlace::MenuHeader(layout) => MenuRow::new(
                 MenuRowContent::new(self.name().to_string())
-                    .icon(move |_engagement| self.icon_view(config, input.readings))
-                    .value(self.value_view(config, input.readings))
+                    .icon(move |_engagement| icon_view(config, input.reading))
+                    .value(value_view(config, input.reading))
                     .toggles(self.state.toggles(config)),
             )
             .view(layout, menu_metrics(config)),
-            NodePlace::PanelItem => PanelItem::new(self.icon_view(config, input.readings))
-                .value(self.value_view(config, input.readings))
+            NodePlace::PanelItem => PanelItem::new(icon_view(config, input.reading))
+                .value(value_view(config, input.reading))
                 .view(&self.state, config),
-            NodePlace::Handle(_) => self.value_view(config, input.readings),
+            NodePlace::Handle(_) => value_view(config, input.reading),
         }
     }
 
@@ -288,5 +256,35 @@ impl PanelNode for SpeechModel {
         _clock: Clock,
     ) -> NodeAction<NodeStateMessage> {
         self.state.update(message)
+    }
+}
+
+impl HoverCarded for SpeechModel {
+    type CardInput<'input> = PlacedReading<'input, VoiceReadings>;
+
+    fn name(&self) -> NodeName {
+        NodeName::fixed(NotulistEngine::NAME)
+    }
+
+    fn card<'node>(
+        &'node self,
+        config: &'node Config,
+        _clock: Clock,
+        input: Self::CardInput<'node>,
+    ) -> NodeCard {
+        let readings = input.reading;
+        let sections = {
+            readings
+                .engine
+                .sections_described_by(notulist_engine_hover_card)
+                .into_iter()
+                .chain(
+                    readings
+                        .model_card
+                        .sections_described_by(hugging_face_model_card_sections),
+                )
+                .collect()
+        };
+        NodeCard::described(sections, &self.gestures(config, input))
     }
 }

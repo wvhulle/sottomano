@@ -35,7 +35,8 @@ use uom::si::{f64::Frequency, frequency::megahertz, ratio::percent};
 
 use super::{ControllerRowInput, GamepadReadings, wifi_band_use::WifiBandUse};
 use crate::group_indicators::node_tree::{
-    IndicatorState, NodeAction, NodePlace, NodeStateMessage, PanelItem, PanelNode,
+    HoverCarded, IndicatorState, NodeAction, NodeCard, NodePlace, NodeStateMessage, PanelItem,
+    PanelNode,
 };
 
 pub(super) const CONTROLLER_LINK_NAME: &str = "Controller lag";
@@ -251,18 +252,7 @@ pub struct ControllerLinkRow {
     pub state: IndicatorState,
 }
 
-impl ControllerLinkRow {
-    pub fn name(&self) -> NodeName {
-        NodeName::fixed(CONTROLLER_LINK_NAME)
-    }
-
-    pub fn sections(&self, input: ControllerRowInput<'_>, clock: Clock) -> Vec<Section> {
-        input
-            .readings
-            .controller_link(input.gamepad.slot, input.link, clock.wall)
-            .hover_card()
-    }
-}
+impl ControllerLinkRow {}
 
 impl PanelNode for ControllerLinkRow {
     type Message = NodeStateMessage;
@@ -325,5 +315,28 @@ impl PanelNode for ControllerLinkRow {
         _clock: Clock,
     ) -> NodeAction<NodeStateMessage> {
         self.state.update(message)
+    }
+}
+
+impl HoverCarded for ControllerLinkRow {
+    type CardInput<'input> = ControllerRowInput<'input>;
+
+    fn name(&self) -> NodeName {
+        NodeName::fixed(CONTROLLER_LINK_NAME)
+    }
+
+    fn card<'node>(
+        &'node self,
+        config: &'node Config,
+        clock: Clock,
+        input: Self::CardInput<'node>,
+    ) -> NodeCard {
+        let sections = {
+            input
+                .readings
+                .controller_link(input.gamepad.slot, input.link, clock.wall)
+                .hover_card()
+        };
+        NodeCard::described(sections, &self.gestures(config, input))
     }
 }

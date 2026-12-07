@@ -19,10 +19,12 @@ use sottomano_system_readings::media_playback_audio::mpris_players::{
 };
 use sottomano_toml_config::Config;
 
-use super::player_group::PlayerRowInput;
-use crate::group_indicators::node_tree::{
-    GestureResponse, IndicatorState, NodeAction, NodeGesture, NodeGestures, NodePlace,
-    NodeStateMessage, PanelItem, PanelNode, Presence,
+use crate::{
+    group_indicators::node_tree::{
+        GestureResponse, IndicatorState, NodeAction, NodeGesture, NodeGestures, NodePlace,
+        NodeStateMessage, PanelItem, PanelNode, PlacedReading, Presence,
+    },
+    top_end_zone::media_menu::media_group::player_group::PlayerReadings,
 };
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -180,10 +182,10 @@ impl TransportControl {
     fn icon_view<'node>(
         &self,
         config: &Config,
-        input: PlayerRowInput<'_>,
+        input: PlacedReading<'_, PlayerReadings>,
     ) -> Element<'node, TransportMessage> {
         let Some(button) = input
-            .readings
+            .reading
             .media
             .get()
             .and_then(|media| transport_button(self.kind, media))
@@ -200,13 +202,13 @@ impl TransportControl {
 
 impl PanelNode for TransportControl {
     type Message = TransportMessage;
-    type Input<'input> = PlayerRowInput<'input>;
+    type Input<'input> = PlacedReading<'input, PlayerReadings>;
 
     fn view<'node>(
         &'node self,
         config: &'node Config,
         _clock: Clock,
-        input: PlayerRowInput<'node>,
+        input: PlacedReading<'node, PlayerReadings>,
     ) -> Element<'node, TransportMessage> {
         match input.place {
             NodePlace::MenuRow(layout) | NodePlace::MenuHeader(layout) => self
@@ -229,10 +231,10 @@ impl PanelNode for TransportControl {
     fn gestures<'node>(
         &'node self,
         _config: &'node Config,
-        input: PlayerRowInput<'node>,
+        input: PlacedReading<'node, PlayerReadings>,
     ) -> NodeGestures<'node, TransportMessage> {
         let Some(button) = input
-            .readings
+            .reading
             .media
             .get()
             .and_then(|media| transport_button(self.kind, media))

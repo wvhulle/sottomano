@@ -1,3 +1,4 @@
+use crate::group_indicators::node_tree::{HoverCarded, NodeCard, PlacedReading};
 pub(super) mod speech_runtime_sections;
 
 use std::borrow::Cow;
@@ -7,7 +8,7 @@ use iced::{Element, Subscription};
 use notulist_client::EngineState;
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
-    hover_cards::{MouseGesture, hover_card_body::Section},
+    hover_cards::MouseGesture,
     indicator_group_identity::NodeName,
     shell_theme::{
         engaged_looks::status_glyph, menu_row_metrics::menu_metrics, status_look::StatusLook,
@@ -19,7 +20,7 @@ use sottomano_toml_config::Config;
 use self::speech_runtime_sections::{
     idle_runtime_glyph, speech_runtime_glyph, speech_runtime_sections,
 };
-use super::{VoiceReadings, VoiceRowInput};
+use super::VoiceReadings;
 use crate::group_indicators::{
     node_tree::{
         GestureResponse, IndicatorState, Liveness, NodeAction, NodeGesture, NodeGestures,
@@ -59,11 +60,6 @@ fn readiness(dictation: &SubscribedSnapshot<NotulistDictation>) -> ServiceReadin
 
 impl SpeechRuntime {
     #[must_use]
-    pub fn name(&self) -> NodeName {
-        NodeName::fixed(SPEECH_RUNTIME_NAME)
-    }
-
-    #[must_use]
     pub fn presence(&self) -> Presence {
         match self.runtime.activity() {
             Some(_) => Presence::Listed,
@@ -71,36 +67,18 @@ impl SpeechRuntime {
         }
     }
 
-    #[must_use]
-    pub fn sections(&self, readings: &VoiceReadings) -> Vec<Section> {
-        let runtime_sections =
-            readings
-                .engine
-                .sections_described_by(|sample| match &sample.engine {
-                    EngineState::SpeechModelReady(engine) => speech_runtime_sections(engine),
-                    EngineState::LoadingSpeechModel | EngineState::SpeechModelUnavailable(_) => {
-                        Vec::new()
-                    }
-                });
-        self.runtime
-            .hover_card(readiness(&readings.dictation))
-            .into_iter()
-            .chain(runtime_sections)
-            .collect()
-    }
-
     fn icon_view<'node>(
         &self,
         config: &Config,
-        input: VoiceRowInput<'_>,
+        input: PlacedReading<'_, VoiceReadings>,
     ) -> Element<'node, SpeechRuntimeMessage> {
         let glyph = input
-            .readings
+            .reading
             .loaded_engine()
             .map_or_else(idle_runtime_glyph, speech_runtime_glyph);
         let look = match self
             .runtime
-            .switch_indicator(readiness(&input.readings.dictation))
+            .switch_indicator(readiness(&input.reading.dictation))
         {
             Some(indicator) => indicator.shown_status_look(),
             None => StatusLook::default(),
@@ -111,7 +89,7 @@ impl SpeechRuntime {
     fn value_view<'node>(
         &'node self,
         config: &'node Config,
-        input: VoiceRowInput<'node>,
+        input: PlacedReading<'node, VoiceReadings>,
     ) -> Element<'node, SpeechRuntimeMessage> {
         self.gestures(config, input).power_glyph().view(config)
     }
@@ -119,13 +97,13 @@ impl SpeechRuntime {
 
 impl PanelNode for SpeechRuntime {
     type Message = SpeechRuntimeMessage;
-    type Input<'input> = VoiceRowInput<'input>;
+    type Input<'input> = PlacedReading<'input, VoiceReadings>;
 
     fn view<'node>(
         &'node self,
         config: &'node Config,
         _clock: Clock,
-        input: VoiceRowInput<'node>,
+        input: PlacedReading<'node, VoiceReadings>,
     ) -> Element<'node, SpeechRuntimeMessage> {
         match input.place {
             NodePlace::MenuRow(layout) | NodePlace::MenuHeader(layout) => self
@@ -148,7 +126,7 @@ impl PanelNode for SpeechRuntime {
     fn gestures<'node>(
         &'node self,
         _config: &'node Config,
-        _input: VoiceRowInput<'node>,
+        _input: PlacedReading<'node, VoiceReadings>,
     ) -> NodeGestures<'node, SpeechRuntimeMessage> {
         let Some(activity) = self.runtime.activity() else {
             return NodeGestures::default();
@@ -199,5 +177,38 @@ impl PanelNode for SpeechRuntime {
                 self.runtime.subscription().map(SpeechRuntimeMessage::Unit)
             }
         }
+    }
+}
+
+impl HoverCarded for SpeechRuntime {
+    type CardInput<'input> = PlacedReading<'input, VoiceReadings>;
+
+    fn name(&self) -> NodeName {
+        NodeName::fixed(SPEECH_RUNTIME_NAME)
+    }
+
+    fn card<'node>(
+        &'node self,
+        config: &'node Config,
+        _clock: Clock,
+        input: Self::CardInput<'node>,
+    ) -> NodeCard {
+        let readings = input.reading;
+        let sections = {
+            let runtime_sections =
+                readings
+                    .engine
+                    .sections_described_by(|sample| match &sample.engine {
+                        EngineState::SpeechModelReady(engine) => speech_runtime_sections(engine),
+                        EngineState::LoadingSpeechModel
+                        | EngineState::SpeechModelUnavailable(_) => Vec::new(),
+                    });
+            self.runtime
+                .hover_card(readiness(&readings.dictation))
+                .into_iter()
+                .chain(runtime_sections)
+                .collect()
+        };
+        NodeCard::described(sections, &self.gestures(config, input))
     }
 }

@@ -23,10 +23,13 @@ use sottomano_system_readings::login_session_presence::{
 };
 use sottomano_toml_config::{Config, severity::Severity};
 
-use super::{IdleReadings, IdleRowInput, StageSchedule};
+use super::{IdleReadings, StageSchedule};
 use crate::group_indicators::{
     indicator_drawing::failure_marker,
-    node_tree::{IndicatorState, NodeAction, NodePlace, NodeStateMessage, PanelItem, PanelNode},
+    node_tree::{
+        IndicatorState, NodeAction, NodePlace, NodeStateMessage, PanelItem, PanelNode,
+        PlacedReading,
+    },
 };
 
 pub(super) const SYSTEM_HIBERNATE_DELAY_NAME: &str = "System hibernate delay";
@@ -158,54 +161,49 @@ impl SystemHibernateDelayRow {
             },
         }
     }
-
-    pub fn icon_view<'node>(
-        &self,
-        config: &Config,
-        look: StatusLook,
-    ) -> Element<'node, NodeStateMessage> {
-        status_glyph(
-            IconGlyph::from(Phosphor::Snowflake(Weight::Regular)),
-            look,
-            config.theme.font.icon_size_px,
-        )
-    }
-
-    pub fn value_view<'node>(
-        &self,
-        config: &Config,
-        readings: &IdleReadings,
-    ) -> Element<'node, NodeStateMessage> {
-        let face = Self::shown_face(readings, config.calendar.locale);
-        panel_text(&config.theme.font, face.readout_text)
-            .style(face.status_look.text_style())
-            .into()
-    }
 }
 
 impl PanelNode for SystemHibernateDelayRow {
     type Message = NodeStateMessage;
-    type Input<'input> = IdleRowInput<'input>;
+    type Input<'input> = PlacedReading<'input, IdleReadings>;
 
     fn view<'node>(
         &'node self,
         config: &'node Config,
         _clock: Clock,
-        input: IdleRowInput<'node>,
+        input: PlacedReading<'node, IdleReadings>,
     ) -> Element<'node, NodeStateMessage> {
-        let look = Self::shown_face(input.readings, config.calendar.locale).status_look;
+        fn value_view<'node>(
+            config: &Config,
+            readings: &IdleReadings,
+        ) -> Element<'node, NodeStateMessage> {
+            let face = SystemHibernateDelayRow::shown_face(readings, config.calendar.locale);
+            panel_text(&config.theme.font, face.readout_text)
+                .style(face.status_look.text_style())
+                .into()
+        }
+
+        fn icon_view<'node>(config: &Config, look: StatusLook) -> Element<'node, NodeStateMessage> {
+            status_glyph(
+                IconGlyph::from(Phosphor::Snowflake(Weight::Regular)),
+                look,
+                config.theme.font.icon_size_px,
+            )
+        }
+
+        let look = Self::shown_face(input.reading, config.calendar.locale).status_look;
         match input.place {
             NodePlace::MenuRow(layout) | NodePlace::MenuHeader(layout) => MenuRow::new(
                 MenuRowContent::new(self.name().to_string())
-                    .icon(move |engagement| self.icon_view(config, look.engaged_as(engagement)))
-                    .value(self.value_view(config, input.readings))
+                    .icon(move |engagement| icon_view(config, look.engaged_as(engagement)))
+                    .value(value_view(config, input.reading))
                     .toggles(self.state.toggles(config)),
             )
             .view(layout, menu_metrics(config)),
-            NodePlace::PanelItem => PanelItem::new(self.icon_view(config, look))
-                .value(self.value_view(config, input.readings))
+            NodePlace::PanelItem => PanelItem::new(icon_view(config, look))
+                .value(value_view(config, input.reading))
                 .view(&self.state, config),
-            NodePlace::Handle(_) => self.value_view(config, input.readings),
+            NodePlace::Handle(_) => value_view(config, input.reading),
         }
     }
 
@@ -232,55 +230,48 @@ impl HibernateDelayFailureRow {
     pub fn name(&self) -> NodeName {
         NodeName::fixed(HIBERNATE_DELAY_FAILURE_NAME)
     }
-
-    pub fn icon_view<'node>(
-        &self,
-        config: &Config,
-        look: StatusLook,
-    ) -> Element<'node, NodeStateMessage> {
-        status_glyph(
-            IconGlyph::from(Phosphor::Warning(Weight::Regular)),
-            look,
-            config.theme.font.icon_size_px,
-        )
-    }
-
-    pub fn value_view<'node>(
-        &self,
-        config: &Config,
-        readings: &IdleReadings,
-    ) -> Element<'node, NodeStateMessage> {
-        match readings.delay_failure_shown() {
-            DelayFailureShown::Shown(_) => failure_marker(config, FAILED_LOOK),
-            DelayFailureShown::Hidden => Space::new().into(),
-        }
-    }
 }
 
 impl PanelNode for HibernateDelayFailureRow {
     type Message = NodeStateMessage;
-    type Input<'input> = IdleRowInput<'input>;
+    type Input<'input> = PlacedReading<'input, IdleReadings>;
 
     fn view<'node>(
         &'node self,
         config: &'node Config,
         _clock: Clock,
-        input: IdleRowInput<'node>,
+        input: PlacedReading<'node, IdleReadings>,
     ) -> Element<'node, NodeStateMessage> {
+        fn value_view<'node>(
+            config: &Config,
+            readings: &IdleReadings,
+        ) -> Element<'node, NodeStateMessage> {
+            match readings.delay_failure_shown() {
+                DelayFailureShown::Shown(_) => failure_marker(config, FAILED_LOOK),
+                DelayFailureShown::Hidden => Space::new().into(),
+            }
+        }
+
+        fn icon_view<'node>(config: &Config, look: StatusLook) -> Element<'node, NodeStateMessage> {
+            status_glyph(
+                IconGlyph::from(Phosphor::Warning(Weight::Regular)),
+                look,
+                config.theme.font.icon_size_px,
+            )
+        }
+
         match input.place {
             NodePlace::MenuRow(layout) | NodePlace::MenuHeader(layout) => MenuRow::new(
                 MenuRowContent::new(self.name().to_string())
-                    .icon(move |engagement| {
-                        self.icon_view(config, FAILED_LOOK.engaged_as(engagement))
-                    })
-                    .value(self.value_view(config, input.readings))
+                    .icon(move |engagement| icon_view(config, FAILED_LOOK.engaged_as(engagement)))
+                    .value(value_view(config, input.reading))
                     .toggles(self.state.toggles(config)),
             )
             .view(layout, menu_metrics(config)),
-            NodePlace::PanelItem => PanelItem::new(self.icon_view(config, FAILED_LOOK))
-                .value(self.value_view(config, input.readings))
+            NodePlace::PanelItem => PanelItem::new(icon_view(config, FAILED_LOOK))
+                .value(value_view(config, input.reading))
                 .view(&self.state, config),
-            NodePlace::Handle(_) => self.value_view(config, input.readings),
+            NodePlace::Handle(_) => value_view(config, input.reading),
         }
     }
 

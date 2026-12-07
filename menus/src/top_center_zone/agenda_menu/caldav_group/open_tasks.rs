@@ -36,8 +36,8 @@ use super::upcoming_events::{event_date_cell, event_time_cell, linked_title, nex
 use crate::group_indicators::{
     indicator_alert::NodeAlert,
     node_tree::{
-        IndicatorState, NodeAction, NodePlace, NodeStateMessage, NodeValue, PanelItem, PanelNode,
-        Presence,
+        HoverCarded, IndicatorState, NodeAction, NodeCard, NodePlace, NodeStateMessage, NodeValue,
+        PanelItem, PanelNode, Presence,
     },
     subscribed_snapshot::SubscribedSnapshot,
 };
@@ -191,11 +191,6 @@ impl From<NodeStateMessage> for OpenTasksMessage {
 
 impl OpenTasks {
     #[must_use]
-    pub fn name(&self) -> NodeName {
-        NodeName::fixed(OpenTaskList::NAME)
-    }
-
-    #[must_use]
     pub fn presence(&self, configured: Presence) -> Presence {
         match (NodeValue::from(&self.tasks), configured) {
             (NodeValue::Missing(_), Presence::Unlisted) => Presence::Unlisted,
@@ -209,12 +204,6 @@ impl OpenTasks {
                 Presence::Listed
             }
         }
-    }
-
-    #[must_use]
-    pub fn sections(&self, clock: Clock) -> Vec<Section> {
-        self.tasks
-            .sections_described_by(|open_tasks| open_tasks_hover_card(open_tasks, clock))
     }
 
     fn overdue_severity(&self, open_tasks: &OpenTaskList, clock: Clock) -> Severity {
@@ -301,5 +290,26 @@ impl PanelNode for OpenTasks {
             }
             OpenTasksMessage::State(message) => self.state.update(message),
         }
+    }
+}
+
+impl HoverCarded for OpenTasks {
+    type CardInput<'input> = NodePlace;
+
+    fn name(&self) -> NodeName {
+        NodeName::fixed(OpenTaskList::NAME)
+    }
+
+    fn card<'node>(
+        &'node self,
+        config: &'node Config,
+        clock: Clock,
+        input: Self::CardInput<'node>,
+    ) -> NodeCard {
+        let sections = {
+            self.tasks
+                .sections_described_by(|open_tasks| open_tasks_hover_card(open_tasks, clock))
+        };
+        NodeCard::described(sections, &self.gestures(config, input))
     }
 }

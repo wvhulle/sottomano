@@ -1,3 +1,4 @@
+use crate::group_indicators::node_tree::HoverCarded;
 mod screen_edge_node;
 pub mod sqlite_screen_edge_shadow;
 
@@ -120,11 +121,6 @@ impl ScreenEdgeGroup {
     }
 
     #[must_use]
-    pub fn name(&self) -> NodeName {
-        NodeName::fixed(IndicatorGroupFamily::ScreenEdge.title())
-    }
-
-    #[must_use]
     pub fn edge_shadow_shape(&self) -> EdgeShadowShape {
         EdgeShadowShape {
             opacity: self
@@ -234,8 +230,39 @@ impl ScreenEdgeGroup {
         ]
     }
 
-    #[must_use]
-    pub fn card(&self, row: &NodeName, config: &Config) -> NodeCard {
+    fn to_rows(
+        &mut self,
+        message: &NodeStateMessage,
+        config: &Config,
+        clock: Clock,
+    ) -> NodeAction<ScreenEdgeMessage> {
+        NodeAction::Batch(vec![
+            self.edge_shadow
+                .update(SwitchRowMessage::State(message.clone()), config, clock)
+                .map(ScreenEdgeMessage::EdgeShadow),
+            self.edge_shadow_opacity
+                .update(SliderRowMessage::State(message.clone()), config, clock)
+                .map(ScreenEdgeMessage::EdgeShadowOpacity),
+            self.edge_shadow_reach
+                .update(SliderRowMessage::State(message.clone()), config, clock)
+                .map(ScreenEdgeMessage::EdgeShadowReach),
+        ])
+    }
+}
+
+impl HoverCarded for ScreenEdgeGroup {
+    type CardInput<'input> = &'input NodeName;
+
+    fn name(&self) -> NodeName {
+        NodeName::fixed(IndicatorGroupFamily::ScreenEdge.title())
+    }
+
+    fn card<'node>(
+        &'node self,
+        config: &'node Config,
+        _clock: Clock,
+        row: &'node NodeName,
+    ) -> NodeCard {
         match row {
             name if *name == self.edge_shadow.name() => NodeCard::described(
                 Vec::new(),
@@ -261,24 +288,5 @@ impl ScreenEdgeGroup {
             ),
             _ => NodeCard::default(),
         }
-    }
-
-    fn to_rows(
-        &mut self,
-        message: &NodeStateMessage,
-        config: &Config,
-        clock: Clock,
-    ) -> NodeAction<ScreenEdgeMessage> {
-        NodeAction::Batch(vec![
-            self.edge_shadow
-                .update(SwitchRowMessage::State(message.clone()), config, clock)
-                .map(ScreenEdgeMessage::EdgeShadow),
-            self.edge_shadow_opacity
-                .update(SliderRowMessage::State(message.clone()), config, clock)
-                .map(ScreenEdgeMessage::EdgeShadowOpacity),
-            self.edge_shadow_reach
-                .update(SliderRowMessage::State(message.clone()), config, clock)
-                .map(ScreenEdgeMessage::EdgeShadowReach),
-        ])
     }
 }

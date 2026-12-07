@@ -25,7 +25,8 @@ use crate::group_indicators::{
     gauge::Gauge,
     indicator_alert::NodeAlert,
     node_tree::{
-        IndicatorState, NodeAction, NodePlace, NodeStateMessage, NodeValue, PanelItem, PanelNode,
+        HoverCarded, IndicatorState, NodeAction, NodeCard, NodePlace, NodeStateMessage, NodeValue,
+        PanelItem, PanelNode,
     },
 };
 
@@ -80,29 +81,11 @@ fn battery_look(battery: &Battery) -> StatusLook {
 }
 
 impl BatteryCharge {
-    pub fn name(&self) -> NodeName {
-        NodeName::fixed(CHARGE_INDICATOR_NAME)
-    }
-
     pub fn charge_alert<Message>(&self, battery: &Battery) -> NodeAlert<Message> {
         NodeAlert::from(battery_look(battery))
     }
 
-    pub fn sections(&self, readings: &PowerReadings) -> Vec<Section> {
-        readings
-            .battery
-            .sections_described_by(battery_hover_card)
-            .into_iter()
-            .chain(
-                readings
-                    .battery
-                    .sections_described_by(|battery| vec![Section::from(battery)]),
-            )
-            .collect()
-    }
-
     pub fn icon_view<'node, Message: 'node>(
-        &self,
         config: &Config,
         readings: &PowerReadings,
     ) -> Element<'node, Message> {
@@ -119,7 +102,6 @@ impl BatteryCharge {
     }
 
     pub fn value_view<'node, Message: 'node>(
-        &self,
         config: &'node Config,
         readings: &'node PowerReadings,
     ) -> Element<'node, Message> {
@@ -148,15 +130,15 @@ impl PanelNode for BatteryCharge {
         match input.place {
             NodePlace::MenuRow(layout) | NodePlace::MenuHeader(layout) => MenuRow::new(
                 MenuRowContent::new(self.name().to_string())
-                    .icon(move |_engagement| self.icon_view(config, input.readings))
-                    .value(self.value_view(config, input.readings))
+                    .icon(move |_engagement| Self::icon_view(config, input.readings))
+                    .value(Self::value_view(config, input.readings))
                     .toggles(self.state.toggles(config)),
             )
             .view(layout, menu_metrics(config)),
-            NodePlace::PanelItem => PanelItem::new(self.icon_view(config, input.readings))
-                .value(self.value_view(config, input.readings))
+            NodePlace::PanelItem => PanelItem::new(Self::icon_view(config, input.readings))
+                .value(Self::value_view(config, input.readings))
                 .view(&self.state, config),
-            NodePlace::Handle(_) => self.value_view(config, input.readings),
+            NodePlace::Handle(_) => Self::value_view(config, input.readings),
         }
     }
 
@@ -167,5 +149,35 @@ impl PanelNode for BatteryCharge {
         _clock: Clock,
     ) -> NodeAction<NodeStateMessage> {
         self.state.update(message)
+    }
+}
+
+impl HoverCarded for BatteryCharge {
+    type CardInput<'input> = PowerRowInput<'input>;
+
+    fn name(&self) -> NodeName {
+        NodeName::fixed(CHARGE_INDICATOR_NAME)
+    }
+
+    fn card<'node>(
+        &'node self,
+        config: &'node Config,
+        _clock: Clock,
+        input: Self::CardInput<'node>,
+    ) -> NodeCard {
+        let readings = input.readings;
+        let sections = {
+            readings
+                .battery
+                .sections_described_by(battery_hover_card)
+                .into_iter()
+                .chain(
+                    readings
+                        .battery
+                        .sections_described_by(|battery| vec![Section::from(battery)]),
+                )
+                .collect()
+        };
+        NodeCard::described(sections, &self.gestures(config, input))
     }
 }

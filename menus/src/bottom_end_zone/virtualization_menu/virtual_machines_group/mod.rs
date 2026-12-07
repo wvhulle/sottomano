@@ -1,6 +1,6 @@
 use sottomano_system_readings::system_protocol_clients::dbus_desktop_buses::SystemBus;
 
-use crate::group_indicators::node_tree::BusLink;
+use crate::group_indicators::node_tree::{BusLink, HoverCarded};
 mod machine_record;
 mod virtual_machine_rows;
 
@@ -35,8 +35,8 @@ pub use self::{
 use super::reconciled_rows::reconciled_rows;
 use crate::group_indicators::{
     node_tree::{
-        GroupState, Liveness, NodeAction, NodeCard, NodeFeed, NodePlace, NodeStateMessage,
-        NodeValue, PanelItem, PanelNode, PinState, RestoredStates,
+        GroupState, Liveness, NodeAction, NodeCard, NodePlace, NodeStateMessage, NodeValue,
+        PanelItem, PanelNode, PinState, RestoredStates,
     },
     subscribed_snapshot::SubscribedSnapshot,
 };
@@ -81,15 +81,6 @@ impl Default for VirtualMachinesGroup {
 }
 
 impl VirtualMachinesGroup {
-    #[must_use]
-    pub fn name(&self) -> NodeName {
-        NodeName::fixed(IndicatorGroupFamily::VirtualMachines.title())
-    }
-
-    pub fn icon_view<'node>(&self, config: &Config) -> Element<'node, VirtualMachinesMessage> {
-        machines_glyph().view(config.theme.font.icon_size_px, text_color)
-    }
-
     fn headline_view<'node>(
         &'node self,
         config: &'node Config,
@@ -145,17 +136,6 @@ impl VirtualMachinesGroup {
             .collect()
     }
 
-    #[must_use]
-    pub fn card(&self, row: &NodeName, config: &Config, clock: Clock) -> NodeCard {
-        match self.machines.get(&row.to_string()) {
-            Some(machine) => NodeCard::described(
-                machine.record.sections(clock),
-                &machine.gestures(config, NodePlace::PanelItem),
-            ),
-            None => NodeCard::default(),
-        }
-    }
-
     fn to_machines(
         &mut self,
         message: &NodeStateMessage,
@@ -186,10 +166,14 @@ impl PanelNode for VirtualMachinesGroup {
         clock: Clock,
         place: NodePlace,
     ) -> Element<'node, VirtualMachinesMessage> {
+        fn icon_view<'node>(config: &Config) -> Element<'node, VirtualMachinesMessage> {
+            machines_glyph().view(config.theme.font.icon_size_px, text_color)
+        }
+
         match place {
             NodePlace::MenuHeader(layout) | NodePlace::MenuRow(layout) => MenuRow::new(
                 MenuRowContent::new(self.name().to_string())
-                    .icon(move |_engagement| self.icon_view(config))
+                    .icon(move |_engagement| icon_view(config))
                     .value(self.headline_view(config))
                     .toggles(self.state.toggles(config, MenuRowEmphasis::Plain)),
             )
@@ -198,7 +182,7 @@ impl PanelNode for VirtualMachinesGroup {
                 let pinned_group: Vec<Element<'node, _>> = match self.state.pin {
                     PinState::Pinned => vec![
                         PanelItem::new(
-                            row![self.icon_view(config), self.headline_view(config)]
+                            row![icon_view(config), self.headline_view(config)]
                                 .spacing(config.theme.spacing.item_gap)
                                 .align_y(Alignment::Center)
                                 .into(),
@@ -223,7 +207,7 @@ impl PanelNode for VirtualMachinesGroup {
                 .align_y(Alignment::Center)
                 .into()
             }
-            NodePlace::Handle(_) => row![self.icon_view(config), self.headline_view(config)]
+            NodePlace::Handle(_) => row![icon_view(config), self.headline_view(config)]
                 .spacing(config.theme.spacing.item_gap)
                 .align_y(Alignment::Center)
                 .into(),
@@ -275,14 +259,34 @@ impl PanelNode for VirtualMachinesGroup {
                 .values()
                 .any(|machine| machine.state.liveness() != Liveness::Closed);
         if listed {
-            NodeFeed::on_bus::<VirtualMachinesReadout, _>(
-                &self.system_bus,
-                |bus, ()| bus,
-                VirtualMachinesMessage::Machines,
-            )
-            .subscription()
+            self.system_bus
+                .snapshot_subscription::<VirtualMachinesReadout>(|bus| bus)
+                .map(VirtualMachinesMessage::Machines)
         } else {
             Subscription::none()
+        }
+    }
+}
+
+impl HoverCarded for VirtualMachinesGroup {
+    type CardInput<'input> = &'input NodeName;
+
+    fn name(&self) -> NodeName {
+        NodeName::fixed(IndicatorGroupFamily::VirtualMachines.title())
+    }
+
+    fn card<'node>(
+        &'node self,
+        config: &'node Config,
+        clock: Clock,
+        row: &'node NodeName,
+    ) -> NodeCard {
+        match self.machines.get(&row.to_string()) {
+            Some(machine) => NodeCard::described(
+                machine.record.sections(clock),
+                &machine.gestures(config, NodePlace::PanelItem),
+            ),
+            None => NodeCard::default(),
         }
     }
 }

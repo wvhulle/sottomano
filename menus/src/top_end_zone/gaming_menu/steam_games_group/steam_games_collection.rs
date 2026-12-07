@@ -4,8 +4,10 @@ use iced::{
     widget::{Column, Row},
 };
 use sottomano_surfaces::{
-    background_runtime::clock::Clock, hover_cards::IndicatorKey,
-    icon_catalog::drawable_icon_catalog::IconCatalog, indicator_group_identity::NodeName,
+    background_runtime::{background_work::snapshot_subscription, clock::Clock},
+    hover_cards::IndicatorKey,
+    icon_catalog::drawable_icon_catalog::IconCatalog,
+    indicator_group_identity::NodeName,
 };
 use sottomano_system_readings::steam_client_files::{
     running_steam_games::RunningSteamGames, steam_library_usage::SteamLibraryUsage,
@@ -15,11 +17,11 @@ use sottomano_toml_config::Config;
 
 use super::{
     SteamGame, SteamGameInput, SteamGameMessage, SteamGamesGroup, SteamGamesMessage,
-    SteamToolsMessage, ToolsInput, game_activities, steam_tools::sorted_tools,
+    SteamToolsMessage, game_activities, steam_tools::sorted_tools,
 };
 use crate::{
     group_indicators::node_tree::{
-        CascadeGroup, NodeAction, NodeCard, NodeFeed, NodePlace, NodeStateMessage, PanelNode,
+        CascadeGroup, NodeAction, NodeCard, NodePlace, NodeStateMessage, PanelNode, PlacedReading,
         RestoredStates,
     },
     panel_menus::menu_update::ShellRequest,
@@ -44,8 +46,8 @@ impl SteamGamesGroup {
                 header: self.tools.view(
                     config,
                     clock,
-                    ToolsInput {
-                        library_usage,
+                    PlacedReading {
+                        reading: library_usage,
                         place,
                     },
                 ),
@@ -124,7 +126,7 @@ impl SteamGamesGroup {
     }
 
     #[must_use]
-    pub fn card(&self, key: &IndicatorKey, config: &Config) -> NodeCard {
+    pub fn card(&self, key: &IndicatorKey, config: &Config, clock: Clock) -> NodeCard {
         let row = NodeName::Named(key.name.clone());
         let Some(library_usage) = self.library_usage.get() else {
             return NodeCard::default();
@@ -138,40 +140,34 @@ impl SteamGamesGroup {
                 let game = self
                     .games
                     .get(&activity.installed_game().installed_app.app_id)?;
-                (game.state.identity == key.group).then(|| game.card(config, activity, &row))
+                (game.state.identity == key.group).then(|| game.card(config, activity, &row, clock))
             })
             .unwrap_or_default()
     }
 }
 
-#[derive(Clone, Copy)]
-pub struct SteamGamesInput<'input> {
-    pub icon_catalog: &'input IconCatalog,
-    pub place: NodePlace,
-}
-
 impl PanelNode for SteamGamesGroup {
     type Message = SteamGamesMessage;
-    type Input<'input> = SteamGamesInput<'input>;
+    type Input<'input> = PlacedReading<'input, IconCatalog>;
 
     fn view<'node>(
         &'node self,
         config: &'node Config,
         clock: Clock,
-        input: SteamGamesInput<'node>,
+        input: PlacedReading<'node, IconCatalog>,
     ) -> Element<'node, SteamGamesMessage> {
         let Some(library_usage) = self.library_usage.get() else {
             return Column::new().into();
         };
-        let icon_catalog = input.icon_catalog;
+        let icon_catalog = input.reading;
         let place = input.place;
         let tools = (!sorted_tools(library_usage).is_empty()).then(|| {
             self.tools
                 .view(
                     config,
                     clock,
-                    ToolsInput {
-                        library_usage,
+                    PlacedReading {
+                        reading: library_usage,
                         place,
                     },
                 )
@@ -257,10 +253,8 @@ impl PanelNode for SteamGamesGroup {
     fn subscription(&self, config: &Config) -> Subscription<SteamGamesMessage> {
         Subscription::batch(
             [
-                NodeFeed::snapshot_feed::<RunningSteamGames>((), SteamGamesMessage::RunningGames)
-                    .subscription(),
-                NodeFeed::snapshot_feed::<SteamLibraryUsage>((), SteamGamesMessage::LibraryUsage)
-                    .subscription(),
+                snapshot_subscription::<RunningSteamGames>(()).map(SteamGamesMessage::RunningGames),
+                snapshot_subscription::<SteamLibraryUsage>(()).map(SteamGamesMessage::LibraryUsage),
             ]
             .into_iter()
             .chain(self.games.iter().map(|(app_id, game)| {

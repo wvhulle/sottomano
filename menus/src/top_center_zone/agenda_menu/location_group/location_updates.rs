@@ -1,6 +1,8 @@
+use std::time::Duration;
+
 use corredo::popovers::{MenuRow, MenuRowContent};
 use iced::Element;
-use situo_client::{UpdateStatus, UpdateTrigger};
+use situo_client::{LocationUpdate, UpdateStatus, UpdateTrigger};
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
     glyph_icons::phosphor::{Phosphor, Weight},
@@ -16,20 +18,19 @@ use sottomano_surfaces::{
         themed_text::panel_text,
     },
 };
-use sottomano_system_readings::weather::situo_location_fix::Location;
 use sottomano_toml_config::{Config, severity::Severity};
+use uom::si::time::second;
 
-use super::LocationRowInput;
 use crate::group_indicators::{
     node_tree::{
-        IndicatorState, NodeAction, NodePlace, NodeStateMessage, NodeValue, PanelItem, PanelNode,
-        Presence,
+        HoverCarded, IndicatorState, NodeAction, NodeCard, NodePlace, NodeStateMessage, NodeValue,
+        PanelItem, PanelNode, PlacedReading,
     },
     subscribed_snapshot::SubscribedSnapshot,
 };
 
 pub struct UpdatesIndicator<'view> {
-    pub location: &'view Location,
+    pub location: &'view LocationUpdate,
 }
 
 impl UpdatesIndicator<'_> {
@@ -41,11 +42,21 @@ impl UpdatesIndicator<'_> {
         let schedule_rows = [
             LabeledValue::new(
                 "Fallback interval",
-                ValueCell::duration(self.location.fallback_interval()),
+                ValueCell::duration(Duration::from_secs_f64(
+                    self.location
+                        .update_schedule
+                        .fallback_interval
+                        .get::<second>(),
+                )),
             ),
             LabeledValue::new(
                 "Cell check interval",
-                ValueCell::duration(self.location.cell_check_interval()),
+                ValueCell::duration(Duration::from_secs_f64(
+                    self.location
+                        .update_schedule
+                        .cell_check_interval
+                        .get::<second>(),
+                )),
             ),
         ];
         let trigger_rows = ALL_UPDATE_TRIGGERS.map(|update_trigger| {
@@ -123,80 +134,60 @@ pub struct LocationUpdates {
     pub state: IndicatorState,
 }
 
-impl LocationUpdates {
-    pub fn name(&self) -> NodeName {
-        NodeName::fixed("Updates")
-    }
-
-    pub fn presence(&self, location: &SubscribedSnapshot<Location>) -> Presence {
-        match NodeValue::from(location).unlisted_while_missing() {
-            NodeValue::Missing(cause) => cause.presence,
-            NodeValue::Fresh(_) | NodeValue::Stale(_) | NodeValue::Valueless => Presence::Listed,
-        }
-    }
-
-    pub fn sections(&self, location: &SubscribedSnapshot<Location>) -> Vec<Section> {
-        let Some(fix) = location.get() else {
-            return Vec::new();
-        };
-        location.hover_card_with(UpdatesIndicator { location: fix }.hover_card())
-    }
-
-    fn icon_view<'node>(
-        &self,
-        config: &Config,
-        location: &SubscribedSnapshot<Location>,
-    ) -> Element<'node, NodeStateMessage> {
-        let look = match location.get() {
-            Some(fix) => update_status_look(fix.update_status),
-            None => StatusLook::default(),
-        };
-        status_glyph(
-            Phosphor::ArrowsClockwise(Weight::Regular).into(),
-            look,
-            config.theme.font.icon_size_px,
-        )
-    }
-
-    fn value_view<'node>(
-        &self,
-        config: &'node Config,
-        location: &'node SubscribedSnapshot<Location>,
-    ) -> Element<'node, NodeStateMessage> {
-        NodeValue::from(location)
-            .unlisted_while_missing()
-            .view(config, |fix| {
-                panel_text(
-                    &config.theme.font,
-                    update_status_label(fix.update_status).to_owned(),
-                )
-                .into()
-            })
-    }
-}
+impl LocationUpdates {}
 
 impl PanelNode for LocationUpdates {
     type Message = NodeStateMessage;
-    type Input<'input> = LocationRowInput<'input>;
+    type Input<'input> = PlacedReading<'input, SubscribedSnapshot<LocationUpdate>>;
 
     fn view<'node>(
         &'node self,
         config: &'node Config,
         _clock: Clock,
-        input: LocationRowInput<'node>,
+        input: PlacedReading<'node, SubscribedSnapshot<LocationUpdate>>,
     ) -> Element<'node, NodeStateMessage> {
+        fn value_view<'node>(
+            config: &'node Config,
+            location: &'node SubscribedSnapshot<LocationUpdate>,
+        ) -> Element<'node, NodeStateMessage> {
+            NodeValue::from(location)
+                .unlisted_while_missing()
+                .view(config, |fix| {
+                    panel_text(
+                        &config.theme.font,
+                        update_status_label(fix.update_status).to_owned(),
+                    )
+                    .into()
+                })
+        }
+
+        fn icon_view<'node>(
+            config: &Config,
+            location: &SubscribedSnapshot<LocationUpdate>,
+        ) -> Element<'node, NodeStateMessage> {
+            let look = match location.get() {
+                Some(fix) => update_status_look(fix.update_status),
+                None => StatusLook::default(),
+            };
+            status_glyph(
+                Phosphor::ArrowsClockwise(Weight::Regular).into(),
+                look,
+                config.theme.font.icon_size_px,
+            )
+        }
+
         match input.place {
             NodePlace::MenuRow(layout) | NodePlace::MenuHeader(layout) => MenuRow::new(
                 MenuRowContent::new(self.name().to_string())
-                    .icon(move |_engagement| self.icon_view(config, input.location))
-                    .value(self.value_view(config, input.location))
+                    .icon(move |_engagement| icon_view(config, input.reading))
+                    .value(value_view(config, input.reading))
                     .toggles(self.state.toggles(config)),
             )
             .view(layout, menu_metrics(config)),
-            NodePlace::PanelItem => PanelItem::new(self.icon_view(config, input.location))
-                .value(self.value_view(config, input.location))
+            NodePlace::PanelItem => PanelItem::new(icon_view(config, input.reading))
+                .value(value_view(config, input.reading))
                 .view(&self.state, config),
-            NodePlace::Handle(_) => self.value_view(config, input.location),
+            NodePlace::Handle(_) => value_view(config, input.reading),
         }
     }
 
@@ -207,5 +198,29 @@ impl PanelNode for LocationUpdates {
         _clock: Clock,
     ) -> NodeAction<NodeStateMessage> {
         self.state.update(message)
+    }
+}
+
+impl HoverCarded for LocationUpdates {
+    type CardInput<'input> = PlacedReading<'input, SubscribedSnapshot<LocationUpdate>>;
+
+    fn name(&self) -> NodeName {
+        NodeName::fixed("Updates")
+    }
+
+    fn card<'node>(
+        &'node self,
+        config: &'node Config,
+        _clock: Clock,
+        input: Self::CardInput<'node>,
+    ) -> NodeCard {
+        let location = input.reading;
+        let sections = 'sections: {
+            let Some(fix) = location.get() else {
+                break 'sections Vec::new();
+            };
+            location.hover_card_with(UpdatesIndicator { location: fix }.hover_card())
+        };
+        NodeCard::described(sections, &self.gestures(config, input))
     }
 }

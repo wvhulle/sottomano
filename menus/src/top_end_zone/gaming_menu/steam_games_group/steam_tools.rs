@@ -32,7 +32,7 @@ use crate::{
     bottom_end_zone::session_menu::RowSelection,
     group_indicators::node_tree::{
         GroupState, IndicatorState, NodeAction, NodeCard, NodePlace, NodeStateMessage, PanelItem,
-        PanelNode, PinState, RestoredStates,
+        PanelNode, PinState, PlacedReading, RestoredStates,
     },
 };
 
@@ -67,12 +67,6 @@ fn wrench_view<'node, Message: 'node>(config: &Config) -> Element<'node, Message
         .view(config.theme.font.icon_size_px, text_color)
 }
 
-#[derive(Clone, Copy)]
-pub struct ToolRowInput<'input> {
-    pub installed_app: &'input InstalledSteamApp,
-    pub place: NodePlace,
-}
-
 pub struct SteamToolRow {
     pub app_name: String,
     pub state: IndicatorState,
@@ -82,42 +76,41 @@ impl SteamToolRow {
     pub fn name(&self) -> NodeName {
         NodeName::Named(self.app_name.clone().into())
     }
-
-    fn value_view<'node>(
-        &self,
-        config: &Config,
-        installed_app: &InstalledSteamApp,
-    ) -> Element<'node, NodeStateMessage> {
-        panel_text(
-            &config.theme.font,
-            size_text(installed_app.size_on_disk_bytes, config.calendar.locale),
-        )
-        .into()
-    }
 }
 
 impl PanelNode for SteamToolRow {
     type Message = NodeStateMessage;
-    type Input<'input> = ToolRowInput<'input>;
+    type Input<'input> = PlacedReading<'input, InstalledSteamApp>;
 
     fn view<'node>(
         &'node self,
         config: &'node Config,
         _clock: Clock,
-        input: ToolRowInput<'node>,
+        input: PlacedReading<'node, InstalledSteamApp>,
     ) -> Element<'node, NodeStateMessage> {
+        fn value_view<'node>(
+            config: &Config,
+            installed_app: &InstalledSteamApp,
+        ) -> Element<'node, NodeStateMessage> {
+            panel_text(
+                &config.theme.font,
+                size_text(installed_app.size_on_disk_bytes, config.calendar.locale),
+            )
+            .into()
+        }
+
         match input.place {
             NodePlace::MenuRow(layout) | NodePlace::MenuHeader(layout) => MenuRow::new(
                 MenuRowContent::new(self.name().to_string())
                     .icon(move |_engagement| wrench_view(config))
-                    .value(self.value_view(config, input.installed_app))
+                    .value(value_view(config, input.reading))
                     .toggles(self.state.toggles(config)),
             )
             .view(layout, menu_metrics(config)),
             NodePlace::PanelItem => PanelItem::new(wrench_view(config))
-                .value(self.value_view(config, input.installed_app))
+                .value(value_view(config, input.reading))
                 .view(&self.state, config),
-            NodePlace::Handle(_) => self.value_view(config, input.installed_app),
+            NodePlace::Handle(_) => value_view(config, input.reading),
         }
     }
 
@@ -129,12 +122,6 @@ impl PanelNode for SteamToolRow {
     ) -> NodeAction<NodeStateMessage> {
         self.state.update(message)
     }
-}
-
-#[derive(Clone, Copy)]
-pub struct ToolsInput<'input> {
-    pub library_usage: &'input SteamLibraryUsage,
-    pub place: NodePlace,
 }
 
 pub struct SteamTools {
@@ -226,8 +213,8 @@ impl SteamTools {
                         .view(
                             config,
                             clock,
-                            ToolRowInput {
-                                installed_app: entry.installed_app,
+                            PlacedReading {
+                                reading: entry.installed_app,
                                 place,
                             },
                         )
@@ -262,8 +249,8 @@ impl SteamTools {
             tool_sections(entry, config),
             &tool_row.gestures(
                 config,
-                ToolRowInput {
-                    installed_app: entry.installed_app,
+                PlacedReading {
+                    reading: entry.installed_app,
                     place: NodePlace::PanelItem,
                 },
             ),
@@ -314,17 +301,17 @@ impl SteamTools {
 
 impl PanelNode for SteamTools {
     type Message = SteamToolsMessage;
-    type Input<'input> = ToolsInput<'input>;
+    type Input<'input> = PlacedReading<'input, SteamLibraryUsage>;
 
     fn view<'node>(
         &'node self,
         config: &'node Config,
         clock: Clock,
-        input: ToolsInput<'node>,
+        input: PlacedReading<'node, SteamLibraryUsage>,
     ) -> Element<'node, SteamToolsMessage> {
         let summary = panel_text(
             &config.theme.font,
-            Self::summary_text(config, input.library_usage),
+            Self::summary_text(config, input.reading),
         );
         match input.place {
             NodePlace::MenuHeader(layout) | NodePlace::MenuRow(layout) => MenuRow::new(
@@ -343,7 +330,7 @@ impl PanelNode for SteamTools {
                 Row::with_children(headline.into_iter().chain(self.placed_rows(
                     config,
                     clock,
-                    input.library_usage,
+                    input.reading,
                     input.place,
                     RowSelection::Pinned,
                     |_row_state, element| element,

@@ -22,12 +22,13 @@ use sottomano_system_readings::network_connectivity::{
 };
 use sottomano_toml_config::Config;
 
-use super::wifi_adapter::{WifiAdapterReadings, WifiRowInput};
+use super::wifi_adapter::WifiAdapterReadings;
 use crate::{
     group_indicators::{
         gauge::{Gauge, percent_fill},
         node_tree::{
-            IndicatorState, NodeAction, NodePlace, NodeStateMessage, PanelItem, PanelNode,
+            HoverCarded, IndicatorState, NodeAction, NodeCard, NodePlace, NodeStateMessage,
+            PanelItem, PanelNode, PlacedReading,
         },
     },
     top_start_zone::network_menu::interface_address_sections::signal_level,
@@ -90,17 +91,6 @@ pub struct AdapterSignal {
 }
 
 impl AdapterSignal {
-    pub fn name(&self) -> NodeName {
-        NodeName::fixed(SIGNAL_NAME)
-    }
-
-    pub fn sections(&self, readings: &WifiAdapterReadings) -> Vec<Section> {
-        signal_link_sections(readings)
-            .into_iter()
-            .chain(readings.adapter_detail_sections(adapter_identity_sections))
-            .collect()
-    }
-
     fn status_look(readings: &WifiAdapterReadings) -> StatusLook {
         match &readings.adapter.link {
             _ if readings.adapter.link_state == LinkPhase::Switching => StatusLook {
@@ -118,20 +108,18 @@ impl AdapterSignal {
         }
     }
 
-    pub(super) fn icon_view<'node>(
-        &self,
+    pub fn icon_view<'node>(
         config: &Config,
         readings: &WifiAdapterReadings,
     ) -> Element<'node, NodeStateMessage> {
         status_glyph(
             Phosphor::WifiHigh(Weight::Regular).into(),
-            Self::status_look(readings),
+            AdapterSignal::status_look(readings),
             config.theme.font.icon_size_px,
         )
     }
 
-    pub(super) fn value_view<'node>(
-        &self,
+    pub fn value_view<'node>(
         config: &'node Config,
         readings: &'node WifiAdapterReadings,
     ) -> Element<'node, NodeStateMessage> {
@@ -141,7 +129,7 @@ impl AdapterSignal {
             .view(config, |adapter| match &adapter.link {
                 AccessPointAssociation::Associated(link) => Gauge::new(
                     percent_fill(link.signal),
-                    Self::status_look(readings),
+                    AdapterSignal::status_look(readings),
                     config.theme.font.icon_size_px,
                     config.theme.line_widths.fill_gauges,
                 )
@@ -153,26 +141,26 @@ impl AdapterSignal {
 
 impl PanelNode for AdapterSignal {
     type Message = NodeStateMessage;
-    type Input<'input> = WifiRowInput<'input>;
+    type Input<'input> = PlacedReading<'input, WifiAdapterReadings>;
 
     fn view<'node>(
         &'node self,
         config: &'node Config,
         _clock: Clock,
-        input: WifiRowInput<'node>,
+        input: PlacedReading<'node, WifiAdapterReadings>,
     ) -> Element<'node, NodeStateMessage> {
         match input.place {
             NodePlace::MenuRow(layout) | NodePlace::MenuHeader(layout) => MenuRow::new(
                 MenuRowContent::new(self.name().to_string())
-                    .icon(move |_engagement| self.icon_view(config, input.readings))
-                    .value(self.value_view(config, input.readings))
+                    .icon(move |_engagement| Self::icon_view(config, input.reading))
+                    .value(Self::value_view(config, input.reading))
                     .toggles(self.state.toggles(config)),
             )
             .view(layout, menu_metrics(config)),
-            NodePlace::PanelItem => PanelItem::new(self.icon_view(config, input.readings))
-                .value(self.value_view(config, input.readings))
+            NodePlace::PanelItem => PanelItem::new(Self::icon_view(config, input.reading))
+                .value(Self::value_view(config, input.reading))
                 .view(&self.state, config),
-            NodePlace::Handle(_) => self.value_view(config, input.readings),
+            NodePlace::Handle(_) => Self::value_view(config, input.reading),
         }
     }
 
@@ -183,5 +171,29 @@ impl PanelNode for AdapterSignal {
         _clock: Clock,
     ) -> NodeAction<NodeStateMessage> {
         self.state.update(message)
+    }
+}
+
+impl HoverCarded for AdapterSignal {
+    type CardInput<'input> = PlacedReading<'input, WifiAdapterReadings>;
+
+    fn name(&self) -> NodeName {
+        NodeName::fixed(SIGNAL_NAME)
+    }
+
+    fn card<'node>(
+        &'node self,
+        config: &'node Config,
+        _clock: Clock,
+        input: Self::CardInput<'node>,
+    ) -> NodeCard {
+        let readings = input.reading;
+        let sections = {
+            signal_link_sections(readings)
+                .into_iter()
+                .chain(readings.adapter_detail_sections(adapter_identity_sections))
+                .collect()
+        };
+        NodeCard::described(sections, &self.gestures(config, input))
     }
 }

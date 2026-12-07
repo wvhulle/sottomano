@@ -30,7 +30,7 @@ use sottomano_toml_config::{Config, severity::Severity};
 use crate::group_indicators::{
     node_tree::{
         GestureResponse, IndicatorState, NodeAction, NodeGesture, NodeGestures, NodePlace,
-        NodeStateMessage, PanelItem, PanelNode,
+        NodeStateMessage, PanelItem, PanelNode, PlacedReading,
     },
     toggle_control::{SwitchPosition, SwitchPresses},
 };
@@ -316,12 +316,6 @@ impl PanelNode for MenuBarLayoutRow {
     }
 }
 
-#[derive(Clone, Copy)]
-pub struct LookupFailureInput<'input> {
-    pub lookup_failure: &'input X11MenuLookupError,
-    pub place: NodePlace,
-}
-
 pub struct MenuLookupFailureRow {
     pub state: IndicatorState,
 }
@@ -338,13 +332,13 @@ impl MenuLookupFailureRow {
 
 impl PanelNode for MenuLookupFailureRow {
     type Message = NodeStateMessage;
-    type Input<'input> = LookupFailureInput<'input>;
+    type Input<'input> = PlacedReading<'input, X11MenuLookupError>;
 
     fn view<'node>(
         &'node self,
         config: &'node Config,
         _clock: Clock,
-        input: LookupFailureInput<'node>,
+        input: PlacedReading<'node, X11MenuLookupError>,
     ) -> Element<'node, NodeStateMessage> {
         let icon_view = move || -> Element<'node, NodeStateMessage> {
             status_glyph(

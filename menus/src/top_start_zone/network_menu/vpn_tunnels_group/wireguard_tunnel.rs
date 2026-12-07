@@ -2,7 +2,7 @@ use corredo::popovers::{MenuRow, MenuRowContent};
 use iced::{Alignment, Element, Subscription, widget::row};
 use sottomano_surfaces::{
     background_runtime::{background_work::logged_failure_task, clock::Clock},
-    hover_cards::{MouseGesture, hover_card_body::Section},
+    hover_cards::MouseGesture,
     indicator_group_identity::NodeName,
     shell_theme::{engaged_looks::status_glyph, menu_row_metrics::menu_metrics},
 };
@@ -18,7 +18,7 @@ use sottomano_system_readings::{
 use sottomano_toml_config::Config;
 
 use super::{
-    VpnReadings, VpnRowInput,
+    VpnReadings,
     tunnel_cards::{
         tunnel_address_sections, tunnel_badge, tunnel_glyph, tunnel_hover_card, tunnel_state,
     },
@@ -26,8 +26,9 @@ use super::{
 use crate::group_indicators::{
     indicator_drawing::badged,
     node_tree::{
-        BusLink, GestureResponse, IndicatorState, Liveness, NodeAction, NodeFeed, NodeGesture,
-        NodeGestures, NodePlace, NodeStateMessage, NodeValue, PanelItem, PanelNode,
+        BusLink, GestureResponse, HoverCarded, IndicatorState, Liveness, NodeAction, NodeCard,
+        NodeGesture, NodeGestures, NodePlace, NodeStateMessage, NodeValue, PanelItem, PanelNode,
+        PlacedReading,
     },
     subscribed_snapshot::SubscribedSnapshot,
     toggle_control::SwitchPosition,
@@ -59,23 +60,6 @@ impl WireguardTunnel {
         NodeName::Named(tunnel.name.clone().into())
     }
 
-    #[must_use]
-    pub fn name(&self) -> NodeName {
-        Self::row_name(&self.tunnel)
-    }
-
-    pub fn sections(&self, readings: &VpnReadings) -> Vec<Section> {
-        readings
-            .wireguard
-            .hover_card_with(tunnel_hover_card(&self.tunnel))
-            .into_iter()
-            .chain(
-                self.tunnel_address
-                    .sections_described_by(tunnel_address_sections),
-            )
-            .collect()
-    }
-
     fn icon_view<'node>(&self, config: &Config) -> Element<'node, WireguardTunnelMessage> {
         status_glyph(
             tunnel_glyph(&self.tunnel),
@@ -103,12 +87,12 @@ impl WireguardTunnel {
 
 impl PanelNode for WireguardTunnel {
     type Message = WireguardTunnelMessage;
-    type Input<'input> = VpnRowInput<'input>;
+    type Input<'input> = PlacedReading<'input, VpnReadings>;
 
     fn gestures<'node>(
         &'node self,
         _config: &'node Config,
-        _input: VpnRowInput<'node>,
+        _input: PlacedReading<'node, VpnReadings>,
     ) -> NodeGestures<'node, WireguardTunnelMessage> {
         NodeGestures {
             gestures: match self.tunnel.switch() {
@@ -137,7 +121,7 @@ impl PanelNode for WireguardTunnel {
         &'node self,
         config: &'node Config,
         _clock: Clock,
-        input: VpnRowInput<'node>,
+        input: PlacedReading<'node, VpnReadings>,
     ) -> Element<'node, WireguardTunnelMessage> {
         let gestures = self.gestures(config, input);
         match input.place {
@@ -145,14 +129,14 @@ impl PanelNode for WireguardTunnel {
                 .menu_row(MenuRow::new(
                     MenuRowContent::new(self.name().to_string())
                         .icon(move |_engagement| self.icon_view(config))
-                        .value(self.value_view(config, input.readings, &gestures))
+                        .value(self.value_view(config, input.reading, &gestures))
                         .toggles(self.state.toggles(config)),
                 ))
                 .view(layout, menu_metrics(config)),
             NodePlace::PanelItem => PanelItem::new(
                 row![
                     self.icon_view(config),
-                    self.value_view(config, input.readings, &gestures)
+                    self.value_view(config, input.reading, &gestures)
                 ]
                 .spacing(config.theme.spacing.item_gap)
                 .align_y(Alignment::Center)
@@ -160,7 +144,7 @@ impl PanelNode for WireguardTunnel {
             )
             .pressed_by(gestures)
             .view(&self.state, config),
-            NodePlace::Handle(_) => self.value_view(config, input.readings, &gestures),
+            NodePlace::Handle(_) => self.value_view(config, input.reading, &gestures),
         }
     }
 
@@ -189,14 +173,43 @@ impl PanelNode for WireguardTunnel {
 
     fn subscription(&self, _config: &Config) -> Subscription<WireguardTunnelMessage> {
         match self.state.liveness() {
-            Liveness::Open => NodeFeed::keyed_on_bus::<TunnelAddress, _, _>(
-                &self.system_bus,
-                self.tunnel.interface.clone(),
-                |bus, inputs| OnBus { bus, inputs },
-                |_, delivery| WireguardTunnelMessage::Address(delivery),
-            )
-            .subscription(),
+            Liveness::Open => self
+                .system_bus
+                .keyed_snapshot_subscription::<TunnelAddress, _>(
+                    self.tunnel.interface.clone(),
+                    |bus, inputs| OnBus { bus, inputs },
+                )
+                .map(|(_, delivery)| WireguardTunnelMessage::Address(delivery)),
             Liveness::Pinned | Liveness::Watched | Liveness::Closed => Subscription::none(),
         }
+    }
+}
+
+impl HoverCarded for WireguardTunnel {
+    type CardInput<'input> = PlacedReading<'input, VpnReadings>;
+
+    fn name(&self) -> NodeName {
+        Self::row_name(&self.tunnel)
+    }
+
+    fn card<'node>(
+        &'node self,
+        config: &'node Config,
+        _clock: Clock,
+        input: Self::CardInput<'node>,
+    ) -> NodeCard {
+        let readings = input.reading;
+        let sections = {
+            readings
+                .wireguard
+                .hover_card_with(tunnel_hover_card(&self.tunnel))
+                .into_iter()
+                .chain(
+                    self.tunnel_address
+                        .sections_described_by(tunnel_address_sections),
+                )
+                .collect()
+        };
+        NodeCard::described(sections, &self.gestures(config, input))
     }
 }

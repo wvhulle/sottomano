@@ -13,7 +13,7 @@ use iced::{
     widget::{Column, Row, Space},
 };
 use sottomano_surfaces::{
-    background_runtime::clock::Clock,
+    background_runtime::{background_work::snapshot_subscription, clock::Clock},
     glyph_icons::{
         icon_glyph::IconGlyph,
         phosphor::{Phosphor, Weight},
@@ -36,7 +36,7 @@ use self::mounted_filesystem_group::{FilesystemCard, FilesystemMessage};
 use super::mount_discovery::mount_discovery_sections;
 use crate::group_indicators::{
     node_tree::{
-        CascadeGroup, GroupState, Liveness, NodeAction, NodeCard, NodeFeed, NodePlace,
+        CascadeGroup, GroupState, HoverCarded, Liveness, NodeAction, NodeCard, NodePlace,
         NodeStateMessage, NodeValue, PanelNode, RestoredStates,
     },
     subscribed_snapshot::SubscribedSnapshot,
@@ -207,13 +207,14 @@ impl StorageSpaceGroup {
         identity: &IndicatorGroupIdentity,
         row: &NodeName,
         config: &Config,
+        clock: Clock,
     ) -> NodeCard {
         match self
             .cards
             .values()
             .find(|card| card.state.identity == *identity)
         {
-            Some(card) => card.card(row, config),
+            Some(card) => card.card(config, clock, row),
             None if *identity == self.discovery_state.identity => NodeCard {
                 sections: mount_discovery_sections(&self.discovery),
                 press_actions: Vec::new(),
@@ -317,33 +318,27 @@ impl PanelNode for StorageSpaceGroup {
     fn subscription(&self, _config: &Config) -> Subscription<StorageSpaceMessage> {
         let card_feeds = self.cards.iter().map(|(mount_point, card)| {
             let usage = if usage_readers_live(card) {
-                NodeFeed::keyed::<FilesystemUsage, PathBuf>(
-                    card.mount.clone(),
-                    mount_point.clone(),
-                    |mount_point, delivery| {
+                snapshot_subscription::<FilesystemUsage>(card.mount.clone())
+                    .with(mount_point.clone())
+                    .map(|(mount_point, delivery)| {
                         StorageSpaceMessage::Instance(
                             mount_point,
                             FilesystemMessage::Usage(Box::new(delivery)),
                         )
-                    },
-                )
-                .subscription()
+                    })
             } else {
                 Subscription::none()
             };
             let subvolume_usage =
                 if card.mount.fs_type == BCACHEFS_FS_TYPE && subvolume_readers_live(card) {
-                    NodeFeed::keyed::<BcachefsSubvolumeUsage, PathBuf>(
-                        card.mount.clone(),
-                        mount_point.clone(),
-                        |mount_point, delivery| {
+                    snapshot_subscription::<BcachefsSubvolumeUsage>(card.mount.clone())
+                        .with(mount_point.clone())
+                        .map(|(mount_point, delivery)| {
                             StorageSpaceMessage::Instance(
                                 mount_point,
                                 FilesystemMessage::SubvolumeUsage(Box::new(delivery)),
                             )
-                        },
-                    )
-                    .subscription()
+                        })
                 } else {
                     Subscription::none()
                 };
@@ -351,11 +346,8 @@ impl PanelNode for StorageSpaceGroup {
         });
         Subscription::batch(
             once(
-                NodeFeed::snapshot_feed::<BlockFilesystemDiscovery>(
-                    (),
-                    StorageSpaceMessage::Discovered,
-                )
-                .subscription(),
+                snapshot_subscription::<BlockFilesystemDiscovery>(())
+                    .map(StorageSpaceMessage::Discovered),
             )
             .chain(card_feeds),
         )

@@ -6,7 +6,7 @@ use iced::{
     widget::{Column, Row, Space},
 };
 use sottomano_surfaces::{
-    background_runtime::clock::Clock,
+    background_runtime::{background_work::snapshot_subscription, clock::Clock},
     indicator_group_identity::{IndicatorGroupFamily, IndicatorGroupIdentity, NodeName},
 };
 use sottomano_system_readings::{
@@ -25,8 +25,8 @@ use self::{
 };
 use crate::group_indicators::{
     node_tree::{
-        CascadeGroup, Liveness, NodeAction, NodeCard, NodeFeed, NodePlace, NodeStateMessage,
-        PanelNode, RestoredStates,
+        CascadeGroup, Liveness, NodeAction, NodeCard, NodePlace, NodeStateMessage, PanelNode,
+        RestoredStates,
     },
     snapshot_absence::AbsenceCause,
     subscribed_snapshot::SubscribedSnapshot,
@@ -59,53 +59,41 @@ fn instance_action(bus: &PciBusId, action: NodeAction<GpuCardMessage>) -> NodeAc
 }
 
 fn card_feeds(card: &GpuCard) -> Subscription<GpuMessage> {
-    let runtime_power = NodeFeed::keyed::<GpuRuntimePower, PciBusId>(
-        card.bus.clone(),
-        card.bus.clone(),
-        |bus, delivery| GpuMessage::Instance(bus, GpuCardMessage::RuntimePower(delivery)),
-    )
-    .subscription();
+    let runtime_power = snapshot_subscription::<GpuRuntimePower>(card.bus.clone())
+        .with(card.bus.clone())
+        .map(|(bus, delivery)| GpuMessage::Instance(bus, GpuCardMessage::RuntimePower(delivery)));
     let (GpuRuntimePower::Awake, GpuDeviceAccess::Readable { handle, .. }) =
         (card.device.runtime_power, &card.device.access)
     else {
         return runtime_power;
     };
     let snapshot = if card.snapshot_readers_live() {
-        NodeFeed::keyed::<GpuSnapshot, PciBusId>(
-            handle.clone(),
-            card.bus.clone(),
-            |bus, delivery| GpuMessage::Instance(bus, GpuCardMessage::Snapshot(delivery)),
-        )
-        .subscription()
+        snapshot_subscription::<GpuSnapshot>(handle.clone())
+            .with(card.bus.clone())
+            .map(|(bus, delivery)| GpuMessage::Instance(bus, GpuCardMessage::Snapshot(delivery)))
     } else {
         Subscription::none()
     };
     let clocks = match card.gpu_core_clock.state.liveness() {
-        Liveness::Open => NodeFeed::keyed::<GpuClocks, PciBusId>(
-            handle.clone(),
-            card.bus.clone(),
-            |bus, delivery| {
+        Liveness::Open => snapshot_subscription::<GpuClocks>(handle.clone())
+            .with(card.bus.clone())
+            .map(|(bus, delivery)| {
                 GpuMessage::Instance(
                     bus,
                     GpuCardMessage::GpuCoreClock(GpuCoreClockMessage::Clocks(delivery)),
                 )
-            },
-        )
-        .subscription(),
+            }),
         Liveness::Pinned | Liveness::Watched | Liveness::Closed => Subscription::none(),
     };
     let processes = match card.gpu_memory_use.state.liveness() {
-        Liveness::Open => NodeFeed::keyed::<GpuProcesses, PciBusId>(
-            handle.clone(),
-            card.bus.clone(),
-            |bus, delivery| {
+        Liveness::Open => snapshot_subscription::<GpuProcesses>(handle.clone())
+            .with(card.bus.clone())
+            .map(|(bus, delivery)| {
                 GpuMessage::Instance(
                     bus,
                     GpuCardMessage::GpuMemoryUse(GpuMemoryUseMessage::Processes(delivery)),
                 )
-            },
-        )
-        .subscription(),
+            }),
         Liveness::Pinned | Liveness::Watched | Liveness::Closed => Subscription::none(),
     };
     Subscription::batch([runtime_power, snapshot, clocks, processes])
@@ -219,13 +207,14 @@ impl GpuGroup {
         identity: &IndicatorGroupIdentity,
         row: &NodeName,
         config: &Config,
+        clock: Clock,
     ) -> NodeCard {
         match self
             .cards
             .values()
             .find(|card| card.state.identity == *identity)
         {
-            Some(card) => card.card(row, config),
+            Some(card) => card.card(row, config, clock),
             None => NodeCard::default(),
         }
     }
@@ -296,10 +285,8 @@ impl PanelNode for GpuGroup {
 
     fn subscription(&self, _config: &Config) -> Subscription<GpuMessage> {
         Subscription::batch(
-            once(
-                NodeFeed::snapshot_feed::<GpuDiscovery>((), GpuMessage::Discovered).subscription(),
-            )
-            .chain(self.cards.values().map(card_feeds)),
+            once(snapshot_subscription::<GpuDiscovery>(()).map(GpuMessage::Discovered))
+                .chain(self.cards.values().map(card_feeds)),
         )
     }
 }

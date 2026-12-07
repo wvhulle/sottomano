@@ -27,11 +27,12 @@ use uom::si::{
     ratio::ratio,
 };
 
-use super::disk_drive_card::{DiskReadings, DiskRowInput};
+use super::disk_drive_card::DiskReadings;
 use crate::group_indicators::{
     gauge::Gauge,
     node_tree::{
-        IndicatorState, NodeAction, NodePlace, NodeStateMessage, NodeValue, PanelItem, PanelNode,
+        HoverCarded, IndicatorState, NodeAction, NodeCard, NodePlace, NodeStateMessage, NodeValue,
+        PanelItem, PanelNode, PlacedReading,
     },
 };
 
@@ -81,21 +82,11 @@ pub struct DiskTransferRate {
 }
 
 impl DiskTransferRate {
-    pub fn name(&self) -> NodeName {
-        transfer_row_name(self.direction)
-    }
-
     fn transfer<'activity>(&self, activity: &'activity DiskActivity) -> &'activity DiskTransfer {
         match self.direction {
             DiskTransferDirection::Read => &activity.read,
             DiskTransferDirection::Write => &activity.write,
         }
-    }
-
-    pub fn sections(&self, readings: &DiskReadings) -> Vec<Section> {
-        readings
-            .activity
-            .sections_described_by(|activity| disk_transfer_hover_card(self.transfer(activity)))
     }
 
     fn icon_view<'node>(
@@ -151,26 +142,26 @@ impl DiskTransferRate {
 
 impl PanelNode for DiskTransferRate {
     type Message = NodeStateMessage;
-    type Input<'input> = DiskRowInput<'input>;
+    type Input<'input> = PlacedReading<'input, DiskReadings>;
 
     fn view<'node>(
         &'node self,
         config: &'node Config,
         _clock: Clock,
-        input: DiskRowInput<'node>,
+        input: PlacedReading<'node, DiskReadings>,
     ) -> Element<'node, NodeStateMessage> {
         match input.place {
             NodePlace::MenuRow(layout) | NodePlace::MenuHeader(layout) => MenuRow::new(
                 MenuRowContent::new(self.name().to_string())
-                    .icon(move |_engagement| self.icon_view(config, input.readings))
-                    .value(self.value_view(config, input.readings))
+                    .icon(move |_engagement| self.icon_view(config, input.reading))
+                    .value(self.value_view(config, input.reading))
                     .toggles(self.state.toggles(config)),
             )
             .view(layout, menu_metrics(config)),
-            NodePlace::PanelItem => PanelItem::new(self.icon_view(config, input.readings))
-                .value(self.value_view(config, input.readings))
+            NodePlace::PanelItem => PanelItem::new(self.icon_view(config, input.reading))
+                .value(self.value_view(config, input.reading))
                 .view(&self.state, config),
-            NodePlace::Handle(_) => self.value_view(config, input.readings),
+            NodePlace::Handle(_) => self.value_view(config, input.reading),
         }
     }
 
@@ -181,5 +172,28 @@ impl PanelNode for DiskTransferRate {
         _clock: Clock,
     ) -> NodeAction<NodeStateMessage> {
         self.state.update(message)
+    }
+}
+
+impl HoverCarded for DiskTransferRate {
+    type CardInput<'input> = PlacedReading<'input, DiskReadings>;
+
+    fn name(&self) -> NodeName {
+        transfer_row_name(self.direction)
+    }
+
+    fn card<'node>(
+        &'node self,
+        config: &'node Config,
+        _clock: Clock,
+        input: Self::CardInput<'node>,
+    ) -> NodeCard {
+        let readings = input.reading;
+        let sections = {
+            readings
+                .activity
+                .sections_described_by(|activity| disk_transfer_hover_card(self.transfer(activity)))
+        };
+        NodeCard::described(sections, &self.gestures(config, input))
     }
 }

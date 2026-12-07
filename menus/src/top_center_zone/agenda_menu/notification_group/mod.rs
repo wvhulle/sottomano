@@ -26,8 +26,8 @@ use self::{
 };
 use crate::{
     group_indicators::node_tree::{
-        GroupState, IndicatorState, NodeAction, NodeCard, NodePlace, NodeStateMessage, PanelItem,
-        PanelNode, PinState,
+        GroupState, HoverCarded, IndicatorState, NodeAction, NodeCard, NodePlace, NodeStateMessage,
+        PanelItem, PanelNode, PinState,
     },
     top_center_zone::agenda_menu::quiet_schedule_group::QuietScheduleGroup,
 };
@@ -88,11 +88,6 @@ impl NotificationGroup {
         NodeName::fixed(IndicatorGroupFamily::Notification.title())
     }
 
-    fn icon_view<'node>(&self, config: &Config) -> Element<'node, NotificationGroupMessage> {
-        IconGlyph::from(Phosphor::Tray(Weight::Regular))
-            .view(config.theme.font.icon_size_px, text_color)
-    }
-
     pub fn rows_view<'node>(
         &'node self,
         config: &'node Config,
@@ -137,14 +132,12 @@ impl NotificationGroup {
             place: NodePlace::PanelItem,
         };
         match row {
-            name if *name == self.pending_notifications.name() => NodeCard::described(
-                self.pending_notifications.sections(status),
-                &self.pending_notifications.gestures(config, input),
-            ),
-            name if *name == self.do_not_disturb.name() => NodeCard::described(
-                self.do_not_disturb.sections(quiet_schedule, clock),
-                &self.do_not_disturb.gestures(config, input),
-            ),
+            name if *name == self.pending_notifications.name() => {
+                self.pending_notifications.card(config, clock, input)
+            }
+            name if *name == self.do_not_disturb.name() => {
+                self.do_not_disturb.card(config, clock, input)
+            }
             name if *name == self.alert_sound.name() => {
                 NodeCard::described(Vec::new(), &self.alert_sound.gestures(config, input))
             }
@@ -182,25 +175,30 @@ impl PanelNode for NotificationGroup {
         clock: Clock,
         input: NotificationInput<'node>,
     ) -> Element<'node, NotificationGroupMessage> {
+        fn icon_view<'node>(config: &Config) -> Element<'node, NotificationGroupMessage> {
+            IconGlyph::from(Phosphor::Tray(Weight::Regular))
+                .view(config.theme.font.icon_size_px, text_color)
+        }
+
         match input.place {
             NodePlace::MenuHeader(layout) | NodePlace::MenuRow(layout) => MenuRow::new(
                 MenuRowContent::new(self.name().to_string())
-                    .icon(move |_engagement| self.icon_view(config))
-                    .value(self.pending_notifications.value_view(config, input.status))
+                    .icon(move |_engagement| icon_view(config))
+                    .value(PendingNotifications::value_view(config, input.status))
                     .toggles(self.state.toggles(config, MenuRowEmphasis::Plain)),
             )
             .view(layout, menu_metrics(config)),
             NodePlace::Handle(_) => row![
-                self.pending_notifications.icon_view(config, input.status),
-                self.pending_notifications.value_view(config, input.status)
+                PendingNotifications::icon_view(config, input.status),
+                PendingNotifications::value_view(config, input.status)
             ]
             .spacing(config.theme.spacing.item_gap)
             .align_y(Alignment::Center)
             .into(),
             NodePlace::PanelItem => row((self.state.pin == PinState::Pinned)
                 .then(|| {
-                    PanelItem::new(self.pending_notifications.icon_view(config, input.status))
-                        .value(self.pending_notifications.value_view(config, input.status))
+                    PanelItem::new(PendingNotifications::icon_view(config, input.status))
+                        .value(PendingNotifications::value_view(config, input.status))
                         .group_view(&self.state, config)
                 })
                 .into_iter()

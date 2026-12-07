@@ -23,13 +23,13 @@ use sottomano_system_readings::network_connectivity::tailscale_status::{
 use sottomano_toml_config::{Config, severity::Severity};
 
 use super::{
-    TailnetReadings, TailnetRowInput, running_presence,
+    TailnetReadings, running_presence,
     tailnet_presses::{TailnetPress, TailnetRowMessage},
 };
 use crate::group_indicators::{
     node_tree::{
-        GestureResponse, IndicatorState, NodeAction, NodeGesture, NodeGestures, NodePlace,
-        NodeValue, PanelItem, PanelNode, Presence,
+        GestureResponse, HoverCarded, IndicatorState, NodeAction, NodeCard, NodeGesture,
+        NodeGestures, NodePlace, NodeValue, PanelItem, PanelNode, PlacedReading, Presence,
     },
     toggle_control::SwitchPosition,
 };
@@ -58,77 +58,21 @@ pub struct ExitOffer {
 impl ExitOffer {
     pub const NAME: &str = "Offer as exit node";
 
-    pub fn name(&self) -> NodeName {
-        NodeName::fixed(Self::NAME)
-    }
-
     pub fn presence(&self, readings: &TailnetReadings) -> Presence {
         running_presence(&readings.tailscale)
-    }
-
-    pub fn sections(&self, readings: &TailnetReadings) -> Vec<Section> {
-        let Some(Tailscale::Running(tailnet)) = readings.tailscale.get() else {
-            return Vec::new();
-        };
-        let blocked_entry = match tailnet.offer_control() {
-            ExitOfferControl::BlockedByExitNodeInUse => vec![
-                LabeledValue::new("Blocked", USE_BLOCKS_OFFERING_TEXT).level(Severity::Warning),
-            ],
-            ExitOfferControl::Switchable(_) => Vec::new(),
-        };
-        readings.tailscale.hover_card_with(vec![Section::new(
-            "Status",
-            dictionary_table(
-                [LabeledValue::new(
-                    "Exit node",
-                    exit_offer_text(tailnet.exit_offer),
-                )]
-                .into_iter()
-                .chain(blocked_entry),
-            ),
-        )])
-    }
-
-    fn icon_view<'node>(
-        &self,
-        config: &Config,
-        readings: &TailnetReadings,
-    ) -> Element<'node, TailnetRowMessage> {
-        status_glyph(
-            Phosphor::Broadcast(Weight::Regular).into(),
-            offer_status_look(readings),
-            config.theme.font.icon_size_px,
-        )
-    }
-
-    fn value_view<'node>(
-        &self,
-        config: &'node Config,
-        readings: &'node TailnetReadings,
-        gestures: &NodeGestures<'node, TailnetRowMessage>,
-    ) -> Element<'node, TailnetRowMessage> {
-        NodeValue::from(&readings.tailscale).view(config, |tailscale| match tailscale {
-            Tailscale::Running(tailnet) => match tailnet.offer_control() {
-                ExitOfferControl::Switchable(_) => gestures.power_glyph().view(config),
-                ExitOfferControl::BlockedByExitNodeInUse => {
-                    panel_text(&config.theme.font, "blocked").into()
-                }
-            },
-            Tailscale::Stopped | Tailscale::Starting => Space::new().into(),
-        })
     }
 }
 
 impl PanelNode for ExitOffer {
     type Message = TailnetRowMessage;
-    type Input<'input> = TailnetRowInput<'input>;
+    type Input<'input> = PlacedReading<'input, TailnetReadings>;
 
     fn gestures<'node>(
         &'node self,
         _config: &'node Config,
-        input: TailnetRowInput<'node>,
+        input: PlacedReading<'node, TailnetReadings>,
     ) -> NodeGestures<'node, TailnetRowMessage> {
-        let readings = input.readings;
+        let readings = input.reading;
         let Some(Tailscale::Running(tailnet)) = readings.tailscale.get() else {
             return NodeGestures::default();
         };
@@ -169,22 +113,49 @@ impl PanelNode for ExitOffer {
         &'node self,
         config: &'node Config,
         _clock: Clock,
-        input: TailnetRowInput<'node>,
+        input: PlacedReading<'node, TailnetReadings>,
     ) -> Element<'node, TailnetRowMessage> {
+        fn value_view<'node>(
+            config: &'node Config,
+            readings: &'node TailnetReadings,
+            gestures: &NodeGestures<'node, TailnetRowMessage>,
+        ) -> Element<'node, TailnetRowMessage> {
+            NodeValue::from(&readings.tailscale).view(config, |tailscale| match tailscale {
+                Tailscale::Running(tailnet) => match tailnet.offer_control() {
+                    ExitOfferControl::Switchable(_) => gestures.power_glyph().view(config),
+                    ExitOfferControl::BlockedByExitNodeInUse => {
+                        panel_text(&config.theme.font, "blocked").into()
+                    }
+                },
+                Tailscale::Stopped | Tailscale::Starting => Space::new().into(),
+            })
+        }
+
+        fn icon_view<'node>(
+            config: &Config,
+            readings: &TailnetReadings,
+        ) -> Element<'node, TailnetRowMessage> {
+            status_glyph(
+                Phosphor::Broadcast(Weight::Regular).into(),
+                offer_status_look(readings),
+                config.theme.font.icon_size_px,
+            )
+        }
+
         let gestures = self.gestures(config, input);
         match input.place {
             NodePlace::MenuRow(layout) | NodePlace::MenuHeader(layout) => gestures
                 .menu_row(MenuRow::new(
                     MenuRowContent::new(self.name().to_string())
-                        .icon(move |_engagement| self.icon_view(config, input.readings))
-                        .value(self.value_view(config, input.readings, &gestures))
+                        .icon(move |_engagement| icon_view(config, input.reading))
+                        .value(value_view(config, input.reading, &gestures))
                         .toggles(self.state.toggles(config)),
                 ))
                 .view(layout, menu_metrics(config)),
             NodePlace::PanelItem => PanelItem::new(
                 row![
-                    self.icon_view(config, input.readings),
-                    self.value_view(config, input.readings, &gestures)
+                    icon_view(config, input.reading),
+                    value_view(config, input.reading, &gestures)
                 ]
                 .spacing(config.theme.spacing.item_gap)
                 .align_y(Alignment::Center)
@@ -192,7 +163,7 @@ impl PanelNode for ExitOffer {
             )
             .pressed_by(gestures)
             .view(&self.state, config),
-            NodePlace::Handle(_) => self.value_view(config, input.readings, &gestures),
+            NodePlace::Handle(_) => value_view(config, input.reading, &gestures),
         }
     }
 
@@ -206,5 +177,45 @@ impl PanelNode for ExitOffer {
             TailnetRowMessage::Press(_) => NodeAction::None,
             TailnetRowMessage::State(message) => self.state.update(message),
         }
+    }
+}
+
+impl HoverCarded for ExitOffer {
+    type CardInput<'input> = PlacedReading<'input, TailnetReadings>;
+
+    fn name(&self) -> NodeName {
+        NodeName::fixed(Self::NAME)
+    }
+
+    fn card<'node>(
+        &'node self,
+        config: &'node Config,
+        _clock: Clock,
+        input: Self::CardInput<'node>,
+    ) -> NodeCard {
+        let readings = input.reading;
+        let sections = 'sections: {
+            let Some(Tailscale::Running(tailnet)) = readings.tailscale.get() else {
+                break 'sections Vec::new();
+            };
+            let blocked_entry = match tailnet.offer_control() {
+                ExitOfferControl::BlockedByExitNodeInUse => vec![
+                    LabeledValue::new("Blocked", USE_BLOCKS_OFFERING_TEXT).level(Severity::Warning),
+                ],
+                ExitOfferControl::Switchable(_) => Vec::new(),
+            };
+            readings.tailscale.hover_card_with(vec![Section::new(
+                "Status",
+                dictionary_table(
+                    [LabeledValue::new(
+                        "Exit node",
+                        exit_offer_text(tailnet.exit_offer),
+                    )]
+                    .into_iter()
+                    .chain(blocked_entry),
+                ),
+            )])
+        };
+        NodeCard::described(sections, &self.gestures(config, input))
     }
 }

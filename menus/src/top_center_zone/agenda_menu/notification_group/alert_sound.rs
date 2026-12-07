@@ -61,22 +61,6 @@ impl AlertSoundSwitch {
     pub fn name(&self) -> NodeName {
         NodeName::fixed(ALERT_SOUND_NAME)
     }
-
-    fn icon_view<'node>(
-        &self,
-        config: &Config,
-        alert_sound: AlertSound,
-    ) -> Element<'node, AlertSoundMessage> {
-        let glyph = match alert_sound {
-            AlertSound::Audible => Phosphor::Bell(Weight::Regular),
-            AlertSound::Silent => Phosphor::BellSlash(Weight::Regular),
-        };
-        status_glyph(
-            glyph.into(),
-            StatusLook::from(SwitchPosition::from(alert_sound)),
-            config.theme.font.icon_size_px,
-        )
-    }
 }
 
 impl PanelNode for AlertSoundSwitch {
@@ -89,19 +73,34 @@ impl PanelNode for AlertSoundSwitch {
         _clock: Clock,
         input: NotificationInput<'node>,
     ) -> Element<'node, AlertSoundMessage> {
+        fn icon_view<'node>(
+            config: &Config,
+            alert_sound: AlertSound,
+        ) -> Element<'node, AlertSoundMessage> {
+            let glyph = match alert_sound {
+                AlertSound::Audible => Phosphor::Bell(Weight::Regular),
+                AlertSound::Silent => Phosphor::BellSlash(Weight::Regular),
+            };
+            status_glyph(
+                glyph.into(),
+                StatusLook::from(SwitchPosition::from(alert_sound)),
+                config.theme.font.icon_size_px,
+            )
+        }
+
         let gestures = self.gestures(config, input);
         let value: Element<'node, AlertSoundMessage> = gestures.power_glyph().view(config);
         match input.place {
             NodePlace::MenuRow(layout) | NodePlace::MenuHeader(layout) => gestures
                 .menu_row(MenuRow::new(
                     MenuRowContent::new(self.name().to_string())
-                        .icon(move |_engagement| self.icon_view(config, input.alert_sound))
+                        .icon(move |_engagement| icon_view(config, input.alert_sound))
                         .value(value)
                         .toggles(self.state.toggles(config)),
                 ))
                 .view(layout, menu_metrics(config)),
             NodePlace::PanelItem => PanelItem::new(
-                row![self.icon_view(config, input.alert_sound), value]
+                row![icon_view(config, input.alert_sound), value]
                     .spacing(config.theme.spacing.item_gap)
                     .align_y(Alignment::Center)
                     .into(),

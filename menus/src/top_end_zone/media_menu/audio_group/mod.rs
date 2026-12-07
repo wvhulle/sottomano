@@ -1,3 +1,4 @@
+use crate::group_indicators::node_tree::{HoverCarded, PlacedReading};
 mod audio_connection;
 mod audio_group_node;
 mod channel_level_control;
@@ -34,7 +35,7 @@ use sottomano_toml_config::Config;
 
 use self::channel_level_control::input_glyph;
 pub use self::{
-    audio_connection::{AudioConnection, AudioRowInput},
+    audio_connection::AudioConnection,
     channel_volume::{ChannelVolume, ChannelVolumeMessage},
     pipewire_volume_writes::PipewireCommandLink,
 };
@@ -168,11 +169,6 @@ impl AudioGroup {
         self.command_link.toggle_mute(Target::AppStreams(pid))
     }
 
-    #[must_use]
-    pub fn name(&self) -> NodeName {
-        NodeName::fixed(IndicatorGroupFamily::Audio.title())
-    }
-
     fn icon_view<'node>(&self, config: &Config) -> Element<'node, AudioMessage> {
         let glyph = IconGlyph::from(Phosphor::Equalizer(Weight::Regular));
         let size = config.theme.font.icon_size_px;
@@ -209,21 +205,20 @@ impl AudioGroup {
         layout: MenuRowLayout,
     ) -> Vec<MenuItem<'node, AudioMessage>> {
         let place = NodePlace::MenuRow(layout);
-        let connection =
-            (self.audio_connection.presence(&self.audio) == Presence::Listed).then(|| {
-                self.audio_connection.state.menu_item(
-                    self.audio_connection
-                        .view(
-                            config,
-                            clock,
-                            AudioRowInput {
-                                audio: &self.audio,
-                                place,
-                            },
-                        )
-                        .map(AudioMessage::AudioConnection),
-                )
-            });
+        let connection = (self.presence_of_audio_connection() == Presence::Listed).then(|| {
+            self.audio_connection.state.menu_item(
+                self.audio_connection
+                    .view(
+                        config,
+                        clock,
+                        PlacedReading {
+                            reading: &self.audio,
+                            place,
+                        },
+                    )
+                    .map(AudioMessage::AudioConnection),
+            )
+        });
         let speaker = (self.speaker.presence(&self.audio) == Presence::Listed).then(|| {
             self.speaker.state.menu_item(
                 self.speaker
@@ -243,31 +238,6 @@ impl AudioGroup {
             .chain(speaker)
             .chain(microphone)
             .collect()
-    }
-
-    #[must_use]
-    pub fn card(&self, row: &NodeName, config: &Config) -> NodeCard {
-        match row {
-            name if *name == self.audio_connection.name() => NodeCard::described(
-                self.audio_connection.sections(&self.audio),
-                &self.audio_connection.gestures(
-                    config,
-                    AudioRowInput {
-                        audio: &self.audio,
-                        place: NodePlace::PanelItem,
-                    },
-                ),
-            ),
-            name if *name == self.speaker.name() => NodeCard::described(
-                self.speaker.sections(&self.audio),
-                &self.speaker.gestures(config, NodePlace::PanelItem),
-            ),
-            name if *name == self.microphone.name() => NodeCard::described(
-                self.microphone.sections(&self.audio),
-                &self.microphone.gestures(config, NodePlace::PanelItem),
-            ),
-            _ => NodeCard::described(Vec::new(), &self.gestures(config, NodePlace::PanelItem)),
-        }
     }
 
     fn meter(&mut self, peaks: Peaks) {
@@ -341,5 +311,48 @@ impl AudioGroup {
                 .update(ChannelVolumeMessage::State(message.clone()), config, clock)
                 .map(AudioMessage::Microphone),
         ])
+    }
+
+    pub(crate) fn presence_of_audio_connection(&self) -> Presence {
+        let audio = &self.audio;
+        match NodeValue::from(audio) {
+            NodeValue::Missing(cause) => cause.presence,
+            NodeValue::Fresh(_) | NodeValue::Stale(_) | NodeValue::Valueless => Presence::Unlisted,
+        }
+    }
+}
+
+impl HoverCarded for AudioGroup {
+    type CardInput<'input> = &'input NodeName;
+
+    fn name(&self) -> NodeName {
+        NodeName::fixed(IndicatorGroupFamily::Audio.title())
+    }
+
+    fn card<'node>(
+        &'node self,
+        config: &'node Config,
+        clock: Clock,
+        row: &'node NodeName,
+    ) -> NodeCard {
+        match row {
+            name if *name == self.audio_connection.name() => self.audio_connection.card(
+                config,
+                clock,
+                PlacedReading {
+                    reading: &self.audio,
+                    place: NodePlace::PanelItem,
+                },
+            ),
+            name if *name == self.speaker.name() => NodeCard::described(
+                self.speaker.sections(&self.audio),
+                &self.speaker.gestures(config, NodePlace::PanelItem),
+            ),
+            name if *name == self.microphone.name() => NodeCard::described(
+                self.microphone.sections(&self.audio),
+                &self.microphone.gestures(config, NodePlace::PanelItem),
+            ),
+            _ => NodeCard::described(Vec::new(), &self.gestures(config, NodePlace::PanelItem)),
+        }
     }
 }

@@ -1,3 +1,6 @@
+use situo_client::LocationUpdate;
+
+use crate::group_indicators::node_tree::HoverCarded;
 mod auto_switch;
 pub mod color_mode_switch;
 mod offset_slider;
@@ -27,7 +30,6 @@ use sottomano_system_readings::{
     login_session_presence::logind_manager,
     screen_brightness_color::{solar_switch_schedule::ColorMode, umbra_dark_mode::DarkMode},
     system_protocol_clients::dbus_desktop_buses::{DesktopBuses, SystemBus},
-    weather::situo_location_fix::Location,
 };
 use sottomano_toml_config::Config;
 
@@ -41,8 +43,8 @@ use self::{
 };
 use crate::group_indicators::{
     node_tree::{
-        BusLink, GroupState, IndicatorState, NodeAction, NodeCard, NodeFeed, NodeOpening,
-        NodePlace, NodeStateMessage, PanelItem, PanelNode, PinState,
+        BusLink, GroupState, IndicatorState, NodeAction, NodeCard, NodeOpening, NodePlace,
+        NodeStateMessage, PanelItem, PanelNode, PinState,
     },
     slider_control::ControlMessage,
     toggle_control::ToggleControl,
@@ -65,7 +67,7 @@ pub struct DarkModeGroup {
 #[derive(Debug, Clone)]
 pub enum DarkModeMessage {
     ScheduleLoaded(DarkModeSchedule),
-    LocationFix(SnapshotFetch<Location>),
+    LocationFix(SnapshotFetch<LocationUpdate>),
     SwitchDue,
     SwitchScheme(ColorMode),
     ColorMode(ColorModeSwitchMessage),
@@ -132,16 +134,6 @@ impl DarkModeGroup {
             .map_or(ColorMode::Dark, |dark_mode| dark_mode.color_mode)
     }
 
-    #[must_use]
-    pub fn name(&self) -> NodeName {
-        NodeName::fixed(IndicatorGroupFamily::DarkMode.title())
-    }
-
-    fn icon_view<'node>(&self, config: &Config) -> Element<'node, DarkModeMessage> {
-        IconGlyph::from(Phosphor::MoonStars(Weight::Regular))
-            .view(config.theme.font.icon_size_px, text_color)
-    }
-
     pub fn rows_view<'node>(
         &'node self,
         config: &'node Config,
@@ -177,29 +169,6 @@ impl DarkModeGroup {
         }
     }
 
-    #[must_use]
-    pub fn card(&self, row: &NodeName, config: &Config, clock: Clock) -> NodeCard {
-        match row {
-            name if *name == self.color_mode.name() => NodeCard::described(
-                self.color_mode.mode_toggle.hover_card(),
-                &self.color_mode.gestures(config, NodePlace::PanelItem),
-            ),
-            name if *name == self.auto_switch.name() => NodeCard::described(
-                self.auto_switch.schedule.schedule_hover_card(clock),
-                &self.auto_switch.gestures(config, NodePlace::PanelItem),
-            ),
-            name if *name == self.sunrise_offset.name() => NodeCard::described(
-                self.sunrise_offset.slider.readout_hover_card(),
-                &self.sunrise_offset.gestures(config, NodePlace::PanelItem),
-            ),
-            name if *name == self.sunset_offset.name() => NodeCard::described(
-                self.sunset_offset.slider.readout_hover_card(),
-                &self.sunset_offset.gestures(config, NodePlace::PanelItem),
-            ),
-            _ => NodeCard::default(),
-        }
-    }
-
     fn handle(
         &mut self,
         message: DarkModeMessage,
@@ -224,7 +193,7 @@ impl DarkModeGroup {
                 if let Ok(location) = delivery {
                     self.auto_switch
                         .schedule
-                        .update_location(location.position());
+                        .update_location(location.fix.position);
                 }
                 NodeAction::None
             }
@@ -319,16 +288,21 @@ impl PanelNode for DarkModeGroup {
         clock: Clock,
         place: NodePlace,
     ) -> Element<'node, DarkModeMessage> {
+        fn icon_view<'node>(config: &Config) -> Element<'node, DarkModeMessage> {
+            IconGlyph::from(Phosphor::MoonStars(Weight::Regular))
+                .view(config.theme.font.icon_size_px, text_color)
+        }
+
         match place {
             NodePlace::MenuHeader(layout) | NodePlace::MenuRow(layout) => MenuRow::new(
                 MenuRowContent::new(self.name().to_string())
-                    .icon(move |_engagement| self.icon_view(config))
+                    .icon(move |_engagement| icon_view(config))
                     .toggles(self.state.toggles(config, MenuRowEmphasis::Plain)),
             )
             .view(layout, menu_metrics(config)),
-            NodePlace::Handle(_) => self.icon_view(config),
+            NodePlace::Handle(_) => icon_view(config),
             NodePlace::PanelItem => row((self.state.pin == PinState::Pinned)
-                .then(|| PanelItem::new(self.icon_view(config)).group_view(&self.state, config))
+                .then(|| PanelItem::new(icon_view(config)).group_view(&self.state, config))
                 .into_iter()
                 .chain(
                     [
@@ -375,15 +349,47 @@ impl PanelNode for DarkModeGroup {
 
     fn subscription(&self, config: &Config) -> Subscription<DarkModeMessage> {
         Subscription::batch([
-            NodeFeed::on_bus::<Location, _>(
-                &self.system_bus,
-                |bus, ()| bus,
-                DarkModeMessage::LocationFix,
-            )
-            .subscription(),
+            self.system_bus
+                .snapshot_subscription::<LocationUpdate>(|bus| bus)
+                .map(DarkModeMessage::LocationFix),
             self.color_mode
                 .subscription(config)
                 .map(DarkModeMessage::ColorMode),
         ])
+    }
+}
+
+impl HoverCarded for DarkModeGroup {
+    type CardInput<'input> = &'input NodeName;
+
+    fn name(&self) -> NodeName {
+        NodeName::fixed(IndicatorGroupFamily::DarkMode.title())
+    }
+
+    fn card<'node>(
+        &'node self,
+        config: &'node Config,
+        clock: Clock,
+        row: &'node NodeName,
+    ) -> NodeCard {
+        match row {
+            name if *name == self.color_mode.name() => NodeCard::described(
+                self.color_mode.mode_toggle.hover_card(),
+                &self.color_mode.gestures(config, NodePlace::PanelItem),
+            ),
+            name if *name == self.auto_switch.name() => NodeCard::described(
+                self.auto_switch.schedule.schedule_hover_card(clock),
+                &self.auto_switch.gestures(config, NodePlace::PanelItem),
+            ),
+            name if *name == self.sunrise_offset.name() => NodeCard::described(
+                self.sunrise_offset.slider.readout_hover_card(),
+                &self.sunrise_offset.gestures(config, NodePlace::PanelItem),
+            ),
+            name if *name == self.sunset_offset.name() => NodeCard::described(
+                self.sunset_offset.slider.readout_hover_card(),
+                &self.sunset_offset.gestures(config, NodePlace::PanelItem),
+            ),
+            _ => NodeCard::default(),
+        }
     }
 }

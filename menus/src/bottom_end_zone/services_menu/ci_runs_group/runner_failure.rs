@@ -4,7 +4,6 @@ use corredo::popovers::{MenuRow, MenuRowContent};
 use iced::Element;
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
-    hover_cards::hover_card_body::Section,
     indicator_group_identity::NodeName,
     shell_theme::{
         engaged_looks::status_glyph,
@@ -17,7 +16,8 @@ use sottomano_toml_config::{Config, severity::Severity};
 
 use super::ci_task::{CiRunnerKind, WatchedCiRunner};
 use crate::group_indicators::node_tree::{
-    IndicatorState, NodeAction, NodePlace, NodeStateMessage, PanelItem, PanelNode,
+    HoverCarded, IndicatorState, NodeAction, NodeCard, NodePlace, NodeStateMessage, PanelItem,
+    PanelNode,
 };
 
 const FAILED_RUNNER_LOOK: StatusLook = StatusLook {
@@ -38,30 +38,12 @@ pub struct CiRunnerFailureRow {
 }
 
 impl CiRunnerFailureRow {
-    pub fn name(&self) -> NodeName {
-        NodeName::Named(Cow::Owned(self.runner_label.clone()))
-    }
-
-    pub fn sections(&self, watched: WatchedCiRunner<'_>) -> Vec<Section> {
-        watched.failure_section().into_iter().collect()
-    }
-
     fn icon_view<'node>(&self, config: &Config) -> Element<'node, NodeStateMessage> {
         status_glyph(
             self.kind.runner_icon(),
             FAILED_RUNNER_LOOK,
             config.theme.font.icon_size_px,
         )
-    }
-
-    fn value_view<'node>(
-        &self,
-        config: &'node Config,
-        watched: WatchedCiRunner<'node>,
-    ) -> Element<'node, NodeStateMessage> {
-        panel_text(&config.theme.font, watched.status_text())
-            .style(FAILED_RUNNER_LOOK.text_style())
-            .into()
     }
 }
 
@@ -75,18 +57,27 @@ impl PanelNode for CiRunnerFailureRow {
         _clock: Clock,
         input: CiRunnerInput<'node>,
     ) -> Element<'node, NodeStateMessage> {
+        fn value_view<'node>(
+            config: &'node Config,
+            watched: WatchedCiRunner<'node>,
+        ) -> Element<'node, NodeStateMessage> {
+            panel_text(&config.theme.font, watched.status_text())
+                .style(FAILED_RUNNER_LOOK.text_style())
+                .into()
+        }
+
         match input.place {
             NodePlace::MenuRow(layout) | NodePlace::MenuHeader(layout) => MenuRow::new(
                 MenuRowContent::new(self.name().to_string())
                     .icon(move |_engagement| self.icon_view(config))
-                    .value(self.value_view(config, input.watched))
+                    .value(value_view(config, input.watched))
                     .toggles(self.state.toggles(config)),
             )
             .view(layout, menu_metrics(config)),
             NodePlace::PanelItem => PanelItem::new(self.icon_view(config))
-                .value(self.value_view(config, input.watched))
+                .value(value_view(config, input.watched))
                 .view(&self.state, config),
-            NodePlace::Handle(_) => self.value_view(config, input.watched),
+            NodePlace::Handle(_) => value_view(config, input.watched),
         }
     }
 
@@ -97,5 +88,24 @@ impl PanelNode for CiRunnerFailureRow {
         _clock: Clock,
     ) -> NodeAction<NodeStateMessage> {
         self.state.update(message)
+    }
+}
+
+impl HoverCarded for CiRunnerFailureRow {
+    type CardInput<'input> = CiRunnerInput<'input>;
+
+    fn name(&self) -> NodeName {
+        NodeName::Named(Cow::Owned(self.runner_label.clone()))
+    }
+
+    fn card<'node>(
+        &'node self,
+        config: &'node Config,
+        _clock: Clock,
+        input: Self::CardInput<'node>,
+    ) -> NodeCard {
+        let watched = input.watched;
+        let sections = { watched.failure_section().into_iter().collect() };
+        NodeCard::described(sections, &self.gestures(config, input))
     }
 }

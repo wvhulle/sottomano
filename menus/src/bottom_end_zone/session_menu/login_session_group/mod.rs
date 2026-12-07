@@ -1,6 +1,6 @@
 use sottomano_system_readings::system_protocol_clients::dbus_desktop_buses::SystemBus;
 
-use crate::group_indicators::node_tree::BusLink;
+use crate::group_indicators::node_tree::{BusLink, HoverCarded, PlacedReading};
 mod account;
 pub mod compositor;
 mod desktop_services;
@@ -41,8 +41,8 @@ use self::{
 use super::RowSelection;
 use crate::group_indicators::{
     node_tree::{
-        GroupState, IndicatorState, Liveness, NodeAction, NodeFeed, NodePlace, NodeStateMessage,
-        PanelItem, PanelNode, PinState, Presence,
+        GroupState, IndicatorState, Liveness, NodeAction, NodePlace, NodeStateMessage, PanelItem,
+        PanelNode, PinState, Presence,
     },
     subscribed_snapshot::SubscribedSnapshot,
 };
@@ -50,12 +50,6 @@ use crate::group_indicators::{
 #[derive(Default)]
 pub struct LoginSessionReadings {
     pub identity: SubscribedSnapshot<SessionIdentity>,
-}
-
-#[derive(Clone, Copy)]
-pub struct LoginRowInput<'input> {
-    pub readings: &'input LoginSessionReadings,
-    pub place: NodePlace,
 }
 
 pub struct LoginSessionGroup {
@@ -135,19 +129,9 @@ impl Default for LoginSessionGroup {
 }
 
 impl LoginSessionGroup {
-    #[must_use]
-    pub fn name(&self) -> NodeName {
-        NodeName::fixed(IndicatorGroupFamily::LoginSession.title())
-    }
-
-    pub fn icon_view<'node>(&self, config: &Config) -> Element<'node, LoginSessionMessage> {
-        IconGlyph::from(Phosphor::StackSimple(Weight::Regular))
-            .view(config.theme.font.icon_size_px, text_color)
-    }
-
-    fn row_input(&self, place: NodePlace) -> LoginRowInput<'_> {
-        LoginRowInput {
-            readings: &self.readings,
+    fn row_input(&self, place: NodePlace) -> PlacedReading<'_, LoginSessionReadings> {
+        PlacedReading {
+            reading: &self.readings,
             place,
         }
     }
@@ -307,17 +291,21 @@ impl PanelNode for LoginSessionGroup {
         clock: Clock,
         place: NodePlace,
     ) -> Element<'node, LoginSessionMessage> {
+        fn icon_view<'node>(config: &Config) -> Element<'node, LoginSessionMessage> {
+            IconGlyph::from(Phosphor::StackSimple(Weight::Regular))
+                .view(config.theme.font.icon_size_px, text_color)
+        }
+
         match place {
             NodePlace::MenuHeader(layout) | NodePlace::MenuRow(layout) => MenuRow::new(
                 MenuRowContent::new(self.name().to_string())
-                    .icon(move |_engagement| self.icon_view(config))
+                    .icon(move |_engagement| icon_view(config))
                     .toggles(self.state.toggles(config, MenuRowEmphasis::Plain)),
             )
             .view(layout, menu_metrics(config)),
             NodePlace::PanelItem => {
-                let headline = (self.state.pin == PinState::Pinned).then(|| {
-                    PanelItem::new(self.icon_view(config)).group_view(&self.state, config)
-                });
+                let headline = (self.state.pin == PinState::Pinned)
+                    .then(|| PanelItem::new(icon_view(config)).group_view(&self.state, config));
                 Row::with_children(headline.into_iter().chain(self.placed_rows(
                     config,
                     clock,
@@ -328,7 +316,7 @@ impl PanelNode for LoginSessionGroup {
                 .align_y(Alignment::Center)
                 .into()
             }
-            NodePlace::Handle(_) => self.icon_view(config),
+            NodePlace::Handle(_) => icon_view(config),
         }
     }
 
@@ -401,12 +389,9 @@ impl PanelNode for LoginSessionGroup {
         .iter()
         .any(|liveness| *liveness != Liveness::Closed);
         let shared_readings = if readers_live {
-            NodeFeed::on_bus::<SessionIdentity, _>(
-                &self.system_bus,
-                |bus, ()| bus,
-                LoginSessionMessage::Identity,
-            )
-            .subscription()
+            self.system_bus
+                .snapshot_subscription::<SessionIdentity>(|bus| bus)
+                .map(LoginSessionMessage::Identity)
         } else {
             Subscription::none()
         };

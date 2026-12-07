@@ -45,8 +45,8 @@ use sottomano_toml_config::{Config, severity::Severity};
 use crate::group_indicators::{
     indicator_alert::NodeAlert,
     node_tree::{
-        IndicatorState, NodeAction, NodePlace, NodeStateMessage, NodeValue, PanelItem, PanelNode,
-        Presence,
+        HoverCarded, IndicatorState, NodeAction, NodeCard, NodePlace, NodeStateMessage, NodeValue,
+        PanelItem, PanelNode, Presence,
     },
     subscribed_snapshot::SubscribedSnapshot,
 };
@@ -265,11 +265,6 @@ impl From<NodeStateMessage> for UpcomingEventsMessage {
 
 impl UpcomingEvents {
     #[must_use]
-    pub fn name(&self) -> NodeName {
-        NodeName::fixed(UpcomingEventList::NAME)
-    }
-
-    #[must_use]
     pub fn presence(&self, configured: Presence) -> Presence {
         match (NodeValue::from(&self.events), configured) {
             (NodeValue::Missing(_), Presence::Unlisted) => Presence::Unlisted,
@@ -278,12 +273,6 @@ impl UpcomingEvents {
                 Presence::Listed
             }
         }
-    }
-
-    #[must_use]
-    pub fn sections(&self, clock: Clock) -> Vec<Section> {
-        self.events
-            .sections_described_by(|events| upcoming_events_hover_card(events, clock))
     }
 
     fn alert(&self, events: &UpcomingEventList, clock: Clock) -> NodeAlert<UpcomingEventsMessage> {
@@ -365,5 +354,26 @@ impl PanelNode for UpcomingEvents {
             }
             UpcomingEventsMessage::State(message) => self.state.update(message),
         }
+    }
+}
+
+impl HoverCarded for UpcomingEvents {
+    type CardInput<'input> = NodePlace;
+
+    fn name(&self) -> NodeName {
+        NodeName::fixed(UpcomingEventList::NAME)
+    }
+
+    fn card<'node>(
+        &'node self,
+        config: &'node Config,
+        clock: Clock,
+        input: Self::CardInput<'node>,
+    ) -> NodeCard {
+        let sections = {
+            self.events
+                .sections_described_by(|events| upcoming_events_hover_card(events, clock))
+        };
+        NodeCard::described(sections, &self.gestures(config, input))
     }
 }

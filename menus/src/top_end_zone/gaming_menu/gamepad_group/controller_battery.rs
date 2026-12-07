@@ -24,7 +24,10 @@ use sottomano_toml_config::{Config, severity::Severity};
 use super::ControllerRowInput;
 use crate::group_indicators::{
     indicator_alert::NodeAlert,
-    node_tree::{IndicatorState, NodeAction, NodePlace, NodeStateMessage, PanelItem, PanelNode},
+    node_tree::{
+        HoverCarded, IndicatorState, NodeAction, NodeCard, NodePlace, NodeStateMessage, PanelItem,
+        PanelNode,
+    },
 };
 
 const LOW_BATTERY_PERCENT: u8 = 15;
@@ -136,16 +139,7 @@ pub struct ControllerBatteryRow {
     pub state: IndicatorState,
 }
 
-impl ControllerBatteryRow {
-    pub fn name(&self) -> NodeName {
-        NodeName::fixed(CONTROLLER_BATTERY_NAME)
-    }
-
-    pub fn sections(&self, input: ControllerRowInput<'_>) -> Vec<Section> {
-        ControllerBattery::shown_battery(input.gamepad, input.link)
-            .map_or_else(Vec::new, |battery| battery.hover_card())
-    }
-}
+impl ControllerBatteryRow {}
 
 impl PanelNode for ControllerBatteryRow {
     type Message = NodeStateMessage;
@@ -204,5 +198,26 @@ impl PanelNode for ControllerBatteryRow {
         _clock: Clock,
     ) -> NodeAction<NodeStateMessage> {
         self.state.update(message)
+    }
+}
+
+impl HoverCarded for ControllerBatteryRow {
+    type CardInput<'input> = ControllerRowInput<'input>;
+
+    fn name(&self) -> NodeName {
+        NodeName::fixed(CONTROLLER_BATTERY_NAME)
+    }
+
+    fn card<'node>(
+        &'node self,
+        config: &'node Config,
+        _clock: Clock,
+        input: Self::CardInput<'node>,
+    ) -> NodeCard {
+        let sections = {
+            ControllerBattery::shown_battery(input.gamepad, input.link)
+                .map_or_else(Vec::new, |battery| battery.hover_card())
+        };
+        NodeCard::described(sections, &self.gestures(config, input))
     }
 }

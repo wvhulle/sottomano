@@ -46,8 +46,9 @@ use crate::group_indicators::{
     indicator_alert::NodeAlert,
     indicator_drawing::{ReadoutBadge, badged},
     node_tree::{
-        BusLink, GestureResponse, IndicatorState, Liveness, NodeAction, NodeFeed, NodeGesture,
-        NodeGestures, NodePlace, NodeStateMessage, NodeValue, PanelItem, PanelNode, Presence,
+        BusLink, GestureResponse, HoverCarded, IndicatorState, Liveness, NodeAction, NodeCard,
+        NodeGesture, NodeGestures, NodePlace, NodeStateMessage, NodeValue, PanelItem, PanelNode,
+        Presence,
     },
     subscribed_snapshot::SubscribedSnapshot,
 };
@@ -162,13 +163,6 @@ impl From<NodeStateMessage> for SlowJobsMessage {
 }
 
 impl SlowJobsRow {
-    pub fn name(&self) -> NodeName {
-        NodeName::fixed(match self.scope {
-            SystemdUnitScope::UserSession => "Slow user jobs",
-            SystemdUnitScope::SystemWide => "Slow system jobs",
-        })
-    }
-
     pub fn presence(&self) -> Presence {
         match NodeValue::from(&self.jobs) {
             NodeValue::Fresh(jobs) | NodeValue::Stale(jobs) if jobs.jobs.is_empty() => {
@@ -179,23 +173,11 @@ impl SlowJobsRow {
         }
     }
 
-    pub fn sections(&self) -> Vec<Section> {
-        self.jobs.sections_described_by(slow_jobs_hover_card)
-    }
-
     fn badge(&self) -> ReadoutBadge {
         match self.jobs.get().map_or(0, |jobs| jobs.jobs.len()) {
             0 => ReadoutBadge::Unbadged,
             count => ReadoutBadge::Counted(count),
         }
-    }
-
-    fn icon_view<'node>(
-        &self,
-        config: &Config,
-        look: StatusLook,
-    ) -> Element<'node, SlowJobsMessage> {
-        status_glyph(SLOW_JOBS_GLYPH.into(), look, config.theme.font.icon_size_px)
     }
 
     fn status_look(&self) -> StatusLook {
@@ -223,20 +205,24 @@ impl PanelNode for SlowJobsRow {
         _clock: Clock,
         place: NodePlace,
     ) -> Element<'node, SlowJobsMessage> {
+        fn icon_view<'node>(config: &Config, look: StatusLook) -> Element<'node, SlowJobsMessage> {
+            status_glyph(SLOW_JOBS_GLYPH.into(), look, config.theme.font.icon_size_px)
+        }
+
         let look = self.status_look();
         match place {
             NodePlace::MenuRow(layout) | NodePlace::MenuHeader(layout) => self
                 .gestures(config, place)
                 .menu_row(MenuRow::new(
                     MenuRowContent::new(self.name().to_string())
-                        .icon(move |_engagement| self.icon_view(config, look))
+                        .icon(move |_engagement| icon_view(config, look))
                         .value(self.value_view(config))
                         .toggles(self.state.toggles(config)),
                 ))
                 .view(layout, menu_metrics(config)),
             NodePlace::PanelItem => PanelItem::new(badged(
                 config,
-                row![self.icon_view(config, look), self.value_view(config)]
+                row![icon_view(config, look), self.value_view(config)]
                     .spacing(config.theme.spacing.item_gap)
                     .align_y(Alignment::Center)
                     .into(),
@@ -300,9 +286,9 @@ impl PanelNode for SlowJobsRow {
     fn subscription(&self, config: &Config) -> Subscription<SlowJobsMessage> {
         match self.state.liveness() {
             Liveness::Closed => Subscription::none(),
-            Liveness::Open | Liveness::Pinned | Liveness::Watched => {
-                NodeFeed::keyed_on_bus::<SlowJobs, _, SlowJobsSettings>(
-                    &self.scope_bus,
+            Liveness::Open | Liveness::Pinned | Liveness::Watched => self
+                .scope_bus
+                .keyed_snapshot_subscription::<SlowJobs, SlowJobsSettings>(
                     SlowJobsSettings {
                         scope: self.scope,
                         slow_after: config.panel_menus.services.systemd_manager.slow_job,
@@ -314,10 +300,29 @@ impl PanelNode for SlowJobsRow {
                         },
                         slow_after: settings.slow_after,
                     },
-                    |_settings, delivery| SlowJobsMessage::Jobs(delivery),
                 )
-                .subscription()
-            }
+                .map(|(_settings, delivery)| SlowJobsMessage::Jobs(delivery)),
         }
+    }
+}
+
+impl HoverCarded for SlowJobsRow {
+    type CardInput<'input> = NodePlace;
+
+    fn name(&self) -> NodeName {
+        NodeName::fixed(match self.scope {
+            SystemdUnitScope::UserSession => "Slow user jobs",
+            SystemdUnitScope::SystemWide => "Slow system jobs",
+        })
+    }
+
+    fn card<'node>(
+        &'node self,
+        config: &'node Config,
+        _clock: Clock,
+        input: Self::CardInput<'node>,
+    ) -> NodeCard {
+        let sections = { self.jobs.sections_described_by(slow_jobs_hover_card) };
+        NodeCard::described(sections, &self.gestures(config, input))
     }
 }

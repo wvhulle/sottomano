@@ -1,6 +1,7 @@
+use situo_client::LocationUpdate;
 use sottomano_system_readings::system_protocol_clients::dbus_desktop_buses::SystemBus;
 
-use crate::group_indicators::node_tree::BusLink;
+use crate::group_indicators::node_tree::{BusLink, HoverCarded, NodeValue, PlacedReading};
 mod allergen_levels;
 mod pollen;
 pub mod rain;
@@ -28,17 +29,16 @@ use sottomano_system_readings::{
     SnapshotFetch, SnapshotSource,
     weather::{
         open_meteo_pollen::Pollen, open_meteo_temperature::Temperature, open_meteo_wind::Wind,
-        situo_location_fix::Location,
     },
 };
 use sottomano_toml_config::Config;
 
 use self::{
-    allergen_levels::{AllergenLevels, AllergenLevelsInput, AllergenLevelsMessage},
-    pollen::{PollenRowInput, PollenSource},
+    allergen_levels::{AllergenLevels, AllergenLevelsMessage},
+    pollen::PollenSource,
     rain::rain_outlook::{RainOutlook, RainOutlookMessage},
     temperature::{OutsideTemperature, OutsideTemperatureMessage},
-    weather_location::{WeatherLocation, WeatherLocationInput},
+    weather_location::WeatherLocation,
     wind::{WindForce, WindForceMessage},
 };
 use crate::group_indicators::{
@@ -50,7 +50,7 @@ use crate::group_indicators::{
 };
 
 pub struct WeatherGroup {
-    pub location: SubscribedSnapshot<Location>,
+    pub location: SubscribedSnapshot<LocationUpdate>,
     pub pollen: SubscribedSnapshot<Pollen>,
     pub weather_location: WeatherLocation,
     pub outside_temperature: OutsideTemperature,
@@ -64,7 +64,7 @@ pub struct WeatherGroup {
 
 #[derive(Debug, Clone)]
 pub enum WeatherMessage {
-    Location(SnapshotFetch<Location>),
+    Location(SnapshotFetch<LocationUpdate>),
     Pollen(SnapshotFetch<Pollen>),
     WeatherLocation(NodeStateMessage),
     OutsideTemperature(OutsideTemperatureMessage),
@@ -97,7 +97,7 @@ impl Default for WeatherGroup {
             location: SubscribedSnapshot::default(),
             pollen: SubscribedSnapshot::default(),
             weather_location: WeatherLocation {
-                state: row_state(Location::NAME),
+                state: row_state(LocationUpdate::NAME),
             },
             outside_temperature: OutsideTemperature {
                 temperature: SubscribedSnapshot::default(),
@@ -122,16 +122,6 @@ impl Default for WeatherGroup {
 }
 
 impl WeatherGroup {
-    #[must_use]
-    pub fn name(&self) -> NodeName {
-        NodeName::fixed(IndicatorGroupFamily::Weather.title())
-    }
-
-    fn icon_view<'node>(&self, config: &Config) -> Element<'node, WeatherMessage> {
-        IconGlyph::from(Phosphor::Umbrella(Weight::Regular))
-            .view(config.theme.font.icon_size_px, text_color)
-    }
-
     fn headline_view<'node>(
         &'node self,
         config: &'node Config,
@@ -179,6 +169,22 @@ impl WeatherGroup {
             .collect(),
         )
     }
+
+    pub(crate) fn presence_of_pollen_source(&self) -> Presence {
+        let pollen = &self.pollen;
+        match NodeValue::from(pollen) {
+            NodeValue::Missing(cause) => cause.presence,
+            NodeValue::Fresh(_) | NodeValue::Stale(_) | NodeValue::Valueless => Presence::Unlisted,
+        }
+    }
+
+    pub(crate) fn presence_of_weather_location(&self) -> Presence {
+        let location = &self.location;
+        match NodeValue::from(location) {
+            NodeValue::Missing(cause) => cause.presence,
+            NodeValue::Fresh(_) | NodeValue::Stale(_) | NodeValue::Valueless => Presence::Unlisted,
+        }
+    }
 }
 
 impl PanelNode for WeatherGroup {
@@ -191,10 +197,15 @@ impl PanelNode for WeatherGroup {
         clock: Clock,
         place: NodePlace,
     ) -> Element<'node, WeatherMessage> {
+        fn icon_view<'node>(config: &Config) -> Element<'node, WeatherMessage> {
+            IconGlyph::from(Phosphor::Umbrella(Weight::Regular))
+                .view(config.theme.font.icon_size_px, text_color)
+        }
+
         match place {
             NodePlace::MenuHeader(layout) | NodePlace::MenuRow(layout) => MenuRow::new(
                 MenuRowContent::new(self.name().to_string())
-                    .icon(move |_engagement| self.icon_view(config))
+                    .icon(move |_engagement| icon_view(config))
                     .value(self.headline_view(config, clock, NodePlace::Handle(Default::default())))
                     .toggles(self.state.toggles(config, MenuRowEmphasis::Plain)),
             )
@@ -220,14 +231,14 @@ impl PanelNode for WeatherGroup {
                 .chain(
                     [
                         (self.weather_location.state.effective_pin() == PinState::Pinned
-                            && self.weather_location.presence(&self.location) == Presence::Listed)
+                            && self.presence_of_weather_location() == Presence::Listed)
                             .then(|| {
                                 self.weather_location
                                     .view(
                                         config,
                                         clock,
-                                        WeatherLocationInput {
-                                            location: &self.location,
+                                        PlacedReading {
+                                            reading: &self.location,
                                             place: NodePlace::PanelItem,
                                         },
                                     )
@@ -257,22 +268,22 @@ impl PanelNode for WeatherGroup {
                                 .view(
                                     config,
                                     clock,
-                                    AllergenLevelsInput {
-                                        pollen: &self.pollen,
+                                    PlacedReading {
+                                        reading: &self.pollen,
                                         place: NodePlace::PanelItem,
                                     },
                                 )
                                 .map(WeatherMessage::AllergenLevels),
                         ),
                         (self.pollen_source.state.effective_pin() == PinState::Pinned
-                            && self.pollen_source.presence(&self.pollen) == Presence::Listed)
+                            && self.presence_of_pollen_source() == Presence::Listed)
                             .then(|| {
                                 self.pollen_source
                                     .view(
                                         config,
                                         clock,
-                                        PollenRowInput {
-                                            pollen: &self.pollen,
+                                        PlacedReading {
+                                            reading: &self.pollen,
                                             place: NodePlace::PanelItem,
                                         },
                                     )

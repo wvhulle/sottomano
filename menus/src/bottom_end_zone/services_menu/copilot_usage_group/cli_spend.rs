@@ -24,7 +24,6 @@ use sottomano_system_readings::{
 };
 use sottomano_toml_config::{Config, severity::Severity};
 
-use super::CopilotCliInput;
 use crate::{
     bottom_end_zone::services_menu::{
         spend_forecast_basis::MONTH_HEADING_FORMAT, spend_to_level::level_from_cost,
@@ -32,8 +31,8 @@ use crate::{
     group_indicators::{
         indicator_alert::NodeAlert,
         node_tree::{
-            IndicatorState, NodeAction, NodePlace, NodeStateMessage, NodeValue, PanelItem,
-            PanelNode, Presence,
+            HoverCarded, IndicatorState, NodeAction, NodeCard, NodePlace, NodeStateMessage,
+            NodeValue, PanelItem, PanelNode, PlacedReading, Presence,
         },
         subscribed_snapshot::SubscribedSnapshot,
     },
@@ -97,71 +96,48 @@ pub struct CopilotCliSpend {
     pub state: IndicatorState,
 }
 
-impl CopilotCliSpend {
-    pub fn name(&self) -> NodeName {
-        NodeName::fixed(CopilotCcusage::NAME)
-    }
-
-    pub fn presence(&self, cli: &SubscribedSnapshot<CopilotCcusage>) -> Presence {
-        match NodeValue::from(cli) {
-            NodeValue::Fresh(ccusage) | NodeValue::Stale(ccusage) => {
-                copilot_ccusage_panel_visibility(ccusage)
-            }
-            NodeValue::Missing(cause) => cause.presence,
-            NodeValue::Valueless => Presence::Listed,
-        }
-    }
-
-    pub fn sections(&self, cli: &SubscribedSnapshot<CopilotCcusage>) -> Vec<Section> {
-        cli.sections_described_by(copilot_ccusage_hover_card)
-    }
-
-    fn icon_view<'node>(
-        &self,
-        config: &Config,
-        look: StatusLook,
-    ) -> Element<'node, NodeStateMessage> {
-        status_glyph(
-            Phosphor::TerminalWindow(Weight::Regular).into(),
-            look,
-            config.theme.font.icon_size_px,
-        )
-    }
-
-    fn value_view<'node>(
-        &self,
-        config: &'node Config,
-        cli: &'node SubscribedSnapshot<CopilotCcusage>,
-        look: StatusLook,
-    ) -> Element<'node, NodeStateMessage> {
-        NodeValue::from(cli).view(config, |ccusage| {
-            panel_text(
-                &config.theme.font,
-                if ccusage.period.usage.cost.is_positive() {
-                    format!("{} cli", spend_text(&ccusage.period.usage.cost))
-                } else {
-                    "cli".to_owned()
-                },
-            )
-            .style(look.text_style())
-            .into()
-        })
-    }
-}
+impl CopilotCliSpend {}
 
 impl PanelNode for CopilotCliSpend {
     type Message = NodeStateMessage;
-    type Input<'input> = CopilotCliInput<'input>;
+    type Input<'input> = PlacedReading<'input, SubscribedSnapshot<CopilotCcusage>>;
 
     fn view<'node>(
         &'node self,
         config: &'node Config,
         clock: Clock,
-        input: CopilotCliInput<'node>,
+        input: PlacedReading<'node, SubscribedSnapshot<CopilotCcusage>>,
     ) -> Element<'node, NodeStateMessage> {
+        fn value_view<'node>(
+            config: &'node Config,
+            cli: &'node SubscribedSnapshot<CopilotCcusage>,
+            look: StatusLook,
+        ) -> Element<'node, NodeStateMessage> {
+            NodeValue::from(cli).view(config, |ccusage| {
+                panel_text(
+                    &config.theme.font,
+                    if ccusage.period.usage.cost.is_positive() {
+                        format!("{} cli", spend_text(&ccusage.period.usage.cost))
+                    } else {
+                        "cli".to_owned()
+                    },
+                )
+                .style(look.text_style())
+                .into()
+            })
+        }
+
+        fn icon_view<'node>(config: &Config, look: StatusLook) -> Element<'node, NodeStateMessage> {
+            status_glyph(
+                Phosphor::TerminalWindow(Weight::Regular).into(),
+                look,
+                config.theme.font.icon_size_px,
+            )
+        }
+
         let look = StatusLook {
             severity: input
-                .cli
+                .reading
                 .get()
                 .map_or(Severity::Normal, |ccusage| ccusage_severity(ccusage, clock)),
             ..StatusLook::default()
@@ -169,15 +145,15 @@ impl PanelNode for CopilotCliSpend {
         match input.place {
             NodePlace::MenuRow(layout) | NodePlace::MenuHeader(layout) => MenuRow::new(
                 MenuRowContent::new(self.name().to_string())
-                    .icon(move |_engagement| self.icon_view(config, look))
-                    .value(self.value_view(config, input.cli, look))
+                    .icon(move |_engagement| icon_view(config, look))
+                    .value(value_view(config, input.reading, look))
                     .toggles(self.state.toggles(config)),
             )
             .view(layout, menu_metrics(config)),
-            NodePlace::PanelItem => PanelItem::new(self.icon_view(config, look))
-                .value(self.value_view(config, input.cli, look))
+            NodePlace::PanelItem => PanelItem::new(icon_view(config, look))
+                .value(value_view(config, input.reading, look))
                 .view(&self.state, config),
-            NodePlace::Handle(_) => self.value_view(config, input.cli, look),
+            NodePlace::Handle(_) => value_view(config, input.reading, look),
         }
     }
 
@@ -188,5 +164,24 @@ impl PanelNode for CopilotCliSpend {
         _clock: Clock,
     ) -> NodeAction<NodeStateMessage> {
         self.state.update(message)
+    }
+}
+
+impl HoverCarded for CopilotCliSpend {
+    type CardInput<'input> = PlacedReading<'input, SubscribedSnapshot<CopilotCcusage>>;
+
+    fn name(&self) -> NodeName {
+        NodeName::fixed(CopilotCcusage::NAME)
+    }
+
+    fn card<'node>(
+        &'node self,
+        config: &'node Config,
+        _clock: Clock,
+        input: Self::CardInput<'node>,
+    ) -> NodeCard {
+        let cli = input.reading;
+        let sections = { cli.sections_described_by(copilot_ccusage_hover_card) };
+        NodeCard::described(sections, &self.gestures(config, input))
     }
 }

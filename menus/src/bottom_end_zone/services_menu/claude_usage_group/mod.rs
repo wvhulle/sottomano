@@ -1,4 +1,6 @@
-use crate::group_indicators::node_tree::BusLink;
+use sottomano_surfaces::background_runtime::background_work::snapshot_subscription;
+
+use crate::group_indicators::node_tree::{BusLink, HoverCarded};
 pub mod ccusage_block;
 pub mod ccusage_periods;
 mod enterprise_spend;
@@ -41,8 +43,8 @@ use crate::{
     },
     group_indicators::{
         node_tree::{
-            AlertDeclaration, GroupState, IndicatorState, Liveness, NodeAction, NodeFeed,
-            NodePlace, NodeStateMessage, PanelItem, PanelNode, PinState,
+            AlertDeclaration, GroupState, IndicatorState, Liveness, NodeAction, NodePlace,
+            NodeStateMessage, PanelItem, PanelNode, PinState,
         },
         subscribed_snapshot::SubscribedSnapshot,
     },
@@ -128,15 +130,6 @@ impl ClaudeUsageGroup {
         }
     }
 
-    #[must_use]
-    pub fn name(&self) -> NodeName {
-        NodeName::fixed(IndicatorGroupFamily::ClaudeUsage.title())
-    }
-
-    fn icon_view<'node>(&self, config: &Config) -> Element<'node, ClaudeUsageMessage> {
-        IconGlyph::from(SimpleIcon::Claude).view(config.theme.font.icon_size_px, text_color)
-    }
-
     fn headline_view<'node>(
         &'node self,
         config: &'node Config,
@@ -191,10 +184,14 @@ impl PanelNode for ClaudeUsageGroup {
         clock: Clock,
         place: NodePlace,
     ) -> Element<'node, ClaudeUsageMessage> {
+        fn icon_view<'node>(config: &Config) -> Element<'node, ClaudeUsageMessage> {
+            IconGlyph::from(SimpleIcon::Claude).view(config.theme.font.icon_size_px, text_color)
+        }
+
         match place {
             NodePlace::MenuHeader(layout) | NodePlace::MenuRow(layout) => MenuRow::new(
                 MenuRowContent::new(self.name().to_string())
-                    .icon(move |_engagement| self.icon_view(config))
+                    .icon(move |_engagement| icon_view(config))
                     .value(self.headline_view(config, clock, NodePlace::Handle(Default::default())))
                     .toggles(self.state.toggles(config, MenuRowEmphasis::Plain)),
             )
@@ -219,13 +216,12 @@ impl PanelNode for ClaudeUsageGroup {
             )
             .align_y(Alignment::Center)
             .into(),
-            NodePlace::Handle(_) => row![
-                self.icon_view(config),
-                self.headline_view(config, clock, place)
-            ]
-            .spacing(config.theme.spacing.item_gap)
-            .align_y(Alignment::Center)
-            .into(),
+            NodePlace::Handle(_) => {
+                row![icon_view(config), self.headline_view(config, clock, place)]
+                    .spacing(config.theme.spacing.item_gap)
+                    .align_y(Alignment::Center)
+                    .into()
+            }
         }
     }
 
@@ -286,11 +282,8 @@ impl PanelNode for ClaudeUsageGroup {
         .iter()
         .any(|liveness| *liveness != Liveness::Closed);
         let shared_readings = if readers_live {
-            NodeFeed::snapshot_feed::<ClaudeCcusageModels>(
-                self.credentials.clone(),
-                ClaudeUsageMessage::Models,
-            )
-            .subscription()
+            snapshot_subscription::<ClaudeCcusageModels>(self.credentials.clone())
+                .map(ClaudeUsageMessage::Models)
         } else {
             Subscription::none()
         };

@@ -1,3 +1,5 @@
+use std::time::Instant;
+
 use corredo::{
     popovers::{MenuItem, MenuRowLayout},
     theming::text_color,
@@ -40,8 +42,8 @@ use crate::group_indicators::{
     gauge::Gauge,
     indicator_controls::IndicatorPinning,
     node_tree::{
-        BusLink, GroupState, IndicatorState, NodeCard, NodePlace, NodeStateMessage, NodeValue,
-        PanelNode, Presence,
+        BusLink, GroupState, HoverCarded, IndicatorState, NodeCard, NodePlace, NodeStateMessage,
+        NodeValue, PanelNode, PlacedReading, Presence,
     },
     subscribed_snapshot::SubscribedSnapshot,
 };
@@ -67,12 +69,6 @@ pub struct PlayerReadings {
 pub struct PlayerHeaderInput {
     pub place: NodePlace,
     pub seek: SeekAvailability,
-}
-
-#[derive(Clone, Copy)]
-pub struct PlayerRowInput<'input> {
-    pub readings: &'input PlayerReadings,
-    pub place: NodePlace,
 }
 
 pub struct PlayerGroup {
@@ -190,9 +186,9 @@ impl PlayerGroup {
         }
     }
 
-    pub(super) fn row_input(&self, place: NodePlace) -> PlayerRowInput<'_> {
-        PlayerRowInput {
-            readings: &self.readings,
+    pub(super) fn row_input(&self, place: NodePlace) -> PlacedReading<'_, PlayerReadings> {
+        PlacedReading {
+            reading: &self.readings,
             place,
         }
     }
@@ -244,14 +240,14 @@ impl PlayerGroup {
             return vec![track];
         };
         let listed = |presence: Presence| presence == Presence::Listed;
-        let lyrics = listed(self.lyrics_line.presence(&self.readings)).then(|| {
+        let lyrics = listed(self.presence_of_lyrics_line()).then(|| {
             self.lyrics_line.state.menu_item(
                 self.lyrics_line
                     .view(config, clock, self.row_input(place))
                     .map(PlayerMessage::LyricsLine),
             )
         });
-        let seek = listed(self.seek_position.presence(media, clock.instant)).then(|| {
+        let seek = listed(self.presence_of_seek_position(media, clock.instant)).then(|| {
             self.seek_position.state.menu_item(
                 self.seek_position
                     .view(config, clock, self.row_input(place))
@@ -270,14 +266,14 @@ impl PlayerGroup {
                         .map(move |message| PlayerMessage::Transport(kind, message)),
                 )
             });
-        let stop = listed(self.stop.presence(media)).then(|| {
+        let stop = listed(StopButton::presence(media)).then(|| {
             self.stop.state.menu_item(
                 self.stop
                     .view(config, clock, self.row_input(place))
                     .map(PlayerMessage::Stop),
             )
         });
-        let quit = listed(self.quit.presence(media)).then(|| {
+        let quit = listed(QuitButton::presence(media)).then(|| {
             self.quit.state.menu_item(
                 self.quit
                     .view(config, clock, self.row_input(place))
@@ -312,10 +308,7 @@ impl PlayerGroup {
                 self.track.sections(readings, desktop_entries, clock),
                 &self.track.gestures(config, lent),
             ),
-            name if *name == self.lyrics_line.name() => NodeCard::described(
-                self.lyrics_line.sections(readings, clock),
-                &self.lyrics_line.gestures(config, lent),
-            ),
+            name if *name == self.lyrics_line.name() => self.lyrics_line.card(config, clock, lent),
             name if *name == self.seek_position.name() => {
                 NodeCard::described(Vec::new(), &self.seek_position.gestures(config, lent))
             }
@@ -335,6 +328,25 @@ impl PlayerGroup {
                     &self.gestures(config, self.header_input(NodePlace::PanelItem, clock)),
                 ),
             },
+        }
+    }
+
+    pub(crate) fn presence_of_seek_position(&self, media: &Media, now: Instant) -> Presence {
+        match SeekBar::seek_availability(media, now) {
+            SeekAvailability::Seekable => Presence::Listed,
+            SeekAvailability::Fixed => Presence::Unlisted,
+        }
+    }
+
+    pub(crate) fn presence_of_lyrics_line(&self) -> Presence {
+        let readings = &self.readings;
+        let TrackLyricsLookup::Queried { lyrics, .. } = &readings.lyrics else {
+            return Presence::Unlisted;
+        };
+        if lyrics.awaits_first_delivery() {
+            Presence::Unlisted
+        } else {
+            Presence::Listed
         }
     }
 }

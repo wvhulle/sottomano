@@ -30,15 +30,12 @@ use sottomano_system_readings::{
 use sottomano_toml_config::Config;
 use uom::si::f64::Ratio;
 
-use super::{
-    SUBVOLUME_USAGE_GLYPH,
-    mounted_filesystem_group::{FilesystemReadings, FilesystemRowInput},
-};
+use super::{SUBVOLUME_USAGE_GLYPH, mounted_filesystem_group::FilesystemReadings};
 use crate::group_indicators::{
     gauge::percent_fill,
     node_tree::{
-        IndicatorState, NodeAction, NodePlace, NodeStateMessage, NodeValue, PanelItem, PanelNode,
-        Presence,
+        HoverCarded, IndicatorState, NodeAction, NodeCard, NodePlace, NodeStateMessage, NodeValue,
+        PanelItem, PanelNode, PlacedReading,
     },
 };
 
@@ -124,10 +121,6 @@ pub struct SubvolumeSpace {
 }
 
 impl SubvolumeSpace {
-    pub fn name(&self) -> NodeName {
-        subvolume_row_name(&self.path)
-    }
-
     fn subvolume<'node>(
         &self,
         readings: &'node FilesystemReadings,
@@ -138,27 +131,6 @@ impl SubvolumeSpace {
             .subvolumes
             .iter()
             .find(|subvolume| subvolume.path == self.path)
-    }
-
-    pub fn sections(&self, readings: &FilesystemReadings) -> Vec<Section> {
-        let Some(usage) = readings.usage.get() else {
-            return Vec::new();
-        };
-        let Some(subvolume) = self.subvolume(readings) else {
-            return Vec::new();
-        };
-        readings.subvolume_usage.hover_card_with(
-            SubvolumeUsageIndicator {
-                subvolume,
-                pool_total: usage.total,
-            }
-            .hover_card(),
-        )
-    }
-
-    fn icon_view<'node>(&self, config: &Config) -> Element<'node, NodeStateMessage> {
-        IconGlyph::from(Phosphor::FolderSimple(Weight::Regular))
-            .view(config.theme.font.icon_size_px, text_color)
     }
 
     fn value_view<'node>(
@@ -181,26 +153,31 @@ impl SubvolumeSpace {
 
 impl PanelNode for SubvolumeSpace {
     type Message = NodeStateMessage;
-    type Input<'input> = FilesystemRowInput<'input>;
+    type Input<'input> = PlacedReading<'input, FilesystemReadings>;
 
     fn view<'node>(
         &'node self,
         config: &'node Config,
         _clock: Clock,
-        input: FilesystemRowInput<'node>,
+        input: PlacedReading<'node, FilesystemReadings>,
     ) -> Element<'node, NodeStateMessage> {
+        fn icon_view<'node>(config: &Config) -> Element<'node, NodeStateMessage> {
+            IconGlyph::from(Phosphor::FolderSimple(Weight::Regular))
+                .view(config.theme.font.icon_size_px, text_color)
+        }
+
         match input.place {
             NodePlace::MenuRow(layout) | NodePlace::MenuHeader(layout) => MenuRow::new(
                 MenuRowContent::new(self.name().to_string())
-                    .icon(move |_engagement| self.icon_view(config))
-                    .value(self.value_view(config, input.readings))
+                    .icon(move |_engagement| icon_view(config))
+                    .value(self.value_view(config, input.reading))
                     .toggles(self.state.toggles(config)),
             )
             .view(layout, menu_metrics(config)),
-            NodePlace::PanelItem => PanelItem::new(self.icon_view(config))
-                .value(self.value_view(config, input.readings))
+            NodePlace::PanelItem => PanelItem::new(icon_view(config))
+                .value(self.value_view(config, input.reading))
                 .view(&self.state, config),
-            NodePlace::Handle(_) => self.value_view(config, input.readings),
+            NodePlace::Handle(_) => self.value_view(config, input.reading),
         }
     }
 
@@ -211,6 +188,39 @@ impl PanelNode for SubvolumeSpace {
         _clock: Clock,
     ) -> NodeAction<NodeStateMessage> {
         self.state.update(message)
+    }
+}
+
+impl HoverCarded for SubvolumeSpace {
+    type CardInput<'input> = PlacedReading<'input, FilesystemReadings>;
+
+    fn name(&self) -> NodeName {
+        subvolume_row_name(&self.path)
+    }
+
+    fn card<'node>(
+        &'node self,
+        config: &'node Config,
+        _clock: Clock,
+        input: Self::CardInput<'node>,
+    ) -> NodeCard {
+        let readings = input.reading;
+        let sections = 'sections: {
+            let Some(usage) = readings.usage.get() else {
+                break 'sections Vec::new();
+            };
+            let Some(subvolume) = self.subvolume(readings) else {
+                break 'sections Vec::new();
+            };
+            readings.subvolume_usage.hover_card_with(
+                SubvolumeUsageIndicator {
+                    subvolume,
+                    pool_total: usage.total,
+                }
+                .hover_card(),
+            )
+        };
+        NodeCard::described(sections, &self.gestures(config, input))
     }
 }
 
@@ -218,62 +228,46 @@ pub struct SubvolumeUsageFailure {
     pub state: IndicatorState,
 }
 
-impl SubvolumeUsageFailure {
-    pub fn name(&self) -> NodeName {
-        NodeName::fixed(BcachefsSubvolumeUsage::NAME)
-    }
-
-    pub fn presence(&self, readings: &FilesystemReadings) -> Presence {
-        match readings.subvolume_usage.failure() {
-            Some(_) => Presence::Listed,
-            None => Presence::Unlisted,
-        }
-    }
-
-    pub fn sections(&self, readings: &FilesystemReadings) -> Vec<Section> {
-        readings
-            .subvolume_usage
-            .sections_described_by(subvolume_usage_hover_card)
-    }
-
-    fn icon_view<'node>(&self, config: &Config) -> Element<'node, NodeStateMessage> {
-        IconGlyph::from(SUBVOLUME_USAGE_GLYPH).view(config.theme.font.icon_size_px, text_color)
-    }
-
-    fn value_view<'node>(
-        &self,
-        config: &'node Config,
-        readings: &'node FilesystemReadings,
-    ) -> Element<'node, NodeStateMessage> {
-        match readings.subvolume_usage.failure() {
-            Some(failure) => NodeValue::from(failure).view(config, |_usage| Space::new().into()),
-            None => Space::new().into(),
-        }
-    }
-}
+impl SubvolumeUsageFailure {}
 
 impl PanelNode for SubvolumeUsageFailure {
     type Message = NodeStateMessage;
-    type Input<'input> = FilesystemRowInput<'input>;
+    type Input<'input> = PlacedReading<'input, FilesystemReadings>;
 
     fn view<'node>(
         &'node self,
         config: &'node Config,
         _clock: Clock,
-        input: FilesystemRowInput<'node>,
+        input: PlacedReading<'node, FilesystemReadings>,
     ) -> Element<'node, NodeStateMessage> {
+        fn value_view<'node>(
+            config: &'node Config,
+            readings: &'node FilesystemReadings,
+        ) -> Element<'node, NodeStateMessage> {
+            match readings.subvolume_usage.failure() {
+                Some(failure) => {
+                    NodeValue::from(failure).view(config, |_usage| Space::new().into())
+                }
+                None => Space::new().into(),
+            }
+        }
+
+        fn icon_view<'node>(config: &Config) -> Element<'node, NodeStateMessage> {
+            IconGlyph::from(SUBVOLUME_USAGE_GLYPH).view(config.theme.font.icon_size_px, text_color)
+        }
+
         match input.place {
             NodePlace::MenuRow(layout) | NodePlace::MenuHeader(layout) => MenuRow::new(
                 MenuRowContent::new(self.name().to_string())
-                    .icon(move |_engagement| self.icon_view(config))
-                    .value(self.value_view(config, input.readings))
+                    .icon(move |_engagement| icon_view(config))
+                    .value(value_view(config, input.reading))
                     .toggles(self.state.toggles(config)),
             )
             .view(layout, menu_metrics(config)),
-            NodePlace::PanelItem => PanelItem::new(self.icon_view(config))
-                .value(self.value_view(config, input.readings))
+            NodePlace::PanelItem => PanelItem::new(icon_view(config))
+                .value(value_view(config, input.reading))
                 .view(&self.state, config),
-            NodePlace::Handle(_) => self.value_view(config, input.readings),
+            NodePlace::Handle(_) => value_view(config, input.reading),
         }
     }
 
@@ -284,5 +278,28 @@ impl PanelNode for SubvolumeUsageFailure {
         _clock: Clock,
     ) -> NodeAction<NodeStateMessage> {
         self.state.update(message)
+    }
+}
+
+impl HoverCarded for SubvolumeUsageFailure {
+    type CardInput<'input> = PlacedReading<'input, FilesystemReadings>;
+
+    fn name(&self) -> NodeName {
+        NodeName::fixed(BcachefsSubvolumeUsage::NAME)
+    }
+
+    fn card<'node>(
+        &'node self,
+        config: &'node Config,
+        _clock: Clock,
+        input: Self::CardInput<'node>,
+    ) -> NodeCard {
+        let readings = input.reading;
+        let sections = {
+            readings
+                .subvolume_usage
+                .sections_described_by(subvolume_usage_hover_card)
+        };
+        NodeCard::described(sections, &self.gestures(config, input))
     }
 }

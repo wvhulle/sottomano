@@ -26,13 +26,13 @@ use sottomano_system_readings::{
 };
 use sottomano_toml_config::Config;
 
-use super::{WAYDROID_CONTAINER_UNIT, WaydroidReadings, WaydroidRowInput};
+use super::{WAYDROID_CONTAINER_UNIT, WaydroidReadings};
 use crate::{
     bottom_end_zone::virtualization_menu::row_power::{power_switched, unit_switch_gestures},
     group_indicators::{
         node_tree::{
-            IndicatorState, Liveness, NodeAction, NodeGestures, NodePlace, NodeStateMessage,
-            NodeValue, PanelItem, PanelNode,
+            HoverCarded, IndicatorState, Liveness, NodeAction, NodeCard, NodeGestures, NodePlace,
+            NodeStateMessage, NodeValue, PanelItem, PanelNode, PlacedReading,
         },
         process_usage_cells::approximate_memory_text,
         toggle_control::SwitchPresses,
@@ -75,31 +75,6 @@ impl From<NodeStateMessage> for WaydroidContainerMessage {
 }
 
 impl WaydroidContainerRow {
-    pub fn name(&self) -> NodeName {
-        NodeName::fixed(CONTAINER_ROW_NAME)
-    }
-
-    pub fn sections(&self, readings: &WaydroidReadings) -> Vec<Section> {
-        let Some(state) = readings.shown_state() else {
-            return Vec::new();
-        };
-        let mut detail_entries = vec![
-            LabeledValue::new("State", state.container_run_state().label()),
-            LabeledValue::new("Unit", WAYDROID_CONTAINER_UNIT),
-        ];
-        if let Some(WaydroidReadout {
-            memory_in_use: ContainerMemoryUse::Measured(memory_in_use),
-            ..
-        }) = readings.detail.get()
-        {
-            detail_entries.push(LabeledValue::new(
-                "Memory use",
-                approximate_memory_text(*memory_in_use),
-            ));
-        }
-        vec![Section::new("Status", dictionary_table(detail_entries))]
-    }
-
     fn look(readings: &WaydroidReadings) -> StatusLook {
         match readings.shown_state() {
             Some(state) => state.container_run_state().into(),
@@ -110,24 +85,12 @@ impl WaydroidContainerRow {
         }
     }
 
-    pub fn icon_view<'node>(
-        &self,
-        config: &Config,
-        readings: &WaydroidReadings,
-    ) -> Element<'node, WaydroidContainerMessage> {
-        status_glyph(
-            container_glyph(),
-            Self::look(readings),
-            config.theme.font.icon_size_px,
-        )
-    }
-
     pub fn value_view<'node>(
         &'node self,
         config: &'node Config,
-        input: WaydroidRowInput<'node>,
+        input: PlacedReading<'node, WaydroidReadings>,
     ) -> Element<'node, WaydroidContainerMessage> {
-        let readings = input.readings;
+        let readings = input.reading;
         let label = NodeValue::from(&readings.listing).view(config, |listing| {
             let text = match readings.detail.get() {
                 Some(WaydroidReadout {
@@ -147,14 +110,25 @@ impl WaydroidContainerRow {
 
 impl PanelNode for WaydroidContainerRow {
     type Message = WaydroidContainerMessage;
-    type Input<'input> = WaydroidRowInput<'input>;
+    type Input<'input> = PlacedReading<'input, WaydroidReadings>;
 
     fn view<'node>(
         &'node self,
         config: &'node Config,
         _clock: Clock,
-        input: WaydroidRowInput<'node>,
+        input: PlacedReading<'node, WaydroidReadings>,
     ) -> Element<'node, WaydroidContainerMessage> {
+        fn icon_view<'node>(
+            config: &Config,
+            readings: &WaydroidReadings,
+        ) -> Element<'node, WaydroidContainerMessage> {
+            status_glyph(
+                container_glyph(),
+                WaydroidContainerRow::look(readings),
+                config.theme.font.icon_size_px,
+            )
+        }
+
         match input.place {
             NodePlace::MenuRow(layout) | NodePlace::MenuHeader(layout) => self
                 .gestures(config, input)
@@ -162,14 +136,14 @@ impl PanelNode for WaydroidContainerRow {
                     MenuRowContent::new(self.name().to_string())
                         .icon(glyph_looks(
                             container_glyph(),
-                            Self::look(input.readings),
+                            Self::look(input.reading),
                             config.theme.font.icon_size_px,
                         ))
                         .value(self.value_view(config, input))
                         .toggles(self.state.toggles(config)),
                 ))
                 .view(layout, menu_metrics(config)),
-            NodePlace::PanelItem => PanelItem::new(self.icon_view(config, input.readings))
+            NodePlace::PanelItem => PanelItem::new(icon_view(config, input.reading))
                 .value(self.value_view(config, input))
                 .pressed_by(self.gestures(config, input))
                 .view(&self.state, config),
@@ -180,7 +154,7 @@ impl PanelNode for WaydroidContainerRow {
     fn gestures<'node>(
         &'node self,
         _config: &'node Config,
-        _input: WaydroidRowInput<'node>,
+        _input: PlacedReading<'node, WaydroidReadings>,
     ) -> NodeGestures<'node, WaydroidContainerMessage> {
         unit_switch_gestures(&self.container_switch, WaydroidContainerMessage::Pressed)
     }
@@ -217,5 +191,43 @@ impl PanelNode for WaydroidContainerRow {
                 .subscription()
                 .map(WaydroidContainerMessage::Switch),
         }
+    }
+}
+
+impl HoverCarded for WaydroidContainerRow {
+    type CardInput<'input> = PlacedReading<'input, WaydroidReadings>;
+
+    fn name(&self) -> NodeName {
+        NodeName::fixed(CONTAINER_ROW_NAME)
+    }
+
+    fn card<'node>(
+        &'node self,
+        config: &'node Config,
+        _clock: Clock,
+        input: Self::CardInput<'node>,
+    ) -> NodeCard {
+        let readings = input.reading;
+        let sections = 'sections: {
+            let Some(state) = readings.shown_state() else {
+                break 'sections Vec::new();
+            };
+            let mut detail_entries = vec![
+                LabeledValue::new("State", state.container_run_state().label()),
+                LabeledValue::new("Unit", WAYDROID_CONTAINER_UNIT),
+            ];
+            if let Some(WaydroidReadout {
+                memory_in_use: ContainerMemoryUse::Measured(memory_in_use),
+                ..
+            }) = readings.detail.get()
+            {
+                detail_entries.push(LabeledValue::new(
+                    "Memory use",
+                    approximate_memory_text(*memory_in_use),
+                ));
+            }
+            vec![Section::new("Status", dictionary_table(detail_entries))]
+        };
+        NodeCard::described(sections, &self.gestures(config, input))
     }
 }

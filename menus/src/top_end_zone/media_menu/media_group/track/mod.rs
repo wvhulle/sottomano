@@ -1,3 +1,4 @@
+use crate::group_indicators::node_tree::PlacedReading;
 pub(super) mod track_hover_card;
 
 use std::borrow::Cow;
@@ -38,7 +39,7 @@ use sottomano_system_readings::{
 use sottomano_toml_config::{Config, severity::Severity};
 
 use self::track_hover_card::track_hover_card;
-use super::player_group::{PlayerMessage, PlayerReadings, PlayerRowInput, SessionCoverArt};
+use super::player_group::{PlayerMessage, PlayerReadings, SessionCoverArt};
 use crate::group_indicators::{
     node_tree::{
         GestureResponse, IndicatorState, NodeAction, NodeGesture, NodeGestures, NodePlace,
@@ -139,75 +140,75 @@ impl PlayingTrack {
         };
         track_hover_card(&readings.media, media, desktop_entries, clock)
     }
-
-    fn icon_view<'node>(
-        &self,
-        config: &Config,
-        readings: &PlayerReadings,
-    ) -> Element<'node, PlayingTrackMessage> {
-        let size = config.theme.font.icon_size_px;
-        let look = match readings.media.get() {
-            Some(media) => playback_state(media),
-            None => StatusLook::default(),
-        };
-        match &readings.cover_art {
-            SessionCoverArt::Loaded(art) => art.handle.view(size, look.activity.image_opacity()),
-            SessionCoverArt::NotLoaded => status_glyph(
-                IconGlyph::from(Phosphor::VinylRecord(Weight::Regular)),
-                look,
-                size,
-            ),
-        }
-    }
-
-    fn value_view<'node>(
-        &self,
-        config: &'node Config,
-        readings: &'node PlayerReadings,
-    ) -> Element<'node, PlayingTrackMessage> {
-        NodeValue::from(&readings.media).view(config, |media| {
-            rich_text(label_spans(config, media))
-                .style(StatusLook::default().text_style())
-                .size(config.theme.font.text_size_px)
-                .into()
-        })
-    }
 }
 
 impl PanelNode for PlayingTrack {
     type Message = PlayingTrackMessage;
-    type Input<'input> = PlayerRowInput<'input>;
+    type Input<'input> = PlacedReading<'input, PlayerReadings>;
 
     fn view<'node>(
         &'node self,
         config: &'node Config,
         _clock: Clock,
-        input: PlayerRowInput<'node>,
+        input: PlacedReading<'node, PlayerReadings>,
     ) -> Element<'node, PlayingTrackMessage> {
+        fn value_view<'node>(
+            config: &'node Config,
+            readings: &'node PlayerReadings,
+        ) -> Element<'node, PlayingTrackMessage> {
+            NodeValue::from(&readings.media).view(config, |media| {
+                rich_text(label_spans(config, media))
+                    .style(StatusLook::default().text_style())
+                    .size(config.theme.font.text_size_px)
+                    .into()
+            })
+        }
+
+        fn icon_view<'node>(
+            config: &Config,
+            readings: &PlayerReadings,
+        ) -> Element<'node, PlayingTrackMessage> {
+            let size = config.theme.font.icon_size_px;
+            let look = match readings.media.get() {
+                Some(media) => playback_state(media),
+                None => StatusLook::default(),
+            };
+            match &readings.cover_art {
+                SessionCoverArt::Loaded(art) => {
+                    art.handle.view(size, look.activity.image_opacity())
+                }
+                SessionCoverArt::NotLoaded => status_glyph(
+                    IconGlyph::from(Phosphor::VinylRecord(Weight::Regular)),
+                    look,
+                    size,
+                ),
+            }
+        }
+
         match input.place {
             NodePlace::MenuRow(layout) | NodePlace::MenuHeader(layout) => self
                 .gestures(config, input)
                 .menu_row(MenuRow::new(
                     MenuRowContent::new(self.name().to_string())
-                        .icon(move |_engagement| self.icon_view(config, input.readings))
-                        .value(self.value_view(config, input.readings))
+                        .icon(move |_engagement| icon_view(config, input.reading))
+                        .value(value_view(config, input.reading))
                         .toggles(self.state.toggles(config)),
                 ))
                 .view(layout, menu_metrics(config)),
-            NodePlace::PanelItem => PanelItem::new(self.icon_view(config, input.readings))
-                .value(self.value_view(config, input.readings))
+            NodePlace::PanelItem => PanelItem::new(icon_view(config, input.reading))
+                .value(value_view(config, input.reading))
                 .pressed_by(self.gestures(config, input))
                 .view(&self.state, config),
-            NodePlace::Handle(_) => self.value_view(config, input.readings),
+            NodePlace::Handle(_) => value_view(config, input.reading),
         }
     }
 
     fn gestures<'node>(
         &'node self,
         _config: &'node Config,
-        input: PlayerRowInput<'node>,
+        input: PlacedReading<'node, PlayerReadings>,
     ) -> NodeGestures<'node, PlayingTrackMessage> {
-        let Some(media) = input.readings.media.get() else {
+        let Some(media) = input.reading.media.get() else {
             return NodeGestures::default();
         };
         if media.owner == OwnerProcess::Unidentified

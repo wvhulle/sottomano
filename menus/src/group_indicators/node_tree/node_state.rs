@@ -68,7 +68,6 @@ pub struct GroupSetting {
     pub watch: WatchSetting,
     pub opening: NodeOpening,
     pub open_row: OpenRow,
-    pub carded_row: OpenRow,
     pub panel_expansion: ExpansionState,
     pub addressed: AddressedChange,
 }
@@ -90,7 +89,6 @@ impl Default for GroupSetting {
             watch: WatchSetting::Unset,
             opening: NodeOpening::Closed,
             open_row: OpenRow::Closed,
-            carded_row: OpenRow::Closed,
             panel_expansion: ExpansionState::Collapsed,
             addressed: AddressedChange::Nothing,
         }
@@ -104,7 +102,6 @@ pub enum NodeStateMessage {
     Inherit(GroupSetting),
     Opening(NodeOpening),
     Focus(MenuFocus),
-    CardShown(MenuFocus),
     CollapsePanelGroups,
     Buses(DesktopBusLink),
     Addressed(NodeTarget, NodeStateChange),
@@ -138,7 +135,6 @@ pub struct IndicatorState {
     pub watch: WatchSetting,
     pub inherited: GroupSetting,
     pub opening: NodeOpening,
-    pub card: NodeOpening,
     pub pinning: IndicatorPinning,
     pub default_watch: AlertWatch,
     pub alerting: AlertDeclaration,
@@ -152,7 +148,6 @@ impl From<IndicatorKey> for IndicatorState {
             watch: WatchSetting::Unset,
             inherited: GroupSetting::default(),
             opening: NodeOpening::Closed,
-            card: NodeOpening::Closed,
             pinning: IndicatorPinning::Pinnable,
             default_watch: AlertWatch::Unwatched,
             alerting: AlertDeclaration::Undeclared,
@@ -174,7 +169,6 @@ pub struct GroupState {
     pub watch: WatchSetting,
     pub expansion: ExpansionState,
     pub open_row: OpenRow,
-    pub carded: MenuFocus,
     pub panel_expansion: ExpansionState,
     pub addressed: AddressedChange,
     pub alerting: AlertDeclaration,
@@ -188,7 +182,6 @@ impl From<IndicatorGroupIdentity> for GroupState {
             watch: WatchSetting::Unset,
             expansion: ExpansionState::default(),
             open_row: OpenRow::Closed,
-            carded: MenuFocus::Closed,
             panel_expansion: ExpansionState::Collapsed,
             addressed: AddressedChange::Nothing,
             alerting: AlertDeclaration::Undeclared,
@@ -297,10 +290,6 @@ impl IndicatorState {
                     OpenRow::Open(key) if *key == self.key => NodeOpening::Opened,
                     OpenRow::Open(_) | OpenRow::Closed => NodeOpening::Closed,
                 };
-                self.card = match &setting.carded_row {
-                    OpenRow::Open(key) if *key == self.key => NodeOpening::Opened,
-                    OpenRow::Open(_) | OpenRow::Closed => NodeOpening::Closed,
-                };
                 let addressed_change = match &setting.addressed {
                     AddressedChange::Row { key, change } if *key == self.key => {
                         self.updated(NodeStateMessage::Change(*change))
@@ -330,15 +319,6 @@ impl IndicatorState {
             | NodeStateMessage::Addressed(..)
             | NodeStateMessage::Hovered(_)
             | NodeStateMessage::Inspected(_) => Task::none(),
-            NodeStateMessage::CardShown(carded) => {
-                self.card = match carded {
-                    MenuFocus::Row(key) if key == self.key => NodeOpening::Opened,
-                    MenuFocus::Row(_) | MenuFocus::Group(_) | MenuFocus::Closed => {
-                        NodeOpening::Closed
-                    }
-                };
-                Task::none()
-            }
             NodeStateMessage::Focus(focus) => {
                 self.opening = match focus {
                     MenuFocus::Row(key) if key == self.key => NodeOpening::Opened,
@@ -389,9 +369,6 @@ impl IndicatorState {
 
     #[must_use]
     pub fn liveness(&self) -> Liveness {
-        if self.card == NodeOpening::Opened {
-            return Liveness::Open;
-        }
         match (
             self.opening,
             self.inherited.opening,
@@ -581,18 +558,6 @@ impl GroupState {
                 };
                 Task::none()
             }
-            NodeStateMessage::CardShown(carded) => {
-                self.carded = match carded {
-                    MenuFocus::Group(identity) if identity == self.identity => {
-                        MenuFocus::Group(identity)
-                    }
-                    MenuFocus::Row(key) if key.group == self.identity => MenuFocus::Row(key),
-                    MenuFocus::Group(_) | MenuFocus::Row(_) | MenuFocus::Closed => {
-                        MenuFocus::Closed
-                    }
-                };
-                Task::none()
-            }
             NodeStateMessage::Inherit(_) => Task::none(),
         }
     }
@@ -607,9 +572,6 @@ impl GroupState {
 
     #[must_use]
     pub fn liveness(&self) -> Liveness {
-        if matches!(self.carded, MenuFocus::Group(_)) {
-            return Liveness::Open;
-        }
         match (self.opening(), self.pin) {
             (NodeOpening::Opened, _) => Liveness::Open,
             (NodeOpening::Closed, PinState::Pinned) => Liveness::Pinned,
@@ -624,10 +586,6 @@ impl GroupState {
             watch: self.watch,
             opening: self.opening(),
             open_row: self.open_row.clone(),
-            carded_row: match &self.carded {
-                MenuFocus::Row(key) => OpenRow::Open(key.clone()),
-                MenuFocus::Group(_) | MenuFocus::Closed => OpenRow::Closed,
-            },
             panel_expansion: self.panel_expansion,
             addressed: self.addressed.clone(),
         }

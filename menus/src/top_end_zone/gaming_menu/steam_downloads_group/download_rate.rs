@@ -23,7 +23,7 @@ use sottomano_toml_config::{Config, severity::Severity};
 
 use super::{DownloadRowMessage, opens_downloads};
 use crate::group_indicators::node_tree::{
-    IndicatorState, NodeAction, NodeGestures, NodePlace, PanelItem, PanelNode,
+    IndicatorState, NodeAction, NodeGestures, NodePlace, PanelItem, PanelNode, PlacedReading,
 };
 
 pub(super) const DOWNLOAD_RATE_NAME: &str = "Download rate";
@@ -34,12 +34,6 @@ const DOWNLOADING_LOOK: StatusLook = StatusLook {
     severity: Severity::Good,
 };
 
-#[derive(Clone, Copy)]
-pub struct DownloadRateInput<'input> {
-    pub activity: &'input SteamContentActivity,
-    pub place: NodePlace,
-}
-
 pub struct DownloadRateRow {
     pub state: IndicatorState,
 }
@@ -49,20 +43,7 @@ impl DownloadRateRow {
         NodeName::fixed(DOWNLOAD_RATE_NAME)
     }
 
-    pub fn icon_view<'node>(
-        &self,
-        config: &Config,
-        look: StatusLook,
-    ) -> Element<'node, DownloadRowMessage> {
-        status_glyph(
-            IconGlyph::from(Phosphor::DownloadSimple(Weight::Regular)),
-            look,
-            config.theme.font.icon_size_px,
-        )
-    }
-
     pub fn value_view<'node>(
-        &self,
         config: &Config,
         activity: &SteamContentActivity,
     ) -> Element<'node, DownloadRowMessage> {
@@ -77,38 +58,49 @@ impl DownloadRateRow {
 
 impl PanelNode for DownloadRateRow {
     type Message = DownloadRowMessage;
-    type Input<'input> = DownloadRateInput<'input>;
+    type Input<'input> = PlacedReading<'input, SteamContentActivity>;
 
     fn view<'node>(
         &'node self,
         config: &'node Config,
         _clock: Clock,
-        input: DownloadRateInput<'node>,
+        input: PlacedReading<'node, SteamContentActivity>,
     ) -> Element<'node, DownloadRowMessage> {
+        fn icon_view<'node>(
+            config: &Config,
+            look: StatusLook,
+        ) -> Element<'node, DownloadRowMessage> {
+            status_glyph(
+                IconGlyph::from(Phosphor::DownloadSimple(Weight::Regular)),
+                look,
+                config.theme.font.icon_size_px,
+            )
+        }
+
         match input.place {
             NodePlace::MenuRow(layout) | NodePlace::MenuHeader(layout) => self
                 .gestures(config, input)
                 .menu_row(MenuRow::new(
                     MenuRowContent::new(self.name().to_string())
                         .icon(move |engagement| {
-                            self.icon_view(config, DOWNLOADING_LOOK.engaged_as(engagement))
+                            icon_view(config, DOWNLOADING_LOOK.engaged_as(engagement))
                         })
-                        .value(self.value_view(config, input.activity))
+                        .value(Self::value_view(config, input.reading))
                         .toggles(self.state.toggles(config)),
                 ))
                 .view(layout, menu_metrics(config)),
-            NodePlace::PanelItem => PanelItem::new(self.icon_view(config, DOWNLOADING_LOOK))
-                .value(self.value_view(config, input.activity))
+            NodePlace::PanelItem => PanelItem::new(icon_view(config, DOWNLOADING_LOOK))
+                .value(Self::value_view(config, input.reading))
                 .pressed_by(self.gestures(config, input))
                 .view(&self.state, config),
-            NodePlace::Handle(_) => self.value_view(config, input.activity),
+            NodePlace::Handle(_) => Self::value_view(config, input.reading),
         }
     }
 
     fn gestures<'node>(
         &'node self,
         _config: &'node Config,
-        _input: DownloadRateInput<'node>,
+        _input: PlacedReading<'node, SteamContentActivity>,
     ) -> NodeGestures<'node, DownloadRowMessage> {
         opens_downloads()
     }
@@ -140,11 +132,6 @@ impl HiddenEntriesRow {
     pub fn name(&self) -> NodeName {
         NodeName::fixed(HIDDEN_ENTRIES_NAME)
     }
-
-    pub fn icon_view<'node>(&self, config: &Config) -> Element<'node, DownloadRowMessage> {
-        IconGlyph::from(Phosphor::DotsThree(Weight::Regular))
-            .view(config.theme.font.icon_size_px, text_color)
-    }
 }
 
 impl PanelNode for HiddenEntriesRow {
@@ -157,16 +144,21 @@ impl PanelNode for HiddenEntriesRow {
         _clock: Clock,
         input: HiddenEntriesInput,
     ) -> Element<'node, DownloadRowMessage> {
+        fn icon_view<'node>(config: &Config) -> Element<'node, DownloadRowMessage> {
+            IconGlyph::from(Phosphor::DotsThree(Weight::Regular))
+                .view(config.theme.font.icon_size_px, text_color)
+        }
+
         match input.place {
             NodePlace::MenuRow(layout) | NodePlace::MenuHeader(layout) => self
                 .gestures(config, input)
                 .menu_row(MenuRow::new(
                     MenuRowContent::new(format!("{} more", input.hidden_count))
-                        .icon(move |_engagement| self.icon_view(config))
+                        .icon(move |_engagement| icon_view(config))
                         .toggles(self.state.toggles(config)),
                 ))
                 .view(layout, menu_metrics(config)),
-            NodePlace::PanelItem | NodePlace::Handle(_) => self.icon_view(config),
+            NodePlace::PanelItem | NodePlace::Handle(_) => icon_view(config),
         }
     }
 

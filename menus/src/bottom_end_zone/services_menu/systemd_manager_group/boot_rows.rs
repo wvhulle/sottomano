@@ -8,7 +8,6 @@ use iced::{
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
     glyph_icons::phosphor::{Phosphor, Weight},
-    hover_cards::hover_card_body::Section,
     indicator_group_identity::NodeName,
     localized_text::{localized_durations::duration_text, localized_quantities::Quantity},
     shell_theme::{
@@ -22,18 +21,15 @@ use sottomano_system_readings::{
 };
 use sottomano_toml_config::{Config, severity::Severity};
 
-use super::{
-    BootInput,
-    boot_timeline::{StartupUnitsTimeline, boot_timeline_hover_card},
-};
+use super::boot_timeline::{StartupUnitsTimeline, boot_timeline_hover_card};
 use crate::{
     bottom_end_zone::services_menu::snapshot_presence,
     group_indicators::{
         indicator_alert::NodeAlert,
         indicator_drawing::{ReadoutBadge, badged},
         node_tree::{
-            IndicatorState, NodeAction, NodePlace, NodeStateMessage, NodeValue, PanelItem,
-            PanelNode, Presence,
+            HoverCarded, IndicatorState, NodeAction, NodeCard, NodePlace, NodeStateMessage,
+            NodeValue, PanelItem, PanelNode, PlacedReading, Presence,
         },
         subscribed_snapshot::SubscribedSnapshot,
     },
@@ -63,69 +59,57 @@ pub struct BootDuration {
 }
 
 impl BootDuration {
-    pub fn name(&self) -> NodeName {
-        NodeName::fixed(BootTimeline::NAME)
-    }
-
     pub fn presence(&self, boot: &SubscribedSnapshot<BootTimeline>) -> Presence {
         snapshot_presence(boot, |_timeline| Presence::Listed)
-    }
-
-    pub fn sections(&self, boot: &SubscribedSnapshot<BootTimeline>) -> Vec<Section> {
-        boot.sections_described_by(boot_timeline_hover_card)
-    }
-
-    fn icon_view<'node>(
-        &self,
-        config: &Config,
-        look: StatusLook,
-    ) -> Element<'node, NodeStateMessage> {
-        status_glyph(
-            BOOT_TIMELINE_GLYPH.into(),
-            look,
-            config.theme.font.icon_size_px,
-        )
-    }
-
-    fn value_view<'node>(
-        &self,
-        config: &'node Config,
-        boot: &'node SubscribedSnapshot<BootTimeline>,
-        look: StatusLook,
-    ) -> Element<'node, NodeStateMessage> {
-        let locale = config.calendar.locale;
-        NodeValue::from(boot).view(config, |timeline| {
-            panel_text(
-                &config.theme.font,
-                match &timeline.startup_comparison {
-                    PreviousBootComparison::Compared(comparison) => {
-                        Quantity::signed_share(comparison.os_startup.change).localized_text(locale)
-                    }
-                    PreviousBootComparison::NoPreviousBoot => duration_text(
-                        Duration::from_secs(timeline.phases.os_startup.total().as_secs()),
-                        locale,
-                    ),
-                },
-            )
-            .style(look.text_style())
-            .into()
-        })
     }
 }
 
 impl PanelNode for BootDuration {
     type Message = NodeStateMessage;
-    type Input<'input> = BootInput<'input>;
+    type Input<'input> = PlacedReading<'input, SubscribedSnapshot<BootTimeline>>;
 
     fn view<'node>(
         &'node self,
         config: &'node Config,
         _clock: Clock,
-        input: BootInput<'node>,
+        input: PlacedReading<'node, SubscribedSnapshot<BootTimeline>>,
     ) -> Element<'node, NodeStateMessage> {
+        fn value_view<'node>(
+            config: &'node Config,
+            boot: &'node SubscribedSnapshot<BootTimeline>,
+            look: StatusLook,
+        ) -> Element<'node, NodeStateMessage> {
+            let locale = config.calendar.locale;
+            NodeValue::from(boot).view(config, |timeline| {
+                panel_text(
+                    &config.theme.font,
+                    match &timeline.startup_comparison {
+                        PreviousBootComparison::Compared(comparison) => {
+                            Quantity::signed_share(comparison.os_startup.change)
+                                .localized_text(locale)
+                        }
+                        PreviousBootComparison::NoPreviousBoot => duration_text(
+                            Duration::from_secs(timeline.phases.os_startup.total().as_secs()),
+                            locale,
+                        ),
+                    },
+                )
+                .style(look.text_style())
+                .into()
+            })
+        }
+
+        fn icon_view<'node>(config: &Config, look: StatusLook) -> Element<'node, NodeStateMessage> {
+            status_glyph(
+                BOOT_TIMELINE_GLYPH.into(),
+                look,
+                config.theme.font.icon_size_px,
+            )
+        }
+
         let look = StatusLook {
             severity: input
-                .boot
+                .reading
                 .get()
                 .map_or(Severity::Normal, boot_duration_severity),
             ..StatusLook::default()
@@ -133,15 +117,15 @@ impl PanelNode for BootDuration {
         match input.place {
             NodePlace::MenuRow(layout) | NodePlace::MenuHeader(layout) => MenuRow::new(
                 MenuRowContent::new(self.name().to_string())
-                    .icon(move |_engagement| self.icon_view(config, look))
-                    .value(self.value_view(config, input.boot, look))
+                    .icon(move |_engagement| icon_view(config, look))
+                    .value(value_view(config, input.reading, look))
                     .toggles(self.state.toggles(config)),
             )
             .view(layout, menu_metrics(config)),
-            NodePlace::PanelItem => PanelItem::new(self.icon_view(config, look))
-                .value(self.value_view(config, input.boot, look))
+            NodePlace::PanelItem => PanelItem::new(icon_view(config, look))
+                .value(value_view(config, input.reading, look))
                 .view(&self.state, config),
-            NodePlace::Handle(_) => self.value_view(config, input.boot, look),
+            NodePlace::Handle(_) => value_view(config, input.reading, look),
         }
     }
 
@@ -155,27 +139,35 @@ impl PanelNode for BootDuration {
     }
 }
 
+impl HoverCarded for BootDuration {
+    type CardInput<'input> = PlacedReading<'input, SubscribedSnapshot<BootTimeline>>;
+
+    fn name(&self) -> NodeName {
+        NodeName::fixed(BootTimeline::NAME)
+    }
+
+    fn card<'node>(
+        &'node self,
+        config: &'node Config,
+        _clock: Clock,
+        input: Self::CardInput<'node>,
+    ) -> NodeCard {
+        let boot = input.reading;
+        let sections = { boot.sections_described_by(boot_timeline_hover_card) };
+        NodeCard::described(sections, &self.gestures(config, input))
+    }
+}
+
 pub struct StartupUnits {
     pub state: IndicatorState,
 }
 
 impl StartupUnits {
-    pub fn name(&self) -> NodeName {
-        NodeName::fixed(STARTUP_UNITS_NAME)
-    }
-
     pub fn presence(&self, boot: &SubscribedSnapshot<BootTimeline>) -> Presence {
         match NodeValue::from(boot).unlisted_while_missing() {
             NodeValue::Missing(cause) => cause.presence,
             NodeValue::Fresh(_) | NodeValue::Stale(_) | NodeValue::Valueless => Presence::Listed,
         }
-    }
-
-    pub fn sections(&self, boot: &SubscribedSnapshot<BootTimeline>) -> Vec<Section> {
-        let Some(timeline) = boot.get() else {
-            return Vec::new();
-        };
-        boot.hover_card_with(StartupUnitsTimeline { timeline }.hover_card())
     }
 
     fn badge(&self, boot: &SubscribedSnapshot<BootTimeline>) -> ReadoutBadge {
@@ -186,42 +178,37 @@ impl StartupUnits {
             count => ReadoutBadge::Counted(count),
         }
     }
-
-    fn icon_view<'node>(
-        &self,
-        config: &Config,
-        look: StatusLook,
-    ) -> Element<'node, NodeStateMessage> {
-        status_glyph(
-            Phosphor::Stack(Weight::Regular).into(),
-            look,
-            config.theme.font.icon_size_px,
-        )
-    }
-
-    fn value_view<'node>(
-        &self,
-        config: &'node Config,
-        boot: &'node SubscribedSnapshot<BootTimeline>,
-    ) -> Element<'node, NodeStateMessage> {
-        NodeValue::from(boot)
-            .unlisted_while_missing()
-            .view(config, |_timeline| Space::new().into())
-    }
 }
 
 impl PanelNode for StartupUnits {
     type Message = NodeStateMessage;
-    type Input<'input> = BootInput<'input>;
+    type Input<'input> = PlacedReading<'input, SubscribedSnapshot<BootTimeline>>;
 
     fn view<'node>(
         &'node self,
         config: &'node Config,
         _clock: Clock,
-        input: BootInput<'node>,
+        input: PlacedReading<'node, SubscribedSnapshot<BootTimeline>>,
     ) -> Element<'node, NodeStateMessage> {
+        fn value_view<'node>(
+            config: &'node Config,
+            boot: &'node SubscribedSnapshot<BootTimeline>,
+        ) -> Element<'node, NodeStateMessage> {
+            NodeValue::from(boot)
+                .unlisted_while_missing()
+                .view(config, |_timeline| Space::new().into())
+        }
+
+        fn icon_view<'node>(config: &Config, look: StatusLook) -> Element<'node, NodeStateMessage> {
+            status_glyph(
+                Phosphor::Stack(Weight::Regular).into(),
+                look,
+                config.theme.font.icon_size_px,
+            )
+        }
+
         let look = input
-            .boot
+            .reading
             .get()
             .map_or_else(StatusLook::default, |timeline| {
                 StartupUnitsTimeline { timeline }.state()
@@ -229,25 +216,22 @@ impl PanelNode for StartupUnits {
         match input.place {
             NodePlace::MenuRow(layout) | NodePlace::MenuHeader(layout) => MenuRow::new(
                 MenuRowContent::new(self.name().to_string())
-                    .icon(move |_engagement| self.icon_view(config, look))
-                    .value(self.value_view(config, input.boot))
+                    .icon(move |_engagement| icon_view(config, look))
+                    .value(value_view(config, input.reading))
                     .toggles(self.state.toggles(config)),
             )
             .view(layout, menu_metrics(config)),
             NodePlace::PanelItem => PanelItem::new(badged(
                 config,
-                row![
-                    self.icon_view(config, look),
-                    self.value_view(config, input.boot)
-                ]
-                .spacing(config.theme.spacing.item_gap)
-                .align_y(Alignment::Center)
-                .into(),
-                self.badge(input.boot),
+                row![icon_view(config, look), value_view(config, input.reading)]
+                    .spacing(config.theme.spacing.item_gap)
+                    .align_y(Alignment::Center)
+                    .into(),
+                self.badge(input.reading),
                 look,
             ))
             .view(&self.state, config),
-            NodePlace::Handle(_) => self.value_view(config, input.boot),
+            NodePlace::Handle(_) => value_view(config, input.reading),
         }
     }
 
@@ -258,5 +242,29 @@ impl PanelNode for StartupUnits {
         _clock: Clock,
     ) -> NodeAction<NodeStateMessage> {
         self.state.update(message)
+    }
+}
+
+impl HoverCarded for StartupUnits {
+    type CardInput<'input> = PlacedReading<'input, SubscribedSnapshot<BootTimeline>>;
+
+    fn name(&self) -> NodeName {
+        NodeName::fixed(STARTUP_UNITS_NAME)
+    }
+
+    fn card<'node>(
+        &'node self,
+        config: &'node Config,
+        _clock: Clock,
+        input: Self::CardInput<'node>,
+    ) -> NodeCard {
+        let boot = input.reading;
+        let sections = 'sections: {
+            let Some(timeline) = boot.get() else {
+                break 'sections Vec::new();
+            };
+            boot.hover_card_with(StartupUnitsTimeline { timeline }.hover_card())
+        };
+        NodeCard::described(sections, &self.gestures(config, input))
     }
 }

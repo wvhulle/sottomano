@@ -27,7 +27,7 @@ use crate::{
     group_indicators::{
         node_tree::{
             GroupState, IndicatorState, NodeAction, NodeCard, NodeOpening, NodePlace,
-            NodeStateMessage, PanelNode,
+            NodeStateMessage, PanelNode, PlacedReading,
         },
         toggle_control::{SwitchPosition, SwitchPresses},
     },
@@ -67,12 +67,6 @@ impl From<NodeStateMessage> for SidebarSettingsMessage {
     fn from(message: NodeStateMessage) -> Self {
         SidebarSettingsMessage::State(message)
     }
-}
-
-#[derive(Clone, Copy)]
-pub struct SidebarSettingsInput<'input> {
-    pub workspace_switcher: &'input WorkspaceSwitcher,
-    pub place: NodePlace,
 }
 
 pub struct SidebarSettingsGroup {
@@ -174,6 +168,7 @@ impl SidebarSettingsGroup {
         row: &NodeName,
         config: &Config,
         workspace_switcher: &WorkspaceSwitcher,
+        _clock: Clock,
     ) -> NodeCard {
         match self.layer.card(row, config) {
             Some(card) => card,
@@ -271,13 +266,13 @@ impl SidebarSettingsGroup {
 
 impl PanelNode for SidebarSettingsGroup {
     type Message = SidebarSettingsMessage;
-    type Input<'input> = SidebarSettingsInput<'input>;
+    type Input<'input> = PlacedReading<'input, WorkspaceSwitcher>;
 
     fn view<'node>(
         &'node self,
         config: &'node Config,
         clock: Clock,
-        input: SidebarSettingsInput<'node>,
+        input: PlacedReading<'node, WorkspaceSwitcher>,
     ) -> Element<'node, SidebarSettingsMessage> {
         match input.place {
             NodePlace::MenuHeader(layout) | NodePlace::MenuRow(layout) => settings_group_header(
@@ -291,7 +286,7 @@ impl PanelNode for SidebarSettingsGroup {
                 config,
                 Phosphor::Sidebar(Weight::Regular).into(),
                 &self.state,
-                self.pinned_rows_view(config, clock, input.workspace_switcher),
+                self.pinned_rows_view(config, clock, input.reading),
             ),
             NodePlace::Handle(_) => IconGlyph::from(Phosphor::Sidebar(Weight::Regular))
                 .view(config.theme.font.icon_size_px, text_color),

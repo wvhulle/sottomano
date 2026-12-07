@@ -31,8 +31,8 @@ use crate::{
     bottom_end_zone::services_menu::row_shown,
     group_indicators::{
         node_tree::{
-            AlertDeclaration, GroupState, IndicatorState, NodeAction, NodeCard, NodePlace,
-            NodeStateMessage, PanelItem, PanelNode, PinState,
+            AlertDeclaration, GroupState, HoverCarded, IndicatorState, NodeAction, NodeCard,
+            NodePlace, NodeStateMessage, PanelItem, PanelNode, PinState,
         },
         subscribed_snapshot::SubscribedSnapshot,
     },
@@ -107,11 +107,6 @@ impl JournalScopeGroup {
     #[must_use]
     pub fn family(&self) -> IndicatorGroupFamily {
         self.state.identity.family
-    }
-
-    #[must_use]
-    pub fn name(&self) -> NodeName {
-        NodeName::fixed(self.family().title())
     }
 
     fn icon_view<'node>(&self, config: &Config) -> Element<'node, JournalScopeMessage> {
@@ -207,35 +202,6 @@ impl JournalScopeGroup {
         .into_iter()
         .flatten()
         .collect()
-    }
-
-    #[must_use]
-    pub fn card(&self, row: &NodeName, config: &Config, clock: Clock) -> NodeCard {
-        match row {
-            name if *name == self.kernel_log.name() => NodeCard::described(
-                self.kernel_log.sections(clock.wall),
-                &self.kernel_log.gestures(config, NodePlace::PanelItem),
-            ),
-            name if *name == self.service_errors.name() => NodeCard::described(
-                self.service_errors.sections(clock.wall),
-                &self.service_errors.gestures(
-                    config,
-                    ServiceErrorsInput {
-                        now: clock.wall,
-                        place: NodePlace::PanelItem,
-                    },
-                ),
-            ),
-            name if *name == self.coredumps.name() => NodeCard::described(
-                self.coredumps.sections(clock.wall),
-                &self.coredumps.gestures(config, NodePlace::PanelItem),
-            ),
-            name if *name == self.oom_kills.name() => NodeCard::described(
-                self.oom_kills.sections(clock.wall),
-                &self.oom_kills.gestures(config, NodePlace::PanelItem),
-            ),
-            _ => NodeCard::default(),
-        }
     }
 
     fn to_rows(
@@ -361,5 +327,46 @@ impl PanelNode for JournalScopeGroup {
                 .subscription(config)
                 .map(JournalScopeMessage::OomKills),
         ])
+    }
+}
+
+impl HoverCarded for JournalScopeGroup {
+    type CardInput<'input> = &'input NodeName;
+
+    fn name(&self) -> NodeName {
+        NodeName::fixed(self.family().title())
+    }
+
+    fn card<'node>(
+        &'node self,
+        config: &'node Config,
+        clock: Clock,
+        row: &'node NodeName,
+    ) -> NodeCard {
+        match row {
+            name if *name == self.kernel_log.name() => NodeCard::described(
+                self.kernel_log.sections(clock.wall),
+                &self.kernel_log.gestures(config, NodePlace::PanelItem),
+            ),
+            name if *name == self.service_errors.name() => NodeCard::described(
+                self.service_errors.sections(clock.wall),
+                &self.service_errors.gestures(
+                    config,
+                    ServiceErrorsInput {
+                        now: clock.wall,
+                        place: NodePlace::PanelItem,
+                    },
+                ),
+            ),
+            name if *name == self.coredumps.name() => NodeCard::described(
+                self.coredumps.sections(clock.wall),
+                &self.coredumps.gestures(config, NodePlace::PanelItem),
+            ),
+            name if *name == self.oom_kills.name() => NodeCard::described(
+                self.oom_kills.sections(clock.wall),
+                &self.oom_kills.gestures(config, NodePlace::PanelItem),
+            ),
+            _ => NodeCard::default(),
+        }
     }
 }

@@ -7,18 +7,14 @@ use sottomano_surfaces::background_runtime::clock::Clock;
 use sottomano_toml_config::Config;
 
 use super::{
-    NetworkMenu, NetworkMenuInput,
-    bluetooth_adapters_group::{BluetoothAdaptersInput, BluetoothAdaptersMessage},
-    ethernet_ports_group::EthernetPortsMessage,
-    mobile_modems_group::MobileModemsMessage,
-    reachability_group::ReachabilityMessage,
-    tailnet_group::TailnetMessage,
-    vpn_tunnels_group::VpnTunnelsMessage,
-    wifi_adapters_group::WifiAdaptersMessage,
+    NetworkMenu, bluetooth_adapters_group::BluetoothAdaptersMessage,
+    ethernet_ports_group::EthernetPortsMessage, mobile_modems_group::MobileModemsMessage,
+    reachability_group::ReachabilityMessage, tailnet_group::TailnetMessage,
+    vpn_tunnels_group::VpnTunnelsMessage, wifi_adapters_group::WifiAdaptersMessage,
 };
 use crate::{
     group_indicators::node_tree::{
-        CascadeGroup, NodeAction, NodePlace, NodeStateMessage, PanelNode,
+        CascadeGroup, NodeAction, NodePlace, NodeStateMessage, PanelNode, PlacedReading,
     },
     top_end_zone::gaming_menu::gamepad_group::GamepadGroup,
 };
@@ -37,13 +33,13 @@ pub enum NetworkMenuMessage {
 
 impl PanelNode for NetworkMenu {
     type Message = NetworkMenuMessage;
-    type Input<'input> = NetworkMenuInput<'input>;
+    type Input<'input> = PlacedReading<'input, GamepadGroup>;
 
     fn view<'node>(
         &'node self,
         config: &'node Config,
         clock: Clock,
-        input: NetworkMenuInput<'node>,
+        input: PlacedReading<'node, GamepadGroup>,
     ) -> Element<'node, NetworkMenuMessage> {
         let group_place = match input.place {
             NodePlace::MenuRow(layout) => NodePlace::MenuHeader(layout),
@@ -63,8 +59,8 @@ impl PanelNode for NetworkMenu {
                 .view(
                     config,
                     clock,
-                    BluetoothAdaptersInput {
-                        gamepad: input.gamepad,
+                    PlacedReading {
+                        reading: input.reading,
                         place: input.place,
                     },
                 )

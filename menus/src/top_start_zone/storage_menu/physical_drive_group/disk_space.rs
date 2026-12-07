@@ -22,11 +22,12 @@ use sottomano_system_readings::{
 };
 use sottomano_toml_config::Config;
 
-use super::disk_drive_card::{DiskReadings, DiskRowInput};
+use super::disk_drive_card::DiskReadings;
 use crate::group_indicators::{
     gauge::{Gauge, percent_fill},
     node_tree::{
-        IndicatorState, NodeAction, NodePlace, NodeStateMessage, NodeValue, PanelItem, PanelNode,
+        HoverCarded, IndicatorState, NodeAction, NodeCard, NodePlace, NodeStateMessage, NodeValue,
+        PanelItem, PanelNode, PlacedReading,
     },
 };
 
@@ -57,21 +58,7 @@ pub struct DiskSpace {
 }
 
 impl DiskSpace {
-    pub fn name(&self) -> NodeName {
-        NodeName::fixed(DiskSpaceOccupancy::NAME)
-    }
-
-    pub fn sections(&self, readings: &DiskReadings) -> Vec<Section> {
-        readings.space.sections_described_by(disk_space_hover_card)
-    }
-
-    fn icon_view<'node>(&self, config: &Config) -> Element<'node, NodeStateMessage> {
-        IconGlyph::from(Phosphor::HardDrive(Weight::Regular))
-            .view(config.theme.font.icon_size_px, text_color)
-    }
-
     pub fn value_view<'node, Message: 'node>(
-        &self,
         config: &'node Config,
         readings: &'node DiskReadings,
     ) -> Element<'node, Message> {
@@ -89,26 +76,31 @@ impl DiskSpace {
 
 impl PanelNode for DiskSpace {
     type Message = NodeStateMessage;
-    type Input<'input> = DiskRowInput<'input>;
+    type Input<'input> = PlacedReading<'input, DiskReadings>;
 
     fn view<'node>(
         &'node self,
         config: &'node Config,
         _clock: Clock,
-        input: DiskRowInput<'node>,
+        input: PlacedReading<'node, DiskReadings>,
     ) -> Element<'node, NodeStateMessage> {
+        fn icon_view<'node>(config: &Config) -> Element<'node, NodeStateMessage> {
+            IconGlyph::from(Phosphor::HardDrive(Weight::Regular))
+                .view(config.theme.font.icon_size_px, text_color)
+        }
+
         match input.place {
             NodePlace::MenuRow(layout) | NodePlace::MenuHeader(layout) => MenuRow::new(
                 MenuRowContent::new(self.name().to_string())
-                    .icon(move |_engagement| self.icon_view(config))
-                    .value(self.value_view(config, input.readings))
+                    .icon(move |_engagement| icon_view(config))
+                    .value(Self::value_view(config, input.reading))
                     .toggles(self.state.toggles(config)),
             )
             .view(layout, menu_metrics(config)),
-            NodePlace::PanelItem => PanelItem::new(self.icon_view(config))
-                .value(self.value_view(config, input.readings))
+            NodePlace::PanelItem => PanelItem::new(icon_view(config))
+                .value(Self::value_view(config, input.reading))
                 .view(&self.state, config),
-            NodePlace::Handle(_) => self.value_view(config, input.readings),
+            NodePlace::Handle(_) => Self::value_view(config, input.reading),
         }
     }
 
@@ -119,5 +111,24 @@ impl PanelNode for DiskSpace {
         _clock: Clock,
     ) -> NodeAction<NodeStateMessage> {
         self.state.update(message)
+    }
+}
+
+impl HoverCarded for DiskSpace {
+    type CardInput<'input> = PlacedReading<'input, DiskReadings>;
+
+    fn name(&self) -> NodeName {
+        NodeName::fixed(DiskSpaceOccupancy::NAME)
+    }
+
+    fn card<'node>(
+        &'node self,
+        config: &'node Config,
+        _clock: Clock,
+        input: Self::CardInput<'node>,
+    ) -> NodeCard {
+        let readings = input.reading;
+        let sections = { readings.space.sections_described_by(disk_space_hover_card) };
+        NodeCard::described(sections, &self.gestures(config, input))
     }
 }

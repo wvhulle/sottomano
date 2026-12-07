@@ -21,12 +21,12 @@ use sottomano_surfaces::{
 use sottomano_toml_config::Config;
 
 use super::{
-    INFERENCE_HARDWARE_NAME, VoiceReadings, VoiceRowInput,
+    INFERENCE_HARDWARE_NAME, VoiceReadings,
     speech_model::{NOTULIST_ENGINE_GLYPH, non_empty},
 };
 use crate::group_indicators::node_tree::{
-    IndicatorState, NodeAction, NodePlace, NodeStateMessage, NodeValue, PanelItem, PanelNode,
-    Presence,
+    HoverCarded, IndicatorState, NodeAction, NodeCard, NodePlace, NodeStateMessage, NodeValue,
+    PanelItem, PanelNode, PlacedReading,
 };
 
 impl From<&DictationEngine> for InferenceDevice {
@@ -99,72 +99,50 @@ pub struct InferenceHardware {
     pub state: IndicatorState,
 }
 
-impl InferenceHardware {
-    pub fn name(&self) -> NodeName {
-        NodeName::fixed(INFERENCE_HARDWARE_NAME)
-    }
-
-    pub fn presence(&self, readings: &VoiceReadings) -> Presence {
-        match readings.loaded_engine() {
-            Some(_) => Presence::Listed,
-            None => Presence::Unlisted,
-        }
-    }
-
-    pub fn sections(&self, readings: &VoiceReadings) -> Vec<Section> {
-        let Some(loaded) = readings.loaded_engine() else {
-            return Vec::new();
-        };
-        readings
-            .engine
-            .hover_card_with(inference_hardware_hover_card(loaded))
-    }
-
-    fn icon_view<'node>(
-        &self,
-        config: &Config,
-        readings: &VoiceReadings,
-    ) -> Element<'node, NodeStateMessage> {
-        readings
-            .loaded_engine()
-            .map_or(
-                IconGlyph::from(NOTULIST_ENGINE_GLYPH),
-                inference_device_glyph,
-            )
-            .view(config.theme.font.icon_size_px, text_color)
-    }
-
-    fn value_view<'node>(
-        &self,
-        config: &'node Config,
-        readings: &'node VoiceReadings,
-    ) -> Element<'node, NodeStateMessage> {
-        NodeValue::from(&readings.engine).view(config, |_| Space::new().into())
-    }
-}
+impl InferenceHardware {}
 
 impl PanelNode for InferenceHardware {
     type Message = NodeStateMessage;
-    type Input<'input> = VoiceRowInput<'input>;
+    type Input<'input> = PlacedReading<'input, VoiceReadings>;
 
     fn view<'node>(
         &'node self,
         config: &'node Config,
         _clock: Clock,
-        input: VoiceRowInput<'node>,
+        input: PlacedReading<'node, VoiceReadings>,
     ) -> Element<'node, NodeStateMessage> {
+        fn value_view<'node>(
+            config: &'node Config,
+            readings: &'node VoiceReadings,
+        ) -> Element<'node, NodeStateMessage> {
+            NodeValue::from(&readings.engine).view(config, |_| Space::new().into())
+        }
+
+        fn icon_view<'node>(
+            config: &Config,
+            readings: &VoiceReadings,
+        ) -> Element<'node, NodeStateMessage> {
+            readings
+                .loaded_engine()
+                .map_or(
+                    IconGlyph::from(NOTULIST_ENGINE_GLYPH),
+                    inference_device_glyph,
+                )
+                .view(config.theme.font.icon_size_px, text_color)
+        }
+
         match input.place {
             NodePlace::MenuRow(layout) | NodePlace::MenuHeader(layout) => MenuRow::new(
                 MenuRowContent::new(self.name().to_string())
-                    .icon(move |_engagement| self.icon_view(config, input.readings))
-                    .value(self.value_view(config, input.readings))
+                    .icon(move |_engagement| icon_view(config, input.reading))
+                    .value(value_view(config, input.reading))
                     .toggles(self.state.toggles(config)),
             )
             .view(layout, menu_metrics(config)),
-            NodePlace::PanelItem => PanelItem::new(self.icon_view(config, input.readings))
-                .value(self.value_view(config, input.readings))
+            NodePlace::PanelItem => PanelItem::new(icon_view(config, input.reading))
+                .value(value_view(config, input.reading))
                 .view(&self.state, config),
-            NodePlace::Handle(_) => self.value_view(config, input.readings),
+            NodePlace::Handle(_) => value_view(config, input.reading),
         }
     }
 
@@ -175,5 +153,31 @@ impl PanelNode for InferenceHardware {
         _clock: Clock,
     ) -> NodeAction<NodeStateMessage> {
         self.state.update(message)
+    }
+}
+
+impl HoverCarded for InferenceHardware {
+    type CardInput<'input> = PlacedReading<'input, VoiceReadings>;
+
+    fn name(&self) -> NodeName {
+        NodeName::fixed(INFERENCE_HARDWARE_NAME)
+    }
+
+    fn card<'node>(
+        &'node self,
+        config: &'node Config,
+        _clock: Clock,
+        input: Self::CardInput<'node>,
+    ) -> NodeCard {
+        let readings = input.reading;
+        let sections = 'sections: {
+            let Some(loaded) = readings.loaded_engine() else {
+                break 'sections Vec::new();
+            };
+            readings
+                .engine
+                .hover_card_with(inference_hardware_hover_card(loaded))
+        };
+        NodeCard::described(sections, &self.gestures(config, input))
     }
 }

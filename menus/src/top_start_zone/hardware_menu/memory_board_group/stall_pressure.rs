@@ -1,7 +1,7 @@
 use corredo::popovers::{MenuRow, MenuRowContent};
 use iced::{Element, Subscription};
 use sottomano_surfaces::{
-    background_runtime::clock::Clock,
+    background_runtime::{background_work::snapshot_subscription, clock::Clock},
     glyph_icons::{
         icon_glyph::IconGlyph,
         phosphor::{Phosphor, Weight},
@@ -26,8 +26,8 @@ use uom::si::ratio::percent;
 use crate::group_indicators::{
     indicator_alert::NodeAlert,
     node_tree::{
-        IndicatorState, Liveness, NodeAction, NodeFeed, NodePlace, NodeStateMessage, NodeValue,
-        PanelItem, PanelNode,
+        HoverCarded, IndicatorState, Liveness, NodeAction, NodeCard, NodePlace, NodeStateMessage,
+        NodeValue, PanelItem, PanelNode,
     },
     subscribed_snapshot::SubscribedSnapshot,
 };
@@ -104,15 +104,6 @@ impl From<NodeStateMessage> for StallPressureMessage {
 }
 
 impl StallPressure {
-    #[must_use]
-    pub fn name(&self) -> NodeName {
-        NodeName::fixed(MemoryStallPressure::NAME)
-    }
-
-    pub fn sections(&self) -> Vec<Section> {
-        self.pressure.sections_described_by(memory_stall_hover_card)
-    }
-
     fn icon_view<'node>(&self, config: &Config) -> Element<'node, StallPressureMessage> {
         let look = match self.pressure.get() {
             Some(pressure) => StatusLook {
@@ -192,9 +183,26 @@ impl PanelNode for StallPressure {
         match self.state.liveness() {
             Liveness::Closed => Subscription::none(),
             Liveness::Open | Liveness::Pinned | Liveness::Watched => {
-                NodeFeed::snapshot_feed::<MemoryStallPressure>((), StallPressureMessage::Pressure)
-                    .subscription()
+                snapshot_subscription::<MemoryStallPressure>(()).map(StallPressureMessage::Pressure)
             }
         }
+    }
+}
+
+impl HoverCarded for StallPressure {
+    type CardInput<'input> = NodePlace;
+
+    fn name(&self) -> NodeName {
+        NodeName::fixed(MemoryStallPressure::NAME)
+    }
+
+    fn card<'node>(
+        &'node self,
+        config: &'node Config,
+        _clock: Clock,
+        input: Self::CardInput<'node>,
+    ) -> NodeCard {
+        let sections = { self.pressure.sections_described_by(memory_stall_hover_card) };
+        NodeCard::described(sections, &self.gestures(config, input))
     }
 }

@@ -1,3 +1,4 @@
+use crate::group_indicators::node_tree::HoverCarded;
 mod calendar_date;
 pub(crate) mod time_of_day;
 mod zone_clock;
@@ -79,16 +80,6 @@ impl ClockGroup {
         }
     }
 
-    #[must_use]
-    pub fn name(&self) -> NodeName {
-        NodeName::fixed(IndicatorGroupFamily::Clock.title())
-    }
-
-    fn icon_view<'node>(&self, config: &Config) -> Element<'node, ClockMessage> {
-        IconGlyph::from(Phosphor::Watch(Weight::Regular))
-            .view(config.theme.font.icon_size_px, text_color)
-    }
-
     fn headline_view<'node>(
         &'node self,
         config: &'node Config,
@@ -129,34 +120,6 @@ impl ClockGroup {
         .collect()
     }
 
-    #[must_use]
-    pub fn card(&self, row: &NodeName, config: &Config) -> NodeCard {
-        let headline_name = self.time_of_day.name();
-        let row = self.state.headline_row(row, &headline_name);
-        match row {
-            name if *name == self.time_of_day.name() => NodeCard::described(
-                self.time_of_day.sections(),
-                &self.time_of_day.gestures(config, NodePlace::PanelItem),
-            ),
-            name if *name == self.calendar_date.name() => NodeCard::described(
-                self.calendar_date.sections(),
-                &self.calendar_date.gestures(config, NodePlace::PanelItem),
-            ),
-            name => match self
-                .zone_clocks
-                .clocks
-                .iter()
-                .find(|zone_clock| zone_clock.name() == *name)
-            {
-                Some(zone_clock) => NodeCard::described(
-                    zone_clock.sections(),
-                    &zone_clock.gestures(config, NodePlace::PanelItem),
-                ),
-                None => NodeCard::default(),
-            },
-        }
-    }
-
     fn to_rows(
         &mut self,
         message: &NodeStateMessage,
@@ -192,24 +155,28 @@ impl PanelNode for ClockGroup {
         clock: Clock,
         place: NodePlace,
     ) -> Element<'node, ClockMessage> {
+        fn icon_view<'node>(config: &Config) -> Element<'node, ClockMessage> {
+            IconGlyph::from(Phosphor::Watch(Weight::Regular))
+                .view(config.theme.font.icon_size_px, text_color)
+        }
+
         match place {
             NodePlace::MenuHeader(layout) | NodePlace::MenuRow(layout) => MenuRow::new(
                 MenuRowContent::new(self.name().to_string())
-                    .icon(move |_engagement| self.icon_view(config))
+                    .icon(move |_engagement| icon_view(config))
                     .value(self.headline_view(config, clock, NodePlace::Handle(Default::default())))
                     .toggles(self.state.toggles(config, MenuRowEmphasis::Plain)),
             )
             .view(layout, menu_metrics(config)),
-            NodePlace::Handle(_) => row![
-                self.icon_view(config),
-                self.headline_view(config, clock, place)
-            ]
-            .spacing(config.theme.spacing.item_gap)
-            .align_y(Alignment::Center)
-            .into(),
+            NodePlace::Handle(_) => {
+                row![icon_view(config), self.headline_view(config, clock, place)]
+                    .spacing(config.theme.spacing.item_gap)
+                    .align_y(Alignment::Center)
+                    .into()
+            }
             NodePlace::PanelItem => row((self.state.pin == PinState::Pinned)
                 .then(|| {
-                    PanelItem::new(self.icon_view(config))
+                    PanelItem::new(icon_view(config))
                         .value(self.headline_view(config, clock, place))
                         .group_view(&self.state, config)
                 })
@@ -289,5 +256,40 @@ impl PanelNode for ClockGroup {
                 .subscription(config)
                 .map(ClockMessage::ZoneClocks)]),
         )
+    }
+}
+
+impl HoverCarded for ClockGroup {
+    type CardInput<'input> = &'input NodeName;
+
+    fn name(&self) -> NodeName {
+        NodeName::fixed(IndicatorGroupFamily::Clock.title())
+    }
+
+    fn card<'node>(
+        &'node self,
+        config: &'node Config,
+        clock: Clock,
+        row: &'node NodeName,
+    ) -> NodeCard {
+        let headline_name = self.time_of_day.name();
+        let row = self.state.headline_row(row, &headline_name);
+        match row {
+            name if *name == self.time_of_day.name() => {
+                self.time_of_day.card(config, clock, NodePlace::PanelItem)
+            }
+            name if *name == self.calendar_date.name() => {
+                self.calendar_date.card(config, clock, NodePlace::PanelItem)
+            }
+            name => match self
+                .zone_clocks
+                .clocks
+                .iter()
+                .find(|zone_clock| zone_clock.name() == *name)
+            {
+                Some(zone_clock) => zone_clock.card(config, clock, NodePlace::PanelItem),
+                None => NodeCard::default(),
+            },
+        }
     }
 }

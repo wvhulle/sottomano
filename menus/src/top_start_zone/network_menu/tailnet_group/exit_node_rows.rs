@@ -11,15 +11,15 @@ use sottomano_system_readings::{
 use sottomano_toml_config::Config;
 
 use super::{
-    TailnetReadings, TailnetRowInput,
+    TailnetReadings,
     exit_lan_access::{ExitLanAccess, running_exit_node_choices},
     exit_node_choice::ExitNodeChoice,
     exit_nodes_problem::ExitNodesProblem,
     tailnet_presses::TailnetRowMessage,
 };
 use crate::group_indicators::node_tree::{
-    GroupState, IndicatorState, Liveness, NodeAction, NodeCard, NodePlace, NodeStateMessage,
-    PanelNode, PinState, Presence, RestoredStates,
+    GroupState, HoverCarded, IndicatorState, Liveness, NodeAction, NodeCard, NodePlace,
+    NodeStateMessage, PanelNode, PinState, PlacedReading, Presence, RestoredStates,
 };
 
 pub struct ExitNodeRows {
@@ -100,20 +100,20 @@ impl ExitNodeRows {
     }
 
     #[must_use]
-    pub fn card(&self, config: &Config, row: &NodeName, readings: &TailnetReadings) -> NodeCard {
-        let input = TailnetRowInput {
-            readings,
+    pub fn card(
+        &self,
+        config: &Config,
+        row: &NodeName,
+        readings: &TailnetReadings,
+        clock: Clock,
+    ) -> NodeCard {
+        let input = PlacedReading {
+            reading: readings,
             place: NodePlace::PanelItem,
         };
         match row {
-            name if *name == self.lan_access.name() => NodeCard::described(
-                self.lan_access.sections(readings),
-                &self.lan_access.gestures(config, input),
-            ),
-            name if *name == self.problem.name() => NodeCard::described(
-                self.problem.sections(readings),
-                &self.problem.gestures(config, input),
-            ),
+            name if *name == self.lan_access.name() => self.lan_access.card(config, clock, input),
+            name if *name == self.problem.name() => self.problem.card(config, clock, input),
             name => self
                 .choices
                 .values()
@@ -123,13 +123,22 @@ impl ExitNodeRows {
                         sections: Vec::new(),
                         press_actions: Vec::new(),
                     },
-                    |choice| {
-                        NodeCard::described(
-                            choice.sections(readings),
-                            &choice.gestures(config, input),
-                        )
-                    },
+                    |choice| choice.card(config, clock, input),
                 ),
+        }
+    }
+
+    pub(crate) fn presence_of_problem(&self, readings: &TailnetReadings) -> Presence {
+        match readings.exit_nodes.failure() {
+            Some(_) => Presence::Listed,
+            None => Presence::Unlisted,
+        }
+    }
+
+    pub(crate) fn presence_of_lan_access(&self, readings: &TailnetReadings) -> Presence {
+        match running_exit_node_choices(readings) {
+            Some(exit_node_choices) if !exit_node_choices.options.is_empty() => Presence::Listed,
+            Some(_) | None => Presence::Unlisted,
         }
     }
 }
@@ -139,14 +148,14 @@ impl ExitNodeRows {
         &'node self,
         config: &'node Config,
         clock: Clock,
-        input: TailnetRowInput<'node>,
+        input: PlacedReading<'node, TailnetReadings>,
         placed: impl Fn(&IndicatorState, Element<'node, ExitNodeRowsMessage>) -> Placed,
     ) -> Vec<Placed> {
         let shown = |state: &IndicatorState| match input.place {
             NodePlace::PanelItem => state.effective_pin() == PinState::Pinned,
             NodePlace::MenuRow(_) | NodePlace::MenuHeader(_) | NodePlace::Handle(_) => true,
         };
-        let lan_access_row = (self.lan_access.presence(input.readings) == Presence::Listed
+        let lan_access_row = (self.presence_of_lan_access(input.reading) == Presence::Listed
             && shown(&self.lan_access.state))
         .then(|| {
             placed(
@@ -156,7 +165,7 @@ impl ExitNodeRows {
                     .map(ExitNodeRowsMessage::LanAccess),
             )
         });
-        let problem_row = (self.problem.presence(input.readings) == Presence::Listed
+        let problem_row = (self.presence_of_problem(input.reading) == Presence::Listed
             && shown(&self.problem.state))
         .then(|| {
             placed(
@@ -185,13 +194,13 @@ impl ExitNodeRows {
 
 impl PanelNode for ExitNodeRows {
     type Message = ExitNodeRowsMessage;
-    type Input<'input> = TailnetRowInput<'input>;
+    type Input<'input> = PlacedReading<'input, TailnetReadings>;
 
     fn view<'node>(
         &'node self,
         config: &'node Config,
         clock: Clock,
-        input: TailnetRowInput<'node>,
+        input: PlacedReading<'node, TailnetReadings>,
     ) -> Element<'node, ExitNodeRowsMessage> {
         let rows = self.placed_rows(config, clock, input, |_row_state, element| element);
         match input.place {

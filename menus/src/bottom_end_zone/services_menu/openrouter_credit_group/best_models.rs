@@ -34,8 +34,8 @@ use sottomano_toml_config::{Config, secrets::StoredSecret};
 
 use crate::group_indicators::{
     node_tree::{
-        BusLink, IndicatorState, Liveness, NodeAction, NodeFeed, NodePlace, NodeStateMessage,
-        NodeValue, PanelItem, PanelNode, Presence,
+        BusLink, HoverCarded, IndicatorState, Liveness, NodeAction, NodeCard, NodePlace,
+        NodeStateMessage, NodeValue, PanelItem, PanelNode, Presence,
     },
     subscribed_snapshot::SubscribedSnapshot,
 };
@@ -150,10 +150,6 @@ impl From<NodeStateMessage> for BestModelsMessage {
 }
 
 impl BestModels {
-    pub fn name(&self) -> NodeName {
-        NodeName::fixed(OpenRouterModelRankings::NAME)
-    }
-
     pub fn presence(&self) -> Presence {
         match NodeValue::from(&self.rankings) {
             NodeValue::Fresh(rankings) | NodeValue::Stale(rankings) => {
@@ -162,15 +158,6 @@ impl BestModels {
             NodeValue::Missing(cause) => cause.presence,
             NodeValue::Valueless => Presence::Listed,
         }
-    }
-
-    pub fn sections(&self) -> Vec<Section> {
-        self.rankings.sections_described_by(best_models_hover_card)
-    }
-
-    fn icon_view<'node>(&self, config: &Config) -> Element<'node, BestModelsMessage> {
-        IconGlyph::from(Phosphor::Ranking(Weight::Regular))
-            .view(config.theme.font.icon_size_px, text_color)
     }
 
     fn value_view<'node>(&'node self, config: &'node Config) -> Element<'node, BestModelsMessage> {
@@ -191,15 +178,20 @@ impl PanelNode for BestModels {
         _clock: Clock,
         place: NodePlace,
     ) -> Element<'node, BestModelsMessage> {
+        fn icon_view<'node>(config: &Config) -> Element<'node, BestModelsMessage> {
+            IconGlyph::from(Phosphor::Ranking(Weight::Regular))
+                .view(config.theme.font.icon_size_px, text_color)
+        }
+
         match place {
             NodePlace::MenuRow(layout) | NodePlace::MenuHeader(layout) => MenuRow::new(
                 MenuRowContent::new(self.name().to_string())
-                    .icon(move |_engagement| self.icon_view(config))
+                    .icon(move |_engagement| icon_view(config))
                     .value(self.value_view(config))
                     .toggles(self.state.toggles(config)),
             )
             .view(layout, menu_metrics(config)),
-            NodePlace::PanelItem => PanelItem::new(self.icon_view(config))
+            NodePlace::PanelItem => PanelItem::new(icon_view(config))
                 .value(self.value_view(config))
                 .view(&self.state, config),
             NodePlace::Handle(_) => self.value_view(config),
@@ -230,9 +222,9 @@ impl PanelNode for BestModels {
         };
         match self.state.liveness() {
             Liveness::Closed => Subscription::none(),
-            Liveness::Open | Liveness::Pinned | Liveness::Watched => {
-                NodeFeed::keyed_on_bus::<OpenRouterModelRankings, _, ModelRankingInputs>(
-                    &self.system_bus,
+            Liveness::Open | Liveness::Pinned | Liveness::Watched => self
+                .system_bus
+                .keyed_snapshot_subscription::<OpenRouterModelRankings, ModelRankingInputs>(
                     ModelRankingInputs {
                         management_key: management_key.clone(),
                         max_blended_per_million: config
@@ -242,10 +234,26 @@ impl PanelNode for BestModels {
                             .max_blended_usd_per_million,
                     },
                     |bus, inputs| OnBus { bus, inputs },
-                    |_inputs, delivery| BestModelsMessage::Rankings(delivery),
                 )
-                .subscription()
-            }
+                .map(|(_inputs, delivery)| BestModelsMessage::Rankings(delivery)),
         }
+    }
+}
+
+impl HoverCarded for BestModels {
+    type CardInput<'input> = NodePlace;
+
+    fn name(&self) -> NodeName {
+        NodeName::fixed(OpenRouterModelRankings::NAME)
+    }
+
+    fn card<'node>(
+        &'node self,
+        config: &'node Config,
+        _clock: Clock,
+        input: Self::CardInput<'node>,
+    ) -> NodeCard {
+        let sections = { self.rankings.sections_described_by(best_models_hover_card) };
+        NodeCard::described(sections, &self.gestures(config, input))
     }
 }

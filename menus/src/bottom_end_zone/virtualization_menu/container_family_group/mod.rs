@@ -1,3 +1,6 @@
+use sottomano_surfaces::background_runtime::background_work::snapshot_subscription;
+
+use crate::group_indicators::node_tree::HoverCarded;
 mod family_member;
 
 use std::{
@@ -34,8 +37,8 @@ use super::{
 };
 use crate::group_indicators::{
     node_tree::{
-        GroupState, Liveness, NodeAction, NodeCard, NodeFeed, NodePlace, NodeStateMessage,
-        NodeValue, PanelItem, PanelNode, PinState, RestoredStates,
+        GroupState, Liveness, NodeAction, NodeCard, NodePlace, NodeStateMessage, NodeValue,
+        PanelItem, PanelNode, PinState, RestoredStates,
     },
     subscribed_snapshot::SubscribedSnapshot,
 };
@@ -128,10 +131,6 @@ impl<Family: ContainerFamily> Default for ContainerFamilyGroup<Family> {
 }
 
 impl<Family: ContainerFamily> ContainerFamilyGroup<Family> {
-    pub fn name(&self) -> NodeName {
-        NodeName::fixed(Family::FAMILY.title())
-    }
-
     fn status_look(&self) -> StatusLook {
         match self.probe.get() {
             Some(probe) if Family::running_count(probe) > 0 => StatusLook::default(),
@@ -176,16 +175,6 @@ impl<Family: ContainerFamily> ContainerFamilyGroup<Family> {
                 )
             })
             .collect()
-    }
-
-    pub fn card(&self, row: &NodeName, config: &Config, clock: Clock) -> NodeCard {
-        match self.members.get(&row.to_string()) {
-            Some(member) => NodeCard::described(
-                member.sections(clock),
-                &member.gestures(config, NodePlace::PanelItem),
-            ),
-            None => NodeCard::default(),
-        }
     }
 
     fn reconcile_members(&mut self) -> NodeAction<ContainerFamilyMessage<Family>> {
@@ -338,20 +327,37 @@ impl<Family: ContainerFamily> PanelNode for ContainerFamilyGroup<Family> {
                 .members_liveness()
                 .any(|liveness| liveness == Liveness::Open);
         Subscription::batch([
-            NodeFeed::snapshot_feed::<Family::Probe>((), ContainerFamilyMessage::Probe)
-                .subscription(),
+            snapshot_subscription::<Family::Probe>(()).map(ContainerFamilyMessage::Probe),
             if listed {
-                NodeFeed::snapshot_feed::<Family::Listings>((), ContainerFamilyMessage::Listings)
-                    .subscription()
+                snapshot_subscription::<Family::Listings>(()).map(ContainerFamilyMessage::Listings)
             } else {
                 Subscription::none()
             },
             if detailed {
-                NodeFeed::snapshot_feed::<Family::Detail>((), ContainerFamilyMessage::Detail)
-                    .subscription()
+                snapshot_subscription::<Family::Detail>(()).map(ContainerFamilyMessage::Detail)
             } else {
                 Subscription::none()
             },
         ])
+    }
+}
+
+impl<Family: ContainerFamily> HoverCarded for ContainerFamilyGroup<Family> {
+    type CardInput<'input> = &'input NodeName;
+
+    fn name(&self) -> NodeName {
+        NodeName::fixed(Family::FAMILY.title())
+    }
+
+    fn card<'node>(
+        &'node self,
+        config: &'node Config,
+        clock: Clock,
+        row: &'node NodeName,
+    ) -> NodeCard {
+        match self.members.get(&row.to_string()) {
+            Some(member) => member.card(config, clock, NodePlace::PanelItem),
+            None => NodeCard::default(),
+        }
     }
 }

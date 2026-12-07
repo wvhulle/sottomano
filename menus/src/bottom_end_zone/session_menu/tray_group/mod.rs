@@ -106,11 +106,6 @@ impl TrayGroup {
         NodeName::fixed(IndicatorGroupFamily::Tray.title())
     }
 
-    pub fn icon_view<'node>(&self, config: &Config) -> Element<'node, TrayMessage> {
-        IconGlyph::from(Phosphor::DotsThreeVertical(Weight::Regular))
-            .view(config.theme.font.icon_size_px, text_color)
-    }
-
     #[must_use]
     pub fn visible<'group>(&'group self, config: &Config) -> Vec<&'group TrayItem> {
         self.items
@@ -303,17 +298,21 @@ impl PanelNode for TrayGroup {
         clock: Clock,
         input: TrayInput<'node>,
     ) -> Element<'node, TrayMessage> {
+        fn icon_view<'node>(config: &Config) -> Element<'node, TrayMessage> {
+            IconGlyph::from(Phosphor::DotsThreeVertical(Weight::Regular))
+                .view(config.theme.font.icon_size_px, text_color)
+        }
+
         match input.place {
             NodePlace::MenuHeader(layout) | NodePlace::MenuRow(layout) => MenuRow::new(
                 MenuRowContent::new(self.name().to_string())
-                    .icon(move |_engagement| self.icon_view(config))
+                    .icon(move |_engagement| icon_view(config))
                     .toggles(self.state.toggles(config, MenuRowEmphasis::Plain)),
             )
             .view(layout, menu_metrics(config)),
             NodePlace::PanelItem => {
-                let headline = (self.state.pin == PinState::Pinned).then(|| {
-                    PanelItem::new(self.icon_view(config)).group_view(&self.state, config)
-                });
+                let headline = (self.state.pin == PinState::Pinned)
+                    .then(|| PanelItem::new(icon_view(config)).group_view(&self.state, config));
                 Row::with_children(headline.into_iter().chain(self.placed_rows(
                     config,
                     clock,
@@ -324,7 +323,7 @@ impl PanelNode for TrayGroup {
                 .align_y(Alignment::Center)
                 .into()
             }
-            NodePlace::Handle(_) => self.icon_view(config),
+            NodePlace::Handle(_) => icon_view(config),
         }
     }
 

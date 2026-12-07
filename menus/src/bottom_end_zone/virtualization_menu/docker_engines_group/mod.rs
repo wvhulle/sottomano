@@ -6,7 +6,7 @@ use iced::{
     widget::{Row, Space, row},
 };
 use sottomano_surfaces::{
-    background_runtime::clock::Clock,
+    background_runtime::{background_work::snapshot_subscription, clock::Clock},
     glyph_icons::{icon_glyph::IconGlyph, simple_icons::SimpleIcon},
     indicator_group_identity::{IndicatorGroupFamily, IndicatorGroupIdentity, NodeName},
     shell_theme::{
@@ -35,7 +35,7 @@ use super::{
 };
 use crate::group_indicators::{
     node_tree::{
-        GroupState, Liveness, NodeAction, NodeCard, NodeFeed, NodePlace, NodeStateMessage,
+        GroupState, HoverCarded, Liveness, NodeAction, NodeCard, NodePlace, NodeStateMessage,
         PanelItem, PanelNode, PinState, RestoredStates,
     },
     snapshot_absence::AbsenceCause,
@@ -88,11 +88,6 @@ impl Default for DockerEnginesGroup {
 }
 
 impl DockerEnginesGroup {
-    #[must_use]
-    pub fn name(&self) -> NodeName {
-        NodeName::fixed(IndicatorGroupFamily::DockerEngines.title())
-    }
-
     fn probe_availability(&self, engine: &DockerEngineSocket) -> Option<Availability> {
         self.probes
             .get(&engine.socket_path)?
@@ -215,17 +210,6 @@ impl DockerEnginesGroup {
                 })
                 .collect(),
         )
-    }
-
-    #[must_use]
-    pub fn card(&self, row: &NodeName, config: &Config, clock: Clock) -> NodeCard {
-        match self.containers.get(&row.to_string()) {
-            Some(container) => NodeCard::described(
-                container.record.sections(clock),
-                &container.gestures(config, NodePlace::PanelItem),
-            ),
-            None => NodeCard::default(),
-        }
     }
 
     fn to_containers(
@@ -372,33 +356,47 @@ impl PanelNode for DockerEnginesGroup {
         Subscription::batch(self.engines.iter().flat_map(|engine| {
             let socket_path = engine.socket_path.clone();
             [
-                NodeFeed::keyed::<DockerEngineProbe, PathBuf>(
-                    socket_path.clone(),
-                    socket_path.clone(),
-                    DockerEnginesMessage::Probe,
-                )
-                .subscription(),
+                snapshot_subscription::<DockerEngineProbe>(socket_path.clone())
+                    .with(socket_path.clone())
+                    .map(|(key, fetch)| DockerEnginesMessage::Probe(key, fetch)),
                 if listed {
-                    NodeFeed::keyed::<DockerEngineListing, PathBuf>(
-                        socket_path.clone(),
-                        socket_path.clone(),
-                        DockerEnginesMessage::Listing,
-                    )
-                    .subscription()
+                    snapshot_subscription::<DockerEngineListing>(socket_path.clone())
+                        .with(socket_path.clone())
+                        .map(|(key, fetch)| DockerEnginesMessage::Listing(key, fetch))
                 } else {
                     Subscription::none()
                 },
                 if detailed {
-                    NodeFeed::keyed::<DockerEngineReadout, PathBuf>(
-                        socket_path.clone(),
-                        socket_path,
-                        DockerEnginesMessage::Readout,
-                    )
-                    .subscription()
+                    snapshot_subscription::<DockerEngineReadout>(socket_path.clone())
+                        .with(socket_path)
+                        .map(|(key, fetch)| DockerEnginesMessage::Readout(key, fetch))
                 } else {
                     Subscription::none()
                 },
             ]
         }))
+    }
+}
+
+impl HoverCarded for DockerEnginesGroup {
+    type CardInput<'input> = &'input NodeName;
+
+    fn name(&self) -> NodeName {
+        NodeName::fixed(IndicatorGroupFamily::DockerEngines.title())
+    }
+
+    fn card<'node>(
+        &'node self,
+        config: &'node Config,
+        clock: Clock,
+        row: &'node NodeName,
+    ) -> NodeCard {
+        match self.containers.get(&row.to_string()) {
+            Some(container) => NodeCard::described(
+                container.record.sections(clock),
+                &container.gestures(config, NodePlace::PanelItem),
+            ),
+            None => NodeCard::default(),
+        }
     }
 }

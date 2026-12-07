@@ -1,6 +1,6 @@
 use sottomano_system_readings::system_protocol_clients::dbus_desktop_buses::SystemBus;
 
-use crate::group_indicators::node_tree::BusLink;
+use crate::group_indicators::node_tree::{BusLink, HoverCarded, PlacedReading};
 mod best_models;
 mod credit_spend;
 mod group_rows_view;
@@ -43,18 +43,12 @@ use crate::{
     },
     group_indicators::{
         node_tree::{
-            AlertDeclaration, GroupState, IndicatorState, Liveness, NodeAction, NodeFeed,
-            NodePlace, NodeStateMessage, PanelItem, PanelNode, PinState,
+            AlertDeclaration, GroupState, IndicatorState, Liveness, NodeAction, NodePlace,
+            NodeStateMessage, PanelItem, PanelNode, PinState,
         },
         subscribed_snapshot::SubscribedSnapshot,
     },
 };
-
-#[derive(Clone, Copy)]
-pub struct OpenRouterSpendInput<'input> {
-    pub spend: &'input SubscribedSnapshot<OpenRouterSpend>,
-    pub place: NodePlace,
-}
 
 pub struct OpenRouterCreditGroup {
     pub spend: SubscribedSnapshot<OpenRouterSpend>,
@@ -127,15 +121,6 @@ impl OpenRouterCreditGroup {
         }
     }
 
-    #[must_use]
-    pub fn name(&self) -> NodeName {
-        NodeName::fixed(IndicatorGroupFamily::OpenRouterCredit.title())
-    }
-
-    fn icon_view<'node>(&self, config: &Config) -> Element<'node, OpenRouterCreditMessage> {
-        IconGlyph::from(SimpleIcon::OpenRouter).view(config.theme.font.icon_size_px, text_color)
-    }
-
     fn headline_view<'node>(
         &'node self,
         config: &'node Config,
@@ -146,8 +131,8 @@ impl OpenRouterCreditGroup {
             .view(
                 config,
                 clock,
-                OpenRouterSpendInput {
-                    spend: &self.spend,
+                PlacedReading {
+                    reading: &self.spend,
                     place,
                 },
             )
@@ -190,10 +175,14 @@ impl PanelNode for OpenRouterCreditGroup {
         clock: Clock,
         place: NodePlace,
     ) -> Element<'node, OpenRouterCreditMessage> {
+        fn icon_view<'node>(config: &Config) -> Element<'node, OpenRouterCreditMessage> {
+            IconGlyph::from(SimpleIcon::OpenRouter).view(config.theme.font.icon_size_px, text_color)
+        }
+
         match place {
             NodePlace::MenuHeader(layout) | NodePlace::MenuRow(layout) => MenuRow::new(
                 MenuRowContent::new(self.name().to_string())
-                    .icon(move |_engagement| self.icon_view(config))
+                    .icon(move |_engagement| icon_view(config))
                     .value(self.headline_view(config, clock, NodePlace::Handle(Default::default())))
                     .toggles(self.state.toggles(config, MenuRowEmphasis::Plain)),
             )
@@ -218,13 +207,12 @@ impl PanelNode for OpenRouterCreditGroup {
             )
             .align_y(Alignment::Center)
             .into(),
-            NodePlace::Handle(_) => row![
-                self.icon_view(config),
-                self.headline_view(config, clock, place)
-            ]
-            .spacing(config.theme.spacing.item_gap)
-            .align_y(Alignment::Center)
-            .into(),
+            NodePlace::Handle(_) => {
+                row![icon_view(config), self.headline_view(config, clock, place)]
+                    .spacing(config.theme.spacing.item_gap)
+                    .align_y(Alignment::Center)
+                    .into()
+            }
         }
     }
 
@@ -299,19 +287,18 @@ impl PanelNode for OpenRouterCreditGroup {
         let shared_readings = match (readers_live, &self.management_key) {
             (true, StoredSecret::Present(management_key)) => {
                 let budget = &config.panel_menus.services.openrouter_credit;
-                NodeFeed::keyed_on_bus::<OpenRouterSpend, _, OpenRouterAccount>(
-                    &self.system_bus,
-                    OpenRouterAccount {
-                        management_key: management_key.clone(),
-                        budget: SpendBudget {
-                            monthly_limit_usd: budget.monthly_budget_usd,
+                self.system_bus
+                    .keyed_snapshot_subscription::<OpenRouterSpend, OpenRouterAccount>(
+                        OpenRouterAccount {
+                            management_key: management_key.clone(),
+                            budget: SpendBudget {
+                                monthly_limit_usd: budget.monthly_budget_usd,
+                            },
+                            daily_warning_usd: budget.daily_warning_usd,
                         },
-                        daily_warning_usd: budget.daily_warning_usd,
-                    },
-                    |bus, inputs| OnBus { bus, inputs },
-                    |_account, delivery| OpenRouterCreditMessage::Spend(delivery),
-                )
-                .subscription()
+                        |bus, inputs| OnBus { bus, inputs },
+                    )
+                    .map(|(_account, delivery)| OpenRouterCreditMessage::Spend(delivery))
             }
             (false, _) | (true, StoredSecret::Absent) => Subscription::none(),
         };

@@ -12,13 +12,7 @@ use sottomano_toml_config::Config;
 use self::{
     audio_group::AudioGroup, media_group::MediaPlayers, voice_dictation_group::VoiceDictationGroup,
 };
-use crate::group_indicators::node_tree::{NodeCard, NodePlace};
-
-#[derive(Clone, Copy)]
-pub struct MediaMenuInput<'input> {
-    pub place: NodePlace,
-    pub desktop_entries: &'input DesktopEntries,
-}
+use crate::group_indicators::node_tree::{HoverCarded, NodeCard};
 
 #[derive(Default)]
 pub struct MediaMenu {
@@ -39,10 +33,10 @@ impl MediaMenu {
         let row = NodeName::Named(key.name.clone());
         match &key.group {
             group if *group == self.audio_group.state.identity => {
-                self.audio_group.card(&row, config)
+                self.audio_group.card(config, clock, &row)
             }
             group if *group == self.voice_dictation_group.state.identity => {
-                self.voice_dictation_group.card(&row, config)
+                self.voice_dictation_group.card(config, clock, &row)
             }
             group => self
                 .media_players

@@ -6,13 +6,11 @@ use sottomano_toml_config::Config;
 
 use super::{
     SHOWN_WAITING_ENTRIES, SteamDownloadActivity, SteamDownloadsGroup, SteamDownloadsMessage,
-    download_entry::{DownloadEntryInput, entry_app},
-    download_rate::{DownloadRateInput, HiddenEntriesInput},
-    waiting_entries,
+    download_entry::entry_app, download_rate::HiddenEntriesInput, waiting_entries,
 };
 use crate::{
     bottom_end_zone::session_menu::RowSelection,
-    group_indicators::node_tree::{IndicatorState, NodePlace, PanelNode},
+    group_indicators::node_tree::{IndicatorState, NodePlace, PanelNode, PlacedReading},
 };
 
 impl SteamDownloadsGroup {
@@ -32,7 +30,14 @@ impl SteamDownloadsGroup {
         Some(placed(
             &entry_row.state,
             entry_row
-                .view(config, clock, DownloadEntryInput { entry, place })
+                .view(
+                    config,
+                    clock,
+                    PlacedReading {
+                        reading: entry,
+                        place,
+                    },
+                )
                 .map(move |message| SteamDownloadsMessage::Entry(app_name.clone(), message)),
         ))
     }
@@ -70,7 +75,14 @@ impl SteamDownloadsGroup {
                 vec![placed(
                     &self.rate.state,
                     self.rate
-                        .view(config, clock, DownloadRateInput { activity, place })
+                        .view(
+                            config,
+                            clock,
+                            PlacedReading {
+                                reading: activity,
+                                place,
+                            },
+                        )
                         .map(SteamDownloadsMessage::Rate),
                 )]
             }

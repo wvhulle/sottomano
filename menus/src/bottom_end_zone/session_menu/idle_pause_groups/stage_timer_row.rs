@@ -13,13 +13,16 @@ use sottomano_surfaces::{
 use sottomano_system_readings::login_session_presence::idle_session_actions::IdleAction;
 use sottomano_toml_config::Config;
 
-use super::{IdleRowInput, pause_blocker_indicators::pause_title};
-use crate::group_indicators::{
-    node_tree::{
-        GestureResponse, IndicatorState, NodeAction, NodeGesture, NodeGestures, NodePlace,
-        NodeStateMessage, PanelItem, PanelNode,
+use super::pause_blocker_indicators::pause_title;
+use crate::{
+    bottom_end_zone::session_menu::idle_pause_groups::IdleReadings,
+    group_indicators::{
+        node_tree::{
+            GestureResponse, IndicatorState, NodeAction, NodeGesture, NodeGestures, NodePlace,
+            NodeStateMessage, PanelItem, PanelNode, PlacedReading,
+        },
+        slider_control::{ControlMessage, SliderShownIndicator},
     },
-    slider_control::{ControlMessage, SliderShownIndicator},
 };
 
 pub struct StageTimerRow {
@@ -47,15 +50,15 @@ impl StageTimerRow {
 
 impl PanelNode for StageTimerRow {
     type Message = StageTimerMessage;
-    type Input<'input> = IdleRowInput<'input>;
+    type Input<'input> = PlacedReading<'input, IdleReadings>;
 
     fn view<'node>(
         &'node self,
         config: &'node Config,
         _clock: Clock,
-        input: IdleRowInput<'node>,
+        input: PlacedReading<'node, IdleReadings>,
     ) -> Element<'node, StageTimerMessage> {
-        let control = &input.readings.pause(self.stage).timer.control;
+        let control = &input.reading.pause(self.stage).timer.control;
         match input.place {
             NodePlace::MenuRow(layout) | NodePlace::MenuHeader(layout) => self
                 .gestures(config, input)
@@ -91,10 +94,10 @@ impl PanelNode for StageTimerRow {
     fn gestures<'node>(
         &'node self,
         _config: &'node Config,
-        input: IdleRowInput<'node>,
+        input: PlacedReading<'node, IdleReadings>,
     ) -> NodeGestures<'node, StageTimerMessage> {
         let does = input
-            .readings
+            .reading
             .pause(self.stage)
             .timer
             .control

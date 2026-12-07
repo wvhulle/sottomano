@@ -6,7 +6,7 @@ use corredo::{
 };
 use iced::{Element, Subscription, alignment::Horizontal, widget::Space};
 use sottomano_surfaces::{
-    background_runtime::clock::Clock,
+    background_runtime::{background_work::snapshot_subscription, clock::Clock},
     glyph_icons::{
         icon_glyph::IconGlyph,
         phosphor::{Phosphor, Weight},
@@ -26,11 +26,11 @@ use sottomano_system_readings::{
 };
 use sottomano_toml_config::Config;
 
-use super::{TailnetReadings, TailnetRowInput, running_presence};
+use super::{TailnetReadings, running_presence};
 use crate::group_indicators::{
     node_tree::{
-        IndicatorState, Liveness, NodeAction, NodeFeed, NodePlace, NodeStateMessage, PanelItem,
-        PanelNode, Presence,
+        HoverCarded, IndicatorState, Liveness, NodeAction, NodeCard, NodePlace, NodeStateMessage,
+        PanelItem, PanelNode, PlacedReading, Presence,
     },
     subscribed_snapshot::SubscribedSnapshot,
 };
@@ -219,46 +219,34 @@ impl InboundAccess {
     pub const NAME: &str = "Reachable from";
 
     #[must_use]
-    pub fn name(&self) -> NodeName {
-        NodeName::fixed(Self::NAME)
-    }
-
-    #[must_use]
     pub fn presence(&self, readings: &TailnetReadings) -> Presence {
         running_presence(&readings.tailscale)
-    }
-
-    pub fn sections(&self) -> Vec<Section> {
-        self.inbound_access
-            .sections_described_by(tailscale_inbound_access_sections)
-    }
-
-    fn icon_view<'node>(&self, config: &Config) -> Element<'node, InboundAccessMessage> {
-        IconGlyph::from(Phosphor::ArrowsInSimple(Weight::Regular))
-            .view(config.theme.font.icon_size_px, text_color)
     }
 }
 
 impl PanelNode for InboundAccess {
     type Message = InboundAccessMessage;
-    type Input<'input> = TailnetRowInput<'input>;
+    type Input<'input> = PlacedReading<'input, TailnetReadings>;
 
     fn view<'node>(
         &'node self,
         config: &'node Config,
         _clock: Clock,
-        input: TailnetRowInput<'node>,
+        input: PlacedReading<'node, TailnetReadings>,
     ) -> Element<'node, InboundAccessMessage> {
+        fn icon_view<'node>(config: &Config) -> Element<'node, InboundAccessMessage> {
+            IconGlyph::from(Phosphor::ArrowsInSimple(Weight::Regular))
+                .view(config.theme.font.icon_size_px, text_color)
+        }
+
         match input.place {
             NodePlace::MenuRow(layout) | NodePlace::MenuHeader(layout) => MenuRow::new(
                 MenuRowContent::new(self.name().to_string())
-                    .icon(move |_engagement| self.icon_view(config))
+                    .icon(move |_engagement| icon_view(config))
                     .toggles(self.state.toggles(config)),
             )
             .view(layout, menu_metrics(config)),
-            NodePlace::PanelItem => {
-                PanelItem::new(self.icon_view(config)).view(&self.state, config)
-            }
+            NodePlace::PanelItem => PanelItem::new(icon_view(config)).view(&self.state, config),
             NodePlace::Handle(_) => Space::new().into(),
         }
     }
@@ -280,11 +268,30 @@ impl PanelNode for InboundAccess {
 
     fn subscription(&self, _config: &Config) -> Subscription<InboundAccessMessage> {
         match self.state.liveness() {
-            Liveness::Open => {
-                NodeFeed::snapshot_feed::<TailscaleInboundAccess>((), InboundAccessMessage::Fetched)
-                    .subscription()
-            }
+            Liveness::Open => snapshot_subscription::<TailscaleInboundAccess>(())
+                .map(InboundAccessMessage::Fetched),
             Liveness::Pinned | Liveness::Watched | Liveness::Closed => Subscription::none(),
         }
+    }
+}
+
+impl HoverCarded for InboundAccess {
+    type CardInput<'input> = PlacedReading<'input, TailnetReadings>;
+
+    fn name(&self) -> NodeName {
+        NodeName::fixed(Self::NAME)
+    }
+
+    fn card<'node>(
+        &'node self,
+        config: &'node Config,
+        _clock: Clock,
+        input: Self::CardInput<'node>,
+    ) -> NodeCard {
+        let sections = {
+            self.inbound_access
+                .sections_described_by(tailscale_inbound_access_sections)
+        };
+        NodeCard::described(sections, &self.gestures(config, input))
     }
 }

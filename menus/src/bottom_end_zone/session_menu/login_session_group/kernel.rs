@@ -27,8 +27,8 @@ use sottomano_toml_config::Config;
 
 use crate::group_indicators::{
     node_tree::{
-        BusLink, IndicatorState, Liveness, NodeAction, NodeFeed, NodePlace, NodeStateMessage,
-        NodeValue, PanelItem, PanelNode, Presence,
+        BusLink, HoverCarded, IndicatorState, Liveness, NodeAction, NodeCard, NodePlace,
+        NodeStateMessage, NodeValue, PanelItem, PanelNode, Presence,
     },
     subscribed_snapshot::SubscribedSnapshot,
 };
@@ -88,20 +88,11 @@ impl From<NodeStateMessage> for KernelMessage {
 
 impl KernelRow {
     #[must_use]
-    pub fn name(&self) -> NodeName {
-        NodeName::fixed(KERNEL_NAME)
-    }
-
-    #[must_use]
     pub fn presence(&self) -> Presence {
         match self.system.get() {
             Some(_) => Presence::Listed,
             None => Presence::Unlisted,
         }
-    }
-
-    pub fn sections(&self) -> Vec<Section> {
-        self.system.sections_described_by(kernel_sections)
     }
 
     pub fn icon_view<'node>(&self, config: &Config) -> Element<'node, KernelMessage> {
@@ -177,14 +168,28 @@ impl PanelNode for KernelRow {
     fn subscription(&self, _config: &Config) -> Subscription<KernelMessage> {
         match self.state.liveness() {
             Liveness::Closed => Subscription::none(),
-            Liveness::Open | Liveness::Pinned | Liveness::Watched => {
-                NodeFeed::on_bus::<OperatingSystemIdentity, _>(
-                    &self.system_bus,
-                    |bus, ()| bus,
-                    KernelMessage::System,
-                )
-                .subscription()
-            }
+            Liveness::Open | Liveness::Pinned | Liveness::Watched => self
+                .system_bus
+                .snapshot_subscription::<OperatingSystemIdentity>(|bus| bus)
+                .map(KernelMessage::System),
         }
+    }
+}
+
+impl HoverCarded for KernelRow {
+    type CardInput<'input> = NodePlace;
+
+    fn name(&self) -> NodeName {
+        NodeName::fixed(KERNEL_NAME)
+    }
+
+    fn card<'node>(
+        &'node self,
+        config: &'node Config,
+        _clock: Clock,
+        input: Self::CardInput<'node>,
+    ) -> NodeCard {
+        let sections = { self.system.sections_described_by(kernel_sections) };
+        NodeCard::described(sections, &self.gestures(config, input))
     }
 }

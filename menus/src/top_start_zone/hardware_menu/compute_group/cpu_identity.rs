@@ -22,8 +22,8 @@ use sottomano_toml_config::Config;
 
 use crate::group_indicators::{
     node_tree::{
-        BusLink, IndicatorState, Liveness, NodeAction, NodeFeed, NodePlace, NodeStateMessage,
-        NodeValue, PanelItem, PanelNode, Presence,
+        BusLink, HoverCarded, IndicatorState, Liveness, NodeAction, NodeCard, NodePlace,
+        NodeStateMessage, NodeValue, PanelItem, PanelNode, Presence,
     },
     subscribed_snapshot::SubscribedSnapshot,
 };
@@ -50,11 +50,6 @@ impl From<NodeStateMessage> for CpuIdentityMessage {
 
 impl CpuIdentity {
     #[must_use]
-    pub fn name(&self) -> NodeName {
-        NodeName::fixed(CPU_IDENTITY_NAME)
-    }
-
-    #[must_use]
     pub fn presence(&self) -> Presence {
         match self
             .hardware
@@ -64,12 +59,6 @@ impl CpuIdentity {
             Some(HardwareText::Reported(_)) => Presence::Listed,
             Some(HardwareText::Unreported) | None => Presence::Unlisted,
         }
-    }
-
-    #[must_use]
-    pub fn sections(&self) -> Vec<Section> {
-        self.hardware
-            .sections_described_by(|hardware| vec![Section::from(&hardware.cpu)])
     }
 
     fn icon_view<'node>(&self, config: &Config) -> Element<'node, CpuIdentityMessage> {
@@ -143,14 +132,31 @@ impl PanelNode for CpuIdentity {
     fn subscription(&self, _config: &Config) -> Subscription<CpuIdentityMessage> {
         match self.state.liveness() {
             Liveness::Closed => Subscription::none(),
-            Liveness::Open | Liveness::Pinned | Liveness::Watched => {
-                NodeFeed::on_bus::<HostHardware, _>(
-                    &self.system_bus,
-                    |bus, ()| bus,
-                    |delivery| CpuIdentityMessage::Hardware(Box::new(delivery)),
-                )
-                .subscription()
-            }
+            Liveness::Open | Liveness::Pinned | Liveness::Watched => self
+                .system_bus
+                .snapshot_subscription::<HostHardware>(|bus| bus)
+                .map(|delivery| CpuIdentityMessage::Hardware(Box::new(delivery))),
         }
+    }
+}
+
+impl HoverCarded for CpuIdentity {
+    type CardInput<'input> = NodePlace;
+
+    fn name(&self) -> NodeName {
+        NodeName::fixed(CPU_IDENTITY_NAME)
+    }
+
+    fn card<'node>(
+        &'node self,
+        config: &'node Config,
+        _clock: Clock,
+        input: Self::CardInput<'node>,
+    ) -> NodeCard {
+        let sections = {
+            self.hardware
+                .sections_described_by(|hardware| vec![Section::from(&hardware.cpu)])
+        };
+        NodeCard::described(sections, &self.gestures(config, input))
     }
 }

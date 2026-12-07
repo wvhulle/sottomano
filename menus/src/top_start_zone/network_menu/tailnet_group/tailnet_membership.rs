@@ -31,14 +31,14 @@ use sottomano_system_readings::{
 use sottomano_toml_config::{Config, severity::Severity};
 
 use super::{
-    TailnetReadings, TailnetRowInput,
+    TailnetReadings,
     tailnet_presses::{TailnetPress, TailnetRowMessage},
 };
 use crate::group_indicators::{
     indicator_drawing::{ReadoutBadge, badged},
     node_tree::{
-        GestureResponse, IndicatorState, NodeAction, NodeGesture, NodeGestures, NodePlace,
-        NodeValue, PanelItem, PanelNode,
+        GestureResponse, HoverCarded, IndicatorState, NodeAction, NodeCard, NodeGesture,
+        NodeGestures, NodePlace, NodeValue, PanelItem, PanelNode, PlacedReading,
     },
     toggle_control::SwitchPosition,
 };
@@ -209,66 +209,18 @@ fn membership_status_look(readings: &TailnetReadings, clock: Clock) -> StatusLoo
 
 impl TailscaleMembership {
     pub const NAME: &str = Tailscale::NAME;
-
-    pub fn name(&self) -> NodeName {
-        NodeName::fixed(Self::NAME)
-    }
-
-    pub fn sections(&self, readings: &TailnetReadings, clock: Clock) -> Vec<Section> {
-        readings
-            .tailscale
-            .sections_described_by(|tailscale| tailscale_hover_card(tailscale, clock))
-    }
-
-    fn icon_view<'node>(
-        &self,
-        config: &Config,
-        readings: &TailnetReadings,
-        clock: Clock,
-    ) -> Element<'node, TailnetRowMessage> {
-        status_glyph(
-            Phosphor::Plugs(Weight::Regular).into(),
-            membership_status_look(readings, clock),
-            config.theme.font.icon_size_px,
-        )
-    }
-
-    fn value_view<'node>(
-        &self,
-        config: &'node Config,
-        readings: &'node TailnetReadings,
-        clock: Clock,
-        gestures: &NodeGestures<'node, TailnetRowMessage>,
-    ) -> Element<'node, TailnetRowMessage> {
-        NodeValue::from(&readings.tailscale).view(config, |tailscale| {
-            let badge = match tailscale {
-                Tailscale::Running(tailnet) if !tailnet.online.is_empty() => {
-                    ReadoutBadge::Counted(tailnet.online.len())
-                }
-                Tailscale::Running(_) | Tailscale::Stopped | Tailscale::Starting => {
-                    ReadoutBadge::Unbadged
-                }
-            };
-            badged(
-                config,
-                gestures.power_glyph().view(config),
-                badge,
-                membership_status_look(readings, clock),
-            )
-        })
-    }
 }
 
 impl PanelNode for TailscaleMembership {
     type Message = TailnetRowMessage;
-    type Input<'input> = TailnetRowInput<'input>;
+    type Input<'input> = PlacedReading<'input, TailnetReadings>;
 
     fn gestures<'node>(
         &'node self,
         _config: &'node Config,
-        input: TailnetRowInput<'node>,
+        input: PlacedReading<'node, TailnetReadings>,
     ) -> NodeGestures<'node, TailnetRowMessage> {
-        let readings = input.readings;
+        let readings = input.reading;
         let switch = readings
             .tailscale
             .get()
@@ -312,22 +264,58 @@ impl PanelNode for TailscaleMembership {
         &'node self,
         config: &'node Config,
         clock: Clock,
-        input: TailnetRowInput<'node>,
+        input: PlacedReading<'node, TailnetReadings>,
     ) -> Element<'node, TailnetRowMessage> {
+        fn value_view<'node>(
+            config: &'node Config,
+            readings: &'node TailnetReadings,
+            clock: Clock,
+            gestures: &NodeGestures<'node, TailnetRowMessage>,
+        ) -> Element<'node, TailnetRowMessage> {
+            NodeValue::from(&readings.tailscale).view(config, |tailscale| {
+                let badge = match tailscale {
+                    Tailscale::Running(tailnet) if !tailnet.online.is_empty() => {
+                        ReadoutBadge::Counted(tailnet.online.len())
+                    }
+                    Tailscale::Running(_) | Tailscale::Stopped | Tailscale::Starting => {
+                        ReadoutBadge::Unbadged
+                    }
+                };
+                badged(
+                    config,
+                    gestures.power_glyph().view(config),
+                    badge,
+                    membership_status_look(readings, clock),
+                )
+            })
+        }
+
+        fn icon_view<'node>(
+            config: &Config,
+            readings: &TailnetReadings,
+            clock: Clock,
+        ) -> Element<'node, TailnetRowMessage> {
+            status_glyph(
+                Phosphor::Plugs(Weight::Regular).into(),
+                membership_status_look(readings, clock),
+                config.theme.font.icon_size_px,
+            )
+        }
+
         let gestures = self.gestures(config, input);
         match input.place {
             NodePlace::MenuRow(layout) | NodePlace::MenuHeader(layout) => gestures
                 .menu_row(MenuRow::new(
                     MenuRowContent::new(self.name().to_string())
-                        .icon(move |_engagement| self.icon_view(config, input.readings, clock))
-                        .value(self.value_view(config, input.readings, clock, &gestures))
+                        .icon(move |_engagement| icon_view(config, input.reading, clock))
+                        .value(value_view(config, input.reading, clock, &gestures))
                         .toggles(self.state.toggles(config)),
                 ))
                 .view(layout, menu_metrics(config)),
             NodePlace::PanelItem => PanelItem::new(
                 row![
-                    self.icon_view(config, input.readings, clock),
-                    self.value_view(config, input.readings, clock, &gestures)
+                    icon_view(config, input.reading, clock),
+                    value_view(config, input.reading, clock, &gestures)
                 ]
                 .spacing(config.theme.spacing.item_gap)
                 .align_y(Alignment::Center)
@@ -335,7 +323,7 @@ impl PanelNode for TailscaleMembership {
             )
             .pressed_by(gestures)
             .view(&self.state, config),
-            NodePlace::Handle(_) => self.value_view(config, input.readings, clock, &gestures),
+            NodePlace::Handle(_) => value_view(config, input.reading, clock, &gestures),
         }
     }
 
@@ -349,5 +337,28 @@ impl PanelNode for TailscaleMembership {
             TailnetRowMessage::Press(_) => NodeAction::None,
             TailnetRowMessage::State(message) => self.state.update(message),
         }
+    }
+}
+
+impl HoverCarded for TailscaleMembership {
+    type CardInput<'input> = PlacedReading<'input, TailnetReadings>;
+
+    fn name(&self) -> NodeName {
+        NodeName::fixed(Self::NAME)
+    }
+
+    fn card<'node>(
+        &'node self,
+        config: &'node Config,
+        clock: Clock,
+        input: Self::CardInput<'node>,
+    ) -> NodeCard {
+        let readings = input.reading;
+        let sections = {
+            readings
+                .tailscale
+                .sections_described_by(|tailscale| tailscale_hover_card(tailscale, clock))
+        };
+        NodeCard::described(sections, &self.gestures(config, input))
     }
 }

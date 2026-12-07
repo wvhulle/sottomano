@@ -1,11 +1,14 @@
 use corredo::popovers::{MenuItem, MenuRowLayout};
 use iced::Element;
-use sottomano_surfaces::{background_runtime::clock::Clock, indicator_group_identity::NodeName};
+use sottomano_surfaces::{
+    background_runtime::clock::Clock,
+    indicator_group_identity::{IndicatorGroupFamily, NodeName},
+};
 use sottomano_toml_config::Config;
 
 use super::{TailnetGroup, TailnetMessage};
 use crate::group_indicators::node_tree::{
-    IndicatorState, NodeCard, NodePlace, PanelNode, Presence,
+    HoverCarded, IndicatorState, NodeCard, NodePlace, PanelNode, Presence,
 };
 
 impl TailnetGroup {
@@ -96,33 +99,32 @@ impl TailnetGroup {
             IndicatorState::menu_item,
         )
     }
+}
 
-    #[must_use]
-    pub fn card(&self, config: &Config, clock: Clock, row: &NodeName) -> NodeCard {
+impl HoverCarded for TailnetGroup {
+    type CardInput<'input> = &'input NodeName;
+
+    fn name(&self) -> NodeName {
+        NodeName::fixed(IndicatorGroupFamily::Tailnet.title())
+    }
+
+    fn card<'node>(
+        &'node self,
+        config: &'node Config,
+        clock: Clock,
+        row: &'node NodeName,
+    ) -> NodeCard {
         let readings = &self.readings;
         let input = self.row_input(NodePlace::PanelItem);
         match row {
-            name if *name == self.membership.name() => NodeCard::described(
-                self.membership.sections(readings, clock),
-                &self.membership.gestures(config, input),
-            ),
-            name if *name == self.own_node.name() => NodeCard::described(
-                self.own_node.sections(readings),
-                &self.own_node.gestures(config, input),
-            ),
-            name if *name == self.inbound_access.name() => NodeCard::described(
-                self.inbound_access.sections(),
-                &self.inbound_access.gestures(config, input),
-            ),
-            name if *name == self.policy_file.name() => NodeCard::described(
-                self.policy_file.sections(),
-                &self.policy_file.gestures(config, input),
-            ),
-            name if *name == self.exit_offer.name() => NodeCard::described(
-                self.exit_offer.sections(readings),
-                &self.exit_offer.gestures(config, input),
-            ),
-            name => self.exit_node_rows.card(config, name, readings),
+            name if *name == self.membership.name() => self.membership.card(config, clock, input),
+            name if *name == self.own_node.name() => self.own_node.card(config, clock, input),
+            name if *name == self.inbound_access.name() => {
+                self.inbound_access.card(config, clock, input)
+            }
+            name if *name == self.policy_file.name() => self.policy_file.card(config, clock, input),
+            name if *name == self.exit_offer.name() => self.exit_offer.card(config, clock, input),
+            name => self.exit_node_rows.card(config, name, readings, clock),
         }
     }
 }

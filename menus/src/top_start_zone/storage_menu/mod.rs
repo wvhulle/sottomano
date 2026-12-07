@@ -34,18 +34,18 @@ impl StorageMenu {
     }
 
     #[must_use]
-    pub fn card(&self, key: &IndicatorKey, config: &Config, _clock: Clock) -> NodeCard {
+    pub fn card(&self, key: &IndicatorKey, config: &Config, clock: Clock) -> NodeCard {
         let identity = &key.group;
         let row = &NodeName::Named(key.name.clone());
         match identity.family {
             IndicatorGroupFamily::StorageSpace => {
-                self.storage_space_group.card(identity, row, config)
+                self.storage_space_group.card(identity, row, config, clock)
             }
             IndicatorGroupFamily::PhysicalDrive => {
-                self.physical_drive_group.card(identity, row, config)
+                self.physical_drive_group.card(identity, row, config, clock)
             }
             IndicatorGroupFamily::PortableDevice => {
-                self.mtp_device_group.card(identity, row, config)
+                self.mtp_device_group.card(identity, row, config, clock)
             }
             _ => NodeCard::default(),
         }

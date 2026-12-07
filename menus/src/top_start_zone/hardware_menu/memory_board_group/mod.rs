@@ -10,7 +10,7 @@ use iced::{
     widget::{Row, row},
 };
 use sottomano_surfaces::{
-    background_runtime::clock::Clock,
+    background_runtime::{background_work::snapshot_subscription, clock::Clock},
     glyph_icons::{
         icon_glyph::IconGlyph,
         phosphor::{Phosphor, Weight},
@@ -42,9 +42,9 @@ use self::{
 };
 use crate::group_indicators::{
     node_tree::{
-        AlertDeclaration, BusLink, GroupState, IndicatorState, Liveness, NodeAction, NodeCard,
-        NodeFeed, NodePlace, NodeStateMessage, PanelItem, PanelNode, PinState, Presence,
-        RestoredStates,
+        AlertDeclaration, BusLink, GroupState, HoverCarded, IndicatorState, Liveness, NodeAction,
+        NodeCard, NodePlace, NodeStateMessage, PanelItem, PanelNode, PinState, PlacedReading,
+        Presence, RestoredStates,
     },
     subscribed_snapshot::SubscribedSnapshot,
 };
@@ -61,12 +61,6 @@ pub mod swap_activity;
 pub struct MemoryBoardReadings {
     pub hardware: SubscribedSnapshot<HostHardware>,
     pub module_temperatures: SubscribedSnapshot<MemoryModuleTemperatures>,
-}
-
-#[derive(Clone, Copy)]
-pub struct MemoryRowInput<'input> {
-    pub readings: &'input MemoryBoardReadings,
-    pub place: NodePlace,
 }
 
 pub struct MemoryBoardGroup {
@@ -151,19 +145,9 @@ impl MemoryBoardGroup {
         }
     }
 
-    #[must_use]
-    pub fn name(&self) -> NodeName {
-        NodeName::fixed(IndicatorGroupFamily::MemoryBoard.title())
-    }
-
-    fn icon_view<'node>(&self, config: &Config) -> Element<'node, MemoryBoardMessage> {
-        IconGlyph::from(Phosphor::Database(Weight::Regular))
-            .view(config.theme.font.icon_size_px, text_color)
-    }
-
-    fn row_input(&self, place: NodePlace) -> MemoryRowInput<'_> {
-        MemoryRowInput {
-            readings: &self.readings,
+    fn row_input(&self, place: NodePlace) -> PlacedReading<'_, MemoryBoardReadings> {
+        PlacedReading {
+            reading: &self.readings,
             place,
         }
     }
@@ -260,53 +244,6 @@ impl MemoryBoardGroup {
         fixed_rows.chain(slot_rows).chain(module_rows).collect()
     }
 
-    #[must_use]
-    pub fn card(&self, row: &NodeName, config: &Config) -> NodeCard {
-        let headline_name = self.memory_usage.name();
-        let row = self.state.headline_row(row, &headline_name);
-        let readings = &self.readings;
-        match row {
-            name if *name == self.memory_usage.name() => NodeCard::described(
-                self.memory_usage.sections(),
-                &self.memory_usage.gestures(config, NodePlace::PanelItem),
-            ),
-            name if *name == self.memory_growth.name() => NodeCard::described(
-                self.memory_growth.sections(),
-                &self.memory_growth.gestures(config, NodePlace::PanelItem),
-            ),
-            name if *name == self.stall_pressure.name() => NodeCard::described(
-                self.stall_pressure.sections(),
-                &self.stall_pressure.gestures(config, NodePlace::PanelItem),
-            ),
-            name if *name == self.swap_paging.name() => NodeCard::described(
-                self.swap_paging.sections(),
-                &self.swap_paging.gestures(config, NodePlace::PanelItem),
-            ),
-            name => self
-                .memory_slots
-                .values()
-                .find(|slot| slot.name == *name)
-                .map(|slot| {
-                    NodeCard::described(
-                        slot.sections(readings),
-                        &slot.gestures(config, self.row_input(NodePlace::PanelItem)),
-                    )
-                })
-                .or_else(|| {
-                    self.module_temperatures
-                        .values()
-                        .find(|module| module.name() == *name)
-                        .map(|module| {
-                            NodeCard::described(
-                                module.sections(readings),
-                                &module.gestures(config, self.row_input(NodePlace::PanelItem)),
-                            )
-                        })
-                })
-                .unwrap_or_else(NodeCard::default),
-        }
-    }
-
     fn to_rows(
         &mut self,
         message: &NodeStateMessage,
@@ -358,10 +295,15 @@ impl PanelNode for MemoryBoardGroup {
         clock: Clock,
         place: NodePlace,
     ) -> Element<'node, MemoryBoardMessage> {
+        fn icon_view<'node>(config: &Config) -> Element<'node, MemoryBoardMessage> {
+            IconGlyph::from(Phosphor::Database(Weight::Regular))
+                .view(config.theme.font.icon_size_px, text_color)
+        }
+
         match place {
             NodePlace::MenuHeader(layout) | NodePlace::MenuRow(layout) => MenuRow::new(
                 MenuRowContent::new(self.name().to_string())
-                    .icon(move |_engagement| self.icon_view(config))
+                    .icon(move |_engagement| icon_view(config))
                     .value(self.memory_usage.value_view(config))
                     .toggles(self.state.toggles(config, MenuRowEmphasis::Plain)),
             )
@@ -387,12 +329,10 @@ impl PanelNode for MemoryBoardGroup {
             )
             .align_y(Alignment::Center)
             .into(),
-            NodePlace::Handle(_) => {
-                row![self.icon_view(config), self.memory_usage.value_view(config)]
-                    .spacing(config.theme.spacing.item_gap)
-                    .align_y(Alignment::Center)
-                    .into()
-            }
+            NodePlace::Handle(_) => row![icon_view(config), self.memory_usage.value_view(config)]
+                .spacing(config.theme.spacing.item_gap)
+                .align_y(Alignment::Center)
+                .into(),
         }
     }
 
@@ -467,12 +407,9 @@ impl PanelNode for MemoryBoardGroup {
             std::iter::once(group_liveness)
                 .chain(self.memory_slots.values().map(|slot| slot.state.liveness())),
         ) {
-            NodeFeed::on_bus::<HostHardware, _>(
-                &self.system_bus,
-                |bus, ()| bus,
-                |delivery| MemoryBoardMessage::Hardware(Box::new(delivery)),
-            )
-            .subscription()
+            self.system_bus
+                .snapshot_subscription::<HostHardware>(|bus| bus)
+                .map(|delivery| MemoryBoardMessage::Hardware(Box::new(delivery)))
         } else {
             Subscription::none()
         };
@@ -483,11 +420,8 @@ impl PanelNode for MemoryBoardGroup {
                     .map(|module| module.state.liveness()),
             ),
         ) {
-            NodeFeed::snapshot_feed::<MemoryModuleTemperatures>(
-                (),
-                MemoryBoardMessage::ModuleTemperatures,
-            )
-            .subscription()
+            snapshot_subscription::<MemoryModuleTemperatures>(())
+                .map(MemoryBoardMessage::ModuleTemperatures)
         } else {
             Subscription::none()
         };
@@ -507,5 +441,58 @@ impl PanelNode for MemoryBoardGroup {
                 .subscription(config)
                 .map(MemoryBoardMessage::SwapPaging),
         ])
+    }
+}
+
+impl HoverCarded for MemoryBoardGroup {
+    type CardInput<'input> = &'input NodeName;
+
+    fn name(&self) -> NodeName {
+        NodeName::fixed(IndicatorGroupFamily::MemoryBoard.title())
+    }
+
+    fn card<'node>(
+        &'node self,
+        config: &'node Config,
+        clock: Clock,
+        row: &'node NodeName,
+    ) -> NodeCard {
+        let headline_name = self.memory_usage.name();
+        let row = self.state.headline_row(row, &headline_name);
+        let readings = &self.readings;
+        match row {
+            name if *name == self.memory_usage.name() => {
+                self.memory_usage.card(config, clock, NodePlace::PanelItem)
+            }
+            name if *name == self.memory_growth.name() => {
+                self.memory_growth.card(config, clock, NodePlace::PanelItem)
+            }
+            name if *name == self.stall_pressure.name() => {
+                self.stall_pressure
+                    .card(config, clock, NodePlace::PanelItem)
+            }
+            name if *name == self.swap_paging.name() => {
+                self.swap_paging.card(config, clock, NodePlace::PanelItem)
+            }
+            name => self
+                .memory_slots
+                .values()
+                .find(|slot| slot.name == *name)
+                .map(|slot| {
+                    NodeCard::described(
+                        slot.sections(readings),
+                        &slot.gestures(config, self.row_input(NodePlace::PanelItem)),
+                    )
+                })
+                .or_else(|| {
+                    self.module_temperatures
+                        .values()
+                        .find(|module| module.name() == *name)
+                        .map(|module| {
+                            module.card(config, clock, self.row_input(NodePlace::PanelItem))
+                        })
+                })
+                .unwrap_or_else(NodeCard::default),
+        }
     }
 }

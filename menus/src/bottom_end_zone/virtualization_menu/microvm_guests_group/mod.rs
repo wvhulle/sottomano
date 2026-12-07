@@ -1,6 +1,7 @@
+use sottomano_surfaces::background_runtime::background_work::snapshot_subscription;
 use sottomano_system_readings::system_protocol_clients::dbus_desktop_buses::SystemBus;
 
-use crate::group_indicators::node_tree::BusLink;
+use crate::group_indicators::node_tree::{BusLink, HoverCarded};
 mod microvm_guest_row;
 
 use std::{collections::BTreeMap, mem::take};
@@ -38,8 +39,8 @@ pub use self::microvm_guest_row::{
 use super::reconciled_rows::reconciled_rows;
 use crate::group_indicators::{
     node_tree::{
-        GroupState, Liveness, NodeAction, NodeCard, NodeFeed, NodePlace, NodeStateMessage,
-        NodeValue, PanelItem, PanelNode, PinState, RestoredStates,
+        GroupState, Liveness, NodeAction, NodeCard, NodePlace, NodeStateMessage, NodeValue,
+        PanelItem, PanelNode, PinState, RestoredStates,
     },
     subscribed_snapshot::SubscribedSnapshot,
 };
@@ -97,11 +98,6 @@ impl Default for MicrovmGuestsGroup {
 }
 
 impl MicrovmGuestsGroup {
-    #[must_use]
-    pub fn name(&self) -> NodeName {
-        NodeName::fixed(IndicatorGroupFamily::MicrovmGuests.title())
-    }
-
     fn status_look(&self) -> StatusLook {
         match self.probe.get() {
             Some(probe) if probe.running_count > 0 => StatusLook::default(),
@@ -205,17 +201,6 @@ impl MicrovmGuestsGroup {
                 )
             })
             .collect()
-    }
-
-    #[must_use]
-    pub fn card(&self, row: &NodeName, config: &Config, clock: Clock) -> NodeCard {
-        match self.guests.get(&row.to_string()) {
-            Some(guest) => NodeCard::described(
-                guest.sections(clock),
-                &guest.gestures(config, NodePlace::PanelItem),
-            ),
-            None => NodeCard::default(),
-        }
     }
 
     fn to_guests(
@@ -354,34 +339,24 @@ impl PanelNode for MicrovmGuestsGroup {
             || rows_liveness().any(|liveness| liveness == Liveness::Open);
         let listing_feeds = if listed {
             Subscription::batch([
-                NodeFeed::on_bus::<MicrovmUnits, _>(
-                    &self.system_bus,
-                    |bus, ()| bus,
-                    MicrovmGuestsMessage::Units,
-                )
-                .subscription(),
-                NodeFeed::snapshot_feed::<FamilyListings<MicrovmGuestListing>>(
-                    (),
-                    MicrovmGuestsMessage::Listings,
-                )
-                .subscription(),
+                self.system_bus
+                    .snapshot_subscription::<MicrovmUnits>(|bus| bus)
+                    .map(MicrovmGuestsMessage::Units),
+                snapshot_subscription::<FamilyListings<MicrovmGuestListing>>(())
+                    .map(MicrovmGuestsMessage::Listings),
             ])
         } else {
             Subscription::none()
         };
         let detail_feed = if detailed {
-            NodeFeed::snapshot_feed::<FamilyDetails<MicrovmGuest>>(
-                (),
-                MicrovmGuestsMessage::Machines,
-            )
-            .subscription()
+            snapshot_subscription::<FamilyDetails<MicrovmGuest>>(())
+                .map(MicrovmGuestsMessage::Machines)
         } else {
             Subscription::none()
         };
         Subscription::batch(
             [
-                NodeFeed::snapshot_feed::<MicrovmProbe>((), MicrovmGuestsMessage::Probe)
-                    .subscription(),
+                snapshot_subscription::<MicrovmProbe>(()).map(MicrovmGuestsMessage::Probe),
                 listing_feeds,
                 detail_feed,
             ]
@@ -393,5 +368,25 @@ impl PanelNode for MicrovmGuestsGroup {
                     .map(|(name, message)| MicrovmGuestsMessage::Guest(name, message))
             })),
         )
+    }
+}
+
+impl HoverCarded for MicrovmGuestsGroup {
+    type CardInput<'input> = &'input NodeName;
+
+    fn name(&self) -> NodeName {
+        NodeName::fixed(IndicatorGroupFamily::MicrovmGuests.title())
+    }
+
+    fn card<'node>(
+        &'node self,
+        config: &'node Config,
+        clock: Clock,
+        row: &'node NodeName,
+    ) -> NodeCard {
+        match self.guests.get(&row.to_string()) {
+            Some(guest) => guest.card(config, clock, NodePlace::PanelItem),
+            None => NodeCard::default(),
+        }
     }
 }

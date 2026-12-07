@@ -21,14 +21,11 @@ use sottomano_system_readings::network_connectivity::bluez_bluetooth::AdapterPow
 use sottomano_toml_config::Config;
 use zbus::zvariant::OwnedObjectPath;
 
-use super::{
-    adapter_radio::power_description,
-    bluetooth_adapter::{BluetoothAdapterReadings, BluetoothRowInput},
-};
+use super::{adapter_radio::power_description, bluetooth_adapter::BluetoothAdapterReadings};
 use crate::group_indicators::{
     node_tree::{
-        GestureResponse, IndicatorState, NodeAction, NodeGesture, NodeGestures, NodePlace,
-        NodeStateMessage, PanelItem, PanelNode,
+        GestureResponse, HoverCarded, IndicatorState, NodeAction, NodeCard, NodeGesture,
+        NodeGestures, NodePlace, NodeStateMessage, PanelItem, PanelNode, PlacedReading,
     },
     toggle_control::SwitchPosition,
 };
@@ -74,64 +71,18 @@ impl From<NodeStateMessage> for AdapterPowerMessage {
     }
 }
 
-impl AdapterPowerControl {
-    pub fn name(&self) -> NodeName {
-        NodeName::fixed(BLUETOOTH_POWER_NAME)
-    }
-
-    pub fn sections(&self, readings: &BluetoothAdapterReadings) -> Vec<Section> {
-        vec![Section::new(
-            "Status",
-            dictionary_table([
-                LabeledValue::new("Adapter", readings.adapter.controller_name.as_str()),
-                LabeledValue::new("Power", power_description(&readings.adapter.power)),
-            ]),
-        )]
-    }
-
-    fn icon_view<'node>(
-        &self,
-        config: &Config,
-        readings: &BluetoothAdapterReadings,
-    ) -> Element<'node, AdapterPowerMessage> {
-        status_glyph(
-            Phosphor::Power(Weight::Regular).into(),
-            power_status_look(&readings.adapter.power),
-            config.theme.font.icon_size_px,
-        )
-    }
-
-    fn value_view<'node>(
-        &self,
-        config: &'node Config,
-        readings: &'node BluetoothAdapterReadings,
-        gestures: &NodeGestures<'node, AdapterPowerMessage>,
-    ) -> Element<'node, AdapterPowerMessage> {
-        readings
-            .freshness
-            .value(&readings.adapter)
-            .view(config, |adapter| {
-                row![
-                    panel_text(&config.theme.font, power_description(&adapter.power)),
-                    gestures.power_glyph().view(config),
-                ]
-                .spacing(config.theme.spacing.item_gap)
-                .align_y(Alignment::Center)
-                .into()
-            })
-    }
-}
+impl AdapterPowerControl {}
 
 impl PanelNode for AdapterPowerControl {
     type Message = AdapterPowerMessage;
-    type Input<'input> = BluetoothRowInput<'input>;
+    type Input<'input> = PlacedReading<'input, BluetoothAdapterReadings>;
 
     fn gestures<'node>(
         &'node self,
         _config: &'node Config,
-        input: BluetoothRowInput<'node>,
+        input: PlacedReading<'node, BluetoothAdapterReadings>,
     ) -> NodeGestures<'node, AdapterPowerMessage> {
-        let readings = input.readings;
+        let readings = input.reading;
         let power = &readings.adapter.power;
         NodeGestures {
             gestures: vec![NodeGesture {
@@ -157,22 +108,52 @@ impl PanelNode for AdapterPowerControl {
         &'node self,
         config: &'node Config,
         _clock: Clock,
-        input: BluetoothRowInput<'node>,
+        input: PlacedReading<'node, BluetoothAdapterReadings>,
     ) -> Element<'node, AdapterPowerMessage> {
+        fn value_view<'node>(
+            config: &'node Config,
+            readings: &'node BluetoothAdapterReadings,
+            gestures: &NodeGestures<'node, AdapterPowerMessage>,
+        ) -> Element<'node, AdapterPowerMessage> {
+            readings
+                .freshness
+                .value(&readings.adapter)
+                .view(config, |adapter| {
+                    row![
+                        panel_text(&config.theme.font, power_description(&adapter.power)),
+                        gestures.power_glyph().view(config),
+                    ]
+                    .spacing(config.theme.spacing.item_gap)
+                    .align_y(Alignment::Center)
+                    .into()
+                })
+        }
+
+        fn icon_view<'node>(
+            config: &Config,
+            readings: &BluetoothAdapterReadings,
+        ) -> Element<'node, AdapterPowerMessage> {
+            status_glyph(
+                Phosphor::Power(Weight::Regular).into(),
+                power_status_look(&readings.adapter.power),
+                config.theme.font.icon_size_px,
+            )
+        }
+
         let gestures = self.gestures(config, input);
         match input.place {
             NodePlace::MenuRow(layout) | NodePlace::MenuHeader(layout) => gestures
                 .menu_row(MenuRow::new(
                     MenuRowContent::new(self.name().to_string())
-                        .icon(move |_engagement| self.icon_view(config, input.readings))
-                        .value(self.value_view(config, input.readings, &gestures))
+                        .icon(move |_engagement| icon_view(config, input.reading))
+                        .value(value_view(config, input.reading, &gestures))
                         .toggles(self.state.toggles(config)),
                 ))
                 .view(layout, menu_metrics(config)),
             NodePlace::PanelItem => PanelItem::new(
                 row![
-                    self.icon_view(config, input.readings),
-                    self.value_view(config, input.readings, &gestures)
+                    icon_view(config, input.reading),
+                    value_view(config, input.reading, &gestures)
                 ]
                 .spacing(config.theme.spacing.item_gap)
                 .align_y(Alignment::Center)
@@ -180,7 +161,7 @@ impl PanelNode for AdapterPowerControl {
             )
             .pressed_by(gestures)
             .view(&self.state, config),
-            NodePlace::Handle(_) => self.value_view(config, input.readings, &gestures),
+            NodePlace::Handle(_) => value_view(config, input.reading, &gestures),
         }
     }
 
@@ -198,5 +179,32 @@ impl PanelNode for AdapterPowerControl {
             .into(),
             AdapterPowerMessage::State(message) => self.state.update(message),
         }
+    }
+}
+
+impl HoverCarded for AdapterPowerControl {
+    type CardInput<'input> = PlacedReading<'input, BluetoothAdapterReadings>;
+
+    fn name(&self) -> NodeName {
+        NodeName::fixed(BLUETOOTH_POWER_NAME)
+    }
+
+    fn card<'node>(
+        &'node self,
+        config: &'node Config,
+        _clock: Clock,
+        input: Self::CardInput<'node>,
+    ) -> NodeCard {
+        let readings = input.reading;
+        let sections = {
+            vec![Section::new(
+                "Status",
+                dictionary_table([
+                    LabeledValue::new("Adapter", readings.adapter.controller_name.as_str()),
+                    LabeledValue::new("Power", power_description(&readings.adapter.power)),
+                ]),
+            )]
+        };
+        NodeCard::described(sections, &self.gestures(config, input))
     }
 }

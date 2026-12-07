@@ -36,8 +36,8 @@ use self::{
 };
 use crate::group_indicators::{
     node_tree::{
-        AlertDeclaration, BusLink, GroupState, IndicatorState, NodeAction, NodeCard, NodeFeed,
-        NodePlace, NodeStateMessage, PanelItem, PanelNode, PinState, Presence,
+        AlertDeclaration, BusLink, GroupState, HoverCarded, IndicatorState, NodeAction, NodeCard,
+        NodePlace, NodeStateMessage, PanelItem, PanelNode, PinState, PlacedReading, Presence,
     },
     subscribed_snapshot::SubscribedSnapshot,
 };
@@ -51,12 +51,6 @@ mod sqlite_daily_metered_traffic;
 pub struct ReachabilityReadings {
     pub throughput: SubscribedSnapshot<InterfaceThroughput>,
     pub metered_volume: MeteredVolumeTally,
-}
-
-#[derive(Clone, Copy)]
-pub struct ReachabilityRowInput<'input> {
-    pub readings: &'input ReachabilityReadings,
-    pub place: NodePlace,
 }
 
 pub struct ReachabilityGroup {
@@ -131,21 +125,11 @@ impl Default for ReachabilityGroup {
 }
 
 impl ReachabilityGroup {
-    #[must_use]
-    pub fn name(&self) -> NodeName {
-        NodeName::fixed(IndicatorGroupFamily::Reachability.title())
-    }
-
-    fn row_input(&self, place: NodePlace) -> ReachabilityRowInput<'_> {
-        ReachabilityRowInput {
-            readings: &self.readings,
+    fn row_input(&self, place: NodePlace) -> PlacedReading<'_, ReachabilityReadings> {
+        PlacedReading {
+            reading: &self.readings,
             place,
         }
-    }
-
-    fn icon_view<'node>(&self, config: &Config) -> Element<'node, ReachabilityMessage> {
-        IconGlyph::from(Phosphor::GlobeSimple(Weight::Regular))
-            .view(config.theme.font.icon_size_px, text_color)
     }
 
     fn headline_view<'node>(
@@ -225,38 +209,6 @@ impl ReachabilityGroup {
         )
     }
 
-    #[must_use]
-    pub fn card(&self, config: &Config, row: &NodeName) -> NodeCard {
-        let headline_name = self.uplink_state.name();
-        let row = self.state.headline_row(row, &headline_name);
-        let readings = &self.readings;
-        let input = self.row_input(NodePlace::PanelItem);
-        match row {
-            name if *name == self.uplink_state.name() => NodeCard::described(
-                self.uplink_state.sections(),
-                &self.uplink_state.gestures(config, NodePlace::PanelItem),
-            ),
-            name if *name == self.download.name() => NodeCard::described(
-                self.download.sections(readings),
-                &self.download.gestures(config, input),
-            ),
-            name if *name == self.upload.name() => NodeCard::described(
-                self.upload.sections(readings),
-                &self.upload.gestures(config, input),
-            ),
-            name if *name == self.internet_round_trip.name() => NodeCard::described(
-                self.internet_round_trip.sections(),
-                &self
-                    .internet_round_trip
-                    .gestures(config, NodePlace::PanelItem),
-            ),
-            _ => NodeCard {
-                sections: Vec::new(),
-                press_actions: Vec::new(),
-            },
-        }
-    }
-
     fn tally_metered_volume(&mut self, config: &Config, clock: Clock) -> Task<ReachabilityMessage> {
         let Some(throughput) = self.readings.throughput.get() else {
             return Task::none();
@@ -317,10 +269,15 @@ impl PanelNode for ReachabilityGroup {
         clock: Clock,
         place: NodePlace,
     ) -> Element<'node, ReachabilityMessage> {
+        fn icon_view<'node>(config: &Config) -> Element<'node, ReachabilityMessage> {
+            IconGlyph::from(Phosphor::GlobeSimple(Weight::Regular))
+                .view(config.theme.font.icon_size_px, text_color)
+        }
+
         match place {
             NodePlace::MenuHeader(layout) | NodePlace::MenuRow(layout) => MenuRow::new(
                 MenuRowContent::new(self.name().to_string())
-                    .icon(move |_engagement| self.icon_view(config))
+                    .icon(move |_engagement| icon_view(config))
                     .value(self.headline_view(config, clock, NodePlace::Handle(Default::default())))
                     .toggles(self.state.toggles(config, MenuRowEmphasis::Plain)),
             )
@@ -351,13 +308,12 @@ impl PanelNode for ReachabilityGroup {
             )
             .align_y(Alignment::Center)
             .into(),
-            NodePlace::Handle(_) => row![
-                self.icon_view(config),
-                self.headline_view(config, clock, place)
-            ]
-            .spacing(config.theme.spacing.item_gap)
-            .align_y(Alignment::Center)
-            .into(),
+            NodePlace::Handle(_) => {
+                row![icon_view(config), self.headline_view(config, clock, place)]
+                    .spacing(config.theme.spacing.item_gap)
+                    .align_y(Alignment::Center)
+                    .into()
+            }
         }
     }
 
@@ -414,12 +370,9 @@ impl PanelNode for ReachabilityGroup {
 
     fn subscription(&self, config: &Config) -> Subscription<ReachabilityMessage> {
         Subscription::batch([
-            NodeFeed::on_bus::<InterfaceThroughput, _>(
-                &self.system_bus,
-                |bus, ()| bus,
-                ReachabilityMessage::Throughput,
-            )
-            .subscription(),
+            self.system_bus
+                .snapshot_subscription::<InterfaceThroughput>(|bus| bus)
+                .map(ReachabilityMessage::Throughput),
             self.uplink_state
                 .subscription(config)
                 .map(ReachabilityMessage::UplinkState),
@@ -427,5 +380,40 @@ impl PanelNode for ReachabilityGroup {
                 .subscription(config)
                 .map(ReachabilityMessage::InternetRoundTrip),
         ])
+    }
+}
+
+impl HoverCarded for ReachabilityGroup {
+    type CardInput<'input> = &'input NodeName;
+
+    fn name(&self) -> NodeName {
+        NodeName::fixed(IndicatorGroupFamily::Reachability.title())
+    }
+
+    fn card<'node>(
+        &'node self,
+        config: &'node Config,
+        clock: Clock,
+        row: &'node NodeName,
+    ) -> NodeCard {
+        let headline_name = self.uplink_state.name();
+        let row = self.state.headline_row(row, &headline_name);
+        let _readings = &self.readings;
+        let input = self.row_input(NodePlace::PanelItem);
+        match row {
+            name if *name == self.uplink_state.name() => {
+                self.uplink_state.card(config, clock, NodePlace::PanelItem)
+            }
+            name if *name == self.download.name() => self.download.card(config, clock, input),
+            name if *name == self.upload.name() => self.upload.card(config, clock, input),
+            name if *name == self.internet_round_trip.name() => {
+                self.internet_round_trip
+                    .card(config, clock, NodePlace::PanelItem)
+            }
+            _ => NodeCard {
+                sections: Vec::new(),
+                press_actions: Vec::new(),
+            },
+        }
     }
 }

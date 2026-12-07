@@ -4,7 +4,8 @@ use iced::{
     widget::{Row, row},
 };
 use sottomano_surfaces::{
-    background_runtime::clock::Clock, shell_theme::menu_row_metrics::menu_metrics,
+    background_runtime::{background_work::snapshot_subscription, clock::Clock},
+    shell_theme::menu_row_metrics::menu_metrics,
 };
 use sottomano_system_readings::voice_dictation_input::{
     huggingface_model_card::HuggingFaceModelCard, notulist_dbus_dictation::NotulistDictation,
@@ -23,7 +24,7 @@ use super::{
     speech_model::SpeechModel,
 };
 use crate::group_indicators::node_tree::{
-    Liveness, NodeAction, NodeFeed, NodePlace, NodeStateMessage, PanelItem, PanelNode, PinState,
+    HoverCarded, Liveness, NodeAction, NodePlace, NodeStateMessage, PanelItem, PanelNode, PinState,
     Presence,
 };
 
@@ -133,7 +134,7 @@ impl PanelNode for VoiceDictationGroup {
                     }),
                     pinned(
                         self.speech_model.state.effective_pin(),
-                        self.speech_model.presence(readings),
+                        self.presence_of_speech_model(),
                     )
                     .then(|| {
                         self.speech_model
@@ -142,7 +143,7 @@ impl PanelNode for VoiceDictationGroup {
                     }),
                     pinned(
                         self.runtime_configuration.state.effective_pin(),
-                        self.runtime_configuration.presence(readings),
+                        self.presence_of_runtime_configuration(),
                     )
                     .then(|| {
                         self.runtime_configuration
@@ -151,7 +152,7 @@ impl PanelNode for VoiceDictationGroup {
                     }),
                     pinned(
                         self.inference_hardware.state.effective_pin(),
-                        self.inference_hardware.presence(readings),
+                        self.presence_of_inference_hardware(),
                     )
                     .then(|| {
                         self.inference_hardware
@@ -303,33 +304,24 @@ impl PanelNode for VoiceDictationGroup {
         .iter()
         .any(|liveness| *liveness != Liveness::Closed);
         let engine_feed = if engine_readers_live {
-            NodeFeed::on_bus::<NotulistEngine, _>(
-                &self.session_bus,
-                |bus, ()| bus,
-                VoiceDictationMessage::Engine,
-            )
-            .subscription()
+            self.session_bus
+                .snapshot_subscription::<NotulistEngine>(|bus| bus)
+                .map(VoiceDictationMessage::Engine)
         } else {
             Subscription::none()
         };
         let model_card_feed = match self.speech_model.state.liveness() {
             Liveness::Open => match self.readings.model_repository() {
-                Some(repository) => NodeFeed::snapshot_feed::<HuggingFaceModelCard>(
-                    repository,
-                    VoiceDictationMessage::ModelCard,
-                )
-                .subscription(),
+                Some(repository) => snapshot_subscription::<HuggingFaceModelCard>(repository)
+                    .map(VoiceDictationMessage::ModelCard),
                 None => Subscription::none(),
             },
             Liveness::Pinned | Liveness::Watched | Liveness::Closed => Subscription::none(),
         };
         Subscription::batch([
-            NodeFeed::on_bus::<NotulistDictation, _>(
-                &self.session_bus,
-                |bus, ()| bus,
-                VoiceDictationMessage::Dictation,
-            )
-            .subscription(),
+            self.session_bus
+                .snapshot_subscription::<NotulistDictation>(|bus| bus)
+                .map(VoiceDictationMessage::Dictation),
             engine_feed,
             model_card_feed,
             self.interface_mismatch

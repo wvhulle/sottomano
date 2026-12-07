@@ -39,7 +39,6 @@ impl ConnectedControllerRow {
     }
 
     pub fn icon_view<'node>(
-        &self,
         config: &Config,
         connected: &ConnectedController<'_>,
         look: StatusLook,
@@ -64,7 +63,6 @@ impl ConnectedControllerRow {
     }
 
     pub fn value_view<'node>(
-        &self,
         config: &Config,
         connected: &ConnectedController<'_>,
     ) -> Element<'node, NodeStateMessage> {
@@ -91,20 +89,20 @@ impl PanelNode for ConnectedControllerRow {
             NodePlace::MenuRow(layout) | NodePlace::MenuHeader(layout) => MenuRow::new(
                 MenuRowContent::new(self.name().to_string())
                     .icon(move |engagement| {
-                        self.icon_view(
+                        Self::icon_view(
                             config,
                             &input.connected_controller(config),
                             look.engaged_as(engagement),
                         )
                     })
-                    .value(self.value_view(config, &connected))
+                    .value(Self::value_view(config, &connected))
                     .toggles(self.state.toggles(config)),
             )
             .view(layout, menu_metrics(config)),
-            NodePlace::PanelItem => PanelItem::new(self.icon_view(config, &connected, look))
-                .value(self.value_view(config, &connected))
+            NodePlace::PanelItem => PanelItem::new(Self::icon_view(config, &connected, look))
+                .value(Self::value_view(config, &connected))
                 .view(&self.state, config),
-            NodePlace::Handle(_) => self.value_view(config, &connected),
+            NodePlace::Handle(_) => Self::value_view(config, &connected),
         }
     }
 

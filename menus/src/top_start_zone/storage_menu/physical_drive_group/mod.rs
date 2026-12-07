@@ -9,7 +9,7 @@ use iced::{
     widget::{Column, Row, Space},
 };
 use sottomano_surfaces::{
-    background_runtime::clock::Clock,
+    background_runtime::{background_work::snapshot_subscription, clock::Clock},
     glyph_icons::{
         icon_glyph::IconGlyph,
         phosphor::{Phosphor, Weight},
@@ -35,8 +35,8 @@ use self::{
 };
 use crate::group_indicators::{
     node_tree::{
-        CascadeGroup, GroupState, Liveness, NodeAction, NodeCard, NodeFeed, NodePlace,
-        NodeStateMessage, NodeValue, PanelNode, RestoredStates,
+        CascadeGroup, GroupState, Liveness, NodeAction, NodeCard, NodePlace, NodeStateMessage,
+        NodeValue, PanelNode, RestoredStates,
     },
     subscribed_snapshot::SubscribedSnapshot,
 };
@@ -211,13 +211,14 @@ impl PhysicalDriveGroup {
         identity: &IndicatorGroupIdentity,
         row: &NodeName,
         config: &Config,
+        clock: Clock,
     ) -> NodeCard {
         match self
             .cards
             .values()
             .find(|card| card.state.identity == *identity)
         {
-            Some(card) => card.card(row, config),
+            Some(card) => card.card(row, config, clock),
             None => NodeCard::default(),
         }
     }
@@ -333,49 +334,40 @@ impl PanelNode for PhysicalDriveGroup {
                 )
                 .any(live);
             let space = if space_live {
-                NodeFeed::keyed::<DiskSpaceOccupancy, KernelDevice>(
-                    card.occupancy_inputs.clone(),
-                    card.disk.clone(),
-                    |disk, delivery| {
+                snapshot_subscription::<DiskSpaceOccupancy>(card.occupancy_inputs.clone())
+                    .with(card.disk.clone())
+                    .map(|(disk, delivery)| {
                         PhysicalDriveMessage::Instance(
                             disk,
                             DiskDriveMessage::Space(Box::new(delivery)),
                         )
-                    },
-                )
-                .subscription()
+                    })
             } else {
                 Subscription::none()
             };
             let activity = if live(card.disk_reads.state.liveness())
                 || live(card.disk_writes.state.liveness())
             {
-                NodeFeed::keyed::<DiskActivity, KernelDevice>(
-                    card.disk.clone(),
-                    card.disk.clone(),
-                    |disk, delivery| {
+                snapshot_subscription::<DiskActivity>(card.disk.clone())
+                    .with(card.disk.clone())
+                    .map(|(disk, delivery)| {
                         PhysicalDriveMessage::Instance(disk, DiskDriveMessage::Activity(delivery))
-                    },
-                )
-                .subscription()
+                    })
             } else {
                 Subscription::none()
             };
             let health = if live(card.drive_health.state.liveness()) {
-                NodeFeed::keyed::<DriveHealth, KernelDevice>(
-                    DriveHealthInputs {
-                        disk: card.disk.clone(),
-                        sensor: sensor.clone(),
-                    },
-                    card.disk.clone(),
-                    |disk, delivery| {
-                        PhysicalDriveMessage::Instance(
-                            disk,
-                            DiskDriveMessage::DriveHealth(DriveHealthMessage::Health(delivery)),
-                        )
-                    },
-                )
-                .subscription()
+                snapshot_subscription::<DriveHealth>(DriveHealthInputs {
+                    disk: card.disk.clone(),
+                    sensor: sensor.clone(),
+                })
+                .with(card.disk.clone())
+                .map(|(disk, delivery)| {
+                    PhysicalDriveMessage::Instance(
+                        disk,
+                        DiskDriveMessage::DriveHealth(DriveHealthMessage::Health(delivery)),
+                    )
+                })
             } else {
                 Subscription::none()
             };
@@ -383,11 +375,8 @@ impl PanelNode for PhysicalDriveGroup {
         });
         Subscription::batch(
             once(
-                NodeFeed::snapshot_feed::<BlockFilesystemDiscovery>(
-                    (),
-                    PhysicalDriveMessage::Discovered,
-                )
-                .subscription(),
+                snapshot_subscription::<BlockFilesystemDiscovery>(())
+                    .map(PhysicalDriveMessage::Discovered),
             )
             .chain(card_feeds),
         )

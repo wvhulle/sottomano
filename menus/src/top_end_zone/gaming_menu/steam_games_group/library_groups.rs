@@ -136,14 +136,12 @@ impl SteamGame {
         activity: GameActivity<'_>,
     ) -> Element<'node, SteamGameMessage> {
         match activity {
-            GameActivity::Running { .. } => self
-                .running_game
-                .value_view(config, activity)
-                .map(SteamGameMessage::RunningGame),
-            GameActivity::Installed(_) => self
-                .install_size
-                .value_view(config, activity)
-                .map(SteamGameMessage::InstallSize),
+            GameActivity::Running { .. } => {
+                RunningGameRow::value_view(config, activity).map(SteamGameMessage::RunningGame)
+            }
+            GameActivity::Installed(_) => {
+                InstallSizeRow::value_view(config, activity).map(SteamGameMessage::InstallSize)
+            }
         }
     }
 

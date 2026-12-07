@@ -18,10 +18,11 @@ use sottomano_system_readings::network_connectivity::{
 };
 use sottomano_toml_config::Config;
 
-use super::mobile_modem::{MobileModemReadings, ModemRowInput};
+use super::mobile_modem::MobileModemReadings;
 use crate::{
     group_indicators::node_tree::{
-        IndicatorState, NodeAction, NodePlace, NodeStateMessage, PanelItem, PanelNode, Presence,
+        HoverCarded, IndicatorState, NodeAction, NodeCard, NodePlace, NodeStateMessage, PanelItem,
+        PanelNode, PlacedReading, Presence,
     },
     top_start_zone::network_menu::interface_address_sections::{
         AddressFamily, InterfaceAddressIndicator,
@@ -34,10 +35,6 @@ pub struct ModemAddress {
 }
 
 impl ModemAddress {
-    pub fn name(&self) -> NodeName {
-        NodeName::fixed(self.family.title())
-    }
-
     fn family_address<'readings>(
         &self,
         readings: &'readings MobileModemReadings,
@@ -55,16 +52,6 @@ impl ModemAddress {
         }
     }
 
-    pub fn sections(&self, readings: &MobileModemReadings) -> Vec<Section> {
-        let BearerAddress::Assigned(address) = self.family_address(readings) else {
-            return Vec::new();
-        };
-        vec![Section::new(
-            "Address",
-            dictionary_table([LabeledValue::new("Address", address.as_str())]),
-        )]
-    }
-
     fn icon_view<'node>(&self, config: &Config) -> Element<'node, NodeStateMessage> {
         IconGlyph::from(
             InterfaceAddressIndicator {
@@ -78,13 +65,13 @@ impl ModemAddress {
 
 impl PanelNode for ModemAddress {
     type Message = NodeStateMessage;
-    type Input<'input> = ModemRowInput<'input>;
+    type Input<'input> = PlacedReading<'input, MobileModemReadings>;
 
     fn view<'node>(
         &'node self,
         config: &'node Config,
         _clock: Clock,
-        input: ModemRowInput<'node>,
+        input: PlacedReading<'node, MobileModemReadings>,
     ) -> Element<'node, NodeStateMessage> {
         match input.place {
             NodePlace::MenuRow(layout) | NodePlace::MenuHeader(layout) => MenuRow::new(
@@ -107,5 +94,32 @@ impl PanelNode for ModemAddress {
         _clock: Clock,
     ) -> NodeAction<NodeStateMessage> {
         self.state.update(message)
+    }
+}
+
+impl HoverCarded for ModemAddress {
+    type CardInput<'input> = PlacedReading<'input, MobileModemReadings>;
+
+    fn name(&self) -> NodeName {
+        NodeName::fixed(self.family.title())
+    }
+
+    fn card<'node>(
+        &'node self,
+        config: &'node Config,
+        _clock: Clock,
+        input: Self::CardInput<'node>,
+    ) -> NodeCard {
+        let readings = input.reading;
+        let sections = 'sections: {
+            let BearerAddress::Assigned(address) = self.family_address(readings) else {
+                break 'sections Vec::new();
+            };
+            vec![Section::new(
+                "Address",
+                dictionary_table([LabeledValue::new("Address", address.as_str())]),
+            )]
+        };
+        NodeCard::described(sections, &self.gestures(config, input))
     }
 }

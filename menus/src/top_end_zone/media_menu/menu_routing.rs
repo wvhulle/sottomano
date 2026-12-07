@@ -4,14 +4,15 @@ use iced::{
     widget::{Column, Row},
 };
 use sottomano_surfaces::background_runtime::clock::Clock;
+use sottomano_system_readings::desktop_windows_apps::desktop_entries::DesktopEntries;
 use sottomano_toml_config::Config;
 
 use super::{
-    MediaMenu, MediaMenuInput, audio_group::AudioMessage, media_group::MediaPlayersMessage,
+    MediaMenu, audio_group::AudioMessage, media_group::MediaPlayersMessage,
     voice_dictation_group::VoiceDictationMessage,
 };
 use crate::group_indicators::node_tree::{
-    CascadeGroup, NodeAction, NodePlace, NodeStateMessage, PanelNode,
+    CascadeGroup, NodeAction, NodePlace, NodeStateMessage, PanelNode, PlacedReading,
 };
 
 #[derive(Debug, Clone)]
@@ -24,13 +25,13 @@ pub enum MediaMenuMessage {
 
 impl PanelNode for MediaMenu {
     type Message = MediaMenuMessage;
-    type Input<'input> = MediaMenuInput<'input>;
+    type Input<'input> = PlacedReading<'input, DesktopEntries>;
 
     fn view<'node>(
         &'node self,
         config: &'node Config,
         clock: Clock,
-        input: MediaMenuInput<'node>,
+        input: PlacedReading<'node, DesktopEntries>,
     ) -> Element<'node, MediaMenuMessage> {
         let group_place = match input.place {
             NodePlace::MenuRow(layout) => NodePlace::MenuHeader(layout),

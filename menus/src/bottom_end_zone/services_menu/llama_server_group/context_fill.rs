@@ -26,10 +26,12 @@ use sottomano_system_readings::ai_usage_spend::llama_server_slots::{
 use sottomano_toml_config::Config;
 use uom::si::{f64::Ratio, ratio::ratio};
 
-use super::LlamaServerInput;
 use crate::group_indicators::{
     gauge::Gauge,
-    node_tree::{IndicatorState, NodeAction, NodePlace, NodeStateMessage, PanelItem, PanelNode},
+    node_tree::{
+        HoverCarded, IndicatorState, NodeAction, NodeCard, NodePlace, NodeStateMessage, PanelItem,
+        PanelNode, PlacedReading,
+    },
 };
 
 fn context_fill(task: &SlotTask, context: u32) -> Ratio {
@@ -77,74 +79,54 @@ pub struct ContextFillRow {
     pub state: IndicatorState,
 }
 
-impl ContextFillRow {
-    pub fn name(&self) -> NodeName {
-        NodeName::Named(Cow::Owned(self.title.clone()))
-    }
-
-    pub fn sections(&self, server: &LlamaServer) -> Vec<Section> {
-        vec![Section::new(
-            "Slots",
-            headed_table(
-                [
-                    ColumnHeading::titled("State").align_x(Horizontal::Left),
-                    ColumnHeading::titled("Tokens"),
-                    ColumnHeading::titled("Fill"),
-                ],
-                server.slots.iter().map(slot_record),
-            ),
-        )]
-    }
-
-    fn icon_view<'node>(
-        &self,
-        config: &Config,
-        _server: &LlamaServer,
-    ) -> Element<'node, NodeStateMessage> {
-        IconGlyph::from(Phosphor::Scroll(Weight::Regular))
-            .view(config.theme.font.icon_size_px, text_color)
-    }
-
-    fn value_view<'node>(
-        &self,
-        config: &'node Config,
-        server: &'node LlamaServer,
-    ) -> Element<'node, NodeStateMessage> {
-        match fullest_busy_slot(&server.slots) {
-            Some(fullest) => Gauge::new(
-                fullest,
-                StatusLook::default(),
-                config.theme.font.icon_size_px,
-                config.theme.line_widths.fill_gauges,
-            )
-            .into(),
-            None => Space::new().into(),
-        }
-    }
-}
+impl ContextFillRow {}
 
 impl PanelNode for ContextFillRow {
     type Message = NodeStateMessage;
-    type Input<'input> = LlamaServerInput<'input>;
+    type Input<'input> = PlacedReading<'input, LlamaServer>;
 
     fn view<'node>(
         &'node self,
         config: &'node Config,
         _clock: Clock,
-        input: LlamaServerInput<'node>,
+        input: PlacedReading<'node, LlamaServer>,
     ) -> Element<'node, NodeStateMessage> {
+        fn value_view<'node>(
+            config: &'node Config,
+            server: &'node LlamaServer,
+        ) -> Element<'node, NodeStateMessage> {
+            match fullest_busy_slot(&server.slots) {
+                Some(fullest) => Gauge::new(
+                    fullest,
+                    StatusLook::default(),
+                    config.theme.font.icon_size_px,
+                    config.theme.line_widths.fill_gauges,
+                )
+                .into(),
+                None => Space::new().into(),
+            }
+        }
+
+        fn icon_view<'node>(
+            config: &Config,
+            _server: &LlamaServer,
+        ) -> Element<'node, NodeStateMessage> {
+            IconGlyph::from(Phosphor::Scroll(Weight::Regular))
+                .view(config.theme.font.icon_size_px, text_color)
+        }
+
         match input.place {
             NodePlace::MenuRow(layout) | NodePlace::MenuHeader(layout) => MenuRow::new(
                 MenuRowContent::new(self.title.clone())
-                    .icon(move |_engagement| self.icon_view(config, input.server))
-                    .value(self.value_view(config, input.server))
+                    .icon(move |_engagement| icon_view(config, input.reading))
+                    .value(value_view(config, input.reading))
                     .toggles(self.state.toggles(config)),
             )
             .view(layout, menu_metrics(config)),
-            NodePlace::PanelItem => PanelItem::new(self.icon_view(config, input.server))
-                .value(self.value_view(config, input.server))
+            NodePlace::PanelItem => PanelItem::new(icon_view(config, input.reading))
+                .value(value_view(config, input.reading))
                 .view(&self.state, config),
-            NodePlace::Handle(_) => self.value_view(config, input.server),
+            NodePlace::Handle(_) => value_view(config, input.reading),
         }
     }
 
@@ -155,5 +137,36 @@ impl PanelNode for ContextFillRow {
         _clock: Clock,
     ) -> NodeAction<NodeStateMessage> {
         self.state.update(message)
+    }
+}
+
+impl HoverCarded for ContextFillRow {
+    type CardInput<'input> = PlacedReading<'input, LlamaServer>;
+
+    fn name(&self) -> NodeName {
+        NodeName::Named(Cow::Owned(self.title.clone()))
+    }
+
+    fn card<'node>(
+        &'node self,
+        config: &'node Config,
+        _clock: Clock,
+        input: Self::CardInput<'node>,
+    ) -> NodeCard {
+        let server = input.reading;
+        let sections = {
+            vec![Section::new(
+                "Slots",
+                headed_table(
+                    [
+                        ColumnHeading::titled("State").align_x(Horizontal::Left),
+                        ColumnHeading::titled("Tokens"),
+                        ColumnHeading::titled("Fill"),
+                    ],
+                    server.slots.iter().map(slot_record),
+                ),
+            )]
+        };
+        NodeCard::described(sections, &self.gestures(config, input))
     }
 }

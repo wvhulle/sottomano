@@ -25,11 +25,11 @@ use sottomano_system_readings::{
 };
 use sottomano_toml_config::Config;
 
-use super::{LoginRowInput, LoginSessionReadings};
+use super::LoginSessionReadings;
 use crate::group_indicators::{
     node_tree::{
-        BusLink, IndicatorState, Liveness, NodeAction, NodeFeed, NodePlace, NodeStateMessage,
-        NodeValue, PanelItem, PanelNode,
+        BusLink, HoverCarded, IndicatorState, Liveness, NodeAction, NodeCard, NodePlace,
+        NodeStateMessage, NodeValue, PanelItem, PanelNode, PlacedReading,
     },
     subscribed_snapshot::SubscribedSnapshot,
 };
@@ -97,59 +97,42 @@ impl From<NodeStateMessage> for ServiceManagerMessage {
     }
 }
 
-impl ServiceManagerRow {
-    pub fn name(&self) -> NodeName {
-        NodeName::fixed(SERVICE_MANAGER_NAME)
-    }
-
-    pub fn sections(&self, readings: &LoginSessionReadings) -> Vec<Section> {
-        readings
-            .identity
-            .sections_described_by(|_| service_manager_sections())
-            .into_iter()
-            .chain(
-                self.service_manager
-                    .sections_described_by(user_service_manager_sections),
-            )
-            .collect()
-    }
-
-    pub fn icon_view<'node>(&self, config: &Config) -> Element<'node, ServiceManagerMessage> {
-        IconGlyph::from(Phosphor::GearSix(Weight::Regular))
-            .view(config.theme.font.icon_size_px, text_color)
-    }
-
-    pub fn value_view<'node>(
-        &self,
-        config: &'node Config,
-        readings: &'node LoginSessionReadings,
-    ) -> Element<'node, ServiceManagerMessage> {
-        NodeValue::from(&readings.identity).view(config, |_| Space::new().into())
-    }
-}
+impl ServiceManagerRow {}
 
 impl PanelNode for ServiceManagerRow {
     type Message = ServiceManagerMessage;
-    type Input<'input> = LoginRowInput<'input>;
+    type Input<'input> = PlacedReading<'input, LoginSessionReadings>;
 
     fn view<'node>(
         &'node self,
         config: &'node Config,
         _clock: Clock,
-        input: LoginRowInput<'node>,
+        input: PlacedReading<'node, LoginSessionReadings>,
     ) -> Element<'node, ServiceManagerMessage> {
+        fn value_view<'node>(
+            config: &'node Config,
+            readings: &'node LoginSessionReadings,
+        ) -> Element<'node, ServiceManagerMessage> {
+            NodeValue::from(&readings.identity).view(config, |_| Space::new().into())
+        }
+
+        fn icon_view<'node>(config: &Config) -> Element<'node, ServiceManagerMessage> {
+            IconGlyph::from(Phosphor::GearSix(Weight::Regular))
+                .view(config.theme.font.icon_size_px, text_color)
+        }
+
         match input.place {
             NodePlace::MenuRow(layout) | NodePlace::MenuHeader(layout) => MenuRow::new(
                 MenuRowContent::new(self.name().to_string())
-                    .icon(move |_engagement| self.icon_view(config))
-                    .value(self.value_view(config, input.readings))
+                    .icon(move |_engagement| icon_view(config))
+                    .value(value_view(config, input.reading))
                     .toggles(self.state.toggles(config)),
             )
             .view(layout, menu_metrics(config)),
-            NodePlace::PanelItem => PanelItem::new(self.icon_view(config))
-                .value(self.value_view(config, input.readings))
+            NodePlace::PanelItem => PanelItem::new(icon_view(config))
+                .value(value_view(config, input.reading))
                 .view(&self.state, config),
-            NodePlace::Handle(_) => self.value_view(config, input.readings),
+            NodePlace::Handle(_) => value_view(config, input.reading),
         }
     }
 
@@ -173,13 +156,40 @@ impl PanelNode for ServiceManagerRow {
 
     fn subscription(&self, _config: &Config) -> Subscription<ServiceManagerMessage> {
         match self.state.liveness() {
-            Liveness::Open => NodeFeed::on_bus::<UserServiceManager, _>(
-                &self.session_bus,
-                |bus, ()| bus,
-                ServiceManagerMessage::ServiceManager,
-            )
-            .subscription(),
+            Liveness::Open => self
+                .session_bus
+                .snapshot_subscription::<UserServiceManager>(|bus| bus)
+                .map(ServiceManagerMessage::ServiceManager),
             Liveness::Pinned | Liveness::Watched | Liveness::Closed => Subscription::none(),
         }
+    }
+}
+
+impl HoverCarded for ServiceManagerRow {
+    type CardInput<'input> = PlacedReading<'input, LoginSessionReadings>;
+
+    fn name(&self) -> NodeName {
+        NodeName::fixed(SERVICE_MANAGER_NAME)
+    }
+
+    fn card<'node>(
+        &'node self,
+        config: &'node Config,
+        _clock: Clock,
+        input: Self::CardInput<'node>,
+    ) -> NodeCard {
+        let readings = input.reading;
+        let sections = {
+            readings
+                .identity
+                .sections_described_by(|_| service_manager_sections())
+                .into_iter()
+                .chain(
+                    self.service_manager
+                        .sections_described_by(user_service_manager_sections),
+                )
+                .collect()
+        };
+        NodeCard::described(sections, &self.gestures(config, input))
     }
 }

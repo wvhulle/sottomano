@@ -28,12 +28,13 @@ use uom::{
 };
 
 use super::{
-    ComputeReadings, ComputeRowInput, chiplet_clock_table::ChipletClockTable,
-    chiplet_live_state::ChipletLiveState, cpu_clock_limits::causes_text,
+    ComputeReadings, chiplet_clock_table::ChipletClockTable, chiplet_live_state::ChipletLiveState,
+    cpu_clock_limits::causes_text,
 };
 use crate::group_indicators::{
     node_tree::{
-        IndicatorState, NodeAction, NodePlace, NodeStateMessage, NodeValue, PanelItem, PanelNode,
+        HoverCarded, IndicatorState, NodeAction, NodeCard, NodePlace, NodeStateMessage, NodeValue,
+        PanelItem, PanelNode, PlacedReading,
     },
     subscribed_snapshot::SubscribedSnapshot,
 };
@@ -97,85 +98,50 @@ pub struct CpuFrequency {
     pub state: IndicatorState,
 }
 
-impl CpuFrequency {
-    pub fn name(&self) -> NodeName {
-        NodeName::fixed(CpuClock::NAME)
-    }
-
-    pub fn sections(&self, readings: &ComputeReadings) -> Vec<Section> {
-        let live = readings.live();
-        let summary = readings.cpu_clock.sections_described_by(|cpu_clock| {
-            let frequency = |key, frequency: Option<Frequency>| {
-                frequency
-                    .map(|frequency| LabeledValue::new(key, Quantity::clock_gigahertz(frequency)))
-            };
-            let shared_causes = cpu_clock.shared_causes();
-            vec![Section::new(
-                "Frequency",
-                dictionary_table(
-                    [
-                        frequency("min", cpu_clock.lowest()),
-                        frequency("avg", cpu_clock.average()),
-                        frequency("max", cpu_clock.highest()),
-                        frequency("floor", cpu_clock.shared_floor()),
-                        frequency("cap", cpu_clock.shared_ceiling()),
-                        frequency("max hw", cpu_clock.shared_hardware_ceiling()),
-                        causes_text(&shared_causes)
-                            .map(|text| LabeledValue::new("limited by", text)),
-                    ]
-                    .into_iter()
-                    .flatten(),
-                ),
-            )]
-        });
-        let per_chiplet = readings.cpu_clock.sections_described_by(|cpu_clock| {
-            live.clock_sections(cpu_clock, &readings.core_loads)
-        });
-        summary.into_iter().chain(per_chiplet).collect()
-    }
-
-    fn icon_view<'node>(&self, config: &Config) -> Element<'node, NodeStateMessage> {
-        IconGlyph::from(CPU_CLOCK_GLYPH).view(config.theme.font.icon_size_px, text_color)
-    }
-
-    fn value_view<'node>(
-        &self,
-        config: &'node Config,
-        readings: &'node ComputeReadings,
-    ) -> Element<'node, NodeStateMessage> {
-        NodeValue::from(&readings.cpu_clock).view(config, |cpu_clock| match cpu_clock.average() {
-            Some(average) => panel_text(
-                &config.theme.font,
-                format!("{:.2}", average.into_format_args(gigahertz, Abbreviation)),
-            )
-            .into(),
-            None => Space::new().into(),
-        })
-    }
-}
+impl CpuFrequency {}
 
 impl PanelNode for CpuFrequency {
     type Message = NodeStateMessage;
-    type Input<'input> = ComputeRowInput<'input>;
+    type Input<'input> = PlacedReading<'input, ComputeReadings>;
 
     fn view<'node>(
         &'node self,
         config: &'node Config,
         _clock: Clock,
-        input: ComputeRowInput<'node>,
+        input: PlacedReading<'node, ComputeReadings>,
     ) -> Element<'node, NodeStateMessage> {
+        fn value_view<'node>(
+            config: &'node Config,
+            readings: &'node ComputeReadings,
+        ) -> Element<'node, NodeStateMessage> {
+            NodeValue::from(&readings.cpu_clock).view(config, |cpu_clock| {
+                match cpu_clock.average() {
+                    Some(average) => panel_text(
+                        &config.theme.font,
+                        format!("{:.2}", average.into_format_args(gigahertz, Abbreviation)),
+                    )
+                    .into(),
+                    None => Space::new().into(),
+                }
+            })
+        }
+
+        fn icon_view<'node>(config: &Config) -> Element<'node, NodeStateMessage> {
+            IconGlyph::from(CPU_CLOCK_GLYPH).view(config.theme.font.icon_size_px, text_color)
+        }
+
         match input.place {
             NodePlace::MenuRow(layout) | NodePlace::MenuHeader(layout) => MenuRow::new(
                 MenuRowContent::new(self.name().to_string())
-                    .icon(move |_engagement| self.icon_view(config))
-                    .value(self.value_view(config, input.readings))
+                    .icon(move |_engagement| icon_view(config))
+                    .value(value_view(config, input.reading))
                     .toggles(self.state.toggles(config)),
             )
             .view(layout, menu_metrics(config)),
-            NodePlace::PanelItem => PanelItem::new(self.icon_view(config))
-                .value(self.value_view(config, input.readings))
+            NodePlace::PanelItem => PanelItem::new(icon_view(config))
+                .value(value_view(config, input.reading))
                 .view(&self.state, config),
-            NodePlace::Handle(_) => self.value_view(config, input.readings),
+            NodePlace::Handle(_) => value_view(config, input.reading),
         }
     }
 
@@ -186,5 +152,55 @@ impl PanelNode for CpuFrequency {
         _clock: Clock,
     ) -> NodeAction<NodeStateMessage> {
         self.state.update(message)
+    }
+}
+
+impl HoverCarded for CpuFrequency {
+    type CardInput<'input> = PlacedReading<'input, ComputeReadings>;
+
+    fn name(&self) -> NodeName {
+        NodeName::fixed(CpuClock::NAME)
+    }
+
+    fn card<'node>(
+        &'node self,
+        config: &'node Config,
+        _clock: Clock,
+        input: Self::CardInput<'node>,
+    ) -> NodeCard {
+        let readings = input.reading;
+        let sections = {
+            let live = readings.live();
+            let summary = readings.cpu_clock.sections_described_by(|cpu_clock| {
+                let frequency = |key, frequency: Option<Frequency>| {
+                    frequency.map(|frequency| {
+                        LabeledValue::new(key, Quantity::clock_gigahertz(frequency))
+                    })
+                };
+                let shared_causes = cpu_clock.shared_causes();
+                vec![Section::new(
+                    "Frequency",
+                    dictionary_table(
+                        [
+                            frequency("min", cpu_clock.lowest()),
+                            frequency("avg", cpu_clock.average()),
+                            frequency("max", cpu_clock.highest()),
+                            frequency("floor", cpu_clock.shared_floor()),
+                            frequency("cap", cpu_clock.shared_ceiling()),
+                            frequency("max hw", cpu_clock.shared_hardware_ceiling()),
+                            causes_text(&shared_causes)
+                                .map(|text| LabeledValue::new("limited by", text)),
+                        ]
+                        .into_iter()
+                        .flatten(),
+                    ),
+                )]
+            });
+            let per_chiplet = readings.cpu_clock.sections_described_by(|cpu_clock| {
+                live.clock_sections(cpu_clock, &readings.core_loads)
+            });
+            summary.into_iter().chain(per_chiplet).collect()
+        };
+        NodeCard::described(sections, &self.gestures(config, input))
     }
 }

@@ -173,25 +173,6 @@ impl TrayItemRow {
             _ => Engagement::AtRest,
         })
     }
-
-    pub fn icon_view<'node>(
-        &self,
-        config: &Config,
-        input: TrayRowInput<'_>,
-        look: StatusLook,
-    ) -> Element<'node, TrayItemMessage> {
-        match tray_item_drawable(input.icon_sources, &input.item.icon) {
-            Some(drawable_icon) => drawable_icon.handle.view(
-                config.theme.font.icon_size_px,
-                look.activity.image_opacity(),
-            ),
-            None => status_glyph(
-                IconGlyph::from(Phosphor::Question(Weight::Regular)),
-                look,
-                config.theme.font.icon_size_px,
-            ),
-        }
-    }
 }
 
 impl PanelNode for TrayItemRow {
@@ -204,6 +185,24 @@ impl PanelNode for TrayItemRow {
         _clock: Clock,
         input: TrayRowInput<'node>,
     ) -> Element<'node, TrayItemMessage> {
+        fn icon_view<'node>(
+            config: &Config,
+            input: TrayRowInput<'_>,
+            look: StatusLook,
+        ) -> Element<'node, TrayItemMessage> {
+            match tray_item_drawable(input.icon_sources, &input.item.icon) {
+                Some(drawable_icon) => drawable_icon.handle.view(
+                    config.theme.font.icon_size_px,
+                    look.activity.image_opacity(),
+                ),
+                None => status_glyph(
+                    IconGlyph::from(Phosphor::Question(Weight::Regular)),
+                    look,
+                    config.theme.font.icon_size_px,
+                ),
+            }
+        }
+
         let look = Self::status_look(input.item);
         match input.place {
             NodePlace::MenuRow(layout) | NodePlace::MenuHeader(layout) => self
@@ -211,17 +210,15 @@ impl PanelNode for TrayItemRow {
                 .menu_row(MenuRow::new(
                     MenuRowContent::new(Self::name(input.item).to_string())
                         .icon(move |engagement| {
-                            self.icon_view(config, input, look.engaged_as(engagement))
+                            icon_view(config, input, look.engaged_as(engagement))
                         })
                         .toggles(self.state.toggles(config)),
                 ))
                 .view(layout, menu_metrics(config)),
-            NodePlace::PanelItem => PanelItem::new(self.icon_view(config, input, look))
+            NodePlace::PanelItem => PanelItem::new(icon_view(config, input, look))
                 .pressed_by(self.gestures(config, input))
                 .view(&self.state, config),
-            NodePlace::Handle(engagement) => {
-                self.icon_view(config, input, look.engaged_as(engagement))
-            }
+            NodePlace::Handle(engagement) => icon_view(config, input, look.engaged_as(engagement)),
         }
     }
 

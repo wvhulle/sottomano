@@ -20,7 +20,7 @@ use sottomano_system_readings::{
 use sottomano_toml_config::Config;
 
 use super::{
-    LlamaServerInput, SERVER_SWITCH,
+    SERVER_SWITCH,
     context_fill::{ContextFillRow, fullest_busy_slot},
     generation_rate::GenerationRateRow,
     loaded_model::{ServedModelRow, llama_model_status_cell},
@@ -31,8 +31,8 @@ use crate::{
     bottom_end_zone::services_menu::row_shown,
     group_indicators::{
         node_tree::{
-            BusLink, GroupSetting, IndicatorState, Liveness, NodeAction, NodeCard, NodeFeed,
-            NodePlace, NodeStateMessage, PanelNode, Presence, RestoredStates,
+            BusLink, GroupSetting, HoverCarded, IndicatorState, Liveness, NodeAction, NodeCard,
+            NodePlace, NodeStateMessage, PanelNode, PlacedReading, Presence, RestoredStates,
         },
         subscribed_snapshot::SubscribedSnapshot,
         unit_switch::{ServiceReadiness, UnitSwitch, UnitSwitchFace},
@@ -181,7 +181,10 @@ impl LlamaServerInstance {
     ) -> Vec<Placed> {
         let shown = |pin| row_shown(place, Presence::Listed, pin);
         let server_rows = self.running_server().into_iter().flat_map(|server| {
-            let input = LlamaServerInput { server, place };
+            let input = PlacedReading {
+                reading: server,
+                place,
+            };
             let server_busy = server.busy_slots().next().is_some();
             let measured_rate = matches!(server.generation_rate, DecodeRate::Measured(_));
             let generation_rate =
@@ -290,9 +293,18 @@ impl LlamaServerInstance {
             .collect()
     }
 
-    pub fn card(&self, row: &NodeName, config: &Config, model_sections: Vec<Section>) -> NodeCard {
+    pub fn card(
+        &self,
+        row: &NodeName,
+        config: &Config,
+        model_sections: Vec<Section>,
+        clock: Clock,
+    ) -> NodeCard {
         let place = NodePlace::PanelItem;
-        let server_input = |server| LlamaServerInput { server, place };
+        let server_input = |server| PlacedReading {
+            reading: server,
+            place,
+        };
         let card = match row {
             name if *name == self.served_model.name() => self.server.get().map(|server| {
                 NodeCard::described(
@@ -301,23 +313,17 @@ impl LlamaServerInstance {
                 )
             }),
             name if *name == self.generation_rate.name() => self.server.get().map(|server| {
-                NodeCard::described(
-                    self.generation_rate.sections(server),
-                    &self.generation_rate.gestures(config, server_input(server)),
-                )
+                self.generation_rate
+                    .card(config, clock, server_input(server))
             }),
             name if *name == self.slot_occupancy.name() => self.server.get().map(|server| {
-                NodeCard::described(
-                    self.slot_occupancy.sections(server),
-                    &self.slot_occupancy.gestures(config, server_input(server)),
-                )
+                self.slot_occupancy
+                    .card(config, clock, server_input(server))
             }),
-            name if *name == self.context_fill.name() => self.server.get().map(|server| {
-                NodeCard::described(
-                    self.context_fill.sections(server),
-                    &self.context_fill.gestures(config, server_input(server)),
-                )
-            }),
+            name if *name == self.context_fill.name() => self
+                .server
+                .get()
+                .map(|server| self.context_fill.card(config, clock, server_input(server))),
             name if *name == self.server_switch.name() => {
                 let readiness = self.readiness();
                 Some(NodeCard::described(
@@ -398,13 +404,12 @@ impl LlamaServerInstance {
             self.server_switch
                 .subscription(config)
                 .map(LlamaInstanceMessage::ServerSwitch),
-            NodeFeed::keyed_on_bus::<LlamaServer, _, LlamaServerUnit>(
-                &self.scope_bus,
-                self.discovered.clone(),
-                |bus, inputs| OnBus { bus, inputs },
-                |_discovered, delivery| LlamaInstanceMessage::Server(delivery),
-            )
-            .subscription(),
+            self.scope_bus
+                .keyed_snapshot_subscription::<LlamaServer, LlamaServerUnit>(
+                    self.discovered.clone(),
+                    |bus, inputs| OnBus { bus, inputs },
+                )
+                .map(|(_discovered, delivery)| LlamaInstanceMessage::Server(delivery)),
         ])
     }
 }

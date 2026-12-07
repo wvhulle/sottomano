@@ -5,7 +5,7 @@ use chrono::Locale;
 use corredo::popovers::{MenuRow, MenuRowContent};
 use iced::{Element, Subscription};
 use sottomano_surfaces::{
-    background_runtime::clock::Clock,
+    background_runtime::{background_work::snapshot_subscription, clock::Clock},
     glyph_icons::{
         icon_glyph::IconGlyph,
         phosphor::{Phosphor, Weight},
@@ -35,8 +35,8 @@ use crate::group_indicators::{
     gauge::{Gauge, percent_fill},
     indicator_alert::NodeAlert,
     node_tree::{
-        IndicatorState, Liveness, NodeAction, NodeFeed, NodePlace, NodeStateMessage, NodeValue,
-        PanelItem, PanelNode,
+        HoverCarded, IndicatorState, Liveness, NodeAction, NodeCard, NodePlace, NodeStateMessage,
+        NodeValue, PanelItem, PanelNode,
     },
     subscribed_snapshot::SubscribedSnapshot,
 };
@@ -115,21 +115,6 @@ impl From<NodeStateMessage> for MemoryUsageMessage {
 }
 
 impl MemoryUsage {
-    #[must_use]
-    pub fn name(&self) -> NodeName {
-        NodeName::fixed(Memory::NAME)
-    }
-
-    pub fn sections(&self) -> Vec<Section> {
-        self.memory
-            .sections_described_by(memory_hover_card)
-            .into_iter()
-            .chain([self
-                .memory_processes
-                .section_described_by(memory_processes_section)])
-            .collect()
-    }
-
     fn icon_view<'node>(&self, config: &Config) -> Element<'node, MemoryUsageMessage> {
         let look = match self.memory.get() {
             Some(memory) => StatusLook {
@@ -216,16 +201,41 @@ impl PanelNode for MemoryUsage {
     }
 
     fn subscription(&self, _config: &Config) -> Subscription<MemoryUsageMessage> {
-        let memory =
-            || NodeFeed::snapshot_feed::<Memory>((), MemoryUsageMessage::Memory).subscription();
+        let memory = || snapshot_subscription::<Memory>(()).map(MemoryUsageMessage::Memory);
         match self.state.liveness() {
             Liveness::Closed => Subscription::none(),
             Liveness::Pinned | Liveness::Watched => memory(),
             Liveness::Open => Subscription::batch([
                 memory(),
-                NodeFeed::snapshot_feed::<MemoryProcesses>((), MemoryUsageMessage::MemoryProcesses)
-                    .subscription(),
+                snapshot_subscription::<MemoryProcesses>(())
+                    .map(MemoryUsageMessage::MemoryProcesses),
             ]),
         }
+    }
+}
+
+impl HoverCarded for MemoryUsage {
+    type CardInput<'input> = NodePlace;
+
+    fn name(&self) -> NodeName {
+        NodeName::fixed(Memory::NAME)
+    }
+
+    fn card<'node>(
+        &'node self,
+        config: &'node Config,
+        _clock: Clock,
+        input: Self::CardInput<'node>,
+    ) -> NodeCard {
+        let sections = {
+            self.memory
+                .sections_described_by(memory_hover_card)
+                .into_iter()
+                .chain([self
+                    .memory_processes
+                    .section_described_by(memory_processes_section)])
+                .collect()
+        };
+        NodeCard::described(sections, &self.gestures(config, input))
     }
 }

@@ -25,7 +25,7 @@ use crate::group_indicators::{
     group_notices::ShellNotice,
     indicator_group_interaction::IndicatorGroupInteraction,
     node_tree::{
-        BusLink, CascadeGroup, NodeAction, NodeCard, NodeFeed, NodePlace, NodeStateMessage,
+        BusLink, CascadeGroup, HoverCarded, NodeAction, NodeCard, NodePlace, NodeStateMessage,
         PanelNode, RestoredStates,
     },
     subscribed_snapshot::SubscribedSnapshot,
@@ -183,13 +183,14 @@ impl MtpDeviceGroup {
         identity: &IndicatorGroupIdentity,
         row: &NodeName,
         config: &Config,
+        clock: Clock,
     ) -> NodeCard {
         match self
             .cards
             .values()
             .find(|card| card.state.identity == *identity)
         {
-            Some(card) => card.card(row, config),
+            Some(card) => card.card(config, clock, row),
             None => NodeCard::default(),
         }
     }
@@ -280,11 +281,8 @@ impl PanelNode for MtpDeviceGroup {
     }
 
     fn subscription(&self, _config: &Config) -> Subscription<MtpDeviceMessage> {
-        NodeFeed::on_bus::<PortableMediaDevices, _>(
-            &self.session_bus,
-            |bus, ()| bus,
-            MtpDeviceMessage::Discovered,
-        )
-        .subscription()
+        self.session_bus
+            .snapshot_subscription::<PortableMediaDevices>(|bus| bus)
+            .map(MtpDeviceMessage::Discovered)
     }
 }

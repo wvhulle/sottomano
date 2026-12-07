@@ -21,7 +21,7 @@ use crate::{
     group_indicators::{
         node_tree::{
             GroupState, IndicatorState, NodeAction, NodeCard, NodePlace, NodeStateMessage,
-            PanelNode,
+            PanelNode, PlacedReading,
         },
         toggle_control::SwitchPresses,
     },
@@ -48,12 +48,6 @@ impl From<NodeStateMessage> for LauncherSettingsMessage {
     fn from(message: NodeStateMessage) -> Self {
         LauncherSettingsMessage::State(message)
     }
-}
-
-#[derive(Clone, Copy)]
-pub struct LauncherSettingsInput<'input> {
-    pub app_launcher_menu: &'input AppLauncherMenu,
-    pub place: NodePlace,
 }
 
 pub struct LauncherSettingsGroup {
@@ -225,13 +219,13 @@ impl LauncherSettingsGroup {
 
 impl PanelNode for LauncherSettingsGroup {
     type Message = LauncherSettingsMessage;
-    type Input<'input> = LauncherSettingsInput<'input>;
+    type Input<'input> = PlacedReading<'input, AppLauncherMenu>;
 
     fn view<'node>(
         &'node self,
         config: &'node Config,
         clock: Clock,
-        input: LauncherSettingsInput<'node>,
+        input: PlacedReading<'node, AppLauncherMenu>,
     ) -> Element<'node, LauncherSettingsMessage> {
         match input.place {
             NodePlace::MenuHeader(layout) | NodePlace::MenuRow(layout) => settings_group_header(
@@ -245,7 +239,7 @@ impl PanelNode for LauncherSettingsGroup {
                 config,
                 Phosphor::SquaresFour(Weight::Regular).into(),
                 &self.state,
-                self.pinned_rows_view(config, clock, input.app_launcher_menu),
+                self.pinned_rows_view(config, clock, input.reading),
             ),
             NodePlace::Handle(_) => IconGlyph::from(Phosphor::SquaresFour(Weight::Regular))
                 .view(config.theme.font.icon_size_px, text_color),

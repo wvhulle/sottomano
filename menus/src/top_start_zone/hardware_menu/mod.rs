@@ -9,7 +9,7 @@ use self::{
     compute_group::ComputeGroup, gpu_group::GpuGroup, memory_board_group::MemoryBoardGroup,
     power_group::PowerGroup,
 };
-use crate::group_indicators::node_tree::NodeCard;
+use crate::group_indicators::node_tree::{HoverCarded, NodeCard};
 
 pub mod compute_group;
 pub mod gpu_group;
@@ -36,14 +36,14 @@ impl HardwareMenu {
     }
 
     #[must_use]
-    pub fn card(&self, key: &IndicatorKey, config: &Config, _clock: Clock) -> NodeCard {
+    pub fn card(&self, key: &IndicatorKey, config: &Config, clock: Clock) -> NodeCard {
         let identity = &key.group;
         let row = &NodeName::Named(key.name.clone());
         match identity.family {
-            IndicatorGroupFamily::Power => self.power_group.card(row, config),
-            IndicatorGroupFamily::Compute => self.compute_group.card(row, config),
-            IndicatorGroupFamily::MemoryBoard => self.memory_board_group.card(row, config),
-            IndicatorGroupFamily::Gpu => self.gpu_group.card(identity, row, config),
+            IndicatorGroupFamily::Power => self.power_group.card(config, clock, row),
+            IndicatorGroupFamily::Compute => self.compute_group.card(config, clock, row),
+            IndicatorGroupFamily::MemoryBoard => self.memory_board_group.card(config, clock, row),
+            IndicatorGroupFamily::Gpu => self.gpu_group.card(identity, row, config, clock),
             _ => NodeCard::default(),
         }
     }

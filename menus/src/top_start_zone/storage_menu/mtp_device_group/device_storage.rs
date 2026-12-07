@@ -24,7 +24,10 @@ use sottomano_toml_config::{Config, severity::Severity};
 
 use crate::group_indicators::{
     gauge::{Gauge, percent_fill},
-    node_tree::{IndicatorState, NodeAction, NodePlace, NodeStateMessage, PanelItem, PanelNode},
+    node_tree::{
+        IndicatorState, NodeAction, NodePlace, NodeStateMessage, PanelItem, PanelNode,
+        PlacedReading,
+    },
 };
 
 const LOCKED_INDICATOR_NAME: &str = "Device lock";
@@ -112,12 +115,6 @@ pub fn used_gauge<'node, Message: 'node>(
     .into()
 }
 
-#[derive(Clone, Copy)]
-pub struct MtpRowInput<'input> {
-    pub device: &'input PortableMediaDevice,
-    pub place: NodePlace,
-}
-
 pub struct DeviceAccessRow {
     pub kind: AccessKind,
     pub state: IndicatorState,
@@ -201,26 +198,26 @@ impl DeviceAccessRow {
 
 impl PanelNode for DeviceAccessRow {
     type Message = NodeStateMessage;
-    type Input<'input> = MtpRowInput<'input>;
+    type Input<'input> = PlacedReading<'input, PortableMediaDevice>;
 
     fn view<'node>(
         &'node self,
         config: &'node Config,
         _clock: Clock,
-        input: MtpRowInput<'node>,
+        input: PlacedReading<'node, PortableMediaDevice>,
     ) -> Element<'node, NodeStateMessage> {
         match input.place {
             NodePlace::MenuRow(layout) | NodePlace::MenuHeader(layout) => MenuRow::new(
                 MenuRowContent::new(self.kind.row_name().to_string())
                     .icon(move |_engagement| self.icon_view(config))
-                    .value(self.value_view(config, input.device))
+                    .value(self.value_view(config, input.reading))
                     .toggles(self.state.toggles(config)),
             )
             .view(layout, menu_metrics(config)),
             NodePlace::PanelItem => PanelItem::new(self.icon_view(config))
-                .value(self.value_view(config, input.device))
+                .value(self.value_view(config, input.reading))
                 .view(&self.state, config),
-            NodePlace::Handle(_) => self.value_view(config, input.device),
+            NodePlace::Handle(_) => self.value_view(config, input.reading),
         }
     }
 

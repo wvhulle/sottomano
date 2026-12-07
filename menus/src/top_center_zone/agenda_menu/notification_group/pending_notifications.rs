@@ -23,7 +23,8 @@ use crate::{
     group_indicators::{
         indicator_drawing::{ReadoutBadge, badged},
         node_tree::{
-            IndicatorState, NodeAction, NodePlace, NodeStateMessage, PanelItem, PanelNode,
+            HoverCarded, IndicatorState, NodeAction, NodeCard, NodePlace, NodeStateMessage,
+            PanelItem, PanelNode,
         },
     },
     top_center_zone::agenda_menu::quiet_schedule_group::quiet_window::QuietPhase,
@@ -43,28 +44,7 @@ pub struct PendingNotifications {
 }
 
 impl PendingNotifications {
-    #[must_use]
-    pub fn name(&self) -> NodeName {
-        NodeName::fixed(PENDING_NOTIFICATIONS_NAME)
-    }
-
-    #[must_use]
-    pub fn sections(&self, status: NotificationStatus) -> Vec<Section> {
-        match status.held {
-            0 => Vec::new(),
-            held => vec![Section::new(
-                "Counts",
-                dictionary_table([LabeledValue::new(
-                    "Held until do not disturb ends",
-                    Quantity::count(held),
-                )]),
-            )],
-        }
-    }
-
-    #[must_use]
     pub fn icon_view<'node, Message: 'node>(
-        &self,
         config: &Config,
         status: NotificationStatus,
     ) -> Element<'node, Message> {
@@ -82,9 +62,7 @@ impl PendingNotifications {
         status_glyph(glyph.into(), look, config.theme.font.icon_size_px)
     }
 
-    #[must_use]
     pub fn value_view<'node, Message: 'node>(
-        &self,
         config: &Config,
         status: NotificationStatus,
     ) -> Element<'node, Message> {
@@ -108,14 +86,14 @@ impl PanelNode for PendingNotifications {
         match input.place {
             NodePlace::MenuRow(layout) | NodePlace::MenuHeader(layout) => MenuRow::new(
                 MenuRowContent::new(self.name().to_string())
-                    .icon(move |_engagement| self.icon_view(config, input.status))
-                    .value(self.value_view(config, input.status))
+                    .icon(move |_engagement| Self::icon_view(config, input.status))
+                    .value(Self::value_view(config, input.status))
                     .toggles(self.state.toggles(config)),
             )
             .view(layout, menu_metrics(config)),
             NodePlace::PanelItem => PanelItem::new(badged(
                 config,
-                self.icon_view(config, input.status),
+                Self::icon_view(config, input.status),
                 match input.status.live + input.status.held {
                     0 => ReadoutBadge::Unbadged,
                     count => ReadoutBadge::Counted(count),
@@ -123,7 +101,7 @@ impl PanelNode for PendingNotifications {
                 StatusLook::default(),
             ))
             .view(&self.state, config),
-            NodePlace::Handle(_) => self.value_view(config, input.status),
+            NodePlace::Handle(_) => Self::value_view(config, input.status),
         }
     }
 
@@ -134,5 +112,35 @@ impl PanelNode for PendingNotifications {
         _clock: Clock,
     ) -> NodeAction<NodeStateMessage> {
         self.state.update(message)
+    }
+}
+
+impl HoverCarded for PendingNotifications {
+    type CardInput<'input> = NotificationInput<'input>;
+
+    fn name(&self) -> NodeName {
+        NodeName::fixed(PENDING_NOTIFICATIONS_NAME)
+    }
+
+    fn card<'node>(
+        &'node self,
+        config: &'node Config,
+        _clock: Clock,
+        input: Self::CardInput<'node>,
+    ) -> NodeCard {
+        let status = input.status;
+        let sections = {
+            match status.held {
+                0 => Vec::new(),
+                held => vec![Section::new(
+                    "Counts",
+                    dictionary_table([LabeledValue::new(
+                        "Held until do not disturb ends",
+                        Quantity::count(held),
+                    )]),
+                )],
+            }
+        };
+        NodeCard::described(sections, &self.gestures(config, input))
     }
 }

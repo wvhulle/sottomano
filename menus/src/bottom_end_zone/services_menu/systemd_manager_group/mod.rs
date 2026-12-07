@@ -1,6 +1,6 @@
 use sottomano_system_readings::system_protocol_clients::dbus_desktop_buses::DesktopBuses;
 
-use crate::group_indicators::node_tree::BusLink;
+use crate::group_indicators::node_tree::{BusLink, HoverCarded, PlacedReading};
 mod boot_rows;
 mod boot_timeline;
 mod failed_unit_toasts;
@@ -48,7 +48,7 @@ use self::{
 };
 use crate::group_indicators::{
     node_tree::{
-        AlertDeclaration, GroupState, IndicatorState, Liveness, NodeAction, NodeFeed, NodePlace,
+        AlertDeclaration, GroupState, IndicatorState, Liveness, NodeAction, NodePlace,
         NodeStateMessage, PanelItem, PanelNode, PinState,
     },
     subscribed_snapshot::SubscribedSnapshot,
@@ -68,12 +68,6 @@ fn unit_toast_key(row_name: Cow<'static, str>, unit_name: String) -> OngoingKey 
 struct BootWatchSettings {
     slow_unit: Duration,
     slowdown_thresholds: StartupSlowdownThresholds,
-}
-
-#[derive(Clone, Copy)]
-pub struct BootInput<'input> {
-    pub boot: &'input SubscribedSnapshot<BootTimeline>,
-    pub place: NodePlace,
 }
 
 pub struct SystemdManagerGroup {
@@ -168,14 +162,9 @@ impl Default for SystemdManagerGroup {
 }
 
 impl SystemdManagerGroup {
-    #[must_use]
-    pub fn name(&self) -> NodeName {
-        NodeName::fixed(IndicatorGroupFamily::SystemdManager.title())
-    }
-
-    fn input(&self, place: NodePlace) -> BootInput<'_> {
-        BootInput {
-            boot: &self.boot,
+    fn input(&self, place: NodePlace) -> PlacedReading<'_, SubscribedSnapshot<BootTimeline>> {
+        PlacedReading {
+            reading: &self.boot,
             place,
         }
     }
@@ -360,23 +349,22 @@ impl PanelNode for SystemdManagerGroup {
         .any(|liveness| *liveness != Liveness::Closed);
         let systemd_manager = &config.panel_menus.services.systemd_manager;
         let shared_readings = if readers_live {
-            NodeFeed::keyed_on_bus::<BootTimeline, _, BootWatchSettings>(
-                &self.desktop_buses,
-                BootWatchSettings {
-                    slow_unit: systemd_manager.slow_boot_unit,
-                    slowdown_thresholds: StartupSlowdownThresholds {
-                        warning_percent: systemd_manager.slower_boot_warning_percent,
-                        critical_percent: systemd_manager.slower_boot_critical_percent,
+            self.desktop_buses
+                .keyed_snapshot_subscription::<BootTimeline, BootWatchSettings>(
+                    BootWatchSettings {
+                        slow_unit: systemd_manager.slow_boot_unit,
+                        slowdown_thresholds: StartupSlowdownThresholds {
+                            warning_percent: systemd_manager.slower_boot_warning_percent,
+                            critical_percent: systemd_manager.slower_boot_critical_percent,
+                        },
                     },
-                },
-                |buses, settings| BootTimelineWatch {
-                    buses,
-                    slow_unit: settings.slow_unit,
-                    slowdown_thresholds: settings.slowdown_thresholds,
-                },
-                |_settings, delivery| SystemdManagerMessage::Boot(delivery),
-            )
-            .subscription()
+                    |buses, settings| BootTimelineWatch {
+                        buses,
+                        slow_unit: settings.slow_unit,
+                        slowdown_thresholds: settings.slowdown_thresholds,
+                    },
+                )
+                .map(|(_settings, delivery)| SystemdManagerMessage::Boot(delivery))
         } else {
             Subscription::none()
         };

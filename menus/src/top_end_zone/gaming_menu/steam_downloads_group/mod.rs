@@ -1,3 +1,6 @@
+use sottomano_surfaces::background_runtime::background_work::snapshot_subscription;
+
+use crate::group_indicators::node_tree::{HoverCarded, PlacedReading};
 mod download_entry;
 mod download_rate;
 mod downloads_rows;
@@ -31,17 +34,17 @@ use sottomano_toml_config::Config;
 use self::{
     download_entry::{DownloadEntryRow, entry_app, entry_sections},
     download_rate::{
-        DOWNLOAD_RATE_NAME, DownloadRateInput, DownloadRateRow, HIDDEN_ENTRIES_NAME,
-        HiddenEntriesInput, HiddenEntriesRow,
+        DOWNLOAD_RATE_NAME, DownloadRateRow, HIDDEN_ENTRIES_NAME, HiddenEntriesInput,
+        HiddenEntriesRow,
     },
 };
 use crate::{
     bottom_end_zone::session_menu::RowSelection,
     group_indicators::{
         node_tree::{
-            GestureResponse, GroupState, IndicatorState, NodeAction, NodeCard, NodeFeed,
-            NodeGesture, NodeGestures, NodePlace, NodeStateMessage, PanelItem, PanelNode, PinState,
-            Presence, RestoredStates,
+            GestureResponse, GroupState, IndicatorState, NodeAction, NodeCard, NodeGesture,
+            NodeGestures, NodePlace, NodeStateMessage, PanelItem, PanelNode, PinState, Presence,
+            RestoredStates,
         },
         subscribed_snapshot::SubscribedSnapshot,
     },
@@ -135,11 +138,6 @@ fn waiting_entries(activity: &SteamContentActivity) -> impl Iterator<Item = &Ste
 
 impl SteamDownloadsGroup {
     #[must_use]
-    pub fn name(&self) -> NodeName {
-        NodeName::fixed(IndicatorGroupFamily::SteamDownloads.title())
-    }
-
-    #[must_use]
     pub fn presence(&self) -> Presence {
         match self.content_activity.get() {
             Some(activity) if !activity.entries.is_empty() => Presence::Listed,
@@ -160,48 +158,6 @@ impl SteamDownloadsGroup {
             SteamDownloadActivity::Quiet => Phosphor::Queue(Weight::Regular),
         })
         .view(config.theme.font.icon_size_px, text_color)
-    }
-
-    #[must_use]
-    pub fn card(&self, config: &Config, row: &NodeName) -> NodeCard {
-        let place = NodePlace::PanelItem;
-        let Some(activity) = self.content_activity.get() else {
-            return NodeCard::described(Vec::new(), &self.gestures(config, place));
-        };
-        if *row == self.rate.name() {
-            return NodeCard::described(
-                Vec::new(),
-                &self
-                    .rate
-                    .gestures(config, DownloadRateInput { activity, place }),
-            );
-        }
-        if *row == self.hidden_entries.name() {
-            let waiting_count = waiting_entries(activity).count();
-            let hidden_count = waiting_count - waiting_count.min(SHOWN_WAITING_ENTRIES);
-            return NodeCard::described(
-                Vec::new(),
-                &self.hidden_entries.gestures(
-                    config,
-                    HiddenEntriesInput {
-                        hidden_count,
-                        place,
-                    },
-                ),
-            );
-        }
-        let Some(entry) = activity
-            .entries
-            .iter()
-            .find(|entry| NodeName::Named(entry_app(entry).name.clone().into()) == *row)
-        else {
-            return NodeCard::described(Vec::new(), &self.gestures(config, place));
-        };
-        NodeCard::described(
-            self.content_activity
-                .hover_card_with(entry_sections(entry, config.calendar.locale)),
-            &opens_downloads(),
-        )
     }
 }
 
@@ -239,9 +195,7 @@ impl PanelNode for SteamDownloadsGroup {
             Some(activity)
                 if SteamDownloadActivity::from(activity) == SteamDownloadActivity::Downloading =>
             {
-                self.rate
-                    .value_view(config, activity)
-                    .map(SteamDownloadsMessage::Rate)
+                DownloadRateRow::value_view(config, activity).map(SteamDownloadsMessage::Rate)
             }
             Some(_) | None => Space::new().into(),
         };
@@ -348,7 +302,65 @@ impl PanelNode for SteamDownloadsGroup {
     }
 
     fn subscription(&self, _config: &Config) -> Subscription<SteamDownloadsMessage> {
-        NodeFeed::snapshot_feed::<SteamContentActivity>((), SteamDownloadsMessage::ContentActivity)
-            .subscription()
+        snapshot_subscription::<SteamContentActivity>(())
+            .map(SteamDownloadsMessage::ContentActivity)
+    }
+}
+
+impl HoverCarded for SteamDownloadsGroup {
+    type CardInput<'input> = &'input NodeName;
+
+    fn name(&self) -> NodeName {
+        NodeName::fixed(IndicatorGroupFamily::SteamDownloads.title())
+    }
+
+    fn card<'node>(
+        &'node self,
+        config: &'node Config,
+        _clock: Clock,
+        row: &'node NodeName,
+    ) -> NodeCard {
+        let place = NodePlace::PanelItem;
+        let Some(activity) = self.content_activity.get() else {
+            return NodeCard::described(Vec::new(), &self.gestures(config, place));
+        };
+        if *row == self.rate.name() {
+            return NodeCard::described(
+                Vec::new(),
+                &self.rate.gestures(
+                    config,
+                    PlacedReading {
+                        reading: activity,
+                        place,
+                    },
+                ),
+            );
+        }
+        if *row == self.hidden_entries.name() {
+            let waiting_count = waiting_entries(activity).count();
+            let hidden_count = waiting_count - waiting_count.min(SHOWN_WAITING_ENTRIES);
+            return NodeCard::described(
+                Vec::new(),
+                &self.hidden_entries.gestures(
+                    config,
+                    HiddenEntriesInput {
+                        hidden_count,
+                        place,
+                    },
+                ),
+            );
+        }
+        let Some(entry) = activity
+            .entries
+            .iter()
+            .find(|entry| NodeName::Named(entry_app(entry).name.clone().into()) == *row)
+        else {
+            return NodeCard::described(Vec::new(), &self.gestures(config, place));
+        };
+        NodeCard::described(
+            self.content_activity
+                .hover_card_with(entry_sections(entry, config.calendar.locale)),
+            &opens_downloads(),
+        )
     }
 }

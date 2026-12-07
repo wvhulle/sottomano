@@ -32,8 +32,8 @@ use crate::{
         gauge::Gauge,
         indicator_alert::NodeAlert,
         node_tree::{
-            BusLink, IndicatorState, Liveness, NodeAction, NodeFeed, NodePlace, NodeStateMessage,
-            NodeValue, PanelItem, PanelNode, Presence,
+            BusLink, HoverCarded, IndicatorState, Liveness, NodeAction, NodeCard, NodePlace,
+            NodeStateMessage, NodeValue, PanelItem, PanelNode, Presence,
         },
         subscribed_snapshot::SubscribedSnapshot,
     },
@@ -115,39 +115,12 @@ impl From<NodeStateMessage> for EnterpriseSpendMessage {
 }
 
 impl EnterpriseSpendRow {
-    pub fn name(&self) -> NodeName {
-        NodeName::fixed(ClaudeEnterpriseSpend::NAME)
-    }
-
     pub fn presence(&self) -> Presence {
         match NodeValue::from(&self.spend) {
             NodeValue::Fresh(spend) | NodeValue::Stale(spend) => enterprise_presence(spend),
             NodeValue::Missing(cause) => cause.presence,
             NodeValue::Valueless => Presence::Listed,
         }
-    }
-
-    pub fn sections(&self) -> Vec<Section> {
-        self.spend
-            .sections_described_by(claude_enterprise_hover_card)
-            .into_iter()
-            .chain(
-                self.organization
-                    .sections_described_by(claude_organization_sections),
-            )
-            .collect()
-    }
-
-    fn icon_view<'node>(
-        &self,
-        config: &Config,
-        look: StatusLook,
-    ) -> Element<'node, EnterpriseSpendMessage> {
-        status_glyph(
-            Phosphor::Buildings(Weight::Regular).into(),
-            look,
-            config.theme.font.icon_size_px,
-        )
     }
 
     fn status_look(&self, clock: Clock) -> StatusLook {
@@ -192,16 +165,27 @@ impl PanelNode for EnterpriseSpendRow {
         clock: Clock,
         place: NodePlace,
     ) -> Element<'node, EnterpriseSpendMessage> {
+        fn icon_view<'node>(
+            config: &Config,
+            look: StatusLook,
+        ) -> Element<'node, EnterpriseSpendMessage> {
+            status_glyph(
+                Phosphor::Buildings(Weight::Regular).into(),
+                look,
+                config.theme.font.icon_size_px,
+            )
+        }
+
         let look = self.status_look(clock);
         match place {
             NodePlace::MenuRow(layout) | NodePlace::MenuHeader(layout) => MenuRow::new(
                 MenuRowContent::new(self.name().to_string())
-                    .icon(move |_engagement| self.icon_view(config, look))
+                    .icon(move |_engagement| icon_view(config, look))
                     .value(self.value_view(config, look))
                     .toggles(self.state.toggles(config)),
             )
             .view(layout, menu_metrics(config)),
-            NodePlace::PanelItem => PanelItem::new(self.icon_view(config, look))
+            NodePlace::PanelItem => PanelItem::new(icon_view(config, look))
                 .value(self.value_view(config, look))
                 .view(&self.state, config),
             NodePlace::Handle(_) => self.value_view(config, look),
@@ -240,27 +224,52 @@ impl PanelNode for EnterpriseSpendRow {
             return Subscription::none();
         };
         let spend_feed = || {
-            NodeFeed::keyed_on_bus::<ClaudeEnterpriseSpend, _, PathBuf>(
-                &self.system_bus,
-                credentials.clone(),
-                |bus, inputs| OnBus { bus, inputs },
-                |_credentials, delivery| EnterpriseSpendMessage::Spend(delivery),
-            )
-            .subscription()
+            self.system_bus
+                .keyed_snapshot_subscription::<ClaudeEnterpriseSpend, PathBuf>(
+                    credentials.clone(),
+                    |bus, inputs| OnBus { bus, inputs },
+                )
+                .map(|(_credentials, delivery)| EnterpriseSpendMessage::Spend(delivery))
         };
         match self.state.liveness() {
             Liveness::Closed => Subscription::none(),
             Liveness::Pinned | Liveness::Watched => spend_feed(),
             Liveness::Open => Subscription::batch([
                 spend_feed(),
-                NodeFeed::keyed_on_bus::<ClaudeOrganization, _, PathBuf>(
-                    &self.system_bus,
-                    credentials.clone(),
-                    |bus, inputs| OnBus { bus, inputs },
-                    |_credentials, delivery| EnterpriseSpendMessage::Organization(delivery),
-                )
-                .subscription(),
+                self.system_bus
+                    .keyed_snapshot_subscription::<ClaudeOrganization, PathBuf>(
+                        credentials.clone(),
+                        |bus, inputs| OnBus { bus, inputs },
+                    )
+                    .map(|(_credentials, delivery)| EnterpriseSpendMessage::Organization(delivery)),
             ]),
         }
+    }
+}
+
+impl HoverCarded for EnterpriseSpendRow {
+    type CardInput<'input> = NodePlace;
+
+    fn name(&self) -> NodeName {
+        NodeName::fixed(ClaudeEnterpriseSpend::NAME)
+    }
+
+    fn card<'node>(
+        &'node self,
+        config: &'node Config,
+        _clock: Clock,
+        input: Self::CardInput<'node>,
+    ) -> NodeCard {
+        let sections = {
+            self.spend
+                .sections_described_by(claude_enterprise_hover_card)
+                .into_iter()
+                .chain(
+                    self.organization
+                        .sections_described_by(claude_organization_sections),
+                )
+                .collect()
+        };
+        NodeCard::described(sections, &self.gestures(config, input))
     }
 }

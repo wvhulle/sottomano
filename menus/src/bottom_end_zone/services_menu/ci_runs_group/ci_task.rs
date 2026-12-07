@@ -41,8 +41,8 @@ use sottomano_toml_config::{Config, severity::Severity};
 
 use crate::group_indicators::{
     node_tree::{
-        GestureResponse, IndicatorState, NodeAction, NodeGesture, NodeGestures, NodePlace,
-        NodeStateMessage, PanelItem, PanelNode,
+        GestureResponse, HoverCarded, IndicatorState, NodeAction, NodeCard, NodeGesture,
+        NodeGestures, NodePlace, NodeStateMessage, PanelItem, PanelNode, PlacedReading,
     },
     process_usage_cells::{approximate_memory_text, cpu_share_quantity},
 };
@@ -199,12 +199,6 @@ const RUNNING_TASK_LOOK: StatusLook = StatusLook {
     activity: Activity::On,
 };
 
-#[derive(Clone, Copy)]
-pub struct CiTaskInput<'input> {
-    pub task: &'input CiTask,
-    pub place: NodePlace,
-}
-
 pub struct CiTaskRow {
     pub kind: CiRunnerKind,
     pub title: String,
@@ -226,14 +220,6 @@ impl From<NodeStateMessage> for CiTaskMessage {
 }
 
 impl CiTaskRow {
-    pub fn name(&self) -> NodeName {
-        NodeName::Named(Cow::Owned(self.title.clone()))
-    }
-
-    pub fn sections(&self, task: &CiTask) -> Vec<Section> {
-        task_hover_card(task)
-    }
-
     fn icon_view<'node>(&self, config: &Config) -> Element<'node, CiTaskMessage> {
         status_glyph(
             self.kind.runner_icon(),
@@ -241,56 +227,55 @@ impl CiTaskRow {
             config.theme.font.icon_size_px,
         )
     }
-
-    fn value_view<'node>(
-        &self,
-        config: &'node Config,
-        clock: Clock,
-        task: &CiTask,
-    ) -> Element<'node, CiTaskMessage> {
-        panel_text(
-            &config.theme.font,
-            duration_text(task_elapsed_time(task, clock), config.calendar.locale),
-        )
-        .into()
-    }
 }
 
 impl PanelNode for CiTaskRow {
     type Message = CiTaskMessage;
-    type Input<'input> = CiTaskInput<'input>;
+    type Input<'input> = PlacedReading<'input, CiTask>;
 
     fn view<'node>(
         &'node self,
         config: &'node Config,
         clock: Clock,
-        input: CiTaskInput<'node>,
+        input: PlacedReading<'node, CiTask>,
     ) -> Element<'node, CiTaskMessage> {
+        fn value_view<'node>(
+            config: &'node Config,
+            clock: Clock,
+            task: &CiTask,
+        ) -> Element<'node, CiTaskMessage> {
+            panel_text(
+                &config.theme.font,
+                duration_text(task_elapsed_time(task, clock), config.calendar.locale),
+            )
+            .into()
+        }
+
         match input.place {
             NodePlace::MenuRow(layout) | NodePlace::MenuHeader(layout) => self
                 .gestures(config, input)
                 .menu_row(MenuRow::new(
                     MenuRowContent::new(self.name().to_string())
                         .icon(move |_engagement| self.icon_view(config))
-                        .value(self.value_view(config, clock, input.task))
+                        .value(value_view(config, clock, input.reading))
                         .toggles(self.state.toggles(config)),
                 ))
                 .view(layout, menu_metrics(config)),
             NodePlace::PanelItem => PanelItem::new(self.icon_view(config))
-                .value(self.value_view(config, clock, input.task))
+                .value(value_view(config, clock, input.reading))
                 .pressed_by(self.gestures(config, input))
                 .view(&self.state, config),
-            NodePlace::Handle(_) => self.value_view(config, clock, input.task),
+            NodePlace::Handle(_) => value_view(config, clock, input.reading),
         }
     }
 
     fn gestures<'node>(
         &'node self,
         _config: &'node Config,
-        input: CiTaskInput<'node>,
+        input: PlacedReading<'node, CiTask>,
     ) -> NodeGestures<'node, CiTaskMessage> {
         NodeGestures {
-            gestures: match &input.task.stop_control {
+            gestures: match &input.reading.stop_control {
                 stop_control @ TaskStopControl::StopContainers { .. } => vec![NodeGesture {
                     gesture: MouseGesture::RightClick,
                     does: Cow::Borrowed(CANCEL_RUN_HINT),
@@ -331,5 +316,24 @@ impl PanelNode for CiTaskRow {
             }
             CiTaskMessage::State(message) => self.state.update(message),
         }
+    }
+}
+
+impl HoverCarded for CiTaskRow {
+    type CardInput<'input> = PlacedReading<'input, CiTask>;
+
+    fn name(&self) -> NodeName {
+        NodeName::Named(Cow::Owned(self.title.clone()))
+    }
+
+    fn card<'node>(
+        &'node self,
+        config: &'node Config,
+        _clock: Clock,
+        input: Self::CardInput<'node>,
+    ) -> NodeCard {
+        let task = input.reading;
+        let sections = { task_hover_card(task) };
+        NodeCard::described(sections, &self.gestures(config, input))
     }
 }

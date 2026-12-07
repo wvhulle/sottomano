@@ -30,14 +30,14 @@ use self::{
     mount_access::MountAccessIndicator,
     volume_identity::VolumeIdentityIndicator,
 };
-use super::mounted_filesystem_group::{FilesystemReadings, FilesystemRowInput};
+use super::mounted_filesystem_group::FilesystemReadings;
 use crate::group_indicators::{
     gauge::Gauge,
     indicator_alert::NodeAlert,
     indicator_drawing::badged,
     node_tree::{
-        AlertDeclaration, IndicatorState, NodeAction, NodePlace, NodeStateMessage, NodeValue,
-        PanelItem, PanelNode, Presence,
+        AlertDeclaration, HoverCarded, IndicatorState, NodeAction, NodeCard, NodePlace,
+        NodeStateMessage, NodeValue, PanelItem, PanelNode, PlacedReading, Presence,
     },
 };
 
@@ -276,10 +276,6 @@ pub struct MountedProperty {
 }
 
 impl MountedProperty {
-    pub fn name(&self) -> NodeName {
-        NodeName::fixed(self.property.title())
-    }
-
     pub fn presence(&self, readings: &FilesystemReadings) -> Presence {
         match readings
             .usage
@@ -299,17 +295,6 @@ impl MountedProperty {
         self.property
             .row(usage)
             .and_then(|property_row| property_row.alert(config.calendar.locale))
-    }
-
-    pub fn sections(&self, readings: &FilesystemReadings) -> Vec<Section> {
-        let Some(property_row) = readings
-            .usage
-            .get()
-            .and_then(|usage| self.property.row(usage))
-        else {
-            return Vec::new();
-        };
-        readings.usage.hover_card_with(property_row.hover_card())
     }
 
     fn icon_view<'node>(
@@ -346,26 +331,26 @@ impl MountedProperty {
 
 impl PanelNode for MountedProperty {
     type Message = NodeStateMessage;
-    type Input<'input> = FilesystemRowInput<'input>;
+    type Input<'input> = PlacedReading<'input, FilesystemReadings>;
 
     fn view<'node>(
         &'node self,
         config: &'node Config,
         _clock: Clock,
-        input: FilesystemRowInput<'node>,
+        input: PlacedReading<'node, FilesystemReadings>,
     ) -> Element<'node, NodeStateMessage> {
         match input.place {
             NodePlace::MenuRow(layout) | NodePlace::MenuHeader(layout) => MenuRow::new(
                 MenuRowContent::new(self.name().to_string())
-                    .icon(move |_engagement| self.icon_view(config, input.readings))
-                    .value(self.value_view(config, input.readings))
+                    .icon(move |_engagement| self.icon_view(config, input.reading))
+                    .value(self.value_view(config, input.reading))
                     .toggles(self.state.toggles(config)),
             )
             .view(layout, menu_metrics(config)),
-            NodePlace::PanelItem => PanelItem::new(self.icon_view(config, input.readings))
-                .value(self.value_view(config, input.readings))
+            NodePlace::PanelItem => PanelItem::new(self.icon_view(config, input.reading))
+                .value(self.value_view(config, input.reading))
                 .view(&self.state, config),
-            NodePlace::Handle(_) => self.value_view(config, input.readings),
+            NodePlace::Handle(_) => self.value_view(config, input.reading),
         }
     }
 
@@ -376,5 +361,33 @@ impl PanelNode for MountedProperty {
         _clock: Clock,
     ) -> NodeAction<NodeStateMessage> {
         self.state.update(message)
+    }
+}
+
+impl HoverCarded for MountedProperty {
+    type CardInput<'input> = PlacedReading<'input, FilesystemReadings>;
+
+    fn name(&self) -> NodeName {
+        NodeName::fixed(self.property.title())
+    }
+
+    fn card<'node>(
+        &'node self,
+        config: &'node Config,
+        _clock: Clock,
+        input: Self::CardInput<'node>,
+    ) -> NodeCard {
+        let readings = input.reading;
+        let sections = 'sections: {
+            let Some(property_row) = readings
+                .usage
+                .get()
+                .and_then(|usage| self.property.row(usage))
+            else {
+                break 'sections Vec::new();
+            };
+            readings.usage.hover_card_with(property_row.hover_card())
+        };
+        NodeCard::described(sections, &self.gestures(config, input))
     }
 }

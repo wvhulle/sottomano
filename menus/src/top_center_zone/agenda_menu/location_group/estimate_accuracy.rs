@@ -4,8 +4,8 @@ use corredo::{
 };
 use iced::{Element, alignment::Horizontal, widget::Space};
 use situo_client::{
-    BeaconDbEstimate, DecidingSource, FixOrigin, GeoCoordinates, RadioSource, SourceLookup,
-    SourceLookupOutcome,
+    BeaconDbEstimate, DecidingSource, FixOrigin, GeoCoordinates, LocationUpdate, RadioSource,
+    SourceLookup, SourceLookupOutcome,
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
@@ -22,7 +22,6 @@ use sottomano_surfaces::{
     localized_text::localized_quantities::Quantity,
     shell_theme::{menu_row_metrics::menu_metrics, themed_text::panel_text},
 };
-use sottomano_system_readings::weather::situo_location_fix::Location;
 use sottomano_toml_config::Config;
 use uom::{
     fmt::DisplayStyle::Abbreviation,
@@ -33,11 +32,10 @@ use uom::{
     },
 };
 
-use super::LocationRowInput;
 use crate::group_indicators::{
     node_tree::{
-        IndicatorState, NodeAction, NodePlace, NodeStateMessage, NodeValue, PanelItem, PanelNode,
-        Presence,
+        HoverCarded, IndicatorState, NodeAction, NodeCard, NodePlace, NodeStateMessage, NodeValue,
+        PanelItem, PanelNode, PlacedReading,
     },
     subscribed_snapshot::SubscribedSnapshot,
 };
@@ -165,90 +163,57 @@ pub struct EstimateAccuracy {
     pub state: IndicatorState,
 }
 
-impl EstimateAccuracy {
-    pub fn name(&self) -> NodeName {
-        NodeName::fixed("Estimate")
-    }
-
-    pub fn presence(&self, location: &SubscribedSnapshot<Location>) -> Presence {
-        match NodeValue::from(location).unlisted_while_missing() {
-            NodeValue::Fresh(fix) | NodeValue::Stale(fix) => match fix.geo.origin {
-                FixOrigin::Estimated(_) => Presence::Listed,
-                FixOrigin::Manual | FixOrigin::Pinned => Presence::Unlisted,
-            },
-            NodeValue::Missing(cause) => cause.presence,
-            NodeValue::Valueless => Presence::Listed,
-        }
-    }
-
-    pub fn sections(&self, location: &SubscribedSnapshot<Location>) -> Vec<Section> {
-        let Some(fix) = location.get() else {
-            return Vec::new();
-        };
-        let FixOrigin::Estimated(estimate) = &fix.geo.origin else {
-            return Vec::new();
-        };
-        location.hover_card_with(
-            EstimateIndicator {
-                estimate,
-                published: fix.geo.position,
-            }
-            .hover_card(),
-        )
-    }
-
-    fn icon_view<'node>(
-        &self,
-        config: &Config,
-        _location: &SubscribedSnapshot<Location>,
-    ) -> Element<'node, NodeStateMessage> {
-        IconGlyph::from(Phosphor::Crosshair(Weight::Regular))
-            .view(config.theme.font.icon_size_px, text_color)
-    }
-
-    fn value_view<'node>(
-        &self,
-        config: &'node Config,
-        location: &'node SubscribedSnapshot<Location>,
-    ) -> Element<'node, NodeStateMessage> {
-        NodeValue::from(location)
-            .unlisted_while_missing()
-            .view(config, |fix| match &fix.geo.origin {
-                FixOrigin::Estimated(estimate) => panel_text(
-                    &config.theme.font,
-                    format!(
-                        "{:.0}",
-                        estimate.accuracy.into_format_args(meter, Abbreviation)
-                    ),
-                )
-                .into(),
-                FixOrigin::Manual | FixOrigin::Pinned => Space::new().into(),
-            })
-    }
-}
+impl EstimateAccuracy {}
 
 impl PanelNode for EstimateAccuracy {
     type Message = NodeStateMessage;
-    type Input<'input> = LocationRowInput<'input>;
+    type Input<'input> = PlacedReading<'input, SubscribedSnapshot<LocationUpdate>>;
 
     fn view<'node>(
         &'node self,
         config: &'node Config,
         _clock: Clock,
-        input: LocationRowInput<'node>,
+        input: PlacedReading<'node, SubscribedSnapshot<LocationUpdate>>,
     ) -> Element<'node, NodeStateMessage> {
+        fn value_view<'node>(
+            config: &'node Config,
+            location: &'node SubscribedSnapshot<LocationUpdate>,
+        ) -> Element<'node, NodeStateMessage> {
+            NodeValue::from(location)
+                .unlisted_while_missing()
+                .view(config, |fix| match &fix.fix.origin {
+                    FixOrigin::Estimated(estimate) => panel_text(
+                        &config.theme.font,
+                        format!(
+                            "{:.0}",
+                            estimate.accuracy.into_format_args(meter, Abbreviation)
+                        ),
+                    )
+                    .into(),
+                    FixOrigin::Manual | FixOrigin::Pinned => Space::new().into(),
+                })
+        }
+
+        fn icon_view<'node>(
+            config: &Config,
+            _location: &SubscribedSnapshot<LocationUpdate>,
+        ) -> Element<'node, NodeStateMessage> {
+            IconGlyph::from(Phosphor::Crosshair(Weight::Regular))
+                .view(config.theme.font.icon_size_px, text_color)
+        }
+
         match input.place {
             NodePlace::MenuRow(layout) | NodePlace::MenuHeader(layout) => MenuRow::new(
                 MenuRowContent::new(self.name().to_string())
-                    .icon(move |_engagement| self.icon_view(config, input.location))
-                    .value(self.value_view(config, input.location))
+                    .icon(move |_engagement| icon_view(config, input.reading))
+                    .value(value_view(config, input.reading))
                     .toggles(self.state.toggles(config)),
             )
             .view(layout, menu_metrics(config)),
-            NodePlace::PanelItem => PanelItem::new(self.icon_view(config, input.location))
-                .value(self.value_view(config, input.location))
+            NodePlace::PanelItem => PanelItem::new(icon_view(config, input.reading))
+                .value(value_view(config, input.reading))
                 .view(&self.state, config),
-            NodePlace::Handle(_) => self.value_view(config, input.location),
+            NodePlace::Handle(_) => value_view(config, input.reading),
         }
     }
 
@@ -259,5 +224,38 @@ impl PanelNode for EstimateAccuracy {
         _clock: Clock,
     ) -> NodeAction<NodeStateMessage> {
         self.state.update(message)
+    }
+}
+
+impl HoverCarded for EstimateAccuracy {
+    type CardInput<'input> = PlacedReading<'input, SubscribedSnapshot<LocationUpdate>>;
+
+    fn name(&self) -> NodeName {
+        NodeName::fixed("Estimate")
+    }
+
+    fn card<'node>(
+        &'node self,
+        config: &'node Config,
+        _clock: Clock,
+        input: Self::CardInput<'node>,
+    ) -> NodeCard {
+        let location = input.reading;
+        let sections = 'sections: {
+            let Some(fix) = location.get() else {
+                break 'sections Vec::new();
+            };
+            let FixOrigin::Estimated(estimate) = &fix.fix.origin else {
+                break 'sections Vec::new();
+            };
+            location.hover_card_with(
+                EstimateIndicator {
+                    estimate,
+                    published: fix.fix.position,
+                }
+                .hover_card(),
+            )
+        };
+        NodeCard::described(sections, &self.gestures(config, input))
     }
 }

@@ -31,7 +31,9 @@ use uom::si::{f64::Ratio, ratio::ratio};
 use super::{DownloadRowMessage, opens_downloads};
 use crate::group_indicators::{
     gauge::Gauge,
-    node_tree::{IndicatorState, NodeAction, NodeGestures, NodePlace, PanelItem, PanelNode},
+    node_tree::{
+        IndicatorState, NodeAction, NodeGestures, NodePlace, PanelItem, PanelNode, PlacedReading,
+    },
 };
 
 fn downloaded_share(installed_app: &InstalledSteamApp) -> Ratio {
@@ -93,12 +95,6 @@ pub(super) fn entry_sections(entry: &SteamContentEntry, locale: Locale) -> Vec<S
     )]
 }
 
-#[derive(Clone, Copy)]
-pub struct DownloadEntryInput<'input> {
-    pub entry: &'input SteamContentEntry,
-    pub place: NodePlace,
-}
-
 pub struct DownloadEntryRow {
     pub app_name: String,
     pub state: IndicatorState,
@@ -108,87 +104,85 @@ impl DownloadEntryRow {
     pub fn name(&self) -> NodeName {
         NodeName::Named(self.app_name.clone().into())
     }
-
-    pub fn icon_view<'node>(
-        &self,
-        config: &Config,
-        entry: &SteamContentEntry,
-    ) -> Element<'node, DownloadRowMessage> {
-        IconGlyph::from(match entry {
-            SteamContentEntry::Queued {
-                hold: QueuedUpdateHold::Waiting,
-                ..
-            } => Phosphor::Queue(Weight::Regular),
-            SteamContentEntry::Queued {
-                hold: QueuedUpdateHold::Suspended,
-                ..
-            } => Phosphor::Pause(Weight::Regular),
-            SteamContentEntry::Delayed { .. } => Phosphor::ClockCountdown(Weight::Regular),
-            SteamContentEntry::Downloading(_) => Phosphor::DownloadSimple(Weight::Regular),
-        })
-        .view(config.theme.font.icon_size_px, text_color)
-    }
-
-    pub fn value_view<'node>(
-        &self,
-        config: &Config,
-        clock: Clock,
-        input: DownloadEntryInput<'_>,
-    ) -> Element<'node, DownloadRowMessage> {
-        match input.entry {
-            SteamContentEntry::Downloading(installed_app) => {
-                let share = downloaded_share(installed_app);
-                Gauge::new(
-                    share,
-                    StatusLook::default(),
-                    config.theme.font.icon_size_px,
-                    config.theme.line_widths.fill_gauges,
-                )
-                .live(share)
-                .into()
-            }
-            waiting_entry @ (SteamContentEntry::Queued { .. }
-            | SteamContentEntry::Delayed { .. }) => panel_text(
-                &config.theme.font,
-                waiting_label(waiting_entry, clock, config.calendar.locale),
-            )
-            .into(),
-        }
-    }
 }
 
 impl PanelNode for DownloadEntryRow {
     type Message = DownloadRowMessage;
-    type Input<'input> = DownloadEntryInput<'input>;
+    type Input<'input> = PlacedReading<'input, SteamContentEntry>;
 
     fn view<'node>(
         &'node self,
         config: &'node Config,
         clock: Clock,
-        input: DownloadEntryInput<'node>,
+        input: PlacedReading<'node, SteamContentEntry>,
     ) -> Element<'node, DownloadRowMessage> {
+        fn value_view<'node>(
+            config: &Config,
+            clock: Clock,
+            input: PlacedReading<'_, SteamContentEntry>,
+        ) -> Element<'node, DownloadRowMessage> {
+            match input.reading {
+                SteamContentEntry::Downloading(installed_app) => {
+                    let share = downloaded_share(installed_app);
+                    Gauge::new(
+                        share,
+                        StatusLook::default(),
+                        config.theme.font.icon_size_px,
+                        config.theme.line_widths.fill_gauges,
+                    )
+                    .live(share)
+                    .into()
+                }
+                waiting_entry @ (SteamContentEntry::Queued { .. }
+                | SteamContentEntry::Delayed { .. }) => panel_text(
+                    &config.theme.font,
+                    waiting_label(waiting_entry, clock, config.calendar.locale),
+                )
+                .into(),
+            }
+        }
+
+        fn icon_view<'node>(
+            config: &Config,
+            entry: &SteamContentEntry,
+        ) -> Element<'node, DownloadRowMessage> {
+            IconGlyph::from(match entry {
+                SteamContentEntry::Queued {
+                    hold: QueuedUpdateHold::Waiting,
+                    ..
+                } => Phosphor::Queue(Weight::Regular),
+                SteamContentEntry::Queued {
+                    hold: QueuedUpdateHold::Suspended,
+                    ..
+                } => Phosphor::Pause(Weight::Regular),
+                SteamContentEntry::Delayed { .. } => Phosphor::ClockCountdown(Weight::Regular),
+                SteamContentEntry::Downloading(_) => Phosphor::DownloadSimple(Weight::Regular),
+            })
+            .view(config.theme.font.icon_size_px, text_color)
+        }
+
         match input.place {
             NodePlace::MenuRow(layout) | NodePlace::MenuHeader(layout) => self
                 .gestures(config, input)
                 .menu_row(MenuRow::new(
                     MenuRowContent::new(self.name().to_string())
-                        .icon(move |_engagement| self.icon_view(config, input.entry))
-                        .value(self.value_view(config, clock, input))
+                        .icon(move |_engagement| icon_view(config, input.reading))
+                        .value(value_view(config, clock, input))
                         .toggles(self.state.toggles(config)),
                 ))
                 .view(layout, menu_metrics(config)),
-            NodePlace::PanelItem => PanelItem::new(self.icon_view(config, input.entry))
-                .value(self.value_view(config, clock, input))
+            NodePlace::PanelItem => PanelItem::new(icon_view(config, input.reading))
+                .value(value_view(config, clock, input))
                 .pressed_by(self.gestures(config, input))
                 .view(&self.state, config),
-            NodePlace::Handle(_) => self.value_view(config, clock, input),
+            NodePlace::Handle(_) => value_view(config, clock, input),
         }
     }
 
     fn gestures<'node>(
         &'node self,
         _config: &'node Config,
-        _input: DownloadEntryInput<'node>,
+        _input: PlacedReading<'node, SteamContentEntry>,
     ) -> NodeGestures<'node, DownloadRowMessage> {
         opens_downloads()
     }

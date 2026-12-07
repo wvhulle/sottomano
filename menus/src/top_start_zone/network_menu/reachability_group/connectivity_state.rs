@@ -27,8 +27,8 @@ use sottomano_toml_config::{
 use crate::group_indicators::{
     indicator_alert::NodeAlert,
     node_tree::{
-        BusLink, IndicatorState, Liveness, NodeAction, NodeFeed, NodePlace, NodeStateMessage,
-        NodeValue, PanelItem, PanelNode,
+        BusLink, HoverCarded, IndicatorState, Liveness, NodeAction, NodeCard, NodePlace,
+        NodeStateMessage, NodeValue, PanelItem, PanelNode,
     },
     subscribed_snapshot::SubscribedSnapshot,
 };
@@ -61,26 +61,6 @@ impl From<NodeStateMessage> for UplinkStateMessage {
 }
 
 impl UplinkState {
-    pub fn name(&self) -> NodeName {
-        NodeName::fixed(UplinkConnectivity::NAME)
-    }
-
-    pub fn sections(&self) -> Vec<Section> {
-        self.connectivity.sections_described_by(|uplink| {
-            vec![Section::new(
-                SectionTitle::captioned(
-                    "Status",
-                    "NetworkManager's own check whether the internet answers or a login portal is \
-                     in the way.",
-                ),
-                dictionary_table([
-                    LabeledValue::new("Internet", uplink.connectivity.to_string())
-                        .level(severity(uplink.connectivity)),
-                ]),
-            )]
-        })
-    }
-
     pub(super) fn icon_view<'node>(&self, config: &Config) -> Element<'node, UplinkStateMessage> {
         let connectivity = self.connectivity.get().map(|uplink| uplink.connectivity);
         let glyph = match connectivity {
@@ -161,15 +141,44 @@ impl PanelNode for UplinkState {
     fn subscription(&self, _config: &Config) -> Subscription<UplinkStateMessage> {
         match self.state.liveness() {
             Liveness::Closed => Subscription::none(),
-            Liveness::Open | Liveness::Pinned | Liveness::Watched => {
-                NodeFeed::on_bus::<UplinkConnectivity, _>(
-                    &self.system_bus,
-                    |bus, ()| bus,
-                    UplinkStateMessage::Connectivity,
-                )
-                .subscription()
-            }
+            Liveness::Open | Liveness::Pinned | Liveness::Watched => self
+                .system_bus
+                .snapshot_subscription::<UplinkConnectivity>(|bus| bus)
+                .map(UplinkStateMessage::Connectivity),
         }
+    }
+}
+
+impl HoverCarded for UplinkState {
+    type CardInput<'input> = NodePlace;
+
+    fn name(&self) -> NodeName {
+        NodeName::fixed(UplinkConnectivity::NAME)
+    }
+
+    fn card<'node>(
+        &'node self,
+        config: &'node Config,
+        _clock: Clock,
+        input: Self::CardInput<'node>,
+    ) -> NodeCard {
+        let sections = {
+            self.connectivity.sections_described_by(|uplink| {
+                vec![Section::new(
+                    SectionTitle::captioned(
+                        "Status",
+                        "NetworkManager's own check whether the internet answers or a login \
+                         portal is in the way.",
+                    ),
+                    dictionary_table([LabeledValue::new(
+                        "Internet",
+                        uplink.connectivity.to_string(),
+                    )
+                    .level(severity(uplink.connectivity))]),
+                )]
+            })
+        };
+        NodeCard::described(sections, &self.gestures(config, input))
     }
 }
 

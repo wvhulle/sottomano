@@ -10,7 +10,7 @@ use iced::{
     futures::{Stream, StreamExt, stream},
 };
 use sottomano_surfaces::{
-    background_runtime::clock::Clock,
+    background_runtime::{background_work::snapshot_subscription, clock::Clock},
     glyph_icons::{
         icon_glyph::IconGlyph,
         phosphor::{Phosphor, Weight},
@@ -31,8 +31,8 @@ use tokio::time::sleep;
 
 use crate::group_indicators::{
     node_tree::{
-        IndicatorState, Liveness, NodeAction, NodeFeed, NodePlace, NodeStateMessage, NodeValue,
-        PanelItem, PanelNode,
+        HoverCarded, IndicatorState, Liveness, NodeAction, NodeCard, NodePlace, NodeStateMessage,
+        NodeValue, PanelItem, PanelNode,
     },
     subscribed_snapshot::SubscribedSnapshot,
 };
@@ -133,18 +133,6 @@ impl From<NodeStateMessage> for CalendarDateMessage {
 }
 
 impl CalendarDate {
-    pub fn name(&self) -> NodeName {
-        NodeName::fixed(LocalDate::NAME)
-    }
-
-    pub fn sections(&self) -> Vec<Section> {
-        self.date.sections_described_by(LocalDate::hover_card)
-    }
-
-    fn icon_view<'node>(&self, config: &Config) -> Element<'node, CalendarDateMessage> {
-        IconGlyph::from(LOCAL_DATE_GLYPH).view(config.theme.font.icon_size_px, text_color)
-    }
-
     fn value_view<'node>(
         &'node self,
         config: &'node Config,
@@ -169,15 +157,19 @@ impl PanelNode for CalendarDate {
         _clock: Clock,
         place: NodePlace,
     ) -> Element<'node, CalendarDateMessage> {
+        fn icon_view<'node>(config: &Config) -> Element<'node, CalendarDateMessage> {
+            IconGlyph::from(LOCAL_DATE_GLYPH).view(config.theme.font.icon_size_px, text_color)
+        }
+
         match place {
             NodePlace::MenuRow(layout) | NodePlace::MenuHeader(layout) => MenuRow::new(
                 MenuRowContent::new(self.name().to_string())
-                    .icon(move |_engagement| self.icon_view(config))
+                    .icon(move |_engagement| icon_view(config))
                     .value(self.value_view(config))
                     .toggles(self.state.toggles(config)),
             )
             .view(layout, menu_metrics(config)),
-            NodePlace::PanelItem => PanelItem::new(self.icon_view(config))
+            NodePlace::PanelItem => PanelItem::new(icon_view(config))
                 .value(self.value_view(config))
                 .view(&self.state, config),
             NodePlace::Handle(_) => self.value_view(config),
@@ -203,8 +195,26 @@ impl PanelNode for CalendarDate {
         match self.state.liveness() {
             Liveness::Closed => Subscription::none(),
             Liveness::Open | Liveness::Pinned | Liveness::Watched => {
-                NodeFeed::snapshot_feed::<LocalDate>((), CalendarDateMessage::Date).subscription()
+                snapshot_subscription::<LocalDate>(()).map(CalendarDateMessage::Date)
             }
         }
+    }
+}
+
+impl HoverCarded for CalendarDate {
+    type CardInput<'input> = NodePlace;
+
+    fn name(&self) -> NodeName {
+        NodeName::fixed(LocalDate::NAME)
+    }
+
+    fn card<'node>(
+        &'node self,
+        config: &'node Config,
+        _clock: Clock,
+        input: Self::CardInput<'node>,
+    ) -> NodeCard {
+        let sections = { self.date.sections_described_by(LocalDate::hover_card) };
+        NodeCard::described(sections, &self.gestures(config, input))
     }
 }

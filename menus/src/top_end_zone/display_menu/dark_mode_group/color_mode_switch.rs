@@ -7,7 +7,7 @@ use corredo::{
 };
 use iced::{Alignment, Element, Subscription, widget::row};
 use sottomano_surfaces::{
-    background_runtime::clock::Clock,
+    background_runtime::{background_work::snapshot_subscription, clock::Clock},
     glyph_icons::{
         icon_glyph::IconGlyph,
         phosphor::{Phosphor, Weight},
@@ -25,8 +25,8 @@ use sottomano_toml_config::Config;
 
 use crate::group_indicators::{
     node_tree::{
-        GestureResponse, IndicatorState, NodeAction, NodeFeed, NodeGesture, NodeGestures,
-        NodePlace, NodeStateMessage, NodeValue, PanelItem, PanelNode,
+        GestureResponse, IndicatorState, NodeAction, NodeGesture, NodeGestures, NodePlace,
+        NodeStateMessage, NodeValue, PanelItem, PanelNode,
     },
     toggle_control::{SwitchPosition, ToggleControl, ToggleMessage, ToggleableSource},
 };
@@ -169,9 +169,7 @@ impl PanelNode for ColorModeSwitch {
     }
 
     fn subscription(&self, _config: &Config) -> Subscription<ColorModeSwitchMessage> {
-        NodeFeed::snapshot_feed::<DarkMode>((), |delivery| {
-            ColorModeSwitchMessage::Toggle(ToggleMessage::Sample(delivery))
-        })
-        .subscription()
+        snapshot_subscription::<DarkMode>(())
+            .map(|delivery| ColorModeSwitchMessage::Toggle(ToggleMessage::Sample(delivery)))
     }
 }

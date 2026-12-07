@@ -22,7 +22,7 @@ use sottomano_system_readings::login_session_presence::idle_session_actions::Idl
 use sottomano_toml_config::{Config, severity::Severity};
 
 use super::{
-    IdleReadings, IdleRowInput,
+    IdleReadings,
     idle_notify_ladder::timer::IdleTimer,
     idle_timeline::{first_stage_text, idle_timeline},
     pause_blocker_indicators::{
@@ -31,7 +31,10 @@ use super::{
     stage_schedule_cards::{ScreenOffOverride, schedule_section},
 };
 use crate::group_indicators::{
-    node_tree::{IndicatorState, NodeAction, NodePlace, NodeStateMessage, PanelItem, PanelNode},
+    node_tree::{
+        IndicatorState, NodeAction, NodePlace, NodeStateMessage, PanelItem, PanelNode,
+        PlacedReading,
+    },
     slider_control::SliderActivity,
 };
 
@@ -156,50 +159,49 @@ impl IdleTimelineRow {
     pub fn name(&self) -> NodeName {
         NodeName::fixed(TIMELINE_NAME)
     }
-
-    pub fn icon_view<'node>(&self, config: &Config) -> Element<'node, NodeStateMessage> {
-        IconGlyph::from(Phosphor::ClockCountdown(Weight::Regular))
-            .view(config.theme.font.icon_size_px, text_color)
-    }
-
-    pub fn value_view<'node>(
-        &self,
-        config: &Config,
-        readings: &IdleReadings,
-    ) -> Element<'node, NodeStateMessage> {
-        panel_text(
-            &config.theme.font,
-            first_stage_text(
-                &readings.resolved_chain_with(IdleTimer::shown_setting),
-                config.calendar.locale,
-            ),
-        )
-        .into()
-    }
 }
 
 impl PanelNode for IdleTimelineRow {
     type Message = NodeStateMessage;
-    type Input<'input> = IdleRowInput<'input>;
+    type Input<'input> = PlacedReading<'input, IdleReadings>;
 
     fn view<'node>(
         &'node self,
         config: &'node Config,
         _clock: Clock,
-        input: IdleRowInput<'node>,
+        input: PlacedReading<'node, IdleReadings>,
     ) -> Element<'node, NodeStateMessage> {
+        fn value_view<'node>(
+            config: &Config,
+            readings: &IdleReadings,
+        ) -> Element<'node, NodeStateMessage> {
+            panel_text(
+                &config.theme.font,
+                first_stage_text(
+                    &readings.resolved_chain_with(IdleTimer::shown_setting),
+                    config.calendar.locale,
+                ),
+            )
+            .into()
+        }
+
+        fn icon_view<'node>(config: &Config) -> Element<'node, NodeStateMessage> {
+            IconGlyph::from(Phosphor::ClockCountdown(Weight::Regular))
+                .view(config.theme.font.icon_size_px, text_color)
+        }
+
         match input.place {
             NodePlace::MenuRow(layout) | NodePlace::MenuHeader(layout) => MenuRow::new(
                 MenuRowContent::new(self.name().to_string())
-                    .icon(move |_engagement| self.icon_view(config))
-                    .value(self.value_view(config, input.readings))
+                    .icon(move |_engagement| icon_view(config))
+                    .value(value_view(config, input.reading))
                     .toggles(self.state.toggles(config)),
             )
             .view(layout, menu_metrics(config)),
-            NodePlace::PanelItem => PanelItem::new(self.icon_view(config))
-                .value(self.value_view(config, input.readings))
+            NodePlace::PanelItem => PanelItem::new(icon_view(config))
+                .value(value_view(config, input.reading))
                 .view(&self.state, config),
-            NodePlace::Handle(_) => self.value_view(config, input.readings),
+            NodePlace::Handle(_) => value_view(config, input.reading),
         }
     }
 

@@ -1,12 +1,15 @@
 use corredo::popovers::{MenuItem, MenuRowLayout};
 use iced::Element;
-use sottomano_surfaces::{background_runtime::clock::Clock, indicator_group_identity::NodeName};
+use sottomano_surfaces::{
+    background_runtime::clock::Clock,
+    indicator_group_identity::{IndicatorGroupFamily, NodeName},
+};
 use sottomano_toml_config::Config;
 
 use super::{SystemdManagerGroup, SystemdManagerMessage};
 use crate::{
     bottom_end_zone::services_menu::row_shown,
-    group_indicators::node_tree::{IndicatorState, NodeCard, NodePlace, PanelNode},
+    group_indicators::node_tree::{HoverCarded, IndicatorState, NodeCard, NodePlace, PanelNode},
 };
 
 impl SystemdManagerGroup {
@@ -128,42 +131,47 @@ impl SystemdManagerGroup {
         .flatten()
         .collect()
     }
+}
 
-    #[must_use]
-    pub fn card(&self, row: &NodeName, config: &Config) -> NodeCard {
+impl HoverCarded for SystemdManagerGroup {
+    type CardInput<'input> = &'input NodeName;
+
+    fn name(&self) -> NodeName {
+        NodeName::fixed(IndicatorGroupFamily::SystemdManager.title())
+    }
+
+    fn card<'node>(
+        &'node self,
+        config: &'node Config,
+        clock: Clock,
+        row: &'node NodeName,
+    ) -> NodeCard {
         match row {
-            name if *name == self.boot_duration.name() => NodeCard::described(
-                self.boot_duration.sections(&self.boot),
-                &self
-                    .boot_duration
-                    .gestures(config, self.input(NodePlace::PanelItem)),
-            ),
-            name if *name == self.startup_units.name() => NodeCard::described(
-                self.startup_units.sections(&self.boot),
-                &self
-                    .startup_units
-                    .gestures(config, self.input(NodePlace::PanelItem)),
-            ),
-            name if *name == self.slow_system_jobs.name() => NodeCard::described(
-                self.slow_system_jobs.sections(),
-                &self.slow_system_jobs.gestures(config, NodePlace::PanelItem),
-            ),
-            name if *name == self.slow_user_jobs.name() => NodeCard::described(
-                self.slow_user_jobs.sections(),
-                &self.slow_user_jobs.gestures(config, NodePlace::PanelItem),
-            ),
-            name if *name == self.failed_system.name() => NodeCard::described(
-                self.failed_system.sections(),
-                &self.failed_system.gestures(config, NodePlace::PanelItem),
-            ),
-            name if *name == self.failed_user.name() => NodeCard::described(
-                self.failed_user.sections(),
-                &self.failed_user.gestures(config, NodePlace::PanelItem),
-            ),
-            name if *name == self.last_shutdown.name() => NodeCard::described(
-                self.last_shutdown.sections(),
-                &self.last_shutdown.gestures(config, NodePlace::PanelItem),
-            ),
+            name if *name == self.boot_duration.name() => {
+                self.boot_duration
+                    .card(config, clock, self.input(NodePlace::PanelItem))
+            }
+            name if *name == self.startup_units.name() => {
+                self.startup_units
+                    .card(config, clock, self.input(NodePlace::PanelItem))
+            }
+            name if *name == self.slow_system_jobs.name() => {
+                self.slow_system_jobs
+                    .card(config, clock, NodePlace::PanelItem)
+            }
+            name if *name == self.slow_user_jobs.name() => {
+                self.slow_user_jobs
+                    .card(config, clock, NodePlace::PanelItem)
+            }
+            name if *name == self.failed_system.name() => {
+                self.failed_system.card(config, clock, NodePlace::PanelItem)
+            }
+            name if *name == self.failed_user.name() => {
+                self.failed_user.card(config, clock, NodePlace::PanelItem)
+            }
+            name if *name == self.last_shutdown.name() => {
+                self.last_shutdown.card(config, clock, NodePlace::PanelItem)
+            }
             _ => NodeCard::default(),
         }
     }

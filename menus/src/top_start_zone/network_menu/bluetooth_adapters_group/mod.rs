@@ -36,8 +36,8 @@ use super::discovery_freshness::DiscoveryFreshness;
 use crate::{
     group_indicators::{
         node_tree::{
-            BusLink, CascadeGroup, NodeAction, NodeCard, NodeFeed, NodePlace, NodeStateMessage,
-            PanelNode, RestoredStates,
+            BusLink, CascadeGroup, NodeAction, NodeCard, NodePlace, NodeStateMessage, PanelNode,
+            PlacedReading, RestoredStates,
         },
         subscribed_snapshot::SubscribedSnapshot,
     },
@@ -50,12 +50,6 @@ pub mod bluetooth_adapter;
 mod connected_device;
 mod peripheral_notices;
 mod reconnect_churn_counting;
-
-#[derive(Clone, Copy)]
-pub struct BluetoothAdaptersInput<'input> {
-    pub gamepad: &'input GamepadGroup,
-    pub place: NodePlace,
-}
 
 pub struct BluetoothAdapters {
     pub discovery: SubscribedSnapshot<Bluetooth>,
@@ -248,16 +242,16 @@ impl BluetoothAdapters {
 
 impl PanelNode for BluetoothAdapters {
     type Message = BluetoothAdaptersMessage;
-    type Input<'input> = BluetoothAdaptersInput<'input>;
+    type Input<'input> = PlacedReading<'input, GamepadGroup>;
 
     fn view<'node>(
         &'node self,
         config: &'node Config,
         clock: Clock,
-        input: BluetoothAdaptersInput<'node>,
+        input: PlacedReading<'node, GamepadGroup>,
     ) -> Element<'node, BluetoothAdaptersMessage> {
         let adapter_input = BluetoothAdapterInput {
-            gamepad: input.gamepad,
+            gamepad: input.reading,
             reconnects: &self.reconnects,
             place: match input.place {
                 NodePlace::MenuRow(layout) => NodePlace::MenuHeader(layout),
@@ -345,12 +339,9 @@ impl PanelNode for BluetoothAdapters {
     fn subscription(&self, config: &Config) -> Subscription<BluetoothAdaptersMessage> {
         Subscription::batch(
             [
-                NodeFeed::on_bus::<Bluetooth, _>(
-                    &self.system_bus,
-                    |bus, ()| bus,
-                    |delivery| BluetoothAdaptersMessage::Discovered(Box::new(delivery)),
-                )
-                .subscription(),
+                self.system_bus
+                    .snapshot_subscription::<Bluetooth>(|bus| bus)
+                    .map(|delivery| BluetoothAdaptersMessage::Discovered(Box::new(delivery))),
                 Subscription::run(device_kernel_error_windows)
                     .map(BluetoothAdaptersMessage::KernelErrors),
             ]

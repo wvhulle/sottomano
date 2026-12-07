@@ -20,8 +20,8 @@ use sottomano_toml_config::Config;
 use super::{ControllerCustody, ControllerRowInput, GamepadReadings};
 use crate::group_indicators::{
     node_tree::{
-        GestureResponse, IndicatorState, NodeAction, NodeGesture, NodeGestures, NodePlace,
-        NodeStateMessage, PanelItem, PanelNode,
+        GestureResponse, HoverCarded, IndicatorState, NodeAction, NodeCard, NodeGesture,
+        NodeGestures, NodePlace, NodeStateMessage, PanelItem, PanelNode,
     },
     toggle_control::SwitchPosition,
 };
@@ -67,29 +67,7 @@ impl From<NodeStateMessage> for CompositorDrivingMessage {
     }
 }
 
-impl CompositorDrivingRow {
-    pub fn name(&self) -> NodeName {
-        NodeName::fixed(COMPOSITOR_DRIVING_NAME)
-    }
-
-    pub fn sections(&self, input: ControllerRowInput<'_>) -> Vec<Section> {
-        input
-            .readings
-            .compositor_driving_hover_card(input.gamepad.slot)
-    }
-
-    fn icon_view<'node>(
-        &self,
-        config: &Config,
-        look: StatusLook,
-    ) -> Element<'node, CompositorDrivingMessage> {
-        status_glyph(
-            IconGlyph::from(Phosphor::AppWindow(Weight::Regular)),
-            look,
-            config.theme.font.icon_size_px,
-        )
-    }
-}
+impl CompositorDrivingRow {}
 
 impl PanelNode for CompositorDrivingRow {
     type Message = CompositorDrivingMessage;
@@ -101,6 +79,17 @@ impl PanelNode for CompositorDrivingRow {
         _clock: Clock,
         input: ControllerRowInput<'node>,
     ) -> Element<'node, CompositorDrivingMessage> {
+        fn icon_view<'node>(
+            config: &Config,
+            look: StatusLook,
+        ) -> Element<'node, CompositorDrivingMessage> {
+            status_glyph(
+                IconGlyph::from(Phosphor::AppWindow(Weight::Regular)),
+                look,
+                config.theme.font.icon_size_px,
+            )
+        }
+
         let custody = input.readings.controller_custody(input.gamepad.slot);
         let look = StatusLook::from(SwitchPosition::from(custody));
         let gestures = self.gestures(config, input);
@@ -110,15 +99,13 @@ impl PanelNode for CompositorDrivingRow {
                 gestures
                     .menu_row(MenuRow::new(
                         MenuRowContent::new(self.name().to_string())
-                            .icon(move |engagement| {
-                                self.icon_view(config, look.engaged_as(engagement))
-                            })
+                            .icon(move |engagement| icon_view(config, look.engaged_as(engagement)))
                             .value(power_glyph)
                             .toggles(self.state.toggles(config)),
                     ))
                     .view(layout, menu_metrics(config))
             }
-            NodePlace::PanelItem => PanelItem::new(self.icon_view(config, look))
+            NodePlace::PanelItem => PanelItem::new(icon_view(config, look))
                 .pressed_by(gestures)
                 .view(&self.state, config),
             NodePlace::Handle(_) => Space::new().into(),
@@ -160,5 +147,27 @@ impl PanelNode for CompositorDrivingRow {
             CompositorDrivingMessage::State(message) => self.state.update(message),
             CompositorDrivingMessage::Toggle => NodeAction::None,
         }
+    }
+}
+
+impl HoverCarded for CompositorDrivingRow {
+    type CardInput<'input> = ControllerRowInput<'input>;
+
+    fn name(&self) -> NodeName {
+        NodeName::fixed(COMPOSITOR_DRIVING_NAME)
+    }
+
+    fn card<'node>(
+        &'node self,
+        config: &'node Config,
+        _clock: Clock,
+        input: Self::CardInput<'node>,
+    ) -> NodeCard {
+        let sections = {
+            input
+                .readings
+                .compositor_driving_hover_card(input.gamepad.slot)
+        };
+        NodeCard::described(sections, &self.gestures(config, input))
     }
 }

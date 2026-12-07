@@ -37,8 +37,8 @@ use super::{
 use crate::{
     group_indicators::{
         node_tree::{
-            BusLink, GroupState, IndicatorState, Liveness, NodeAction, NodeFeed, NodePlace,
-            NodeStateMessage, PanelItem, PanelNode, PinState,
+            BusLink, GroupState, IndicatorState, Liveness, NodeAction, NodePlace, NodeStateMessage,
+            PanelItem, PanelNode, PinState, PlacedReading,
         },
         subscribed_snapshot::SubscribedSnapshot,
     },
@@ -70,12 +70,6 @@ impl WifiAdapterReadings {
                 .unwrap_or_default()
         })
     }
-}
-
-#[derive(Clone, Copy)]
-pub struct WifiRowInput<'input> {
-    pub readings: &'input WifiAdapterReadings,
-    pub place: NodePlace,
 }
 
 pub struct WifiAdapterGroup {
@@ -158,16 +152,11 @@ impl WifiAdapterGroup {
         }
     }
 
-    pub(super) fn row_input(&self, place: NodePlace) -> WifiRowInput<'_> {
-        WifiRowInput {
-            readings: &self.readings,
+    pub(super) fn row_input(&self, place: NodePlace) -> PlacedReading<'_, WifiAdapterReadings> {
+        PlacedReading {
+            reading: &self.readings,
             place,
         }
-    }
-
-    fn icon_view<'node>(&self, config: &Config) -> Element<'node, WifiAdapterMessage> {
-        IconGlyph::from(Phosphor::Broadcast(Weight::Regular))
-            .view(config.theme.font.icon_size_px, text_color)
     }
 
     fn headline_view<'node>(
@@ -224,10 +213,15 @@ impl PanelNode for WifiAdapterGroup {
         clock: Clock,
         place: NodePlace,
     ) -> Element<'node, WifiAdapterMessage> {
+        fn icon_view<'node>(config: &Config) -> Element<'node, WifiAdapterMessage> {
+            IconGlyph::from(Phosphor::Broadcast(Weight::Regular))
+                .view(config.theme.font.icon_size_px, text_color)
+        }
+
         match place {
             NodePlace::MenuHeader(layout) | NodePlace::MenuRow(layout) => MenuRow::new(
                 MenuRowContent::new(self.name.to_string())
-                    .icon(move |_engagement| self.icon_view(config))
+                    .icon(move |_engagement| icon_view(config))
                     .value(self.headline_view(config, clock, NodePlace::Handle(Default::default())))
                     .toggles(self.state.toggles(config, MenuRowEmphasis::Plain)),
             )
@@ -236,13 +230,11 @@ impl PanelNode for WifiAdapterGroup {
                 (self.state.pin == PinState::Pinned)
                     .then(|| {
                         PanelItem::new(
-                            self.signal
-                                .icon_view(config, &self.readings)
+                            AdapterSignal::icon_view(config, &self.readings)
                                 .map(WifiAdapterMessage::Signal),
                         )
                         .value(
-                            self.signal
-                                .value_view(config, &self.readings)
+                            AdapterSignal::value_view(config, &self.readings)
                                 .map(WifiAdapterMessage::Signal),
                         )
                         .group_view(&self.state, config)
@@ -258,13 +250,12 @@ impl PanelNode for WifiAdapterGroup {
             )
             .align_y(Alignment::Center)
             .into(),
-            NodePlace::Handle(_) => row![
-                self.icon_view(config),
-                self.headline_view(config, clock, place)
-            ]
-            .spacing(config.theme.spacing.item_gap)
-            .align_y(Alignment::Center)
-            .into(),
+            NodePlace::Handle(_) => {
+                row![icon_view(config), self.headline_view(config, clock, place)]
+                    .spacing(config.theme.spacing.item_gap)
+                    .align_y(Alignment::Center)
+                    .into()
+            }
         }
     }
 
@@ -336,18 +327,12 @@ impl PanelNode for WifiAdapterGroup {
         .contains(&Liveness::Open);
         if card_open {
             Subscription::batch([
-                NodeFeed::on_bus::<WifiDetails, _>(
-                    &self.system_bus,
-                    |bus, ()| bus,
-                    |delivery| WifiAdapterMessage::Details(Box::new(delivery)),
-                )
-                .subscription(),
-                NodeFeed::on_bus::<GatewayLatencies, _>(
-                    &self.system_bus,
-                    |bus, ()| bus,
-                    WifiAdapterMessage::GatewayLatencies,
-                )
-                .subscription(),
+                self.system_bus
+                    .snapshot_subscription::<WifiDetails>(|bus| bus)
+                    .map(|delivery| WifiAdapterMessage::Details(Box::new(delivery))),
+                self.system_bus
+                    .snapshot_subscription::<GatewayLatencies>(|bus| bus)
+                    .map(WifiAdapterMessage::GatewayLatencies),
             ])
         } else {
             Subscription::none()

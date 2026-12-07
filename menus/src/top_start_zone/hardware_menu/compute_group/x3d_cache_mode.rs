@@ -7,7 +7,7 @@ use corredo::{
 };
 use iced::{Alignment, Element, Subscription, widget::row};
 use sottomano_surfaces::{
-    background_runtime::clock::Clock,
+    background_runtime::{background_work::snapshot_subscription, clock::Clock},
     glyph_icons::{
         icon_glyph::IconGlyph,
         phosphor::{Phosphor, Weight},
@@ -30,11 +30,11 @@ use sottomano_system_readings::{
 };
 use sottomano_toml_config::Config;
 
-use super::{ComputeReadings, ComputeRowInput, core_grid_sections::topology_facts};
+use super::{ComputeReadings, core_grid_sections::topology_facts};
 use crate::group_indicators::{
     node_tree::{
-        GestureResponse, IndicatorState, Liveness, NodeAction, NodeFeed, NodeGesture, NodeGestures,
-        NodePlace, NodeStateMessage, NodeValue, PanelItem, PanelNode,
+        GestureResponse, HoverCarded, IndicatorState, Liveness, NodeAction, NodeCard, NodeGesture,
+        NodeGestures, NodePlace, NodeStateMessage, NodeValue, PanelItem, PanelNode, PlacedReading,
     },
     toggle_control::{SwitchPosition, ToggleControl, ToggleMessage, ToggleableSource},
 };
@@ -124,38 +124,6 @@ impl From<NodeStateMessage> for X3dCacheModeMessage {
 }
 
 impl X3dCacheMode {
-    #[must_use]
-    pub fn name(&self) -> NodeName {
-        NodeName::fixed(X3dCachePreference::NAME)
-    }
-
-    #[must_use]
-    pub fn sections(&self, readings: &ComputeReadings) -> Vec<Section> {
-        let chiplet_roles = readings.cpu_clock.sections_described_by(|cpu_clock| {
-            vec![
-                chiplet_section(
-                    &cpu_clock.topology,
-                    X3dCachePreference::Cache,
-                    SectionTitle::captioned(
-                        CoreRole::StackedCacheCores.title(),
-                        "New work goes first to the favoured cores while they have idle capacity; \
-                         the choice resets at reboot.",
-                    ),
-                ),
-                chiplet_section(
-                    &cpu_clock.topology,
-                    X3dCachePreference::Frequency,
-                    CoreRole::HighClockCores.title(),
-                ),
-            ]
-        });
-        self.preference
-            .hover_card()
-            .into_iter()
-            .chain(chiplet_roles)
-            .collect()
-    }
-
     fn icon_view<'node>(&self, config: &Config) -> Element<'node, X3dCacheModeMessage> {
         IconGlyph::from(match self.preference.sample.get() {
             Some(X3dCachePreference::Frequency) => Phosphor::Speedometer(Weight::Regular),
@@ -167,7 +135,7 @@ impl X3dCacheMode {
     fn value_view<'node>(
         &'node self,
         config: &'node Config,
-        input: ComputeRowInput<'node>,
+        input: PlacedReading<'node, ComputeReadings>,
     ) -> Element<'node, X3dCacheModeMessage> {
         NodeValue::from(&self.preference.sample).view(config, |preference| {
             row![
@@ -189,13 +157,13 @@ impl X3dCacheMode {
 
 impl PanelNode for X3dCacheMode {
     type Message = X3dCacheModeMessage;
-    type Input<'input> = ComputeRowInput<'input>;
+    type Input<'input> = PlacedReading<'input, ComputeReadings>;
 
     fn view<'node>(
         &'node self,
         config: &'node Config,
         _clock: Clock,
-        input: ComputeRowInput<'node>,
+        input: PlacedReading<'node, ComputeReadings>,
     ) -> Element<'node, X3dCacheModeMessage> {
         match input.place {
             NodePlace::MenuRow(layout) | NodePlace::MenuHeader(layout) => self
@@ -218,7 +186,7 @@ impl PanelNode for X3dCacheMode {
     fn gestures<'node>(
         &'node self,
         _config: &'node Config,
-        _input: ComputeRowInput<'node>,
+        _input: PlacedReading<'node, ComputeReadings>,
     ) -> NodeGestures<'node, X3dCacheModeMessage> {
         let Some(preference) = self.preference.sample.get() else {
             return NodeGestures::default();
@@ -260,11 +228,52 @@ impl PanelNode for X3dCacheMode {
         match self.state.liveness() {
             Liveness::Closed => Subscription::none(),
             Liveness::Open | Liveness::Pinned | Liveness::Watched => {
-                NodeFeed::snapshot_feed::<X3dCachePreference>((), |delivery| {
-                    X3dCacheModeMessage::Toggle(ToggleMessage::Sample(delivery))
-                })
-                .subscription()
+                snapshot_subscription::<X3dCachePreference>(())
+                    .map(|delivery| X3dCacheModeMessage::Toggle(ToggleMessage::Sample(delivery)))
             }
         }
+    }
+}
+
+impl HoverCarded for X3dCacheMode {
+    type CardInput<'input> = PlacedReading<'input, ComputeReadings>;
+
+    fn name(&self) -> NodeName {
+        NodeName::fixed(X3dCachePreference::NAME)
+    }
+
+    fn card<'node>(
+        &'node self,
+        config: &'node Config,
+        _clock: Clock,
+        input: Self::CardInput<'node>,
+    ) -> NodeCard {
+        let readings = input.reading;
+        let sections = {
+            let chiplet_roles = readings.cpu_clock.sections_described_by(|cpu_clock| {
+                vec![
+                    chiplet_section(
+                        &cpu_clock.topology,
+                        X3dCachePreference::Cache,
+                        SectionTitle::captioned(
+                            CoreRole::StackedCacheCores.title(),
+                            "New work goes first to the favoured cores while they have idle \
+                             capacity; the choice resets at reboot.",
+                        ),
+                    ),
+                    chiplet_section(
+                        &cpu_clock.topology,
+                        X3dCachePreference::Frequency,
+                        CoreRole::HighClockCores.title(),
+                    ),
+                ]
+            });
+            self.preference
+                .hover_card()
+                .into_iter()
+                .chain(chiplet_roles)
+                .collect()
+        };
+        NodeCard::described(sections, &self.gestures(config, input))
     }
 }

@@ -22,7 +22,7 @@ use super::{
     wallpaper_group::WallpaperMessage,
 };
 use crate::group_indicators::node_tree::{
-    CascadeGroup, NodeAction, NodeCard, NodePlace, NodeStateMessage, PanelNode,
+    CascadeGroup, HoverCarded, NodeAction, NodeCard, NodePlace, NodeStateMessage, PanelNode,
 };
 
 #[derive(Clone, Copy)]
@@ -60,11 +60,11 @@ impl DisplayMenu {
         let row = NodeName::Named(key.name.clone());
         match key.group.family {
             IndicatorGroupFamily::Monitor => self.monitor_group.card(&row, config, outputs),
-            IndicatorGroupFamily::DarkMode => self.dark_mode_group.card(&row, config, clock),
+            IndicatorGroupFamily::DarkMode => self.dark_mode_group.card(config, clock, &row),
             IndicatorGroupFamily::ColorTemperature => {
-                self.color_temperature_group.card(&row, config)
+                self.color_temperature_group.card(config, clock, &row)
             }
-            IndicatorGroupFamily::Wallpaper => self.wallpaper_group.card(&row, config),
+            IndicatorGroupFamily::Wallpaper => self.wallpaper_group.card(config, clock, &row),
             _ => NodeCard::default(),
         }
     }

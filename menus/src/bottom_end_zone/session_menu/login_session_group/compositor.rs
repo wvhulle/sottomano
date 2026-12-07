@@ -4,7 +4,7 @@ use corredo::{
 };
 use iced::{Element, Subscription, widget::Space};
 use sottomano_surfaces::{
-    background_runtime::clock::Clock,
+    background_runtime::{background_work::snapshot_subscription, clock::Clock},
     glyph_icons::{
         icon_glyph::IconGlyph,
         phosphor::{Phosphor, Weight},
@@ -24,11 +24,11 @@ use sottomano_system_readings::{
 };
 use sottomano_toml_config::Config;
 
-use super::{LoginRowInput, LoginSessionReadings};
+use super::LoginSessionReadings;
 use crate::group_indicators::{
     node_tree::{
-        IndicatorState, Liveness, NodeAction, NodeFeed, NodePlace, NodeStateMessage, NodeValue,
-        PanelItem, PanelNode,
+        HoverCarded, IndicatorState, Liveness, NodeAction, NodeCard, NodePlace, NodeStateMessage,
+        NodeValue, PanelItem, PanelNode, PlacedReading,
     },
     subscribed_snapshot::SubscribedSnapshot,
 };
@@ -121,73 +121,53 @@ impl From<NodeStateMessage> for CompositorMessage {
     }
 }
 
-impl CompositorRow {
-    #[must_use]
-    pub fn name(&self) -> NodeName {
-        NodeName::fixed(COMPOSITOR_NAME)
-    }
-
-    pub fn sections(&self, readings: &LoginSessionReadings) -> Vec<Section> {
-        readings
-            .identity
-            .sections_described_by(compositor_sections)
-            .into_iter()
-            .chain(
-                self.graphical
-                    .sections_described_by(graphical_session_sections),
-            )
-            .collect()
-    }
-
-    pub fn icon_view<'node>(
-        &self,
-        config: &Config,
-        readings: &LoginSessionReadings,
-    ) -> Element<'node, CompositorMessage> {
-        match readings.identity.get() {
-            Some(identity) => compositor_glyph(identity),
-            None => IconGlyph::from(Phosphor::AppWindow(Weight::Regular)),
-        }
-        .view(config.theme.font.icon_size_px, text_color)
-    }
-
-    #[must_use]
-    pub fn value_view<'node>(
-        &self,
-        config: &'node Config,
-        readings: &'node LoginSessionReadings,
-    ) -> Element<'node, CompositorMessage> {
-        NodeValue::from(&readings.identity).view(config, |identity| match &identity.desktop {
-            DesktopName::Named(desktop_name) => {
-                panel_text(&config.theme.font, desktop_name.clone()).into()
-            }
-            DesktopName::Unnamed => Space::new().into(),
-        })
-    }
-}
+impl CompositorRow {}
 
 impl PanelNode for CompositorRow {
     type Message = CompositorMessage;
-    type Input<'input> = LoginRowInput<'input>;
+    type Input<'input> = PlacedReading<'input, LoginSessionReadings>;
 
     fn view<'node>(
         &'node self,
         config: &'node Config,
         _clock: Clock,
-        input: LoginRowInput<'node>,
+        input: PlacedReading<'node, LoginSessionReadings>,
     ) -> Element<'node, CompositorMessage> {
+        fn value_view<'node>(
+            config: &'node Config,
+            readings: &'node LoginSessionReadings,
+        ) -> Element<'node, CompositorMessage> {
+            NodeValue::from(&readings.identity).view(config, |identity| match &identity.desktop {
+                DesktopName::Named(desktop_name) => {
+                    panel_text(&config.theme.font, desktop_name.clone()).into()
+                }
+                DesktopName::Unnamed => Space::new().into(),
+            })
+        }
+
+        fn icon_view<'node>(
+            config: &Config,
+            readings: &LoginSessionReadings,
+        ) -> Element<'node, CompositorMessage> {
+            match readings.identity.get() {
+                Some(identity) => compositor_glyph(identity),
+                None => IconGlyph::from(Phosphor::AppWindow(Weight::Regular)),
+            }
+            .view(config.theme.font.icon_size_px, text_color)
+        }
+
         match input.place {
             NodePlace::MenuRow(layout) | NodePlace::MenuHeader(layout) => MenuRow::new(
                 MenuRowContent::new(self.name().to_string())
-                    .icon(move |_engagement| self.icon_view(config, input.readings))
-                    .value(self.value_view(config, input.readings))
+                    .icon(move |_engagement| icon_view(config, input.reading))
+                    .value(value_view(config, input.reading))
                     .toggles(self.state.toggles(config)),
             )
             .view(layout, menu_metrics(config)),
-            NodePlace::PanelItem => PanelItem::new(self.icon_view(config, input.readings))
-                .value(self.value_view(config, input.readings))
+            NodePlace::PanelItem => PanelItem::new(icon_view(config, input.reading))
+                .value(value_view(config, input.reading))
                 .view(&self.state, config),
-            NodePlace::Handle(_) => self.value_view(config, input.readings),
+            NodePlace::Handle(_) => value_view(config, input.reading),
         }
     }
 
@@ -209,10 +189,38 @@ impl PanelNode for CompositorRow {
     fn subscription(&self, _config: &Config) -> Subscription<CompositorMessage> {
         match self.state.liveness() {
             Liveness::Open => {
-                NodeFeed::snapshot_feed::<GraphicalSession>((), CompositorMessage::Graphical)
-                    .subscription()
+                snapshot_subscription::<GraphicalSession>(()).map(CompositorMessage::Graphical)
             }
             Liveness::Pinned | Liveness::Watched | Liveness::Closed => Subscription::none(),
         }
+    }
+}
+
+impl HoverCarded for CompositorRow {
+    type CardInput<'input> = PlacedReading<'input, LoginSessionReadings>;
+
+    fn name(&self) -> NodeName {
+        NodeName::fixed(COMPOSITOR_NAME)
+    }
+
+    fn card<'node>(
+        &'node self,
+        config: &'node Config,
+        _clock: Clock,
+        input: Self::CardInput<'node>,
+    ) -> NodeCard {
+        let readings = input.reading;
+        let sections = {
+            readings
+                .identity
+                .sections_described_by(compositor_sections)
+                .into_iter()
+                .chain(
+                    self.graphical
+                        .sections_described_by(graphical_session_sections),
+                )
+                .collect()
+        };
+        NodeCard::described(sections, &self.gestures(config, input))
     }
 }

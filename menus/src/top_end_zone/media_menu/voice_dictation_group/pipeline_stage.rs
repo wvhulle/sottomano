@@ -35,8 +35,8 @@ use sottomano_toml_config::{Config, severity::Severity};
 
 use crate::group_indicators::{
     node_tree::{
-        BusLink, IndicatorState, Liveness, NodeAction, NodeFeed, NodePlace, NodeStateMessage,
-        NodeValue, PanelItem, PanelNode, Presence,
+        BusLink, HoverCarded, IndicatorState, Liveness, NodeAction, NodeCard, NodePlace,
+        NodeStateMessage, NodeValue, PanelItem, PanelNode, Presence,
     },
     subscribed_snapshot::SubscribedSnapshot,
 };
@@ -156,11 +156,6 @@ impl From<NodeStateMessage> for PipelineStageMessage {
 
 impl PipelineStageNow {
     #[must_use]
-    pub fn name(&self) -> NodeName {
-        NodeName::fixed(NotulistPipeline::NAME)
-    }
-
-    #[must_use]
     pub fn presence(&self, dictation: &SubscribedSnapshot<NotulistDictation>) -> Presence {
         let pipeline_active = dictation.get().is_some_and(|dictation| {
             matches!(
@@ -173,11 +168,6 @@ impl PipelineStageNow {
         } else {
             Presence::Unlisted
         }
-    }
-
-    pub fn sections(&self) -> Vec<Section> {
-        self.pipeline
-            .sections_described_by(notulist_pipeline_hover_card)
     }
 
     fn icon_view<'node>(&self, config: &Config) -> Element<'node, PipelineStageMessage> {
@@ -246,14 +236,31 @@ impl PanelNode for PipelineStageNow {
     fn subscription(&self, _config: &Config) -> Subscription<PipelineStageMessage> {
         match self.state.liveness() {
             Liveness::Closed => Subscription::none(),
-            Liveness::Open | Liveness::Pinned | Liveness::Watched => {
-                NodeFeed::on_bus::<NotulistPipeline, _>(
-                    &self.session_bus,
-                    |bus, ()| bus,
-                    PipelineStageMessage::Pipeline,
-                )
-                .subscription()
-            }
+            Liveness::Open | Liveness::Pinned | Liveness::Watched => self
+                .session_bus
+                .snapshot_subscription::<NotulistPipeline>(|bus| bus)
+                .map(PipelineStageMessage::Pipeline),
         }
+    }
+}
+
+impl HoverCarded for PipelineStageNow {
+    type CardInput<'input> = NodePlace;
+
+    fn name(&self) -> NodeName {
+        NodeName::fixed(NotulistPipeline::NAME)
+    }
+
+    fn card<'node>(
+        &'node self,
+        config: &'node Config,
+        _clock: Clock,
+        input: Self::CardInput<'node>,
+    ) -> NodeCard {
+        let sections = {
+            self.pipeline
+                .sections_described_by(notulist_pipeline_hover_card)
+        };
+        NodeCard::described(sections, &self.gestures(config, input))
     }
 }

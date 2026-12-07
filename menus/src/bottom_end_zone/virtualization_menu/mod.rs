@@ -36,7 +36,7 @@ use self::{
     virtualbox_machines_group::VirtualBoxMachinesGroup, vmware_machines_group::VmwareMachinesGroup,
     waydroid_container_group::WaydroidContainerGroup,
 };
-use crate::group_indicators::node_tree::{NodeCard, NodePlace, PanelNode};
+use crate::group_indicators::node_tree::{HoverCarded, NodeCard, NodePlace, PanelNode};
 
 #[derive(Default)]
 pub struct VirtualizationMenu {
@@ -110,43 +110,43 @@ impl VirtualizationMenu {
         let row = &NodeName::Named(key.name.clone());
         match key.group.family {
             IndicatorGroupFamily::VirtualMachines => {
-                self.virtual_machines_group.card(row, config, clock)
+                self.virtual_machines_group.card(config, clock, row)
             }
             IndicatorGroupFamily::VirtualBoxMachines => {
-                self.virtualbox_machines_group.card(row, config, clock)
+                self.virtualbox_machines_group.card(config, clock, row)
             }
             IndicatorGroupFamily::VmwareMachines => {
-                self.vmware_machines_group.card(row, config, clock)
+                self.vmware_machines_group.card(config, clock, row)
             }
             IndicatorGroupFamily::MicrovmGuests => {
-                self.microvm_guests_group.card(row, config, clock)
+                self.microvm_guests_group.card(config, clock, row)
             }
             IndicatorGroupFamily::IncusInstances => {
-                self.incus_instances_group.card(row, config, clock)
+                self.incus_instances_group.card(config, clock, row)
             }
             IndicatorGroupFamily::NspawnContainers => {
-                self.nspawn_containers_group.card(row, config, clock)
+                self.nspawn_containers_group.card(config, clock, row)
             }
             IndicatorGroupFamily::LxcContainers => {
-                self.lxc_containers_group.card(row, config, clock)
+                self.lxc_containers_group.card(config, clock, row)
             }
             IndicatorGroupFamily::PodmanEngines => {
-                self.podman_engines_group.card(row, config, clock)
+                self.podman_engines_group.card(config, clock, row)
             }
             IndicatorGroupFamily::DockerEngines => {
-                self.docker_engines_group.card(row, config, clock)
+                self.docker_engines_group.card(config, clock, row)
             }
             IndicatorGroupFamily::ApptainerContainers => {
-                self.apptainer_containers_group.card(row, config, clock)
+                self.apptainer_containers_group.card(config, clock, row)
             }
             IndicatorGroupFamily::WaydroidContainer => {
-                self.waydroid_container_group.card(row, config)
+                self.waydroid_container_group.card(config, clock, row)
             }
             IndicatorGroupFamily::FlatpakSandboxes => {
-                self.flatpak_sandboxes_group.card(row, config, clock)
+                self.flatpak_sandboxes_group.card(config, clock, row)
             }
             IndicatorGroupFamily::CgroupMemoryLimits => {
-                self.cgroup_memory_limits_group.card(row, config, clock)
+                self.cgroup_memory_limits_group.card(config, clock, row)
             }
             _ => NodeCard::default(),
         }

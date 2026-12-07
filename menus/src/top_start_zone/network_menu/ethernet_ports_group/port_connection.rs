@@ -20,11 +20,11 @@ use sottomano_system_readings::network_connectivity::{
 };
 use sottomano_toml_config::Config;
 
-use super::ethernet_port::{EthernetPortReadings, EthernetRowInput};
+use super::ethernet_port::EthernetPortReadings;
 use crate::{
     group_indicators::node_tree::{
-        GestureResponse, IndicatorState, NodeAction, NodeGesture, NodeGestures, NodePlace,
-        NodeStateMessage, PanelItem, PanelNode,
+        GestureResponse, HoverCarded, IndicatorState, NodeAction, NodeCard, NodeGesture,
+        NodeGestures, NodePlace, NodeStateMessage, PanelItem, PanelNode, PlacedReading,
     },
     top_start_zone::network_menu::interface_address_sections::link_stats_section,
 };
@@ -70,63 +70,18 @@ impl From<NodeStateMessage> for PortConnectionMessage {
 
 impl PortConnection {
     pub const NAME: &str = "Connection";
-
-    pub fn name(&self) -> NodeName {
-        NodeName::fixed(Self::NAME)
-    }
-
-    pub fn sections(&self, readings: &EthernetPortReadings) -> Vec<Section> {
-        [Section::new(
-            "Port",
-            dictionary_table([
-                LabeledValue::new("Port", readings.port.name.as_str()),
-                LabeledValue::new("Connection", readings.port.link_state.label()),
-            ]),
-        )]
-        .into_iter()
-        .chain(readings.port_detail_sections(link_detail_sections))
-        .collect()
-    }
-
-    fn icon_view<'node>(
-        &self,
-        config: &Config,
-        readings: &EthernetPortReadings,
-    ) -> Element<'node, PortConnectionMessage> {
-        let glyph = match readings.port.link_state {
-            LinkPhase::Up => Phosphor::ToggleRight(Weight::Regular),
-            LinkPhase::Switching | LinkPhase::Down => Phosphor::ToggleLeft(Weight::Regular),
-        };
-        status_glyph(
-            glyph.into(),
-            StatusLook::from(readings.port.link_state),
-            config.theme.font.icon_size_px,
-        )
-    }
-
-    fn value_view<'node>(
-        &self,
-        config: &'node Config,
-        readings: &'node EthernetPortReadings,
-        gestures: &NodeGestures<'node, PortConnectionMessage>,
-    ) -> Element<'node, PortConnectionMessage> {
-        readings
-            .freshness
-            .value(&readings.port)
-            .view(config, |_| gestures.power_glyph().view(config))
-    }
 }
 
 impl PanelNode for PortConnection {
     type Message = PortConnectionMessage;
-    type Input<'input> = EthernetRowInput<'input>;
+    type Input<'input> = PlacedReading<'input, EthernetPortReadings>;
 
     fn gestures<'node>(
         &'node self,
         _config: &'node Config,
-        input: EthernetRowInput<'node>,
+        input: PlacedReading<'node, EthernetPortReadings>,
     ) -> NodeGestures<'node, PortConnectionMessage> {
-        let readings = input.readings;
+        let readings = input.reading;
         let link_state = readings.port.link_state;
         NodeGestures {
             gestures: vec![NodeGesture {
@@ -148,22 +103,48 @@ impl PanelNode for PortConnection {
         &'node self,
         config: &'node Config,
         _clock: Clock,
-        input: EthernetRowInput<'node>,
+        input: PlacedReading<'node, EthernetPortReadings>,
     ) -> Element<'node, PortConnectionMessage> {
+        fn value_view<'node>(
+            config: &'node Config,
+            readings: &'node EthernetPortReadings,
+            gestures: &NodeGestures<'node, PortConnectionMessage>,
+        ) -> Element<'node, PortConnectionMessage> {
+            readings
+                .freshness
+                .value(&readings.port)
+                .view(config, |_| gestures.power_glyph().view(config))
+        }
+
+        fn icon_view<'node>(
+            config: &Config,
+            readings: &EthernetPortReadings,
+        ) -> Element<'node, PortConnectionMessage> {
+            let glyph = match readings.port.link_state {
+                LinkPhase::Up => Phosphor::ToggleRight(Weight::Regular),
+                LinkPhase::Switching | LinkPhase::Down => Phosphor::ToggleLeft(Weight::Regular),
+            };
+            status_glyph(
+                glyph.into(),
+                StatusLook::from(readings.port.link_state),
+                config.theme.font.icon_size_px,
+            )
+        }
+
         let gestures = self.gestures(config, input);
         match input.place {
             NodePlace::MenuRow(layout) | NodePlace::MenuHeader(layout) => gestures
                 .menu_row(MenuRow::new(
                     MenuRowContent::new(self.name().to_string())
-                        .icon(move |_engagement| self.icon_view(config, input.readings))
-                        .value(self.value_view(config, input.readings, &gestures))
+                        .icon(move |_engagement| icon_view(config, input.reading))
+                        .value(value_view(config, input.reading, &gestures))
                         .toggles(self.state.toggles(config)),
                 ))
                 .view(layout, menu_metrics(config)),
             NodePlace::PanelItem => PanelItem::new(
                 row![
-                    self.icon_view(config, input.readings),
-                    self.value_view(config, input.readings, &gestures)
+                    icon_view(config, input.reading),
+                    value_view(config, input.reading, &gestures)
                 ]
                 .spacing(config.theme.spacing.item_gap)
                 .align_y(Alignment::Center)
@@ -171,7 +152,7 @@ impl PanelNode for PortConnection {
             )
             .pressed_by(gestures)
             .view(&self.state, config),
-            NodePlace::Handle(_) => self.value_view(config, input.readings, &gestures),
+            NodePlace::Handle(_) => value_view(config, input.reading, &gestures),
         }
     }
 
@@ -190,5 +171,35 @@ impl PanelNode for PortConnection {
             }
             PortConnectionMessage::State(message) => self.state.update(message),
         }
+    }
+}
+
+impl HoverCarded for PortConnection {
+    type CardInput<'input> = PlacedReading<'input, EthernetPortReadings>;
+
+    fn name(&self) -> NodeName {
+        NodeName::fixed(Self::NAME)
+    }
+
+    fn card<'node>(
+        &'node self,
+        config: &'node Config,
+        _clock: Clock,
+        input: Self::CardInput<'node>,
+    ) -> NodeCard {
+        let readings = input.reading;
+        let sections = {
+            [Section::new(
+                "Port",
+                dictionary_table([
+                    LabeledValue::new("Port", readings.port.name.as_str()),
+                    LabeledValue::new("Connection", readings.port.link_state.label()),
+                ]),
+            )]
+            .into_iter()
+            .chain(readings.port_detail_sections(link_detail_sections))
+            .collect()
+        };
+        NodeCard::described(sections, &self.gestures(config, input))
     }
 }

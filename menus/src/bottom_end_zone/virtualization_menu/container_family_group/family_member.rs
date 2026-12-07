@@ -4,7 +4,6 @@ use corredo::popovers::{MenuRow, MenuRowContent};
 use iced::Element;
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
-    hover_cards::hover_card_body::Section,
     indicator_group_identity::NodeName,
     shell_theme::{
         engaged_looks::{glyph_looks, status_glyph},
@@ -21,7 +20,8 @@ use crate::{
         RowPower, power_change_task, power_switched,
     },
     group_indicators::node_tree::{
-        IndicatorState, NodeAction, NodeGestures, NodePlace, NodeStateMessage, PanelItem, PanelNode,
+        HoverCarded, IndicatorState, NodeAction, NodeCard, NodeGestures, NodePlace,
+        NodeStateMessage, PanelItem, PanelNode,
     },
 };
 
@@ -49,14 +49,6 @@ impl From<NodeStateMessage> for FamilyMemberMessage {
 }
 
 impl<Family: ContainerFamily> FamilyMemberRow<Family> {
-    pub fn name(&self) -> NodeName {
-        NodeName::Named(Cow::Owned(Family::member_name(&self.member)))
-    }
-
-    pub fn sections(&self, clock: Clock) -> Vec<Section> {
-        Family::member_sections(&self.member, clock)
-    }
-
     pub fn icon_view<'node>(&self, config: &Config) -> Element<'node, FamilyMemberMessage> {
         status_glyph(
             Family::member_glyph(&self.member),
@@ -146,5 +138,23 @@ impl<Family: ContainerFamily> PanelNode for FamilyMemberRow<Family> {
             }
             FamilyMemberMessage::State(message) => self.state.update(message),
         }
+    }
+}
+
+impl<Family: ContainerFamily> HoverCarded for FamilyMemberRow<Family> {
+    type CardInput<'input> = NodePlace;
+
+    fn name(&self) -> NodeName {
+        NodeName::Named(Cow::Owned(Family::member_name(&self.member)))
+    }
+
+    fn card<'node>(
+        &'node self,
+        config: &'node Config,
+        clock: Clock,
+        input: Self::CardInput<'node>,
+    ) -> NodeCard {
+        let sections = { Family::member_sections(&self.member, clock) };
+        NodeCard::described(sections, &self.gestures(config, input))
     }
 }

@@ -19,23 +19,17 @@ use sottomano_system_readings::desktop_windows_apps::{
 use sottomano_toml_config::{Config, severity::Severity};
 
 use super::menu_bar_switch::{
-    LookupFailureInput, MENU_BAR_LAYOUT_NAME, MENU_BAR_USE_NAME, MENU_LOOKUP_NAME,
-    MenuBarLayoutMessage, MenuBarLayoutRow, MenuBarUseMessage, MenuBarUseRow, MenuLookupFailureRow,
-    WindowMenuBarLayout, WindowMenuBarUse,
+    MENU_BAR_LAYOUT_NAME, MENU_BAR_USE_NAME, MENU_LOOKUP_NAME, MenuBarLayoutMessage,
+    MenuBarLayoutRow, MenuBarUseMessage, MenuBarUseRow, MenuLookupFailureRow, WindowMenuBarLayout,
+    WindowMenuBarUse,
 };
 use crate::{
     bottom_end_zone::services_menu::row_shown,
     group_indicators::node_tree::{
         GroupState, IndicatorState, NodeAction, NodeCard, NodePlace, NodeStateMessage, PanelItem,
-        PanelNode, PinState, Presence,
+        PanelNode, PinState, PlacedReading, Presence,
     },
 };
-
-#[derive(Clone, Copy)]
-pub struct MenuBarSwitchInput<'input> {
-    pub focused_menu_bar: &'input FocusedMenuBar,
-    pub place: NodePlace,
-}
 
 pub struct WindowMenuBarSwitch {
     pub menu_bar_use: MenuBarUseRow,
@@ -154,8 +148,8 @@ impl WindowMenuBarSwitch {
                         .view(
                             config,
                             clock,
-                            LookupFailureInput {
-                                lookup_failure,
+                            PlacedReading {
+                                reading: lookup_failure,
                                 place,
                             },
                         )
@@ -207,8 +201,8 @@ impl WindowMenuBarSwitch {
                     self.lookup_failure.sections(lookup_failure),
                     &self.lookup_failure.gestures(
                         config,
-                        LookupFailureInput {
-                            lookup_failure,
+                        PlacedReading {
+                            reading: lookup_failure,
                             place,
                         },
                     ),
@@ -241,18 +235,18 @@ impl WindowMenuBarSwitch {
 
 impl PanelNode for WindowMenuBarSwitch {
     type Message = WindowMenuBarSwitchMessage;
-    type Input<'input> = MenuBarSwitchInput<'input>;
+    type Input<'input> = PlacedReading<'input, FocusedMenuBar>;
 
     fn view<'node>(
         &'node self,
         config: &'node Config,
         clock: Clock,
-        input: MenuBarSwitchInput<'node>,
+        input: PlacedReading<'node, FocusedMenuBar>,
     ) -> Element<'node, WindowMenuBarSwitchMessage> {
         match input.place {
             NodePlace::MenuHeader(layout) | NodePlace::MenuRow(layout) => MenuRow::new(
                 MenuRowContent::new(self.name().to_string())
-                    .icon(move |_engagement| self.icon_view(config, input.focused_menu_bar))
+                    .icon(move |_engagement| self.icon_view(config, input.reading))
                     .value(Row::new())
                     .toggles(self.state.toggles(config, MenuRowEmphasis::Plain)),
             )
@@ -263,8 +257,8 @@ impl PanelNode for WindowMenuBarSwitch {
                         PanelItem::new(self.view(
                             config,
                             clock,
-                            MenuBarSwitchInput {
-                                focused_menu_bar: input.focused_menu_bar,
+                            PlacedReading {
+                                reading: input.reading,
                                 place: NodePlace::Handle(Default::default()),
                             },
                         ))
@@ -275,13 +269,13 @@ impl PanelNode for WindowMenuBarSwitch {
                         config,
                         clock,
                         NodePlace::PanelItem,
-                        input.focused_menu_bar,
+                        input.reading,
                         |_row_state, element| element,
                     )),
             )
             .align_y(Alignment::Center)
             .into(),
-            NodePlace::Handle(_) => row![self.icon_view(config, input.focused_menu_bar)]
+            NodePlace::Handle(_) => row![self.icon_view(config, input.reading)]
                 .align_y(Alignment::Center)
                 .into(),
         }

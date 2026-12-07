@@ -8,7 +8,6 @@ use iced::{Alignment, Element, Subscription, widget::row};
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
     glyph_icons::phosphor::{Phosphor, Weight},
-    hover_cards::hover_card_body::Section,
     indicator_group_identity::NodeName,
     shell_theme::{
         engaged_looks::status_glyph, menu_row_metrics::menu_metrics, status_look::StatusLook,
@@ -19,8 +18,8 @@ use sottomano_toml_config::Config;
 
 use crate::group_indicators::{
     node_tree::{
-        GestureResponse, IndicatorState, Liveness, NodeAction, NodeGesture, NodeGestures,
-        NodePlace, NodeStateMessage, PanelItem, PanelNode, Presence,
+        GestureResponse, HoverCarded, IndicatorState, Liveness, NodeAction, NodeCard, NodeGesture,
+        NodeGestures, NodePlace, NodeStateMessage, PanelItem, PanelNode, Presence,
     },
     toggle_control::{IconToggle, SwitchPresses},
     unit_switch::{ServiceReadiness, UnitSwitch, UnitSwitchFace, UnitSwitchMessage},
@@ -61,19 +60,11 @@ impl From<NodeStateMessage> for SunFollowMessage {
 }
 
 impl SunFollow {
-    pub fn name(&self) -> NodeName {
-        NodeName::Named(SUN_FOLLOW.name)
-    }
-
     pub fn presence(&self) -> Presence {
         match self.switch.activity() {
             Some(_) => Presence::Listed,
             None => Presence::Unlisted,
         }
-    }
-
-    pub fn sections(&self) -> Vec<Section> {
-        self.switch.hover_card(ServiceReadiness::Serving)
     }
 
     fn icon_view<'node>(&self, config: &Config) -> Element<'node, SunFollowMessage> {
@@ -174,5 +165,23 @@ impl PanelNode for SunFollow {
                 self.switch.subscription().map(SunFollowMessage::Switch)
             }
         }
+    }
+}
+
+impl HoverCarded for SunFollow {
+    type CardInput<'input> = NodePlace;
+
+    fn name(&self) -> NodeName {
+        NodeName::Named(SUN_FOLLOW.name)
+    }
+
+    fn card<'node>(
+        &'node self,
+        config: &'node Config,
+        _clock: Clock,
+        input: Self::CardInput<'node>,
+    ) -> NodeCard {
+        let sections = { self.switch.hover_card(ServiceReadiness::Serving) };
+        NodeCard::described(sections, &self.gestures(config, input))
     }
 }

@@ -31,8 +31,8 @@ use crate::{
     group_indicators::{
         indicator_alert::NodeAlert,
         node_tree::{
-            BusLink, IndicatorState, Liveness, NodeAction, NodeFeed, NodePlace, NodeStateMessage,
-            NodeValue, PanelItem, PanelNode, Presence,
+            BusLink, HoverCarded, IndicatorState, Liveness, NodeAction, NodeCard, NodePlace,
+            NodeStateMessage, NodeValue, PanelItem, PanelNode, Presence,
         },
         subscribed_snapshot::SubscribedSnapshot,
     },
@@ -100,28 +100,8 @@ impl From<NodeStateMessage> for CopilotFreeMessage {
 }
 
 impl CopilotFreeQuota {
-    pub fn name(&self) -> NodeName {
-        NodeName::fixed(CopilotFree::NAME)
-    }
-
     pub fn presence(&self) -> Presence {
         snapshot_presence(&self.free, |_free| Presence::Listed)
-    }
-
-    pub fn sections(&self) -> Vec<Section> {
-        self.free.sections_described_by(copilot_free_hover_card)
-    }
-
-    fn icon_view<'node>(
-        &self,
-        config: &Config,
-        look: StatusLook,
-    ) -> Element<'node, CopilotFreeMessage> {
-        status_glyph(
-            Phosphor::ChatCircleDots(Weight::Regular).into(),
-            look,
-            config.theme.font.icon_size_px,
-        )
     }
 
     fn status_look(&self) -> StatusLook {
@@ -154,16 +134,27 @@ impl PanelNode for CopilotFreeQuota {
         _clock: Clock,
         place: NodePlace,
     ) -> Element<'node, CopilotFreeMessage> {
+        fn icon_view<'node>(
+            config: &Config,
+            look: StatusLook,
+        ) -> Element<'node, CopilotFreeMessage> {
+            status_glyph(
+                Phosphor::ChatCircleDots(Weight::Regular).into(),
+                look,
+                config.theme.font.icon_size_px,
+            )
+        }
+
         let look = self.status_look();
         match place {
             NodePlace::MenuRow(layout) | NodePlace::MenuHeader(layout) => MenuRow::new(
                 MenuRowContent::new(self.name().to_string())
-                    .icon(move |_engagement| self.icon_view(config, look))
+                    .icon(move |_engagement| icon_view(config, look))
                     .value(self.value_view(config, look))
                     .toggles(self.state.toggles(config)),
             )
             .view(layout, menu_metrics(config)),
-            NodePlace::PanelItem => PanelItem::new(self.icon_view(config, look))
+            NodePlace::PanelItem => PanelItem::new(icon_view(config, look))
                 .value(self.value_view(config, look))
                 .view(&self.state, config),
             NodePlace::Handle(_) => self.value_view(config, look),
@@ -202,15 +193,31 @@ impl PanelNode for CopilotFreeQuota {
         };
         match self.state.liveness() {
             Liveness::Closed => Subscription::none(),
-            Liveness::Open | Liveness::Pinned | Liveness::Watched => {
-                NodeFeed::keyed_on_bus::<CopilotFree, _, PathBuf>(
-                    &self.system_bus,
+            Liveness::Open | Liveness::Pinned | Liveness::Watched => self
+                .system_bus
+                .keyed_snapshot_subscription::<CopilotFree, PathBuf>(
                     gh_auth_token.clone(),
                     |bus, inputs| OnBus { bus, inputs },
-                    |_gh_auth_token, delivery| CopilotFreeMessage::Free(delivery),
                 )
-                .subscription()
-            }
+                .map(|(_gh_auth_token, delivery)| CopilotFreeMessage::Free(delivery)),
         }
+    }
+}
+
+impl HoverCarded for CopilotFreeQuota {
+    type CardInput<'input> = NodePlace;
+
+    fn name(&self) -> NodeName {
+        NodeName::fixed(CopilotFree::NAME)
+    }
+
+    fn card<'node>(
+        &'node self,
+        config: &'node Config,
+        _clock: Clock,
+        input: Self::CardInput<'node>,
+    ) -> NodeCard {
+        let sections = { self.free.sections_described_by(copilot_free_hover_card) };
+        NodeCard::described(sections, &self.gestures(config, input))
     }
 }

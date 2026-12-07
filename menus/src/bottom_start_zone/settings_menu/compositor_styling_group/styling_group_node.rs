@@ -33,7 +33,9 @@ use crate::{
         settings_group_header::{pinned_view, settings_group_header, settings_panel_strip},
     },
     group_indicators::{
-        node_tree::{NodeAction, NodeCard, NodeOpening, NodePlace, NodeStateMessage, PanelNode},
+        node_tree::{
+            HoverCarded, NodeAction, NodeCard, NodeOpening, NodePlace, NodeStateMessage, PanelNode,
+        },
         slider_control::Action as SliderAction,
         toggle_control::SwitchPosition,
     },
@@ -70,11 +72,6 @@ impl CompositorStylingGroup {
             )
             .level(Severity::Critical)]),
         )]
-    }
-
-    #[must_use]
-    pub fn name(&self) -> NodeName {
-        NodeName::fixed(IndicatorGroupFamily::CompositorStyling.title())
     }
 
     pub fn rows_view<'node>(
@@ -142,41 +139,6 @@ impl CompositorStylingGroup {
             );
         }
         rows
-    }
-
-    #[must_use]
-    pub fn card(&self, row: &NodeName, config: &Config) -> NodeCard {
-        match row {
-            name if *name == self.corner_radius.name() => NodeCard::described(
-                self.styling_card(self.corner_radius.slider.readout_hover_card()),
-                &self.corner_radius.gestures(config, NodePlace::PanelItem),
-            ),
-            name if *name == self.gaps.name() => NodeCard::described(
-                self.styling_card(self.gaps.slider.readout_hover_card()),
-                &self.gaps.gestures(config, NodePlace::PanelItem),
-            ),
-            name if *name == self.xray.name() => NodeCard::described(
-                self.styling_card(Vec::new()),
-                &self.xray.gestures(
-                    config,
-                    SwitchRowInput {
-                        setting: self.blur_depth,
-                        place: NodePlace::PanelItem,
-                    },
-                ),
-            ),
-            name if *name == self.switch_heat_row.name() => NodeCard::described(
-                self.styling_card(Vec::new()),
-                &self.switch_heat_row.gestures(
-                    config,
-                    SwitchRowInput {
-                        setting: self.switch_heat.heat_visibility,
-                        place: NodePlace::PanelItem,
-                    },
-                ),
-            ),
-            _ => NodeCard::default(),
-        }
     }
 
     fn to_rows(
@@ -353,6 +315,53 @@ impl PanelNode for CompositorStylingGroup {
                 let inherit = NodeStateMessage::Inherit(self.state.setting());
                 NodeAction::Batch(vec![changed, self.to_rows(&inherit, config, clock)])
             }
+        }
+    }
+}
+
+impl HoverCarded for CompositorStylingGroup {
+    type CardInput<'input> = &'input NodeName;
+
+    fn name(&self) -> NodeName {
+        NodeName::fixed(IndicatorGroupFamily::CompositorStyling.title())
+    }
+
+    fn card<'node>(
+        &'node self,
+        config: &'node Config,
+        _clock: Clock,
+        row: &'node NodeName,
+    ) -> NodeCard {
+        match row {
+            name if *name == self.corner_radius.name() => NodeCard::described(
+                self.styling_card(self.corner_radius.slider.readout_hover_card()),
+                &self.corner_radius.gestures(config, NodePlace::PanelItem),
+            ),
+            name if *name == self.gaps.name() => NodeCard::described(
+                self.styling_card(self.gaps.slider.readout_hover_card()),
+                &self.gaps.gestures(config, NodePlace::PanelItem),
+            ),
+            name if *name == self.xray.name() => NodeCard::described(
+                self.styling_card(Vec::new()),
+                &self.xray.gestures(
+                    config,
+                    SwitchRowInput {
+                        setting: self.blur_depth,
+                        place: NodePlace::PanelItem,
+                    },
+                ),
+            ),
+            name if *name == self.switch_heat_row.name() => NodeCard::described(
+                self.styling_card(Vec::new()),
+                &self.switch_heat_row.gestures(
+                    config,
+                    SwitchRowInput {
+                        setting: self.switch_heat.heat_visibility,
+                        place: NodePlace::PanelItem,
+                    },
+                ),
+            ),
+            _ => NodeCard::default(),
         }
     }
 }

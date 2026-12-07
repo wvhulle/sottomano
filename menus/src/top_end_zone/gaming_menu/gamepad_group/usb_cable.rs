@@ -28,8 +28,8 @@ use sottomano_toml_config::{Config, severity::Severity};
 
 use super::ControllerRowInput;
 use crate::group_indicators::node_tree::{
-    GestureResponse, IndicatorState, NodeAction, NodeGesture, NodeGestures, NodePlace,
-    NodeStateMessage, PanelItem, PanelNode,
+    GestureResponse, HoverCarded, IndicatorState, NodeAction, NodeCard, NodeGesture, NodeGestures,
+    NodePlace, NodeStateMessage, PanelItem, PanelNode,
 };
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -126,21 +126,7 @@ pub struct UsbCableRow {
     pub state: IndicatorState,
 }
 
-impl UsbCableRow {
-    pub fn name(&self) -> NodeName {
-        NodeName::fixed(USB_CABLE_NAME)
-    }
-
-    pub fn sections(&self, input: ControllerRowInput<'_>) -> Vec<Section> {
-        usb_cable_role(input.link.transport).map_or_else(Vec::new, |role| {
-            UsbCable {
-                role,
-                slot: input.gamepad.slot,
-            }
-            .hover_card()
-        })
-    }
-}
+impl UsbCableRow {}
 
 impl PanelNode for UsbCableRow {
     type Message = UsbCableMessage;
@@ -225,5 +211,31 @@ impl PanelNode for UsbCableRow {
             UsbCableMessage::State(message) => self.state.update(message),
             UsbCableMessage::DisconnectBluetooth => NodeAction::None,
         }
+    }
+}
+
+impl HoverCarded for UsbCableRow {
+    type CardInput<'input> = ControllerRowInput<'input>;
+
+    fn name(&self) -> NodeName {
+        NodeName::fixed(USB_CABLE_NAME)
+    }
+
+    fn card<'node>(
+        &'node self,
+        config: &'node Config,
+        _clock: Clock,
+        input: Self::CardInput<'node>,
+    ) -> NodeCard {
+        let sections = {
+            usb_cable_role(input.link.transport).map_or_else(Vec::new, |role| {
+                UsbCable {
+                    role,
+                    slot: input.gamepad.slot,
+                }
+                .hover_card()
+            })
+        };
+        NodeCard::described(sections, &self.gestures(config, input))
     }
 }

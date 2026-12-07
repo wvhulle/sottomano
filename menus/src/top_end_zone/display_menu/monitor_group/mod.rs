@@ -42,8 +42,8 @@ use self::{
 use crate::group_indicators::{
     node_tree::{
         AlertDeclaration, GestureResponse, GroupState, IndicatorState, NodeAction, NodeCard,
-        NodeFeed, NodeGesture, NodeGestures, NodeOpening, NodePlace, NodeStateMessage, PanelItem,
-        PanelNode, PinState,
+        NodeGesture, NodeGestures, NodeOpening, NodePlace, NodeStateMessage, PanelItem, PanelNode,
+        PinState,
     },
     subscribed_snapshot::{CommandOutcome, SubscribedSnapshot},
     toggle_control::ToggleControl,
@@ -95,11 +95,6 @@ impl MonitorGroup {
     #[must_use]
     pub fn name(&self) -> NodeName {
         NodeName::fixed(IndicatorGroupFamily::Monitor.title())
-    }
-
-    fn icon_view<'node>(&self, config: &Config) -> Element<'node, MonitorMessage> {
-        IconGlyph::from(Phosphor::Lightbulb(Weight::Regular))
-            .view(config.theme.font.icon_size_px, text_color)
     }
 
     fn headline_view<'node>(&self, config: &Config) -> Element<'node, MonitorMessage> {
@@ -207,18 +202,23 @@ impl PanelNode for MonitorGroup {
         clock: Clock,
         place: NodePlace,
     ) -> Element<'node, MonitorMessage> {
+        fn icon_view<'node>(config: &Config) -> Element<'node, MonitorMessage> {
+            IconGlyph::from(Phosphor::Lightbulb(Weight::Regular))
+                .view(config.theme.font.icon_size_px, text_color)
+        }
+
         match place {
             NodePlace::MenuHeader(layout) | NodePlace::MenuRow(layout) => self
                 .gestures(config, place)
                 .menu_row(MenuRow::new(
                     MenuRowContent::new(self.name().to_string())
-                        .icon(move |_engagement| self.icon_view(config))
+                        .icon(move |_engagement| icon_view(config))
                         .value(self.headline_view(config))
                         .toggles(self.state.toggles(config, MenuRowEmphasis::Plain)),
                 ))
                 .view(layout, menu_metrics(config)),
             NodePlace::Handle(_) => self.gestures(config, place).panel_item(
-                row![self.icon_view(config), self.headline_view(config)]
+                row![icon_view(config), self.headline_view(config)]
                     .spacing(config.theme.spacing.item_gap)
                     .align_y(Alignment::Center)
                     .into(),
@@ -236,7 +236,7 @@ impl PanelNode for MonitorGroup {
                         .pressed_by(self.gestures(config, place))
                         .group_view(&self.state, config)
                     }
-                    None => PanelItem::new(self.icon_view(config)).group_view(&self.state, config),
+                    None => PanelItem::new(icon_view(config)).group_view(&self.state, config),
                 })
                 .into_iter()
                 .chain(
@@ -338,12 +338,9 @@ impl PanelNode for MonitorGroup {
 
     fn subscription(&self, config: &Config) -> Subscription<MonitorMessage> {
         Subscription::batch([
-            NodeFeed::on_bus::<Vec<Backlight>, _>(
-                &self.system_bus,
-                |bus, ()| bus,
-                MonitorMessage::Backlights,
-            )
-            .subscription(),
+            self.system_bus
+                .snapshot_subscription::<Vec<Backlight>>(|bus| bus)
+                .map(MonitorMessage::Backlights),
             self.backlight_sliders
                 .subscription(config)
                 .map(MonitorMessage::BacklightSliders),

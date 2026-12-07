@@ -18,11 +18,11 @@ use sottomano_system_readings::wallpaper_place_article::unsplash_photo_article::
 };
 use sottomano_toml_config::Config;
 
-use super::{WallpaperRowInput, wallpaper_lookup::Lookup};
+use super::wallpaper_lookup::Lookup;
 use crate::group_indicators::{
     node_tree::{
-        IndicatorState, NodeAction, NodePlace, NodeStateMessage, NodeValue, PanelItem, PanelNode,
-        Presence,
+        HoverCarded, IndicatorState, NodeAction, NodeCard, NodePlace, NodeStateMessage, NodeValue,
+        PanelItem, PanelNode, PlacedReading,
     },
     subscribed_snapshot::SubscribedSnapshot,
 };
@@ -92,72 +92,48 @@ pub struct WallpaperArticleLink {
     pub state: IndicatorState,
 }
 
-impl WallpaperArticleLink {
-    pub fn name(&self) -> NodeName {
-        NodeName::fixed(WALLPAPER_ARTICLE_NAME)
-    }
-
-    pub fn presence(&self, lookup: &SubscribedSnapshot<Lookup>) -> Presence {
-        match NodeValue::from(lookup).unlisted_while_missing() {
-            NodeValue::Fresh(found) | NodeValue::Stale(found) => match found.article {
-                WallpaperArticle::Found(_) => Presence::Listed,
-                WallpaperArticle::Unmatched => Presence::Unlisted,
-            },
-            NodeValue::Missing(cause) => cause.presence,
-            NodeValue::Valueless => Presence::Listed,
-        }
-    }
-
-    pub fn sections(&self, lookup: &SubscribedSnapshot<Lookup>) -> Vec<Section> {
-        let Some(WallpaperArticle::Found(article)) = lookup.get().map(|found| &found.article)
-        else {
-            return Vec::new();
-        };
-        lookup.hover_card_with(article.hover_card())
-    }
-
-    fn icon_view<'node>(&self, config: &Config) -> Element<'node, NodeStateMessage> {
-        IconGlyph::from(SimpleIcon::Wikipedia).view(config.theme.font.icon_size_px, text_color)
-    }
-
-    fn value_view<'node>(
-        &self,
-        config: &'node Config,
-        lookup: &'node SubscribedSnapshot<Lookup>,
-    ) -> Element<'node, NodeStateMessage> {
-        NodeValue::from(lookup)
-            .unlisted_while_missing()
-            .view(config, |found| match &found.article {
-                WallpaperArticle::Found(article) if !article.title.is_empty() => {
-                    panel_text(&config.theme.font, article.title.clone()).into()
-                }
-                WallpaperArticle::Found(_) | WallpaperArticle::Unmatched => Space::new().into(),
-            })
-    }
-}
+impl WallpaperArticleLink {}
 
 impl PanelNode for WallpaperArticleLink {
     type Message = NodeStateMessage;
-    type Input<'input> = WallpaperRowInput<'input>;
+    type Input<'input> = PlacedReading<'input, SubscribedSnapshot<Lookup>>;
 
     fn view<'node>(
         &'node self,
         config: &'node Config,
         _clock: Clock,
-        input: WallpaperRowInput<'node>,
+        input: PlacedReading<'node, SubscribedSnapshot<Lookup>>,
     ) -> Element<'node, NodeStateMessage> {
+        fn value_view<'node>(
+            config: &'node Config,
+            lookup: &'node SubscribedSnapshot<Lookup>,
+        ) -> Element<'node, NodeStateMessage> {
+            NodeValue::from(lookup)
+                .unlisted_while_missing()
+                .view(config, |found| match &found.article {
+                    WallpaperArticle::Found(article) if !article.title.is_empty() => {
+                        panel_text(&config.theme.font, article.title.clone()).into()
+                    }
+                    WallpaperArticle::Found(_) | WallpaperArticle::Unmatched => Space::new().into(),
+                })
+        }
+
+        fn icon_view<'node>(config: &Config) -> Element<'node, NodeStateMessage> {
+            IconGlyph::from(SimpleIcon::Wikipedia).view(config.theme.font.icon_size_px, text_color)
+        }
+
         match input.place {
             NodePlace::MenuRow(layout) | NodePlace::MenuHeader(layout) => MenuRow::new(
                 MenuRowContent::new(self.name().to_string())
-                    .icon(move |_engagement| self.icon_view(config))
-                    .value(self.value_view(config, input.lookup))
+                    .icon(move |_engagement| icon_view(config))
+                    .value(value_view(config, input.reading))
                     .toggles(self.state.toggles(config)),
             )
             .view(layout, menu_metrics(config)),
-            NodePlace::PanelItem => PanelItem::new(self.icon_view(config))
-                .value(self.value_view(config, input.lookup))
+            NodePlace::PanelItem => PanelItem::new(icon_view(config))
+                .value(value_view(config, input.reading))
                 .view(&self.state, config),
-            NodePlace::Handle(_) => self.value_view(config, input.lookup),
+            NodePlace::Handle(_) => value_view(config, input.reading),
         }
     }
 
@@ -168,5 +144,30 @@ impl PanelNode for WallpaperArticleLink {
         _clock: Clock,
     ) -> NodeAction<NodeStateMessage> {
         self.state.update(message)
+    }
+}
+
+impl HoverCarded for WallpaperArticleLink {
+    type CardInput<'input> = PlacedReading<'input, SubscribedSnapshot<Lookup>>;
+
+    fn name(&self) -> NodeName {
+        NodeName::fixed(WALLPAPER_ARTICLE_NAME)
+    }
+
+    fn card<'node>(
+        &'node self,
+        config: &'node Config,
+        _clock: Clock,
+        input: Self::CardInput<'node>,
+    ) -> NodeCard {
+        let lookup = input.reading;
+        let sections = 'sections: {
+            let Some(WallpaperArticle::Found(article)) = lookup.get().map(|found| &found.article)
+            else {
+                break 'sections Vec::new();
+            };
+            lookup.hover_card_with(article.hover_card())
+        };
+        NodeCard::described(sections, &self.gestures(config, input))
     }
 }

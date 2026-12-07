@@ -181,22 +181,6 @@ impl<const SPANS: usize> MostUsedModel<SPANS> {
     ) -> Vec<Section> {
         source.hover_card_with(ranking.hover_card())
     }
-
-    fn icon_view<'node>(&self, config: &Config) -> Element<'node, NodeStateMessage> {
-        IconGlyph::from(Phosphor::Sparkle(Weight::Regular))
-            .view(config.theme.font.icon_size_px, text_color)
-    }
-
-    fn value_view<'node>(
-        &self,
-        config: &'node Config,
-        ranking: ModelSpendRanking<'node, SPANS>,
-    ) -> Element<'node, NodeStateMessage> {
-        match ranking.top() {
-            Some(spend) => panel_text(&config.theme.font, spend.model.clone()).into(),
-            None => Space::new().into(),
-        }
-    }
 }
 
 impl<const SPANS: usize> PanelNode for MostUsedModel<SPANS> {
@@ -209,18 +193,33 @@ impl<const SPANS: usize> PanelNode for MostUsedModel<SPANS> {
         _clock: Clock,
         input: RankingRowInput<'node, SPANS>,
     ) -> Element<'node, NodeStateMessage> {
+        fn value_view<'node, const SPANS: usize>(
+            config: &'node Config,
+            ranking: ModelSpendRanking<'node, SPANS>,
+        ) -> Element<'node, NodeStateMessage> {
+            match ranking.top() {
+                Some(spend) => panel_text(&config.theme.font, spend.model.clone()).into(),
+                None => Space::new().into(),
+            }
+        }
+
+        fn icon_view<'node>(config: &Config) -> Element<'node, NodeStateMessage> {
+            IconGlyph::from(Phosphor::Sparkle(Weight::Regular))
+                .view(config.theme.font.icon_size_px, text_color)
+        }
+
         match input.place {
             NodePlace::MenuRow(layout) | NodePlace::MenuHeader(layout) => MenuRow::new(
                 MenuRowContent::new(self.name().to_string())
-                    .icon(move |_engagement| self.icon_view(config))
-                    .value(self.value_view(config, input.ranking))
+                    .icon(move |_engagement| icon_view(config))
+                    .value(value_view(config, input.ranking))
                     .toggles(self.state.toggles(config)),
             )
             .view(layout, menu_metrics(config)),
-            NodePlace::PanelItem => PanelItem::new(self.icon_view(config))
-                .value(self.value_view(config, input.ranking))
+            NodePlace::PanelItem => PanelItem::new(icon_view(config))
+                .value(value_view(config, input.ranking))
                 .view(&self.state, config),
-            NodePlace::Handle(_) => self.value_view(config, input.ranking),
+            NodePlace::Handle(_) => value_view(config, input.ranking),
         }
     }
 
@@ -251,22 +250,6 @@ impl<const SPANS: usize> MostUsedSpend<SPANS> {
     ) -> Vec<Section> {
         source.hover_card_with(ranking.top_model_share())
     }
-
-    fn icon_view<'node>(&self, config: &Config) -> Element<'node, NodeStateMessage> {
-        IconGlyph::from(Phosphor::Coins(Weight::Regular))
-            .view(config.theme.font.icon_size_px, text_color)
-    }
-
-    fn value_view<'node>(
-        &self,
-        config: &'node Config,
-        ranking: ModelSpendRanking<'node, SPANS>,
-    ) -> Element<'node, NodeStateMessage> {
-        match ranking.top() {
-            Some(spend) => panel_text(&config.theme.font, spend_text(&spend.cost)).into(),
-            None => Space::new().into(),
-        }
-    }
 }
 
 impl<const SPANS: usize> PanelNode for MostUsedSpend<SPANS> {
@@ -279,18 +262,33 @@ impl<const SPANS: usize> PanelNode for MostUsedSpend<SPANS> {
         _clock: Clock,
         input: RankingRowInput<'node, SPANS>,
     ) -> Element<'node, NodeStateMessage> {
+        fn value_view<'node, const SPANS: usize>(
+            config: &'node Config,
+            ranking: ModelSpendRanking<'node, SPANS>,
+        ) -> Element<'node, NodeStateMessage> {
+            match ranking.top() {
+                Some(spend) => panel_text(&config.theme.font, spend_text(&spend.cost)).into(),
+                None => Space::new().into(),
+            }
+        }
+
+        fn icon_view<'node>(config: &Config) -> Element<'node, NodeStateMessage> {
+            IconGlyph::from(Phosphor::Coins(Weight::Regular))
+                .view(config.theme.font.icon_size_px, text_color)
+        }
+
         match input.place {
             NodePlace::MenuRow(layout) | NodePlace::MenuHeader(layout) => MenuRow::new(
                 MenuRowContent::new(self.name().to_string())
-                    .icon(move |_engagement| self.icon_view(config))
-                    .value(self.value_view(config, input.ranking))
+                    .icon(move |_engagement| icon_view(config))
+                    .value(value_view(config, input.ranking))
                     .toggles(self.state.toggles(config)),
             )
             .view(layout, menu_metrics(config)),
-            NodePlace::PanelItem => PanelItem::new(self.icon_view(config))
-                .value(self.value_view(config, input.ranking))
+            NodePlace::PanelItem => PanelItem::new(icon_view(config))
+                .value(value_view(config, input.ranking))
                 .view(&self.state, config),
-            NodePlace::Handle(_) => self.value_view(config, input.ranking),
+            NodePlace::Handle(_) => value_view(config, input.ranking),
         }
     }
 

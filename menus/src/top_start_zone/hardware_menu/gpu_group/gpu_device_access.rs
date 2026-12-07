@@ -5,9 +5,7 @@ use sottomano_system_readings::cpu_memory_compute::pci_gpu_samples::{
 
 use super::{gpu_clock_speed::GpuClockLabel, gpu_temperature::GpuTemperatureLabel};
 use crate::group_indicators::{
-    node_tree::{NodePlace, NodeValue},
-    snapshot_absence::AbsenceCause,
-    subscribed_snapshot::SubscribedSnapshot,
+    node_tree::NodeValue, snapshot_absence::AbsenceCause, subscribed_snapshot::SubscribedSnapshot,
 };
 
 pub enum GpuDeviceAccess {
@@ -24,12 +22,6 @@ pub struct GpuDevice {
     pub model: GpuModel,
     pub access: GpuDeviceAccess,
     pub runtime_power: GpuRuntimePower,
-}
-
-#[derive(Clone, Copy)]
-pub struct GpuRowInput<'input> {
-    pub device: &'input GpuDevice,
-    pub place: NodePlace,
 }
 
 impl GpuDevice {

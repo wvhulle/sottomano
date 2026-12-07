@@ -42,8 +42,8 @@ use super::{
 use crate::group_indicators::{
     indicator_drawing::superscripted,
     node_tree::{
-        AlertDeclaration, GroupState, IndicatorState, NodeAction, NodeCard, NodePlace,
-        NodeStateMessage, PanelItem, PanelNode, PinState, RestoredStates,
+        AlertDeclaration, GroupState, HoverCarded, IndicatorState, NodeAction, NodeCard, NodePlace,
+        NodeStateMessage, PanelItem, PanelNode, PinState, PlacedReading, RestoredStates,
     },
     subscribed_snapshot::SubscribedSnapshot,
 };
@@ -52,12 +52,6 @@ use crate::group_indicators::{
 pub struct DiskReadings {
     pub space: SubscribedSnapshot<DiskSpaceOccupancy>,
     pub activity: SubscribedSnapshot<DiskActivity>,
-}
-
-#[derive(Clone, Copy)]
-pub struct DiskRowInput<'input> {
-    pub readings: &'input DiskReadings,
-    pub place: NodePlace,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -143,9 +137,9 @@ impl DiskDriveCard {
         }
     }
 
-    fn row_input(&self, place: NodePlace) -> DiskRowInput<'_> {
-        DiskRowInput {
-            readings: &self.readings,
+    fn row_input(&self, place: NodePlace) -> PlacedReading<'_, DiskReadings> {
+        PlacedReading {
+            reading: &self.readings,
             place,
         }
     }
@@ -249,42 +243,32 @@ impl DiskDriveCard {
         .collect()
     }
 
-    pub fn card(&self, row: &NodeName, config: &Config) -> NodeCard {
+    pub fn card(&self, row: &NodeName, config: &Config, clock: Clock) -> NodeCard {
         let headline_name = self.disk_space.name();
         let row = self.state.headline_row(row, &headline_name);
-        let readings = &self.readings;
+        let _readings = &self.readings;
         match row {
-            name if *name == self.disk_space.name() => NodeCard::described(
-                self.disk_space.sections(readings),
-                &self
-                    .disk_space
-                    .gestures(config, self.row_input(NodePlace::PanelItem)),
-            ),
-            name if *name == self.drive_health.name() => NodeCard::described(
-                self.drive_health.sections(),
-                &self.drive_health.gestures(config, NodePlace::PanelItem),
-            ),
-            name if *name == self.disk_reads.name() => NodeCard::described(
-                self.disk_reads.sections(readings),
-                &self
-                    .disk_reads
-                    .gestures(config, self.row_input(NodePlace::PanelItem)),
-            ),
-            name if *name == self.disk_writes.name() => NodeCard::described(
-                self.disk_writes.sections(readings),
-                &self
-                    .disk_writes
-                    .gestures(config, self.row_input(NodePlace::PanelItem)),
-            ),
+            name if *name == self.disk_space.name() => {
+                self.disk_space
+                    .card(config, clock, self.row_input(NodePlace::PanelItem))
+            }
+            name if *name == self.drive_health.name() => {
+                self.drive_health.card(config, clock, NodePlace::PanelItem)
+            }
+            name if *name == self.disk_reads.name() => {
+                self.disk_reads
+                    .card(config, clock, self.row_input(NodePlace::PanelItem))
+            }
+            name if *name == self.disk_writes.name() => {
+                self.disk_writes
+                    .card(config, clock, self.row_input(NodePlace::PanelItem))
+            }
             name => self
                 .bcachefs_members
                 .values()
                 .find(|member| member.name() == *name)
                 .map_or_else(NodeCard::default, |member| {
-                    NodeCard::described(
-                        member.sections(readings),
-                        &member.gestures(config, self.row_input(NodePlace::PanelItem)),
-                    )
+                    member.card(config, clock, self.row_input(NodePlace::PanelItem))
                 }),
         }
     }
@@ -397,7 +381,7 @@ impl PanelNode for DiskDriveCard {
             NodePlace::MenuHeader(layout) | NodePlace::MenuRow(layout) => MenuRow::new(
                 MenuRowContent::new(self.name.to_string())
                     .icon(move |_engagement| self.icon_view(config))
-                    .value(self.disk_space.value_view(config, &self.readings))
+                    .value(DiskSpace::value_view(config, &self.readings))
                     .toggles(self.state.toggles(config, MenuRowEmphasis::Plain)),
             )
             .view(layout, menu_metrics(config)),
@@ -424,7 +408,7 @@ impl PanelNode for DiskDriveCard {
             .into(),
             NodePlace::Handle(_) => row![
                 self.icon_view(config),
-                self.disk_space.value_view(config, &self.readings)
+                DiskSpace::value_view(config, &self.readings)
             ]
             .spacing(config.theme.spacing.item_gap)
             .align_y(Alignment::Center)

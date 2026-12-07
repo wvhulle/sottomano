@@ -4,7 +4,7 @@ use chrono::{DateTime, Utc};
 use corredo::popovers::{MenuRow, MenuRowContent};
 use iced::{Element, Subscription};
 use sottomano_surfaces::{
-    background_runtime::clock::Clock,
+    background_runtime::{background_work::snapshot_subscription, clock::Clock},
     glyph_icons::{
         icon_glyph::IconGlyph,
         phosphor::{Phosphor, Weight},
@@ -49,15 +49,15 @@ use uom::si::{
 };
 
 use super::{
-    ComputeReadings, ComputeRowInput,
+    ComputeReadings,
     chiplet_live_state::ChipletLiveState,
     core_grid_sections::{CoreGridSection, PerCoreSample, cpu_ranges},
 };
 use crate::group_indicators::{
     indicator_alert::NodeAlert,
     node_tree::{
-        IndicatorState, Liveness, NodeAction, NodeFeed, NodePlace, NodeStateMessage, NodeValue,
-        PanelItem, PanelNode,
+        HoverCarded, IndicatorState, Liveness, NodeAction, NodeCard, NodePlace, NodeStateMessage,
+        NodeValue, PanelItem, PanelNode, PlacedReading,
     },
     subscribed_snapshot::SubscribedSnapshot,
 };
@@ -198,11 +198,6 @@ impl From<NodeStateMessage> for CpuTemperatureMessage {
 
 impl CpuTemperature {
     #[must_use]
-    pub fn name(&self) -> NodeName {
-        NodeName::fixed(Temperature::NAME)
-    }
-
-    #[must_use]
     pub fn temperature_alert<Message>(
         &self,
         temperature: &Temperature,
@@ -260,110 +255,55 @@ impl CpuTemperature {
                 SeverityToast::new(Severity::Critical, "CPU overheating").with_body(toast_text),
             )
     }
-
-    pub fn sections(&self, readings: &ComputeReadings) -> Vec<Section> {
-        let live = readings.live();
-        let throttling = readings.cpu_clock.sections_described_by(|cpu_clock| {
-            let activity = &cpu_clock.thermal_throttle_activity;
-            let ThermalThrottleActivity::Throttling {
-                package,
-                throttled_cores,
-            } = activity
-            else {
-                return Vec::new();
-            };
-            let package_row = ThrottleScopeRow {
-                scope: "Package",
-                cpus: "all".to_owned(),
-                throttled_time: *package,
-            };
-            let core_row = throttled_cores
-                .iter()
-                .map(|core| core.throttled_time)
-                .max_by_key(|throttled_time| throttled_time.throttled)
-                .map(|longest| ThrottleScopeRow {
-                    scope: "Core",
-                    cpus: cpu_ranges(throttled_cores.iter().map(|core| core.cpu)),
-                    throttled_time: longest,
-                });
-            vec![Section::new(
-                SectionTitle::captioned(
-                    "Hardware throttling",
-                    "Time in the recent window during which the CPU slowed its own clock because \
-                     it ran hot, and that time as a share of the window.",
-                ),
-                headed_table(
-                    [
-                        ColumnHeading::titled("CPUs"),
-                        ColumnHeading::titled("Throttled"),
-                        ColumnHeading::titled("Share"),
-                    ],
-                    once(package_row).chain(core_row),
-                ),
-            )]
-        });
-        let core_temperatures = self
-            .core_temperatures
-            .section_described_by(|temperatures| live.core_temperature_section(temperatures));
-        readings
-            .cpu_temperature
-            .sections_described_by(temperature_hover_card)
-            .into_iter()
-            .chain(throttling)
-            .chain([core_temperatures])
-            .collect()
-    }
-
-    fn icon_view<'node>(
-        &self,
-        config: &Config,
-        readings: &ComputeReadings,
-    ) -> Element<'node, CpuTemperatureMessage> {
-        let look = match readings.cpu_temperature.get() {
-            Some(temperature) => StatusLook {
-                severity: temperature.thresholds().level(temperature.hottest()),
-                ..StatusLook::default()
-            },
-            None => StatusLook::default(),
-        };
-
-        IconGlyph::from(CPU_TEMPERATURE_GLYPH)
-            .view(config.theme.font.icon_size_px, look.glyph_color())
-    }
-
-    fn value_view<'node>(
-        &self,
-        config: &'node Config,
-        readings: &'node ComputeReadings,
-    ) -> Element<'node, CpuTemperatureMessage> {
-        NodeValue::from(&readings.cpu_temperature).view(config, |temperature| {
-            panel_text(&config.theme.font, celsius_text(temperature.hottest())).into()
-        })
-    }
 }
 
 impl PanelNode for CpuTemperature {
     type Message = CpuTemperatureMessage;
-    type Input<'input> = ComputeRowInput<'input>;
+    type Input<'input> = PlacedReading<'input, ComputeReadings>;
 
     fn view<'node>(
         &'node self,
         config: &'node Config,
         _clock: Clock,
-        input: ComputeRowInput<'node>,
+        input: PlacedReading<'node, ComputeReadings>,
     ) -> Element<'node, CpuTemperatureMessage> {
+        fn value_view<'node>(
+            config: &'node Config,
+            readings: &'node ComputeReadings,
+        ) -> Element<'node, CpuTemperatureMessage> {
+            NodeValue::from(&readings.cpu_temperature).view(config, |temperature| {
+                panel_text(&config.theme.font, celsius_text(temperature.hottest())).into()
+            })
+        }
+
+        fn icon_view<'node>(
+            config: &Config,
+            readings: &ComputeReadings,
+        ) -> Element<'node, CpuTemperatureMessage> {
+            let look = match readings.cpu_temperature.get() {
+                Some(temperature) => StatusLook {
+                    severity: temperature.thresholds().level(temperature.hottest()),
+                    ..StatusLook::default()
+                },
+                None => StatusLook::default(),
+            };
+
+            IconGlyph::from(CPU_TEMPERATURE_GLYPH)
+                .view(config.theme.font.icon_size_px, look.glyph_color())
+        }
+
         match input.place {
             NodePlace::MenuRow(layout) | NodePlace::MenuHeader(layout) => MenuRow::new(
                 MenuRowContent::new(self.name().to_string())
-                    .icon(move |_engagement| self.icon_view(config, input.readings))
-                    .value(self.value_view(config, input.readings))
+                    .icon(move |_engagement| icon_view(config, input.reading))
+                    .value(value_view(config, input.reading))
                     .toggles(self.state.toggles(config)),
             )
             .view(layout, menu_metrics(config)),
-            NodePlace::PanelItem => PanelItem::new(self.icon_view(config, input.readings))
-                .value(self.value_view(config, input.readings))
+            NodePlace::PanelItem => PanelItem::new(icon_view(config, input.reading))
+                .value(value_view(config, input.reading))
                 .view(&self.state, config),
-            NodePlace::Handle(_) => self.value_view(config, input.readings),
+            NodePlace::Handle(_) => value_view(config, input.reading),
         }
     }
 
@@ -384,17 +324,86 @@ impl PanelNode for CpuTemperature {
 
     fn subscription(&self, config: &Config) -> Subscription<CpuTemperatureMessage> {
         match self.state.liveness() {
-            Liveness::Open => NodeFeed::snapshot_feed::<CpuCoreTemperatures>(
+            Liveness::Open => snapshot_subscription::<CpuCoreTemperatures>(
                 config
                     .panel_menus
                     .hardware
                     .compute
                     .temperature_sensors
                     .overrides(),
-                CpuTemperatureMessage::CoreTemperatures,
             )
-            .subscription(),
+            .map(CpuTemperatureMessage::CoreTemperatures),
             Liveness::Pinned | Liveness::Watched | Liveness::Closed => Subscription::none(),
         }
+    }
+}
+
+impl HoverCarded for CpuTemperature {
+    type CardInput<'input> = PlacedReading<'input, ComputeReadings>;
+
+    fn name(&self) -> NodeName {
+        NodeName::fixed(Temperature::NAME)
+    }
+
+    fn card<'node>(
+        &'node self,
+        config: &'node Config,
+        _clock: Clock,
+        input: Self::CardInput<'node>,
+    ) -> NodeCard {
+        let readings = input.reading;
+        let sections = 'sections: {
+            let live = readings.live();
+            let throttling = readings.cpu_clock.sections_described_by(|cpu_clock| {
+                let activity = &cpu_clock.thermal_throttle_activity;
+                let ThermalThrottleActivity::Throttling {
+                    package,
+                    throttled_cores,
+                } = activity
+                else {
+                    return Vec::new();
+                };
+                let package_row = ThrottleScopeRow {
+                    scope: "Package",
+                    cpus: "all".to_owned(),
+                    throttled_time: *package,
+                };
+                let core_row = throttled_cores
+                    .iter()
+                    .map(|core| core.throttled_time)
+                    .max_by_key(|throttled_time| throttled_time.throttled)
+                    .map(|longest| ThrottleScopeRow {
+                        scope: "Core",
+                        cpus: cpu_ranges(throttled_cores.iter().map(|core| core.cpu)),
+                        throttled_time: longest,
+                    });
+                vec![Section::new(
+                    SectionTitle::captioned(
+                        "Hardware throttling",
+                        "Time in the recent window during which the CPU slowed its own clock \
+                         because it ran hot, and that time as a share of the window.",
+                    ),
+                    headed_table(
+                        [
+                            ColumnHeading::titled("CPUs"),
+                            ColumnHeading::titled("Throttled"),
+                            ColumnHeading::titled("Share"),
+                        ],
+                        once(package_row).chain(core_row),
+                    ),
+                )]
+            });
+            let core_temperatures = self
+                .core_temperatures
+                .section_described_by(|temperatures| live.core_temperature_section(temperatures));
+            readings
+                .cpu_temperature
+                .sections_described_by(temperature_hover_card)
+                .into_iter()
+                .chain(throttling)
+                .chain([core_temperatures])
+                .collect()
+        };
+        NodeCard::described(sections, &self.gestures(config, input))
     }
 }

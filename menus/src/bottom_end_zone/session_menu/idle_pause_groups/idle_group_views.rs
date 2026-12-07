@@ -5,19 +5,22 @@ use sottomano_system_readings::login_session_presence::idle_session_actions::Idl
 use sottomano_toml_config::Config;
 
 use super::{
-    IdlePauseGroups, IdlePauseMessage, IdleRowInput,
+    IdlePauseGroups, IdlePauseMessage,
     hibernate_delay::{DelayFailureShown, SystemDelayShown},
     pause_blocker_indicators::BlockerKey,
+    pause_group_elements::IDLE_CHAIN_TITLE,
 };
 use crate::{
-    bottom_end_zone::session_menu::RowSelection,
-    group_indicators::node_tree::{IndicatorState, NodeCard, NodePlace, PanelNode},
+    bottom_end_zone::session_menu::{RowSelection, idle_pause_groups::IdleReadings},
+    group_indicators::node_tree::{
+        HoverCarded, IndicatorState, NodeCard, NodePlace, PanelNode, PlacedReading,
+    },
 };
 
 impl IdlePauseGroups {
-    fn row_input(&self, place: NodePlace) -> IdleRowInput<'_> {
-        IdleRowInput {
-            readings: &self.readings,
+    fn row_input(&self, place: NodePlace) -> PlacedReading<'_, IdleReadings> {
+        PlacedReading {
+            reading: &self.readings,
             place,
         }
     }
@@ -186,9 +189,21 @@ impl IdlePauseGroups {
             }))
             .collect()
     }
+}
 
-    #[must_use]
-    pub fn card(&self, config: &Config, clock: Clock, row: &NodeName) -> NodeCard {
+impl HoverCarded for IdlePauseGroups {
+    type CardInput<'input> = &'input NodeName;
+
+    fn name(&self) -> NodeName {
+        NodeName::fixed(IDLE_CHAIN_TITLE)
+    }
+
+    fn card<'node>(
+        &'node self,
+        config: &'node Config,
+        clock: Clock,
+        row: &'node NodeName,
+    ) -> NodeCard {
         let readings = &self.readings;
         let row_input = self.row_input(NodePlace::PanelItem);
         if let Some(stage) = IdleAction::ALL

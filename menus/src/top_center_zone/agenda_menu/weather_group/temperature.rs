@@ -27,7 +27,8 @@ use uom::{
 
 use crate::group_indicators::{
     node_tree::{
-        IndicatorState, NodeAction, NodePlace, NodeStateMessage, NodeValue, PanelItem, PanelNode,
+        HoverCarded, IndicatorState, NodeAction, NodeCard, NodePlace, NodeStateMessage, NodeValue,
+        PanelItem, PanelNode,
     },
     subscribed_snapshot::SubscribedSnapshot,
 };
@@ -136,16 +137,6 @@ impl From<NodeStateMessage> for OutsideTemperatureMessage {
 }
 
 impl OutsideTemperature {
-    #[must_use]
-    pub fn name(&self) -> NodeName {
-        NodeName::fixed(Temperature::NAME)
-    }
-
-    pub fn sections(&self) -> Vec<Section> {
-        self.temperature
-            .sections_described_by(temperature_hover_card)
-    }
-
     pub fn icon_view<'node, Message: 'node>(&self, config: &Config) -> Element<'node, Message> {
         let glyph = match self.temperature.get() {
             Some(temperature) => match temperature.condition {
@@ -207,5 +198,26 @@ impl PanelNode for OutsideTemperature {
             }
             OutsideTemperatureMessage::State(message) => self.state.update(message),
         }
+    }
+}
+
+impl HoverCarded for OutsideTemperature {
+    type CardInput<'input> = NodePlace;
+
+    fn name(&self) -> NodeName {
+        NodeName::fixed(Temperature::NAME)
+    }
+
+    fn card<'node>(
+        &'node self,
+        config: &'node Config,
+        _clock: Clock,
+        input: Self::CardInput<'node>,
+    ) -> NodeCard {
+        let sections = {
+            self.temperature
+                .sections_described_by(temperature_hover_card)
+        };
+        NodeCard::described(sections, &self.gestures(config, input))
     }
 }

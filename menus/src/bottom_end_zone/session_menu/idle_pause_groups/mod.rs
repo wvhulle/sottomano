@@ -61,10 +61,7 @@ use crate::{
         ArmedIdleChain, IdleTimeout, performed_idle_action_edges,
         timer::{IdleTimer, TimerChange},
     },
-    group_indicators::{
-        node_tree::NodePlace, slider_control::ControlMessage,
-        subscribed_snapshot::SubscribedSnapshot,
-    },
+    group_indicators::{slider_control::ControlMessage, subscribed_snapshot::SubscribedSnapshot},
 };
 
 pub struct IdlePause {
@@ -101,12 +98,6 @@ pub struct IdleReadings {
     pub hibernate_delay: SubscribedSnapshot<HibernateDelay>,
     pub hibernate_delay_apply: HibernateDelayApply,
     pub pause_blockers: Vec<PauseBlocker>,
-}
-
-#[derive(Clone, Copy)]
-pub struct IdleRowInput<'input> {
-    pub readings: &'input IdleReadings,
-    pub place: NodePlace,
 }
 
 impl Default for IdleReadings {

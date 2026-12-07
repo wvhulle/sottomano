@@ -20,10 +20,13 @@ use sottomano_surfaces::{
 use sottomano_system_readings::host_machine_identity::fwupd_firmware_upgrades::FirmwareUpgrade;
 use sottomano_toml_config::Config;
 
-use super::{UpgradesInput, firmware_upgrades};
+use super::firmware_upgrades;
 use crate::group_indicators::{
     indicator_drawing::{ReadoutBadge, badged},
-    node_tree::{IndicatorState, NodeAction, NodePlace, NodeStateMessage, PanelItem, PanelNode},
+    node_tree::{
+        HoverCarded, IndicatorState, NodeAction, NodeCard, NodePlace, NodeStateMessage, PanelItem,
+        PanelNode, PlacedReading,
+    },
     subscribed_snapshot::SubscribedSnapshot,
 };
 
@@ -34,56 +37,41 @@ pub struct AvailableUpgrades {
 }
 
 impl AvailableUpgrades {
-    pub fn name(&self) -> NodeName {
-        NodeName::fixed(AVAILABLE_UPGRADES_NAME)
-    }
-
-    pub fn sections(&self, firmware: &SubscribedSnapshot<Vec<FirmwareUpgrade>>) -> Vec<Section> {
-        firmware.hover_card_with(vec![Section::new(
-            "Count",
-            dictionary_table(firmware.get().filter(|upgrades| !upgrades.is_empty()).map(
-                |upgrades| {
-                    LabeledValue::new(firmware_upgrades::LABEL, Quantity::count(upgrades.len()))
-                },
-            )),
-        )])
-    }
-
     pub fn badge(&self, firmware: &SubscribedSnapshot<Vec<FirmwareUpgrade>>) -> ReadoutBadge {
         match firmware.get().map_or(0, Vec::len) {
             0 => ReadoutBadge::Unbadged,
             total => ReadoutBadge::Counted(total),
         }
     }
-
-    fn icon_view<'node>(&self, config: &Config) -> Element<'node, NodeStateMessage> {
-        IconGlyph::from(Phosphor::ArrowCircleUp(Weight::Regular))
-            .view(config.theme.font.icon_size_px, text_color)
-    }
 }
 
 impl PanelNode for AvailableUpgrades {
     type Message = NodeStateMessage;
-    type Input<'input> = UpgradesInput<'input>;
+    type Input<'input> = PlacedReading<'input, SubscribedSnapshot<Vec<FirmwareUpgrade>>>;
 
     fn view<'node>(
         &'node self,
         config: &'node Config,
         _clock: Clock,
-        input: UpgradesInput<'node>,
+        input: PlacedReading<'node, SubscribedSnapshot<Vec<FirmwareUpgrade>>>,
     ) -> Element<'node, NodeStateMessage> {
+        fn icon_view<'node>(config: &Config) -> Element<'node, NodeStateMessage> {
+            IconGlyph::from(Phosphor::ArrowCircleUp(Weight::Regular))
+                .view(config.theme.font.icon_size_px, text_color)
+        }
+
         match input.place {
             NodePlace::MenuRow(layout) | NodePlace::MenuHeader(layout) => MenuRow::new(
                 MenuRowContent::new(self.name().to_string())
-                    .icon(move |_engagement| self.icon_view(config))
+                    .icon(move |_engagement| icon_view(config))
                     .value(Space::new())
                     .toggles(self.state.toggles(config)),
             )
             .view(layout, menu_metrics(config)),
             NodePlace::PanelItem => PanelItem::new(badged(
                 config,
-                self.icon_view(config),
-                self.badge(input.firmware),
+                icon_view(config),
+                self.badge(input.reading),
                 StatusLook::default(),
             ))
             .view(&self.state, config),
@@ -98,5 +86,33 @@ impl PanelNode for AvailableUpgrades {
         _clock: Clock,
     ) -> NodeAction<NodeStateMessage> {
         self.state.update(message)
+    }
+}
+
+impl HoverCarded for AvailableUpgrades {
+    type CardInput<'input> = PlacedReading<'input, SubscribedSnapshot<Vec<FirmwareUpgrade>>>;
+
+    fn name(&self) -> NodeName {
+        NodeName::fixed(AVAILABLE_UPGRADES_NAME)
+    }
+
+    fn card<'node>(
+        &'node self,
+        config: &'node Config,
+        _clock: Clock,
+        input: Self::CardInput<'node>,
+    ) -> NodeCard {
+        let firmware = input.reading;
+        let sections = {
+            firmware.hover_card_with(vec![Section::new(
+                "Count",
+                dictionary_table(firmware.get().filter(|upgrades| !upgrades.is_empty()).map(
+                    |upgrades| {
+                        LabeledValue::new(firmware_upgrades::LABEL, Quantity::count(upgrades.len()))
+                    },
+                )),
+            )])
+        };
+        NodeCard::described(sections, &self.gestures(config, input))
     }
 }

@@ -43,12 +43,11 @@ use sottomano_system_readings::{
 };
 use sottomano_toml_config::Config;
 
-use super::WallpaperRowInput;
 use crate::{
     group_indicators::{
         node_tree::{
-            IndicatorState, NodeAction, NodePlace, NodeStateMessage, NodeValue, PanelItem,
-            PanelNode, Presence,
+            HoverCarded, IndicatorState, NodeAction, NodeCard, NodePlace, NodeStateMessage,
+            NodeValue, PanelItem, PanelNode, PlacedReading,
         },
         subscribed_snapshot::SubscribedSnapshot,
     },
@@ -176,60 +175,40 @@ pub struct WallpaperLookup {
     pub state: IndicatorState,
 }
 
-impl WallpaperLookup {
-    #[must_use]
-    pub fn name(&self) -> NodeName {
-        NodeName::fixed(WALLPAPER_LOOKUP_NAME)
-    }
-
-    #[must_use]
-    pub fn presence(&self, lookup: &SubscribedSnapshot<Lookup>) -> Presence {
-        match NodeValue::from(lookup) {
-            NodeValue::Missing(cause) => cause.presence,
-            NodeValue::Fresh(_) | NodeValue::Stale(_) | NodeValue::Valueless => Presence::Listed,
-        }
-    }
-
-    pub fn sections(&self, lookup: &SubscribedSnapshot<Lookup>) -> Vec<Section> {
-        lookup.sections_described_by(Lookup::hover_card)
-    }
-
-    fn icon_view<'node>(&self, config: &Config) -> Element<'node, NodeStateMessage> {
-        IconGlyph::from(Phosphor::Image(Weight::Regular))
-            .view(config.theme.font.icon_size_px, text_color)
-    }
-
-    fn value_view<'node>(
-        &self,
-        config: &'node Config,
-        lookup: &'node SubscribedSnapshot<Lookup>,
-    ) -> Element<'node, NodeStateMessage> {
-        NodeValue::from(lookup).view(config, |_| Space::new().into())
-    }
-}
-
 impl PanelNode for WallpaperLookup {
     type Message = NodeStateMessage;
-    type Input<'input> = WallpaperRowInput<'input>;
+    type Input<'input> = PlacedReading<'input, SubscribedSnapshot<Lookup>>;
 
     fn view<'node>(
         &'node self,
         config: &'node Config,
         _clock: Clock,
-        input: WallpaperRowInput<'node>,
+        input: PlacedReading<'node, SubscribedSnapshot<Lookup>>,
     ) -> Element<'node, NodeStateMessage> {
+        fn value_view<'node>(
+            config: &'node Config,
+            lookup: &'node SubscribedSnapshot<Lookup>,
+        ) -> Element<'node, NodeStateMessage> {
+            NodeValue::from(lookup).view(config, |_| Space::new().into())
+        }
+
+        fn icon_view<'node>(config: &Config) -> Element<'node, NodeStateMessage> {
+            IconGlyph::from(Phosphor::Image(Weight::Regular))
+                .view(config.theme.font.icon_size_px, text_color)
+        }
+
         match input.place {
             NodePlace::MenuRow(layout) | NodePlace::MenuHeader(layout) => MenuRow::new(
                 MenuRowContent::new(self.name().to_string())
-                    .icon(move |_engagement| self.icon_view(config))
-                    .value(self.value_view(config, input.lookup))
+                    .icon(move |_engagement| icon_view(config))
+                    .value(value_view(config, input.reading))
                     .toggles(self.state.toggles(config)),
             )
             .view(layout, menu_metrics(config)),
-            NodePlace::PanelItem => PanelItem::new(self.icon_view(config))
-                .value(self.value_view(config, input.lookup))
+            NodePlace::PanelItem => PanelItem::new(icon_view(config))
+                .value(value_view(config, input.reading))
                 .view(&self.state, config),
-            NodePlace::Handle(_) => self.value_view(config, input.lookup),
+            NodePlace::Handle(_) => value_view(config, input.reading),
         }
     }
 
@@ -240,6 +219,25 @@ impl PanelNode for WallpaperLookup {
         _clock: Clock,
     ) -> NodeAction<NodeStateMessage> {
         self.state.update(message)
+    }
+}
+
+impl HoverCarded for WallpaperLookup {
+    type CardInput<'input> = PlacedReading<'input, SubscribedSnapshot<Lookup>>;
+
+    fn name(&self) -> NodeName {
+        NodeName::fixed(WALLPAPER_LOOKUP_NAME)
+    }
+
+    fn card<'node>(
+        &'node self,
+        config: &'node Config,
+        _clock: Clock,
+        input: Self::CardInput<'node>,
+    ) -> NodeCard {
+        let lookup = input.reading;
+        let sections = { lookup.sections_described_by(Lookup::hover_card) };
+        NodeCard::described(sections, &self.gestures(config, input))
     }
 }
 

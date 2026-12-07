@@ -31,8 +31,8 @@ use crate::{
     group_indicators::{
         indicator_controls::IndicatorPinning,
         node_tree::{
-            GestureResponse, GroupState, IndicatorState, NodeAction, NodeCard, NodeGesture,
-            NodeGestures, NodePlace, NodeStateMessage, PanelItem, PanelNode,
+            GestureResponse, GroupState, HoverCarded, IndicatorState, NodeAction, NodeCard,
+            NodeGesture, NodeGestures, NodePlace, NodeStateMessage, PanelItem, PanelNode,
         },
     },
     panel_menus::menu_update::ShellRequest,
@@ -62,19 +62,6 @@ impl From<NodeStateMessage> for AppearancePresetMessage {
 }
 
 impl AppearancePresetRow {
-    #[must_use]
-    pub fn name(&self) -> NodeName {
-        NodeName::fixed(self.preset.name())
-    }
-
-    #[must_use]
-    pub fn sections(&self) -> Vec<Section> {
-        vec![Section::new(
-            "Description",
-            SectionWidget::paragraph(self.preset.description()),
-        )]
-    }
-
     fn look(&self, current: ShellAppearance) -> StatusLook {
         match self.preset.applied_to(current).look_comparison(&current) {
             LookComparison::Matching => StatusLook::default(),
@@ -149,6 +136,29 @@ impl PanelNode for AppearancePresetRow {
             AppearancePresetMessage::Pressed => NodeAction::None,
             AppearancePresetMessage::State(message) => self.state.update(message),
         }
+    }
+}
+
+impl HoverCarded for AppearancePresetRow {
+    type CardInput<'input> = AppearancePresetInput;
+
+    fn name(&self) -> NodeName {
+        NodeName::fixed(self.preset.name())
+    }
+
+    fn card<'node>(
+        &'node self,
+        config: &'node Config,
+        _clock: Clock,
+        input: Self::CardInput<'node>,
+    ) -> NodeCard {
+        let sections = {
+            vec![Section::new(
+                "Description",
+                SectionWidget::paragraph(self.preset.description()),
+            )]
+        };
+        NodeCard::described(sections, &self.gestures(config, input))
     }
 }
 
@@ -230,17 +240,21 @@ impl AppearancePresetsGroup {
     }
 
     #[must_use]
-    pub fn card(&self, row: &NodeName, config: &Config, current: ShellAppearance) -> NodeCard {
+    pub fn card(
+        &self,
+        row: &NodeName,
+        config: &Config,
+        current: ShellAppearance,
+        clock: Clock,
+    ) -> NodeCard {
         match self.presets.iter().find(|preset| preset.name() == *row) {
-            Some(preset) => NodeCard::described(
-                preset.sections(),
-                &preset.gestures(
-                    config,
-                    AppearancePresetInput {
-                        current,
-                        place: NodePlace::PanelItem,
-                    },
-                ),
+            Some(preset) => preset.card(
+                config,
+                clock,
+                AppearancePresetInput {
+                    current,
+                    place: NodePlace::PanelItem,
+                },
             ),
             None => NodeCard::default(),
         }

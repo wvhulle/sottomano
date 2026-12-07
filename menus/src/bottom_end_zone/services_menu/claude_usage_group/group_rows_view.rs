@@ -1,12 +1,17 @@
 use corredo::popovers::{MenuItem, MenuRowLayout};
 use iced::Element;
-use sottomano_surfaces::{background_runtime::clock::Clock, indicator_group_identity::NodeName};
+use sottomano_surfaces::{
+    background_runtime::clock::Clock,
+    indicator_group_identity::{IndicatorGroupFamily, NodeName},
+};
 use sottomano_toml_config::Config;
 
 use super::{ClaudeUsageGroup, ClaudeUsageMessage};
 use crate::{
     bottom_end_zone::services_menu::{most_used_model::RankingRowInput, row_shown},
-    group_indicators::node_tree::{IndicatorState, NodeCard, NodePlace, PanelNode, Presence},
+    group_indicators::node_tree::{
+        HoverCarded, IndicatorState, NodeCard, NodePlace, PanelNode, Presence,
+    },
 };
 
 impl ClaudeUsageGroup {
@@ -125,28 +130,38 @@ impl ClaudeUsageGroup {
         .flatten()
         .collect()
     }
+}
 
-    #[must_use]
-    pub fn card(&self, row: &NodeName, config: &Config, clock: Clock) -> NodeCard {
+impl HoverCarded for ClaudeUsageGroup {
+    type CardInput<'input> = &'input NodeName;
+
+    fn name(&self) -> NodeName {
+        NodeName::fixed(IndicatorGroupFamily::ClaudeUsage.title())
+    }
+
+    fn card<'node>(
+        &'node self,
+        config: &'node Config,
+        clock: Clock,
+        row: &'node NodeName,
+    ) -> NodeCard {
         let headline_name = self.usage_windows.name();
         let row = self.state.headline_row(row, &headline_name);
         match row {
-            name if *name == self.usage_windows.name() => NodeCard::described(
-                self.usage_windows.sections(clock),
-                &self.usage_windows.gestures(config, NodePlace::PanelItem),
-            ),
-            name if *name == self.enterprise_spend.name() => NodeCard::described(
-                self.enterprise_spend.sections(),
-                &self.enterprise_spend.gestures(config, NodePlace::PanelItem),
-            ),
-            name if *name == self.ccusage_periods.name() => NodeCard::described(
-                self.ccusage_periods.sections(clock),
-                &self.ccusage_periods.gestures(config, NodePlace::PanelItem),
-            ),
-            name if *name == self.ccusage_block.name() => NodeCard::described(
-                self.ccusage_block.sections(clock),
-                &self.ccusage_block.gestures(config, NodePlace::PanelItem),
-            ),
+            name if *name == self.usage_windows.name() => {
+                self.usage_windows.card(config, clock, NodePlace::PanelItem)
+            }
+            name if *name == self.enterprise_spend.name() => {
+                self.enterprise_spend
+                    .card(config, clock, NodePlace::PanelItem)
+            }
+            name if *name == self.ccusage_periods.name() => {
+                self.ccusage_periods
+                    .card(config, clock, NodePlace::PanelItem)
+            }
+            name if *name == self.ccusage_block.name() => {
+                self.ccusage_block.card(config, clock, NodePlace::PanelItem)
+            }
             name if *name == self.most_used_model.name() => self
                 .model_ranking()
                 .map(|ranking| {

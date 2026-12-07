@@ -21,10 +21,12 @@ use sottomano_system_readings::ai_usage_spend::llama_server_slots::{LlamaServer,
 use sottomano_toml_config::Config;
 use uom::si::{f64::Ratio, ratio::ratio};
 
-use super::LlamaServerInput;
 use crate::group_indicators::{
     gauge::Gauge,
-    node_tree::{IndicatorState, NodeAction, NodePlace, NodeStateMessage, PanelItem, PanelNode},
+    node_tree::{
+        HoverCarded, IndicatorState, NodeAction, NodeCard, NodePlace, NodeStateMessage, PanelItem,
+        PanelNode, PlacedReading,
+    },
 };
 
 fn busy_slots(server: &LlamaServer) -> usize {
@@ -50,73 +52,57 @@ pub struct SlotOccupancyRow {
     pub state: IndicatorState,
 }
 
-impl SlotOccupancyRow {
-    pub fn name(&self) -> NodeName {
-        NodeName::Named(Cow::Owned(self.title.clone()))
-    }
-
-    pub fn sections(&self, server: &LlamaServer) -> Vec<Section> {
-        vec![Section::new(
-            "Occupancy",
-            dictionary_table([
-                LabeledValue::new("Processing", Quantity::count(busy_slots(server))),
-                LabeledValue::new("Slots", Quantity::count(server.slots.len())),
-            ]),
-        )]
-    }
-
-    fn icon_view<'node>(
-        &self,
-        config: &Config,
-        server: &LlamaServer,
-    ) -> Element<'node, NodeStateMessage> {
-        status_glyph(
-            Phosphor::Stack(Weight::Regular).into(),
-            occupancy_look(server),
-            config.theme.font.icon_size_px,
-        )
-    }
-
-    fn value_view<'node>(
-        &self,
-        config: &'node Config,
-        server: &'node LlamaServer,
-    ) -> Element<'node, NodeStateMessage> {
-        match server.slots.len() {
-            0 => Space::new().into(),
-            slot_count => Gauge::new(
-                Ratio::new::<ratio>(busy_slots(server) as f64 / slot_count as f64),
-                occupancy_look(server),
-                config.theme.font.icon_size_px,
-                config.theme.line_widths.fill_gauges,
-            )
-            .into(),
-        }
-    }
-}
+impl SlotOccupancyRow {}
 
 impl PanelNode for SlotOccupancyRow {
     type Message = NodeStateMessage;
-    type Input<'input> = LlamaServerInput<'input>;
+    type Input<'input> = PlacedReading<'input, LlamaServer>;
 
     fn view<'node>(
         &'node self,
         config: &'node Config,
         _clock: Clock,
-        input: LlamaServerInput<'node>,
+        input: PlacedReading<'node, LlamaServer>,
     ) -> Element<'node, NodeStateMessage> {
+        fn value_view<'node>(
+            config: &'node Config,
+            server: &'node LlamaServer,
+        ) -> Element<'node, NodeStateMessage> {
+            match server.slots.len() {
+                0 => Space::new().into(),
+                slot_count => Gauge::new(
+                    Ratio::new::<ratio>(busy_slots(server) as f64 / slot_count as f64),
+                    occupancy_look(server),
+                    config.theme.font.icon_size_px,
+                    config.theme.line_widths.fill_gauges,
+                )
+                .into(),
+            }
+        }
+
+        fn icon_view<'node>(
+            config: &Config,
+            server: &LlamaServer,
+        ) -> Element<'node, NodeStateMessage> {
+            status_glyph(
+                Phosphor::Stack(Weight::Regular).into(),
+                occupancy_look(server),
+                config.theme.font.icon_size_px,
+            )
+        }
+
         match input.place {
             NodePlace::MenuRow(layout) | NodePlace::MenuHeader(layout) => MenuRow::new(
                 MenuRowContent::new(self.title.clone())
-                    .icon(move |_engagement| self.icon_view(config, input.server))
-                    .value(self.value_view(config, input.server))
+                    .icon(move |_engagement| icon_view(config, input.reading))
+                    .value(value_view(config, input.reading))
                     .toggles(self.state.toggles(config)),
             )
             .view(layout, menu_metrics(config)),
-            NodePlace::PanelItem => PanelItem::new(self.icon_view(config, input.server))
-                .value(self.value_view(config, input.server))
+            NodePlace::PanelItem => PanelItem::new(icon_view(config, input.reading))
+                .value(value_view(config, input.reading))
                 .view(&self.state, config),
-            NodePlace::Handle(_) => self.value_view(config, input.server),
+            NodePlace::Handle(_) => value_view(config, input.reading),
         }
     }
 
@@ -127,5 +113,32 @@ impl PanelNode for SlotOccupancyRow {
         _clock: Clock,
     ) -> NodeAction<NodeStateMessage> {
         self.state.update(message)
+    }
+}
+
+impl HoverCarded for SlotOccupancyRow {
+    type CardInput<'input> = PlacedReading<'input, LlamaServer>;
+
+    fn name(&self) -> NodeName {
+        NodeName::Named(Cow::Owned(self.title.clone()))
+    }
+
+    fn card<'node>(
+        &'node self,
+        config: &'node Config,
+        _clock: Clock,
+        input: Self::CardInput<'node>,
+    ) -> NodeCard {
+        let server = input.reading;
+        let sections = {
+            vec![Section::new(
+                "Occupancy",
+                dictionary_table([
+                    LabeledValue::new("Processing", Quantity::count(busy_slots(server))),
+                    LabeledValue::new("Slots", Quantity::count(server.slots.len())),
+                ]),
+            )]
+        };
+        NodeCard::described(sections, &self.gestures(config, input))
     }
 }

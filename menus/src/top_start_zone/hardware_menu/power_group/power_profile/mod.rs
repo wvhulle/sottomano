@@ -7,8 +7,8 @@ use corredo::{
 };
 use iced::{Element, Subscription, widget::Space};
 use sottomano_surfaces::{
-    background_runtime::clock::Clock, hover_cards::hover_card_body::Section,
-    indicator_group_identity::NodeName, shell_theme::menu_row_metrics::menu_metrics,
+    background_runtime::clock::Clock, indicator_group_identity::NodeName,
+    shell_theme::menu_row_metrics::menu_metrics,
 };
 use sottomano_system_readings::{
     SnapshotFetch,
@@ -28,9 +28,9 @@ use self::{
 use crate::group_indicators::{
     indicator_alert::NodeAlert,
     node_tree::{
-        BusLink, GestureResponse, GroupSetting, IndicatorState, Liveness, NodeAction, NodeFeed,
-        NodeGesture, NodeGestures, NodeOpening, NodePlace, NodeStateMessage, NodeValue, PanelItem,
-        PanelNode,
+        BusLink, GestureResponse, GroupSetting, HoverCarded, IndicatorState, Liveness, NodeAction,
+        NodeCard, NodeGesture, NodeGestures, NodeOpening, NodePlace, NodeStateMessage, NodeValue,
+        PanelItem, PanelNode,
     },
     slider_control::{ControlMessage, SliderShownIndicator},
     subscribed_snapshot::SubscribedSnapshot,
@@ -66,34 +66,18 @@ impl From<NodeStateMessage> for PowerProfileMessage {
 }
 
 impl PowerProfile {
-    pub fn name(&self) -> NodeName {
-        NodeName::fixed(POWER_PROFILE_NAME)
-    }
-
-    pub fn sections(&self) -> Vec<Section> {
-        self.profile
-            .hover_card()
-            .into_iter()
-            .chain(self.cpu_tuning.sections_described_by(cpu_tuning_sections))
-            .collect()
-    }
-
     pub fn status_feeds(system_bus: &BusLink<SystemBus>) -> Subscription<PowerProfileMessage> {
         Subscription::batch([
-            NodeFeed::on_bus::<ProfileStatus, _>(
-                system_bus,
-                |bus, ()| bus,
-                |delivery| PowerProfileMessage::Control(ProfileControlMessage::Status(delivery)),
-            )
-            .subscription(),
-            NodeFeed::on_bus::<Conditions, _>(
-                system_bus,
-                |bus, ()| bus,
-                |delivery| {
+            system_bus
+                .snapshot_subscription::<ProfileStatus>(|bus| bus)
+                .map(|delivery| {
+                    PowerProfileMessage::Control(ProfileControlMessage::Status(delivery))
+                }),
+            system_bus
+                .snapshot_subscription::<Conditions>(|bus| bus)
+                .map(|delivery| {
                     PowerProfileMessage::Control(ProfileControlMessage::Conditions(delivery))
-                },
-            )
-            .subscription(),
+                }),
         ])
     }
 
@@ -238,13 +222,34 @@ impl PanelNode for PowerProfile {
             Liveness::Pinned | Liveness::Watched => Self::status_feeds(&self.system_bus),
             Liveness::Open => Subscription::batch([
                 Self::status_feeds(&self.system_bus),
-                NodeFeed::on_bus::<CpuTuning, _>(
-                    &self.system_bus,
-                    |bus, ()| bus,
-                    PowerProfileMessage::CpuTuning,
-                )
-                .subscription(),
+                self.system_bus
+                    .snapshot_subscription::<CpuTuning>(|bus| bus)
+                    .map(PowerProfileMessage::CpuTuning),
             ]),
         }
+    }
+}
+
+impl HoverCarded for PowerProfile {
+    type CardInput<'input> = NodePlace;
+
+    fn name(&self) -> NodeName {
+        NodeName::fixed(POWER_PROFILE_NAME)
+    }
+
+    fn card<'node>(
+        &'node self,
+        config: &'node Config,
+        _clock: Clock,
+        input: Self::CardInput<'node>,
+    ) -> NodeCard {
+        let sections = {
+            self.profile
+                .hover_card()
+                .into_iter()
+                .chain(self.cpu_tuning.sections_described_by(cpu_tuning_sections))
+                .collect()
+        };
+        NodeCard::described(sections, &self.gestures(config, input))
     }
 }

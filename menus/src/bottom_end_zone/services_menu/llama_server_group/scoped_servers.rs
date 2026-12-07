@@ -20,7 +20,7 @@ use sottomano_toml_config::Config;
 use super::llama_server_instance::{LlamaInstanceMessage, LlamaServerInstance};
 use crate::group_indicators::{
     node_tree::{
-        BusLink, GroupSetting, IndicatorState, Liveness, NodeAction, NodeCard, NodeFeed, NodePlace,
+        BusLink, GroupSetting, IndicatorState, Liveness, NodeAction, NodeCard, NodePlace,
         NodeStateMessage, PanelNode, RestoredStates,
     },
     subscribed_snapshot::SubscribedSnapshot,
@@ -101,12 +101,13 @@ impl ScopedLlamaServers {
         row: &NodeName,
         config: &Config,
         model_sections: impl FnOnce() -> Vec<Section>,
+        clock: Clock,
     ) -> Option<NodeCard> {
         let instance = self
             .servers
             .values()
             .find(|instance| instance.row_names().contains(row))?;
-        Some(instance.card(row, config, model_sections()))
+        Some(instance.card(row, config, model_sections(), clock))
     }
 }
 
@@ -210,15 +211,13 @@ impl PanelNode for ScopedLlamaServers {
 
     fn subscription(&self, config: &Config) -> Subscription<ScopedServersMessage> {
         Subscription::batch(
-            [
-                NodeFeed::keyed_on_bus::<ServiceCommands, _, SystemdUnitScope>(
-                    &self.scope_bus,
+            [self
+                .scope_bus
+                .keyed_snapshot_subscription::<ServiceCommands, SystemdUnitScope>(
                     self.scope,
                     |bus, inputs| OnBus { bus, inputs },
-                    |_scope, delivery| ScopedServersMessage::Services(delivery),
                 )
-                .subscription(),
-            ]
+                .map(|(_scope, delivery)| ScopedServersMessage::Services(delivery))]
             .into_iter()
             .chain(self.servers.iter().map(|(unit_name, instance)| {
                 instance

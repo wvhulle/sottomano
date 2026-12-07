@@ -28,11 +28,12 @@ use sottomano_toml_config::{
 };
 use uom::si::f64::ThermodynamicTemperature;
 
-use super::gpu_device_access::{GpuDevice, GpuDeviceAccess, GpuRowInput};
+use super::gpu_device_access::{GpuDevice, GpuDeviceAccess};
 use crate::group_indicators::{
     indicator_alert::NodeAlert,
     node_tree::{
-        IndicatorState, NodeAction, NodePlace, NodeStateMessage, PanelItem, PanelNode, Presence,
+        HoverCarded, IndicatorState, NodeAction, NodeCard, NodePlace, NodeStateMessage, PanelItem,
+        PanelNode, PlacedReading,
     },
 };
 
@@ -99,81 +100,59 @@ pub struct GpuTemperature {
     pub state: IndicatorState,
 }
 
-impl GpuTemperature {
-    pub fn name(&self) -> NodeName {
-        NodeName::fixed(GPU_TEMPERATURE_NAME)
-    }
-
-    pub fn presence(&self, device: &GpuDevice) -> Presence {
-        match device.temperature_label() {
-            Some(_) => Presence::Listed,
-            None => Presence::Unlisted,
-        }
-    }
-
-    pub fn sections(&self, device: &GpuDevice) -> Vec<Section> {
-        let GpuDeviceAccess::Readable { snapshot, .. } = &device.access else {
-            return Vec::new();
-        };
-        match device.temperature_label() {
-            Some(temperature_label) => snapshot.hover_card_with(temperature_label.hover_card()),
-            None => Vec::new(),
-        }
-    }
-
-    fn icon_view<'node>(
-        &self,
-        config: &Config,
-        device: &GpuDevice,
-    ) -> Element<'node, NodeStateMessage> {
-        let look = match device.temperature_label() {
-            Some(temperature_label) => temperature_label.status_look(),
-            None => StatusLook::default(),
-        };
-
-        IconGlyph::from(Phosphor::ThermometerSimple(Weight::Regular))
-            .view(config.theme.font.icon_size_px, look.glyph_color())
-    }
-
-    fn value_view<'node>(
-        &self,
-        config: &'node Config,
-        device: &'node GpuDevice,
-    ) -> Element<'node, NodeStateMessage> {
-        device
-            .snapshot_value()
-            .unlisted_while_missing()
-            .view(config, |_snapshot| match device.temperature_label() {
-                Some(temperature_label) => {
-                    panel_text(&config.theme.font, celsius_text(temperature_label.current)).into()
-                }
-                None => Space::new().into(),
-            })
-    }
-}
+impl GpuTemperature {}
 
 impl PanelNode for GpuTemperature {
     type Message = NodeStateMessage;
-    type Input<'input> = GpuRowInput<'input>;
+    type Input<'input> = PlacedReading<'input, GpuDevice>;
 
     fn view<'node>(
         &'node self,
         config: &'node Config,
         _clock: Clock,
-        input: GpuRowInput<'node>,
+        input: PlacedReading<'node, GpuDevice>,
     ) -> Element<'node, NodeStateMessage> {
+        fn value_view<'node>(
+            config: &'node Config,
+            device: &'node GpuDevice,
+        ) -> Element<'node, NodeStateMessage> {
+            device
+                .snapshot_value()
+                .unlisted_while_missing()
+                .view(config, |_snapshot| match device.temperature_label() {
+                    Some(temperature_label) => {
+                        panel_text(&config.theme.font, celsius_text(temperature_label.current))
+                            .into()
+                    }
+                    None => Space::new().into(),
+                })
+        }
+
+        fn icon_view<'node>(
+            config: &Config,
+            device: &GpuDevice,
+        ) -> Element<'node, NodeStateMessage> {
+            let look = match device.temperature_label() {
+                Some(temperature_label) => temperature_label.status_look(),
+                None => StatusLook::default(),
+            };
+
+            IconGlyph::from(Phosphor::ThermometerSimple(Weight::Regular))
+                .view(config.theme.font.icon_size_px, look.glyph_color())
+        }
+
         match input.place {
             NodePlace::MenuRow(layout) | NodePlace::MenuHeader(layout) => MenuRow::new(
                 MenuRowContent::new(self.name().to_string())
-                    .icon(move |_engagement| self.icon_view(config, input.device))
-                    .value(self.value_view(config, input.device))
+                    .icon(move |_engagement| icon_view(config, input.reading))
+                    .value(value_view(config, input.reading))
                     .toggles(self.state.toggles(config)),
             )
             .view(layout, menu_metrics(config)),
-            NodePlace::PanelItem => PanelItem::new(self.icon_view(config, input.device))
-                .value(self.value_view(config, input.device))
+            NodePlace::PanelItem => PanelItem::new(icon_view(config, input.reading))
+                .value(value_view(config, input.reading))
                 .view(&self.state, config),
-            NodePlace::Handle(_) => self.value_view(config, input.device),
+            NodePlace::Handle(_) => value_view(config, input.reading),
         }
     }
 
@@ -184,5 +163,32 @@ impl PanelNode for GpuTemperature {
         _clock: Clock,
     ) -> NodeAction<NodeStateMessage> {
         self.state.update(message)
+    }
+}
+
+impl HoverCarded for GpuTemperature {
+    type CardInput<'input> = PlacedReading<'input, GpuDevice>;
+
+    fn name(&self) -> NodeName {
+        NodeName::fixed(GPU_TEMPERATURE_NAME)
+    }
+
+    fn card<'node>(
+        &'node self,
+        config: &'node Config,
+        _clock: Clock,
+        input: Self::CardInput<'node>,
+    ) -> NodeCard {
+        let device = input.reading;
+        let sections = 'sections: {
+            let GpuDeviceAccess::Readable { snapshot, .. } = &device.access else {
+                break 'sections Vec::new();
+            };
+            match device.temperature_label() {
+                Some(temperature_label) => snapshot.hover_card_with(temperature_label.hover_card()),
+                None => Vec::new(),
+            }
+        };
+        NodeCard::described(sections, &self.gestures(config, input))
     }
 }

@@ -16,14 +16,14 @@ use sottomano_surfaces::{
 use sottomano_system_commands::network_connectivity::network_manager_activations::toggle_mobile_modem;
 use sottomano_system_readings::network_connectivity::{
     modem_manager_mobile::{ModemFailure, ModemState},
-    network_manager_proxies::{LinkPhase, RadioPower},
+    network_manager_proxies::LinkPhase,
 };
 use sottomano_toml_config::Config;
 
-use super::mobile_modem::{MobileModemReadings, ModemRowInput};
+use super::mobile_modem::MobileModemReadings;
 use crate::group_indicators::node_tree::{
-    GestureResponse, IndicatorState, NodeAction, NodeGesture, NodeGestures, NodePlace,
-    NodeStateMessage, PanelItem, PanelNode, Presence,
+    GestureResponse, HoverCarded, IndicatorState, NodeAction, NodeCard, NodeGesture, NodeGestures,
+    NodePlace, NodeStateMessage, PanelItem, PanelNode, PlacedReading,
 };
 
 pub struct ModemConnection {
@@ -44,74 +44,18 @@ impl From<NodeStateMessage> for ModemConnectionMessage {
 
 impl ModemConnection {
     pub const NAME: &str = "Connection";
-
-    pub fn name(&self) -> NodeName {
-        NodeName::fixed(Self::NAME)
-    }
-
-    pub fn presence(&self, readings: &MobileModemReadings) -> Presence {
-        match readings.modem.radio_power() {
-            RadioPower::On => Presence::Listed,
-            RadioPower::Off => Presence::Unlisted,
-        }
-    }
-
-    pub fn sections(&self, readings: &MobileModemReadings) -> Vec<Section> {
-        let modem = &readings.modem;
-        let connection_state = (modem.state != ModemState::Unreported)
-            .then(|| LabeledValue::new("Connection State", modem.state.label()));
-        let failure_reason = match modem.state {
-            ModemState::Failed { reason } if reason != ModemFailure::Unspecified => {
-                vec![LabeledValue::new("Failure Reason", reason.label())]
-            }
-            _ => Vec::new(),
-        };
-        vec![Section::new(
-            "Status",
-            dictionary_table(connection_state.into_iter().chain(failure_reason)),
-        )]
-    }
-
-    fn icon_view<'node>(
-        &self,
-        config: &Config,
-        readings: &MobileModemReadings,
-    ) -> Element<'node, ModemConnectionMessage> {
-        let link_state = readings.modem.link_state();
-        let glyph = match link_state {
-            LinkPhase::Up => Phosphor::ToggleRight(Weight::Regular),
-            LinkPhase::Switching | LinkPhase::Down => Phosphor::ToggleLeft(Weight::Regular),
-        };
-        status_glyph(
-            glyph.into(),
-            StatusLook::from(link_state),
-            config.theme.font.icon_size_px,
-        )
-    }
-
-    fn value_view<'node>(
-        &self,
-        config: &'node Config,
-        readings: &'node MobileModemReadings,
-        gestures: &NodeGestures<'node, ModemConnectionMessage>,
-    ) -> Element<'node, ModemConnectionMessage> {
-        readings
-            .freshness
-            .value(&readings.modem)
-            .view(config, |_| gestures.power_glyph().view(config))
-    }
 }
 
 impl PanelNode for ModemConnection {
     type Message = ModemConnectionMessage;
-    type Input<'input> = ModemRowInput<'input>;
+    type Input<'input> = PlacedReading<'input, MobileModemReadings>;
 
     fn gestures<'node>(
         &'node self,
         _config: &'node Config,
-        input: ModemRowInput<'node>,
+        input: PlacedReading<'node, MobileModemReadings>,
     ) -> NodeGestures<'node, ModemConnectionMessage> {
-        let readings = input.readings;
+        let readings = input.reading;
         let link_state = readings.modem.link_state();
         NodeGestures {
             gestures: vec![NodeGesture {
@@ -133,22 +77,49 @@ impl PanelNode for ModemConnection {
         &'node self,
         config: &'node Config,
         _clock: Clock,
-        input: ModemRowInput<'node>,
+        input: PlacedReading<'node, MobileModemReadings>,
     ) -> Element<'node, ModemConnectionMessage> {
+        fn value_view<'node>(
+            config: &'node Config,
+            readings: &'node MobileModemReadings,
+            gestures: &NodeGestures<'node, ModemConnectionMessage>,
+        ) -> Element<'node, ModemConnectionMessage> {
+            readings
+                .freshness
+                .value(&readings.modem)
+                .view(config, |_| gestures.power_glyph().view(config))
+        }
+
+        fn icon_view<'node>(
+            config: &Config,
+            readings: &MobileModemReadings,
+        ) -> Element<'node, ModemConnectionMessage> {
+            let link_state = readings.modem.link_state();
+            let glyph = match link_state {
+                LinkPhase::Up => Phosphor::ToggleRight(Weight::Regular),
+                LinkPhase::Switching | LinkPhase::Down => Phosphor::ToggleLeft(Weight::Regular),
+            };
+            status_glyph(
+                glyph.into(),
+                StatusLook::from(link_state),
+                config.theme.font.icon_size_px,
+            )
+        }
+
         let gestures = self.gestures(config, input);
         match input.place {
             NodePlace::MenuRow(layout) | NodePlace::MenuHeader(layout) => gestures
                 .menu_row(MenuRow::new(
                     MenuRowContent::new(self.name().to_string())
-                        .icon(move |_engagement| self.icon_view(config, input.readings))
-                        .value(self.value_view(config, input.readings, &gestures))
+                        .icon(move |_engagement| icon_view(config, input.reading))
+                        .value(value_view(config, input.reading, &gestures))
                         .toggles(self.state.toggles(config)),
                 ))
                 .view(layout, menu_metrics(config)),
             NodePlace::PanelItem => PanelItem::new(
                 row![
-                    self.icon_view(config, input.readings),
-                    self.value_view(config, input.readings, &gestures)
+                    icon_view(config, input.reading),
+                    value_view(config, input.reading, &gestures)
                 ]
                 .spacing(config.theme.spacing.item_gap)
                 .align_y(Alignment::Center)
@@ -156,7 +127,7 @@ impl PanelNode for ModemConnection {
             )
             .pressed_by(gestures)
             .view(&self.state, config),
-            NodePlace::Handle(_) => self.value_view(config, input.readings, &gestures),
+            NodePlace::Handle(_) => value_view(config, input.reading, &gestures),
         }
     }
 
@@ -175,5 +146,38 @@ impl PanelNode for ModemConnection {
             }
             ModemConnectionMessage::State(message) => self.state.update(message),
         }
+    }
+}
+
+impl HoverCarded for ModemConnection {
+    type CardInput<'input> = PlacedReading<'input, MobileModemReadings>;
+
+    fn name(&self) -> NodeName {
+        NodeName::fixed(Self::NAME)
+    }
+
+    fn card<'node>(
+        &'node self,
+        config: &'node Config,
+        _clock: Clock,
+        input: Self::CardInput<'node>,
+    ) -> NodeCard {
+        let readings = input.reading;
+        let sections = {
+            let modem = &readings.modem;
+            let connection_state = (modem.state != ModemState::Unreported)
+                .then(|| LabeledValue::new("Connection State", modem.state.label()));
+            let failure_reason = match modem.state {
+                ModemState::Failed { reason } if reason != ModemFailure::Unspecified => {
+                    vec![LabeledValue::new("Failure Reason", reason.label())]
+                }
+                _ => Vec::new(),
+            };
+            vec![Section::new(
+                "Status",
+                dictionary_table(connection_state.into_iter().chain(failure_reason)),
+            )]
+        };
+        NodeCard::described(sections, &self.gestures(config, input))
     }
 }

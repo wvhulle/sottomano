@@ -25,7 +25,7 @@ use sottomano_toml_config::Config;
 
 use super::{
     gpu_clock_speed::{GpuCoreClock, GpuCoreClockMessage},
-    gpu_device_access::{GpuDevice, GpuDeviceAccess, GpuRowInput},
+    gpu_device_access::{GpuDevice, GpuDeviceAccess},
     gpu_load::GpuLoad,
     gpu_memory_use::{GPU_MEMORY_NAME, GpuMemoryUse, GpuMemoryUseMessage},
     gpu_power::GpuPower,
@@ -33,8 +33,8 @@ use super::{
 };
 use crate::group_indicators::{
     node_tree::{
-        AlertDeclaration, GroupState, IndicatorState, Liveness, NodeAction, NodeCard, NodePlace,
-        NodeStateMessage, PanelItem, PanelNode, PinState, Presence,
+        AlertDeclaration, GroupState, HoverCarded, IndicatorState, Liveness, NodeAction, NodeCard,
+        NodePlace, NodeStateMessage, PanelItem, PanelNode, PinState, PlacedReading, Presence,
     },
     subscribed_snapshot::SubscribedSnapshot,
 };
@@ -118,16 +118,11 @@ impl GpuCard {
         .any(|liveness| *liveness != Liveness::Closed)
     }
 
-    fn row_input(&self, place: NodePlace) -> GpuRowInput<'_> {
-        GpuRowInput {
-            device: &self.device,
+    fn row_input(&self, place: NodePlace) -> PlacedReading<'_, GpuDevice> {
+        PlacedReading {
+            reading: &self.device,
             place,
         }
-    }
-
-    fn icon_view<'node>(&self, config: &Config) -> Element<'node, GpuCardMessage> {
-        IconGlyph::from(Phosphor::CubeTransparent(Weight::Regular))
-            .view(config.theme.font.icon_size_px, text_color)
     }
 
     pub fn rows_view<'node>(
@@ -162,7 +157,7 @@ impl GpuCard {
                         .map(GpuCardMessage::GpuLoad),
                 )
             }),
-            (self.gpu_core_clock.presence(&self.device) == Presence::Listed
+            (self.presence_of_gpu_core_clock() == Presence::Listed
                 && shown(&self.gpu_core_clock.state))
             .then(|| {
                 placed(
@@ -180,7 +175,7 @@ impl GpuCard {
                         .map(GpuCardMessage::GpuMemoryUse),
                 )
             }),
-            (self.gpu_temperature.presence(&self.device) == Presence::Listed
+            (self.presence_of_gpu_temperature() == Presence::Listed
                 && shown(&self.gpu_temperature.state))
             .then(|| {
                 placed(
@@ -190,57 +185,46 @@ impl GpuCard {
                         .map(GpuCardMessage::GpuTemperature),
                 )
             }),
-            (self.gpu_power.presence(&self.device) == Presence::Listed
-                && shown(&self.gpu_power.state))
-            .then(|| {
-                placed(
-                    &self.gpu_power.state,
-                    self.gpu_power
-                        .view(config, clock, self.row_input(place))
-                        .map(GpuCardMessage::GpuPower),
-                )
-            }),
+            (self.presence_of_gpu_power() == Presence::Listed && shown(&self.gpu_power.state))
+                .then(|| {
+                    placed(
+                        &self.gpu_power.state,
+                        self.gpu_power
+                            .view(config, clock, self.row_input(place))
+                            .map(GpuCardMessage::GpuPower),
+                    )
+                }),
         ]
         .into_iter()
         .flatten()
         .collect()
     }
 
-    pub fn card(&self, row: &NodeName, config: &Config) -> NodeCard {
+    pub fn card(&self, row: &NodeName, config: &Config, clock: Clock) -> NodeCard {
         let headline_name = self.gpu_load.name();
         let row = self.state.headline_row(row, &headline_name);
-        let device = &self.device;
+        let _device = &self.device;
         match row {
-            name if *name == self.gpu_load.name() => NodeCard::described(
-                self.gpu_load.sections(device),
-                &self
-                    .gpu_load
-                    .gestures(config, self.row_input(NodePlace::PanelItem)),
-            ),
-            name if *name == self.gpu_core_clock.name() => NodeCard::described(
-                self.gpu_core_clock.sections(device),
-                &self
-                    .gpu_core_clock
-                    .gestures(config, self.row_input(NodePlace::PanelItem)),
-            ),
-            name if *name == self.gpu_memory_use.name() => NodeCard::described(
-                self.gpu_memory_use.sections(device),
-                &self
-                    .gpu_memory_use
-                    .gestures(config, self.row_input(NodePlace::PanelItem)),
-            ),
-            name if *name == self.gpu_temperature.name() => NodeCard::described(
-                self.gpu_temperature.sections(device),
-                &self
-                    .gpu_temperature
-                    .gestures(config, self.row_input(NodePlace::PanelItem)),
-            ),
-            name if *name == self.gpu_power.name() => NodeCard::described(
-                self.gpu_power.sections(device),
-                &self
-                    .gpu_power
-                    .gestures(config, self.row_input(NodePlace::PanelItem)),
-            ),
+            name if *name == self.gpu_load.name() => {
+                self.gpu_load
+                    .card(config, clock, self.row_input(NodePlace::PanelItem))
+            }
+            name if *name == self.gpu_core_clock.name() => {
+                self.gpu_core_clock
+                    .card(config, clock, self.row_input(NodePlace::PanelItem))
+            }
+            name if *name == self.gpu_memory_use.name() => {
+                self.gpu_memory_use
+                    .card(config, clock, self.row_input(NodePlace::PanelItem))
+            }
+            name if *name == self.gpu_temperature.name() => {
+                self.gpu_temperature
+                    .card(config, clock, self.row_input(NodePlace::PanelItem))
+            }
+            name if *name == self.gpu_power.name() => {
+                self.gpu_power
+                    .card(config, clock, self.row_input(NodePlace::PanelItem))
+            }
             _ => NodeCard::default(),
         }
     }
@@ -269,6 +253,30 @@ impl GpuCard {
                 .map(GpuCardMessage::GpuPower),
         ])
     }
+
+    pub(crate) fn presence_of_gpu_core_clock(&self) -> Presence {
+        let device = &self.device;
+        match device.clock_label() {
+            Some(_) => Presence::Listed,
+            None => Presence::Unlisted,
+        }
+    }
+
+    pub(crate) fn presence_of_gpu_temperature(&self) -> Presence {
+        let device = &self.device;
+        match device.temperature_label() {
+            Some(_) => Presence::Listed,
+            None => Presence::Unlisted,
+        }
+    }
+
+    pub(crate) fn presence_of_gpu_power(&self) -> Presence {
+        let device = &self.device;
+        match device.power_label() {
+            Some(_) => Presence::Listed,
+            None => Presence::Unlisted,
+        }
+    }
 }
 
 impl PanelNode for GpuCard {
@@ -281,11 +289,16 @@ impl PanelNode for GpuCard {
         clock: Clock,
         place: NodePlace,
     ) -> Element<'node, GpuCardMessage> {
+        fn icon_view<'node>(config: &Config) -> Element<'node, GpuCardMessage> {
+            IconGlyph::from(Phosphor::CubeTransparent(Weight::Regular))
+                .view(config.theme.font.icon_size_px, text_color)
+        }
+
         match place {
             NodePlace::MenuHeader(layout) | NodePlace::MenuRow(layout) => MenuRow::new(
                 MenuRowContent::new(self.name.to_string())
-                    .icon(move |_engagement| self.icon_view(config))
-                    .value(self.gpu_load.value_view(config, &self.device))
+                    .icon(move |_engagement| icon_view(config))
+                    .value(GpuLoad::value_view(config, &self.device))
                     .toggles(self.state.toggles(config, MenuRowEmphasis::Plain)),
             )
             .view(layout, menu_metrics(config)),
@@ -310,13 +323,12 @@ impl PanelNode for GpuCard {
             )
             .align_y(Alignment::Center)
             .into(),
-            NodePlace::Handle(_) => row![
-                self.icon_view(config),
-                self.gpu_load.value_view(config, &self.device)
-            ]
-            .spacing(config.theme.spacing.item_gap)
-            .align_y(Alignment::Center)
-            .into(),
+            NodePlace::Handle(_) => {
+                row![icon_view(config), GpuLoad::value_view(config, &self.device)]
+                    .spacing(config.theme.spacing.item_gap)
+                    .align_y(Alignment::Center)
+                    .into()
+            }
         }
     }
 

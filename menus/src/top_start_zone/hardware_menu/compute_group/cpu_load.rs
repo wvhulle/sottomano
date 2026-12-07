@@ -3,7 +3,7 @@ use std::num::NonZeroUsize;
 use corredo::popovers::{MenuRow, MenuRowContent};
 use iced::{Element, Subscription};
 use sottomano_surfaces::{
-    background_runtime::clock::Clock,
+    background_runtime::{background_work::snapshot_subscription, clock::Clock},
     glyph_icons::{
         icon_glyph::IconGlyph,
         phosphor::{Phosphor, Weight},
@@ -29,7 +29,7 @@ use sottomano_toml_config::{Config, severity::Severity};
 use uom::si::{f64::Ratio, ratio::percent};
 
 use super::{
-    ComputeReadings, ComputeRowInput,
+    ComputeReadings,
     chiplet_live_state::ChipletLiveState,
     core_grid_sections::{CoreGridSection, PerCoreSample},
 };
@@ -37,8 +37,8 @@ use crate::group_indicators::{
     gauge::Gauge,
     indicator_alert::NodeAlert,
     node_tree::{
-        IndicatorState, Liveness, NodeAction, NodeFeed, NodePlace, NodeStateMessage, NodeValue,
-        PanelItem, PanelNode,
+        HoverCarded, IndicatorState, Liveness, NodeAction, NodeCard, NodePlace, NodeStateMessage,
+        NodeValue, PanelItem, PanelNode, PlacedReading,
     },
     subscribed_snapshot::SubscribedSnapshot,
 };
@@ -163,42 +163,6 @@ impl From<NodeStateMessage> for CpuLoadMessage {
 }
 
 impl CpuLoad {
-    #[must_use]
-    pub fn name(&self) -> NodeName {
-        NodeName::fixed(CpuUsage::NAME)
-    }
-
-    #[must_use]
-    pub fn sections(&self, readings: &ComputeReadings) -> Vec<Section> {
-        let live = readings.live();
-        let usage_sections = self.usage.sections_described_by(|usage| {
-            vec![Section::new(
-                "Usage",
-                dictionary_table([LabeledValue::new("CPU load", Quantity::share(usage.busy))]),
-            )]
-        });
-        let busy_processes = self.busy_processes.section_described_by(|busy_processes| {
-            Section::new(
-                SectionTitle::captioned(
-                    "Processes",
-                    "Share of all CPU threads each process kept busy over the last half second.",
-                ),
-                dictionary_table(busy_processes.processes.iter().map(|process| {
-                    LabeledValue::new(process.name.clone(), Quantity::share(process.busy))
-                        .level(busy_level(process.busy))
-                }))
-                .truncated_to(LISTED_PROCESSES),
-            )
-        });
-        let core_loads = readings
-            .core_loads
-            .section_described_by(|loads| live.core_load_section(loads));
-        usage_sections
-            .into_iter()
-            .chain([busy_processes, core_loads])
-            .collect()
-    }
-
     fn icon_view<'node>(&self, config: &Config) -> Element<'node, CpuLoadMessage> {
         let look = match self.usage.get() {
             Some(usage) => StatusLook {
@@ -229,13 +193,13 @@ impl CpuLoad {
 
 impl PanelNode for CpuLoad {
     type Message = CpuLoadMessage;
-    type Input<'input> = ComputeRowInput<'input>;
+    type Input<'input> = PlacedReading<'input, ComputeReadings>;
 
     fn view<'node>(
         &'node self,
         config: &'node Config,
         _clock: Clock,
-        input: ComputeRowInput<'node>,
+        input: PlacedReading<'node, ComputeReadings>,
     ) -> Element<'node, CpuLoadMessage> {
         match input.place {
             NodePlace::MenuRow(layout) | NodePlace::MenuHeader(layout) => MenuRow::new(
@@ -283,13 +247,60 @@ impl PanelNode for CpuLoad {
         match self.state.liveness() {
             Liveness::Closed => Subscription::none(),
             Liveness::Pinned | Liveness::Watched => {
-                NodeFeed::snapshot_feed::<CpuUsage>((), CpuLoadMessage::Usage).subscription()
+                snapshot_subscription::<CpuUsage>(()).map(CpuLoadMessage::Usage)
             }
             Liveness::Open => Subscription::batch([
-                NodeFeed::snapshot_feed::<CpuUsage>((), CpuLoadMessage::Usage).subscription(),
-                NodeFeed::snapshot_feed::<CpuBusyProcesses>((), CpuLoadMessage::BusyProcesses)
-                    .subscription(),
+                snapshot_subscription::<CpuUsage>(()).map(CpuLoadMessage::Usage),
+                snapshot_subscription::<CpuBusyProcesses>(()).map(CpuLoadMessage::BusyProcesses),
             ]),
         }
+    }
+}
+
+impl HoverCarded for CpuLoad {
+    type CardInput<'input> = PlacedReading<'input, ComputeReadings>;
+
+    fn name(&self) -> NodeName {
+        NodeName::fixed(CpuUsage::NAME)
+    }
+
+    fn card<'node>(
+        &'node self,
+        config: &'node Config,
+        _clock: Clock,
+        input: Self::CardInput<'node>,
+    ) -> NodeCard {
+        let readings = input.reading;
+        let sections = {
+            let live = readings.live();
+            let usage_sections = self.usage.sections_described_by(|usage| {
+                vec![Section::new(
+                    "Usage",
+                    dictionary_table([LabeledValue::new("CPU load", Quantity::share(usage.busy))]),
+                )]
+            });
+            let busy_processes = self.busy_processes.section_described_by(|busy_processes| {
+                Section::new(
+                    SectionTitle::captioned(
+                        "Processes",
+                        "Share of all CPU threads each process kept busy over the last half \
+                         second.",
+                    ),
+                    dictionary_table(busy_processes.processes.iter().map(|process| {
+                        LabeledValue::new(process.name.clone(), Quantity::share(process.busy))
+                            .level(busy_level(process.busy))
+                    }))
+                    .truncated_to(LISTED_PROCESSES),
+                )
+            });
+            let core_loads = readings
+                .core_loads
+                .section_described_by(|loads| live.core_load_section(loads));
+            usage_sections
+                .into_iter()
+                .chain([busy_processes, core_loads])
+                .collect()
+        };
+        NodeCard::described(sections, &self.gestures(config, input))
     }
 }

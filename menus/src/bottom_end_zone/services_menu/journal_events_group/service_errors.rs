@@ -10,7 +10,9 @@ use iced::{
     widget::{Space, row},
 };
 use sottomano_surfaces::{
-    background_runtime::{clock::Clock, terminal_command::TerminalCommand},
+    background_runtime::{
+        background_work::snapshot_subscription, clock::Clock, terminal_command::TerminalCommand,
+    },
     glyph_icons::phosphor::{Phosphor, Weight},
     hover_cards::{
         hover_card_body::{Section, SectionTitle, headed_table},
@@ -44,8 +46,8 @@ use crate::{
         indicator_alert::NodeAlert,
         indicator_drawing::{ReadoutBadge, badged},
         node_tree::{
-            GestureResponse, IndicatorState, Liveness, NodeAction, NodeFeed, NodeGesture,
-            NodeGestures, NodePlace, NodeStateMessage, NodeValue, PanelItem, PanelNode, Presence,
+            GestureResponse, IndicatorState, Liveness, NodeAction, NodeGesture, NodeGestures,
+            NodePlace, NodeStateMessage, NodeValue, PanelItem, PanelNode, Presence,
         },
         subscribed_snapshot::SubscribedSnapshot,
     },
@@ -180,18 +182,6 @@ impl ServiceErrorLog {
         }
     }
 
-    fn icon_view<'node>(
-        &self,
-        config: &Config,
-        look: StatusLook,
-    ) -> Element<'node, ServiceErrorLogMessage> {
-        status_glyph(
-            SERVICE_ERRORS_GLYPH.into(),
-            look,
-            config.theme.font.icon_size_px,
-        )
-    }
-
     fn value_view<'node>(
         &'node self,
         config: &'node Config,
@@ -210,20 +200,31 @@ impl PanelNode for ServiceErrorLog {
         _clock: Clock,
         input: ServiceErrorsInput,
     ) -> Element<'node, ServiceErrorLogMessage> {
+        fn icon_view<'node>(
+            config: &Config,
+            look: StatusLook,
+        ) -> Element<'node, ServiceErrorLogMessage> {
+            status_glyph(
+                SERVICE_ERRORS_GLYPH.into(),
+                look,
+                config.theme.font.icon_size_px,
+            )
+        }
+
         let look = self.status_look(input.now);
         match input.place {
             NodePlace::MenuRow(layout) | NodePlace::MenuHeader(layout) => self
                 .gestures(config, input)
                 .menu_row(MenuRow::new(
                     MenuRowContent::new(self.name().to_string())
-                        .icon(move |_engagement| self.icon_view(config, look))
+                        .icon(move |_engagement| icon_view(config, look))
                         .value(self.value_view(config))
                         .toggles(self.state.toggles(config)),
                 ))
                 .view(layout, menu_metrics(config)),
             NodePlace::PanelItem => PanelItem::new(badged(
                 config,
-                row![self.icon_view(config, look), self.value_view(config)]
+                row![icon_view(config, look), self.value_view(config)]
                     .spacing(config.theme.spacing.item_gap)
                     .align_y(Alignment::Center)
                     .into(),
@@ -291,11 +292,8 @@ impl PanelNode for ServiceErrorLog {
         match self.state.liveness() {
             Liveness::Closed => Subscription::none(),
             Liveness::Open | Liveness::Pinned | Liveness::Watched => {
-                NodeFeed::snapshot_feed::<Vec<ServiceErrorEntry>>(
-                    (),
-                    ServiceErrorLogMessage::Entries,
-                )
-                .subscription()
+                snapshot_subscription::<Vec<ServiceErrorEntry>>(())
+                    .map(ServiceErrorLogMessage::Entries)
             }
         }
     }

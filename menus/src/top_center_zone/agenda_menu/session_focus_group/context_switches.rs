@@ -23,10 +23,13 @@ use sottomano_toml_config::{
     severity::{Crossing, SeverityLimits},
 };
 
-use super::{SessionFocusReadings, SessionFocusRowInput};
+use super::SessionFocusReadings;
 use crate::group_indicators::{
     indicator_alert::NodeAlert,
-    node_tree::{IndicatorState, NodeAction, NodePlace, NodeStateMessage, PanelItem, PanelNode},
+    node_tree::{
+        HoverCarded, IndicatorState, NodeAction, NodeCard, NodePlace, NodeStateMessage, PanelItem,
+        PanelNode, PlacedReading,
+    },
 };
 
 pub(super) const CONTEXT_SWITCHES_NAME: &str = "Context switches";
@@ -119,23 +122,6 @@ pub struct ContextSwitches {
 }
 
 impl ContextSwitches {
-    pub fn name(&self) -> NodeName {
-        NodeName::fixed(CONTEXT_SWITCHES_NAME)
-    }
-
-    pub fn sections(
-        &self,
-        readings: &SessionFocusReadings,
-        config: &Config,
-        clock: Clock,
-    ) -> Vec<Section> {
-        readings
-            .context_switch_rate(config)
-            .sections(clock.utc())
-            .into_iter()
-            .collect()
-    }
-
     pub fn alert(
         &self,
         readings: &SessionFocusReadings,
@@ -150,64 +136,62 @@ impl ContextSwitches {
             |rate| format!("{rate} switches per hour"),
         )
     }
-
-    fn icon_view<'node>(
-        &self,
-        config: &Config,
-        readings: &SessionFocusReadings,
-        clock: Clock,
-    ) -> Element<'node, NodeStateMessage> {
-        let rate = readings.context_switch_rate(config);
-        status_glyph(
-            Phosphor::Shuffle(Weight::Regular).into(),
-            StatusLook {
-                severity: Crossing::Above
-                    .severity(&rate.per_hour(clock.utc()), &rate.switch_limits()),
-                ..StatusLook::default()
-            },
-            config.theme.font.icon_size_px,
-        )
-    }
-
-    fn value_view<'node>(
-        &self,
-        config: &Config,
-        readings: &SessionFocusReadings,
-        clock: Clock,
-    ) -> Element<'node, NodeStateMessage> {
-        panel_text(
-            &config.theme.font,
-            format!(
-                "{}/h",
-                readings.context_switch_rate(config).per_hour(clock.utc())
-            ),
-        )
-        .into()
-    }
 }
 
 impl PanelNode for ContextSwitches {
     type Message = NodeStateMessage;
-    type Input<'input> = SessionFocusRowInput<'input>;
+    type Input<'input> = PlacedReading<'input, SessionFocusReadings>;
 
     fn view<'node>(
         &'node self,
         config: &'node Config,
         clock: Clock,
-        input: SessionFocusRowInput<'node>,
+        input: PlacedReading<'node, SessionFocusReadings>,
     ) -> Element<'node, NodeStateMessage> {
+        fn value_view<'node>(
+            config: &Config,
+            readings: &SessionFocusReadings,
+            clock: Clock,
+        ) -> Element<'node, NodeStateMessage> {
+            panel_text(
+                &config.theme.font,
+                format!(
+                    "{}/h",
+                    readings.context_switch_rate(config).per_hour(clock.utc())
+                ),
+            )
+            .into()
+        }
+
+        fn icon_view<'node>(
+            config: &Config,
+            readings: &SessionFocusReadings,
+            clock: Clock,
+        ) -> Element<'node, NodeStateMessage> {
+            let rate = readings.context_switch_rate(config);
+            status_glyph(
+                Phosphor::Shuffle(Weight::Regular).into(),
+                StatusLook {
+                    severity: Crossing::Above
+                        .severity(&rate.per_hour(clock.utc()), &rate.switch_limits()),
+                    ..StatusLook::default()
+                },
+                config.theme.font.icon_size_px,
+            )
+        }
+
         match input.place {
             NodePlace::MenuRow(layout) | NodePlace::MenuHeader(layout) => MenuRow::new(
                 MenuRowContent::new(self.name().to_string())
-                    .icon(move |_engagement| self.icon_view(config, input.readings, clock))
-                    .value(self.value_view(config, input.readings, clock))
+                    .icon(move |_engagement| icon_view(config, input.reading, clock))
+                    .value(value_view(config, input.reading, clock))
                     .toggles(self.state.toggles(config)),
             )
             .view(layout, menu_metrics(config)),
-            NodePlace::PanelItem => PanelItem::new(self.icon_view(config, input.readings, clock))
-                .value(self.value_view(config, input.readings, clock))
+            NodePlace::PanelItem => PanelItem::new(icon_view(config, input.reading, clock))
+                .value(value_view(config, input.reading, clock))
                 .view(&self.state, config),
-            NodePlace::Handle(_) => self.value_view(config, input.readings, clock),
+            NodePlace::Handle(_) => value_view(config, input.reading, clock),
         }
     }
 
@@ -218,5 +202,30 @@ impl PanelNode for ContextSwitches {
         _clock: Clock,
     ) -> NodeAction<NodeStateMessage> {
         self.state.update(message)
+    }
+}
+
+impl HoverCarded for ContextSwitches {
+    type CardInput<'input> = PlacedReading<'input, SessionFocusReadings>;
+
+    fn name(&self) -> NodeName {
+        NodeName::fixed(CONTEXT_SWITCHES_NAME)
+    }
+
+    fn card<'node>(
+        &'node self,
+        config: &'node Config,
+        clock: Clock,
+        input: Self::CardInput<'node>,
+    ) -> NodeCard {
+        let readings = input.reading;
+        let sections = {
+            readings
+                .context_switch_rate(config)
+                .sections(clock.utc())
+                .into_iter()
+                .collect()
+        };
+        NodeCard::described(sections, &self.gestures(config, input))
     }
 }

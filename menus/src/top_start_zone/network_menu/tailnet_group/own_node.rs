@@ -23,10 +23,10 @@ use sottomano_system_readings::network_connectivity::tailscale_status::{
 };
 use sottomano_toml_config::Config;
 
-use super::{TailnetReadings, TailnetRowInput, running_presence};
+use super::{TailnetReadings, running_presence};
 use crate::group_indicators::node_tree::{
-    IndicatorState, NodeAction, NodePlace, NodeStateMessage, NodeValue, PanelItem, PanelNode,
-    Presence,
+    HoverCarded, IndicatorState, NodeAction, NodeCard, NodePlace, NodeStateMessage, NodeValue,
+    PanelItem, PanelNode, PlacedReading, Presence,
 };
 
 const NO_TAGS_TEXT: &str = "none";
@@ -121,74 +121,50 @@ pub struct OwnNode {
 impl OwnNode {
     pub const NAME: &str = "This machine";
 
-    pub fn name(&self) -> NodeName {
-        NodeName::fixed(Self::NAME)
-    }
-
     pub fn presence(&self, readings: &TailnetReadings) -> Presence {
         running_presence(&readings.tailscale)
-    }
-
-    pub fn sections(&self, readings: &TailnetReadings) -> Vec<Section> {
-        let Some(Tailscale::Running(tailnet)) = readings.tailscale.get() else {
-            return Vec::new();
-        };
-        readings.tailscale.hover_card_with(vec![
-            Section::new(
-                "Identity",
-                dictionary_table([
-                    LabeledValue::new("Machine", tailnet.own_node.name.as_str()),
-                    LabeledValue::new("Tags", own_tags_text(tailnet)),
-                ]),
-            ),
-            Section::new(
-                "Capabilities",
-                dictionary_table(capability_rows(&tailnet.own_capabilities)),
-            ),
-        ])
-    }
-
-    fn icon_view<'node>(&self, config: &Config) -> Element<'node, NodeStateMessage> {
-        IconGlyph::from(Phosphor::IdentificationBadge(Weight::Regular))
-            .view(config.theme.font.icon_size_px, text_color)
-    }
-
-    fn value_view<'node>(
-        &self,
-        config: &'node Config,
-        readings: &'node TailnetReadings,
-    ) -> Element<'node, NodeStateMessage> {
-        NodeValue::from(&readings.tailscale).view(config, |tailscale| match tailscale {
-            Tailscale::Running(tailnet) => {
-                panel_text(&config.theme.font, own_tags_text(tailnet)).into()
-            }
-            Tailscale::Stopped | Tailscale::Starting => Space::new().into(),
-        })
     }
 }
 
 impl PanelNode for OwnNode {
     type Message = NodeStateMessage;
-    type Input<'input> = TailnetRowInput<'input>;
+    type Input<'input> = PlacedReading<'input, TailnetReadings>;
 
     fn view<'node>(
         &'node self,
         config: &'node Config,
         _clock: Clock,
-        input: TailnetRowInput<'node>,
+        input: PlacedReading<'node, TailnetReadings>,
     ) -> Element<'node, NodeStateMessage> {
+        fn value_view<'node>(
+            config: &'node Config,
+            readings: &'node TailnetReadings,
+        ) -> Element<'node, NodeStateMessage> {
+            NodeValue::from(&readings.tailscale).view(config, |tailscale| match tailscale {
+                Tailscale::Running(tailnet) => {
+                    panel_text(&config.theme.font, own_tags_text(tailnet)).into()
+                }
+                Tailscale::Stopped | Tailscale::Starting => Space::new().into(),
+            })
+        }
+
+        fn icon_view<'node>(config: &Config) -> Element<'node, NodeStateMessage> {
+            IconGlyph::from(Phosphor::IdentificationBadge(Weight::Regular))
+                .view(config.theme.font.icon_size_px, text_color)
+        }
+
         match input.place {
             NodePlace::MenuRow(layout) | NodePlace::MenuHeader(layout) => MenuRow::new(
                 MenuRowContent::new(self.name().to_string())
-                    .icon(move |_engagement| self.icon_view(config))
-                    .value(self.value_view(config, input.readings))
+                    .icon(move |_engagement| icon_view(config))
+                    .value(value_view(config, input.reading))
                     .toggles(self.state.toggles(config)),
             )
             .view(layout, menu_metrics(config)),
-            NodePlace::PanelItem => PanelItem::new(self.icon_view(config))
-                .value(self.value_view(config, input.readings))
+            NodePlace::PanelItem => PanelItem::new(icon_view(config))
+                .value(value_view(config, input.reading))
                 .view(&self.state, config),
-            NodePlace::Handle(_) => self.value_view(config, input.readings),
+            NodePlace::Handle(_) => value_view(config, input.reading),
         }
     }
 
@@ -199,5 +175,41 @@ impl PanelNode for OwnNode {
         _clock: Clock,
     ) -> NodeAction<NodeStateMessage> {
         self.state.update(message)
+    }
+}
+
+impl HoverCarded for OwnNode {
+    type CardInput<'input> = PlacedReading<'input, TailnetReadings>;
+
+    fn name(&self) -> NodeName {
+        NodeName::fixed(Self::NAME)
+    }
+
+    fn card<'node>(
+        &'node self,
+        config: &'node Config,
+        _clock: Clock,
+        input: Self::CardInput<'node>,
+    ) -> NodeCard {
+        let readings = input.reading;
+        let sections = 'sections: {
+            let Some(Tailscale::Running(tailnet)) = readings.tailscale.get() else {
+                break 'sections Vec::new();
+            };
+            readings.tailscale.hover_card_with(vec![
+                Section::new(
+                    "Identity",
+                    dictionary_table([
+                        LabeledValue::new("Machine", tailnet.own_node.name.as_str()),
+                        LabeledValue::new("Tags", own_tags_text(tailnet)),
+                    ]),
+                ),
+                Section::new(
+                    "Capabilities",
+                    dictionary_table(capability_rows(&tailnet.own_capabilities)),
+                ),
+            ])
+        };
+        NodeCard::described(sections, &self.gestures(config, input))
     }
 }

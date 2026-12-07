@@ -1,7 +1,9 @@
 use std::collections::BTreeMap;
 
 use iced::Subscription;
-use sottomano_surfaces::background_runtime::clock::Clock;
+use sottomano_surfaces::background_runtime::{
+    background_work::snapshot_subscription, clock::Clock,
+};
 use sottomano_system_readings::{
     SnapshotFetch, SnapshotSource,
     ci_runner_tasks::{
@@ -17,7 +19,7 @@ use sottomano_system_readings::{
 use super::{
     CiRunnerKind, ci_task::WatchedCiRunner, discovered_systemd_services::DiscoveredSystemdServices,
 };
-use crate::group_indicators::{node_tree::NodeFeed, subscribed_snapshot::SubscribedSnapshot};
+use crate::group_indicators::subscribed_snapshot::SubscribedSnapshot;
 
 pub trait CiRunnerSnapshot: SnapshotSource<Error = JournalFollowError> {
     const KIND: CiRunnerKind;
@@ -80,12 +82,9 @@ impl<S: CiRunnerSnapshot> CiRunnerWatches<S> {
         delivered: fn(String, SnapshotFetch<S>) -> Message,
     ) -> Subscription<Message> {
         Subscription::batch(self.discovered_runners.iter().map(|discovered| {
-            NodeFeed::keyed::<S, String>(
-                discovered.watch.clone(),
-                discovered.label.clone(),
-                delivered,
-            )
-            .subscription()
+            snapshot_subscription::<S>(discovered.watch.clone())
+                .with((discovered.label.clone(), delivered))
+                .map(|((label, delivered), fetch)| delivered(label, fetch))
         }))
     }
 

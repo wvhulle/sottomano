@@ -4,7 +4,7 @@ use corredo::{
 };
 use iced::{Element, Subscription, widget::Space};
 use sottomano_surfaces::{
-    background_runtime::clock::Clock,
+    background_runtime::{background_work::snapshot_subscription, clock::Clock},
     glyph_icons::{
         icon_glyph::IconGlyph,
         phosphor::{Phosphor, Weight},
@@ -31,8 +31,8 @@ use sottomano_toml_config::Config;
 
 use crate::group_indicators::{
     node_tree::{
-        IndicatorState, Liveness, NodeAction, NodeFeed, NodePlace, NodeStateMessage, PanelItem,
-        PanelNode,
+        HoverCarded, IndicatorState, Liveness, NodeAction, NodeCard, NodePlace, NodeStateMessage,
+        PanelItem, PanelNode,
     },
     subscribed_snapshot::SubscribedSnapshot,
 };
@@ -117,24 +117,7 @@ impl From<NodeStateMessage> for ProtonDbMessage {
     }
 }
 
-impl ProtonDbRow {
-    #[must_use]
-    pub fn name(&self) -> NodeName {
-        NodeName::fixed(PROTONDB_NAME)
-    }
-
-    #[must_use]
-    pub fn sections(&self) -> Vec<Section> {
-        let app_id = self.app_id;
-        self.compatibility
-            .sections_described_by(|compatibility| compatibility_sections(app_id, compatibility))
-    }
-
-    pub fn icon_view<'node>(&self, config: &Config) -> Element<'node, ProtonDbMessage> {
-        IconGlyph::from(Phosphor::LinuxLogo(Weight::Regular))
-            .view(config.theme.font.icon_size_px, text_color)
-    }
-}
+impl ProtonDbRow {}
 
 impl PanelNode for ProtonDbRow {
     type Message = ProtonDbMessage;
@@ -146,16 +129,19 @@ impl PanelNode for ProtonDbRow {
         _clock: Clock,
         place: NodePlace,
     ) -> Element<'node, ProtonDbMessage> {
+        fn icon_view<'node>(config: &Config) -> Element<'node, ProtonDbMessage> {
+            IconGlyph::from(Phosphor::LinuxLogo(Weight::Regular))
+                .view(config.theme.font.icon_size_px, text_color)
+        }
+
         match place {
             NodePlace::MenuRow(layout) | NodePlace::MenuHeader(layout) => MenuRow::new(
                 MenuRowContent::new(self.name().to_string())
-                    .icon(move |_engagement| self.icon_view(config))
+                    .icon(move |_engagement| icon_view(config))
                     .toggles(self.state.toggles(config)),
             )
             .view(layout, menu_metrics(config)),
-            NodePlace::PanelItem => {
-                PanelItem::new(self.icon_view(config)).view(&self.state, config)
-            }
+            NodePlace::PanelItem => PanelItem::new(icon_view(config)).view(&self.state, config),
             NodePlace::Handle(_) => Space::new().into(),
         }
     }
@@ -177,12 +163,32 @@ impl PanelNode for ProtonDbRow {
 
     fn subscription(&self, _config: &Config) -> Subscription<ProtonDbMessage> {
         match self.state.liveness() {
-            Liveness::Open => NodeFeed::snapshot_feed::<ProtonDbCompatibility>(
-                self.app_id,
-                ProtonDbMessage::Compatibility,
-            )
-            .subscription(),
+            Liveness::Open => snapshot_subscription::<ProtonDbCompatibility>(self.app_id)
+                .map(ProtonDbMessage::Compatibility),
             Liveness::Pinned | Liveness::Watched | Liveness::Closed => Subscription::none(),
         }
+    }
+}
+
+impl HoverCarded for ProtonDbRow {
+    type CardInput<'input> = NodePlace;
+
+    fn name(&self) -> NodeName {
+        NodeName::fixed(PROTONDB_NAME)
+    }
+
+    fn card<'node>(
+        &'node self,
+        config: &'node Config,
+        _clock: Clock,
+        input: Self::CardInput<'node>,
+    ) -> NodeCard {
+        let sections = {
+            let app_id = self.app_id;
+            self.compatibility.sections_described_by(|compatibility| {
+                compatibility_sections(app_id, compatibility)
+            })
+        };
+        NodeCard::described(sections, &self.gestures(config, input))
     }
 }

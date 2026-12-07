@@ -1,6 +1,6 @@
 use sottomano_system_readings::system_protocol_clients::dbus_desktop_buses::DesktopBuses;
 
-use crate::group_indicators::node_tree::BusLink;
+use crate::group_indicators::node_tree::{BusLink, HoverCarded, PlacedReading};
 mod ci_runner_watches;
 mod ci_task;
 pub mod discovered_systemd_services;
@@ -37,7 +37,7 @@ use sottomano_system_readings::{
 use sottomano_toml_config::Config;
 
 use self::{
-    ci_task::{CiTaskInput, CiTaskMessage, CiTaskRow, WatchedCiRunner, task_indicator_name},
+    ci_task::{CiTaskMessage, CiTaskRow, WatchedCiRunner, task_indicator_name},
     discovered_systemd_services::{DiscoveredSystemdServices, ScopedServiceCommands},
     runner_failure::{CiRunnerFailureRow, CiRunnerInput},
 };
@@ -98,18 +98,6 @@ impl CiRunsGroup {
             .chain(self.forgejo_watches.delivered_runners())
     }
 
-    #[must_use]
-    pub fn name(&self) -> NodeName {
-        let total_runs: usize = self
-            .watched_runners()
-            .map(|watched| watched.runner.tasks.len())
-            .sum();
-        NodeName::Named(Cow::Owned(match total_runs {
-            1 => "1 CI run".to_owned(),
-            _ => format!("{total_runs} CI runs"),
-        }))
-    }
-
     fn reconcile_rows(&mut self) {
         let mut previous_tasks = take(&mut self.task_rows);
         let mut previous_failures = take(&mut self.failure_rows);
@@ -153,11 +141,6 @@ impl CiRunsGroup {
         });
         self.task_rows = task_rows;
         self.failure_rows = failure_rows;
-    }
-
-    fn icon_view<'node>(&self, config: &Config) -> Element<'node, CiRunsMessage> {
-        IconGlyph::from(Phosphor::FlowArrow(Weight::Regular))
-            .view(config.theme.font.icon_size_px, text_color)
     }
 
     pub fn rows_view<'node>(
@@ -209,43 +192,20 @@ impl CiRunsGroup {
                     Some(placed(
                         &task_row.state,
                         task_row
-                            .view(config, clock, CiTaskInput { task, place })
+                            .view(
+                                config,
+                                clock,
+                                PlacedReading {
+                                    reading: task,
+                                    place,
+                                },
+                            )
                             .map(move |message| CiRunsMessage::Task(run_label.clone(), message)),
                     ))
                 });
                 failure.into_iter().chain(tasks)
             })
             .collect()
-    }
-
-    #[must_use]
-    pub fn card(&self, row: &NodeName, config: &Config) -> NodeCard {
-        let place = NodePlace::PanelItem;
-        let failure_card = self.watched_runners().find_map(|watched| {
-            let failure_row = self
-                .failure_rows
-                .get(watched.runner_label)
-                .filter(|failure_row| failure_row.name() == *row)?;
-            Some(NodeCard::described(
-                failure_row.sections(watched),
-                &failure_row.gestures(config, CiRunnerInput { watched, place }),
-            ))
-        });
-        let task_card = || {
-            self.watched_runners()
-                .flat_map(|watched| watched.runner.tasks.iter())
-                .find_map(|task| {
-                    let task_row = self
-                        .task_rows
-                        .get(&task.run_label)
-                        .filter(|task_row| task_row.name() == *row)?;
-                    Some(NodeCard::described(
-                        task_row.sections(task),
-                        &task_row.gestures(config, CiTaskInput { task, place }),
-                    ))
-                })
-        };
-        failure_card.or_else(task_card).unwrap_or_default()
     }
 
     fn to_rows(
@@ -283,10 +243,15 @@ impl PanelNode for CiRunsGroup {
         clock: Clock,
         place: NodePlace,
     ) -> Element<'node, CiRunsMessage> {
+        fn icon_view<'node>(config: &Config) -> Element<'node, CiRunsMessage> {
+            IconGlyph::from(Phosphor::FlowArrow(Weight::Regular))
+                .view(config.theme.font.icon_size_px, text_color)
+        }
+
         match place {
             NodePlace::MenuHeader(layout) | NodePlace::MenuRow(layout) => MenuRow::new(
                 MenuRowContent::new(self.name().to_string())
-                    .icon(move |_engagement| self.icon_view(config))
+                    .icon(move |_engagement| icon_view(config))
                     .value(Row::new())
                     .toggles(self.state.toggles(config, MenuRowEmphasis::Plain)),
             )
@@ -311,9 +276,7 @@ impl PanelNode for CiRunsGroup {
             )
             .align_y(Alignment::Center)
             .into(),
-            NodePlace::Handle(_) => row![self.icon_view(config)]
-                .align_y(Alignment::Center)
-                .into(),
+            NodePlace::Handle(_) => row![icon_view(config)].align_y(Alignment::Center).into(),
         }
     }
 
@@ -400,5 +363,55 @@ impl PanelNode for CiRunsGroup {
             self.forgejo_watches
                 .subscription(CiRunsMessage::ForgejoRunner),
         ])
+    }
+}
+
+impl HoverCarded for CiRunsGroup {
+    type CardInput<'input> = &'input NodeName;
+
+    fn name(&self) -> NodeName {
+        let total_runs: usize = self
+            .watched_runners()
+            .map(|watched| watched.runner.tasks.len())
+            .sum();
+        NodeName::Named(Cow::Owned(match total_runs {
+            1 => "1 CI run".to_owned(),
+            _ => format!("{total_runs} CI runs"),
+        }))
+    }
+
+    fn card<'node>(
+        &'node self,
+        config: &'node Config,
+        clock: Clock,
+        row: &'node NodeName,
+    ) -> NodeCard {
+        let place = NodePlace::PanelItem;
+        let failure_card = self.watched_runners().find_map(|watched| {
+            let failure_row = self
+                .failure_rows
+                .get(watched.runner_label)
+                .filter(|failure_row| failure_row.name() == *row)?;
+            Some(failure_row.card(config, clock, CiRunnerInput { watched, place }))
+        });
+        let task_card = || {
+            self.watched_runners()
+                .flat_map(|watched| watched.runner.tasks.iter())
+                .find_map(|task| {
+                    let task_row = self
+                        .task_rows
+                        .get(&task.run_label)
+                        .filter(|task_row| task_row.name() == *row)?;
+                    Some(task_row.card(
+                        config,
+                        clock,
+                        PlacedReading {
+                            reading: task,
+                            place,
+                        },
+                    ))
+                })
+        };
+        failure_card.or_else(task_card).unwrap_or_default()
     }
 }

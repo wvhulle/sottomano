@@ -25,7 +25,7 @@ use super::{
     weather_group::WeatherMessage,
 };
 use crate::group_indicators::node_tree::{
-    CascadeGroup, NodeAction, NodeCard, NodePlace, NodeStateMessage, PanelNode,
+    CascadeGroup, HoverCarded, NodeAction, NodeCard, NodePlace, NodeStateMessage, PanelNode,
 };
 
 #[derive(Clone, Copy)]
@@ -73,11 +73,13 @@ impl AgendaMenu {
     ) -> NodeCard {
         let row = NodeName::Named(key.name.clone());
         match key.group.family {
-            IndicatorGroupFamily::Clock => self.clock_group.card(&row, config),
-            IndicatorGroupFamily::Caldav => self.caldav_group.card(&row, config, clock),
-            IndicatorGroupFamily::Weather => self.weather_group.card(&row, config, clock),
-            IndicatorGroupFamily::Location => self.location_group.card(&row, config),
-            IndicatorGroupFamily::QuietSchedule => self.quiet_schedule_group.card(&row, config),
+            IndicatorGroupFamily::Clock => self.clock_group.card(config, clock, &row),
+            IndicatorGroupFamily::Caldav => self.caldav_group.card(config, clock, &row),
+            IndicatorGroupFamily::Weather => self.weather_group.card(config, clock, &row),
+            IndicatorGroupFamily::Location => self.location_group.card(config, clock, &row),
+            IndicatorGroupFamily::QuietSchedule => {
+                self.quiet_schedule_group.card(config, clock, &row)
+            }
             IndicatorGroupFamily::Notification => self.notification_group.card(
                 &row,
                 config,
@@ -87,7 +89,7 @@ impl AgendaMenu {
                 &self.quiet_schedule_group,
             ),
             IndicatorGroupFamily::SessionFocus => {
-                self.session_focus_group.card(&row, config, clock)
+                self.session_focus_group.card(config, clock, &row)
             }
             _ => NodeCard::default(),
         }

@@ -1,12 +1,17 @@
 use corredo::popovers::{MenuItem, MenuRowLayout};
 use iced::Element;
-use sottomano_surfaces::{background_runtime::clock::Clock, indicator_group_identity::NodeName};
+use sottomano_surfaces::{
+    background_runtime::clock::Clock,
+    indicator_group_identity::{IndicatorGroupFamily, NodeName},
+};
 use sottomano_toml_config::Config;
 
-use super::{OpenRouterCreditGroup, OpenRouterCreditMessage, OpenRouterSpendInput};
+use super::{OpenRouterCreditGroup, OpenRouterCreditMessage};
 use crate::{
     bottom_end_zone::services_menu::{most_used_model::RankingRowInput, row_shown},
-    group_indicators::node_tree::{IndicatorState, NodeCard, NodePlace, PanelNode, Presence},
+    group_indicators::node_tree::{
+        HoverCarded, IndicatorState, NodeCard, NodePlace, PanelNode, PlacedReading, Presence,
+    },
 };
 
 impl OpenRouterCreditGroup {
@@ -106,30 +111,38 @@ impl OpenRouterCreditGroup {
         .chain(ranking_rows.flatten())
         .collect()
     }
+}
 
-    #[must_use]
-    pub fn card(&self, row: &NodeName, config: &Config, clock: Clock) -> NodeCard {
+impl HoverCarded for OpenRouterCreditGroup {
+    type CardInput<'input> = &'input NodeName;
+
+    fn name(&self) -> NodeName {
+        NodeName::fixed(IndicatorGroupFamily::OpenRouterCredit.title())
+    }
+
+    fn card<'node>(
+        &'node self,
+        config: &'node Config,
+        clock: Clock,
+        row: &'node NodeName,
+    ) -> NodeCard {
         let headline_name = self.credit_spend.name();
         let row = self.state.headline_row(row, &headline_name);
         match row {
-            name if *name == self.credit_spend.name() => NodeCard::described(
-                self.credit_spend.sections(&self.spend, clock),
-                &self.credit_spend.gestures(
-                    config,
-                    OpenRouterSpendInput {
-                        spend: &self.spend,
-                        place: NodePlace::PanelItem,
-                    },
-                ),
+            name if *name == self.credit_spend.name() => self.credit_spend.card(
+                config,
+                clock,
+                PlacedReading {
+                    reading: &self.spend,
+                    place: NodePlace::PanelItem,
+                },
             ),
-            name if *name == self.strict_budget.name() => NodeCard::described(
-                self.strict_budget.sections(),
-                &self.strict_budget.gestures(config, NodePlace::PanelItem),
-            ),
-            name if *name == self.best_models.name() => NodeCard::described(
-                self.best_models.sections(),
-                &self.best_models.gestures(config, NodePlace::PanelItem),
-            ),
+            name if *name == self.strict_budget.name() => {
+                self.strict_budget.card(config, clock, NodePlace::PanelItem)
+            }
+            name if *name == self.best_models.name() => {
+                self.best_models.card(config, clock, NodePlace::PanelItem)
+            }
             name if *name == self.most_used_model.name() => self
                 .model_ranking()
                 .map(|ranking| {

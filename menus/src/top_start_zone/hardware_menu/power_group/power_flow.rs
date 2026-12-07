@@ -2,7 +2,7 @@ use chrono::Locale;
 use corredo::popovers::{MenuRow, MenuRowContent};
 use iced::{Element, Subscription, widget::Space};
 use sottomano_surfaces::{
-    background_runtime::clock::Clock,
+    background_runtime::{background_work::snapshot_subscription, clock::Clock},
     glyph_icons::{
         icon_glyph::IconGlyph,
         phosphor::{Phosphor, Weight},
@@ -31,8 +31,8 @@ use super::{
 use crate::group_indicators::{
     indicator_alert::NodeAlert,
     node_tree::{
-        IndicatorState, Liveness, NodeAction, NodeFeed, NodePlace, NodeStateMessage, NodeValue,
-        PanelItem, PanelNode, Presence,
+        HoverCarded, IndicatorState, Liveness, NodeAction, NodeCard, NodePlace, NodeStateMessage,
+        NodeValue, PanelItem, PanelNode,
     },
     subscribed_snapshot::SubscribedSnapshot,
 };
@@ -175,75 +175,8 @@ impl From<NodeStateMessage> for PowerFlowMessage {
 }
 
 impl PowerFlow {
-    pub fn name(&self) -> NodeName {
-        NodeName::fixed(POWER_FLOW_INDICATOR_NAME)
-    }
-
-    pub fn presence(&self, readings: &PowerReadings) -> Presence {
-        match readings.battery.get() {
-            Some(_) => Presence::Listed,
-            None => Presence::Unlisted,
-        }
-    }
-
     pub fn flow_alert<Message>(&self, draw: &PowerDraw) -> NodeAlert<Message> {
         NodeAlert::from(draw.connection().status_look(draw.unplugged_state()))
-    }
-
-    pub fn sections(
-        &self,
-        readings: &PowerReadings,
-        profile: &PowerProfileControl,
-    ) -> Vec<Section> {
-        let Some(draw) = power_draw(readings, profile) else {
-            return Vec::new();
-        };
-        let charger_sections = if draw.connection().feeds_from_charger() {
-            self.charger.sections_described_by(charger_supply_sections)
-        } else {
-            Vec::new()
-        };
-        charger_sections
-            .into_iter()
-            .chain(readings.battery.hover_card_with(draw.hover_card()))
-            .collect()
-    }
-
-    fn icon_view<'node>(
-        &self,
-        config: &Config,
-        input: PowerRowInput<'_>,
-    ) -> Element<'node, PowerFlowMessage> {
-        let look = match power_draw(input.readings, input.profile) {
-            Some(draw) => draw.connection().status_look(draw.unplugged_state()),
-            None => StatusLook::default(),
-        };
-
-        IconGlyph::from(match power_draw(input.readings, input.profile) {
-            Some(draw) if draw.connection().feeds_from_charger() => {
-                Phosphor::PlugCharging(Weight::Regular)
-            }
-            Some(_) | None => Phosphor::Lightning(Weight::Regular),
-        })
-        .view(config.theme.font.icon_size_px, look.glyph_color())
-    }
-
-    fn value_view<'node>(
-        &self,
-        config: &'node Config,
-        input: PowerRowInput<'node>,
-    ) -> Element<'node, PowerFlowMessage> {
-        NodeValue::from(&input.readings.battery)
-            .unlisted_while_missing()
-            .view(config, move |_battery| {
-                match power_draw(input.readings, input.profile) {
-                    Some(draw) => {
-                        panel_text(&config.theme.font, draw.flow_label(config.calendar.locale))
-                            .into()
-                    }
-                    None => Space::new().into(),
-                }
-            })
     }
 }
 
@@ -257,18 +190,53 @@ impl PanelNode for PowerFlow {
         _clock: Clock,
         input: PowerRowInput<'node>,
     ) -> Element<'node, PowerFlowMessage> {
+        fn value_view<'node>(
+            config: &'node Config,
+            input: PowerRowInput<'node>,
+        ) -> Element<'node, PowerFlowMessage> {
+            NodeValue::from(&input.readings.battery)
+                .unlisted_while_missing()
+                .view(config, move |_battery| {
+                    match power_draw(input.readings, input.profile) {
+                        Some(draw) => {
+                            panel_text(&config.theme.font, draw.flow_label(config.calendar.locale))
+                                .into()
+                        }
+                        None => Space::new().into(),
+                    }
+                })
+        }
+
+        fn icon_view<'node>(
+            config: &Config,
+            input: PowerRowInput<'_>,
+        ) -> Element<'node, PowerFlowMessage> {
+            let look = match power_draw(input.readings, input.profile) {
+                Some(draw) => draw.connection().status_look(draw.unplugged_state()),
+                None => StatusLook::default(),
+            };
+
+            IconGlyph::from(match power_draw(input.readings, input.profile) {
+                Some(draw) if draw.connection().feeds_from_charger() => {
+                    Phosphor::PlugCharging(Weight::Regular)
+                }
+                Some(_) | None => Phosphor::Lightning(Weight::Regular),
+            })
+            .view(config.theme.font.icon_size_px, look.glyph_color())
+        }
+
         match input.place {
             NodePlace::MenuRow(layout) | NodePlace::MenuHeader(layout) => MenuRow::new(
                 MenuRowContent::new(self.name().to_string())
-                    .icon(move |_engagement| self.icon_view(config, input))
-                    .value(self.value_view(config, input))
+                    .icon(move |_engagement| icon_view(config, input))
+                    .value(value_view(config, input))
                     .toggles(self.state.toggles(config)),
             )
             .view(layout, menu_metrics(config)),
-            NodePlace::PanelItem => PanelItem::new(self.icon_view(config, input))
-                .value(self.value_view(config, input))
+            NodePlace::PanelItem => PanelItem::new(icon_view(config, input))
+                .value(value_view(config, input))
                 .view(&self.state, config),
-            NodePlace::Handle(_) => self.value_view(config, input),
+            NodePlace::Handle(_) => value_view(config, input),
         }
     }
 
@@ -290,10 +258,42 @@ impl PanelNode for PowerFlow {
     fn subscription(&self, _config: &Config) -> Subscription<PowerFlowMessage> {
         match self.state.liveness() {
             Liveness::Open => {
-                NodeFeed::snapshot_feed::<ChargerSupply>((), PowerFlowMessage::Charger)
-                    .subscription()
+                snapshot_subscription::<ChargerSupply>(()).map(PowerFlowMessage::Charger)
             }
             Liveness::Pinned | Liveness::Watched | Liveness::Closed => Subscription::none(),
         }
+    }
+}
+
+impl HoverCarded for PowerFlow {
+    type CardInput<'input> = PowerRowInput<'input>;
+
+    fn name(&self) -> NodeName {
+        NodeName::fixed(POWER_FLOW_INDICATOR_NAME)
+    }
+
+    fn card<'node>(
+        &'node self,
+        config: &'node Config,
+        _clock: Clock,
+        input: Self::CardInput<'node>,
+    ) -> NodeCard {
+        let readings = input.readings;
+        let profile = input.profile;
+        let sections = 'sections: {
+            let Some(draw) = power_draw(readings, profile) else {
+                break 'sections Vec::new();
+            };
+            let charger_sections = if draw.connection().feeds_from_charger() {
+                self.charger.sections_described_by(charger_supply_sections)
+            } else {
+                Vec::new()
+            };
+            charger_sections
+                .into_iter()
+                .chain(readings.battery.hover_card_with(draw.hover_card()))
+                .collect()
+        };
+        NodeCard::described(sections, &self.gestures(config, input))
     }
 }

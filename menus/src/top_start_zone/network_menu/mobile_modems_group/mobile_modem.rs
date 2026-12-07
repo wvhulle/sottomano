@@ -16,7 +16,8 @@ use sottomano_surfaces::{
     shell_theme::menu_row_metrics::menu_metrics,
 };
 use sottomano_system_readings::network_connectivity::{
-    modem_manager_mobile::Mobile, network_manager_proxies::RadioPower,
+    modem_manager_mobile::{BearerTraffic, Mobile},
+    network_manager_proxies::RadioPower,
 };
 use sottomano_toml_config::Config;
 
@@ -29,8 +30,8 @@ use super::{
 };
 use crate::{
     group_indicators::node_tree::{
-        GroupState, IndicatorState, NodeAction, NodeCard, NodePlace, NodeStateMessage, PanelItem,
-        PanelNode, PinState, Presence,
+        GroupState, HoverCarded, IndicatorState, NodeAction, NodeCard, NodePlace, NodeStateMessage,
+        PanelItem, PanelNode, PinState, PlacedReading, Presence,
     },
     top_start_zone::network_menu::{
         discovery_freshness::DiscoveryFreshness, interface_address_sections::AddressFamily,
@@ -41,12 +42,6 @@ pub struct MobileModemReadings {
     pub modem: Mobile,
     pub any_radio_power: RadioPower,
     pub freshness: DiscoveryFreshness,
-}
-
-#[derive(Clone, Copy)]
-pub struct ModemRowInput<'input> {
-    pub readings: &'input MobileModemReadings,
-    pub place: NodePlace,
 }
 
 pub struct MobileModemGroup {
@@ -122,16 +117,11 @@ impl MobileModemGroup {
         }
     }
 
-    fn row_input(&self, place: NodePlace) -> ModemRowInput<'_> {
-        ModemRowInput {
-            readings: &self.readings,
+    fn row_input(&self, place: NodePlace) -> PlacedReading<'_, MobileModemReadings> {
+        PlacedReading {
+            reading: &self.readings,
             place,
         }
-    }
-
-    fn icon_view<'node>(&self, config: &Config) -> Element<'node, MobileModemMessage> {
-        IconGlyph::from(Phosphor::SimCard(Weight::Regular))
-            .view(config.theme.font.icon_size_px, text_color)
     }
 
     fn headline_view<'node>(
@@ -163,7 +153,7 @@ impl MobileModemGroup {
                     .map(MobileModemMessage::Signal),
             )
         });
-        let connection_row = (self.connection.presence(readings) == Presence::Listed
+        let connection_row = (self.presence_of_connection() == Presence::Listed
             && shown(&self.connection.state))
         .then(|| {
             placed(
@@ -192,16 +182,15 @@ impl MobileModemGroup {
                         .map(MobileModemMessage::Ipv6Address),
                 ),
             });
-        let data_row = (self.data.presence(readings) == Presence::Listed
-            && shown(&self.data.state))
-        .then(|| {
-            placed(
-                &self.data.state,
-                self.data
-                    .view(config, clock, input)
-                    .map(MobileModemMessage::Data),
-            )
-        });
+        let data_row = (self.presence_of_data() == Presence::Listed && shown(&self.data.state))
+            .then(|| {
+                placed(
+                    &self.data.state,
+                    self.data
+                        .view(config, clock, input)
+                        .map(MobileModemMessage::Data),
+                )
+            });
         let all_radios_row = (shown(&self.all_radios.state)).then(|| {
             placed(
                 &self.all_radios.state,
@@ -235,36 +224,22 @@ impl MobileModemGroup {
     }
 
     #[must_use]
-    pub fn card(&self, config: &Config, row: &NodeName) -> NodeCard {
+    pub fn card(&self, config: &Config, row: &NodeName, clock: Clock) -> NodeCard {
         let headline_name = self.signal.name();
         let row = self.state.headline_row(row, &headline_name);
-        let readings = &self.readings;
+        let _readings = &self.readings;
         let input = self.row_input(NodePlace::PanelItem);
         match row {
-            name if *name == self.signal.name() => NodeCard::described(
-                self.signal.sections(readings),
-                &self.signal.gestures(config, input),
-            ),
-            name if *name == self.connection.name() => NodeCard::described(
-                self.connection.sections(readings),
-                &self.connection.gestures(config, input),
-            ),
-            name if *name == self.ipv4_address.name() => NodeCard::described(
-                self.ipv4_address.sections(readings),
-                &self.ipv4_address.gestures(config, input),
-            ),
-            name if *name == self.ipv6_address.name() => NodeCard::described(
-                self.ipv6_address.sections(readings),
-                &self.ipv6_address.gestures(config, input),
-            ),
-            name if *name == self.data.name() => NodeCard::described(
-                self.data.sections(readings),
-                &self.data.gestures(config, input),
-            ),
-            name if *name == self.all_radios.name() => NodeCard::described(
-                self.all_radios.sections(readings),
-                &self.all_radios.gestures(config, input),
-            ),
+            name if *name == self.signal.name() => self.signal.card(config, clock, input),
+            name if *name == self.connection.name() => self.connection.card(config, clock, input),
+            name if *name == self.ipv4_address.name() => {
+                self.ipv4_address.card(config, clock, input)
+            }
+            name if *name == self.ipv6_address.name() => {
+                self.ipv6_address.card(config, clock, input)
+            }
+            name if *name == self.data.name() => self.data.card(config, clock, input),
+            name if *name == self.all_radios.name() => self.all_radios.card(config, clock, input),
             _ => NodeCard {
                 sections: Vec::new(),
                 press_actions: Vec::new(),
@@ -307,6 +282,22 @@ impl MobileModemGroup {
                 .map(MobileModemMessage::AllRadios),
         ])
     }
+
+    pub(crate) fn presence_of_connection(&self) -> Presence {
+        let readings = &self.readings;
+        match readings.modem.radio_power() {
+            RadioPower::On => Presence::Listed,
+            RadioPower::Off => Presence::Unlisted,
+        }
+    }
+
+    pub(crate) fn presence_of_data(&self) -> Presence {
+        let readings = &self.readings;
+        match readings.modem.traffic {
+            BearerTraffic::Counted { .. } => Presence::Listed,
+            BearerTraffic::Uncounted => Presence::Unlisted,
+        }
+    }
 }
 
 impl PanelNode for MobileModemGroup {
@@ -319,10 +310,15 @@ impl PanelNode for MobileModemGroup {
         clock: Clock,
         place: NodePlace,
     ) -> Element<'node, MobileModemMessage> {
+        fn icon_view<'node>(config: &Config) -> Element<'node, MobileModemMessage> {
+            IconGlyph::from(Phosphor::SimCard(Weight::Regular))
+                .view(config.theme.font.icon_size_px, text_color)
+        }
+
         match place {
             NodePlace::MenuHeader(layout) | NodePlace::MenuRow(layout) => MenuRow::new(
                 MenuRowContent::new(self.name.to_string())
-                    .icon(move |_engagement| self.icon_view(config))
+                    .icon(move |_engagement| icon_view(config))
                     .value(self.headline_view(config, clock, NodePlace::Handle(Default::default())))
                     .toggles(self.state.toggles(config, MenuRowEmphasis::Plain)),
             )
@@ -331,13 +327,11 @@ impl PanelNode for MobileModemGroup {
                 (self.state.pin == PinState::Pinned)
                     .then(|| {
                         PanelItem::new(
-                            self.signal
-                                .icon_view(config, &self.readings)
+                            ModemSignal::icon_view(config, &self.readings)
                                 .map(MobileModemMessage::Signal),
                         )
                         .value(
-                            self.signal
-                                .value_view(config, &self.readings)
+                            ModemSignal::value_view(config, &self.readings)
                                 .map(MobileModemMessage::Signal),
                         )
                         .group_view(&self.state, config)
@@ -353,13 +347,12 @@ impl PanelNode for MobileModemGroup {
             )
             .align_y(Alignment::Center)
             .into(),
-            NodePlace::Handle(_) => row![
-                self.icon_view(config),
-                self.headline_view(config, clock, place)
-            ]
-            .spacing(config.theme.spacing.item_gap)
-            .align_y(Alignment::Center)
-            .into(),
+            NodePlace::Handle(_) => {
+                row![icon_view(config), self.headline_view(config, clock, place)]
+                    .spacing(config.theme.spacing.item_gap)
+                    .align_y(Alignment::Center)
+                    .into()
+            }
         }
     }
 

@@ -23,8 +23,8 @@ use self::wifi_adapter::{WifiAdapterGroup, WifiAdapterMessage};
 use super::{discovery_freshness::DiscoveryFreshness, interface_group_titles::AttachmentTitles};
 use crate::group_indicators::{
     node_tree::{
-        BusLink, CascadeGroup, NodeAction, NodeCard, NodeFeed, NodePlace, NodeStateMessage,
-        PanelNode, RestoredStates,
+        BusLink, CascadeGroup, NodeAction, NodeCard, NodePlace, NodeStateMessage, PanelNode,
+        RestoredStates,
     },
     subscribed_snapshot::SubscribedSnapshot,
 };
@@ -176,6 +176,7 @@ impl WifiAdapters {
         config: &Config,
         identity: &IndicatorGroupIdentity,
         row: &NodeName,
+        clock: Clock,
     ) -> NodeCard {
         self.adapters
             .values()
@@ -185,7 +186,7 @@ impl WifiAdapters {
                     sections: Vec::new(),
                     press_actions: Vec::new(),
                 },
-                |adapter| adapter.card(config, row),
+                |adapter| adapter.card(config, row, clock),
             )
     }
 }
@@ -257,12 +258,9 @@ impl PanelNode for WifiAdapters {
     fn subscription(&self, config: &Config) -> Subscription<WifiAdaptersMessage> {
         Subscription::batch(
             once(
-                NodeFeed::on_bus::<Wifi, _>(
-                    &self.system_bus,
-                    |bus, ()| bus,
-                    WifiAdaptersMessage::Discovered,
-                )
-                .subscription(),
+                self.system_bus
+                    .snapshot_subscription::<Wifi>(|bus| bus)
+                    .map(WifiAdaptersMessage::Discovered),
             )
             .chain(self.adapters.iter().map(|(device, adapter)| {
                 adapter

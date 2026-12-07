@@ -20,11 +20,11 @@ use sottomano_system_readings::portable_media_devices::{DeviceStorageAccess, Por
 use sottomano_toml_config::Config;
 
 use super::device_storage::{
-    AccessKind, DeviceAccessRow, MtpRowInput, access_kinds, used_gauge, whole_device_used_percent,
+    AccessKind, DeviceAccessRow, access_kinds, used_gauge, whole_device_used_percent,
 };
 use crate::group_indicators::node_tree::{
-    GroupState, IndicatorState, NodeAction, NodeCard, NodePlace, NodeStateMessage, PanelItem,
-    PanelNode, PinState, RestoredStates,
+    GroupState, HoverCarded, IndicatorState, NodeAction, NodeCard, NodePlace, NodeStateMessage,
+    PanelItem, PanelNode, PinState, PlacedReading, RestoredStates,
 };
 
 pub struct PortableDeviceCard {
@@ -55,10 +55,6 @@ impl PortableDeviceCard {
             stored: RestoredStates::Unrestored,
             state: GroupState::from(identity),
         }
-    }
-
-    pub fn name(&self) -> NodeName {
-        NodeName::Named(self.device.name.clone().into())
     }
 
     pub fn reconcile_rows(&mut self, device: PortableMediaDevice) {
@@ -108,11 +104,6 @@ impl PortableDeviceCard {
         )
     }
 
-    fn icon_view<'node>(&self, config: &Config) -> Element<'node, PortableDeviceMessage> {
-        IconGlyph::from(Phosphor::DeviceTablet(Weight::Regular))
-            .view(config.theme.font.icon_size_px, text_color)
-    }
-
     fn headline_view<'node>(&self, config: &'node Config) -> Element<'node, PortableDeviceMessage> {
         match &self.device.storage_access {
             DeviceStorageAccess::Unlocked(_) => {
@@ -158,8 +149,8 @@ impl PortableDeviceCard {
                         .view(
                             config,
                             clock,
-                            MtpRowInput {
-                                device: &self.device,
+                            PlacedReading {
+                                reading: &self.device,
                                 place,
                             },
                         )
@@ -167,26 +158,6 @@ impl PortableDeviceCard {
                 )
             })
             .collect()
-    }
-
-    pub fn card(&self, row: &NodeName, config: &Config) -> NodeCard {
-        match self
-            .access_rows
-            .iter()
-            .find(|access_row| access_row.kind.row_name() == *row)
-        {
-            Some(access_row) => NodeCard::described(
-                access_row.sections(&self.device),
-                &access_row.gestures(
-                    config,
-                    MtpRowInput {
-                        device: &self.device,
-                        place: NodePlace::PanelItem,
-                    },
-                ),
-            ),
-            None => NodeCard::default(),
-        }
     }
 }
 
@@ -200,10 +171,15 @@ impl PanelNode for PortableDeviceCard {
         clock: Clock,
         place: NodePlace,
     ) -> Element<'node, PortableDeviceMessage> {
+        fn icon_view<'node>(config: &Config) -> Element<'node, PortableDeviceMessage> {
+            IconGlyph::from(Phosphor::DeviceTablet(Weight::Regular))
+                .view(config.theme.font.icon_size_px, text_color)
+        }
+
         match place {
             NodePlace::MenuHeader(layout) | NodePlace::MenuRow(layout) => MenuRow::new(
                 MenuRowContent::new(self.name().to_string())
-                    .icon(move |_engagement| self.icon_view(config))
+                    .icon(move |_engagement| icon_view(config))
                     .value(self.headline_view(config))
                     .toggles(self.state.toggles(config, MenuRowEmphasis::Plain)),
             )
@@ -229,7 +205,7 @@ impl PanelNode for PortableDeviceCard {
             )
             .align_y(Alignment::Center)
             .into(),
-            NodePlace::Handle(_) => row![self.icon_view(config), self.headline_view(config)]
+            NodePlace::Handle(_) => row![icon_view(config), self.headline_view(config)]
                 .spacing(config.theme.spacing.item_gap)
                 .align_y(Alignment::Center)
                 .into(),
@@ -265,6 +241,39 @@ impl PanelNode for PortableDeviceCard {
                     self.rows_update(&kinds, &inherit, config, clock),
                 ])
             }
+        }
+    }
+}
+
+impl HoverCarded for PortableDeviceCard {
+    type CardInput<'input> = &'input NodeName;
+
+    fn name(&self) -> NodeName {
+        NodeName::Named(self.device.name.clone().into())
+    }
+
+    fn card<'node>(
+        &'node self,
+        config: &'node Config,
+        _clock: Clock,
+        row: &'node NodeName,
+    ) -> NodeCard {
+        match self
+            .access_rows
+            .iter()
+            .find(|access_row| access_row.kind.row_name() == *row)
+        {
+            Some(access_row) => NodeCard::described(
+                access_row.sections(&self.device),
+                &access_row.gestures(
+                    config,
+                    PlacedReading {
+                        reading: &self.device,
+                        place: NodePlace::PanelItem,
+                    },
+                ),
+            ),
+            None => NodeCard::default(),
         }
     }
 }

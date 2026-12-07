@@ -1,3 +1,4 @@
+use crate::group_indicators::node_tree::PlacedReading;
 pub mod display_menu;
 pub mod gaming_menu;
 pub mod media_menu;
@@ -20,11 +21,8 @@ use crate::{
             DisplayMenu,
             menu_routing::{DisplayMenuInput, DisplayMenuMessage},
         },
-        gaming_menu::{
-            GamingMenu,
-            menu_routing::{GamingMenuInput, GamingMenuMessage},
-        },
-        media_menu::{MediaMenu, MediaMenuInput, menu_routing::MediaMenuMessage},
+        gaming_menu::{GamingMenu, menu_routing::GamingMenuMessage},
+        media_menu::{MediaMenu, menu_routing::MediaMenuMessage},
         session_power_menu::{
             SessionPowerMenu, menu_routing::SessionPowerMenuMessage,
             session_power_group::PowerMenuPresence,
@@ -105,9 +103,9 @@ impl PanelNode for TopEndZone {
                         .view(
                             config,
                             clock,
-                            MediaMenuInput {
+                            PlacedReading {
                                 place: NodePlace::PanelItem,
-                                desktop_entries: input.desktop_entries,
+                                reading: input.desktop_entries,
                             },
                         )
                         .map(TopEndMessage::Media),
@@ -121,8 +119,8 @@ impl PanelNode for TopEndZone {
                         .view(
                             config,
                             clock,
-                            GamingMenuInput {
-                                icon_catalog: handles.assets.icon_catalog,
+                            PlacedReading {
+                                reading: handles.assets.icon_catalog,
                                 place: NodePlace::PanelItem,
                             },
                         )

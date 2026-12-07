@@ -27,12 +27,10 @@ use sottomano_system_readings::{
 };
 use sottomano_toml_config::Config;
 
-use super::{
-    TailnetReadings, TailnetRowInput, policy_file_access::PolicyFileAccess, running_presence,
-};
+use super::{TailnetReadings, policy_file_access::PolicyFileAccess, running_presence};
 use crate::group_indicators::node_tree::{
-    BusLink, IndicatorState, Liveness, NodeAction, NodeFeed, NodePlace, NodeStateMessage,
-    PanelItem, PanelNode, Presence,
+    BusLink, HoverCarded, IndicatorState, Liveness, NodeAction, NodeCard, NodePlace,
+    NodeStateMessage, PanelItem, PanelNode, PlacedReading, Presence,
 };
 
 fn policy_rule_table_row(policy_rule: &PolicyRule) -> TableRecord<3> {
@@ -150,52 +148,37 @@ impl From<NodeStateMessage> for PolicyFileMessage {
 impl PolicyFile {
     pub const NAME: &str = "Policy file";
 
-    pub fn name(&self) -> NodeName {
-        NodeName::fixed(Self::NAME)
-    }
-
     pub fn presence(&self, readings: &TailnetReadings) -> Presence {
         match &self.access {
             PolicyFileAccess::ApiToken { .. } => running_presence(&readings.tailscale),
             PolicyFileAccess::NoApiToken => Presence::Unlisted,
         }
     }
-
-    pub fn sections(&self) -> Vec<Section> {
-        match &self.access {
-            PolicyFileAccess::NoApiToken => Vec::new(),
-            PolicyFileAccess::ApiToken { policy_file, .. } => {
-                policy_file.sections_described_by(tailscale_policy_file_sections)
-            }
-        }
-    }
-
-    fn icon_view<'node>(&self, config: &Config) -> Element<'node, PolicyFileMessage> {
-        IconGlyph::from(Phosphor::Scroll(Weight::Regular))
-            .view(config.theme.font.icon_size_px, text_color)
-    }
 }
 
 impl PanelNode for PolicyFile {
     type Message = PolicyFileMessage;
-    type Input<'input> = TailnetRowInput<'input>;
+    type Input<'input> = PlacedReading<'input, TailnetReadings>;
 
     fn view<'node>(
         &'node self,
         config: &'node Config,
         _clock: Clock,
-        input: TailnetRowInput<'node>,
+        input: PlacedReading<'node, TailnetReadings>,
     ) -> Element<'node, PolicyFileMessage> {
+        fn icon_view<'node>(config: &Config) -> Element<'node, PolicyFileMessage> {
+            IconGlyph::from(Phosphor::Scroll(Weight::Regular))
+                .view(config.theme.font.icon_size_px, text_color)
+        }
+
         match input.place {
             NodePlace::MenuRow(layout) | NodePlace::MenuHeader(layout) => MenuRow::new(
                 MenuRowContent::new(self.name().to_string())
-                    .icon(move |_engagement| self.icon_view(config))
+                    .icon(move |_engagement| icon_view(config))
                     .toggles(self.state.toggles(config)),
             )
             .view(layout, menu_metrics(config)),
-            NodePlace::PanelItem => {
-                PanelItem::new(self.icon_view(config)).view(&self.state, config)
-            }
+            NodePlace::PanelItem => PanelItem::new(icon_view(config)).view(&self.state, config),
             NodePlace::Handle(_) => Space::new().into(),
         }
     }
@@ -222,17 +205,40 @@ impl PanelNode for PolicyFile {
 
     fn subscription(&self, _config: &Config) -> Subscription<PolicyFileMessage> {
         match (self.state.liveness(), &self.access) {
-            (Liveness::Open, PolicyFileAccess::ApiToken { token_path, .. }) => {
-                NodeFeed::keyed_on_bus::<TailscalePolicyFile, _, _>(
-                    &self.system_bus,
+            (Liveness::Open, PolicyFileAccess::ApiToken { token_path, .. }) => self
+                .system_bus
+                .keyed_snapshot_subscription::<TailscalePolicyFile, _>(
                     token_path.clone(),
                     |bus, inputs| OnBus { bus, inputs },
-                    |_, delivery| PolicyFileMessage::Fetched(delivery),
                 )
-                .subscription()
-            }
+                .map(|(_, delivery)| PolicyFileMessage::Fetched(delivery)),
             (Liveness::Pinned | Liveness::Watched | Liveness::Closed, _)
             | (Liveness::Open, PolicyFileAccess::NoApiToken) => Subscription::none(),
         }
+    }
+}
+
+impl HoverCarded for PolicyFile {
+    type CardInput<'input> = PlacedReading<'input, TailnetReadings>;
+
+    fn name(&self) -> NodeName {
+        NodeName::fixed(Self::NAME)
+    }
+
+    fn card<'node>(
+        &'node self,
+        config: &'node Config,
+        _clock: Clock,
+        input: Self::CardInput<'node>,
+    ) -> NodeCard {
+        let sections = {
+            match &self.access {
+                PolicyFileAccess::NoApiToken => Vec::new(),
+                PolicyFileAccess::ApiToken { policy_file, .. } => {
+                    policy_file.sections_described_by(tailscale_policy_file_sections)
+                }
+            }
+        };
+        NodeCard::described(sections, &self.gestures(config, input))
     }
 }

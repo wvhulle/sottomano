@@ -25,8 +25,8 @@ use sottomano_toml_config::Config;
 
 use crate::group_indicators::{
     node_tree::{
-        BusLink, GestureResponse, IndicatorState, Liveness, NodeAction, NodeFeed, NodeGesture,
-        NodeGestures, NodePlace, NodeStateMessage, NodeValue, PanelItem, PanelNode,
+        BusLink, GestureResponse, IndicatorState, Liveness, NodeAction, NodeGesture, NodeGestures,
+        NodePlace, NodeStateMessage, NodeValue, PanelItem, PanelNode,
     },
     toggle_control::{SwitchPosition, ToggleControl, ToggleMessage, ToggleableSource},
 };
@@ -185,14 +185,10 @@ impl PanelNode for AutoBrightnessSwitch {
     fn subscription(&self, _config: &Config) -> Subscription<AutoBrightnessMessage> {
         match self.state.liveness() {
             Liveness::Closed => Subscription::none(),
-            Liveness::Open | Liveness::Pinned | Liveness::Watched => {
-                NodeFeed::on_bus::<AutoBrightness, _>(
-                    &self.session_bus,
-                    |bus, ()| bus,
-                    |delivery| AutoBrightnessMessage::Toggle(ToggleMessage::Sample(delivery)),
-                )
-                .subscription()
-            }
+            Liveness::Open | Liveness::Pinned | Liveness::Watched => self
+                .session_bus
+                .snapshot_subscription::<AutoBrightness>(|bus| bus)
+                .map(|delivery| AutoBrightnessMessage::Toggle(ToggleMessage::Sample(delivery))),
         }
     }
 }

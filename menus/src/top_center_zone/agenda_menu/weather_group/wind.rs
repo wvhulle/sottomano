@@ -20,7 +20,8 @@ use sottomano_toml_config::{Config, severity::Severity};
 use crate::group_indicators::{
     indicator_alert::NodeAlert,
     node_tree::{
-        IndicatorState, NodeAction, NodePlace, NodeStateMessage, NodeValue, PanelItem, PanelNode,
+        HoverCarded, IndicatorState, NodeAction, NodeCard, NodePlace, NodeStateMessage, NodeValue,
+        PanelItem, PanelNode,
     },
     subscribed_snapshot::SubscribedSnapshot,
 };
@@ -65,15 +66,6 @@ impl From<NodeStateMessage> for WindForceMessage {
 }
 
 impl WindForce {
-    #[must_use]
-    pub fn name(&self) -> NodeName {
-        NodeName::fixed(Wind::NAME)
-    }
-
-    pub fn sections(&self) -> Vec<Section> {
-        self.wind.sections_described_by(wind_hover_card)
-    }
-
     fn icon_view<'node>(&self, config: &Config) -> Element<'node, WindForceMessage> {
         let look = StatusLook {
             severity: match self.wind.get() {
@@ -146,5 +138,23 @@ impl PanelNode for WindForce {
             }
             WindForceMessage::State(message) => self.state.update(message),
         }
+    }
+}
+
+impl HoverCarded for WindForce {
+    type CardInput<'input> = NodePlace;
+
+    fn name(&self) -> NodeName {
+        NodeName::fixed(Wind::NAME)
+    }
+
+    fn card<'node>(
+        &'node self,
+        config: &'node Config,
+        _clock: Clock,
+        input: Self::CardInput<'node>,
+    ) -> NodeCard {
+        let sections = { self.wind.sections_described_by(wind_hover_card) };
+        NodeCard::described(sections, &self.gestures(config, input))
     }
 }

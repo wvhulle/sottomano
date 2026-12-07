@@ -263,18 +263,6 @@ impl PauseBlockerRow {
         ))
     }
 
-    pub fn icon_view<'node>(
-        &self,
-        config: &Config,
-        look: StatusLook,
-    ) -> Element<'node, NodeStateMessage> {
-        status_glyph(
-            IconGlyph::from(Phosphor::Warning(Weight::Regular)),
-            look,
-            config.theme.font.icon_size_px,
-        )
-    }
-
     pub fn value_view<'node>(&self, config: &Config) -> Element<'node, NodeStateMessage> {
         panel_text(
             &config.theme.font,
@@ -295,16 +283,24 @@ impl PanelNode for PauseBlockerRow {
         _clock: Clock,
         place: NodePlace,
     ) -> Element<'node, NodeStateMessage> {
+        fn icon_view<'node>(config: &Config, look: StatusLook) -> Element<'node, NodeStateMessage> {
+            status_glyph(
+                IconGlyph::from(Phosphor::Warning(Weight::Regular)),
+                look,
+                config.theme.font.icon_size_px,
+            )
+        }
+
         let look = self.blocker.status_look();
         match place {
             NodePlace::MenuRow(layout) | NodePlace::MenuHeader(layout) => MenuRow::new(
                 MenuRowContent::new(self.name().to_string())
-                    .icon(move |engagement| self.icon_view(config, look.engaged_as(engagement)))
+                    .icon(move |engagement| icon_view(config, look.engaged_as(engagement)))
                     .value(self.value_view(config))
                     .toggles(self.state.toggles(config)),
             )
             .view(layout, menu_metrics(config)),
-            NodePlace::PanelItem => PanelItem::new(self.icon_view(config, look))
+            NodePlace::PanelItem => PanelItem::new(icon_view(config, look))
                 .value(self.value_view(config))
                 .view(&self.state, config),
             NodePlace::Handle(_) => self.value_view(config),

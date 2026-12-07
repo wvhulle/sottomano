@@ -26,11 +26,16 @@ use sottomano_system_readings::{
 };
 use sottomano_toml_config::Config;
 
-use super::SessionFocusRowInput;
-use crate::group_indicators::{
-    gauge::Gauge,
-    indicator_alert::NodeAlert,
-    node_tree::{IndicatorState, NodeAction, NodePlace, NodeStateMessage, PanelItem, PanelNode},
+use crate::{
+    group_indicators::{
+        gauge::Gauge,
+        indicator_alert::NodeAlert,
+        node_tree::{
+            IndicatorState, NodeAction, NodePlace, NodeStateMessage, PanelItem, PanelNode,
+            PlacedReading,
+        },
+    },
+    top_center_zone::agenda_menu::session_focus_group::SessionFocusReadings,
 };
 
 pub(super) const DAILY_BUDGET_NAME: &str = "Daily focus budget";
@@ -203,72 +208,70 @@ impl DailyTotals {
     pub fn sections(&self, totals: &DailyTotalsGauge) -> Vec<Section> {
         totals.sections()
     }
-
-    fn icon_view<'node>(
-        &self,
-        config: &Config,
-        totals: &DailyTotalsGauge,
-    ) -> Element<'node, NodeStateMessage> {
-        status_glyph(
-            Phosphor::HourglassMedium(Weight::Regular).into(),
-            totals.look(),
-            config.theme.font.icon_size_px,
-        )
-    }
-
-    fn value_view<'node>(
-        &self,
-        config: &Config,
-        totals: &DailyTotalsGauge,
-    ) -> Element<'node, NodeStateMessage> {
-        if let Some(quota) = totals.worst() {
-            Gauge::new(
-                quota.used,
-                totals.look(),
-                config.theme.font.icon_size_px,
-                config.theme.line_widths.fill_gauges,
-            )
-            .into()
-        } else {
-            let coarse = |length| duration_text(length, config.calendar.locale);
-            let spent = coarse(totals.screen_spent);
-            panel_text(
-                &config.theme.font,
-                match &totals.screen_budget {
-                    BudgetStanding::Budgeted(status) => {
-                        format!("{spent} / {}", coarse(status.budget))
-                    }
-                    BudgetStanding::Unbudgeted => spent,
-                },
-            )
-            .into()
-        }
-    }
 }
 
 impl PanelNode for DailyTotals {
     type Message = NodeStateMessage;
-    type Input<'input> = SessionFocusRowInput<'input>;
+    type Input<'input> = PlacedReading<'input, SessionFocusReadings>;
 
     fn view<'node>(
         &'node self,
         config: &'node Config,
         _clock: Clock,
-        input: SessionFocusRowInput<'node>,
+        input: PlacedReading<'node, SessionFocusReadings>,
     ) -> Element<'node, NodeStateMessage> {
-        let totals = &input.readings.daily_totals;
+        fn value_view<'node>(
+            config: &Config,
+            totals: &DailyTotalsGauge,
+        ) -> Element<'node, NodeStateMessage> {
+            if let Some(quota) = totals.worst() {
+                Gauge::new(
+                    quota.used,
+                    totals.look(),
+                    config.theme.font.icon_size_px,
+                    config.theme.line_widths.fill_gauges,
+                )
+                .into()
+            } else {
+                let coarse = |length| duration_text(length, config.calendar.locale);
+                let spent = coarse(totals.screen_spent);
+                panel_text(
+                    &config.theme.font,
+                    match &totals.screen_budget {
+                        BudgetStanding::Budgeted(status) => {
+                            format!("{spent} / {}", coarse(status.budget))
+                        }
+                        BudgetStanding::Unbudgeted => spent,
+                    },
+                )
+                .into()
+            }
+        }
+
+        fn icon_view<'node>(
+            config: &Config,
+            totals: &DailyTotalsGauge,
+        ) -> Element<'node, NodeStateMessage> {
+            status_glyph(
+                Phosphor::HourglassMedium(Weight::Regular).into(),
+                totals.look(),
+                config.theme.font.icon_size_px,
+            )
+        }
+
+        let totals = &input.reading.daily_totals;
         match input.place {
             NodePlace::MenuRow(layout) | NodePlace::MenuHeader(layout) => MenuRow::new(
                 MenuRowContent::new(self.name().to_string())
-                    .icon(move |_engagement| self.icon_view(config, totals))
-                    .value(self.value_view(config, totals))
+                    .icon(move |_engagement| icon_view(config, totals))
+                    .value(value_view(config, totals))
                     .toggles(self.state.toggles(config)),
             )
             .view(layout, menu_metrics(config)),
-            NodePlace::PanelItem => PanelItem::new(self.icon_view(config, totals))
-                .value(self.value_view(config, totals))
+            NodePlace::PanelItem => PanelItem::new(icon_view(config, totals))
+                .value(value_view(config, totals))
                 .view(&self.state, config),
-            NodePlace::Handle(_) => self.value_view(config, totals),
+            NodePlace::Handle(_) => value_view(config, totals),
         }
     }
 

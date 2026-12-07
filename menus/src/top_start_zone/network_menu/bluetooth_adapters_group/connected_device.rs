@@ -41,8 +41,8 @@ use crate::{
     group_indicators::{
         gauge::{Gauge, percent_fill},
         node_tree::{
-            GestureResponse, IndicatorState, NodeAction, NodeGesture, NodeGestures, NodePlace,
-            NodeStateMessage, PanelItem, PanelNode,
+            GestureResponse, HoverCarded, IndicatorState, NodeAction, NodeCard, NodeGesture,
+            NodeGestures, NodePlace, NodeStateMessage, PanelItem, PanelNode,
         },
     },
     top_end_zone::gaming_menu::gamepad_group::GamepadGroup,
@@ -147,10 +147,6 @@ impl ConnectedPeripheral {
         NodeName::Named(format!("{} {}", device.name, device.address).into())
     }
 
-    pub fn name(&self) -> NodeName {
-        Self::row_name(&self.device)
-    }
-
     fn recent_reconnects(&self, reconnects: &ReconnectHistory, clock: Clock) -> usize {
         reconnects.recent_reconnects(&self.device.address, clock.utc())
     }
@@ -227,59 +223,6 @@ impl ConnectedPeripheral {
             severity,
             ..StatusLook::default()
         }
-    }
-
-    pub fn sections(&self, input: PeripheralRowInput<'_>, clock: Clock) -> Vec<Section> {
-        let input_reports = match self.input_reports(input.gamepad) {
-            InputReports::Streamed(report_timing) => {
-                vec![report_timing.report_section("Input reports, last 2 s")]
-            }
-            InputReports::NotStreamed => Vec::new(),
-        };
-        let recent_reconnects = self.recent_reconnects(input.reconnects, clock);
-        let reconnects = LabeledValue::new(
-            format!("Reconnects, last {} min", RECONNECT_HORIZON.num_minutes()),
-            Quantity::count(recent_reconnects),
-        );
-        let reconnects = if recent_reconnects > 0 {
-            reconnects.level(Severity::Warning)
-        } else {
-            reconnects
-        };
-        let kernel_errors = self.kernel_errors(input.readings, clock);
-        let battery = match self.device.battery {
-            DeviceBattery::Reported {
-                level_percent,
-                charging,
-            } => vec![Section::new(
-                "Battery",
-                dictionary_table(
-                    once(LabeledValue::new(
-                        "Level",
-                        Quantity::whole_percent(level_percent),
-                    ))
-                    .chain(
-                        charging_description(charging)
-                            .map(|description| LabeledValue::new("Status", description)),
-                    ),
-                ),
-            )],
-            DeviceBattery::Unreported => Vec::new(),
-        };
-        once(Section::new(
-            "Device",
-            SectionWidget::paragraph(self.device.name.clone()),
-        ))
-        .chain(input_reports)
-        .chain([Section::new("Link", dictionary_table([reconnects]))])
-        .chain(
-            KernelErrorListing {
-                kernel_errors: &kernel_errors,
-            }
-            .section(),
-        )
-        .chain(battery)
-        .collect()
     }
 
     fn icon_view<'node>(
@@ -389,5 +332,74 @@ impl PanelNode for ConnectedPeripheral {
             .into(),
             ConnectedPeripheralMessage::State(message) => self.state.update(message),
         }
+    }
+}
+
+impl HoverCarded for ConnectedPeripheral {
+    type CardInput<'input> = PeripheralRowInput<'input>;
+
+    fn name(&self) -> NodeName {
+        Self::row_name(&self.device)
+    }
+
+    fn card<'node>(
+        &'node self,
+        config: &'node Config,
+        clock: Clock,
+        input: Self::CardInput<'node>,
+    ) -> NodeCard {
+        let sections = {
+            let input_reports = match self.input_reports(input.gamepad) {
+                InputReports::Streamed(report_timing) => {
+                    vec![report_timing.report_section("Input reports, last 2 s")]
+                }
+                InputReports::NotStreamed => Vec::new(),
+            };
+            let recent_reconnects = self.recent_reconnects(input.reconnects, clock);
+            let reconnects = LabeledValue::new(
+                format!("Reconnects, last {} min", RECONNECT_HORIZON.num_minutes()),
+                Quantity::count(recent_reconnects),
+            );
+            let reconnects = if recent_reconnects > 0 {
+                reconnects.level(Severity::Warning)
+            } else {
+                reconnects
+            };
+            let kernel_errors = self.kernel_errors(input.readings, clock);
+            let battery = match self.device.battery {
+                DeviceBattery::Reported {
+                    level_percent,
+                    charging,
+                } => vec![Section::new(
+                    "Battery",
+                    dictionary_table(
+                        once(LabeledValue::new(
+                            "Level",
+                            Quantity::whole_percent(level_percent),
+                        ))
+                        .chain(
+                            charging_description(charging)
+                                .map(|description| LabeledValue::new("Status", description)),
+                        ),
+                    ),
+                )],
+                DeviceBattery::Unreported => Vec::new(),
+            };
+            once(Section::new(
+                "Device",
+                SectionWidget::paragraph(self.device.name.clone()),
+            ))
+            .chain(input_reports)
+            .chain([Section::new("Link", dictionary_table([reconnects]))])
+            .chain(
+                KernelErrorListing {
+                    kernel_errors: &kernel_errors,
+                }
+                .section(),
+            )
+            .chain(battery)
+            .collect()
+        };
+        NodeCard::described(sections, &self.gestures(config, input))
     }
 }

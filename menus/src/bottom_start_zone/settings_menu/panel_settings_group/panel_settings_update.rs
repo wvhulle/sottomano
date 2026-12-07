@@ -10,9 +10,7 @@ use sottomano_surfaces::{
 };
 use sottomano_toml_config::Config;
 
-use super::{
-    PanelLayout, PanelSettingsGroup, PanelSettingsInput, PanelSettingsMessage, sqlite_panel_layout,
-};
+use super::{PanelLayout, PanelSettingsGroup, PanelSettingsMessage, sqlite_panel_layout};
 use crate::{
     bottom_start_zone::settings_menu::{
         setting_slider_row::SliderRowMessage,
@@ -20,7 +18,9 @@ use crate::{
         settings_group_header::{pinned_view, settings_group_header, settings_panel_strip},
     },
     group_indicators::{
-        node_tree::{NodeAction, NodeOpening, NodePlace, NodeStateMessage, PanelNode},
+        node_tree::{
+            NodeAction, NodeOpening, NodePlace, NodeStateMessage, PanelNode, PlacedReading,
+        },
         slider_control::{Action as SliderAction, ControlMessage},
     },
     panel_menus::menu_update::ShellRequest,
@@ -149,13 +149,13 @@ impl PanelSettingsGroup {
 
 impl PanelNode for PanelSettingsGroup {
     type Message = PanelSettingsMessage;
-    type Input<'input> = PanelSettingsInput<'input>;
+    type Input<'input> = PlacedReading<'input, WindowList>;
 
     fn view<'node>(
         &'node self,
         config: &'node Config,
         clock: Clock,
-        input: PanelSettingsInput<'node>,
+        input: PlacedReading<'node, WindowList>,
     ) -> Element<'node, PanelSettingsMessage> {
         match input.place {
             NodePlace::MenuHeader(layout) | NodePlace::MenuRow(layout) => settings_group_header(
@@ -169,7 +169,7 @@ impl PanelNode for PanelSettingsGroup {
                 config,
                 Phosphor::Rows(Weight::Regular).into(),
                 &self.state,
-                self.pinned_rows_view(config, clock, input.window_list),
+                self.pinned_rows_view(config, clock, input.reading),
             ),
             NodePlace::Handle(_) => IconGlyph::from(Phosphor::Rows(Weight::Regular))
                 .view(config.theme.font.icon_size_px, text_color),

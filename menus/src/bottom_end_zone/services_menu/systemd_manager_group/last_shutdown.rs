@@ -6,7 +6,9 @@ use corredo::{
 };
 use iced::{Element, Subscription, alignment::Horizontal};
 use sottomano_surfaces::{
-    background_runtime::{clock::Clock, terminal_command::TerminalCommand},
+    background_runtime::{
+        background_work::snapshot_subscription, clock::Clock, terminal_command::TerminalCommand,
+    },
     glyph_icons::phosphor::{Phosphor, Weight},
     hover_cards::{
         hover_card_body::{Section, SectionTitle, headed_table},
@@ -33,8 +35,9 @@ use crate::{
     group_indicators::{
         indicator_alert::NodeAlert,
         node_tree::{
-            GestureResponse, IndicatorState, Liveness, NodeAction, NodeFeed, NodeGesture,
-            NodeGestures, NodePlace, NodeStateMessage, NodeValue, PanelItem, PanelNode, Presence,
+            GestureResponse, HoverCarded, IndicatorState, Liveness, NodeAction, NodeCard,
+            NodeGesture, NodeGestures, NodePlace, NodeStateMessage, NodeValue, PanelItem,
+            PanelNode, Presence,
         },
         subscribed_snapshot::SubscribedSnapshot,
     },
@@ -106,27 +109,6 @@ impl From<NodeStateMessage> for LastShutdownMessage {
 }
 
 impl LastShutdownRow {
-    pub fn name(&self) -> NodeName {
-        NodeName::fixed(LastShutdown::NAME)
-    }
-
-    pub fn sections(&self) -> Vec<Section> {
-        self.shutdown
-            .sections_described_by(last_shutdown_hover_card)
-    }
-
-    fn icon_view<'node>(
-        &self,
-        config: &Config,
-        look: StatusLook,
-    ) -> Element<'node, LastShutdownMessage> {
-        status_glyph(
-            LAST_SHUTDOWN_GLYPH.into(),
-            look,
-            config.theme.font.icon_size_px,
-        )
-    }
-
     fn status_look(&self) -> StatusLook {
         StatusLook {
             severity: self
@@ -167,18 +149,29 @@ impl PanelNode for LastShutdownRow {
         _clock: Clock,
         place: NodePlace,
     ) -> Element<'node, LastShutdownMessage> {
+        fn icon_view<'node>(
+            config: &Config,
+            look: StatusLook,
+        ) -> Element<'node, LastShutdownMessage> {
+            status_glyph(
+                LAST_SHUTDOWN_GLYPH.into(),
+                look,
+                config.theme.font.icon_size_px,
+            )
+        }
+
         let look = self.status_look();
         match place {
             NodePlace::MenuRow(layout) | NodePlace::MenuHeader(layout) => self
                 .gestures(config, place)
                 .menu_row(MenuRow::new(
                     MenuRowContent::new(self.name().to_string())
-                        .icon(move |_engagement| self.icon_view(config, look))
+                        .icon(move |_engagement| icon_view(config, look))
                         .value(self.value_view(config, look))
                         .toggles(self.state.toggles(config)),
                 ))
                 .view(layout, menu_metrics(config)),
-            NodePlace::PanelItem => PanelItem::new(self.icon_view(config, look))
+            NodePlace::PanelItem => PanelItem::new(icon_view(config, look))
                 .value(self.value_view(config, look))
                 .pressed_by(self.gestures(config, place))
                 .view(&self.state, config),
@@ -231,16 +224,36 @@ impl PanelNode for LastShutdownRow {
         match self.state.liveness() {
             Liveness::Closed => Subscription::none(),
             Liveness::Open | Liveness::Pinned | Liveness::Watched => {
-                NodeFeed::snapshot_feed::<LastShutdown>(
+                snapshot_subscription::<LastShutdown>(
                     config
                         .panel_menus
                         .services
                         .systemd_manager
                         .slow_shutdown_stop,
-                    LastShutdownMessage::Shutdown,
                 )
-                .subscription()
+                .map(LastShutdownMessage::Shutdown)
             }
         }
+    }
+}
+
+impl HoverCarded for LastShutdownRow {
+    type CardInput<'input> = NodePlace;
+
+    fn name(&self) -> NodeName {
+        NodeName::fixed(LastShutdown::NAME)
+    }
+
+    fn card<'node>(
+        &'node self,
+        config: &'node Config,
+        _clock: Clock,
+        input: Self::CardInput<'node>,
+    ) -> NodeCard {
+        let sections = {
+            self.shutdown
+                .sections_described_by(last_shutdown_hover_card)
+        };
+        NodeCard::described(sections, &self.gestures(config, input))
     }
 }

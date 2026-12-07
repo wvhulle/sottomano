@@ -17,11 +17,11 @@ use sottomano_system_commands::network_connectivity::network_manager_activations
 use sottomano_system_readings::network_connectivity::network_manager_proxies::RadioPower;
 use sottomano_toml_config::Config;
 
-use super::wifi_adapter::{WifiAdapterReadings, WifiRowInput};
+use super::wifi_adapter::WifiAdapterReadings;
 use crate::group_indicators::{
     node_tree::{
-        GestureResponse, IndicatorState, NodeAction, NodeGesture, NodeGestures, NodePlace,
-        NodeStateMessage, PanelItem, PanelNode,
+        GestureResponse, HoverCarded, IndicatorState, NodeAction, NodeCard, NodeGesture,
+        NodeGestures, NodePlace, NodeStateMessage, PanelItem, PanelNode, PlacedReading,
     },
     toggle_control::SwitchPosition,
 };
@@ -44,60 +44,18 @@ impl From<NodeStateMessage> for AllWifiRadiosMessage {
     }
 }
 
-impl AllWifiRadios {
-    pub fn name(&self) -> NodeName {
-        NodeName::fixed(ALL_WIFI_RADIOS_NAME)
-    }
-
-    pub fn sections(&self, readings: &WifiAdapterReadings) -> Vec<Section> {
-        vec![Section::new(
-            "Radio power",
-            dictionary_table([LabeledValue::new(
-                ALL_WIFI_RADIOS_NAME,
-                readings.radio_power.label(),
-            )]),
-        )]
-    }
-
-    fn icon_view<'node>(
-        &self,
-        config: &Config,
-        readings: &WifiAdapterReadings,
-    ) -> Element<'node, AllWifiRadiosMessage> {
-        let glyph = match readings.radio_power {
-            RadioPower::On => Phosphor::WifiHigh(Weight::Regular),
-            RadioPower::Off => Phosphor::WifiSlash(Weight::Regular),
-        };
-        status_glyph(
-            glyph.into(),
-            StatusLook::from(SwitchPosition::from(readings.radio_power)),
-            config.theme.font.icon_size_px,
-        )
-    }
-
-    fn value_view<'node>(
-        &self,
-        config: &'node Config,
-        readings: &'node WifiAdapterReadings,
-        gestures: &NodeGestures<'node, AllWifiRadiosMessage>,
-    ) -> Element<'node, AllWifiRadiosMessage> {
-        readings
-            .freshness
-            .value(&readings.radio_power)
-            .view(config, |_| gestures.power_glyph().view(config))
-    }
-}
+impl AllWifiRadios {}
 
 impl PanelNode for AllWifiRadios {
     type Message = AllWifiRadiosMessage;
-    type Input<'input> = WifiRowInput<'input>;
+    type Input<'input> = PlacedReading<'input, WifiAdapterReadings>;
 
     fn gestures<'node>(
         &'node self,
         _config: &'node Config,
-        input: WifiRowInput<'node>,
+        input: PlacedReading<'node, WifiAdapterReadings>,
     ) -> NodeGestures<'node, AllWifiRadiosMessage> {
-        let readings = input.readings;
+        let readings = input.reading;
         NodeGestures {
             gestures: vec![NodeGesture {
                 gesture: MouseGesture::LeftClick,
@@ -118,22 +76,48 @@ impl PanelNode for AllWifiRadios {
         &'node self,
         config: &'node Config,
         _clock: Clock,
-        input: WifiRowInput<'node>,
+        input: PlacedReading<'node, WifiAdapterReadings>,
     ) -> Element<'node, AllWifiRadiosMessage> {
+        fn value_view<'node>(
+            config: &'node Config,
+            readings: &'node WifiAdapterReadings,
+            gestures: &NodeGestures<'node, AllWifiRadiosMessage>,
+        ) -> Element<'node, AllWifiRadiosMessage> {
+            readings
+                .freshness
+                .value(&readings.radio_power)
+                .view(config, |_| gestures.power_glyph().view(config))
+        }
+
+        fn icon_view<'node>(
+            config: &Config,
+            readings: &WifiAdapterReadings,
+        ) -> Element<'node, AllWifiRadiosMessage> {
+            let glyph = match readings.radio_power {
+                RadioPower::On => Phosphor::WifiHigh(Weight::Regular),
+                RadioPower::Off => Phosphor::WifiSlash(Weight::Regular),
+            };
+            status_glyph(
+                glyph.into(),
+                StatusLook::from(SwitchPosition::from(readings.radio_power)),
+                config.theme.font.icon_size_px,
+            )
+        }
+
         let gestures = self.gestures(config, input);
         match input.place {
             NodePlace::MenuRow(layout) | NodePlace::MenuHeader(layout) => gestures
                 .menu_row(MenuRow::new(
                     MenuRowContent::new(self.name().to_string())
-                        .icon(move |_engagement| self.icon_view(config, input.readings))
-                        .value(self.value_view(config, input.readings, &gestures))
+                        .icon(move |_engagement| icon_view(config, input.reading))
+                        .value(value_view(config, input.reading, &gestures))
                         .toggles(self.state.toggles(config)),
                 ))
                 .view(layout, menu_metrics(config)),
             NodePlace::PanelItem => PanelItem::new(
                 row![
-                    self.icon_view(config, input.readings),
-                    self.value_view(config, input.readings, &gestures)
+                    icon_view(config, input.reading),
+                    value_view(config, input.reading, &gestures)
                 ]
                 .spacing(config.theme.spacing.item_gap)
                 .align_y(Alignment::Center)
@@ -141,7 +125,7 @@ impl PanelNode for AllWifiRadios {
             )
             .pressed_by(gestures)
             .view(&self.state, config),
-            NodePlace::Handle(_) => self.value_view(config, input.readings, &gestures),
+            NodePlace::Handle(_) => value_view(config, input.reading, &gestures),
         }
     }
 
@@ -158,5 +142,32 @@ impl PanelNode for AllWifiRadios {
             }
             AllWifiRadiosMessage::State(message) => self.state.update(message),
         }
+    }
+}
+
+impl HoverCarded for AllWifiRadios {
+    type CardInput<'input> = PlacedReading<'input, WifiAdapterReadings>;
+
+    fn name(&self) -> NodeName {
+        NodeName::fixed(ALL_WIFI_RADIOS_NAME)
+    }
+
+    fn card<'node>(
+        &'node self,
+        config: &'node Config,
+        _clock: Clock,
+        input: Self::CardInput<'node>,
+    ) -> NodeCard {
+        let readings = input.reading;
+        let sections = {
+            vec![Section::new(
+                "Radio power",
+                dictionary_table([LabeledValue::new(
+                    ALL_WIFI_RADIOS_NAME,
+                    readings.radio_power.label(),
+                )]),
+            )]
+        };
+        NodeCard::described(sections, &self.gestures(config, input))
     }
 }

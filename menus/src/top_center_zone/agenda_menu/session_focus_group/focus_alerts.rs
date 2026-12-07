@@ -7,7 +7,7 @@ use sottomano_system_readings::login_session_presence::session_power_actions::Se
 use sottomano_toml_config::{Config, severity::Severity};
 
 use super::{FocusAlertMessage, SessionFocusGroup, SessionFocusMessage, WarningSnooze};
-use crate::group_indicators::node_tree::NodeAction;
+use crate::group_indicators::node_tree::{HoverCarded, NodeAction};
 
 pub(super) fn break_action_buttons() -> [OngoingToastActionButton<FocusAlertMessage>; 3] {
     [

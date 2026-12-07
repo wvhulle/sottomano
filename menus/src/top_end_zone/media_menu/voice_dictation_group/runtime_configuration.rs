@@ -22,10 +22,10 @@ use sottomano_surfaces::{
 };
 use sottomano_toml_config::Config;
 
-use super::{RUNTIME_CONFIGURATION_NAME, VoiceReadings, VoiceRowInput};
+use super::{RUNTIME_CONFIGURATION_NAME, VoiceReadings};
 use crate::group_indicators::node_tree::{
-    IndicatorState, NodeAction, NodePlace, NodeStateMessage, NodeValue, PanelItem, PanelNode,
-    Presence,
+    HoverCarded, IndicatorState, NodeAction, NodeCard, NodePlace, NodeStateMessage, NodeValue,
+    PanelItem, PanelNode, PlacedReading,
 };
 
 fn runtime_configuration_rows(engine: &DictationEngine) -> impl Iterator<Item = LabeledValue> {
@@ -64,63 +64,42 @@ pub struct RuntimeConfiguration {
     pub state: IndicatorState,
 }
 
-impl RuntimeConfiguration {
-    pub fn name(&self) -> NodeName {
-        NodeName::fixed(RUNTIME_CONFIGURATION_NAME)
-    }
-
-    pub fn presence(&self, readings: &VoiceReadings) -> Presence {
-        match readings.loaded_engine() {
-            Some(_) => Presence::Listed,
-            None => Presence::Unlisted,
-        }
-    }
-
-    pub fn sections(&self, readings: &VoiceReadings) -> Vec<Section> {
-        let Some(loaded) = readings.loaded_engine() else {
-            return Vec::new();
-        };
-        readings
-            .engine
-            .hover_card_with(runtime_configuration_hover_card(loaded))
-    }
-
-    fn icon_view<'node>(&self, config: &Config) -> Element<'node, NodeStateMessage> {
-        IconGlyph::from(Phosphor::SlidersHorizontal(Weight::Regular))
-            .view(config.theme.font.icon_size_px, text_color)
-    }
-
-    fn value_view<'node>(
-        &self,
-        config: &'node Config,
-        readings: &'node VoiceReadings,
-    ) -> Element<'node, NodeStateMessage> {
-        NodeValue::from(&readings.engine).view(config, |_| Space::new().into())
-    }
-}
+impl RuntimeConfiguration {}
 
 impl PanelNode for RuntimeConfiguration {
     type Message = NodeStateMessage;
-    type Input<'input> = VoiceRowInput<'input>;
+    type Input<'input> = PlacedReading<'input, VoiceReadings>;
 
     fn view<'node>(
         &'node self,
         config: &'node Config,
         _clock: Clock,
-        input: VoiceRowInput<'node>,
+        input: PlacedReading<'node, VoiceReadings>,
     ) -> Element<'node, NodeStateMessage> {
+        fn value_view<'node>(
+            config: &'node Config,
+            readings: &'node VoiceReadings,
+        ) -> Element<'node, NodeStateMessage> {
+            NodeValue::from(&readings.engine).view(config, |_| Space::new().into())
+        }
+
+        fn icon_view<'node>(config: &Config) -> Element<'node, NodeStateMessage> {
+            IconGlyph::from(Phosphor::SlidersHorizontal(Weight::Regular))
+                .view(config.theme.font.icon_size_px, text_color)
+        }
+
         match input.place {
             NodePlace::MenuRow(layout) | NodePlace::MenuHeader(layout) => MenuRow::new(
                 MenuRowContent::new(self.name().to_string())
-                    .icon(move |_engagement| self.icon_view(config))
-                    .value(self.value_view(config, input.readings))
+                    .icon(move |_engagement| icon_view(config))
+                    .value(value_view(config, input.reading))
                     .toggles(self.state.toggles(config)),
             )
             .view(layout, menu_metrics(config)),
-            NodePlace::PanelItem => PanelItem::new(self.icon_view(config))
-                .value(self.value_view(config, input.readings))
+            NodePlace::PanelItem => PanelItem::new(icon_view(config))
+                .value(value_view(config, input.reading))
                 .view(&self.state, config),
-            NodePlace::Handle(_) => self.value_view(config, input.readings),
+            NodePlace::Handle(_) => value_view(config, input.reading),
         }
     }
 
@@ -131,5 +110,31 @@ impl PanelNode for RuntimeConfiguration {
         _clock: Clock,
     ) -> NodeAction<NodeStateMessage> {
         self.state.update(message)
+    }
+}
+
+impl HoverCarded for RuntimeConfiguration {
+    type CardInput<'input> = PlacedReading<'input, VoiceReadings>;
+
+    fn name(&self) -> NodeName {
+        NodeName::fixed(RUNTIME_CONFIGURATION_NAME)
+    }
+
+    fn card<'node>(
+        &'node self,
+        config: &'node Config,
+        _clock: Clock,
+        input: Self::CardInput<'node>,
+    ) -> NodeCard {
+        let readings = input.reading;
+        let sections = 'sections: {
+            let Some(loaded) = readings.loaded_engine() else {
+                break 'sections Vec::new();
+            };
+            readings
+                .engine
+                .hover_card_with(runtime_configuration_hover_card(loaded))
+        };
+        NodeCard::described(sections, &self.gestures(config, input))
     }
 }

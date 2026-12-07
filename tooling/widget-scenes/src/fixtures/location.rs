@@ -1,8 +1,8 @@
 use jiff::Timestamp;
 use situo_client::{
     AccessPointExclusions, BeaconDbEstimate, CellRadio, DecidingSource, FixOrigin, GeoCoordinates,
-    LocationFix, NearestPlace, ObservationCounts, PositionEstimate, RadioSource, ServingCell,
-    SourceLookup, SourceLookupOutcome, UpdateSchedule, UpdateStatus, UpdateTrigger,
+    LocationFix, LocationUpdate, NearestPlace, ObservationCounts, PositionEstimate, RadioSource,
+    ServingCell, SourceLookup, SourceLookupOutcome, UpdateSchedule, UpdateStatus, UpdateTrigger,
 };
 use sottomano_menus::{
     group_menus::group_menu_state::GroupMenuTopic,
@@ -15,7 +15,6 @@ use sottomano_menus::{
 use sottomano_surfaces::{
     background_runtime::clock::Clock, indicator_group_identity::IndicatorGroupFamily,
 };
-use sottomano_system_readings::weather::situo_location_fix::Location;
 use sottomano_toml_config::{Config, screen_edges::Position};
 use uom::si::{
     angle::degree,
@@ -41,9 +40,9 @@ pub fn group(config: &Config, clock: Clock) -> ShowcasedGroup {
     ShowcasedGroup::seeded(seed(clock), config, clock)
 }
 
-pub(crate) fn porto_location(clock: Clock) -> Location {
-    Location {
-        geo: porto_location_fix(clock),
+pub(crate) fn porto_location(clock: Clock) -> LocationUpdate {
+    LocationUpdate {
+        fix: porto_location_fix(clock),
         update_schedule: UpdateSchedule::from_wire(
             900,
             30,

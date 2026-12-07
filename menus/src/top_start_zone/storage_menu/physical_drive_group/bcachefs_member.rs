@@ -22,12 +22,13 @@ use sottomano_system_readings::disk_storage::{
 };
 use sottomano_toml_config::{Config, severity::Severity};
 
-use super::disk_drive_card::{DiskReadings, DiskRowInput};
+use super::disk_drive_card::DiskReadings;
 use crate::group_indicators::{
     gauge::percent_fill,
     indicator_alert::NodeAlert,
     node_tree::{
-        IndicatorState, NodeAction, NodePlace, NodeStateMessage, NodeValue, PanelItem, PanelNode,
+        HoverCarded, IndicatorState, NodeAction, NodeCard, NodePlace, NodeStateMessage, NodeValue,
+        PanelItem, PanelNode, PlacedReading,
     },
 };
 
@@ -95,24 +96,12 @@ pub struct BcachefsMember {
 }
 
 impl BcachefsMember {
-    pub fn name(&self) -> NodeName {
-        NodeName::Named(self.partition.clone().into())
-    }
-
     fn device<'node>(&self, readings: &'node DiskReadings) -> Option<&'node BcachefsDeviceSpace> {
         member_devices(readings.space.get()?).find(|device| device.partition == self.partition)
     }
 
     pub fn member_alert<Message>(&self, device: &BcachefsDeviceSpace) -> NodeAlert<Message> {
         NodeAlert::from(BcachefsMemberIndicator { device }.writable_severity())
-    }
-
-    pub fn sections(&self, readings: &DiskReadings) -> Vec<Section> {
-        let member_sections = match self.device(readings) {
-            Some(device) => BcachefsMemberIndicator { device }.hover_card(),
-            None => Vec::new(),
-        };
-        readings.space.hover_card_with(member_sections)
     }
 
     fn icon_view<'node>(
@@ -153,26 +142,26 @@ impl BcachefsMember {
 
 impl PanelNode for BcachefsMember {
     type Message = NodeStateMessage;
-    type Input<'input> = DiskRowInput<'input>;
+    type Input<'input> = PlacedReading<'input, DiskReadings>;
 
     fn view<'node>(
         &'node self,
         config: &'node Config,
         _clock: Clock,
-        input: DiskRowInput<'node>,
+        input: PlacedReading<'node, DiskReadings>,
     ) -> Element<'node, NodeStateMessage> {
         match input.place {
             NodePlace::MenuRow(layout) | NodePlace::MenuHeader(layout) => MenuRow::new(
                 MenuRowContent::new(self.name().to_string())
-                    .icon(move |_engagement| self.icon_view(config, input.readings))
-                    .value(self.value_view(config, input.readings))
+                    .icon(move |_engagement| self.icon_view(config, input.reading))
+                    .value(self.value_view(config, input.reading))
                     .toggles(self.state.toggles(config)),
             )
             .view(layout, menu_metrics(config)),
-            NodePlace::PanelItem => PanelItem::new(self.icon_view(config, input.readings))
-                .value(self.value_view(config, input.readings))
+            NodePlace::PanelItem => PanelItem::new(self.icon_view(config, input.reading))
+                .value(self.value_view(config, input.reading))
                 .view(&self.state, config),
-            NodePlace::Handle(_) => self.value_view(config, input.readings),
+            NodePlace::Handle(_) => self.value_view(config, input.reading),
         }
     }
 
@@ -183,5 +172,30 @@ impl PanelNode for BcachefsMember {
         _clock: Clock,
     ) -> NodeAction<NodeStateMessage> {
         self.state.update(message)
+    }
+}
+
+impl HoverCarded for BcachefsMember {
+    type CardInput<'input> = PlacedReading<'input, DiskReadings>;
+
+    fn name(&self) -> NodeName {
+        NodeName::Named(self.partition.clone().into())
+    }
+
+    fn card<'node>(
+        &'node self,
+        config: &'node Config,
+        _clock: Clock,
+        input: Self::CardInput<'node>,
+    ) -> NodeCard {
+        let readings = input.reading;
+        let sections = {
+            let member_sections = match self.device(readings) {
+                Some(device) => BcachefsMemberIndicator { device }.hover_card(),
+                None => Vec::new(),
+            };
+            readings.space.hover_card_with(member_sections)
+        };
+        NodeCard::described(sections, &self.gestures(config, input))
     }
 }

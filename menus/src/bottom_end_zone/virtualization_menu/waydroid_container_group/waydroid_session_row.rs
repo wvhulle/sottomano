@@ -32,13 +32,14 @@ use sottomano_system_readings::waydroid_container::{
 };
 use sottomano_toml_config::Config;
 
-use super::{WaydroidReadings, WaydroidRowInput, waydroid_rows::SESSION_ROW_NAME};
+use super::{WaydroidReadings, waydroid_rows::SESSION_ROW_NAME};
 use crate::{
     bottom_end_zone::virtualization_menu::row_power::{power_change_task, power_switched},
     group_indicators::{
         node_tree::{
-            GestureResponse, IndicatorState, NodeAction, NodeGesture, NodeGestures, NodePlace,
-            NodeStateMessage, NodeValue, PanelItem, PanelNode,
+            GestureResponse, HoverCarded, IndicatorState, NodeAction, NodeCard, NodeGesture,
+            NodeGestures, NodePlace, NodeStateMessage, NodeValue, PanelItem, PanelNode,
+            PlacedReading,
         },
         toggle_control::SwitchPosition,
     },
@@ -73,32 +74,6 @@ fn session_position(state: &WaydroidState) -> SwitchPosition {
 }
 
 impl WaydroidSessionRow {
-    pub fn name(&self) -> NodeName {
-        NodeName::fixed(SESSION_ROW_NAME)
-    }
-
-    pub fn sections(&self, readings: &WaydroidReadings) -> Vec<Section> {
-        let Some(WaydroidState::Session {
-            session_state,
-            user_name,
-            lcd_density,
-        }) = readings.shown_state()
-        else {
-            return vec![Section::new(
-                "Status",
-                dictionary_table([LabeledValue::new("Session", "none")]),
-            )];
-        };
-        let mut detail_entries = vec![LabeledValue::new("Session", session_state.clone())];
-        if let SessionUserName::Reported(user_name) = user_name {
-            detail_entries.push(LabeledValue::new("User", user_name.clone()));
-        }
-        if let SessionLcdDensity::Reported(lcd_density) = lcd_density {
-            detail_entries.push(LabeledValue::new("Screen density", lcd_density.clone()));
-        }
-        vec![Section::new("Status", dictionary_table(detail_entries))]
-    }
-
     fn look(state: &WaydroidState) -> StatusLook {
         match state {
             WaydroidState::Session { .. } => StatusLook::default(),
@@ -109,22 +84,10 @@ impl WaydroidSessionRow {
         }
     }
 
-    pub fn icon_view<'node>(
-        &self,
-        config: &Config,
-        state: &WaydroidState,
-    ) -> Element<'node, WaydroidSessionMessage> {
-        status_glyph(
-            session_glyph(),
-            Self::look(state),
-            config.theme.font.icon_size_px,
-        )
-    }
-
     pub fn value_view<'node>(
         &'node self,
         config: &'node Config,
-        input: WaydroidRowInput<'node>,
+        input: PlacedReading<'node, WaydroidReadings>,
         state: &WaydroidState,
     ) -> Element<'node, WaydroidSessionMessage> {
         let label = match state {
@@ -141,16 +104,27 @@ impl WaydroidSessionRow {
 
 impl PanelNode for WaydroidSessionRow {
     type Message = WaydroidSessionMessage;
-    type Input<'input> = WaydroidRowInput<'input>;
+    type Input<'input> = PlacedReading<'input, WaydroidReadings>;
 
     fn view<'node>(
         &'node self,
         config: &'node Config,
         _clock: Clock,
-        input: WaydroidRowInput<'node>,
+        input: PlacedReading<'node, WaydroidReadings>,
     ) -> Element<'node, WaydroidSessionMessage> {
-        let Some(state) = input.readings.shown_state() else {
-            return NodeValue::from(&input.readings.listing)
+        fn icon_view<'node>(
+            config: &Config,
+            state: &WaydroidState,
+        ) -> Element<'node, WaydroidSessionMessage> {
+            status_glyph(
+                session_glyph(),
+                WaydroidSessionRow::look(state),
+                config.theme.font.icon_size_px,
+            )
+        }
+
+        let Some(state) = input.reading.shown_state() else {
+            return NodeValue::from(&input.reading.listing)
                 .view(config, |_listing| Space::new().into());
         };
         match input.place {
@@ -167,7 +141,7 @@ impl PanelNode for WaydroidSessionRow {
                         .toggles(self.state.toggles(config)),
                 ))
                 .view(layout, menu_metrics(config)),
-            NodePlace::PanelItem => PanelItem::new(self.icon_view(config, state))
+            NodePlace::PanelItem => PanelItem::new(icon_view(config, state))
                 .value(self.value_view(config, input, state))
                 .pressed_by(self.gestures(config, input))
                 .view(&self.state, config),
@@ -178,9 +152,9 @@ impl PanelNode for WaydroidSessionRow {
     fn gestures<'node>(
         &'node self,
         _config: &'node Config,
-        input: WaydroidRowInput<'node>,
+        input: PlacedReading<'node, WaydroidReadings>,
     ) -> NodeGestures<'node, WaydroidSessionMessage> {
-        let Some(state) = input.readings.shown_state() else {
+        let Some(state) = input.reading.shown_state() else {
             return NodeGestures::default();
         };
         let position = session_position(state);
@@ -222,5 +196,44 @@ impl PanelNode for WaydroidSessionRow {
             }
             WaydroidSessionMessage::State(message) => self.state.update(message),
         }
+    }
+}
+
+impl HoverCarded for WaydroidSessionRow {
+    type CardInput<'input> = PlacedReading<'input, WaydroidReadings>;
+
+    fn name(&self) -> NodeName {
+        NodeName::fixed(SESSION_ROW_NAME)
+    }
+
+    fn card<'node>(
+        &'node self,
+        config: &'node Config,
+        _clock: Clock,
+        input: Self::CardInput<'node>,
+    ) -> NodeCard {
+        let readings = input.reading;
+        let sections = 'sections: {
+            let Some(WaydroidState::Session {
+                session_state,
+                user_name,
+                lcd_density,
+            }) = readings.shown_state()
+            else {
+                break 'sections vec![Section::new(
+                    "Status",
+                    dictionary_table([LabeledValue::new("Session", "none")]),
+                )];
+            };
+            let mut detail_entries = vec![LabeledValue::new("Session", session_state.clone())];
+            if let SessionUserName::Reported(user_name) = user_name {
+                detail_entries.push(LabeledValue::new("User", user_name.clone()));
+            }
+            if let SessionLcdDensity::Reported(lcd_density) = lcd_density {
+                detail_entries.push(LabeledValue::new("Screen density", lcd_density.clone()));
+            }
+            vec![Section::new("Status", dictionary_table(detail_entries))]
+        };
+        NodeCard::described(sections, &self.gestures(config, input))
     }
 }

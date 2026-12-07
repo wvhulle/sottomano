@@ -19,7 +19,7 @@ use super::{
     tray_group::{TrayInput, TrayMessage},
 };
 use crate::group_indicators::node_tree::{
-    CascadeGroup, NodeAction, NodeCard, NodePlace, NodeStateMessage, PanelNode,
+    CascadeGroup, HoverCarded, NodeAction, NodeCard, NodePlace, NodeStateMessage, PanelNode,
 };
 
 #[derive(Debug, Clone)]
@@ -54,7 +54,9 @@ impl SessionMenu {
         let row = NodeName::Named(key.name.clone());
         match key.group.family {
             IndicatorGroupFamily::IdleTimeouts => self.idle_pause_groups.card(config, clock, &row),
-            IndicatorGroupFamily::LoginSession => self.login_session_group.card(config, &row),
+            IndicatorGroupFamily::LoginSession => {
+                self.login_session_group.card(config, clock, &row)
+            }
             IndicatorGroupFamily::Tray => self.tray_group.card(
                 config,
                 TrayInput {

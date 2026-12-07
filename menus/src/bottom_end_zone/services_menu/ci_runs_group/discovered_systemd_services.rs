@@ -9,10 +9,7 @@ use sottomano_system_readings::{
     },
 };
 
-use crate::group_indicators::{
-    node_tree::{BusLink, NodeFeed},
-    subscribed_snapshot::SubscribedSnapshot,
-};
+use crate::group_indicators::{node_tree::BusLink, subscribed_snapshot::SubscribedSnapshot};
 
 const DISCOVERED_SCOPES: [SystemdUnitScope; 2] =
     [SystemdUnitScope::UserSession, SystemdUnitScope::SystemWide];
@@ -34,16 +31,15 @@ impl DiscoveredSystemdServices {
         desktop_buses: &BusLink<DesktopBuses>,
     ) -> Subscription<ScopedServiceCommands> {
         Subscription::batch(DISCOVERED_SCOPES.map(|scope| {
-            NodeFeed::keyed_on_bus::<ServiceCommands, _, SystemdUnitScope>(
-                desktop_buses,
-                scope,
-                |buses, scope| OnBus {
-                    bus: scope.scope_bus(&buses),
-                    inputs: scope,
-                },
-                |scope, delivery| ScopedServiceCommands { scope, delivery },
-            )
-            .subscription()
+            desktop_buses
+                .keyed_snapshot_subscription::<ServiceCommands, SystemdUnitScope>(
+                    scope,
+                    |buses, scope| OnBus {
+                        bus: scope.scope_bus(&buses),
+                        inputs: scope,
+                    },
+                )
+                .map(|(scope, delivery)| ScopedServiceCommands { scope, delivery })
         }))
     }
 

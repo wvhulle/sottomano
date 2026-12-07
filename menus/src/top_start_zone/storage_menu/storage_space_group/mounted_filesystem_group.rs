@@ -39,8 +39,8 @@ use super::{
 };
 use crate::group_indicators::{
     node_tree::{
-        AlertDeclaration, GroupState, IndicatorState, NodeAction, NodeCard, NodePlace,
-        NodeStateMessage, PanelItem, PanelNode, PinState, Presence, RestoredStates,
+        AlertDeclaration, GroupState, HoverCarded, IndicatorState, NodeAction, NodeCard, NodePlace,
+        NodeStateMessage, PanelItem, PanelNode, PinState, PlacedReading, Presence, RestoredStates,
     },
     subscribed_snapshot::SubscribedSnapshot,
 };
@@ -56,12 +56,6 @@ pub fn mount_group_identity(primary_mount_point: &Path) -> IndicatorGroupIdentit
 pub struct FilesystemReadings {
     pub usage: SubscribedSnapshot<FilesystemUsage>,
     pub subvolume_usage: SubscribedSnapshot<BcachefsSubvolumeUsage>,
-}
-
-#[derive(Clone, Copy)]
-pub struct FilesystemRowInput<'input> {
-    pub readings: &'input FilesystemReadings,
-    pub place: NodePlace,
 }
 
 pub struct FilesystemCard {
@@ -136,20 +130,11 @@ impl FilesystemCard {
         }
     }
 
-    pub fn name(&self) -> NodeName {
-        NodeName::Named(format!("Filesystem {}", self.mount.primary_mount_point().display()).into())
-    }
-
-    fn row_input(&self, place: NodePlace) -> FilesystemRowInput<'_> {
-        FilesystemRowInput {
-            readings: &self.readings,
+    fn row_input(&self, place: NodePlace) -> PlacedReading<'_, FilesystemReadings> {
+        PlacedReading {
+            reading: &self.readings,
             place,
         }
-    }
-
-    fn icon_view<'node>(&self, config: &Config) -> Element<'node, FilesystemMessage> {
-        IconGlyph::from(Phosphor::Archive(Weight::Regular))
-            .view(config.theme.font.icon_size_px, text_color)
     }
 
     pub fn rows_view<'node>(
@@ -220,7 +205,7 @@ impl FilesystemCard {
         .chain(subvolume_rows)
         .chain(
             [
-                (self.subvolume_failure.presence(&self.readings) == Presence::Listed
+                (self.presence_of_subvolume_failure() == Presence::Listed
                     && shown(&self.subvolume_failure.state))
                 .then(|| {
                     placed(
@@ -230,7 +215,7 @@ impl FilesystemCard {
                             .map(FilesystemMessage::SubvolumeFailure),
                     )
                 }),
-                (self.snapshot_deletion.presence(&self.readings) == Presence::Listed
+                (SnapshotDeletionState::presence(&self.readings) == Presence::Listed
                     && shown(&self.snapshot_deletion.state))
                 .then(|| {
                     placed(
@@ -247,51 +232,11 @@ impl FilesystemCard {
         .collect()
     }
 
-    pub fn card(&self, row_name: &NodeName, config: &Config) -> NodeCard {
-        let headline_name = self.filesystem_space.name();
-        let row_name = self.state.headline_row(row_name, &headline_name);
+    pub(crate) fn presence_of_subvolume_failure(&self) -> Presence {
         let readings = &self.readings;
-        match row_name {
-            name if *name == self.filesystem_space.name() => NodeCard::described(
-                self.filesystem_space.sections(readings),
-                &self
-                    .filesystem_space
-                    .gestures(config, self.row_input(NodePlace::PanelItem)),
-            ),
-            name if *name == self.subvolume_failure.name() => NodeCard::described(
-                self.subvolume_failure.sections(readings),
-                &self
-                    .subvolume_failure
-                    .gestures(config, self.row_input(NodePlace::PanelItem)),
-            ),
-            name if *name == self.snapshot_deletion.name() => NodeCard::described(
-                self.snapshot_deletion.sections(readings),
-                &self
-                    .snapshot_deletion
-                    .gestures(config, self.row_input(NodePlace::PanelItem)),
-            ),
-            name => self
-                .properties
-                .iter()
-                .find(|mounted_property| mounted_property.name() == *name)
-                .map(|mounted_property| {
-                    NodeCard::described(
-                        mounted_property.sections(readings),
-                        &mounted_property.gestures(config, self.row_input(NodePlace::PanelItem)),
-                    )
-                })
-                .or_else(|| {
-                    self.subvolumes
-                        .values()
-                        .find(|subvolume| subvolume.name() == *name)
-                        .map(|subvolume| {
-                            NodeCard::described(
-                                subvolume.sections(readings),
-                                &subvolume.gestures(config, self.row_input(NodePlace::PanelItem)),
-                            )
-                        })
-                })
-                .unwrap_or_else(NodeCard::default),
+        match readings.subvolume_usage.failure() {
+            Some(_) => Presence::Listed,
+            None => Presence::Unlisted,
         }
     }
 }
@@ -306,11 +251,16 @@ impl PanelNode for FilesystemCard {
         clock: Clock,
         place: NodePlace,
     ) -> Element<'node, FilesystemMessage> {
+        fn icon_view<'node>(config: &Config) -> Element<'node, FilesystemMessage> {
+            IconGlyph::from(Phosphor::Archive(Weight::Regular))
+                .view(config.theme.font.icon_size_px, text_color)
+        }
+
         match place {
             NodePlace::MenuHeader(layout) | NodePlace::MenuRow(layout) => MenuRow::new(
                 MenuRowContent::new(self.name().to_string())
-                    .icon(move |_engagement| self.icon_view(config))
-                    .value(self.filesystem_space.value_view(config, &self.readings))
+                    .icon(move |_engagement| icon_view(config))
+                    .value(FilesystemSpace::value_view(config, &self.readings))
                     .toggles(self.state.toggles(config, MenuRowEmphasis::Plain)),
             )
             .view(layout, menu_metrics(config)),
@@ -336,8 +286,8 @@ impl PanelNode for FilesystemCard {
             .align_y(Alignment::Center)
             .into(),
             NodePlace::Handle(_) => row![
-                self.icon_view(config),
-                self.filesystem_space.value_view(config, &self.readings)
+                icon_view(config),
+                FilesystemSpace::value_view(config, &self.readings)
             ]
             .spacing(config.theme.spacing.item_gap)
             .align_y(Alignment::Center)
@@ -390,6 +340,55 @@ impl PanelNode for FilesystemCard {
                 let inherit = NodeStateMessage::Inherit(self.state.setting());
                 NodeAction::Batch(vec![changed, self.to_rows(&inherit, config, clock)])
             }
+        }
+    }
+}
+
+impl HoverCarded for FilesystemCard {
+    type CardInput<'input> = &'input NodeName;
+
+    fn name(&self) -> NodeName {
+        NodeName::Named(format!("Filesystem {}", self.mount.primary_mount_point().display()).into())
+    }
+
+    fn card<'node>(
+        &'node self,
+        config: &'node Config,
+        clock: Clock,
+        row_name: &'node NodeName,
+    ) -> NodeCard {
+        let headline_name = self.filesystem_space.name();
+        let row_name = self.state.headline_row(row_name, &headline_name);
+        let _readings = &self.readings;
+        match row_name {
+            name if *name == self.filesystem_space.name() => {
+                self.filesystem_space
+                    .card(config, clock, self.row_input(NodePlace::PanelItem))
+            }
+            name if *name == self.subvolume_failure.name() => {
+                self.subvolume_failure
+                    .card(config, clock, self.row_input(NodePlace::PanelItem))
+            }
+            name if *name == self.snapshot_deletion.name() => {
+                self.snapshot_deletion
+                    .card(config, clock, self.row_input(NodePlace::PanelItem))
+            }
+            name => self
+                .properties
+                .iter()
+                .find(|mounted_property| mounted_property.name() == *name)
+                .map(|mounted_property| {
+                    mounted_property.card(config, clock, self.row_input(NodePlace::PanelItem))
+                })
+                .or_else(|| {
+                    self.subvolumes
+                        .values()
+                        .find(|subvolume| subvolume.name() == *name)
+                        .map(|subvolume| {
+                            subvolume.card(config, clock, self.row_input(NodePlace::PanelItem))
+                        })
+                })
+                .unwrap_or_else(NodeCard::default),
         }
     }
 }

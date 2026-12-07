@@ -5,7 +5,8 @@ use iced::{
     widget::{Column, Space, row},
 };
 use sottomano_surfaces::{
-    background_runtime::clock::Clock, hover_cards::IndicatorKey,
+    background_runtime::{background_work::snapshot_subscription, clock::Clock},
+    hover_cards::IndicatorKey,
     indicator_group_identity::IndicatorGroupIdentity,
 };
 use sottomano_toml_config::Config;
@@ -13,8 +14,8 @@ use sottomano_toml_config::Config;
 use super::zone_clock::{ZoneClock, ZoneClockMessage, ZoneTime, zone_clock_name};
 use crate::group_indicators::{
     node_tree::{
-        GroupSetting, IndicatorState, Liveness, NodeAction, NodeFeed, NodePlace, NodeStateMessage,
-        PanelNode, PinState, RestoredStates,
+        GroupSetting, IndicatorState, Liveness, NodeAction, NodePlace, NodeStateMessage, PanelNode,
+        PinState, RestoredStates,
     },
     subscribed_snapshot::SubscribedSnapshot,
 };
@@ -185,14 +186,11 @@ impl PanelNode for ZoneClocks {
                 .iter()
                 .filter(|zone_clock| zone_clock.state.liveness() != Liveness::Closed)
                 .map(|zone_clock| {
-                    NodeFeed::keyed::<ZoneTime, Tz>(
-                        zone_clock.zone,
-                        zone_clock.zone,
-                        |zone, delivery| {
+                    snapshot_subscription::<ZoneTime>(zone_clock.zone)
+                        .with(zone_clock.zone)
+                        .map(|(zone, delivery)| {
                             ZoneClocksMessage::Instance(zone, ZoneClockMessage::Time(delivery))
-                        },
-                    )
-                    .subscription()
+                        })
                 }),
         )
     }

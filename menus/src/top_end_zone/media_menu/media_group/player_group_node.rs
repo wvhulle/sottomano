@@ -28,7 +28,7 @@ use super::{
     player_commands::{raise_by_mpris, send},
     player_group::{CoverArt, PlayerGroup, PlayerHeaderInput, PlayerMessage, SessionCoverArt},
     seek_position::{SeekAvailability, SeekPositionMessage, seek_by},
-    session_buttons::{QuitMessage, StopMessage},
+    session_buttons::{QuitButton, QuitMessage, StopButton, StopMessage},
     track::{PlayingTrackMessage, cover_art_load},
     transport::TransportMessage,
 };
@@ -36,7 +36,7 @@ use crate::{
     group_indicators::{
         app_window_focus::AppWindowFocus,
         node_tree::{
-            GestureResponse, Liveness, NodeAction, NodeFeed, NodeGesture, NodeGestures, NodePlace,
+            GestureResponse, Liveness, NodeAction, NodeGesture, NodeGestures, NodePlace,
             NodeStateMessage, PanelItem, PanelNode, PinState, Presence,
         },
         subscribed_snapshot::{CommandOutcome, SubscribedSnapshot},
@@ -173,7 +173,7 @@ impl PanelNode for PlayerGroup {
                         };
                         let lyrics = listed(
                             self.lyrics_line.state.effective_pin(),
-                            self.lyrics_line.presence(&self.readings),
+                            self.presence_of_lyrics_line(),
                         )
                         .then(|| {
                             self.lyrics_line
@@ -182,7 +182,7 @@ impl PanelNode for PlayerGroup {
                         });
                         let seek = listed(
                             self.seek_position.state.effective_pin(),
-                            self.seek_position.presence(media, clock.instant),
+                            self.presence_of_seek_position(media, clock.instant),
                         )
                         .then(|| {
                             self.seek_position
@@ -202,12 +202,12 @@ impl PanelNode for PlayerGroup {
                                     .map(move |message| PlayerMessage::Transport(kind, message))
                             });
                         let stop =
-                            listed(self.stop.state.effective_pin(), self.stop.presence(media))
+                            listed(self.stop.state.effective_pin(), StopButton::presence(media))
                                 .then(|| {
                                     self.stop.view(config, clock, lent).map(PlayerMessage::Stop)
                                 });
                         let quit =
-                            listed(self.quit.state.effective_pin(), self.quit.presence(media))
+                            listed(self.quit.state.effective_pin(), QuitButton::presence(media))
                                 .then(|| {
                                     self.quit.view(config, clock, lent).map(PlayerMessage::Quit)
                                 });
@@ -370,13 +370,12 @@ impl PanelNode for PlayerGroup {
                     && lookup_enabled
                     && media.status == Status::Playing =>
             {
-                NodeFeed::keyed_on_bus::<TrackLyrics, _, LyricsQuery>(
-                    &self.system_bus,
-                    query.clone(),
-                    |bus, query| OnBus { bus, inputs: query },
-                    PlayerMessage::Lyrics,
-                )
-                .subscription()
+                self.system_bus
+                    .keyed_snapshot_subscription::<TrackLyrics, LyricsQuery>(
+                        query.clone(),
+                        |bus, query| OnBus { bus, inputs: query },
+                    )
+                    .map(|(key, fetch)| PlayerMessage::Lyrics(key, fetch))
             }
             TrackLyricsLookup::Queried { .. } | TrackLyricsLookup::Unqueried => {
                 Subscription::none()

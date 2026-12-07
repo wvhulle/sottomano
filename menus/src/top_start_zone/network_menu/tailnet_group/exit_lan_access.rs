@@ -19,13 +19,13 @@ use sottomano_system_readings::network_connectivity::tailscale_exit_nodes::{
 use sottomano_toml_config::Config;
 
 use super::{
-    TailnetReadings, TailnetRowInput,
+    TailnetReadings,
     tailnet_presses::{TailnetPress, TailnetRowMessage},
 };
 use crate::group_indicators::{
     node_tree::{
-        GestureResponse, IndicatorState, NodeAction, NodeGesture, NodeGestures, NodePlace,
-        NodeValue, PanelItem, PanelNode, Presence,
+        GestureResponse, HoverCarded, IndicatorState, NodeAction, NodeCard, NodeGesture,
+        NodeGestures, NodePlace, NodeValue, PanelItem, PanelNode, PlacedReading,
     },
     toggle_control::SwitchPosition,
 };
@@ -53,66 +53,18 @@ pub struct ExitLanAccess {
 
 impl ExitLanAccess {
     pub const NAME: &str = "LAN while exiting";
-
-    pub fn name(&self) -> NodeName {
-        NodeName::fixed(Self::NAME)
-    }
-
-    pub fn presence(&self, readings: &TailnetReadings) -> Presence {
-        match running_exit_node_choices(readings) {
-            Some(exit_node_choices) if !exit_node_choices.options.is_empty() => Presence::Listed,
-            Some(_) | None => Presence::Unlisted,
-        }
-    }
-
-    pub fn sections(&self, readings: &TailnetReadings) -> Vec<Section> {
-        let Some(exit_node_choices) = running_exit_node_choices(readings) else {
-            return Vec::new();
-        };
-        readings.exit_nodes.hover_card_with(vec![Section::new(
-            "Status",
-            dictionary_table([lan_access_entry(exit_node_choices)]),
-        )])
-    }
-
-    fn icon_view<'node>(
-        &self,
-        config: &Config,
-        readings: &TailnetReadings,
-    ) -> Element<'node, TailnetRowMessage> {
-        let look = match running_exit_node_choices(readings) {
-            Some(exit_node_choices) => {
-                StatusLook::from(SwitchPosition::from(exit_node_choices.lan_access))
-            }
-            None => StatusLook::default(),
-        };
-        status_glyph(
-            Phosphor::HouseLine(Weight::Regular).into(),
-            look,
-            config.theme.font.icon_size_px,
-        )
-    }
-
-    fn value_view<'node>(
-        &self,
-        config: &'node Config,
-        readings: &'node TailnetReadings,
-        gestures: &NodeGestures<'node, TailnetRowMessage>,
-    ) -> Element<'node, TailnetRowMessage> {
-        NodeValue::from(&readings.exit_nodes).view(config, |_| gestures.power_glyph().view(config))
-    }
 }
 
 impl PanelNode for ExitLanAccess {
     type Message = TailnetRowMessage;
-    type Input<'input> = TailnetRowInput<'input>;
+    type Input<'input> = PlacedReading<'input, TailnetReadings>;
 
     fn gestures<'node>(
         &'node self,
         _config: &'node Config,
-        input: TailnetRowInput<'node>,
+        input: PlacedReading<'node, TailnetReadings>,
     ) -> NodeGestures<'node, TailnetRowMessage> {
-        let readings = input.readings;
+        let readings = input.reading;
         let Some(exit_node_choices) = running_exit_node_choices(readings) else {
             return NodeGestures::default();
         };
@@ -138,22 +90,48 @@ impl PanelNode for ExitLanAccess {
         &'node self,
         config: &'node Config,
         _clock: Clock,
-        input: TailnetRowInput<'node>,
+        input: PlacedReading<'node, TailnetReadings>,
     ) -> Element<'node, TailnetRowMessage> {
+        fn value_view<'node>(
+            config: &'node Config,
+            readings: &'node TailnetReadings,
+            gestures: &NodeGestures<'node, TailnetRowMessage>,
+        ) -> Element<'node, TailnetRowMessage> {
+            NodeValue::from(&readings.exit_nodes)
+                .view(config, |_| gestures.power_glyph().view(config))
+        }
+
+        fn icon_view<'node>(
+            config: &Config,
+            readings: &TailnetReadings,
+        ) -> Element<'node, TailnetRowMessage> {
+            let look = match running_exit_node_choices(readings) {
+                Some(exit_node_choices) => {
+                    StatusLook::from(SwitchPosition::from(exit_node_choices.lan_access))
+                }
+                None => StatusLook::default(),
+            };
+            status_glyph(
+                Phosphor::HouseLine(Weight::Regular).into(),
+                look,
+                config.theme.font.icon_size_px,
+            )
+        }
+
         let gestures = self.gestures(config, input);
         match input.place {
             NodePlace::MenuRow(layout) | NodePlace::MenuHeader(layout) => gestures
                 .menu_row(MenuRow::new(
                     MenuRowContent::new(self.name().to_string())
-                        .icon(move |_engagement| self.icon_view(config, input.readings))
-                        .value(self.value_view(config, input.readings, &gestures))
+                        .icon(move |_engagement| icon_view(config, input.reading))
+                        .value(value_view(config, input.reading, &gestures))
                         .toggles(self.state.toggles(config)),
                 ))
                 .view(layout, menu_metrics(config)),
             NodePlace::PanelItem => PanelItem::new(
                 row![
-                    self.icon_view(config, input.readings),
-                    self.value_view(config, input.readings, &gestures)
+                    icon_view(config, input.reading),
+                    value_view(config, input.reading, &gestures)
                 ]
                 .spacing(config.theme.spacing.item_gap)
                 .align_y(Alignment::Center)
@@ -161,7 +139,7 @@ impl PanelNode for ExitLanAccess {
             )
             .pressed_by(gestures)
             .view(&self.state, config),
-            NodePlace::Handle(_) => self.value_view(config, input.readings, &gestures),
+            NodePlace::Handle(_) => value_view(config, input.reading, &gestures),
         }
     }
 
@@ -175,5 +153,32 @@ impl PanelNode for ExitLanAccess {
             TailnetRowMessage::Press(_) => NodeAction::None,
             TailnetRowMessage::State(message) => self.state.update(message),
         }
+    }
+}
+
+impl HoverCarded for ExitLanAccess {
+    type CardInput<'input> = PlacedReading<'input, TailnetReadings>;
+
+    fn name(&self) -> NodeName {
+        NodeName::fixed(Self::NAME)
+    }
+
+    fn card<'node>(
+        &'node self,
+        config: &'node Config,
+        _clock: Clock,
+        input: Self::CardInput<'node>,
+    ) -> NodeCard {
+        let readings = input.reading;
+        let sections = 'sections: {
+            let Some(exit_node_choices) = running_exit_node_choices(readings) else {
+                break 'sections Vec::new();
+            };
+            readings.exit_nodes.hover_card_with(vec![Section::new(
+                "Status",
+                dictionary_table([lan_access_entry(exit_node_choices)]),
+            )])
+        };
+        NodeCard::described(sections, &self.gestures(config, input))
     }
 }

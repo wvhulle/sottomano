@@ -1,7 +1,8 @@
 use corredo::popovers::{MenuRow, MenuRowContent, MenuRowEmphasis};
 use iced::{Alignment, Element, Subscription, Task, widget::Row};
 use sottomano_surfaces::{
-    background_runtime::clock::Clock, shell_theme::menu_row_metrics::menu_metrics,
+    background_runtime::{background_work::snapshot_subscription, clock::Clock},
+    shell_theme::menu_row_metrics::menu_metrics,
 };
 use sottomano_system_readings::{
     login_session_presence::{
@@ -20,7 +21,7 @@ use super::{
 use crate::{
     bottom_end_zone::session_menu::RowSelection,
     group_indicators::node_tree::{
-        NodeAction, NodeFeed, NodeOpening, NodePlace, NodeStateMessage, PanelItem, PanelNode,
+        HoverCarded, NodeAction, NodeOpening, NodePlace, NodeStateMessage, PanelItem, PanelNode,
         PinState,
     },
 };
@@ -212,23 +213,17 @@ impl PanelNode for IdlePauseGroups {
 
     fn subscription(&self, config: &Config) -> Subscription<IdlePauseMessage> {
         Subscription::batch([
-            NodeFeed::keyed_on_bus::<SleepObstacles, _, _>(
-                &self.system_bus,
-                config.panel_menus.agenda.session_focus.idle_detection_delay,
-                |bus, inputs| OnBus { bus, inputs },
-                |_, delivery| IdlePauseMessage::SleepObstacles(Box::new(delivery)),
-            )
-            .subscription(),
-            NodeFeed::on_bus::<ScreenSaverInhibitors, _>(
-                &self.session_bus,
-                |bus, ()| bus,
-                |delivery| IdlePauseMessage::IdleInhibitors(Box::new(delivery)),
-            )
-            .subscription(),
-            NodeFeed::snapshot_feed::<HibernateDelay>((), |delivery| {
-                IdlePauseMessage::HibernateDelay(Box::new(delivery))
-            })
-            .subscription(),
+            self.system_bus
+                .keyed_snapshot_subscription::<SleepObstacles, _>(
+                    config.panel_menus.agenda.session_focus.idle_detection_delay,
+                    |bus, inputs| OnBus { bus, inputs },
+                )
+                .map(|(_, delivery)| IdlePauseMessage::SleepObstacles(Box::new(delivery))),
+            self.session_bus
+                .snapshot_subscription::<ScreenSaverInhibitors>(|bus| bus)
+                .map(|delivery| IdlePauseMessage::IdleInhibitors(Box::new(delivery))),
+            snapshot_subscription::<HibernateDelay>(())
+                .map(|delivery| IdlePauseMessage::HibernateDelay(Box::new(delivery))),
         ])
     }
 }

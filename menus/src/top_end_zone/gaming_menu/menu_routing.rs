@@ -15,10 +15,11 @@ use super::{
     GamingMenu,
     gamepad_group::{GamepadGroup, GamepadMessage},
     steam_downloads_group::SteamDownloadsMessage,
-    steam_games_group::{SteamGamesInput, SteamGamesMessage},
+    steam_games_group::SteamGamesMessage,
 };
 use crate::group_indicators::node_tree::{
-    CascadeGroup, NodeAction, NodeCard, NodePlace, NodeStateMessage, PanelNode, Presence,
+    CascadeGroup, HoverCarded, NodeAction, NodeCard, NodePlace, NodeStateMessage, PanelNode,
+    PlacedReading, Presence,
 };
 
 #[derive(Debug, Clone)]
@@ -27,12 +28,6 @@ pub enum GamingMenuMessage {
     SteamDownloads(SteamDownloadsMessage),
     SteamGames(SteamGamesMessage),
     Shared(NodeStateMessage),
-}
-
-#[derive(Clone, Copy)]
-pub struct GamingMenuInput<'input> {
-    pub icon_catalog: &'input IconCatalog,
-    pub place: NodePlace,
 }
 
 impl GamingMenu {
@@ -44,11 +39,12 @@ impl GamingMenu {
     pub fn card(&self, key: &IndicatorKey, config: &Config, clock: Clock) -> NodeCard {
         match key.group.family {
             IndicatorGroupFamily::Gamepad => self.gamepad_group.card(key, config, clock),
-            IndicatorGroupFamily::SteamDownloads => self
-                .steam_downloads_group
-                .card(config, &NodeName::Named(key.name.clone())),
+            IndicatorGroupFamily::SteamDownloads => {
+                self.steam_downloads_group
+                    .card(config, clock, &NodeName::Named(key.name.clone()))
+            }
             IndicatorGroupFamily::SteamGame | IndicatorGroupFamily::SteamTools => {
-                self.steam_games_group.card(key, config)
+                self.steam_games_group.card(key, config, clock)
             }
             _ => NodeCard::default(),
         }
@@ -57,13 +53,13 @@ impl GamingMenu {
 
 impl PanelNode for GamingMenu {
     type Message = GamingMenuMessage;
-    type Input<'input> = GamingMenuInput<'input>;
+    type Input<'input> = PlacedReading<'input, IconCatalog>;
 
     fn view<'node>(
         &'node self,
         config: &'node Config,
         clock: Clock,
-        input: GamingMenuInput<'node>,
+        input: PlacedReading<'node, IconCatalog>,
     ) -> Element<'node, GamingMenuMessage> {
         let place = match input.place {
             NodePlace::MenuRow(layout) => NodePlace::MenuHeader(layout),
@@ -88,8 +84,8 @@ impl PanelNode for GamingMenu {
             .view(
                 config,
                 clock,
-                SteamGamesInput {
-                    icon_catalog: input.icon_catalog,
+                PlacedReading {
+                    reading: input.reading,
                     place,
                 },
             )

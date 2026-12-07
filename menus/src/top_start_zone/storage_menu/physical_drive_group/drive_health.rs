@@ -34,7 +34,8 @@ use sottomano_toml_config::{
 use crate::group_indicators::{
     indicator_alert::NodeAlert,
     node_tree::{
-        IndicatorState, NodeAction, NodePlace, NodeStateMessage, NodeValue, PanelItem, PanelNode,
+        HoverCarded, IndicatorState, NodeAction, NodeCard, NodePlace, NodeStateMessage, NodeValue,
+        PanelItem, PanelNode,
     },
     subscribed_snapshot::SubscribedSnapshot,
 };
@@ -134,14 +135,6 @@ impl From<NodeStateMessage> for DriveHealthMessage {
 }
 
 impl DriveHealthState {
-    pub fn name(&self) -> NodeName {
-        NodeName::fixed(DriveHealth::NAME)
-    }
-
-    pub fn sections(&self) -> Vec<Section> {
-        self.health.sections_described_by(drive_health_hover_card)
-    }
-
     fn icon_view<'node>(&self, config: &Config) -> Element<'node, DriveHealthMessage> {
         let look = match self.health.get() {
             Some(health) => StatusLook {
@@ -204,5 +197,23 @@ impl PanelNode for DriveHealthState {
             }
             DriveHealthMessage::State(message) => self.state.update(message),
         }
+    }
+}
+
+impl HoverCarded for DriveHealthState {
+    type CardInput<'input> = NodePlace;
+
+    fn name(&self) -> NodeName {
+        NodeName::fixed(DriveHealth::NAME)
+    }
+
+    fn card<'node>(
+        &'node self,
+        config: &'node Config,
+        _clock: Clock,
+        input: Self::CardInput<'node>,
+    ) -> NodeCard {
+        let sections = { self.health.sections_described_by(drive_health_hover_card) };
+        NodeCard::described(sections, &self.gestures(config, input))
     }
 }

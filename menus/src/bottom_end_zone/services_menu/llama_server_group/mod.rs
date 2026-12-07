@@ -1,3 +1,6 @@
+use sottomano_surfaces::background_runtime::background_work::snapshot_subscription;
+
+use crate::group_indicators::node_tree::HoverCarded;
 mod context_fill;
 mod generation_rate;
 mod gguf_model_card_sections;
@@ -48,8 +51,8 @@ use self::{
 };
 use crate::group_indicators::{
     node_tree::{
-        GroupState, IndicatorState, Liveness, NodeAction, NodeCard, NodeFeed, NodePlace,
-        NodeStateMessage, PanelItem, PanelNode, PinState,
+        GroupState, IndicatorState, Liveness, NodeAction, NodeCard, NodePlace, NodeStateMessage,
+        PanelItem, PanelNode, PinState,
     },
     subscribed_snapshot::SubscribedSnapshot,
     toggle_control::SwitchPresses,
@@ -64,12 +67,6 @@ const SERVER_SWITCH: UnitSwitchFace = UnitSwitchFace {
         turning_off: "stop llama-server and free the memory its models hold",
     },
 };
-
-#[derive(Clone, Copy)]
-pub struct LlamaServerInput<'input> {
-    pub server: &'input LlamaServer,
-    pub place: NodePlace,
-}
 
 pub struct LlamaServerGroup {
     pub user: ScopedLlamaServers,
@@ -118,16 +115,6 @@ impl Default for LlamaServerGroup {
 }
 
 impl LlamaServerGroup {
-    #[must_use]
-    pub fn name(&self) -> NodeName {
-        NodeName::fixed(IndicatorGroupFamily::LlamaServer.title())
-    }
-
-    fn icon_view<'node>(&self, config: &Config) -> Element<'node, LlamaServerMessage> {
-        IconGlyph::from(Phosphor::Robot(Weight::Regular))
-            .view(config.theme.font.icon_size_px, text_color)
-    }
-
     fn model_sections(&self) -> Vec<Section> {
         [
             self.model_props
@@ -177,14 +164,6 @@ impl LlamaServerGroup {
             .collect()
     }
 
-    #[must_use]
-    pub fn card(&self, row: &NodeName, config: &Config) -> NodeCard {
-        self.user
-            .card(row, config, || self.model_sections())
-            .or_else(|| self.system.card(row, config, || self.model_sections()))
-            .unwrap_or_default()
-    }
-
     fn to_rows(
         &mut self,
         message: &NodeStateMessage,
@@ -207,19 +186,17 @@ impl LlamaServerGroup {
             return Subscription::none();
         };
         let props = match &resident_model.instance {
-            ChildInstance::Listening(listening) => NodeFeed::snapshot_feed::<LlamaModelProps>(
-                listening.clone(),
-                LlamaServerMessage::ModelProps,
-            )
-            .subscription(),
+            ChildInstance::Listening(listening) => {
+                snapshot_subscription::<LlamaModelProps>(listening.clone())
+                    .map(LlamaServerMessage::ModelProps)
+            }
             ChildInstance::NotListening => Subscription::none(),
         };
         let gguf = match &resident_model.model_file {
-            ModelFileArgument::Given(model_file) => NodeFeed::snapshot_feed::<GgufModelCard>(
-                model_file.clone(),
-                LlamaServerMessage::GgufCard,
-            )
-            .subscription(),
+            ModelFileArgument::Given(model_file) => {
+                snapshot_subscription::<GgufModelCard>(model_file.clone())
+                    .map(LlamaServerMessage::GgufCard)
+            }
             ModelFileArgument::NotGiven => Subscription::none(),
         };
         let base_model = match self
@@ -227,11 +204,10 @@ impl LlamaServerGroup {
             .get()
             .and_then(GgufModelCard::base_model_repository)
         {
-            Some(repository) => NodeFeed::snapshot_feed::<HuggingFaceModelCard>(
-                repository.to_owned(),
-                LlamaServerMessage::BaseModelCard,
-            )
-            .subscription(),
+            Some(repository) => {
+                snapshot_subscription::<HuggingFaceModelCard>(repository.to_owned())
+                    .map(LlamaServerMessage::BaseModelCard)
+            }
             None => Subscription::none(),
         };
         Subscription::batch([props, gguf, base_model])
@@ -248,10 +224,15 @@ impl PanelNode for LlamaServerGroup {
         clock: Clock,
         place: NodePlace,
     ) -> Element<'node, LlamaServerMessage> {
+        fn icon_view<'node>(config: &Config) -> Element<'node, LlamaServerMessage> {
+            IconGlyph::from(Phosphor::Robot(Weight::Regular))
+                .view(config.theme.font.icon_size_px, text_color)
+        }
+
         match place {
             NodePlace::MenuHeader(layout) | NodePlace::MenuRow(layout) => MenuRow::new(
                 MenuRowContent::new(self.name().to_string())
-                    .icon(move |_engagement| self.icon_view(config))
+                    .icon(move |_engagement| icon_view(config))
                     .value(Row::new())
                     .toggles(self.state.toggles(config, MenuRowEmphasis::Plain)),
             )
@@ -276,9 +257,7 @@ impl PanelNode for LlamaServerGroup {
             )
             .align_y(Alignment::Center)
             .into(),
-            NodePlace::Handle(_) => row![self.icon_view(config)]
-                .align_y(Alignment::Center)
-                .into(),
+            NodePlace::Handle(_) => row![icon_view(config)].align_y(Alignment::Center).into(),
         }
     }
 
@@ -350,5 +329,28 @@ impl PanelNode for LlamaServerGroup {
             .into_iter()
             .chain(model_cards),
         )
+    }
+}
+
+impl HoverCarded for LlamaServerGroup {
+    type CardInput<'input> = &'input NodeName;
+
+    fn name(&self) -> NodeName {
+        NodeName::fixed(IndicatorGroupFamily::LlamaServer.title())
+    }
+
+    fn card<'node>(
+        &'node self,
+        config: &'node Config,
+        clock: Clock,
+        row: &'node NodeName,
+    ) -> NodeCard {
+        self.user
+            .card(row, config, || self.model_sections(), clock)
+            .or_else(|| {
+                self.system
+                    .card(row, config, || self.model_sections(), clock)
+            })
+            .unwrap_or_default()
     }
 }

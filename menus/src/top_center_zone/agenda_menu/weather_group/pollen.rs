@@ -33,17 +33,11 @@ use crate::group_indicators::{
     gauge::Gauge,
     indicator_alert::NodeAlert,
     node_tree::{
-        IndicatorState, NodeAction, NodePlace, NodeStateMessage, NodeValue, PanelItem, PanelNode,
-        Presence,
+        HoverCarded, IndicatorState, NodeAction, NodeCard, NodePlace, NodeStateMessage, NodeValue,
+        PanelItem, PanelNode, PlacedReading, Presence,
     },
     subscribed_snapshot::SubscribedSnapshot,
 };
-
-#[derive(Clone, Copy)]
-pub struct PollenRowInput<'input> {
-    pub pollen: &'input SubscribedSnapshot<Pollen>,
-    pub place: NodePlace,
-}
 
 struct ConcentrationThresholds {
     moderate: f64,
@@ -157,10 +151,6 @@ pub struct AllergenLevel {
 }
 
 impl AllergenLevel {
-    pub fn name(&self) -> NodeName {
-        NodeName::fixed(self.allergen.name())
-    }
-
     pub fn concentration<'pollen>(
         &self,
         pollen: &'pollen SubscribedSnapshot<Pollen>,
@@ -176,13 +166,6 @@ impl AllergenLevel {
             Some(_) => Presence::Listed,
             None => Presence::Unlisted,
         }
-    }
-
-    pub fn sections(&self, pollen: &SubscribedSnapshot<Pollen>) -> Vec<Section> {
-        let Some(concentration) = self.concentration(pollen) else {
-            return Vec::new();
-        };
-        pollen.hover_card_with(allergen_hover_card(concentration))
     }
 
     fn look(&self, pollen: &SubscribedSnapshot<Pollen>) -> StatusLook {
@@ -227,26 +210,26 @@ impl AllergenLevel {
 
 impl PanelNode for AllergenLevel {
     type Message = NodeStateMessage;
-    type Input<'input> = PollenRowInput<'input>;
+    type Input<'input> = PlacedReading<'input, SubscribedSnapshot<Pollen>>;
 
     fn view<'node>(
         &'node self,
         config: &'node Config,
         _clock: Clock,
-        input: PollenRowInput<'node>,
+        input: PlacedReading<'node, SubscribedSnapshot<Pollen>>,
     ) -> Element<'node, NodeStateMessage> {
         match input.place {
             NodePlace::MenuRow(layout) | NodePlace::MenuHeader(layout) => MenuRow::new(
                 MenuRowContent::new(self.name().to_string())
-                    .icon(move |_engagement| self.icon_view(config, input.pollen))
-                    .value(self.value_view(config, input.pollen))
+                    .icon(move |_engagement| self.icon_view(config, input.reading))
+                    .value(self.value_view(config, input.reading))
                     .toggles(self.state.toggles(config)),
             )
             .view(layout, menu_metrics(config)),
-            NodePlace::PanelItem => PanelItem::new(self.icon_view(config, input.pollen))
-                .value(self.value_view(config, input.pollen))
+            NodePlace::PanelItem => PanelItem::new(self.icon_view(config, input.reading))
+                .value(self.value_view(config, input.reading))
                 .view(&self.state, config),
-            NodePlace::Handle(_) => self.value_view(config, input.pollen),
+            NodePlace::Handle(_) => self.value_view(config, input.reading),
         }
     }
 
@@ -257,6 +240,30 @@ impl PanelNode for AllergenLevel {
         _clock: Clock,
     ) -> NodeAction<NodeStateMessage> {
         self.state.update(message)
+    }
+}
+
+impl HoverCarded for AllergenLevel {
+    type CardInput<'input> = PlacedReading<'input, SubscribedSnapshot<Pollen>>;
+
+    fn name(&self) -> NodeName {
+        NodeName::fixed(self.allergen.name())
+    }
+
+    fn card<'node>(
+        &'node self,
+        config: &'node Config,
+        _clock: Clock,
+        input: Self::CardInput<'node>,
+    ) -> NodeCard {
+        let pollen = input.reading;
+        let sections = 'sections: {
+            let Some(concentration) = self.concentration(pollen) else {
+                break 'sections Vec::new();
+            };
+            pollen.hover_card_with(allergen_hover_card(concentration))
+        };
+        NodeCard::described(sections, &self.gestures(config, input))
     }
 }
 
@@ -264,57 +271,41 @@ pub struct PollenSource {
     pub state: IndicatorState,
 }
 
-impl PollenSource {
-    pub fn name(&self) -> NodeName {
-        NodeName::fixed(Pollen::NAME)
-    }
-
-    pub fn presence(&self, pollen: &SubscribedSnapshot<Pollen>) -> Presence {
-        match NodeValue::from(pollen) {
-            NodeValue::Missing(cause) => cause.presence,
-            NodeValue::Fresh(_) | NodeValue::Stale(_) | NodeValue::Valueless => Presence::Unlisted,
-        }
-    }
-
-    pub fn sections(&self, pollen: &SubscribedSnapshot<Pollen>) -> Vec<Section> {
-        pollen.sections_described_by(|_| Vec::new())
-    }
-
-    fn icon_view<'node>(&self, config: &Config) -> Element<'node, NodeStateMessage> {
-        POLLEN_FALLBACK_GLYPH.view(config.theme.font.icon_size_px, text_color)
-    }
-
-    fn value_view<'node>(
-        &self,
-        config: &'node Config,
-        pollen: &'node SubscribedSnapshot<Pollen>,
-    ) -> Element<'node, NodeStateMessage> {
-        NodeValue::from(pollen).view(config, |_| Space::new().into())
-    }
-}
+impl PollenSource {}
 
 impl PanelNode for PollenSource {
     type Message = NodeStateMessage;
-    type Input<'input> = PollenRowInput<'input>;
+    type Input<'input> = PlacedReading<'input, SubscribedSnapshot<Pollen>>;
 
     fn view<'node>(
         &'node self,
         config: &'node Config,
         _clock: Clock,
-        input: PollenRowInput<'node>,
+        input: PlacedReading<'node, SubscribedSnapshot<Pollen>>,
     ) -> Element<'node, NodeStateMessage> {
+        fn value_view<'node>(
+            config: &'node Config,
+            pollen: &'node SubscribedSnapshot<Pollen>,
+        ) -> Element<'node, NodeStateMessage> {
+            NodeValue::from(pollen).view(config, |_| Space::new().into())
+        }
+
+        fn icon_view<'node>(config: &Config) -> Element<'node, NodeStateMessage> {
+            POLLEN_FALLBACK_GLYPH.view(config.theme.font.icon_size_px, text_color)
+        }
+
         match input.place {
             NodePlace::MenuRow(layout) | NodePlace::MenuHeader(layout) => MenuRow::new(
                 MenuRowContent::new(self.name().to_string())
-                    .icon(move |_engagement| self.icon_view(config))
-                    .value(self.value_view(config, input.pollen))
+                    .icon(move |_engagement| icon_view(config))
+                    .value(value_view(config, input.reading))
                     .toggles(self.state.toggles(config)),
             )
             .view(layout, menu_metrics(config)),
-            NodePlace::PanelItem => PanelItem::new(self.icon_view(config))
-                .value(self.value_view(config, input.pollen))
+            NodePlace::PanelItem => PanelItem::new(icon_view(config))
+                .value(value_view(config, input.reading))
                 .view(&self.state, config),
-            NodePlace::Handle(_) => self.value_view(config, input.pollen),
+            NodePlace::Handle(_) => value_view(config, input.reading),
         }
     }
 
@@ -325,5 +316,24 @@ impl PanelNode for PollenSource {
         _clock: Clock,
     ) -> NodeAction<NodeStateMessage> {
         self.state.update(message)
+    }
+}
+
+impl HoverCarded for PollenSource {
+    type CardInput<'input> = PlacedReading<'input, SubscribedSnapshot<Pollen>>;
+
+    fn name(&self) -> NodeName {
+        NodeName::fixed(Pollen::NAME)
+    }
+
+    fn card<'node>(
+        &'node self,
+        config: &'node Config,
+        _clock: Clock,
+        input: Self::CardInput<'node>,
+    ) -> NodeCard {
+        let pollen = input.reading;
+        let sections = { pollen.sections_described_by(|_| Vec::new()) };
+        NodeCard::described(sections, &self.gestures(config, input))
     }
 }

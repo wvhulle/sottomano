@@ -39,8 +39,8 @@ use crate::{
         gauge::Gauge,
         indicator_alert::NodeAlert,
         node_tree::{
-            BusLink, IndicatorState, Liveness, NodeAction, NodeFeed, NodePlace, NodeStateMessage,
-            NodeValue, PanelItem, PanelNode, Presence,
+            BusLink, HoverCarded, IndicatorState, Liveness, NodeAction, NodeCard, NodePlace,
+            NodeStateMessage, NodeValue, PanelItem, PanelNode, Presence,
         },
         subscribed_snapshot::SubscribedSnapshot,
     },
@@ -156,29 +156,6 @@ impl From<NodeStateMessage> for UsageWindowsMessage {
 }
 
 impl UsageWindowsRow {
-    #[must_use]
-    pub fn name(&self) -> NodeName {
-        NodeName::fixed(ClaudeUsageWindows::NAME)
-    }
-
-    #[must_use]
-    pub fn sections(&self, clock: Clock) -> Vec<Section> {
-        self.windows
-            .sections_described_by(|windows| claude_usage_windows_hover_card(windows, clock))
-    }
-
-    fn icon_view<'node>(
-        &self,
-        config: &Config,
-        look: StatusLook,
-    ) -> Element<'node, UsageWindowsMessage> {
-        status_glyph(
-            Phosphor::Gauge(Weight::Regular).into(),
-            look,
-            config.theme.font.icon_size_px,
-        )
-    }
-
     fn status_look(&self, clock: Clock) -> StatusLook {
         StatusLook {
             severity: self.windows.get().map_or(Severity::Normal, |reading| {
@@ -220,16 +197,27 @@ impl PanelNode for UsageWindowsRow {
         clock: Clock,
         place: NodePlace,
     ) -> Element<'node, UsageWindowsMessage> {
+        fn icon_view<'node>(
+            config: &Config,
+            look: StatusLook,
+        ) -> Element<'node, UsageWindowsMessage> {
+            status_glyph(
+                Phosphor::Gauge(Weight::Regular).into(),
+                look,
+                config.theme.font.icon_size_px,
+            )
+        }
+
         let look = self.status_look(clock);
         match place {
             NodePlace::MenuRow(layout) | NodePlace::MenuHeader(layout) => MenuRow::new(
                 MenuRowContent::new(self.name().to_string())
-                    .icon(move |_engagement| self.icon_view(config, look))
+                    .icon(move |_engagement| icon_view(config, look))
                     .value(self.value_view(config, look))
                     .toggles(self.state.toggles(config)),
             )
             .view(layout, menu_metrics(config)),
-            NodePlace::PanelItem => PanelItem::new(self.icon_view(config, look))
+            NodePlace::PanelItem => PanelItem::new(icon_view(config, look))
                 .value(self.value_view(config, look))
                 .view(&self.state, config),
             NodePlace::Handle(_) => self.value_view(config, look),
@@ -265,15 +253,34 @@ impl PanelNode for UsageWindowsRow {
         };
         match self.state.liveness() {
             Liveness::Closed => Subscription::none(),
-            Liveness::Open | Liveness::Pinned | Liveness::Watched => {
-                NodeFeed::keyed_on_bus::<ClaudeUsageWindows, _, PathBuf>(
-                    &self.system_bus,
+            Liveness::Open | Liveness::Pinned | Liveness::Watched => self
+                .system_bus
+                .keyed_snapshot_subscription::<ClaudeUsageWindows, PathBuf>(
                     credentials.clone(),
                     |bus, inputs| OnBus { bus, inputs },
-                    |_credentials, delivery| UsageWindowsMessage::Windows(Box::new(delivery)),
                 )
-                .subscription()
-            }
+                .map(|(_credentials, delivery)| UsageWindowsMessage::Windows(Box::new(delivery))),
         }
+    }
+}
+
+impl HoverCarded for UsageWindowsRow {
+    type CardInput<'input> = NodePlace;
+
+    fn name(&self) -> NodeName {
+        NodeName::fixed(ClaudeUsageWindows::NAME)
+    }
+
+    fn card<'node>(
+        &'node self,
+        config: &'node Config,
+        clock: Clock,
+        input: Self::CardInput<'node>,
+    ) -> NodeCard {
+        let sections = {
+            self.windows
+                .sections_described_by(|windows| claude_usage_windows_hover_card(windows, clock))
+        };
+        NodeCard::described(sections, &self.gestures(config, input))
     }
 }

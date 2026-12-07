@@ -1,3 +1,7 @@
+use crate::{
+    group_indicators::node_tree::PlacedReading,
+    top_end_zone::media_menu::media_group::player_group::PlayerReadings,
+};
 mod confirm_button;
 
 use std::borrow::Cow;
@@ -25,7 +29,6 @@ use sottomano_system_readings::media_playback_audio::mpris_players::{CommandOffe
 use sottomano_toml_config::{Config, severity::Severity};
 
 use self::confirm_button::configured_confirm_button;
-use super::player_group::PlayerRowInput;
 use crate::group_indicators::{
     indicator_controls::IndicatorPinning,
     node_tree::{
@@ -63,60 +66,58 @@ impl StopButton {
         NodeName::fixed(STOP_NAME)
     }
 
-    pub fn presence(&self, media: &Media) -> Presence {
+    pub fn presence(media: &Media) -> Presence {
         if media.capabilities.stop == CommandOffer::Offered && media.status != Status::Stopped {
             Presence::Listed
         } else {
             Presence::Unlisted
         }
     }
-
-    fn icon_view<'node>(&self, config: &Config) -> Element<'node, StopMessage> {
-        status_glyph(
-            IconGlyph::from(Phosphor::Stop(Activity::Off.weight())),
-            STOPPED_LOOK,
-            config.theme.font.icon_size_px,
-        )
-    }
 }
 
 impl PanelNode for StopButton {
     type Message = StopMessage;
-    type Input<'input> = PlayerRowInput<'input>;
+    type Input<'input> = PlacedReading<'input, PlayerReadings>;
 
     fn view<'node>(
         &'node self,
         config: &'node Config,
         _clock: Clock,
-        input: PlayerRowInput<'node>,
+        input: PlacedReading<'node, PlayerReadings>,
     ) -> Element<'node, StopMessage> {
+        fn icon_view<'node>(config: &Config) -> Element<'node, StopMessage> {
+            status_glyph(
+                IconGlyph::from(Phosphor::Stop(Activity::Off.weight())),
+                STOPPED_LOOK,
+                config.theme.font.icon_size_px,
+            )
+        }
+
         match input.place {
             NodePlace::MenuRow(layout) | NodePlace::MenuHeader(layout) => self
                 .gestures(config, input)
                 .menu_row(MenuRow::new(
                     MenuRowContent::new(self.name().to_string())
-                        .glyph(self.icon_view(config))
+                        .glyph(icon_view(config))
                         .toggles(self.state.toggles(config)),
                 ))
                 .view(layout, menu_metrics(config)),
-            NodePlace::PanelItem => PanelItem::new(self.icon_view(config))
+            NodePlace::PanelItem => PanelItem::new(icon_view(config))
                 .pressed_by(self.gestures(config, input))
                 .view(&self.state, config),
-            NodePlace::Handle(_) => self
-                .gestures(config, input)
-                .panel_item(self.icon_view(config)),
+            NodePlace::Handle(_) => self.gestures(config, input).panel_item(icon_view(config)),
         }
     }
 
     fn gestures<'node>(
         &'node self,
         _config: &'node Config,
-        input: PlayerRowInput<'node>,
+        input: PlacedReading<'node, PlayerReadings>,
     ) -> NodeGestures<'node, StopMessage> {
-        let Some(media) = input.readings.media.get() else {
+        let Some(media) = input.reading.media.get() else {
             return NodeGestures::default();
         };
-        match self.presence(media) {
+        match Self::presence(media) {
             Presence::Listed => NodeGestures {
                 gestures: vec![NodeGesture {
                     gesture: MouseGesture::LeftClick,
@@ -174,13 +175,6 @@ impl QuitButton {
         NodeName::fixed(QUIT_NAME)
     }
 
-    pub fn presence(&self, media: &Media) -> Presence {
-        match media.capabilities.quit {
-            CommandOffer::Offered => Presence::Listed,
-            CommandOffer::NotOffered => Presence::Unlisted,
-        }
-    }
-
     fn value_view<'node>(&self, config: &Config) -> Element<'node, QuitMessage> {
         configured_confirm_button(
             &self.quit_button,
@@ -190,17 +184,24 @@ impl QuitButton {
             QuitMessage::CancelQuit,
         )
     }
+
+    pub fn presence(media: &Media) -> Presence {
+        match media.capabilities.quit {
+            CommandOffer::Offered => Presence::Listed,
+            CommandOffer::NotOffered => Presence::Unlisted,
+        }
+    }
 }
 
 impl PanelNode for QuitButton {
     type Message = QuitMessage;
-    type Input<'input> = PlayerRowInput<'input>;
+    type Input<'input> = PlacedReading<'input, PlayerReadings>;
 
     fn view<'node>(
         &'node self,
         config: &'node Config,
         _clock: Clock,
-        input: PlayerRowInput<'node>,
+        input: PlacedReading<'node, PlayerReadings>,
     ) -> Element<'node, QuitMessage> {
         match input.place {
             NodePlace::MenuRow(layout) | NodePlace::MenuHeader(layout) => self
@@ -218,12 +219,12 @@ impl PanelNode for QuitButton {
     fn gestures<'node>(
         &'node self,
         _config: &'node Config,
-        input: PlayerRowInput<'node>,
+        input: PlacedReading<'node, PlayerReadings>,
     ) -> NodeGestures<'node, QuitMessage> {
-        let Some(media) = input.readings.media.get() else {
+        let Some(media) = input.reading.media.get() else {
             return NodeGestures::default();
         };
-        match self.presence(media) {
+        match Self::presence(media) {
             Presence::Listed => NodeGestures {
                 gestures: vec![NodeGesture {
                     gesture: MouseGesture::LeftClick,

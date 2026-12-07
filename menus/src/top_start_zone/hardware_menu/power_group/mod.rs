@@ -38,8 +38,8 @@ use self::{
 };
 use crate::group_indicators::{
     node_tree::{
-        AlertDeclaration, BusLink, GroupState, IndicatorState, Liveness, NodeAction, NodeCard,
-        NodeFeed, NodePlace, NodeStateMessage, PanelItem, PanelNode, PinState, Presence,
+        AlertDeclaration, BusLink, GroupState, HoverCarded, IndicatorState, Liveness, NodeAction,
+        NodeCard, NodePlace, NodeStateMessage, PanelItem, PanelNode, PinState, Presence,
     },
     subscribed_snapshot::SubscribedSnapshot,
 };
@@ -131,11 +131,6 @@ impl PowerGroup {
         }
     }
 
-    #[must_use]
-    pub fn name(&self) -> NodeName {
-        NodeName::fixed(IndicatorGroupFamily::Power.title())
-    }
-
     fn row_input(&self, place: NodePlace) -> PowerRowInput<'_> {
         PowerRowInput {
             readings: &self.readings,
@@ -147,7 +142,7 @@ impl PowerGroup {
     fn icon_view<'node>(&self, config: &Config) -> Element<'node, PowerMessage> {
         match self.readings.battery {
             SubscribedSnapshot::Available { .. } => {
-                self.battery_charge.icon_view(config, &self.readings)
+                BatteryCharge::icon_view(config, &self.readings)
             }
             SubscribedSnapshot::Unavailable { .. } => {
                 IconGlyph::from(Phosphor::Plug(Weight::Regular))
@@ -163,7 +158,7 @@ impl PowerGroup {
     ) -> Element<'node, PowerMessage> {
         match (&self.readings.battery, place) {
             (SubscribedSnapshot::Available { .. }, _) => {
-                self.battery_charge.value_view(config, &self.readings)
+                BatteryCharge::value_view(config, &self.readings)
             }
             (SubscribedSnapshot::Unavailable { .. }, NodePlace::PanelItem) => self
                 .power_profile
@@ -213,16 +208,15 @@ impl PowerGroup {
                         .map(PowerMessage::BatteryCharge),
                 )
             }),
-            (self.power_flow.presence(&self.readings) == Presence::Listed
-                && shown(&self.power_flow.state))
-            .then(|| {
-                placed(
-                    &self.power_flow.state,
-                    self.power_flow
-                        .view(config, clock, self.row_input(place))
-                        .map(PowerMessage::PowerFlow),
-                )
-            }),
+            (self.presence_of_power_flow() == Presence::Listed && shown(&self.power_flow.state))
+                .then(|| {
+                    placed(
+                        &self.power_flow.state,
+                        self.power_flow
+                            .view(config, clock, self.row_input(place))
+                            .map(PowerMessage::PowerFlow),
+                    )
+                }),
             (self
                 .battery_time_left
                 .presence(&self.readings, &self.power_profile.profile)
@@ -240,37 +234,6 @@ impl PowerGroup {
         .into_iter()
         .flatten()
         .collect()
-    }
-
-    #[must_use]
-    pub fn card(&self, row: &NodeName, config: &Config) -> NodeCard {
-        let readings = &self.readings;
-        let profile = &self.power_profile.profile;
-        match row {
-            name if *name == self.power_profile.name() => NodeCard::described(
-                self.power_profile.sections(),
-                &self.power_profile.gestures(config, NodePlace::PanelItem),
-            ),
-            name if *name == self.battery_charge.name() => NodeCard::described(
-                self.battery_charge.sections(readings),
-                &self
-                    .battery_charge
-                    .gestures(config, self.row_input(NodePlace::PanelItem)),
-            ),
-            name if *name == self.power_flow.name() => NodeCard::described(
-                self.power_flow.sections(readings, profile),
-                &self
-                    .power_flow
-                    .gestures(config, self.row_input(NodePlace::PanelItem)),
-            ),
-            name if *name == self.battery_time_left.name() => NodeCard::described(
-                self.battery_time_left.sections(readings, profile),
-                &self
-                    .battery_time_left
-                    .gestures(config, self.row_input(NodePlace::PanelItem)),
-            ),
-            _ => NodeCard::default(),
-        }
     }
 
     fn to_rows(
@@ -297,6 +260,14 @@ impl PowerGroup {
                 )
                 .map(PowerMessage::BatteryTimeLeft),
         ])
+    }
+
+    pub(crate) fn presence_of_power_flow(&self) -> Presence {
+        let readings = &self.readings;
+        match readings.battery.get() {
+            Some(_) => Presence::Listed,
+            None => Presence::Unlisted,
+        }
     }
 }
 
@@ -411,8 +382,9 @@ impl PanelNode for PowerGroup {
             .iter()
             .any(|liveness| *liveness != Liveness::Closed);
         let battery = if battery_readers_live {
-            NodeFeed::on_bus::<Battery, _>(&self.system_bus, |bus, ()| bus, PowerMessage::Battery)
-                .subscription()
+            self.system_bus
+                .snapshot_subscription::<Battery>(|bus| bus)
+                .map(PowerMessage::Battery)
         } else {
             Subscription::none()
         };
@@ -431,5 +403,41 @@ impl PanelNode for PowerGroup {
                 .subscription(config)
                 .map(PowerMessage::PowerFlow),
         ])
+    }
+}
+
+impl HoverCarded for PowerGroup {
+    type CardInput<'input> = &'input NodeName;
+
+    fn name(&self) -> NodeName {
+        NodeName::fixed(IndicatorGroupFamily::Power.title())
+    }
+
+    fn card<'node>(
+        &'node self,
+        config: &'node Config,
+        clock: Clock,
+        row: &'node NodeName,
+    ) -> NodeCard {
+        let _readings = &self.readings;
+        let _profile = &self.power_profile.profile;
+        match row {
+            name if *name == self.power_profile.name() => {
+                self.power_profile.card(config, clock, NodePlace::PanelItem)
+            }
+            name if *name == self.battery_charge.name() => {
+                self.battery_charge
+                    .card(config, clock, self.row_input(NodePlace::PanelItem))
+            }
+            name if *name == self.power_flow.name() => {
+                self.power_flow
+                    .card(config, clock, self.row_input(NodePlace::PanelItem))
+            }
+            name if *name == self.battery_time_left.name() => {
+                self.battery_time_left
+                    .card(config, clock, self.row_input(NodePlace::PanelItem))
+            }
+            _ => NodeCard::default(),
+        }
     }
 }

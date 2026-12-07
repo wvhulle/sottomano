@@ -45,8 +45,8 @@ use crate::{
     },
     group_indicators::{
         node_tree::{
-            BusLink, GestureResponse, IndicatorState, Liveness, NodeAction, NodeGesture,
-            NodeGestures, NodePlace, NodeStateMessage, PanelItem, PanelNode,
+            BusLink, GestureResponse, HoverCarded, IndicatorState, Liveness, NodeAction, NodeCard,
+            NodeGesture, NodeGestures, NodePlace, NodeStateMessage, PanelItem, PanelNode,
         },
         process_usage_cells::{approximate_memory_text, uptime_entry},
         toggle_control::SwitchPresses,
@@ -177,11 +177,6 @@ impl MicrovmGuestRow {
         }
     }
 
-    #[must_use]
-    pub fn name(&self) -> NodeName {
-        NodeName::Named(Cow::Owned(self.record.name()))
-    }
-
     fn unit_activity(&self) -> UnitActivity {
         match &self.guest_switch {
             GuestSwitch::Unit(unit_switch) => {
@@ -224,37 +219,6 @@ impl MicrovmGuestRow {
                 ..
             } => activity_text(self.unit_activity()).to_owned(),
             MicrovmRecord::Listed(_) => ContainerRunState::Running.label().to_owned(),
-        }
-    }
-
-    #[must_use]
-    pub fn sections(&self, clock: Clock) -> Vec<Section> {
-        match &self.record {
-            MicrovmRecord::Unit {
-                managed_guest: ManagedGuest::Running(machine),
-                ..
-            }
-            | MicrovmRecord::Guest(machine) => vec![Section::new(
-                "Machine",
-                dictionary_table(guest_entries(machine, clock)),
-            )],
-            MicrovmRecord::Unit {
-                unit,
-                managed_guest: ManagedGuest::NotRunning,
-            } => vec![Section::new(
-                "Status",
-                dictionary_table([
-                    LabeledValue::new("State", activity_text(self.unit_activity())),
-                    LabeledValue::new("Unit", unit.unit_name.clone()),
-                ]),
-            )],
-            MicrovmRecord::Listed(_) => vec![Section::new(
-                "Status",
-                dictionary_table([LabeledValue::new(
-                    "State",
-                    ContainerRunState::Running.label(),
-                )]),
-            )],
         }
     }
 
@@ -383,5 +347,51 @@ impl PanelNode for MicrovmGuestRow {
                 unit_switch.subscription().map(MicrovmGuestMessage::Switch)
             }
         }
+    }
+}
+
+impl HoverCarded for MicrovmGuestRow {
+    type CardInput<'input> = NodePlace;
+
+    fn name(&self) -> NodeName {
+        NodeName::Named(Cow::Owned(self.record.name()))
+    }
+
+    fn card<'node>(
+        &'node self,
+        config: &'node Config,
+        clock: Clock,
+        input: Self::CardInput<'node>,
+    ) -> NodeCard {
+        let sections = {
+            match &self.record {
+                MicrovmRecord::Unit {
+                    managed_guest: ManagedGuest::Running(machine),
+                    ..
+                }
+                | MicrovmRecord::Guest(machine) => vec![Section::new(
+                    "Machine",
+                    dictionary_table(guest_entries(machine, clock)),
+                )],
+                MicrovmRecord::Unit {
+                    unit,
+                    managed_guest: ManagedGuest::NotRunning,
+                } => vec![Section::new(
+                    "Status",
+                    dictionary_table([
+                        LabeledValue::new("State", activity_text(self.unit_activity())),
+                        LabeledValue::new("Unit", unit.unit_name.clone()),
+                    ]),
+                )],
+                MicrovmRecord::Listed(_) => vec![Section::new(
+                    "Status",
+                    dictionary_table([LabeledValue::new(
+                        "State",
+                        ContainerRunState::Running.label(),
+                    )]),
+                )],
+            }
+        };
+        NodeCard::described(sections, &self.gestures(config, input))
     }
 }

@@ -27,7 +27,8 @@ use sottomano_toml_config::Config;
 
 use super::ControllerRowInput;
 use crate::group_indicators::node_tree::{
-    IndicatorState, NodeAction, NodePlace, NodeStateMessage, PanelItem, PanelNode,
+    HoverCarded, IndicatorState, NodeAction, NodeCard, NodePlace, NodeStateMessage, PanelItem,
+    PanelNode,
 };
 
 pub(super) const STEAM_RADIO_NAME: &str = "Controller radio";
@@ -97,15 +98,7 @@ pub struct SteamRadioRow {
     pub state: IndicatorState,
 }
 
-impl SteamRadioRow {
-    pub fn name(&self) -> NodeName {
-        NodeName::fixed(STEAM_RADIO_NAME)
-    }
-
-    pub fn sections(&self, input: ControllerRowInput<'_>) -> Vec<Section> {
-        SteamRadio::measured(input.link).map_or_else(Vec::new, |radio| radio.hover_card())
-    }
-}
+impl SteamRadioRow {}
 
 impl PanelNode for SteamRadioRow {
     type Message = NodeStateMessage;
@@ -164,5 +157,24 @@ impl PanelNode for SteamRadioRow {
         _clock: Clock,
     ) -> NodeAction<NodeStateMessage> {
         self.state.update(message)
+    }
+}
+
+impl HoverCarded for SteamRadioRow {
+    type CardInput<'input> = ControllerRowInput<'input>;
+
+    fn name(&self) -> NodeName {
+        NodeName::fixed(STEAM_RADIO_NAME)
+    }
+
+    fn card<'node>(
+        &'node self,
+        config: &'node Config,
+        _clock: Clock,
+        input: Self::CardInput<'node>,
+    ) -> NodeCard {
+        let sections =
+            { SteamRadio::measured(input.link).map_or_else(Vec::new, |radio| radio.hover_card()) };
+        NodeCard::described(sections, &self.gestures(config, input))
     }
 }

@@ -1,6 +1,6 @@
 use sottomano_system_readings::system_protocol_clients::dbus_desktop_buses::SystemBus;
 
-use crate::group_indicators::node_tree::BusLink;
+use crate::group_indicators::node_tree::{BusLink, HoverCarded, NodeValue, PlacedReading};
 mod available_upgrades;
 mod firmware_upgrades;
 
@@ -35,18 +35,12 @@ use crate::{
     group_indicators::{
         indicator_drawing::badged,
         node_tree::{
-            AlertDeclaration, GroupState, IndicatorState, Liveness, NodeAction, NodeCard, NodeFeed,
+            AlertDeclaration, GroupState, IndicatorState, Liveness, NodeAction, NodeCard,
             NodePlace, NodeStateMessage, PanelItem, PanelNode, PinState, Presence,
         },
         subscribed_snapshot::SubscribedSnapshot,
     },
 };
-
-#[derive(Clone, Copy)]
-pub struct UpgradesInput<'input> {
-    pub firmware: &'input SubscribedSnapshot<Vec<FirmwareUpgrade>>,
-    pub place: NodePlace,
-}
 
 pub struct PendingUpgradesGroup {
     pub firmware: SubscribedSnapshot<Vec<FirmwareUpgrade>>,
@@ -97,21 +91,14 @@ impl Default for PendingUpgradesGroup {
 }
 
 impl PendingUpgradesGroup {
-    #[must_use]
-    pub fn name(&self) -> NodeName {
-        NodeName::fixed(IndicatorGroupFamily::PendingUpgrades.title())
-    }
-
-    fn input(&self, place: NodePlace) -> UpgradesInput<'_> {
-        UpgradesInput {
-            firmware: &self.firmware,
+    fn input(
+        &self,
+        place: NodePlace,
+    ) -> PlacedReading<'_, SubscribedSnapshot<Vec<FirmwareUpgrade>>> {
+        PlacedReading {
+            reading: &self.firmware,
             place,
         }
-    }
-
-    fn icon_view<'node>(&self, config: &Config) -> Element<'node, PendingUpgradesMessage> {
-        IconGlyph::from(Phosphor::ArrowFatLinesUp(Weight::Regular))
-            .view(config.theme.font.icon_size_px, text_color)
     }
 
     fn headline_view<'node>(
@@ -160,7 +147,7 @@ impl PendingUpgradesGroup {
             }),
             row_shown(
                 place,
-                self.firmware_upgrades.presence(&self.firmware),
+                self.presence_of_firmware_upgrades(),
                 self.firmware_upgrades.state.effective_pin(),
             )
             .then(|| {
@@ -175,27 +162,6 @@ impl PendingUpgradesGroup {
         .into_iter()
         .flatten()
         .collect()
-    }
-
-    #[must_use]
-    pub fn card(&self, row: &NodeName, config: &Config) -> NodeCard {
-        let headline_name = self.available_upgrades.name();
-        let row = self.state.headline_row(row, &headline_name);
-        match row {
-            name if *name == self.available_upgrades.name() => NodeCard::described(
-                self.available_upgrades.sections(&self.firmware),
-                &self
-                    .available_upgrades
-                    .gestures(config, self.input(NodePlace::PanelItem)),
-            ),
-            name if *name == self.firmware_upgrades.name() => NodeCard::described(
-                self.firmware_upgrades.sections(&self.firmware),
-                &self
-                    .firmware_upgrades
-                    .gestures(config, self.input(NodePlace::PanelItem)),
-            ),
-            _ => NodeCard::default(),
-        }
     }
 
     fn to_rows(
@@ -217,6 +183,17 @@ impl PendingUpgradesGroup {
                 .map(PendingUpgradesMessage::FirmwareUpgrades),
         ])
     }
+
+    pub(crate) fn presence_of_firmware_upgrades(&self) -> Presence {
+        let firmware = &self.firmware;
+        match NodeValue::from(firmware) {
+            NodeValue::Fresh(upgrades) | NodeValue::Stale(upgrades) if upgrades.is_empty() => {
+                Presence::Unlisted
+            }
+            NodeValue::Fresh(_) | NodeValue::Stale(_) | NodeValue::Valueless => Presence::Listed,
+            NodeValue::Missing(cause) => cause.presence,
+        }
+    }
 }
 
 impl PanelNode for PendingUpgradesGroup {
@@ -229,10 +206,15 @@ impl PanelNode for PendingUpgradesGroup {
         clock: Clock,
         place: NodePlace,
     ) -> Element<'node, PendingUpgradesMessage> {
+        fn icon_view<'node>(config: &Config) -> Element<'node, PendingUpgradesMessage> {
+            IconGlyph::from(Phosphor::ArrowFatLinesUp(Weight::Regular))
+                .view(config.theme.font.icon_size_px, text_color)
+        }
+
         match place {
             NodePlace::MenuHeader(layout) | NodePlace::MenuRow(layout) => MenuRow::new(
                 MenuRowContent::new(self.name().to_string())
-                    .icon(move |_engagement| self.icon_view(config))
+                    .icon(move |_engagement| icon_view(config))
                     .value(self.headline_view(config, clock, NodePlace::Handle(Default::default())))
                     .toggles(self.state.toggles(config, MenuRowEmphasis::Plain)),
             )
@@ -259,13 +241,10 @@ impl PanelNode for PendingUpgradesGroup {
             .into(),
             NodePlace::Handle(_) => badged(
                 config,
-                row![
-                    self.icon_view(config),
-                    self.headline_view(config, clock, place)
-                ]
-                .spacing(config.theme.spacing.item_gap)
-                .align_y(Alignment::Center)
-                .into(),
+                row![icon_view(config), self.headline_view(config, clock, place)]
+                    .spacing(config.theme.spacing.item_gap)
+                    .align_y(Alignment::Center)
+                    .into(),
                 self.available_upgrades.badge(&self.firmware),
                 StatusLook::default(),
             ),
@@ -329,14 +308,40 @@ impl PanelNode for PendingUpgradesGroup {
         .iter()
         .any(|liveness| *liveness != Liveness::Closed);
         if readers_live {
-            NodeFeed::on_bus::<Vec<FirmwareUpgrade>, _>(
-                &self.system_bus,
-                |buses, _unit| buses,
-                PendingUpgradesMessage::Firmware,
-            )
-            .subscription()
+            self.system_bus
+                .snapshot_subscription::<Vec<FirmwareUpgrade>>(|buses| buses)
+                .map(PendingUpgradesMessage::Firmware)
         } else {
             Subscription::none()
+        }
+    }
+}
+
+impl HoverCarded for PendingUpgradesGroup {
+    type CardInput<'input> = &'input NodeName;
+
+    fn name(&self) -> NodeName {
+        NodeName::fixed(IndicatorGroupFamily::PendingUpgrades.title())
+    }
+
+    fn card<'node>(
+        &'node self,
+        config: &'node Config,
+        clock: Clock,
+        row: &'node NodeName,
+    ) -> NodeCard {
+        let headline_name = self.available_upgrades.name();
+        let row = self.state.headline_row(row, &headline_name);
+        match row {
+            name if *name == self.available_upgrades.name() => {
+                self.available_upgrades
+                    .card(config, clock, self.input(NodePlace::PanelItem))
+            }
+            name if *name == self.firmware_upgrades.name() => {
+                self.firmware_upgrades
+                    .card(config, clock, self.input(NodePlace::PanelItem))
+            }
+            _ => NodeCard::default(),
         }
     }
 }

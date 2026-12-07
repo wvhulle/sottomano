@@ -35,8 +35,8 @@ use crate::{
         gauge::Gauge,
         indicator_alert::NodeAlert,
         node_tree::{
-            BusLink, IndicatorState, Liveness, NodeAction, NodeFeed, NodePlace, NodeStateMessage,
-            NodeValue, PanelItem, PanelNode, Presence,
+            BusLink, HoverCarded, IndicatorState, Liveness, NodeAction, NodeCard, NodePlace,
+            NodeStateMessage, NodeValue, PanelItem, PanelNode, Presence,
         },
         subscribed_snapshot::SubscribedSnapshot,
     },
@@ -110,29 +110,8 @@ impl From<NodeStateMessage> for CopilotMeteredMessage {
 }
 
 impl CopilotMeteredQuota {
-    pub fn name(&self) -> NodeName {
-        NodeName::fixed(CopilotMetered::NAME)
-    }
-
     pub fn presence(&self) -> Presence {
         snapshot_presence(&self.metered, |_metered| Presence::Listed)
-    }
-
-    pub fn sections(&self) -> Vec<Section> {
-        self.metered
-            .sections_described_by(copilot_metered_hover_card)
-    }
-
-    fn icon_view<'node>(
-        &self,
-        config: &Config,
-        look: StatusLook,
-    ) -> Element<'node, CopilotMeteredMessage> {
-        status_glyph(
-            Phosphor::Gauge(Weight::Regular).into(),
-            look,
-            config.theme.font.icon_size_px,
-        )
     }
 
     fn status_look(&self, clock: Clock) -> StatusLook {
@@ -172,16 +151,27 @@ impl PanelNode for CopilotMeteredQuota {
         clock: Clock,
         place: NodePlace,
     ) -> Element<'node, CopilotMeteredMessage> {
+        fn icon_view<'node>(
+            config: &Config,
+            look: StatusLook,
+        ) -> Element<'node, CopilotMeteredMessage> {
+            status_glyph(
+                Phosphor::Gauge(Weight::Regular).into(),
+                look,
+                config.theme.font.icon_size_px,
+            )
+        }
+
         let look = self.status_look(clock);
         match place {
             NodePlace::MenuRow(layout) | NodePlace::MenuHeader(layout) => MenuRow::new(
                 MenuRowContent::new(self.name().to_string())
-                    .icon(move |_engagement| self.icon_view(config, look))
+                    .icon(move |_engagement| icon_view(config, look))
                     .value(self.value_view(config, look))
                     .toggles(self.state.toggles(config)),
             )
             .view(layout, menu_metrics(config)),
-            NodePlace::PanelItem => PanelItem::new(self.icon_view(config, look))
+            NodePlace::PanelItem => PanelItem::new(icon_view(config, look))
                 .value(self.value_view(config, look))
                 .view(&self.state, config),
             NodePlace::Handle(_) => self.value_view(config, look),
@@ -217,15 +207,34 @@ impl PanelNode for CopilotMeteredQuota {
         };
         match self.state.liveness() {
             Liveness::Closed => Subscription::none(),
-            Liveness::Open | Liveness::Pinned | Liveness::Watched => {
-                NodeFeed::keyed_on_bus::<CopilotMetered, _, PathBuf>(
-                    &self.system_bus,
+            Liveness::Open | Liveness::Pinned | Liveness::Watched => self
+                .system_bus
+                .keyed_snapshot_subscription::<CopilotMetered, PathBuf>(
                     gh_auth_token.clone(),
                     |bus, inputs| OnBus { bus, inputs },
-                    |_gh_auth_token, delivery| CopilotMeteredMessage::Metered(delivery),
                 )
-                .subscription()
-            }
+                .map(|(_gh_auth_token, delivery)| CopilotMeteredMessage::Metered(delivery)),
         }
+    }
+}
+
+impl HoverCarded for CopilotMeteredQuota {
+    type CardInput<'input> = NodePlace;
+
+    fn name(&self) -> NodeName {
+        NodeName::fixed(CopilotMetered::NAME)
+    }
+
+    fn card<'node>(
+        &'node self,
+        config: &'node Config,
+        _clock: Clock,
+        input: Self::CardInput<'node>,
+    ) -> NodeCard {
+        let sections = {
+            self.metered
+                .sections_described_by(copilot_metered_hover_card)
+        };
+        NodeCard::described(sections, &self.gestures(config, input))
     }
 }

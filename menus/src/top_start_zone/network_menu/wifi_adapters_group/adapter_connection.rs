@@ -20,11 +20,11 @@ use sottomano_system_readings::network_connectivity::{
 };
 use sottomano_toml_config::Config;
 
-use super::wifi_adapter::{WifiAdapterReadings, WifiRowInput};
+use super::wifi_adapter::WifiAdapterReadings;
 use crate::{
     group_indicators::node_tree::{
-        GestureResponse, IndicatorState, NodeAction, NodeGesture, NodeGestures, NodePlace,
-        NodeStateMessage, PanelItem, PanelNode, Presence,
+        GestureResponse, HoverCarded, IndicatorState, NodeAction, NodeCard, NodeGesture,
+        NodeGestures, NodePlace, NodeStateMessage, PanelItem, PanelNode, PlacedReading, Presence,
     },
     top_start_zone::network_menu::interface_address_sections::link_stats_section,
 };
@@ -61,69 +61,24 @@ impl From<NodeStateMessage> for AdapterConnectionMessage {
 impl AdapterConnection {
     pub const NAME: &str = "Connection";
 
-    pub fn name(&self) -> NodeName {
-        NodeName::fixed(Self::NAME)
-    }
-
     pub fn presence(&self, readings: &WifiAdapterReadings) -> Presence {
         match readings.radio_power {
             RadioPower::On => Presence::Listed,
             RadioPower::Off => Presence::Unlisted,
         }
     }
-
-    pub fn sections(&self, readings: &WifiAdapterReadings) -> Vec<Section> {
-        [Section::new(
-            "Adapter",
-            dictionary_table([
-                LabeledValue::new("Interface Name", readings.adapter.device.as_str()),
-                LabeledValue::new("Connection", readings.adapter.link_state.label()),
-            ]),
-        )]
-        .into_iter()
-        .chain(readings.adapter_detail_sections(adapter_radio_stats_sections))
-        .collect()
-    }
-
-    fn icon_view<'node>(
-        &self,
-        config: &Config,
-        readings: &WifiAdapterReadings,
-    ) -> Element<'node, AdapterConnectionMessage> {
-        let glyph = match readings.adapter.link_state {
-            LinkPhase::Up => Phosphor::ToggleRight(Weight::Regular),
-            LinkPhase::Switching | LinkPhase::Down => Phosphor::ToggleLeft(Weight::Regular),
-        };
-        status_glyph(
-            glyph.into(),
-            StatusLook::from(readings.adapter.link_state),
-            config.theme.font.icon_size_px,
-        )
-    }
-
-    fn value_view<'node>(
-        &self,
-        config: &'node Config,
-        readings: &'node WifiAdapterReadings,
-        gestures: &NodeGestures<'node, AdapterConnectionMessage>,
-    ) -> Element<'node, AdapterConnectionMessage> {
-        readings
-            .freshness
-            .value(&readings.adapter)
-            .view(config, |_| gestures.power_glyph().view(config))
-    }
 }
 
 impl PanelNode for AdapterConnection {
     type Message = AdapterConnectionMessage;
-    type Input<'input> = WifiRowInput<'input>;
+    type Input<'input> = PlacedReading<'input, WifiAdapterReadings>;
 
     fn gestures<'node>(
         &'node self,
         _config: &'node Config,
-        input: WifiRowInput<'node>,
+        input: PlacedReading<'node, WifiAdapterReadings>,
     ) -> NodeGestures<'node, AdapterConnectionMessage> {
-        let readings = input.readings;
+        let readings = input.reading;
         let link_state = readings.adapter.link_state;
         NodeGestures {
             gestures: vec![NodeGesture {
@@ -145,22 +100,48 @@ impl PanelNode for AdapterConnection {
         &'node self,
         config: &'node Config,
         _clock: Clock,
-        input: WifiRowInput<'node>,
+        input: PlacedReading<'node, WifiAdapterReadings>,
     ) -> Element<'node, AdapterConnectionMessage> {
+        fn value_view<'node>(
+            config: &'node Config,
+            readings: &'node WifiAdapterReadings,
+            gestures: &NodeGestures<'node, AdapterConnectionMessage>,
+        ) -> Element<'node, AdapterConnectionMessage> {
+            readings
+                .freshness
+                .value(&readings.adapter)
+                .view(config, |_| gestures.power_glyph().view(config))
+        }
+
+        fn icon_view<'node>(
+            config: &Config,
+            readings: &WifiAdapterReadings,
+        ) -> Element<'node, AdapterConnectionMessage> {
+            let glyph = match readings.adapter.link_state {
+                LinkPhase::Up => Phosphor::ToggleRight(Weight::Regular),
+                LinkPhase::Switching | LinkPhase::Down => Phosphor::ToggleLeft(Weight::Regular),
+            };
+            status_glyph(
+                glyph.into(),
+                StatusLook::from(readings.adapter.link_state),
+                config.theme.font.icon_size_px,
+            )
+        }
+
         let gestures = self.gestures(config, input);
         match input.place {
             NodePlace::MenuRow(layout) | NodePlace::MenuHeader(layout) => gestures
                 .menu_row(MenuRow::new(
                     MenuRowContent::new(self.name().to_string())
-                        .icon(move |_engagement| self.icon_view(config, input.readings))
-                        .value(self.value_view(config, input.readings, &gestures))
+                        .icon(move |_engagement| icon_view(config, input.reading))
+                        .value(value_view(config, input.reading, &gestures))
                         .toggles(self.state.toggles(config)),
                 ))
                 .view(layout, menu_metrics(config)),
             NodePlace::PanelItem => PanelItem::new(
                 row![
-                    self.icon_view(config, input.readings),
-                    self.value_view(config, input.readings, &gestures)
+                    icon_view(config, input.reading),
+                    value_view(config, input.reading, &gestures)
                 ]
                 .spacing(config.theme.spacing.item_gap)
                 .align_y(Alignment::Center)
@@ -168,7 +149,7 @@ impl PanelNode for AdapterConnection {
             )
             .pressed_by(gestures)
             .view(&self.state, config),
-            NodePlace::Handle(_) => self.value_view(config, input.readings, &gestures),
+            NodePlace::Handle(_) => value_view(config, input.reading, &gestures),
         }
     }
 
@@ -186,5 +167,35 @@ impl PanelNode for AdapterConnection {
             .into(),
             AdapterConnectionMessage::State(message) => self.state.update(message),
         }
+    }
+}
+
+impl HoverCarded for AdapterConnection {
+    type CardInput<'input> = PlacedReading<'input, WifiAdapterReadings>;
+
+    fn name(&self) -> NodeName {
+        NodeName::fixed(Self::NAME)
+    }
+
+    fn card<'node>(
+        &'node self,
+        config: &'node Config,
+        _clock: Clock,
+        input: Self::CardInput<'node>,
+    ) -> NodeCard {
+        let readings = input.reading;
+        let sections = {
+            [Section::new(
+                "Adapter",
+                dictionary_table([
+                    LabeledValue::new("Interface Name", readings.adapter.device.as_str()),
+                    LabeledValue::new("Connection", readings.adapter.link_state.label()),
+                ]),
+            )]
+            .into_iter()
+            .chain(readings.adapter_detail_sections(adapter_radio_stats_sections))
+            .collect()
+        };
+        NodeCard::described(sections, &self.gestures(config, input))
     }
 }

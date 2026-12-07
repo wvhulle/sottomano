@@ -24,11 +24,11 @@ use sottomano_system_readings::{
 };
 use sottomano_toml_config::Config;
 
-use super::{LoginRowInput, LoginSessionReadings};
+use super::LoginSessionReadings;
 use crate::group_indicators::{
     node_tree::{
-        BusLink, IndicatorState, Liveness, NodeAction, NodeFeed, NodePlace, NodeStateMessage,
-        NodeValue, PanelItem, PanelNode,
+        BusLink, HoverCarded, IndicatorState, Liveness, NodeAction, NodeCard, NodePlace,
+        NodeStateMessage, NodeValue, PanelItem, PanelNode, PlacedReading,
     },
     subscribed_snapshot::SubscribedSnapshot,
 };
@@ -88,59 +88,42 @@ impl From<NodeStateMessage> for DesktopServicesMessage {
     }
 }
 
-impl DesktopServicesRow {
-    pub fn name(&self) -> NodeName {
-        NodeName::fixed(DESKTOP_SERVICES_NAME)
-    }
-
-    pub fn sections(&self, readings: &LoginSessionReadings) -> Vec<Section> {
-        readings
-            .identity
-            .sections_described_by(|_| desktop_services_sections())
-            .into_iter()
-            .chain(
-                self.graphical_target
-                    .sections_described_by(graphical_session_target_sections),
-            )
-            .collect()
-    }
-
-    pub fn icon_view<'node>(&self, config: &Config) -> Element<'node, DesktopServicesMessage> {
-        IconGlyph::from(Phosphor::ListChecks(Weight::Regular))
-            .view(config.theme.font.icon_size_px, text_color)
-    }
-
-    pub fn value_view<'node>(
-        &self,
-        config: &'node Config,
-        readings: &'node LoginSessionReadings,
-    ) -> Element<'node, DesktopServicesMessage> {
-        NodeValue::from(&readings.identity).view(config, |_| Space::new().into())
-    }
-}
+impl DesktopServicesRow {}
 
 impl PanelNode for DesktopServicesRow {
     type Message = DesktopServicesMessage;
-    type Input<'input> = LoginRowInput<'input>;
+    type Input<'input> = PlacedReading<'input, LoginSessionReadings>;
 
     fn view<'node>(
         &'node self,
         config: &'node Config,
         _clock: Clock,
-        input: LoginRowInput<'node>,
+        input: PlacedReading<'node, LoginSessionReadings>,
     ) -> Element<'node, DesktopServicesMessage> {
+        fn value_view<'node>(
+            config: &'node Config,
+            readings: &'node LoginSessionReadings,
+        ) -> Element<'node, DesktopServicesMessage> {
+            NodeValue::from(&readings.identity).view(config, |_| Space::new().into())
+        }
+
+        fn icon_view<'node>(config: &Config) -> Element<'node, DesktopServicesMessage> {
+            IconGlyph::from(Phosphor::ListChecks(Weight::Regular))
+                .view(config.theme.font.icon_size_px, text_color)
+        }
+
         match input.place {
             NodePlace::MenuRow(layout) | NodePlace::MenuHeader(layout) => MenuRow::new(
                 MenuRowContent::new(self.name().to_string())
-                    .icon(move |_engagement| self.icon_view(config))
-                    .value(self.value_view(config, input.readings))
+                    .icon(move |_engagement| icon_view(config))
+                    .value(value_view(config, input.reading))
                     .toggles(self.state.toggles(config)),
             )
             .view(layout, menu_metrics(config)),
-            NodePlace::PanelItem => PanelItem::new(self.icon_view(config))
-                .value(self.value_view(config, input.readings))
+            NodePlace::PanelItem => PanelItem::new(icon_view(config))
+                .value(value_view(config, input.reading))
                 .view(&self.state, config),
-            NodePlace::Handle(_) => self.value_view(config, input.readings),
+            NodePlace::Handle(_) => value_view(config, input.reading),
         }
     }
 
@@ -164,13 +147,40 @@ impl PanelNode for DesktopServicesRow {
 
     fn subscription(&self, _config: &Config) -> Subscription<DesktopServicesMessage> {
         match self.state.liveness() {
-            Liveness::Open => NodeFeed::on_bus::<GraphicalSessionTarget, _>(
-                &self.session_bus,
-                |bus, ()| bus,
-                DesktopServicesMessage::GraphicalTarget,
-            )
-            .subscription(),
+            Liveness::Open => self
+                .session_bus
+                .snapshot_subscription::<GraphicalSessionTarget>(|bus| bus)
+                .map(DesktopServicesMessage::GraphicalTarget),
             Liveness::Pinned | Liveness::Watched | Liveness::Closed => Subscription::none(),
         }
+    }
+}
+
+impl HoverCarded for DesktopServicesRow {
+    type CardInput<'input> = PlacedReading<'input, LoginSessionReadings>;
+
+    fn name(&self) -> NodeName {
+        NodeName::fixed(DESKTOP_SERVICES_NAME)
+    }
+
+    fn card<'node>(
+        &'node self,
+        config: &'node Config,
+        _clock: Clock,
+        input: Self::CardInput<'node>,
+    ) -> NodeCard {
+        let readings = input.reading;
+        let sections = {
+            readings
+                .identity
+                .sections_described_by(|_| desktop_services_sections())
+                .into_iter()
+                .chain(
+                    self.graphical_target
+                        .sections_described_by(graphical_session_target_sections),
+                )
+                .collect()
+        };
+        NodeCard::described(sections, &self.gestures(config, input))
     }
 }

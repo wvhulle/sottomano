@@ -1,4 +1,6 @@
 use sottomano_system_readings::system_protocol_clients::dbus_desktop_buses::SystemBus;
+
+use crate::group_indicators::node_tree::HoverCarded;
 mod clock_slider;
 mod follow_schedule;
 mod quiet_phase_timing;
@@ -232,11 +234,6 @@ impl QuietScheduleGroup {
                 NodeAction::Batch(vec![changed, self.to_rows(&inherit, config, clock)])
             }
         }
-    }
-
-    #[must_use]
-    pub fn name(&self) -> NodeName {
-        NodeName::fixed(IndicatorGroupFamily::QuietSchedule.title())
     }
 
     fn icon_view<'node>(&self, config: &Config) -> Element<'node, QuietScheduleMessage> {

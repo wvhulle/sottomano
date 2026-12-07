@@ -10,17 +10,17 @@ use super::{
     SettingsMenu, SettingsMenuInput,
     appearance_presets_group::{AppearancePresetsInput, AppearancePresetsMessage},
     compositor_styling_group::CompositorStylingMessage,
-    launcher_settings_group::{LauncherSettingsInput, LauncherSettingsMessage},
+    launcher_settings_group::LauncherSettingsMessage,
     notification_settings_group::{
         NotificationSettingsGroup, NotificationSettingsInput, NotificationSettingsMessage,
     },
-    panel_settings_group::{PanelSettingsGroup, PanelSettingsInput, PanelSettingsMessage},
+    panel_settings_group::{PanelSettingsGroup, PanelSettingsMessage},
     screen_edge_group::{ScreenEdgeGroup, ScreenEdgeMessage},
-    sidebar_settings_group::{SidebarSettingsGroup, SidebarSettingsInput, SidebarSettingsMessage},
+    sidebar_settings_group::{SidebarSettingsGroup, SidebarSettingsMessage},
     tooltip_settings_group::{TooltipSettingsGroup, TooltipSettingsMessage},
 };
 use crate::group_indicators::node_tree::{
-    CascadeGroup, NodeAction, NodePlace, NodeStateMessage, PanelNode,
+    CascadeGroup, NodeAction, NodePlace, NodeStateMessage, PanelNode, PlacedReading,
 };
 
 #[derive(Debug, Clone)]
@@ -210,8 +210,8 @@ impl SettingsMenu {
                 header: self.panel_settings_group.view(
                     config,
                     clock,
-                    PanelSettingsInput {
-                        window_list: input.window_list,
+                    PlacedReading {
+                        reading: input.window_list,
                         place: NodePlace::MenuHeader(layout),
                     },
                 ),
@@ -227,8 +227,8 @@ impl SettingsMenu {
                 header: self.sidebar_settings_group.view(
                     config,
                     clock,
-                    SidebarSettingsInput {
-                        workspace_switcher: input.workspace_switcher,
+                    PlacedReading {
+                        reading: input.workspace_switcher,
                         place: NodePlace::MenuHeader(layout),
                     },
                 ),
@@ -303,8 +303,8 @@ impl SettingsMenu {
                 header: self.launcher_settings_group.view(
                     config,
                     clock,
-                    LauncherSettingsInput {
-                        app_launcher_menu: input.app_launcher_menu,
+                    PlacedReading {
+                        reading: input.app_launcher_menu,
                         place: NodePlace::MenuHeader(layout),
                     },
                 ),

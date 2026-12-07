@@ -1,6 +1,7 @@
+use sottomano_surfaces::background_runtime::background_work::snapshot_subscription;
 use sottomano_system_readings::system_protocol_clients::dbus_desktop_buses::SystemBus;
 
-use crate::group_indicators::node_tree::BusLink;
+use crate::group_indicators::node_tree::{BusLink, HoverCarded, PlacedReading};
 mod waydroid_rows;
 mod waydroid_session_row;
 
@@ -37,8 +38,8 @@ use self::{
 };
 use crate::group_indicators::{
     node_tree::{
-        GroupState, IndicatorState, Liveness, NodeAction, NodeCard, NodeFeed, NodePlace,
-        NodeStateMessage, PanelItem, PanelNode, PinState,
+        GroupState, IndicatorState, Liveness, NodeAction, NodeCard, NodePlace, NodeStateMessage,
+        PanelItem, PanelNode, PinState,
     },
     subscribed_snapshot::SubscribedSnapshot,
     unit_switch::UnitSwitch,
@@ -60,12 +61,6 @@ impl WaydroidReadings {
             None => self.listing.get().map(|listing| &listing.state),
         }
     }
-}
-
-#[derive(Clone, Copy)]
-pub struct WaydroidRowInput<'input> {
-    pub readings: &'input WaydroidReadings,
-    pub place: NodePlace,
 }
 
 pub struct WaydroidContainerGroup {
@@ -125,11 +120,6 @@ impl Default for WaydroidContainerGroup {
 }
 
 impl WaydroidContainerGroup {
-    #[must_use]
-    pub fn name(&self) -> NodeName {
-        NodeName::fixed(IndicatorGroupFamily::WaydroidContainer.title())
-    }
-
     fn status_look(&self) -> StatusLook {
         match self.readings.probe.get() {
             Some(probe) if probe.container_availability == Availability::Available => {
@@ -151,9 +141,9 @@ impl WaydroidContainerGroup {
         )
     }
 
-    fn row_input(&self, place: NodePlace) -> WaydroidRowInput<'_> {
-        WaydroidRowInput {
-            readings: &self.readings,
+    fn row_input(&self, place: NodePlace) -> PlacedReading<'_, WaydroidReadings> {
+        PlacedReading {
+            reading: &self.readings,
             place,
         }
     }
@@ -180,25 +170,6 @@ impl WaydroidContainerGroup {
                 ),
             ],
             Some(_) | None => vec![container],
-        }
-    }
-
-    #[must_use]
-    pub fn card(&self, row: &NodeName, config: &Config) -> NodeCard {
-        match row {
-            name if *name == self.container.name() => NodeCard::described(
-                self.container.sections(&self.readings),
-                &self
-                    .container
-                    .gestures(config, self.row_input(NodePlace::PanelItem)),
-            ),
-            name if *name == self.session.name() => NodeCard::described(
-                self.session.sections(&self.readings),
-                &self
-                    .session
-                    .gestures(config, self.row_input(NodePlace::PanelItem)),
-            ),
-            _ => NodeCard::default(),
         }
     }
 
@@ -342,25 +313,18 @@ impl PanelNode for WaydroidContainerGroup {
             .any(|liveness| *liveness != Liveness::Closed);
         let detailed = rows_liveness.contains(&Liveness::Open);
         Subscription::batch([
-            NodeFeed::snapshot_feed::<WaydroidProbe>((), WaydroidGroupMessage::Probe)
-                .subscription(),
+            snapshot_subscription::<WaydroidProbe>(()).map(WaydroidGroupMessage::Probe),
             if listed {
-                NodeFeed::on_bus::<WaydroidListing, _>(
-                    &self.system_bus,
-                    |bus, ()| bus,
-                    WaydroidGroupMessage::Listing,
-                )
-                .subscription()
+                self.system_bus
+                    .snapshot_subscription::<WaydroidListing>(|bus| bus)
+                    .map(WaydroidGroupMessage::Listing)
             } else {
                 Subscription::none()
             },
             if detailed {
-                NodeFeed::on_bus::<WaydroidReadout, _>(
-                    &self.system_bus,
-                    |bus, ()| bus,
-                    WaydroidGroupMessage::Readout,
-                )
-                .subscription()
+                self.system_bus
+                    .snapshot_subscription::<WaydroidReadout>(|bus| bus)
+                    .map(WaydroidGroupMessage::Readout)
             } else {
                 Subscription::none()
             },
@@ -368,5 +332,32 @@ impl PanelNode for WaydroidContainerGroup {
                 .subscription(config)
                 .map(WaydroidGroupMessage::Container),
         ])
+    }
+}
+
+impl HoverCarded for WaydroidContainerGroup {
+    type CardInput<'input> = &'input NodeName;
+
+    fn name(&self) -> NodeName {
+        NodeName::fixed(IndicatorGroupFamily::WaydroidContainer.title())
+    }
+
+    fn card<'node>(
+        &'node self,
+        config: &'node Config,
+        clock: Clock,
+        row: &'node NodeName,
+    ) -> NodeCard {
+        match row {
+            name if *name == self.container.name() => {
+                self.container
+                    .card(config, clock, self.row_input(NodePlace::PanelItem))
+            }
+            name if *name == self.session.name() => {
+                self.session
+                    .card(config, clock, self.row_input(NodePlace::PanelItem))
+            }
+            _ => NodeCard::default(),
+        }
     }
 }

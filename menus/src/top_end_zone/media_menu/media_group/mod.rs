@@ -37,8 +37,8 @@ use self::player_group::player_identity;
 pub use self::player_group::{PlayerGroup, PlayerMessage};
 use crate::group_indicators::{
     node_tree::{
-        CascadeGroup, NodeAction, NodeCard, NodeFeed, NodePlace, NodeStateMessage, PanelNode,
-        Presence, RestoredStates,
+        CascadeGroup, NodeAction, NodeCard, NodePlace, NodeStateMessage, PanelNode, Presence,
+        RestoredStates,
     },
     subscribed_snapshot::SubscribedSnapshot,
 };
@@ -255,15 +255,14 @@ impl PanelNode for MediaPlayers {
 
     fn subscription(&self, config: &Config) -> Subscription<MediaPlayersMessage> {
         let player_samples = self.listed_player_owners().map(|owner| {
-            NodeFeed::keyed_on_bus::<Media, _, PlayerBusOwner>(
-                &self.session_bus,
-                owner.clone(),
-                |bus, owner| OnBus { bus, inputs: owner },
-                |owner, delivery| {
+            self.session_bus
+                .keyed_snapshot_subscription::<Media, PlayerBusOwner>(
+                    owner.clone(),
+                    |bus, owner| OnBus { bus, inputs: owner },
+                )
+                .map(|(owner, delivery)| {
                     MediaPlayersMessage::Instance(owner.bus, PlayerMessage::Sampled(delivery))
-                },
-            )
-            .subscription()
+                })
         });
         let instance_feeds = self.players.iter().map(|(bus, player)| {
             player
@@ -272,12 +271,10 @@ impl PanelNode for MediaPlayers {
                 .map(|(bus, message)| MediaPlayersMessage::Instance(bus, message))
         });
         Subscription::batch(
-            [NodeFeed::on_bus::<PlayerBusOwners, _>(
-                &self.session_bus,
-                |bus, ()| bus,
-                MediaPlayersMessage::Discovered,
-            )
-            .subscription()]
+            [self
+                .session_bus
+                .snapshot_subscription::<PlayerBusOwners>(|bus| bus)
+                .map(MediaPlayersMessage::Discovered)]
             .into_iter()
             .chain(player_samples)
             .chain(instance_feeds),

@@ -1,4 +1,9 @@
+use std::hash::Hash;
+
+use iced::Subscription;
+use sottomano_surfaces::background_runtime::background_work::snapshot_subscription;
 use sottomano_system_readings::{
+    SnapshotFetch, SnapshotSource,
     system_protocol_clients::dbus_desktop_buses::{DesktopBusLink, DesktopBuses, ScopeBus},
     systemd_units_journal::SystemdUnitScope,
 };
@@ -51,6 +56,35 @@ impl<Bus: Clone> BusLink<Bus> {
         match self {
             BusLink::Connected(bus) => BusLink::Connected(convert(bus.clone())),
             BusLink::Disconnected => BusLink::Disconnected,
+        }
+    }
+}
+
+impl<Bus: Clone> BusLink<Bus> {
+    pub fn snapshot_subscription<Source: SnapshotSource>(
+        &self,
+        bus_inputs: fn(Bus) -> Source::StreamInputs,
+    ) -> Subscription<SnapshotFetch<Source>> {
+        match self {
+            BusLink::Connected(bus) => snapshot_subscription::<Source>(bus_inputs(bus.clone())),
+            BusLink::Disconnected => Subscription::none(),
+        }
+    }
+
+    pub fn keyed_snapshot_subscription<Source, Key>(
+        &self,
+        key: Key,
+        bus_inputs: fn(Bus, Key) -> Source::StreamInputs,
+    ) -> Subscription<(Key, SnapshotFetch<Source>)>
+    where
+        Source: SnapshotSource,
+        Key: Clone + Hash + Send + Sync + 'static,
+    {
+        match self {
+            BusLink::Connected(bus) => {
+                snapshot_subscription::<Source>(bus_inputs(bus.clone(), key.clone())).with(key)
+            }
+            BusLink::Disconnected => Subscription::none(),
         }
     }
 }

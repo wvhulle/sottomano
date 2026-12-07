@@ -1,3 +1,4 @@
+use crate::group_indicators::node_tree::{HoverCarded, PlacedReading};
 mod context_switches;
 mod daily_totals;
 mod focus_alerts;
@@ -43,12 +44,6 @@ pub struct SessionFocusReadings {
     pub tracker: FocusTracker,
     pub snooze: WarningSnooze,
     pub daily_totals: DailyTotalsGauge,
-}
-
-#[derive(Clone, Copy)]
-pub struct SessionFocusRowInput<'input> {
-    pub readings: &'input SessionFocusReadings,
-    pub place: NodePlace,
 }
 
 #[derive(Debug, Clone)]
@@ -126,14 +121,9 @@ impl SessionFocusGroup {
         }
     }
 
-    #[must_use]
-    pub fn name(&self) -> NodeName {
-        NodeName::fixed(IndicatorGroupFamily::SessionFocus.title())
-    }
-
-    fn row_input(&self, place: NodePlace) -> SessionFocusRowInput<'_> {
-        SessionFocusRowInput {
-            readings: &self.readings,
+    fn row_input(&self, place: NodePlace) -> PlacedReading<'_, SessionFocusReadings> {
+        PlacedReading {
+            reading: &self.readings,
             place,
         }
     }
@@ -162,40 +152,6 @@ impl SessionFocusGroup {
                     .map(SessionFocusMessage::ContextSwitches),
             ),
         ]
-    }
-
-    #[must_use]
-    pub fn card(&self, row: &NodeName, config: &Config, clock: Clock) -> NodeCard {
-        let headline_name = self.focus_session_run.name();
-        let row = self.state.headline_row(row, &headline_name);
-        let readings = &self.readings;
-        match row {
-            name if *name == self.focus_session_run.name() => NodeCard::described(
-                self.focus_session_run.sections(readings, config, clock),
-                &self
-                    .focus_session_run
-                    .gestures(config, self.row_input(NodePlace::PanelItem)),
-            ),
-            name if *name == self.focus_timeline.name() => NodeCard::described(
-                self.focus_timeline.sections(readings, config, clock),
-                &self
-                    .focus_timeline
-                    .gestures(config, self.row_input(NodePlace::PanelItem)),
-            ),
-            name if *name == self.daily_totals.name() => NodeCard::described(
-                self.daily_totals.sections(&readings.daily_totals),
-                &self
-                    .daily_totals
-                    .gestures(config, self.row_input(NodePlace::PanelItem)),
-            ),
-            name if *name == self.context_switches.name() => NodeCard::described(
-                self.context_switches.sections(readings, config, clock),
-                &self
-                    .context_switches
-                    .gestures(config, self.row_input(NodePlace::PanelItem)),
-            ),
-            _ => NodeCard::default(),
-        }
     }
 
     fn to_rows(
@@ -235,24 +191,22 @@ impl PanelNode for SessionFocusGroup {
         match place {
             NodePlace::MenuHeader(layout) | NodePlace::MenuRow(layout) => MenuRow::new(
                 MenuRowContent::new(self.name().to_string())
-                    .icon(move |_engagement| {
-                        self.focus_session_run.icon_view(config, readings, clock)
-                    })
-                    .value(self.focus_session_run.value_view(config, readings, clock))
+                    .icon(move |_engagement| FocusSessionRun::icon_view(config, readings, clock))
+                    .value(FocusSessionRun::value_view(config, readings, clock))
                     .toggles(self.state.toggles(config, MenuRowEmphasis::Plain)),
             )
             .view(layout, menu_metrics(config)),
             NodePlace::Handle(_) => row![
-                self.focus_session_run.icon_view(config, readings, clock),
-                self.focus_session_run.value_view(config, readings, clock)
+                FocusSessionRun::icon_view(config, readings, clock),
+                FocusSessionRun::value_view(config, readings, clock)
             ]
             .spacing(config.theme.spacing.item_gap)
             .align_y(Alignment::Center)
             .into(),
             NodePlace::PanelItem => row((self.state.pin == PinState::Pinned)
                 .then(|| {
-                    PanelItem::new(self.focus_session_run.icon_view(config, readings, clock))
-                        .value(self.focus_session_run.value_view(config, readings, clock))
+                    PanelItem::new(FocusSessionRun::icon_view(config, readings, clock))
+                        .value(FocusSessionRun::value_view(config, readings, clock))
                         .group_view(&self.state, config)
                 })
                 .into_iter()
@@ -355,5 +309,45 @@ impl PanelNode for SessionFocusGroup {
             FocusTracker::idle_messages,
         )
         .map(SessionFocusMessage::Tracker)
+    }
+}
+
+impl HoverCarded for SessionFocusGroup {
+    type CardInput<'input> = &'input NodeName;
+
+    fn name(&self) -> NodeName {
+        NodeName::fixed(IndicatorGroupFamily::SessionFocus.title())
+    }
+
+    fn card<'node>(
+        &'node self,
+        config: &'node Config,
+        clock: Clock,
+        row: &'node NodeName,
+    ) -> NodeCard {
+        let headline_name = self.focus_session_run.name();
+        let row = self.state.headline_row(row, &headline_name);
+        let readings = &self.readings;
+        match row {
+            name if *name == self.focus_session_run.name() => {
+                self.focus_session_run
+                    .card(config, clock, self.row_input(NodePlace::PanelItem))
+            }
+            name if *name == self.focus_timeline.name() => {
+                self.focus_timeline
+                    .card(config, clock, self.row_input(NodePlace::PanelItem))
+            }
+            name if *name == self.daily_totals.name() => NodeCard::described(
+                self.daily_totals.sections(&readings.daily_totals),
+                &self
+                    .daily_totals
+                    .gestures(config, self.row_input(NodePlace::PanelItem)),
+            ),
+            name if *name == self.context_switches.name() => {
+                self.context_switches
+                    .card(config, clock, self.row_input(NodePlace::PanelItem))
+            }
+            _ => NodeCard::default(),
+        }
     }
 }

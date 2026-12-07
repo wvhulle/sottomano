@@ -28,10 +28,13 @@ use sottomano_system_readings::{
 };
 use sottomano_toml_config::Config;
 
-use super::gpu_device_access::{GpuDevice, GpuDeviceAccess, GpuRowInput};
+use super::gpu_device_access::{GpuDevice, GpuDeviceAccess};
 use crate::group_indicators::{
     gauge::Gauge,
-    node_tree::{IndicatorState, NodeAction, NodePlace, NodeStateMessage, PanelItem, PanelNode},
+    node_tree::{
+        HoverCarded, IndicatorState, NodeAction, NodeCard, NodePlace, NodeStateMessage, PanelItem,
+        PanelNode, PlacedReading,
+    },
     subscribed_snapshot::SubscribedSnapshot,
 };
 
@@ -110,83 +113,64 @@ impl From<NodeStateMessage> for GpuMemoryUseMessage {
 }
 
 impl GpuMemoryUse {
-    pub fn name(&self) -> NodeName {
-        NodeName::fixed(GPU_MEMORY_NAME)
-    }
-
     fn title(&self, device: &GpuDevice) -> &'static str {
         match device.memory() {
             Some(GpuMemory::SharedWithSystem { .. }) => GPU_MEMORY_NAME,
             Some(GpuMemory::Dedicated(_)) | None => "VRAM",
         }
     }
-
-    pub fn sections(&self, device: &GpuDevice) -> Vec<Section> {
-        let GpuDeviceAccess::Readable { snapshot, .. } = &device.access else {
-            return Vec::new();
-        };
-        let memory_sections = match device.memory() {
-            Some(memory) => snapshot.hover_card_with(gpu_memory_sections(&memory)),
-            None => Vec::new(),
-        };
-        memory_sections
-            .into_iter()
-            .chain(self.processes.sections_described_by(gpu_processes_sections))
-            .collect()
-    }
-
-    fn icon_view<'node>(&self, config: &Config) -> Element<'node, GpuMemoryUseMessage> {
-        IconGlyph::from(Phosphor::Memory(Weight::Regular))
-            .view(config.theme.font.icon_size_px, text_color)
-    }
-
-    fn value_view<'node>(
-        &self,
-        config: &'node Config,
-        device: &'node GpuDevice,
-    ) -> Element<'node, GpuMemoryUseMessage> {
-        device
-            .snapshot_value()
-            .unlisted_while_missing()
-            .view(config, |snapshot| match &snapshot.memory {
-                GpuMemory::Dedicated(vram) => Gauge::new(
-                    vram.fill(),
-                    StatusLook::default(),
-                    config.theme.font.icon_size_px,
-                    config.theme.line_widths.fill_gauges,
-                )
-                .into(),
-                GpuMemory::SharedWithSystem(shared) => panel_text(
-                    &config.theme.font,
-                    shared.allocated.display().iec_short().to_string(),
-                )
-                .into(),
-            })
-    }
 }
 
 impl PanelNode for GpuMemoryUse {
     type Message = GpuMemoryUseMessage;
-    type Input<'input> = GpuRowInput<'input>;
+    type Input<'input> = PlacedReading<'input, GpuDevice>;
 
     fn view<'node>(
         &'node self,
         config: &'node Config,
         _clock: Clock,
-        input: GpuRowInput<'node>,
+        input: PlacedReading<'node, GpuDevice>,
     ) -> Element<'node, GpuMemoryUseMessage> {
+        fn value_view<'node>(
+            config: &'node Config,
+            device: &'node GpuDevice,
+        ) -> Element<'node, GpuMemoryUseMessage> {
+            device.snapshot_value().unlisted_while_missing().view(
+                config,
+                |snapshot| match &snapshot.memory {
+                    GpuMemory::Dedicated(vram) => Gauge::new(
+                        vram.fill(),
+                        StatusLook::default(),
+                        config.theme.font.icon_size_px,
+                        config.theme.line_widths.fill_gauges,
+                    )
+                    .into(),
+                    GpuMemory::SharedWithSystem(shared) => panel_text(
+                        &config.theme.font,
+                        shared.allocated.display().iec_short().to_string(),
+                    )
+                    .into(),
+                },
+            )
+        }
+
+        fn icon_view<'node>(config: &Config) -> Element<'node, GpuMemoryUseMessage> {
+            IconGlyph::from(Phosphor::Memory(Weight::Regular))
+                .view(config.theme.font.icon_size_px, text_color)
+        }
+
         match input.place {
             NodePlace::MenuRow(layout) | NodePlace::MenuHeader(layout) => MenuRow::new(
-                MenuRowContent::new(self.title(input.device))
-                    .icon(move |_engagement| self.icon_view(config))
-                    .value(self.value_view(config, input.device))
+                MenuRowContent::new(self.title(input.reading))
+                    .icon(move |_engagement| icon_view(config))
+                    .value(value_view(config, input.reading))
                     .toggles(self.state.toggles(config)),
             )
             .view(layout, menu_metrics(config)),
-            NodePlace::PanelItem => PanelItem::new(self.icon_view(config))
-                .value(self.value_view(config, input.device))
+            NodePlace::PanelItem => PanelItem::new(icon_view(config))
+                .value(value_view(config, input.reading))
                 .view(&self.state, config),
-            NodePlace::Handle(_) => self.value_view(config, input.device),
+            NodePlace::Handle(_) => value_view(config, input.reading),
         }
     }
 
@@ -203,5 +187,36 @@ impl PanelNode for GpuMemoryUse {
             }
             GpuMemoryUseMessage::State(message) => self.state.update(message),
         }
+    }
+}
+
+impl HoverCarded for GpuMemoryUse {
+    type CardInput<'input> = PlacedReading<'input, GpuDevice>;
+
+    fn name(&self) -> NodeName {
+        NodeName::fixed(GPU_MEMORY_NAME)
+    }
+
+    fn card<'node>(
+        &'node self,
+        config: &'node Config,
+        _clock: Clock,
+        input: Self::CardInput<'node>,
+    ) -> NodeCard {
+        let device = input.reading;
+        let sections = 'sections: {
+            let GpuDeviceAccess::Readable { snapshot, .. } = &device.access else {
+                break 'sections Vec::new();
+            };
+            let memory_sections = match device.memory() {
+                Some(memory) => snapshot.hover_card_with(gpu_memory_sections(&memory)),
+                None => Vec::new(),
+            };
+            memory_sections
+                .into_iter()
+                .chain(self.processes.sections_described_by(gpu_processes_sections))
+                .collect()
+        };
+        NodeCard::described(sections, &self.gestures(config, input))
     }
 }

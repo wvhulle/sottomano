@@ -24,8 +24,8 @@ use self::mobile_modem::{MobileModemGroup, MobileModemMessage};
 use super::discovery_freshness::DiscoveryFreshness;
 use crate::group_indicators::{
     node_tree::{
-        BusLink, CascadeGroup, NodeAction, NodeCard, NodeFeed, NodePlace, NodeStateMessage,
-        PanelNode, RestoredStates,
+        BusLink, CascadeGroup, NodeAction, NodeCard, NodePlace, NodeStateMessage, PanelNode,
+        RestoredStates,
     },
     subscribed_snapshot::SubscribedSnapshot,
 };
@@ -180,6 +180,7 @@ impl MobileModems {
         config: &Config,
         identity: &IndicatorGroupIdentity,
         row: &NodeName,
+        clock: Clock,
     ) -> NodeCard {
         self.modems
             .values()
@@ -189,7 +190,7 @@ impl MobileModems {
                     sections: Vec::new(),
                     press_actions: Vec::new(),
                 },
-                |modem| modem.card(config, row),
+                |modem| modem.card(config, row, clock),
             )
     }
 }
@@ -265,12 +266,9 @@ impl PanelNode for MobileModems {
     fn subscription(&self, config: &Config) -> Subscription<MobileModemsMessage> {
         Subscription::batch(
             once(
-                NodeFeed::on_bus::<modem_manager_mobile::MobileModems, _>(
-                    &self.system_bus,
-                    |bus, ()| bus,
-                    MobileModemsMessage::Discovered,
-                )
-                .subscription(),
+                self.system_bus
+                    .snapshot_subscription::<modem_manager_mobile::MobileModems>(|bus| bus)
+                    .map(MobileModemsMessage::Discovered),
             )
             .chain(self.modems.iter().map(|(modem_path, modem)| {
                 modem

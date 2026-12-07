@@ -22,8 +22,8 @@ use sottomano_system_readings::steam_client_files::steam_log_lines::SteamAppId;
 use sottomano_toml_config::Config;
 
 use crate::group_indicators::node_tree::{
-    GestureResponse, IndicatorState, NodeAction, NodeGesture, NodeGestures, NodePlace,
-    NodeStateMessage, PanelItem, PanelNode,
+    GestureResponse, HoverCarded, IndicatorState, NodeAction, NodeCard, NodeGesture, NodeGestures,
+    NodePlace, NodeStateMessage, PanelItem, PanelNode,
 };
 
 const PCGAMINGWIKI_APPID_REDIRECT: &str = "https://www.pcgamingwiki.com/api/appid.php";
@@ -81,26 +81,6 @@ impl From<NodeStateMessage> for PageLinkMessage {
 }
 
 impl SteamPageLinkRow {
-    pub fn name(&self) -> NodeName {
-        NodeName::fixed(self.link.name)
-    }
-
-    pub fn sections(&self) -> Vec<Section> {
-        match self.link.page {
-            SteamClientPage::GameDetails(app_id) => vec![Section::new(
-                "Guides",
-                dictionary_table([LabeledValue::new(
-                    "Fixes and settings",
-                    ValueCell::Link {
-                        label: "PCGamingWiki".to_owned(),
-                        url: format!("{PCGAMINGWIKI_APPID_REDIRECT}?appid={}", app_id.number),
-                    },
-                )]),
-            )],
-            _ => Vec::new(),
-        }
-    }
-
     pub fn icon_view<'node>(&self, config: &Config) -> Element<'node, PageLinkMessage> {
         IconGlyph::from(self.link.glyph).view(config.theme.font.icon_size_px, text_color)
     }
@@ -156,5 +136,37 @@ impl PanelNode for SteamPageLinkRow {
             PageLinkMessage::State(message) => self.state.update(message),
             PageLinkMessage::Open => NodeAction::None,
         }
+    }
+}
+
+impl HoverCarded for SteamPageLinkRow {
+    type CardInput<'input> = NodePlace;
+
+    fn name(&self) -> NodeName {
+        NodeName::fixed(self.link.name)
+    }
+
+    fn card<'node>(
+        &'node self,
+        config: &'node Config,
+        _clock: Clock,
+        input: Self::CardInput<'node>,
+    ) -> NodeCard {
+        let sections = {
+            match self.link.page {
+                SteamClientPage::GameDetails(app_id) => vec![Section::new(
+                    "Guides",
+                    dictionary_table([LabeledValue::new(
+                        "Fixes and settings",
+                        ValueCell::Link {
+                            label: "PCGamingWiki".to_owned(),
+                            url: format!("{PCGAMINGWIKI_APPID_REDIRECT}?appid={}", app_id.number),
+                        },
+                    )]),
+                )],
+                _ => Vec::new(),
+            }
+        };
+        NodeCard::described(sections, &self.gestures(config, input))
     }
 }

@@ -33,12 +33,12 @@ use sottomano_system_readings::{
 };
 use sottomano_toml_config::{Config, severity::Severity};
 
-use super::{DICTATION_GLYPH, VoiceReadings, VoiceRowInput, speech_model::model_load_error_rows};
+use super::{DICTATION_GLYPH, VoiceReadings, speech_model::model_load_error_rows};
 use crate::group_indicators::{
     indicator_alert::NodeAlert,
     node_tree::{
-        GestureResponse, IndicatorState, NodeAction, NodeGesture, NodeGestures, NodePlace,
-        NodeStateMessage, NodeValue, PanelItem, PanelNode,
+        GestureResponse, HoverCarded, IndicatorState, NodeAction, NodeCard, NodeGesture,
+        NodeGestures, NodePlace, NodeStateMessage, NodeValue, PanelItem, PanelNode, PlacedReading,
     },
     toggle_control::SwitchPosition,
 };
@@ -195,42 +195,16 @@ const fn phase_glyph(phase: &DictationPhase) -> Phosphor {
 }
 
 impl DictationPhaseSwitch {
-    pub fn name(&self) -> NodeName {
-        NodeName::fixed(NotulistDictation::NAME)
-    }
-
-    pub fn sections(&self, readings: &VoiceReadings) -> Vec<Section> {
-        readings
-            .dictation
-            .sections_described_by(notulist_dictation_hover_card)
-    }
-
     pub fn alert(dictation: &NotulistDictation) -> NodeAlert<DictationPhaseMessage> {
         NodeAlert::from(phase_look(&dictation.phase))
-    }
-
-    fn icon_view<'node>(
-        &self,
-        config: &Config,
-        readings: &VoiceReadings,
-    ) -> Element<'node, DictationPhaseMessage> {
-        let size = config.theme.font.icon_size_px;
-        match readings.dictation.get() {
-            Some(dictation) => status_glyph(
-                IconGlyph::from(phase_glyph(&dictation.phase)),
-                phase_look(&dictation.phase),
-                size,
-            ),
-            None => IconGlyph::from(DICTATION_GLYPH).view(size, text_color),
-        }
     }
 
     fn value_view<'node>(
         &'node self,
         config: &'node Config,
-        input: VoiceRowInput<'node>,
+        input: PlacedReading<'node, VoiceReadings>,
     ) -> Element<'node, DictationPhaseMessage> {
-        NodeValue::from(&input.readings.dictation).view(config, |_| {
+        NodeValue::from(&input.reading.dictation).view(config, |_| {
             self.gestures(config, input).power_glyph().view(config)
         })
     }
@@ -238,25 +212,40 @@ impl DictationPhaseSwitch {
 
 impl PanelNode for DictationPhaseSwitch {
     type Message = DictationPhaseMessage;
-    type Input<'input> = VoiceRowInput<'input>;
+    type Input<'input> = PlacedReading<'input, VoiceReadings>;
 
     fn view<'node>(
         &'node self,
         config: &'node Config,
         _clock: Clock,
-        input: VoiceRowInput<'node>,
+        input: PlacedReading<'node, VoiceReadings>,
     ) -> Element<'node, DictationPhaseMessage> {
+        fn icon_view<'node>(
+            config: &Config,
+            readings: &VoiceReadings,
+        ) -> Element<'node, DictationPhaseMessage> {
+            let size = config.theme.font.icon_size_px;
+            match readings.dictation.get() {
+                Some(dictation) => status_glyph(
+                    IconGlyph::from(phase_glyph(&dictation.phase)),
+                    phase_look(&dictation.phase),
+                    size,
+                ),
+                None => IconGlyph::from(DICTATION_GLYPH).view(size, text_color),
+            }
+        }
+
         match input.place {
             NodePlace::MenuRow(layout) | NodePlace::MenuHeader(layout) => self
                 .gestures(config, input)
                 .menu_row(MenuRow::new(
                     MenuRowContent::new(self.name().to_string())
-                        .icon(move |_engagement| self.icon_view(config, input.readings))
+                        .icon(move |_engagement| icon_view(config, input.reading))
                         .value(self.value_view(config, input))
                         .toggles(self.state.toggles(config)),
                 ))
                 .view(layout, menu_metrics(config)),
-            NodePlace::PanelItem => PanelItem::new(self.icon_view(config, input.readings))
+            NodePlace::PanelItem => PanelItem::new(icon_view(config, input.reading))
                 .value(self.value_view(config, input))
                 .pressed_by(self.gestures(config, input))
                 .view(&self.state, config),
@@ -267,9 +256,9 @@ impl PanelNode for DictationPhaseSwitch {
     fn gestures<'node>(
         &'node self,
         _config: &'node Config,
-        input: VoiceRowInput<'node>,
+        input: PlacedReading<'node, VoiceReadings>,
     ) -> NodeGestures<'node, DictationPhaseMessage> {
-        let Some(dictation) = input.readings.dictation.get() else {
+        let Some(dictation) = input.reading.dictation.get() else {
             return NodeGestures::default();
         };
         NodeGestures {
@@ -298,5 +287,28 @@ impl PanelNode for DictationPhaseSwitch {
             .into(),
             DictationPhaseMessage::State(message) => self.state.update(message),
         }
+    }
+}
+
+impl HoverCarded for DictationPhaseSwitch {
+    type CardInput<'input> = PlacedReading<'input, VoiceReadings>;
+
+    fn name(&self) -> NodeName {
+        NodeName::fixed(NotulistDictation::NAME)
+    }
+
+    fn card<'node>(
+        &'node self,
+        config: &'node Config,
+        _clock: Clock,
+        input: Self::CardInput<'node>,
+    ) -> NodeCard {
+        let readings = input.reading;
+        let sections = {
+            readings
+                .dictation
+                .sections_described_by(notulist_dictation_hover_card)
+        };
+        NodeCard::described(sections, &self.gestures(config, input))
     }
 }

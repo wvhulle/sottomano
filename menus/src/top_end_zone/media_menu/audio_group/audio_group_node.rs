@@ -16,14 +16,14 @@ use sottomano_system_readings::media_playback_audio::pipewire_audio::{
 use sottomano_toml_config::{Config, element_visibility::ElementVisibility};
 
 use super::{
-    AudioGroup, AudioMessage, AudioRowInput, ChannelVolumeMessage, PipewireCommandLink,
+    AudioGroup, AudioMessage, ChannelVolumeMessage, PipewireCommandLink,
     channel_level_control::{audio_output_icon, feed},
     channel_message,
 };
 use crate::group_indicators::{
     node_tree::{
-        GestureResponse, NodeAction, NodeGesture, NodeGestures, NodeOpening, NodePlace,
-        NodeStateMessage, PanelItem, PanelNode, PinState, Presence,
+        GestureResponse, HoverCarded, NodeAction, NodeGesture, NodeGestures, NodeOpening,
+        NodePlace, NodeStateMessage, PanelItem, PanelNode, PinState, PlacedReading, Presence,
     },
     slider_control::ControlMessage,
 };
@@ -60,15 +60,15 @@ impl PanelNode for AudioGroup {
                 });
                 let connection = pinned_and_listed(
                     self.audio_connection.state.effective_pin(),
-                    self.audio_connection.presence(&self.audio),
+                    self.presence_of_audio_connection(),
                 )
                 .then(|| {
                     self.audio_connection
                         .view(
                             config,
                             clock,
-                            AudioRowInput {
-                                audio: &self.audio,
+                            PlacedReading {
+                                reading: &self.audio,
                                 place,
                             },
                         )

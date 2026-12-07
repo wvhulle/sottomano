@@ -33,7 +33,7 @@ use super::{
         BlockerKey, PauseBlockerRow, pause_title,
         scheduled_shutdown::{SCHEDULED_SHUTDOWN_NAME, ScheduledShutdownRow},
     },
-    pause_group_elements::{IDLE_CHAIN_INSTANCE, IDLE_CHAIN_TITLE, IdleTimelineRow, TIMELINE_NAME},
+    pause_group_elements::{IDLE_CHAIN_INSTANCE, IdleTimelineRow, TIMELINE_NAME},
     stage_timer_row::{StageTimerMessage, StageTimerRow},
 };
 use crate::group_indicators::{
@@ -134,11 +134,6 @@ impl Default for IdlePauseGroups {
 impl IdlePauseGroups {
     pub fn load() -> Task<IdlePauseMessage> {
         IdleReadings::load()
-    }
-
-    #[must_use]
-    pub fn name(&self) -> NodeName {
-        NodeName::fixed(IDLE_CHAIN_TITLE)
     }
 
     #[must_use]

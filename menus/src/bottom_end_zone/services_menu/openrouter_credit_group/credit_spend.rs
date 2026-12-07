@@ -23,7 +23,6 @@ use sottomano_system_readings::{
 };
 use sottomano_toml_config::{Config, severity::Severity};
 
-use super::OpenRouterSpendInput;
 use crate::{
     bottom_end_zone::services_menu::{
         snapshot_presence,
@@ -35,8 +34,8 @@ use crate::{
     group_indicators::{
         indicator_alert::NodeAlert,
         node_tree::{
-            IndicatorState, NodeAction, NodePlace, NodeStateMessage, NodeValue, PanelItem,
-            PanelNode, Presence,
+            HoverCarded, IndicatorState, NodeAction, NodeCard, NodePlace, NodeStateMessage,
+            NodeValue, PanelItem, PanelNode, PlacedReading, Presence,
         },
         subscribed_snapshot::SubscribedSnapshot,
     },
@@ -120,66 +119,49 @@ pub struct CreditSpend {
 }
 
 impl CreditSpend {
-    pub fn name(&self) -> NodeName {
-        NodeName::fixed(OpenRouterSpend::NAME)
-    }
-
-    pub fn sections(
-        &self,
-        spend: &SubscribedSnapshot<OpenRouterSpend>,
-        clock: Clock,
-    ) -> Vec<Section> {
-        spend.sections_described_by(|spend| spend_hover_card(spend, clock))
-    }
-
-    fn icon_view<'node>(
-        &self,
-        config: &Config,
-        look: StatusLook,
-    ) -> Element<'node, NodeStateMessage> {
-        status_glyph(
-            Phosphor::Coins(Weight::Regular).into(),
-            look,
-            config.theme.font.icon_size_px,
-        )
-    }
-
     pub fn presence(&self, spend: &SubscribedSnapshot<OpenRouterSpend>) -> Presence {
         snapshot_presence(spend, |_spend| Presence::Listed)
-    }
-
-    fn value_view<'node>(
-        &self,
-        config: &'node Config,
-        spend: &'node SubscribedSnapshot<OpenRouterSpend>,
-        look: StatusLook,
-    ) -> Element<'node, NodeStateMessage> {
-        NodeValue::from(spend).view(config, |spend| {
-            let today = spend.today.models.total();
-            if today.is_positive() {
-                panel_text(&config.theme.font, format!("{} today", spend_text(&today)))
-                    .style(look.text_style())
-                    .into()
-            } else {
-                Space::new().into()
-            }
-        })
     }
 }
 
 impl PanelNode for CreditSpend {
     type Message = NodeStateMessage;
-    type Input<'input> = OpenRouterSpendInput<'input>;
+    type Input<'input> = PlacedReading<'input, SubscribedSnapshot<OpenRouterSpend>>;
 
     fn view<'node>(
         &'node self,
         config: &'node Config,
         clock: Clock,
-        input: OpenRouterSpendInput<'node>,
+        input: PlacedReading<'node, SubscribedSnapshot<OpenRouterSpend>>,
     ) -> Element<'node, NodeStateMessage> {
+        fn value_view<'node>(
+            config: &'node Config,
+            spend: &'node SubscribedSnapshot<OpenRouterSpend>,
+            look: StatusLook,
+        ) -> Element<'node, NodeStateMessage> {
+            NodeValue::from(spend).view(config, |spend| {
+                let today = spend.today.models.total();
+                if today.is_positive() {
+                    panel_text(&config.theme.font, format!("{} today", spend_text(&today)))
+                        .style(look.text_style())
+                        .into()
+                } else {
+                    Space::new().into()
+                }
+            })
+        }
+
+        fn icon_view<'node>(config: &Config, look: StatusLook) -> Element<'node, NodeStateMessage> {
+            status_glyph(
+                Phosphor::Coins(Weight::Regular).into(),
+                look,
+                config.theme.font.icon_size_px,
+            )
+        }
+
         let look = StatusLook {
             severity: input
-                .spend
+                .reading
                 .get()
                 .map_or(Severity::Normal, |spend| spend_severity(spend, clock)),
             ..StatusLook::default()
@@ -187,15 +169,15 @@ impl PanelNode for CreditSpend {
         match input.place {
             NodePlace::MenuRow(layout) | NodePlace::MenuHeader(layout) => MenuRow::new(
                 MenuRowContent::new(self.name().to_string())
-                    .icon(move |_engagement| self.icon_view(config, look))
-                    .value(self.value_view(config, input.spend, look))
+                    .icon(move |_engagement| icon_view(config, look))
+                    .value(value_view(config, input.reading, look))
                     .toggles(self.state.toggles(config)),
             )
             .view(layout, menu_metrics(config)),
-            NodePlace::PanelItem => PanelItem::new(self.icon_view(config, look))
-                .value(self.value_view(config, input.spend, look))
+            NodePlace::PanelItem => PanelItem::new(icon_view(config, look))
+                .value(value_view(config, input.reading, look))
                 .view(&self.state, config),
-            NodePlace::Handle(_) => self.value_view(config, input.spend, look),
+            NodePlace::Handle(_) => value_view(config, input.reading, look),
         }
     }
 
@@ -206,5 +188,24 @@ impl PanelNode for CreditSpend {
         _clock: Clock,
     ) -> NodeAction<NodeStateMessage> {
         self.state.update(message)
+    }
+}
+
+impl HoverCarded for CreditSpend {
+    type CardInput<'input> = PlacedReading<'input, SubscribedSnapshot<OpenRouterSpend>>;
+
+    fn name(&self) -> NodeName {
+        NodeName::fixed(OpenRouterSpend::NAME)
+    }
+
+    fn card<'node>(
+        &'node self,
+        config: &'node Config,
+        clock: Clock,
+        input: Self::CardInput<'node>,
+    ) -> NodeCard {
+        let spend = input.reading;
+        let sections = { spend.sections_described_by(|spend| spend_hover_card(spend, clock)) };
+        NodeCard::described(sections, &self.gestures(config, input))
     }
 }

@@ -23,10 +23,10 @@ use sottomano_system_readings::media_playback_audio::mpris_players::{
 };
 use sottomano_toml_config::Config;
 
-use super::player_group::{PlayerMessage, PlayerReadings, PlayerRowInput};
+use super::player_group::{PlayerMessage, PlayerReadings};
 use crate::group_indicators::node_tree::{
     IndicatorState, NodeAction, NodePlace, NodeStateMessage, NodeValue, PanelItem, PanelNode,
-    Presence,
+    PlacedReading,
 };
 
 pub const SEEK_POSITION_NAME: &str = "Position";
@@ -161,56 +161,48 @@ impl SeekPosition {
     pub fn name(&self) -> NodeName {
         NodeName::fixed(SEEK_POSITION_NAME)
     }
-
-    pub fn presence(&self, media: &Media, now: Instant) -> Presence {
-        match SeekBar::seek_availability(media, now) {
-            SeekAvailability::Seekable => Presence::Listed,
-            SeekAvailability::Fixed => Presence::Unlisted,
-        }
-    }
-
-    fn icon_view<'node>(&self, config: &Config) -> Element<'node, SeekPositionMessage> {
-        IconGlyph::from(Phosphor::HourglassMedium(Weight::Regular))
-            .view(config.theme.font.icon_size_px, text_color)
-    }
-
-    fn value_view<'node>(
-        &self,
-        config: &'node Config,
-        clock: Clock,
-        readings: &'node PlayerReadings,
-    ) -> Element<'node, SeekPositionMessage> {
-        NodeValue::from(&readings.media).view(config, |media| {
-            match readings.seek_bar.view(config, media, clock.instant) {
-                Some(bar) => bar.map(SeekPositionMessage::Seek),
-                None => Space::new().into(),
-            }
-        })
-    }
 }
 
 impl PanelNode for SeekPosition {
     type Message = SeekPositionMessage;
-    type Input<'input> = PlayerRowInput<'input>;
+    type Input<'input> = PlacedReading<'input, PlayerReadings>;
 
     fn view<'node>(
         &'node self,
         config: &'node Config,
         clock: Clock,
-        input: PlayerRowInput<'node>,
+        input: PlacedReading<'node, PlayerReadings>,
     ) -> Element<'node, SeekPositionMessage> {
+        fn value_view<'node>(
+            config: &'node Config,
+            clock: Clock,
+            readings: &'node PlayerReadings,
+        ) -> Element<'node, SeekPositionMessage> {
+            NodeValue::from(&readings.media).view(config, |media| {
+                match readings.seek_bar.view(config, media, clock.instant) {
+                    Some(bar) => bar.map(SeekPositionMessage::Seek),
+                    None => Space::new().into(),
+                }
+            })
+        }
+
+        fn icon_view<'node>(config: &Config) -> Element<'node, SeekPositionMessage> {
+            IconGlyph::from(Phosphor::HourglassMedium(Weight::Regular))
+                .view(config.theme.font.icon_size_px, text_color)
+        }
+
         match input.place {
             NodePlace::MenuRow(layout) | NodePlace::MenuHeader(layout) => MenuRow::new(
                 MenuRowContent::new(self.name().to_string())
-                    .icon(move |_engagement| self.icon_view(config))
-                    .value(self.value_view(config, clock, input.readings))
+                    .icon(move |_engagement| icon_view(config))
+                    .value(value_view(config, clock, input.reading))
                     .toggles(self.state.toggles(config)),
             )
             .view(layout, menu_metrics(config)),
-            NodePlace::PanelItem => PanelItem::new(self.icon_view(config))
-                .value(self.value_view(config, clock, input.readings))
+            NodePlace::PanelItem => PanelItem::new(icon_view(config))
+                .value(value_view(config, clock, input.reading))
                 .view(&self.state, config),
-            NodePlace::Handle(_) => self.value_view(config, clock, input.readings),
+            NodePlace::Handle(_) => value_view(config, clock, input.reading),
         }
     }
 

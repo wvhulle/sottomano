@@ -33,13 +33,12 @@ use sottomano_toml_config::{
     severity::{Crossing, Severity},
 };
 
-use super::UpgradesInput;
 use crate::group_indicators::{
     indicator_alert::NodeAlert,
     indicator_drawing::{ReadoutBadge, badged},
     node_tree::{
-        GestureResponse, IndicatorState, NodeAction, NodeGesture, NodeGestures, NodePlace,
-        NodeStateMessage, NodeValue, PanelItem, PanelNode, Presence,
+        GestureResponse, HoverCarded, IndicatorState, NodeAction, NodeCard, NodeGesture,
+        NodeGestures, NodePlace, NodeStateMessage, NodeValue, PanelItem, PanelNode, PlacedReading,
     },
     subscribed_snapshot::SubscribedSnapshot,
 };
@@ -148,44 +147,6 @@ impl From<NodeStateMessage> for FirmwareUpgradesMessage {
 }
 
 impl FirmwareUpgrades {
-    pub fn name(&self) -> NodeName {
-        NodeName::fixed(LABEL)
-    }
-
-    pub fn presence(&self, firmware: &SubscribedSnapshot<Vec<FirmwareUpgrade>>) -> Presence {
-        match NodeValue::from(firmware) {
-            NodeValue::Fresh(upgrades) | NodeValue::Stale(upgrades) if upgrades.is_empty() => {
-                Presence::Unlisted
-            }
-            NodeValue::Fresh(_) | NodeValue::Stale(_) | NodeValue::Valueless => Presence::Listed,
-            NodeValue::Missing(cause) => cause.presence,
-        }
-    }
-
-    pub fn sections(&self, firmware: &SubscribedSnapshot<Vec<FirmwareUpgrade>>) -> Vec<Section> {
-        firmware.sections_described_by(|upgrades| firmware_upgrades_hover_card(upgrades))
-    }
-
-    fn icon_view<'node>(
-        &self,
-        config: &Config,
-        look: StatusLook,
-    ) -> Element<'node, FirmwareUpgradesMessage> {
-        status_glyph(
-            Phosphor::Circuitry(Weight::Regular).into(),
-            look,
-            config.theme.font.icon_size_px,
-        )
-    }
-
-    fn value_view<'node>(
-        &self,
-        config: &'node Config,
-        firmware: &'node SubscribedSnapshot<Vec<FirmwareUpgrade>>,
-    ) -> Element<'node, FirmwareUpgradesMessage> {
-        NodeValue::from(firmware).view(config, |_upgrades| Space::new().into())
-    }
-
     fn badge(&self, firmware: &SubscribedSnapshot<Vec<FirmwareUpgrade>>) -> ReadoutBadge {
         match firmware
             .get()
@@ -199,16 +160,34 @@ impl FirmwareUpgrades {
 
 impl PanelNode for FirmwareUpgrades {
     type Message = FirmwareUpgradesMessage;
-    type Input<'input> = UpgradesInput<'input>;
+    type Input<'input> = PlacedReading<'input, SubscribedSnapshot<Vec<FirmwareUpgrade>>>;
 
     fn view<'node>(
         &'node self,
         config: &'node Config,
         _clock: Clock,
-        input: UpgradesInput<'node>,
+        input: PlacedReading<'node, SubscribedSnapshot<Vec<FirmwareUpgrade>>>,
     ) -> Element<'node, FirmwareUpgradesMessage> {
+        fn value_view<'node>(
+            config: &'node Config,
+            firmware: &'node SubscribedSnapshot<Vec<FirmwareUpgrade>>,
+        ) -> Element<'node, FirmwareUpgradesMessage> {
+            NodeValue::from(firmware).view(config, |_upgrades| Space::new().into())
+        }
+
+        fn icon_view<'node>(
+            config: &Config,
+            look: StatusLook,
+        ) -> Element<'node, FirmwareUpgradesMessage> {
+            status_glyph(
+                Phosphor::Circuitry(Weight::Regular).into(),
+                look,
+                config.theme.font.icon_size_px,
+            )
+        }
+
         let look = input
-            .firmware
+            .reading
             .get()
             .map_or_else(StatusLook::default, |upgrades| {
                 firmware_upgrades_state(upgrades)
@@ -218,33 +197,30 @@ impl PanelNode for FirmwareUpgrades {
                 .gestures(config, input)
                 .menu_row(MenuRow::new(
                     MenuRowContent::new(self.name().to_string())
-                        .icon(move |_engagement| self.icon_view(config, look))
-                        .value(self.value_view(config, input.firmware))
+                        .icon(move |_engagement| icon_view(config, look))
+                        .value(value_view(config, input.reading))
                         .toggles(self.state.toggles(config)),
                 ))
                 .view(layout, menu_metrics(config)),
             NodePlace::PanelItem => PanelItem::new(badged(
                 config,
-                row![
-                    self.icon_view(config, look),
-                    self.value_view(config, input.firmware)
-                ]
-                .spacing(config.theme.spacing.item_gap)
-                .align_y(Alignment::Center)
-                .into(),
-                self.badge(input.firmware),
+                row![icon_view(config, look), value_view(config, input.reading)]
+                    .spacing(config.theme.spacing.item_gap)
+                    .align_y(Alignment::Center)
+                    .into(),
+                self.badge(input.reading),
                 look,
             ))
             .pressed_by(self.gestures(config, input))
             .view(&self.state, config),
-            NodePlace::Handle(_) => self.value_view(config, input.firmware),
+            NodePlace::Handle(_) => value_view(config, input.reading),
         }
     }
 
     fn gestures<'node>(
         &'node self,
         config: &'node Config,
-        _input: UpgradesInput<'node>,
+        _input: PlacedReading<'node, SubscribedSnapshot<Vec<FirmwareUpgrade>>>,
     ) -> NodeGestures<'node, FirmwareUpgradesMessage> {
         NodeGestures {
             gestures: vec![NodeGesture {
@@ -267,5 +243,25 @@ impl PanelNode for FirmwareUpgrades {
             FirmwareUpgradesMessage::Install(terminal) => terminal.open().into(),
             FirmwareUpgradesMessage::State(message) => self.state.update(message),
         }
+    }
+}
+
+impl HoverCarded for FirmwareUpgrades {
+    type CardInput<'input> = PlacedReading<'input, SubscribedSnapshot<Vec<FirmwareUpgrade>>>;
+
+    fn name(&self) -> NodeName {
+        NodeName::fixed(LABEL)
+    }
+
+    fn card<'node>(
+        &'node self,
+        config: &'node Config,
+        _clock: Clock,
+        input: Self::CardInput<'node>,
+    ) -> NodeCard {
+        let firmware = input.reading;
+        let sections =
+            { firmware.sections_described_by(|upgrades| firmware_upgrades_hover_card(upgrades)) };
+        NodeCard::described(sections, &self.gestures(config, input))
     }
 }

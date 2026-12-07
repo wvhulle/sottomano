@@ -1,4 +1,7 @@
-use crate::group_indicators::node_tree::BusLink;
+use sottomano_surfaces::background_runtime::background_work::snapshot_subscription;
+
+use self::cli_spend::copilot_ccusage_panel_visibility;
+use crate::group_indicators::node_tree::{BusLink, HoverCarded, NodeValue, PlacedReading};
 mod cli_spend;
 mod free_quota;
 mod metered_quota;
@@ -42,18 +45,12 @@ use crate::{
     },
     group_indicators::{
         node_tree::{
-            AlertDeclaration, GroupState, IndicatorState, Liveness, NodeAction, NodeCard, NodeFeed,
+            AlertDeclaration, GroupState, IndicatorState, Liveness, NodeAction, NodeCard,
             NodePlace, NodeStateMessage, PanelItem, PanelNode, PinState, Presence,
         },
         subscribed_snapshot::SubscribedSnapshot,
     },
 };
-
-#[derive(Clone, Copy)]
-pub struct CopilotCliInput<'input> {
-    pub cli: &'input SubscribedSnapshot<CopilotCcusage>,
-    pub place: NodePlace,
-}
 
 pub struct CopilotUsageGroup {
     pub cli: SubscribedSnapshot<CopilotCcusage>,
@@ -129,15 +126,6 @@ impl CopilotUsageGroup {
             },
             state,
         }
-    }
-
-    #[must_use]
-    pub fn name(&self) -> NodeName {
-        NodeName::fixed(IndicatorGroupFamily::CopilotUsage.title())
-    }
-
-    fn icon_view<'node>(&self, config: &Config) -> Element<'node, CopilotUsageMessage> {
-        IconGlyph::from(SimpleIcon::GitHubCopilot).view(config.theme.font.icon_size_px, text_color)
     }
 
     fn headline_view<'node>(
@@ -232,7 +220,7 @@ impl CopilotUsageGroup {
             }),
             row_shown(
                 place,
-                self.cli_spend.presence(&self.cli),
+                self.presence_of_cli_spend(),
                 self.cli_spend.state.effective_pin(),
             )
             .then(|| {
@@ -242,8 +230,8 @@ impl CopilotUsageGroup {
                         .view(
                             config,
                             clock,
-                            CopilotCliInput {
-                                cli: &self.cli,
+                            PlacedReading {
+                                reading: &self.cli,
                                 place,
                             },
                         )
@@ -255,63 +243,6 @@ impl CopilotUsageGroup {
         .flatten()
         .chain(ranking_rows.flatten())
         .collect()
-    }
-
-    #[must_use]
-    pub fn card(&self, row: &NodeName, config: &Config) -> NodeCard {
-        let headline_name = self.metered_quota.name();
-        let row = self.state.headline_row(row, &headline_name);
-        match row {
-            name if *name == self.metered_quota.name() => NodeCard::described(
-                self.metered_quota.sections(),
-                &self.metered_quota.gestures(config, NodePlace::PanelItem),
-            ),
-            name if *name == self.free_quota.name() => NodeCard::described(
-                self.free_quota.sections(),
-                &self.free_quota.gestures(config, NodePlace::PanelItem),
-            ),
-            name if *name == self.cli_spend.name() => NodeCard::described(
-                self.cli_spend.sections(&self.cli),
-                &self.cli_spend.gestures(
-                    config,
-                    CopilotCliInput {
-                        cli: &self.cli,
-                        place: NodePlace::PanelItem,
-                    },
-                ),
-            ),
-            name if *name == self.most_used_model.name() => self
-                .model_ranking()
-                .map(|ranking| {
-                    NodeCard::described(
-                        self.most_used_model.sections(ranking, &self.cli),
-                        &self.most_used_model.gestures(
-                            config,
-                            RankingRowInput {
-                                ranking,
-                                place: NodePlace::PanelItem,
-                            },
-                        ),
-                    )
-                })
-                .unwrap_or_default(),
-            name if *name == self.most_used_spend.name() => self
-                .model_ranking()
-                .map(|ranking| {
-                    NodeCard::described(
-                        self.most_used_spend.sections(ranking, &self.cli),
-                        &self.most_used_spend.gestures(
-                            config,
-                            RankingRowInput {
-                                ranking,
-                                place: NodePlace::PanelItem,
-                            },
-                        ),
-                    )
-                })
-                .unwrap_or_default(),
-            _ => NodeCard::default(),
-        }
     }
 
     fn to_rows(
@@ -338,6 +269,17 @@ impl CopilotUsageGroup {
                 .map(CopilotUsageMessage::MostUsedSpend),
         ])
     }
+
+    pub(crate) fn presence_of_cli_spend(&self) -> Presence {
+        let cli = &self.cli;
+        match NodeValue::from(cli) {
+            NodeValue::Fresh(ccusage) | NodeValue::Stale(ccusage) => {
+                copilot_ccusage_panel_visibility(ccusage)
+            }
+            NodeValue::Missing(cause) => cause.presence,
+            NodeValue::Valueless => Presence::Listed,
+        }
+    }
 }
 
 impl PanelNode for CopilotUsageGroup {
@@ -350,10 +292,15 @@ impl PanelNode for CopilotUsageGroup {
         clock: Clock,
         place: NodePlace,
     ) -> Element<'node, CopilotUsageMessage> {
+        fn icon_view<'node>(config: &Config) -> Element<'node, CopilotUsageMessage> {
+            IconGlyph::from(SimpleIcon::GitHubCopilot)
+                .view(config.theme.font.icon_size_px, text_color)
+        }
+
         match place {
             NodePlace::MenuHeader(layout) | NodePlace::MenuRow(layout) => MenuRow::new(
                 MenuRowContent::new(self.name().to_string())
-                    .icon(move |_engagement| self.icon_view(config))
+                    .icon(move |_engagement| icon_view(config))
                     .value(self.headline_view(config, clock, NodePlace::Handle(Default::default())))
                     .toggles(self.state.toggles(config, MenuRowEmphasis::Plain)),
             )
@@ -378,13 +325,12 @@ impl PanelNode for CopilotUsageGroup {
             )
             .align_y(Alignment::Center)
             .into(),
-            NodePlace::Handle(_) => row![
-                self.icon_view(config),
-                self.headline_view(config, clock, place)
-            ]
-            .spacing(config.theme.spacing.item_gap)
-            .align_y(Alignment::Center)
-            .into(),
+            NodePlace::Handle(_) => {
+                row![icon_view(config), self.headline_view(config, clock, place)]
+                    .spacing(config.theme.spacing.item_gap)
+                    .align_y(Alignment::Center)
+                    .into()
+            }
         }
     }
 
@@ -453,8 +399,8 @@ impl PanelNode for CopilotUsageGroup {
         .iter()
         .any(|liveness| *liveness != Liveness::Closed);
         let shared_readings = if readers_live {
-            NodeFeed::snapshot_feed::<CopilotCcusage>(cli_budget(config), CopilotUsageMessage::Cli)
-                .subscription()
+            snapshot_subscription::<CopilotCcusage>(cli_budget(config))
+                .map(CopilotUsageMessage::Cli)
         } else {
             Subscription::none()
         };
@@ -467,5 +413,70 @@ impl PanelNode for CopilotUsageGroup {
                 .subscription(config)
                 .map(CopilotUsageMessage::FreeQuota),
         ])
+    }
+}
+
+impl HoverCarded for CopilotUsageGroup {
+    type CardInput<'input> = &'input NodeName;
+
+    fn name(&self) -> NodeName {
+        NodeName::fixed(IndicatorGroupFamily::CopilotUsage.title())
+    }
+
+    fn card<'node>(
+        &'node self,
+        config: &'node Config,
+        clock: Clock,
+        row: &'node NodeName,
+    ) -> NodeCard {
+        let headline_name = self.metered_quota.name();
+        let row = self.state.headline_row(row, &headline_name);
+        match row {
+            name if *name == self.metered_quota.name() => {
+                self.metered_quota.card(config, clock, NodePlace::PanelItem)
+            }
+            name if *name == self.free_quota.name() => {
+                self.free_quota.card(config, clock, NodePlace::PanelItem)
+            }
+            name if *name == self.cli_spend.name() => self.cli_spend.card(
+                config,
+                clock,
+                PlacedReading {
+                    reading: &self.cli,
+                    place: NodePlace::PanelItem,
+                },
+            ),
+            name if *name == self.most_used_model.name() => self
+                .model_ranking()
+                .map(|ranking| {
+                    NodeCard::described(
+                        self.most_used_model.sections(ranking, &self.cli),
+                        &self.most_used_model.gestures(
+                            config,
+                            RankingRowInput {
+                                ranking,
+                                place: NodePlace::PanelItem,
+                            },
+                        ),
+                    )
+                })
+                .unwrap_or_default(),
+            name if *name == self.most_used_spend.name() => self
+                .model_ranking()
+                .map(|ranking| {
+                    NodeCard::described(
+                        self.most_used_spend.sections(ranking, &self.cli),
+                        &self.most_used_spend.gestures(
+                            config,
+                            RankingRowInput {
+                                ranking,
+                                place: NodePlace::PanelItem,
+                            },
+                        ),
+                    )
+                })
+                .unwrap_or_default(),
+            _ => NodeCard::default(),
+        }
     }
 }

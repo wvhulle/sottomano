@@ -19,9 +19,10 @@ use sottomano_surfaces::{
 use sottomano_system_readings::login_session_presence::logind_session_facts::SessionIdentity;
 use sottomano_toml_config::Config;
 
-use super::{LoginRowInput, LoginSessionReadings};
+use super::LoginSessionReadings;
 use crate::group_indicators::node_tree::{
-    IndicatorState, NodeAction, NodePlace, NodeStateMessage, NodeValue, PanelItem, PanelNode,
+    HoverCarded, IndicatorState, NodeAction, NodeCard, NodePlace, NodeStateMessage, NodeValue,
+    PanelItem, PanelNode, PlacedReading,
 };
 
 pub(super) const ACCOUNT_NAME: &str = "Account";
@@ -43,57 +44,48 @@ pub struct AccountRow {
     pub state: IndicatorState,
 }
 
-impl AccountRow {
-    pub fn name(&self) -> NodeName {
-        NodeName::fixed(ACCOUNT_NAME)
-    }
-
-    pub fn sections(&self, readings: &LoginSessionReadings) -> Vec<Section> {
-        readings.identity.sections_described_by(account_sections)
-    }
-
-    pub fn icon_view<'node>(&self, config: &Config) -> Element<'node, NodeStateMessage> {
-        IconGlyph::from(Phosphor::User(Weight::Regular))
-            .view(config.theme.font.icon_size_px, text_color)
-    }
-
-    pub fn value_view<'node>(
-        &self,
-        config: &'node Config,
-        readings: &'node LoginSessionReadings,
-    ) -> Element<'node, NodeStateMessage> {
-        NodeValue::from(&readings.identity).view(config, |identity| {
-            if identity.user.is_empty() {
-                Space::new().into()
-            } else {
-                panel_text(&config.theme.font, identity.user.clone()).into()
-            }
-        })
-    }
-}
+impl AccountRow {}
 
 impl PanelNode for AccountRow {
     type Message = NodeStateMessage;
-    type Input<'input> = LoginRowInput<'input>;
+    type Input<'input> = PlacedReading<'input, LoginSessionReadings>;
 
     fn view<'node>(
         &'node self,
         config: &'node Config,
         _clock: Clock,
-        input: LoginRowInput<'node>,
+        input: PlacedReading<'node, LoginSessionReadings>,
     ) -> Element<'node, NodeStateMessage> {
+        fn value_view<'node>(
+            config: &'node Config,
+            readings: &'node LoginSessionReadings,
+        ) -> Element<'node, NodeStateMessage> {
+            NodeValue::from(&readings.identity).view(config, |identity| {
+                if identity.user.is_empty() {
+                    Space::new().into()
+                } else {
+                    panel_text(&config.theme.font, identity.user.clone()).into()
+                }
+            })
+        }
+
+        fn icon_view<'node>(config: &Config) -> Element<'node, NodeStateMessage> {
+            IconGlyph::from(Phosphor::User(Weight::Regular))
+                .view(config.theme.font.icon_size_px, text_color)
+        }
+
         match input.place {
             NodePlace::MenuRow(layout) | NodePlace::MenuHeader(layout) => MenuRow::new(
                 MenuRowContent::new(self.name().to_string())
-                    .icon(move |_engagement| self.icon_view(config))
-                    .value(self.value_view(config, input.readings))
+                    .icon(move |_engagement| icon_view(config))
+                    .value(value_view(config, input.reading))
                     .toggles(self.state.toggles(config)),
             )
             .view(layout, menu_metrics(config)),
-            NodePlace::PanelItem => PanelItem::new(self.icon_view(config))
-                .value(self.value_view(config, input.readings))
+            NodePlace::PanelItem => PanelItem::new(icon_view(config))
+                .value(value_view(config, input.reading))
                 .view(&self.state, config),
-            NodePlace::Handle(_) => self.value_view(config, input.readings),
+            NodePlace::Handle(_) => value_view(config, input.reading),
         }
     }
 
@@ -104,5 +96,24 @@ impl PanelNode for AccountRow {
         _clock: Clock,
     ) -> NodeAction<NodeStateMessage> {
         self.state.update(message)
+    }
+}
+
+impl HoverCarded for AccountRow {
+    type CardInput<'input> = PlacedReading<'input, LoginSessionReadings>;
+
+    fn name(&self) -> NodeName {
+        NodeName::fixed(ACCOUNT_NAME)
+    }
+
+    fn card<'node>(
+        &'node self,
+        config: &'node Config,
+        _clock: Clock,
+        input: Self::CardInput<'node>,
+    ) -> NodeCard {
+        let readings = input.reading;
+        let sections = { readings.identity.sections_described_by(account_sections) };
+        NodeCard::described(sections, &self.gestures(config, input))
     }
 }

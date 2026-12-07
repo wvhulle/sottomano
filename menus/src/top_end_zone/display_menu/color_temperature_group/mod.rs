@@ -1,6 +1,6 @@
 use sottomano_system_readings::system_protocol_clients::dbus_desktop_buses::SessionBus;
 
-use crate::group_indicators::node_tree::BusLink;
+use crate::group_indicators::node_tree::{BusLink, HoverCarded};
 mod gamma_slider;
 mod gamma_writes;
 mod sun_follow;
@@ -37,9 +37,9 @@ use self::{
 };
 use crate::group_indicators::{
     node_tree::{
-        GestureResponse, GroupState, IndicatorState, Liveness, NodeAction, NodeCard, NodeFeed,
-        NodeGesture, NodeGestures, NodeOpening, NodePlace, NodeStateMessage, PanelItem, PanelNode,
-        PinState, Presence,
+        GestureResponse, GroupState, IndicatorState, Liveness, NodeAction, NodeCard, NodeGesture,
+        NodeGestures, NodeOpening, NodePlace, NodeStateMessage, PanelItem, PanelNode, PinState,
+        Presence,
     },
     slider_control::{ControlMessage, SliderControl, as_percent, percent_f},
     subscribed_snapshot::SubscribedSnapshot,
@@ -128,16 +128,6 @@ impl ColorTemperatureGroup {
         }
     }
 
-    #[must_use]
-    pub fn name(&self) -> NodeName {
-        NodeName::fixed(IndicatorGroupFamily::ColorTemperature.title())
-    }
-
-    fn icon_view<'node>(&self, config: &Config) -> Element<'node, ColorTemperatureMessage> {
-        IconGlyph::from(Phosphor::ThermometerHot(Weight::Regular))
-            .view(config.theme.font.icon_size_px, text_color)
-    }
-
     fn headline_view<'node>(&self, config: &Config) -> Element<'node, ColorTemperatureMessage> {
         match self.warmth.presence(&self.gamma) {
             Presence::Listed => self.warmth.readout_view(config),
@@ -181,25 +171,6 @@ impl ColorTemperatureGroup {
         .collect()
     }
 
-    #[must_use]
-    pub fn card(&self, row: &NodeName, config: &Config) -> NodeCard {
-        match row {
-            name if *name == self.warmth.name() => NodeCard::described(
-                self.warmth.sections(&self.gamma),
-                &self.warmth.gestures(config, NodePlace::PanelItem),
-            ),
-            name if *name == self.dimming.name() => NodeCard::described(
-                self.dimming.sections(&self.gamma),
-                &self.dimming.gestures(config, NodePlace::PanelItem),
-            ),
-            name if *name == self.sun_follow.name() => NodeCard::described(
-                self.sun_follow.sections(),
-                &self.sun_follow.gestures(config, NodePlace::PanelItem),
-            ),
-            _ => NodeCard::default(),
-        }
-    }
-
     fn to_rows(
         &mut self,
         message: &NodeStateMessage,
@@ -237,25 +208,30 @@ impl PanelNode for ColorTemperatureGroup {
         clock: Clock,
         place: NodePlace,
     ) -> Element<'node, ColorTemperatureMessage> {
+        fn icon_view<'node>(config: &Config) -> Element<'node, ColorTemperatureMessage> {
+            IconGlyph::from(Phosphor::ThermometerHot(Weight::Regular))
+                .view(config.theme.font.icon_size_px, text_color)
+        }
+
         match place {
             NodePlace::MenuHeader(layout) | NodePlace::MenuRow(layout) => self
                 .gestures(config, place)
                 .menu_row(MenuRow::new(
                     MenuRowContent::new(self.name().to_string())
-                        .icon(move |_engagement| self.icon_view(config))
+                        .icon(move |_engagement| icon_view(config))
                         .value(self.headline_view(config))
                         .toggles(self.state.toggles(config, MenuRowEmphasis::Plain)),
                 ))
                 .view(layout, menu_metrics(config)),
             NodePlace::Handle(_) => self.gestures(config, place).panel_item(
-                row![self.icon_view(config), self.headline_view(config)]
+                row![icon_view(config), self.headline_view(config)]
                     .spacing(config.theme.spacing.item_gap)
                     .align_y(Alignment::Center)
                     .into(),
             ),
             NodePlace::PanelItem => row((self.state.pin == PinState::Pinned)
                 .then(|| {
-                    PanelItem::new(self.icon_view(config))
+                    PanelItem::new(icon_view(config))
                         .value(self.headline_view(config))
                         .pressed_by(self.gestures(config, place))
                         .group_view(&self.state, config)
@@ -376,12 +352,9 @@ impl PanelNode for ColorTemperatureGroup {
             .iter()
             .any(|liveness| *liveness != Liveness::Closed);
         let gamma_feed = if readers_live {
-            NodeFeed::on_bus::<ColorTemperature, _>(
-                &self.session_bus,
-                |bus, ()| bus,
-                ColorTemperatureMessage::Gamma,
-            )
-            .subscription()
+            self.session_bus
+                .snapshot_subscription::<ColorTemperature>(|bus| bus)
+                .map(ColorTemperatureMessage::Gamma)
         } else {
             Subscription::none()
         };
@@ -391,5 +364,35 @@ impl PanelNode for ColorTemperatureGroup {
                 .subscription(config)
                 .map(ColorTemperatureMessage::SunFollow),
         ])
+    }
+}
+
+impl HoverCarded for ColorTemperatureGroup {
+    type CardInput<'input> = &'input NodeName;
+
+    fn name(&self) -> NodeName {
+        NodeName::fixed(IndicatorGroupFamily::ColorTemperature.title())
+    }
+
+    fn card<'node>(
+        &'node self,
+        config: &'node Config,
+        clock: Clock,
+        row: &'node NodeName,
+    ) -> NodeCard {
+        match row {
+            name if *name == self.warmth.name() => NodeCard::described(
+                self.warmth.sections(&self.gamma),
+                &self.warmth.gestures(config, NodePlace::PanelItem),
+            ),
+            name if *name == self.dimming.name() => NodeCard::described(
+                self.dimming.sections(&self.gamma),
+                &self.dimming.gestures(config, NodePlace::PanelItem),
+            ),
+            name if *name == self.sun_follow.name() => {
+                self.sun_follow.card(config, clock, NodePlace::PanelItem)
+            }
+            _ => NodeCard::default(),
+        }
     }
 }

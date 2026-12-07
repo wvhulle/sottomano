@@ -139,6 +139,7 @@ impl NotificationSettingsGroup {
         row: &NodeName,
         config: &Config,
         toast_arrangement: ToastArrangement,
+        _clock: Clock,
     ) -> NodeCard {
         match self.layer.card(row, config) {
             Some(card) => card,

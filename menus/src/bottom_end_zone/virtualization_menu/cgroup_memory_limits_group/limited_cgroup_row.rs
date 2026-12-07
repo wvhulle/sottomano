@@ -30,8 +30,8 @@ use sottomano_system_readings::{
 use sottomano_toml_config::{Config, severity::Severity};
 
 use crate::group_indicators::node_tree::{
-    GestureResponse, IndicatorState, NodeAction, NodeGesture, NodeGestures, NodePlace,
-    NodeStateMessage, PanelItem, PanelNode,
+    GestureResponse, HoverCarded, IndicatorState, NodeAction, NodeCard, NodeGesture, NodeGestures,
+    NodePlace, NodeStateMessage, PanelItem, PanelNode,
 };
 
 const STALL_WARNING_PERCENT: f64 = 10.0;
@@ -66,19 +66,6 @@ impl From<NodeStateMessage> for LimitedCgroupMessage {
 }
 
 impl LimitedCgroupRow {
-    #[must_use]
-    pub fn name(&self) -> NodeName {
-        NodeName::Named(Cow::Owned(self.cgroup.unit_name.clone()))
-    }
-
-    #[must_use]
-    pub fn sections(&self) -> Vec<Section> {
-        vec![Section::new(
-            "Memory",
-            dictionary_table(self.detail_entries()),
-        )]
-    }
-
     fn detail_entries(&self) -> Vec<LabeledValue> {
         let memory = &self.cgroup.memory;
         let mut detail_entries = vec![
@@ -232,5 +219,28 @@ impl PanelNode for LimitedCgroupRow {
             ),
             LimitedCgroupMessage::State(message) => self.state.update(message),
         }
+    }
+}
+
+impl HoverCarded for LimitedCgroupRow {
+    type CardInput<'input> = NodePlace;
+
+    fn name(&self) -> NodeName {
+        NodeName::Named(Cow::Owned(self.cgroup.unit_name.clone()))
+    }
+
+    fn card<'node>(
+        &'node self,
+        config: &'node Config,
+        _clock: Clock,
+        input: Self::CardInput<'node>,
+    ) -> NodeCard {
+        let sections = {
+            vec![Section::new(
+                "Memory",
+                dictionary_table(self.detail_entries()),
+            )]
+        };
+        NodeCard::described(sections, &self.gestures(config, input))
     }
 }

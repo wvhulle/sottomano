@@ -18,11 +18,12 @@ use super::break_log::BreakLog;
 use crate::{
     group_indicators::{
         indicator_alert::NodeAlert,
-        node_tree::{IndicatorState, NodeAction, NodePlace, PanelItem, PanelNode},
+        node_tree::{
+            HoverCarded, IndicatorState, NodeAction, NodeCard, NodePlace, PanelItem, PanelNode,
+        },
     },
     top_center_zone::agenda_menu::session_focus_group::{
-        FocusAlertMessage, SessionFocusReadings, SessionFocusRowInput,
-        focus_alerts::break_action_buttons,
+        FocusAlertMessage, PlacedReading, SessionFocusReadings, focus_alerts::break_action_buttons,
     },
 };
 
@@ -33,33 +34,6 @@ pub struct FocusTimelineChart {
 }
 
 impl FocusTimelineChart {
-    pub fn name(&self) -> NodeName {
-        NodeName::fixed(FOCUS_TIMELINE_NAME)
-    }
-
-    pub fn sections(
-        &self,
-        readings: &SessionFocusReadings,
-        config: &Config,
-        clock: Clock,
-    ) -> Vec<Section> {
-        let accounting = readings
-            .tracker
-            .ledger
-            .accounted(&config.panel_menus.agenda.session_focus);
-        vec![
-            Section::new(
-                "Last 24 hours",
-                timeline_widget(readings.focus_timeline(config).timeline(
-                    clock.utc(),
-                    config.calendar.locale,
-                    resolved_text_face(&config.theme.font),
-                )),
-            ),
-            BreakLog { accounting }.focus_settings(),
-        ]
-    }
-
     pub fn alert(
         &self,
         readings: &SessionFocusReadings,
@@ -77,61 +51,59 @@ impl FocusTimelineChart {
             ))
             .with_action_buttons(break_action_buttons())
     }
-
-    fn icon_view<'node>(
-        &self,
-        config: &Config,
-        readings: &SessionFocusReadings,
-        clock: Clock,
-    ) -> Element<'node, FocusAlertMessage> {
-        status_glyph(
-            Phosphor::ChartBar(Weight::Regular).into(),
-            StatusLook {
-                severity: readings.focus_session(config).severity(clock.utc()),
-                ..StatusLook::default()
-            },
-            config.theme.font.icon_size_px,
-        )
-    }
-
-    fn value_view<'node>(
-        &self,
-        config: &Config,
-        readings: &SessionFocusReadings,
-        clock: Clock,
-    ) -> Element<'node, FocusAlertMessage> {
-        panel_text(
-            &config.theme.font,
-            readings
-                .focus_timeline(config)
-                .break_due_text(clock.utc(), config.calendar.locale),
-        )
-        .into()
-    }
 }
 
 impl PanelNode for FocusTimelineChart {
     type Message = FocusAlertMessage;
-    type Input<'input> = SessionFocusRowInput<'input>;
+    type Input<'input> = PlacedReading<'input, SessionFocusReadings>;
 
     fn view<'node>(
         &'node self,
         config: &'node Config,
         clock: Clock,
-        input: SessionFocusRowInput<'node>,
+        input: PlacedReading<'node, SessionFocusReadings>,
     ) -> Element<'node, FocusAlertMessage> {
+        fn value_view<'node>(
+            config: &Config,
+            readings: &SessionFocusReadings,
+            clock: Clock,
+        ) -> Element<'node, FocusAlertMessage> {
+            panel_text(
+                &config.theme.font,
+                readings
+                    .focus_timeline(config)
+                    .break_due_text(clock.utc(), config.calendar.locale),
+            )
+            .into()
+        }
+
+        fn icon_view<'node>(
+            config: &Config,
+            readings: &SessionFocusReadings,
+            clock: Clock,
+        ) -> Element<'node, FocusAlertMessage> {
+            status_glyph(
+                Phosphor::ChartBar(Weight::Regular).into(),
+                StatusLook {
+                    severity: readings.focus_session(config).severity(clock.utc()),
+                    ..StatusLook::default()
+                },
+                config.theme.font.icon_size_px,
+            )
+        }
+
         match input.place {
             NodePlace::MenuRow(layout) | NodePlace::MenuHeader(layout) => MenuRow::new(
                 MenuRowContent::new(self.name().to_string())
-                    .icon(move |_engagement| self.icon_view(config, input.readings, clock))
-                    .value(self.value_view(config, input.readings, clock))
+                    .icon(move |_engagement| icon_view(config, input.reading, clock))
+                    .value(value_view(config, input.reading, clock))
                     .toggles(self.state.toggles(config)),
             )
             .view(layout, menu_metrics(config)),
-            NodePlace::PanelItem => PanelItem::new(self.icon_view(config, input.readings, clock))
-                .value(self.value_view(config, input.readings, clock))
+            NodePlace::PanelItem => PanelItem::new(icon_view(config, input.reading, clock))
+                .value(value_view(config, input.reading, clock))
                 .view(&self.state, config),
-            NodePlace::Handle(_) => self.value_view(config, input.readings, clock),
+            NodePlace::Handle(_) => value_view(config, input.reading, clock),
         }
     }
 
@@ -147,5 +119,40 @@ impl PanelNode for FocusTimelineChart {
                 NodeAction::None
             }
         }
+    }
+}
+
+impl HoverCarded for FocusTimelineChart {
+    type CardInput<'input> = PlacedReading<'input, SessionFocusReadings>;
+
+    fn name(&self) -> NodeName {
+        NodeName::fixed(FOCUS_TIMELINE_NAME)
+    }
+
+    fn card<'node>(
+        &'node self,
+        config: &'node Config,
+        clock: Clock,
+        input: Self::CardInput<'node>,
+    ) -> NodeCard {
+        let readings = input.reading;
+        let sections = {
+            let accounting = readings
+                .tracker
+                .ledger
+                .accounted(&config.panel_menus.agenda.session_focus);
+            vec![
+                Section::new(
+                    "Last 24 hours",
+                    timeline_widget(readings.focus_timeline(config).timeline(
+                        clock.utc(),
+                        config.calendar.locale,
+                        resolved_text_face(&config.theme.font),
+                    )),
+                ),
+                BreakLog { accounting }.focus_settings(),
+            ]
+        };
+        NodeCard::described(sections, &self.gestures(config, input))
     }
 }

@@ -1,6 +1,6 @@
 use sottomano_system_readings::system_protocol_clients::dbus_desktop_buses::SessionBus;
 
-use crate::group_indicators::node_tree::BusLink;
+use crate::group_indicators::node_tree::{BusLink, HoverCarded, NodeValue, PlacedReading};
 mod dictation_notices;
 mod dictation_phase;
 mod inference_hardware;
@@ -84,12 +84,6 @@ impl VoiceReadings {
             .map(|engine| engine.model_repository.clone())
             .filter(|repository| !repository.is_empty())
     }
-}
-
-#[derive(Clone, Copy)]
-pub struct VoiceRowInput<'input> {
-    pub readings: &'input VoiceReadings,
-    pub place: NodePlace,
 }
 
 pub struct VoiceDictationGroup {
@@ -196,14 +190,9 @@ impl Default for VoiceDictationGroup {
 }
 
 impl VoiceDictationGroup {
-    #[must_use]
-    pub fn name(&self) -> NodeName {
-        NodeName::fixed(IndicatorGroupFamily::VoiceDictation.title())
-    }
-
-    pub(super) fn row_input(&self, place: NodePlace) -> VoiceRowInput<'_> {
-        VoiceRowInput {
-            readings: &self.readings,
+    pub(super) fn row_input(&self, place: NodePlace) -> PlacedReading<'_, VoiceReadings> {
+        PlacedReading {
+            reading: &self.readings,
             place,
         }
     }
@@ -234,7 +223,7 @@ impl VoiceDictationGroup {
         layout: MenuRowLayout,
     ) -> Vec<MenuItem<'node, VoiceDictationMessage>> {
         let place = NodePlace::MenuRow(layout);
-        let readings = &self.readings;
+        let _readings = &self.readings;
         let listed = |presence: Presence| presence == Presence::Listed;
         [
             Some(
@@ -265,21 +254,21 @@ impl VoiceDictationGroup {
                         .map(VoiceDictationMessage::SpeechRuntime),
                 )
             }),
-            listed(self.speech_model.presence(readings)).then(|| {
+            listed(self.presence_of_speech_model()).then(|| {
                 self.speech_model.state.menu_item(
                     self.speech_model
                         .view(config, clock, self.row_input(place))
                         .map(VoiceDictationMessage::SpeechModel),
                 )
             }),
-            listed(self.runtime_configuration.presence(readings)).then(|| {
+            listed(self.presence_of_runtime_configuration()).then(|| {
                 self.runtime_configuration.state.menu_item(
                     self.runtime_configuration
                         .view(config, clock, self.row_input(place))
                         .map(VoiceDictationMessage::RuntimeConfiguration),
                 )
             }),
-            listed(self.inference_hardware.presence(readings)).then(|| {
+            listed(self.presence_of_inference_hardware()).then(|| {
                 self.inference_hardware.state.menu_item(
                     self.inference_hardware
                         .view(config, clock, self.row_input(place))
@@ -299,56 +288,86 @@ impl VoiceDictationGroup {
         .collect()
     }
 
-    #[must_use]
-    pub fn card(&self, row: &NodeName, config: &Config) -> NodeCard {
+    pub(crate) fn presence_of_speech_model(&self) -> Presence {
+        let readings = &self.readings;
+        match NodeValue::from(&readings.engine) {
+            NodeValue::Fresh(speech) | NodeValue::Stale(speech) => match speech.engine {
+                EngineState::LoadingSpeechModel => Presence::Unlisted,
+                EngineState::SpeechModelReady(_) | EngineState::SpeechModelUnavailable(_) => {
+                    Presence::Listed
+                }
+            },
+            NodeValue::Missing(cause) => cause.presence,
+            NodeValue::Valueless => Presence::Listed,
+        }
+    }
+
+    pub(crate) fn presence_of_runtime_configuration(&self) -> Presence {
+        let readings = &self.readings;
+        match readings.loaded_engine() {
+            Some(_) => Presence::Listed,
+            None => Presence::Unlisted,
+        }
+    }
+
+    pub(crate) fn presence_of_inference_hardware(&self) -> Presence {
+        let readings = &self.readings;
+        match readings.loaded_engine() {
+            Some(_) => Presence::Listed,
+            None => Presence::Unlisted,
+        }
+    }
+}
+
+impl HoverCarded for VoiceDictationGroup {
+    type CardInput<'input> = &'input NodeName;
+
+    fn name(&self) -> NodeName {
+        NodeName::fixed(IndicatorGroupFamily::VoiceDictation.title())
+    }
+
+    fn card<'node>(
+        &'node self,
+        config: &'node Config,
+        clock: Clock,
+        row: &'node NodeName,
+    ) -> NodeCard {
         let headline_name = self.dictation_phase.name();
         let row = self.state.headline_row(row, &headline_name);
-        let readings = &self.readings;
+        let _readings = &self.readings;
         match row {
-            name if *name == self.dictation_phase.name() => NodeCard::described(
-                self.dictation_phase.sections(readings),
-                &self
-                    .dictation_phase
-                    .gestures(config, self.row_input(NodePlace::PanelItem)),
-            ),
-            name if *name == self.interface_mismatch.name() => NodeCard::described(
-                self.interface_mismatch.sections(),
-                &self
-                    .interface_mismatch
-                    .gestures(config, NodePlace::PanelItem),
-            ),
-            name if *name == self.pipeline_stage.name() => NodeCard::described(
-                self.pipeline_stage.sections(),
-                &self.pipeline_stage.gestures(config, NodePlace::PanelItem),
-            ),
-            name if *name == self.speech_runtime.name() => NodeCard::described(
-                self.speech_runtime.sections(readings),
-                &self
-                    .speech_runtime
-                    .gestures(config, self.row_input(NodePlace::PanelItem)),
-            ),
-            name if *name == self.speech_model.name() => NodeCard::described(
-                self.speech_model.sections(readings),
-                &self
-                    .speech_model
-                    .gestures(config, self.row_input(NodePlace::PanelItem)),
-            ),
-            name if *name == self.runtime_configuration.name() => NodeCard::described(
-                self.runtime_configuration.sections(readings),
-                &self
-                    .runtime_configuration
-                    .gestures(config, self.row_input(NodePlace::PanelItem)),
-            ),
-            name if *name == self.inference_hardware.name() => NodeCard::described(
-                self.inference_hardware.sections(readings),
-                &self
-                    .inference_hardware
-                    .gestures(config, self.row_input(NodePlace::PanelItem)),
-            ),
-            name if *name == self.output_problems.name() => NodeCard::described(
-                self.output_problems.sections(),
-                &self.output_problems.gestures(config, NodePlace::PanelItem),
-            ),
+            name if *name == self.dictation_phase.name() => {
+                self.dictation_phase
+                    .card(config, clock, self.row_input(NodePlace::PanelItem))
+            }
+            name if *name == self.interface_mismatch.name() => {
+                self.interface_mismatch
+                    .card(config, clock, NodePlace::PanelItem)
+            }
+            name if *name == self.pipeline_stage.name() => {
+                self.pipeline_stage
+                    .card(config, clock, NodePlace::PanelItem)
+            }
+            name if *name == self.speech_runtime.name() => {
+                self.speech_runtime
+                    .card(config, clock, self.row_input(NodePlace::PanelItem))
+            }
+            name if *name == self.speech_model.name() => {
+                self.speech_model
+                    .card(config, clock, self.row_input(NodePlace::PanelItem))
+            }
+            name if *name == self.runtime_configuration.name() => {
+                self.runtime_configuration
+                    .card(config, clock, self.row_input(NodePlace::PanelItem))
+            }
+            name if *name == self.inference_hardware.name() => {
+                self.inference_hardware
+                    .card(config, clock, self.row_input(NodePlace::PanelItem))
+            }
+            name if *name == self.output_problems.name() => {
+                self.output_problems
+                    .card(config, clock, NodePlace::PanelItem)
+            }
             _ => NodeCard::described(Vec::new(), &self.gestures(config, NodePlace::PanelItem)),
         }
     }

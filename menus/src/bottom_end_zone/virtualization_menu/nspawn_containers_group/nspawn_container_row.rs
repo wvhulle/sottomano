@@ -32,8 +32,8 @@ use crate::{
     bottom_end_zone::virtualization_menu::row_power::{power_switched, unit_switch_gestures},
     group_indicators::{
         node_tree::{
-            BusLink, IndicatorState, Liveness, NodeAction, NodeGestures, NodePlace,
-            NodeStateMessage, PanelItem, PanelNode,
+            BusLink, HoverCarded, IndicatorState, Liveness, NodeAction, NodeCard, NodeGestures,
+            NodePlace, NodeStateMessage, PanelItem, PanelNode,
         },
         toggle_control::SwitchPresses,
         unit_switch::{UnitSwitch, UnitSwitchFace, UnitSwitchMessage, activity_text},
@@ -128,11 +128,6 @@ impl NspawnContainerRow {
         }
     }
 
-    #[must_use]
-    pub fn name(&self) -> NodeName {
-        NodeName::Named(Cow::Owned(self.container.machine_name.clone()))
-    }
-
     fn shown_activity(&self) -> UnitActivity {
         match &self.service_switch {
             ServiceSwitch::Controlled { unit_switch, .. } => {
@@ -165,51 +160,6 @@ impl NspawnContainerRow {
                 .map(ToString::to_string),
             activity => Some(activity_text(activity).to_owned()),
         }
-    }
-
-    pub fn sections(&self, clock: Clock) -> Vec<Section> {
-        let mut detail_entries = vec![LabeledValue::new(
-            "State",
-            activity_text(self.shown_activity()),
-        )];
-        if !self.container.unit_name.is_empty() {
-            detail_entries.push(LabeledValue::new("Unit", self.container.unit_name.clone()));
-        }
-        if let Some(registered_machine) = self.container.registered_machine() {
-            detail_entries.extend(
-                registered_machine
-                    .ip_addresses
-                    .iter()
-                    .map(|ip_address| LabeledValue::new("Address", ip_address.to_string())),
-            );
-            if let ContainerStartTime::StartedAt(started_at) = registered_machine.started_at {
-                match clock.wall.duration_since(started_at) {
-                    Ok(uptime) => {
-                        detail_entries
-                            .push(LabeledValue::new("Uptime", ValueCell::duration(uptime)));
-                    }
-                    Err(clock_skew) => tracing::debug!(
-                        unit = %self.container.unit_name,
-                        error = %clock_skew,
-                        "nspawn container start time lies ahead"
-                    ),
-                }
-            }
-            if let ContainerMemoryUse::Measured(memory_in_use) = registered_machine.memory_in_use {
-                detail_entries.push(LabeledValue::new("Memory use", memory_in_use.to_string()));
-            }
-            detail_entries.push(LabeledValue::new(
-                "Leader PID",
-                registered_machine.leader_pid.to_string(),
-            ));
-            if !registered_machine.root_directory.as_os_str().is_empty() {
-                detail_entries.push(LabeledValue::new(
-                    "Root",
-                    registered_machine.root_directory.display().to_string(),
-                ));
-            }
-        }
-        vec![Section::new("Container", dictionary_table(detail_entries))]
     }
 
     #[must_use]
@@ -320,5 +270,68 @@ impl PanelNode for NspawnContainerRow {
                 .subscription()
                 .map(NspawnContainerMessage::Switch),
         }
+    }
+}
+
+impl HoverCarded for NspawnContainerRow {
+    type CardInput<'input> = NodePlace;
+
+    fn name(&self) -> NodeName {
+        NodeName::Named(Cow::Owned(self.container.machine_name.clone()))
+    }
+
+    fn card<'node>(
+        &'node self,
+        config: &'node Config,
+        clock: Clock,
+        input: Self::CardInput<'node>,
+    ) -> NodeCard {
+        let sections = {
+            let mut detail_entries = vec![LabeledValue::new(
+                "State",
+                activity_text(self.shown_activity()),
+            )];
+            if !self.container.unit_name.is_empty() {
+                detail_entries.push(LabeledValue::new("Unit", self.container.unit_name.clone()));
+            }
+            if let Some(registered_machine) = self.container.registered_machine() {
+                detail_entries.extend(
+                    registered_machine
+                        .ip_addresses
+                        .iter()
+                        .map(|ip_address| LabeledValue::new("Address", ip_address.to_string())),
+                );
+                if let ContainerStartTime::StartedAt(started_at) = registered_machine.started_at {
+                    match clock.wall.duration_since(started_at) {
+                        Ok(uptime) => {
+                            detail_entries
+                                .push(LabeledValue::new("Uptime", ValueCell::duration(uptime)));
+                        }
+                        Err(clock_skew) => tracing::debug!(
+                            unit = %self.container.unit_name,
+                            error = %clock_skew,
+                            "nspawn container start time lies ahead"
+                        ),
+                    }
+                }
+                if let ContainerMemoryUse::Measured(memory_in_use) =
+                    registered_machine.memory_in_use
+                {
+                    detail_entries.push(LabeledValue::new("Memory use", memory_in_use.to_string()));
+                }
+                detail_entries.push(LabeledValue::new(
+                    "Leader PID",
+                    registered_machine.leader_pid.to_string(),
+                ));
+                if !registered_machine.root_directory.as_os_str().is_empty() {
+                    detail_entries.push(LabeledValue::new(
+                        "Root",
+                        registered_machine.root_directory.display().to_string(),
+                    ));
+                }
+            }
+            vec![Section::new("Container", dictionary_table(detail_entries))]
+        };
+        NodeCard::described(sections, &self.gestures(config, input))
     }
 }

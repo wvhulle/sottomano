@@ -1,6 +1,6 @@
 use sottomano_system_readings::system_protocol_clients::dbus_desktop_buses::SystemBus;
 
-use crate::group_indicators::node_tree::BusLink;
+use crate::group_indicators::node_tree::{BusLink, HoverCarded};
 pub mod open_tasks;
 pub mod upcoming_events;
 
@@ -38,8 +38,8 @@ use self::{
 };
 use crate::group_indicators::{
     node_tree::{
-        AlertDeclaration, GroupState, IndicatorState, Liveness, NodeAction, NodeCard, NodeFeed,
-        NodePlace, NodeStateMessage, PanelItem, PanelNode, PinState, Presence,
+        AlertDeclaration, GroupState, IndicatorState, Liveness, NodeAction, NodeCard, NodePlace,
+        NodeStateMessage, PanelItem, PanelNode, PinState, Presence,
     },
     subscribed_snapshot::SubscribedSnapshot,
 };
@@ -113,11 +113,6 @@ impl CaldavGroup {
         }
     }
 
-    #[must_use]
-    pub fn name(&self) -> NodeName {
-        NodeName::fixed(IndicatorGroupFamily::Caldav.title())
-    }
-
     fn icon_view<'node>(&self, config: &Config) -> Element<'node, CaldavMessage> {
         let provider = self
             .upcoming_events
@@ -169,21 +164,6 @@ impl CaldavGroup {
         .into_iter()
         .flatten()
         .collect()
-    }
-
-    #[must_use]
-    pub fn card(&self, row: &NodeName, config: &Config, clock: Clock) -> NodeCard {
-        match row {
-            name if *name == self.upcoming_events.name() => NodeCard::described(
-                self.upcoming_events.sections(clock),
-                &self.upcoming_events.gestures(config, NodePlace::PanelItem),
-            ),
-            name if *name == self.open_tasks.name() => NodeCard::described(
-                self.open_tasks.sections(clock),
-                &self.open_tasks.gestures(config, NodePlace::PanelItem),
-            ),
-            _ => NodeCard::default(),
-        }
     }
 
     fn to_rows(
@@ -290,40 +270,60 @@ impl PanelNode for CaldavGroup {
         };
         let events_feed = match self.upcoming_events.state.liveness() {
             Liveness::Closed => Subscription::none(),
-            Liveness::Open | Liveness::Pinned | Liveness::Watched => {
-                NodeFeed::keyed_on_bus::<UpcomingEventList, _, CaldavAccount>(
-                    &self.system_bus,
+            Liveness::Open | Liveness::Pinned | Liveness::Watched => self
+                .system_bus
+                .keyed_snapshot_subscription::<UpcomingEventList, CaldavAccount>(
                     account.clone(),
                     |bus, account| OnBus {
                         bus,
                         inputs: account,
                     },
-                    |_account, delivery| {
-                        CaldavMessage::UpcomingEvents(UpcomingEventsMessage::Events(Box::new(
-                            delivery,
-                        )))
-                    },
                 )
-                .subscription()
-            }
+                .map(|(_account, delivery)| {
+                    CaldavMessage::UpcomingEvents(UpcomingEventsMessage::Events(Box::new(delivery)))
+                }),
         };
         let tasks_feed = match self.open_tasks.state.liveness() {
             Liveness::Closed => Subscription::none(),
-            Liveness::Open | Liveness::Pinned | Liveness::Watched => {
-                NodeFeed::keyed_on_bus::<OpenTaskList, _, CaldavAccount>(
-                    &self.system_bus,
+            Liveness::Open | Liveness::Pinned | Liveness::Watched => self
+                .system_bus
+                .keyed_snapshot_subscription::<OpenTaskList, CaldavAccount>(
                     account,
                     |bus, account| OnBus {
                         bus,
                         inputs: account,
                     },
-                    |_account, delivery| {
-                        CaldavMessage::OpenTasks(OpenTasksMessage::Tasks(Box::new(delivery)))
-                    },
                 )
-                .subscription()
-            }
+                .map(|(_account, delivery)| {
+                    CaldavMessage::OpenTasks(OpenTasksMessage::Tasks(Box::new(delivery)))
+                }),
         };
         Subscription::batch([events_feed, tasks_feed])
+    }
+}
+
+impl HoverCarded for CaldavGroup {
+    type CardInput<'input> = &'input NodeName;
+
+    fn name(&self) -> NodeName {
+        NodeName::fixed(IndicatorGroupFamily::Caldav.title())
+    }
+
+    fn card<'node>(
+        &'node self,
+        config: &'node Config,
+        clock: Clock,
+        row: &'node NodeName,
+    ) -> NodeCard {
+        match row {
+            name if *name == self.upcoming_events.name() => {
+                self.upcoming_events
+                    .card(config, clock, NodePlace::PanelItem)
+            }
+            name if *name == self.open_tasks.name() => {
+                self.open_tasks.card(config, clock, NodePlace::PanelItem)
+            }
+            _ => NodeCard::default(),
+        }
     }
 }

@@ -101,12 +101,6 @@ impl From<NodeStateMessage> for PanelSettingsMessage {
     }
 }
 
-#[derive(Clone, Copy)]
-pub struct PanelSettingsInput<'input> {
-    pub window_list: &'input WindowList,
-    pub place: NodePlace,
-}
-
 pub struct PanelSettingsGroup {
     pub group_framing: PanelGroupFraming,
     pub group_collapsing: GroupCollapsing,
@@ -299,7 +293,13 @@ impl PanelSettingsGroup {
     }
 
     #[must_use]
-    pub fn card(&self, row: &NodeName, config: &Config, window_list: &WindowList) -> NodeCard {
+    pub fn card(
+        &self,
+        row: &NodeName,
+        config: &Config,
+        window_list: &WindowList,
+        _clock: Clock,
+    ) -> NodeCard {
         if let Some(card) = self.layer.card(row, config) {
             return card;
         }

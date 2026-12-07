@@ -1,3 +1,4 @@
+use crate::group_indicators::node_tree::PlacedReading;
 pub mod hardware_menu;
 pub mod network_menu;
 pub mod storage_menu;
@@ -13,7 +14,7 @@ use crate::{
     top_end_zone::gaming_menu::gamepad_group::GamepadGroup,
     top_start_zone::{
         hardware_menu::{HardwareMenu, menu_routing::HardwareMenuMessage},
-        network_menu::{NetworkMenu, NetworkMenuInput, menu_routing::NetworkMenuMessage},
+        network_menu::{NetworkMenu, menu_routing::NetworkMenuMessage},
         storage_menu::{StorageMenu, menu_routing::StorageMenuMessage},
     },
 };
@@ -80,8 +81,8 @@ impl PanelNode for TopStartZone {
                         .view(
                             config,
                             clock,
-                            NetworkMenuInput {
-                                gamepad: input.gamepad,
+                            PlacedReading {
+                                reading: input.gamepad,
                                 place: NodePlace::PanelItem,
                             },
                         )

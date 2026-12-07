@@ -12,7 +12,7 @@ use sottomano_menus::{
         indicator_group_interaction::IndicatorGroupInteraction,
         node_tree::{
             CascadeGroup, MenuFocus, NodeAction, NodeCard, NodePlace, NodeStateChange,
-            NodeStateMessage, NodeTarget, PanelNode,
+            NodeStateMessage, NodeTarget, PanelNode, PlacedReading,
         },
     },
     group_menus::{
@@ -30,11 +30,8 @@ use sottomano_menus::{
             notification_group::pending_notifications::NotificationStatus,
         },
     },
-    top_end_zone::{
-        TopEndMessage, display_menu::menu_routing::DisplayMenuInput,
-        gaming_menu::menu_routing::GamingMenuInput, media_menu::MediaMenuInput,
-    },
-    top_start_zone::{TopStartMessage, network_menu::NetworkMenuInput},
+    top_end_zone::{TopEndMessage, display_menu::menu_routing::DisplayMenuInput},
+    top_start_zone::TopStartMessage,
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
@@ -250,8 +247,8 @@ impl ShowcasedMenus {
                 .view(
                     config,
                     clock,
-                    NetworkMenuInput {
-                        gamepad: &menus.top_end.gaming.gamepad_group,
+                    PlacedReading {
+                        reading: &menus.top_end.gaming.gamepad_group,
                         place,
                     },
                 )
@@ -283,9 +280,9 @@ impl ShowcasedMenus {
                 .view(
                     config,
                     clock,
-                    MediaMenuInput {
+                    PlacedReading {
                         place,
-                        desktop_entries: &self.desktop_entries,
+                        reading: &self.desktop_entries,
                     },
                 )
                 .map(|message| lifted(PanelMenusMessage::TopEnd(TopEndMessage::Media(message)))),
@@ -295,8 +292,8 @@ impl ShowcasedMenus {
                 .view(
                     config,
                     clock,
-                    GamingMenuInput {
-                        icon_catalog: &self.icon_catalog,
+                    PlacedReading {
+                        reading: &self.icon_catalog,
                         place,
                     },
                 )

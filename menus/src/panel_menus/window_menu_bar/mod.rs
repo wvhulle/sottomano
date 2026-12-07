@@ -2,6 +2,8 @@ use sottomano_surfaces::shell_theme::{
     engaged_looks::glyph_looks, menu_row_metrics::menu_metrics, status_look::StatusLook,
 };
 use sottomano_system_readings::system_protocol_clients::dbus_desktop_buses::SessionBus;
+
+use crate::group_indicators::node_tree::PlacedReading;
 pub mod inline_top_menus;
 pub mod menu_bar_switch;
 pub mod menu_bar_switch_group;
@@ -46,7 +48,7 @@ use self::{
     menu_bar_switch::{
         MenuBarLayoutMessage, MenuBarUseMessage, WindowMenuBarLayout, WindowMenuBarUse,
     },
-    menu_bar_switch_group::{MenuBarSwitchInput, WindowMenuBarSwitch, WindowMenuBarSwitchMessage},
+    menu_bar_switch_group::{WindowMenuBarSwitch, WindowMenuBarSwitchMessage},
     top_menu_glyphs::top_menu_glyph,
 };
 use crate::{
@@ -303,8 +305,8 @@ impl WindowMenuBar {
             header: self.switch.view(
                 config,
                 clock,
-                MenuBarSwitchInput {
-                    focused_menu_bar: &self.focused_menu_bar,
+                PlacedReading {
+                    reading: &self.focused_menu_bar,
                     place: NodePlace::MenuHeader(layout),
                 },
             ),
