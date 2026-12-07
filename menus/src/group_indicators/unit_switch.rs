@@ -23,7 +23,7 @@ use sottomano_system_readings::{
 use crate::group_indicators::{
     node_tree::{BusLink, NodeStateMessage},
     subscribed_snapshot::{CommandOutcome, SubscribedSnapshot},
-    toggle_control::{IconToggle, SwitchPosition, SwitchPresses},
+    toggle_control::{SwitchPosition, SwitchPresses},
 };
 
 #[must_use]
@@ -47,12 +47,6 @@ pub struct UnitSwitchFace {
     pub name: Cow<'static, str>,
     pub icon: Phosphor,
     pub presses: SwitchPresses,
-}
-
-impl UnitSwitchFace {
-    fn toggle_in(&self, switch_position: SwitchPosition) -> IconToggle {
-        IconToggle::new(self.name.clone(), self.icon, switch_position, self.presses)
-    }
 }
 
 impl From<UnitActivity> for SwitchPosition {

@@ -201,7 +201,7 @@ impl PanelNode for PowerProfile {
                 self.cpu_tuning.receive(delivery, clock);
                 NodeAction::None
             }
-            PowerProfileMessage::State(message @ NodeStateMessage::Focus(_)) => {
+            PowerProfileMessage::State(message @ NodeStateMessage::Inherit(_)) => {
                 let opening_before = self.state.opening();
                 let action = self.state.update(message);
                 if opening_before == NodeOpening::Opened

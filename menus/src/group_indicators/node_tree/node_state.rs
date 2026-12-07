@@ -66,6 +66,7 @@ pub enum NodeStateChange {
 pub struct GroupSetting {
     pub pin: PinState,
     pub watch: WatchSetting,
+    pub focus: MenuFocus,
     pub panel_expansion: ExpansionState,
     pub addressed: AddressedChange,
 }
@@ -85,6 +86,7 @@ impl Default for GroupSetting {
         Self {
             pin: PinState::Unpinned,
             watch: WatchSetting::Unset,
+            focus: MenuFocus::Closed,
             panel_expansion: ExpansionState::Collapsed,
             addressed: AddressedChange::Nothing,
         }
@@ -192,7 +194,6 @@ pub struct IndicatorState {
     pub pin: PinState,
     pub watch: WatchSetting,
     pub inherited: GroupSetting,
-    pub presence: MenuPresence,
     pub pinning: IndicatorPinning,
     pub default_watch: AlertWatch,
     pub alerting: AlertDeclaration,
@@ -205,7 +206,6 @@ impl From<IndicatorKey> for IndicatorState {
             pin: PinState::Unpinned,
             watch: WatchSetting::Unset,
             inherited: GroupSetting::default(),
-            presence: MenuPresence::Hidden,
             pinning: IndicatorPinning::Pinnable,
             default_watch: AlertWatch::Unwatched,
             alerting: AlertDeclaration::Undeclared,
@@ -218,7 +218,7 @@ pub struct GroupState {
     pub identity: IndicatorGroupIdentity,
     pub pin: PinState,
     pub watch: WatchSetting,
-    pub presence: MenuPresence,
+    pub focus: MenuFocus,
     pub panel_expansion: ExpansionState,
     pub addressed: AddressedChange,
     pub alerting: AlertDeclaration,
@@ -230,7 +230,7 @@ impl From<IndicatorGroupIdentity> for GroupState {
             identity,
             pin: PinState::Unpinned,
             watch: WatchSetting::Unset,
-            presence: MenuPresence::Hidden,
+            focus: MenuFocus::Closed,
             panel_expansion: ExpansionState::Collapsed,
             addressed: AddressedChange::Nothing,
             alerting: AlertDeclaration::Undeclared,
@@ -359,11 +359,8 @@ impl IndicatorState {
             | NodeStateMessage::Buses(_)
             | NodeStateMessage::Addressed(..)
             | NodeStateMessage::Hovered(_)
-            | NodeStateMessage::Inspected(_) => Task::none(),
-            NodeStateMessage::Focus(focus) => {
-                self.presence = focus.presence_of_row(&self.key);
-                Task::none()
-            }
+            | NodeStateMessage::Inspected(_)
+            | NodeStateMessage::Focus(_) => Task::none(),
         }
     }
 
@@ -404,8 +401,13 @@ impl IndicatorState {
     }
 
     #[must_use]
+    pub fn presence(&self) -> MenuPresence {
+        self.inherited.focus.presence_of_row(&self.key)
+    }
+
+    #[must_use]
     pub fn opening(&self) -> NodeOpening {
-        self.presence.opening()
+        self.presence().opening()
     }
 
     #[must_use]
@@ -414,7 +416,7 @@ impl IndicatorState {
             (PinState::Pinned, _) | (PinState::Unpinned, AlertWatch::Watched) => KeptOnPanel::Kept,
             (PinState::Unpinned, AlertWatch::Unwatched) => KeptOnPanel::Dropped,
         };
-        self.presence.liveness(kept_on_panel)
+        self.presence().liveness(kept_on_panel)
     }
 
     #[must_use]
@@ -459,7 +461,7 @@ impl IndicatorState {
 
     #[must_use]
     pub fn emphasis(&self) -> MenuRowEmphasis {
-        match self.presence {
+        match self.presence() {
             MenuPresence::Focused => MenuRowEmphasis::Selected,
             MenuPresence::Hidden | MenuPresence::Shown | MenuPresence::Expanded => {
                 MenuRowEmphasis::Plain
@@ -576,15 +578,20 @@ impl GroupState {
                 Task::none()
             }
             NodeStateMessage::Focus(focus) => {
-                self.presence = focus.presence_of_group(&self.identity);
+                self.focus = focus;
                 Task::none()
             }
         }
     }
 
     #[must_use]
+    pub fn presence(&self) -> MenuPresence {
+        self.focus.presence_of_group(&self.identity)
+    }
+
+    #[must_use]
     pub fn opening(&self) -> NodeOpening {
-        self.presence.opening()
+        self.presence().opening()
     }
 
     #[must_use]
@@ -593,7 +600,7 @@ impl GroupState {
             PinState::Pinned => KeptOnPanel::Kept,
             PinState::Unpinned => KeptOnPanel::Dropped,
         };
-        self.presence.liveness(kept_on_panel)
+        self.presence().liveness(kept_on_panel)
     }
 
     #[must_use]
@@ -601,6 +608,7 @@ impl GroupState {
         GroupSetting {
             pin: self.pin,
             watch: self.watch,
+            focus: self.focus.clone(),
             panel_expansion: self.panel_expansion,
             addressed: self.addressed.clone(),
         }
