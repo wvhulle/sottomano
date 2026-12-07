@@ -148,10 +148,6 @@ impl Section {
         delivery: SourceDelivery,
         detail: impl Into<String>,
     ) -> Self {
-        let title = match delivery {
-            SourceDelivery::Delivered(_) | SourceDelivery::Loading => "Loading",
-            SourceDelivery::Failed => "Unavailable",
-        };
         let widget = match delivery {
             SourceDelivery::Loading => {
                 SectionWidget::drawn(|card: &HoverCardContent<'_>| card.loading_placeholder())
@@ -160,7 +156,7 @@ impl Section {
                 SectionWidget::paragraph(detail)
             }
         };
-        Self::new(title, widget).stamped_by::<S>(delivery)
+        Self::new(S::NAME, widget).stamped_by::<S>(delivery)
     }
 
     #[deprecated(note = "every section needs a title")]

@@ -52,7 +52,7 @@ fn memory_processes_sections(memory_processes: &MemoryProcesses) -> Vec<Section>
         return Vec::new();
     }
     vec![Section::new(
-        "Resident memory",
+        MemoryProcesses::NAME,
         dictionary_table(memory_processes.processes.iter().map(|process| {
             LabeledValue::new(process.name.clone(), Quantity::size(process.resident))
         }))

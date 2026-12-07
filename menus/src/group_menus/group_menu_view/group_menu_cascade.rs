@@ -36,9 +36,10 @@ impl<'model> TopicMenuNode<'model> {
             MenuContents::Groups { groups, side_card } => {
                 let inspected_group = match group_menus.focus() {
                     MenuFocus::Row(key) => InspectedGroup::Holding(key.group),
-                    MenuFocus::Group(_) | MenuFocus::Menu(_) | MenuFocus::Closed => {
-                        InspectedGroup::Nothing
-                    }
+                    MenuFocus::Group(_)
+                    | MenuFocus::Menu(_)
+                    | MenuFocus::Closed
+                    | MenuFocus::PanelCard(_) => InspectedGroup::Nothing,
                 };
                 let mut side_card = side_card;
                 groups

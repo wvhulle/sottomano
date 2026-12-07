@@ -98,12 +98,13 @@ pub enum MenuFocus {
     Menu(GroupMenuTopic),
     Group(IndicatorGroupIdentity),
     Row(IndicatorKey),
+    PanelCard(GroupMenuPin),
 }
 
 impl MenuFocus {
     fn topic(&self) -> Option<GroupMenuTopic> {
         match self {
-            MenuFocus::Closed => None,
+            MenuFocus::Closed | MenuFocus::PanelCard(_) => None,
             MenuFocus::Menu(topic) => Some(*topic),
             MenuFocus::Group(identity) => Some(family_topic(identity.family)),
             MenuFocus::Row(key) => Some(family_topic(key.group.family)),
@@ -112,7 +113,11 @@ impl MenuFocus {
 
     fn presence_of_group(&self, group: &IndicatorGroupIdentity) -> MenuPresence {
         match self {
-            MenuFocus::Group(identity) if identity == group => MenuPresence::Focused,
+            MenuFocus::Group(identity) | MenuFocus::PanelCard(GroupMenuPin::Group(identity))
+                if identity == group =>
+            {
+                MenuPresence::Focused
+            }
             MenuFocus::Row(key) if key.group == *group => MenuPresence::Expanded,
             focus if focus.topic() == Some(family_topic(group.family)) => MenuPresence::Shown,
             _ => MenuPresence::Hidden,
@@ -121,7 +126,9 @@ impl MenuFocus {
 
     fn presence_of_row(&self, row: &IndicatorKey) -> MenuPresence {
         match self {
-            MenuFocus::Row(key) if key == row => MenuPresence::Focused,
+            MenuFocus::Row(key) | MenuFocus::PanelCard(GroupMenuPin::Item(key)) if key == row => {
+                MenuPresence::Focused
+            }
             MenuFocus::Row(key) if key.group == row.group => MenuPresence::Expanded,
             MenuFocus::Group(identity) if *identity == row.group => MenuPresence::Expanded,
             focus if focus.topic() == Some(family_topic(row.group.family)) => MenuPresence::Shown,

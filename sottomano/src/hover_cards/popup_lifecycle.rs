@@ -1,6 +1,6 @@
 use iced::{Task, window::Id};
 use sottomano_menus::{
-    group_indicators::node_tree::NodeStateMessage,
+    group_indicators::node_tree::{MenuFocus, NodeStateMessage},
     group_menus::group_menu_state::{GroupMenuPin, HoveredNode},
     panel_menus::menu_routing::PanelMenusMessage,
 };
@@ -302,9 +302,21 @@ impl DesktopShell {
         }
     }
 
+    pub(crate) fn menu_focus(&self) -> MenuFocus {
+        match self.panel_contents.group_menus.focus() {
+            MenuFocus::Closed => match self.hovered_indicator_target() {
+                Some(HoverTarget::PinnedOnPanel(panel_pin)) => {
+                    MenuFocus::PanelCard(panel_pin.entry)
+                }
+                Some(_) | None => MenuFocus::Closed,
+            },
+            menu_focus => menu_focus,
+        }
+    }
+
     pub fn refresh_hovered_indicator(&mut self) -> Task<Message> {
         self.update_panel_menus(PanelMenusMessage::Shared(NodeStateMessage::Focus(
-            self.panel_contents.group_menus.focus(),
+            self.menu_focus(),
         )))
     }
 

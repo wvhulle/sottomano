@@ -76,7 +76,7 @@ impl SnapshotSource for MemoryProcesses {
     type Error = FileReadError;
     type StreamInputs = ();
 
-    const NAME: &'static str = "Processes";
+    const NAME: &'static str = "Resident memory";
 
     fn snapshot_stream((): Self::StreamInputs) -> impl Stream<Item = SnapshotFetch<Self>> + Send {
         MEMORY_PROCESSES_POLLING.blocking_poll_deliveries(read_memory_processes)
