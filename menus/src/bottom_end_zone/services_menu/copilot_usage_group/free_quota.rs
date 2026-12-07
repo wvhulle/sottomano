@@ -38,36 +38,31 @@ use crate::{
     },
 };
 
-pub fn copilot_free_hover_card(free: &CopilotFree) -> Vec<Section> {
-    let mut subscription_rows = Vec::new();
-    if let SubscriptionPlan::Named(plan) = &free.plan {
-        subscription_rows.push(LabeledValue::new("Plan", plan.as_str()));
-    }
-    subscription_rows.push(LabeledValue::new("Source", USER_ENDPOINT));
-    let mut reset_rows = Vec::new();
-    if let QuotaReset::At(at) = free.reset {
-        reset_rows.push(LabeledValue::new(
+pub fn copilot_free_hover_card(free: &CopilotFree) -> Section {
+    let plan_row = match &free.plan {
+        SubscriptionPlan::Named(plan) => Some(LabeledValue::new("Plan", plan.as_str())),
+        SubscriptionPlan::Unnamed => None,
+    };
+    let reset_row = match free.reset {
+        QuotaReset::At(at) => Some(LabeledValue::new(
             "Resets",
             ValueCell::Time {
                 at,
                 format: LocalizedTimeFormat::Date,
             },
-        ));
-    }
-    vec![
-        Section::new("Subscription", dictionary_table(subscription_rows)),
-        Section::new(
-            "Remaining",
-            dictionary_table(
-                [
-                    LabeledValue::new("Chat", Quantity::count(free.chat)),
-                    LabeledValue::new("Completions", Quantity::count(free.completions)),
-                ]
-                .into_iter()
-                .chain(reset_rows),
-            ),
-        ),
-    ]
+        )),
+        QuotaReset::Unannounced => None,
+    };
+    Section::new(dictionary_table(
+        plan_row
+            .into_iter()
+            .chain([
+                LabeledValue::new("Chat left", Quantity::count(free.chat)),
+                LabeledValue::new("Completions left", Quantity::count(free.completions)),
+            ])
+            .chain(reset_row),
+    ))
+    .captioned(format!("From {USER_ENDPOINT}"))
 }
 
 fn free_severity(free: &CopilotFree) -> Severity {
@@ -225,7 +220,7 @@ impl CardedNode for CopilotFreeQuota {
         from_parent: Self::FromParent<'node>,
         _parent_state: Self::ParentState<'node>,
     ) -> HoverCard {
-        let sections = { self.free.sections_described_by(copilot_free_hover_card) };
-        self.gestures(config, from_parent).hover_card(sections)
+        self.gestures(config, from_parent)
+            .hover_card([self.free.section(copilot_free_hover_card)])
     }
 }

@@ -11,7 +11,9 @@ use sottomano_surfaces::{
         phosphor::{Phosphor, Weight},
     },
     hover_cards::{
-        hover_card_body::{Section, dictionary_table, hover_card_source_delivery::HoverCard},
+        hover_card_body::{
+            Section, SectionWidget, dictionary_table, hover_card_source_delivery::HoverCard,
+        },
         value_cells::LabeledValue,
     },
     indicator_group_identity::NodeName,
@@ -55,8 +57,13 @@ fn problems_look(output: &NotulistOutputProblems) -> StatusLook {
     }
 }
 
-pub fn notulist_output_problems_hover_card(output: &NotulistOutputProblems) -> Vec<Section> {
-    output.problems.iter().map(output_problem_section).collect()
+pub fn notulist_output_problems_hover_card(output: &NotulistOutputProblems) -> Section {
+    if output.problems.is_empty() {
+        return Section::new(SectionWidget::paragraph("no typing problems"));
+    }
+    Section::new(dictionary_table(output.problems.iter().map(|problem| {
+        LabeledValue::new(output_problem_label(problem), problem.to_string())
+    })))
 }
 
 const fn output_problem_label(problem: &OutputProblem) -> &'static str {
@@ -66,13 +73,6 @@ const fn output_problem_label(problem: &OutputProblem) -> &'static str {
         OutputProblem::VirtualKeyboardTypingUnavailable(_) => "Virtual keyboard failed",
         OutputProblem::TranscriptDiscardedWithoutTarget => "Transcript discarded",
     }
-}
-
-fn output_problem_section(problem: &OutputProblem) -> Section {
-    Section::new(
-        output_problem_label(problem),
-        dictionary_table([LabeledValue::new("Details", problem.to_string())]),
-    )
 }
 
 pub struct OutputProblems {
@@ -210,10 +210,7 @@ impl CardedNode for OutputProblems {
         from_parent: Self::FromParent<'node>,
         _parent_state: Self::ParentState<'node>,
     ) -> HoverCard {
-        let sections = {
-            self.problems
-                .sections_described_by(notulist_output_problems_hover_card)
-        };
-        self.gestures(config, from_parent).hover_card(sections)
+        let sections = { self.problems.section(notulist_output_problems_hover_card) };
+        self.gestures(config, from_parent).hover_card([sections])
     }
 }

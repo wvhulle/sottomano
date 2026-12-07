@@ -1,10 +1,14 @@
+use std::iter::once;
+
 use corredo::popovers::{MenuRow, MenuRowContent};
 use iced::{Element, Subscription, widget::Space};
 use sottomano_surfaces::{
     background_runtime::{background_work::snapshot_subscription, clock::Clock},
     glyph_icons::phosphor::{Phosphor, Weight},
     hover_cards::{
-        hover_card_body::{Section, dictionary_table, hover_card_source_delivery::HoverCard},
+        hover_card_body::{
+            Section, SectionWidget, dictionary_table, hover_card_source_delivery::HoverCard,
+        },
         value_cells::{LabeledValue, ValueCell},
     },
     indicator_group_identity::NodeName,
@@ -60,37 +64,29 @@ fn block_severity(block: &ClaudeCcusageBlock) -> Severity {
 }
 
 #[must_use]
-pub fn claude_ccusage_block_hover_card(block: &ClaudeCcusageBlock, clock: Clock) -> Vec<Section> {
-    let source = Section::new(
-        "Cost Estimate",
-        dictionary_table([
-            LabeledValue::new("Source", "ccusage, local Claude Code logs"),
-            LabeledValue::new("Cost Basis", "API list prices"),
-        ]),
-    );
+pub fn claude_ccusage_block_hover_card(block: &ClaudeCcusageBlock, clock: Clock) -> Section {
     let ClaudeCcusageBlock::Active(active) = block else {
-        return vec![source];
+        return Section::new(SectionWidget::paragraph("no active 5-hour block"));
     };
-    let mut block_rows = vec![LabeledValue::new("Cost", Quantity::spend(active.cost))];
-    if let BlockProjection::Projected {
-        cost_per_hour,
-        projected_cost,
-    } = active.projection
-    {
-        block_rows.push(LabeledValue::new("Burn Rate", format!("{cost_per_hour}/h")));
-        block_rows.push(LabeledValue::new(
-            "Projected Cost",
-            Quantity::spend(projected_cost),
-        ));
-    }
-    block_rows.push(LabeledValue::new(
-        "Ends In",
-        ValueCell::duration(active.ends_at - clock.utc()),
-    ));
-    vec![
-        source,
-        Section::new("Active 5-Hour Block", dictionary_table(block_rows)),
-    ]
+    let projection_rows = match active.projection {
+        BlockProjection::Projected {
+            cost_per_hour,
+            projected_cost,
+        } => vec![
+            LabeledValue::new("Burn Rate", format!("{cost_per_hour}/h")),
+            LabeledValue::new("Projected Cost", Quantity::spend(projected_cost)),
+        ],
+        BlockProjection::Unprojected => Vec::new(),
+    };
+    Section::new(dictionary_table(
+        once(LabeledValue::new("Cost", Quantity::spend(active.cost)))
+            .chain(projection_rows)
+            .chain(once(LabeledValue::new(
+                "Ends In",
+                ValueCell::duration(active.ends_at - clock.utc()),
+            ))),
+    ))
+    .captioned("Estimated by ccusage from local Claude Code logs at API list prices.")
 }
 
 pub struct CcusageBlockRow {
@@ -233,10 +229,8 @@ impl CardedNode for CcusageBlockRow {
         from_parent: Self::FromParent<'node>,
         _parent_state: Self::ParentState<'node>,
     ) -> HoverCard {
-        let sections = {
-            self.block
-                .sections_described_by(|block| claude_ccusage_block_hover_card(block, clock))
-        };
-        self.gestures(config, from_parent).hover_card(sections)
+        self.gestures(config, from_parent).hover_card([self
+            .block
+            .section(|block| claude_ccusage_block_hover_card(block, clock))])
     }
 }

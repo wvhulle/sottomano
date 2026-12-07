@@ -6,7 +6,7 @@ use sottomano_surfaces::{
         simple_icons::SimpleIcon,
     },
     hover_cards::{
-        hover_card_body::{Section, dictionary_table},
+        hover_card_body::{Section, SectionWidget, dictionary_table},
         value_cells::LabeledValue,
     },
 };
@@ -30,7 +30,7 @@ pub fn speech_runtime_glyph(engine: &DictationEngine) -> IconGlyph {
 }
 
 #[must_use]
-pub fn speech_runtime_sections(engine: &DictationEngine) -> Vec<Section> {
+pub fn speech_runtime_sections(engine: &DictationEngine) -> Section {
     let runtime_rows: Vec<LabeledValue> = [
         non_empty(&engine.inference_runtime)
             .map(|inference_runtime| LabeledValue::new("Runtime", inference_runtime)),
@@ -41,10 +41,7 @@ pub fn speech_runtime_sections(engine: &DictationEngine) -> Vec<Section> {
     .flatten()
     .collect();
     if runtime_rows.is_empty() {
-        return Vec::new();
+        return Section::new(SectionWidget::paragraph("the engine reports no runtime"));
     }
-    vec![Section::new(
-        "Inference runtime",
-        dictionary_table(runtime_rows),
-    )]
+    Section::new(dictionary_table(runtime_rows))
 }

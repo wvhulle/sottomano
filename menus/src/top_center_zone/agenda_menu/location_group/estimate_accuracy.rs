@@ -4,8 +4,8 @@ use corredo::{
 };
 use iced::{Element, alignment::Horizontal, widget::Space};
 use situo_client::{
-    BeaconDbEstimate, DecidingSource, FixOrigin, GeoCoordinates, LocationUpdate, RadioSource,
-    SourceLookup, SourceLookupOutcome,
+    DecidingSource, FixOrigin, GeoCoordinates, LocationUpdate, RadioSource, SourceLookup,
+    SourceLookupOutcome,
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
@@ -15,7 +15,7 @@ use sottomano_surfaces::{
     },
     hover_cards::{
         hover_card_body::{
-            Section, SectionTitle, dictionary_table, headed_table,
+            Section, SectionWidget, dictionary_table, headed_table,
             hover_card_source_delivery::HoverCard,
         },
         keyed_record_table::{ColumnHeading, TableRecord},
@@ -25,6 +25,7 @@ use sottomano_surfaces::{
     localized_text::localized_quantities::Quantity,
     shell_theme::{menu_row_metrics::menu_metrics, themed_text::panel_text},
 };
+use sottomano_system_readings::DerivedSource;
 use sottomano_toml_config::Config;
 use uom::{
     fmt::DisplayStyle::Abbreviation,
@@ -45,20 +46,25 @@ use crate::group_indicators::{
 
 const MEAN_EARTH_RADIUS_KILOMETRES: f64 = 6371.0;
 
-pub struct EstimateIndicator<'view> {
-    pub estimate: &'view BeaconDbEstimate,
+pub struct SourceLookups {
+    pub origin: FixOrigin,
     pub published: GeoCoordinates,
 }
 
-impl EstimateIndicator<'_> {
-    pub fn hover_card(&self) -> Vec<Section> {
-        let mut sections = vec![estimate_section(self.estimate)];
-        if !self.estimate.source_lookups.is_empty() {
-            sections.push(source_lookups_section(self.estimate, self.published));
+impl DerivedSource for SourceLookups {
+    type Base = LocationUpdate;
+
+    const NAME: &'static str = "Source lookups";
+
+    fn derive(location: &LocationUpdate) -> Self {
+        SourceLookups {
+            origin: location.fix.origin.clone(),
+            published: location.fix.position,
         }
-        sections
     }
 }
+
+const NOT_ESTIMATED: &str = "the position does not come from a radio estimate";
 
 pub const fn deciding_source_glyph(deciding_source: DecidingSource) -> Phosphor {
     match deciding_source {
@@ -131,36 +137,39 @@ fn source_lookup_record(source_lookup: &SourceLookup, published: GeoCoordinates)
     }
 }
 
-fn source_lookups_section(estimate: &BeaconDbEstimate, published: GeoCoordinates) -> Section {
+fn source_lookups_body(lookups: &SourceLookups) -> Section {
+    let FixOrigin::Estimated(estimate) = &lookups.origin else {
+        return Section::new(SectionWidget::paragraph(NOT_ESTIMATED));
+    };
+    let published = lookups.published;
+    if estimate.source_lookups.is_empty() {
+        return Section::new(SectionWidget::paragraph("no per-source lookups"));
+    }
     let records: Vec<TableRecord<3>> = estimate
         .source_lookups
         .iter()
         .map(|source_lookup| source_lookup_record(source_lookup, published))
         .collect();
-    Section::new(
-        SectionTitle::captioned(
-            "Source lookups",
-            "What each radio source looks up to on its own at BeaconDB.",
-        ),
-        headed_table(
-            [
-                ColumnHeading::titled("Outcome").align_x(Horizontal::Left),
-                ColumnHeading::titled("Accuracy"),
-                ColumnHeading::titled("Off by"),
-            ],
-            records,
-        ),
-    )
+    Section::new(headed_table(
+        [
+            ColumnHeading::titled("Outcome").align_x(Horizontal::Left),
+            ColumnHeading::titled("Accuracy"),
+            ColumnHeading::titled("Off by"),
+        ],
+        records,
+    ))
+    .captioned("What each radio source looks up to on its own at BeaconDB.")
 }
 
-fn estimate_section(estimate: &BeaconDbEstimate) -> Section {
-    Section::new(
-        SectionTitle::captioned("BeaconDB answer", "How BeaconDB placed you."),
-        dictionary_table([
-            LabeledValue::new("Decided by", deciding_source_label(estimate.decided_by)),
-            LabeledValue::new("Accuracy", Quantity::distance(estimate.accuracy)),
-        ]),
-    )
+fn beacondb_answer_body(location: &LocationUpdate) -> Section {
+    let FixOrigin::Estimated(estimate) = &location.fix.origin else {
+        return Section::new(SectionWidget::paragraph(NOT_ESTIMATED));
+    };
+    Section::new(dictionary_table([
+        LabeledValue::new("Decided by", deciding_source_label(estimate.decided_by)),
+        LabeledValue::new("Accuracy", Quantity::distance(estimate.accuracy)),
+    ]))
+    .captioned("How BeaconDB placed you.")
 }
 
 pub struct EstimateAccuracy {
@@ -248,21 +257,10 @@ impl CardedNode for EstimateAccuracy {
         _parent_state: Self::ParentState<'node>,
     ) -> HoverCard {
         let location = from_parent;
-        let sections = 'sections: {
-            let Some(fix) = location.get() else {
-                break 'sections Vec::new();
-            };
-            let FixOrigin::Estimated(estimate) = &fix.fix.origin else {
-                break 'sections Vec::new();
-            };
-            location.hover_card_with(
-                EstimateIndicator {
-                    estimate,
-                    published: fix.fix.position,
-                }
-                .hover_card(),
-            )
-        };
+        let sections = [
+            location.section(beacondb_answer_body),
+            location.derived_section(source_lookups_body),
+        ];
         self.gestures(config, from_parent).hover_card(sections)
     }
 }

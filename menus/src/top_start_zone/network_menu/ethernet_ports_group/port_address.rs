@@ -6,7 +6,7 @@ use iced::{Element, widget::Space};
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
     glyph_icons::icon_glyph::IconGlyph,
-    hover_cards::hover_card_body::{Section, hover_card_source_delivery::HoverCard},
+    hover_cards::hover_card_body::{Section, SectionWidget, hover_card_source_delivery::HoverCard},
     indicator_group_identity::NodeName,
     shell_theme::menu_row_metrics::menu_metrics,
 };
@@ -101,26 +101,19 @@ impl CardedNode for PortAddress {
         _parent_state: Self::ParentState<'node>,
     ) -> HoverCard {
         let readings = from_parent;
-        let sections: Vec<Section> = {
-            let family = self.family;
-            let port_name = readings.port.name.as_str();
+        let family = self.family;
+        let port_name = readings.port.name.as_str();
+        let sections = [
+            readings.port_detail_sections(|port| {
+                let PortLink::Up(link) = &port.link else {
+                    return Section::new(SectionWidget::paragraph("the link is down"));
+                };
+                family_address_sections(family, &link.ipv4, &link.ipv6)
+            }),
             readings
-                .port_detail_sections(|port| {
-                    let PortLink::Up(link) = &port.link else {
-                        return Vec::new();
-                    };
-                    family_address_sections(family, &link.ipv4, &link.ipv6)
-                })
-                .into_iter()
-                .chain(
-                    readings
-                        .gateway_latencies
-                        .sections_described_by(|latencies| {
-                            family_router_sections(latencies, port_name, family)
-                        }),
-                )
-                .collect()
-        };
+                .gateway_latencies
+                .section(|latencies| family_router_sections(latencies, port_name, family)),
+        ];
         self.gestures(config, from_parent).hover_card(sections)
     }
 }

@@ -10,7 +10,9 @@ use sottomano_surfaces::{
         phosphor::{Phosphor, Weight},
     },
     hover_cards::{
-        hover_card_body::{Section, dictionary_table, hover_card_source_delivery::HoverCard},
+        hover_card_body::{
+            Section, SectionWidget, dictionary_table, hover_card_source_delivery::HoverCard,
+        },
         value_cells::LabeledValue,
     },
     indicator_group_identity::NodeName,
@@ -122,23 +124,17 @@ impl CardedNode for ModuleTemperature {
         _parent_state: Self::ParentState<'node>,
     ) -> HoverCard {
         let readings = from_parent;
-        let sections = {
-            let sections = match readings
-                .module_temperatures
-                .get()
-                .and_then(|temperatures| self.reading(temperatures))
-            {
-                Some(module) => vec![Section::new(
-                    "Hardware",
-                    dictionary_table([LabeledValue::new(
-                        self.bus_address.clone(),
-                        Quantity::temperature(module.temperature),
-                    )]),
-                )],
-                None => Vec::new(),
-            };
-            readings.module_temperatures.hover_card_with(sections)
-        };
+        let sections = [readings.module_temperatures.section(|temperatures| {
+            match self.reading(temperatures) {
+                Some(module) => Section::new(dictionary_table([LabeledValue::new(
+                    self.bus_address.clone(),
+                    Quantity::temperature(module.temperature),
+                )])),
+                None => Section::new(SectionWidget::paragraph(
+                    "this module reports no temperature",
+                )),
+            }
+        })];
         self.gestures(config, from_parent).hover_card(sections)
     }
 }

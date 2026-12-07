@@ -27,13 +27,13 @@ pub fn hover_card(
     if windows.is_empty() {
         return Vec::new();
     }
-    vec![Section::new(
-        "Layout",
-        WorkspacePreview {
+    vec![
+        Section::new(WorkspacePreview {
             arrangement: workspace_arrangement(icon_catalog, windows),
             app_window_layout,
-        },
-    )]
+        })
+        .titled("Layout"),
+    ]
 }
 
 fn workspace_arrangement(

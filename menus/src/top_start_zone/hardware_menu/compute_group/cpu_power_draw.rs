@@ -11,7 +11,7 @@ use sottomano_surfaces::{
     },
     hover_cards::{
         hover_card_body::{
-            Section, SectionTitle, dictionary_table, hover_card_source_delivery::HoverCard,
+            Section, SectionWidget, dictionary_table, hover_card_source_delivery::HoverCard,
         },
         value_cells::LabeledValue,
     },
@@ -161,24 +161,19 @@ impl CardedNode for CpuPowerDraw {
         _parent_state: Self::ParentState<'node>,
     ) -> HoverCard {
         let sections = {
-            self.power.sections_described_by(|power| {
+            self.power.section(|power| {
                 if power.zones.is_empty() {
-                    return Vec::new();
+                    return Section::new(SectionWidget::paragraph("no RAPL zones readable"));
                 }
-                vec![Section::new(
-                    SectionTitle::captioned(
-                        "CPU power draw per RAPL zone".to_owned(),
-                        "package covers the whole CPU die, core and uncore are parts of it, dram \
-                         is the memory controller and psys the whole platform where the firmware \
-                         reports it."
-                            .to_owned(),
-                    ),
-                    dictionary_table(power.zones.iter().map(|zone| {
-                        LabeledValue::new(zone.name.clone(), Quantity::power(zone.draw))
-                    })),
-                )]
+                Section::new(dictionary_table(power.zones.iter().map(|zone| {
+                    LabeledValue::new(zone.name.clone(), Quantity::power(zone.draw))
+                })))
+                .captioned(
+                    "package covers the whole CPU die, core and uncore are parts of it, dram \
+                     reports it.",
+                )
             })
         };
-        self.gestures(config, from_parent).hover_card(sections)
+        self.gestures(config, from_parent).hover_card([sections])
     }
 }

@@ -1,3 +1,5 @@
+use std::iter::once;
+
 use corredo::{
     popovers::{MenuRow, MenuRowContent},
     theming::text_color,
@@ -10,9 +12,7 @@ use sottomano_surfaces::{
         phosphor::{Phosphor, Weight},
     },
     hover_cards::{
-        hover_card_body::{
-            Section, SectionTitle, dictionary_table, hover_card_source_delivery::HoverCard,
-        },
+        hover_card_body::{Section, dictionary_table, hover_card_source_delivery::HoverCard},
         value_cells::{LabeledValue, ValueCell},
     },
     indicator_group_identity::NodeName,
@@ -37,19 +37,15 @@ use crate::group_indicators::{
 
 pub(super) const DESKTOP_SERVICES_NAME: &str = "Desktop services";
 
-fn desktop_services_sections() -> Vec<Section> {
-    vec![Section::new(
-        SectionTitle::captioned(
-            "Services that need the desktop",
-            "The panel, notifications and other services that need a running compositor.",
-        ),
-        dictionary_table([LabeledValue::new("Started by", "systemd --user")]),
-    )]
+fn desktop_services_sections() -> Section {
+    Section::new(dictionary_table([LabeledValue::new(
+        "Started by",
+        "systemd --user",
+    )]))
+    .captioned("The panel, notifications and other services that need a running compositor.")
 }
 
-fn graphical_session_target_sections(
-    graphical_session_target: &GraphicalSessionTarget,
-) -> Vec<Section> {
+fn graphical_session_target_sections(graphical_session_target: &GraphicalSessionTarget) -> Section {
     let mut entries = vec![LabeledValue::new(
         "State",
         graphical_session_target.state.clone(),
@@ -63,13 +59,8 @@ fn graphical_session_target_sections(
             },
         ));
     }
-    vec![Section::new(
-        SectionTitle::captioned(
-            "Target state",
-            "graphical-session.target is reached once the compositor is ready for services.",
-        ),
-        dictionary_table(entries),
-    )]
+    Section::new(dictionary_table(entries))
+        .captioned("graphical-session.target is reached once the compositor is ready for services.")
 }
 
 pub struct DesktopServicesRow {
@@ -180,14 +171,11 @@ impl CardedNode for DesktopServicesRow {
     ) -> HoverCard {
         let readings = from_parent;
         let sections: Vec<Section> = {
-            readings
-                .identity
-                .sections_described_by(|_| desktop_services_sections())
-                .into_iter()
-                .chain(
+            once(readings.identity.section(|_| desktop_services_sections()))
+                .chain(once(
                     self.graphical_target
-                        .sections_described_by(graphical_session_target_sections),
-                )
+                        .section(graphical_session_target_sections),
+                ))
                 .collect()
         };
         self.gestures(config, from_parent).hover_card(sections)

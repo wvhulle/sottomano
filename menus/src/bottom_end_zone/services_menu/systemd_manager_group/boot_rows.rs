@@ -22,7 +22,10 @@ use sottomano_system_readings::{
 };
 use sottomano_toml_config::{Config, severity::Severity};
 
-use super::boot_timeline::{StartupUnitsTimeline, boot_timeline_hover_card};
+use super::boot_timeline::{
+    StartupUnitsTimeline, boot_timeline_hover_card, login_startup_body, slow_system_units_body,
+    slow_user_units_body,
+};
 use crate::{
     bottom_end_zone::services_menu::snapshot_presence,
     group_indicators::{
@@ -156,8 +159,10 @@ impl CardedNode for BootDuration {
         _parent_state: Self::ParentState<'node>,
     ) -> HoverCard {
         let boot = from_parent;
-        let sections = { boot.sections_described_by(boot_timeline_hover_card) };
-        self.gestures(config, from_parent).hover_card(sections)
+        self.gestures(config, from_parent).hover_card([
+            boot.section(boot_timeline_hover_card),
+            boot.derived_section(login_startup_body),
+        ])
     }
 }
 
@@ -264,12 +269,9 @@ impl CardedNode for StartupUnits {
         _parent_state: Self::ParentState<'node>,
     ) -> HoverCard {
         let boot = from_parent;
-        let sections = 'sections: {
-            let Some(timeline) = boot.get() else {
-                break 'sections Vec::new();
-            };
-            boot.hover_card_with(StartupUnitsTimeline { timeline }.hover_card())
-        };
-        self.gestures(config, from_parent).hover_card(sections)
+        self.gestures(config, from_parent).hover_card([
+            boot.derived_section(slow_system_units_body),
+            boot.derived_section(slow_user_units_body),
+        ])
     }
 }

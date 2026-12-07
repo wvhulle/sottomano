@@ -13,9 +13,7 @@ use sottomano_surfaces::{
         phosphor::{Phosphor, Weight},
     },
     hover_cards::{
-        hover_card_body::{
-            Section, SectionTitle, headed_table, hover_card_source_delivery::HoverCard,
-        },
+        hover_card_body::{Section, headed_table, hover_card_source_delivery::HoverCard},
         keyed_record_table::{ColumnHeading, TableRecord},
     },
     indicator_group_identity::NodeName,
@@ -224,7 +222,9 @@ pub(super) fn blocker_sections<'view>(
                 )
             };
             let (heading, caption) = cause.section_heading();
-            Section::new(SectionTitle::captioned(heading, caption), blocker_table)
+            Section::new(blocker_table)
+                .titled(heading)
+                .captioned(caption)
         })
         .collect()
 }
@@ -257,9 +257,7 @@ pub struct PauseBlockerRow {
 
 impl PauseBlockerRow {
     pub fn sections(&self, readings: &IdleReadings) -> Vec<Section> {
-        readings.sleep_obstacles.hover_card_with(blocker_sections(
-            readings.pause_blockers_for(self.blocker.pause),
-        ))
+        blocker_sections(readings.pause_blockers_for(self.blocker.pause))
     }
 
     pub fn value_view<'node>(&self, config: &Config) -> Element<'node, NodeStateMessage> {

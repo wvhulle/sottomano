@@ -11,7 +11,7 @@ use sottomano_surfaces::{
         phosphor::{Phosphor, Weight},
     },
     hover_cards::hover_card_body::{
-        Section,
+        Section, SectionWidget,
         hover_card_source_delivery::{AlertWatch, HoverCard},
     },
     indicator_group_identity::NodeName,
@@ -260,7 +260,7 @@ impl FilesystemPropertyIndicator<'_> {
         }
     }
 
-    fn hover_card(&self) -> Vec<Section> {
+    fn hover_card(&self) -> Section {
         match self {
             FilesystemPropertyIndicator::Mount(row) => row.hover_card(),
             FilesystemPropertyIndicator::Volume(row) => row.hover_card(),
@@ -384,16 +384,14 @@ impl CardedNode for MountedProperty {
         _parent_state: Self::ParentState<'node>,
     ) -> HoverCard {
         let readings = from_parent;
-        let sections = 'sections: {
-            let Some(property_row) = readings
-                .usage
-                .get()
-                .and_then(|usage| self.property.row(usage))
-            else {
-                break 'sections Vec::new();
-            };
-            readings.usage.hover_card_with(property_row.hover_card())
-        };
+        let sections = [readings
+            .usage
+            .section(|usage| match self.property.row(usage) {
+                Some(property_row) => property_row.hover_card(),
+                None => Section::new(SectionWidget::paragraph(
+                    "this filesystem has no such property",
+                )),
+            })];
         self.gestures(config, from_parent).hover_card(sections)
     }
 }

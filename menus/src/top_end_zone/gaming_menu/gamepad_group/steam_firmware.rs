@@ -62,14 +62,11 @@ impl SteamFirmware {
 
     fn hover_card(&self) -> Vec<Section> {
         vec![
-            Section::new("Firmware", dictionary_table(self.pending_hardware())),
-            Section::new(
-                "Reported by Steam",
-                SectionWidget::paragraph(
-                    "Steam's hardware updater found newer firmware during its last check."
-                        .to_owned(),
-                ),
-            ),
+            Section::new(dictionary_table(self.pending_hardware())).titled("Firmware"),
+            Section::new(SectionWidget::paragraph(
+                "Steam's hardware updater found newer firmware during its last check.".to_owned(),
+            ))
+            .titled("Reported by Steam"),
         ]
     }
 

@@ -74,15 +74,15 @@ impl ControllerMarking<'_> {
 
     fn numbering_note(self) -> Option<Section> {
         match self {
-            ControllerMarking::PlayerLights(_) => Some(Section::new(
-                "Player numbered by the kernel",
-                SectionWidget::paragraph(
+            ControllerMarking::PlayerLights(_) => Some(
+                Section::new(SectionWidget::paragraph(
                     "Assigned in the order the controllers connected, and shown on the \
                      controller's lights. Games may number players differently, for example by \
                      who presses a button first."
                         .to_owned(),
-                ),
-            )),
+                ))
+                .titled("Player numbered by the kernel"),
+            ),
             ControllerMarking::PairedAlias(_) | ControllerMarking::IconOnly => None,
         }
     }
@@ -211,15 +211,13 @@ impl ConnectedController<'_> {
                 ]
             },
         );
-        Section::new(
-            "Identity",
-            dictionary_table(
-                named
-                    .into_iter()
-                    .chain(self.physical_link().into_iter().flat_map(connection_rows))
-                    .chain(self.marking.player_indicators()),
-            ),
-        )
+        Section::new(dictionary_table(
+            named
+                .into_iter()
+                .chain(self.physical_link().into_iter().flat_map(connection_rows))
+                .chain(self.marking.player_indicators()),
+        ))
+        .titled("Identity")
     }
 
     fn bindings_section(&self) -> Section {
@@ -227,17 +225,15 @@ impl ConnectedController<'_> {
             LabeledValue::new("Sticks", "navigation and pointer share one stick")
                 .level(Severity::Warning)
         });
-        Section::new(
-            "Bindings",
-            dictionary_table(
-                [LabeledValue::new(
-                    "Buttons go to",
-                    self.control_description(),
-                )]
-                .into_iter()
-                .chain(shared_stick),
-            ),
-        )
+        Section::new(dictionary_table(
+            [LabeledValue::new(
+                "Buttons go to",
+                self.control_description(),
+            )]
+            .into_iter()
+            .chain(shared_stick),
+        ))
+        .titled("Bindings")
     }
 
     fn stick_callouts(&self) -> impl Iterator<Item = DiagramCallout> {
@@ -314,13 +310,11 @@ impl ConnectedController<'_> {
             .chain(self.physical_link().and_then(steam_input_note))
             .chain([
                 self.bindings_section(),
-                Section::new(
-                    "Layout",
-                    controller_diagram_widget(
-                        self.family().controller_model(),
-                        self.stick_callouts().chain(self.button_callouts()),
-                    ),
-                ),
+                Section::new(controller_diagram_widget(
+                    self.family().controller_model(),
+                    self.stick_callouts().chain(self.button_callouts()),
+                ))
+                .titled("Layout"),
             ])
             .collect()
     }

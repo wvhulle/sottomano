@@ -200,34 +200,34 @@ impl IncusRecord {
                 {
                     detail_entries.push(LabeledValue::new("Image", image_description.clone()));
                 }
-                vec![Section::new("Instance", dictionary_table(detail_entries))]
+                vec![Section::new(dictionary_table(detail_entries)).titled("Instance")]
             }
             IncusRecord::Listed {
                 instance_daemon,
                 listing,
-            } => vec![Section::new(
-                "Instance",
-                dictionary_table([
+            } => vec![
+                Section::new(dictionary_table([
                     LabeledValue::new("Kind", kind_text(listing.kind)),
                     LabeledValue::new("Status", listing.status_text.clone()),
                     LabeledValue::new("Daemon", instance_daemon.product_name()),
                     LabeledValue::new("Project", listing.project_name.clone()),
-                ]),
-            )],
+                ]))
+                .titled("Instance"),
+            ],
             IncusRecord::Unreadable {
                 instance_daemon,
                 failure_text,
                 ..
-            } => vec![Section::new(
-                "Error",
-                dictionary_table([
+            } => vec![
+                Section::new(dictionary_table([
                     LabeledValue::new("Problem", failure_text.clone()),
                     LabeledValue::new(
                         "Socket",
                         instance_daemon.socket_path().display().to_string(),
                     ),
-                ]),
-            )],
+                ]))
+                .titled("Error"),
+            ],
         }
     }
 }

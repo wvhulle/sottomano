@@ -1,4 +1,4 @@
-use std::path::PathBuf;
+use std::{iter::once, path::PathBuf};
 
 use corredo::popovers::{MenuRow, MenuRowContent};
 use iced::{Element, Subscription};
@@ -52,7 +52,7 @@ fn enterprise_presence(spend: &ClaudeEnterpriseSpend) -> Presence {
     }
 }
 
-pub fn claude_enterprise_hover_card(spend: &ClaudeEnterpriseSpend) -> Vec<Section> {
+pub fn claude_enterprise_hover_card(spend: &ClaudeEnterpriseSpend) -> Section {
     let mut credit_rows = extra_status_rows(&spend.status);
     credit_rows.push(LabeledValue::new(
         "Used This Month",
@@ -65,7 +65,7 @@ pub fn claude_enterprise_hover_card(spend: &ClaudeEnterpriseSpend) -> Vec<Sectio
             Quantity::share(spend.used_share).decimals(2),
         ));
     }
-    vec![Section::new("Usage Credits", dictionary_table(credit_rows))]
+    Section::new(dictionary_table(credit_rows))
 }
 
 pub(crate) fn extra_status_rows(status: &ExtraStatus) -> Vec<LabeledValue> {
@@ -79,18 +79,15 @@ pub(crate) fn extra_status_rows(status: &ExtraStatus) -> Vec<LabeledValue> {
     }
 }
 
-pub fn claude_organization_sections(claude_organization: &ClaudeOrganization) -> Vec<Section> {
-    vec![Section::new(
-        "Subscription",
-        dictionary_table([
-            LabeledValue::new("Organization", claude_organization.organization.as_str()),
-            LabeledValue::new("Seat Tier", claude_organization.seat_tier.as_str()),
-            LabeledValue::new(
-                "Subscription Status",
-                claude_organization.subscription_status.as_str(),
-            ),
-        ]),
-    )]
+pub fn claude_organization_sections(claude_organization: &ClaudeOrganization) -> Section {
+    Section::new(dictionary_table([
+        LabeledValue::new("Organization", claude_organization.organization.as_str()),
+        LabeledValue::new("Seat Tier", claude_organization.seat_tier.as_str()),
+        LabeledValue::new(
+            "Subscription Status",
+            claude_organization.subscription_status.as_str(),
+        ),
+    ]))
 }
 
 pub struct EnterpriseSpendRow {
@@ -269,13 +266,10 @@ impl CardedNode for EnterpriseSpendRow {
         _parent_state: Self::ParentState<'node>,
     ) -> HoverCard {
         let sections: Vec<Section> = {
-            self.spend
-                .sections_described_by(claude_enterprise_hover_card)
-                .into_iter()
-                .chain(
-                    self.organization
-                        .sections_described_by(claude_organization_sections),
-                )
+            once(self.spend.section(claude_enterprise_hover_card))
+                .chain(once(
+                    self.organization.section(claude_organization_sections),
+                ))
                 .collect()
         };
         self.gestures(config, from_parent).hover_card(sections)

@@ -1,4 +1,4 @@
-use std::time::Duration;
+use std::{iter::once, time::Duration};
 
 use chrono::Locale;
 use corredo::{
@@ -13,7 +13,9 @@ use sottomano_surfaces::{
         phosphor::{Phosphor, Weight},
     },
     hover_cards::{
-        hover_card_body::{Section, dictionary_table, hover_card_source_delivery::HoverCard},
+        hover_card_body::{
+            Section, SectionWidget, dictionary_table, hover_card_source_delivery::HoverCard,
+        },
         value_cells::{LabeledValue, ValueCell},
     },
     indicator_group_identity::NodeName,
@@ -27,7 +29,8 @@ use sottomano_surfaces::{
 use sottomano_system_readings::{
     SnapshotFetch, SnapshotSource,
     cpu_memory_compute::memory_growth_trend::{
-        ExhaustionProjection, GrowingMemoryProcess, MemoryGrowth, MemoryUsageTrend,
+        ExhaustionProjection, GrowingMemoryProcess, GrowingProcesses, MemoryGrowth,
+        MemoryUsageTrend,
     },
 };
 use sottomano_toml_config::{
@@ -97,36 +100,32 @@ fn growth_toast_body(growth: &MemoryGrowth, locale: Locale) -> ToastBody {
     ToastBody::from(definition_list(body_rows))
 }
 
-fn memory_growth_hover_card(growth: &MemoryGrowth) -> Vec<Section> {
-    let trend_rows = [LabeledValue::new(
-        "Growth per minute",
-        match growth.trend {
-            MemoryUsageTrend::Steady => ValueCell::from("steady".to_owned()),
-            MemoryUsageTrend::Rising {
-                used_per_minute, ..
-            } => Quantity::size(used_per_minute).into(),
-        },
-    )]
-    .into_iter()
-    .chain(
-        near_exhaustion(growth)
-            .map(|remaining| LabeledValue::new("Full in", ValueCell::duration(remaining))),
-    );
-    let process_rows = growth.growing_processes.iter().map(|process| {
+fn memory_growth_hover_card(growth: &MemoryGrowth) -> Section {
+    let growth_per_minute = match growth.trend {
+        MemoryUsageTrend::Steady => ValueCell::from("steady".to_owned()),
+        MemoryUsageTrend::Rising {
+            used_per_minute, ..
+        } => Quantity::size(used_per_minute).into(),
+    };
+    Section::new(dictionary_table(
+        once(LabeledValue::new("Growth per minute", growth_per_minute)).chain(
+            near_exhaustion(growth)
+                .map(|remaining| LabeledValue::new("Full in", ValueCell::duration(remaining))),
+        ),
+    ))
+}
+
+fn growing_processes_body(growing: &GrowingProcesses) -> Section {
+    if growing.processes.is_empty() {
+        return Section::new(SectionWidget::paragraph("no process is growing"));
+    }
+    Section::new(dictionary_table(growing.processes.iter().map(|process| {
         LabeledValue::new(
             process.name.clone(),
             Quantity::size(process.growth_per_minute),
         )
-    });
-    [Section::new("Trend", dictionary_table(trend_rows))]
-        .into_iter()
-        .chain((!growth.growing_processes.is_empty()).then(|| {
-            Section::new(
-                "Growing fastest, per minute",
-                dictionary_table(process_rows),
-            )
-        }))
-        .collect()
+    })))
+    .captioned("Growth per minute.")
 }
 
 pub struct MemoryGrowthTrend {
@@ -256,7 +255,9 @@ impl CardedNode for MemoryGrowthTrend {
         from_parent: Self::FromParent<'node>,
         _parent_state: Self::ParentState<'node>,
     ) -> HoverCard {
-        let sections = { self.growth.sections_described_by(memory_growth_hover_card) };
-        self.gestures(config, from_parent).hover_card(sections)
+        self.gestures(config, from_parent).hover_card([
+            self.growth.section(memory_growth_hover_card),
+            self.growth.derived_section(growing_processes_body),
+        ])
     }
 }

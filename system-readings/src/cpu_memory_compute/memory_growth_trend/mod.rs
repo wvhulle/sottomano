@@ -16,7 +16,7 @@ use sottomano_toml_config::{
 };
 
 use crate::{
-    SnapshotFetch, SnapshotSource,
+    DerivedSource, SnapshotFetch, SnapshotSource,
     cpu_memory_compute::{
         cpu_busy_processes::ProcessIncarnation,
         memory_usage::{MEMINFO, PROC},
@@ -73,6 +73,23 @@ pub struct GrowingMemoryProcess {
     pub name: String,
     pub resident: ByteSize,
     pub growth_per_minute: ByteSize,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct GrowingProcesses {
+    pub processes: Vec<GrowingMemoryProcess>,
+}
+
+impl DerivedSource for GrowingProcesses {
+    type Base = MemoryGrowth;
+
+    const NAME: &'static str = "Growing fastest";
+
+    fn derive(growth: &MemoryGrowth) -> Self {
+        GrowingProcesses {
+            processes: growth.growing_processes.clone(),
+        }
+    }
 }
 
 impl SnapshotSource for MemoryGrowth {

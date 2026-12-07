@@ -10,9 +10,7 @@ use sottomano_surfaces::{
         phosphor::{Phosphor, Weight},
     },
     hover_cards::{
-        hover_card_body::{
-            Section, SectionTitle, dictionary_table, hover_card_source_delivery::HoverCard,
-        },
+        hover_card_body::{Section, dictionary_table, hover_card_source_delivery::HoverCard},
         value_cells::LabeledValue,
     },
     indicator_group_identity::NodeName,
@@ -29,17 +27,12 @@ use crate::group_indicators::node_tree::{
 
 pub(super) const ACCOUNT_NAME: &str = "Account";
 
-fn account_sections(identity: &SessionIdentity) -> Vec<Section> {
-    vec![Section::new(
-        SectionTitle::captioned(
-            "Account this session runs as",
-            "The user this session runs as; everything above runs with its permissions.",
-        ),
-        dictionary_table([
-            LabeledValue::new("User", identity.user.clone()),
-            LabeledValue::new("User id", identity.uid.to_string()),
-        ]),
-    )]
+fn account_sections(identity: &SessionIdentity) -> Section {
+    Section::new(dictionary_table([
+        LabeledValue::new("User", identity.user.clone()),
+        LabeledValue::new("User id", identity.uid.to_string()),
+    ]))
+    .captioned("The user this session runs as; everything above runs with its permissions.")
 }
 
 pub struct AccountRow {
@@ -118,7 +111,7 @@ impl CardedNode for AccountRow {
         _parent_state: Self::ParentState<'node>,
     ) -> HoverCard {
         let readings = from_parent;
-        let sections = { readings.identity.sections_described_by(account_sections) };
-        self.gestures(config, from_parent).hover_card(sections)
+        let sections = { readings.identity.section(account_sections) };
+        self.gestures(config, from_parent).hover_card([sections])
     }
 }

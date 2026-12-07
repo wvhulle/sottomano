@@ -192,16 +192,14 @@ impl CardedNode for AdapterRadio {
                     Vec::new()
                 }
             };
-            let overview = Section::new(
-                format!("Bluetooth {}", adapter.controller_name),
-                dictionary_table(
-                    once(LabeledValue::new(
-                        "Power",
-                        power_description(&adapter.power),
-                    ))
-                    .chain(connected_count),
-                ),
-            );
+            let overview = Section::new(dictionary_table(
+                once(LabeledValue::new(
+                    "Power",
+                    power_description(&adapter.power),
+                ))
+                .chain(connected_count),
+            ))
+            .titled(format!("Bluetooth {}", adapter.controller_name));
             let kernel_errors = adapter_kernel_errors(readings, clock);
             once(overview)
                 .chain(

@@ -161,17 +161,17 @@ impl CardedNode for ContextFillRow {
             if server.slots.is_empty() {
                 break 'sections Vec::new();
             }
-            vec![Section::new(
-                "Slots",
-                headed_table(
+            vec![
+                Section::new(headed_table(
                     [
                         ColumnHeading::titled("State").align_x(Horizontal::Left),
                         ColumnHeading::titled("Tokens"),
                         ColumnHeading::titled("Fill"),
                     ],
                     server.slots.iter().map(slot_record),
-                ),
-            )]
+                ))
+                .titled("Slots"),
+            ]
         };
         self.gestures(config, from_parent).hover_card(sections)
     }

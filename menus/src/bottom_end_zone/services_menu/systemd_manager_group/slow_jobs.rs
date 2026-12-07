@@ -15,7 +15,7 @@ use sottomano_surfaces::{
     glyph_icons::phosphor::{Phosphor, Weight},
     hover_cards::{
         hover_card_body::{
-            Section, SectionTitle, headed_table, hover_card_source_delivery::HoverCard,
+            Section, SectionWidget, headed_table, hover_card_source_delivery::HoverCard,
         },
         keyed_record_table::{ColumnHeading, TableRecord},
         value_cells::ValueCell,
@@ -128,23 +128,18 @@ pub(super) fn slow_jobs_name(jobs: &SlowJobs) -> Cow<'static, str> {
     })
 }
 
-pub(super) fn slow_jobs_hover_card(jobs: &SlowJobs) -> Vec<Section> {
+pub(super) fn slow_jobs_hover_card(jobs: &SlowJobs) -> Section {
     if jobs.jobs.is_empty() {
-        return Vec::new();
+        return Section::new(SectionWidget::paragraph("no slow jobs"));
     }
-    vec![Section::new(
-        SectionTitle::captioned(
-            slow_jobs_name(jobs),
-            "Start or stop jobs still running after slow_job_secs; each also raises a toast.",
-        ),
-        headed_table(
-            [
-                ColumnHeading::titled("Job").align_x(Horizontal::Left),
-                ColumnHeading::titled("Since"),
-            ],
-            jobs.jobs.iter().map(slow_job_table_row),
-        ),
-    )]
+    Section::new(headed_table(
+        [
+            ColumnHeading::titled("Job").align_x(Horizontal::Left),
+            ColumnHeading::titled("Since"),
+        ],
+        jobs.jobs.iter().map(slow_job_table_row),
+    ))
+    .captioned("Start or stop jobs still running after slow_job_secs; each also raises a toast.")
 }
 
 pub struct SlowJobsRow {
@@ -335,7 +330,7 @@ impl CardedNode for SlowJobsRow {
         from_parent: Self::FromParent<'node>,
         _parent_state: Self::ParentState<'node>,
     ) -> HoverCard {
-        let sections = { self.jobs.sections_described_by(slow_jobs_hover_card) };
-        self.gestures(config, from_parent).hover_card(sections)
+        let sections = { self.jobs.section(slow_jobs_hover_card) };
+        self.gestures(config, from_parent).hover_card([sections])
     }
 }

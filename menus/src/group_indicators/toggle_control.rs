@@ -7,7 +7,10 @@ use sottomano_surfaces::{
         clock::Clock,
     },
     glyph_icons::phosphor::Phosphor,
-    hover_cards::hover_card_body::Section,
+    hover_cards::{
+        hover_card_body::{Section, dictionary_table},
+        value_cells::LabeledValue,
+    },
     shell_theme::status_look::{Activity, StatusLook},
 };
 use sottomano_system_readings::{
@@ -182,7 +185,15 @@ impl<S: ToggleableSource> ToggleControl<S> {
         self.sample.apply_command(command_outcome);
     }
 
-    pub fn hover_card(&self) -> Vec<Section> {
-        self.sample.hover_card_with(Vec::new())
+    pub fn hover_card(&self) -> Section {
+        self.sample.section(|sample| {
+            Section::new(dictionary_table([LabeledValue::new(
+                "Switch",
+                match sample.switch_position() {
+                    SwitchPosition::On => "on",
+                    SwitchPosition::Off => "off",
+                },
+            )]))
+        })
     }
 }

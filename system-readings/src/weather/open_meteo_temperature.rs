@@ -14,7 +14,7 @@ pub use super::wmo_weather_codes::{
     Daylight, Intensity, SkyCondition, SkyWetness, WeatherCondition,
 };
 use crate::{
-    SnapshotFetch, SnapshotSource,
+    DerivedSource, SnapshotFetch, SnapshotSource,
     delivery_cadence_drivers::{DeliveryCadence, PeriodicPolling},
     network_connectivity::internet_connectivity_gate,
     system_protocol_clients::{
@@ -155,6 +155,16 @@ pub struct HourlyTemperature {
     pub temp: ThermodynamicTemperature,
     pub condition: SkyCondition,
     pub daylight: Daylight,
+}
+
+impl DerivedSource for HourlyForecast {
+    type Base = Temperature;
+
+    const NAME: &'static str = "Hourly temperature";
+
+    fn derive(temperature: &Temperature) -> Self {
+        temperature.hourly.clone()
+    }
 }
 
 impl SnapshotSource for Temperature {

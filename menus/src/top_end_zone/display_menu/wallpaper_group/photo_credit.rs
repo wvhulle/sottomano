@@ -38,41 +38,35 @@ pub struct Photo {
 }
 
 impl Photo {
-    pub(super) fn hover_card(&self) -> Vec<Section> {
-        let photo = Section::new(
-            "Photo",
-            dictionary_table(
-                [
-                    Some(LabeledValue::new("File", self.file_name.as_str())),
-                    match &self.photographer {
-                        PhotoCredit::Photographer(photographer) => {
-                            Some(LabeledValue::new("Photographer", photographer.as_str()))
-                        }
-                        PhotoCredit::Uncredited => None,
+    pub(super) fn hover_card(&self) -> Section {
+        let caption_row = match &self.caption {
+            PhotoCaption::Described(caption) => {
+                Some(LabeledValue::new("Caption", caption.as_str()))
+            }
+            PhotoCaption::Undescribed => None,
+        };
+        Section::new(dictionary_table(
+            [
+                Some(LabeledValue::new("File", self.file_name.as_str())),
+                match &self.photographer {
+                    PhotoCredit::Photographer(photographer) => {
+                        Some(LabeledValue::new("Photographer", photographer.as_str()))
+                    }
+                    PhotoCredit::Uncredited => None,
+                },
+                Some(LabeledValue::new(
+                    "Unsplash",
+                    ValueCell::BrandedLink {
+                        label: "photo page".to_owned(),
+                        url: self.url.clone(),
+                        glyph: SimpleIcon::Unsplash.into(),
                     },
-                    Some(LabeledValue::new(
-                        "Unsplash",
-                        ValueCell::BrandedLink {
-                            label: "photo page".to_owned(),
-                            url: self.url.clone(),
-                            glyph: SimpleIcon::Unsplash.into(),
-                        },
-                    )),
-                ]
-                .into_iter()
-                .flatten(),
-            ),
-        );
-        match &self.caption {
-            PhotoCaption::Described(caption) => vec![
-                photo,
-                Section::new(
-                    "Caption",
-                    dictionary_table([LabeledValue::new(" ", caption.as_str())]),
-                ),
-            ],
-            PhotoCaption::Undescribed => vec![photo],
-        }
+                )),
+            ]
+            .into_iter()
+            .flatten()
+            .chain(caption_row),
+        ))
     }
 }
 
@@ -163,12 +157,7 @@ impl CardedNode for WallpaperPhoto {
         _parent_state: Self::ParentState<'node>,
     ) -> HoverCard {
         let lookup = from_parent;
-        let sections = 'sections: {
-            let Some(found) = lookup.get() else {
-                break 'sections Vec::new();
-            };
-            lookup.hover_card_with(found.photo.hover_card())
-        };
+        let sections = [lookup.section(|found| found.photo.hover_card())];
         self.gestures(config, from_parent).hover_card(sections)
     }
 }

@@ -200,13 +200,13 @@ impl CardedNode for AdapterPowerControl {
     ) -> HoverCard {
         let readings = from_parent;
         let sections = {
-            vec![Section::new(
-                "Status",
-                dictionary_table([
+            vec![
+                Section::new(dictionary_table([
                     LabeledValue::new("Adapter", readings.adapter.controller_name.as_str()),
                     LabeledValue::new("Power", power_description(&readings.adapter.power)),
-                ]),
-            )]
+                ]))
+                .titled("Status"),
+            ]
         };
         self.gestures(config, from_parent).hover_card(sections)
     }

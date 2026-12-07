@@ -4,9 +4,11 @@ use corredo::{
 };
 use iced::{Element, widget::Space};
 use sottomano_surfaces::{
-    background_runtime::clock::Clock, glyph_icons::icon_glyph::IconGlyph,
-    hover_cards::hover_card_body::hover_card_source_delivery::HoverCard,
-    indicator_group_identity::NodeName, shell_theme::menu_row_metrics::menu_metrics,
+    background_runtime::clock::Clock,
+    glyph_icons::icon_glyph::IconGlyph,
+    hover_cards::hover_card_body::{Section, SectionWidget, hover_card_source_delivery::HoverCard},
+    indicator_group_identity::NodeName,
+    shell_theme::menu_row_metrics::menu_metrics,
 };
 use sottomano_system_readings::network_connectivity::{
     network_manager_proxies::LinkPhase, wifi_connection::AdapterAddressing,
@@ -96,11 +98,11 @@ impl CardedNode for AdapterDns {
         let sections = {
             readings.adapter_detail_sections(|details| {
                 let AdapterAddressing::Addressed(addressing) = &details.addressing else {
-                    return Vec::new();
+                    return Section::new(SectionWidget::paragraph("the link is down"));
                 };
                 dns_server_sections(&addressing.dns)
             })
         };
-        self.gestures(config, from_parent).hover_card(sections)
+        self.gestures(config, from_parent).hover_card([sections])
     }
 }

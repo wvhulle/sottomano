@@ -1,3 +1,4 @@
+use iced::alignment::Horizontal;
 use sottomano_surfaces::{
     hover_cards::{
         hover_card_body::{SectionTable, headed_table},
@@ -16,7 +17,6 @@ use sottomano_toml_config::severity::Severity;
 use uom::si::f64::{Frequency, Ratio};
 
 use super::cpu_clock_limits::{cause_level, causes_text};
-use crate::group_indicators::subscribed_snapshot::SubscribedSnapshot;
 
 enum CoreBusyShare {
     Sampled(Ratio),
@@ -99,12 +99,19 @@ impl PhysicalCoreClock {
     }
 }
 
-impl From<PhysicalCoreClock> for TableRecord<4> {
-    fn from(physical_core_clock: PhysicalCoreClock) -> Self {
+struct ChipletCoreClock {
+    chiplet: String,
+    core: PhysicalCoreClock,
+}
+
+impl From<ChipletCoreClock> for TableRecord<5> {
+    fn from(chiplet_core: ChipletCoreClock) -> Self {
+        let physical_core_clock = chiplet_core.core;
         let level = physical_core_clock.level();
         TableRecord::with_cells(
             format!("Core {}", physical_core_clock.first_thread),
             [
+                chiplet_core.chiplet.into(),
                 Quantity::clock_gigahertz(physical_core_clock.clock).into(),
                 match physical_core_clock.busy {
                     CoreBusyShare::Sampled(busy) => Quantity::share(busy).into(),
@@ -123,31 +130,37 @@ impl From<PhysicalCoreClock> for TableRecord<4> {
     }
 }
 
-pub struct ChipletClockTable<'snapshot> {
-    pub clock: &'snapshot CpuClock,
-    pub loads: &'snapshot SubscribedSnapshot<CpuCoreLoads>,
-    pub group: &'snapshot CoreGroup,
-}
-
-impl ChipletClockTable<'_> {
-    pub fn clock_table(&self) -> SectionTable {
-        let mut rows: Vec<PhysicalCoreClock> = self
-            .group
-            .physical_cores
-            .iter()
-            .filter_map(|core| {
-                PhysicalCoreClock::fastest_thread_clock(core, self.clock, self.loads.get())
+pub fn per_core_clock_table(
+    clock: &CpuClock,
+    loads: Option<&CpuCoreLoads>,
+    chiplet_title: impl Fn(&CoreGroup) -> String,
+) -> SectionTable {
+    let mut rows: Vec<ChipletCoreClock> = clock
+        .topology
+        .core_groups
+        .iter()
+        .flat_map(|group| {
+            let chiplet = chiplet_title(group);
+            group.physical_cores.iter().filter_map(move |core| {
+                PhysicalCoreClock::fastest_thread_clock(core, clock, loads).map(|core| {
+                    ChipletCoreClock {
+                        chiplet: chiplet.clone(),
+                        core,
+                    }
+                })
             })
-            .collect();
-        rows.sort_by_key(|row| row.first_thread);
-        headed_table(
-            [
-                ColumnHeading::titled("Clock"),
-                ColumnHeading::titled("Load"),
-                ColumnHeading::titled("Cap"),
-                ColumnHeading::titled("Limit"),
-            ],
-            rows,
-        )
-    }
+        })
+        .collect();
+    rows.sort_by_key(|row| row.core.first_thread);
+    headed_table(
+        [
+            ColumnHeading::titled("Chiplet").align_x(Horizontal::Left),
+            ColumnHeading::titled("Clock"),
+            ColumnHeading::titled("Load"),
+            ColumnHeading::titled("Cap"),
+            ColumnHeading::titled("Limit"),
+        ],
+        rows,
+    )
+    .without_blank_columns(ValueCell::is_blank)
 }

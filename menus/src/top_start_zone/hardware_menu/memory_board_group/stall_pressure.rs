@@ -59,23 +59,20 @@ impl From<StalledTasksRow> for TableRecord<3> {
     }
 }
 
-fn memory_stall_hover_card(pressure: &MemoryStallPressure) -> Vec<Section> {
-    vec![Section::new(
-        "Averages",
-        headed_table(
-            STALL_WINDOW_HEADINGS,
-            [
-                StalledTasksRow {
-                    stalled_tasks: "Some tasks stalled",
-                    averages: pressure.some,
-                },
-                StalledTasksRow {
-                    stalled_tasks: "All tasks stalled",
-                    averages: pressure.full,
-                },
-            ],
-        ),
-    )]
+fn memory_stall_hover_card(pressure: &MemoryStallPressure) -> Section {
+    Section::new(headed_table(
+        STALL_WINDOW_HEADINGS,
+        [
+            StalledTasksRow {
+                stalled_tasks: "Some tasks stalled",
+                averages: pressure.some,
+            },
+            StalledTasksRow {
+                stalled_tasks: "All tasks stalled",
+                averages: pressure.full,
+            },
+        ],
+    ))
 }
 
 fn stall_level(pressure: &MemoryStallPressure) -> Severity {
@@ -210,7 +207,7 @@ impl CardedNode for StallPressure {
         from_parent: Self::FromParent<'node>,
         _parent_state: Self::ParentState<'node>,
     ) -> HoverCard {
-        let sections = { self.pressure.sections_described_by(memory_stall_hover_card) };
-        self.gestures(config, from_parent).hover_card(sections)
+        let sections = { self.pressure.section(memory_stall_hover_card) };
+        self.gestures(config, from_parent).hover_card([sections])
     }
 }

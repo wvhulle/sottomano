@@ -9,7 +9,9 @@ use sottomano_surfaces::{
     },
     hover_cards::{
         hardware_identity_sections::HardwareIdentity,
-        hover_card_body::{Section, dictionary_table, hover_card_source_delivery::HoverCard},
+        hover_card_body::{
+            Section, SectionWidget, dictionary_table, hover_card_source_delivery::HoverCard,
+        },
         value_cells::{LabeledValue, ValueCell},
     },
     indicator_group_identity::NodeName,
@@ -23,7 +25,7 @@ use sottomano_system_readings::{
     SnapshotFetch, SnapshotSource,
     cpu_memory_compute::temperature_thresholds::celsius_text,
     disk_storage::{
-        drive_temperature_health::{DriveHealth, DriveTemperature, MissingSensor},
+        drive_temperature_health::{DriveHealth, DriveIoErrors, DriveTemperature, MissingSensor},
         filesystem_device_errors::DeviceErrors,
     },
 };
@@ -74,7 +76,7 @@ fn drive_health_alert<Message>(health: &DriveHealth) -> NodeAlert<Message> {
         )
 }
 
-fn drive_health_hover_card(health: &DriveHealth) -> Vec<Section> {
+fn drive_health_hover_card(health: &DriveHealth) -> Section {
     let temperature_cell = match health.temperature {
         DriveTemperature::Reported { current, .. } => Quantity::temperature(current).into(),
         DriveTemperature::Unreported(MissingSensor::DrivetempNotLoaded) => {
@@ -84,32 +86,36 @@ fn drive_health_hover_card(health: &DriveHealth) -> Vec<Section> {
             ValueCell::from("not reported by the drive")
         }
     };
-    let summary = Section::new(
-        "Temperature",
-        dictionary_table([
-            LabeledValue::new("Drive", health.device_name.as_str()),
-            LabeledValue::new("Temperature", temperature_cell),
-        ]),
-    );
-    [summary]
-        .into_iter()
-        .chain(HardwareIdentity::from(health))
-        .chain(health.errors.iter().map(|errors| {
-            Section::new(
-                format!("I/O errors on {}", errors.counted_on),
-                dictionary_table(error_entries(errors)),
-            )
-        }))
-        .collect()
+    Section::new(dictionary_table([
+        LabeledValue::new("Drive", health.device_name.as_str()),
+        LabeledValue::new("Temperature", temperature_cell),
+    ]))
+}
+
+fn io_errors_body(io_errors: &DriveIoErrors) -> Section {
+    if io_errors.errors.is_empty() {
+        return Section::new(SectionWidget::paragraph("no error counters for this drive"));
+    }
+    Section::new(dictionary_table(
+        io_errors.errors.iter().flat_map(error_entries),
+    ))
 }
 
 fn error_entries(errors: &DeviceErrors) -> Vec<LabeledValue> {
     if errors.total() == 0 {
-        return vec![LabeledValue::new("Since reset", "none")];
+        return vec![LabeledValue::new(
+            errors.counted_on.clone(),
+            "none since reset",
+        )];
     }
     errors
         .nonzero_counts()
-        .map(|error| LabeledValue::new(error.kind, Quantity::count(error.count)))
+        .map(|error| {
+            LabeledValue::new(
+                format!("{} on {}", error.kind, errors.counted_on),
+                Quantity::count(error.count),
+            )
+        })
         .chain([LabeledValue::new(
             "Reset with",
             errors.reset_command.clone(),
@@ -223,7 +229,18 @@ impl CardedNode for DriveHealthState {
         from_parent: Self::FromParent<'node>,
         _parent_state: Self::ParentState<'node>,
     ) -> HoverCard {
-        let sections = { self.health.sections_described_by(drive_health_hover_card) };
+        let sections: Vec<Section> = [
+            self.health.section(drive_health_hover_card),
+            self.health.derived_section(io_errors_body),
+        ]
+        .into_iter()
+        .chain(
+            self.health
+                .get()
+                .into_iter()
+                .flat_map(HardwareIdentity::from),
+        )
+        .collect();
         self.gestures(config, from_parent).hover_card(sections)
     }
 }

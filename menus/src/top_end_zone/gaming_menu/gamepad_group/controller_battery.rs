@@ -96,18 +96,18 @@ impl ControllerBattery {
     }
 
     pub fn hover_card(&self) -> Vec<Section> {
-        vec![Section::new(
-            "Charge",
-            dictionary_table([
-                LabeledValue::new("Battery", self.charge_description()).level(
-                    if self.battery_level() == BatteryLevel::Low {
-                        Severity::Warning
-                    } else {
-                        Severity::Normal
-                    },
-                ),
-            ]),
-        )]
+        vec![
+            Section::new(dictionary_table([LabeledValue::new(
+                "Battery",
+                self.charge_description(),
+            )
+            .level(if self.battery_level() == BatteryLevel::Low {
+                Severity::Warning
+            } else {
+                Severity::Normal
+            })]))
+            .titled("Charge"),
+        ]
     }
 }
 

@@ -53,11 +53,8 @@ fn runtime_configuration_rows(engine: &DictationEngine) -> impl Iterator<Item = 
     .flatten()
 }
 
-pub fn runtime_configuration_hover_card(engine: &DictationEngine) -> Vec<Section> {
-    vec![Section::new(
-        "Settings",
-        dictionary_table(runtime_configuration_rows(engine)),
-    )]
+pub fn runtime_configuration_hover_card(engine: &DictationEngine) -> Section {
+    Section::new(dictionary_table(runtime_configuration_rows(engine)))
 }
 
 pub struct RuntimeConfiguration {
@@ -130,14 +127,9 @@ impl CardedNode for RuntimeConfiguration {
         _parent_state: Self::ParentState<'node>,
     ) -> HoverCard {
         let readings = from_parent;
-        let sections = 'sections: {
-            let Some(loaded) = readings.loaded_engine() else {
-                break 'sections Vec::new();
-            };
-            readings
-                .engine
-                .hover_card_with(runtime_configuration_hover_card(loaded))
-        };
+        let sections = [readings.engine.section(|engine| {
+            VoiceReadings::loaded_engine_body(engine, runtime_configuration_hover_card)
+        })];
         self.gestures(config, from_parent).hover_card(sections)
     }
 }

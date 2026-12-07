@@ -92,21 +92,11 @@ impl<'card> HoverCardContent<'card> {
         if self.hover_card.sections.is_empty() && title_rows.is_none() {
             return self.attached_block(self.attached_content(), frame, frame.corner_radius());
         }
-        let mut previous_source = SectionSource::Local;
         let section_views: Vec<Element<'static, PopupMessage>> = self
             .hover_card
             .sections
             .iter()
-            .map(|section| {
-                let source = section.source;
-                let heading_source = if same_source(previous_source, source) {
-                    SectionSource::Local
-                } else {
-                    source
-                };
-                previous_source = source;
-                self.section(section, heading_source, frame)
-            })
+            .map(|section| self.section(section, section.source, frame))
             .collect();
         let content = equal_width_column(section_views)
             .spacing(self.config.theme.spacing.group_gap)
@@ -289,18 +279,5 @@ impl<'card> HoverCardContent<'card> {
             Wrapping::default(),
         )
         .into()
-    }
-}
-
-fn same_source(previous_source: SectionSource, source: SectionSource) -> bool {
-    match (previous_source, source) {
-        (
-            SectionSource::Snapshot {
-                source_name: previous_name,
-                ..
-            },
-            SectionSource::Snapshot { source_name, .. },
-        ) => previous_name == source_name,
-        _ => false,
     }
 }

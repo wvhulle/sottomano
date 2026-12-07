@@ -10,7 +10,7 @@ use sottomano_surfaces::{
     },
     hover_cards::{
         hover_card_body::{
-            Section, SectionTitle, dictionary_table, hover_card_figure_payloads::ThreadCell,
+            Section, SectionWidget, dictionary_table, hover_card_figure_payloads::ThreadCell,
             hover_card_source_delivery::HoverCard,
         },
         value_cells::LabeledValue,
@@ -77,7 +77,7 @@ fn mean_share(shares: impl Iterator<Item = Ratio>) -> Option<Ratio> {
 }
 
 impl ChipletLiveState<'_> {
-    pub fn core_load_section(&self, loads: &CpuCoreLoads) -> Section {
+    pub fn core_load_body(&self, loads: &CpuCoreLoads) -> Section {
         let samples: Vec<CoreLoadSample> = loads
             .cores
             .iter()
@@ -95,13 +95,7 @@ impl ChipletLiveState<'_> {
             topology: &loads.topology,
             samples: &samples,
         };
-        grid.section(
-            SectionTitle::captioned(
-                "Cores",
-                "Each square is one physical core in core-number order, not die position, split \
-                 into its hardware threads; bar height shows how busy each thread was over the \
-                 last sample.",
-            ),
+        grid.body(
             |group| self.title(group),
             |group, members| {
                 let mean = |share: fn(&CoreLoadSample) -> Ratio| {
@@ -127,6 +121,10 @@ impl ChipletLiveState<'_> {
                     .chain(self.cache_traffic_facts(group))
                     .collect()
             },
+        )
+        .captioned(
+            "Each square is one physical core in core-number order, not die position, split into \
+             its hardware threads; bar height shows how busy each thread was over the last sample.",
         )
     }
 }
@@ -280,37 +278,34 @@ impl CardedNode for CpuLoad {
         let readings = from_parent;
         let sections: Vec<Section> = {
             let live = readings.live();
-            let usage_sections = self.usage.sections_described_by(|usage| {
-                vec![Section::new(
-                    "Usage",
-                    dictionary_table([LabeledValue::new("CPU load", Quantity::share(usage.busy))]),
-                )]
+            let usage_sections = self.usage.section(|usage| {
+                Section::new(dictionary_table([LabeledValue::new(
+                    "CPU load",
+                    Quantity::share(usage.busy),
+                )]))
             });
-            let busy_processes = self.busy_processes.sections_described_by(|busy_processes| {
+            let busy_processes = self.busy_processes.section(|busy_processes| {
                 if busy_processes.processes.is_empty() {
-                    return Vec::new();
+                    return Section::new(SectionWidget::paragraph("no busy processes"));
                 }
-                vec![Section::new(
-                    SectionTitle::captioned(
-                        "Processes",
-                        "Share of all CPU threads each process kept busy over the last half \
-                         second.",
-                    ),
+                Section::new(
                     dictionary_table(busy_processes.processes.iter().map(|process| {
                         LabeledValue::new(process.name.clone(), Quantity::share(process.busy))
                             .level(busy_level(process.busy))
                     }))
                     .truncated_to(LISTED_PROCESSES),
-                )]
+                )
+                .captioned(
+                    "Share of all CPU threads each process kept busy over the last half second.",
+                )
             });
-            let core_loads = readings
-                .core_loads
-                .section_described_by(|loads| live.core_load_section(loads));
-            usage_sections
-                .into_iter()
-                .chain(busy_processes)
-                .chain([core_loads])
-                .collect()
+            vec![
+                usage_sections,
+                busy_processes,
+                readings
+                    .core_loads
+                    .section(|loads| live.core_load_body(loads)),
+            ]
         };
         self.gestures(config, from_parent).hover_card(sections)
     }

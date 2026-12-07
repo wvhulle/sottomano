@@ -91,13 +91,13 @@ impl CardedNode for ModemData {
     ) -> HoverCard {
         let readings = from_parent;
         let sections = match readings.modem.traffic {
-            BearerTraffic::Counted { received, sent } => vec![Section::new(
-                "Transferred",
-                dictionary_table([
+            BearerTraffic::Counted { received, sent } => vec![
+                Section::new(dictionary_table([
                     LabeledValue::new("Received (RX)", Quantity::size(received)),
                     LabeledValue::new("Sent (TX)", Quantity::size(sent)),
-                ]),
-            )],
+                ]))
+                .titled("Transferred"),
+            ],
             BearerTraffic::Uncounted => Vec::new(),
         };
         self.gestures(config, from_parent).hover_card(sections)

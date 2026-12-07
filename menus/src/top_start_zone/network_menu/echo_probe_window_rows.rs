@@ -2,7 +2,7 @@ use std::time::Duration;
 
 use sottomano_surfaces::{
     hover_cards::{
-        hover_card_body::{Section, SectionTitle, dictionary_table},
+        hover_card_body::{Section, dictionary_table},
         value_cells::LabeledValue,
     },
     localized_text::localized_quantities::Quantity,
@@ -39,7 +39,7 @@ pub fn probe_window_severity(window: &ProbeWindow) -> Severity {
 }
 
 #[must_use]
-pub fn probe_window_section(title: impl Into<SectionTitle>, window: &ProbeWindow) -> Section {
+pub fn probe_window_section(window: &ProbeWindow) -> Section {
     let latest = match window.latest_outcome() {
         Some(ProbeOutcome::Answered(round_trip)) => Some(LabeledValue::new(
             "Latest",
@@ -51,18 +51,15 @@ pub fn probe_window_section(title: impl Into<SectionTitle>, window: &ProbeWindow
     let median = window
         .median_round_trip()
         .map(|round_trip| LabeledValue::new("Median", Quantity::round_trip(round_trip)));
-    Section::new(
-        title,
-        dictionary_table(
-            [LabeledValue::new("Host", window.host.to_string())]
-                .into_iter()
-                .chain(latest)
-                .chain(median)
-                .chain([LabeledValue::new(
-                    format!("Loss of last {}", window.outcomes.len()),
-                    Quantity::share(window.loss_share()),
-                )
-                .level(probe_window_severity(window))]),
-        ),
-    )
+    Section::new(dictionary_table(
+        [LabeledValue::new("Host", window.host.to_string())]
+            .into_iter()
+            .chain(latest)
+            .chain(median)
+            .chain([LabeledValue::new(
+                format!("Loss of last {}", window.outcomes.len()),
+                Quantity::share(window.loss_share()),
+            )
+            .level(probe_window_severity(window))]),
+    ))
 }

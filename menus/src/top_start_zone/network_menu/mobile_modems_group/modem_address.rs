@@ -118,10 +118,13 @@ impl CardedNode for ModemAddress {
             let BearerAddress::Assigned(address) = self.family_address(readings) else {
                 break 'sections Vec::new();
             };
-            vec![Section::new(
-                "Address",
-                dictionary_table([LabeledValue::new("Address", address.as_str())]),
-            )]
+            vec![
+                Section::new(dictionary_table([LabeledValue::new(
+                    "Address",
+                    address.as_str(),
+                )]))
+                .titled("Address"),
+            ]
         };
         self.gestures(config, from_parent).hover_card(sections)
     }

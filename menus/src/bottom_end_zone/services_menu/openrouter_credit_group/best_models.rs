@@ -13,8 +13,7 @@ use sottomano_surfaces::{
     },
     hover_cards::{
         hover_card_body::{
-            Section, SectionTitle, SectionWidget, dictionary_table, headed_table,
-            hover_card_source_delivery::HoverCard,
+            Section, dictionary_table, headed_table, hover_card_source_delivery::HoverCard,
         },
         keyed_record_table::{ColumnHeading, TableRecord},
         value_cells::{LabeledValue, ValueCell},
@@ -56,15 +55,12 @@ pub(crate) fn best_models_panel_visibility(rankings: &OpenRouterModelRankings) -
     }
 }
 
-pub(crate) fn best_models_hover_card(rankings: &OpenRouterModelRankings) -> Vec<Section> {
-    let ranking_table = Section::new(
-        SectionTitle::captioned(
-            format!(
-                "Tool-Capable Models ≤ {} Blended",
-                spend_text(&rankings.max_blended_per_million)
-            ),
-            "Intelligence Index from Artificial Analysis via OpenRouter; OpenRouter prices",
-        ),
+pub(crate) fn best_models_hover_card(rankings: &OpenRouterModelRankings) -> Section {
+    let unscored_note = match rankings.unscored_count {
+        0 => String::new(),
+        unscored => format!(" {unscored} affordable models have no Intelligence Index."),
+    };
+    Section::new(
         headed_table(
             [
                 ColumnHeading::titled("Intelligence"),
@@ -76,40 +72,32 @@ pub(crate) fn best_models_hover_card(rankings: &OpenRouterModelRankings) -> Vec<
             rankings.best_first.iter().map(scored_model_table_row),
         )
         .truncated_to(LISTED_MODELS),
-    );
-    let unscored_note = (rankings.unscored_count > 0).then(|| {
-        Section::new(
-            "Unscored Models",
-            SectionWidget::paragraph(format!(
-                "{} affordable models have no Intelligence Index on OpenRouter",
-                rankings.unscored_count
-            )),
-        )
-    });
-    let source_links = Section::new(
-        "Sources",
-        dictionary_table([
-            LabeledValue::new(
-                "Benchmarks",
-                ValueCell::Link {
-                    label: "OpenRouter rankings".to_owned(),
-                    url: OPENROUTER_RANKINGS_URL.to_owned(),
-                },
-            ),
-            LabeledValue::new(
-                "Prices",
-                ValueCell::Link {
-                    label: "OpenRouter models".to_owned(),
-                    url: OPENROUTER_TOOL_MODELS_URL.to_owned(),
-                },
-            ),
-        ]),
-    );
-    [ranking_table]
-        .into_iter()
-        .chain(unscored_note)
-        .chain([source_links])
-        .collect()
+    )
+    .captioned(format!(
+        "Tool-capable models up to {} blended per million tokens, by Intelligence Index from \
+         Artificial Analysis via OpenRouter.{unscored_note}",
+        spend_text(&rankings.max_blended_per_million)
+    ))
+}
+
+fn ranking_sources_section() -> Section {
+    Section::new(dictionary_table([
+        LabeledValue::new(
+            "Benchmarks",
+            ValueCell::Link {
+                label: "OpenRouter rankings".to_owned(),
+                url: OPENROUTER_RANKINGS_URL.to_owned(),
+            },
+        ),
+        LabeledValue::new(
+            "Prices",
+            ValueCell::Link {
+                label: "OpenRouter models".to_owned(),
+                url: OPENROUTER_TOOL_MODELS_URL.to_owned(),
+            },
+        ),
+    ]))
+    .titled("Sources")
 }
 
 fn scored_model_table_row(scored: &ScoredModel) -> TableRecord<5> {
@@ -263,7 +251,9 @@ impl CardedNode for BestModels {
         from_parent: Self::FromParent<'node>,
         _parent_state: Self::ParentState<'node>,
     ) -> HoverCard {
-        let sections = { self.rankings.sections_described_by(best_models_hover_card) };
-        self.gestures(config, from_parent).hover_card(sections)
+        self.gestures(config, from_parent).hover_card([
+            self.rankings.section(best_models_hover_card),
+            ranking_sources_section(),
+        ])
     }
 }

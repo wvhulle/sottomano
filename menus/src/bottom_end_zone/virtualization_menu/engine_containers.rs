@@ -197,32 +197,32 @@ impl EngineRowRecord {
                     LabeledValue::new("Name", running.container_name.clone()),
                     LabeledValue::new("Engine", owner.to_string()),
                 ]);
-                vec![Section::new("Container", dictionary_table(detail_entries))]
+                vec![Section::new(dictionary_table(detail_entries)).titled("Container")]
             }
             EngineRowRecord::Container {
                 owner,
                 container: EngineContainer::Stopped(stopped),
                 ..
-            } => vec![Section::new(
-                "Container",
-                dictionary_table([
+            } => vec![
+                Section::new(dictionary_table([
                     LabeledValue::new("State", ContainerRunState::Stopped.label()),
                     LabeledValue::new("Image", stopped.image.clone()),
                     LabeledValue::new("Name", stopped.container_name.clone()),
                     LabeledValue::new("Engine", owner.to_string()),
-                ]),
-            )],
+                ]))
+                .titled("Container"),
+            ],
             EngineRowRecord::Container {
                 owner,
                 container: EngineContainer::Listed(listed),
                 ..
-            } => vec![Section::new(
-                "Status",
-                dictionary_table([
+            } => vec![
+                Section::new(dictionary_table([
                     LabeledValue::new("State", listed.run_state.label()),
                     LabeledValue::new("Engine", owner.to_string()),
-                ]),
-            )],
+                ]))
+                .titled("Status"),
+            ],
             EngineRowRecord::Unreadable {
                 socket_path,
                 unit,
@@ -236,14 +236,11 @@ impl EngineRowRecord {
                     UnreadableUnit::Unnamed => Vec::new(),
                 };
                 vec![
-                    Section::new("Error", SectionWidget::paragraph(failure_text.clone())),
-                    Section::new(
-                        "Engine",
-                        dictionary_table(unit_entry.into_iter().chain([LabeledValue::new(
-                            "Socket",
-                            socket_path.display().to_string(),
-                        )])),
-                    ),
+                    Section::new(SectionWidget::paragraph(failure_text.clone())).titled("Error"),
+                    Section::new(dictionary_table(unit_entry.into_iter().chain([
+                        LabeledValue::new("Socket", socket_path.display().to_string()),
+                    ])))
+                    .titled("Engine"),
                 ]
             }
         }

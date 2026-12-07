@@ -120,8 +120,8 @@ pub(super) fn schedule_section(
         )),
         ScreenOffOverride::FollowsSlider => None,
     };
-    Section::new(
-        section_title,
-        dictionary_table(schedule_rows.into_iter().chain(quiet_hours_row)),
-    )
+    Section::new(dictionary_table(
+        schedule_rows.into_iter().chain(quiet_hours_row),
+    ))
+    .titled(section_title)
 }

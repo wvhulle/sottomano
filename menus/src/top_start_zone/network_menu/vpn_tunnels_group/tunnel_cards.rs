@@ -6,7 +6,7 @@ use sottomano_surfaces::{
         phosphor::{Phosphor, Weight},
     },
     hover_cards::{
-        hover_card_body::{Section, dictionary_table, headed_table},
+        hover_card_body::{Section, SectionWidget, dictionary_table, headed_table},
         keyed_record_table::TableRecord,
         value_cells::{LabeledValue, ValueCell},
     },
@@ -122,23 +122,28 @@ fn clients_entry(tunnel: &Tunnel) -> LabeledValue {
     LabeledValue::new("Clients", clients)
 }
 
-fn server_hover_card(tunnel: &Tunnel, listen_port: u32) -> Vec<Section> {
-    let summary_section = Section::new(
-        "Status",
-        dictionary_table(
-            [
-                LabeledValue::new(tunnel.name.as_str(), "server"),
-                LabeledValue::new("Listen port", listen_port.to_string()),
-                clients_entry(tunnel),
-            ]
-            .into_iter()
-            .chain(activity_entry(tunnel))
-            .chain(statistics_entry(&tunnel.statistics_access)),
-        ),
-    );
-    let peer_table = Section::new(
-        "Clients",
-        headed_table(
+fn server_hover_card(tunnel: &Tunnel, listen_port: u32) -> Section {
+    Section::new(dictionary_table(
+        [
+            LabeledValue::new(tunnel.name.as_str(), "server"),
+            LabeledValue::new("Listen port", listen_port.to_string()),
+            clients_entry(tunnel),
+        ]
+        .into_iter()
+        .chain(activity_entry(tunnel))
+        .chain(statistics_entry(&tunnel.statistics_access)),
+    ))
+}
+
+pub(super) fn server_clients_section(tunnel: &Tunnel) -> Option<Section> {
+    let TunnelRole::Server { .. } = tunnel.role else {
+        return None;
+    };
+    if tunnel.peers.is_empty() {
+        return None;
+    }
+    Some(
+        Section::new(headed_table(
             [
                 ColumnHeading::titled("Endpoint").align_x(Horizontal::Left),
                 ColumnHeading::titled("Handshake"),
@@ -146,15 +151,12 @@ fn server_hover_card(tunnel: &Tunnel, listen_port: u32) -> Vec<Section> {
                 ColumnHeading::titled("Sent"),
             ],
             tunnel.peers.iter().map(peer_table_row),
-        ),
-    );
-    if tunnel.peers.is_empty() {
-        return vec![summary_section];
-    }
-    vec![summary_section, peer_table]
+        ))
+        .titled("Clients"),
+    )
 }
 
-fn client_hover_card(tunnel: &Tunnel) -> Vec<Section> {
+fn client_hover_card(tunnel: &Tunnel) -> Section {
     let peer_entries = tunnel.peers.iter().flat_map(|peer| {
         let transfer_entries =
             transfer_cells(peer.traffic)
@@ -174,27 +176,23 @@ fn client_hover_card(tunnel: &Tunnel) -> Vec<Section> {
         .flatten()
         .chain(transfer_entries)
     });
-    vec![Section::new(
-        "Status",
-        dictionary_table(
-            [LabeledValue::new(tunnel.name.as_str(), "client")]
-                .into_iter()
-                .chain(activity_entry(tunnel))
-                .chain(peer_entries)
-                .chain(statistics_entry(&tunnel.statistics_access)),
-        ),
-    )]
+    Section::new(dictionary_table(
+        [LabeledValue::new(tunnel.name.as_str(), "client")]
+            .into_iter()
+            .chain(activity_entry(tunnel))
+            .chain(peer_entries)
+            .chain(statistics_entry(&tunnel.statistics_access)),
+    ))
+    .titled("Status")
 }
 
-fn undetermined_hover_card(tunnel: &Tunnel) -> Vec<Section> {
-    vec![Section::new(
-        "Status",
-        dictionary_table(
-            [LabeledValue::new(tunnel.name.as_str(), "tunnel")]
-                .into_iter()
-                .chain(statistics_entry(&tunnel.statistics_access)),
-        ),
-    )]
+fn undetermined_hover_card(tunnel: &Tunnel) -> Section {
+    Section::new(dictionary_table(
+        [LabeledValue::new(tunnel.name.as_str(), "tunnel")]
+            .into_iter()
+            .chain(statistics_entry(&tunnel.statistics_access)),
+    ))
+    .titled("Status")
 }
 
 fn client_state(tunnel: &Tunnel) -> StatusLook {
@@ -277,7 +275,7 @@ pub(super) fn tunnel_badge(tunnel: &Tunnel) -> ReadoutBadge {
     }
 }
 
-pub(super) fn tunnel_hover_card(tunnel: &Tunnel) -> Vec<Section> {
+pub(super) fn tunnel_hover_card(tunnel: &Tunnel) -> Section {
     match tunnel.role {
         TunnelRole::Server { listen_port } => server_hover_card(tunnel, listen_port),
         TunnelRole::Client => client_hover_card(tunnel),
@@ -285,12 +283,14 @@ pub(super) fn tunnel_hover_card(tunnel: &Tunnel) -> Vec<Section> {
     }
 }
 
-pub(super) fn tunnel_address_sections(tunnel_address: &TunnelAddress) -> Vec<Section> {
+pub(super) fn tunnel_address_sections(tunnel_address: &TunnelAddress) -> Section {
     match tunnel_address {
-        TunnelAddress::Assigned(tunnel_ip) => vec![Section::new(
-            "Addresses",
-            dictionary_table([LabeledValue::new("IP", tunnel_ip.as_str())]),
-        )],
-        TunnelAddress::Unassigned => Vec::new(),
+        TunnelAddress::Assigned(tunnel_ip) => Section::new(dictionary_table([LabeledValue::new(
+            "IP",
+            tunnel_ip.as_str(),
+        )])),
+        TunnelAddress::Unassigned => {
+            Section::new(SectionWidget::paragraph("no tunnel address assigned"))
+        }
     }
 }

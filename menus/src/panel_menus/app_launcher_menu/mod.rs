@@ -165,7 +165,7 @@ impl AppLauncherMenu {
         if app.launch_surface == LaunchSurface::Terminal {
             entry_rows.push(LabeledValue::new("Runs in", "a terminal".to_owned()));
         }
-        vec![Section::new("Desktop entry", dictionary_table(entry_rows))]
+        vec![Section::new(dictionary_table(entry_rows)).titled("Desktop entry")]
     }
 
     pub fn update(&mut self, message: AppLauncherMessage, config: &Config) -> Action {

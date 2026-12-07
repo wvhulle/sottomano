@@ -44,10 +44,7 @@ impl GamepadReadings {
                  is remembered for this controller.",
             ),
         };
-        vec![Section::new(
-            note_title,
-            SectionWidget::paragraph(note_body),
-        )]
+        vec![Section::new(SectionWidget::paragraph(note_body)).titled(note_title)]
     }
 }
 

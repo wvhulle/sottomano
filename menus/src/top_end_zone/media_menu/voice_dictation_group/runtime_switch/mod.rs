@@ -1,6 +1,4 @@
-use sottomano_surfaces::hover_cards::hover_card_body::{
-    Section, hover_card_source_delivery::HoverCard,
-};
+use sottomano_surfaces::hover_cards::hover_card_body::hover_card_source_delivery::HoverCard;
 
 use crate::group_indicators::node_tree::{CardedNode, GroupState};
 pub(super) mod speech_runtime_sections;
@@ -9,7 +7,6 @@ use std::borrow::Cow;
 
 use corredo::popovers::{MenuRow, MenuRowContent};
 use iced::{Element, Subscription};
-use notulist_client::EngineState;
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
     hover_cards::MouseGesture,
@@ -201,21 +198,12 @@ impl CardedNode for SpeechRuntime {
         _parent_state: Self::ParentState<'node>,
     ) -> HoverCard {
         let readings = from_parent;
-        let sections: Vec<Section> = {
-            let runtime_sections =
-                readings
-                    .engine
-                    .sections_described_by(|sample| match &sample.engine {
-                        EngineState::SpeechModelReady(engine) => speech_runtime_sections(engine),
-                        EngineState::LoadingSpeechModel
-                        | EngineState::SpeechModelUnavailable(_) => Vec::new(),
-                    });
-            self.runtime
-                .hover_card(readiness(&readings.dictation))
-                .into_iter()
-                .chain(runtime_sections)
-                .collect()
-        };
+        let sections = [
+            self.runtime.hover_card(readiness(&readings.dictation)),
+            readings.engine.section(|engine| {
+                VoiceReadings::loaded_engine_body(engine, speech_runtime_sections)
+            }),
+        ];
         self.gestures(config, from_parent).hover_card(sections)
     }
 }

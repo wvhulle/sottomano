@@ -17,19 +17,17 @@ impl Ext4LifetimeWritesIndicator {
         Quantity::size(self.counters.lifetime_written).localized_text(locale)
     }
 
-    pub(super) fn hover_card(&self) -> Vec<Section> {
-        vec![Section::new(
-            "Totals",
-            dictionary_table([
-                LabeledValue::new(
-                    "Written over lifetime",
-                    Quantity::size(self.counters.lifetime_written),
-                ),
-                LabeledValue::new(
-                    "Written since mount",
-                    Quantity::size(self.counters.written_since_mount),
-                ),
-            ]),
-        )]
+    pub(super) fn hover_card(&self) -> Section {
+        Section::new(dictionary_table([
+            LabeledValue::new(
+                "Written over lifetime",
+                Quantity::size(self.counters.lifetime_written),
+            ),
+            LabeledValue::new(
+                "Written since mount",
+                Quantity::size(self.counters.written_since_mount),
+            ),
+        ]))
+        .titled("Totals")
     }
 }

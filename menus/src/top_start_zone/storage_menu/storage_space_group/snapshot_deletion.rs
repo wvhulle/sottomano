@@ -32,14 +32,12 @@ pub const SNAPSHOT_DELETION_NAME: &str = "Snapshot deletion";
 struct SnapshotDeletionIndicator;
 
 impl SnapshotDeletionIndicator {
-    fn hover_card() -> Vec<Section> {
-        vec![Section::new(
-            "Status",
-            dictionary_table([
-                LabeledValue::new("Snapshot deletion", "in progress"),
-                LabeledValue::new("Free space", "grows as it finishes"),
-            ]),
-        )]
+    fn hover_card() -> Section {
+        Section::new(dictionary_table([
+            LabeledValue::new("Snapshot deletion", "in progress"),
+            LabeledValue::new("Free space", "grows as it finishes"),
+        ]))
+        .titled("Status")
     }
 }
 
@@ -130,11 +128,9 @@ impl CardedNode for SnapshotDeletionState {
         _parent_state: Self::ParentState<'node>,
     ) -> HoverCard {
         let readings = from_parent;
-        let sections = {
-            readings
-                .usage
-                .hover_card_with(SnapshotDeletionIndicator::hover_card())
-        };
-        self.gestures(config, from_parent).hover_card(sections)
+        let sections = readings
+            .usage
+            .section(|_| SnapshotDeletionIndicator::hover_card());
+        self.gestures(config, from_parent).hover_card([sections])
     }
 }

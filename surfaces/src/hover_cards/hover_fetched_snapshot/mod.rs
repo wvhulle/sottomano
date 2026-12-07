@@ -5,7 +5,7 @@ use iced::{
     futures::{StreamExt, stream},
     task::Handle,
 };
-use sottomano_system_readings::{SnapshotFetch, SnapshotSource, SourcePresence};
+use sottomano_system_readings::{DerivedSource, SnapshotFetch, SnapshotSource, SourcePresence};
 use sottomano_toml_config::Config;
 use tokio::time::sleep;
 
@@ -198,32 +198,45 @@ where
         }
     }
 
-    pub fn sections_described_by(&self, describe: impl Fn(&S) -> Vec<Section>) -> Vec<Section> {
+    pub fn section(&self, describe: impl Fn(&S) -> Section) -> Section {
+        self.named_section(S::NAME, describe)
+    }
+
+    pub fn derived_section<Derived: DerivedSource<Base = S>>(
+        &self,
+        describe: impl Fn(&Derived) -> Section,
+    ) -> Section {
+        self.named_section(Derived::NAME, |base| describe(&Derived::derive(base)))
+    }
+
+    fn named_section(
+        &self,
+        source_name: &'static str,
+        describe: impl Fn(&S) -> Section,
+    ) -> Section {
         let SnapshotFetchStage::Fetching {
             inputs, progress, ..
         } = &self.hover_fetch
         else {
-            return Vec::new();
+            return Section::source_state(source_name, SourceDelivery::Loading, "");
         };
         let remembered = self.remembered_by_inputs.get(inputs);
-        let stamped = |delivery: SourceDelivery, sections: Vec<Section>| -> Vec<Section> {
-            sections
-                .into_iter()
-                .map(|section| section.stamped_by::<S>(delivery))
-                .collect()
-        };
         let remembered_or_state = |delivery: SourceDelivery, detail: String| match remembered {
-            Some(remembered) => stamped(delivery, describe(&remembered.remembered_snapshot)),
-            None => vec![Section::source_state::<S>(delivery, detail)],
+            Some(remembered) => {
+                describe(&remembered.remembered_snapshot).stamped(source_name, delivery)
+            }
+            None => Section::source_state(source_name, delivery, detail),
         };
         match progress {
-            HoverFetchProgress::Absent(_) => Vec::new(),
+            HoverFetchProgress::Absent(absence) => {
+                Section::source_state(source_name, SourceDelivery::Failed, absence.to_string())
+            }
             HoverFetchProgress::ServingRemembered => match remembered {
-                Some(remembered) => stamped(
+                Some(remembered) => describe(&remembered.remembered_snapshot).stamped(
+                    source_name,
                     SourceDelivery::Delivered(remembered.delivery_timing),
-                    describe(&remembered.remembered_snapshot),
                 ),
-                None => Vec::new(),
+                None => Section::source_state(source_name, SourceDelivery::Loading, ""),
             },
             HoverFetchProgress::AwaitingFirstDelivery => {
                 remembered_or_state(SourceDelivery::Loading, String::new())
@@ -231,10 +244,8 @@ where
             HoverFetchProgress::Delivered {
                 snapshot: delivered_snapshot,
                 delivery_timing,
-            } => stamped(
-                SourceDelivery::Delivered(*delivery_timing),
-                describe(delivered_snapshot),
-            ),
+            } => describe(delivered_snapshot)
+                .stamped(source_name, SourceDelivery::Delivered(*delivery_timing)),
             HoverFetchProgress::Failed(failure) => {
                 remembered_or_state(SourceDelivery::Failed, failure.to_string())
             }

@@ -83,23 +83,20 @@ impl ZoneTime {
         }
     }
 
-    fn hover_card(&self) -> Vec<Section> {
+    fn hover_card(&self) -> Section {
         let there = self.there();
-        vec![Section::new(
-            "Time zone",
-            dictionary_table([
-                LabeledValue::new("Zone", self.time_zone.name().to_owned()),
-                LabeledValue::new("Abbreviation", there.format("%Z").to_string()),
-                LabeledValue::new("UTC offset", there.format("%:z").to_string()),
-                LabeledValue::new("Day", self.day_relative_to_local().to_owned()),
-                LabeledValue::new(
-                    "Offset from local",
-                    ValueCell::SignedDuration(TimeDelta::seconds(i64::from(
-                        self.seconds_ahead_of_local(),
-                    ))),
-                ),
-            ]),
-        )]
+        Section::new(dictionary_table([
+            LabeledValue::new("Zone", self.time_zone.name().to_owned()),
+            LabeledValue::new("Abbreviation", there.format("%Z").to_string()),
+            LabeledValue::new("UTC offset", there.format("%:z").to_string()),
+            LabeledValue::new("Day", self.day_relative_to_local().to_owned()),
+            LabeledValue::new(
+                "Offset from local",
+                ValueCell::SignedDuration(TimeDelta::seconds(i64::from(
+                    self.seconds_ahead_of_local(),
+                ))),
+            ),
+        ]))
     }
 }
 
@@ -207,7 +204,7 @@ impl CardedNode for ZoneClock {
         from_parent: Self::FromParent<'node>,
         _parent_state: Self::ParentState<'node>,
     ) -> HoverCard {
-        let sections = { self.time.sections_described_by(ZoneTime::hover_card) };
-        self.gestures(config, from_parent).hover_card(sections)
+        let sections = { self.time.section(ZoneTime::hover_card) };
+        self.gestures(config, from_parent).hover_card([sections])
     }
 }

@@ -388,14 +388,14 @@ impl CompositorStylingGroup {
             return Some(row_card);
         };
         Some(HoverCard {
-            sections: vec![Section::new(
-                "The compositor rules are not written",
-                dictionary_table([LabeledValue::new(
+            sections: vec![
+                Section::new(dictionary_table([LabeledValue::new(
                     ValueCell::Path(unwritable.path.to_path_buf()),
                     unwritable.kind.to_string(),
                 )
-                .level(Severity::Critical)]),
-            )],
+                .level(Severity::Critical)]))
+                .titled("The compositor rules are not written"),
+            ],
             ..row_card
         })
     }

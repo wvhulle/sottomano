@@ -1,4 +1,4 @@
-use std::num::NonZeroUsize;
+use std::{iter::once, num::NonZeroUsize};
 
 use bytesize::ByteSize;
 use chrono::Locale;
@@ -15,7 +15,7 @@ use sottomano_surfaces::{
     },
     hover_cards::{
         hover_card_body::{
-            Section, SectionTable, SectionTitle, dictionary_table,
+            Section, SectionTable, SectionWidget, dictionary_table,
             hover_card_source_delivery::HoverCard,
         },
         value_cells::LabeledValue,
@@ -75,18 +75,13 @@ fn swapped_process_table(swapped: &SwappedProcesses) -> SectionTable {
     .truncated_to(LISTED_PROCESSES)
 }
 
-fn swapped_processes_sections(swapped_processes: &SwappedProcesses) -> Vec<Section> {
+fn swapped_processes_sections(swapped_processes: &SwappedProcesses) -> Section {
     if swapped_processes.processes.is_empty() {
-        return Vec::new();
+        return Section::new(SectionWidget::paragraph("no processes in swap"));
     }
-    vec![Section::new(
-        SectionTitle::captioned(
-            "Swap use",
-            "Private memory of each process that sits in swap; swapped shared memory is not \
-             counted.",
-        ),
-        swapped_process_table(swapped_processes),
-    )]
+    Section::new(swapped_process_table(swapped_processes)).captioned(
+        "Private memory of each process that sits in swap; swapped shared memory is not counted.",
+    )
 }
 
 fn paging_label(activity: &SwapActivity, locale: Locale) -> Option<String> {
@@ -103,7 +98,7 @@ fn paging_label(activity: &SwapActivity, locale: Locale) -> Option<String> {
     })
 }
 
-fn swap_activity_hover_card(activity: &SwapActivity) -> Vec<Section> {
+fn swap_activity_hover_card(activity: &SwapActivity) -> Section {
     let occupancy_rows = match activity.swap {
         Swap::NotConfigured => vec![LabeledValue::new("Swap", "none")],
         Swap::Configured { used, total } => vec![
@@ -111,13 +106,10 @@ fn swap_activity_hover_card(activity: &SwapActivity) -> Vec<Section> {
             LabeledValue::new("Total", Quantity::size(total)),
         ],
     };
-    vec![Section::new(
-        "Usage",
-        dictionary_table(occupancy_rows.into_iter().chain([
-            LabeledValue::new("Swapped in", paging_rate(activity.paged_in_per_second)),
-            LabeledValue::new("Swapped out", paging_rate(activity.paged_out_per_second)),
-        ])),
-    )]
+    Section::new(dictionary_table(occupancy_rows.into_iter().chain([
+        LabeledValue::new("Swapped in", paging_rate(activity.paged_in_per_second)),
+        LabeledValue::new("Swapped out", paging_rate(activity.paged_out_per_second)),
+    ])))
 }
 
 pub struct SwapPaging {
@@ -280,13 +272,10 @@ impl CardedNode for SwapPaging {
         _parent_state: Self::ParentState<'node>,
     ) -> HoverCard {
         let sections: Vec<Section> = {
-            self.activity
-                .sections_described_by(swap_activity_hover_card)
-                .into_iter()
-                .chain(
-                    self.swapped_processes
-                        .sections_described_by(swapped_processes_sections),
-                )
+            once(self.activity.section(swap_activity_hover_card))
+                .chain(once(
+                    self.swapped_processes.section(swapped_processes_sections),
+                ))
                 .collect()
         };
         self.gestures(config, from_parent).hover_card(sections)

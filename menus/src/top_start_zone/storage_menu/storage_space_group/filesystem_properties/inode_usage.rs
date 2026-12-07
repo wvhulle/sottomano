@@ -72,15 +72,13 @@ impl InodeUsageIndicator {
         percent_fill(self.used_percent())
     }
 
-    pub(super) fn hover_card(&self) -> Vec<Section> {
-        vec![Section::new(
-            "Usage",
-            dictionary_table([
-                LabeledValue::new("Used", Quantity::share(percent_fill(self.used_percent()))),
-                LabeledValue::new("Free", Quantity::count(self.inodes.free))
-                    .level(Crossing::Below.severity(&self.free_share(), &FREE_INODES_SHARE_LIMITS)),
-                LabeledValue::new("Total", Quantity::count(self.inodes.total)),
-            ]),
-        )]
+    pub(super) fn hover_card(&self) -> Section {
+        Section::new(dictionary_table([
+            LabeledValue::new("Used", Quantity::share(percent_fill(self.used_percent()))),
+            LabeledValue::new("Free", Quantity::count(self.inodes.free))
+                .level(Crossing::Below.severity(&self.free_share(), &FREE_INODES_SHARE_LIMITS)),
+            LabeledValue::new("Total", Quantity::count(self.inodes.total)),
+        ]))
+        .titled("Usage")
     }
 }

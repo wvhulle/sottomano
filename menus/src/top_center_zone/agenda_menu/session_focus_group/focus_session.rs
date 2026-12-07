@@ -6,9 +6,7 @@ use sottomano_surfaces::{
     background_runtime::clock::Clock,
     glyph_icons::phosphor::{Phosphor, Weight},
     hover_cards::{
-        hover_card_body::{
-            Section, SectionTitle, dictionary_table, hover_card_source_delivery::HoverCard,
-        },
+        hover_card_body::{Section, dictionary_table, hover_card_source_delivery::HoverCard},
         value_cells::{LabeledValue, ValueCell},
     },
     indicator_group_identity::NodeName,
@@ -124,18 +122,16 @@ impl FocusSession<'_> {
 
     fn session_alerts(&self) -> Section {
         let config = self.accounting.config;
-        Section::new(
-            SectionTitle::captioned(
-                "Session alerts".to_owned(),
-                "Alerts follow 'Active since last break'. From the alert, 'Screen off' starts a \
-                 break at once, 'Lock screen' starts one once input stays idle, and 'Snooze' \
-                 silences the alert for the time shown."
-                    .to_owned(),
-            ),
-            dictionary_table([LabeledValue::new(
-                "Snooze lasts",
-                ValueCell::duration(config.warning_snooze),
-            )]),
+        Section::new(dictionary_table([LabeledValue::new(
+            "Snooze lasts",
+            ValueCell::duration(config.warning_snooze),
+        )]))
+        .titled("Session alerts".to_owned())
+        .captioned(
+            "Alerts follow 'Active since last break'. From the alert, 'Screen off' starts a break \
+             at once, 'Lock screen' starts one once input stays idle, and 'Snooze' silences the \
+             alert for the time shown."
+                .to_owned(),
         )
     }
 
@@ -199,15 +195,15 @@ impl FocusSession<'_> {
         if session_rows.is_empty() {
             return Vec::new();
         }
-        vec![Section::new(
-            SectionTitle::captioned(
-                "Current session".to_owned(),
-                "Active means recent keyboard or pointer input. The count starts when the last \
-                 break ended; the break rows show what counts as one."
-                    .to_owned(),
-            ),
-            dictionary_table(session_rows),
-        )]
+        vec![
+            Section::new(dictionary_table(session_rows))
+                .titled("Current session".to_owned())
+                .captioned(
+                    "Active means recent keyboard or pointer input. The count starts when the \
+                     last break ended; the break rows show what counts as one."
+                        .to_owned(),
+                ),
+        ]
     }
 }
 

@@ -16,7 +16,7 @@ use super::{
     filesystem_device_errors::DeviceErrors,
 };
 use crate::{
-    SnapshotFetch, SnapshotSource,
+    DerivedSource, SnapshotFetch, SnapshotSource,
     cpu_memory_compute::{
         hwmon_temperature_sensors::{ChosenSensors, HwmonChip, LimitKind},
         temperature_thresholds::{TemperatureThresholds, ThresholdBasis, celsius},
@@ -234,6 +234,23 @@ impl MissingSensor {
             MissingSensor::DrivetempNotLoaded
         } else {
             MissingSensor::NotExposed
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct DriveIoErrors {
+    pub errors: Vec<DeviceErrors>,
+}
+
+impl DerivedSource for DriveIoErrors {
+    type Base = DriveHealth;
+
+    const NAME: &'static str = "I/O errors";
+
+    fn derive(health: &DriveHealth) -> Self {
+        DriveIoErrors {
+            errors: health.errors.clone(),
         }
     }
 }

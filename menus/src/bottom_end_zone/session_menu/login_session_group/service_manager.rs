@@ -1,3 +1,5 @@
+use std::iter::once;
+
 use corredo::{
     popovers::{MenuRow, MenuRowContent},
     theming::text_color,
@@ -11,9 +13,7 @@ use sottomano_surfaces::{
         simple_icons::SimpleIcon,
     },
     hover_cards::{
-        hover_card_body::{
-            Section, SectionTitle, dictionary_table, hover_card_source_delivery::HoverCard,
-        },
+        hover_card_body::{Section, dictionary_table, hover_card_source_delivery::HoverCard},
         value_cells::{LabeledValue, ValueCell},
     },
     indicator_group_identity::NodeName,
@@ -38,27 +38,22 @@ use crate::group_indicators::{
 
 pub(super) const SERVICE_MANAGER_NAME: &str = "Service manager";
 
-fn service_manager_sections() -> Vec<Section> {
-    vec![Section::new(
-        SectionTitle::captioned(
-            "Per-user service manager",
-            "Starts and supervises your services, the compositor included.",
+fn service_manager_sections() -> Section {
+    Section::new(dictionary_table([
+        LabeledValue::new("Service manager", "systemd --user"),
+        LabeledValue::new(
+            "Wiki",
+            ValueCell::BrandedLink {
+                label: "systemd/User".to_owned(),
+                url: "https://wiki.archlinux.org/title/Systemd/User".to_owned(),
+                glyph: SimpleIcon::ArchLinux.into(),
+            },
         ),
-        dictionary_table([
-            LabeledValue::new("Service manager", "systemd --user"),
-            LabeledValue::new(
-                "Wiki",
-                ValueCell::BrandedLink {
-                    label: "systemd/User".to_owned(),
-                    url: "https://wiki.archlinux.org/title/Systemd/User".to_owned(),
-                    glyph: SimpleIcon::ArchLinux.into(),
-                },
-            ),
-        ]),
-    )]
+    ]))
+    .captioned("Starts and supervises your services, the compositor included.")
 }
 
-fn user_service_manager_sections(user_service_manager: &UserServiceManager) -> Vec<Section> {
+fn user_service_manager_sections(user_service_manager: &UserServiceManager) -> Section {
     let mut entries = vec![
         LabeledValue::new("systemd version", user_service_manager.version.clone()),
         LabeledValue::new("State", user_service_manager.state.clone()),
@@ -72,13 +67,8 @@ fn user_service_manager_sections(user_service_manager: &UserServiceManager) -> V
             },
         ));
     }
-    vec![Section::new(
-        SectionTitle::captioned(
-            "Status",
-            "One instance per user; it outlives this login and stops at your last logout.",
-        ),
-        dictionary_table(entries),
-    )]
+    Section::new(dictionary_table(entries))
+        .captioned("One instance per user; it outlives this login and stops at your last logout.")
 }
 
 pub struct ServiceManagerRow {
@@ -189,14 +179,10 @@ impl CardedNode for ServiceManagerRow {
     ) -> HoverCard {
         let readings = from_parent;
         let sections: Vec<Section> = {
-            readings
-                .identity
-                .sections_described_by(|_| service_manager_sections())
-                .into_iter()
-                .chain(
-                    self.service_manager
-                        .sections_described_by(user_service_manager_sections),
-                )
+            once(readings.identity.section(|_| service_manager_sections()))
+                .chain(once(
+                    self.service_manager.section(user_service_manager_sections),
+                ))
                 .collect()
         };
         self.gestures(config, from_parent).hover_card(sections)

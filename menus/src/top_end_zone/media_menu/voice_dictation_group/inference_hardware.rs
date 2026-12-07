@@ -12,7 +12,9 @@ use sottomano_surfaces::{
         simple_icons::SimpleIcon,
     },
     hover_cards::{
-        hover_card_body::{Section, dictionary_table, hover_card_source_delivery::HoverCard},
+        hover_card_body::{
+            Section, SectionWidget, dictionary_table, hover_card_source_delivery::HoverCard,
+        },
         value_cells::LabeledValue,
     },
     indicator_group_identity::NodeName,
@@ -67,12 +69,12 @@ fn inference_hardware_rows(engine: &DictationEngine) -> impl Iterator<Item = Lab
     .flatten()
 }
 
-pub fn inference_hardware_hover_card(engine: &DictationEngine) -> Vec<Section> {
+pub fn inference_hardware_hover_card(engine: &DictationEngine) -> Section {
     let device_rows: Vec<LabeledValue> = inference_hardware_rows(engine).collect();
     if device_rows.is_empty() {
-        return Vec::new();
+        return Section::new(SectionWidget::paragraph("no inference devices reported"));
     }
-    vec![Section::new("Devices", dictionary_table(device_rows))]
+    Section::new(dictionary_table(device_rows))
 }
 
 fn inference_device_glyph(engine: &DictationEngine) -> IconGlyph {
@@ -174,14 +176,9 @@ impl CardedNode for InferenceHardware {
         _parent_state: Self::ParentState<'node>,
     ) -> HoverCard {
         let readings = from_parent;
-        let sections = 'sections: {
-            let Some(loaded) = readings.loaded_engine() else {
-                break 'sections Vec::new();
-            };
-            readings
-                .engine
-                .hover_card_with(inference_hardware_hover_card(loaded))
-        };
+        let sections = [readings.engine.section(|engine| {
+            VoiceReadings::loaded_engine_body(engine, inference_hardware_hover_card)
+        })];
         self.gestures(config, from_parent).hover_card(sections)
     }
 }

@@ -131,12 +131,12 @@ impl RadarRainForecast<'_> {
         ])))
     }
 
-    pub(super) fn hover_card(&self, clock: Clock) -> Vec<Section> {
+    pub(super) fn summary_body(&self, clock: Clock) -> Section {
         RainForecast {
             sources: RainSources::Radar(self.rain),
             alerts: self.alerts,
         }
-        .hover_card(clock)
+        .summary_body(clock)
     }
 }
 

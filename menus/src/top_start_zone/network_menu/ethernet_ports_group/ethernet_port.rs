@@ -13,7 +13,7 @@ use sottomano_surfaces::{
         icon_glyph::IconGlyph,
         phosphor::{Phosphor, Weight},
     },
-    hover_cards::hover_card_body::{Section, hover_card_source_delivery::HoverCard},
+    hover_cards::hover_card_body::{Section, SectionWidget, hover_card_source_delivery::HoverCard},
     indicator_group_identity::{IndicatorGroupFamily, IndicatorGroupIdentity, NodeName},
     shell_theme::menu_row_metrics::menu_metrics,
 };
@@ -57,17 +57,16 @@ pub struct EthernetPortReadings {
 }
 
 impl EthernetPortReadings {
-    pub fn port_detail_sections(
-        &self,
-        describe_port: impl Fn(&Port) -> Vec<Section>,
-    ) -> Vec<Section> {
-        self.details.sections_described_by(|details| {
+    pub fn port_detail_sections(&self, describe_port: impl Fn(&Port) -> Section) -> Section {
+        self.details.section(|details| {
             details
                 .ports
                 .iter()
                 .find(|port| port.name == self.port.name)
-                .map(&describe_port)
-                .unwrap_or_default()
+                .map_or_else(
+                    || Section::new(SectionWidget::paragraph("the port is no longer listed")),
+                    &describe_port,
+                )
         })
     }
 }

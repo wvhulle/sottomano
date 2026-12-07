@@ -166,7 +166,7 @@ impl RainForecast<'_> {
         )
     }
 
-    fn summary_section(&self, clock: Clock) -> Section {
+    pub fn summary_body(&self, clock: Clock) -> Section {
         let time_of_day = |at: DateTime<Local>| ValueCell::Time {
             at: at.to_utc(),
             format: LocalizedTimeFormat::HourAndMinute,
@@ -210,14 +210,14 @@ impl RainForecast<'_> {
                 None => Vec::new(),
             },
         };
-        let title = match self.sources {
+        let window = match self.sources {
             RainSources::Model(_) => "Next 3 hours",
             RainSources::RadarAndModel { .. } | RainSources::Radar(_) => "Next 2 hours",
         };
-        Section::new(
-            title,
-            dictionary_table(entries.into_iter().chain(self.sources.source_rows(clock))),
-        )
+        Section::new(dictionary_table(
+            entries.into_iter().chain(self.sources.source_rows(clock)),
+        ))
+        .captioned(window)
     }
 }
 
@@ -304,15 +304,12 @@ impl RainForecast<'_> {
     }
 
     #[must_use]
-    pub fn hover_card(&self, clock: Clock) -> Vec<Section> {
+    pub fn timeline_section(&self, clock: Clock) -> Option<Section> {
         let timeline = self.timeline(clock);
-        let timeline_section = timeline
+        timeline
             .iter()
             .any(|row| row.sample.sky_wetness() == SkyWetness::Precipitating)
-            .then(|| rain_timeline_section(&timeline));
-        iter::once(self.summary_section(clock))
-            .chain(timeline_section)
-            .collect()
+            .then(|| rain_timeline_section(&timeline))
     }
 }
 
@@ -328,11 +325,11 @@ impl<'forecast> RainForecast<'forecast> {
 pub(crate) const RAIN_FALLBACK_GLYPH: IconGlyph = IconGlyph::WeatherIcon(WeatherIcon::Raindrop);
 
 #[must_use]
-pub fn rain_hover_card(rain: &Rain, clock: Clock) -> Vec<Section> {
-    RadarRainForecast::with_default_alerts(rain).hover_card(clock)
+pub fn rain_hover_card(rain: &Rain, clock: Clock) -> Section {
+    RadarRainForecast::with_default_alerts(rain).summary_body(clock)
 }
 
 #[must_use]
-pub fn precipitation_model_hover_card(model: &PrecipitationModel, clock: Clock) -> Vec<Section> {
-    RainForecast::modelled_with_default_alerts(model).hover_card(clock)
+pub fn precipitation_model_hover_card(model: &PrecipitationModel, clock: Clock) -> Section {
+    RainForecast::modelled_with_default_alerts(model).summary_body(clock)
 }

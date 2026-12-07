@@ -1,6 +1,6 @@
 use sottomano_surfaces::hover_cards::{
     hover_card_body::{
-        Section, SectionTitle,
+        Section,
         hover_card_figure_payloads::{
             ChipletCells, PhysicalCoreCells, ThreadCell, core_grid_widget,
         },
@@ -28,15 +28,13 @@ impl<Sample: PerCoreSample> CoreGridSection<'_, Sample> {
             .collect()
     }
 
-    pub fn section(
+    pub fn body(
         &self,
-        section_title: impl Into<SectionTitle>,
         chiplet_title: impl Fn(&CoreGroup) -> String,
         facts: impl Fn(&CoreGroup, &[&Sample]) -> Vec<LabeledValue>,
     ) -> Section {
-        Section::new(
-            section_title,
-            core_grid_widget(self.topology.core_groups.iter().filter_map(|group| {
+        Section::new(core_grid_widget(
+            self.topology.core_groups.iter().filter_map(|group| {
                 let members = self.members(group);
                 let cores: Vec<PhysicalCoreCells> = group
                     .physical_cores
@@ -63,8 +61,8 @@ impl<Sample: PerCoreSample> CoreGridSection<'_, Sample> {
                         .collect(),
                     cores,
                 })
-            })),
-        )
+            }),
+        ))
     }
 }
 

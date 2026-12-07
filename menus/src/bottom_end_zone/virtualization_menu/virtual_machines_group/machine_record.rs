@@ -178,20 +178,20 @@ impl MachineRecord {
 
     pub(super) fn sections(&self, clock: Clock) -> Vec<Section> {
         match self {
-            MachineRecord::Running(machine) => vec![Section::new(
-                "Machine",
-                dictionary_table(configuration_entries(machine, clock)),
-            )],
-            MachineRecord::Inactive(_) => vec![Section::new(
-                "Machine",
-                dictionary_table([
+            MachineRecord::Running(machine) => vec![
+                Section::new(dictionary_table(configuration_entries(machine, clock)))
+                    .titled("Machine"),
+            ],
+            MachineRecord::Inactive(_) => vec![
+                Section::new(dictionary_table([
                     LabeledValue::new(
                         "Origin",
                         origin_text(&VirtualMachineOrigin::LibvirtDomain).into_owned(),
                     ),
                     LabeledValue::new("State", "shut off"),
-                ]),
-            )],
+                ]))
+                .titled("Machine"),
+            ],
         }
     }
 }

@@ -6,7 +6,7 @@ use sottomano_surfaces::{
         icon_glyph::IconGlyph,
         phosphor::{Phosphor, Weight},
     },
-    hover_cards::hover_card_body::hover_card_source_delivery::HoverCard,
+    hover_cards::hover_card_body::{SectionWidget, hover_card_source_delivery::HoverCard},
     indicator_group_identity::NodeName,
     notification_toasts::ongoing_toast::OngoingToastActionButton,
     shell_theme::{
@@ -26,7 +26,7 @@ use crate::{
         },
     },
     top_start_zone::hardware_menu::power_group::{
-        PowerReadings, PowerRowFromParent,
+        PowerReadings, PowerRowFromParent, battery_time::Section,
         power_profile::power_profile_control::PowerProfileControl,
     },
 };
@@ -175,12 +175,12 @@ impl CardedNode for BatteryTimeLeft {
     ) -> HoverCard {
         let readings = from_parent.readings;
         let profile = from_parent.profile;
-        let sections = {
-            match battery_time(readings, profile) {
-                Some(time) => readings.battery.hover_card_with(time.hover_card()),
-                None => Vec::new(),
-            }
-        };
+        let sections = [readings
+            .battery
+            .section(|_| match battery_time(readings, profile) {
+                Some(time) => time.hover_card(),
+                None => Section::new(SectionWidget::paragraph("no battery time estimate yet")),
+            })];
         self.gestures(config, from_parent).hover_card(sections)
     }
 }

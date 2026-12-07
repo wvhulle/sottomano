@@ -10,7 +10,7 @@ use serde::{Deserialize, Deserializer};
 use serde_json::Value;
 
 use crate::{
-    SnapshotFetch, SnapshotSource, SourcePresence,
+    DerivedSource, SnapshotFetch, SnapshotSource, SourcePresence,
     backing_service_availability::AvailabilityStreams,
     delivery_cadence_drivers::{DeliveryCadence, PeriodicPolling},
     system_protocol_clients::shell_command_output,
@@ -412,6 +412,47 @@ impl From<Error> for SourcePresence {
                 SourcePresence::Absent
             }
             _ => SourcePresence::Present,
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct OnlinePeers {
+    pub peers: Vec<Peer>,
+}
+
+impl DerivedSource for OnlinePeers {
+    type Base = Tailscale;
+
+    const NAME: &'static str = "Online peers";
+
+    fn derive(tailscale: &Tailscale) -> Self {
+        OnlinePeers {
+            peers: match tailscale {
+                Tailscale::Running(tailnet) => tailnet.online.clone(),
+                Tailscale::Stopped | Tailscale::Starting => Vec::new(),
+            },
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub enum OwnCapabilities {
+    Running(NodeCapabilities),
+    NotRunning,
+}
+
+impl DerivedSource for OwnCapabilities {
+    type Base = Tailscale;
+
+    const NAME: &'static str = "Capabilities";
+
+    fn derive(tailscale: &Tailscale) -> Self {
+        match tailscale {
+            Tailscale::Running(tailnet) => {
+                OwnCapabilities::Running(tailnet.own_capabilities.clone())
+            }
+            Tailscale::Stopped | Tailscale::Starting => OwnCapabilities::NotRunning,
         }
     }
 }

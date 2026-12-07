@@ -10,21 +10,25 @@ use sottomano_surfaces::{
         phosphor::{Phosphor, Weight},
     },
     hover_cards::{
-        hover_card_body::{Section, dictionary_table, hover_card_source_delivery::HoverCard},
+        hover_card_body::{
+            Section, SectionWidget, dictionary_table, hover_card_source_delivery::HoverCard,
+        },
         value_cells::LabeledValue,
     },
     indicator_group_identity::NodeName,
     localized_text::localized_quantities::Quantity,
     shell_theme::{menu_row_metrics::menu_metrics, themed_text::panel_text},
 };
-use sottomano_system_readings::cpu_memory_compute::pci_gpu_samples::{GpuPowerDraw, GpuPowerLimit};
+use sottomano_system_readings::cpu_memory_compute::pci_gpu_samples::{
+    GpuPowerDraw, GpuPowerLimit, GpuPowerReading,
+};
 use sottomano_toml_config::Config;
 use uom::{
     fmt::DisplayStyle::Abbreviation,
     si::{f64::Power, power::watt},
 };
 
-use super::gpu_device_access::{GpuDevice, GpuDeviceAccess};
+use super::gpu_device_access::GpuDevice;
 use crate::group_indicators::node_tree::{
     CardedNode, DrawPlacement, GroupState, IndicatorState, NodeAction, NodeStateMessage, PanelItem,
     PanelNode,
@@ -34,27 +38,24 @@ fn watt_text(power: Power) -> String {
     format!("{:.0}", power.into_format_args(watt, Abbreviation))
 }
 
-pub fn gpu_power_hover_card(power: &GpuPowerDraw) -> Vec<Section> {
-    vec![Section::new(
-        "Usage",
-        dictionary_table(
-            [
-                Some(LabeledValue::new(
-                    "Draw",
-                    Quantity::power(power.draw).decimals(0),
+pub fn gpu_power_hover_card(power: &GpuPowerDraw) -> Section {
+    Section::new(dictionary_table(
+        [
+            Some(LabeledValue::new(
+                "Draw",
+                Quantity::power(power.draw).decimals(0),
+            )),
+            match power.limit {
+                GpuPowerLimit::Enforced(limit) => Some(LabeledValue::new(
+                    "Limit",
+                    Quantity::power(limit).decimals(0),
                 )),
-                match power.limit {
-                    GpuPowerLimit::Enforced(limit) => Some(LabeledValue::new(
-                        "Limit",
-                        Quantity::power(limit).decimals(0),
-                    )),
-                    GpuPowerLimit::NotExposed => None,
-                },
-            ]
-            .into_iter()
-            .flatten(),
-        ),
-    )]
+                GpuPowerLimit::NotExposed => None,
+            },
+        ]
+        .into_iter()
+        .flatten(),
+    ))
 }
 
 pub struct GpuPower {
@@ -135,15 +136,17 @@ impl CardedNode for GpuPower {
         _parent_state: Self::ParentState<'node>,
     ) -> HoverCard {
         let device = from_parent;
-        let sections = 'sections: {
-            let GpuDeviceAccess::Readable { snapshot, .. } = &device.access else {
-                break 'sections Vec::new();
-            };
-            match device.power_label() {
-                Some(power_label) => snapshot.hover_card_with(gpu_power_hover_card(&power_label)),
-                None => Vec::new(),
-            }
-        };
+        let sections = [
+            device.snapshot_section(|gpu_snapshot| match gpu_snapshot.power_draw {
+                GpuPowerReading::Drawing(draw) => gpu_power_hover_card(&GpuPowerDraw {
+                    draw,
+                    limit: device.model.power_limit,
+                }),
+                GpuPowerReading::NotExposed => {
+                    Section::new(SectionWidget::paragraph("the driver reports no power draw"))
+                }
+            }),
+        ];
         self.gestures(config, from_parent).hover_card(sections)
     }
 }

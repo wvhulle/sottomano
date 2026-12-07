@@ -9,19 +9,28 @@ use sottomano_surfaces::{
         icon_glyph::IconGlyph,
         phosphor::{Phosphor, Weight},
     },
-    hover_cards::hover_card_body::hover_card_source_delivery::HoverCard,
+    hover_cards::{
+        hover_card_body::{Section, dictionary_table, hover_card_source_delivery::HoverCard},
+        value_cells::LabeledValue,
+    },
     indicator_group_identity::NodeName,
     shell_theme::{engaged_looks::status_glyph, menu_row_metrics::menu_metrics},
 };
-use sottomano_system_readings::{SnapshotSource, media_playback_audio::pipewire_audio::AudioState};
+use sottomano_system_readings::{
+    SnapshotSource,
+    media_playback_audio::pipewire_audio::{AudioState, DeviceDescription},
+};
 use sottomano_toml_config::Config;
 
-use crate::group_indicators::{
-    node_tree::{
-        CardedNode, DrawPlacement, GroupState, IndicatorState, NodeAction, NodeStateMessage,
-        NodeValue, PanelItem, PanelNode,
+use crate::{
+    group_indicators::{
+        node_tree::{
+            CardedNode, DrawPlacement, GroupState, IndicatorState, NodeAction, NodeStateMessage,
+            NodeValue, PanelItem, PanelNode,
+        },
+        subscribed_snapshot::SubscribedSnapshot,
     },
-    subscribed_snapshot::SubscribedSnapshot,
+    top_end_zone::media_menu::audio_group::DefaultChannel,
 };
 
 const AUDIO_STATE_GLYPH: Phosphor = Phosphor::Waveform(Weight::Regular);
@@ -104,7 +113,19 @@ impl CardedNode for AudioConnection {
         _parent_state: Self::ParentState<'node>,
     ) -> HoverCard {
         let audio = from_parent;
-        let sections = { audio.sections_described_by(|_| Vec::new()) };
-        self.gestures(config, from_parent).hover_card(sections)
+        let device_text = |channel: &DefaultChannel| match channel {
+            DefaultChannel::Resolved(levels) => match &levels.device {
+                DeviceDescription::Described(device) => device.clone(),
+                DeviceDescription::Undescribed => "unnamed device".to_owned(),
+            },
+            DefaultChannel::Unresolved => "none".to_owned(),
+        };
+        self.gestures(config, from_parent)
+            .hover_card([audio.section(|audio_state| {
+                Section::new(dictionary_table([
+                    LabeledValue::new("Output", device_text(&audio_state.sink)),
+                    LabeledValue::new("Input", device_text(&audio_state.source)),
+                ]))
+            })])
     }
 }

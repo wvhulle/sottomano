@@ -54,19 +54,16 @@ fn transfer_fill(transfer: &DiskTransfer) -> Ratio {
     Ratio::new::<ratio>((position / scale_width).clamp(0.0, 1.0))
 }
 
-fn disk_transfer_hover_card(transfer: &DiskTransfer) -> Vec<Section> {
+fn disk_transfer_hover_card(transfer: &DiskTransfer) -> Section {
     let rate_label = match transfer.direction {
         DiskTransferDirection::Read => "Read",
         DiskTransferDirection::Write => "Write",
     };
-    vec![Section::new(
-        "Throughput",
-        dictionary_table([
-            LabeledValue::new("Disk", transfer.disk.clone()),
-            LabeledValue::new(rate_label, Quantity::transfer_rate(transfer.rate)),
-            LabeledValue::new("Disk busy", Quantity::share(transfer.disk_busy)),
-        ]),
-    )]
+    Section::new(dictionary_table([
+        LabeledValue::new("Disk", transfer.disk.clone()),
+        LabeledValue::new(rate_label, Quantity::transfer_rate(transfer.rate)),
+        LabeledValue::new("Disk busy", Quantity::share(transfer.disk_busy)),
+    ]))
 }
 
 pub fn transfer_row_name(direction: DiskTransferDirection) -> NodeName {
@@ -195,8 +192,8 @@ impl CardedNode for DiskTransferRate {
         let sections = {
             readings
                 .activity
-                .sections_described_by(|activity| disk_transfer_hover_card(self.transfer(activity)))
+                .section(|activity| disk_transfer_hover_card(self.transfer(activity)))
         };
-        self.gestures(config, from_parent).hover_card(sections)
+        self.gestures(config, from_parent).hover_card([sections])
     }
 }

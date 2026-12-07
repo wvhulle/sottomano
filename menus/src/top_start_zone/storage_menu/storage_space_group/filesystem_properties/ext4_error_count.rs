@@ -42,33 +42,30 @@ impl Ext4ErrorCountIndicator {
         }
     }
 
-    pub(super) fn hover_card(&self) -> Vec<Section> {
+    pub(super) fn hover_card(&self) -> Section {
         match self.recorded_errors {
-            RecordedErrors::Clean => {
-                vec![Section::new(
-                    "History",
-                    dictionary_table([LabeledValue::new("Recorded errors", "none")]),
-                )]
-            }
+            RecordedErrors::Clean => Section::new(dictionary_table([LabeledValue::new(
+                "Recorded errors",
+                "none",
+            )]))
+            .titled("History"),
             RecordedErrors::Recorded {
                 count,
                 first_seen,
                 last_seen,
-            } => vec![Section::new(
-                "History",
-                dictionary_table([
-                    LabeledValue::new("Recorded errors", Quantity::count(count))
-                        .level(Severity::Warning),
-                    LabeledValue::new(
-                        "First seen",
-                        first_seen.format(ERROR_MOMENT_FORMAT).to_string(),
-                    ),
-                    LabeledValue::new(
-                        "Last seen",
-                        last_seen.format(ERROR_MOMENT_FORMAT).to_string(),
-                    ),
-                ]),
-            )],
+            } => Section::new(dictionary_table([
+                LabeledValue::new("Recorded errors", Quantity::count(count))
+                    .level(Severity::Warning),
+                LabeledValue::new(
+                    "First seen",
+                    first_seen.format(ERROR_MOMENT_FORMAT).to_string(),
+                ),
+                LabeledValue::new(
+                    "Last seen",
+                    last_seen.format(ERROR_MOMENT_FORMAT).to_string(),
+                ),
+            ]))
+            .titled("History"),
         }
     }
 }

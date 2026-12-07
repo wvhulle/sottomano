@@ -163,11 +163,11 @@ fn displayed_lookups(
 }
 
 impl Lookup {
-    pub(super) fn hover_card(&self) -> Vec<Section> {
-        vec![Section::new(
-            "Photo",
-            dictionary_table([LabeledValue::new("File", self.photo.file_name.clone())]),
-        )]
+    pub(super) fn hover_card(&self) -> Section {
+        Section::new(dictionary_table([LabeledValue::new(
+            "File",
+            self.photo.file_name.clone(),
+        )]))
     }
 }
 
@@ -239,8 +239,8 @@ impl CardedNode for WallpaperLookup {
         _parent_state: Self::ParentState<'node>,
     ) -> HoverCard {
         let lookup = from_parent;
-        let sections = { lookup.sections_described_by(Lookup::hover_card) };
-        self.gestures(config, from_parent).hover_card(sections)
+        let sections = { lookup.section(Lookup::hover_card) };
+        self.gestures(config, from_parent).hover_card([sections])
     }
 }
 

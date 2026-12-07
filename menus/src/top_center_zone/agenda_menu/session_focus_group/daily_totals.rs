@@ -8,8 +8,7 @@ use sottomano_surfaces::{
     glyph_icons::phosphor::{Phosphor, Weight},
     hover_cards::{
         hover_card_body::{
-            Section, SectionTitle, dictionary_table, headed_table,
-            hover_card_source_delivery::HoverCard,
+            Section, dictionary_table, headed_table, hover_card_source_delivery::HoverCard,
         },
         keyed_record_table::{ColumnHeading, TableRecord},
         value_cells::{LabeledValue, ValueCell},
@@ -98,15 +97,13 @@ impl DailyTotalsGauge {
             ],
             BudgetStanding::Unbudgeted => vec![active],
         };
-        Section::new(
-            SectionTitle::captioned(
-                "Screen".to_owned(),
+        Section::new(dictionary_table(entries))
+            .titled("Screen".to_owned())
+            .captioned(
                 "Only active time in the last 24 hours counts, attributed to the focused window's \
                  app and project. A budget turns critical once that time exceeds it."
                     .to_owned(),
-            ),
-            dictionary_table(entries),
-        )
+            )
     }
 }
 
@@ -123,24 +120,24 @@ impl UnitSpendRecord {
             .iter()
             .any(|record| matches!(record.budget, BudgetStanding::Budgeted(_)))
         {
-            Some(Section::new(
-                title,
-                headed_table(
+            Some(
+                Section::new(headed_table(
                     [
                         ColumnHeading::titled("Active (24h)"),
                         ColumnHeading::titled("Daily budget"),
                     ],
                     records.iter().map(|record| record.budgeted_record()),
-                ),
-            ))
+                ))
+                .titled(title),
+            )
         } else {
-            Some(Section::new(
-                title,
-                headed_table(
+            Some(
+                Section::new(headed_table(
                     [ColumnHeading::titled("Active (24h)")],
                     records.iter().map(|record| record.plain_record()),
-                ),
-            ))
+                ))
+                .titled(title),
+            )
         }
     }
 

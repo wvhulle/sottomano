@@ -141,11 +141,11 @@ pub(super) fn rain_timeline<'forecast>(
 
 pub(super) fn rain_timeline_section(rows: &[RainTimelineRow<'_>]) -> Section {
     Section::new(
-        "Timeline",
         headed_grouped_table(
             TIMELINE_HEADINGS,
             rows.chunk_by(|earlier, later| earlier.starting_hour() == later.starting_hour()),
         )
         .marked_as_continuing(),
     )
+    .titled("Timeline")
 }

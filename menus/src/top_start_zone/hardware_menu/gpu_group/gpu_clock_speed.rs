@@ -10,7 +10,9 @@ use sottomano_surfaces::{
         phosphor::{Phosphor, Weight},
     },
     hover_cards::{
-        hover_card_body::{Section, dictionary_table, hover_card_source_delivery::HoverCard},
+        hover_card_body::{
+            Section, SectionWidget, dictionary_table, hover_card_source_delivery::HoverCard,
+        },
         value_cells::LabeledValue,
     },
     indicator_group_identity::NodeName,
@@ -29,7 +31,7 @@ use uom::{
     si::{f64::Frequency, frequency::megahertz},
 };
 
-use super::gpu_device_access::{GpuDevice, GpuDeviceAccess};
+use super::gpu_device_access::GpuDevice;
 use crate::group_indicators::{
     node_tree::{
         CardedNode, DrawPlacement, GroupState, IndicatorState, NodeAction, NodeStateMessage,
@@ -48,57 +50,47 @@ pub struct GpuClockLabel {
 }
 
 impl GpuClockLabel {
-    pub fn hover_card(self) -> Vec<Section> {
-        vec![Section::new(
-            "Now",
-            dictionary_table([LabeledValue::new(
-                "Graphics clock",
-                Quantity::clock_megahertz(self.current),
-            )]),
-        )]
+    pub fn hover_card(self) -> Section {
+        Section::new(dictionary_table([LabeledValue::new(
+            "Graphics clock",
+            Quantity::clock_megahertz(self.current),
+        )]))
+        .titled("Now")
     }
 }
 
-pub fn gpu_clocks_sections(gpu_clocks: &GpuClocks) -> Vec<Section> {
-    let throttle_reasons = (!gpu_clocks.throttle_reasons.is_empty()).then(|| {
-        Section::new(
-            "Throttled by",
-            dictionary_table(
-                gpu_clocks
-                    .throttle_reasons
-                    .iter()
-                    .map(|reason| LabeledValue::new(throttle_reason_text(*reason), "active")),
-            ),
-        )
-    });
-    let mut performance_rows = Vec::new();
-    if let GpuClockSpeed::Reported(ceiling) = gpu_clocks.graphics_clock_ceiling {
-        performance_rows.push(LabeledValue::new(
-            "Ceiling",
-            Quantity::clock_megahertz(ceiling),
-        ));
-    }
-    if let GpuClockSpeed::Reported(memory) = gpu_clocks.memory_clock {
-        performance_rows.push(LabeledValue::new(
-            "Memory clock",
-            Quantity::clock_megahertz(memory),
-        ));
-    }
-    if let GpuPerformanceState::PowerState(state) = gpu_clocks.performance_state {
-        performance_rows.push(LabeledValue::new("Performance state", format!("P{state}")));
-    }
-    if let GpuFanDuty::Spinning(speed) = gpu_clocks.fan {
-        performance_rows.push(LabeledValue::new("Fan", Quantity::share(speed)));
-    }
-    let mut sections = Vec::new();
-    if !performance_rows.is_empty() {
-        sections.push(Section::new(
-            "Performance",
-            dictionary_table(performance_rows),
-        ));
-    }
-    sections.extend(throttle_reasons);
-    sections
+pub fn gpu_clocks_sections(gpu_clocks: &GpuClocks) -> Section {
+    let reported = |key, speed: GpuClockSpeed| match speed {
+        GpuClockSpeed::Reported(frequency) => {
+            Some(LabeledValue::new(key, Quantity::clock_megahertz(frequency)))
+        }
+        GpuClockSpeed::NotExposed => None,
+    };
+    let performance_state = match gpu_clocks.performance_state {
+        GpuPerformanceState::PowerState(state) => {
+            Some(LabeledValue::new("Performance state", format!("P{state}")))
+        }
+        GpuPerformanceState::NotExposed => None,
+    };
+    let fan = match gpu_clocks.fan {
+        GpuFanDuty::Spinning(speed) => Some(LabeledValue::new("Fan", Quantity::share(speed))),
+        GpuFanDuty::NotExposed => None,
+    };
+    let throttled_by = gpu_clocks
+        .throttle_reasons
+        .iter()
+        .map(|reason| LabeledValue::new("Throttled by", throttle_reason_text(*reason)));
+    Section::new(dictionary_table(
+        [
+            reported("Ceiling", gpu_clocks.graphics_clock_ceiling),
+            reported("Memory clock", gpu_clocks.memory_clock),
+            performance_state,
+            fan,
+        ]
+        .into_iter()
+        .flatten()
+        .chain(throttled_by),
+    ))
 }
 
 fn throttle_reason_text(reason: GpuThrottleReason) -> &'static str {
@@ -211,19 +203,15 @@ impl CardedNode for GpuCoreClock {
         _parent_state: Self::ParentState<'node>,
     ) -> HoverCard {
         let device = from_parent;
-        let sections = 'sections: {
-            let GpuDeviceAccess::Readable { snapshot, .. } = &device.access else {
-                break 'sections Vec::new();
-            };
-            let clock_sections = match device.clock_label() {
-                Some(clock_label) => snapshot.hover_card_with(clock_label.hover_card()),
-                None => Vec::new(),
-            };
-            clock_sections
-                .into_iter()
-                .chain(self.clocks.sections_described_by(gpu_clocks_sections))
-                .collect()
-        };
+        let sections = [
+            device.snapshot_section(|gpu_snapshot| match gpu_snapshot.graphics_clock {
+                GpuClockSpeed::Reported(current) => GpuClockLabel { current }.hover_card(),
+                GpuClockSpeed::NotExposed => Section::new(SectionWidget::paragraph(
+                    "the driver reports no graphics clock",
+                )),
+            }),
+            self.clocks.section(gpu_clocks_sections),
+        ];
         self.gestures(config, from_parent).hover_card(sections)
     }
 }

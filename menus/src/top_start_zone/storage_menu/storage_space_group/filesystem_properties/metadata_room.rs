@@ -135,56 +135,43 @@ impl MetadataRoomIndicator<'_> {
         Quantity::size(self.room()).localized_text(locale)
     }
 
-    pub(super) fn hover_card(&self) -> Vec<Section> {
+    pub(super) fn hover_card(&self) -> Section {
         let pressure = self.pressure();
         match self {
             MetadataRoomIndicator::Btrfs(space) => {
                 let reclaim_hint = (pressure > MetadataPressure::Comfortable)
                     .then(|| LabeledValue::new("Reclaim with", BTRFS_RECLAIM_COMMAND));
-                vec![Section::new(
-                    "Space",
-                    dictionary_table(
-                        [
-                            LabeledValue::new(
-                                "Unallocated space",
-                                Quantity::size(space.unallocated),
-                            )
+                Section::new(dictionary_table(
+                    [
+                        LabeledValue::new("Unallocated space", Quantity::size(space.unallocated))
                             .level(pressure.severity()),
-                            LabeledValue::new(
-                                "Metadata in use",
-                                Quantity::size(space.metadata.used),
-                            ),
-                            LabeledValue::new(
-                                "Metadata reserved",
-                                Quantity::size(space.metadata.allocated),
-                            ),
-                            LabeledValue::new(
-                                "Global reserve",
-                                Quantity::size(space.global_reserve),
-                            ),
-                        ]
-                        .into_iter()
-                        .chain(reclaim_hint),
-                    ),
-                )]
-            }
-            MetadataRoomIndicator::Bcachefs(space) => vec![Section::new(
-                "Space",
-                dictionary_table([
-                    LabeledValue::new(
-                        format!("Room for metadata at {}×", space.metadata_replicas),
-                        Quantity::size(space.metadata_headroom()),
-                    )
-                    .level(pressure.severity()),
-                    LabeledValue::new(
-                        "Replicas",
-                        format!(
-                            "data {}, metadata {}",
-                            space.data_replicas, space.metadata_replicas
+                        LabeledValue::new("Metadata in use", Quantity::size(space.metadata.used)),
+                        LabeledValue::new(
+                            "Metadata reserved",
+                            Quantity::size(space.metadata.allocated),
                         ),
+                        LabeledValue::new("Global reserve", Quantity::size(space.global_reserve)),
+                    ]
+                    .into_iter()
+                    .chain(reclaim_hint),
+                ))
+                .titled("Space")
+            }
+            MetadataRoomIndicator::Bcachefs(space) => Section::new(dictionary_table([
+                LabeledValue::new(
+                    format!("Room for metadata at {}×", space.metadata_replicas),
+                    Quantity::size(space.metadata_headroom()),
+                )
+                .level(pressure.severity()),
+                LabeledValue::new(
+                    "Replicas",
+                    format!(
+                        "data {}, metadata {}",
+                        space.data_replicas, space.metadata_replicas
                     ),
-                ]),
-            )],
+                ),
+            ]))
+            .titled("Space"),
         }
     }
 }

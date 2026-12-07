@@ -1,4 +1,4 @@
-use std::{collections::HashMap, rc::Rc};
+use std::{collections::HashMap, iter::once, rc::Rc};
 
 use corredo::{
     popovers::{MenuRow, MenuRowContent},
@@ -11,7 +11,9 @@ use sottomano_surfaces::{
     glyph_icons::phosphor::{Phosphor, Weight},
     hover_cards::{
         hardware_identity_sections::HardwareIdentity,
-        hover_card_body::{Section, dictionary_table, hover_card_source_delivery::HoverCard},
+        hover_card_body::{
+            Section, SectionWidget, dictionary_table, hover_card_source_delivery::HoverCard,
+        },
         value_cells::{LabeledValue, ValueCell},
     },
     indicator_group_identity::NodeName,
@@ -45,7 +47,7 @@ fn hover_card(
     backlight: &Backlight,
     brightness: ValueCell,
     output: Option<&ConnectedOutput>,
-) -> Vec<Section> {
+) -> Section {
     let kind = match backlight.kind {
         BacklightKind::Internal => "Internal",
         BacklightKind::External => "External (DDC)",
@@ -56,17 +58,9 @@ fn hover_card(
         LabeledValue::new("Brightness", brightness),
     ];
     let output_entries = output.into_iter().flat_map(ConnectedOutput::entries);
-    let mut sections = vec![Section::new(
-        "Display",
-        dictionary_table(display_entries.into_iter().chain(output_entries)),
-    )];
-    sections.extend(HardwareIdentity {
-        identity_rows: output
-            .iter()
-            .flat_map(|output| output.hardware_entries())
-            .collect(),
-    });
-    sections
+    Section::new(dictionary_table(
+        display_entries.into_iter().chain(output_entries),
+    ))
 }
 
 pub struct BacklightSlider {
@@ -98,19 +92,41 @@ impl BacklightSlider {
         &self,
         backlights: &SubscribedSnapshot<Vec<Backlight>>,
         outputs: &HashMap<String, OutputInfo>,
-    ) -> Vec<Section> {
-        let Some(backlight) = backlights.get().and_then(|known_backlights| {
+    ) -> Section {
+        backlights.section(|known_backlights| {
+            match known_backlights
+                .iter()
+                .find(|known_backlight| known_backlight.serial == self.serial)
+            {
+                Some(backlight) => hover_card(
+                    backlight,
+                    self.slider.readout_cell(),
+                    ConnectedOutput::driving(backlight, outputs).as_ref(),
+                ),
+                None => Section::new(SectionWidget::paragraph(
+                    "this backlight is no longer reported",
+                )),
+            }
+        })
+    }
+
+    fn output_identity(
+        &self,
+        backlights: &SubscribedSnapshot<Vec<Backlight>>,
+        outputs: &HashMap<String, OutputInfo>,
+    ) -> HardwareIdentity {
+        let output = backlights.get().and_then(|known_backlights| {
             known_backlights
                 .iter()
                 .find(|known_backlight| known_backlight.serial == self.serial)
-        }) else {
-            return Vec::new();
-        };
-        backlights.hover_card_with(hover_card(
-            backlight,
-            self.slider.readout_cell(),
-            ConnectedOutput::driving(backlight, outputs).as_ref(),
-        ))
+                .and_then(|backlight| ConnectedOutput::driving(backlight, outputs))
+        });
+        HardwareIdentity {
+            identity_rows: output
+                .iter()
+                .flat_map(|output| output.hardware_entries())
+                .collect(),
+        }
     }
 
     pub fn level_announced(
@@ -246,7 +262,9 @@ impl CardedNode for BacklightSlider {
         from_parent: Self::FromParent<'node>,
         _parent_state: Self::ParentState<'node>,
     ) -> HoverCard {
-        self.gestures(config, from_parent)
-            .hover_card(self.sections(from_parent.backlights, from_parent.outputs))
+        self.gestures(config, from_parent).hover_card(
+            once(self.sections(from_parent.backlights, from_parent.outputs))
+                .chain(self.output_identity(from_parent.backlights, from_parent.outputs)),
+        )
     }
 }

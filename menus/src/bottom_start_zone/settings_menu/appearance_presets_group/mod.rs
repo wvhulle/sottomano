@@ -155,10 +155,10 @@ impl CardedNode for AppearancePresetRow {
         _parent_state: Self::ParentState<'node>,
     ) -> HoverCard {
         let sections = {
-            vec![Section::new(
-                "Description",
-                SectionWidget::paragraph(self.preset.description()),
-            )]
+            vec![
+                Section::new(SectionWidget::paragraph(self.preset.description()))
+                    .titled("Description"),
+            ]
         };
         self.gestures(config, from_parent).hover_card(sections)
     }

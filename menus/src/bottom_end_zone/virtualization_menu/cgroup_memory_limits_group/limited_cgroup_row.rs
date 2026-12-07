@@ -238,12 +238,8 @@ impl CardedNode for LimitedCgroupRow {
         from_parent: Self::FromParent<'node>,
         _parent_state: Self::ParentState<'node>,
     ) -> HoverCard {
-        let sections = {
-            vec![Section::new(
-                "Memory",
-                dictionary_table(self.detail_entries()),
-            )]
-        };
+        let sections =
+            { vec![Section::new(dictionary_table(self.detail_entries())).titled("Memory")] };
         self.gestures(config, from_parent).hover_card(sections)
     }
 }

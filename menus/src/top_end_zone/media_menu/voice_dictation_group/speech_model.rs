@@ -1,3 +1,5 @@
+use std::iter::once;
+
 use corredo::{
     popovers::{MenuRow, MenuRowContent},
     theming::text_color,
@@ -57,25 +59,17 @@ const HUGGING_FACE_SITE: &str = "https://huggingface.co";
 
 pub(super) const NOTULIST_ENGINE_GLYPH: Phosphor = Phosphor::Brain(Weight::Regular);
 
-pub fn notulist_engine_hover_card(speech: &NotulistEngine) -> Vec<Section> {
+pub fn notulist_engine_hover_card(speech: &NotulistEngine) -> Section {
     match &speech.engine {
         EngineState::LoadingSpeechModel => {
-            vec![Section::new(
-                "Status",
-                dictionary_table([LabeledValue::new("Model", "loading")]),
-            )]
+            Section::new(dictionary_table([LabeledValue::new("Model", "loading")]))
         }
-        EngineState::SpeechModelReady(engine) => {
-            vec![Section::new("Model", dictionary_table(model_rows(engine)))]
-        }
-        EngineState::SpeechModelUnavailable(load_error) => vec![Section::new(
-            "Error",
-            dictionary_table(
-                [LabeledValue::new("Problem", "No model")]
-                    .into_iter()
-                    .chain(model_load_error_rows(load_error)),
-            ),
-        )],
+        EngineState::SpeechModelReady(engine) => Section::new(dictionary_table(model_rows(engine))),
+        EngineState::SpeechModelUnavailable(load_error) => Section::new(dictionary_table(
+            [LabeledValue::new("Problem", "No model")]
+                .into_iter()
+                .chain(model_load_error_rows(load_error)),
+        )),
     }
 }
 
@@ -277,15 +271,12 @@ impl CardedNode for SpeechModel {
     ) -> HoverCard {
         let readings = from_parent;
         let sections: Vec<Section> = {
-            readings
-                .engine
-                .sections_described_by(notulist_engine_hover_card)
-                .into_iter()
-                .chain(
+            once(readings.engine.section(notulist_engine_hover_card))
+                .chain(once(
                     readings
                         .model_card
-                        .sections_described_by(hugging_face_model_card_sections),
-                )
+                        .section(hugging_face_model_card_sections),
+                ))
                 .collect()
         };
         self.gestures(config, from_parent).hover_card(sections)

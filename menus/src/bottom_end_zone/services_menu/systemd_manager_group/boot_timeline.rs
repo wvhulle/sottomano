@@ -3,7 +3,7 @@ use std::{iter::once, time::Duration};
 use iced::alignment::Horizontal;
 use sottomano_surfaces::{
     hover_cards::{
-        hover_card_body::{Section, SectionTitle, dictionary_table, headed_table},
+        hover_card_body::{Section, SectionWidget, dictionary_table, headed_table},
         keyed_record_table::{ColumnHeading, RecordCells, TableRecord},
         value_cells::{LabeledValue, ValueCell},
     },
@@ -11,8 +11,8 @@ use sottomano_surfaces::{
     shell_theme::status_look::StatusLook,
 };
 use sottomano_system_readings::systemd_units_journal::boot_timeline::{
-    BootTimeline, DurationComparison, PreviousBootComparison, RankedActivations,
-    UserStartupProgress,
+    BootTimeline, DurationComparison, LoginStartup, PreviousBootComparison, RankedActivations,
+    SlowSystemUnits, SlowUserUnits, UserStartupProgress,
 };
 use sottomano_toml_config::severity::Severity;
 
@@ -48,7 +48,7 @@ fn login_record(stage: &str, took: Duration, meaning: &str) -> TableRecord<2> {
     )
 }
 
-pub(super) fn boot_timeline_hover_card(timeline: &BootTimeline) -> Vec<Section> {
+pub(super) fn boot_timeline_hover_card(timeline: &BootTimeline) -> Section {
     let comparison = match &timeline.startup_comparison {
         PreviousBootComparison::Compared(comparison) => Some(comparison),
         PreviousBootComparison::NoPreviousBoot => None,
@@ -67,21 +67,6 @@ pub(super) fn boot_timeline_hover_card(timeline: &BootTimeline) -> Vec<Section> 
         comparison.map(|comparison| &comparison.os_startup),
         "kernel, initrd and userspace together, shown on the bar",
     );
-    let mut login_records: Vec<TableRecord<2>> = Vec::new();
-    if let UserStartupProgress::Finished(user) = &timeline.user_startup {
-        if let Some(gap) = user.started_at.checked_sub(timeline.system_startup.finish) {
-            login_records.push(login_record(
-                "login",
-                gap,
-                "waiting for the first user session manager",
-            ));
-        }
-        login_records.push(login_record(
-            "user session",
-            user.duration,
-            "user systemd starting units until the default target",
-        ));
-    }
     let caption = match comparison {
         Some(_) => {
             "Difference is this boot against the previous one in the journal. Firmware and loader \
@@ -90,8 +75,7 @@ pub(super) fn boot_timeline_hover_card(timeline: &BootTimeline) -> Vec<Section> 
         }
         None => "No previous boot in the journal to compare with.",
     };
-    let stages_section = Section::new(
-        SectionTitle::captioned("Boot stages", caption),
+    Section::new(
         headed_table(
             [
                 ColumnHeading::titled("Took"),
@@ -102,20 +86,61 @@ pub(super) fn boot_timeline_hover_card(timeline: &BootTimeline) -> Vec<Section> 
             stage_records,
         )
         .with_total_record(RecordCells::from(os_startup_total)),
-    );
-    let login_section = (!login_records.is_empty()).then(|| {
-        Section::new(
-            "After boot",
-            headed_table(
-                [
-                    ColumnHeading::titled("Took"),
-                    ColumnHeading::titled("Meaning").align_x(Horizontal::Left),
-                ],
-                login_records,
-            ),
-        )
-    });
-    once(stages_section).chain(login_section).collect()
+    )
+    .captioned(caption)
+}
+
+pub(super) fn login_startup_body(login_startup: &LoginStartup) -> Section {
+    let UserStartupProgress::Finished(user) = &login_startup.user_startup else {
+        return Section::new(SectionWidget::paragraph("no user session has started yet"));
+    };
+    let login_wait = user
+        .started_at
+        .checked_sub(login_startup.system_finish)
+        .map(|gap| login_record("login", gap, "waiting for the first user session manager"));
+    Section::new(headed_table(
+        [
+            ColumnHeading::titled("Took"),
+            ColumnHeading::titled("Meaning").align_x(Horizontal::Left),
+        ],
+        login_wait.into_iter().chain(once(login_record(
+            "user session",
+            user.duration,
+            "user systemd starting units until the default target",
+        ))),
+    ))
+}
+
+fn slow_units_body(ranked: &RankedActivations) -> Section {
+    if ranked.slowest_first.is_empty() {
+        return Section::new(SectionWidget::paragraph("no units took 0.1 s or longer"));
+    }
+    Section::new(dictionary_table(ranked.slowest_first.iter().map(
+        |activation| {
+            LabeledValue::new(
+                activation.name.clone(),
+                ValueCell::duration(activation.duration),
+            )
+            .level(activation.severity)
+        },
+    )))
+    .captioned(
+        "Time from starting to active, for units up before startup finished. Devices and units \
+         under 0.1 s are left out; amber ones crossed slow_boot_unit_secs.",
+    )
+}
+
+pub(super) fn slow_system_units_body(slow_system_units: &SlowSystemUnits) -> Section {
+    slow_units_body(&slow_system_units.slowest_units)
+}
+
+pub(super) fn slow_user_units_body(slow_user_units: &SlowUserUnits) -> Section {
+    match &slow_user_units.user_startup {
+        UserStartupProgress::Finished(user) => slow_units_body(&user.slowest_units),
+        UserStartupProgress::AwaitingLogin => {
+            Section::new(SectionWidget::paragraph("no user session has started yet"))
+        }
+    }
 }
 
 pub struct StartupUnitsTimeline<'view> {
@@ -154,38 +179,5 @@ impl StartupUnitsTimeline<'_> {
             },
             ..StatusLook::default()
         }
-    }
-
-    pub fn hover_card(&self) -> Vec<Section> {
-        let blame_section = |ranked: &RankedActivations, title: &str| {
-            Section::new(
-                SectionTitle::captioned(
-                    title,
-                    "Time from starting to active, for units up before startup finished. Devices \
-                     and units under 0.1 s are left out; amber ones crossed slow_boot_unit_secs.",
-                ),
-                dictionary_table(ranked.slowest_first.iter().map(|activation| {
-                    LabeledValue::new(
-                        activation.name.clone(),
-                        ValueCell::duration(activation.duration),
-                    )
-                    .level(activation.severity)
-                })),
-            )
-        };
-        let system_units = &self.timeline.system_startup.slowest_units;
-        let mut sections = Vec::new();
-        if !system_units.slowest_first.is_empty() {
-            sections.push(blame_section(system_units, "Slowest system units at boot"));
-        }
-        if let UserStartupProgress::Finished(user) = &self.timeline.user_startup
-            && !user.slowest_units.slowest_first.is_empty()
-        {
-            sections.push(blame_section(
-                &user.slowest_units,
-                "Slowest user units at login",
-            ));
-        }
-        sections
     }
 }

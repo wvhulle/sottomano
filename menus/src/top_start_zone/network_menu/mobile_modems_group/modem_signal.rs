@@ -179,7 +179,7 @@ impl CardedNode for ModemSignal {
                 .collect();
             let mut sections = Vec::new();
             if !network_rows.is_empty() {
-                sections.push(Section::new("Network", dictionary_table(network_rows)));
+                sections.push(Section::new(dictionary_table(network_rows)).titled("Network"));
             }
             sections.extend(HardwareIdentity::from(modem));
             sections

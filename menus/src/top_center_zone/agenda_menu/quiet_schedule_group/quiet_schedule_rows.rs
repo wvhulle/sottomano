@@ -44,7 +44,7 @@ impl QuietScheduleGroup {
         if change_rows.is_empty() {
             return Vec::new();
         }
-        vec![Section::new("Next change", dictionary_table(change_rows))]
+        vec![Section::new(dictionary_table(change_rows)).titled("Next change")]
     }
 
     pub(super) fn face_icon(&self) -> Phosphor {

@@ -9,7 +9,8 @@ use sottomano_surfaces::{
     },
     hover_cards::{
         hover_card_body::{
-            Section, SectionTable, dictionary_table, hover_card_source_delivery::HoverCard,
+            Section, SectionTable, SectionWidget, dictionary_table,
+            hover_card_source_delivery::HoverCard,
         },
         value_cells::LabeledValue,
     },
@@ -71,16 +72,16 @@ impl PowerDraw {
         ChargerConnection::from(self.status)
     }
 
-    fn breakdown_on_battery(&self) -> Vec<Section> {
-        vec![Section::new("On battery", self.battery_feeds_table())]
+    fn breakdown_on_battery(&self) -> Section {
+        Section::new(self.battery_feeds_table()).captioned("On battery")
     }
 
     fn battery_feeds_table(&self) -> SectionTable {
         dictionary_table([LabeledValue::new("Laptop", Quantity::power(self.power))])
     }
 
-    fn breakdown_on_ac(&self) -> Vec<Section> {
-        vec![Section::new("Power split", self.charger_feeds_table())]
+    fn breakdown_on_ac(&self) -> Section {
+        Section::new(self.charger_feeds_table()).captioned("Power split")
     }
 
     fn charger_feeds_table(&self) -> SectionTable {
@@ -131,18 +132,17 @@ fn charger_rating_table(limit: &ChargerLimit) -> SectionTable {
     ])
 }
 
-pub fn charger_supply_sections(charger_supply: &ChargerSupply) -> Vec<Section> {
+pub fn charger_supply_sections(charger_supply: &ChargerSupply) -> Section {
     match charger_supply {
-        ChargerSupply::Online(limit) => vec![Section::new(
-            "Charger connected",
-            charger_rating_table(limit),
-        )],
-        ChargerSupply::NoChargerOnline => Vec::new(),
+        ChargerSupply::Online(limit) => Section::new(charger_rating_table(limit)),
+        ChargerSupply::NoChargerOnline => {
+            Section::new(SectionWidget::paragraph("no charger is plugged in"))
+        }
     }
 }
 
 impl PowerDraw {
-    pub fn hover_card(&self) -> Vec<Section> {
+    pub fn hover_card(&self) -> Section {
         if self.connection().feeds_from_charger() {
             self.breakdown_on_ac()
         } else {
@@ -290,20 +290,12 @@ impl CardedNode for PowerFlow {
     ) -> HoverCard {
         let readings = from_parent.readings;
         let profile = from_parent.profile;
-        let sections = 'sections: {
-            let Some(draw) = power_draw(readings, profile) else {
-                break 'sections Vec::new();
-            };
-            let charger_sections = if draw.connection().feeds_from_charger() {
-                self.charger.sections_described_by(charger_supply_sections)
-            } else {
-                Vec::new()
-            };
-            charger_sections
-                .into_iter()
-                .chain(readings.battery.hover_card_with(draw.hover_card()))
-                .collect()
-        };
+        let sections = [
+            readings.battery.section(|battery| {
+                PowerDraw::battery_draw(battery, profile.expected_draw()).hover_card()
+            }),
+            self.charger.section(charger_supply_sections),
+        ];
         self.gestures(config, from_parent).hover_card(sections)
     }
 }

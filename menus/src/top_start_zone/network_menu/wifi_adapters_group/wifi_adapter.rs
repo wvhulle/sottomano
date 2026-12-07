@@ -13,7 +13,7 @@ use sottomano_surfaces::{
         icon_glyph::IconGlyph,
         phosphor::{Phosphor, Weight},
     },
-    hover_cards::hover_card_body::Section,
+    hover_cards::hover_card_body::{Section, SectionWidget},
     indicator_group_identity::{IndicatorGroupFamily, IndicatorGroupIdentity, NodeName},
     shell_theme::menu_row_metrics::menu_metrics,
 };
@@ -60,15 +60,17 @@ pub struct WifiAdapterReadings {
 impl WifiAdapterReadings {
     pub fn adapter_detail_sections(
         &self,
-        describe_adapter: impl Fn(&WifiAdapterDetails) -> Vec<Section>,
-    ) -> Vec<Section> {
-        self.details.sections_described_by(|details| {
+        describe_adapter: impl Fn(&WifiAdapterDetails) -> Section,
+    ) -> Section {
+        self.details.section(|details| {
             details
                 .adapters
                 .iter()
                 .find(|adapter_details| adapter_details.device == self.adapter.device)
-                .map(&describe_adapter)
-                .unwrap_or_default()
+                .map_or_else(
+                    || Section::new(SectionWidget::paragraph("the adapter is no longer listed")),
+                    &describe_adapter,
+                )
         })
     }
 }

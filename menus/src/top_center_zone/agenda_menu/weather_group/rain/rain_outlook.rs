@@ -1,3 +1,5 @@
+use std::iter::once;
+
 use corredo::popovers::{MenuRow, MenuRowContent};
 use iced::{Element, widget::Space};
 use sottomano_surfaces::{
@@ -19,12 +21,15 @@ use super::{
     RAIN_FALLBACK_GLYPH, RAIN_INDICATOR_NAME, RainForecast, RainSources,
     precipitation_model_hover_card, rain_hover_card,
 };
-use crate::group_indicators::{
-    node_tree::{
-        CardedNode, DrawPlacement, GroupState, IndicatorState, MissingCause, NodeAction,
-        NodeStateMessage, NodeValue, PanelItem, PanelNode, Presence,
+use crate::{
+    group_indicators::{
+        node_tree::{
+            CardedNode, DrawPlacement, GroupState, IndicatorState, MissingCause, NodeAction,
+            NodeStateMessage, NodeValue, PanelItem, PanelNode, Presence,
+        },
+        subscribed_snapshot::SubscribedSnapshot,
     },
-    subscribed_snapshot::SubscribedSnapshot,
+    top_center_zone::agenda_menu::weather_group::rain::Section,
 };
 
 pub struct RainOutlook {
@@ -203,35 +208,30 @@ impl CardedNode for RainOutlook {
         from_parent: Self::FromParent<'node>,
         _parent_state: Self::ParentState<'node>,
     ) -> HoverCard {
-        let sections = 'sections: {
-            let Some(forecast) = self.rain_forecast(config) else {
-                let radar_sections = self
+        let sections: Vec<Section> = match self.rain_forecast(config) {
+            Some(forecast) => {
+                let forecast_section = match forecast.sources {
+                    RainSources::Model(_) => self
+                        .precipitation_model
+                        .section(|_| forecast.summary_body(clock)),
+                    RainSources::RadarAndModel { .. } | RainSources::Radar(_) => {
+                        self.rain.section(|_| forecast.summary_body(clock))
+                    }
+                };
+                let radar_failure = self
                     .rain
-                    .sections_described_by(|snapshot| rain_hover_card(snapshot, clock));
-                if radar_sections.is_empty() {
-                    break 'sections self.precipitation_model.sections_described_by(|snapshot| {
-                        precipitation_model_hover_card(snapshot, clock)
-                    });
-                }
-                break 'sections radar_sections;
-            };
-            let forecast_sections = forecast.hover_card(clock);
-            let forecast_card = match forecast.sources {
-                RainSources::Model(_) => {
-                    self.precipitation_model.hover_card_with(forecast_sections)
-                }
-                RainSources::RadarAndModel { .. } | RainSources::Radar(_) => {
-                    self.rain.hover_card_with(forecast_sections)
-                }
-            };
-            let radar_failure = self
-                .rain
-                .failure()
-                .map(|_| self.rain.hover_card_with(Vec::new()));
-            forecast_card
-                .into_iter()
-                .chain(radar_failure.into_iter().flatten())
-                .collect()
+                    .failure()
+                    .map(|_| self.rain.section(|rain| rain_hover_card(rain, clock)));
+                once(forecast_section)
+                    .chain(forecast.timeline_section(clock))
+                    .chain(radar_failure)
+                    .collect()
+            }
+            None => vec![
+                self.rain.section(|rain| rain_hover_card(rain, clock)),
+                self.precipitation_model
+                    .section(|model| precipitation_model_hover_card(model, clock)),
+            ],
         };
         self.gestures(config, from_parent).hover_card(sections)
     }

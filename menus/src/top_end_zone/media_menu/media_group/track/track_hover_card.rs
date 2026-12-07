@@ -5,11 +5,12 @@ use sottomano_surfaces::{
     background_runtime::clock::Clock,
     glyph_icons::{icon_glyph::IconGlyph, simple_icons::SimpleIcon},
     hover_cards::{
-        hover_card_body::{Section, dictionary_table},
+        hover_card_body::{Section, SectionWidget, dictionary_table},
         value_cells::{LabeledValue, ValueCell},
     },
 };
 use sottomano_system_readings::{
+    DerivedSource,
     desktop_windows_apps::desktop_entries::{DesktopEntries, SchemeHandling},
     media_playback_audio::mpris_players::{Media, TrackAlbum, TrackSource, TrackTitle},
 };
@@ -84,7 +85,7 @@ impl SearchPlatform {
     }
 }
 
-pub fn track_section(media: &Media, desktop_entries: &DesktopEntries) -> Vec<Section> {
+fn metadata_rows(media: &Media, desktop_entries: &DesktopEntries) -> Vec<LabeledValue> {
     let mut metadata_entries = Vec::new();
     if let TrackTitle::Titled(title) = &media.title {
         metadata_entries.push(LabeledValue::new("Title", title.clone()));
@@ -119,40 +120,66 @@ pub fn track_section(media: &Media, desktop_entries: &DesktopEntries) -> Vec<Sec
         };
         metadata_entries.push(LabeledValue::new("Source", link));
     }
-    if metadata_entries.is_empty() {
-        return Vec::new();
-    }
-    vec![Section::new("Metadata", dictionary_table(metadata_entries))]
+    metadata_entries
 }
 
-pub fn playback_section(media: &Media, now: Instant) -> Section {
+fn playback_rows(media: &Media, now: Instant) -> Vec<LabeledValue> {
     let progress = media.progress;
     let status = media.status;
     let duration = |key, duration: Option<Duration>| {
         duration.map(|duration| LabeledValue::new(key, ValueCell::duration(duration)))
     };
-    Section::new(
-        "Playback",
-        dictionary_table(
-            [
-                LabeledValue::new("Player", media.identity.as_str()),
-                LabeledValue::new("State", status.label()),
-            ]
-            .into_iter()
-            .chain(
-                [
-                    duration("Played", progress.played(status, now)),
-                    duration("Remaining", progress.remaining(status, now)),
-                    duration("Length", progress.length()),
-                ]
-                .into_iter()
-                .flatten(),
-            ),
-        ),
+    [
+        LabeledValue::new("Player", media.identity.as_str()),
+        LabeledValue::new("State", status.label()),
+    ]
+    .into_iter()
+    .chain(
+        [
+            duration("Played", progress.played(status, now)),
+            duration("Remaining", progress.remaining(status, now)),
+            duration("Length", progress.length()),
+        ]
+        .into_iter()
+        .flatten(),
     )
+    .collect()
 }
 
-pub fn search_section(title: &str, media: &Media, desktop_entries: &DesktopEntries) -> Section {
+fn track_body(media: &Media, desktop_entries: &DesktopEntries, now: Instant) -> Section {
+    Section::new(dictionary_table(
+        metadata_rows(media, desktop_entries)
+            .into_iter()
+            .chain(playback_rows(media, now)),
+    ))
+}
+
+pub struct TrackSearch {
+    pub media: Media,
+}
+
+impl DerivedSource for TrackSearch {
+    type Base = Media;
+
+    const NAME: &'static str = "Search";
+
+    fn derive(media: &Media) -> Self {
+        TrackSearch {
+            media: media.clone(),
+        }
+    }
+}
+
+fn track_search_body(search: &TrackSearch, desktop_entries: &DesktopEntries) -> Section {
+    match &search.media.title {
+        TrackTitle::Titled(title) => search_body(title, &search.media, desktop_entries),
+        TrackTitle::Untitled => Section::new(SectionWidget::paragraph(
+            "the track has no title to search for",
+        )),
+    }
+}
+
+fn search_body(title: &str, media: &Media, desktop_entries: &DesktopEntries) -> Section {
     let query = media
         .joined_artists()
         .map_or_else(|| title.to_owned(), |artists| format!("{artists} {title}"));
@@ -174,19 +201,17 @@ pub fn search_section(title: &str, media: &Media, desktop_entries: &DesktopEntri
             )
         })
         .collect();
-    Section::new("Search", dictionary_table(links))
+    Section::new(dictionary_table(links))
 }
 
 pub(in crate::top_end_zone::media_menu::media_group) fn track_hover_card(
     player_snapshot: &SubscribedSnapshot<Media>,
-    media: &Media,
     desktop_entries: &DesktopEntries,
     clock: Clock,
-) -> Vec<Section> {
-    let mut sections = track_section(media, desktop_entries);
-    sections.push(playback_section(media, clock.instant));
-    if let TrackTitle::Titled(title) = &media.title {
-        sections.push(search_section(title, media, desktop_entries));
-    }
-    player_snapshot.hover_card_with(sections)
+) -> [Section; 2] {
+    [
+        player_snapshot.section(|media| track_body(media, desktop_entries, clock.instant)),
+        player_snapshot
+            .derived_section(|search: &TrackSearch| track_search_body(search, desktop_entries)),
+    ]
 }

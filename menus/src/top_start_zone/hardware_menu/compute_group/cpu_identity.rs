@@ -163,10 +163,8 @@ impl CardedNode for CpuIdentity {
         from_parent: Self::FromParent<'node>,
         _parent_state: Self::ParentState<'node>,
     ) -> HoverCard {
-        let sections = {
-            self.hardware
-                .sections_described_by(|hardware| vec![Section::from(&hardware.cpu)])
-        };
-        self.gestures(config, from_parent).hover_card(sections)
+        self.gestures(config, from_parent).hover_card([self
+            .hardware
+            .section(|hardware| Section::from(&hardware.cpu))])
     }
 }

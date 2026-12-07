@@ -69,21 +69,15 @@ impl WindowList {
             return Vec::new();
         };
         [
-            self.inspection.sections_described_by(inspection_sections),
-            self.package_facts
-                .sections_described_by(nix_package_facts_sections),
-            self.process_tree.sections_described_by(|tree| {
+            self.inspection.section(inspection_sections),
+            self.package_facts.section(nix_package_facts_sections),
+            self.process_tree.section(|tree| {
                 let kept = window_processes
                     .window_terminal_pids(window)
                     .map_or_else(|| tree.clone(), |kept| tree.pruned_to(kept));
-                vec![Section::new(
-                    "Processes",
-                    process_tree_widget(&kept, &self.folding),
-                )]
+                Section::new(process_tree_widget(&kept, &self.folding))
             }),
         ]
-        .into_iter()
-        .flatten()
-        .collect()
+        .into()
     }
 }

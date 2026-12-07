@@ -1,4 +1,6 @@
-use sottomano_surfaces::hover_cards::hover_card_body::hover_card_source_delivery::HoverCard;
+use sottomano_surfaces::hover_cards::hover_card_body::{
+    Section, hover_card_source_delivery::HoverCard,
+};
 
 use crate::group_indicators::node_tree::{CardedNode, GroupState};
 mod karaoke_lyric_line;
@@ -17,7 +19,7 @@ use sottomano_surfaces::{
         phosphor::{Phosphor, Weight},
     },
     hover_cards::{
-        hover_card_body::{Section, SectionTable, SectionWidget, headed_grouped_table},
+        hover_card_body::{SectionTable, SectionWidget, headed_grouped_table},
         keyed_record_table::{ColumnHeading, TableRecord},
         value_cells::ValueCell,
     },
@@ -65,19 +67,16 @@ fn sung_text(timed_line: &TimedLyricLine) -> &str {
     }
 }
 
-pub(super) fn lyrics_section(track_lyrics: &TrackLyrics, played: Duration) -> Section {
+pub(super) fn lyrics_body(track_lyrics: &TrackLyrics, played: Duration) -> Section {
     let TrackLyrics::Synced(timed_lines) = track_lyrics else {
         let lookup_outcome = match track_lyrics {
             TrackLyrics::PlainOnly(_) => "LRCLIB has only unsynced lyrics for this track",
             TrackLyrics::Instrumental => "LRCLIB lists this track as instrumental",
             TrackLyrics::Missing | TrackLyrics::Synced(_) => "LRCLIB has no lyrics for this track",
         };
-        return Section::new("Lookup", SectionWidget::paragraph(lookup_outcome));
+        return Section::new(SectionWidget::paragraph(lookup_outcome));
     };
-    Section::new(
-        "Lines",
-        synced_lyrics_table(track_lyrics, timed_lines, played),
-    )
+    Section::new(synced_lyrics_table(track_lyrics, timed_lines, played))
 }
 
 fn synced_lyrics_table(
@@ -137,15 +136,15 @@ fn lyrics_hover_card(
     lyrics_snapshot: &SubscribedSnapshot<TrackLyrics>,
     media: &Media,
     clock: Clock,
-) -> Vec<Section> {
-    let Some(track_lyrics) = lyrics_snapshot.get() else {
-        return lyrics_snapshot
-            .sections_described_by(|snapshot| vec![lyrics_section(snapshot, Duration::ZERO)]);
-    };
-    let Some(played) = media.progress.played(media.status, clock.instant) else {
-        return Vec::new();
-    };
-    lyrics_snapshot.hover_card_with(vec![lyrics_section(track_lyrics, played)])
+) -> Section {
+    lyrics_snapshot.section(|track_lyrics| {
+        match media.progress.played(media.status, clock.instant) {
+            Some(played) => lyrics_body(track_lyrics, played),
+            None => Section::new(SectionWidget::paragraph(
+                "the player reports no playback position",
+            )),
+        }
+    })
 }
 
 pub struct TrackLyricLine {
@@ -278,14 +277,15 @@ impl CardedNode for TrackLyricLine {
         _parent_state: Self::ParentState<'node>,
     ) -> HoverCard {
         let readings = from_parent;
-        let sections = 'sections: {
-            let TrackLyricsLookup::Queried { lyrics, .. } = &readings.lyrics else {
-                break 'sections Vec::new();
-            };
-            let Some(media) = readings.media.get() else {
-                break 'sections Vec::new();
-            };
-            lyrics_hover_card(lyrics, media, clock)
+        let sections: Vec<Section> = match &readings.lyrics {
+            TrackLyricsLookup::Queried { lyrics, .. } => match readings.media.get() {
+                Some(media) => vec![lyrics_hover_card(lyrics, media, clock)],
+                None => vec![
+                    lyrics
+                        .section(|_| Section::new(SectionWidget::paragraph("no track is playing"))),
+                ],
+            },
+            TrackLyricsLookup::Unqueried => Vec::new(),
         };
         self.gestures(config, from_parent).hover_card(sections)
     }

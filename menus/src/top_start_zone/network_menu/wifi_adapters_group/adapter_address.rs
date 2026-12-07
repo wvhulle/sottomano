@@ -6,7 +6,7 @@ use iced::{Element, widget::Space};
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
     glyph_icons::icon_glyph::IconGlyph,
-    hover_cards::hover_card_body::{Section, hover_card_source_delivery::HoverCard},
+    hover_cards::hover_card_body::{Section, SectionWidget, hover_card_source_delivery::HoverCard},
     indicator_group_identity::NodeName,
     shell_theme::menu_row_metrics::menu_metrics,
 };
@@ -101,26 +101,19 @@ impl CardedNode for AdapterAddress {
         _parent_state: Self::ParentState<'node>,
     ) -> HoverCard {
         let readings = from_parent;
-        let sections: Vec<Section> = {
-            let family = self.family;
-            let device = readings.adapter.device.as_str();
+        let family = self.family;
+        let device = readings.adapter.device.as_str();
+        let sections = [
+            readings.adapter_detail_sections(|details| {
+                let AdapterAddressing::Addressed(addressing) = &details.addressing else {
+                    return Section::new(SectionWidget::paragraph("the link is down"));
+                };
+                family_address_sections(family, &addressing.ipv4, &addressing.ipv6)
+            }),
             readings
-                .adapter_detail_sections(|details| {
-                    let AdapterAddressing::Addressed(addressing) = &details.addressing else {
-                        return Vec::new();
-                    };
-                    family_address_sections(family, &addressing.ipv4, &addressing.ipv6)
-                })
-                .into_iter()
-                .chain(
-                    readings
-                        .gateway_latencies
-                        .sections_described_by(|latencies| {
-                            family_router_sections(latencies, device, family)
-                        }),
-                )
-                .collect()
-        };
+                .gateway_latencies
+                .section(|latencies| family_router_sections(latencies, device, family)),
+        ];
         self.gestures(config, from_parent).hover_card(sections)
     }
 }

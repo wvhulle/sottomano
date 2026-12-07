@@ -5,7 +5,9 @@ use sottomano_surfaces::{
     glyph_icons::phosphor::{Phosphor, Weight},
     hover_cards::{
         MouseGesture,
-        hover_card_body::{Section, dictionary_table, hover_card_source_delivery::HoverCard},
+        hover_card_body::{
+            Section, SectionWidget, dictionary_table, hover_card_source_delivery::HoverCard,
+        },
         value_cells::LabeledValue,
     },
     indicator_group_identity::NodeName,
@@ -26,30 +28,22 @@ use crate::{
         CardedNode, DrawPlacement, GestureResponse, GroupState, IndicatorState, NodeAction,
         NodeGesture, NodeGestures, NodeStateMessage, PanelItem, PanelNode,
     },
-    top_start_zone::network_menu::interface_address_sections::link_stats_sections,
+    top_start_zone::network_menu::interface_address_sections::link_stats_rows,
 };
 
-fn link_detail_sections(port: &Port) -> Vec<Section> {
+fn link_detail_sections(port: &Port) -> Section {
     let PortLink::Up(link) = &port.link else {
-        return Vec::new();
+        return Section::new(SectionWidget::paragraph("the link is down"));
     };
-    let profile_section = match &link.connection {
-        ConnectionProfile::Named(profile) => vec![Section::new(
-            "Profile",
-            dictionary_table([LabeledValue::new("Network Profile", profile.as_str())]),
-        )],
-        ConnectionProfile::Unassigned => Vec::new(),
+    let profile_row = match &link.connection {
+        ConnectionProfile::Named(profile) => {
+            Some(LabeledValue::new("Network Profile", profile.as_str()))
+        }
+        ConnectionProfile::Unassigned => None,
     };
-    profile_section
-        .into_iter()
-        .chain(link_stats_sections(
-            "Link",
-            "Link Speed",
-            link.speed,
-            link.mtu,
-            link.fault_counters,
-        ))
-        .collect()
+    Section::new(dictionary_table(profile_row.into_iter().chain(
+        link_stats_rows("Link Speed", link.speed, link.mtu, link.fault_counters),
+    )))
 }
 
 pub struct PortConnection {
@@ -191,18 +185,14 @@ impl CardedNode for PortConnection {
         _parent_state: Self::ParentState<'node>,
     ) -> HoverCard {
         let readings = from_parent;
-        let sections: Vec<Section> = {
-            [Section::new(
-                "Port",
-                dictionary_table([
-                    LabeledValue::new("Port", readings.port.name.as_str()),
-                    LabeledValue::new("Connection", readings.port.link_state.label()),
-                ]),
-            )]
-            .into_iter()
-            .chain(readings.port_detail_sections(link_detail_sections))
-            .collect()
-        };
+        let sections = [
+            Section::new(dictionary_table([
+                LabeledValue::new("Port", readings.port.name.as_str()),
+                LabeledValue::new("Connection", readings.port.link_state.label()),
+            ]))
+            .titled("Port"),
+            readings.port_detail_sections(link_detail_sections),
+        ];
         self.gestures(config, from_parent).hover_card(sections)
     }
 }

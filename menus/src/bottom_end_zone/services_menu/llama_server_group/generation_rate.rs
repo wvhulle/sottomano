@@ -111,13 +111,13 @@ impl CardedNode for GenerationRateRow {
         let server = from_parent;
         let sections = {
             match server.generation_rate {
-                DecodeRate::Measured(rate) => vec![Section::new(
-                    "Throughput",
-                    dictionary_table([LabeledValue::new(
+                DecodeRate::Measured(rate) => vec![
+                    Section::new(dictionary_table([LabeledValue::new(
                         "Decoding",
                         Quantity::measured(rate.get::<hertz>(), DisplayUnit::TokensPerSecond, 0),
-                    )]),
-                )],
+                    )]))
+                    .titled("Throughput"),
+                ],
                 DecodeRate::Unmeasured => Vec::new(),
             }
         };

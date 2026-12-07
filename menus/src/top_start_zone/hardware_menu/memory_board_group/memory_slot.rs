@@ -109,7 +109,7 @@ fn board_section(machine: &MachineInfo) -> Option<Section> {
     if board_entries.is_empty() {
         return None;
     }
-    Some(Section::new("Board", dictionary_table(board_entries)))
+    Some(Section::new(dictionary_table(board_entries)).titled("Board"))
 }
 
 impl From<&MatchingModuleBank> for Section {
@@ -140,28 +140,24 @@ impl From<&MatchingModuleBank> for Section {
         });
         let module_count = (bank.slot_locators.len() > 1)
             .then(|| LabeledValue::new("Modules", Quantity::count(bank.slot_locators.len())));
-        Section::new(
-            "Module",
-            dictionary_table(
-                identity
-                    .chain(speed)
-                    .chain(module_count)
-                    .chain([LabeledValue::new(
-                        "Module size",
-                        Quantity::size(module.size),
-                    )]),
-            ),
-        )
+        Section::new(dictionary_table(
+            identity
+                .chain(speed)
+                .chain(module_count)
+                .chain([LabeledValue::new(
+                    "Module size",
+                    Quantity::size(module.size),
+                )]),
+        ))
+        .titled("Module")
     }
 }
 
 fn slots_section(bank: &MatchingModuleBank) -> Section {
-    Section::new(
-        "Slots",
-        dictionary_table(bank.slot_locators.iter().map(|slot_locator| {
-            LabeledValue::new(slot_locator.clone(), Quantity::size(bank.module.size))
-        })),
-    )
+    Section::new(dictionary_table(bank.slot_locators.iter().map(
+        |slot_locator| LabeledValue::new(slot_locator.clone(), Quantity::size(bank.module.size)),
+    )))
+    .titled("Slots")
 }
 
 pub enum SlotBoard {
@@ -182,12 +178,13 @@ impl MemorySlot {
             SlotBoard::Described(machine) => board_section(machine),
             SlotBoard::Undescribed => None,
         };
-        readings.hardware.hover_card_with(
-            [Section::from(&self.bank), slots_section(&self.bank)]
-                .into_iter()
-                .chain(board)
-                .collect(),
-        )
+        [
+            readings.hardware.section(|_| Section::from(&self.bank)),
+            slots_section(&self.bank),
+        ]
+        .into_iter()
+        .chain(board)
+        .collect()
     }
 
     fn value_view<'node>(

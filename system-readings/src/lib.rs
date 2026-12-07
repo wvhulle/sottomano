@@ -74,6 +74,14 @@ pub trait SnapshotSource: Clone + Debug + Sized + Send + 'static {
     fn delivery_cadence(&self) -> DeliveryCadence;
 }
 
+pub trait DerivedSource: Sized {
+    type Base: SnapshotSource;
+
+    const NAME: &'static str;
+
+    fn derive(base: &Self::Base) -> Self;
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SourcePresence {
     Present,

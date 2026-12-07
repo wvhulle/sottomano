@@ -17,13 +17,10 @@ pub const WEEK_HEADING_FORMAT: &str = "Week Since %a %-d %b";
 pub const MONTH_HEADING_FORMAT: &str = "%B";
 
 pub fn spend_forecast_basis_section(sources: impl IntoIterator<Item = LabeledValue>) -> Section {
-    Section::new(
-        "Forecast Basis",
-        dictionary_table(sources.into_iter().chain([LabeledValue::new(
-            "Projection",
-            "cost per hour elapsed so far, every day",
-        )])),
-    )
+    Section::new(dictionary_table(sources.into_iter().chain([
+        LabeledValue::new("Projection", "cost per hour elapsed so far, every day"),
+    ])))
+    .titled("Forecast Basis")
 }
 
 #[must_use]

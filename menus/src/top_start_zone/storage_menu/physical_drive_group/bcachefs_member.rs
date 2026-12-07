@@ -7,7 +7,9 @@ use sottomano_surfaces::{
         phosphor::{Phosphor, Weight},
     },
     hover_cards::{
-        hover_card_body::{Section, dictionary_table, hover_card_source_delivery::HoverCard},
+        hover_card_body::{
+            Section, SectionWidget, dictionary_table, hover_card_source_delivery::HoverCard,
+        },
         value_cells::LabeledValue,
     },
     indicator_group_identity::NodeName,
@@ -60,24 +62,21 @@ impl BcachefsMemberIndicator<'_> {
 }
 
 impl BcachefsMemberIndicator<'_> {
-    fn hover_card(&self) -> Vec<Section> {
+    fn hover_card(&self) -> Section {
         let metadata_text = match self.device.allowed_data {
             AllowedDeviceData::DataAndMetadata => "data and metadata",
             AllowedDeviceData::DataOnly => "data only",
         };
-        vec![Section::new(
-            "Device",
-            dictionary_table([
-                LabeledValue::new("Device label", self.device.label.clone()),
-                LabeledValue::new("Partition", self.device.partition.clone()),
-                LabeledValue::new("State", self.device.state.clone())
-                    .level(self.writable_severity()),
-                LabeledValue::new("Used", Quantity::share(percent_fill(self.used_percent()))),
-                LabeledValue::new("Free", Quantity::size(self.device.free)),
-                LabeledValue::new("Capacity", Quantity::size(self.device.capacity)),
-                LabeledValue::new("Holds", metadata_text),
-            ]),
-        )]
+        Section::new(dictionary_table([
+            LabeledValue::new("Device label", self.device.label.clone()),
+            LabeledValue::new("Partition", self.device.partition.clone()),
+            LabeledValue::new("State", self.device.state.clone()).level(self.writable_severity()),
+            LabeledValue::new("Used", Quantity::share(percent_fill(self.used_percent()))),
+            LabeledValue::new("Free", Quantity::size(self.device.free)),
+            LabeledValue::new("Capacity", Quantity::size(self.device.capacity)),
+            LabeledValue::new("Holds", metadata_text),
+        ]))
+        .titled("Device")
     }
 }
 
@@ -192,13 +191,10 @@ impl CardedNode for BcachefsMember {
         _parent_state: Self::ParentState<'node>,
     ) -> HoverCard {
         let readings = from_parent;
-        let sections = {
-            let member_sections = match self.device(readings) {
-                Some(device) => BcachefsMemberIndicator { device }.hover_card(),
-                None => Vec::new(),
-            };
-            readings.space.hover_card_with(member_sections)
-        };
+        let sections = [readings.space.section(|_| match self.device(readings) {
+            Some(device) => BcachefsMemberIndicator { device }.hover_card(),
+            None => Section::new(SectionWidget::paragraph("the member is no longer listed")),
+        })];
         self.gestures(config, from_parent).hover_card(sections)
     }
 }

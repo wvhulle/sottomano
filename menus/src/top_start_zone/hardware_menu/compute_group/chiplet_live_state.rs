@@ -5,9 +5,7 @@ use sottomano_surfaces::{
 use sottomano_system_readings::cpu_memory_compute::{
     amd_l3_pmu_cache_traffic::L3CacheTraffic,
     cpu_clock_frequency::{CpuClock, PreferredCoreRank},
-    cpu_temperature::Temperature,
     cpu_topology::CoreGroup,
-    temperature_thresholds::celsius_text,
 };
 
 use crate::group_indicators::subscribed_snapshot::SubscribedSnapshot;
@@ -16,7 +14,6 @@ const LOOKUPS_PER_MILLION: f64 = 1_000_000.0;
 
 pub struct ChipletLiveState<'group> {
     pub clock: &'group SubscribedSnapshot<CpuClock>,
-    pub temperature: &'group SubscribedSnapshot<Temperature>,
     pub cache_traffic: &'group SubscribedSnapshot<L3CacheTraffic>,
 }
 
@@ -47,29 +44,6 @@ impl ChipletLiveState<'_> {
         } else {
             SchedulerPreference::Ordinary
         }
-    }
-
-    pub fn temperature_rows(&self, group: &CoreGroup) -> Vec<LabeledValue> {
-        let Some(temperature) = self.temperature.get() else {
-            return Vec::new();
-        };
-        group
-            .chiplets
-            .iter()
-            .filter_map(|chiplet| {
-                let sensor_label = format!("Tccd{}", chiplet.position + 1);
-                temperature
-                    .samples
-                    .iter()
-                    .find(|sample| sample.label == sensor_label)
-                    .map(|sample| {
-                        LabeledValue::new(
-                            format!("CCD {}", chiplet.position + 1),
-                            celsius_text(sample.temperature),
-                        )
-                    })
-            })
-            .collect()
     }
 
     pub fn cache_traffic_facts(&self, group: &CoreGroup) -> Vec<LabeledValue> {

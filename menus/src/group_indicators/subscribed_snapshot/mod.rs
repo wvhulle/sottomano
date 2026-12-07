@@ -7,7 +7,7 @@ use sottomano_surfaces::{
         hover_card_source_delivery::{DeliveryStamp, SourceDelivery},
     },
 };
-use sottomano_system_readings::{SnapshotFetch, SnapshotSource, SourcePresence};
+use sottomano_system_readings::{DerivedSource, SnapshotFetch, SnapshotSource, SourcePresence};
 
 use crate::group_indicators::snapshot_absence::{AbsenceCause, Staleness};
 
@@ -141,47 +141,34 @@ impl<S: SnapshotSource> SubscribedSnapshot<S> {
         }
     }
 
-    pub fn sections_described_by(&self, describe: impl FnOnce(&S) -> Vec<Section>) -> Vec<Section> {
+    pub fn section(&self, describe: impl FnOnce(&S) -> Section) -> Section {
+        self.named_section(S::NAME, describe)
+    }
+
+    pub fn derived_section<Derived: DerivedSource<Base = S>>(
+        &self,
+        describe: impl FnOnce(&Derived) -> Section,
+    ) -> Section {
+        self.named_section(Derived::NAME, |base| describe(&Derived::derive(base)))
+    }
+
+    fn named_section(
+        &self,
+        source_name: &'static str,
+        describe: impl FnOnce(&S) -> Section,
+    ) -> Section {
         match self {
             SubscribedSnapshot::Available {
                 snapshot,
                 delivered_at,
                 staleness: Staleness::Current,
-            } => describe(snapshot)
-                .into_iter()
-                .map(|section| section.stamped_by::<S>(SourceDelivery::Delivered(*delivered_at)))
-                .collect(),
+            } => describe(snapshot).stamped(source_name, SourceDelivery::Delivered(*delivered_at)),
             SubscribedSnapshot::Available {
                 snapshot,
-                staleness: Staleness::StaleAfterFailure(fetch_failure),
+                staleness: Staleness::StaleAfterFailure(_),
                 ..
-            } => describe(snapshot)
-                .into_iter()
-                .map(|section| section.stamped_by::<S>(SourceDelivery::Failed))
-                .chain([Section::source_state::<S>(
-                    SourceDelivery::Failed,
-                    fetch_failure.to_string(),
-                )])
-                .collect(),
-            SubscribedSnapshot::Unavailable { cause } => vec![cause.source_state()],
+            } => describe(snapshot).stamped(source_name, SourceDelivery::Failed),
+            SubscribedSnapshot::Unavailable { cause } => cause.source_state(source_name),
         }
-    }
-
-    pub fn section_described_by(&self, describe: impl FnOnce(&S) -> Section) -> Section {
-        match self {
-            SubscribedSnapshot::Available {
-                snapshot,
-                delivered_at,
-                staleness: Staleness::Current,
-            } => describe(snapshot).stamped_by::<S>(SourceDelivery::Delivered(*delivered_at)),
-            SubscribedSnapshot::Available { snapshot, .. } => {
-                describe(snapshot).stamped_by::<S>(SourceDelivery::Failed)
-            }
-            SubscribedSnapshot::Unavailable { cause } => cause.source_state(),
-        }
-    }
-
-    pub fn hover_card_with(&self, sections: Vec<Section>) -> Vec<Section> {
-        self.sections_described_by(|_| sections)
     }
 }

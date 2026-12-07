@@ -1,3 +1,5 @@
+use std::iter::once;
+
 use corredo::{
     gauges::DurationTimeline,
     popovers::{MenuRow, MenuRowContent},
@@ -105,19 +107,16 @@ impl IdleReadings {
 
     #[must_use]
     pub fn pause_sections(&self, kind: IdleAction, clock: Clock) -> Vec<Section> {
-        [self.stage_schedule_section(STAGE_SCHEDULE_TITLE, kind, clock)]
-            .into_iter()
-            .chain(self.sleep_obstacles.sections_described_by(|obstacles| {
-                let sleep_states = if kind == IdleAction::Sleep {
-                    sleep_state_sections(obstacles)
-                } else {
-                    Vec::new()
-                };
-                sleep_states
-                    .into_iter()
-                    .chain(blocker_sections(self.pause_blockers_for(kind)))
-                    .collect()
-            }))
+        let sleep_states = match kind {
+            IdleAction::Sleep => vec![self.sleep_obstacles.section(sleep_state_sections)],
+            IdleAction::Lock
+            | IdleAction::ScreenOff
+            | IdleAction::Hibernate
+            | IdleAction::PowerOff => Vec::new(),
+        };
+        once(self.stage_schedule_section(STAGE_SCHEDULE_TITLE, kind, clock))
+            .chain(sleep_states)
+            .chain(blocker_sections(self.pause_blockers_for(kind)))
             .collect()
     }
 
@@ -132,16 +131,15 @@ impl IdleReadings {
 
     #[must_use]
     pub fn timeline_sections(&self, config: &Config, clock: Clock) -> Vec<Section> {
-        vec![Section::new(
-            TIMELINE_SECTION_TITLE,
-            timeline_widget(self.shown_idle_timeline(config, clock)),
-        )]
+        vec![
+            Section::new(timeline_widget(self.shown_idle_timeline(config, clock)))
+                .titled(TIMELINE_SECTION_TITLE),
+        ]
     }
 
     #[must_use]
     pub fn blocker_group_sections(&self, pause: IdleAction) -> Vec<Section> {
-        self.sleep_obstacles
-            .hover_card_with(blocker_sections(self.pause_blockers_for(pause)))
+        blocker_sections(self.pause_blockers_for(pause))
     }
 
     pub fn headline_state(&self) -> StatusLook {

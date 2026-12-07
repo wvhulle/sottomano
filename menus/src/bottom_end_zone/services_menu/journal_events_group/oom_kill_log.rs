@@ -16,7 +16,7 @@ use sottomano_surfaces::{
     glyph_icons::phosphor::{Phosphor, Weight},
     hover_cards::{
         hover_card_body::{
-            Section, SectionTitle, headed_table, hover_card_source_delivery::HoverCard,
+            Section, SectionWidget, headed_table, hover_card_source_delivery::HoverCard,
         },
         keyed_record_table::{ColumnHeading, TableRecord},
         value_cells::ValueCell,
@@ -90,23 +90,18 @@ pub(super) fn oom_kill_log_panel_visibility(entries: &[OomKillEntry]) -> Presenc
     shown_while_alerting(entries.iter().map(|entry| entry.severity))
 }
 
-pub(super) fn oom_kill_log_hover_card(entries: &[OomKillEntry]) -> Vec<Section> {
+pub(super) fn oom_kill_log_hover_card(entries: &[OomKillEntry]) -> Section {
     if entries.is_empty() {
-        return Vec::new();
+        return Section::new(SectionWidget::paragraph("no processes killed for memory"));
     }
-    vec![Section::new(
-        SectionTitle::captioned(
-            "OOM kills",
-            "Units whose processes were killed for lack of memory in the last hour.",
-        ),
-        headed_table(
-            [
-                ColumnHeading::titled("Unit").align_x(Horizontal::Left),
-                ColumnHeading::titled("Killed by").align_x(Horizontal::Left),
-            ],
-            entries.iter().map(oom_kill_entry_table_row),
-        ),
-    )]
+    Section::new(headed_table(
+        [
+            ColumnHeading::titled("Unit").align_x(Horizontal::Left),
+            ColumnHeading::titled("Killed by").align_x(Horizontal::Left),
+        ],
+        entries.iter().map(oom_kill_entry_table_row),
+    ))
+    .captioned("Units whose processes were killed for lack of memory in the last hour.")
 }
 
 pub struct OomKillLog {
@@ -135,9 +130,9 @@ impl OomKillLog {
         })
     }
 
-    pub fn sections(&self, now: SystemTime) -> Vec<Section> {
+    pub fn sections(&self, now: SystemTime) -> Section {
         self.entries
-            .sections_described_by(|entries| oom_kill_log_hover_card(&live_oom_kills(entries, now)))
+            .section(|entries| oom_kill_log_hover_card(&live_oom_kills(entries, now)))
     }
 
     fn status_look(&self, now: SystemTime) -> StatusLook {
@@ -289,6 +284,6 @@ impl CardedNode for OomKillLog {
         _parent_state: Self::ParentState<'node>,
     ) -> HoverCard {
         self.gestures(config, from_parent)
-            .hover_card(self.sections(clock.wall))
+            .hover_card([self.sections(clock.wall)])
     }
 }

@@ -1,3 +1,5 @@
+use std::iter::once;
+
 use corredo::{
     popovers::{MenuRow, MenuRowContent},
     theming::text_color,
@@ -11,9 +13,7 @@ use sottomano_surfaces::{
         simple_icons::SimpleIcon,
     },
     hover_cards::{
-        hover_card_body::{
-            Section, SectionTitle, dictionary_table, hover_card_source_delivery::HoverCard,
-        },
+        hover_card_body::{Section, dictionary_table, hover_card_source_delivery::HoverCard},
         value_cells::{LabeledValue, ValueCell},
     },
     indicator_group_identity::NodeName,
@@ -52,27 +52,22 @@ fn compositor_glyph(identity: &SessionIdentity) -> IconGlyph {
     }
 }
 
-fn compositor_sections(identity: &SessionIdentity) -> Vec<Section> {
-    vec![Section::new(
-        SectionTitle::captioned(
-            "Compositor drawing the desktop",
-            "The compositor draws every window and routes input; apps connect to it.",
+fn compositor_sections(identity: &SessionIdentity) -> Section {
+    Section::new(dictionary_table([
+        LabeledValue::new("Protocol", identity.session_type.clone()),
+        LabeledValue::new(
+            "Wiki",
+            ValueCell::BrandedLink {
+                label: "Wayland".to_owned(),
+                url: "https://wiki.archlinux.org/title/Wayland".to_owned(),
+                glyph: SimpleIcon::ArchLinux.into(),
+            },
         ),
-        dictionary_table([
-            LabeledValue::new("Protocol", identity.session_type.clone()),
-            LabeledValue::new(
-                "Wiki",
-                ValueCell::BrandedLink {
-                    label: "Wayland".to_owned(),
-                    url: "https://wiki.archlinux.org/title/Wayland".to_owned(),
-                    glyph: SimpleIcon::ArchLinux.into(),
-                },
-            ),
-        ]),
-    )]
+    ]))
+    .captioned("The compositor draws every window and routes input; apps connect to it.")
 }
 
-fn graphical_session_sections(graphical_session: &GraphicalSession) -> Vec<Section> {
+fn graphical_session_sections(graphical_session: &GraphicalSession) -> Section {
     let mut entries = vec![
         LabeledValue::new("Runs", graphical_session.compositor_version.clone()),
         LabeledValue::new(
@@ -97,13 +92,8 @@ fn graphical_session_sections(graphical_session: &GraphicalSession) -> Vec<Secti
             session_desktop.clone(),
         ));
     }
-    vec![Section::new(
-        SectionTitle::captioned(
-            "Displays",
-            "Apps find the compositor through these sockets.",
-        ),
-        dictionary_table(entries),
-    )]
+    Section::new(dictionary_table(entries))
+        .captioned("Apps find the compositor through these sockets.")
 }
 
 pub struct CompositorRow {
@@ -220,14 +210,8 @@ impl CardedNode for CompositorRow {
     ) -> HoverCard {
         let readings = from_parent;
         let sections: Vec<Section> = {
-            readings
-                .identity
-                .sections_described_by(compositor_sections)
-                .into_iter()
-                .chain(
-                    self.graphical
-                        .sections_described_by(graphical_session_sections),
-                )
+            once(readings.identity.section(compositor_sections))
+                .chain(once(self.graphical.section(graphical_session_sections)))
                 .collect()
         };
         self.gestures(config, from_parent).hover_card(sections)

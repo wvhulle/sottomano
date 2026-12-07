@@ -6,11 +6,11 @@ use sottomano_toml_config::secrets::StoredSecret;
 
 use super::{Error, local_log_samples};
 use crate::{
-    SnapshotFetch, SnapshotSource,
+    DerivedSource, SnapshotFetch, SnapshotSource,
     ai_usage_spend::{
         calendar_spend_forecast::SpendBudget,
         ccusage_cli_reports::{
-            self, Agent, BillingBlock, RecentUsage, TRANSCRIPT_REREAD_MINIMUM_GAP,
+            self, Agent, BillingBlock, Period, RecentUsage, TRANSCRIPT_REREAD_MINIMUM_GAP,
         },
         claude_usage::SubscriptionCoverage,
         usage_quota::Quota,
@@ -127,5 +127,58 @@ impl ClaudeCcusageBlock {
                 ClaudeCcusageBlock::NoActiveBlock,
                 ClaudeCcusageBlock::Active,
             ))
+    }
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct ClaudeSpendToday {
+    pub period: Period,
+}
+
+impl DerivedSource for ClaudeSpendToday {
+    type Base = ClaudeCcusagePeriods;
+
+    const NAME: &'static str = "Spend today";
+
+    fn derive(periods: &ClaudeCcusagePeriods) -> Self {
+        ClaudeSpendToday {
+            period: periods.recent.today.clone(),
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct ClaudeSpendThisWeek {
+    pub period: Period,
+}
+
+impl DerivedSource for ClaudeSpendThisWeek {
+    type Base = ClaudeCcusagePeriods;
+
+    const NAME: &'static str = "Spend this week";
+
+    fn derive(periods: &ClaudeCcusagePeriods) -> Self {
+        ClaudeSpendThisWeek {
+            period: periods.recent.week.clone(),
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct ClaudeSpendThisMonth {
+    pub period: Period,
+    pub budget: SpendBudget,
+}
+
+impl DerivedSource for ClaudeSpendThisMonth {
+    type Base = ClaudeCcusagePeriods;
+
+    const NAME: &'static str = "Spend this month";
+
+    fn derive(periods: &ClaudeCcusagePeriods) -> Self {
+        ClaudeSpendThisMonth {
+            period: periods.recent.month.clone(),
+            budget: periods.budget.clone(),
+        }
     }
 }

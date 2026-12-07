@@ -5,7 +5,7 @@ use sottomano_surfaces::{
     background_runtime::clock::Clock,
     glyph_icons::phosphor::{Phosphor, Weight},
     hover_cards::{
-        hover_card_body::{Section, SectionTitle, dictionary_table, headed_table},
+        hover_card_body::{Section, headed_table},
         keyed_record_table::TableRecord,
         value_cells::LabeledValue,
     },
@@ -32,7 +32,7 @@ use crate::{
     top_start_zone::hardware_menu::power_group::{
         estimate_columns::{ESTIMATE_HEADINGS, Forecast, Unforecastable},
         power_flow::LaptopDrawEstimate,
-        power_profile::profile_status_sections::profile_status_sections,
+        power_profile::profile_status_sections::profile_status_section,
         sample_spacing::SampleSpacing,
     },
 };
@@ -299,19 +299,14 @@ impl PowerProfileControl {
     }
 
     pub fn hover_card(&self) -> Vec<Section> {
-        let profile = Section::new(
-            SectionTitle::captioned(
-                "Power profile",
-                "Lower profiles trade speed for less power draw, heat and fan noise.",
-            ),
-            dictionary_table([LabeledValue::new("Active", self.control.readout_cell())]),
-        );
+        let active = LabeledValue::new("Active", self.control.readout_cell());
         let battery_life = (!self.estimates.is_empty()).then(|| self.battery_life_section());
-        let mut sections = self
-            .status
-            .hover_card_with(once(profile).chain(battery_life).collect());
-        sections.extend(self.status.sections_described_by(profile_status_sections));
-        sections
+        once(
+            self.status
+                .section(|profile_status| profile_status_section(profile_status, active)),
+        )
+        .chain(battery_life)
+        .collect()
     }
 
     fn battery_life_section(&self) -> Section {
@@ -330,13 +325,9 @@ impl PowerProfileControl {
                 Unforecastable::NoDrainHistory,
             ),
         });
-        Section::new(
-            SectionTitle::captioned(
-                "Battery life",
-                "Time until empty if you switch to each profile now.",
-            ),
-            headed_table(ESTIMATE_HEADINGS, lives),
-        )
+        Section::new(headed_table(ESTIMATE_HEADINGS, lives))
+            .titled("Battery life")
+            .captioned("Time until empty if you switch to each profile now.")
     }
 }
 

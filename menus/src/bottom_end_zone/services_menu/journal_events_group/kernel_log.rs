@@ -16,7 +16,7 @@ use sottomano_surfaces::{
     glyph_icons::phosphor::{Phosphor, Weight},
     hover_cards::{
         hover_card_body::{
-            Section, SectionTable, SectionTitle, headed_table,
+            Section, SectionTable, SectionWidget, headed_table,
             hover_card_source_delivery::HoverCard,
         },
         keyed_record_table::{ColumnHeading, TableRecord},
@@ -93,17 +93,14 @@ pub(super) fn kernel_log_panel_visibility(occurrences: &[KernelOccurrence]) -> P
     shown_while_alerting(occurrences.iter().map(|occurrence| occurrence.severity))
 }
 
-pub(super) fn kernel_log_hover_card(occurrences: &[KernelOccurrence]) -> Vec<Section> {
+pub(super) fn kernel_log_hover_card(occurrences: &[KernelOccurrence]) -> Section {
     if occurrences.is_empty() {
-        return Vec::new();
+        return Section::new(SectionWidget::paragraph(
+            "no kernel warnings in the last hour",
+        ));
     }
-    vec![Section::new(
-        SectionTitle::captioned(
-            "Messages",
-            "Kernel messages at warning or worse in the last hour, repeats merged.",
-        ),
-        kernel_message_table(occurrences),
-    )]
+    Section::new(kernel_message_table(occurrences))
+        .captioned("Kernel messages at warning or worse in the last hour, repeats merged.")
 }
 
 fn kernel_message_table(occurrences: &[KernelOccurrence]) -> SectionTable {
@@ -162,10 +159,9 @@ impl KernelLog {
         })
     }
 
-    pub fn sections(&self, now: SystemTime) -> Vec<Section> {
-        self.entries.sections_described_by(|entries| {
-            kernel_log_hover_card(&live_kernel_occurrences(entries, now))
-        })
+    pub fn sections(&self, now: SystemTime) -> Section {
+        self.entries
+            .section(|entries| kernel_log_hover_card(&live_kernel_occurrences(entries, now)))
     }
 
     fn status_look(&self, now: SystemTime) -> StatusLook {
@@ -316,6 +312,6 @@ impl CardedNode for KernelLog {
         _parent_state: Self::ParentState<'node>,
     ) -> HoverCard {
         self.gestures(config, from_parent)
-            .hover_card(self.sections(clock.wall))
+            .hover_card([self.sections(clock.wall)])
     }
 }

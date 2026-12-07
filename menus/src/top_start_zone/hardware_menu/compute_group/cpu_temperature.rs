@@ -11,7 +11,7 @@ use sottomano_surfaces::{
     },
     hover_cards::{
         hover_card_body::{
-            Section, SectionTitle, dictionary_table, headed_table,
+            Section, SectionWidget, dictionary_table, headed_table,
             hover_card_figure_payloads::ThreadCell, hover_card_source_delivery::HoverCard,
         },
         keyed_record_table::{ColumnHeading, TableRecord},
@@ -28,7 +28,7 @@ use sottomano_surfaces::{
     },
 };
 use sottomano_system_readings::{
-    SnapshotFetch, SnapshotSource,
+    DerivedSource, SnapshotFetch, SnapshotSource,
     cpu_memory_compute::{
         cpu_temperature::{
             CoreTemperature, CpuCoreTemperatures, CriticalOnset, Temperature, ThrottleLimit,
@@ -53,13 +53,16 @@ use super::{
     chiplet_live_state::ChipletLiveState,
     core_grid_sections::{CoreGridSection, PerCoreSample, cpu_ranges},
 };
-use crate::group_indicators::{
-    indicator_alert::NodeAlert,
-    node_tree::{
-        CardedNode, DrawPlacement, GroupState, IndicatorState, Liveness, NodeAction,
-        NodeStateMessage, NodeValue, PanelItem, PanelNode,
+use crate::{
+    group_indicators::{
+        indicator_alert::NodeAlert,
+        node_tree::{
+            CardedNode, DrawPlacement, GroupState, IndicatorState, Liveness, NodeAction,
+            NodeStateMessage, NodeValue, PanelItem, PanelNode,
+        },
+        subscribed_snapshot::SubscribedSnapshot,
     },
-    subscribed_snapshot::SubscribedSnapshot,
+    top_start_zone::hardware_menu::compute_group::CpuClock,
 };
 
 const CPU_TEMPERATURE_GLYPH: Phosphor = Phosphor::ThermometerSimple(Weight::Regular);
@@ -83,51 +86,54 @@ impl PerCoreSample for CoreTemperature {
     }
 }
 
-pub(super) fn temperature_hover_card(temperature: &Temperature) -> Vec<Section> {
+pub(super) fn temperature_hover_card(temperature: &Temperature) -> Section {
     let mut chips: Vec<&str> = temperature
         .samples
         .iter()
         .map(|sample| sample.chip.as_str())
         .collect();
     chips.dedup();
-    let summary = Section::new(
-        "Sensors",
-        dictionary_table(
-            [
-                Some(LabeledValue::new("Chips", chips.join(", "))),
-                Some(LabeledValue::new(
-                    "Samples",
-                    Quantity::count(temperature.samples.len()),
-                )),
-                temperature
-                    .lowest()
-                    .map(|lowest| LabeledValue::new("Min", Quantity::temperature(lowest))),
-                Some(LabeledValue::new(
-                    "Avg",
-                    Quantity::temperature(temperature.average()),
-                )),
-                Some(LabeledValue::new(
-                    "Max",
-                    Quantity::temperature(temperature.hottest()),
-                )),
-            ]
-            .into_iter()
-            .flatten(),
-        ),
-    );
-    match temperature.throttle_limit {
-        ThrottleLimit::ThrottlesAt(throttle) => vec![
-            summary,
-            Section::new(
-                "Thresholds",
-                dictionary_table([LabeledValue::new(
-                    "Throttles at",
-                    Quantity::temperature(throttle),
-                )]),
-            ),
-        ],
-        ThrottleLimit::Unreported => vec![summary],
-    }
+    let chiplet_rows = temperature
+        .samples
+        .iter()
+        .filter(|sample| sample.label.starts_with("Tccd"))
+        .map(|sample| {
+            LabeledValue::new(
+                sample.label.clone(),
+                Quantity::temperature(sample.temperature),
+            )
+        });
+    let throttle_row = match temperature.throttle_limit {
+        ThrottleLimit::ThrottlesAt(throttle) => Some(LabeledValue::new(
+            "Throttles at",
+            Quantity::temperature(throttle),
+        )),
+        ThrottleLimit::Unreported => None,
+    };
+    Section::new(dictionary_table(
+        [
+            Some(LabeledValue::new("Chips", chips.join(", "))),
+            Some(LabeledValue::new(
+                "Samples",
+                Quantity::count(temperature.samples.len()),
+            )),
+            temperature
+                .lowest()
+                .map(|lowest| LabeledValue::new("Min", Quantity::temperature(lowest))),
+            Some(LabeledValue::new(
+                "Avg",
+                Quantity::temperature(temperature.average()),
+            )),
+            Some(LabeledValue::new(
+                "Max",
+                Quantity::temperature(temperature.hottest()),
+            )),
+        ]
+        .into_iter()
+        .flatten()
+        .chain(chiplet_rows)
+        .chain(throttle_row),
+    ))
 }
 
 struct ThrottleScopeRow {
@@ -151,18 +157,12 @@ impl From<ThrottleScopeRow> for TableRecord<3> {
 }
 
 impl ChipletLiveState<'_> {
-    pub fn core_temperature_section(&self, temperatures: &CpuCoreTemperatures) -> Section {
+    pub fn core_temperature_body(&self, temperatures: &CpuCoreTemperatures) -> Section {
         CoreGridSection {
             topology: &temperatures.topology,
             samples: &temperatures.cores,
         }
-        .section(
-            SectionTitle::captioned(
-                "Cores",
-                "Each square is one physical core in core-number order, not die position, split \
-                 into its hardware threads; bar height shows the core's sensor against the \
-                 critical threshold.",
-            ),
+        .body(
             |group| self.title(group),
             |_, members| {
                 members
@@ -174,6 +174,27 @@ impl ChipletLiveState<'_> {
                     .collect()
             },
         )
+        .captioned(
+            "Each square is one physical core in core-number order, not die position, split into \
+             its hardware threads; bar height shows the core's sensor against the critical \
+             threshold.",
+        )
+    }
+}
+
+pub struct ThermalThrottling {
+    pub activity: ThermalThrottleActivity,
+}
+
+impl DerivedSource for ThermalThrottling {
+    type Base = CpuClock;
+
+    const NAME: &'static str = "Thermal throttling";
+
+    fn derive(cpu_clock: &CpuClock) -> Self {
+        ThermalThrottling {
+            activity: cpu_clock.thermal_throttle_activity.clone(),
+        }
     }
 }
 
@@ -359,55 +380,53 @@ impl CardedNode for CpuTemperature {
         let readings = from_parent;
         let sections: Vec<Section> = {
             let live = readings.live();
-            let throttling = readings.cpu_clock.sections_described_by(|cpu_clock| {
-                let activity = &cpu_clock.thermal_throttle_activity;
-                let ThermalThrottleActivity::Throttling {
-                    package,
-                    throttled_cores,
-                } = activity
-                else {
-                    return Vec::new();
-                };
-                let package_row = ThrottleScopeRow {
-                    scope: "Package",
-                    cpus: "all".to_owned(),
-                    throttled_time: *package,
-                };
-                let core_row = throttled_cores
-                    .iter()
-                    .map(|core| core.throttled_time)
-                    .max_by_key(|throttled_time| throttled_time.throttled)
-                    .map(|longest| ThrottleScopeRow {
-                        scope: "Core",
-                        cpus: cpu_ranges(throttled_cores.iter().map(|core| core.cpu)),
-                        throttled_time: longest,
+            let throttling =
+                readings
+                    .cpu_clock
+                    .derived_section(|throttling: &ThermalThrottling| {
+                        let activity = &throttling.activity;
+                        let ThermalThrottleActivity::Throttling {
+                            package,
+                            throttled_cores,
+                        } = activity
+                        else {
+                            return Section::new(SectionWidget::paragraph(
+                                "no throttling in the recent window",
+                            ));
+                        };
+                        let package_row = ThrottleScopeRow {
+                            scope: "Package",
+                            cpus: "all".to_owned(),
+                            throttled_time: *package,
+                        };
+                        let core_row = throttled_cores
+                            .iter()
+                            .map(|core| core.throttled_time)
+                            .max_by_key(|throttled_time| throttled_time.throttled)
+                            .map(|longest| ThrottleScopeRow {
+                                scope: "Core",
+                                cpus: cpu_ranges(throttled_cores.iter().map(|core| core.cpu)),
+                                throttled_time: longest,
+                            });
+                        Section::new(headed_table(
+                            [
+                                ColumnHeading::titled("CPUs"),
+                                ColumnHeading::titled("Throttled"),
+                                ColumnHeading::titled("Share"),
+                            ],
+                            once(package_row).chain(core_row),
+                        ))
+                        .captioned(
+                            "Time in the recent window during which the CPU slowed its own clock \
+                             because it ran hot, and that time as a share of the window.",
+                        )
                     });
-                vec![Section::new(
-                    SectionTitle::captioned(
-                        "Hardware throttling",
-                        "Time in the recent window during which the CPU slowed its own clock \
-                         because it ran hot, and that time as a share of the window.",
-                    ),
-                    headed_table(
-                        [
-                            ColumnHeading::titled("CPUs"),
-                            ColumnHeading::titled("Throttled"),
-                            ColumnHeading::titled("Share"),
-                        ],
-                        once(package_row).chain(core_row),
-                    ),
-                )]
-            });
-            let core_temperatures = self
-                .core_temperatures
-                .section_described_by(|temperatures| live.core_temperature_section(temperatures));
-            readings
-                .cpu_temperature
-                .sections_described_by(temperature_hover_card)
-                .into_iter()
-                .chain(throttling)
-                .chain([core_temperatures])
-                .collect()
+            vec![
+                readings.cpu_temperature.section(temperature_hover_card),
+                throttling,
+                self.core_temperatures
+                    .section(|temperatures| live.core_temperature_body(temperatures)),
+            ]
         };
         self.gestures(config, from_parent).hover_card(sections)
     }

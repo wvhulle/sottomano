@@ -12,7 +12,7 @@ use sottomano_surfaces::{
     },
     hover_cards::{
         hover_card_body::{
-            Section, SectionTitle, dictionary_table, headed_table,
+            Section, SectionWidget, dictionary_table, headed_table,
             hover_card_source_delivery::HoverCard,
         },
         keyed_record_table::{ColumnHeading, TableRecord},
@@ -22,6 +22,7 @@ use sottomano_surfaces::{
     localized_text::localized_quantities::Quantity,
     shell_theme::{menu_row_metrics::menu_metrics, themed_text::panel_text},
 };
+use sottomano_system_readings::DerivedSource;
 use sottomano_toml_config::Config;
 
 use crate::group_indicators::{
@@ -32,22 +33,62 @@ use crate::group_indicators::{
     subscribed_snapshot::SubscribedSnapshot,
 };
 
-pub struct RadioIndicator<'view> {
-    pub estimate: &'view BeaconDbEstimate,
+pub struct RadioObservations {
+    pub origin: FixOrigin,
 }
 
-impl RadioIndicator<'_> {
-    pub fn hover_card(&self) -> Vec<Section> {
-        let mut sections = vec![
-            observations_section(self.estimate),
-            held_back_access_points_section(self.estimate),
-        ];
-        if !self.estimate.serving_cells.is_empty() {
-            sections.push(serving_cells_section(self.estimate));
+impl DerivedSource for RadioObservations {
+    type Base = LocationUpdate;
+
+    const NAME: &'static str = "Radio observations";
+
+    fn derive(location: &LocationUpdate) -> Self {
+        RadioObservations {
+            origin: location.fix.origin.clone(),
         }
-        sections
     }
 }
+
+pub struct HeldBackAccessPoints {
+    pub origin: FixOrigin,
+}
+
+impl DerivedSource for HeldBackAccessPoints {
+    type Base = LocationUpdate;
+
+    const NAME: &'static str = "Held-back access points";
+
+    fn derive(location: &LocationUpdate) -> Self {
+        HeldBackAccessPoints {
+            origin: location.fix.origin.clone(),
+        }
+    }
+}
+
+pub struct ServingCells {
+    pub origin: FixOrigin,
+}
+
+impl DerivedSource for ServingCells {
+    type Base = LocationUpdate;
+
+    const NAME: &'static str = "Serving cells";
+
+    fn derive(location: &LocationUpdate) -> Self {
+        ServingCells {
+            origin: location.fix.origin.clone(),
+        }
+    }
+}
+
+fn radio_estimate(origin: &FixOrigin) -> Option<&BeaconDbEstimate> {
+    match origin {
+        FixOrigin::Estimated(estimate) => Some(estimate),
+        FixOrigin::Manual | FixOrigin::Pinned => None,
+    }
+}
+
+const NOT_ESTIMATED: &str = "the position does not come from a radio estimate";
 
 const fn cell_radio_label(cell_radio: CellRadio) -> &'static str {
     match cell_radio {
@@ -58,49 +99,45 @@ const fn cell_radio_label(cell_radio: CellRadio) -> &'static str {
     }
 }
 
-fn observations_section(estimate: &BeaconDbEstimate) -> Section {
-    Section::new(
-        SectionTitle::captioned(
-            "Observations",
-            "What the Wi-Fi scan and the modems reported, and what was sent to BeaconDB.",
-        ),
-        dictionary_table({
-            let observations = estimate.observations;
-            [
-                LabeledValue::new(
-                    "Access points seen",
-                    Quantity::count(observations.access_points_seen),
-                ),
-                LabeledValue::new(
-                    "Access points sent",
-                    Quantity::count(observations.access_points_submitted),
-                ),
-                LabeledValue::new("Cells seen", Quantity::count(observations.cells_seen)),
-                LabeledValue::new("Cells sent", Quantity::count(observations.cells_submitted)),
-            ]
-        }),
-    )
+fn observations_body(observed: &RadioObservations) -> Section {
+    let Some(estimate) = radio_estimate(&observed.origin) else {
+        return Section::new(SectionWidget::paragraph(NOT_ESTIMATED));
+    };
+    Section::new(dictionary_table({
+        let observations = estimate.observations;
+        [
+            LabeledValue::new(
+                "Access points seen",
+                Quantity::count(observations.access_points_seen),
+            ),
+            LabeledValue::new(
+                "Access points sent",
+                Quantity::count(observations.access_points_submitted),
+            ),
+            LabeledValue::new("Cells seen", Quantity::count(observations.cells_seen)),
+            LabeledValue::new("Cells sent", Quantity::count(observations.cells_submitted)),
+        ]
+    }))
+    .captioned("What the Wi-Fi scan and the modems reported, and what was sent to BeaconDB.")
 }
 
-fn held_back_access_points_section(estimate: &BeaconDbEstimate) -> Section {
-    Section::new(
-        SectionTitle::captioned(
-            "Held-back access points",
-            "Access points situo did not send, by reason.",
-        ),
-        dictionary_table({
-            let exclusions = estimate.observations.access_point_exclusions;
-            [
-                LabeledValue::new("Phone hotspot", Quantity::count(exclusions.mobile_hotspot)),
-                LabeledValue::new("Hidden", Quantity::count(exclusions.hidden)),
-                LabeledValue::new("Opted out", Quantity::count(exclusions.opted_out)),
-                LabeledValue::new(
-                    "Below the two-AP minimum",
-                    Quantity::count(exclusions.below_lookup_minimum),
-                ),
-            ]
-        }),
-    )
+fn held_back_access_points_body(held_back: &HeldBackAccessPoints) -> Section {
+    let Some(estimate) = radio_estimate(&held_back.origin) else {
+        return Section::new(SectionWidget::paragraph(NOT_ESTIMATED));
+    };
+    Section::new(dictionary_table({
+        let exclusions = estimate.observations.access_point_exclusions;
+        [
+            LabeledValue::new("Phone hotspot", Quantity::count(exclusions.mobile_hotspot)),
+            LabeledValue::new("Hidden", Quantity::count(exclusions.hidden)),
+            LabeledValue::new("Opted out", Quantity::count(exclusions.opted_out)),
+            LabeledValue::new(
+                "Below the two-AP minimum",
+                Quantity::count(exclusions.below_lookup_minimum),
+            ),
+        ]
+    }))
+    .captioned("Access points situo did not send, by reason.")
 }
 
 fn serving_cell_record(serving_cell: &ServingCell) -> TableRecord<4> {
@@ -115,24 +152,28 @@ fn serving_cell_record(serving_cell: &ServingCell) -> TableRecord<4> {
     )
 }
 
-fn serving_cells_section(estimate: &BeaconDbEstimate) -> Section {
+fn serving_cells_body(serving: &ServingCells) -> Section {
+    let Some(estimate) = radio_estimate(&serving.origin) else {
+        return Section::new(SectionWidget::paragraph(NOT_ESTIMATED));
+    };
+    if estimate.serving_cells.is_empty() {
+        return Section::new(SectionWidget::paragraph("no cells were sent"));
+    }
     let records: Vec<TableRecord<4>> = estimate
         .serving_cells
         .iter()
         .map(serving_cell_record)
         .collect();
-    Section::new(
-        SectionTitle::captioned("Serving cells", "Cells sent to BeaconDB."),
-        headed_table(
-            [
-                ColumnHeading::titled("MCC"),
-                ColumnHeading::titled("MNC"),
-                ColumnHeading::titled("Area"),
-                ColumnHeading::titled("Cell ID"),
-            ],
-            records,
-        ),
-    )
+    Section::new(headed_table(
+        [
+            ColumnHeading::titled("MCC"),
+            ColumnHeading::titled("MNC"),
+            ColumnHeading::titled("Area"),
+            ColumnHeading::titled("Cell ID"),
+        ],
+        records,
+    ))
+    .captioned("Cells sent to BeaconDB.")
 }
 
 pub struct RadioEstimate {
@@ -221,13 +262,11 @@ impl CardedNode for RadioEstimate {
         _parent_state: Self::ParentState<'node>,
     ) -> HoverCard {
         let location = from_parent;
-        let sections = 'sections: {
-            let Some(FixOrigin::Estimated(estimate)) = location.get().map(|fix| &fix.fix.origin)
-            else {
-                break 'sections Vec::new();
-            };
-            location.hover_card_with(RadioIndicator { estimate }.hover_card())
-        };
+        let sections = [
+            location.derived_section(observations_body),
+            location.derived_section(held_back_access_points_body),
+            location.derived_section(serving_cells_body),
+        ];
         self.gestures(config, from_parent).hover_card(sections)
     }
 }

@@ -1,3 +1,6 @@
+use std::iter::once;
+
+use chrono::{DateTime, Local};
 use corredo::popovers::{MenuRow, MenuRowContent};
 use iced::{Element, widget::Space};
 use sottomano_surfaces::{
@@ -17,7 +20,10 @@ use sottomano_surfaces::{
 use sottomano_system_readings::{
     SnapshotSource,
     ai_usage_spend::{
-        openrouter_credits::{OpenRouterSpend, SpanSpend},
+        openrouter_credits::{
+            OpenRouterSpend, OpenRouterSpendThisMonth, OpenRouterSpendThisWeek,
+            OpenRouterSpendToday, SpanSpend,
+        },
         usage_quota::Quota,
     },
 };
@@ -26,10 +32,7 @@ use sottomano_toml_config::{Config, severity::Severity};
 use crate::{
     bottom_end_zone::services_menu::{
         snapshot_presence,
-        spend_forecast_basis::{
-            MONTH_HEADING_FORMAT, WEEK_HEADING_FORMAT, monthly_budget_entry,
-            spend_forecast_basis_section,
-        },
+        spend_forecast_basis::{MONTH_HEADING_FORMAT, WEEK_HEADING_FORMAT, monthly_budget_entry},
     },
     group_indicators::{
         indicator_alert::NodeAlert,
@@ -59,58 +62,65 @@ pub(crate) fn spend_alert(spend: &OpenRouterSpend, clock: Clock) -> NodeAlert<No
     NodeAlert::from(spend_severity(spend, clock)).with_quota_windows(spend.quotas(clock.utc()))
 }
 
-pub(crate) fn spend_hover_card(spend: &OpenRouterSpend, clock: Clock) -> Vec<Section> {
+fn span_body(spent: &SpanSpend, now: DateTime<Local>, threshold: Option<LabeledValue>) -> Section {
+    let projected = spent
+        .projected_cost(now)
+        .map(|cost| LabeledValue::new("Projected Cost", Quantity::spend(cost)));
+    Section::new(dictionary_table(
+        once(LabeledValue::new(
+            "Cost",
+            Quantity::spend(spent.models.total()),
+        ))
+        .chain(projected)
+        .chain(threshold),
+    ))
+}
+
+pub(crate) fn spend_sections(
+    spend: &SubscribedSnapshot<OpenRouterSpend>,
+    clock: Clock,
+) -> [Section; 3] {
     let now = clock.local();
-    let daily_warning = LabeledValue::new("Daily Warning", Quantity::spend(spend.daily_warning()))
-        .level(spend.daily_severity());
-    let monthly_budget = monthly_budget_entry(
-        &spend.budget,
-        &spend.month.models.total(),
-        spend.month.projected_cost(now),
-    );
-    let span_section = |title: String, spent: &SpanSpend, threshold: Option<LabeledValue>| {
-        let projected = spent
-            .projected_cost(now)
-            .map(|cost| LabeledValue::new("Projected Cost", Quantity::spend(cost)));
-        Section::new(
-            title,
-            dictionary_table(
-                [
-                    Some(LabeledValue::new(
-                        "Cost",
-                        Quantity::spend(spent.models.total()),
-                    )),
-                    projected,
-                    threshold,
-                ]
-                .into_iter()
-                .flatten(),
-            ),
-        )
-    };
-    vec![
-        spend_forecast_basis_section([LabeledValue::new("Source", "OpenRouter analytics")]),
-        span_section("Today".to_owned(), &spend.today, Some(daily_warning)),
-        span_section(
-            spend
-                .week
-                .span
-                .since
-                .format(WEEK_HEADING_FORMAT)
-                .to_string(),
-            &spend.week,
-            None,
-        ),
-        span_section(
-            spend
-                .month
-                .span
-                .since
-                .format(MONTH_HEADING_FORMAT)
-                .to_string(),
-            &spend.month,
-            Some(monthly_budget),
-        ),
+    [
+        spend.derived_section(|today: &OpenRouterSpendToday| {
+            span_body(
+                &today.spend,
+                now,
+                Some(
+                    LabeledValue::new("Daily Warning", Quantity::spend(today.daily_warning))
+                        .level(today.daily_severity),
+                ),
+            )
+            .captioned("From OpenRouter analytics; projected at the cost per hour so far.")
+        }),
+        spend.derived_section(|week: &OpenRouterSpendThisWeek| {
+            span_body(&week.spend, now, None).captioned(
+                week.spend
+                    .span
+                    .since
+                    .format(WEEK_HEADING_FORMAT)
+                    .to_string(),
+            )
+        }),
+        spend.derived_section(|month: &OpenRouterSpendThisMonth| {
+            span_body(
+                &month.spend,
+                now,
+                Some(monthly_budget_entry(
+                    &month.budget,
+                    &month.spend.models.total(),
+                    month.spend.projected_cost(now),
+                )),
+            )
+            .captioned(
+                month
+                    .spend
+                    .span
+                    .since
+                    .format(MONTH_HEADING_FORMAT)
+                    .to_string(),
+            )
+        }),
     ]
 }
 
@@ -207,7 +217,7 @@ impl CardedNode for CreditSpend {
         _parent_state: Self::ParentState<'node>,
     ) -> HoverCard {
         let spend = from_parent;
-        let sections = { spend.sections_described_by(|spend| spend_hover_card(spend, clock)) };
-        self.gestures(config, from_parent).hover_card(sections)
+        self.gestures(config, from_parent)
+            .hover_card(spend_sections(spend, clock))
     }
 }

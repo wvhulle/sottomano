@@ -60,7 +60,7 @@ fn vpn_connection_state(connection: &VpnConnection) -> StatusLook {
     }
 }
 
-fn vpn_connection_hover_card(connection: &VpnConnection) -> Vec<Section> {
+fn vpn_connection_hover_card(connection: &VpnConnection) -> Section {
     let gateway = match &connection.remote_gateway {
         VpnRemoteGateway::Configured(gateway) => {
             vec![LabeledValue::new("Gateway", gateway.as_str())]
@@ -69,15 +69,12 @@ fn vpn_connection_hover_card(connection: &VpnConnection) -> Vec<Section> {
     };
     let protocol = LabeledValue::new(connection.name.as_str(), connection.protocol_label());
     let VpnActivity::Active(tunnel) = &connection.activity else {
-        return vec![Section::new(
-            "Connection",
-            dictionary_table(
-                [protocol]
-                    .into_iter()
-                    .chain(gateway)
-                    .chain([LabeledValue::new("State", "not connected")]),
-            ),
-        )];
+        return Section::new(dictionary_table(
+            [protocol]
+                .into_iter()
+                .chain(gateway)
+                .chain([LabeledValue::new("State", "not connected")]),
+        ));
     };
     let state_entry = LabeledValue::new("State", tunnel.vpn_state.label());
     let state_entry = match tunnel.vpn_state {
@@ -94,29 +91,21 @@ fn vpn_connection_hover_card(connection: &VpnConnection) -> Vec<Section> {
         ServerBanner::Message(banner) => vec![LabeledValue::new("Banner", banner.as_str())],
         ServerBanner::Silent => Vec::new(),
     };
-    vec![Section::new(
-        "Connection",
-        dictionary_table(
-            [protocol]
-                .into_iter()
-                .chain(gateway)
-                .chain([state_entry])
-                .chain(assigned_address("IPv4", &tunnel.ipv4))
-                .chain(assigned_address("IPv6", &tunnel.ipv6))
-                .chain(
-                    tunnel
-                        .dns
-                        .iter()
-                        .map(|nameserver| LabeledValue::new("DNS", nameserver.as_str())),
-                ),
-        ),
-    )]
-    .into_iter()
-    .chain(
-        (!banner_entries.is_empty())
-            .then(|| Section::new("Banner", dictionary_table(banner_entries))),
-    )
-    .collect()
+    Section::new(dictionary_table(
+        [protocol]
+            .into_iter()
+            .chain(gateway)
+            .chain([state_entry])
+            .chain(assigned_address("IPv4", &tunnel.ipv4))
+            .chain(assigned_address("IPv6", &tunnel.ipv6))
+            .chain(
+                tunnel
+                    .dns
+                    .iter()
+                    .map(|nameserver| LabeledValue::new("DNS", nameserver.as_str())),
+            )
+            .chain(banner_entries),
+    ))
 }
 
 pub struct VpnConnectionRow {
@@ -257,11 +246,9 @@ impl CardedNode for VpnConnectionRow {
         _parent_state: Self::ParentState<'node>,
     ) -> HoverCard {
         let readings = from_parent;
-        let sections = {
-            readings
-                .network_manager_vpns
-                .hover_card_with(vpn_connection_hover_card(&self.connection))
-        };
+        let sections = [readings
+            .network_manager_vpns
+            .section(|_| vpn_connection_hover_card(&self.connection))];
         self.gestures(config, from_parent).hover_card(sections)
     }
 }

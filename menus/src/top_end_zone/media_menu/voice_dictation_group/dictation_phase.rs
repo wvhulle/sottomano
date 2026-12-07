@@ -75,7 +75,7 @@ impl From<&NotulistDictation> for SwitchPosition {
     }
 }
 
-pub fn notulist_dictation_hover_card(dictation: &NotulistDictation) -> Vec<Section> {
+pub fn notulist_dictation_hover_card(dictation: &NotulistDictation) -> Section {
     let phase_indicator = LabeledValue::new("Dictation", phase_text(&dictation.phase));
     let error_rows = match &dictation.phase {
         DictationPhase::StoppedByError(dictation_error) => dictation_error_rows(dictation_error),
@@ -84,10 +84,9 @@ pub fn notulist_dictation_hover_card(dictation: &NotulistDictation) -> Vec<Secti
         | DictationPhase::Listening
         | DictationPhase::Finishing => Vec::new(),
     };
-    vec![Section::new(
-        "Status",
-        dictionary_table([phase_indicator].into_iter().chain(error_rows)),
-    )]
+    Section::new(dictionary_table(
+        [phase_indicator].into_iter().chain(error_rows),
+    ))
 }
 
 fn dictation_error_rows(dictation_error: &DictationError) -> Vec<LabeledValue> {
@@ -307,11 +306,7 @@ impl CardedNode for DictationPhaseSwitch {
         _parent_state: Self::ParentState<'node>,
     ) -> HoverCard {
         let readings = from_parent;
-        let sections = {
-            readings
-                .dictation
-                .sections_described_by(notulist_dictation_hover_card)
-        };
-        self.gestures(config, from_parent).hover_card(sections)
+        let sections = { readings.dictation.section(notulist_dictation_hover_card) };
+        self.gestures(config, from_parent).hover_card([sections])
     }
 }

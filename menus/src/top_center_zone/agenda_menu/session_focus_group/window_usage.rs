@@ -41,10 +41,7 @@ impl WindowUsage<'_> {
             )),
             longest,
         ];
-        Section::new(
-            "This window",
-            dictionary_table(entries.into_iter().flatten()),
-        )
+        Section::new(dictionary_table(entries.into_iter().flatten())).titled("This window")
     }
 
     fn projects(&self, last_day: Interval, now: DateTime<Utc>) -> Option<Section> {
@@ -61,10 +58,8 @@ impl WindowUsage<'_> {
             })
             .collect();
         (rows.len() > 1).then(|| {
-            Section::new(
-                "Projects in this window",
-                headed_table([ColumnHeading::titled("Active (24h)")], rows),
-            )
+            Section::new(headed_table([ColumnHeading::titled("Active (24h)")], rows))
+                .titled("Projects in this window")
         })
     }
 

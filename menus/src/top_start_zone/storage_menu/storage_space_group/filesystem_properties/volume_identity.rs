@@ -39,23 +39,21 @@ impl VolumeIdentityIndicator<'_> {
         }
     }
 
-    pub(super) fn hover_card(&self) -> Vec<Section> {
-        vec![Section::new(
-            "Identity",
-            dictionary_table(
-                [LabeledValue::new(
-                    "Filesystem",
-                    self.usage.mount.fs_type.clone(),
-                )]
-                .into_iter()
-                .chain(self.usage.volume.properties.iter().map(|property| {
-                    LabeledValue::new(property_title(property.kind), property.value.clone())
-                }))
-                .chain([LabeledValue::new(
-                    "Block size",
-                    Quantity::size(self.usage.block_size),
-                )]),
-            ),
-        )]
+    pub(super) fn hover_card(&self) -> Section {
+        Section::new(dictionary_table(
+            [LabeledValue::new(
+                "Filesystem",
+                self.usage.mount.fs_type.clone(),
+            )]
+            .into_iter()
+            .chain(self.usage.volume.properties.iter().map(|property| {
+                LabeledValue::new(property_title(property.kind), property.value.clone())
+            }))
+            .chain([LabeledValue::new(
+                "Block size",
+                Quantity::size(self.usage.block_size),
+            )]),
+        ))
+        .titled("Identity")
     }
 }

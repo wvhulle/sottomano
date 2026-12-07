@@ -71,27 +71,28 @@ impl UsbCable {
     pub fn hover_card(&self) -> Vec<Section> {
         match self.role {
             UsbCableRole::InputAndCharging => {
-                vec![Section::new(
-                    "Connection",
-                    dictionary_table([LabeledValue::new("Carries", "input and charging")]),
-                )]
+                vec![
+                    Section::new(dictionary_table([LabeledValue::new(
+                        "Carries",
+                        "input and charging",
+                    )]))
+                    .titled("Connection"),
+                ]
             }
             UsbCableRole::ChargingOnly => vec![
-                Section::new(
-                    "Connection",
-                    dictionary_table([
-                        LabeledValue::new("Carries", "charging only").level(Severity::Warning)
-                    ]),
-                ),
-                Section::new(
-                    "Input still goes over Bluetooth",
-                    SectionWidget::paragraph(
-                        "The controller was already connected over Bluetooth when the cable was \
-                         plugged in, so the kernel ignored the cable. Press to disconnect \
-                         Bluetooth, then plug the cable in again."
-                            .to_owned(),
-                    ),
-                ),
+                Section::new(dictionary_table([LabeledValue::new(
+                    "Carries",
+                    "charging only",
+                )
+                .level(Severity::Warning)]))
+                .titled("Connection"),
+                Section::new(SectionWidget::paragraph(
+                    "The controller was already connected over Bluetooth when the cable was \
+                     plugged in, so the kernel ignored the cable. Press to disconnect Bluetooth, \
+                     then plug the cable in again."
+                        .to_owned(),
+                ))
+                .titled("Input still goes over Bluetooth"),
             ],
         }
     }

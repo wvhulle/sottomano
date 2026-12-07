@@ -78,11 +78,11 @@ impl UnitSwitchIndicator {
         }
     }
 
-    fn status_sections(activity: UnitActivity) -> Vec<Section> {
-        vec![Section::new(
-            "Status",
-            dictionary_table([LabeledValue::new("Service", activity_text(activity))]),
-        )]
+    fn status_sections(activity: UnitActivity) -> Section {
+        Section::new(dictionary_table([LabeledValue::new(
+            "Service",
+            activity_text(activity),
+        )]))
     }
 }
 
@@ -229,11 +229,13 @@ impl UnitSwitch {
     }
 
     #[must_use]
-    pub fn hover_card(&self, service_readiness: ServiceReadiness) -> Vec<Section> {
-        let Some(sample) = self.switch_indicator(service_readiness) else {
-            return Vec::new();
-        };
-        self.active_state
-            .hover_card_with(UnitSwitchIndicator::status_sections(sample.activity))
+    pub fn hover_card(&self, service_readiness: ServiceReadiness) -> Section {
+        self.active_state.section(|unit_state| {
+            let activity = match (unit_state.activity, service_readiness) {
+                (UnitActivity::Running, ServiceReadiness::NotYetServing) => UnitActivity::Starting,
+                (activity, _) => activity,
+            };
+            UnitSwitchIndicator::status_sections(activity)
+        })
     }
 }

@@ -12,7 +12,9 @@ use sottomano_surfaces::{
         phosphor::{Phosphor, Weight},
     },
     hover_cards::{
-        hover_card_body::{Section, dictionary_table, hover_card_source_delivery::HoverCard},
+        hover_card_body::{
+            Section, SectionWidget, dictionary_table, hover_card_source_delivery::HoverCard,
+        },
         value_cells::LabeledValue,
     },
     indicator_group_identity::NodeName,
@@ -74,27 +76,24 @@ pub(super) fn entry_app(entry: &SteamContentEntry) -> &InstalledSteamApp {
     }
 }
 
-pub(super) fn entry_sections(entry: &SteamContentEntry, locale: Locale) -> Vec<Section> {
+pub(super) fn entry_sections(entry: &SteamContentEntry, locale: Locale) -> Section {
     let SteamContentEntry::Downloading(installed_app) = entry else {
-        return Vec::new();
+        return Section::new(SectionWidget::paragraph("not downloading"));
     };
-    vec![Section::new(
-        "Downloading",
-        dictionary_table([
-            LabeledValue::new(
-                "Downloaded",
-                Quantity::size(ByteSize::b(installed_app.bytes_downloaded)),
-            ),
-            LabeledValue::new(
-                "To download",
-                Quantity::size(ByteSize::b(installed_app.bytes_to_download)),
-            ),
-            LabeledValue::new(
-                "Progress",
-                Quantity::share(downloaded_share(installed_app)).localized_text(locale),
-            ),
-        ]),
-    )]
+    Section::new(dictionary_table([
+        LabeledValue::new(
+            "Downloaded",
+            Quantity::size(ByteSize::b(installed_app.bytes_downloaded)),
+        ),
+        LabeledValue::new(
+            "To download",
+            Quantity::size(ByteSize::b(installed_app.bytes_to_download)),
+        ),
+        LabeledValue::new(
+            "Progress",
+            Quantity::share(downloaded_share(installed_app)).localized_text(locale),
+        ),
+    ]))
 }
 
 pub struct DownloadEntryRow {
@@ -218,10 +217,8 @@ impl CardedNode for DownloadEntryRow {
         from_parent: Self::FromParent<'node>,
         _parent_state: Self::ParentState<'node>,
     ) -> HoverCard {
-        self.gestures(config, from_parent).hover_card(
-            from_parent
-                .activity
-                .hover_card_with(entry_sections(from_parent.entry, config.calendar.locale)),
-        )
+        self.gestures(config, from_parent).hover_card([from_parent
+            .activity
+            .section(|_| entry_sections(from_parent.entry, config.calendar.locale))])
     }
 }

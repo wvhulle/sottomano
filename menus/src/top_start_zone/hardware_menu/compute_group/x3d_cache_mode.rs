@@ -13,9 +13,7 @@ use sottomano_surfaces::{
         phosphor::{Phosphor, Weight},
     },
     hover_cards::{
-        hover_card_body::{
-            Section, SectionTitle, dictionary_table, hover_card_source_delivery::HoverCard,
-        },
+        hover_card_body::{Section, dictionary_table, hover_card_source_delivery::HoverCard},
         value_cells::LabeledValue,
     },
     indicator_group_identity::NodeName,
@@ -23,7 +21,7 @@ use sottomano_surfaces::{
 };
 use sottomano_system_commands::cpu_memory_compute::amd_x3d_mode_writes::write_x3d_cache_preference;
 use sottomano_system_readings::{
-    SnapshotSource,
+    DerivedSource, SnapshotSource,
     cpu_memory_compute::{
         amd_x3d_cache_preference::X3dCachePreference,
         cpu_topology::{CoreRole, CpuTopology},
@@ -32,13 +30,17 @@ use sottomano_system_readings::{
 };
 use sottomano_toml_config::Config;
 
-use super::{ComputeReadings, core_grid_sections::topology_facts};
-use crate::group_indicators::{
-    node_tree::{
-        CardedNode, DrawPlacement, GestureResponse, GroupState, IndicatorState, Liveness,
-        NodeAction, NodeGesture, NodeGestures, NodeStateMessage, NodeValue, PanelItem, PanelNode,
+use super::{ComputeReadings, core_grid_sections::cpu_ranges};
+use crate::{
+    group_indicators::{
+        node_tree::{
+            CardedNode, DrawPlacement, GestureResponse, GroupState, IndicatorState, Liveness,
+            NodeAction, NodeGesture, NodeGestures, NodeStateMessage, NodeValue, PanelItem,
+            PanelNode,
+        },
+        toggle_control::{SwitchPosition, ToggleControl, ToggleMessage, ToggleableSource},
     },
-    toggle_control::{SwitchPosition, ToggleControl, ToggleMessage, ToggleableSource},
+    top_start_zone::hardware_menu::compute_group::CpuClock,
 };
 
 const X3D_CACHE_PREFERENCE_GLYPH: Phosphor = Phosphor::Warehouse(Weight::Regular);
@@ -61,24 +63,48 @@ const fn suited_work(preference: X3dCachePreference) -> &'static str {
     }
 }
 
-fn chiplet_section(
-    topology: &CpuTopology,
-    preference: X3dCachePreference,
-    title: impl Into<SectionTitle>,
-) -> Section {
-    let role = favoured_role(preference);
-    Section::new(
-        title,
-        dictionary_table(
-            topology
-                .core_groups
-                .iter()
-                .find(|group| group.role == role)
-                .map(topology_facts)
-                .into_iter()
-                .flatten()
-                .chain([LabeledValue::new("Suits", suited_work(preference))]),
-        ),
+pub struct ChipletRoles {
+    pub topology: CpuTopology,
+}
+
+impl DerivedSource for ChipletRoles {
+    type Base = CpuClock;
+
+    const NAME: &'static str = "Chiplet roles";
+
+    fn derive(cpu_clock: &CpuClock) -> Self {
+        ChipletRoles {
+            topology: cpu_clock.topology.clone(),
+        }
+    }
+}
+
+fn chiplet_roles_body(roles: &ChipletRoles) -> Section {
+    Section::new(dictionary_table(
+        [X3dCachePreference::Cache, X3dCachePreference::Frequency]
+            .into_iter()
+            .flat_map(|preference| {
+                let role = favoured_role(preference);
+                roles
+                    .topology
+                    .core_groups
+                    .iter()
+                    .find(|group| group.role == role)
+                    .map(|group| {
+                        LabeledValue::new(
+                            role.title(),
+                            format!(
+                                "{}, suits {}",
+                                cpu_ranges(group.logical_cpus()),
+                                suited_work(preference)
+                            ),
+                        )
+                    })
+            }),
+    ))
+    .captioned(
+        "New work goes first to the favoured cores while they have idle capacity; the choice \
+         resets at reboot.",
     )
 }
 
@@ -257,29 +283,10 @@ impl CardedNode for X3dCacheMode {
     ) -> HoverCard {
         let readings = from_parent;
         let sections: Vec<Section> = {
-            let chiplet_roles = readings.cpu_clock.sections_described_by(|cpu_clock| {
-                vec![
-                    chiplet_section(
-                        &cpu_clock.topology,
-                        X3dCachePreference::Cache,
-                        SectionTitle::captioned(
-                            CoreRole::StackedCacheCores.title(),
-                            "New work goes first to the favoured cores while they have idle \
-                             capacity; the choice resets at reboot.",
-                        ),
-                    ),
-                    chiplet_section(
-                        &cpu_clock.topology,
-                        X3dCachePreference::Frequency,
-                        CoreRole::HighClockCores.title(),
-                    ),
-                ]
-            });
-            self.preference
-                .hover_card()
-                .into_iter()
-                .chain(chiplet_roles)
-                .collect()
+            vec![
+                self.preference.hover_card(),
+                readings.cpu_clock.derived_section(chiplet_roles_body),
+            ]
         };
         self.gestures(config, from_parent).hover_card(sections)
     }

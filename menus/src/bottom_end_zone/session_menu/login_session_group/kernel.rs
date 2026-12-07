@@ -11,9 +11,7 @@ use sottomano_surfaces::{
         simple_icons::SimpleIcon,
     },
     hover_cards::{
-        hover_card_body::{
-            Section, SectionTitle, dictionary_table, hover_card_source_delivery::HoverCard,
-        },
+        hover_card_body::{Section, dictionary_table, hover_card_source_delivery::HoverCard},
         value_cells::{LabeledValue, ValueCell},
         vendor_logo::{DistributionIds, VendorLogo},
     },
@@ -37,37 +35,32 @@ use crate::group_indicators::{
 
 pub(super) const KERNEL_NAME: &str = "Kernel";
 
-fn kernel_sections(system: &OperatingSystemIdentity) -> Vec<Section> {
-    vec![Section::new(
-        SectionTitle::captioned(
-            "Host and kernel under this session",
-            "The kernel drives this host's hardware and runs every process above it; a new \
-             version takes effect after a reboot.",
-        ),
-        dictionary_table(
-            [
-                Some(LabeledValue::new("Host", system.hostname.clone())),
-                Some(LabeledValue::new("Kernel", system.kernel.clone())),
-                Some(LabeledValue::new("OS", system.operating_system.clone())),
-                match system.chassis {
-                    Chassis::Undetermined => None,
-                    known_chassis => {
-                        Some(LabeledValue::new("Chassis", known_chassis.stored_name()))
-                    }
+fn kernel_sections(system: &OperatingSystemIdentity) -> Section {
+    Section::new(dictionary_table(
+        [
+            Some(LabeledValue::new("Host", system.hostname.clone())),
+            Some(LabeledValue::new("Kernel", system.kernel.clone())),
+            Some(LabeledValue::new("OS", system.operating_system.clone())),
+            match system.chassis {
+                Chassis::Undetermined => None,
+                known_chassis => Some(LabeledValue::new("Chassis", known_chassis.stored_name())),
+            },
+            Some(LabeledValue::new(
+                "Wiki",
+                ValueCell::BrandedLink {
+                    label: "Kernel".to_owned(),
+                    url: "https://wiki.archlinux.org/title/Kernel".to_owned(),
+                    glyph: SimpleIcon::ArchLinux.into(),
                 },
-                Some(LabeledValue::new(
-                    "Wiki",
-                    ValueCell::BrandedLink {
-                        label: "Kernel".to_owned(),
-                        url: "https://wiki.archlinux.org/title/Kernel".to_owned(),
-                        glyph: SimpleIcon::ArchLinux.into(),
-                    },
-                )),
-            ]
-            .into_iter()
-            .flatten(),
-        ),
-    )]
+            )),
+        ]
+        .into_iter()
+        .flatten(),
+    ))
+    .captioned(
+        "The kernel drives this host's hardware and runs every process above it; a new version \
+         takes effect after a reboot.",
+    )
 }
 
 pub struct KernelRow {
@@ -198,7 +191,7 @@ impl CardedNode for KernelRow {
         from_parent: Self::FromParent<'node>,
         _parent_state: Self::ParentState<'node>,
     ) -> HoverCard {
-        let sections = { self.system.sections_described_by(kernel_sections) };
-        self.gestures(config, from_parent).hover_card(sections)
+        let sections = { self.system.section(kernel_sections) };
+        self.gestures(config, from_parent).hover_card([sections])
     }
 }

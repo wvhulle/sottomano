@@ -17,7 +17,7 @@ fn explained_setting(key: &str, value: String, meaning: &str) -> TableRecord<2> 
     TableRecord::with_cells(key, [value.into(), ValueCell::Hint(meaning.to_owned())])
 }
 
-pub fn cpu_tuning_sections(cpu_tuning: &CpuTuning) -> Vec<Section> {
+pub fn cpu_tuning_sections(cpu_tuning: &CpuTuning) -> Section {
     let driver = match &cpu_tuning.driver_mode {
         KernelSetting::Exposed(mode) => format!("{} ({mode})", cpu_tuning.driver),
         KernelSetting::NotExposed => cpu_tuning.driver.clone(),
@@ -76,12 +76,8 @@ pub fn cpu_tuning_sections(cpu_tuning: &CpuTuning) -> Vec<Section> {
             "platform profiles this machine supports",
         ));
     }
-    let mut sections = vec![Section::new("CPU", headed_table(HEADINGS, cpu_rows))];
-    if !firmware_rows.is_empty() {
-        sections.push(Section::new(
-            "Firmware",
-            headed_table(HEADINGS, firmware_rows),
-        ));
-    }
-    sections
+    Section::new(headed_table(
+        HEADINGS,
+        cpu_rows.into_iter().chain(firmware_rows),
+    ))
 }

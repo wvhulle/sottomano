@@ -8,7 +8,9 @@ use sottomano_surfaces::{
     glyph_icons::phosphor::{Phosphor, Weight},
     hover_cards::{
         MouseGesture,
-        hover_card_body::{Section, dictionary_table, hover_card_source_delivery::HoverCard},
+        hover_card_body::{
+            Section, SectionWidget, dictionary_table, hover_card_source_delivery::HoverCard,
+        },
         value_cells::LabeledValue,
     },
     indicator_group_identity::NodeName,
@@ -197,9 +199,9 @@ impl CardedNode for ExitOffer {
         _parent_state: Self::ParentState<'node>,
     ) -> HoverCard {
         let readings = from_parent;
-        let sections = 'sections: {
-            let Some(Tailscale::Running(tailnet)) = readings.tailscale.get() else {
-                break 'sections Vec::new();
+        let sections = [readings.tailscale.section(|tailscale| {
+            let Tailscale::Running(tailnet) = tailscale else {
+                return Section::new(SectionWidget::paragraph("Tailscale is not running"));
             };
             let blocked_entry = match tailnet.offer_control() {
                 ExitOfferControl::BlockedByExitNodeInUse => vec![
@@ -207,18 +209,15 @@ impl CardedNode for ExitOffer {
                 ],
                 ExitOfferControl::Switchable(_) => Vec::new(),
             };
-            readings.tailscale.hover_card_with(vec![Section::new(
-                "Status",
-                dictionary_table(
-                    [LabeledValue::new(
-                        "Exit node",
-                        exit_offer_text(tailnet.exit_offer),
-                    )]
-                    .into_iter()
-                    .chain(blocked_entry),
-                ),
-            )])
-        };
+            Section::new(dictionary_table(
+                [LabeledValue::new(
+                    "Exit node",
+                    exit_offer_text(tailnet.exit_offer),
+                )]
+                .into_iter()
+                .chain(blocked_entry),
+            ))
+        })];
         self.gestures(config, from_parent).hover_card(sections)
     }
 }

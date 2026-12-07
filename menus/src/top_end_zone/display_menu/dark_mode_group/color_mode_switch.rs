@@ -191,6 +191,6 @@ impl CardedNode for ColorModeSwitch {
         _parent_state: Self::ParentState<'node>,
     ) -> HoverCard {
         self.gestures(config, from_parent)
-            .hover_card(self.mode_toggle.hover_card())
+            .hover_card([self.mode_toggle.hover_card()])
     }
 }

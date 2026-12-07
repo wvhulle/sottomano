@@ -1,4 +1,4 @@
-use std::num::NonZeroUsize;
+use std::{iter::once, num::NonZeroUsize};
 
 use bytesize::ByteSize;
 use chrono::Locale;
@@ -11,7 +11,9 @@ use sottomano_surfaces::{
         phosphor::{Phosphor, Weight},
     },
     hover_cards::{
-        hover_card_body::{Section, dictionary_table, hover_card_source_delivery::HoverCard},
+        hover_card_body::{
+            Section, SectionWidget, dictionary_table, hover_card_source_delivery::HoverCard,
+        },
         value_cells::LabeledValue,
     },
     indicator_group_identity::NodeName,
@@ -47,17 +49,16 @@ const FULL_PERCENT_LIMITS: SeverityLimits<i64> = SeverityLimits {
     critical: 90,
 };
 
-fn memory_processes_sections(memory_processes: &MemoryProcesses) -> Vec<Section> {
+fn memory_processes_sections(memory_processes: &MemoryProcesses) -> Section {
     if memory_processes.processes.is_empty() {
-        return Vec::new();
+        return Section::new(SectionWidget::paragraph("no processes listed"));
     }
-    vec![Section::new(
-        MemoryProcesses::NAME,
+    Section::new(
         dictionary_table(memory_processes.processes.iter().map(|process| {
             LabeledValue::new(process.name.clone(), Quantity::size(process.resident))
         }))
         .truncated_to(LISTED_PROCESSES),
-    )]
+    )
 }
 
 fn memory_alert<Message>(memory: &Memory, locale: Locale) -> NodeAlert<Message> {
@@ -87,15 +88,12 @@ fn memory_alert<Message>(memory: &Memory, locale: Locale) -> NodeAlert<Message> 
     )
 }
 
-fn memory_hover_card(memory: &Memory) -> Vec<Section> {
-    vec![Section::new(
-        "Usage",
-        dictionary_table([
-            LabeledValue::new("RAM used", Quantity::share(percent_fill(memory.percent()))),
-            LabeledValue::new("Used", Quantity::size(memory.used)),
-            LabeledValue::new("Total", Quantity::size(memory.total)),
-        ]),
-    )]
+fn memory_hover_card(memory: &Memory) -> Section {
+    Section::new(dictionary_table([
+        LabeledValue::new("RAM used", Quantity::share(percent_fill(memory.percent()))),
+        LabeledValue::new("Used", Quantity::size(memory.used)),
+        LabeledValue::new("Total", Quantity::size(memory.total)),
+    ]))
 }
 
 pub struct MemoryUsage {
@@ -239,13 +237,10 @@ impl CardedNode for MemoryUsage {
         _parent_state: Self::ParentState<'node>,
     ) -> HoverCard {
         let sections: Vec<Section> = {
-            self.memory
-                .sections_described_by(memory_hover_card)
-                .into_iter()
-                .chain(
-                    self.memory_processes
-                        .sections_described_by(memory_processes_sections),
-                )
+            once(self.memory.section(memory_hover_card))
+                .chain(once(
+                    self.memory_processes.section(memory_processes_sections),
+                ))
                 .collect()
         };
         self.gestures(config, from_parent).hover_card(sections)

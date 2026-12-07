@@ -4,7 +4,9 @@ use sottomano_surfaces::{
     background_runtime::clock::Clock,
     glyph_icons::phosphor::{Phosphor, Weight},
     hover_cards::{
-        hover_card_body::{Section, dictionary_table, hover_card_source_delivery::HoverCard},
+        hover_card_body::{
+            Section, SectionWidget, dictionary_table, hover_card_source_delivery::HoverCard,
+        },
         value_cells::LabeledValue,
     },
     indicator_group_identity::NodeName,
@@ -36,20 +38,18 @@ use crate::{
 
 pub(super) const SIGNAL_NAME: &str = "Signal";
 
-fn signal_link_sections(readings: &WifiAdapterReadings) -> Vec<Section> {
+fn signal_link_sections(readings: &WifiAdapterReadings) -> Section {
     let adapter = &readings.adapter;
     let AccessPointAssociation::Associated(link) = &adapter.link else {
         let radio_state = match readings.radio_power {
             RadioPower::On => "disconnected",
             RadioPower::Off => "radio off",
         };
-        return vec![Section::new(
-            "Link",
-            dictionary_table([
-                LabeledValue::new("Interface Name", adapter.device.as_str()),
-                LabeledValue::new("WiFi", radio_state),
-            ]),
-        )];
+        return Section::new(dictionary_table([
+            LabeledValue::new("Interface Name", adapter.device.as_str()),
+            LabeledValue::new("WiFi", radio_state),
+        ]))
+        .titled("Link");
     };
     let network_name = match &link.ssid {
         NetworkName::Broadcast(ssid) => {
@@ -57,33 +57,43 @@ fn signal_link_sections(readings: &WifiAdapterReadings) -> Vec<Section> {
         }
         NetworkName::Hidden => Vec::new(),
     };
-    vec![Section::new(
-        "Link",
-        dictionary_table(network_name.into_iter().chain([
-            LabeledValue::new(
-                "Signal Strength",
-                Quantity::share(percent_fill(link.signal)),
-            ),
-            LabeledValue::new("Security Type", link.security.as_str()),
-            LabeledValue::new("Frequency Band", Quantity::clock_megahertz(link.frequency)),
-            LabeledValue::new("Interface Name", adapter.device.as_str()),
-        ])),
-    )]
+    Section::new(dictionary_table(network_name.into_iter().chain([
+        LabeledValue::new(
+            "Signal Strength",
+            Quantity::share(percent_fill(link.signal)),
+        ),
+        LabeledValue::new("Security Type", link.security.as_str()),
+        LabeledValue::new("Frequency Band", Quantity::clock_megahertz(link.frequency)),
+        LabeledValue::new("Interface Name", adapter.device.as_str()),
+    ])))
+    .titled("Link")
 }
 
-fn adapter_identity_sections(details: &WifiAdapterDetails) -> Vec<Section> {
-    let mac_section = match &details.addressing {
-        AdapterAddressing::Addressed(addressing) => vec![Section::new(
-            "Addresses",
-            dictionary_table([LabeledValue::new("MAC Address", addressing.mac.as_str())]),
-        )],
-        AdapterAddressing::Disconnected => Vec::new(),
-    };
-    let identity_section = match &details.adapter {
-        AdapterIdentity::Identified(adapter) => vec![Section::from(adapter)],
-        AdapterIdentity::Virtual => Vec::new(),
-    };
-    mac_section.into_iter().chain(identity_section).collect()
+fn adapter_identity_sections(details: &WifiAdapterDetails) -> Section {
+    match &details.addressing {
+        AdapterAddressing::Addressed(addressing) => {
+            Section::new(dictionary_table([LabeledValue::new(
+                "MAC Address",
+                addressing.mac.as_str(),
+            )]))
+        }
+        AdapterAddressing::Disconnected => {
+            Section::new(SectionWidget::paragraph("the adapter is disconnected"))
+        }
+    }
+}
+
+fn adapter_hardware_sections(readings: &WifiAdapterReadings) -> Option<Section> {
+    let details = readings
+        .details
+        .get()?
+        .adapters
+        .iter()
+        .find(|adapter_details| adapter_details.device == readings.adapter.device)?;
+    match &details.adapter {
+        AdapterIdentity::Identified(adapter) => Some(Section::from(adapter)),
+        AdapterIdentity::Virtual => None,
+    }
 }
 
 pub struct AdapterSignal {
@@ -192,10 +202,13 @@ impl CardedNode for AdapterSignal {
     ) -> HoverCard {
         let readings = from_parent;
         let sections: Vec<Section> = {
-            signal_link_sections(readings)
-                .into_iter()
-                .chain(readings.adapter_detail_sections(adapter_identity_sections))
-                .collect()
+            [
+                signal_link_sections(readings),
+                readings.adapter_detail_sections(adapter_identity_sections),
+            ]
+            .into_iter()
+            .chain(adapter_hardware_sections(readings))
+            .collect()
         };
         self.gestures(config, from_parent).hover_card(sections)
     }

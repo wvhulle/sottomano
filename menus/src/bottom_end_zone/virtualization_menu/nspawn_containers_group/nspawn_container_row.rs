@@ -333,7 +333,7 @@ impl CardedNode for NspawnContainerRow {
                     ));
                 }
             }
-            vec![Section::new("Container", dictionary_table(detail_entries))]
+            vec![Section::new(dictionary_table(detail_entries)).titled("Container")]
         };
         self.gestures(config, from_parent).hover_card(sections)
     }

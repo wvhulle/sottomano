@@ -110,12 +110,17 @@ impl CardedNode for GameProcessesRow {
             if running_game.tracked_processes.is_empty() {
                 break 'sections Vec::new();
             }
-            vec![Section::new(
-                "Tracked by Steam",
-                dictionary_table(running_game.tracked_processes.iter().map(|process| {
-                    LabeledValue::new(process.process_id.to_string(), process.command_name.clone())
-                })),
-            )]
+            vec![
+                Section::new(dictionary_table(running_game.tracked_processes.iter().map(
+                    |process| {
+                        LabeledValue::new(
+                            process.process_id.to_string(),
+                            process.command_name.clone(),
+                        )
+                    },
+                )))
+                .titled("Tracked by Steam"),
+            ]
         };
         self.gestures(config, from_parent).hover_card(sections)
     }

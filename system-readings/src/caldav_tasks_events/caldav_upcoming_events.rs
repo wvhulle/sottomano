@@ -4,7 +4,7 @@ use chrono::{DateTime, Local};
 use futures::{Stream, future::join_all};
 
 use crate::{
-    SnapshotFetch, SnapshotSource,
+    DerivedSource, SnapshotFetch, SnapshotSource,
     caldav_tasks_events::{
         caldav_agenda::{
             AgendaSnapshotPolling, CaldavAccount, CalendarEntryQuery, CalendarHolding,
@@ -250,5 +250,22 @@ impl SnapshotSource for UpcomingEventList {
 
     fn delivery_cadence(&self) -> DeliveryCadence {
         DeliveryCadence::LivePushWithRecheck(self.push_recheck)
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CalendarAppLink {
+    pub provider: CaldavProvider,
+}
+
+impl DerivedSource for CalendarAppLink {
+    type Base = UpcomingEventList;
+
+    const NAME: &'static str = "Calendar app";
+
+    fn derive(upcoming_events: &UpcomingEventList) -> Self {
+        CalendarAppLink {
+            provider: upcoming_events.provider.clone(),
+        }
     }
 }

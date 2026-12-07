@@ -163,13 +163,13 @@ impl CardedNode for AllWifiRadios {
     ) -> HoverCard {
         let readings = from_parent;
         let sections = {
-            vec![Section::new(
-                "Radio power",
-                dictionary_table([LabeledValue::new(
+            vec![
+                Section::new(dictionary_table([LabeledValue::new(
                     ALL_WIFI_RADIOS_NAME,
                     readings.radio_power.label(),
-                )]),
-            )]
+                )]))
+                .titled("Radio power"),
+            ]
         };
         self.gestures(config, from_parent).hover_card(sections)
     }

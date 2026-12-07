@@ -75,17 +75,13 @@ pub(super) fn label_spans<'view>(config: &Config, media: &Media) -> Vec<Span<'vi
     vec![span(title.clone()).font(resolved_font_faces(&config.theme.font).regular)]
 }
 
-pub(super) fn player_hover_card(
-    player_snapshot: &SubscribedSnapshot<Media>,
-    media: &Media,
-) -> Vec<Section> {
-    player_snapshot.hover_card_with(vec![Section::new(
-        "Status",
-        dictionary_table([
+pub(super) fn player_hover_card(player_snapshot: &SubscribedSnapshot<Media>) -> Section {
+    player_snapshot.section(|media| {
+        Section::new(dictionary_table([
             LabeledValue::new("Player", media.identity.clone()),
             LabeledValue::new("State", media.status.label()),
-        ]),
-    )])
+        ]))
+    })
 }
 
 pub(super) fn cover_art_load(
@@ -132,11 +128,8 @@ impl PlayingTrack {
         readings: &PlayerReadings,
         desktop_entries: &DesktopEntries,
         clock: Clock,
-    ) -> Vec<Section> {
-        let Some(media) = readings.media.get() else {
-            return readings.media.sections_described_by(|_| Vec::new());
-        };
-        track_hover_card(&readings.media, media, desktop_entries, clock)
+    ) -> [Section; 2] {
+        track_hover_card(&readings.media, desktop_entries, clock)
     }
 }
 

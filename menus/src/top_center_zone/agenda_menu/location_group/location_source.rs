@@ -6,8 +6,13 @@ use iced::{Element, widget::Space};
 use situo_client::LocationUpdate;
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
-    hover_cards::hover_card_body::hover_card_source_delivery::HoverCard,
-    indicator_group_identity::NodeName, shell_theme::menu_row_metrics::menu_metrics,
+    hover_cards::{
+        hover_card_body::{Section, dictionary_table, hover_card_source_delivery::HoverCard},
+        value_cells::LabeledValue,
+    },
+    indicator_group_identity::NodeName,
+    localized_text::localized_quantities::Quantity,
+    shell_theme::menu_row_metrics::menu_metrics,
 };
 use sottomano_system_readings::SnapshotSource;
 use sottomano_toml_config::Config;
@@ -90,7 +95,18 @@ impl CardedNode for LocationSource {
         _parent_state: Self::ParentState<'node>,
     ) -> HoverCard {
         let location = from_parent;
-        let sections = { location.sections_described_by(|_| Vec::new()) };
-        self.gestures(config, from_parent).hover_card(sections)
+        self.gestures(config, from_parent)
+            .hover_card([location.section(|fix| {
+                Section::new(dictionary_table([
+                    LabeledValue::new(
+                        "Latitude",
+                        Quantity::angle(fix.fix.position.latitude).decimals(4),
+                    ),
+                    LabeledValue::new(
+                        "Longitude",
+                        Quantity::angle(fix.fix.position.longitude).decimals(4),
+                    ),
+                ]))
+            })])
     }
 }

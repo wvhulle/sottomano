@@ -190,6 +190,6 @@ impl CardedNode for SunFollow {
         _parent_state: Self::ParentState<'node>,
     ) -> HoverCard {
         let sections = { self.switch.hover_card(ServiceReadiness::Serving) };
-        self.gestures(config, from_parent).hover_card(sections)
+        self.gestures(config, from_parent).hover_card([sections])
     }
 }

@@ -12,7 +12,7 @@ use super::{
     oauth_usage_api::{self, PlanReply},
 };
 use crate::{
-    SnapshotFetch, SnapshotSource,
+    DerivedSource, SnapshotFetch, SnapshotSource,
     ai_usage_spend::{
         spend_money::{Money, minor_units_money},
         subscription_plan::SubscriptionPlan,
@@ -281,5 +281,97 @@ impl Overage {
         let currency = iso::find(&self.currency)?;
         let exponent = self.decimal_places.map_or(currency.exponent, u32::from);
         Some(minor_units_money(minor_units, currency, exponent))
+    }
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct ClaudeSessionWindow {
+    pub window: WindowUsage,
+}
+
+impl ClaudeSessionWindow {
+    #[must_use]
+    pub fn quota(&self, now: DateTime<Utc>) -> Option<Quota> {
+        self.window.quota("Claude session", SESSION_LENGTH, now)
+    }
+}
+
+impl DerivedSource for ClaudeSessionWindow {
+    type Base = ClaudeUsageWindows;
+
+    const NAME: &'static str = "Session window";
+
+    fn derive(windows: &ClaudeUsageWindows) -> Self {
+        ClaudeSessionWindow {
+            window: windows.session.clone(),
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct ClaudeWeeklyWindow {
+    pub window: WindowUsage,
+}
+
+impl ClaudeWeeklyWindow {
+    #[must_use]
+    pub fn quota(&self, now: DateTime<Utc>) -> Option<Quota> {
+        self.window.quota("Claude weekly limit", WEEKLY_LENGTH, now)
+    }
+}
+
+impl DerivedSource for ClaudeWeeklyWindow {
+    type Base = ClaudeUsageWindows;
+
+    const NAME: &'static str = "Weekly window";
+
+    fn derive(windows: &ClaudeUsageWindows) -> Self {
+        ClaudeWeeklyWindow {
+            window: windows.weekly.clone(),
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct ClaudeSonnetWindow {
+    pub window: SonnetWindow,
+}
+
+impl ClaudeSonnetWindow {
+    #[must_use]
+    pub fn quota(&self, now: DateTime<Utc>) -> Option<Quota> {
+        let SonnetWindow::Tracked(sonnet) = &self.window else {
+            return None;
+        };
+        sonnet.quota("Claude weekly Sonnet limit", WEEKLY_LENGTH, now)
+    }
+}
+
+impl DerivedSource for ClaudeSonnetWindow {
+    type Base = ClaudeUsageWindows;
+
+    const NAME: &'static str = "Weekly Sonnet window";
+
+    fn derive(windows: &ClaudeUsageWindows) -> Self {
+        ClaudeSonnetWindow {
+            window: windows.sonnet.clone(),
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct ClaudeExtraUsage {
+    pub offer: ExtraUsageOffer,
+}
+
+impl DerivedSource for ClaudeExtraUsage {
+    type Base = ClaudeUsageWindows;
+
+    const NAME: &'static str = "Extra usage";
+
+    fn derive(windows: &ClaudeUsageWindows) -> Self {
+        ClaudeExtraUsage {
+            offer: windows.extra.clone(),
+        }
     }
 }

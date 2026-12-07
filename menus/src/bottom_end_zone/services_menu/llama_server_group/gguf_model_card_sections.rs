@@ -1,7 +1,7 @@
 use sottomano_surfaces::{
     glyph_icons::simple_icons::SimpleIcon,
     hover_cards::{
-        hover_card_body::{Section, dictionary_table},
+        hover_card_body::{Section, SectionWidget, dictionary_table},
         value_cells::{LabeledValue, ValueCell},
     },
 };
@@ -76,13 +76,10 @@ fn gguf_metadata_rows(card: &GgufModelCard) -> Vec<LabeledValue> {
         .collect()
 }
 
-pub fn gguf_model_card_sections(gguf_model_card: &GgufModelCard) -> Vec<Section> {
+pub fn gguf_model_card_sections(gguf_model_card: &GgufModelCard) -> Section {
     let metadata_rows = gguf_metadata_rows(gguf_model_card);
     if metadata_rows.is_empty() {
-        return Vec::new();
+        return Section::new(SectionWidget::paragraph("the model file has no metadata"));
     }
-    vec![Section::new(
-        "GGUF metadata",
-        dictionary_table(metadata_rows),
-    )]
+    Section::new(dictionary_table(metadata_rows))
 }

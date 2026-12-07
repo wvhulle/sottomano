@@ -289,13 +289,13 @@ impl SliderControl {
     }
 
     pub(crate) fn readout_hover_card(&self) -> Vec<Section> {
-        vec![Section::new(
-            "Value",
-            dictionary_table([LabeledValue::new(
+        vec![
+            Section::new(dictionary_table([LabeledValue::new(
                 self.name.clone().into_owned(),
                 self.readout_cell(),
-            )]),
-        )]
+            )]))
+            .titled("Value"),
+        ]
     }
 }
 

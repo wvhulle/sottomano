@@ -72,7 +72,7 @@ impl CompressionSettingIndicator<'_> {
         }
     }
 
-    pub(super) fn hover_card(&self) -> Vec<Section> {
+    pub(super) fn hover_card(&self) -> Section {
         let compressed_sizes = match self {
             CompressionSettingIndicator::Bcachefs(space)
                 if space.compressed_extents.compressed > ByteSize::default() =>
@@ -92,13 +92,11 @@ impl CompressionSettingIndicator<'_> {
                 Vec::new()
             }
         };
-        vec![Section::new(
-            "Setting",
-            dictionary_table(
-                [LabeledValue::new("Compression", self.algorithm_text())]
-                    .into_iter()
-                    .chain(compressed_sizes),
-            ),
-        )]
+        Section::new(dictionary_table(
+            [LabeledValue::new("Compression", self.algorithm_text())]
+                .into_iter()
+                .chain(compressed_sizes),
+        ))
+        .titled("Setting")
     }
 }

@@ -10,7 +10,9 @@ use sottomano_surfaces::{
         phosphor::{Phosphor, Weight},
     },
     hover_cards::{
-        hover_card_body::{Section, dictionary_table, hover_card_source_delivery::HoverCard},
+        hover_card_body::{
+            Section, SectionWidget, dictionary_table, hover_card_source_delivery::HoverCard,
+        },
         value_cells::LabeledValue,
     },
     indicator_group_identity::NodeName,
@@ -18,7 +20,8 @@ use sottomano_surfaces::{
     shell_theme::{menu_row_metrics::menu_metrics, status_look::StatusLook},
 };
 use sottomano_system_readings::{
-    SnapshotSource, disk_storage::whole_disk_space_occupancy::DiskSpaceOccupancy,
+    SnapshotSource,
+    disk_storage::whole_disk_space_occupancy::{DiskSpaceOccupancy, FilesystemShares},
 };
 use sottomano_toml_config::Config;
 
@@ -31,29 +34,27 @@ use crate::group_indicators::{
     },
 };
 
-fn disk_space_hover_card(occupancy: &DiskSpaceOccupancy) -> Vec<Section> {
-    let summary = Section::new(
-        "Usage",
-        dictionary_table([
-            LabeledValue::new("Disk", occupancy.disk.as_str()),
-            LabeledValue::new("Used", Quantity::share(percent_fill(occupancy.used_pct()))),
-            LabeledValue::new("Free", Quantity::size(occupancy.free())),
-            LabeledValue::new("Capacity", Quantity::size(occupancy.capacity)),
-        ]),
-    );
-    let filesystem_shares = Section::new(
-        "Used by filesystem",
-        dictionary_table(occupancy.filesystem_shares.iter().map(|share| {
-            LabeledValue::new(
-                format!("{} ({})", share.mount_point.display(), share.fs_type),
-                Quantity::size(share.used_on_disk),
-            )
-        })),
-    );
-    if occupancy.filesystem_shares.is_empty() {
-        return vec![summary];
+fn disk_space_hover_card(occupancy: &DiskSpaceOccupancy) -> Section {
+    Section::new(dictionary_table([
+        LabeledValue::new("Disk", occupancy.disk.as_str()),
+        LabeledValue::new("Used", Quantity::share(percent_fill(occupancy.used_pct()))),
+        LabeledValue::new("Free", Quantity::size(occupancy.free())),
+        LabeledValue::new("Capacity", Quantity::size(occupancy.capacity)),
+    ]))
+}
+
+fn filesystem_shares_body(shares: &FilesystemShares) -> Section {
+    if shares.shares.is_empty() {
+        return Section::new(SectionWidget::paragraph(
+            "no mounted filesystems on this disk",
+        ));
     }
-    vec![summary, filesystem_shares]
+    Section::new(dictionary_table(shares.shares.iter().map(|share| {
+        LabeledValue::new(
+            format!("{} ({})", share.mount_point.display(), share.fs_type),
+            Quantity::size(share.used_on_disk),
+        )
+    })))
 }
 
 pub struct DiskSpace {
@@ -134,7 +135,9 @@ impl CardedNode for DiskSpace {
         _parent_state: Self::ParentState<'node>,
     ) -> HoverCard {
         let readings = from_parent;
-        let sections = { readings.space.sections_described_by(disk_space_hover_card) };
-        self.gestures(config, from_parent).hover_card(sections)
+        self.gestures(config, from_parent).hover_card([
+            readings.space.section(disk_space_hover_card),
+            readings.space.derived_section(filesystem_shares_body),
+        ])
     }
 }

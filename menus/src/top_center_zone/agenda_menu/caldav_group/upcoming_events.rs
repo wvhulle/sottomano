@@ -12,8 +12,8 @@ use sottomano_surfaces::{
     },
     hover_cards::{
         hover_card_body::{
-            LineOverflow, Section, SectionTitle, SectionWidget, dictionary_table,
-            headed_grouped_table, hover_card_source_delivery::HoverCard,
+            LineOverflow, Section, SectionWidget, dictionary_table, headed_grouped_table,
+            hover_card_source_delivery::HoverCard,
         },
         keyed_record_table::{ColumnHeading, TableRecord},
         value_cells::{LabeledValue, ValueCell},
@@ -36,7 +36,7 @@ use sottomano_system_readings::{
         agenda_moment_zones::AgendaMoment,
         caldav_event_query::{EventPhase, UpcomingEvent},
         caldav_server_provider::CaldavProvider,
-        caldav_upcoming_events::UpcomingEventList,
+        caldav_upcoming_events::{CalendarAppLink, UpcomingEventList},
         nextcloud_web_links::NextcloudWebRoot,
     },
 };
@@ -193,7 +193,7 @@ fn upcoming_events_state(upcoming_events: &UpcomingEventList, clock: Clock) -> S
     }
 }
 
-fn upcoming_events_hover_card(upcoming_events: &UpcomingEventList, clock: Clock) -> Vec<Section> {
+fn upcoming_events_hover_card(upcoming_events: &UpcomingEventList, clock: Clock) -> Section {
     let now = clock.local();
     let rows: Vec<_> = upcoming_events
         .events
@@ -204,46 +204,44 @@ fn upcoming_events_hover_card(upcoming_events: &UpcomingEventList, clock: Clock)
             provider: &upcoming_events.provider,
         })
         .collect();
-    let failed_subscription_sections =
-        upcoming_events
-            .failed_subscription_names
-            .iter()
-            .map(|calendar_name| {
-                Section::new(
-                    "Error",
-                    SectionWidget::paragraph(format!(
-                        "calendar {calendar_name} could not be downloaded"
-                    )),
-                )
-            });
-    let agenda_section = (!rows.is_empty()).then(|| {
-        Section::new(
-            SectionTitle::captioned(
-                "Agenda",
-                calendar_count_caption(upcoming_events.calendar_count),
-            ),
-            headed_grouped_table(
-                [
-                    ColumnHeading::titled("Date"),
-                    ColumnHeading::titled("Time"),
-                    ColumnHeading::titled("Location").align_x(Horizontal::Left),
-                ],
-                rows.chunk_by(|earlier, later| earlier.starts_on() == later.starts_on()),
-            )
-            .truncated_to(LISTED_EVENTS),
+    let failed_note: String = upcoming_events
+        .failed_subscription_names
+        .iter()
+        .map(|calendar_name| format!(" Calendar {calendar_name} could not be downloaded."))
+        .collect();
+    let caption = format!(
+        "{}{failed_note}",
+        calendar_count_caption(upcoming_events.calendar_count)
+    );
+    if rows.is_empty() {
+        return Section::new(SectionWidget::paragraph("no upcoming events")).captioned(caption);
+    }
+    Section::new(
+        headed_grouped_table(
+            [
+                ColumnHeading::titled("Date"),
+                ColumnHeading::titled("Time"),
+                ColumnHeading::titled("Location").align_x(Horizontal::Left),
+            ],
+            rows.chunk_by(|earlier, later| earlier.starts_on() == later.starts_on()),
         )
-        .line_overflow(LineOverflow::ScrollSideways)
-    });
-    let links_section = nextcloud_app_link(
-        "open Calendar",
-        &upcoming_events.provider,
-        NextcloudWebRoot::calendar_app,
+        .truncated_to(LISTED_EVENTS),
     )
-    .map(|calendar_link| Section::new("Links", dictionary_table([calendar_link])));
-    failed_subscription_sections
-        .chain(agenda_section)
-        .chain(links_section)
-        .collect()
+    .line_overflow(LineOverflow::ScrollSideways)
+    .captioned(caption)
+}
+
+fn calendar_app_body(calendar_app: &CalendarAppLink) -> Section {
+    match nextcloud_app_link(
+        "open Calendar",
+        &calendar_app.provider,
+        NextcloudWebRoot::calendar_app,
+    ) {
+        Some(link) => Section::new(dictionary_table([link])),
+        None => Section::new(SectionWidget::paragraph(
+            "the CalDAV server has no web app to link",
+        )),
+    }
 }
 
 pub struct UpcomingEvents {
@@ -376,10 +374,10 @@ impl CardedNode for UpcomingEvents {
         from_parent: Self::FromParent<'node>,
         _parent_state: Self::ParentState<'node>,
     ) -> HoverCard {
-        let sections = {
+        self.gestures(config, from_parent).hover_card([
             self.events
-                .sections_described_by(|events| upcoming_events_hover_card(events, clock))
-        };
-        self.gestures(config, from_parent).hover_card(sections)
+                .section(|events| upcoming_events_hover_card(events, clock)),
+            self.events.derived_section(calendar_app_body),
+        ])
     }
 }

@@ -147,14 +147,12 @@ impl CardedNode for FocusTimelineChart {
                 .ledger
                 .accounted(&config.panel_menus.agenda.session_focus);
             vec![
-                Section::new(
-                    "Last 24 hours",
-                    timeline_widget(readings.focus_timeline(config).timeline(
-                        clock.utc(),
-                        config.calendar.locale,
-                        resolved_text_face(&config.theme.font),
-                    )),
-                ),
+                Section::new(timeline_widget(readings.focus_timeline(config).timeline(
+                    clock.utc(),
+                    config.calendar.locale,
+                    resolved_text_face(&config.theme.font),
+                )))
+                .titled("Last 24 hours"),
                 BreakLog { accounting }.focus_settings(),
             ]
         };

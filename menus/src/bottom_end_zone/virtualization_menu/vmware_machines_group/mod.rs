@@ -77,7 +77,7 @@ fn detailed_sections(machine: &VmwareMachine, clock: Clock) -> Vec<Section> {
         ),
         LabeledValue::new("PID", machine.listing.pid.to_string()),
     ]);
-    vec![Section::new("Machine", dictionary_table(detail_entries))]
+    vec![Section::new(dictionary_table(detail_entries)).titled("Machine")]
 }
 
 impl ContainerFamily for VmwareFamily {
@@ -135,13 +135,13 @@ impl ContainerFamily for VmwareFamily {
 
     fn member_sections(member: &VmwareMember, clock: Clock) -> Vec<Section> {
         match member {
-            VmwareMember::Listed(listing) => vec![Section::new(
-                "Status",
-                dictionary_table([
+            VmwareMember::Listed(listing) => vec![
+                Section::new(dictionary_table([
                     LabeledValue::new("State", "running"),
                     LabeledValue::new("PID", listing.pid.to_string()),
-                ]),
-            )],
+                ]))
+                .titled("Status"),
+            ],
             VmwareMember::Detailed(machine) => detailed_sections(machine, clock),
         }
     }

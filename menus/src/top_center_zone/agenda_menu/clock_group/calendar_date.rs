@@ -96,22 +96,19 @@ fn until_next_midnight<Zone: TimeZone>(now: &DateTime<Zone>) -> Duration {
 }
 
 impl LocalDate {
-    fn hover_card(&self) -> Vec<Section> {
+    fn hover_card(&self) -> Section {
         let local = self.at;
-        vec![Section::new(
-            "Calendar",
-            dictionary_table([
-                LabeledValue::new(
-                    "Weekday",
-                    ValueCell::Time {
-                        at: local.with_timezone(&Utc),
-                        format: LocalizedTimeFormat::Weekday,
-                    },
-                ),
-                LabeledValue::new("Week", local.iso_week().week().to_string()),
-                LabeledValue::new("Day of year", local.ordinal().to_string()),
-            ]),
-        )]
+        Section::new(dictionary_table([
+            LabeledValue::new(
+                "Weekday",
+                ValueCell::Time {
+                    at: local.with_timezone(&Utc),
+                    format: LocalizedTimeFormat::Weekday,
+                },
+            ),
+            LabeledValue::new("Week", local.iso_week().week().to_string()),
+            LabeledValue::new("Day of year", local.ordinal().to_string()),
+        ]))
     }
 }
 
@@ -221,7 +218,7 @@ impl CardedNode for CalendarDate {
         from_parent: Self::FromParent<'node>,
         _parent_state: Self::ParentState<'node>,
     ) -> HoverCard {
-        let sections = { self.date.sections_described_by(LocalDate::hover_card) };
-        self.gestures(config, from_parent).hover_card(sections)
+        let sections = { self.date.section(LocalDate::hover_card) };
+        self.gestures(config, from_parent).hover_card([sections])
     }
 }

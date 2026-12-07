@@ -4,9 +4,11 @@ use corredo::{
 };
 use iced::{Element, widget::Space};
 use sottomano_surfaces::{
-    background_runtime::clock::Clock, glyph_icons::icon_glyph::IconGlyph,
-    hover_cards::hover_card_body::hover_card_source_delivery::HoverCard,
-    indicator_group_identity::NodeName, shell_theme::menu_row_metrics::menu_metrics,
+    background_runtime::clock::Clock,
+    glyph_icons::icon_glyph::IconGlyph,
+    hover_cards::hover_card_body::{Section, SectionWidget, hover_card_source_delivery::HoverCard},
+    indicator_group_identity::NodeName,
+    shell_theme::menu_row_metrics::menu_metrics,
 };
 use sottomano_system_readings::network_connectivity::ethernet_connection::PortLink;
 use sottomano_toml_config::Config;
@@ -87,11 +89,11 @@ impl CardedNode for PortDns {
         let sections = {
             readings.port_detail_sections(|port| {
                 let PortLink::Up(link) = &port.link else {
-                    return Vec::new();
+                    return Section::new(SectionWidget::paragraph("the link is down"));
                 };
                 dns_server_sections(&link.dns)
             })
         };
-        self.gestures(config, from_parent).hover_card(sections)
+        self.gestures(config, from_parent).hover_card([sections])
     }
 }

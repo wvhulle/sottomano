@@ -59,37 +59,22 @@ pub fn copilot_ccusage_alert(
         .with_quota_windows(ccusage.quotas(clock.utc()))
 }
 
-pub fn copilot_ccusage_hover_card(ccusage: &CopilotCcusage) -> Vec<Section> {
+pub fn copilot_ccusage_hover_card(ccusage: &CopilotCcusage) -> Section {
     let usage = &ccusage.period.usage;
-    vec![
-        Section::new(
-            "Subscription",
-            dictionary_table(
-                [
-                    LabeledValue::new("Plan", "copilot-cli"),
-                    LabeledValue::new("Source", "ccusage, local CLI session data"),
-                ]
-                .into_iter()
-                .chain([LabeledValue::new(
-                    "Monthly Budget",
-                    Quantity::spend(usd(Decimal::from(ccusage.budget.monthly_limit_usd))),
-                )]),
-            ),
+    Section::new(dictionary_table([
+        LabeledValue::new("Plan", "copilot-cli"),
+        LabeledValue::new(
+            "Monthly Budget",
+            Quantity::spend(usd(Decimal::from(ccusage.budget.monthly_limit_usd))),
         ),
-        Section::new(
-            ccusage
-                .period
-                .span
-                .since
-                .format(MONTH_HEADING_FORMAT)
-                .to_string(),
-            dictionary_table([
-                LabeledValue::new("Tokens", Quantity::count(usage.tokens)),
-                LabeledValue::new("Cost", Quantity::spend(usage.cost)),
-                LabeledValue::new("Models", usage.models.to_string()),
-            ]),
-        ),
-    ]
+        LabeledValue::new("Tokens", Quantity::count(usage.tokens)),
+        LabeledValue::new("Cost", Quantity::spend(usage.cost)),
+        LabeledValue::new("Models", usage.models.to_string()),
+    ]))
+    .captioned(format!(
+        "{}, from ccusage over local CLI session data",
+        ccusage.period.span.since.format(MONTH_HEADING_FORMAT)
+    ))
 }
 
 pub struct CopilotCliSpend {
@@ -183,7 +168,7 @@ impl CardedNode for CopilotCliSpend {
         _parent_state: Self::ParentState<'node>,
     ) -> HoverCard {
         let cli = from_parent;
-        let sections = { cli.sections_described_by(copilot_ccusage_hover_card) };
-        self.gestures(config, from_parent).hover_card(sections)
+        self.gestures(config, from_parent)
+            .hover_card([cli.section(copilot_ccusage_hover_card)])
     }
 }

@@ -13,7 +13,9 @@ use sottomano_surfaces::{
     background_runtime::{clock::Clock, terminal_command::TerminalCommand},
     glyph_icons::phosphor::{Phosphor, Weight},
     hover_cards::{
-        hover_card_body::{Section, headed_table, hover_card_source_delivery::HoverCard},
+        hover_card_body::{
+            Section, SectionWidget, headed_table, hover_card_source_delivery::HoverCard,
+        },
         keyed_record_table::{ColumnHeading, TableRecord},
         value_cells::ValueCell,
     },
@@ -60,24 +62,21 @@ pub(super) fn firmware_upgrades_badge(upgrades: &[FirmwareUpgrade]) -> usize {
     upgrades.len()
 }
 
-pub(super) fn firmware_upgrades_hover_card(upgrades: &[FirmwareUpgrade]) -> Vec<Section> {
+pub(super) fn firmware_upgrades_hover_card(upgrades: &[FirmwareUpgrade]) -> Section {
     if upgrades.is_empty() {
-        return Vec::new();
+        return Section::new(SectionWidget::paragraph("no firmware upgrades offered"));
     }
-    vec![Section::new(
-        LABEL,
-        headed_table(
-            [
-                ColumnHeading::titled("Vendor").align_x(Horizontal::Left),
-                ColumnHeading::titled("Installed"),
-                ColumnHeading::titled("Offered"),
-                ColumnHeading::titled("Released"),
-                ColumnHeading::titled("Urgency").align_x(Horizontal::Left),
-                ColumnHeading::titled("Summary").align_x(Horizontal::Left),
-            ],
-            upgrades.iter().map(firmware_upgrade_table_row),
-        ),
-    )]
+    Section::new(headed_table(
+        [
+            ColumnHeading::titled("Vendor").align_x(Horizontal::Left),
+            ColumnHeading::titled("Installed"),
+            ColumnHeading::titled("Offered"),
+            ColumnHeading::titled("Released"),
+            ColumnHeading::titled("Urgency").align_x(Horizontal::Left),
+            ColumnHeading::titled("Summary").align_x(Horizontal::Left),
+        ],
+        upgrades.iter().map(firmware_upgrade_table_row),
+    ))
 }
 
 fn firmware_upgrade_table_row(firmware_upgrade: &FirmwareUpgrade) -> TableRecord<6> {
@@ -265,8 +264,7 @@ impl CardedNode for FirmwareUpgrades {
         _parent_state: Self::ParentState<'node>,
     ) -> HoverCard {
         let firmware = from_parent;
-        let sections =
-            { firmware.sections_described_by(|upgrades| firmware_upgrades_hover_card(upgrades)) };
-        self.gestures(config, from_parent).hover_card(sections)
+        let sections = { firmware.section(|upgrades| firmware_upgrades_hover_card(upgrades)) };
+        self.gestures(config, from_parent).hover_card([sections])
     }
 }

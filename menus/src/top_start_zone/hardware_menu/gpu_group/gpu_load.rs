@@ -33,11 +33,11 @@ use crate::group_indicators::{
 pub const GPU_SNAPSHOT_FALLBACK_GLYPH: IconGlyph =
     IconGlyph::Phosphor(Phosphor::GraphicsCard(Weight::Regular));
 
-pub fn gpu_load_hover_card(snapshot: &GpuSnapshot) -> Vec<Section> {
-    vec![Section::new(
-        "Load",
-        dictionary_table([LabeledValue::new("GPU", Quantity::share(snapshot.load))]),
-    )]
+pub fn gpu_load_hover_card(snapshot: &GpuSnapshot) -> Section {
+    Section::new(dictionary_table([LabeledValue::new(
+        "GPU",
+        Quantity::share(snapshot.load),
+    )]))
 }
 
 pub fn gpu_icon_view<'node, Message: 'node>(
@@ -124,20 +124,13 @@ impl CardedNode for GpuLoad {
         _parent_state: Self::ParentState<'node>,
     ) -> HoverCard {
         let device = from_parent;
-        let sections: Vec<Section> = {
-            let model_sections = [Section::from(&device.model)];
-            match &device.access {
-                GpuDeviceAccess::Readable { snapshot, .. } => snapshot
-                    .sections_described_by(gpu_load_hover_card)
-                    .into_iter()
-                    .chain(model_sections)
-                    .collect(),
-                GpuDeviceAccess::Unreadable { handle_failure } => [handle_failure.source_state()]
-                    .into_iter()
-                    .chain(model_sections)
-                    .collect(),
+        let load_section = match &device.access {
+            GpuDeviceAccess::Readable { snapshot, .. } => snapshot.section(gpu_load_hover_card),
+            GpuDeviceAccess::Unreadable { handle_failure } => {
+                handle_failure.source_state(GpuSnapshot::NAME)
             }
         };
+        let sections = [load_section, Section::from(&device.model)];
         self.gestures(config, from_parent).hover_card(sections)
     }
 }

@@ -76,10 +76,7 @@ fn rating_rows(summary: &ProtonDbSummary) -> [LabeledValue; 4] {
     ]
 }
 
-fn compatibility_sections(
-    app_id: SteamAppId,
-    compatibility: &ProtonDbCompatibility,
-) -> Vec<Section> {
+fn compatibility_sections(app_id: SteamAppId, compatibility: &ProtonDbCompatibility) -> Section {
     let page_link = LabeledValue::new(
         "Reports page",
         ValueCell::Link {
@@ -88,14 +85,13 @@ fn compatibility_sections(
         },
     );
     match compatibility {
-        ProtonDbCompatibility::Rated(summary) => vec![Section::new(
-            "Proton compatibility",
-            dictionary_table(rating_rows(summary).into_iter().chain([page_link])),
-        )],
-        ProtonDbCompatibility::Unreported => vec![Section::new(
-            "Proton compatibility",
-            dictionary_table([LabeledValue::new("Rating", "no reports yet"), page_link]),
-        )],
+        ProtonDbCompatibility::Rated(summary) => Section::new(dictionary_table(
+            rating_rows(summary).into_iter().chain([page_link]),
+        )),
+        ProtonDbCompatibility::Unreported => Section::new(dictionary_table([
+            LabeledValue::new("Rating", "no reports yet"),
+            page_link,
+        ])),
     }
 }
 
@@ -194,10 +190,9 @@ impl CardedNode for ProtonDbRow {
     ) -> HoverCard {
         let sections = {
             let app_id = self.app_id;
-            self.compatibility.sections_described_by(|compatibility| {
-                compatibility_sections(app_id, compatibility)
-            })
+            self.compatibility
+                .section(|compatibility| compatibility_sections(app_id, compatibility))
         };
-        self.gestures(config, from_parent).hover_card(sections)
+        self.gestures(config, from_parent).hover_card([sections])
     }
 }

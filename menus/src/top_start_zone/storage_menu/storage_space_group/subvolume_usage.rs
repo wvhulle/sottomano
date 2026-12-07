@@ -13,7 +13,9 @@ use sottomano_surfaces::{
         phosphor::{Phosphor, Weight},
     },
     hover_cards::{
-        hover_card_body::{Section, dictionary_table, hover_card_source_delivery::HoverCard},
+        hover_card_body::{
+            Section, SectionWidget, dictionary_table, hover_card_source_delivery::HoverCard,
+        },
         value_cells::LabeledValue,
     },
     indicator_group_identity::NodeName,
@@ -56,7 +58,7 @@ impl SubvolumeUsageIndicator<'_> {
 }
 
 impl SubvolumeUsageIndicator<'_> {
-    fn hover_card(&self) -> Vec<Section> {
+    fn hover_card(&self) -> Section {
         let mounted_at = self
             .subvolume
             .mounts
@@ -76,19 +78,17 @@ impl SubvolumeUsageIndicator<'_> {
             })
             .into_iter()
             .flatten();
-        vec![Section::new(
-            "Usage",
-            dictionary_table(
-                [
-                    LabeledValue::new("Subvolume", self.subvolume.path.display().to_string()),
-                    LabeledValue::new("Mounted at", mounted_at),
-                    LabeledValue::new("Used", Quantity::size(self.subvolume.used)),
-                    LabeledValue::new("Share of filesystem", Quantity::share(self.pool_share())),
-                ]
-                .into_iter()
-                .chain(snapshot_entries),
-            ),
-        )]
+        Section::new(dictionary_table(
+            [
+                LabeledValue::new("Subvolume", self.subvolume.path.display().to_string()),
+                LabeledValue::new("Mounted at", mounted_at),
+                LabeledValue::new("Used", Quantity::size(self.subvolume.used)),
+                LabeledValue::new("Share of filesystem", Quantity::share(self.pool_share())),
+            ]
+            .into_iter()
+            .chain(snapshot_entries),
+        ))
+        .titled("Usage")
     }
 }
 
@@ -99,19 +99,16 @@ fn mount_description(mount: &SubvolumeMount) -> String {
     }
 }
 
-pub(crate) fn subvolume_usage_hover_card(usage: &BcachefsSubvolumeUsage) -> Vec<Section> {
+pub(crate) fn subvolume_usage_hover_card(usage: &BcachefsSubvolumeUsage) -> Section {
     if usage.subvolumes.is_empty() {
-        return Vec::new();
+        return Section::new(SectionWidget::paragraph("no subvolumes"));
     }
-    vec![Section::new(
-        "Usage",
-        dictionary_table(usage.subvolumes.iter().map(|subvolume| {
-            LabeledValue::new(
-                subvolume.path.display().to_string(),
-                Quantity::size(subvolume.used),
-            )
-        })),
-    )]
+    Section::new(dictionary_table(usage.subvolumes.iter().map(|subvolume| {
+        LabeledValue::new(
+            subvolume.path.display().to_string(),
+            Quantity::size(subvolume.used),
+        )
+    })))
 }
 
 pub fn subvolume_row_name(path: &Path) -> NodeName {
@@ -211,21 +208,21 @@ impl CardedNode for SubvolumeSpace {
         _parent_state: Self::ParentState<'node>,
     ) -> HoverCard {
         let readings = from_parent;
-        let sections = 'sections: {
-            let Some(usage) = readings.usage.get() else {
-                break 'sections Vec::new();
-            };
+        let sections = [readings.subvolume_usage.section(|_| {
             let Some(subvolume) = self.subvolume(readings) else {
-                break 'sections Vec::new();
+                return Section::new(SectionWidget::paragraph(
+                    "the subvolume is no longer listed",
+                ));
             };
-            readings.subvolume_usage.hover_card_with(
-                SubvolumeUsageIndicator {
-                    subvolume,
-                    pool_total: usage.total,
-                }
-                .hover_card(),
-            )
-        };
+            let Some(usage) = readings.usage.get() else {
+                return Section::new(SectionWidget::paragraph("the pool size is not read yet"));
+            };
+            SubvolumeUsageIndicator {
+                subvolume,
+                pool_total: usage.total,
+            }
+            .hover_card()
+        })];
         self.gestures(config, from_parent).hover_card(sections)
     }
 }
@@ -304,11 +301,7 @@ impl CardedNode for SubvolumeUsageFailure {
         _parent_state: Self::ParentState<'node>,
     ) -> HoverCard {
         let readings = from_parent;
-        let sections = {
-            readings
-                .subvolume_usage
-                .sections_described_by(subvolume_usage_hover_card)
-        };
-        self.gestures(config, from_parent).hover_card(sections)
+        let sections = { readings.subvolume_usage.section(subvolume_usage_hover_card) };
+        self.gestures(config, from_parent).hover_card([sections])
     }
 }

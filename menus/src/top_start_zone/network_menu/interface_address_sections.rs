@@ -3,7 +3,7 @@ use std::net::IpAddr;
 use sottomano_surfaces::{
     glyph_icons::phosphor::{Phosphor, Weight},
     hover_cards::{
-        hover_card_body::{Section, SectionTitle, dictionary_table},
+        hover_card_body::{Section, SectionWidget, dictionary_table},
         value_cells::LabeledValue,
     },
     localized_text::localized_quantities::Quantity,
@@ -85,49 +85,49 @@ pub fn address_section(label: &str, block: &AddressBlock) -> Section {
     if let RouterGateway::Routed(gateway) = &block.gateway {
         entries.push(LabeledValue::new("Gateway (Router)", gateway.as_str()));
     }
-    Section::new(label, dictionary_table(entries))
+    Section::new(dictionary_table(entries)).titled(label)
 }
 
 pub fn family_address_sections(
     family: AddressFamily,
     ipv4_assignment: &AddressAssignment,
     ipv6_assignment: &AddressAssignment,
-) -> Vec<Section> {
+) -> Section {
     let family_assignment = match family {
         AddressFamily::Ipv4 => ipv4_assignment,
         AddressFamily::Ipv6 => ipv6_assignment,
     };
     match family_assignment {
-        AddressAssignment::Assigned(block) => vec![address_section(family.title(), block)],
-        AddressAssignment::Unassigned => Vec::new(),
+        AddressAssignment::Assigned(block) => address_section(family.title(), block),
+        AddressAssignment::Unassigned => Section::new(SectionWidget::paragraph(format!(
+            "no {} address",
+            family.title()
+        ))),
     }
 }
 
 pub fn dns_section(servers: &[String]) -> Section {
-    Section::new(
-        "DNS",
-        dictionary_table(
-            servers
-                .iter()
-                .map(|server| LabeledValue::new("Server", server.as_str())),
-        ),
-    )
+    Section::new(dictionary_table(
+        servers
+            .iter()
+            .map(|server| LabeledValue::new("Server", server.as_str())),
+    ))
+    .titled("DNS")
 }
 
-pub fn dns_server_sections(servers: &[String]) -> Vec<Section> {
+pub fn dns_server_sections(servers: &[String]) -> Section {
     if servers.is_empty() {
-        return Vec::new();
+        return Section::new(SectionWidget::paragraph("no DNS servers"));
     }
-    vec![dns_section(servers)]
+    dns_section(servers)
 }
 
-pub fn link_stats_sections(
-    title: &str,
+pub fn link_stats_rows(
     rate_label: &str,
     rate: InformationRate,
     mtu: u32,
     fault_counters: InterfaceFaultCounters,
-) -> Vec<Section> {
+) -> Vec<LabeledValue> {
     let rate_entry = (rate > InformationRate::default())
         .then(|| LabeledValue::new(rate_label, Quantity::link_rate(rate)));
     let mtu_entry =
@@ -159,39 +159,28 @@ pub fn link_stats_sections(
     .map(|(fault_label, fault_count, fault_level)| {
         LabeledValue::new(fault_label, Quantity::count(fault_count)).level(fault_level)
     });
-    let link_rows: Vec<LabeledValue> = rate_entry
+    rate_entry
         .into_iter()
         .chain(mtu_entry)
         .chain(fault_entries)
-        .collect();
-    if link_rows.is_empty() {
-        return Vec::new();
-    }
-    vec![Section::new(title, dictionary_table(link_rows))]
+        .collect()
 }
 
 pub fn family_router_sections(
     latencies: &GatewayLatencies,
     interface_name: &str,
     family: AddressFamily,
-) -> Vec<Section> {
-    latencies
-        .gateways
-        .iter()
-        .filter(|gateway_latency| {
-            gateway_latency.interface == interface_name
-                && family == AddressFamily::from(gateway_latency.window.host)
-        })
-        .map(|gateway_latency| {
-            probe_window_section(
-                SectionTitle::captioned(
-                    "Router",
-                    "Echo round trips every five seconds to each router this link sends traffic \
-                     through. Slow or lost replies here point at the local network rather than \
-                     the provider.",
-                ),
-                &gateway_latency.window,
-            )
-        })
-        .collect()
+) -> Section {
+    match latencies.gateways.iter().find(|gateway_latency| {
+        gateway_latency.interface == interface_name
+            && family == AddressFamily::from(gateway_latency.window.host)
+    }) {
+        Some(gateway_latency) => probe_window_section(&gateway_latency.window).captioned(
+            "Echo round trips every five seconds to the router this link sends traffic through. \
+             Slow or lost replies here point at the local network rather than the provider.",
+        ),
+        None => Section::new(SectionWidget::paragraph(
+            "no router on this link answers probes",
+        )),
+    }
 }

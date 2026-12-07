@@ -1,3 +1,5 @@
+use std::iter::once;
+
 use corredo::{
     popovers::{MenuRow, MenuRowContent},
     theming::text_color,
@@ -7,7 +9,9 @@ use sottomano_surfaces::{
     background_runtime::clock::Clock,
     glyph_icons::{icon_glyph::IconGlyph, simple_icons::SimpleIcon},
     hover_cards::{
-        hover_card_body::{Section, dictionary_table, hover_card_source_delivery::HoverCard},
+        hover_card_body::{
+            Section, SectionWidget, dictionary_table, hover_card_source_delivery::HoverCard,
+        },
         value_cells::{LabeledValue, ValueCell},
     },
     indicator_group_identity::NodeName,
@@ -37,25 +41,24 @@ pub struct Article {
 }
 
 impl Article {
-    pub(super) fn hover_card(&self) -> Vec<Section> {
-        let mut sections = vec![Section::new(
-            "Wikipedia",
-            dictionary_table([LabeledValue::new(
+    pub(super) fn hover_card(&self) -> Section {
+        let summary_row = match &self.summary {
+            ArticleSummary::Extract(summary) => {
+                Some(LabeledValue::new("Summary", summary.as_str()))
+            }
+            ArticleSummary::Unextracted => None,
+        };
+        Section::new(dictionary_table(
+            once(LabeledValue::new(
                 "Article",
                 ValueCell::BrandedLink {
                     label: self.title.clone(),
                     url: self.url.clone(),
                     glyph: SimpleIcon::Wikipedia.into(),
                 },
-            )]),
-        )];
-        if let ArticleSummary::Extract(summary) = &self.summary {
-            sections.push(Section::new(
-                "Summary",
-                dictionary_table([LabeledValue::new(" ", summary.as_str())]),
-            ));
-        }
-        sections
+            ))
+            .chain(summary_row),
+        ))
     }
 }
 
@@ -160,13 +163,12 @@ impl CardedNode for WallpaperArticleLink {
         _parent_state: Self::ParentState<'node>,
     ) -> HoverCard {
         let lookup = from_parent;
-        let sections = 'sections: {
-            let Some(WallpaperArticle::Found(article)) = lookup.get().map(|found| &found.article)
-            else {
-                break 'sections Vec::new();
-            };
-            lookup.hover_card_with(article.hover_card())
-        };
+        let sections = [lookup.section(|found| match &found.article {
+            WallpaperArticle::Found(article) => article.hover_card(),
+            WallpaperArticle::Unmatched => Section::new(SectionWidget::paragraph(
+                "no Wikipedia article matches the place",
+            )),
+        })];
         self.gestures(config, from_parent).hover_card(sections)
     }
 }

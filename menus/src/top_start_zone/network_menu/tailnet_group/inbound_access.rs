@@ -21,7 +21,7 @@ use sottomano_surfaces::{
     shell_theme::menu_row_metrics::menu_metrics,
 };
 use sottomano_system_readings::{
-    SnapshotFetch,
+    DerivedSource, SnapshotFetch,
     network_connectivity::tailscale_inbound_access::{
         InboundAccessRule, InboundDestination, InboundPorts, TailscaleInboundAccess,
     },
@@ -117,87 +117,144 @@ fn granted_access_rows(
         .map(|(row_name, access)| GrantedAccessRow { row_name, access })
 }
 
-fn this_machine_section(rules: &[InboundAccessRule]) -> Option<Section> {
+pub struct ThisMachineAccess {
+    pub rules: Vec<InboundAccessRule>,
+}
+
+impl DerivedSource for ThisMachineAccess {
+    type Base = TailscaleInboundAccess;
+
+    const NAME: &'static str = "This machine";
+
+    fn derive(inbound_access: &TailscaleInboundAccess) -> Self {
+        ThisMachineAccess {
+            rules: inbound_access.rules.clone(),
+        }
+    }
+}
+
+pub struct HostedServiceAccess {
+    pub rules: Vec<InboundAccessRule>,
+}
+
+impl DerivedSource for HostedServiceAccess {
+    type Base = TailscaleInboundAccess;
+
+    const NAME: &'static str = "Services hosted here";
+
+    fn derive(inbound_access: &TailscaleInboundAccess) -> Self {
+        HostedServiceAccess {
+            rules: inbound_access.rules.clone(),
+        }
+    }
+}
+
+pub struct SubnetRouteAccess {
+    pub rules: Vec<InboundAccessRule>,
+}
+
+impl DerivedSource for SubnetRouteAccess {
+    type Base = TailscaleInboundAccess;
+
+    const NAME: &'static str = "Subnet routes";
+
+    fn derive(inbound_access: &TailscaleInboundAccess) -> Self {
+        SubnetRouteAccess {
+            rules: inbound_access.rules.clone(),
+        }
+    }
+}
+
+pub struct ExitNodeUsers {
+    pub rules: Vec<InboundAccessRule>,
+}
+
+impl DerivedSource for ExitNodeUsers {
+    type Base = TailscaleInboundAccess;
+
+    const NAME: &'static str = "Exit node used by";
+
+    fn derive(inbound_access: &TailscaleInboundAccess) -> Self {
+        ExitNodeUsers {
+            rules: inbound_access.rules.clone(),
+        }
+    }
+}
+
+fn this_machine_section(rules: &[InboundAccessRule]) -> Section {
     let access_by_source = access_grouped_by(rules, |rule| {
         (rule.destination == InboundDestination::ThisMachine).then(|| rule.source_name.clone())
     });
-    (!access_by_source.is_empty()).then(|| {
-        Section::new(
-            "This machine",
-            headed_table(
-                [ColumnHeading::titled("Ports").align_x(Horizontal::Left)],
-                granted_access_rows(&access_by_source),
-            ),
-        )
-    })
+    if access_by_source.is_empty() {
+        return Section::new(SectionWidget::paragraph(
+            "no tailnet member may reach this machine",
+        ));
+    }
+    Section::new(headed_table(
+        [ColumnHeading::titled("Ports").align_x(Horizontal::Left)],
+        granted_access_rows(&access_by_source),
+    ))
 }
 
 fn destination_section(
-    title: &'static str,
     rules: &[InboundAccessRule],
     destination_name_of: impl Fn(&InboundDestination) -> Option<&String>,
-) -> Option<Section> {
+) -> Section {
     let access_by_destination = access_grouped_by(rules, |rule| {
         destination_name_of(&rule.destination).cloned()
     });
-    (!access_by_destination.is_empty()).then(|| {
-        Section::new(
-            title,
-            headed_table(
-                [
-                    ColumnHeading::titled("Ports").align_x(Horizontal::Left),
-                    ColumnHeading::titled("From").align_x(Horizontal::Left),
-                ],
-                granted_access_rows(&access_by_destination),
-            ),
-        )
-    })
+    if access_by_destination.is_empty() {
+        return Section::new(SectionWidget::paragraph("none granted"));
+    }
+    Section::new(headed_table(
+        [
+            ColumnHeading::titled("Ports").align_x(Horizontal::Left),
+            ColumnHeading::titled("From").align_x(Horizontal::Left),
+        ],
+        granted_access_rows(&access_by_destination),
+    ))
 }
 
-fn exit_node_section(rules: &[InboundAccessRule]) -> Option<Section> {
+fn exit_node_section(rules: &[InboundAccessRule]) -> Section {
     let exit_node_users: BTreeSet<&str> = rules
         .iter()
         .filter(|rule| rule.destination == InboundDestination::ExitNodeInternet)
         .map(|rule| rule.source_name.as_str())
         .collect();
-    (!exit_node_users.is_empty()).then(|| {
-        Section::new(
-            "Exit node used by",
-            SectionWidget::paragraph(exit_node_users.into_iter().collect::<Vec<_>>().join(", ")),
-        )
-    })
+    if exit_node_users.is_empty() {
+        return Section::new(SectionWidget::paragraph(
+            "no member may use this machine as exit node",
+        ));
+    }
+    Section::new(SectionWidget::paragraph(
+        exit_node_users.into_iter().collect::<Vec<_>>().join(", "),
+    ))
 }
 
-fn tailscale_inbound_access_sections(
-    tailscale_inbound_access: &TailscaleInboundAccess,
-) -> Vec<Section> {
+fn inbound_access_sections(
+    inbound_access: &SubscribedSnapshot<TailscaleInboundAccess>,
+) -> [Section; 4] {
     [
-        this_machine_section(&tailscale_inbound_access.rules),
-        destination_section(
-            "Services hosted here",
-            &tailscale_inbound_access.rules,
-            |destination| match destination {
+        inbound_access
+            .derived_section(|access: &ThisMachineAccess| this_machine_section(&access.rules)),
+        inbound_access.derived_section(|access: &HostedServiceAccess| {
+            destination_section(&access.rules, |destination| match destination {
                 InboundDestination::HostedService { service_name } => Some(service_name),
                 InboundDestination::ThisMachine
                 | InboundDestination::SubnetRoute { .. }
                 | InboundDestination::ExitNodeInternet => None,
-            },
-        ),
-        destination_section(
-            "Subnet routes",
-            &tailscale_inbound_access.rules,
-            |destination| match destination {
+            })
+        }),
+        inbound_access.derived_section(|access: &SubnetRouteAccess| {
+            destination_section(&access.rules, |destination| match destination {
                 InboundDestination::SubnetRoute { network } => Some(network),
                 InboundDestination::ThisMachine
                 | InboundDestination::HostedService { .. }
                 | InboundDestination::ExitNodeInternet => None,
-            },
-        ),
-        exit_node_section(&tailscale_inbound_access.rules),
+            })
+        }),
+        inbound_access.derived_section(|access: &ExitNodeUsers| exit_node_section(&access.rules)),
     ]
-    .into_iter()
-    .flatten()
-    .collect()
 }
 
 pub struct InboundAccess {
@@ -299,10 +356,7 @@ impl CardedNode for InboundAccess {
         from_parent: Self::FromParent<'node>,
         _parent_state: Self::ParentState<'node>,
     ) -> HoverCard {
-        let sections = {
-            self.inbound_access
-                .sections_described_by(tailscale_inbound_access_sections)
-        };
-        self.gestures(config, from_parent).hover_card(sections)
+        self.gestures(config, from_parent)
+            .hover_card(inbound_access_sections(&self.inbound_access))
     }
 }

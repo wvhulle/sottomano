@@ -1,3 +1,5 @@
+use std::iter::once;
+
 use corredo::popovers::{MenuRow, MenuRowContent};
 use iced::Element;
 use sottomano_surfaces::{
@@ -40,6 +42,8 @@ use crate::group_indicators::{
     },
 };
 
+pub(crate) const METERED_CONNECTION_TITLE: &str = "Metered connection";
+
 const HI_RES_AUDIO_STREAM_KB_PER_S: f64 = 1_152.0;
 const HI_RES_VIDEO_STREAM_KB_PER_S: f64 = 3_125.0;
 
@@ -78,29 +82,25 @@ fn throughput_state(throughput: &Throughput) -> StatusLook {
 
 fn throughput_rate_section(throughput: &Throughput) -> Section {
     if throughput.interfaces.is_empty() {
-        return Section::new(
-            "Rate",
-            dictionary_table([LabeledValue::new("Interfaces", "none")]),
-        );
+        return Section::new(dictionary_table([LabeledValue::new("Interfaces", "none")]))
+            .titled("Rate");
     }
     let rate_label = match throughput.direction {
         NetworkTrafficDirection::Upload => "Up",
         NetworkTrafficDirection::Download => "Down",
     };
-    Section::new(
-        "Rate",
-        dictionary_table([
-            LabeledValue::new(rate_label, Quantity::transfer_rate(throughput.rate)),
-            LabeledValue::new("Peak", Quantity::transfer_rate(throughput.peak_rate)),
-            LabeledValue::new("Interfaces", throughput.interfaces.join(", ")),
-            LabeledValue::new(
-                "Capacity",
-                Quantity::transfer_rate(InformationRate::new::<megabyte_per_second>(
-                    SCALE_END_MB_PER_S,
-                )),
-            ),
-        ]),
-    )
+    Section::new(dictionary_table([
+        LabeledValue::new(rate_label, Quantity::transfer_rate(throughput.rate)),
+        LabeledValue::new("Peak", Quantity::transfer_rate(throughput.peak_rate)),
+        LabeledValue::new("Interfaces", throughput.interfaces.join(", ")),
+        LabeledValue::new(
+            "Capacity",
+            Quantity::transfer_rate(InformationRate::new::<megabyte_per_second>(
+                SCALE_END_MB_PER_S,
+            )),
+        ),
+    ]))
+    .titled("Rate")
 }
 
 fn metered_section(totals: &MeteredVolumeTotals, direction: NetworkTrafficDirection) -> Section {
@@ -108,17 +108,15 @@ fn metered_section(totals: &MeteredVolumeTotals, direction: NetworkTrafficDirect
         NetworkTrafficDirection::Download => transferred.received,
         NetworkTrafficDirection::Upload => transferred.sent,
     };
-    Section::new(
-        "Metered connection",
-        dictionary_table([
-            LabeledValue::new("Today", Quantity::size(in_direction(totals.today))),
-            LabeledValue::new("This cycle", Quantity::size(in_direction(totals.cycle))),
-            LabeledValue::new(
-                "Counted since",
-                totals.counting_since.format("%-d %b %Y").to_string(),
-            ),
-        ]),
-    )
+    Section::new(dictionary_table([
+        LabeledValue::new("Today", Quantity::size(in_direction(totals.today))),
+        LabeledValue::new("This cycle", Quantity::size(in_direction(totals.cycle))),
+        LabeledValue::new(
+            "Counted since",
+            totals.counting_since.format("%-d %b %Y").to_string(),
+        ),
+    ]))
+    .titled(METERED_CONNECTION_TITLE)
 }
 
 pub struct DirectionThroughput {
@@ -245,24 +243,20 @@ impl CardedNode for DirectionThroughput {
         _parent_state: Self::ParentState<'node>,
     ) -> HoverCard {
         let readings = from_parent;
-        let sections = {
-            readings.throughput.sections_described_by(|samples| {
-                let throughput = self.throughput(samples);
-                let metered = match samples.metering {
-                    Metering::Metered => readings
-                        .metered_volume
-                        .displayed_totals()
-                        .map(|totals| metered_section(&totals, throughput.direction))
-                        .into_iter()
-                        .collect(),
-                    Metering::Unmetered => Vec::new(),
-                };
-                [throughput_rate_section(throughput)]
-                    .into_iter()
-                    .chain(metered)
-                    .collect()
-            })
-        };
-        self.gestures(config, from_parent).hover_card(sections)
+        let metered = readings
+            .throughput
+            .get()
+            .and_then(|samples| match samples.metering {
+                Metering::Metered => readings
+                    .metered_volume
+                    .displayed_totals()
+                    .map(|totals| metered_section(&totals, self.throughput(samples).direction)),
+                Metering::Unmetered => None,
+            });
+        let rate = readings
+            .throughput
+            .section(|samples| throughput_rate_section(self.throughput(samples)));
+        self.gestures(config, from_parent)
+            .hover_card(once(rate).chain(metered))
     }
 }

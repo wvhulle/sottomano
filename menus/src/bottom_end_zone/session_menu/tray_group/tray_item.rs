@@ -122,22 +122,20 @@ fn tray_item_drawable(
     }
 }
 
-pub(super) fn tray_item_sections(item: &TrayItem) -> Vec<Section> {
-    vec![match &item.tooltip {
-        TrayTooltip::NoTooltip if item.name.is_empty() => return Vec::new(),
-        TrayTooltip::NoTooltip => {
-            Section::new("Tooltip", SectionWidget::paragraph(item.name.clone()))
+pub(super) fn tray_item_body(item: &TrayItem) -> Section {
+    match &item.tooltip {
+        TrayTooltip::NoTooltip if item.name.is_empty() => {
+            Section::new(SectionWidget::paragraph("no tooltip"))
         }
-        TrayTooltip::TitleOnly(title) => {
-            Section::new("Tooltip", SectionWidget::paragraph(title.clone()))
-        }
+        TrayTooltip::NoTooltip => Section::new(SectionWidget::paragraph(item.name.clone())),
+        TrayTooltip::TitleOnly(title) => Section::new(SectionWidget::paragraph(title.clone())),
         TrayTooltip::BodyOnly(body) => {
-            Section::new(item.name.clone(), SectionWidget::paragraph(body.clone()))
+            Section::new(SectionWidget::paragraph(body.clone())).captioned(item.name.clone())
         }
         TrayTooltip::TitledBody { title, body } => {
-            Section::new(title.clone(), SectionWidget::paragraph(body.clone()))
+            Section::new(SectionWidget::paragraph(body.clone())).captioned(title.clone())
         }
-    }]
+    }
 }
 
 #[derive(Clone, Copy)]
@@ -278,10 +276,8 @@ impl CardedNode for TrayItemRow {
         from_parent: Self::FromParent<'node>,
         _parent_state: Self::ParentState<'node>,
     ) -> HoverCard {
-        self.gestures(config, from_parent).hover_card(
-            from_parent
-                .items
-                .hover_card_with(tray_item_sections(from_parent.item)),
-        )
+        self.gestures(config, from_parent).hover_card([from_parent
+            .items
+            .section(|_| tray_item_body(from_parent.item))])
     }
 }

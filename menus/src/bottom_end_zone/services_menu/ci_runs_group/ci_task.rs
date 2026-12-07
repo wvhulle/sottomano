@@ -82,14 +82,12 @@ impl WatchedCiRunner<'_> {
     pub(super) fn failure_section(&self) -> Option<Section> {
         match &self.runner.access {
             RunnerAccess::Complete => None,
-            RunnerAccess::EngineUnreadable(failure) => Some(Section::new(
-                "Error",
-                SectionWidget::paragraph(failure.to_string()),
-            )),
-            RunnerAccess::AgentUnreachable(failure) => Some(Section::new(
-                "Error",
-                SectionWidget::paragraph(failure.to_string()),
-            )),
+            RunnerAccess::EngineUnreadable(failure) => {
+                Some(Section::new(SectionWidget::paragraph(failure.to_string())).titled("Error"))
+            }
+            RunnerAccess::AgentUnreachable(failure) => {
+                Some(Section::new(SectionWidget::paragraph(failure.to_string())).titled("Error"))
+            }
         }
     }
 }
@@ -178,9 +176,8 @@ fn task_hover_card(task: &CiTask) -> Vec<Section> {
             )])
             .collect(),
     };
-    vec![Section::new(
-        "Task",
-        dictionary_table(
+    vec![
+        Section::new(dictionary_table(
             [
                 LabeledValue::new("Task", task_full_name(task)),
                 LabeledValue::new("Running", joined_or_none(&task.activities)),
@@ -190,8 +187,9 @@ fn task_hover_card(task: &CiTask) -> Vec<Section> {
             .chain(usage)
             .chain(deadline)
             .chain(web_log_entry(&task.web_log)),
-        ),
-    )]
+        ))
+        .titled("Task"),
+    ]
 }
 
 const CANCEL_RUN_HINT: &str = "Cancel run";

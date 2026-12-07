@@ -1,14 +1,19 @@
 use std::path::PathBuf;
 
-use corredo::popovers::{MenuRow, MenuRowContent};
+use corredo::{
+    data_tables::ColumnHeading,
+    popovers::{MenuRow, MenuRowContent},
+};
 use iced::{Element, Subscription};
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
     glyph_icons::phosphor::{Phosphor, Weight},
     hover_cards::{
         hover_card_body::{
-            Section, SectionTitle, dictionary_table, hover_card_source_delivery::HoverCard,
+            Section, SectionWidget, dictionary_table, headed_table,
+            hover_card_source_delivery::HoverCard,
         },
+        keyed_record_table::TableRecord,
         value_cells::LabeledValue,
     },
     indicator_group_identity::NodeName,
@@ -21,7 +26,9 @@ use sottomano_surfaces::{
 use sottomano_system_readings::{
     SnapshotFetch, SnapshotSource,
     ai_usage_spend::{
-        openrouter_credits::{CreditStanding, KeyLimit, LimitReset, OpenRouterStrictBudget},
+        openrouter_credits::{
+            CreditStanding, LimitReset, OpenRouterKeyLimits, OpenRouterStrictBudget,
+        },
         spend_money::Money,
     },
     system_protocol_clients::dbus_desktop_buses::{OnBus, SystemBus},
@@ -45,34 +52,46 @@ pub(crate) fn strict_budget_panel_visibility(budget: &OpenRouterStrictBudget) ->
     }
 }
 
-pub(crate) fn strict_budget_hover_card(budget: &OpenRouterStrictBudget) -> Vec<Section> {
-    [Section::new(
-        "Credits",
-        dictionary_table([
-            remaining_entry(budget.credits.remaining()),
-            LabeledValue::new("Lifetime Purchased", Quantity::spend(budget.credits.total)),
-        ]),
-    )]
-    .into_iter()
-    .chain(budget.key_limits.iter().map(key_limit_section))
-    .collect()
+pub(crate) fn strict_budget_hover_card(budget: &OpenRouterStrictBudget) -> Section {
+    Section::new(dictionary_table([
+        remaining_entry(budget.credits.remaining()),
+        LabeledValue::new("Lifetime Purchased", Quantity::spend(budget.credits.total)),
+    ]))
 }
 
-fn key_limit_section(key_limit: &KeyLimit) -> Section {
-    let mut limit_rows = vec![
-        LabeledValue::new("Limit", Quantity::spend(key_limit.limit)),
-        remaining_entry(key_limit.remaining),
-    ];
-    match key_limit.reset {
-        LimitReset::Daily => limit_rows.push(LabeledValue::new("Resets", "daily")),
-        LimitReset::Weekly => limit_rows.push(LabeledValue::new("Resets", "weekly")),
-        LimitReset::Monthly => limit_rows.push(LabeledValue::new("Resets", "monthly")),
-        LimitReset::Never => {}
+fn key_limits_body(key_limits: &OpenRouterKeyLimits) -> Section {
+    if key_limits.key_limits.is_empty() {
+        return Section::new(SectionWidget::paragraph("no API key has a limit"));
     }
-    Section::new(
-        SectionTitle::captioned(key_limit.name.as_str(), "API key limit"),
-        dictionary_table(limit_rows),
-    )
+    Section::new(headed_table(
+        [
+            ColumnHeading::titled("Limit"),
+            ColumnHeading::titled("Remaining"),
+            ColumnHeading::titled("Resets"),
+        ],
+        key_limits.key_limits.iter().map(|key_limit| {
+            let remaining_level = if key_limit.remaining.is_positive() {
+                Severity::Normal
+            } else {
+                Severity::Critical
+            };
+            TableRecord::with_cells(
+                key_limit.name.clone(),
+                [
+                    Quantity::spend(key_limit.limit).into(),
+                    Quantity::spend(key_limit.remaining).into(),
+                    match key_limit.reset {
+                        LimitReset::Daily => "daily",
+                        LimitReset::Weekly => "weekly",
+                        LimitReset::Monthly => "monthly",
+                        LimitReset::Never => "never",
+                    }
+                    .into(),
+                ],
+            )
+            .level(remaining_level)
+        }),
+    ))
 }
 
 fn remaining_entry(remaining: Money) -> LabeledValue {
@@ -241,7 +260,9 @@ impl CardedNode for StrictBudget {
         from_parent: Self::FromParent<'node>,
         _parent_state: Self::ParentState<'node>,
     ) -> HoverCard {
-        let sections = { self.budget.sections_described_by(strict_budget_hover_card) };
-        self.gestures(config, from_parent).hover_card(sections)
+        self.gestures(config, from_parent).hover_card([
+            self.budget.section(strict_budget_hover_card),
+            self.budget.derived_section(key_limits_body),
+        ])
     }
 }

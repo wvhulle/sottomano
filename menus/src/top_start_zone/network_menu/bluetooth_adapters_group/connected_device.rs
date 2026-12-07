@@ -374,9 +374,8 @@ impl CardedNode for ConnectedPeripheral {
                 DeviceBattery::Reported {
                     level_percent,
                     charging,
-                } => vec![Section::new(
-                    "Battery",
-                    dictionary_table(
+                } => vec![
+                    Section::new(dictionary_table(
                         once(LabeledValue::new(
                             "Level",
                             Quantity::whole_percent(level_percent),
@@ -385,15 +384,19 @@ impl CardedNode for ConnectedPeripheral {
                             charging_description(charging)
                                 .map(|description| LabeledValue::new("Status", description)),
                         ),
-                    ),
-                )],
+                    ))
+                    .titled("Battery"),
+                ],
                 DeviceBattery::Unreported => Vec::new(),
             };
             (!self.device.name.is_empty())
-                .then(|| Section::new("Device", SectionWidget::paragraph(self.device.name.clone())))
+                .then(|| {
+                    Section::new(SectionWidget::paragraph(self.device.name.clone()))
+                        .titled("Device")
+                })
                 .into_iter()
                 .chain(input_reports)
-                .chain([Section::new("Link", dictionary_table([reconnects]))])
+                .chain([Section::new(dictionary_table([reconnects])).titled("Link")])
                 .chain(
                     KernelErrorListing {
                         kernel_errors: &kernel_errors,

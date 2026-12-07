@@ -90,7 +90,7 @@ fn detailed_sections(container: &ApptainerContainer, clock: Clock) -> Vec<Sectio
             LabeledValue::new("Runtime", container.runtime_title.clone()),
             LabeledValue::new("PID", container.listing.runtime_pid.to_string()),
         ]);
-    vec![Section::new("Instance", dictionary_table(detail_entries))]
+    vec![Section::new(dictionary_table(detail_entries)).titled("Instance")]
 }
 
 impl ContainerFamily for ApptainerFamily {
@@ -151,13 +151,13 @@ impl ContainerFamily for ApptainerFamily {
 
     fn member_sections(member: &ApptainerMember, clock: Clock) -> Vec<Section> {
         match member {
-            ApptainerMember::Listed(_) => vec![Section::new(
-                "Status",
-                dictionary_table([LabeledValue::new(
+            ApptainerMember::Listed(_) => vec![
+                Section::new(dictionary_table([LabeledValue::new(
                     "State",
                     ContainerRunState::Running.label(),
-                )]),
-            )],
+                )]))
+                .titled("Status"),
+            ],
             ApptainerMember::Detailed(container) => detailed_sections(container, clock),
         }
     }

@@ -7,7 +7,9 @@ use sottomano_surfaces::{
     background_runtime::clock::Clock,
     glyph_icons::phosphor::{Phosphor, Weight},
     hover_cards::{
-        hover_card_body::{Section, dictionary_table, hover_card_source_delivery::HoverCard},
+        hover_card_body::{
+            Section, SectionWidget, dictionary_table, hover_card_source_delivery::HoverCard,
+        },
         value_cells::{LabeledValue, ValueCell},
     },
     indicator_group_identity::NodeName,
@@ -20,7 +22,8 @@ use sottomano_system_readings::{
     SnapshotFetch, SnapshotSource,
     ai_usage_spend::{
         claude_usage::{
-            ClaudeUsageWindows, ExtraAllowance, ExtraSpend, ExtraUsage, ExtraUsageOffer,
+            ClaudeExtraUsage, ClaudeSessionWindow, ClaudeSonnetWindow, ClaudeUsageWindows,
+            ClaudeWeeklyWindow, ExtraAllowance, ExtraSpend, ExtraUsage, ExtraUsageOffer,
             SonnetWindow, WindowUsage,
         },
         subscription_plan::SubscriptionPlan,
@@ -51,50 +54,43 @@ fn usage_windows_severity(windows: &ClaudeUsageWindows, clock: Clock) -> Severit
         .unwrap_or_else(|| level_from_used(windows.fullest_window_used()))
 }
 
-#[must_use]
-pub fn claude_usage_windows_hover_card(windows: &ClaudeUsageWindows, clock: Clock) -> Vec<Section> {
-    let now = clock.utc();
-    let mut sections = Vec::new();
-    if let SubscriptionPlan::Named(plan) = &windows.plan {
-        sections.push(Section::new(
-            "Subscription",
-            dictionary_table([LabeledValue::new("Plan", plan.as_str())]),
-        ));
+fn plan_body(windows: &ClaudeUsageWindows) -> Section {
+    match &windows.plan {
+        SubscriptionPlan::Named(plan) => {
+            Section::new(dictionary_table([LabeledValue::new("Plan", plan.as_str())]))
+        }
+        SubscriptionPlan::Unnamed => {
+            Section::new(SectionWidget::paragraph("no plan name reported"))
+        }
     }
-    sections.extend([
-        window_section(
-            "Session",
-            &windows.session,
-            windows.session_quota(now).as_ref(),
-            now,
-        ),
-        window_section(
-            "Weekly",
-            &windows.weekly,
-            windows.weekly_quota(now).as_ref(),
-            now,
-        ),
-    ]);
-    if let SonnetWindow::Tracked(sonnet) = &windows.sonnet {
-        sections.push(window_section(
-            "Weekly Sonnet",
-            sonnet,
-            windows.sonnet_quota(now).as_ref(),
-            now,
-        ));
-    }
-    if let ExtraUsageOffer::Taken(extra) = &windows.extra {
-        sections.push(extra_section(extra));
-    }
-    sections
 }
 
-fn window_section(
-    title: &str,
-    window: &WindowUsage,
-    quota: Option<&Quota>,
-    now: DateTime<Utc>,
-) -> Section {
+fn window_sections(windows: &SubscribedSnapshot<ClaudeUsageWindows>, clock: Clock) -> [Section; 5] {
+    let now = clock.utc();
+    [
+        windows.section(plan_body),
+        windows.derived_section(|session: &ClaudeSessionWindow| {
+            window_body(&session.window, session.quota(now).as_ref(), now)
+        }),
+        windows.derived_section(|weekly: &ClaudeWeeklyWindow| {
+            window_body(&weekly.window, weekly.quota(now).as_ref(), now)
+        }),
+        windows.derived_section(|sonnet: &ClaudeSonnetWindow| match &sonnet.window {
+            SonnetWindow::Tracked(window) => window_body(window, sonnet.quota(now).as_ref(), now),
+            SonnetWindow::Untracked => {
+                Section::new(SectionWidget::paragraph("no separate Sonnet limit"))
+            }
+        }),
+        windows.derived_section(|extra: &ClaudeExtraUsage| match &extra.offer {
+            ExtraUsageOffer::Taken(extra) => extra_body(extra),
+            ExtraUsageOffer::NeverUsed => {
+                Section::new(SectionWidget::paragraph("extra usage never used"))
+            }
+        }),
+    ]
+}
+
+fn window_body(window: &WindowUsage, quota: Option<&Quota>, now: DateTime<Utc>) -> Section {
     let used = LabeledValue::new("Used", Quantity::share(window.utilization).decimals(2));
     let pace_entry = quota.and_then(Quota::pace).map(|pace| match pace {
         Pace::Lasts { at_reset } => {
@@ -106,13 +102,10 @@ fn window_section(
     let resets = window
         .resets_at
         .map(|at| LabeledValue::new("Resets In", ValueCell::duration(at - now)));
-    Section::new(
-        title,
-        dictionary_table(once(used).chain(pace_entry).chain(resets)),
-    )
+    Section::new(dictionary_table(once(used).chain(pace_entry).chain(resets)))
 }
 
-fn extra_section(extra: &ExtraUsage) -> Section {
+fn extra_body(extra: &ExtraUsage) -> Section {
     let mut extra_rows = extra_status_rows(&extra.status);
     if let ExtraSpend::Spent(spent) = extra.spent {
         extra_rows.push(LabeledValue::new(
@@ -134,7 +127,7 @@ fn extra_section(extra: &ExtraUsage) -> Section {
             Quantity::share(used_share).decimals(2),
         ));
     }
-    Section::new("Extra Usage", dictionary_table(extra_rows))
+    Section::new(dictionary_table(extra_rows))
 }
 
 pub struct UsageWindowsRow {
@@ -286,10 +279,7 @@ impl CardedNode for UsageWindowsRow {
         from_parent: Self::FromParent<'node>,
         _parent_state: Self::ParentState<'node>,
     ) -> HoverCard {
-        let sections = {
-            self.windows
-                .sections_described_by(|windows| claude_usage_windows_hover_card(windows, clock))
-        };
+        let sections = { window_sections(&self.windows, clock) };
         self.gestures(config, from_parent).hover_card(sections)
     }
 }

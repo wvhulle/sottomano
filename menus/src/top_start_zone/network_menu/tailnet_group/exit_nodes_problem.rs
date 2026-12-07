@@ -9,8 +9,14 @@ use sottomano_surfaces::{
         icon_glyph::IconGlyph,
         phosphor::{Phosphor, Weight},
     },
-    hover_cards::hover_card_body::hover_card_source_delivery::HoverCard,
+    hover_cards::{
+        hover_card_body::{
+            Section, SectionWidget, dictionary_table, hover_card_source_delivery::HoverCard,
+        },
+        value_cells::LabeledValue,
+    },
     indicator_group_identity::NodeName,
+    localized_text::localized_quantities::Quantity,
     shell_theme::menu_row_metrics::menu_metrics,
 };
 use sottomano_system_readings::{
@@ -97,7 +103,17 @@ impl CardedNode for ExitNodesProblem {
         _parent_state: Self::ParentState<'node>,
     ) -> HoverCard {
         let readings = from_parent;
-        let sections = { readings.exit_nodes.sections_described_by(|_| Vec::new()) };
-        self.gestures(config, from_parent).hover_card(sections)
+        self.gestures(config, from_parent)
+            .hover_card([readings.exit_nodes.section(|exit_nodes| match exit_nodes {
+                TailscaleExitNodes::Running(exit_node_choices) => {
+                    Section::new(dictionary_table([LabeledValue::new(
+                        "Exit nodes offered",
+                        Quantity::count(exit_node_choices.options.len()),
+                    )]))
+                }
+                TailscaleExitNodes::NotRunning => {
+                    Section::new(SectionWidget::paragraph("Tailscale is not running"))
+                }
+            })])
     }
 }

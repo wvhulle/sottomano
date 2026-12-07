@@ -1,3 +1,5 @@
+use std::iter::once;
+
 use corredo::popovers::{MenuRow, MenuRowContent};
 use iced::{Alignment, Element, Subscription, widget::row};
 use sottomano_surfaces::{
@@ -23,7 +25,8 @@ use sottomano_toml_config::Config;
 use super::{
     VpnReadings,
     tunnel_cards::{
-        tunnel_address_sections, tunnel_badge, tunnel_glyph, tunnel_hover_card, tunnel_state,
+        server_clients_section, tunnel_address_sections, tunnel_badge, tunnel_glyph,
+        tunnel_hover_card, tunnel_state,
     },
 };
 use crate::group_indicators::{
@@ -209,15 +212,14 @@ impl CardedNode for WireguardTunnel {
     ) -> HoverCard {
         let readings = from_parent;
         let sections: Vec<Section> = {
-            readings
-                .wireguard
-                .hover_card_with(tunnel_hover_card(&self.tunnel))
-                .into_iter()
-                .chain(
-                    self.tunnel_address
-                        .sections_described_by(tunnel_address_sections),
-                )
-                .collect()
+            once(
+                readings
+                    .wireguard
+                    .section(|_| tunnel_hover_card(&self.tunnel)),
+            )
+            .chain(once(self.tunnel_address.section(tunnel_address_sections)))
+            .chain(server_clients_section(&self.tunnel))
+            .collect()
         };
         self.gestures(config, from_parent).hover_card(sections)
     }

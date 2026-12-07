@@ -248,15 +248,13 @@ impl IdleBattery {
         }
     }
 
-    fn hover_card(self) -> Vec<Section> {
-        vec![Section::new(
-            "Idle on charger",
-            dictionary_table([
-                LabeledValue::new("Status", self.explanation()),
-                LabeledValue::new("Charge", Quantity::share(self.capacity)),
-                LabeledValue::new("Charge limit", Quantity::share(self.charge_limit)),
-            ]),
-        )]
+    fn hover_card(self) -> Section {
+        Section::new(dictionary_table([
+            LabeledValue::new("Status", self.explanation()),
+            LabeledValue::new("Charge", Quantity::share(self.capacity)),
+            LabeledValue::new("Charge limit", Quantity::share(self.charge_limit)),
+        ]))
+        .captioned("Idle on charger")
     }
 }
 
@@ -311,14 +309,12 @@ impl BatteryTime {
             )
     }
 
-    pub fn hover_card(self) -> Vec<Section> {
+    pub fn hover_card(self) -> Section {
         match self {
             BatteryTime::Idle(idle) => idle.hover_card(),
             BatteryTime::Countdown(countdown) => {
-                vec![Section::new(
-                    countdown.section_heading(),
-                    headed_table(ESTIMATE_HEADINGS, [countdown]),
-                )]
+                Section::new(headed_table(ESTIMATE_HEADINGS, [countdown]))
+                    .captioned(countdown.section_heading())
             }
         }
     }

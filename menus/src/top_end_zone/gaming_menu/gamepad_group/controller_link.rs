@@ -121,37 +121,32 @@ impl ControllerLink<'_> {
                     }
                 };
                 vec![
-                    Section::new(
-                        "Interference",
-                        dictionary_table(
-                            [
-                                LabeledValue::new("Wi-Fi network", network_name),
-                                LabeledValue::new(
-                                    "Frequency",
-                                    Quantity::clock_megahertz(frequency),
-                                ),
-                                LabeledValue::new(
-                                    "Channel",
-                                    two_point_four_gigahertz_channel(frequency).to_string(),
-                                ),
-                            ]
-                            .into_iter()
-                            .chain(ethernet),
-                        ),
-                    ),
-                    Section::new("Shared radio band", SectionWidget::paragraph(remedy)),
+                    Section::new(dictionary_table(
+                        [
+                            LabeledValue::new("Wi-Fi network", network_name),
+                            LabeledValue::new("Frequency", Quantity::clock_megahertz(frequency)),
+                            LabeledValue::new(
+                                "Channel",
+                                two_point_four_gigahertz_channel(frequency).to_string(),
+                            ),
+                        ]
+                        .into_iter()
+                        .chain(ethernet),
+                    ))
+                    .titled("Interference"),
+                    Section::new(SectionWidget::paragraph(remedy)).titled("Shared radio band"),
                 ]
             }
             _ if matches!(self.transport, GamepadTransport::Bluetooth { .. })
                 && self.link_stability() == LinkStability::Unstable =>
             {
-                vec![Section::new(
-                    "Unstable Bluetooth link",
-                    SectionWidget::paragraph(
+                vec![
+                    Section::new(SectionWidget::paragraph(
                         "Move the controller closer to the Bluetooth adapter, or connect it by \
                          cable.",
-                    ),
-                )]
+                    ))
+                    .titled("Unstable Bluetooth link"),
+                ]
             }
             _ => Vec::new(),
         }

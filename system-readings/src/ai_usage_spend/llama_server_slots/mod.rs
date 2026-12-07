@@ -15,7 +15,7 @@ use uom::si::{f64::Frequency, frequency::hertz};
 
 use self::llama_server_listings::fetch_server;
 use crate::{
-    SnapshotFetch, SnapshotSource,
+    DerivedSource, SnapshotFetch, SnapshotSource,
     backing_service_availability::AvailabilityStreams,
     delivery_cadence_drivers::PeriodicPolling,
     system_protocol_clients::{
@@ -225,6 +225,29 @@ impl From<LlamaServerError> for SourcePresence {
         match failure {
             LlamaServerError::UnitStopped => SourcePresence::Absent,
             LlamaServerError::Fetch(_) => SourcePresence::Present,
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct AvailableLlamaModels {
+    pub models: Vec<LlamaModel>,
+}
+
+impl DerivedSource for AvailableLlamaModels {
+    type Base = LlamaServer;
+
+    const NAME: &'static str = "Available models";
+
+    fn derive(server: &LlamaServer) -> Self {
+        let resident = server.resident_model();
+        AvailableLlamaModels {
+            models: server
+                .models
+                .iter()
+                .filter(|model| Some(*model) != resident)
+                .cloned()
+                .collect(),
         }
     }
 }

@@ -63,19 +63,15 @@ impl SteamRadio {
 
     fn hover_card(&self) -> Vec<Section> {
         vec![
-            Section::new(
-                "Radio link to the Puck",
-                dictionary_table([
-                    LabeledValue::new("Signal", format!("{} dBm", self.signal.rssi_dbm)),
-                    LabeledValue::new("Channel", self.signal.channel.to_string()),
-                ]),
-            ),
-            Section::new(
-                "Measured by Steam",
-                SectionWidget::paragraph(
-                    "Read from the link reports in Steam's controller log.".to_owned(),
-                ),
-            ),
+            Section::new(dictionary_table([
+                LabeledValue::new("Signal", format!("{} dBm", self.signal.rssi_dbm)),
+                LabeledValue::new("Channel", self.signal.channel.to_string()),
+            ]))
+            .titled("Radio link to the Puck"),
+            Section::new(SectionWidget::paragraph(
+                "Read from the link reports in Steam's controller log.".to_owned(),
+            ))
+            .titled("Measured by Steam"),
         ]
     }
 }

@@ -32,14 +32,12 @@ pub fn connection_rows(link: &PhysicalGamepadLink) -> Vec<LabeledValue> {
 
 pub fn steam_input_note(link: &PhysicalGamepadLink) -> Option<Section> {
     matches!(link.input_route, InputRoute::SteamInput(_)).then(|| {
-        Section::new(
-            "Held by Steam",
-            SectionWidget::paragraph(
-                "Steam has the controller open, so the kernel driver steps back. Buttons arrive \
-                 through the virtual pad Steam creates, and the battery level is read from the \
-                 reports the dongle sends to Steam, every 30 seconds."
-                    .to_owned(),
-            ),
-        )
+        Section::new(SectionWidget::paragraph(
+            "Steam has the controller open, so the kernel driver steps back. Buttons arrive \
+             through the virtual pad Steam creates, and the battery level is read from the \
+             reports the dongle sends to Steam, every 30 seconds."
+                .to_owned(),
+        ))
+        .titled("Held by Steam")
     })
 }

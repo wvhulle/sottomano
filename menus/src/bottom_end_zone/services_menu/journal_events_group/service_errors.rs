@@ -16,7 +16,7 @@ use sottomano_surfaces::{
     glyph_icons::phosphor::{Phosphor, Weight},
     hover_cards::{
         hover_card_body::{
-            Section, SectionTitle, headed_table, hover_card_source_delivery::HoverCard,
+            Section, SectionWidget, headed_table, hover_card_source_delivery::HoverCard,
         },
         keyed_record_table::{ColumnHeading, TableRecord},
         value_cells::ValueCell,
@@ -103,28 +103,27 @@ pub(super) fn service_errors_panel_visibility(errors: &ServiceErrors) -> Presenc
     )
 }
 
-pub(super) fn service_errors_hover_card(errors: &ServiceErrors) -> Vec<Section> {
+pub(super) fn service_errors_hover_card(errors: &ServiceErrors) -> Section {
     if errors.by_unit_oldest_first.is_empty() {
-        return Vec::new();
+        return Section::new(SectionWidget::paragraph(
+            "no service errors in the last hour",
+        ));
     }
-    vec![Section::new(
-        SectionTitle::captioned(
-            "Service errors",
-            "Journal entries at err or worse from .service units in the last hour, newest message \
-             per service.",
-        ),
-        headed_table(
-            [
-                ColumnHeading::titled("Latest"),
-                ColumnHeading::titled("Count"),
-                ColumnHeading::titled("Message").align_x(Horizontal::Left),
-            ],
-            errors
-                .by_unit_oldest_first
-                .iter()
-                .map(unit_errors_table_row),
-        ),
-    )]
+    Section::new(headed_table(
+        [
+            ColumnHeading::titled("Latest"),
+            ColumnHeading::titled("Count"),
+            ColumnHeading::titled("Message").align_x(Horizontal::Left),
+        ],
+        errors
+            .by_unit_oldest_first
+            .iter()
+            .map(unit_errors_table_row),
+    ))
+    .captioned(
+        "Journal entries at err or worse from .service units in the last hour, newest message per \
+         service.",
+    )
 }
 
 #[derive(Clone, Copy)]
@@ -158,10 +157,9 @@ impl ServiceErrorLog {
         })
     }
 
-    pub fn sections(&self, now: SystemTime) -> Vec<Section> {
-        self.entries.sections_described_by(|entries| {
-            service_errors_hover_card(&live_service_errors(entries, now))
-        })
+    pub fn sections(&self, now: SystemTime) -> Section {
+        self.entries
+            .section(|entries| service_errors_hover_card(&live_service_errors(entries, now)))
     }
 
     fn status_look(&self, now: SystemTime) -> StatusLook {
@@ -320,6 +318,6 @@ impl CardedNode for ServiceErrorLog {
         _parent_state: Self::ParentState<'node>,
     ) -> HoverCard {
         self.gestures(config, from_parent)
-            .hover_card(self.sections(clock.wall))
+            .hover_card([self.sections(clock.wall)])
     }
 }

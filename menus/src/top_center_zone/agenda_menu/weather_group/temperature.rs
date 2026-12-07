@@ -8,7 +8,7 @@ use sottomano_surfaces::{
     glyph_icons::{icon_glyph::IconGlyph, weather_icons::WeatherIcon},
     hover_cards::{
         hover_card_body::{
-            Section, dictionary_table, headed_table, hover_card_source_delivery::HoverCard,
+            Section, dictionary_table, headed_grouped_table, hover_card_source_delivery::HoverCard,
         },
         keyed_record_table::{ColumnHeading, TableRecord},
         value_cells::{LabeledValue, ValueCell},
@@ -19,7 +19,9 @@ use sottomano_surfaces::{
 };
 use sottomano_system_readings::{
     SnapshotFetch, SnapshotSource,
-    weather::open_meteo_temperature::{HourlyTemperature, SkyCondition, Temperature},
+    weather::open_meteo_temperature::{
+        HourlyForecast, HourlyTemperature, SkyCondition, Temperature,
+    },
 };
 use sottomano_toml_config::Config;
 use uom::{
@@ -38,54 +40,32 @@ use crate::group_indicators::{
 pub(crate) const TEMPERATURE_FALLBACK_GLYPH: IconGlyph =
     IconGlyph::WeatherIcon(WeatherIcon::Thermometer);
 
-pub fn temperature_hover_card(temperature: &Temperature) -> Vec<Section> {
-    let mut now_entries = Vec::new();
-    if let SkyCondition::Recognized(condition) = temperature.condition {
-        now_entries.push(LabeledValue::new("Sky", condition.to_string()));
-    }
-    now_entries.extend([
+pub fn temperature_hover_card(temperature: &Temperature) -> Section {
+    let sky_entry = match temperature.condition {
+        SkyCondition::Recognized(condition) => {
+            Some(LabeledValue::new("Sky", condition.to_string()))
+        }
+        SkyCondition::UnrecognizedCode(_) => None,
+    };
+    Section::new(dictionary_table(sky_entry.into_iter().chain([
         LabeledValue::new("Temperature", weather_temperature(temperature.temp)),
         LabeledValue::new("Feels like", weather_temperature(temperature.feels)),
         LabeledValue::new("Humidity", Quantity::share(temperature.humidity)),
-    ]);
-    let mut sections = vec![
-        Section::new("Now", dictionary_table(now_entries)),
-        Section::new(
-            "Today",
-            dictionary_table([
-                LabeledValue::new("Low", weather_temperature(temperature.temp_min)),
-                LabeledValue::new("High", weather_temperature(temperature.temp_max)),
-            ]),
-        ),
-    ];
-    if !temperature.hourly.earlier.is_empty() {
-        sections.push(Section::new(
-            "Earlier",
-            headed_table(
-                HOURLY_HEADINGS,
-                temperature
-                    .hourly
-                    .earlier
-                    .iter()
-                    .map(hourly_temperature_table_row),
-            ),
-        ));
-    }
-    if !temperature.hourly.later.is_empty() {
-        sections.push(Section::new(
-            "Later",
-            headed_table(
-                HOURLY_HEADINGS,
-                temperature
-                    .hourly
-                    .later
-                    .iter()
-                    .map(hourly_temperature_table_row),
-            )
-            .marked_as_continuing(),
-        ));
-    }
-    sections
+        LabeledValue::new("Low today", weather_temperature(temperature.temp_min)),
+        LabeledValue::new("High today", weather_temperature(temperature.temp_max)),
+    ])))
+}
+
+fn hourly_temperature_body(hourly: &HourlyForecast) -> Section {
+    Section::new(
+        headed_grouped_table(
+            HOURLY_HEADINGS,
+            [&hourly.earlier, &hourly.later]
+                .map(|hours| hours.iter().map(hourly_temperature_table_row)),
+        )
+        .marked_as_continuing(),
+    )
+    .captioned("Earlier hours, then the hours ahead.")
 }
 
 const HOURLY_HEADINGS: [ColumnHeading; 3] = [
@@ -224,10 +204,9 @@ impl CardedNode for OutsideTemperature {
         from_parent: Self::FromParent<'node>,
         _parent_state: Self::ParentState<'node>,
     ) -> HoverCard {
-        let sections = {
-            self.temperature
-                .sections_described_by(temperature_hover_card)
-        };
-        self.gestures(config, from_parent).hover_card(sections)
+        self.gestures(config, from_parent).hover_card([
+            self.temperature.section(temperature_hover_card),
+            self.temperature.derived_section(hourly_temperature_body),
+        ])
     }
 }

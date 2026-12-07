@@ -47,47 +47,42 @@ fn metered_severity(metered: &CopilotMetered, clock: Clock) -> Severity {
         .unwrap_or_else(|| level_from_used(metered.used_share))
 }
 
-pub fn copilot_metered_hover_card(metered: &CopilotMetered) -> Vec<Section> {
-    let mut subscription_rows = Vec::new();
-    if let SubscriptionPlan::Named(plan) = &metered.plan {
-        subscription_rows.push(LabeledValue::new("Plan", plan.as_str()));
-    }
-    subscription_rows.push(LabeledValue::new("Source", USER_ENDPOINT));
-    let mut reset_rows = Vec::new();
-    if let QuotaReset::At(at) = metered.reset {
-        reset_rows.push(LabeledValue::new(
+pub fn copilot_metered_hover_card(metered: &CopilotMetered) -> Section {
+    let plan_row = match &metered.plan {
+        SubscriptionPlan::Named(plan) => Some(LabeledValue::new("Plan", plan.as_str())),
+        SubscriptionPlan::Unnamed => None,
+    };
+    let reset_row = match metered.reset {
+        QuotaReset::At(at) => Some(LabeledValue::new(
             "Resets",
             ValueCell::Time {
                 at,
                 format: LocalizedTimeFormat::Date,
             },
-        ));
-    }
-    vec![
-        Section::new("Subscription", dictionary_table(subscription_rows)),
-        Section::new(
-            metered.quota.clone(),
-            dictionary_table(
-                [
-                    LabeledValue::new(
-                        "Used",
-                        Quantity::measured(metered.used, DisplayUnit::Unitless, 2),
-                    ),
-                    LabeledValue::new(
-                        "Used Share",
-                        Quantity::share(metered.used_share).decimals(2),
-                    ),
-                    LabeledValue::new(
-                        "Remaining",
-                        Quantity::measured(metered.remaining, DisplayUnit::Unitless, 2),
-                    ),
-                    LabeledValue::new("Limit", Quantity::count(metered.limit)),
-                ]
-                .into_iter()
-                .chain(reset_rows),
-            ),
-        ),
-    ]
+        )),
+        QuotaReset::Unannounced => None,
+    };
+    Section::new(dictionary_table(
+        plan_row
+            .into_iter()
+            .chain([
+                LabeledValue::new(
+                    "Used",
+                    Quantity::measured(metered.used, DisplayUnit::Unitless, 2),
+                ),
+                LabeledValue::new(
+                    "Used Share",
+                    Quantity::share(metered.used_share).decimals(2),
+                ),
+                LabeledValue::new(
+                    "Remaining",
+                    Quantity::measured(metered.remaining, DisplayUnit::Unitless, 2),
+                ),
+                LabeledValue::new("Limit", Quantity::count(metered.limit)),
+            ])
+            .chain(reset_row),
+    ))
+    .captioned(format!("{}, from {USER_ENDPOINT}", metered.quota))
 }
 
 pub struct CopilotMeteredQuota {
@@ -239,10 +234,7 @@ impl CardedNode for CopilotMeteredQuota {
         from_parent: Self::FromParent<'node>,
         _parent_state: Self::ParentState<'node>,
     ) -> HoverCard {
-        let sections = {
-            self.metered
-                .sections_described_by(copilot_metered_hover_card)
-        };
-        self.gestures(config, from_parent).hover_card(sections)
+        self.gestures(config, from_parent)
+            .hover_card([self.metered.section(copilot_metered_hover_card)])
     }
 }

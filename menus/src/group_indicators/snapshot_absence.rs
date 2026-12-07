@@ -24,15 +24,19 @@ impl<S: SnapshotSource> AbsenceCause<S> {
     }
 
     #[must_use]
-    pub fn source_state(&self) -> Section {
+    pub fn source_state(&self, source_name: &'static str) -> Section {
         match self {
-            AbsenceCause::Awaiting => Section::source_state::<S>(SourceDelivery::Loading, ""),
+            AbsenceCause::Awaiting => {
+                Section::source_state(source_name, SourceDelivery::Loading, "")
+            }
             AbsenceCause::SourceAbsent(absence) => {
-                Section::source_state::<S>(SourceDelivery::Failed, absence.to_string())
+                Section::source_state(source_name, SourceDelivery::Failed, absence.to_string())
             }
-            AbsenceCause::FetchFailed(fetch_failure) => {
-                Section::source_state::<S>(SourceDelivery::Failed, fetch_failure.to_string())
-            }
+            AbsenceCause::FetchFailed(fetch_failure) => Section::source_state(
+                source_name,
+                SourceDelivery::Failed,
+                fetch_failure.to_string(),
+            ),
         }
     }
 }

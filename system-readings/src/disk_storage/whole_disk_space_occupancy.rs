@@ -9,7 +9,7 @@ use super::{
     block_filesystem_mounts::{FilesystemMount, KernelDevice},
 };
 use crate::{
-    SnapshotFetch, SnapshotSource,
+    DerivedSource, SnapshotFetch, SnapshotSource,
     delivery_cadence_drivers::{DeliveryCadence, PeriodicPolling},
     system_protocol_clients::sysfs_attribute_reads::{FileReadError, parse_field},
 };
@@ -193,4 +193,21 @@ fn proportional_used_on_disk(
 fn block_device_size(device: &KernelDevice) -> Result<ByteSize, FileReadError> {
     let sectors: u64 = parse_field(&device.sysfs_dir().join("size"))?;
     Ok(ByteSize::b(sectors * SECTOR_BYTES))
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct FilesystemShares {
+    pub shares: Vec<FilesystemShare>,
+}
+
+impl DerivedSource for FilesystemShares {
+    type Base = DiskSpaceOccupancy;
+
+    const NAME: &'static str = "Used by filesystem";
+
+    fn derive(occupancy: &DiskSpaceOccupancy) -> Self {
+        FilesystemShares {
+            shares: occupancy.filesystem_shares.clone(),
+        }
+    }
 }

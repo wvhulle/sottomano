@@ -1,6 +1,10 @@
-use sottomano_system_readings::cpu_memory_compute::pci_gpu_samples::{
-    GpuClockSpeed, GpuHandle, GpuMemory, GpuModel, GpuPowerDraw, GpuPowerReading, GpuRuntimePower,
-    GpuSnapshot, GpuTemperatureReading,
+use sottomano_surfaces::hover_cards::hover_card_body::Section;
+use sottomano_system_readings::{
+    SnapshotSource,
+    cpu_memory_compute::pci_gpu_samples::{
+        GpuClockSpeed, GpuHandle, GpuMemory, GpuModel, GpuPowerDraw, GpuPowerReading,
+        GpuRuntimePower, GpuSnapshot, GpuTemperatureReading,
+    },
 };
 
 use super::{gpu_clock_speed::GpuClockLabel, gpu_temperature::GpuTemperatureLabel};
@@ -43,6 +47,15 @@ impl GpuDevice {
         match &self.access {
             GpuDeviceAccess::Readable { snapshot, .. } => snapshot.get(),
             GpuDeviceAccess::Unreadable { .. } => None,
+        }
+    }
+
+    pub fn snapshot_section(&self, describe: impl FnOnce(&GpuSnapshot) -> Section) -> Section {
+        match &self.access {
+            GpuDeviceAccess::Readable { snapshot, .. } => snapshot.section(describe),
+            GpuDeviceAccess::Unreadable { handle_failure } => {
+                handle_failure.source_state(GpuSnapshot::NAME)
+            }
         }
     }
 

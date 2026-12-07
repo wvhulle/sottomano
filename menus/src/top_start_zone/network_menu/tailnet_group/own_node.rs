@@ -12,14 +12,16 @@ use sottomano_surfaces::{
         phosphor::{Phosphor, Weight},
     },
     hover_cards::{
-        hover_card_body::{Section, dictionary_table, hover_card_source_delivery::HoverCard},
+        hover_card_body::{
+            Section, SectionWidget, dictionary_table, hover_card_source_delivery::HoverCard,
+        },
         value_cells::LabeledValue,
     },
     indicator_group_identity::NodeName,
     shell_theme::{menu_row_metrics::menu_metrics, themed_text::panel_text},
 };
 use sottomano_system_readings::network_connectivity::tailscale_status::{
-    NodeCapabilities, Tailnet, Tailscale,
+    NodeCapabilities, OwnCapabilities, Tailnet, Tailscale,
 };
 use sottomano_toml_config::Config;
 
@@ -195,23 +197,33 @@ impl CardedNode for OwnNode {
         _parent_state: Self::ParentState<'node>,
     ) -> HoverCard {
         let readings = from_parent;
-        let sections = 'sections: {
-            let Some(Tailscale::Running(tailnet)) = readings.tailscale.get() else {
-                break 'sections Vec::new();
-            };
-            let capabilities = capability_rows(&tailnet.own_capabilities);
-            let mut sections = vec![Section::new(
-                "Identity",
-                dictionary_table([
+        let sections = [
+            readings.tailscale.section(|tailscale| {
+                let Tailscale::Running(tailnet) = tailscale else {
+                    return Section::new(SectionWidget::paragraph("Tailscale is not running"));
+                };
+                Section::new(dictionary_table([
                     LabeledValue::new("Machine", tailnet.own_node.name.as_str()),
                     LabeledValue::new("Tags", own_tags_text(tailnet)),
-                ]),
-            )];
-            if !capabilities.is_empty() {
-                sections.push(Section::new("Capabilities", dictionary_table(capabilities)));
-            }
-            readings.tailscale.hover_card_with(sections)
-        };
+                ]))
+            }),
+            readings
+                .tailscale
+                .derived_section(|own: &OwnCapabilities| match own {
+                    OwnCapabilities::Running(capabilities) => {
+                        let rows = capability_rows(capabilities);
+                        if rows.is_empty() {
+                            return Section::new(SectionWidget::paragraph(
+                                "no special capabilities",
+                            ));
+                        }
+                        Section::new(dictionary_table(rows))
+                    }
+                    OwnCapabilities::NotRunning => {
+                        Section::new(SectionWidget::paragraph("Tailscale is not running"))
+                    }
+                }),
+        ];
         self.gestures(config, from_parent).hover_card(sections)
     }
 }

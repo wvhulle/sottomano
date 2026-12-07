@@ -1,3 +1,5 @@
+use std::iter::once;
+
 use corredo::popovers::{MenuRow, MenuRowContent};
 use iced::Element;
 use sottomano_surfaces::{
@@ -51,26 +53,23 @@ fn capacity_state(capacity: Ratio) -> StatusLook {
     }
 }
 
-pub fn battery_hover_card(battery: &Battery) -> Vec<Section> {
-    vec![Section::new(
-        "Battery level",
-        dictionary_table(
-            [
-                Some(LabeledValue::new(
-                    "Level",
-                    Quantity::share(battery.capacity),
-                )),
-                (battery.status != ChargeStatus::Unreported)
-                    .then(|| LabeledValue::new("Status", battery.status.as_str())),
-                Some(LabeledValue::new(
-                    "Remaining",
-                    Quantity::energy(battery.energy),
-                )),
-            ]
-            .into_iter()
-            .flatten(),
-        ),
-    )]
+pub fn battery_hover_card(battery: &Battery) -> Section {
+    Section::new(dictionary_table(
+        [
+            Some(LabeledValue::new(
+                "Level",
+                Quantity::share(battery.capacity),
+            )),
+            (battery.status != ChargeStatus::Unreported)
+                .then(|| LabeledValue::new("Status", battery.status.as_str())),
+            Some(LabeledValue::new(
+                "Remaining",
+                Quantity::energy(battery.energy),
+            )),
+        ]
+        .into_iter()
+        .flatten(),
+    ))
 }
 
 pub struct BatteryCharge {
@@ -172,16 +171,15 @@ impl CardedNode for BatteryCharge {
         _parent_state: Self::ParentState<'node>,
     ) -> HoverCard {
         let readings = from_parent.readings;
-        let sections: Vec<Section> = {
-            readings
-                .battery
-                .sections_described_by(battery_hover_card)
-                .into_iter()
-                .chain(readings.battery.sections_described_by(|battery| {
-                    HardwareIdentity::from(battery).into_iter().collect()
-                }))
-                .collect()
-        };
+        let sections: Vec<Section> = once(readings.battery.section(battery_hover_card))
+            .chain(
+                readings
+                    .battery
+                    .get()
+                    .into_iter()
+                    .flat_map(HardwareIdentity::from),
+            )
+            .collect();
         self.gestures(config, from_parent).hover_card(sections)
     }
 }

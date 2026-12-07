@@ -6,7 +6,9 @@ use sottomano_surfaces::{
     background_runtime::clock::Clock,
     glyph_icons::phosphor::{Phosphor, Weight},
     hover_cards::{
-        hover_card_body::{Section, dictionary_table, hover_card_source_delivery::HoverCard},
+        hover_card_body::{
+            Section, SectionWidget, dictionary_table, hover_card_source_delivery::HoverCard,
+        },
         value_cells::{LabeledValue, ValueCell},
     },
     indicator_group_identity::NodeName,
@@ -21,7 +23,9 @@ use sottomano_surfaces::{
 use sottomano_system_readings::{
     ai_usage_spend::{
         gguf_header_model_card::GgufModelCard,
-        llama_server_slots::{LlamaModel, LlamaModelProps, LlamaModelStatus, LlamaServer},
+        llama_server_slots::{
+            AvailableLlamaModels, LlamaModel, LlamaModelProps, LlamaModelStatus, LlamaServer,
+        },
     },
     voice_dictation_input::huggingface_model_card::HuggingFaceModelCard,
 };
@@ -66,7 +70,7 @@ pub fn llama_model_state(model: &LlamaModel) -> StatusLook {
     }
 }
 
-pub fn llama_model_props_sections(llama_model_props: &LlamaModelProps) -> Vec<Section> {
+pub fn llama_model_props_sections(llama_model_props: &LlamaModelProps) -> Section {
     let modalities = [
         ("text", true),
         ("vision", llama_model_props.modalities.vision),
@@ -76,16 +80,13 @@ pub fn llama_model_props_sections(llama_model_props: &LlamaModelProps) -> Vec<Se
     .filter_map(|(modality, supported)| supported.then_some(modality))
     .collect::<Vec<_>>()
     .join(", ");
-    vec![Section::new(
-        "Configuration",
-        dictionary_table([
-            LabeledValue::new("File", ValueCell::Path(llama_model_props.path.clone())),
-            LabeledValue::new("Quantization", llama_model_props.quantization.clone()),
-            LabeledValue::new("Slots", Quantity::count(llama_model_props.total_slots)),
-            LabeledValue::new("Input", modalities),
-            LabeledValue::new("Build", llama_model_props.build.clone()),
-        ]),
-    )]
+    Section::new(dictionary_table([
+        LabeledValue::new("File", ValueCell::Path(llama_model_props.path.clone())),
+        LabeledValue::new("Quantization", llama_model_props.quantization.clone()),
+        LabeledValue::new("Slots", Quantity::count(llama_model_props.total_slots)),
+        LabeledValue::new("Input", modalities),
+        LabeledValue::new("Build", llama_model_props.build.clone()),
+    ]))
 }
 
 pub struct ServedModelRow {
@@ -102,17 +103,12 @@ pub struct LoadedModelCards {
 
 impl LoadedModelCards {
     pub fn sections(&self) -> Vec<Section> {
-        [
-            self.model_props
-                .sections_described_by(llama_model_props_sections),
-            self.gguf_card
-                .sections_described_by(gguf_model_card_sections),
+        vec![
+            self.model_props.section(llama_model_props_sections),
+            self.gguf_card.section(gguf_model_card_sections),
             self.base_model_card
-                .sections_described_by(hugging_face_model_card_sections),
+                .section(hugging_face_model_card_sections),
         ]
-        .into_iter()
-        .flatten()
-        .collect()
     }
 }
 
@@ -207,42 +203,44 @@ impl CardedNode for ServedModelRow {
         from_parent: Self::FromParent<'node>,
         _parent_state: Self::ParentState<'node>,
     ) -> HoverCard {
-        let resident = from_parent.server.resident_model();
-        let status_and_web_ui = Section::new(
-            "Status",
-            dictionary_table(
-                resident
-                    .map(|model| LabeledValue::new("Status", llama_model_status_cell(model.status)))
-                    .into_iter()
-                    .chain([LabeledValue::new(
-                        "Web UI",
-                        ValueCell::Link {
-                            label: from_parent.endpoint.to_owned(),
-                            url: from_parent.endpoint.to_owned(),
-                        },
-                    )]),
-            ),
-        );
-        let available_rows: Vec<LabeledValue> = from_parent
-            .server
-            .models
-            .iter()
-            .filter(|model| Some(*model) != resident)
-            .map(|model| LabeledValue::new(model.id.clone(), llama_model_status_cell(model.status)))
-            .collect();
-        let mut sections = vec![status_and_web_ui];
-        if !available_rows.is_empty() {
-            sections.push(Section::new(
-                "Available models",
-                dictionary_table(available_rows),
-            ));
-        }
+        let endpoint = from_parent.endpoint;
         self.gestures(config, from_parent).hover_card(
-            from_parent
-                .server_snapshot
-                .hover_card_with(sections)
-                .into_iter()
-                .chain(from_parent.model_cards.sections()),
+            [
+                from_parent.server_snapshot.section(|server| {
+                    Section::new(dictionary_table(
+                        server
+                            .resident_model()
+                            .map(|model| {
+                                LabeledValue::new("Status", llama_model_status_cell(model.status))
+                            })
+                            .into_iter()
+                            .chain([LabeledValue::new(
+                                "Web UI",
+                                ValueCell::Link {
+                                    label: endpoint.to_owned(),
+                                    url: endpoint.to_owned(),
+                                },
+                            )]),
+                    ))
+                }),
+                from_parent
+                    .server_snapshot
+                    .derived_section(|available: &AvailableLlamaModels| {
+                        if available.models.is_empty() {
+                            return Section::new(SectionWidget::paragraph(
+                                "no other models listed",
+                            ));
+                        }
+                        Section::new(dictionary_table(available.models.iter().map(|model| {
+                            LabeledValue::new(
+                                model.id.clone(),
+                                llama_model_status_cell(model.status),
+                            )
+                        })))
+                    }),
+            ]
+            .into_iter()
+            .chain(from_parent.model_cards.sections()),
         )
     }
 }

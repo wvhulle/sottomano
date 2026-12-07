@@ -6,7 +6,7 @@ use procfs::process::Process as Proc;
 use zbus::{proxy, proxy::CacheProperties, zvariant::OwnedObjectPath};
 
 use crate::{
-    SnapshotFetch, SnapshotSource,
+    DerivedSource, SnapshotFetch, SnapshotSource,
     delivery_cadence_drivers::{ChangeTriggerStreams, DeliveryCadence, live_push_deliveries},
     host_machine_identity::hostname1_os_identity::at_micros,
     login_session_presence::{
@@ -77,6 +77,40 @@ pub struct SessionIdentity {
 pub enum VirtualTerminal {
     Console(NonZeroU32),
     NoConsole,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct HardwareSeat {
+    pub seat: String,
+}
+
+impl DerivedSource for HardwareSeat {
+    type Base = SessionIdentity;
+
+    const NAME: &'static str = "Hardware seat";
+
+    fn derive(identity: &SessionIdentity) -> Self {
+        HardwareSeat {
+            seat: identity.seat.clone(),
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct SessionConsole {
+    pub virtual_terminal: VirtualTerminal,
+}
+
+impl DerivedSource for SessionConsole {
+    type Base = SessionIdentity;
+
+    const NAME: &'static str = "Virtual console";
+
+    fn derive(identity: &SessionIdentity) -> Self {
+        SessionConsole {
+            virtual_terminal: identity.virtual_terminal,
+        }
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -178,6 +212,44 @@ pub struct SessionInfo {
     pub state: String,
     pub since: DateTime<Utc>,
     pub idleness: SessionIdleness,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SessionGreeter {
+    pub greeter: GreeterProgram,
+}
+
+impl DerivedSource for SessionGreeter {
+    type Base = SessionInfo;
+
+    const NAME: &'static str = "Login screen";
+
+    fn derive(session_info: &SessionInfo) -> Self {
+        SessionGreeter {
+            greeter: session_info.greeter.clone(),
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SessionProcesses {
+    pub leader: u32,
+    pub leader_name: LeaderName,
+    pub scope: String,
+}
+
+impl DerivedSource for SessionProcesses {
+    type Base = SessionInfo;
+
+    const NAME: &'static str = "Session processes";
+
+    fn derive(session_info: &SessionInfo) -> Self {
+        SessionProcesses {
+            leader: session_info.leader,
+            leader_name: session_info.leader_name.clone(),
+            scope: session_info.scope.clone(),
+        }
+    }
 }
 
 impl SnapshotSource for SessionInfo {

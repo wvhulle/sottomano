@@ -53,14 +53,13 @@ impl GammaSlider {
         }
     }
 
-    pub fn sections(&self, gamma: &SubscribedSnapshot<ColorTemperature>) -> Vec<Section> {
-        gamma.hover_card_with(vec![Section::new(
-            "Setting",
-            dictionary_table([LabeledValue::new(
+    pub fn sections(&self, gamma: &SubscribedSnapshot<ColorTemperature>) -> Section {
+        gamma.section(|_| {
+            Section::new(dictionary_table([LabeledValue::new(
                 self.setting_label,
                 self.slider.readout_cell(),
-            )]),
-        )])
+            )]))
+        })
     }
 
     fn icon_view<'node>(&self, config: &Config) -> Element<'node, GammaSliderMessage> {
@@ -179,6 +178,6 @@ impl CardedNode for GammaSlider {
         _parent_state: Self::ParentState<'node>,
     ) -> HoverCard {
         self.gestures(config, from_parent)
-            .hover_card(self.sections(from_parent))
+            .hover_card([self.sections(from_parent)])
     }
 }

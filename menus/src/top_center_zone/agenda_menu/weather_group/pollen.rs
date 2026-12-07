@@ -10,7 +10,9 @@ use sottomano_surfaces::{
         phosphor::{Phosphor, Weight},
     },
     hover_cards::{
-        hover_card_body::{Section, dictionary_table, hover_card_source_delivery::HoverCard},
+        hover_card_body::{
+            Section, SectionWidget, dictionary_table, hover_card_source_delivery::HoverCard,
+        },
         value_cells::LabeledValue,
     },
     indicator_group_identity::NodeName,
@@ -112,18 +114,15 @@ fn allergen_gauge_fill(concentration: &AllergenConcentration) -> Ratio {
     Ratio::new::<ratio>(logarithmic_share)
 }
 
-pub fn allergen_hover_card(concentration: &AllergenConcentration) -> Vec<Section> {
-    vec![Section::new(
-        "Now",
-        dictionary_table([LabeledValue::new(
-            concentration.allergen.name(),
-            Quantity::measured(
-                concentration.grains_per_cubic_metre,
-                DisplayUnit::GrainsPerCubicMeter,
-                1,
-            ),
-        )]),
-    )]
+pub fn allergen_hover_card(concentration: &AllergenConcentration) -> Section {
+    Section::new(dictionary_table([LabeledValue::new(
+        concentration.allergen.name(),
+        Quantity::measured(
+            concentration.grains_per_cubic_metre,
+            DisplayUnit::GrainsPerCubicMeter,
+            1,
+        ),
+    )]))
 }
 
 pub(crate) const POLLEN_FALLBACK_GLYPH: IconGlyph =
@@ -260,12 +259,10 @@ impl CardedNode for AllergenLevel {
         _parent_state: Self::ParentState<'node>,
     ) -> HoverCard {
         let pollen = from_parent;
-        let sections = 'sections: {
-            let Some(concentration) = self.concentration(pollen) else {
-                break 'sections Vec::new();
-            };
-            pollen.hover_card_with(allergen_hover_card(concentration))
-        };
+        let sections = [pollen.section(|_| match self.concentration(pollen) {
+            Some(concentration) => allergen_hover_card(concentration),
+            None => Section::new(SectionWidget::paragraph("not in the air today")),
+        })];
         self.gestures(config, from_parent).hover_card(sections)
     }
 }
@@ -339,7 +336,12 @@ impl CardedNode for PollenSource {
         _parent_state: Self::ParentState<'node>,
     ) -> HoverCard {
         let pollen = from_parent;
-        let sections = { pollen.sections_described_by(|_| Vec::new()) };
-        self.gestures(config, from_parent).hover_card(sections)
+        self.gestures(config, from_parent)
+            .hover_card([pollen.section(|pollen_reading| {
+                Section::new(dictionary_table([LabeledValue::new(
+                    "Allergens in the air",
+                    Quantity::count(pollen_reading.airborne().count()),
+                )]))
+            })])
     }
 }

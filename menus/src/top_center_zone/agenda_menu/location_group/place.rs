@@ -38,20 +38,17 @@ pub struct PlaceIndicator<'view> {
 }
 
 impl PlaceIndicator<'_> {
-    pub fn hover_card(&self) -> Vec<Section> {
+    pub fn hover_card(&self) -> Section {
         let position = self.location.fix.position;
-        vec![
-            place_section(self.location.fix.place.as_ref()),
-            Section::new(
-                "Position",
-                dictionary_table([
+        Section::new(dictionary_table(
+            place_rows(self.location.fix.place.as_ref())
+                .chain([
                     LabeledValue::new("Latitude", Quantity::angle(position.latitude).decimals(4)),
                     LabeledValue::new("Longitude", Quantity::angle(position.longitude).decimals(4)),
                     LabeledValue::new("Source", origin_label(&self.location.fix.origin)),
-                ]),
-            ),
-            map_section(position),
-        ]
+                ])
+                .chain(map_rows(position)),
+        ))
     }
 }
 
@@ -102,42 +99,32 @@ const fn origin_label(origin: &FixOrigin) -> &'static str {
     }
 }
 
-fn place_section(place: Option<&NearestPlace>) -> Section {
-    Section::new(
-        "Nearest place",
-        dictionary_table(place.into_iter().flat_map(|place| {
-            [
-                LabeledValue::new("Name", place.name.as_str()),
-                LabeledValue::new("Country", place.country.as_str()),
-                LabeledValue::new(
-                    "Distance",
-                    Quantity::measured(
-                        place.distance.get::<kilometer>(),
-                        DisplayUnit::Kilometer,
-                        2,
-                    ),
-                ),
-            ]
-        })),
-    )
+fn place_rows(place: Option<&NearestPlace>) -> impl Iterator<Item = LabeledValue> {
+    place.into_iter().flat_map(|place| {
+        [
+            LabeledValue::new("Nearest place", place.name.as_str()),
+            LabeledValue::new("Country", place.country.as_str()),
+            LabeledValue::new(
+                "Distance",
+                Quantity::measured(place.distance.get::<kilometer>(), DisplayUnit::Kilometer, 2),
+            ),
+        ]
+    })
 }
 
-fn map_section(position: GeoCoordinates) -> Section {
+fn map_rows(position: GeoCoordinates) -> [LabeledValue; 2] {
     let latitude = position.latitude_degrees();
     let longitude = position.longitude_degrees();
-    Section::new(
-        "Map",
-        dictionary_table(MapService::ALL.map(|service| {
-            LabeledValue::new(
-                service.name(),
-                ValueCell::BrandedLink {
-                    label: format!("{latitude:.5}, {longitude:.5}"),
-                    url: service.url(position),
-                    glyph: service.glyph(),
-                },
-            )
-        })),
-    )
+    MapService::ALL.map(|service| {
+        LabeledValue::new(
+            service.name(),
+            ValueCell::BrandedLink {
+                label: format!("{latitude:.5}, {longitude:.5}"),
+                url: service.url(position),
+                glyph: service.glyph(),
+            },
+        )
+    })
 }
 
 pub struct PlaceFix {
@@ -225,12 +212,7 @@ impl CardedNode for PlaceFix {
         _parent_state: Self::ParentState<'node>,
     ) -> HoverCard {
         let location = from_parent;
-        let sections = 'sections: {
-            let Some(fix) = location.get() else {
-                break 'sections Vec::new();
-            };
-            location.hover_card_with(PlaceIndicator { location: fix }.hover_card())
-        };
+        let sections = [location.section(|fix| PlaceIndicator { location: fix }.hover_card())];
         self.gestures(config, from_parent).hover_card(sections)
     }
 }

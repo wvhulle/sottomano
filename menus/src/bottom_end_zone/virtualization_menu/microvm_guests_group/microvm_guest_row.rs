@@ -373,27 +373,26 @@ impl CardedNode for MicrovmGuestRow {
                     managed_guest: ManagedGuest::Running(machine),
                     ..
                 }
-                | MicrovmRecord::Guest(machine) => vec![Section::new(
-                    "Machine",
-                    dictionary_table(guest_entries(machine, clock)),
-                )],
+                | MicrovmRecord::Guest(machine) => vec![
+                    Section::new(dictionary_table(guest_entries(machine, clock))).titled("Machine"),
+                ],
                 MicrovmRecord::Unit {
                     unit,
                     managed_guest: ManagedGuest::NotRunning,
-                } => vec![Section::new(
-                    "Status",
-                    dictionary_table([
+                } => vec![
+                    Section::new(dictionary_table([
                         LabeledValue::new("State", activity_text(self.unit_activity())),
                         LabeledValue::new("Unit", unit.unit_name.clone()),
-                    ]),
-                )],
-                MicrovmRecord::Listed(_) => vec![Section::new(
-                    "Status",
-                    dictionary_table([LabeledValue::new(
+                    ]))
+                    .titled("Status"),
+                ],
+                MicrovmRecord::Listed(_) => vec![
+                    Section::new(dictionary_table([LabeledValue::new(
                         "State",
                         ContainerRunState::Running.label(),
-                    )]),
-                )],
+                    )]))
+                    .titled("Status"),
+                ],
             }
         };
         self.gestures(config, from_parent).hover_card(sections)

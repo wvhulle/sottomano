@@ -85,11 +85,8 @@ fn stage_rows(activity: &PipelineActivity) -> impl Iterator<Item = LabeledValue>
 }
 
 #[must_use]
-pub fn notulist_pipeline_hover_card(pipeline: &NotulistPipeline) -> Vec<Section> {
-    vec![Section::new(
-        "Activity",
-        dictionary_table(stage_rows(&pipeline.activity)),
-    )]
+pub fn notulist_pipeline_hover_card(pipeline: &NotulistPipeline) -> Section {
+    Section::new(dictionary_table(stage_rows(&pipeline.activity)))
 }
 
 const fn stage_icon(stage: PipelineStage) -> Phosphor {
@@ -264,10 +261,7 @@ impl CardedNode for PipelineStageNow {
         from_parent: Self::FromParent<'node>,
         _parent_state: Self::ParentState<'node>,
     ) -> HoverCard {
-        let sections = {
-            self.pipeline
-                .sections_described_by(notulist_pipeline_hover_card)
-        };
-        self.gestures(config, from_parent).hover_card(sections)
+        let sections = { self.pipeline.section(notulist_pipeline_hover_card) };
+        self.gestures(config, from_parent).hover_card([sections])
     }
 }

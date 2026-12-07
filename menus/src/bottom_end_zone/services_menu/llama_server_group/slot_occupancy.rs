@@ -134,13 +134,13 @@ impl CardedNode for SlotOccupancyRow {
     ) -> HoverCard {
         let server = from_parent;
         let sections = {
-            vec![Section::new(
-                "Occupancy",
-                dictionary_table([
+            vec![
+                Section::new(dictionary_table([
                     LabeledValue::new("Processing", Quantity::count(busy_slots(server))),
                     LabeledValue::new("Slots", Quantity::count(server.slots.len())),
-                ]),
-            )]
+                ]))
+                .titled("Occupancy"),
+            ]
         };
         self.gestures(config, from_parent).hover_card(sections)
     }

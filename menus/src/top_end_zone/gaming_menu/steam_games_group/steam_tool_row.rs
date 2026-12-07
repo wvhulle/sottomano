@@ -26,9 +26,8 @@ fn tool_sections(
     config: &Config,
 ) -> Vec<Section> {
     let locale = config.calendar.locale;
-    vec![Section::new(
-        "Installed",
-        dictionary_table([
+    vec![
+        Section::new(dictionary_table([
             LabeledValue::new(
                 "Folder",
                 installed_app.install_directory.display().to_string(),
@@ -38,8 +37,9 @@ fn tool_sections(
                 size_text(folder_usage.free_bytes, locale),
             ),
             LabeledValue::new("App id", installed_app.app_id.number.to_string()),
-        ]),
-    )]
+        ]))
+        .titled("Installed"),
+    ]
 }
 
 pub struct SteamToolRow {

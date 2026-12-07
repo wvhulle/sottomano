@@ -12,7 +12,8 @@ use sottomano_surfaces::{
     },
     hover_cards::{
         hover_card_body::{
-            Section, dictionary_table, headed_table, hover_card_source_delivery::HoverCard,
+            Section, SectionWidget, dictionary_table, headed_table,
+            hover_card_source_delivery::HoverCard,
         },
         keyed_record_table::{ColumnHeading, TableRecord},
         value_cells::{LabeledValue, ValueCell},
@@ -21,7 +22,7 @@ use sottomano_surfaces::{
     shell_theme::menu_row_metrics::menu_metrics,
 };
 use sottomano_system_readings::{
-    SnapshotFetch,
+    DerivedSource, SnapshotFetch,
     network_connectivity::tailscale_policy_file::{
         ACCESS_CONTROLS_URL, PolicyRule, PolicySshAction, PolicySshRule, TailscalePolicyFile,
     },
@@ -34,6 +35,8 @@ use crate::group_indicators::node_tree::{
     BusLink, CardedNode, DrawPlacement, GroupState, IndicatorState, Liveness, NodeAction,
     NodeStateMessage, PanelItem, PanelNode, Presence,
 };
+
+pub(crate) const ADMINISTRATION_TITLE: &str = "Administration";
 
 fn policy_rule_table_row(policy_rule: &PolicyRule) -> TableRecord<3> {
     TableRecord::with_cells(
@@ -62,40 +65,86 @@ fn policy_ssh_rule_table_row(policy_ssh_rule: &PolicySshRule) -> TableRecord<3> 
     )
 }
 
-fn policy_rule_section(title: &'static str, rules: &[PolicyRule]) -> Option<Section> {
-    (!rules.is_empty()).then(|| {
-        Section::new(
-            title,
-            headed_table(
-                [
-                    ColumnHeading::titled("Destination").align_x(Horizontal::Left),
-                    ColumnHeading::titled("Permits").align_x(Horizontal::Left),
-                    ColumnHeading::titled("Via").align_x(Horizontal::Left),
-                ],
-                rules.iter().map(policy_rule_table_row),
-            )
-            .without_blank_columns(ValueCell::is_blank),
-        )
-    })
+pub struct PolicyGrants {
+    pub rules: Vec<PolicyRule>,
 }
 
-fn policy_ssh_section(ssh_rules: &[PolicySshRule]) -> Option<Section> {
-    (!ssh_rules.is_empty()).then(|| {
-        Section::new(
-            "SSH",
-            headed_table(
-                [
-                    ColumnHeading::titled("Destination").align_x(Horizontal::Left),
-                    ColumnHeading::titled("Users").align_x(Horizontal::Left),
-                    ColumnHeading::titled("Action").align_x(Horizontal::Left),
-                ],
-                ssh_rules.iter().map(policy_ssh_rule_table_row),
-            ),
-        )
-    })
+impl DerivedSource for PolicyGrants {
+    type Base = TailscalePolicyFile;
+
+    const NAME: &'static str = "Grants";
+
+    fn derive(policy_file: &TailscalePolicyFile) -> Self {
+        PolicyGrants {
+            rules: policy_file.grant_rules.clone(),
+        }
+    }
 }
 
-fn tailscale_policy_file_sections(tailscale_policy_file: &TailscalePolicyFile) -> Vec<Section> {
+pub struct PolicyAcls {
+    pub rules: Vec<PolicyRule>,
+}
+
+impl DerivedSource for PolicyAcls {
+    type Base = TailscalePolicyFile;
+
+    const NAME: &'static str = "ACLs";
+
+    fn derive(policy_file: &TailscalePolicyFile) -> Self {
+        PolicyAcls {
+            rules: policy_file.acl_rules.clone(),
+        }
+    }
+}
+
+pub struct PolicySshRules {
+    pub rules: Vec<PolicySshRule>,
+}
+
+impl DerivedSource for PolicySshRules {
+    type Base = TailscalePolicyFile;
+
+    const NAME: &'static str = "SSH rules";
+
+    fn derive(policy_file: &TailscalePolicyFile) -> Self {
+        PolicySshRules {
+            rules: policy_file.ssh_rules.clone(),
+        }
+    }
+}
+
+fn policy_rule_section(rules: &[PolicyRule]) -> Section {
+    if rules.is_empty() {
+        return Section::new(SectionWidget::paragraph("none in the policy file"));
+    }
+    Section::new(
+        headed_table(
+            [
+                ColumnHeading::titled("Destination").align_x(Horizontal::Left),
+                ColumnHeading::titled("Permits").align_x(Horizontal::Left),
+                ColumnHeading::titled("Via").align_x(Horizontal::Left),
+            ],
+            rules.iter().map(policy_rule_table_row),
+        )
+        .without_blank_columns(ValueCell::is_blank),
+    )
+}
+
+fn policy_ssh_section(ssh_rules: &[PolicySshRule]) -> Section {
+    if ssh_rules.is_empty() {
+        return Section::new(SectionWidget::paragraph("none in the policy file"));
+    }
+    Section::new(headed_table(
+        [
+            ColumnHeading::titled("Destination").align_x(Horizontal::Left),
+            ColumnHeading::titled("Users").align_x(Horizontal::Left),
+            ColumnHeading::titled("Action").align_x(Horizontal::Left),
+        ],
+        ssh_rules.iter().map(policy_ssh_rule_table_row),
+    ))
+}
+
+fn tailscale_policy_file_sections(tailscale_policy_file: &TailscalePolicyFile) -> Section {
     let exit_node_approvers_entry = (!tailscale_policy_file.exit_node_auto_approvers.is_empty())
         .then(|| {
             LabeledValue::new(
@@ -103,30 +152,18 @@ fn tailscale_policy_file_sections(tailscale_policy_file: &TailscalePolicyFile) -
                 tailscale_policy_file.exit_node_auto_approvers.join(", "),
             )
         });
-    let summary_section = Section::new(
-        "Administration",
-        dictionary_table(
-            exit_node_approvers_entry
-                .into_iter()
-                .chain([LabeledValue::new(
-                    "Edit",
-                    ValueCell::BrandedLink {
-                        label: "Access controls".to_owned(),
-                        url: ACCESS_CONTROLS_URL.to_owned(),
-                        glyph: SimpleIcon::Tailscale.into(),
-                    },
-                )]),
-        ),
-    );
-    [
-        policy_rule_section("Grants", &tailscale_policy_file.grant_rules),
-        policy_rule_section("ACLs", &tailscale_policy_file.acl_rules),
-        policy_ssh_section(&tailscale_policy_file.ssh_rules),
-        Some(summary_section),
-    ]
-    .into_iter()
-    .flatten()
-    .collect()
+    Section::new(dictionary_table(
+        exit_node_approvers_entry
+            .into_iter()
+            .chain([LabeledValue::new(
+                "Edit",
+                ValueCell::BrandedLink {
+                    label: "Access controls".to_owned(),
+                    url: ACCESS_CONTROLS_URL.to_owned(),
+                    glyph: SimpleIcon::Tailscale.into(),
+                },
+            )]),
+    ))
 }
 
 pub struct PolicyFile {
@@ -242,13 +279,20 @@ impl CardedNode for PolicyFile {
         from_parent: Self::FromParent<'node>,
         _parent_state: Self::ParentState<'node>,
     ) -> HoverCard {
-        let sections = {
-            match &self.access {
-                PolicyFileAccess::NoApiToken => Vec::new(),
-                PolicyFileAccess::ApiToken { policy_file, .. } => {
-                    policy_file.sections_described_by(tailscale_policy_file_sections)
-                }
-            }
+        let sections = match &self.access {
+            PolicyFileAccess::NoApiToken => vec![
+                Section::new(SectionWidget::paragraph(
+                    "set a Tailscale API token to read the policy file",
+                ))
+                .titled(ADMINISTRATION_TITLE),
+            ],
+            PolicyFileAccess::ApiToken { policy_file, .. } => vec![
+                policy_file.section(tailscale_policy_file_sections),
+                policy_file
+                    .derived_section(|grants: &PolicyGrants| policy_rule_section(&grants.rules)),
+                policy_file.derived_section(|acls: &PolicyAcls| policy_rule_section(&acls.rules)),
+                policy_file.derived_section(|ssh: &PolicySshRules| policy_ssh_section(&ssh.rules)),
+            ],
         };
         self.gestures(config, from_parent).hover_card(sections)
     }

@@ -9,7 +9,9 @@ use sottomano_surfaces::{
         phosphor::{Phosphor, Weight},
     },
     hover_cards::{
-        hover_card_body::{Section, dictionary_table, hover_card_source_delivery::HoverCard},
+        hover_card_body::{
+            Section, SectionWidget, dictionary_table, hover_card_source_delivery::HoverCard,
+        },
         value_cells::LabeledValue,
     },
     indicator_group_identity::NodeName,
@@ -190,25 +192,22 @@ impl CardedNode for CpuClockLimits {
     ) -> HoverCard {
         let readings = from_parent;
         let sections = {
-            readings.cpu_clock.sections_described_by(|cpu_clock| {
+            readings.cpu_clock.section(|cpu_clock| {
                 let spreads = cause_spreads(cpu_clock);
                 if spreads.is_empty() {
-                    return Vec::new();
+                    return Section::new(SectionWidget::paragraph("no clock limits published"));
                 }
-                vec![Section::new(
-                    "Published limits",
-                    dictionary_table(spreads.iter().map(|spread| {
-                        let spread_text = if spread.cpus.len() == cpu_clock.limit_causes.len() {
-                            "all CPUs".to_owned()
-                        } else {
-                            format!("CPUs {}", cpu_ranges(spread.cpus.iter().copied()))
-                        };
-                        LabeledValue::new(cause_text(spread.cause), spread_text)
-                            .level(cause_level(spread.cause))
-                    })),
-                )]
+                Section::new(dictionary_table(spreads.iter().map(|spread| {
+                    let spread_text = if spread.cpus.len() == cpu_clock.limit_causes.len() {
+                        "all CPUs".to_owned()
+                    } else {
+                        format!("CPUs {}", cpu_ranges(spread.cpus.iter().copied()))
+                    };
+                    LabeledValue::new(cause_text(spread.cause), spread_text)
+                        .level(cause_level(spread.cause))
+                })))
             })
         };
-        self.gestures(config, from_parent).hover_card(sections)
+        self.gestures(config, from_parent).hover_card([sections])
     }
 }

@@ -16,7 +16,7 @@ use sottomano_surfaces::{
     glyph_icons::phosphor::{Phosphor, Weight},
     hover_cards::{
         hover_card_body::{
-            Section, SectionTitle, headed_table, hover_card_source_delivery::HoverCard,
+            Section, SectionWidget, headed_table, hover_card_source_delivery::HoverCard,
         },
         keyed_record_table::{ColumnHeading, TableRecord},
         value_cells::ValueCell,
@@ -94,25 +94,20 @@ pub(super) fn coredump_log_panel_visibility(entries: &[CoredumpEntry]) -> Presen
     shown_while_alerting(entries.iter().map(|entry| entry.severity))
 }
 
-pub(super) fn coredump_log_hover_card(entries: &[CoredumpEntry]) -> Vec<Section> {
+pub(super) fn coredump_log_hover_card(entries: &[CoredumpEntry]) -> Section {
     if entries.is_empty() {
-        return Vec::new();
+        return Section::new(SectionWidget::paragraph("no crashes in the last hour"));
     }
-    vec![Section::new(
-        SectionTitle::captioned(
-            "Coredumps",
-            "Programs that crashed in the last hour, as recorded by systemd-coredump.",
-        ),
-        headed_table(
-            [
-                ColumnHeading::titled("Process").align_x(Horizontal::Left),
-                ColumnHeading::titled("Signal").align_x(Horizontal::Left),
-                ColumnHeading::titled("PID"),
-                ColumnHeading::titled("Unit").align_x(Horizontal::Left),
-            ],
-            entries.iter().map(coredump_entry_table_row),
-        ),
-    )]
+    Section::new(headed_table(
+        [
+            ColumnHeading::titled("Process").align_x(Horizontal::Left),
+            ColumnHeading::titled("Signal").align_x(Horizontal::Left),
+            ColumnHeading::titled("PID"),
+            ColumnHeading::titled("Unit").align_x(Horizontal::Left),
+        ],
+        entries.iter().map(coredump_entry_table_row),
+    ))
+    .captioned("Programs that crashed in the last hour, as recorded by systemd-coredump.")
 }
 
 pub struct CoredumpLog {
@@ -141,9 +136,9 @@ impl CoredumpLog {
         })
     }
 
-    pub fn sections(&self, now: SystemTime) -> Vec<Section> {
+    pub fn sections(&self, now: SystemTime) -> Section {
         self.entries
-            .sections_described_by(|entries| coredump_log_hover_card(&live_coredumps(entries, now)))
+            .section(|entries| coredump_log_hover_card(&live_coredumps(entries, now)))
     }
 
     fn status_look(&self, now: SystemTime) -> StatusLook {
@@ -295,6 +290,6 @@ impl CardedNode for CoredumpLog {
         _parent_state: Self::ParentState<'node>,
     ) -> HoverCard {
         self.gestures(config, from_parent)
-            .hover_card(self.sections(clock.wall))
+            .hover_card([self.sections(clock.wall)])
     }
 }

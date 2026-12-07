@@ -157,16 +157,16 @@ impl CardedNode for SteamPageLinkRow {
     ) -> HoverCard {
         let sections = {
             match self.link.page {
-                SteamClientPage::GameDetails(app_id) => vec![Section::new(
-                    "Guides",
-                    dictionary_table([LabeledValue::new(
+                SteamClientPage::GameDetails(app_id) => vec![
+                    Section::new(dictionary_table([LabeledValue::new(
                         "Fixes and settings",
                         ValueCell::Link {
                             label: "PCGamingWiki".to_owned(),
                             url: format!("{PCGAMINGWIKI_APPID_REDIRECT}?appid={}", app_id.number),
                         },
-                    )]),
-                )],
+                    )]))
+                    .titled("Guides"),
+                ],
                 _ => Vec::new(),
             }
         };

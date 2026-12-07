@@ -22,11 +22,15 @@ use serde::Deserialize;
 use sottomano_toml_config::secrets::StoredSecret;
 
 pub use self::{
-    ccusage_billing_blocks::{ClaudeCcusageBlock, ClaudeCcusagePeriods, ClaudeLocalLogs},
+    ccusage_billing_blocks::{
+        ClaudeCcusageBlock, ClaudeCcusagePeriods, ClaudeLocalLogs, ClaudeSpendThisMonth,
+        ClaudeSpendThisWeek, ClaudeSpendToday,
+    },
     ccusage_model_ranking::ClaudeCcusageModels,
     enterprise_spend::{ClaudeEnterpriseSpend, ClaudeOrganization, SpendLimit},
     usage_windows::{
-        ClaudeUsageWindows, ExtraAllowance, ExtraSpend, ExtraStatus, ExtraUsage, ExtraUsageOffer,
+        ClaudeExtraUsage, ClaudeSessionWindow, ClaudeSonnetWindow, ClaudeUsageWindows,
+        ClaudeWeeklyWindow, ExtraAllowance, ExtraSpend, ExtraStatus, ExtraUsage, ExtraUsageOffer,
         SonnetWindow, WindowUsage,
     },
 };

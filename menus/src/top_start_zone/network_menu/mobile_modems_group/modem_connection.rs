@@ -178,10 +178,12 @@ impl CardedNode for ModemConnection {
                 }
                 _ => Vec::new(),
             };
-            vec![Section::new(
-                "Status",
-                dictionary_table([connection_state].into_iter().chain(failure_reason)),
-            )]
+            vec![
+                Section::new(dictionary_table(
+                    [connection_state].into_iter().chain(failure_reason),
+                ))
+                .titled("Status"),
+            ]
         };
         self.gestures(config, from_parent).hover_card(sections)
     }

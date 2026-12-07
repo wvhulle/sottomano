@@ -82,7 +82,7 @@ fn detailed_sections(container: &LxcContainer) -> Vec<Section> {
             .map(|configured_address| LabeledValue::new("Address", configured_address.clone())),
     )
     .chain(config_entry);
-    vec![Section::new("Container", dictionary_table(detail_entries))]
+    vec![Section::new(dictionary_table(detail_entries)).titled("Container")]
 }
 
 impl ContainerFamily for LxcFamily {
@@ -154,10 +154,13 @@ impl ContainerFamily for LxcFamily {
 
     fn member_sections(member: &LxcMember, _clock: Clock) -> Vec<Section> {
         match member {
-            LxcMember::Listed(listing) => vec![Section::new(
-                "Status",
-                dictionary_table([LabeledValue::new("State", listing.run_state.label())]),
-            )],
+            LxcMember::Listed(listing) => vec![
+                Section::new(dictionary_table([LabeledValue::new(
+                    "State",
+                    listing.run_state.label(),
+                )]))
+                .titled("Status"),
+            ],
             LxcMember::Detailed(container) => detailed_sections(container),
         }
     }

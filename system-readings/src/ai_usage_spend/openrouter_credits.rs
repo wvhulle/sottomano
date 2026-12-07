@@ -8,7 +8,7 @@ use serde_json::json;
 use sottomano_toml_config::severity::Severity;
 
 use crate::{
-    SnapshotFetch, SnapshotSource,
+    DerivedSource, SnapshotFetch, SnapshotSource,
     ai_usage_spend::{
         calendar_spend_forecast::{CalendarSpan, SpendBudget},
         model_spend_ranking::{ModelRanking, ModelSpend},
@@ -384,4 +384,78 @@ fn short_model(slug: &str) -> String {
 pub enum CreditStanding {
     Remaining,
     Exhausted,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct OpenRouterSpendToday {
+    pub spend: SpanSpend,
+    pub daily_warning: Money,
+    pub daily_severity: Severity,
+}
+
+impl DerivedSource for OpenRouterSpendToday {
+    type Base = OpenRouterSpend;
+
+    const NAME: &'static str = "Spend today";
+
+    fn derive(spend: &OpenRouterSpend) -> Self {
+        OpenRouterSpendToday {
+            spend: spend.today.clone(),
+            daily_warning: spend.daily_warning(),
+            daily_severity: spend.daily_severity(),
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct OpenRouterSpendThisWeek {
+    pub spend: SpanSpend,
+}
+
+impl DerivedSource for OpenRouterSpendThisWeek {
+    type Base = OpenRouterSpend;
+
+    const NAME: &'static str = "Spend this week";
+
+    fn derive(spend: &OpenRouterSpend) -> Self {
+        OpenRouterSpendThisWeek {
+            spend: spend.week.clone(),
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct OpenRouterSpendThisMonth {
+    pub spend: SpanSpend,
+    pub budget: SpendBudget,
+}
+
+impl DerivedSource for OpenRouterSpendThisMonth {
+    type Base = OpenRouterSpend;
+
+    const NAME: &'static str = "Spend this month";
+
+    fn derive(spend: &OpenRouterSpend) -> Self {
+        OpenRouterSpendThisMonth {
+            spend: spend.month.clone(),
+            budget: spend.budget.clone(),
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct OpenRouterKeyLimits {
+    pub key_limits: Vec<KeyLimit>,
+}
+
+impl DerivedSource for OpenRouterKeyLimits {
+    type Base = OpenRouterStrictBudget;
+
+    const NAME: &'static str = "API key limits";
+
+    fn derive(budget: &OpenRouterStrictBudget) -> Self {
+        OpenRouterKeyLimits {
+            key_limits: budget.key_limits.clone(),
+        }
+    }
 }

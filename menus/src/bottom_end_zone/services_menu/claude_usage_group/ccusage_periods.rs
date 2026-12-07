@@ -1,3 +1,4 @@
+use chrono::{DateTime, Local};
 use corredo::popovers::{MenuRow, MenuRowContent};
 use iced::{Element, Subscription};
 use sottomano_surfaces::{
@@ -17,7 +18,11 @@ use sottomano_surfaces::{
 use sottomano_system_readings::{
     SnapshotFetch, SnapshotSource,
     ai_usage_spend::{
-        ccusage_cli_reports::Period, claude_usage::ClaudeCcusagePeriods, usage_quota::Quota,
+        ccusage_cli_reports::Period,
+        claude_usage::{
+            ClaudeCcusagePeriods, ClaudeSpendThisMonth, ClaudeSpendThisWeek, ClaudeSpendToday,
+        },
+        usage_quota::Quota,
     },
 };
 use sottomano_toml_config::{Config, secrets::StoredSecret, severity::Severity};
@@ -26,10 +31,7 @@ use super::ccusage_block::claude_local_logs;
 use crate::{
     bottom_end_zone::services_menu::{
         snapshot_presence,
-        spend_forecast_basis::{
-            MONTH_HEADING_FORMAT, WEEK_HEADING_FORMAT, monthly_budget_entry,
-            spend_forecast_basis_section,
-        },
+        spend_forecast_basis::{MONTH_HEADING_FORMAT, WEEK_HEADING_FORMAT, monthly_budget_entry},
         spend_to_level::level_from_cost,
     },
     group_indicators::{
@@ -47,68 +49,69 @@ fn periods_severity(periods: &ClaudeCcusagePeriods, clock: Clock) -> Severity {
         .unwrap_or_else(|| level_from_cost(&periods.recent.today.usage.cost))
 }
 
-#[must_use]
-pub fn claude_ccusage_periods_hover_card(
-    periods: &ClaudeCcusagePeriods,
-    clock: Clock,
-) -> Vec<Section> {
-    let recent = &periods.recent;
-    let now = clock.local();
-    let period_section = |title: String, period: &Period, threshold: Option<LabeledValue>| {
-        let projected = period
-            .projected_cost(now)
-            .map(|cost| LabeledValue::new("Projected Cost", Quantity::spend(cost)));
-        Section::new(
-            title,
-            dictionary_table(
-                [
-                    Some(LabeledValue::new(
-                        "Cost",
-                        Quantity::spend(period.usage.cost),
-                    )),
-                    projected,
-                    threshold,
-                    Some(LabeledValue::new(
-                        "Tokens",
-                        Quantity::compact_count(period.usage.tokens),
-                    )),
-                    Some(LabeledValue::new("Models", period.usage.models.to_string())),
-                ]
-                .into_iter()
-                .flatten(),
-            ),
-        )
-    };
-    vec![
-        spend_forecast_basis_section([
-            LabeledValue::new("Source", "ccusage, local Claude Code logs"),
-            LabeledValue::new("Cost Basis", "API list prices"),
-        ]),
-        period_section("Today".to_owned(), &recent.today, None),
-        period_section(
-            recent
-                .week
-                .span
-                .since
-                .format(WEEK_HEADING_FORMAT)
-                .to_string(),
-            &recent.week,
-            None,
-        ),
-        period_section(
-            recent
-                .month
-                .span
-                .since
-                .format(MONTH_HEADING_FORMAT)
-                .to_string(),
-            &recent.month,
-            Some(monthly_budget_entry(
-                &periods.budget,
-                &recent.month.usage.cost,
-                recent.month.projected_cost(now),
+fn period_body(period: &Period, now: DateTime<Local>, threshold: Option<LabeledValue>) -> Section {
+    let projected = period
+        .projected_cost(now)
+        .map(|cost| LabeledValue::new("Projected Cost", Quantity::spend(cost)));
+    Section::new(dictionary_table(
+        [
+            Some(LabeledValue::new(
+                "Cost",
+                Quantity::spend(period.usage.cost),
             )),
-        ),
+            projected,
+            threshold,
+            Some(LabeledValue::new(
+                "Tokens",
+                Quantity::compact_count(period.usage.tokens),
+            )),
+            Some(LabeledValue::new("Models", period.usage.models.to_string())),
+        ]
+        .into_iter()
+        .flatten(),
+    ))
+}
+
+fn spend_sections(
+    periods: &SubscribedSnapshot<ClaudeCcusagePeriods>,
+    clock: Clock,
+) -> [Section; 3] {
+    let now = clock.local();
+    [
+        periods.derived_section(|today: &ClaudeSpendToday| {
+            period_body(&today.period, now, None).captioned(
+                "Estimated by ccusage from local Claude Code logs at API list prices; projected \
+                 at the cost per hour so far.",
+            )
+        }),
+        periods.derived_section(|week: &ClaudeSpendThisWeek| {
+            period_body(&week.period, now, None).captioned(
+                week.period
+                    .span
+                    .since
+                    .format(WEEK_HEADING_FORMAT)
+                    .to_string(),
+            )
+        }),
+        periods.derived_section(|month: &ClaudeSpendThisMonth| {
+            period_body(
+                &month.period,
+                now,
+                Some(monthly_budget_entry(
+                    &month.budget,
+                    &month.period.usage.cost,
+                    month.period.projected_cost(now),
+                )),
+            )
+            .captioned(
+                month
+                    .period
+                    .span
+                    .since
+                    .format(MONTH_HEADING_FORMAT)
+                    .to_string(),
+            )
+        }),
     ]
 }
 
@@ -253,10 +256,7 @@ impl CardedNode for CcusagePeriodsRow {
         from_parent: Self::FromParent<'node>,
         _parent_state: Self::ParentState<'node>,
     ) -> HoverCard {
-        let sections = {
-            self.periods
-                .sections_described_by(|periods| claude_ccusage_periods_hover_card(periods, clock))
-        };
+        let sections = { spend_sections(&self.periods, clock) };
         self.gestures(config, from_parent).hover_card(sections)
     }
 }

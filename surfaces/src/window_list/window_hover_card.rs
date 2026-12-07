@@ -21,7 +21,7 @@ use sottomano_toml_config::severity::Severity;
 use crate::{
     glyph_icons::simple_icons::SimpleIcon,
     hover_cards::{
-        hover_card_body::{Section, dictionary_table},
+        hover_card_body::{Section, SectionWidget, dictionary_table},
         value_cells::{LabeledValue, ValueCell},
     },
     localized_text::localized_quantities::Quantity,
@@ -47,13 +47,12 @@ pub fn window_identity_body(
             LabeledValue::new("Focused", ValueCell::RelativeMoment((now - focused).into()))
         }),
     ];
-    Some(vec![Section::new(
-        "Window",
-        dictionary_table(window_entries.into_iter().flatten()),
-    )])
+    Some(vec![
+        Section::new(dictionary_table(window_entries.into_iter().flatten())).titled("Window"),
+    ])
 }
 
-pub fn inspection_sections(inspection: &Inspection) -> Vec<Section> {
+pub fn inspection_sections(inspection: &Inspection) -> Section {
     let provenance = &inspection.provenance;
     let mut provenance_rows = Vec::new();
     if let LaunchPackaging::Packaged { package, runtime } = &provenance.packaging {
@@ -73,15 +72,12 @@ pub fn inspection_sections(inspection: &Inspection) -> Vec<Section> {
     }
     provenance_rows.extend(command(inspection));
     if provenance_rows.is_empty() {
-        return Vec::new();
+        return Section::new(SectionWidget::paragraph("no launch details recorded"));
     }
-    vec![Section::new(
-        "Provenance",
-        dictionary_table(provenance_rows),
-    )]
+    Section::new(dictionary_table(provenance_rows))
 }
 
-pub fn nix_package_facts_sections(nix_package_facts: &NixPackageFacts) -> Vec<Section> {
+pub fn nix_package_facts_sections(nix_package_facts: &NixPackageFacts) -> Section {
     let closure = &nix_package_facts.closure;
     let mut derivation_rows = Vec::new();
     if let NixpkgsListing::Listed(entry) = &nix_package_facts.nixpkgs {
@@ -124,10 +120,7 @@ pub fn nix_package_facts_sections(nix_package_facts: &NixPackageFacts) -> Vec<Se
     ];
     derivation_rows.extend(rows.into_iter().flatten());
     derivation_rows.extend(version_entries(nix_package_facts));
-    vec![Section::new(
-        "Derivation",
-        dictionary_table(derivation_rows),
-    )]
+    Section::new(dictionary_table(derivation_rows))
 }
 
 fn homepage_link(url: String) -> ValueCell {

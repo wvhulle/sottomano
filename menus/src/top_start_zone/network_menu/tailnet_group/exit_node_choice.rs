@@ -8,7 +8,9 @@ use sottomano_surfaces::{
     glyph_icons::phosphor::{Phosphor, Weight},
     hover_cards::{
         MouseGesture,
-        hover_card_body::{Section, dictionary_table, hover_card_source_delivery::HoverCard},
+        hover_card_body::{
+            Section, SectionWidget, dictionary_table, hover_card_source_delivery::HoverCard,
+        },
         value_cells::{LabeledValue, ValueCell},
     },
     indicator_group_identity::NodeName,
@@ -30,12 +32,15 @@ use super::{
     exit_lan_access::{lan_access_entry, running_exit_node_choices},
     tailnet_presses::{TailnetPress, TailnetRowMessage},
 };
-use crate::group_indicators::{
-    node_tree::{
-        CardedNode, DrawPlacement, GestureResponse, GroupState, IndicatorState, NodeAction,
-        NodeGesture, NodeGestures, NodeValue, PanelItem, PanelNode,
+use crate::{
+    group_indicators::{
+        node_tree::{
+            CardedNode, DrawPlacement, GestureResponse, GroupState, IndicatorState, NodeAction,
+            NodeGesture, NodeGestures, NodeValue, PanelItem, PanelNode,
+        },
+        toggle_control::SwitchPosition,
     },
-    toggle_control::SwitchPosition,
+    top_start_zone::network_menu::tailnet_group::TailscaleExitNodes,
 };
 
 const OFFERING_BLOCKS_USE_TEXT: &str = "stop offering this machine as an exit node first";
@@ -64,26 +69,24 @@ impl ExitNodeChoice {
             ],
             ExitNodeControl::Switchable(_) | ExitNodeControl::Offline => Vec::new(),
         };
-        Section::new(
-            "Status",
-            dictionary_table(
-                [
-                    LabeledValue::new("Exit node", self.option.name.as_str()),
-                    LabeledValue::new("IP", self.option.ip.as_str()),
-                    reachability_entry,
-                    LabeledValue::new(
-                        "In use",
-                        match self.option.node_use {
-                            ExitNodeUse::InUse => "yes",
-                            ExitNodeUse::Unused => "no",
-                        },
-                    ),
-                    lan_access_entry(exit_node_choices),
-                ]
-                .into_iter()
-                .chain(blocked_entry),
-            ),
-        )
+        Section::new(dictionary_table(
+            [
+                LabeledValue::new("Exit node", self.option.name.as_str()),
+                LabeledValue::new("IP", self.option.ip.as_str()),
+                reachability_entry,
+                LabeledValue::new(
+                    "In use",
+                    match self.option.node_use {
+                        ExitNodeUse::InUse => "yes",
+                        ExitNodeUse::Unused => "no",
+                    },
+                ),
+                lan_access_entry(exit_node_choices),
+            ]
+            .into_iter()
+            .chain(blocked_entry),
+        ))
+        .titled("Status")
     }
 
     fn icon_view<'node>(&self, config: &Config) -> Element<'node, TailnetRowMessage> {
@@ -210,14 +213,14 @@ impl CardedNode for ExitNodeChoice {
         _parent_state: Self::ParentState<'node>,
     ) -> HoverCard {
         let readings = from_parent;
-        let sections = 'sections: {
-            let Some(exit_node_choices) = running_exit_node_choices(readings) else {
-                break 'sections Vec::new();
-            };
-            readings
-                .exit_nodes
-                .hover_card_with(vec![self.status_section(exit_node_choices)])
-        };
+        let sections = [readings.exit_nodes.section(|exit_nodes| match exit_nodes {
+            TailscaleExitNodes::Running(exit_node_choices) => {
+                self.status_section(exit_node_choices)
+            }
+            TailscaleExitNodes::NotRunning => {
+                Section::new(SectionWidget::paragraph("Tailscale is not running"))
+            }
+        })];
         self.gestures(config, from_parent).hover_card(sections)
     }
 }

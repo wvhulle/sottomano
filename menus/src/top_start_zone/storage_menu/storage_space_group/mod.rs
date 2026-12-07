@@ -218,7 +218,7 @@ impl StorageSpaceGroup {
         {
             Some(card) => card.card(config, clock, row),
             None if *identity == self.discovery_state.identity => Some(HoverCard::new(
-                mount_discovery_sections(&self.discovery),
+                [mount_discovery_sections(&self.discovery)],
                 Vec::new(),
                 Vec::new(),
                 CardHeader::Unheaded,

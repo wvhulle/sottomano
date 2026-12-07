@@ -112,14 +112,14 @@ impl CardedNode for RunningGameRow {
             let GameActivity::Running { running_game, .. } = activity else {
                 break 'sections Vec::new();
             };
-            vec![Section::new(
-                "Game",
-                dictionary_table([
+            vec![
+                Section::new(dictionary_table([
                     LabeledValue::new("Name", running_game.installed_app.name.clone()),
                     LabeledValue::new("App id", running_game.app_id.number.to_string()),
                     LabeledValue::new("Launched", launched_at(running_game)),
-                ]),
-            )]
+                ]))
+                .titled("Game"),
+            ]
         };
         self.gestures(config, from_parent).hover_card(sections)
     }

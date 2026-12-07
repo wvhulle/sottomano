@@ -5,7 +5,9 @@ use sottomano_surfaces::{
     glyph_icons::phosphor::{Phosphor, Weight},
     hover_cards::{
         MouseGesture,
-        hover_card_body::{Section, dictionary_table, hover_card_source_delivery::HoverCard},
+        hover_card_body::{
+            Section, SectionWidget, dictionary_table, hover_card_source_delivery::HoverCard,
+        },
         value_cells::LabeledValue,
     },
     indicator_group_identity::NodeName,
@@ -26,20 +28,19 @@ use crate::{
         CardedNode, DrawPlacement, GestureResponse, GroupState, IndicatorState, NodeAction,
         NodeGesture, NodeGestures, NodeStateMessage, PanelItem, PanelNode, Presence,
     },
-    top_start_zone::network_menu::interface_address_sections::link_stats_sections,
+    top_start_zone::network_menu::interface_address_sections::link_stats_rows,
 };
 
-fn adapter_radio_stats_sections(details: &WifiAdapterDetails) -> Vec<Section> {
+fn adapter_radio_stats_sections(details: &WifiAdapterDetails) -> Section {
     let AdapterAddressing::Addressed(addressing) = &details.addressing else {
-        return Vec::new();
+        return Section::new(SectionWidget::paragraph("the adapter is disconnected"));
     };
-    link_stats_sections(
-        "Radio",
+    Section::new(dictionary_table(link_stats_rows(
         "Radio Speed",
         addressing.bitrate,
         addressing.mtu,
         addressing.fault_counters,
-    )
+    )))
 }
 
 pub struct AdapterConnection {
@@ -187,18 +188,14 @@ impl CardedNode for AdapterConnection {
         _parent_state: Self::ParentState<'node>,
     ) -> HoverCard {
         let readings = from_parent;
-        let sections: Vec<Section> = {
-            [Section::new(
-                "Adapter",
-                dictionary_table([
-                    LabeledValue::new("Interface Name", readings.adapter.device.as_str()),
-                    LabeledValue::new("Connection", readings.adapter.link_state.label()),
-                ]),
-            )]
-            .into_iter()
-            .chain(readings.adapter_detail_sections(adapter_radio_stats_sections))
-            .collect()
-        };
+        let sections = [
+            Section::new(dictionary_table([
+                LabeledValue::new("Interface Name", readings.adapter.device.as_str()),
+                LabeledValue::new("Connection", readings.adapter.link_state.label()),
+            ]))
+            .titled("Adapter"),
+            readings.adapter_detail_sections(adapter_radio_stats_sections),
+        ];
         self.gestures(config, from_parent).hover_card(sections)
     }
 }

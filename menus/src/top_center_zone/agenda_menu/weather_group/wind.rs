@@ -27,17 +27,14 @@ use crate::group_indicators::{
 };
 
 #[must_use]
-pub fn wind_hover_card(wind: &Wind) -> Vec<Section> {
-    vec![Section::new(
-        "Now",
-        dictionary_table([
-            LabeledValue::new("Speed", Quantity::wind_speed(wind.speed)),
-            LabeledValue::new("Beaufort", Quantity::count(wind.beaufort())),
-            LabeledValue::new("Gusts", Quantity::wind_speed(wind.gusts)),
-            LabeledValue::new("From", wind.compass_point()),
-            LabeledValue::new("Bearing", Quantity::angle(wind.direction)),
-        ]),
-    )]
+pub fn wind_hover_card(wind: &Wind) -> Section {
+    Section::new(dictionary_table([
+        LabeledValue::new("Speed", Quantity::wind_speed(wind.speed)),
+        LabeledValue::new("Beaufort", Quantity::count(wind.beaufort())),
+        LabeledValue::new("Gusts", Quantity::wind_speed(wind.gusts)),
+        LabeledValue::new("From", wind.compass_point()),
+        LabeledValue::new("Bearing", Quantity::angle(wind.direction)),
+    ]))
 }
 
 fn wind_severity(wind: &Wind) -> Severity {
@@ -158,7 +155,7 @@ impl CardedNode for WindForce {
         from_parent: Self::FromParent<'node>,
         _parent_state: Self::ParentState<'node>,
     ) -> HoverCard {
-        let sections = { self.wind.sections_described_by(wind_hover_card) };
-        self.gestures(config, from_parent).hover_card(sections)
+        let sections = { self.wind.section(wind_hover_card) };
+        self.gestures(config, from_parent).hover_card([sections])
     }
 }

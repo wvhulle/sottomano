@@ -34,30 +34,26 @@ const LOCKED_INDICATOR_NAME: &str = "Device lock";
 const HELD_INDICATOR_NAME: &str = "Device access";
 
 fn storage_section(storage: &DeviceStorage) -> Section {
-    Section::new(
-        storage.description.clone(),
-        dictionary_table([
-            LabeledValue::new("Used", Quantity::share(percent_fill(storage.used_pct()))),
-            LabeledValue::new("Free", Quantity::size(storage.free)),
-            LabeledValue::new("Capacity", Quantity::size(storage.capacity)),
-        ]),
-    )
+    Section::new(dictionary_table([
+        LabeledValue::new("Used", Quantity::share(percent_fill(storage.used_pct()))),
+        LabeledValue::new("Free", Quantity::size(storage.free)),
+        LabeledValue::new("Capacity", Quantity::size(storage.capacity)),
+    ]))
+    .titled(storage.description.clone())
 }
 
 fn device_section(device: &PortableMediaDevice) -> Section {
-    Section::new(
-        "Device",
-        dictionary_table([
-            LabeledValue::new("Serial", device.instance_key.as_str()),
-            LabeledValue::new(
-                "Read through",
-                match device.read_path {
-                    MtpReadPath::KdeKioDaemon => "KDE KIO daemon",
-                    MtpReadPath::DirectUsb => "direct USB session",
-                },
-            ),
-        ]),
-    )
+    Section::new(dictionary_table([
+        LabeledValue::new("Serial", device.instance_key.as_str()),
+        LabeledValue::new(
+            "Read through",
+            match device.read_path {
+                MtpReadPath::KdeKioDaemon => "KDE KIO daemon",
+                MtpReadPath::DirectUsb => "direct USB session",
+            },
+        ),
+    ]))
+    .titled("Device")
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -135,23 +131,19 @@ impl DeviceAccessRow {
     pub fn sections(&self, device: &PortableMediaDevice) -> Vec<Section> {
         match &self.kind {
             AccessKind::Locked => vec![
-                Section::new(
-                    "Locked",
-                    dictionary_table([LabeledValue::new(
-                        "Storage",
-                        "listed once the device is unlocked",
-                    )]),
-                ),
+                Section::new(dictionary_table([LabeledValue::new(
+                    "Storage",
+                    "listed once the device is unlocked",
+                )]))
+                .titled("Locked"),
                 device_section(device),
             ],
             AccessKind::Held => vec![
-                Section::new(
-                    "In use",
-                    dictionary_table([LabeledValue::new(
-                        "Storage",
-                        "another program holds the MTP session",
-                    )]),
-                ),
+                Section::new(dictionary_table([LabeledValue::new(
+                    "Storage",
+                    "another program holds the MTP session",
+                )]))
+                .titled("In use"),
                 device_section(device),
             ],
             AccessKind::Storage(_) => self

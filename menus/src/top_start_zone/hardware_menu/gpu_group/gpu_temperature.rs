@@ -8,7 +8,9 @@ use sottomano_surfaces::{
         phosphor::{Phosphor, Weight},
     },
     hover_cards::{
-        hover_card_body::{Section, dictionary_table, hover_card_source_delivery::HoverCard},
+        hover_card_body::{
+            Section, SectionWidget, dictionary_table, hover_card_source_delivery::HoverCard,
+        },
         value_cells::LabeledValue,
     },
     indicator_group_identity::NodeName,
@@ -19,7 +21,7 @@ use sottomano_surfaces::{
     },
 };
 use sottomano_system_readings::cpu_memory_compute::{
-    pci_gpu_samples::{GpuTemperatureLimits, GpuTemperatureThreshold},
+    pci_gpu_samples::{GpuTemperatureLimits, GpuTemperatureReading, GpuTemperatureThreshold},
     temperature_thresholds::celsius_text,
 };
 use sottomano_toml_config::{
@@ -28,7 +30,7 @@ use sottomano_toml_config::{
 };
 use uom::si::f64::ThermodynamicTemperature;
 
-use super::gpu_device_access::{GpuDevice, GpuDeviceAccess};
+use super::gpu_device_access::GpuDevice;
 use crate::group_indicators::{
     indicator_alert::NodeAlert,
     node_tree::{
@@ -85,14 +87,12 @@ impl GpuTemperatureLabel {
         }
     }
 
-    pub fn hover_card(&self) -> Vec<Section> {
-        vec![Section::new(
-            "Now",
-            dictionary_table([LabeledValue::new(
-                "GPU",
-                Quantity::temperature(self.current),
-            )]),
-        )]
+    pub fn hover_card(&self) -> Section {
+        Section::new(dictionary_table([LabeledValue::new(
+            "GPU",
+            Quantity::temperature(self.current),
+        )]))
+        .titled("Now")
     }
 }
 
@@ -183,15 +183,18 @@ impl CardedNode for GpuTemperature {
         _parent_state: Self::ParentState<'node>,
     ) -> HoverCard {
         let device = from_parent;
-        let sections = 'sections: {
-            let GpuDeviceAccess::Readable { snapshot, .. } = &device.access else {
-                break 'sections Vec::new();
-            };
-            match device.temperature_label() {
-                Some(temperature_label) => snapshot.hover_card_with(temperature_label.hover_card()),
-                None => Vec::new(),
-            }
-        };
+        let sections = [
+            device.snapshot_section(|gpu_snapshot| match gpu_snapshot.temperature {
+                GpuTemperatureReading::Measured(current) => GpuTemperatureLabel {
+                    current,
+                    limits: device.model.temperature_limits,
+                }
+                .hover_card(),
+                GpuTemperatureReading::NoSensor => Section::new(SectionWidget::paragraph(
+                    "the GPU has no temperature sensor",
+                )),
+            }),
+        ];
         self.gestures(config, from_parent).hover_card(sections)
     }
 }

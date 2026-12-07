@@ -360,10 +360,7 @@ impl PlayerGroup {
                 Some(control) => Some(control.hover_card(config, clock, lent, &self.state)),
                 None => Some(
                     self.gestures(config, self.header_input(clock, desktop_entries))
-                        .hover_card(match readings.media.get() {
-                            Some(media) => player_hover_card(&readings.media, media),
-                            None => readings.media.sections_described_by(|_| Vec::new()),
-                        }),
+                        .hover_card([player_hover_card(&readings.media)]),
                 ),
             },
         }

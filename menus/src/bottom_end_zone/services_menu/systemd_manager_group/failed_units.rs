@@ -18,7 +18,7 @@ use sottomano_surfaces::{
     glyph_icons::phosphor::{Phosphor, Weight},
     hover_cards::{
         hover_card_body::{
-            Section, SectionTable, SectionTitle, headed_table,
+            Section, SectionTable, SectionWidget, headed_table,
             hover_card_source_delivery::HoverCard,
         },
         keyed_record_table::{ColumnHeading, TableRecord},
@@ -70,17 +70,12 @@ pub(super) fn failed_units_state() -> StatusLook {
     }
 }
 
-pub(super) fn failed_units_hover_card(failed: &FailedUnits) -> Vec<Section> {
+pub(super) fn failed_units_hover_card(failed: &FailedUnits) -> Section {
     if failed.units.is_empty() {
-        return Vec::new();
+        return Section::new(SectionWidget::paragraph("no failed units"));
     }
-    vec![Section::new(
-        SectionTitle::captioned(
-            "Units",
-            "Units in the failed state now; each toasts until it recovers.",
-        ),
-        failed_unit_table(&failed.units),
-    )]
+    Section::new(failed_unit_table(&failed.units))
+        .captioned("Units in the failed state now; each toasts until it recovers.")
 }
 
 fn failed_unit_table(units: &[FailedUnitInfo]) -> SectionTable {
@@ -317,7 +312,7 @@ impl CardedNode for FailedUnitsRow {
         from_parent: Self::FromParent<'node>,
         _parent_state: Self::ParentState<'node>,
     ) -> HoverCard {
-        let sections = { self.failed.sections_described_by(failed_units_hover_card) };
-        self.gestures(config, from_parent).hover_card(sections)
+        let sections = { self.failed.section(failed_units_hover_card) };
+        self.gestures(config, from_parent).hover_card([sections])
     }
 }

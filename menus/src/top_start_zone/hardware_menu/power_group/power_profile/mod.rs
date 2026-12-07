@@ -1,4 +1,4 @@
-use std::{borrow::Cow, rc::Rc};
+use std::{borrow::Cow, iter::once, rc::Rc};
 
 use corredo::{
     popovers::{MenuRow, MenuRowContent},
@@ -258,7 +258,7 @@ impl CardedNode for PowerProfile {
             self.profile
                 .hover_card()
                 .into_iter()
-                .chain(self.cpu_tuning.sections_described_by(cpu_tuning_sections))
+                .chain(once(self.cpu_tuning.section(cpu_tuning_sections)))
                 .collect()
         };
         self.gestures(config, from_parent).hover_card(sections)

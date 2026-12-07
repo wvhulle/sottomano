@@ -5,7 +5,9 @@ use sottomano_surfaces::{
     glyph_icons::phosphor::{Phosphor, Weight},
     hover_cards::{
         MouseGesture,
-        hover_card_body::{Section, dictionary_table, hover_card_source_delivery::HoverCard},
+        hover_card_body::{
+            Section, SectionWidget, dictionary_table, hover_card_source_delivery::HoverCard,
+        },
         value_cells::LabeledValue,
     },
     indicator_group_identity::NodeName,
@@ -173,15 +175,14 @@ impl CardedNode for ExitLanAccess {
         _parent_state: Self::ParentState<'node>,
     ) -> HoverCard {
         let readings = from_parent;
-        let sections = 'sections: {
-            let Some(exit_node_choices) = running_exit_node_choices(readings) else {
-                break 'sections Vec::new();
-            };
-            readings.exit_nodes.hover_card_with(vec![Section::new(
-                "Status",
-                dictionary_table([lan_access_entry(exit_node_choices)]),
-            )])
-        };
+        let sections = [readings.exit_nodes.section(|exit_nodes| match exit_nodes {
+            TailscaleExitNodes::Running(exit_node_choices) => {
+                Section::new(dictionary_table([lan_access_entry(exit_node_choices)]))
+            }
+            TailscaleExitNodes::NotRunning => {
+                Section::new(SectionWidget::paragraph("Tailscale is not running"))
+            }
+        })];
         self.gestures(config, from_parent).hover_card(sections)
     }
 }

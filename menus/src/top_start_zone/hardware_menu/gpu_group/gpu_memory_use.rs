@@ -10,7 +10,9 @@ use sottomano_surfaces::{
         phosphor::{Phosphor, Weight},
     },
     hover_cards::{
-        hover_card_body::{Section, dictionary_table, hover_card_source_delivery::HoverCard},
+        hover_card_body::{
+            Section, SectionWidget, dictionary_table, hover_card_source_delivery::HoverCard,
+        },
         value_cells::LabeledValue,
     },
     indicator_group_identity::NodeName,
@@ -28,7 +30,7 @@ use sottomano_system_readings::{
 };
 use sottomano_toml_config::Config;
 
-use super::gpu_device_access::{GpuDevice, GpuDeviceAccess};
+use super::gpu_device_access::GpuDevice;
 use crate::group_indicators::{
     gauge::Gauge,
     node_tree::{
@@ -40,48 +42,40 @@ use crate::group_indicators::{
 
 pub const GPU_MEMORY_NAME: &str = "GPU memory";
 
-pub fn gpu_memory_sections(gpu_memory: &GpuMemory) -> Vec<Section> {
+pub fn gpu_memory_sections(gpu_memory: &GpuMemory) -> Section {
     match gpu_memory {
-        GpuMemory::Dedicated(vram) => vec![Section::new(
-            "Usage",
-            dictionary_table([
-                LabeledValue::new("VRAM", Quantity::share(vram.fill())),
-                LabeledValue::new("Used", Quantity::size(vram.used)),
-                LabeledValue::new("Total", Quantity::size(vram.total)),
-            ]),
-        )],
+        GpuMemory::Dedicated(vram) => Section::new(dictionary_table([
+            LabeledValue::new("VRAM", Quantity::share(vram.fill())),
+            LabeledValue::new("Used", Quantity::size(vram.used)),
+            LabeledValue::new("Total", Quantity::size(vram.total)),
+        ])),
         GpuMemory::SharedWithSystem(shared) => shared_memory_sections(shared),
     }
 }
 
-fn shared_memory_sections(shared: &SharedGpuMemory) -> Vec<Section> {
-    let buffers = Section::new(
-        "GPU buffers",
-        dictionary_table([
-            LabeledValue::new("Allocated", Quantity::size(shared.allocated)),
-            LabeledValue::new("Resident", Quantity::size(shared.resident)),
-        ]),
-    );
-    match &shared.system {
-        SystemMemoryReading::Read(system) => vec![
-            buffers,
-            Section::new(
-                "System memory",
-                dictionary_table([LabeledValue::new(
-                    "Used",
-                    format!(
-                        "{} of {}",
-                        system.used.display().iec(),
-                        system.total.display().iec()
-                    ),
-                )]),
+fn shared_memory_sections(shared: &SharedGpuMemory) -> Section {
+    let system_row = match &shared.system {
+        SystemMemoryReading::Read(system) => Some(LabeledValue::new(
+            "System memory used",
+            format!(
+                "{} of {}",
+                system.used.display().iec(),
+                system.total.display().iec()
             ),
-        ],
-        SystemMemoryReading::Unreadable => vec![buffers],
-    }
+        )),
+        SystemMemoryReading::Unreadable => None,
+    };
+    Section::new(dictionary_table(
+        [
+            LabeledValue::new("Buffers allocated", Quantity::size(shared.allocated)),
+            LabeledValue::new("Buffers resident", Quantity::size(shared.resident)),
+        ]
+        .into_iter()
+        .chain(system_row),
+    ))
 }
 
-pub fn gpu_processes_sections(gpu_processes: &GpuProcesses) -> Vec<Section> {
+pub fn gpu_processes_sections(gpu_processes: &GpuProcesses) -> Section {
     let resident_rows: Vec<LabeledValue> = gpu_processes
         .processes
         .iter()
@@ -97,9 +91,9 @@ pub fn gpu_processes_sections(gpu_processes: &GpuProcesses) -> Vec<Section> {
         })
         .collect();
     if resident_rows.is_empty() {
-        return Vec::new();
+        return Section::new(SectionWidget::paragraph("no processes use GPU memory"));
     }
-    vec![Section::new("Processes", dictionary_table(resident_rows))]
+    Section::new(dictionary_table(resident_rows))
 }
 
 pub struct GpuMemoryUse {
@@ -214,19 +208,10 @@ impl CardedNode for GpuMemoryUse {
         _parent_state: Self::ParentState<'node>,
     ) -> HoverCard {
         let device = from_parent;
-        let sections = 'sections: {
-            let GpuDeviceAccess::Readable { snapshot, .. } = &device.access else {
-                break 'sections Vec::new();
-            };
-            let memory_sections = match device.memory() {
-                Some(memory) => snapshot.hover_card_with(gpu_memory_sections(&memory)),
-                None => Vec::new(),
-            };
-            memory_sections
-                .into_iter()
-                .chain(self.processes.sections_described_by(gpu_processes_sections))
-                .collect()
-        };
+        let sections = [
+            device.snapshot_section(|gpu_snapshot| gpu_memory_sections(&gpu_snapshot.memory)),
+            self.processes.section(gpu_processes_sections),
+        ];
         self.gestures(config, from_parent).hover_card(sections)
     }
 }

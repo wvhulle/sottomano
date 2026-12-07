@@ -233,7 +233,7 @@ impl CardedNode for WaydroidContainerRow {
                     approximate_memory_text(*memory_in_use),
                 ));
             }
-            vec![Section::new("Status", dictionary_table(detail_entries))]
+            vec![Section::new(dictionary_table(detail_entries)).titled("Status")]
         };
         self.gestures(config, from_parent).hover_card(sections)
     }

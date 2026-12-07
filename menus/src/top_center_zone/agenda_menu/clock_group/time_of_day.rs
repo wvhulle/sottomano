@@ -63,14 +63,11 @@ impl SnapshotSource for LocalTime {
 }
 
 impl LocalTime {
-    fn hover_card(&self) -> Vec<Section> {
-        vec![Section::new(
-            "Relative to UTC",
-            dictionary_table([
-                LabeledValue::new("UTC offset", self.at.format("%:z").to_string()),
-                LabeledValue::new("Unix time", self.at.timestamp().to_string()),
-            ]),
-        )]
+    fn hover_card(&self) -> Section {
+        Section::new(dictionary_table([
+            LabeledValue::new("UTC offset", self.at.format("%:z").to_string()),
+            LabeledValue::new("Unix time", self.at.timestamp().to_string()),
+        ]))
     }
 }
 
@@ -187,7 +184,7 @@ impl CardedNode for TimeOfDay {
         from_parent: Self::FromParent<'node>,
         _parent_state: Self::ParentState<'node>,
     ) -> HoverCard {
-        let sections = { self.time.sections_described_by(LocalTime::hover_card) };
-        self.gestures(config, from_parent).hover_card(sections)
+        let sections = { self.time.section(LocalTime::hover_card) };
+        self.gestures(config, from_parent).hover_card([sections])
     }
 }

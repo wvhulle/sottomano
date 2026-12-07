@@ -10,7 +10,9 @@ use sottomano_surfaces::{
         phosphor::{Phosphor, Weight},
     },
     hover_cards::{
-        hover_card_body::{Section, dictionary_table, hover_card_source_delivery::HoverCard},
+        hover_card_body::{
+            Section, SectionWidget, dictionary_table, hover_card_source_delivery::HoverCard,
+        },
         value_cells::LabeledValue,
     },
     indicator_group_identity::NodeName,
@@ -40,7 +42,7 @@ pub struct Place {
 }
 
 impl Place {
-    pub(super) fn hover_card(&self) -> Vec<Section> {
+    pub(super) fn hover_card(&self) -> Section {
         let located_position = match self.position {
             PhotoPosition::Located(position) => Some(position),
             PhotoPosition::Unlocated => None,
@@ -51,14 +53,11 @@ impl Place {
                 LabeledValue::new("Longitude", Quantity::angle(position.longitude).decimals(5)),
             ]
         });
-        vec![Section::new(
-            "Location",
-            dictionary_table(
-                [LabeledValue::new("Where", self.name.as_str())]
-                    .into_iter()
-                    .chain(coordinates),
-            ),
-        )]
+        Section::new(dictionary_table(
+            [LabeledValue::new("Where", self.name.as_str())]
+                .into_iter()
+                .chain(coordinates),
+        ))
     }
 }
 
@@ -157,12 +156,12 @@ impl CardedNode for WallpaperPlaceName {
         _parent_state: Self::ParentState<'node>,
     ) -> HoverCard {
         let lookup = from_parent;
-        let sections = 'sections: {
-            let Some(WallpaperPlace::Named(place)) = lookup.get().map(|found| &found.place) else {
-                break 'sections Vec::new();
-            };
-            lookup.hover_card_with(place.hover_card())
-        };
+        let sections = [lookup.section(|found| match &found.place {
+            WallpaperPlace::Named(place) => place.hover_card(),
+            WallpaperPlace::Unnamed => {
+                Section::new(SectionWidget::paragraph("the photo names no place"))
+            }
+        })];
         self.gestures(config, from_parent).hover_card(sections)
     }
 }

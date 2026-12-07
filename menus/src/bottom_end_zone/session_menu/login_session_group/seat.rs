@@ -1,3 +1,5 @@
+use std::iter::once;
+
 use corredo::{
     popovers::{MenuRow, MenuRowContent},
     theming::text_color,
@@ -12,7 +14,7 @@ use sottomano_surfaces::{
     },
     hover_cards::{
         hover_card_body::{
-            Section, SectionTitle, dictionary_table, hover_card_source_delivery::HoverCard,
+            Section, SectionWidget, dictionary_table, hover_card_source_delivery::HoverCard,
         },
         value_cells::{LabeledValue, ValueCell},
     },
@@ -20,7 +22,7 @@ use sottomano_surfaces::{
     shell_theme::{menu_row_metrics::menu_metrics, themed_text::panel_text},
 };
 use sottomano_system_readings::login_session_presence::logind_session_facts::{
-    SessionIdentity, VirtualTerminal,
+    HardwareSeat, SessionConsole, VirtualTerminal,
 };
 use sottomano_toml_config::Config;
 
@@ -32,48 +34,40 @@ use crate::group_indicators::node_tree::{
 
 pub(super) const SEAT_NAME: &str = "Seat";
 
-fn seat_sections(identity: &SessionIdentity) -> Vec<Section> {
-    let seat = Section::new(
-        SectionTitle::captioned(
-            "Hardware seat in use",
-            "The screen, keyboard and mouse this login owns.",
+fn hardware_seat_body(hardware_seat: &HardwareSeat) -> Section {
+    Section::new(dictionary_table([
+        LabeledValue::new("Hardware seat", hardware_seat.seat.clone()),
+        LabeledValue::new(
+            "Wiki",
+            ValueCell::BrandedLink {
+                label: "Multiseat".to_owned(),
+                url: "https://wiki.archlinux.org/title/Multiseat".to_owned(),
+                glyph: SimpleIcon::ArchLinux.into(),
+            },
         ),
-        dictionary_table([
-            LabeledValue::new("Hardware seat", identity.seat.clone()),
-            LabeledValue::new(
-                "Wiki",
-                ValueCell::BrandedLink {
-                    label: "Multiseat".to_owned(),
-                    url: "https://wiki.archlinux.org/title/Multiseat".to_owned(),
-                    glyph: SimpleIcon::ArchLinux.into(),
-                },
-            ),
-        ]),
-    );
-    let VirtualTerminal::Console(console) = identity.virtual_terminal else {
-        return vec![seat];
+    ]))
+    .captioned("The screen, keyboard and mouse this login owns.")
+}
+
+fn session_console_body(session_console: &SessionConsole) -> Section {
+    let VirtualTerminal::Console(console) = session_console.virtual_terminal else {
+        return Section::new(SectionWidget::paragraph(
+            "this login has no virtual console",
+        ));
     };
-    vec![
-        seat,
-        Section::new(
-            SectionTitle::captioned(
-                "Virtual console this login started on",
-                "The text terminal this login started on; the compositor took it over.",
-            ),
-            dictionary_table([
-                LabeledValue::new("Virtual console", format!("tty{console}")),
-                LabeledValue::new("Switch with", format!("Ctrl+Alt+F{console}")),
-                LabeledValue::new(
-                    "Wiki",
-                    ValueCell::BrandedLink {
-                        label: "Linux console".to_owned(),
-                        url: "https://wiki.archlinux.org/title/Linux_console".to_owned(),
-                        glyph: SimpleIcon::ArchLinux.into(),
-                    },
-                ),
-            ]),
+    Section::new(dictionary_table([
+        LabeledValue::new("Virtual console", format!("tty{console}")),
+        LabeledValue::new("Switch with", format!("Ctrl+Alt+F{console}")),
+        LabeledValue::new(
+            "Wiki",
+            ValueCell::BrandedLink {
+                label: "Linux console".to_owned(),
+                url: "https://wiki.archlinux.org/title/Linux_console".to_owned(),
+                glyph: SimpleIcon::ArchLinux.into(),
+            },
         ),
-    ]
+    ]))
+    .captioned("The text terminal this login started on; the compositor took it over.")
 }
 
 pub struct SeatRow {
@@ -156,7 +150,10 @@ impl CardedNode for SeatRow {
         _parent_state: Self::ParentState<'node>,
     ) -> HoverCard {
         let readings = from_parent;
-        let sections = { readings.identity.sections_described_by(seat_sections) };
-        self.gestures(config, from_parent).hover_card(sections)
+        self.gestures(config, from_parent).hover_card(
+            once(readings.identity.derived_section(hardware_seat_body)).chain(once(
+                readings.identity.derived_section(session_console_body),
+            )),
+        )
     }
 }

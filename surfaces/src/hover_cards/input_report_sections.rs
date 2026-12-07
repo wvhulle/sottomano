@@ -96,7 +96,7 @@ impl MeasuredReportTiming {
                     .collect()
             }
         };
-        Section::new(title, dictionary_table(entries))
+        Section::new(dictionary_table(entries)).titled(title)
     }
 }
 
@@ -112,7 +112,6 @@ impl KernelErrorListing<'_> {
                 .level(Severity::Warning)
             });
             Section::new(
-                "Kernel messages",
                 dictionary_table(
                     [LabeledValue::new(
                         "Errors in the last 10 minutes",
@@ -124,6 +123,7 @@ impl KernelErrorListing<'_> {
                 )
                 .truncated_to(LISTED_KERNEL_ERRORS),
             )
+            .titled("Kernel messages")
         })
     }
 }

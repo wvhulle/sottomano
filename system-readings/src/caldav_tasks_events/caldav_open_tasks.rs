@@ -2,7 +2,7 @@ use chrono::{DateTime, Local};
 use futures::Stream;
 
 use crate::{
-    SnapshotFetch, SnapshotSource,
+    DerivedSource, SnapshotFetch, SnapshotSource,
     caldav_tasks_events::{
         caldav_agenda::{
             AgendaSnapshotPolling, CaldavAccount, CalendarEntryQuery, CalendarHolding,
@@ -87,5 +87,22 @@ impl SnapshotSource for OpenTaskList {
 
     fn delivery_cadence(&self) -> DeliveryCadence {
         DeliveryCadence::LivePushWithRecheck(self.push_recheck)
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct TasksAppLink {
+    pub provider: CaldavProvider,
+}
+
+impl DerivedSource for TasksAppLink {
+    type Base = OpenTaskList;
+
+    const NAME: &'static str = "Tasks app";
+
+    fn derive(open_tasks: &OpenTaskList) -> Self {
+        TasksAppLink {
+            provider: open_tasks.provider.clone(),
+        }
     }
 }

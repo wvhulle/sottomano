@@ -53,13 +53,11 @@ pub struct DiscoveryFailureRow {
 impl DiscoveryFailureRow {
     pub fn sections(&self, failure: &ChangeWatchFailure) -> Vec<Section> {
         vec![
-            Section::new("Error", SectionWidget::paragraph(failure.to_string())),
-            Section::new(
-                "Hotplug",
-                SectionWidget::paragraph(
-                    "New or removed controllers are not noticed until the panel restarts.",
-                ),
-            ),
+            Section::new(SectionWidget::paragraph(failure.to_string())).titled("Error"),
+            Section::new(SectionWidget::paragraph(
+                "New or removed controllers are not noticed until the panel restarts.",
+            ))
+            .titled("Hotplug"),
         ]
     }
 }

@@ -8,7 +8,6 @@ use std::{
 
 use corredo::data_tables::GroupedTable;
 use iced::{Element, alignment::Horizontal};
-use sottomano_system_readings::SnapshotSource;
 use sottomano_toml_config::severity::Severity;
 
 use self::hover_card_source_delivery::{SectionSource, SourceDelivery};
@@ -115,13 +114,34 @@ pub struct Section {
 }
 
 impl Section {
-    pub fn new(title: impl Into<SectionTitle>, widget: impl Into<SectionWidget>) -> Self {
+    pub fn new(widget: impl Into<SectionWidget>) -> Self {
         Self {
-            title: title.into(),
+            title: SectionTitle::Bare(String::new()),
             widget: widget.into(),
             source: SectionSource::Local,
             line_overflow: LineOverflow::Wrap,
         }
+    }
+
+    #[must_use]
+    pub fn titled(self, title: impl Into<String>) -> Self {
+        let title = match self.title {
+            SectionTitle::Bare(_) => SectionTitle::Bare(title.into()),
+            SectionTitle::Captioned { caption, .. } => SectionTitle::Captioned {
+                title: title.into(),
+                caption,
+            },
+        };
+        Self { title, ..self }
+    }
+
+    #[must_use]
+    pub fn captioned(self, caption: impl Into<String>) -> Self {
+        let title = SectionTitle::Captioned {
+            title: self.title.text().to_owned(),
+            caption: caption.into(),
+        };
+        Self { title, ..self }
     }
 
     #[must_use]
@@ -133,18 +153,19 @@ impl Section {
     }
 
     #[must_use]
-    pub fn stamped_by<S: SnapshotSource>(self, delivery: SourceDelivery) -> Self {
+    pub fn stamped(self, source_name: &'static str, delivery: SourceDelivery) -> Self {
         Self {
             source: SectionSource::Snapshot {
-                source_name: S::NAME,
+                source_name,
                 delivery,
             },
-            ..self
+            ..self.titled(source_name)
         }
     }
 
     #[must_use]
-    pub fn source_state<S: SnapshotSource>(
+    pub fn source_state(
+        source_name: &'static str,
         delivery: SourceDelivery,
         detail: impl Into<String>,
     ) -> Self {
@@ -156,12 +177,7 @@ impl Section {
                 SectionWidget::paragraph(detail)
             }
         };
-        Self::new(S::NAME, widget).stamped_by::<S>(delivery)
-    }
-
-    #[deprecated(note = "every section needs a title")]
-    pub fn untitled(widget: impl Into<SectionWidget>) -> Self {
-        Self::new("", widget)
+        Self::new(widget).stamped(source_name, delivery)
     }
 }
 

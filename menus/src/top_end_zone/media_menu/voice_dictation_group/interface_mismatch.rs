@@ -40,13 +40,8 @@ const MISMATCH_LOOK: StatusLook = StatusLook {
 const MISMATCH_REMEDY: &str =
     "build sottomano and notulist against the same notulist-client revision";
 
-pub fn notulist_interface_mismatch_hover_card(
-    mismatch: &NotulistInterfaceMismatch,
-) -> Vec<Section> {
-    vec![Section::new(
-        "Versions",
-        dictionary_table(interface_mismatch_rows(mismatch)),
-    )]
+pub fn notulist_interface_mismatch_hover_card(mismatch: &NotulistInterfaceMismatch) -> Section {
+    Section::new(dictionary_table(interface_mismatch_rows(mismatch)))
 }
 
 fn interface_mismatch_rows(mismatch: &NotulistInterfaceMismatch) -> [LabeledValue; 3] {
@@ -189,8 +184,8 @@ impl CardedNode for InterfaceMismatch {
     ) -> HoverCard {
         let sections = {
             self.mismatch
-                .sections_described_by(notulist_interface_mismatch_hover_card)
+                .section(notulist_interface_mismatch_hover_card)
         };
-        self.gestures(config, from_parent).hover_card(sections)
+        self.gestures(config, from_parent).hover_card([sections])
     }
 }

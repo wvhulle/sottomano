@@ -6,7 +6,9 @@ use sottomano_surfaces::{
     background_runtime::clock::Clock,
     hover_cards::{
         MouseGesture,
-        hover_card_body::{Section, dictionary_table, hover_card_source_delivery::HoverCard},
+        hover_card_body::{
+            Section, SectionWidget, dictionary_table, hover_card_source_delivery::HoverCard,
+        },
         value_cells::LabeledValue,
     },
     indicator_group_identity::NodeName,
@@ -64,30 +66,30 @@ impl ChannelVolume {
     }
 
     #[must_use]
-    pub fn sections(&self, audio: &SubscribedSnapshot<AudioState>) -> Vec<Section> {
-        let Some(levels) = audio.get().and_then(|audio_state| match self.kind {
-            ControlKind::Sink => resolved_levels(&audio_state.sink),
-            ControlKind::Source => resolved_levels(&audio_state.source),
-        }) else {
-            return Vec::new();
-        };
-        let device_entry = match &levels.device {
-            DeviceDescription::Described(device) => {
-                vec![LabeledValue::new("Device", device.as_str())]
-            }
-            DeviceDescription::Undescribed => Vec::new(),
-        };
-        audio.hover_card_with(vec![Section::new(
-            "Level",
-            dictionary_table(
+    pub fn sections(&self, audio: &SubscribedSnapshot<AudioState>) -> Section {
+        audio.section(|audio_state| {
+            let channel = match self.kind {
+                ControlKind::Sink => &audio_state.sink,
+                ControlKind::Source => &audio_state.source,
+            };
+            let Some(levels) = resolved_levels(channel) else {
+                return Section::new(SectionWidget::paragraph("no default device"));
+            };
+            let device_entry = match &levels.device {
+                DeviceDescription::Described(device) => {
+                    vec![LabeledValue::new("Device", device.as_str())]
+                }
+                DeviceDescription::Undescribed => Vec::new(),
+            };
+            Section::new(dictionary_table(
                 [
                     LabeledValue::new(self.kind.label(), self.slider.readout_cell()),
                     LabeledValue::new("State", levels.mute_state.label()),
                 ]
                 .into_iter()
                 .chain(device_entry),
-            ),
-        )])
+            ))
+        })
     }
 
     #[must_use]
@@ -198,6 +200,6 @@ impl CardedNode for ChannelVolume {
         _parent_state: Self::ParentState<'node>,
     ) -> HoverCard {
         self.gestures(config, from_parent)
-            .hover_card(self.sections(from_parent))
+            .hover_card([self.sections(from_parent)])
     }
 }

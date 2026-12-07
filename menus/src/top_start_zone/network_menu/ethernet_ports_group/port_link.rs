@@ -4,7 +4,9 @@ use sottomano_surfaces::{
     background_runtime::clock::Clock,
     glyph_icons::phosphor::{Phosphor, Weight},
     hover_cards::{
-        hover_card_body::{Section, dictionary_table, hover_card_source_delivery::HoverCard},
+        hover_card_body::{
+            Section, SectionWidget, dictionary_table, hover_card_source_delivery::HoverCard,
+        },
         value_cells::LabeledValue,
     },
     indicator_group_identity::NodeName,
@@ -63,19 +65,27 @@ fn attachment_description(attachment: InterfaceAttachment) -> &'static str {
     }
 }
 
-fn port_identity_sections(port: &Port) -> Vec<Section> {
-    let mac_section = match &port.link {
-        PortLinkState::Up(link) => vec![Section::new(
-            "Address",
-            dictionary_table([LabeledValue::new("MAC Address", link.mac.as_str())]),
-        )],
-        PortLinkState::Down => Vec::new(),
-    };
-    let identity_section = match &port.adapter {
-        AdapterIdentity::Identified(adapter) => vec![Section::from(adapter)],
-        AdapterIdentity::Virtual => Vec::new(),
-    };
-    mac_section.into_iter().chain(identity_section).collect()
+fn port_identity_sections(port: &Port) -> Section {
+    match &port.link {
+        PortLinkState::Up(link) => Section::new(dictionary_table([LabeledValue::new(
+            "MAC Address",
+            link.mac.as_str(),
+        )])),
+        PortLinkState::Down => Section::new(SectionWidget::paragraph("the link is down")),
+    }
+}
+
+fn port_hardware_sections(readings: &EthernetPortReadings) -> Option<Section> {
+    let port = readings
+        .details
+        .get()?
+        .ports
+        .iter()
+        .find(|port| port.name == readings.port.name)?;
+    match &port.adapter {
+        AdapterIdentity::Identified(adapter) => Some(Section::from(adapter)),
+        AdapterIdentity::Virtual => None,
+    }
 }
 
 pub struct PortLink {
@@ -168,16 +178,15 @@ impl CardedNode for PortLink {
         let readings = from_parent;
         let sections: Vec<Section> = {
             let port = &readings.port;
-            [Section::new(
-                "Port",
-                dictionary_table([
-                    LabeledValue::new("Port", port.name.as_str()),
-                    LabeledValue::new("Attachment", attachment_description(port.attachment)),
-                    LabeledValue::new("Connection", port.link_state.label()),
-                ]),
-            )]
+            [Section::new(dictionary_table([
+                LabeledValue::new("Port", port.name.as_str()),
+                LabeledValue::new("Attachment", attachment_description(port.attachment)),
+                LabeledValue::new("Connection", port.link_state.label()),
+            ]))
+            .titled("Port")]
             .into_iter()
-            .chain(readings.port_detail_sections(port_identity_sections))
+            .chain([readings.port_detail_sections(port_identity_sections)])
+            .chain(port_hardware_sections(readings))
             .collect()
         };
         self.gestures(config, from_parent).hover_card(sections)

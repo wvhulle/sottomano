@@ -71,7 +71,6 @@ impl ComputeReadings {
     fn live(&self) -> ChipletLiveState<'_> {
         ChipletLiveState {
             clock: &self.cpu_clock,
-            temperature: &self.cpu_temperature,
             cache_traffic: &self.cache_traffic,
         }
     }

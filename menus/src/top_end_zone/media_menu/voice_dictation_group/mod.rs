@@ -1,4 +1,6 @@
-use sottomano_surfaces::hover_cards::hover_card_body::hover_card_source_delivery::HoverCard;
+use sottomano_surfaces::hover_cards::hover_card_body::{
+    Section, SectionWidget, hover_card_source_delivery::HoverCard,
+};
 use sottomano_system_readings::system_protocol_clients::dbus_desktop_buses::SessionBus;
 
 use crate::group_indicators::node_tree::{BusLink, CardedNode, NodeValue};
@@ -73,6 +75,21 @@ pub struct VoiceReadings {
 }
 
 impl VoiceReadings {
+    pub(super) fn loaded_engine_body(
+        engine: &NotulistEngine,
+        describe: impl FnOnce(&DictationEngine) -> Section,
+    ) -> Section {
+        match &engine.engine {
+            EngineState::SpeechModelReady(loaded) => describe(loaded),
+            EngineState::LoadingSpeechModel => {
+                Section::new(SectionWidget::paragraph("the speech model is loading"))
+            }
+            EngineState::SpeechModelUnavailable(_) => {
+                Section::new(SectionWidget::paragraph("the speech model is unavailable"))
+            }
+        }
+    }
+
     pub(super) fn loaded_engine(&self) -> Option<&DictationEngine> {
         match &self.engine.get()?.engine {
             EngineState::SpeechModelReady(engine) => Some(engine),

@@ -12,7 +12,7 @@ use sottomano_surfaces::{
     glyph_icons::phosphor::{Phosphor, Weight},
     hover_cards::{
         hover_card_body::{
-            Section, SectionTitle, headed_table, hover_card_source_delivery::HoverCard,
+            Section, SectionWidget, headed_table, hover_card_source_delivery::HoverCard,
         },
         keyed_record_table::{ColumnHeading, TableRecord},
         value_cells::ValueCell,
@@ -66,24 +66,21 @@ fn unit_stop_table_row(unit_stop: &UnitStop) -> TableRecord<2> {
     TableRecord::with_cells(unit_stop.unit.name(), cells).level(unit_stop.outcome.severity())
 }
 
-pub(super) fn last_shutdown_hover_card(shutdown: &LastShutdown) -> Vec<Section> {
+pub(super) fn last_shutdown_hover_card(shutdown: &LastShutdown) -> Section {
     if shutdown.slowest_stops.is_empty() {
-        return Vec::new();
+        return Section::new(SectionWidget::paragraph("no slow stops recorded"));
     }
-    vec![Section::new(
-        SectionTitle::captioned(
-            "Slowest stops at last shutdown",
-            "From the previous boot's journal: shutdown start to its last entry. Amber stops \
-             crossed slow_shutdown_stop_secs or never finished.",
-        ),
-        headed_table(
-            [
-                ColumnHeading::titled("Took"),
-                ColumnHeading::titled("Result").align_x(Horizontal::Left),
-            ],
-            shutdown.slowest_stops.iter().map(unit_stop_table_row),
-        ),
-    )]
+    Section::new(headed_table(
+        [
+            ColumnHeading::titled("Took"),
+            ColumnHeading::titled("Result").align_x(Horizontal::Left),
+        ],
+        shutdown.slowest_stops.iter().map(unit_stop_table_row),
+    ))
+    .captioned(
+        "From the previous boot's journal: shutdown start to its last entry. Amber stops crossed \
+         slow_shutdown_stop_secs or never finished.",
+    )
 }
 
 fn shutdown_severity(shutdown: &LastShutdown) -> Severity {
@@ -261,10 +258,7 @@ impl CardedNode for LastShutdownRow {
         from_parent: Self::FromParent<'node>,
         _parent_state: Self::ParentState<'node>,
     ) -> HoverCard {
-        let sections = {
-            self.shutdown
-                .sections_described_by(last_shutdown_hover_card)
-        };
-        self.gestures(config, from_parent).hover_card(sections)
+        let sections = { self.shutdown.section(last_shutdown_hover_card) };
+        self.gestures(config, from_parent).hover_card([sections])
     }
 }

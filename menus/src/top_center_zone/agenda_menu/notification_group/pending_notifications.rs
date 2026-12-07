@@ -137,13 +137,13 @@ impl CardedNode for PendingNotifications {
         let sections = {
             match status.held {
                 0 => Vec::new(),
-                held => vec![Section::new(
-                    "Counts",
-                    dictionary_table([LabeledValue::new(
+                held => vec![
+                    Section::new(dictionary_table([LabeledValue::new(
                         "Held until do not disturb ends",
                         Quantity::count(held),
-                    )]),
-                )],
+                    )]))
+                    .titled("Counts"),
+                ],
             }
         };
         self.gestures(config, from_parent).hover_card(sections)

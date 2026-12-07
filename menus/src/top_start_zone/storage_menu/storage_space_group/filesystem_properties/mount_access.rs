@@ -22,36 +22,34 @@ impl MountAccessIndicator<'_> {
         access_text(self.usage.access).to_owned()
     }
 
-    pub(super) fn hover_card(&self) -> Vec<Section> {
+    pub(super) fn hover_card(&self) -> Section {
         let joined = |parts: Vec<String>| parts.join("  ");
-        vec![Section::new(
-            "Mounting",
-            dictionary_table([
-                LabeledValue::new(
-                    "Mounted at",
-                    joined(
-                        self.usage
-                            .mount
-                            .mount_points
-                            .iter()
-                            .map(|mount_point| mount_point.display().to_string())
-                            .collect(),
-                    ),
+        Section::new(dictionary_table([
+            LabeledValue::new(
+                "Mounted at",
+                joined(
+                    self.usage
+                        .mount
+                        .mount_points
+                        .iter()
+                        .map(|mount_point| mount_point.display().to_string())
+                        .collect(),
                 ),
-                LabeledValue::new("Access", access_text(self.usage.access)),
-                LabeledValue::new("Filesystem", self.usage.mount.fs_type.clone()),
-                LabeledValue::new(
-                    "Devices",
-                    joined(
-                        self.usage
-                            .mount
-                            .devices
-                            .iter()
-                            .map(|device| device.name.clone())
-                            .collect(),
-                    ),
+            ),
+            LabeledValue::new("Access", access_text(self.usage.access)),
+            LabeledValue::new("Filesystem", self.usage.mount.fs_type.clone()),
+            LabeledValue::new(
+                "Devices",
+                joined(
+                    self.usage
+                        .mount
+                        .devices
+                        .iter()
+                        .map(|device| device.name.clone())
+                        .collect(),
                 ),
-            ]),
-        )]
+            ),
+        ]))
+        .titled("Mounting")
     }
 }

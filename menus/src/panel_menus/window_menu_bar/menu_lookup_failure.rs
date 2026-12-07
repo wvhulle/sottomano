@@ -34,10 +34,7 @@ pub struct MenuLookupFailureRow {
 impl MenuLookupFailureRow {
     #[must_use]
     pub fn sections(&self, lookup_failure: &X11MenuLookupError) -> Vec<Section> {
-        vec![Section::new(
-            "Error",
-            SectionWidget::paragraph(lookup_failure.to_string()),
-        )]
+        vec![Section::new(SectionWidget::paragraph(lookup_failure.to_string())).titled("Error")]
     }
 }
 

@@ -16,7 +16,7 @@ pub use self::{
 };
 use super::{ManagerProxy, manager_signal};
 use crate::{
-    SnapshotFetch, SnapshotSource,
+    DerivedSource, SnapshotFetch, SnapshotSource,
     blocking_background_work::blocking,
     delivery_cadence_drivers::DeliveryCadence,
     system_protocol_clients::{
@@ -39,6 +39,59 @@ pub struct UserStartup {
     pub started_at: Duration,
     pub duration: Duration,
     pub slowest_units: RankedActivations,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct LoginStartup {
+    pub system_finish: Duration,
+    pub user_startup: UserStartupProgress,
+}
+
+impl DerivedSource for LoginStartup {
+    type Base = BootTimeline;
+
+    const NAME: &'static str = "After boot";
+
+    fn derive(timeline: &BootTimeline) -> Self {
+        LoginStartup {
+            system_finish: timeline.system_startup.finish,
+            user_startup: timeline.user_startup.clone(),
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SlowSystemUnits {
+    pub slowest_units: RankedActivations,
+}
+
+impl DerivedSource for SlowSystemUnits {
+    type Base = BootTimeline;
+
+    const NAME: &'static str = "Slowest system units at boot";
+
+    fn derive(timeline: &BootTimeline) -> Self {
+        SlowSystemUnits {
+            slowest_units: timeline.system_startup.slowest_units.clone(),
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SlowUserUnits {
+    pub user_startup: UserStartupProgress,
+}
+
+impl DerivedSource for SlowUserUnits {
+    type Base = BootTimeline;
+
+    const NAME: &'static str = "Slowest user units at login";
+
+    fn derive(timeline: &BootTimeline) -> Self {
+        SlowUserUnits {
+            user_startup: timeline.user_startup.clone(),
+        }
+    }
 }
 
 #[derive(Debug, Clone, PartialEq)]
