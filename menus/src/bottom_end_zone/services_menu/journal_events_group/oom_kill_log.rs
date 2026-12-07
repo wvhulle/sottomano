@@ -88,6 +88,9 @@ pub(super) fn oom_kill_log_panel_visibility(entries: &[OomKillEntry]) -> Presenc
 }
 
 pub(super) fn oom_kill_log_hover_card(entries: &[OomKillEntry]) -> Vec<Section> {
+    if entries.is_empty() {
+        return Vec::new();
+    }
     vec![Section::new(
         SectionTitle::captioned(
             "OOM kills",

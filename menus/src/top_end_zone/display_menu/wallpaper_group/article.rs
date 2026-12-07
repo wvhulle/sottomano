@@ -38,7 +38,7 @@ pub struct Article {
 
 impl Article {
     pub(super) fn hover_card(&self) -> Vec<Section> {
-        vec![
+        let mut sections = vec![
             Section::new(
                 "Wikipedia",
                 dictionary_table([LabeledValue::new(
@@ -50,16 +50,14 @@ impl Article {
                     },
                 )]),
             ),
-            Section::new(
+        ];
+        if let ArticleSummary::Extract(summary) = &self.summary {
+            sections.push(Section::new(
                 "Summary",
-                dictionary_table(match &self.summary {
-                    ArticleSummary::Extract(summary) => {
-                        Some(LabeledValue::new(" ", summary.as_str()))
-                    }
-                    ArticleSummary::Unextracted => None,
-                }),
-            ),
-        ]
+                dictionary_table([LabeledValue::new(" ", summary.as_str())]),
+            ));
+        }
+        sections
     }
 }
 

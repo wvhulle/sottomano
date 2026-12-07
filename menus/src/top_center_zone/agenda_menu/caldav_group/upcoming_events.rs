@@ -216,9 +216,8 @@ fn upcoming_events_hover_card(upcoming_events: &UpcomingEventList, clock: Clock)
                     )),
                 )
             });
-    failed_subscription_sections
-        .chain([
-            Section::new(
+    let agenda_section = (!rows.is_empty()).then(|| {
+        Section::new(
                 SectionTitle::captioned(
                     "Agenda",
                     calendar_count_caption(upcoming_events.calendar_count),
@@ -233,16 +232,17 @@ fn upcoming_events_hover_card(upcoming_events: &UpcomingEventList, clock: Clock)
                 )
                 .truncated_to(LISTED_EVENTS),
             )
-            .line_overflow(LineOverflow::ScrollSideways),
-            Section::new(
-                "Links",
-                dictionary_table(nextcloud_app_link(
-                    "open Calendar",
-                    &upcoming_events.provider,
-                    NextcloudWebRoot::calendar_app,
-                )),
-            ),
-        ])
+            .line_overflow(LineOverflow::ScrollSideways)
+    });
+    let links_section = nextcloud_app_link(
+        "open Calendar",
+        &upcoming_events.provider,
+        NextcloudWebRoot::calendar_app,
+    )
+    .map(|calendar_link| Section::new("Links", dictionary_table([calendar_link])));
+    failed_subscription_sections
+        .chain(agenda_section)
+        .chain(links_section)
         .collect()
 }
 

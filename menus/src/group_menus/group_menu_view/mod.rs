@@ -193,7 +193,7 @@ impl<'model> TopicMenuNode<'model> {
     }
 
     #[must_use]
-    pub fn handle_card(&self) -> Option<HoverCard> {
+    pub fn handle_card(&self) -> HoverCard {
         HoverCard::new(
             Vec::new(),
             self.handle_press_actions(),

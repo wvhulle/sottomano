@@ -68,6 +68,9 @@ pub(super) fn failed_units_state() -> StatusLook {
 }
 
 pub(super) fn failed_units_hover_card(failed: &FailedUnits) -> Vec<Section> {
+    if failed.units.is_empty() {
+        return Vec::new();
+    }
     vec![Section::new(
         SectionTitle::captioned(
             "Units",

@@ -204,7 +204,7 @@ impl DesktopShell {
             GroupMenuTopic::Applications => {
                 let app_card_view = |sections: Vec<Section>| {
                     let hover_card =
-                        HoverCard::new(sections, Vec::new(), Vec::new(), CardHeader::Unheaded)?;
+                        HoverCard::new(sections, Vec::new(), Vec::new(), CardHeader::Unheaded);
                     Some(
                         self.inspection_card(&hover_card)
                             .view(config)
@@ -272,14 +272,12 @@ impl DesktopShell {
             sections,
             press_actions,
         } = self.row_card(&key);
-        let Some(hover_card) = HoverCard::new(
+        let hover_card = HoverCard::new(
             sections,
             press_actions,
             self.panel_alerts.row_lines(&key),
             CardHeader::Unheaded,
-        ) else {
-            return SideCard::Absent;
-        };
+        );
         SideCard::Shown(
             self.inspection_card(&hover_card)
                 .view(&self.config)

@@ -37,10 +37,14 @@ impl QuietScheduleGroup {
                 LabeledValue::new("In", ValueCell::duration(at - now)),
             ]
         });
-        vec![Section::new(
-            "Next change",
-            dictionary_table(manual.into_iter().chain(upcoming.into_iter().flatten())),
-        )]
+        let change_rows: Vec<LabeledValue> = manual
+            .into_iter()
+            .chain(upcoming.into_iter().flatten())
+            .collect();
+        if change_rows.is_empty() {
+            return Vec::new();
+        }
+        vec![Section::new("Next change", dictionary_table(change_rows))]
     }
 
     pub(super) fn face_icon(&self) -> Phosphor {

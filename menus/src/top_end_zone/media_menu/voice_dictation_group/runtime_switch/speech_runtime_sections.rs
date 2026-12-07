@@ -31,17 +31,17 @@ pub fn speech_runtime_glyph(engine: &DictationEngine) -> IconGlyph {
 
 #[must_use]
 pub fn speech_runtime_sections(engine: &DictationEngine) -> Vec<Section> {
-    vec![Section::new(
-        "Inference runtime",
-        dictionary_table(
-            [
-                non_empty(&engine.inference_runtime)
-                    .map(|inference_runtime| LabeledValue::new("Runtime", inference_runtime)),
-                non_empty(&engine.inference_runtime_version)
-                    .map(|runtime_version| LabeledValue::new("Version", runtime_version)),
-            ]
-            .into_iter()
-            .flatten(),
-        ),
-    )]
+    let runtime_rows: Vec<LabeledValue> = [
+        non_empty(&engine.inference_runtime)
+            .map(|inference_runtime| LabeledValue::new("Runtime", inference_runtime)),
+        non_empty(&engine.inference_runtime_version)
+            .map(|runtime_version| LabeledValue::new("Version", runtime_version)),
+    ]
+    .into_iter()
+    .flatten()
+    .collect();
+    if runtime_rows.is_empty() {
+        return Vec::new();
+    }
+    vec![Section::new("Inference runtime", dictionary_table(runtime_rows))]
 }

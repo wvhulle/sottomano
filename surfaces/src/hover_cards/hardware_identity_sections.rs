@@ -21,9 +21,20 @@ use crate::{
     localized_text::localized_quantities::Quantity,
 };
 
-impl Section {
-    pub fn hardware_identity(entries: impl IntoIterator<Item = LabeledValue>) -> Self {
-        Section::new("Hardware", dictionary_table(entries))
+const HARDWARE_SECTION_TITLE: &str = "Hardware";
+
+pub struct HardwareIdentity {
+    pub identity_rows: Vec<LabeledValue>,
+}
+
+impl IntoIterator for HardwareIdentity {
+    type Item = Section;
+    type IntoIter = std::option::IntoIter<Section>;
+
+    fn into_iter(self) -> Self::IntoIter {
+        (!self.identity_rows.is_empty())
+            .then(|| Section::new(HARDWARE_SECTION_TITLE, dictionary_table(self.identity_rows)))
+            .into_iter()
     }
 }
 
@@ -121,7 +132,7 @@ fn device_identity_entries(
     )
 }
 
-impl From<&DriveHealth> for Section {
+impl From<&DriveHealth> for HardwareIdentity {
     fn from(drive: &DriveHealth) -> Self {
         let vendor_logo = match drive.pci_vendor {
             ParentPciVendor::Identified { vendor_code } => {
@@ -129,35 +140,45 @@ impl From<&DriveHealth> for Section {
             }
             ParentPciVendor::Unidentified => None,
         };
-        Section::hardware_identity(device_identity_entries(&drive.identity, vendor_logo))
+        Self {
+            identity_rows: device_identity_entries(&drive.identity, vendor_logo).collect(),
+        }
     }
 }
 
-impl From<&Battery> for Section {
+impl From<&Battery> for HardwareIdentity {
     fn from(battery: &Battery) -> Self {
         let technology = reported_entry("Technology", &battery.technology);
-        Section::hardware_identity(
-            device_identity_entries(&battery.identity, None).chain(technology),
-        )
+        Self {
+            identity_rows: device_identity_entries(&battery.identity, None)
+                .chain(technology)
+                .collect(),
+        }
     }
 }
 
-impl From<&Mobile> for Section {
+impl From<&Mobile> for HardwareIdentity {
     fn from(modem: &Mobile) -> Self {
-        Section::hardware_identity(device_identity_entries(&modem.identity, None).chain(
-            match &modem.adapter {
-                AdapterIdentity::Identified(adapter) => adapter_bus_entries(adapter).collect(),
-                AdapterIdentity::Virtual => Vec::new(),
-            },
-        ))
+        let bus_entries = match &modem.adapter {
+            AdapterIdentity::Identified(adapter) => adapter_bus_entries(adapter).collect(),
+            AdapterIdentity::Virtual => Vec::new(),
+        };
+        Self {
+            identity_rows: device_identity_entries(&modem.identity, None)
+                .chain(bus_entries)
+                .collect(),
+        }
     }
 }
 
 impl From<&Adapter> for Section {
     fn from(adapter: &Adapter) -> Self {
-        Section::hardware_identity(
-            device_identity_entries(&adapter.identity, adapter.bus_id.vendor_logo())
-                .chain(adapter_bus_entries(adapter)),
+        Section::new(
+            HARDWARE_SECTION_TITLE,
+            dictionary_table(
+                device_identity_entries(&adapter.identity, adapter.bus_id.vendor_logo())
+                    .chain(adapter_bus_entries(adapter)),
+            ),
         )
     }
 }
@@ -175,10 +196,13 @@ impl From<&GpuModel> for Section {
                 LabeledValue::new("Chip", chip.as_str()),
             ],
         };
-        Section::hardware_identity(
-            name_entries
-                .into_iter()
-                .chain([LabeledValue::new("Driver", model.driver.as_str())]),
+        Section::new(
+            HARDWARE_SECTION_TITLE,
+            dictionary_table(
+                name_entries
+                    .into_iter()
+                    .chain([LabeledValue::new("Driver", model.driver.as_str())]),
+            ),
         )
     }
 }

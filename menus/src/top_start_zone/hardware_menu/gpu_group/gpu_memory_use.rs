@@ -62,27 +62,30 @@ fn shared_memory_sections(shared: &SharedGpuMemory) -> Vec<Section> {
             LabeledValue::new("Resident", Quantity::size(shared.resident)),
         ]),
     );
-    let system = Section::new(
-        "System memory",
-        dictionary_table(match &shared.system {
-            SystemMemoryReading::Read(system) => Some(LabeledValue::new(
-                "Used",
-                format!(
-                    "{} of {}",
-                    system.used.display().iec(),
-                    system.total.display().iec()
-                ),
-            )),
-            SystemMemoryReading::Unreadable => None,
-        }),
-    );
-    vec![buffers, system]
+    match &shared.system {
+        SystemMemoryReading::Read(system) => vec![
+            buffers,
+            Section::new(
+                "System memory",
+                dictionary_table([LabeledValue::new(
+                    "Used",
+                    format!(
+                        "{} of {}",
+                        system.used.display().iec(),
+                        system.total.display().iec()
+                    ),
+                )]),
+            ),
+        ],
+        SystemMemoryReading::Unreadable => vec![buffers],
+    }
 }
 
 pub fn gpu_processes_sections(gpu_processes: &GpuProcesses) -> Vec<Section> {
-    vec![Section::new(
-        "Processes",
-        dictionary_table(gpu_processes.processes.iter().filter_map(|process| {
+    let resident_rows: Vec<LabeledValue> = gpu_processes
+        .processes
+        .iter()
+        .filter_map(|process| {
             let GpuProcessMemory::Resident(resident) = process.resident_memory else {
                 return None;
             };
@@ -91,8 +94,12 @@ pub fn gpu_processes_sections(gpu_processes: &GpuProcesses) -> Vec<Section> {
                 GpuProcessName::Unreadable => process.pid.to_string(),
             };
             Some(LabeledValue::new(process_label, Quantity::size(resident)))
-        })),
-    )]
+        })
+        .collect();
+    if resident_rows.is_empty() {
+        return Vec::new();
+    }
+    vec![Section::new("Processes", dictionary_table(resident_rows))]
 }
 
 pub struct GpuMemoryUse {

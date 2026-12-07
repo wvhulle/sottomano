@@ -65,6 +65,9 @@ fn unit_stop_table_row(unit_stop: &UnitStop) -> TableRecord<2> {
 }
 
 pub(super) fn last_shutdown_hover_card(shutdown: &LastShutdown) -> Vec<Section> {
+    if shutdown.slowest_stops.is_empty() {
+        return Vec::new();
+    }
     vec![Section::new(
         SectionTitle::captioned(
             "Slowest stops at last shutdown",

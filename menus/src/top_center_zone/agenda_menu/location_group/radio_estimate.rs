@@ -35,11 +35,14 @@ pub struct RadioIndicator<'view> {
 
 impl RadioIndicator<'_> {
     pub fn hover_card(&self) -> Vec<Section> {
-        vec![
+        let mut sections = vec![
             observations_section(self.estimate),
             held_back_access_points_section(self.estimate),
-            serving_cells_section(self.estimate),
-        ]
+        ];
+        if !self.estimate.serving_cells.is_empty() {
+            sections.push(serving_cells_section(self.estimate));
+        }
+        sections
     }
 }
 

@@ -26,20 +26,20 @@ use crate::{
         GestureResponse, HoverCarded, IndicatorState, NodeAction, NodeCard, NodeGesture,
         NodeGestures, NodePlace, NodeStateMessage, PanelItem, PanelNode, PlacedReading, Presence,
     },
-    top_start_zone::network_menu::interface_address_sections::link_stats_section,
+    top_start_zone::network_menu::interface_address_sections::link_stats_sections,
 };
 
 fn adapter_radio_stats_sections(details: &WifiAdapterDetails) -> Vec<Section> {
     let AdapterAddressing::Addressed(addressing) = &details.addressing else {
         return Vec::new();
     };
-    vec![link_stats_section(
+    link_stats_sections(
         "Radio",
         "Radio Speed",
         addressing.bitrate,
         addressing.mtu,
         addressing.fault_counters,
-    )]
+    )
 }
 
 pub struct AdapterConnection {

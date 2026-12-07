@@ -139,7 +139,7 @@ impl<'ranking, const SPANS: usize> ModelSpendRanking<'ranking, SPANS> {
             .top()
             .map(|spend| spend.model.clone())
             .unwrap_or_default();
-        let span_shares = self.narrowest_to_widest.iter().filter_map(|span| {
+        let span_shares: Vec<LabeledValue> = self.narrowest_to_widest.iter().filter_map(|span| {
             let cost = span.models.model_cost(&top).filter(Money::is_positive)?;
             let total = span.models.total();
             let share = (cost.amount() / total.amount()).to_f64()?;
@@ -150,7 +150,10 @@ impl<'ranking, const SPANS: usize> ModelSpendRanking<'ranking, SPANS> {
                     percent_text(Ratio::new::<ratio>(share))
                 ),
             ))
-        });
+        }).collect();
+        if span_shares.is_empty() {
+            return Vec::new();
+        }
         vec![Section::new(
             SectionTitle::captioned(top.clone(), self.source),
             dictionary_table(span_shares),

@@ -196,19 +196,18 @@ impl HoverCarded for OwnNode {
             let Some(Tailscale::Running(tailnet)) = readings.tailscale.get() else {
                 break 'sections Vec::new();
             };
-            readings.tailscale.hover_card_with(vec![
-                Section::new(
+            let capabilities = capability_rows(&tailnet.own_capabilities);
+            let mut sections = vec![Section::new(
                     "Identity",
                     dictionary_table([
                         LabeledValue::new("Machine", tailnet.own_node.name.as_str()),
                         LabeledValue::new("Tags", own_tags_text(tailnet)),
                     ]),
-                ),
-                Section::new(
-                    "Capabilities",
-                    dictionary_table(capability_rows(&tailnet.own_capabilities)),
-                ),
-            ])
+                )];
+            if !capabilities.is_empty() {
+                sections.push(Section::new("Capabilities", dictionary_table(capabilities)));
+            }
+            readings.tailscale.hover_card_with(sections)
         };
         NodeCard::described(sections, &self.gestures(config, input))
     }

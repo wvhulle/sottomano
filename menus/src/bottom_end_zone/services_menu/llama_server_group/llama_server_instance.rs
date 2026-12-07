@@ -274,20 +274,21 @@ impl LlamaServerInstance {
                     )]),
             ),
         );
-        let available_models = Section::new(
-            "Available models",
-            dictionary_table(
-                server
-                    .models
-                    .iter()
-                    .filter(|model| Some(*model) != resident)
-                    .map(|model| {
-                        LabeledValue::new(model.id.clone(), llama_model_status_cell(model.status))
-                    }),
-            ),
-        );
+        let available_rows: Vec<LabeledValue> = server
+            .models
+            .iter()
+            .filter(|model| Some(*model) != resident)
+            .map(|model| LabeledValue::new(model.id.clone(), llama_model_status_cell(model.status)))
+            .collect();
+        let mut sections = vec![status_and_web_ui];
+        if !available_rows.is_empty() {
+            sections.push(Section::new(
+                "Available models",
+                dictionary_table(available_rows),
+            ));
+        }
         self.server
-            .hover_card_with(vec![status_and_web_ui, available_models])
+            .hover_card_with(sections)
             .into_iter()
             .chain(model_sections)
             .collect()

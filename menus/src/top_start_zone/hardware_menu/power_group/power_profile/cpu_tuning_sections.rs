@@ -76,8 +76,9 @@ pub fn cpu_tuning_sections(cpu_tuning: &CpuTuning) -> Vec<Section> {
             "platform profiles this machine supports",
         ));
     }
-    vec![
-        Section::new("CPU", headed_table(HEADINGS, cpu_rows)),
-        Section::new("Firmware", headed_table(HEADINGS, firmware_rows)),
-    ]
+    let mut sections = vec![Section::new("CPU", headed_table(HEADINGS, cpu_rows))];
+    if !firmware_rows.is_empty() {
+        sections.push(Section::new("Firmware", headed_table(HEADINGS, firmware_rows)));
+    }
+    sections
 }

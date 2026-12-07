@@ -101,6 +101,9 @@ pub(super) fn service_errors_panel_visibility(errors: &ServiceErrors) -> Presenc
 }
 
 pub(super) fn service_errors_hover_card(errors: &ServiceErrors) -> Vec<Section> {
+    if errors.by_unit_oldest_first.is_empty() {
+        return Vec::new();
+    }
     vec![Section::new(
         SectionTitle::captioned(
             "Service errors",

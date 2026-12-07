@@ -148,6 +148,9 @@ fn server_hover_card(tunnel: &Tunnel, listen_port: u32) -> Vec<Section> {
             tunnel.peers.iter().map(peer_table_row),
         ),
     );
+    if tunnel.peers.is_empty() {
+        return vec![summary_section];
+    }
     vec![summary_section, peer_table]
 }
 
@@ -283,9 +286,11 @@ pub(super) fn tunnel_hover_card(tunnel: &Tunnel) -> Vec<Section> {
 }
 
 pub(super) fn tunnel_address_sections(tunnel_address: &TunnelAddress) -> Vec<Section> {
-    let address_entries = match tunnel_address {
-        TunnelAddress::Assigned(tunnel_ip) => vec![LabeledValue::new("IP", tunnel_ip.as_str())],
+    match tunnel_address {
+        TunnelAddress::Assigned(tunnel_ip) => vec![Section::new(
+            "Addresses",
+            dictionary_table([LabeledValue::new("IP", tunnel_ip.as_str())]),
+        )],
         TunnelAddress::Unassigned => Vec::new(),
-    };
-    vec![Section::new("Addresses", dictionary_table(address_entries))]
+    }
 }

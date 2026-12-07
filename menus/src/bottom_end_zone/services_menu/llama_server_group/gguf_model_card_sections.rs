@@ -1,7 +1,7 @@
 use sottomano_surfaces::{
     glyph_icons::simple_icons::SimpleIcon,
     hover_cards::{
-        hover_card_body::{Section, SectionTable, dictionary_table},
+        hover_card_body::{Section, dictionary_table},
         value_cells::{LabeledValue, ValueCell},
     },
 };
@@ -49,7 +49,7 @@ fn license_cell(card: &GgufModelCard) -> Option<ValueCell> {
     })
 }
 
-fn gguf_metadata_table(card: &GgufModelCard) -> SectionTable {
+fn gguf_metadata_rows(card: &GgufModelCard) -> Vec<LabeledValue> {
     let identity_rows = [
         filled_text(&card.name).map(|model_name| LabeledValue::new("Name", model_name)),
         filled_text(&card.size_label)
@@ -69,17 +69,17 @@ fn gguf_metadata_table(card: &GgufModelCard) -> SectionTable {
     let description = filled_text(&card.description).map(|description| {
         LabeledValue::new("Description", ValueCell::Hint(description.to_owned()))
     });
-    dictionary_table(
-        identity_rows
-            .chain(lineage_rows)
-            .chain(tags)
-            .chain(description),
-    )
+    identity_rows
+        .chain(lineage_rows)
+        .chain(tags)
+        .chain(description)
+        .collect()
 }
 
 pub fn gguf_model_card_sections(gguf_model_card: &GgufModelCard) -> Vec<Section> {
-    vec![Section::new(
-        "GGUF metadata",
-        gguf_metadata_table(gguf_model_card),
-    )]
+    let metadata_rows = gguf_metadata_rows(gguf_model_card);
+    if metadata_rows.is_empty() {
+        return Vec::new();
+    }
+    vec![Section::new("GGUF metadata", dictionary_table(metadata_rows))]
 }

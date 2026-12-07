@@ -100,6 +100,9 @@ fn mount_description(mount: &SubvolumeMount) -> String {
 }
 
 pub(crate) fn subvolume_usage_hover_card(usage: &BcachefsSubvolumeUsage) -> Vec<Section> {
+    if usage.subvolumes.is_empty() {
+        return Vec::new();
+    }
     vec![Section::new(
         "Usage",
         dictionary_table(usage.subvolumes.iter().map(|subvolume| {

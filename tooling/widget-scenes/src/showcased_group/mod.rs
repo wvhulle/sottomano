@@ -211,9 +211,11 @@ impl ShowcasedGroup {
         match self {
             ShowcasedGroup::Menus(menus) => {
                 let card_key = hovered_card_key(target)?;
-                menus
-                    .card(&card_key, config, group_menus, clock)
-                    .described_hover_card(target, &card_key, Vec::new())
+                Some(
+                    menus
+                        .card(&card_key, config, group_menus, clock)
+                        .described_hover_card(target, &card_key, Vec::new()),
+                )
             }
             ShowcasedGroup::BottomPanel(session) | ShowcasedGroup::WorkspaceSidebar(session) => {
                 session.standalone_hover_card(target, config, clock)

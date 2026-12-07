@@ -47,14 +47,17 @@ const FULL_PERCENT_LIMITS: SeverityLimits<i64> = SeverityLimits {
     critical: 90,
 };
 
-fn memory_processes_section(memory_processes: &MemoryProcesses) -> Section {
-    Section::new(
+fn memory_processes_sections(memory_processes: &MemoryProcesses) -> Vec<Section> {
+    if memory_processes.processes.is_empty() {
+        return Vec::new();
+    }
+    vec![Section::new(
         "Resident memory",
         dictionary_table(memory_processes.processes.iter().map(|process| {
             LabeledValue::new(process.name.clone(), Quantity::size(process.resident))
         }))
         .truncated_to(LISTED_PROCESSES),
-    )
+    )]
 }
 
 fn memory_alert<Message>(memory: &Memory, locale: Locale) -> NodeAlert<Message> {
@@ -231,9 +234,10 @@ impl HoverCarded for MemoryUsage {
             self.memory
                 .sections_described_by(memory_hover_card)
                 .into_iter()
-                .chain([self
-                    .memory_processes
-                    .section_described_by(memory_processes_section)])
+                .chain(
+                    self.memory_processes
+                        .sections_described_by(memory_processes_sections),
+                )
                 .collect()
         };
         NodeCard::described(sections, &self.gestures(config, input))

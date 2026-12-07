@@ -176,6 +176,9 @@ fn tailscale_hover_card(tailscale: &Tailscale, clock: Clock) -> Vec<Section> {
         )
         .without_blank_columns(ValueCell::is_blank),
     );
+    if tailnet.online.is_empty() {
+        return vec![summary_section];
+    }
     vec![summary_section, peer_table]
 }
 

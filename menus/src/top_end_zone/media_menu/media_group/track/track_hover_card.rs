@@ -84,7 +84,7 @@ impl SearchPlatform {
     }
 }
 
-pub fn track_section(media: &Media, desktop_entries: &DesktopEntries) -> Section {
+pub fn track_section(media: &Media, desktop_entries: &DesktopEntries) -> Vec<Section> {
     let mut metadata_entries = Vec::new();
     if let TrackTitle::Titled(title) = &media.title {
         metadata_entries.push(LabeledValue::new("Title", title.clone()));
@@ -119,7 +119,10 @@ pub fn track_section(media: &Media, desktop_entries: &DesktopEntries) -> Section
         };
         metadata_entries.push(LabeledValue::new("Source", link));
     }
-    Section::new("Metadata", dictionary_table(metadata_entries))
+    if metadata_entries.is_empty() {
+        return Vec::new();
+    }
+    vec![Section::new("Metadata", dictionary_table(metadata_entries))]
 }
 
 pub fn playback_section(media: &Media, now: Instant) -> Section {
@@ -149,13 +152,10 @@ pub fn playback_section(media: &Media, now: Instant) -> Section {
     )
 }
 
-pub fn search_section(media: &Media, desktop_entries: &DesktopEntries) -> Section {
-    let TrackTitle::Titled(title) = &media.title else {
-        return Section::new("Search", dictionary_table(Vec::new()));
-    };
+pub fn search_section(title: &str, media: &Media, desktop_entries: &DesktopEntries) -> Section {
     let query = media
         .joined_artists()
-        .map_or_else(|| title.clone(), |artists| format!("{artists} {title}"));
+        .map_or_else(|| title.to_owned(), |artists| format!("{artists} {title}"));
     let playing_on = match &media.url {
         TrackSource::Located(url) => SearchPlatform::hosting(url),
         TrackSource::Unlocated => None,
@@ -183,9 +183,10 @@ pub(in crate::top_end_zone::media_menu::media_group) fn track_hover_card(
     desktop_entries: &DesktopEntries,
     clock: Clock,
 ) -> Vec<Section> {
-    player_snapshot.hover_card_with(vec![
-        track_section(media, desktop_entries),
-        playback_section(media, clock.instant),
-        search_section(media, desktop_entries),
-    ])
+    let mut sections = track_section(media, desktop_entries);
+    sections.push(playback_section(media, clock.instant));
+    if let TrackTitle::Titled(title) = &media.title {
+        sections.push(search_section(title, media, desktop_entries));
+    }
+    player_snapshot.hover_card_with(sections)
 }

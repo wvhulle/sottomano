@@ -90,6 +90,9 @@ pub(super) fn kernel_log_panel_visibility(occurrences: &[KernelOccurrence]) -> P
 }
 
 pub(super) fn kernel_log_hover_card(occurrences: &[KernelOccurrence]) -> Vec<Section> {
+    if occurrences.is_empty() {
+        return Vec::new();
+    }
     vec![Section::new(
         SectionTitle::captioned(
             "Messages",

@@ -85,15 +85,15 @@ impl HoverCarded for ModemData {
         input: Self::CardInput<'node>,
     ) -> NodeCard {
         let readings = input.reading;
-        let sections = {
-            let transferred = match readings.modem.traffic {
-                BearerTraffic::Counted { received, sent } => vec![
+        let sections = match readings.modem.traffic {
+            BearerTraffic::Counted { received, sent } => vec![Section::new(
+                "Transferred",
+                dictionary_table([
                     LabeledValue::new("Received (RX)", Quantity::size(received)),
                     LabeledValue::new("Sent (TX)", Quantity::size(sent)),
-                ],
-                BearerTraffic::Uncounted => Vec::new(),
-            };
-            vec![Section::new("Transferred", dictionary_table(transferred))]
+                ]),
+            )],
+            BearerTraffic::Uncounted => Vec::new(),
         };
         NodeCard::described(sections, &self.gestures(config, input))
     }

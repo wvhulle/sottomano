@@ -279,8 +279,11 @@ impl HoverCarded for CpuLoad {
                     dictionary_table([LabeledValue::new("CPU load", Quantity::share(usage.busy))]),
                 )]
             });
-            let busy_processes = self.busy_processes.section_described_by(|busy_processes| {
-                Section::new(
+            let busy_processes = self.busy_processes.sections_described_by(|busy_processes| {
+                if busy_processes.processes.is_empty() {
+                    return Vec::new();
+                }
+                vec![Section::new(
                     SectionTitle::captioned(
                         "Processes",
                         "Share of all CPU threads each process kept busy over the last half \
@@ -291,14 +294,15 @@ impl HoverCarded for CpuLoad {
                             .level(busy_level(process.busy))
                     }))
                     .truncated_to(LISTED_PROCESSES),
-                )
+                )]
             });
             let core_loads = readings
                 .core_loads
                 .section_described_by(|loads| live.core_load_section(loads));
             usage_sections
                 .into_iter()
-                .chain([busy_processes, core_loads])
+                .chain(busy_processes)
+                .chain([core_loads])
                 .collect()
         };
         NodeCard::described(sections, &self.gestures(config, input))

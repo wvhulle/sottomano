@@ -39,8 +39,7 @@ pub struct Photo {
 
 impl Photo {
     pub(super) fn hover_card(&self) -> Vec<Section> {
-        vec![
-            Section::new(
+        let photo = Section::new(
                 "Photo",
                 dictionary_table(
                     [
@@ -63,17 +62,17 @@ impl Photo {
                     .into_iter()
                     .flatten(),
                 ),
-            ),
-            Section::new(
-                "Caption",
-                dictionary_table(match &self.caption {
-                    PhotoCaption::Described(caption) => {
-                        Some(LabeledValue::new(" ", caption.as_str()))
-                    }
-                    PhotoCaption::Undescribed => None,
-                }),
-            ),
-        ]
+            );
+        match &self.caption {
+            PhotoCaption::Described(caption) => vec![
+                photo,
+                Section::new(
+                    "Caption",
+                    dictionary_table([LabeledValue::new(" ", caption.as_str())]),
+                ),
+            ],
+            PhotoCaption::Undescribed => vec![photo],
+        }
     }
 }
 

@@ -153,6 +153,9 @@ impl HoverCarded for CpuPowerDraw {
     ) -> NodeCard {
         let sections = {
             self.power.sections_described_by(|power| {
+                if power.zones.is_empty() {
+                    return Vec::new();
+                }
                 vec![Section::new(
                     SectionTitle::captioned(
                         "CPU power draw per RAPL zone".to_owned(),

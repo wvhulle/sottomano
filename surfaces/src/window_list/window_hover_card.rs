@@ -72,6 +72,9 @@ pub fn inspection_sections(inspection: &Inspection) -> Vec<Section> {
         provenance_rows.push(LabeledValue::new("Profile", profile.as_str()));
     }
     provenance_rows.extend(command(inspection));
+    if provenance_rows.is_empty() {
+        return Vec::new();
+    }
     vec![Section::new(
         "Provenance",
         dictionary_table(provenance_rows),

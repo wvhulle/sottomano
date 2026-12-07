@@ -173,11 +173,14 @@ impl StartupUnitsTimeline<'_> {
                 })),
             )
         };
-        let mut sections = vec![blame_section(
-            &self.timeline.system_startup.slowest_units,
-            "Slowest system units at boot",
-        )];
-        if let UserStartupProgress::Finished(user) = &self.timeline.user_startup {
+        let system_units = &self.timeline.system_startup.slowest_units;
+        let mut sections = Vec::new();
+        if !system_units.slowest_first.is_empty() {
+            sections.push(blame_section(system_units, "Slowest system units at boot"));
+        }
+        if let UserStartupProgress::Finished(user) = &self.timeline.user_startup
+            && !user.slowest_units.slowest_first.is_empty()
+        {
             sections.push(blame_section(
                 &user.slowest_units,
                 "Slowest user units at login",

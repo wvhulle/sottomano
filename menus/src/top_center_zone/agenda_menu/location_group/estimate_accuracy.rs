@@ -49,10 +49,11 @@ pub struct EstimateIndicator<'view> {
 
 impl EstimateIndicator<'_> {
     pub fn hover_card(&self) -> Vec<Section> {
-        vec![
-            estimate_section(self.estimate),
-            source_lookups_section(self.estimate, self.published),
-        ]
+        let mut sections = vec![estimate_section(self.estimate)];
+        if !self.estimate.source_lookups.is_empty() {
+            sections.push(source_lookups_section(self.estimate, self.published));
+        }
+        sections
     }
 }
 

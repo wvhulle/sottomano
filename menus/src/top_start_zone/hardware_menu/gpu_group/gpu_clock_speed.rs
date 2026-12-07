@@ -90,13 +90,12 @@ pub fn gpu_clocks_sections(gpu_clocks: &GpuClocks) -> Vec<Section> {
     if let GpuFanDuty::Spinning(speed) = gpu_clocks.fan {
         performance_rows.push(LabeledValue::new("Fan", Quantity::share(speed)));
     }
-    [Section::new(
-        "Performance",
-        dictionary_table(performance_rows),
-    )]
-    .into_iter()
-    .chain(throttle_reasons)
-    .collect()
+    let mut sections = Vec::new();
+    if !performance_rows.is_empty() {
+        sections.push(Section::new("Performance", dictionary_table(performance_rows)));
+    }
+    sections.extend(throttle_reasons);
+    sections
 }
 
 fn throttle_reason_text(reason: GpuThrottleReason) -> &'static str {

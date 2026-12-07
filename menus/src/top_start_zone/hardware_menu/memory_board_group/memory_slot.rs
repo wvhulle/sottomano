@@ -106,6 +106,9 @@ fn board_section(machine: &MachineInfo) -> Option<Section> {
             },
         ));
     }
+    if board_entries.is_empty() {
+        return None;
+    }
     Some(Section::new("Board", dictionary_table(board_entries)))
 }
 

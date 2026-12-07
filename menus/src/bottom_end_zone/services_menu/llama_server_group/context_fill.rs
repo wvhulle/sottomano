@@ -154,7 +154,10 @@ impl HoverCarded for ContextFillRow {
         input: Self::CardInput<'node>,
     ) -> NodeCard {
         let server = input.reading;
-        let sections = {
+        let sections = 'sections: {
+            if server.slots.is_empty() {
+                break 'sections Vec::new();
+            }
             vec![Section::new(
                 "Slots",
                 headed_table(

@@ -132,44 +132,45 @@ fn open_tasks_hover_card(open_tasks: &OpenTaskList, clock: Clock) -> Vec<Section
             provider,
         })
         .collect();
-    vec![
-        Section::new(
-            SectionTitle::captioned(
-                "Deadlines",
-                format!(
-                    "Open tasks with a deadline from all lists, earliest first. Overdue in red, \
-                     high priority in yellow, low priority dimmed; {} task lists over CalDAV.",
-                    open_tasks.task_list_count
+    let other_rows: Vec<LabeledValue> = (without_deadline > 0)
+        .then(|| LabeledValue::new("Without deadline", Quantity::count(without_deadline)))
+        .into_iter()
+        .chain(nextcloud_app_link(
+            "open Tasks",
+            provider,
+            NextcloudWebRoot::tasks_app,
+        ))
+        .collect();
+    let mut sections = Vec::new();
+    if !rows.is_empty() {
+        sections.push(
+            Section::new(
+                SectionTitle::captioned(
+                    "Deadlines",
+                    format!(
+                        "Open tasks with a deadline from all lists, earliest first. Overdue in red, \
+                         high priority in yellow, low priority dimmed; {} task lists over CalDAV.",
+                        open_tasks.task_list_count
+                    ),
                 ),
-            ),
-            headed_grouped_table(
-                [
-                    ColumnHeading::titled("Day"),
-                    ColumnHeading::titled("Time"),
-                    ColumnHeading::titled("Priority"),
-                    ColumnHeading::titled("Progress"),
-                ],
-                rows.chunk_by(|earlier, later| earlier.due_on() == later.due_on()),
+                headed_grouped_table(
+                    [
+                        ColumnHeading::titled("Day"),
+                        ColumnHeading::titled("Time"),
+                        ColumnHeading::titled("Priority"),
+                        ColumnHeading::titled("Progress"),
+                    ],
+                    rows.chunk_by(|earlier, later| earlier.due_on() == later.due_on()),
+                )
+                .truncated_to(LISTED_TASKS)
+                .without_blank_columns(ValueCell::is_blank),
             )
-            .truncated_to(LISTED_TASKS)
-            .without_blank_columns(ValueCell::is_blank),
-        ),
-        Section::new(
-            "Other tasks",
-            dictionary_table(
-                (without_deadline > 0)
-                    .then(|| {
-                        LabeledValue::new("Without deadline", Quantity::count(without_deadline))
-                    })
-                    .into_iter()
-                    .chain(nextcloud_app_link(
-                        "open Tasks",
-                        provider,
-                        NextcloudWebRoot::tasks_app,
-                    )),
-            ),
-        ),
-    ]
+        );
+    }
+    if !other_rows.is_empty() {
+        sections.push(Section::new("Other tasks", dictionary_table(other_rows)));
+    }
+    sections
 }
 
 pub struct OpenTasks {

@@ -104,6 +104,9 @@ impl HoverCarded for GameProcessesRow {
             let GameActivity::Running { running_game, .. } = activity else {
                 break 'sections Vec::new();
             };
+            if running_game.tracked_processes.is_empty() {
+                break 'sections Vec::new();
+            }
             vec![Section::new(
                 "Tracked by Steam",
                 dictionary_table(running_game.tracked_processes.iter().map(|process| {

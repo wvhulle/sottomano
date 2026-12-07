@@ -61,6 +61,9 @@ pub(super) fn firmware_upgrades_badge(upgrades: &[FirmwareUpgrade]) -> usize {
 }
 
 pub(super) fn firmware_upgrades_hover_card(upgrades: &[FirmwareUpgrade]) -> Vec<Section> {
+    if upgrades.is_empty() {
+        return Vec::new();
+    }
     vec![Section::new(
         LABEL,
         headed_table(

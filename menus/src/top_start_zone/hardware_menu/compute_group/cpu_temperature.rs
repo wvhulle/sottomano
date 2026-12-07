@@ -115,21 +115,19 @@ pub(super) fn temperature_hover_card(temperature: &Temperature) -> Vec<Section> 
             .flatten(),
         ),
     );
-    let threshold_section = Section::new(
-        "Thresholds",
-        dictionary_table(
-            [match temperature.throttle_limit {
-                ThrottleLimit::ThrottlesAt(throttle) => Some(LabeledValue::new(
+    match temperature.throttle_limit {
+        ThrottleLimit::ThrottlesAt(throttle) => vec![
+            summary,
+            Section::new(
+                "Thresholds",
+                dictionary_table([LabeledValue::new(
                     "Throttles at",
                     Quantity::temperature(throttle),
-                )),
-                ThrottleLimit::Unreported => None,
-            }]
-            .into_iter()
-            .flatten(),
-        ),
-    );
-    vec![summary, threshold_section]
+                )]),
+            ),
+        ],
+        ThrottleLimit::Unreported => vec![summary],
+    }
 }
 
 struct ThrottleScopeRow {

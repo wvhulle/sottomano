@@ -7,6 +7,9 @@ use sottomano_system_readings::disk_storage::block_filesystem_mounts::BlockFiles
 use crate::group_indicators::subscribed_snapshot::SubscribedSnapshot;
 
 fn block_filesystem_discovery_hover_card(discovery: &BlockFilesystemDiscovery) -> Vec<Section> {
+    if discovery.filesystems.is_empty() {
+        return Vec::new();
+    }
     vec![Section::new(
         "Mount points",
         dictionary_table(discovery.filesystems.iter().map(|filesystem| {

@@ -46,7 +46,7 @@ pub fn temperature_hover_card(temperature: &Temperature) -> Vec<Section> {
         LabeledValue::new("Feels like", weather_temperature(temperature.feels)),
         LabeledValue::new("Humidity", Quantity::share(temperature.humidity)),
     ]);
-    vec![
+    let mut sections = vec![
         Section::new("Now", dictionary_table(now_entries)),
         Section::new(
             "Today",
@@ -55,7 +55,9 @@ pub fn temperature_hover_card(temperature: &Temperature) -> Vec<Section> {
                 LabeledValue::new("High", weather_temperature(temperature.temp_max)),
             ]),
         ),
-        Section::new(
+    ];
+    if !temperature.hourly.earlier.is_empty() {
+        sections.push(Section::new(
             "Earlier",
             headed_table(
                 HOURLY_HEADINGS,
@@ -65,8 +67,10 @@ pub fn temperature_hover_card(temperature: &Temperature) -> Vec<Section> {
                     .iter()
                     .map(hourly_temperature_table_row),
             ),
-        ),
-        Section::new(
+        ));
+    }
+    if !temperature.hourly.later.is_empty() {
+        sections.push(Section::new(
             "Later",
             headed_table(
                 HOURLY_HEADINGS,
@@ -77,8 +81,9 @@ pub fn temperature_hover_card(temperature: &Temperature) -> Vec<Section> {
                     .map(hourly_temperature_table_row),
             )
             .marked_as_continuing(),
-        ),
-    ]
+        ));
+    }
+    sections
 }
 
 const HOURLY_HEADINGS: [ColumnHeading; 3] = [

@@ -92,6 +92,9 @@ pub(super) fn coredump_log_panel_visibility(entries: &[CoredumpEntry]) -> Presen
 }
 
 pub(super) fn coredump_log_hover_card(entries: &[CoredumpEntry]) -> Vec<Section> {
+    if entries.is_empty() {
+        return Vec::new();
+    }
     vec![Section::new(
         SectionTitle::captioned(
             "Coredumps",

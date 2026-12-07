@@ -14,14 +14,14 @@ use crate::desktop_shell::DesktopShell;
 impl DesktopShell {
     fn indicator_hover_card(&self, target: &HoverTarget) -> Option<HoverCard> {
         if let Some(NodeKey::Menu(topic)) = target.node_key() {
-            return self.topic_menu(topic).handle_card();
+            return Some(self.topic_menu(topic).handle_card());
         }
         let card_key = hovered_card_key(target)?;
-        self.row_card(&card_key).described_hover_card(
+        Some(self.row_card(&card_key).described_hover_card(
             target,
             &card_key,
             self.panel_alerts.row_lines(&card_key),
-        )
+        ))
     }
 
     #[must_use]
@@ -47,15 +47,15 @@ impl DesktopShell {
     fn standalone_hover_card(&self, target: &HoverTarget) -> Option<HoverCard> {
         let output_windows = &self.panel_contents.output_windows;
         match target {
-            HoverTarget::Window(WindowTarget::Inspect(window)) => HoverCard::new(
+            HoverTarget::Window(WindowTarget::Inspect(window)) => Some(HoverCard::new(
                 output_windows
                     .window_list
                     .process_sections(&self.window_processes),
                 self.window_press_actions(*window),
                 Vec::new(),
                 CardHeader::Unheaded,
-            ),
-            HoverTarget::Window(WindowTarget::Usage(window)) => HoverCard::new(
+            )),
+            HoverTarget::Window(WindowTarget::Usage(window)) => Some(HoverCard::new(
                 OutputWindows::window_identity_hover_card(&self.compositor, *window, self.clock)
                     .into_iter()
                     .chain(
@@ -69,8 +69,8 @@ impl DesktopShell {
                 self.window_press_actions(*window),
                 Vec::new(),
                 CardHeader::Unheaded,
-            ),
-            HoverTarget::Workspace(workspace) => HoverCard::new(
+            )),
+            HoverTarget::Workspace(workspace) => Some(HoverCard::new(
                 workspace_hover_card::hover_card(
                     &self.window_snapshot,
                     &self.icon_catalog,
@@ -85,21 +85,21 @@ impl DesktopShell {
                 Vec::new(),
                 Vec::new(),
                 CardHeader::Unheaded,
-            ),
-            HoverTarget::WorkspaceOrder => HoverCard::new(
+            )),
+            HoverTarget::WorkspaceOrder => Some(HoverCard::new(
                 Vec::new(),
                 workspace_order_press_actions(),
                 Vec::new(),
                 CardHeader::Unheaded,
-            ),
-            HoverTarget::WorkspaceFolding => HoverCard::new(
+            )),
+            HoverTarget::WorkspaceFolding => Some(HoverCard::new(
                 Vec::new(),
                 self.workspace_switcher
                     .empty_workspace_folding
                     .press_actions(),
                 Vec::new(),
                 CardHeader::Unheaded,
-            ),
+            )),
             HoverTarget::PinnedOnPanel(_) | HoverTarget::Node(_) => None,
         }
     }

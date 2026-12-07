@@ -188,9 +188,13 @@ impl HoverCarded for CpuClockLimits {
         let readings = input.reading;
         let sections = {
             readings.cpu_clock.sections_described_by(|cpu_clock| {
+                let spreads = cause_spreads(cpu_clock);
+                if spreads.is_empty() {
+                    return Vec::new();
+                }
                 vec![Section::new(
                     "Published limits",
-                    dictionary_table(cause_spreads(cpu_clock).iter().map(|spread| {
+                    dictionary_table(spreads.iter().map(|spread| {
                         let spread_text = if spread.cpus.len() == cpu_clock.limit_causes.len() {
                             "all CPUs".to_owned()
                         } else {

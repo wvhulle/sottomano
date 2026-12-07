@@ -50,6 +50,9 @@ fn disk_space_hover_card(occupancy: &DiskSpaceOccupancy) -> Vec<Section> {
             )
         })),
     );
+    if occupancy.filesystem_shares.is_empty() {
+        return vec![summary];
+    }
     vec![summary, filesystem_shares]
 }
 

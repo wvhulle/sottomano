@@ -1,5 +1,6 @@
 use corredo::popovers::{MenuRow, MenuRowContent};
 use iced::{Element, widget::Space};
+use sottomano_surfaces::hover_cards::hardware_identity_sections::HardwareIdentity;
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
     glyph_icons::phosphor::{Phosphor, Weight},
@@ -167,19 +168,18 @@ impl HoverCarded for ModemSignal {
             };
             let registration = (modem.registration != NetworkRegistration::Unreported)
                 .then(|| LabeledValue::new("Network Registration", modem.registration.label()));
-            vec![
-                Section::new(
-                    "Network",
-                    dictionary_table(
-                        carrier
-                            .into_iter()
-                            .chain(technology)
-                            .chain(signal_strength)
-                            .chain(registration),
-                    ),
-                ),
-                Section::from(modem),
-            ]
+            let network_rows: Vec<LabeledValue> = carrier
+                .into_iter()
+                .chain(technology)
+                .chain(signal_strength)
+                .chain(registration)
+                .collect();
+            let mut sections = Vec::new();
+            if !network_rows.is_empty() {
+                sections.push(Section::new("Network", dictionary_table(network_rows)));
+            }
+            sections.extend(HardwareIdentity::from(modem));
+            sections
         };
         NodeCard::described(sections, &self.gestures(config, input))
     }

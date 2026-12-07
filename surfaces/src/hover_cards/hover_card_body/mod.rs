@@ -25,16 +25,9 @@ pub type SectionTable = GroupedTable<'static, ValueCell, Severity>;
 
 type DrawSection = dyn Fn(&HoverCardContent<'_>) -> Element<'static, PopupMessage>;
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum WidgetContent {
-    Filled,
-    Empty,
-}
-
 #[derive(Clone)]
 pub struct SectionWidget {
     pub draw: Rc<DrawSection>,
-    content: WidgetContent,
 }
 
 impl SectionWidget {
@@ -43,41 +36,23 @@ impl SectionWidget {
     ) -> Self {
         Self {
             draw: Rc::new(draw),
-            content: WidgetContent::Filled,
         }
     }
 
     pub fn paragraph(text: impl Into<String>) -> Self {
         let text = text.into();
-        let content = if text.is_empty() {
-            WidgetContent::Empty
-        } else {
-            WidgetContent::Filled
-        };
         Self {
             draw: Rc::new(move |card: &HoverCardContent<'_>| card.paragraph(text.clone())),
-            content,
         }
-    }
-
-    #[must_use]
-    pub fn is_empty(&self) -> bool {
-        self.content == WidgetContent::Empty
     }
 }
 
 impl From<SectionTable> for SectionWidget {
     fn from(table: SectionTable) -> Self {
-        let content = if table.is_empty() {
-            WidgetContent::Empty
-        } else {
-            WidgetContent::Filled
-        };
         Self {
             draw: Rc::new(move |card: &HoverCardContent<'_>| {
                 table.view(&card.record_table_style())
             }),
-            content,
         }
     }
 }
@@ -86,7 +61,6 @@ impl Debug for SectionWidget {
     fn fmt(&self, formatter: &mut Formatter<'_>) -> FmtResult {
         formatter
             .debug_struct("SectionWidget")
-            .field("content", &self.content)
             .finish_non_exhaustive()
     }
 }

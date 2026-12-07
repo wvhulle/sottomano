@@ -86,21 +86,14 @@ impl HoverCard {
         mut gestures: Vec<PressAction>,
         alerts: Vec<AlertLine>,
         header: CardHeader,
-    ) -> Option<Self> {
-        let shown_sections: Vec<Section> = sections
-            .into_iter()
-            .filter(|section| !section.widget.is_empty())
-            .collect();
-        if shown_sections.is_empty() && gestures.is_empty() && alerts.is_empty() {
-            return None;
-        }
+    ) -> Self {
         gestures.sort_by_key(|gesture| gesture.gesture);
-        Some(Self {
-            sections: shown_sections,
+        Self {
+            sections: sections.into_iter().collect(),
             gestures,
             alerts,
             header,
-        })
+        }
     }
 }
 

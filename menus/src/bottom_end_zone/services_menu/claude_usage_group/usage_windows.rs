@@ -20,7 +20,7 @@ use sottomano_system_readings::{
     SnapshotFetch, SnapshotSource,
     ai_usage_spend::{
         claude_usage::{
-            ClaudeUsageWindows, ExtraAllowance, ExtraSpend, ExtraUsageOffer, SonnetWindow,
+            ClaudeUsageWindows, ExtraAllowance, ExtraSpend, ExtraUsage, ExtraUsageOffer, SonnetWindow,
             WindowUsage,
         },
         subscription_plan::SubscriptionPlan,
@@ -54,12 +54,14 @@ fn usage_windows_severity(windows: &ClaudeUsageWindows, clock: Clock) -> Severit
 #[must_use]
 pub fn claude_usage_windows_hover_card(windows: &ClaudeUsageWindows, clock: Clock) -> Vec<Section> {
     let now = clock.utc();
-    let mut subscription_rows = Vec::new();
+    let mut sections = Vec::new();
     if let SubscriptionPlan::Named(plan) = &windows.plan {
-        subscription_rows.push(LabeledValue::new("Plan", plan.as_str()));
+        sections.push(Section::new(
+            "Subscription",
+            dictionary_table([LabeledValue::new("Plan", plan.as_str())]),
+        ));
     }
-    let mut sections = vec![
-        Section::new("Subscription", dictionary_table(subscription_rows)),
+    sections.extend([
         window_section(
             "Session",
             &windows.session,
@@ -72,7 +74,7 @@ pub fn claude_usage_windows_hover_card(windows: &ClaudeUsageWindows, clock: Cloc
             windows.weekly_quota(now).as_ref(),
             now,
         ),
-    ];
+    ]);
     if let SonnetWindow::Tracked(sonnet) = &windows.sonnet {
         sections.push(window_section(
             "Weekly Sonnet",
@@ -81,7 +83,9 @@ pub fn claude_usage_windows_hover_card(windows: &ClaudeUsageWindows, clock: Cloc
             now,
         ));
     }
-    sections.push(extra_section(&windows.extra));
+    if let ExtraUsageOffer::Taken(extra) = &windows.extra {
+        sections.push(extra_section(extra));
+    }
     sections
 }
 
@@ -108,10 +112,7 @@ fn window_section(
     )
 }
 
-fn extra_section(extra: &ExtraUsageOffer) -> Section {
-    let ExtraUsageOffer::Taken(extra) = extra else {
-        return Section::new("Extra Usage", dictionary_table([]));
-    };
+fn extra_section(extra: &ExtraUsage) -> Section {
     let mut extra_rows = extra_status_rows(&extra.status);
     if let ExtraSpend::Spent(spent) = extra.spent {
         extra_rows.push(LabeledValue::new(

@@ -1,5 +1,6 @@
 use corredo::popovers::{MenuRow, MenuRowContent};
 use iced::Element;
+use sottomano_surfaces::hover_cards::hardware_identity_sections::HardwareIdentity;
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
     glyph_icons::{
@@ -174,7 +175,7 @@ impl HoverCarded for BatteryCharge {
                 .chain(
                     readings
                         .battery
-                        .sections_described_by(|battery| vec![Section::from(battery)]),
+                        .sections_described_by(|battery| HardwareIdentity::from(battery).into_iter().collect()),
                 )
                 .collect()
         };

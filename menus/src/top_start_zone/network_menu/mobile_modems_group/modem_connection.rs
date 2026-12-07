@@ -163,10 +163,12 @@ impl HoverCarded for ModemConnection {
         input: Self::CardInput<'node>,
     ) -> NodeCard {
         let readings = input.reading;
-        let sections = {
+        let sections = 'sections: {
             let modem = &readings.modem;
-            let connection_state = (modem.state != ModemState::Unreported)
-                .then(|| LabeledValue::new("Connection State", modem.state.label()));
+            if modem.state == ModemState::Unreported {
+                break 'sections Vec::new();
+            }
+            let connection_state = LabeledValue::new("Connection State", modem.state.label());
             let failure_reason = match modem.state {
                 ModemState::Failed { reason } if reason != ModemFailure::Unspecified => {
                     vec![LabeledValue::new("Failure Reason", reason.label())]
@@ -175,7 +177,7 @@ impl HoverCarded for ModemConnection {
             };
             vec![Section::new(
                 "Status",
-                dictionary_table(connection_state.into_iter().chain(failure_reason)),
+                dictionary_table([connection_state].into_iter().chain(failure_reason)),
             )]
         };
         NodeCard::described(sections, &self.gestures(config, input))

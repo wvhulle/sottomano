@@ -138,8 +138,10 @@ impl FocusSession<'_> {
         )
     }
 
-    pub fn sections(&self, now: DateTime<Utc>) -> [Section; 2] {
-        [self.current_session(now), self.session_alerts()]
+    pub fn sections(&self, now: DateTime<Utc>) -> Vec<Section> {
+        let mut sections = self.current_session_sections(now);
+        sections.push(self.session_alerts());
+        sections
     }
 
     pub(super) fn long_session_toast(
@@ -160,7 +162,7 @@ impl FocusSession<'_> {
             .into()
     }
 
-    fn current_session(&self, now: DateTime<Utc>) -> Section {
+    fn current_session_sections(&self, now: DateTime<Utc>) -> Vec<Section> {
         let last_break = self.accounting.last_break(now);
         let entries = [
             self.accounting.screen_run(now).map(|ScreenRun { since }| {
@@ -192,15 +194,19 @@ impl FocusSession<'_> {
                 LabeledValue::new("Last break lasted", ValueCell::duration(until - from))
             }),
         ];
-        Section::new(
+        let session_rows: Vec<LabeledValue> = entries.into_iter().flatten().collect();
+        if session_rows.is_empty() {
+            return Vec::new();
+        }
+        vec![Section::new(
             SectionTitle::captioned(
                 "Current session".to_owned(),
                 "Active means recent keyboard or pointer input. The count starts when the last \
                  break ended; the break rows show what counts as one."
                     .to_owned(),
             ),
-            dictionary_table(entries.into_iter().flatten()),
-        )
+            dictionary_table(session_rows),
+        )]
     }
 }
 

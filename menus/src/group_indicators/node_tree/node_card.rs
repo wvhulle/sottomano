@@ -64,7 +64,7 @@ impl NodeCard {
         target: &HoverTarget,
         card_key: &IndicatorKey,
         alert_lines: Vec<AlertLine>,
-    ) -> Option<HoverCard> {
+    ) -> HoverCard {
         let header = match target {
             HoverTarget::PinnedOnPanel(panel_pin) => CardHeader::Pinned {
                 group_title: NodeName::fixed(card_key.group.family.title()),

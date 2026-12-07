@@ -10,7 +10,7 @@ use sottomano_surfaces::{
 };
 use sottomano_system_readings::network_connectivity::{
     icmp_gateway_latency::GatewayLatencies,
-    network_manager_proxies::{AddressAssignment, RouterGateway},
+    network_manager_proxies::{AddressAssignment, AddressBlock, RouterGateway},
     sysfs_interface_faults::InterfaceFaultCounters,
 };
 use sottomano_toml_config::severity::Severity;
@@ -72,14 +72,11 @@ pub fn signal_level(quality: i64) -> Severity {
     }
 }
 
-pub fn address_section(label: &str, assignment: &AddressAssignment) -> Section {
+pub fn address_section(label: &str, block: &AddressBlock) -> Section {
     let mask_label = if label == "IPv6" {
         "Prefix Length"
     } else {
         "Subnet Mask"
-    };
-    let AddressAssignment::Assigned(block) = assignment else {
-        return Section::new(label, dictionary_table(Vec::new()));
     };
     let mut entries = vec![
         LabeledValue::new("Address", block.address.as_str()),
@@ -100,7 +97,10 @@ pub fn family_address_sections(
         AddressFamily::Ipv4 => ipv4_assignment,
         AddressFamily::Ipv6 => ipv6_assignment,
     };
-    vec![address_section(family.title(), family_assignment)]
+    match family_assignment {
+        AddressAssignment::Assigned(block) => vec![address_section(family.title(), block)],
+        AddressAssignment::Unassigned => Vec::new(),
+    }
 }
 
 pub fn dns_section(servers: &[String]) -> Section {
@@ -115,16 +115,19 @@ pub fn dns_section(servers: &[String]) -> Section {
 }
 
 pub fn dns_server_sections(servers: &[String]) -> Vec<Section> {
+    if servers.is_empty() {
+        return Vec::new();
+    }
     vec![dns_section(servers)]
 }
 
-pub fn link_stats_section(
+pub fn link_stats_sections(
     title: &str,
     rate_label: &str,
     rate: InformationRate,
     mtu: u32,
     fault_counters: InterfaceFaultCounters,
-) -> Section {
+) -> Vec<Section> {
     let rate_entry = (rate > InformationRate::default())
         .then(|| LabeledValue::new(rate_label, Quantity::link_rate(rate)));
     let mtu_entry =
@@ -156,10 +159,15 @@ pub fn link_stats_section(
     .map(|(fault_label, fault_count, fault_level)| {
         LabeledValue::new(fault_label, Quantity::count(fault_count)).level(fault_level)
     });
-    Section::new(
-        title,
-        dictionary_table(rate_entry.into_iter().chain(mtu_entry).chain(fault_entries)),
-    )
+    let link_rows: Vec<LabeledValue> = rate_entry
+        .into_iter()
+        .chain(mtu_entry)
+        .chain(fault_entries)
+        .collect();
+    if link_rows.is_empty() {
+        return Vec::new();
+    }
+    vec![Section::new(title, dictionary_table(link_rows))]
 }
 
 pub fn family_router_sections(

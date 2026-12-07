@@ -19,7 +19,7 @@ use sottomano_surfaces::{
 };
 use sottomano_system_readings::{
     SnapshotFetch,
-    battery_power_profiles::upower_battery_state::{Battery, ChargeStatus, ChargerSupply},
+    battery_power_profiles::upower_battery_state::{Battery, ChargeStatus, ChargerLimit, ChargerSupply},
 };
 use sottomano_toml_config::{Config, severity::Severity};
 use uom::si::{f64::Power, power::watt};
@@ -119,22 +119,19 @@ impl PowerDraw {
     }
 }
 
-fn charger_rating_table(charger: &ChargerSupply) -> SectionTable {
-    match charger {
-        ChargerSupply::Online(limit) => dictionary_table([
-            LabeledValue::new("Rated", Quantity::power(limit.power())),
-            LabeledValue::new("Voltage", Quantity::voltage(limit.voltage)),
-            LabeledValue::new("Current", Quantity::current(limit.current)),
-        ]),
-        ChargerSupply::NoChargerOnline => dictionary_table([]),
-    }
+fn charger_rating_table(limit: &ChargerLimit) -> SectionTable {
+    dictionary_table([
+        LabeledValue::new("Rated", Quantity::power(limit.power())),
+        LabeledValue::new("Voltage", Quantity::voltage(limit.voltage)),
+        LabeledValue::new("Current", Quantity::current(limit.current)),
+    ])
 }
 
 pub fn charger_supply_sections(charger_supply: &ChargerSupply) -> Vec<Section> {
     match charger_supply {
-        ChargerSupply::Online(_) => vec![Section::new(
+        ChargerSupply::Online(limit) => vec![Section::new(
             "Charger connected",
-            charger_rating_table(charger_supply),
+            charger_rating_table(limit),
         )],
         ChargerSupply::NoChargerOnline => Vec::new(),
     }

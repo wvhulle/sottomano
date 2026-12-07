@@ -385,10 +385,9 @@ impl HoverCarded for ConnectedPeripheral {
                 )],
                 DeviceBattery::Unreported => Vec::new(),
             };
-            once(Section::new(
-                "Device",
-                SectionWidget::paragraph(self.device.name.clone()),
-            ))
+            (!self.device.name.is_empty())
+                .then(|| Section::new("Device", SectionWidget::paragraph(self.device.name.clone())))
+                .into_iter()
             .chain(input_reports)
             .chain([Section::new("Link", dictionary_table([reconnects]))])
             .chain(

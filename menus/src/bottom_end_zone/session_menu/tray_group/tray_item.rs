@@ -121,6 +121,7 @@ fn tray_item_drawable(
 
 pub(super) fn tray_item_sections(item: &TrayItem) -> Vec<Section> {
     vec![match &item.tooltip {
+        TrayTooltip::NoTooltip if item.name.is_empty() => return Vec::new(),
         TrayTooltip::NoTooltip => {
             Section::new("Tooltip", SectionWidget::paragraph(item.name.clone()))
         }

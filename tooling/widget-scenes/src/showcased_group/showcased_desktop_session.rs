@@ -138,21 +138,21 @@ impl ShowcasedDesktopSession {
                 .window_press_actions(&self.snapshot, None, window, config)
         };
         match target {
-            HoverTarget::Window(WindowTarget::Usage(window)) => HoverCard::new(
+            HoverTarget::Window(WindowTarget::Usage(window)) => Some(HoverCard::new(
                 OutputWindows::window_identity_hover_card(&self.compositor, *window, clock),
                 window_press_actions(*window),
                 Vec::new(),
                 CardHeader::Unheaded,
-            ),
-            HoverTarget::Window(WindowTarget::Inspect(window)) => HoverCard::new(
+            )),
+            HoverTarget::Window(WindowTarget::Inspect(window)) => Some(HoverCard::new(
                 self.output_windows
                     .window_list
                     .process_sections(&WindowProcesses::default()),
                 window_press_actions(*window),
                 Vec::new(),
                 CardHeader::Unheaded,
-            ),
-            HoverTarget::Workspace(workspace) => HoverCard::new(
+            )),
+            HoverTarget::Workspace(workspace) => Some(HoverCard::new(
                 workspace_hover_card::hover_card(
                     &self.snapshot,
                     &self.icon_catalog,
@@ -162,7 +162,7 @@ impl ShowcasedDesktopSession {
                 Vec::new(),
                 Vec::new(),
                 CardHeader::Unheaded,
-            ),
+            )),
             _ => None,
         }
     }

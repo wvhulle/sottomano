@@ -9,7 +9,7 @@ use sottomano_surfaces::{
         icon_glyph::IconGlyph,
         phosphor::{Phosphor, Weight},
     },
-    hover_cards::{hover_card_body::Section, value_cells::LabeledValue},
+    hover_cards::{hover_card_body::{Section, dictionary_table}, value_cells::LabeledValue},
     indicator_group_identity::NodeName,
     localized_text::localized_quantities::Quantity,
     shell_theme::{menu_row_metrics::menu_metrics, themed_text::panel_text},
@@ -122,10 +122,13 @@ impl HoverCarded for ModuleTemperature {
                 .get()
                 .and_then(|temperatures| self.reading(temperatures))
             {
-                Some(module) => vec![Section::hardware_identity([LabeledValue::new(
-                    self.bus_address.clone(),
-                    Quantity::temperature(module.temperature),
-                )])],
+                Some(module) => vec![Section::new(
+                    "Hardware",
+                    dictionary_table([LabeledValue::new(
+                        self.bus_address.clone(),
+                        Quantity::temperature(module.temperature),
+                    )]),
+                )],
                 None => Vec::new(),
             };
             readings.module_temperatures.hover_card_with(sections)

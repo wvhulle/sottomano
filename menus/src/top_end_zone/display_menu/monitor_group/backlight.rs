@@ -6,6 +6,7 @@ use corredo::{
 };
 use iced::{Element, widget::Space};
 use sottomano_compositor_model::compositor_output_facts::OutputInfo;
+use sottomano_surfaces::hover_cards::hardware_identity_sections::HardwareIdentity;
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
     glyph_icons::phosphor::{Phosphor, Weight},
@@ -55,13 +56,14 @@ fn hover_card(
         LabeledValue::new("Brightness", brightness),
     ];
     let output_entries = output.into_iter().flat_map(ConnectedOutput::entries);
-    vec![
-        Section::new(
-            "Display",
-            dictionary_table(display_entries.into_iter().chain(output_entries)),
-        ),
-        Section::hardware_identity(output.iter().flat_map(|output| output.hardware_entries())),
-    ]
+    let mut sections = vec![Section::new(
+        "Display",
+        dictionary_table(display_entries.into_iter().chain(output_entries)),
+    )];
+    sections.extend(HardwareIdentity {
+        identity_rows: output.iter().flat_map(|output| output.hardware_entries()).collect(),
+    });
+    sections
 }
 
 pub struct BacklightSlider {

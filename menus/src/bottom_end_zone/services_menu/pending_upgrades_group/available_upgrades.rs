@@ -104,14 +104,16 @@ impl HoverCarded for AvailableUpgrades {
     ) -> NodeCard {
         let firmware = input.reading;
         let sections = {
-            firmware.hover_card_with(vec![Section::new(
-                "Count",
-                dictionary_table(firmware.get().filter(|upgrades| !upgrades.is_empty()).map(
-                    |upgrades| {
-                        LabeledValue::new(firmware_upgrades::LABEL, Quantity::count(upgrades.len()))
-                    },
-                )),
-            )])
+            match firmware.get().filter(|upgrades| !upgrades.is_empty()) {
+                Some(upgrades) => firmware.hover_card_with(vec![Section::new(
+                    "Count",
+                    dictionary_table([LabeledValue::new(
+                        firmware_upgrades::LABEL,
+                        Quantity::count(upgrades.len()),
+                    )]),
+                )]),
+                None => firmware.hover_card_with(Vec::new()),
+            }
         };
         NodeCard::described(sections, &self.gestures(config, input))
     }

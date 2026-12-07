@@ -1,6 +1,7 @@
 use corredo::popovers::{MenuRow, MenuRowContent};
 use iced::{Element, widget::Space};
 use maud::html;
+use sottomano_surfaces::hover_cards::hardware_identity_sections::HardwareIdentity;
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
     glyph_icons::{
@@ -90,8 +91,9 @@ fn drive_health_hover_card(health: &DriveHealth) -> Vec<Section> {
             LabeledValue::new("Temperature", temperature_cell),
         ]),
     );
-    [summary, Section::from(health)]
+    [summary]
         .into_iter()
+        .chain(HardwareIdentity::from(health))
         .chain(health.errors.iter().map(|errors| {
             Section::new(
                 format!("I/O errors on {}", errors.counted_on),

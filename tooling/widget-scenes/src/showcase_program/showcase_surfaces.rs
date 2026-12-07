@@ -105,7 +105,7 @@ impl ShowcaseState {
         let surfaces = if let ShowcasedGroup::AppLauncher(launcher) = &self.group {
             let app_card_view = |sections: Vec<Section>| {
                 let hover_card =
-                    HoverCard::new(sections, Vec::new(), Vec::new(), CardHeader::Unheaded)?;
+                    HoverCard::new(sections, Vec::new(), Vec::new(), CardHeader::Unheaded);
                 Some(
                     self.inspection_card(&hover_card)
                         .view(&self.config)
@@ -176,14 +176,12 @@ impl ShowcaseState {
             return SideCard::Absent;
         };
         let card = menus.card(&key, &self.config, &self.group_menus, self.clock);
-        let Some(hover_card) = HoverCard::new(
+        let hover_card = HoverCard::new(
             card.sections,
             card.press_actions,
             Vec::new(),
             CardHeader::Unheaded,
-        ) else {
-            return SideCard::Absent;
-        };
+        );
         SideCard::Shown(
             self.inspection_card(&hover_card)
                 .view(&self.config)

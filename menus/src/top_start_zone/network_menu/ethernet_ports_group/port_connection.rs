@@ -26,7 +26,7 @@ use crate::{
         GestureResponse, HoverCarded, IndicatorState, NodeAction, NodeCard, NodeGesture,
         NodeGestures, NodePlace, NodeStateMessage, PanelItem, PanelNode, PlacedReading,
     },
-    top_start_zone::network_menu::interface_address_sections::link_stats_section,
+    top_start_zone::network_menu::interface_address_sections::link_stats_sections,
 };
 
 fn link_detail_sections(port: &Port) -> Vec<Section> {
@@ -42,13 +42,13 @@ fn link_detail_sections(port: &Port) -> Vec<Section> {
     };
     profile_section
         .into_iter()
-        .chain([link_stats_section(
+        .chain(link_stats_sections(
             "Link",
             "Link Speed",
             link.speed,
             link.mtu,
             link.fault_counters,
-        )])
+        ))
         .collect()
 }
 

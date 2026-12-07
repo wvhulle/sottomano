@@ -112,8 +112,12 @@ fn vpn_connection_hover_card(connection: &VpnConnection) -> Vec<Section> {
                     ),
             ),
         ),
-        Section::new("Banner", dictionary_table(banner_entries)),
     ]
+    .into_iter()
+    .chain((!banner_entries.is_empty()).then(|| {
+        Section::new("Banner", dictionary_table(banner_entries))
+    }))
+    .collect()
 }
 
 pub struct VpnConnectionRow {

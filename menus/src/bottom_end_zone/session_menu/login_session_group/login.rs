@@ -101,20 +101,24 @@ fn session_info_sections(session_info: &SessionInfo) -> Vec<Section> {
             dictionary_table([LabeledValue::new("Greeter", greeter_name.clone())]),
         ));
     }
+    if !login_entries.is_empty() {
     sections.push(Section::new(
-        SectionTitle::captioned(
-            "Login session tracked by logind",
-            "logind tracks this login and every process started from it.",
-        ),
-        dictionary_table(login_entries),
-    ));
+            SectionTitle::captioned(
+                "Login session tracked by logind",
+                "logind tracks this login and every process started from it.",
+            ),
+            dictionary_table(login_entries),
+        ));
+    }
+    if !process_entries.is_empty() {
     sections.push(Section::new(
-        SectionTitle::captioned(
-            "Processes belonging to this login",
-            "Everything launched in this login lives in one systemd scope.",
-        ),
-        dictionary_table(process_entries),
-    ));
+            SectionTitle::captioned(
+                "Processes belonging to this login",
+                "Everything launched in this login lives in one systemd scope.",
+            ),
+            dictionary_table(process_entries),
+        ));
+    }
     sections
 }
 

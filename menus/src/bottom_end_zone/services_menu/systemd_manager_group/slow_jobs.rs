@@ -127,6 +127,9 @@ pub(super) fn slow_jobs_name(jobs: &SlowJobs) -> Cow<'static, str> {
 }
 
 pub(super) fn slow_jobs_hover_card(jobs: &SlowJobs) -> Vec<Section> {
+    if jobs.jobs.is_empty() {
+        return Vec::new();
+    }
     vec![Section::new(
         SectionTitle::captioned(
             slow_jobs_name(jobs),

@@ -68,10 +68,11 @@ fn inference_hardware_rows(engine: &DictationEngine) -> impl Iterator<Item = Lab
 }
 
 pub fn inference_hardware_hover_card(engine: &DictationEngine) -> Vec<Section> {
-    vec![Section::new(
-        "Devices",
-        dictionary_table(inference_hardware_rows(engine)),
-    )]
+    let device_rows: Vec<LabeledValue> = inference_hardware_rows(engine).collect();
+    if device_rows.is_empty() {
+        return Vec::new();
+    }
+    vec![Section::new("Devices", dictionary_table(device_rows))]
 }
 
 fn inference_device_glyph(engine: &DictationEngine) -> IconGlyph {

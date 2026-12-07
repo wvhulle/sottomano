@@ -72,15 +72,18 @@ fn swapped_process_table(swapped: &SwappedProcesses) -> SectionTable {
     .truncated_to(LISTED_PROCESSES)
 }
 
-fn swapped_processes_section(swapped_processes: &SwappedProcesses) -> Section {
-    Section::new(
+fn swapped_processes_sections(swapped_processes: &SwappedProcesses) -> Vec<Section> {
+    if swapped_processes.processes.is_empty() {
+        return Vec::new();
+    }
+    vec![Section::new(
         SectionTitle::captioned(
             "Swap use",
             "Private memory of each process that sits in swap; swapped shared memory is not \
              counted.",
         ),
         swapped_process_table(swapped_processes),
-    )
+    )]
 }
 
 fn paging_label(activity: &SwapActivity, locale: Locale) -> Option<String> {
@@ -269,9 +272,10 @@ impl HoverCarded for SwapPaging {
             self.activity
                 .sections_described_by(swap_activity_hover_card)
                 .into_iter()
-                .chain([self
-                    .swapped_processes
-                    .section_described_by(swapped_processes_section)])
+                .chain(
+                    self.swapped_processes
+                        .sections_described_by(swapped_processes_sections),
+                )
                 .collect()
         };
         NodeCard::described(sections, &self.gestures(config, input))
