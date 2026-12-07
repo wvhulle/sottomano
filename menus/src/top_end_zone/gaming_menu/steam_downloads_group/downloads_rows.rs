@@ -6,7 +6,9 @@ use sottomano_toml_config::Config;
 
 use super::{
     SHOWN_WAITING_ENTRIES, SteamDownloadActivity, SteamDownloadsGroup, SteamDownloadsMessage,
-    download_entry::entry_app, download_rate::HiddenEntriesInput, waiting_entries,
+    download_entry::{DownloadEntryInput, entry_app},
+    download_rate::HiddenEntriesInput,
+    waiting_entries,
 };
 use crate::{
     bottom_end_zone::session_menu::RowSelection,
@@ -33,8 +35,9 @@ impl SteamDownloadsGroup {
                 .view(
                     config,
                     clock,
-                    PlacedReading {
-                        reading: entry,
+                    DownloadEntryInput {
+                        entry,
+                        activity: &self.content_activity,
                         place,
                     },
                 )

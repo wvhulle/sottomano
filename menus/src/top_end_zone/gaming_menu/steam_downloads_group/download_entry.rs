@@ -12,7 +12,7 @@ use sottomano_surfaces::{
         phosphor::{Phosphor, Weight},
     },
     hover_cards::{
-        hover_card_body::{Section, dictionary_table},
+        hover_card_body::{Section, dictionary_table, hover_card_source_delivery::HoverCard},
         value_cells::LabeledValue,
     },
     indicator_group_identity::NodeName,
@@ -23,7 +23,7 @@ use sottomano_surfaces::{
 };
 use sottomano_system_readings::steam_client_files::{
     steam_app_manifests::InstalledSteamApp,
-    steam_content_activity::{QueuedUpdateHold, SteamContentEntry},
+    steam_content_activity::{QueuedUpdateHold, SteamContentActivity, SteamContentEntry},
 };
 use sottomano_toml_config::Config;
 use uom::si::{f64::Ratio, ratio::ratio};
@@ -32,8 +32,9 @@ use super::{DownloadRowMessage, opens_downloads};
 use crate::group_indicators::{
     gauge::Gauge,
     node_tree::{
-        IndicatorState, NodeAction, NodeGestures, NodePlace, PanelItem, PanelNode, PlacedReading,
+        CardedNode, IndicatorState, NodeAction, NodeGestures, NodePlace, PanelItem, PanelNode,
     },
+    subscribed_snapshot::SubscribedSnapshot,
 };
 
 fn downloaded_share(installed_app: &InstalledSteamApp) -> Ratio {
@@ -100,28 +101,29 @@ pub struct DownloadEntryRow {
     pub state: IndicatorState,
 }
 
-impl DownloadEntryRow {
-    pub fn name(&self) -> NodeName {
-        NodeName::Named(self.app_name.clone().into())
-    }
+#[derive(Clone, Copy)]
+pub struct DownloadEntryInput<'input> {
+    pub entry: &'input SteamContentEntry,
+    pub activity: &'input SubscribedSnapshot<SteamContentActivity>,
+    pub place: NodePlace,
 }
 
 impl PanelNode for DownloadEntryRow {
     type Message = DownloadRowMessage;
-    type Input<'input> = PlacedReading<'input, SteamContentEntry>;
+    type Input<'input> = DownloadEntryInput<'input>;
 
     fn view<'node>(
         &'node self,
         config: &'node Config,
         clock: Clock,
-        input: PlacedReading<'node, SteamContentEntry>,
+        input: DownloadEntryInput<'node>,
     ) -> Element<'node, DownloadRowMessage> {
         fn value_view<'node>(
             config: &Config,
             clock: Clock,
-            input: PlacedReading<'_, SteamContentEntry>,
+            input: DownloadEntryInput<'_>,
         ) -> Element<'node, DownloadRowMessage> {
-            match input.reading {
+            match input.entry {
                 SteamContentEntry::Downloading(installed_app) => {
                     let share = downloaded_share(installed_app);
                     Gauge::new(
@@ -166,12 +168,12 @@ impl PanelNode for DownloadEntryRow {
                 .gestures(config, input)
                 .menu_row(MenuRow::new(
                     MenuRowContent::new(self.name().to_string())
-                        .icon(move |_engagement| icon_view(config, input.reading))
+                        .icon(move |_engagement| icon_view(config, input.entry))
                         .value(value_view(config, clock, input))
                         .toggles(self.state.toggles(config)),
                 ))
                 .view(layout, menu_metrics(config)),
-            NodePlace::PanelItem => PanelItem::new(icon_view(config, input.reading))
+            NodePlace::PanelItem => PanelItem::new(icon_view(config, input.entry))
                 .value(value_view(config, clock, input))
                 .pressed_by(self.gestures(config, input))
                 .view(&self.state, config),
@@ -182,7 +184,7 @@ impl PanelNode for DownloadEntryRow {
     fn gestures<'node>(
         &'node self,
         _config: &'node Config,
-        _input: PlacedReading<'node, SteamContentEntry>,
+        _input: DownloadEntryInput<'node>,
     ) -> NodeGestures<'node, DownloadRowMessage> {
         opens_downloads()
     }
@@ -197,5 +199,24 @@ impl PanelNode for DownloadEntryRow {
             DownloadRowMessage::State(message) => self.state.update(message),
             DownloadRowMessage::OpenDownloads => NodeAction::None,
         }
+    }
+}
+
+impl CardedNode for DownloadEntryRow {
+    fn name(&self) -> NodeName {
+        NodeName::Named(self.app_name.clone().into())
+    }
+
+    fn hover_card<'node>(
+        &'node self,
+        config: &'node Config,
+        _clock: Clock,
+        input: DownloadEntryInput<'node>,
+    ) -> HoverCard {
+        self.gestures(config, input).hover_card(
+            input
+                .activity
+                .hover_card_with(entry_sections(input.entry, config.calendar.locale)),
+        )
     }
 }

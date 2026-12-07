@@ -58,20 +58,6 @@ fn compositor_face(compositor: Option<CompositorKind>) -> IconGlyph {
 }
 
 impl CompositorStylingGroup {
-    fn styling_card(&self, fallback: Vec<Section>) -> Vec<Section> {
-        let Some(unwritable) = self.rules_file.unwritable() else {
-            return fallback;
-        };
-        vec![Section::new(
-            "The compositor rules are not written",
-            dictionary_table([LabeledValue::new(
-                ValueCell::Path(unwritable.path.to_path_buf()),
-                unwritable.kind.to_string(),
-            )
-            .level(Severity::Critical)]),
-        )]
-    }
-
     pub fn rows_view<'node>(
         &'node self,
         config: &'node Config,
@@ -327,41 +313,44 @@ impl CompositorStylingGroup {
     }
 
     #[must_use]
-    pub fn card(&self, config: &Config, _clock: Clock, row: &NodeName) -> Option<HoverCard> {
-        match row {
-            name if *name == self.corner_radius.name() => Some(
-                self.corner_radius
-                    .gestures(config, NodePlace::PanelItem)
-                    .hover_card(self.styling_card(self.corner_radius.slider.readout_hover_card())),
+    pub fn card(&self, config: &Config, clock: Clock, row: &NodeName) -> Option<HoverCard> {
+        let place = NodePlace::PanelItem;
+        let row_card = match row {
+            name if *name == self.corner_radius.name() => {
+                self.corner_radius.hover_card(config, clock, place)
+            }
+            name if *name == self.gaps.name() => self.gaps.hover_card(config, clock, place),
+            name if *name == self.xray.name() => self.xray.hover_card(
+                config,
+                clock,
+                SwitchRowInput {
+                    setting: self.blur_depth,
+                    place,
+                },
             ),
-            name if *name == self.gaps.name() => Some(
-                self.gaps
-                    .gestures(config, NodePlace::PanelItem)
-                    .hover_card(self.styling_card(self.gaps.slider.readout_hover_card())),
+            name if *name == self.switch_heat_row.name() => self.switch_heat_row.hover_card(
+                config,
+                clock,
+                SwitchRowInput {
+                    setting: self.switch_heat.heat_visibility,
+                    place,
+                },
             ),
-            name if *name == self.xray.name() => Some(
-                self.xray
-                    .gestures(
-                        config,
-                        SwitchRowInput {
-                            setting: self.blur_depth,
-                            place: NodePlace::PanelItem,
-                        },
-                    )
-                    .hover_card(self.styling_card(Vec::new())),
-            ),
-            name if *name == self.switch_heat_row.name() => Some(
-                self.switch_heat_row
-                    .gestures(
-                        config,
-                        SwitchRowInput {
-                            setting: self.switch_heat.heat_visibility,
-                            place: NodePlace::PanelItem,
-                        },
-                    )
-                    .hover_card(self.styling_card(Vec::new())),
-            ),
-            _ => None,
-        }
+            _ => return None,
+        };
+        let Some(unwritable) = self.rules_file.unwritable() else {
+            return Some(row_card);
+        };
+        Some(HoverCard {
+            sections: vec![Section::new(
+                "The compositor rules are not written",
+                dictionary_table([LabeledValue::new(
+                    ValueCell::Path(unwritable.path.to_path_buf()),
+                    unwritable.kind.to_string(),
+                )
+                .level(Severity::Critical)]),
+            )],
+            ..row_card
+        })
     }
 }

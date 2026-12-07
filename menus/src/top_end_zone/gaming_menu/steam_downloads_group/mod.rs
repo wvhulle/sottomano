@@ -35,7 +35,7 @@ use sottomano_system_readings::{
 use sottomano_toml_config::Config;
 
 use self::{
-    download_entry::{DownloadEntryRow, entry_app, entry_sections},
+    download_entry::{DownloadEntryInput, DownloadEntryRow, entry_app},
     download_rate::{
         DOWNLOAD_RATE_NAME, DownloadRateRow, HIDDEN_ENTRIES_NAME, HiddenEntriesInput,
         HiddenEntriesRow,
@@ -353,11 +353,18 @@ impl SteamDownloadsGroup {
         else {
             return Some(self.gestures(config, place).hover_card(Vec::new()));
         };
-        Some(
-            opens_downloads().hover_card(
-                self.content_activity
-                    .hover_card_with(entry_sections(entry, config.calendar.locale)),
-            ),
-        )
+        let entry_row = self
+            .entry_rows
+            .iter()
+            .find(|entry_row| entry_row.app_name == entry_app(entry).name)?;
+        Some(entry_row.hover_card(
+            config,
+            clock,
+            DownloadEntryInput {
+                entry,
+                activity: &self.content_activity,
+                place,
+            },
+        ))
     }
 }
