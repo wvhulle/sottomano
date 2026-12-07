@@ -38,7 +38,11 @@ impl OpenRouterCreditGroup {
         placed: impl Fn(&IndicatorState, Element<'node, OpenRouterCreditMessage>) -> Placed,
     ) -> Vec<Placed> {
         let ranking_rows = self.model_ranking().into_iter().flat_map(|ranking| {
-            let input = RankingRowInput { ranking, place };
+            let input = RankingRowInput {
+                ranking,
+                source: &self.spend,
+                place,
+            };
             [
                 row_shown(
                     place,
@@ -144,26 +148,26 @@ impl OpenRouterCreditGroup {
                 NodePlace::PanelItem,
             )),
             name if *name == self.most_used_model.name() => self.model_ranking().map(|ranking| {
-                self.most_used_model
-                    .gestures(
-                        config,
-                        RankingRowInput {
-                            ranking,
-                            place: NodePlace::PanelItem,
-                        },
-                    )
-                    .hover_card(self.most_used_model.sections(ranking, &self.spend))
+                self.most_used_model.hover_card(
+                    config,
+                    clock,
+                    RankingRowInput {
+                        ranking,
+                        source: &self.spend,
+                        place: NodePlace::PanelItem,
+                    },
+                )
             }),
             name if *name == self.most_used_spend.name() => self.model_ranking().map(|ranking| {
-                self.most_used_spend
-                    .gestures(
-                        config,
-                        RankingRowInput {
-                            ranking,
-                            place: NodePlace::PanelItem,
-                        },
-                    )
-                    .hover_card(self.most_used_spend.sections(ranking, &self.spend))
+                self.most_used_spend.hover_card(
+                    config,
+                    clock,
+                    RankingRowInput {
+                        ranking,
+                        source: &self.spend,
+                        place: NodePlace::PanelItem,
+                    },
+                )
             }),
             _ => None,
         }

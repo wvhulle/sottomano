@@ -48,7 +48,15 @@ impl ClaudeUsageGroup {
                 placed(
                     &self.most_used_model.state,
                     self.most_used_model
-                        .view(config, clock, RankingRowInput { ranking, place })
+                        .view(
+                            config,
+                            clock,
+                            RankingRowInput {
+                                ranking,
+                                source: &self.models,
+                                place,
+                            },
+                        )
                         .map(ClaudeUsageMessage::MostUsedModel),
                 )
             });
@@ -65,7 +73,15 @@ impl ClaudeUsageGroup {
                 placed(
                     &self.most_used_spend.state,
                     self.most_used_spend
-                        .view(config, clock, RankingRowInput { ranking, place })
+                        .view(
+                            config,
+                            clock,
+                            RankingRowInput {
+                                ranking,
+                                source: &self.models,
+                                place,
+                            },
+                        )
                         .map(ClaudeUsageMessage::MostUsedSpend),
                 )
             });
@@ -162,27 +178,27 @@ impl ClaudeUsageGroup {
                 NodePlace::PanelItem,
             )),
             name if *name == self.most_used_model.name() => self.model_ranking().map(|ranking| {
-                self.most_used_model
-                    .gestures(
-                        config,
-                        RankingRowInput {
-                            ranking,
-                            place: NodePlace::PanelItem,
-                        },
-                    )
-                    .hover_card(self.most_used_model.sections(ranking, &self.models))
+                self.most_used_model.hover_card(
+                    config,
+                    clock,
+                    RankingRowInput {
+                        ranking,
+                        source: &self.models,
+                        place: NodePlace::PanelItem,
+                    },
+                )
             }),
             name if *name == self.most_used_spend.name() => {
                 self.billed_model_ranking().map(|ranking| {
-                    self.most_used_spend
-                        .gestures(
-                            config,
-                            RankingRowInput {
-                                ranking,
-                                place: NodePlace::PanelItem,
-                            },
-                        )
-                        .hover_card(self.most_used_spend.sections(ranking, &self.models))
+                    self.most_used_spend.hover_card(
+                        config,
+                        clock,
+                        RankingRowInput {
+                            ranking,
+                            source: &self.models,
+                            place: NodePlace::PanelItem,
+                        },
+                    )
                 })
             }
             _ => None,

@@ -1,3 +1,5 @@
+use std::marker::PhantomData;
+
 use corredo::engagement::Engagement;
 use sottomano_surfaces::background_runtime::background_work::snapshot_subscription;
 
@@ -58,8 +60,8 @@ pub struct ClaudeUsageGroup {
     pub enterprise_spend: EnterpriseSpendRow,
     pub ccusage_periods: CcusagePeriodsRow,
     pub ccusage_block: CcusageBlockRow,
-    pub most_used_model: MostUsedModel<3>,
-    pub most_used_spend: MostUsedSpend<3>,
+    pub most_used_model: MostUsedModel<ClaudeCcusageModels, 3>,
+    pub most_used_spend: MostUsedSpend<ClaudeCcusageModels, 3>,
     pub state: GroupState,
 }
 
@@ -122,9 +124,11 @@ impl ClaudeUsageGroup {
             },
             most_used_model: MostUsedModel {
                 state: row_state(MOST_USED_MODEL_NAME),
+                ranked_source: PhantomData,
             },
             most_used_spend: MostUsedSpend {
                 state: row_state(MOST_USED_SPEND_NAME),
+                ranked_source: PhantomData,
             },
             credentials,
             state,

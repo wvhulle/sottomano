@@ -1,3 +1,5 @@
+use std::marker::PhantomData;
+
 use corredo::engagement::Engagement;
 use sottomano_system_readings::system_protocol_clients::dbus_desktop_buses::SystemBus;
 
@@ -57,8 +59,8 @@ pub struct OpenRouterCreditGroup {
     pub credit_spend: CreditSpend,
     pub strict_budget: StrictBudget,
     pub best_models: BestModels,
-    pub most_used_model: MostUsedModel<3>,
-    pub most_used_spend: MostUsedSpend<3>,
+    pub most_used_model: MostUsedModel<OpenRouterSpend, 3>,
+    pub most_used_spend: MostUsedSpend<OpenRouterSpend, 3>,
     pub state: GroupState,
     pub system_bus: BusLink<SystemBus>,
 }
@@ -113,9 +115,11 @@ impl OpenRouterCreditGroup {
             },
             most_used_model: MostUsedModel {
                 state: row_state(MOST_USED_MODEL_NAME),
+                ranked_source: PhantomData,
             },
             most_used_spend: MostUsedSpend {
                 state: row_state(MOST_USED_SPEND_NAME),
+                ranked_source: PhantomData,
             },
             management_key,
             state,

@@ -1,3 +1,5 @@
+use std::marker::PhantomData;
+
 use corredo::{
     popovers::{MenuRow, MenuRowContent},
     theming::text_color,
@@ -11,7 +13,10 @@ use sottomano_surfaces::{
         phosphor::{Phosphor, Weight},
     },
     hover_cards::{
-        hover_card_body::{Section, SectionTitle, dictionary_table, headed_table},
+        hover_card_body::{
+            Section, SectionTitle, dictionary_table, headed_table,
+            hover_card_source_delivery::HoverCard,
+        },
         keyed_record_table::{ColumnHeading, TableRecord},
         value_cells::{LabeledValue, ValueCell},
     },
@@ -33,7 +38,9 @@ use sottomano_toml_config::Config;
 use uom::si::{f64::Ratio, ratio::ratio};
 
 use crate::group_indicators::{
-    node_tree::{IndicatorState, NodeAction, NodePlace, NodeStateMessage, PanelItem, PanelNode},
+    node_tree::{
+        CardedNode, IndicatorState, NodeAction, NodePlace, NodeStateMessage, PanelItem, PanelNode,
+    },
     subscribed_snapshot::SubscribedSnapshot,
 };
 
@@ -165,40 +172,34 @@ impl<'ranking, const SPANS: usize> ModelSpendRanking<'ranking, SPANS> {
     }
 }
 
-#[derive(Clone, Copy)]
-pub struct RankingRowInput<'input, const SPANS: usize> {
+pub struct RankingRowInput<'input, Source: SnapshotSource, const SPANS: usize> {
     pub ranking: ModelSpendRanking<'input, SPANS>,
+    pub source: &'input SubscribedSnapshot<Source>,
     pub place: NodePlace,
 }
 
-pub struct MostUsedModel<const SPANS: usize> {
+impl<Source: SnapshotSource, const SPANS: usize> Clone for RankingRowInput<'_, Source, SPANS> {
+    fn clone(&self) -> Self {
+        *self
+    }
+}
+
+impl<Source: SnapshotSource, const SPANS: usize> Copy for RankingRowInput<'_, Source, SPANS> {}
+
+pub struct MostUsedModel<Source, const SPANS: usize> {
     pub state: IndicatorState,
+    pub ranked_source: PhantomData<Source>,
 }
 
-impl<const SPANS: usize> MostUsedModel<SPANS> {
-    #[must_use]
-    pub fn name(&self) -> NodeName {
-        NodeName::fixed(MOST_USED_MODEL_NAME)
-    }
-
-    pub fn sections<Source: SnapshotSource>(
-        &self,
-        ranking: ModelSpendRanking<'_, SPANS>,
-        source: &SubscribedSnapshot<Source>,
-    ) -> Vec<Section> {
-        source.hover_card_with(ranking.hover_card())
-    }
-}
-
-impl<const SPANS: usize> PanelNode for MostUsedModel<SPANS> {
+impl<Source: SnapshotSource, const SPANS: usize> PanelNode for MostUsedModel<Source, SPANS> {
     type Message = NodeStateMessage;
-    type Input<'input> = RankingRowInput<'input, SPANS>;
+    type Input<'input> = RankingRowInput<'input, Source, SPANS>;
 
     fn view<'node>(
         &'node self,
         config: &'node Config,
         _clock: Clock,
-        input: RankingRowInput<'node, SPANS>,
+        input: RankingRowInput<'node, Source, SPANS>,
     ) -> Element<'node, NodeStateMessage> {
         fn value_view<'node, const SPANS: usize>(
             config: &'node Config,
@@ -240,34 +241,36 @@ impl<const SPANS: usize> PanelNode for MostUsedModel<SPANS> {
     }
 }
 
-pub struct MostUsedSpend<const SPANS: usize> {
+impl<Source: SnapshotSource, const SPANS: usize> CardedNode for MostUsedModel<Source, SPANS> {
+    fn name(&self) -> NodeName {
+        NodeName::fixed(MOST_USED_MODEL_NAME)
+    }
+
+    fn hover_card<'node>(
+        &'node self,
+        config: &'node Config,
+        _clock: Clock,
+        input: Self::Input<'node>,
+    ) -> HoverCard {
+        self.gestures(config, input)
+            .hover_card(input.source.hover_card_with(input.ranking.hover_card()))
+    }
+}
+
+pub struct MostUsedSpend<Source, const SPANS: usize> {
     pub state: IndicatorState,
+    pub ranked_source: PhantomData<Source>,
 }
 
-impl<const SPANS: usize> MostUsedSpend<SPANS> {
-    #[must_use]
-    pub fn name(&self) -> NodeName {
-        NodeName::fixed(MOST_USED_SPEND_NAME)
-    }
-
-    pub fn sections<Source: SnapshotSource>(
-        &self,
-        ranking: ModelSpendRanking<'_, SPANS>,
-        source: &SubscribedSnapshot<Source>,
-    ) -> Vec<Section> {
-        source.hover_card_with(ranking.top_model_share())
-    }
-}
-
-impl<const SPANS: usize> PanelNode for MostUsedSpend<SPANS> {
+impl<Source: SnapshotSource, const SPANS: usize> PanelNode for MostUsedSpend<Source, SPANS> {
     type Message = NodeStateMessage;
-    type Input<'input> = RankingRowInput<'input, SPANS>;
+    type Input<'input> = RankingRowInput<'input, Source, SPANS>;
 
     fn view<'node>(
         &'node self,
         config: &'node Config,
         _clock: Clock,
-        input: RankingRowInput<'node, SPANS>,
+        input: RankingRowInput<'node, Source, SPANS>,
     ) -> Element<'node, NodeStateMessage> {
         fn value_view<'node, const SPANS: usize>(
             config: &'node Config,
@@ -306,5 +309,24 @@ impl<const SPANS: usize> PanelNode for MostUsedSpend<SPANS> {
         _clock: Clock,
     ) -> NodeAction<NodeStateMessage> {
         self.state.update(message)
+    }
+}
+
+impl<Source: SnapshotSource, const SPANS: usize> CardedNode for MostUsedSpend<Source, SPANS> {
+    fn name(&self) -> NodeName {
+        NodeName::fixed(MOST_USED_SPEND_NAME)
+    }
+
+    fn hover_card<'node>(
+        &'node self,
+        config: &'node Config,
+        _clock: Clock,
+        input: Self::Input<'node>,
+    ) -> HoverCard {
+        self.gestures(config, input).hover_card(
+            input
+                .source
+                .hover_card_with(input.ranking.top_model_share()),
+        )
     }
 }

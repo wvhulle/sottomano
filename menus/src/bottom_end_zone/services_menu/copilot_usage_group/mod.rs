@@ -1,3 +1,5 @@
+use std::marker::PhantomData;
+
 use corredo::engagement::Engagement;
 use sottomano_surfaces::{
     background_runtime::background_work::snapshot_subscription,
@@ -61,8 +63,8 @@ pub struct CopilotUsageGroup {
     pub metered_quota: CopilotMeteredQuota,
     pub free_quota: CopilotFreeQuota,
     pub cli_spend: CopilotCliSpend,
-    pub most_used_model: MostUsedModel<1>,
-    pub most_used_spend: MostUsedSpend<1>,
+    pub most_used_model: MostUsedModel<CopilotCcusage, 1>,
+    pub most_used_spend: MostUsedSpend<CopilotCcusage, 1>,
     pub state: GroupState,
 }
 
@@ -124,9 +126,11 @@ impl CopilotUsageGroup {
             },
             most_used_model: MostUsedModel {
                 state: row_state(MOST_USED_MODEL_NAME),
+                ranked_source: PhantomData,
             },
             most_used_spend: MostUsedSpend {
                 state: row_state(MOST_USED_SPEND_NAME),
+                ranked_source: PhantomData,
             },
             state,
         }
@@ -165,7 +169,11 @@ impl CopilotUsageGroup {
         placed: impl Fn(&IndicatorState, Element<'node, CopilotUsageMessage>) -> Placed,
     ) -> Vec<Placed> {
         let ranking_rows = self.model_ranking().into_iter().flat_map(|ranking| {
-            let input = RankingRowInput { ranking, place };
+            let input = RankingRowInput {
+                ranking,
+                source: &self.cli,
+                place,
+            };
             [
                 row_shown(
                     place,
@@ -457,26 +465,26 @@ impl CopilotUsageGroup {
                 },
             )),
             name if *name == self.most_used_model.name() => self.model_ranking().map(|ranking| {
-                self.most_used_model
-                    .gestures(
-                        config,
-                        RankingRowInput {
-                            ranking,
-                            place: NodePlace::PanelItem,
-                        },
-                    )
-                    .hover_card(self.most_used_model.sections(ranking, &self.cli))
+                self.most_used_model.hover_card(
+                    config,
+                    clock,
+                    RankingRowInput {
+                        ranking,
+                        source: &self.cli,
+                        place: NodePlace::PanelItem,
+                    },
+                )
             }),
             name if *name == self.most_used_spend.name() => self.model_ranking().map(|ranking| {
-                self.most_used_spend
-                    .gestures(
-                        config,
-                        RankingRowInput {
-                            ranking,
-                            place: NodePlace::PanelItem,
-                        },
-                    )
-                    .hover_card(self.most_used_spend.sections(ranking, &self.cli))
+                self.most_used_spend.hover_card(
+                    config,
+                    clock,
+                    RankingRowInput {
+                        ranking,
+                        source: &self.cli,
+                        place: NodePlace::PanelItem,
+                    },
+                )
             }),
             _ => None,
         }
