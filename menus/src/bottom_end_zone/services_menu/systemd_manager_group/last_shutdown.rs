@@ -11,7 +11,9 @@ use sottomano_surfaces::{
     },
     glyph_icons::phosphor::{Phosphor, Weight},
     hover_cards::{
-        hover_card_body::{Section, SectionTitle, headed_table},
+        hover_card_body::{
+            Section, SectionTitle, headed_table, hover_card_source_delivery::HoverCard,
+        },
         keyed_record_table::{ColumnHeading, TableRecord},
         value_cells::ValueCell,
     },
@@ -35,9 +37,8 @@ use crate::{
     group_indicators::{
         indicator_alert::NodeAlert,
         node_tree::{
-            GestureResponse, HoverCarded, IndicatorState, Liveness, NodeAction, NodeCard,
-            NodeGesture, NodeGestures, NodePlace, NodeStateMessage, NodeValue, PanelItem,
-            PanelNode, Presence,
+            CardedNode, GestureResponse, IndicatorState, Liveness, NodeAction, NodeGesture,
+            NodeGestures, NodePlace, NodeStateMessage, NodeValue, PanelItem, PanelNode, Presence,
         },
         subscribed_snapshot::SubscribedSnapshot,
     },
@@ -240,23 +241,21 @@ impl PanelNode for LastShutdownRow {
     }
 }
 
-impl HoverCarded for LastShutdownRow {
-    type CardInput<'input> = NodePlace;
-
+impl CardedNode for LastShutdownRow {
     fn name(&self) -> NodeName {
         NodeName::fixed(LastShutdown::NAME)
     }
 
-    fn card<'node>(
+    fn hover_card<'node>(
         &'node self,
         config: &'node Config,
         _clock: Clock,
-        input: Self::CardInput<'node>,
-    ) -> NodeCard {
+        input: Self::Input<'node>,
+    ) -> HoverCard {
         let sections = {
             self.shutdown
                 .sections_described_by(last_shutdown_hover_card)
         };
-        NodeCard::described(sections, &self.gestures(config, input))
+        self.gestures(config, input).hover_card(sections)
     }
 }

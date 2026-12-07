@@ -11,6 +11,7 @@ use sottomano_surfaces::{
     hover_cards::{
         hover_card_body::{
             Section, SectionTitle, dictionary_table, hover_card_figure_payloads::ThreadCell,
+            hover_card_source_delivery::HoverCard,
         },
         value_cells::LabeledValue,
     },
@@ -37,8 +38,8 @@ use crate::group_indicators::{
     gauge::Gauge,
     indicator_alert::NodeAlert,
     node_tree::{
-        HoverCarded, IndicatorState, Liveness, NodeAction, NodeCard, NodePlace, NodeStateMessage,
-        NodeValue, PanelItem, PanelNode, PlacedReading,
+        CardedNode, IndicatorState, Liveness, NodeAction, NodePlace, NodeStateMessage, NodeValue,
+        PanelItem, PanelNode, PlacedReading,
     },
     subscribed_snapshot::SubscribedSnapshot,
 };
@@ -257,21 +258,19 @@ impl PanelNode for CpuLoad {
     }
 }
 
-impl HoverCarded for CpuLoad {
-    type CardInput<'input> = PlacedReading<'input, ComputeReadings>;
-
+impl CardedNode for CpuLoad {
     fn name(&self) -> NodeName {
         NodeName::fixed(CpuUsage::NAME)
     }
 
-    fn card<'node>(
+    fn hover_card<'node>(
         &'node self,
         config: &'node Config,
         _clock: Clock,
-        input: Self::CardInput<'node>,
-    ) -> NodeCard {
+        input: Self::Input<'node>,
+    ) -> HoverCard {
         let readings = input.reading;
-        let sections = {
+        let sections: Vec<Section> = {
             let live = readings.live();
             let usage_sections = self.usage.sections_described_by(|usage| {
                 vec![Section::new(
@@ -305,6 +304,6 @@ impl HoverCarded for CpuLoad {
                 .chain([core_loads])
                 .collect()
         };
-        NodeCard::described(sections, &self.gestures(config, input))
+        self.gestures(config, input).hover_card(sections)
     }
 }

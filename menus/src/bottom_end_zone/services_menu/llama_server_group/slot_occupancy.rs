@@ -6,7 +6,7 @@ use sottomano_surfaces::{
     background_runtime::clock::Clock,
     glyph_icons::phosphor::{Phosphor, Weight},
     hover_cards::{
-        hover_card_body::{Section, dictionary_table},
+        hover_card_body::{Section, dictionary_table, hover_card_source_delivery::HoverCard},
         value_cells::LabeledValue,
     },
     indicator_group_identity::NodeName,
@@ -24,8 +24,8 @@ use uom::si::{f64::Ratio, ratio::ratio};
 use crate::group_indicators::{
     gauge::Gauge,
     node_tree::{
-        HoverCarded, IndicatorState, NodeAction, NodeCard, NodePlace, NodeStateMessage, PanelItem,
-        PanelNode, PlacedReading,
+        CardedNode, IndicatorState, NodeAction, NodePlace, NodeStateMessage, PanelItem, PanelNode,
+        PlacedReading,
     },
 };
 
@@ -116,19 +116,17 @@ impl PanelNode for SlotOccupancyRow {
     }
 }
 
-impl HoverCarded for SlotOccupancyRow {
-    type CardInput<'input> = PlacedReading<'input, LlamaServer>;
-
+impl CardedNode for SlotOccupancyRow {
     fn name(&self) -> NodeName {
         NodeName::Named(Cow::Owned(self.title.clone()))
     }
 
-    fn card<'node>(
+    fn hover_card<'node>(
         &'node self,
         config: &'node Config,
         _clock: Clock,
-        input: Self::CardInput<'node>,
-    ) -> NodeCard {
+        input: Self::Input<'node>,
+    ) -> HoverCard {
         let server = input.reading;
         let sections = {
             vec![Section::new(
@@ -139,6 +137,6 @@ impl HoverCarded for SlotOccupancyRow {
                 ]),
             )]
         };
-        NodeCard::described(sections, &self.gestures(config, input))
+        self.gestures(config, input).hover_card(sections)
     }
 }

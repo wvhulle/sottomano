@@ -13,6 +13,7 @@ use sottomano_surfaces::{
         icon_glyph::IconGlyph,
         phosphor::{Phosphor, Weight},
     },
+    hover_cards::hover_card_body::hover_card_source_delivery::HoverCard,
     indicator_group_identity::{IndicatorGroupFamily, IndicatorGroupIdentity, NodeName},
     shell_theme::menu_row_metrics::menu_metrics,
 };
@@ -32,8 +33,8 @@ use crate::{
     bottom_end_zone::services_menu::row_shown,
     group_indicators::{
         node_tree::{
-            AlertDeclaration, GroupState, HoverCarded, IndicatorState, NodeAction, NodeCard,
-            NodePlace, NodeStateMessage, PanelItem, PanelNode, PinState,
+            AlertDeclaration, GroupState, IndicatorState, NodeAction, NodePlace, NodeStateMessage,
+            PanelItem, PanelNode, PinState,
         },
         subscribed_snapshot::SubscribedSnapshot,
     },
@@ -334,43 +335,40 @@ impl PanelNode for JournalScopeGroup {
     }
 }
 
-impl HoverCarded for JournalScopeGroup {
-    type CardInput<'input> = &'input NodeName;
-
-    fn name(&self) -> NodeName {
+impl JournalScopeGroup {
+    pub fn name(&self) -> NodeName {
         NodeName::fixed(self.family().title())
     }
 
-    fn card<'node>(
-        &'node self,
-        config: &'node Config,
-        clock: Clock,
-        row: &'node NodeName,
-    ) -> NodeCard {
+    pub fn card(&self, config: &Config, clock: Clock, row: &NodeName) -> Option<HoverCard> {
         match row {
-            name if *name == self.kernel_log.name() => NodeCard::described(
-                self.kernel_log.sections(clock.wall),
-                &self.kernel_log.gestures(config, NodePlace::PanelItem),
+            name if *name == self.kernel_log.name() => Some(
+                self.kernel_log
+                    .gestures(config, NodePlace::PanelItem)
+                    .hover_card(self.kernel_log.sections(clock.wall)),
             ),
-            name if *name == self.service_errors.name() => NodeCard::described(
-                self.service_errors.sections(clock.wall),
-                &self.service_errors.gestures(
-                    config,
-                    ServiceErrorsInput {
-                        now: clock.wall,
-                        place: NodePlace::PanelItem,
-                    },
-                ),
+            name if *name == self.service_errors.name() => Some(
+                self.service_errors
+                    .gestures(
+                        config,
+                        ServiceErrorsInput {
+                            now: clock.wall,
+                            place: NodePlace::PanelItem,
+                        },
+                    )
+                    .hover_card(self.service_errors.sections(clock.wall)),
             ),
-            name if *name == self.coredumps.name() => NodeCard::described(
-                self.coredumps.sections(clock.wall),
-                &self.coredumps.gestures(config, NodePlace::PanelItem),
+            name if *name == self.coredumps.name() => Some(
+                self.coredumps
+                    .gestures(config, NodePlace::PanelItem)
+                    .hover_card(self.coredumps.sections(clock.wall)),
             ),
-            name if *name == self.oom_kills.name() => NodeCard::described(
-                self.oom_kills.sections(clock.wall),
-                &self.oom_kills.gestures(config, NodePlace::PanelItem),
+            name if *name == self.oom_kills.name() => Some(
+                self.oom_kills
+                    .gestures(config, NodePlace::PanelItem)
+                    .hover_card(self.oom_kills.sections(clock.wall)),
             ),
-            _ => NodeCard::default(),
+            _ => None,
         }
     }
 }

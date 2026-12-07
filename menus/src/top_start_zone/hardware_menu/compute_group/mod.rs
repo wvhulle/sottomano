@@ -13,7 +13,7 @@ use sottomano_surfaces::{
         icon_glyph::IconGlyph,
         phosphor::{Phosphor, Weight},
     },
-    hover_cards::hover_card_body::hover_card_source_delivery::AlertWatch,
+    hover_cards::hover_card_body::hover_card_source_delivery::{AlertWatch, HoverCard},
     indicator_group_identity::{IndicatorGroupFamily, IndicatorGroupIdentity, NodeName},
     shell_theme::menu_row_metrics::menu_metrics,
 };
@@ -41,9 +41,8 @@ use self::{
 };
 use crate::group_indicators::{
     node_tree::{
-        AlertDeclaration, BusLink, GroupState, HoverCarded, IndicatorState, Liveness, NodeAction,
-        NodeCard, NodePlace, NodeStateMessage, PanelItem, PanelNode, PinState, PlacedReading,
-        Presence,
+        AlertDeclaration, BusLink, CardedNode, GroupState, IndicatorState, Liveness, NodeAction,
+        NodePlace, NodeStateMessage, PanelItem, PanelNode, PinState, PlacedReading, Presence,
     },
     subscribed_snapshot::SubscribedSnapshot,
     toggle_control::ToggleControl,
@@ -512,50 +511,53 @@ impl PanelNode for ComputeGroup {
     }
 }
 
-impl HoverCarded for ComputeGroup {
-    type CardInput<'input> = &'input NodeName;
-
-    fn name(&self) -> NodeName {
+impl ComputeGroup {
+    pub fn name(&self) -> NodeName {
         NodeName::fixed(IndicatorGroupFamily::Compute.title())
     }
 
-    fn card<'node>(
-        &'node self,
-        config: &'node Config,
-        clock: Clock,
-        row: &'node NodeName,
-    ) -> NodeCard {
+    pub fn card(&self, config: &Config, clock: Clock, row: &NodeName) -> Option<HoverCard> {
         let headline_name = self.cpu_load.name();
         let row = self.state.headline_row(row, &headline_name);
         match row {
-            name if *name == self.cpu_load.name() => {
-                self.cpu_load
-                    .card(config, clock, self.row_input(NodePlace::PanelItem))
-            }
-            name if *name == self.cpu_frequency.name() => {
-                self.cpu_frequency
-                    .card(config, clock, self.row_input(NodePlace::PanelItem))
-            }
+            name if *name == self.cpu_load.name() => Some(self.cpu_load.hover_card(
+                config,
+                clock,
+                self.row_input(NodePlace::PanelItem),
+            )),
+            name if *name == self.cpu_frequency.name() => Some(self.cpu_frequency.hover_card(
+                config,
+                clock,
+                self.row_input(NodePlace::PanelItem),
+            )),
             name if *name == self.cpu_clock_limits.name() => {
-                self.cpu_clock_limits
-                    .card(config, clock, self.row_input(NodePlace::PanelItem))
+                Some(self.cpu_clock_limits.hover_card(
+                    config,
+                    clock,
+                    self.row_input(NodePlace::PanelItem),
+                ))
             }
-            name if *name == self.cpu_temperature.name() => {
-                self.cpu_temperature
-                    .card(config, clock, self.row_input(NodePlace::PanelItem))
-            }
-            name if *name == self.cpu_power_draw.name() => {
-                self.cpu_power_draw
-                    .card(config, clock, NodePlace::PanelItem)
-            }
-            name if *name == self.cpu_identity.name() => {
-                self.cpu_identity.card(config, clock, NodePlace::PanelItem)
-            }
-            name if *name == self.x3d_cache_mode.name() => {
-                self.x3d_cache_mode
-                    .card(config, clock, self.row_input(NodePlace::PanelItem))
-            }
-            _ => NodeCard::default(),
+            name if *name == self.cpu_temperature.name() => Some(self.cpu_temperature.hover_card(
+                config,
+                clock,
+                self.row_input(NodePlace::PanelItem),
+            )),
+            name if *name == self.cpu_power_draw.name() => Some(self.cpu_power_draw.hover_card(
+                config,
+                clock,
+                NodePlace::PanelItem,
+            )),
+            name if *name == self.cpu_identity.name() => Some(self.cpu_identity.hover_card(
+                config,
+                clock,
+                NodePlace::PanelItem,
+            )),
+            name if *name == self.x3d_cache_mode.name() => Some(self.x3d_cache_mode.hover_card(
+                config,
+                clock,
+                self.row_input(NodePlace::PanelItem),
+            )),
+            _ => None,
         }
     }
 }

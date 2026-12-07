@@ -1,4 +1,5 @@
-use crate::group_indicators::node_tree::HoverCarded;
+use sottomano_surfaces::hover_cards::hover_card_body::hover_card_source_delivery::HoverCard;
+
 mod screen_edge_node;
 pub mod sqlite_screen_edge_shadow;
 
@@ -22,8 +23,7 @@ use crate::{
     },
     group_indicators::{
         node_tree::{
-            GroupState, IndicatorState, NodeAction, NodeCard, NodePlace, NodeStateMessage,
-            PanelNode,
+            GroupState, IndicatorState, NodeAction, NodePlace, NodeStateMessage, PanelNode,
         },
         slider_control::{ControlMessage, SliderControl},
         toggle_control::{SwitchPosition, SwitchPresses},
@@ -250,43 +250,35 @@ impl ScreenEdgeGroup {
     }
 }
 
-impl HoverCarded for ScreenEdgeGroup {
-    type CardInput<'input> = &'input NodeName;
-
-    fn name(&self) -> NodeName {
+impl ScreenEdgeGroup {
+    pub fn name(&self) -> NodeName {
         NodeName::fixed(IndicatorGroupFamily::ScreenEdge.title())
     }
 
-    fn card<'node>(
-        &'node self,
-        config: &'node Config,
-        _clock: Clock,
-        row: &'node NodeName,
-    ) -> NodeCard {
+    pub fn card(&self, config: &Config, _clock: Clock, row: &NodeName) -> Option<HoverCard> {
         match row {
-            name if *name == self.edge_shadow.name() => NodeCard::described(
-                Vec::new(),
-                &self.edge_shadow.gestures(
-                    config,
-                    SwitchRowInput {
-                        setting: self.visibility,
-                        place: NodePlace::PanelItem,
-                    },
-                ),
+            name if *name == self.edge_shadow.name() => Some(
+                self.edge_shadow
+                    .gestures(
+                        config,
+                        SwitchRowInput {
+                            setting: self.visibility,
+                            place: NodePlace::PanelItem,
+                        },
+                    )
+                    .hover_card(Vec::new()),
             ),
-            name if *name == self.edge_shadow_opacity.name() => NodeCard::described(
-                self.edge_shadow_opacity.slider.readout_hover_card(),
-                &self
-                    .edge_shadow_opacity
-                    .gestures(config, NodePlace::PanelItem),
+            name if *name == self.edge_shadow_opacity.name() => Some(
+                self.edge_shadow_opacity
+                    .gestures(config, NodePlace::PanelItem)
+                    .hover_card(self.edge_shadow_opacity.slider.readout_hover_card()),
             ),
-            name if *name == self.edge_shadow_reach.name() => NodeCard::described(
-                self.edge_shadow_reach.slider.readout_hover_card(),
-                &self
-                    .edge_shadow_reach
-                    .gestures(config, NodePlace::PanelItem),
+            name if *name == self.edge_shadow_reach.name() => Some(
+                self.edge_shadow_reach
+                    .gestures(config, NodePlace::PanelItem)
+                    .hover_card(self.edge_shadow_reach.slider.readout_hover_card()),
             ),
-            _ => NodeCard::default(),
+            _ => None,
         }
     }
 }

@@ -1,13 +1,14 @@
 use corredo::popovers::{MenuItem, MenuRowLayout};
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
+    hover_cards::hover_card_body::hover_card_source_delivery::HoverCard,
     indicator_group_identity::{IndicatorGroupFamily, NodeName},
 };
 use sottomano_toml_config::Config;
 
 use super::{WeatherGroup, WeatherMessage};
 use crate::group_indicators::node_tree::{
-    HoverCarded, NodeCard, NodePlace, PanelNode, PlacedReading, Presence,
+    CardedNode, NodePlace, PanelNode, PlacedReading, Presence,
 };
 
 impl WeatherGroup {
@@ -78,19 +79,12 @@ impl WeatherGroup {
     }
 }
 
-impl HoverCarded for WeatherGroup {
-    type CardInput<'input> = &'input NodeName;
-
-    fn name(&self) -> NodeName {
+impl WeatherGroup {
+    pub fn name(&self) -> NodeName {
         NodeName::fixed(IndicatorGroupFamily::Weather.title())
     }
 
-    fn card<'node>(
-        &'node self,
-        config: &'node Config,
-        clock: Clock,
-        row: &'node NodeName,
-    ) -> NodeCard {
+    pub fn card(&self, config: &Config, clock: Clock, row: &NodeName) -> Option<HoverCard> {
         let headline_name = self.outside_temperature.name();
         let row = self.state.headline_row(row, &headline_name);
         let pollen_input = PlacedReading {
@@ -98,26 +92,32 @@ impl HoverCarded for WeatherGroup {
             place: NodePlace::PanelItem,
         };
         match row {
-            name if *name == self.weather_location.name() => self.weather_location.card(
+            name if *name == self.weather_location.name() => {
+                Some(self.weather_location.hover_card(
+                    config,
+                    clock,
+                    PlacedReading {
+                        reading: &self.location,
+                        place: NodePlace::PanelItem,
+                    },
+                ))
+            }
+            name if *name == self.outside_temperature.name() => Some(
+                self.outside_temperature
+                    .hover_card(config, clock, NodePlace::PanelItem),
+            ),
+            name if *name == self.rain_outlook.name() => Some(self.rain_outlook.hover_card(
                 config,
                 clock,
-                PlacedReading {
-                    reading: &self.location,
-                    place: NodePlace::PanelItem,
-                },
-            ),
-            name if *name == self.outside_temperature.name() => {
-                self.outside_temperature
-                    .card(config, clock, NodePlace::PanelItem)
-            }
-            name if *name == self.rain_outlook.name() => {
-                self.rain_outlook.card(config, clock, NodePlace::PanelItem)
-            }
-            name if *name == self.wind_force.name() => {
-                self.wind_force.card(config, clock, NodePlace::PanelItem)
-            }
+                NodePlace::PanelItem,
+            )),
+            name if *name == self.wind_force.name() => Some(self.wind_force.hover_card(
+                config,
+                clock,
+                NodePlace::PanelItem,
+            )),
             name if *name == self.pollen_source.name() => {
-                self.pollen_source.card(config, clock, pollen_input)
+                Some(self.pollen_source.hover_card(config, clock, pollen_input))
             }
             name => match self
                 .allergen_levels
@@ -125,8 +125,10 @@ impl HoverCarded for WeatherGroup {
                 .iter()
                 .find(|allergen_level| allergen_level.name() == *name)
             {
-                Some(allergen_level) => allergen_level.card(config, clock, pollen_input),
-                None => NodeCard::default(),
+                Some(allergen_level) => {
+                    Some(allergen_level.hover_card(config, clock, pollen_input))
+                }
+                None => None,
             },
         }
     }

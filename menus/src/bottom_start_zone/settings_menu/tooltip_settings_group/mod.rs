@@ -9,6 +9,7 @@ use sottomano_surfaces::{
         icon_glyph::IconGlyph,
         phosphor::{Phosphor, Weight},
     },
+    hover_cards::hover_card_body::hover_card_source_delivery::HoverCard,
     indicator_group_identity::{IndicatorGroupFamily, IndicatorGroupIdentity, NodeName},
     shell_theme::shell_layer_appearance::ShellLayer,
 };
@@ -20,8 +21,7 @@ use crate::{
         settings_group_header::{settings_group_header, settings_panel_strip},
     },
     group_indicators::node_tree::{
-        GroupState, HoverCarded, NodeAction, NodeCard, NodeOpening, NodePlace, NodeStateMessage,
-        PanelNode,
+        GroupState, NodeAction, NodeOpening, NodePlace, NodeStateMessage, PanelNode,
     },
 };
 
@@ -156,19 +156,12 @@ impl PanelNode for TooltipSettingsGroup {
     }
 }
 
-impl HoverCarded for TooltipSettingsGroup {
-    type CardInput<'input> = &'input NodeName;
-
-    fn name(&self) -> NodeName {
+impl TooltipSettingsGroup {
+    pub fn name(&self) -> NodeName {
         NodeName::fixed(IndicatorGroupFamily::TooltipSettings.title())
     }
 
-    fn card<'node>(
-        &'node self,
-        config: &'node Config,
-        _clock: Clock,
-        row: &'node NodeName,
-    ) -> NodeCard {
-        self.layer.card(row, config).unwrap_or_default()
+    pub fn card(&self, config: &Config, _clock: Clock, row: &NodeName) -> Option<HoverCard> {
+        self.layer.card(row, config)
     }
 }

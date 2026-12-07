@@ -1,7 +1,10 @@
-use sottomano_surfaces::background_runtime::background_work::snapshot_subscription;
+use sottomano_surfaces::{
+    background_runtime::background_work::snapshot_subscription,
+    hover_cards::hover_card_body::hover_card_source_delivery::HoverCard,
+};
 use sottomano_system_readings::system_protocol_clients::dbus_desktop_buses::SystemBus;
 
-use crate::group_indicators::node_tree::{BusLink, HoverCarded, PlacedReading};
+use crate::group_indicators::node_tree::{BusLink, CardedNode, PlacedReading};
 mod waydroid_rows;
 mod waydroid_session_row;
 
@@ -38,8 +41,8 @@ use self::{
 };
 use crate::group_indicators::{
     node_tree::{
-        GroupState, IndicatorState, Liveness, NodeAction, NodeCard, NodePlace, NodeStateMessage,
-        PanelItem, PanelNode, PinState,
+        GroupState, IndicatorState, Liveness, NodeAction, NodePlace, NodeStateMessage, PanelItem,
+        PanelNode, PinState,
     },
     subscribed_snapshot::SubscribedSnapshot,
     unit_switch::UnitSwitch,
@@ -338,29 +341,24 @@ impl PanelNode for WaydroidContainerGroup {
     }
 }
 
-impl HoverCarded for WaydroidContainerGroup {
-    type CardInput<'input> = &'input NodeName;
-
-    fn name(&self) -> NodeName {
+impl WaydroidContainerGroup {
+    pub fn name(&self) -> NodeName {
         NodeName::fixed(IndicatorGroupFamily::WaydroidContainer.title())
     }
 
-    fn card<'node>(
-        &'node self,
-        config: &'node Config,
-        clock: Clock,
-        row: &'node NodeName,
-    ) -> NodeCard {
+    pub fn card(&self, config: &Config, clock: Clock, row: &NodeName) -> Option<HoverCard> {
         match row {
-            name if *name == self.container.name() => {
-                self.container
-                    .card(config, clock, self.row_input(NodePlace::PanelItem))
-            }
-            name if *name == self.session.name() => {
-                self.session
-                    .card(config, clock, self.row_input(NodePlace::PanelItem))
-            }
-            _ => NodeCard::default(),
+            name if *name == self.container.name() => Some(self.container.hover_card(
+                config,
+                clock,
+                self.row_input(NodePlace::PanelItem),
+            )),
+            name if *name == self.session.name() => Some(self.session.hover_card(
+                config,
+                clock,
+                self.row_input(NodePlace::PanelItem),
+            )),
+            _ => None,
         }
     }
 }

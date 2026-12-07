@@ -4,7 +4,7 @@ use sottomano_surfaces::{
     background_runtime::clock::Clock,
     glyph_icons::{icon_glyph::IconGlyph, weather_icons::WeatherIcon},
     hover_cards::{
-        hover_card_body::{Section, dictionary_table},
+        hover_card_body::{Section, dictionary_table, hover_card_source_delivery::HoverCard},
         value_cells::LabeledValue,
     },
     indicator_group_identity::NodeName,
@@ -20,8 +20,8 @@ use sottomano_toml_config::{Config, severity::Severity};
 use crate::group_indicators::{
     indicator_alert::NodeAlert,
     node_tree::{
-        HoverCarded, IndicatorState, NodeAction, NodeCard, NodePlace, NodeStateMessage, NodeValue,
-        PanelItem, PanelNode,
+        CardedNode, IndicatorState, NodeAction, NodePlace, NodeStateMessage, NodeValue, PanelItem,
+        PanelNode,
     },
     subscribed_snapshot::SubscribedSnapshot,
 };
@@ -141,20 +141,18 @@ impl PanelNode for WindForce {
     }
 }
 
-impl HoverCarded for WindForce {
-    type CardInput<'input> = NodePlace;
-
+impl CardedNode for WindForce {
     fn name(&self) -> NodeName {
         NodeName::fixed(Wind::NAME)
     }
 
-    fn card<'node>(
+    fn hover_card<'node>(
         &'node self,
         config: &'node Config,
         _clock: Clock,
-        input: Self::CardInput<'node>,
-    ) -> NodeCard {
+        input: Self::Input<'node>,
+    ) -> HoverCard {
         let sections = { self.wind.sections_described_by(wind_hover_card) };
-        NodeCard::described(sections, &self.gestures(config, input))
+        self.gestures(config, input).hover_card(sections)
     }
 }

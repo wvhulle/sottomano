@@ -8,7 +8,7 @@ use iced::{
 use sottomano_compositor_model::compositor_output_facts::OutputInfo;
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
-    hover_cards::IndicatorKey,
+    hover_cards::{IndicatorKey, hover_card_body::hover_card_source_delivery::HoverCard},
     indicator_group_identity::{IndicatorGroupFamily, NodeName},
 };
 use sottomano_system_readings::system_protocol_clients::dbus_desktop_buses::DesktopBuses;
@@ -22,7 +22,7 @@ use super::{
     wallpaper_group::WallpaperMessage,
 };
 use crate::group_indicators::node_tree::{
-    CascadeGroup, HoverCarded, NodeAction, NodeCard, NodePlace, NodeStateMessage, PanelNode,
+    CascadeGroup, NodeAction, NodePlace, NodeStateMessage, PanelNode,
 };
 
 #[derive(Clone, Copy)]
@@ -56,7 +56,7 @@ impl DisplayMenu {
         config: &Config,
         clock: Clock,
         outputs: &HashMap<String, OutputInfo>,
-    ) -> NodeCard {
+    ) -> Option<HoverCard> {
         let row = NodeName::Named(key.name.clone());
         match key.group.family {
             IndicatorGroupFamily::Monitor => self.monitor_group.card(&row, config, outputs),
@@ -65,7 +65,7 @@ impl DisplayMenu {
                 self.color_temperature_group.card(config, clock, &row)
             }
             IndicatorGroupFamily::Wallpaper => self.wallpaper_group.card(config, clock, &row),
-            _ => NodeCard::default(),
+            _ => None,
         }
     }
 }

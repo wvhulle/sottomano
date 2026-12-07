@@ -6,7 +6,7 @@ use iced::{
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
-    hover_cards::hover_card_body::Section,
+    hover_cards::hover_card_body::{Section, hover_card_source_delivery::HoverCard},
     indicator_group_identity::{IndicatorGroupIdentity, NodeName},
 };
 use sottomano_system_readings::{
@@ -20,8 +20,8 @@ use sottomano_toml_config::Config;
 use super::llama_server_instance::{LlamaInstanceMessage, LlamaServerInstance};
 use crate::group_indicators::{
     node_tree::{
-        BusLink, GroupSetting, IndicatorState, Liveness, NodeAction, NodeCard, NodePlace,
-        NodeStateMessage, PanelNode, RestoredStates,
+        BusLink, GroupSetting, IndicatorState, Liveness, NodeAction, NodePlace, NodeStateMessage,
+        PanelNode, RestoredStates,
     },
     subscribed_snapshot::SubscribedSnapshot,
 };
@@ -102,12 +102,12 @@ impl ScopedLlamaServers {
         config: &Config,
         model_sections: impl FnOnce() -> Vec<Section>,
         clock: Clock,
-    ) -> Option<NodeCard> {
+    ) -> Option<HoverCard> {
         let instance = self
             .servers
             .values()
             .find(|instance| instance.row_names().contains(row))?;
-        Some(instance.card(row, config, model_sections(), clock))
+        instance.card(row, config, model_sections(), clock)
     }
 }
 

@@ -7,7 +7,7 @@ use sottomano_surfaces::{
     background_runtime::clock::Clock,
     glyph_icons::phosphor::{Phosphor, Weight},
     hover_cards::{
-        hover_card_body::{Section, dictionary_table},
+        hover_card_body::{Section, dictionary_table, hover_card_source_delivery::HoverCard},
         value_cells::{LabeledValue, ValueCell},
     },
     indicator_group_identity::NodeName,
@@ -20,8 +20,8 @@ use sottomano_system_readings::{
     SnapshotFetch, SnapshotSource,
     ai_usage_spend::{
         claude_usage::{
-            ClaudeUsageWindows, ExtraAllowance, ExtraSpend, ExtraUsage, ExtraUsageOffer, SonnetWindow,
-            WindowUsage,
+            ClaudeUsageWindows, ExtraAllowance, ExtraSpend, ExtraUsage, ExtraUsageOffer,
+            SonnetWindow, WindowUsage,
         },
         subscription_plan::SubscriptionPlan,
         usage_quota::{Pace, Quota},
@@ -39,8 +39,8 @@ use crate::{
         gauge::Gauge,
         indicator_alert::NodeAlert,
         node_tree::{
-            BusLink, HoverCarded, IndicatorState, Liveness, NodeAction, NodeCard, NodePlace,
-            NodeStateMessage, NodeValue, PanelItem, PanelNode, Presence,
+            BusLink, CardedNode, IndicatorState, Liveness, NodeAction, NodePlace, NodeStateMessage,
+            NodeValue, PanelItem, PanelNode, Presence,
         },
         subscribed_snapshot::SubscribedSnapshot,
     },
@@ -265,23 +265,21 @@ impl PanelNode for UsageWindowsRow {
     }
 }
 
-impl HoverCarded for UsageWindowsRow {
-    type CardInput<'input> = NodePlace;
-
+impl CardedNode for UsageWindowsRow {
     fn name(&self) -> NodeName {
         NodeName::fixed(ClaudeUsageWindows::NAME)
     }
 
-    fn card<'node>(
+    fn hover_card<'node>(
         &'node self,
         config: &'node Config,
         clock: Clock,
-        input: Self::CardInput<'node>,
-    ) -> NodeCard {
+        input: Self::Input<'node>,
+    ) -> HoverCard {
         let sections = {
             self.windows
                 .sections_described_by(|windows| claude_usage_windows_hover_card(windows, clock))
         };
-        NodeCard::described(sections, &self.gestures(config, input))
+        self.gestures(config, input).hover_card(sections)
     }
 }

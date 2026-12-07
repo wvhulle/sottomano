@@ -2,13 +2,14 @@ use corredo::popovers::{MenuItem, MenuRowLayout};
 use iced::Element;
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
+    hover_cards::hover_card_body::hover_card_source_delivery::HoverCard,
     indicator_group_identity::{IndicatorGroupFamily, NodeName},
 };
 use sottomano_toml_config::Config;
 
 use super::{TailnetGroup, TailnetMessage};
 use crate::group_indicators::node_tree::{
-    HoverCarded, IndicatorState, NodeCard, NodePlace, PanelNode, Presence,
+    CardedNode, IndicatorState, NodePlace, PanelNode, Presence,
 };
 
 impl TailnetGroup {
@@ -101,29 +102,30 @@ impl TailnetGroup {
     }
 }
 
-impl HoverCarded for TailnetGroup {
-    type CardInput<'input> = &'input NodeName;
-
-    fn name(&self) -> NodeName {
+impl TailnetGroup {
+    pub fn name(&self) -> NodeName {
         NodeName::fixed(IndicatorGroupFamily::Tailnet.title())
     }
 
-    fn card<'node>(
-        &'node self,
-        config: &'node Config,
-        clock: Clock,
-        row: &'node NodeName,
-    ) -> NodeCard {
+    pub fn card(&self, config: &Config, clock: Clock, row: &NodeName) -> Option<HoverCard> {
         let readings = &self.readings;
         let input = self.row_input(NodePlace::PanelItem);
         match row {
-            name if *name == self.membership.name() => self.membership.card(config, clock, input),
-            name if *name == self.own_node.name() => self.own_node.card(config, clock, input),
-            name if *name == self.inbound_access.name() => {
-                self.inbound_access.card(config, clock, input)
+            name if *name == self.membership.name() => {
+                Some(self.membership.hover_card(config, clock, input))
             }
-            name if *name == self.policy_file.name() => self.policy_file.card(config, clock, input),
-            name if *name == self.exit_offer.name() => self.exit_offer.card(config, clock, input),
+            name if *name == self.own_node.name() => {
+                Some(self.own_node.hover_card(config, clock, input))
+            }
+            name if *name == self.inbound_access.name() => {
+                Some(self.inbound_access.hover_card(config, clock, input))
+            }
+            name if *name == self.policy_file.name() => {
+                Some(self.policy_file.hover_card(config, clock, input))
+            }
+            name if *name == self.exit_offer.name() => {
+                Some(self.exit_offer.hover_card(config, clock, input))
+            }
             name => self.exit_node_rows.card(config, name, readings, clock),
         }
     }

@@ -10,7 +10,7 @@ use sottomano_surfaces::{
         phosphor::{Phosphor, Weight},
     },
     hover_cards::{
-        hover_card_body::{Section, dictionary_table},
+        hover_card_body::{Section, dictionary_table, hover_card_source_delivery::HoverCard},
         value_cells::{LabeledValue, ValueCell},
     },
     indicator_group_identity::NodeName,
@@ -31,8 +31,8 @@ use sottomano_toml_config::Config;
 
 use crate::group_indicators::{
     node_tree::{
-        HoverCarded, IndicatorState, Liveness, NodeAction, NodeCard, NodePlace, NodeStateMessage,
-        PanelItem, PanelNode,
+        CardedNode, IndicatorState, Liveness, NodeAction, NodePlace, NodeStateMessage, PanelItem,
+        PanelNode,
     },
     subscribed_snapshot::SubscribedSnapshot,
 };
@@ -170,25 +170,23 @@ impl PanelNode for ProtonDbRow {
     }
 }
 
-impl HoverCarded for ProtonDbRow {
-    type CardInput<'input> = NodePlace;
-
+impl CardedNode for ProtonDbRow {
     fn name(&self) -> NodeName {
         NodeName::fixed(PROTONDB_NAME)
     }
 
-    fn card<'node>(
+    fn hover_card<'node>(
         &'node self,
         config: &'node Config,
         _clock: Clock,
-        input: Self::CardInput<'node>,
-    ) -> NodeCard {
+        input: Self::Input<'node>,
+    ) -> HoverCard {
         let sections = {
             let app_id = self.app_id;
             self.compatibility.sections_described_by(|compatibility| {
                 compatibility_sections(app_id, compatibility)
             })
         };
-        NodeCard::described(sections, &self.gestures(config, input))
+        self.gestures(config, input).hover_card(sections)
     }
 }

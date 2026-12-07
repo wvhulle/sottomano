@@ -1,8 +1,12 @@
-use sottomano_surfaces::{background_runtime::clock::Clock, indicator_group_identity::NodeName};
+use sottomano_surfaces::{
+    background_runtime::clock::Clock,
+    hover_cards::hover_card_body::hover_card_source_delivery::HoverCard,
+    indicator_group_identity::NodeName,
+};
 use sottomano_toml_config::Config;
 
 use super::{GameActivity, GameRowInput, SteamGame};
-use crate::group_indicators::node_tree::{HoverCarded, NodeCard, NodePlace};
+use crate::group_indicators::node_tree::{CardedNode, NodePlace};
 
 impl SteamGame {
     #[must_use]
@@ -12,24 +16,32 @@ impl SteamGame {
         activity: GameActivity<'_>,
         row: &NodeName,
         clock: Clock,
-    ) -> NodeCard {
+    ) -> Option<HoverCard> {
         let place = NodePlace::PanelItem;
         let row_input = GameRowInput { activity, place };
         match row {
             name if *name == self.running_game.name() => {
-                self.running_game.card(config, clock, row_input)
+                Some(self.running_game.hover_card(config, clock, row_input))
             }
-            name if *name == self.processes.name() => self.processes.card(config, clock, row_input),
+            name if *name == self.processes.name() => {
+                Some(self.processes.hover_card(config, clock, row_input))
+            }
             name if *name == self.install_size.name() => {
-                self.install_size.card(config, clock, row_input)
+                Some(self.install_size.hover_card(config, clock, row_input))
             }
-            name if *name == self.protondb.name() => self.protondb.card(config, clock, place),
-            name if *name == self.launch.name() => self.launch.card(config, clock, place),
+            name if *name == self.protondb.name() => {
+                Some(self.protondb.hover_card(config, clock, place))
+            }
+            name if *name == self.launch.name() => {
+                Some(self.launch.hover_card(config, clock, place))
+            }
             name if *name == self.controller_config.name() => {
-                self.controller_config.card(config, clock, place)
+                Some(self.controller_config.hover_card(config, clock, place))
             }
-            name if *name == self.store_page.name() => self.store_page.card(config, clock, place),
-            _ => NodeCard::default(),
+            name if *name == self.store_page.name() => {
+                Some(self.store_page.hover_card(config, clock, place))
+            }
+            _ => None,
         }
     }
 }

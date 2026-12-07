@@ -2,7 +2,10 @@ use corredo::popovers::{MenuRow, MenuRowContent};
 use iced::{Alignment, Element, Subscription, widget::row};
 use sottomano_surfaces::{
     background_runtime::{background_work::logged_failure_task, clock::Clock},
-    hover_cards::MouseGesture,
+    hover_cards::{
+        MouseGesture,
+        hover_card_body::{Section, hover_card_source_delivery::HoverCard},
+    },
     indicator_group_identity::NodeName,
     shell_theme::{engaged_looks::status_glyph, menu_row_metrics::menu_metrics},
 };
@@ -26,9 +29,8 @@ use super::{
 use crate::group_indicators::{
     indicator_drawing::badged,
     node_tree::{
-        BusLink, GestureResponse, HoverCarded, IndicatorState, Liveness, NodeAction, NodeCard,
-        NodeGesture, NodeGestures, NodePlace, NodeStateMessage, NodeValue, PanelItem, PanelNode,
-        PlacedReading,
+        BusLink, CardedNode, GestureResponse, IndicatorState, Liveness, NodeAction, NodeGesture,
+        NodeGestures, NodePlace, NodeStateMessage, NodeValue, PanelItem, PanelNode, PlacedReading,
     },
     subscribed_snapshot::SubscribedSnapshot,
     toggle_control::SwitchPosition,
@@ -185,21 +187,19 @@ impl PanelNode for WireguardTunnel {
     }
 }
 
-impl HoverCarded for WireguardTunnel {
-    type CardInput<'input> = PlacedReading<'input, VpnReadings>;
-
+impl CardedNode for WireguardTunnel {
     fn name(&self) -> NodeName {
         Self::row_name(&self.tunnel)
     }
 
-    fn card<'node>(
+    fn hover_card<'node>(
         &'node self,
         config: &'node Config,
         _clock: Clock,
-        input: Self::CardInput<'node>,
-    ) -> NodeCard {
+        input: Self::Input<'node>,
+    ) -> HoverCard {
         let readings = input.reading;
-        let sections = {
+        let sections: Vec<Section> = {
             readings
                 .wireguard
                 .hover_card_with(tunnel_hover_card(&self.tunnel))
@@ -210,6 +210,6 @@ impl HoverCarded for WireguardTunnel {
                 )
                 .collect()
         };
-        NodeCard::described(sections, &self.gestures(config, input))
+        self.gestures(config, input).hover_card(sections)
     }
 }

@@ -10,7 +10,7 @@ use sottomano_surfaces::{
         phosphor::{Phosphor, Weight},
     },
     hover_cards::{
-        hover_card_body::{Section, dictionary_table},
+        hover_card_body::{Section, dictionary_table, hover_card_source_delivery::HoverCard},
         value_cells::LabeledValue,
     },
     indicator_group_identity::NodeName,
@@ -24,8 +24,8 @@ use super::firmware_upgrades;
 use crate::group_indicators::{
     indicator_drawing::{ReadoutBadge, badged},
     node_tree::{
-        HoverCarded, IndicatorState, NodeAction, NodeCard, NodePlace, NodeStateMessage, PanelItem,
-        PanelNode, PlacedReading,
+        CardedNode, IndicatorState, NodeAction, NodePlace, NodeStateMessage, PanelItem, PanelNode,
+        PlacedReading,
     },
     subscribed_snapshot::SubscribedSnapshot,
 };
@@ -89,19 +89,17 @@ impl PanelNode for AvailableUpgrades {
     }
 }
 
-impl HoverCarded for AvailableUpgrades {
-    type CardInput<'input> = PlacedReading<'input, SubscribedSnapshot<Vec<FirmwareUpgrade>>>;
-
+impl CardedNode for AvailableUpgrades {
     fn name(&self) -> NodeName {
         NodeName::fixed(AVAILABLE_UPGRADES_NAME)
     }
 
-    fn card<'node>(
+    fn hover_card<'node>(
         &'node self,
         config: &'node Config,
         _clock: Clock,
-        input: Self::CardInput<'node>,
-    ) -> NodeCard {
+        input: Self::Input<'node>,
+    ) -> HoverCard {
         let firmware = input.reading;
         let sections = {
             match firmware.get().filter(|upgrades| !upgrades.is_empty()) {
@@ -115,6 +113,6 @@ impl HoverCarded for AvailableUpgrades {
                 None => firmware.hover_card_with(Vec::new()),
             }
         };
-        NodeCard::described(sections, &self.gestures(config, input))
+        self.gestures(config, input).hover_card(sections)
     }
 }

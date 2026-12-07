@@ -1,6 +1,7 @@
 use iced::Task;
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
+    hover_cards::hover_card_body::hover_card_source_delivery::HoverCard,
     indicator_group_identity::{IndicatorGroupFamily, NodeName},
 };
 use sottomano_toml_config::Config;
@@ -16,7 +17,7 @@ use super::{
     sqlite_quiet_hours::QuietHoursSchedule,
 };
 use crate::group_indicators::{
-    node_tree::{HoverCarded, NodeCard, NodePlace, PanelNode},
+    node_tree::{NodePlace, PanelNode},
     slider_control::{Action, ControlMessage, SliderControl},
 };
 
@@ -115,34 +116,29 @@ impl QuietScheduleGroup {
     }
 }
 
-impl HoverCarded for QuietScheduleGroup {
-    type CardInput<'input> = &'input NodeName;
-
-    fn name(&self) -> NodeName {
+impl QuietScheduleGroup {
+    pub fn name(&self) -> NodeName {
         NodeName::fixed(IndicatorGroupFamily::QuietSchedule.title())
     }
 
-    fn card<'node>(
-        &'node self,
-        config: &'node Config,
-        _clock: Clock,
-        row: &'node NodeName,
-    ) -> NodeCard {
+    pub fn card(&self, config: &Config, _clock: Clock, row: &NodeName) -> Option<HoverCard> {
         match row {
-            name if *name == self.follow_schedule.name() => NodeCard::described(
-                Vec::new(),
-                &self.follow_schedule.gestures(config, NodePlace::PanelItem),
+            name if *name == self.follow_schedule.name() => Some(
+                self.follow_schedule
+                    .gestures(config, NodePlace::PanelItem)
+                    .hover_card(Vec::new()),
             ),
             name => match [QuietSlider::Start, QuietSlider::End, QuietSlider::ScreenOff]
                 .into_iter()
                 .map(|slider| self.slider_row(slider))
                 .find(|slider_row| slider_row.name() == *name)
             {
-                Some(slider_row) => NodeCard::described(
-                    slider_row.slider.readout_hover_card(),
-                    &slider_row.gestures(config, NodePlace::PanelItem),
+                Some(slider_row) => Some(
+                    slider_row
+                        .gestures(config, NodePlace::PanelItem)
+                        .hover_card(slider_row.slider.readout_hover_card()),
                 ),
-                None => NodeCard::default(),
+                None => None,
             },
         }
     }

@@ -6,7 +6,7 @@ use sottomano_surfaces::{
     background_runtime::clock::Clock,
     hover_cards::{
         IndicatorKey,
-        hover_card_body::{Section, dictionary_table},
+        hover_card_body::{Section, dictionary_table, hover_card_source_delivery::HoverCard},
         value_cells::{LabeledValue, ValueCell},
     },
     indicator_group_identity::{IndicatorGroupIdentity, NodeName},
@@ -31,8 +31,8 @@ use crate::{
     bottom_end_zone::services_menu::row_shown,
     group_indicators::{
         node_tree::{
-            BusLink, GroupSetting, HoverCarded, IndicatorState, Liveness, NodeAction, NodeCard,
-            NodePlace, NodeStateMessage, PanelNode, PlacedReading, Presence, RestoredStates,
+            BusLink, CardedNode, GroupSetting, IndicatorState, Liveness, NodeAction, NodePlace,
+            NodeStateMessage, PanelNode, PlacedReading, Presence, RestoredStates,
         },
         subscribed_snapshot::SubscribedSnapshot,
         unit_switch::{ServiceReadiness, UnitSwitch, UnitSwitchFace},
@@ -300,7 +300,7 @@ impl LlamaServerInstance {
         config: &Config,
         model_sections: Vec<Section>,
         clock: Clock,
-    ) -> NodeCard {
+    ) -> Option<HoverCard> {
         let place = NodePlace::PanelItem;
         let server_input = |server| PlacedReading {
             reading: server,
@@ -308,35 +308,33 @@ impl LlamaServerInstance {
         };
         let card = match row {
             name if *name == self.served_model.name() => self.server.get().map(|server| {
-                NodeCard::described(
-                    self.model_hover_card(model_sections),
-                    &self.served_model.gestures(config, server_input(server)),
-                )
+                self.served_model
+                    .gestures(config, server_input(server))
+                    .hover_card(self.model_hover_card(model_sections))
             }),
             name if *name == self.generation_rate.name() => self.server.get().map(|server| {
                 self.generation_rate
-                    .card(config, clock, server_input(server))
+                    .hover_card(config, clock, server_input(server))
             }),
             name if *name == self.slot_occupancy.name() => self.server.get().map(|server| {
                 self.slot_occupancy
-                    .card(config, clock, server_input(server))
+                    .hover_card(config, clock, server_input(server))
             }),
-            name if *name == self.context_fill.name() => self
-                .server
-                .get()
-                .map(|server| self.context_fill.card(config, clock, server_input(server))),
+            name if *name == self.context_fill.name() => self.server.get().map(|server| {
+                self.context_fill
+                    .hover_card(config, clock, server_input(server))
+            }),
             name if *name == self.server_switch.name() => {
                 let readiness = self.readiness();
-                Some(NodeCard::described(
-                    self.server_switch.switch.hover_card(readiness),
-                    &self
-                        .server_switch
-                        .gestures(config, ServerSwitchInput { readiness, place }),
-                ))
+                Some(
+                    self.server_switch
+                        .gestures(config, ServerSwitchInput { readiness, place })
+                        .hover_card(self.server_switch.switch.hover_card(readiness)),
+                )
             }
             _ => None,
         };
-        card.unwrap_or_default()
+        card
     }
 
     pub fn forward_to_rows(

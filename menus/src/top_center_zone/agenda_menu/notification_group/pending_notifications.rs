@@ -4,7 +4,7 @@ use sottomano_surfaces::{
     background_runtime::clock::Clock,
     glyph_icons::phosphor::{Phosphor, Weight},
     hover_cards::{
-        hover_card_body::{Section, dictionary_table},
+        hover_card_body::{Section, dictionary_table, hover_card_source_delivery::HoverCard},
         value_cells::LabeledValue,
     },
     indicator_group_identity::NodeName,
@@ -23,8 +23,8 @@ use crate::{
     group_indicators::{
         indicator_drawing::{ReadoutBadge, badged},
         node_tree::{
-            HoverCarded, IndicatorState, NodeAction, NodeCard, NodePlace, NodeStateMessage,
-            PanelItem, PanelNode,
+            CardedNode, IndicatorState, NodeAction, NodePlace, NodeStateMessage, PanelItem,
+            PanelNode,
         },
     },
     top_center_zone::agenda_menu::quiet_schedule_group::quiet_window::QuietPhase,
@@ -117,19 +117,17 @@ impl PanelNode for PendingNotifications {
     }
 }
 
-impl HoverCarded for PendingNotifications {
-    type CardInput<'input> = NotificationInput<'input>;
-
+impl CardedNode for PendingNotifications {
     fn name(&self) -> NodeName {
         NodeName::fixed(PENDING_NOTIFICATIONS_NAME)
     }
 
-    fn card<'node>(
+    fn hover_card<'node>(
         &'node self,
         config: &'node Config,
         _clock: Clock,
-        input: Self::CardInput<'node>,
-    ) -> NodeCard {
+        input: Self::Input<'node>,
+    ) -> HoverCard {
         let status = input.status;
         let sections = {
             match status.held {
@@ -143,6 +141,6 @@ impl HoverCarded for PendingNotifications {
                 )],
             }
         };
-        NodeCard::described(sections, &self.gestures(config, input))
+        self.gestures(config, input).hover_card(sections)
     }
 }

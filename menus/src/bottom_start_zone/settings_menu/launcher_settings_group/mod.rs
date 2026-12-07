@@ -9,6 +9,7 @@ use sottomano_surfaces::{
         icon_glyph::IconGlyph,
         phosphor::{Phosphor, Weight},
     },
+    hover_cards::hover_card_body::hover_card_source_delivery::HoverCard,
     indicator_group_identity::{IndicatorGroupFamily, IndicatorGroupIdentity, NodeName},
 };
 use sottomano_toml_config::Config;
@@ -20,8 +21,8 @@ use crate::{
     },
     group_indicators::{
         node_tree::{
-            GroupState, IndicatorState, NodeAction, NodeCard, NodePlace, NodeStateMessage,
-            PanelNode, PlacedReading,
+            GroupState, IndicatorState, NodeAction, NodePlace, NodeStateMessage, PanelNode,
+            PlacedReading,
         },
         toggle_control::SwitchPresses,
     },
@@ -134,29 +135,31 @@ impl LauncherSettingsGroup {
         row: &NodeName,
         config: &Config,
         app_launcher_menu: &AppLauncherMenu,
-    ) -> NodeCard {
+    ) -> Option<HoverCard> {
         match row {
-            name if *name == self.hide_open_apps.name() => NodeCard::described(
-                Vec::new(),
-                &self.hide_open_apps.gestures(
-                    config,
-                    SwitchRowInput {
-                        setting: app_launcher_menu.open_app_listing,
-                        place: NodePlace::PanelItem,
-                    },
-                ),
+            name if *name == self.hide_open_apps.name() => Some(
+                self.hide_open_apps
+                    .gestures(
+                        config,
+                        SwitchRowInput {
+                            setting: app_launcher_menu.open_app_listing,
+                            place: NodePlace::PanelItem,
+                        },
+                    )
+                    .hover_card(Vec::new()),
             ),
-            name if *name == self.sort_by_usage.name() => NodeCard::described(
-                Vec::new(),
-                &self.sort_by_usage.gestures(
-                    config,
-                    SwitchRowInput {
-                        setting: app_launcher_menu.category_app_order,
-                        place: NodePlace::PanelItem,
-                    },
-                ),
+            name if *name == self.sort_by_usage.name() => Some(
+                self.sort_by_usage
+                    .gestures(
+                        config,
+                        SwitchRowInput {
+                            setting: app_launcher_menu.category_app_order,
+                            place: NodePlace::PanelItem,
+                        },
+                    )
+                    .hover_card(Vec::new()),
             ),
-            _ => NodeCard::default(),
+            _ => None,
         }
     }
 

@@ -14,6 +14,7 @@ use sottomano_surfaces::{
         icon_glyph::IconGlyph,
         phosphor::{Phosphor, Weight},
     },
+    hover_cards::hover_card_body::hover_card_source_delivery::HoverCard,
     indicator_group_identity::{IndicatorGroupFamily, IndicatorGroupIdentity, NodeName},
     notification_toasts::membership_changes::MemberBaseline,
     shell_theme::menu_row_metrics::menu_metrics,
@@ -35,8 +36,8 @@ use self::{
 };
 use crate::group_indicators::{
     node_tree::{
-        CascadeGroup, GroupState, Liveness, NodeAction, NodeCard, NodePlace, NodeStateMessage,
-        NodeValue, PanelNode, RestoredStates,
+        CascadeGroup, GroupState, Liveness, NodeAction, NodePlace, NodeStateMessage, NodeValue,
+        PanelNode, RestoredStates,
     },
     subscribed_snapshot::SubscribedSnapshot,
 };
@@ -212,14 +213,14 @@ impl PhysicalDriveGroup {
         row: &NodeName,
         config: &Config,
         clock: Clock,
-    ) -> NodeCard {
+    ) -> Option<HoverCard> {
         match self
             .cards
             .values()
             .find(|card| card.state.identity == *identity)
         {
             Some(card) => card.card(row, config, clock),
-            None => NodeCard::default(),
+            None => None,
         }
     }
 }

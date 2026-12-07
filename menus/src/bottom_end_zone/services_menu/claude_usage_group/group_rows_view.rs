@@ -2,6 +2,7 @@ use corredo::popovers::{MenuItem, MenuRowLayout};
 use iced::Element;
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
+    hover_cards::hover_card_body::hover_card_source_delivery::HoverCard,
     indicator_group_identity::{IndicatorGroupFamily, NodeName},
 };
 use sottomano_toml_config::Config;
@@ -9,9 +10,7 @@ use sottomano_toml_config::Config;
 use super::{ClaudeUsageGroup, ClaudeUsageMessage};
 use crate::{
     bottom_end_zone::services_menu::{most_used_model::RankingRowInput, row_shown},
-    group_indicators::node_tree::{
-        HoverCarded, IndicatorState, NodeCard, NodePlace, PanelNode, Presence,
-    },
+    group_indicators::node_tree::{CardedNode, IndicatorState, NodePlace, PanelNode, Presence},
 };
 
 impl ClaudeUsageGroup {
@@ -132,67 +131,59 @@ impl ClaudeUsageGroup {
     }
 }
 
-impl HoverCarded for ClaudeUsageGroup {
-    type CardInput<'input> = &'input NodeName;
-
-    fn name(&self) -> NodeName {
+impl ClaudeUsageGroup {
+    pub fn name(&self) -> NodeName {
         NodeName::fixed(IndicatorGroupFamily::ClaudeUsage.title())
     }
 
-    fn card<'node>(
-        &'node self,
-        config: &'node Config,
-        clock: Clock,
-        row: &'node NodeName,
-    ) -> NodeCard {
+    pub fn card(&self, config: &Config, clock: Clock, row: &NodeName) -> Option<HoverCard> {
         let headline_name = self.usage_windows.name();
         let row = self.state.headline_row(row, &headline_name);
         match row {
-            name if *name == self.usage_windows.name() => {
-                self.usage_windows.card(config, clock, NodePlace::PanelItem)
-            }
-            name if *name == self.enterprise_spend.name() => {
+            name if *name == self.usage_windows.name() => Some(self.usage_windows.hover_card(
+                config,
+                clock,
+                NodePlace::PanelItem,
+            )),
+            name if *name == self.enterprise_spend.name() => Some(
                 self.enterprise_spend
-                    .card(config, clock, NodePlace::PanelItem)
-            }
-            name if *name == self.ccusage_periods.name() => {
-                self.ccusage_periods
-                    .card(config, clock, NodePlace::PanelItem)
-            }
-            name if *name == self.ccusage_block.name() => {
-                self.ccusage_block.card(config, clock, NodePlace::PanelItem)
-            }
-            name if *name == self.most_used_model.name() => self
-                .model_ranking()
-                .map(|ranking| {
-                    NodeCard::described(
-                        self.most_used_model.sections(ranking, &self.models),
-                        &self.most_used_model.gestures(
+                    .hover_card(config, clock, NodePlace::PanelItem),
+            ),
+            name if *name == self.ccusage_periods.name() => Some(self.ccusage_periods.hover_card(
+                config,
+                clock,
+                NodePlace::PanelItem,
+            )),
+            name if *name == self.ccusage_block.name() => Some(self.ccusage_block.hover_card(
+                config,
+                clock,
+                NodePlace::PanelItem,
+            )),
+            name if *name == self.most_used_model.name() => self.model_ranking().map(|ranking| {
+                self.most_used_model
+                    .gestures(
+                        config,
+                        RankingRowInput {
+                            ranking,
+                            place: NodePlace::PanelItem,
+                        },
+                    )
+                    .hover_card(self.most_used_model.sections(ranking, &self.models))
+            }),
+            name if *name == self.most_used_spend.name() => {
+                self.billed_model_ranking().map(|ranking| {
+                    self.most_used_spend
+                        .gestures(
                             config,
                             RankingRowInput {
                                 ranking,
                                 place: NodePlace::PanelItem,
                             },
-                        ),
-                    )
+                        )
+                        .hover_card(self.most_used_spend.sections(ranking, &self.models))
                 })
-                .unwrap_or_default(),
-            name if *name == self.most_used_spend.name() => self
-                .billed_model_ranking()
-                .map(|ranking| {
-                    NodeCard::described(
-                        self.most_used_spend.sections(ranking, &self.models),
-                        &self.most_used_spend.gestures(
-                            config,
-                            RankingRowInput {
-                                ranking,
-                                place: NodePlace::PanelItem,
-                            },
-                        ),
-                    )
-                })
-                .unwrap_or_default(),
-            _ => NodeCard::default(),
+            }
+            _ => None,
         }
     }
 }

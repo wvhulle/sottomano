@@ -1,6 +1,6 @@
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
-    hover_cards::IndicatorKey,
+    hover_cards::{IndicatorKey, hover_card_body::hover_card_source_delivery::HoverCard},
     indicator_group_identity::{IndicatorGroupFamily, NodeName},
 };
 use sottomano_toml_config::{Config, secrets::StoredSecret};
@@ -11,10 +11,7 @@ use self::{
     tailnet_group::TailnetGroup, vpn_tunnels_group::VpnTunnelsGroup,
     wifi_adapters_group::WifiAdapters,
 };
-use crate::{
-    group_indicators::node_tree::{HoverCarded, NodeCard},
-    top_end_zone::gaming_menu::gamepad_group::GamepadGroup,
-};
+use crate::top_end_zone::gaming_menu::gamepad_group::GamepadGroup;
 
 pub mod bluetooth_adapters_group;
 mod discovery_freshness;
@@ -63,7 +60,7 @@ impl NetworkMenu {
         config: &Config,
         clock: Clock,
         gamepad: &GamepadGroup,
-    ) -> NodeCard {
+    ) -> Option<HoverCard> {
         let identity = &key.group;
         let row = NodeName::Named(key.name.clone());
         match identity.family {
@@ -82,7 +79,7 @@ impl NetworkMenu {
             IndicatorGroupFamily::Reachability => self.reachability.card(config, clock, &row),
             IndicatorGroupFamily::Tailnet => self.tailnet.card(config, clock, &row),
             IndicatorGroupFamily::VpnTunnels => self.vpn_tunnels.card(config, clock, &row),
-            _ => NodeCard::default(),
+            _ => None,
         }
     }
 }

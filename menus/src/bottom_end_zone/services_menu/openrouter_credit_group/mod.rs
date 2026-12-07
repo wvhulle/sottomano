@@ -1,7 +1,7 @@
 use corredo::engagement::Engagement;
 use sottomano_system_readings::system_protocol_clients::dbus_desktop_buses::SystemBus;
 
-use crate::group_indicators::node_tree::{BusLink, HoverCarded, PlacedReading};
+use crate::group_indicators::node_tree::{BusLink, CardedNode, PlacedReading};
 mod best_models;
 mod credit_spend;
 mod group_rows_view;

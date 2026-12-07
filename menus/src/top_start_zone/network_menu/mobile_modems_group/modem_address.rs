@@ -7,7 +7,7 @@ use sottomano_surfaces::{
     background_runtime::clock::Clock,
     glyph_icons::icon_glyph::IconGlyph,
     hover_cards::{
-        hover_card_body::{Section, dictionary_table},
+        hover_card_body::{Section, dictionary_table, hover_card_source_delivery::HoverCard},
         value_cells::LabeledValue,
     },
     indicator_group_identity::NodeName,
@@ -21,8 +21,8 @@ use sottomano_toml_config::Config;
 use super::mobile_modem::MobileModemReadings;
 use crate::{
     group_indicators::node_tree::{
-        HoverCarded, IndicatorState, NodeAction, NodeCard, NodePlace, NodeStateMessage, PanelItem,
-        PanelNode, PlacedReading, Presence,
+        CardedNode, IndicatorState, NodeAction, NodePlace, NodeStateMessage, PanelItem, PanelNode,
+        PlacedReading, Presence,
     },
     top_start_zone::network_menu::interface_address_sections::{
         AddressFamily, InterfaceAddressIndicator,
@@ -97,19 +97,17 @@ impl PanelNode for ModemAddress {
     }
 }
 
-impl HoverCarded for ModemAddress {
-    type CardInput<'input> = PlacedReading<'input, MobileModemReadings>;
-
+impl CardedNode for ModemAddress {
     fn name(&self) -> NodeName {
         NodeName::fixed(self.family.title())
     }
 
-    fn card<'node>(
+    fn hover_card<'node>(
         &'node self,
         config: &'node Config,
         _clock: Clock,
-        input: Self::CardInput<'node>,
-    ) -> NodeCard {
+        input: Self::Input<'node>,
+    ) -> HoverCard {
         let readings = input.reading;
         let sections = 'sections: {
             let BearerAddress::Assigned(address) = self.family_address(readings) else {
@@ -120,6 +118,6 @@ impl HoverCarded for ModemAddress {
                 dictionary_table([LabeledValue::new("Address", address.as_str())]),
             )]
         };
-        NodeCard::described(sections, &self.gestures(config, input))
+        self.gestures(config, input).hover_card(sections)
     }
 }

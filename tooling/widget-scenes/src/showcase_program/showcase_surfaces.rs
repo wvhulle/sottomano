@@ -175,13 +175,9 @@ impl ShowcaseState {
         let ShowcasedGroup::Menus(menus) = &self.group else {
             return SideCard::Absent;
         };
-        let card = menus.card(&key, &self.config, &self.group_menus, self.clock);
-        let hover_card = HoverCard::new(
-            card.sections,
-            card.press_actions,
-            Vec::new(),
-            CardHeader::Unheaded,
-        );
+        let Some(hover_card) = menus.card(&key, &self.config, &self.group_menus, self.clock) else {
+            return SideCard::Absent;
+        };
         SideCard::Shown(
             self.inspection_card(&hover_card)
                 .view(&self.config)

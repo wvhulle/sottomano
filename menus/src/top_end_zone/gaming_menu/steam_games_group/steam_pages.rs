@@ -11,7 +11,7 @@ use sottomano_surfaces::{
         phosphor::{Phosphor, Weight},
     },
     hover_cards::{
-        hover_card_body::{Section, dictionary_table},
+        hover_card_body::{Section, dictionary_table, hover_card_source_delivery::HoverCard},
         value_cells::{LabeledValue, ValueCell},
     },
     indicator_group_identity::NodeName,
@@ -22,8 +22,8 @@ use sottomano_system_readings::steam_client_files::steam_log_lines::SteamAppId;
 use sottomano_toml_config::Config;
 
 use crate::group_indicators::node_tree::{
-    GestureResponse, HoverCarded, IndicatorState, NodeAction, NodeCard, NodeGesture, NodeGestures,
-    NodePlace, NodeStateMessage, PanelItem, PanelNode,
+    CardedNode, GestureResponse, IndicatorState, NodeAction, NodeGesture, NodeGestures, NodePlace,
+    NodeStateMessage, PanelItem, PanelNode,
 };
 
 const PCGAMINGWIKI_APPID_REDIRECT: &str = "https://www.pcgamingwiki.com/api/appid.php";
@@ -139,19 +139,17 @@ impl PanelNode for SteamPageLinkRow {
     }
 }
 
-impl HoverCarded for SteamPageLinkRow {
-    type CardInput<'input> = NodePlace;
-
+impl CardedNode for SteamPageLinkRow {
     fn name(&self) -> NodeName {
         NodeName::fixed(self.link.name)
     }
 
-    fn card<'node>(
+    fn hover_card<'node>(
         &'node self,
         config: &'node Config,
         _clock: Clock,
-        input: Self::CardInput<'node>,
-    ) -> NodeCard {
+        input: Self::Input<'node>,
+    ) -> HoverCard {
         let sections = {
             match self.link.page {
                 SteamClientPage::GameDetails(app_id) => vec![Section::new(
@@ -167,6 +165,6 @@ impl HoverCarded for SteamPageLinkRow {
                 _ => Vec::new(),
             }
         };
-        NodeCard::described(sections, &self.gestures(config, input))
+        self.gestures(config, input).hover_card(sections)
     }
 }

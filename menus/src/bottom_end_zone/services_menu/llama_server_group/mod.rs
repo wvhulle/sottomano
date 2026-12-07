@@ -1,7 +1,9 @@
 use corredo::engagement::Engagement;
-use sottomano_surfaces::background_runtime::background_work::snapshot_subscription;
+use sottomano_surfaces::{
+    background_runtime::background_work::snapshot_subscription,
+    hover_cards::hover_card_body::hover_card_source_delivery::HoverCard,
+};
 
-use crate::group_indicators::node_tree::HoverCarded;
 mod context_fill;
 mod generation_rate;
 mod gguf_model_card_sections;
@@ -52,8 +54,8 @@ use self::{
 };
 use crate::group_indicators::{
     node_tree::{
-        GroupState, IndicatorState, Liveness, NodeAction, NodeCard, NodePlace, NodeStateMessage,
-        PanelItem, PanelNode, PinState,
+        GroupState, IndicatorState, Liveness, NodeAction, NodePlace, NodeStateMessage, PanelItem,
+        PanelNode, PinState,
     },
     subscribed_snapshot::SubscribedSnapshot,
     toggle_control::SwitchPresses,
@@ -336,25 +338,17 @@ impl PanelNode for LlamaServerGroup {
     }
 }
 
-impl HoverCarded for LlamaServerGroup {
-    type CardInput<'input> = &'input NodeName;
-
-    fn name(&self) -> NodeName {
+impl LlamaServerGroup {
+    pub fn name(&self) -> NodeName {
         NodeName::fixed(IndicatorGroupFamily::LlamaServer.title())
     }
 
-    fn card<'node>(
-        &'node self,
-        config: &'node Config,
-        clock: Clock,
-        row: &'node NodeName,
-    ) -> NodeCard {
+    pub fn card(&self, config: &Config, clock: Clock, row: &NodeName) -> Option<HoverCard> {
         self.user
             .card(row, config, || self.model_sections(), clock)
             .or_else(|| {
                 self.system
                     .card(row, config, || self.model_sections(), clock)
             })
-            .unwrap_or_default()
     }
 }

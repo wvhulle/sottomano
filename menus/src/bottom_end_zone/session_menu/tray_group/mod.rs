@@ -14,6 +14,7 @@ use sottomano_surfaces::{
         icon_glyph::IconGlyph,
         phosphor::{Phosphor, Weight},
     },
+    hover_cards::hover_card_body::hover_card_source_delivery::HoverCard,
     icon_catalog::{
         drawable_icon_catalog::{DrawableIconSources, IconCatalog},
         pixmap_handles::PixmapHandles,
@@ -35,8 +36,8 @@ use crate::{
         app_window_focus::AppWindowFocus,
         indicator_controls::IndicatorPinning,
         node_tree::{
-            GroupState, IndicatorState, NodeAction, NodeCard, NodePlace, NodeStateMessage,
-            PanelItem, PanelNode, PinState, RestoredStates,
+            GroupState, IndicatorState, NodeAction, NodePlace, NodeStateMessage, PanelItem,
+            PanelNode, PinState, RestoredStates,
         },
         subscribed_snapshot::SubscribedSnapshot,
     },
@@ -175,7 +176,7 @@ impl TrayGroup {
     }
 
     #[must_use]
-    pub fn card(&self, config: &Config, input: TrayInput<'_>, row: &NodeName) -> NodeCard {
+    pub fn card(&self, config: &Config, input: TrayInput<'_>, row: &NodeName) -> Option<HoverCard> {
         let Some(item) = self
             .items
             .get()
@@ -183,25 +184,26 @@ impl TrayGroup {
             .flatten()
             .find(|item| TrayItemRow::name(item) == *row)
         else {
-            return NodeCard::default();
+            return None;
         };
         let Some(item_row) = self.rows.get(&item.address) else {
-            return NodeCard::default();
+            return None;
         };
-        NodeCard::described(
-            self.items.hover_card_with(tray_item_sections(item)),
-            &item_row.gestures(
-                config,
-                TrayRowInput {
-                    item,
-                    icon_sources: DrawableIconSources {
-                        icon_catalog: input.icon_catalog,
-                        pixmap_handles: &self.pixmap_handles,
+        Some(
+            item_row
+                .gestures(
+                    config,
+                    TrayRowInput {
+                        item,
+                        icon_sources: DrawableIconSources {
+                            icon_catalog: input.icon_catalog,
+                            pixmap_handles: &self.pixmap_handles,
+                        },
+                        window_placement: input.window_placement,
+                        place: NodePlace::PanelItem,
                     },
-                    window_placement: input.window_placement,
-                    place: NodePlace::PanelItem,
-                },
-            ),
+                )
+                .hover_card(self.items.hover_card_with(tray_item_sections(item))),
         )
     }
 

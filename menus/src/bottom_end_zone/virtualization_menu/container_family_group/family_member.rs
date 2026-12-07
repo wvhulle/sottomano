@@ -4,6 +4,7 @@ use corredo::popovers::{MenuRow, MenuRowContent};
 use iced::Element;
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
+    hover_cards::hover_card_body::hover_card_source_delivery::HoverCard,
     indicator_group_identity::NodeName,
     shell_theme::{
         engaged_looks::{glyph_looks, status_glyph},
@@ -20,8 +21,8 @@ use crate::{
         RowPower, power_change_task, power_switched,
     },
     group_indicators::node_tree::{
-        HoverCarded, IndicatorState, NodeAction, NodeCard, NodeGestures, NodePlace,
-        NodeStateMessage, PanelItem, PanelNode,
+        CardedNode, IndicatorState, NodeAction, NodeGestures, NodePlace, NodeStateMessage,
+        PanelItem, PanelNode,
     },
 };
 
@@ -141,20 +142,18 @@ impl<Family: ContainerFamily> PanelNode for FamilyMemberRow<Family> {
     }
 }
 
-impl<Family: ContainerFamily> HoverCarded for FamilyMemberRow<Family> {
-    type CardInput<'input> = NodePlace;
-
+impl<Family: ContainerFamily> CardedNode for FamilyMemberRow<Family> {
     fn name(&self) -> NodeName {
         NodeName::Named(Cow::Owned(Family::member_name(&self.member)))
     }
 
-    fn card<'node>(
+    fn hover_card<'node>(
         &'node self,
         config: &'node Config,
         clock: Clock,
-        input: Self::CardInput<'node>,
-    ) -> NodeCard {
+        input: Self::Input<'node>,
+    ) -> HoverCard {
         let sections = { Family::member_sections(&self.member, clock) };
-        NodeCard::described(sections, &self.gestures(config, input))
+        self.gestures(config, input).hover_card(sections)
     }
 }

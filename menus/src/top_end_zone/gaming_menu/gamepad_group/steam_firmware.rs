@@ -7,7 +7,9 @@ use sottomano_surfaces::{
         phosphor::{Phosphor, Weight},
     },
     hover_cards::{
-        hover_card_body::{Section, SectionWidget, dictionary_table},
+        hover_card_body::{
+            Section, SectionWidget, dictionary_table, hover_card_source_delivery::HoverCard,
+        },
         value_cells::LabeledValue,
     },
     indicator_group_identity::NodeName,
@@ -26,8 +28,7 @@ use sottomano_toml_config::{Config, severity::Severity};
 
 use super::ControllerRowInput;
 use crate::group_indicators::node_tree::{
-    HoverCarded, IndicatorState, NodeAction, NodeCard, NodePlace, NodeStateMessage, PanelItem,
-    PanelNode,
+    CardedNode, IndicatorState, NodeAction, NodePlace, NodeStateMessage, PanelItem, PanelNode,
 };
 
 pub(super) const STEAM_FIRMWARE_NAME: &str = "Firmware update";
@@ -158,23 +159,21 @@ impl PanelNode for SteamFirmwareRow {
     }
 }
 
-impl HoverCarded for SteamFirmwareRow {
-    type CardInput<'input> = ControllerRowInput<'input>;
-
+impl CardedNode for SteamFirmwareRow {
     fn name(&self) -> NodeName {
         NodeName::fixed(STEAM_FIRMWARE_NAME)
     }
 
-    fn card<'node>(
+    fn hover_card<'node>(
         &'node self,
         config: &'node Config,
         _clock: Clock,
-        input: Self::CardInput<'node>,
-    ) -> NodeCard {
+        input: Self::Input<'node>,
+    ) -> HoverCard {
         let sections = {
             SteamFirmware::pending(input.link)
                 .map_or_else(Vec::new, |firmware| firmware.hover_card())
         };
-        NodeCard::described(sections, &self.gestures(config, input))
+        self.gestures(config, input).hover_card(sections)
     }
 }

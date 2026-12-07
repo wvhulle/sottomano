@@ -43,5 +43,8 @@ pub fn speech_runtime_sections(engine: &DictationEngine) -> Vec<Section> {
     if runtime_rows.is_empty() {
         return Vec::new();
     }
-    vec![Section::new("Inference runtime", dictionary_table(runtime_rows))]
+    vec![Section::new(
+        "Inference runtime",
+        dictionary_table(runtime_rows),
+    )]
 }

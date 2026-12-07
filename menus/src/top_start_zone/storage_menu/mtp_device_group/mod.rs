@@ -9,6 +9,7 @@ use maud::html;
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
     glyph_icons::phosphor::{Phosphor, Weight},
+    hover_cards::hover_card_body::hover_card_source_delivery::HoverCard,
     indicator_group_identity::{IndicatorGroupFamily, IndicatorGroupIdentity, NodeName},
     notification_toasts::membership_changes::{MemberBaseline, membership_changes},
 };
@@ -25,8 +26,7 @@ use crate::group_indicators::{
     group_notices::ShellNotice,
     indicator_group_interaction::IndicatorGroupInteraction,
     node_tree::{
-        BusLink, CascadeGroup, HoverCarded, NodeAction, NodeCard, NodePlace, NodeStateMessage,
-        PanelNode, RestoredStates,
+        BusLink, CascadeGroup, NodeAction, NodePlace, NodeStateMessage, PanelNode, RestoredStates,
     },
     subscribed_snapshot::SubscribedSnapshot,
 };
@@ -184,14 +184,14 @@ impl MtpDeviceGroup {
         row: &NodeName,
         config: &Config,
         clock: Clock,
-    ) -> NodeCard {
+    ) -> Option<HoverCard> {
         match self
             .cards
             .values()
             .find(|card| card.state.identity == *identity)
         {
             Some(card) => card.card(config, clock, row),
-            None => NodeCard::default(),
+            None => None,
         }
     }
 }

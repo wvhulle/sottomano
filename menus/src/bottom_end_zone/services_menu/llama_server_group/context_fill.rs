@@ -12,7 +12,7 @@ use sottomano_surfaces::{
         phosphor::{Phosphor, Weight},
     },
     hover_cards::{
-        hover_card_body::{Section, headed_table},
+        hover_card_body::{Section, headed_table, hover_card_source_delivery::HoverCard},
         keyed_record_table::{ColumnHeading, TableRecord},
         value_cells::ValueCell,
     },
@@ -29,8 +29,8 @@ use uom::si::{f64::Ratio, ratio::ratio};
 use crate::group_indicators::{
     gauge::Gauge,
     node_tree::{
-        HoverCarded, IndicatorState, NodeAction, NodeCard, NodePlace, NodeStateMessage, PanelItem,
-        PanelNode, PlacedReading,
+        CardedNode, IndicatorState, NodeAction, NodePlace, NodeStateMessage, PanelItem, PanelNode,
+        PlacedReading,
     },
 };
 
@@ -140,19 +140,17 @@ impl PanelNode for ContextFillRow {
     }
 }
 
-impl HoverCarded for ContextFillRow {
-    type CardInput<'input> = PlacedReading<'input, LlamaServer>;
-
+impl CardedNode for ContextFillRow {
     fn name(&self) -> NodeName {
         NodeName::Named(Cow::Owned(self.title.clone()))
     }
 
-    fn card<'node>(
+    fn hover_card<'node>(
         &'node self,
         config: &'node Config,
         _clock: Clock,
-        input: Self::CardInput<'node>,
-    ) -> NodeCard {
+        input: Self::Input<'node>,
+    ) -> HoverCard {
         let server = input.reading;
         let sections = 'sections: {
             if server.slots.is_empty() {
@@ -170,6 +168,6 @@ impl HoverCarded for ContextFillRow {
                 ),
             )]
         };
-        NodeCard::described(sections, &self.gestures(config, input))
+        self.gestures(config, input).hover_card(sections)
     }
 }

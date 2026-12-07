@@ -10,7 +10,10 @@ use sottomano_surfaces::{
         icon_glyph::IconGlyph,
         phosphor::{Phosphor, Weight},
     },
-    hover_cards::hover_card_body::{Section, hover_card_source_delivery::AlertWatch},
+    hover_cards::hover_card_body::{
+        Section,
+        hover_card_source_delivery::{AlertWatch, HoverCard},
+    },
     indicator_group_identity::NodeName,
     shell_theme::{
         menu_row_metrics::menu_metrics, status_look::StatusLook, themed_text::panel_text,
@@ -36,8 +39,8 @@ use crate::group_indicators::{
     indicator_alert::NodeAlert,
     indicator_drawing::badged,
     node_tree::{
-        AlertDeclaration, HoverCarded, IndicatorState, NodeAction, NodeCard, NodePlace,
-        NodeStateMessage, NodeValue, PanelItem, PanelNode, PlacedReading, Presence,
+        AlertDeclaration, CardedNode, IndicatorState, NodeAction, NodePlace, NodeStateMessage,
+        NodeValue, PanelItem, PanelNode, PlacedReading, Presence,
     },
 };
 
@@ -364,19 +367,17 @@ impl PanelNode for MountedProperty {
     }
 }
 
-impl HoverCarded for MountedProperty {
-    type CardInput<'input> = PlacedReading<'input, FilesystemReadings>;
-
+impl CardedNode for MountedProperty {
     fn name(&self) -> NodeName {
         NodeName::fixed(self.property.title())
     }
 
-    fn card<'node>(
+    fn hover_card<'node>(
         &'node self,
         config: &'node Config,
         _clock: Clock,
-        input: Self::CardInput<'node>,
-    ) -> NodeCard {
+        input: Self::Input<'node>,
+    ) -> HoverCard {
         let readings = input.reading;
         let sections = 'sections: {
             let Some(property_row) = readings
@@ -388,6 +389,6 @@ impl HoverCarded for MountedProperty {
             };
             readings.usage.hover_card_with(property_row.hover_card())
         };
-        NodeCard::described(sections, &self.gestures(config, input))
+        self.gestures(config, input).hover_card(sections)
     }
 }

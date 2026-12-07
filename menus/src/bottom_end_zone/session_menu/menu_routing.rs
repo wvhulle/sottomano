@@ -7,7 +7,7 @@ use iced::{
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
-    hover_cards::IndicatorKey,
+    hover_cards::{IndicatorKey, hover_card_body::hover_card_source_delivery::HoverCard},
     icon_catalog::drawable_icon_catalog::IconCatalog,
     indicator_group_identity::{IndicatorGroupFamily, NodeName},
 };
@@ -21,7 +21,7 @@ use super::{
     tray_group::{TrayInput, TrayMessage},
 };
 use crate::group_indicators::node_tree::{
-    CascadeGroup, HoverCarded, NodeAction, NodeCard, NodePlace, NodeStateMessage, PanelNode,
+    CascadeGroup, NodeAction, NodePlace, NodeStateMessage, PanelNode,
 };
 
 #[derive(Debug, Clone)]
@@ -52,7 +52,7 @@ impl SessionMenu {
         clock: Clock,
         icon_catalog: &IconCatalog,
         window_placement: &Placement,
-    ) -> NodeCard {
+    ) -> Option<HoverCard> {
         let row = NodeName::Named(key.name.clone());
         match key.group.family {
             IndicatorGroupFamily::IdleTimeouts => self.idle_pause_groups.card(config, clock, &row),
@@ -68,7 +68,7 @@ impl SessionMenu {
                 },
                 &row,
             ),
-            _ => NodeCard::default(),
+            _ => None,
         }
     }
 }

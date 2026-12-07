@@ -21,8 +21,7 @@ use super::{
 use crate::{
     bottom_end_zone::session_menu::RowSelection,
     group_indicators::node_tree::{
-        HoverCarded, NodeAction, NodeOpening, NodePlace, NodeStateMessage, PanelItem, PanelNode,
-        PinState,
+        NodeAction, NodeOpening, NodePlace, NodeStateMessage, PanelItem, PanelNode, PinState,
     },
 };
 

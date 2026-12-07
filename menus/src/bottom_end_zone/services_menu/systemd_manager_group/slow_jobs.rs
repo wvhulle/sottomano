@@ -14,7 +14,9 @@ use sottomano_surfaces::{
     background_runtime::{clock::Clock, terminal_command::TerminalCommand},
     glyph_icons::phosphor::{Phosphor, Weight},
     hover_cards::{
-        hover_card_body::{Section, SectionTitle, headed_table},
+        hover_card_body::{
+            Section, SectionTitle, headed_table, hover_card_source_delivery::HoverCard,
+        },
         keyed_record_table::{ColumnHeading, TableRecord},
         value_cells::ValueCell,
     },
@@ -46,9 +48,8 @@ use crate::group_indicators::{
     indicator_alert::NodeAlert,
     indicator_drawing::{ReadoutBadge, badged},
     node_tree::{
-        BusLink, GestureResponse, HoverCarded, IndicatorState, Liveness, NodeAction, NodeCard,
-        NodeGesture, NodeGestures, NodePlace, NodeStateMessage, NodeValue, PanelItem, PanelNode,
-        Presence,
+        BusLink, CardedNode, GestureResponse, IndicatorState, Liveness, NodeAction, NodeGesture,
+        NodeGestures, NodePlace, NodeStateMessage, NodeValue, PanelItem, PanelNode, Presence,
     },
     subscribed_snapshot::SubscribedSnapshot,
 };
@@ -309,9 +310,7 @@ impl PanelNode for SlowJobsRow {
     }
 }
 
-impl HoverCarded for SlowJobsRow {
-    type CardInput<'input> = NodePlace;
-
+impl CardedNode for SlowJobsRow {
     fn name(&self) -> NodeName {
         NodeName::fixed(match self.scope {
             SystemdUnitScope::UserSession => "Slow user jobs",
@@ -319,13 +318,13 @@ impl HoverCarded for SlowJobsRow {
         })
     }
 
-    fn card<'node>(
+    fn hover_card<'node>(
         &'node self,
         config: &'node Config,
         _clock: Clock,
-        input: Self::CardInput<'node>,
-    ) -> NodeCard {
+        input: Self::Input<'node>,
+    ) -> HoverCard {
         let sections = { self.jobs.sections_described_by(slow_jobs_hover_card) };
-        NodeCard::described(sections, &self.gestures(config, input))
+        self.gestures(config, input).hover_card(sections)
     }
 }

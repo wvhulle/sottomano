@@ -10,7 +10,9 @@ use sottomano_surfaces::{
     },
     hover_cards::{
         MouseGesture,
-        hover_card_body::{Section, dictionary_table, headed_table},
+        hover_card_body::{
+            Section, dictionary_table, headed_table, hover_card_source_delivery::HoverCard,
+        },
         keyed_record_table::{ColumnHeading, TableRecord},
         value_cells::{LabeledValue, ValueCell},
     },
@@ -37,8 +39,8 @@ use super::{
 use crate::group_indicators::{
     indicator_drawing::{ReadoutBadge, badged},
     node_tree::{
-        GestureResponse, HoverCarded, IndicatorState, NodeAction, NodeCard, NodeGesture,
-        NodeGestures, NodePlace, NodeValue, PanelItem, PanelNode, PlacedReading,
+        CardedNode, GestureResponse, IndicatorState, NodeAction, NodeGesture, NodeGestures,
+        NodePlace, NodeValue, PanelItem, PanelNode, PlacedReading,
     },
     toggle_control::SwitchPosition,
 };
@@ -343,25 +345,23 @@ impl PanelNode for TailscaleMembership {
     }
 }
 
-impl HoverCarded for TailscaleMembership {
-    type CardInput<'input> = PlacedReading<'input, TailnetReadings>;
-
+impl CardedNode for TailscaleMembership {
     fn name(&self) -> NodeName {
         NodeName::fixed(Self::NAME)
     }
 
-    fn card<'node>(
+    fn hover_card<'node>(
         &'node self,
         config: &'node Config,
         clock: Clock,
-        input: Self::CardInput<'node>,
-    ) -> NodeCard {
+        input: Self::Input<'node>,
+    ) -> HoverCard {
         let readings = input.reading;
         let sections = {
             readings
                 .tailscale
                 .sections_described_by(|tailscale| tailscale_hover_card(tailscale, clock))
         };
-        NodeCard::described(sections, &self.gestures(config, input))
+        self.gestures(config, input).hover_card(sections)
     }
 }

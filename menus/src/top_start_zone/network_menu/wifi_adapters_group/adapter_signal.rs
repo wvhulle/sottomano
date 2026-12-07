@@ -4,7 +4,7 @@ use sottomano_surfaces::{
     background_runtime::clock::Clock,
     glyph_icons::phosphor::{Phosphor, Weight},
     hover_cards::{
-        hover_card_body::{Section, dictionary_table},
+        hover_card_body::{Section, dictionary_table, hover_card_source_delivery::HoverCard},
         value_cells::LabeledValue,
     },
     indicator_group_identity::NodeName,
@@ -27,8 +27,8 @@ use crate::{
     group_indicators::{
         gauge::{Gauge, percent_fill},
         node_tree::{
-            HoverCarded, IndicatorState, NodeAction, NodeCard, NodePlace, NodeStateMessage,
-            PanelItem, PanelNode, PlacedReading,
+            CardedNode, IndicatorState, NodeAction, NodePlace, NodeStateMessage, PanelItem,
+            PanelNode, PlacedReading,
         },
     },
     top_start_zone::network_menu::interface_address_sections::signal_level,
@@ -174,26 +174,24 @@ impl PanelNode for AdapterSignal {
     }
 }
 
-impl HoverCarded for AdapterSignal {
-    type CardInput<'input> = PlacedReading<'input, WifiAdapterReadings>;
-
+impl CardedNode for AdapterSignal {
     fn name(&self) -> NodeName {
         NodeName::fixed(SIGNAL_NAME)
     }
 
-    fn card<'node>(
+    fn hover_card<'node>(
         &'node self,
         config: &'node Config,
         _clock: Clock,
-        input: Self::CardInput<'node>,
-    ) -> NodeCard {
+        input: Self::Input<'node>,
+    ) -> HoverCard {
         let readings = input.reading;
-        let sections = {
+        let sections: Vec<Section> = {
             signal_link_sections(readings)
                 .into_iter()
                 .chain(readings.adapter_detail_sections(adapter_identity_sections))
                 .collect()
         };
-        NodeCard::described(sections, &self.gestures(config, input))
+        self.gestures(config, input).hover_card(sections)
     }
 }

@@ -16,7 +16,7 @@ use sottomano_toml_config::Config;
 use super::pollen::{AllergenLevel, allergen_alert};
 use crate::group_indicators::{
     node_tree::{
-        AlertDeclaration, GroupSetting, HoverCarded, IndicatorState, NodeAction, NodePlace,
+        AlertDeclaration, CardedNode, GroupSetting, IndicatorState, NodeAction, NodePlace,
         NodeStateMessage, PanelNode, PinState, PlacedReading, Presence, RestoredStates,
     },
     subscribed_snapshot::SubscribedSnapshot,

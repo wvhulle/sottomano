@@ -1,6 +1,7 @@
+use sottomano_surfaces::hover_cards::hover_card_body::hover_card_source_delivery::HoverCard;
 use sottomano_system_readings::system_protocol_clients::dbus_desktop_buses::SystemBus;
 
-use crate::group_indicators::node_tree::{BusLink, HoverCarded};
+use crate::group_indicators::node_tree::BusLink;
 mod machine_record;
 mod virtual_machine_rows;
 
@@ -35,8 +36,8 @@ pub use self::{
 use super::reconciled_rows::reconciled_rows;
 use crate::group_indicators::{
     node_tree::{
-        GroupState, Liveness, NodeAction, NodeCard, NodePlace, NodeStateMessage, NodeValue,
-        PanelItem, PanelNode, PinState, RestoredStates,
+        GroupState, Liveness, NodeAction, NodePlace, NodeStateMessage, NodeValue, PanelItem,
+        PanelNode, PinState, RestoredStates,
     },
     subscribed_snapshot::SubscribedSnapshot,
 };
@@ -274,25 +275,19 @@ impl PanelNode for VirtualMachinesGroup {
     }
 }
 
-impl HoverCarded for VirtualMachinesGroup {
-    type CardInput<'input> = &'input NodeName;
-
-    fn name(&self) -> NodeName {
+impl VirtualMachinesGroup {
+    pub fn name(&self) -> NodeName {
         NodeName::fixed(IndicatorGroupFamily::VirtualMachines.title())
     }
 
-    fn card<'node>(
-        &'node self,
-        config: &'node Config,
-        clock: Clock,
-        row: &'node NodeName,
-    ) -> NodeCard {
+    pub fn card(&self, config: &Config, clock: Clock, row: &NodeName) -> Option<HoverCard> {
         match self.machines.get(&row.to_string()) {
-            Some(machine) => NodeCard::described(
-                machine.record.sections(clock),
-                &machine.gestures(config, NodePlace::PanelItem),
+            Some(machine) => Some(
+                machine
+                    .gestures(config, NodePlace::PanelItem)
+                    .hover_card(machine.record.sections(clock)),
             ),
-            None => NodeCard::default(),
+            None => None,
         }
     }
 }

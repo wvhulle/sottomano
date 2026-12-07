@@ -11,7 +11,9 @@ use sottomano_surfaces::{
         simple_icons::SimpleIcon,
     },
     hover_cards::{
-        hover_card_body::{Section, SectionTitle, dictionary_table},
+        hover_card_body::{
+            Section, SectionTitle, dictionary_table, hover_card_source_delivery::HoverCard,
+        },
         value_cells::{LabeledValue, ValueCell},
     },
     indicator_group_identity::NodeName,
@@ -27,8 +29,8 @@ use sottomano_toml_config::Config;
 use super::LoginSessionReadings;
 use crate::group_indicators::{
     node_tree::{
-        HoverCarded, IndicatorState, Liveness, NodeAction, NodeCard, NodePlace, NodeStateMessage,
-        NodeValue, PanelItem, PanelNode, PlacedReading,
+        CardedNode, IndicatorState, Liveness, NodeAction, NodePlace, NodeStateMessage, NodeValue,
+        PanelItem, PanelNode, PlacedReading,
     },
     subscribed_snapshot::SubscribedSnapshot,
 };
@@ -196,21 +198,19 @@ impl PanelNode for CompositorRow {
     }
 }
 
-impl HoverCarded for CompositorRow {
-    type CardInput<'input> = PlacedReading<'input, LoginSessionReadings>;
-
+impl CardedNode for CompositorRow {
     fn name(&self) -> NodeName {
         NodeName::fixed(COMPOSITOR_NAME)
     }
 
-    fn card<'node>(
+    fn hover_card<'node>(
         &'node self,
         config: &'node Config,
         _clock: Clock,
-        input: Self::CardInput<'node>,
-    ) -> NodeCard {
+        input: Self::Input<'node>,
+    ) -> HoverCard {
         let readings = input.reading;
-        let sections = {
+        let sections: Vec<Section> = {
             readings
                 .identity
                 .sections_described_by(compositor_sections)
@@ -221,6 +221,6 @@ impl HoverCarded for CompositorRow {
                 )
                 .collect()
         };
-        NodeCard::described(sections, &self.gestures(config, input))
+        self.gestures(config, input).hover_card(sections)
     }
 }

@@ -1,4 +1,8 @@
-use crate::group_indicators::node_tree::{HoverCarded, NodeCard, PlacedReading};
+use sottomano_surfaces::hover_cards::hover_card_body::{
+    Section, hover_card_source_delivery::HoverCard,
+};
+
+use crate::group_indicators::node_tree::{CardedNode, PlacedReading};
 pub(super) mod speech_runtime_sections;
 
 use std::borrow::Cow;
@@ -180,21 +184,19 @@ impl PanelNode for SpeechRuntime {
     }
 }
 
-impl HoverCarded for SpeechRuntime {
-    type CardInput<'input> = PlacedReading<'input, VoiceReadings>;
-
+impl CardedNode for SpeechRuntime {
     fn name(&self) -> NodeName {
         NodeName::fixed(SPEECH_RUNTIME_NAME)
     }
 
-    fn card<'node>(
+    fn hover_card<'node>(
         &'node self,
         config: &'node Config,
         _clock: Clock,
-        input: Self::CardInput<'node>,
-    ) -> NodeCard {
+        input: Self::Input<'node>,
+    ) -> HoverCard {
         let readings = input.reading;
-        let sections = {
+        let sections: Vec<Section> = {
             let runtime_sections =
                 readings
                     .engine
@@ -209,6 +211,6 @@ impl HoverCarded for SpeechRuntime {
                 .chain(runtime_sections)
                 .collect()
         };
-        NodeCard::described(sections, &self.gestures(config, input))
+        self.gestures(config, input).hover_card(sections)
     }
 }

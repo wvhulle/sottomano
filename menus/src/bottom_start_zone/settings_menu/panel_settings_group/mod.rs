@@ -7,6 +7,7 @@ use iced::Task;
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
     glyph_icons::phosphor::{Phosphor, Weight},
+    hover_cards::hover_card_body::hover_card_source_delivery::HoverCard,
     indicator_group_identity::{IndicatorGroupFamily, IndicatorGroupIdentity, NodeName},
     shell_theme::shell_layer_appearance::ShellLayer,
     window_list::{WindowRowLayout, WindowTitleLength, workspace_window_rows::WindowList},
@@ -21,8 +22,7 @@ use crate::{
     },
     group_indicators::{
         node_tree::{
-            GroupState, IndicatorState, NodeAction, NodeCard, NodePlace, NodeStateMessage,
-            PanelNode,
+            GroupState, IndicatorState, NodeAction, NodePlace, NodeStateMessage, PanelNode,
         },
         slider_control::{ControlMessage, SliderControl},
         toggle_control::SwitchPresses,
@@ -299,56 +299,61 @@ impl PanelSettingsGroup {
         config: &Config,
         window_list: &WindowList,
         _clock: Clock,
-    ) -> NodeCard {
+    ) -> Option<HoverCard> {
         if let Some(card) = self.layer.card(row, config) {
-            return card;
+            return Some(card);
         }
         match row {
-            name if *name == self.float_offset.name() => NodeCard::described(
-                self.float_offset.slider.readout_hover_card(),
-                &self.float_offset.gestures(config, NodePlace::PanelItem),
+            name if *name == self.float_offset.name() => Some(
+                self.float_offset
+                    .gestures(config, NodePlace::PanelItem)
+                    .hover_card(self.float_offset.slider.readout_hover_card()),
             ),
-            name if *name == self.disconnected_groups.name() => NodeCard::described(
-                Vec::new(),
-                &self.disconnected_groups.gestures(
-                    config,
-                    SwitchRowInput {
-                        setting: self.group_framing,
-                        place: NodePlace::PanelItem,
-                    },
-                ),
+            name if *name == self.disconnected_groups.name() => Some(
+                self.disconnected_groups
+                    .gestures(
+                        config,
+                        SwitchRowInput {
+                            setting: self.group_framing,
+                            place: NodePlace::PanelItem,
+                        },
+                    )
+                    .hover_card(Vec::new()),
             ),
-            name if *name == self.stay_expanded.name() => NodeCard::described(
-                Vec::new(),
-                &self.stay_expanded.gestures(
-                    config,
-                    SwitchRowInput {
-                        setting: self.group_collapsing,
-                        place: NodePlace::PanelItem,
-                    },
-                ),
+            name if *name == self.stay_expanded.name() => Some(
+                self.stay_expanded
+                    .gestures(
+                        config,
+                        SwitchRowInput {
+                            setting: self.group_collapsing,
+                            place: NodePlace::PanelItem,
+                        },
+                    )
+                    .hover_card(Vec::new()),
             ),
-            name if *name == self.window_row_layout.name() => NodeCard::described(
-                Vec::new(),
-                &self.window_row_layout.gestures(
-                    config,
-                    SwitchRowInput {
-                        setting: window_list.row_layout,
-                        place: NodePlace::PanelItem,
-                    },
-                ),
+            name if *name == self.window_row_layout.name() => Some(
+                self.window_row_layout
+                    .gestures(
+                        config,
+                        SwitchRowInput {
+                            setting: window_list.row_layout,
+                            place: NodePlace::PanelItem,
+                        },
+                    )
+                    .hover_card(Vec::new()),
             ),
-            name if *name == self.window_title_length.name() => NodeCard::described(
-                Vec::new(),
-                &self.window_title_length.gestures(
-                    config,
-                    SwitchRowInput {
-                        setting: window_list.title_length,
-                        place: NodePlace::PanelItem,
-                    },
-                ),
+            name if *name == self.window_title_length.name() => Some(
+                self.window_title_length
+                    .gestures(
+                        config,
+                        SwitchRowInput {
+                            setting: window_list.title_length,
+                            place: NodePlace::PanelItem,
+                        },
+                    )
+                    .hover_card(Vec::new()),
             ),
-            _ => NodeCard::default(),
+            _ => None,
         }
     }
 

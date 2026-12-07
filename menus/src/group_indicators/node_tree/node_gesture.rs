@@ -11,9 +11,15 @@ use iced::{
     mouse::ScrollDelta,
     widget::{Space, mouse_area},
 };
-use sottomano_surfaces::glyph_icons::{
-    icon_glyph::IconGlyph,
-    phosphor::{Phosphor, Weight},
+use sottomano_surfaces::{
+    glyph_icons::{
+        icon_glyph::IconGlyph,
+        phosphor::{Phosphor, Weight},
+    },
+    hover_cards::{
+        CardHeader,
+        hover_card_body::{Section, hover_card_source_delivery::HoverCard},
+    },
 };
 use sottomano_toml_config::Config;
 
@@ -96,6 +102,16 @@ impl<'node, Message: Clone + 'node> NodeGestures<'node, Message> {
                 does: node_gesture.does.clone(),
             })
             .collect()
+    }
+
+    #[must_use]
+    pub fn hover_card(&self, sections: impl IntoIterator<Item = Section>) -> HoverCard {
+        HoverCard::new(
+            sections,
+            self.press_actions(),
+            Vec::new(),
+            CardHeader::Unheaded,
+        )
     }
 
     #[must_use]

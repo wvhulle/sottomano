@@ -9,7 +9,10 @@ use sottomano_surfaces::{
         icon_glyph::IconGlyph,
         phosphor::{Phosphor, Weight},
     },
-    hover_cards::{hover_card_body::{Section, dictionary_table}, value_cells::LabeledValue},
+    hover_cards::{
+        hover_card_body::{Section, dictionary_table, hover_card_source_delivery::HoverCard},
+        value_cells::LabeledValue,
+    },
     indicator_group_identity::NodeName,
     localized_text::localized_quantities::Quantity,
     shell_theme::{menu_row_metrics::menu_metrics, themed_text::panel_text},
@@ -22,8 +25,8 @@ use sottomano_toml_config::Config;
 
 use super::MemoryBoardReadings;
 use crate::group_indicators::node_tree::{
-    HoverCarded, IndicatorState, NodeAction, NodeCard, NodePlace, NodeStateMessage, NodeValue,
-    PanelItem, PanelNode, PlacedReading,
+    CardedNode, IndicatorState, NodeAction, NodePlace, NodeStateMessage, NodeValue, PanelItem,
+    PanelNode, PlacedReading,
 };
 
 pub fn module_row_name(bus_address: &str) -> NodeName {
@@ -102,19 +105,17 @@ impl PanelNode for ModuleTemperature {
     }
 }
 
-impl HoverCarded for ModuleTemperature {
-    type CardInput<'input> = PlacedReading<'input, MemoryBoardReadings>;
-
+impl CardedNode for ModuleTemperature {
     fn name(&self) -> NodeName {
         module_row_name(&self.bus_address)
     }
 
-    fn card<'node>(
+    fn hover_card<'node>(
         &'node self,
         config: &'node Config,
         _clock: Clock,
-        input: Self::CardInput<'node>,
-    ) -> NodeCard {
+        input: Self::Input<'node>,
+    ) -> HoverCard {
         let readings = input.reading;
         let sections = {
             let sections = match readings
@@ -133,6 +134,6 @@ impl HoverCarded for ModuleTemperature {
             };
             readings.module_temperatures.hover_card_with(sections)
         };
-        NodeCard::described(sections, &self.gestures(config, input))
+        self.gestures(config, input).hover_card(sections)
     }
 }

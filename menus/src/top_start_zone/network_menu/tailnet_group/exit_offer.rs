@@ -8,7 +8,7 @@ use sottomano_surfaces::{
     glyph_icons::phosphor::{Phosphor, Weight},
     hover_cards::{
         MouseGesture,
-        hover_card_body::{Section, dictionary_table},
+        hover_card_body::{Section, dictionary_table, hover_card_source_delivery::HoverCard},
         value_cells::LabeledValue,
     },
     indicator_group_identity::NodeName,
@@ -28,8 +28,8 @@ use super::{
 };
 use crate::group_indicators::{
     node_tree::{
-        GestureResponse, HoverCarded, IndicatorState, NodeAction, NodeCard, NodeGesture,
-        NodeGestures, NodePlace, NodeValue, PanelItem, PanelNode, PlacedReading, Presence,
+        CardedNode, GestureResponse, IndicatorState, NodeAction, NodeGesture, NodeGestures,
+        NodePlace, NodeValue, PanelItem, PanelNode, PlacedReading, Presence,
     },
     toggle_control::SwitchPosition,
 };
@@ -180,19 +180,17 @@ impl PanelNode for ExitOffer {
     }
 }
 
-impl HoverCarded for ExitOffer {
-    type CardInput<'input> = PlacedReading<'input, TailnetReadings>;
-
+impl CardedNode for ExitOffer {
     fn name(&self) -> NodeName {
         NodeName::fixed(Self::NAME)
     }
 
-    fn card<'node>(
+    fn hover_card<'node>(
         &'node self,
         config: &'node Config,
         _clock: Clock,
-        input: Self::CardInput<'node>,
-    ) -> NodeCard {
+        input: Self::Input<'node>,
+    ) -> HoverCard {
         let readings = input.reading;
         let sections = 'sections: {
             let Some(Tailscale::Running(tailnet)) = readings.tailscale.get() else {
@@ -216,6 +214,6 @@ impl HoverCarded for ExitOffer {
                 ),
             )])
         };
-        NodeCard::described(sections, &self.gestures(config, input))
+        self.gestures(config, input).hover_card(sections)
     }
 }

@@ -9,7 +9,9 @@ use sottomano_surfaces::{
         phosphor::{Phosphor, Weight},
     },
     hover_cards::{
-        hover_card_body::{Section, SectionWidget, dictionary_table},
+        hover_card_body::{
+            Section, SectionWidget, dictionary_table, hover_card_source_delivery::HoverCard,
+        },
         input_report_sections::{KernelErrorListing, MeasuredReportTiming, ReportHealth},
         value_cells::LabeledValue,
     },
@@ -35,8 +37,7 @@ use uom::si::{f64::Frequency, frequency::megahertz, ratio::percent};
 
 use super::{ControllerRowInput, GamepadReadings, wifi_band_use::WifiBandUse};
 use crate::group_indicators::node_tree::{
-    HoverCarded, IndicatorState, NodeAction, NodeCard, NodePlace, NodeStateMessage, PanelItem,
-    PanelNode,
+    CardedNode, IndicatorState, NodeAction, NodePlace, NodeStateMessage, PanelItem, PanelNode,
 };
 
 pub(super) const CONTROLLER_LINK_NAME: &str = "Controller lag";
@@ -318,25 +319,23 @@ impl PanelNode for ControllerLinkRow {
     }
 }
 
-impl HoverCarded for ControllerLinkRow {
-    type CardInput<'input> = ControllerRowInput<'input>;
-
+impl CardedNode for ControllerLinkRow {
     fn name(&self) -> NodeName {
         NodeName::fixed(CONTROLLER_LINK_NAME)
     }
 
-    fn card<'node>(
+    fn hover_card<'node>(
         &'node self,
         config: &'node Config,
         clock: Clock,
-        input: Self::CardInput<'node>,
-    ) -> NodeCard {
+        input: Self::Input<'node>,
+    ) -> HoverCard {
         let sections = {
             input
                 .readings
                 .controller_link(input.gamepad.slot, input.link, clock.wall)
                 .hover_card()
         };
-        NodeCard::described(sections, &self.gestures(config, input))
+        self.gestures(config, input).hover_card(sections)
     }
 }

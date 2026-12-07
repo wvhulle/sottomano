@@ -6,6 +6,7 @@ use sottomano_surfaces::{
         icon_glyph::IconGlyph,
         phosphor::{Phosphor, Weight},
     },
+    hover_cards::hover_card_body::hover_card_source_delivery::HoverCard,
     indicator_group_identity::NodeName,
     notification_toasts::ongoing_toast::OngoingToastActionButton,
     shell_theme::{
@@ -20,8 +21,8 @@ use crate::{
     group_indicators::{
         indicator_alert::NodeAlert,
         node_tree::{
-            HoverCarded, IndicatorState, NodeAction, NodeCard, NodePlace, NodeStateMessage,
-            NodeValue, PanelItem, PanelNode, Presence,
+            CardedNode, IndicatorState, NodeAction, NodePlace, NodeStateMessage, NodeValue,
+            PanelItem, PanelNode, Presence,
         },
     },
     top_start_zone::hardware_menu::power_group::{
@@ -155,19 +156,17 @@ impl PanelNode for BatteryTimeLeft {
     }
 }
 
-impl HoverCarded for BatteryTimeLeft {
-    type CardInput<'input> = PowerRowInput<'input>;
-
+impl CardedNode for BatteryTimeLeft {
     fn name(&self) -> NodeName {
         NodeName::fixed(TIME_LEFT_INDICATOR_NAME)
     }
 
-    fn card<'node>(
+    fn hover_card<'node>(
         &'node self,
         config: &'node Config,
         _clock: Clock,
-        input: Self::CardInput<'node>,
-    ) -> NodeCard {
+        input: Self::Input<'node>,
+    ) -> HoverCard {
         let readings = input.readings;
         let profile = input.profile;
         let sections = {
@@ -176,6 +175,6 @@ impl HoverCarded for BatteryTimeLeft {
                 None => Vec::new(),
             }
         };
-        NodeCard::described(sections, &self.gestures(config, input))
+        self.gestures(config, input).hover_card(sections)
     }
 }

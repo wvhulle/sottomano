@@ -9,7 +9,7 @@ use sottomano_surfaces::{
         phosphor::{Phosphor, Weight},
     },
     hover_cards::{
-        hover_card_body::{Section, dictionary_table},
+        hover_card_body::{Section, dictionary_table, hover_card_source_delivery::HoverCard},
         value_cells::{LabeledValue, ValueCell},
     },
     indicator_group_identity::NodeName,
@@ -32,8 +32,8 @@ use crate::{
     bottom_end_zone::virtualization_menu::row_power::{power_switched, unit_switch_gestures},
     group_indicators::{
         node_tree::{
-            BusLink, HoverCarded, IndicatorState, Liveness, NodeAction, NodeCard, NodeGestures,
-            NodePlace, NodeStateMessage, PanelItem, PanelNode,
+            BusLink, CardedNode, IndicatorState, Liveness, NodeAction, NodeGestures, NodePlace,
+            NodeStateMessage, PanelItem, PanelNode,
         },
         toggle_control::SwitchPresses,
         unit_switch::{UnitSwitch, UnitSwitchFace, UnitSwitchMessage, activity_text},
@@ -273,19 +273,17 @@ impl PanelNode for NspawnContainerRow {
     }
 }
 
-impl HoverCarded for NspawnContainerRow {
-    type CardInput<'input> = NodePlace;
-
+impl CardedNode for NspawnContainerRow {
     fn name(&self) -> NodeName {
         NodeName::Named(Cow::Owned(self.container.machine_name.clone()))
     }
 
-    fn card<'node>(
+    fn hover_card<'node>(
         &'node self,
         config: &'node Config,
         clock: Clock,
-        input: Self::CardInput<'node>,
-    ) -> NodeCard {
+        input: Self::Input<'node>,
+    ) -> HoverCard {
         let sections = {
             let mut detail_entries = vec![LabeledValue::new(
                 "State",
@@ -332,6 +330,6 @@ impl HoverCarded for NspawnContainerRow {
             }
             vec![Section::new("Container", dictionary_table(detail_entries))]
         };
-        NodeCard::described(sections, &self.gestures(config, input))
+        self.gestures(config, input).hover_card(sections)
     }
 }

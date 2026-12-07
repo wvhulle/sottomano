@@ -35,8 +35,8 @@ use self::{
 };
 use crate::group_indicators::{
     node_tree::{
-        BusLink, GroupState, HoverCarded, IndicatorState, Liveness, NodeAction, NodePlace,
-        NodeStateMessage, NodeValue, PanelItem, PanelNode, PinState, PlacedReading, Presence,
+        BusLink, GroupState, IndicatorState, Liveness, NodeAction, NodePlace, NodeStateMessage,
+        NodeValue, PanelItem, PanelNode, PinState, PlacedReading, Presence,
     },
     subscribed_snapshot::SubscribedSnapshot,
 };

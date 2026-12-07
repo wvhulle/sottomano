@@ -27,7 +27,7 @@ use super::{
     speech_model::SpeechModel,
 };
 use crate::group_indicators::node_tree::{
-    HoverCarded, Liveness, NodeAction, NodePlace, NodeStateMessage, PanelItem, PanelNode, PinState,
+    CardedNode, Liveness, NodeAction, NodePlace, NodeStateMessage, PanelItem, PanelNode, PinState,
     Presence,
 };
 

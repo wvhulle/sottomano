@@ -11,7 +11,9 @@ use sottomano_surfaces::{
         simple_icons::SimpleIcon,
     },
     hover_cards::{
-        hover_card_body::{Section, dictionary_table, headed_table},
+        hover_card_body::{
+            Section, dictionary_table, headed_table, hover_card_source_delivery::HoverCard,
+        },
         keyed_record_table::{ColumnHeading, TableRecord},
         value_cells::{LabeledValue, ValueCell},
     },
@@ -29,8 +31,8 @@ use sottomano_toml_config::Config;
 
 use super::{TailnetReadings, policy_file_access::PolicyFileAccess, running_presence};
 use crate::group_indicators::node_tree::{
-    BusLink, HoverCarded, IndicatorState, Liveness, NodeAction, NodeCard, NodePlace,
-    NodeStateMessage, PanelItem, PanelNode, PlacedReading, Presence,
+    BusLink, CardedNode, IndicatorState, Liveness, NodeAction, NodePlace, NodeStateMessage,
+    PanelItem, PanelNode, PlacedReading, Presence,
 };
 
 fn policy_rule_table_row(policy_rule: &PolicyRule) -> TableRecord<3> {
@@ -218,19 +220,17 @@ impl PanelNode for PolicyFile {
     }
 }
 
-impl HoverCarded for PolicyFile {
-    type CardInput<'input> = PlacedReading<'input, TailnetReadings>;
-
+impl CardedNode for PolicyFile {
     fn name(&self) -> NodeName {
         NodeName::fixed(Self::NAME)
     }
 
-    fn card<'node>(
+    fn hover_card<'node>(
         &'node self,
         config: &'node Config,
         _clock: Clock,
-        input: Self::CardInput<'node>,
-    ) -> NodeCard {
+        input: Self::Input<'node>,
+    ) -> HoverCard {
         let sections = {
             match &self.access {
                 PolicyFileAccess::NoApiToken => Vec::new(),
@@ -239,6 +239,6 @@ impl HoverCarded for PolicyFile {
                 }
             }
         };
-        NodeCard::described(sections, &self.gestures(config, input))
+        self.gestures(config, input).hover_card(sections)
     }
 }

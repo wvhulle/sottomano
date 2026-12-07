@@ -10,7 +10,7 @@ use sottomano_surfaces::{
         phosphor::{Phosphor, Weight},
     },
     hover_cards::{
-        hover_card_body::{Section, dictionary_table},
+        hover_card_body::{Section, dictionary_table, hover_card_source_delivery::HoverCard},
         value_cells::LabeledValue,
     },
     indicator_group_identity::NodeName,
@@ -21,8 +21,7 @@ use sottomano_toml_config::Config;
 
 use super::{GameActivity, GameRowInput};
 use crate::group_indicators::node_tree::{
-    HoverCarded, IndicatorState, NodeAction, NodeCard, NodePlace, NodeStateMessage, PanelItem,
-    PanelNode,
+    CardedNode, IndicatorState, NodeAction, NodePlace, NodeStateMessage, PanelItem, PanelNode,
 };
 
 pub(super) const RUNNING_GAME_NAME: &str = "Running game";
@@ -91,19 +90,17 @@ impl PanelNode for RunningGameRow {
     }
 }
 
-impl HoverCarded for RunningGameRow {
-    type CardInput<'input> = GameRowInput<'input>;
-
+impl CardedNode for RunningGameRow {
     fn name(&self) -> NodeName {
         NodeName::fixed(RUNNING_GAME_NAME)
     }
 
-    fn card<'node>(
+    fn hover_card<'node>(
         &'node self,
         config: &'node Config,
         _clock: Clock,
-        input: Self::CardInput<'node>,
-    ) -> NodeCard {
+        input: Self::Input<'node>,
+    ) -> HoverCard {
         let activity = input.activity;
         let sections = 'sections: {
             let GameActivity::Running { running_game, .. } = activity else {
@@ -118,6 +115,6 @@ impl HoverCarded for RunningGameRow {
                 ]),
             )]
         };
-        NodeCard::described(sections, &self.gestures(config, input))
+        self.gestures(config, input).hover_card(sections)
     }
 }

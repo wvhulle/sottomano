@@ -22,8 +22,8 @@ use super::{
 };
 use crate::group_indicators::{
     node_tree::{
-        GestureResponse, HoverCarded, NodeAction, NodeGesture, NodeGestures, NodeOpening,
-        NodePlace, NodeStateMessage, PanelItem, PanelNode, PinState, PlacedReading, Presence,
+        GestureResponse, NodeAction, NodeGesture, NodeGestures, NodeOpening, NodePlace,
+        NodeStateMessage, PanelItem, PanelNode, PinState, PlacedReading, Presence,
     },
     slider_control::ControlMessage,
 };

@@ -14,7 +14,7 @@ use sottomano_surfaces::{
         phosphor::{Phosphor, Weight},
     },
     hover_cards::{
-        hover_card_body::{Section, dictionary_table},
+        hover_card_body::{Section, dictionary_table, hover_card_source_delivery::HoverCard},
         value_cells::{LabeledValue, ValueCell},
     },
     indicator_group_identity::NodeName,
@@ -30,8 +30,8 @@ use sottomano_toml_config::Config;
 use super::TICK;
 use crate::group_indicators::{
     node_tree::{
-        HoverCarded, IndicatorState, NodeAction, NodeCard, NodePlace, NodeStateMessage, NodeValue,
-        PanelItem, PanelNode,
+        CardedNode, IndicatorState, NodeAction, NodePlace, NodeStateMessage, NodeValue, PanelItem,
+        PanelNode,
     },
     subscribed_snapshot::SubscribedSnapshot,
 };
@@ -191,20 +191,18 @@ impl PanelNode for ZoneClock {
     }
 }
 
-impl HoverCarded for ZoneClock {
-    type CardInput<'input> = NodePlace;
-
+impl CardedNode for ZoneClock {
     fn name(&self) -> NodeName {
         zone_clock_name(self.zone)
     }
 
-    fn card<'node>(
+    fn hover_card<'node>(
         &'node self,
         config: &'node Config,
         _clock: Clock,
-        input: Self::CardInput<'node>,
-    ) -> NodeCard {
+        input: Self::Input<'node>,
+    ) -> HoverCard {
         let sections = { self.time.sections_described_by(ZoneTime::hover_card) };
-        NodeCard::described(sections, &self.gestures(config, input))
+        self.gestures(config, input).hover_card(sections)
     }
 }

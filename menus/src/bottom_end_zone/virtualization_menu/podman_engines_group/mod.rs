@@ -11,6 +11,7 @@ use iced::{
 use sottomano_surfaces::{
     background_runtime::{background_work::snapshot_subscription, clock::Clock},
     glyph_icons::{icon_glyph::IconGlyph, simple_icons::SimpleIcon},
+    hover_cards::hover_card_body::hover_card_source_delivery::HoverCard,
     indicator_group_identity::{IndicatorGroupFamily, IndicatorGroupIdentity, NodeName},
     shell_theme::{
         engaged_looks::glyph_looks, menu_row_metrics::menu_metrics, status_look::StatusLook,
@@ -40,8 +41,8 @@ use crate::{
     },
     group_indicators::{
         node_tree::{
-            BusLink, GroupState, HoverCarded, Liveness, NodeAction, NodeCard, NodePlace,
-            NodeStateMessage, PanelItem, PanelNode, PinState, RestoredStates,
+            BusLink, GroupState, Liveness, NodeAction, NodePlace, NodeStateMessage, PanelItem,
+            PanelNode, PinState, RestoredStates,
         },
         snapshot_absence::AbsenceCause,
         subscribed_snapshot::SubscribedSnapshot,
@@ -326,25 +327,19 @@ impl PanelNode for PodmanEnginesGroup {
     }
 }
 
-impl HoverCarded for PodmanEnginesGroup {
-    type CardInput<'input> = &'input NodeName;
-
-    fn name(&self) -> NodeName {
+impl PodmanEnginesGroup {
+    pub fn name(&self) -> NodeName {
         NodeName::fixed(IndicatorGroupFamily::PodmanEngines.title())
     }
 
-    fn card<'node>(
-        &'node self,
-        config: &'node Config,
-        clock: Clock,
-        row: &'node NodeName,
-    ) -> NodeCard {
+    pub fn card(&self, config: &Config, clock: Clock, row: &NodeName) -> Option<HoverCard> {
         match self.containers.get(&row.to_string()) {
-            Some(container) => NodeCard::described(
-                container.record.sections(clock),
-                &container.gestures(config, NodePlace::PanelItem),
+            Some(container) => Some(
+                container
+                    .gestures(config, NodePlace::PanelItem)
+                    .hover_card(container.record.sections(clock)),
             ),
-            None => NodeCard::default(),
+            None => None,
         }
     }
 }

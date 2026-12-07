@@ -10,7 +10,9 @@ use sottomano_surfaces::{
         phosphor::{Phosphor, Weight},
     },
     hover_cards::{
-        hover_card_body::{Section, SectionWidget, dictionary_table},
+        hover_card_body::{
+            Section, SectionWidget, dictionary_table, hover_card_source_delivery::HoverCard,
+        },
         value_cells::LabeledValue,
     },
     indicator_group_identity::NodeName,
@@ -28,8 +30,8 @@ use sottomano_toml_config::{Config, severity::Severity};
 
 use super::ControllerRowInput;
 use crate::group_indicators::node_tree::{
-    GestureResponse, HoverCarded, IndicatorState, NodeAction, NodeCard, NodeGesture, NodeGestures,
-    NodePlace, NodeStateMessage, PanelItem, PanelNode,
+    CardedNode, GestureResponse, IndicatorState, NodeAction, NodeGesture, NodeGestures, NodePlace,
+    NodeStateMessage, PanelItem, PanelNode,
 };
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -210,23 +212,21 @@ impl PanelNode for UsbCableRow {
     }
 }
 
-impl HoverCarded for UsbCableRow {
-    type CardInput<'input> = ControllerRowInput<'input>;
-
+impl CardedNode for UsbCableRow {
     fn name(&self) -> NodeName {
         NodeName::fixed(USB_CABLE_NAME)
     }
 
-    fn card<'node>(
+    fn hover_card<'node>(
         &'node self,
         config: &'node Config,
         _clock: Clock,
-        input: Self::CardInput<'node>,
-    ) -> NodeCard {
+        input: Self::Input<'node>,
+    ) -> HoverCard {
         let sections = {
             usb_cable_role(input.link.transport)
                 .map_or_else(Vec::new, |role| UsbCable { role }.hover_card())
         };
-        NodeCard::described(sections, &self.gestures(config, input))
+        self.gestures(config, input).hover_card(sections)
     }
 }

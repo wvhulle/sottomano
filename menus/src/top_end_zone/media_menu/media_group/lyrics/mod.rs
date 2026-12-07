@@ -1,4 +1,6 @@
-use crate::group_indicators::node_tree::{HoverCarded, NodeCard, PlacedReading};
+use sottomano_surfaces::hover_cards::hover_card_body::hover_card_source_delivery::HoverCard;
+
+use crate::group_indicators::node_tree::{CardedNode, PlacedReading};
 mod karaoke_lyric_line;
 
 use std::time::{Duration, Instant};
@@ -257,19 +259,17 @@ impl PanelNode for TrackLyricLine {
     }
 }
 
-impl HoverCarded for TrackLyricLine {
-    type CardInput<'input> = PlacedReading<'input, PlayerReadings>;
-
+impl CardedNode for TrackLyricLine {
     fn name(&self) -> NodeName {
         NodeName::fixed(TrackLyrics::NAME)
     }
 
-    fn card<'node>(
+    fn hover_card<'node>(
         &'node self,
         config: &'node Config,
         clock: Clock,
-        input: Self::CardInput<'node>,
-    ) -> NodeCard {
+        input: Self::Input<'node>,
+    ) -> HoverCard {
         let readings = input.reading;
         let sections = 'sections: {
             let TrackLyricsLookup::Queried { lyrics, .. } = &readings.lyrics else {
@@ -280,6 +280,6 @@ impl HoverCarded for TrackLyricLine {
             };
             lyrics_hover_card(lyrics, media, clock)
         };
-        NodeCard::described(sections, &self.gestures(config, input))
+        self.gestures(config, input).hover_card(sections)
     }
 }

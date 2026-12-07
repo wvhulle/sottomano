@@ -12,7 +12,7 @@ use sottomano_surfaces::{
         simple_icons::SimpleIcon,
     },
     hover_cards::{
-        hover_card_body::{Section, dictionary_table},
+        hover_card_body::{Section, dictionary_table, hover_card_source_delivery::HoverCard},
         value_cells::LabeledValue,
     },
     indicator_group_identity::NodeName,
@@ -25,8 +25,8 @@ use super::{
     speech_model::{NOTULIST_ENGINE_GLYPH, non_empty},
 };
 use crate::group_indicators::node_tree::{
-    HoverCarded, IndicatorState, NodeAction, NodeCard, NodePlace, NodeStateMessage, NodeValue,
-    PanelItem, PanelNode, PlacedReading,
+    CardedNode, IndicatorState, NodeAction, NodePlace, NodeStateMessage, NodeValue, PanelItem,
+    PanelNode, PlacedReading,
 };
 
 impl From<&DictationEngine> for InferenceDevice {
@@ -157,19 +157,17 @@ impl PanelNode for InferenceHardware {
     }
 }
 
-impl HoverCarded for InferenceHardware {
-    type CardInput<'input> = PlacedReading<'input, VoiceReadings>;
-
+impl CardedNode for InferenceHardware {
     fn name(&self) -> NodeName {
         NodeName::fixed(INFERENCE_HARDWARE_NAME)
     }
 
-    fn card<'node>(
+    fn hover_card<'node>(
         &'node self,
         config: &'node Config,
         _clock: Clock,
-        input: Self::CardInput<'node>,
-    ) -> NodeCard {
+        input: Self::Input<'node>,
+    ) -> HoverCard {
         let readings = input.reading;
         let sections = 'sections: {
             let Some(loaded) = readings.loaded_engine() else {
@@ -179,6 +177,6 @@ impl HoverCarded for InferenceHardware {
                 .engine
                 .hover_card_with(inference_hardware_hover_card(loaded))
         };
-        NodeCard::described(sections, &self.gestures(config, input))
+        self.gestures(config, input).hover_card(sections)
     }
 }

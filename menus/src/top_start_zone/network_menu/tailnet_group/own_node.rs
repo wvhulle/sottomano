@@ -12,7 +12,7 @@ use sottomano_surfaces::{
         phosphor::{Phosphor, Weight},
     },
     hover_cards::{
-        hover_card_body::{Section, dictionary_table},
+        hover_card_body::{Section, dictionary_table, hover_card_source_delivery::HoverCard},
         value_cells::LabeledValue,
     },
     indicator_group_identity::NodeName,
@@ -25,8 +25,8 @@ use sottomano_toml_config::Config;
 
 use super::{TailnetReadings, running_presence};
 use crate::group_indicators::node_tree::{
-    HoverCarded, IndicatorState, NodeAction, NodeCard, NodePlace, NodeStateMessage, NodeValue,
-    PanelItem, PanelNode, PlacedReading, Presence,
+    CardedNode, IndicatorState, NodeAction, NodePlace, NodeStateMessage, NodeValue, PanelItem,
+    PanelNode, PlacedReading, Presence,
 };
 
 const NO_TAGS_TEXT: &str = "none";
@@ -178,19 +178,17 @@ impl PanelNode for OwnNode {
     }
 }
 
-impl HoverCarded for OwnNode {
-    type CardInput<'input> = PlacedReading<'input, TailnetReadings>;
-
+impl CardedNode for OwnNode {
     fn name(&self) -> NodeName {
         NodeName::fixed(Self::NAME)
     }
 
-    fn card<'node>(
+    fn hover_card<'node>(
         &'node self,
         config: &'node Config,
         _clock: Clock,
-        input: Self::CardInput<'node>,
-    ) -> NodeCard {
+        input: Self::Input<'node>,
+    ) -> HoverCard {
         let readings = input.reading;
         let sections = 'sections: {
             let Some(Tailscale::Running(tailnet)) = readings.tailscale.get() else {
@@ -198,17 +196,17 @@ impl HoverCarded for OwnNode {
             };
             let capabilities = capability_rows(&tailnet.own_capabilities);
             let mut sections = vec![Section::new(
-                    "Identity",
-                    dictionary_table([
-                        LabeledValue::new("Machine", tailnet.own_node.name.as_str()),
-                        LabeledValue::new("Tags", own_tags_text(tailnet)),
-                    ]),
-                )];
+                "Identity",
+                dictionary_table([
+                    LabeledValue::new("Machine", tailnet.own_node.name.as_str()),
+                    LabeledValue::new("Tags", own_tags_text(tailnet)),
+                ]),
+            )];
             if !capabilities.is_empty() {
                 sections.push(Section::new("Capabilities", dictionary_table(capabilities)));
             }
             readings.tailscale.hover_card_with(sections)
         };
-        NodeCard::described(sections, &self.gestures(config, input))
+        self.gestures(config, input).hover_card(sections)
     }
 }

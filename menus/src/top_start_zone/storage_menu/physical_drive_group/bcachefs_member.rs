@@ -7,7 +7,7 @@ use sottomano_surfaces::{
         phosphor::{Phosphor, Weight},
     },
     hover_cards::{
-        hover_card_body::{Section, dictionary_table},
+        hover_card_body::{Section, dictionary_table, hover_card_source_delivery::HoverCard},
         value_cells::LabeledValue,
     },
     indicator_group_identity::NodeName,
@@ -27,8 +27,8 @@ use crate::group_indicators::{
     gauge::percent_fill,
     indicator_alert::NodeAlert,
     node_tree::{
-        HoverCarded, IndicatorState, NodeAction, NodeCard, NodePlace, NodeStateMessage, NodeValue,
-        PanelItem, PanelNode, PlacedReading,
+        CardedNode, IndicatorState, NodeAction, NodePlace, NodeStateMessage, NodeValue, PanelItem,
+        PanelNode, PlacedReading,
     },
 };
 
@@ -175,19 +175,17 @@ impl PanelNode for BcachefsMember {
     }
 }
 
-impl HoverCarded for BcachefsMember {
-    type CardInput<'input> = PlacedReading<'input, DiskReadings>;
-
+impl CardedNode for BcachefsMember {
     fn name(&self) -> NodeName {
         NodeName::Named(self.partition.clone().into())
     }
 
-    fn card<'node>(
+    fn hover_card<'node>(
         &'node self,
         config: &'node Config,
         _clock: Clock,
-        input: Self::CardInput<'node>,
-    ) -> NodeCard {
+        input: Self::Input<'node>,
+    ) -> HoverCard {
         let readings = input.reading;
         let sections = {
             let member_sections = match self.device(readings) {
@@ -196,6 +194,6 @@ impl HoverCarded for BcachefsMember {
             };
             readings.space.hover_card_with(member_sections)
         };
-        NodeCard::described(sections, &self.gestures(config, input))
+        self.gestures(config, input).hover_card(sections)
     }
 }

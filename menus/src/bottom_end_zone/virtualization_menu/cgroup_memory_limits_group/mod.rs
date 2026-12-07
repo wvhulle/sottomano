@@ -1,6 +1,9 @@
-use sottomano_surfaces::background_runtime::background_work::snapshot_subscription;
+use sottomano_surfaces::{
+    background_runtime::background_work::snapshot_subscription,
+    hover_cards::hover_card_body::hover_card_source_delivery::HoverCard,
+};
 
-use crate::group_indicators::node_tree::HoverCarded;
+use crate::group_indicators::node_tree::CardedNode;
 mod limited_cgroup_row;
 
 use std::{collections::BTreeMap, mem::take};
@@ -32,8 +35,8 @@ pub use self::limited_cgroup_row::{LimitedCgroupMessage, LimitedCgroupRow};
 use super::reconciled_rows::reconciled_rows;
 use crate::group_indicators::{
     node_tree::{
-        GroupState, Liveness, NodeAction, NodeCard, NodePlace, NodeStateMessage, NodeValue,
-        PanelItem, PanelNode, PinState, RestoredStates,
+        GroupState, Liveness, NodeAction, NodePlace, NodeStateMessage, NodeValue, PanelItem,
+        PanelNode, PinState, RestoredStates,
     },
     subscribed_snapshot::SubscribedSnapshot,
 };
@@ -259,22 +262,15 @@ impl PanelNode for CgroupMemoryLimitsGroup {
     }
 }
 
-impl HoverCarded for CgroupMemoryLimitsGroup {
-    type CardInput<'input> = &'input NodeName;
-
-    fn name(&self) -> NodeName {
+impl CgroupMemoryLimitsGroup {
+    pub fn name(&self) -> NodeName {
         NodeName::fixed(IndicatorGroupFamily::CgroupMemoryLimits.title())
     }
 
-    fn card<'node>(
-        &'node self,
-        config: &'node Config,
-        clock: Clock,
-        row: &'node NodeName,
-    ) -> NodeCard {
+    pub fn card(&self, config: &Config, clock: Clock, row: &NodeName) -> Option<HoverCard> {
         match self.cgroups.get(&row.to_string()) {
-            Some(cgroup) => cgroup.card(config, clock, NodePlace::PanelItem),
-            None => NodeCard::default(),
+            Some(cgroup) => Some(cgroup.hover_card(config, clock, NodePlace::PanelItem)),
+            None => None,
         }
     }
 }

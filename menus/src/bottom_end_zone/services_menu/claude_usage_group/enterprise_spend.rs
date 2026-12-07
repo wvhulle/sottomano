@@ -6,7 +6,7 @@ use sottomano_surfaces::{
     background_runtime::clock::Clock,
     glyph_icons::phosphor::{Phosphor, Weight},
     hover_cards::{
-        hover_card_body::{Section, dictionary_table},
+        hover_card_body::{Section, dictionary_table, hover_card_source_delivery::HoverCard},
         value_cells::LabeledValue,
     },
     indicator_group_identity::NodeName,
@@ -32,8 +32,8 @@ use crate::{
         gauge::Gauge,
         indicator_alert::NodeAlert,
         node_tree::{
-            BusLink, HoverCarded, IndicatorState, Liveness, NodeAction, NodeCard, NodePlace,
-            NodeStateMessage, NodeValue, PanelItem, PanelNode, Presence,
+            BusLink, CardedNode, IndicatorState, Liveness, NodeAction, NodePlace, NodeStateMessage,
+            NodeValue, PanelItem, PanelNode, Presence,
         },
         subscribed_snapshot::SubscribedSnapshot,
     },
@@ -247,20 +247,18 @@ impl PanelNode for EnterpriseSpendRow {
     }
 }
 
-impl HoverCarded for EnterpriseSpendRow {
-    type CardInput<'input> = NodePlace;
-
+impl CardedNode for EnterpriseSpendRow {
     fn name(&self) -> NodeName {
         NodeName::fixed(ClaudeEnterpriseSpend::NAME)
     }
 
-    fn card<'node>(
+    fn hover_card<'node>(
         &'node self,
         config: &'node Config,
         _clock: Clock,
-        input: Self::CardInput<'node>,
-    ) -> NodeCard {
-        let sections = {
+        input: Self::Input<'node>,
+    ) -> HoverCard {
+        let sections: Vec<Section> = {
             self.spend
                 .sections_described_by(claude_enterprise_hover_card)
                 .into_iter()
@@ -270,6 +268,6 @@ impl HoverCarded for EnterpriseSpendRow {
                 )
                 .collect()
         };
-        NodeCard::described(sections, &self.gestures(config, input))
+        self.gestures(config, input).hover_card(sections)
     }
 }

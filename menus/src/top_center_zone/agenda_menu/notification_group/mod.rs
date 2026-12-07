@@ -13,6 +13,7 @@ use sottomano_surfaces::{
         icon_glyph::IconGlyph,
         phosphor::{Phosphor, Weight},
     },
+    hover_cards::hover_card_body::hover_card_source_delivery::HoverCard,
     indicator_group_identity::{IndicatorGroupFamily, IndicatorGroupIdentity, NodeName},
     shell_theme::menu_row_metrics::menu_metrics,
 };
@@ -26,8 +27,8 @@ use self::{
 };
 use crate::{
     group_indicators::node_tree::{
-        GroupState, HoverCarded, IndicatorState, NodeAction, NodeCard, NodePlace, NodeStateMessage,
-        PanelItem, PanelNode, PinState,
+        CardedNode, GroupState, IndicatorState, NodeAction, NodePlace, NodeStateMessage, PanelItem,
+        PanelNode, PinState,
     },
     top_center_zone::agenda_menu::quiet_schedule_group::QuietScheduleGroup,
 };
@@ -122,7 +123,7 @@ impl NotificationGroup {
         status: NotificationStatus,
         alert_sound: AlertSound,
         quiet_schedule: &QuietScheduleGroup,
-    ) -> NodeCard {
+    ) -> Option<HoverCard> {
         let headline_name = self.pending_notifications.name();
         let row = self.state.headline_row(row, &headline_name);
         let input = NotificationInput {
@@ -133,15 +134,17 @@ impl NotificationGroup {
         };
         match row {
             name if *name == self.pending_notifications.name() => {
-                self.pending_notifications.card(config, clock, input)
+                Some(self.pending_notifications.hover_card(config, clock, input))
             }
             name if *name == self.do_not_disturb.name() => {
-                self.do_not_disturb.card(config, clock, input)
+                Some(self.do_not_disturb.hover_card(config, clock, input))
             }
-            name if *name == self.alert_sound.name() => {
-                NodeCard::described(Vec::new(), &self.alert_sound.gestures(config, input))
-            }
-            _ => NodeCard::default(),
+            name if *name == self.alert_sound.name() => Some(
+                self.alert_sound
+                    .gestures(config, input)
+                    .hover_card(Vec::new()),
+            ),
+            _ => None,
         }
     }
 

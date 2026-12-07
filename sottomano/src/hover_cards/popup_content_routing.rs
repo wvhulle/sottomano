@@ -6,9 +6,8 @@ use iced::Element;
 use sottomano_menus::{
     bottom_end_zone::{BottomEndMessage, session_menu::menu_routing::SessionMenuMessage},
     group_indicators::{
-        group_events::GroupEvent,
-        indicator_group_interaction::IndicatorGroupInteraction,
-        node_tree::{MenuFocus, NodeCard},
+        group_events::GroupEvent, indicator_group_interaction::IndicatorGroupInteraction,
+        node_tree::MenuFocus,
     },
     group_menus::{
         cascading_layout::popup_growth::growth_away_from,
@@ -268,16 +267,13 @@ impl DesktopShell {
         let MenuFocus::Row(key) = self.panel_contents.group_menus.focus() else {
             return SideCard::Absent;
         };
-        let NodeCard {
-            sections,
-            press_actions,
-        } = self.row_card(&key);
-        let hover_card = HoverCard::new(
-            sections,
-            press_actions,
-            self.panel_alerts.row_lines(&key),
-            CardHeader::Unheaded,
-        );
+        let Some(row_card) = self.row_card(&key) else {
+            return SideCard::Absent;
+        };
+        let hover_card = HoverCard {
+            alerts: self.panel_alerts.row_lines(&key),
+            ..row_card
+        };
         SideCard::Shown(
             self.inspection_card(&hover_card)
                 .view(&self.config)

@@ -5,8 +5,9 @@ use corredo::{
 use iced::{Element, widget::Space};
 use situo_client::LocationUpdate;
 use sottomano_surfaces::{
-    background_runtime::clock::Clock, indicator_group_identity::NodeName,
-    shell_theme::menu_row_metrics::menu_metrics,
+    background_runtime::clock::Clock,
+    hover_cards::hover_card_body::hover_card_source_delivery::HoverCard,
+    indicator_group_identity::NodeName, shell_theme::menu_row_metrics::menu_metrics,
 };
 use sottomano_system_readings::SnapshotSource;
 use sottomano_toml_config::Config;
@@ -14,8 +15,8 @@ use sottomano_toml_config::Config;
 use super::LOCATION_GLYPH;
 use crate::group_indicators::{
     node_tree::{
-        HoverCarded, IndicatorState, NodeAction, NodeCard, NodePlace, NodeStateMessage, NodeValue,
-        PanelItem, PanelNode, PlacedReading,
+        CardedNode, IndicatorState, NodeAction, NodePlace, NodeStateMessage, NodeValue, PanelItem,
+        PanelNode, PlacedReading,
     },
     subscribed_snapshot::SubscribedSnapshot,
 };
@@ -72,21 +73,19 @@ impl PanelNode for LocationSource {
     }
 }
 
-impl HoverCarded for LocationSource {
-    type CardInput<'input> = PlacedReading<'input, SubscribedSnapshot<LocationUpdate>>;
-
+impl CardedNode for LocationSource {
     fn name(&self) -> NodeName {
         NodeName::fixed(LocationUpdate::NAME)
     }
 
-    fn card<'node>(
+    fn hover_card<'node>(
         &'node self,
         config: &'node Config,
         _clock: Clock,
-        input: Self::CardInput<'node>,
-    ) -> NodeCard {
+        input: Self::Input<'node>,
+    ) -> HoverCard {
         let location = input.reading;
         let sections = { location.sections_described_by(|_| Vec::new()) };
-        NodeCard::described(sections, &self.gestures(config, input))
+        self.gestures(config, input).hover_card(sections)
     }
 }

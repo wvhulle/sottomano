@@ -1,3 +1,4 @@
+use sottomano_surfaces::hover_cards::hover_card_body::hover_card_source_delivery::HoverCard;
 use sottomano_system_readings::system_protocol_clients::dbus_desktop_buses::{
     SessionBus, SystemBus,
 };
@@ -37,8 +38,7 @@ use self::player_group::player_identity;
 pub use self::player_group::{PlayerGroup, PlayerMessage};
 use crate::group_indicators::{
     node_tree::{
-        CascadeGroup, NodeAction, NodeCard, NodePlace, NodeStateMessage, PanelNode, Presence,
-        RestoredStates,
+        CascadeGroup, NodeAction, NodePlace, NodeStateMessage, PanelNode, Presence, RestoredStates,
     },
     subscribed_snapshot::SubscribedSnapshot,
 };
@@ -159,14 +159,14 @@ impl MediaPlayers {
         config: &Config,
         clock: Clock,
         desktop_entries: &DesktopEntries,
-    ) -> NodeCard {
+    ) -> Option<HoverCard> {
         match self
             .players
             .values()
             .find(|player| player.state.identity == *identity)
         {
             Some(player) => player.card(row, config, clock, desktop_entries),
-            None => NodeCard::default(),
+            None => None,
         }
     }
 }

@@ -1,4 +1,7 @@
-use std::time::{Duration, Instant};
+use std::{
+    borrow::Cow,
+    time::{Duration, Instant},
+};
 
 use sottomano_system_readings::delivery_cadence_drivers::DeliveryCadence;
 use sottomano_toml_config::severity::Severity;
@@ -6,7 +9,9 @@ use sottomano_toml_config::severity::Severity;
 use super::Section;
 use crate::{
     background_runtime::clock::Clock,
-    hover_cards::{CardHeader, IndicatorKey, PressAction},
+    hover_cards::{CardHeader, HoverTarget, IndicatorKey, MouseGesture, PressAction},
+    indicator_group_identity::NodeName,
+    menu_handles::menu_pins::GroupMenuPin,
 };
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -94,6 +99,35 @@ impl HoverCard {
             alerts,
             header,
         }
+    }
+
+    #[must_use]
+    pub fn shown_for(
+        self,
+        target: &HoverTarget,
+        card_key: &IndicatorKey,
+        alerts: Vec<AlertLine>,
+    ) -> Self {
+        let HoverTarget::PinnedOnPanel(panel_pin) = target else {
+            return Self { alerts, ..self };
+        };
+        let header = CardHeader::Pinned {
+            group_title: NodeName::fixed(card_key.group.family.title()),
+            pin: panel_pin.clone(),
+        };
+        let expands_group = matches!(panel_pin.entry, GroupMenuPin::Group(_))
+            && self
+                .gestures
+                .iter()
+                .all(|press_action| press_action.gesture != MouseGesture::LeftClick);
+        let mut gestures = self.gestures;
+        if expands_group {
+            gestures.push(PressAction {
+                gesture: MouseGesture::LeftClick,
+                does: Cow::Borrowed("expand or collapse the group"),
+            });
+        }
+        Self::new(self.sections, gestures, alerts, header)
     }
 }
 

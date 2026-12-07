@@ -81,5 +81,8 @@ pub fn gguf_model_card_sections(gguf_model_card: &GgufModelCard) -> Vec<Section>
     if metadata_rows.is_empty() {
         return Vec::new();
     }
-    vec![Section::new("GGUF metadata", dictionary_table(metadata_rows))]
+    vec![Section::new(
+        "GGUF metadata",
+        dictionary_table(metadata_rows),
+    )]
 }

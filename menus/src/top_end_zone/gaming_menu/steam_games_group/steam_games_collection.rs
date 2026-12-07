@@ -5,7 +5,7 @@ use iced::{
 };
 use sottomano_surfaces::{
     background_runtime::{background_work::snapshot_subscription, clock::Clock},
-    hover_cards::IndicatorKey,
+    hover_cards::{IndicatorKey, hover_card_body::hover_card_source_delivery::HoverCard},
     icon_catalog::drawable_icon_catalog::IconCatalog,
     indicator_group_identity::NodeName,
 };
@@ -21,7 +21,7 @@ use super::{
 };
 use crate::{
     group_indicators::node_tree::{
-        CascadeGroup, NodeAction, NodeCard, NodePlace, NodeStateMessage, PanelNode, PlacedReading,
+        CascadeGroup, NodeAction, NodePlace, NodeStateMessage, PanelNode, PlacedReading,
         RestoredStates,
     },
     panel_menus::menu_update::ShellRequest,
@@ -126,10 +126,10 @@ impl SteamGamesGroup {
     }
 
     #[must_use]
-    pub fn card(&self, key: &IndicatorKey, config: &Config, clock: Clock) -> NodeCard {
+    pub fn card(&self, key: &IndicatorKey, config: &Config, clock: Clock) -> Option<HoverCard> {
         let row = NodeName::Named(key.name.clone());
         let Some(library_usage) = self.library_usage.get() else {
-            return NodeCard::default();
+            return None;
         };
         if key.group == self.tools.state.identity {
             return self.tools.card(config, library_usage, &row);

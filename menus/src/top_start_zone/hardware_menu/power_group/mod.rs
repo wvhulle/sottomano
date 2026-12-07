@@ -13,7 +13,7 @@ use sottomano_surfaces::{
         icon_glyph::IconGlyph,
         phosphor::{Phosphor, Weight},
     },
-    hover_cards::hover_card_body::hover_card_source_delivery::AlertWatch,
+    hover_cards::hover_card_body::hover_card_source_delivery::{AlertWatch, HoverCard},
     indicator_group_identity::{IndicatorGroupFamily, IndicatorGroupIdentity, NodeName},
     shell_theme::menu_row_metrics::menu_metrics,
 };
@@ -38,8 +38,8 @@ use self::{
 };
 use crate::group_indicators::{
     node_tree::{
-        AlertDeclaration, BusLink, GroupState, HoverCarded, IndicatorState, Liveness, NodeAction,
-        NodeCard, NodePlace, NodeStateMessage, PanelItem, PanelNode, PinState, Presence,
+        AlertDeclaration, BusLink, CardedNode, GroupState, IndicatorState, Liveness, NodeAction,
+        NodePlace, NodeStateMessage, PanelItem, PanelNode, PinState, Presence,
     },
     subscribed_snapshot::SubscribedSnapshot,
 };
@@ -409,36 +409,36 @@ impl PanelNode for PowerGroup {
     }
 }
 
-impl HoverCarded for PowerGroup {
-    type CardInput<'input> = &'input NodeName;
-
-    fn name(&self) -> NodeName {
+impl PowerGroup {
+    pub fn name(&self) -> NodeName {
         NodeName::fixed(IndicatorGroupFamily::Power.title())
     }
 
-    fn card<'node>(
-        &'node self,
-        config: &'node Config,
-        clock: Clock,
-        row: &'node NodeName,
-    ) -> NodeCard {
+    pub fn card(&self, config: &Config, clock: Clock, row: &NodeName) -> Option<HoverCard> {
         match row {
-            name if *name == self.power_profile.name() => {
-                self.power_profile.card(config, clock, NodePlace::PanelItem)
-            }
-            name if *name == self.battery_charge.name() => {
-                self.battery_charge
-                    .card(config, clock, self.row_input(NodePlace::PanelItem))
-            }
-            name if *name == self.power_flow.name() => {
-                self.power_flow
-                    .card(config, clock, self.row_input(NodePlace::PanelItem))
-            }
+            name if *name == self.power_profile.name() => Some(self.power_profile.hover_card(
+                config,
+                clock,
+                NodePlace::PanelItem,
+            )),
+            name if *name == self.battery_charge.name() => Some(self.battery_charge.hover_card(
+                config,
+                clock,
+                self.row_input(NodePlace::PanelItem),
+            )),
+            name if *name == self.power_flow.name() => Some(self.power_flow.hover_card(
+                config,
+                clock,
+                self.row_input(NodePlace::PanelItem),
+            )),
             name if *name == self.battery_time_left.name() => {
-                self.battery_time_left
-                    .card(config, clock, self.row_input(NodePlace::PanelItem))
+                Some(self.battery_time_left.hover_card(
+                    config,
+                    clock,
+                    self.row_input(NodePlace::PanelItem),
+                ))
             }
-            _ => NodeCard::default(),
+            _ => None,
         }
     }
 }

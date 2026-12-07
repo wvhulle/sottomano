@@ -4,6 +4,7 @@ use corredo::popovers::{MenuRow, MenuRowContent};
 use iced::Element;
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
+    hover_cards::hover_card_body::{Section, hover_card_source_delivery::HoverCard},
     indicator_group_identity::NodeName,
     shell_theme::{
         engaged_looks::status_glyph,
@@ -16,8 +17,7 @@ use sottomano_toml_config::{Config, severity::Severity};
 
 use super::ci_task::{CiRunnerKind, WatchedCiRunner};
 use crate::group_indicators::node_tree::{
-    HoverCarded, IndicatorState, NodeAction, NodeCard, NodePlace, NodeStateMessage, PanelItem,
-    PanelNode,
+    CardedNode, IndicatorState, NodeAction, NodePlace, NodeStateMessage, PanelItem, PanelNode,
 };
 
 const FAILED_RUNNER_LOOK: StatusLook = StatusLook {
@@ -91,21 +91,19 @@ impl PanelNode for CiRunnerFailureRow {
     }
 }
 
-impl HoverCarded for CiRunnerFailureRow {
-    type CardInput<'input> = CiRunnerInput<'input>;
-
+impl CardedNode for CiRunnerFailureRow {
     fn name(&self) -> NodeName {
         NodeName::Named(Cow::Owned(self.runner_label.clone()))
     }
 
-    fn card<'node>(
+    fn hover_card<'node>(
         &'node self,
         config: &'node Config,
         _clock: Clock,
-        input: Self::CardInput<'node>,
-    ) -> NodeCard {
+        input: Self::Input<'node>,
+    ) -> HoverCard {
         let watched = input.watched;
-        let sections = { watched.failure_section().into_iter().collect() };
-        NodeCard::described(sections, &self.gestures(config, input))
+        let sections: Vec<Section> = { watched.failure_section().into_iter().collect() };
+        self.gestures(config, input).hover_card(sections)
     }
 }

@@ -13,7 +13,7 @@ use sottomano_surfaces::{
         phosphor::{Phosphor, Weight},
     },
     hover_cards::{
-        hover_card_body::{Section, dictionary_table},
+        hover_card_body::{Section, dictionary_table, hover_card_source_delivery::HoverCard},
         value_cells::{LabeledValue, ValueCell},
     },
     indicator_group_identity::NodeName,
@@ -24,8 +24,8 @@ use sottomano_toml_config::Config;
 
 use super::{RUNTIME_CONFIGURATION_NAME, VoiceReadings};
 use crate::group_indicators::node_tree::{
-    HoverCarded, IndicatorState, NodeAction, NodeCard, NodePlace, NodeStateMessage, NodeValue,
-    PanelItem, PanelNode, PlacedReading,
+    CardedNode, IndicatorState, NodeAction, NodePlace, NodeStateMessage, NodeValue, PanelItem,
+    PanelNode, PlacedReading,
 };
 
 fn runtime_configuration_rows(engine: &DictationEngine) -> impl Iterator<Item = LabeledValue> {
@@ -113,19 +113,17 @@ impl PanelNode for RuntimeConfiguration {
     }
 }
 
-impl HoverCarded for RuntimeConfiguration {
-    type CardInput<'input> = PlacedReading<'input, VoiceReadings>;
-
+impl CardedNode for RuntimeConfiguration {
     fn name(&self) -> NodeName {
         NodeName::fixed(RUNTIME_CONFIGURATION_NAME)
     }
 
-    fn card<'node>(
+    fn hover_card<'node>(
         &'node self,
         config: &'node Config,
         _clock: Clock,
-        input: Self::CardInput<'node>,
-    ) -> NodeCard {
+        input: Self::Input<'node>,
+    ) -> HoverCard {
         let readings = input.reading;
         let sections = 'sections: {
             let Some(loaded) = readings.loaded_engine() else {
@@ -135,6 +133,6 @@ impl HoverCarded for RuntimeConfiguration {
                 .engine
                 .hover_card_with(runtime_configuration_hover_card(loaded))
         };
-        NodeCard::described(sections, &self.gestures(config, input))
+        self.gestures(config, input).hover_card(sections)
     }
 }

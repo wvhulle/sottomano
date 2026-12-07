@@ -8,7 +8,9 @@ use sottomano_surfaces::{
         phosphor::{Phosphor, Weight},
     },
     hover_cards::{
-        hover_card_body::{Section, SectionTable, dictionary_table},
+        hover_card_body::{
+            Section, SectionTable, dictionary_table, hover_card_source_delivery::HoverCard,
+        },
         value_cells::LabeledValue,
     },
     indicator_group_identity::NodeName,
@@ -19,7 +21,9 @@ use sottomano_surfaces::{
 };
 use sottomano_system_readings::{
     SnapshotFetch,
-    battery_power_profiles::upower_battery_state::{Battery, ChargeStatus, ChargerLimit, ChargerSupply},
+    battery_power_profiles::upower_battery_state::{
+        Battery, ChargeStatus, ChargerLimit, ChargerSupply,
+    },
 };
 use sottomano_toml_config::{Config, severity::Severity};
 use uom::si::{f64::Power, power::watt};
@@ -31,8 +35,8 @@ use super::{
 use crate::group_indicators::{
     indicator_alert::NodeAlert,
     node_tree::{
-        HoverCarded, IndicatorState, Liveness, NodeAction, NodeCard, NodePlace, NodeStateMessage,
-        NodeValue, PanelItem, PanelNode,
+        CardedNode, IndicatorState, Liveness, NodeAction, NodePlace, NodeStateMessage, NodeValue,
+        PanelItem, PanelNode,
     },
     subscribed_snapshot::SubscribedSnapshot,
 };
@@ -262,19 +266,17 @@ impl PanelNode for PowerFlow {
     }
 }
 
-impl HoverCarded for PowerFlow {
-    type CardInput<'input> = PowerRowInput<'input>;
-
+impl CardedNode for PowerFlow {
     fn name(&self) -> NodeName {
         NodeName::fixed(POWER_FLOW_INDICATOR_NAME)
     }
 
-    fn card<'node>(
+    fn hover_card<'node>(
         &'node self,
         config: &'node Config,
         _clock: Clock,
-        input: Self::CardInput<'node>,
-    ) -> NodeCard {
+        input: Self::Input<'node>,
+    ) -> HoverCard {
         let readings = input.readings;
         let profile = input.profile;
         let sections = 'sections: {
@@ -291,6 +293,6 @@ impl HoverCarded for PowerFlow {
                 .chain(readings.battery.hover_card_with(draw.hover_card()))
                 .collect()
         };
-        NodeCard::described(sections, &self.gestures(config, input))
+        self.gestures(config, input).hover_card(sections)
     }
 }

@@ -4,7 +4,9 @@ pub mod menu_routing;
 pub mod voice_dictation_group;
 
 use sottomano_surfaces::{
-    background_runtime::clock::Clock, hover_cards::IndicatorKey, indicator_group_identity::NodeName,
+    background_runtime::clock::Clock,
+    hover_cards::{IndicatorKey, hover_card_body::hover_card_source_delivery::HoverCard},
+    indicator_group_identity::NodeName,
 };
 use sottomano_system_readings::desktop_windows_apps::desktop_entries::DesktopEntries;
 use sottomano_toml_config::Config;
@@ -12,7 +14,6 @@ use sottomano_toml_config::Config;
 use self::{
     audio_group::AudioGroup, media_group::MediaPlayers, voice_dictation_group::VoiceDictationGroup,
 };
-use crate::group_indicators::node_tree::{HoverCarded, NodeCard};
 
 #[derive(Default)]
 pub struct MediaMenu {
@@ -29,7 +30,7 @@ impl MediaMenu {
         config: &Config,
         clock: Clock,
         desktop_entries: &DesktopEntries,
-    ) -> NodeCard {
+    ) -> Option<HoverCard> {
         let row = NodeName::Named(key.name.clone());
         match &key.group {
             group if *group == self.audio_group.state.identity => {

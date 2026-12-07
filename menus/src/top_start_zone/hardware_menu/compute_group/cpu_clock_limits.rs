@@ -9,7 +9,7 @@ use sottomano_surfaces::{
         phosphor::{Phosphor, Weight},
     },
     hover_cards::{
-        hover_card_body::{Section, dictionary_table},
+        hover_card_body::{Section, dictionary_table, hover_card_source_delivery::HoverCard},
         value_cells::LabeledValue,
     },
     indicator_group_identity::NodeName,
@@ -27,8 +27,8 @@ use super::{ComputeReadings, core_grid_sections::cpu_ranges};
 use crate::group_indicators::{
     indicator_alert::NodeAlert,
     node_tree::{
-        HoverCarded, IndicatorState, NodeAction, NodeCard, NodePlace, NodeStateMessage, NodeValue,
-        PanelItem, PanelNode, PlacedReading,
+        CardedNode, IndicatorState, NodeAction, NodePlace, NodeStateMessage, NodeValue, PanelItem,
+        PanelNode, PlacedReading,
     },
 };
 
@@ -172,19 +172,17 @@ impl PanelNode for CpuClockLimits {
     }
 }
 
-impl HoverCarded for CpuClockLimits {
-    type CardInput<'input> = PlacedReading<'input, ComputeReadings>;
-
+impl CardedNode for CpuClockLimits {
     fn name(&self) -> NodeName {
         NodeName::fixed(CPU_CLOCK_LIMITS_NAME)
     }
 
-    fn card<'node>(
+    fn hover_card<'node>(
         &'node self,
         config: &'node Config,
         _clock: Clock,
-        input: Self::CardInput<'node>,
-    ) -> NodeCard {
+        input: Self::Input<'node>,
+    ) -> HoverCard {
         let readings = input.reading;
         let sections = {
             readings.cpu_clock.sections_described_by(|cpu_clock| {
@@ -206,6 +204,6 @@ impl HoverCarded for CpuClockLimits {
                 )]
             })
         };
-        NodeCard::described(sections, &self.gestures(config, input))
+        self.gestures(config, input).hover_card(sections)
     }
 }

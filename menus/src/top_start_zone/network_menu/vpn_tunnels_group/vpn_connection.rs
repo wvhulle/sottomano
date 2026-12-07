@@ -5,7 +5,7 @@ use sottomano_surfaces::{
     glyph_icons::phosphor::{Phosphor, Weight},
     hover_cards::{
         MouseGesture,
-        hover_card_body::{Section, dictionary_table},
+        hover_card_body::{Section, dictionary_table, hover_card_source_delivery::HoverCard},
         value_cells::LabeledValue,
     },
     indicator_group_identity::NodeName,
@@ -27,8 +27,8 @@ use sottomano_toml_config::{Config, severity::Severity};
 use super::VpnReadings;
 use crate::group_indicators::{
     node_tree::{
-        GestureResponse, HoverCarded, IndicatorState, NodeAction, NodeCard, NodeGesture,
-        NodeGestures, NodePlace, NodeStateMessage, NodeValue, PanelItem, PanelNode, PlacedReading,
+        CardedNode, GestureResponse, IndicatorState, NodeAction, NodeGesture, NodeGestures,
+        NodePlace, NodeStateMessage, NodeValue, PanelItem, PanelNode, PlacedReading,
     },
     toggle_control::SwitchPosition,
 };
@@ -94,29 +94,28 @@ fn vpn_connection_hover_card(connection: &VpnConnection) -> Vec<Section> {
         ServerBanner::Message(banner) => vec![LabeledValue::new("Banner", banner.as_str())],
         ServerBanner::Silent => Vec::new(),
     };
-    vec![
-        Section::new(
-            "Connection",
-            dictionary_table(
-                [protocol]
-                    .into_iter()
-                    .chain(gateway)
-                    .chain([state_entry])
-                    .chain(assigned_address("IPv4", &tunnel.ipv4))
-                    .chain(assigned_address("IPv6", &tunnel.ipv6))
-                    .chain(
-                        tunnel
-                            .dns
-                            .iter()
-                            .map(|nameserver| LabeledValue::new("DNS", nameserver.as_str())),
-                    ),
-            ),
+    vec![Section::new(
+        "Connection",
+        dictionary_table(
+            [protocol]
+                .into_iter()
+                .chain(gateway)
+                .chain([state_entry])
+                .chain(assigned_address("IPv4", &tunnel.ipv4))
+                .chain(assigned_address("IPv6", &tunnel.ipv6))
+                .chain(
+                    tunnel
+                        .dns
+                        .iter()
+                        .map(|nameserver| LabeledValue::new("DNS", nameserver.as_str())),
+                ),
         ),
-    ]
+    )]
     .into_iter()
-    .chain((!banner_entries.is_empty()).then(|| {
-        Section::new("Banner", dictionary_table(banner_entries))
-    }))
+    .chain(
+        (!banner_entries.is_empty())
+            .then(|| Section::new("Banner", dictionary_table(banner_entries))),
+    )
     .collect()
 }
 
@@ -241,25 +240,23 @@ impl PanelNode for VpnConnectionRow {
     }
 }
 
-impl HoverCarded for VpnConnectionRow {
-    type CardInput<'input> = PlacedReading<'input, VpnReadings>;
-
+impl CardedNode for VpnConnectionRow {
     fn name(&self) -> NodeName {
         Self::row_name(&self.connection)
     }
 
-    fn card<'node>(
+    fn hover_card<'node>(
         &'node self,
         config: &'node Config,
         _clock: Clock,
-        input: Self::CardInput<'node>,
-    ) -> NodeCard {
+        input: Self::Input<'node>,
+    ) -> HoverCard {
         let readings = input.reading;
         let sections = {
             readings
                 .network_manager_vpns
                 .hover_card_with(vpn_connection_hover_card(&self.connection))
         };
-        NodeCard::described(sections, &self.gestures(config, input))
+        self.gestures(config, input).hover_card(sections)
     }
 }

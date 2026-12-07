@@ -16,7 +16,7 @@ use sottomano_surfaces::{
     },
     hover_cards::{
         MouseGesture,
-        hover_card_body::{Section, dictionary_table},
+        hover_card_body::{Section, dictionary_table, hover_card_source_delivery::HoverCard},
         value_cells::LabeledValue,
     },
     indicator_group_identity::NodeName,
@@ -37,8 +37,8 @@ use super::{DICTATION_GLYPH, VoiceReadings, speech_model::model_load_error_rows}
 use crate::group_indicators::{
     indicator_alert::NodeAlert,
     node_tree::{
-        GestureResponse, HoverCarded, IndicatorState, NodeAction, NodeCard, NodeGesture,
-        NodeGestures, NodePlace, NodeStateMessage, NodeValue, PanelItem, PanelNode, PlacedReading,
+        CardedNode, GestureResponse, IndicatorState, NodeAction, NodeGesture, NodeGestures,
+        NodePlace, NodeStateMessage, NodeValue, PanelItem, PanelNode, PlacedReading,
     },
     toggle_control::SwitchPosition,
 };
@@ -290,25 +290,23 @@ impl PanelNode for DictationPhaseSwitch {
     }
 }
 
-impl HoverCarded for DictationPhaseSwitch {
-    type CardInput<'input> = PlacedReading<'input, VoiceReadings>;
-
+impl CardedNode for DictationPhaseSwitch {
     fn name(&self) -> NodeName {
         NodeName::fixed(NotulistDictation::NAME)
     }
 
-    fn card<'node>(
+    fn hover_card<'node>(
         &'node self,
         config: &'node Config,
         _clock: Clock,
-        input: Self::CardInput<'node>,
-    ) -> NodeCard {
+        input: Self::Input<'node>,
+    ) -> HoverCard {
         let readings = input.reading;
         let sections = {
             readings
                 .dictation
                 .sections_described_by(notulist_dictation_hover_card)
         };
-        NodeCard::described(sections, &self.gestures(config, input))
+        self.gestures(config, input).hover_card(sections)
     }
 }

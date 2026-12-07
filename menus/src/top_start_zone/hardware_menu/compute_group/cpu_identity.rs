@@ -9,7 +9,10 @@ use sottomano_surfaces::{
         icon_glyph::IconGlyph,
         phosphor::{Phosphor, Weight},
     },
-    hover_cards::{hover_card_body::Section, vendor_logo::VendorLogo},
+    hover_cards::{
+        hover_card_body::{Section, hover_card_source_delivery::HoverCard},
+        vendor_logo::VendorLogo,
+    },
     indicator_group_identity::NodeName,
     shell_theme::{menu_row_metrics::menu_metrics, themed_text::panel_text},
 };
@@ -22,8 +25,8 @@ use sottomano_toml_config::Config;
 
 use crate::group_indicators::{
     node_tree::{
-        BusLink, HoverCarded, IndicatorState, Liveness, NodeAction, NodeCard, NodePlace,
-        NodeStateMessage, NodeValue, PanelItem, PanelNode, Presence,
+        BusLink, CardedNode, IndicatorState, Liveness, NodeAction, NodePlace, NodeStateMessage,
+        NodeValue, PanelItem, PanelNode, Presence,
     },
     subscribed_snapshot::SubscribedSnapshot,
 };
@@ -140,23 +143,21 @@ impl PanelNode for CpuIdentity {
     }
 }
 
-impl HoverCarded for CpuIdentity {
-    type CardInput<'input> = NodePlace;
-
+impl CardedNode for CpuIdentity {
     fn name(&self) -> NodeName {
         NodeName::fixed(CPU_IDENTITY_NAME)
     }
 
-    fn card<'node>(
+    fn hover_card<'node>(
         &'node self,
         config: &'node Config,
         _clock: Clock,
-        input: Self::CardInput<'node>,
-    ) -> NodeCard {
+        input: Self::Input<'node>,
+    ) -> HoverCard {
         let sections = {
             self.hardware
                 .sections_described_by(|hardware| vec![Section::from(&hardware.cpu)])
         };
-        NodeCard::described(sections, &self.gestures(config, input))
+        self.gestures(config, input).hover_card(sections)
     }
 }

@@ -1,6 +1,10 @@
 use corredo::popovers::{MenuItem, MenuRowLayout};
 use iced::Element;
-use sottomano_surfaces::{background_runtime::clock::Clock, indicator_group_identity::NodeName};
+use sottomano_surfaces::{
+    background_runtime::clock::Clock,
+    hover_cards::hover_card_body::hover_card_source_delivery::HoverCard,
+    indicator_group_identity::NodeName,
+};
 use sottomano_toml_config::Config;
 
 use super::{AppearanceMessage, LayerAppearanceControls};
@@ -10,7 +14,7 @@ use crate::{
         setting_switch_row::SwitchRowInput,
         settings_group_header::pinned_view,
     },
-    group_indicators::node_tree::{NodeCard, NodePlace, PanelNode},
+    group_indicators::node_tree::{NodePlace, PanelNode},
 };
 
 impl LayerAppearanceControls {
@@ -149,7 +153,7 @@ impl LayerAppearanceControls {
     }
 
     #[must_use]
-    pub fn card(&self, row: &NodeName, config: &Config) -> Option<NodeCard> {
+    pub fn card(&self, row: &NodeName, config: &Config) -> Option<HoverCard> {
         if let Some(slider_card) = [
             &self.opacity,
             &self.corner_radius,
@@ -160,44 +164,46 @@ impl LayerAppearanceControls {
         .into_iter()
         .find(|slider_row| slider_row.name() == *row)
         .map(|slider_row| {
-            NodeCard::described(
-                slider_row.slider.readout_hover_card(),
-                &slider_row.gestures(config, NodePlace::PanelItem),
-            )
+            slider_row
+                .gestures(config, NodePlace::PanelItem)
+                .hover_card(slider_row.slider.readout_hover_card())
         }) {
             return Some(slider_card);
         }
         match row {
-            name if *name == self.blur.name() => Some(NodeCard::described(
-                Vec::new(),
-                &self.blur.gestures(
-                    config,
-                    SwitchRowInput {
-                        setting: self.backdrop_blur,
-                        place: NodePlace::PanelItem,
-                    },
-                ),
-            )),
-            name if *name == self.shadow.name() => Some(NodeCard::described(
-                Vec::new(),
-                &self.shadow.gestures(
-                    config,
-                    SwitchRowInput {
-                        setting: self.shadow_casting,
-                        place: NodePlace::PanelItem,
-                    },
-                ),
-            )),
-            name if *name == self.outline.name() => Some(NodeCard::described(
-                Vec::new(),
-                &self.outline.gestures(
-                    config,
-                    SwitchRowInput {
-                        setting: self.outline_tracing,
-                        place: NodePlace::PanelItem,
-                    },
-                ),
-            )),
+            name if *name == self.blur.name() => Some(
+                self.blur
+                    .gestures(
+                        config,
+                        SwitchRowInput {
+                            setting: self.backdrop_blur,
+                            place: NodePlace::PanelItem,
+                        },
+                    )
+                    .hover_card(Vec::new()),
+            ),
+            name if *name == self.shadow.name() => Some(
+                self.shadow
+                    .gestures(
+                        config,
+                        SwitchRowInput {
+                            setting: self.shadow_casting,
+                            place: NodePlace::PanelItem,
+                        },
+                    )
+                    .hover_card(Vec::new()),
+            ),
+            name if *name == self.outline.name() => Some(
+                self.outline
+                    .gestures(
+                        config,
+                        SwitchRowInput {
+                            setting: self.outline_tracing,
+                            place: NodePlace::PanelItem,
+                        },
+                    )
+                    .hover_card(Vec::new()),
+            ),
             _ => None,
         }
     }

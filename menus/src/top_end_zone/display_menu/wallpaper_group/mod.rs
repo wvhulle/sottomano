@@ -1,8 +1,9 @@
 use corredo::engagement::Engagement;
+use sottomano_surfaces::hover_cards::hover_card_body::hover_card_source_delivery::HoverCard;
 use sottomano_system_readings::system_protocol_clients::dbus_desktop_buses::SystemBus;
 
 use crate::{
-    group_indicators::node_tree::{BusLink, HoverCarded, NodeValue, PlacedReading},
+    group_indicators::node_tree::{BusLink, CardedNode, NodeValue, PlacedReading},
     top_end_zone::display_menu::wallpaper_group::{
         article::WallpaperArticle, place::WallpaperPlace,
     },
@@ -41,8 +42,8 @@ use self::{
 };
 use crate::group_indicators::{
     node_tree::{
-        GroupState, IndicatorState, Liveness, NodeAction, NodeCard, NodePlace, NodeStateMessage,
-        PanelItem, PanelNode, PinState, Presence,
+        GroupState, IndicatorState, Liveness, NodeAction, NodePlace, NodeStateMessage, PanelItem,
+        PanelNode, PinState, Presence,
     },
     subscribed_snapshot::SubscribedSnapshot,
 };
@@ -380,39 +381,40 @@ impl PanelNode for WallpaperGroup {
     }
 }
 
-impl HoverCarded for WallpaperGroup {
-    type CardInput<'input> = &'input NodeName;
-
-    fn name(&self) -> NodeName {
+impl WallpaperGroup {
+    pub fn name(&self) -> NodeName {
         NodeName::fixed(IndicatorGroupFamily::Wallpaper.title())
     }
 
-    fn card<'node>(
-        &'node self,
-        config: &'node Config,
-        clock: Clock,
-        row: &'node NodeName,
-    ) -> NodeCard {
+    pub fn card(&self, config: &Config, clock: Clock, row: &NodeName) -> Option<HoverCard> {
         let headline_name = self.wallpaper_lookup.name();
         let row = self.state.headline_row(row, &headline_name);
         match row {
             name if *name == self.wallpaper_lookup.name() => {
-                self.wallpaper_lookup
-                    .card(config, clock, self.row_input(NodePlace::PanelItem))
+                Some(self.wallpaper_lookup.hover_card(
+                    config,
+                    clock,
+                    self.row_input(NodePlace::PanelItem),
+                ))
             }
-            name if *name == self.wallpaper_place.name() => {
-                self.wallpaper_place
-                    .card(config, clock, self.row_input(NodePlace::PanelItem))
-            }
+            name if *name == self.wallpaper_place.name() => Some(self.wallpaper_place.hover_card(
+                config,
+                clock,
+                self.row_input(NodePlace::PanelItem),
+            )),
             name if *name == self.wallpaper_article.name() => {
-                self.wallpaper_article
-                    .card(config, clock, self.row_input(NodePlace::PanelItem))
+                Some(self.wallpaper_article.hover_card(
+                    config,
+                    clock,
+                    self.row_input(NodePlace::PanelItem),
+                ))
             }
-            name if *name == self.wallpaper_photo.name() => {
-                self.wallpaper_photo
-                    .card(config, clock, self.row_input(NodePlace::PanelItem))
-            }
-            _ => NodeCard::default(),
+            name if *name == self.wallpaper_photo.name() => Some(self.wallpaper_photo.hover_card(
+                config,
+                clock,
+                self.row_input(NodePlace::PanelItem),
+            )),
+            _ => None,
         }
     }
 }

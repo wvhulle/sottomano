@@ -8,6 +8,7 @@ use iced::{
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
     glyph_icons::phosphor::{Phosphor, Weight},
+    hover_cards::hover_card_body::hover_card_source_delivery::HoverCard,
     indicator_group_identity::NodeName,
     localized_text::{localized_durations::duration_text, localized_quantities::Quantity},
     shell_theme::{
@@ -28,8 +29,8 @@ use crate::{
         indicator_alert::NodeAlert,
         indicator_drawing::{ReadoutBadge, badged},
         node_tree::{
-            HoverCarded, IndicatorState, NodeAction, NodeCard, NodePlace, NodeStateMessage,
-            NodeValue, PanelItem, PanelNode, PlacedReading, Presence,
+            CardedNode, IndicatorState, NodeAction, NodePlace, NodeStateMessage, NodeValue,
+            PanelItem, PanelNode, PlacedReading, Presence,
         },
         subscribed_snapshot::SubscribedSnapshot,
     },
@@ -139,22 +140,20 @@ impl PanelNode for BootDuration {
     }
 }
 
-impl HoverCarded for BootDuration {
-    type CardInput<'input> = PlacedReading<'input, SubscribedSnapshot<BootTimeline>>;
-
+impl CardedNode for BootDuration {
     fn name(&self) -> NodeName {
         NodeName::fixed(BootTimeline::NAME)
     }
 
-    fn card<'node>(
+    fn hover_card<'node>(
         &'node self,
         config: &'node Config,
         _clock: Clock,
-        input: Self::CardInput<'node>,
-    ) -> NodeCard {
+        input: Self::Input<'node>,
+    ) -> HoverCard {
         let boot = input.reading;
         let sections = { boot.sections_described_by(boot_timeline_hover_card) };
-        NodeCard::described(sections, &self.gestures(config, input))
+        self.gestures(config, input).hover_card(sections)
     }
 }
 
@@ -245,19 +244,17 @@ impl PanelNode for StartupUnits {
     }
 }
 
-impl HoverCarded for StartupUnits {
-    type CardInput<'input> = PlacedReading<'input, SubscribedSnapshot<BootTimeline>>;
-
+impl CardedNode for StartupUnits {
     fn name(&self) -> NodeName {
         NodeName::fixed(STARTUP_UNITS_NAME)
     }
 
-    fn card<'node>(
+    fn hover_card<'node>(
         &'node self,
         config: &'node Config,
         _clock: Clock,
-        input: Self::CardInput<'node>,
-    ) -> NodeCard {
+        input: Self::Input<'node>,
+    ) -> HoverCard {
         let boot = input.reading;
         let sections = 'sections: {
             let Some(timeline) = boot.get() else {
@@ -265,6 +262,6 @@ impl HoverCarded for StartupUnits {
             };
             boot.hover_card_with(StartupUnitsTimeline { timeline }.hover_card())
         };
-        NodeCard::described(sections, &self.gestures(config, input))
+        self.gestures(config, input).hover_card(sections)
     }
 }

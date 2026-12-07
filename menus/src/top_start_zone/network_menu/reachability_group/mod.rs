@@ -13,7 +13,7 @@ use sottomano_surfaces::{
         icon_glyph::IconGlyph,
         phosphor::{Phosphor, Weight},
     },
-    hover_cards::hover_card_body::hover_card_source_delivery::AlertWatch,
+    hover_cards::hover_card_body::hover_card_source_delivery::{AlertWatch, HoverCard},
     indicator_group_identity::{IndicatorGroupFamily, IndicatorGroupIdentity, NodeName},
     shell_theme::menu_row_metrics::menu_metrics,
 };
@@ -37,8 +37,8 @@ use self::{
 };
 use crate::group_indicators::{
     node_tree::{
-        AlertDeclaration, BusLink, GroupState, HoverCarded, IndicatorState, NodeAction, NodeCard,
-        NodePlace, NodeStateMessage, PanelItem, PanelNode, PinState, PlacedReading, Presence,
+        AlertDeclaration, BusLink, CardedNode, GroupState, IndicatorState, NodeAction, NodePlace,
+        NodeStateMessage, PanelItem, PanelNode, PinState, PlacedReading, Presence,
     },
     subscribed_snapshot::SubscribedSnapshot,
 };
@@ -391,36 +391,32 @@ impl PanelNode for ReachabilityGroup {
     }
 }
 
-impl HoverCarded for ReachabilityGroup {
-    type CardInput<'input> = &'input NodeName;
-
-    fn name(&self) -> NodeName {
+impl ReachabilityGroup {
+    pub fn name(&self) -> NodeName {
         NodeName::fixed(IndicatorGroupFamily::Reachability.title())
     }
 
-    fn card<'node>(
-        &'node self,
-        config: &'node Config,
-        clock: Clock,
-        row: &'node NodeName,
-    ) -> NodeCard {
+    pub fn card(&self, config: &Config, clock: Clock, row: &NodeName) -> Option<HoverCard> {
         let headline_name = self.uplink_state.name();
         let row = self.state.headline_row(row, &headline_name);
         let input = self.row_input(NodePlace::PanelItem);
         match row {
-            name if *name == self.uplink_state.name() => {
-                self.uplink_state.card(config, clock, NodePlace::PanelItem)
+            name if *name == self.uplink_state.name() => Some(self.uplink_state.hover_card(
+                config,
+                clock,
+                NodePlace::PanelItem,
+            )),
+            name if *name == self.download.name() => {
+                Some(self.download.hover_card(config, clock, input))
             }
-            name if *name == self.download.name() => self.download.card(config, clock, input),
-            name if *name == self.upload.name() => self.upload.card(config, clock, input),
-            name if *name == self.internet_round_trip.name() => {
+            name if *name == self.upload.name() => {
+                Some(self.upload.hover_card(config, clock, input))
+            }
+            name if *name == self.internet_round_trip.name() => Some(
                 self.internet_round_trip
-                    .card(config, clock, NodePlace::PanelItem)
-            }
-            _ => NodeCard {
-                sections: Vec::new(),
-                press_actions: Vec::new(),
-            },
+                    .hover_card(config, clock, NodePlace::PanelItem),
+            ),
+            _ => None,
         }
     }
 }

@@ -12,7 +12,7 @@ use sottomano_surfaces::{
         simple_icons::SimpleIcon,
     },
     hover_cards::{
-        hover_card_body::{Section, dictionary_table},
+        hover_card_body::{Section, dictionary_table, hover_card_source_delivery::HoverCard},
         value_cells::{LabeledValue, ValueCell},
     },
     indicator_group_identity::NodeName,
@@ -25,8 +25,8 @@ use uom::si::length::kilometer;
 use super::estimate_accuracy::deciding_source_glyph;
 use crate::group_indicators::{
     node_tree::{
-        HoverCarded, IndicatorState, NodeAction, NodeCard, NodePlace, NodeStateMessage, NodeValue,
-        PanelItem, PanelNode, PlacedReading,
+        CardedNode, IndicatorState, NodeAction, NodePlace, NodeStateMessage, NodeValue, PanelItem,
+        PanelNode, PlacedReading,
     },
     subscribed_snapshot::SubscribedSnapshot,
 };
@@ -208,19 +208,17 @@ impl PanelNode for PlaceFix {
     }
 }
 
-impl HoverCarded for PlaceFix {
-    type CardInput<'input> = PlacedReading<'input, SubscribedSnapshot<LocationUpdate>>;
-
+impl CardedNode for PlaceFix {
     fn name(&self) -> NodeName {
         NodeName::fixed("Place")
     }
 
-    fn card<'node>(
+    fn hover_card<'node>(
         &'node self,
         config: &'node Config,
         _clock: Clock,
-        input: Self::CardInput<'node>,
-    ) -> NodeCard {
+        input: Self::Input<'node>,
+    ) -> HoverCard {
         let location = input.reading;
         let sections = 'sections: {
             let Some(fix) = location.get() else {
@@ -228,6 +226,6 @@ impl HoverCarded for PlaceFix {
             };
             location.hover_card_with(PlaceIndicator { location: fix }.hover_card())
         };
-        NodeCard::described(sections, &self.gestures(config, input))
+        self.gestures(config, input).hover_card(sections)
     }
 }

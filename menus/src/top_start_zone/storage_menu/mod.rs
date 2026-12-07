@@ -1,6 +1,6 @@
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
-    hover_cards::IndicatorKey,
+    hover_cards::{IndicatorKey, hover_card_body::hover_card_source_delivery::HoverCard},
     indicator_group_identity::{IndicatorGroupFamily, NodeName},
 };
 use sottomano_toml_config::Config;
@@ -9,7 +9,6 @@ use self::{
     mtp_device_group::MtpDeviceGroup, physical_drive_group::PhysicalDriveGroup,
     storage_space_group::StorageSpaceGroup,
 };
-use crate::group_indicators::node_tree::NodeCard;
 
 pub mod menu_routing;
 mod mount_discovery;
@@ -34,7 +33,7 @@ impl StorageMenu {
     }
 
     #[must_use]
-    pub fn card(&self, key: &IndicatorKey, config: &Config, clock: Clock) -> NodeCard {
+    pub fn card(&self, key: &IndicatorKey, config: &Config, clock: Clock) -> Option<HoverCard> {
         let identity = &key.group;
         let row = &NodeName::Named(key.name.clone());
         match identity.family {
@@ -47,7 +46,7 @@ impl StorageMenu {
             IndicatorGroupFamily::PortableDevice => {
                 self.mtp_device_group.card(identity, row, config, clock)
             }
-            _ => NodeCard::default(),
+            _ => None,
         }
     }
 }

@@ -1,6 +1,7 @@
 use corredo::engagement::Engagement;
+use sottomano_surfaces::hover_cards::hover_card_body::hover_card_source_delivery::HoverCard;
 
-use crate::group_indicators::node_tree::HoverCarded;
+use crate::group_indicators::node_tree::CardedNode;
 mod calendar_date;
 pub(crate) mod time_of_day;
 mod zone_clock;
@@ -32,8 +33,8 @@ use self::{
 };
 use crate::group_indicators::{
     node_tree::{
-        GroupState, IndicatorState, NodeAction, NodeCard, NodePlace, NodeStateMessage, PanelItem,
-        PanelNode, PinState,
+        GroupState, IndicatorState, NodeAction, NodePlace, NodeStateMessage, PanelItem, PanelNode,
+        PinState,
     },
     subscribed_snapshot::SubscribedSnapshot,
 };
@@ -268,36 +269,35 @@ impl PanelNode for ClockGroup {
     }
 }
 
-impl HoverCarded for ClockGroup {
-    type CardInput<'input> = &'input NodeName;
-
-    fn name(&self) -> NodeName {
+impl ClockGroup {
+    pub fn name(&self) -> NodeName {
         NodeName::fixed(IndicatorGroupFamily::Clock.title())
     }
 
-    fn card<'node>(
-        &'node self,
-        config: &'node Config,
-        clock: Clock,
-        row: &'node NodeName,
-    ) -> NodeCard {
+    pub fn card(&self, config: &Config, clock: Clock, row: &NodeName) -> Option<HoverCard> {
         let headline_name = self.time_of_day.name();
         let row = self.state.headline_row(row, &headline_name);
         match row {
-            name if *name == self.time_of_day.name() => {
-                self.time_of_day.card(config, clock, NodePlace::PanelItem)
-            }
-            name if *name == self.calendar_date.name() => {
-                self.calendar_date.card(config, clock, NodePlace::PanelItem)
-            }
+            name if *name == self.time_of_day.name() => Some(self.time_of_day.hover_card(
+                config,
+                clock,
+                NodePlace::PanelItem,
+            )),
+            name if *name == self.calendar_date.name() => Some(self.calendar_date.hover_card(
+                config,
+                clock,
+                NodePlace::PanelItem,
+            )),
             name => match self
                 .zone_clocks
                 .clocks
                 .iter()
                 .find(|zone_clock| zone_clock.name() == *name)
             {
-                Some(zone_clock) => zone_clock.card(config, clock, NodePlace::PanelItem),
-                None => NodeCard::default(),
+                Some(zone_clock) => {
+                    Some(zone_clock.hover_card(config, clock, NodePlace::PanelItem))
+                }
+                None => None,
             },
         }
     }

@@ -7,7 +7,7 @@ use sottomano_surfaces::{
         phosphor::{Phosphor, Weight},
     },
     hover_cards::{
-        hover_card_body::{Section, headed_table},
+        hover_card_body::{Section, headed_table, hover_card_source_delivery::HoverCard},
         keyed_record_table::{ColumnHeading, TableRecord},
     },
     indicator_group_identity::NodeName,
@@ -26,8 +26,8 @@ use uom::si::ratio::percent;
 use crate::group_indicators::{
     indicator_alert::NodeAlert,
     node_tree::{
-        HoverCarded, IndicatorState, Liveness, NodeAction, NodeCard, NodePlace, NodeStateMessage,
-        NodeValue, PanelItem, PanelNode,
+        CardedNode, IndicatorState, Liveness, NodeAction, NodePlace, NodeStateMessage, NodeValue,
+        PanelItem, PanelNode,
     },
     subscribed_snapshot::SubscribedSnapshot,
 };
@@ -189,20 +189,18 @@ impl PanelNode for StallPressure {
     }
 }
 
-impl HoverCarded for StallPressure {
-    type CardInput<'input> = NodePlace;
-
+impl CardedNode for StallPressure {
     fn name(&self) -> NodeName {
         NodeName::fixed(MemoryStallPressure::NAME)
     }
 
-    fn card<'node>(
+    fn hover_card<'node>(
         &'node self,
         config: &'node Config,
         _clock: Clock,
-        input: Self::CardInput<'node>,
-    ) -> NodeCard {
+        input: Self::Input<'node>,
+    ) -> HoverCard {
         let sections = { self.pressure.sections_described_by(memory_stall_hover_card) };
-        NodeCard::described(sections, &self.gestures(config, input))
+        self.gestures(config, input).hover_card(sections)
     }
 }

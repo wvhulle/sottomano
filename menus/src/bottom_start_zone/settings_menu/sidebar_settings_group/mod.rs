@@ -9,6 +9,7 @@ use sottomano_surfaces::{
         icon_glyph::IconGlyph,
         phosphor::{Phosphor, Weight},
     },
+    hover_cards::hover_card_body::hover_card_source_delivery::HoverCard,
     indicator_group_identity::{IndicatorGroupFamily, IndicatorGroupIdentity, NodeName},
     shell_theme::shell_layer_appearance::ShellLayer,
     workspace_switcher::{
@@ -26,8 +27,8 @@ use crate::{
     },
     group_indicators::{
         node_tree::{
-            GroupState, IndicatorState, NodeAction, NodeCard, NodeOpening, NodePlace,
-            NodeStateMessage, PanelNode, PlacedReading,
+            GroupState, IndicatorState, NodeAction, NodeOpening, NodePlace, NodeStateMessage,
+            PanelNode, PlacedReading,
         },
         toggle_control::{SwitchPosition, SwitchPresses},
     },
@@ -169,30 +170,32 @@ impl SidebarSettingsGroup {
         config: &Config,
         workspace_switcher: &WorkspaceSwitcher,
         _clock: Clock,
-    ) -> NodeCard {
+    ) -> Option<HoverCard> {
         match self.layer.card(row, config) {
-            Some(card) => card,
-            None if *row == self.workspaces_sidebar.name() => NodeCard::described(
-                Vec::new(),
-                &self.workspaces_sidebar.gestures(
-                    config,
-                    SwitchRowInput {
-                        setting: workspace_switcher.placement,
-                        place: NodePlace::PanelItem,
-                    },
-                ),
+            Some(card) => Some(card),
+            None if *row == self.workspaces_sidebar.name() => Some(
+                self.workspaces_sidebar
+                    .gestures(
+                        config,
+                        SwitchRowInput {
+                            setting: workspace_switcher.placement,
+                            place: NodePlace::PanelItem,
+                        },
+                    )
+                    .hover_card(Vec::new()),
             ),
-            None if *row == self.auto_collapse.name() => NodeCard::described(
-                Vec::new(),
-                &self.auto_collapse.gestures(
-                    config,
-                    SwitchRowInput {
-                        setting: workspace_switcher.empty_workspace_folding.mode,
-                        place: NodePlace::PanelItem,
-                    },
-                ),
+            None if *row == self.auto_collapse.name() => Some(
+                self.auto_collapse
+                    .gestures(
+                        config,
+                        SwitchRowInput {
+                            setting: workspace_switcher.empty_workspace_folding.mode,
+                            place: NodePlace::PanelItem,
+                        },
+                    )
+                    .hover_card(Vec::new()),
             ),
-            None => NodeCard::default(),
+            None => None,
         }
     }
 

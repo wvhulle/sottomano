@@ -15,7 +15,8 @@ use sottomano_surfaces::{
         phosphor::{Phosphor, Weight},
     },
     hover_cards::{
-        hover_card_body::{Section, dictionary_table},
+        CardHeader,
+        hover_card_body::{Section, dictionary_table, hover_card_source_delivery::HoverCard},
         value_cells::LabeledValue,
     },
     indicator_group_identity::{IndicatorGroupFamily, IndicatorGroupIdentity, NodeName},
@@ -31,8 +32,8 @@ use super::{LibraryEntry, entries_in_role, install_size::size_text};
 use crate::{
     bottom_end_zone::session_menu::RowSelection,
     group_indicators::node_tree::{
-        GroupState, IndicatorState, NodeAction, NodeCard, NodePlace, NodeStateMessage, PanelItem,
-        PanelNode, PinState, PlacedReading, RestoredStates,
+        GroupState, IndicatorState, NodeAction, NodePlace, NodeStateMessage, PanelItem, PanelNode,
+        PinState, PlacedReading, RestoredStates,
     },
 };
 
@@ -230,30 +231,36 @@ impl SteamTools {
         config: &Config,
         library_usage: &SteamLibraryUsage,
         row: &NodeName,
-    ) -> NodeCard {
+    ) -> Option<HoverCard> {
         let tools = sorted_tools(library_usage);
         let Some(entry) = tools
             .iter()
             .find(|entry| NodeName::Named(entry.installed_app.name.clone().into()) == *row)
         else {
-            return NodeCard::default();
+            return None;
         };
         let Some(tool_row) = self
             .tool_rows
             .iter()
             .find(|tool_row| tool_row.app_name == entry.installed_app.name)
         else {
-            return NodeCard::from(tool_sections(entry, config));
+            return Some(HoverCard::new(
+                tool_sections(entry, config),
+                Vec::new(),
+                Vec::new(),
+                CardHeader::Unheaded,
+            ));
         };
-        NodeCard::described(
-            tool_sections(entry, config),
-            &tool_row.gestures(
-                config,
-                PlacedReading {
-                    reading: entry.installed_app,
-                    place: NodePlace::PanelItem,
-                },
-            ),
+        Some(
+            tool_row
+                .gestures(
+                    config,
+                    PlacedReading {
+                        reading: entry.installed_app,
+                        place: NodePlace::PanelItem,
+                    },
+                )
+                .hover_card(tool_sections(entry, config)),
         )
     }
 

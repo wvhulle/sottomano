@@ -10,7 +10,7 @@ use sottomano_surfaces::{
         phosphor::{Phosphor, Weight},
     },
     hover_cards::{
-        hover_card_body::{Section, dictionary_table},
+        hover_card_body::{Section, dictionary_table, hover_card_source_delivery::HoverCard},
         value_cells::LabeledValue,
         vendor_logo::VendorLogo,
     },
@@ -25,8 +25,8 @@ use super::gpu_device_access::{GpuDevice, GpuDeviceAccess};
 use crate::group_indicators::{
     gauge::Gauge,
     node_tree::{
-        HoverCarded, IndicatorState, NodeAction, NodeCard, NodePlace, NodeStateMessage, PanelItem,
-        PanelNode, PlacedReading,
+        CardedNode, IndicatorState, NodeAction, NodePlace, NodeStateMessage, PanelItem, PanelNode,
+        PlacedReading,
     },
 };
 
@@ -107,21 +107,19 @@ impl PanelNode for GpuLoad {
     }
 }
 
-impl HoverCarded for GpuLoad {
-    type CardInput<'input> = PlacedReading<'input, GpuDevice>;
-
+impl CardedNode for GpuLoad {
     fn name(&self) -> NodeName {
         NodeName::fixed(GpuSnapshot::NAME)
     }
 
-    fn card<'node>(
+    fn hover_card<'node>(
         &'node self,
         config: &'node Config,
         _clock: Clock,
-        input: Self::CardInput<'node>,
-    ) -> NodeCard {
+        input: Self::Input<'node>,
+    ) -> HoverCard {
         let device = input.reading;
-        let sections = {
+        let sections: Vec<Section> = {
             let model_sections = [Section::from(&device.model)];
             match &device.access {
                 GpuDeviceAccess::Readable { snapshot, .. } => snapshot
@@ -135,6 +133,6 @@ impl HoverCarded for GpuLoad {
                     .collect(),
             }
         };
-        NodeCard::described(sections, &self.gestures(config, input))
+        self.gestures(config, input).hover_card(sections)
     }
 }

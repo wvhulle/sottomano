@@ -10,7 +10,7 @@ use sottomano_surfaces::{
         phosphor::{Phosphor, Weight},
     },
     hover_cards::{
-        hover_card_body::{Section, dictionary_table},
+        hover_card_body::{Section, dictionary_table, hover_card_source_delivery::HoverCard},
         value_cells::LabeledValue,
     },
     indicator_group_identity::NodeName,
@@ -32,8 +32,8 @@ use super::gpu_device_access::{GpuDevice, GpuDeviceAccess};
 use crate::group_indicators::{
     gauge::Gauge,
     node_tree::{
-        HoverCarded, IndicatorState, NodeAction, NodeCard, NodePlace, NodeStateMessage, PanelItem,
-        PanelNode, PlacedReading,
+        CardedNode, IndicatorState, NodeAction, NodePlace, NodeStateMessage, PanelItem, PanelNode,
+        PlacedReading,
     },
     subscribed_snapshot::SubscribedSnapshot,
 };
@@ -197,19 +197,17 @@ impl PanelNode for GpuMemoryUse {
     }
 }
 
-impl HoverCarded for GpuMemoryUse {
-    type CardInput<'input> = PlacedReading<'input, GpuDevice>;
-
+impl CardedNode for GpuMemoryUse {
     fn name(&self) -> NodeName {
         NodeName::fixed(GPU_MEMORY_NAME)
     }
 
-    fn card<'node>(
+    fn hover_card<'node>(
         &'node self,
         config: &'node Config,
         _clock: Clock,
-        input: Self::CardInput<'node>,
-    ) -> NodeCard {
+        input: Self::Input<'node>,
+    ) -> HoverCard {
         let device = input.reading;
         let sections = 'sections: {
             let GpuDeviceAccess::Readable { snapshot, .. } = &device.access else {
@@ -224,6 +222,6 @@ impl HoverCarded for GpuMemoryUse {
                 .chain(self.processes.sections_described_by(gpu_processes_sections))
                 .collect()
         };
-        NodeCard::described(sections, &self.gestures(config, input))
+        self.gestures(config, input).hover_card(sections)
     }
 }

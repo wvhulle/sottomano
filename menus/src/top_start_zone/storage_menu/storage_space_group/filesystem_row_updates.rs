@@ -10,7 +10,7 @@ use super::{
     subvolume_usage::{SubvolumeSpace, subvolume_row_name},
 };
 use crate::group_indicators::node_tree::{
-    HoverCarded, IndicatorState, NodeAction, NodeStateMessage, PanelNode,
+    CardedNode, IndicatorState, NodeAction, NodeStateMessage, PanelNode,
 };
 
 impl FilesystemCard {

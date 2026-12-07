@@ -12,7 +12,9 @@ use sottomano_surfaces::{
         phosphor::{Phosphor, Weight},
     },
     hover_cards::{
-        hover_card_body::{Section, SectionWidget, headed_table},
+        hover_card_body::{
+            Section, SectionWidget, headed_table, hover_card_source_delivery::HoverCard,
+        },
         keyed_record_table::{ColumnHeading, TableRecord},
     },
     indicator_group_identity::NodeName,
@@ -29,8 +31,8 @@ use sottomano_toml_config::Config;
 use super::{TailnetReadings, running_presence};
 use crate::group_indicators::{
     node_tree::{
-        HoverCarded, IndicatorState, Liveness, NodeAction, NodeCard, NodePlace, NodeStateMessage,
-        PanelItem, PanelNode, PlacedReading, Presence,
+        CardedNode, IndicatorState, Liveness, NodeAction, NodePlace, NodeStateMessage, PanelItem,
+        PanelNode, PlacedReading, Presence,
     },
     subscribed_snapshot::SubscribedSnapshot,
 };
@@ -275,23 +277,21 @@ impl PanelNode for InboundAccess {
     }
 }
 
-impl HoverCarded for InboundAccess {
-    type CardInput<'input> = PlacedReading<'input, TailnetReadings>;
-
+impl CardedNode for InboundAccess {
     fn name(&self) -> NodeName {
         NodeName::fixed(Self::NAME)
     }
 
-    fn card<'node>(
+    fn hover_card<'node>(
         &'node self,
         config: &'node Config,
         _clock: Clock,
-        input: Self::CardInput<'node>,
-    ) -> NodeCard {
+        input: Self::Input<'node>,
+    ) -> HoverCard {
         let sections = {
             self.inbound_access
                 .sections_described_by(tailscale_inbound_access_sections)
         };
-        NodeCard::described(sections, &self.gestures(config, input))
+        self.gestures(config, input).hover_card(sections)
     }
 }

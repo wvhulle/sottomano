@@ -1,6 +1,7 @@
+use sottomano_surfaces::hover_cards::hover_card_body::hover_card_source_delivery::HoverCard;
 use sottomano_system_readings::system_protocol_clients::dbus_desktop_buses::SystemBus;
 
-use crate::group_indicators::node_tree::{BusLink, HoverCarded};
+use crate::group_indicators::node_tree::{BusLink, CardedNode};
 pub mod open_tasks;
 pub mod upcoming_events;
 
@@ -38,7 +39,7 @@ use self::{
 };
 use crate::group_indicators::{
     node_tree::{
-        AlertDeclaration, GroupState, IndicatorState, Liveness, NodeAction, NodeCard, NodePlace,
+        AlertDeclaration, GroupState, IndicatorState, Liveness, NodeAction, NodePlace,
         NodeStateMessage, PanelItem, PanelNode, PinState, Presence,
     },
     subscribed_snapshot::SubscribedSnapshot,
@@ -305,28 +306,24 @@ impl PanelNode for CaldavGroup {
     }
 }
 
-impl HoverCarded for CaldavGroup {
-    type CardInput<'input> = &'input NodeName;
-
-    fn name(&self) -> NodeName {
+impl CaldavGroup {
+    pub fn name(&self) -> NodeName {
         NodeName::fixed(IndicatorGroupFamily::Caldav.title())
     }
 
-    fn card<'node>(
-        &'node self,
-        config: &'node Config,
-        clock: Clock,
-        row: &'node NodeName,
-    ) -> NodeCard {
+    pub fn card(&self, config: &Config, clock: Clock, row: &NodeName) -> Option<HoverCard> {
         match row {
-            name if *name == self.upcoming_events.name() => {
-                self.upcoming_events
-                    .card(config, clock, NodePlace::PanelItem)
-            }
-            name if *name == self.open_tasks.name() => {
-                self.open_tasks.card(config, clock, NodePlace::PanelItem)
-            }
-            _ => NodeCard::default(),
+            name if *name == self.upcoming_events.name() => Some(self.upcoming_events.hover_card(
+                config,
+                clock,
+                NodePlace::PanelItem,
+            )),
+            name if *name == self.open_tasks.name() => Some(self.open_tasks.hover_card(
+                config,
+                clock,
+                NodePlace::PanelItem,
+            )),
+            _ => None,
         }
     }
 }

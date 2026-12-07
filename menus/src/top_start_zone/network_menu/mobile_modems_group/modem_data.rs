@@ -10,7 +10,7 @@ use sottomano_surfaces::{
         phosphor::{Phosphor, Weight},
     },
     hover_cards::{
-        hover_card_body::{Section, dictionary_table},
+        hover_card_body::{Section, dictionary_table, hover_card_source_delivery::HoverCard},
         value_cells::LabeledValue,
     },
     indicator_group_identity::NodeName,
@@ -22,8 +22,8 @@ use sottomano_toml_config::Config;
 
 use super::mobile_modem::MobileModemReadings;
 use crate::group_indicators::node_tree::{
-    HoverCarded, IndicatorState, NodeAction, NodeCard, NodePlace, NodeStateMessage, PanelItem,
-    PanelNode, PlacedReading,
+    CardedNode, IndicatorState, NodeAction, NodePlace, NodeStateMessage, PanelItem, PanelNode,
+    PlacedReading,
 };
 
 pub(super) const MOBILE_DATA_NAME: &str = "Mobile data";
@@ -71,19 +71,17 @@ impl PanelNode for ModemData {
     }
 }
 
-impl HoverCarded for ModemData {
-    type CardInput<'input> = PlacedReading<'input, MobileModemReadings>;
-
+impl CardedNode for ModemData {
     fn name(&self) -> NodeName {
         NodeName::fixed(MOBILE_DATA_NAME)
     }
 
-    fn card<'node>(
+    fn hover_card<'node>(
         &'node self,
         config: &'node Config,
         _clock: Clock,
-        input: Self::CardInput<'node>,
-    ) -> NodeCard {
+        input: Self::Input<'node>,
+    ) -> HoverCard {
         let readings = input.reading;
         let sections = match readings.modem.traffic {
             BearerTraffic::Counted { received, sent } => vec![Section::new(
@@ -95,6 +93,6 @@ impl HoverCarded for ModemData {
             )],
             BearerTraffic::Uncounted => Vec::new(),
         };
-        NodeCard::described(sections, &self.gestures(config, input))
+        self.gestures(config, input).hover_card(sections)
     }
 }

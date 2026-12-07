@@ -10,7 +10,9 @@ use sottomano_surfaces::{
         phosphor::{Phosphor, Weight},
     },
     hover_cards::{
-        hover_card_body::{Section, SectionTitle, dictionary_table},
+        hover_card_body::{
+            Section, SectionTitle, dictionary_table, hover_card_source_delivery::HoverCard,
+        },
         value_cells::LabeledValue,
     },
     indicator_group_identity::NodeName,
@@ -33,8 +35,8 @@ use super::{
 };
 use crate::group_indicators::{
     node_tree::{
-        HoverCarded, IndicatorState, NodeAction, NodeCard, NodePlace, NodeStateMessage, NodeValue,
-        PanelItem, PanelNode, PlacedReading,
+        CardedNode, IndicatorState, NodeAction, NodePlace, NodeStateMessage, NodeValue, PanelItem,
+        PanelNode, PlacedReading,
     },
     subscribed_snapshot::SubscribedSnapshot,
 };
@@ -155,21 +157,19 @@ impl PanelNode for CpuFrequency {
     }
 }
 
-impl HoverCarded for CpuFrequency {
-    type CardInput<'input> = PlacedReading<'input, ComputeReadings>;
-
+impl CardedNode for CpuFrequency {
     fn name(&self) -> NodeName {
         NodeName::fixed(CpuClock::NAME)
     }
 
-    fn card<'node>(
+    fn hover_card<'node>(
         &'node self,
         config: &'node Config,
         _clock: Clock,
-        input: Self::CardInput<'node>,
-    ) -> NodeCard {
+        input: Self::Input<'node>,
+    ) -> HoverCard {
         let readings = input.reading;
-        let sections = {
+        let sections: Vec<Section> = {
             let live = readings.live();
             let summary = readings.cpu_clock.sections_described_by(|cpu_clock| {
                 let frequency = |key, frequency: Option<Frequency>| {
@@ -201,6 +201,6 @@ impl HoverCarded for CpuFrequency {
             });
             summary.into_iter().chain(per_chiplet).collect()
         };
-        NodeCard::described(sections, &self.gestures(config, input))
+        self.gestures(config, input).hover_card(sections)
     }
 }

@@ -1,4 +1,6 @@
-use crate::group_indicators::node_tree::{HoverCarded, PlacedReading};
+use sottomano_surfaces::hover_cards::hover_card_body::hover_card_source_delivery::HoverCard;
+
+use crate::group_indicators::node_tree::PlacedReading;
 pub mod appearance_presets;
 pub mod appearance_presets_group;
 pub mod compositor_styling_group;
@@ -40,7 +42,7 @@ use self::{
     tooltip_settings_group::TooltipSettingsGroup,
 };
 use crate::{
-    group_indicators::node_tree::{NodeCard, NodePlace, PanelNode},
+    group_indicators::node_tree::{NodePlace, PanelNode},
     panel_menus::app_launcher_menu::AppLauncherMenu,
 };
 
@@ -147,7 +149,7 @@ impl SettingsMenu {
         config: &Config,
         clock: Clock,
         input: SettingsMenuInput<'_>,
-    ) -> NodeCard {
+    ) -> Option<HoverCard> {
         let row = &NodeName::Named(key.name.clone());
         match key.group.family {
             IndicatorGroupFamily::AppearancePresets => {
@@ -177,7 +179,7 @@ impl SettingsMenu {
                 self.launcher_settings_group
                     .card(row, config, input.app_launcher_menu)
             }
-            _ => NodeCard::default(),
+            _ => None,
         }
     }
 }

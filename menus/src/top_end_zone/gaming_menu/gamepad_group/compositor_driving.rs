@@ -9,7 +9,7 @@ use sottomano_surfaces::{
         icon_glyph::IconGlyph,
         phosphor::{Phosphor, Weight},
     },
-    hover_cards::hover_card_body::{Section, SectionWidget},
+    hover_cards::hover_card_body::{Section, SectionWidget, hover_card_source_delivery::HoverCard},
     indicator_group_identity::NodeName,
     shell_theme::{
         engaged_looks::status_glyph, menu_row_metrics::menu_metrics, status_look::StatusLook,
@@ -20,8 +20,8 @@ use sottomano_toml_config::Config;
 use super::{ControllerCustody, ControllerRowInput, GamepadReadings};
 use crate::group_indicators::{
     node_tree::{
-        GestureResponse, HoverCarded, IndicatorState, NodeAction, NodeCard, NodeGesture,
-        NodeGestures, NodePlace, NodeStateMessage, PanelItem, PanelNode,
+        CardedNode, GestureResponse, IndicatorState, NodeAction, NodeGesture, NodeGestures,
+        NodePlace, NodeStateMessage, PanelItem, PanelNode,
     },
     toggle_control::SwitchPosition,
 };
@@ -150,24 +150,22 @@ impl PanelNode for CompositorDrivingRow {
     }
 }
 
-impl HoverCarded for CompositorDrivingRow {
-    type CardInput<'input> = ControllerRowInput<'input>;
-
+impl CardedNode for CompositorDrivingRow {
     fn name(&self) -> NodeName {
         NodeName::fixed(COMPOSITOR_DRIVING_NAME)
     }
 
-    fn card<'node>(
+    fn hover_card<'node>(
         &'node self,
         config: &'node Config,
         _clock: Clock,
-        input: Self::CardInput<'node>,
-    ) -> NodeCard {
+        input: Self::Input<'node>,
+    ) -> HoverCard {
         let sections = {
             input
                 .readings
                 .compositor_driving_hover_card(input.gamepad.slot)
         };
-        NodeCard::described(sections, &self.gestures(config, input))
+        self.gestures(config, input).hover_card(sections)
     }
 }

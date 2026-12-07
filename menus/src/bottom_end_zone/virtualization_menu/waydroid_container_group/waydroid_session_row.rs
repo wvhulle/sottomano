@@ -12,7 +12,7 @@ use sottomano_surfaces::{
         phosphor::{Phosphor, Weight},
     },
     hover_cards::{
-        hover_card_body::{Section, dictionary_table},
+        hover_card_body::{Section, dictionary_table, hover_card_source_delivery::HoverCard},
         value_cells::LabeledValue,
     },
     indicator_group_identity::NodeName,
@@ -37,9 +37,8 @@ use crate::{
     bottom_end_zone::virtualization_menu::row_power::{power_change_task, power_switched},
     group_indicators::{
         node_tree::{
-            GestureResponse, HoverCarded, IndicatorState, NodeAction, NodeCard, NodeGesture,
-            NodeGestures, NodePlace, NodeStateMessage, NodeValue, PanelItem, PanelNode,
-            PlacedReading,
+            CardedNode, GestureResponse, IndicatorState, NodeAction, NodeGesture, NodeGestures,
+            NodePlace, NodeStateMessage, NodeValue, PanelItem, PanelNode, PlacedReading,
         },
         toggle_control::SwitchPosition,
     },
@@ -199,19 +198,17 @@ impl PanelNode for WaydroidSessionRow {
     }
 }
 
-impl HoverCarded for WaydroidSessionRow {
-    type CardInput<'input> = PlacedReading<'input, WaydroidReadings>;
-
+impl CardedNode for WaydroidSessionRow {
     fn name(&self) -> NodeName {
         NodeName::fixed(SESSION_ROW_NAME)
     }
 
-    fn card<'node>(
+    fn hover_card<'node>(
         &'node self,
         config: &'node Config,
         _clock: Clock,
-        input: Self::CardInput<'node>,
-    ) -> NodeCard {
+        input: Self::Input<'node>,
+    ) -> HoverCard {
         let readings = input.reading;
         let sections = 'sections: {
             let Some(WaydroidState::Session {
@@ -234,6 +231,6 @@ impl HoverCarded for WaydroidSessionRow {
             }
             vec![Section::new("Status", dictionary_table(detail_entries))]
         };
-        NodeCard::described(sections, &self.gestures(config, input))
+        self.gestures(config, input).hover_card(sections)
     }
 }

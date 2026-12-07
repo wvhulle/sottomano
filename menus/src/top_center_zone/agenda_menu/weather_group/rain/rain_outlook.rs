@@ -2,6 +2,7 @@ use corredo::popovers::{MenuRow, MenuRowContent};
 use iced::{Element, widget::Space};
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
+    hover_cards::hover_card_body::hover_card_source_delivery::HoverCard,
     indicator_group_identity::NodeName,
     shell_theme::{
         engaged_looks::status_glyph, menu_row_metrics::menu_metrics, status_look::StatusLook,
@@ -20,8 +21,8 @@ use super::{
 };
 use crate::group_indicators::{
     node_tree::{
-        HoverCarded, IndicatorState, MissingCause, NodeAction, NodeCard, NodePlace,
-        NodeStateMessage, NodeValue, PanelItem, PanelNode, Presence,
+        CardedNode, IndicatorState, MissingCause, NodeAction, NodePlace, NodeStateMessage,
+        NodeValue, PanelItem, PanelNode, Presence,
     },
     snapshot_absence::AbsenceCause,
     subscribed_snapshot::SubscribedSnapshot,
@@ -191,19 +192,17 @@ impl PanelNode for RainOutlook {
     }
 }
 
-impl HoverCarded for RainOutlook {
-    type CardInput<'input> = NodePlace;
-
+impl CardedNode for RainOutlook {
     fn name(&self) -> NodeName {
         NodeName::fixed(RAIN_INDICATOR_NAME)
     }
 
-    fn card<'node>(
+    fn hover_card<'node>(
         &'node self,
         config: &'node Config,
         clock: Clock,
-        input: Self::CardInput<'node>,
-    ) -> NodeCard {
+        input: Self::Input<'node>,
+    ) -> HoverCard {
         let sections = 'sections: {
             let Some(forecast) = self.rain_forecast(config) else {
                 let radar_sections = self
@@ -234,6 +233,6 @@ impl HoverCarded for RainOutlook {
                 .chain(radar_failure.into_iter().flatten())
                 .collect()
         };
-        NodeCard::described(sections, &self.gestures(config, input))
+        self.gestures(config, input).hover_card(sections)
     }
 }

@@ -1,6 +1,8 @@
-use sottomano_surfaces::background_runtime::background_work::snapshot_subscription;
+use sottomano_surfaces::{
+    background_runtime::background_work::snapshot_subscription,
+    hover_cards::hover_card_body::hover_card_source_delivery::HoverCard,
+};
 
-use crate::group_indicators::node_tree::HoverCarded;
 mod incus_instance_row;
 
 use std::{collections::BTreeMap, mem::take};
@@ -35,8 +37,8 @@ pub use self::incus_instance_row::{IncusInstanceMessage, IncusInstanceRow, Incus
 use super::{engine_containers::engine_failure_label, reconciled_rows::reconciled_rows};
 use crate::group_indicators::{
     node_tree::{
-        GroupState, Liveness, NodeAction, NodeCard, NodePlace, NodeStateMessage, PanelItem,
-        PanelNode, PinState, RestoredStates,
+        GroupState, Liveness, NodeAction, NodePlace, NodeStateMessage, PanelItem, PanelNode,
+        PinState, RestoredStates,
     },
     snapshot_absence::AbsenceCause,
     subscribed_snapshot::SubscribedSnapshot,
@@ -360,25 +362,19 @@ impl PanelNode for IncusInstancesGroup {
     }
 }
 
-impl HoverCarded for IncusInstancesGroup {
-    type CardInput<'input> = &'input NodeName;
-
-    fn name(&self) -> NodeName {
+impl IncusInstancesGroup {
+    pub fn name(&self) -> NodeName {
         NodeName::fixed(IndicatorGroupFamily::IncusInstances.title())
     }
 
-    fn card<'node>(
-        &'node self,
-        config: &'node Config,
-        _clock: Clock,
-        row: &'node NodeName,
-    ) -> NodeCard {
+    pub fn card(&self, config: &Config, _clock: Clock, row: &NodeName) -> Option<HoverCard> {
         match self.instances.get(&row.to_string()) {
-            Some(instance) => NodeCard::described(
-                instance.record.sections(),
-                &instance.gestures(config, NodePlace::PanelItem),
+            Some(instance) => Some(
+                instance
+                    .gestures(config, NodePlace::PanelItem)
+                    .hover_card(instance.record.sections()),
             ),
-            None => NodeCard::default(),
+            None => None,
         }
     }
 }

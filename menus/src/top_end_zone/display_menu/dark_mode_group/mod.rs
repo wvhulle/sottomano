@@ -1,6 +1,6 @@
 use situo_client::LocationUpdate;
+use sottomano_surfaces::hover_cards::hover_card_body::hover_card_source_delivery::HoverCard;
 
-use crate::group_indicators::node_tree::HoverCarded;
 mod auto_switch;
 pub mod color_mode_switch;
 mod offset_slider;
@@ -43,8 +43,8 @@ use self::{
 };
 use crate::group_indicators::{
     node_tree::{
-        BusLink, GroupState, IndicatorState, NodeAction, NodeCard, NodeOpening, NodePlace,
-        NodeStateMessage, PanelItem, PanelNode, PinState,
+        BusLink, GroupState, IndicatorState, NodeAction, NodeOpening, NodePlace, NodeStateMessage,
+        PanelItem, PanelNode, PinState,
     },
     slider_control::ControlMessage,
     toggle_control::ToggleControl,
@@ -362,37 +362,34 @@ impl PanelNode for DarkModeGroup {
     }
 }
 
-impl HoverCarded for DarkModeGroup {
-    type CardInput<'input> = &'input NodeName;
-
-    fn name(&self) -> NodeName {
+impl DarkModeGroup {
+    pub fn name(&self) -> NodeName {
         NodeName::fixed(IndicatorGroupFamily::DarkMode.title())
     }
 
-    fn card<'node>(
-        &'node self,
-        config: &'node Config,
-        clock: Clock,
-        row: &'node NodeName,
-    ) -> NodeCard {
+    pub fn card(&self, config: &Config, clock: Clock, row: &NodeName) -> Option<HoverCard> {
         match row {
-            name if *name == self.color_mode.name() => NodeCard::described(
-                self.color_mode.mode_toggle.hover_card(),
-                &self.color_mode.gestures(config, NodePlace::PanelItem),
+            name if *name == self.color_mode.name() => Some(
+                self.color_mode
+                    .gestures(config, NodePlace::PanelItem)
+                    .hover_card(self.color_mode.mode_toggle.hover_card()),
             ),
-            name if *name == self.auto_switch.name() => NodeCard::described(
-                self.auto_switch.schedule.schedule_hover_card(clock),
-                &self.auto_switch.gestures(config, NodePlace::PanelItem),
+            name if *name == self.auto_switch.name() => Some(
+                self.auto_switch
+                    .gestures(config, NodePlace::PanelItem)
+                    .hover_card(self.auto_switch.schedule.schedule_hover_card(clock)),
             ),
-            name if *name == self.sunrise_offset.name() => NodeCard::described(
-                self.sunrise_offset.slider.readout_hover_card(),
-                &self.sunrise_offset.gestures(config, NodePlace::PanelItem),
+            name if *name == self.sunrise_offset.name() => Some(
+                self.sunrise_offset
+                    .gestures(config, NodePlace::PanelItem)
+                    .hover_card(self.sunrise_offset.slider.readout_hover_card()),
             ),
-            name if *name == self.sunset_offset.name() => NodeCard::described(
-                self.sunset_offset.slider.readout_hover_card(),
-                &self.sunset_offset.gestures(config, NodePlace::PanelItem),
+            name if *name == self.sunset_offset.name() => Some(
+                self.sunset_offset
+                    .gestures(config, NodePlace::PanelItem)
+                    .hover_card(self.sunset_offset.slider.readout_hover_card()),
             ),
-            _ => NodeCard::default(),
+            _ => None,
         }
     }
 }

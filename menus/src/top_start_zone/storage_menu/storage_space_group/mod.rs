@@ -18,6 +18,7 @@ use sottomano_surfaces::{
         icon_glyph::IconGlyph,
         phosphor::{Phosphor, Weight},
     },
+    hover_cards::{CardHeader, hover_card_body::hover_card_source_delivery::HoverCard},
     indicator_group_identity::{IndicatorGroupFamily, IndicatorGroupIdentity, NodeName},
     shell_theme::menu_row_metrics::menu_metrics,
 };
@@ -36,8 +37,8 @@ use self::mounted_filesystem_group::{FilesystemCard, FilesystemMessage};
 use super::mount_discovery::mount_discovery_sections;
 use crate::group_indicators::{
     node_tree::{
-        CascadeGroup, GroupState, HoverCarded, Liveness, NodeAction, NodeCard, NodePlace,
-        NodeStateMessage, NodeValue, PanelNode, RestoredStates,
+        CascadeGroup, GroupState, Liveness, NodeAction, NodePlace, NodeStateMessage, NodeValue,
+        PanelNode, RestoredStates,
     },
     subscribed_snapshot::SubscribedSnapshot,
 };
@@ -208,18 +209,20 @@ impl StorageSpaceGroup {
         row: &NodeName,
         config: &Config,
         clock: Clock,
-    ) -> NodeCard {
+    ) -> Option<HoverCard> {
         match self
             .cards
             .values()
             .find(|card| card.state.identity == *identity)
         {
             Some(card) => card.card(config, clock, row),
-            None if *identity == self.discovery_state.identity => NodeCard {
-                sections: mount_discovery_sections(&self.discovery),
-                press_actions: Vec::new(),
-            },
-            None => NodeCard::default(),
+            None if *identity == self.discovery_state.identity => Some(HoverCard::new(
+                mount_discovery_sections(&self.discovery),
+                Vec::new(),
+                Vec::new(),
+                CardHeader::Unheaded,
+            )),
+            None => None,
         }
     }
 }

@@ -1,6 +1,7 @@
+use sottomano_surfaces::hover_cards::hover_card_body::hover_card_source_delivery::HoverCard;
 use sottomano_system_readings::system_protocol_clients::dbus_desktop_buses::SessionBus;
 
-use crate::group_indicators::node_tree::{BusLink, HoverCarded, NodeValue, PlacedReading};
+use crate::group_indicators::node_tree::{BusLink, CardedNode, NodeValue, PlacedReading};
 mod dictation_notices;
 mod dictation_phase;
 mod inference_hardware;
@@ -51,8 +52,8 @@ use self::{
 };
 use crate::group_indicators::{
     node_tree::{
-        AlertDeclaration, GroupState, IndicatorState, NodeCard, NodePlace, NodeStateMessage,
-        PanelNode, Presence,
+        AlertDeclaration, GroupState, IndicatorState, NodePlace, NodeStateMessage, PanelNode,
+        Presence,
     },
     subscribed_snapshot::SubscribedSnapshot,
     toggle_control::SwitchPresses,
@@ -318,55 +319,62 @@ impl VoiceDictationGroup {
     }
 }
 
-impl HoverCarded for VoiceDictationGroup {
-    type CardInput<'input> = &'input NodeName;
-
-    fn name(&self) -> NodeName {
+impl VoiceDictationGroup {
+    pub fn name(&self) -> NodeName {
         NodeName::fixed(IndicatorGroupFamily::VoiceDictation.title())
     }
 
-    fn card<'node>(
-        &'node self,
-        config: &'node Config,
-        clock: Clock,
-        row: &'node NodeName,
-    ) -> NodeCard {
+    pub fn card(&self, config: &Config, clock: Clock, row: &NodeName) -> Option<HoverCard> {
         let headline_name = self.dictation_phase.name();
         let row = self.state.headline_row(row, &headline_name);
         match row {
-            name if *name == self.dictation_phase.name() => {
-                self.dictation_phase
-                    .card(config, clock, self.row_input(NodePlace::PanelItem))
-            }
-            name if *name == self.interface_mismatch.name() => {
+            name if *name == self.dictation_phase.name() => Some(self.dictation_phase.hover_card(
+                config,
+                clock,
+                self.row_input(NodePlace::PanelItem),
+            )),
+            name if *name == self.interface_mismatch.name() => Some(
                 self.interface_mismatch
-                    .card(config, clock, NodePlace::PanelItem)
-            }
-            name if *name == self.pipeline_stage.name() => {
-                self.pipeline_stage
-                    .card(config, clock, NodePlace::PanelItem)
-            }
-            name if *name == self.speech_runtime.name() => {
-                self.speech_runtime
-                    .card(config, clock, self.row_input(NodePlace::PanelItem))
-            }
-            name if *name == self.speech_model.name() => {
-                self.speech_model
-                    .card(config, clock, self.row_input(NodePlace::PanelItem))
-            }
+                    .hover_card(config, clock, NodePlace::PanelItem),
+            ),
+            name if *name == self.pipeline_stage.name() => Some(self.pipeline_stage.hover_card(
+                config,
+                clock,
+                NodePlace::PanelItem,
+            )),
+            name if *name == self.speech_runtime.name() => Some(self.speech_runtime.hover_card(
+                config,
+                clock,
+                self.row_input(NodePlace::PanelItem),
+            )),
+            name if *name == self.speech_model.name() => Some(self.speech_model.hover_card(
+                config,
+                clock,
+                self.row_input(NodePlace::PanelItem),
+            )),
             name if *name == self.runtime_configuration.name() => {
-                self.runtime_configuration
-                    .card(config, clock, self.row_input(NodePlace::PanelItem))
+                Some(self.runtime_configuration.hover_card(
+                    config,
+                    clock,
+                    self.row_input(NodePlace::PanelItem),
+                ))
             }
             name if *name == self.inference_hardware.name() => {
-                self.inference_hardware
-                    .card(config, clock, self.row_input(NodePlace::PanelItem))
+                Some(self.inference_hardware.hover_card(
+                    config,
+                    clock,
+                    self.row_input(NodePlace::PanelItem),
+                ))
             }
-            name if *name == self.output_problems.name() => {
-                self.output_problems
-                    .card(config, clock, NodePlace::PanelItem)
-            }
-            _ => NodeCard::described(Vec::new(), &self.gestures(config, NodePlace::PanelItem)),
+            name if *name == self.output_problems.name() => Some(self.output_problems.hover_card(
+                config,
+                clock,
+                NodePlace::PanelItem,
+            )),
+            _ => Some(
+                self.gestures(config, NodePlace::PanelItem)
+                    .hover_card(Vec::new()),
+            ),
         }
     }
 }

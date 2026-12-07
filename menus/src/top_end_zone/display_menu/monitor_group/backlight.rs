@@ -6,11 +6,11 @@ use corredo::{
 };
 use iced::{Element, widget::Space};
 use sottomano_compositor_model::compositor_output_facts::OutputInfo;
-use sottomano_surfaces::hover_cards::hardware_identity_sections::HardwareIdentity;
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
     glyph_icons::phosphor::{Phosphor, Weight},
     hover_cards::{
+        hardware_identity_sections::HardwareIdentity,
         hover_card_body::{Section, dictionary_table},
         value_cells::{LabeledValue, ValueCell},
     },
@@ -61,7 +61,10 @@ fn hover_card(
         dictionary_table(display_entries.into_iter().chain(output_entries)),
     )];
     sections.extend(HardwareIdentity {
-        identity_rows: output.iter().flat_map(|output| output.hardware_entries()).collect(),
+        identity_rows: output
+            .iter()
+            .flat_map(|output| output.hardware_entries())
+            .collect(),
     });
     sections
 }

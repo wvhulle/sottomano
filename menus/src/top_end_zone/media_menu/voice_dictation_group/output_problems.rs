@@ -11,7 +11,7 @@ use sottomano_surfaces::{
         phosphor::{Phosphor, Weight},
     },
     hover_cards::{
-        hover_card_body::{Section, dictionary_table},
+        hover_card_body::{Section, dictionary_table, hover_card_source_delivery::HoverCard},
         value_cells::LabeledValue,
     },
     indicator_group_identity::NodeName,
@@ -31,8 +31,8 @@ use crate::group_indicators::{
     indicator_alert::NodeAlert,
     indicator_drawing::{ReadoutBadge, badged},
     node_tree::{
-        BusLink, HoverCarded, IndicatorState, Liveness, NodeAction, NodeCard, NodePlace,
-        NodeStateMessage, NodeValue, PanelItem, PanelNode, Presence,
+        BusLink, CardedNode, IndicatorState, Liveness, NodeAction, NodePlace, NodeStateMessage,
+        NodeValue, PanelItem, PanelNode, Presence,
     },
     subscribed_snapshot::SubscribedSnapshot,
 };
@@ -189,23 +189,21 @@ impl PanelNode for OutputProblems {
     }
 }
 
-impl HoverCarded for OutputProblems {
-    type CardInput<'input> = NodePlace;
-
+impl CardedNode for OutputProblems {
     fn name(&self) -> NodeName {
         NodeName::fixed(NotulistOutputProblems::NAME)
     }
 
-    fn card<'node>(
+    fn hover_card<'node>(
         &'node self,
         config: &'node Config,
         _clock: Clock,
-        input: Self::CardInput<'node>,
-    ) -> NodeCard {
+        input: Self::Input<'node>,
+    ) -> HoverCard {
         let sections = {
             self.problems
                 .sections_described_by(notulist_output_problems_hover_card)
         };
-        NodeCard::described(sections, &self.gestures(config, input))
+        self.gestures(config, input).hover_card(sections)
     }
 }

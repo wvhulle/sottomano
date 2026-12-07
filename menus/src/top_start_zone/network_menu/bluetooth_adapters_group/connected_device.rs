@@ -13,7 +13,9 @@ use sottomano_surfaces::{
     },
     hover_cards::{
         MouseGesture,
-        hover_card_body::{Section, SectionWidget, dictionary_table},
+        hover_card_body::{
+            Section, SectionWidget, dictionary_table, hover_card_source_delivery::HoverCard,
+        },
         input_report_sections::{KernelErrorListing, MeasuredReportTiming, ReportHealth},
         value_cells::LabeledValue,
     },
@@ -41,8 +43,8 @@ use crate::{
     group_indicators::{
         gauge::{Gauge, percent_fill},
         node_tree::{
-            GestureResponse, HoverCarded, IndicatorState, NodeAction, NodeCard, NodeGesture,
-            NodeGestures, NodePlace, NodeStateMessage, PanelItem, PanelNode,
+            CardedNode, GestureResponse, IndicatorState, NodeAction, NodeGesture, NodeGestures,
+            NodePlace, NodeStateMessage, PanelItem, PanelNode,
         },
     },
     top_end_zone::gaming_menu::gamepad_group::GamepadGroup,
@@ -335,20 +337,18 @@ impl PanelNode for ConnectedPeripheral {
     }
 }
 
-impl HoverCarded for ConnectedPeripheral {
-    type CardInput<'input> = PeripheralRowInput<'input>;
-
+impl CardedNode for ConnectedPeripheral {
     fn name(&self) -> NodeName {
         Self::row_name(&self.device)
     }
 
-    fn card<'node>(
+    fn hover_card<'node>(
         &'node self,
         config: &'node Config,
         clock: Clock,
-        input: Self::CardInput<'node>,
-    ) -> NodeCard {
-        let sections = {
+        input: Self::Input<'node>,
+    ) -> HoverCard {
+        let sections: Vec<Section> = {
             let input_reports = match self.input_reports(input.gamepad) {
                 InputReports::Streamed(report_timing) => {
                     vec![report_timing.report_section("Input reports, last 2 s")]
@@ -388,17 +388,17 @@ impl HoverCarded for ConnectedPeripheral {
             (!self.device.name.is_empty())
                 .then(|| Section::new("Device", SectionWidget::paragraph(self.device.name.clone())))
                 .into_iter()
-            .chain(input_reports)
-            .chain([Section::new("Link", dictionary_table([reconnects]))])
-            .chain(
-                KernelErrorListing {
-                    kernel_errors: &kernel_errors,
-                }
-                .section(),
-            )
-            .chain(battery)
-            .collect()
+                .chain(input_reports)
+                .chain([Section::new("Link", dictionary_table([reconnects]))])
+                .chain(
+                    KernelErrorListing {
+                        kernel_errors: &kernel_errors,
+                    }
+                    .section(),
+                )
+                .chain(battery)
+                .collect()
         };
-        NodeCard::described(sections, &self.gestures(config, input))
+        self.gestures(config, input).hover_card(sections)
     }
 }

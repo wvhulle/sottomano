@@ -1,6 +1,9 @@
-use sottomano_surfaces::background_runtime::background_work::snapshot_subscription;
+use sottomano_surfaces::{
+    background_runtime::background_work::snapshot_subscription,
+    hover_cards::hover_card_body::hover_card_source_delivery::HoverCard,
+};
 
-use crate::group_indicators::node_tree::{HoverCarded, PlacedReading};
+use crate::group_indicators::node_tree::PlacedReading;
 mod download_entry;
 mod download_rate;
 mod downloads_rows;
@@ -42,9 +45,8 @@ use crate::{
     bottom_end_zone::session_menu::RowSelection,
     group_indicators::{
         node_tree::{
-            GestureResponse, GroupState, IndicatorState, NodeAction, NodeCard, NodeGesture,
-            NodeGestures, NodePlace, NodeStateMessage, PanelItem, PanelNode, PinState, Presence,
-            RestoredStates,
+            GestureResponse, GroupState, IndicatorState, NodeAction, NodeGesture, NodeGestures,
+            NodePlace, NodeStateMessage, PanelItem, PanelNode, PinState, Presence, RestoredStates,
         },
         subscribed_snapshot::SubscribedSnapshot,
     },
@@ -310,47 +312,42 @@ impl PanelNode for SteamDownloadsGroup {
     }
 }
 
-impl HoverCarded for SteamDownloadsGroup {
-    type CardInput<'input> = &'input NodeName;
-
-    fn name(&self) -> NodeName {
+impl SteamDownloadsGroup {
+    pub fn name(&self) -> NodeName {
         NodeName::fixed(IndicatorGroupFamily::SteamDownloads.title())
     }
 
-    fn card<'node>(
-        &'node self,
-        config: &'node Config,
-        _clock: Clock,
-        row: &'node NodeName,
-    ) -> NodeCard {
+    pub fn card(&self, config: &Config, _clock: Clock, row: &NodeName) -> Option<HoverCard> {
         let place = NodePlace::PanelItem;
         let Some(activity) = self.content_activity.get() else {
-            return NodeCard::described(Vec::new(), &self.gestures(config, place));
+            return Some(self.gestures(config, place).hover_card(Vec::new()));
         };
         if *row == self.rate.name() {
-            return NodeCard::described(
-                Vec::new(),
-                &self.rate.gestures(
-                    config,
-                    PlacedReading {
-                        reading: activity,
-                        place,
-                    },
-                ),
+            return Some(
+                self.rate
+                    .gestures(
+                        config,
+                        PlacedReading {
+                            reading: activity,
+                            place,
+                        },
+                    )
+                    .hover_card(Vec::new()),
             );
         }
         if *row == self.hidden_entries.name() {
             let waiting_count = waiting_entries(activity).count();
             let hidden_count = waiting_count - waiting_count.min(SHOWN_WAITING_ENTRIES);
-            return NodeCard::described(
-                Vec::new(),
-                &self.hidden_entries.gestures(
-                    config,
-                    HiddenEntriesInput {
-                        hidden_count,
-                        place,
-                    },
-                ),
+            return Some(
+                self.hidden_entries
+                    .gestures(
+                        config,
+                        HiddenEntriesInput {
+                            hidden_count,
+                            place,
+                        },
+                    )
+                    .hover_card(Vec::new()),
             );
         }
         let Some(entry) = activity
@@ -358,12 +355,13 @@ impl HoverCarded for SteamDownloadsGroup {
             .iter()
             .find(|entry| NodeName::Named(entry_app(entry).name.clone().into()) == *row)
         else {
-            return NodeCard::described(Vec::new(), &self.gestures(config, place));
+            return Some(self.gestures(config, place).hover_card(Vec::new()));
         };
-        NodeCard::described(
-            self.content_activity
-                .hover_card_with(entry_sections(entry, config.calendar.locale)),
-            &opens_downloads(),
+        Some(
+            opens_downloads().hover_card(
+                self.content_activity
+                    .hover_card_with(entry_sections(entry, config.calendar.locale)),
+            ),
         )
     }
 }

@@ -7,7 +7,9 @@ use sottomano_surfaces::{
     background_runtime::clock::Clock,
     glyph_icons::{icon_glyph::IconGlyph, weather_icons::WeatherIcon},
     hover_cards::{
-        hover_card_body::{Section, dictionary_table, headed_table},
+        hover_card_body::{
+            Section, dictionary_table, headed_table, hover_card_source_delivery::HoverCard,
+        },
         keyed_record_table::{ColumnHeading, TableRecord},
         value_cells::{LabeledValue, ValueCell},
     },
@@ -27,8 +29,8 @@ use uom::{
 
 use crate::group_indicators::{
     node_tree::{
-        HoverCarded, IndicatorState, NodeAction, NodeCard, NodePlace, NodeStateMessage, NodeValue,
-        PanelItem, PanelNode,
+        CardedNode, IndicatorState, NodeAction, NodePlace, NodeStateMessage, NodeValue, PanelItem,
+        PanelNode,
     },
     subscribed_snapshot::SubscribedSnapshot,
 };
@@ -206,23 +208,21 @@ impl PanelNode for OutsideTemperature {
     }
 }
 
-impl HoverCarded for OutsideTemperature {
-    type CardInput<'input> = NodePlace;
-
+impl CardedNode for OutsideTemperature {
     fn name(&self) -> NodeName {
         NodeName::fixed(Temperature::NAME)
     }
 
-    fn card<'node>(
+    fn hover_card<'node>(
         &'node self,
         config: &'node Config,
         _clock: Clock,
-        input: Self::CardInput<'node>,
-    ) -> NodeCard {
+        input: Self::Input<'node>,
+    ) -> HoverCard {
         let sections = {
             self.temperature
                 .sections_described_by(temperature_hover_card)
         };
-        NodeCard::described(sections, &self.gestures(config, input))
+        self.gestures(config, input).hover_card(sections)
     }
 }

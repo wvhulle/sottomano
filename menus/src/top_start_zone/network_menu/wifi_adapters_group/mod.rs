@@ -11,6 +11,7 @@ use iced::{
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
+    hover_cards::hover_card_body::hover_card_source_delivery::HoverCard,
     indicator_group_identity::{IndicatorGroupIdentity, NodeName},
 };
 use sottomano_system_readings::{
@@ -23,8 +24,7 @@ use self::wifi_adapter::{WifiAdapterGroup, WifiAdapterMessage};
 use super::{discovery_freshness::DiscoveryFreshness, interface_group_titles::AttachmentTitles};
 use crate::group_indicators::{
     node_tree::{
-        BusLink, CascadeGroup, NodeAction, NodeCard, NodePlace, NodeStateMessage, PanelNode,
-        RestoredStates,
+        BusLink, CascadeGroup, NodeAction, NodePlace, NodeStateMessage, PanelNode, RestoredStates,
     },
     subscribed_snapshot::SubscribedSnapshot,
 };
@@ -177,17 +177,11 @@ impl WifiAdapters {
         identity: &IndicatorGroupIdentity,
         row: &NodeName,
         clock: Clock,
-    ) -> NodeCard {
+    ) -> Option<HoverCard> {
         self.adapters
             .values()
             .find(|adapter| adapter.state.identity == *identity)
-            .map_or_else(
-                || NodeCard {
-                    sections: Vec::new(),
-                    press_actions: Vec::new(),
-                },
-                |adapter| adapter.card(config, row, clock),
-            )
+            .and_then(|adapter| adapter.card(config, row, clock))
     }
 }
 

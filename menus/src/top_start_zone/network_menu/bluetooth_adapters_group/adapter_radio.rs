@@ -6,7 +6,7 @@ use sottomano_surfaces::{
     background_runtime::clock::Clock,
     glyph_icons::phosphor::{Phosphor, Weight},
     hover_cards::{
-        hover_card_body::{Section, dictionary_table},
+        hover_card_body::{Section, dictionary_table, hover_card_source_delivery::HoverCard},
         input_report_sections::KernelErrorListing,
         value_cells::LabeledValue,
     },
@@ -30,8 +30,8 @@ use super::bluetooth_adapter::BluetoothAdapterReadings;
 use crate::group_indicators::{
     indicator_drawing::{ReadoutBadge, badged},
     node_tree::{
-        HoverCarded, IndicatorState, NodeAction, NodeCard, NodePlace, NodeStateMessage, PanelItem,
-        PanelNode, PlacedReading,
+        CardedNode, IndicatorState, NodeAction, NodePlace, NodeStateMessage, PanelItem, PanelNode,
+        PlacedReading,
     },
 };
 
@@ -164,21 +164,19 @@ impl PanelNode for AdapterRadio {
     }
 }
 
-impl HoverCarded for AdapterRadio {
-    type CardInput<'input> = PlacedReading<'input, BluetoothAdapterReadings>;
-
+impl CardedNode for AdapterRadio {
     fn name(&self) -> NodeName {
         NodeName::fixed(BLUETOOTH_ADAPTER_NAME)
     }
 
-    fn card<'node>(
+    fn hover_card<'node>(
         &'node self,
         config: &'node Config,
         clock: Clock,
-        input: Self::CardInput<'node>,
-    ) -> NodeCard {
+        input: Self::Input<'node>,
+    ) -> HoverCard {
         let readings = input.reading;
-        let sections = {
+        let sections: Vec<Section> = {
             let adapter = &readings.adapter;
             let connected_count = match &adapter.power {
                 AdapterPower::On(powered) => vec![LabeledValue::new(
@@ -209,6 +207,6 @@ impl HoverCarded for AdapterRadio {
                 )
                 .collect()
         };
-        NodeCard::described(sections, &self.gestures(config, input))
+        self.gestures(config, input).hover_card(sections)
     }
 }

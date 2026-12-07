@@ -8,6 +8,7 @@ use iced::{Alignment, Element, widget::row};
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
     glyph_icons::phosphor::{Phosphor, Weight},
+    hover_cards::hover_card_body::hover_card_source_delivery::HoverCard,
     indicator_group_identity::NodeName,
     shell_theme::{
         engaged_looks::status_glyph, menu_row_metrics::menu_metrics, status_look::StatusLook,
@@ -18,8 +19,8 @@ use sottomano_toml_config::Config;
 use super::NotificationInput;
 use crate::{
     group_indicators::node_tree::{
-        GestureResponse, HoverCarded, IndicatorState, NodeAction, NodeCard, NodeGesture,
-        NodeGestures, NodePlace, NodeStateMessage, PanelItem, PanelNode,
+        CardedNode, GestureResponse, IndicatorState, NodeAction, NodeGesture, NodeGestures,
+        NodePlace, NodeStateMessage, PanelItem, PanelNode,
     },
     top_center_zone::agenda_menu::quiet_schedule_group::quiet_window::QuietPhase,
 };
@@ -122,21 +123,19 @@ impl PanelNode for DoNotDisturb {
     }
 }
 
-impl HoverCarded for DoNotDisturb {
-    type CardInput<'input> = NotificationInput<'input>;
-
+impl CardedNode for DoNotDisturb {
     fn name(&self) -> NodeName {
         NodeName::fixed(DO_NOT_DISTURB_NAME)
     }
 
-    fn card<'node>(
+    fn hover_card<'node>(
         &'node self,
         config: &'node Config,
         clock: Clock,
-        input: Self::CardInput<'node>,
-    ) -> NodeCard {
+        input: Self::Input<'node>,
+    ) -> HoverCard {
         let quiet_schedule = input.quiet_schedule;
         let sections = { quiet_schedule.do_not_disturb_hover_card(clock) };
-        NodeCard::described(sections, &self.gestures(config, input))
+        self.gestures(config, input).hover_card(sections)
     }
 }

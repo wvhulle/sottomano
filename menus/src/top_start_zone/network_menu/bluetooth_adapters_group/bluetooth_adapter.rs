@@ -15,6 +15,7 @@ use sottomano_surfaces::{
         icon_glyph::IconGlyph,
         phosphor::{Phosphor, Weight},
     },
+    hover_cards::hover_card_body::hover_card_source_delivery::HoverCard,
     indicator_group_identity::{IndicatorGroupFamily, IndicatorGroupIdentity, NodeName},
     shell_theme::menu_row_metrics::menu_metrics,
 };
@@ -32,8 +33,8 @@ use super::{
 };
 use crate::{
     group_indicators::node_tree::{
-        GroupState, HoverCarded, IndicatorState, NodeAction, NodeCard, NodePlace, NodeStateMessage,
-        PanelItem, PanelNode, PinState, PlacedReading, RestoredStates,
+        CardedNode, GroupState, IndicatorState, NodeAction, NodePlace, NodeStateMessage, PanelItem,
+        PanelNode, PinState, PlacedReading, RestoredStates,
     },
     top_end_zone::gaming_menu::gamepad_group::GamepadGroup,
     top_start_zone::network_menu::discovery_freshness::DiscoveryFreshness,
@@ -248,33 +249,27 @@ impl BluetoothAdapterGroup {
         row: &NodeName,
         gamepad: &GamepadGroup,
         reconnects: &ReconnectHistory,
-    ) -> NodeCard {
+    ) -> Option<HoverCard> {
         let headline_name = self.radio.name();
         let row = self.state.headline_row(row, &headline_name);
         let readings = &self.readings;
         let input = self.row_input(NodePlace::PanelItem);
         match row {
-            name if *name == self.radio.name() => self.radio.card(config, clock, input),
-            name if *name == self.power.name() => self.power.card(config, clock, input),
+            name if *name == self.radio.name() => Some(self.radio.hover_card(config, clock, input)),
+            name if *name == self.power.name() => Some(self.power.hover_card(config, clock, input)),
             name => self
                 .peripherals
                 .values()
                 .find(|peripheral| peripheral.name() == *name)
-                .map_or_else(
-                    || NodeCard {
-                        sections: Vec::new(),
-                        press_actions: Vec::new(),
-                    },
-                    |peripheral| {
-                        let peripheral_input = PeripheralRowInput {
-                            readings,
-                            gamepad,
-                            reconnects,
-                            place: NodePlace::PanelItem,
-                        };
-                        peripheral.card(config, clock, peripheral_input)
-                    },
-                ),
+                .map(|peripheral| {
+                    let peripheral_input = PeripheralRowInput {
+                        readings,
+                        gamepad,
+                        reconnects,
+                        place: NodePlace::PanelItem,
+                    };
+                    peripheral.hover_card(config, clock, peripheral_input)
+                }),
         }
     }
 

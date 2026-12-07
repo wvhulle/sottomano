@@ -1,8 +1,11 @@
 use corredo::engagement::Engagement;
-use sottomano_surfaces::background_runtime::background_work::snapshot_subscription;
+use sottomano_surfaces::{
+    background_runtime::background_work::snapshot_subscription,
+    hover_cards::hover_card_body::hover_card_source_delivery::HoverCard,
+};
 
 use self::cli_spend::copilot_ccusage_panel_visibility;
-use crate::group_indicators::node_tree::{BusLink, HoverCarded, NodeValue, PlacedReading};
+use crate::group_indicators::node_tree::{BusLink, CardedNode, NodeValue, PlacedReading};
 mod cli_spend;
 mod free_quota;
 mod metered_quota;
@@ -46,8 +49,8 @@ use crate::{
     },
     group_indicators::{
         node_tree::{
-            AlertDeclaration, GroupState, IndicatorState, Liveness, NodeAction, NodeCard,
-            NodePlace, NodeStateMessage, PanelItem, PanelNode, PinState, Presence,
+            AlertDeclaration, GroupState, IndicatorState, Liveness, NodeAction, NodePlace,
+            NodeStateMessage, PanelItem, PanelNode, PinState, Presence,
         },
         subscribed_snapshot::SubscribedSnapshot,
     },
@@ -424,67 +427,56 @@ impl PanelNode for CopilotUsageGroup {
     }
 }
 
-impl HoverCarded for CopilotUsageGroup {
-    type CardInput<'input> = &'input NodeName;
-
-    fn name(&self) -> NodeName {
+impl CopilotUsageGroup {
+    pub fn name(&self) -> NodeName {
         NodeName::fixed(IndicatorGroupFamily::CopilotUsage.title())
     }
 
-    fn card<'node>(
-        &'node self,
-        config: &'node Config,
-        clock: Clock,
-        row: &'node NodeName,
-    ) -> NodeCard {
+    pub fn card(&self, config: &Config, clock: Clock, row: &NodeName) -> Option<HoverCard> {
         let headline_name = self.metered_quota.name();
         let row = self.state.headline_row(row, &headline_name);
         match row {
-            name if *name == self.metered_quota.name() => {
-                self.metered_quota.card(config, clock, NodePlace::PanelItem)
-            }
-            name if *name == self.free_quota.name() => {
-                self.free_quota.card(config, clock, NodePlace::PanelItem)
-            }
-            name if *name == self.cli_spend.name() => self.cli_spend.card(
+            name if *name == self.metered_quota.name() => Some(self.metered_quota.hover_card(
+                config,
+                clock,
+                NodePlace::PanelItem,
+            )),
+            name if *name == self.free_quota.name() => Some(self.free_quota.hover_card(
+                config,
+                clock,
+                NodePlace::PanelItem,
+            )),
+            name if *name == self.cli_spend.name() => Some(self.cli_spend.hover_card(
                 config,
                 clock,
                 PlacedReading {
                     reading: &self.cli,
                     place: NodePlace::PanelItem,
                 },
-            ),
-            name if *name == self.most_used_model.name() => self
-                .model_ranking()
-                .map(|ranking| {
-                    NodeCard::described(
-                        self.most_used_model.sections(ranking, &self.cli),
-                        &self.most_used_model.gestures(
-                            config,
-                            RankingRowInput {
-                                ranking,
-                                place: NodePlace::PanelItem,
-                            },
-                        ),
+            )),
+            name if *name == self.most_used_model.name() => self.model_ranking().map(|ranking| {
+                self.most_used_model
+                    .gestures(
+                        config,
+                        RankingRowInput {
+                            ranking,
+                            place: NodePlace::PanelItem,
+                        },
                     )
-                })
-                .unwrap_or_default(),
-            name if *name == self.most_used_spend.name() => self
-                .model_ranking()
-                .map(|ranking| {
-                    NodeCard::described(
-                        self.most_used_spend.sections(ranking, &self.cli),
-                        &self.most_used_spend.gestures(
-                            config,
-                            RankingRowInput {
-                                ranking,
-                                place: NodePlace::PanelItem,
-                            },
-                        ),
+                    .hover_card(self.most_used_model.sections(ranking, &self.cli))
+            }),
+            name if *name == self.most_used_spend.name() => self.model_ranking().map(|ranking| {
+                self.most_used_spend
+                    .gestures(
+                        config,
+                        RankingRowInput {
+                            ranking,
+                            place: NodePlace::PanelItem,
+                        },
                     )
-                })
-                .unwrap_or_default(),
-            _ => NodeCard::default(),
+                    .hover_card(self.most_used_spend.sections(ranking, &self.cli))
+            }),
+            _ => None,
         }
     }
 }

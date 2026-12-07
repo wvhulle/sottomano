@@ -10,7 +10,7 @@ use sottomano_surfaces::{
         phosphor::{Phosphor, Weight},
     },
     hover_cards::{
-        hover_card_body::{Section, dictionary_table},
+        hover_card_body::{Section, dictionary_table, hover_card_source_delivery::HoverCard},
         value_cells::LabeledValue,
     },
     indicator_group_identity::NodeName,
@@ -32,8 +32,8 @@ use uom::{
 use super::gpu_device_access::{GpuDevice, GpuDeviceAccess};
 use crate::group_indicators::{
     node_tree::{
-        HoverCarded, IndicatorState, NodeAction, NodeCard, NodePlace, NodeStateMessage, PanelItem,
-        PanelNode, PlacedReading,
+        CardedNode, IndicatorState, NodeAction, NodePlace, NodeStateMessage, PanelItem, PanelNode,
+        PlacedReading,
     },
     subscribed_snapshot::SubscribedSnapshot,
 };
@@ -92,7 +92,10 @@ pub fn gpu_clocks_sections(gpu_clocks: &GpuClocks) -> Vec<Section> {
     }
     let mut sections = Vec::new();
     if !performance_rows.is_empty() {
-        sections.push(Section::new("Performance", dictionary_table(performance_rows)));
+        sections.push(Section::new(
+            "Performance",
+            dictionary_table(performance_rows),
+        ));
     }
     sections.extend(throttle_reasons);
     sections
@@ -191,19 +194,17 @@ impl PanelNode for GpuCoreClock {
     }
 }
 
-impl HoverCarded for GpuCoreClock {
-    type CardInput<'input> = PlacedReading<'input, GpuDevice>;
-
+impl CardedNode for GpuCoreClock {
     fn name(&self) -> NodeName {
         NodeName::fixed("GPU clock")
     }
 
-    fn card<'node>(
+    fn hover_card<'node>(
         &'node self,
         config: &'node Config,
         _clock: Clock,
-        input: Self::CardInput<'node>,
-    ) -> NodeCard {
+        input: Self::Input<'node>,
+    ) -> HoverCard {
         let device = input.reading;
         let sections = 'sections: {
             let GpuDeviceAccess::Readable { snapshot, .. } = &device.access else {
@@ -218,6 +219,6 @@ impl HoverCarded for GpuCoreClock {
                 .chain(self.clocks.sections_described_by(gpu_clocks_sections))
                 .collect()
         };
-        NodeCard::described(sections, &self.gestures(config, input))
+        self.gestures(config, input).hover_card(sections)
     }
 }

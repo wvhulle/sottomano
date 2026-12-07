@@ -1,7 +1,10 @@
-use sottomano_surfaces::background_runtime::background_work::snapshot_subscription;
+use sottomano_surfaces::{
+    background_runtime::background_work::snapshot_subscription,
+    hover_cards::hover_card_body::hover_card_source_delivery::HoverCard,
+};
 use sottomano_system_readings::system_protocol_clients::dbus_desktop_buses::SystemBus;
 
-use crate::group_indicators::node_tree::{BusLink, HoverCarded};
+use crate::group_indicators::node_tree::{BusLink, CardedNode};
 mod microvm_guest_row;
 
 use std::{collections::BTreeMap, mem::take};
@@ -39,8 +42,8 @@ pub use self::microvm_guest_row::{
 use super::reconciled_rows::reconciled_rows;
 use crate::group_indicators::{
     node_tree::{
-        GroupState, Liveness, NodeAction, NodeCard, NodePlace, NodeStateMessage, NodeValue,
-        PanelItem, PanelNode, PinState, RestoredStates,
+        GroupState, Liveness, NodeAction, NodePlace, NodeStateMessage, NodeValue, PanelItem,
+        PanelNode, PinState, RestoredStates,
     },
     subscribed_snapshot::SubscribedSnapshot,
 };
@@ -377,22 +380,15 @@ impl PanelNode for MicrovmGuestsGroup {
     }
 }
 
-impl HoverCarded for MicrovmGuestsGroup {
-    type CardInput<'input> = &'input NodeName;
-
-    fn name(&self) -> NodeName {
+impl MicrovmGuestsGroup {
+    pub fn name(&self) -> NodeName {
         NodeName::fixed(IndicatorGroupFamily::MicrovmGuests.title())
     }
 
-    fn card<'node>(
-        &'node self,
-        config: &'node Config,
-        clock: Clock,
-        row: &'node NodeName,
-    ) -> NodeCard {
+    pub fn card(&self, config: &Config, clock: Clock, row: &NodeName) -> Option<HoverCard> {
         match self.guests.get(&row.to_string()) {
-            Some(guest) => guest.card(config, clock, NodePlace::PanelItem),
-            None => NodeCard::default(),
+            Some(guest) => Some(guest.hover_card(config, clock, NodePlace::PanelItem)),
+            None => None,
         }
     }
 }

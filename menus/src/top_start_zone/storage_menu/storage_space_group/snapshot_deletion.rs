@@ -10,7 +10,7 @@ use sottomano_surfaces::{
         phosphor::{Phosphor, Weight},
     },
     hover_cards::{
-        hover_card_body::{Section, dictionary_table},
+        hover_card_body::{Section, dictionary_table, hover_card_source_delivery::HoverCard},
         value_cells::LabeledValue,
     },
     indicator_group_identity::NodeName,
@@ -23,8 +23,8 @@ use sottomano_toml_config::Config;
 
 use super::mounted_filesystem_group::FilesystemReadings;
 use crate::group_indicators::node_tree::{
-    HoverCarded, IndicatorState, NodeAction, NodeCard, NodePlace, NodeStateMessage, NodeValue,
-    PanelItem, PanelNode, PlacedReading, Presence,
+    CardedNode, IndicatorState, NodeAction, NodePlace, NodeStateMessage, NodeValue, PanelItem,
+    PanelNode, PlacedReading, Presence,
 };
 
 pub const SNAPSHOT_DELETION_NAME: &str = "Snapshot deletion";
@@ -113,25 +113,23 @@ impl PanelNode for SnapshotDeletionState {
     }
 }
 
-impl HoverCarded for SnapshotDeletionState {
-    type CardInput<'input> = PlacedReading<'input, FilesystemReadings>;
-
+impl CardedNode for SnapshotDeletionState {
     fn name(&self) -> NodeName {
         NodeName::fixed(SNAPSHOT_DELETION_NAME)
     }
 
-    fn card<'node>(
+    fn hover_card<'node>(
         &'node self,
         config: &'node Config,
         _clock: Clock,
-        input: Self::CardInput<'node>,
-    ) -> NodeCard {
+        input: Self::Input<'node>,
+    ) -> HoverCard {
         let readings = input.reading;
         let sections = {
             readings
                 .usage
                 .hover_card_with(SnapshotDeletionIndicator::hover_card())
         };
-        NodeCard::described(sections, &self.gestures(config, input))
+        self.gestures(config, input).hover_card(sections)
     }
 }

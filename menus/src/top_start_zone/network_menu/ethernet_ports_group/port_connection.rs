@@ -5,7 +5,7 @@ use sottomano_surfaces::{
     glyph_icons::phosphor::{Phosphor, Weight},
     hover_cards::{
         MouseGesture,
-        hover_card_body::{Section, dictionary_table},
+        hover_card_body::{Section, dictionary_table, hover_card_source_delivery::HoverCard},
         value_cells::LabeledValue,
     },
     indicator_group_identity::NodeName,
@@ -23,8 +23,8 @@ use sottomano_toml_config::Config;
 use super::ethernet_port::EthernetPortReadings;
 use crate::{
     group_indicators::node_tree::{
-        GestureResponse, HoverCarded, IndicatorState, NodeAction, NodeCard, NodeGesture,
-        NodeGestures, NodePlace, NodeStateMessage, PanelItem, PanelNode, PlacedReading,
+        CardedNode, GestureResponse, IndicatorState, NodeAction, NodeGesture, NodeGestures,
+        NodePlace, NodeStateMessage, PanelItem, PanelNode, PlacedReading,
     },
     top_start_zone::network_menu::interface_address_sections::link_stats_sections,
 };
@@ -174,21 +174,19 @@ impl PanelNode for PortConnection {
     }
 }
 
-impl HoverCarded for PortConnection {
-    type CardInput<'input> = PlacedReading<'input, EthernetPortReadings>;
-
+impl CardedNode for PortConnection {
     fn name(&self) -> NodeName {
         NodeName::fixed(Self::NAME)
     }
 
-    fn card<'node>(
+    fn hover_card<'node>(
         &'node self,
         config: &'node Config,
         _clock: Clock,
-        input: Self::CardInput<'node>,
-    ) -> NodeCard {
+        input: Self::Input<'node>,
+    ) -> HoverCard {
         let readings = input.reading;
-        let sections = {
+        let sections: Vec<Section> = {
             [Section::new(
                 "Port",
                 dictionary_table([
@@ -200,6 +198,6 @@ impl HoverCarded for PortConnection {
             .chain(readings.port_detail_sections(link_detail_sections))
             .collect()
         };
-        NodeCard::described(sections, &self.gestures(config, input))
+        self.gestures(config, input).hover_card(sections)
     }
 }

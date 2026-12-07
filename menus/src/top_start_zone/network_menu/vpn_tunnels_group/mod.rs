@@ -14,6 +14,7 @@ use sottomano_surfaces::{
         icon_glyph::IconGlyph,
         phosphor::{Phosphor, Weight},
     },
+    hover_cards::hover_card_body::hover_card_source_delivery::HoverCard,
     indicator_group_identity::{IndicatorGroupFamily, IndicatorGroupIdentity, NodeName},
     shell_theme::menu_row_metrics::menu_metrics,
 };
@@ -33,8 +34,8 @@ use self::{
 };
 use crate::group_indicators::{
     node_tree::{
-        BusLink, GroupState, HoverCarded, IndicatorState, NodeAction, NodeCard, NodePlace,
-        NodeStateMessage, PanelItem, PanelNode, PinState, PlacedReading, RestoredStates,
+        BusLink, CardedNode, GroupState, IndicatorState, NodeAction, NodePlace, NodeStateMessage,
+        PanelItem, PanelNode, PinState, PlacedReading, RestoredStates,
     },
     subscribed_snapshot::SubscribedSnapshot,
 };
@@ -372,19 +373,12 @@ impl PanelNode for VpnTunnelsGroup {
     }
 }
 
-impl HoverCarded for VpnTunnelsGroup {
-    type CardInput<'input> = &'input NodeName;
-
-    fn name(&self) -> NodeName {
+impl VpnTunnelsGroup {
+    pub fn name(&self) -> NodeName {
         NodeName::fixed(IndicatorGroupFamily::VpnTunnels.title())
     }
 
-    fn card<'node>(
-        &'node self,
-        config: &'node Config,
-        clock: Clock,
-        row: &'node NodeName,
-    ) -> NodeCard {
+    pub fn card(&self, config: &Config, clock: Clock, row: &NodeName) -> Option<HoverCard> {
         let readings = &self.readings;
         let input = PlacedReading {
             reading: readings,
@@ -394,15 +388,12 @@ impl HoverCarded for VpnTunnelsGroup {
             .tunnels
             .values()
             .find(|tunnel| tunnel.name() == *row)
-            .map(|tunnel| tunnel.card(config, clock, input));
+            .map(|tunnel| tunnel.hover_card(config, clock, input));
         let connection_card = self
             .connections
             .values()
             .find(|connection| connection.name() == *row)
-            .map(|connection| connection.card(config, clock, input));
-        tunnel_card.or(connection_card).unwrap_or_else(|| NodeCard {
-            sections: Vec::new(),
-            press_actions: Vec::new(),
-        })
+            .map(|connection| connection.hover_card(config, clock, input));
+        tunnel_card.or(connection_card)
     }
 }

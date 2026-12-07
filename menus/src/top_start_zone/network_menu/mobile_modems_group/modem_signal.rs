@@ -1,11 +1,11 @@
 use corredo::popovers::{MenuRow, MenuRowContent};
 use iced::{Element, widget::Space};
-use sottomano_surfaces::hover_cards::hardware_identity_sections::HardwareIdentity;
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
     glyph_icons::phosphor::{Phosphor, Weight},
     hover_cards::{
-        hover_card_body::{Section, dictionary_table},
+        hardware_identity_sections::HardwareIdentity,
+        hover_card_body::{Section, dictionary_table, hover_card_source_delivery::HoverCard},
         value_cells::LabeledValue,
     },
     indicator_group_identity::NodeName,
@@ -28,8 +28,8 @@ use crate::{
     group_indicators::{
         gauge::{Gauge, percent_fill},
         node_tree::{
-            HoverCarded, IndicatorState, NodeAction, NodeCard, NodePlace, NodeStateMessage,
-            PanelItem, PanelNode, PlacedReading,
+            CardedNode, IndicatorState, NodeAction, NodePlace, NodeStateMessage, PanelItem,
+            PanelNode, PlacedReading,
         },
     },
     top_start_zone::network_menu::interface_address_sections::signal_level,
@@ -129,19 +129,17 @@ impl PanelNode for ModemSignal {
     }
 }
 
-impl HoverCarded for ModemSignal {
-    type CardInput<'input> = PlacedReading<'input, MobileModemReadings>;
-
+impl CardedNode for ModemSignal {
     fn name(&self) -> NodeName {
         NodeName::fixed(MODEM_SIGNAL_NAME)
     }
 
-    fn card<'node>(
+    fn hover_card<'node>(
         &'node self,
         config: &'node Config,
         _clock: Clock,
-        input: Self::CardInput<'node>,
-    ) -> NodeCard {
+        input: Self::Input<'node>,
+    ) -> HoverCard {
         let readings = input.reading;
         let sections = {
             let modem = &readings.modem;
@@ -181,6 +179,6 @@ impl HoverCarded for ModemSignal {
             sections.extend(HardwareIdentity::from(modem));
             sections
         };
-        NodeCard::described(sections, &self.gestures(config, input))
+        self.gestures(config, input).hover_card(sections)
     }
 }

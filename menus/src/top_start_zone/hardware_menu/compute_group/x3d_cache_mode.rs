@@ -13,7 +13,9 @@ use sottomano_surfaces::{
         phosphor::{Phosphor, Weight},
     },
     hover_cards::{
-        hover_card_body::{Section, SectionTitle, dictionary_table},
+        hover_card_body::{
+            Section, SectionTitle, dictionary_table, hover_card_source_delivery::HoverCard,
+        },
         value_cells::LabeledValue,
     },
     indicator_group_identity::NodeName,
@@ -33,7 +35,7 @@ use sottomano_toml_config::Config;
 use super::{ComputeReadings, core_grid_sections::topology_facts};
 use crate::group_indicators::{
     node_tree::{
-        GestureResponse, HoverCarded, IndicatorState, Liveness, NodeAction, NodeCard, NodeGesture,
+        CardedNode, GestureResponse, IndicatorState, Liveness, NodeAction, NodeGesture,
         NodeGestures, NodePlace, NodeStateMessage, NodeValue, PanelItem, PanelNode, PlacedReading,
     },
     toggle_control::{SwitchPosition, ToggleControl, ToggleMessage, ToggleableSource},
@@ -235,21 +237,19 @@ impl PanelNode for X3dCacheMode {
     }
 }
 
-impl HoverCarded for X3dCacheMode {
-    type CardInput<'input> = PlacedReading<'input, ComputeReadings>;
-
+impl CardedNode for X3dCacheMode {
     fn name(&self) -> NodeName {
         NodeName::fixed(X3dCachePreference::NAME)
     }
 
-    fn card<'node>(
+    fn hover_card<'node>(
         &'node self,
         config: &'node Config,
         _clock: Clock,
-        input: Self::CardInput<'node>,
-    ) -> NodeCard {
+        input: Self::Input<'node>,
+    ) -> HoverCard {
         let readings = input.reading;
-        let sections = {
+        let sections: Vec<Section> = {
             let chiplet_roles = readings.cpu_clock.sections_described_by(|cpu_clock| {
                 vec![
                     chiplet_section(
@@ -274,6 +274,6 @@ impl HoverCarded for X3dCacheMode {
                 .chain(chiplet_roles)
                 .collect()
         };
-        NodeCard::described(sections, &self.gestures(config, input))
+        self.gestures(config, input).hover_card(sections)
     }
 }

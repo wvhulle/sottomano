@@ -7,7 +7,7 @@ use sottomano_surfaces::{
     background_runtime::clock::Clock,
     glyph_icons::{icon_glyph::IconGlyph, simple_icons::SimpleIcon},
     hover_cards::{
-        hover_card_body::{Section, dictionary_table},
+        hover_card_body::{Section, dictionary_table, hover_card_source_delivery::HoverCard},
         value_cells::{LabeledValue, ValueCell},
     },
     indicator_group_identity::NodeName,
@@ -21,8 +21,8 @@ use sottomano_toml_config::Config;
 use super::wallpaper_lookup::Lookup;
 use crate::group_indicators::{
     node_tree::{
-        HoverCarded, IndicatorState, NodeAction, NodeCard, NodePlace, NodeStateMessage, NodeValue,
-        PanelItem, PanelNode, PlacedReading,
+        CardedNode, IndicatorState, NodeAction, NodePlace, NodeStateMessage, NodeValue, PanelItem,
+        PanelNode, PlacedReading,
     },
     subscribed_snapshot::SubscribedSnapshot,
 };
@@ -40,29 +40,29 @@ pub struct Photo {
 impl Photo {
     pub(super) fn hover_card(&self) -> Vec<Section> {
         let photo = Section::new(
-                "Photo",
-                dictionary_table(
-                    [
-                        Some(LabeledValue::new("File", self.file_name.as_str())),
-                        match &self.photographer {
-                            PhotoCredit::Photographer(photographer) => {
-                                Some(LabeledValue::new("Photographer", photographer.as_str()))
-                            }
-                            PhotoCredit::Uncredited => None,
+            "Photo",
+            dictionary_table(
+                [
+                    Some(LabeledValue::new("File", self.file_name.as_str())),
+                    match &self.photographer {
+                        PhotoCredit::Photographer(photographer) => {
+                            Some(LabeledValue::new("Photographer", photographer.as_str()))
+                        }
+                        PhotoCredit::Uncredited => None,
+                    },
+                    Some(LabeledValue::new(
+                        "Unsplash",
+                        ValueCell::BrandedLink {
+                            label: "photo page".to_owned(),
+                            url: self.url.clone(),
+                            glyph: SimpleIcon::Unsplash.into(),
                         },
-                        Some(LabeledValue::new(
-                            "Unsplash",
-                            ValueCell::BrandedLink {
-                                label: "photo page".to_owned(),
-                                url: self.url.clone(),
-                                glyph: SimpleIcon::Unsplash.into(),
-                            },
-                        )),
-                    ]
-                    .into_iter()
-                    .flatten(),
-                ),
-            );
+                    )),
+                ]
+                .into_iter()
+                .flatten(),
+            ),
+        );
         match &self.caption {
             PhotoCaption::Described(caption) => vec![
                 photo,
@@ -146,19 +146,17 @@ impl PanelNode for WallpaperPhoto {
     }
 }
 
-impl HoverCarded for WallpaperPhoto {
-    type CardInput<'input> = PlacedReading<'input, SubscribedSnapshot<Lookup>>;
-
+impl CardedNode for WallpaperPhoto {
     fn name(&self) -> NodeName {
         NodeName::fixed(WALLPAPER_PHOTO_NAME)
     }
 
-    fn card<'node>(
+    fn hover_card<'node>(
         &'node self,
         config: &'node Config,
         _clock: Clock,
-        input: Self::CardInput<'node>,
-    ) -> NodeCard {
+        input: Self::Input<'node>,
+    ) -> HoverCard {
         let lookup = input.reading;
         let sections = 'sections: {
             let Some(found) = lookup.get() else {
@@ -166,6 +164,6 @@ impl HoverCarded for WallpaperPhoto {
             };
             lookup.hover_card_with(found.photo.hover_card())
         };
-        NodeCard::described(sections, &self.gestures(config, input))
+        self.gestures(config, input).hover_card(sections)
     }
 }

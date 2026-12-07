@@ -13,6 +13,7 @@ use sottomano_surfaces::{
         icon_glyph::IconGlyph,
         phosphor::{Phosphor, Weight},
     },
+    hover_cards::hover_card_body::hover_card_source_delivery::HoverCard,
     indicator_group_identity::{IndicatorGroupFamily, IndicatorGroupIdentity, NodeName},
     shell_theme::menu_row_metrics::menu_metrics,
 };
@@ -31,8 +32,8 @@ use super::{
 };
 use crate::{
     group_indicators::node_tree::{
-        GroupState, HoverCarded, IndicatorState, NodeAction, NodeCard, NodePlace, NodeStateMessage,
-        PanelItem, PanelNode, PinState, PlacedReading, Presence,
+        CardedNode, GroupState, IndicatorState, NodeAction, NodePlace, NodeStateMessage, PanelItem,
+        PanelNode, PinState, PlacedReading, Presence,
     },
     top_start_zone::network_menu::{
         discovery_freshness::DiscoveryFreshness, interface_address_sections::AddressFamily,
@@ -225,25 +226,28 @@ impl MobileModemGroup {
     }
 
     #[must_use]
-    pub fn card(&self, config: &Config, row: &NodeName, clock: Clock) -> NodeCard {
+    pub fn card(&self, config: &Config, row: &NodeName, clock: Clock) -> Option<HoverCard> {
         let headline_name = self.signal.name();
         let row = self.state.headline_row(row, &headline_name);
         let input = self.row_input(NodePlace::PanelItem);
         match row {
-            name if *name == self.signal.name() => self.signal.card(config, clock, input),
-            name if *name == self.connection.name() => self.connection.card(config, clock, input),
+            name if *name == self.signal.name() => {
+                Some(self.signal.hover_card(config, clock, input))
+            }
+            name if *name == self.connection.name() => {
+                Some(self.connection.hover_card(config, clock, input))
+            }
             name if *name == self.ipv4_address.name() => {
-                self.ipv4_address.card(config, clock, input)
+                Some(self.ipv4_address.hover_card(config, clock, input))
             }
             name if *name == self.ipv6_address.name() => {
-                self.ipv6_address.card(config, clock, input)
+                Some(self.ipv6_address.hover_card(config, clock, input))
             }
-            name if *name == self.data.name() => self.data.card(config, clock, input),
-            name if *name == self.all_radios.name() => self.all_radios.card(config, clock, input),
-            _ => NodeCard {
-                sections: Vec::new(),
-                press_actions: Vec::new(),
-            },
+            name if *name == self.data.name() => Some(self.data.hover_card(config, clock, input)),
+            name if *name == self.all_radios.name() => {
+                Some(self.all_radios.hover_card(config, clock, input))
+            }
+            _ => None,
         }
     }
 

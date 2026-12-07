@@ -9,7 +9,7 @@ use sottomano_surfaces::{
         phosphor::{Phosphor, Weight},
     },
     hover_cards::{
-        hover_card_body::{Section, dictionary_table},
+        hover_card_body::{Section, dictionary_table, hover_card_source_delivery::HoverCard},
         value_cells::LabeledValue,
     },
     indicator_group_identity::NodeName,
@@ -31,7 +31,7 @@ use crate::{
     bottom_end_zone::virtualization_menu::row_power::{power_switched, unit_switch_gestures},
     group_indicators::{
         node_tree::{
-            HoverCarded, IndicatorState, Liveness, NodeAction, NodeCard, NodeGestures, NodePlace,
+            CardedNode, IndicatorState, Liveness, NodeAction, NodeGestures, NodePlace,
             NodeStateMessage, NodeValue, PanelItem, PanelNode, PlacedReading,
         },
         process_usage_cells::approximate_memory_text,
@@ -194,19 +194,17 @@ impl PanelNode for WaydroidContainerRow {
     }
 }
 
-impl HoverCarded for WaydroidContainerRow {
-    type CardInput<'input> = PlacedReading<'input, WaydroidReadings>;
-
+impl CardedNode for WaydroidContainerRow {
     fn name(&self) -> NodeName {
         NodeName::fixed(CONTAINER_ROW_NAME)
     }
 
-    fn card<'node>(
+    fn hover_card<'node>(
         &'node self,
         config: &'node Config,
         _clock: Clock,
-        input: Self::CardInput<'node>,
-    ) -> NodeCard {
+        input: Self::Input<'node>,
+    ) -> HoverCard {
         let readings = input.reading;
         let sections = 'sections: {
             let Some(state) = readings.shown_state() else {
@@ -228,6 +226,6 @@ impl HoverCarded for WaydroidContainerRow {
             }
             vec![Section::new("Status", dictionary_table(detail_entries))]
         };
-        NodeCard::described(sections, &self.gestures(config, input))
+        self.gestures(config, input).hover_card(sections)
     }
 }

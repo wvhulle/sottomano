@@ -8,6 +8,7 @@ use iced::{Alignment, Element, Subscription, widget::row};
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
     glyph_icons::phosphor::{Phosphor, Weight},
+    hover_cards::hover_card_body::hover_card_source_delivery::HoverCard,
     indicator_group_identity::NodeName,
     shell_theme::{
         engaged_looks::status_glyph, menu_row_metrics::menu_metrics, status_look::StatusLook,
@@ -18,7 +19,7 @@ use sottomano_toml_config::Config;
 
 use crate::group_indicators::{
     node_tree::{
-        GestureResponse, HoverCarded, IndicatorState, Liveness, NodeAction, NodeCard, NodeGesture,
+        CardedNode, GestureResponse, IndicatorState, Liveness, NodeAction, NodeGesture,
         NodeGestures, NodePlace, NodeStateMessage, PanelItem, PanelNode, Presence,
     },
     toggle_control::{IconToggle, SwitchPresses},
@@ -168,20 +169,18 @@ impl PanelNode for SunFollow {
     }
 }
 
-impl HoverCarded for SunFollow {
-    type CardInput<'input> = NodePlace;
-
+impl CardedNode for SunFollow {
     fn name(&self) -> NodeName {
         NodeName::Named(SUN_FOLLOW.name)
     }
 
-    fn card<'node>(
+    fn hover_card<'node>(
         &'node self,
         config: &'node Config,
         _clock: Clock,
-        input: Self::CardInput<'node>,
-    ) -> NodeCard {
+        input: Self::Input<'node>,
+    ) -> HoverCard {
         let sections = { self.switch.hover_card(ServiceReadiness::Serving) };
-        NodeCard::described(sections, &self.gestures(config, input))
+        self.gestures(config, input).hover_card(sections)
     }
 }

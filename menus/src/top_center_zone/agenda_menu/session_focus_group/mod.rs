@@ -1,4 +1,6 @@
-use crate::group_indicators::node_tree::{HoverCarded, PlacedReading};
+use sottomano_surfaces::hover_cards::hover_card_body::hover_card_source_delivery::HoverCard;
+
+use crate::group_indicators::node_tree::{CardedNode, PlacedReading};
 mod context_switches;
 mod daily_totals;
 mod focus_alerts;
@@ -30,8 +32,8 @@ use self::{
     focus_tracker::FocusTracker,
 };
 use crate::group_indicators::node_tree::{
-    AlertDeclaration, GroupState, IndicatorState, NodeAction, NodeCard, NodePlace,
-    NodeStateMessage, PanelItem, PanelNode, PinState,
+    AlertDeclaration, GroupState, IndicatorState, NodeAction, NodePlace, NodeStateMessage,
+    PanelItem, PanelNode, PinState,
 };
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -315,42 +317,41 @@ impl PanelNode for SessionFocusGroup {
     }
 }
 
-impl HoverCarded for SessionFocusGroup {
-    type CardInput<'input> = &'input NodeName;
-
-    fn name(&self) -> NodeName {
+impl SessionFocusGroup {
+    pub fn name(&self) -> NodeName {
         NodeName::fixed(IndicatorGroupFamily::SessionFocus.title())
     }
 
-    fn card<'node>(
-        &'node self,
-        config: &'node Config,
-        clock: Clock,
-        row: &'node NodeName,
-    ) -> NodeCard {
+    pub fn card(&self, config: &Config, clock: Clock, row: &NodeName) -> Option<HoverCard> {
         let headline_name = self.focus_session_run.name();
         let row = self.state.headline_row(row, &headline_name);
         let readings = &self.readings;
         match row {
             name if *name == self.focus_session_run.name() => {
-                self.focus_session_run
-                    .card(config, clock, self.row_input(NodePlace::PanelItem))
+                Some(self.focus_session_run.hover_card(
+                    config,
+                    clock,
+                    self.row_input(NodePlace::PanelItem),
+                ))
             }
-            name if *name == self.focus_timeline.name() => {
-                self.focus_timeline
-                    .card(config, clock, self.row_input(NodePlace::PanelItem))
-            }
-            name if *name == self.daily_totals.name() => NodeCard::described(
-                self.daily_totals.sections(&readings.daily_totals),
-                &self
-                    .daily_totals
-                    .gestures(config, self.row_input(NodePlace::PanelItem)),
+            name if *name == self.focus_timeline.name() => Some(self.focus_timeline.hover_card(
+                config,
+                clock,
+                self.row_input(NodePlace::PanelItem),
+            )),
+            name if *name == self.daily_totals.name() => Some(
+                self.daily_totals
+                    .gestures(config, self.row_input(NodePlace::PanelItem))
+                    .hover_card(self.daily_totals.sections(&readings.daily_totals)),
             ),
             name if *name == self.context_switches.name() => {
-                self.context_switches
-                    .card(config, clock, self.row_input(NodePlace::PanelItem))
+                Some(self.context_switches.hover_card(
+                    config,
+                    clock,
+                    self.row_input(NodePlace::PanelItem),
+                ))
             }
-            _ => NodeCard::default(),
+            _ => None,
         }
     }
 }

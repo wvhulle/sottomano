@@ -1,4 +1,6 @@
-use crate::group_indicators::node_tree::{HoverCarded, PlacedReading};
+use sottomano_surfaces::hover_cards::hover_card_body::hover_card_source_delivery::HoverCard;
+
+use crate::group_indicators::node_tree::{CardedNode, PlacedReading};
 mod audio_connection;
 mod audio_group_node;
 mod channel_level_control;
@@ -42,8 +44,8 @@ pub use self::{
 use crate::group_indicators::{
     indicator_drawing::readout_view,
     node_tree::{
-        AlertDeclaration, GroupState, IndicatorState, NodeAction, NodeCard, NodePlace,
-        NodeStateMessage, NodeValue, PanelNode, Presence,
+        AlertDeclaration, GroupState, IndicatorState, NodeAction, NodePlace, NodeStateMessage,
+        NodeValue, PanelNode, Presence,
     },
     slider_control::{Action, ControlMessage, SeverityDirection, SliderControl, as_percent},
     subscribed_snapshot::SubscribedSnapshot,
@@ -322,37 +324,37 @@ impl AudioGroup {
     }
 }
 
-impl HoverCarded for AudioGroup {
-    type CardInput<'input> = &'input NodeName;
-
-    fn name(&self) -> NodeName {
+impl AudioGroup {
+    pub fn name(&self) -> NodeName {
         NodeName::fixed(IndicatorGroupFamily::Audio.title())
     }
 
-    fn card<'node>(
-        &'node self,
-        config: &'node Config,
-        clock: Clock,
-        row: &'node NodeName,
-    ) -> NodeCard {
+    pub fn card(&self, config: &Config, clock: Clock, row: &NodeName) -> Option<HoverCard> {
         match row {
-            name if *name == self.audio_connection.name() => self.audio_connection.card(
-                config,
-                clock,
-                PlacedReading {
-                    reading: &self.audio,
-                    place: NodePlace::PanelItem,
-                },
+            name if *name == self.audio_connection.name() => {
+                Some(self.audio_connection.hover_card(
+                    config,
+                    clock,
+                    PlacedReading {
+                        reading: &self.audio,
+                        place: NodePlace::PanelItem,
+                    },
+                ))
+            }
+            name if *name == self.speaker.name() => Some(
+                self.speaker
+                    .gestures(config, NodePlace::PanelItem)
+                    .hover_card(self.speaker.sections(&self.audio)),
             ),
-            name if *name == self.speaker.name() => NodeCard::described(
-                self.speaker.sections(&self.audio),
-                &self.speaker.gestures(config, NodePlace::PanelItem),
+            name if *name == self.microphone.name() => Some(
+                self.microphone
+                    .gestures(config, NodePlace::PanelItem)
+                    .hover_card(self.microphone.sections(&self.audio)),
             ),
-            name if *name == self.microphone.name() => NodeCard::described(
-                self.microphone.sections(&self.audio),
-                &self.microphone.gestures(config, NodePlace::PanelItem),
+            _ => Some(
+                self.gestures(config, NodePlace::PanelItem)
+                    .hover_card(Vec::new()),
             ),
-            _ => NodeCard::described(Vec::new(), &self.gestures(config, NodePlace::PanelItem)),
         }
     }
 }

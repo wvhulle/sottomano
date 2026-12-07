@@ -14,7 +14,10 @@ use sottomano_surfaces::{
         phosphor::{Phosphor, Weight},
     },
     hover_cards::{
-        hover_card_body::{Section, SectionTable, SectionTitle, dictionary_table},
+        hover_card_body::{
+            Section, SectionTable, SectionTitle, dictionary_table,
+            hover_card_source_delivery::HoverCard,
+        },
         value_cells::LabeledValue,
     },
     indicator_group_identity::NodeName,
@@ -38,8 +41,8 @@ use crate::group_indicators::{
     gauge::Gauge,
     indicator_alert::NodeAlert,
     node_tree::{
-        HoverCarded, IndicatorState, Liveness, NodeAction, NodeCard, NodePlace, NodeStateMessage,
-        NodeValue, PanelItem, PanelNode, Presence,
+        CardedNode, IndicatorState, Liveness, NodeAction, NodePlace, NodeStateMessage, NodeValue,
+        PanelItem, PanelNode, Presence,
     },
     subscribed_snapshot::SubscribedSnapshot,
 };
@@ -255,20 +258,18 @@ impl PanelNode for SwapPaging {
     }
 }
 
-impl HoverCarded for SwapPaging {
-    type CardInput<'input> = NodePlace;
-
+impl CardedNode for SwapPaging {
     fn name(&self) -> NodeName {
         NodeName::fixed(SwapActivity::NAME)
     }
 
-    fn card<'node>(
+    fn hover_card<'node>(
         &'node self,
         config: &'node Config,
         _clock: Clock,
-        input: Self::CardInput<'node>,
-    ) -> NodeCard {
-        let sections = {
+        input: Self::Input<'node>,
+    ) -> HoverCard {
+        let sections: Vec<Section> = {
             self.activity
                 .sections_described_by(swap_activity_hover_card)
                 .into_iter()
@@ -278,6 +279,6 @@ impl HoverCarded for SwapPaging {
                 )
                 .collect()
         };
-        NodeCard::described(sections, &self.gestures(config, input))
+        self.gestures(config, input).hover_card(sections)
     }
 }

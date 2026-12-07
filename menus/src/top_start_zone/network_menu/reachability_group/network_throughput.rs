@@ -4,7 +4,7 @@ use sottomano_surfaces::{
     background_runtime::clock::Clock,
     glyph_icons::phosphor::{Phosphor, Weight},
     hover_cards::{
-        hover_card_body::{Section, dictionary_table},
+        hover_card_body::{Section, dictionary_table, hover_card_source_delivery::HoverCard},
         value_cells::LabeledValue,
     },
     indicator_group_identity::NodeName,
@@ -35,8 +35,8 @@ use super::{
 use crate::group_indicators::{
     gauge::Gauge,
     node_tree::{
-        HoverCarded, IndicatorState, NodeAction, NodeCard, NodePlace, NodeStateMessage, NodeValue,
-        PanelItem, PanelNode, PlacedReading, Presence,
+        CardedNode, IndicatorState, NodeAction, NodePlace, NodeStateMessage, NodeValue, PanelItem,
+        PanelNode, PlacedReading, Presence,
     },
 };
 
@@ -225,9 +225,7 @@ impl PanelNode for DirectionThroughput {
     }
 }
 
-impl HoverCarded for DirectionThroughput {
-    type CardInput<'input> = PlacedReading<'input, ReachabilityReadings>;
-
+impl CardedNode for DirectionThroughput {
     fn name(&self) -> NodeName {
         NodeName::fixed(match self.direction {
             NetworkTrafficDirection::Upload => "Upload",
@@ -235,12 +233,12 @@ impl HoverCarded for DirectionThroughput {
         })
     }
 
-    fn card<'node>(
+    fn hover_card<'node>(
         &'node self,
         config: &'node Config,
         _clock: Clock,
-        input: Self::CardInput<'node>,
-    ) -> NodeCard {
+        input: Self::Input<'node>,
+    ) -> HoverCard {
         let readings = input.reading;
         let sections = {
             readings.throughput.sections_described_by(|samples| {
@@ -260,6 +258,6 @@ impl HoverCarded for DirectionThroughput {
                     .collect()
             })
         };
-        NodeCard::described(sections, &self.gestures(config, input))
+        self.gestures(config, input).hover_card(sections)
     }
 }

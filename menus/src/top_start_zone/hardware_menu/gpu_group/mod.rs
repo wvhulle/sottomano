@@ -7,6 +7,7 @@ use iced::{
 };
 use sottomano_surfaces::{
     background_runtime::{background_work::snapshot_subscription, clock::Clock},
+    hover_cards::hover_card_body::hover_card_source_delivery::HoverCard,
     indicator_group_identity::{IndicatorGroupFamily, IndicatorGroupIdentity, NodeName},
 };
 use sottomano_system_readings::{
@@ -25,8 +26,7 @@ use self::{
 };
 use crate::group_indicators::{
     node_tree::{
-        CascadeGroup, Liveness, NodeAction, NodeCard, NodePlace, NodeStateMessage, PanelNode,
-        RestoredStates,
+        CascadeGroup, Liveness, NodeAction, NodePlace, NodeStateMessage, PanelNode, RestoredStates,
     },
     snapshot_absence::AbsenceCause,
     subscribed_snapshot::SubscribedSnapshot,
@@ -208,14 +208,14 @@ impl GpuGroup {
         row: &NodeName,
         config: &Config,
         clock: Clock,
-    ) -> NodeCard {
+    ) -> Option<HoverCard> {
         match self
             .cards
             .values()
             .find(|card| card.state.identity == *identity)
         {
             Some(card) => card.card(row, config, clock),
-            None => NodeCard::default(),
+            None => None,
         }
     }
 }

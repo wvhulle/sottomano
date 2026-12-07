@@ -2,7 +2,7 @@ use corredo::engagement::Engagement;
 use situo_client::LocationUpdate;
 use sottomano_system_readings::system_protocol_clients::dbus_desktop_buses::SystemBus;
 
-use crate::group_indicators::node_tree::{BusLink, HoverCarded, NodeValue, PlacedReading};
+use crate::group_indicators::node_tree::{BusLink, NodeValue, PlacedReading};
 mod allergen_levels;
 mod pollen;
 pub mod rain;

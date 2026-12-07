@@ -1,6 +1,7 @@
+use sottomano_surfaces::hover_cards::hover_card_body::hover_card_source_delivery::HoverCard;
 use sottomano_system_readings::system_protocol_clients::dbus_desktop_buses::SystemBus;
 
-use crate::group_indicators::node_tree::{BusLink, HoverCarded};
+use crate::group_indicators::node_tree::{BusLink, CardedNode};
 pub mod nspawn_container_row;
 
 use std::{collections::BTreeMap, mem::take};
@@ -32,8 +33,8 @@ pub use self::nspawn_container_row::{NspawnContainerMessage, NspawnContainerRow,
 use super::reconciled_rows::reconciled_rows;
 use crate::group_indicators::{
     node_tree::{
-        GroupState, Liveness, NodeAction, NodeCard, NodePlace, NodeStateMessage, NodeValue,
-        PanelItem, PanelNode, PinState, RestoredStates,
+        GroupState, Liveness, NodeAction, NodePlace, NodeStateMessage, NodeValue, PanelItem,
+        PanelNode, PinState, RestoredStates,
     },
     subscribed_snapshot::SubscribedSnapshot,
 };
@@ -281,22 +282,15 @@ impl PanelNode for NspawnContainersGroup {
     }
 }
 
-impl HoverCarded for NspawnContainersGroup {
-    type CardInput<'input> = &'input NodeName;
-
-    fn name(&self) -> NodeName {
+impl NspawnContainersGroup {
+    pub fn name(&self) -> NodeName {
         NodeName::fixed(IndicatorGroupFamily::NspawnContainers.title())
     }
 
-    fn card<'node>(
-        &'node self,
-        config: &'node Config,
-        clock: Clock,
-        row: &'node NodeName,
-    ) -> NodeCard {
+    pub fn card(&self, config: &Config, clock: Clock, row: &NodeName) -> Option<HoverCard> {
         match self.containers.get(&row.to_string()) {
-            Some(container) => container.card(config, clock, NodePlace::PanelItem),
-            None => NodeCard::default(),
+            Some(container) => Some(container.hover_card(config, clock, NodePlace::PanelItem)),
+            None => None,
         }
     }
 }

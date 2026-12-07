@@ -11,7 +11,10 @@ use sottomano_surfaces::{
         phosphor::{Phosphor, Weight},
     },
     hover_cards::{
-        hover_card_body::{Section, SectionTitle, dictionary_table, headed_table},
+        hover_card_body::{
+            Section, SectionTitle, dictionary_table, headed_table,
+            hover_card_source_delivery::HoverCard,
+        },
         keyed_record_table::{ColumnHeading, TableRecord},
         value_cells::LabeledValue,
     },
@@ -23,8 +26,8 @@ use sottomano_toml_config::Config;
 
 use crate::group_indicators::{
     node_tree::{
-        HoverCarded, IndicatorState, NodeAction, NodeCard, NodePlace, NodeStateMessage, NodeValue,
-        PanelItem, PanelNode, PlacedReading,
+        CardedNode, IndicatorState, NodeAction, NodePlace, NodeStateMessage, NodeValue, PanelItem,
+        PanelNode, PlacedReading,
     },
     subscribed_snapshot::SubscribedSnapshot,
 };
@@ -201,19 +204,17 @@ impl PanelNode for RadioEstimate {
     }
 }
 
-impl HoverCarded for RadioEstimate {
-    type CardInput<'input> = PlacedReading<'input, SubscribedSnapshot<LocationUpdate>>;
-
+impl CardedNode for RadioEstimate {
     fn name(&self) -> NodeName {
         NodeName::fixed("Radio")
     }
 
-    fn card<'node>(
+    fn hover_card<'node>(
         &'node self,
         config: &'node Config,
         _clock: Clock,
-        input: Self::CardInput<'node>,
-    ) -> NodeCard {
+        input: Self::Input<'node>,
+    ) -> HoverCard {
         let location = input.reading;
         let sections = 'sections: {
             let Some(FixOrigin::Estimated(estimate)) = location.get().map(|fix| &fix.fix.origin)
@@ -222,6 +223,6 @@ impl HoverCarded for RadioEstimate {
             };
             location.hover_card_with(RadioIndicator { estimate }.hover_card())
         };
-        NodeCard::described(sections, &self.gestures(config, input))
+        self.gestures(config, input).hover_card(sections)
     }
 }

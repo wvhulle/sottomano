@@ -5,7 +5,7 @@ use sottomano_surfaces::{
     glyph_icons::phosphor::{Phosphor, Weight},
     hover_cards::{
         MouseGesture,
-        hover_card_body::{Section, dictionary_table},
+        hover_card_body::{Section, dictionary_table, hover_card_source_delivery::HoverCard},
         value_cells::LabeledValue,
     },
     indicator_group_identity::NodeName,
@@ -20,8 +20,8 @@ use sottomano_toml_config::Config;
 use super::mobile_modem::MobileModemReadings;
 use crate::group_indicators::{
     node_tree::{
-        GestureResponse, HoverCarded, IndicatorState, NodeAction, NodeCard, NodeGesture,
-        NodeGestures, NodePlace, NodeStateMessage, PanelItem, PanelNode, PlacedReading,
+        CardedNode, GestureResponse, IndicatorState, NodeAction, NodeGesture, NodeGestures,
+        NodePlace, NodeStateMessage, PanelItem, PanelNode, PlacedReading,
     },
     toggle_control::SwitchPosition,
 };
@@ -145,19 +145,17 @@ impl PanelNode for AllMobileRadios {
     }
 }
 
-impl HoverCarded for AllMobileRadios {
-    type CardInput<'input> = PlacedReading<'input, MobileModemReadings>;
-
+impl CardedNode for AllMobileRadios {
     fn name(&self) -> NodeName {
         NodeName::fixed(ALL_MOBILE_RADIOS_NAME)
     }
 
-    fn card<'node>(
+    fn hover_card<'node>(
         &'node self,
         config: &'node Config,
         _clock: Clock,
-        input: Self::CardInput<'node>,
-    ) -> NodeCard {
+        input: Self::Input<'node>,
+    ) -> HoverCard {
         let readings = input.reading;
         let sections = {
             vec![Section::new(
@@ -168,6 +166,6 @@ impl HoverCarded for AllMobileRadios {
                 )]),
             )]
         };
-        NodeCard::described(sections, &self.gestures(config, input))
+        self.gestures(config, input).hover_card(sections)
     }
 }

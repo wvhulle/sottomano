@@ -1,7 +1,8 @@
 use corredo::engagement::Engagement;
+use sottomano_surfaces::hover_cards::hover_card_body::hover_card_source_delivery::HoverCard;
 use sottomano_system_readings::system_protocol_clients::dbus_desktop_buses::DesktopBuses;
 
-use crate::group_indicators::node_tree::{BusLink, HoverCarded, PlacedReading};
+use crate::group_indicators::node_tree::{BusLink, CardedNode, PlacedReading};
 mod ci_runner_watches;
 mod ci_task;
 pub mod discovered_systemd_services;
@@ -45,8 +46,8 @@ use self::{
 use crate::{
     bottom_end_zone::services_menu::row_shown,
     group_indicators::node_tree::{
-        GroupState, IndicatorState, Liveness, NodeAction, NodeCard, NodePlace, NodeStateMessage,
-        PanelItem, PanelNode, PinState, Presence, RestoredStates,
+        GroupState, IndicatorState, Liveness, NodeAction, NodePlace, NodeStateMessage, PanelItem,
+        PanelNode, PinState, Presence, RestoredStates,
     },
 };
 
@@ -370,10 +371,8 @@ impl PanelNode for CiRunsGroup {
     }
 }
 
-impl HoverCarded for CiRunsGroup {
-    type CardInput<'input> = &'input NodeName;
-
-    fn name(&self) -> NodeName {
+impl CiRunsGroup {
+    pub fn name(&self) -> NodeName {
         let total_runs: usize = self
             .watched_runners()
             .map(|watched| watched.runner.tasks.len())
@@ -384,19 +383,14 @@ impl HoverCarded for CiRunsGroup {
         }))
     }
 
-    fn card<'node>(
-        &'node self,
-        config: &'node Config,
-        clock: Clock,
-        row: &'node NodeName,
-    ) -> NodeCard {
+    pub fn card(&self, config: &Config, clock: Clock, row: &NodeName) -> Option<HoverCard> {
         let place = NodePlace::PanelItem;
         let failure_card = self.watched_runners().find_map(|watched| {
             let failure_row = self
                 .failure_rows
                 .get(watched.runner_label)
                 .filter(|failure_row| failure_row.name() == *row)?;
-            Some(failure_row.card(config, clock, CiRunnerInput { watched, place }))
+            Some(failure_row.hover_card(config, clock, CiRunnerInput { watched, place }))
         });
         let task_card = || {
             self.watched_runners()
@@ -406,7 +400,7 @@ impl HoverCarded for CiRunsGroup {
                         .task_rows
                         .get(&task.run_label)
                         .filter(|task_row| task_row.name() == *row)?;
-                    Some(task_row.card(
+                    Some(task_row.hover_card(
                         config,
                         clock,
                         PlacedReading {
@@ -416,6 +410,6 @@ impl HoverCarded for CiRunsGroup {
                     ))
                 })
         };
-        failure_card.or_else(task_card).unwrap_or_default()
+        failure_card.or_else(task_card)
     }
 }

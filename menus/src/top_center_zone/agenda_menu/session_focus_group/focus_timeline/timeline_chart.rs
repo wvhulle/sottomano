@@ -3,7 +3,9 @@ use iced::Element;
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
     glyph_icons::phosphor::{Phosphor, Weight},
-    hover_cards::hover_card_body::{Section, hover_card_figure_payloads::timeline_widget},
+    hover_cards::hover_card_body::{
+        Section, hover_card_figure_payloads::timeline_widget, hover_card_source_delivery::HoverCard,
+    },
     indicator_group_identity::NodeName,
     shell_theme::{
         engaged_looks::status_glyph,
@@ -18,9 +20,7 @@ use super::break_log::BreakLog;
 use crate::{
     group_indicators::{
         indicator_alert::NodeAlert,
-        node_tree::{
-            HoverCarded, IndicatorState, NodeAction, NodeCard, NodePlace, PanelItem, PanelNode,
-        },
+        node_tree::{CardedNode, IndicatorState, NodeAction, NodePlace, PanelItem, PanelNode},
     },
     top_center_zone::agenda_menu::session_focus_group::{
         FocusAlertMessage, PlacedReading, SessionFocusReadings, focus_alerts::break_action_buttons,
@@ -122,19 +122,17 @@ impl PanelNode for FocusTimelineChart {
     }
 }
 
-impl HoverCarded for FocusTimelineChart {
-    type CardInput<'input> = PlacedReading<'input, SessionFocusReadings>;
-
+impl CardedNode for FocusTimelineChart {
     fn name(&self) -> NodeName {
         NodeName::fixed(FOCUS_TIMELINE_NAME)
     }
 
-    fn card<'node>(
+    fn hover_card<'node>(
         &'node self,
         config: &'node Config,
         clock: Clock,
-        input: Self::CardInput<'node>,
-    ) -> NodeCard {
+        input: Self::Input<'node>,
+    ) -> HoverCard {
         let readings = input.reading;
         let sections = {
             let accounting = readings
@@ -153,6 +151,6 @@ impl HoverCarded for FocusTimelineChart {
                 BreakLog { accounting }.focus_settings(),
             ]
         };
-        NodeCard::described(sections, &self.gestures(config, input))
+        self.gestures(config, input).hover_card(sections)
     }
 }

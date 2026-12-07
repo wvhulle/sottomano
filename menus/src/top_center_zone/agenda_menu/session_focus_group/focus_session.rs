@@ -6,7 +6,9 @@ use sottomano_surfaces::{
     background_runtime::clock::Clock,
     glyph_icons::phosphor::{Phosphor, Weight},
     hover_cards::{
-        hover_card_body::{Section, SectionTitle, dictionary_table},
+        hover_card_body::{
+            Section, SectionTitle, dictionary_table, hover_card_source_delivery::HoverCard,
+        },
         value_cells::{LabeledValue, ValueCell},
     },
     indicator_group_identity::NodeName,
@@ -35,8 +37,7 @@ use super::{
 use crate::group_indicators::{
     indicator_alert::NodeAlert,
     node_tree::{
-        HoverCarded, IndicatorState, NodeAction, NodeCard, NodePlace, PanelItem, PanelNode,
-        PlacedReading,
+        CardedNode, IndicatorState, NodeAction, NodePlace, PanelItem, PanelNode, PlacedReading,
     },
 };
 
@@ -315,27 +316,25 @@ impl PanelNode for FocusSessionRun {
     }
 }
 
-impl HoverCarded for FocusSessionRun {
-    type CardInput<'input> = PlacedReading<'input, SessionFocusReadings>;
-
+impl CardedNode for FocusSessionRun {
     fn name(&self) -> NodeName {
         NodeName::fixed(FOCUS_SESSION_NAME)
     }
 
-    fn card<'node>(
+    fn hover_card<'node>(
         &'node self,
         config: &'node Config,
         clock: Clock,
-        input: Self::CardInput<'node>,
-    ) -> NodeCard {
+        input: Self::Input<'node>,
+    ) -> HoverCard {
         let readings = input.reading;
-        let sections = {
+        let sections: Vec<Section> = {
             readings
                 .focus_session(config)
                 .sections(clock.utc())
                 .into_iter()
                 .collect()
         };
-        NodeCard::described(sections, &self.gestures(config, input))
+        self.gestures(config, input).hover_card(sections)
     }
 }

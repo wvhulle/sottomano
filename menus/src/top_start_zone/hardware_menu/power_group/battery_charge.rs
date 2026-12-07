@@ -1,6 +1,5 @@
 use corredo::popovers::{MenuRow, MenuRowContent};
 use iced::Element;
-use sottomano_surfaces::hover_cards::hardware_identity_sections::HardwareIdentity;
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
     glyph_icons::{
@@ -8,7 +7,8 @@ use sottomano_surfaces::{
         phosphor::{Phosphor, Weight},
     },
     hover_cards::{
-        hover_card_body::{Section, dictionary_table},
+        hardware_identity_sections::HardwareIdentity,
+        hover_card_body::{Section, dictionary_table, hover_card_source_delivery::HoverCard},
         value_cells::LabeledValue,
     },
     indicator_group_identity::NodeName,
@@ -26,8 +26,8 @@ use crate::group_indicators::{
     gauge::Gauge,
     indicator_alert::NodeAlert,
     node_tree::{
-        HoverCarded, IndicatorState, NodeAction, NodeCard, NodePlace, NodeStateMessage, NodeValue,
-        PanelItem, PanelNode,
+        CardedNode, IndicatorState, NodeAction, NodePlace, NodeStateMessage, NodeValue, PanelItem,
+        PanelNode,
     },
 };
 
@@ -153,32 +153,28 @@ impl PanelNode for BatteryCharge {
     }
 }
 
-impl HoverCarded for BatteryCharge {
-    type CardInput<'input> = PowerRowInput<'input>;
-
+impl CardedNode for BatteryCharge {
     fn name(&self) -> NodeName {
         NodeName::fixed(CHARGE_INDICATOR_NAME)
     }
 
-    fn card<'node>(
+    fn hover_card<'node>(
         &'node self,
         config: &'node Config,
         _clock: Clock,
-        input: Self::CardInput<'node>,
-    ) -> NodeCard {
+        input: Self::Input<'node>,
+    ) -> HoverCard {
         let readings = input.readings;
-        let sections = {
+        let sections: Vec<Section> = {
             readings
                 .battery
                 .sections_described_by(battery_hover_card)
                 .into_iter()
-                .chain(
-                    readings
-                        .battery
-                        .sections_described_by(|battery| HardwareIdentity::from(battery).into_iter().collect()),
-                )
+                .chain(readings.battery.sections_described_by(|battery| {
+                    HardwareIdentity::from(battery).into_iter().collect()
+                }))
                 .collect()
         };
-        NodeCard::described(sections, &self.gestures(config, input))
+        self.gestures(config, input).hover_card(sections)
     }
 }

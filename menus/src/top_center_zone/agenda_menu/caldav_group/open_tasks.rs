@@ -10,7 +10,10 @@ use sottomano_surfaces::{
         phosphor::{Phosphor, Weight},
     },
     hover_cards::{
-        hover_card_body::{Section, SectionTitle, dictionary_table, headed_grouped_table},
+        hover_card_body::{
+            Section, SectionTitle, dictionary_table, headed_grouped_table,
+            hover_card_source_delivery::HoverCard,
+        },
         keyed_record_table::{ColumnHeading, TableRecord},
         value_cells::{LabeledValue, ValueCell},
     },
@@ -36,8 +39,8 @@ use super::upcoming_events::{event_date_cell, event_time_cell, linked_title, nex
 use crate::group_indicators::{
     indicator_alert::NodeAlert,
     node_tree::{
-        HoverCarded, IndicatorState, NodeAction, NodeCard, NodePlace, NodeStateMessage, NodeValue,
-        PanelItem, PanelNode, Presence,
+        CardedNode, IndicatorState, NodeAction, NodePlace, NodeStateMessage, NodeValue, PanelItem,
+        PanelNode, Presence,
     },
     subscribed_snapshot::SubscribedSnapshot,
 };
@@ -143,29 +146,27 @@ fn open_tasks_hover_card(open_tasks: &OpenTaskList, clock: Clock) -> Vec<Section
         .collect();
     let mut sections = Vec::new();
     if !rows.is_empty() {
-        sections.push(
-            Section::new(
-                SectionTitle::captioned(
-                    "Deadlines",
-                    format!(
-                        "Open tasks with a deadline from all lists, earliest first. Overdue in red, \
-                         high priority in yellow, low priority dimmed; {} task lists over CalDAV.",
-                        open_tasks.task_list_count
-                    ),
+        sections.push(Section::new(
+            SectionTitle::captioned(
+                "Deadlines",
+                format!(
+                    "Open tasks with a deadline from all lists, earliest first. Overdue in red, \
+                     high priority in yellow, low priority dimmed; {} task lists over CalDAV.",
+                    open_tasks.task_list_count
                 ),
-                headed_grouped_table(
-                    [
-                        ColumnHeading::titled("Day"),
-                        ColumnHeading::titled("Time"),
-                        ColumnHeading::titled("Priority"),
-                        ColumnHeading::titled("Progress"),
-                    ],
-                    rows.chunk_by(|earlier, later| earlier.due_on() == later.due_on()),
-                )
-                .truncated_to(LISTED_TASKS)
-                .without_blank_columns(ValueCell::is_blank),
+            ),
+            headed_grouped_table(
+                [
+                    ColumnHeading::titled("Day"),
+                    ColumnHeading::titled("Time"),
+                    ColumnHeading::titled("Priority"),
+                    ColumnHeading::titled("Progress"),
+                ],
+                rows.chunk_by(|earlier, later| earlier.due_on() == later.due_on()),
             )
-        );
+            .truncated_to(LISTED_TASKS)
+            .without_blank_columns(ValueCell::is_blank),
+        ));
     }
     if !other_rows.is_empty() {
         sections.push(Section::new("Other tasks", dictionary_table(other_rows)));
@@ -294,23 +295,21 @@ impl PanelNode for OpenTasks {
     }
 }
 
-impl HoverCarded for OpenTasks {
-    type CardInput<'input> = NodePlace;
-
+impl CardedNode for OpenTasks {
     fn name(&self) -> NodeName {
         NodeName::fixed(OpenTaskList::NAME)
     }
 
-    fn card<'node>(
+    fn hover_card<'node>(
         &'node self,
         config: &'node Config,
         clock: Clock,
-        input: Self::CardInput<'node>,
-    ) -> NodeCard {
+        input: Self::Input<'node>,
+    ) -> HoverCard {
         let sections = {
             self.tasks
                 .sections_described_by(|open_tasks| open_tasks_hover_card(open_tasks, clock))
         };
-        NodeCard::described(sections, &self.gestures(config, input))
+        self.gestures(config, input).hover_card(sections)
     }
 }

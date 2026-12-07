@@ -1,3 +1,4 @@
+use sottomano_surfaces::hover_cards::hover_card_body::hover_card_source_delivery::HoverCard;
 use sottomano_system_readings::system_protocol_clients::dbus_desktop_buses::SystemBus;
 
 use crate::group_indicators::node_tree::BusLink;
@@ -41,9 +42,8 @@ use self::{
 };
 use crate::group_indicators::{
     node_tree::{
-        AlertDeclaration, GestureResponse, GroupState, IndicatorState, NodeAction, NodeCard,
-        NodeGesture, NodeGestures, NodeOpening, NodePlace, NodeStateMessage, PanelItem, PanelNode,
-        PinState,
+        AlertDeclaration, GestureResponse, GroupState, IndicatorState, NodeAction, NodeGesture,
+        NodeGestures, NodeOpening, NodePlace, NodeStateMessage, PanelItem, PanelNode, PinState,
     },
     subscribed_snapshot::{CommandOutcome, SubscribedSnapshot},
     toggle_control::ToggleControl,
@@ -128,28 +128,30 @@ impl MonitorGroup {
         row: &NodeName,
         config: &Config,
         outputs: &HashMap<String, OutputInfo>,
-    ) -> NodeCard {
+    ) -> Option<HoverCard> {
         match self
             .backlight_sliders
             .sliders
             .values()
             .find(|backlight| backlight.name() == *row)
         {
-            Some(backlight) => NodeCard::described(
-                backlight.sections(&self.backlights, outputs),
-                &backlight.gestures(config, NodePlace::PanelItem),
+            Some(backlight) => Some(
+                backlight
+                    .gestures(config, NodePlace::PanelItem)
+                    .hover_card(backlight.sections(&self.backlights, outputs)),
             ),
-            None if *row == self.auto_brightness.name() => NodeCard::described(
-                self.auto_brightness.toggle.hover_card(),
-                &self.auto_brightness.gestures(config, NodePlace::PanelItem),
+            None if *row == self.auto_brightness.name() => Some(
+                self.auto_brightness
+                    .gestures(config, NodePlace::PanelItem)
+                    .hover_card(self.auto_brightness.toggle.hover_card()),
             ),
-            None => NodeCard::described(
-                self.backlight_sliders
-                    .sliders
-                    .values()
-                    .flat_map(|backlight| backlight.sections(&self.backlights, outputs))
-                    .collect(),
-                &self.gestures(config, NodePlace::PanelItem),
+            None => Some(
+                self.gestures(config, NodePlace::PanelItem).hover_card(
+                    self.backlight_sliders
+                        .sliders
+                        .values()
+                        .flat_map(|backlight| backlight.sections(&self.backlights, outputs)),
+                ),
             ),
         }
     }

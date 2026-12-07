@@ -10,7 +10,7 @@ use sottomano_surfaces::{
         phosphor::{Phosphor, Weight},
     },
     hover_cards::{
-        hover_card_body::{Section, dictionary_table},
+        hover_card_body::{Section, dictionary_table, hover_card_source_delivery::HoverCard},
         value_cells::LabeledValue,
     },
     indicator_group_identity::NodeName,
@@ -26,8 +26,8 @@ use super::disk_drive_card::DiskReadings;
 use crate::group_indicators::{
     gauge::{Gauge, percent_fill},
     node_tree::{
-        HoverCarded, IndicatorState, NodeAction, NodeCard, NodePlace, NodeStateMessage, NodeValue,
-        PanelItem, PanelNode, PlacedReading,
+        CardedNode, IndicatorState, NodeAction, NodePlace, NodeStateMessage, NodeValue, PanelItem,
+        PanelNode, PlacedReading,
     },
 };
 
@@ -117,21 +117,19 @@ impl PanelNode for DiskSpace {
     }
 }
 
-impl HoverCarded for DiskSpace {
-    type CardInput<'input> = PlacedReading<'input, DiskReadings>;
-
+impl CardedNode for DiskSpace {
     fn name(&self) -> NodeName {
         NodeName::fixed(DiskSpaceOccupancy::NAME)
     }
 
-    fn card<'node>(
+    fn hover_card<'node>(
         &'node self,
         config: &'node Config,
         _clock: Clock,
-        input: Self::CardInput<'node>,
-    ) -> NodeCard {
+        input: Self::Input<'node>,
+    ) -> HoverCard {
         let readings = input.reading;
         let sections = { readings.space.sections_described_by(disk_space_hover_card) };
-        NodeCard::described(sections, &self.gestures(config, input))
+        self.gestures(config, input).hover_card(sections)
     }
 }

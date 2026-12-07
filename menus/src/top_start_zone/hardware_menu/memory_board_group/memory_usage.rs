@@ -11,7 +11,7 @@ use sottomano_surfaces::{
         phosphor::{Phosphor, Weight},
     },
     hover_cards::{
-        hover_card_body::{Section, dictionary_table},
+        hover_card_body::{Section, dictionary_table, hover_card_source_delivery::HoverCard},
         value_cells::LabeledValue,
     },
     indicator_group_identity::NodeName,
@@ -35,8 +35,8 @@ use crate::group_indicators::{
     gauge::{Gauge, percent_fill},
     indicator_alert::NodeAlert,
     node_tree::{
-        HoverCarded, IndicatorState, Liveness, NodeAction, NodeCard, NodePlace, NodeStateMessage,
-        NodeValue, PanelItem, PanelNode,
+        CardedNode, IndicatorState, Liveness, NodeAction, NodePlace, NodeStateMessage, NodeValue,
+        PanelItem, PanelNode,
     },
     subscribed_snapshot::SubscribedSnapshot,
 };
@@ -217,20 +217,18 @@ impl PanelNode for MemoryUsage {
     }
 }
 
-impl HoverCarded for MemoryUsage {
-    type CardInput<'input> = NodePlace;
-
+impl CardedNode for MemoryUsage {
     fn name(&self) -> NodeName {
         NodeName::fixed(Memory::NAME)
     }
 
-    fn card<'node>(
+    fn hover_card<'node>(
         &'node self,
         config: &'node Config,
         _clock: Clock,
-        input: Self::CardInput<'node>,
-    ) -> NodeCard {
-        let sections = {
+        input: Self::Input<'node>,
+    ) -> HoverCard {
+        let sections: Vec<Section> = {
             self.memory
                 .sections_described_by(memory_hover_card)
                 .into_iter()
@@ -240,6 +238,6 @@ impl HoverCarded for MemoryUsage {
                 )
                 .collect()
         };
-        NodeCard::described(sections, &self.gestures(config, input))
+        self.gestures(config, input).hover_card(sections)
     }
 }

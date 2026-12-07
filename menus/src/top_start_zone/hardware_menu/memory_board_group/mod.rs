@@ -15,7 +15,7 @@ use sottomano_surfaces::{
         icon_glyph::IconGlyph,
         phosphor::{Phosphor, Weight},
     },
-    hover_cards::hover_card_body::hover_card_source_delivery::AlertWatch,
+    hover_cards::hover_card_body::hover_card_source_delivery::{AlertWatch, HoverCard},
     indicator_group_identity::{IndicatorGroupFamily, IndicatorGroupIdentity, NodeName},
     shell_theme::menu_row_metrics::menu_metrics,
 };
@@ -42,9 +42,9 @@ use self::{
 };
 use crate::group_indicators::{
     node_tree::{
-        AlertDeclaration, BusLink, GroupState, HoverCarded, IndicatorState, Liveness, NodeAction,
-        NodeCard, NodePlace, NodeStateMessage, PanelItem, PanelNode, PinState, PlacedReading,
-        Presence, RestoredStates,
+        AlertDeclaration, BusLink, CardedNode, GroupState, IndicatorState, Liveness, NodeAction,
+        NodePlace, NodeStateMessage, PanelItem, PanelNode, PinState, PlacedReading, Presence,
+        RestoredStates,
     },
     subscribed_snapshot::SubscribedSnapshot,
 };
@@ -447,55 +447,52 @@ impl PanelNode for MemoryBoardGroup {
     }
 }
 
-impl HoverCarded for MemoryBoardGroup {
-    type CardInput<'input> = &'input NodeName;
-
-    fn name(&self) -> NodeName {
+impl MemoryBoardGroup {
+    pub fn name(&self) -> NodeName {
         NodeName::fixed(IndicatorGroupFamily::MemoryBoard.title())
     }
 
-    fn card<'node>(
-        &'node self,
-        config: &'node Config,
-        clock: Clock,
-        row: &'node NodeName,
-    ) -> NodeCard {
+    pub fn card(&self, config: &Config, clock: Clock, row: &NodeName) -> Option<HoverCard> {
         let headline_name = self.memory_usage.name();
         let row = self.state.headline_row(row, &headline_name);
         let readings = &self.readings;
         match row {
-            name if *name == self.memory_usage.name() => {
-                self.memory_usage.card(config, clock, NodePlace::PanelItem)
-            }
-            name if *name == self.memory_growth.name() => {
-                self.memory_growth.card(config, clock, NodePlace::PanelItem)
-            }
-            name if *name == self.stall_pressure.name() => {
-                self.stall_pressure
-                    .card(config, clock, NodePlace::PanelItem)
-            }
-            name if *name == self.swap_paging.name() => {
-                self.swap_paging.card(config, clock, NodePlace::PanelItem)
-            }
+            name if *name == self.memory_usage.name() => Some(self.memory_usage.hover_card(
+                config,
+                clock,
+                NodePlace::PanelItem,
+            )),
+            name if *name == self.memory_growth.name() => Some(self.memory_growth.hover_card(
+                config,
+                clock,
+                NodePlace::PanelItem,
+            )),
+            name if *name == self.stall_pressure.name() => Some(self.stall_pressure.hover_card(
+                config,
+                clock,
+                NodePlace::PanelItem,
+            )),
+            name if *name == self.swap_paging.name() => Some(self.swap_paging.hover_card(
+                config,
+                clock,
+                NodePlace::PanelItem,
+            )),
             name => self
                 .memory_slots
                 .values()
                 .find(|slot| slot.name == *name)
                 .map(|slot| {
-                    NodeCard::described(
-                        slot.sections(readings),
-                        &slot.gestures(config, self.row_input(NodePlace::PanelItem)),
-                    )
+                    slot.gestures(config, self.row_input(NodePlace::PanelItem))
+                        .hover_card(slot.sections(readings))
                 })
                 .or_else(|| {
                     self.module_temperatures
                         .values()
                         .find(|module| module.name() == *name)
                         .map(|module| {
-                            module.card(config, clock, self.row_input(NodePlace::PanelItem))
+                            module.hover_card(config, clock, self.row_input(NodePlace::PanelItem))
                         })
-                })
-                .unwrap_or_else(NodeCard::default),
+                }),
         }
     }
 }

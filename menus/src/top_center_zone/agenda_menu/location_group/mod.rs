@@ -1,6 +1,7 @@
 use situo_client::{FixOrigin, LocationUpdate};
+use sottomano_surfaces::hover_cards::hover_card_body::hover_card_source_delivery::HoverCard;
 
-use crate::group_indicators::node_tree::{HoverCarded, NodeValue, PlacedReading};
+use crate::group_indicators::node_tree::{CardedNode, NodeValue, PlacedReading};
 mod estimate_accuracy;
 mod location_source;
 mod location_updates;
@@ -36,8 +37,8 @@ use self::{
 use crate::group_indicators::{
     indicator_alert::NodeAlert,
     node_tree::{
-        AlertDeclaration, BusLink, GroupState, IndicatorState, Liveness, NodeAction, NodeCard,
-        NodePlace, NodeStateMessage, PanelItem, PanelNode, PinState, Presence,
+        AlertDeclaration, BusLink, GroupState, IndicatorState, Liveness, NodeAction, NodePlace,
+        NodeStateMessage, PanelItem, PanelNode, PinState, Presence,
     },
     subscribed_snapshot::SubscribedSnapshot,
 };
@@ -389,41 +390,43 @@ impl PanelNode for LocationGroup {
     }
 }
 
-impl HoverCarded for LocationGroup {
-    type CardInput<'input> = &'input NodeName;
-
-    fn name(&self) -> NodeName {
+impl LocationGroup {
+    pub fn name(&self) -> NodeName {
         NodeName::fixed(IndicatorGroupFamily::Location.title())
     }
 
-    fn card<'node>(
-        &'node self,
-        config: &'node Config,
-        clock: Clock,
-        row: &'node NodeName,
-    ) -> NodeCard {
+    pub fn card(&self, config: &Config, clock: Clock, row: &NodeName) -> Option<HoverCard> {
         match row {
-            name if *name == self.location_source.name() => {
-                self.location_source
-                    .card(config, clock, self.row_input(NodePlace::PanelItem))
-            }
-            name if *name == self.place_fix.name() => {
-                self.place_fix
-                    .card(config, clock, self.row_input(NodePlace::PanelItem))
-            }
+            name if *name == self.location_source.name() => Some(self.location_source.hover_card(
+                config,
+                clock,
+                self.row_input(NodePlace::PanelItem),
+            )),
+            name if *name == self.place_fix.name() => Some(self.place_fix.hover_card(
+                config,
+                clock,
+                self.row_input(NodePlace::PanelItem),
+            )),
             name if *name == self.estimate_accuracy.name() => {
-                self.estimate_accuracy
-                    .card(config, clock, self.row_input(NodePlace::PanelItem))
+                Some(self.estimate_accuracy.hover_card(
+                    config,
+                    clock,
+                    self.row_input(NodePlace::PanelItem),
+                ))
             }
-            name if *name == self.radio_estimate.name() => {
-                self.radio_estimate
-                    .card(config, clock, self.row_input(NodePlace::PanelItem))
-            }
+            name if *name == self.radio_estimate.name() => Some(self.radio_estimate.hover_card(
+                config,
+                clock,
+                self.row_input(NodePlace::PanelItem),
+            )),
             name if *name == self.location_updates.name() => {
-                self.location_updates
-                    .card(config, clock, self.row_input(NodePlace::PanelItem))
+                Some(self.location_updates.hover_card(
+                    config,
+                    clock,
+                    self.row_input(NodePlace::PanelItem),
+                ))
             }
-            _ => NodeCard::default(),
+            _ => None,
         }
     }
 }

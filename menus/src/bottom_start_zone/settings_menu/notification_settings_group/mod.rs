@@ -10,6 +10,7 @@ use sottomano_surfaces::{
         icon_glyph::IconGlyph,
         phosphor::{Phosphor, Weight},
     },
+    hover_cards::hover_card_body::hover_card_source_delivery::HoverCard,
     indicator_group_identity::{IndicatorGroupFamily, IndicatorGroupIdentity, NodeName},
     notification_toasts::toast_messages::{NotificationMessage, ToastPreferenceMessage},
     shell_theme::shell_layer_appearance::ShellLayer,
@@ -24,8 +25,8 @@ use crate::{
     },
     group_indicators::{
         node_tree::{
-            GroupState, IndicatorState, NodeAction, NodeCard, NodeOpening, NodePlace,
-            NodeStateMessage, PanelNode,
+            GroupState, IndicatorState, NodeAction, NodeOpening, NodePlace, NodeStateMessage,
+            PanelNode,
         },
         toggle_control::{SwitchPosition, SwitchPresses},
     },
@@ -140,20 +141,21 @@ impl NotificationSettingsGroup {
         config: &Config,
         toast_arrangement: ToastArrangement,
         _clock: Clock,
-    ) -> NodeCard {
+    ) -> Option<HoverCard> {
         match self.layer.card(row, config) {
-            Some(card) => card,
-            None if *row == self.toast_layout.name() => NodeCard::described(
-                Vec::new(),
-                &self.toast_layout.gestures(
-                    config,
-                    SwitchRowInput {
-                        setting: toast_arrangement,
-                        place: NodePlace::PanelItem,
-                    },
-                ),
+            Some(card) => Some(card),
+            None if *row == self.toast_layout.name() => Some(
+                self.toast_layout
+                    .gestures(
+                        config,
+                        SwitchRowInput {
+                            setting: toast_arrangement,
+                            place: NodePlace::PanelItem,
+                        },
+                    )
+                    .hover_card(Vec::new()),
             ),
-            None => NodeCard::default(),
+            None => None,
         }
     }
 

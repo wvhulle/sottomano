@@ -12,7 +12,7 @@ use sottomano_surfaces::{
     hover_cards::{
         hover_card_body::{
             Section, SectionTitle, dictionary_table, headed_table,
-            hover_card_figure_payloads::ThreadCell,
+            hover_card_figure_payloads::ThreadCell, hover_card_source_delivery::HoverCard,
         },
         keyed_record_table::{ColumnHeading, TableRecord},
         value_cells::{LabeledValue, ValueCell},
@@ -56,8 +56,8 @@ use super::{
 use crate::group_indicators::{
     indicator_alert::NodeAlert,
     node_tree::{
-        HoverCarded, IndicatorState, Liveness, NodeAction, NodeCard, NodePlace, NodeStateMessage,
-        NodeValue, PanelItem, PanelNode, PlacedReading,
+        CardedNode, IndicatorState, Liveness, NodeAction, NodePlace, NodeStateMessage, NodeValue,
+        PanelItem, PanelNode, PlacedReading,
     },
     subscribed_snapshot::SubscribedSnapshot,
 };
@@ -336,21 +336,19 @@ impl PanelNode for CpuTemperature {
     }
 }
 
-impl HoverCarded for CpuTemperature {
-    type CardInput<'input> = PlacedReading<'input, ComputeReadings>;
-
+impl CardedNode for CpuTemperature {
     fn name(&self) -> NodeName {
         NodeName::fixed(Temperature::NAME)
     }
 
-    fn card<'node>(
+    fn hover_card<'node>(
         &'node self,
         config: &'node Config,
         _clock: Clock,
-        input: Self::CardInput<'node>,
-    ) -> NodeCard {
+        input: Self::Input<'node>,
+    ) -> HoverCard {
         let readings = input.reading;
-        let sections = {
+        let sections: Vec<Section> = {
             let live = readings.live();
             let throttling = readings.cpu_clock.sections_described_by(|cpu_clock| {
                 let activity = &cpu_clock.thermal_throttle_activity;
@@ -402,6 +400,6 @@ impl HoverCarded for CpuTemperature {
                 .chain([core_temperatures])
                 .collect()
         };
-        NodeCard::described(sections, &self.gestures(config, input))
+        self.gestures(config, input).hover_card(sections)
     }
 }

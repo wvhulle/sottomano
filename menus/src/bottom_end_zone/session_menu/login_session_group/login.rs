@@ -11,7 +11,9 @@ use sottomano_surfaces::{
         simple_icons::SimpleIcon,
     },
     hover_cards::{
-        hover_card_body::{Section, SectionTitle, dictionary_table},
+        hover_card_body::{
+            Section, SectionTitle, dictionary_table, hover_card_source_delivery::HoverCard,
+        },
         value_cells::{LabeledValue, ValueCell},
     },
     indicator_group_identity::NodeName,
@@ -30,8 +32,8 @@ use sottomano_toml_config::Config;
 use super::LoginSessionReadings;
 use crate::group_indicators::{
     node_tree::{
-        BusLink, HoverCarded, IndicatorState, Liveness, NodeAction, NodeCard, NodePlace,
-        NodeStateMessage, NodeValue, PanelItem, PanelNode, PlacedReading,
+        BusLink, CardedNode, IndicatorState, Liveness, NodeAction, NodePlace, NodeStateMessage,
+        NodeValue, PanelItem, PanelNode, PlacedReading,
     },
     subscribed_snapshot::SubscribedSnapshot,
 };
@@ -102,7 +104,7 @@ fn session_info_sections(session_info: &SessionInfo) -> Vec<Section> {
         ));
     }
     if !login_entries.is_empty() {
-    sections.push(Section::new(
+        sections.push(Section::new(
             SectionTitle::captioned(
                 "Login session tracked by logind",
                 "logind tracks this login and every process started from it.",
@@ -111,7 +113,7 @@ fn session_info_sections(session_info: &SessionInfo) -> Vec<Section> {
         ));
     }
     if !process_entries.is_empty() {
-    sections.push(Section::new(
+        sections.push(Section::new(
             SectionTitle::captioned(
                 "Processes belonging to this login",
                 "Everything launched in this login lives in one systemd scope.",
@@ -214,21 +216,19 @@ impl PanelNode for LoginRow {
     }
 }
 
-impl HoverCarded for LoginRow {
-    type CardInput<'input> = PlacedReading<'input, LoginSessionReadings>;
-
+impl CardedNode for LoginRow {
     fn name(&self) -> NodeName {
         NodeName::fixed(LOGIN_NAME)
     }
 
-    fn card<'node>(
+    fn hover_card<'node>(
         &'node self,
         config: &'node Config,
         _clock: Clock,
-        input: Self::CardInput<'node>,
-    ) -> NodeCard {
+        input: Self::Input<'node>,
+    ) -> HoverCard {
         let readings = input.reading;
-        let sections = {
+        let sections: Vec<Section> = {
             readings
                 .identity
                 .sections_described_by(login_manager_sections)
@@ -236,6 +236,6 @@ impl HoverCarded for LoginRow {
                 .chain(self.session.sections_described_by(session_info_sections))
                 .collect()
         };
-        NodeCard::described(sections, &self.gestures(config, input))
+        self.gestures(config, input).hover_card(sections)
     }
 }

@@ -8,6 +8,7 @@ use iced::{
 use sottomano_surfaces::{
     background_runtime::{background_work::snapshot_subscription, clock::Clock},
     glyph_icons::{icon_glyph::IconGlyph, simple_icons::SimpleIcon},
+    hover_cards::hover_card_body::hover_card_source_delivery::HoverCard,
     indicator_group_identity::{IndicatorGroupFamily, IndicatorGroupIdentity, NodeName},
     shell_theme::{
         engaged_looks::{glyph_looks, status_glyph},
@@ -35,8 +36,8 @@ use super::{
 };
 use crate::group_indicators::{
     node_tree::{
-        GroupState, HoverCarded, Liveness, NodeAction, NodeCard, NodePlace, NodeStateMessage,
-        PanelItem, PanelNode, PinState, RestoredStates,
+        GroupState, Liveness, NodeAction, NodePlace, NodeStateMessage, PanelItem, PanelNode,
+        PinState, RestoredStates,
     },
     snapshot_absence::AbsenceCause,
     subscribed_snapshot::SubscribedSnapshot,
@@ -384,25 +385,19 @@ impl PanelNode for DockerEnginesGroup {
     }
 }
 
-impl HoverCarded for DockerEnginesGroup {
-    type CardInput<'input> = &'input NodeName;
-
-    fn name(&self) -> NodeName {
+impl DockerEnginesGroup {
+    pub fn name(&self) -> NodeName {
         NodeName::fixed(IndicatorGroupFamily::DockerEngines.title())
     }
 
-    fn card<'node>(
-        &'node self,
-        config: &'node Config,
-        clock: Clock,
-        row: &'node NodeName,
-    ) -> NodeCard {
+    pub fn card(&self, config: &Config, clock: Clock, row: &NodeName) -> Option<HoverCard> {
         match self.containers.get(&row.to_string()) {
-            Some(container) => NodeCard::described(
-                container.record.sections(clock),
-                &container.gestures(config, NodePlace::PanelItem),
+            Some(container) => Some(
+                container
+                    .gestures(config, NodePlace::PanelItem)
+                    .hover_card(container.record.sections(clock)),
             ),
-            None => NodeCard::default(),
+            None => None,
         }
     }
 }

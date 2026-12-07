@@ -7,7 +7,7 @@ use sottomano_surfaces::{
     background_runtime::clock::Clock,
     glyph_icons::{icon_glyph::IconGlyph, simple_icons::SimpleIcon},
     hover_cards::{
-        hover_card_body::{Section, dictionary_table},
+        hover_card_body::{Section, dictionary_table, hover_card_source_delivery::HoverCard},
         value_cells::{LabeledValue, ValueCell},
     },
     indicator_group_identity::NodeName,
@@ -21,8 +21,8 @@ use sottomano_toml_config::Config;
 use super::wallpaper_lookup::Lookup;
 use crate::group_indicators::{
     node_tree::{
-        HoverCarded, IndicatorState, NodeAction, NodeCard, NodePlace, NodeStateMessage, NodeValue,
-        PanelItem, PanelNode, PlacedReading,
+        CardedNode, IndicatorState, NodeAction, NodePlace, NodeStateMessage, NodeValue, PanelItem,
+        PanelNode, PlacedReading,
     },
     subscribed_snapshot::SubscribedSnapshot,
 };
@@ -38,19 +38,17 @@ pub struct Article {
 
 impl Article {
     pub(super) fn hover_card(&self) -> Vec<Section> {
-        let mut sections = vec![
-            Section::new(
-                "Wikipedia",
-                dictionary_table([LabeledValue::new(
-                    "Article",
-                    ValueCell::BrandedLink {
-                        label: self.title.clone(),
-                        url: self.url.clone(),
-                        glyph: SimpleIcon::Wikipedia.into(),
-                    },
-                )]),
-            ),
-        ];
+        let mut sections = vec![Section::new(
+            "Wikipedia",
+            dictionary_table([LabeledValue::new(
+                "Article",
+                ValueCell::BrandedLink {
+                    label: self.title.clone(),
+                    url: self.url.clone(),
+                    glyph: SimpleIcon::Wikipedia.into(),
+                },
+            )]),
+        )];
         if let ArticleSummary::Extract(summary) = &self.summary {
             sections.push(Section::new(
                 "Summary",
@@ -145,19 +143,17 @@ impl PanelNode for WallpaperArticleLink {
     }
 }
 
-impl HoverCarded for WallpaperArticleLink {
-    type CardInput<'input> = PlacedReading<'input, SubscribedSnapshot<Lookup>>;
-
+impl CardedNode for WallpaperArticleLink {
     fn name(&self) -> NodeName {
         NodeName::fixed(WALLPAPER_ARTICLE_NAME)
     }
 
-    fn card<'node>(
+    fn hover_card<'node>(
         &'node self,
         config: &'node Config,
         _clock: Clock,
-        input: Self::CardInput<'node>,
-    ) -> NodeCard {
+        input: Self::Input<'node>,
+    ) -> HoverCard {
         let lookup = input.reading;
         let sections = 'sections: {
             let Some(WallpaperArticle::Found(article)) = lookup.get().map(|found| &found.article)
@@ -166,6 +162,6 @@ impl HoverCarded for WallpaperArticleLink {
             };
             lookup.hover_card_with(article.hover_card())
         };
-        NodeCard::described(sections, &self.gestures(config, input))
+        self.gestures(config, input).hover_card(sections)
     }
 }

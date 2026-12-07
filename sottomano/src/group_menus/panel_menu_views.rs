@@ -4,7 +4,7 @@ use sottomano_menus::{
     group_indicators::{
         group_events::GroupEvent,
         indicator_group_interaction::IndicatorGroupInteraction,
-        node_tree::{CascadeGroup, NodeCard, NodePlace},
+        node_tree::{CascadeGroup, NodePlace},
     },
     group_menus::{
         group_menu_settings::GroupMenuSettingsPanel,
@@ -14,7 +14,9 @@ use sottomano_menus::{
     panel_menus::menu_routing::PanelMenusMessage,
     top_center_zone::agenda_menu::notification_group::pending_notifications::NotificationStatus,
 };
-use sottomano_surfaces::hover_cards::IndicatorKey;
+use sottomano_surfaces::hover_cards::{
+    IndicatorKey, hover_card_body::hover_card_source_delivery::HoverCard,
+};
 
 use crate::desktop_shell::DesktopShell;
 
@@ -205,7 +207,7 @@ impl DesktopShell {
         }
     }
 
-    pub(crate) fn row_card(&self, key: &IndicatorKey) -> NodeCard {
+    pub(crate) fn row_card(&self, key: &IndicatorKey) -> Option<HoverCard> {
         let contents = &self.panel_contents;
         let menus = &contents.panel_menus;
         let config = &self.config;
@@ -258,7 +260,7 @@ impl DesktopShell {
             ),
             GroupMenuTopic::Applications
             | GroupMenuTopic::WindowMenuBar
-            | GroupMenuTopic::SessionPower => NodeCard::default(),
+            | GroupMenuTopic::SessionPower => None,
         }
     }
 }

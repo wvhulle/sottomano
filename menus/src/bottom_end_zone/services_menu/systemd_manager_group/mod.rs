@@ -1,7 +1,7 @@
 use corredo::engagement::Engagement;
 use sottomano_system_readings::system_protocol_clients::dbus_desktop_buses::DesktopBuses;
 
-use crate::group_indicators::node_tree::{BusLink, HoverCarded, PlacedReading};
+use crate::group_indicators::node_tree::{BusLink, CardedNode, PlacedReading};
 mod boot_rows;
 mod boot_timeline;
 mod failed_unit_toasts;

@@ -1,6 +1,10 @@
 use corredo::popovers::{MenuItem, MenuRowLayout};
 use iced::Element;
-use sottomano_surfaces::{background_runtime::clock::Clock, indicator_group_identity::NodeName};
+use sottomano_surfaces::{
+    background_runtime::clock::Clock,
+    hover_cards::hover_card_body::hover_card_source_delivery::HoverCard,
+    indicator_group_identity::NodeName,
+};
 use sottomano_system_readings::login_session_presence::idle_session_actions::IdleAction;
 use sottomano_toml_config::Config;
 
@@ -12,9 +16,7 @@ use super::{
 };
 use crate::{
     bottom_end_zone::session_menu::{RowSelection, idle_pause_groups::IdleReadings},
-    group_indicators::node_tree::{
-        HoverCarded, IndicatorState, NodeCard, NodePlace, PanelNode, PlacedReading,
-    },
+    group_indicators::node_tree::{IndicatorState, NodePlace, PanelNode, PlacedReading},
 };
 
 impl IdlePauseGroups {
@@ -191,28 +193,22 @@ impl IdlePauseGroups {
     }
 }
 
-impl HoverCarded for IdlePauseGroups {
-    type CardInput<'input> = &'input NodeName;
-
-    fn name(&self) -> NodeName {
+impl IdlePauseGroups {
+    pub fn name(&self) -> NodeName {
         NodeName::fixed(IDLE_CHAIN_TITLE)
     }
 
-    fn card<'node>(
-        &'node self,
-        config: &'node Config,
-        clock: Clock,
-        row: &'node NodeName,
-    ) -> NodeCard {
+    pub fn card(&self, config: &Config, clock: Clock, row: &NodeName) -> Option<HoverCard> {
         let readings = &self.readings;
         let row_input = self.row_input(NodePlace::PanelItem);
         if let Some(stage) = IdleAction::ALL
             .into_iter()
             .find(|stage| *row == self.timer_row(*stage).name())
         {
-            return NodeCard::described(
-                readings.pause_sections(stage, clock),
-                &self.timer_row(stage).gestures(config, row_input),
+            return Some(
+                self.timer_row(stage)
+                    .gestures(config, row_input)
+                    .hover_card(readings.pause_sections(stage, clock)),
             );
         }
         if let Some(blocker_row) = self
@@ -220,32 +216,39 @@ impl HoverCarded for IdlePauseGroups {
             .iter()
             .find(|blocker_row| *row == blocker_row.name())
         {
-            return NodeCard::described(
-                blocker_row.sections(readings),
-                &blocker_row.gestures(config, NodePlace::PanelItem),
+            return Some(
+                blocker_row
+                    .gestures(config, NodePlace::PanelItem)
+                    .hover_card(blocker_row.sections(readings)),
             );
         }
         match row {
-            name if *name == self.timeline.name() => NodeCard::described(
-                readings.timeline_sections(config, clock),
-                &self.timeline.gestures(config, row_input),
+            name if *name == self.timeline.name() => Some(
+                self.timeline
+                    .gestures(config, row_input)
+                    .hover_card(readings.timeline_sections(config, clock)),
             ),
-            name if *name == self.standby.name() => {
-                NodeCard::described(Vec::new(), &self.standby.gestures(config, row_input))
-            }
-            name if *name == self.system_hibernate_delay.name() => NodeCard::described(
-                readings.pause_sections(IdleAction::Hibernate, clock),
-                &self.system_hibernate_delay.gestures(config, row_input),
+            name if *name == self.standby.name() => Some(
+                self.standby
+                    .gestures(config, row_input)
+                    .hover_card(Vec::new()),
             ),
-            name if *name == self.hibernate_delay_failure.name() => NodeCard::described(
-                readings.pause_sections(IdleAction::Hibernate, clock),
-                &self.hibernate_delay_failure.gestures(config, row_input),
+            name if *name == self.system_hibernate_delay.name() => Some(
+                self.system_hibernate_delay
+                    .gestures(config, row_input)
+                    .hover_card(readings.pause_sections(IdleAction::Hibernate, clock)),
             ),
-            name if *name == self.scheduled_shutdown.name() => NodeCard::described(
-                readings.pause_sections(IdleAction::PowerOff, clock),
-                &self.scheduled_shutdown.gestures(config, row_input),
+            name if *name == self.hibernate_delay_failure.name() => Some(
+                self.hibernate_delay_failure
+                    .gestures(config, row_input)
+                    .hover_card(readings.pause_sections(IdleAction::Hibernate, clock)),
             ),
-            _ => NodeCard::default(),
+            name if *name == self.scheduled_shutdown.name() => Some(
+                self.scheduled_shutdown
+                    .gestures(config, row_input)
+                    .hover_card(readings.pause_sections(IdleAction::PowerOff, clock)),
+            ),
+            _ => None,
         }
     }
 }

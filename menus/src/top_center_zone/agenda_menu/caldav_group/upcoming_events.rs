@@ -13,7 +13,7 @@ use sottomano_surfaces::{
     hover_cards::{
         hover_card_body::{
             LineOverflow, Section, SectionTitle, SectionWidget, dictionary_table,
-            headed_grouped_table,
+            headed_grouped_table, hover_card_source_delivery::HoverCard,
         },
         keyed_record_table::{ColumnHeading, TableRecord},
         value_cells::{LabeledValue, ValueCell},
@@ -45,8 +45,8 @@ use sottomano_toml_config::{Config, severity::Severity};
 use crate::group_indicators::{
     indicator_alert::NodeAlert,
     node_tree::{
-        HoverCarded, IndicatorState, NodeAction, NodeCard, NodePlace, NodeStateMessage, NodeValue,
-        PanelItem, PanelNode, Presence,
+        CardedNode, IndicatorState, NodeAction, NodePlace, NodeStateMessage, NodeValue, PanelItem,
+        PanelNode, Presence,
     },
     subscribed_snapshot::SubscribedSnapshot,
 };
@@ -218,21 +218,21 @@ fn upcoming_events_hover_card(upcoming_events: &UpcomingEventList, clock: Clock)
             });
     let agenda_section = (!rows.is_empty()).then(|| {
         Section::new(
-                SectionTitle::captioned(
-                    "Agenda",
-                    calendar_count_caption(upcoming_events.calendar_count),
-                ),
-                headed_grouped_table(
-                    [
-                        ColumnHeading::titled("Date"),
-                        ColumnHeading::titled("Time"),
-                        ColumnHeading::titled("Location").align_x(Horizontal::Left),
-                    ],
-                    rows.chunk_by(|earlier, later| earlier.starts_on() == later.starts_on()),
-                )
-                .truncated_to(LISTED_EVENTS),
+            SectionTitle::captioned(
+                "Agenda",
+                calendar_count_caption(upcoming_events.calendar_count),
+            ),
+            headed_grouped_table(
+                [
+                    ColumnHeading::titled("Date"),
+                    ColumnHeading::titled("Time"),
+                    ColumnHeading::titled("Location").align_x(Horizontal::Left),
+                ],
+                rows.chunk_by(|earlier, later| earlier.starts_on() == later.starts_on()),
             )
-            .line_overflow(LineOverflow::ScrollSideways)
+            .truncated_to(LISTED_EVENTS),
+        )
+        .line_overflow(LineOverflow::ScrollSideways)
     });
     let links_section = nextcloud_app_link(
         "open Calendar",
@@ -357,23 +357,21 @@ impl PanelNode for UpcomingEvents {
     }
 }
 
-impl HoverCarded for UpcomingEvents {
-    type CardInput<'input> = NodePlace;
-
+impl CardedNode for UpcomingEvents {
     fn name(&self) -> NodeName {
         NodeName::fixed(UpcomingEventList::NAME)
     }
 
-    fn card<'node>(
+    fn hover_card<'node>(
         &'node self,
         config: &'node Config,
         clock: Clock,
-        input: Self::CardInput<'node>,
-    ) -> NodeCard {
+        input: Self::Input<'node>,
+    ) -> HoverCard {
         let sections = {
             self.events
                 .sections_described_by(|events| upcoming_events_hover_card(events, clock))
         };
-        NodeCard::described(sections, &self.gestures(config, input))
+        self.gestures(config, input).hover_card(sections)
     }
 }

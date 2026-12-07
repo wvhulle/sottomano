@@ -15,7 +15,7 @@ use sottomano_surfaces::{
         icon_glyph::IconGlyph,
         phosphor::{Phosphor, Weight},
     },
-    hover_cards::hover_card_body::hover_card_source_delivery::AlertWatch,
+    hover_cards::hover_card_body::hover_card_source_delivery::{AlertWatch, HoverCard},
     indicator_group_identity::{IndicatorGroupIdentity, NodeName},
     shell_theme::{
         menu_row_metrics::menu_metrics,
@@ -42,7 +42,7 @@ use super::{
 use crate::group_indicators::{
     indicator_drawing::superscripted,
     node_tree::{
-        AlertDeclaration, GroupState, HoverCarded, IndicatorState, NodeAction, NodeCard, NodePlace,
+        AlertDeclaration, CardedNode, GroupState, IndicatorState, NodeAction, NodePlace,
         NodeStateMessage, PanelItem, PanelNode, PinState, PlacedReading, RestoredStates,
     },
     subscribed_snapshot::SubscribedSnapshot,
@@ -243,31 +243,36 @@ impl DiskDriveCard {
         .collect()
     }
 
-    pub fn card(&self, row: &NodeName, config: &Config, clock: Clock) -> NodeCard {
+    pub fn card(&self, row: &NodeName, config: &Config, clock: Clock) -> Option<HoverCard> {
         let headline_name = self.disk_space.name();
         let row = self.state.headline_row(row, &headline_name);
         match row {
-            name if *name == self.disk_space.name() => {
-                self.disk_space
-                    .card(config, clock, self.row_input(NodePlace::PanelItem))
-            }
-            name if *name == self.drive_health.name() => {
-                self.drive_health.card(config, clock, NodePlace::PanelItem)
-            }
-            name if *name == self.disk_reads.name() => {
-                self.disk_reads
-                    .card(config, clock, self.row_input(NodePlace::PanelItem))
-            }
-            name if *name == self.disk_writes.name() => {
-                self.disk_writes
-                    .card(config, clock, self.row_input(NodePlace::PanelItem))
-            }
+            name if *name == self.disk_space.name() => Some(self.disk_space.hover_card(
+                config,
+                clock,
+                self.row_input(NodePlace::PanelItem),
+            )),
+            name if *name == self.drive_health.name() => Some(self.drive_health.hover_card(
+                config,
+                clock,
+                NodePlace::PanelItem,
+            )),
+            name if *name == self.disk_reads.name() => Some(self.disk_reads.hover_card(
+                config,
+                clock,
+                self.row_input(NodePlace::PanelItem),
+            )),
+            name if *name == self.disk_writes.name() => Some(self.disk_writes.hover_card(
+                config,
+                clock,
+                self.row_input(NodePlace::PanelItem),
+            )),
             name => self
                 .bcachefs_members
                 .values()
                 .find(|member| member.name() == *name)
-                .map_or_else(NodeCard::default, |member| {
-                    member.card(config, clock, self.row_input(NodePlace::PanelItem))
+                .map(|member| {
+                    member.hover_card(config, clock, self.row_input(NodePlace::PanelItem))
                 }),
         }
     }

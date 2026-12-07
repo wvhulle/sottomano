@@ -12,6 +12,7 @@ use sottomano_surfaces::{
         phosphor::{Phosphor, Weight},
         simple_icons::SimpleIcon,
     },
+    hover_cards::hover_card_body::hover_card_source_delivery::HoverCard,
     icon_catalog::icon_handle::IconHandle,
     indicator_group_identity::{
         IndicatorGroupFamily, IndicatorGroupIdentity, IndicatorGroupInstance, NodeName,
@@ -42,8 +43,8 @@ use crate::group_indicators::{
     gauge::Gauge,
     indicator_controls::IndicatorPinning,
     node_tree::{
-        BusLink, GroupState, HoverCarded, IndicatorState, NodeCard, NodePlace, NodeStateMessage,
-        NodeValue, PanelNode, PlacedReading, Presence,
+        BusLink, CardedNode, GroupState, IndicatorState, NodePlace, NodeStateMessage, NodeValue,
+        PanelNode, PlacedReading, Presence,
     },
     subscribed_snapshot::SubscribedSnapshot,
 };
@@ -296,7 +297,7 @@ impl PlayerGroup {
         config: &Config,
         clock: Clock,
         desktop_entries: &DesktopEntries,
-    ) -> NodeCard {
+    ) -> Option<HoverCard> {
         let readings = &self.readings;
         let lent = self.row_input(NodePlace::PanelItem);
         let transport = self
@@ -304,28 +305,33 @@ impl PlayerGroup {
             .iter()
             .find(|control| *row == control.name());
         match row {
-            name if *name == self.track.name() => NodeCard::described(
-                self.track.sections(readings, desktop_entries, clock),
-                &self.track.gestures(config, lent),
+            name if *name == self.track.name() => Some(
+                self.track
+                    .gestures(config, lent)
+                    .hover_card(self.track.sections(readings, desktop_entries, clock)),
             ),
-            name if *name == self.lyrics_line.name() => self.lyrics_line.card(config, clock, lent),
-            name if *name == self.seek_position.name() => {
-                NodeCard::described(Vec::new(), &self.seek_position.gestures(config, lent))
+            name if *name == self.lyrics_line.name() => {
+                Some(self.lyrics_line.hover_card(config, clock, lent))
             }
+            name if *name == self.seek_position.name() => Some(
+                self.seek_position
+                    .gestures(config, lent)
+                    .hover_card(Vec::new()),
+            ),
             name if *name == self.stop.name() => {
-                NodeCard::described(Vec::new(), &self.stop.gestures(config, lent))
+                Some(self.stop.gestures(config, lent).hover_card(Vec::new()))
             }
             name if *name == self.quit.name() => {
-                NodeCard::described(Vec::new(), &self.quit.gestures(config, lent))
+                Some(self.quit.gestures(config, lent).hover_card(Vec::new()))
             }
             _ => match transport {
-                Some(control) => NodeCard::described(Vec::new(), &control.gestures(config, lent)),
-                None => NodeCard::described(
-                    match readings.media.get() {
-                        Some(media) => player_hover_card(&readings.media, media),
-                        None => readings.media.sections_described_by(|_| Vec::new()),
-                    },
-                    &self.gestures(config, self.header_input(NodePlace::PanelItem, clock)),
+                Some(control) => Some(control.gestures(config, lent).hover_card(Vec::new())),
+                None => Some(
+                    self.gestures(config, self.header_input(NodePlace::PanelItem, clock))
+                        .hover_card(match readings.media.get() {
+                            Some(media) => player_hover_card(&readings.media, media),
+                            None => readings.media.sections_described_by(|_| Vec::new()),
+                        }),
                 ),
             },
         }

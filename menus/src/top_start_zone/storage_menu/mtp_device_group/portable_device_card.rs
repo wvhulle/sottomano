@@ -15,6 +15,7 @@ use sottomano_surfaces::{
         icon_glyph::IconGlyph,
         phosphor::{Phosphor, Weight},
     },
+    hover_cards::hover_card_body::hover_card_source_delivery::HoverCard,
     indicator_group_identity::{IndicatorGroupIdentity, NodeName},
     shell_theme::menu_row_metrics::menu_metrics,
 };
@@ -25,8 +26,8 @@ use super::device_storage::{
     AccessKind, DeviceAccessRow, access_kinds, used_gauge, whole_device_used_percent,
 };
 use crate::group_indicators::node_tree::{
-    GroupState, HoverCarded, IndicatorState, NodeAction, NodeCard, NodePlace, NodeStateMessage,
-    PanelItem, PanelNode, PinState, PlacedReading, RestoredStates,
+    GroupState, IndicatorState, NodeAction, NodePlace, NodeStateMessage, PanelItem, PanelNode,
+    PinState, PlacedReading, RestoredStates,
 };
 
 pub struct PortableDeviceCard {
@@ -247,35 +248,29 @@ impl PanelNode for PortableDeviceCard {
     }
 }
 
-impl HoverCarded for PortableDeviceCard {
-    type CardInput<'input> = &'input NodeName;
-
-    fn name(&self) -> NodeName {
+impl PortableDeviceCard {
+    pub fn name(&self) -> NodeName {
         NodeName::Named(self.device.name.clone().into())
     }
 
-    fn card<'node>(
-        &'node self,
-        config: &'node Config,
-        _clock: Clock,
-        row: &'node NodeName,
-    ) -> NodeCard {
+    pub fn card(&self, config: &Config, _clock: Clock, row: &NodeName) -> Option<HoverCard> {
         match self
             .access_rows
             .iter()
             .find(|access_row| access_row.kind.row_name() == *row)
         {
-            Some(access_row) => NodeCard::described(
-                access_row.sections(&self.device),
-                &access_row.gestures(
-                    config,
-                    PlacedReading {
-                        reading: &self.device,
-                        place: NodePlace::PanelItem,
-                    },
-                ),
+            Some(access_row) => Some(
+                access_row
+                    .gestures(
+                        config,
+                        PlacedReading {
+                            reading: &self.device,
+                            place: NodePlace::PanelItem,
+                        },
+                    )
+                    .hover_card(access_row.sections(&self.device)),
             ),
-            None => NodeCard::default(),
+            None => None,
         }
     }
 }

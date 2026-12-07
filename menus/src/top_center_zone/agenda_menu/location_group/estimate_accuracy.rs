@@ -14,7 +14,10 @@ use sottomano_surfaces::{
         phosphor::{Phosphor, Weight},
     },
     hover_cards::{
-        hover_card_body::{Section, SectionTitle, dictionary_table, headed_table},
+        hover_card_body::{
+            Section, SectionTitle, dictionary_table, headed_table,
+            hover_card_source_delivery::HoverCard,
+        },
         keyed_record_table::{ColumnHeading, TableRecord},
         value_cells::{LabeledValue, ValueCell},
     },
@@ -34,8 +37,8 @@ use uom::{
 
 use crate::group_indicators::{
     node_tree::{
-        HoverCarded, IndicatorState, NodeAction, NodeCard, NodePlace, NodeStateMessage, NodeValue,
-        PanelItem, PanelNode, PlacedReading,
+        CardedNode, IndicatorState, NodeAction, NodePlace, NodeStateMessage, NodeValue, PanelItem,
+        PanelNode, PlacedReading,
     },
     subscribed_snapshot::SubscribedSnapshot,
 };
@@ -228,19 +231,17 @@ impl PanelNode for EstimateAccuracy {
     }
 }
 
-impl HoverCarded for EstimateAccuracy {
-    type CardInput<'input> = PlacedReading<'input, SubscribedSnapshot<LocationUpdate>>;
-
+impl CardedNode for EstimateAccuracy {
     fn name(&self) -> NodeName {
         NodeName::fixed("Estimate")
     }
 
-    fn card<'node>(
+    fn hover_card<'node>(
         &'node self,
         config: &'node Config,
         _clock: Clock,
-        input: Self::CardInput<'node>,
-    ) -> NodeCard {
+        input: Self::Input<'node>,
+    ) -> HoverCard {
         let location = input.reading;
         let sections = 'sections: {
             let Some(fix) = location.get() else {
@@ -257,6 +258,6 @@ impl HoverCarded for EstimateAccuracy {
                 .hover_card(),
             )
         };
-        NodeCard::described(sections, &self.gestures(config, input))
+        self.gestures(config, input).hover_card(sections)
     }
 }

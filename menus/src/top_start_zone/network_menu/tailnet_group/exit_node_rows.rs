@@ -4,7 +4,11 @@ use iced::{
     Element,
     widget::{Column, Row},
 };
-use sottomano_surfaces::{background_runtime::clock::Clock, indicator_group_identity::NodeName};
+use sottomano_surfaces::{
+    background_runtime::clock::Clock,
+    hover_cards::hover_card_body::hover_card_source_delivery::HoverCard,
+    indicator_group_identity::NodeName,
+};
 use sottomano_system_readings::{
     SnapshotSource, network_connectivity::tailscale_exit_nodes::TailscaleExitNodes,
 };
@@ -18,8 +22,8 @@ use super::{
     tailnet_presses::TailnetRowMessage,
 };
 use crate::group_indicators::node_tree::{
-    GroupState, HoverCarded, IndicatorState, Liveness, NodeAction, NodeCard, NodePlace,
-    NodeStateMessage, PanelNode, PinState, PlacedReading, Presence, RestoredStates,
+    CardedNode, GroupState, IndicatorState, Liveness, NodeAction, NodePlace, NodeStateMessage,
+    PanelNode, PinState, PlacedReading, Presence, RestoredStates,
 };
 
 pub struct ExitNodeRows {
@@ -106,25 +110,23 @@ impl ExitNodeRows {
         row: &NodeName,
         readings: &TailnetReadings,
         clock: Clock,
-    ) -> NodeCard {
+    ) -> Option<HoverCard> {
         let input = PlacedReading {
             reading: readings,
             place: NodePlace::PanelItem,
         };
         match row {
-            name if *name == self.lan_access.name() => self.lan_access.card(config, clock, input),
-            name if *name == self.problem.name() => self.problem.card(config, clock, input),
+            name if *name == self.lan_access.name() => {
+                Some(self.lan_access.hover_card(config, clock, input))
+            }
+            name if *name == self.problem.name() => {
+                Some(self.problem.hover_card(config, clock, input))
+            }
             name => self
                 .choices
                 .values()
                 .find(|choice| choice.name() == *name)
-                .map_or_else(
-                    || NodeCard {
-                        sections: Vec::new(),
-                        press_actions: Vec::new(),
-                    },
-                    |choice| choice.card(config, clock, input),
-                ),
+                .map(|choice| choice.hover_card(config, clock, input)),
         }
     }
 

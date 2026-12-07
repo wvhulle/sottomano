@@ -5,7 +5,7 @@ use sottomano_surfaces::{
     glyph_icons::phosphor::{Phosphor, Weight},
     hover_cards::{
         MouseGesture,
-        hover_card_body::{Section, dictionary_table},
+        hover_card_body::{Section, dictionary_table, hover_card_source_delivery::HoverCard},
         value_cells::LabeledValue,
     },
     indicator_group_identity::NodeName,
@@ -23,8 +23,8 @@ use sottomano_toml_config::Config;
 use super::wifi_adapter::WifiAdapterReadings;
 use crate::{
     group_indicators::node_tree::{
-        GestureResponse, HoverCarded, IndicatorState, NodeAction, NodeCard, NodeGesture,
-        NodeGestures, NodePlace, NodeStateMessage, PanelItem, PanelNode, PlacedReading, Presence,
+        CardedNode, GestureResponse, IndicatorState, NodeAction, NodeGesture, NodeGestures,
+        NodePlace, NodeStateMessage, PanelItem, PanelNode, PlacedReading, Presence,
     },
     top_start_zone::network_menu::interface_address_sections::link_stats_sections,
 };
@@ -170,21 +170,19 @@ impl PanelNode for AdapterConnection {
     }
 }
 
-impl HoverCarded for AdapterConnection {
-    type CardInput<'input> = PlacedReading<'input, WifiAdapterReadings>;
-
+impl CardedNode for AdapterConnection {
     fn name(&self) -> NodeName {
         NodeName::fixed(Self::NAME)
     }
 
-    fn card<'node>(
+    fn hover_card<'node>(
         &'node self,
         config: &'node Config,
         _clock: Clock,
-        input: Self::CardInput<'node>,
-    ) -> NodeCard {
+        input: Self::Input<'node>,
+    ) -> HoverCard {
         let readings = input.reading;
-        let sections = {
+        let sections: Vec<Section> = {
             [Section::new(
                 "Adapter",
                 dictionary_table([
@@ -196,6 +194,6 @@ impl HoverCarded for AdapterConnection {
             .chain(readings.adapter_detail_sections(adapter_radio_stats_sections))
             .collect()
         };
-        NodeCard::described(sections, &self.gestures(config, input))
+        self.gestures(config, input).hover_card(sections)
     }
 }

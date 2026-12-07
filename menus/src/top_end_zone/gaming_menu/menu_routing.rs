@@ -5,7 +5,7 @@ use iced::{
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
-    hover_cards::IndicatorKey,
+    hover_cards::{IndicatorKey, hover_card_body::hover_card_source_delivery::HoverCard},
     icon_catalog::drawable_icon_catalog::IconCatalog,
     indicator_group_identity::{IndicatorGroupFamily, NodeName},
 };
@@ -18,8 +18,7 @@ use super::{
     steam_games_group::SteamGamesMessage,
 };
 use crate::group_indicators::node_tree::{
-    CascadeGroup, HoverCarded, NodeAction, NodeCard, NodePlace, NodeStateMessage, PanelNode,
-    PlacedReading, Presence,
+    CascadeGroup, NodeAction, NodePlace, NodeStateMessage, PanelNode, PlacedReading, Presence,
 };
 
 #[derive(Debug, Clone)]
@@ -36,7 +35,7 @@ impl GamingMenu {
     }
 
     #[must_use]
-    pub fn card(&self, key: &IndicatorKey, config: &Config, clock: Clock) -> NodeCard {
+    pub fn card(&self, key: &IndicatorKey, config: &Config, clock: Clock) -> Option<HoverCard> {
         match key.group.family {
             IndicatorGroupFamily::Gamepad => self.gamepad_group.card(key, config, clock),
             IndicatorGroupFamily::SteamDownloads => {
@@ -46,7 +45,7 @@ impl GamingMenu {
             IndicatorGroupFamily::SteamGame | IndicatorGroupFamily::SteamTools => {
                 self.steam_games_group.card(key, config, clock)
             }
-            _ => NodeCard::default(),
+            _ => None,
         }
     }
 }

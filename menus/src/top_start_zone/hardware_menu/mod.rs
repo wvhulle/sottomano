@@ -1,6 +1,6 @@
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
-    hover_cards::IndicatorKey,
+    hover_cards::{IndicatorKey, hover_card_body::hover_card_source_delivery::HoverCard},
     indicator_group_identity::{IndicatorGroupFamily, NodeName},
 };
 use sottomano_toml_config::Config;
@@ -9,7 +9,6 @@ use self::{
     compute_group::ComputeGroup, gpu_group::GpuGroup, memory_board_group::MemoryBoardGroup,
     power_group::PowerGroup,
 };
-use crate::group_indicators::node_tree::{HoverCarded, NodeCard};
 
 pub mod compute_group;
 pub mod gpu_group;
@@ -36,7 +35,7 @@ impl HardwareMenu {
     }
 
     #[must_use]
-    pub fn card(&self, key: &IndicatorKey, config: &Config, clock: Clock) -> NodeCard {
+    pub fn card(&self, key: &IndicatorKey, config: &Config, clock: Clock) -> Option<HoverCard> {
         let identity = &key.group;
         let row = &NodeName::Named(key.name.clone());
         match identity.family {
@@ -44,7 +43,7 @@ impl HardwareMenu {
             IndicatorGroupFamily::Compute => self.compute_group.card(config, clock, row),
             IndicatorGroupFamily::MemoryBoard => self.memory_board_group.card(config, clock, row),
             IndicatorGroupFamily::Gpu => self.gpu_group.card(identity, row, config, clock),
-            _ => NodeCard::default(),
+            _ => None,
         }
     }
 }

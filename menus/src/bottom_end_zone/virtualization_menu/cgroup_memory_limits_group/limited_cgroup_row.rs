@@ -12,7 +12,7 @@ use sottomano_surfaces::{
         phosphor::{Phosphor, Weight},
     },
     hover_cards::{
-        hover_card_body::{Section, dictionary_table},
+        hover_card_body::{Section, dictionary_table, hover_card_source_delivery::HoverCard},
         value_cells::LabeledValue,
     },
     indicator_group_identity::NodeName,
@@ -30,8 +30,8 @@ use sottomano_system_readings::{
 use sottomano_toml_config::{Config, severity::Severity};
 
 use crate::group_indicators::node_tree::{
-    GestureResponse, HoverCarded, IndicatorState, NodeAction, NodeCard, NodeGesture, NodeGestures,
-    NodePlace, NodeStateMessage, PanelItem, PanelNode,
+    CardedNode, GestureResponse, IndicatorState, NodeAction, NodeGesture, NodeGestures, NodePlace,
+    NodeStateMessage, PanelItem, PanelNode,
 };
 
 const STALL_WARNING_PERCENT: f64 = 10.0;
@@ -222,25 +222,23 @@ impl PanelNode for LimitedCgroupRow {
     }
 }
 
-impl HoverCarded for LimitedCgroupRow {
-    type CardInput<'input> = NodePlace;
-
+impl CardedNode for LimitedCgroupRow {
     fn name(&self) -> NodeName {
         NodeName::Named(Cow::Owned(self.cgroup.unit_name.clone()))
     }
 
-    fn card<'node>(
+    fn hover_card<'node>(
         &'node self,
         config: &'node Config,
         _clock: Clock,
-        input: Self::CardInput<'node>,
-    ) -> NodeCard {
+        input: Self::Input<'node>,
+    ) -> HoverCard {
         let sections = {
             vec![Section::new(
                 "Memory",
                 dictionary_table(self.detail_entries()),
             )]
         };
-        NodeCard::described(sections, &self.gestures(config, input))
+        self.gestures(config, input).hover_card(sections)
     }
 }

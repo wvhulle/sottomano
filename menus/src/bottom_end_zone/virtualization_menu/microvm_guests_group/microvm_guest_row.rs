@@ -12,7 +12,7 @@ use sottomano_surfaces::{
         phosphor::{Phosphor, Weight},
     },
     hover_cards::{
-        hover_card_body::{Section, dictionary_table},
+        hover_card_body::{Section, dictionary_table, hover_card_source_delivery::HoverCard},
         value_cells::LabeledValue,
     },
     indicator_group_identity::NodeName,
@@ -45,7 +45,7 @@ use crate::{
     },
     group_indicators::{
         node_tree::{
-            BusLink, GestureResponse, HoverCarded, IndicatorState, Liveness, NodeAction, NodeCard,
+            BusLink, CardedNode, GestureResponse, IndicatorState, Liveness, NodeAction,
             NodeGesture, NodeGestures, NodePlace, NodeStateMessage, PanelItem, PanelNode,
         },
         process_usage_cells::{approximate_memory_text, uptime_entry},
@@ -350,19 +350,17 @@ impl PanelNode for MicrovmGuestRow {
     }
 }
 
-impl HoverCarded for MicrovmGuestRow {
-    type CardInput<'input> = NodePlace;
-
+impl CardedNode for MicrovmGuestRow {
     fn name(&self) -> NodeName {
         NodeName::Named(Cow::Owned(self.record.name()))
     }
 
-    fn card<'node>(
+    fn hover_card<'node>(
         &'node self,
         config: &'node Config,
         clock: Clock,
-        input: Self::CardInput<'node>,
-    ) -> NodeCard {
+        input: Self::Input<'node>,
+    ) -> HoverCard {
         let sections = {
             match &self.record {
                 MicrovmRecord::Unit {
@@ -392,6 +390,6 @@ impl HoverCarded for MicrovmGuestRow {
                 )],
             }
         };
-        NodeCard::described(sections, &self.gestures(config, input))
+        self.gestures(config, input).hover_card(sections)
     }
 }

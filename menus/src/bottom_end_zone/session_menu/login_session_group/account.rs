@@ -10,7 +10,9 @@ use sottomano_surfaces::{
         phosphor::{Phosphor, Weight},
     },
     hover_cards::{
-        hover_card_body::{Section, SectionTitle, dictionary_table},
+        hover_card_body::{
+            Section, SectionTitle, dictionary_table, hover_card_source_delivery::HoverCard,
+        },
         value_cells::LabeledValue,
     },
     indicator_group_identity::NodeName,
@@ -21,8 +23,8 @@ use sottomano_toml_config::Config;
 
 use super::LoginSessionReadings;
 use crate::group_indicators::node_tree::{
-    HoverCarded, IndicatorState, NodeAction, NodeCard, NodePlace, NodeStateMessage, NodeValue,
-    PanelItem, PanelNode, PlacedReading,
+    CardedNode, IndicatorState, NodeAction, NodePlace, NodeStateMessage, NodeValue, PanelItem,
+    PanelNode, PlacedReading,
 };
 
 pub(super) const ACCOUNT_NAME: &str = "Account";
@@ -99,21 +101,19 @@ impl PanelNode for AccountRow {
     }
 }
 
-impl HoverCarded for AccountRow {
-    type CardInput<'input> = PlacedReading<'input, LoginSessionReadings>;
-
+impl CardedNode for AccountRow {
     fn name(&self) -> NodeName {
         NodeName::fixed(ACCOUNT_NAME)
     }
 
-    fn card<'node>(
+    fn hover_card<'node>(
         &'node self,
         config: &'node Config,
         _clock: Clock,
-        input: Self::CardInput<'node>,
-    ) -> NodeCard {
+        input: Self::Input<'node>,
+    ) -> HoverCard {
         let readings = input.reading;
         let sections = { readings.identity.sections_described_by(account_sections) };
-        NodeCard::described(sections, &self.gestures(config, input))
+        self.gestures(config, input).hover_card(sections)
     }
 }

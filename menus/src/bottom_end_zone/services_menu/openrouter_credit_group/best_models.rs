@@ -12,7 +12,10 @@ use sottomano_surfaces::{
         phosphor::{Phosphor, Weight},
     },
     hover_cards::{
-        hover_card_body::{Section, SectionTitle, SectionWidget, dictionary_table, headed_table},
+        hover_card_body::{
+            Section, SectionTitle, SectionWidget, dictionary_table, headed_table,
+            hover_card_source_delivery::HoverCard,
+        },
         keyed_record_table::{ColumnHeading, TableRecord},
         value_cells::{LabeledValue, ValueCell},
     },
@@ -34,8 +37,8 @@ use sottomano_toml_config::{Config, secrets::StoredSecret};
 
 use crate::group_indicators::{
     node_tree::{
-        BusLink, HoverCarded, IndicatorState, Liveness, NodeAction, NodeCard, NodePlace,
-        NodeStateMessage, NodeValue, PanelItem, PanelNode, Presence,
+        BusLink, CardedNode, IndicatorState, Liveness, NodeAction, NodePlace, NodeStateMessage,
+        NodeValue, PanelItem, PanelNode, Presence,
     },
     subscribed_snapshot::SubscribedSnapshot,
 };
@@ -240,20 +243,18 @@ impl PanelNode for BestModels {
     }
 }
 
-impl HoverCarded for BestModels {
-    type CardInput<'input> = NodePlace;
-
+impl CardedNode for BestModels {
     fn name(&self) -> NodeName {
         NodeName::fixed(OpenRouterModelRankings::NAME)
     }
 
-    fn card<'node>(
+    fn hover_card<'node>(
         &'node self,
         config: &'node Config,
         _clock: Clock,
-        input: Self::CardInput<'node>,
-    ) -> NodeCard {
+        input: Self::Input<'node>,
+    ) -> HoverCard {
         let sections = { self.rankings.sections_described_by(best_models_hover_card) };
-        NodeCard::described(sections, &self.gestures(config, input))
+        self.gestures(config, input).hover_card(sections)
     }
 }

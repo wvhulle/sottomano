@@ -7,7 +7,7 @@ use sottomano_surfaces::{
         phosphor::{Phosphor, Weight},
     },
     hover_cards::{
-        hover_card_body::{Section, dictionary_table},
+        hover_card_body::{Section, dictionary_table, hover_card_source_delivery::HoverCard},
         value_cells::LabeledValue,
     },
     indicator_group_identity::NodeName,
@@ -25,8 +25,7 @@ use super::ControllerRowInput;
 use crate::group_indicators::{
     indicator_alert::NodeAlert,
     node_tree::{
-        HoverCarded, IndicatorState, NodeAction, NodeCard, NodePlace, NodeStateMessage, PanelItem,
-        PanelNode,
+        CardedNode, IndicatorState, NodeAction, NodePlace, NodeStateMessage, PanelItem, PanelNode,
     },
 };
 
@@ -201,23 +200,21 @@ impl PanelNode for ControllerBatteryRow {
     }
 }
 
-impl HoverCarded for ControllerBatteryRow {
-    type CardInput<'input> = ControllerRowInput<'input>;
-
+impl CardedNode for ControllerBatteryRow {
     fn name(&self) -> NodeName {
         NodeName::fixed(CONTROLLER_BATTERY_NAME)
     }
 
-    fn card<'node>(
+    fn hover_card<'node>(
         &'node self,
         config: &'node Config,
         _clock: Clock,
-        input: Self::CardInput<'node>,
-    ) -> NodeCard {
+        input: Self::Input<'node>,
+    ) -> HoverCard {
         let sections = {
             ControllerBattery::shown_battery(input.gamepad, input.link)
                 .map_or_else(Vec::new, |battery| battery.hover_card())
         };
-        NodeCard::described(sections, &self.gestures(config, input))
+        self.gestures(config, input).hover_card(sections)
     }
 }

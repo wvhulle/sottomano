@@ -12,7 +12,7 @@ use sottomano_surfaces::{
         simple_icons::SimpleIcon,
     },
     hover_cards::{
-        hover_card_body::{Section, dictionary_table},
+        hover_card_body::{Section, dictionary_table, hover_card_source_delivery::HoverCard},
         value_cells::{LabeledValue, ValueCell},
     },
     indicator_group_identity::NodeName,
@@ -33,8 +33,8 @@ use crate::{
     group_indicators::{
         indicator_alert::NodeAlert,
         node_tree::{
-            HoverCarded, IndicatorState, NodeAction, NodeCard, NodePlace, NodeStateMessage,
-            NodeValue, PanelItem, PanelNode, PlacedReading,
+            CardedNode, IndicatorState, NodeAction, NodePlace, NodeStateMessage, NodeValue,
+            PanelItem, PanelNode, PlacedReading,
         },
     },
 };
@@ -259,21 +259,19 @@ impl PanelNode for SpeechModel {
     }
 }
 
-impl HoverCarded for SpeechModel {
-    type CardInput<'input> = PlacedReading<'input, VoiceReadings>;
-
+impl CardedNode for SpeechModel {
     fn name(&self) -> NodeName {
         NodeName::fixed(NotulistEngine::NAME)
     }
 
-    fn card<'node>(
+    fn hover_card<'node>(
         &'node self,
         config: &'node Config,
         _clock: Clock,
-        input: Self::CardInput<'node>,
-    ) -> NodeCard {
+        input: Self::Input<'node>,
+    ) -> HoverCard {
         let readings = input.reading;
-        let sections = {
+        let sections: Vec<Section> = {
             readings
                 .engine
                 .sections_described_by(notulist_engine_hover_card)
@@ -285,6 +283,6 @@ impl HoverCarded for SpeechModel {
                 )
                 .collect()
         };
-        NodeCard::described(sections, &self.gestures(config, input))
+        self.gestures(config, input).hover_card(sections)
     }
 }

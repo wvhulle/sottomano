@@ -1,6 +1,9 @@
-use sottomano_surfaces::background_runtime::background_work::snapshot_subscription;
+use sottomano_surfaces::{
+    background_runtime::background_work::snapshot_subscription,
+    hover_cards::hover_card_body::hover_card_source_delivery::HoverCard,
+};
 
-use crate::group_indicators::node_tree::HoverCarded;
+use crate::group_indicators::node_tree::CardedNode;
 mod family_member;
 
 use std::{
@@ -37,8 +40,8 @@ use super::{
 };
 use crate::group_indicators::{
     node_tree::{
-        GroupState, Liveness, NodeAction, NodeCard, NodePlace, NodeStateMessage, NodeValue,
-        PanelItem, PanelNode, PinState, RestoredStates,
+        GroupState, Liveness, NodeAction, NodePlace, NodeStateMessage, NodeValue, PanelItem,
+        PanelNode, PinState, RestoredStates,
     },
     subscribed_snapshot::SubscribedSnapshot,
 };
@@ -348,22 +351,15 @@ impl<Family: ContainerFamily> PanelNode for ContainerFamilyGroup<Family> {
     }
 }
 
-impl<Family: ContainerFamily> HoverCarded for ContainerFamilyGroup<Family> {
-    type CardInput<'input> = &'input NodeName;
-
-    fn name(&self) -> NodeName {
+impl<Family: ContainerFamily> ContainerFamilyGroup<Family> {
+    pub fn name(&self) -> NodeName {
         NodeName::fixed(Family::FAMILY.title())
     }
 
-    fn card<'node>(
-        &'node self,
-        config: &'node Config,
-        clock: Clock,
-        row: &'node NodeName,
-    ) -> NodeCard {
+    pub fn card(&self, config: &Config, clock: Clock, row: &NodeName) -> Option<HoverCard> {
         match self.members.get(&row.to_string()) {
-            Some(member) => member.card(config, clock, NodePlace::PanelItem),
-            None => NodeCard::default(),
+            Some(member) => Some(member.hover_card(config, clock, NodePlace::PanelItem)),
+            None => None,
         }
     }
 }

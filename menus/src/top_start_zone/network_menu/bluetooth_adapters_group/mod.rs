@@ -10,6 +10,7 @@ use iced::{
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
+    hover_cards::hover_card_body::hover_card_source_delivery::HoverCard,
     indicator_group_identity::{IndicatorGroupIdentity, NodeName},
     notification_toasts::membership_changes::MemberBaseline,
 };
@@ -36,7 +37,7 @@ use super::discovery_freshness::DiscoveryFreshness;
 use crate::{
     group_indicators::{
         node_tree::{
-            BusLink, CascadeGroup, NodeAction, NodeCard, NodePlace, NodeStateMessage, PanelNode,
+            BusLink, CascadeGroup, NodeAction, NodePlace, NodeStateMessage, PanelNode,
             PlacedReading, RestoredStates,
         },
         subscribed_snapshot::SubscribedSnapshot,
@@ -226,17 +227,11 @@ impl BluetoothAdapters {
         identity: &IndicatorGroupIdentity,
         row: &NodeName,
         gamepad: &GamepadGroup,
-    ) -> NodeCard {
+    ) -> Option<HoverCard> {
         self.adapters
             .values()
             .find(|adapter| adapter.state.identity == *identity)
-            .map_or_else(
-                || NodeCard {
-                    sections: Vec::new(),
-                    press_actions: Vec::new(),
-                },
-                |adapter| adapter.card(config, clock, row, gamepad, &self.reconnects),
-            )
+            .and_then(|adapter| adapter.card(config, clock, row, gamepad, &self.reconnects))
     }
 }
 

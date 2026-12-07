@@ -13,7 +13,7 @@ use sottomano_surfaces::{
         phosphor::{Phosphor, Weight},
     },
     hover_cards::{
-        hover_card_body::{Section, dictionary_table},
+        hover_card_body::{Section, dictionary_table, hover_card_source_delivery::HoverCard},
         value_cells::LabeledValue,
     },
     indicator_group_identity::NodeName,
@@ -34,8 +34,8 @@ use super::{SUBVOLUME_USAGE_GLYPH, mounted_filesystem_group::FilesystemReadings}
 use crate::group_indicators::{
     gauge::percent_fill,
     node_tree::{
-        HoverCarded, IndicatorState, NodeAction, NodeCard, NodePlace, NodeStateMessage, NodeValue,
-        PanelItem, PanelNode, PlacedReading,
+        CardedNode, IndicatorState, NodeAction, NodePlace, NodeStateMessage, NodeValue, PanelItem,
+        PanelNode, PlacedReading,
     },
 };
 
@@ -194,19 +194,17 @@ impl PanelNode for SubvolumeSpace {
     }
 }
 
-impl HoverCarded for SubvolumeSpace {
-    type CardInput<'input> = PlacedReading<'input, FilesystemReadings>;
-
+impl CardedNode for SubvolumeSpace {
     fn name(&self) -> NodeName {
         subvolume_row_name(&self.path)
     }
 
-    fn card<'node>(
+    fn hover_card<'node>(
         &'node self,
         config: &'node Config,
         _clock: Clock,
-        input: Self::CardInput<'node>,
-    ) -> NodeCard {
+        input: Self::Input<'node>,
+    ) -> HoverCard {
         let readings = input.reading;
         let sections = 'sections: {
             let Some(usage) = readings.usage.get() else {
@@ -223,7 +221,7 @@ impl HoverCarded for SubvolumeSpace {
                 .hover_card(),
             )
         };
-        NodeCard::described(sections, &self.gestures(config, input))
+        self.gestures(config, input).hover_card(sections)
     }
 }
 
@@ -284,25 +282,23 @@ impl PanelNode for SubvolumeUsageFailure {
     }
 }
 
-impl HoverCarded for SubvolumeUsageFailure {
-    type CardInput<'input> = PlacedReading<'input, FilesystemReadings>;
-
+impl CardedNode for SubvolumeUsageFailure {
     fn name(&self) -> NodeName {
         NodeName::fixed(BcachefsSubvolumeUsage::NAME)
     }
 
-    fn card<'node>(
+    fn hover_card<'node>(
         &'node self,
         config: &'node Config,
         _clock: Clock,
-        input: Self::CardInput<'node>,
-    ) -> NodeCard {
+        input: Self::Input<'node>,
+    ) -> HoverCard {
         let readings = input.reading;
         let sections = {
             readings
                 .subvolume_usage
                 .sections_described_by(subvolume_usage_hover_card)
         };
-        NodeCard::described(sections, &self.gestures(config, input))
+        self.gestures(config, input).hover_card(sections)
     }
 }

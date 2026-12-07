@@ -10,7 +10,7 @@ use sottomano_surfaces::{
         phosphor::{Phosphor, Weight},
     },
     hover_cards::{
-        hover_card_body::{Section, dictionary_table},
+        hover_card_body::{Section, dictionary_table, hover_card_source_delivery::HoverCard},
         value_cells::LabeledValue,
     },
     indicator_group_identity::NodeName,
@@ -33,8 +33,8 @@ use crate::group_indicators::{
     gauge::Gauge,
     indicator_alert::NodeAlert,
     node_tree::{
-        HoverCarded, IndicatorState, NodeAction, NodeCard, NodePlace, NodeStateMessage, NodeValue,
-        PanelItem, PanelNode, PlacedReading, Presence,
+        CardedNode, IndicatorState, NodeAction, NodePlace, NodeStateMessage, NodeValue, PanelItem,
+        PanelNode, PlacedReading, Presence,
     },
     subscribed_snapshot::SubscribedSnapshot,
 };
@@ -243,19 +243,17 @@ impl PanelNode for AllergenLevel {
     }
 }
 
-impl HoverCarded for AllergenLevel {
-    type CardInput<'input> = PlacedReading<'input, SubscribedSnapshot<Pollen>>;
-
+impl CardedNode for AllergenLevel {
     fn name(&self) -> NodeName {
         NodeName::fixed(self.allergen.name())
     }
 
-    fn card<'node>(
+    fn hover_card<'node>(
         &'node self,
         config: &'node Config,
         _clock: Clock,
-        input: Self::CardInput<'node>,
-    ) -> NodeCard {
+        input: Self::Input<'node>,
+    ) -> HoverCard {
         let pollen = input.reading;
         let sections = 'sections: {
             let Some(concentration) = self.concentration(pollen) else {
@@ -263,7 +261,7 @@ impl HoverCarded for AllergenLevel {
             };
             pollen.hover_card_with(allergen_hover_card(concentration))
         };
-        NodeCard::described(sections, &self.gestures(config, input))
+        self.gestures(config, input).hover_card(sections)
     }
 }
 
@@ -319,21 +317,19 @@ impl PanelNode for PollenSource {
     }
 }
 
-impl HoverCarded for PollenSource {
-    type CardInput<'input> = PlacedReading<'input, SubscribedSnapshot<Pollen>>;
-
+impl CardedNode for PollenSource {
     fn name(&self) -> NodeName {
         NodeName::fixed(Pollen::NAME)
     }
 
-    fn card<'node>(
+    fn hover_card<'node>(
         &'node self,
         config: &'node Config,
         _clock: Clock,
-        input: Self::CardInput<'node>,
-    ) -> NodeCard {
+        input: Self::Input<'node>,
+    ) -> HoverCard {
         let pollen = input.reading;
         let sections = { pollen.sections_described_by(|_| Vec::new()) };
-        NodeCard::described(sections, &self.gestures(config, input))
+        self.gestures(config, input).hover_card(sections)
     }
 }

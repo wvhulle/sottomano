@@ -11,7 +11,7 @@ use sottomano_surfaces::{
         icon_glyph::IconGlyph,
         phosphor::{Phosphor, Weight},
     },
-    hover_cards::hover_card_body::SectionTitle,
+    hover_cards::hover_card_body::{SectionTitle, hover_card_source_delivery::HoverCard},
     indicator_group_identity::NodeName,
     shell_theme::{menu_row_metrics::menu_metrics, status_look::StatusLook},
 };
@@ -26,8 +26,8 @@ use crate::{
         gauge::Gauge,
         indicator_alert::NodeAlert,
         node_tree::{
-            HoverCarded, IndicatorState, Liveness, NodeAction, NodeCard, NodePlace,
-            NodeStateMessage, NodeValue, PanelItem, PanelNode,
+            CardedNode, IndicatorState, Liveness, NodeAction, NodePlace, NodeStateMessage,
+            NodeValue, PanelItem, PanelNode,
         },
         subscribed_snapshot::SubscribedSnapshot,
     },
@@ -147,19 +147,17 @@ impl PanelNode for InternetRoundTrip {
     }
 }
 
-impl HoverCarded for InternetRoundTrip {
-    type CardInput<'input> = NodePlace;
-
+impl CardedNode for InternetRoundTrip {
     fn name(&self) -> NodeName {
         NodeName::fixed(InternetLatency::NAME)
     }
 
-    fn card<'node>(
+    fn hover_card<'node>(
         &'node self,
         config: &'node Config,
         _clock: Clock,
-        input: Self::CardInput<'node>,
-    ) -> NodeCard {
+        input: Self::Input<'node>,
+    ) -> HoverCard {
         let sections = {
             self.latency.sections_described_by(|latency| {
                 vec![probe_window_section(
@@ -172,6 +170,6 @@ impl HoverCarded for InternetRoundTrip {
                 )]
             })
         };
-        NodeCard::described(sections, &self.gestures(config, input))
+        self.gestures(config, input).hover_card(sections)
     }
 }

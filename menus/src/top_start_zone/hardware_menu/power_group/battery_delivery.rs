@@ -9,7 +9,7 @@ use super::{
     charger_connection::ChargerConnection, charger_notices::charger_notices,
     power_flow::power_draw, power_profile::PowerProfileMessage,
 };
-use crate::group_indicators::node_tree::{HoverCarded, NodeAction, PanelNode};
+use crate::group_indicators::node_tree::{CardedNode, NodeAction, PanelNode};
 
 impl PowerGroup {
     pub(super) fn receive_battery(

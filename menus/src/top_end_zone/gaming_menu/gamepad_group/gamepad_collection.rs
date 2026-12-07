@@ -5,7 +5,7 @@ use iced::{
 };
 use sottomano_surfaces::{
     background_runtime::{background_work::logged_failure_task, clock::Clock},
-    hover_cards::IndicatorKey,
+    hover_cards::{IndicatorKey, hover_card_body::hover_card_source_delivery::HoverCard},
     indicator_group_identity::NodeName,
 };
 use sottomano_system_commands::{
@@ -31,8 +31,8 @@ use super::{
 };
 use crate::{
     group_indicators::node_tree::{
-        BusLink, CascadeGroup, HoverCarded, Liveness, NodeAction, NodeCard, NodePlace,
-        NodeStateMessage, PanelNode, RestoredStates,
+        BusLink, CardedNode, CascadeGroup, Liveness, NodeAction, NodePlace, NodeStateMessage,
+        PanelNode, RestoredStates,
     },
     panel_menus::menu_update::ShellRequest,
 };
@@ -142,17 +142,16 @@ impl GamepadGroup {
     }
 
     #[must_use]
-    pub fn card(&self, key: &IndicatorKey, config: &Config, clock: Clock) -> NodeCard {
+    pub fn card(&self, key: &IndicatorKey, config: &Config, clock: Clock) -> Option<HoverCard> {
         let row = NodeName::Named(key.name.clone());
         if let ControllerDiscovery::Failed(failure) = &self.readings.controller_discovery
             && key.group == self.discovery.state.identity
         {
-            return NodeCard::described(
-                self.discovery.failure_row.sections(failure),
-                &self
-                    .discovery
+            return Some(
+                self.discovery
                     .failure_row
-                    .gestures(config, NodePlace::PanelItem),
+                    .gestures(config, NodePlace::PanelItem)
+                    .hover_card(self.discovery.failure_row.sections(failure)),
             );
         }
         self.readings

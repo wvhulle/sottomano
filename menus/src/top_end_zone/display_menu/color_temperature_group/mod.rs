@@ -1,6 +1,7 @@
+use sottomano_surfaces::hover_cards::hover_card_body::hover_card_source_delivery::HoverCard;
 use sottomano_system_readings::system_protocol_clients::dbus_desktop_buses::SessionBus;
 
-use crate::group_indicators::node_tree::{BusLink, HoverCarded};
+use crate::group_indicators::node_tree::{BusLink, CardedNode};
 mod gamma_slider;
 mod gamma_writes;
 mod sun_follow;
@@ -37,7 +38,7 @@ use self::{
 };
 use crate::group_indicators::{
     node_tree::{
-        GestureResponse, GroupState, IndicatorState, Liveness, NodeAction, NodeCard, NodeGesture,
+        GestureResponse, GroupState, IndicatorState, Liveness, NodeAction, NodeGesture,
         NodeGestures, NodeOpening, NodePlace, NodeStateMessage, PanelItem, PanelNode, PinState,
         Presence,
     },
@@ -370,32 +371,29 @@ impl PanelNode for ColorTemperatureGroup {
     }
 }
 
-impl HoverCarded for ColorTemperatureGroup {
-    type CardInput<'input> = &'input NodeName;
-
-    fn name(&self) -> NodeName {
+impl ColorTemperatureGroup {
+    pub fn name(&self) -> NodeName {
         NodeName::fixed(IndicatorGroupFamily::ColorTemperature.title())
     }
 
-    fn card<'node>(
-        &'node self,
-        config: &'node Config,
-        clock: Clock,
-        row: &'node NodeName,
-    ) -> NodeCard {
+    pub fn card(&self, config: &Config, clock: Clock, row: &NodeName) -> Option<HoverCard> {
         match row {
-            name if *name == self.warmth.name() => NodeCard::described(
-                self.warmth.sections(&self.gamma),
-                &self.warmth.gestures(config, NodePlace::PanelItem),
+            name if *name == self.warmth.name() => Some(
+                self.warmth
+                    .gestures(config, NodePlace::PanelItem)
+                    .hover_card(self.warmth.sections(&self.gamma)),
             ),
-            name if *name == self.dimming.name() => NodeCard::described(
-                self.dimming.sections(&self.gamma),
-                &self.dimming.gestures(config, NodePlace::PanelItem),
+            name if *name == self.dimming.name() => Some(
+                self.dimming
+                    .gestures(config, NodePlace::PanelItem)
+                    .hover_card(self.dimming.sections(&self.gamma)),
             ),
-            name if *name == self.sun_follow.name() => {
-                self.sun_follow.card(config, clock, NodePlace::PanelItem)
-            }
-            _ => NodeCard::default(),
+            name if *name == self.sun_follow.name() => Some(self.sun_follow.hover_card(
+                config,
+                clock,
+                NodePlace::PanelItem,
+            )),
+            _ => None,
         }
     }
 }

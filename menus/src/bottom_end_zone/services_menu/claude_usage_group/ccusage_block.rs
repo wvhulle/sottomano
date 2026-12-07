@@ -4,7 +4,7 @@ use sottomano_surfaces::{
     background_runtime::{background_work::snapshot_subscription, clock::Clock},
     glyph_icons::phosphor::{Phosphor, Weight},
     hover_cards::{
-        hover_card_body::{Section, dictionary_table},
+        hover_card_body::{Section, dictionary_table, hover_card_source_delivery::HoverCard},
         value_cells::{LabeledValue, ValueCell},
     },
     indicator_group_identity::NodeName,
@@ -29,8 +29,8 @@ use crate::{
     group_indicators::{
         indicator_alert::NodeAlert,
         node_tree::{
-            HoverCarded, IndicatorState, Liveness, NodeAction, NodeCard, NodePlace,
-            NodeStateMessage, NodeValue, PanelItem, PanelNode, Presence,
+            CardedNode, IndicatorState, Liveness, NodeAction, NodePlace, NodeStateMessage,
+            NodeValue, PanelItem, PanelNode, Presence,
         },
         subscribed_snapshot::SubscribedSnapshot,
     },
@@ -214,23 +214,21 @@ impl PanelNode for CcusageBlockRow {
     }
 }
 
-impl HoverCarded for CcusageBlockRow {
-    type CardInput<'input> = NodePlace;
-
+impl CardedNode for CcusageBlockRow {
     fn name(&self) -> NodeName {
         NodeName::fixed(ClaudeCcusageBlock::NAME)
     }
 
-    fn card<'node>(
+    fn hover_card<'node>(
         &'node self,
         config: &'node Config,
         clock: Clock,
-        input: Self::CardInput<'node>,
-    ) -> NodeCard {
+        input: Self::Input<'node>,
+    ) -> HoverCard {
         let sections = {
             self.block
                 .sections_described_by(|block| claude_ccusage_block_hover_card(block, clock))
         };
-        NodeCard::described(sections, &self.gestures(config, input))
+        self.gestures(config, input).hover_card(sections)
     }
 }

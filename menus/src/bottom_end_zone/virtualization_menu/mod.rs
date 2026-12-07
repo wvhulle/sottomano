@@ -21,7 +21,7 @@ pub mod waydroid_container_group;
 use iced::Element;
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
-    hover_cards::IndicatorKey,
+    hover_cards::{IndicatorKey, hover_card_body::hover_card_source_delivery::HoverCard},
     indicator_group_identity::{IndicatorGroupFamily, NodeName},
 };
 use sottomano_toml_config::Config;
@@ -36,7 +36,7 @@ use self::{
     virtualbox_machines_group::VirtualBoxMachinesGroup, vmware_machines_group::VmwareMachinesGroup,
     waydroid_container_group::WaydroidContainerGroup,
 };
-use crate::group_indicators::node_tree::{HoverCarded, NodeCard, NodePlace, PanelNode};
+use crate::group_indicators::node_tree::{NodePlace, PanelNode};
 
 #[derive(Default)]
 pub struct VirtualizationMenu {
@@ -106,7 +106,7 @@ impl VirtualizationMenu {
     }
 
     #[must_use]
-    pub fn card(&self, key: &IndicatorKey, config: &Config, clock: Clock) -> NodeCard {
+    pub fn card(&self, key: &IndicatorKey, config: &Config, clock: Clock) -> Option<HoverCard> {
         let row = &NodeName::Named(key.name.clone());
         match key.group.family {
             IndicatorGroupFamily::VirtualMachines => {
@@ -148,7 +148,7 @@ impl VirtualizationMenu {
             IndicatorGroupFamily::CgroupMemoryLimits => {
                 self.cgroup_memory_limits_group.card(config, clock, row)
             }
-            _ => NodeCard::default(),
+            _ => None,
         }
     }
 }

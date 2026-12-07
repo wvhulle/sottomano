@@ -4,8 +4,11 @@ use corredo::{
 };
 use iced::{Element, widget::Space};
 use sottomano_surfaces::{
-    background_runtime::clock::Clock, glyph_icons::icon_glyph::IconGlyph,
-    indicator_group_identity::NodeName, shell_theme::menu_row_metrics::menu_metrics,
+    background_runtime::clock::Clock,
+    glyph_icons::icon_glyph::IconGlyph,
+    hover_cards::hover_card_body::{Section, hover_card_source_delivery::HoverCard},
+    indicator_group_identity::NodeName,
+    shell_theme::menu_row_metrics::menu_metrics,
 };
 use sottomano_system_readings::network_connectivity::{
     network_manager_proxies::LinkPhase, wifi_connection::AdapterAddressing,
@@ -15,8 +18,8 @@ use sottomano_toml_config::Config;
 use super::wifi_adapter::WifiAdapterReadings;
 use crate::{
     group_indicators::node_tree::{
-        HoverCarded, IndicatorState, NodeAction, NodeCard, NodePlace, NodeStateMessage, PanelItem,
-        PanelNode, PlacedReading, Presence,
+        CardedNode, IndicatorState, NodeAction, NodePlace, NodeStateMessage, PanelItem, PanelNode,
+        PlacedReading, Presence,
     },
     top_start_zone::network_menu::interface_address_sections::{
         AddressFamily, InterfaceAddressIndicator, family_address_sections, family_router_sections,
@@ -81,21 +84,19 @@ impl PanelNode for AdapterAddress {
     }
 }
 
-impl HoverCarded for AdapterAddress {
-    type CardInput<'input> = PlacedReading<'input, WifiAdapterReadings>;
-
+impl CardedNode for AdapterAddress {
     fn name(&self) -> NodeName {
         NodeName::fixed(self.family.title())
     }
 
-    fn card<'node>(
+    fn hover_card<'node>(
         &'node self,
         config: &'node Config,
         _clock: Clock,
-        input: Self::CardInput<'node>,
-    ) -> NodeCard {
+        input: Self::Input<'node>,
+    ) -> HoverCard {
         let readings = input.reading;
-        let sections = {
+        let sections: Vec<Section> = {
             let family = self.family;
             let device = readings.adapter.device.as_str();
             readings
@@ -115,6 +116,6 @@ impl HoverCarded for AdapterAddress {
                 )
                 .collect()
         };
-        NodeCard::described(sections, &self.gestures(config, input))
+        self.gestures(config, input).hover_card(sections)
     }
 }

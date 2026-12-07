@@ -9,6 +9,7 @@ use iced::{
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
     glyph_icons::phosphor::{Phosphor, Weight},
+    hover_cards::hover_card_body::hover_card_source_delivery::HoverCard,
     indicator_group_identity::{IndicatorGroupFamily, IndicatorGroupIdentity, NodeName},
     shell_theme::{
         engaged_looks::status_glyph,
@@ -29,8 +30,8 @@ use super::menu_bar_switch::{
 use crate::{
     bottom_end_zone::services_menu::row_shown,
     group_indicators::node_tree::{
-        GroupState, IndicatorState, NodeAction, NodeCard, NodePlace, NodeStateMessage, PanelItem,
-        PanelNode, PinState, PlacedReading, Presence,
+        GroupState, IndicatorState, NodeAction, NodePlace, NodeStateMessage, PanelItem, PanelNode,
+        PinState, PlacedReading, Presence,
     },
 };
 
@@ -189,30 +190,35 @@ impl WindowMenuBarSwitch {
         row: &NodeName,
         config: &Config,
         focused_menu_bar: &FocusedMenuBar,
-    ) -> NodeCard {
+    ) -> Option<HoverCard> {
         let place = NodePlace::PanelItem;
         let lookup_failure = self.lookup_failure(focused_menu_bar);
         match row {
-            name if *name == NodeName::fixed(MENU_BAR_USE_NAME) => {
-                NodeCard::described(Vec::new(), &self.menu_bar_use.gestures(config, place))
-            }
-            name if *name == NodeName::fixed(MENU_BAR_LAYOUT_NAME) => {
-                NodeCard::described(Vec::new(), &self.menu_bar_layout.gestures(config, place))
-            }
+            name if *name == NodeName::fixed(MENU_BAR_USE_NAME) => Some(
+                self.menu_bar_use
+                    .gestures(config, place)
+                    .hover_card(Vec::new()),
+            ),
+            name if *name == NodeName::fixed(MENU_BAR_LAYOUT_NAME) => Some(
+                self.menu_bar_layout
+                    .gestures(config, place)
+                    .hover_card(Vec::new()),
+            ),
             name if *name == NodeName::fixed(MENU_LOOKUP_NAME) => match lookup_failure {
-                Some(lookup_failure) => NodeCard::described(
-                    self.lookup_failure.sections(lookup_failure),
-                    &self.lookup_failure.gestures(
-                        config,
-                        PlacedReading {
-                            reading: lookup_failure,
-                            place,
-                        },
-                    ),
+                Some(lookup_failure) => Some(
+                    self.lookup_failure
+                        .gestures(
+                            config,
+                            PlacedReading {
+                                reading: lookup_failure,
+                                place,
+                            },
+                        )
+                        .hover_card(self.lookup_failure.sections(lookup_failure)),
                 ),
-                None => NodeCard::default(),
+                None => None,
             },
-            _ => NodeCard::default(),
+            _ => None,
         }
     }
 

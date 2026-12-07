@@ -2,6 +2,7 @@ use corredo::popovers::{MenuItem, MenuRowLayout};
 use iced::Element;
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
+    hover_cards::hover_card_body::hover_card_source_delivery::HoverCard,
     indicator_group_identity::{IndicatorGroupFamily, NodeName},
 };
 use sottomano_toml_config::Config;
@@ -10,7 +11,7 @@ use super::{OpenRouterCreditGroup, OpenRouterCreditMessage};
 use crate::{
     bottom_end_zone::services_menu::{most_used_model::RankingRowInput, row_shown},
     group_indicators::node_tree::{
-        HoverCarded, IndicatorState, NodeCard, NodePlace, PanelNode, PlacedReading, Presence,
+        CardedNode, IndicatorState, NodePlace, PanelNode, PlacedReading, Presence,
     },
 };
 
@@ -113,67 +114,56 @@ impl OpenRouterCreditGroup {
     }
 }
 
-impl HoverCarded for OpenRouterCreditGroup {
-    type CardInput<'input> = &'input NodeName;
-
-    fn name(&self) -> NodeName {
+impl OpenRouterCreditGroup {
+    pub fn name(&self) -> NodeName {
         NodeName::fixed(IndicatorGroupFamily::OpenRouterCredit.title())
     }
 
-    fn card<'node>(
-        &'node self,
-        config: &'node Config,
-        clock: Clock,
-        row: &'node NodeName,
-    ) -> NodeCard {
+    pub fn card(&self, config: &Config, clock: Clock, row: &NodeName) -> Option<HoverCard> {
         let headline_name = self.credit_spend.name();
         let row = self.state.headline_row(row, &headline_name);
         match row {
-            name if *name == self.credit_spend.name() => self.credit_spend.card(
+            name if *name == self.credit_spend.name() => Some(self.credit_spend.hover_card(
                 config,
                 clock,
                 PlacedReading {
                     reading: &self.spend,
                     place: NodePlace::PanelItem,
                 },
-            ),
-            name if *name == self.strict_budget.name() => {
-                self.strict_budget.card(config, clock, NodePlace::PanelItem)
-            }
-            name if *name == self.best_models.name() => {
-                self.best_models.card(config, clock, NodePlace::PanelItem)
-            }
-            name if *name == self.most_used_model.name() => self
-                .model_ranking()
-                .map(|ranking| {
-                    NodeCard::described(
-                        self.most_used_model.sections(ranking, &self.spend),
-                        &self.most_used_model.gestures(
-                            config,
-                            RankingRowInput {
-                                ranking,
-                                place: NodePlace::PanelItem,
-                            },
-                        ),
+            )),
+            name if *name == self.strict_budget.name() => Some(self.strict_budget.hover_card(
+                config,
+                clock,
+                NodePlace::PanelItem,
+            )),
+            name if *name == self.best_models.name() => Some(self.best_models.hover_card(
+                config,
+                clock,
+                NodePlace::PanelItem,
+            )),
+            name if *name == self.most_used_model.name() => self.model_ranking().map(|ranking| {
+                self.most_used_model
+                    .gestures(
+                        config,
+                        RankingRowInput {
+                            ranking,
+                            place: NodePlace::PanelItem,
+                        },
                     )
-                })
-                .unwrap_or_default(),
-            name if *name == self.most_used_spend.name() => self
-                .model_ranking()
-                .map(|ranking| {
-                    NodeCard::described(
-                        self.most_used_spend.sections(ranking, &self.spend),
-                        &self.most_used_spend.gestures(
-                            config,
-                            RankingRowInput {
-                                ranking,
-                                place: NodePlace::PanelItem,
-                            },
-                        ),
+                    .hover_card(self.most_used_model.sections(ranking, &self.spend))
+            }),
+            name if *name == self.most_used_spend.name() => self.model_ranking().map(|ranking| {
+                self.most_used_spend
+                    .gestures(
+                        config,
+                        RankingRowInput {
+                            ranking,
+                            place: NodePlace::PanelItem,
+                        },
                     )
-                })
-                .unwrap_or_default(),
-            _ => NodeCard::default(),
+                    .hover_card(self.most_used_spend.sections(ranking, &self.spend))
+            }),
+            _ => None,
         }
     }
 }

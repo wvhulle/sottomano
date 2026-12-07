@@ -1,7 +1,8 @@
 use corredo::engagement::Engagement;
+use sottomano_surfaces::hover_cards::hover_card_body::hover_card_source_delivery::HoverCard;
 use sottomano_system_readings::system_protocol_clients::dbus_desktop_buses::SystemBus;
 
-use crate::group_indicators::node_tree::{BusLink, HoverCarded, NodeValue, PlacedReading};
+use crate::group_indicators::node_tree::{BusLink, CardedNode, NodeValue, PlacedReading};
 mod available_upgrades;
 mod firmware_upgrades;
 
@@ -36,8 +37,8 @@ use crate::{
     group_indicators::{
         indicator_drawing::badged,
         node_tree::{
-            AlertDeclaration, GroupState, IndicatorState, Liveness, NodeAction, NodeCard,
-            NodePlace, NodeStateMessage, PanelItem, PanelNode, PinState, Presence,
+            AlertDeclaration, GroupState, IndicatorState, Liveness, NodeAction, NodePlace,
+            NodeStateMessage, PanelItem, PanelNode, PinState, Presence,
         },
         subscribed_snapshot::SubscribedSnapshot,
     },
@@ -325,31 +326,24 @@ impl PanelNode for PendingUpgradesGroup {
     }
 }
 
-impl HoverCarded for PendingUpgradesGroup {
-    type CardInput<'input> = &'input NodeName;
-
-    fn name(&self) -> NodeName {
+impl PendingUpgradesGroup {
+    pub fn name(&self) -> NodeName {
         NodeName::fixed(IndicatorGroupFamily::PendingUpgrades.title())
     }
 
-    fn card<'node>(
-        &'node self,
-        config: &'node Config,
-        clock: Clock,
-        row: &'node NodeName,
-    ) -> NodeCard {
+    pub fn card(&self, config: &Config, clock: Clock, row: &NodeName) -> Option<HoverCard> {
         let headline_name = self.available_upgrades.name();
         let row = self.state.headline_row(row, &headline_name);
         match row {
-            name if *name == self.available_upgrades.name() => {
+            name if *name == self.available_upgrades.name() => Some(
                 self.available_upgrades
-                    .card(config, clock, self.input(NodePlace::PanelItem))
-            }
-            name if *name == self.firmware_upgrades.name() => {
+                    .hover_card(config, clock, self.input(NodePlace::PanelItem)),
+            ),
+            name if *name == self.firmware_upgrades.name() => Some(
                 self.firmware_upgrades
-                    .card(config, clock, self.input(NodePlace::PanelItem))
-            }
-            _ => NodeCard::default(),
+                    .hover_card(config, clock, self.input(NodePlace::PanelItem)),
+            ),
+            _ => None,
         }
     }
 }

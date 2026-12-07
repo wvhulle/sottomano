@@ -5,7 +5,7 @@ use sottomano_surfaces::{
     glyph_icons::phosphor::{Phosphor, Weight},
     hover_cards::{
         MouseGesture,
-        hover_card_body::{Section, dictionary_table},
+        hover_card_body::{Section, dictionary_table, hover_card_source_delivery::HoverCard},
         value_cells::LabeledValue,
     },
     indicator_group_identity::NodeName,
@@ -22,8 +22,8 @@ use sottomano_toml_config::Config;
 
 use super::mobile_modem::MobileModemReadings;
 use crate::group_indicators::node_tree::{
-    GestureResponse, HoverCarded, IndicatorState, NodeAction, NodeCard, NodeGesture, NodeGestures,
-    NodePlace, NodeStateMessage, PanelItem, PanelNode, PlacedReading,
+    CardedNode, GestureResponse, IndicatorState, NodeAction, NodeGesture, NodeGestures, NodePlace,
+    NodeStateMessage, PanelItem, PanelNode, PlacedReading,
 };
 
 pub struct ModemConnection {
@@ -149,19 +149,17 @@ impl PanelNode for ModemConnection {
     }
 }
 
-impl HoverCarded for ModemConnection {
-    type CardInput<'input> = PlacedReading<'input, MobileModemReadings>;
-
+impl CardedNode for ModemConnection {
     fn name(&self) -> NodeName {
         NodeName::fixed(Self::NAME)
     }
 
-    fn card<'node>(
+    fn hover_card<'node>(
         &'node self,
         config: &'node Config,
         _clock: Clock,
-        input: Self::CardInput<'node>,
-    ) -> NodeCard {
+        input: Self::Input<'node>,
+    ) -> HoverCard {
         let readings = input.reading;
         let sections = 'sections: {
             let modem = &readings.modem;
@@ -180,6 +178,6 @@ impl HoverCarded for ModemConnection {
                 dictionary_table([connection_state].into_iter().chain(failure_reason)),
             )]
         };
-        NodeCard::described(sections, &self.gestures(config, input))
+        self.gestures(config, input).hover_card(sections)
     }
 }

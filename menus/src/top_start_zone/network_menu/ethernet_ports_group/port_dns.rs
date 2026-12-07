@@ -5,6 +5,7 @@ use corredo::{
 use iced::{Element, widget::Space};
 use sottomano_surfaces::{
     background_runtime::clock::Clock, glyph_icons::icon_glyph::IconGlyph,
+    hover_cards::hover_card_body::hover_card_source_delivery::HoverCard,
     indicator_group_identity::NodeName, shell_theme::menu_row_metrics::menu_metrics,
 };
 use sottomano_system_readings::network_connectivity::ethernet_connection::PortLink;
@@ -13,8 +14,8 @@ use sottomano_toml_config::Config;
 use super::ethernet_port::EthernetPortReadings;
 use crate::{
     group_indicators::node_tree::{
-        HoverCarded, IndicatorState, NodeAction, NodeCard, NodePlace, NodeStateMessage, PanelItem,
-        PanelNode, PlacedReading,
+        CardedNode, IndicatorState, NodeAction, NodePlace, NodeStateMessage, PanelItem, PanelNode,
+        PlacedReading,
     },
     top_start_zone::network_menu::interface_address_sections::{
         InterfaceDnsIndicator, dns_server_sections,
@@ -64,19 +65,17 @@ impl PanelNode for PortDns {
     }
 }
 
-impl HoverCarded for PortDns {
-    type CardInput<'input> = PlacedReading<'input, EthernetPortReadings>;
-
+impl CardedNode for PortDns {
     fn name(&self) -> NodeName {
         NodeName::fixed(InterfaceDnsIndicator::NAME)
     }
 
-    fn card<'node>(
+    fn hover_card<'node>(
         &'node self,
         config: &'node Config,
         _clock: Clock,
-        input: Self::CardInput<'node>,
-    ) -> NodeCard {
+        input: Self::Input<'node>,
+    ) -> HoverCard {
         let readings = input.reading;
         let sections = {
             readings.port_detail_sections(|port| {
@@ -86,6 +85,6 @@ impl HoverCarded for PortDns {
                 dns_server_sections(&link.dns)
             })
         };
-        NodeCard::described(sections, &self.gestures(config, input))
+        self.gestures(config, input).hover_card(sections)
     }
 }

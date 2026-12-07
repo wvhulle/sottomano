@@ -5,6 +5,7 @@ use corredo::{
 use iced::{Element, widget::Space};
 use sottomano_surfaces::{
     background_runtime::clock::Clock, glyph_icons::icon_glyph::IconGlyph,
+    hover_cards::hover_card_body::hover_card_source_delivery::HoverCard,
     indicator_group_identity::NodeName, shell_theme::menu_row_metrics::menu_metrics,
 };
 use sottomano_system_readings::network_connectivity::{
@@ -15,8 +16,8 @@ use sottomano_toml_config::Config;
 use super::wifi_adapter::WifiAdapterReadings;
 use crate::{
     group_indicators::node_tree::{
-        HoverCarded, IndicatorState, NodeAction, NodeCard, NodePlace, NodeStateMessage, PanelItem,
-        PanelNode, PlacedReading, Presence,
+        CardedNode, IndicatorState, NodeAction, NodePlace, NodeStateMessage, PanelItem, PanelNode,
+        PlacedReading, Presence,
     },
     top_start_zone::network_menu::interface_address_sections::{
         InterfaceDnsIndicator, dns_server_sections,
@@ -73,19 +74,17 @@ impl PanelNode for AdapterDns {
     }
 }
 
-impl HoverCarded for AdapterDns {
-    type CardInput<'input> = PlacedReading<'input, WifiAdapterReadings>;
-
+impl CardedNode for AdapterDns {
     fn name(&self) -> NodeName {
         NodeName::fixed(InterfaceDnsIndicator::NAME)
     }
 
-    fn card<'node>(
+    fn hover_card<'node>(
         &'node self,
         config: &'node Config,
         _clock: Clock,
-        input: Self::CardInput<'node>,
-    ) -> NodeCard {
+        input: Self::Input<'node>,
+    ) -> HoverCard {
         let readings = input.reading;
         let sections = {
             readings.adapter_detail_sections(|details| {
@@ -95,6 +94,6 @@ impl HoverCarded for AdapterDns {
                 dns_server_sections(&addressing.dns)
             })
         };
-        NodeCard::described(sections, &self.gestures(config, input))
+        self.gestures(config, input).hover_card(sections)
     }
 }

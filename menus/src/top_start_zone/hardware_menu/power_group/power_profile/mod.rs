@@ -7,7 +7,9 @@ use corredo::{
 };
 use iced::{Element, Subscription, widget::Space};
 use sottomano_surfaces::{
-    background_runtime::clock::Clock, indicator_group_identity::NodeName,
+    background_runtime::clock::Clock,
+    hover_cards::hover_card_body::{Section, hover_card_source_delivery::HoverCard},
+    indicator_group_identity::NodeName,
     shell_theme::menu_row_metrics::menu_metrics,
 };
 use sottomano_system_readings::{
@@ -28,9 +30,9 @@ use self::{
 use crate::group_indicators::{
     indicator_alert::NodeAlert,
     node_tree::{
-        BusLink, GestureResponse, GroupSetting, HoverCarded, IndicatorState, Liveness, NodeAction,
-        NodeCard, NodeGesture, NodeGestures, NodeOpening, NodePlace, NodeStateMessage, NodeValue,
-        PanelItem, PanelNode,
+        BusLink, CardedNode, GestureResponse, GroupSetting, IndicatorState, Liveness, NodeAction,
+        NodeGesture, NodeGestures, NodeOpening, NodePlace, NodeStateMessage, NodeValue, PanelItem,
+        PanelNode,
     },
     slider_control::{ControlMessage, SliderShownIndicator},
     subscribed_snapshot::SubscribedSnapshot,
@@ -230,26 +232,24 @@ impl PanelNode for PowerProfile {
     }
 }
 
-impl HoverCarded for PowerProfile {
-    type CardInput<'input> = NodePlace;
-
+impl CardedNode for PowerProfile {
     fn name(&self) -> NodeName {
         NodeName::fixed(POWER_PROFILE_NAME)
     }
 
-    fn card<'node>(
+    fn hover_card<'node>(
         &'node self,
         config: &'node Config,
         _clock: Clock,
-        input: Self::CardInput<'node>,
-    ) -> NodeCard {
-        let sections = {
+        input: Self::Input<'node>,
+    ) -> HoverCard {
+        let sections: Vec<Section> = {
             self.profile
                 .hover_card()
                 .into_iter()
                 .chain(self.cpu_tuning.sections_described_by(cpu_tuning_sections))
                 .collect()
         };
-        NodeCard::described(sections, &self.gestures(config, input))
+        self.gestures(config, input).hover_card(sections)
     }
 }

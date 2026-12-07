@@ -18,7 +18,7 @@ use sottomano_surfaces::{
         icon_glyph::IconGlyph,
         phosphor::{Phosphor, Weight},
     },
-    hover_cards::hover_card_body::hover_card_source_delivery::AlertWatch,
+    hover_cards::hover_card_body::hover_card_source_delivery::{AlertWatch, HoverCard},
     indicator_group_identity::{IndicatorGroupFamily, IndicatorGroupIdentity, NodeName},
     shell_theme::menu_row_metrics::menu_metrics,
 };
@@ -39,7 +39,7 @@ use super::{
 };
 use crate::group_indicators::{
     node_tree::{
-        AlertDeclaration, GroupState, HoverCarded, IndicatorState, NodeAction, NodeCard, NodePlace,
+        AlertDeclaration, CardedNode, GroupState, IndicatorState, NodeAction, NodePlace,
         NodeStateMessage, PanelItem, PanelNode, PinState, PlacedReading, Presence, RestoredStates,
     },
     subscribed_snapshot::SubscribedSnapshot,
@@ -347,50 +347,55 @@ impl PanelNode for FilesystemCard {
     }
 }
 
-impl HoverCarded for FilesystemCard {
-    type CardInput<'input> = &'input NodeName;
-
-    fn name(&self) -> NodeName {
+impl FilesystemCard {
+    pub fn name(&self) -> NodeName {
         NodeName::Named(format!("Filesystem {}", self.mount.primary_mount_point().display()).into())
     }
 
-    fn card<'node>(
-        &'node self,
-        config: &'node Config,
-        clock: Clock,
-        row_name: &'node NodeName,
-    ) -> NodeCard {
+    pub fn card(&self, config: &Config, clock: Clock, row_name: &NodeName) -> Option<HoverCard> {
         let headline_name = self.filesystem_space.name();
         let row_name = self.state.headline_row(row_name, &headline_name);
         match row_name {
             name if *name == self.filesystem_space.name() => {
-                self.filesystem_space
-                    .card(config, clock, self.row_input(NodePlace::PanelItem))
+                Some(self.filesystem_space.hover_card(
+                    config,
+                    clock,
+                    self.row_input(NodePlace::PanelItem),
+                ))
             }
             name if *name == self.subvolume_failure.name() => {
-                self.subvolume_failure
-                    .card(config, clock, self.row_input(NodePlace::PanelItem))
+                Some(self.subvolume_failure.hover_card(
+                    config,
+                    clock,
+                    self.row_input(NodePlace::PanelItem),
+                ))
             }
             name if *name == self.snapshot_deletion.name() => {
-                self.snapshot_deletion
-                    .card(config, clock, self.row_input(NodePlace::PanelItem))
+                Some(self.snapshot_deletion.hover_card(
+                    config,
+                    clock,
+                    self.row_input(NodePlace::PanelItem),
+                ))
             }
             name => self
                 .properties
                 .iter()
                 .find(|mounted_property| mounted_property.name() == *name)
                 .map(|mounted_property| {
-                    mounted_property.card(config, clock, self.row_input(NodePlace::PanelItem))
+                    mounted_property.hover_card(config, clock, self.row_input(NodePlace::PanelItem))
                 })
                 .or_else(|| {
                     self.subvolumes
                         .values()
                         .find(|subvolume| subvolume.name() == *name)
                         .map(|subvolume| {
-                            subvolume.card(config, clock, self.row_input(NodePlace::PanelItem))
+                            subvolume.hover_card(
+                                config,
+                                clock,
+                                self.row_input(NodePlace::PanelItem),
+                            )
                         })
-                })
-                .unwrap_or_else(NodeCard::default),
+                }),
         }
     }
 }

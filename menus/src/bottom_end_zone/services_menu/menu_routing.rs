@@ -7,7 +7,7 @@ use iced::{
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
-    hover_cards::IndicatorKey,
+    hover_cards::{IndicatorKey, hover_card_body::hover_card_source_delivery::HoverCard},
     indicator_group_identity::{IndicatorGroupFamily, NodeName},
 };
 use sottomano_toml_config::Config;
@@ -19,7 +19,7 @@ use super::{
     pending_upgrades_group::PendingUpgradesMessage, systemd_manager_group::SystemdManagerMessage,
 };
 use crate::group_indicators::node_tree::{
-    CascadeGroup, HoverCarded, NodeAction, NodeCard, NodePlace, NodeStateMessage, PanelNode,
+    CascadeGroup, NodeAction, NodePlace, NodeStateMessage, PanelNode,
 };
 
 #[derive(Debug, Clone)]
@@ -225,7 +225,7 @@ impl PanelNode for ServicesMenu {
 
 impl ServicesMenu {
     #[must_use]
-    pub fn card(&self, key: &IndicatorKey, config: &Config, clock: Clock) -> NodeCard {
+    pub fn card(&self, key: &IndicatorKey, config: &Config, clock: Clock) -> Option<HoverCard> {
         let row = NodeName::Named(key.name.clone());
         match key.group.family {
             IndicatorGroupFamily::LlamaServer => self.llama_server.card(config, clock, &row),
@@ -241,7 +241,7 @@ impl ServicesMenu {
             IndicatorGroupFamily::PendingUpgrades => {
                 self.pending_upgrades.card(config, clock, &row)
             }
-            _ => NodeCard::default(),
+            _ => None,
         }
     }
 }

@@ -10,7 +10,7 @@ use sottomano_surfaces::{
         phosphor::{Phosphor, Weight},
     },
     hover_cards::{
-        hover_card_body::{Section, dictionary_table},
+        hover_card_body::{Section, dictionary_table, hover_card_source_delivery::HoverCard},
         value_cells::LabeledValue,
     },
     indicator_group_identity::NodeName,
@@ -26,8 +26,8 @@ use uom::{
 
 use super::gpu_device_access::{GpuDevice, GpuDeviceAccess};
 use crate::group_indicators::node_tree::{
-    HoverCarded, IndicatorState, NodeAction, NodeCard, NodePlace, NodeStateMessage, PanelItem,
-    PanelNode, PlacedReading,
+    CardedNode, IndicatorState, NodeAction, NodePlace, NodeStateMessage, PanelItem, PanelNode,
+    PlacedReading,
 };
 
 fn watt_text(power: Power) -> String {
@@ -118,19 +118,17 @@ impl PanelNode for GpuPower {
     }
 }
 
-impl HoverCarded for GpuPower {
-    type CardInput<'input> = PlacedReading<'input, GpuDevice>;
-
+impl CardedNode for GpuPower {
     fn name(&self) -> NodeName {
         NodeName::fixed("GPU power")
     }
 
-    fn card<'node>(
+    fn hover_card<'node>(
         &'node self,
         config: &'node Config,
         _clock: Clock,
-        input: Self::CardInput<'node>,
-    ) -> NodeCard {
+        input: Self::Input<'node>,
+    ) -> HoverCard {
         let device = input.reading;
         let sections = 'sections: {
             let GpuDeviceAccess::Readable { snapshot, .. } = &device.access else {
@@ -141,6 +139,6 @@ impl HoverCarded for GpuPower {
                 None => Vec::new(),
             }
         };
-        NodeCard::described(sections, &self.gestures(config, input))
+        self.gestures(config, input).hover_card(sections)
     }
 }

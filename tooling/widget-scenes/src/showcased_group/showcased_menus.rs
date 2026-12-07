@@ -13,8 +13,8 @@ use sottomano_menus::{
         group_events::GroupEvent,
         indicator_group_interaction::IndicatorGroupInteraction,
         node_tree::{
-            CascadeGroup, MenuFocus, NodeAction, NodeCard, NodePlace, NodeStateChange,
-            NodeStateMessage, NodeTarget, PanelNode, PlacedReading,
+            CascadeGroup, MenuFocus, NodeAction, NodePlace, NodeStateChange, NodeStateMessage,
+            NodeTarget, PanelNode, PlacedReading,
         },
     },
     group_menus::{
@@ -37,7 +37,9 @@ use sottomano_menus::{
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
-    hover_cards::{IndicatorKey, PopupMessage},
+    hover_cards::{
+        IndicatorKey, PopupMessage, hover_card_body::hover_card_source_delivery::HoverCard,
+    },
     icon_catalog::drawable_icon_catalog::IconCatalog,
     indicator_group_identity::{IndicatorGroupFamily, IndicatorGroupIdentity},
     notification_toasts::toast_preferences::{AlertSound, QuietPhase, ToastArrangement},
@@ -481,7 +483,7 @@ impl ShowcasedMenus {
         config: &Config,
         group_menus: &NodeStates,
         clock: Clock,
-    ) -> NodeCard {
+    ) -> Option<HoverCard> {
         let menus = &self.menus;
         match family_topic(key.group.family) {
             GroupMenuTopic::Hardware => menus.top_start.hardware.card(key, config, clock),
@@ -531,7 +533,7 @@ impl ShowcasedMenus {
             ),
             GroupMenuTopic::Applications
             | GroupMenuTopic::WindowMenuBar
-            | GroupMenuTopic::SessionPower => NodeCard::default(),
+            | GroupMenuTopic::SessionPower => None,
         }
     }
 }

@@ -20,7 +20,7 @@ use sottomano_surfaces::{
         phosphor::{Phosphor, Weight},
     },
     hover_cards::{
-        hover_card_body::{Section, dictionary_table},
+        hover_card_body::{Section, dictionary_table, hover_card_source_delivery::HoverCard},
         value_cells::LabeledValue,
     },
     indicator_group_identity::NodeName,
@@ -46,8 +46,8 @@ use sottomano_toml_config::Config;
 use crate::{
     group_indicators::{
         node_tree::{
-            HoverCarded, IndicatorState, NodeAction, NodeCard, NodePlace, NodeStateMessage,
-            NodeValue, PanelItem, PanelNode, PlacedReading,
+            CardedNode, IndicatorState, NodeAction, NodePlace, NodeStateMessage, NodeValue,
+            PanelItem, PanelNode, PlacedReading,
         },
         subscribed_snapshot::SubscribedSnapshot,
     },
@@ -222,22 +222,20 @@ impl PanelNode for WallpaperLookup {
     }
 }
 
-impl HoverCarded for WallpaperLookup {
-    type CardInput<'input> = PlacedReading<'input, SubscribedSnapshot<Lookup>>;
-
+impl CardedNode for WallpaperLookup {
     fn name(&self) -> NodeName {
         NodeName::fixed(WALLPAPER_LOOKUP_NAME)
     }
 
-    fn card<'node>(
+    fn hover_card<'node>(
         &'node self,
         config: &'node Config,
         _clock: Clock,
-        input: Self::CardInput<'node>,
-    ) -> NodeCard {
+        input: Self::Input<'node>,
+    ) -> HoverCard {
         let lookup = input.reading;
         let sections = { lookup.sections_described_by(Lookup::hover_card) };
-        NodeCard::described(sections, &self.gestures(config, input))
+        self.gestures(config, input).hover_card(sections)
     }
 }
 
