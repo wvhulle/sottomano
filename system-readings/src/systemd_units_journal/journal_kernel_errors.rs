@@ -1,12 +1,13 @@
 use std::{collections::HashMap, io, time::SystemTime};
 
-use futures::{Stream, StreamExt, TryStreamExt};
+use futures::{Stream, TryStreamExt};
 use serde::Deserialize;
 use sottomano_toml_config::severity::Severity;
 use systemd::journal::Journal;
 
 use crate::{
-    SnapshotDelivery, SnapshotSource,
+    SnapshotFetch, SnapshotSource,
+    delivery_cadence_drivers::DeliveryCadence,
     system_protocol_clients::journal_follow::{
         EVENT_HORIZON, JournalEvent, JournalFollowError, journal_windows,
     },
@@ -19,10 +20,12 @@ impl SnapshotSource for Vec<RepeatedKernelMessage> {
 
     const NAME: &'static str = "Kernel errors";
 
-    fn delivery_stream(_key: ()) -> impl Stream<Item = SnapshotDelivery<Self>> + Send {
-        journal_windows::<KernelEntry>()
-            .map_ok(repeated_kernel_messages)
-            .map(SnapshotDelivery::live_push)
+    fn snapshot_stream(_key: ()) -> impl Stream<Item = SnapshotFetch<Self>> + Send {
+        journal_windows::<KernelEntry>().map_ok(repeated_kernel_messages)
+    }
+
+    fn delivery_cadence(&self) -> DeliveryCadence {
+        DeliveryCadence::LivePush
     }
 }
 

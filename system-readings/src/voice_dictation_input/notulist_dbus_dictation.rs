@@ -2,7 +2,8 @@ use futures::Stream;
 use notulist_client::{DictationPhase, followed_dictation_phases};
 
 use crate::{
-    SnapshotDelivery, SnapshotSource,
+    SnapshotFetch, SnapshotSource,
+    delivery_cadence_drivers::DeliveryCadence,
     system_protocol_clients::dbus_desktop_buses::{BusReadError, SessionBus},
     voice_dictation_input::notulist_followed_deliveries,
 };
@@ -18,13 +19,15 @@ impl SnapshotSource for NotulistDictation {
 
     const NAME: &'static str = "Dictation";
 
-    fn delivery_stream(
-        session_bus: SessionBus,
-    ) -> impl Stream<Item = SnapshotDelivery<Self>> + Send {
+    fn snapshot_stream(session_bus: SessionBus) -> impl Stream<Item = SnapshotFetch<Self>> + Send {
         notulist_followed_deliveries(
             session_bus,
             |session| async move { followed_dictation_phases(&session).await },
             |phase| NotulistDictation { phase },
         )
+    }
+
+    fn delivery_cadence(&self) -> DeliveryCadence {
+        DeliveryCadence::LivePush
     }
 }

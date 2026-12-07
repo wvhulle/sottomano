@@ -18,7 +18,6 @@ use sottomano_surfaces::{
     background_runtime::clock::Clock, indicator_group_identity::IndicatorGroupFamily,
 };
 use sottomano_system_readings::{
-    SnapshotDelivery,
     caldav_tasks_events::{
         agenda_moment_zones::AgendaMoment,
         caldav_event_query::{EventOrigin, UpcomingEvent},
@@ -38,19 +37,19 @@ const PERSONAL_CALENDAR: &str = "/remote.php/dav/calendars/demo/personal/";
 
 #[must_use]
 pub fn seed(clock: Clock) -> MenuSeed {
-    let push_cadence =
+    let _push_cadence =
         DeliveryCadence::LivePushWithRecheck(PeriodicPolling::every(Duration::from_mins(15)));
     MenuSeed {
         topic: GroupMenuTopic::Agenda,
         position: Position::Top,
         families: vec![IndicatorGroupFamily::Caldav],
         messages: [
-            CaldavMessage::UpcomingEvents(UpcomingEventsMessage::Events(Box::new(
-                SnapshotDelivery::fixture_delivered(Ok(nextcloud_events(clock)), push_cadence),
-            ))),
-            CaldavMessage::OpenTasks(OpenTasksMessage::Tasks(Box::new(
-                SnapshotDelivery::fixture_delivered(Ok(nextcloud_tasks(clock)), push_cadence),
-            ))),
+            CaldavMessage::UpcomingEvents(UpcomingEventsMessage::Events(Box::new(Ok(
+                nextcloud_events(clock),
+            )))),
+            CaldavMessage::OpenTasks(OpenTasksMessage::Tasks(Box::new(Ok(nextcloud_tasks(
+                clock,
+            ))))),
         ]
         .into_iter()
         .map(|message| {
@@ -100,6 +99,7 @@ fn nextcloud_events(clock: Clock) -> UpcomingEventList {
         location: location.to_owned(),
     };
     UpcomingEventList {
+        push_recheck: PeriodicPolling::every(Duration::from_mins(15)),
         events: vec![
             timed_event("Standup", -15, 15, ""),
             timed_event("Design review", 120, 180, "Room 2.14"),
@@ -123,6 +123,7 @@ fn nextcloud_tasks(clock: Clock) -> OpenTaskList {
         };
     let due_in_minutes = |minutes: i64| TaskDeadline::Due(moment_from_hour(clock, minutes));
     OpenTaskList {
+        push_recheck: PeriodicPolling::every(Duration::from_mins(15)),
         tasks: vec![
             open_task(
                 "Renew passport",

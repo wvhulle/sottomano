@@ -17,7 +17,7 @@ use sottomano_surfaces::{
     },
 };
 use sottomano_system_readings::{
-    SnapshotDelivery, SnapshotSource,
+    SnapshotFetch, SnapshotSource,
     ai_usage_spend::{
         claude_usage::{ClaudeEnterpriseSpend, ClaudeOrganization, ExtraStatus, SpendLimit},
         usage_quota::Quota,
@@ -103,8 +103,8 @@ pub struct EnterpriseSpendRow {
 
 #[derive(Debug, Clone)]
 pub enum EnterpriseSpendMessage {
-    Spend(SnapshotDelivery<ClaudeEnterpriseSpend>),
-    Organization(SnapshotDelivery<ClaudeOrganization>),
+    Spend(SnapshotFetch<ClaudeEnterpriseSpend>),
+    Organization(SnapshotFetch<ClaudeOrganization>),
     State(NodeStateMessage),
 }
 

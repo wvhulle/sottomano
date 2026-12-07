@@ -4,7 +4,7 @@ use iced::{Subscription, Task};
 use sottomano_surfaces::background_runtime::background_work::{
     first_delivery, snapshot_subscription,
 };
-use sottomano_system_readings::{SnapshotDelivery, SnapshotSource};
+use sottomano_system_readings::{SnapshotFetch, SnapshotSource};
 
 use super::BusLink;
 
@@ -20,7 +20,7 @@ impl<Message: Send + 'static> NodeFeed<Message> {
     #[must_use]
     pub fn snapshot_feed<Source: SnapshotSource>(
         inputs: Source::StreamInputs,
-        delivered: fn(SnapshotDelivery<Source>) -> Message,
+        delivered: fn(SnapshotFetch<Source>) -> Message,
     ) -> Self {
         NodeFeed::Fed {
             subscription: snapshot_subscription::<Source>(inputs.clone())
@@ -34,7 +34,7 @@ impl<Message: Send + 'static> NodeFeed<Message> {
     pub fn keyed<Source: SnapshotSource, Key: Clone + Hash + Send + Sync + 'static>(
         inputs: Source::StreamInputs,
         key: Key,
-        delivered: fn(Key, SnapshotDelivery<Source>) -> Message,
+        delivered: fn(Key, SnapshotFetch<Source>) -> Message,
     ) -> Self {
         let refreshed_key = key.clone();
         NodeFeed::Fed {
@@ -50,7 +50,7 @@ impl<Message: Send + 'static> NodeFeed<Message> {
     pub fn on_bus<Source: SnapshotSource, Bus: Clone>(
         link: &BusLink<Bus>,
         bus_inputs: fn(Bus, ()) -> Source::StreamInputs,
-        delivered: fn(SnapshotDelivery<Source>) -> Message,
+        delivered: fn(SnapshotFetch<Source>) -> Message,
     ) -> Self {
         match link {
             BusLink::Connected(bus) => {
@@ -69,7 +69,7 @@ impl<Message: Send + 'static> NodeFeed<Message> {
         link: &BusLink<Bus>,
         key: Key,
         bus_inputs: fn(Bus, Key) -> Source::StreamInputs,
-        delivered: fn(Key, SnapshotDelivery<Source>) -> Message,
+        delivered: fn(Key, SnapshotFetch<Source>) -> Message,
     ) -> Self {
         match link {
             BusLink::Connected(bus) => {

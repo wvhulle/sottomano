@@ -14,8 +14,8 @@ use super::{
     steam_root_location::{SteamClientPresence, SteamRoot},
 };
 use crate::{
-    SnapshotDelivery, SnapshotSource,
-    delivery_cadence_drivers::{ChangeWatchFailure, SnapshotDeliveryStreams},
+    SnapshotFetch, SnapshotSource,
+    delivery_cadence_drivers::{ChangeWatchFailure, DeliveryCadence},
     system_protocol_clients::sysfs_attribute_reads,
 };
 
@@ -127,9 +127,7 @@ impl SnapshotSource for RunningSteamGames {
 
     const NAME: &'static str = "running Steam games";
 
-    fn delivery_stream(
-        (): Self::StreamInputs,
-    ) -> impl Stream<Item = SnapshotDelivery<Self>> + Send {
+    fn snapshot_stream((): Self::StreamInputs) -> impl Stream<Item = SnapshotFetch<Self>> + Send {
         let followed = SteamRoot::located().map(|steam_root| {
             let library_folders =
                 library_folder_paths(&steam_root).unwrap_or_else(|manifest_failure| {
@@ -146,9 +144,10 @@ impl SnapshotSource for RunningSteamGames {
                 },
             )
         });
-        stream::iter(followed)
-            .flatten()
-            .map(SnapshotDelivery::live_push)
-            .repeats_as_unchanged()
+        stream::iter(followed).flatten()
+    }
+
+    fn delivery_cadence(&self) -> DeliveryCadence {
+        DeliveryCadence::LivePush
     }
 }

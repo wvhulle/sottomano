@@ -7,7 +7,7 @@ use sottomano_surfaces::{
         hover_card_source_delivery::{DeliveryStamp, SourceDelivery},
     },
 };
-use sottomano_system_readings::{SnapshotDelivery, SnapshotSource};
+use sottomano_system_readings::{SnapshotFetch, SnapshotSource, SourcePresence};
 
 use crate::group_indicators::snapshot_absence::{AbsenceCause, Staleness};
 
@@ -49,7 +49,7 @@ impl<S: SnapshotSource> SubscribedSnapshot<S> {
         matches!(
             self,
             SubscribedSnapshot::Unavailable {
-                cause: AbsenceCause::Awaiting | AbsenceCause::SourceAbsent
+                cause: AbsenceCause::Awaiting | AbsenceCause::SourceAbsent(_)
             }
         )
     }
@@ -60,7 +60,7 @@ impl<S: SnapshotSource> SubscribedSnapshot<S> {
                 cause: cause @ AbsenceCause::FetchFailed(_),
             } => Some(cause),
             SubscribedSnapshot::Unavailable {
-                cause: AbsenceCause::Awaiting | AbsenceCause::SourceAbsent,
+                cause: AbsenceCause::Awaiting | AbsenceCause::SourceAbsent(_),
             }
             | SubscribedSnapshot::Available { .. } => None,
         }
@@ -72,14 +72,14 @@ impl<S: SnapshotSource> SubscribedSnapshot<S> {
                 cause: AbsenceCause::FetchFailed(fetch_failure),
             } => Some(fetch_failure),
             SubscribedSnapshot::Unavailable {
-                cause: AbsenceCause::Awaiting | AbsenceCause::SourceAbsent,
+                cause: AbsenceCause::Awaiting | AbsenceCause::SourceAbsent(_),
             }
             | SubscribedSnapshot::Available { .. } => None,
         }
     }
 
-    pub fn receive(&mut self, delivery: SnapshotDelivery<S>, clock: Clock) {
-        *self = take(self).delivered(delivery, clock);
+    pub fn receive(&mut self, snapshot_fetch: SnapshotFetch<S>, clock: Clock) {
+        *self = take(self).delivered(snapshot_fetch, clock);
     }
 
     pub fn apply_command(&mut self, command_outcome: CommandOutcome<S>) {
@@ -91,41 +91,36 @@ impl<S: SnapshotSource> SubscribedSnapshot<S> {
         *self = take(self).with_command_fetch(command_fetch);
     }
 
-    fn delivered(self, delivery: SnapshotDelivery<S>, clock: Clock) -> Self {
-        match delivery {
-            SnapshotDelivery::SourceUnavailable => SubscribedSnapshot::Unavailable {
-                cause: AbsenceCause::SourceAbsent,
-            },
-            SnapshotDelivery::SnapshotUnchanged => self.redelivered(clock),
-            SnapshotDelivery::SnapshotDelivered {
-                snapshot_fetch,
-                delivery_cadence,
-            } => {
-                let delivered_at = DeliveryStamp::delivered(delivery_cadence, clock);
-                match snapshot_fetch {
-                    Ok(snapshot) => SubscribedSnapshot::Available {
-                        snapshot,
-                        delivered_at,
-                        staleness: Staleness::Current,
-                    },
-                    Err(fetch_error) => {
-                        tracing::warn!(source = S::NAME, error = %fetch_error, "snapshot fetch failed");
-                        self.failed(fetch_error, delivered_at)
-                    }
-                }
+    fn delivered(self, snapshot_fetch: SnapshotFetch<S>, clock: Clock) -> Self {
+        let fetch_failure = match snapshot_fetch {
+            Ok(snapshot) => {
+                return SubscribedSnapshot::Available {
+                    delivered_at: DeliveryStamp::delivered(snapshot.delivery_cadence(), clock),
+                    snapshot,
+                    staleness: Staleness::Current,
+                };
             }
+            Err(fetch_failure) => fetch_failure,
+        };
+        let presence: SourcePresence = fetch_failure.clone().into();
+        if presence == SourcePresence::Absent {
+            return SubscribedSnapshot::Unavailable {
+                cause: AbsenceCause::SourceAbsent(fetch_failure),
+            };
         }
-    }
-
-    fn failed(self, fetch_error: S::Error, delivered_at: DeliveryStamp) -> Self {
+        tracing::warn!(source = S::NAME, error = %fetch_failure, "snapshot fetch failed");
         match self {
-            SubscribedSnapshot::Available { snapshot, .. } => SubscribedSnapshot::Available {
+            SubscribedSnapshot::Available {
                 snapshot,
                 delivered_at,
-                staleness: Staleness::StaleAfterFailure(fetch_error),
+                ..
+            } => SubscribedSnapshot::Available {
+                snapshot,
+                delivered_at: delivered_at.redelivered(clock),
+                staleness: Staleness::StaleAfterFailure(fetch_failure),
             },
             SubscribedSnapshot::Unavailable { .. } => SubscribedSnapshot::Unavailable {
-                cause: AbsenceCause::FetchFailed(fetch_error),
+                cause: AbsenceCause::FetchFailed(fetch_failure),
             },
         }
     }
@@ -143,21 +138,6 @@ impl<S: SnapshotSource> SubscribedSnapshot<S> {
             Err(refusal) => SubscribedSnapshot::Unavailable {
                 cause: AbsenceCause::FetchFailed(refusal),
             },
-        }
-    }
-
-    fn redelivered(self, clock: Clock) -> Self {
-        match self {
-            SubscribedSnapshot::Available {
-                snapshot,
-                delivered_at,
-                staleness,
-            } => SubscribedSnapshot::Available {
-                snapshot,
-                delivered_at: delivered_at.redelivered(clock),
-                staleness,
-            },
-            SubscribedSnapshot::Unavailable { .. } => self,
         }
     }
 

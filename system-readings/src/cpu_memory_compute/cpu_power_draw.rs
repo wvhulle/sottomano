@@ -8,12 +8,14 @@ use futures::Stream;
 use uom::si::{f64::Power, power::watt};
 
 use crate::{
-    SnapshotDelivery, SnapshotSource,
-    delivery_cadence_drivers::PeriodicPolling,
+    SnapshotFetch, SnapshotSource,
+    delivery_cadence_drivers::{DeliveryCadence, PeriodicPolling},
     system_protocol_clients::sysfs_attribute_reads::{
         FileReadError, list_dir, read_i64, read_trimmed,
     },
 };
+
+const CPU_POWER_POLLING: PeriodicPolling = PeriodicPolling::every(Duration::from_secs(3));
 
 const POWERCAP: &str = "/sys/class/powercap";
 const SAMPLE_GAP: Duration = Duration::from_millis(250);
@@ -35,11 +37,12 @@ impl SnapshotSource for CpuPower {
 
     const NAME: &'static str = "CPU power";
 
-    fn delivery_stream(
-        (): Self::StreamInputs,
-    ) -> impl Stream<Item = SnapshotDelivery<Self>> + Send {
-        PeriodicPolling::every(Duration::from_secs(3))
-            .blocking_poll_deliveries(|| Ok(read_cpu_power()))
+    fn snapshot_stream((): Self::StreamInputs) -> impl Stream<Item = SnapshotFetch<Self>> + Send {
+        CPU_POWER_POLLING.blocking_poll_deliveries(|| Ok(read_cpu_power()))
+    }
+
+    fn delivery_cadence(&self) -> DeliveryCadence {
+        DeliveryCadence::PeriodicPolling(CPU_POWER_POLLING)
     }
 }
 

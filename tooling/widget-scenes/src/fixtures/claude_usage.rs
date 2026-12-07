@@ -1,5 +1,3 @@
-use std::time::Duration;
-
 use chrono::TimeDelta;
 use rust_decimal::Decimal;
 use rusty_money::iso;
@@ -20,21 +18,17 @@ use sottomano_menus::{
 use sottomano_surfaces::{
     background_runtime::clock::Clock, indicator_group_identity::IndicatorGroupFamily,
 };
-use sottomano_system_readings::{
-    SnapshotDelivery,
-    ai_usage_spend::{
-        calendar_spend_forecast::{CalendarSpan, SpendBudget},
-        ccusage_cli_reports::{BillingBlock, BlockProjection, Period, RecentUsage, Usage},
-        claude_usage::{
-            ClaudeCcusageBlock, ClaudeCcusageModels, ClaudeCcusagePeriods, ClaudeUsageWindows,
-            ExtraAllowance, ExtraSpend, ExtraStatus, ExtraUsage, ExtraUsageOffer, SonnetWindow,
-            SubscriptionCoverage, WindowUsage,
-        },
-        model_spend_ranking::{ModelRanking, ModelSpend},
-        spend_money::{Money, usd},
-        subscription_plan::SubscriptionPlan,
+use sottomano_system_readings::ai_usage_spend::{
+    calendar_spend_forecast::{CalendarSpan, SpendBudget},
+    ccusage_cli_reports::{BillingBlock, BlockProjection, Period, RecentUsage, Usage},
+    claude_usage::{
+        ClaudeCcusageBlock, ClaudeCcusageModels, ClaudeCcusagePeriods, ClaudeUsageWindows,
+        ExtraAllowance, ExtraSpend, ExtraStatus, ExtraUsage, ExtraUsageOffer, SonnetWindow,
+        SubscriptionCoverage, WindowUsage,
     },
-    delivery_cadence_drivers::{DeliveryCadence, PeriodicPolling},
+    model_spend_ranking::{ModelRanking, ModelSpend},
+    spend_money::{Money, usd},
+    subscription_plan::SubscriptionPlan,
 };
 use sottomano_toml_config::{Config, screen_edges::Position};
 use uom::si::{f64::Ratio, ratio::percent};
@@ -59,15 +53,13 @@ pub fn seed(clock: Clock) -> MenuSeed {
         families: vec![IndicatorGroupFamily::ClaudeUsage],
         messages: [
             usage_windows_delivered(0, clock),
-            ClaudeUsageMessage::CcusagePeriods(CcusagePeriodsMessage::Delivered(
-                SnapshotDelivery::live_push(Ok(local_log_periods(clock))),
-            )),
-            ClaudeUsageMessage::CcusageBlock(CcusageBlockMessage::Delivered(
-                SnapshotDelivery::live_push(Ok(active_billing_block(clock))),
-            )),
-            ClaudeUsageMessage::Models(SnapshotDelivery::live_push(Ok(
-                subscription_model_ranking(),
+            ClaudeUsageMessage::CcusagePeriods(CcusagePeriodsMessage::Delivered(Ok(
+                local_log_periods(clock),
             ))),
+            ClaudeUsageMessage::CcusageBlock(CcusageBlockMessage::Delivered(Ok(
+                active_billing_block(clock),
+            ))),
+            ClaudeUsageMessage::Models(Ok(subscription_model_ranking())),
         ]
         .into_iter()
         .map(services_message)
@@ -87,12 +79,9 @@ pub fn live(clock: Clock) -> Vec<ShowcaseMessage> {
 }
 
 fn usage_windows_delivered(tick: u32, clock: Clock) -> ClaudeUsageMessage {
-    ClaudeUsageMessage::UsageWindows(UsageWindowsMessage::Windows(Box::new(
-        SnapshotDelivery::fixture_delivered(
-            Ok(usage_windows(tick, clock)),
-            DeliveryCadence::PeriodicPolling(PeriodicPolling::every(Duration::from_mins(1))),
-        ),
-    )))
+    ClaudeUsageMessage::UsageWindows(UsageWindowsMessage::Windows(Box::new(Ok(usage_windows(
+        tick, clock,
+    )))))
 }
 
 fn window(utilization_percent: f64, resets_in: TimeDelta, clock: Clock) -> WindowUsage {

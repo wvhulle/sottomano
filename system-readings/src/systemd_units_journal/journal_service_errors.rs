@@ -1,12 +1,13 @@
 use std::{collections::HashMap, io, time::SystemTime};
 
-use futures::{Stream, StreamExt};
+use futures::Stream;
 use serde::Deserialize;
 use sottomano_toml_config::severity::Severity;
 use systemd::journal::Journal;
 
 use crate::{
-    SnapshotDelivery, SnapshotSource,
+    SnapshotFetch, SnapshotSource,
+    delivery_cadence_drivers::DeliveryCadence,
     system_protocol_clients::journal_follow::{JournalEvent, JournalFollowError, journal_windows},
     systemd_units_journal::journal_record_fields::{
         JournalPriority, JournalTransport, LoggingUnit, MessageId, OwningUnit,
@@ -20,8 +21,12 @@ impl SnapshotSource for Vec<ServiceErrorEntry> {
 
     const NAME: &'static str = "Service errors";
 
-    fn delivery_stream(_key: ()) -> impl Stream<Item = SnapshotDelivery<Self>> + Send {
-        journal_windows::<ServiceErrorEntry>().map(SnapshotDelivery::live_push)
+    fn snapshot_stream(_key: ()) -> impl Stream<Item = SnapshotFetch<Self>> + Send {
+        journal_windows::<ServiceErrorEntry>()
+    }
+
+    fn delivery_cadence(&self) -> DeliveryCadence {
+        DeliveryCadence::LivePush
     }
 }
 

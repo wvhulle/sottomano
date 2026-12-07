@@ -21,7 +21,8 @@ use sottomano_surfaces::{
     shell_theme::{menu_row_metrics::menu_metrics, themed_text::panel_text},
 };
 use sottomano_system_readings::{
-    SnapshotDelivery, SnapshotSource, delivery_cadence_drivers::PeriodicPolling,
+    SnapshotFetch, SnapshotSource,
+    delivery_cadence_drivers::{DeliveryCadence, PeriodicPolling},
 };
 use sottomano_toml_config::{Config, panel_pin_setting::PanelPinSetting};
 
@@ -50,10 +51,14 @@ impl SnapshotSource for LocalTime {
 
     const NAME: &'static str = "Local time";
 
-    fn delivery_stream((): ()) -> impl Stream<Item = SnapshotDelivery<Self>> + Send {
+    fn snapshot_stream((): ()) -> impl Stream<Item = SnapshotFetch<Self>> + Send {
         PeriodicPolling::every(TICK).boundary_aligned_deliveries(|| LocalTime {
             at: Clock::real().local(),
         })
+    }
+
+    fn delivery_cadence(&self) -> DeliveryCadence {
+        DeliveryCadence::PeriodicPolling(PeriodicPolling::every(TICK))
     }
 }
 
@@ -85,7 +90,7 @@ pub struct TimeOfDay {
 
 #[derive(Debug, Clone)]
 pub enum TimeOfDayMessage {
-    Time(SnapshotDelivery<LocalTime>),
+    Time(SnapshotFetch<LocalTime>),
     State(NodeStateMessage),
 }
 

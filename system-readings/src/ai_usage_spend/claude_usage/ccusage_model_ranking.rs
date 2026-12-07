@@ -6,14 +6,14 @@ use sottomano_toml_config::secrets::StoredSecret;
 
 use super::{Error, credential_paths, logged_out_kinds, logins};
 use crate::{
-    SnapshotDelivery, SnapshotSource,
+    SnapshotFetch, SnapshotSource,
     ai_usage_spend::{
         ccusage_cli_reports::{self, Agent, TRANSCRIPT_REREAD_MINIMUM_GAP},
         claude_usage::SubscriptionCoverage,
         model_spend_ranking::ModelRanking,
     },
     backing_service_availability::AvailabilityStreams,
-    delivery_cadence_drivers::ChangeTriggerStreams,
+    delivery_cadence_drivers::{ChangeTriggerStreams, DeliveryCadence, live_push_deliveries},
 };
 
 #[derive(Debug, Clone, PartialEq)]
@@ -30,9 +30,9 @@ impl SnapshotSource for ClaudeCcusageModels {
 
     const NAME: &'static str = "Claude Code models";
 
-    fn delivery_stream(
+    fn snapshot_stream(
         credentials: StoredSecret,
-    ) -> impl Stream<Item = SnapshotDelivery<Self>> + Send {
+    ) -> impl Stream<Item = SnapshotFetch<Self>> + Send {
         stream::once(ccusage_cli_reports::ccusage_availability()).while_available(
             move || {
                 let subscription_logins = stream::iter(logged_out_kinds(&credentials))
@@ -41,23 +41,30 @@ impl SnapshotSource for ClaudeCcusageModels {
                 subscription_logins
                     .distinct_until_changed()
                     .switch_map(|subscription_coverage| {
-                        SnapshotDelivery::live_push_deliveries(
-                            subscription_coverage,
-                            |subscription_coverage| {
-                                ready(Ok(ccusage_cli_reports::transcript_changes(
-                                    Agent::ClaudeCode,
-                                )
-                                .paced_rereads(
-                                    TRANSCRIPT_REREAD_MINIMUM_GAP,
-                                    move || Self::read(subscription_coverage),
-                                    |_| ccusage_cli_reports::next_local_midnight(),
-                                )))
-                            },
-                        )
+                        live_push_deliveries(subscription_coverage, |subscription_coverage| {
+                            ready(Ok(ccusage_cli_reports::transcript_changes(
+                                Agent::ClaudeCode,
+                            )
+                            .paced_rereads(
+                                TRANSCRIPT_REREAD_MINIMUM_GAP,
+                                move || Self::read(subscription_coverage),
+                                |_| ccusage_cli_reports::next_local_midnight(),
+                            )))
+                        })
                     })
             },
-            || SnapshotDelivery::SourceUnavailable,
+            || {
+                Err(Error::Ccusage(ccusage_cli_reports::Error::Command(
+                    crate::system_protocol_clients::shell_command_output::Error::NotInstalled {
+                        program: ccusage_cli_reports::PROGRAM.to_owned(),
+                    },
+                )))
+            },
         )
+    }
+
+    fn delivery_cadence(&self) -> DeliveryCadence {
+        DeliveryCadence::LivePush
     }
 }
 

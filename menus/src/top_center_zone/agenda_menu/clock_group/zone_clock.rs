@@ -22,7 +22,8 @@ use sottomano_surfaces::{
     shell_theme::{menu_row_metrics::menu_metrics, themed_text::panel_text},
 };
 use sottomano_system_readings::{
-    SnapshotDelivery, SnapshotSource, delivery_cadence_drivers::PeriodicPolling,
+    SnapshotFetch, SnapshotSource,
+    delivery_cadence_drivers::{DeliveryCadence, PeriodicPolling},
 };
 use sottomano_toml_config::Config;
 
@@ -48,11 +49,15 @@ impl SnapshotSource for ZoneTime {
 
     const NAME: &'static str = "Zone time";
 
-    fn delivery_stream(zone: Tz) -> impl Stream<Item = SnapshotDelivery<Self>> + Send {
+    fn snapshot_stream(zone: Tz) -> impl Stream<Item = SnapshotFetch<Self>> + Send {
         PeriodicPolling::every(TICK).boundary_aligned_deliveries(move || ZoneTime {
             time_zone: zone,
             at: Clock::real().utc(),
         })
+    }
+
+    fn delivery_cadence(&self) -> DeliveryCadence {
+        DeliveryCadence::PeriodicPolling(PeriodicPolling::every(TICK))
     }
 }
 
@@ -117,7 +122,7 @@ pub struct ZoneClock {
 
 #[derive(Debug, Clone)]
 pub enum ZoneClockMessage {
-    Time(SnapshotDelivery<ZoneTime>),
+    Time(SnapshotFetch<ZoneTime>),
     State(NodeStateMessage),
 }
 

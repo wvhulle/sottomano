@@ -9,7 +9,7 @@ use super::{
     PortableMediaDevices,
 };
 use crate::{
-    SnapshotDelivery,
+    SnapshotFetch,
     delivery_cadence_drivers::PeriodicPolling,
     host_machine_identity::udev_hardware_identity::{HardwareText, sysfs_attribute},
     system_protocol_clients::{
@@ -69,7 +69,7 @@ trait KmtpStorage {
 
 pub(super) fn deliveries(
     session: Connection,
-) -> impl Stream<Item = SnapshotDelivery<PortableMediaDevices>> + Send {
+) -> impl Stream<Item = SnapshotFetch<PortableMediaDevices>> + Send {
     let read_connection = session.clone();
     UNLOCK_RECHECK.triggered_deliveries(
         subscribed(session, |signal_connection| async move {
@@ -104,7 +104,10 @@ async fn read_daemon_devices(
         .buffered(BUS_READS_IN_FLIGHT)
         .try_collect()
         .await?;
-    Ok(PortableMediaDevices { devices })
+    Ok(PortableMediaDevices {
+        unlock_recheck: UNLOCK_RECHECK,
+        devices,
+    })
 }
 
 async fn read_daemon_device(

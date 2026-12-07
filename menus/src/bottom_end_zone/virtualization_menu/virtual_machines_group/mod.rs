@@ -24,7 +24,7 @@ use sottomano_surfaces::{
     shell_theme::menu_row_metrics::menu_metrics,
 };
 use sottomano_system_readings::{
-    SnapshotDelivery, qemu_virtual_machines::running_virtual_machines::VirtualMachinesReadout,
+    SnapshotFetch, qemu_virtual_machines::running_virtual_machines::VirtualMachinesReadout,
 };
 use sottomano_toml_config::Config;
 
@@ -51,7 +51,7 @@ pub struct VirtualMachinesGroup {
 
 #[derive(Debug, Clone)]
 pub enum VirtualMachinesMessage {
-    Machines(SnapshotDelivery<VirtualMachinesReadout>),
+    Machines(SnapshotFetch<VirtualMachinesReadout>),
     Machine(String, VirtualMachineMessage),
     State(NodeStateMessage),
 }

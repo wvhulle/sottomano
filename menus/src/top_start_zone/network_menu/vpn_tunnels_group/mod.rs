@@ -18,7 +18,7 @@ use sottomano_surfaces::{
     shell_theme::menu_row_metrics::menu_metrics,
 };
 use sottomano_system_readings::{
-    SnapshotDelivery,
+    SnapshotFetch,
     network_connectivity::{
         network_manager_vpn_connections::NetworkManagerVpns,
         wireguard_tunnels::{Tunnel, TunnelAddress, Wireguard},
@@ -65,8 +65,8 @@ pub struct VpnTunnelsGroup {
 
 #[derive(Debug, Clone)]
 pub enum VpnTunnelsMessage {
-    Wireguard(SnapshotDelivery<Wireguard>),
-    NetworkManagerVpns(SnapshotDelivery<NetworkManagerVpns>),
+    Wireguard(SnapshotFetch<Wireguard>),
+    NetworkManagerVpns(SnapshotFetch<NetworkManagerVpns>),
     Tunnel(String, WireguardTunnelMessage),
     Connection(String, VpnConnectionMessage),
     State(NodeStateMessage),

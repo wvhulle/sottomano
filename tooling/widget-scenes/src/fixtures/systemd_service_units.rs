@@ -1,13 +1,9 @@
 use std::{collections::BTreeMap, path::PathBuf};
 
 use sottomano_menus::bottom_end_zone::services_menu::ci_runs_group::discovered_systemd_services::ScopedServiceCommands;
-use sottomano_system_readings::{
-    SnapshotDelivery,
-    delivery_cadence_drivers::DeliveryCadence,
-    systemd_units_journal::{
-        SystemdUnitScope,
-        service_commands::{ServiceAccount, ServiceCommand, ServiceCommands},
-    },
+use sottomano_system_readings::systemd_units_journal::{
+    SystemdUnitScope,
+    service_commands::{ServiceAccount, ServiceCommand, ServiceCommands},
 };
 
 pub struct ShownService<'fixture> {
@@ -44,14 +40,11 @@ pub fn services_delivered<'fixture>(
 ) -> ScopedServiceCommands {
     ScopedServiceCommands {
         scope,
-        delivery: SnapshotDelivery::fixture_delivered(
-            Ok(ServiceCommands {
-                services: shown_services
-                    .into_iter()
-                    .map(|shown| shown.command())
-                    .collect(),
-            }),
-            DeliveryCadence::LivePush,
-        ),
+        delivery: Ok(ServiceCommands {
+            services: shown_services
+                .into_iter()
+                .map(|shown| shown.command())
+                .collect(),
+        }),
     }
 }

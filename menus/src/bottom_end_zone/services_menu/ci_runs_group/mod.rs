@@ -28,7 +28,7 @@ use sottomano_surfaces::{
     shell_theme::menu_row_metrics::menu_metrics,
 };
 use sottomano_system_readings::{
-    SnapshotDelivery,
+    SnapshotFetch,
     ci_runner_tasks::{
         RunnerAccess, forgejo_runner_tasks::ForgejoRunnerTasks,
         woodpecker_agent_tasks::WoodpeckerAgentTasks,
@@ -63,8 +63,8 @@ pub struct CiRunsGroup {
 #[derive(Debug, Clone)]
 pub enum CiRunsMessage {
     Services(ScopedServiceCommands),
-    WoodpeckerRunner(String, SnapshotDelivery<WoodpeckerAgentTasks>),
-    ForgejoRunner(String, SnapshotDelivery<ForgejoRunnerTasks>),
+    WoodpeckerRunner(String, SnapshotFetch<WoodpeckerAgentTasks>),
+    ForgejoRunner(String, SnapshotFetch<ForgejoRunnerTasks>),
     Task(String, CiTaskMessage),
     RunnerFailure(String, NodeStateMessage),
     State(NodeStateMessage),

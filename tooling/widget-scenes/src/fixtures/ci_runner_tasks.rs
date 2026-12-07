@@ -13,7 +13,7 @@ use sottomano_surfaces::{
     background_runtime::clock::Clock, indicator_group_identity::IndicatorGroupFamily,
 };
 use sottomano_system_readings::{
-    SnapshotDelivery,
+    SnapshotFetch,
     ci_runner_tasks::{
         CiRunnerTasks, CiTask, RunnerAccess, TaskDeadline, TaskRepository, TaskStopControl,
         TaskUsage, TaskWebLog, forgejo_runner_tasks::ForgejoRunnerTasks,
@@ -74,7 +74,7 @@ fn nix_task(
     }
 }
 
-fn woodpecker_delivery(clock: Clock) -> SnapshotDelivery<WoodpeckerAgentTasks> {
+fn woodpecker_delivery(clock: Clock) -> SnapshotFetch<WoodpeckerAgentTasks> {
     let build_site = nix_task(
         "demo/website",
         HOVERED_RUN,
@@ -97,54 +97,48 @@ fn woodpecker_delivery(clock: Clock) -> SnapshotDelivery<WoodpeckerAgentTasks> {
         Duration::from_mins(2),
         clock,
     );
-    SnapshotDelivery::fixture_delivered(
-        Ok(WoodpeckerAgentTasks {
-            runner: CiRunnerTasks {
-                tasks: vec![
-                    CiTask {
-                        deadline: TaskDeadline::At(clock.wall + Duration::from_mins(50)),
-                        web_log: TaskWebLog::Linked(
-                            "https://ci.example.org/repos/12/pipeline/185".to_owned(),
-                        ),
-                        ..build_site
-                    },
-                    CiTask {
-                        deadline: TaskDeadline::At(clock.wall + Duration::from_mins(58)),
-                        ..lint_library
-                    },
-                ],
-                access: RunnerAccess::Complete,
-            },
-        }),
-        polling_cadence(),
-    )
+    Ok(WoodpeckerAgentTasks {
+        runner: CiRunnerTasks {
+            tasks: vec![
+                CiTask {
+                    deadline: TaskDeadline::At(clock.wall + Duration::from_mins(50)),
+                    web_log: TaskWebLog::Linked(
+                        "https://ci.example.org/repos/12/pipeline/185".to_owned(),
+                    ),
+                    ..build_site
+                },
+                CiTask {
+                    deadline: TaskDeadline::At(clock.wall + Duration::from_mins(58)),
+                    ..lint_library
+                },
+            ],
+            access: RunnerAccess::Complete,
+        },
+    })
 }
 
-fn forgejo_delivery(clock: Clock) -> SnapshotDelivery<ForgejoRunnerTasks> {
-    SnapshotDelivery::fixture_delivered(
-        Ok(ForgejoRunnerTasks {
-            runner: CiRunnerTasks {
-                tasks: vec![CiTask {
-                    web_log: TaskWebLog::Linked(
-                        "https://forge.example.org/demo/tool/actions".to_owned(),
-                    ),
-                    ..nix_task(
-                        "demo/tool",
-                        "11282424",
-                        "build",
-                        TaskUsage::Measured {
-                            cpu_load: ProcessTreeCpuLoad::BusyShare(Ratio::new::<percent>(3.3)),
-                            resident_memory: ByteSize::mib(640),
-                        },
-                        Duration::from_mins(1),
-                        clock,
-                    )
-                }],
-                access: RunnerAccess::Complete,
-            },
-        }),
-        polling_cadence(),
-    )
+fn forgejo_delivery(clock: Clock) -> SnapshotFetch<ForgejoRunnerTasks> {
+    Ok(ForgejoRunnerTasks {
+        runner: CiRunnerTasks {
+            tasks: vec![CiTask {
+                web_log: TaskWebLog::Linked(
+                    "https://forge.example.org/demo/tool/actions".to_owned(),
+                ),
+                ..nix_task(
+                    "demo/tool",
+                    "11282424",
+                    "build",
+                    TaskUsage::Measured {
+                        cpu_load: ProcessTreeCpuLoad::BusyShare(Ratio::new::<percent>(3.3)),
+                        resident_memory: ByteSize::mib(640),
+                    },
+                    Duration::from_mins(1),
+                    clock,
+                )
+            }],
+            access: RunnerAccess::Complete,
+        },
+    })
 }
 
 #[must_use]

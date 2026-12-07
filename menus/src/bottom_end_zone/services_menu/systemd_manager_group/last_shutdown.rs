@@ -21,7 +21,7 @@ use sottomano_surfaces::{
     },
 };
 use sottomano_system_readings::{
-    SnapshotDelivery, SnapshotSource,
+    SnapshotFetch, SnapshotSource,
     systemd_units_journal::journal_previous_shutdown::{
         JobResult, LastShutdown, StopOutcome, UnitStop,
     },
@@ -94,7 +94,7 @@ pub struct LastShutdownRow {
 
 #[derive(Debug, Clone)]
 pub enum LastShutdownMessage {
-    Shutdown(SnapshotDelivery<LastShutdown>),
+    Shutdown(SnapshotFetch<LastShutdown>),
     OpenLog(TerminalCommand),
     State(NodeStateMessage),
 }

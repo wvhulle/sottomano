@@ -1,6 +1,7 @@
 use crate::{
+    SourcePresence,
     delivery_cadence_drivers::ChangeWatchFailure,
-    system_protocol_clients::dbus_desktop_buses::SystemBus,
+    system_protocol_clients::{dbus_desktop_buses::SystemBus, shell_command_output},
 };
 mod ccusage_billing_blocks;
 mod ccusage_model_ranking;
@@ -30,7 +31,7 @@ pub use self::{
     },
 };
 use crate::{
-    SnapshotDelivery, SnapshotSource,
+    SnapshotFetch, SnapshotSource,
     ai_usage_spend::{ccusage_cli_reports, subscription_plan::SubscriptionPlan},
     backing_service_availability::{Availability, AvailabilityStreams},
     delivery_cadence_drivers::PeriodicPolling,
@@ -47,6 +48,7 @@ const ENTERPRISE_SUBSCRIPTION: &str = "enterprise";
 
 #[derive(Debug, Clone)]
 pub enum Error {
+    NoMatchingLogin,
     ChangeWatch(ChangeWatchFailure),
     Credentials,
     NoToken,
@@ -63,6 +65,7 @@ pub enum Error {
 impl Display for Error {
     fn fmt(&self, formatter: &mut Formatter<'_>) -> FmtResult {
         match self {
+            Error::NoMatchingLogin => write!(formatter, "no Claude login of this kind"),
             Error::ChangeWatch(watch_failure) => {
                 write!(formatter, "transcript watch: {watch_failure}")
             }
@@ -194,10 +197,10 @@ fn login_polls<S, F>(
     }: OnBus<SystemBus, PathBuf>,
     wanted: LoginKind,
     poll: impl Fn(HttpJsonClient, PathBuf) -> F + Send + Clone + 'static,
-) -> impl Stream<Item = SnapshotDelivery<S>> + Send
+) -> impl Stream<Item = SnapshotFetch<S>> + Send
 where
     S: SnapshotSource + PartialEq,
-    S::Error: From<http_json_client::Error>,
+    S::Error: From<http_json_client::Error> + From<Error>,
     F: Future<Output = Result<S, S::Error>> + Send + 'static,
 {
     let http_client = HttpJsonClient::default();
@@ -226,7 +229,7 @@ where
                     })
                 })
             },
-            || SnapshotDelivery::SourceUnavailable,
+            || Err(Error::NoMatchingLogin.into()),
         )
 }
 
@@ -234,10 +237,11 @@ fn local_log_samples<S, R>(
     logs: ClaudeLocalLogs,
     wanted_coverage: SubscriptionCoverage,
     samples: impl Fn(ClaudeLocalLogs) -> R + Send + Clone + 'static,
-) -> impl Stream<Item = SnapshotDelivery<S>> + Send
+) -> impl Stream<Item = SnapshotFetch<S>> + Send
 where
     S: SnapshotSource<StreamInputs = ClaudeLocalLogs> + PartialEq,
-    R: Stream<Item = SnapshotDelivery<S>> + Send,
+    S::Error: From<Error>,
+    R: Stream<Item = SnapshotFetch<S>> + Send,
 {
     stream::once(ccusage_cli_reports::ccusage_availability()).while_available(
         move || {
@@ -255,10 +259,17 @@ where
             let samples = samples.clone();
             login_matches.while_available(
                 move || samples(logs.clone()),
-                || SnapshotDelivery::SourceUnavailable,
+                || Err(Error::NoMatchingLogin.into()),
             )
         },
-        || SnapshotDelivery::SourceUnavailable,
+        || {
+            Err(Error::Ccusage(ccusage_cli_reports::Error::Command(
+                shell_command_output::Error::NotInstalled {
+                    program: ccusage_cli_reports::PROGRAM.to_owned(),
+                },
+            ))
+            .into())
+        },
     )
 }
 
@@ -296,4 +307,16 @@ fn title_case(text: &str) -> String {
         })
         .collect::<Vec<_>>()
         .join(" ")
+}
+
+impl From<Error> for SourcePresence {
+    fn from(failure: Error) -> Self {
+        match failure {
+            Error::NoMatchingLogin
+            | Error::Ccusage(ccusage_cli_reports::Error::Command(
+                shell_command_output::Error::NotInstalled { .. },
+            )) => SourcePresence::Absent,
+            _ => SourcePresence::Present,
+        }
+    }
 }

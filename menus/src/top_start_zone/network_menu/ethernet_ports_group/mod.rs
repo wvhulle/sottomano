@@ -14,7 +14,7 @@ use sottomano_surfaces::{
     indicator_group_identity::{IndicatorGroupIdentity, NodeName},
 };
 use sottomano_system_readings::{
-    SnapshotDelivery, network_connectivity::ethernet_connection::Ethernet,
+    SnapshotFetch, network_connectivity::ethernet_connection::Ethernet,
     system_protocol_clients::dbus_desktop_buses::SystemBus,
 };
 use sottomano_toml_config::Config;
@@ -52,7 +52,7 @@ pub struct EthernetPorts {
 
 #[derive(Debug, Clone)]
 pub enum EthernetPortsMessage {
-    Discovered(SnapshotDelivery<Ethernet>),
+    Discovered(SnapshotFetch<Ethernet>),
     Instance(String, EthernetPortMessage),
     Shared(NodeStateMessage),
 }

@@ -7,12 +7,14 @@ use std::{
 use uom::si::{f64::Frequency, frequency::kilohertz};
 
 use crate::{
-    blocking_background_work::Panicked, delivery_cadence_drivers::ChangeWatchFailure,
-    system_protocol_clients::shell_command_output,
+    SourcePresence, blocking_background_work::Panicked,
+    delivery_cadence_drivers::ChangeWatchFailure, system_protocol_clients::shell_command_output,
 };
 
 #[derive(Debug, Clone, thiserror::Error)]
 pub enum FileReadError {
+    #[error("{0} is not present")]
+    Missing(&'static str),
     #[error("change watch: {0}")]
     ChangeWatch(#[from] ChangeWatchFailure),
     #[error("cannot read {0}")]
@@ -126,4 +128,13 @@ pub fn uevent_field(uevent: &Path, field: &str) -> Option<String> {
             .strip_prefix('=')
             .map(str::to_owned)
     })
+}
+
+impl From<FileReadError> for SourcePresence {
+    fn from(failure: FileReadError) -> Self {
+        match failure {
+            FileReadError::Missing(_) => SourcePresence::Absent,
+            _ => SourcePresence::Present,
+        }
+    }
 }

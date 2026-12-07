@@ -29,7 +29,7 @@ use sottomano_surfaces::{
     shell_theme::menu_row_metrics::menu_metrics,
 };
 use sottomano_system_readings::{
-    SnapshotDelivery,
+    SnapshotFetch,
     ai_usage_spend::{
         gguf_header_model_card::GgufModelCard,
         llama_server_slots::{ChildInstance, LlamaModelProps, LlamaServer, ModelFileArgument},
@@ -84,9 +84,9 @@ pub struct LlamaServerGroup {
 pub enum LlamaServerMessage {
     User(ScopedServersMessage),
     System(ScopedServersMessage),
-    ModelProps(SnapshotDelivery<LlamaModelProps>),
-    GgufCard(SnapshotDelivery<GgufModelCard>),
-    BaseModelCard(SnapshotDelivery<HuggingFaceModelCard>),
+    ModelProps(SnapshotFetch<LlamaModelProps>),
+    GgufCard(SnapshotFetch<GgufModelCard>),
+    BaseModelCard(SnapshotFetch<HuggingFaceModelCard>),
     State(NodeStateMessage),
 }
 

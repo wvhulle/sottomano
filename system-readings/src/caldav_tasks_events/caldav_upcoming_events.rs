@@ -4,7 +4,7 @@ use chrono::{DateTime, Local};
 use futures::{Stream, future::join_all};
 
 use crate::{
-    SnapshotDelivery, SnapshotSource,
+    SnapshotFetch, SnapshotSource,
     caldav_tasks_events::{
         caldav_agenda::{
             AgendaSnapshotPolling, CaldavAccount, CalendarEntryQuery, CalendarHolding,
@@ -16,12 +16,13 @@ use crate::{
         caldav_server_provider::CaldavProvider,
         webcal_feed_expansion::download_feed_events,
     },
-    delivery_cadence_drivers::PeriodicPolling,
+    delivery_cadence_drivers::{DeliveryCadence, PeriodicPolling},
     system_protocol_clients::dbus_desktop_buses::{OnBus, SystemBus},
 };
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct UpcomingEventList {
+    pub push_recheck: PeriodicPolling,
     pub events: Vec<UpcomingEvent>,
     pub calendar_count: usize,
     pub failed_subscription_names: Vec<String>,
@@ -219,6 +220,9 @@ impl AgendaSnapshotPolling for UpcomingEventPoller {
             self.calendar_home.fetched_calendars.len(),
         );
         Ok(UpcomingEventList {
+            push_recheck: PeriodicPolling::every(
+                self.calendar_home.account.push_safety_recheck_interval,
+            ),
             events,
             failed_subscription_names,
             calendar_count: self.calendar_home.fetched_calendars.len()
@@ -234,13 +238,17 @@ impl SnapshotSource for UpcomingEventList {
 
     const NAME: &'static str = "Upcoming events";
 
-    fn delivery_stream(
+    fn snapshot_stream(
         account: Self::StreamInputs,
-    ) -> impl Stream<Item = SnapshotDelivery<Self>> + Send {
+    ) -> impl Stream<Item = SnapshotFetch<Self>> + Send {
         push_or_poll_deliveries(account, |account| UpcomingEventPoller {
             calendar_home: CalendarHomePoller::new(account),
             http_client: reqwest::Client::new(),
             fetched_subscriptions: HashMap::new(),
         })
+    }
+
+    fn delivery_cadence(&self) -> DeliveryCadence {
+        DeliveryCadence::LivePushWithRecheck(self.push_recheck)
     }
 }

@@ -1,7 +1,7 @@
 use iced::Subscription;
 use sottomano_surfaces::background_runtime::clock::Clock;
 use sottomano_system_readings::{
-    SnapshotDelivery,
+    SnapshotFetch,
     system_protocol_clients::dbus_desktop_buses::{DesktopBuses, OnBus},
     systemd_units_journal::{
         SystemdUnitScope,
@@ -20,7 +20,7 @@ const DISCOVERED_SCOPES: [SystemdUnitScope; 2] =
 #[derive(Debug, Clone)]
 pub struct ScopedServiceCommands {
     pub scope: SystemdUnitScope,
-    pub delivery: SnapshotDelivery<ServiceCommands>,
+    pub delivery: SnapshotFetch<ServiceCommands>,
 }
 
 #[derive(Default)]

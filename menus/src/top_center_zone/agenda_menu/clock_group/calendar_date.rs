@@ -23,7 +23,9 @@ use sottomano_surfaces::{
     localized_text::localized_time::LocalizedTimeFormat,
     shell_theme::{menu_row_metrics::menu_metrics, themed_text::panel_text},
 };
-use sottomano_system_readings::{SnapshotDelivery, SnapshotSource};
+use sottomano_system_readings::{
+    SnapshotFetch, SnapshotSource, delivery_cadence_drivers::DeliveryCadence,
+};
 use sottomano_toml_config::Config;
 use tokio::time::sleep;
 
@@ -48,21 +50,25 @@ impl SnapshotSource for LocalDate {
 
     const NAME: &'static str = "Local date";
 
-    fn delivery_stream((): ()) -> impl Stream<Item = SnapshotDelivery<Self>> + Send {
+    fn snapshot_stream((): ()) -> impl Stream<Item = SnapshotFetch<Self>> + Send {
         stream::once(async {
-            SnapshotDelivery::live_push(Ok(LocalDate {
+            Ok(LocalDate {
                 at: Clock::real().local(),
-            }))
+            })
         })
         .chain(stream::unfold((), |()| async {
             sleep(until_next_midnight(&Clock::real().local())).await;
             Some((
-                SnapshotDelivery::live_push(Ok(LocalDate {
+                Ok(LocalDate {
                     at: Clock::real().local(),
-                })),
+                }),
                 (),
             ))
         }))
+    }
+
+    fn delivery_cadence(&self) -> DeliveryCadence {
+        DeliveryCadence::LivePush
     }
 }
 
@@ -116,7 +122,7 @@ pub struct CalendarDate {
 
 #[derive(Debug, Clone)]
 pub enum CalendarDateMessage {
-    Date(SnapshotDelivery<LocalDate>),
+    Date(SnapshotFetch<LocalDate>),
     State(NodeStateMessage),
 }
 

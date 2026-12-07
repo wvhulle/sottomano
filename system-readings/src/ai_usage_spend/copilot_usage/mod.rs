@@ -1,6 +1,7 @@
 use crate::{
+    SourcePresence,
     delivery_cadence_drivers::ChangeWatchFailure,
-    system_protocol_clients::dbus_desktop_buses::SystemBus,
+    system_protocol_clients::{dbus_desktop_buses::SystemBus, shell_command_output},
 };
 mod ccusage_monthly_usage;
 mod free_quota;
@@ -19,7 +20,7 @@ pub use self::{
     ccusage_monthly_usage::CopilotCcusage, free_quota::CopilotFree, metered_quota::CopilotMetered,
 };
 use crate::{
-    SnapshotDelivery, SnapshotSource,
+    SnapshotFetch, SnapshotSource,
     ai_usage_spend::{ccusage_cli_reports, subscription_plan::SubscriptionPlan},
     backing_service_availability::{Availability, AvailabilityStreams},
     delivery_cadence_drivers::PeriodicPolling,
@@ -35,7 +36,7 @@ use crate::{
 const API_BASE: &str = "https://api.github.com";
 pub const USER_ENDPOINT: &str = "/copilot_internal/user";
 const USER_AGENT: &str = "sottomano";
-const USER_POLLING: PeriodicPolling = PeriodicPolling::every(Duration::from_secs(15));
+pub(super) const USER_POLLING: PeriodicPolling = PeriodicPolling::every(Duration::from_secs(15));
 
 #[derive(Debug, Clone, thiserror::Error)]
 pub enum Error {
@@ -47,6 +48,8 @@ pub enum Error {
     Fetch(#[from] http_json_client::Error),
     #[error("no metered quota in response")]
     NoQuota,
+    #[error("the signed-in GitHub account is on another Copilot plan")]
+    OtherPlan,
     #[error("ccusage: {0}")]
     Ccusage(#[from] ccusage_cli_reports::Error),
 }
@@ -119,12 +122,13 @@ fn plan_polls<S, F>(
     account: OnBus<SystemBus, PathBuf>,
     wanted_plan: CopilotPlan,
     poll: impl Fn(HttpJsonClient, OnBus<SystemBus, PathBuf>) -> F + Send + Sync + Clone + 'static,
-) -> impl Stream<Item = SnapshotDelivery<S>> + Send
+) -> impl Stream<Item = SnapshotFetch<S>> + Send
 where
     S: SnapshotSource<StreamInputs = OnBus<SystemBus, PathBuf>, Error = Error> + PartialEq,
     F: Future<Output = Result<S, Error>> + Send + 'static,
 {
     let http_client = HttpJsonClient::default();
+    let missing_credentials = account.inputs.clone();
     path_present(account.inputs.clone()).while_available(
         move || {
             let account = account.clone();
@@ -159,18 +163,19 @@ where
                                         async move { poll(http_client, polled).await }
                                     })
                                 },
-                                || SnapshotDelivery::SourceUnavailable,
+                                || Err(Error::OtherPlan),
                             )
                             .map(Ok)
                     })
                     .try_flatten()
-                    .map(|delivery| {
-                        delivery
-                            .unwrap_or_else(|failure| SnapshotDelivery::single_read(Err(failure)))
-                    })
+                    .map(|delivery| delivery.unwrap_or_else(|failure| Err(failure)))
             })
         },
-        || SnapshotDelivery::SourceUnavailable,
+        move || {
+            Err(Error::Secret(SecretUnreadable::Missing {
+                path: missing_credentials.clone(),
+            }))
+        },
     )
 }
 
@@ -216,4 +221,17 @@ fn quota_reset_instant(info: &UserInfo) -> Option<DateTime<Utc>> {
             .ok()?;
         Some(date.and_time(NaiveTime::MIN).and_utc())
     })
+}
+
+impl From<Error> for SourcePresence {
+    fn from(failure: Error) -> Self {
+        match failure {
+            Error::OtherPlan
+            | Error::Secret(SecretUnreadable::Missing { .. })
+            | Error::Ccusage(ccusage_cli_reports::Error::Command(
+                shell_command_output::Error::NotInstalled { .. },
+            )) => SourcePresence::Absent,
+            _ => SourcePresence::Present,
+        }
+    }
 }

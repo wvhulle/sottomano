@@ -12,8 +12,9 @@ use sottomano_toml_config::severity::Severity;
 use systemd::{id128::Id128, journal::OpenOptions};
 
 use crate::{
-    SnapshotDelivery, SnapshotSource,
+    SnapshotFetch, SnapshotSource, SourcePresence,
     blocking_background_work::{Panicked, blocking_poll},
+    delivery_cadence_drivers::DeliveryCadence,
     system_protocol_clients::journal_follow::decode_record,
     systemd_units_journal::journal_record_fields::{
         MessageId, OwningUnit, SubjectUnit, disjunctive_journal_matches,
@@ -309,13 +310,12 @@ impl SnapshotSource for LastShutdown {
 
     const NAME: &'static str = "Last shutdown";
 
-    fn delivery_stream(slow_stop: Duration) -> impl Stream<Item = SnapshotDelivery<Self>> + Send {
-        stream::once(blocking_poll(move || read_last_shutdown(slow_stop))).map(|read| match read {
-            Err(ShutdownReadError::NoPreviousBoot | ShutdownReadError::NoShutdownRecorded) => {
-                SnapshotDelivery::SourceUnavailable
-            }
-            read => SnapshotDelivery::live_push(read),
-        })
+    fn snapshot_stream(slow_stop: Duration) -> impl Stream<Item = SnapshotFetch<Self>> + Send {
+        stream::once(blocking_poll(move || read_last_shutdown(slow_stop)))
+    }
+
+    fn delivery_cadence(&self) -> DeliveryCadence {
+        DeliveryCadence::LivePush
     }
 }
 
@@ -352,4 +352,15 @@ fn read_last_shutdown(slow_stop: Duration) -> Result<LastShutdown, ShutdownReadE
         events.extend(decoded.and_then(|record| ShutdownEvent::recorded_at(record, at)));
     }
     LastShutdown::assemble(events, ended_at, slow_stop).ok_or(ShutdownReadError::NoShutdownRecorded)
+}
+
+impl From<ShutdownReadError> for SourcePresence {
+    fn from(failure: ShutdownReadError) -> Self {
+        match failure {
+            ShutdownReadError::NoPreviousBoot | ShutdownReadError::NoShutdownRecorded => {
+                SourcePresence::Absent
+            }
+            _ => SourcePresence::Present,
+        }
+    }
 }

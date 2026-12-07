@@ -7,11 +7,13 @@ use uom::si::{f64::Ratio, ratio::ratio};
 
 use super::cpu_topology::cpulist;
 use crate::{
-    SnapshotDelivery, SnapshotSource,
+    SnapshotFetch, SnapshotSource,
     backing_service_availability::{Availability, AvailabilityStreams},
-    delivery_cadence_drivers::PeriodicPolling,
+    delivery_cadence_drivers::{DeliveryCadence, PeriodicPolling},
     system_protocol_clients::sysfs_attribute_reads::{FileReadError, read_trimmed},
 };
+
+const L3_CACHE_TRAFFIC_POLLING: PeriodicPolling = PeriodicPolling::every(Duration::from_secs(3));
 
 const L3_PMU: &str = "amd_l3";
 const L3_PMU_CPUMASK: &str = "/sys/bus/event_source/devices/amd_l3/cpumask";
@@ -38,7 +40,7 @@ impl SnapshotSource for L3CacheTraffic {
 
     const NAME: &'static str = "L3 cache traffic";
 
-    fn delivery_stream((): ()) -> impl Stream<Item = SnapshotDelivery<Self>> + Send {
+    fn snapshot_stream((): ()) -> impl Stream<Item = SnapshotFetch<Self>> + Send {
         let countable = async {
             match spawn_blocking(read_l3_cache_traffic).await {
                 Ok(Ok(_)) => Availability::Available,
@@ -46,12 +48,13 @@ impl SnapshotSource for L3CacheTraffic {
             }
         };
         stream::once(countable).while_available(
-            move || {
-                PeriodicPolling::every(Duration::from_secs(3))
-                    .blocking_poll_deliveries(read_l3_cache_traffic)
-            },
-            || SnapshotDelivery::SourceUnavailable,
+            move || L3_CACHE_TRAFFIC_POLLING.blocking_poll_deliveries(read_l3_cache_traffic),
+            || Err(FileReadError::Missing("L3 cache event counter")),
         )
+    }
+
+    fn delivery_cadence(&self) -> DeliveryCadence {
+        DeliveryCadence::PeriodicPolling(L3_CACHE_TRAFFIC_POLLING)
     }
 }
 

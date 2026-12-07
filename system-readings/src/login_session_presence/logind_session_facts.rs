@@ -1,13 +1,13 @@
 use std::num::NonZeroU32;
 
 use chrono::{DateTime, Utc};
-use futures::{Stream, StreamExt};
+use futures::{Stream, TryStreamExt};
 use procfs::process::Process as Proc;
 use zbus::{proxy, proxy::CacheProperties, zvariant::OwnedObjectPath};
 
 use crate::{
-    SnapshotDelivery, SnapshotSource,
-    delivery_cadence_drivers::ChangeTriggerStreams,
+    SnapshotFetch, SnapshotSource,
+    delivery_cadence_drivers::{ChangeTriggerStreams, DeliveryCadence, live_push_deliveries},
     host_machine_identity::hostname1_os_identity::at_micros,
     login_session_presence::{
         greetd_greeter_program::greeter_program,
@@ -103,9 +103,12 @@ impl SnapshotSource for SessionIdentity {
 
     const NAME: &'static str = "Session identity";
 
-    fn delivery_stream(system_bus: SystemBus) -> impl Stream<Item = SnapshotDelivery<Self>> + Send {
-        SnapshotDelivery::live_push_deliveries(system_bus, identity_changes)
-            .map(SnapshotDelivery::unavailable_when_absent)
+    fn snapshot_stream(system_bus: SystemBus) -> impl Stream<Item = SnapshotFetch<Self>> + Send {
+        live_push_deliveries(system_bus, identity_changes)
+    }
+
+    fn delivery_cadence(&self) -> DeliveryCadence {
+        DeliveryCadence::LivePush
     }
 }
 
@@ -183,9 +186,12 @@ impl SnapshotSource for SessionInfo {
 
     const NAME: &'static str = "Login session";
 
-    fn delivery_stream(system_bus: SystemBus) -> impl Stream<Item = SnapshotDelivery<Self>> + Send {
-        SnapshotDelivery::live_push_deliveries(system_bus, session_changes)
-            .map(SnapshotDelivery::unavailable_when_absent)
+    fn snapshot_stream(system_bus: SystemBus) -> impl Stream<Item = SnapshotFetch<Self>> + Send {
+        live_push_deliveries(system_bus, session_changes)
+    }
+
+    fn delivery_cadence(&self) -> DeliveryCadence {
+        DeliveryCadence::LivePush
     }
 }
 

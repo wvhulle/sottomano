@@ -17,7 +17,7 @@ use sottomano_surfaces::{
     shell_theme::menu_row_metrics::menu_metrics,
 };
 use sottomano_system_readings::{
-    SnapshotDelivery, SnapshotSource,
+    SnapshotFetch, SnapshotSource,
     network_connectivity::{
         icmp_internet_latency::InternetLatency,
         interface_throughput::{InterfaceThroughput, NetworkTrafficDirection},
@@ -71,7 +71,7 @@ pub struct ReachabilityGroup {
 
 #[derive(Debug, Clone)]
 pub enum ReachabilityMessage {
-    Throughput(SnapshotDelivery<InterfaceThroughput>),
+    Throughput(SnapshotFetch<InterfaceThroughput>),
     MeteredTotalsLoaded(MeteredVolumeTotals),
     UplinkState(UplinkStateMessage),
     Download(NodeStateMessage),

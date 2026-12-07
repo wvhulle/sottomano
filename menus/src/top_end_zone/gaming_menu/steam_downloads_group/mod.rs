@@ -23,7 +23,7 @@ use sottomano_surfaces::{
 };
 use sottomano_system_commands::steam_client_pages::{SteamClientPage, open_steam_client_page};
 use sottomano_system_readings::{
-    SnapshotDelivery,
+    SnapshotFetch,
     steam_client_files::steam_content_activity::{SteamContentActivity, SteamContentEntry},
 };
 use sottomano_toml_config::Config;
@@ -92,7 +92,7 @@ pub struct SteamDownloadsGroup {
 
 #[derive(Debug, Clone)]
 pub enum SteamDownloadsMessage {
-    ContentActivity(SnapshotDelivery<SteamContentActivity>),
+    ContentActivity(SnapshotFetch<SteamContentActivity>),
     Rate(DownloadRowMessage),
     Entry(String, DownloadRowMessage),
     HiddenEntries(DownloadRowMessage),

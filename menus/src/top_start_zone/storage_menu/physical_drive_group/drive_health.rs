@@ -19,7 +19,7 @@ use sottomano_surfaces::{
     },
 };
 use sottomano_system_readings::{
-    SnapshotDelivery, SnapshotSource,
+    SnapshotFetch, SnapshotSource,
     cpu_memory_compute::temperature_thresholds::celsius_text,
     disk_storage::{
         drive_temperature_health::{DriveHealth, DriveTemperature, MissingSensor},
@@ -123,7 +123,7 @@ pub struct DriveHealthState {
 
 #[derive(Debug, Clone)]
 pub enum DriveHealthMessage {
-    Health(SnapshotDelivery<DriveHealth>),
+    Health(SnapshotFetch<DriveHealth>),
     State(NodeStateMessage),
 }
 

@@ -1,13 +1,14 @@
 use std::path::PathBuf;
 
-use futures::{Stream, StreamExt, stream};
+use futures::{Stream, TryStreamExt, stream};
 use procfs::process::Process as Proc;
 use sottomano_compositor_model::compositor_window_facts::WindowAppId;
 use tokio::task::spawn_blocking;
 
 use crate::{
-    SnapshotDelivery, SnapshotSource,
+    SnapshotFetch, SnapshotSource,
     blocking_background_work::Panicked,
+    delivery_cadence_drivers::DeliveryCadence,
     desktop_windows_apps::{nix_store_provenance::Provenance, process_tree_inspection::Error},
 };
 
@@ -86,8 +87,12 @@ impl SnapshotSource for Inspection {
 
     const NAME: &'static str = "Package";
 
-    fn delivery_stream(watched: Watched) -> impl Stream<Item = SnapshotDelivery<Self>> + Send {
-        stream::once(Self::read(watched)).map(SnapshotDelivery::single_read)
+    fn snapshot_stream(watched: Watched) -> impl Stream<Item = SnapshotFetch<Self>> + Send {
+        stream::once(Self::read(watched))
+    }
+
+    fn delivery_cadence(&self) -> DeliveryCadence {
+        DeliveryCadence::SingleRead
     }
 }
 

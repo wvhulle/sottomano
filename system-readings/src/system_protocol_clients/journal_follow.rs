@@ -24,7 +24,7 @@ use tokio::{
 };
 use tokio_stream::wrappers::ReceiverStream;
 
-use crate::StateChange;
+use crate::{SourcePresence, StateChange};
 
 pub const EVENT_HORIZON: Duration = Duration::from_secs(3600);
 
@@ -323,4 +323,10 @@ pub fn journal_record<'fields>(
         .into_iter()
         .map(|(name, value)| (name.to_owned(), value.to_owned()))
         .collect()
+}
+
+impl From<JournalFollowError> for SourcePresence {
+    fn from(_failure: JournalFollowError) -> Self {
+        SourcePresence::Present
+    }
 }

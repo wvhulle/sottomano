@@ -18,7 +18,7 @@ use sottomano_surfaces::{
     shell_theme::menu_row_metrics::menu_metrics,
 };
 use sottomano_system_readings::{
-    SnapshotDelivery, SnapshotSource,
+    SnapshotFetch, SnapshotSource,
     cpu_memory_compute::pci_gpu_samples::{GpuRuntimePower, GpuSnapshot, PciBusId},
 };
 use sottomano_toml_config::Config;
@@ -53,8 +53,8 @@ pub struct GpuCard {
 
 #[derive(Debug, Clone)]
 pub enum GpuCardMessage {
-    RuntimePower(SnapshotDelivery<GpuRuntimePower>),
-    Snapshot(SnapshotDelivery<GpuSnapshot>),
+    RuntimePower(SnapshotFetch<GpuRuntimePower>),
+    Snapshot(SnapshotFetch<GpuSnapshot>),
     GpuLoad(NodeStateMessage),
     GpuCoreClock(GpuCoreClockMessage),
     GpuMemoryUse(GpuMemoryUseMessage),
@@ -327,10 +327,7 @@ impl PanelNode for GpuCard {
         clock: Clock,
     ) -> NodeAction<GpuCardMessage> {
         match message {
-            GpuCardMessage::RuntimePower(SnapshotDelivery::SnapshotDelivered {
-                snapshot_fetch: Ok(power),
-                ..
-            }) => {
+            GpuCardMessage::RuntimePower(Ok(power)) => {
                 self.device.runtime_power = power;
                 NodeAction::None
             }

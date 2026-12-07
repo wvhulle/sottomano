@@ -6,7 +6,7 @@ pub mod open_meteo_wind;
 pub mod situo_location_fix;
 pub mod wmo_weather_codes;
 
-use crate::system_protocol_clients::http_json_client;
+use crate::{SourcePresence, system_protocol_clients::http_json_client};
 
 #[derive(Debug, Clone, thiserror::Error)]
 pub enum Error {
@@ -18,4 +18,15 @@ pub enum Error {
     Malformed,
     #[error("rain radar only covers the Netherlands and Belgium")]
     OutsideRainRadar,
+}
+
+impl From<Error> for SourcePresence {
+    fn from(failure: Error) -> Self {
+        match failure {
+            Error::OutsideRainRadar | Error::Situo(situo_client::ClientError::NoDaemon) => {
+                SourcePresence::Absent
+            }
+            _ => SourcePresence::Present,
+        }
+    }
 }

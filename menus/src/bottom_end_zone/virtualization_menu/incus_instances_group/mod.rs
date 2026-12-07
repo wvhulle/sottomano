@@ -21,7 +21,7 @@ use sottomano_surfaces::{
     },
 };
 use sottomano_system_readings::{
-    SnapshotDelivery,
+    SnapshotFetch,
     backing_service_availability::Availability,
     container_family_snapshots::{FamilyDetails, FamilyListings},
     incus_instances::{DaemonInstance, DaemonInstanceListing, InstanceDaemon, InstanceDaemonProbe},
@@ -53,15 +53,12 @@ pub struct IncusInstancesGroup {
 
 #[derive(Debug, Clone)]
 pub enum IncusInstancesMessage {
-    Probe(InstanceDaemon, SnapshotDelivery<InstanceDaemonProbe>),
+    Probe(InstanceDaemon, SnapshotFetch<InstanceDaemonProbe>),
     Listings(
         InstanceDaemon,
-        SnapshotDelivery<FamilyListings<DaemonInstanceListing>>,
+        SnapshotFetch<FamilyListings<DaemonInstanceListing>>,
     ),
-    Details(
-        InstanceDaemon,
-        SnapshotDelivery<FamilyDetails<DaemonInstance>>,
-    ),
+    Details(InstanceDaemon, SnapshotFetch<FamilyDetails<DaemonInstance>>),
     Instance(String, IncusInstanceMessage),
     State(NodeStateMessage),
 }
@@ -163,7 +160,7 @@ impl IncusInstancesGroup {
                 })
                 .collect(),
             Some(SubscribedSnapshot::Unavailable {
-                cause: AbsenceCause::Awaiting | AbsenceCause::SourceAbsent,
+                cause: AbsenceCause::Awaiting | AbsenceCause::SourceAbsent(_),
             })
             | None => Vec::new(),
         }

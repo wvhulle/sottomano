@@ -50,7 +50,7 @@ impl<'node, Value: SnapshotSource> From<&'node AbsenceCause<Value>> for NodeValu
         NodeValue::Missing(MissingCause {
             status_look: cause.shown_status_look(),
             presence: match cause {
-                AbsenceCause::SourceAbsent => Presence::Unlisted,
+                AbsenceCause::SourceAbsent(_) => Presence::Unlisted,
                 AbsenceCause::Awaiting | AbsenceCause::FetchFailed(_) => Presence::Listed,
             },
         })

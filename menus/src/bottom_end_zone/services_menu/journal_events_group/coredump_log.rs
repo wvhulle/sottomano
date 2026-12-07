@@ -24,7 +24,7 @@ use sottomano_surfaces::{
     },
 };
 use sottomano_system_readings::{
-    SnapshotDelivery,
+    SnapshotFetch,
     system_protocol_clients::journal_follow::unexpired_events,
     systemd_units_journal::{
         SystemdUnitScope,
@@ -115,7 +115,7 @@ pub struct CoredumpLog {
 
 #[derive(Debug, Clone)]
 pub enum CoredumpLogMessage {
-    Entries(SnapshotDelivery<Vec<CoredumpEntry>>),
+    Entries(SnapshotFetch<Vec<CoredumpEntry>>),
     OpenLog(TerminalCommand),
     State(NodeStateMessage),
 }

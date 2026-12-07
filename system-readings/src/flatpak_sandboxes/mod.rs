@@ -8,15 +8,15 @@ use std::{
     time::Duration,
 };
 
-use futures::{Stream, StreamExt};
+use futures::{Stream, StreamExt, TryStreamExt};
 use serde::Deserialize;
 
 use crate::{
-    SnapshotDelivery, SnapshotSource,
+    SnapshotFetch, SnapshotSource,
     container_family_snapshots::{FamilyDetails, FamilyListings},
     container_runtime_facts::{ContainerMemoryUse, ContainerStartTime},
     delivery_cadence_drivers::{
-        ChangeTriggerStreams, ChangeWatchFailure, PeriodicPolling, SnapshotDeliveryStreams,
+        ChangeTriggerStreams, ChangeWatchFailure, DeliveryCadence, PeriodicPolling,
     },
     system_protocol_clients::{
         inotify_directory_changes::{WatchTarget, changes},
@@ -44,13 +44,12 @@ impl SnapshotSource for FlatpakProbe {
 
     const NAME: &'static str = "Flatpak instance presence";
 
-    fn delivery_stream(
-        (): Self::StreamInputs,
-    ) -> impl Stream<Item = SnapshotDelivery<Self>> + Send {
-        flatpak_instance_changes()
-            .triggered_rereads(|| ready(counted_running_instances()))
-            .map(SnapshotDelivery::live_push)
-            .repeats_as_unchanged()
+    fn snapshot_stream((): Self::StreamInputs) -> impl Stream<Item = SnapshotFetch<Self>> + Send {
+        flatpak_instance_changes().triggered_rereads(|| ready(counted_running_instances()))
+    }
+
+    fn delivery_cadence(&self) -> DeliveryCadence {
+        DeliveryCadence::LivePush
     }
 }
 
@@ -90,9 +89,7 @@ impl SnapshotSource for FamilyListings<FlatpakSandboxListing> {
 
     const NAME: &'static str = "Flatpak app ids";
 
-    fn delivery_stream(
-        (): Self::StreamInputs,
-    ) -> impl Stream<Item = SnapshotDelivery<Self>> + Send {
+    fn snapshot_stream((): Self::StreamInputs) -> impl Stream<Item = SnapshotFetch<Self>> + Send {
         PeriodicPolling::every(SANDBOX_POLL_PERIOD).blocking_poll_deliveries(|| {
             let instances_directory = flatpak_instances_directory()
                 .ok_or_else(|| FileReadError::Unreadable(RUNTIME_DIRECTORY_VARIABLE.to_owned()))?;
@@ -101,6 +98,10 @@ impl SnapshotSource for FamilyListings<FlatpakSandboxListing> {
                 Path::new(PROC_ROOT),
             ))
         })
+    }
+
+    fn delivery_cadence(&self) -> DeliveryCadence {
+        DeliveryCadence::PeriodicPolling(PeriodicPolling::every(SANDBOX_POLL_PERIOD))
     }
 }
 
@@ -165,9 +166,7 @@ impl SnapshotSource for FamilyDetails<FlatpakSandbox> {
 
     const NAME: &'static str = "Flatpak sandboxes";
 
-    fn delivery_stream(
-        (): Self::StreamInputs,
-    ) -> impl Stream<Item = SnapshotDelivery<Self>> + Send {
+    fn snapshot_stream((): Self::StreamInputs) -> impl Stream<Item = SnapshotFetch<Self>> + Send {
         PeriodicPolling::every(SANDBOX_POLL_PERIOD).blocking_poll_deliveries(|| {
             let instances_directory = flatpak_instances_directory()
                 .ok_or_else(|| FileReadError::Unreadable(RUNTIME_DIRECTORY_VARIABLE.to_owned()))?;
@@ -176,6 +175,10 @@ impl SnapshotSource for FamilyDetails<FlatpakSandbox> {
                 Path::new(PROC_ROOT),
             ))
         })
+    }
+
+    fn delivery_cadence(&self) -> DeliveryCadence {
+        DeliveryCadence::PeriodicPolling(PeriodicPolling::every(SANDBOX_POLL_PERIOD))
     }
 }
 

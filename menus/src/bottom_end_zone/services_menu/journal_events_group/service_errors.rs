@@ -24,7 +24,7 @@ use sottomano_surfaces::{
     },
 };
 use sottomano_system_readings::{
-    SnapshotDelivery, SnapshotSource,
+    SnapshotFetch, SnapshotSource,
     system_protocol_clients::journal_follow::unexpired_events,
     systemd_units_journal::{
         SystemdUnitScope,
@@ -133,7 +133,7 @@ pub struct ServiceErrorLog {
 
 #[derive(Debug, Clone)]
 pub enum ServiceErrorLogMessage {
-    Entries(SnapshotDelivery<Vec<ServiceErrorEntry>>),
+    Entries(SnapshotFetch<Vec<ServiceErrorEntry>>),
     OpenLog(TerminalCommand),
     State(NodeStateMessage),
 }

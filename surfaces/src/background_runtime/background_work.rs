@@ -10,7 +10,7 @@ use sottomano_compositor_model::compositor_requests::{
 use sottomano_compositors::compositor_connection::send_compositor_request;
 use sottomano_system_commands::desktop_windows_apps::clipboard_copy;
 use sottomano_system_readings::{
-    SnapshotDelivery, SnapshotSource, blocking_background_work::blocking,
+    SnapshotFetch, SnapshotSource, blocking_background_work::blocking,
 };
 
 use crate::background_runtime::load_tally::{PollOutcome, WorkMeasurement, record_source_poll};
@@ -30,13 +30,13 @@ struct SubscribedSource<I> {
 
 pub fn snapshot_subscription<S: SnapshotSource>(
     inputs: S::StreamInputs,
-) -> Subscription<SnapshotDelivery<S>> {
+) -> Subscription<SnapshotFetch<S>> {
     Subscription::run_with(
         SubscribedSource {
             name: S::NAME,
             inputs,
         },
-        |subscribed| source_spanned_stream(S::NAME, S::delivery_stream(subscribed.inputs.clone())),
+        |subscribed| source_spanned_stream(S::NAME, S::snapshot_stream(subscribed.inputs.clone())),
     )
 }
 
@@ -59,9 +59,9 @@ fn source_spanned_stream<Delivery>(
     })
 }
 
-pub fn first_delivery<S: SnapshotSource>(inputs: S::StreamInputs) -> Task<SnapshotDelivery<S>> {
+pub fn first_delivery<S: SnapshotSource>(inputs: S::StreamInputs) -> Task<SnapshotFetch<S>> {
     Task::run(
-        source_spanned_stream(S::NAME, S::delivery_stream(inputs)).take(1),
+        source_spanned_stream(S::NAME, S::snapshot_stream(inputs)).take(1),
         identity,
     )
 }

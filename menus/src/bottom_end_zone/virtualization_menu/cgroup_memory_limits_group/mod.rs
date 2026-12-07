@@ -20,7 +20,7 @@ use sottomano_surfaces::{
     shell_theme::menu_row_metrics::menu_metrics,
 };
 use sottomano_system_readings::{
-    SnapshotDelivery,
+    SnapshotFetch,
     cgroup_memory_limits::{LimitedCgroup, LimitedCgroups},
 };
 use sottomano_toml_config::Config;
@@ -44,7 +44,7 @@ pub struct CgroupMemoryLimitsGroup {
 
 #[derive(Debug, Clone)]
 pub enum CgroupMemoryLimitsMessage {
-    Cgroups(SnapshotDelivery<LimitedCgroups>),
+    Cgroups(SnapshotFetch<LimitedCgroups>),
     Cgroup(String, LimitedCgroupMessage),
     State(NodeStateMessage),
 }

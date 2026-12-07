@@ -19,7 +19,7 @@ use sottomano_surfaces::{
     shell_theme::{menu_row_metrics::menu_metrics, themed_text::panel_text},
 };
 use sottomano_system_readings::{
-    SnapshotDelivery,
+    SnapshotFetch,
     login_session_presence::logind_session_facts::{
         GreeterProgram, LeaderName, SessionIdentity, SessionIdleness, SessionInfo,
     },
@@ -126,7 +126,7 @@ pub struct LoginRow {
 
 #[derive(Debug, Clone)]
 pub enum LoginMessage {
-    Session(Box<SnapshotDelivery<SessionInfo>>),
+    Session(Box<SnapshotFetch<SessionInfo>>),
     State(NodeStateMessage),
 }
 

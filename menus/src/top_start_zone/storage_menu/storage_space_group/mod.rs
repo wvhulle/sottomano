@@ -22,7 +22,7 @@ use sottomano_surfaces::{
     shell_theme::menu_row_metrics::menu_metrics,
 };
 use sottomano_system_readings::{
-    SnapshotDelivery,
+    SnapshotFetch,
     disk_storage::{
         bcachefs_subvolume_usage::BcachefsSubvolumeUsage,
         block_filesystem_mounts::BlockFilesystemDiscovery,
@@ -106,7 +106,7 @@ pub struct StorageSpaceGroup {
 
 #[derive(Debug, Clone)]
 pub enum StorageSpaceMessage {
-    Discovered(SnapshotDelivery<BlockFilesystemDiscovery>),
+    Discovered(SnapshotFetch<BlockFilesystemDiscovery>),
     Instance(PathBuf, FilesystemMessage),
     DiscoveryState(NodeStateMessage),
     Shared(NodeStateMessage),

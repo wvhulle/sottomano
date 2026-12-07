@@ -22,7 +22,7 @@ use sottomano_surfaces::{
     },
 };
 use sottomano_system_readings::{
-    SnapshotDelivery, SnapshotSource,
+    SnapshotFetch, SnapshotSource,
     caldav_tasks_events::{
         caldav_open_tasks::OpenTaskList,
         caldav_server_provider::CaldavProvider,
@@ -179,7 +179,7 @@ pub struct OpenTasks {
 
 #[derive(Debug, Clone)]
 pub enum OpenTasksMessage {
-    Tasks(Box<SnapshotDelivery<OpenTaskList>>),
+    Tasks(Box<SnapshotFetch<OpenTaskList>>),
     State(NodeStateMessage),
 }
 

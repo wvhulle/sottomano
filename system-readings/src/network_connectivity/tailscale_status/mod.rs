@@ -10,9 +10,13 @@ use serde::{Deserialize, Deserializer};
 use serde_json::Value;
 
 use crate::{
-    SnapshotDelivery, SnapshotSource, backing_service_availability::AvailabilityStreams,
-    delivery_cadence_drivers::PeriodicPolling, system_protocol_clients::shell_command_output,
+    SnapshotFetch, SnapshotSource, SourcePresence,
+    backing_service_availability::AvailabilityStreams,
+    delivery_cadence_drivers::{DeliveryCadence, PeriodicPolling},
+    system_protocol_clients::shell_command_output,
 };
+
+const TAILSCALE_POLLING: PeriodicPolling = PeriodicPolling::every(Duration::from_secs(10));
 
 const RUNNING_BACKEND_STATE: &str = "Running";
 const STARTING_BACKEND_STATE: &str = "Starting";
@@ -309,14 +313,19 @@ impl SnapshotSource for Tailscale {
 
     const NAME: &'static str = "Tailnet connection";
 
-    fn delivery_stream((): ()) -> impl Stream<Item = SnapshotDelivery<Self>> + Send {
+    fn snapshot_stream((): ()) -> impl Stream<Item = SnapshotFetch<Self>> + Send {
         stream::once(shell_command_output::program_availability("tailscale")).while_available(
-            move || {
-                PeriodicPolling::every(Duration::from_secs(10))
-                    .poll_deliveries(move || Self::poll(()))
+            move || TAILSCALE_POLLING.poll_deliveries(move || Self::poll(())),
+            || {
+                Err(Error::Command(shell_command_output::Error::NotInstalled {
+                    program: "tailscale".to_owned(),
+                }))
             },
-            || SnapshotDelivery::SourceUnavailable,
         )
+    }
+
+    fn delivery_cadence(&self) -> DeliveryCadence {
+        DeliveryCadence::PeriodicPolling(TAILSCALE_POLLING)
     }
 }
 
@@ -392,6 +401,17 @@ impl Tailscale {
         match self {
             Tailscale::Stopped => TailscaleSwitch::Up,
             Tailscale::Starting | Tailscale::Running(_) => TailscaleSwitch::Down,
+        }
+    }
+}
+
+impl From<Error> for SourcePresence {
+    fn from(failure: Error) -> Self {
+        match failure {
+            Error::Command(shell_command_output::Error::NotInstalled { .. }) => {
+                SourcePresence::Absent
+            }
+            _ => SourcePresence::Present,
         }
     }
 }

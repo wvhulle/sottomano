@@ -10,7 +10,7 @@ use sottomano_surfaces::{
     indicator_group_identity::{IndicatorGroupFamily, IndicatorGroupIdentity, NodeName},
 };
 use sottomano_system_readings::{
-    SnapshotDelivery,
+    SnapshotFetch,
     cpu_memory_compute::pci_gpu_samples::{
         GpuClocks, GpuDiscovery, GpuProcesses, GpuRuntimePower, GpuSnapshot, PciBusId,
     },
@@ -48,7 +48,7 @@ pub struct GpuGroup {
 
 #[derive(Debug, Clone)]
 pub enum GpuMessage {
-    Discovered(SnapshotDelivery<GpuDiscovery>),
+    Discovered(SnapshotFetch<GpuDiscovery>),
     Instance(PciBusId, GpuCardMessage),
     Shared(NodeStateMessage),
 }

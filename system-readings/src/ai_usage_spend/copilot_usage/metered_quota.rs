@@ -5,11 +5,13 @@ use futures::Stream;
 use uom::si::{f64::Ratio, ratio::percent};
 
 use super::{
-    CopilotPlan, Error, QuotaReset, QuotaSnapshot, UserInfo, plan_polls, quota_reset, user_info,
+    CopilotPlan, Error, QuotaReset, QuotaSnapshot, USER_POLLING, UserInfo, plan_polls, quota_reset,
+    user_info,
 };
 use crate::{
-    SnapshotDelivery, SnapshotSource,
+    SnapshotFetch, SnapshotSource,
     ai_usage_spend::{subscription_plan::SubscriptionPlan, usage_quota::Quota},
+    delivery_cadence_drivers::DeliveryCadence,
     system_protocol_clients::{
         dbus_desktop_buses::{OnBus, SystemBus},
         http_json_client::HttpJsonClient,
@@ -45,10 +47,14 @@ impl SnapshotSource for CopilotMetered {
 
     const NAME: &'static str = "Copilot quota";
 
-    fn delivery_stream(
+    fn snapshot_stream(
         inputs: OnBus<SystemBus, PathBuf>,
-    ) -> impl Stream<Item = SnapshotDelivery<Self>> + Send {
+    ) -> impl Stream<Item = SnapshotFetch<Self>> + Send {
         plan_polls(inputs, CopilotPlan::Metered, Self::poll)
+    }
+
+    fn delivery_cadence(&self) -> DeliveryCadence {
+        DeliveryCadence::PeriodicPolling(USER_POLLING)
     }
 }
 

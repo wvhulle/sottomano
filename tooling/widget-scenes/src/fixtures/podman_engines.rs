@@ -16,8 +16,6 @@ use sottomano_surfaces::{
     background_runtime::clock::Clock, indicator_group_identity::IndicatorGroupFamily,
 };
 use sottomano_system_readings::{
-    SnapshotDelivery,
-    delivery_cadence_drivers::{DeliveryCadence, PeriodicPolling},
     podman_container_engine::libpod_running_containers::{
         ContainerCiIdentity, EngineContainers, EngineListing, EngineReadError, RunningContainer,
         StoppedContainer,
@@ -115,13 +113,7 @@ fn delivered(
     socket_path: &str,
     engine_read: Result<EngineListing, EngineReadError>,
 ) -> PodmanEnginesMessage {
-    PodmanEnginesMessage::Engine(
-        PathBuf::from(socket_path),
-        SnapshotDelivery::fixture_delivered(
-            engine_read,
-            DeliveryCadence::PeriodicPolling(PeriodicPolling::every(Duration::from_secs(5))),
-        ),
-    )
+    PodmanEnginesMessage::Engine(PathBuf::from(socket_path), engine_read)
 }
 
 #[must_use]

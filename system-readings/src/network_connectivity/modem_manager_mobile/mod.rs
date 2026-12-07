@@ -1,3 +1,4 @@
+use crate::delivery_cadence_drivers::DeliveryCadence;
 mod modem_state_codes;
 
 use std::collections::HashMap;
@@ -12,7 +13,7 @@ use zbus::{
 };
 
 use crate::{
-    SnapshotDelivery, SnapshotSource,
+    SnapshotFetch, SnapshotSource,
     host_machine_identity::udev_hardware_identity::{DeviceIdentity, HardwareText, reported},
     network_connectivity::{
         device_or_absent, interface, interface_bus_attachment::AdapterIdentity,
@@ -262,10 +263,14 @@ impl SnapshotSource for MobileModems {
 
     const NAME: &'static str = "Mobile broadband";
 
-    fn delivery_stream(system_bus: SystemBus) -> impl Stream<Item = SnapshotDelivery<Self>> + Send {
+    fn snapshot_stream(system_bus: SystemBus) -> impl Stream<Item = SnapshotFetch<Self>> + Send {
         let system = system_bus.connection;
         device_or_absent(system.clone(), SERVICE, move || {
             managed_objects_samples(system.clone(), SERVICE, ROOT, sample)
         })
+    }
+
+    fn delivery_cadence(&self) -> DeliveryCadence {
+        DeliveryCadence::LivePush
     }
 }

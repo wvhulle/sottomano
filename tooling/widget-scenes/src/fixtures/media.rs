@@ -16,7 +16,6 @@ use sottomano_surfaces::{
     background_runtime::clock::Clock, indicator_group_identity::IndicatorGroupFamily,
 };
 use sottomano_system_readings::{
-    SnapshotDelivery,
     media_playback_audio::{
         lrclib_synced_lyrics::TrackLyrics,
         mpris_players::{
@@ -50,20 +49,16 @@ pub fn seed(clock: Clock) -> MenuSeed {
             owner: format!(":1.{position}"),
         })
         .collect();
-    let discovered =
-        MediaPlayersMessage::Discovered(SnapshotDelivery::live_push(Ok(PlayerBusOwners {
-            listed_players: player_owners,
-        })));
+    let discovered = MediaPlayersMessage::Discovered(Ok(PlayerBusOwners {
+        listed_players: player_owners,
+    }));
     let samples = showcased_players.into_iter().map(|media| {
-        MediaPlayersMessage::Instance(
-            media.bus.clone(),
-            PlayerMessage::Sampled(SnapshotDelivery::live_push(Ok(media))),
-        )
+        MediaPlayersMessage::Instance(media.bus.clone(), PlayerMessage::Sampled(Ok(media)))
     });
     let lyrics = now_playing(clock).lyrics_query().map(|query| {
         MediaPlayersMessage::Instance(
             SPOTIFY_BUS.to_owned(),
-            PlayerMessage::Lyrics(query, SnapshotDelivery::single_read(Ok(low_tide_lyrics()))),
+            PlayerMessage::Lyrics(query, Ok(low_tide_lyrics())),
         )
     });
     MenuSeed {

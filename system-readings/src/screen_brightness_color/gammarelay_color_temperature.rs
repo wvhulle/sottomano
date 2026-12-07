@@ -1,13 +1,13 @@
 use std::ops::RangeInclusive;
 
-use futures::{Stream, StreamExt};
+use futures::{Stream, TryStreamExt};
 use uom::si::{f64::ThermodynamicTemperature, thermodynamic_temperature};
 use zbus::{Connection, proxy, proxy::CacheProperties};
 
 use crate::{
-    SnapshotDelivery, SnapshotSource,
+    SnapshotFetch, SnapshotSource,
     backing_service_availability::AvailabilityStreams,
-    delivery_cadence_drivers::ChangeTriggerStreams,
+    delivery_cadence_drivers::{ChangeTriggerStreams, DeliveryCadence, live_push_deliveries},
     system_protocol_clients::{
         dbus_change_signals::{change_triggers, properties_changed_rule},
         dbus_desktop_buses::{BusReadError, SessionBus, name_owned},
@@ -48,17 +48,18 @@ impl SnapshotSource for ColorTemperature {
 
     const NAME: &'static str = "Screen dimming";
 
-    fn delivery_stream(
-        session_bus: SessionBus,
-    ) -> impl Stream<Item = SnapshotDelivery<Self>> + Send {
+    fn snapshot_stream(session_bus: SessionBus) -> impl Stream<Item = SnapshotFetch<Self>> + Send {
         name_owned(session_bus.connection.clone(), RELAY_SERVICE).while_available(
             move || {
                 let session_bus = session_bus.clone();
-                SnapshotDelivery::live_push_deliveries(session_bus, relay_changes)
-                    .map(SnapshotDelivery::unavailable_when_absent)
+                live_push_deliveries(session_bus, relay_changes)
             },
-            || SnapshotDelivery::SourceUnavailable,
+            || Err(BusReadError::Absent),
         )
+    }
+
+    fn delivery_cadence(&self) -> DeliveryCadence {
+        DeliveryCadence::LivePush
     }
 }
 

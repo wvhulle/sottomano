@@ -1,10 +1,11 @@
 use std::fmt::{Display, Formatter, Result as FmtResult};
 
-use futures::{Stream, StreamExt, stream};
+use futures::{Stream, stream};
 
 use crate::{
-    SnapshotDelivery, SnapshotSource,
+    SnapshotFetch, SnapshotSource, SourcePresence,
     blocking_background_work::{Panicked, blocking_poll},
+    delivery_cadence_drivers::DeliveryCadence,
     host_machine_identity::{
         hostname1_os_identity::MachineInfo,
         udev_hardware_identity::{
@@ -56,8 +57,12 @@ impl SnapshotSource for HostHardware {
 
     const NAME: &'static str = "Host hardware";
 
-    fn delivery_stream(system_bus: SystemBus) -> impl Stream<Item = SnapshotDelivery<Self>> + Send {
-        stream::once(Self::read(system_bus)).map(SnapshotDelivery::single_read)
+    fn snapshot_stream(system_bus: SystemBus) -> impl Stream<Item = SnapshotFetch<Self>> + Send {
+        stream::once(Self::read(system_bus))
+    }
+
+    fn delivery_cadence(&self) -> DeliveryCadence {
+        DeliveryCadence::SingleRead
     }
 }
 
@@ -72,5 +77,11 @@ impl HostHardware {
             })
         })
         .await
+    }
+}
+
+impl From<HostHardwareError> for SourcePresence {
+    fn from(_failure: HostHardwareError) -> Self {
+        SourcePresence::Present
     }
 }

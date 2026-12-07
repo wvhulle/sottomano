@@ -9,11 +9,13 @@ use std::{
 use futures::Stream;
 
 use crate::{
-    SnapshotDelivery, SnapshotSource,
+    SnapshotFetch, SnapshotSource,
     container_family_snapshots::{FamilyDetails, FamilyListings},
     container_run_state::ContainerRunState,
     container_runtime_facts::ContainerMemoryUse,
-    delivery_cadence_drivers::{ChangeTriggerStreams, PeriodicPolling},
+    delivery_cadence_drivers::{
+        ChangeTriggerStreams, DeliveryCadence, PeriodicPolling, live_push_deliveries,
+    },
     system_protocol_clients::{
         inotify_directory_changes::{WatchTarget, changes},
         sysfs_attribute_reads::FileReadError,
@@ -54,10 +56,8 @@ impl SnapshotSource for LxcProbe {
 
     const NAME: &'static str = "LXC presence";
 
-    fn delivery_stream(
-        (): Self::StreamInputs,
-    ) -> impl Stream<Item = SnapshotDelivery<Self>> + Send {
-        SnapshotDelivery::live_push_deliveries((), |()| {
+    fn snapshot_stream((): Self::StreamInputs) -> impl Stream<Item = SnapshotFetch<Self>> + Send {
+        live_push_deliveries((), |()| {
             ready(Ok(changes(vec![
                 WatchTarget::EntriesOf(Path::new(DEFAULT_LXC_PATH).to_path_buf()),
                 WatchTarget::EntriesOf(Path::new(CGROUP_ROOT).to_path_buf()),
@@ -69,6 +69,10 @@ impl SnapshotSource for LxcProbe {
                 )))
             })))
         })
+    }
+
+    fn delivery_cadence(&self) -> DeliveryCadence {
+        DeliveryCadence::LivePush
     }
 }
 
@@ -97,15 +101,17 @@ impl SnapshotSource for FamilyListings<LxcContainerListing> {
 
     const NAME: &'static str = "LXC container names";
 
-    fn delivery_stream(
-        (): Self::StreamInputs,
-    ) -> impl Stream<Item = SnapshotDelivery<Self>> + Send {
+    fn snapshot_stream((): Self::StreamInputs) -> impl Stream<Item = SnapshotFetch<Self>> + Send {
         PeriodicPolling::every(CONTAINER_POLL_PERIOD).blocking_poll_deliveries(|| {
             Ok(named_lxc_containers(
                 Path::new(DEFAULT_LXC_PATH),
                 Path::new(CGROUP_ROOT),
             ))
         })
+    }
+
+    fn delivery_cadence(&self) -> DeliveryCadence {
+        DeliveryCadence::PeriodicPolling(PeriodicPolling::every(CONTAINER_POLL_PERIOD))
     }
 }
 
@@ -136,15 +142,17 @@ impl SnapshotSource for FamilyDetails<LxcContainer> {
 
     const NAME: &'static str = "LXC containers";
 
-    fn delivery_stream(
-        (): Self::StreamInputs,
-    ) -> impl Stream<Item = SnapshotDelivery<Self>> + Send {
+    fn snapshot_stream((): Self::StreamInputs) -> impl Stream<Item = SnapshotFetch<Self>> + Send {
         PeriodicPolling::every(CONTAINER_POLL_PERIOD).blocking_poll_deliveries(|| {
             Ok(listed_containers(
                 Path::new(DEFAULT_LXC_PATH),
                 Path::new(CGROUP_ROOT),
             ))
         })
+    }
+
+    fn delivery_cadence(&self) -> DeliveryCadence {
+        DeliveryCadence::PeriodicPolling(PeriodicPolling::every(CONTAINER_POLL_PERIOD))
     }
 }
 

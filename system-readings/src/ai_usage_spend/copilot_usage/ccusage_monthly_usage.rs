@@ -5,14 +5,14 @@ use futures::{Stream, stream};
 
 use super::Error;
 use crate::{
-    SnapshotDelivery, SnapshotSource,
+    SnapshotFetch, SnapshotSource,
     ai_usage_spend::{
         calendar_spend_forecast::SpendBudget,
         ccusage_cli_reports::{self, Agent, Period, TRANSCRIPT_REREAD_MINIMUM_GAP},
         usage_quota::Quota,
     },
     backing_service_availability::AvailabilityStreams,
-    delivery_cadence_drivers::ChangeTriggerStreams,
+    delivery_cadence_drivers::{ChangeTriggerStreams, DeliveryCadence, live_push_deliveries},
 };
 
 #[derive(Debug, Clone, PartialEq)]
@@ -38,10 +38,10 @@ impl SnapshotSource for CopilotCcusage {
 
     const NAME: &'static str = "Copilot CLI spend";
 
-    fn delivery_stream(budget: SpendBudget) -> impl Stream<Item = SnapshotDelivery<Self>> + Send {
+    fn snapshot_stream(budget: SpendBudget) -> impl Stream<Item = SnapshotFetch<Self>> + Send {
         stream::once(ccusage_cli_reports::ccusage_availability()).while_available(
             move || {
-                SnapshotDelivery::live_push_deliveries(budget.clone(), |budget| {
+                live_push_deliveries(budget.clone(), |budget| {
                     ready(Ok(ccusage_cli_reports::transcript_changes(
                         Agent::CopilotCli,
                     )
@@ -52,8 +52,18 @@ impl SnapshotSource for CopilotCcusage {
                     )))
                 })
             },
-            || SnapshotDelivery::SourceUnavailable,
+            || {
+                Err(Error::Ccusage(ccusage_cli_reports::Error::Command(
+                    crate::system_protocol_clients::shell_command_output::Error::NotInstalled {
+                        program: ccusage_cli_reports::PROGRAM.to_owned(),
+                    },
+                )))
+            },
         )
+    }
+
+    fn delivery_cadence(&self) -> DeliveryCadence {
+        DeliveryCadence::LivePush
     }
 }
 

@@ -7,17 +7,17 @@ use std::{
 use futures::Stream;
 
 use crate::{
-    SnapshotDelivery, SnapshotSource,
+    SnapshotFetch, SnapshotSource,
     ci_runner_tasks::{
         CiRunnerTasks, CiTask, RunnerAccess, TaskDeadline, TaskRepository, TaskStopControl,
         TaskUsage, TaskWebLog, distinct_container_images, sorted_unique,
         woodpecker_agent_varz::{AgentVarz, RunningWorkflow, fetch_agent_varz},
     },
-    delivery_cadence_drivers::{CarriedRead, SamplingNeed},
+    delivery_cadence_drivers::{CarriedRead, DeliveryCadence, PeriodicPolling, SamplingNeed},
     podman_container_engine::{
         libpod_running_containers::{
-            ContainerCiIdentity, EngineContainers, EngineReadError, RunningContainer,
-            libpod_engine_sampler::EngineSampler,
+            ContainerCiIdentity, ENGINE_POLL_PERIOD, EngineContainers, EngineReadError,
+            RunningContainer, libpod_engine_sampler::EngineSampler,
         },
         running_set_changes::deliveries_on_running_set_changes,
     },
@@ -165,9 +165,9 @@ impl SnapshotSource for WoodpeckerAgentTasks {
 
     const NAME: &'static str = "Woodpecker agent tasks";
 
-    fn delivery_stream(
+    fn snapshot_stream(
         watch: WoodpeckerAgentWatch,
-    ) -> impl Stream<Item = SnapshotDelivery<Self>> + Send {
+    ) -> impl Stream<Item = SnapshotFetch<Self>> + Send {
         let engine_socket = watch.engine_socket;
         let varz_url = watch.varz_url;
         let http_client = HttpJsonClient::default();
@@ -198,6 +198,12 @@ impl SnapshotSource for WoodpeckerAgentTasks {
                     })
             },
         )
+    }
+
+    fn delivery_cadence(&self) -> DeliveryCadence {
+        self.runner
+            .sampling_need()
+            .cadence(PeriodicPolling::every(ENGINE_POLL_PERIOD))
     }
 }
 

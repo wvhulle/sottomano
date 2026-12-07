@@ -5,21 +5,16 @@ use sottomano_surfaces::{
     hover_cards::HoverTarget,
     window_list::{OutputWindowsMessage, WindowTarget, workspace_window_rows::WindowListMessage},
 };
-use sottomano_system_readings::{
-    SnapshotDelivery,
-    delivery_cadence_drivers::{DeliveryCadence, PeriodicPolling},
-    desktop_windows_apps::{
-        nix_flake_pin::FlakePin,
-        nix_package_facts::{
-            ClosureFacts, Definition, Generation, NixPackageFacts, NixpkgsEntry, NixpkgsListing,
-            Origin, PackageHomepage, PackageLicense, Upstream, UpstreamState,
-        },
-        nix_store_provenance::{
-            LaunchPackaging, PackageRuntime, PackageVersion, ProfileProvider, Provenance,
-            StorePackage,
-        },
-        process_tree_inspection::{CgroupScope, Inspection, Launch, LaunchBinary, Process},
+use sottomano_system_readings::desktop_windows_apps::{
+    nix_flake_pin::FlakePin,
+    nix_package_facts::{
+        ClosureFacts, Definition, Generation, NixPackageFacts, NixpkgsEntry, NixpkgsListing,
+        Origin, PackageHomepage, PackageLicense, Upstream, UpstreamState,
     },
+    nix_store_provenance::{
+        LaunchPackaging, PackageRuntime, PackageVersion, ProfileProvider, Provenance, StorePackage,
+    },
+    process_tree_inspection::{CgroupScope, Inspection, Launch, LaunchBinary, Process},
 };
 use uom::si::{f64::Ratio, ratio::percent};
 
@@ -31,20 +26,15 @@ use crate::fixtures::{
 pub fn on_hover(target: &HoverTarget) -> Vec<OutputWindowsMessage> {
     match target {
         HoverTarget::Window(WindowTarget::Inspect(TERMINAL_WINDOW)) => vec![
-            OutputWindowsMessage::WindowList(WindowListMessage::ProcessTreeScanned(
-                SnapshotDelivery::fixture_delivered(
-                    Ok(terminal_processes()),
-                    DeliveryCadence::PeriodicPolling(PeriodicPolling::every(Duration::from_secs(
-                        1,
-                    ))),
-                ),
-            )),
-            OutputWindowsMessage::WindowList(WindowListMessage::ProcessInspected(Box::new(
-                SnapshotDelivery::single_read(Ok(terminal_inspection())),
+            OutputWindowsMessage::WindowList(WindowListMessage::ProcessTreeScanned(Ok(
+                terminal_processes(),
             ))),
-            OutputWindowsMessage::WindowList(WindowListMessage::PackageFactsRead(Box::new(
-                SnapshotDelivery::single_read(Ok(terminal_package_facts())),
-            ))),
+            OutputWindowsMessage::WindowList(WindowListMessage::ProcessInspected(Box::new(Ok(
+                terminal_inspection(),
+            )))),
+            OutputWindowsMessage::WindowList(WindowListMessage::PackageFactsRead(Box::new(Ok(
+                terminal_package_facts(),
+            )))),
         ],
         _ => Vec::new(),
     }

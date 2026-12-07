@@ -8,9 +8,9 @@ use bytesize::ByteSize;
 use futures::Stream;
 
 use crate::{
-    SnapshotDelivery, SnapshotSource,
+    SnapshotFetch, SnapshotSource,
     container_family_snapshots::FamilyDetails,
-    delivery_cadence_drivers::PeriodicPolling,
+    delivery_cadence_drivers::{DeliveryCadence, PeriodicPolling},
     guest_machine_sizing::{GuestCoreCount, GuestMemorySize},
     system_protocol_clients::{
         procfs_process_scan::{ScannedProcess, program_stem, readable_text, scan_processes},
@@ -18,6 +18,12 @@ use crate::{
         sysfs_attribute_reads::FileReadError,
     },
 };
+
+const VIRTUAL_BOX_MACHINE_LISTINGS_POLLING: PeriodicPolling =
+    PeriodicPolling::every(MACHINE_POLL_PERIOD);
+
+const VIRTUAL_BOX_MACHINE_PROBE_POLLING: PeriodicPolling =
+    PeriodicPolling::every(PROBE_POLL_PERIOD);
 
 const MACHINE_POLL_PERIOD: Duration = Duration::from_secs(5);
 const PROBE_POLL_PERIOD: Duration = Duration::from_secs(30);
@@ -36,10 +42,12 @@ impl SnapshotSource for VirtualBoxMachineProbe {
 
     const NAME: &'static str = "VirtualBox presence";
 
-    fn delivery_stream(
-        (): Self::StreamInputs,
-    ) -> impl Stream<Item = SnapshotDelivery<Self>> + Send {
-        PeriodicPolling::every(PROBE_POLL_PERIOD).blocking_poll_deliveries(probed_machines)
+    fn snapshot_stream((): Self::StreamInputs) -> impl Stream<Item = SnapshotFetch<Self>> + Send {
+        VIRTUAL_BOX_MACHINE_PROBE_POLLING.blocking_poll_deliveries(probed_machines)
+    }
+
+    fn delivery_cadence(&self) -> DeliveryCadence {
+        DeliveryCadence::PeriodicPolling(VIRTUAL_BOX_MACHINE_PROBE_POLLING)
     }
 }
 
@@ -79,10 +87,12 @@ impl SnapshotSource for VirtualBoxMachineListings {
 
     const NAME: &'static str = "VirtualBox machine names";
 
-    fn delivery_stream(
-        (): Self::StreamInputs,
-    ) -> impl Stream<Item = SnapshotDelivery<Self>> + Send {
-        PeriodicPolling::every(MACHINE_POLL_PERIOD).blocking_poll_deliveries(named_machines)
+    fn snapshot_stream((): Self::StreamInputs) -> impl Stream<Item = SnapshotFetch<Self>> + Send {
+        VIRTUAL_BOX_MACHINE_LISTINGS_POLLING.blocking_poll_deliveries(named_machines)
+    }
+
+    fn delivery_cadence(&self) -> DeliveryCadence {
+        DeliveryCadence::PeriodicPolling(VIRTUAL_BOX_MACHINE_LISTINGS_POLLING)
     }
 }
 
@@ -185,10 +195,12 @@ impl SnapshotSource for FamilyDetails<VirtualBoxMachine> {
 
     const NAME: &'static str = "VirtualBox machines";
 
-    fn delivery_stream(
-        (): Self::StreamInputs,
-    ) -> impl Stream<Item = SnapshotDelivery<Self>> + Send {
-        PeriodicPolling::every(MACHINE_POLL_PERIOD).blocking_poll_deliveries(scanned_machines)
+    fn snapshot_stream((): Self::StreamInputs) -> impl Stream<Item = SnapshotFetch<Self>> + Send {
+        VIRTUAL_BOX_MACHINE_LISTINGS_POLLING.blocking_poll_deliveries(scanned_machines)
+    }
+
+    fn delivery_cadence(&self) -> DeliveryCadence {
+        DeliveryCadence::PeriodicPolling(PeriodicPolling::every(MACHINE_POLL_PERIOD))
     }
 }
 

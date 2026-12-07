@@ -3,7 +3,8 @@ use uom::si::f64::InformationRate;
 use zbus::Connection;
 
 use crate::{
-    SnapshotDelivery, SnapshotSource,
+    SnapshotFetch, SnapshotSource,
+    delivery_cadence_drivers::DeliveryCadence,
     network_connectivity::{
         device_or_absent,
         interface_bus_attachment::{AdapterIdentity, InterfaceAttachment},
@@ -157,7 +158,7 @@ impl SnapshotSource for Ethernet {
 
     const NAME: &'static str = "Ethernet";
 
-    fn delivery_stream(system_bus: SystemBus) -> impl Stream<Item = SnapshotDelivery<Self>> + Send {
+    fn snapshot_stream(system_bus: SystemBus) -> impl Stream<Item = SnapshotFetch<Self>> + Send {
         let system = system_bus.connection;
         device_or_absent(
             system.clone(),
@@ -171,6 +172,10 @@ impl SnapshotSource for Ethernet {
             },
         )
     }
+
+    fn delivery_cadence(&self) -> DeliveryCadence {
+        DeliveryCadence::LivePush
+    }
 }
 
 impl SnapshotSource for EthernetDetails {
@@ -179,7 +184,7 @@ impl SnapshotSource for EthernetDetails {
 
     const NAME: &'static str = "Ethernet details";
 
-    fn delivery_stream(system_bus: SystemBus) -> impl Stream<Item = SnapshotDelivery<Self>> + Send {
+    fn snapshot_stream(system_bus: SystemBus) -> impl Stream<Item = SnapshotFetch<Self>> + Send {
         let system = system_bus.connection;
         device_or_absent(
             system.clone(),
@@ -198,5 +203,9 @@ impl SnapshotSource for EthernetDetails {
                 )
             },
         )
+    }
+
+    fn delivery_cadence(&self) -> DeliveryCadence {
+        DeliveryCadence::LivePush
     }
 }

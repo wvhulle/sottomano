@@ -14,7 +14,7 @@ use sottomano_surfaces::{
     indicator_group_identity::{IndicatorGroupFamily, IndicatorGroupIdentity, NodeName},
 };
 use sottomano_system_readings::{
-    SnapshotDelivery,
+    SnapshotFetch,
     network_connectivity::{modem_manager_mobile, network_manager_proxies::RadioPower},
     system_protocol_clients::dbus_desktop_buses::SystemBus,
 };
@@ -46,7 +46,7 @@ pub struct MobileModems {
 
 #[derive(Debug, Clone)]
 pub enum MobileModemsMessage {
-    Discovered(SnapshotDelivery<modem_manager_mobile::MobileModems>),
+    Discovered(SnapshotFetch<modem_manager_mobile::MobileModems>),
     Instance(String, MobileModemMessage),
     Shared(NodeStateMessage),
 }

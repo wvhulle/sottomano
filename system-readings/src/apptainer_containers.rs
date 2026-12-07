@@ -9,15 +9,17 @@ use bytesize::ByteSize;
 use futures::Stream;
 
 use crate::{
-    SnapshotDelivery, SnapshotSource,
+    SnapshotFetch, SnapshotSource,
     container_family_snapshots::{FamilyDetails, FamilyListings},
-    delivery_cadence_drivers::PeriodicPolling,
+    delivery_cadence_drivers::{DeliveryCadence, PeriodicPolling},
     qemu_virtual_machines::procfs_qemu_processes::account_names_by_uid,
     system_protocol_clients::{
         procfs_process_scan::{ScannedProcess, scan_processes},
         sysfs_attribute_reads::FileReadError,
     },
 };
+
+const APPTAINER_PROBE_POLLING: PeriodicPolling = PeriodicPolling::every(PROBE_POLL_PERIOD);
 
 const CONTAINER_POLL_PERIOD: Duration = Duration::from_secs(5);
 const PROBE_POLL_PERIOD: Duration = Duration::from_secs(30);
@@ -36,14 +38,16 @@ impl SnapshotSource for ApptainerProbe {
 
     const NAME: &'static str = "Apptainer presence";
 
-    fn delivery_stream(
-        (): Self::StreamInputs,
-    ) -> impl Stream<Item = SnapshotDelivery<Self>> + Send {
-        PeriodicPolling::every(PROBE_POLL_PERIOD).blocking_poll_deliveries(|| {
+    fn snapshot_stream((): Self::StreamInputs) -> impl Stream<Item = SnapshotFetch<Self>> + Send {
+        APPTAINER_PROBE_POLLING.blocking_poll_deliveries(|| {
             Ok(ApptainerProbe {
                 running_count: counted_runtime_parents(),
             })
         })
+    }
+
+    fn delivery_cadence(&self) -> DeliveryCadence {
+        DeliveryCadence::PeriodicPolling(APPTAINER_PROBE_POLLING)
     }
 }
 
@@ -63,11 +67,13 @@ impl SnapshotSource for FamilyListings<ApptainerContainerListing> {
 
     const NAME: &'static str = "Apptainer container names";
 
-    fn delivery_stream(
-        (): Self::StreamInputs,
-    ) -> impl Stream<Item = SnapshotDelivery<Self>> + Send {
+    fn snapshot_stream((): Self::StreamInputs) -> impl Stream<Item = SnapshotFetch<Self>> + Send {
         PeriodicPolling::every(CONTAINER_POLL_PERIOD)
             .blocking_poll_deliveries(named_runtime_parents)
+    }
+
+    fn delivery_cadence(&self) -> DeliveryCadence {
+        DeliveryCadence::PeriodicPolling(PeriodicPolling::every(CONTAINER_POLL_PERIOD))
     }
 }
 
@@ -140,10 +146,12 @@ impl SnapshotSource for FamilyDetails<ApptainerContainer> {
 
     const NAME: &'static str = "Apptainer containers";
 
-    fn delivery_stream(
-        (): Self::StreamInputs,
-    ) -> impl Stream<Item = SnapshotDelivery<Self>> + Send {
+    fn snapshot_stream((): Self::StreamInputs) -> impl Stream<Item = SnapshotFetch<Self>> + Send {
         PeriodicPolling::every(CONTAINER_POLL_PERIOD).blocking_poll_deliveries(scanned_containers)
+    }
+
+    fn delivery_cadence(&self) -> DeliveryCadence {
+        DeliveryCadence::PeriodicPolling(PeriodicPolling::every(CONTAINER_POLL_PERIOD))
     }
 }
 

@@ -16,10 +16,8 @@ use sottomano_surfaces::{
     background_runtime::clock::Clock, indicator_group_identity::IndicatorGroupFamily,
 };
 use sottomano_system_readings::{
-    SnapshotDelivery,
     container_family_snapshots::FamilyDetails,
     container_runtime_facts::{ContainerMemoryUse, ContainerStartTime},
-    delivery_cadence_drivers::{DeliveryCadence, PeriodicPolling},
     flatpak_sandboxes::{FlatpakBranch, FlatpakRuntime, FlatpakSandbox, FlatpakSandboxListing},
 };
 
@@ -56,31 +54,26 @@ pub fn seed(clock: Clock) -> MenuSeed {
         topic: GroupMenuTopic::Virtualization,
         position: sottomano_toml_config::screen_edges::Position::Top,
         families: vec![IndicatorGroupFamily::FlatpakSandboxes],
-        messages: [FlatpakSandboxesMessage::Detail(
-            SnapshotDelivery::fixture_delivered(
-                Ok(FamilyDetails {
-                    details: vec![
-                        flatpak_sandbox(
-                            HOVERED_INSTANCE_ID,
-                            "com.spotify.Client",
-                            72_310,
-                            ByteSize::mib(712),
-                            Duration::from_hours(3),
-                            clock,
-                        ),
-                        flatpak_sandbox(
-                            "2210043981",
-                            "org.gnome.Calculator",
-                            80_455,
-                            ByteSize::mib(96),
-                            Duration::from_mins(12),
-                            clock,
-                        ),
-                    ],
-                }),
-                DeliveryCadence::PeriodicPolling(PeriodicPolling::every(Duration::from_secs(5))),
-            ),
-        )]
+        messages: [FlatpakSandboxesMessage::Detail(Ok(FamilyDetails {
+            details: vec![
+                flatpak_sandbox(
+                    HOVERED_INSTANCE_ID,
+                    "com.spotify.Client",
+                    72_310,
+                    ByteSize::mib(712),
+                    Duration::from_hours(3),
+                    clock,
+                ),
+                flatpak_sandbox(
+                    "2210043981",
+                    "org.gnome.Calculator",
+                    80_455,
+                    ByteSize::mib(96),
+                    Duration::from_mins(12),
+                    clock,
+                ),
+            ],
+        }))]
         .into_iter()
         .map(|message| {
             PanelMenusMessage::BottomEnd(BottomEndMessage::Virtualization(

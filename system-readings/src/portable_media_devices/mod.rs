@@ -1,3 +1,7 @@
+use crate::{
+    SourcePresence,
+    delivery_cadence_drivers::{DeliveryCadence, PeriodicPolling},
+};
 mod direct_usb_devices;
 mod kmtpd_daemon_devices;
 mod mtp_device_failures;
@@ -8,7 +12,7 @@ use futures_rx::RxExt;
 
 pub use self::mtp_device_failures::MtpDeviceFailure;
 use crate::{
-    SnapshotDelivery, SnapshotSource,
+    SnapshotFetch, SnapshotSource,
     backing_service_availability::Availability,
     system_protocol_clients::dbus_desktop_buses::{BusReadError, SessionBus, name_owned},
 };
@@ -17,6 +21,7 @@ const KIO_DAEMON_SERVICE: &str = "org.kde.kiod6";
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PortableMediaDevices {
+    pub unlock_recheck: PeriodicPolling,
     pub devices: Vec<PortableMediaDevice>,
 }
 
@@ -101,9 +106,7 @@ impl SnapshotSource for PortableMediaDevices {
 
     const NAME: &'static str = "Portable devices";
 
-    fn delivery_stream(
-        session_bus: SessionBus,
-    ) -> impl Stream<Item = SnapshotDelivery<Self>> + Send {
+    fn snapshot_stream(session_bus: SessionBus) -> impl Stream<Item = SnapshotFetch<Self>> + Send {
         let session = session_bus.connection;
         name_owned(session.clone(), KIO_DAEMON_SERVICE)
             .distinct_until_changed()
@@ -116,5 +119,15 @@ impl SnapshotSource for PortableMediaDevices {
                     .flatten()
                     .chain(stream::iter(direct_reads).flatten())
             })
+    }
+
+    fn delivery_cadence(&self) -> DeliveryCadence {
+        DeliveryCadence::LivePushWithRecheck(self.unlock_recheck)
+    }
+}
+
+impl From<PortableDeviceReadError> for SourcePresence {
+    fn from(_failure: PortableDeviceReadError) -> Self {
+        SourcePresence::Present
     }
 }

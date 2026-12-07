@@ -10,9 +10,9 @@ use bytesize::ByteSize;
 use futures::Stream;
 
 use crate::{
-    SnapshotDelivery, SnapshotSource,
+    SnapshotFetch, SnapshotSource,
     container_family_snapshots::{FamilyDetails, FamilyListings},
-    delivery_cadence_drivers::{ChangeWatchFailure, PeriodicPolling},
+    delivery_cadence_drivers::{ChangeWatchFailure, DeliveryCadence, PeriodicPolling},
     microvm_guests::hypervisor_command_lines::{
         HypervisorApiSocket, HypervisorLaunch, HypervisorMachineName, LaunchConfigFile,
         MicrovmHypervisor, launched_hypervisor, parsed_launch, with_firecracker_config,
@@ -28,6 +28,10 @@ use crate::{
     },
     systemd_units_journal::template_instance_units::listed_template_instances,
 };
+
+const MICROVM_UNITS_POLLING: PeriodicPolling = PeriodicPolling::every(MACHINE_POLL_PERIOD);
+
+const MICROVM_PROBE_POLLING: PeriodicPolling = PeriodicPolling::every(PRESENCE_POLL_PERIOD);
 const MACHINE_POLL_PERIOD: Duration = Duration::from_secs(5);
 const PRESENCE_POLL_PERIOD: Duration = Duration::from_secs(30);
 const MICROVM_UNIT_PREFIX: &str = "microvm@";
@@ -49,14 +53,16 @@ impl SnapshotSource for MicrovmProbe {
 
     const NAME: &'static str = "MicroVM presence";
 
-    fn delivery_stream(
-        (): Self::StreamInputs,
-    ) -> impl Stream<Item = SnapshotDelivery<Self>> + Send {
-        PeriodicPolling::every(PRESENCE_POLL_PERIOD).blocking_poll_deliveries(|| {
+    fn snapshot_stream((): Self::StreamInputs) -> impl Stream<Item = SnapshotFetch<Self>> + Send {
+        MICROVM_PROBE_POLLING.blocking_poll_deliveries(|| {
             Ok(MicrovmProbe {
                 running_count: counted_hypervisor_processes(Path::new(PROC_ROOT)),
             })
         })
+    }
+
+    fn delivery_cadence(&self) -> DeliveryCadence {
+        DeliveryCadence::PeriodicPolling(MICROVM_PROBE_POLLING)
     }
 }
 
@@ -120,10 +126,12 @@ impl SnapshotSource for FamilyListings<MicrovmGuestListing> {
 
     const NAME: &'static str = "MicroVM machine names";
 
-    fn delivery_stream(
-        (): Self::StreamInputs,
-    ) -> impl Stream<Item = SnapshotDelivery<Self>> + Send {
-        PeriodicPolling::every(MACHINE_POLL_PERIOD).blocking_poll_deliveries(listed_machines)
+    fn snapshot_stream((): Self::StreamInputs) -> impl Stream<Item = SnapshotFetch<Self>> + Send {
+        MICROVM_UNITS_POLLING.blocking_poll_deliveries(listed_machines)
+    }
+
+    fn delivery_cadence(&self) -> DeliveryCadence {
+        DeliveryCadence::PeriodicPolling(PeriodicPolling::every(MACHINE_POLL_PERIOD))
     }
 }
 
@@ -183,10 +191,12 @@ impl SnapshotSource for FamilyDetails<MicrovmGuest> {
 
     const NAME: &'static str = "MicroVMs";
 
-    fn delivery_stream(
-        (): Self::StreamInputs,
-    ) -> impl Stream<Item = SnapshotDelivery<Self>> + Send {
-        PeriodicPolling::every(MACHINE_POLL_PERIOD).blocking_poll_deliveries(scanned_machines)
+    fn snapshot_stream((): Self::StreamInputs) -> impl Stream<Item = SnapshotFetch<Self>> + Send {
+        MICROVM_UNITS_POLLING.blocking_poll_deliveries(scanned_machines)
+    }
+
+    fn delivery_cadence(&self) -> DeliveryCadence {
+        DeliveryCadence::PeriodicPolling(PeriodicPolling::every(MACHINE_POLL_PERIOD))
     }
 }
 
@@ -314,9 +324,9 @@ impl SnapshotSource for MicrovmUnits {
 
     const NAME: &'static str = "MicroVM units";
 
-    fn delivery_stream(system_bus: SystemBus) -> impl Stream<Item = SnapshotDelivery<Self>> + Send {
+    fn snapshot_stream(system_bus: SystemBus) -> impl Stream<Item = SnapshotFetch<Self>> + Send {
         let system_bus = system_bus.connection;
-        PeriodicPolling::every(MACHINE_POLL_PERIOD).poll_deliveries(move || {
+        MICROVM_UNITS_POLLING.poll_deliveries(move || {
             let system_bus = system_bus.clone();
             async move {
                 let units = listed_template_instances(&system_bus, &MICROVM_UNIT_TEMPLATES)
@@ -330,6 +340,10 @@ impl SnapshotSource for MicrovmUnits {
                 Ok(MicrovmUnits { units })
             }
         })
+    }
+
+    fn delivery_cadence(&self) -> DeliveryCadence {
+        DeliveryCadence::PeriodicPolling(MICROVM_UNITS_POLLING)
     }
 }
 

@@ -15,9 +15,7 @@ use sottomano_surfaces::{
     background_runtime::clock::Clock, indicator_group_identity::IndicatorGroupFamily,
 };
 use sottomano_system_readings::{
-    SnapshotDelivery,
     container_family_snapshots::FamilyDetails,
-    delivery_cadence_drivers::{DeliveryCadence, PeriodicPolling},
     guest_machine_sizing::{GuestCoreCount, GuestMemorySize},
     vmware_machines::{VmwareGuestOs, VmwareMachine, VmwareMachineListing},
 };
@@ -32,27 +30,20 @@ pub fn seed(clock: Clock) -> MenuSeed {
         topic: GroupMenuTopic::Virtualization,
         position: sottomano_toml_config::screen_edges::Position::Top,
         families: vec![IndicatorGroupFamily::VmwareMachines],
-        messages: [VmwareMachinesMessage::Detail(
-            SnapshotDelivery::fixture_delivered(
-                Ok(FamilyDetails {
-                    details: vec![VmwareMachine {
-                        listing: VmwareMachineListing {
-                            pid: HOVERED_MACHINE_PID,
-                            machine_name: "Ubuntu 26.04".to_owned(),
-                            configuration_file: PathBuf::from(
-                                "/home/user/vmware/Ubuntu/Ubuntu.vmx",
-                            ),
-                        },
-                        guest_os: VmwareGuestOs::Declared("ubuntu-64".to_owned()),
-                        guest_memory: GuestMemorySize::Configured(ByteSize::gib(4)),
-                        guest_cores: GuestCoreCount::Configured(2),
-                        started_at: clock.wall - Duration::from_mins(22),
-                        memory_in_use: ByteSize::mib(4_310),
-                    }],
-                }),
-                DeliveryCadence::PeriodicPolling(PeriodicPolling::every(Duration::from_secs(5))),
-            ),
-        )]
+        messages: [VmwareMachinesMessage::Detail(Ok(FamilyDetails {
+            details: vec![VmwareMachine {
+                listing: VmwareMachineListing {
+                    pid: HOVERED_MACHINE_PID,
+                    machine_name: "Ubuntu 26.04".to_owned(),
+                    configuration_file: PathBuf::from("/home/user/vmware/Ubuntu/Ubuntu.vmx"),
+                },
+                guest_os: VmwareGuestOs::Declared("ubuntu-64".to_owned()),
+                guest_memory: GuestMemorySize::Configured(ByteSize::gib(4)),
+                guest_cores: GuestCoreCount::Configured(2),
+                started_at: clock.wall - Duration::from_mins(22),
+                memory_in_use: ByteSize::mib(4_310),
+            }],
+        }))]
         .into_iter()
         .map(|message| {
             PanelMenusMessage::BottomEnd(BottomEndMessage::Virtualization(

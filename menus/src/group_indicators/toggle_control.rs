@@ -11,7 +11,7 @@ use sottomano_surfaces::{
     shell_theme::status_look::{Activity, StatusLook},
 };
 use sottomano_system_readings::{
-    SnapshotDelivery, SnapshotSource,
+    SnapshotFetch, SnapshotSource,
     network_connectivity::{
         network_manager_proxies::{LinkPhase, RadioPower},
         tailscale_exit_nodes::ExitNodeLanAccess,
@@ -136,7 +136,7 @@ impl<S: ToggleableSource> Default for ToggleControl<S> {
 
 #[derive(Debug, Clone)]
 pub enum ToggleMessage<S: ToggleableSource> {
-    Sample(SnapshotDelivery<S>),
+    Sample(SnapshotFetch<S>),
     Applied,
     Refused(S::Error),
 }

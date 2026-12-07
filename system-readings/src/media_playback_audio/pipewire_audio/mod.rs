@@ -30,8 +30,9 @@ use self::{
     window_stream_spectrum::{StreamSpectra, StreamSpectrumCaptures, window_spectra},
 };
 use crate::{
-    SnapshotDelivery, SnapshotSource,
+    SnapshotFetch, SnapshotSource,
     backing_service_availability::{Availability, AvailabilityStreams},
+    delivery_cadence_drivers::DeliveryCadence,
     system_protocol_clients::{
         inotify_file_presence::path_present, protocol_peer_reconnects::subscribed,
     },
@@ -204,25 +205,27 @@ impl SnapshotSource for AudioState {
 
     const NAME: &'static str = "Audio connection";
 
-    fn delivery_stream(_key: ()) -> impl Stream<Item = SnapshotDelivery<Self>> + Send {
+    fn snapshot_stream(_key: ()) -> impl Stream<Item = SnapshotFetch<Self>> + Send {
         socket_present().while_available(
             || {
                 subscribed(WindowSpectrumCapture::Uncaptured, connect).filter_map(|event| {
                     match event {
-                        Ok(AudioEvent::State(state)) => {
-                            Some(SnapshotDelivery::live_push(Ok(state)))
-                        }
+                        Ok(AudioEvent::State(state)) => Some(Ok(state)),
                         Ok(
                             AudioEvent::Connected(_)
                             | AudioEvent::Peaks(_)
                             | AudioEvent::WindowSpectra(_),
                         ) => None,
-                        Err(e) => Some(SnapshotDelivery::live_push(Err(e))),
+                        Err(e) => Some(Err(e)),
                     }
                 })
             },
-            || SnapshotDelivery::SourceUnavailable,
+            || Err(AudioConnectError::SocketMissing),
         )
+    }
+
+    fn delivery_cadence(&self) -> DeliveryCadence {
+        DeliveryCadence::LivePush
     }
 }
 

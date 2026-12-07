@@ -17,7 +17,7 @@ use sottomano_surfaces::{
     shell_theme::engaged_looks::status_glyph,
 };
 use sottomano_system_readings::{
-    SnapshotDelivery, SnapshotSource,
+    SnapshotFetch, SnapshotSource,
     desktop_windows_apps::desktop_entries::DesktopEntries,
     media_playback_audio::{
         lrclib_synced_lyrics::{LyricsQuery, TrackLyrics},
@@ -91,8 +91,8 @@ pub struct PlayerGroup {
 
 #[derive(Debug, Clone)]
 pub enum PlayerMessage {
-    Sampled(SnapshotDelivery<Media>),
-    Lyrics(LyricsQuery, SnapshotDelivery<TrackLyrics>),
+    Sampled(SnapshotFetch<Media>),
+    Lyrics(LyricsQuery, SnapshotFetch<TrackLyrics>),
     CommandRefused(<Media as SnapshotSource>::Error),
     ArtLoaded { url: String, handle: IconHandle },
     RaiseByMpris,

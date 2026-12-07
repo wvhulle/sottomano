@@ -23,7 +23,7 @@ use sottomano_surfaces::{
     shell_theme::{menu_row_metrics::menu_metrics, status_look::StatusLook},
 };
 use sottomano_system_readings::{
-    SnapshotDelivery, SnapshotSource,
+    SnapshotFetch, SnapshotSource,
     cpu_memory_compute::memory_usage::{Memory, MemoryProcesses},
 };
 use sottomano_toml_config::{
@@ -103,8 +103,8 @@ pub struct MemoryUsage {
 
 #[derive(Debug, Clone)]
 pub enum MemoryUsageMessage {
-    Memory(SnapshotDelivery<Memory>),
-    MemoryProcesses(SnapshotDelivery<MemoryProcesses>),
+    Memory(SnapshotFetch<Memory>),
+    MemoryProcesses(SnapshotFetch<MemoryProcesses>),
     State(NodeStateMessage),
 }
 

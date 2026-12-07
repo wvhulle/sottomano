@@ -27,8 +27,9 @@ use sottomano_surfaces::{
     shell_theme::menu_row_metrics::menu_metrics,
 };
 use sottomano_system_readings::{
-    SnapshotDelivery, SnapshotSource,
+    SnapshotFetch, SnapshotSource, SourcePresence,
     backing_service_availability::AvailabilityStreams,
+    delivery_cadence_drivers::DeliveryCadence,
     network_connectivity::internet_connectivity_gate,
     secret_file_reads::AuthenticatedFetchError,
     system_protocol_clients::{
@@ -77,6 +78,9 @@ impl From<&Wallpaper> for Lookup {
 
 #[derive(Debug, Clone)]
 pub enum Failure {
+    DaemonAbsent,
+    NoImageFile,
+    NotUnsplashPhoto,
     Query(shell_command_output::Error),
     Resolve(AuthenticatedFetchError),
 }
@@ -84,6 +88,14 @@ pub enum Failure {
 impl Display for Failure {
     fn fmt(&self, formatter: &mut Formatter<'_>) -> FmtResult {
         match self {
+            Failure::DaemonAbsent => write!(formatter, "the awww wallpaper daemon is not running"),
+            Failure::NoImageFile => write!(formatter, "the wallpaper is not an image file"),
+            Failure::NotUnsplashPhoto => {
+                write!(
+                    formatter,
+                    "the wallpaper file name has no Unsplash photo id"
+                )
+            }
             Failure::Query(error) => write!(formatter, "awww: {error}"),
             Failure::Resolve(error) => write!(formatter, "{error}"),
         }
@@ -96,12 +108,12 @@ impl SnapshotSource for Lookup {
 
     const NAME: &'static str = "Wallpaper lookup";
 
-    fn delivery_stream(
+    fn snapshot_stream(
         OnBus {
             bus: system_bus,
             inputs: unsplash_key,
         }: Self::StreamInputs,
-    ) -> impl Stream<Item = SnapshotDelivery<Self>> + Send {
+    ) -> impl Stream<Item = SnapshotFetch<Self>> + Send {
         stream::once(wallpaper_place_article::daemon_availability()).while_available(
             move || {
                 let unsplash_key = unsplash_key.clone();
@@ -114,35 +126,37 @@ impl SnapshotSource for Lookup {
                         })
                 })
             },
-            || SnapshotDelivery::SourceUnavailable,
+            || Err(Failure::DaemonAbsent),
         )
+    }
+
+    fn delivery_cadence(&self) -> DeliveryCadence {
+        DeliveryCadence::LivePush
     }
 }
 
 fn displayed_lookups(
     displayed: Result<DisplayedWallpaper, shell_command_output::Error>,
     unsplash_key: PathBuf,
-) -> impl Stream<Item = SnapshotDelivery<Lookup>> + Send {
+) -> impl Stream<Item = SnapshotFetch<Lookup>> + Send {
     let credited_photo = match displayed {
-        Err(failure) => Err(SnapshotDelivery::live_push(Err(Failure::Query(failure)))),
-        Ok(DisplayedWallpaper::NoImageFile) => Err(SnapshotDelivery::SourceUnavailable),
+        Err(failure) => Err(Err(Failure::Query(failure))),
+        Ok(DisplayedWallpaper::NoImageFile) => Err(Err(Failure::NoImageFile)),
         Ok(DisplayedWallpaper::ImageFile(path)) => wallpaper_place_article::photo_id(&path)
             .map(|id| (path, id))
-            .ok_or(SnapshotDelivery::SourceUnavailable),
+            .ok_or(Err(Failure::NotUnsplashPhoto)),
     };
     match credited_photo {
         Err(settled) => stream::iter([settled]).left_stream(),
         Ok((path, id)) => {
             let unresolved = Lookup::from(&unsplash_photo_article::unresolved(&path, &id));
             let resolved = async move {
-                SnapshotDelivery::live_push(
-                    unsplash_photo_article::resolve(path, id, &unsplash_key)
-                        .await
-                        .map(|wallpaper| Lookup::from(&wallpaper))
-                        .map_err(Failure::Resolve),
-                )
+                unsplash_photo_article::resolve(path, id, &unsplash_key)
+                    .await
+                    .map(|wallpaper| Lookup::from(&wallpaper))
+                    .map_err(Failure::Resolve)
             };
-            stream::iter([SnapshotDelivery::live_push(Ok(unresolved))])
+            stream::iter([Ok(unresolved)])
                 .chain(stream::once(resolved))
                 .right_stream()
         }
@@ -226,5 +240,16 @@ impl PanelNode for WallpaperLookup {
         _clock: Clock,
     ) -> NodeAction<NodeStateMessage> {
         self.state.update(message)
+    }
+}
+
+impl From<Failure> for SourcePresence {
+    fn from(failure: Failure) -> Self {
+        match failure {
+            Failure::DaemonAbsent | Failure::NoImageFile | Failure::NotUnsplashPhoto => {
+                SourcePresence::Absent
+            }
+            Failure::Query(_) | Failure::Resolve(_) => SourcePresence::Present,
+        }
     }
 }

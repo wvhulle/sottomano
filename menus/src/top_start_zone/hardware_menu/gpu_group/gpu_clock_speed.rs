@@ -18,7 +18,7 @@ use sottomano_surfaces::{
     shell_theme::{menu_row_metrics::menu_metrics, themed_text::panel_text},
 };
 use sottomano_system_readings::{
-    SnapshotDelivery,
+    SnapshotFetch,
     cpu_memory_compute::pci_gpu_samples::{
         GpuClockSpeed, GpuClocks, GpuFanDuty, GpuPerformanceState, GpuThrottleReason,
     },
@@ -118,7 +118,7 @@ pub struct GpuCoreClock {
 
 #[derive(Debug, Clone)]
 pub enum GpuCoreClockMessage {
-    Clocks(SnapshotDelivery<GpuClocks>),
+    Clocks(SnapshotFetch<GpuClocks>),
     State(NodeStateMessage),
 }
 

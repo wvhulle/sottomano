@@ -19,7 +19,7 @@ use sottomano_surfaces::{
     shell_theme::menu_row_metrics::menu_metrics,
 };
 use sottomano_system_readings::{
-    SnapshotDelivery, SnapshotSource, system_protocol_clients::dbus_desktop_buses::SystemBus,
+    SnapshotFetch, SnapshotSource, system_protocol_clients::dbus_desktop_buses::SystemBus,
     weather::situo_location_fix::Location,
 };
 use sottomano_toml_config::Config;
@@ -61,7 +61,7 @@ pub struct LocationGroup {
 
 #[derive(Debug, Clone)]
 pub enum LocationMessage {
-    Location(SnapshotDelivery<Location>),
+    Location(SnapshotFetch<Location>),
     LocationSource(NodeStateMessage),
     PlaceFix(NodeStateMessage),
     EstimateAccuracy(NodeStateMessage),

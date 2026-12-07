@@ -1,5 +1,3 @@
-use std::time::Duration;
-
 use bytesize::ByteSize;
 use sottomano_menus::{
     bottom_end_zone::{
@@ -15,11 +13,9 @@ use sottomano_surfaces::{
     background_runtime::clock::Clock, indicator_group_identity::IndicatorGroupFamily,
 };
 use sottomano_system_readings::{
-    SnapshotDelivery,
     container_family_snapshots::FamilyDetails,
     container_run_state::ContainerRunState,
     container_runtime_facts::ContainerMemoryUse,
-    delivery_cadence_drivers::{DeliveryCadence, PeriodicPolling},
     incus_instances::{
         DaemonInstance, DaemonInstanceListing, InstanceDaemon, InstanceImageDescription,
         InstanceKind,
@@ -67,29 +63,26 @@ pub fn seed(_clock: Clock) -> MenuSeed {
         families: vec![IndicatorGroupFamily::IncusInstances],
         messages: [IncusInstancesMessage::Details(
             InstanceDaemon::Incus,
-            SnapshotDelivery::fixture_delivered(
-                Ok(FamilyDetails {
-                    details: vec![
-                        daemon_instance(
-                            HOVERED_INSTANCE_NAME,
-                            InstanceKind::Container,
-                            ContainerRunState::Running,
-                            ContainerMemoryUse::Measured(ByteSize::mib(268)),
-                            &["10.41.7.23"],
-                            "Debian trixie amd64",
-                        ),
-                        daemon_instance(
-                            "fedora-desktop",
-                            InstanceKind::VirtualMachine,
-                            ContainerRunState::Stopped,
-                            ContainerMemoryUse::Unaccounted,
-                            &[],
-                            "Fedora 43 amd64",
-                        ),
-                    ],
-                }),
-                DeliveryCadence::PeriodicPolling(PeriodicPolling::every(Duration::from_secs(5))),
-            ),
+            Ok(FamilyDetails {
+                details: vec![
+                    daemon_instance(
+                        HOVERED_INSTANCE_NAME,
+                        InstanceKind::Container,
+                        ContainerRunState::Running,
+                        ContainerMemoryUse::Measured(ByteSize::mib(268)),
+                        &["10.41.7.23"],
+                        "Debian trixie amd64",
+                    ),
+                    daemon_instance(
+                        "fedora-desktop",
+                        InstanceKind::VirtualMachine,
+                        ContainerRunState::Stopped,
+                        ContainerMemoryUse::Unaccounted,
+                        &[],
+                        "Fedora 43 amd64",
+                    ),
+                ],
+            }),
         )]
         .into_iter()
         .map(|message| {

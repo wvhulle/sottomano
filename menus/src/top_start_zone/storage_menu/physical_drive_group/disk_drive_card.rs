@@ -23,7 +23,7 @@ use sottomano_surfaces::{
     },
 };
 use sottomano_system_readings::{
-    SnapshotDelivery, SnapshotSource,
+    SnapshotFetch, SnapshotSource,
     disk_storage::{
         block_filesystem_mounts::KernelDevice,
         disk_io_activity::{DiskActivity, DiskTransferDirection},
@@ -83,8 +83,8 @@ pub struct DiskDriveCard {
 
 #[derive(Debug, Clone)]
 pub enum DiskDriveMessage {
-    Space(Box<SnapshotDelivery<DiskSpaceOccupancy>>),
-    Activity(SnapshotDelivery<DiskActivity>),
+    Space(Box<SnapshotFetch<DiskSpaceOccupancy>>),
+    Activity(SnapshotFetch<DiskActivity>),
     DiskSpace(NodeStateMessage),
     BcachefsMember(String, NodeStateMessage),
     DriveHealth(DriveHealthMessage),

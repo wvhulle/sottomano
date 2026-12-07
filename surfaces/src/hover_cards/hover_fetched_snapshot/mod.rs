@@ -5,7 +5,7 @@ use iced::{
     futures::{StreamExt, stream},
     task::Handle,
 };
-use sottomano_system_readings::{SnapshotDelivery, SnapshotSource};
+use sottomano_system_readings::{SnapshotFetch, SnapshotSource, SourcePresence};
 use sottomano_toml_config::Config;
 use tokio::time::sleep;
 
@@ -33,11 +33,12 @@ enum RefetchSchedule {
 pub enum HoverFetchProgress<S: SnapshotSource> {
     ServingRemembered,
     AwaitingFirstDelivery,
-    SourceUnavailable,
+    Absent(S::Error),
     Delivered {
-        snapshot_fetch: Result<S, S::Error>,
+        snapshot: S,
         delivery_timing: DeliveryStamp,
     },
+    Failed(S::Error),
 }
 
 #[derive(Debug)]
@@ -79,26 +80,19 @@ impl<S: SnapshotSource> RememberedSnapshot<S> {
 }
 
 impl<S: SnapshotSource> HoverFetchProgress<S> {
-    fn delivered(self, delivery: SnapshotDelivery<S>, clock: Clock) -> Self {
-        match delivery {
-            SnapshotDelivery::SourceUnavailable => HoverFetchProgress::SourceUnavailable,
-            SnapshotDelivery::SnapshotDelivered {
-                snapshot_fetch,
-                delivery_cadence,
-            } => HoverFetchProgress::Delivered {
-                snapshot_fetch,
-                delivery_timing: DeliveryStamp::delivered(delivery_cadence, clock),
+    fn delivered(snapshot_fetch: SnapshotFetch<S>, clock: Clock) -> Self {
+        match snapshot_fetch {
+            Ok(snapshot) => HoverFetchProgress::Delivered {
+                delivery_timing: DeliveryStamp::delivered(snapshot.delivery_cadence(), clock),
+                snapshot,
             },
-            SnapshotDelivery::SnapshotUnchanged => match self {
-                HoverFetchProgress::Delivered {
-                    snapshot_fetch,
-                    delivery_timing,
-                } => HoverFetchProgress::Delivered {
-                    snapshot_fetch,
-                    delivery_timing: delivery_timing.redelivered(clock),
-                },
-                waiting_or_unavailable => waiting_or_unavailable,
-            },
+            Err(failure) => {
+                let presence: SourcePresence = failure.clone().into();
+                match presence {
+                    SourcePresence::Absent => HoverFetchProgress::Absent(failure),
+                    SourcePresence::Present => HoverFetchProgress::Failed(failure),
+                }
+            }
         }
     }
 }
@@ -110,7 +104,7 @@ where
     pub fn start_hover_fetch<Message: Send + 'static>(
         &mut self,
         inputs: S::StreamInputs,
-        delivered: fn(SnapshotDelivery<S>) -> Message,
+        delivered: fn(SnapshotFetch<S>) -> Message,
         config: &Config,
         clock: Clock,
     ) -> Task<Message> {
@@ -127,7 +121,7 @@ where
         let stream_inputs = inputs.clone();
         let delayed = stream::once(async move {
             sleep(fetch_delay).await;
-            S::delivery_stream(stream_inputs)
+            S::snapshot_stream(stream_inputs)
         })
         .flatten();
         let (task, fetching) = Task::run(delayed, delivered).abortable();
@@ -146,19 +140,19 @@ where
         self.hover_fetch = SnapshotFetchStage::Idle;
     }
 
-    pub fn receive(&mut self, delivery: SnapshotDelivery<S>, clock: Clock) {
+    pub fn receive(&mut self, snapshot_fetch: SnapshotFetch<S>, clock: Clock) {
         let SnapshotFetchStage::Fetching {
             inputs,
             fetch_handle,
-            progress,
+            ..
         } = replace(&mut self.hover_fetch, SnapshotFetchStage::Idle)
         else {
             return;
         };
-        let progress = progress.delivered(delivery, clock);
+        let progress = HoverFetchProgress::delivered(snapshot_fetch, clock);
         match &progress {
             HoverFetchProgress::Delivered {
-                snapshot_fetch: Ok(delivered_snapshot),
+                snapshot: delivered_snapshot,
                 delivery_timing,
             } => {
                 self.remembered_by_inputs.insert(
@@ -169,15 +163,12 @@ where
                     },
                 );
             }
-            HoverFetchProgress::SourceUnavailable => {
+            HoverFetchProgress::Absent(_) => {
                 self.remembered_by_inputs.remove(&inputs);
             }
             HoverFetchProgress::ServingRemembered
             | HoverFetchProgress::AwaitingFirstDelivery
-            | HoverFetchProgress::Delivered {
-                snapshot_fetch: Err(_),
-                ..
-            } => {}
+            | HoverFetchProgress::Failed(_) => {}
         }
         self.hover_fetch = SnapshotFetchStage::Fetching {
             inputs,
@@ -195,7 +186,7 @@ where
         };
         match progress {
             HoverFetchProgress::Delivered {
-                snapshot_fetch: Ok(delivered_snapshot),
+                snapshot: delivered_snapshot,
                 ..
             } => Some(delivered_snapshot),
             HoverFetchProgress::ServingRemembered | HoverFetchProgress::AwaitingFirstDelivery => {
@@ -203,11 +194,7 @@ where
                     .get(inputs)
                     .map(|remembered| &remembered.remembered_snapshot)
             }
-            HoverFetchProgress::SourceUnavailable
-            | HoverFetchProgress::Delivered {
-                snapshot_fetch: Err(_),
-                ..
-            } => None,
+            HoverFetchProgress::Absent(_) | HoverFetchProgress::Failed(_) => None,
         }
     }
 
@@ -230,7 +217,7 @@ where
             None => vec![Section::source_state::<S>(delivery, detail)],
         };
         match progress {
-            HoverFetchProgress::SourceUnavailable => Vec::new(),
+            HoverFetchProgress::Absent(_) => Vec::new(),
             HoverFetchProgress::ServingRemembered => match remembered {
                 Some(remembered) => stamped(
                     SourceDelivery::Delivered(remembered.delivery_timing),
@@ -242,16 +229,15 @@ where
                 remembered_or_state(SourceDelivery::Loading, String::new())
             }
             HoverFetchProgress::Delivered {
-                snapshot_fetch: Ok(delivered_snapshot),
+                snapshot: delivered_snapshot,
                 delivery_timing,
             } => stamped(
                 SourceDelivery::Delivered(*delivery_timing),
                 describe(delivered_snapshot),
             ),
-            HoverFetchProgress::Delivered {
-                snapshot_fetch: Err(failure),
-                ..
-            } => remembered_or_state(SourceDelivery::Failed, failure.to_string()),
+            HoverFetchProgress::Failed(failure) => {
+                remembered_or_state(SourceDelivery::Failed, failure.to_string())
+            }
         }
     }
 }

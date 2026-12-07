@@ -10,7 +10,7 @@ use sottomano_surfaces::{
     indicator_group_identity::{IndicatorGroupIdentity, NodeName},
 };
 use sottomano_system_readings::{
-    SnapshotDelivery,
+    SnapshotFetch,
     ai_usage_spend::llama_server_slots::LlamaServerUnit,
     system_protocol_clients::dbus_desktop_buses::{OnBus, ScopeBus},
     systemd_units_journal::{SystemdUnitScope, service_commands::ServiceCommands},
@@ -38,7 +38,7 @@ pub struct ScopedLlamaServers {
 
 #[derive(Debug, Clone)]
 pub enum ScopedServersMessage {
-    Services(SnapshotDelivery<ServiceCommands>),
+    Services(SnapshotFetch<ServiceCommands>),
     Instance(String, LlamaInstanceMessage),
     State(NodeStateMessage),
 }

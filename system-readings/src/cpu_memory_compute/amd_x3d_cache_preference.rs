@@ -1,11 +1,12 @@
 use std::{fmt, path::PathBuf, str::FromStr};
 
-use futures::{Stream, StreamExt, stream};
+use futures::{Stream, StreamExt, TryStreamExt, stream};
 
 use crate::{
-    SnapshotDelivery, SnapshotSource,
+    SnapshotFetch, SnapshotSource,
     backing_service_availability::{Availability, AvailabilityStreams},
     blocking_background_work::blocking_poll,
+    delivery_cadence_drivers::DeliveryCadence,
     system_protocol_clients::sysfs_attribute_reads::{FileReadError, list_dir, read_trimmed},
 };
 
@@ -83,7 +84,7 @@ impl SnapshotSource for X3dCachePreference {
 
     const NAME: &'static str = "X3D scheduling preference";
 
-    fn delivery_stream((): ()) -> impl Stream<Item = SnapshotDelivery<Self>> + Send {
+    fn snapshot_stream((): ()) -> impl Stream<Item = SnapshotFetch<Self>> + Send {
         let exposed = async {
             match Self::mode_file() {
                 Some(_) => Availability::Available,
@@ -91,8 +92,12 @@ impl SnapshotSource for X3dCachePreference {
             }
         };
         stream::once(exposed).while_available(
-            || stream::once(blocking_poll(Self::read)).map(SnapshotDelivery::single_read),
-            || SnapshotDelivery::SourceUnavailable,
+            || stream::once(blocking_poll(Self::read)),
+            || Err(FileReadError::Missing("X3D cache mode file")),
         )
+    }
+
+    fn delivery_cadence(&self) -> DeliveryCadence {
+        DeliveryCadence::SingleRead
     }
 }

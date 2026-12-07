@@ -16,7 +16,7 @@ use sottomano_surfaces::{
     shell_theme::{menu_row_metrics::menu_metrics, status_look::StatusLook},
 };
 use sottomano_system_readings::{
-    SnapshotDelivery, SnapshotSource, network_connectivity::icmp_internet_latency::InternetLatency,
+    SnapshotFetch, SnapshotSource, network_connectivity::icmp_internet_latency::InternetLatency,
 };
 use sottomano_toml_config::Config;
 use uom::si::{f64::Ratio, ratio::ratio};
@@ -52,7 +52,7 @@ pub struct InternetRoundTrip {
 
 #[derive(Debug, Clone)]
 pub enum InternetRoundTripMessage {
-    Latency(SnapshotDelivery<InternetLatency>),
+    Latency(SnapshotFetch<InternetLatency>),
     State(NodeStateMessage),
 }
 

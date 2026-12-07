@@ -19,7 +19,7 @@ use sottomano_surfaces::{
     shell_theme::menu_row_metrics::menu_metrics,
 };
 use sottomano_system_readings::{
-    SnapshotDelivery,
+    SnapshotFetch,
     network_connectivity::tailscale_inbound_access::{
         InboundAccessRule, InboundDestination, InboundPorts, TailscaleInboundAccess,
     },
@@ -205,7 +205,7 @@ pub struct InboundAccess {
 
 #[derive(Debug, Clone)]
 pub enum InboundAccessMessage {
-    Fetched(SnapshotDelivery<TailscaleInboundAccess>),
+    Fetched(SnapshotFetch<TailscaleInboundAccess>),
     State(NodeStateMessage),
 }
 

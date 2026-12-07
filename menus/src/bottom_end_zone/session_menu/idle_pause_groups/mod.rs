@@ -22,7 +22,7 @@ use iced::{
 };
 use sottomano_surfaces::background_runtime::{clock::Clock, sqlite_singleton_flag};
 use sottomano_system_readings::{
-    SnapshotDelivery,
+    SnapshotFetch,
     login_session_presence::{
         focus_time_ledger::ScreenEdge,
         idle_session_actions::IdleAction,
@@ -193,7 +193,7 @@ impl IdleReadings {
 
     pub fn receive_sleep_obstacles(
         &mut self,
-        delivery: SnapshotDelivery<SleepObstacles>,
+        delivery: SnapshotFetch<SleepObstacles>,
         clock: Clock,
     ) -> Task<IdlePauseMessage> {
         self.sleep_obstacles.receive(delivery, clock);
@@ -209,7 +209,7 @@ impl IdleReadings {
 
     pub fn receive_idle_inhibitors(
         &mut self,
-        delivery: SnapshotDelivery<ScreenSaverInhibitors>,
+        delivery: SnapshotFetch<ScreenSaverInhibitors>,
         clock: Clock,
     ) {
         self.idle_inhibitors.receive(delivery, clock);

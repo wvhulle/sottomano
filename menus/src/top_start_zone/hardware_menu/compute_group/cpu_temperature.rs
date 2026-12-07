@@ -28,7 +28,7 @@ use sottomano_surfaces::{
     },
 };
 use sottomano_system_readings::{
-    SnapshotDelivery, SnapshotSource,
+    SnapshotFetch, SnapshotSource,
     cpu_memory_compute::{
         cpu_temperature::{
             CoreTemperature, CpuCoreTemperatures, CriticalOnset, Temperature, ThrottleLimit,
@@ -186,7 +186,7 @@ pub struct CpuTemperature {
 
 #[derive(Debug, Clone)]
 pub enum CpuTemperatureMessage {
-    CoreTemperatures(SnapshotDelivery<CpuCoreTemperatures>),
+    CoreTemperatures(SnapshotFetch<CpuCoreTemperatures>),
     State(NodeStateMessage),
 }
 

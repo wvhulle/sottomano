@@ -11,7 +11,7 @@ use sottomano_surfaces::{
     shell_theme::status_look::{Activity, StatusLook},
 };
 use sottomano_system_readings::{
-    SnapshotDelivery,
+    SnapshotFetch,
     container_run_state::RunChange,
     system_protocol_clients::dbus_desktop_buses::{OnBus, ScopeBus},
     systemd_units_journal::{
@@ -108,7 +108,7 @@ pub enum RecordedActivity {
 
 #[derive(Debug, Clone)]
 pub enum UnitSwitchMessage {
-    ActiveState(SnapshotDelivery<UnitActiveState>),
+    ActiveState(SnapshotFetch<UnitActiveState>),
     Requested {
         change: RunChange,
         before: RecordedActivity,

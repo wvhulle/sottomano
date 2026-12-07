@@ -8,15 +8,17 @@ use bytesize::ByteSize;
 use futures::Stream;
 
 use crate::{
-    SnapshotDelivery, SnapshotSource,
+    SnapshotFetch, SnapshotSource,
     container_family_snapshots::{FamilyDetails, FamilyListings},
-    delivery_cadence_drivers::PeriodicPolling,
+    delivery_cadence_drivers::{DeliveryCadence, PeriodicPolling},
     guest_machine_sizing::{GuestCoreCount, GuestMemorySize},
     system_protocol_clients::{
         procfs_process_scan::{program_stem, readable_text, scan_processes},
         sysfs_attribute_reads::FileReadError,
     },
 };
+
+const VMWARE_MACHINE_PROBE_POLLING: PeriodicPolling = PeriodicPolling::every(PROBE_POLL_PERIOD);
 
 const MACHINE_POLL_PERIOD: Duration = Duration::from_secs(5);
 const PROBE_POLL_PERIOD: Duration = Duration::from_secs(30);
@@ -34,10 +36,12 @@ impl SnapshotSource for VmwareMachineProbe {
 
     const NAME: &'static str = "VMware presence";
 
-    fn delivery_stream(
-        (): Self::StreamInputs,
-    ) -> impl Stream<Item = SnapshotDelivery<Self>> + Send {
-        PeriodicPolling::every(PROBE_POLL_PERIOD).blocking_poll_deliveries(probed_machines)
+    fn snapshot_stream((): Self::StreamInputs) -> impl Stream<Item = SnapshotFetch<Self>> + Send {
+        VMWARE_MACHINE_PROBE_POLLING.blocking_poll_deliveries(probed_machines)
+    }
+
+    fn delivery_cadence(&self) -> DeliveryCadence {
+        DeliveryCadence::PeriodicPolling(VMWARE_MACHINE_PROBE_POLLING)
     }
 }
 
@@ -63,10 +67,12 @@ impl SnapshotSource for FamilyListings<VmwareMachineListing> {
 
     const NAME: &'static str = "VMware machine names";
 
-    fn delivery_stream(
-        (): Self::StreamInputs,
-    ) -> impl Stream<Item = SnapshotDelivery<Self>> + Send {
+    fn snapshot_stream((): Self::StreamInputs) -> impl Stream<Item = SnapshotFetch<Self>> + Send {
         PeriodicPolling::every(MACHINE_POLL_PERIOD).blocking_poll_deliveries(named_machines)
+    }
+
+    fn delivery_cadence(&self) -> DeliveryCadence {
+        DeliveryCadence::PeriodicPolling(PeriodicPolling::every(MACHINE_POLL_PERIOD))
     }
 }
 
@@ -112,10 +118,12 @@ impl SnapshotSource for FamilyDetails<VmwareMachine> {
 
     const NAME: &'static str = "VMware machines";
 
-    fn delivery_stream(
-        (): Self::StreamInputs,
-    ) -> impl Stream<Item = SnapshotDelivery<Self>> + Send {
+    fn snapshot_stream((): Self::StreamInputs) -> impl Stream<Item = SnapshotFetch<Self>> + Send {
         PeriodicPolling::every(MACHINE_POLL_PERIOD).blocking_poll_deliveries(scanned_machines)
+    }
+
+    fn delivery_cadence(&self) -> DeliveryCadence {
+        DeliveryCadence::PeriodicPolling(PeriodicPolling::every(MACHINE_POLL_PERIOD))
     }
 }
 

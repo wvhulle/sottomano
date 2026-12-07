@@ -14,7 +14,7 @@ use zbus::{
 };
 
 use crate::{
-    SnapshotDelivery, SnapshotSource, backing_service_availability::Availability,
+    SourcePresence, backing_service_availability::Availability,
     delivery_cadence_drivers::ChangeWatchFailure, non_empty_text::non_empty,
     system_protocol_clients::protocol_peer_reconnects::subscribed,
 };
@@ -77,13 +77,6 @@ impl From<fdo::Error> for BusReadError {
             | fdo::Error::NoReply(_) => BusReadError::Absent,
             other => BusReadError::from(zbus::Error::from(other)),
         }
-    }
-}
-
-impl<Source: SnapshotSource<Error = BusReadError>> SnapshotDelivery<Source> {
-    #[must_use]
-    pub fn unavailable_when_absent(self) -> Self {
-        self.unavailable_when(|read_error| matches!(read_error, BusReadError::Absent))
     }
 }
 
@@ -411,4 +404,19 @@ pub fn served_while_connected<ServedStream: Stream + Send>(
         let _ = &serving_connection;
         served_item
     })
+}
+
+impl From<BusReadError> for SourcePresence {
+    fn from(failure: BusReadError) -> Self {
+        match failure {
+            BusReadError::Absent => SourcePresence::Absent,
+            _ => SourcePresence::Present,
+        }
+    }
+}
+
+impl From<zbus::Error> for SourcePresence {
+    fn from(_failure: zbus::Error) -> Self {
+        SourcePresence::Present
+    }
 }

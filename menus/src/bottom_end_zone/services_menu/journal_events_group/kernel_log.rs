@@ -24,7 +24,7 @@ use sottomano_surfaces::{
     },
 };
 use sottomano_system_readings::{
-    SnapshotDelivery,
+    SnapshotFetch,
     systemd_units_journal::{
         SystemdUnitScope,
         journal_kernel_errors::{KernelOccurrence, RepeatedKernelMessage, live_kernel_occurrences},
@@ -135,7 +135,7 @@ pub struct KernelLog {
 
 #[derive(Debug, Clone)]
 pub enum KernelLogMessage {
-    Entries(SnapshotDelivery<Vec<RepeatedKernelMessage>>),
+    Entries(SnapshotFetch<Vec<RepeatedKernelMessage>>),
     OpenLog(TerminalCommand),
     State(NodeStateMessage),
 }

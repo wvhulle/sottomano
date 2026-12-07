@@ -8,7 +8,7 @@ use sottomano_surfaces::{
     shell_theme::{engaged_looks::status_glyph, status_look::StatusLook},
 };
 use sottomano_system_readings::{
-    SnapshotDelivery,
+    SnapshotFetch,
     login_session_presence::{
         focus_time_ledger::ScreenEdge, idle_session_actions::IdleAction,
         kernel_sleep_obstacles::SleepObstacles,
@@ -68,9 +68,9 @@ pub enum IdlePauseMessage {
     ExternalPowerStandbyLoaded(ExternalPowerStandby),
     ScreenPowerChangedByIdleAction(ScreenEdge),
     ScreenOffOverridden(ScreenOffOverride),
-    SleepObstacles(Box<SnapshotDelivery<SleepObstacles>>),
-    IdleInhibitors(Box<SnapshotDelivery<ScreenSaverInhibitors>>),
-    HibernateDelay(Box<SnapshotDelivery<HibernateDelay>>),
+    SleepObstacles(Box<SnapshotFetch<SleepObstacles>>),
+    IdleInhibitors(Box<SnapshotFetch<ScreenSaverInhibitors>>),
+    HibernateDelay(Box<SnapshotFetch<HibernateDelay>>),
     HibernateDelayApplied(Result<(), UnitChangeFailure>),
     TimeoutPersisted(IdleAction, ControlMessage),
     Timeline(NodeStateMessage),

@@ -14,7 +14,7 @@ use sottomano_surfaces::{
     notification_toasts::membership_changes::MemberBaseline,
 };
 use sottomano_system_readings::{
-    SnapshotDelivery,
+    SnapshotFetch,
     network_connectivity::bluez_bluetooth::{Bluetooth, BluetoothAdapter},
     system_protocol_clients::dbus_desktop_buses::SystemBus,
     systemd_units_journal::journal_device_kernel_errors::{
@@ -68,7 +68,7 @@ pub struct BluetoothAdapters {
 
 #[derive(Debug, Clone)]
 pub enum BluetoothAdaptersMessage {
-    Discovered(Box<SnapshotDelivery<Bluetooth>>),
+    Discovered(Box<SnapshotFetch<Bluetooth>>),
     KernelErrors(Vec<DeviceKernelError>),
     Instance(String, BluetoothAdapterMessage),
     Shared(NodeStateMessage),

@@ -18,7 +18,7 @@ use sottomano_surfaces::{
     shell_theme::menu_row_metrics::menu_metrics,
 };
 use sottomano_system_readings::{
-    SnapshotDelivery,
+    SnapshotFetch,
     steam_client_files::{
         protondb_compatibility_summary::{
             ProtonDbCompatibility, ProtonDbSummary, ProtonDbTier, ReportConfidence,
@@ -107,7 +107,7 @@ pub struct ProtonDbRow {
 
 #[derive(Debug, Clone)]
 pub enum ProtonDbMessage {
-    Compatibility(SnapshotDelivery<ProtonDbCompatibility>),
+    Compatibility(SnapshotFetch<ProtonDbCompatibility>),
     State(NodeStateMessage),
 }
 

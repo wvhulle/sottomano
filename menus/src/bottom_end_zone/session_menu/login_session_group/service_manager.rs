@@ -19,7 +19,7 @@ use sottomano_surfaces::{
     shell_theme::menu_row_metrics::menu_metrics,
 };
 use sottomano_system_readings::{
-    SnapshotDelivery,
+    SnapshotFetch,
     system_protocol_clients::dbus_desktop_buses::SessionBus,
     systemd_units_journal::{SystemdTimestamp, user_service_manager::UserServiceManager},
 };
@@ -87,7 +87,7 @@ pub struct ServiceManagerRow {
 
 #[derive(Debug, Clone)]
 pub enum ServiceManagerMessage {
-    ServiceManager(SnapshotDelivery<UserServiceManager>),
+    ServiceManager(SnapshotFetch<UserServiceManager>),
     State(NodeStateMessage),
 }
 

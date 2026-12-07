@@ -14,15 +14,12 @@ use sottomano_menus::{
 use sottomano_surfaces::{
     background_runtime::clock::Clock, indicator_group_identity::IndicatorGroupFamily,
 };
-use sottomano_system_readings::{
-    SnapshotDelivery,
-    login_session_presence::{
-        idle_session_actions::IdleAction,
-        kernel_sleep_obstacles::{
-            ExternalPower, IdleActionSetting, KernelHibernation, LogindCapability, ResumeDevice,
-            SecretMemoryHolder, ShutdownSchedule, SleepObstacles, SleepState, SleepStateSupport,
-            WindowOwnership,
-        },
+use sottomano_system_readings::login_session_presence::{
+    idle_session_actions::IdleAction,
+    kernel_sleep_obstacles::{
+        ExternalPower, IdleActionSetting, KernelHibernation, LogindCapability, ResumeDevice,
+        SecretMemoryHolder, ShutdownSchedule, SleepObstacles, SleepState, SleepStateSupport,
+        WindowOwnership,
     },
 };
 use sottomano_toml_config::{Config, screen_edges::Position};
@@ -41,9 +38,7 @@ pub fn seed(_clock: Clock) -> MenuSeed {
                 (IdleAction::ScreenOff, Duration::from_mins(5)),
                 (IdleAction::Sleep, Duration::from_mins(40)),
             ])),
-            IdlePauseMessage::SleepObstacles(Box::new(SnapshotDelivery::live_push(Ok(
-                hibernation_held_by_secret_memory(),
-            )))),
+            IdlePauseMessage::SleepObstacles(Box::new(Ok(hibernation_held_by_secret_memory()))),
         ]
         .into_iter()
         .map(|message| {

@@ -61,62 +61,28 @@ pub enum StateChange {
 }
 
 pub trait SnapshotSource: Clone + Debug + Sized + Send + 'static {
-    type Error: Clone + Debug + Display + Send + 'static;
+    type Error: Clone + Debug + Display + Send + Into<SourcePresence> + 'static;
     type StreamInputs: Clone + Hash + Send + Sync + 'static;
 
     const NAME: &'static str;
 
-    fn delivery_stream(
-        key: Self::StreamInputs,
-    ) -> impl Stream<Item = SnapshotDelivery<Self>> + Send;
+    fn snapshot_stream(
+        inputs: Self::StreamInputs,
+    ) -> impl Stream<Item = SnapshotFetch<Self>> + Send;
+
+    fn delivery_cadence(&self) -> DeliveryCadence;
 }
 
-#[derive(Debug, Clone)]
-pub enum SnapshotDelivery<S: SnapshotSource> {
-    SourceUnavailable,
-    SnapshotDelivered {
-        snapshot_fetch: Result<S, S::Error>,
-        delivery_cadence: DeliveryCadence,
-    },
-    SnapshotUnchanged,
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SourcePresence {
+    Present,
+    Absent,
 }
 
-impl<S: SnapshotSource> SnapshotDelivery<S> {
-    #[must_use]
-    pub fn unavailable_when(self, source_absent: impl FnOnce(&S::Error) -> bool) -> Self {
-        match self {
-            SnapshotDelivery::SnapshotDelivered {
-                snapshot_fetch: Err(fetch_error),
-                ..
-            } if source_absent(&fetch_error) => SnapshotDelivery::SourceUnavailable,
-            other => other,
-        }
-    }
-}
+pub type SnapshotFetch<Source> = Result<Source, <Source as SnapshotSource>::Error>;
 
-impl<S: SnapshotSource + PartialEq> PartialEq for SnapshotDelivery<S> {
-    fn eq(&self, other: &Self) -> bool {
-        match self {
-            SnapshotDelivery::SourceUnavailable => {
-                matches!(other, SnapshotDelivery::SourceUnavailable)
-            }
-            SnapshotDelivery::SnapshotDelivered {
-                snapshot_fetch: Ok(snapshot),
-                delivery_cadence,
-            } => matches!(
-                other,
-                SnapshotDelivery::SnapshotDelivered {
-                    snapshot_fetch: Ok(known_snapshot),
-                    delivery_cadence: known_cadence,
-                } if known_snapshot == snapshot && known_cadence == delivery_cadence
-            ),
-            SnapshotDelivery::SnapshotDelivered {
-                snapshot_fetch: Err(_),
-                ..
-            } => false,
-            SnapshotDelivery::SnapshotUnchanged => {
-                matches!(other, SnapshotDelivery::SnapshotUnchanged)
-            }
-        }
+impl From<std::convert::Infallible> for SourcePresence {
+    fn from(never: std::convert::Infallible) -> Self {
+        match never {}
     }
 }

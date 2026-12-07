@@ -13,7 +13,7 @@ use sottomano_surfaces::{
     },
 };
 use sottomano_system_readings::{
-    SnapshotDelivery, SnapshotSource,
+    SnapshotFetch, SnapshotSource,
     network_connectivity::{
         network_manager_proxies::Connectivity, nm_uplink_connectivity::UplinkConnectivity,
     },
@@ -50,7 +50,7 @@ pub struct UplinkState {
 
 #[derive(Debug, Clone)]
 pub enum UplinkStateMessage {
-    Connectivity(SnapshotDelivery<UplinkConnectivity>),
+    Connectivity(SnapshotFetch<UplinkConnectivity>),
     State(NodeStateMessage),
 }
 

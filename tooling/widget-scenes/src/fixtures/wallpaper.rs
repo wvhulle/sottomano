@@ -12,12 +12,9 @@ use sottomano_menus::{
 use sottomano_surfaces::{
     background_runtime::clock::Clock, indicator_group_identity::IndicatorGroupFamily,
 };
-use sottomano_system_readings::{
-    SnapshotDelivery,
-    wallpaper_place_article::unsplash_photo_article::{
-        ArticleSummary, PhotoCaption, PhotoCredit, PhotoPlaceName, PhotoPosition, PlaceArticle,
-        Position, Wallpaper, WikipediaArticle,
-    },
+use sottomano_system_readings::wallpaper_place_article::unsplash_photo_article::{
+    ArticleSummary, PhotoCaption, PhotoCredit, PhotoPlaceName, PhotoPosition, PlaceArticle,
+    Position, Wallpaper, WikipediaArticle,
 };
 use sottomano_toml_config::{Config, screen_edges};
 use uom::si::{angle::degree, f64::Angle};
@@ -31,9 +28,9 @@ pub fn seed(_clock: Clock) -> MenuSeed {
         position: screen_edges::Position::Top,
         families: vec![IndicatorGroupFamily::Wallpaper],
         messages: vec![PanelMenusMessage::TopEnd(TopEndMessage::Display(
-            DisplayMenuMessage::Wallpaper(WallpaperMessage::Lookup(Box::new(
-                SnapshotDelivery::live_push(Ok(Lookup::from(&milos()))),
-            ))),
+            DisplayMenuMessage::Wallpaper(WallpaperMessage::Lookup(Box::new(Ok(Lookup::from(
+                &milos(),
+            ))))),
         ))],
     }
 }

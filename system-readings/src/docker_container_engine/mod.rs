@@ -12,17 +12,17 @@ use futures::{Stream, StreamExt};
 use serde::Deserialize;
 
 use crate::{
-    SnapshotDelivery, SnapshotSource,
+    SnapshotFetch, SnapshotSource,
     backing_service_availability::{Availability, AvailabilityStreams},
     container_run_state::ContainerRunState,
     delivery_cadence_drivers::{
-        CarriedRead, ChangeTriggerStreams, PeriodicPolling, RereadSchedule, SamplingNeed,
-        SnapshotDeliveryStreams, triggered_deliveries_with_recheck,
+        CarriedRead, ChangeTriggerStreams, DeliveryCadence, PeriodicPolling, RereadSchedule,
+        SamplingNeed, live_push_deliveries, triggered_deliveries_with_recheck,
     },
     podman_container_engine::{
         libpod_running_containers::{
             ContainerPhase, EngineListing, EngineReadError, StoppedContainer,
-            classified_engine_failure, created_by_ci_runner, unavailable_when_socket_missing,
+            classified_engine_failure, created_by_ci_runner,
         },
         systemd_service_engine_discovery::EngineOwner,
     },
@@ -144,14 +144,18 @@ impl SnapshotSource for DockerEngineProbe {
 
     const NAME: &'static str = "Docker engine presence";
 
-    fn delivery_stream(socket_path: PathBuf) -> impl Stream<Item = SnapshotDelivery<Self>> + Send {
-        SnapshotDelivery::live_push_deliveries(socket_path, |socket_path| {
+    fn snapshot_stream(socket_path: PathBuf) -> impl Stream<Item = SnapshotFetch<Self>> + Send {
+        live_push_deliveries(socket_path, |socket_path| {
             ready(Ok(path_present(socket_path).map(|presence| {
                 Ok(DockerEngineProbe {
                     engine_availability: presence,
                 })
             })))
         })
+    }
+
+    fn delivery_cadence(&self) -> DeliveryCadence {
+        DeliveryCadence::LivePush
     }
 }
 
@@ -183,12 +187,12 @@ impl SnapshotSource for DockerEngineListing {
 
     const NAME: &'static str = "Docker container names";
 
-    fn delivery_stream(socket_path: PathBuf) -> impl Stream<Item = SnapshotDelivery<Self>> + Send {
+    fn snapshot_stream(socket_path: PathBuf) -> impl Stream<Item = SnapshotFetch<Self>> + Send {
         let listed_socket = socket_path.clone();
         path_present(socket_path).while_available(
             move || {
                 let listed_socket = listed_socket.clone();
-                SnapshotDelivery::live_push_deliveries(listed_socket.clone(), |listed_socket| {
+                live_push_deliveries(listed_socket.clone(), |listed_socket| {
                     ready(Ok(docker_events::docker_container_event_triggers(
                         listed_socket.clone(),
                     )
@@ -202,8 +206,12 @@ impl SnapshotSource for DockerEngineListing {
                     )))
                 })
             },
-            || SnapshotDelivery::SourceUnavailable,
+            || Err(EngineReadError::SocketMissing),
         )
+    }
+
+    fn delivery_cadence(&self) -> DeliveryCadence {
+        DeliveryCadence::LivePush
     }
 }
 
@@ -244,7 +252,7 @@ impl SnapshotSource for DockerEngineReadout {
 
     const NAME: &'static str = "Docker containers";
 
-    fn delivery_stream(socket_path: PathBuf) -> impl Stream<Item = SnapshotDelivery<Self>> + Send {
+    fn snapshot_stream(socket_path: PathBuf) -> impl Stream<Item = SnapshotFetch<Self>> + Send {
         let sampled_socket = socket_path.clone();
         path_present(socket_path).while_available(
             move || {
@@ -273,10 +281,14 @@ impl SnapshotSource for DockerEngineReadout {
                         )
                     },
                 )
-                .repeats_as_unchanged()
-                .map(unavailable_when_socket_missing)
             },
-            || SnapshotDelivery::SourceUnavailable,
+            || Err(EngineReadError::SocketMissing),
         )
+    }
+
+    fn delivery_cadence(&self) -> DeliveryCadence {
+        self.engine_listing
+            .sampling_need()
+            .cadence(PeriodicPolling::every(DOCKER_POLL_PERIOD))
     }
 }

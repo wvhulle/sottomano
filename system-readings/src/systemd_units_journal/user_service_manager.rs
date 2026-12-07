@@ -1,9 +1,9 @@
-use futures::{Stream, StreamExt};
+use futures::Stream;
 use zbus::proxy::CacheProperties;
 
 use crate::{
-    SnapshotDelivery, SnapshotSource,
-    delivery_cadence_drivers::ChangeTriggerStreams,
+    SnapshotFetch, SnapshotSource,
+    delivery_cadence_drivers::{ChangeTriggerStreams, DeliveryCadence, live_push_deliveries},
     system_protocol_clients::{
         dbus_change_signals::change_triggers,
         dbus_desktop_buses::{BusReadError, SessionBus},
@@ -27,11 +27,12 @@ impl SnapshotSource for UserServiceManager {
 
     const NAME: &'static str = "Your systemd instance right now";
 
-    fn delivery_stream(
-        session_bus: SessionBus,
-    ) -> impl Stream<Item = SnapshotDelivery<Self>> + Send {
-        SnapshotDelivery::live_push_deliveries(session_bus, manager_state_changes)
-            .map(SnapshotDelivery::unavailable_when_absent)
+    fn snapshot_stream(session_bus: SessionBus) -> impl Stream<Item = SnapshotFetch<Self>> + Send {
+        live_push_deliveries(session_bus, manager_state_changes)
+    }
+
+    fn delivery_cadence(&self) -> DeliveryCadence {
+        DeliveryCadence::LivePush
     }
 }
 

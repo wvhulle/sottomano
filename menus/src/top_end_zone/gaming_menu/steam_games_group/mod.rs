@@ -11,7 +11,7 @@ mod steam_tools;
 use std::{cmp::Reverse, collections::BTreeMap};
 
 use sottomano_system_readings::{
-    SnapshotDelivery,
+    SnapshotFetch,
     steam_client_files::{
         running_steam_games::{RunningSteamGame, RunningSteamGames},
         steam_app_kinds::SteamLibraryRole,
@@ -39,8 +39,8 @@ pub(super) fn steam_game_icon_request(app_id: SteamAppId) -> IconRequest {
 
 #[derive(Debug, Clone)]
 pub enum SteamGamesMessage {
-    RunningGames(SnapshotDelivery<RunningSteamGames>),
-    LibraryUsage(SnapshotDelivery<SteamLibraryUsage>),
+    RunningGames(SnapshotFetch<RunningSteamGames>),
+    LibraryUsage(SnapshotFetch<SteamLibraryUsage>),
     Game(SteamAppId, SteamGameMessage),
     Tools(SteamToolsMessage),
     Shared(NodeStateMessage),

@@ -24,7 +24,7 @@ use sottomano_surfaces::{
     indicator_group_identity::{IndicatorGroupIdentity, NodeName},
 };
 use sottomano_system_readings::{
-    SnapshotDelivery,
+    SnapshotFetch,
     desktop_windows_apps::desktop_entries::DesktopEntries,
     media_playback_audio::mpris_players::{
         Media, PlayerBusOwner, PlayerBusOwners, TrackTitle, mpris_player_name,
@@ -54,7 +54,7 @@ pub struct MediaPlayers {
 
 #[derive(Debug, Clone)]
 pub enum MediaPlayersMessage {
-    Discovered(SnapshotDelivery<PlayerBusOwners>),
+    Discovered(SnapshotFetch<PlayerBusOwners>),
     Instance(String, PlayerMessage),
     Shared(NodeStateMessage),
 }
@@ -97,7 +97,7 @@ impl MediaPlayers {
     fn discovered_player(
         &mut self,
         bus: String,
-        delivery: SnapshotDelivery<Media>,
+        delivery: SnapshotFetch<Media>,
         config: &Config,
         clock: Clock,
     ) -> NodeAction<MediaPlayersMessage> {
@@ -105,13 +105,8 @@ impl MediaPlayers {
             return NodeAction::None;
         }
         let durable = match &delivery {
-            SnapshotDelivery::SnapshotDelivered {
-                snapshot_fetch: Ok(media),
-                ..
-            } => media.identity.clone(),
-            SnapshotDelivery::SnapshotDelivered { .. }
-            | SnapshotDelivery::SourceUnavailable
-            | SnapshotDelivery::SnapshotUnchanged => mpris_player_name(&bus).to_owned(),
+            Ok(media) => media.identity.clone(),
+            Err(_) => mpris_player_name(&bus).to_owned(),
         };
         let mut player = PlayerGroup::new(
             bus.clone(),

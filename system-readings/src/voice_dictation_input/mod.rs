@@ -10,8 +10,9 @@ use futures_rx::RxExt;
 use notulist_client::{DICTATION_BUS_NAME, DICTATION_INTERFACE, DICTATION_OBJECT_PATH};
 
 use crate::{
-    SnapshotDelivery, SnapshotSource,
+    SnapshotFetch, SnapshotSource,
     backing_service_availability::{Availability, AvailabilityStreams},
+    delivery_cadence_drivers::live_push_deliveries,
     system_protocol_clients::dbus_desktop_buses::{
         BusReadError, InterfaceOffer, SessionBus, introspected_interface_offer, name_owned,
     },
@@ -43,7 +44,7 @@ fn notulist_followed_deliveries<S, Value, Followed, FollowedValues>(
     session_bus: SessionBus,
     follow: impl Fn(zbus::Connection) -> Followed + Clone + Send + 'static,
     snapshot_of: fn(Value) -> S,
-) -> impl Stream<Item = SnapshotDelivery<S>> + Send
+) -> impl Stream<Item = SnapshotFetch<S>> + Send
 where
     S: SnapshotSource<Error = BusReadError> + PartialEq,
     Followed: Future<Output = zbus::Result<FollowedValues>> + Send,
@@ -61,12 +62,11 @@ where
         .while_available(
             move || {
                 let follow = follow.clone();
-                SnapshotDelivery::live_push_deliveries(session.clone(), move |session| {
+                live_push_deliveries(session.clone(), move |session| {
                     let followed = follow(session);
                     async move { Ok(followed.await?.map(move |value| Ok(snapshot_of(value?)))) }
                 })
-                .map(SnapshotDelivery::unavailable_when_absent)
             },
-            || SnapshotDelivery::SourceUnavailable,
+            || Err(BusReadError::Absent),
         )
 }

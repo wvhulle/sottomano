@@ -9,8 +9,10 @@ use std::{
 use futures::{Stream, future::ready};
 
 use crate::{
-    SnapshotDelivery, SnapshotSource,
-    delivery_cadence_drivers::{ChangeTriggerStreams, ChangeWatchFailure},
+    SnapshotFetch, SnapshotSource, SourcePresence,
+    delivery_cadence_drivers::{
+        ChangeTriggerStreams, ChangeWatchFailure, DeliveryCadence, live_push_deliveries,
+    },
     system_protocol_clients::inotify_directory_changes::{WatchTarget, changes},
 };
 
@@ -50,10 +52,8 @@ impl SnapshotSource for HibernateDelay {
 
     const NAME: &'static str = "Hibernate delay";
 
-    fn delivery_stream(
-        (): Self::StreamInputs,
-    ) -> impl Stream<Item = SnapshotDelivery<Self>> + Send {
-        SnapshotDelivery::live_push_deliveries((), |()| {
+    fn snapshot_stream((): Self::StreamInputs) -> impl Stream<Item = SnapshotFetch<Self>> + Send {
+        live_push_deliveries((), |()| {
             let watched_paths = DROP_IN_DIRECTORIES_BY_PRECEDENCE
                 .into_iter()
                 .map(|directory| WatchTarget::EntriesOf(PathBuf::from(directory)))
@@ -63,6 +63,10 @@ impl SnapshotSource for HibernateDelay {
                 changes(watched_paths).triggered_rereads(|| ready(read_hibernate_delay()))
             ))
         })
+    }
+
+    fn delivery_cadence(&self) -> DeliveryCadence {
+        DeliveryCadence::LivePush
     }
 }
 
@@ -211,5 +215,11 @@ mod tests {
             last_hibernate_delay_in("[Sleep]\nHibernateDelaySec=2h\nHibernateDelaySec=soon\n"),
             Some(HibernateDelay::Configured(Duration::from_hours(2)))
         );
+    }
+}
+
+impl From<HibernateDelayReadError> for SourcePresence {
+    fn from(_failure: HibernateDelayReadError) -> Self {
+        SourcePresence::Present
     }
 }

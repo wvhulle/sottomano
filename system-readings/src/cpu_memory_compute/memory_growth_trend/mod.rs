@@ -16,15 +16,17 @@ use sottomano_toml_config::{
 };
 
 use crate::{
-    SnapshotDelivery, SnapshotSource,
+    SnapshotFetch, SnapshotSource,
     cpu_memory_compute::{
         cpu_busy_processes::ProcessIncarnation,
         memory_usage::{MEMINFO, PROC},
     },
-    delivery_cadence_drivers::PeriodicPolling,
+    delivery_cadence_drivers::{DeliveryCadence, PeriodicPolling},
     desktop_windows_apps::process_tree_inspection::binary_name,
     system_protocol_clients::sysfs_attribute_reads::FileReadError,
 };
+
+const MEMORY_GROWTH_POLLING: PeriodicPolling = PeriodicPolling::every(GROWTH_POLL_PERIOD);
 
 const SHOWN_GROWING_PROCESSES: usize = 3;
 const GROWTH_POLL_PERIOD: Duration = Duration::from_secs(2);
@@ -79,14 +81,18 @@ impl SnapshotSource for MemoryGrowth {
 
     const NAME: &'static str = "RAM growth";
 
-    fn delivery_stream(
+    fn snapshot_stream(
         trend_config: Self::StreamInputs,
-    ) -> impl Stream<Item = SnapshotDelivery<Self>> + Send {
+    ) -> impl Stream<Item = SnapshotFetch<Self>> + Send {
         let window_length = trend_config.trend_window;
-        PeriodicPolling::every(GROWTH_POLL_PERIOD).blocking_poll_deliveries_carrying(
+        MEMORY_GROWTH_POLLING.blocking_poll_deliveries_carrying(
             move || MemoryTrendWindow::spanning(window_length),
             move |trend_window| read_memory_growth(trend_window, &trend_config, Instant::now()),
         )
+    }
+
+    fn delivery_cadence(&self) -> DeliveryCadence {
+        DeliveryCadence::PeriodicPolling(MEMORY_GROWTH_POLLING)
     }
 }
 

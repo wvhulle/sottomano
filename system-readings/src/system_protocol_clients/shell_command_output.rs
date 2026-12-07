@@ -8,7 +8,8 @@ use std::{
 use tokio::process::Command;
 
 use crate::{
-    backing_service_availability::Availability, delivery_cadence_drivers::ChangeWatchFailure,
+    SourcePresence, backing_service_availability::Availability,
+    delivery_cadence_drivers::ChangeWatchFailure,
 };
 
 const TRANSIENT_SCOPE_PROGRAM: &str = "systemd-run";
@@ -133,5 +134,14 @@ pub async fn program_availability(program: &str) -> Availability {
     match output("sh", &["-c", &format!("command -v {program}")]).await {
         Ok(_) => Availability::Available,
         Err(_) => Availability::Unavailable,
+    }
+}
+
+impl From<WatchedCommandError> for SourcePresence {
+    fn from(failure: WatchedCommandError) -> Self {
+        match failure {
+            WatchedCommandError::Command(Error::NotInstalled { .. }) => SourcePresence::Absent,
+            _ => SourcePresence::Present,
+        }
     }
 }

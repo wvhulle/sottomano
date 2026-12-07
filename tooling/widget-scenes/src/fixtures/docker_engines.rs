@@ -15,8 +15,6 @@ use sottomano_surfaces::{
     background_runtime::clock::Clock, indicator_group_identity::IndicatorGroupFamily,
 };
 use sottomano_system_readings::{
-    SnapshotDelivery,
-    delivery_cadence_drivers::{DeliveryCadence, PeriodicPolling},
     docker_container_engine::DockerEngineReadout,
     podman_container_engine::libpod_running_containers::{
         ContainerCiIdentity, EngineContainers, EngineListing, RunningContainer, StoppedContainer,
@@ -54,12 +52,9 @@ fn service_container(
 fn delivered(socket_path: &str, listing: EngineListing) -> DockerEnginesMessage {
     DockerEnginesMessage::Readout(
         PathBuf::from(socket_path),
-        SnapshotDelivery::fixture_delivered(
-            Ok(DockerEngineReadout {
-                engine_listing: listing,
-            }),
-            DeliveryCadence::PeriodicPolling(PeriodicPolling::every(Duration::from_secs(5))),
-        ),
+        Ok(DockerEngineReadout {
+            engine_listing: listing,
+        }),
     )
 }
 

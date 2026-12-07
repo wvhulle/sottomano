@@ -9,10 +9,13 @@ use super::{
     block_filesystem_mounts::{FilesystemMount, KernelDevice},
 };
 use crate::{
-    SnapshotDelivery, SnapshotSource,
-    delivery_cadence_drivers::PeriodicPolling,
+    SnapshotFetch, SnapshotSource,
+    delivery_cadence_drivers::{DeliveryCadence, PeriodicPolling},
     system_protocol_clients::sysfs_attribute_reads::{FileReadError, parse_field},
 };
+
+const DISK_SPACE_OCCUPANCY_POLLING: PeriodicPolling =
+    PeriodicPolling::every(Duration::from_secs(60));
 
 const SECTOR_BYTES: u64 = 512;
 
@@ -74,11 +77,14 @@ impl SnapshotSource for DiskSpaceOccupancy {
 
     const NAME: &'static str = "Disk space";
 
-    fn delivery_stream(
+    fn snapshot_stream(
         inputs: Self::StreamInputs,
-    ) -> impl Stream<Item = SnapshotDelivery<Self>> + Send {
-        PeriodicPolling::every(Duration::from_secs(60))
-            .blocking_poll_deliveries(move || read_disk_occupancy(&inputs))
+    ) -> impl Stream<Item = SnapshotFetch<Self>> + Send {
+        DISK_SPACE_OCCUPANCY_POLLING.blocking_poll_deliveries(move || read_disk_occupancy(&inputs))
+    }
+
+    fn delivery_cadence(&self) -> DeliveryCadence {
+        DeliveryCadence::PeriodicPolling(DISK_SPACE_OCCUPANCY_POLLING)
     }
 }
 

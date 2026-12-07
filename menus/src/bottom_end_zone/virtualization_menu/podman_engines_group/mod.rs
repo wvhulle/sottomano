@@ -18,7 +18,7 @@ use sottomano_surfaces::{
 };
 use sottomano_system_commands::container_power::ContainerEngineApi;
 use sottomano_system_readings::{
-    SnapshotDelivery,
+    SnapshotFetch,
     podman_container_engine::{
         libpod_running_containers::EngineListing,
         systemd_service_engine_discovery::DiscoveredPodmanEngine,
@@ -61,7 +61,7 @@ pub struct PodmanEnginesGroup {
 #[derive(Debug, Clone)]
 pub enum PodmanEnginesMessage {
     Services(ScopedServiceCommands),
-    Engine(PathBuf, SnapshotDelivery<EngineListing>),
+    Engine(PathBuf, SnapshotFetch<EngineListing>),
     Container(String, EngineContainerMessage),
     State(NodeStateMessage),
 }
@@ -134,7 +134,7 @@ impl PodmanEnginesGroup {
                 failure_text: read_failure.to_string(),
             }],
             Some(SubscribedSnapshot::Unavailable {
-                cause: AbsenceCause::SourceAbsent | AbsenceCause::Awaiting,
+                cause: AbsenceCause::SourceAbsent(_) | AbsenceCause::Awaiting,
             })
             | None => Vec::new(),
         }

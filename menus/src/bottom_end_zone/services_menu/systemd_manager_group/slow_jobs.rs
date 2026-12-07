@@ -29,7 +29,7 @@ use sottomano_surfaces::{
     },
 };
 use sottomano_system_readings::{
-    SnapshotDelivery,
+    SnapshotFetch,
     system_protocol_clients::dbus_desktop_buses::{OnBus, ScopeBus},
     systemd_units_journal::{
         SystemdUnitScope,
@@ -150,7 +150,7 @@ pub struct SlowJobsRow {
 
 #[derive(Debug, Clone)]
 pub enum SlowJobsMessage {
-    Jobs(SnapshotDelivery<SlowJobs>),
+    Jobs(SnapshotFetch<SlowJobs>),
     OpenLog(TerminalCommand),
     State(NodeStateMessage),
 }

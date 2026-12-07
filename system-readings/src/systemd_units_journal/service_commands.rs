@@ -1,17 +1,17 @@
 use std::{collections::BTreeMap, future::ready, path::PathBuf};
 
-use futures::{Stream, StreamExt, stream};
+use futures::{Stream, StreamExt, TryStreamExt, stream};
 use futures_rx::RxExt;
 use zbus::{proxy::CacheProperties, zvariant::OwnedObjectPath};
 
 use super::{ManagerProxy, ServiceProxy, SystemdUnitScope, UNIT_PROPERTY_READS_IN_FLIGHT};
 use crate::{
-    SnapshotDelivery, SnapshotSource,
+    SnapshotFetch, SnapshotSource,
     ai_usage_spend::llama_server_slots::LLAMA_SERVER_PROGRAM,
     ci_runner_tasks::systemd_service_runner_discovery::{
         FORGEJO_RUNNER_PROGRAM, WOODPECKER_AGENT_PROGRAM,
     },
-    delivery_cadence_drivers::ChangeTriggerStreams,
+    delivery_cadence_drivers::{ChangeTriggerStreams, DeliveryCadence},
     podman_container_engine::systemd_service_engine_discovery::PODMAN_PROGRAM,
     system_protocol_clients::{
         dbus_desktop_buses::{OnBus, ScopeBus},
@@ -121,12 +121,15 @@ impl SnapshotSource for ServiceCommands {
 
     const NAME: &'static str = "Systemd service commands";
 
-    fn delivery_stream(
+    fn snapshot_stream(
         systemd: OnBus<ScopeBus, SystemdUnitScope>,
-    ) -> impl Stream<Item = SnapshotDelivery<Self>> + Send {
+    ) -> impl Stream<Item = SnapshotFetch<Self>> + Send {
         subscribed(systemd.connection(), watch_service_commands)
             .map(|listed| listed.map(|services| Self { services }))
-            .map(SnapshotDelivery::live_push)
+    }
+
+    fn delivery_cadence(&self) -> DeliveryCadence {
+        DeliveryCadence::LivePush
     }
 }
 

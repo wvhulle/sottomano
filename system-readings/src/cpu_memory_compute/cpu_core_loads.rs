@@ -9,10 +9,13 @@ use super::{
     cpu_topology::CpuTopology,
 };
 use crate::{
-    SnapshotDelivery, SnapshotSource, blocking_background_work::blocking_poll,
-    delivery_cadence_drivers::PeriodicPolling,
+    SnapshotFetch, SnapshotSource,
+    blocking_background_work::blocking_poll,
+    delivery_cadence_drivers::{DeliveryCadence, PeriodicPolling},
     system_protocol_clients::sysfs_attribute_reads::FileReadError,
 };
+
+const CPU_USAGE_POLLING: PeriodicPolling = PeriodicPolling::every(Duration::from_secs(3));
 
 const CPU_STAT: &str = "/proc/stat";
 const SAMPLE_GAP: Duration = Duration::from_millis(200);
@@ -42,10 +45,12 @@ impl SnapshotSource for CpuUsage {
 
     const NAME: &'static str = "CPU load";
 
-    fn delivery_stream(
-        (): Self::StreamInputs,
-    ) -> impl Stream<Item = SnapshotDelivery<Self>> + Send {
-        PeriodicPolling::every(Duration::from_secs(3)).blocking_poll_deliveries(read_cpu_usage)
+    fn snapshot_stream((): Self::StreamInputs) -> impl Stream<Item = SnapshotFetch<Self>> + Send {
+        CPU_USAGE_POLLING.blocking_poll_deliveries(read_cpu_usage)
+    }
+
+    fn delivery_cadence(&self) -> DeliveryCadence {
+        DeliveryCadence::PeriodicPolling(CPU_USAGE_POLLING)
     }
 }
 
@@ -55,11 +60,15 @@ impl SnapshotSource for CpuCoreLoads {
 
     const NAME: &'static str = "CPU load per chiplet";
 
-    fn delivery_stream((): ()) -> impl Stream<Item = SnapshotDelivery<Self>> + Send {
-        PeriodicPolling::every(Duration::from_secs(3)).blocking_poll_deliveries_after_setup(
+    fn snapshot_stream((): ()) -> impl Stream<Item = SnapshotFetch<Self>> + Send {
+        CPU_USAGE_POLLING.blocking_poll_deliveries_after_setup(
             blocking_poll(|| Ok(CpuTopology::detect())),
             read_core_loads,
         )
+    }
+
+    fn delivery_cadence(&self) -> DeliveryCadence {
+        DeliveryCadence::PeriodicPolling(CPU_USAGE_POLLING)
     }
 }
 

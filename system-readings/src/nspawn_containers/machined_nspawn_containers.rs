@@ -8,10 +8,10 @@ use std::{
 use futures::Stream;
 
 use crate::{
-    SnapshotDelivery, SnapshotSource,
+    SnapshotFetch, SnapshotSource,
     container_runtime_facts::{ContainerMemoryUse, ContainerStartTime},
     delivery_cadence_drivers::{
-        CarriedRead, ChangeWatchFailure, PeriodicPolling, SamplingNeed, SnapshotDeliveryStreams,
+        CarriedRead, ChangeWatchFailure, DeliveryCadence, PeriodicPolling, SamplingNeed,
         triggered_deliveries_with_recheck,
     },
     system_protocol_clients::{
@@ -250,7 +250,7 @@ impl SnapshotSource for NspawnContainersReadout {
 
     const NAME: &'static str = "Nspawn containers";
 
-    fn delivery_stream(system_bus: SystemBus) -> impl Stream<Item = SnapshotDelivery<Self>> + Send {
+    fn snapshot_stream(system_bus: SystemBus) -> impl Stream<Item = SnapshotFetch<Self>> + Send {
         let system_bus = system_bus.connection;
         triggered_deliveries_with_recheck(
             machine_set_changes(system_bus.clone()),
@@ -266,6 +266,9 @@ impl SnapshotSource for NspawnContainersReadout {
             },
             |_| SamplingNeed::KeepSampling,
         )
-        .repeats_as_unchanged()
+    }
+
+    fn delivery_cadence(&self) -> DeliveryCadence {
+        DeliveryCadence::LivePushWithRecheck(PeriodicPolling::every(CONTAINER_POLL_PERIOD))
     }
 }

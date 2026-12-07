@@ -5,11 +5,11 @@ use serde::{Deserialize, Serialize};
 use zbus::{proxy, proxy::CacheProperties, zvariant::Type};
 
 use crate::{
-    SnapshotDelivery, SnapshotSource,
+    SnapshotFetch, SnapshotSource,
     backing_service_availability::AvailabilityStreams,
-    delivery_cadence_drivers::{PeriodicPolling, SnapshotDeliveryStreams},
+    delivery_cadence_drivers::{DeliveryCadence, PeriodicPolling},
     system_protocol_clients::{
-        dbus_desktop_buses::{SystemBus, name_owned},
+        dbus_desktop_buses::{BusReadError, SystemBus, name_owned},
         sysfs_attribute_reads::{list_dir, read_i64},
     },
 };
@@ -58,17 +58,21 @@ pub struct Backlight {
 const BACKLIGHT_RECHECK: PeriodicPolling = PeriodicPolling::every(Duration::from_secs(10));
 
 impl SnapshotSource for Vec<Backlight> {
-    type Error = zbus::Error;
+    type Error = BusReadError;
     type StreamInputs = SystemBus;
 
     const NAME: &'static str = "Backlight";
 
-    fn delivery_stream(system_bus: SystemBus) -> impl Stream<Item = SnapshotDelivery<Self>> + Send {
+    fn snapshot_stream(system_bus: SystemBus) -> impl Stream<Item = SnapshotFetch<Self>> + Send {
         let system = system_bus.connection;
         name_owned(system.clone(), CLIGHTD_SERVICE).while_available(
-            move || backlight_deliveries(system.clone()).repeats_as_unchanged(),
-            || SnapshotDelivery::SourceUnavailable,
+            move || backlight_deliveries(system.clone()),
+            || Err(BusReadError::Absent),
         )
+    }
+
+    fn delivery_cadence(&self) -> DeliveryCadence {
+        DeliveryCadence::LivePushWithRecheck(BACKLIGHT_RECHECK)
     }
 }
 
@@ -79,20 +83,16 @@ struct BacklightWatch<Changes> {
 
 fn backlight_deliveries(
     system: zbus::Connection,
-) -> impl Stream<Item = SnapshotDelivery<Vec<Backlight>>> + Send {
+) -> impl Stream<Item = SnapshotFetch<Vec<Backlight>>> + Send {
     stream::once(watched_backlights(system))
+        .map_err(BusReadError::from)
         .map_ok(|BacklightWatch { proxy, changes }| {
-            BACKLIGHT_RECHECK
-                .triggered_deliveries(changes, move || {
-                    let proxy = proxy.clone();
-                    async move { proxy.get_all("").await.map(backlights) }
-                })
-                .map(Ok)
+            BACKLIGHT_RECHECK.triggered_deliveries(changes, move || {
+                let proxy = proxy.clone();
+                async move { Ok(proxy.get_all("").await.map(backlights)?) }
+            })
         })
         .try_flatten()
-        .map(|delivery| {
-            delivery.unwrap_or_else(|failure| SnapshotDelivery::live_push(Err(failure)))
-        })
 }
 
 async fn watched_backlights(

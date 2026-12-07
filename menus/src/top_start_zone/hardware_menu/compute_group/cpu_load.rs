@@ -19,7 +19,7 @@ use sottomano_surfaces::{
     shell_theme::{menu_row_metrics::menu_metrics, status_look::StatusLook},
 };
 use sottomano_system_readings::{
-    SnapshotDelivery, SnapshotSource,
+    SnapshotFetch, SnapshotSource,
     cpu_memory_compute::{
         cpu_busy_processes::CpuBusyProcesses,
         cpu_core_loads::{CpuCoreLoads, CpuUsage, LoadSplit},
@@ -151,8 +151,8 @@ pub struct CpuLoad {
 
 #[derive(Debug, Clone)]
 pub enum CpuLoadMessage {
-    Usage(SnapshotDelivery<CpuUsage>),
-    BusyProcesses(SnapshotDelivery<CpuBusyProcesses>),
+    Usage(SnapshotFetch<CpuUsage>),
+    BusyProcesses(SnapshotFetch<CpuBusyProcesses>),
     State(NodeStateMessage),
 }
 

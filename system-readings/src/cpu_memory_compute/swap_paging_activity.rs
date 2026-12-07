@@ -8,12 +8,16 @@ use futures::Stream;
 use procfs::{Current, Meminfo, page_size, process::all_processes, vmstat};
 
 use crate::{
-    SnapshotDelivery, SnapshotSource,
+    SnapshotFetch, SnapshotSource,
     cpu_memory_compute::memory_usage::{MEMINFO, PROC},
-    delivery_cadence_drivers::PeriodicPolling,
+    delivery_cadence_drivers::{DeliveryCadence, PeriodicPolling},
     desktop_windows_apps::process_tree_inspection::binary_name,
     system_protocol_clients::sysfs_attribute_reads::FileReadError,
 };
+
+const SWAPPED_PROCESSES_POLLING: PeriodicPolling = PeriodicPolling::every(Duration::from_secs(3));
+
+const SWAP_ACTIVITY_POLLING: PeriodicPolling = PeriodicPolling::every(Duration::from_secs(2));
 
 const VMSTAT: &str = "/proc/vmstat";
 
@@ -43,13 +47,15 @@ impl SnapshotSource for SwapActivity {
 
     const NAME: &'static str = "Swap";
 
-    fn delivery_stream(
-        (): Self::StreamInputs,
-    ) -> impl Stream<Item = SnapshotDelivery<Self>> + Send {
-        PeriodicPolling::every(Duration::from_secs(2)).blocking_poll_deliveries_carrying(
+    fn snapshot_stream((): Self::StreamInputs) -> impl Stream<Item = SnapshotFetch<Self>> + Send {
+        SWAP_ACTIVITY_POLLING.blocking_poll_deliveries_carrying(
             || None,
             |previous_counters| read_swap_activity(previous_counters, Instant::now()),
         )
+    }
+
+    fn delivery_cadence(&self) -> DeliveryCadence {
+        DeliveryCadence::PeriodicPolling(SWAP_ACTIVITY_POLLING)
     }
 }
 
@@ -140,11 +146,12 @@ impl SnapshotSource for SwappedProcesses {
 
     const NAME: &'static str = "Swapped processes";
 
-    fn delivery_stream(
-        (): Self::StreamInputs,
-    ) -> impl Stream<Item = SnapshotDelivery<Self>> + Send {
-        PeriodicPolling::every(Duration::from_secs(3))
-            .blocking_poll_deliveries(read_swapped_processes)
+    fn snapshot_stream((): Self::StreamInputs) -> impl Stream<Item = SnapshotFetch<Self>> + Send {
+        SWAPPED_PROCESSES_POLLING.blocking_poll_deliveries(read_swapped_processes)
+    }
+
+    fn delivery_cadence(&self) -> DeliveryCadence {
+        DeliveryCadence::PeriodicPolling(SWAPPED_PROCESSES_POLLING)
     }
 }
 

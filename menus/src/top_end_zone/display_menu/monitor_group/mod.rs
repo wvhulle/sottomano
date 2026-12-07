@@ -28,7 +28,7 @@ use sottomano_surfaces::{
     shell_theme::menu_row_metrics::menu_metrics,
 };
 use sottomano_system_readings::{
-    SnapshotDelivery, SnapshotSource,
+    SnapshotFetch, SnapshotSource,
     screen_brightness_color::{
         clight_auto_brightness::AutoBrightness, clightd_backlight::Backlight,
     },
@@ -59,7 +59,7 @@ pub struct MonitorGroup {
 
 #[derive(Debug, Clone)]
 pub enum MonitorMessage {
-    Backlights(SnapshotDelivery<Vec<Backlight>>),
+    Backlights(SnapshotFetch<Vec<Backlight>>),
     BacklightSliders(BacklightSlidersMessage),
     AutoBrightness(AutoBrightnessMessage),
     State(NodeStateMessage),

@@ -9,7 +9,9 @@ use std::{
 use futures::{Stream, stream};
 use tokio::task::spawn_blocking;
 
-use crate::{SnapshotDelivery, SnapshotSource};
+use crate::{
+    SnapshotFetch, SnapshotSource, SourcePresence, delivery_cadence_drivers::DeliveryCadence,
+};
 
 const GGUF_MAGIC: &[u8; 4] = b"GGUF";
 const OLDEST_READABLE_VERSION: u32 = 2;
@@ -268,14 +270,24 @@ impl SnapshotSource for GgufModelCard {
 
     const NAME: &'static str = "Model card";
 
-    fn delivery_stream(model_file: PathBuf) -> impl Stream<Item = SnapshotDelivery<Self>> + Send {
+    fn snapshot_stream(model_file: PathBuf) -> impl Stream<Item = SnapshotFetch<Self>> + Send {
         stream::once(async move {
             let read = spawn_blocking(move || read_model_card(&model_file))
                 .await
                 .unwrap_or_else(|join_error| {
                     Err(GgufHeaderError::Unreadable(join_error.to_string()))
                 });
-            SnapshotDelivery::single_read(read)
+            read
         })
+    }
+
+    fn delivery_cadence(&self) -> DeliveryCadence {
+        DeliveryCadence::SingleRead
+    }
+}
+
+impl From<GgufHeaderError> for SourcePresence {
+    fn from(_failure: GgufHeaderError) -> Self {
+        SourcePresence::Present
     }
 }

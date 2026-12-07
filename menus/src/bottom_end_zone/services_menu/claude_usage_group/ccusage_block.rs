@@ -15,7 +15,7 @@ use sottomano_surfaces::{
     },
 };
 use sottomano_system_readings::{
-    SnapshotDelivery, SnapshotSource,
+    SnapshotFetch, SnapshotSource,
     ai_usage_spend::{
         calendar_spend_forecast::SpendBudget,
         ccusage_cli_reports::BlockProjection,
@@ -101,7 +101,7 @@ pub struct CcusageBlockRow {
 
 #[derive(Debug, Clone)]
 pub enum CcusageBlockMessage {
-    Delivered(SnapshotDelivery<ClaudeCcusageBlock>),
+    Delivered(SnapshotFetch<ClaudeCcusageBlock>),
     State(NodeStateMessage),
 }
 

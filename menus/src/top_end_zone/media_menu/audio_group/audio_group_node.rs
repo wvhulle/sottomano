@@ -10,9 +10,8 @@ use sottomano_surfaces::{
     notification_toasts::announced_change::ControlKind,
     shell_theme::menu_row_metrics::menu_metrics,
 };
-use sottomano_system_readings::{
-    SnapshotDelivery,
-    media_playback_audio::pipewire_audio::{self, AudioEvent, Peaks, WindowSpectrumCapture},
+use sottomano_system_readings::media_playback_audio::pipewire_audio::{
+    self, AudioConnectError, AudioEvent, Peaks, WindowSpectrumCapture,
 };
 use sottomano_toml_config::{Config, element_visibility::ElementVisibility};
 
@@ -147,8 +146,7 @@ impl PanelNode for AudioGroup {
                 self.speaker
                     .slider
                     .set_icon(audio_output_icon(&audio_state));
-                self.audio
-                    .receive(SnapshotDelivery::live_push(Ok(audio_state)), clock);
+                self.audio.receive(Ok(audio_state), clock);
                 self.raised_levels(config, clock)
             }
             AudioMessage::Peaks(peaks) => {
@@ -163,13 +161,12 @@ impl PanelNode for AudioGroup {
                 self.command_link = PipewireCommandLink::Disconnected;
                 self.window_spectra = Arc::default();
                 self.audio
-                    .receive(SnapshotDelivery::SourceUnavailable, clock);
+                    .receive(Err(AudioConnectError::Disconnected), clock);
                 NodeAction::None
             }
             AudioMessage::ConnectFailed(connect_failure) => {
                 self.command_link = PipewireCommandLink::Disconnected;
-                self.audio
-                    .receive(SnapshotDelivery::live_push(Err(connect_failure)), clock);
+                self.audio.receive(Err(connect_failure), clock);
                 NodeAction::None
             }
             AudioMessage::AudioConnection(message) => self

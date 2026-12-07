@@ -1,4 +1,4 @@
-use std::{collections::BTreeMap, time::Duration};
+use std::collections::BTreeMap;
 
 use bytesize::ByteSize;
 use chrono::TimeDelta;
@@ -18,21 +18,16 @@ use sottomano_menus::{
 use sottomano_surfaces::{
     background_runtime::clock::Clock, indicator_group_identity::IndicatorGroupFamily,
 };
-use sottomano_system_readings::{
-    SnapshotDelivery,
-    delivery_cadence_drivers::{DeliveryCadence, PeriodicPolling},
-    network_connectivity::{
-        tailscale_exit_nodes::{
-            ExitNodeChoices, ExitNodeLanAccess, ExitNodeOption, ExitNodeReachability,
-            ExitRoutingSwitch, TailscaleExitNodes,
-        },
-        tailscale_inbound_access::{
-            InboundAccessRule, InboundDestination, InboundPorts, TailscaleInboundAccess,
-        },
-        tailscale_status::{
-            ExitNodeOffer, ExitNodeUse, KeyExpiry, NodeCapabilities, Peer, PeerPath, Tailnet,
-            Tailscale,
-        },
+use sottomano_system_readings::network_connectivity::{
+    tailscale_exit_nodes::{
+        ExitNodeChoices, ExitNodeLanAccess, ExitNodeOption, ExitNodeReachability,
+        ExitRoutingSwitch, TailscaleExitNodes,
+    },
+    tailscale_inbound_access::{
+        InboundAccessRule, InboundDestination, InboundPorts, TailscaleInboundAccess,
+    },
+    tailscale_status::{
+        ExitNodeOffer, ExitNodeUse, KeyExpiry, NodeCapabilities, Peer, PeerPath, Tailnet, Tailscale,
     },
 };
 use sottomano_toml_config::{Config, screen_edges::Position};
@@ -68,20 +63,14 @@ pub fn group(config: &Config, clock: Clock) -> ShowcasedGroup {
 
 fn routed_through_home_server(home_server_use: ExitNodeUse, clock: Clock) -> [TailnetMessage; 2] {
     [
-        TailnetMessage::Tailscale(SnapshotDelivery::fixture_delivered(
-            Ok(Tailscale::Running(Box::new(home_tailnet(
-                home_server_use,
-                clock,
-            )))),
-            DeliveryCadence::PeriodicPolling(PeriodicPolling::every(Duration::from_secs(10))),
-        )),
-        TailnetMessage::ExitNodes(SnapshotDelivery::fixture_delivered(
-            Ok(TailscaleExitNodes::Running(home_exit_nodes(
-                home_server_use,
-                clock,
-            ))),
-            DeliveryCadence::PeriodicPolling(PeriodicPolling::every(Duration::from_secs(10))),
-        )),
+        TailnetMessage::Tailscale(Ok(Tailscale::Running(Box::new(home_tailnet(
+            home_server_use,
+            clock,
+        ))))),
+        TailnetMessage::ExitNodes(Ok(TailscaleExitNodes::Running(home_exit_nodes(
+            home_server_use,
+            clock,
+        )))),
     ]
 }
 
@@ -211,7 +200,7 @@ fn home_exit_nodes(home_server_use: ExitNodeUse, clock: Clock) -> ExitNodeChoice
 
 pub fn on_hover() -> Vec<PanelMenusMessage> {
     vec![network_message(TailnetMessage::InboundAccess(
-        InboundAccessMessage::Fetched(SnapshotDelivery::single_read(Ok(TailscaleInboundAccess {
+        InboundAccessMessage::Fetched(Ok(TailscaleInboundAccess {
             rules: vec![
                 InboundAccessRule {
                     source_name: "home-server".to_owned(),
@@ -236,6 +225,6 @@ pub fn on_hover() -> Vec<PanelMenusMessage> {
                     ports: InboundPorts::All,
                 },
             ],
-        }))),
+        })),
     ))]
 }

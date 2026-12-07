@@ -19,7 +19,7 @@ use sottomano_surfaces::{
     shell_theme::menu_row_metrics::menu_metrics,
 };
 use sottomano_system_readings::{
-    SnapshotDelivery,
+    SnapshotFetch,
     network_connectivity::tailscale_policy_file::{
         ACCESS_CONTROLS_URL, PolicyRule, PolicySshAction, PolicySshRule, TailscalePolicyFile,
     },
@@ -137,7 +137,7 @@ pub struct PolicyFile {
 
 #[derive(Debug, Clone)]
 pub enum PolicyFileMessage {
-    Fetched(SnapshotDelivery<TailscalePolicyFile>),
+    Fetched(SnapshotFetch<TailscalePolicyFile>),
     State(NodeStateMessage),
 }
 

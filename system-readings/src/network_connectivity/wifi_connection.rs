@@ -3,7 +3,8 @@ use uom::si::f64::{Frequency, InformationRate};
 use zbus::Connection;
 
 use crate::{
-    SnapshotDelivery, SnapshotSource,
+    SnapshotFetch, SnapshotSource,
+    delivery_cadence_drivers::DeliveryCadence,
     network_connectivity::{
         device_or_absent,
         interface_bus_attachment::{AdapterIdentity, InterfaceAttachment},
@@ -173,7 +174,7 @@ impl SnapshotSource for Wifi {
 
     const NAME: &'static str = "Wi-Fi";
 
-    fn delivery_stream(system_bus: SystemBus) -> impl Stream<Item = SnapshotDelivery<Self>> + Send {
+    fn snapshot_stream(system_bus: SystemBus) -> impl Stream<Item = SnapshotFetch<Self>> + Send {
         let system = system_bus.connection;
         device_or_absent(
             system.clone(),
@@ -192,6 +193,10 @@ impl SnapshotSource for Wifi {
             },
         )
     }
+
+    fn delivery_cadence(&self) -> DeliveryCadence {
+        DeliveryCadence::LivePush
+    }
 }
 
 impl SnapshotSource for WifiDetails {
@@ -200,7 +205,7 @@ impl SnapshotSource for WifiDetails {
 
     const NAME: &'static str = "Wi-Fi details";
 
-    fn delivery_stream(system_bus: SystemBus) -> impl Stream<Item = SnapshotDelivery<Self>> + Send {
+    fn snapshot_stream(system_bus: SystemBus) -> impl Stream<Item = SnapshotFetch<Self>> + Send {
         let system = system_bus.connection;
         device_or_absent(
             system.clone(),
@@ -219,5 +224,9 @@ impl SnapshotSource for WifiDetails {
                 )
             },
         )
+    }
+
+    fn delivery_cadence(&self) -> DeliveryCadence {
+        DeliveryCadence::LivePush
     }
 }

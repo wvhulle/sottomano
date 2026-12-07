@@ -15,9 +15,7 @@ use sottomano_surfaces::{
     background_runtime::clock::Clock, indicator_group_identity::IndicatorGroupFamily,
 };
 use sottomano_system_readings::{
-    SnapshotDelivery,
     container_family_snapshots::FamilyDetails,
-    delivery_cadence_drivers::{DeliveryCadence, PeriodicPolling},
     guest_machine_sizing::{GuestCoreCount, GuestMemorySize},
     microvm_guests::{
         EnclosingUnit, MicrovmGuest, MicrovmGuestListing,
@@ -86,14 +84,9 @@ pub fn seed(clock: Clock) -> MenuSeed {
         topic: GroupMenuTopic::Virtualization,
         position: sottomano_toml_config::screen_edges::Position::Top,
         families: vec![IndicatorGroupFamily::MicrovmGuests],
-        messages: [MicrovmGuestsMessage::Machines(
-            SnapshotDelivery::fixture_delivered(
-                Ok(FamilyDetails {
-                    details: vec![ci_builder_microvm(clock), sandbox_firecracker(clock)],
-                }),
-                DeliveryCadence::PeriodicPolling(PeriodicPolling::every(Duration::from_secs(5))),
-            ),
-        )]
+        messages: [MicrovmGuestsMessage::Machines(Ok(FamilyDetails {
+            details: vec![ci_builder_microvm(clock), sandbox_firecracker(clock)],
+        }))]
         .into_iter()
         .map(|message| {
             PanelMenusMessage::BottomEnd(BottomEndMessage::Virtualization(

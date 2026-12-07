@@ -1,21 +1,23 @@
 use std::time::Duration;
 
 use chrono::{DateTime, Local, NaiveDateTime};
-use futures::{Stream, StreamExt};
+use futures::{Stream, StreamExt, TryStreamExt};
 use serde::Deserialize;
 use situo_client::GeoCoordinates;
 use uom::si::f64::Velocity;
 
 use super::Error;
 use crate::{
-    SnapshotDelivery, SnapshotSource,
-    delivery_cadence_drivers::PeriodicPolling,
+    SnapshotFetch, SnapshotSource,
+    delivery_cadence_drivers::{DeliveryCadence, PeriodicPolling},
     network_connectivity::internet_connectivity_gate,
     system_protocol_clients::{
         dbus_desktop_buses::{OnBus, SystemBus},
         http_json_client::{self, HttpJsonClient},
     },
 };
+
+const RAIN_POLLING: PeriodicPolling = PeriodicPolling::every(Duration::from_secs(60));
 
 pub mod precipitation {
     use uom::{
@@ -141,26 +143,24 @@ impl SnapshotSource for Rain {
 
     const NAME: &'static str = "Rain";
 
-    fn delivery_stream(
+    fn snapshot_stream(
         OnBus {
             bus: system_bus,
             inputs,
         }: Self::StreamInputs,
-    ) -> impl Stream<Item = SnapshotDelivery<Self>> + Send {
+    ) -> impl Stream<Item = SnapshotFetch<Self>> + Send {
         let http_client = HttpJsonClient::default();
         internet_connectivity_gate::while_online(system_bus, move || {
             let http_client = http_client.clone();
-            PeriodicPolling::every(Duration::from_secs(60))
-                .poll_deliveries(move || {
-                    let http_client = http_client.clone();
-                    async move { Self::poll(&http_client, inputs).await }
-                })
-                .map(|delivery| {
-                    delivery.unavailable_when(|fetch_error| {
-                        matches!(fetch_error, Error::OutsideRainRadar)
-                    })
-                })
+            RAIN_POLLING.poll_deliveries(move || {
+                let http_client = http_client.clone();
+                async move { Self::poll(&http_client, inputs).await }
+            })
         })
+    }
+
+    fn delivery_cadence(&self) -> DeliveryCadence {
+        DeliveryCadence::PeriodicPolling(RAIN_POLLING)
     }
 }
 

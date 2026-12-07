@@ -8,14 +8,14 @@ use serde_json::json;
 use sottomano_toml_config::severity::Severity;
 
 use crate::{
-    SnapshotDelivery, SnapshotSource,
+    SnapshotFetch, SnapshotSource,
     ai_usage_spend::{
         calendar_spend_forecast::{CalendarSpan, SpendBudget},
         model_spend_ranking::{ModelRanking, ModelSpend},
         spend_money::{Money, deserialize_usd, usd},
         usage_quota::Quota,
     },
-    delivery_cadence_drivers::PeriodicPolling,
+    delivery_cadence_drivers::{DeliveryCadence, PeriodicPolling},
     network_connectivity::internet_connectivity_gate,
     secret_file_reads::{AuthenticatedFetchError, read_secret},
     system_protocol_clients::{
@@ -23,6 +23,11 @@ use crate::{
         http_json_client::{self, HttpJsonClient},
     },
 };
+
+const OPEN_ROUTER_STRICT_BUDGET_POLLING: PeriodicPolling =
+    PeriodicPolling::every(Duration::from_secs(300));
+
+const OPEN_ROUTER_SPEND_POLLING: PeriodicPolling = PeriodicPolling::every(Duration::from_mins(1));
 
 const ANALYTICS_URL: &str = "https://openrouter.ai/api/v1/analytics/query";
 const CREDITS_URL: &str = "https://openrouter.ai/api/v1/credits";
@@ -137,22 +142,26 @@ impl SnapshotSource for OpenRouterSpend {
 
     const NAME: &'static str = "OpenRouter soft budget";
 
-    fn delivery_stream(
+    fn snapshot_stream(
         OnBus {
             bus: system_bus,
             inputs,
         }: Self::StreamInputs,
-    ) -> impl Stream<Item = SnapshotDelivery<Self>> + Send {
+    ) -> impl Stream<Item = SnapshotFetch<Self>> + Send {
         let http_client = HttpJsonClient::default();
         internet_connectivity_gate::while_online(system_bus, move || {
             let inputs = inputs.clone();
             let http_client = http_client.clone();
-            PeriodicPolling::every(Duration::from_mins(1)).poll_deliveries(move || {
+            OPEN_ROUTER_SPEND_POLLING.poll_deliveries(move || {
                 let inputs = inputs.clone();
                 let http_client = http_client.clone();
                 async move { Self::poll(&http_client, inputs).await }
             })
         })
+    }
+
+    fn delivery_cadence(&self) -> DeliveryCadence {
+        DeliveryCadence::PeriodicPolling(OPEN_ROUTER_SPEND_POLLING)
     }
 }
 
@@ -263,22 +272,26 @@ impl SnapshotSource for OpenRouterStrictBudget {
 
     const NAME: &'static str = "OpenRouter strict budget";
 
-    fn delivery_stream(
+    fn snapshot_stream(
         OnBus {
             bus: system_bus,
             inputs,
         }: Self::StreamInputs,
-    ) -> impl Stream<Item = SnapshotDelivery<Self>> + Send {
+    ) -> impl Stream<Item = SnapshotFetch<Self>> + Send {
         let http_client = HttpJsonClient::default();
         internet_connectivity_gate::while_online(system_bus, move || {
             let inputs = inputs.clone();
             let http_client = http_client.clone();
-            PeriodicPolling::every(Duration::from_secs(300)).poll_deliveries(move || {
+            OPEN_ROUTER_STRICT_BUDGET_POLLING.poll_deliveries(move || {
                 let inputs = inputs.clone();
                 let http_client = http_client.clone();
                 async move { Self::poll(&http_client, inputs).await }
             })
         })
+    }
+
+    fn delivery_cadence(&self) -> DeliveryCadence {
+        DeliveryCadence::PeriodicPolling(OPEN_ROUTER_STRICT_BUDGET_POLLING)
     }
 }
 

@@ -5,7 +5,7 @@ use futures_rx::RxExt;
 use zbus::Connection;
 
 use crate::{
-    SnapshotDelivery, SnapshotSource,
+    SnapshotFetch, SnapshotSource,
     delivery_cadence_drivers::ChangeTriggerStreams,
     login_session_presence::logind_manager::resumes,
     network_connectivity::network_manager_proxies::{
@@ -151,10 +151,10 @@ async fn read_internet_access(system: Connection) -> zbus::Result<Result<(), Int
 pub fn while_online<S, R>(
     system_bus: SystemBus,
     start: impl FnMut() -> R + Send,
-) -> impl Stream<Item = SnapshotDelivery<S>> + Send
+) -> impl Stream<Item = SnapshotFetch<S>> + Send
 where
     S: SnapshotSource,
-    R: Stream<Item = SnapshotDelivery<S>> + Send,
+    R: Stream<Item = SnapshotFetch<S>> + Send,
 {
     held_while_reachable(internet_access_states(system_bus), start)
 }
@@ -162,10 +162,10 @@ where
 fn held_while_reachable<S, R>(
     access_states: impl Stream<Item = Result<(), InternetUnreachable>> + Send,
     mut start: impl FnMut() -> R + Send,
-) -> impl Stream<Item = SnapshotDelivery<S>> + Send
+) -> impl Stream<Item = SnapshotFetch<S>> + Send
 where
     S: SnapshotSource,
-    R: Stream<Item = SnapshotDelivery<S>> + Send,
+    R: Stream<Item = SnapshotFetch<S>> + Send,
 {
     access_states
         .distinct_until_changed()

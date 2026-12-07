@@ -20,7 +20,7 @@ use sottomano_surfaces::{
     },
 };
 use sottomano_system_readings::{
-    SnapshotDelivery,
+    SnapshotFetch,
     cpu_memory_compute::pci_gpu_samples::{
         GpuMemory, GpuProcessMemory, GpuProcessName, GpuProcesses, SharedGpuMemory,
         SystemMemoryReading,
@@ -99,7 +99,7 @@ pub struct GpuMemoryUse {
 
 #[derive(Debug, Clone)]
 pub enum GpuMemoryUseMessage {
-    Processes(SnapshotDelivery<GpuProcesses>),
+    Processes(SnapshotFetch<GpuProcesses>),
     State(NodeStateMessage),
 }
 

@@ -18,7 +18,7 @@ use sottomano_surfaces::{
     shell_theme::menu_row_metrics::menu_metrics,
 };
 use sottomano_system_readings::{
-    SnapshotDelivery,
+    SnapshotFetch,
     battery_power_profiles::{battery_time_forecast::ChargeCurve, upower_battery_state::Battery},
     system_protocol_clients::dbus_desktop_buses::SystemBus,
 };
@@ -79,7 +79,7 @@ pub struct PowerGroup {
 
 #[derive(Debug, Clone)]
 pub enum PowerMessage {
-    Battery(SnapshotDelivery<Battery>),
+    Battery(SnapshotFetch<Battery>),
     ChargeCurveLoaded(Box<ChargeCurve>),
     PowerProfile(PowerProfileMessage),
     BatteryCharge(NodeStateMessage),

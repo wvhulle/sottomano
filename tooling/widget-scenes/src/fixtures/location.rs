@@ -15,7 +15,7 @@ use sottomano_menus::{
 use sottomano_surfaces::{
     background_runtime::clock::Clock, indicator_group_identity::IndicatorGroupFamily,
 };
-use sottomano_system_readings::{SnapshotDelivery, weather::situo_location_fix::Location};
+use sottomano_system_readings::weather::situo_location_fix::Location;
 use sottomano_toml_config::{Config, screen_edges::Position};
 use uom::si::{
     angle::degree,
@@ -32,9 +32,7 @@ pub fn seed(clock: Clock) -> MenuSeed {
         position: Position::Top,
         families: vec![IndicatorGroupFamily::Location],
         messages: vec![PanelMenusMessage::TopCenter(TopCenterMessage::Agenda(
-            AgendaMenuMessage::Location(LocationMessage::Location(SnapshotDelivery::from(
-                porto_location(clock),
-            ))),
+            AgendaMenuMessage::Location(LocationMessage::Location(Ok(porto_location(clock)))),
         ))],
     }
 }

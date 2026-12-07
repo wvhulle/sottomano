@@ -20,7 +20,7 @@ use sottomano_surfaces::{
     },
 };
 use sottomano_system_readings::{
-    SnapshotDelivery,
+    SnapshotFetch,
     backing_service_availability::Availability,
     container_run_state::ContainerRunState,
     systemd_units_journal::{ScopedSystemdUnit, SystemdUnitScope},
@@ -78,9 +78,9 @@ pub struct WaydroidContainerGroup {
 
 #[derive(Debug, Clone)]
 pub enum WaydroidGroupMessage {
-    Probe(SnapshotDelivery<WaydroidProbe>),
-    Listing(SnapshotDelivery<WaydroidListing>),
-    Readout(SnapshotDelivery<WaydroidReadout>),
+    Probe(SnapshotFetch<WaydroidProbe>),
+    Listing(SnapshotFetch<WaydroidListing>),
+    Readout(SnapshotFetch<WaydroidReadout>),
     Container(WaydroidContainerMessage),
     Session(WaydroidSessionMessage),
     State(NodeStateMessage),

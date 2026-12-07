@@ -17,7 +17,7 @@ use sottomano_surfaces::{
     },
 };
 use sottomano_system_readings::{
-    SnapshotDelivery, SnapshotSource,
+    SnapshotFetch, SnapshotSource,
     ai_usage_spend::{
         copilot_usage::{CopilotFree, QuotaReset, USER_ENDPOINT},
         subscription_plan::SubscriptionPlan,
@@ -89,7 +89,7 @@ pub struct CopilotFreeQuota {
 
 #[derive(Debug, Clone)]
 pub enum CopilotFreeMessage {
-    Free(SnapshotDelivery<CopilotFree>),
+    Free(SnapshotFetch<CopilotFree>),
     State(NodeStateMessage),
 }
 

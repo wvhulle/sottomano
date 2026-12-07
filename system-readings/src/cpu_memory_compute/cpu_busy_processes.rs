@@ -5,11 +5,13 @@ use procfs::process::all_processes;
 use uom::si::f64::Ratio;
 
 use crate::{
-    SnapshotDelivery, SnapshotSource,
-    delivery_cadence_drivers::PeriodicPolling,
+    SnapshotFetch, SnapshotSource,
+    delivery_cadence_drivers::{DeliveryCadence, PeriodicPolling},
     desktop_windows_apps::process_tree_inspection::{CpuCapacity, binary_name},
     system_protocol_clients::sysfs_attribute_reads::FileReadError,
 };
+
+const CPU_BUSY_PROCESSES_POLLING: PeriodicPolling = PeriodicPolling::every(Duration::from_secs(3));
 
 const PROC: &str = "/proc";
 const SAMPLE_GAP: Duration = Duration::from_millis(500);
@@ -32,11 +34,12 @@ impl SnapshotSource for CpuBusyProcesses {
 
     const NAME: &'static str = "CPU load per process";
 
-    fn delivery_stream(
-        (): Self::StreamInputs,
-    ) -> impl Stream<Item = SnapshotDelivery<Self>> + Send {
-        PeriodicPolling::every(Duration::from_secs(3))
-            .blocking_poll_deliveries(read_cpu_busy_processes)
+    fn snapshot_stream((): Self::StreamInputs) -> impl Stream<Item = SnapshotFetch<Self>> + Send {
+        CPU_BUSY_PROCESSES_POLLING.blocking_poll_deliveries(read_cpu_busy_processes)
+    }
+
+    fn delivery_cadence(&self) -> DeliveryCadence {
+        DeliveryCadence::PeriodicPolling(CPU_BUSY_PROCESSES_POLLING)
     }
 }
 

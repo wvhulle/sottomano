@@ -5,13 +5,14 @@ use std::{
     time::SystemTime,
 };
 
-use futures::{Stream, StreamExt};
+use futures::{Stream, StreamExt, TryStreamExt};
 use serde::Deserialize;
 use sottomano_toml_config::severity::Severity;
 use systemd::journal::Journal;
 
 use crate::{
-    SnapshotDelivery, SnapshotSource,
+    SnapshotFetch, SnapshotSource,
+    delivery_cadence_drivers::DeliveryCadence,
     system_protocol_clients::journal_follow::{JournalEvent, JournalFollowError, journal_windows},
     systemd_units_journal::journal_record_fields::{
         JournalPriority, MessageId, OwningUnit, SubjectUnit,
@@ -24,10 +25,12 @@ impl SnapshotSource for Vec<OomKillEntry> {
 
     const NAME: &'static str = "OOM kills";
 
-    fn delivery_stream(_key: ()) -> impl Stream<Item = SnapshotDelivery<Self>> + Send {
-        journal_windows::<OomKillEntry>()
-            .map(|entries| entries.map(OomKillEntry::innermost))
-            .map(SnapshotDelivery::live_push)
+    fn snapshot_stream(_key: ()) -> impl Stream<Item = SnapshotFetch<Self>> + Send {
+        journal_windows::<OomKillEntry>().map(|entries| entries.map(OomKillEntry::innermost))
+    }
+
+    fn delivery_cadence(&self) -> DeliveryCadence {
+        DeliveryCadence::LivePush
     }
 }
 

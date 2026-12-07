@@ -5,14 +5,15 @@ use std::{
     time::SystemTime,
 };
 
-use futures::{Stream, StreamExt};
+use futures::{Stream, StreamExt, TryStreamExt};
 use rustix::process::Signal;
 use serde::Deserialize;
 use sottomano_toml_config::severity::Severity;
 use systemd::journal::{Journal, OpenOptions};
 
 use crate::{
-    SnapshotDelivery, SnapshotSource,
+    SnapshotFetch, SnapshotSource,
+    delivery_cadence_drivers::DeliveryCadence,
     system_protocol_clients::journal_follow::{
         JournalEvent, JournalFollowError, decode_record, journal_windows,
     },
@@ -28,8 +29,12 @@ impl SnapshotSource for Vec<CoredumpEntry> {
 
     const NAME: &'static str = "Coredumps";
 
-    fn delivery_stream(_key: ()) -> impl Stream<Item = SnapshotDelivery<Self>> + Send {
-        journal_windows::<CoredumpEntry>().map(SnapshotDelivery::live_push)
+    fn snapshot_stream(_key: ()) -> impl Stream<Item = SnapshotFetch<Self>> + Send {
+        journal_windows::<CoredumpEntry>()
+    }
+
+    fn delivery_cadence(&self) -> DeliveryCadence {
+        DeliveryCadence::LivePush
     }
 }
 

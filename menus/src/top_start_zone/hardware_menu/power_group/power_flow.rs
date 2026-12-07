@@ -18,7 +18,7 @@ use sottomano_surfaces::{
     },
 };
 use sottomano_system_readings::{
-    SnapshotDelivery,
+    SnapshotFetch,
     battery_power_profiles::upower_battery_state::{Battery, ChargeStatus, ChargerSupply},
 };
 use sottomano_toml_config::{Config, severity::Severity};
@@ -164,7 +164,7 @@ pub struct PowerFlow {
 
 #[derive(Debug, Clone)]
 pub enum PowerFlowMessage {
-    Charger(SnapshotDelivery<ChargerSupply>),
+    Charger(SnapshotFetch<ChargerSupply>),
     State(NodeStateMessage),
 }
 

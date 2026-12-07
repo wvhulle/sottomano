@@ -25,7 +25,7 @@ use crate::{
     },
 };
 
-const PROGRAM: &str = "ccusage";
+pub(crate) const PROGRAM: &str = "ccusage";
 pub const TRANSCRIPT_REREAD_MINIMUM_GAP: Duration = Duration::from_secs(60);
 
 pub fn transcript_changes(

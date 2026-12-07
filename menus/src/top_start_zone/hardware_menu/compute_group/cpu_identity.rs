@@ -14,7 +14,7 @@ use sottomano_surfaces::{
     shell_theme::{menu_row_metrics::menu_metrics, themed_text::panel_text},
 };
 use sottomano_system_readings::{
-    SnapshotDelivery,
+    SnapshotFetch,
     host_machine_identity::udev_hardware_identity::{HardwareText, HostHardware},
     system_protocol_clients::dbus_desktop_buses::SystemBus,
 };
@@ -38,7 +38,7 @@ pub struct CpuIdentity {
 
 #[derive(Debug, Clone)]
 pub enum CpuIdentityMessage {
-    Hardware(Box<SnapshotDelivery<HostHardware>>),
+    Hardware(Box<SnapshotFetch<HostHardware>>),
     State(NodeStateMessage),
 }
 

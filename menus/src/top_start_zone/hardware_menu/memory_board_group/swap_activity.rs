@@ -24,7 +24,7 @@ use sottomano_surfaces::{
     },
 };
 use sottomano_system_readings::{
-    SnapshotDelivery, SnapshotSource,
+    SnapshotFetch, SnapshotSource,
     cpu_memory_compute::swap_paging_activity::{Swap, SwapActivity, SwappedProcesses},
 };
 use sottomano_toml_config::{Config, severity::Severity};
@@ -122,8 +122,8 @@ pub struct SwapPaging {
 
 #[derive(Debug, Clone)]
 pub enum SwapPagingMessage {
-    Activity(SnapshotDelivery<SwapActivity>),
-    SwappedProcesses(SnapshotDelivery<SwappedProcesses>),
+    Activity(SnapshotFetch<SwapActivity>),
+    SwappedProcesses(SnapshotFetch<SwappedProcesses>),
     State(NodeStateMessage),
 }
 

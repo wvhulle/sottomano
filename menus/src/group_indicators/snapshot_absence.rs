@@ -12,7 +12,7 @@ pub enum Staleness<S: SnapshotSource> {
 
 pub enum AbsenceCause<S: SnapshotSource> {
     Awaiting,
-    SourceAbsent,
+    SourceAbsent(S::Error),
     FetchFailed(S::Error),
 }
 
@@ -24,7 +24,7 @@ impl<S: SnapshotSource> AbsenceCause<S> {
                 activity: Activity::Pending,
                 ..StatusLook::default()
             },
-            AbsenceCause::SourceAbsent => StatusLook {
+            AbsenceCause::SourceAbsent(_) => StatusLook {
                 activity: Activity::Off,
                 ..StatusLook::default()
             },
@@ -39,8 +39,8 @@ impl<S: SnapshotSource> AbsenceCause<S> {
     pub fn source_state(&self) -> Section {
         match self {
             AbsenceCause::Awaiting => Section::source_state::<S>(SourceDelivery::Loading, ""),
-            AbsenceCause::SourceAbsent => {
-                Section::source_state::<S>(SourceDelivery::Failed, "not present on this system")
+            AbsenceCause::SourceAbsent(absence) => {
+                Section::source_state::<S>(SourceDelivery::Failed, absence.to_string())
             }
             AbsenceCause::FetchFailed(fetch_failure) => {
                 Section::source_state::<S>(SourceDelivery::Failed, fetch_failure.to_string())

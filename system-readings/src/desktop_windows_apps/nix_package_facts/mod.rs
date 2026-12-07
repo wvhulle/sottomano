@@ -10,10 +10,10 @@ use futures::{Stream, StreamExt, stream};
 use serde::Deserialize;
 
 use crate::{
-    SnapshotDelivery, SnapshotSource,
+    SnapshotFetch, SnapshotSource, SourcePresence,
     backing_service_availability::AvailabilityStreams,
     blocking_background_work::{Panicked, blocking_poll},
-    delivery_cadence_drivers::PeriodicPolling,
+    delivery_cadence_drivers::{DeliveryCadence, PeriodicPolling},
     desktop_windows_apps::{
         nix_flake_pin::{FlakePin, evaluate_version},
         nix_store_provenance::{LaunchPackaging, PackageVersion, Provenance, StorePackage},
@@ -25,6 +25,8 @@ use crate::{
 mod nixpkgs_meta_entry;
 
 use nixpkgs_meta_entry::nixpkgs_listing;
+
+const NIX_PACKAGE_FACTS_POLLING: PeriodicPolling = PeriodicPolling::every(Duration::from_secs(600));
 
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub struct PackageWatch {
@@ -158,18 +160,24 @@ impl SnapshotSource for NixPackageFacts {
 
     const NAME: &'static str = "Nix";
 
-    fn delivery_stream(inputs: PackageWatch) -> impl Stream<Item = SnapshotDelivery<Self>> + Send {
+    fn snapshot_stream(inputs: PackageWatch) -> impl Stream<Item = SnapshotFetch<Self>> + Send {
         stream::once(shell_command_output::program_availability("nix")).while_available(
             move || {
-                PeriodicPolling::every(Duration::from_secs(600))
-                    .poll_deliveries_after_setup(
-                        InstalledPackage::read(inputs.clone()),
-                        Self::poll_upstream,
-                    )
-                    .map(absent_outside_store)
+                NIX_PACKAGE_FACTS_POLLING.poll_deliveries_after_setup(
+                    InstalledPackage::read(inputs.clone()),
+                    Self::poll_upstream,
+                )
             },
-            || SnapshotDelivery::SourceUnavailable,
+            || {
+                Err(Error::Command(shell_command_output::Error::NotInstalled {
+                    program: "nix".to_owned(),
+                }))
+            },
         )
+    }
+
+    fn delivery_cadence(&self) -> DeliveryCadence {
+        DeliveryCadence::PeriodicPolling(NIX_PACKAGE_FACTS_POLLING)
     }
 }
 
@@ -237,18 +245,6 @@ impl NixPackageFacts {
     }
 }
 
-fn absent_outside_store(
-    delivery: SnapshotDelivery<NixPackageFacts>,
-) -> SnapshotDelivery<NixPackageFacts> {
-    match delivery {
-        SnapshotDelivery::SnapshotDelivered {
-            snapshot_fetch: Err(Error::OutsideStore),
-            ..
-        } => SnapshotDelivery::SourceUnavailable,
-        delivered => delivered,
-    }
-}
-
 fn hovered_package(watched: &Watched) -> Result<StorePackage, Error> {
     let launched = launch(watched.pid).ok_or(Error::OutsideStore)?;
     let LaunchBinary::Resolved(binary) = &launched.binary else {
@@ -300,6 +296,18 @@ async fn upstream_state(package: &StorePackage, root: &str, branch: &str) -> Ups
     } else {
         UpstreamState::Newer {
             version: evaluated.version,
+        }
+    }
+}
+
+impl From<Error> for SourcePresence {
+    fn from(failure: Error) -> Self {
+        match failure {
+            Error::OutsideStore
+            | Error::Command(shell_command_output::Error::NotInstalled { .. }) => {
+                SourcePresence::Absent
+            }
+            _ => SourcePresence::Present,
         }
     }
 }

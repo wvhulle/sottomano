@@ -17,7 +17,7 @@ use sottomano_surfaces::{
     shell_theme::menu_row_metrics::menu_metrics,
 };
 use sottomano_system_readings::{
-    SnapshotDelivery, SnapshotSource,
+    SnapshotFetch, SnapshotSource,
     cpu_memory_compute::{
         amd_l3_pmu_cache_traffic::L3CacheTraffic,
         amd_x3d_cache_preference::X3dCachePreference,
@@ -96,10 +96,10 @@ pub struct ComputeGroup {
 
 #[derive(Debug, Clone)]
 pub enum ComputeMessage {
-    CpuClock(SnapshotDelivery<CpuClock>),
-    CpuTemperature(SnapshotDelivery<Temperature>),
-    CoreLoads(SnapshotDelivery<CpuCoreLoads>),
-    CacheTraffic(SnapshotDelivery<L3CacheTraffic>),
+    CpuClock(SnapshotFetch<CpuClock>),
+    CpuTemperature(SnapshotFetch<Temperature>),
+    CoreLoads(SnapshotFetch<CpuCoreLoads>),
+    CacheTraffic(SnapshotFetch<L3CacheTraffic>),
     CpuLoad(CpuLoadMessage),
     CpuFrequency(NodeStateMessage),
     CpuClockLimits(NodeStateMessage),

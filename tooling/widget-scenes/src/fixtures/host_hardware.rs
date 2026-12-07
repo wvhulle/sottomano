@@ -1,7 +1,7 @@
 use bytesize::ByteSize;
 use chrono::{TimeZone, Utc};
 use sottomano_system_readings::{
-    SnapshotDelivery,
+    SnapshotFetch,
     cpu_memory_compute::cpu_topology::{Chiplet, CoreGroup, CoreRole, CpuTopology, PhysicalCore},
     host_machine_identity::{
         fwupd_firmware_upgrades::FirmwareReleaseDate,
@@ -51,8 +51,8 @@ fn chiplet_core_group(role: CoreRole, position: usize, shared_cache_mebibytes: f
     )
 }
 
-pub fn ryzen_workstation_delivery() -> Box<SnapshotDelivery<HostHardware>> {
-    Box::new(SnapshotDelivery::single_read(Ok(ryzen_workstation())))
+pub fn ryzen_workstation_delivery() -> Box<SnapshotFetch<HostHardware>> {
+    Box::new(Ok(ryzen_workstation()))
 }
 
 fn ryzen_workstation() -> HostHardware {

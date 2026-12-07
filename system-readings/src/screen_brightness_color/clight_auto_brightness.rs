@@ -1,12 +1,12 @@
 use std::{env, path::PathBuf};
 
-use futures::{Stream, StreamExt};
+use futures::{Stream, StreamExt, TryStreamExt};
 use zbus::{Connection, proxy, proxy::CacheProperties};
 
 use crate::{
-    SnapshotDelivery, SnapshotSource,
+    SnapshotFetch, SnapshotSource,
     backing_service_availability::AvailabilityStreams,
-    delivery_cadence_drivers::ChangeTriggerStreams,
+    delivery_cadence_drivers::{ChangeTriggerStreams, DeliveryCadence, live_push_deliveries},
     system_protocol_clients::{
         dbus_desktop_buses::{BusReadError, SessionBus, name_owned},
         inotify_directory_changes::{WatchTarget, changes},
@@ -65,17 +65,18 @@ impl SnapshotSource for AutoBrightness {
 
     const NAME: &'static str = "Auto-brightness";
 
-    fn delivery_stream(
-        session_bus: SessionBus,
-    ) -> impl Stream<Item = SnapshotDelivery<Self>> + Send {
+    fn snapshot_stream(session_bus: SessionBus) -> impl Stream<Item = SnapshotFetch<Self>> + Send {
         name_owned(session_bus.connection.clone(), CLIGHT_SERVICE).while_available(
             move || {
                 let session_bus = session_bus.clone();
-                SnapshotDelivery::live_push_deliveries(session_bus, calibration_changes)
-                    .map(SnapshotDelivery::unavailable_when_absent)
+                live_push_deliveries(session_bus, calibration_changes)
             },
-            || SnapshotDelivery::SourceUnavailable,
+            || Err(BusReadError::Absent),
         )
+    }
+
+    fn delivery_cadence(&self) -> DeliveryCadence {
+        DeliveryCadence::LivePush
     }
 }
 

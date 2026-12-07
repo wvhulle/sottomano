@@ -6,7 +6,7 @@ mod service_errors;
 
 pub use journal_scope_group::{JournalScopeGroup, JournalScopeMessage};
 use sottomano_system_readings::{
-    SnapshotDelivery, SnapshotSource,
+    SnapshotFetch, SnapshotSource,
     systemd_units_journal::{
         SystemdUnitScope, journal_coredumps::CoredumpEntry, journal_oom_kills::OomKillEntry,
         journal_service_errors::ServiceErrorEntry,
@@ -32,28 +32,18 @@ pub(super) fn shown_while_alerting(
 }
 
 pub(super) fn scoped_delivery<Snapshot>(
-    delivery: &SnapshotDelivery<Snapshot>,
+    delivery: &SnapshotFetch<Snapshot>,
     unit_scope: SystemdUnitScope,
     part_in_scope: impl Fn(&Snapshot, SystemdUnitScope) -> Snapshot,
-) -> SnapshotDelivery<Snapshot>
+) -> SnapshotFetch<Snapshot>
 where
     Snapshot: SnapshotSource,
     Snapshot::Error: Clone,
 {
-    match delivery {
-        SnapshotDelivery::SourceUnavailable => SnapshotDelivery::SourceUnavailable,
-        SnapshotDelivery::SnapshotDelivered {
-            snapshot_fetch,
-            delivery_cadence,
-        } => SnapshotDelivery::SnapshotDelivered {
-            snapshot_fetch: snapshot_fetch
-                .as_ref()
-                .map(|snapshot| part_in_scope(snapshot, unit_scope))
-                .map_err(Clone::clone),
-            delivery_cadence: *delivery_cadence,
-        },
-        SnapshotDelivery::SnapshotUnchanged => SnapshotDelivery::SnapshotUnchanged,
-    }
+    delivery
+        .as_ref()
+        .map(|snapshot| part_in_scope(snapshot, unit_scope))
+        .map_err(Clone::clone)
 }
 
 pub(super) fn coredumps_in_scope(

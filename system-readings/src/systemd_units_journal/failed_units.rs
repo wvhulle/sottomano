@@ -1,4 +1,4 @@
-use futures::{Stream, StreamExt, stream};
+use futures::{Stream, StreamExt, TryStreamExt, stream};
 use tokio::task::spawn_blocking;
 use zbus::{proxy::CacheProperties, zvariant::OwnedObjectPath};
 
@@ -7,8 +7,8 @@ use super::{
     UnitRow, UnitStateChange, manager_signal, state_changed_at, systemd_signal,
 };
 use crate::{
-    SnapshotDelivery, SnapshotSource,
-    delivery_cadence_drivers::ChangeTriggerStreams,
+    SnapshotFetch, SnapshotSource,
+    delivery_cadence_drivers::{ChangeTriggerStreams, DeliveryCadence},
     system_protocol_clients::{
         dbus_change_signals::change_triggers,
         dbus_desktop_buses::{OnBus, ScopeBus},
@@ -73,15 +73,18 @@ impl SnapshotSource for FailedUnits {
 
     const NAME: &'static str = "Failed systemd units";
 
-    fn delivery_stream(
+    fn snapshot_stream(
         systemd: OnBus<ScopeBus, SystemdUnitScope>,
-    ) -> impl Stream<Item = SnapshotDelivery<Self>> + Send {
+    ) -> impl Stream<Item = SnapshotFetch<Self>> + Send {
         let scope = systemd.inputs;
         subscribed(systemd.connection(), move |connection| {
             watch_failed(connection, scope)
         })
         .map(move |listed| listed.map(|units| FailedUnits { units, scope }))
-        .map(SnapshotDelivery::live_push)
+    }
+
+    fn delivery_cadence(&self) -> DeliveryCadence {
+        DeliveryCadence::LivePush
     }
 }
 

@@ -31,7 +31,7 @@ use sottomano_surfaces::{
     },
 };
 use sottomano_system_readings::{
-    SnapshotDelivery, SnapshotSource,
+    SnapshotFetch, SnapshotSource,
     caldav_tasks_events::{
         agenda_moment_zones::AgendaMoment,
         caldav_event_query::{EventPhase, UpcomingEvent},
@@ -253,7 +253,7 @@ pub struct UpcomingEvents {
 
 #[derive(Debug, Clone)]
 pub enum UpcomingEventsMessage {
-    Events(Box<SnapshotDelivery<UpcomingEventList>>),
+    Events(Box<SnapshotFetch<UpcomingEventList>>),
     State(NodeStateMessage),
 }
 

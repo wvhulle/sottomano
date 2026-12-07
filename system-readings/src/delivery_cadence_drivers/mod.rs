@@ -3,7 +3,7 @@ mod snapshot_delivery_constructors;
 
 use std::{
     collections::VecDeque,
-    future::{Future, ready},
+    future::Future,
     io,
     pin::Pin,
     task::{Context, Poll, ready as ready_poll},
@@ -15,9 +15,10 @@ use futures::{
     stream::{Fuse, FusedStream},
 };
 use pin_project_lite::pin_project;
+pub use snapshot_delivery_constructors::{live_push_deliveries, single_read_deliveries};
 use tokio::time::{Instant as TokioClockInstant, Sleep, sleep, sleep_until};
 
-use crate::{SnapshotDelivery, SnapshotSource};
+use crate::{SnapshotFetch, SnapshotSource, SourcePresence};
 
 #[derive(Debug, Clone, PartialEq, thiserror::Error)]
 pub enum ChangeWatchFailure {
@@ -247,52 +248,6 @@ where
     }
 }
 
-struct LastDeliveredSnapshot<Source> {
-    snapshot: Source,
-    delivery_cadence: DeliveryCadence,
-}
-
-pub trait SnapshotDeliveryStreams<Source: SnapshotSource>:
-    Stream<Item = SnapshotDelivery<Source>> + Sized
-{
-    fn repeats_as_unchanged(self) -> impl Stream<Item = SnapshotDelivery<Source>> + Send
-    where
-        Self: Send,
-        Source: PartialEq,
-    {
-        self.scan(
-            None,
-            |last_delivered: &mut Option<LastDeliveredSnapshot<Source>>, delivery| {
-                let SnapshotDelivery::SnapshotDelivered {
-                    snapshot_fetch: Ok(snapshot),
-                    delivery_cadence,
-                } = &delivery
-                else {
-                    *last_delivered = None;
-                    return ready(Some(delivery));
-                };
-                let repeated_snapshot = last_delivered.as_ref().is_some_and(|last| {
-                    last.snapshot == *snapshot && last.delivery_cadence == *delivery_cadence
-                });
-                *last_delivered = Some(LastDeliveredSnapshot {
-                    snapshot: snapshot.clone(),
-                    delivery_cadence: *delivery_cadence,
-                });
-                ready(Some(if repeated_snapshot {
-                    SnapshotDelivery::SnapshotUnchanged
-                } else {
-                    delivery
-                }))
-            },
-        )
-    }
-}
-
-impl<Source: SnapshotSource, DeliveryStream: Stream<Item = SnapshotDelivery<Source>>>
-    SnapshotDeliveryStreams<Source> for DeliveryStream
-{
-}
-
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct PeriodicPolling {
     pub poll_period: Duration,
@@ -312,6 +267,16 @@ pub enum SamplingNeed {
     Settled,
 }
 
+impl SamplingNeed {
+    #[must_use]
+    pub const fn cadence(self, recheck: PeriodicPolling) -> DeliveryCadence {
+        match self {
+            SamplingNeed::KeepSampling => DeliveryCadence::LivePushWithRecheck(recheck),
+            SamplingNeed::Settled => DeliveryCadence::LivePush,
+        }
+    }
+}
+
 pub fn triggered_deliveries_with_recheck<Source, State, TriggerFailure, ReadFuture>(
     triggers: impl Stream<Item = Result<(), TriggerFailure>> + Send + 'static,
     minimum_trigger_gap: Duration,
@@ -319,34 +284,28 @@ pub fn triggered_deliveries_with_recheck<Source, State, TriggerFailure, ReadFutu
     carried_state: State,
     read: impl FnMut(State) -> ReadFuture + Send + 'static,
     sampling_need: fn(&Result<Source, Source::Error>) -> SamplingNeed,
-) -> impl Stream<Item = SnapshotDelivery<Source>> + Send
+) -> impl Stream<Item = SnapshotFetch<Source>> + Send
 where
     Source: SnapshotSource,
     State: Send + 'static,
     TriggerFailure: Into<Source::Error>,
     ReadFuture: Future<Output = CarriedRead<State, Result<Source, Source::Error>>> + Send + 'static,
 {
-    let delivery_cadence_after =
-        move |snapshot_fetch: &Result<Source, Source::Error>| match sampling_need(snapshot_fetch) {
-            SamplingNeed::KeepSampling => DeliveryCadence::LivePushWithRecheck(recheck),
-            SamplingNeed::Settled => DeliveryCadence::LivePush,
-        };
-    triggers
-        .paced_rereads_carrying(
-            minimum_trigger_gap,
-            carried_state,
-            read,
-            move |snapshot_fetch| match delivery_cadence_after(snapshot_fetch) {
-                DeliveryCadence::LivePushWithRecheck(polling) => RereadSchedule::RecheckAt(
-                    TokioClockInstant::now().into_std() + polling.poll_period,
-                ),
-                DeliveryCadence::PeriodicPolling(_)
-                | DeliveryCadence::LivePush
-                | DeliveryCadence::SingleRead => RereadSchedule::WaitForTrigger,
-            },
-        )
-        .map(move |snapshot_fetch| SnapshotDelivery::SnapshotDelivered {
-            delivery_cadence: delivery_cadence_after(&snapshot_fetch),
-            snapshot_fetch,
-        })
+    triggers.paced_rereads_carrying(
+        minimum_trigger_gap,
+        carried_state,
+        read,
+        move |snapshot_fetch| match sampling_need(snapshot_fetch) {
+            SamplingNeed::KeepSampling => {
+                RereadSchedule::RecheckAt(TokioClockInstant::now().into_std() + recheck.poll_period)
+            }
+            SamplingNeed::Settled => RereadSchedule::WaitForTrigger,
+        },
+    )
+}
+
+impl From<ChangeWatchFailure> for SourcePresence {
+    fn from(_failure: ChangeWatchFailure) -> Self {
+        SourcePresence::Present
+    }
 }

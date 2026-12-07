@@ -11,7 +11,7 @@ use sottomano_surfaces::{
     indicator_group_identity::NodeName, shell_theme::menu_row_metrics::menu_metrics,
 };
 use sottomano_system_readings::{
-    SnapshotDelivery,
+    SnapshotFetch,
     battery_power_profiles::{
         cpu_tuning_platform_profile::CpuTuning,
         power_profiles_daemon::{Conditions, Profile, ProfileStatus},
@@ -55,7 +55,7 @@ pub enum PowerProfileMessage {
     Slider(ControlMessage),
     SwitchToProfile(Profile),
     BatteryObserved(Box<Battery>),
-    CpuTuning(SnapshotDelivery<CpuTuning>),
+    CpuTuning(SnapshotFetch<CpuTuning>),
     State(NodeStateMessage),
 }
 

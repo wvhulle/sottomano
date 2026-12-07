@@ -3,7 +3,7 @@ use std::collections::BTreeMap;
 use iced::Subscription;
 use sottomano_surfaces::background_runtime::clock::Clock;
 use sottomano_system_readings::{
-    SnapshotDelivery, SnapshotSource,
+    SnapshotFetch, SnapshotSource,
     ci_runner_tasks::{
         CiRunnerTasks,
         forgejo_runner_tasks::{ForgejoRunnerTasks, ForgejoRunnerWatch},
@@ -77,7 +77,7 @@ impl<S: CiRunnerSnapshot> Default for CiRunnerWatches<S> {
 impl<S: CiRunnerSnapshot> CiRunnerWatches<S> {
     pub fn subscription<Message: Send + 'static>(
         &self,
-        delivered: fn(String, SnapshotDelivery<S>) -> Message,
+        delivered: fn(String, SnapshotFetch<S>) -> Message,
     ) -> Subscription<Message> {
         Subscription::batch(self.discovered_runners.iter().map(|discovered| {
             NodeFeed::keyed::<S, String>(
@@ -100,7 +100,7 @@ impl<S: CiRunnerSnapshot> CiRunnerWatches<S> {
         self.discovered_runners = discovered_runners;
     }
 
-    pub fn receive(&mut self, runner_label: String, delivery: SnapshotDelivery<S>, clock: Clock) {
+    pub fn receive(&mut self, runner_label: String, delivery: SnapshotFetch<S>, clock: Clock) {
         self.runners
             .entry(runner_label)
             .or_default()

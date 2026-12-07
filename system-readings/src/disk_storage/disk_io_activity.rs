@@ -11,11 +11,13 @@ use uom::si::{
 
 use super::block_filesystem_mounts::KernelDevice;
 use crate::{
-    SnapshotDelivery, SnapshotSource,
-    delivery_cadence_drivers::PeriodicPolling,
+    SnapshotFetch, SnapshotSource,
+    delivery_cadence_drivers::{DeliveryCadence, PeriodicPolling},
     restarting_counters::count_since_counter_restart,
     system_protocol_clients::sysfs_attribute_reads::{FileReadError, read_field, unparsable_file},
 };
+
+const DISK_ACTIVITY_POLLING: PeriodicPolling = PeriodicPolling::every(SAMPLE_INTERVAL);
 
 const SAMPLE_INTERVAL: Duration = Duration::from_secs(3);
 const SAMPLE_WINDOW: Duration = Duration::from_secs(1);
@@ -47,10 +49,12 @@ impl SnapshotSource for DiskActivity {
 
     const NAME: &'static str = "Disk activity";
 
-    fn delivery_stream(
-        disk: Self::StreamInputs,
-    ) -> impl Stream<Item = SnapshotDelivery<Self>> + Send {
-        PeriodicPolling::every(SAMPLE_INTERVAL).poll_deliveries(move || Self::poll(disk.clone()))
+    fn snapshot_stream(disk: Self::StreamInputs) -> impl Stream<Item = SnapshotFetch<Self>> + Send {
+        DISK_ACTIVITY_POLLING.poll_deliveries(move || Self::poll(disk.clone()))
+    }
+
+    fn delivery_cadence(&self) -> DeliveryCadence {
+        DeliveryCadence::PeriodicPolling(DISK_ACTIVITY_POLLING)
     }
 }
 

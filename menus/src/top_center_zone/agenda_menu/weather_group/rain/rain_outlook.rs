@@ -10,7 +10,7 @@ use sottomano_surfaces::{
     },
 };
 use sottomano_system_readings::{
-    SnapshotDelivery,
+    SnapshotFetch,
     weather::{buienradar_rain::Rain, open_meteo_precipitation_model::PrecipitationModel},
 };
 use sottomano_toml_config::Config;
@@ -35,8 +35,8 @@ pub struct RainOutlook {
 
 #[derive(Debug, Clone)]
 pub enum RainOutlookMessage {
-    Rain(SnapshotDelivery<Rain>),
-    PrecipitationModel(SnapshotDelivery<PrecipitationModel>),
+    Rain(SnapshotFetch<Rain>),
+    PrecipitationModel(SnapshotFetch<PrecipitationModel>),
     State(NodeStateMessage),
 }
 

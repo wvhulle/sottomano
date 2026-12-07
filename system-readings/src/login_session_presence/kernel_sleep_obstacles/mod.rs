@@ -5,8 +5,8 @@ use futures::{Stream, StreamExt, future::ready, stream};
 use zbus::proxy::CacheProperties;
 
 use crate::{
-    SnapshotDelivery, SnapshotSource,
-    delivery_cadence_drivers::ChangeTriggerStreams,
+    SnapshotFetch, SnapshotSource,
+    delivery_cadence_drivers::{ChangeTriggerStreams, DeliveryCadence, live_push_deliveries},
     host_machine_identity::hostname1_os_identity::at_micros,
     login_session_presence::{
         cgroup_inhibitor_app_names::InhibitorAppNames,
@@ -226,11 +226,14 @@ impl SnapshotSource for SleepObstacles {
 
     const NAME: &'static str = "Sleep obstacles";
 
-    fn delivery_stream(
+    fn snapshot_stream(
         watch: OnBus<SystemBus, Duration>,
-    ) -> impl Stream<Item = SnapshotDelivery<Self>> + Send {
-        SnapshotDelivery::live_push_deliveries(watch, obstacle_changes)
-            .map(SnapshotDelivery::unavailable_when_absent)
+    ) -> impl Stream<Item = SnapshotFetch<Self>> + Send {
+        live_push_deliveries(watch, obstacle_changes)
+    }
+
+    fn delivery_cadence(&self) -> DeliveryCadence {
+        DeliveryCadence::LivePush
     }
 }
 

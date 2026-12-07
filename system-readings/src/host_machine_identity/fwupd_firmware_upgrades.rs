@@ -6,9 +6,9 @@ use sottomano_toml_config::severity::{Crossing, Severity, SeverityLimits};
 use zbus::{proxy, proxy::CacheProperties};
 
 use crate::{
-    SnapshotDelivery, SnapshotSource,
+    SnapshotFetch, SnapshotSource,
     backing_service_availability::AvailabilityStreams,
-    delivery_cadence_drivers::ChangeTriggerStreams,
+    delivery_cadence_drivers::{ChangeTriggerStreams, DeliveryCadence},
     host_machine_identity::udev_hardware_identity::{HardwareText, reported},
     system_protocol_clients::{
         dbus_desktop_buses::{
@@ -138,15 +138,16 @@ impl SnapshotSource for Vec<FirmwareUpgrade> {
 
     const NAME: &'static str = "Firmware upgrades";
 
-    fn delivery_stream(system_bus: SystemBus) -> impl Stream<Item = SnapshotDelivery<Self>> + Send {
+    fn snapshot_stream(system_bus: SystemBus) -> impl Stream<Item = SnapshotFetch<Self>> + Send {
         let system = system_bus.connection;
         name_owned(system.clone(), FWUPD_SERVICE).while_available(
-            move || {
-                signalled_upgrades(system.clone())
-                    .map(|upgrades| SnapshotDelivery::live_push(upgrades).unavailable_when_absent())
-            },
-            || SnapshotDelivery::SourceUnavailable,
+            move || signalled_upgrades(system.clone()).map(|upgrades| upgrades),
+            || Err(BusReadError::Absent),
         )
+    }
+
+    fn delivery_cadence(&self) -> DeliveryCadence {
+        DeliveryCadence::LivePush
     }
 }
 

@@ -26,7 +26,7 @@ use sottomano_surfaces::{
     shell_theme::menu_row_metrics::menu_metrics,
 };
 use sottomano_system_readings::{
-    SnapshotDelivery, screen_brightness_color::gammarelay_color_temperature::ColorTemperature,
+    SnapshotFetch, screen_brightness_color::gammarelay_color_temperature::ColorTemperature,
 };
 use sottomano_toml_config::Config;
 use uom::si::thermodynamic_temperature::kelvin;
@@ -62,7 +62,7 @@ pub struct ColorTemperatureGroup {
 
 #[derive(Debug, Clone)]
 pub enum ColorTemperatureMessage {
-    Gamma(SnapshotDelivery<ColorTemperature>),
+    Gamma(SnapshotFetch<ColorTemperature>),
     Warmth(GammaSliderMessage),
     Dimming(GammaSliderMessage),
     SunFollow(SunFollowMessage),

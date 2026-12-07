@@ -15,7 +15,7 @@ use sottomano_surfaces::{
     shell_theme::menu_row_metrics::menu_metrics,
 };
 use sottomano_system_readings::{
-    SnapshotDelivery,
+    SnapshotFetch,
     network_connectivity::{tailscale_exit_nodes::TailscaleExitNodes, tailscale_status::Tailscale},
 };
 use sottomano_toml_config::Config;
@@ -75,8 +75,8 @@ pub struct TailnetGroup {
 
 #[derive(Debug, Clone)]
 pub enum TailnetMessage {
-    Tailscale(SnapshotDelivery<Tailscale>),
-    ExitNodes(SnapshotDelivery<TailscaleExitNodes>),
+    Tailscale(SnapshotFetch<Tailscale>),
+    ExitNodes(SnapshotFetch<TailscaleExitNodes>),
     Membership(TailnetRowMessage),
     OwnNode(NodeStateMessage),
     InboundAccess(InboundAccessMessage),

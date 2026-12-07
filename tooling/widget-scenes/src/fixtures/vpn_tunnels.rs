@@ -15,15 +15,11 @@ use sottomano_menus::{
 use sottomano_surfaces::{
     background_runtime::clock::Clock, indicator_group_identity::IndicatorGroupFamily,
 };
-use sottomano_system_readings::{
-    SnapshotDelivery,
-    delivery_cadence_drivers::{DeliveryCadence, PeriodicPolling},
-    network_connectivity::{
-        network_manager_proxies::NmConnectionSwitch,
-        wireguard_tunnels::{
-            self, PeerEndpoint, PeerStatistics, PeerTraffic, StatisticsAccess, Tunnel,
-            TunnelActivity, TunnelAddress, TunnelOrigin, TunnelRole, Wireguard,
-        },
+use sottomano_system_readings::network_connectivity::{
+    network_manager_proxies::NmConnectionSwitch,
+    wireguard_tunnels::{
+        self, PeerEndpoint, PeerStatistics, PeerTraffic, StatisticsAccess, Tunnel, TunnelActivity,
+        TunnelAddress, TunnelOrigin, TunnelRole, Wireguard,
     },
 };
 use sottomano_toml_config::screen_edges::Position;
@@ -59,12 +55,9 @@ enum LabTunnelLink {
 }
 
 fn tunnels_delivered(lab_link: LabTunnelLink) -> VpnTunnelsMessage {
-    VpnTunnelsMessage::Wireguard(SnapshotDelivery::fixture_delivered(
-        Ok(Wireguard {
-            tunnels: vec![home_wireguard_server(), lab_wireguard_tunnel(lab_link)],
-        }),
-        DeliveryCadence::PeriodicPolling(PeriodicPolling::every(Duration::from_secs(5))),
-    ))
+    VpnTunnelsMessage::Wireguard(Ok(Wireguard {
+        tunnels: vec![home_wireguard_server(), lab_wireguard_tunnel(lab_link)],
+    }))
 }
 
 pub fn on_press(pressed_switch: &NmConnectionSwitch) -> Vec<PanelMenusMessage> {
@@ -157,9 +150,7 @@ pub fn on_hover() -> Vec<PanelMenusMessage> {
     .map(|(interface, tunnel_ip)| {
         network_message(VpnTunnelsMessage::Tunnel(
             interface.to_owned(),
-            WireguardTunnelMessage::Address(SnapshotDelivery::single_read(Ok(
-                TunnelAddress::Assigned(tunnel_ip.to_owned()),
-            ))),
+            WireguardTunnelMessage::Address(Ok(TunnelAddress::Assigned(tunnel_ip.to_owned()))),
         ))
     })
     .collect()

@@ -19,7 +19,7 @@ use sottomano_surfaces::{
     },
 };
 use sottomano_system_readings::{
-    SnapshotDelivery, SnapshotSource,
+    SnapshotFetch, SnapshotSource,
     ai_usage_spend::{
         copilot_usage::{CopilotMetered, QuotaReset, USER_ENDPOINT},
         subscription_plan::SubscriptionPlan,
@@ -99,7 +99,7 @@ pub struct CopilotMeteredQuota {
 
 #[derive(Debug, Clone)]
 pub enum CopilotMeteredMessage {
-    Metered(SnapshotDelivery<CopilotMetered>),
+    Metered(SnapshotFetch<CopilotMetered>),
     State(NodeStateMessage),
 }
 

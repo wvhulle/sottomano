@@ -20,7 +20,6 @@ use sottomano_surfaces::{
     background_runtime::clock::Clock, indicator_group_identity::IndicatorGroupFamily,
 };
 use sottomano_system_readings::{
-    SnapshotDelivery,
     delivery_cadence_drivers::{DeliveryCadence, PeriodicPolling},
     steam_client_files::{
         protondb_compatibility_summary::{
@@ -97,28 +96,22 @@ pub fn seed(_clock: Clock) -> MenuSeed {
         ],
         messages: vec![
             PanelMenusMessage::TopEnd(TopEndMessage::Gaming(GamingMenuMessage::SteamDownloads(
-                SteamDownloadsMessage::ContentActivity(SnapshotDelivery::fixture_delivered(
-                    Ok(SteamContentActivity {
-                        download_rate: InformationRate::new::<megabit_per_second>(184.0),
-                        entries: vec![SteamContentEntry::Downloading(downloading_game())],
-                    }),
-                    polled_every(2),
-                )),
+                SteamDownloadsMessage::ContentActivity(Ok(SteamContentActivity {
+                    download_rate: InformationRate::new::<megabit_per_second>(184.0),
+                    entries: vec![SteamContentEntry::Downloading(downloading_game())],
+                })),
             ))),
             PanelMenusMessage::TopEnd(TopEndMessage::Gaming(GamingMenuMessage::SteamGames(
-                SteamGamesMessage::LibraryUsage(SnapshotDelivery::fixture_delivered(
-                    Ok(SteamLibraryUsage {
-                        folders: vec![SteamLibraryFolderUsage {
-                            library_folder: SteamLibraryFolder {
-                                folder_path: PathBuf::from(LIBRARY_FOLDER),
-                                installed_apps: vec![installed_game()],
-                            },
-                            free_bytes: ByteSize::gib(212).as_u64(),
-                        }],
-                        app_kinds: SteamAppKinds::default(),
-                    }),
-                    polled_every(30),
-                )),
+                SteamGamesMessage::LibraryUsage(Ok(SteamLibraryUsage {
+                    folders: vec![SteamLibraryFolderUsage {
+                        library_folder: SteamLibraryFolder {
+                            folder_path: PathBuf::from(LIBRARY_FOLDER),
+                            installed_apps: vec![installed_game()],
+                        },
+                        free_bytes: ByteSize::gib(212).as_u64(),
+                    }],
+                    app_kinds: SteamAppKinds::default(),
+                })),
             ))),
         ],
     }
@@ -132,16 +125,16 @@ pub fn on_hover(app_id: SteamAppId) -> Vec<PanelMenusMessage> {
     vec![PanelMenusMessage::TopEnd(TopEndMessage::Gaming(
         GamingMenuMessage::SteamGames(SteamGamesMessage::Game(
             app_id,
-            SteamGameMessage::ProtonDb(ProtonDbMessage::Compatibility(
-                SnapshotDelivery::single_read(Ok(ProtonDbCompatibility::Rated(ProtonDbSummary {
+            SteamGameMessage::ProtonDb(ProtonDbMessage::Compatibility(Ok(
+                ProtonDbCompatibility::Rated(ProtonDbSummary {
                     tier: ProtonDbTier::Platinum,
                     best_reported_tier: ProtonDbTier::Platinum,
                     trending_tier: ProtonDbTier::Platinum,
                     confidence: ReportConfidence::Strong,
                     score: 0.91,
                     total: 412,
-                }))),
-            )),
+                }),
+            ))),
         )),
     ))]
 }

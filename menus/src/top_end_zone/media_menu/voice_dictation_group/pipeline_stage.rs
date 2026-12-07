@@ -24,7 +24,7 @@ use sottomano_surfaces::{
     },
 };
 use sottomano_system_readings::{
-    SnapshotDelivery, SnapshotSource,
+    SnapshotFetch, SnapshotSource,
     system_protocol_clients::dbus_desktop_buses::SessionBus,
     voice_dictation_input::{
         notulist_dbus_dictation::NotulistDictation,
@@ -144,7 +144,7 @@ pub struct PipelineStageNow {
 
 #[derive(Debug, Clone)]
 pub enum PipelineStageMessage {
-    Pipeline(SnapshotDelivery<NotulistPipeline>),
+    Pipeline(SnapshotFetch<NotulistPipeline>),
     State(NodeStateMessage),
 }
 

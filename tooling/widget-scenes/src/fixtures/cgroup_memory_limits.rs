@@ -1,5 +1,3 @@
-use std::time::Duration;
-
 use bytesize::ByteSize;
 use sottomano_menus::{
     bottom_end_zone::{
@@ -16,9 +14,7 @@ use sottomano_surfaces::{
     background_runtime::clock::Clock, indicator_group_identity::IndicatorGroupFamily,
 };
 use sottomano_system_readings::{
-    SnapshotDelivery,
     cgroup_memory_limits::{LimitedCgroup, LimitedCgroups},
-    delivery_cadence_drivers::{DeliveryCadence, PeriodicPolling},
     system_protocol_clients::sysfs_cgroup_memory::{
         CgroupMemorySample, MemoryBound, MemoryEventCounts, MemoryPressure, SwapUsage,
     },
@@ -86,18 +82,13 @@ pub fn seed(_clock: Clock) -> MenuSeed {
         topic: GroupMenuTopic::Virtualization,
         position: sottomano_toml_config::screen_edges::Position::Top,
         families: vec![IndicatorGroupFamily::CgroupMemoryLimits],
-        messages: [CgroupMemoryLimitsMessage::Cgroups(
-            SnapshotDelivery::fixture_delivered(
-                Ok(LimitedCgroups {
-                    cgroups: vec![
-                        ci_runners_near_their_throttle_mark(),
-                        nix_daemon_building(),
-                        guest_machines(),
-                    ],
-                }),
-                DeliveryCadence::PeriodicPolling(PeriodicPolling::every(Duration::from_secs(5))),
-            ),
-        )]
+        messages: [CgroupMemoryLimitsMessage::Cgroups(Ok(LimitedCgroups {
+            cgroups: vec![
+                ci_runners_near_their_throttle_mark(),
+                nix_daemon_building(),
+                guest_machines(),
+            ],
+        }))]
         .into_iter()
         .map(|message| {
             PanelMenusMessage::BottomEnd(BottomEndMessage::Virtualization(

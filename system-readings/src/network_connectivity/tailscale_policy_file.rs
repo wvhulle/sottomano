@@ -5,8 +5,8 @@ use serde::Deserialize;
 use serde_json::Value;
 
 use crate::{
-    SnapshotDelivery, SnapshotSource,
-    delivery_cadence_drivers::PeriodicPolling,
+    SnapshotFetch, SnapshotSource,
+    delivery_cadence_drivers::{DeliveryCadence, PeriodicPolling},
     network_connectivity::internet_connectivity_gate,
     secret_file_reads::{AuthenticatedFetchError, read_secret},
     system_protocol_clients::{
@@ -14,6 +14,9 @@ use crate::{
         http_json_client::HttpJsonClient,
     },
 };
+
+const TAILSCALE_POLICY_FILE_POLLING: PeriodicPolling =
+    PeriodicPolling::every(Duration::from_mins(5));
 
 const POLICY_FILE_URL: &str = "https://api.tailscale.com/api/v2/tailnet/-/acl";
 pub const ACCESS_CONTROLS_URL: &str = "https://login.tailscale.com/admin/acls";
@@ -185,22 +188,26 @@ impl SnapshotSource for TailscalePolicyFile {
 
     const NAME: &'static str = "Tailscale policy file";
 
-    fn delivery_stream(
+    fn snapshot_stream(
         OnBus {
             bus: system_bus,
             inputs: token_path,
         }: Self::StreamInputs,
-    ) -> impl Stream<Item = SnapshotDelivery<Self>> + Send {
+    ) -> impl Stream<Item = SnapshotFetch<Self>> + Send {
         let http_client = HttpJsonClient::default();
         internet_connectivity_gate::while_online(system_bus, move || {
             let token_path = token_path.clone();
             let http_client = http_client.clone();
-            PeriodicPolling::every(Duration::from_mins(5)).poll_deliveries(move || {
+            TAILSCALE_POLICY_FILE_POLLING.poll_deliveries(move || {
                 let token_path = token_path.clone();
                 let http_client = http_client.clone();
                 async move { Self::poll(&http_client, token_path).await }
             })
         })
+    }
+
+    fn delivery_cadence(&self) -> DeliveryCadence {
+        DeliveryCadence::PeriodicPolling(TAILSCALE_POLICY_FILE_POLLING)
     }
 }
 

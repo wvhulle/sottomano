@@ -11,11 +11,13 @@ use super::{
     kernel_frequency_limit_causes::{CoreLimitCauses, FrequencyLimitCause, core_limit_causes},
 };
 use crate::{
-    SnapshotDelivery, SnapshotSource,
+    SnapshotFetch, SnapshotSource,
     backing_service_availability::{Availability, AvailabilityStreams},
-    delivery_cadence_drivers::PeriodicPolling,
+    delivery_cadence_drivers::{DeliveryCadence, PeriodicPolling},
     system_protocol_clients::sysfs_attribute_reads::FileReadError,
 };
+
+const CPU_CLOCK_POLLING: PeriodicPolling = PeriodicPolling::every(CLOCK_POLLING_PERIOD);
 
 const CLOCK_POLLING_PERIOD: Duration = Duration::from_secs(3);
 
@@ -161,7 +163,7 @@ impl SnapshotSource for CpuClock {
 
     const NAME: &'static str = "CPU clock";
 
-    fn delivery_stream((): ()) -> impl Stream<Item = SnapshotDelivery<Self>> + Send {
+    fn snapshot_stream((): ()) -> impl Stream<Item = SnapshotFetch<Self>> + Send {
         let exposed = async {
             match spawn_blocking(core_freqs).await {
                 Ok(cores) if !cores.is_empty() => Availability::Available,
@@ -170,7 +172,7 @@ impl SnapshotSource for CpuClock {
         };
         stream::once(exposed).while_available(
             move || {
-                PeriodicPolling::every(CLOCK_POLLING_PERIOD).blocking_poll_deliveries_carrying(
+                CPU_CLOCK_POLLING.blocking_poll_deliveries_carrying(
                     || ClockProbe {
                         topology: CpuTopology::detect(),
                         throttle_baseline: ThrottleBaseline::default(),
@@ -178,8 +180,12 @@ impl SnapshotSource for CpuClock {
                     read_cpu_clock,
                 )
             },
-            || SnapshotDelivery::SourceUnavailable,
+            || Err(FileReadError::Missing("CPU frequency scaling")),
         )
+    }
+
+    fn delivery_cadence(&self) -> DeliveryCadence {
+        DeliveryCadence::PeriodicPolling(CPU_CLOCK_POLLING)
     }
 }
 

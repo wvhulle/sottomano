@@ -18,7 +18,7 @@ use sottomano_surfaces::{
     },
 };
 use sottomano_system_readings::{
-    SnapshotDelivery, SnapshotSource, system_protocol_clients::dbus_desktop_buses::SessionBus,
+    SnapshotFetch, SnapshotSource, system_protocol_clients::dbus_desktop_buses::SessionBus,
     voice_dictation_input::notulist_dbus_interface_mismatch::NotulistInterfaceMismatch,
 };
 use sottomano_toml_config::{Config, severity::Severity};
@@ -70,7 +70,7 @@ pub struct InterfaceMismatch {
 
 #[derive(Debug, Clone)]
 pub enum InterfaceMismatchMessage {
-    Mismatch(SnapshotDelivery<NotulistInterfaceMismatch>),
+    Mismatch(SnapshotFetch<NotulistInterfaceMismatch>),
     State(NodeStateMessage),
 }
 

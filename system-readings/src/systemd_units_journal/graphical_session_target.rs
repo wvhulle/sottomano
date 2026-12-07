@@ -1,12 +1,12 @@
 use std::env;
 
-use futures::{Stream, StreamExt, stream};
+use futures::{Stream, stream};
 use sottomano_compositors::compositor_connection::compositor_version;
 use zbus::proxy::CacheProperties;
 
 use crate::{
-    SnapshotDelivery, SnapshotSource,
-    delivery_cadence_drivers::ChangeTriggerStreams,
+    SnapshotFetch, SnapshotSource,
+    delivery_cadence_drivers::{ChangeTriggerStreams, DeliveryCadence, live_push_deliveries},
     non_empty_text::non_empty,
     system_protocol_clients::{
         dbus_change_signals::change_triggers,
@@ -53,8 +53,12 @@ impl SnapshotSource for GraphicalSession {
 
     const NAME: &'static str = "Where apps connect to it";
 
-    fn delivery_stream((): ()) -> impl Stream<Item = SnapshotDelivery<Self>> + Send {
-        stream::once(Self::read()).map(SnapshotDelivery::single_read)
+    fn snapshot_stream((): ()) -> impl Stream<Item = SnapshotFetch<Self>> + Send {
+        stream::once(Self::read())
+    }
+
+    fn delivery_cadence(&self) -> DeliveryCadence {
+        DeliveryCadence::SingleRead
     }
 }
 
@@ -92,11 +96,12 @@ impl SnapshotSource for GraphicalSessionTarget {
 
     const NAME: &'static str = "Desktop startup progress";
 
-    fn delivery_stream(
-        session_bus: SessionBus,
-    ) -> impl Stream<Item = SnapshotDelivery<Self>> + Send {
-        SnapshotDelivery::live_push_deliveries(session_bus, target_changes)
-            .map(SnapshotDelivery::unavailable_when_absent)
+    fn snapshot_stream(session_bus: SessionBus) -> impl Stream<Item = SnapshotFetch<Self>> + Send {
+        live_push_deliveries(session_bus, target_changes)
+    }
+
+    fn delivery_cadence(&self) -> DeliveryCadence {
+        DeliveryCadence::LivePush
     }
 }
 

@@ -7,18 +7,18 @@ use std::{
 };
 
 use bytesize::ByteSize;
-use futures::{Stream, StreamExt};
+use futures::{Stream, StreamExt, TryStreamExt};
 use serde::Deserialize;
 
 use crate::{
-    SnapshotDelivery, SnapshotSource,
+    SnapshotFetch, SnapshotSource,
     backing_service_availability::{Availability, AvailabilityStreams},
     container_family_snapshots::{FamilyDetails, FamilyListings},
     container_run_state::ContainerRunState,
     container_runtime_facts::ContainerMemoryUse,
-    delivery_cadence_drivers::PeriodicPolling,
+    delivery_cadence_drivers::{DeliveryCadence, PeriodicPolling, live_push_deliveries},
     podman_container_engine::libpod_running_containers::{
-        EngineReadError, classified_engine_failure, unavailable_when_socket_missing,
+        EngineReadError, classified_engine_failure,
     },
     system_protocol_clients::{
         http_json_client::UnixSocketJsonClient, inotify_file_presence::path_present,
@@ -42,10 +42,10 @@ impl SnapshotSource for InstanceDaemonProbe {
 
     const NAME: &'static str = "Incus daemon presence";
 
-    fn delivery_stream(
+    fn snapshot_stream(
         instance_daemon: InstanceDaemon,
-    ) -> impl Stream<Item = SnapshotDelivery<Self>> + Send {
-        SnapshotDelivery::live_push_deliveries(instance_daemon, |instance_daemon| {
+    ) -> impl Stream<Item = SnapshotFetch<Self>> + Send {
+        live_push_deliveries(instance_daemon, |instance_daemon| {
             ready(Ok(path_present(instance_daemon.socket_path()).map(
                 |presence| {
                     Ok(InstanceDaemonProbe {
@@ -54,6 +54,10 @@ impl SnapshotSource for InstanceDaemonProbe {
                 },
             )))
         })
+    }
+
+    fn delivery_cadence(&self) -> DeliveryCadence {
+        DeliveryCadence::LivePush
     }
 }
 
@@ -94,21 +98,23 @@ impl SnapshotSource for FamilyListings<DaemonInstanceListing> {
 
     const NAME: &'static str = "Incus instance names";
 
-    fn delivery_stream(
+    fn snapshot_stream(
         instance_daemon: InstanceDaemon,
-    ) -> impl Stream<Item = SnapshotDelivery<Self>> + Send {
+    ) -> impl Stream<Item = SnapshotFetch<Self>> + Send {
         let watched_daemon = instance_daemon;
         path_present(instance_daemon.socket_path()).while_available(
             move || {
                 let watched_daemon = watched_daemon;
-                PeriodicPolling::every(INSTANCE_POLL_PERIOD)
-                    .poll_deliveries(move || async move {
-                        read_daemon_instance_listings(&watched_daemon.socket_path()).await
-                    })
-                    .map(unavailable_when_socket_missing)
+                PeriodicPolling::every(INSTANCE_POLL_PERIOD).poll_deliveries(move || async move {
+                    read_daemon_instance_listings(&watched_daemon.socket_path()).await
+                })
             },
-            || SnapshotDelivery::SourceUnavailable,
+            || Err(EngineReadError::SocketMissing),
         )
+    }
+
+    fn delivery_cadence(&self) -> DeliveryCadence {
+        DeliveryCadence::PeriodicPolling(PeriodicPolling::every(INSTANCE_POLL_PERIOD))
     }
 }
 
@@ -290,20 +296,22 @@ impl SnapshotSource for FamilyDetails<DaemonInstance> {
 
     const NAME: &'static str = "Incus instances";
 
-    fn delivery_stream(
+    fn snapshot_stream(
         instance_daemon: InstanceDaemon,
-    ) -> impl Stream<Item = SnapshotDelivery<Self>> + Send {
+    ) -> impl Stream<Item = SnapshotFetch<Self>> + Send {
         let watched_daemon = instance_daemon;
         path_present(instance_daemon.socket_path()).while_available(
             move || {
                 let watched_daemon = watched_daemon;
-                PeriodicPolling::every(INSTANCE_POLL_PERIOD)
-                    .poll_deliveries(move || async move {
-                        read_daemon_instances(&watched_daemon.socket_path()).await
-                    })
-                    .map(unavailable_when_socket_missing)
+                PeriodicPolling::every(INSTANCE_POLL_PERIOD).poll_deliveries(move || async move {
+                    read_daemon_instances(&watched_daemon.socket_path()).await
+                })
             },
-            || SnapshotDelivery::SourceUnavailable,
+            || Err(EngineReadError::SocketMissing),
         )
+    }
+
+    fn delivery_cadence(&self) -> DeliveryCadence {
+        DeliveryCadence::PeriodicPolling(PeriodicPolling::every(INSTANCE_POLL_PERIOD))
     }
 }

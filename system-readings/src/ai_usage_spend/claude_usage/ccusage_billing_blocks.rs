@@ -6,7 +6,7 @@ use sottomano_toml_config::secrets::StoredSecret;
 
 use super::{Error, local_log_samples};
 use crate::{
-    SnapshotDelivery, SnapshotSource,
+    SnapshotFetch, SnapshotSource,
     ai_usage_spend::{
         calendar_spend_forecast::SpendBudget,
         ccusage_cli_reports::{
@@ -15,7 +15,9 @@ use crate::{
         claude_usage::SubscriptionCoverage,
         usage_quota::Quota,
     },
-    delivery_cadence_drivers::{ChangeTriggerStreams, RereadSchedule},
+    delivery_cadence_drivers::{
+        ChangeTriggerStreams, DeliveryCadence, RereadSchedule, live_push_deliveries,
+    },
 };
 
 #[derive(Debug, Clone, PartialEq)]
@@ -47,9 +49,9 @@ impl SnapshotSource for ClaudeCcusagePeriods {
 
     const NAME: &'static str = "API-priced spend";
 
-    fn delivery_stream(logs: ClaudeLocalLogs) -> impl Stream<Item = SnapshotDelivery<Self>> + Send {
+    fn snapshot_stream(logs: ClaudeLocalLogs) -> impl Stream<Item = SnapshotFetch<Self>> + Send {
         local_log_samples(logs, SubscriptionCoverage::Uncovered, |logs| {
-            SnapshotDelivery::live_push_deliveries(logs, |logs| {
+            live_push_deliveries(logs, |logs| {
                 ready(Ok(ccusage_cli_reports::transcript_changes(
                     Agent::ClaudeCode,
                 )
@@ -60,6 +62,10 @@ impl SnapshotSource for ClaudeCcusagePeriods {
                 )))
             })
         })
+    }
+
+    fn delivery_cadence(&self) -> DeliveryCadence {
+        DeliveryCadence::LivePush
     }
 }
 
@@ -84,9 +90,9 @@ impl SnapshotSource for ClaudeCcusageBlock {
 
     const NAME: &'static str = "5-hour block spend";
 
-    fn delivery_stream(logs: ClaudeLocalLogs) -> impl Stream<Item = SnapshotDelivery<Self>> + Send {
+    fn snapshot_stream(logs: ClaudeLocalLogs) -> impl Stream<Item = SnapshotFetch<Self>> + Send {
         local_log_samples(logs, SubscriptionCoverage::Uncovered, |_| {
-            SnapshotDelivery::live_push_deliveries((), |()| {
+            live_push_deliveries((), |()| {
                 ready(Ok(ccusage_cli_reports::transcript_changes(
                     Agent::ClaudeCode,
                 )
@@ -104,6 +110,10 @@ impl SnapshotSource for ClaudeCcusageBlock {
                 )))
             })
         })
+    }
+
+    fn delivery_cadence(&self) -> DeliveryCadence {
+        DeliveryCadence::LivePush
     }
 }
 

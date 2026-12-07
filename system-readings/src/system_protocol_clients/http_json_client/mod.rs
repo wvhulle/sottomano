@@ -15,6 +15,7 @@ use serde_json::Value;
 use uom::si::{f64::Ratio, ratio::percent};
 
 pub use self::{tcp_json_client::HttpJsonClient, unix_socket_json_client::UnixSocketJsonClient};
+use crate::SourcePresence;
 
 pub const CONNECT_TIMEOUT: Duration = Duration::from_secs(5);
 pub const REQUEST_TIMEOUT: Duration = Duration::from_secs(20);
@@ -198,4 +199,10 @@ fn innermost_cause(failure: &(dyn StdError + 'static)) -> String {
     successors(Some(failure), |&cause| cause.source())
         .last()
         .map_or_else(|| failure.to_string(), ToString::to_string)
+}
+
+impl From<Error> for SourcePresence {
+    fn from(_failure: Error) -> Self {
+        SourcePresence::Present
+    }
 }

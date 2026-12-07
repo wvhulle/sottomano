@@ -1,12 +1,12 @@
 use std::{fs, str::FromStr};
 
 use chrono::{DateTime, Utc};
-use futures::{Stream, StreamExt};
+use futures::{Stream, StreamExt, TryStreamExt};
 use zbus::{proxy, proxy::CacheProperties};
 
 use crate::{
-    SnapshotDelivery, SnapshotSource,
-    delivery_cadence_drivers::ChangeTriggerStreams,
+    SnapshotFetch, SnapshotSource,
+    delivery_cadence_drivers::{ChangeTriggerStreams, DeliveryCadence, live_push_deliveries},
     host_machine_identity::{
         fwupd_firmware_upgrades::FirmwareReleaseDate,
         udev_hardware_identity::{HardwareText, reported},
@@ -96,9 +96,12 @@ impl SnapshotSource for OperatingSystemIdentity {
 
     const NAME: &'static str = "Operating system";
 
-    fn delivery_stream(system_bus: SystemBus) -> impl Stream<Item = SnapshotDelivery<Self>> + Send {
-        SnapshotDelivery::live_push_deliveries(system_bus, identity_changes)
-            .map(SnapshotDelivery::unavailable_when_absent)
+    fn snapshot_stream(system_bus: SystemBus) -> impl Stream<Item = SnapshotFetch<Self>> + Send {
+        live_push_deliveries(system_bus, identity_changes)
+    }
+
+    fn delivery_cadence(&self) -> DeliveryCadence {
+        DeliveryCadence::LivePush
     }
 }
 

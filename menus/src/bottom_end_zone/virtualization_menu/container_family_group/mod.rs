@@ -24,7 +24,7 @@ use sottomano_surfaces::{
     },
 };
 use sottomano_system_commands::sink_write_errors::GuestPowerError;
-use sottomano_system_readings::{SnapshotDelivery, SnapshotSource};
+use sottomano_system_readings::{SnapshotFetch, SnapshotSource};
 use sottomano_toml_config::Config;
 
 pub use self::family_member::{FamilyMemberMessage, FamilyMemberRow, MemberLabel};
@@ -101,9 +101,9 @@ pub struct ContainerFamilyGroup<Family: ContainerFamily> {
 
 #[derive(Debug, Clone)]
 pub enum ContainerFamilyMessage<Family: ContainerFamily> {
-    Probe(SnapshotDelivery<Family::Probe>),
-    Listings(SnapshotDelivery<Family::Listings>),
-    Detail(SnapshotDelivery<Family::Detail>),
+    Probe(SnapshotFetch<Family::Probe>),
+    Listings(SnapshotFetch<Family::Listings>),
+    Detail(SnapshotFetch<Family::Detail>),
     Member(String, FamilyMemberMessage),
     State(NodeStateMessage),
 }

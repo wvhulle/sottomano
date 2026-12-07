@@ -1,8 +1,8 @@
 use futures::{Stream, StreamExt};
 
 use crate::{
-    SnapshotDelivery, SnapshotSource,
-    delivery_cadence_drivers::SnapshotDeliveryStreams,
+    SnapshotFetch, SnapshotSource,
+    delivery_cadence_drivers::DeliveryCadence,
     system_protocol_clients::dbus_desktop_buses::{BusReadError, InterfaceOffer, SessionBus},
     voice_dictation_input::notulist_interface_offers,
 };
@@ -19,22 +19,22 @@ impl SnapshotSource for NotulistInterfaceMismatch {
 
     const NAME: &'static str = "Interface mismatch";
 
-    fn delivery_stream(
-        session_bus: SessionBus,
-    ) -> impl Stream<Item = SnapshotDelivery<Self>> + Send {
-        notulist_interface_offers(session_bus.connection)
-            .map(|offer| match offer {
-                Some(Ok(InterfaceOffer::OtherVersionsOffered {
-                    expected_interface,
-                    offered_versions,
-                })) => SnapshotDelivery::live_push(Ok(NotulistInterfaceMismatch {
-                    expected_interface,
-                    offered_versions,
-                })),
-                Some(Ok(InterfaceOffer::ExpectedInterfaceOffered) | Err(_)) | None => {
-                    SnapshotDelivery::SourceUnavailable
-                }
-            })
-            .repeats_as_unchanged()
+    fn snapshot_stream(session_bus: SessionBus) -> impl Stream<Item = SnapshotFetch<Self>> + Send {
+        notulist_interface_offers(session_bus.connection).map(|offer| match offer {
+            Some(Ok(InterfaceOffer::OtherVersionsOffered {
+                expected_interface,
+                offered_versions,
+            })) => Ok(NotulistInterfaceMismatch {
+                expected_interface,
+                offered_versions,
+            }),
+            Some(Ok(InterfaceOffer::ExpectedInterfaceOffered) | Err(_)) | None => {
+                Err(BusReadError::Absent)
+            }
+        })
+    }
+
+    fn delivery_cadence(&self) -> DeliveryCadence {
+        DeliveryCadence::LivePush
     }
 }

@@ -17,7 +17,7 @@ use sottomano_surfaces::{
     },
 };
 use sottomano_system_readings::{
-    SnapshotDelivery, SnapshotSource,
+    SnapshotFetch, SnapshotSource,
     ai_usage_spend::{
         openrouter_credits::{CreditStanding, KeyLimit, LimitReset, OpenRouterStrictBudget},
         spend_money::Money,
@@ -98,7 +98,7 @@ pub struct StrictBudget {
 
 #[derive(Debug, Clone)]
 pub enum StrictBudgetMessage {
-    Budget(SnapshotDelivery<OpenRouterStrictBudget>),
+    Budget(SnapshotFetch<OpenRouterStrictBudget>),
     State(NodeStateMessage),
 }
 

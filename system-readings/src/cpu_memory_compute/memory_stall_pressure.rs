@@ -5,9 +5,13 @@ use procfs::{Current, MemoryPressure, PressureRecord};
 use uom::si::{f64::Ratio, ratio::percent};
 
 use crate::{
-    SnapshotDelivery, SnapshotSource, delivery_cadence_drivers::PeriodicPolling,
+    SnapshotFetch, SnapshotSource,
+    delivery_cadence_drivers::{DeliveryCadence, PeriodicPolling},
     system_protocol_clients::sysfs_attribute_reads::FileReadError,
 };
+
+const MEMORY_STALL_PRESSURE_POLLING: PeriodicPolling =
+    PeriodicPolling::every(Duration::from_secs(2));
 
 const MEMORY_PRESSURE: &str = "/proc/pressure/memory";
 
@@ -40,11 +44,12 @@ impl SnapshotSource for MemoryStallPressure {
 
     const NAME: &'static str = "RAM pressure";
 
-    fn delivery_stream(
-        (): Self::StreamInputs,
-    ) -> impl Stream<Item = SnapshotDelivery<Self>> + Send {
-        PeriodicPolling::every(Duration::from_secs(2))
-            .blocking_poll_deliveries(read_memory_stall_pressure)
+    fn snapshot_stream((): Self::StreamInputs) -> impl Stream<Item = SnapshotFetch<Self>> + Send {
+        MEMORY_STALL_PRESSURE_POLLING.blocking_poll_deliveries(read_memory_stall_pressure)
+    }
+
+    fn delivery_cadence(&self) -> DeliveryCadence {
+        DeliveryCadence::PeriodicPolling(MEMORY_STALL_PRESSURE_POLLING)
     }
 }
 

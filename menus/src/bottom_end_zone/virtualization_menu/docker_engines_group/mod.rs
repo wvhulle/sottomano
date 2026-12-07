@@ -17,7 +17,7 @@ use sottomano_surfaces::{
 };
 use sottomano_system_commands::container_power::ContainerEngineApi;
 use sottomano_system_readings::{
-    SnapshotDelivery,
+    SnapshotFetch,
     backing_service_availability::Availability,
     docker_container_engine::{
         DockerEngineListing, DockerEngineProbe, DockerEngineReadout, DockerEngineSocket,
@@ -54,9 +54,9 @@ pub struct DockerEnginesGroup {
 
 #[derive(Debug, Clone)]
 pub enum DockerEnginesMessage {
-    Probe(PathBuf, SnapshotDelivery<DockerEngineProbe>),
-    Listing(PathBuf, SnapshotDelivery<DockerEngineListing>),
-    Readout(PathBuf, SnapshotDelivery<DockerEngineReadout>),
+    Probe(PathBuf, SnapshotFetch<DockerEngineProbe>),
+    Listing(PathBuf, SnapshotFetch<DockerEngineListing>),
+    Readout(PathBuf, SnapshotFetch<DockerEngineReadout>),
     Container(String, EngineContainerMessage),
     State(NodeStateMessage),
 }
@@ -145,7 +145,7 @@ impl DockerEnginesGroup {
                 failure_text: read_failure.to_string(),
             }],
             Some(SubscribedSnapshot::Unavailable {
-                cause: AbsenceCause::SourceAbsent,
+                cause: AbsenceCause::SourceAbsent(_),
             }) => Vec::new(),
             Some(SubscribedSnapshot::Unavailable {
                 cause: AbsenceCause::Awaiting,

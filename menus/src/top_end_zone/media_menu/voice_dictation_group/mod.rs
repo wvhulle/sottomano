@@ -27,7 +27,7 @@ use sottomano_surfaces::{
     indicator_group_identity::{IndicatorGroupFamily, IndicatorGroupIdentity, NodeName},
 };
 use sottomano_system_readings::{
-    SnapshotDelivery, SnapshotSource,
+    SnapshotFetch, SnapshotSource,
     systemd_units_journal::{ScopedSystemdUnit, SystemdUnitScope},
     voice_dictation_input::{
         huggingface_model_card::HuggingFaceModelCard, notulist_dbus_dictation::NotulistDictation,
@@ -108,9 +108,9 @@ pub struct VoiceDictationGroup {
 
 #[derive(Debug, Clone)]
 pub enum VoiceDictationMessage {
-    Dictation(SnapshotDelivery<NotulistDictation>),
-    Engine(SnapshotDelivery<NotulistEngine>),
-    ModelCard(SnapshotDelivery<HuggingFaceModelCard>),
+    Dictation(SnapshotFetch<NotulistDictation>),
+    Engine(SnapshotFetch<NotulistEngine>),
+    ModelCard(SnapshotFetch<HuggingFaceModelCard>),
     DictationPhase(DictationPhaseMessage),
     InterfaceMismatch(InterfaceMismatchMessage),
     PipelineStage(PipelineStageMessage),

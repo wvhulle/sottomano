@@ -6,8 +6,8 @@ use std::{
 use futures::{Stream, StreamExt};
 
 use crate::{
-    SnapshotDelivery, SnapshotSource,
-    delivery_cadence_drivers::{DeliveryCadence, SnapshotDeliveryStreams},
+    SnapshotFetch, SnapshotSource,
+    delivery_cadence_drivers::DeliveryCadence,
     network_connectivity::icmp_echo_probes::{
         LatencyProbeError, PROBE_POLLING, ProbeWindow, echo_round_trip,
     },
@@ -24,35 +24,32 @@ impl SnapshotSource for InternetLatency {
 
     const NAME: &'static str = "Internet latency";
 
-    fn delivery_stream(internet_host: IpAddr) -> impl Stream<Item = SnapshotDelivery<Self>> + Send {
+    fn snapshot_stream(internet_host: IpAddr) -> impl Stream<Item = SnapshotFetch<Self>> + Send {
         PROBE_POLLING
             .poll_ticks()
             .enumerate()
-            .map(move |(tick_count, polling)| async move {
+            .map(move |(tick_count, _)| async move {
                 #[allow(clippy::cast_possible_truncation)]
                 let sequence = tick_count as u16;
                 let outcome = echo_round_trip(SocketAddr::new(internet_host, 0), sequence).await;
-                (polling, outcome)
+                outcome
             })
             .buffered(1)
-            .scan(
-                ProbeWindow::empty(internet_host),
-                |window, (polling, outcome)| {
-                    let snapshot_fetch = match outcome {
-                        Ok(outcome) => {
-                            *window = window.clone().recorded(outcome);
-                            Ok(InternetLatency {
-                                window: window.clone(),
-                            })
-                        }
-                        Err(failure) => Err(failure),
-                    };
-                    ready(Some(SnapshotDelivery::SnapshotDelivered {
-                        snapshot_fetch,
-                        delivery_cadence: DeliveryCadence::PeriodicPolling(polling),
-                    }))
-                },
-            )
-            .repeats_as_unchanged()
+            .scan(ProbeWindow::empty(internet_host), |window, outcome| {
+                let snapshot_fetch = match outcome {
+                    Ok(outcome) => {
+                        *window = window.clone().recorded(outcome);
+                        Ok(InternetLatency {
+                            window: window.clone(),
+                        })
+                    }
+                    Err(failure) => Err(failure),
+                };
+                ready(Some(snapshot_fetch))
+            })
+    }
+
+    fn delivery_cadence(&self) -> DeliveryCadence {
+        DeliveryCadence::PeriodicPolling(PROBE_POLLING)
     }
 }

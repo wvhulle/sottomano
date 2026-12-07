@@ -1,6 +1,6 @@
 use std::{collections::HashSet, future::ready, io};
 
-use futures::{Stream, StreamExt, stream};
+use futures::{Stream, StreamExt, TryStreamExt, stream};
 use rustix::fs::statvfs;
 
 use super::{
@@ -11,8 +11,8 @@ use super::{
     steam_root_location::SteamRoot,
 };
 use crate::{
-    SnapshotDelivery, SnapshotSource,
-    delivery_cadence_drivers::{ChangeTriggerStreams, ChangeWatchFailure, SnapshotDeliveryStreams},
+    SnapshotFetch, SnapshotSource, SourcePresence,
+    delivery_cadence_drivers::{ChangeTriggerStreams, ChangeWatchFailure, DeliveryCadence},
     system_protocol_clients::inotify_directory_changes::{self, WatchTarget},
 };
 
@@ -90,9 +90,7 @@ impl SnapshotSource for SteamLibraryUsage {
 
     const NAME: &'static str = "Steam library";
 
-    fn delivery_stream(
-        (): Self::StreamInputs,
-    ) -> impl Stream<Item = SnapshotDelivery<Self>> + Send {
+    fn snapshot_stream((): Self::StreamInputs) -> impl Stream<Item = SnapshotFetch<Self>> + Send {
         let watched = SteamRoot::located().map(|steam_root| {
             let library_watches = library_folder_paths(&steam_root)
                 .unwrap_or_else(|manifest_failure| {
@@ -109,9 +107,16 @@ impl SnapshotSource for SteamLibraryUsage {
             inotify_directory_changes::changes(library_watches)
                 .triggered_rereads(move || ready(read_library_usage(&steam_root)))
         });
-        stream::iter(watched)
-            .flatten()
-            .map(SnapshotDelivery::live_push)
-            .repeats_as_unchanged()
+        stream::iter(watched).flatten()
+    }
+
+    fn delivery_cadence(&self) -> DeliveryCadence {
+        DeliveryCadence::LivePush
+    }
+}
+
+impl From<SteamLibraryReadFailure> for SourcePresence {
+    fn from(_failure: SteamLibraryReadFailure) -> Self {
+        SourcePresence::Present
     }
 }

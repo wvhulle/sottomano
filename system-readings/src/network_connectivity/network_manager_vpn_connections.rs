@@ -2,7 +2,8 @@ use futures::{Stream, try_join};
 use zbus::{Connection, zvariant::OwnedObjectPath};
 
 use crate::{
-    SnapshotDelivery, SnapshotSource,
+    SnapshotFetch, SnapshotSource,
+    delivery_cadence_drivers::DeliveryCadence,
     network_connectivity::{
         device_or_absent,
         network_manager_proxies::{
@@ -222,12 +223,16 @@ impl SnapshotSource for NetworkManagerVpns {
 
     const NAME: &'static str = "NetworkManager VPNs";
 
-    fn delivery_stream(system_bus: SystemBus) -> impl Stream<Item = SnapshotDelivery<Self>> + Send {
+    fn snapshot_stream(system_bus: SystemBus) -> impl Stream<Item = SnapshotFetch<Self>> + Send {
         let system = system_bus.connection;
         device_or_absent(
             system.clone(),
             network_manager_proxies::SERVICE,
             move || nm_samples(system.clone(), WATCHED_VPN_PROPERTIES, read),
         )
+    }
+
+    fn delivery_cadence(&self) -> DeliveryCadence {
+        DeliveryCadence::LivePush
     }
 }

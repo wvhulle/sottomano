@@ -4,7 +4,8 @@ use futures::Stream;
 use serde::Deserialize;
 
 use crate::{
-    SnapshotDelivery, SnapshotSource,
+    SnapshotFetch, SnapshotSource,
+    delivery_cadence_drivers::{DeliveryCadence, single_read_deliveries},
     network_connectivity::internet_connectivity_gate,
     system_protocol_clients::{
         dbus_desktop_buses::{OnBus, SystemBus},
@@ -254,18 +255,20 @@ impl SnapshotSource for TrackLyrics {
 
     const NAME: &'static str = "Lyrics";
 
-    fn delivery_stream(
+    fn snapshot_stream(
         OnBus {
             bus: system_bus,
             inputs: query,
         }: Self::StreamInputs,
-    ) -> impl Stream<Item = SnapshotDelivery<Self>> + Send {
+    ) -> impl Stream<Item = SnapshotFetch<Self>> + Send {
         internet_connectivity_gate::while_online(system_bus, move || {
             let query = query.clone();
-            SnapshotDelivery::single_read_deliveries(
-                async move { fetch_track_lyrics(&query).await },
-            )
+            single_read_deliveries(async move { fetch_track_lyrics(&query).await })
         })
+    }
+
+    fn delivery_cadence(&self) -> DeliveryCadence {
+        DeliveryCadence::SingleRead
     }
 }
 

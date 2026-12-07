@@ -17,7 +17,7 @@ use sottomano_surfaces::{
     localized_text::localized_quantities::Quantity,
     shell_theme::{menu_row_metrics::menu_metrics, themed_text::panel_text},
 };
-use sottomano_system_readings::{SnapshotDelivery, cpu_memory_compute::cpu_power_draw::CpuPower};
+use sottomano_system_readings::{SnapshotFetch, cpu_memory_compute::cpu_power_draw::CpuPower};
 use sottomano_toml_config::Config;
 use uom::{
     fmt::DisplayStyle::Abbreviation,
@@ -50,7 +50,7 @@ pub struct CpuPowerDraw {
 
 #[derive(Debug, Clone)]
 pub enum CpuPowerDrawMessage {
-    Power(SnapshotDelivery<CpuPower>),
+    Power(SnapshotFetch<CpuPower>),
     State(NodeStateMessage),
 }
 

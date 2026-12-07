@@ -16,17 +16,19 @@ use super::{
     filesystem_device_errors::DeviceErrors,
 };
 use crate::{
-    SnapshotDelivery, SnapshotSource,
+    SnapshotFetch, SnapshotSource,
     cpu_memory_compute::{
         hwmon_temperature_sensors::{ChosenSensors, HwmonChip, LimitKind},
         temperature_thresholds::{TemperatureThresholds, ThresholdBasis, celsius},
     },
-    delivery_cadence_drivers::PeriodicPolling,
+    delivery_cadence_drivers::{DeliveryCadence, PeriodicPolling},
     host_machine_identity::udev_hardware_identity::{
         DeviceIdentity, ParentPciVendor, pci_parent_vendor,
     },
     system_protocol_clients::sysfs_attribute_reads::FileReadError,
 };
+
+const DRIVE_HEALTH_POLLING: PeriodicPolling = PeriodicPolling::every(Duration::from_secs(60));
 
 const COMPOSITE_LABEL: &str = "Composite";
 const DRIVETEMP_MODULE: &str = "/sys/module/drivetemp";
@@ -133,11 +135,14 @@ impl SnapshotSource for DriveHealth {
 
     const NAME: &'static str = "Drive health";
 
-    fn delivery_stream(
+    fn snapshot_stream(
         inputs: Self::StreamInputs,
-    ) -> impl Stream<Item = SnapshotDelivery<Self>> + Send {
-        PeriodicPolling::every(Duration::from_secs(60))
-            .blocking_poll_deliveries(move || read_drive_health(&inputs))
+    ) -> impl Stream<Item = SnapshotFetch<Self>> + Send {
+        DRIVE_HEALTH_POLLING.blocking_poll_deliveries(move || read_drive_health(&inputs))
+    }
+
+    fn delivery_cadence(&self) -> DeliveryCadence {
+        DeliveryCadence::PeriodicPolling(DRIVE_HEALTH_POLLING)
     }
 }
 

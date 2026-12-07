@@ -22,7 +22,7 @@ use sottomano_surfaces::{
     shell_theme::{menu_row_metrics::menu_metrics, status_look::StatusLook},
 };
 use sottomano_system_readings::{
-    SnapshotDelivery, host_machine_identity::fwupd_firmware_upgrades::FirmwareUpgrade,
+    SnapshotFetch, host_machine_identity::fwupd_firmware_upgrades::FirmwareUpgrade,
 };
 use sottomano_toml_config::Config;
 
@@ -58,7 +58,7 @@ pub struct PendingUpgradesGroup {
 
 #[derive(Debug, Clone)]
 pub enum PendingUpgradesMessage {
-    Firmware(SnapshotDelivery<Vec<FirmwareUpgrade>>),
+    Firmware(SnapshotFetch<Vec<FirmwareUpgrade>>),
     AvailableUpgrades(NodeStateMessage),
     FirmwareUpgrades(FirmwareUpgradesMessage),
     State(NodeStateMessage),

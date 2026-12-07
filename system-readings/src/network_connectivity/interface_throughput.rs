@@ -19,8 +19,8 @@ use uom::si::{
 };
 
 use crate::{
-    SnapshotDelivery, SnapshotSource,
-    delivery_cadence_drivers::{DeliveryCadence, PeriodicPolling, SnapshotDeliveryStreams},
+    SnapshotFetch, SnapshotSource,
+    delivery_cadence_drivers::{DeliveryCadence, PeriodicPolling},
     network_connectivity::{
         network_manager_proxies, network_manager_proxies::Metering, nm_samples,
     },
@@ -103,7 +103,7 @@ impl SnapshotSource for InterfaceThroughput {
 
     const NAME: &'static str = "Network throughput";
 
-    fn delivery_stream(system_bus: SystemBus) -> impl Stream<Item = SnapshotDelivery<Self>> + Send {
+    fn snapshot_stream(system_bus: SystemBus) -> impl Stream<Item = SnapshotFetch<Self>> + Send {
         let uplink_changes = nm_samples(
             system_bus.connection,
             network_manager_proxies::UPLINK_PROPERTIES,
@@ -118,17 +118,10 @@ impl SnapshotSource for InterfaceThroughput {
         select(uplink_changes, ticks)
             .scan(ThroughputSampler::default(), |sampler, event| {
                 let delivered = match event {
-                    ThroughputEvent::UplinkUnreadable(failure) => {
-                        Some(SnapshotDelivery::live_push(Err(failure)))
-                    }
+                    ThroughputEvent::UplinkUnreadable(failure) => Some(Err(failure)),
                     ThroughputEvent::Tick(polling) => {
                         *sampler = mem::take(sampler).observed(ThroughputEvent::Tick(polling));
-                        sampler
-                            .samples()
-                            .map(|samples| SnapshotDelivery::SnapshotDelivered {
-                                snapshot_fetch: Ok(samples),
-                                delivery_cadence: DeliveryCadence::PeriodicPolling(polling),
-                            })
+                        sampler.samples().map(|samples| Ok(samples))
                     }
                     uplink_event @ (ThroughputEvent::UplinkChanged(_)
                     | ThroughputEvent::UplinkAbsent) => {
@@ -139,7 +132,10 @@ impl SnapshotSource for InterfaceThroughput {
                 ready(Some(delivered))
             })
             .filter_map(ready)
-            .repeats_as_unchanged()
+    }
+
+    fn delivery_cadence(&self) -> DeliveryCadence {
+        DeliveryCadence::PeriodicPolling(SAMPLE_POLLING)
     }
 }
 

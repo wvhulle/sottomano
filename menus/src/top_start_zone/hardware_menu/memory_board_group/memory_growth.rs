@@ -25,7 +25,7 @@ use sottomano_surfaces::{
     shell_theme::{menu_row_metrics::menu_metrics, themed_text::panel_text},
 };
 use sottomano_system_readings::{
-    SnapshotDelivery, SnapshotSource,
+    SnapshotFetch, SnapshotSource,
     cpu_memory_compute::memory_growth_trend::{
         ExhaustionProjection, GrowingMemoryProcess, MemoryGrowth, MemoryUsageTrend,
     },
@@ -136,7 +136,7 @@ pub struct MemoryGrowthTrend {
 
 #[derive(Debug, Clone)]
 pub enum MemoryGrowthMessage {
-    Growth(SnapshotDelivery<MemoryGrowth>),
+    Growth(SnapshotFetch<MemoryGrowth>),
     State(NodeStateMessage),
 }
 

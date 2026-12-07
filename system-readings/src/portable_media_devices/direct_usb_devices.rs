@@ -8,12 +8,12 @@ use super::{
     DeviceStorage, DeviceStorageAccess, MtpReadPath, PortableDeviceReadError, PortableMediaDevice,
     PortableMediaDevices,
 };
-use crate::{SnapshotDelivery, delivery_cadence_drivers::PeriodicPolling};
+use crate::{SnapshotFetch, delivery_cadence_drivers::PeriodicPolling};
 
 const USB_SESSIONS_IN_FLIGHT: usize = 1;
 const UNLOCK_RECHECK: PeriodicPolling = PeriodicPolling::every(Duration::from_secs(15));
 
-pub(super) fn deliveries() -> impl Stream<Item = SnapshotDelivery<PortableMediaDevices>> + Send {
+pub(super) fn deliveries() -> impl Stream<Item = SnapshotFetch<PortableMediaDevices>> + Send {
     UNLOCK_RECHECK.triggered_deliveries(hotplug_triggers(), read_usb_devices)
 }
 
@@ -30,7 +30,10 @@ async fn read_usb_devices() -> Result<PortableMediaDevices, PortableDeviceReadEr
         .buffered(USB_SESSIONS_IN_FLIGHT)
         .try_collect()
         .await?;
-    Ok(PortableMediaDevices { devices })
+    Ok(PortableMediaDevices {
+        unlock_recheck: UNLOCK_RECHECK,
+        devices,
+    })
 }
 
 async fn read_usb_device(listed: MtpDeviceInfo) -> Result<PortableMediaDevice, mtp_rs::Error> {

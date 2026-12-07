@@ -17,7 +17,7 @@ use sottomano_surfaces::{
     shell_theme::menu_row_metrics::menu_metrics,
 };
 use sottomano_system_readings::{
-    SnapshotDelivery,
+    SnapshotFetch,
     network_connectivity::{
         ethernet_connection::{EthernetDetails, Port, PortState},
         icmp_gateway_latency::GatewayLatencies,
@@ -90,8 +90,8 @@ pub struct EthernetPortGroup {
 
 #[derive(Debug, Clone)]
 pub enum EthernetPortMessage {
-    Details(SnapshotDelivery<EthernetDetails>),
-    GatewayLatencies(SnapshotDelivery<GatewayLatencies>),
+    Details(SnapshotFetch<EthernetDetails>),
+    GatewayLatencies(SnapshotFetch<GatewayLatencies>),
     Link(NodeStateMessage),
     Connection(PortConnectionMessage),
     Ipv4Address(NodeStateMessage),

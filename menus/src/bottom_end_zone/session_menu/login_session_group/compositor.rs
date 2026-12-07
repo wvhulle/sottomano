@@ -18,7 +18,7 @@ use sottomano_surfaces::{
     shell_theme::{menu_row_metrics::menu_metrics, themed_text::panel_text},
 };
 use sottomano_system_readings::{
-    SnapshotDelivery,
+    SnapshotFetch,
     login_session_presence::logind_session_facts::SessionIdentity,
     systemd_units_journal::graphical_session_target::{DesktopName, GraphicalSession, Xwayland},
 };
@@ -111,7 +111,7 @@ pub struct CompositorRow {
 
 #[derive(Debug, Clone)]
 pub enum CompositorMessage {
-    Graphical(SnapshotDelivery<GraphicalSession>),
+    Graphical(SnapshotFetch<GraphicalSession>),
     State(NodeStateMessage),
 }
 

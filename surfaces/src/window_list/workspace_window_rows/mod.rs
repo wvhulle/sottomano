@@ -12,7 +12,7 @@ use iced::{Element, Subscription, widget::container};
 use slot_extras::{Extras, WaveformSpectrum, WindowSound, slot_press_actions};
 use sottomano_compositor_model::compositor_window_facts::{Urgency, WindowAppId, WindowPid};
 use sottomano_system_readings::{
-    SnapshotDelivery,
+    SnapshotFetch,
     desktop_windows_apps::{
         kde_job_view_progress::{self, JobProgress},
         nix_package_facts::NixPackageFacts,
@@ -96,9 +96,9 @@ fn shown_workspace(
 pub enum WindowListMessage {
     LauncherEntriesChanged(LauncherEntries),
     JobsChanged(JobProgress),
-    ProcessTreeScanned(SnapshotDelivery<Process>),
-    ProcessInspected(Box<SnapshotDelivery<Inspection>>),
-    PackageFactsRead(Box<SnapshotDelivery<NixPackageFacts>>),
+    ProcessTreeScanned(SnapshotFetch<Process>),
+    ProcessInspected(Box<SnapshotFetch<Inspection>>),
+    PackageFactsRead(Box<SnapshotFetch<NixPackageFacts>>),
 }
 
 #[derive(Debug, Clone)]

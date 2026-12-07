@@ -25,7 +25,7 @@ use sottomano_surfaces::{
     shell_theme::menu_row_metrics::menu_metrics,
 };
 use sottomano_system_readings::{
-    SnapshotDelivery, SnapshotSource,
+    SnapshotFetch, SnapshotSource,
     weather::{
         open_meteo_pollen::Pollen, open_meteo_temperature::Temperature, open_meteo_wind::Wind,
         situo_location_fix::Location,
@@ -64,8 +64,8 @@ pub struct WeatherGroup {
 
 #[derive(Debug, Clone)]
 pub enum WeatherMessage {
-    Location(SnapshotDelivery<Location>),
-    Pollen(SnapshotDelivery<Pollen>),
+    Location(SnapshotFetch<Location>),
+    Pollen(SnapshotFetch<Pollen>),
     WeatherLocation(NodeStateMessage),
     OutsideTemperature(OutsideTemperatureMessage),
     RainOutlook(RainOutlookMessage),

@@ -19,7 +19,7 @@ use sottomano_surfaces::{
     shell_theme::menu_row_metrics::menu_metrics,
 };
 use sottomano_system_readings::{
-    SnapshotDelivery, SnapshotSource,
+    SnapshotFetch, SnapshotSource,
     ai_usage_spend::{
         calendar_spend_forecast::SpendBudget,
         copilot_usage::{CopilotCcusage, CopilotFree, CopilotMetered},
@@ -67,7 +67,7 @@ pub struct CopilotUsageGroup {
 
 #[derive(Debug, Clone)]
 pub enum CopilotUsageMessage {
-    Cli(SnapshotDelivery<CopilotCcusage>),
+    Cli(SnapshotFetch<CopilotCcusage>),
     MeteredQuota(CopilotMeteredMessage),
     FreeQuota(CopilotFreeMessage),
     CliSpend(NodeStateMessage),

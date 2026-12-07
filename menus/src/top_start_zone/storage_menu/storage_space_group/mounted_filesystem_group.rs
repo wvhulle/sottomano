@@ -23,7 +23,7 @@ use sottomano_surfaces::{
     shell_theme::menu_row_metrics::menu_metrics,
 };
 use sottomano_system_readings::{
-    SnapshotDelivery, SnapshotSource,
+    SnapshotFetch, SnapshotSource,
     disk_storage::{
         bcachefs_subvolume_usage::BcachefsSubvolumeUsage, block_filesystem_mounts::FilesystemMount,
         mounted_filesystem_usage::FilesystemUsage,
@@ -78,8 +78,8 @@ pub struct FilesystemCard {
 
 #[derive(Debug, Clone)]
 pub enum FilesystemMessage {
-    Usage(Box<SnapshotDelivery<FilesystemUsage>>),
-    SubvolumeUsage(Box<SnapshotDelivery<BcachefsSubvolumeUsage>>),
+    Usage(Box<SnapshotFetch<FilesystemUsage>>),
+    SubvolumeUsage(Box<SnapshotFetch<BcachefsSubvolumeUsage>>),
     FilesystemSpace(NodeStateMessage),
     Property(FilesystemProperty, NodeStateMessage),
     Subvolume(PathBuf, NodeStateMessage),

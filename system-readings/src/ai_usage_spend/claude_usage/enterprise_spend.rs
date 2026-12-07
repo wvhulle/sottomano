@@ -13,18 +13,20 @@ use super::{
     title_case,
 };
 use crate::{
-    SnapshotDelivery, SnapshotSource,
+    SnapshotFetch, SnapshotSource,
     ai_usage_spend::{
         calendar_spend_forecast::CalendarSpan,
         spend_money::{Money, minor_units_money},
         usage_quota::Quota,
     },
-    delivery_cadence_drivers::PeriodicPolling,
+    delivery_cadence_drivers::{DeliveryCadence, PeriodicPolling},
     system_protocol_clients::{
         dbus_desktop_buses::{OnBus, SystemBus},
         http_json_client::HttpJsonClient,
     },
 };
+
+const CLAUDE_ENTERPRISE_POLLING: PeriodicPolling = PeriodicPolling::every(Duration::from_mins(5));
 
 #[derive(Deserialize)]
 struct Usage {
@@ -111,15 +113,19 @@ impl SnapshotSource for ClaudeOrganization {
 
     const NAME: &'static str = "Claude organization";
 
-    fn delivery_stream(
+    fn snapshot_stream(
         inputs: Self::StreamInputs,
-    ) -> impl Stream<Item = SnapshotDelivery<Self>> + Send {
+    ) -> impl Stream<Item = SnapshotFetch<Self>> + Send {
         login_polls(
-            PeriodicPolling::every(Duration::from_mins(5)),
+            CLAUDE_ENTERPRISE_POLLING,
             inputs,
             LoginKind::Enterprise,
             Self::poll,
         )
+    }
+
+    fn delivery_cadence(&self) -> DeliveryCadence {
+        DeliveryCadence::PeriodicPolling(CLAUDE_ENTERPRISE_POLLING)
     }
 }
 
@@ -138,15 +144,19 @@ impl SnapshotSource for ClaudeEnterpriseSpend {
 
     const NAME: &'static str = "Enterprise credit spend";
 
-    fn delivery_stream(
+    fn snapshot_stream(
         inputs: Self::StreamInputs,
-    ) -> impl Stream<Item = SnapshotDelivery<Self>> + Send {
+    ) -> impl Stream<Item = SnapshotFetch<Self>> + Send {
         login_polls(
-            PeriodicPolling::every(Duration::from_mins(5)),
+            CLAUDE_ENTERPRISE_POLLING,
             inputs,
             LoginKind::Enterprise,
             Self::poll,
         )
+    }
+
+    fn delivery_cadence(&self) -> DeliveryCadence {
+        DeliveryCadence::PeriodicPolling(CLAUDE_ENTERPRISE_POLLING)
     }
 }
 

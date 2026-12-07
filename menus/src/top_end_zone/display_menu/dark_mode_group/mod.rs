@@ -23,7 +23,7 @@ use sottomano_surfaces::{
     shell_theme::menu_row_metrics::menu_metrics,
 };
 use sottomano_system_readings::{
-    SnapshotDelivery, SnapshotSource,
+    SnapshotFetch, SnapshotSource,
     login_session_presence::logind_manager,
     screen_brightness_color::{solar_switch_schedule::ColorMode, umbra_dark_mode::DarkMode},
     system_protocol_clients::dbus_desktop_buses::{DesktopBuses, SystemBus},
@@ -65,7 +65,7 @@ pub struct DarkModeGroup {
 #[derive(Debug, Clone)]
 pub enum DarkModeMessage {
     ScheduleLoaded(DarkModeSchedule),
-    LocationFix(SnapshotDelivery<Location>),
+    LocationFix(SnapshotFetch<Location>),
     SwitchDue,
     SwitchScheme(ColorMode),
     ColorMode(ColorModeSwitchMessage),
@@ -221,11 +221,7 @@ impl DarkModeGroup {
                 NodeAction::None
             }
             DarkModeMessage::LocationFix(delivery) => {
-                if let SnapshotDelivery::SnapshotDelivered {
-                    snapshot_fetch: Ok(location),
-                    ..
-                } = delivery
-                {
+                if let Ok(location) = delivery {
                     self.auto_switch
                         .schedule
                         .update_location(location.position());

@@ -11,7 +11,7 @@ use rustix::net::{AddressFamily, SocketFlags, SocketType, ipproto, socket_with};
 use tokio::{net::UdpSocket, time::timeout};
 use uom::si::{f64::Ratio, ratio::ratio};
 
-use crate::delivery_cadence_drivers::PeriodicPolling;
+use crate::{SourcePresence, delivery_cadence_drivers::PeriodicPolling};
 
 pub const PROBE_POLLING: PeriodicPolling = PeriodicPolling::every(Duration::from_secs(5));
 const PROBE_TIMEOUT: Duration = Duration::from_secs(2);
@@ -36,6 +36,7 @@ pub struct ProbeWindow {
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum LatencyProbeError {
+    NetworkManagerAbsent,
     IcmpSocketDenied(String),
     GatewayListing(String),
 }
@@ -43,6 +44,9 @@ pub enum LatencyProbeError {
 impl Display for LatencyProbeError {
     fn fmt(&self, formatter: &mut Formatter<'_>) -> FmtResult {
         match self {
+            LatencyProbeError::NetworkManagerAbsent => {
+                write!(formatter, "network manager is not running")
+            }
             LatencyProbeError::IcmpSocketDenied(detail) => write!(
                 formatter,
                 "cannot open an unprivileged ICMP socket ({detail}); check \
@@ -216,5 +220,14 @@ fn echo_reply_sequence(reply_bytes: &[u8], reply_kind: u8) -> Option<u16> {
             Some(u16::from_be_bytes([*sequence_high, *sequence_low]))
         }
         _ => None,
+    }
+}
+
+impl From<LatencyProbeError> for SourcePresence {
+    fn from(failure: LatencyProbeError) -> Self {
+        match failure {
+            LatencyProbeError::NetworkManagerAbsent => SourcePresence::Absent,
+            _ => SourcePresence::Present,
+        }
     }
 }

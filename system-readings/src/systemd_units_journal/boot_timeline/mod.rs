@@ -16,8 +16,9 @@ pub use self::{
 };
 use super::{ManagerProxy, manager_signal};
 use crate::{
-    SnapshotDelivery, SnapshotSource,
+    SnapshotFetch, SnapshotSource,
     blocking_background_work::blocking,
+    delivery_cadence_drivers::DeliveryCadence,
     system_protocol_clients::{
         dbus_change_signals::change_triggers, dbus_desktop_buses::DesktopBuses,
     },
@@ -73,9 +74,7 @@ impl SnapshotSource for BootTimeline {
 
     const NAME: &'static str = "Boot timeline";
 
-    fn delivery_stream(
-        watch: BootTimelineWatch,
-    ) -> impl Stream<Item = SnapshotDelivery<Self>> + Send {
+    fn snapshot_stream(watch: BootTimelineWatch) -> impl Stream<Item = SnapshotFetch<Self>> + Send {
         let BootTimelineWatch {
             buses,
             slow_unit,
@@ -106,10 +105,15 @@ impl SnapshotSource for BootTimeline {
                             ..boot.clone()
                         }
                     });
-            stream::iter([boot]).chain(with_user_startup).map(Ok)
+            stream::iter([boot])
+                .chain(with_user_startup)
+                .map(Ok::<_, zbus::Error>)
         })
         .try_flatten()
-        .map(SnapshotDelivery::live_push)
+    }
+
+    fn delivery_cadence(&self) -> DeliveryCadence {
+        DeliveryCadence::LivePush
     }
 }
 

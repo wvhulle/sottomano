@@ -29,7 +29,7 @@ use sottomano_surfaces::{
     },
 };
 use sottomano_system_readings::{
-    SnapshotDelivery, SnapshotSource,
+    SnapshotFetch, SnapshotSource,
     systemd_units_journal::{
         SystemdUnitScope,
         boot_timeline::{BootTimeline, BootTimelineWatch, StartupSlowdownThresholds},
@@ -91,7 +91,7 @@ pub struct SystemdManagerGroup {
 
 #[derive(Debug, Clone)]
 pub enum SystemdManagerMessage {
-    Boot(SnapshotDelivery<BootTimeline>),
+    Boot(SnapshotFetch<BootTimeline>),
     BootDuration(NodeStateMessage),
     StartupUnits(NodeStateMessage),
     SlowSystemJobs(SlowJobsMessage),

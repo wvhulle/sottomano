@@ -23,7 +23,7 @@ use sottomano_surfaces::{
     shell_theme::menu_row_metrics::menu_metrics,
 };
 use sottomano_system_readings::{
-    SnapshotDelivery,
+    SnapshotFetch,
     nspawn_containers::machined_nspawn_containers::{NspawnContainer, NspawnContainersReadout},
 };
 use sottomano_toml_config::Config;
@@ -48,7 +48,7 @@ pub struct NspawnContainersGroup {
 
 #[derive(Debug, Clone)]
 pub enum NspawnContainersMessage {
-    Containers(SnapshotDelivery<NspawnContainersReadout>),
+    Containers(SnapshotFetch<NspawnContainersReadout>),
     Container(String, NspawnContainerMessage),
     State(NodeStateMessage),
 }

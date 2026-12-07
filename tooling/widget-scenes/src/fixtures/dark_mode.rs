@@ -13,10 +13,8 @@ use sottomano_menus::{
 use sottomano_surfaces::{
     background_runtime::clock::Clock, indicator_group_identity::IndicatorGroupFamily,
 };
-use sottomano_system_readings::{
-    SnapshotDelivery,
-    delivery_cadence_drivers::DeliveryCadence,
-    screen_brightness_color::{solar_switch_schedule::ColorMode, umbra_dark_mode::DarkMode},
+use sottomano_system_readings::screen_brightness_color::{
+    solar_switch_schedule::ColorMode, umbra_dark_mode::DarkMode,
 };
 use sottomano_toml_config::screen_edges::Position;
 
@@ -30,14 +28,9 @@ pub fn seed(_clock: Clock) -> MenuSeed {
         families: vec![IndicatorGroupFamily::DarkMode],
         messages: vec![PanelMenusMessage::TopEnd(TopEndMessage::Display(
             DisplayMenuMessage::DarkMode(DarkModeMessage::ColorMode(
-                ColorModeSwitchMessage::Toggle(ToggleMessage::Sample(
-                    SnapshotDelivery::fixture_delivered(
-                        Ok(DarkMode {
-                            color_mode: ColorMode::Dark,
-                        }),
-                        DeliveryCadence::LivePush,
-                    ),
-                )),
+                ColorModeSwitchMessage::Toggle(ToggleMessage::Sample(Ok(DarkMode {
+                    color_mode: ColorMode::Dark,
+                }))),
             )),
         ))],
     }

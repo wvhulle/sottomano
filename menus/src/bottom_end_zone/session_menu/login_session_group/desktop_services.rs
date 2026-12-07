@@ -18,7 +18,7 @@ use sottomano_surfaces::{
     shell_theme::menu_row_metrics::menu_metrics,
 };
 use sottomano_system_readings::{
-    SnapshotDelivery,
+    SnapshotFetch,
     system_protocol_clients::dbus_desktop_buses::SessionBus,
     systemd_units_journal::{SystemdTimestamp, graphical_session_target::GraphicalSessionTarget},
 };
@@ -78,7 +78,7 @@ pub struct DesktopServicesRow {
 
 #[derive(Debug, Clone)]
 pub enum DesktopServicesMessage {
-    GraphicalTarget(SnapshotDelivery<GraphicalSessionTarget>),
+    GraphicalTarget(SnapshotFetch<GraphicalSessionTarget>),
     State(NodeStateMessage),
 }
 

@@ -19,7 +19,7 @@ use sottomano_surfaces::{
     shell_theme::menu_row_metrics::menu_metrics,
 };
 use sottomano_system_readings::{
-    SnapshotDelivery,
+    SnapshotFetch,
     disk_storage::{
         block_filesystem_mounts::{BlockFilesystemDiscovery, KernelDevice},
         disk_io_activity::DiskActivity,
@@ -99,7 +99,7 @@ pub struct PhysicalDriveGroup {
 
 #[derive(Debug, Clone)]
 pub enum PhysicalDriveMessage {
-    Discovered(SnapshotDelivery<BlockFilesystemDiscovery>),
+    Discovered(SnapshotFetch<BlockFilesystemDiscovery>),
     Instance(KernelDevice, DiskDriveMessage),
     DiscoveryState(NodeStateMessage),
     Shared(NodeStateMessage),

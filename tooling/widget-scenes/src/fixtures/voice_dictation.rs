@@ -23,7 +23,6 @@ use sottomano_surfaces::{
     background_runtime::clock::Clock, indicator_group_identity::IndicatorGroupFamily,
 };
 use sottomano_system_readings::{
-    SnapshotDelivery,
     systemd_units_journal::unit_active_state::{UnitActiveState, UnitActivity},
     voice_dictation_input::{
         huggingface_model_card::{HuggingFaceModelCard, ModelCardData},
@@ -63,29 +62,29 @@ pub fn group(config: &Config, clock: Clock) -> ShowcasedGroup {
 fn dictation_indicators() -> [VoiceDictationMessage; 5] {
     [
         VoiceDictationMessage::SpeechRuntime(SpeechRuntimeMessage::Unit(
-            UnitSwitchMessage::ActiveState(SnapshotDelivery::live_push(Ok(UnitActiveState {
+            UnitSwitchMessage::ActiveState(Ok(UnitActiveState {
                 activity: UnitActivity::Running,
-            }))),
+            })),
         )),
-        VoiceDictationMessage::Dictation(SnapshotDelivery::live_push(Ok(NotulistDictation {
+        VoiceDictationMessage::Dictation(Ok(NotulistDictation {
             phase: DictationPhase::Listening,
-        }))),
-        VoiceDictationMessage::Engine(SnapshotDelivery::live_push(Ok(NotulistEngine {
+        })),
+        VoiceDictationMessage::Engine(Ok(NotulistEngine {
             engine: EngineState::SpeechModelReady(loaded_whisper_engine()),
-        }))),
-        VoiceDictationMessage::PipelineStage(PipelineStageMessage::Pipeline(
-            SnapshotDelivery::live_push(Ok(NotulistPipeline {
+        })),
+        VoiceDictationMessage::PipelineStage(PipelineStageMessage::Pipeline(Ok(
+            NotulistPipeline {
                 activity: PipelineActivity {
                     stage: PipelineStage::Decoding,
                     last_tick: Some(latest_decoded_pass()),
                 },
-            })),
-        )),
-        VoiceDictationMessage::OutputProblems(OutputProblemsMessage::Problems(
-            SnapshotDelivery::live_push(Ok(NotulistOutputProblems {
+            },
+        ))),
+        VoiceDictationMessage::OutputProblems(OutputProblemsMessage::Problems(Ok(
+            NotulistOutputProblems {
                 problems: vec![OutputProblem::TranscriptDiscardedWithoutTarget],
-            })),
-        )),
+            },
+        ))),
     ]
 }
 
@@ -152,9 +151,9 @@ fn loaded_whisper_engine() -> DictationEngine {
 }
 
 pub fn on_hover() -> Vec<PanelMenusMessage> {
-    vec![media_message(VoiceDictationMessage::ModelCard(
-        SnapshotDelivery::single_read(Ok(whisper_model_card())),
-    ))]
+    vec![media_message(VoiceDictationMessage::ModelCard(Ok(
+        whisper_model_card(),
+    )))]
 }
 
 fn whisper_model_card() -> HuggingFaceModelCard {

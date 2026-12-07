@@ -24,7 +24,7 @@ use sottomano_surfaces::{
     },
 };
 use sottomano_system_readings::{
-    SnapshotDelivery,
+    SnapshotFetch,
     container_family_snapshots::{FamilyDetails, FamilyListings},
     microvm_guests::{
         EnclosingUnit, MicrovmGuest, MicrovmGuestListing, MicrovmProbe, MicrovmUnit, MicrovmUnits,
@@ -57,10 +57,10 @@ pub struct MicrovmGuestsGroup {
 
 #[derive(Debug, Clone)]
 pub enum MicrovmGuestsMessage {
-    Probe(SnapshotDelivery<MicrovmProbe>),
-    Listings(SnapshotDelivery<FamilyListings<MicrovmGuestListing>>),
-    Machines(SnapshotDelivery<FamilyDetails<MicrovmGuest>>),
-    Units(SnapshotDelivery<MicrovmUnits>),
+    Probe(SnapshotFetch<MicrovmProbe>),
+    Listings(SnapshotFetch<FamilyListings<MicrovmGuestListing>>),
+    Machines(SnapshotFetch<FamilyDetails<MicrovmGuest>>),
+    Units(SnapshotFetch<MicrovmUnits>),
     Guest(String, MicrovmGuestMessage),
     State(NodeStateMessage),
 }

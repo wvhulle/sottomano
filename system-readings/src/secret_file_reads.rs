@@ -3,7 +3,7 @@ use std::{
     path::{Path, PathBuf},
 };
 
-use crate::{non_empty_text::non_empty, system_protocol_clients::http_json_client};
+use crate::{SourcePresence, non_empty_text::non_empty, system_protocol_clients::http_json_client};
 
 #[derive(Debug, Clone, thiserror::Error)]
 pub enum SecretUnreadable {
@@ -44,4 +44,10 @@ pub fn read_secret(path: &Path) -> Result<String, SecretUnreadable> {
     non_empty(secret_text.trim().to_owned()).ok_or_else(|| SecretUnreadable::Empty {
         path: path.to_owned(),
     })
+}
+
+impl From<AuthenticatedFetchError> for SourcePresence {
+    fn from(_failure: AuthenticatedFetchError) -> Self {
+        SourcePresence::Present
+    }
 }

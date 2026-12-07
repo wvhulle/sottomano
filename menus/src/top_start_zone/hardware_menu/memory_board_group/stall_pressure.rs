@@ -17,7 +17,7 @@ use sottomano_surfaces::{
     },
 };
 use sottomano_system_readings::{
-    SnapshotDelivery, SnapshotSource,
+    SnapshotFetch, SnapshotSource,
     cpu_memory_compute::memory_stall_pressure::{MemoryStallPressure, StallAverages},
 };
 use sottomano_toml_config::{Config, severity::Severity};
@@ -93,7 +93,7 @@ pub struct StallPressure {
 
 #[derive(Debug, Clone)]
 pub enum StallPressureMessage {
-    Pressure(SnapshotDelivery<MemoryStallPressure>),
+    Pressure(SnapshotFetch<MemoryStallPressure>),
     State(NodeStateMessage),
 }
 

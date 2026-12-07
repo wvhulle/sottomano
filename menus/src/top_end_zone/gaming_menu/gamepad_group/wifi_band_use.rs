@@ -1,5 +1,5 @@
 use sottomano_system_readings::{
-    SnapshotDelivery,
+    SnapshotFetch,
     network_connectivity::{
         ethernet_connection::Ethernet,
         network_manager_proxies::NetworkName,
@@ -49,39 +49,23 @@ impl From<&Wifi> for WifiBandUse {
 }
 
 impl GamepadReadings {
-    pub(super) fn receive_wifi_delivery(&mut self, delivery: SnapshotDelivery<Wifi>) {
+    pub(super) fn receive_wifi_delivery(&mut self, delivery: SnapshotFetch<Wifi>) {
         match delivery {
-            SnapshotDelivery::SnapshotDelivered {
-                snapshot_fetch: Ok(wifi),
-                ..
-            } => self.wifi_band_use = WifiBandUse::from(&wifi),
-            SnapshotDelivery::SourceUnavailable
-            | SnapshotDelivery::SnapshotDelivered {
-                snapshot_fetch: Err(_),
-                ..
-            } => self.wifi_band_use = WifiBandUse::ClearOfBluetooth,
-            SnapshotDelivery::SnapshotUnchanged => {}
+            Ok(wifi) => self.wifi_band_use = WifiBandUse::from(&wifi),
+            Err(_) => self.wifi_band_use = WifiBandUse::ClearOfBluetooth,
         }
     }
 
-    pub(super) fn receive_ethernet_delivery(&mut self, delivery: SnapshotDelivery<Ethernet>) {
+    pub(super) fn receive_ethernet_delivery(&mut self, delivery: SnapshotFetch<Ethernet>) {
         match delivery {
-            SnapshotDelivery::SnapshotDelivered {
-                snapshot_fetch: Ok(ethernet),
-                ..
-            } => {
+            Ok(ethernet) => {
                 self.wired_fallback = if ethernet.connected_count() > 0 {
                     WiredFallback::Connected
                 } else {
                     WiredFallback::Absent
                 };
             }
-            SnapshotDelivery::SourceUnavailable
-            | SnapshotDelivery::SnapshotDelivered {
-                snapshot_fetch: Err(_),
-                ..
-            } => self.wired_fallback = WiredFallback::Absent,
-            SnapshotDelivery::SnapshotUnchanged => {}
+            Err(_) => self.wired_fallback = WiredFallback::Absent,
         }
     }
 }

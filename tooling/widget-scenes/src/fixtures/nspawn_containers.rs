@@ -23,9 +23,7 @@ use sottomano_surfaces::{
     background_runtime::clock::Clock, indicator_group_identity::IndicatorGroupFamily,
 };
 use sottomano_system_readings::{
-    SnapshotDelivery,
     container_runtime_facts::{ContainerMemoryUse, ContainerStartTime},
-    delivery_cadence_drivers::{DeliveryCadence, PeriodicPolling},
     nspawn_containers::machined_nspawn_containers::{
         ContainerRegistration, NspawnContainer, NspawnContainersReadout, RegisteredContainerMachine,
     },
@@ -82,9 +80,9 @@ fn stopped_backup_container() -> NspawnContainer {
 fn switch_activity(machine_name: &str, activity: UnitActivity) -> NspawnContainersMessage {
     NspawnContainersMessage::Container(
         machine_name.to_owned(),
-        NspawnContainerMessage::Switch(UnitSwitchMessage::ActiveState(
-            SnapshotDelivery::live_push(Ok(UnitActiveState { activity })),
-        )),
+        NspawnContainerMessage::Switch(UnitSwitchMessage::ActiveState(Ok(UnitActiveState {
+            activity,
+        }))),
     )
 }
 
@@ -103,12 +101,9 @@ pub fn seed(clock: Clock) -> MenuSeed {
         topic: GroupMenuTopic::Virtualization,
         position: Position::Top,
         families: vec![IndicatorGroupFamily::NspawnContainers],
-        messages: std::iter::once(NspawnContainersMessage::Containers(
-            SnapshotDelivery::fixture_delivered(
-                Ok(NspawnContainersReadout { containers }),
-                DeliveryCadence::PeriodicPolling(PeriodicPolling::every(Duration::from_secs(5))),
-            ),
-        ))
+        messages: std::iter::once(NspawnContainersMessage::Containers(Ok(
+            NspawnContainersReadout { containers },
+        )))
         .chain(switch_messages)
         .map(|message| {
             PanelMenusMessage::BottomEnd(BottomEndMessage::Virtualization(

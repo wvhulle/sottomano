@@ -13,7 +13,7 @@ use http::uri::InvalidUri;
 use libdav::ServiceForUrlError;
 
 use crate::{
-    SnapshotDelivery, SnapshotSource, StateChange,
+    SnapshotFetch, SnapshotSource, SourcePresence, StateChange,
     caldav_tasks_events::{
         caldav_calendar_discovery::{
             CaldavLogin, CalendarCollection, CalendarHome, ChangeTracking, connect_calendar_home,
@@ -26,8 +26,7 @@ use crate::{
         nextcloud_notify_push::{NotifyPushFailure, PushLogin, activity_pings},
     },
     delivery_cadence_drivers::{
-        CarriedRead, PeriodicPolling, SamplingNeed, SnapshotDeliveryStreams,
-        triggered_deliveries_with_recheck,
+        CarriedRead, PeriodicPolling, SamplingNeed, triggered_deliveries_with_recheck,
     },
     network_connectivity::internet_connectivity_gate,
     secret_file_reads::{SecretUnreadable, read_secret},
@@ -150,7 +149,7 @@ pub(super) fn push_or_poll_deliveries<Poller: AgendaSnapshotPolling>(
         inputs: account,
     }: OnBus<SystemBus, CaldavAccount>,
     new_poller: impl Fn(CaldavAccount) -> Poller + Send + 'static,
-) -> impl Stream<Item = SnapshotDelivery<Poller::Snapshot>> + Send {
+) -> impl Stream<Item = SnapshotFetch<Poller::Snapshot>> + Send {
     internet_connectivity_gate::while_online(system_bus, move || {
         push_or_poll_session(&account, new_poller(account.clone()))
     })
@@ -159,7 +158,7 @@ pub(super) fn push_or_poll_deliveries<Poller: AgendaSnapshotPolling>(
 fn push_or_poll_session<Poller: AgendaSnapshotPolling>(
     account: &CaldavAccount,
     poller: Poller,
-) -> impl Stream<Item = SnapshotDelivery<Poller::Snapshot>> + Send + use<Poller> {
+) -> impl Stream<Item = SnapshotFetch<Poller::Snapshot>> + Send + use<Poller> {
     let push_live = Arc::new(AtomicBool::new(false));
     let push_login = PushLogin {
         server_url: account.server_url.clone(),
@@ -181,7 +180,6 @@ fn push_or_poll_session<Poller: AgendaSnapshotPolling>(
         },
         |_| SamplingNeed::KeepSampling,
     )
-    .repeats_as_unchanged()
 }
 
 enum HomeConnection {
@@ -324,5 +322,11 @@ impl<Entry: CalendarEntryQuery> CalendarHomePoller<Entry> {
             provider,
             window,
         })
+    }
+}
+
+impl From<Error> for SourcePresence {
+    fn from(_failure: Error) -> Self {
+        SourcePresence::Present
     }
 }

@@ -1,6 +1,8 @@
 use system_tray::error::Error as TrayLibraryError;
 use zbus::{fdo, zvariant};
 
+use crate::SourcePresence;
+
 #[derive(Debug, Clone, thiserror::Error)]
 pub enum TrayHostFailure {
     #[error("tray item properties lack the {0} field")]
@@ -27,5 +29,11 @@ impl From<TrayLibraryError> for TrayHostFailure {
             TrayLibraryError::ZBusVariant(value_error) => Self::ValueShape(value_error),
             TrayLibraryError::InvalidData(invalid_part) => Self::InvalidData(invalid_part),
         }
+    }
+}
+
+impl From<TrayHostFailure> for SourcePresence {
+    fn from(_failure: TrayHostFailure) -> Self {
+        SourcePresence::Present
     }
 }

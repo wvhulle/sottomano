@@ -20,7 +20,6 @@ use sottomano_surfaces::{
     background_runtime::clock::Clock, indicator_group_identity::IndicatorGroupFamily,
 };
 use sottomano_system_readings::{
-    SnapshotDelivery,
     cpu_memory_compute::{
         memory_growth_trend::{
             ExhaustionProjection, GrowingMemoryProcess, MemoryGrowth, MemoryUsageTrend,
@@ -107,38 +106,21 @@ fn polled_every(seconds: u64) -> DeliveryCadence {
 
 fn memory_indicators(tick: u32, growth: MemoryGrowth) -> Vec<MemoryBoardMessage> {
     vec![
-        MemoryBoardMessage::MemoryUsage(MemoryUsageMessage::Memory(
-            SnapshotDelivery::fixture_delivered(
-                Ok(Memory {
-                    used: ByteSize::mib(cycled(MEMORY_USED_MEBIBYTES, tick)),
-                    total: ByteSize::gib(64),
-                }),
-                polled_every(5),
-            ),
-        )),
-        MemoryBoardMessage::MemoryGrowth(MemoryGrowthMessage::Growth(
-            SnapshotDelivery::fixture_delivered(Ok(growth), polled_every(2)),
-        )),
-        MemoryBoardMessage::StallPressure(StallPressureMessage::Pressure(
-            SnapshotDelivery::fixture_delivered(Ok(stall_pressure(tick)), polled_every(2)),
-        )),
-        MemoryBoardMessage::SwapPaging(SwapPagingMessage::Activity(
-            SnapshotDelivery::fixture_delivered(
-                Ok(SwapActivity {
-                    swap: Swap::Configured {
-                        used: ByteSize::mib(512),
-                        total: ByteSize::gib(8),
-                    },
-                    paged_in_per_second: ByteSize::kib(cycled(PAGED_IN_KIBIBYTES_PER_SECOND, tick)),
-                    paged_out_per_second: ByteSize::b(0),
-                }),
-                polled_every(2),
-            ),
-        )),
-        MemoryBoardMessage::ModuleTemperatures(SnapshotDelivery::fixture_delivered(
-            Ok(module_temperatures(tick)),
-            polled_every(5),
-        )),
+        MemoryBoardMessage::MemoryUsage(MemoryUsageMessage::Memory(Ok(Memory {
+            used: ByteSize::mib(cycled(MEMORY_USED_MEBIBYTES, tick)),
+            total: ByteSize::gib(64),
+        }))),
+        MemoryBoardMessage::MemoryGrowth(MemoryGrowthMessage::Growth(Ok(growth))),
+        MemoryBoardMessage::StallPressure(StallPressureMessage::Pressure(Ok(stall_pressure(tick)))),
+        MemoryBoardMessage::SwapPaging(SwapPagingMessage::Activity(Ok(SwapActivity {
+            swap: Swap::Configured {
+                used: ByteSize::mib(512),
+                total: ByteSize::gib(8),
+            },
+            paged_in_per_second: ByteSize::kib(cycled(PAGED_IN_KIBIBYTES_PER_SECOND, tick)),
+            paged_out_per_second: ByteSize::b(0),
+        }))),
+        MemoryBoardMessage::ModuleTemperatures(Ok(module_temperatures(tick))),
     ]
 }
 
@@ -204,46 +186,36 @@ fn stall_pressure(tick: u32) -> MemoryStallPressure {
 
 fn hover_fetched_snapshot_messages(tick: u32) -> Vec<MemoryBoardMessage> {
     vec![
-        MemoryBoardMessage::MemoryUsage(MemoryUsageMessage::MemoryProcesses(
-            SnapshotDelivery::fixture_delivered(
-                Ok(MemoryProcesses {
-                    processes: [
-                        ("firefox", 5_800 + u64::from(tick % 4) * 120),
-                        ("rust-analyzer", 3_100 + u64::from(tick % 3) * 90),
-                        ("sottomano", 180),
-                    ]
-                    .into_iter()
-                    .zip(1000..)
-                    .map(|((name, mebibytes), pid)| MemoryProcess {
-                        pid,
-                        name: name.to_owned(),
-                        resident: ByteSize::mib(mebibytes),
-                    })
-                    .collect(),
-                }),
-                DeliveryCadence::PeriodicPolling(PeriodicPolling::every(Duration::from_secs(3))),
-            ),
-        )),
-        MemoryBoardMessage::SwapPaging(SwapPagingMessage::SwappedProcesses(
-            SnapshotDelivery::fixture_delivered(
-                Ok(SwappedProcesses {
-                    processes: [
-                        ("firefox", 1_400 + u64::from(tick % 4) * 60),
-                        ("rust-analyzer", 620 + u64::from(tick % 3) * 40),
-                        ("Xwayland", 85),
-                    ]
-                    .into_iter()
-                    .zip(3000..)
-                    .map(|((name, mebibytes), pid)| SwappedProcess {
-                        pid,
-                        name: name.to_owned(),
-                        swapped: ByteSize::mib(mebibytes),
-                    })
-                    .collect(),
-                }),
-                DeliveryCadence::PeriodicPolling(PeriodicPolling::every(Duration::from_secs(3))),
-            ),
-        )),
+        MemoryBoardMessage::MemoryUsage(MemoryUsageMessage::MemoryProcesses(Ok(MemoryProcesses {
+            processes: [
+                ("firefox", 5_800 + u64::from(tick % 4) * 120),
+                ("rust-analyzer", 3_100 + u64::from(tick % 3) * 90),
+                ("sottomano", 180),
+            ]
+            .into_iter()
+            .zip(1000..)
+            .map(|((name, mebibytes), pid)| MemoryProcess {
+                pid,
+                name: name.to_owned(),
+                resident: ByteSize::mib(mebibytes),
+            })
+            .collect(),
+        }))),
+        MemoryBoardMessage::SwapPaging(SwapPagingMessage::SwappedProcesses(Ok(SwappedProcesses {
+            processes: [
+                ("firefox", 1_400 + u64::from(tick % 4) * 60),
+                ("rust-analyzer", 620 + u64::from(tick % 3) * 40),
+                ("Xwayland", 85),
+            ]
+            .into_iter()
+            .zip(3000..)
+            .map(|((name, mebibytes), pid)| SwappedProcess {
+                pid,
+                name: name.to_owned(),
+                swapped: ByteSize::mib(mebibytes),
+            })
+            .collect(),
+        }))),
     ]
 }
 

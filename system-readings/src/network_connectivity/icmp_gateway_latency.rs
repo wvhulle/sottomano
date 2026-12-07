@@ -6,8 +6,8 @@ use futures::{
 };
 
 use crate::{
-    SnapshotDelivery, SnapshotSource,
-    delivery_cadence_drivers::{DeliveryCadence, PeriodicPolling, SnapshotDeliveryStreams},
+    SnapshotFetch, SnapshotSource,
+    delivery_cadence_drivers::{DeliveryCadence, PeriodicPolling},
     network_connectivity::{
         icmp_echo_probes::{
             LatencyProbeError, PROBE_POLLING, ProbeOutcome, ProbeWindow, echo_round_trip,
@@ -38,7 +38,7 @@ impl SnapshotSource for GatewayLatencies {
 
     const NAME: &'static str = "Router latency";
 
-    fn delivery_stream(system_bus: SystemBus) -> impl Stream<Item = SnapshotDelivery<Self>> + Send {
+    fn snapshot_stream(system_bus: SystemBus) -> impl Stream<Item = SnapshotFetch<Self>> + Send {
         let gateway_changes = nm_samples(
             system_bus.connection,
             network_manager_proxies::GATEWAY_PROPERTIES,
@@ -60,15 +60,12 @@ impl SnapshotSource for GatewayLatencies {
                         ProbeEvent::GatewayListingFailed(listing_error) => {
                             prober.retarget(Vec::new());
                             let delivery = match listing_error {
-                                BusReadError::Absent => SnapshotDelivery::SourceUnavailable,
-                                listing_failure => SnapshotDelivery::SnapshotDelivered {
-                                    snapshot_fetch: Err(LatencyProbeError::GatewayListing(
-                                        listing_failure.to_string(),
-                                    )),
-                                    delivery_cadence: DeliveryCadence::PeriodicPolling(
-                                        PROBE_POLLING,
-                                    ),
-                                },
+                                BusReadError::Absent => {
+                                    Err(LatencyProbeError::NetworkManagerAbsent)
+                                }
+                                listing_failure => Err(LatencyProbeError::GatewayListing(
+                                    listing_failure.to_string(),
+                                )),
                             };
                             return Some((delivery, (probe_events, prober)));
                         }
@@ -80,7 +77,10 @@ impl SnapshotSource for GatewayLatencies {
                 }
             },
         )
-        .repeats_as_unchanged()
+    }
+
+    fn delivery_cadence(&self) -> DeliveryCadence {
+        DeliveryCadence::PeriodicPolling(PROBE_POLLING)
     }
 }
 
@@ -114,10 +114,7 @@ impl GatewayProber {
         clippy::disallowed_methods,
         reason = "icmp echo sequence numbers wrap around by design"
     )]
-    async fn probe_round(
-        &mut self,
-        polling: PeriodicPolling,
-    ) -> SnapshotDelivery<GatewayLatencies> {
+    async fn probe_round(&mut self, _polling: PeriodicPolling) -> SnapshotFetch<GatewayLatencies> {
         let sequence = self.next_sequence;
         self.next_sequence = self.next_sequence.wrapping_add(1);
         let probe_targets: Vec<SocketAddr> = self
@@ -133,27 +130,21 @@ impl GatewayProber {
         let outcomes = match outcomes.into_iter().collect::<Result<Vec<_>, _>>() {
             Ok(outcomes) => outcomes,
             Err(failure) => {
-                return SnapshotDelivery::SnapshotDelivered {
-                    snapshot_fetch: Err(failure),
-                    delivery_cadence: DeliveryCadence::PeriodicPolling(polling),
-                };
+                return Err(failure);
             }
         };
         for (window, outcome) in self.windows.values_mut().zip(outcomes) {
             *window = window.clone().recorded(outcome);
         }
-        SnapshotDelivery::SnapshotDelivered {
-            snapshot_fetch: Ok(GatewayLatencies {
-                gateways: self
-                    .windows
-                    .iter()
-                    .map(|(device_gateway, window)| GatewayLatency {
-                        interface: device_gateway.interface.clone(),
-                        window: window.clone(),
-                    })
-                    .collect(),
-            }),
-            delivery_cadence: DeliveryCadence::PeriodicPolling(polling),
-        }
+        Ok(GatewayLatencies {
+            gateways: self
+                .windows
+                .iter()
+                .map(|(device_gateway, window)| GatewayLatency {
+                    interface: device_gateway.interface.clone(),
+                    window: window.clone(),
+                })
+                .collect(),
+        })
     }
 }

@@ -25,7 +25,7 @@ use sottomano_surfaces::{
     shell_theme::menu_row_metrics::menu_metrics,
 };
 use sottomano_system_readings::{
-    SnapshotDelivery, login_session_presence::logind_session_facts::SessionIdentity,
+    SnapshotFetch, login_session_presence::logind_session_facts::SessionIdentity,
 };
 use sottomano_toml_config::Config;
 
@@ -73,7 +73,7 @@ pub struct LoginSessionGroup {
 
 #[derive(Debug, Clone)]
 pub enum LoginSessionMessage {
-    Identity(SnapshotDelivery<SessionIdentity>),
+    Identity(SnapshotFetch<SessionIdentity>),
     Kernel(KernelMessage),
     Seat(NodeStateMessage),
     Login(LoginMessage),

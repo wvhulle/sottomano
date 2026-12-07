@@ -20,7 +20,7 @@ use sottomano_surfaces::{
     shell_theme::menu_row_metrics::menu_metrics,
 };
 use sottomano_system_readings::{
-    SnapshotDelivery, SnapshotSource,
+    SnapshotFetch, SnapshotSource,
     cpu_memory_compute::{
         memory_growth_trend::MemoryGrowth, memory_module_temperatures::MemoryModuleTemperatures,
         memory_stall_pressure::MemoryStallPressure, memory_usage::Memory,
@@ -84,8 +84,8 @@ pub struct MemoryBoardGroup {
 
 #[derive(Debug, Clone)]
 pub enum MemoryBoardMessage {
-    Hardware(Box<SnapshotDelivery<HostHardware>>),
-    ModuleTemperatures(SnapshotDelivery<MemoryModuleTemperatures>),
+    Hardware(Box<SnapshotFetch<HostHardware>>),
+    ModuleTemperatures(SnapshotFetch<MemoryModuleTemperatures>),
     MemoryUsage(MemoryUsageMessage),
     MemoryGrowth(MemoryGrowthMessage),
     StallPressure(StallPressureMessage),

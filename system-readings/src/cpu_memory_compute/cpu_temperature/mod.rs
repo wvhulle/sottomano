@@ -25,11 +25,11 @@ use super::{
     hwmon_temperature_sensors::{ChosenSensors, HwmonChip, LimitKind, TemperatureSensor},
 };
 use crate::{
-    SnapshotDelivery, SnapshotSource,
+    SnapshotFetch, SnapshotSource, SourcePresence,
     backing_service_availability::{Availability, AvailabilityStreams},
     blocking_background_work::{Panicked, blocking_poll},
     cpu_memory_compute::temperature_thresholds::{TemperatureThresholds, ThresholdBasis, celsius},
-    delivery_cadence_drivers::PeriodicPolling,
+    delivery_cadence_drivers::{DeliveryCadence, PeriodicPolling},
     system_protocol_clients::sysfs_attribute_reads::{FileReadError, list_dir, read_trimmed},
 };
 
@@ -92,9 +92,9 @@ impl SnapshotSource for CpuCoreTemperatures {
 
     const NAME: &'static str = "Chiplets";
 
-    fn delivery_stream(
+    fn snapshot_stream(
         overrides: ThresholdOverrides,
-    ) -> impl Stream<Item = SnapshotDelivery<Self>> + Send {
+    ) -> impl Stream<Item = SnapshotFetch<Self>> + Send {
         TEMPERATURE_POLLING.blocking_poll_deliveries_after_setup(
             blocking_poll(move || {
                 Ok(CoreSensorLayout {
@@ -109,6 +109,10 @@ impl SnapshotSource for CpuCoreTemperatures {
                 })
             },
         )
+    }
+
+    fn delivery_cadence(&self) -> DeliveryCadence {
+        DeliveryCadence::PeriodicPolling(TEMPERATURE_POLLING)
     }
 }
 
@@ -201,7 +205,7 @@ impl SnapshotSource for Temperature {
 
     const NAME: &'static str = "CPU temperature";
 
-    fn delivery_stream(config: SensorConfig) -> impl Stream<Item = SnapshotDelivery<Self>> + Send {
+    fn snapshot_stream(config: SensorConfig) -> impl Stream<Item = SnapshotFetch<Self>> + Send {
         let choice = config.sensor.clone();
         let exposed = async move {
             match spawn_blocking(move || cpu_sensors(&choice)).await {
@@ -222,8 +226,12 @@ impl SnapshotSource for Temperature {
                     |probe| read_temperature(&probe),
                 )
             },
-            || SnapshotDelivery::SourceUnavailable,
+            || Err(CpuTemperatureError::NoTemperatureSensor),
         ))
+    }
+
+    fn delivery_cadence(&self) -> DeliveryCadence {
+        DeliveryCadence::PeriodicPolling(TEMPERATURE_POLLING)
     }
 }
 
@@ -234,14 +242,11 @@ pub struct TemperatureProbe {
 }
 
 fn holding_earliest_critical(
-    deliveries: impl Stream<Item = SnapshotDelivery<Temperature>>,
-) -> impl Stream<Item = SnapshotDelivery<Temperature>> {
+    deliveries: impl Stream<Item = SnapshotFetch<Temperature>>,
+) -> impl Stream<Item = SnapshotFetch<Temperature>> {
     deliveries.scan(CriticalOnset::BelowCritical, |held, delivery| {
         let delivery = match delivery {
-            SnapshotDelivery::SnapshotDelivered {
-                snapshot_fetch: Ok(sample),
-                delivery_cadence,
-            } => {
+            Ok(sample) => {
                 *held = match sample.critical_since {
                     CriticalOnset::BelowCritical => CriticalOnset::BelowCritical,
                     CriticalOnset::CriticalSince(now) => match *held {
@@ -249,15 +254,11 @@ fn holding_earliest_critical(
                         CriticalOnset::BelowCritical => CriticalOnset::CriticalSince(now),
                     },
                 };
-                SnapshotDelivery::SnapshotDelivered {
-                    snapshot_fetch: Ok(Temperature {
-                        critical_since: *held,
-                        ..sample
-                    }),
-                    delivery_cadence,
-                }
+                Ok(Temperature {
+                    critical_since: *held,
+                    ..sample
+                })
             }
-            SnapshotDelivery::SnapshotUnchanged => SnapshotDelivery::SnapshotUnchanged,
             interrupted => {
                 *held = CriticalOnset::BelowCritical;
                 interrupted
@@ -395,4 +396,13 @@ fn physical_core_temperatures() -> HashMap<u32, SensorSample> {
                 })
         })
         .collect()
+}
+
+impl From<CpuTemperatureError> for SourcePresence {
+    fn from(failure: CpuTemperatureError) -> Self {
+        match failure {
+            CpuTemperatureError::NoTemperatureSensor => SourcePresence::Absent,
+            _ => SourcePresence::Present,
+        }
+    }
 }

@@ -5,9 +5,9 @@ use rust_decimal::Decimal;
 use serde::{Deserialize, Deserializer, de};
 
 use crate::{
-    SnapshotDelivery, SnapshotSource,
+    SnapshotFetch, SnapshotSource,
     ai_usage_spend::spend_money::{Money, usd},
-    delivery_cadence_drivers::PeriodicPolling,
+    delivery_cadence_drivers::{DeliveryCadence, PeriodicPolling},
     network_connectivity::internet_connectivity_gate,
     secret_file_reads::{AuthenticatedFetchError, read_secret},
     system_protocol_clients::{
@@ -15,6 +15,9 @@ use crate::{
         http_json_client::HttpJsonClient,
     },
 };
+
+const OPEN_ROUTER_MODEL_RANKINGS_POLLING: PeriodicPolling =
+    PeriodicPolling::every(Duration::from_hours(6));
 
 const OPENROUTER_MODELS_URL: &str = "https://openrouter.ai/api/v1/models";
 const OPENROUTER_BENCHMARKS_URL: &str = "https://openrouter.ai/api/v1/benchmarks?source=artificial-analysis&task_type=intelligence&max_results=100";
@@ -169,17 +172,20 @@ impl SnapshotSource for OpenRouterModelRankings {
 
     const NAME: &'static str = "Best models within price cap";
 
-    fn delivery_stream(
+    fn snapshot_stream(
         OnBus {
             bus: system_bus,
             inputs,
         }: Self::StreamInputs,
-    ) -> impl Stream<Item = SnapshotDelivery<Self>> + Send {
+    ) -> impl Stream<Item = SnapshotFetch<Self>> + Send {
         internet_connectivity_gate::while_online(system_bus, move || {
             let inputs = inputs.clone();
-            PeriodicPolling::every(Duration::from_hours(6))
-                .poll_deliveries(move || Self::poll(inputs.clone()))
+            OPEN_ROUTER_MODEL_RANKINGS_POLLING.poll_deliveries(move || Self::poll(inputs.clone()))
         })
+    }
+
+    fn delivery_cadence(&self) -> DeliveryCadence {
+        DeliveryCadence::PeriodicPolling(OPEN_ROUTER_MODEL_RANKINGS_POLLING)
     }
 }
 

@@ -1,6 +1,6 @@
 use std::time::Duration;
 
-use futures::{Stream, StreamExt};
+use futures::{Stream, TryStreamExt};
 use situo_client::{
     FixOrigin, GeoCoordinates, LocationFix, LocationUpdate, UpdateSchedule, UpdateStatus,
     location_updates,
@@ -9,7 +9,7 @@ use uom::si::time::second;
 
 use super::Error;
 use crate::{
-    SnapshotDelivery, SnapshotSource,
+    SnapshotFetch, SnapshotSource,
     delivery_cadence_drivers::{DeliveryCadence, PeriodicPolling},
     system_protocol_clients::dbus_desktop_buses::SystemBus,
 };
@@ -78,16 +78,6 @@ impl Location {
     }
 }
 
-impl From<Location> for SnapshotDelivery<Location> {
-    fn from(location: Location) -> Self {
-        let delivery_cadence = location.delivery_cadence();
-        SnapshotDelivery::SnapshotDelivered {
-            snapshot_fetch: Ok(location),
-            delivery_cadence,
-        }
-    }
-}
-
 impl From<LocationUpdate> for Location {
     fn from(location_update: LocationUpdate) -> Self {
         Self {
@@ -104,20 +94,14 @@ impl SnapshotSource for Location {
 
     const NAME: &'static str = "Location";
 
-    fn delivery_stream(system_bus: SystemBus) -> impl Stream<Item = SnapshotDelivery<Self>> + Send {
+    fn snapshot_stream(system_bus: SystemBus) -> impl Stream<Item = SnapshotFetch<Self>> + Send {
         location_updates(system_bus.connection)
-            .map(|location_fetch| match location_fetch {
-                Ok(location_update) => SnapshotDelivery::from(Location::from(location_update)),
-                Err(fetch_error) => SnapshotDelivery::live_push(Err(Error::from(fetch_error))),
-            })
-            .map(|delivery| {
-                delivery.unavailable_when(|fetch_error| {
-                    matches!(
-                        fetch_error,
-                        Error::Situo(situo_client::ClientError::NoDaemon)
-                    )
-                })
-            })
+            .map_ok(Location::from)
+            .map_err(Error::from)
+    }
+
+    fn delivery_cadence(&self) -> DeliveryCadence {
+        DeliveryCadence::LivePush
     }
 }
 

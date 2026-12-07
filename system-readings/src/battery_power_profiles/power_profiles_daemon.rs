@@ -4,10 +4,10 @@ use futures::{Stream, StreamExt};
 use zbus::{Connection, proxy, proxy::CacheProperties};
 
 use crate::{
-    SnapshotDelivery, SnapshotSource,
+    SnapshotFetch, SnapshotSource,
     backing_service_availability::AvailabilityStreams,
     cpu_memory_compute::cpu_core_loads,
-    delivery_cadence_drivers::{ChangeTriggerStreams, PeriodicPolling},
+    delivery_cadence_drivers::{ChangeTriggerStreams, DeliveryCadence, PeriodicPolling},
     non_empty_text::non_empty,
     screen_brightness_color::clightd_backlight,
     system_protocol_clients::{
@@ -17,6 +17,8 @@ use crate::{
         sysfs_attribute_reads,
     },
 };
+
+const CONDITIONS_POLLING: PeriodicPolling = PeriodicPolling::every(Duration::from_secs(5));
 
 const DAEMON_SERVICE: &str = "net.hadess.PowerProfiles";
 
@@ -151,15 +153,22 @@ impl SnapshotSource for Conditions {
 
     const NAME: &'static str = "Power conditions";
 
-    fn delivery_stream(system_bus: SystemBus) -> impl Stream<Item = SnapshotDelivery<Self>> + Send {
+    fn snapshot_stream(system_bus: SystemBus) -> impl Stream<Item = SnapshotFetch<Self>> + Send {
         name_owned(system_bus.connection.clone(), DAEMON_SERVICE).while_available(
             move || {
                 let _buses = system_bus.clone();
-                PeriodicPolling::every(Duration::from_secs(5))
-                    .blocking_poll_deliveries(|| Ok(Conditions::current()))
+                CONDITIONS_POLLING.blocking_poll_deliveries(|| Ok(Conditions::current()))
             },
-            || SnapshotDelivery::SourceUnavailable,
+            || {
+                Err(sysfs_attribute_reads::FileReadError::Missing(
+                    "power-profiles-daemon",
+                ))
+            },
         )
+    }
+
+    fn delivery_cadence(&self) -> DeliveryCadence {
+        DeliveryCadence::PeriodicPolling(CONDITIONS_POLLING)
     }
 }
 
@@ -215,16 +224,19 @@ impl SnapshotSource for ProfileStatus {
 
     const NAME: &'static str = "Power profile";
 
-    fn delivery_stream(system_bus: SystemBus) -> impl Stream<Item = SnapshotDelivery<Self>> + Send {
+    fn snapshot_stream(system_bus: SystemBus) -> impl Stream<Item = SnapshotFetch<Self>> + Send {
         let system = system_bus.connection;
         name_owned(system.clone(), DAEMON_SERVICE).while_available(
             move || {
                 let system = system.clone();
-                subscribed(system, status_changes)
-                    .map(|status| SnapshotDelivery::live_push(status).unavailable_when_absent())
+                subscribed(system, status_changes).map(|status| status)
             },
-            || SnapshotDelivery::SourceUnavailable,
+            || Err(BusReadError::Absent),
         )
+    }
+
+    fn delivery_cadence(&self) -> DeliveryCadence {
+        DeliveryCadence::LivePush
     }
 }
 

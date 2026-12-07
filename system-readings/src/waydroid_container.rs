@@ -11,17 +11,19 @@ use tokio::fs;
 use zbus::{proxy, proxy::CacheProperties};
 
 use crate::{
-    SnapshotDelivery, SnapshotSource,
+    SnapshotFetch, SnapshotSource,
     backing_service_availability::Availability,
     container_run_state::ContainerRunState,
     container_runtime_facts::ContainerMemoryUse,
-    delivery_cadence_drivers::PeriodicPolling,
+    delivery_cadence_drivers::{DeliveryCadence, PeriodicPolling, live_push_deliveries},
     system_protocol_clients::{
         dbus_desktop_buses::SystemBus,
         inotify_file_presence::path_present,
         sysfs_cgroup_memory::{CGROUP_ROOT, read_cgroup_memory},
     },
 };
+
+const WAYDROID_LISTING_POLLING: PeriodicPolling = PeriodicPolling::every(SESSION_POLL_PERIOD);
 
 const SESSION_POLL_PERIOD: Duration = Duration::from_secs(5);
 const WAYDROID_PAYLOAD_CGROUP: &str = "lxc.payload.waydroid";
@@ -84,10 +86,8 @@ impl SnapshotSource for WaydroidProbe {
 
     const NAME: &'static str = "Waydroid presence";
 
-    fn delivery_stream(
-        (): Self::StreamInputs,
-    ) -> impl Stream<Item = SnapshotDelivery<Self>> + Send {
-        SnapshotDelivery::live_push_deliveries((), |()| {
+    fn snapshot_stream((): Self::StreamInputs) -> impl Stream<Item = SnapshotFetch<Self>> + Send {
+        live_push_deliveries((), |()| {
             ready(Ok(path_present(waydroid_payload_cgroup()).map(
                 |presence| {
                     Ok(WaydroidProbe {
@@ -96,6 +96,10 @@ impl SnapshotSource for WaydroidProbe {
                 },
             )))
         })
+    }
+
+    fn delivery_cadence(&self) -> DeliveryCadence {
+        DeliveryCadence::LivePush
     }
 }
 
@@ -114,11 +118,15 @@ impl SnapshotSource for WaydroidListing {
 
     const NAME: &'static str = "Waydroid state";
 
-    fn delivery_stream(system_bus: SystemBus) -> impl Stream<Item = SnapshotDelivery<Self>> + Send {
-        PeriodicPolling::every(SESSION_POLL_PERIOD).poll_deliveries(move || {
+    fn snapshot_stream(system_bus: SystemBus) -> impl Stream<Item = SnapshotFetch<Self>> + Send {
+        WAYDROID_LISTING_POLLING.poll_deliveries(move || {
             let system_bus = system_bus.connection.clone();
             async move { Ok(read_waydroid_listing(&system_bus).await) }
         })
+    }
+
+    fn delivery_cadence(&self) -> DeliveryCadence {
+        DeliveryCadence::PeriodicPolling(WAYDROID_LISTING_POLLING)
     }
 }
 
@@ -209,10 +217,14 @@ impl SnapshotSource for WaydroidReadout {
 
     const NAME: &'static str = "Waydroid";
 
-    fn delivery_stream(system_bus: SystemBus) -> impl Stream<Item = SnapshotDelivery<Self>> + Send {
-        PeriodicPolling::every(SESSION_POLL_PERIOD).poll_deliveries(move || {
+    fn snapshot_stream(system_bus: SystemBus) -> impl Stream<Item = SnapshotFetch<Self>> + Send {
+        WAYDROID_LISTING_POLLING.poll_deliveries(move || {
             let system_bus = system_bus.connection.clone();
             async move { Ok(read_waydroid(&system_bus).await) }
         })
+    }
+
+    fn delivery_cadence(&self) -> DeliveryCadence {
+        DeliveryCadence::PeriodicPolling(WAYDROID_LISTING_POLLING)
     }
 }

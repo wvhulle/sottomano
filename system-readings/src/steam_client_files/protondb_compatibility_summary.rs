@@ -3,7 +3,8 @@ use serde::Deserialize;
 
 use super::steam_log_lines::SteamAppId;
 use crate::{
-    SnapshotDelivery, SnapshotSource,
+    SnapshotFetch, SnapshotSource,
+    delivery_cadence_drivers::{DeliveryCadence, single_read_deliveries},
     system_protocol_clients::http_json_client::{self, HttpJsonClient},
 };
 
@@ -79,7 +80,11 @@ impl SnapshotSource for ProtonDbCompatibility {
 
     const NAME: &'static str = "On ProtonDB";
 
-    fn delivery_stream(app_id: SteamAppId) -> impl Stream<Item = SnapshotDelivery<Self>> + Send {
-        SnapshotDelivery::single_read_deliveries(fetched_compatibility(app_id))
+    fn snapshot_stream(app_id: SteamAppId) -> impl Stream<Item = SnapshotFetch<Self>> + Send {
+        single_read_deliveries(fetched_compatibility(app_id))
+    }
+
+    fn delivery_cadence(&self) -> DeliveryCadence {
+        DeliveryCadence::SingleRead
     }
 }

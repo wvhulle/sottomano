@@ -4,16 +4,18 @@ use std::{
     time::Duration,
 };
 
-use futures::{Stream, StreamExt};
+use futures::{Stream, StreamExt, TryStreamExt};
 
 use crate::{
-    SnapshotDelivery, SnapshotSource,
-    delivery_cadence_drivers::PeriodicPolling,
+    SnapshotFetch, SnapshotSource,
+    delivery_cadence_drivers::{DeliveryCadence, PeriodicPolling},
     system_protocol_clients::{
         sysfs_attribute_reads::FileReadError,
         sysfs_cgroup_memory::{CGROUP_ROOT, CgroupMemorySample, read_cgroup_memory},
     },
 };
+
+const LIMITED_CGROUPS_POLLING: PeriodicPolling = PeriodicPolling::every(Duration::from_secs(2));
 
 const CGROUP_SEARCH_DEPTH: usize = 3;
 const ALWAYS_SHOWN_CGROUPS: [&str; 1] = ["machine.slice"];
@@ -36,17 +38,21 @@ impl SnapshotSource for LimitedCgroups {
 
     const NAME: &'static str = "Memory limits";
 
-    fn delivery_stream(
-        (): Self::StreamInputs,
-    ) -> impl Stream<Item = SnapshotDelivery<Self>> + Send {
-        PeriodicPolling::every(Duration::from_secs(2))
+    fn snapshot_stream((): Self::StreamInputs) -> impl Stream<Item = SnapshotFetch<Self>> + Send {
+        LIMITED_CGROUPS_POLLING
             .blocking_poll_deliveries(|| limited_cgroups_under(Path::new(CGROUP_ROOT)))
-            .map(|delivery| {
-                delivery.unavailable_when(|fetch_error| {
-                    matches!(fetch_error, FileReadError::Unreadable(_))
-                        && !Path::new(CGROUP_ROOT).join("cgroup.controllers").exists()
-                })
+            .map_err(|fetch_error| match fetch_error {
+                FileReadError::Unreadable(_)
+                    if !Path::new(CGROUP_ROOT).join("cgroup.controllers").exists() =>
+                {
+                    FileReadError::Missing("cgroup v2 controllers")
+                }
+                fetch_error => fetch_error,
             })
+    }
+
+    fn delivery_cadence(&self) -> DeliveryCadence {
+        DeliveryCadence::PeriodicPolling(LIMITED_CGROUPS_POLLING)
     }
 }
 

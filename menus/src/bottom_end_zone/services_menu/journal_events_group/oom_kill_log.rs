@@ -24,7 +24,7 @@ use sottomano_surfaces::{
     },
 };
 use sottomano_system_readings::{
-    SnapshotDelivery,
+    SnapshotFetch,
     system_protocol_clients::journal_follow::unexpired_events,
     systemd_units_journal::{
         SystemdUnitScope,
@@ -109,7 +109,7 @@ pub struct OomKillLog {
 
 #[derive(Debug, Clone)]
 pub enum OomKillLogMessage {
-    Entries(SnapshotDelivery<Vec<OomKillEntry>>),
+    Entries(SnapshotFetch<Vec<OomKillEntry>>),
     OpenLog(TerminalCommand),
     State(NodeStateMessage),
 }

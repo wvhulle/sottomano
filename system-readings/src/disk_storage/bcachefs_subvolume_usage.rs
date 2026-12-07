@@ -11,10 +11,13 @@ use serde::Deserialize;
 
 use super::{block_filesystem_mounts::FilesystemMount, mounted_filesystem_usage::MountAccess};
 use crate::{
-    SnapshotDelivery, SnapshotSource,
-    delivery_cadence_drivers::PeriodicPolling,
+    SnapshotFetch, SnapshotSource,
+    delivery_cadence_drivers::{DeliveryCadence, PeriodicPolling},
     system_protocol_clients::{shell_command_output, sysfs_attribute_reads::FileReadError},
 };
+
+const BCACHEFS_SUBVOLUME_USAGE_POLLING: PeriodicPolling =
+    PeriodicPolling::every(Duration::from_secs(60));
 
 const BCACHEFS_PROGRAM: &str = "bcachefs";
 const SECTOR_BYTES: u64 = 512;
@@ -46,11 +49,15 @@ impl SnapshotSource for BcachefsSubvolumeUsage {
 
     const NAME: &'static str = "Subvolumes";
 
-    fn delivery_stream(
+    fn snapshot_stream(
         mount: Self::StreamInputs,
-    ) -> impl Stream<Item = SnapshotDelivery<Self>> + Send {
-        PeriodicPolling::every(Duration::from_secs(60))
+    ) -> impl Stream<Item = SnapshotFetch<Self>> + Send {
+        BCACHEFS_SUBVOLUME_USAGE_POLLING
             .blocking_poll_deliveries(move || read_subvolume_usage(&mount))
+    }
+
+    fn delivery_cadence(&self) -> DeliveryCadence {
+        DeliveryCadence::PeriodicPolling(BCACHEFS_SUBVOLUME_USAGE_POLLING)
     }
 }
 

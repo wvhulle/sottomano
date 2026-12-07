@@ -17,7 +17,7 @@ use sottomano_surfaces::{
     },
 };
 use sottomano_system_readings::{
-    SnapshotDelivery, SnapshotSource,
+    SnapshotFetch, SnapshotSource,
     ai_usage_spend::{
         claude_usage::{
             ClaudeUsageWindows, ExtraAllowance, ExtraSpend, ExtraUsageOffer, SonnetWindow,
@@ -145,7 +145,7 @@ pub struct UsageWindowsRow {
 
 #[derive(Debug, Clone)]
 pub enum UsageWindowsMessage {
-    Windows(Box<SnapshotDelivery<ClaudeUsageWindows>>),
+    Windows(Box<SnapshotFetch<ClaudeUsageWindows>>),
     State(NodeStateMessage),
 }
 

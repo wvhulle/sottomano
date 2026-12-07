@@ -16,7 +16,7 @@ use sottomano_surfaces::{
     shell_theme::{menu_row_metrics::menu_metrics, themed_text::panel_text},
 };
 use sottomano_system_readings::{
-    SnapshotDelivery, SnapshotSource,
+    SnapshotFetch, SnapshotSource,
     weather::open_meteo_temperature::{HourlyTemperature, SkyCondition, Temperature},
 };
 use sottomano_toml_config::Config;
@@ -125,7 +125,7 @@ pub struct OutsideTemperature {
 
 #[derive(Debug, Clone)]
 pub enum OutsideTemperatureMessage {
-    Temperature(SnapshotDelivery<Temperature>),
+    Temperature(SnapshotFetch<Temperature>),
     State(NodeStateMessage),
 }
 

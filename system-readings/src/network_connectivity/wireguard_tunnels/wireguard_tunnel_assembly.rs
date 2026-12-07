@@ -8,8 +8,8 @@ use super::{
     wireguard_kernel_dumps::{KernelTunnelStatus, kernel_wireguard_interfaces, read_kernel_tunnel},
 };
 use crate::{
-    SnapshotDelivery, SnapshotSource,
-    delivery_cadence_drivers::PeriodicPolling,
+    SnapshotFetch, SnapshotSource,
+    delivery_cadence_drivers::{DeliveryCadence, PeriodicPolling},
     network_connectivity::network_manager_proxies::{
         self, ActivationState, ActiveWireguard, WireguardProfile,
     },
@@ -18,6 +18,8 @@ use crate::{
         protocol_peer_reconnects::subscribed,
     },
 };
+
+const WIREGUARD_POLLING: PeriodicPolling = PeriodicPolling::every(STATISTICS_RECHECK);
 
 const KERNEL_TUNNEL_READS_IN_FLIGHT: usize = 4;
 const STATISTICS_RECHECK: Duration = Duration::from_secs(10);
@@ -98,16 +100,20 @@ impl SnapshotSource for Wireguard {
 
     const NAME: &'static str = "WireGuard tunnel list";
 
-    fn delivery_stream(system_bus: SystemBus) -> impl Stream<Item = SnapshotDelivery<Self>> + Send {
+    fn snapshot_stream(system_bus: SystemBus) -> impl Stream<Item = SnapshotFetch<Self>> + Send {
         let signal_connection = system_bus.connection.clone();
         let read_connection = system_bus.connection;
-        PeriodicPolling::every(STATISTICS_RECHECK).triggered_deliveries(
+        WIREGUARD_POLLING.triggered_deliveries(
             subscribed(signal_connection, |signal_connection| async move {
                 network_manager_proxies::changes(&signal_connection, WATCHED_WIREGUARD_PROPERTIES)
                     .await
             }),
             move || read_wireguard(read_connection.clone()),
         )
+    }
+
+    fn delivery_cadence(&self) -> DeliveryCadence {
+        DeliveryCadence::LivePushWithRecheck(WIREGUARD_POLLING)
     }
 }
 

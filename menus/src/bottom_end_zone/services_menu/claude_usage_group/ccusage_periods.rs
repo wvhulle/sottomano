@@ -15,7 +15,7 @@ use sottomano_surfaces::{
     },
 };
 use sottomano_system_readings::{
-    SnapshotDelivery, SnapshotSource,
+    SnapshotFetch, SnapshotSource,
     ai_usage_spend::{
         ccusage_cli_reports::Period, claude_usage::ClaudeCcusagePeriods, usage_quota::Quota,
     },
@@ -120,7 +120,7 @@ pub struct CcusagePeriodsRow {
 
 #[derive(Debug, Clone)]
 pub enum CcusagePeriodsMessage {
-    Delivered(SnapshotDelivery<ClaudeCcusagePeriods>),
+    Delivered(SnapshotFetch<ClaudeCcusagePeriods>),
     State(NodeStateMessage),
 }
 

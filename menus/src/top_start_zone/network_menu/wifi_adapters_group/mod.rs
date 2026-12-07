@@ -14,7 +14,7 @@ use sottomano_surfaces::{
     indicator_group_identity::{IndicatorGroupIdentity, NodeName},
 };
 use sottomano_system_readings::{
-    SnapshotDelivery, network_connectivity::wifi_connection::Wifi,
+    SnapshotFetch, network_connectivity::wifi_connection::Wifi,
     system_protocol_clients::dbus_desktop_buses::SystemBus,
 };
 use sottomano_toml_config::Config;
@@ -51,7 +51,7 @@ pub struct WifiAdapters {
 
 #[derive(Debug, Clone)]
 pub enum WifiAdaptersMessage {
-    Discovered(SnapshotDelivery<Wifi>),
+    Discovered(SnapshotFetch<Wifi>),
     Instance(String, WifiAdapterMessage),
     Shared(NodeStateMessage),
 }

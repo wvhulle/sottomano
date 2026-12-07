@@ -23,7 +23,7 @@ use sottomano_surfaces::{
     shell_theme::menu_row_metrics::menu_metrics,
 };
 use sottomano_system_readings::{
-    SnapshotDelivery, system_protocol_clients::dbus_desktop_buses::OnBus,
+    SnapshotFetch, system_protocol_clients::dbus_desktop_buses::OnBus,
 };
 use sottomano_toml_config::{Config, SecretPaths, secrets::StoredSecret};
 
@@ -60,7 +60,7 @@ pub struct WallpaperGroup {
 
 #[derive(Debug, Clone)]
 pub enum WallpaperMessage {
-    Lookup(Box<SnapshotDelivery<Lookup>>),
+    Lookup(Box<SnapshotFetch<Lookup>>),
     WallpaperLookup(NodeStateMessage),
     WallpaperPlace(NodeStateMessage),
     WallpaperArticle(NodeStateMessage),

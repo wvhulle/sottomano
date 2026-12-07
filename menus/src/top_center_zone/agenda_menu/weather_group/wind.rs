@@ -14,7 +14,7 @@ use sottomano_surfaces::{
         themed_text::panel_text,
     },
 };
-use sottomano_system_readings::{SnapshotDelivery, SnapshotSource, weather::open_meteo_wind::Wind};
+use sottomano_system_readings::{SnapshotFetch, SnapshotSource, weather::open_meteo_wind::Wind};
 use sottomano_toml_config::{Config, severity::Severity};
 
 use crate::group_indicators::{
@@ -54,7 +54,7 @@ pub struct WindForce {
 
 #[derive(Debug, Clone)]
 pub enum WindForceMessage {
-    Wind(SnapshotDelivery<Wind>),
+    Wind(SnapshotFetch<Wind>),
     State(NodeStateMessage),
 }
 

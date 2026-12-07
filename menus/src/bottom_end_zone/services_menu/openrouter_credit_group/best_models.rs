@@ -24,7 +24,7 @@ use sottomano_surfaces::{
     shell_theme::{menu_row_metrics::menu_metrics, themed_text::panel_text},
 };
 use sottomano_system_readings::{
-    SnapshotDelivery, SnapshotSource,
+    SnapshotFetch, SnapshotSource,
     ai_usage_spend::openrouter_model_rankings::{
         ModelRankingInputs, OpenRouterModelRankings, ScoredModel,
     },
@@ -139,7 +139,7 @@ pub struct BestModels {
 
 #[derive(Debug, Clone)]
 pub enum BestModelsMessage {
-    Rankings(SnapshotDelivery<OpenRouterModelRankings>),
+    Rankings(SnapshotFetch<OpenRouterModelRankings>),
     State(NodeStateMessage),
 }
 

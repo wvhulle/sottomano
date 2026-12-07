@@ -1,5 +1,3 @@
-use std::time::Duration;
-
 use chrono::{DurationRound, TimeDelta};
 use sottomano_menus::{
     group_menus::group_menu_state::GroupMenuTopic,
@@ -18,19 +16,15 @@ use sottomano_menus::{
 use sottomano_surfaces::{
     background_runtime::clock::Clock, indicator_group_identity::IndicatorGroupFamily,
 };
-use sottomano_system_readings::{
-    SnapshotDelivery,
-    delivery_cadence_drivers::{DeliveryCadence, PeriodicPolling},
-    weather::{
-        buienradar_rain::precipitation::millimeter_per_hour,
-        open_meteo_pollen::{Allergen, AllergenConcentration, Pollen},
-        open_meteo_precipitation_model::{ModelQuarterHour, PrecipitationModel},
-        open_meteo_temperature::{
-            Daylight, HourlyForecast, HourlyTemperature, Intensity, SkyCondition, Temperature,
-            WeatherCondition,
-        },
-        open_meteo_wind::Wind,
+use sottomano_system_readings::weather::{
+    buienradar_rain::precipitation::millimeter_per_hour,
+    open_meteo_pollen::{Allergen, AllergenConcentration, Pollen},
+    open_meteo_precipitation_model::{ModelQuarterHour, PrecipitationModel},
+    open_meteo_temperature::{
+        Daylight, HourlyForecast, HourlyTemperature, Intensity, SkyCondition, Temperature,
+        WeatherCondition,
     },
+    open_meteo_wind::Wind,
 };
 use uom::si::{
     angle::degree,
@@ -151,61 +145,49 @@ fn pollen_counts() -> Pollen {
 
 fn fixture_messages(clock: Clock) -> [WeatherMessage; 5] {
     [
-        WeatherMessage::Location(SnapshotDelivery::from(porto_location(clock))),
-        WeatherMessage::WindForce(WindForceMessage::Wind(SnapshotDelivery::fixture_delivered(
-            Ok(Wind {
-                speed: Velocity::new::<kilometer_per_hour>(18.0),
-                gusts: Velocity::new::<kilometer_per_hour>(31.0),
-                direction: Angle::new::<degree>(320.0),
-            }),
-            DeliveryCadence::PeriodicPolling(PeriodicPolling::every(Duration::from_secs(300))),
+        WeatherMessage::Location(Ok(porto_location(clock))),
+        WeatherMessage::WindForce(WindForceMessage::Wind(Ok(Wind {
+            speed: Velocity::new::<kilometer_per_hour>(18.0),
+            gusts: Velocity::new::<kilometer_per_hour>(31.0),
+            direction: Angle::new::<degree>(320.0),
+        }))),
+        WeatherMessage::RainOutlook(RainOutlookMessage::PrecipitationModel(Ok(
+            precipitation_model(clock),
         ))),
-        WeatherMessage::RainOutlook(RainOutlookMessage::PrecipitationModel(
-            SnapshotDelivery::fixture_delivered(
-                Ok(precipitation_model(clock)),
-                DeliveryCadence::PeriodicPolling(PeriodicPolling::every(Duration::from_mins(15))),
-            ),
-        )),
-        WeatherMessage::Pollen(SnapshotDelivery::fixture_delivered(
-            Ok(pollen_counts()),
-            DeliveryCadence::PeriodicPolling(PeriodicPolling::every(Duration::from_mins(30))),
-        )),
-        WeatherMessage::OutsideTemperature(OutsideTemperatureMessage::Temperature(
-            SnapshotDelivery::fixture_delivered(
-                Ok(Temperature {
-                    condition: SkyCondition::Recognized(WeatherCondition::PartlyCloudy),
-                    daylight: Daylight::Day,
-                    temp: celsius(18.0),
-                    feels: celsius(17.0),
-                    temp_min: celsius(12.0),
-                    temp_max: celsius(21.0),
-                    humidity: Ratio::new::<percent>(64.0),
-                    hourly: HourlyForecast {
-                        earlier: vec![
-                            hourly(-2, 15.0, WeatherCondition::Overcast, Daylight::Day, clock),
-                            hourly(
-                                -1,
-                                17.0,
-                                WeatherCondition::PartlyCloudy,
-                                Daylight::Day,
-                                clock,
-                            ),
-                        ],
-                        later: vec![
-                            hourly(1, 19.0, WeatherCondition::MainlyClear, Daylight::Day, clock),
-                            hourly(
-                                2,
-                                16.0,
-                                WeatherCondition::PartlyCloudy,
-                                Daylight::Day,
-                                clock,
-                            ),
-                            hourly(3, 14.0, WeatherCondition::Clear, Daylight::Day, clock),
-                        ],
-                    },
-                }),
-                DeliveryCadence::PeriodicPolling(PeriodicPolling::every(Duration::from_secs(300))),
-            ),
-        )),
+        WeatherMessage::Pollen(Ok(pollen_counts())),
+        WeatherMessage::OutsideTemperature(OutsideTemperatureMessage::Temperature(Ok(
+            Temperature {
+                condition: SkyCondition::Recognized(WeatherCondition::PartlyCloudy),
+                daylight: Daylight::Day,
+                temp: celsius(18.0),
+                feels: celsius(17.0),
+                temp_min: celsius(12.0),
+                temp_max: celsius(21.0),
+                humidity: Ratio::new::<percent>(64.0),
+                hourly: HourlyForecast {
+                    earlier: vec![
+                        hourly(-2, 15.0, WeatherCondition::Overcast, Daylight::Day, clock),
+                        hourly(
+                            -1,
+                            17.0,
+                            WeatherCondition::PartlyCloudy,
+                            Daylight::Day,
+                            clock,
+                        ),
+                    ],
+                    later: vec![
+                        hourly(1, 19.0, WeatherCondition::MainlyClear, Daylight::Day, clock),
+                        hourly(
+                            2,
+                            16.0,
+                            WeatherCondition::PartlyCloudy,
+                            Daylight::Day,
+                            clock,
+                        ),
+                        hourly(3, 14.0, WeatherCondition::Clear, Daylight::Day, clock),
+                    ],
+                },
+            },
+        ))),
     ]
 }

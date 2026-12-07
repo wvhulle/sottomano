@@ -15,8 +15,6 @@ use sottomano_surfaces::{
     background_runtime::clock::Clock, indicator_group_identity::IndicatorGroupFamily,
 };
 use sottomano_system_readings::{
-    SnapshotDelivery,
-    delivery_cadence_drivers::{DeliveryCadence, PeriodicPolling},
     qemu_virtual_machines::{
         qemu_command_line_arguments::{
             ForwardedGuestPort, GuestDisplay, NixosSystemClosure, QemuLaunchArguments,
@@ -118,19 +116,16 @@ pub fn seed(clock: Clock) -> MenuSeed {
         topic: GroupMenuTopic::Virtualization,
         position: sottomano_toml_config::screen_edges::Position::Top,
         families: vec![IndicatorGroupFamily::VirtualMachines],
-        messages: [VirtualMachinesMessage::Machines(
-            SnapshotDelivery::fixture_delivered(
-                Ok(VirtualMachinesReadout {
-                    machines: vec![
-                        paused_libvirt_domain(clock),
-                        interactive_sample_vm(clock),
-                        nixos_test_vm(clock),
-                    ],
-                    inactive_domains: vec!["windows-11".to_owned()],
-                }),
-                DeliveryCadence::PeriodicPolling(PeriodicPolling::every(Duration::from_secs(5))),
-            ),
-        )]
+        messages: [VirtualMachinesMessage::Machines(Ok(
+            VirtualMachinesReadout {
+                machines: vec![
+                    paused_libvirt_domain(clock),
+                    interactive_sample_vm(clock),
+                    nixos_test_vm(clock),
+                ],
+                inactive_domains: vec!["windows-11".to_owned()],
+            },
+        ))]
         .into_iter()
         .map(|message| {
             PanelMenusMessage::BottomEnd(BottomEndMessage::Virtualization(

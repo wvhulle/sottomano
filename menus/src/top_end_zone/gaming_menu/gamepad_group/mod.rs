@@ -27,7 +27,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use notulist_client::DictationCommand;
 use sottomano_compositor_model::compositor_requests::CompositorRequest;
 use sottomano_system_readings::{
-    SnapshotDelivery,
+    SnapshotFetch,
     gamepad_controller_input::{
         accelerometer_report_timing::ReportTiming,
         evdev_gamepad_devices::{
@@ -65,8 +65,8 @@ pub enum GamepadMessage {
     Input(GamepadInput),
     DrivingControllersLoaded(BTreeSet<String>),
     KernelErrors(Vec<DeviceKernelError>),
-    Wifi(Box<SnapshotDelivery<Wifi>>),
-    Ethernet(Box<SnapshotDelivery<Ethernet>>),
+    Wifi(Box<SnapshotFetch<Wifi>>),
+    Ethernet(Box<SnapshotFetch<Ethernet>>),
     Controller(String, ControllerMessage),
     Discovery(DiscoveryMessage),
     Shared(NodeStateMessage),

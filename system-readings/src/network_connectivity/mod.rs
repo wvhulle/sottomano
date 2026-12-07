@@ -30,7 +30,7 @@ use zbus::{
 };
 
 use crate::{
-    SnapshotDelivery, SnapshotSource,
+    SnapshotFetch, SnapshotSource,
     backing_service_availability::AvailabilityStreams,
     delivery_cadence_drivers::ChangeTriggerStreams,
     system_protocol_clients::{
@@ -44,16 +44,14 @@ pub fn device_or_absent<S, R>(
     system: zbus::Connection,
     service: &'static str,
     mut samples: impl FnMut() -> R + Send,
-) -> impl Stream<Item = SnapshotDelivery<S>> + Send
+) -> impl Stream<Item = SnapshotFetch<S>> + Send
 where
     S: SnapshotSource<Error = BusReadError>,
     R: Stream<Item = Result<S, BusReadError>> + Send,
 {
     name_owned(system, service).while_available(
-        move || {
-            samples().map(|device| SnapshotDelivery::live_push(device).unavailable_when_absent())
-        },
-        || SnapshotDelivery::SourceUnavailable,
+        move || samples().map(|device| device),
+        || Err(BusReadError::Absent),
     )
 }
 

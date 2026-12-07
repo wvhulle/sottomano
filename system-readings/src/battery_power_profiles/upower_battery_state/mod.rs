@@ -23,10 +23,10 @@ use uom::si::{
 use zbus::{Connection, proxy, proxy::CacheProperties, zvariant::OwnedObjectPath};
 
 use crate::{
-    SnapshotDelivery, SnapshotSource,
+    SnapshotFetch, SnapshotSource,
     backing_service_availability::{Availability, AvailabilityStreams},
     blocking_background_work::blocking_poll,
-    delivery_cadence_drivers::{ChangeWatchFailure, PeriodicPolling},
+    delivery_cadence_drivers::{ChangeWatchFailure, DeliveryCadence, PeriodicPolling},
     host_machine_identity::udev_hardware_identity::{
         DeviceIdentity, HardwareText, sysfs_attribute,
     },
@@ -39,6 +39,10 @@ use crate::{
         },
     },
 };
+
+const BATTERY_POLLING: PeriodicPolling = PeriodicPolling::every(BATTERY_POLL_INTERVAL);
+
+const CHARGER_SUPPLY_POLLING: PeriodicPolling = PeriodicPolling::every(Duration::from_secs(5));
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ChargeBehaviour {
@@ -130,10 +134,12 @@ impl SnapshotSource for ChargerSupply {
 
     const NAME: &'static str = "Charger";
 
-    fn delivery_stream(
-        (): Self::StreamInputs,
-    ) -> impl Stream<Item = SnapshotDelivery<Self>> + Send {
-        PeriodicPolling::every(Duration::from_secs(5)).poll_deliveries(move || Self::poll(()))
+    fn snapshot_stream((): Self::StreamInputs) -> impl Stream<Item = SnapshotFetch<Self>> + Send {
+        CHARGER_SUPPLY_POLLING.poll_deliveries(move || Self::poll(()))
+    }
+
+    fn delivery_cadence(&self) -> DeliveryCadence {
+        DeliveryCadence::PeriodicPolling(CHARGER_SUPPLY_POLLING)
     }
 }
 
@@ -215,17 +221,21 @@ impl SnapshotSource for Battery {
 
     const NAME: &'static str = "Battery";
 
-    fn delivery_stream(system_bus: SystemBus) -> impl Stream<Item = SnapshotDelivery<Self>> + Send {
+    fn snapshot_stream(system_bus: SystemBus) -> impl Stream<Item = SnapshotFetch<Self>> + Send {
         let system = system_bus.connection;
         present(system.clone()).while_available(
             move || {
-                PeriodicPolling::every(BATTERY_POLL_INTERVAL).triggered_deliveries(
+                BATTERY_POLLING.triggered_deliveries(
                     supply_state_changes(system.clone()).map_err(ChangeWatchFailure::from),
                     || blocking_poll(read_battery),
                 )
             },
-            || SnapshotDelivery::SourceUnavailable,
+            || Err(FileReadError::Missing("battery")),
         )
+    }
+
+    fn delivery_cadence(&self) -> DeliveryCadence {
+        DeliveryCadence::LivePushWithRecheck(BATTERY_POLLING)
     }
 }
 

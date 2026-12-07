@@ -12,7 +12,7 @@ use sottomano_surfaces::{
 };
 use sottomano_system_commands::battery_power_profiles::power_profile_selection;
 use sottomano_system_readings::{
-    SnapshotDelivery,
+    SnapshotFetch,
     battery_power_profiles::{
         battery_time_forecast::{
             Estimate, RegressionState, load_power_regressions, save_power_regression,
@@ -104,8 +104,8 @@ impl Default for PowerProfileControl {
 
 #[derive(Debug, Clone)]
 pub enum ProfileControlMessage {
-    Status(SnapshotDelivery<ProfileStatus>),
-    Conditions(SnapshotDelivery<Conditions>),
+    Status(SnapshotFetch<ProfileStatus>),
+    Conditions(SnapshotFetch<Conditions>),
     Loaded(HashMap<Profile, RegressionState>),
     ControlCommitted(ControlMessage),
 }
@@ -146,19 +146,11 @@ impl PowerProfileControl {
             }
             ProfileControlMessage::Conditions(delivery) => {
                 self.conditions = match delivery {
-                    SnapshotDelivery::SnapshotDelivered {
-                        snapshot_fetch: Ok(conditions),
-                        ..
-                    } => ReportedConditions::Reported(conditions),
-                    SnapshotDelivery::SnapshotDelivered {
-                        snapshot_fetch: Err(error),
-                        ..
-                    } => {
+                    Ok(conditions) => ReportedConditions::Reported(conditions),
+                    Err(error) => {
                         tracing::debug!("power conditions: {error}");
                         ReportedConditions::Unreported
                     }
-                    SnapshotDelivery::SourceUnavailable => ReportedConditions::Unreported,
-                    SnapshotDelivery::SnapshotUnchanged => self.conditions,
                 };
             }
             ProfileControlMessage::Loaded(models) => {

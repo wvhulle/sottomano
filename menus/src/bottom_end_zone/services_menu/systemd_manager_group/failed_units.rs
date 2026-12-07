@@ -29,7 +29,7 @@ use sottomano_surfaces::{
 };
 use sottomano_system_commands::systemd_units_journal::systemd_unit_restarts::restart_failed_unit;
 use sottomano_system_readings::{
-    SnapshotDelivery,
+    SnapshotFetch,
     system_protocol_clients::dbus_desktop_buses::{OnBus, ScopeBus},
     systemd_units_journal::{
         SystemdUnitScope, UnitStateChange,
@@ -115,7 +115,7 @@ pub struct FailedUnitsRow {
 
 #[derive(Debug, Clone)]
 pub enum FailedUnitsMessage {
-    Failed(SnapshotDelivery<FailedUnits>),
+    Failed(SnapshotFetch<FailedUnits>),
     OpenLog(TerminalCommand),
     RestartFailedUnit(FailedUnitRestart),
     InspectCoredump(TerminalCommand),

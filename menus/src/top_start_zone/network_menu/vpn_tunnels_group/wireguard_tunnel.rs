@@ -8,7 +8,7 @@ use sottomano_surfaces::{
 };
 use sottomano_system_commands::network_connectivity::network_manager_activations::switch_nm_connection;
 use sottomano_system_readings::{
-    SnapshotDelivery,
+    SnapshotFetch,
     network_connectivity::{
         network_manager_proxies::NmConnectionSwitch,
         wireguard_tunnels::{Tunnel, TunnelAddress},
@@ -43,7 +43,7 @@ pub struct WireguardTunnel {
 #[derive(Debug, Clone)]
 pub enum WireguardTunnelMessage {
     Switch(NmConnectionSwitch),
-    Address(SnapshotDelivery<TunnelAddress>),
+    Address(SnapshotFetch<TunnelAddress>),
     State(NodeStateMessage),
 }
 

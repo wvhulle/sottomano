@@ -8,8 +8,8 @@ use super::{
     UnitStateChange, manager_signal, state_changed_at,
 };
 use crate::{
-    SnapshotDelivery, SnapshotSource,
-    delivery_cadence_drivers::{ChangeTriggerStreams, RereadSchedule, SnapshotDeliveryStreams},
+    SnapshotFetch, SnapshotSource,
+    delivery_cadence_drivers::{ChangeTriggerStreams, DeliveryCadence, RereadSchedule},
     system_protocol_clients::{
         dbus_change_signals::change_triggers,
         dbus_desktop_buses::{OnBus, ScopeBus},
@@ -54,15 +54,17 @@ impl SnapshotSource for SlowJobs {
 
     const NAME: &'static str = "Slow systemd jobs";
 
-    fn delivery_stream(watch: SlowJobsWatch) -> impl Stream<Item = SnapshotDelivery<Self>> + Send {
+    fn snapshot_stream(watch: SlowJobsWatch) -> impl Stream<Item = SnapshotFetch<Self>> + Send {
         let scope = watch.systemd.inputs;
         let slow_after = watch.slow_after;
         subscribed(watch.systemd.connection(), move |connection| {
             watch_running_jobs(connection, slow_after)
         })
         .map(move |listed| listed.map(|jobs| SlowJobs { jobs, scope }))
-        .map(SnapshotDelivery::live_push)
-        .repeats_as_unchanged()
+    }
+
+    fn delivery_cadence(&self) -> DeliveryCadence {
+        DeliveryCadence::LivePush
     }
 }
 

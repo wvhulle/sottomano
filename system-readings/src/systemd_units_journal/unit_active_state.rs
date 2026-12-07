@@ -8,10 +8,10 @@ use super::{
     ManagerProxy, ScopedSystemdUnit, UNIT_INTERFACE, UnitProxy, connect_systemd_bus, systemd_signal,
 };
 use crate::{
-    SnapshotDelivery, SnapshotSource,
+    SnapshotFetch, SnapshotSource,
     backing_service_availability::Availability,
     container_run_state::RunChange,
-    delivery_cadence_drivers::ChangeTriggerStreams,
+    delivery_cadence_drivers::{ChangeTriggerStreams, DeliveryCadence},
     system_protocol_clients::{
         dbus_change_signals::change_triggers,
         dbus_desktop_buses::{OnBus, ScopeBus},
@@ -80,12 +80,14 @@ impl SnapshotSource for UnitActiveState {
 
     const NAME: &'static str = "Systemd unit activity";
 
-    fn delivery_stream(
+    fn snapshot_stream(
         unit: OnBus<ScopeBus, ScopedSystemdUnit>,
-    ) -> impl Stream<Item = SnapshotDelivery<Self>> + Send {
-        unit_activity(unit).map(|activity| {
-            SnapshotDelivery::live_push(activity.map(|activity| UnitActiveState { activity }))
-        })
+    ) -> impl Stream<Item = SnapshotFetch<Self>> + Send {
+        unit_activity(unit).map(|activity| activity.map(|activity| UnitActiveState { activity }))
+    }
+
+    fn delivery_cadence(&self) -> DeliveryCadence {
+        DeliveryCadence::LivePush
     }
 }
 

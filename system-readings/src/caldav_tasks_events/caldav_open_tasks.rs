@@ -2,7 +2,7 @@ use chrono::{DateTime, Local};
 use futures::Stream;
 
 use crate::{
-    SnapshotDelivery, SnapshotSource,
+    SnapshotFetch, SnapshotSource,
     caldav_tasks_events::{
         caldav_agenda::{
             AgendaSnapshotPolling, CaldavAccount, CalendarEntryQuery, CalendarHolding,
@@ -13,11 +13,13 @@ use crate::{
         caldav_server_provider::CaldavProvider,
         caldav_task_query::{OpenTask, TaskDueStatus, query_open_tasks},
     },
+    delivery_cadence_drivers::{DeliveryCadence, PeriodicPolling},
     system_protocol_clients::dbus_desktop_buses::{OnBus, SystemBus},
 };
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct OpenTaskList {
+    pub push_recheck: PeriodicPolling,
     pub tasks: Vec<OpenTask>,
     pub task_list_count: usize,
     pub provider: CaldavProvider,
@@ -59,6 +61,9 @@ impl AgendaSnapshotPolling for OpenTaskPoller {
         let mut tasks: Vec<OpenTask> = self.home_poller.fetched_entries().cloned().collect();
         tasks.sort_by(OpenTask::earliest_due_first);
         Ok(OpenTaskList {
+            push_recheck: PeriodicPolling::every(
+                self.home_poller.account.push_safety_recheck_interval,
+            ),
             tasks,
             task_list_count: self.home_poller.fetched_calendars.len(),
             provider: polled_home.provider,
@@ -72,11 +77,15 @@ impl SnapshotSource for OpenTaskList {
 
     const NAME: &'static str = "Open tasks";
 
-    fn delivery_stream(
+    fn snapshot_stream(
         account: Self::StreamInputs,
-    ) -> impl Stream<Item = SnapshotDelivery<Self>> + Send {
+    ) -> impl Stream<Item = SnapshotFetch<Self>> + Send {
         push_or_poll_deliveries(account, |account| OpenTaskPoller {
             home_poller: CalendarHomePoller::new(account),
         })
+    }
+
+    fn delivery_cadence(&self) -> DeliveryCadence {
+        DeliveryCadence::LivePushWithRecheck(self.push_recheck)
     }
 }

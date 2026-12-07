@@ -9,10 +9,9 @@ use serde::Deserialize;
 use systemd::journal::Journal;
 
 use crate::{
-    SnapshotDelivery, SnapshotSource,
+    SnapshotFetch, SnapshotSource,
     delivery_cadence_drivers::{
-        CarriedRead, PeriodicPolling, SamplingNeed, SnapshotDeliveryStreams,
-        triggered_deliveries_with_recheck,
+        CarriedRead, PeriodicPolling, SamplingNeed, triggered_deliveries_with_recheck,
     },
     podman_container_engine::libpod_running_containers::ENGINE_POLL_PERIOD,
     system_protocol_clients::{
@@ -72,7 +71,7 @@ pub(crate) fn deliveries_on_running_set_changes<Source, State, ReadFuture>(
     carried_state: State,
     read: impl FnMut(State) -> ReadFuture + Send + 'static,
     sampling_need: fn(&Result<Source, Source::Error>) -> SamplingNeed,
-) -> impl Stream<Item = SnapshotDelivery<Source>> + Send
+) -> impl Stream<Item = SnapshotFetch<Source>> + Send
 where
     Source: SnapshotSource + PartialEq,
     State: Send + 'static,
@@ -87,5 +86,4 @@ where
         read,
         sampling_need,
     )
-    .repeats_as_unchanged()
 }

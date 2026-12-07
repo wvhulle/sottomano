@@ -21,7 +21,7 @@ use sottomano_surfaces::{
     shell_theme::menu_row_metrics::menu_metrics,
 };
 use sottomano_system_readings::{
-    SnapshotDelivery, SnapshotSource,
+    SnapshotFetch, SnapshotSource,
     ai_usage_spend::claude_usage::{
         ClaudeCcusageBlock, ClaudeCcusageModels, ClaudeCcusagePeriods, ClaudeEnterpriseSpend,
         ClaudeUsageWindows,
@@ -62,7 +62,7 @@ pub struct ClaudeUsageGroup {
 
 #[derive(Debug, Clone)]
 pub enum ClaudeUsageMessage {
-    Models(SnapshotDelivery<ClaudeCcusageModels>),
+    Models(SnapshotFetch<ClaudeCcusageModels>),
     UsageWindows(UsageWindowsMessage),
     EnterpriseSpend(EnterpriseSpendMessage),
     CcusagePeriods(CcusagePeriodsMessage),

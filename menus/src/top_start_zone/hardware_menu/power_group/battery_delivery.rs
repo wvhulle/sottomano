@@ -1,6 +1,6 @@
 use sottomano_surfaces::background_runtime::clock::Clock;
 use sottomano_system_readings::{
-    SnapshotDelivery, battery_power_profiles::upower_battery_state::Battery,
+    SnapshotFetch, battery_power_profiles::upower_battery_state::Battery,
 };
 use sottomano_toml_config::Config;
 
@@ -14,7 +14,7 @@ use crate::group_indicators::node_tree::{NodeAction, PanelNode};
 impl PowerGroup {
     pub(super) fn receive_battery(
         &mut self,
-        delivery: SnapshotDelivery<Battery>,
+        delivery: SnapshotFetch<Battery>,
         config: &Config,
         clock: Clock,
     ) -> NodeAction<PowerMessage> {

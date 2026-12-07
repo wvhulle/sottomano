@@ -12,9 +12,12 @@ use super::{
     udev_volume_identity::VolumeIdentity,
 };
 use crate::{
-    SnapshotDelivery, SnapshotSource, delivery_cadence_drivers::PeriodicPolling,
+    SnapshotFetch, SnapshotSource,
+    delivery_cadence_drivers::{DeliveryCadence, PeriodicPolling},
     system_protocol_clients::sysfs_attribute_reads::FileReadError,
 };
+
+const FILESYSTEM_USAGE_POLLING: PeriodicPolling = PeriodicPolling::every(Duration::from_secs(60));
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct FilesystemUsage {
@@ -91,11 +94,15 @@ impl SnapshotSource for FilesystemUsage {
 
     const NAME: &'static str = "Disk usage";
 
-    fn delivery_stream(
+    fn snapshot_stream(
         mount: Self::StreamInputs,
-    ) -> impl Stream<Item = SnapshotDelivery<Self>> + Send {
-        PeriodicPolling::every(Duration::from_secs(60))
+    ) -> impl Stream<Item = SnapshotFetch<Self>> + Send {
+        FILESYSTEM_USAGE_POLLING
             .blocking_poll_deliveries(move || read_filesystem_usage(mount.clone()))
+    }
+
+    fn delivery_cadence(&self) -> DeliveryCadence {
+        DeliveryCadence::PeriodicPolling(FILESYSTEM_USAGE_POLLING)
     }
 }
 

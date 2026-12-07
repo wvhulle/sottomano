@@ -12,14 +12,17 @@ use super::{
     open_meteo_temperature::{Daylight, WeatherCondition, open_meteo_time, open_meteo_times},
 };
 use crate::{
-    SnapshotDelivery, SnapshotSource,
-    delivery_cadence_drivers::PeriodicPolling,
+    SnapshotFetch, SnapshotSource,
+    delivery_cadence_drivers::{DeliveryCadence, PeriodicPolling},
     network_connectivity::internet_connectivity_gate,
     system_protocol_clients::{
         dbus_desktop_buses::{OnBus, SystemBus},
         http_json_client::HttpJsonClient,
     },
 };
+
+const PRECIPITATION_MODEL_POLLING: PeriodicPolling =
+    PeriodicPolling::every(Duration::from_mins(15));
 
 const QUARTER_HOUR: TimeDelta = TimeDelta::minutes(15);
 
@@ -112,20 +115,24 @@ impl SnapshotSource for PrecipitationModel {
 
     const NAME: &'static str = "Precipitation model";
 
-    fn delivery_stream(
+    fn snapshot_stream(
         OnBus {
             bus: system_bus,
             inputs,
         }: Self::StreamInputs,
-    ) -> impl Stream<Item = SnapshotDelivery<Self>> + Send {
+    ) -> impl Stream<Item = SnapshotFetch<Self>> + Send {
         let http_client = HttpJsonClient::default();
         internet_connectivity_gate::while_online(system_bus, move || {
             let http_client = http_client.clone();
-            PeriodicPolling::every(Duration::from_mins(15)).poll_deliveries(move || {
+            PRECIPITATION_MODEL_POLLING.poll_deliveries(move || {
                 let http_client = http_client.clone();
                 async move { Self::poll(&http_client, inputs).await }
             })
         })
+    }
+
+    fn delivery_cadence(&self) -> DeliveryCadence {
+        DeliveryCadence::PeriodicPolling(PRECIPITATION_MODEL_POLLING)
     }
 }
 

@@ -13,8 +13,8 @@ use super::{
     mpris_property_decoding::{artists, controllable_setting, declared_queue_order, parsed},
 };
 use crate::{
-    SnapshotDelivery, SnapshotSource,
-    delivery_cadence_drivers::ChangeTriggerStreams,
+    SnapshotFetch, SnapshotSource,
+    delivery_cadence_drivers::{ChangeTriggerStreams, DeliveryCadence},
     system_protocol_clients::{
         dbus_change_signals::signal_messages,
         dbus_desktop_buses::{OnBus, OwnerProcess, Properties, SessionBus, prop, text_prop},
@@ -117,10 +117,12 @@ impl SnapshotSource for PlayerBusOwners {
 
     const NAME: &'static str = "Media players";
 
-    fn delivery_stream(
-        session_bus: SessionBus,
-    ) -> impl Stream<Item = SnapshotDelivery<Self>> + Send {
-        subscribed(session_bus.connection, connect_player_owners).map(SnapshotDelivery::live_push)
+    fn snapshot_stream(session_bus: SessionBus) -> impl Stream<Item = SnapshotFetch<Self>> + Send {
+        subscribed(session_bus.connection, connect_player_owners)
+    }
+
+    fn delivery_cadence(&self) -> DeliveryCadence {
+        DeliveryCadence::LivePush
     }
 }
 
@@ -151,16 +153,19 @@ impl SnapshotSource for Media {
 
     const NAME: &'static str = "Media player";
 
-    fn delivery_stream(
+    fn snapshot_stream(
         OnBus {
             bus: session_bus,
             inputs: player,
         }: Self::StreamInputs,
-    ) -> impl Stream<Item = SnapshotDelivery<Self>> + Send {
+    ) -> impl Stream<Item = SnapshotFetch<Self>> + Send {
         subscribed(session_bus.connection, move |connection| {
             connect_player(connection, player.clone())
         })
-        .map(SnapshotDelivery::live_push)
+    }
+
+    fn delivery_cadence(&self) -> DeliveryCadence {
+        DeliveryCadence::LivePush
     }
 }
 

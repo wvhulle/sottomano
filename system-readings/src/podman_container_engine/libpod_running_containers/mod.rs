@@ -1,3 +1,7 @@
+use crate::{
+    SourcePresence,
+    delivery_cadence_drivers::{DeliveryCadence, PeriodicPolling},
+};
 pub(crate) mod libpod_engine_sampler;
 mod libpod_listed_containers;
 #[cfg(test)]
@@ -13,12 +17,12 @@ use std::{
 
 use bytesize::ByteSize;
 use chrono::DateTime;
-use futures::{Stream, StreamExt};
+use futures::{Stream, StreamExt, TryStreamExt};
 use libpod_engine_sampler::EngineSampler;
 use tokio::net::UnixStream;
 
 use crate::{
-    SnapshotDelivery, SnapshotSource,
+    SnapshotFetch, SnapshotSource,
     blocking_background_work::Panicked,
     ci_runner_tasks::forgejo_runner_container_names::parse_forgejo_container_name,
     delivery_cadence_drivers::{CarriedRead, SamplingNeed},
@@ -52,15 +56,6 @@ impl From<JournalFollowError> for EngineReadError {
     fn from(watch_failure: JournalFollowError) -> Self {
         EngineReadError::RunningSetUnwatched(watch_failure)
     }
-}
-
-pub(crate) fn unavailable_when_socket_missing<Source>(
-    delivery: SnapshotDelivery<Source>,
-) -> SnapshotDelivery<Source>
-where
-    Source: SnapshotSource<Error = EngineReadError>,
-{
-    delivery.unavailable_when(|read_failure| *read_failure == EngineReadError::SocketMissing)
 }
 
 impl From<http_json_client::Error> for EngineReadError {
@@ -258,7 +253,7 @@ impl SnapshotSource for EngineListing {
 
     const NAME: &'static str = "Podman containers";
 
-    fn delivery_stream(socket_path: PathBuf) -> impl Stream<Item = SnapshotDelivery<Self>> + Send {
+    fn snapshot_stream(socket_path: PathBuf) -> impl Stream<Item = SnapshotFetch<Self>> + Send {
         deliveries_on_running_set_changes(
             EngineSampler::new(socket_path),
             |mut sampler| async move {
@@ -274,6 +269,19 @@ impl SnapshotSource for EngineListing {
                     .map_or(SamplingNeed::KeepSampling, EngineListing::sampling_need)
             },
         )
-        .map(unavailable_when_socket_missing)
+    }
+
+    fn delivery_cadence(&self) -> DeliveryCadence {
+        self.sampling_need()
+            .cadence(PeriodicPolling::every(ENGINE_POLL_PERIOD))
+    }
+}
+
+impl From<EngineReadError> for SourcePresence {
+    fn from(failure: EngineReadError) -> Self {
+        match failure {
+            EngineReadError::SocketMissing => SourcePresence::Absent,
+            _ => SourcePresence::Present,
+        }
     }
 }

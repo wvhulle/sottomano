@@ -13,7 +13,7 @@ use sottomano_surfaces::{
     notification_toasts::membership_changes::{MemberBaseline, membership_changes},
 };
 use sottomano_system_readings::{
-    SnapshotDelivery,
+    SnapshotFetch,
     desktop_notifications::spec_categories::NotificationCategory,
     portable_media_devices::{PortableMediaDevice, PortableMediaDevices},
     system_protocol_clients::dbus_desktop_buses::SessionBus,
@@ -73,7 +73,7 @@ pub struct MtpDeviceGroup {
 
 #[derive(Debug, Clone)]
 pub enum MtpDeviceMessage {
-    Discovered(SnapshotDelivery<PortableMediaDevices>),
+    Discovered(SnapshotFetch<PortableMediaDevices>),
     Instance(String, PortableDeviceMessage),
     Shared(NodeStateMessage),
 }

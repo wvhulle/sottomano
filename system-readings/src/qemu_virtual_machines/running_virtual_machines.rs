@@ -10,10 +10,10 @@ use futures::{Stream, StreamExt, stream};
 use rustix::process::getuid;
 
 use crate::{
-    SnapshotDelivery, SnapshotSource,
+    SnapshotFetch, SnapshotSource,
     blocking_background_work::blocking,
     delivery_cadence_drivers::{
-        CarriedRead, ChangeWatchFailure, PeriodicPolling, SamplingNeed, SnapshotDeliveryStreams,
+        CarriedRead, ChangeWatchFailure, DeliveryCadence, PeriodicPolling, SamplingNeed,
         triggered_deliveries_with_recheck,
     },
     qemu_virtual_machines::{
@@ -321,7 +321,7 @@ impl SnapshotSource for VirtualMachinesReadout {
 
     const NAME: &'static str = "Virtual machines";
 
-    fn delivery_stream(system_bus: SystemBus) -> impl Stream<Item = SnapshotDelivery<Self>> + Send {
+    fn snapshot_stream(system_bus: SystemBus) -> impl Stream<Item = SnapshotFetch<Self>> + Send {
         let system_bus = system_bus.connection;
         triggered_deliveries_with_recheck(
             machine_set_changes(system_bus.clone()),
@@ -337,6 +337,9 @@ impl SnapshotSource for VirtualMachinesReadout {
             },
             |_| SamplingNeed::KeepSampling,
         )
-        .repeats_as_unchanged()
+    }
+
+    fn delivery_cadence(&self) -> DeliveryCadence {
+        DeliveryCadence::LivePushWithRecheck(PeriodicPolling::every(VIRTUAL_MACHINE_POLL_PERIOD))
     }
 }

@@ -21,11 +21,13 @@ use super::{
     qmlib_gpu_sampler::{self, DrmGpuWorker},
 };
 use crate::{
-    SnapshotDelivery, SnapshotSource,
+    SnapshotFetch, SnapshotSource, SourcePresence,
     blocking_background_work::Panicked,
-    delivery_cadence_drivers::PeriodicPolling,
+    delivery_cadence_drivers::{DeliveryCadence, PeriodicPolling},
     system_protocol_clients::sysfs_attribute_reads::{self, read_trimmed},
 };
+
+const GPU_RUNTIME_POWER_POLLING: PeriodicPolling = PeriodicPolling::every(Duration::from_secs(3));
 
 const PCI_DEVICES: &str = "/sys/bus/pci/devices";
 
@@ -116,9 +118,12 @@ impl SnapshotSource for GpuDiscovery {
 
     const NAME: &'static str = "GPU discovery";
 
-    fn delivery_stream((): ()) -> impl Stream<Item = SnapshotDelivery<Self>> + Send {
-        stream::once(Self::bound_to_known_drivers())
-            .map(|discovered| SnapshotDelivery::single_read(Ok(discovered)))
+    fn snapshot_stream((): ()) -> impl Stream<Item = SnapshotFetch<Self>> + Send {
+        stream::once(Self::bound_to_known_drivers()).map(|discovered| Ok(discovered))
+    }
+
+    fn delivery_cadence(&self) -> DeliveryCadence {
+        DeliveryCadence::SingleRead
     }
 }
 
@@ -149,10 +154,10 @@ impl SnapshotSource for GpuRuntimePower {
 
     const NAME: &'static str = "GPU runtime power";
 
-    fn delivery_stream(
+    fn snapshot_stream(
         inputs: Self::StreamInputs,
-    ) -> impl Stream<Item = SnapshotDelivery<Self>> + Send {
-        PeriodicPolling::every(Duration::from_secs(3)).blocking_poll_deliveries(move || {
+    ) -> impl Stream<Item = SnapshotFetch<Self>> + Send {
+        GPU_RUNTIME_POWER_POLLING.blocking_poll_deliveries(move || {
             let status = Path::new(PCI_DEVICES)
                 .join(&inputs.bus_address)
                 .join("power/runtime_status");
@@ -161,6 +166,10 @@ impl SnapshotSource for GpuRuntimePower {
                 _ => GpuRuntimePower::Awake,
             })
         })
+    }
+
+    fn delivery_cadence(&self) -> DeliveryCadence {
+        DeliveryCadence::PeriodicPolling(GPU_RUNTIME_POWER_POLLING)
     }
 }
 
@@ -287,11 +296,14 @@ impl SnapshotSource for GpuSnapshot {
 
     const NAME: &'static str = "GPU load";
 
-    fn delivery_stream(
+    fn snapshot_stream(
         inputs: Self::StreamInputs,
-    ) -> impl Stream<Item = SnapshotDelivery<Self>> + Send {
-        PeriodicPolling::every(Duration::from_secs(3))
-            .poll_deliveries(move || Self::poll(inputs.clone()))
+    ) -> impl Stream<Item = SnapshotFetch<Self>> + Send {
+        GPU_RUNTIME_POWER_POLLING.poll_deliveries(move || Self::poll(inputs.clone()))
+    }
+
+    fn delivery_cadence(&self) -> DeliveryCadence {
+        DeliveryCadence::PeriodicPolling(GPU_RUNTIME_POWER_POLLING)
     }
 }
 
@@ -310,11 +322,14 @@ impl SnapshotSource for GpuClocks {
 
     const NAME: &'static str = "Clocks";
 
-    fn delivery_stream(
+    fn snapshot_stream(
         inputs: Self::StreamInputs,
-    ) -> impl Stream<Item = SnapshotDelivery<Self>> + Send {
-        PeriodicPolling::every(Duration::from_secs(3))
-            .poll_deliveries(move || Self::poll(inputs.clone()))
+    ) -> impl Stream<Item = SnapshotFetch<Self>> + Send {
+        GPU_RUNTIME_POWER_POLLING.poll_deliveries(move || Self::poll(inputs.clone()))
+    }
+
+    fn delivery_cadence(&self) -> DeliveryCadence {
+        DeliveryCadence::PeriodicPolling(GPU_RUNTIME_POWER_POLLING)
     }
 }
 
@@ -333,11 +348,14 @@ impl SnapshotSource for GpuProcesses {
 
     const NAME: &'static str = "Processes";
 
-    fn delivery_stream(
+    fn snapshot_stream(
         inputs: Self::StreamInputs,
-    ) -> impl Stream<Item = SnapshotDelivery<Self>> + Send {
-        PeriodicPolling::every(Duration::from_secs(3))
-            .poll_deliveries(move || Self::poll(inputs.clone()))
+    ) -> impl Stream<Item = SnapshotFetch<Self>> + Send {
+        GPU_RUNTIME_POWER_POLLING.poll_deliveries(move || Self::poll(inputs.clone()))
+    }
+
+    fn delivery_cadence(&self) -> DeliveryCadence {
+        DeliveryCadence::PeriodicPolling(GPU_RUNTIME_POWER_POLLING)
     }
 }
 
@@ -347,5 +365,11 @@ impl GpuProcesses {
             GpuHandle::Nvml(device) => Ok(nvml_gpu_samples::read_processes(device).await?),
             GpuHandle::Drm(worker) => qmlib_gpu_sampler::read_processes(worker).await,
         }
+    }
+}
+
+impl From<Error> for SourcePresence {
+    fn from(_failure: Error) -> Self {
+        SourcePresence::Present
     }
 }

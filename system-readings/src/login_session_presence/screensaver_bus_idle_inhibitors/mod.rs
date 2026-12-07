@@ -1,6 +1,6 @@
 use std::{future::ready, num::NonZeroU32, sync::Arc};
 
-use futures::{Stream, StreamExt, stream};
+use futures::{Stream, StreamExt, TryStreamExt, stream};
 use futures_rx::RxExt;
 use zbus::{
     Connection, MatchRule, Message, MessageStream,
@@ -12,7 +12,8 @@ use zbus::{
 };
 
 use crate::{
-    SnapshotDelivery, SnapshotSource, StateChange,
+    SnapshotFetch, SnapshotSource, StateChange,
+    delivery_cadence_drivers::{DeliveryCadence, live_push_deliveries},
     login_session_presence::{
         cgroup_inhibitor_app_names::InhibitorAppNames, inhibit_reason_text::InhibitReason,
     },
@@ -42,11 +43,12 @@ impl SnapshotSource for ScreenSaverInhibitors {
 
     const NAME: &'static str = "Idle inhibitors";
 
-    fn delivery_stream(
-        session_bus: SessionBus,
-    ) -> impl Stream<Item = SnapshotDelivery<Self>> + Send {
-        SnapshotDelivery::live_push_deliveries(session_bus, inhibitor_changes)
-            .map(SnapshotDelivery::unavailable_when_absent)
+    fn snapshot_stream(session_bus: SessionBus) -> impl Stream<Item = SnapshotFetch<Self>> + Send {
+        live_push_deliveries(session_bus, inhibitor_changes)
+    }
+
+    fn delivery_cadence(&self) -> DeliveryCadence {
+        DeliveryCadence::LivePush
     }
 }
 

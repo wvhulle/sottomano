@@ -17,7 +17,7 @@ use sottomano_surfaces::{
     shell_theme::menu_row_metrics::menu_metrics,
 };
 use sottomano_system_readings::{
-    SnapshotDelivery,
+    SnapshotFetch,
     network_connectivity::{
         icmp_gateway_latency::GatewayLatencies,
         network_manager_proxies::RadioPower,
@@ -93,8 +93,8 @@ pub struct WifiAdapterGroup {
 
 #[derive(Debug, Clone)]
 pub enum WifiAdapterMessage {
-    Details(Box<SnapshotDelivery<WifiDetails>>),
-    GatewayLatencies(SnapshotDelivery<GatewayLatencies>),
+    Details(Box<SnapshotFetch<WifiDetails>>),
+    GatewayLatencies(SnapshotFetch<GatewayLatencies>),
     Signal(NodeStateMessage),
     Connection(AdapterConnectionMessage),
     Ipv4Address(NodeStateMessage),

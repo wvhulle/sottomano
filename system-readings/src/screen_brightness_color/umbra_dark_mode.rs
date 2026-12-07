@@ -1,11 +1,11 @@
 use std::{env, path::PathBuf};
 
-use futures::{Stream, StreamExt, stream};
+use futures::{Stream, StreamExt, TryStreamExt, stream};
 
 use crate::{
-    SnapshotDelivery, SnapshotSource,
+    SnapshotFetch, SnapshotSource,
     backing_service_availability::AvailabilityStreams,
-    delivery_cadence_drivers::{ChangeTriggerStreams, SnapshotDeliveryStreams},
+    delivery_cadence_drivers::{ChangeTriggerStreams, DeliveryCadence},
     screen_brightness_color::solar_switch_schedule::ColorMode,
     system_protocol_clients::{
         inotify_directory_changes::{WatchTarget, changes},
@@ -24,16 +24,24 @@ impl SnapshotSource for DarkMode {
 
     const NAME: &'static str = "Color scheme";
 
-    fn delivery_stream((): ()) -> impl Stream<Item = SnapshotDelivery<Self>> + Send {
+    fn snapshot_stream((): ()) -> impl Stream<Item = SnapshotFetch<Self>> + Send {
         stream::once(shell_command_output::program_availability("umbra")).while_available(
             || {
                 changes(mode_file().map(WatchTarget::File).into_iter().collect())
                     .triggered_rereads(Self::read)
-                    .map(SnapshotDelivery::live_push)
-                    .repeats_as_unchanged()
             },
-            || SnapshotDelivery::SourceUnavailable,
+            || {
+                Err(WatchedCommandError::Command(
+                    shell_command_output::Error::NotInstalled {
+                        program: "umbra".to_owned(),
+                    },
+                ))
+            },
         )
+    }
+
+    fn delivery_cadence(&self) -> DeliveryCadence {
+        DeliveryCadence::LivePush
     }
 }
 

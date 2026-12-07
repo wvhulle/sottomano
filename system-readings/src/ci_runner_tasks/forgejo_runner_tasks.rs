@@ -1,7 +1,3 @@
-#[expect(
-    clippy::disallowed_types,
-    reason = "imported for the task origins the journal reader and the engine reads share"
-)]
 use std::{
     collections::{BTreeMap, HashMap},
     future::ready,
@@ -12,8 +8,13 @@ use std::{
 
 use futures::{Stream, StreamExt, stream};
 
+#[expect(
+    clippy::disallowed_types,
+    reason = "imported for the task origins the journal reader and the engine reads share"
+)]
+use crate::delivery_cadence_drivers::PeriodicPolling;
 use crate::{
-    SnapshotDelivery, SnapshotSource,
+    SnapshotFetch, SnapshotSource,
     ci_runner_tasks::{
         CiRunnerTasks, CiTask, RunnerAccess, TaskDeadline, TaskRepository, TaskStopControl,
         TaskUsage, TaskWebLog, distinct_container_images,
@@ -21,10 +22,11 @@ use crate::{
         forgejo_runner_journal_repos::ForgejoTaskStart,
         sorted_unique,
     },
-    delivery_cadence_drivers::{CarriedRead, SamplingNeed},
+    delivery_cadence_drivers::{CarriedRead, DeliveryCadence, SamplingNeed},
     podman_container_engine::{
         libpod_running_containers::{
-            EngineContainers, RunningContainer, libpod_engine_sampler::EngineSampler,
+            ENGINE_POLL_PERIOD, EngineContainers, RunningContainer,
+            libpod_engine_sampler::EngineSampler,
         },
         running_set_changes::deliveries_on_running_set_changes,
     },
@@ -102,9 +104,9 @@ impl SnapshotSource for ForgejoRunnerTasks {
 
     const NAME: &'static str = "Forgejo runner tasks";
 
-    fn delivery_stream(
+    fn snapshot_stream(
         watch: ForgejoRunnerWatch,
-    ) -> impl Stream<Item = SnapshotDelivery<Self>> + Send {
+    ) -> impl Stream<Item = SnapshotFetch<Self>> + Send {
         #[expect(
             clippy::disallowed_types,
             reason = "the journal reader and the task stream run concurrently and both update the \
@@ -181,5 +183,11 @@ impl SnapshotSource for ForgejoRunnerTasks {
             },
         );
         stream::select(task_starts, engine_deliveries)
+    }
+
+    fn delivery_cadence(&self) -> DeliveryCadence {
+        self.runner
+            .sampling_need()
+            .cadence(PeriodicPolling::every(ENGINE_POLL_PERIOD))
     }
 }

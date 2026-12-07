@@ -12,13 +12,13 @@ use super::{
     oauth_usage_api::{self, PlanReply},
 };
 use crate::{
-    SnapshotDelivery, SnapshotSource,
+    SnapshotFetch, SnapshotSource,
     ai_usage_spend::{
         spend_money::{Money, minor_units_money},
         subscription_plan::SubscriptionPlan,
         usage_quota::Quota,
     },
-    delivery_cadence_drivers::PeriodicPolling,
+    delivery_cadence_drivers::{DeliveryCadence, PeriodicPolling},
     system_protocol_clients::{
         dbus_desktop_buses::{OnBus, SystemBus},
         http_json_client::{HttpJsonClient, deserialize_percent_ratio},
@@ -27,6 +27,9 @@ use crate::{
 
 const SESSION_LENGTH: TimeDelta = TimeDelta::hours(5);
 const WEEKLY_LENGTH: TimeDelta = TimeDelta::days(7);
+
+const CLAUDE_USAGE_WINDOWS_POLLING: PeriodicPolling =
+    PeriodicPolling::every(Duration::from_mins(1));
 
 #[derive(Deserialize)]
 struct Usage {
@@ -204,15 +207,19 @@ impl SnapshotSource for ClaudeUsageWindows {
 
     const NAME: &'static str = "Subscription windows";
 
-    fn delivery_stream(
+    fn snapshot_stream(
         inputs: Self::StreamInputs,
-    ) -> impl Stream<Item = SnapshotDelivery<Self>> + Send {
+    ) -> impl Stream<Item = SnapshotFetch<Self>> + Send {
         login_polls(
-            PeriodicPolling::every(Duration::from_mins(1)),
+            CLAUDE_USAGE_WINDOWS_POLLING,
             inputs,
             LoginKind::Subscription,
             Self::poll,
         )
+    }
+
+    fn delivery_cadence(&self) -> DeliveryCadence {
+        DeliveryCadence::PeriodicPolling(CLAUDE_USAGE_WINDOWS_POLLING)
     }
 }
 

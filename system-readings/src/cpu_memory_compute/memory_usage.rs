@@ -5,10 +5,15 @@ use futures::Stream;
 use procfs::{Current, Meminfo, WithCurrentSystemInfo, process::all_processes};
 
 use crate::{
-    SnapshotDelivery, SnapshotSource, delivery_cadence_drivers::PeriodicPolling,
+    SnapshotFetch, SnapshotSource,
+    delivery_cadence_drivers::{DeliveryCadence, PeriodicPolling},
     desktop_windows_apps::process_tree_inspection::binary_name,
     system_protocol_clients::sysfs_attribute_reads::FileReadError,
 };
+
+const MEMORY_PROCESSES_POLLING: PeriodicPolling = PeriodicPolling::every(Duration::from_secs(3));
+
+const MEMORY_POLLING: PeriodicPolling = PeriodicPolling::every(Duration::from_secs(5));
 
 pub(super) const MEMINFO: &str = "/proc/meminfo";
 pub(super) const PROC: &str = "/proc";
@@ -32,10 +37,12 @@ impl SnapshotSource for Memory {
 
     const NAME: &'static str = "RAM";
 
-    fn delivery_stream(
-        (): Self::StreamInputs,
-    ) -> impl Stream<Item = SnapshotDelivery<Self>> + Send {
-        PeriodicPolling::every(Duration::from_secs(5)).blocking_poll_deliveries(read_meminfo)
+    fn snapshot_stream((): Self::StreamInputs) -> impl Stream<Item = SnapshotFetch<Self>> + Send {
+        MEMORY_POLLING.blocking_poll_deliveries(read_meminfo)
+    }
+
+    fn delivery_cadence(&self) -> DeliveryCadence {
+        DeliveryCadence::PeriodicPolling(MEMORY_POLLING)
     }
 }
 
@@ -71,11 +78,12 @@ impl SnapshotSource for MemoryProcesses {
 
     const NAME: &'static str = "Processes";
 
-    fn delivery_stream(
-        (): Self::StreamInputs,
-    ) -> impl Stream<Item = SnapshotDelivery<Self>> + Send {
-        PeriodicPolling::every(Duration::from_secs(3))
-            .blocking_poll_deliveries(read_memory_processes)
+    fn snapshot_stream((): Self::StreamInputs) -> impl Stream<Item = SnapshotFetch<Self>> + Send {
+        MEMORY_PROCESSES_POLLING.blocking_poll_deliveries(read_memory_processes)
+    }
+
+    fn delivery_cadence(&self) -> DeliveryCadence {
+        DeliveryCadence::PeriodicPolling(MEMORY_PROCESSES_POLLING)
     }
 }
 

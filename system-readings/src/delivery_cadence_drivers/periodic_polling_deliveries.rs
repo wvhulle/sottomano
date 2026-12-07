@@ -6,11 +6,11 @@ use tokio::time::{Instant as TokioClockInstant, MissedTickBehavior, interval, sl
 use tokio_stream::wrappers::IntervalStream;
 
 use super::{
-    CarriedRead, ChangeTriggerStreams, DeliveryCadence, PeriodicPolling, RereadSchedule,
-    SamplingNeed, SnapshotDeliveryStreams, triggered_deliveries_with_recheck, uncarried_reads,
+    CarriedRead, ChangeTriggerStreams, PeriodicPolling, RereadSchedule, SamplingNeed,
+    triggered_deliveries_with_recheck, uncarried_reads,
 };
 use crate::{
-    SnapshotDelivery, SnapshotSource,
+    SnapshotFetch, SnapshotSource,
     blocking_background_work::{Panicked, blocking_poll},
 };
 
@@ -42,9 +42,9 @@ impl PeriodicPolling {
     pub fn poll_deliveries<Source, PollFuture>(
         self,
         poll: impl Fn() -> PollFuture + Send + Clone + 'static,
-    ) -> impl Stream<Item = SnapshotDelivery<Source>> + Send
+    ) -> impl Stream<Item = SnapshotFetch<Source>> + Send
     where
-        Source: SnapshotSource + PartialEq,
+        Source: SnapshotSource,
         PollFuture: Future<Output = Result<Source, Source::Error>> + Send + 'static,
     {
         self.poll_deliveries_carrying((), uncarried_reads(poll))
@@ -54,30 +54,32 @@ impl PeriodicPolling {
         self,
         carried_state: State,
         poll: impl FnMut(State) -> PollFuture + Send + 'static,
-    ) -> impl Stream<Item = SnapshotDelivery<Source>> + Send
+    ) -> impl Stream<Item = SnapshotFetch<Source>> + Send
     where
-        Source: SnapshotSource + PartialEq,
+        Source: SnapshotSource,
         State: Send + 'static,
         PollFuture: Future<Output = CarriedRead<State, Result<Source, Source::Error>>> + Send,
     {
         stream::pending::<Result<(), Source::Error>>()
-            .paced_rereads_carrying(Duration::ZERO, carried_state, poll, move |_| {
-                RereadSchedule::RecheckAt(TokioClockInstant::now().into_std() + self.poll_period)
-            })
-            .map(move |snapshot_fetch| SnapshotDelivery::SnapshotDelivered {
-                snapshot_fetch,
-                delivery_cadence: DeliveryCadence::PeriodicPolling(self),
-            })
-            .repeats_as_unchanged()
+            .paced_rereads_carrying::<State, Source, Source::Error, PollFuture>(
+                Duration::ZERO,
+                carried_state,
+                poll,
+                move |_| {
+                    RereadSchedule::RecheckAt(
+                        TokioClockInstant::now().into_std() + self.poll_period,
+                    )
+                },
+            )
     }
 
     pub fn blocking_poll_deliveries_carrying<Source, State>(
         self,
         fresh_state: impl Fn() -> State + Send + Sync + Clone + 'static,
         read: impl Fn(&mut State) -> Result<Source, Source::Error> + Send + Sync + Clone + 'static,
-    ) -> impl Stream<Item = SnapshotDelivery<Source>> + Send
+    ) -> impl Stream<Item = SnapshotFetch<Source>> + Send
     where
-        Source: SnapshotSource + PartialEq,
+        Source: SnapshotSource,
         Source::Error: From<Panicked>,
         State: Send + 'static,
     {
@@ -107,9 +109,9 @@ impl PeriodicPolling {
     pub fn blocking_poll_deliveries<Source>(
         self,
         read: impl Fn() -> Result<Source, Source::Error> + Send + Sync + Clone + 'static,
-    ) -> impl Stream<Item = SnapshotDelivery<Source>> + Send
+    ) -> impl Stream<Item = SnapshotFetch<Source>> + Send
     where
-        Source: SnapshotSource + PartialEq,
+        Source: SnapshotSource,
         Source::Error: From<Panicked>,
     {
         self.poll_deliveries(move || blocking_poll(read.clone()))
@@ -119,9 +121,9 @@ impl PeriodicPolling {
         self,
         setup: impl Future<Output = Result<Prepared, Source::Error>> + Send,
         read: impl Fn(Prepared) -> Result<Source, Source::Error> + Send + Sync + Clone + 'static,
-    ) -> impl Stream<Item = SnapshotDelivery<Source>> + Send
+    ) -> impl Stream<Item = SnapshotFetch<Source>> + Send
     where
-        Source: SnapshotSource + PartialEq,
+        Source: SnapshotSource,
         Source::Error: From<Panicked>,
         Prepared: Clone + Send + 'static,
     {
@@ -135,34 +137,27 @@ impl PeriodicPolling {
         self,
         setup: impl Future<Output = Result<Prepared, Source::Error>> + Send,
         poll: impl Fn(Prepared) -> PollFuture + Send + Clone + 'static,
-    ) -> impl Stream<Item = SnapshotDelivery<Source>> + Send
+    ) -> impl Stream<Item = SnapshotFetch<Source>> + Send
     where
-        Source: SnapshotSource + PartialEq,
+        Source: SnapshotSource,
         Prepared: Clone + Send + 'static,
         PollFuture: Future<Output = Result<Source, Source::Error>> + Send + 'static,
     {
         stream::once(setup)
             .map_ok(move |prepared| {
                 let poll = poll.clone();
-                self.poll_deliveries(move || poll(prepared.clone())).map(Ok)
+                self.poll_deliveries(move || poll(prepared.clone()))
             })
             .try_flatten()
-            .map(|delivery| {
-                delivery.unwrap_or_else(|failure| SnapshotDelivery::single_read(Err(failure)))
-            })
     }
 
     pub fn boundary_aligned_deliveries<Source: SnapshotSource>(
         self,
         snapshot: impl Fn() -> Source + Send + Clone + 'static,
-    ) -> impl Stream<Item = SnapshotDelivery<Source>> + Send {
+    ) -> impl Stream<Item = SnapshotFetch<Source>> + Send {
         stream::unfold(snapshot, move |snapshot| async move {
             sleep(until_next_boundary(Local::now(), self.poll_period)).await;
-            let delivered = SnapshotDelivery::SnapshotDelivered {
-                snapshot_fetch: Ok(snapshot()),
-                delivery_cadence: DeliveryCadence::PeriodicPolling(self),
-            };
-            Some((delivered, snapshot))
+            Some((Ok(snapshot()), snapshot))
         })
     }
 
@@ -170,7 +165,7 @@ impl PeriodicPolling {
         self,
         triggers: impl Stream<Item = Result<(), TriggerFailure>> + Send + 'static,
         read: impl FnMut() -> ReadFuture + Send + 'static,
-    ) -> impl Stream<Item = SnapshotDelivery<Source>> + Send
+    ) -> impl Stream<Item = SnapshotFetch<Source>> + Send
     where
         Source: SnapshotSource,
         TriggerFailure: Into<Source::Error>,

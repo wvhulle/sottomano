@@ -16,9 +16,13 @@ use tokio::{task::spawn_blocking, time::sleep};
 use uom::si::{f64::Ratio, ratio::ratio};
 
 use crate::{
-    SnapshotDelivery, SnapshotSource, blocking_background_work::Panicked,
-    delivery_cadence_drivers::PeriodicPolling, non_empty_text::non_empty,
+    SnapshotFetch, SnapshotSource, SourcePresence,
+    blocking_background_work::Panicked,
+    delivery_cadence_drivers::{DeliveryCadence, PeriodicPolling},
+    non_empty_text::non_empty,
 };
+
+const PROCESS_POLLING: PeriodicPolling = PeriodicPolling::every(SCAN_INTERVAL);
 
 mod launched_process_facts;
 
@@ -284,10 +288,14 @@ impl SnapshotSource for Process {
 
     const NAME: &'static str = "Process";
 
-    fn delivery_stream(
+    fn snapshot_stream(
         inputs: Self::StreamInputs,
-    ) -> impl Stream<Item = SnapshotDelivery<Self>> + Send {
-        PeriodicPolling::every(SCAN_INTERVAL).poll_deliveries(move || Self::poll(inputs.clone()))
+    ) -> impl Stream<Item = SnapshotFetch<Self>> + Send {
+        PROCESS_POLLING.poll_deliveries(move || Self::poll(inputs.clone()))
+    }
+
+    fn delivery_cadence(&self) -> DeliveryCadence {
+        DeliveryCadence::PeriodicPolling(PROCESS_POLLING)
     }
 }
 
@@ -351,4 +359,10 @@ fn booted() -> Option<f64> {
 #[allow(clippy::cast_precision_loss)]
 fn started_seconds(stat: &Stat) -> f64 {
     stat.starttime as f64 / ticks_per_second() as f64
+}
+
+impl From<Error> for SourcePresence {
+    fn from(_failure: Error) -> Self {
+        SourcePresence::Present
+    }
 }
