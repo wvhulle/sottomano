@@ -1,5 +1,7 @@
+use sottomano_surfaces::hover_cards::hover_card_body::hover_card_source_delivery::HoverCard;
+
 use crate::{
-    group_indicators::node_tree::PlacedReading,
+    group_indicators::node_tree::{CardedNode, PlacedReading},
     top_end_zone::media_menu::media_group::player_group::PlayerReadings,
 };
 mod confirm_button;
@@ -62,10 +64,6 @@ impl From<NodeStateMessage> for StopMessage {
 }
 
 impl StopButton {
-    pub fn name(&self) -> NodeName {
-        NodeName::fixed(STOP_NAME)
-    }
-
     pub fn presence(media: &Media) -> Presence {
         if media.capabilities.stop == CommandOffer::Offered && media.status != Status::Stopped {
             Presence::Listed
@@ -142,6 +140,21 @@ impl PanelNode for StopButton {
     }
 }
 
+impl CardedNode for StopButton {
+    fn name(&self) -> NodeName {
+        NodeName::fixed(STOP_NAME)
+    }
+
+    fn hover_card<'node>(
+        &'node self,
+        config: &'node Config,
+        _clock: Clock,
+        input: Self::Input<'node>,
+    ) -> HoverCard {
+        self.gestures(config, input).hover_card(Vec::new())
+    }
+}
+
 pub struct QuitButton {
     pub quit_button: ConfirmButton,
     pub state: IndicatorState,
@@ -169,10 +182,6 @@ impl QuitButton {
                 ..state
             },
         }
-    }
-
-    pub fn name(&self) -> NodeName {
-        NodeName::fixed(QUIT_NAME)
     }
 
     fn value_view<'node>(&self, config: &Config) -> Element<'node, QuitMessage> {
@@ -253,5 +262,20 @@ impl PanelNode for QuitButton {
             }
             QuitMessage::State(message) => self.state.update(message),
         }
+    }
+}
+
+impl CardedNode for QuitButton {
+    fn name(&self) -> NodeName {
+        NodeName::fixed(QUIT_NAME)
+    }
+
+    fn hover_card<'node>(
+        &'node self,
+        config: &'node Config,
+        _clock: Clock,
+        input: Self::Input<'node>,
+    ) -> HoverCard {
+        self.gestures(config, input).hover_card(Vec::new())
     }
 }

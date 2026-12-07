@@ -14,6 +14,7 @@ use sottomano_surfaces::{
         icon_glyph::IconGlyph,
         phosphor::{Phosphor, Weight},
     },
+    hover_cards::hover_card_body::hover_card_source_delivery::HoverCard,
     indicator_group_identity::NodeName,
     shell_theme::{
         engaged_looks::status_glyph, menu_row_metrics::menu_metrics, status_look::StatusLook,
@@ -25,8 +26,8 @@ use sottomano_toml_config::Config;
 use super::{IdlePauseMessage, IdleReadings, StandbyArming};
 use crate::group_indicators::{
     node_tree::{
-        GestureResponse, IndicatorState, NodeAction, NodeGesture, NodeGestures, NodePlace,
-        NodeStateMessage, PanelItem, PanelNode, PlacedReading,
+        CardedNode, GestureResponse, IndicatorState, NodeAction, NodeGesture, NodeGestures,
+        NodePlace, NodeStateMessage, PanelItem, PanelNode, PlacedReading,
     },
     toggle_control::SwitchPosition,
 };
@@ -104,11 +105,7 @@ impl From<NodeStateMessage> for StandbyMessage {
     }
 }
 
-impl StandbyRow {
-    pub fn name(&self) -> NodeName {
-        NodeName::fixed(STANDBY_ON_MAINS_NAME)
-    }
-}
+impl StandbyRow {}
 
 impl PanelNode for StandbyRow {
     type Message = StandbyMessage;
@@ -181,5 +178,20 @@ impl PanelNode for StandbyRow {
             StandbyMessage::State(message) => self.state.update(message),
             StandbyMessage::Toggle => NodeAction::None,
         }
+    }
+}
+
+impl CardedNode for StandbyRow {
+    fn name(&self) -> NodeName {
+        NodeName::fixed(STANDBY_ON_MAINS_NAME)
+    }
+
+    fn hover_card<'node>(
+        &'node self,
+        config: &'node Config,
+        _clock: Clock,
+        input: Self::Input<'node>,
+    ) -> HoverCard {
+        self.gestures(config, input).hover_card(Vec::new())
     }
 }

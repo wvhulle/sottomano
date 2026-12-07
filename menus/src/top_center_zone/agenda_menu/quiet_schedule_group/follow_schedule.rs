@@ -8,6 +8,7 @@ use iced::{Alignment, Element, widget::row};
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
     glyph_icons::phosphor::{Phosphor, Weight},
+    hover_cards::hover_card_body::hover_card_source_delivery::HoverCard,
     indicator_group_identity::NodeName,
     shell_theme::{
         engaged_looks::status_glyph, menu_row_metrics::menu_metrics, status_look::StatusLook,
@@ -18,8 +19,8 @@ use sottomano_toml_config::Config;
 use super::quiet_window::QuietScheduleAdherence;
 use crate::group_indicators::{
     node_tree::{
-        GestureResponse, IndicatorState, NodeAction, NodeGesture, NodeGestures, NodePlace,
-        NodeStateMessage, PanelItem, PanelNode,
+        CardedNode, GestureResponse, IndicatorState, NodeAction, NodeGesture, NodeGestures,
+        NodePlace, NodeStateMessage, PanelItem, PanelNode,
     },
     toggle_control::SwitchPosition,
 };
@@ -44,10 +45,6 @@ impl From<NodeStateMessage> for FollowScheduleMessage {
 }
 
 impl FollowSchedule {
-    pub fn name(&self) -> NodeName {
-        NodeName::fixed(FOLLOW_SCHEDULE_NAME)
-    }
-
     fn icon_view<'node>(&self, config: &Config) -> Element<'node, FollowScheduleMessage> {
         status_glyph(
             Phosphor::Repeat(Weight::Regular).into(),
@@ -125,5 +122,20 @@ impl PanelNode for FollowSchedule {
             }
             FollowScheduleMessage::State(message) => self.state.update(message),
         }
+    }
+}
+
+impl CardedNode for FollowSchedule {
+    fn name(&self) -> NodeName {
+        NodeName::fixed(FOLLOW_SCHEDULE_NAME)
+    }
+
+    fn hover_card<'node>(
+        &'node self,
+        config: &'node Config,
+        _clock: Clock,
+        input: Self::Input<'node>,
+    ) -> HoverCard {
+        self.gestures(config, input).hover_card(Vec::new())
     }
 }

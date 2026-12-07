@@ -313,17 +313,11 @@ impl PlayerGroup {
             name if *name == self.lyrics_line.name() => {
                 Some(self.lyrics_line.hover_card(config, clock, lent))
             }
-            name if *name == self.seek_position.name() => Some(
-                self.seek_position
-                    .gestures(config, lent)
-                    .hover_card(Vec::new()),
-            ),
-            name if *name == self.stop.name() => {
-                Some(self.stop.gestures(config, lent).hover_card(Vec::new()))
+            name if *name == self.seek_position.name() => {
+                Some(self.seek_position.hover_card(config, clock, lent))
             }
-            name if *name == self.quit.name() => {
-                Some(self.quit.gestures(config, lent).hover_card(Vec::new()))
-            }
+            name if *name == self.stop.name() => Some(self.stop.hover_card(config, clock, lent)),
+            name if *name == self.quit.name() => Some(self.quit.hover_card(config, clock, lent)),
             _ => match transport {
                 Some(control) => Some(control.gestures(config, lent).hover_card(Vec::new())),
                 None => Some(

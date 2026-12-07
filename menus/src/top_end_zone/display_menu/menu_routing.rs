@@ -59,7 +59,7 @@ impl DisplayMenu {
     ) -> Option<HoverCard> {
         let row = NodeName::Named(key.name.clone());
         match key.group.family {
-            IndicatorGroupFamily::Monitor => self.monitor_group.card(&row, config, outputs),
+            IndicatorGroupFamily::Monitor => self.monitor_group.card(&row, config, clock, outputs),
             IndicatorGroupFamily::DarkMode => self.dark_mode_group.card(config, clock, &row),
             IndicatorGroupFamily::ColorTemperature => {
                 self.color_temperature_group.card(config, clock, &row)

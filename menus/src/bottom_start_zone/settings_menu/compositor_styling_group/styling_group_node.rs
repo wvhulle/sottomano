@@ -33,7 +33,7 @@ use crate::{
         settings_group_header::{pinned_view, settings_group_header, settings_panel_strip},
     },
     group_indicators::{
-        node_tree::{NodeAction, NodeOpening, NodePlace, NodeStateMessage, PanelNode},
+        node_tree::{CardedNode, NodeAction, NodeOpening, NodePlace, NodeStateMessage, PanelNode},
         slider_control::Action as SliderAction,
         toggle_control::SwitchPosition,
     },

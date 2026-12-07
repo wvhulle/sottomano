@@ -14,6 +14,7 @@ use sottomano_surfaces::{
         icon_glyph::IconGlyph,
         phosphor::{Phosphor, Weight},
     },
+    hover_cards::hover_card_body::hover_card_source_delivery::HoverCard,
     indicator_group_identity::NodeName,
     shell_theme::menu_row_metrics::menu_metrics,
 };
@@ -25,8 +26,8 @@ use sottomano_toml_config::Config;
 
 use super::player_group::{PlayerMessage, PlayerReadings};
 use crate::group_indicators::node_tree::{
-    IndicatorState, NodeAction, NodePlace, NodeStateMessage, NodeValue, PanelItem, PanelNode,
-    PlacedReading,
+    CardedNode, IndicatorState, NodeAction, NodePlace, NodeStateMessage, NodeValue, PanelItem,
+    PanelNode, PlacedReading,
 };
 
 pub const SEEK_POSITION_NAME: &str = "Position";
@@ -157,11 +158,7 @@ impl From<NodeStateMessage> for SeekPositionMessage {
     }
 }
 
-impl SeekPosition {
-    pub fn name(&self) -> NodeName {
-        NodeName::fixed(SEEK_POSITION_NAME)
-    }
-}
+impl SeekPosition {}
 
 impl PanelNode for SeekPosition {
     type Message = SeekPositionMessage;
@@ -216,5 +213,20 @@ impl PanelNode for SeekPosition {
             SeekPositionMessage::Seek(_) => NodeAction::None,
             SeekPositionMessage::State(message) => self.state.update(message),
         }
+    }
+}
+
+impl CardedNode for SeekPosition {
+    fn name(&self) -> NodeName {
+        NodeName::fixed(SEEK_POSITION_NAME)
+    }
+
+    fn hover_card<'node>(
+        &'node self,
+        config: &'node Config,
+        _clock: Clock,
+        input: Self::Input<'node>,
+    ) -> HoverCard {
+        self.gestures(config, input).hover_card(Vec::new())
     }
 }

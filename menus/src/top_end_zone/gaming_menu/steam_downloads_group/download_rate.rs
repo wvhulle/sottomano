@@ -9,6 +9,7 @@ use sottomano_surfaces::{
         icon_glyph::IconGlyph,
         phosphor::{Phosphor, Weight},
     },
+    hover_cards::hover_card_body::hover_card_source_delivery::HoverCard,
     indicator_group_identity::NodeName,
     localized_text::localized_quantities::Quantity,
     shell_theme::{
@@ -23,7 +24,8 @@ use sottomano_toml_config::{Config, severity::Severity};
 
 use super::{DownloadRowMessage, opens_downloads};
 use crate::group_indicators::node_tree::{
-    IndicatorState, NodeAction, NodeGestures, NodePlace, PanelItem, PanelNode, PlacedReading,
+    CardedNode, IndicatorState, NodeAction, NodeGestures, NodePlace, PanelItem, PanelNode,
+    PlacedReading,
 };
 
 pub(super) const DOWNLOAD_RATE_NAME: &str = "Download rate";
@@ -39,10 +41,6 @@ pub struct DownloadRateRow {
 }
 
 impl DownloadRateRow {
-    pub fn name(&self) -> NodeName {
-        NodeName::fixed(DOWNLOAD_RATE_NAME)
-    }
-
     pub fn value_view<'node>(
         config: &Config,
         activity: &SteamContentActivity,
@@ -118,6 +116,21 @@ impl PanelNode for DownloadRateRow {
     }
 }
 
+impl CardedNode for DownloadRateRow {
+    fn name(&self) -> NodeName {
+        NodeName::fixed(DOWNLOAD_RATE_NAME)
+    }
+
+    fn hover_card<'node>(
+        &'node self,
+        config: &'node Config,
+        _clock: Clock,
+        input: Self::Input<'node>,
+    ) -> HoverCard {
+        self.gestures(config, input).hover_card(Vec::new())
+    }
+}
+
 #[derive(Clone, Copy)]
 pub struct HiddenEntriesInput {
     pub hidden_count: usize,
@@ -128,11 +141,7 @@ pub struct HiddenEntriesRow {
     pub state: IndicatorState,
 }
 
-impl HiddenEntriesRow {
-    pub fn name(&self) -> NodeName {
-        NodeName::fixed(HIDDEN_ENTRIES_NAME)
-    }
-}
+impl HiddenEntriesRow {}
 
 impl PanelNode for HiddenEntriesRow {
     type Message = DownloadRowMessage;
@@ -180,5 +189,20 @@ impl PanelNode for HiddenEntriesRow {
             DownloadRowMessage::State(message) => self.state.update(message),
             DownloadRowMessage::OpenDownloads => NodeAction::None,
         }
+    }
+}
+
+impl CardedNode for HiddenEntriesRow {
+    fn name(&self) -> NodeName {
+        NodeName::fixed(HIDDEN_ENTRIES_NAME)
+    }
+
+    fn hover_card<'node>(
+        &'node self,
+        config: &'node Config,
+        _clock: Clock,
+        input: Self::Input<'node>,
+    ) -> HoverCard {
+        self.gestures(config, input).hover_card(Vec::new())
     }
 }

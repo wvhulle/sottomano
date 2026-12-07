@@ -33,8 +33,8 @@ use crate::{
     bottom_end_zone::services_menu::row_shown,
     group_indicators::{
         node_tree::{
-            AlertDeclaration, GroupState, IndicatorState, NodeAction, NodePlace, NodeStateMessage,
-            PanelItem, PanelNode, PinState,
+            AlertDeclaration, CardedNode, GroupState, IndicatorState, NodeAction, NodePlace,
+            NodeStateMessage, PanelItem, PanelNode, PinState,
         },
         subscribed_snapshot::SubscribedSnapshot,
     },
@@ -342,32 +342,29 @@ impl JournalScopeGroup {
 
     pub fn card(&self, config: &Config, clock: Clock, row: &NodeName) -> Option<HoverCard> {
         match row {
-            name if *name == self.kernel_log.name() => Some(
-                self.kernel_log
-                    .gestures(config, NodePlace::PanelItem)
-                    .hover_card(self.kernel_log.sections(clock.wall)),
-            ),
-            name if *name == self.service_errors.name() => Some(
-                self.service_errors
-                    .gestures(
-                        config,
-                        ServiceErrorsInput {
-                            now: clock.wall,
-                            place: NodePlace::PanelItem,
-                        },
-                    )
-                    .hover_card(self.service_errors.sections(clock.wall)),
-            ),
-            name if *name == self.coredumps.name() => Some(
-                self.coredumps
-                    .gestures(config, NodePlace::PanelItem)
-                    .hover_card(self.coredumps.sections(clock.wall)),
-            ),
-            name if *name == self.oom_kills.name() => Some(
-                self.oom_kills
-                    .gestures(config, NodePlace::PanelItem)
-                    .hover_card(self.oom_kills.sections(clock.wall)),
-            ),
+            name if *name == self.kernel_log.name() => Some(self.kernel_log.hover_card(
+                config,
+                clock,
+                NodePlace::PanelItem,
+            )),
+            name if *name == self.service_errors.name() => Some(self.service_errors.hover_card(
+                config,
+                clock,
+                ServiceErrorsInput {
+                    now: clock.wall,
+                    place: NodePlace::PanelItem,
+                },
+            )),
+            name if *name == self.coredumps.name() => Some(self.coredumps.hover_card(
+                config,
+                clock,
+                NodePlace::PanelItem,
+            )),
+            name if *name == self.oom_kills.name() => Some(self.oom_kills.hover_card(
+                config,
+                clock,
+                NodePlace::PanelItem,
+            )),
             _ => None,
         }
     }

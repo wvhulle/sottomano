@@ -139,11 +139,9 @@ impl NotificationGroup {
             name if *name == self.do_not_disturb.name() => {
                 Some(self.do_not_disturb.hover_card(config, clock, input))
             }
-            name if *name == self.alert_sound.name() => Some(
-                self.alert_sound
-                    .gestures(config, input)
-                    .hover_card(Vec::new()),
-            ),
+            name if *name == self.alert_sound.name() => {
+                Some(self.alert_sound.hover_card(config, clock, input))
+            }
             _ => None,
         }
     }

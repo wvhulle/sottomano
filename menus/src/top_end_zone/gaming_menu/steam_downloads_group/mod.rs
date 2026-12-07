@@ -3,7 +3,7 @@ use sottomano_surfaces::{
     hover_cards::hover_card_body::hover_card_source_delivery::HoverCard,
 };
 
-use crate::group_indicators::node_tree::PlacedReading;
+use crate::group_indicators::node_tree::{CardedNode, PlacedReading};
 mod download_entry;
 mod download_rate;
 mod downloads_rows;
@@ -317,38 +317,32 @@ impl SteamDownloadsGroup {
         NodeName::fixed(IndicatorGroupFamily::SteamDownloads.title())
     }
 
-    pub fn card(&self, config: &Config, _clock: Clock, row: &NodeName) -> Option<HoverCard> {
+    pub fn card(&self, config: &Config, clock: Clock, row: &NodeName) -> Option<HoverCard> {
         let place = NodePlace::PanelItem;
         let Some(activity) = self.content_activity.get() else {
             return Some(self.gestures(config, place).hover_card(Vec::new()));
         };
         if *row == self.rate.name() {
-            return Some(
-                self.rate
-                    .gestures(
-                        config,
-                        PlacedReading {
-                            reading: activity,
-                            place,
-                        },
-                    )
-                    .hover_card(Vec::new()),
-            );
+            return Some(self.rate.hover_card(
+                config,
+                clock,
+                PlacedReading {
+                    reading: activity,
+                    place,
+                },
+            ));
         }
         if *row == self.hidden_entries.name() {
             let waiting_count = waiting_entries(activity).count();
             let hidden_count = waiting_count - waiting_count.min(SHOWN_WAITING_ENTRIES);
-            return Some(
-                self.hidden_entries
-                    .gestures(
-                        config,
-                        HiddenEntriesInput {
-                            hidden_count,
-                            place,
-                        },
-                    )
-                    .hover_card(Vec::new()),
-            );
+            return Some(self.hidden_entries.hover_card(
+                config,
+                clock,
+                HiddenEntriesInput {
+                    hidden_count,
+                    place,
+                },
+            ));
         }
         let Some(entry) = activity
             .entries

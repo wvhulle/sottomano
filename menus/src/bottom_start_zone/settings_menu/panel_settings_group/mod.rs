@@ -22,7 +22,8 @@ use crate::{
     },
     group_indicators::{
         node_tree::{
-            GroupState, IndicatorState, NodeAction, NodePlace, NodeStateMessage, PanelNode,
+            CardedNode, GroupState, IndicatorState, NodeAction, NodePlace, NodeStateMessage,
+            PanelNode,
         },
         slider_control::{ControlMessage, SliderControl},
         toggle_control::SwitchPresses,
@@ -298,17 +299,17 @@ impl PanelSettingsGroup {
         row: &NodeName,
         config: &Config,
         window_list: &WindowList,
-        _clock: Clock,
+        clock: Clock,
     ) -> Option<HoverCard> {
         if let Some(card) = self.layer.card(row, config) {
             return Some(card);
         }
         match row {
-            name if *name == self.float_offset.name() => Some(
-                self.float_offset
-                    .gestures(config, NodePlace::PanelItem)
-                    .hover_card(self.float_offset.slider.readout_hover_card()),
-            ),
+            name if *name == self.float_offset.name() => Some(self.float_offset.hover_card(
+                config,
+                clock,
+                NodePlace::PanelItem,
+            )),
             name if *name == self.disconnected_groups.name() => Some(
                 self.disconnected_groups
                     .gestures(

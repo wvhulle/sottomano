@@ -1,5 +1,7 @@
 use sottomano_surfaces::hover_cards::hover_card_body::hover_card_source_delivery::HoverCard;
 
+use crate::group_indicators::node_tree::CardedNode;
+
 mod screen_edge_node;
 pub mod sqlite_screen_edge_shadow;
 
@@ -255,7 +257,7 @@ impl ScreenEdgeGroup {
         NodeName::fixed(IndicatorGroupFamily::ScreenEdge.title())
     }
 
-    pub fn card(&self, config: &Config, _clock: Clock, row: &NodeName) -> Option<HoverCard> {
+    pub fn card(&self, config: &Config, clock: Clock, row: &NodeName) -> Option<HoverCard> {
         match row {
             name if *name == self.edge_shadow.name() => Some(
                 self.edge_shadow
@@ -270,13 +272,11 @@ impl ScreenEdgeGroup {
             ),
             name if *name == self.edge_shadow_opacity.name() => Some(
                 self.edge_shadow_opacity
-                    .gestures(config, NodePlace::PanelItem)
-                    .hover_card(self.edge_shadow_opacity.slider.readout_hover_card()),
+                    .hover_card(config, clock, NodePlace::PanelItem),
             ),
             name if *name == self.edge_shadow_reach.name() => Some(
                 self.edge_shadow_reach
-                    .gestures(config, NodePlace::PanelItem)
-                    .hover_card(self.edge_shadow_reach.slider.readout_hover_card()),
+                    .hover_card(config, clock, NodePlace::PanelItem),
             ),
             _ => None,
         }

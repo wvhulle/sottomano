@@ -15,7 +15,9 @@ use sottomano_surfaces::{
     },
     glyph_icons::phosphor::{Phosphor, Weight},
     hover_cards::{
-        hover_card_body::{Section, SectionTitle, headed_table},
+        hover_card_body::{
+            Section, SectionTitle, headed_table, hover_card_source_delivery::HoverCard,
+        },
         keyed_record_table::{ColumnHeading, TableRecord},
         value_cells::ValueCell,
     },
@@ -44,8 +46,8 @@ use crate::{
         indicator_alert::NodeAlert,
         indicator_drawing::{ReadoutBadge, badged},
         node_tree::{
-            GestureResponse, IndicatorState, Liveness, NodeAction, NodeGesture, NodeGestures,
-            NodePlace, NodeStateMessage, NodeValue, PanelItem, PanelNode, Presence,
+            CardedNode, GestureResponse, IndicatorState, Liveness, NodeAction, NodeGesture,
+            NodeGestures, NodePlace, NodeStateMessage, NodeValue, PanelItem, PanelNode, Presence,
         },
         subscribed_snapshot::SubscribedSnapshot,
     },
@@ -126,10 +128,6 @@ impl From<NodeStateMessage> for OomKillLogMessage {
 }
 
 impl OomKillLog {
-    pub fn name(&self) -> NodeName {
-        NodeName::fixed("OOM kills")
-    }
-
     pub fn presence(&self, now: SystemTime) -> Presence {
         snapshot_presence(&self.entries, |entries| {
             oom_kill_log_panel_visibility(&live_oom_kills(entries, now))
@@ -265,5 +263,21 @@ impl PanelNode for OomKillLog {
                 snapshot_subscription::<Vec<OomKillEntry>>(()).map(OomKillLogMessage::Entries)
             }
         }
+    }
+}
+
+impl CardedNode for OomKillLog {
+    fn name(&self) -> NodeName {
+        NodeName::fixed("OOM kills")
+    }
+
+    fn hover_card<'node>(
+        &'node self,
+        config: &'node Config,
+        clock: Clock,
+        input: Self::Input<'node>,
+    ) -> HoverCard {
+        self.gestures(config, input)
+            .hover_card(self.sections(clock.wall))
     }
 }

@@ -16,7 +16,8 @@ use sottomano_surfaces::{
         icon_glyph::IconGlyph,
         phosphor::{Phosphor, Weight},
     },
-    hover_cards::hover_card_body::{Section, SectionWidget},
+    hover_cards::hover_card_body::{Section, SectionWidget, hover_card_source_delivery::HoverCard},
+    indicator_group_identity::NodeName,
     shell_theme::{
         engaged_looks::status_glyph,
         menu_row_metrics::menu_metrics,
@@ -29,8 +30,8 @@ use sottomano_toml_config::{Config, severity::Severity};
 
 use crate::group_indicators::{
     node_tree::{
-        GestureResponse, IndicatorState, NodeAction, NodeGesture, NodeGestures, NodePlace,
-        NodeStateMessage, PanelItem, PanelNode, PlacedReading,
+        CardedNode, GestureResponse, IndicatorState, NodeAction, NodeGesture, NodeGestures,
+        NodePlace, NodeStateMessage, PanelItem, PanelNode, PlacedReading,
     },
     toggle_control::{SwitchPosition, SwitchPresses},
 };
@@ -242,6 +243,21 @@ impl PanelNode for MenuBarUseRow {
     }
 }
 
+impl CardedNode for MenuBarUseRow {
+    fn name(&self) -> NodeName {
+        NodeName::fixed(MENU_BAR_USE_NAME)
+    }
+
+    fn hover_card<'node>(
+        &'node self,
+        config: &'node Config,
+        _clock: Clock,
+        input: Self::Input<'node>,
+    ) -> HoverCard {
+        self.gestures(config, input).hover_card(Vec::new())
+    }
+}
+
 pub struct MenuBarLayoutRow {
     pub menu_bar_layout: WindowMenuBarLayout,
     pub state: IndicatorState,
@@ -313,6 +329,21 @@ impl PanelNode for MenuBarLayoutRow {
             }
             MenuBarLayoutMessage::State(message) => self.state.update(message),
         }
+    }
+}
+
+impl CardedNode for MenuBarLayoutRow {
+    fn name(&self) -> NodeName {
+        NodeName::fixed(MENU_BAR_LAYOUT_NAME)
+    }
+
+    fn hover_card<'node>(
+        &'node self,
+        config: &'node Config,
+        _clock: Clock,
+        input: Self::Input<'node>,
+    ) -> HoverCard {
+        self.gestures(config, input).hover_card(Vec::new())
     }
 }
 

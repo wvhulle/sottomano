@@ -17,7 +17,7 @@ use super::{
     sqlite_quiet_hours::QuietHoursSchedule,
 };
 use crate::group_indicators::{
-    node_tree::{NodePlace, PanelNode},
+    node_tree::{CardedNode, NodePlace, PanelNode},
     slider_control::{Action, ControlMessage, SliderControl},
 };
 
@@ -121,13 +121,13 @@ impl QuietScheduleGroup {
         NodeName::fixed(IndicatorGroupFamily::QuietSchedule.title())
     }
 
-    pub fn card(&self, config: &Config, _clock: Clock, row: &NodeName) -> Option<HoverCard> {
+    pub fn card(&self, config: &Config, clock: Clock, row: &NodeName) -> Option<HoverCard> {
         match row {
-            name if *name == self.follow_schedule.name() => Some(
-                self.follow_schedule
-                    .gestures(config, NodePlace::PanelItem)
-                    .hover_card(Vec::new()),
-            ),
+            name if *name == self.follow_schedule.name() => Some(self.follow_schedule.hover_card(
+                config,
+                clock,
+                NodePlace::PanelItem,
+            )),
             name => match [QuietSlider::Start, QuietSlider::End, QuietSlider::ScreenOff]
                 .into_iter()
                 .map(|slider| self.slider_row(slider))

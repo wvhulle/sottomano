@@ -15,7 +15,9 @@ use sottomano_surfaces::{
     },
     glyph_icons::phosphor::{Phosphor, Weight},
     hover_cards::{
-        hover_card_body::{Section, SectionTitle, headed_table},
+        hover_card_body::{
+            Section, SectionTitle, headed_table, hover_card_source_delivery::HoverCard,
+        },
         keyed_record_table::{ColumnHeading, TableRecord},
         value_cells::ValueCell,
     },
@@ -46,8 +48,8 @@ use crate::{
         indicator_alert::NodeAlert,
         indicator_drawing::{ReadoutBadge, badged},
         node_tree::{
-            GestureResponse, IndicatorState, Liveness, NodeAction, NodeGesture, NodeGestures,
-            NodePlace, NodeStateMessage, NodeValue, PanelItem, PanelNode, Presence,
+            CardedNode, GestureResponse, IndicatorState, Liveness, NodeAction, NodeGesture,
+            NodeGestures, NodePlace, NodeStateMessage, NodeValue, PanelItem, PanelNode, Presence,
         },
         subscribed_snapshot::SubscribedSnapshot,
     },
@@ -150,10 +152,6 @@ impl From<NodeStateMessage> for ServiceErrorLogMessage {
 }
 
 impl ServiceErrorLog {
-    pub fn name(&self) -> NodeName {
-        NodeName::fixed(Vec::<ServiceErrorEntry>::NAME)
-    }
-
     pub fn presence(&self, now: SystemTime) -> Presence {
         snapshot_presence(&self.entries, |entries| {
             service_errors_panel_visibility(&live_service_errors(entries, now))
@@ -299,5 +297,21 @@ impl PanelNode for ServiceErrorLog {
                     .map(ServiceErrorLogMessage::Entries)
             }
         }
+    }
+}
+
+impl CardedNode for ServiceErrorLog {
+    fn name(&self) -> NodeName {
+        NodeName::fixed(Vec::<ServiceErrorEntry>::NAME)
+    }
+
+    fn hover_card<'node>(
+        &'node self,
+        config: &'node Config,
+        clock: Clock,
+        input: Self::Input<'node>,
+    ) -> HoverCard {
+        self.gestures(config, input)
+            .hover_card(self.sections(clock.wall))
     }
 }

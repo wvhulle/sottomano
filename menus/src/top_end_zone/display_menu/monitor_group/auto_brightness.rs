@@ -8,6 +8,7 @@ use iced::{Alignment, Element, Subscription, widget::row};
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
     glyph_icons::phosphor::{Phosphor, Weight},
+    hover_cards::hover_card_body::hover_card_source_delivery::HoverCard,
     indicator_group_identity::NodeName,
     shell_theme::{
         engaged_looks::status_glyph,
@@ -25,8 +26,8 @@ use sottomano_toml_config::Config;
 
 use crate::group_indicators::{
     node_tree::{
-        BusLink, GestureResponse, IndicatorState, Liveness, NodeAction, NodeGesture, NodeGestures,
-        NodePlace, NodeStateMessage, NodeValue, PanelItem, PanelNode,
+        BusLink, CardedNode, GestureResponse, IndicatorState, Liveness, NodeAction, NodeGesture,
+        NodeGestures, NodePlace, NodeStateMessage, NodeValue, PanelItem, PanelNode,
     },
     toggle_control::{SwitchPosition, ToggleControl, ToggleMessage, ToggleableSource},
 };
@@ -79,10 +80,6 @@ impl From<NodeStateMessage> for AutoBrightnessMessage {
 }
 
 impl AutoBrightnessSwitch {
-    pub fn name(&self) -> NodeName {
-        NodeName::fixed(AutoBrightness::NAME)
-    }
-
     fn icon_view<'node>(&self, config: &Config) -> Element<'node, AutoBrightnessMessage> {
         let calibration = self
             .toggle
@@ -190,5 +187,21 @@ impl PanelNode for AutoBrightnessSwitch {
                 .snapshot_subscription::<AutoBrightness>(|bus| bus)
                 .map(|delivery| AutoBrightnessMessage::Toggle(ToggleMessage::Sample(delivery))),
         }
+    }
+}
+
+impl CardedNode for AutoBrightnessSwitch {
+    fn name(&self) -> NodeName {
+        NodeName::fixed(AutoBrightness::NAME)
+    }
+
+    fn hover_card<'node>(
+        &'node self,
+        config: &'node Config,
+        _clock: Clock,
+        input: Self::Input<'node>,
+    ) -> HoverCard {
+        self.gestures(config, input)
+            .hover_card(self.toggle.hover_card())
     }
 }

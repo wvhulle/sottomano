@@ -1,6 +1,8 @@
 use situo_client::LocationUpdate;
 use sottomano_surfaces::hover_cards::hover_card_body::hover_card_source_delivery::HoverCard;
 
+use crate::group_indicators::node_tree::CardedNode;
+
 mod auto_switch;
 pub mod color_mode_switch;
 mod offset_slider;
@@ -369,26 +371,26 @@ impl DarkModeGroup {
 
     pub fn card(&self, config: &Config, clock: Clock, row: &NodeName) -> Option<HoverCard> {
         match row {
-            name if *name == self.color_mode.name() => Some(
-                self.color_mode
-                    .gestures(config, NodePlace::PanelItem)
-                    .hover_card(self.color_mode.mode_toggle.hover_card()),
-            ),
-            name if *name == self.auto_switch.name() => Some(
-                self.auto_switch
-                    .gestures(config, NodePlace::PanelItem)
-                    .hover_card(self.auto_switch.schedule.schedule_hover_card(clock)),
-            ),
-            name if *name == self.sunrise_offset.name() => Some(
-                self.sunrise_offset
-                    .gestures(config, NodePlace::PanelItem)
-                    .hover_card(self.sunrise_offset.slider.readout_hover_card()),
-            ),
-            name if *name == self.sunset_offset.name() => Some(
-                self.sunset_offset
-                    .gestures(config, NodePlace::PanelItem)
-                    .hover_card(self.sunset_offset.slider.readout_hover_card()),
-            ),
+            name if *name == self.color_mode.name() => Some(self.color_mode.hover_card(
+                config,
+                clock,
+                NodePlace::PanelItem,
+            )),
+            name if *name == self.auto_switch.name() => Some(self.auto_switch.hover_card(
+                config,
+                clock,
+                NodePlace::PanelItem,
+            )),
+            name if *name == self.sunrise_offset.name() => Some(self.sunrise_offset.hover_card(
+                config,
+                clock,
+                NodePlace::PanelItem,
+            )),
+            name if *name == self.sunset_offset.name() => Some(self.sunset_offset.hover_card(
+                config,
+                clock,
+                NodePlace::PanelItem,
+            )),
             _ => None,
         }
     }

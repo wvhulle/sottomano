@@ -14,7 +14,7 @@ use sottomano_surfaces::{
     background_runtime::{background_work::logged_failure_task, clock::Clock},
     glyph_icons::phosphor::{Phosphor, Weight},
     hover_cards::{
-        hover_card_body::{Section, dictionary_table},
+        hover_card_body::{Section, dictionary_table, hover_card_source_delivery::HoverCard},
         value_cells::{LabeledValue, ValueCell},
     },
     indicator_group_identity::NodeName,
@@ -31,7 +31,7 @@ use sottomano_toml_config::Config;
 
 use super::sqlite_dark_mode_schedule::{self, AutoSwitchArming, DarkModeSchedule};
 use crate::group_indicators::node_tree::{
-    GestureResponse, IndicatorState, NodeAction, NodeGesture, NodeGestures, NodePlace,
+    CardedNode, GestureResponse, IndicatorState, NodeAction, NodeGesture, NodeGestures, NodePlace,
     NodeStateMessage, PanelItem, PanelNode,
 };
 
@@ -188,10 +188,6 @@ impl From<NodeStateMessage> for AutoSwitchMessage {
 }
 
 impl AutoSwitch {
-    pub fn name(&self) -> NodeName {
-        NodeName::fixed(AUTO_SWITCH_NAME)
-    }
-
     fn icon_view<'node>(&self, config: &Config) -> Element<'node, AutoSwitchMessage> {
         status_glyph(
             Phosphor::Clock(Weight::Regular).into(),
@@ -300,5 +296,21 @@ impl PanelNode for AutoSwitch {
             }
             AutoSwitchMessage::State(message) => self.state.update(message),
         }
+    }
+}
+
+impl CardedNode for AutoSwitch {
+    fn name(&self) -> NodeName {
+        NodeName::fixed(AUTO_SWITCH_NAME)
+    }
+
+    fn hover_card<'node>(
+        &'node self,
+        config: &'node Config,
+        clock: Clock,
+        input: Self::Input<'node>,
+    ) -> HoverCard {
+        self.gestures(config, input)
+            .hover_card(self.schedule.schedule_hover_card(clock))
     }
 }

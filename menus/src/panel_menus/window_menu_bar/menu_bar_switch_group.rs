@@ -30,8 +30,8 @@ use super::menu_bar_switch::{
 use crate::{
     bottom_end_zone::services_menu::row_shown,
     group_indicators::node_tree::{
-        GroupState, IndicatorState, NodeAction, NodePlace, NodeStateMessage, PanelItem, PanelNode,
-        PinState, PlacedReading, Presence,
+        CardedNode, GroupState, IndicatorState, NodeAction, NodePlace, NodeStateMessage, PanelItem,
+        PanelNode, PinState, PlacedReading, Presence,
     },
 };
 
@@ -189,21 +189,18 @@ impl WindowMenuBarSwitch {
         &self,
         row: &NodeName,
         config: &Config,
+        clock: Clock,
         focused_menu_bar: &FocusedMenuBar,
     ) -> Option<HoverCard> {
         let place = NodePlace::PanelItem;
         let lookup_failure = self.lookup_failure(focused_menu_bar);
         match row {
-            name if *name == NodeName::fixed(MENU_BAR_USE_NAME) => Some(
-                self.menu_bar_use
-                    .gestures(config, place)
-                    .hover_card(Vec::new()),
-            ),
-            name if *name == NodeName::fixed(MENU_BAR_LAYOUT_NAME) => Some(
-                self.menu_bar_layout
-                    .gestures(config, place)
-                    .hover_card(Vec::new()),
-            ),
+            name if *name == NodeName::fixed(MENU_BAR_USE_NAME) => {
+                Some(self.menu_bar_use.hover_card(config, clock, place))
+            }
+            name if *name == NodeName::fixed(MENU_BAR_LAYOUT_NAME) => {
+                Some(self.menu_bar_layout.hover_card(config, clock, place))
+            }
             name if *name == NodeName::fixed(MENU_LOOKUP_NAME) => match lookup_failure {
                 Some(lookup_failure) => Some(
                     self.lookup_failure

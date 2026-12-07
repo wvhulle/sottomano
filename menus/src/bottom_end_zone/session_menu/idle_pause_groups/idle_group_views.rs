@@ -16,7 +16,9 @@ use super::{
 };
 use crate::{
     bottom_end_zone::session_menu::{RowSelection, idle_pause_groups::IdleReadings},
-    group_indicators::node_tree::{IndicatorState, NodePlace, PanelNode, PlacedReading},
+    group_indicators::node_tree::{
+        CardedNode, IndicatorState, NodePlace, PanelNode, PlacedReading,
+    },
 };
 
 impl IdlePauseGroups {
@@ -228,11 +230,9 @@ impl IdlePauseGroups {
                     .gestures(config, row_input)
                     .hover_card(readings.timeline_sections(config, clock)),
             ),
-            name if *name == self.standby.name() => Some(
-                self.standby
-                    .gestures(config, row_input)
-                    .hover_card(Vec::new()),
-            ),
+            name if *name == self.standby.name() => {
+                Some(self.standby.hover_card(config, clock, row_input))
+            }
             name if *name == self.system_hibernate_delay.name() => Some(
                 self.system_hibernate_delay
                     .gestures(config, row_input)

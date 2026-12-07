@@ -15,7 +15,10 @@ use sottomano_surfaces::{
     },
     glyph_icons::phosphor::{Phosphor, Weight},
     hover_cards::{
-        hover_card_body::{Section, SectionTable, SectionTitle, headed_table},
+        hover_card_body::{
+            Section, SectionTable, SectionTitle, headed_table,
+            hover_card_source_delivery::HoverCard,
+        },
         keyed_record_table::{ColumnHeading, TableRecord},
         value_cells::ValueCell,
     },
@@ -43,8 +46,8 @@ use crate::{
         indicator_alert::NodeAlert,
         indicator_drawing::{ReadoutBadge, badged},
         node_tree::{
-            GestureResponse, IndicatorState, Liveness, NodeAction, NodeGesture, NodeGestures,
-            NodePlace, NodeStateMessage, NodeValue, PanelItem, PanelNode, Presence,
+            CardedNode, GestureResponse, IndicatorState, Liveness, NodeAction, NodeGesture,
+            NodeGestures, NodePlace, NodeStateMessage, NodeValue, PanelItem, PanelNode, Presence,
         },
         subscribed_snapshot::SubscribedSnapshot,
     },
@@ -152,10 +155,6 @@ impl From<NodeStateMessage> for KernelLogMessage {
 }
 
 impl KernelLog {
-    pub fn name(&self) -> NodeName {
-        NodeName::fixed("Kernel log")
-    }
-
     pub fn presence(&self, now: SystemTime) -> Presence {
         snapshot_presence(&self.entries, |entries| {
             kernel_log_panel_visibility(&live_kernel_occurrences(entries, now))
@@ -292,5 +291,21 @@ impl PanelNode for KernelLog {
             ) => snapshot_subscription::<Vec<RepeatedKernelMessage>>(())
                 .map(KernelLogMessage::Entries),
         }
+    }
+}
+
+impl CardedNode for KernelLog {
+    fn name(&self) -> NodeName {
+        NodeName::fixed("Kernel log")
+    }
+
+    fn hover_card<'node>(
+        &'node self,
+        config: &'node Config,
+        clock: Clock,
+        input: Self::Input<'node>,
+    ) -> HoverCard {
+        self.gestures(config, input)
+            .hover_card(self.sections(clock.wall))
     }
 }

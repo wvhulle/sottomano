@@ -1,7 +1,7 @@
 use sottomano_surfaces::hover_cards::hover_card_body::hover_card_source_delivery::HoverCard;
 use sottomano_system_readings::system_protocol_clients::dbus_desktop_buses::SystemBus;
 
-use crate::group_indicators::node_tree::BusLink;
+use crate::group_indicators::node_tree::{BusLink, CardedNode};
 mod auto_brightness;
 mod backlight;
 mod backlight_sliders;
@@ -127,6 +127,7 @@ impl MonitorGroup {
         &self,
         row: &NodeName,
         config: &Config,
+        clock: Clock,
         outputs: &HashMap<String, OutputInfo>,
     ) -> Option<HoverCard> {
         match self
@@ -140,11 +141,11 @@ impl MonitorGroup {
                     .gestures(config, NodePlace::PanelItem)
                     .hover_card(backlight.sections(&self.backlights, outputs)),
             ),
-            None if *row == self.auto_brightness.name() => Some(
-                self.auto_brightness
-                    .gestures(config, NodePlace::PanelItem)
-                    .hover_card(self.auto_brightness.toggle.hover_card()),
-            ),
+            None if *row == self.auto_brightness.name() => Some(self.auto_brightness.hover_card(
+                config,
+                clock,
+                NodePlace::PanelItem,
+            )),
             None => Some(
                 self.gestures(config, NodePlace::PanelItem).hover_card(
                     self.backlight_sliders

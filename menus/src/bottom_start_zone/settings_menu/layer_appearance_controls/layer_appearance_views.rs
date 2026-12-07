@@ -14,7 +14,7 @@ use crate::{
         setting_switch_row::SwitchRowInput,
         settings_group_header::pinned_view,
     },
-    group_indicators::node_tree::{NodePlace, PanelNode},
+    group_indicators::node_tree::{CardedNode, NodePlace, PanelNode},
 };
 
 impl LayerAppearanceControls {

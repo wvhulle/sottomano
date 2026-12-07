@@ -12,6 +12,7 @@ use sottomano_surfaces::{
         icon_glyph::IconGlyph,
         phosphor::{Phosphor, Weight},
     },
+    hover_cards::hover_card_body::hover_card_source_delivery::HoverCard,
     indicator_group_identity::NodeName,
     shell_theme::menu_row_metrics::menu_metrics,
 };
@@ -25,8 +26,8 @@ use sottomano_toml_config::Config;
 
 use crate::group_indicators::{
     node_tree::{
-        GestureResponse, IndicatorState, NodeAction, NodeGesture, NodeGestures, NodePlace,
-        NodeStateMessage, NodeValue, PanelItem, PanelNode,
+        CardedNode, GestureResponse, IndicatorState, NodeAction, NodeGesture, NodeGestures,
+        NodePlace, NodeStateMessage, NodeValue, PanelItem, PanelNode,
     },
     toggle_control::{SwitchPosition, ToggleControl, ToggleMessage, ToggleableSource},
 };
@@ -78,11 +79,6 @@ impl From<NodeStateMessage> for ColorModeSwitchMessage {
 }
 
 impl ColorModeSwitch {
-    #[must_use]
-    pub fn name(&self) -> NodeName {
-        NodeName::fixed(DarkMode::NAME)
-    }
-
     fn icon_view<'node>(&self, config: &Config) -> Element<'node, ColorModeSwitchMessage> {
         let glyph = match self.mode_toggle.sample.get().map(|mode| mode.color_mode) {
             Some(ColorMode::Light) => Phosphor::Sun(Weight::Regular),
@@ -171,5 +167,21 @@ impl PanelNode for ColorModeSwitch {
     fn subscription(&self, _config: &Config) -> Subscription<ColorModeSwitchMessage> {
         snapshot_subscription::<DarkMode>(())
             .map(|delivery| ColorModeSwitchMessage::Toggle(ToggleMessage::Sample(delivery)))
+    }
+}
+
+impl CardedNode for ColorModeSwitch {
+    fn name(&self) -> NodeName {
+        NodeName::fixed(DarkMode::NAME)
+    }
+
+    fn hover_card<'node>(
+        &'node self,
+        config: &'node Config,
+        _clock: Clock,
+        input: Self::Input<'node>,
+    ) -> HoverCard {
+        self.gestures(config, input)
+            .hover_card(self.mode_toggle.hover_card())
     }
 }

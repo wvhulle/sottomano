@@ -9,6 +9,7 @@ pub use sottomano_surfaces::notification_toasts::toast_preferences::AlertSound;
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
     glyph_icons::phosphor::{Phosphor, Weight},
+    hover_cards::hover_card_body::hover_card_source_delivery::HoverCard,
     indicator_group_identity::NodeName,
     notification_toasts::toast_messages::{NotificationMessage, ToastPreferenceMessage},
     shell_theme::{
@@ -21,8 +22,8 @@ use super::NotificationInput;
 use crate::{
     group_indicators::{
         node_tree::{
-            GestureResponse, IndicatorState, NodeAction, NodeGesture, NodeGestures, NodePlace,
-            NodeStateMessage, PanelItem, PanelNode,
+            CardedNode, GestureResponse, IndicatorState, NodeAction, NodeGesture, NodeGestures,
+            NodePlace, NodeStateMessage, PanelItem, PanelNode,
         },
         toggle_control::SwitchPosition,
     },
@@ -56,12 +57,7 @@ impl From<NodeStateMessage> for AlertSoundMessage {
     }
 }
 
-impl AlertSoundSwitch {
-    #[must_use]
-    pub fn name(&self) -> NodeName {
-        NodeName::fixed(ALERT_SOUND_NAME)
-    }
-}
+impl AlertSoundSwitch {}
 
 impl PanelNode for AlertSoundSwitch {
     type Message = AlertSoundMessage;
@@ -143,5 +139,20 @@ impl PanelNode for AlertSoundSwitch {
             )),
             AlertSoundMessage::State(message) => self.state.update(message),
         }
+    }
+}
+
+impl CardedNode for AlertSoundSwitch {
+    fn name(&self) -> NodeName {
+        NodeName::fixed(ALERT_SOUND_NAME)
+    }
+
+    fn hover_card<'node>(
+        &'node self,
+        config: &'node Config,
+        _clock: Clock,
+        input: Self::Input<'node>,
+    ) -> HoverCard {
+        self.gestures(config, input).hover_card(Vec::new())
     }
 }
