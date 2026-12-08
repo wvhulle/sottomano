@@ -1,5 +1,3 @@
-use std::iter::once;
-
 use corredo::{
     theming::{
         FrameBackground, FrameStyle, background_color, background_strong_color, danger_color,
@@ -107,7 +105,7 @@ impl HoverCardContent<'_> {
                 .into()
         });
         self.inset(
-            Column::with_children(once(self.panel_heading("Alerts")).chain(alert_views))
+            Column::with_children(alert_views)
                 .spacing(item_gap)
                 .into(),
         )
@@ -117,14 +115,7 @@ impl HoverCardContent<'_> {
         &self,
         gestures: &[PressAction],
     ) -> Element<'static, PopupMessage> {
-        self.inset(
-            Column::with_children([
-                self.panel_heading("Gestures"),
-                self.press_actions_table(gestures),
-            ])
-            .spacing(self.config.theme.spacing.item_gap)
-            .into(),
-        )
+        self.inset(self.press_actions_table(gestures))
     }
 
     pub(super) fn attached_panel(

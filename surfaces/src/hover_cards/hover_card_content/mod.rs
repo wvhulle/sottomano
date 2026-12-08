@@ -265,12 +265,6 @@ impl<'card> HoverCardContent<'card> {
         }
     }
 
-    pub(super) fn panel_heading(&self, heading: &str) -> Element<'static, PopupMessage> {
-        container(self.bold_title(heading))
-            .padding(self.title_padding())
-            .into()
-    }
-
     pub fn paragraph(&self, text: String) -> Element<'static, PopupMessage> {
         wrapped_text(
             &self.config.theme.font,
