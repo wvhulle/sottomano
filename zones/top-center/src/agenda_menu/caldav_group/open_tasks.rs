@@ -28,7 +28,7 @@ use sottomano_surfaces::{
     indicator_group_identity::NodeName,
     shell_theme::{
         engaged_looks::status_glyph, menu_row_metrics::menu_metrics, status_look::StatusLook,
-        themed_text::panel_text,
+        themed_text::panel_figures,
     },
 };
 use sottomano_system_readings::{
@@ -249,7 +249,9 @@ impl OpenTasks {
         NodeValue::from(&self.tasks).view(config, |open_tasks| {
             match open_tasks.overdue_task_count(clock.local()) {
                 0 => Space::new().into(),
-                overdue_count => panel_text(&config.theme.font, overdue_count.to_string()).into(),
+                overdue_count => {
+                    panel_figures(&config.theme.font, overdue_count.to_string()).into()
+                }
             }
         })
     }

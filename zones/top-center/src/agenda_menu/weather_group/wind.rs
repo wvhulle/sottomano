@@ -19,7 +19,7 @@ use sottomano_surfaces::{
     localized_text::localized_quantities::Quantity,
     shell_theme::{
         engaged_looks::status_glyph, menu_row_metrics::menu_metrics, status_look::StatusLook,
-        themed_text::panel_text,
+        themed_text::panel_figures,
     },
 };
 use sottomano_system_readings::{SnapshotFetch, SnapshotSource, weather::open_meteo_wind::Wind};
@@ -79,7 +79,7 @@ impl WindForce {
 
     fn value_view<'node>(&'node self, config: &'node Config) -> Element<'node, WindForceMessage> {
         NodeValue::from(&self.wind).view(config, |wind| {
-            panel_text(
+            panel_figures(
                 &config.theme.font,
                 format!("{} Bft {}", wind.beaufort(), wind.compass_point()),
             )

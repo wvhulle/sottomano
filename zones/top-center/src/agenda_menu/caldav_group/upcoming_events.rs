@@ -35,7 +35,7 @@ use sottomano_surfaces::{
         engaged_looks::status_glyph,
         menu_row_metrics::menu_metrics,
         status_look::{Activity, StatusLook},
-        themed_text::panel_text,
+        themed_text::panel_figures,
     },
 };
 use sottomano_system_readings::{
@@ -303,7 +303,7 @@ impl UpcomingEvents {
         clock: Clock,
     ) -> Element<'node, UpcomingEventsMessage> {
         NodeValue::from(&self.events).view(config, |events| {
-            panel_text(
+            panel_figures(
                 &config.theme.font,
                 upcoming_events_label(events, clock, config.calendar.locale),
             )

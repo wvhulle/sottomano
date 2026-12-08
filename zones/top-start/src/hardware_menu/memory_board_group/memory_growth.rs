@@ -33,7 +33,7 @@ use sottomano_surfaces::{
         ongoing_toast::{SeverityToast, ToastBody},
         toast_body::definition_list,
     },
-    shell_theme::{menu_row_metrics::menu_metrics, themed_text::panel_text},
+    shell_theme::{menu_row_metrics::menu_metrics, themed_text::panel_figures},
 };
 use sottomano_system_readings::{
     SnapshotFetch, SnapshotSource,
@@ -156,7 +156,7 @@ impl MemoryGrowthTrend {
         config: &'node Config,
     ) -> Element<'node, MemoryGrowthMessage> {
         NodeValue::from(&self.growth).view(config, |growth| {
-            panel_text(
+            panel_figures(
                 &config.theme.font,
                 match growth.trend {
                     MemoryUsageTrend::Steady => "steady".to_owned(),

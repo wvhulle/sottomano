@@ -1,4 +1,4 @@
-use std::{borrow::Cow, ops::RangeInclusive, slice::from_ref};
+use std::{ops::RangeInclusive, slice::from_ref};
 
 use iced::{
     Element, Event, Font, Length, Rectangle, Size, Vector,
@@ -18,45 +18,21 @@ use crate::theming::TextFace;
 
 type MeasuredParagraph = <iced::Renderer as advanced_text::Renderer>::Paragraph;
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum ContentGrowth {
-    Fixed,
-    WidestSeen,
-}
-
-pub trait WidthSource: Clone + PartialEq + 'static {
-    fn first_width(&self) -> f32;
-
-    fn content_growth(&self) -> ContentGrowth;
-}
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct LabelShape {
-    pub widget_name: Cow<'static, str>,
-    pub character_count: usize,
-}
-
-impl WidthSource for LabelShape {
-    fn first_width(&self) -> f32 {
-        0.0
-    }
-
-    fn content_growth(&self) -> ContentGrowth {
-        ContentGrowth::WidestSeen
-    }
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct WidestSeenWidth;
-
-impl WidthSource for WidestSeenWidth {
-    fn first_width(&self) -> f32 {
-        0.0
-    }
-
-    fn content_growth(&self) -> ContentGrowth {
-        ContentGrowth::WidestSeen
-    }
+#[must_use]
+pub fn measured_label_width(content: &str, face: TextFace) -> f32 {
+    MeasuredParagraph::with_text(advanced_text::Text {
+        content,
+        bounds: Size::INFINITE,
+        size: face.size_px.into(),
+        line_height: LineHeight::default(),
+        font: face.font,
+        align_x: advanced_text::Alignment::Default,
+        align_y: Vertical::Top,
+        shaping: Shaping::Advanced,
+        wrapping: Wrapping::None,
+    })
+    .min_width()
+    .ceil()
 }
 
 pub struct ReadoutLabels<ReadoutOwner, FormatContext> {
@@ -132,73 +108,64 @@ impl<ReadoutOwner, FormatContext: Copy> MeasuredReadout<ReadoutOwner, FormatCont
     }
 }
 
-impl<ReadoutOwner: Clone + PartialEq + 'static, FormatContext: Copy + PartialEq + 'static>
-    WidthSource for MeasuredReadout<ReadoutOwner, FormatContext>
-{
-    fn first_width(&self) -> f32 {
+impl<ReadoutOwner, FormatContext: Copy> MeasuredReadout<ReadoutOwner, FormatContext> {
+    fn measured_width(&self) -> f32 {
+        let face = TextFace {
+            font: self.font,
+            size_px: self.text_size_px,
+        };
         self.values()
-            .map(|value| {
-                MeasuredParagraph::with_text(advanced_text::Text {
-                    content: (self.format)(value, self.context).as_str(),
-                    bounds: Size::INFINITE,
-                    size: self.text_size_px.into(),
-                    line_height: LineHeight::default(),
-                    font: self.font,
-                    align_x: advanced_text::Alignment::Default,
-                    align_y: Vertical::Top,
-                    shaping: Shaping::Advanced,
-                    wrapping: Wrapping::None,
-                })
-                .min_width()
-            })
+            .map(|value| measured_label_width(&(self.format)(value, self.context), face))
             .fold(0.0, f32::max)
-            .ceil()
-    }
-
-    fn content_growth(&self) -> ContentGrowth {
-        ContentGrowth::Fixed
     }
 }
 
-struct HeldWidth<Source> {
-    source: Source,
+struct HeldWidth<Readout> {
+    readout: Readout,
     width: f32,
 }
 
-pub struct SteadyWidthText<'view, Message, Source> {
-    source: Source,
+pub struct SteadyWidthText<'view, Message, ReadoutOwner, FormatContext> {
+    readout: MeasuredReadout<ReadoutOwner, FormatContext>,
     content: Element<'view, Message>,
 }
 
-pub fn steady_width_text<'view, Message, Source: WidthSource>(
-    source: Source,
+pub fn steady_width_text<'view, Message, ReadoutOwner, FormatContext>(
+    readout: MeasuredReadout<ReadoutOwner, FormatContext>,
     content: impl Into<Element<'view, Message>>,
-) -> SteadyWidthText<'view, Message, Source> {
+) -> SteadyWidthText<'view, Message, ReadoutOwner, FormatContext> {
     SteadyWidthText {
-        source,
+        readout,
         content: content.into(),
     }
 }
 
-impl<'view, Message: 'view, Source: WidthSource> From<SteadyWidthText<'view, Message, Source>>
-    for Element<'view, Message>
+impl<
+    'view,
+    Message: 'view,
+    ReadoutOwner: Clone + PartialEq + 'static,
+    FormatContext: Copy + PartialEq + 'static,
+> From<SteadyWidthText<'view, Message, ReadoutOwner, FormatContext>> for Element<'view, Message>
 {
-    fn from(steady_width_text: SteadyWidthText<'view, Message, Source>) -> Self {
+    fn from(
+        steady_width_text: SteadyWidthText<'view, Message, ReadoutOwner, FormatContext>,
+    ) -> Self {
         Element::new(steady_width_text)
     }
 }
 
-impl<Message, Source: WidthSource> Widget<Message, iced::Theme, iced::Renderer>
-    for SteadyWidthText<'_, Message, Source>
+impl<Message, ReadoutOwner: Clone + PartialEq + 'static, FormatContext: Copy + PartialEq + 'static>
+    Widget<Message, iced::Theme, iced::Renderer>
+    for SteadyWidthText<'_, Message, ReadoutOwner, FormatContext>
 {
     fn tag(&self) -> tree::Tag {
-        tree::Tag::of::<HeldWidth<Source>>()
+        tree::Tag::of::<HeldWidth<MeasuredReadout<ReadoutOwner, FormatContext>>>()
     }
 
     fn state(&self) -> tree::State {
         tree::State::new(HeldWidth {
-            source: self.source.clone(),
-            width: self.source.first_width(),
+            readout: self.readout.clone(),
+            width: self.readout.measured_width(),
         })
     }
 
@@ -207,12 +174,13 @@ impl<Message, Source: WidthSource> Widget<Message, iced::Theme, iced::Renderer>
     }
 
     fn diff(&self, tree: &mut Tree) {
-        let content_kind_changed = tree.children[0].tag != self.content.as_widget().tag();
-        let held = tree.state.downcast_mut::<HeldWidth<Source>>();
-        if held.source != self.source || content_kind_changed {
+        let held = tree
+            .state
+            .downcast_mut::<HeldWidth<MeasuredReadout<ReadoutOwner, FormatContext>>>();
+        if held.readout != self.readout {
             *held = HeldWidth {
-                source: self.source.clone(),
-                width: self.source.first_width(),
+                readout: self.readout.clone(),
+                width: self.readout.measured_width(),
             };
         }
         tree.diff_children(from_ref(&self.content));
@@ -223,20 +191,10 @@ impl<Message, Source: WidthSource> Widget<Message, iced::Theme, iced::Renderer>
     }
 
     fn layout(&mut self, tree: &mut Tree, renderer: &iced::Renderer, limits: &Limits) -> Node {
-        let width = match self.source.content_growth() {
-            ContentGrowth::Fixed => tree.state.downcast_ref::<HeldWidth<Source>>().width,
-            ContentGrowth::WidestSeen => {
-                let natural = self
-                    .content
-                    .as_widget_mut()
-                    .layout(&mut tree.children[0], renderer, limits)
-                    .size()
-                    .width;
-                let held = tree.state.downcast_mut::<HeldWidth<Source>>();
-                held.width = held.width.max(natural);
-                held.width
-            }
-        };
+        let width = tree
+            .state
+            .downcast_ref::<HeldWidth<MeasuredReadout<ReadoutOwner, FormatContext>>>()
+            .width;
         let content = self.content.as_widget_mut().layout(
             &mut tree.children[0],
             renderer,

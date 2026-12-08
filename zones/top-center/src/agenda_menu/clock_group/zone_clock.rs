@@ -26,7 +26,7 @@ use sottomano_surfaces::{
     },
     indicator_group_identity::NodeName,
     localized_text::localized_time::LocalizedTimeFormat,
-    shell_theme::{menu_row_metrics::menu_metrics, themed_text::panel_text},
+    shell_theme::{menu_row_metrics::menu_metrics, themed_text::panel_figures},
 };
 use sottomano_system_readings::{
     SnapshotFetch, SnapshotSource,
@@ -135,7 +135,7 @@ impl From<NodeStateMessage> for ZoneClockMessage {
 impl ZoneClock {
     fn value_view<'node>(&'node self, config: &'node Config) -> Element<'node, ZoneClockMessage> {
         NodeValue::from(&self.time).view(config, |zone_time| {
-            panel_text(
+            panel_figures(
                 &config.theme.font,
                 LocalizedTimeFormat::TimeOfDay
                     .format_in_own_zone(&zone_time.there(), config.calendar.locale),

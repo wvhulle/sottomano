@@ -24,7 +24,7 @@ use sottomano_surfaces::{
     localized_text::{amount_text::spend_text, localized_quantities::Quantity},
     shell_theme::{
         engaged_looks::status_glyph, menu_row_metrics::menu_metrics, status_look::StatusLook,
-        themed_text::panel_text,
+        themed_text::panel_figures,
     },
 };
 use sottomano_system_readings::{
@@ -142,7 +142,7 @@ impl EnterpriseSpendRow {
                 config.theme.line_widths.fill_gauges,
             )
             .into(),
-            SpendLimit::Uncapped => panel_text(
+            SpendLimit::Uncapped => panel_figures(
                 &config.theme.font,
                 format!("{} month", spend_text(&spend.used)),
             )

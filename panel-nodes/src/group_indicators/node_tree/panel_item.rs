@@ -1,10 +1,6 @@
 use std::borrow::Cow;
 
-use corredo::{
-    changing_text::{WidestSeenWidth, steady_width_text},
-    press_actions::MouseGesture,
-    transitions::ExpansionState,
-};
+use corredo::{press_actions::MouseGesture, transitions::ExpansionState};
 use iced::{
     Alignment, Element,
     widget::{Row, Space, row},
@@ -32,8 +28,7 @@ impl<'node, Message: From<NodeStateMessage> + Clone + 'static> PanelItem<'node, 
 
     #[must_use]
     pub fn value(mut self, value: Element<'node, Message>) -> Self {
-        self.members
-            .push(steady_width_text(WidestSeenWidth, value).into());
+        self.members.push(value);
         self
     }
 

@@ -32,7 +32,7 @@ use sottomano_surfaces::{
     indicator_group_identity::NodeName,
     localized_text::localized_quantities::Quantity,
     shell_theme::{
-        menu_row_metrics::menu_metrics, status_look::StatusLook, themed_text::panel_text,
+        menu_row_metrics::menu_metrics, status_look::StatusLook, themed_text::panel_figures,
     },
 };
 use sottomano_system_readings::{
@@ -164,7 +164,7 @@ impl SwapPaging {
         NodeValue::from(&self.activity).view(config, |activity| {
             let label: Element<'node, SwapPagingMessage> =
                 match paging_label(activity, config.calendar.locale) {
-                    Some(label) => panel_text(&config.theme.font, label).into(),
+                    Some(label) => panel_figures(&config.theme.font, label).into(),
                     None => Space::new().into(),
                 };
             let gauge: Element<'node, SwapPagingMessage> = match swap_share(activity) {

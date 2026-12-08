@@ -17,7 +17,7 @@ use sottomano_surfaces::{
         engaged_looks::status_glyph,
         menu_row_metrics::menu_metrics,
         status_look::{Activity, StatusLook},
-        themed_text::panel_text,
+        themed_text::panel_figures,
     },
 };
 use sottomano_system_readings::login_session_presence::{
@@ -82,7 +82,7 @@ impl PanelNode for ScheduledShutdownRow {
                 .scheduled_shutdown()
                 .map(|shutdown| shutdown.moment)
             {
-                Some(ShutdownMoment::At(at)) => panel_text(
+                Some(ShutdownMoment::At(at)) => panel_figures(
                     &config.theme.font,
                     moment_text(at, clock.utc(), config.calendar.locale),
                 )

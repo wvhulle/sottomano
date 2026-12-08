@@ -25,7 +25,7 @@ use sottomano_surfaces::{
     },
     indicator_group_identity::NodeName,
     localized_text::localized_quantities::Quantity,
-    shell_theme::{menu_row_metrics::menu_metrics, themed_text::panel_text},
+    shell_theme::{menu_row_metrics::menu_metrics, themed_text::panel_figures},
 };
 use sottomano_system_readings::{
     SnapshotFetch,
@@ -145,7 +145,8 @@ impl PanelNode for GpuCoreClock {
                 .unlisted_while_missing()
                 .view(config, |_snapshot| match device.clock_label() {
                     Some(clock_label) => {
-                        panel_text(&config.theme.font, megahertz_text(clock_label.current)).into()
+                        panel_figures(&config.theme.font, megahertz_text(clock_label.current))
+                            .into()
                     }
                     None => Space::new().into(),
                 })

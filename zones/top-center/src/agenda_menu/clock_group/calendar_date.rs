@@ -28,7 +28,7 @@ use sottomano_surfaces::{
     },
     indicator_group_identity::NodeName,
     localized_text::localized_time::LocalizedTimeFormat,
-    shell_theme::{menu_row_metrics::menu_metrics, themed_text::panel_text},
+    shell_theme::{menu_row_metrics::menu_metrics, themed_text::panel_figures},
 };
 use sottomano_system_readings::{
     SnapshotFetch, SnapshotSource, delivery_cadence_drivers::DeliveryCadence,
@@ -134,7 +134,7 @@ impl CalendarDate {
         config: &'node Config,
     ) -> Element<'node, CalendarDateMessage> {
         NodeValue::from(&self.date).view(config, |date| {
-            panel_text(
+            panel_figures(
                 &config.theme.font,
                 LocalizedTimeFormat::Date.format(&date.at, config.calendar.locale),
             )

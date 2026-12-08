@@ -22,7 +22,7 @@ use sottomano_surfaces::{
     },
     indicator_group_identity::NodeName,
     localized_text::localized_quantities::Quantity,
-    shell_theme::{menu_row_metrics::menu_metrics, themed_text::panel_text},
+    shell_theme::{menu_row_metrics::menu_metrics, themed_text::panel_figures},
 };
 use sottomano_system_readings::cpu_memory_compute::{
     memory_module_temperatures::{MemoryModuleTemperature, MemoryModuleTemperatures},
@@ -60,7 +60,7 @@ impl ModuleTemperature {
         NodeValue::from(&readings.module_temperatures).view(config, |temperatures| {
             match self.reading(temperatures) {
                 Some(module) => {
-                    panel_text(&config.theme.font, celsius_text(module.temperature)).into()
+                    panel_figures(&config.theme.font, celsius_text(module.temperature)).into()
                 }
                 None => Space::new().into(),
             }

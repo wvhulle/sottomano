@@ -25,7 +25,7 @@ use sottomano_surfaces::{
     },
     indicator_group_identity::NodeName,
     localized_text::localized_quantities::Quantity,
-    shell_theme::{menu_row_metrics::menu_metrics, themed_text::panel_text},
+    shell_theme::{menu_row_metrics::menu_metrics, themed_text::panel_figures},
 };
 use sottomano_system_readings::{SnapshotFetch, cpu_memory_compute::cpu_power_draw::CpuPower};
 use sottomano_toml_config::Config;
@@ -75,7 +75,7 @@ impl CpuPowerDraw {
         config: &'node Config,
     ) -> Element<'node, CpuPowerDrawMessage> {
         NodeValue::from(&self.power).view(config, |power| match package_draw(power) {
-            Some(draw) => panel_text(
+            Some(draw) => panel_figures(
                 &config.theme.font,
                 format!("{:.1}", draw.into_format_args(watt, Abbreviation)),
             )

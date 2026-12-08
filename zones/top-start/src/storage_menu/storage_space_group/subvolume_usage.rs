@@ -28,7 +28,7 @@ use sottomano_surfaces::{
     },
     indicator_group_identity::NodeName,
     localized_text::localized_quantities::Quantity,
-    shell_theme::{menu_row_metrics::menu_metrics, themed_text::panel_text},
+    shell_theme::{menu_row_metrics::menu_metrics, themed_text::panel_figures},
 };
 use sottomano_system_readings::{
     SnapshotSource,
@@ -162,7 +162,7 @@ impl SubvolumeSpace {
     ) -> Element<'node, NodeStateMessage> {
         NodeValue::from(&readings.subvolume_usage).view(config, |_usage| {
             match self.subvolume(readings) {
-                Some(subvolume) => panel_text(
+                Some(subvolume) => panel_figures(
                     &config.theme.font,
                     Quantity::size(subvolume.used).localized_text(config.calendar.locale),
                 )

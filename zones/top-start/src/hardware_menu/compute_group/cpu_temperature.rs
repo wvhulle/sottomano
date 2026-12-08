@@ -32,7 +32,7 @@ use sottomano_surfaces::{
         toast_body::definition_list,
     },
     shell_theme::{
-        menu_row_metrics::menu_metrics, status_look::StatusLook, themed_text::panel_text,
+        menu_row_metrics::menu_metrics, status_look::StatusLook, themed_text::panel_figures,
     },
 };
 use sottomano_system_readings::{
@@ -295,7 +295,7 @@ impl PanelNode for CpuTemperature {
             readings: &'node ComputeReadings,
         ) -> Element<'node, CpuTemperatureMessage> {
             NodeValue::from(&readings.cpu_temperature).view(config, |temperature| {
-                panel_text(&config.theme.font, celsius_text(temperature.hottest())).into()
+                panel_figures(&config.theme.font, celsius_text(temperature.hottest())).into()
             })
         }
 

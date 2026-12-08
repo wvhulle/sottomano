@@ -24,7 +24,7 @@ use sottomano_surfaces::{
     localized_text::{localized_quantities::Quantity, localized_time::LocalizedTimeFormat},
     shell_theme::{
         engaged_looks::status_glyph, menu_row_metrics::menu_metrics, status_look::StatusLook,
-        themed_text::panel_text,
+        themed_text::panel_figures,
     },
 };
 use sottomano_system_readings::{
@@ -115,7 +115,7 @@ impl CopilotFreeQuota {
         look: StatusLook,
     ) -> Element<'node, CopilotFreeMessage> {
         NodeValue::from(&self.free).view(config, |free| {
-            panel_text(&config.theme.font, format!("{} chats", free.chat))
+            panel_figures(&config.theme.font, format!("{} chats", free.chat))
                 .style(look.text_style())
                 .into()
         })

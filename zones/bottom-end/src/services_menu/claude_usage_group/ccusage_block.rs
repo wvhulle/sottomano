@@ -24,7 +24,7 @@ use sottomano_surfaces::{
     localized_text::{amount_text::spend_text, localized_quantities::Quantity},
     shell_theme::{
         engaged_looks::status_glyph, menu_row_metrics::menu_metrics, status_look::StatusLook,
-        themed_text::panel_text,
+        themed_text::panel_figures,
     },
 };
 use sottomano_system_readings::{
@@ -136,7 +136,7 @@ impl CcusageBlockRow {
         look: StatusLook,
     ) -> Element<'node, CcusageBlockMessage> {
         NodeValue::from(&self.block).view(config, |reading| match reading {
-            ClaudeCcusageBlock::Active(active) => panel_text(
+            ClaudeCcusageBlock::Active(active) => panel_figures(
                 &config.theme.font,
                 format!("{} block", spend_text(&active.cost)),
             )

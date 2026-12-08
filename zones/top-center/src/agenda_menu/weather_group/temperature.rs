@@ -23,7 +23,7 @@ use sottomano_surfaces::{
     },
     indicator_group_identity::NodeName,
     localized_text::{localized_quantities::Quantity, localized_time::LocalizedTimeFormat},
-    shell_theme::{menu_row_metrics::menu_metrics, themed_text::panel_text},
+    shell_theme::{menu_row_metrics::menu_metrics, themed_text::panel_figures},
 };
 use sottomano_system_readings::{
     SnapshotFetch, SnapshotSource,
@@ -144,7 +144,7 @@ impl OutsideTemperature {
         config: &'node Config,
     ) -> Element<'node, OutsideTemperatureMessage> {
         NodeValue::from(&self.temperature).view(config, |temperature| {
-            panel_text(&config.theme.font, celsius_text(temperature.temp)).into()
+            panel_figures(&config.theme.font, celsius_text(temperature.temp)).into()
         })
     }
 }

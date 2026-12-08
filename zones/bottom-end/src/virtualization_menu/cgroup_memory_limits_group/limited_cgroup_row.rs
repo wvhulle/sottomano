@@ -27,7 +27,7 @@ use sottomano_surfaces::{
         engaged_looks::{glyph_looks, status_glyph},
         menu_row_metrics::menu_metrics,
         status_look::StatusLook,
-        themed_text::panel_text,
+        themed_text::panel_figures,
     },
 };
 use sottomano_system_readings::{
@@ -151,7 +151,7 @@ impl LimitedCgroupRow {
         config: &Config,
         _place: DrawPlacement,
     ) -> Element<'node, LimitedCgroupMessage> {
-        panel_text(&config.theme.font, self.usage_text()).into()
+        panel_figures(&config.theme.font, self.usage_text()).into()
     }
 }
 

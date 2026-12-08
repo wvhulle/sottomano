@@ -26,7 +26,7 @@ use sottomano_surfaces::{
         localized_quantities::{DisplayUnit, Quantity},
         localized_time::LocalizedTimeFormat,
     },
-    shell_theme::{menu_row_metrics::menu_metrics, themed_text::panel_text},
+    shell_theme::{menu_row_metrics::menu_metrics, themed_text::panel_figures},
 };
 use sottomano_system_readings::host_machine_identity::{
     fwupd_firmware_upgrades::FirmwareReleaseDate,
@@ -202,7 +202,7 @@ impl MemorySlot {
         readings: &'node MemoryBoardReadings,
     ) -> Element<'node, NodeStateMessage> {
         NodeValue::from(&readings.hardware).view(config, |_hardware| {
-            panel_text(
+            panel_figures(
                 &config.theme.font,
                 Quantity::size(self.bank.total_size()).localized_text(config.calendar.locale),
             )

@@ -26,7 +26,7 @@ use sottomano_surfaces::{
         engaged_looks::status_glyph,
         menu_row_metrics::menu_metrics,
         status_look::{Activity, StatusLook},
-        themed_text::panel_text,
+        themed_text::panel_figures,
     },
 };
 use sottomano_system_readings::login_session_presence::{
@@ -181,7 +181,7 @@ impl PanelNode for SystemHibernateDelayRow {
             readings: &IdleReadings,
         ) -> Element<'node, NodeStateMessage> {
             let face = SystemHibernateDelayRow::shown_face(readings, config.calendar.locale);
-            panel_text(&config.theme.font, face.readout_text)
+            panel_figures(&config.theme.font, face.readout_text)
                 .style(face.status_look.text_style())
                 .into()
         }

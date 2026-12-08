@@ -24,7 +24,7 @@ use sottomano_surfaces::{
     },
     indicator_group_identity::NodeName,
     localized_text::localized_quantities::{DisplayUnit, Quantity},
-    shell_theme::{menu_row_metrics::menu_metrics, themed_text::panel_text},
+    shell_theme::{menu_row_metrics::menu_metrics, themed_text::panel_figures},
 };
 use sottomano_system_readings::ai_usage_spend::llama_server_slots::{DecodeRate, LlamaServer};
 use sottomano_toml_config::Config;
@@ -53,7 +53,7 @@ impl PanelNode for GenerationRateRow {
             server: &'node LlamaServer,
         ) -> Element<'node, NodeStateMessage> {
             match server.generation_rate {
-                DecodeRate::Measured(rate) => panel_text(
+                DecodeRate::Measured(rate) => panel_figures(
                     &config.theme.font,
                     format!("{:.0} tok/s", rate.get::<hertz>()),
                 )

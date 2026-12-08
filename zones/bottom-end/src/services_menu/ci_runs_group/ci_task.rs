@@ -33,7 +33,7 @@ use sottomano_surfaces::{
         engaged_looks::status_glyph,
         menu_row_metrics::menu_metrics,
         status_look::{Activity, StatusLook},
-        themed_text::panel_text,
+        themed_text::panel_figures,
     },
 };
 use sottomano_system_commands::{
@@ -258,7 +258,7 @@ impl PanelNode for CiTaskRow {
             clock: Clock,
             task: &CiTask,
         ) -> Element<'node, CiTaskMessage> {
-            panel_text(
+            panel_figures(
                 &config.theme.font,
                 duration_text(task_elapsed_time(task, clock), config.calendar.locale),
             )

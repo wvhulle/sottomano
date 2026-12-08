@@ -1,13 +1,16 @@
 use corredo::{
-    changing_text::{IntroEffect, PlaceholderEffect, ReplaceEffect, TextEffects},
+    changing_text::{
+        IntroEffect, PlaceholderEffect, ReplaceEffect, TextEffects, measured_label_width,
+    },
     theming::{FontFaces, TextFace},
 };
 use iced::{
+    Length,
     advanced::graphics::text::font_system,
     font::Family,
     widget::{
         Text, text,
-        text::{IntoFragment, Shaping},
+        text::{IntoFragment, Shaping, Wrapping},
     },
 };
 use sottomano_toml_config::{
@@ -42,6 +45,29 @@ pub fn panel_text<'view>(
         .size(font.text_size_px)
         .font(resolved_font_faces(font).regular)
         .shaping(Shaping::Advanced)
+}
+
+#[must_use]
+pub fn panel_figures<'view>(
+    font: &ResolvedFont,
+    label: String,
+) -> Text<'view, iced::Theme, iced::Renderer> {
+    let face = resolved_text_face(font);
+    let zeroed_figures: String = label
+        .chars()
+        .map(|character| {
+            if character.is_ascii_digit() {
+                '0'
+            } else {
+                character
+            }
+        })
+        .collect();
+    let figure_width =
+        measured_label_width(&zeroed_figures, face).max(measured_label_width(&label, face));
+    panel_text(font, label)
+        .width(Length::Fixed(figure_width))
+        .wrapping(Wrapping::None)
 }
 
 #[must_use]

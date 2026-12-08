@@ -1,6 +1,5 @@
 use std::borrow::Cow;
 
-use corredo::changing_text::{LabelShape, steady_width_text};
 use iced::{
     Alignment, Element,
     widget::{Row, row, text},
@@ -14,7 +13,7 @@ use sottomano_surfaces::{
     shell_theme::{
         engaged_looks::status_glyph,
         status_look::{Activity, StatusLook},
-        themed_text::{panel_text, resolved_font_faces},
+        themed_text::{panel_figures, resolved_font_faces},
     },
 };
 use sottomano_toml_config::{Config, severity::Severity};
@@ -211,16 +210,10 @@ pub fn label_text<'view, Message: 'view>(
     let ReadoutLabel::Labeled(label) = label else {
         return None;
     };
-    let shape = LabelShape {
-        widget_name: face.name.clone(),
-        character_count: label.chars().count(),
-    };
     Some(
-        steady_width_text(
-            shape,
-            panel_text(&config.theme.font, label.clone()).style(face.status_look.text_style()),
-        )
-        .into(),
+        panel_figures(&config.theme.font, label.clone())
+            .style(face.status_look.text_style())
+            .into(),
     )
 }
 

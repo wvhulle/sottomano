@@ -22,7 +22,7 @@ use sottomano_surfaces::{
     localized_text::localized_quantities::Quantity,
     shell_theme::{
         engaged_looks::status_glyph, menu_row_metrics::menu_metrics, status_look::StatusLook,
-        themed_text::panel_text,
+        themed_text::panel_figures,
     },
 };
 use sottomano_system_readings::login_session_presence::focus_time_ledger::{
@@ -162,7 +162,7 @@ impl PanelNode for ContextSwitches {
             readings: &SessionFocusReadings,
             clock: Clock,
         ) -> Element<'node, NodeStateMessage> {
-            panel_text(
+            panel_figures(
                 &config.theme.font,
                 format!(
                     "{}/h",

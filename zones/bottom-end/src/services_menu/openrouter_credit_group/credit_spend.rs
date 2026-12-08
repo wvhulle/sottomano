@@ -24,7 +24,7 @@ use sottomano_surfaces::{
     localized_text::{amount_text::spend_text, localized_quantities::Quantity},
     shell_theme::{
         engaged_looks::status_glyph, menu_row_metrics::menu_metrics, status_look::StatusLook,
-        themed_text::panel_text,
+        themed_text::panel_figures,
     },
 };
 use sottomano_system_readings::{
@@ -159,7 +159,7 @@ impl PanelNode for CreditSpend {
             NodeValue::from(spend).view(config, |spend| {
                 let today = spend.today.models.total();
                 if today.is_positive() {
-                    panel_text(&config.theme.font, format!("{} today", spend_text(&today)))
+                    panel_figures(&config.theme.font, format!("{} today", spend_text(&today)))
                         .style(look.text_style())
                         .into()
                 } else {

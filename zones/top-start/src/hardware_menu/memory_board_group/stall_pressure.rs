@@ -21,7 +21,7 @@ use sottomano_surfaces::{
     indicator_group_identity::NodeName,
     localized_text::localized_quantities::Quantity,
     shell_theme::{
-        menu_row_metrics::menu_metrics, status_look::StatusLook, themed_text::panel_text,
+        menu_row_metrics::menu_metrics, status_look::StatusLook, themed_text::panel_figures,
     },
 };
 use sottomano_system_readings::{
@@ -118,7 +118,7 @@ impl StallPressure {
         config: &'node Config,
     ) -> Element<'node, StallPressureMessage> {
         NodeValue::from(&self.pressure).view(config, |pressure| {
-            panel_text(
+            panel_figures(
                 &config.theme.font,
                 Quantity::share(pressure.some.last_minute).localized_text(config.calendar.locale),
             )

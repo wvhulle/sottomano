@@ -23,7 +23,7 @@ use sottomano_surfaces::{
     indicator_group_identity::NodeName,
     shell_theme::{
         engaged_looks::status_glyph, menu_row_metrics::menu_metrics, status_look::StatusLook,
-        themed_text::panel_text,
+        themed_text::panel_figures,
     },
 };
 use sottomano_system_readings::gamepad_controller_input::evdev_gamepad_devices::{
@@ -164,7 +164,7 @@ impl PanelNode for ControllerBatteryRow {
         let icon_size_px = config.theme.font.icon_size_px;
         let value = move || -> Element<'node, NodeStateMessage> {
             match label.clone() {
-                Some(label) => panel_text(&config.theme.font, label)
+                Some(label) => panel_figures(&config.theme.font, label)
                     .style(look.text_style())
                     .into(),
                 None => Space::new().into(),

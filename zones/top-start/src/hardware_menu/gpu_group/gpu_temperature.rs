@@ -25,7 +25,7 @@ use sottomano_surfaces::{
     localized_text::localized_quantities::Quantity,
     notification_toasts::ongoing_toast::SeverityToast,
     shell_theme::{
-        menu_row_metrics::menu_metrics, status_look::StatusLook, themed_text::panel_text,
+        menu_row_metrics::menu_metrics, status_look::StatusLook, themed_text::panel_figures,
     },
 };
 use sottomano_system_readings::cpu_memory_compute::{
@@ -124,7 +124,7 @@ impl PanelNode for GpuTemperature {
                 .unlisted_while_missing()
                 .view(config, |_snapshot| match device.temperature_label() {
                     Some(temperature_label) => {
-                        panel_text(&config.theme.font, celsius_text(temperature_label.current))
+                        panel_figures(&config.theme.font, celsius_text(temperature_label.current))
                             .into()
                     }
                     None => Space::new().into(),

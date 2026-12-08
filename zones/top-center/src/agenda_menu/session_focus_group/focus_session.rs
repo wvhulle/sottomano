@@ -27,7 +27,7 @@ use sottomano_surfaces::{
     },
     shell_theme::{
         engaged_looks::status_glyph, menu_row_metrics::menu_metrics, status_look::StatusLook,
-        themed_text::panel_text,
+        themed_text::panel_figures,
     },
 };
 use sottomano_system_readings::login_session_presence::focus_time_ledger::{
@@ -273,7 +273,7 @@ impl FocusSessionRun {
             .run_length(clock.utc())
             .map(|run_length| TimeDelta::minutes(run_length.num_minutes()));
         match whole_minutes {
-            Some(whole_minutes) if !whole_minutes.is_zero() => panel_text(
+            Some(whole_minutes) if !whole_minutes.is_zero() => panel_figures(
                 &config.theme.font,
                 duration_text(whole_minutes, config.calendar.locale),
             )

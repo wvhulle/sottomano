@@ -29,7 +29,7 @@ use sottomano_surfaces::{
     indicator_group_identity::NodeName,
     localized_text::{localized_durations::duration_text, localized_quantities::Quantity},
     shell_theme::{
-        menu_row_metrics::menu_metrics, status_look::StatusLook, themed_text::panel_text,
+        menu_row_metrics::menu_metrics, status_look::StatusLook, themed_text::panel_figures,
     },
 };
 use sottomano_system_readings::steam_client_files::{
@@ -142,7 +142,7 @@ impl PanelNode for DownloadEntryRow {
                     .into()
                 }
                 waiting_entry @ (SteamContentEntry::Queued { .. }
-                | SteamContentEntry::Delayed { .. }) => panel_text(
+                | SteamContentEntry::Delayed { .. }) => panel_figures(
                     &config.theme.font,
                     waiting_label(waiting_entry, clock, config.calendar.locale),
                 )

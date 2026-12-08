@@ -23,7 +23,7 @@ use sottomano_surfaces::{
         engaged_looks::status_glyph,
         menu_row_metrics::menu_metrics,
         status_look::{Activity, StatusLook},
-        themed_text::panel_text,
+        themed_text::panel_figures,
     },
 };
 use sottomano_toml_config::Config;
@@ -71,7 +71,7 @@ impl PendingNotifications {
     ) -> Element<'node, Message> {
         match status.live + status.held {
             0 => Space::new().into(),
-            count => panel_text(&config.theme.font, count.to_string()).into(),
+            count => panel_figures(&config.theme.font, count.to_string()).into(),
         }
     }
 }

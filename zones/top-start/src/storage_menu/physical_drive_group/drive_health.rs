@@ -27,7 +27,7 @@ use sottomano_surfaces::{
     localized_text::localized_quantities::Quantity,
     notification_toasts::ongoing_toast::{SeverityToast, ToastBody},
     shell_theme::{
-        menu_row_metrics::menu_metrics, status_look::StatusLook, themed_text::panel_text,
+        menu_row_metrics::menu_metrics, status_look::StatusLook, themed_text::panel_figures,
     },
 };
 use sottomano_system_readings::{
@@ -160,7 +160,9 @@ impl DriveHealthState {
 
     fn value_view<'node>(&'node self, config: &'node Config) -> Element<'node, DriveHealthMessage> {
         NodeValue::from(&self.health).view(config, |health| match health.temperature.current() {
-            Some(temperature) => panel_text(&config.theme.font, celsius_text(temperature)).into(),
+            Some(temperature) => {
+                panel_figures(&config.theme.font, celsius_text(temperature)).into()
+            }
             None => Space::new().into(),
         })
     }

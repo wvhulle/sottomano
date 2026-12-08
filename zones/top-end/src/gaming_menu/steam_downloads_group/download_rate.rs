@@ -20,7 +20,7 @@ use sottomano_surfaces::{
         engaged_looks::status_glyph,
         menu_row_metrics::menu_metrics,
         status_look::{Activity, StatusLook},
-        themed_text::panel_text,
+        themed_text::panel_figures,
     },
 };
 use sottomano_system_readings::steam_client_files::steam_content_activity::SteamContentActivity;
@@ -45,7 +45,7 @@ impl DownloadRateRow {
         config: &Config,
         activity: &SteamContentActivity,
     ) -> Element<'node, DownloadRowMessage> {
-        panel_text(
+        panel_figures(
             &config.theme.font,
             Quantity::transfer_rate(activity.download_rate).localized_text(config.calendar.locale),
         )

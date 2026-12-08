@@ -25,7 +25,7 @@ use sottomano_surfaces::{
     indicator_group_identity::NodeName,
     localized_text::localized_quantities::Quantity,
     shell_theme::{
-        menu_row_metrics::menu_metrics, status_look::StatusLook, themed_text::panel_text,
+        menu_row_metrics::menu_metrics, status_look::StatusLook, themed_text::panel_figures,
     },
 };
 use sottomano_system_readings::{
@@ -209,10 +209,11 @@ impl PanelNode for PowerFlow {
                 .unlisted_while_missing()
                 .view(config, move |_battery| {
                     match power_draw(from_parent.readings, from_parent.profile) {
-                        Some(draw) => {
-                            panel_text(&config.theme.font, draw.flow_label(config.calendar.locale))
-                                .into()
-                        }
+                        Some(draw) => panel_figures(
+                            &config.theme.font,
+                            draw.flow_label(config.calendar.locale),
+                        )
+                        .into(),
                         None => Space::new().into(),
                     }
                 })

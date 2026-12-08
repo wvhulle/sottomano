@@ -31,7 +31,7 @@ use sottomano_surfaces::{
     shell_theme::{
         menu_row_metrics::menu_metrics,
         status_look::{Activity, StatusLook},
-        themed_text::{panel_text, resolved_text_face},
+        themed_text::{panel_figures, resolved_text_face},
     },
 };
 use sottomano_system_readings::login_session_presence::idle_session_actions::IdleAction;
@@ -177,7 +177,7 @@ impl PanelNode for IdleTimelineRow {
             config: &Config,
             readings: &IdleReadings,
         ) -> Element<'node, NodeStateMessage> {
-            panel_text(
+            panel_figures(
                 &config.theme.font,
                 first_stage_text(
                     &readings.resolved_chain_with(IdleTimer::shown_setting),

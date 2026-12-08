@@ -19,7 +19,7 @@ use sottomano_surfaces::{
     indicator_group_identity::NodeName,
     notification_toasts::ongoing_toast::OngoingToastActionButton,
     shell_theme::{
-        menu_row_metrics::menu_metrics, status_look::StatusLook, themed_text::panel_text,
+        menu_row_metrics::menu_metrics, status_look::StatusLook, themed_text::panel_figures,
     },
 };
 use sottomano_system_readings::battery_power_profiles::power_profiles_daemon::Profile;
@@ -106,10 +106,11 @@ impl PanelNode for BatteryTimeLeft {
                 .unlisted_while_missing()
                 .view(config, move |_battery| {
                     match battery_time(from_parent.readings, from_parent.profile) {
-                        Some(time) => {
-                            panel_text(&config.theme.font, time.label_text(config.calendar.locale))
-                                .into()
-                        }
+                        Some(time) => panel_figures(
+                            &config.theme.font,
+                            time.label_text(config.calendar.locale),
+                        )
+                        .into(),
                         None => Space::new().into(),
                     }
                 })

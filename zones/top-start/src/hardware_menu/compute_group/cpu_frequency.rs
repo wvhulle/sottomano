@@ -22,7 +22,7 @@ use sottomano_surfaces::{
     },
     indicator_group_identity::NodeName,
     localized_text::localized_quantities::Quantity,
-    shell_theme::{menu_row_metrics::menu_metrics, themed_text::panel_text},
+    shell_theme::{menu_row_metrics::menu_metrics, themed_text::panel_figures},
 };
 use sottomano_system_readings::{
     DerivedSource, SnapshotSource, cpu_memory_compute::cpu_clock_frequency::CpuClock,
@@ -78,7 +78,7 @@ impl PanelNode for CpuFrequency {
         ) -> Element<'node, NodeStateMessage> {
             NodeValue::from(&readings.cpu_clock).view(config, |cpu_clock| {
                 match cpu_clock.average() {
-                    Some(average) => panel_text(
+                    Some(average) => panel_figures(
                         &config.theme.font,
                         format!("{:.2}", average.into_format_args(gigahertz, Abbreviation)),
                     )

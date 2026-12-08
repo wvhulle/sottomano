@@ -22,7 +22,7 @@ use sottomano_surfaces::{
     },
     indicator_group_identity::NodeName,
     localized_text::localized_quantities::Quantity,
-    shell_theme::{menu_row_metrics::menu_metrics, themed_text::panel_text},
+    shell_theme::{menu_row_metrics::menu_metrics, themed_text::panel_figures},
 };
 use sottomano_system_readings::cpu_memory_compute::pci_gpu_samples::{
     GpuPowerDraw, GpuPowerLimit, GpuPowerReading,
@@ -85,7 +85,7 @@ impl PanelNode for GpuPower {
                 .unlisted_while_missing()
                 .view(config, |_snapshot| match device.power_label() {
                     Some(power_label) => {
-                        panel_text(&config.theme.font, watt_text(power_label.draw)).into()
+                        panel_figures(&config.theme.font, watt_text(power_label.draw)).into()
                     }
                     None => Space::new().into(),
                 })

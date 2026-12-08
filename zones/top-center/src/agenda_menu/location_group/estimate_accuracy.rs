@@ -30,7 +30,7 @@ use sottomano_surfaces::{
     },
     indicator_group_identity::NodeName,
     localized_text::localized_quantities::Quantity,
-    shell_theme::{menu_row_metrics::menu_metrics, themed_text::panel_text},
+    shell_theme::{menu_row_metrics::menu_metrics, themed_text::panel_figures},
 };
 use sottomano_system_readings::DerivedSource;
 use sottomano_toml_config::Config;
@@ -188,7 +188,7 @@ impl PanelNode for EstimateAccuracy {
             NodeValue::from(location)
                 .unlisted_while_missing()
                 .view(config, |fix| match &fix.fix.origin {
-                    FixOrigin::Estimated(estimate) => panel_text(
+                    FixOrigin::Estimated(estimate) => panel_figures(
                         &config.theme.font,
                         format!(
                             "{:.0}",
