@@ -30,6 +30,7 @@ hyper-tls = "0.6.0"
 hyper-util = { version = "0.1.20", features = ["client-legacy", "http1", "tokio"] }
 jiff.workspace = true
 libdav = "0.11.2"
+libsqlite3-sys = { version = "0.40.0", features = ["bundled"] }
 icu_locale_core.workspace = true
 image.workspace = true
 inotify = "0.11.5"
@@ -90,4 +91,4 @@ test-support = ["sottomano-compositor-model/test-support"]
 tokio = { workspace = true, features = ["test-util"] }
 
 [package.metadata.cargo-machete]
-ignored = ["perf-event2"]
+ignored = ["perf-event2", "libsqlite3-sys"]

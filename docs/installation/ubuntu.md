@@ -15,7 +15,7 @@ against:
 sudo apt install build-essential pkg-config clang libclang-dev \
   libwayland-dev libxkbcommon-dev libgl-dev libvulkan-dev \
   libudev-dev libsystemd-dev libpipewire-0.3-dev \
-  libssl-dev libsqlite3-dev libvirt-dev
+  libssl-dev libvirt-dev
 ```
 
 ## System setup
