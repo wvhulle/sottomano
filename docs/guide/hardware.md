@@ -56,17 +56,6 @@ The same group pinned on the panel, then expanded.
 | Memory bank | | board, modules and slots |
 | Module | | |
 
-<div class="beside">
-<div class="beside-text">
-
-When RAM growth turns critical it appears next to the Hardware icon; its popup dismisses it until it alerts again.
-
-</div>
-
-<img src="https://sottomano.work/recordings/memory_growth_alert.webp" srcset="https://sottomano.work/recordings/memory_growth_alert.webp 2x" alt="RAM growth turning critical, appearing on the panel and being dismissed from its popup">
-
-</div>
-
 ## GPU
 
 One group per GPU.
