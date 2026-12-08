@@ -34,16 +34,7 @@ use sottomano_surfaces::{
 };
 use sottomano_system_readings::DerivedSource;
 use sottomano_toml_config::Config;
-use uom::{
-    fmt::DisplayStyle::Abbreviation,
-    si::{
-        angle::radian,
-        f64::Length,
-        length::{kilometer, meter},
-    },
-};
-
-const MEAN_EARTH_RADIUS_KILOMETRES: f64 = 6371.0;
+use uom::{fmt::DisplayStyle::Abbreviation, si::length::meter};
 
 pub struct SourceLookups {
     pub origin: FixOrigin,
@@ -93,17 +84,6 @@ const fn radio_source_label(radio_source: RadioSource) -> &'static str {
     }
 }
 
-fn great_circle_distance(from: GeoCoordinates, to: GeoCoordinates) -> Length {
-    let from_latitude = from.latitude.get::<radian>();
-    let to_latitude = to.latitude.get::<radian>();
-    let half_latitude_change = (to_latitude - from_latitude) / 2.0;
-    let half_longitude_change = (to.longitude - from.longitude).get::<radian>() / 2.0;
-    let haversine = half_latitude_change.sin().powi(2)
-        + from_latitude.cos() * to_latitude.cos() * half_longitude_change.sin().powi(2);
-    let central_angle_radians = 2.0 * haversine.sqrt().min(1.0).asin();
-    Length::new::<kilometer>(MEAN_EARTH_RADIUS_KILOMETRES * central_angle_radians)
-}
-
 fn source_lookup_record(source_lookup: &SourceLookup, published: GeoCoordinates) -> TableRecord<3> {
     let source = radio_source_label(source_lookup.source);
     match source_lookup.outcome {
@@ -112,7 +92,7 @@ fn source_lookup_record(source_lookup: &SourceLookup, published: GeoCoordinates)
             [
                 "located".into(),
                 Quantity::distance(position_estimate.accuracy).into(),
-                Quantity::distance(great_circle_distance(published, position_estimate.position))
+                Quantity::distance(published.geodesic_distance(position_estimate.position))
                     .into(),
             ],
         ),
@@ -121,7 +101,7 @@ fn source_lookup_record(source_lookup: &SourceLookup, published: GeoCoordinates)
             [
                 "cell area".into(),
                 Quantity::distance(position_estimate.accuracy).into(),
-                Quantity::distance(great_circle_distance(published, position_estimate.position))
+                Quantity::distance(published.geodesic_distance(position_estimate.position))
                     .into(),
             ],
         ),
@@ -189,8 +169,6 @@ fn beacondb_answer_section(location: &LocationUpdate) -> SectionBody {
 pub struct EstimateAccuracy {
     pub state: IndicatorState,
 }
-
-impl EstimateAccuracy {}
 
 impl PanelNode for EstimateAccuracy {
     type Message = NodeStateMessage;
