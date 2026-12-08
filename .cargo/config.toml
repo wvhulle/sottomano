@@ -9,3 +9,6 @@ feature-unification = "workspace"
 
 [env]
 ICED_TEST_BACKEND = "tiny-skia"
+
+[target.'cfg(target_os = "linux")']
+rustflags = ["-C", "link-arg=-fuse-ld=wild"]

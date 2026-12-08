@@ -90,6 +90,7 @@
           pkgs.pkg-config
           pkgs.autoAddDriverRunpath
           pkgs.rustPlatform.bindgenHook
+          pkgs.wild
         ];
         buildInputs = runtimeDlopenLibraries ++ [
           pkgs.systemd
