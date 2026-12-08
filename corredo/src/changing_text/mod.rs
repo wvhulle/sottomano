@@ -4,8 +4,8 @@ pub use animated_text::{
 };
 mod steady_width_text;
 pub use steady_width_text::{
-    ContentGrowth, LabelShape, MeasuredReadout, ReadoutLabels, SteadyWidthText, WidthSource,
-    steady_width_text,
+    ContentGrowth, LabelShape, MeasuredReadout, ReadoutLabels, SteadyWidthText, WidestSeenWidth,
+    WidthSource, steady_width_text,
 };
 #[cfg(feature = "karaoke")]
 mod karaoke_line;

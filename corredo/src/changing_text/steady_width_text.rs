@@ -46,6 +46,19 @@ impl WidthSource for LabelShape {
     }
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct WidestSeenWidth;
+
+impl WidthSource for WidestSeenWidth {
+    fn first_width(&self) -> f32 {
+        0.0
+    }
+
+    fn content_growth(&self) -> ContentGrowth {
+        ContentGrowth::WidestSeen
+    }
+}
+
 pub struct ReadoutLabels<ReadoutOwner, FormatContext> {
     pub owner: ReadoutOwner,
     pub range: RangeInclusive<f32>,
