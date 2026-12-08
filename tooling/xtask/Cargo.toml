@@ -11,3 +11,9 @@ workspace = true
 [dependencies]
 sottomano-toml-config = { path = "../../toml-config" }
 clap.workspace = true
+flate2 = "1.1.10"
+reqwest = { workspace = true, features = ["blocking"] }
+serde.workspace = true
+sha2 = "0.10.9"
+tar = "0.4.45"
+toml.workspace = true

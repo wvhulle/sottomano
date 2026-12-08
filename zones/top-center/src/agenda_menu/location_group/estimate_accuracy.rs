@@ -92,8 +92,7 @@ fn source_lookup_record(source_lookup: &SourceLookup, published: GeoCoordinates)
             [
                 "located".into(),
                 Quantity::distance(position_estimate.accuracy).into(),
-                Quantity::distance(published.geodesic_distance(position_estimate.position))
-                    .into(),
+                Quantity::distance(published.geodesic_distance(position_estimate.position)).into(),
             ],
         ),
         SourceLookupOutcome::LocatedByCellArea(position_estimate) => TableRecord::with_cells(
@@ -101,8 +100,7 @@ fn source_lookup_record(source_lookup: &SourceLookup, published: GeoCoordinates)
             [
                 "cell area".into(),
                 Quantity::distance(position_estimate.accuracy).into(),
-                Quantity::distance(published.geodesic_distance(position_estimate.position))
-                    .into(),
+                Quantity::distance(published.geodesic_distance(position_estimate.position)).into(),
             ],
         ),
         SourceLookupOutcome::NotInDatabase => TableRecord::with_cells(

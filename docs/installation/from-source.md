@@ -8,16 +8,19 @@ manager: [Ubuntu](ubuntu.md#build-headers) or
 
 ```bash
 git clone https://codeberg.org/wvhulle/sottomano && cd sottomano
-eval "$(nix run .#icon-svg-exports)"
+cargo xtask fetch-icon-sets
 cargo install --locked --path sottomano
 ```
 
-The icon crates embed SVGs from three icon sets — phosphor, simple-icons and
-weather-icons — and read their directories from `PHOSPHOR_SVG`,
-`SIMPLE_ICONS_SVG` and `WEATHER_ICONS_SVG`. `nix run .#icon-svg-exports`
-fetches the sets at the revisions the flake pins and prints those exports, so
-this step needs [Nix](nix.md#on-other-distributions) with flakes enabled; a Nix build
-and `nix develop` set the variables themselves.
+The icon crates embed SVGs from three icon sets: phosphor, simple-icons and
+weather-icons. `cargo xtask fetch-icon-sets` downloads them, at the versions and
+hashes pinned in `icon-sets.toml`, into `target/icon-sets/`, where
+`.cargo/config.toml` points `PHOSPHOR_SVG`, `SIMPLE_ICONS_SVG` and
+`WEATHER_ICONS_SVG`. A Nix build and `nix develop` set the variables to the
+same pinned sets themselves.
+
+The linker is [wild](https://github.com/davidlattimore/wild), set in
+`.cargo/config.toml`; install it with `cargo install --locked wild-linker`.
 
 To compile in only your compositor, add
 `--no-default-features --features niri,libvirt-domains` (or `sway`, `hyprland`)

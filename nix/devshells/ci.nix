@@ -10,7 +10,7 @@
             "--add-flags"
             "export-built-paths-hook"
           ];
-        } (builtins.readFile ../ci/nix-built-paths.nu)
+        } (builtins.readFile ../../ci/nix-built-paths.nu)
       );
 
       ciScriptShell = pkgs.mkShellNoCC {

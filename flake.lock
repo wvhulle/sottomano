@@ -355,23 +355,6 @@
         "type": "github"
       }
     },
-    "phosphor-core": {
-      "flake": false,
-      "locked": {
-        "lastModified": 1767734928,
-        "narHash": "sha256-aasAz4rTllySAxSvYORu+jIKqbqPIFCDM6s8pkNiW2o=",
-        "owner": "phosphor-icons",
-        "repo": "core",
-        "rev": "2b75f3ad12b420c9504ef05df8d2564a28f8500e",
-        "type": "github"
-      },
-      "original": {
-        "owner": "phosphor-icons",
-        "repo": "core",
-        "rev": "2b75f3ad12b420c9504ef05df8d2564a28f8500e",
-        "type": "github"
-      }
-    },
     "root": {
       "inputs": {
         "crane": "crane",
@@ -380,9 +363,7 @@
         "import-tree": "import-tree",
         "niri-hm": "niri-hm",
         "nixpkgs": "nixpkgs",
-        "phosphor-core": "phosphor-core",
         "rust-overlay": "rust-overlay",
-        "simple-icons": "simple-icons",
         "treefmt-nix": "treefmt-nix",
         "umbra": "umbra"
       }
@@ -426,23 +407,6 @@
       "original": {
         "owner": "oxalica",
         "repo": "rust-overlay",
-        "type": "github"
-      }
-    },
-    "simple-icons": {
-      "flake": false,
-      "locked": {
-        "lastModified": 1791714087,
-        "narHash": "sha256-RTQ3d3deMJQ8ToZVtoIT9jG47S32yp2ZDu/8BjMN5dg=",
-        "owner": "simple-icons",
-        "repo": "simple-icons",
-        "rev": "ed9a5192b24ad2f169bf1009931da0df27d5a49a",
-        "type": "github"
-      },
-      "original": {
-        "owner": "simple-icons",
-        "ref": "16.35.0",
-        "repo": "simple-icons",
         "type": "github"
       }
     },

@@ -7,14 +7,6 @@
       inherit (desktopRuntime) gsettingsRuntime soundThemeShare;
     in
     {
-      apps.icon-svg-exports.program = pkgs.writeShellScriptBin "icon-svg-exports" ''
-        cat <<'EXPORTS'
-        ${lib.concatMapAttrsStringSep "\n" (
-          name: value: "export ${name}=${lib.escapeShellArg value}"
-        ) desktopRuntime.iconAssetEnv}
-        EXPORTS
-      '';
-
       devShells.default = cargoBuild.craneLib.devShell {
         inputsFrom = [ cargoBuild.workspaceArtifacts ];
         packages = [
@@ -23,16 +15,16 @@
           pkgs.glib.bin
           pkgs.mdbook
           pkgs.mdbook-mermaid
+          pkgs.static-web-server
           config.treefmt.build.wrapper
         ]
         ++ config.pre-commit.settings.enabledPackages
         ++ desktopRuntime.runtimeDeps;
         env =
           desktopRuntime.allocatorEnv
-          // desktopRuntime.iconAssetEnv
+          // config.sottomano.iconSets
           // {
             LD_LIBRARY_PATH = "${lib.makeLibraryPath desktopRuntime.runtimeDlopenLibraries}:${pkgs.addDriverRunpath.driverLink}/lib";
-            SHOWCASE_APP_ICONS = desktopRuntime.showcaseAppIcons;
           };
         shellHook = ''
           export XDG_DATA_DIRS="${gsettingsRuntime.schemaDir}:${soundThemeShare}''${XDG_DATA_DIRS:+:$XDG_DATA_DIRS}"

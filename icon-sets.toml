@@ -1,0 +1,23 @@
+[phosphor]
+url = "https://github.com/phosphor-icons/core/archive/2b75f3ad12b420c9504ef05df8d2564a28f8500e.tar.gz"
+sha256 = "0af5d95aa1a57d8f47ef4dbe93623bf18743e233a5fe428519fc0ab3d097696b"
+svg_directory = "assets"
+variable = "PHOSPHOR_SVG"
+
+[simple-icons]
+url = "https://github.com/simple-icons/simple-icons/archive/refs/tags/16.35.0.tar.gz"
+sha256 = "e9891585ab70f2f482bfa12f29a62db874899a2b74640227aee7921e4bee2ad0"
+svg_directory = "icons"
+variable = "SIMPLE_ICONS_SVG"
+
+[weather-icons]
+url = "https://github.com/erikflowers/weather-icons/archive/refs/tags/2.0.12.tar.gz"
+sha256 = "e6a0693ec10ba423f26b7e6abcbf67ea7bec69fc0afaabb0ddd62799cdc91223"
+svg_directory = "svg"
+variable = "WEATHER_ICONS_SVG"
+
+[papirus]
+url = "https://github.com/PapirusDevelopmentTeam/papirus-icon-theme/archive/refs/tags/20260801.tar.gz"
+sha256 = "646f622e9e7e9e65eef9d0ab58999d4920ddb33d98e6a75232627cfe3bd508f9"
+svg_directory = "Papirus/64x64/apps"
+variable = "SHOWCASE_APP_ICONS"

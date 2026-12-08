@@ -1,0 +1,11 @@
+polkit.addRule(function (action, subject) {
+  var managedUnit = action.lookup("unit");
+  var requestedVerb = action.lookup("verb");
+  if (action.id == "org.freedesktop.systemd1.manage-units"
+      && managedUnit
+      && /^((container|systemd-nspawn|microvm)@[^/]+|waydroid-container)\.service$/.test(managedUnit)
+      && ["start", "stop", "restart"].indexOf(requestedVerb) >= 0
+      && subject.isInGroup("@containerControlGroup@")) {
+    return polkit.Result.YES;
+  }
+});

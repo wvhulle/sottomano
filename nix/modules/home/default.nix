@@ -235,14 +235,14 @@ in
                 hyprlandConfig = config.wayland.windowManager.hyprland;
               in
               lib.mkIf (hyprlandConfig.enable && hyprlandConfig.configType == "lua") (
-                lib.mkAfter ''
-                  local sottomano_rules_path = ${builtins.toJSON "${config.xdg.configHome}/sottomano/hyprland.lua"}
-                  local sottomano_rules_file = io.open(sottomano_rules_path)
-                  if sottomano_rules_file then
-                    sottomano_rules_file:close()
-                    dofile(sottomano_rules_path)
-                  end
-                ''
+                lib.mkAfter (
+                  builtins.replaceStrings
+                    [ "@hyprlandRulesPath@" ]
+                    [
+                      "${config.xdg.configHome}/sottomano/hyprland.lua"
+                    ]
+                    (builtins.readFile ./hyprland-include.lua)
+                )
               );
 
             systemd.user.services.sottomano = lib.mkIf cfg.systemdUnit {

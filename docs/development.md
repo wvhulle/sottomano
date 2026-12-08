@@ -5,7 +5,9 @@ debugging, measuring its load, CI, the VM tests and the tour recordings. How the
 together is in [Architecture](architecture.md); the rules the code follows are
 in [Style](style.md).
 
-Work inside the Nix devshell (`nix develop`).
+Work inside the Nix devshell (`nix develop`), or without Nix after the
+[from-source](installation/from-source.md) setup: the build headers, wild and
+`cargo xtask fetch-icon-sets`.
 
 ## Building and checking
 
@@ -14,9 +16,9 @@ Work inside the Nix devshell (`nix develop`).
   warns on clippy pedantic plus `absolute_paths`.
 - `nix fmt` (or `treefmt` in the devshell) formats Rust (rustfmt, nightly for
   the options in `.rustfmt.toml`) and Nix (nixfmt), as configured in
-  `flake-modules/formatting.nix`.
+  `nix/formatter.nix`.
 - Entering the devshell installs the git pre-commit hook defined in
-  `flake-modules/git-hooks.nix`: treefmt and the ast-grep rules. CI runs the
+  `nix/devshells/pre-commit-hooks.nix`: treefmt and the ast-grep rules. CI runs the
   same hooks as `nix build .#checks.x86_64-linux.pre-commit`.
 - `cargo xtask update-config-docs` regenerates the full default config in
   `docs/configuration.md`; with `--check` it only reports whether it is stale.
@@ -356,13 +358,14 @@ the `mdbook-mermaid` preprocessor, whose `install` subcommand adds the bundled
 `[preprocessor.mermaid]` entry to `book.toml` (the nix build runs it on a copy;
 run it once yourself at the repo root before `mdbook serve`, which serves the
 book from there too). `mdbook serve` previews it locally, and `nix build .#documentation-site` builds what the server hosts.
-`nix run .#documentation-preview` builds that site and serves it on
-`http://localhost:8000` (a port can be passed as the first argument), so pages
-and recordings can be checked before deploying. The
+To check pages and recordings before deploying, serve that build with
+`static-web-server --root result --port 8000 --index-files index.html` from the
+devshell. The
 site updates when the nuremberg host in nixos-config is rebuilt with a newer
 sottomano input.
 
-The build rewrites the Codeberg logo URL and the absolute
+The build is `cargo xtask documentation-site`, which also runs without Nix when
+mdbook, mdbook-mermaid, pyftsubset and lychee are installed. It rewrites the Codeberg logo URL and the absolute
 `https://sottomano.work/` links (the recordings among them) to site paths, appends
 `?v=` and the start of each recording's sha256 to its links, so a changed recording
 is never served from a cache, and copies `recordings/` from the

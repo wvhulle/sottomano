@@ -144,9 +144,15 @@ fn icons(regular_dir: &Path) -> Vec<Icon> {
 
 fn assets_dir(variable: &str) -> PathBuf {
     println!("cargo:rerun-if-env-changed={variable}");
-    env::var_os(variable)
-        .unwrap_or_else(|| panic!("{variable} is set by the flake dev shell"))
-        .into()
+    let assets_directory: PathBuf = env::var_os(variable)
+        .unwrap_or_else(|| panic!("{variable} is unset; run `cargo xtask fetch-icon-sets`"))
+        .into();
+    assert!(
+        assets_directory.is_dir(),
+        "{variable} points at {}, which is missing; run `cargo xtask fetch-icon-sets`",
+        assets_directory.display()
+    );
+    assets_directory
 }
 
 fn svg_slugs(directory: &Path) -> Vec<String> {

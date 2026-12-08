@@ -236,19 +236,9 @@
 
             security.polkit = {
               enable = true;
-              extraConfig = ''
-                polkit.addRule(function (action, subject) {
-                  var managedUnit = action.lookup("unit");
-                  var requestedVerb = action.lookup("verb");
-                  if (action.id == "org.freedesktop.systemd1.manage-units"
-                      && managedUnit
-                      && /^((container|systemd-nspawn|microvm)@[^/]+|waydroid-container)\.service$/.test(managedUnit)
-                      && ["start", "stop", "restart"].indexOf(requestedVerb) >= 0
-                      && subject.isInGroup("${controlGroupNames.containerControl}")) {
-                    return polkit.Result.YES;
-                  }
-                });
-              '';
+              extraConfig =
+                builtins.replaceStrings [ "@containerControlGroup@" ] [ controlGroupNames.containerControl ]
+                  (builtins.readFile ./container-control.rules);
             };
           })
 
@@ -281,18 +271,9 @@
 
             security.polkit = {
               enable = true;
-              extraConfig = ''
-                polkit.addRule(function (action, subject) {
-                  var managedUnit = action.lookup("unit");
-                  if (action.id == "org.freedesktop.systemd1.manage-units"
-                      && managedUnit
-                      && /^sottomano-hibernate-delay@[1-9][0-9]{0,5}\.service$/.test(managedUnit)
-                      && action.lookup("verb") == "start"
-                      && subject.isInGroup("${controlGroupNames.hibernateDelayControl}")) {
-                    return polkit.Result.YES;
-                  }
-                });
-              '';
+              extraConfig =
+                builtins.replaceStrings [ "@hibernateDelayGroup@" ] [ controlGroupNames.hibernateDelayControl ]
+                  (builtins.readFile ./hibernate-delay.rules);
             };
           })
 
@@ -371,9 +352,13 @@
           })
 
           (lib.mkIf cfg.cpuPowerReading.enable {
-            services.udev.extraRules = ''
-              ACTION=="add", SUBSYSTEM=="powercap", KERNEL=="intel-rapl:*", RUN+="${pkgs.coreutils}/bin/chmod 0444 /sys%p/energy_uj"
-            '';
+            services.udev.extraRules =
+              builtins.replaceStrings
+                [ "@chmod@" ]
+                [
+                  (lib.getExe' pkgs.coreutils "chmod")
+                ]
+                (builtins.readFile ./rapl-energy-readable.rules);
           })
 
           (lib.mkIf cfg.cacheCounters.enable {
@@ -382,9 +367,11 @@
           })
 
           (lib.mkIf cfg.x3dPreferenceSwitching.enable {
-            services.udev.extraRules = ''
-              ACTION=="add|bind", SUBSYSTEM=="platform", DRIVER=="amd_x3d_vcache", RUN+="${pkgs.coreutils}/bin/chgrp wheel /sys%p/amd_x3d_mode", RUN+="${pkgs.coreutils}/bin/chmod 0664 /sys%p/amd_x3d_mode"
-            '';
+            services.udev.extraRules =
+              builtins.replaceStrings
+                [ "@chgrp@" "@chmod@" ]
+                [ (lib.getExe' pkgs.coreutils "chgrp") (lib.getExe' pkgs.coreutils "chmod") ]
+                (builtins.readFile ./x3d-mode-writable.rules);
             systemd.tmpfiles.rules = [
               "z /sys/bus/platform/drivers/amd_x3d_vcache/*/amd_x3d_mode 0664 root wheel - -"
             ];

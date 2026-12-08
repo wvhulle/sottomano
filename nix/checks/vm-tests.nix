@@ -11,15 +11,15 @@ in
       scenarioNames = lib.attrNames (
         lib.filterAttrs (
           entryName: entryKind:
-          entryKind == "directory" && builtins.pathExists (../vm-tests + "/${entryName}/check.py")
-        ) (builtins.readDir ../vm-tests)
+          entryKind == "directory" && builtins.pathExists (../../vm-tests + "/${entryName}/check.py")
+        ) (builtins.readDir ../../vm-tests)
       );
 
       machineForCompositor = compositorName: {
         imports = [
           self.nixosModules.default
-          ../vm-tests/shared/common.nix
-          ../vm-tests/shared/${compositorName}-session.nix
+          ../../vm-tests/shared/common.nix
+          ../../vm-tests/shared/${compositorName}-session.nix
         ];
         networking.hostName = "sottomano-${compositorName}";
       };
@@ -34,8 +34,8 @@ in
           testScript = ''
             COMPOSITOR = "${compositor}"
           ''
-          + builtins.readFile ../vm-tests/shared/compositor_session.py
-          + builtins.readFile ../vm-tests/${scenario}/check.py;
+          + builtins.readFile ../../vm-tests/shared/compositor_session.py
+          + builtins.readFile ../../vm-tests/${scenario}/check.py;
         };
 
       hibernateDelayUnitTest = pkgs.testers.runNixOSTest {
@@ -54,7 +54,7 @@ in
             bob.isNormalUser = true;
           };
         };
-        testScript = builtins.readFile ../vm-tests/hibernate-delay-unit/test_script.py;
+        testScript = builtins.readFile ../../vm-tests/hibernate-delay-unit/test_script.py;
       };
 
       scenarioTestsByCompositor = lib.genAttrs supportedCompositors (

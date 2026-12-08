@@ -28,14 +28,6 @@
       url = "github:oxalica/rust-overlay";
       inputs.nixpkgs.follows = "nixpkgs";
     };
-    phosphor-core = {
-      url = "github:phosphor-icons/core/2b75f3ad12b420c9504ef05df8d2564a28f8500e";
-      flake = false;
-    };
-    simple-icons = {
-      url = "github:simple-icons/simple-icons/16.35.0";
-      flake = false;
-    };
     niri-hm = {
       url = "git+https://codeberg.org/wvhulle/niri-hm?ref=main";
       inputs.nixpkgs.follows = "nixpkgs";
@@ -50,6 +42,6 @@
     inputs:
     inputs.flake-parts.lib.mkFlake { inherit inputs; } {
       systems = [ "x86_64-linux" ];
-      imports = [ (inputs.import-tree ./flake-modules) ];
+      imports = [ (inputs.import-tree ./nix) ];
     };
 }

@@ -11,6 +11,12 @@ in
       inherit (cargoBuild) craneLib shellArgs;
       inherit (desktopRuntime) gsettingsRuntime;
 
+      allocatorWrapperFlags = lib.concatStringsSep " " (
+        lib.mapAttrsToList (
+          variableName: variableValue: "--set-default ${variableName} ${lib.escapeShellArg variableValue}"
+        ) desktopRuntime.allocatorEnv
+      );
+
       compositorCargoArgs =
         compositors:
         if lib.naturalSort compositors == lib.naturalSort supportedCompositors then
@@ -35,7 +41,7 @@ in
               mkdir -p $out/libexec
               mv $out/bin/sottomano $out/libexec/sottomano
               makeWrapper $out/libexec/sottomano $out/bin/sottomano \
-                ${desktopRuntime.allocatorWrapperFlags} \
+                ${allocatorWrapperFlags} \
                 --prefix PATH : ${gsettingsRuntime.binPath} \
                 --prefix PATH : ${lib.makeBinPath desktopRuntime.runtimeDeps} \
                 --prefix XDG_DATA_DIRS : ${gsettingsRuntime.schemaDir} \

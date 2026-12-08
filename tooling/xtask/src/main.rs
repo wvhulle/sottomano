@@ -3,6 +3,14 @@ use std::{error::Error, fmt, fs, path::Path, process::ExitCode};
 use clap::{Parser, Subcommand, ValueEnum};
 use sottomano_toml_config::default_config_toml;
 
+use crate::{
+    documentation_site::{DocumentationSiteSources, build_documentation_site},
+    icon_set_fetching::fetch_icon_sets,
+};
+
+mod documentation_site;
+mod icon_set_fetching;
+
 const WORKSPACE_ROOT: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../..");
 const CONFIGURATION_DOCS: &str = "docs/configuration.md";
 
@@ -27,6 +35,13 @@ enum MaintenanceTask {
         )]
         docs_mode: DocsMode,
     },
+    #[command(about = "Download the icon sets pinned in icon-sets.toml into target/icon-sets.")]
+    FetchIconSets,
+    #[command(
+        about = "Build the documentation site with its recordings and subset fonts, then check \
+                 its links."
+    )]
+    DocumentationSite(DocumentationSiteSources),
 }
 
 struct GeneratedSection {
@@ -136,5 +151,13 @@ fn update_config_docs(docs_mode: DocsMode) -> Result<ExitCode, Box<dyn Error>> {
 fn main() -> Result<ExitCode, Box<dyn Error>> {
     match XtaskCommandLine::parse().task {
         MaintenanceTask::UpdateConfigDocs { docs_mode } => update_config_docs(docs_mode),
+        MaintenanceTask::FetchIconSets => {
+            fetch_icon_sets(Path::new(WORKSPACE_ROOT))?;
+            Ok(ExitCode::SUCCESS)
+        }
+        MaintenanceTask::DocumentationSite(site_sources) => {
+            build_documentation_site(&site_sources)?;
+            Ok(ExitCode::SUCCESS)
+        }
     }
 }

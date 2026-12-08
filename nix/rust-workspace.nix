@@ -12,8 +12,10 @@
   };
 
   config.perSystem =
-    { pkgs, inputs', ... }:
+    { config, pkgs, ... }:
     let
+      inherit (config.sottomano.desktopRuntime) runtimeDlopenLibraries;
+
       rustToolchain =
         (inputs.rust-overlay.lib.mkRustBin { } pkgs).fromRustupToolchainFile
           ../rust-toolchain.toml;
@@ -45,26 +47,6 @@
           ../deny.toml
         ];
       };
-
-      runtimeDlopenLibraries = [
-        pkgs.wayland
-        pkgs.libxkbcommon
-        pkgs.libGL
-        pkgs.vulkan-loader
-      ];
-
-      allocatorEnv = {
-        MALLOC_ARENA_MAX = "2";
-        GLIBC_TUNABLES = "glibc.malloc.mmap_threshold=131072:glibc.malloc.trim_threshold=131072";
-      };
-
-      iconAssetEnv = {
-        WEATHER_ICONS_SVG = "${pkgs.weather-icons.src}/svg";
-        PHOSPHOR_SVG = "${inputs.phosphor-core}/assets";
-        SIMPLE_ICONS_SVG = "${inputs.simple-icons}/icons";
-      };
-
-      showcaseAppIcons = "${pkgs.papirus-icon-theme}/share/icons/Papirus/64x64/apps";
 
       vendoredCargoDeps = craneLib.vendorCargoDeps {
         inherit src;
@@ -101,7 +83,7 @@
         ];
       };
 
-      commonArgs = iconAssetEnv // dependencyBuildArgs;
+      commonArgs = config.sottomano.iconSets // dependencyBuildArgs;
 
       shellDependencyArtifacts = craneLib.buildDepsOnly (
         dependencyBuildArgs
@@ -164,13 +146,11 @@
 
       showcaseArgs = commonArgs // {
         src = sourcesAffectingRecordings;
-        SHOWCASE_APP_ICONS = showcaseAppIcons;
         pname = "sottomano-tour-recordings";
         cargoExtraArgs = "--locked -p sottomano-tour-recordings";
       };
 
       workspaceArgs = commonArgs // {
-        SHOWCASE_APP_ICONS = showcaseAppIcons;
         pname = "sottomano-workspace";
         cargoExtraArgs = "--locked --workspace";
         CARGO_PROFILE = "dev";
@@ -185,7 +165,7 @@
             pkgs.nerd-fonts.lilex
             pkgs.dejavu_fonts
           ];
-          includes = [ ./fonts.conf.d ];
+          includes = [ ./packages/tour-recordings/fonts.conf.d ];
         };
       };
     in
@@ -195,11 +175,6 @@
           type = lib.types.lazyAttrsOf lib.types.raw;
           readOnly = true;
           description = "The Rust toolchain, crane library, cargo build arguments and dependency artifacts shared by every cargo derivation.";
-        };
-        desktopRuntime = lib.mkOption {
-          type = lib.types.lazyAttrsOf lib.types.raw;
-          readOnly = true;
-          description = "Runtime libraries, tools and environment the bar needs, shared by the package wrapper and the dev shell.";
         };
       };
 
@@ -217,48 +192,6 @@
           shellArtifacts = shellDependencyArtifacts;
           workspaceArtifacts = devDependencyArtifacts;
           showcaseArtifacts = showcaseDependencyArtifacts;
-        };
-
-        desktopRuntime = {
-          inherit
-            runtimeDlopenLibraries
-            allocatorEnv
-            iconAssetEnv
-            showcaseAppIcons
-            ;
-
-          allocatorWrapperFlags = lib.concatStringsSep " " (
-            lib.mapAttrsToList (name: value: "--set-default ${name} ${lib.escapeShellArg value}") allocatorEnv
-          );
-
-          runtimeDeps = [
-            pkgs.fontconfig
-            pkgs.iproute2
-            pkgs.networkmanager
-            pkgs.modemmanager
-            pkgs.bluez
-            pkgs.inxi
-            pkgs.wireplumber
-            pkgs.pipewire
-            pkgs.openssl
-            pkgs.wireguard-tools
-            pkgs.tailscale
-            pkgs.xdg-utils
-            pkgs.wl-clipboard
-            pkgs.systemd
-            inputs'.umbra.packages.default
-          ];
-
-          gsettingsRuntime = {
-            binPath = "${pkgs.glib.bin}/bin";
-            schemaDir = "${pkgs.gsettings-desktop-schemas}/share/gsettings-schemas/${pkgs.gsettings-desktop-schemas.name}";
-            gioModules = "${pkgs.dconf.lib}/lib/gio/modules";
-          };
-
-          soundThemeShare = lib.makeSearchPath "share" [
-            pkgs.kdePackages.ocean-sound-theme
-            pkgs.sound-theme-freedesktop
-          ];
         };
       };
     };
