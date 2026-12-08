@@ -4,18 +4,16 @@ use situo_client::{
     LocationFix, LocationUpdate, NearestPlace, ObservationCounts, PositionEstimate, RadioSource,
     ServingCell, SourceLookup, SourceLookupOutcome, UpdateSchedule, UpdateStatus, UpdateTrigger,
 };
-use sottomano_menus::{
-    group_menus::group_menu_state::GroupMenuTopic,
-    panel_menus::menu_routing::PanelMenusMessage,
-    top_center_zone::{
-        TopCenterMessage,
-        agenda_menu::{location_group::LocationMessage, menu_routing::AgendaMenuMessage},
-    },
-};
+use sottomano_panel_menus::panel_menus::menu_routing::PanelMenusMessage;
+use sottomano_panel_nodes::group_menus::group_menu_state::GroupMenuTopic;
 use sottomano_surfaces::{
     background_runtime::clock::Clock, indicator_group_identity::IndicatorGroupFamily,
 };
 use sottomano_toml_config::{Config, screen_edges::Position};
+use sottomano_top_center_zone::{
+    TopCenterMessage,
+    agenda_menu::{location_group::LocationMessage, menu_routing::AgendaMenuMessage},
+};
 use uom::si::{
     angle::degree,
     f64::{Angle, Length},

@@ -1,21 +1,21 @@
 use corredo::{popovers::MenuRowLayout, transitions::ExpansionState};
-use sottomano_menus::{
-    bottom_start_zone::settings_menu::SettingsMenuFromParent,
-    group_indicators::{
-        group_events::GroupEvent, indicator_group_interaction::IndicatorGroupInteraction,
-        node_tree::CascadeGroup,
-    },
+use sottomano_bottom_start_zone::settings_menu::SettingsMenuFromParent;
+use sottomano_panel_menus::{
+    group_events::GroupEvent, indicator_group_interaction::IndicatorGroupInteraction,
+    panel_menus::menu_routing::PanelMenusMessage,
+};
+use sottomano_panel_nodes::{
+    group_indicators::node_tree::CascadeGroup,
     group_menus::{
         group_menu_settings::GroupMenuSettingsPanel,
         group_menu_state::{GroupMenuTopic, family_topic},
         group_menu_view::{MenuHandleBadge, TopicMenuNode},
     },
-    panel_menus::menu_routing::PanelMenusMessage,
-    top_center_zone::agenda_menu::notification_group::pending_notifications::NotificationStatus,
 };
 use sottomano_surfaces::hover_cards::{
     IndicatorKey, hover_card_body::hover_card_source_delivery::HoverCard,
 };
+use sottomano_top_center_zone::agenda_menu::notification_group::pending_notifications::NotificationStatus;
 
 use crate::desktop_shell::DesktopShell;
 
@@ -77,7 +77,7 @@ impl DesktopShell {
             config: &self.config,
             assets: self.window_assets(),
             handle_badge,
-            alerts: self.panel_alerts.topic(topic),
+            alerts: self.panel_alerts.summaries.topic(topic),
             handle_expansion: ExpansionState::Collapsed,
         }
     }

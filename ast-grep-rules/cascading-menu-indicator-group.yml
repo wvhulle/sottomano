@@ -4,10 +4,11 @@ severity: error
 message: "`$CALL` builds an indicator group inside a cascading menu, which flattens submenus and drags in pins, toasts and panel rows the menu does not need."
 note: Cascading menus build MenuEntry trees and draw them through configured_nested_menu; only the settings switch in window_menu_bar/menu_bar_switch.rs is an indicator group.
 files:
-  - menus/src/panel_menus/app_launcher_menu/**/*.rs
-  - menus/src/panel_menus/window_menu_bar/**/*.rs
+  - panel-nodes/src/app_launcher_menu/**/*.rs
+  - panel-menus/src/panel_menus/app_launcher_menu_entries.rs
+  - panel-menus/src/panel_menus/window_menu_bar/**/*.rs
 ignores:
-  - menus/src/panel_menus/window_menu_bar/menu_bar_switch.rs
+  - panel-menus/src/panel_menus/window_menu_bar/menu_bar_switch.rs
 rule:
   pattern: $CALL
   any:

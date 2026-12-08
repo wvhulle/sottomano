@@ -1,17 +1,8 @@
 use std::{iter, time::Duration};
 
 use reqwest::Url;
-use sottomano_menus::{
-    group_menus::group_menu_state::GroupMenuTopic,
-    panel_menus::menu_routing::PanelMenusMessage,
-    top_end_zone::{
-        TopEndMessage,
-        media_menu::{
-            media_group::{MediaPlayersMessage, PlayerMessage},
-            menu_routing::MediaMenuMessage,
-        },
-    },
-};
+use sottomano_panel_menus::panel_menus::menu_routing::PanelMenusMessage;
+use sottomano_panel_nodes::group_menus::group_menu_state::GroupMenuTopic;
 use sottomano_surfaces::{
     background_runtime::clock::Clock, indicator_group_identity::IndicatorGroupFamily,
 };
@@ -27,6 +18,13 @@ use sottomano_system_readings::{
     system_protocol_clients::dbus_desktop_buses::OwnerProcess,
 };
 use sottomano_toml_config::screen_edges::Position;
+use sottomano_top_end_zone::{
+    TopEndMessage,
+    media_menu::{
+        media_group::{MediaPlayersMessage, PlayerMessage},
+        menu_routing::MediaMenuMessage,
+    },
+};
 
 use crate::showcased_group::MenuSeed;
 

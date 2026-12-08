@@ -1,0 +1,189 @@
+use std::iter;
+
+use corredo::popovers::MenuRowLayout;
+use iced::{
+    Element, Subscription,
+    widget::{Column, Row, Space},
+};
+use sottomano_panel_nodes::group_indicators::node_tree::{
+    CascadeGroup, DrawPlacement, NodeAction, NodeStateMessage, PanelNode,
+};
+use sottomano_surfaces::background_runtime::clock::Clock;
+use sottomano_toml_config::Config;
+
+use super::{
+    HardwareMenu, compute_group::ComputeMessage, gpu_group::GpuMessage,
+    memory_board_group::MemoryBoardMessage, power_group::PowerMessage,
+};
+
+#[derive(Debug, Clone)]
+pub enum HardwareMenuMessage {
+    Compute(ComputeMessage),
+    MemoryBoard(MemoryBoardMessage),
+    Gpu(GpuMessage),
+    Power(PowerMessage),
+    Shared(NodeStateMessage),
+}
+
+impl PanelNode for HardwareMenu {
+    type Message = HardwareMenuMessage;
+    type FromParent<'parent> = ();
+    type ParentState<'parent> = ();
+
+    fn view<'node>(
+        &'node self,
+        config: &'node Config,
+        clock: Clock,
+        placement: DrawPlacement,
+        _from_parent: Self::FromParent<'node>,
+        _parent_state: Self::ParentState<'node>,
+    ) -> Element<'node, HardwareMenuMessage> {
+        let child_place = match placement {
+            DrawPlacement::MenuRow(layout) | DrawPlacement::MenuHeader(layout) => {
+                DrawPlacement::MenuHeader(layout)
+            }
+            DrawPlacement::PanelItem => DrawPlacement::PanelItem,
+            DrawPlacement::Handle(_) => return Space::new().into(),
+        };
+        let children = [
+            self.power_group
+                .view(config, clock, child_place, (), ())
+                .map(HardwareMenuMessage::Power),
+            self.compute_group
+                .view(config, clock, child_place, (), ())
+                .map(HardwareMenuMessage::Compute),
+            self.memory_board_group
+                .view(config, clock, child_place, (), ())
+                .map(HardwareMenuMessage::MemoryBoard),
+            self.gpu_group
+                .view(config, clock, child_place, (), ())
+                .map(HardwareMenuMessage::Gpu),
+        ];
+        match child_place {
+            DrawPlacement::PanelItem => Row::with_children(children).into(),
+            DrawPlacement::MenuRow(_) | DrawPlacement::MenuHeader(_) | DrawPlacement::Handle(_) => {
+                Column::with_children(children).into()
+            }
+        }
+    }
+    fn update(
+        &mut self,
+        message: HardwareMenuMessage,
+        config: &Config,
+        clock: Clock,
+        _parent_state: Self::ParentState<'_>,
+    ) -> NodeAction<HardwareMenuMessage> {
+        match message {
+            HardwareMenuMessage::Compute(message) => self
+                .compute_group
+                .update(message, config, clock, ())
+                .map(HardwareMenuMessage::Compute),
+            HardwareMenuMessage::MemoryBoard(message) => self
+                .memory_board_group
+                .update(message, config, clock, ())
+                .map(HardwareMenuMessage::MemoryBoard),
+            HardwareMenuMessage::Gpu(message) => self
+                .gpu_group
+                .update(message, config, clock, ())
+                .map(HardwareMenuMessage::Gpu),
+            HardwareMenuMessage::Power(message) => self
+                .power_group
+                .update(message, config, clock, ())
+                .map(HardwareMenuMessage::Power),
+            HardwareMenuMessage::Shared(shared) => NodeAction::Batch(vec![
+                self.compute_group
+                    .update(ComputeMessage::State(shared.clone()), config, clock, ())
+                    .map(HardwareMenuMessage::Compute),
+                self.memory_board_group
+                    .update(MemoryBoardMessage::State(shared.clone()), config, clock, ())
+                    .map(HardwareMenuMessage::MemoryBoard),
+                self.power_group
+                    .update(PowerMessage::State(shared.clone()), config, clock, ())
+                    .map(HardwareMenuMessage::Power),
+                self.gpu_group
+                    .update(GpuMessage::Shared(shared), config, clock, ())
+                    .map(HardwareMenuMessage::Gpu),
+            ]),
+        }
+    }
+
+    fn subscription(
+        &self,
+        config: &Config,
+        _parent_state: Self::ParentState<'_>,
+    ) -> Subscription<HardwareMenuMessage> {
+        Subscription::batch([
+            self.compute_group
+                .subscription(config, ())
+                .map(HardwareMenuMessage::Compute),
+            self.memory_board_group
+                .subscription(config, ())
+                .map(HardwareMenuMessage::MemoryBoard),
+            self.power_group
+                .subscription(config, ())
+                .map(HardwareMenuMessage::Power),
+            self.gpu_group
+                .subscription(config, ())
+                .map(HardwareMenuMessage::Gpu),
+        ])
+    }
+}
+
+impl HardwareMenu {
+    pub fn cascade_groups<'node>(
+        &'node self,
+        config: &'node Config,
+        clock: Clock,
+        layout: MenuRowLayout,
+    ) -> Vec<CascadeGroup<'node, HardwareMenuMessage>> {
+        iter::once(
+            CascadeGroup {
+                identity: self.power_group.state.identity.clone(),
+                header: self.power_group.view(
+                    config,
+                    clock,
+                    DrawPlacement::MenuHeader(layout),
+                    (),
+                    (),
+                ),
+                rows: self.power_group.rows_view(config, clock, layout),
+            }
+            .map(HardwareMenuMessage::Power),
+        )
+        .chain(iter::once(
+            CascadeGroup {
+                identity: self.compute_group.state.identity.clone(),
+                header: self.compute_group.view(
+                    config,
+                    clock,
+                    DrawPlacement::MenuHeader(layout),
+                    (),
+                    (),
+                ),
+                rows: self.compute_group.rows_view(config, clock, layout),
+            }
+            .map(HardwareMenuMessage::Compute),
+        ))
+        .chain(iter::once(
+            CascadeGroup {
+                identity: self.memory_board_group.state.identity.clone(),
+                header: self.memory_board_group.view(
+                    config,
+                    clock,
+                    DrawPlacement::MenuHeader(layout),
+                    (),
+                    (),
+                ),
+                rows: self.memory_board_group.rows_view(config, clock, layout),
+            }
+            .map(HardwareMenuMessage::MemoryBoard),
+        ))
+        .chain(
+            self.gpu_group
+                .cascade_groups(config, clock, layout)
+                .into_iter()
+                .map(|group| group.map(HardwareMenuMessage::Gpu)),
+        )
+        .collect()
+    }
+}

@@ -1,5 +1,5 @@
 [workspace]
-default-members = ["sottomano", "tooling/tour-recordings"]
+default-members = ["sottomano"]
 members = [
   "corredo",
   "iced_controller_diagram",
@@ -15,7 +15,13 @@ members = [
   "system-readings",
   "system-commands",
   "surfaces",
-  "menus",
+  "panel-nodes",
+  "panel-menus",
+  "zones/top-start",
+  "zones/top-center",
+  "zones/top-end",
+  "zones/bottom-start",
+  "zones/bottom-end",
   "sottomano",
   "tooling/widget-scenes",
   "tooling/tour-recordings",

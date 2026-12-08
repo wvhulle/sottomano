@@ -1,0 +1,26 @@
+[package]
+name = "sottomano-top-start-zone"
+publish.workspace = true
+edition.workspace = true
+version.workspace = true
+license.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+sottomano-panel-nodes = { path = "../../panel-nodes" }
+sottomano-top-end-zone = { path = "../top-end" }
+sottomano-surfaces = { path = "../../surfaces" }
+corredo = { path = "../../corredo", features = ["chrono", "karaoke", "markup"] }
+sottomano-toml-config = { path = "../../toml-config" }
+sottomano-system-readings = { path = "../../system-readings" }
+sottomano-system-commands = { path = "../../system-commands" }
+bytesize.workspace = true
+chrono.workspace = true
+diesel.workspace = true
+maud.workspace = true
+iced.workspace = true
+tracing.workspace = true
+uom.workspace = true
+zbus.workspace = true

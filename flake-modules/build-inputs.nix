@@ -40,6 +40,7 @@
         root = ../.;
         fileset = lib.fileset.unions [
           cargoWorkspaceFileset
+          ../zones/clippy.toml
           ../.clippy.toml
           ../deny.toml
         ];
@@ -143,7 +144,7 @@
                 lib.fileset.unions [
                   ../sottomano
                   ../tooling/xtask
-                  ../menus/tests
+                  ../tooling/widget-scenes/tests
                 ]
               ))
               ../sottomano/Cargo.toml

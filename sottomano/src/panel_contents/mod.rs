@@ -5,16 +5,14 @@ use std::collections::HashSet;
 
 use corredo::transitions::ExpansionState;
 use iced::Task;
+use sottomano_bottom_start_zone::settings_menu::menu_routing::SettingsMenuMessage;
 use sottomano_compositor_model::compositor_window_state::CompositorWindowState;
-use sottomano_menus::{
-    bottom_start_zone::settings_menu::{
-        menu_routing::SettingsMenuMessage, panel_settings_group::GroupCollapsing,
-    },
-    group_menus::group_menu_state::NodeStates,
-    panel_menus::{
-        PanelMenus, app_launcher_menu::AppLauncherMenu, menu_routing::PanelMenusMessage,
-        window_menu_bar::WindowMenuBar,
-    },
+use sottomano_panel_menus::panel_menus::{
+    PanelMenus, menu_routing::PanelMenusMessage, window_menu_bar::WindowMenuBar,
+};
+use sottomano_panel_nodes::{
+    app_launcher_menu::AppLauncherMenu, group_menus::group_menu_state::NodeStates,
+    panel_layout::GroupCollapsing,
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,

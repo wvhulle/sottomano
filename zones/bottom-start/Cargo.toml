@@ -1,0 +1,22 @@
+[package]
+name = "sottomano-bottom-start-zone"
+publish.workspace = true
+edition.workspace = true
+version.workspace = true
+license.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+sottomano-panel-nodes = { path = "../../panel-nodes" }
+sottomano-surfaces = { path = "../../surfaces" }
+corredo = { path = "../../corredo", features = ["chrono", "karaoke", "markup"] }
+sottomano-toml-config = { path = "../../toml-config" }
+sottomano-compositor-model = { path = "../../compositors/model" }
+sottomano-compositors = { path = "../../compositors/connection" }
+sottomano-system-readings = { path = "../../system-readings" }
+sottomano-system-commands = { path = "../../system-commands" }
+diesel.workspace = true
+iced.workspace = true
+tracing.workspace = true

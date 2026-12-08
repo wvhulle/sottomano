@@ -4,12 +4,11 @@ use iced::{
     widget::{column, container, stack},
     window::Id,
 };
-use sottomano_menus::{
-    group_indicators::{
-        indicator_group_interaction::IndicatorGroupInteraction, node_tree::NodeAction,
-    },
-    panel_menus::{menu_routing::PanelMenusMessage, menu_update::ShellRequest},
+use sottomano_panel_menus::{
+    indicator_group_interaction::IndicatorGroupInteraction,
+    panel_menus::menu_routing::PanelMenusMessage,
 };
+use sottomano_panel_nodes::{group_indicators::node_tree::NodeAction, menu_update::ShellRequest};
 use sottomano_surfaces::{
     desktop_panels::pointer_drag::{DragActivity, DraggedPanelSlot},
     hover_cards::{AnchorEvent, HoverCardMessage, PopupMessage, WidgetAnchor},

@@ -1,14 +1,13 @@
 use iced::Task;
-use sottomano_menus::{
-    group_indicators::node_tree::NodeAction,
-    group_menus::menu_node_entries::PressDismissal,
-    panel_menus::{
-        window_menu_bar,
-        window_menu_bar::{
-            WindowMenuBarInteraction, WindowMenuBarMessage, WindowMenuBarRequest,
-            menu_bar_switch_group::WindowMenuBarSwitchMessage,
-        },
+use sottomano_panel_menus::panel_menus::{
+    window_menu_bar,
+    window_menu_bar::{
+        WindowMenuBarInteraction, WindowMenuBarMessage, WindowMenuBarRequest,
+        menu_bar_switch_group::WindowMenuBarSwitchMessage,
     },
+};
+use sottomano_panel_nodes::{
+    group_indicators::node_tree::NodeAction, group_menus::menu_node_entries::PressDismissal,
 };
 use sottomano_surfaces::background_runtime::background_work::logged_failure_task;
 use sottomano_system_readings::system_protocol_clients::dbus_desktop_buses::DesktopBusLink;

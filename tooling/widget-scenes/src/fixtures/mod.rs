@@ -1,28 +1,14 @@
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
-use sottomano_menus::{
-    bottom_end_zone::{
-        BottomEndMessage,
-        virtualization_menu::{
-            menu_routing::VirtualizationMenuMessage, podman_engines_group::PodmanEnginesMessage,
-        },
+use sottomano_bottom_end_zone::{
+    BottomEndMessage,
+    virtualization_menu::{
+        menu_routing::VirtualizationMenuMessage, podman_engines_group::PodmanEnginesMessage,
     },
-    group_indicators::indicator_group_interaction::IndicatorGroupInteraction,
+};
+use sottomano_panel_menus::{
+    indicator_group_interaction::IndicatorGroupInteraction,
     panel_menus::menu_routing::PanelMenusMessage,
-    top_start_zone::{
-        TopStartMessage,
-        network_menu::{
-            menu_routing::NetworkMenuMessage,
-            tailnet_group::{
-                TailnetMessage, exit_node_rows::ExitNodeRowsMessage,
-                tailnet_presses::TailnetRowMessage,
-            },
-            vpn_tunnels_group::{
-                VpnTunnelsMessage, vpn_connection::VpnConnectionMessage,
-                wireguard_tunnel::WireguardTunnelMessage,
-            },
-        },
-    },
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
@@ -31,6 +17,19 @@ use sottomano_surfaces::{
     },
 };
 use sottomano_system_readings::steam_client_files::steam_log_lines::SteamAppId;
+use sottomano_top_start_zone::{
+    TopStartMessage,
+    network_menu::{
+        menu_routing::NetworkMenuMessage,
+        tailnet_group::{
+            TailnetMessage, exit_node_rows::ExitNodeRowsMessage, tailnet_presses::TailnetRowMessage,
+        },
+        vpn_tunnels_group::{
+            VpnTunnelsMessage, vpn_connection::VpnConnectionMessage,
+            wireguard_tunnel::WireguardTunnelMessage,
+        },
+    },
+};
 
 use crate::showcase_message::ShowcaseMessage;
 

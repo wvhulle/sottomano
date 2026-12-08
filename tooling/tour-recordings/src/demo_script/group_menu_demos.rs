@@ -1,6 +1,6 @@
 use std::time::Duration;
 
-use sottomano_menus::group_menus::group_menu_state::{
+use sottomano_panel_nodes::group_menus::group_menu_state::{
     GroupMenuPin, GroupMenuTopic, PanelPin, PanelPinDuration,
 };
 use sottomano_surfaces::{

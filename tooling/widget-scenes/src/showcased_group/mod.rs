@@ -1,13 +1,16 @@
-use sottomano_menus::group_indicators::node_tree::hovered_card_key;
+use sottomano_panel_nodes::group_indicators::node_tree::hovered_card_key;
 mod showcased_menus;
 use corredo::theming::{FrameStyle, ShadowCasting};
 use iced::{Element, Task};
 use sottomano_compositor_model::compositor_window_state::CompositorWindowState;
-use sottomano_menus::{
-    bottom_start_zone::settings_menu::appearance_presets::{AppearancePreset, ShellAppearance},
-    group_indicators::indicator_group_interaction::IndicatorGroupInteraction,
+use sottomano_panel_menus::{
+    indicator_group_interaction::IndicatorGroupInteraction,
+    panel_menus::window_menu_bar::WindowMenuBar,
+};
+use sottomano_panel_nodes::{
+    app_launcher_menu::AppLauncherMenu,
+    appearance_presets::{AppearancePreset, ShellAppearance},
     group_menus::{group_menu_state::NodeStates, group_menu_view::MenuHandleBadge},
-    panel_menus::{app_launcher_menu::AppLauncherMenu, window_menu_bar::WindowMenuBar},
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,

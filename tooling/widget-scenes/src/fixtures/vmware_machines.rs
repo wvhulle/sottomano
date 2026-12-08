@@ -1,16 +1,14 @@
 use std::{path::PathBuf, time::Duration};
 
 use bytesize::ByteSize;
-use sottomano_menus::{
-    bottom_end_zone::{
-        BottomEndMessage,
-        virtualization_menu::{
-            menu_routing::VirtualizationMenuMessage, vmware_machines_group::VmwareMachinesMessage,
-        },
+use sottomano_bottom_end_zone::{
+    BottomEndMessage,
+    virtualization_menu::{
+        menu_routing::VirtualizationMenuMessage, vmware_machines_group::VmwareMachinesMessage,
     },
-    group_menus::group_menu_state::GroupMenuTopic,
-    panel_menus::menu_routing::PanelMenusMessage,
 };
+use sottomano_panel_menus::panel_menus::menu_routing::PanelMenusMessage;
+use sottomano_panel_nodes::group_menus::group_menu_state::GroupMenuTopic;
 use sottomano_surfaces::{
     background_runtime::clock::Clock, indicator_group_identity::IndicatorGroupFamily,
 };

@@ -1,4 +1,7 @@
 use iced::Task;
+use sottomano_bottom_start_zone::{
+    BottomStartMessage, settings_menu::menu_routing::SettingsMenuMessage,
+};
 use sottomano_compositor_model::{
     compositor_requests::CompositorRequestFailure,
     compositor_window_state::{CompositorChange, CompositorUpdate},
@@ -6,13 +9,11 @@ use sottomano_compositor_model::{
 use sottomano_compositors::compositor_connection::{
     CompositorKind, configured_workspace_names, missing_compositor_reason,
 };
-use sottomano_menus::{
-    bottom_start_zone::{BottomStartMessage, settings_menu::menu_routing::SettingsMenuMessage},
-    group_indicators::indicator_group_interaction::IndicatorGroupInteraction,
-    group_menus::group_menu_state::GroupMenuTopic,
+use sottomano_panel_menus::{
+    indicator_group_interaction::IndicatorGroupInteraction,
     panel_menus::menu_routing::PanelMenusMessage,
-    top_center_zone::{TopCenterMessage, agenda_menu::menu_routing::AgendaMenuMessage},
 };
+use sottomano_panel_nodes::group_menus::group_menu_state::GroupMenuTopic;
 use sottomano_surfaces::workspace_switcher::switcher_state::WorkspaceSwitcherMessage;
 use sottomano_system_readings::{
     desktop_windows_apps::{
@@ -22,6 +23,7 @@ use sottomano_system_readings::{
     },
     theme_icons::icon_requests::{app_icon_request, window_icon_requests},
 };
+use sottomano_top_center_zone::{TopCenterMessage, agenda_menu::menu_routing::AgendaMenuMessage};
 
 use crate::{
     desktop_shell::DesktopShell,

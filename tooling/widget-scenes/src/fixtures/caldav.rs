@@ -1,19 +1,8 @@
 use std::time::Duration;
 
 use chrono::{NaiveDateTime, TimeDelta, Timelike};
-use sottomano_menus::{
-    group_menus::group_menu_state::GroupMenuTopic,
-    panel_menus::menu_routing::PanelMenusMessage,
-    top_center_zone::{
-        TopCenterMessage,
-        agenda_menu::{
-            caldav_group::{
-                CaldavMessage, open_tasks::OpenTasksMessage, upcoming_events::UpcomingEventsMessage,
-            },
-            menu_routing::AgendaMenuMessage,
-        },
-    },
-};
+use sottomano_panel_menus::panel_menus::menu_routing::PanelMenusMessage;
+use sottomano_panel_nodes::group_menus::group_menu_state::GroupMenuTopic;
 use sottomano_surfaces::{
     background_runtime::clock::Clock, indicator_group_identity::IndicatorGroupFamily,
 };
@@ -29,6 +18,15 @@ use sottomano_system_readings::{
     delivery_cadence_drivers::{DeliveryCadence, PeriodicPolling},
 };
 use sottomano_toml_config::{Config, screen_edges::Position};
+use sottomano_top_center_zone::{
+    TopCenterMessage,
+    agenda_menu::{
+        caldav_group::{
+            CaldavMessage, open_tasks::OpenTasksMessage, upcoming_events::UpcomingEventsMessage,
+        },
+        menu_routing::AgendaMenuMessage,
+    },
+};
 
 use crate::showcased_group::{MenuSeed, ShowcasedGroup};
 

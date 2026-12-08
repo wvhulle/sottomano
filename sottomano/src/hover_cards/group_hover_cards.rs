@@ -1,4 +1,4 @@
-use sottomano_menus::group_indicators::node_tree::hovered_card_key;
+use sottomano_panel_nodes::group_indicators::node_tree::hovered_card_key;
 use sottomano_surfaces::{
     hover_cards::{
         CardHeader, HoverTarget, PressAction,
@@ -25,7 +25,11 @@ impl DesktopShell {
             };
             HoverCard::new(Vec::new(), Vec::new(), Vec::new(), CardHeader::Unheaded)
         };
-        Some(row_card.shown_for(target, &card_key, self.panel_alerts.row_lines(&card_key)))
+        Some(row_card.shown_for(
+            target,
+            &card_key,
+            self.panel_alerts.summaries.row_lines(&card_key),
+        ))
     }
 
     #[must_use]

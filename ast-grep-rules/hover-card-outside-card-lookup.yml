@@ -6,7 +6,9 @@ note: Rows and groups describe their card as a NodeCard of sections and press ac
 ignores:
   - "**/*_tests.rs"
 files:
-  - menus/src/**/*.rs
+  - zones/**/src/**/*.rs
+  - panel-nodes/src/**/*.rs
+  - panel-menus/src/**/*.rs
   - surfaces/src/**/*.rs
 rule:
   any:

@@ -42,16 +42,21 @@ use tracing_subscriber::{
     util::SubscriberInitExt,
 };
 
-const DEFAULT_LOG_DIRECTIVES: &str = "error,sottomano=warn,sottomano_menus=warn,\
-                                      sottomano_system_readings=warn,exwlshellev=warn,\
-                                      iced_exwlshell=warn";
+const DEFAULT_LOG_DIRECTIVES: &str =
+    "error,sottomano=warn,sottomano_panel_menus=warn,sottomano_panel_nodes=warn,\
+     sottomano_top_start_zone=warn,sottomano_top_center_zone=warn,sottomano_top_end_zone=warn,\
+     sottomano_bottom_start_zone=warn,sottomano_bottom_end_zone=warn,\
+     sottomano_system_readings=warn,exwlshellev=warn,iced_exwlshell=warn";
 
 const TRACE_FILE_VARIABLE: &str = "SOTTOMANO_TRACE_FILE";
 
 const TRACE_FILTER_VARIABLE: &str = "SOTTOMANO_TRACE_FILTER";
 
 const DEFAULT_TRACE_DIRECTIVES: &str =
-    "error,sottomano=debug,sottomano_menus=debug,sottomano_system_readings=debug";
+    "error,sottomano=debug,sottomano_panel_menus=debug,sottomano_panel_nodes=debug,\
+     sottomano_top_start_zone=debug,sottomano_top_center_zone=debug,sottomano_top_end_zone=debug,\
+     sottomano_bottom_start_zone=debug,sottomano_bottom_end_zone=debug,\
+     sottomano_system_readings=debug";
 
 fn log_output_layer<Subscriber>() -> impl Layer<Subscriber>
 where

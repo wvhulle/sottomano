@@ -4,20 +4,9 @@ use notulist_client::{
     EngineState, FilterStageReport, GateStageReport, InferenceTickReport, LanguageStageReport,
     OutputProblem, PipelineActivity, PipelineStage, ReconcileStageReport,
 };
-use sottomano_menus::{
-    group_indicators::unit_switch::UnitSwitchMessage,
-    group_menus::group_menu_state::GroupMenuTopic,
-    panel_menus::menu_routing::PanelMenusMessage,
-    top_end_zone::{
-        TopEndMessage,
-        media_menu::{
-            menu_routing::MediaMenuMessage,
-            voice_dictation_group::{
-                VoiceDictationMessage, output_problems::OutputProblemsMessage,
-                pipeline_stage::PipelineStageMessage, runtime_switch::SpeechRuntimeMessage,
-            },
-        },
-    },
+use sottomano_panel_menus::panel_menus::menu_routing::PanelMenusMessage;
+use sottomano_panel_nodes::{
+    group_indicators::unit_switch::UnitSwitchMessage, group_menus::group_menu_state::GroupMenuTopic,
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock, indicator_group_identity::IndicatorGroupFamily,
@@ -33,6 +22,16 @@ use sottomano_system_readings::{
     },
 };
 use sottomano_toml_config::{Config, screen_edges::Position};
+use sottomano_top_end_zone::{
+    TopEndMessage,
+    media_menu::{
+        menu_routing::MediaMenuMessage,
+        voice_dictation_group::{
+            VoiceDictationMessage, output_problems::OutputProblemsMessage,
+            pipeline_stage::PipelineStageMessage, runtime_switch::SpeechRuntimeMessage,
+        },
+    },
+};
 
 use crate::showcased_group::{MenuSeed, ShowcasedGroup};
 

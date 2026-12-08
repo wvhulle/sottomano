@@ -1,14 +1,12 @@
 use corredo::popovers::CascadeOrientation;
 use iced::Element;
-use sottomano_menus::{
-    group_indicators::{
-        group_events::GroupEvent, indicator_group_interaction::IndicatorGroupInteraction,
-    },
-    group_menus::{
-        cascading_layout::popup_growth::growth_away_from,
-        group_menu_state::{GroupMenuMessage, GroupMenuTopic},
-        menu_rows::menu_row::{MenuAppearance, configured_nested_menu},
-    },
+use sottomano_panel_menus::{
+    group_events::GroupEvent, indicator_group_interaction::IndicatorGroupInteraction,
+};
+use sottomano_panel_nodes::group_menus::{
+    cascading_layout::popup_growth::growth_away_from,
+    group_menu_state::{GroupMenuMessage, GroupMenuTopic},
+    menu_rows::menu_row::{MenuAppearance, configured_nested_menu},
 };
 use sottomano_surfaces::hover_cards::hover_card_surfaces::CascadingMenu;
 

@@ -1,13 +1,13 @@
 use iced::Task;
 use sottomano_compositor_model::compositor_requests::CompositorRequest;
-use sottomano_menus::{
-    bottom_start_zone::settings_menu::panel_settings_group::GroupCollapsing,
-    group_indicators::{
-        indicator_group_interaction::IndicatorGroupInteraction,
-        node_tree::{NodeAction, NodeStateChange, NodeStateMessage, NodeTarget},
-    },
-    group_menus::group_menu_state::{GroupMenuMessage, GroupMenuPin, PanelPin, PanelPinDuration},
+use sottomano_panel_menus::{
+    indicator_group_interaction::IndicatorGroupInteraction,
     panel_menus::menu_routing::PanelMenusMessage,
+};
+use sottomano_panel_nodes::{
+    group_indicators::node_tree::{NodeAction, NodeStateChange, NodeStateMessage, NodeTarget},
+    group_menus::group_menu_state::{GroupMenuMessage, GroupMenuPin, PanelPin, PanelPinDuration},
+    panel_layout::GroupCollapsing,
 };
 use sottomano_surfaces::{
     background_runtime::background_work::{compositor_request, copy_to_clipboard},

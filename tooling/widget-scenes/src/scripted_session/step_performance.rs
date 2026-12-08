@@ -2,7 +2,7 @@ use std::time::Duration;
 
 use iced::{Point, Size, Vector, mouse::Button};
 use iced_test::instruction::{Mouse, Target};
-use sottomano_menus::group_menus::group_menu_state::{
+use sottomano_panel_nodes::group_menus::group_menu_state::{
     GroupMenuPin, PanelPin, PanelPinDuration, family_topic,
 };
 use sottomano_surfaces::{

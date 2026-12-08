@@ -3,20 +3,23 @@ use corredo::popovers::{
     PopupGrowth,
 };
 use iced::Element;
-use sottomano_menus::{
-    bottom_end_zone::{BottomEndMessage, session_menu::menu_routing::SessionMenuMessage},
-    group_indicators::{
-        group_events::GroupEvent, indicator_group_interaction::IndicatorGroupInteraction,
-        node_tree::MenuFocus,
+use sottomano_bottom_end_zone::{BottomEndMessage, session_menu::menu_routing::SessionMenuMessage};
+use sottomano_panel_menus::{
+    group_events::GroupEvent,
+    group_menu_cascade::{MenuContents, SideCard, topic_menu_surfaces},
+    indicator_group_interaction::IndicatorGroupInteraction,
+    panel_menus::{
+        app_launcher_menu_entries::app_launcher_entries, menu_routing::PanelMenusMessage,
     },
+};
+use sottomano_panel_nodes::{
+    group_indicators::node_tree::MenuFocus,
     group_menus::{
         cascading_layout::popup_growth::growth_away_from,
         group_menu_state::{GroupMenuMessage, GroupMenuTopic, MenuTopicPresence},
-        group_menu_view::{InspectionCard, MenuContents, SideCard},
+        group_menu_view::InspectionCard,
         menu_rows::menu_row::{MenuAppearance, configured_nested_menu},
     },
-    panel_menus::menu_routing::PanelMenusMessage,
-    top_end_zone::{TopEndMessage, session_power_menu::menu_routing::SessionPowerMenuMessage},
 };
 use sottomano_surfaces::{
     hover_cards::{
@@ -27,6 +30,9 @@ use sottomano_surfaces::{
     icon_catalog::window_icons::WindowAssets,
     indicator_group_identity::{IndicatorGroupFamily, IndicatorGroupIdentity},
     menu_handles::node_key::NodeKey,
+};
+use sottomano_top_end_zone::{
+    TopEndMessage, session_power_menu::menu_routing::SessionPowerMenuMessage,
 };
 
 use crate::{desktop_shell::DesktopShell, shell_message::ShellInteraction};
@@ -210,7 +216,8 @@ impl DesktopShell {
                             .map(GroupEvent::Popup),
                     )
                 };
-                MenuContents::Entries(contents.app_launcher_menu.menu_entries(
+                MenuContents::Entries(app_launcher_entries(
+                    &contents.app_launcher_menu,
                     icon_catalog,
                     config,
                     self.menu_output(),
@@ -271,7 +278,7 @@ impl DesktopShell {
             return SideCard::Absent;
         };
         let hover_card = HoverCard {
-            alerts: self.panel_alerts.row_lines(&key),
+            alerts: self.panel_alerts.summaries.row_lines(&key),
             ..row_card
         };
         SideCard::Shown(
@@ -286,14 +293,14 @@ impl DesktopShell {
         topic: GroupMenuTopic,
     ) -> Option<NestedMenuSurfaces<'_, ShellInteraction>> {
         let appearance = self.menu_appearance();
-        self.topic_menu(topic)
-            .surfaces(
-                self.topic_menu_contents(topic),
-                &appearance.submenus,
-                appearance.side_cards,
-                appearance.orientation,
-            )
-            .map(|surfaces| surfaces.map(ShellInteraction::from))
+        topic_menu_surfaces(
+            &self.topic_menu(topic),
+            self.topic_menu_contents(topic),
+            &appearance.submenus,
+            appearance.side_cards,
+            appearance.orientation,
+        )
+        .map(|surfaces| surfaces.map(ShellInteraction::from))
     }
 
     #[must_use]

@@ -1,9 +1,5 @@
 use iced::Task;
-use sottomano_menus::{
-    panel_menus::menu_routing::PanelMenusMessage,
-    top_center_zone::agenda_menu::menu_routing::AgendaMenuMessage,
-    top_end_zone::media_menu::menu_routing::MediaMenuMessage,
-};
+use sottomano_panel_menus::panel_menus::menu_routing::PanelMenusMessage;
 use sottomano_surfaces::{
     window_list,
     window_list::{
@@ -11,6 +7,8 @@ use sottomano_surfaces::{
         window_preferences::WindowPreferenceMessage, workspace_window_rows,
     },
 };
+use sottomano_top_center_zone::agenda_menu::menu_routing::AgendaMenuMessage;
+use sottomano_top_end_zone::media_menu::menu_routing::MediaMenuMessage;
 
 use crate::{desktop_shell::DesktopShell, shell_message::Message};
 

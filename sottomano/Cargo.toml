@@ -25,7 +25,13 @@ sottomano-compositors = { path = "../compositors/connection" }
 sottomano-system-readings = { path = "../system-readings" }
 sottomano-system-commands = { path = "../system-commands" }
 corredo = { path = "../corredo" }
-sottomano-menus = { path = "../menus" }
+sottomano-panel-menus = { path = "../panel-menus" }
+sottomano-panel-nodes = { path = "../panel-nodes" }
+sottomano-bottom-start-zone = { path = "../zones/bottom-start" }
+sottomano-bottom-end-zone = { path = "../zones/bottom-end" }
+sottomano-top-center-zone = { path = "../zones/top-center" }
+sottomano-top-end-zone = { path = "../zones/top-end" }
+sottomano-top-start-zone = { path = "../zones/top-start" }
 clap.workspace = true
 iced.workspace = true
 iced_controller_diagram.workspace = true

@@ -6,7 +6,9 @@ note: Build sections with Section::new and let SubscribedSnapshot or HoverFetche
 ignores:
   - "**/*_tests.rs"
 files:
-  - menus/src/**/*.rs
+  - zones/**/src/**/*.rs
+  - panel-nodes/src/**/*.rs
+  - panel-menus/src/**/*.rs
   - surfaces/src/**/*.rs
   - sottomano/src/**/*.rs
   - tooling/widget-scenes/src/**/*.rs

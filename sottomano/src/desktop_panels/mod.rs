@@ -5,7 +5,7 @@ pub(crate) mod top_panel;
 pub(crate) mod window_list;
 pub(crate) mod workspace_sidebar;
 
-use sottomano_menus::group_menus::group_menu_state::GroupMenuTopic;
+use sottomano_panel_nodes::group_menus::group_menu_state::GroupMenuTopic;
 use sottomano_toml_config::screen_edges::Position;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

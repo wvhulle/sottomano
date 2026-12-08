@@ -1,0 +1,25 @@
+[package]
+name = "sottomano-bottom-end-zone"
+publish.workspace = true
+edition.workspace = true
+version.workspace = true
+license.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+sottomano-panel-nodes = { path = "../../panel-nodes" }
+sottomano-surfaces = { path = "../../surfaces" }
+corredo = { path = "../../corredo", features = ["chrono", "karaoke", "markup"] }
+sottomano-toml-config = { path = "../../toml-config" }
+sottomano-system-readings = { path = "../../system-readings" }
+sottomano-system-commands = { path = "../../system-commands" }
+chrono.workspace = true
+diesel.workspace = true
+maud.workspace = true
+iced.workspace = true
+rust_decimal.workspace = true
+tokio.workspace = true
+tracing.workspace = true
+uom.workspace = true

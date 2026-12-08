@@ -1,6 +1,6 @@
 use std::{collections::BTreeMap, path::PathBuf};
 
-use sottomano_menus::bottom_end_zone::services_menu::ci_runs_group::discovered_systemd_services::ScopedServiceCommands;
+use sottomano_bottom_end_zone::services_menu::ci_runs_group::discovered_systemd_services::ScopedServiceCommands;
 use sottomano_system_readings::systemd_units_journal::{
     SystemdUnitScope,
     service_commands::{ServiceAccount, ServiceCommand, ServiceCommands},

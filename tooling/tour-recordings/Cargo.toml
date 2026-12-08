@@ -16,7 +16,7 @@ workspace = true
 sottomano-surfaces = { path = "../../surfaces" }
 sottomano-toml-config = { path = "../../toml-config" }
 sottomano-widget-scenes = { path = "../widget-scenes" }
-sottomano-menus = { path = "../../menus" }
+sottomano-panel-nodes = { path = "../../panel-nodes" }
 clap.workspace = true
 iced.workspace = true
 image.workspace = true

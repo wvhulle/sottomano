@@ -1,13 +1,7 @@
 use std::time::Duration;
 
-use sottomano_menus::{
-    group_menus::group_menu_state::GroupMenuTopic,
-    panel_menus::menu_routing::PanelMenusMessage,
-    top_end_zone::{
-        TopEndMessage,
-        gaming_menu::{gamepad_group::GamepadMessage, menu_routing::GamingMenuMessage},
-    },
-};
+use sottomano_panel_menus::panel_menus::menu_routing::PanelMenusMessage;
+use sottomano_panel_nodes::group_menus::group_menu_state::GroupMenuTopic;
 use sottomano_surfaces::{
     background_runtime::clock::Clock, indicator_group_identity::IndicatorGroupFamily,
 };
@@ -27,6 +21,10 @@ use sottomano_system_readings::{
     steam_client_files::steam_log_lines::controller_log_lines::RadioSignalSample,
 };
 use sottomano_toml_config::{Config, screen_edges::Position};
+use sottomano_top_end_zone::{
+    TopEndMessage,
+    gaming_menu::{gamepad_group::GamepadMessage, menu_routing::GamingMenuMessage},
+};
 use uom::si::{
     f64::{Frequency, Ratio},
     frequency::hertz,

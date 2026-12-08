@@ -1,21 +1,8 @@
 use std::time::Duration;
 
 use bytesize::ByteSize;
-use sottomano_menus::{
-    group_menus::group_menu_state::GroupMenuTopic,
-    panel_menus::menu_routing::PanelMenusMessage,
-    top_start_zone::{
-        TopStartMessage,
-        hardware_menu::{
-            memory_board_group::{
-                MemoryBoardMessage, memory_growth::MemoryGrowthMessage,
-                memory_usage::MemoryUsageMessage, stall_pressure::StallPressureMessage,
-                swap_activity::SwapPagingMessage,
-            },
-            menu_routing::HardwareMenuMessage,
-        },
-    },
-};
+use sottomano_panel_menus::panel_menus::menu_routing::PanelMenusMessage;
+use sottomano_panel_nodes::group_menus::group_menu_state::GroupMenuTopic;
 use sottomano_surfaces::{
     background_runtime::clock::Clock, indicator_group_identity::IndicatorGroupFamily,
 };
@@ -34,6 +21,17 @@ use sottomano_system_readings::{
 use sottomano_toml_config::{
     panel_menus::hardware_menu::memory_growth_trend::MemoryGrowthTrendConfig,
     screen_edges::Position, severity::SeverityLimits,
+};
+use sottomano_top_start_zone::{
+    TopStartMessage,
+    hardware_menu::{
+        memory_board_group::{
+            MemoryBoardMessage, memory_growth::MemoryGrowthMessage,
+            memory_usage::MemoryUsageMessage, stall_pressure::StallPressureMessage,
+            swap_activity::SwapPagingMessage,
+        },
+        menu_routing::HardwareMenuMessage,
+    },
 };
 use uom::si::{
     f64::{Ratio, ThermodynamicTemperature},

@@ -1,0 +1,176 @@
+use std::future::{Future, ready};
+
+use sottomano_panel_nodes::group_indicators::{
+    process_usage_cells::{approximate_memory_text, uptime_entry},
+    subscribed_snapshot::SubscribedSnapshot,
+};
+use sottomano_surfaces::{
+    background_runtime::clock::Clock,
+    glyph_icons::{
+        icon_glyph::IconGlyph,
+        phosphor::{Phosphor, Weight},
+    },
+    hover_cards::{
+        hover_card_body::{Section, SectionBadge, SectionBody, dictionary_table},
+        value_cells::LabeledValue,
+    },
+    indicator_group_identity::IndicatorGroupFamily,
+};
+use sottomano_system_commands::{
+    apptainer_containers::stop_apptainer_container, sink_write_errors::GuestPowerError,
+};
+use sottomano_system_readings::{
+    apptainer_containers::{
+        ApptainerContainer, ApptainerContainerListing, ApptainerImage, ApptainerProbe,
+        ContainedCommand, ContainerOwner,
+    },
+    container_family_snapshots::{FamilyDetails, FamilyListings},
+    container_run_state::ContainerRunState,
+};
+
+use crate::virtualization_menu::{
+    container_family_group::{
+        ContainerFamily, ContainerFamilyGroup, ContainerFamilyMessage, MemberLabel,
+    },
+    row_power::{PowerHints, RowPower},
+};
+
+#[derive(Debug, Clone)]
+pub struct ApptainerFamily;
+
+pub type ApptainerContainersGroup = ContainerFamilyGroup<ApptainerFamily>;
+pub type ApptainerContainersMessage = ContainerFamilyMessage<ApptainerFamily>;
+
+#[derive(Debug, Clone)]
+pub enum ApptainerMember {
+    Listed(ApptainerContainerListing),
+    Detailed(ApptainerContainer),
+}
+
+impl ApptainerMember {
+    fn listing(&self) -> &ApptainerContainerListing {
+        match self {
+            ApptainerMember::Listed(listing) => listing,
+            ApptainerMember::Detailed(container) => &container.listing,
+        }
+    }
+}
+
+fn detailed_sections(container: &ApptainerContainer, clock: Clock) -> Vec<Section> {
+    let image_entry = match &container.image_file {
+        ApptainerImage::LoopMounted(image_file) => {
+            vec![LabeledValue::new("Image", image_file.display().to_string())]
+        }
+        ApptainerImage::NotLoopMounted => Vec::new(),
+    };
+    let command_entry = match &container.running_command {
+        ContainedCommand::Running(running_command) => {
+            vec![LabeledValue::new("Running", running_command.clone())]
+        }
+        ContainedCommand::Unobserved => Vec::new(),
+    };
+    let detail_entries = image_entry
+        .into_iter()
+        .chain(command_entry)
+        .chain([LabeledValue::new(
+            "Memory use",
+            approximate_memory_text(container.memory_in_use),
+        )])
+        .chain(uptime_entry(clock, container.started_at))
+        .chain([
+            LabeledValue::new(
+                "Owner",
+                match &container.owner {
+                    ContainerOwner::Account(account_name) => account_name.clone(),
+                    ContainerOwner::UnnamedUid(owner_uid) => owner_uid.to_string(),
+                },
+            ),
+            LabeledValue::new("Runtime", container.runtime_title.clone()),
+            LabeledValue::new("PID", container.listing.runtime_pid.to_string()),
+        ]);
+    vec![Section {
+        title: "Instance",
+        badge: SectionBadge::ShellBuilt,
+        body: SectionBody::from(dictionary_table(detail_entries)),
+    }]
+}
+
+impl ContainerFamily for ApptainerFamily {
+    type Probe = ApptainerProbe;
+    type Listings = FamilyListings<ApptainerContainerListing>;
+    type Detail = FamilyDetails<ApptainerContainer>;
+    type Member = ApptainerMember;
+    type PowerRequest = i32;
+
+    const FAMILY: IndicatorGroupFamily = IndicatorGroupFamily::ApptainerContainers;
+    const POWER_HINTS: PowerHints = PowerHints {
+        stopping: "stop the container",
+        starting: "start",
+    };
+
+    fn group_glyph() -> IconGlyph {
+        Phosphor::Flask(Weight::Regular).into()
+    }
+
+    fn running_count(probe: &ApptainerProbe) -> usize {
+        probe.running_count
+    }
+
+    fn members(
+        listings: &FamilyListings<ApptainerContainerListing>,
+        detail: &SubscribedSnapshot<FamilyDetails<ApptainerContainer>>,
+    ) -> Vec<ApptainerMember> {
+        match detail.get() {
+            Some(detail) if !detail.details.is_empty() => detail
+                .details
+                .iter()
+                .cloned()
+                .map(ApptainerMember::Detailed)
+                .collect(),
+            Some(_) | None => listings
+                .listings
+                .iter()
+                .cloned()
+                .map(ApptainerMember::Listed)
+                .collect(),
+        }
+    }
+
+    fn member_name(member: &ApptainerMember) -> String {
+        let listing = member.listing();
+        format!("{} pid {}", listing.container_name, listing.runtime_pid)
+    }
+
+    fn member_label(member: &ApptainerMember) -> MemberLabel {
+        MemberLabel::Labeled(match member {
+            ApptainerMember::Listed(_) => ContainerRunState::Running.label().to_owned(),
+            ApptainerMember::Detailed(container) => {
+                approximate_memory_text(container.memory_in_use)
+            }
+        })
+    }
+
+    fn member_sections(member: &ApptainerMember, clock: Clock) -> Vec<Section> {
+        match member {
+            ApptainerMember::Listed(_) => vec![Section {
+                title: "Status",
+                badge: SectionBadge::ShellBuilt,
+                body: SectionBody::from(dictionary_table([LabeledValue::new(
+                    "State",
+                    ContainerRunState::Running.label(),
+                )])),
+            }],
+            ApptainerMember::Detailed(container) => detailed_sections(container, clock),
+        }
+    }
+
+    fn member_power(member: &ApptainerMember) -> RowPower<i32> {
+        RowPower::Stoppable(member.listing().runtime_pid)
+    }
+
+    fn stop(
+        runtime_pid: i32,
+    ) -> impl Future<Output = Result<(), GuestPowerError>> + Send + 'static {
+        ready(stop_apptainer_container(runtime_pid))
+    }
+}

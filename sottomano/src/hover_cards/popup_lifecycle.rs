@@ -1,8 +1,8 @@
 use iced::{Task, window::Id};
-use sottomano_menus::{
+use sottomano_panel_menus::panel_menus::menu_routing::PanelMenusMessage;
+use sottomano_panel_nodes::{
     group_indicators::node_tree::{MenuFocus, NodeStateMessage},
     group_menus::group_menu_state::{GroupMenuPin, HoveredNode},
-    panel_menus::menu_routing::PanelMenusMessage,
 };
 use sottomano_surfaces::{
     background_runtime::layer_surfaces::PanelEdge,

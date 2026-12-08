@@ -6040,19 +6040,62 @@ dependencies = [
  "libm",
  "rustix 1.1.5",
  "signal-hook",
+ "sottomano-bottom-end-zone",
+ "sottomano-bottom-start-zone",
  "sottomano-compositor-model",
  "sottomano-compositors",
- "sottomano-menus",
+ "sottomano-panel-menus",
+ "sottomano-panel-nodes",
  "sottomano-surfaces",
  "sottomano-system-commands",
  "sottomano-system-readings",
  "sottomano-toml-config",
+ "sottomano-top-center-zone",
+ "sottomano-top-end-zone",
+ "sottomano-top-start-zone",
  "tokio",
  "tracing",
  "tracing-chrome",
  "tracing-subscriber",
  "wayland-client",
  "zbus",
+]
+
+[[package]]
+name = "sottomano-bottom-end-zone"
+version = "0.1.0"
+dependencies = [
+ "chrono",
+ "corredo",
+ "diesel",
+ "iced",
+ "maud",
+ "rust_decimal",
+ "sottomano-panel-nodes",
+ "sottomano-surfaces",
+ "sottomano-system-commands",
+ "sottomano-system-readings",
+ "sottomano-toml-config",
+ "tokio",
+ "tracing",
+ "uom",
+]
+
+[[package]]
+name = "sottomano-bottom-start-zone"
+version = "0.1.0"
+dependencies = [
+ "corredo",
+ "diesel",
+ "iced",
+ "sottomano-compositor-model",
+ "sottomano-compositors",
+ "sottomano-panel-nodes",
+ "sottomano-surfaces",
+ "sottomano-system-commands",
+ "sottomano-system-readings",
+ "sottomano-toml-config",
+ "tracing",
 ]
 
 [[package]]
@@ -6091,38 +6134,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "sottomano-menus"
-version = "0.1.0"
-dependencies = [
- "bytesize",
- "chrono",
- "chrono-tz",
- "corredo",
- "diesel",
- "futures-rx",
- "iced",
- "iced_controller_diagram",
- "iced_test",
- "maud",
- "notulist-client",
- "reqwest",
- "rust_decimal",
- "sha2",
- "situo-client",
- "sottomano-compositor-model",
- "sottomano-compositors",
- "sottomano-surfaces",
- "sottomano-system-commands",
- "sottomano-system-readings",
- "sottomano-toml-config",
- "sottomano-widget-scenes",
- "tokio",
- "tracing",
- "uom",
- "zbus",
-]
-
-[[package]]
 name = "sottomano-niri"
 version = "0.1.0"
 dependencies = [
@@ -6136,6 +6147,45 @@ dependencies = [
  "tokio",
  "tokio-util",
  "tracing",
+]
+
+[[package]]
+name = "sottomano-panel-menus"
+version = "0.1.0"
+dependencies = [
+ "corredo",
+ "iced",
+ "sottomano-bottom-end-zone",
+ "sottomano-bottom-start-zone",
+ "sottomano-panel-nodes",
+ "sottomano-surfaces",
+ "sottomano-system-commands",
+ "sottomano-system-readings",
+ "sottomano-toml-config",
+ "sottomano-top-center-zone",
+ "sottomano-top-end-zone",
+ "sottomano-top-start-zone",
+ "zbus",
+]
+
+[[package]]
+name = "sottomano-panel-nodes"
+version = "0.1.0"
+dependencies = [
+ "bytesize",
+ "chrono",
+ "corredo",
+ "diesel",
+ "iced",
+ "notulist-client",
+ "sottomano-compositor-model",
+ "sottomano-compositors",
+ "sottomano-surfaces",
+ "sottomano-system-commands",
+ "sottomano-system-readings",
+ "sottomano-toml-config",
+ "tracing",
+ "uom",
 ]
 
 [[package]]
@@ -6303,13 +6353,84 @@ dependencies = [
 ]
 
 [[package]]
+name = "sottomano-top-center-zone"
+version = "0.1.0"
+dependencies = [
+ "chrono",
+ "chrono-tz",
+ "corredo",
+ "diesel",
+ "iced",
+ "maud",
+ "situo-client",
+ "sottomano-bottom-end-zone",
+ "sottomano-compositor-model",
+ "sottomano-panel-nodes",
+ "sottomano-surfaces",
+ "sottomano-system-commands",
+ "sottomano-system-readings",
+ "sottomano-toml-config",
+ "tokio",
+ "tracing",
+ "uom",
+]
+
+[[package]]
+name = "sottomano-top-end-zone"
+version = "0.1.0"
+dependencies = [
+ "bytesize",
+ "chrono",
+ "corredo",
+ "diesel",
+ "futures-rx",
+ "iced",
+ "iced_controller_diagram",
+ "notulist-client",
+ "reqwest",
+ "situo-client",
+ "sottomano-bottom-end-zone",
+ "sottomano-compositor-model",
+ "sottomano-panel-nodes",
+ "sottomano-surfaces",
+ "sottomano-system-commands",
+ "sottomano-system-readings",
+ "sottomano-toml-config",
+ "tokio",
+ "tracing",
+ "uom",
+ "zbus",
+]
+
+[[package]]
+name = "sottomano-top-start-zone"
+version = "0.1.0"
+dependencies = [
+ "bytesize",
+ "chrono",
+ "corredo",
+ "diesel",
+ "iced",
+ "maud",
+ "sottomano-panel-nodes",
+ "sottomano-surfaces",
+ "sottomano-system-commands",
+ "sottomano-system-readings",
+ "sottomano-toml-config",
+ "sottomano-top-end-zone",
+ "tracing",
+ "uom",
+ "zbus",
+]
+
+[[package]]
 name = "sottomano-tour-recordings"
 version = "0.1.0"
 dependencies = [
  "clap",
  "iced",
  "image",
- "sottomano-menus",
+ "sottomano-panel-nodes",
  "sottomano-surfaces",
  "sottomano-toml-config",
  "sottomano-widget-scenes",
@@ -6339,14 +6460,21 @@ dependencies = [
  "reqwest",
  "rust_decimal",
  "rusty-money",
+ "sha2",
  "situo-client",
+ "sottomano-bottom-end-zone",
+ "sottomano-bottom-start-zone",
  "sottomano-compositor-model",
  "sottomano-compositors",
- "sottomano-menus",
+ "sottomano-panel-menus",
+ "sottomano-panel-nodes",
  "sottomano-surfaces",
  "sottomano-system-commands",
  "sottomano-system-readings",
  "sottomano-toml-config",
+ "sottomano-top-center-zone",
+ "sottomano-top-end-zone",
+ "sottomano-top-start-zone",
  "uom",
  "zbus",
 ]

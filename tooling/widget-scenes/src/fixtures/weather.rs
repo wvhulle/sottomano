@@ -1,18 +1,6 @@
 use chrono::{DurationRound, TimeDelta};
-use sottomano_menus::{
-    group_menus::group_menu_state::GroupMenuTopic,
-    panel_menus::menu_routing::PanelMenusMessage,
-    top_center_zone::{
-        TopCenterMessage,
-        agenda_menu::{
-            menu_routing::AgendaMenuMessage,
-            weather_group::{
-                WeatherMessage, rain::rain_outlook::RainOutlookMessage,
-                temperature::OutsideTemperatureMessage, wind::WindForceMessage,
-            },
-        },
-    },
-};
+use sottomano_panel_menus::panel_menus::menu_routing::PanelMenusMessage;
+use sottomano_panel_nodes::group_menus::group_menu_state::GroupMenuTopic;
 use sottomano_surfaces::{
     background_runtime::clock::Clock, indicator_group_identity::IndicatorGroupFamily,
 };
@@ -25,6 +13,16 @@ use sottomano_system_readings::weather::{
         WeatherCondition,
     },
     open_meteo_wind::Wind,
+};
+use sottomano_top_center_zone::{
+    TopCenterMessage,
+    agenda_menu::{
+        menu_routing::AgendaMenuMessage,
+        weather_group::{
+            WeatherMessage, rain::rain_outlook::RainOutlookMessage,
+            temperature::OutsideTemperatureMessage, wind::WindForceMessage,
+        },
+    },
 };
 use uom::si::{
     angle::degree,

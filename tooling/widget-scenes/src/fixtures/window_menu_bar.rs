@@ -1,4 +1,4 @@
-use sottomano_menus::panel_menus::window_menu_bar::{WindowMenuBar, WindowMenuBarMessage};
+use sottomano_panel_menus::panel_menus::window_menu_bar::{WindowMenuBar, WindowMenuBarMessage};
 use sottomano_surfaces::icon_catalog::drawable_icon_catalog::IconCatalog;
 use sottomano_system_readings::desktop_windows_apps::{
     application_menu_nodes::{

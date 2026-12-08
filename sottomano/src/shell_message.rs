@@ -6,16 +6,14 @@ use sottomano_compositor_model::{
     compositor_output_facts, compositor_requests::CompositorRequestFailure,
     compositor_window_state::CompositorUpdate,
 };
-use sottomano_menus::{
-    group_indicators::{
-        group_events::GroupEvent, group_notices::ShellNotice,
-        indicator_group_interaction::IndicatorGroupInteraction,
-    },
+use sottomano_panel_menus::{
+    group_events::GroupEvent,
+    indicator_group_interaction::IndicatorGroupInteraction,
+    panel_menus::{menu_routing::PanelMenusMessage, window_menu_bar::WindowMenuBarMessage},
+};
+use sottomano_panel_nodes::{
+    app_launcher_menu::AppLauncherMessage, group_indicators::group_notices::ShellNotice,
     group_menus::group_menu_state::GroupMenuMessage,
-    panel_menus::{
-        app_launcher_menu::AppLauncherMessage, menu_routing::PanelMenusMessage,
-        window_menu_bar::WindowMenuBarMessage,
-    },
 };
 use sottomano_surfaces::{
     background_runtime::layer_surfaces::SurfaceRequest,
@@ -168,6 +166,12 @@ pub enum ShellInteraction {
 impl From<ShellInteraction> for Message {
     fn from(interaction: ShellInteraction) -> Self {
         Message::Interaction(interaction)
+    }
+}
+
+impl From<GroupMenuMessage> for ShellInteraction {
+    fn from(menu_message: GroupMenuMessage) -> Self {
+        ShellInteraction::Group(IndicatorGroupInteraction::GroupMenus(menu_message))
     }
 }
 

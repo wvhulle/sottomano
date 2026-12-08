@@ -1,7 +1,6 @@
 use iced::Task;
-use sottomano_menus::{
-    group_indicators::node_tree::NodeStateMessage, panel_menus::menu_routing::PanelMenusMessage,
-};
+use sottomano_panel_menus::panel_menus::menu_routing::PanelMenusMessage;
+use sottomano_panel_nodes::group_indicators::node_tree::NodeStateMessage;
 use sottomano_surfaces::{
     hover_cards::hover_card_transition::CardRetention,
     notification_toasts::toast_updates::StoppedChangeWatch,

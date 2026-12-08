@@ -1,0 +1,32 @@
+use std::{borrow::Cow, collections::BTreeMap};
+
+use sottomano_panel_nodes::group_indicators::node_tree::{
+    GroupState, IndicatorState, RestoredStates,
+};
+use sottomano_surfaces::indicator_group_identity::NodeName;
+
+pub fn reconciled_rows<Row, Record>(
+    mut previous: BTreeMap<String, Row>,
+    records: impl IntoIterator<Item = Record>,
+    group: &GroupState,
+    restored: &RestoredStates,
+    record_name: impl Fn(&Record) -> String,
+    kept: impl Fn(Row, Record) -> Row,
+    created: impl Fn(Record, IndicatorState) -> Row,
+) -> BTreeMap<String, Row> {
+    records
+        .into_iter()
+        .fold(BTreeMap::new(), |mut rows, record| {
+            let name = record_name(&record);
+            let row = if let Some(kept_row) = previous.remove(&name) {
+                kept(kept_row, record)
+            } else {
+                let mut state =
+                    IndicatorState::from(group.row_key(NodeName::Named(Cow::Owned(name.clone()))));
+                restored.prepare(&mut state);
+                created(record, state)
+            };
+            rows.insert(name, row);
+            rows
+        })
+}

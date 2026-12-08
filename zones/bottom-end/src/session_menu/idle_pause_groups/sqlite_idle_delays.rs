@@ -1,0 +1,107 @@
+use std::{collections::HashMap, time::Duration};
+
+use diesel::{Insertable, Queryable, RunQueryDsl, SqliteConnection};
+use sottomano_system_readings::{
+    login_session_presence::idle_session_actions::IdleAction,
+    sqlite_state_store::{
+        StoreError, in_state_store, table_schema::idle_action_delays, with_state_store,
+    },
+};
+
+use crate::session_menu::idle_pause_groups::idle_notify_ladder::IdleTimeout;
+
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Timeouts {
+    enabled_timeouts: HashMap<IdleAction, Duration>,
+}
+
+impl FromIterator<(IdleAction, Duration)> for Timeouts {
+    fn from_iter<Enabled: IntoIterator<Item = (IdleAction, Duration)>>(enabled: Enabled) -> Self {
+        Self {
+            enabled_timeouts: enabled.into_iter().collect(),
+        }
+    }
+}
+
+impl Timeouts {
+    #[must_use]
+    pub fn timeout_for(&self, action: IdleAction) -> IdleTimeout {
+        match self.enabled_timeouts.get(&action) {
+            Some(timeout) => IdleTimeout::After(*timeout),
+            None => IdleTimeout::Never,
+        }
+    }
+}
+
+fn idle_action_store_key(action: IdleAction) -> &'static str {
+    match action {
+        IdleAction::Lock => "lock_user",
+        IdleAction::ScreenOff => "screen_off",
+        IdleAction::Sleep => "sleep",
+        IdleAction::Hibernate => "hibernate",
+        IdleAction::PowerOff => "power_down",
+    }
+}
+
+#[derive(Queryable)]
+struct StoredDelay {
+    idle_action: String,
+    delay_seconds: i32,
+}
+
+#[derive(Insertable)]
+#[diesel(table_name = idle_action_delays)]
+struct NewDelay {
+    idle_action: &'static str,
+    delay_seconds: i32,
+}
+
+pub async fn load() -> Timeouts {
+    with_state_store("idle timeouts: load failed", read_timeouts)
+        .await
+        .unwrap_or_default()
+}
+
+pub async fn save(timeouts: Timeouts) -> Result<(), StoreError> {
+    in_state_store(move |connection| write_timeouts(connection, &timeouts)).await
+}
+
+fn read_timeouts(connection: &mut SqliteConnection) -> Result<Timeouts, StoreError> {
+    idle_action_delays::table
+        .load::<StoredDelay>(connection)?
+        .into_iter()
+        .filter_map(|stored| {
+            let action = IdleAction::ALL
+                .into_iter()
+                .find(|action| idle_action_store_key(*action) == stored.idle_action)?;
+            Some(
+                u64::try_from(stored.delay_seconds)
+                    .map(|seconds| (action, Duration::from_secs(seconds))),
+            )
+        })
+        .collect::<Result<Timeouts, _>>()
+        .map_err(StoreError::from)
+}
+
+fn write_timeouts(
+    connection: &mut SqliteConnection,
+    timeouts: &Timeouts,
+) -> Result<(), StoreError> {
+    let new_delays = timeouts
+        .enabled_timeouts
+        .iter()
+        .map(|(action, delay)| {
+            Ok(NewDelay {
+                idle_action: idle_action_store_key(*action),
+                delay_seconds: i32::try_from(delay.as_secs())?,
+            })
+        })
+        .collect::<Result<Vec<_>, StoreError>>()?;
+    connection.immediate_transaction(|connection| {
+        diesel::delete(idle_action_delays::table).execute(connection)?;
+        diesel::insert_into(idle_action_delays::table)
+            .values(new_delays)
+            .execute(connection)?;
+        Ok(())
+    })
+}

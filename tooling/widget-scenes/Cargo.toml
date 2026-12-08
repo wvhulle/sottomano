@@ -16,7 +16,13 @@ sottomano-compositors = { path = "../../compositors/connection", features = ["ni
 sottomano-system-readings = { path = "../../system-readings", features = ["test-support"] }
 sottomano-system-commands = { path = "../../system-commands" }
 corredo = { path = "../../corredo" }
-sottomano-menus = { path = "../../menus" }
+sottomano-panel-menus = { path = "../../panel-menus" }
+sottomano-panel-nodes = { path = "../../panel-nodes" }
+sottomano-bottom-start-zone = { path = "../../zones/bottom-start" }
+sottomano-bottom-end-zone = { path = "../../zones/bottom-end" }
+sottomano-top-center-zone = { path = "../../zones/top-center" }
+sottomano-top-end-zone = { path = "../../zones/top-end" }
+sottomano-top-start-zone = { path = "../../zones/top-start" }
 bytesize.workspace = true
 chrono.workspace = true
 jiff.workspace = true
@@ -34,3 +40,6 @@ rusty-money.workspace = true
 situo-client.workspace = true
 uom.workspace = true
 zbus.workspace = true
+
+[dev-dependencies]
+sha2 = "0.10.9"

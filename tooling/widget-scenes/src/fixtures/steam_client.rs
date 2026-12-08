@@ -1,21 +1,8 @@
 use std::path::PathBuf;
 
 use bytesize::ByteSize;
-use sottomano_menus::{
-    group_menus::group_menu_state::GroupMenuTopic,
-    panel_menus::menu_routing::PanelMenusMessage,
-    top_end_zone::{
-        TopEndMessage,
-        gaming_menu::{
-            menu_routing::GamingMenuMessage,
-            steam_downloads_group::SteamDownloadsMessage,
-            steam_games_group::{
-                SteamGamesMessage, library_groups::SteamGameMessage,
-                protondb_rating::ProtonDbMessage,
-            },
-        },
-    },
-};
+use sottomano_panel_menus::panel_menus::menu_routing::PanelMenusMessage;
+use sottomano_panel_nodes::group_menus::group_menu_state::GroupMenuTopic;
 use sottomano_surfaces::{
     background_runtime::clock::Clock, indicator_group_identity::IndicatorGroupFamily,
 };
@@ -33,6 +20,16 @@ use sottomano_system_readings::{
     },
 };
 use sottomano_toml_config::{Config, screen_edges::Position};
+use sottomano_top_end_zone::{
+    TopEndMessage,
+    gaming_menu::{
+        menu_routing::GamingMenuMessage,
+        steam_downloads_group::SteamDownloadsMessage,
+        steam_games_group::{
+            SteamGamesMessage, library_groups::SteamGameMessage, protondb_rating::ProtonDbMessage,
+        },
+    },
+};
 use uom::si::{f64::InformationRate, information_rate::megabit_per_second};
 
 use crate::showcased_group::{MenuSeed, ShowcasedGroup};

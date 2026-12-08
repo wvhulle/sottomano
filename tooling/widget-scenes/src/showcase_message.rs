@@ -1,12 +1,11 @@
 use iced_exwlshell::SurfaceRegionsCollector;
 use sottomano_compositor_model::compositor_requests::CompositorRequestFailure;
-use sottomano_menus::{
-    bottom_start_zone::settings_menu::appearance_presets::AppearancePreset,
-    group_indicators::{
-        group_events::GroupEvent, indicator_group_interaction::IndicatorGroupInteraction,
-    },
-    group_menus::group_menu_state::GroupMenuMessage,
+use sottomano_panel_menus::{
+    group_events::GroupEvent, indicator_group_interaction::IndicatorGroupInteraction,
     panel_menus::menu_routing::PanelMenusMessage,
+};
+use sottomano_panel_nodes::{
+    appearance_presets::AppearancePreset, group_menus::group_menu_state::GroupMenuMessage,
 };
 use sottomano_surfaces::{
     background_runtime::{clock::Clock, layer_surfaces::SurfaceRequest},

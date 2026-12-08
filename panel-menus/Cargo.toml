@@ -1,0 +1,24 @@
+[package]
+name = "sottomano-panel-menus"
+publish.workspace = true
+edition.workspace = true
+version.workspace = true
+license.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+sottomano-panel-nodes = { path = "../panel-nodes" }
+sottomano-bottom-start-zone = { path = "../zones/bottom-start" }
+sottomano-bottom-end-zone = { path = "../zones/bottom-end" }
+sottomano-top-center-zone = { path = "../zones/top-center" }
+sottomano-top-end-zone = { path = "../zones/top-end" }
+sottomano-top-start-zone = { path = "../zones/top-start" }
+sottomano-surfaces = { path = "../surfaces" }
+corredo = { path = "../corredo", features = ["chrono", "karaoke", "markup"] }
+sottomano-toml-config = { path = "../toml-config" }
+sottomano-system-readings = { path = "../system-readings" }
+sottomano-system-commands = { path = "../system-commands" }
+iced.workspace = true
+zbus.workspace = true

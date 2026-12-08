@@ -2,38 +2,30 @@ use std::{collections::HashMap, path::Path};
 
 use corredo::popovers::MenuRowLayout;
 use iced::{Element, Task, widget::Row};
+use sottomano_bottom_end_zone::{
+    BottomEndMessage, session_menu::menu_routing::SessionMenuFromParent,
+};
+use sottomano_bottom_start_zone::{BottomStartMessage, settings_menu::SettingsMenuFromParent};
 use sottomano_compositor_model::{
     compositor_output_facts::OutputInfo, compositor_window_state::CompositorWindowState,
 };
 use sottomano_compositors::compositor_connection::CompositorKind;
-use sottomano_menus::{
-    bottom_end_zone::{BottomEndMessage, session_menu::menu_routing::SessionMenuFromParent},
-    bottom_start_zone::{BottomStartMessage, settings_menu::SettingsMenuFromParent},
-    group_indicators::{
-        group_events::GroupEvent,
-        indicator_group_interaction::IndicatorGroupInteraction,
-        node_tree::{
-            CascadeGroup, DrawPlacement, MenuFocus, NodeAction, NodeStateChange, NodeStateMessage,
-            NodeTarget, PanelNode,
-        },
+use sottomano_panel_menus::{
+    group_events::GroupEvent,
+    indicator_group_interaction::IndicatorGroupInteraction,
+    panel_menus::{PanelMenus, menu_routing::PanelMenusMessage},
+};
+use sottomano_panel_nodes::{
+    app_launcher_menu::AppLauncherMenu,
+    group_indicators::node_tree::{
+        CascadeGroup, DrawPlacement, MenuFocus, NodeAction, NodeStateChange, NodeStateMessage,
+        NodeTarget, PanelNode,
     },
     group_menus::{
         group_menu_settings::GroupMenuSettingsPanel,
         group_menu_state::{GroupMenuMessage, GroupMenuTopic, NodeStates, family_topic},
     },
-    panel_menus::{
-        PanelMenus, app_launcher_menu::AppLauncherMenu, menu_routing::PanelMenusMessage,
-        menu_update::ShellRequest,
-    },
-    top_center_zone::{
-        TopCenterMessage,
-        agenda_menu::{
-            menu_routing::AgendaMenuFromParent,
-            notification_group::pending_notifications::NotificationStatus,
-        },
-    },
-    top_end_zone::{TopEndMessage, display_menu::menu_routing::DisplayMenuFromParent},
-    top_start_zone::TopStartMessage,
+    menu_update::ShellRequest,
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
@@ -51,6 +43,15 @@ use sottomano_system_readings::desktop_windows_apps::{
     desktop_entries::DesktopEntries, window_edge_placement::Placement,
 };
 use sottomano_toml_config::{Config, SecretPaths, screen_edges::Position};
+use sottomano_top_center_zone::{
+    TopCenterMessage,
+    agenda_menu::{
+        menu_routing::AgendaMenuFromParent,
+        notification_group::pending_notifications::NotificationStatus,
+    },
+};
+use sottomano_top_end_zone::{TopEndMessage, display_menu::menu_routing::DisplayMenuFromParent};
+use sottomano_top_start_zone::TopStartMessage;
 
 use crate::showcase_message::{ShowcaseInteraction, ShowcaseMessage};
 

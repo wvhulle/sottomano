@@ -1,16 +1,16 @@
 use std::collections::HashMap;
 
 use corredo::popovers::NestedMenuAction;
-use sottomano_menus::{
-    group_indicators::indicator_group_interaction::IndicatorGroupInteraction,
-    group_menus::group_menu_state::{GroupMenuMessage, GroupMenuTopic},
-    panel_menus::app_launcher_menu::{
+use sottomano_panel_menus::indicator_group_interaction::IndicatorGroupInteraction;
+use sottomano_panel_nodes::{
+    app_launcher_menu::{
         AppLauncherMenu,
         app_ranking::{
             AppLaunchUsage, FrequentApp, FrequentAppScope, OutputFrequentApps,
             WorkspaceWindowPresence,
         },
     },
+    group_menus::group_menu_state::{GroupMenuMessage, GroupMenuTopic},
 };
 use sottomano_system_readings::desktop_windows_apps::desktop_entry_app_catalog::{
     AppCategory, AppDescription, LaunchSurface, LaunchableApp, OpenAppWindows,

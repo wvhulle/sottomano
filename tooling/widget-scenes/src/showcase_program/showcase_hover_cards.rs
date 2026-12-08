@@ -1,5 +1,5 @@
 use iced::Task;
-use sottomano_menus::group_menus::group_menu_state::{GroupMenuMessage, OpenGroupMenu};
+use sottomano_panel_nodes::group_menus::group_menu_state::{GroupMenuMessage, OpenGroupMenu};
 use sottomano_surfaces::{
     hover_cards::{
         AnchorEvent, HoverCardMessage, HoverTarget, PointerPresence, PopupKind,

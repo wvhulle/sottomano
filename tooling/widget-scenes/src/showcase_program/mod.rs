@@ -18,8 +18,8 @@ use iced::{
 use iced_controller_diagram::ControllerArtwork;
 use iced_exwlshell::SurfaceRegionsCollector;
 use iced_test::program::{Preset, Program};
-use sottomano_menus::{
-    bottom_start_zone::settings_menu::appearance_presets::ShellAppearance,
+use sottomano_panel_nodes::{
+    appearance_presets::ShellAppearance,
     group_menus::group_menu_state::{GroupMenuMessage, NodeStates},
 };
 use sottomano_surfaces::{

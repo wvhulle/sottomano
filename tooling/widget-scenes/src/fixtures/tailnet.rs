@@ -2,19 +2,8 @@ use std::collections::BTreeMap;
 
 use bytesize::ByteSize;
 use chrono::TimeDelta;
-use sottomano_menus::{
-    group_menus::group_menu_state::GroupMenuTopic,
-    panel_menus::menu_routing::PanelMenusMessage,
-    top_start_zone::{
-        TopStartMessage,
-        network_menu::{
-            menu_routing::NetworkMenuMessage,
-            tailnet_group::{
-                TailnetMessage, inbound_access::InboundAccessMessage, tailnet_presses::TailnetPress,
-            },
-        },
-    },
-};
+use sottomano_panel_menus::panel_menus::menu_routing::PanelMenusMessage;
+use sottomano_panel_nodes::group_menus::group_menu_state::GroupMenuTopic;
 use sottomano_surfaces::{
     background_runtime::clock::Clock, indicator_group_identity::IndicatorGroupFamily,
 };
@@ -31,6 +20,15 @@ use sottomano_system_readings::network_connectivity::{
     },
 };
 use sottomano_toml_config::{Config, screen_edges::Position};
+use sottomano_top_start_zone::{
+    TopStartMessage,
+    network_menu::{
+        menu_routing::NetworkMenuMessage,
+        tailnet_group::{
+            TailnetMessage, inbound_access::InboundAccessMessage, tailnet_presses::TailnetPress,
+        },
+    },
+};
 
 use crate::showcased_group::{MenuSeed, ShowcasedGroup};
 

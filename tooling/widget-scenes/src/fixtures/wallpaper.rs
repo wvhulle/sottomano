@@ -1,14 +1,5 @@
-use sottomano_menus::{
-    group_menus::group_menu_state::GroupMenuTopic,
-    panel_menus::menu_routing::PanelMenusMessage,
-    top_end_zone::{
-        TopEndMessage,
-        display_menu::{
-            menu_routing::DisplayMenuMessage,
-            wallpaper_group::{WallpaperMessage, wallpaper_lookup::Lookup},
-        },
-    },
-};
+use sottomano_panel_menus::panel_menus::menu_routing::PanelMenusMessage;
+use sottomano_panel_nodes::group_menus::group_menu_state::GroupMenuTopic;
 use sottomano_surfaces::{
     background_runtime::clock::Clock, indicator_group_identity::IndicatorGroupFamily,
 };
@@ -17,6 +8,13 @@ use sottomano_system_readings::wallpaper_place_article::unsplash_photo_article::
     Position, Wallpaper, WikipediaArticle,
 };
 use sottomano_toml_config::{Config, screen_edges};
+use sottomano_top_end_zone::{
+    TopEndMessage,
+    display_menu::{
+        menu_routing::DisplayMenuMessage,
+        wallpaper_group::{WallpaperMessage, wallpaper_lookup::Lookup},
+    },
+};
 use uom::si::{angle::degree, f64::Angle};
 
 use crate::showcased_group::{MenuSeed, ShowcasedGroup};

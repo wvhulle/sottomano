@@ -1,7 +1,7 @@
 use std::sync::Arc;
 
 use iced::Task;
-use sottomano_menus::panel_menus::{app_launcher_menu, app_launcher_menu::AppLauncherMessage};
+use sottomano_panel_nodes::{app_launcher_menu, app_launcher_menu::AppLauncherMessage};
 use sottomano_system_readings::desktop_windows_apps::{
     app_launch_history::Launch, desktop_entries::DesktopEntries,
 };

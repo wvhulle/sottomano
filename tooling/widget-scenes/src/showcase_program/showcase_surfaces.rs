@@ -5,15 +5,18 @@ use iced::{
     widget::{Column, Row, container},
 };
 use sottomano_compositor_model::compositor_window_state::CompositorWindowState;
-use sottomano_menus::{
-    group_indicators::{
-        group_events::GroupEvent, indicator_group_interaction::IndicatorGroupInteraction,
-        node_tree::MenuFocus,
-    },
+use sottomano_panel_menus::{
+    group_events::GroupEvent,
+    group_menu_cascade::{MenuContents, SideCard, topic_menu_surfaces},
+    indicator_group_interaction::IndicatorGroupInteraction,
+    panel_menus::app_launcher_menu_entries::app_launcher_entries,
+};
+use sottomano_panel_nodes::{
+    group_indicators::node_tree::MenuFocus,
     group_menus::{
         cascading_layout::popup_growth::growth_away_from,
         group_menu_state::{GroupMenuMessage, GroupMenuTopic},
-        group_menu_view::{InspectionCard, MenuContents, SideCard, TopicAlerts, TopicMenuNode},
+        group_menu_view::{InspectionCard, TopicAlerts, TopicMenuNode},
         menu_rows::menu_row::{MenuAppearance, configured_nested_menu},
     },
 };
@@ -113,7 +116,8 @@ impl ShowcaseState {
                 )
             };
             configured_nested_menu(
-                launcher.group.menu_entries(
+                app_launcher_entries(
+                    &launcher.group,
                     &launcher.icon_catalog,
                     &self.config,
                     SHOWCASE_OUTPUT,
@@ -150,7 +154,8 @@ impl ShowcaseState {
                 | ShowcasedGroup::WorkspaceSidebar(_)
                 | ShowcasedGroup::Toasts(_) => Vec::new(),
             };
-            self.group_menu(kind).surfaces(
+            topic_menu_surfaces(
+                &self.group_menu(kind),
                 MenuContents::Groups {
                     groups,
                     side_card: self.inspected_side_card(),

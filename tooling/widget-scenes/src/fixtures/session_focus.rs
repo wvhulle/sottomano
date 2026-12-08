@@ -1,16 +1,7 @@
 use std::time::Duration;
 
-use sottomano_menus::{
-    group_menus::group_menu_state::GroupMenuTopic,
-    panel_menus::menu_routing::PanelMenusMessage,
-    top_center_zone::{
-        TopCenterMessage,
-        agenda_menu::{
-            menu_routing::AgendaMenuMessage,
-            session_focus_group::{SessionFocusMessage, TrackerMessage},
-        },
-    },
-};
+use sottomano_panel_menus::panel_menus::menu_routing::PanelMenusMessage;
+use sottomano_panel_nodes::group_menus::group_menu_state::GroupMenuTopic;
 use sottomano_surfaces::{
     background_runtime::clock::Clock, indicator_group_identity::IndicatorGroupFamily,
 };
@@ -20,6 +11,13 @@ use sottomano_system_readings::login_session_presence::{
     wayland_idle_notify::IdleEdge,
 };
 use sottomano_toml_config::{Config, screen_edges::Position};
+use sottomano_top_center_zone::{
+    TopCenterMessage,
+    agenda_menu::{
+        menu_routing::AgendaMenuMessage,
+        session_focus_group::{SessionFocusMessage, TrackerMessage},
+    },
+};
 
 use crate::showcased_group::{MenuSeed, ShowcasedGroup, ShowcasedMenus};
 

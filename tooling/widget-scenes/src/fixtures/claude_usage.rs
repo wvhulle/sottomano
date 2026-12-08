@@ -1,20 +1,18 @@
 use chrono::TimeDelta;
 use rust_decimal::Decimal;
 use rusty_money::iso;
-use sottomano_menus::{
-    bottom_end_zone::{
-        BottomEndMessage,
-        services_menu::{
-            claude_usage_group::{
-                ClaudeUsageMessage, ccusage_block::CcusageBlockMessage,
-                ccusage_periods::CcusagePeriodsMessage, usage_windows::UsageWindowsMessage,
-            },
-            menu_routing::ServicesMenuMessage,
+use sottomano_bottom_end_zone::{
+    BottomEndMessage,
+    services_menu::{
+        claude_usage_group::{
+            ClaudeUsageMessage, ccusage_block::CcusageBlockMessage,
+            ccusage_periods::CcusagePeriodsMessage, usage_windows::UsageWindowsMessage,
         },
+        menu_routing::ServicesMenuMessage,
     },
-    group_menus::group_menu_state::GroupMenuTopic,
-    panel_menus::menu_routing::PanelMenusMessage,
 };
+use sottomano_panel_menus::panel_menus::menu_routing::PanelMenusMessage;
+use sottomano_panel_nodes::group_menus::group_menu_state::GroupMenuTopic;
 use sottomano_surfaces::{
     background_runtime::clock::Clock, indicator_group_identity::IndicatorGroupFamily,
 };

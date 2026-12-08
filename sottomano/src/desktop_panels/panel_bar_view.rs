@@ -8,21 +8,17 @@ use iced::{
     alignment::Vertical,
     widget::{Row, column, container, mouse_area, row},
 };
-use sottomano_menus::{
-    bottom_end_zone::BottomEndFromParent,
-    bottom_start_zone::{
-        BottomStartFromParent, settings_menu::panel_settings_group::PanelGroupFraming,
-    },
-    group_indicators::{
-        group_events::GroupEvent,
-        indicator_group_interaction::IndicatorGroupInteraction,
-        node_tree::{DrawPlacement, PanelNode},
-    },
+use sottomano_bottom_end_zone::BottomEndFromParent;
+use sottomano_bottom_start_zone::BottomStartFromParent;
+use sottomano_panel_menus::{
+    group_events::GroupEvent, indicator_group_interaction::IndicatorGroupInteraction,
+    panel_menus::menu_routing::PanelMenusMessage,
+};
+use sottomano_panel_nodes::{
+    group_indicators::node_tree::{DrawPlacement, PanelNode},
     group_menus::{group_menu_state::GroupMenuTopic, group_menu_view::TopicMenuNode},
-    panel_menus::{menu_routing::PanelMenusMessage, panel_zones::ZoneHandles},
-    top_center_zone::TopCenterFromParent,
-    top_end_zone::TopEndFromParent,
-    top_start_zone::TopStartFromParent,
+    panel_layout::PanelGroupFraming,
+    panel_zones::ZoneHandles,
 };
 use sottomano_surfaces::{
     desktop_panels::{
@@ -36,6 +32,9 @@ use sottomano_surfaces::{
     workspace_switcher::{inline_strip, switcher_state::WorkspacesPlacement},
 };
 use sottomano_toml_config::screen_edges::Position;
+use sottomano_top_center_zone::TopCenterFromParent;
+use sottomano_top_end_zone::TopEndFromParent;
+use sottomano_top_start_zone::TopStartFromParent;
 
 use crate::{
     desktop_panels::{PanelBarComposition, PanelZone, PanelZoneEntry},
@@ -99,7 +98,7 @@ impl DesktopShell {
         ZoneHandles {
             group_menus: &self.panel_contents.group_menus,
             assets: self.window_assets(),
-            alerts: &self.panel_alerts,
+            alerts: &self.panel_alerts.summaries,
             hover_card: &self.hover_card,
             output,
             position,

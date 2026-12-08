@@ -1,4 +1,4 @@
-use sottomano_menus::group_menus::group_menu_state::GroupMenuTopic;
+use sottomano_panel_nodes::group_menus::group_menu_state::GroupMenuTopic;
 use sottomano_toml_config::screen_edges::Position;
 
 use crate::desktop_panels::{

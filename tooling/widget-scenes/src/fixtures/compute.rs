@@ -1,20 +1,8 @@
 use std::time::Duration;
 
-use sottomano_menus::{
-    group_indicators::toggle_control::ToggleMessage,
-    group_menus::group_menu_state::GroupMenuTopic,
-    panel_menus::menu_routing::PanelMenusMessage,
-    top_start_zone::{
-        TopStartMessage,
-        hardware_menu::{
-            compute_group::{
-                ComputeMessage, cpu_identity::CpuIdentityMessage, cpu_load::CpuLoadMessage,
-                cpu_power_draw::CpuPowerDrawMessage, cpu_temperature::CpuTemperatureMessage,
-                x3d_cache_mode::X3dCacheModeMessage,
-            },
-            menu_routing::HardwareMenuMessage,
-        },
-    },
+use sottomano_panel_menus::panel_menus::menu_routing::PanelMenusMessage;
+use sottomano_panel_nodes::{
+    group_indicators::toggle_control::ToggleMessage, group_menus::group_menu_state::GroupMenuTopic,
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock, indicator_group_identity::IndicatorGroupFamily,
@@ -41,6 +29,17 @@ use sottomano_system_readings::{
 use sottomano_toml_config::{
     Config, panel_menus::hardware_menu::temperature_sensors::ThresholdOverrides,
     screen_edges::Position,
+};
+use sottomano_top_start_zone::{
+    TopStartMessage,
+    hardware_menu::{
+        compute_group::{
+            ComputeMessage, cpu_identity::CpuIdentityMessage, cpu_load::CpuLoadMessage,
+            cpu_power_draw::CpuPowerDrawMessage, cpu_temperature::CpuTemperatureMessage,
+            x3d_cache_mode::X3dCacheModeMessage,
+        },
+        menu_routing::HardwareMenuMessage,
+    },
 };
 use uom::si::{
     f64::{Frequency, Power, Ratio, ThermodynamicTemperature},

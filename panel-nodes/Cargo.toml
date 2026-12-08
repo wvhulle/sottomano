@@ -1,0 +1,25 @@
+[package]
+name = "sottomano-panel-nodes"
+publish.workspace = true
+edition.workspace = true
+version.workspace = true
+license.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+sottomano-surfaces = { path = "../surfaces" }
+corredo = { path = "../corredo", features = ["chrono", "karaoke", "markup"] }
+sottomano-toml-config = { path = "../toml-config" }
+sottomano-compositor-model = { path = "../compositors/model" }
+sottomano-compositors = { path = "../compositors/connection" }
+sottomano-system-readings = { path = "../system-readings" }
+sottomano-system-commands = { path = "../system-commands" }
+bytesize.workspace = true
+chrono.workspace = true
+diesel.workspace = true
+iced.workspace = true
+notulist-client.workspace = true
+tracing.workspace = true
+uom.workspace = true

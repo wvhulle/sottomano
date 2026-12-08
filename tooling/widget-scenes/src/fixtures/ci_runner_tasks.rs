@@ -1,14 +1,12 @@
 use std::time::Duration;
 
 use bytesize::ByteSize;
-use sottomano_menus::{
-    bottom_end_zone::{
-        BottomEndMessage,
-        services_menu::{ci_runs_group::CiRunsMessage, menu_routing::ServicesMenuMessage},
-    },
-    group_menus::group_menu_state::GroupMenuTopic,
-    panel_menus::menu_routing::PanelMenusMessage,
+use sottomano_bottom_end_zone::{
+    BottomEndMessage,
+    services_menu::{ci_runs_group::CiRunsMessage, menu_routing::ServicesMenuMessage},
 };
+use sottomano_panel_menus::panel_menus::menu_routing::PanelMenusMessage;
+use sottomano_panel_nodes::group_menus::group_menu_state::GroupMenuTopic;
 use sottomano_surfaces::{
     background_runtime::clock::Clock, indicator_group_identity::IndicatorGroupFamily,
 };

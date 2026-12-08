@@ -2,11 +2,9 @@ use std::collections::HashMap;
 
 use corredo::popovers::{IconColumn, MenuRowLayout};
 use iced::{Task, window::Id};
-use sottomano_menus::{
-    group_indicators::{
-        group_notices::ShellNotice, indicator_group_interaction::IndicatorGroupInteraction,
-    },
-    group_menus::group_menu_state::GroupMenuMessage,
+use sottomano_panel_menus::indicator_group_interaction::IndicatorGroupInteraction;
+use sottomano_panel_nodes::{
+    group_indicators::group_notices::ShellNotice, group_menus::group_menu_state::GroupMenuMessage,
 };
 use sottomano_surfaces::{
     hover_cards::PopupMessage,

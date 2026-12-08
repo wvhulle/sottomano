@@ -15,13 +15,13 @@ use sottomano_compositor_model::{
     compositor_window_state::CompositorWindowState,
 };
 use sottomano_compositors::compositor_connection::CompositorKind;
-use sottomano_menus::{
+use sottomano_panel_menus::panel_menus::{
+    menu_routing::PanelMenusMessage, panel_alerts::PanelAlerts,
+};
+use sottomano_panel_nodes::{
+    app_launcher_menu::AppLauncherMenu,
     group_indicators::node_tree::NodeStateMessage,
     group_menus::group_menu_state::{GroupMenuMessage, OpenGroupMenu},
-    panel_menus::{
-        app_launcher_menu::AppLauncherMenu, menu_routing::PanelMenusMessage,
-        panel_zones::PanelAlerts,
-    },
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,

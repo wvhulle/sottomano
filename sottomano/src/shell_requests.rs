@@ -1,22 +1,21 @@
 use iced::Task;
+use sottomano_bottom_end_zone::{
+    BottomEndMessage,
+    session_menu::{
+        idle_pause_groups::IdlePauseMessage, menu_routing::SessionMenuMessage,
+        tray_group::TrayMessage,
+    },
+};
 use sottomano_compositor_model::compositor_requests::CompositorRequest;
-use sottomano_menus::{
-    bottom_end_zone::{
-        BottomEndMessage,
-        session_menu::{
-            idle_pause_groups::IdlePauseMessage, menu_routing::SessionMenuMessage,
-            tray_group::TrayMessage,
-        },
-    },
-    bottom_start_zone::settings_menu::{
-        appearance_presets::AppearancePreset, layer_appearance_controls::AppearanceMessage,
-    },
+use sottomano_panel_menus::panel_menus::{
+    appearance_adoption::PresetAdoption, menu_routing::PanelMenusMessage,
+};
+use sottomano_panel_nodes::{
+    appearance_presets::AppearancePreset,
     group_indicators::{app_window_focus::AppWindowFocus, node_tree::NodeAction},
     group_menus::group_menu_state::{GroupMenuMessage, family_topic},
-    panel_menus::{
-        appearance_adoption::PresetAdoption, menu_routing::PanelMenusMessage,
-        menu_update::ShellRequest,
-    },
+    layer_appearance_controls::AppearanceMessage,
+    menu_update::ShellRequest,
 };
 use sottomano_surfaces::background_runtime::{
     background_work::compositor_request,

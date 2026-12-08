@@ -1,12 +1,12 @@
 use iced::Task;
-use sottomano_menus::{
-    bottom_start_zone::settings_menu::appearance_presets::AppearancePreset,
-    group_indicators::{
-        indicator_group_interaction::IndicatorGroupInteraction,
-        node_tree::{NodeStateChange, NodeStateMessage, NodeTarget},
-    },
-    group_menus::group_menu_state::{GroupMenuMessage, GroupMenuPin, PanelPin, PanelPinDuration},
+use sottomano_panel_menus::{
+    indicator_group_interaction::IndicatorGroupInteraction,
     panel_menus::menu_routing::PanelMenusMessage,
+};
+use sottomano_panel_nodes::{
+    appearance_presets::AppearancePreset,
+    group_indicators::node_tree::{NodeStateChange, NodeStateMessage, NodeTarget},
+    group_menus::group_menu_state::{GroupMenuMessage, GroupMenuPin, PanelPin, PanelPinDuration},
 };
 use sottomano_surfaces::{
     hover_cards::{HoverTarget, PopupMessage},

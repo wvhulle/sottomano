@@ -1,6 +1,6 @@
 use std::{borrow::Cow, time::Duration};
 
-use sottomano_menus::group_menus::group_menu_state::GroupMenuTopic;
+use sottomano_panel_nodes::group_menus::group_menu_state::GroupMenuTopic;
 use sottomano_surfaces::{
     hover_cards::HoverTarget,
     indicator_group_identity::{

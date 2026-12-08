@@ -1,6 +1,6 @@
 use iced::Rectangle;
 use iced_test::selector::{Candidate, Selector};
-use sottomano_menus::group_menus::group_menu_state::{GroupMenuPin, PanelPin};
+use sottomano_panel_nodes::group_menus::group_menu_state::{GroupMenuPin, PanelPin};
 use sottomano_surfaces::{
     hover_cards::{HoverTarget, IndicatorKey},
     menu_handles::node_key::NodeKey,
