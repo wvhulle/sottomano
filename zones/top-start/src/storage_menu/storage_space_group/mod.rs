@@ -25,7 +25,7 @@ use sottomano_surfaces::{
         icon_glyph::IconGlyph,
         phosphor::{Phosphor, Weight},
     },
-    hover_cards::{CardHeader, hover_card_body::hover_card_source_delivery::HoverCard},
+    hover_cards::hover_card_body::hover_card_source_delivery::HoverCard,
     indicator_group_identity::{IndicatorGroupFamily, IndicatorGroupIdentity, NodeName},
     shell_theme::menu_row_metrics::menu_metrics,
 };
@@ -221,7 +221,6 @@ impl StorageSpaceGroup {
                 [mount_discovery_section(&self.discovery)],
                 Vec::new(),
                 Vec::new(),
-                CardHeader::Unheaded,
             )),
             None => None,
         }

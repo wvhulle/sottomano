@@ -10,7 +10,7 @@ use sottomano_toml_config::severity::Severity;
 use super::Section;
 use crate::{
     background_runtime::clock::Clock,
-    hover_cards::{CardHeader, HoverTarget, IndicatorKey, MouseGesture, PressAction},
+    hover_cards::{HoverTarget, IndicatorKey, MouseGesture, PinnedBreadcrumb, PressAction},
     indicator_group_identity::NodeName,
     menu_handles::menu_pins::GroupMenuPin,
 };
@@ -74,7 +74,15 @@ pub struct HoverCard {
     pub sections: Vec<Section>,
     pub gestures: Vec<PressAction>,
     pub alerts: Vec<AlertLine>,
-    pub header: CardHeader,
+}
+
+#[derive(Debug, Clone)]
+pub enum ShownHoverCard {
+    Floating(HoverCard),
+    Pinned {
+        breadcrumb: PinnedBreadcrumb,
+        card: HoverCard,
+    },
 }
 
 impl HoverCard {
@@ -82,14 +90,12 @@ impl HoverCard {
         sections: impl IntoIterator<Item = Section>,
         mut gestures: Vec<PressAction>,
         alerts: Vec<AlertLine>,
-        header: CardHeader,
     ) -> Self {
         gestures.sort_by_key(|gesture| gesture.gesture);
         Self {
             sections: sections.into_iter().collect(),
             gestures,
             alerts,
-            header,
         }
     }
 
@@ -99,11 +105,11 @@ impl HoverCard {
         target: &HoverTarget,
         card_key: &IndicatorKey,
         alerts: Vec<AlertLine>,
-    ) -> Self {
+    ) -> ShownHoverCard {
         let HoverTarget::PinnedOnPanel(panel_pin) = target else {
-            return Self { alerts, ..self };
+            return ShownHoverCard::Floating(Self { alerts, ..self });
         };
-        let header = CardHeader::Pinned {
+        let breadcrumb = PinnedBreadcrumb {
             group_title: NodeName::fixed(card_key.group.family.title()),
             pin: panel_pin.clone(),
         };
@@ -119,7 +125,10 @@ impl HoverCard {
                 does: Cow::Borrowed("expand or collapse the group"),
             });
         }
-        Self::new(self.sections, gestures, alerts, header)
+        ShownHoverCard::Pinned {
+            breadcrumb,
+            card: Self::new(self.sections, gestures, alerts),
+        }
     }
 }
 

@@ -12,7 +12,7 @@ use crate::{
     background_runtime::layer_surfaces::{PanelEdge, SurfaceRequest},
     hover_cards::{
         HoverCardMessage, HoverTarget, PopupKind, WidgetAnchor,
-        hover_card_body::hover_card_source_delivery::HoverCard,
+        hover_card_body::hover_card_source_delivery::ShownHoverCard,
         hover_card_transition::{CardRetention, Departed},
         laid_out_anchors::{AnchorVisibility, LaidOutAnchors, WidgetLiveness},
     },
@@ -59,7 +59,7 @@ enum KeyboardGrab {
 
 #[derive(Default)]
 pub struct HoverCardHost {
-    pub tooltip: PopupSlot<HoverCard>,
+    pub tooltip: PopupSlot<ShownHoverCard>,
     pub menu: PopupSlot<()>,
     keyboard_grab: KeyboardGrab,
     laid_out_anchors: LaidOutAnchors,
@@ -220,7 +220,7 @@ impl HoverCardHost {
         ]
     }
 
-    pub fn dismiss_tooltip(&mut self, departing: Option<Departed<HoverCard>>, now: Instant) {
+    pub fn dismiss_tooltip(&mut self, departing: Option<Departed<ShownHoverCard>>, now: Instant) {
         self.tooltip.dismiss(departing, now);
     }
 

@@ -139,12 +139,9 @@ impl From<MouseGesture> for IconGlyph {
 }
 
 #[derive(Debug, Clone, PartialEq)]
-pub enum CardHeader {
-    Unheaded,
-    Pinned {
-        group_title: NodeName,
-        pin: Box<PanelPin>,
-    },
+pub struct PinnedBreadcrumb {
+    pub group_title: NodeName,
+    pub pin: Box<PanelPin>,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq)]

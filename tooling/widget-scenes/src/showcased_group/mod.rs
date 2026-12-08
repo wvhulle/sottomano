@@ -14,7 +14,7 @@ use sottomano_panel_nodes::{
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
-    hover_cards::{HoverTarget, hover_card_body::hover_card_source_delivery::HoverCard},
+    hover_cards::{HoverTarget, hover_card_body::hover_card_source_delivery::ShownHoverCard},
     icon_catalog::drawable_icon_catalog::IconCatalog,
     indicator_group_identity::IndicatorGroupFamily,
     shell_theme::shell_layer_appearance::LayerAppearance,
@@ -210,7 +210,7 @@ impl ShowcasedGroup {
         config: &Config,
         group_menus: &NodeStates,
         clock: Clock,
-    ) -> Option<HoverCard> {
+    ) -> Option<ShownHoverCard> {
         match self {
             ShowcasedGroup::Menus(menus) => {
                 let card_key = hovered_card_key(target)?;
@@ -219,7 +219,9 @@ impl ShowcasedGroup {
                     .map(|row_card| row_card.shown_for(target, &card_key, Vec::new()))
             }
             ShowcasedGroup::BottomPanel(session) | ShowcasedGroup::WorkspaceSidebar(session) => {
-                session.standalone_hover_card(target, config, clock)
+                session
+                    .standalone_hover_card(target, config, clock)
+                    .map(ShownHoverCard::Floating)
             }
             ShowcasedGroup::AppLauncher(_)
             | ShowcasedGroup::WindowMenuBar(_)

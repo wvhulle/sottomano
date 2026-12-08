@@ -24,8 +24,11 @@ use sottomano_surfaces::{
     background_runtime::{clock::Clock, layer_surfaces::PanelEdge},
     desktop_panels::panel_frame::{inward_outlined_sides, panel_frame},
     hover_cards::{
-        CardHeader, HoverTarget, PopupKind,
-        hover_card_body::{Section, hover_card_source_delivery::HoverCard},
+        HoverTarget, PopupKind,
+        hover_card_body::{
+            Section,
+            hover_card_source_delivery::{HoverCard, ShownHoverCard},
+        },
         hover_card_surfaces::{CascadingMenu, HoverCardSurfaceStyle},
     },
     icon_catalog::window_icons::WindowAssets,
@@ -107,8 +110,7 @@ impl ShowcaseState {
         );
         let surfaces = if let ShowcasedGroup::AppLauncher(launcher) = &self.group {
             let app_card_view = |sections: Vec<Section>| {
-                let hover_card =
-                    HoverCard::new(sections, Vec::new(), Vec::new(), CardHeader::Unheaded);
+                let hover_card = HoverCard::new(sections, Vec::new(), Vec::new());
                 Some(
                     self.inspection_card(&hover_card)
                         .view(&self.config)
@@ -311,7 +313,7 @@ impl ShowcaseState {
         }
     }
 
-    pub(super) fn tooltip_content(&self, target: &HoverTarget) -> Option<HoverCard> {
+    pub(super) fn tooltip_content(&self, target: &HoverTarget) -> Option<ShownHoverCard> {
         self.group
             .described_hover_card(target, &self.config, &self.group_menus, self.clock)
     }

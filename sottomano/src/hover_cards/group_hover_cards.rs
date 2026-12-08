@@ -1,8 +1,8 @@
 use sottomano_panel_nodes::group_indicators::node_tree::hovered_card_key;
 use sottomano_surfaces::{
     hover_cards::{
-        CardHeader, HoverTarget, PressAction,
-        hover_card_body::hover_card_source_delivery::HoverCard,
+        HoverTarget, PressAction,
+        hover_card_body::hover_card_source_delivery::{HoverCard, ShownHoverCard},
     },
     menu_handles::node_key::NodeKey,
     window_list::{OutputWindows, WindowTarget},
@@ -12,9 +12,11 @@ use sottomano_surfaces::{
 use crate::desktop_shell::DesktopShell;
 
 impl DesktopShell {
-    fn indicator_hover_card(&self, target: &HoverTarget) -> Option<HoverCard> {
+    fn indicator_hover_card(&self, target: &HoverTarget) -> Option<ShownHoverCard> {
         if let Some(NodeKey::Menu(topic)) = target.node_key() {
-            return Some(self.topic_menu(topic).handle_card());
+            return Some(ShownHoverCard::Floating(
+                self.topic_menu(topic).handle_card(),
+            ));
         }
         let card_key = hovered_card_key(target)?;
         let row_card = if let Some(row_card) = self.row_card(&card_key) {
@@ -23,7 +25,7 @@ impl DesktopShell {
             let Some(NodeKey::Group(_)) = target.node_key() else {
                 return None;
             };
-            HoverCard::new(Vec::new(), Vec::new(), Vec::new(), CardHeader::Unheaded)
+            HoverCard::new(Vec::new(), Vec::new(), Vec::new())
         };
         Some(row_card.shown_for(
             target,
@@ -33,9 +35,11 @@ impl DesktopShell {
     }
 
     #[must_use]
-    pub fn described_hover_card(&self, target: &HoverTarget) -> Option<HoverCard> {
-        self.indicator_hover_card(target)
-            .or_else(|| self.standalone_hover_card(target))
+    pub fn described_hover_card(&self, target: &HoverTarget) -> Option<ShownHoverCard> {
+        self.indicator_hover_card(target).or_else(|| {
+            self.standalone_hover_card(target)
+                .map(ShownHoverCard::Floating)
+        })
     }
 
     fn window_press_actions(&self, window: u64) -> Vec<PressAction> {
@@ -61,7 +65,6 @@ impl DesktopShell {
                     .process_sections(&self.window_processes),
                 self.window_press_actions(*window),
                 Vec::new(),
-                CardHeader::Unheaded,
             )),
             HoverTarget::Window(WindowTarget::Usage(window)) => Some(HoverCard::new(
                 OutputWindows::window_identity_hover_card(&self.compositor, *window, self.clock)
@@ -76,7 +79,6 @@ impl DesktopShell {
                     ),
                 self.window_press_actions(*window),
                 Vec::new(),
-                CardHeader::Unheaded,
             )),
             HoverTarget::Workspace(workspace) => Some(HoverCard::new(
                 workspace_hover_card::hover_card(
@@ -92,13 +94,11 @@ impl DesktopShell {
                 ),
                 Vec::new(),
                 Vec::new(),
-                CardHeader::Unheaded,
             )),
             HoverTarget::WorkspaceOrder => Some(HoverCard::new(
                 Vec::new(),
                 workspace_order_press_actions(),
                 Vec::new(),
-                CardHeader::Unheaded,
             )),
             HoverTarget::WorkspaceFolding => Some(HoverCard::new(
                 Vec::new(),
@@ -106,7 +106,6 @@ impl DesktopShell {
                     .empty_workspace_folding
                     .press_actions(),
                 Vec::new(),
-                CardHeader::Unheaded,
             )),
             HoverTarget::PinnedOnPanel(_) | HoverTarget::Node(_) => None,
         }

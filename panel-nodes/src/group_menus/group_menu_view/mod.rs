@@ -8,8 +8,7 @@ use sottomano_surfaces::{
     desktop_panels::panel_screen_edge::panel_edge,
     glyph_icons::{icon_glyph::IconGlyph, phosphor::Phosphor},
     hover_cards::{
-        CardHeader, Gesture, HoverCardMessage, HoverTarget, MouseGesture, PopupMessage,
-        PressAction,
+        Gesture, HoverCardMessage, HoverTarget, MouseGesture, PopupMessage, PressAction,
         hover_card_body::hover_card_source_delivery::{AlertLine, HoverCard},
         hover_card_content::HoverCardContent,
         hoverable,
@@ -154,7 +153,6 @@ impl<'model> TopicMenuNode<'model> {
             Vec::new(),
             self.handle_press_actions(),
             self.alerts.lines.clone(),
-            CardHeader::Unheaded,
         )
     }
 }

@@ -1,7 +1,7 @@
 use iced::advanced::text::LineHeight;
 mod attached_panel;
 mod card_figure_views;
-mod pinned_card_header;
+mod pinned_breadcrumb;
 mod source_delivery_rows;
 
 use std::iter::once;
@@ -24,7 +24,7 @@ use crate::{
     background_runtime::clock::Clock,
     glyph_icons::icon_glyph::IconGlyph,
     hover_cards::{
-        PopupMessage, PressAction,
+        PinnedBreadcrumb, PopupMessage, PressAction,
         hover_card_body::{
             Caption, Section, SectionBadge, SectionContent,
             hover_card_source_delivery::{HoverCard, SourceDelivery},
@@ -87,22 +87,62 @@ impl<'card> HoverCardContent<'card> {
 
     #[must_use]
     pub fn view(self, frame: FrameStyle) -> Element<'static, PopupMessage> {
-        let title_rows = self.card_header_rows();
-        let gestures = &self.hover_card.gestures;
-        if self.hover_card.sections.is_empty() && title_rows.is_none() {
+        self.stacked_blocks(Vec::new(), frame)
+    }
+
+    #[must_use]
+    pub fn pinned_view(
+        self,
+        breadcrumb: &PinnedBreadcrumb,
+        frame: FrameStyle,
+    ) -> Element<'static, PopupMessage> {
+        self.stacked_blocks(vec![self.breadcrumb_block(breadcrumb)], frame)
+    }
+
+    fn stacked_blocks(
+        self,
+        leading_blocks: Vec<Element<'static, PopupMessage>>,
+        frame: FrameStyle,
+    ) -> Element<'static, PopupMessage> {
+        let card = self.hover_card;
+        let sections_block =
+            (!card.sections.is_empty()).then(|| self.sections_block(&card.sections, frame));
+        let framed_blocks: Vec<Element<'static, PopupMessage>> = leading_blocks
+            .into_iter()
+            .chain(sections_block)
+            .enumerate()
+            .flat_map(|(position, block)| {
+                (position > 0)
+                    .then(|| self.separator_rule())
+                    .into_iter()
+                    .chain(once(block))
+            })
+            .collect();
+        if card.gestures.is_empty() && card.alerts.is_empty() {
+            return equal_width_column(framed_blocks).into();
+        }
+        if framed_blocks.is_empty() {
             return self.attached_block(self.attached_content(), frame, frame.corner_radius());
         }
-        let section_views: Vec<Element<'static, PopupMessage>> = self
-            .hover_card
-            .sections
-            .iter()
-            .map(|section| self.section(section, frame))
-            .collect();
-        let content = equal_width_column(section_views)
-            .spacing(self.config.theme.spacing.group_gap)
-            .into();
-        let body: Element<'static, PopupMessage> = configured_scroll(
-            self.shell_below_title(title_rows, content),
+        equal_width_column(
+            framed_blocks
+                .into_iter()
+                .chain(once(self.attached_panel(self.attached_content(), frame))),
+        )
+        .into()
+    }
+
+    fn sections_block(
+        &self,
+        sections: &[Section],
+        frame: FrameStyle,
+    ) -> Element<'static, PopupMessage> {
+        let section_views = sections.iter().map(|section| self.section(section, frame));
+        configured_scroll(
+            container(
+                equal_width_column(section_views).spacing(self.config.theme.spacing.group_gap),
+            )
+            .padding(self.shell_padding()),
             Axis::Vertical,
             self.config,
         )
@@ -111,28 +151,11 @@ impl<'card> HoverCardContent<'card> {
             self.config.theme.line_widths.outlines_and_dividers,
             self.scroll_fade_extent_px(),
         ))
-        .into();
-        if gestures.is_empty() && self.hover_card.alerts.is_empty() {
-            return body;
-        }
-        equal_width_column([body, self.attached_panel(self.attached_content(), frame)]).into()
+        .into()
     }
 
     fn scroll_fade_extent_px(&self) -> f32 {
         self.config.group_menus.scroll_fade_rows * menu_metrics(self.config).row_height_px
-    }
-
-    fn shell_below_title(
-        &self,
-        title_rows: Option<Element<'static, PopupMessage>>,
-        content: Element<'static, PopupMessage>,
-    ) -> Element<'static, PopupMessage> {
-        container(
-            equal_width_column(title_rows.into_iter().chain(once(content)))
-                .spacing(self.config.theme.spacing.item_gap),
-        )
-        .padding(self.shell_padding())
-        .into()
     }
 
     #[must_use]
@@ -185,10 +208,6 @@ impl<'card> HoverCardContent<'card> {
 
     fn title_padding(&self) -> Padding {
         Padding::ZERO.left(self.config.theme.spacing.item_gap)
-    }
-
-    fn edge_row_padding(&self) -> Padding {
-        Padding::ZERO.horizontal(self.config.theme.spacing.surface_inset)
     }
 
     fn inset(&self, content: Element<'static, PopupMessage>) -> Element<'static, PopupMessage> {

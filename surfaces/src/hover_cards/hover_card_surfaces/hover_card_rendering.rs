@@ -14,7 +14,7 @@ use crate::{
     hover_cards::{
         HoverCardMessage, HoverTarget, PopupKind, PopupMessage,
         anchored_popup::{PopupMorph, PopupSurface, PressCatcher, anchored_popup},
-        hover_card_body::hover_card_source_delivery::HoverCard,
+        hover_card_body::hover_card_source_delivery::ShownHoverCard,
         hover_card_content::HoverCardContent,
         hover_card_transition::{CardRetention, ShownTarget},
     },
@@ -61,7 +61,7 @@ impl HoverCardHost {
         config: &'view Config,
         surface_style: HoverCardSurfaceStyle,
         assets: WindowAssets<'view>,
-        tooltip_of: impl Fn(&HoverTarget) -> Option<HoverCard>,
+        tooltip_of: impl Fn(&HoverTarget) -> Option<ShownHoverCard>,
         menu_of: impl Fn(&HoverTarget) -> Option<CascadingMenu<'view, Message>>,
         clock: Clock,
     ) -> Element<'view, Message> {
@@ -78,15 +78,21 @@ impl HoverCardHost {
         config: &'view Config,
         surface_style: HoverCardSurfaceStyle,
         assets: WindowAssets<'view>,
-        tooltip_of: impl Fn(&HoverTarget) -> Option<HoverCard>,
+        tooltip_of: impl Fn(&HoverTarget) -> Option<ShownHoverCard>,
         clock: Clock,
     ) -> Element<'view, Message> {
         let tooltip_frame = surface_style.tooltip.frame;
-        let describe = move |hover_card: &HoverCard| -> Element<'view, Message> {
-            Element::from(
-                HoverCardContent::new(hover_card, config, assets, clock).view(tooltip_frame),
-            )
-            .map(Message::from)
+        let describe = move |shown_card: &ShownHoverCard| -> Element<'view, Message> {
+            let card_view = match shown_card {
+                ShownHoverCard::Floating(card) => {
+                    HoverCardContent::new(card, config, assets, clock).view(tooltip_frame)
+                }
+                ShownHoverCard::Pinned { breadcrumb, card } => {
+                    HoverCardContent::new(card, config, assets, clock)
+                        .pinned_view(breadcrumb, tooltip_frame)
+                }
+            };
+            Element::from(card_view).map(Message::from)
         };
         let layer = PopupLayer {
             kind: PopupKind::Tooltip,

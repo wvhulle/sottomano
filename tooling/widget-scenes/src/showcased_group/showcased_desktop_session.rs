@@ -12,9 +12,7 @@ use sottomano_surfaces::{
         panel_slot_drag::PanelSlotContext,
         pointer_drag::{DragActivity, DragView},
     },
-    hover_cards::{
-        CardHeader, HoverTarget, hover_card_body::hover_card_source_delivery::HoverCard,
-    },
+    hover_cards::{HoverTarget, hover_card_body::hover_card_source_delivery::HoverCard},
     icon_catalog::{
         drawable_icon_catalog::IconCatalog, favicons::Favicons, window_icons::WindowAssets,
     },
@@ -142,7 +140,6 @@ impl ShowcasedDesktopSession {
                 OutputWindows::window_identity_hover_card(&self.compositor, *window, clock),
                 window_press_actions(*window),
                 Vec::new(),
-                CardHeader::Unheaded,
             )),
             HoverTarget::Window(WindowTarget::Inspect(window)) => Some(HoverCard::new(
                 self.output_windows
@@ -150,7 +147,6 @@ impl ShowcasedDesktopSession {
                     .process_sections(&WindowProcesses::default()),
                 window_press_actions(*window),
                 Vec::new(),
-                CardHeader::Unheaded,
             )),
             HoverTarget::Workspace(workspace) => Some(HoverCard::new(
                 workspace_hover_card::hover_card(
@@ -161,7 +157,6 @@ impl ShowcasedDesktopSession {
                 ),
                 Vec::new(),
                 Vec::new(),
-                CardHeader::Unheaded,
             )),
             _ => None,
         }

@@ -2,7 +2,7 @@ use corredo::{popovers::anchor_marker, theming::text_color};
 use iced::{
     Element, Length,
     alignment::Vertical,
-    widget::{Column, container, row, rule},
+    widget::{container, row, rule},
 };
 
 use super::HoverCardContent;
@@ -12,21 +12,17 @@ use crate::{
         icon_glyph::IconGlyph,
         phosphor::{Phosphor, Weight},
     },
-    hover_cards::{CardHeader, PopupMessage},
+    hover_cards::{PinnedBreadcrumb, PopupMessage},
     menu_handles::menu_pins::{GroupMenuPin, PanelPin, PanelPinDuration},
 };
 
 impl HoverCardContent<'_> {
-    pub(super) fn card_header_rows(&self) -> Option<Element<'static, PopupMessage>> {
-        let CardHeader::Pinned {
-            group_title,
-            pin: panel_pin,
-        } = &self.hover_card.header
-        else {
-            return None;
-        };
-        let group_name = self.small_dim_text(group_title.to_string());
-        let header: Element<'static, PopupMessage> = match &panel_pin.entry {
+    pub(super) fn breadcrumb_block(
+        &self,
+        breadcrumb: &PinnedBreadcrumb,
+    ) -> Element<'static, PopupMessage> {
+        let group_name = self.small_dim_text(breadcrumb.group_title.to_string());
+        let trail: Element<'static, PopupMessage> = match &breadcrumb.pin.entry {
             GroupMenuPin::Group(_) => group_name.into(),
             GroupMenuPin::Item(indicator_key) => row([
                 group_name.into(),
@@ -37,28 +33,22 @@ impl HoverCardContent<'_> {
             .align_y(Vertical::Center)
             .into(),
         };
-        let pin_control = self.pin_control((**panel_pin).clone());
-        let header_row: Element<'static, PopupMessage> = container(
+        container(
             row([
-                container(header)
+                container(trail)
                     .padding(self.title_padding())
                     .width(Length::Fill)
                     .into(),
-                pin_control,
+                self.pin_control((*breadcrumb.pin).clone()),
             ])
             .spacing(self.config.theme.spacing.item_gap)
             .align_y(Vertical::Center),
         )
-        .padding(self.edge_row_padding())
-        .into();
-        Some(
-            Column::with_children([header_row, self.separator_rule()])
-                .spacing(self.config.theme.spacing.item_gap)
-                .into(),
-        )
+        .padding(self.config.theme.spacing.surface_inset)
+        .into()
     }
 
-    fn separator_rule(&self) -> Element<'static, PopupMessage> {
+    pub(super) fn separator_rule(&self) -> Element<'static, PopupMessage> {
         rule::horizontal(self.config.theme.line_widths.outlines_and_dividers)
             .style(rule::default)
             .into()

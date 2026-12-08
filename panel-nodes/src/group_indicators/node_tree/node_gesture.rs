@@ -16,10 +16,7 @@ use sottomano_surfaces::{
         icon_glyph::IconGlyph,
         phosphor::{Phosphor, Weight},
     },
-    hover_cards::{
-        CardHeader,
-        hover_card_body::{Section, hover_card_source_delivery::HoverCard},
-    },
+    hover_cards::hover_card_body::{Section, hover_card_source_delivery::HoverCard},
 };
 use sottomano_toml_config::Config;
 
@@ -106,12 +103,7 @@ impl<'node, Message: Clone + 'node> NodeGestures<'node, Message> {
 
     #[must_use]
     pub fn hover_card(&self, sections: impl IntoIterator<Item = Section>) -> HoverCard {
-        HoverCard::new(
-            sections,
-            self.press_actions(),
-            Vec::new(),
-            CardHeader::Unheaded,
-        )
+        HoverCard::new(sections, self.press_actions(), Vec::new())
     }
 
     #[must_use]

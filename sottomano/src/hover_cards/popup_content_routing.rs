@@ -23,7 +23,7 @@ use sottomano_panel_nodes::{
 };
 use sottomano_surfaces::{
     hover_cards::{
-        CardHeader, HoverTarget, PopupKind,
+        HoverTarget, PopupKind,
         hover_card_body::{Section, hover_card_source_delivery::HoverCard},
         hover_card_surfaces::CascadingMenu,
     },
@@ -208,8 +208,7 @@ impl DesktopShell {
             }
             GroupMenuTopic::Applications => {
                 let app_card_view = |sections: Vec<Section>| {
-                    let hover_card =
-                        HoverCard::new(sections, Vec::new(), Vec::new(), CardHeader::Unheaded);
+                    let hover_card = HoverCard::new(sections, Vec::new(), Vec::new());
                     Some(
                         self.inspection_card(&hover_card)
                             .view(config)
