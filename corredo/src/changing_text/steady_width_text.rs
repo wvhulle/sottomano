@@ -207,8 +207,9 @@ impl<Message, Source: WidthSource> Widget<Message, iced::Theme, iced::Renderer>
     }
 
     fn diff(&self, tree: &mut Tree) {
+        let content_kind_changed = tree.children[0].tag != self.content.as_widget().tag();
         let held = tree.state.downcast_mut::<HeldWidth<Source>>();
-        if held.source != self.source {
+        if held.source != self.source || content_kind_changed {
             *held = HeldWidth {
                 source: self.source.clone(),
                 width: self.source.first_width(),
@@ -239,7 +240,7 @@ impl<Message, Source: WidthSource> Widget<Message, iced::Theme, iced::Renderer>
         let content = self.content.as_widget_mut().layout(
             &mut tree.children[0],
             renderer,
-            &Limits::new(Size::new(width, 0.0), Size::new(width, limits.max().height)),
+            &Limits::new(Size::ZERO, Size::new(width, limits.max().height)),
         );
         Node::with_children(Size::new(width, content.size().height), vec![content])
     }
