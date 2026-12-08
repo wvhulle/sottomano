@@ -7,7 +7,8 @@ use sottomano_surfaces::{
     glyph_icons::phosphor::{Phosphor, Weight},
     hover_cards::{
         hover_card_body::{
-            Section, SectionWidget, dictionary_table, hover_card_source_delivery::HoverCard,
+            Caption, SectionBody, SectionContent, dictionary_table,
+            hover_card_source_delivery::HoverCard,
         },
         value_cells::{LabeledValue, ValueCell},
     },
@@ -64,9 +65,12 @@ fn block_severity(block: &ClaudeCcusageBlock) -> Severity {
 }
 
 #[must_use]
-pub fn claude_ccusage_block_section(block: &ClaudeCcusageBlock, clock: Clock) -> Section {
+pub fn claude_ccusage_block_section(block: &ClaudeCcusageBlock, clock: Clock) -> SectionBody {
     let ClaudeCcusageBlock::Active(active) = block else {
-        return Section::new(SectionWidget::paragraph("no active 5-hour block"));
+        return SectionBody {
+            caption: Caption::Uncaptioned,
+            content: SectionContent::Paragraph("no active 5-hour block".into()),
+        };
     };
     let projection_rows = match active.projection {
         BlockProjection::Projected {
@@ -78,15 +82,19 @@ pub fn claude_ccusage_block_section(block: &ClaudeCcusageBlock, clock: Clock) ->
         ],
         BlockProjection::Unprojected => Vec::new(),
     };
-    Section::new(dictionary_table(
-        once(LabeledValue::new("Cost", Quantity::spend(active.cost)))
-            .chain(projection_rows)
-            .chain(once(LabeledValue::new(
-                "Ends In",
-                ValueCell::duration(active.ends_at - clock.utc()),
-            ))),
-    ))
-    .captioned("Estimated by ccusage from local Claude Code logs at API list prices.")
+    SectionBody {
+        caption: Caption::Captioned(
+            "Estimated by ccusage from local Claude Code logs at API list prices.".into(),
+        ),
+        content: SectionContent::Table(dictionary_table(
+            once(LabeledValue::new("Cost", Quantity::spend(active.cost)))
+                .chain(projection_rows)
+                .chain(once(LabeledValue::new(
+                    "Ends In",
+                    ValueCell::duration(active.ends_at - clock.utc()),
+                ))),
+        )),
+    }
 }
 
 pub struct CcusageBlockRow {

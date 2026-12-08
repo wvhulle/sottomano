@@ -7,7 +7,7 @@ use sottomano_surfaces::{
         phosphor::{Phosphor, Weight},
     },
     hover_cards::{
-        hover_card_body::{Section, headed_table, hover_card_source_delivery::HoverCard},
+        hover_card_body::{SectionBody, headed_table, hover_card_source_delivery::HoverCard},
         keyed_record_table::{ColumnHeading, TableRecord},
     },
     indicator_group_identity::NodeName,
@@ -59,8 +59,8 @@ impl From<StalledTasksRow> for TableRecord<3> {
     }
 }
 
-fn memory_stall_section(pressure: &MemoryStallPressure) -> Section {
-    Section::new(headed_table(
+fn memory_stall_section(pressure: &MemoryStallPressure) -> SectionBody {
+    SectionBody::from(headed_table(
         STALL_WINDOW_HEADINGS,
         [
             StalledTasksRow {

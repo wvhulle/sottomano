@@ -1,5 +1,5 @@
 use sottomano_surfaces::hover_cards::hover_card_body::{
-    Section, SectionWidget, hover_card_source_delivery::HoverCard,
+    Caption, SectionBody, SectionContent, hover_card_source_delivery::HoverCard,
 };
 use sottomano_system_readings::system_protocol_clients::dbus_desktop_buses::SessionBus;
 
@@ -77,16 +77,18 @@ pub struct VoiceReadings {
 impl VoiceReadings {
     pub(super) fn loaded_engine_section(
         engine: &NotulistEngine,
-        describe: impl FnOnce(&DictationEngine) -> Section,
-    ) -> Section {
+        describe: impl FnOnce(&DictationEngine) -> SectionBody,
+    ) -> SectionBody {
         match &engine.engine {
             EngineState::SpeechModelReady(loaded) => describe(loaded),
-            EngineState::LoadingSpeechModel => {
-                Section::new(SectionWidget::paragraph("the speech model is loading"))
-            }
-            EngineState::SpeechModelUnavailable(_) => {
-                Section::new(SectionWidget::paragraph("the speech model is unavailable"))
-            }
+            EngineState::LoadingSpeechModel => SectionBody {
+                caption: Caption::Uncaptioned,
+                content: SectionContent::Paragraph("the speech model is loading".into()),
+            },
+            EngineState::SpeechModelUnavailable(_) => SectionBody {
+                caption: Caption::Uncaptioned,
+                content: SectionContent::Paragraph("the speech model is unavailable".into()),
+            },
         }
     }
 

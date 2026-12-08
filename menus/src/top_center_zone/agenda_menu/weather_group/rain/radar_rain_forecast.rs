@@ -3,7 +3,7 @@ use maud::Markup;
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
     glyph_icons::icon_glyph::IconGlyph,
-    hover_cards::hover_card_body::Section,
+    hover_cards::hover_card_body::SectionBody,
     localized_text::localized_durations::{duration_text, relative_moment_text},
     notification_toasts::{ongoing_toast::moment_text, toast_body::definition_list},
     shell_theme::status_look::{Activity, StatusLook},
@@ -131,7 +131,7 @@ impl RadarRainForecast<'_> {
         ])))
     }
 
-    pub(super) fn summary_section(&self, clock: Clock) -> Section {
+    pub(super) fn summary_section(&self, clock: Clock) -> SectionBody {
         RainForecast {
             sources: RainSources::Radar(self.rain),
             alerts: self.alerts,

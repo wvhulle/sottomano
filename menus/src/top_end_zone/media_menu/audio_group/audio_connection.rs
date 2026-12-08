@@ -10,7 +10,7 @@ use sottomano_surfaces::{
         phosphor::{Phosphor, Weight},
     },
     hover_cards::{
-        hover_card_body::{Section, dictionary_table, hover_card_source_delivery::HoverCard},
+        hover_card_body::{SectionBody, dictionary_table, hover_card_source_delivery::HoverCard},
         value_cells::LabeledValue,
     },
     indicator_group_identity::NodeName,
@@ -122,7 +122,7 @@ impl CardedNode for AudioConnection {
         };
         self.gestures(config, from_parent)
             .hover_card([audio.section(|audio_state| {
-                Section::new(dictionary_table([
+                SectionBody::from(dictionary_table([
                     LabeledValue::new("Output", device_text(&audio_state.sink)),
                     LabeledValue::new("Input", device_text(&audio_state.source)),
                 ]))

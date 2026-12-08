@@ -14,7 +14,8 @@ use sottomano_surfaces::{
     hover_cards::{
         MouseGesture,
         hover_card_body::{
-            Section, SectionWidget, dictionary_table, hover_card_source_delivery::HoverCard,
+            Caption, Section, SectionBadge, SectionBody, SectionContent, dictionary_table,
+            hover_card_source_delivery::HoverCard,
         },
         input_report_sections::{KernelErrorListing, MeasuredReportTiming, ReportHealth},
         value_cells::LabeledValue,
@@ -355,7 +356,11 @@ impl CardedNode for ConnectedPeripheral {
         let sections: Vec<Section> = {
             let input_reports = match self.input_reports(from_parent.gamepad) {
                 InputReports::Streamed(report_timing) => {
-                    vec![report_timing.report_section("Input reports, last 2 s")]
+                    vec![Section {
+                        title: "Input reports, last 2 s",
+                        badge: SectionBadge::ShellBuilt,
+                        body: report_timing.report_body(),
+                    }]
                 }
                 InputReports::NotStreamed => Vec::new(),
             };
@@ -374,8 +379,10 @@ impl CardedNode for ConnectedPeripheral {
                 DeviceBattery::Reported {
                     level_percent,
                     charging,
-                } => vec![
-                    Section::new(dictionary_table(
+                } => vec![Section {
+                    title: "Battery",
+                    badge: SectionBadge::ShellBuilt,
+                    body: SectionBody::from(dictionary_table(
                         once(LabeledValue::new(
                             "Level",
                             Quantity::whole_percent(level_percent),
@@ -384,25 +391,34 @@ impl CardedNode for ConnectedPeripheral {
                             charging_description(charging)
                                 .map(|description| LabeledValue::new("Status", description)),
                         ),
-                    ))
-                    .titled("Battery"),
-                ],
+                    )),
+                }],
                 DeviceBattery::Unreported => Vec::new(),
             };
             (!self.device.name.is_empty())
-                .then(|| {
-                    Section::new(SectionWidget::paragraph(self.device.name.clone()))
-                        .titled("Device")
+                .then(|| Section {
+                    title: "Device",
+                    badge: SectionBadge::ShellBuilt,
+                    body: SectionBody {
+                        caption: Caption::Uncaptioned,
+                        content: SectionContent::Paragraph(self.device.name.clone()),
+                    },
                 })
                 .into_iter()
                 .chain(input_reports)
-                .chain([Section::new(dictionary_table([reconnects])).titled("Link")])
-                .chain(
-                    KernelErrorListing {
+                .chain([Section {
+                    title: "Link",
+                    badge: SectionBadge::ShellBuilt,
+                    body: SectionBody::from(dictionary_table([reconnects])),
+                }])
+                .chain([Section {
+                    title: "Kernel messages",
+                    badge: SectionBadge::ShellBuilt,
+                    body: KernelErrorListing {
                         kernel_errors: &kernel_errors,
                     }
-                    .section(),
-                )
+                    .body(),
+                }])
                 .chain(battery)
                 .collect()
         };

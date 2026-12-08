@@ -1,14 +1,14 @@
 use std::iter::once;
 
 use sottomano_surfaces::hover_cards::{
-    hover_card_body::{Section, dictionary_table},
+    hover_card_body::{Caption, SectionBody, SectionContent, dictionary_table},
     value_cells::LabeledValue,
 };
 use sottomano_system_readings::battery_power_profiles::power_profiles_daemon::{
     PerformanceDegradation, ProfileStatus,
 };
 
-pub fn profile_status_section(profile_status: &ProfileStatus, active: LabeledValue) -> Section {
+pub fn profile_status_section(profile_status: &ProfileStatus, active: LabeledValue) -> SectionBody {
     let holds = profile_status.holds.iter().map(|hold| {
         LabeledValue::new(
             hold.application_id.clone(),
@@ -21,8 +21,12 @@ pub fn profile_status_section(profile_status: &ProfileStatus, active: LabeledVal
         }
         PerformanceDegradation::FullPerformance => None,
     };
-    Section::new(dictionary_table(once(active).chain(holds).chain(degraded))).captioned(
-        "Lower profiles trade speed for less power draw, heat and fan noise; apps can hold a \
-         profile until they finish.",
-    )
+    SectionBody {
+        caption: Caption::Captioned(
+            "Lower profiles trade speed for less power draw, heat and fan noise; apps can hold a \
+             profile until they finish."
+                .into(),
+        ),
+        content: SectionContent::Table(dictionary_table(once(active).chain(holds).chain(degraded))),
+    }
 }

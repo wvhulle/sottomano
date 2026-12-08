@@ -8,7 +8,8 @@ use sottomano_surfaces::{
     glyph_icons::phosphor::{Phosphor, Weight},
     hover_cards::{
         hover_card_body::{
-            Section, dictionary_table, headed_table, hover_card_source_delivery::HoverCard,
+            Caption, Section, SectionBadge, SectionBody, SectionContent, dictionary_table,
+            headed_table, hover_card_source_delivery::HoverCard,
         },
         keyed_record_table::{ColumnHeading, TableRecord},
         value_cells::{LabeledValue, ValueCell},
@@ -81,13 +82,17 @@ impl DailyTotalsGauge {
             .units
             .iter()
             .partition(|record| matches!(record.total.unit, FocusUnit::App(_)));
-        once(self.screen())
-            .chain(UnitSpendRecord::section(&apps, "Applications"))
-            .chain(UnitSpendRecord::section(&projects, "Projects"))
-            .collect()
+        once(Section {
+            title: "Screen",
+            badge: SectionBadge::ShellBuilt,
+            body: self.screen(),
+        })
+        .chain(UnitSpendRecord::section(&apps, "Applications"))
+        .chain(UnitSpendRecord::section(&projects, "Projects"))
+        .collect()
     }
 
-    fn screen(&self) -> Section {
+    fn screen(&self) -> SectionBody {
         let active = LabeledValue::new("Active (24h)", ValueCell::duration(self.screen_spent))
             .level(self.screen_budget.severity());
         let entries = match &self.screen_budget {
@@ -97,13 +102,14 @@ impl DailyTotalsGauge {
             ],
             BudgetStanding::Unbudgeted => vec![active],
         };
-        Section::new(dictionary_table(entries))
-            .titled("Screen".to_owned())
-            .captioned(
+        SectionBody {
+            caption: Caption::Captioned(
                 "Only active time in the last 24 hours counts, attributed to the focused window's \
                  app and project. A budget turns critical once that time exceeds it."
                     .to_owned(),
-            )
+            ),
+            content: SectionContent::Table(dictionary_table(entries)),
+        }
     }
 }
 
@@ -113,31 +119,33 @@ struct UnitSpendRecord {
 }
 
 impl UnitSpendRecord {
-    fn section(records: &[&Self], title: &str) -> Option<Section> {
+    fn section(records: &[&Self], title: &'static str) -> Option<Section> {
         if records.is_empty() {
             None
         } else if records
             .iter()
             .any(|record| matches!(record.budget, BudgetStanding::Budgeted(_)))
         {
-            Some(
-                Section::new(headed_table(
+            Some(Section {
+                title,
+                badge: SectionBadge::ShellBuilt,
+                body: SectionBody::from(headed_table(
                     [
                         ColumnHeading::titled("Active (24h)"),
                         ColumnHeading::titled("Daily budget"),
                     ],
                     records.iter().map(|record| record.budgeted_record()),
-                ))
-                .titled(title),
-            )
+                )),
+            })
         } else {
-            Some(
-                Section::new(headed_table(
+            Some(Section {
+                title,
+                badge: SectionBadge::ShellBuilt,
+                body: SectionBody::from(headed_table(
                     [ColumnHeading::titled("Active (24h)")],
                     records.iter().map(|record| record.plain_record()),
-                ))
-                .titled(title),
-            )
+                )),
+            })
         }
     }
 

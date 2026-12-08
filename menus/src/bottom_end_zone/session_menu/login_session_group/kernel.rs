@@ -11,7 +11,10 @@ use sottomano_surfaces::{
         simple_icons::SimpleIcon,
     },
     hover_cards::{
-        hover_card_body::{Section, dictionary_table, hover_card_source_delivery::HoverCard},
+        hover_card_body::{
+            Caption, SectionBody, SectionContent, dictionary_table,
+            hover_card_source_delivery::HoverCard,
+        },
         value_cells::{LabeledValue, ValueCell},
         vendor_logo::{DistributionIds, VendorLogo},
     },
@@ -35,32 +38,37 @@ use crate::group_indicators::{
 
 pub(super) const KERNEL_NAME: &str = "Kernel";
 
-fn kernel_section(system: &OperatingSystemIdentity) -> Section {
-    Section::new(dictionary_table(
-        [
-            Some(LabeledValue::new("Host", system.hostname.clone())),
-            Some(LabeledValue::new("Kernel", system.kernel.clone())),
-            Some(LabeledValue::new("OS", system.operating_system.clone())),
-            match system.chassis {
-                Chassis::Undetermined => None,
-                known_chassis => Some(LabeledValue::new("Chassis", known_chassis.stored_name())),
-            },
-            Some(LabeledValue::new(
-                "Wiki",
-                ValueCell::BrandedLink {
-                    label: "Kernel".to_owned(),
-                    url: "https://wiki.archlinux.org/title/Kernel".to_owned(),
-                    glyph: SimpleIcon::ArchLinux.into(),
+fn kernel_section(system: &OperatingSystemIdentity) -> SectionBody {
+    SectionBody {
+        caption: Caption::Captioned(
+            "The kernel drives this host's hardware and runs every process above it; a new \
+             version takes effect after a reboot."
+                .into(),
+        ),
+        content: SectionContent::Table(dictionary_table(
+            [
+                Some(LabeledValue::new("Host", system.hostname.clone())),
+                Some(LabeledValue::new("Kernel", system.kernel.clone())),
+                Some(LabeledValue::new("OS", system.operating_system.clone())),
+                match system.chassis {
+                    Chassis::Undetermined => None,
+                    known_chassis => {
+                        Some(LabeledValue::new("Chassis", known_chassis.stored_name()))
+                    }
                 },
-            )),
-        ]
-        .into_iter()
-        .flatten(),
-    ))
-    .captioned(
-        "The kernel drives this host's hardware and runs every process above it; a new version \
-         takes effect after a reboot.",
-    )
+                Some(LabeledValue::new(
+                    "Wiki",
+                    ValueCell::BrandedLink {
+                        label: "Kernel".to_owned(),
+                        url: "https://wiki.archlinux.org/title/Kernel".to_owned(),
+                        glyph: SimpleIcon::ArchLinux.into(),
+                    },
+                )),
+            ]
+            .into_iter()
+            .flatten(),
+        )),
+    }
 }
 
 pub struct KernelRow {

@@ -21,13 +21,32 @@ use crate::{
     },
     hover_cards::{
         PopupMessage,
-        hover_card_body::hover_card_source_delivery::{DeliveryStamp, SourceDelivery},
+        hover_card_body::{
+            SectionBadge,
+            hover_card_source_delivery::{DeliveryStamp, SourceDelivery},
+        },
     },
     localized_text::localized_durations::duration_text,
 };
 
 impl HoverCardContent<'_> {
-    pub(super) fn delivery_view(&self, delivery: SourceDelivery) -> Element<'static, PopupMessage> {
+    pub(super) fn badge_view(&self, badge: SectionBadge) -> Element<'static, PopupMessage> {
+        match badge {
+            SectionBadge::Delivery(delivery) => self.delivery_view(delivery),
+            SectionBadge::ShellBuilt => row([
+                self.small_dim_text("shell".to_owned()).into(),
+                IconGlyph::from(Phosphor::Desktop(Weight::Regular)).view(
+                    self.config.theme.font.small_text_size_px,
+                    secondary_text_color,
+                ),
+            ])
+            .spacing(self.config.theme.spacing.item_gap)
+            .align_y(Vertical::Center)
+            .into(),
+        }
+    }
+
+    fn delivery_view(&self, delivery: SourceDelivery) -> Element<'static, PopupMessage> {
         let glyph_size = self.config.theme.font.small_text_size_px;
         let labelled = |label: Text<'static>,
                         glyph: Phosphor,

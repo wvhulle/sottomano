@@ -15,7 +15,7 @@ use sottomano_surfaces::{
     },
     hover_cards::{
         hover_card_body::{
-            Section, SectionWidget, dictionary_table, headed_table,
+            Caption, SectionBody, SectionContent, dictionary_table, headed_table,
             hover_card_source_delivery::HoverCard,
         },
         keyed_record_table::{ColumnHeading, TableRecord},
@@ -137,39 +137,54 @@ fn source_lookup_record(source_lookup: &SourceLookup, published: GeoCoordinates)
     }
 }
 
-fn source_lookups_section(lookups: &SourceLookups) -> Section {
+fn source_lookups_section(lookups: &SourceLookups) -> SectionBody {
     let FixOrigin::Estimated(estimate) = &lookups.origin else {
-        return Section::new(SectionWidget::paragraph(NOT_ESTIMATED));
+        return SectionBody {
+            caption: Caption::Uncaptioned,
+            content: SectionContent::Paragraph(NOT_ESTIMATED.into()),
+        };
     };
     let published = lookups.published;
     if estimate.source_lookups.is_empty() {
-        return Section::new(SectionWidget::paragraph("no per-source lookups"));
+        return SectionBody {
+            caption: Caption::Uncaptioned,
+            content: SectionContent::Paragraph("no per-source lookups".into()),
+        };
     }
     let records: Vec<TableRecord<3>> = estimate
         .source_lookups
         .iter()
         .map(|source_lookup| source_lookup_record(source_lookup, published))
         .collect();
-    Section::new(headed_table(
-        [
-            ColumnHeading::titled("Outcome").align_x(Horizontal::Left),
-            ColumnHeading::titled("Accuracy"),
-            ColumnHeading::titled("Off by"),
-        ],
-        records,
-    ))
-    .captioned("What each radio source looks up to on its own at BeaconDB.")
+    SectionBody {
+        caption: Caption::Captioned(
+            "What each radio source looks up to on its own at BeaconDB.".into(),
+        ),
+        content: SectionContent::Table(headed_table(
+            [
+                ColumnHeading::titled("Outcome").align_x(Horizontal::Left),
+                ColumnHeading::titled("Accuracy"),
+                ColumnHeading::titled("Off by"),
+            ],
+            records,
+        )),
+    }
 }
 
-fn beacondb_answer_section(location: &LocationUpdate) -> Section {
+fn beacondb_answer_section(location: &LocationUpdate) -> SectionBody {
     let FixOrigin::Estimated(estimate) = &location.fix.origin else {
-        return Section::new(SectionWidget::paragraph(NOT_ESTIMATED));
+        return SectionBody {
+            caption: Caption::Uncaptioned,
+            content: SectionContent::Paragraph(NOT_ESTIMATED.into()),
+        };
     };
-    Section::new(dictionary_table([
-        LabeledValue::new("Decided by", deciding_source_label(estimate.decided_by)),
-        LabeledValue::new("Accuracy", Quantity::distance(estimate.accuracy)),
-    ]))
-    .captioned("How BeaconDB placed you.")
+    SectionBody {
+        caption: Caption::Captioned("How BeaconDB placed you.".into()),
+        content: SectionContent::Table(dictionary_table([
+            LabeledValue::new("Decided by", deciding_source_label(estimate.decided_by)),
+            LabeledValue::new("Accuracy", Quantity::distance(estimate.accuracy)),
+        ])),
+    }
 }
 
 pub struct EstimateAccuracy {

@@ -16,7 +16,8 @@ use sottomano_surfaces::{
     glyph_icons::phosphor::{Phosphor, Weight},
     hover_cards::{
         hover_card_body::{
-            Section, SectionWidget, headed_table, hover_card_source_delivery::HoverCard,
+            Caption, Section, SectionBody, SectionContent, headed_table,
+            hover_card_source_delivery::HoverCard,
         },
         keyed_record_table::{ColumnHeading, TableRecord},
         value_cells::ValueCell,
@@ -103,27 +104,31 @@ pub(super) fn service_errors_panel_visibility(errors: &ServiceErrors) -> Presenc
     )
 }
 
-pub(super) fn service_errors_section(errors: &ServiceErrors) -> Section {
+pub(super) fn service_errors_section(errors: &ServiceErrors) -> SectionBody {
     if errors.by_unit_oldest_first.is_empty() {
-        return Section::new(SectionWidget::paragraph(
-            "no service errors in the last hour",
-        ));
+        return SectionBody {
+            caption: Caption::Uncaptioned,
+            content: SectionContent::Paragraph("no service errors in the last hour".into()),
+        };
     }
-    Section::new(headed_table(
-        [
-            ColumnHeading::titled("Latest"),
-            ColumnHeading::titled("Count"),
-            ColumnHeading::titled("Message").align_x(Horizontal::Left),
-        ],
-        errors
-            .by_unit_oldest_first
-            .iter()
-            .map(unit_errors_table_row),
-    ))
-    .captioned(
-        "Journal entries at err or worse from .service units in the last hour, newest message per \
-         service.",
-    )
+    SectionBody {
+        caption: Caption::Captioned(
+            "Journal entries at err or worse from .service units in the last hour, newest message \
+             per service."
+                .into(),
+        ),
+        content: SectionContent::Table(headed_table(
+            [
+                ColumnHeading::titled("Latest"),
+                ColumnHeading::titled("Count"),
+                ColumnHeading::titled("Message").align_x(Horizontal::Left),
+            ],
+            errors
+                .by_unit_oldest_first
+                .iter()
+                .map(unit_errors_table_row),
+        )),
+    }
 }
 
 #[derive(Clone, Copy)]

@@ -11,7 +11,8 @@ use sottomano_surfaces::{
     },
     hover_cards::{
         hover_card_body::{
-            Section, SectionWidget, dictionary_table, hover_card_source_delivery::HoverCard,
+            Caption, SectionBody, SectionContent, dictionary_table,
+            hover_card_source_delivery::HoverCard,
         },
         value_cells::LabeledValue,
     },
@@ -41,7 +42,7 @@ pub struct Place {
     position: PhotoPosition,
 }
 
-impl From<&Place> for Section {
+impl From<&Place> for SectionBody {
     fn from(place: &Place) -> Self {
         let located_position = match place.position {
             PhotoPosition::Located(position) => Some(position),
@@ -53,7 +54,7 @@ impl From<&Place> for Section {
                 LabeledValue::new("Longitude", Quantity::angle(position.longitude).decimals(5)),
             ]
         });
-        Section::new(dictionary_table(
+        SectionBody::from(dictionary_table(
             [LabeledValue::new("Where", place.name.as_str())]
                 .into_iter()
                 .chain(coordinates),
@@ -157,10 +158,11 @@ impl CardedNode for WallpaperPlaceName {
     ) -> HoverCard {
         let lookup = from_parent;
         let sections = [lookup.section(|found| match &found.place {
-            WallpaperPlace::Named(place) => Section::from(place),
-            WallpaperPlace::Unnamed => {
-                Section::new(SectionWidget::paragraph("the photo names no place"))
-            }
+            WallpaperPlace::Named(place) => SectionBody::from(place),
+            WallpaperPlace::Unnamed => SectionBody {
+                caption: Caption::Uncaptioned,
+                content: SectionContent::Paragraph("the photo names no place".into()),
+            },
         })];
         self.gestures(config, from_parent).hover_card(sections)
     }

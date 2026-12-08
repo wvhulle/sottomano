@@ -4,7 +4,7 @@ use sottomano_surfaces::{
     background_runtime::clock::Clock,
     glyph_icons::{icon_glyph::IconGlyph, weather_icons::WeatherIcon},
     hover_cards::{
-        hover_card_body::{Section, dictionary_table, hover_card_source_delivery::HoverCard},
+        hover_card_body::{SectionBody, dictionary_table, hover_card_source_delivery::HoverCard},
         value_cells::LabeledValue,
     },
     indicator_group_identity::NodeName,
@@ -27,8 +27,8 @@ use crate::group_indicators::{
 };
 
 #[must_use]
-pub fn wind_section(wind: &Wind) -> Section {
-    Section::new(dictionary_table([
+pub fn wind_section(wind: &Wind) -> SectionBody {
+    SectionBody::from(dictionary_table([
         LabeledValue::new("Speed", Quantity::wind_speed(wind.speed)),
         LabeledValue::new("Beaufort", Quantity::count(wind.beaufort())),
         LabeledValue::new("Gusts", Quantity::wind_speed(wind.gusts)),

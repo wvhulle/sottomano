@@ -7,7 +7,7 @@ use sottomano_surfaces::{
         phosphor::{Phosphor, Weight},
     },
     hover_cards::{
-        hover_card_body::{Section, dictionary_table, hover_card_source_delivery::HoverCard},
+        hover_card_body::{SectionBody, dictionary_table, hover_card_source_delivery::HoverCard},
         value_cells::LabeledValue,
     },
     indicator_group_identity::NodeName,
@@ -54,12 +54,12 @@ fn transfer_fill(transfer: &DiskTransfer) -> Ratio {
     Ratio::new::<ratio>((position / scale_width).clamp(0.0, 1.0))
 }
 
-fn disk_transfer_section(transfer: &DiskTransfer) -> Section {
+fn disk_transfer_section(transfer: &DiskTransfer) -> SectionBody {
     let rate_label = match transfer.direction {
         DiskTransferDirection::Read => "Read",
         DiskTransferDirection::Write => "Write",
     };
-    Section::new(dictionary_table([
+    SectionBody::from(dictionary_table([
         LabeledValue::new("Disk", transfer.disk.clone()),
         LabeledValue::new(rate_label, Quantity::transfer_rate(transfer.rate)),
         LabeledValue::new("Disk busy", Quantity::share(transfer.disk_busy)),

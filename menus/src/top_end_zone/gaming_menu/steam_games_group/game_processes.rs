@@ -10,7 +10,10 @@ use sottomano_surfaces::{
         phosphor::{Phosphor, Weight},
     },
     hover_cards::{
-        hover_card_body::{Section, dictionary_table, hover_card_source_delivery::HoverCard},
+        hover_card_body::{
+            Section, SectionBadge, SectionBody, dictionary_table,
+            hover_card_source_delivery::HoverCard,
+        },
         value_cells::LabeledValue,
     },
     indicator_group_identity::NodeName,
@@ -110,17 +113,18 @@ impl CardedNode for GameProcessesRow {
             if running_game.tracked_processes.is_empty() {
                 break 'sections Vec::new();
             }
-            vec![
-                Section::new(dictionary_table(running_game.tracked_processes.iter().map(
-                    |process| {
+            vec![Section {
+                title: "Tracked by Steam",
+                badge: SectionBadge::ShellBuilt,
+                body: SectionBody::from(dictionary_table(
+                    running_game.tracked_processes.iter().map(|process| {
                         LabeledValue::new(
                             process.process_id.to_string(),
                             process.command_name.clone(),
                         )
-                    },
-                )))
-                .titled("Tracked by Steam"),
-            ]
+                    }),
+                )),
+            }]
         };
         self.gestures(config, from_parent).hover_card(sections)
     }

@@ -17,14 +17,13 @@ impl DesktopShell {
             return Some(self.topic_menu(topic).handle_card());
         }
         let card_key = hovered_card_key(target)?;
-        let row_card = match self.row_card(&card_key) {
-            Some(row_card) => row_card,
-            None => {
-                let Some(NodeKey::Group(_)) = target.node_key() else {
-                    return None;
-                };
-                HoverCard::new(Vec::new(), Vec::new(), Vec::new(), CardHeader::Unheaded)
-            }
+        let row_card = if let Some(row_card) = self.row_card(&card_key) {
+            row_card
+        } else {
+            let Some(NodeKey::Group(_)) = target.node_key() else {
+                return None;
+            };
+            HoverCard::new(Vec::new(), Vec::new(), Vec::new(), CardHeader::Unheaded)
         };
         Some(row_card.shown_for(target, &card_key, self.panel_alerts.row_lines(&card_key)))
     }

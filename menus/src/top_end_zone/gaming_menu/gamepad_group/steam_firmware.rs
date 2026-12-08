@@ -7,7 +7,10 @@ use sottomano_surfaces::{
         phosphor::{Phosphor, Weight},
     },
     hover_cards::{
-        hover_card_body::{Section, dictionary_table, hover_card_source_delivery::HoverCard},
+        hover_card_body::{
+            Caption, Section, SectionBadge, SectionBody, SectionContent, dictionary_table,
+            hover_card_source_delivery::HoverCard,
+        },
         value_cells::LabeledValue,
     },
     indicator_group_identity::NodeName,
@@ -70,11 +73,14 @@ impl SteamFirmware {
     }
 }
 
-impl From<&SteamFirmware> for Section {
+impl From<&SteamFirmware> for SectionBody {
     fn from(steam_firmware: &SteamFirmware) -> Self {
-        Section::new(dictionary_table(steam_firmware.pending_hardware()))
-            .titled("Firmware")
-            .captioned("Steam's hardware updater found newer firmware during its last check.")
+        SectionBody {
+            caption: Caption::Captioned(
+                "Steam's hardware updater found newer firmware during its last check.".into(),
+            ),
+            content: SectionContent::Table(dictionary_table(steam_firmware.pending_hardware())),
+        }
     }
 }
 
@@ -169,8 +175,13 @@ impl CardedNode for SteamFirmwareRow {
         from_parent: Self::FromParent<'node>,
         _parent_state: Self::ParentState<'node>,
     ) -> HoverCard {
-        let sections =
-            { SteamFirmware::pending(from_parent.link).map(|firmware| Section::from(&firmware)) };
+        let sections = {
+            SteamFirmware::pending(from_parent.link).map(|firmware| Section {
+                title: "Firmware",
+                badge: SectionBadge::ShellBuilt,
+                body: SectionBody::from(&firmware),
+            })
+        };
         self.gestures(config, from_parent).hover_card(sections)
     }
 }

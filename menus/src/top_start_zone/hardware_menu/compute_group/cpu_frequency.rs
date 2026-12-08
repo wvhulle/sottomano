@@ -10,7 +10,10 @@ use sottomano_surfaces::{
         phosphor::{Phosphor, Weight},
     },
     hover_cards::{
-        hover_card_body::{Section, dictionary_table, hover_card_source_delivery::HoverCard},
+        hover_card_body::{
+            Caption, Section, SectionBody, SectionContent, dictionary_table,
+            hover_card_source_delivery::HoverCard,
+        },
         value_cells::LabeledValue,
     },
     indicator_group_identity::NodeName,
@@ -139,7 +142,7 @@ impl CardedNode for CpuFrequency {
                     })
                 };
                 let shared_causes = cpu_clock.shared_causes();
-                Section::new(dictionary_table(
+                SectionBody::from(dictionary_table(
                     [
                         frequency("min", cpu_clock.lowest()),
                         frequency("avg", cpu_clock.average()),
@@ -156,16 +159,17 @@ impl CardedNode for CpuFrequency {
             });
             let per_core = readings
                 .cpu_clock
-                .derived_section(|per_core: &PerCoreClocks| {
-                    Section::new(per_core_clock_table(
+                .derived_section(|per_core: &PerCoreClocks| SectionBody {
+                    caption: Caption::Captioned(
+                        "Cap shows only where a core's ceiling differs from the shared cap; limit \
+                         lists causes published for that core alone."
+                            .into(),
+                    ),
+                    content: SectionContent::Table(per_core_clock_table(
                         &per_core.clock,
                         readings.core_loads.get(),
                         |group| live.title(group),
-                    ))
-                    .captioned(
-                        "Cap shows only where a core's ceiling differs from the shared cap; limit \
-                         lists causes published for that core alone.",
-                    )
+                    )),
                 });
             vec![summary, per_core]
         };

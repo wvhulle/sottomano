@@ -1,5 +1,5 @@
 use sottomano_surfaces::hover_cards::{
-    hover_card_body::{Section, dictionary_table},
+    hover_card_body::{Caption, SectionBody, SectionContent, dictionary_table},
     value_cells::LabeledValue,
 };
 use sottomano_system_readings::login_session_presence::kernel_sleep_obstacles::{
@@ -10,7 +10,7 @@ use sottomano_toml_config::severity::Severity;
 
 pub(in crate::bottom_end_zone::session_menu::idle_pause_groups) fn sleep_state_section(
     obstacles: &SleepObstacles,
-) -> Section {
+) -> SectionBody {
     let state_that_runs = obstacles.sleep_state_that_runs();
     let rows = SleepState::ALL.into_iter().map(|state| {
         let answer = sleep_state_answer(obstacles, state, state_that_runs);
@@ -22,8 +22,12 @@ pub(in crate::bottom_end_zone::session_menu::idle_pause_groups) fn sleep_state_s
             }
         }
     });
-    Section::new(dictionary_table(rows))
-        .captioned("logind runs the first available state in its configured order.")
+    SectionBody {
+        caption: Caption::Captioned(
+            "logind runs the first available state in its configured order.".into(),
+        ),
+        content: SectionContent::Table(dictionary_table(rows)),
+    }
 }
 
 pub(super) fn sleep_state_answer(

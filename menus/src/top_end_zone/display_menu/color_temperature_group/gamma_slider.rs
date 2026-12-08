@@ -8,7 +8,9 @@ use iced::{Element, widget::Space};
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
     hover_cards::{
-        hover_card_body::{Section, dictionary_table, hover_card_source_delivery::HoverCard},
+        hover_card_body::{
+            Section, SectionBody, dictionary_table, hover_card_source_delivery::HoverCard,
+        },
         value_cells::LabeledValue,
     },
     indicator_group_identity::NodeName,
@@ -55,7 +57,7 @@ impl GammaSlider {
 
     pub fn section(&self, gamma: &SubscribedSnapshot<ColorTemperature>) -> Section {
         gamma.section(|_| {
-            Section::new(dictionary_table([LabeledValue::new(
+            SectionBody::from(dictionary_table([LabeledValue::new(
                 self.setting_label,
                 self.slider.readout_cell(),
             )]))

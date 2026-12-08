@@ -6,7 +6,10 @@ use sottomano_surfaces::{
     background_runtime::clock::Clock,
     glyph_icons::phosphor::{Phosphor, Weight},
     hover_cards::{
-        hover_card_body::{Section, dictionary_table, hover_card_source_delivery::HoverCard},
+        hover_card_body::{
+            Section, SectionBadge, SectionBody, dictionary_table,
+            hover_card_source_delivery::HoverCard,
+        },
         value_cells::LabeledValue,
     },
     indicator_group_identity::NodeName,
@@ -80,16 +83,15 @@ fn throughput_state(throughput: &Throughput) -> StatusLook {
     }
 }
 
-fn throughput_rate_section(throughput: &Throughput) -> Section {
+fn throughput_rate_section(throughput: &Throughput) -> SectionBody {
     if throughput.interfaces.is_empty() {
-        return Section::new(dictionary_table([LabeledValue::new("Interfaces", "none")]))
-            .titled("Rate");
+        return SectionBody::from(dictionary_table([LabeledValue::new("Interfaces", "none")]));
     }
     let rate_label = match throughput.direction {
         NetworkTrafficDirection::Upload => "Up",
         NetworkTrafficDirection::Download => "Down",
     };
-    Section::new(dictionary_table([
+    SectionBody::from(dictionary_table([
         LabeledValue::new(rate_label, Quantity::transfer_rate(throughput.rate)),
         LabeledValue::new("Peak", Quantity::transfer_rate(throughput.peak_rate)),
         LabeledValue::new("Interfaces", throughput.interfaces.join(", ")),
@@ -100,15 +102,17 @@ fn throughput_rate_section(throughput: &Throughput) -> Section {
             )),
         ),
     ]))
-    .titled("Rate")
 }
 
-fn metered_section(totals: &MeteredVolumeTotals, direction: NetworkTrafficDirection) -> Section {
+fn metered_section(
+    totals: &MeteredVolumeTotals,
+    direction: NetworkTrafficDirection,
+) -> SectionBody {
     let in_direction = |transferred: TransferTotals| match direction {
         NetworkTrafficDirection::Download => transferred.received,
         NetworkTrafficDirection::Upload => transferred.sent,
     };
-    Section::new(dictionary_table([
+    SectionBody::from(dictionary_table([
         LabeledValue::new("Today", Quantity::size(in_direction(totals.today))),
         LabeledValue::new("This cycle", Quantity::size(in_direction(totals.cycle))),
         LabeledValue::new(
@@ -116,7 +120,6 @@ fn metered_section(totals: &MeteredVolumeTotals, direction: NetworkTrafficDirect
             totals.counting_since.format("%-d %b %Y").to_string(),
         ),
     ]))
-    .titled(METERED_CONNECTION_TITLE)
 }
 
 pub struct DirectionThroughput {
@@ -247,10 +250,16 @@ impl CardedNode for DirectionThroughput {
             .throughput
             .get()
             .and_then(|samples| match samples.metering {
-                Metering::Metered => readings
-                    .metered_volume
-                    .displayed_totals()
-                    .map(|totals| metered_section(&totals, self.throughput(samples).direction)),
+                Metering::Metered => {
+                    readings
+                        .metered_volume
+                        .displayed_totals()
+                        .map(|totals| Section {
+                            title: METERED_CONNECTION_TITLE,
+                            badge: SectionBadge::ShellBuilt,
+                            body: metered_section(&totals, self.throughput(samples).direction),
+                        })
+                }
                 Metering::Unmetered => None,
             });
         let rate = readings

@@ -16,7 +16,7 @@ use sottomano_surfaces::{
     glyph_icons::phosphor::{Phosphor, Weight},
     hover_cards::{
         hover_card_body::{
-            Section, SectionTable, SectionWidget, headed_table,
+            Caption, Section, SectionBody, SectionContent, SectionTable, headed_table,
             hover_card_source_delivery::HoverCard,
         },
         keyed_record_table::{ColumnHeading, TableRecord},
@@ -93,14 +93,19 @@ pub(super) fn kernel_log_panel_visibility(occurrences: &[KernelOccurrence]) -> P
     shown_while_alerting(occurrences.iter().map(|occurrence| occurrence.severity))
 }
 
-pub(super) fn kernel_log_section(occurrences: &[KernelOccurrence]) -> Section {
+pub(super) fn kernel_log_section(occurrences: &[KernelOccurrence]) -> SectionBody {
     if occurrences.is_empty() {
-        return Section::new(SectionWidget::paragraph(
-            "no kernel warnings in the last hour",
-        ));
+        return SectionBody {
+            caption: Caption::Uncaptioned,
+            content: SectionContent::Paragraph("no kernel warnings in the last hour".into()),
+        };
     }
-    Section::new(kernel_message_table(occurrences))
-        .captioned("Kernel messages at warning or worse in the last hour, repeats merged.")
+    SectionBody {
+        caption: Caption::Captioned(
+            "Kernel messages at warning or worse in the last hour, repeats merged.".into(),
+        ),
+        content: SectionContent::Table(kernel_message_table(occurrences)),
+    }
 }
 
 fn kernel_message_table(occurrences: &[KernelOccurrence]) -> SectionTable {

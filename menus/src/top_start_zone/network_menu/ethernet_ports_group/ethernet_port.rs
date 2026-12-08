@@ -13,7 +13,9 @@ use sottomano_surfaces::{
         icon_glyph::IconGlyph,
         phosphor::{Phosphor, Weight},
     },
-    hover_cards::hover_card_body::{Section, SectionWidget, hover_card_source_delivery::HoverCard},
+    hover_cards::hover_card_body::{
+        Caption, Section, SectionBody, SectionContent, hover_card_source_delivery::HoverCard,
+    },
     indicator_group_identity::{IndicatorGroupFamily, IndicatorGroupIdentity, NodeName},
     shell_theme::menu_row_metrics::menu_metrics,
 };
@@ -57,14 +59,17 @@ pub struct EthernetPortReadings {
 }
 
 impl EthernetPortReadings {
-    pub fn port_detail_section(&self, describe_port: impl Fn(&Port) -> Section) -> Section {
+    pub fn port_detail_section(&self, describe_port: impl Fn(&Port) -> SectionBody) -> Section {
         self.details.section(|details| {
             details
                 .ports
                 .iter()
                 .find(|port| port.name == self.port.name)
                 .map_or_else(
-                    || Section::new(SectionWidget::paragraph("the port is no longer listed")),
+                    || SectionBody {
+                        caption: Caption::Uncaptioned,
+                        content: SectionContent::Paragraph("the port is no longer listed".into()),
+                    },
                     &describe_port,
                 )
         })
@@ -223,6 +228,7 @@ impl EthernetPortGroup {
             .collect()
     }
 
+    #[must_use]
     pub fn rows_view<'node>(
         &'node self,
         config: &'node Config,

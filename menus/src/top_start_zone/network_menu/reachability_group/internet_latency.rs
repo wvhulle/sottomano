@@ -11,7 +11,7 @@ use sottomano_surfaces::{
         icon_glyph::IconGlyph,
         phosphor::{Phosphor, Weight},
     },
-    hover_cards::hover_card_body::hover_card_source_delivery::HoverCard,
+    hover_cards::hover_card_body::{Caption, SectionBody, hover_card_source_delivery::HoverCard},
     indicator_group_identity::NodeName,
     shell_theme::{menu_row_metrics::menu_metrics, status_look::StatusLook},
 };
@@ -167,11 +167,13 @@ impl CardedNode for InternetRoundTrip {
         _parent_state: Self::ParentState<'node>,
     ) -> HoverCard {
         let sections = {
-            self.latency.section(|latency| {
-                probe_window_section(&latency.window).captioned(
+            self.latency.section(|latency| SectionBody {
+                caption: Caption::Captioned(
                     "Echo round trips every five seconds to a host on the internet, through \
-                     whichever connection carries the traffic.",
-                )
+                     whichever connection carries the traffic."
+                        .into(),
+                ),
+                ..probe_window_section(&latency.window)
             })
         };
         self.gestures(config, from_parent).hover_card([sections])

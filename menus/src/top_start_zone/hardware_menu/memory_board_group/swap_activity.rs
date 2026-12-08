@@ -15,7 +15,7 @@ use sottomano_surfaces::{
     },
     hover_cards::{
         hover_card_body::{
-            Section, SectionTable, SectionWidget, dictionary_table,
+            Caption, Section, SectionBody, SectionContent, SectionTable, dictionary_table,
             hover_card_source_delivery::HoverCard,
         },
         value_cells::LabeledValue,
@@ -75,13 +75,21 @@ fn swapped_process_table(swapped: &SwappedProcesses) -> SectionTable {
     .truncated_to(LISTED_PROCESSES)
 }
 
-fn swapped_processes_section(swapped_processes: &SwappedProcesses) -> Section {
+fn swapped_processes_section(swapped_processes: &SwappedProcesses) -> SectionBody {
     if swapped_processes.processes.is_empty() {
-        return Section::new(SectionWidget::paragraph("no processes in swap"));
+        return SectionBody {
+            caption: Caption::Uncaptioned,
+            content: SectionContent::Paragraph("no processes in swap".into()),
+        };
     }
-    Section::new(swapped_process_table(swapped_processes)).captioned(
-        "Private memory of each process that sits in swap; swapped shared memory is not counted.",
-    )
+    SectionBody {
+        caption: Caption::Captioned(
+            "Private memory of each process that sits in swap; swapped shared memory is not \
+             counted."
+                .into(),
+        ),
+        content: SectionContent::Table(swapped_process_table(swapped_processes)),
+    }
 }
 
 fn paging_label(activity: &SwapActivity, locale: Locale) -> Option<String> {
@@ -98,7 +106,7 @@ fn paging_label(activity: &SwapActivity, locale: Locale) -> Option<String> {
     })
 }
 
-fn swap_activity_section(activity: &SwapActivity) -> Section {
+fn swap_activity_section(activity: &SwapActivity) -> SectionBody {
     let occupancy_rows = match activity.swap {
         Swap::NotConfigured => vec![LabeledValue::new("Swap", "none")],
         Swap::Configured { used, total } => vec![
@@ -106,7 +114,7 @@ fn swap_activity_section(activity: &SwapActivity) -> Section {
             LabeledValue::new("Total", Quantity::size(total)),
         ],
     };
-    Section::new(dictionary_table(occupancy_rows.into_iter().chain([
+    SectionBody::from(dictionary_table(occupancy_rows.into_iter().chain([
         LabeledValue::new("Swapped in", paging_rate(activity.paged_in_per_second)),
         LabeledValue::new("Swapped out", paging_rate(activity.paged_out_per_second)),
     ])))

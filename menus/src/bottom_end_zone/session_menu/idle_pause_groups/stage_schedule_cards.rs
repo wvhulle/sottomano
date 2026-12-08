@@ -3,7 +3,7 @@ use std::time::Duration;
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
     hover_cards::{
-        hover_card_body::{Section, dictionary_table},
+        hover_card_body::{Section, SectionBadge, SectionBody, dictionary_table},
         value_cells::{LabeledValue, ValueCell},
     },
     localized_text::localized_time::LocalizedTimeFormat,
@@ -120,8 +120,11 @@ pub(super) fn schedule_section(
         )),
         ScreenOffOverride::FollowsSlider => None,
     };
-    Section::new(dictionary_table(
-        schedule_rows.into_iter().chain(quiet_hours_row),
-    ))
-    .titled(section_title)
+    Section {
+        title: section_title,
+        badge: SectionBadge::ShellBuilt,
+        body: SectionBody::from(dictionary_table(
+            schedule_rows.into_iter().chain(quiet_hours_row),
+        )),
+    }
 }

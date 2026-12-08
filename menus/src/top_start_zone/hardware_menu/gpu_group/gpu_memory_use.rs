@@ -11,7 +11,8 @@ use sottomano_surfaces::{
     },
     hover_cards::{
         hover_card_body::{
-            Section, SectionWidget, dictionary_table, hover_card_source_delivery::HoverCard,
+            Caption, SectionBody, SectionContent, dictionary_table,
+            hover_card_source_delivery::HoverCard,
         },
         value_cells::LabeledValue,
     },
@@ -42,9 +43,9 @@ use crate::group_indicators::{
 
 pub const GPU_MEMORY_NAME: &str = "GPU memory";
 
-pub fn gpu_memory_section(gpu_memory: &GpuMemory) -> Section {
+pub fn gpu_memory_section(gpu_memory: &GpuMemory) -> SectionBody {
     match gpu_memory {
-        GpuMemory::Dedicated(vram) => Section::new(dictionary_table([
+        GpuMemory::Dedicated(vram) => SectionBody::from(dictionary_table([
             LabeledValue::new("VRAM", Quantity::share(vram.fill())),
             LabeledValue::new("Used", Quantity::size(vram.used)),
             LabeledValue::new("Total", Quantity::size(vram.total)),
@@ -53,7 +54,7 @@ pub fn gpu_memory_section(gpu_memory: &GpuMemory) -> Section {
     }
 }
 
-fn shared_memory_section(shared: &SharedGpuMemory) -> Section {
+fn shared_memory_section(shared: &SharedGpuMemory) -> SectionBody {
     let system_row = match &shared.system {
         SystemMemoryReading::Read(system) => Some(LabeledValue::new(
             "System memory used",
@@ -65,7 +66,7 @@ fn shared_memory_section(shared: &SharedGpuMemory) -> Section {
         )),
         SystemMemoryReading::Unreadable => None,
     };
-    Section::new(dictionary_table(
+    SectionBody::from(dictionary_table(
         [
             LabeledValue::new("Buffers allocated", Quantity::size(shared.allocated)),
             LabeledValue::new("Buffers resident", Quantity::size(shared.resident)),
@@ -75,7 +76,7 @@ fn shared_memory_section(shared: &SharedGpuMemory) -> Section {
     ))
 }
 
-pub fn gpu_processes_section(gpu_processes: &GpuProcesses) -> Section {
+pub fn gpu_processes_section(gpu_processes: &GpuProcesses) -> SectionBody {
     let resident_rows: Vec<LabeledValue> = gpu_processes
         .processes
         .iter()
@@ -91,9 +92,12 @@ pub fn gpu_processes_section(gpu_processes: &GpuProcesses) -> Section {
         })
         .collect();
     if resident_rows.is_empty() {
-        return Section::new(SectionWidget::paragraph("no processes use GPU memory"));
+        return SectionBody {
+            caption: Caption::Uncaptioned,
+            content: SectionContent::Paragraph("no processes use GPU memory".into()),
+        };
     }
-    Section::new(dictionary_table(resident_rows))
+    SectionBody::from(dictionary_table(resident_rows))
 }
 
 pub struct GpuMemoryUse {

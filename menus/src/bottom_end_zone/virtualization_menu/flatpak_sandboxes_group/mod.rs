@@ -2,7 +2,7 @@ use sottomano_surfaces::{
     background_runtime::clock::Clock,
     glyph_icons::{icon_glyph::IconGlyph, simple_icons::SimpleIcon},
     hover_cards::{
-        hover_card_body::{Section, dictionary_table},
+        hover_card_body::{Section, SectionBadge, SectionBody, dictionary_table},
         value_cells::{LabeledValue, ValueCell},
     },
     indicator_group_identity::IndicatorGroupFamily,
@@ -85,7 +85,11 @@ fn detailed_sections(sandbox: &FlatpakSandbox, clock: Clock) -> Vec<Section> {
         LabeledValue::new("Instance", sandbox.listing.instance_id.clone()),
         LabeledValue::new("Sandbox PID", sandbox.sandbox_pid.to_string()),
     ]);
-    vec![Section::new(dictionary_table(detail_entries)).titled("Sandbox")]
+    vec![Section {
+        title: "Sandbox",
+        badge: SectionBadge::ShellBuilt,
+        body: SectionBody::from(dictionary_table(detail_entries)),
+    }]
 }
 
 impl ContainerFamily for FlatpakFamily {
@@ -150,13 +154,14 @@ impl ContainerFamily for FlatpakFamily {
 
     fn member_sections(member: &FlatpakMember, clock: Clock) -> Vec<Section> {
         match member {
-            FlatpakMember::Listed(listing) => vec![
-                Section::new(dictionary_table([
+            FlatpakMember::Listed(listing) => vec![Section {
+                title: "Status",
+                badge: SectionBadge::ShellBuilt,
+                body: SectionBody::from(dictionary_table([
                     LabeledValue::new("App", listing.application_id.clone()),
                     LabeledValue::new("State", ContainerRunState::Running.label()),
-                ]))
-                .titled("Status"),
-            ],
+                ])),
+            }],
             FlatpakMember::Detailed(sandbox) => detailed_sections(sandbox, clock),
         }
     }

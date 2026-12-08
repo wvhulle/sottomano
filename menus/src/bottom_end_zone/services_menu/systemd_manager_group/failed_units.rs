@@ -18,7 +18,7 @@ use sottomano_surfaces::{
     glyph_icons::phosphor::{Phosphor, Weight},
     hover_cards::{
         hover_card_body::{
-            Section, SectionTable, SectionWidget, headed_table,
+            Caption, SectionBody, SectionContent, SectionTable, headed_table,
             hover_card_source_delivery::HoverCard,
         },
         keyed_record_table::{ColumnHeading, TableRecord},
@@ -70,12 +70,19 @@ pub(super) fn failed_units_state() -> StatusLook {
     }
 }
 
-pub(super) fn failed_units_section(failed: &FailedUnits) -> Section {
+pub(super) fn failed_units_section(failed: &FailedUnits) -> SectionBody {
     if failed.units.is_empty() {
-        return Section::new(SectionWidget::paragraph("no failed units"));
+        return SectionBody {
+            caption: Caption::Uncaptioned,
+            content: SectionContent::Paragraph("no failed units".into()),
+        };
     }
-    Section::new(failed_unit_table(&failed.units))
-        .captioned("Units in the failed state now; each toasts until it recovers.")
+    SectionBody {
+        caption: Caption::Captioned(
+            "Units in the failed state now; each toasts until it recovers.".into(),
+        ),
+        content: SectionContent::Table(failed_unit_table(&failed.units)),
+    }
 }
 
 fn failed_unit_table(units: &[FailedUnitInfo]) -> SectionTable {

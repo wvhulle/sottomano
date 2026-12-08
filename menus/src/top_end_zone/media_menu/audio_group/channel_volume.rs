@@ -7,7 +7,8 @@ use sottomano_surfaces::{
     hover_cards::{
         MouseGesture,
         hover_card_body::{
-            Section, SectionWidget, dictionary_table, hover_card_source_delivery::HoverCard,
+            Caption, Section, SectionBody, SectionContent, dictionary_table,
+            hover_card_source_delivery::HoverCard,
         },
         value_cells::LabeledValue,
     },
@@ -73,7 +74,10 @@ impl ChannelVolume {
                 ControlKind::Source => &audio_state.source,
             };
             let Some(levels) = resolved_levels(channel) else {
-                return Section::new(SectionWidget::paragraph("no default device"));
+                return SectionBody {
+                    caption: Caption::Uncaptioned,
+                    content: SectionContent::Paragraph("no default device".into()),
+                };
             };
             let device_entry = match &levels.device {
                 DeviceDescription::Described(device) => {
@@ -81,7 +85,7 @@ impl ChannelVolume {
                 }
                 DeviceDescription::Undescribed => Vec::new(),
             };
-            Section::new(dictionary_table(
+            SectionBody::from(dictionary_table(
                 [
                     LabeledValue::new(self.kind.label(), self.slider.readout_cell()),
                     LabeledValue::new("State", levels.mute_state.label()),

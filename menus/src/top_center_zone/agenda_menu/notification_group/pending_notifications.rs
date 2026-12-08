@@ -4,7 +4,10 @@ use sottomano_surfaces::{
     background_runtime::clock::Clock,
     glyph_icons::phosphor::{Phosphor, Weight},
     hover_cards::{
-        hover_card_body::{Section, dictionary_table, hover_card_source_delivery::HoverCard},
+        hover_card_body::{
+            Section, SectionBadge, SectionBody, dictionary_table,
+            hover_card_source_delivery::HoverCard,
+        },
         value_cells::LabeledValue,
     },
     indicator_group_identity::NodeName,
@@ -137,13 +140,14 @@ impl CardedNode for PendingNotifications {
         let sections = {
             match status.held {
                 0 => Vec::new(),
-                held => vec![
-                    Section::new(dictionary_table([LabeledValue::new(
+                held => vec![Section {
+                    title: "Counts",
+                    badge: SectionBadge::ShellBuilt,
+                    body: SectionBody::from(dictionary_table([LabeledValue::new(
                         "Held until do not disturb ends",
                         Quantity::count(held),
-                    )]))
-                    .titled("Counts"),
-                ],
+                    )])),
+                }],
             }
         };
         self.gestures(config, from_parent).hover_card(sections)

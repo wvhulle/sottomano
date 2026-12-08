@@ -13,7 +13,7 @@ use sottomano_surfaces::{
         phosphor::{Phosphor, Weight},
     },
     hover_cards::{
-        hover_card_body::{Section, dictionary_table, hover_card_source_delivery::HoverCard},
+        hover_card_body::{SectionBody, dictionary_table, hover_card_source_delivery::HoverCard},
         value_cells::{LabeledValue, ValueCell},
     },
     indicator_group_identity::NodeName,
@@ -85,8 +85,8 @@ fn stage_rows(activity: &PipelineActivity) -> impl Iterator<Item = LabeledValue>
 }
 
 #[must_use]
-pub fn notulist_pipeline_section(pipeline: &NotulistPipeline) -> Section {
-    Section::new(dictionary_table(stage_rows(&pipeline.activity)))
+pub fn notulist_pipeline_section(pipeline: &NotulistPipeline) -> SectionBody {
+    SectionBody::from(dictionary_table(stage_rows(&pipeline.activity)))
 }
 
 const fn stage_icon(stage: PipelineStage) -> Phosphor {

@@ -16,7 +16,10 @@ use sottomano_surfaces::{
         simple_icons::SimpleIcon,
     },
     hover_cards::{
-        hover_card_body::{Section, dictionary_table, hover_card_source_delivery::HoverCard},
+        hover_card_body::{
+            Section, SectionBadge, SectionBody, dictionary_table,
+            hover_card_source_delivery::HoverCard,
+        },
         value_cells::{LabeledValue, ValueCell},
     },
     indicator_group_identity::{IndicatorGroupFamily, NodeName},
@@ -388,14 +391,15 @@ impl CompositorStylingGroup {
             return Some(row_card);
         };
         Some(HoverCard {
-            sections: vec![
-                Section::new(dictionary_table([LabeledValue::new(
+            sections: vec![Section {
+                title: "The compositor rules are not written",
+                badge: SectionBadge::ShellBuilt,
+                body: SectionBody::from(dictionary_table([LabeledValue::new(
                     ValueCell::Path(unwritable.path.to_path_buf()),
                     unwritable.kind.to_string(),
                 )
-                .level(Severity::Critical)]))
-                .titled("The compositor rules are not written"),
-            ],
+                .level(Severity::Critical)])),
+            }],
             ..row_card
         })
     }

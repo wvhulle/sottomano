@@ -5,7 +5,8 @@ use sottomano_surfaces::{
     glyph_icons::phosphor::{Phosphor, Weight},
     hover_cards::{
         hover_card_body::{
-            Section, SectionWidget, dictionary_table, hover_card_source_delivery::HoverCard,
+            Caption, Section, SectionBadge, SectionBody, SectionContent, dictionary_table,
+            hover_card_source_delivery::HoverCard,
         },
         value_cells::LabeledValue,
     },
@@ -38,18 +39,17 @@ use crate::{
 
 pub(super) const SIGNAL_NAME: &str = "Signal";
 
-fn signal_link_section(readings: &WifiAdapterReadings) -> Section {
+fn signal_link_section(readings: &WifiAdapterReadings) -> SectionBody {
     let adapter = &readings.adapter;
     let AccessPointAssociation::Associated(link) = &adapter.link else {
         let radio_state = match readings.radio_power {
             RadioPower::On => "disconnected",
             RadioPower::Off => "radio off",
         };
-        return Section::new(dictionary_table([
+        return SectionBody::from(dictionary_table([
             LabeledValue::new("Interface Name", adapter.device.as_str()),
             LabeledValue::new("WiFi", radio_state),
-        ]))
-        .titled("Link");
+        ]));
     };
     let network_name = match &link.ssid {
         NetworkName::Broadcast(ssid) => {
@@ -57,7 +57,7 @@ fn signal_link_section(readings: &WifiAdapterReadings) -> Section {
         }
         NetworkName::Hidden => Vec::new(),
     };
-    Section::new(dictionary_table(network_name.into_iter().chain([
+    SectionBody::from(dictionary_table(network_name.into_iter().chain([
         LabeledValue::new(
             "Signal Strength",
             Quantity::share(percent_fill(link.signal)),
@@ -66,20 +66,20 @@ fn signal_link_section(readings: &WifiAdapterReadings) -> Section {
         LabeledValue::new("Frequency Band", Quantity::clock_megahertz(link.frequency)),
         LabeledValue::new("Interface Name", adapter.device.as_str()),
     ])))
-    .titled("Link")
 }
 
-fn adapter_identity_section(details: &WifiAdapterDetails) -> Section {
+fn adapter_identity_section(details: &WifiAdapterDetails) -> SectionBody {
     match &details.addressing {
         AdapterAddressing::Addressed(addressing) => {
-            Section::new(dictionary_table([LabeledValue::new(
+            SectionBody::from(dictionary_table([LabeledValue::new(
                 "MAC Address",
                 addressing.mac.as_str(),
             )]))
         }
-        AdapterAddressing::Disconnected => {
-            Section::new(SectionWidget::paragraph("the adapter is disconnected"))
-        }
+        AdapterAddressing::Disconnected => SectionBody {
+            caption: Caption::Uncaptioned,
+            content: SectionContent::Paragraph("the adapter is disconnected".into()),
+        },
     }
 }
 
@@ -91,7 +91,11 @@ fn adapter_hardware_sections(readings: &WifiAdapterReadings) -> Option<Section> 
         .iter()
         .find(|adapter_details| adapter_details.device == readings.adapter.device)?;
     match &details.adapter {
-        AdapterIdentity::Identified(adapter) => Some(Section::from(adapter)),
+        AdapterIdentity::Identified(adapter) => Some(Section {
+            title: "Hardware",
+            badge: SectionBadge::ShellBuilt,
+            body: SectionBody::from(adapter),
+        }),
         AdapterIdentity::Virtual => None,
     }
 }
@@ -203,7 +207,11 @@ impl CardedNode for AdapterSignal {
         let readings = from_parent;
         let sections: Vec<Section> = {
             [
-                signal_link_section(readings),
+                Section {
+                    title: "Link",
+                    badge: SectionBadge::ShellBuilt,
+                    body: signal_link_section(readings),
+                },
                 readings.adapter_detail_section(adapter_identity_section),
             ]
             .into_iter()

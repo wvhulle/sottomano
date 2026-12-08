@@ -10,7 +10,8 @@ use sottomano_surfaces::{
     hover_cards::{
         hardware_identity_sections::HardwareIdentity,
         hover_card_body::{
-            Section, SectionWidget, dictionary_table, hover_card_source_delivery::HoverCard,
+            Caption, Section, SectionBody, SectionContent, dictionary_table,
+            hover_card_source_delivery::HoverCard,
         },
         value_cells::{LabeledValue, ValueCell},
     },
@@ -76,7 +77,7 @@ fn drive_health_alert<Message>(health: &DriveHealth) -> NodeAlert<Message> {
         )
 }
 
-fn drive_health_section(health: &DriveHealth) -> Section {
+fn drive_health_section(health: &DriveHealth) -> SectionBody {
     let temperature_cell = match health.temperature {
         DriveTemperature::Reported { current, .. } => Quantity::temperature(current).into(),
         DriveTemperature::Unreported(MissingSensor::DrivetempNotLoaded) => {
@@ -86,17 +87,20 @@ fn drive_health_section(health: &DriveHealth) -> Section {
             ValueCell::from("not reported by the drive")
         }
     };
-    Section::new(dictionary_table([
+    SectionBody::from(dictionary_table([
         LabeledValue::new("Drive", health.device_name.as_str()),
         LabeledValue::new("Temperature", temperature_cell),
     ]))
 }
 
-fn io_errors_section(io_errors: &DriveIoErrors) -> Section {
+fn io_errors_section(io_errors: &DriveIoErrors) -> SectionBody {
     if io_errors.errors.is_empty() {
-        return Section::new(SectionWidget::paragraph("no error counters for this drive"));
+        return SectionBody {
+            caption: Caption::Uncaptioned,
+            content: SectionContent::Paragraph("no error counters for this drive".into()),
+        };
     }
-    Section::new(dictionary_table(
+    SectionBody::from(dictionary_table(
         io_errors.errors.iter().flat_map(error_entries),
     ))
 }

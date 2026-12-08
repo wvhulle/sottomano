@@ -12,7 +12,10 @@ use sottomano_surfaces::{
         phosphor::{Phosphor, Weight},
     },
     hover_cards::{
-        hover_card_body::{Section, dictionary_table, hover_card_source_delivery::HoverCard},
+        hover_card_body::{
+            Section, SectionBadge, SectionBody, dictionary_table,
+            hover_card_source_delivery::HoverCard,
+        },
         value_cells::LabeledValue,
     },
     indicator_group_identity::NodeName,
@@ -118,8 +121,10 @@ impl CardedNode for InstallSizeRow {
             let locale = config.calendar.locale;
             let installed_game = activity.installed_game();
             let installed_app = installed_game.installed_app;
-            vec![
-                Section::new(dictionary_table([
+            vec![Section {
+                title: "Installed",
+                badge: SectionBadge::ShellBuilt,
+                body: SectionBody::from(dictionary_table([
                     LabeledValue::new(
                         "Folder",
                         installed_app.install_directory.display().to_string(),
@@ -133,9 +138,8 @@ impl CardedNode for InstallSizeRow {
                         size_text(installed_game.folder_usage.free_bytes, locale),
                     ),
                     LabeledValue::new("App id", installed_app.app_id.number.to_string()),
-                ]))
-                .titled("Installed"),
-            ]
+                ])),
+            }]
         };
         self.gestures(config, from_parent).hover_card(sections)
     }

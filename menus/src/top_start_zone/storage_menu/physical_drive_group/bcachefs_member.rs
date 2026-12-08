@@ -8,7 +8,8 @@ use sottomano_surfaces::{
     },
     hover_cards::{
         hover_card_body::{
-            Section, SectionWidget, dictionary_table, hover_card_source_delivery::HoverCard,
+            Caption, SectionBody, SectionContent, dictionary_table,
+            hover_card_source_delivery::HoverCard,
         },
         value_cells::LabeledValue,
     },
@@ -61,13 +62,13 @@ impl BcachefsMemberIndicator<'_> {
     }
 }
 
-impl From<&BcachefsMemberIndicator<'_>> for Section {
+impl From<&BcachefsMemberIndicator<'_>> for SectionBody {
     fn from(bcachefs_member_indicator: &BcachefsMemberIndicator<'_>) -> Self {
         let metadata_text = match bcachefs_member_indicator.device.allowed_data {
             AllowedDeviceData::DataAndMetadata => "data and metadata",
             AllowedDeviceData::DataOnly => "data only",
         };
-        Section::new(dictionary_table([
+        SectionBody::from(dictionary_table([
             LabeledValue::new(
                 "Device label",
                 bcachefs_member_indicator.device.label.clone(),
@@ -92,7 +93,6 @@ impl From<&BcachefsMemberIndicator<'_>> for Section {
             ),
             LabeledValue::new("Holds", metadata_text),
         ]))
-        .titled("Device")
     }
 }
 
@@ -208,8 +208,11 @@ impl CardedNode for BcachefsMember {
     ) -> HoverCard {
         let readings = from_parent;
         let sections = [readings.space.section(|_| match self.device(readings) {
-            Some(device) => Section::from(&BcachefsMemberIndicator { device }),
-            None => Section::new(SectionWidget::paragraph("the member is no longer listed")),
+            Some(device) => SectionBody::from(&BcachefsMemberIndicator { device }),
+            None => SectionBody {
+                caption: Caption::Uncaptioned,
+                content: SectionContent::Paragraph("the member is no longer listed".into()),
+            },
         })];
         self.gestures(config, from_parent).hover_card(sections)
     }

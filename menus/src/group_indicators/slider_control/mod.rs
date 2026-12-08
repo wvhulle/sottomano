@@ -1,3 +1,4 @@
+use sottomano_surfaces::hover_cards::hover_card_body::{SectionBadge, SectionBody};
 pub mod slider_control_indicator;
 mod slider_control_updates;
 mod slider_control_views;
@@ -289,13 +290,14 @@ impl SliderControl {
     }
 
     pub(crate) fn readout_hover_card(&self) -> Vec<Section> {
-        vec![
-            Section::new(dictionary_table([LabeledValue::new(
+        vec![Section {
+            title: "Value",
+            badge: SectionBadge::ShellBuilt,
+            body: SectionBody::from(dictionary_table([LabeledValue::new(
                 self.name.clone().into_owned(),
                 self.readout_cell(),
-            )]))
-            .titled("Value"),
-        ]
+            )])),
+        }]
     }
 }
 

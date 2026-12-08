@@ -5,7 +5,9 @@ use sottomano_surfaces::{
     background_runtime::clock::Clock,
     glyph_icons::phosphor::{Phosphor, Weight},
     hover_cards::{
-        hover_card_body::{Section, headed_table},
+        hover_card_body::{
+            Caption, Section, SectionBadge, SectionBody, SectionContent, headed_table,
+        },
         keyed_record_table::TableRecord,
         value_cells::LabeledValue,
     },
@@ -300,7 +302,11 @@ impl PowerProfileControl {
 
     pub fn sections(&self) -> Vec<Section> {
         let active = LabeledValue::new("Active", self.control.readout_cell());
-        let battery_life = (!self.estimates.is_empty()).then(|| self.battery_life_section());
+        let battery_life = (!self.estimates.is_empty()).then(|| Section {
+            title: "Battery life",
+            badge: SectionBadge::ShellBuilt,
+            body: self.battery_life_section(),
+        });
         once(
             self.status
                 .section(|profile_status| profile_status_section(profile_status, active)),
@@ -309,7 +315,7 @@ impl PowerProfileControl {
         .collect()
     }
 
-    fn battery_life_section(&self) -> Section {
+    fn battery_life_section(&self) -> SectionBody {
         let active_profile = Profile::nearest_position_profile(
             self.control.expanding_slider.synced_value.shown_value(),
         );
@@ -325,9 +331,12 @@ impl PowerProfileControl {
                 Unforecastable::NoDrainHistory,
             ),
         });
-        Section::new(headed_table(ESTIMATE_HEADINGS, lives))
-            .titled("Battery life")
-            .captioned("Time until empty if you switch to each profile now.")
+        SectionBody {
+            caption: Caption::Captioned(
+                "Time until empty if you switch to each profile now.".into(),
+            ),
+            content: SectionContent::Table(headed_table(ESTIMATE_HEADINGS, lives)),
+        }
     }
 }
 

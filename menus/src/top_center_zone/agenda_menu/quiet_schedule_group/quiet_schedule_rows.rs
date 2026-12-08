@@ -3,7 +3,7 @@ use sottomano_surfaces::{
     background_runtime::clock::Clock,
     glyph_icons::phosphor::{Phosphor, Weight},
     hover_cards::{
-        hover_card_body::{Section, dictionary_table},
+        hover_card_body::{Section, SectionBadge, SectionBody, dictionary_table},
         value_cells::{LabeledValue, ValueCell},
     },
     localized_text::localized_time::LocalizedTimeFormat,
@@ -44,7 +44,11 @@ impl QuietScheduleGroup {
         if change_rows.is_empty() {
             return Vec::new();
         }
-        vec![Section::new(dictionary_table(change_rows)).titled("Next change")]
+        vec![Section {
+            title: "Next change",
+            badge: SectionBadge::ShellBuilt,
+            body: SectionBody::from(dictionary_table(change_rows)),
+        }]
     }
 
     pub(super) fn face_icon(&self) -> Phosphor {

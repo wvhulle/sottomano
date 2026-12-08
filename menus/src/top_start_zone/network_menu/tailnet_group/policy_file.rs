@@ -12,8 +12,8 @@ use sottomano_surfaces::{
     },
     hover_cards::{
         hover_card_body::{
-            Section, SectionWidget, dictionary_table, headed_table,
-            hover_card_source_delivery::HoverCard,
+            Caption, Section, SectionBadge, SectionBody, SectionContent, dictionary_table,
+            headed_table, hover_card_source_delivery::HoverCard,
         },
         keyed_record_table::{ColumnHeading, TableRecord},
         value_cells::{LabeledValue, ValueCell},
@@ -113,11 +113,14 @@ impl DerivedSource for PolicySshRules {
     }
 }
 
-fn policy_rule_section(rules: &[PolicyRule]) -> Section {
+fn policy_rule_section(rules: &[PolicyRule]) -> SectionBody {
     if rules.is_empty() {
-        return Section::new(SectionWidget::paragraph("none in the policy file"));
+        return SectionBody {
+            caption: Caption::Uncaptioned,
+            content: SectionContent::Paragraph("none in the policy file".into()),
+        };
     }
-    Section::new(
+    SectionBody::from(
         headed_table(
             [
                 ColumnHeading::titled("Destination").align_x(Horizontal::Left),
@@ -130,11 +133,14 @@ fn policy_rule_section(rules: &[PolicyRule]) -> Section {
     )
 }
 
-fn policy_ssh_section(ssh_rules: &[PolicySshRule]) -> Section {
+fn policy_ssh_section(ssh_rules: &[PolicySshRule]) -> SectionBody {
     if ssh_rules.is_empty() {
-        return Section::new(SectionWidget::paragraph("none in the policy file"));
+        return SectionBody {
+            caption: Caption::Uncaptioned,
+            content: SectionContent::Paragraph("none in the policy file".into()),
+        };
     }
-    Section::new(headed_table(
+    SectionBody::from(headed_table(
         [
             ColumnHeading::titled("Destination").align_x(Horizontal::Left),
             ColumnHeading::titled("Users").align_x(Horizontal::Left),
@@ -144,7 +150,7 @@ fn policy_ssh_section(ssh_rules: &[PolicySshRule]) -> Section {
     ))
 }
 
-fn tailscale_policy_file_section(tailscale_policy_file: &TailscalePolicyFile) -> Section {
+fn tailscale_policy_file_section(tailscale_policy_file: &TailscalePolicyFile) -> SectionBody {
     let exit_node_approvers_entry = (!tailscale_policy_file.exit_node_auto_approvers.is_empty())
         .then(|| {
             LabeledValue::new(
@@ -152,7 +158,7 @@ fn tailscale_policy_file_section(tailscale_policy_file: &TailscalePolicyFile) ->
                 tailscale_policy_file.exit_node_auto_approvers.join(", "),
             )
         });
-    Section::new(dictionary_table(
+    SectionBody::from(dictionary_table(
         exit_node_approvers_entry
             .into_iter()
             .chain([LabeledValue::new(
@@ -280,12 +286,16 @@ impl CardedNode for PolicyFile {
         _parent_state: Self::ParentState<'node>,
     ) -> HoverCard {
         let sections = match &self.access {
-            PolicyFileAccess::NoApiToken => vec![
-                Section::new(SectionWidget::paragraph(
-                    "set a Tailscale API token to read the policy file",
-                ))
-                .titled(ADMINISTRATION_TITLE),
-            ],
+            PolicyFileAccess::NoApiToken => vec![Section {
+                title: ADMINISTRATION_TITLE,
+                badge: SectionBadge::ShellBuilt,
+                body: SectionBody {
+                    caption: Caption::Uncaptioned,
+                    content: SectionContent::Paragraph(
+                        "set a Tailscale API token to read the policy file".into(),
+                    ),
+                },
+            }],
             PolicyFileAccess::ApiToken { policy_file, .. } => vec![
                 policy_file.section(tailscale_policy_file_section),
                 policy_file

@@ -1,3 +1,6 @@
+use sottomano_surfaces::hover_cards::hover_card_body::{
+    Caption, SectionBadge, SectionBody, SectionContent,
+};
 mod precipitation_type_forecast;
 mod rain_forecast_ranking;
 pub mod rain_outlook;
@@ -166,7 +169,8 @@ impl RainForecast<'_> {
         )
     }
 
-    pub fn summary_section(&self, clock: Clock) -> Section {
+    #[must_use]
+    pub fn summary_section(&self, clock: Clock) -> SectionBody {
         let time_of_day = |at: DateTime<Local>| ValueCell::Time {
             at: at.to_utc(),
             format: LocalizedTimeFormat::HourAndMinute,
@@ -214,10 +218,12 @@ impl RainForecast<'_> {
             RainSources::Model(_) => "Next 3 hours",
             RainSources::RadarAndModel { .. } | RainSources::Radar(_) => "Next 2 hours",
         };
-        Section::new(dictionary_table(
-            entries.into_iter().chain(self.sources.source_rows(clock)),
-        ))
-        .captioned(window)
+        SectionBody {
+            caption: Caption::Captioned(window.into()),
+            content: SectionContent::Table(dictionary_table(
+                entries.into_iter().chain(self.sources.source_rows(clock)),
+            )),
+        }
     }
 }
 
@@ -309,7 +315,11 @@ impl RainForecast<'_> {
         timeline
             .iter()
             .any(|row| row.sample.sky_wetness() == SkyWetness::Precipitating)
-            .then(|| rain_timeline_section(&timeline))
+            .then(|| Section {
+                title: "Timeline",
+                badge: SectionBadge::ShellBuilt,
+                body: rain_timeline_section(&timeline),
+            })
     }
 }
 
@@ -325,11 +335,11 @@ impl<'forecast> RainForecast<'forecast> {
 pub(crate) const RAIN_FALLBACK_GLYPH: IconGlyph = IconGlyph::WeatherIcon(WeatherIcon::Raindrop);
 
 #[must_use]
-pub fn rain_section(rain: &Rain, clock: Clock) -> Section {
+pub fn rain_section(rain: &Rain, clock: Clock) -> SectionBody {
     RadarRainForecast::with_default_alerts(rain).summary_section(clock)
 }
 
 #[must_use]
-pub fn precipitation_model_section(model: &PrecipitationModel, clock: Clock) -> Section {
+pub fn precipitation_model_section(model: &PrecipitationModel, clock: Clock) -> SectionBody {
     RainForecast::modelled_with_default_alerts(model).summary_section(clock)
 }

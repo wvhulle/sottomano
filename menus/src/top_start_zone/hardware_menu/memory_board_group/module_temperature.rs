@@ -11,7 +11,8 @@ use sottomano_surfaces::{
     },
     hover_cards::{
         hover_card_body::{
-            Section, SectionWidget, dictionary_table, hover_card_source_delivery::HoverCard,
+            Caption, SectionBody, SectionContent, dictionary_table,
+            hover_card_source_delivery::HoverCard,
         },
         value_cells::LabeledValue,
     },
@@ -126,13 +127,14 @@ impl CardedNode for ModuleTemperature {
         let readings = from_parent;
         let sections = [readings.module_temperatures.section(|temperatures| {
             match self.reading(temperatures) {
-                Some(module) => Section::new(dictionary_table([LabeledValue::new(
+                Some(module) => SectionBody::from(dictionary_table([LabeledValue::new(
                     self.bus_address.clone(),
                     Quantity::temperature(module.temperature),
                 )])),
-                None => Section::new(SectionWidget::paragraph(
-                    "this module reports no temperature",
-                )),
+                None => SectionBody {
+                    caption: Caption::Uncaptioned,
+                    content: SectionContent::Paragraph("this module reports no temperature".into()),
+                },
             }
         })];
         self.gestures(config, from_parent).hover_card(sections)

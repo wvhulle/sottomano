@@ -8,7 +8,7 @@ use sottomano_system_readings::desktop_windows_apps::workspace_window_snapshot::
 
 use crate::{
     hover_cards::hover_card_body::{
-        Section,
+        Caption, Section, SectionBadge, SectionBody, SectionContent, SectionWidget,
         hover_card_figure_payloads::{
             PlacedPreviewTile, PreviewTile, TileIcon, WorkspaceArrangement, WorkspacePreview,
         },
@@ -27,13 +27,17 @@ pub fn hover_card(
     if windows.is_empty() {
         return Vec::new();
     }
-    vec![
-        Section::new(WorkspacePreview {
-            arrangement: workspace_arrangement(icon_catalog, windows),
-            app_window_layout,
-        })
-        .titled("Layout"),
-    ]
+    vec![Section {
+        title: "Layout",
+        badge: SectionBadge::ShellBuilt,
+        body: SectionBody {
+            caption: Caption::Uncaptioned,
+            content: SectionContent::Drawn(SectionWidget::from(WorkspacePreview {
+                arrangement: workspace_arrangement(icon_catalog, windows),
+                app_window_layout,
+            })),
+        },
+    }]
 }
 
 fn workspace_arrangement(

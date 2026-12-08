@@ -23,10 +23,7 @@ use crate::{
     },
     hover_cards::{
         IconGlyph, PopupMessage, PressAction,
-        hover_card_body::{
-            SectionTitle,
-            hover_card_source_delivery::{AlertLine, AlertWatch, SectionSource},
-        },
+        hover_card_body::hover_card_source_delivery::{AlertLine, AlertWatch},
         hover_card_content::secondary_text_color,
     },
 };
@@ -110,13 +107,9 @@ impl HoverCardContent<'_> {
                 .into()
         });
         self.inset(
-            Column::with_children(
-                self.title_rows(&SectionTitle::from("Alerts"), SectionSource::Local)
-                    .into_iter()
-                    .chain(alert_views),
-            )
-            .spacing(item_gap)
-            .into(),
+            Column::with_children(once(self.panel_heading("Alerts")).chain(alert_views))
+                .spacing(item_gap)
+                .into(),
         )
     }
 
@@ -125,11 +118,10 @@ impl HoverCardContent<'_> {
         gestures: &[PressAction],
     ) -> Element<'static, PopupMessage> {
         self.inset(
-            Column::with_children(
-                self.title_rows(&SectionTitle::from("Gestures"), SectionSource::Local)
-                    .into_iter()
-                    .chain(once(self.press_actions_table(gestures))),
-            )
+            Column::with_children([
+                self.panel_heading("Gestures"),
+                self.press_actions_table(gestures),
+            ])
             .spacing(self.config.theme.spacing.item_gap)
             .into(),
         )

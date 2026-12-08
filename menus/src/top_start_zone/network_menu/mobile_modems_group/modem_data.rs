@@ -10,7 +10,10 @@ use sottomano_surfaces::{
         phosphor::{Phosphor, Weight},
     },
     hover_cards::{
-        hover_card_body::{Section, dictionary_table, hover_card_source_delivery::HoverCard},
+        hover_card_body::{
+            Section, SectionBadge, SectionBody, dictionary_table,
+            hover_card_source_delivery::HoverCard,
+        },
         value_cells::LabeledValue,
     },
     indicator_group_identity::NodeName,
@@ -91,13 +94,14 @@ impl CardedNode for ModemData {
     ) -> HoverCard {
         let readings = from_parent;
         let sections = match readings.modem.traffic {
-            BearerTraffic::Counted { received, sent } => vec![
-                Section::new(dictionary_table([
+            BearerTraffic::Counted { received, sent } => vec![Section {
+                title: "Transferred",
+                badge: SectionBadge::ShellBuilt,
+                body: SectionBody::from(dictionary_table([
                     LabeledValue::new("Received (RX)", Quantity::size(received)),
                     LabeledValue::new("Sent (TX)", Quantity::size(sent)),
-                ]))
-                .titled("Transferred"),
-            ],
+                ])),
+            }],
             BearerTraffic::Uncounted => Vec::new(),
         };
         self.gestures(config, from_parent).hover_card(sections)

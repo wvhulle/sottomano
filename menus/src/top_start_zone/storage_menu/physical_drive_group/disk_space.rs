@@ -11,7 +11,8 @@ use sottomano_surfaces::{
     },
     hover_cards::{
         hover_card_body::{
-            Section, SectionWidget, dictionary_table, hover_card_source_delivery::HoverCard,
+            Caption, SectionBody, SectionContent, dictionary_table,
+            hover_card_source_delivery::HoverCard,
         },
         value_cells::LabeledValue,
     },
@@ -34,8 +35,8 @@ use crate::group_indicators::{
     },
 };
 
-fn disk_space_section(occupancy: &DiskSpaceOccupancy) -> Section {
-    Section::new(dictionary_table([
+fn disk_space_section(occupancy: &DiskSpaceOccupancy) -> SectionBody {
+    SectionBody::from(dictionary_table([
         LabeledValue::new("Disk", occupancy.disk.as_str()),
         LabeledValue::new("Used", Quantity::share(percent_fill(occupancy.used_pct()))),
         LabeledValue::new("Free", Quantity::size(occupancy.free())),
@@ -43,13 +44,14 @@ fn disk_space_section(occupancy: &DiskSpaceOccupancy) -> Section {
     ]))
 }
 
-fn filesystem_shares_section(shares: &FilesystemShares) -> Section {
+fn filesystem_shares_section(shares: &FilesystemShares) -> SectionBody {
     if shares.shares.is_empty() {
-        return Section::new(SectionWidget::paragraph(
-            "no mounted filesystems on this disk",
-        ));
+        return SectionBody {
+            caption: Caption::Uncaptioned,
+            content: SectionContent::Paragraph("no mounted filesystems on this disk".into()),
+        };
     }
-    Section::new(dictionary_table(shares.shares.iter().map(|share| {
+    SectionBody::from(dictionary_table(shares.shares.iter().map(|share| {
         LabeledValue::new(
             format!("{} ({})", share.mount_point.display(), share.fs_type),
             Quantity::size(share.used_on_disk),

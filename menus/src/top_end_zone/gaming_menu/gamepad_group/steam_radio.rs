@@ -7,7 +7,10 @@ use sottomano_surfaces::{
         phosphor::{Phosphor, Weight},
     },
     hover_cards::{
-        hover_card_body::{Section, dictionary_table, hover_card_source_delivery::HoverCard},
+        hover_card_body::{
+            Caption, Section, SectionBadge, SectionBody, SectionContent, dictionary_table,
+            hover_card_source_delivery::HoverCard,
+        },
         value_cells::LabeledValue,
     },
     indicator_group_identity::NodeName,
@@ -60,14 +63,17 @@ impl SteamRadio {
     }
 }
 
-impl From<&SteamRadio> for Section {
+impl From<&SteamRadio> for SectionBody {
     fn from(steam_radio: &SteamRadio) -> Self {
-        Section::new(dictionary_table([
-            LabeledValue::new("Signal", format!("{} dBm", steam_radio.signal.rssi_dbm)),
-            LabeledValue::new("Channel", steam_radio.signal.channel.to_string()),
-        ]))
-        .titled("Radio link to the Puck")
-        .captioned("Read from the link reports in Steam's controller log.")
+        SectionBody {
+            caption: Caption::Captioned(
+                "Read from the link reports in Steam's controller log.".into(),
+            ),
+            content: SectionContent::Table(dictionary_table([
+                LabeledValue::new("Signal", format!("{} dBm", steam_radio.signal.rssi_dbm)),
+                LabeledValue::new("Channel", steam_radio.signal.channel.to_string()),
+            ])),
+        }
     }
 }
 
@@ -169,8 +175,13 @@ impl CardedNode for SteamRadioRow {
         from_parent: Self::FromParent<'node>,
         _parent_state: Self::ParentState<'node>,
     ) -> HoverCard {
-        let sections =
-            { SteamRadio::measured(from_parent.link).map(|radio| Section::from(&radio)) };
+        let sections = {
+            SteamRadio::measured(from_parent.link).map(|radio| Section {
+                title: "Radio link to the Puck",
+                badge: SectionBadge::ShellBuilt,
+                body: SectionBody::from(&radio),
+            })
+        };
         self.gestures(config, from_parent).hover_card(sections)
     }
 }

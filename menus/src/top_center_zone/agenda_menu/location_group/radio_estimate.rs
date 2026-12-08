@@ -12,7 +12,7 @@ use sottomano_surfaces::{
     },
     hover_cards::{
         hover_card_body::{
-            Section, SectionWidget, dictionary_table, headed_table,
+            Caption, SectionBody, SectionContent, dictionary_table, headed_table,
             hover_card_source_delivery::HoverCard,
         },
         keyed_record_table::{ColumnHeading, TableRecord},
@@ -99,45 +99,57 @@ const fn cell_radio_label(cell_radio: CellRadio) -> &'static str {
     }
 }
 
-fn observations_section(observed: &RadioObservations) -> Section {
+fn observations_section(observed: &RadioObservations) -> SectionBody {
     let Some(estimate) = radio_estimate(&observed.origin) else {
-        return Section::new(SectionWidget::paragraph(NOT_ESTIMATED));
+        return SectionBody {
+            caption: Caption::Uncaptioned,
+            content: SectionContent::Paragraph(NOT_ESTIMATED.into()),
+        };
     };
-    Section::new(dictionary_table({
-        let observations = estimate.observations;
-        [
-            LabeledValue::new(
-                "Access points seen",
-                Quantity::count(observations.access_points_seen),
-            ),
-            LabeledValue::new(
-                "Access points sent",
-                Quantity::count(observations.access_points_submitted),
-            ),
-            LabeledValue::new("Cells seen", Quantity::count(observations.cells_seen)),
-            LabeledValue::new("Cells sent", Quantity::count(observations.cells_submitted)),
-        ]
-    }))
-    .captioned("What the Wi-Fi scan and the modems reported, and what was sent to BeaconDB.")
+    SectionBody {
+        caption: Caption::Captioned(
+            "What the Wi-Fi scan and the modems reported, and what was sent to BeaconDB.".into(),
+        ),
+        content: SectionContent::Table(dictionary_table({
+            let observations = estimate.observations;
+            [
+                LabeledValue::new(
+                    "Access points seen",
+                    Quantity::count(observations.access_points_seen),
+                ),
+                LabeledValue::new(
+                    "Access points sent",
+                    Quantity::count(observations.access_points_submitted),
+                ),
+                LabeledValue::new("Cells seen", Quantity::count(observations.cells_seen)),
+                LabeledValue::new("Cells sent", Quantity::count(observations.cells_submitted)),
+            ]
+        })),
+    }
 }
 
-fn held_back_access_points_section(held_back: &HeldBackAccessPoints) -> Section {
+fn held_back_access_points_section(held_back: &HeldBackAccessPoints) -> SectionBody {
     let Some(estimate) = radio_estimate(&held_back.origin) else {
-        return Section::new(SectionWidget::paragraph(NOT_ESTIMATED));
+        return SectionBody {
+            caption: Caption::Uncaptioned,
+            content: SectionContent::Paragraph(NOT_ESTIMATED.into()),
+        };
     };
-    Section::new(dictionary_table({
-        let exclusions = estimate.observations.access_point_exclusions;
-        [
-            LabeledValue::new("Phone hotspot", Quantity::count(exclusions.mobile_hotspot)),
-            LabeledValue::new("Hidden", Quantity::count(exclusions.hidden)),
-            LabeledValue::new("Opted out", Quantity::count(exclusions.opted_out)),
-            LabeledValue::new(
-                "Below the two-AP minimum",
-                Quantity::count(exclusions.below_lookup_minimum),
-            ),
-        ]
-    }))
-    .captioned("Access points situo did not send, by reason.")
+    SectionBody {
+        caption: Caption::Captioned("Access points situo did not send, by reason.".into()),
+        content: SectionContent::Table(dictionary_table({
+            let exclusions = estimate.observations.access_point_exclusions;
+            [
+                LabeledValue::new("Phone hotspot", Quantity::count(exclusions.mobile_hotspot)),
+                LabeledValue::new("Hidden", Quantity::count(exclusions.hidden)),
+                LabeledValue::new("Opted out", Quantity::count(exclusions.opted_out)),
+                LabeledValue::new(
+                    "Below the two-AP minimum",
+                    Quantity::count(exclusions.below_lookup_minimum),
+                ),
+            ]
+        })),
+    }
 }
 
 fn serving_cell_record(serving_cell: &ServingCell) -> TableRecord<4> {
@@ -152,28 +164,36 @@ fn serving_cell_record(serving_cell: &ServingCell) -> TableRecord<4> {
     )
 }
 
-fn serving_cells_section(serving: &ServingCells) -> Section {
+fn serving_cells_section(serving: &ServingCells) -> SectionBody {
     let Some(estimate) = radio_estimate(&serving.origin) else {
-        return Section::new(SectionWidget::paragraph(NOT_ESTIMATED));
+        return SectionBody {
+            caption: Caption::Uncaptioned,
+            content: SectionContent::Paragraph(NOT_ESTIMATED.into()),
+        };
     };
     if estimate.serving_cells.is_empty() {
-        return Section::new(SectionWidget::paragraph("no cells were sent"));
+        return SectionBody {
+            caption: Caption::Uncaptioned,
+            content: SectionContent::Paragraph("no cells were sent".into()),
+        };
     }
     let records: Vec<TableRecord<4>> = estimate
         .serving_cells
         .iter()
         .map(serving_cell_record)
         .collect();
-    Section::new(headed_table(
-        [
-            ColumnHeading::titled("MCC"),
-            ColumnHeading::titled("MNC"),
-            ColumnHeading::titled("Area"),
-            ColumnHeading::titled("Cell ID"),
-        ],
-        records,
-    ))
-    .captioned("Cells sent to BeaconDB.")
+    SectionBody {
+        caption: Caption::Captioned("Cells sent to BeaconDB.".into()),
+        content: SectionContent::Table(headed_table(
+            [
+                ColumnHeading::titled("MCC"),
+                ColumnHeading::titled("MNC"),
+                ColumnHeading::titled("Area"),
+                ColumnHeading::titled("Cell ID"),
+            ],
+            records,
+        )),
+    }
 }
 
 pub struct RadioEstimate {

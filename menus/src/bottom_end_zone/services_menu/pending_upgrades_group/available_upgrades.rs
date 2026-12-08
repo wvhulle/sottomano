@@ -11,7 +11,8 @@ use sottomano_surfaces::{
     },
     hover_cards::{
         hover_card_body::{
-            Section, SectionWidget, dictionary_table, hover_card_source_delivery::HoverCard,
+            Caption, SectionBody, SectionContent, dictionary_table,
+            hover_card_source_delivery::HoverCard,
         },
         value_cells::LabeledValue,
     },
@@ -111,9 +112,12 @@ impl CardedNode for AvailableUpgrades {
         self.gestures(config, from_parent)
             .hover_card([firmware.section(|upgrades| {
                 if upgrades.is_empty() {
-                    return Section::new(SectionWidget::paragraph("no firmware upgrades offered"));
+                    return SectionBody {
+                        caption: Caption::Uncaptioned,
+                        content: SectionContent::Paragraph("no firmware upgrades offered".into()),
+                    };
                 }
-                Section::new(dictionary_table([LabeledValue::new(
+                SectionBody::from(dictionary_table([LabeledValue::new(
                     firmware_upgrades::LABEL,
                     Quantity::count(upgrades.len()),
                 )]))

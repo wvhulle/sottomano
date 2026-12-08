@@ -5,7 +5,9 @@ use sottomano_surfaces::{
     background_runtime::{background_work::snapshot_subscription, clock::Clock},
     glyph_icons::phosphor::{Phosphor, Weight},
     hover_cards::{
-        hover_card_body::{Section, dictionary_table, hover_card_source_delivery::HoverCard},
+        hover_card_body::{
+            Caption, Section, SectionBody, dictionary_table, hover_card_source_delivery::HoverCard,
+        },
         value_cells::LabeledValue,
     },
     indicator_group_identity::NodeName,
@@ -53,11 +55,11 @@ fn period_section(
     period: &Period,
     now: DateTime<Local>,
     threshold: Option<LabeledValue>,
-) -> Section {
+) -> SectionBody {
     let projected = period
         .projected_cost(now)
         .map(|cost| LabeledValue::new("Projected Cost", Quantity::spend(cost)));
-    Section::new(dictionary_table(
+    SectionBody::from(dictionary_table(
         [
             Some(LabeledValue::new(
                 "Cost",
@@ -82,23 +84,34 @@ fn spend_sections(
 ) -> [Section; 3] {
     let now = clock.local();
     [
-        periods.derived_section(|today: &ClaudeSpendToday| {
-            period_section(&today.period, now, None).captioned(
+        periods.derived_section(|today: &ClaudeSpendToday| SectionBody {
+            caption: Caption::Captioned(
                 "Estimated by ccusage from local Claude Code logs at API list prices; projected \
-                 at the cost per hour so far.",
-            )
+                 at the cost per hour so far."
+                    .into(),
+            ),
+            ..period_section(&today.period, now, None)
         }),
-        periods.derived_section(|week: &ClaudeSpendThisWeek| {
-            period_section(&week.period, now, None).captioned(
+        periods.derived_section(|week: &ClaudeSpendThisWeek| SectionBody {
+            caption: Caption::Captioned(
                 week.period
                     .span
                     .since
                     .format(WEEK_HEADING_FORMAT)
                     .to_string(),
-            )
+            ),
+            ..period_section(&week.period, now, None)
         }),
-        periods.derived_section(|month: &ClaudeSpendThisMonth| {
-            period_section(
+        periods.derived_section(|month: &ClaudeSpendThisMonth| SectionBody {
+            caption: Caption::Captioned(
+                month
+                    .period
+                    .span
+                    .since
+                    .format(MONTH_HEADING_FORMAT)
+                    .to_string(),
+            ),
+            ..period_section(
                 &month.period,
                 now,
                 Some(monthly_budget_entry(
@@ -106,14 +119,6 @@ fn spend_sections(
                     &month.period.usage.cost,
                     month.period.projected_cost(now),
                 )),
-            )
-            .captioned(
-                month
-                    .period
-                    .span
-                    .since
-                    .format(MONTH_HEADING_FORMAT)
-                    .to_string(),
             )
         }),
     ]

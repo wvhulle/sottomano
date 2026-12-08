@@ -7,7 +7,7 @@ use sottomano_surfaces::{
         phosphor::{Phosphor, Weight},
     },
     hover_cards::{
-        hover_card_body::{Section, dictionary_table},
+        hover_card_body::{Section, SectionBadge, SectionBody, dictionary_table},
         value_cells::LabeledValue,
     },
     indicator_group_identity::IndicatorGroupFamily,
@@ -90,7 +90,11 @@ fn detailed_sections(container: &ApptainerContainer, clock: Clock) -> Vec<Sectio
             LabeledValue::new("Runtime", container.runtime_title.clone()),
             LabeledValue::new("PID", container.listing.runtime_pid.to_string()),
         ]);
-    vec![Section::new(dictionary_table(detail_entries)).titled("Instance")]
+    vec![Section {
+        title: "Instance",
+        badge: SectionBadge::ShellBuilt,
+        body: SectionBody::from(dictionary_table(detail_entries)),
+    }]
 }
 
 impl ContainerFamily for ApptainerFamily {
@@ -151,13 +155,14 @@ impl ContainerFamily for ApptainerFamily {
 
     fn member_sections(member: &ApptainerMember, clock: Clock) -> Vec<Section> {
         match member {
-            ApptainerMember::Listed(_) => vec![
-                Section::new(dictionary_table([LabeledValue::new(
+            ApptainerMember::Listed(_) => vec![Section {
+                title: "Status",
+                badge: SectionBadge::ShellBuilt,
+                body: SectionBody::from(dictionary_table([LabeledValue::new(
                     "State",
                     ContainerRunState::Running.label(),
-                )]))
-                .titled("Status"),
-            ],
+                )])),
+            }],
             ApptainerMember::Detailed(container) => detailed_sections(container, clock),
         }
     }

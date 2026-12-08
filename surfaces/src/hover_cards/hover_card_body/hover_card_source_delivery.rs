@@ -68,15 +68,6 @@ pub enum SourceDelivery {
     Failed,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum SectionSource {
-    Local,
-    Snapshot {
-        source_name: &'static str,
-        delivery: SourceDelivery,
-    },
-}
-
 #[derive(Debug, Clone)]
 pub struct HoverCard {
     pub sections: Vec<Section>,

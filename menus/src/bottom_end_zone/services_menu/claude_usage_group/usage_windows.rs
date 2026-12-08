@@ -8,7 +8,8 @@ use sottomano_surfaces::{
     glyph_icons::phosphor::{Phosphor, Weight},
     hover_cards::{
         hover_card_body::{
-            Section, SectionWidget, dictionary_table, hover_card_source_delivery::HoverCard,
+            Caption, Section, SectionBody, SectionContent, dictionary_table,
+            hover_card_source_delivery::HoverCard,
         },
         value_cells::{LabeledValue, ValueCell},
     },
@@ -54,14 +55,15 @@ fn usage_windows_severity(windows: &ClaudeUsageWindows, clock: Clock) -> Severit
         .unwrap_or_else(|| level_from_used(windows.fullest_window_used()))
 }
 
-fn plan_section(windows: &ClaudeUsageWindows) -> Section {
+fn plan_section(windows: &ClaudeUsageWindows) -> SectionBody {
     match &windows.plan {
         SubscriptionPlan::Named(plan) => {
-            Section::new(dictionary_table([LabeledValue::new("Plan", plan.as_str())]))
+            SectionBody::from(dictionary_table([LabeledValue::new("Plan", plan.as_str())]))
         }
-        SubscriptionPlan::Unnamed => {
-            Section::new(SectionWidget::paragraph("no plan name reported"))
-        }
+        SubscriptionPlan::Unnamed => SectionBody {
+            caption: Caption::Uncaptioned,
+            content: SectionContent::Paragraph("no plan name reported".into()),
+        },
     }
 }
 
@@ -79,20 +81,22 @@ fn window_sections(windows: &SubscribedSnapshot<ClaudeUsageWindows>, clock: Cloc
             SonnetWindow::Tracked(window) => {
                 window_section(window, sonnet.quota(now).as_ref(), now)
             }
-            SonnetWindow::Untracked => {
-                Section::new(SectionWidget::paragraph("no separate Sonnet limit"))
-            }
+            SonnetWindow::Untracked => SectionBody {
+                caption: Caption::Uncaptioned,
+                content: SectionContent::Paragraph("no separate Sonnet limit".into()),
+            },
         }),
         windows.derived_section(|extra: &ClaudeExtraUsage| match &extra.offer {
             ExtraUsageOffer::Taken(extra) => extra_section(extra),
-            ExtraUsageOffer::NeverUsed => {
-                Section::new(SectionWidget::paragraph("extra usage never used"))
-            }
+            ExtraUsageOffer::NeverUsed => SectionBody {
+                caption: Caption::Uncaptioned,
+                content: SectionContent::Paragraph("extra usage never used".into()),
+            },
         }),
     ]
 }
 
-fn window_section(window: &WindowUsage, quota: Option<&Quota>, now: DateTime<Utc>) -> Section {
+fn window_section(window: &WindowUsage, quota: Option<&Quota>, now: DateTime<Utc>) -> SectionBody {
     let used = LabeledValue::new("Used", Quantity::share(window.utilization).decimals(2));
     let pace_entry = quota.and_then(Quota::pace).map(|pace| match pace {
         Pace::Lasts { at_reset } => {
@@ -104,10 +108,10 @@ fn window_section(window: &WindowUsage, quota: Option<&Quota>, now: DateTime<Utc
     let resets = window
         .resets_at
         .map(|at| LabeledValue::new("Resets In", ValueCell::duration(at - now)));
-    Section::new(dictionary_table(once(used).chain(pace_entry).chain(resets)))
+    SectionBody::from(dictionary_table(once(used).chain(pace_entry).chain(resets)))
 }
 
-fn extra_section(extra: &ExtraUsage) -> Section {
+fn extra_section(extra: &ExtraUsage) -> SectionBody {
     let mut extra_rows = extra_status_rows(&extra.status);
     if let ExtraSpend::Spent(spent) = extra.spent {
         extra_rows.push(LabeledValue::new(
@@ -129,7 +133,7 @@ fn extra_section(extra: &ExtraUsage) -> Section {
             Quantity::share(used_share).decimals(2),
         ));
     }
-    Section::new(dictionary_table(extra_rows))
+    SectionBody::from(dictionary_table(extra_rows))
 }
 
 pub struct UsageWindowsRow {

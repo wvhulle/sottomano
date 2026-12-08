@@ -6,7 +6,10 @@ use sottomano_surfaces::{
     background_runtime::clock::Clock,
     glyph_icons::phosphor::{Phosphor, Weight},
     hover_cards::{
-        hover_card_body::{Section, dictionary_table, hover_card_source_delivery::HoverCard},
+        hover_card_body::{
+            Caption, Section, SectionBadge, SectionBody, SectionContent, dictionary_table,
+            hover_card_source_delivery::HoverCard,
+        },
         value_cells::{LabeledValue, ValueCell},
     },
     indicator_group_identity::NodeName,
@@ -120,24 +123,29 @@ impl FocusSession<'_> {
         ))
     }
 
-    fn session_alerts(&self) -> Section {
+    fn session_alerts(&self) -> SectionBody {
         let config = self.accounting.config;
-        Section::new(dictionary_table([LabeledValue::new(
-            "Snooze lasts",
-            ValueCell::duration(config.warning_snooze),
-        )]))
-        .titled("Session alerts".to_owned())
-        .captioned(
-            "Alerts follow 'Active since last break'. From the alert, 'Screen off' starts a break \
-             at once, 'Lock screen' starts one once input stays idle, and 'Snooze' silences the \
-             alert for the time shown."
-                .to_owned(),
-        )
+        SectionBody {
+            caption: Caption::Captioned(
+                "Alerts follow 'Active since last break'. From the alert, 'Screen off' starts a \
+                 break at once, 'Lock screen' starts one once input stays idle, and 'Snooze' \
+                 silences the alert for the time shown."
+                    .to_owned(),
+            ),
+            content: SectionContent::Table(dictionary_table([LabeledValue::new(
+                "Snooze lasts",
+                ValueCell::duration(config.warning_snooze),
+            )])),
+        }
     }
 
     pub fn sections(&self, now: DateTime<Utc>) -> Vec<Section> {
         let mut sections = self.current_session_sections(now);
-        sections.push(self.session_alerts());
+        sections.push(Section {
+            title: "Session alerts",
+            badge: SectionBadge::ShellBuilt,
+            body: self.session_alerts(),
+        });
         sections
     }
 
@@ -195,15 +203,18 @@ impl FocusSession<'_> {
         if session_rows.is_empty() {
             return Vec::new();
         }
-        vec![
-            Section::new(dictionary_table(session_rows))
-                .titled("Current session".to_owned())
-                .captioned(
+        vec![Section {
+            title: "Current session",
+            badge: SectionBadge::ShellBuilt,
+            body: SectionBody {
+                caption: Caption::Captioned(
                     "Active means recent keyboard or pointer input. The count starts when the \
                      last break ended; the break rows show what counts as one."
                         .to_owned(),
                 ),
-        ]
+                content: SectionContent::Table(dictionary_table(session_rows)),
+            },
+        }]
     }
 }
 

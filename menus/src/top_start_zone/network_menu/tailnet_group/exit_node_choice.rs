@@ -9,7 +9,8 @@ use sottomano_surfaces::{
     hover_cards::{
         MouseGesture,
         hover_card_body::{
-            Section, SectionWidget, dictionary_table, hover_card_source_delivery::HoverCard,
+            Caption, SectionBody, SectionContent, dictionary_table,
+            hover_card_source_delivery::HoverCard,
         },
         value_cells::{LabeledValue, ValueCell},
     },
@@ -55,7 +56,7 @@ impl ExitNodeChoice {
         NodeName::Named(format!("Exit via {}", option.name).into())
     }
 
-    fn status_section(&self, exit_node_choices: &ExitNodeChoices) -> Section {
+    fn status_section(&self, exit_node_choices: &ExitNodeChoices) -> SectionBody {
         let reachability_entry = match self.option.reachability {
             ExitNodeReachability::Online => LabeledValue::new("State", "online"),
             ExitNodeReachability::OfflineSince(last_seen) => {
@@ -69,7 +70,7 @@ impl ExitNodeChoice {
             ],
             ExitNodeControl::Switchable(_) | ExitNodeControl::Offline => Vec::new(),
         };
-        Section::new(dictionary_table(
+        SectionBody::from(dictionary_table(
             [
                 LabeledValue::new("Exit node", self.option.name.as_str()),
                 LabeledValue::new("IP", self.option.ip.as_str()),
@@ -86,7 +87,6 @@ impl ExitNodeChoice {
             .into_iter()
             .chain(blocked_entry),
         ))
-        .titled("Status")
     }
 
     fn icon_view<'node>(&self, config: &Config) -> Element<'node, TailnetRowMessage> {
@@ -217,9 +217,10 @@ impl CardedNode for ExitNodeChoice {
             TailscaleExitNodes::Running(exit_node_choices) => {
                 self.status_section(exit_node_choices)
             }
-            TailscaleExitNodes::NotRunning => {
-                Section::new(SectionWidget::paragraph("Tailscale is not running"))
-            }
+            TailscaleExitNodes::NotRunning => SectionBody {
+                caption: Caption::Uncaptioned,
+                content: SectionContent::Paragraph("Tailscale is not running".into()),
+            },
         })];
         self.gestures(config, from_parent).hover_card(sections)
     }

@@ -12,7 +12,9 @@ use sottomano_surfaces::{
         phosphor::{Phosphor, Weight},
     },
     hover_cards::{
-        hover_card_body::{Section, headed_table, hover_card_source_delivery::HoverCard},
+        hover_card_body::{
+            Section, SectionBadge, SectionBody, headed_table, hover_card_source_delivery::HoverCard,
+        },
         keyed_record_table::{ColumnHeading, TableRecord},
         value_cells::ValueCell,
     },
@@ -161,17 +163,18 @@ impl CardedNode for ContextFillRow {
             if server.slots.is_empty() {
                 break 'sections Vec::new();
             }
-            vec![
-                Section::new(headed_table(
+            vec![Section {
+                title: "Slots",
+                badge: SectionBadge::ShellBuilt,
+                body: SectionBody::from(headed_table(
                     [
                         ColumnHeading::titled("State").align_x(Horizontal::Left),
                         ColumnHeading::titled("Tokens"),
                         ColumnHeading::titled("Fill"),
                     ],
                     server.slots.iter().map(slot_record),
-                ))
-                .titled("Slots"),
-            ]
+                )),
+            }]
         };
         self.gestures(config, from_parent).hover_card(sections)
     }

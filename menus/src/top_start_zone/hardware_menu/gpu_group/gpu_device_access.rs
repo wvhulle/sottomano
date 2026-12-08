@@ -1,4 +1,4 @@
-use sottomano_surfaces::hover_cards::hover_card_body::Section;
+use sottomano_surfaces::hover_cards::hover_card_body::{Section, SectionBody};
 use sottomano_system_readings::{
     SnapshotSource,
     cpu_memory_compute::pci_gpu_samples::{
@@ -50,7 +50,7 @@ impl GpuDevice {
         }
     }
 
-    pub fn snapshot_section(&self, describe: impl FnOnce(&GpuSnapshot) -> Section) -> Section {
+    pub fn snapshot_section(&self, describe: impl FnOnce(&GpuSnapshot) -> SectionBody) -> Section {
         match &self.access {
             GpuDeviceAccess::Readable { snapshot, .. } => snapshot.section(describe),
             GpuDeviceAccess::Unreadable { handle_failure } => {

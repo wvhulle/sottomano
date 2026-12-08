@@ -13,7 +13,10 @@ use sottomano_surfaces::{
         phosphor::{Phosphor, Weight},
     },
     hover_cards::{
-        hover_card_body::{Section, dictionary_table, hover_card_source_delivery::HoverCard},
+        hover_card_body::{
+            Caption, Section, SectionBody, SectionContent, dictionary_table,
+            hover_card_source_delivery::HoverCard,
+        },
         value_cells::LabeledValue,
     },
     indicator_group_identity::NodeName,
@@ -79,33 +82,36 @@ impl DerivedSource for ChipletRoles {
     }
 }
 
-fn chiplet_roles_section(roles: &ChipletRoles) -> Section {
-    Section::new(dictionary_table(
-        [X3dCachePreference::Cache, X3dCachePreference::Frequency]
-            .into_iter()
-            .flat_map(|preference| {
-                let role = favoured_role(preference);
-                roles
-                    .topology
-                    .core_groups
-                    .iter()
-                    .find(|group| group.role == role)
-                    .map(|group| {
-                        LabeledValue::new(
-                            role.title(),
-                            format!(
-                                "{}, suits {}",
-                                cpu_ranges(group.logical_cpus()),
-                                suited_work(preference)
-                            ),
-                        )
-                    })
-            }),
-    ))
-    .captioned(
-        "New work goes first to the favoured cores while they have idle capacity; the choice \
-         resets at reboot.",
-    )
+fn chiplet_roles_section(roles: &ChipletRoles) -> SectionBody {
+    SectionBody {
+        caption: Caption::Captioned(
+            "New work goes first to the favoured cores while they have idle capacity; the choice \
+             resets at reboot."
+                .into(),
+        ),
+        content: SectionContent::Table(dictionary_table(
+            [X3dCachePreference::Cache, X3dCachePreference::Frequency]
+                .into_iter()
+                .filter_map(|preference| {
+                    let role = favoured_role(preference);
+                    roles
+                        .topology
+                        .core_groups
+                        .iter()
+                        .find(|group| group.role == role)
+                        .map(|group| {
+                            LabeledValue::new(
+                                role.title(),
+                                format!(
+                                    "{}, suits {}",
+                                    cpu_ranges(group.logical_cpus()),
+                                    suited_work(preference)
+                                ),
+                            )
+                        })
+                }),
+        )),
+    }
 }
 
 impl ToggleableSource for X3dCachePreference {

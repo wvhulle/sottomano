@@ -6,7 +6,10 @@ use sottomano_surfaces::{
     background_runtime::clock::Clock,
     glyph_icons::phosphor::{Phosphor, Weight},
     hover_cards::{
-        hover_card_body::{Section, dictionary_table, hover_card_source_delivery::HoverCard},
+        hover_card_body::{
+            Caption, SectionBody, SectionContent, dictionary_table,
+            hover_card_source_delivery::HoverCard,
+        },
         value_cells::{LabeledValue, ValueCell},
     },
     indicator_group_identity::NodeName,
@@ -47,7 +50,7 @@ fn metered_severity(metered: &CopilotMetered, clock: Clock) -> Severity {
         .unwrap_or_else(|| level_from_used(metered.used_share))
 }
 
-pub fn copilot_metered_section(metered: &CopilotMetered) -> Section {
+pub fn copilot_metered_section(metered: &CopilotMetered) -> SectionBody {
     let plan_row = match &metered.plan {
         SubscriptionPlan::Named(plan) => Some(LabeledValue::new("Plan", plan.as_str())),
         SubscriptionPlan::Unnamed => None,
@@ -62,27 +65,29 @@ pub fn copilot_metered_section(metered: &CopilotMetered) -> Section {
         )),
         QuotaReset::Unannounced => None,
     };
-    Section::new(dictionary_table(
-        plan_row
-            .into_iter()
-            .chain([
-                LabeledValue::new(
-                    "Used",
-                    Quantity::measured(metered.used, DisplayUnit::Unitless, 2),
-                ),
-                LabeledValue::new(
-                    "Used Share",
-                    Quantity::share(metered.used_share).decimals(2),
-                ),
-                LabeledValue::new(
-                    "Remaining",
-                    Quantity::measured(metered.remaining, DisplayUnit::Unitless, 2),
-                ),
-                LabeledValue::new("Limit", Quantity::count(metered.limit)),
-            ])
-            .chain(reset_row),
-    ))
-    .captioned(format!("{}, from {USER_ENDPOINT}", metered.quota))
+    SectionBody {
+        caption: Caption::Captioned(format!("{}, from {USER_ENDPOINT}", metered.quota)),
+        content: SectionContent::Table(dictionary_table(
+            plan_row
+                .into_iter()
+                .chain([
+                    LabeledValue::new(
+                        "Used",
+                        Quantity::measured(metered.used, DisplayUnit::Unitless, 2),
+                    ),
+                    LabeledValue::new(
+                        "Used Share",
+                        Quantity::share(metered.used_share).decimals(2),
+                    ),
+                    LabeledValue::new(
+                        "Remaining",
+                        Quantity::measured(metered.remaining, DisplayUnit::Unitless, 2),
+                    ),
+                    LabeledValue::new("Limit", Quantity::count(metered.limit)),
+                ])
+                .chain(reset_row),
+        )),
+    }
 }
 
 pub struct CopilotMeteredQuota {

@@ -6,7 +6,8 @@ use sottomano_surfaces::{
     hover_cards::{
         MouseGesture,
         hover_card_body::{
-            Section, SectionWidget, dictionary_table, hover_card_source_delivery::HoverCard,
+            Caption, SectionBody, SectionContent, dictionary_table,
+            hover_card_source_delivery::HoverCard,
         },
         value_cells::LabeledValue,
     },
@@ -177,11 +178,12 @@ impl CardedNode for ExitLanAccess {
         let readings = from_parent;
         let sections = [readings.exit_nodes.section(|exit_nodes| match exit_nodes {
             TailscaleExitNodes::Running(exit_node_choices) => {
-                Section::new(dictionary_table([lan_access_entry(exit_node_choices)]))
+                SectionBody::from(dictionary_table([lan_access_entry(exit_node_choices)]))
             }
-            TailscaleExitNodes::NotRunning => {
-                Section::new(SectionWidget::paragraph("Tailscale is not running"))
-            }
+            TailscaleExitNodes::NotRunning => SectionBody {
+                caption: Caption::Uncaptioned,
+                content: SectionContent::Paragraph("Tailscale is not running".into()),
+            },
         })];
         self.gestures(config, from_parent).hover_card(sections)
     }

@@ -13,7 +13,7 @@ use sottomano_surfaces::{
         phosphor::{Phosphor, Weight},
     },
     hover_cards::{
-        hover_card_body::{Section, dictionary_table, hover_card_source_delivery::HoverCard},
+        hover_card_body::{SectionBody, dictionary_table, hover_card_source_delivery::HoverCard},
         value_cells::{LabeledValue, ValueCell},
     },
     indicator_group_identity::NodeName,
@@ -53,8 +53,8 @@ fn runtime_configuration_rows(engine: &DictationEngine) -> impl Iterator<Item = 
     .flatten()
 }
 
-pub fn runtime_configuration_section(engine: &DictationEngine) -> Section {
-    Section::new(dictionary_table(runtime_configuration_rows(engine)))
+pub fn runtime_configuration_section(engine: &DictationEngine) -> SectionBody {
+    SectionBody::from(dictionary_table(runtime_configuration_rows(engine)))
 }
 
 pub struct RuntimeConfiguration {

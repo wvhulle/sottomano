@@ -1,3 +1,4 @@
+use sottomano_surfaces::hover_cards::hover_card_body::{Caption, SectionBody, SectionContent};
 pub mod battery_time_left;
 mod sqlite_battery_charge_bins;
 
@@ -12,7 +13,7 @@ use sottomano_surfaces::{
         phosphor::{Phosphor, Weight},
     },
     hover_cards::{
-        hover_card_body::{Section, dictionary_table, headed_table},
+        hover_card_body::{dictionary_table, headed_table},
         keyed_record_table::TableRecord,
         value_cells::LabeledValue,
     },
@@ -249,14 +250,16 @@ impl IdleBattery {
     }
 }
 
-impl From<&IdleBattery> for Section {
+impl From<&IdleBattery> for SectionBody {
     fn from(idle_battery: &IdleBattery) -> Self {
-        Section::new(dictionary_table([
-            LabeledValue::new("Status", idle_battery.explanation()),
-            LabeledValue::new("Charge", Quantity::share(idle_battery.capacity)),
-            LabeledValue::new("Charge limit", Quantity::share(idle_battery.charge_limit)),
-        ]))
-        .captioned("Idle on charger")
+        SectionBody {
+            caption: Caption::Captioned("Idle on charger".into()),
+            content: SectionContent::Table(dictionary_table([
+                LabeledValue::new("Status", idle_battery.explanation()),
+                LabeledValue::new("Charge", Quantity::share(idle_battery.capacity)),
+                LabeledValue::new("Charge limit", Quantity::share(idle_battery.charge_limit)),
+            ])),
+        }
     }
 }
 
@@ -312,14 +315,14 @@ impl BatteryTime {
     }
 }
 
-impl From<&BatteryTime> for Section {
+impl From<&BatteryTime> for SectionBody {
     fn from(battery_time: &BatteryTime) -> Self {
         match battery_time {
-            BatteryTime::Idle(idle) => Section::from(idle),
-            BatteryTime::Countdown(countdown) => {
-                Section::new(headed_table(ESTIMATE_HEADINGS, [*countdown]))
-                    .captioned(countdown.section_heading())
-            }
+            BatteryTime::Idle(idle) => SectionBody::from(idle),
+            BatteryTime::Countdown(countdown) => SectionBody {
+                caption: Caption::Captioned(countdown.section_heading().into()),
+                content: SectionContent::Table(headed_table(ESTIMATE_HEADINGS, [*countdown])),
+            },
         }
     }
 }

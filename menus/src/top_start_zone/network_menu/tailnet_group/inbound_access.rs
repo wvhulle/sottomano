@@ -13,7 +13,8 @@ use sottomano_surfaces::{
     },
     hover_cards::{
         hover_card_body::{
-            Section, SectionWidget, headed_table, hover_card_source_delivery::HoverCard,
+            Caption, Section, SectionBody, SectionContent, headed_table,
+            hover_card_source_delivery::HoverCard,
         },
         keyed_record_table::{ColumnHeading, TableRecord},
     },
@@ -181,16 +182,17 @@ impl DerivedSource for ExitNodeUsers {
     }
 }
 
-fn this_machine_section(rules: &[InboundAccessRule]) -> Section {
+fn this_machine_section(rules: &[InboundAccessRule]) -> SectionBody {
     let access_by_source = access_grouped_by(rules, |rule| {
         (rule.destination == InboundDestination::ThisMachine).then(|| rule.source_name.clone())
     });
     if access_by_source.is_empty() {
-        return Section::new(SectionWidget::paragraph(
-            "no tailnet member may reach this machine",
-        ));
+        return SectionBody {
+            caption: Caption::Uncaptioned,
+            content: SectionContent::Paragraph("no tailnet member may reach this machine".into()),
+        };
     }
-    Section::new(headed_table(
+    SectionBody::from(headed_table(
         [ColumnHeading::titled("Ports").align_x(Horizontal::Left)],
         granted_access_rows(&access_by_source),
     ))
@@ -199,14 +201,17 @@ fn this_machine_section(rules: &[InboundAccessRule]) -> Section {
 fn destination_section(
     rules: &[InboundAccessRule],
     destination_name_of: impl Fn(&InboundDestination) -> Option<&String>,
-) -> Section {
+) -> SectionBody {
     let access_by_destination = access_grouped_by(rules, |rule| {
         destination_name_of(&rule.destination).cloned()
     });
     if access_by_destination.is_empty() {
-        return Section::new(SectionWidget::paragraph("none granted"));
+        return SectionBody {
+            caption: Caption::Uncaptioned,
+            content: SectionContent::Paragraph("none granted".into()),
+        };
     }
-    Section::new(headed_table(
+    SectionBody::from(headed_table(
         [
             ColumnHeading::titled("Ports").align_x(Horizontal::Left),
             ColumnHeading::titled("From").align_x(Horizontal::Left),
@@ -215,20 +220,26 @@ fn destination_section(
     ))
 }
 
-fn exit_node_section(rules: &[InboundAccessRule]) -> Section {
+fn exit_node_section(rules: &[InboundAccessRule]) -> SectionBody {
     let exit_node_users: BTreeSet<&str> = rules
         .iter()
         .filter(|rule| rule.destination == InboundDestination::ExitNodeInternet)
         .map(|rule| rule.source_name.as_str())
         .collect();
     if exit_node_users.is_empty() {
-        return Section::new(SectionWidget::paragraph(
-            "no member may use this machine as exit node",
-        ));
+        return SectionBody {
+            caption: Caption::Uncaptioned,
+            content: SectionContent::Paragraph(
+                "no member may use this machine as exit node".into(),
+            ),
+        };
     }
-    Section::new(SectionWidget::paragraph(
-        exit_node_users.into_iter().collect::<Vec<_>>().join(", "),
-    ))
+    SectionBody {
+        caption: Caption::Uncaptioned,
+        content: SectionContent::Paragraph(
+            exit_node_users.into_iter().collect::<Vec<_>>().join(", "),
+        ),
+    }
 }
 
 fn inbound_access_sections(

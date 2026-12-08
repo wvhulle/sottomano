@@ -177,6 +177,7 @@ impl ComputeGroup {
             .map(ComputeMessage::CpuLoad)
     }
 
+    #[must_use]
     pub fn rows_view<'node>(
         &'node self,
         config: &'node Config,

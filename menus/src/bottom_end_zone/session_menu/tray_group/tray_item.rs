@@ -10,7 +10,9 @@ use sottomano_surfaces::{
         icon_glyph::IconGlyph,
         phosphor::{Phosphor, Weight},
     },
-    hover_cards::hover_card_body::{Section, SectionWidget, hover_card_source_delivery::HoverCard},
+    hover_cards::hover_card_body::{
+        Caption, SectionBody, SectionContent, hover_card_source_delivery::HoverCard,
+    },
     icon_catalog::drawable_icon_catalog::{DrawableIcon, DrawableIconSources, IconFreshness},
     indicator_group_identity::NodeName,
     shell_theme::{
@@ -122,19 +124,28 @@ fn tray_item_drawable(
     }
 }
 
-pub(super) fn tray_item_section(item: &TrayItem) -> Section {
+pub(super) fn tray_item_section(item: &TrayItem) -> SectionBody {
     match &item.tooltip {
-        TrayTooltip::NoTooltip if item.name.is_empty() => {
-            Section::new(SectionWidget::paragraph("no tooltip"))
-        }
-        TrayTooltip::NoTooltip => Section::new(SectionWidget::paragraph(item.name.clone())),
-        TrayTooltip::TitleOnly(title) => Section::new(SectionWidget::paragraph(title.clone())),
-        TrayTooltip::BodyOnly(body) => {
-            Section::new(SectionWidget::paragraph(body.clone())).captioned(item.name.clone())
-        }
-        TrayTooltip::TitledBody { title, body } => {
-            Section::new(SectionWidget::paragraph(body.clone())).captioned(title.clone())
-        }
+        TrayTooltip::NoTooltip if item.name.is_empty() => SectionBody {
+            caption: Caption::Uncaptioned,
+            content: SectionContent::Paragraph("no tooltip".into()),
+        },
+        TrayTooltip::NoTooltip => SectionBody {
+            caption: Caption::Uncaptioned,
+            content: SectionContent::Paragraph(item.name.clone()),
+        },
+        TrayTooltip::TitleOnly(title) => SectionBody {
+            caption: Caption::Uncaptioned,
+            content: SectionContent::Paragraph(title.clone()),
+        },
+        TrayTooltip::BodyOnly(body) => SectionBody {
+            caption: Caption::Captioned(item.name.clone()),
+            content: SectionContent::Paragraph(body.clone()),
+        },
+        TrayTooltip::TitledBody { title, body } => SectionBody {
+            caption: Caption::Captioned(title.clone()),
+            content: SectionContent::Paragraph(body.clone()),
+        },
     }
 }
 

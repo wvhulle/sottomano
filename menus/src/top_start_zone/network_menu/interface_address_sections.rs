@@ -3,7 +3,7 @@ use std::net::IpAddr;
 use sottomano_surfaces::{
     glyph_icons::phosphor::{Phosphor, Weight},
     hover_cards::{
-        hover_card_body::{Section, SectionWidget, dictionary_table},
+        hover_card_body::{Caption, SectionBody, SectionContent, dictionary_table},
         value_cells::LabeledValue,
     },
     localized_text::localized_quantities::Quantity,
@@ -72,7 +72,7 @@ pub fn signal_level(quality: i64) -> Severity {
     }
 }
 
-pub fn address_section(label: &str, block: &AddressBlock) -> Section {
+pub fn address_section(label: &str, block: &AddressBlock) -> SectionBody {
     let mask_label = if label == "IPv6" {
         "Prefix Length"
     } else {
@@ -85,39 +85,41 @@ pub fn address_section(label: &str, block: &AddressBlock) -> Section {
     if let RouterGateway::Routed(gateway) = &block.gateway {
         entries.push(LabeledValue::new("Gateway (Router)", gateway.as_str()));
     }
-    Section::new(dictionary_table(entries)).titled(label)
+    SectionBody::from(dictionary_table(entries))
 }
 
 pub fn family_address_section(
     family: AddressFamily,
     ipv4_assignment: &AddressAssignment,
     ipv6_assignment: &AddressAssignment,
-) -> Section {
+) -> SectionBody {
     let family_assignment = match family {
         AddressFamily::Ipv4 => ipv4_assignment,
         AddressFamily::Ipv6 => ipv6_assignment,
     };
     match family_assignment {
         AddressAssignment::Assigned(block) => address_section(family.title(), block),
-        AddressAssignment::Unassigned => Section::new(SectionWidget::paragraph(format!(
-            "no {} address",
-            family.title()
-        ))),
+        AddressAssignment::Unassigned => SectionBody {
+            caption: Caption::Uncaptioned,
+            content: SectionContent::Paragraph(format!("no {} address", family.title())),
+        },
     }
 }
 
-pub fn dns_section(servers: &[String]) -> Section {
-    Section::new(dictionary_table(
+pub fn dns_section(servers: &[String]) -> SectionBody {
+    SectionBody::from(dictionary_table(
         servers
             .iter()
             .map(|server| LabeledValue::new("Server", server.as_str())),
     ))
-    .titled("DNS")
 }
 
-pub fn dns_server_section(servers: &[String]) -> Section {
+pub fn dns_server_section(servers: &[String]) -> SectionBody {
     if servers.is_empty() {
-        return Section::new(SectionWidget::paragraph("no DNS servers"));
+        return SectionBody {
+            caption: Caption::Uncaptioned,
+            content: SectionContent::Paragraph("no DNS servers".into()),
+        };
     }
     dns_section(servers)
 }
@@ -170,17 +172,23 @@ pub fn family_router_section(
     latencies: &GatewayLatencies,
     interface_name: &str,
     family: AddressFamily,
-) -> Section {
+) -> SectionBody {
     match latencies.gateways.iter().find(|gateway_latency| {
         gateway_latency.interface == interface_name
             && family == AddressFamily::from(gateway_latency.window.host)
     }) {
-        Some(gateway_latency) => probe_window_section(&gateway_latency.window).captioned(
-            "Echo round trips every five seconds to the router this link sends traffic through. \
-             Slow or lost replies here point at the local network rather than the provider.",
-        ),
-        None => Section::new(SectionWidget::paragraph(
-            "no router on this link answers probes",
-        )),
+        Some(gateway_latency) => SectionBody {
+            caption: Caption::Captioned(
+                "Echo round trips every five seconds to the router this link sends traffic \
+                 through. Slow or lost replies here point at the local network rather than the \
+                 provider."
+                    .into(),
+            ),
+            ..probe_window_section(&gateway_latency.window)
+        },
+        None => SectionBody {
+            caption: Caption::Uncaptioned,
+            content: SectionContent::Paragraph("no router on this link answers probes".into()),
+        },
     }
 }

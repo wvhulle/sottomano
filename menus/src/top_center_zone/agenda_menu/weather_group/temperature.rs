@@ -8,7 +8,8 @@ use sottomano_surfaces::{
     glyph_icons::{icon_glyph::IconGlyph, weather_icons::WeatherIcon},
     hover_cards::{
         hover_card_body::{
-            Section, dictionary_table, headed_grouped_table, hover_card_source_delivery::HoverCard,
+            Caption, SectionBody, SectionContent, dictionary_table, headed_grouped_table,
+            hover_card_source_delivery::HoverCard,
         },
         keyed_record_table::{ColumnHeading, TableRecord},
         value_cells::{LabeledValue, ValueCell},
@@ -40,14 +41,15 @@ use crate::group_indicators::{
 pub(crate) const TEMPERATURE_FALLBACK_GLYPH: IconGlyph =
     IconGlyph::WeatherIcon(WeatherIcon::Thermometer);
 
-pub fn temperature_section(temperature: &Temperature) -> Section {
+#[must_use]
+pub fn temperature_section(temperature: &Temperature) -> SectionBody {
     let sky_entry = match temperature.condition {
         SkyCondition::Recognized(condition) => {
             Some(LabeledValue::new("Sky", condition.to_string()))
         }
         SkyCondition::UnrecognizedCode(_) => None,
     };
-    Section::new(dictionary_table(sky_entry.into_iter().chain([
+    SectionBody::from(dictionary_table(sky_entry.into_iter().chain([
         LabeledValue::new("Temperature", weather_temperature(temperature.temp)),
         LabeledValue::new("Feels like", weather_temperature(temperature.feels)),
         LabeledValue::new("Humidity", Quantity::share(temperature.humidity)),
@@ -56,16 +58,18 @@ pub fn temperature_section(temperature: &Temperature) -> Section {
     ])))
 }
 
-fn hourly_temperature_section(hourly: &HourlyForecast) -> Section {
-    Section::new(
-        headed_grouped_table(
-            HOURLY_HEADINGS,
-            [&hourly.earlier, &hourly.later]
-                .map(|hours| hours.iter().map(hourly_temperature_table_row)),
-        )
-        .marked_as_continuing(),
-    )
-    .captioned("Earlier hours, then the hours ahead.")
+fn hourly_temperature_section(hourly: &HourlyForecast) -> SectionBody {
+    SectionBody {
+        caption: Caption::Captioned("Earlier hours, then the hours ahead.".into()),
+        content: SectionContent::Table(
+            headed_grouped_table(
+                HOURLY_HEADINGS,
+                [&hourly.earlier, &hourly.later]
+                    .map(|hours| hours.iter().map(hourly_temperature_table_row)),
+            )
+            .marked_as_continuing(),
+        ),
+    }
 }
 
 const HOURLY_HEADINGS: [ColumnHeading; 3] = [

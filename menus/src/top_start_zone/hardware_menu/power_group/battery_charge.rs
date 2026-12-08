@@ -10,7 +10,9 @@ use sottomano_surfaces::{
     },
     hover_cards::{
         hardware_identity_sections::HardwareIdentity,
-        hover_card_body::{Section, dictionary_table, hover_card_source_delivery::HoverCard},
+        hover_card_body::{
+            Section, SectionBody, dictionary_table, hover_card_source_delivery::HoverCard,
+        },
         value_cells::LabeledValue,
     },
     indicator_group_identity::NodeName,
@@ -53,8 +55,8 @@ fn capacity_state(capacity: Ratio) -> StatusLook {
     }
 }
 
-pub fn battery_section(battery: &Battery) -> Section {
-    Section::new(dictionary_table(
+pub fn battery_section(battery: &Battery) -> SectionBody {
+    SectionBody::from(dictionary_table(
         [
             Some(LabeledValue::new(
                 "Level",

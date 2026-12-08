@@ -14,7 +14,9 @@ use sottomano_surfaces::{
         simple_icons::SimpleIcon,
     },
     hover_cards::{
-        hover_card_body::{Section, dictionary_table, hover_card_source_delivery::HoverCard},
+        hover_card_body::{
+            Section, SectionBody, dictionary_table, hover_card_source_delivery::HoverCard,
+        },
         value_cells::{LabeledValue, ValueCell},
     },
     indicator_group_identity::NodeName,
@@ -59,13 +61,15 @@ const HUGGING_FACE_SITE: &str = "https://huggingface.co";
 
 pub(super) const NOTULIST_ENGINE_GLYPH: Phosphor = Phosphor::Brain(Weight::Regular);
 
-pub fn notulist_engine_section(speech: &NotulistEngine) -> Section {
+pub fn notulist_engine_section(speech: &NotulistEngine) -> SectionBody {
     match &speech.engine {
         EngineState::LoadingSpeechModel => {
-            Section::new(dictionary_table([LabeledValue::new("Model", "loading")]))
+            SectionBody::from(dictionary_table([LabeledValue::new("Model", "loading")]))
         }
-        EngineState::SpeechModelReady(engine) => Section::new(dictionary_table(model_rows(engine))),
-        EngineState::SpeechModelUnavailable(load_error) => Section::new(dictionary_table(
+        EngineState::SpeechModelReady(engine) => {
+            SectionBody::from(dictionary_table(model_rows(engine)))
+        }
+        EngineState::SpeechModelUnavailable(load_error) => SectionBody::from(dictionary_table(
             [LabeledValue::new("Problem", "No model")]
                 .into_iter()
                 .chain(model_load_error_rows(load_error)),

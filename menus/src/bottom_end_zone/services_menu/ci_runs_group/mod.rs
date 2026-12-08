@@ -144,6 +144,7 @@ impl CiRunsGroup {
         self.failure_rows = failure_rows;
     }
 
+    #[must_use]
     pub fn rows_view<'node>(
         &'node self,
         config: &'node Config,

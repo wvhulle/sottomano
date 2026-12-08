@@ -6,7 +6,10 @@ use sottomano_surfaces::{
         phosphor::{Phosphor, Weight},
     },
     hover_cards::{
-        hover_card_body::{Section, SectionWidget, dictionary_table, headed_table},
+        hover_card_body::{
+            Caption, Section, SectionBadge, SectionBody, SectionContent, dictionary_table,
+            headed_table,
+        },
         keyed_record_table::TableRecord,
         value_cells::{LabeledValue, ValueCell},
     },
@@ -122,8 +125,8 @@ fn clients_entry(tunnel: &Tunnel) -> LabeledValue {
     LabeledValue::new("Clients", clients)
 }
 
-fn server_section(tunnel: &Tunnel, listen_port: u32) -> Section {
-    Section::new(dictionary_table(
+fn server_section(tunnel: &Tunnel, listen_port: u32) -> SectionBody {
+    SectionBody::from(dictionary_table(
         [
             LabeledValue::new(tunnel.name.as_str(), "server"),
             LabeledValue::new("Listen port", listen_port.to_string()),
@@ -142,8 +145,10 @@ pub(super) fn server_clients_section(tunnel: &Tunnel) -> Option<Section> {
     if tunnel.peers.is_empty() {
         return None;
     }
-    Some(
-        Section::new(headed_table(
+    Some(Section {
+        title: "Clients",
+        badge: SectionBadge::ShellBuilt,
+        body: SectionBody::from(headed_table(
             [
                 ColumnHeading::titled("Endpoint").align_x(Horizontal::Left),
                 ColumnHeading::titled("Handshake"),
@@ -151,12 +156,11 @@ pub(super) fn server_clients_section(tunnel: &Tunnel) -> Option<Section> {
                 ColumnHeading::titled("Sent"),
             ],
             tunnel.peers.iter().map(peer_table_row),
-        ))
-        .titled("Clients"),
-    )
+        )),
+    })
 }
 
-fn client_section(tunnel: &Tunnel) -> Section {
+fn client_section(tunnel: &Tunnel) -> SectionBody {
     let peer_entries = tunnel.peers.iter().flat_map(|peer| {
         let transfer_entries =
             transfer_cells(peer.traffic)
@@ -176,23 +180,21 @@ fn client_section(tunnel: &Tunnel) -> Section {
         .flatten()
         .chain(transfer_entries)
     });
-    Section::new(dictionary_table(
+    SectionBody::from(dictionary_table(
         [LabeledValue::new(tunnel.name.as_str(), "client")]
             .into_iter()
             .chain(activity_entry(tunnel))
             .chain(peer_entries)
             .chain(statistics_entry(&tunnel.statistics_access)),
     ))
-    .titled("Status")
 }
 
-fn undetermined_section(tunnel: &Tunnel) -> Section {
-    Section::new(dictionary_table(
+fn undetermined_section(tunnel: &Tunnel) -> SectionBody {
+    SectionBody::from(dictionary_table(
         [LabeledValue::new(tunnel.name.as_str(), "tunnel")]
             .into_iter()
             .chain(statistics_entry(&tunnel.statistics_access)),
     ))
-    .titled("Status")
 }
 
 fn client_state(tunnel: &Tunnel) -> StatusLook {
@@ -275,7 +277,7 @@ pub(super) fn tunnel_badge(tunnel: &Tunnel) -> ReadoutBadge {
     }
 }
 
-pub(super) fn tunnel_section(tunnel: &Tunnel) -> Section {
+pub(super) fn tunnel_section(tunnel: &Tunnel) -> SectionBody {
     match tunnel.role {
         TunnelRole::Server { listen_port } => server_section(tunnel, listen_port),
         TunnelRole::Client => client_section(tunnel),
@@ -283,14 +285,17 @@ pub(super) fn tunnel_section(tunnel: &Tunnel) -> Section {
     }
 }
 
-pub(super) fn tunnel_address_section(tunnel_address: &TunnelAddress) -> Section {
+pub(super) fn tunnel_address_section(tunnel_address: &TunnelAddress) -> SectionBody {
     match tunnel_address {
-        TunnelAddress::Assigned(tunnel_ip) => Section::new(dictionary_table([LabeledValue::new(
-            "IP",
-            tunnel_ip.as_str(),
-        )])),
-        TunnelAddress::Unassigned => {
-            Section::new(SectionWidget::paragraph("no tunnel address assigned"))
+        TunnelAddress::Assigned(tunnel_ip) => {
+            SectionBody::from(dictionary_table([LabeledValue::new(
+                "IP",
+                tunnel_ip.as_str(),
+            )]))
         }
+        TunnelAddress::Unassigned => SectionBody {
+            caption: Caption::Uncaptioned,
+            content: SectionContent::Paragraph("no tunnel address assigned".into()),
+        },
     }
 }

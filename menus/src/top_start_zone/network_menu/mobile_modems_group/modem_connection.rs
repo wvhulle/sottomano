@@ -5,7 +5,10 @@ use sottomano_surfaces::{
     glyph_icons::phosphor::{Phosphor, Weight},
     hover_cards::{
         MouseGesture,
-        hover_card_body::{Section, dictionary_table, hover_card_source_delivery::HoverCard},
+        hover_card_body::{
+            Section, SectionBadge, SectionBody, dictionary_table,
+            hover_card_source_delivery::HoverCard,
+        },
         value_cells::LabeledValue,
     },
     indicator_group_identity::NodeName,
@@ -178,12 +181,13 @@ impl CardedNode for ModemConnection {
                 }
                 _ => Vec::new(),
             };
-            vec![
-                Section::new(dictionary_table(
+            vec![Section {
+                title: "Status",
+                badge: SectionBadge::ShellBuilt,
+                body: SectionBody::from(dictionary_table(
                     [connection_state].into_iter().chain(failure_reason),
-                ))
-                .titled("Status"),
-            ]
+                )),
+            }]
         };
         self.gestures(config, from_parent).hover_card(sections)
     }

@@ -10,7 +10,7 @@ use sottomano_surfaces::{
         phosphor::{Phosphor, Weight},
     },
     hover_cards::{
-        hover_card_body::{Section, dictionary_table, hover_card_source_delivery::HoverCard},
+        hover_card_body::{SectionBody, dictionary_table, hover_card_source_delivery::HoverCard},
         value_cells::LabeledValue,
     },
     indicator_group_identity::NodeName,
@@ -32,12 +32,11 @@ pub const SNAPSHOT_DELETION_NAME: &str = "Snapshot deletion";
 struct SnapshotDeletionIndicator;
 
 impl SnapshotDeletionIndicator {
-    fn section() -> Section {
-        Section::new(dictionary_table([
+    fn section() -> SectionBody {
+        SectionBody::from(dictionary_table([
             LabeledValue::new("Snapshot deletion", "in progress"),
             LabeledValue::new("Free space", "grows as it finishes"),
         ]))
-        .titled("Status")
     }
 }
 

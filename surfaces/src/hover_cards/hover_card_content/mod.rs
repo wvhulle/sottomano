@@ -26,8 +26,8 @@ use crate::{
     hover_cards::{
         PopupMessage, PressAction,
         hover_card_body::{
-            LineOverflow, Section, SectionTitle,
-            hover_card_source_delivery::{HoverCard, SectionSource, SourceDelivery},
+            Caption, Section, SectionBadge, SectionContent,
+            hover_card_source_delivery::{HoverCard, SourceDelivery},
         },
         value_cells::wrapped_text,
     },
@@ -96,7 +96,7 @@ impl<'card> HoverCardContent<'card> {
             .hover_card
             .sections
             .iter()
-            .map(|section| self.section(section, section.source, frame))
+            .map(|section| self.section(section, frame))
             .collect();
         let content = equal_width_column(section_views)
             .spacing(self.config.theme.spacing.group_gap)
@@ -209,33 +209,31 @@ impl<'card> HoverCardContent<'card> {
             .style(text::base)
     }
 
-    fn section(
-        &self,
-        section: &Section,
-        heading_source: SectionSource,
-        frame: FrameStyle,
-    ) -> Element<'static, PopupMessage> {
-        let delivered = match section.source {
-            SectionSource::Snapshot { delivery, .. } => self.in_delivery_state(delivery),
-            SectionSource::Local => *self,
+    fn section(&self, section: &Section, frame: FrameStyle) -> Element<'static, PopupMessage> {
+        let delivered = match section.badge {
+            SectionBadge::Delivery(delivery) => self.in_delivery_state(delivery),
+            SectionBadge::ShellBuilt => *self,
         };
-        let drawn_widget = (section.widget.draw)(&delivered);
-        let section_view = match section.line_overflow {
-            LineOverflow::Wrap => drawn_widget,
-            LineOverflow::ScrollSideways => {
-                configured_scroll(drawn_widget, Axis::Horizontal, self.config)
-                    .wheel_axes(WheelAxes::AlongOnly)
-                    .edge_fade(ScrollEdgeFade::away_from_frame(
-                        frame,
-                        self.scroll_fade_extent_px(),
-                    ))
-                    .into()
-            }
+        let section_view = match &section.body.content {
+            SectionContent::Table(table) => table.view(&delivered.record_table_style()),
+            SectionContent::WideTable(table) => configured_scroll(
+                table.view(&delivered.record_table_style()),
+                Axis::Horizontal,
+                self.config,
+            )
+            .wheel_axes(WheelAxes::AlongOnly)
+            .edge_fade(ScrollEdgeFade::away_from_frame(
+                frame,
+                self.scroll_fade_extent_px(),
+            ))
+            .into(),
+            SectionContent::Paragraph(text) => delivered.paragraph(text.clone()),
+            SectionContent::Drawn(widget) => (widget.draw)(&delivered),
         };
         self.inset(
             Column::with_children(
-                self.title_rows(&section.title, heading_source)
-                    .into_iter()
+                once(self.heading_row(section.title, section.badge))
+                    .chain(self.caption_rows(&section.body.caption))
                     .chain(once(section_view)),
             )
             .spacing(self.config.theme.spacing.item_gap)
@@ -243,31 +241,34 @@ impl<'card> HoverCardContent<'card> {
         )
     }
 
-    fn title_rows(
-        &self,
-        title: &SectionTitle,
-        heading_source: SectionSource,
-    ) -> Vec<Element<'static, PopupMessage>> {
-        let title_text = container(self.bold_title(title.text())).padding(self.title_padding());
-        let title_row: Element<'static, PopupMessage> = match heading_source {
-            SectionSource::Snapshot { delivery, .. } => row([
-                title_text.width(Length::Fill).into(),
-                self.delivery_view(delivery),
-            ])
-            .align_y(Vertical::Center)
-            .into(),
-            SectionSource::Local => title_text.into(),
-        };
-        let caption = match title {
-            SectionTitle::Bare(_) => Vec::new(),
-            SectionTitle::Captioned { caption, .. } => vec![
+    fn heading_row(&self, title: &str, badge: SectionBadge) -> Element<'static, PopupMessage> {
+        row([
+            container(self.bold_title(title))
+                .padding(self.title_padding())
+                .width(Length::Fill)
+                .into(),
+            self.badge_view(badge),
+        ])
+        .align_y(Vertical::Center)
+        .into()
+    }
+
+    fn caption_rows(&self, caption: &Caption) -> Vec<Element<'static, PopupMessage>> {
+        match caption {
+            Caption::Uncaptioned => Vec::new(),
+            Caption::Captioned(caption) => vec![
                 container(self.small_dim_text(caption.clone()))
                     .max_width(VALUE_COLUMN_WIDTH_PX)
                     .padding(self.title_padding())
                     .into(),
             ],
-        };
-        once(title_row).chain(caption).collect()
+        }
+    }
+
+    pub(super) fn panel_heading(&self, heading: &str) -> Element<'static, PopupMessage> {
+        container(self.bold_title(heading))
+            .padding(self.title_padding())
+            .into()
     }
 
     pub fn paragraph(&self, text: String) -> Element<'static, PopupMessage> {

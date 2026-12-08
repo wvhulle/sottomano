@@ -16,7 +16,8 @@ use sottomano_surfaces::{
     glyph_icons::phosphor::{Phosphor, Weight},
     hover_cards::{
         hover_card_body::{
-            Section, SectionWidget, headed_table, hover_card_source_delivery::HoverCard,
+            Caption, Section, SectionBody, SectionContent, headed_table,
+            hover_card_source_delivery::HoverCard,
         },
         keyed_record_table::{ColumnHeading, TableRecord},
         value_cells::ValueCell,
@@ -90,18 +91,25 @@ pub(super) fn oom_kill_log_panel_visibility(entries: &[OomKillEntry]) -> Presenc
     shown_while_alerting(entries.iter().map(|entry| entry.severity))
 }
 
-pub(super) fn oom_kill_log_section(entries: &[OomKillEntry]) -> Section {
+pub(super) fn oom_kill_log_section(entries: &[OomKillEntry]) -> SectionBody {
     if entries.is_empty() {
-        return Section::new(SectionWidget::paragraph("no processes killed for memory"));
+        return SectionBody {
+            caption: Caption::Uncaptioned,
+            content: SectionContent::Paragraph("no processes killed for memory".into()),
+        };
     }
-    Section::new(headed_table(
-        [
-            ColumnHeading::titled("Unit").align_x(Horizontal::Left),
-            ColumnHeading::titled("Killed by").align_x(Horizontal::Left),
-        ],
-        entries.iter().map(oom_kill_entry_table_row),
-    ))
-    .captioned("Units whose processes were killed for lack of memory in the last hour.")
+    SectionBody {
+        caption: Caption::Captioned(
+            "Units whose processes were killed for lack of memory in the last hour.".into(),
+        ),
+        content: SectionContent::Table(headed_table(
+            [
+                ColumnHeading::titled("Unit").align_x(Horizontal::Left),
+                ColumnHeading::titled("Killed by").align_x(Horizontal::Left),
+            ],
+            entries.iter().map(oom_kill_entry_table_row),
+        )),
+    }
 }
 
 pub struct OomKillLog {

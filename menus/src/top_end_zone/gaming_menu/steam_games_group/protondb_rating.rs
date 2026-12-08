@@ -10,7 +10,7 @@ use sottomano_surfaces::{
         phosphor::{Phosphor, Weight},
     },
     hover_cards::{
-        hover_card_body::{Section, dictionary_table, hover_card_source_delivery::HoverCard},
+        hover_card_body::{SectionBody, dictionary_table, hover_card_source_delivery::HoverCard},
         value_cells::{LabeledValue, ValueCell},
     },
     indicator_group_identity::NodeName,
@@ -76,7 +76,7 @@ fn rating_rows(summary: &ProtonDbSummary) -> [LabeledValue; 4] {
     ]
 }
 
-fn compatibility_section(app_id: SteamAppId, compatibility: &ProtonDbCompatibility) -> Section {
+fn compatibility_section(app_id: SteamAppId, compatibility: &ProtonDbCompatibility) -> SectionBody {
     let page_link = LabeledValue::new(
         "Reports page",
         ValueCell::Link {
@@ -85,10 +85,10 @@ fn compatibility_section(app_id: SteamAppId, compatibility: &ProtonDbCompatibili
         },
     );
     match compatibility {
-        ProtonDbCompatibility::Rated(summary) => Section::new(dictionary_table(
+        ProtonDbCompatibility::Rated(summary) => SectionBody::from(dictionary_table(
             rating_rows(summary).into_iter().chain([page_link]),
         )),
-        ProtonDbCompatibility::Unreported => Section::new(dictionary_table([
+        ProtonDbCompatibility::Unreported => SectionBody::from(dictionary_table([
             LabeledValue::new("Rating", "no reports yet"),
             page_link,
         ])),

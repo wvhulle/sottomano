@@ -13,7 +13,8 @@ use sottomano_surfaces::{
         phosphor::{Phosphor, Weight},
     },
     hover_cards::hover_card_body::{
-        Section, hover_card_figure_payloads::timeline_widget, hover_card_source_delivery::HoverCard,
+        Caption, Section, SectionBadge, SectionBody, SectionContent,
+        hover_card_figure_payloads::timeline_widget, hover_card_source_delivery::HoverCard,
     },
     indicator_group_identity::NodeName,
     shell_theme::{
@@ -131,10 +132,16 @@ impl IdleReadings {
 
     #[must_use]
     pub fn timeline_sections(&self, config: &Config, clock: Clock) -> Vec<Section> {
-        vec![
-            Section::new(timeline_widget(self.shown_idle_timeline(config, clock)))
-                .titled(TIMELINE_SECTION_TITLE),
-        ]
+        vec![Section {
+            title: TIMELINE_SECTION_TITLE,
+            badge: SectionBadge::ShellBuilt,
+            body: SectionBody {
+                caption: Caption::Uncaptioned,
+                content: SectionContent::Drawn(timeline_widget(
+                    self.shown_idle_timeline(config, clock),
+                )),
+            },
+        }]
     }
 
     pub fn headline_state(&self) -> StatusLook {

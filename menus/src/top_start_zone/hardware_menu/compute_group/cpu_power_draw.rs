@@ -11,7 +11,8 @@ use sottomano_surfaces::{
     },
     hover_cards::{
         hover_card_body::{
-            Section, SectionWidget, dictionary_table, hover_card_source_delivery::HoverCard,
+            Caption, SectionBody, SectionContent, dictionary_table,
+            hover_card_source_delivery::HoverCard,
         },
         value_cells::LabeledValue,
     },
@@ -163,15 +164,21 @@ impl CardedNode for CpuPowerDraw {
         let sections = {
             self.power.section(|power| {
                 if power.zones.is_empty() {
-                    return Section::new(SectionWidget::paragraph("no RAPL zones readable"));
+                    return SectionBody {
+                        caption: Caption::Uncaptioned,
+                        content: SectionContent::Paragraph("no RAPL zones readable".into()),
+                    };
                 }
-                Section::new(dictionary_table(power.zones.iter().map(|zone| {
-                    LabeledValue::new(zone.name.clone(), Quantity::power(zone.draw))
-                })))
-                .captioned(
-                    "package covers the whole CPU die, core and uncore are parts of it, dram \
-                     reports it.",
-                )
+                SectionBody {
+                    caption: Caption::Captioned(
+                        "package covers the whole CPU die, core and uncore are parts of it, dram \
+                         reports it."
+                            .into(),
+                    ),
+                    content: SectionContent::Table(dictionary_table(power.zones.iter().map(
+                        |zone| LabeledValue::new(zone.name.clone(), Quantity::power(zone.draw)),
+                    ))),
+                }
             })
         };
         self.gestures(config, from_parent).hover_card([sections])

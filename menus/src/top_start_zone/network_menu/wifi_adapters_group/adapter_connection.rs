@@ -6,7 +6,8 @@ use sottomano_surfaces::{
     hover_cards::{
         MouseGesture,
         hover_card_body::{
-            Section, SectionWidget, dictionary_table, hover_card_source_delivery::HoverCard,
+            Caption, Section, SectionBadge, SectionBody, SectionContent, dictionary_table,
+            hover_card_source_delivery::HoverCard,
         },
         value_cells::LabeledValue,
     },
@@ -31,11 +32,14 @@ use crate::{
     top_start_zone::network_menu::interface_address_sections::link_stats_rows,
 };
 
-fn adapter_radio_stats_section(details: &WifiAdapterDetails) -> Section {
+fn adapter_radio_stats_section(details: &WifiAdapterDetails) -> SectionBody {
     let AdapterAddressing::Addressed(addressing) = &details.addressing else {
-        return Section::new(SectionWidget::paragraph("the adapter is disconnected"));
+        return SectionBody {
+            caption: Caption::Uncaptioned,
+            content: SectionContent::Paragraph("the adapter is disconnected".into()),
+        };
     };
-    Section::new(dictionary_table(link_stats_rows(
+    SectionBody::from(dictionary_table(link_stats_rows(
         "Radio Speed",
         addressing.bitrate,
         addressing.mtu,
@@ -189,11 +193,14 @@ impl CardedNode for AdapterConnection {
     ) -> HoverCard {
         let readings = from_parent;
         let sections = [
-            Section::new(dictionary_table([
-                LabeledValue::new("Interface Name", readings.adapter.device.as_str()),
-                LabeledValue::new("Connection", readings.adapter.link_state.label()),
-            ]))
-            .titled("Adapter"),
+            Section {
+                title: "Adapter",
+                badge: SectionBadge::ShellBuilt,
+                body: SectionBody::from(dictionary_table([
+                    LabeledValue::new("Interface Name", readings.adapter.device.as_str()),
+                    LabeledValue::new("Connection", readings.adapter.link_state.label()),
+                ])),
+            },
             readings.adapter_detail_section(adapter_radio_stats_section),
         ];
         self.gestures(config, from_parent).hover_card(sections)

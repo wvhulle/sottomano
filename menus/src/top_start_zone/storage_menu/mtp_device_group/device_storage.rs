@@ -7,7 +7,10 @@ use sottomano_surfaces::{
         phosphor::{Phosphor, Weight},
     },
     hover_cards::{
-        hover_card_body::{Section, dictionary_table, hover_card_source_delivery::HoverCard},
+        hover_card_body::{
+            Section, SectionBadge, SectionBody, dictionary_table,
+            hover_card_source_delivery::HoverCard,
+        },
         value_cells::LabeledValue,
     },
     indicator_group_identity::NodeName,
@@ -34,26 +37,33 @@ const LOCKED_INDICATOR_NAME: &str = "Device lock";
 const HELD_INDICATOR_NAME: &str = "Device access";
 
 fn storage_section(storage: &DeviceStorage) -> Section {
-    Section::new(dictionary_table([
-        LabeledValue::new("Used", Quantity::share(percent_fill(storage.used_pct()))),
-        LabeledValue::new("Free", Quantity::size(storage.free)),
-        LabeledValue::new("Capacity", Quantity::size(storage.capacity)),
-    ]))
-    .titled(storage.description.clone())
+    Section {
+        title: "Storage",
+        badge: SectionBadge::ShellBuilt,
+        body: SectionBody::from(dictionary_table([
+            LabeledValue::new("Description", storage.description.as_str()),
+            LabeledValue::new("Used", Quantity::share(percent_fill(storage.used_pct()))),
+            LabeledValue::new("Free", Quantity::size(storage.free)),
+            LabeledValue::new("Capacity", Quantity::size(storage.capacity)),
+        ])),
+    }
 }
 
 fn device_section(device: &PortableMediaDevice) -> Section {
-    Section::new(dictionary_table([
-        LabeledValue::new("Serial", device.instance_key.as_str()),
-        LabeledValue::new(
-            "Read through",
-            match device.read_path {
-                MtpReadPath::KdeKioDaemon => "KDE KIO daemon",
-                MtpReadPath::DirectUsb => "direct USB session",
-            },
-        ),
-    ]))
-    .titled("Device")
+    Section {
+        title: "Device",
+        badge: SectionBadge::ShellBuilt,
+        body: SectionBody::from(dictionary_table([
+            LabeledValue::new("Serial", device.instance_key.as_str()),
+            LabeledValue::new(
+                "Read through",
+                match device.read_path {
+                    MtpReadPath::KdeKioDaemon => "KDE KIO daemon",
+                    MtpReadPath::DirectUsb => "direct USB session",
+                },
+            ),
+        ])),
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -131,19 +141,25 @@ impl DeviceAccessRow {
     pub fn sections(&self, device: &PortableMediaDevice) -> Vec<Section> {
         match &self.kind {
             AccessKind::Locked => vec![
-                Section::new(dictionary_table([LabeledValue::new(
-                    "Storage",
-                    "listed once the device is unlocked",
-                )]))
-                .titled("Locked"),
+                Section {
+                    title: "Locked",
+                    badge: SectionBadge::ShellBuilt,
+                    body: SectionBody::from(dictionary_table([LabeledValue::new(
+                        "Storage",
+                        "listed once the device is unlocked",
+                    )])),
+                },
                 device_section(device),
             ],
             AccessKind::Held => vec![
-                Section::new(dictionary_table([LabeledValue::new(
-                    "Storage",
-                    "another program holds the MTP session",
-                )]))
-                .titled("In use"),
+                Section {
+                    title: "In use",
+                    badge: SectionBadge::ShellBuilt,
+                    body: SectionBody::from(dictionary_table([LabeledValue::new(
+                        "Storage",
+                        "another program holds the MTP session",
+                    )])),
+                },
                 device_section(device),
             ],
             AccessKind::Storage(_) => self

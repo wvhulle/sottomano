@@ -1,5 +1,5 @@
 use sottomano_surfaces::hover_cards::hover_card_body::{
-    Section, hover_card_source_delivery::HoverCard,
+    Caption, Section, SectionBody, SectionContent, hover_card_source_delivery::HoverCard,
 };
 
 use crate::group_indicators::node_tree::{CardedNode, GroupState};
@@ -19,7 +19,7 @@ use sottomano_surfaces::{
         phosphor::{Phosphor, Weight},
     },
     hover_cards::{
-        hover_card_body::{SectionTable, SectionWidget, headed_grouped_table},
+        hover_card_body::{SectionTable, headed_grouped_table},
         keyed_record_table::{ColumnHeading, TableRecord},
         value_cells::ValueCell,
     },
@@ -67,16 +67,19 @@ fn sung_text(timed_line: &TimedLyricLine) -> &str {
     }
 }
 
-pub(super) fn lyrics_section(track_lyrics: &TrackLyrics, played: Duration) -> Section {
+pub(super) fn lyrics_section(track_lyrics: &TrackLyrics, played: Duration) -> SectionBody {
     let TrackLyrics::Synced(timed_lines) = track_lyrics else {
         let lookup_outcome = match track_lyrics {
             TrackLyrics::PlainOnly(_) => "LRCLIB has only unsynced lyrics for this track",
             TrackLyrics::Instrumental => "LRCLIB lists this track as instrumental",
             TrackLyrics::Missing | TrackLyrics::Synced(_) => "LRCLIB has no lyrics for this track",
         };
-        return Section::new(SectionWidget::paragraph(lookup_outcome));
+        return SectionBody {
+            caption: Caption::Uncaptioned,
+            content: SectionContent::Paragraph(lookup_outcome.into()),
+        };
     };
-    Section::new(synced_lyrics_table(track_lyrics, timed_lines, played))
+    SectionBody::from(synced_lyrics_table(track_lyrics, timed_lines, played))
 }
 
 fn synced_lyrics_table(
@@ -140,9 +143,12 @@ fn played_lyrics_section(
     lyrics_snapshot.section(|track_lyrics| {
         match media.progress.played(media.status, clock.instant) {
             Some(played) => lyrics_section(track_lyrics, played),
-            None => Section::new(SectionWidget::paragraph(
-                "the player reports no playback position",
-            )),
+            None => SectionBody {
+                caption: Caption::Uncaptioned,
+                content: SectionContent::Paragraph(
+                    "the player reports no playback position".into(),
+                ),
+            },
         }
     })
 }
@@ -280,10 +286,10 @@ impl CardedNode for TrackLyricLine {
         let sections: Vec<Section> = match &readings.lyrics {
             TrackLyricsLookup::Queried { lyrics, .. } => match readings.media.get() {
                 Some(media) => vec![played_lyrics_section(lyrics, media, clock)],
-                None => vec![
-                    lyrics
-                        .section(|_| Section::new(SectionWidget::paragraph("no track is playing"))),
-                ],
+                None => vec![lyrics.section(|_| SectionBody {
+                    caption: Caption::Uncaptioned,
+                    content: SectionContent::Paragraph("no track is playing".into()),
+                })],
             },
             TrackLyricsLookup::Unqueried => Vec::new(),
         };

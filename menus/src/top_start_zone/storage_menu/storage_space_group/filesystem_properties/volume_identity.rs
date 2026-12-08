@@ -1,6 +1,6 @@
 use sottomano_surfaces::{
     hover_cards::{
-        hover_card_body::{Section, dictionary_table},
+        hover_card_body::{SectionBody, dictionary_table},
         value_cells::LabeledValue,
     },
     localized_text::localized_quantities::Quantity,
@@ -40,9 +40,9 @@ impl VolumeIdentityIndicator<'_> {
     }
 }
 
-impl From<&VolumeIdentityIndicator<'_>> for Section {
+impl From<&VolumeIdentityIndicator<'_>> for SectionBody {
     fn from(volume_identity_indicator: &VolumeIdentityIndicator<'_>) -> Self {
-        Section::new(dictionary_table(
+        SectionBody::from(dictionary_table(
             [LabeledValue::new(
                 "Filesystem",
                 volume_identity_indicator.usage.mount.fs_type.clone(),
@@ -63,6 +63,5 @@ impl From<&VolumeIdentityIndicator<'_>> for Section {
                 Quantity::size(volume_identity_indicator.usage.block_size),
             )]),
         ))
-        .titled("Identity")
     }
 }

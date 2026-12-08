@@ -13,7 +13,8 @@ use sottomano_surfaces::{
     },
     hover_cards::{
         hover_card_body::{
-            Section, SectionWidget, dictionary_table, hover_card_source_delivery::HoverCard,
+            Caption, SectionBody, SectionContent, dictionary_table,
+            hover_card_source_delivery::HoverCard,
         },
         value_cells::LabeledValue,
     },
@@ -76,11 +77,14 @@ pub(super) fn entry_app(entry: &SteamContentEntry) -> &InstalledSteamApp {
     }
 }
 
-pub(super) fn entry_section(entry: &SteamContentEntry, locale: Locale) -> Section {
+pub(super) fn entry_section(entry: &SteamContentEntry, locale: Locale) -> SectionBody {
     let SteamContentEntry::Downloading(installed_app) = entry else {
-        return Section::new(SectionWidget::paragraph("not downloading"));
+        return SectionBody {
+            caption: Caption::Uncaptioned,
+            content: SectionContent::Paragraph("not downloading".into()),
+        };
     };
-    Section::new(dictionary_table([
+    SectionBody::from(dictionary_table([
         LabeledValue::new(
             "Downloaded",
             Quantity::size(ByteSize::b(installed_app.bytes_downloaded)),

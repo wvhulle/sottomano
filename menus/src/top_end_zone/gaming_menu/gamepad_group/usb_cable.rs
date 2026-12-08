@@ -10,7 +10,10 @@ use sottomano_surfaces::{
         phosphor::{Phosphor, Weight},
     },
     hover_cards::{
-        hover_card_body::{Section, dictionary_table, hover_card_source_delivery::HoverCard},
+        hover_card_body::{
+            Caption, Section, SectionBadge, SectionBody, SectionContent, dictionary_table,
+            hover_card_source_delivery::HoverCard,
+        },
         value_cells::LabeledValue,
     },
     indicator_group_identity::NodeName,
@@ -67,25 +70,28 @@ impl UsbCable {
     }
 }
 
-impl From<&UsbCable> for Section {
+impl From<&UsbCable> for SectionBody {
     fn from(usb_cable: &UsbCable) -> Self {
         match usb_cable.role {
-            UsbCableRole::InputAndCharging => Section::new(dictionary_table([LabeledValue::new(
-                "Carries",
-                "input and charging",
-            )]))
-            .titled("Connection"),
-            UsbCableRole::ChargingOnly => Section::new(dictionary_table([LabeledValue::new(
-                "Carries",
-                "charging only",
-            )
-            .level(Severity::Warning)]))
-            .titled("Connection")
-            .captioned(
-                "The controller was already connected over Bluetooth when the cable was plugged \
-                 in, so the kernel ignored the cable. Press to disconnect Bluetooth, then plug \
-                 the cable in again.",
-            ),
+            UsbCableRole::InputAndCharging => {
+                SectionBody::from(dictionary_table([LabeledValue::new(
+                    "Carries",
+                    "input and charging",
+                )]))
+            }
+            UsbCableRole::ChargingOnly => SectionBody {
+                caption: Caption::Captioned(
+                    "The controller was already connected over Bluetooth when the cable was \
+                     plugged in, so the kernel ignored the cable. Press to disconnect Bluetooth, \
+                     then plug the cable in again."
+                        .into(),
+                ),
+                content: SectionContent::Table(dictionary_table([LabeledValue::new(
+                    "Carries",
+                    "charging only",
+                )
+                .level(Severity::Warning)])),
+            },
         }
     }
 }
@@ -223,7 +229,11 @@ impl CardedNode for UsbCableRow {
         _parent_state: Self::ParentState<'node>,
     ) -> HoverCard {
         let sections = {
-            usb_cable_role(from_parent.link.transport).map(|role| Section::from(&UsbCable { role }))
+            usb_cable_role(from_parent.link.transport).map(|role| Section {
+                title: "Connection",
+                badge: SectionBadge::ShellBuilt,
+                body: SectionBody::from(&UsbCable { role }),
+            })
         };
         self.gestures(config, from_parent).hover_card(sections)
     }

@@ -11,7 +11,8 @@ use sottomano_surfaces::{
     },
     hover_cards::{
         hover_card_body::{
-            Section, SectionWidget, dictionary_table, hover_card_source_delivery::HoverCard,
+            Caption, SectionBody, SectionContent, dictionary_table,
+            hover_card_source_delivery::HoverCard,
         },
         value_cells::LabeledValue,
     },
@@ -38,8 +39,8 @@ fn watt_text(power: Power) -> String {
     format!("{:.0}", power.into_format_args(watt, Abbreviation))
 }
 
-pub fn gpu_power_section(power: &GpuPowerDraw) -> Section {
-    Section::new(dictionary_table(
+pub fn gpu_power_section(power: &GpuPowerDraw) -> SectionBody {
+    SectionBody::from(dictionary_table(
         [
             Some(LabeledValue::new(
                 "Draw",
@@ -142,9 +143,10 @@ impl CardedNode for GpuPower {
                     draw,
                     limit: device.model.power_limit,
                 }),
-                GpuPowerReading::NotExposed => {
-                    Section::new(SectionWidget::paragraph("the driver reports no power draw"))
-                }
+                GpuPowerReading::NotExposed => SectionBody {
+                    caption: Caption::Uncaptioned,
+                    content: SectionContent::Paragraph("the driver reports no power draw".into()),
+                },
             }),
         ];
         self.gestures(config, from_parent).hover_card(sections)

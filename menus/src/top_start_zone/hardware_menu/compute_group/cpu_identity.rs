@@ -10,7 +10,7 @@ use sottomano_surfaces::{
         phosphor::{Phosphor, Weight},
     },
     hover_cards::{
-        hover_card_body::{Section, hover_card_source_delivery::HoverCard},
+        hover_card_body::{SectionBody, hover_card_source_delivery::HoverCard},
         vendor_logo::VendorLogo,
     },
     indicator_group_identity::NodeName,
@@ -165,6 +165,6 @@ impl CardedNode for CpuIdentity {
     ) -> HoverCard {
         self.gestures(config, from_parent).hover_card([self
             .hardware
-            .section(|hardware| Section::from(&hardware.cpu))])
+            .section(|hardware| SectionBody::from(&hardware.cpu))])
     }
 }

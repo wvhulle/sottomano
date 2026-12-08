@@ -3,7 +3,7 @@ use std::mem::take;
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
     hover_cards::hover_card_body::{
-        Section,
+        Section, SectionBadge, SectionBody,
         hover_card_source_delivery::{DeliveryStamp, SourceDelivery},
     },
 };
@@ -141,13 +141,13 @@ impl<S: SnapshotSource> SubscribedSnapshot<S> {
         }
     }
 
-    pub fn section(&self, describe: impl FnOnce(&S) -> Section) -> Section {
+    pub fn section(&self, describe: impl FnOnce(&S) -> SectionBody) -> Section {
         self.named_section(S::NAME, describe)
     }
 
     pub fn derived_section<Derived: DerivedSource<Base = S>>(
         &self,
-        describe: impl FnOnce(&Derived) -> Section,
+        describe: impl FnOnce(&Derived) -> SectionBody,
     ) -> Section {
         self.named_section(Derived::NAME, |base| describe(&Derived::derive(base)))
     }
@@ -155,19 +155,27 @@ impl<S: SnapshotSource> SubscribedSnapshot<S> {
     fn named_section(
         &self,
         source_name: &'static str,
-        describe: impl FnOnce(&S) -> Section,
+        describe: impl FnOnce(&S) -> SectionBody,
     ) -> Section {
         match self {
             SubscribedSnapshot::Available {
                 snapshot,
                 delivered_at,
                 staleness: Staleness::Current,
-            } => describe(snapshot).stamped(source_name, SourceDelivery::Delivered(*delivered_at)),
+            } => Section {
+                title: source_name,
+                badge: SectionBadge::Delivery(SourceDelivery::Delivered(*delivered_at)),
+                body: describe(snapshot),
+            },
             SubscribedSnapshot::Available {
                 snapshot,
                 staleness: Staleness::StaleAfterFailure(_),
                 ..
-            } => describe(snapshot).stamped(source_name, SourceDelivery::Failed),
+            } => Section {
+                title: source_name,
+                badge: SectionBadge::Delivery(SourceDelivery::Failed),
+                body: describe(snapshot),
+            },
             SubscribedSnapshot::Unavailable { cause } => cause.source_state(source_name),
         }
     }

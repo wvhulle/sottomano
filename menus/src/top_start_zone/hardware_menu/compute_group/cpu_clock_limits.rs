@@ -10,7 +10,8 @@ use sottomano_surfaces::{
     },
     hover_cards::{
         hover_card_body::{
-            Section, SectionWidget, dictionary_table, hover_card_source_delivery::HoverCard,
+            Caption, SectionBody, SectionContent, dictionary_table,
+            hover_card_source_delivery::HoverCard,
         },
         value_cells::LabeledValue,
     },
@@ -195,9 +196,12 @@ impl CardedNode for CpuClockLimits {
             readings.cpu_clock.section(|cpu_clock| {
                 let spreads = cause_spreads(cpu_clock);
                 if spreads.is_empty() {
-                    return Section::new(SectionWidget::paragraph("no clock limits published"));
+                    return SectionBody {
+                        caption: Caption::Uncaptioned,
+                        content: SectionContent::Paragraph("no clock limits published".into()),
+                    };
                 }
-                Section::new(dictionary_table(spreads.iter().map(|spread| {
+                SectionBody::from(dictionary_table(spreads.iter().map(|spread| {
                     let spread_text = if spread.cpus.len() == cpu_clock.limit_causes.len() {
                         "all CPUs".to_owned()
                     } else {

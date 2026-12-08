@@ -3,7 +3,7 @@ use std::borrow::Cow;
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
     hover_cards::{
-        hover_card_body::{Section, dictionary_table},
+        hover_card_body::{Section, SectionBadge, SectionBody, dictionary_table},
         value_cells::LabeledValue,
     },
     shell_theme::status_look::{Activity, StatusLook},
@@ -178,20 +178,22 @@ impl MachineRecord {
 
     pub(super) fn sections(&self, clock: Clock) -> Vec<Section> {
         match self {
-            MachineRecord::Running(machine) => vec![
-                Section::new(dictionary_table(configuration_entries(machine, clock)))
-                    .titled("Machine"),
-            ],
-            MachineRecord::Inactive(_) => vec![
-                Section::new(dictionary_table([
+            MachineRecord::Running(machine) => vec![Section {
+                title: "Machine",
+                badge: SectionBadge::ShellBuilt,
+                body: SectionBody::from(dictionary_table(configuration_entries(machine, clock))),
+            }],
+            MachineRecord::Inactive(_) => vec![Section {
+                title: "Machine",
+                badge: SectionBadge::ShellBuilt,
+                body: SectionBody::from(dictionary_table([
                     LabeledValue::new(
                         "Origin",
                         origin_text(&VirtualMachineOrigin::LibvirtDomain).into_owned(),
                     ),
                     LabeledValue::new("State", "shut off"),
-                ]))
-                .titled("Machine"),
-            ],
+                ])),
+            }],
         }
     }
 }

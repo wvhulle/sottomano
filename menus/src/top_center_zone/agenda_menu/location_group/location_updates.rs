@@ -7,7 +7,10 @@ use sottomano_surfaces::{
     background_runtime::clock::Clock,
     glyph_icons::phosphor::{Phosphor, Weight},
     hover_cards::{
-        hover_card_body::{Section, dictionary_table, hover_card_source_delivery::HoverCard},
+        hover_card_body::{
+            Caption, SectionBody, SectionContent, dictionary_table,
+            hover_card_source_delivery::HoverCard,
+        },
         value_cells::{LabeledValue, ValueCell},
     },
     indicator_group_identity::NodeName,
@@ -33,7 +36,7 @@ pub struct UpdatesIndicator<'view> {
     pub location: &'view LocationUpdate,
 }
 
-impl From<&UpdatesIndicator<'_>> for Section {
+impl From<&UpdatesIndicator<'_>> for SectionBody {
     fn from(updates_indicator: &UpdatesIndicator<'_>) -> Self {
         let status_rows = [LabeledValue::new(
             "Last lookup",
@@ -74,15 +77,19 @@ impl From<&UpdatesIndicator<'_>> for Section {
             };
             LabeledValue::new(update_trigger_label(update_trigger), watch_state)
         });
-        Section::new(dictionary_table(
-            status_rows
-                .into_iter()
-                .chain(schedule_rows)
-                .chain(trigger_rows),
-        ))
-        .captioned(
-            "When situo looks up again; the fallback interval applies when nothing else triggers.",
-        )
+        SectionBody {
+            caption: Caption::Captioned(
+                "When situo looks up again; the fallback interval applies when nothing else \
+                 triggers."
+                    .into(),
+            ),
+            content: SectionContent::Table(dictionary_table(
+                status_rows
+                    .into_iter()
+                    .chain(schedule_rows)
+                    .chain(trigger_rows),
+            )),
+        }
     }
 }
 
@@ -218,7 +225,8 @@ impl CardedNode for LocationUpdates {
         _parent_state: Self::ParentState<'node>,
     ) -> HoverCard {
         let location = from_parent;
-        let sections = [location.section(|fix| Section::from(&UpdatesIndicator { location: fix }))];
+        let sections =
+            [location.section(|fix| SectionBody::from(&UpdatesIndicator { location: fix }))];
         self.gestures(config, from_parent).hover_card(sections)
     }
 }

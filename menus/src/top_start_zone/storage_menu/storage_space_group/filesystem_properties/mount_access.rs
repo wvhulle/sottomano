@@ -1,5 +1,5 @@
 use sottomano_surfaces::hover_cards::{
-    hover_card_body::{Section, dictionary_table},
+    hover_card_body::{SectionBody, dictionary_table},
     value_cells::LabeledValue,
 };
 use sottomano_system_readings::disk_storage::mounted_filesystem_usage::{
@@ -23,10 +23,10 @@ impl MountAccessIndicator<'_> {
     }
 }
 
-impl From<&MountAccessIndicator<'_>> for Section {
+impl From<&MountAccessIndicator<'_>> for SectionBody {
     fn from(mount_access_indicator: &MountAccessIndicator<'_>) -> Self {
         let joined = |parts: Vec<String>| parts.join("  ");
-        Section::new(dictionary_table([
+        SectionBody::from(dictionary_table([
             LabeledValue::new(
                 "Mounted at",
                 joined(
@@ -57,6 +57,5 @@ impl From<&MountAccessIndicator<'_>> for Section {
                 ),
             ),
         ]))
-        .titled("Mounting")
     }
 }

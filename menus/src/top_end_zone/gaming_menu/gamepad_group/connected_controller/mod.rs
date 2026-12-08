@@ -3,7 +3,7 @@ use std::{iter::once, path::Path};
 use sottomano_surfaces::{
     hover_cards::{
         hover_card_body::{
-            Section, SectionWidget, dictionary_table,
+            Caption, Section, SectionBadge, SectionBody, SectionContent, dictionary_table,
             hover_card_figure_payloads::{DiagramCallout, controller_diagram_widget},
         },
         value_cells::LabeledValue,
@@ -74,15 +74,19 @@ impl ControllerMarking<'_> {
 
     fn numbering_note(self) -> Option<Section> {
         match self {
-            ControllerMarking::PlayerLights(_) => Some(
-                Section::new(SectionWidget::paragraph(
-                    "Assigned in the order the controllers connected, and shown on the \
-                     controller's lights. Games may number players differently, for example by \
-                     who presses a button first."
-                        .to_owned(),
-                ))
-                .titled("Player numbered by the kernel"),
-            ),
+            ControllerMarking::PlayerLights(_) => Some(Section {
+                title: "Player numbered by the kernel",
+                badge: SectionBadge::ShellBuilt,
+                body: SectionBody {
+                    caption: Caption::Uncaptioned,
+                    content: SectionContent::Paragraph(
+                        "Assigned in the order the controllers connected, and shown on the \
+                         controller's lights. Games may number players differently, for example \
+                         by who presses a button first."
+                            .to_owned(),
+                    ),
+                },
+            }),
             ControllerMarking::PairedAlias(_) | ControllerMarking::IconOnly => None,
         }
     }
@@ -201,7 +205,7 @@ impl ConnectedController<'_> {
         }
     }
 
-    fn identity_section(&self) -> Section {
+    fn identity_section(&self) -> SectionBody {
         let named = self.paired_alias().map_or_else(
             || vec![LabeledValue::new("Controller", self.gamepad.name.clone())],
             |alias| {
@@ -211,21 +215,20 @@ impl ConnectedController<'_> {
                 ]
             },
         );
-        Section::new(dictionary_table(
+        SectionBody::from(dictionary_table(
             named
                 .into_iter()
                 .chain(self.physical_link().into_iter().flat_map(connection_rows))
                 .chain(self.marking.player_indicators()),
         ))
-        .titled("Identity")
     }
 
-    fn bindings_section(&self) -> Section {
+    fn bindings_section(&self) -> SectionBody {
         let shared_stick = (self.bindings.stick_sharing() == StickSharing::Shared).then(|| {
             LabeledValue::new("Sticks", "navigation and pointer share one stick")
                 .level(Severity::Warning)
         });
-        Section::new(dictionary_table(
+        SectionBody::from(dictionary_table(
             [LabeledValue::new(
                 "Buttons go to",
                 self.control_description(),
@@ -233,7 +236,6 @@ impl ConnectedController<'_> {
             .into_iter()
             .chain(shared_stick),
         ))
-        .titled("Bindings")
     }
 
     fn stick_callouts(&self) -> impl Iterator<Item = DiagramCallout> {
@@ -305,17 +307,31 @@ impl ConnectedController<'_> {
     }
 
     pub fn sections(&self) -> Vec<Section> {
-        once(self.identity_section())
-            .chain(self.marking.numbering_note())
-            .chain(self.physical_link().and_then(steam_input_note))
-            .chain([
-                self.bindings_section(),
-                Section::new(controller_diagram_widget(
-                    self.family().controller_model(),
-                    self.stick_callouts().chain(self.button_callouts()),
-                ))
-                .titled("Layout"),
-            ])
-            .collect()
+        once(Section {
+            title: "Identity",
+            badge: SectionBadge::ShellBuilt,
+            body: self.identity_section(),
+        })
+        .chain(self.marking.numbering_note())
+        .chain(self.physical_link().and_then(steam_input_note))
+        .chain([
+            Section {
+                title: "Bindings",
+                badge: SectionBadge::ShellBuilt,
+                body: self.bindings_section(),
+            },
+            Section {
+                title: "Layout",
+                badge: SectionBadge::ShellBuilt,
+                body: SectionBody {
+                    caption: Caption::Uncaptioned,
+                    content: SectionContent::Drawn(controller_diagram_widget(
+                        self.family().controller_model(),
+                        self.stick_callouts().chain(self.button_callouts()),
+                    )),
+                },
+            },
+        ])
+        .collect()
     }
 }

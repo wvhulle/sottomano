@@ -10,7 +10,7 @@ use corredo::data_tables::GroupedTable;
 use iced::{Element, alignment::Horizontal};
 use sottomano_toml_config::severity::Severity;
 
-use self::hover_card_source_delivery::{SectionSource, SourceDelivery};
+use self::hover_card_source_delivery::SourceDelivery;
 use crate::hover_cards::{
     PopupMessage,
     hover_card_content::HoverCardContent,
@@ -37,23 +37,6 @@ impl SectionWidget {
             draw: Rc::new(draw),
         }
     }
-
-    pub fn paragraph(text: impl Into<String>) -> Self {
-        let text = text.into();
-        Self {
-            draw: Rc::new(move |card: &HoverCardContent<'_>| card.paragraph(text.clone())),
-        }
-    }
-}
-
-impl From<SectionTable> for SectionWidget {
-    fn from(table: SectionTable) -> Self {
-        Self {
-            draw: Rc::new(move |card: &HoverCardContent<'_>| {
-                table.view(&card.record_table_style())
-            }),
-        }
-    }
 }
 
 impl Debug for SectionWidget {
@@ -64,120 +47,73 @@ impl Debug for SectionWidget {
     }
 }
 
-#[derive(Debug, Clone, PartialEq)]
-pub enum SectionTitle {
-    Bare(String),
-    Captioned { title: String, caption: String },
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Caption {
+    Uncaptioned,
+    Captioned(String),
 }
 
-impl SectionTitle {
-    pub fn captioned(title: impl Into<String>, caption: impl Into<String>) -> Self {
-        SectionTitle::Captioned {
-            title: title.into(),
-            caption: caption.into(),
+#[derive(Debug, Clone)]
+pub enum SectionContent {
+    Table(SectionTable),
+    WideTable(SectionTable),
+    Paragraph(String),
+    Drawn(SectionWidget),
+}
+
+#[derive(Debug, Clone)]
+pub struct SectionBody {
+    pub caption: Caption,
+    pub content: SectionContent,
+}
+
+impl From<SectionTable> for SectionBody {
+    fn from(table: SectionTable) -> Self {
+        SectionBody {
+            caption: Caption::Uncaptioned,
+            content: SectionContent::Table(table),
         }
     }
-
-    #[must_use]
-    pub fn text(&self) -> &str {
-        match self {
-            SectionTitle::Bare(title) | SectionTitle::Captioned { title, .. } => title,
-        }
-    }
 }
 
-impl From<&str> for SectionTitle {
-    fn from(title: &str) -> Self {
-        SectionTitle::Bare(title.to_owned())
-    }
-}
-
-impl From<String> for SectionTitle {
-    fn from(title: String) -> Self {
-        SectionTitle::Bare(title)
-    }
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
-pub enum LineOverflow {
-    #[default]
-    Wrap,
-    ScrollSideways,
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SectionBadge {
+    Delivery(SourceDelivery),
+    ShellBuilt,
 }
 
 #[derive(Debug, Clone)]
 pub struct Section {
-    pub title: SectionTitle,
-    pub widget: SectionWidget,
-    pub source: SectionSource,
-    pub line_overflow: LineOverflow,
+    pub title: &'static str,
+    pub badge: SectionBadge,
+    pub body: SectionBody,
 }
 
 impl Section {
-    pub fn new(widget: impl Into<SectionWidget>) -> Self {
-        Self {
-            title: SectionTitle::Bare(String::new()),
-            widget: widget.into(),
-            source: SectionSource::Local,
-            line_overflow: LineOverflow::Wrap,
-        }
-    }
-
-    #[must_use]
-    pub fn titled(self, title: impl Into<String>) -> Self {
-        let title = match self.title {
-            SectionTitle::Bare(_) => SectionTitle::Bare(title.into()),
-            SectionTitle::Captioned { caption, .. } => SectionTitle::Captioned {
-                title: title.into(),
-                caption,
-            },
-        };
-        Self { title, ..self }
-    }
-
-    #[must_use]
-    pub fn captioned(self, caption: impl Into<String>) -> Self {
-        let title = SectionTitle::Captioned {
-            title: self.title.text().to_owned(),
-            caption: caption.into(),
-        };
-        Self { title, ..self }
-    }
-
-    #[must_use]
-    pub fn line_overflow(self, line_overflow: LineOverflow) -> Self {
-        Self {
-            line_overflow,
-            ..self
-        }
-    }
-
-    #[must_use]
-    pub fn stamped(self, source_name: &'static str, delivery: SourceDelivery) -> Self {
-        Self {
-            source: SectionSource::Snapshot {
-                source_name,
-                delivery,
-            },
-            ..self.titled(source_name)
-        }
-    }
-
     #[must_use]
     pub fn source_state(
         source_name: &'static str,
         delivery: SourceDelivery,
         detail: impl Into<String>,
     ) -> Self {
-        let widget = match delivery {
+        let content = match delivery {
             SourceDelivery::Loading => {
-                SectionWidget::drawn(|card: &HoverCardContent<'_>| card.loading_placeholder())
+                SectionContent::Drawn(SectionWidget::drawn(|card: &HoverCardContent<'_>| {
+                    card.loading_placeholder()
+                }))
             }
             SourceDelivery::Delivered(_) | SourceDelivery::Failed => {
-                SectionWidget::paragraph(detail)
+                SectionContent::Paragraph(detail.into())
             }
         };
-        Self::new(widget).stamped(source_name, delivery)
+        Section {
+            title: source_name,
+            badge: SectionBadge::Delivery(delivery),
+            body: SectionBody {
+                caption: Caption::Uncaptioned,
+                content,
+            },
+        }
     }
 }
 

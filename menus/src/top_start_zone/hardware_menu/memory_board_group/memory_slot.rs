@@ -11,7 +11,10 @@ use sottomano_surfaces::{
         phosphor::{Phosphor, Weight},
     },
     hover_cards::{
-        hover_card_body::{Section, dictionary_table, hover_card_source_delivery::HoverCard},
+        hover_card_body::{
+            Section, SectionBadge, SectionBody, dictionary_table,
+            hover_card_source_delivery::HoverCard,
+        },
         value_cells::{LabeledValue, ValueCell},
     },
     indicator_group_identity::NodeName,
@@ -109,10 +112,14 @@ fn board_section(machine: &MachineInfo) -> Option<Section> {
     if board_entries.is_empty() {
         return None;
     }
-    Some(Section::new(dictionary_table(board_entries)).titled("Board"))
+    Some(Section {
+        title: "Board",
+        badge: SectionBadge::ShellBuilt,
+        body: SectionBody::from(dictionary_table(board_entries)),
+    })
 }
 
-impl From<&MatchingModuleBank> for Section {
+impl From<&MatchingModuleBank> for SectionBody {
     fn from(bank: &MatchingModuleBank) -> Self {
         let module = &bank.module;
         let speed = match module.transfer_rate {
@@ -140,7 +147,7 @@ impl From<&MatchingModuleBank> for Section {
         });
         let module_count = (bank.slot_locators.len() > 1)
             .then(|| LabeledValue::new("Modules", Quantity::count(bank.slot_locators.len())));
-        Section::new(dictionary_table(
+        SectionBody::from(dictionary_table(
             identity
                 .chain(speed)
                 .chain(module_count)
@@ -149,15 +156,13 @@ impl From<&MatchingModuleBank> for Section {
                     Quantity::size(module.size),
                 )]),
         ))
-        .titled("Module")
     }
 }
 
-fn slots_section(bank: &MatchingModuleBank) -> Section {
-    Section::new(dictionary_table(bank.slot_locators.iter().map(
+fn slots_section(bank: &MatchingModuleBank) -> SectionBody {
+    SectionBody::from(dictionary_table(bank.slot_locators.iter().map(
         |slot_locator| LabeledValue::new(slot_locator.clone(), Quantity::size(bank.module.size)),
     )))
-    .titled("Slots")
 }
 
 pub enum SlotBoard {
@@ -179,8 +184,12 @@ impl MemorySlot {
             SlotBoard::Undescribed => None,
         };
         [
-            readings.hardware.section(|_| Section::from(&self.bank)),
-            slots_section(&self.bank),
+            readings.hardware.section(|_| SectionBody::from(&self.bank)),
+            Section {
+                title: "Slots",
+                badge: SectionBadge::ShellBuilt,
+                body: slots_section(&self.bank),
+            },
         ]
         .into_iter()
         .chain(board)

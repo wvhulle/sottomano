@@ -14,7 +14,7 @@ use sottomano_surfaces::{
     },
     hover_cards::{
         hover_card_body::{
-            Section, SectionWidget, dictionary_table, headed_table,
+            Caption, SectionBody, SectionContent, dictionary_table, headed_table,
             hover_card_source_delivery::HoverCard,
         },
         keyed_record_table::{ColumnHeading, TableRecord},
@@ -100,7 +100,7 @@ impl<'ranking, const SPANS: usize> ModelSpendRanking<'ranking, SPANS> {
     }
 
     #[must_use]
-    pub fn top_model_share(&self) -> Section {
+    pub fn top_model_share(&self) -> SectionBody {
         let top = self
             .top()
             .map(|spend| spend.model.clone())
@@ -122,13 +122,19 @@ impl<'ranking, const SPANS: usize> ModelSpendRanking<'ranking, SPANS> {
             })
             .collect();
         if span_shares.is_empty() {
-            return Section::new(SectionWidget::paragraph("no usage in these spans"));
+            return SectionBody {
+                caption: Caption::Uncaptioned,
+                content: SectionContent::Paragraph("no usage in these spans".into()),
+            };
         }
-        Section::new(dictionary_table(span_shares)).captioned(self.source)
+        SectionBody {
+            caption: Caption::Captioned(self.source.into()),
+            content: SectionContent::Table(dictionary_table(span_shares)),
+        }
     }
 }
 
-impl<'ranking, const SPANS: usize> From<&ModelSpendRanking<'ranking, SPANS>> for Section {
+impl<'ranking, const SPANS: usize> From<&ModelSpendRanking<'ranking, SPANS>> for SectionBody {
     fn from(model_spend_ranking: &ModelSpendRanking<'ranking, SPANS>) -> Self {
         let ranked = model_spend_ranking.ranked_models();
         let listed = &ranked[..ranked.len().min(LISTED_MODELS)];
@@ -145,28 +151,30 @@ impl<'ranking, const SPANS: usize> From<&ModelSpendRanking<'ranking, SPANS>> for
                 ValueCell::from(Quantity::spend(unlisted))
             }),
         );
-        Section::new(headed_table(
-            model_spend_ranking
-                .narrowest_to_widest
-                .map(|span| ColumnHeading::titled(span.heading)),
-            listed
-                .iter()
-                .map(|model| {
-                    TableRecord::with_cells(
-                        *model,
-                        model_spend_ranking.narrowest_to_widest.map(|span| {
-                            Quantity::spend(
-                                span.models
-                                    .model_cost(model)
-                                    .unwrap_or_else(|| usd(Decimal::ZERO)),
-                            )
-                            .into()
-                        }),
-                    )
-                })
-                .chain((ranked.len() > LISTED_MODELS).then_some(other)),
-        ))
-        .captioned(model_spend_ranking.source)
+        SectionBody {
+            caption: Caption::Captioned(model_spend_ranking.source.into()),
+            content: SectionContent::Table(headed_table(
+                model_spend_ranking
+                    .narrowest_to_widest
+                    .map(|span| ColumnHeading::titled(span.heading)),
+                listed
+                    .iter()
+                    .map(|model| {
+                        TableRecord::with_cells(
+                            *model,
+                            model_spend_ranking.narrowest_to_widest.map(|span| {
+                                Quantity::spend(
+                                    span.models
+                                        .model_cost(model)
+                                        .unwrap_or_else(|| usd(Decimal::ZERO)),
+                                )
+                                .into()
+                            }),
+                        )
+                    })
+                    .chain((ranked.len() > LISTED_MODELS).then_some(other)),
+            )),
+        }
     }
 }
 
@@ -256,7 +264,7 @@ impl<Source: SnapshotSource, const SPANS: usize> CardedNode for MostUsedModel<So
     ) -> HoverCard {
         self.gestures(config, from_parent).hover_card([from_parent
             .source
-            .section(|_| Section::from(&from_parent.ranking))])
+            .section(|_| SectionBody::from(&from_parent.ranking))])
     }
 }
 

@@ -141,6 +141,7 @@ impl IdlePauseGroups {
         system_delay.into_iter().chain(failure).collect()
     }
 
+    #[must_use]
     pub fn rows_view<'node>(
         &'node self,
         config: &'node Config,

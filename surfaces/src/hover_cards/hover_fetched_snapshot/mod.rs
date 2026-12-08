@@ -12,7 +12,7 @@ use tokio::time::sleep;
 use crate::{
     background_runtime::clock::Clock,
     hover_cards::hover_card_body::{
-        Section,
+        Section, SectionBadge, SectionBody,
         hover_card_source_delivery::{DeliveryStamp, RefreshDeadline, SourceDelivery},
     },
 };
@@ -198,13 +198,13 @@ where
         }
     }
 
-    pub fn section(&self, describe: impl Fn(&S) -> Section) -> Section {
+    pub fn section(&self, describe: impl Fn(&S) -> SectionBody) -> Section {
         self.named_section(S::NAME, describe)
     }
 
     pub fn derived_section<Derived: DerivedSource<Base = S>>(
         &self,
-        describe: impl Fn(&Derived) -> Section,
+        describe: impl Fn(&Derived) -> SectionBody,
     ) -> Section {
         self.named_section(Derived::NAME, |base| describe(&Derived::derive(base)))
     }
@@ -212,7 +212,7 @@ where
     fn named_section(
         &self,
         source_name: &'static str,
-        describe: impl Fn(&S) -> Section,
+        describe: impl Fn(&S) -> SectionBody,
     ) -> Section {
         let SnapshotFetchStage::Fetching {
             inputs, progress, ..
@@ -222,9 +222,11 @@ where
         };
         let remembered = self.remembered_by_inputs.get(inputs);
         let remembered_or_state = |delivery: SourceDelivery, detail: String| match remembered {
-            Some(remembered) => {
-                describe(&remembered.remembered_snapshot).stamped(source_name, delivery)
-            }
+            Some(remembered) => Section {
+                title: source_name,
+                badge: SectionBadge::Delivery(delivery),
+                body: describe(&remembered.remembered_snapshot),
+            },
             None => Section::source_state(source_name, delivery, detail),
         };
         match progress {
@@ -232,10 +234,13 @@ where
                 Section::source_state(source_name, SourceDelivery::Failed, absence.to_string())
             }
             HoverFetchProgress::ServingRemembered => match remembered {
-                Some(remembered) => describe(&remembered.remembered_snapshot).stamped(
-                    source_name,
-                    SourceDelivery::Delivered(remembered.delivery_timing),
-                ),
+                Some(remembered) => Section {
+                    title: source_name,
+                    badge: SectionBadge::Delivery(SourceDelivery::Delivered(
+                        remembered.delivery_timing,
+                    )),
+                    body: describe(&remembered.remembered_snapshot),
+                },
                 None => Section::source_state(source_name, SourceDelivery::Loading, ""),
             },
             HoverFetchProgress::AwaitingFirstDelivery => {
@@ -244,8 +249,11 @@ where
             HoverFetchProgress::Delivered {
                 snapshot: delivered_snapshot,
                 delivery_timing,
-            } => describe(delivered_snapshot)
-                .stamped(source_name, SourceDelivery::Delivered(*delivery_timing)),
+            } => Section {
+                title: source_name,
+                badge: SectionBadge::Delivery(SourceDelivery::Delivered(*delivery_timing)),
+                body: describe(delivered_snapshot),
+            },
             HoverFetchProgress::Failed(failure) => {
                 remembered_or_state(SourceDelivery::Failed, failure.to_string())
             }

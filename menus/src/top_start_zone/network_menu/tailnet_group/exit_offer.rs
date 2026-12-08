@@ -9,7 +9,8 @@ use sottomano_surfaces::{
     hover_cards::{
         MouseGesture,
         hover_card_body::{
-            Section, SectionWidget, dictionary_table, hover_card_source_delivery::HoverCard,
+            Caption, SectionBody, SectionContent, dictionary_table,
+            hover_card_source_delivery::HoverCard,
         },
         value_cells::LabeledValue,
     },
@@ -201,7 +202,10 @@ impl CardedNode for ExitOffer {
         let readings = from_parent;
         let sections = [readings.tailscale.section(|tailscale| {
             let Tailscale::Running(tailnet) = tailscale else {
-                return Section::new(SectionWidget::paragraph("Tailscale is not running"));
+                return SectionBody {
+                    caption: Caption::Uncaptioned,
+                    content: SectionContent::Paragraph("Tailscale is not running".into()),
+                };
             };
             let blocked_entry = match tailnet.offer_control() {
                 ExitOfferControl::BlockedByExitNodeInUse => vec![
@@ -209,7 +213,7 @@ impl CardedNode for ExitOffer {
                 ],
                 ExitOfferControl::Switchable(_) => Vec::new(),
             };
-            Section::new(dictionary_table(
+            SectionBody::from(dictionary_table(
                 [LabeledValue::new(
                     "Exit node",
                     exit_offer_text(tailnet.exit_offer),

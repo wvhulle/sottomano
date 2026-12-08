@@ -6,7 +6,9 @@ use sottomano_surfaces::{
     background_runtime::clock::Clock,
     glyph_icons::phosphor::{Phosphor, Weight},
     hover_cards::{
-        hover_card_body::{Section, dictionary_table, hover_card_source_delivery::HoverCard},
+        hover_card_body::{
+            Section, SectionBody, dictionary_table, hover_card_source_delivery::HoverCard,
+        },
         value_cells::LabeledValue,
     },
     indicator_group_identity::NodeName,
@@ -52,7 +54,7 @@ fn enterprise_presence(spend: &ClaudeEnterpriseSpend) -> Presence {
     }
 }
 
-pub fn claude_enterprise_section(spend: &ClaudeEnterpriseSpend) -> Section {
+pub fn claude_enterprise_section(spend: &ClaudeEnterpriseSpend) -> SectionBody {
     let mut credit_rows = extra_status_rows(&spend.status);
     credit_rows.push(LabeledValue::new(
         "Used This Month",
@@ -65,7 +67,7 @@ pub fn claude_enterprise_section(spend: &ClaudeEnterpriseSpend) -> Section {
             Quantity::share(spend.used_share).decimals(2),
         ));
     }
-    Section::new(dictionary_table(credit_rows))
+    SectionBody::from(dictionary_table(credit_rows))
 }
 
 pub(crate) fn extra_status_rows(status: &ExtraStatus) -> Vec<LabeledValue> {
@@ -79,8 +81,8 @@ pub(crate) fn extra_status_rows(status: &ExtraStatus) -> Vec<LabeledValue> {
     }
 }
 
-pub fn claude_organization_section(claude_organization: &ClaudeOrganization) -> Section {
-    Section::new(dictionary_table([
+pub fn claude_organization_section(claude_organization: &ClaudeOrganization) -> SectionBody {
+    SectionBody::from(dictionary_table([
         LabeledValue::new("Organization", claude_organization.organization.as_str()),
         LabeledValue::new("Seat Tier", claude_organization.seat_tier.as_str()),
         LabeledValue::new(

@@ -8,7 +8,7 @@ use sottomano_surfaces::{
     },
     glyph_icons::phosphor::Phosphor,
     hover_cards::{
-        hover_card_body::{Section, dictionary_table},
+        hover_card_body::{Section, SectionBody, dictionary_table},
         value_cells::LabeledValue,
     },
     shell_theme::status_look::{Activity, StatusLook},
@@ -189,7 +189,7 @@ impl<S: ToggleableSource> ToggleControl<S> {
 impl<S: ToggleableSource> From<&ToggleControl<S>> for Section {
     fn from(toggle_control: &ToggleControl<S>) -> Self {
         toggle_control.sample.section(|sample| {
-            Section::new(dictionary_table([LabeledValue::new(
+            SectionBody::from(dictionary_table([LabeledValue::new(
                 "Switch",
                 match sample.switch_position() {
                     SwitchPosition::On => "on",

@@ -5,7 +5,7 @@ use chrono::Locale;
 use maud::html;
 use sottomano_surfaces::{
     hover_cards::{
-        hover_card_body::{Section, dictionary_table},
+        hover_card_body::{SectionBody, dictionary_table},
         value_cells::LabeledValue,
     },
     localized_text::localized_quantities::Quantity,
@@ -136,14 +136,14 @@ impl MetadataRoomIndicator<'_> {
     }
 }
 
-impl From<&MetadataRoomIndicator<'_>> for Section {
+impl From<&MetadataRoomIndicator<'_>> for SectionBody {
     fn from(metadata_room_indicator: &MetadataRoomIndicator<'_>) -> Self {
         let pressure = metadata_room_indicator.pressure();
         match metadata_room_indicator {
             MetadataRoomIndicator::Btrfs(space) => {
                 let reclaim_hint = (pressure > MetadataPressure::Comfortable)
                     .then(|| LabeledValue::new("Reclaim with", BTRFS_RECLAIM_COMMAND));
-                Section::new(dictionary_table(
+                SectionBody::from(dictionary_table(
                     [
                         LabeledValue::new("Unallocated space", Quantity::size(space.unallocated))
                             .level(pressure.severity()),
@@ -157,9 +157,8 @@ impl From<&MetadataRoomIndicator<'_>> for Section {
                     .into_iter()
                     .chain(reclaim_hint),
                 ))
-                .titled("Space")
             }
-            MetadataRoomIndicator::Bcachefs(space) => Section::new(dictionary_table([
+            MetadataRoomIndicator::Bcachefs(space) => SectionBody::from(dictionary_table([
                 LabeledValue::new(
                     format!("Room for metadata at {}×", space.metadata_replicas),
                     Quantity::size(space.metadata_headroom()),
@@ -172,8 +171,7 @@ impl From<&MetadataRoomIndicator<'_>> for Section {
                         space.data_replicas, space.metadata_replicas
                     ),
                 ),
-            ]))
-            .titled("Space"),
+            ])),
         }
     }
 }

@@ -11,7 +11,7 @@ use sottomano_surfaces::{
         phosphor::{Phosphor, Weight},
     },
     hover_cards::{
-        hover_card_body::{Section, dictionary_table, hover_card_source_delivery::HoverCard},
+        hover_card_body::{SectionBody, dictionary_table, hover_card_source_delivery::HoverCard},
         value_cells::LabeledValue,
     },
     indicator_group_identity::NodeName,
@@ -101,7 +101,7 @@ impl CardedNode for WeatherLocation {
         let location = from_parent;
         self.gestures(config, from_parent)
             .hover_card([location.section(|fix| {
-                Section::new(dictionary_table([
+                SectionBody::from(dictionary_table([
                     LabeledValue::new(
                         "Latitude",
                         Quantity::angle(fix.fix.position.latitude).decimals(4),

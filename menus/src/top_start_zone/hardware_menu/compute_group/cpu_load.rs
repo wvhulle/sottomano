@@ -10,8 +10,8 @@ use sottomano_surfaces::{
     },
     hover_cards::{
         hover_card_body::{
-            Section, SectionWidget, dictionary_table, hover_card_figure_payloads::ThreadCell,
-            hover_card_source_delivery::HoverCard,
+            Caption, Section, SectionBody, SectionContent, dictionary_table,
+            hover_card_figure_payloads::ThreadCell, hover_card_source_delivery::HoverCard,
         },
         value_cells::LabeledValue,
     },
@@ -77,7 +77,7 @@ fn mean_share(shares: impl Iterator<Item = Ratio>) -> Option<Ratio> {
 }
 
 impl ChipletLiveState<'_> {
-    pub fn core_load_section(&self, loads: &CpuCoreLoads) -> Section {
+    pub fn core_load_section(&self, loads: &CpuCoreLoads) -> SectionBody {
         let samples: Vec<CoreLoadSample> = loads
             .cores
             .iter()
@@ -95,37 +95,41 @@ impl ChipletLiveState<'_> {
             topology: &loads.topology,
             samples: &samples,
         };
-        grid.body(
-            |group| self.title(group),
-            |group, members| {
-                let mean = |share: fn(&CoreLoadSample) -> Ratio| {
-                    mean_share(members.iter().map(|sample| share(sample)))
-                };
-                let load = mean(|sample| sample.busy).map(|busy| {
-                    LabeledValue::new("Load", Quantity::share(busy)).level(busy_level(busy))
-                });
-                let user = mean(|sample| sample.split.user)
-                    .map(|user| LabeledValue::new("User", Quantity::share(user)));
-                let kernel = mean(|sample| sample.split.system)
-                    .map(|system| LabeledValue::new("Kernel", Quantity::share(system)));
-                let deep_idle =
-                    mean_share(members.iter().filter_map(|sample| match sample.deep_idle {
-                        CoreDeepIdle::Measured(share) => Some(share),
-                        CoreDeepIdle::Unmeasured => None,
-                    }))
-                    .map(|idle| LabeledValue::new("Deep sleep", Quantity::share(idle)));
-                load.into_iter()
-                    .chain(user)
-                    .chain(kernel)
-                    .chain(deep_idle)
-                    .chain(self.cache_traffic_facts(group))
-                    .collect()
-            },
-        )
-        .captioned(
-            "Each square is one physical core in core-number order, not die position, split into \
-             its hardware threads; bar height shows how busy each thread was over the last sample.",
-        )
+        SectionBody {
+            caption: Caption::Captioned(
+                "Each square is one physical core in core-number order, not die position, split \
+                 into its hardware threads; bar height shows how busy each thread was over the \
+                 last sample."
+                    .into(),
+            ),
+            ..grid.body(
+                |group| self.title(group),
+                |group, members| {
+                    let mean = |share: fn(&CoreLoadSample) -> Ratio| {
+                        mean_share(members.iter().map(|sample| share(sample)))
+                    };
+                    let load = mean(|sample| sample.busy).map(|busy| {
+                        LabeledValue::new("Load", Quantity::share(busy)).level(busy_level(busy))
+                    });
+                    let user = mean(|sample| sample.split.user)
+                        .map(|user| LabeledValue::new("User", Quantity::share(user)));
+                    let kernel = mean(|sample| sample.split.system)
+                        .map(|system| LabeledValue::new("Kernel", Quantity::share(system)));
+                    let deep_idle =
+                        mean_share(members.iter().filter_map(|sample| match sample.deep_idle {
+                            CoreDeepIdle::Measured(share) => Some(share),
+                            CoreDeepIdle::Unmeasured => None,
+                        }))
+                        .map(|idle| LabeledValue::new("Deep sleep", Quantity::share(idle)));
+                    load.into_iter()
+                        .chain(user)
+                        .chain(kernel)
+                        .chain(deep_idle)
+                        .chain(self.cache_traffic_facts(group))
+                        .collect()
+                },
+            )
+        }
     }
 }
 
@@ -279,25 +283,32 @@ impl CardedNode for CpuLoad {
         let sections: Vec<Section> = {
             let live = readings.live();
             let usage_sections = self.usage.section(|usage| {
-                Section::new(dictionary_table([LabeledValue::new(
+                SectionBody::from(dictionary_table([LabeledValue::new(
                     "CPU load",
                     Quantity::share(usage.busy),
                 )]))
             });
             let busy_processes = self.busy_processes.section(|busy_processes| {
                 if busy_processes.processes.is_empty() {
-                    return Section::new(SectionWidget::paragraph("no busy processes"));
+                    return SectionBody {
+                        caption: Caption::Uncaptioned,
+                        content: SectionContent::Paragraph("no busy processes".into()),
+                    };
                 }
-                Section::new(
-                    dictionary_table(busy_processes.processes.iter().map(|process| {
-                        LabeledValue::new(process.name.clone(), Quantity::share(process.busy))
-                            .level(busy_level(process.busy))
-                    }))
-                    .truncated_to(LISTED_PROCESSES),
-                )
-                .captioned(
-                    "Share of all CPU threads each process kept busy over the last half second.",
-                )
+                SectionBody {
+                    caption: Caption::Captioned(
+                        "Share of all CPU threads each process kept busy over the last half \
+                         second."
+                            .into(),
+                    ),
+                    content: SectionContent::Table(
+                        dictionary_table(busy_processes.processes.iter().map(|process| {
+                            LabeledValue::new(process.name.clone(), Quantity::share(process.busy))
+                                .level(busy_level(process.busy))
+                        }))
+                        .truncated_to(LISTED_PROCESSES),
+                    ),
+                }
             });
             vec![
                 usage_sections,

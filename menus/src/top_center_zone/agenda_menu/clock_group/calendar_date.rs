@@ -16,7 +16,7 @@ use sottomano_surfaces::{
         phosphor::{Phosphor, Weight},
     },
     hover_cards::{
-        hover_card_body::{Section, dictionary_table, hover_card_source_delivery::HoverCard},
+        hover_card_body::{SectionBody, dictionary_table, hover_card_source_delivery::HoverCard},
         value_cells::{LabeledValue, ValueCell},
     },
     indicator_group_identity::NodeName,
@@ -95,10 +95,10 @@ fn until_next_midnight<Zone: TimeZone>(now: &DateTime<Zone>) -> Duration {
         .expect("the next midnight lies after now")
 }
 
-impl From<&LocalDate> for Section {
+impl From<&LocalDate> for SectionBody {
     fn from(local_date: &LocalDate) -> Self {
         let local = local_date.at;
-        Section::new(dictionary_table([
+        SectionBody::from(dictionary_table([
             LabeledValue::new(
                 "Weekday",
                 ValueCell::Time {
@@ -218,7 +218,7 @@ impl CardedNode for CalendarDate {
         from_parent: Self::FromParent<'node>,
         _parent_state: Self::ParentState<'node>,
     ) -> HoverCard {
-        let sections = self.date.section(|snapshot| Section::from(snapshot));
+        let sections = self.date.section(|snapshot| SectionBody::from(snapshot));
         self.gestures(config, from_parent).hover_card([sections])
     }
 }

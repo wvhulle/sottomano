@@ -12,7 +12,10 @@ use sottomano_surfaces::{
         phosphor::{Phosphor, Weight},
     },
     hover_cards::{
-        hover_card_body::{Section, dictionary_table, hover_card_source_delivery::HoverCard},
+        hover_card_body::{
+            Section, SectionBadge, SectionBody, dictionary_table,
+            hover_card_source_delivery::HoverCard,
+        },
         value_cells::LabeledValue,
     },
     indicator_group_identity::NodeName,
@@ -111,13 +114,14 @@ impl CardedNode for GenerationRateRow {
         let server = from_parent;
         let sections = {
             match server.generation_rate {
-                DecodeRate::Measured(rate) => vec![
-                    Section::new(dictionary_table([LabeledValue::new(
+                DecodeRate::Measured(rate) => vec![Section {
+                    title: "Throughput",
+                    badge: SectionBadge::ShellBuilt,
+                    body: SectionBody::from(dictionary_table([LabeledValue::new(
                         "Decoding",
                         Quantity::measured(rate.get::<hertz>(), DisplayUnit::TokensPerSecond, 0),
-                    )]))
-                    .titled("Throughput"),
-                ],
+                    )])),
+                }],
                 DecodeRate::Unmeasured => Vec::new(),
             }
         };

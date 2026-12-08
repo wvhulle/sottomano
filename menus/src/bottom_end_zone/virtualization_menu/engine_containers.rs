@@ -8,7 +8,9 @@ use sottomano_surfaces::{
     background_runtime::clock::Clock,
     glyph_icons::phosphor::{Phosphor, Weight},
     hover_cards::{
-        hover_card_body::{Section, SectionWidget, dictionary_table},
+        hover_card_body::{
+            Caption, Section, SectionBadge, SectionBody, SectionContent, dictionary_table,
+        },
         value_cells::LabeledValue,
     },
     shell_theme::{
@@ -197,32 +199,38 @@ impl EngineRowRecord {
                     LabeledValue::new("Name", running.container_name.clone()),
                     LabeledValue::new("Engine", owner.to_string()),
                 ]);
-                vec![Section::new(dictionary_table(detail_entries)).titled("Container")]
+                vec![Section {
+                    title: "Container",
+                    badge: SectionBadge::ShellBuilt,
+                    body: SectionBody::from(dictionary_table(detail_entries)),
+                }]
             }
             EngineRowRecord::Container {
                 owner,
                 container: EngineContainer::Stopped(stopped),
                 ..
-            } => vec![
-                Section::new(dictionary_table([
+            } => vec![Section {
+                title: "Container",
+                badge: SectionBadge::ShellBuilt,
+                body: SectionBody::from(dictionary_table([
                     LabeledValue::new("State", ContainerRunState::Stopped.label()),
                     LabeledValue::new("Image", stopped.image.clone()),
                     LabeledValue::new("Name", stopped.container_name.clone()),
                     LabeledValue::new("Engine", owner.to_string()),
-                ]))
-                .titled("Container"),
-            ],
+                ])),
+            }],
             EngineRowRecord::Container {
                 owner,
                 container: EngineContainer::Listed(listed),
                 ..
-            } => vec![
-                Section::new(dictionary_table([
+            } => vec![Section {
+                title: "Status",
+                badge: SectionBadge::ShellBuilt,
+                body: SectionBody::from(dictionary_table([
                     LabeledValue::new("State", listed.run_state.label()),
                     LabeledValue::new("Engine", owner.to_string()),
-                ]))
-                .titled("Status"),
-            ],
+                ])),
+            }],
             EngineRowRecord::Unreadable {
                 socket_path,
                 unit,
@@ -236,11 +244,21 @@ impl EngineRowRecord {
                     UnreadableUnit::Unnamed => Vec::new(),
                 };
                 vec![
-                    Section::new(SectionWidget::paragraph(failure_text.clone())).titled("Error"),
-                    Section::new(dictionary_table(unit_entry.into_iter().chain([
-                        LabeledValue::new("Socket", socket_path.display().to_string()),
-                    ])))
-                    .titled("Engine"),
+                    Section {
+                        title: "Error",
+                        badge: SectionBadge::ShellBuilt,
+                        body: SectionBody {
+                            caption: Caption::Uncaptioned,
+                            content: SectionContent::Paragraph(failure_text.clone()),
+                        },
+                    },
+                    Section {
+                        title: "Engine",
+                        badge: SectionBadge::ShellBuilt,
+                        body: SectionBody::from(dictionary_table(unit_entry.into_iter().chain([
+                            LabeledValue::new("Socket", socket_path.display().to_string()),
+                        ]))),
+                    },
                 ]
             }
         }

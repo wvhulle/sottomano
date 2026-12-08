@@ -9,7 +9,8 @@ use sottomano_surfaces::{
     },
     hover_cards::{
         hover_card_body::{
-            Section, SectionWidget, dictionary_table, hover_card_source_delivery::HoverCard,
+            Caption, SectionBody, SectionContent, dictionary_table,
+            hover_card_source_delivery::HoverCard,
         },
         value_cells::LabeledValue,
     },
@@ -88,13 +89,12 @@ impl GpuTemperatureLabel {
     }
 }
 
-impl From<&GpuTemperatureLabel> for Section {
+impl From<&GpuTemperatureLabel> for SectionBody {
     fn from(gpu_temperature_label: &GpuTemperatureLabel) -> Self {
-        Section::new(dictionary_table([LabeledValue::new(
+        SectionBody::from(dictionary_table([LabeledValue::new(
             "GPU",
             Quantity::temperature(gpu_temperature_label.current),
         )]))
-        .titled("Now")
     }
 }
 
@@ -187,13 +187,16 @@ impl CardedNode for GpuTemperature {
         let device = from_parent;
         let sections = [
             device.snapshot_section(|gpu_snapshot| match gpu_snapshot.temperature {
-                GpuTemperatureReading::Measured(current) => Section::from(&GpuTemperatureLabel {
-                    current,
-                    limits: device.model.temperature_limits,
-                }),
-                GpuTemperatureReading::NoSensor => Section::new(SectionWidget::paragraph(
-                    "the GPU has no temperature sensor",
-                )),
+                GpuTemperatureReading::Measured(current) => {
+                    SectionBody::from(&GpuTemperatureLabel {
+                        current,
+                        limits: device.model.temperature_limits,
+                    })
+                }
+                GpuTemperatureReading::NoSensor => SectionBody {
+                    caption: Caption::Uncaptioned,
+                    content: SectionContent::Paragraph("the GPU has no temperature sensor".into()),
+                },
             }),
         ];
         self.gestures(config, from_parent).hover_card(sections)

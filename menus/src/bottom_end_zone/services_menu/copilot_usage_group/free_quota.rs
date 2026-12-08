@@ -6,7 +6,10 @@ use sottomano_surfaces::{
     background_runtime::clock::Clock,
     glyph_icons::phosphor::{Phosphor, Weight},
     hover_cards::{
-        hover_card_body::{Section, dictionary_table, hover_card_source_delivery::HoverCard},
+        hover_card_body::{
+            Caption, SectionBody, SectionContent, dictionary_table,
+            hover_card_source_delivery::HoverCard,
+        },
         value_cells::{LabeledValue, ValueCell},
     },
     indicator_group_identity::NodeName,
@@ -38,7 +41,7 @@ use crate::{
     },
 };
 
-pub fn copilot_free_section(free: &CopilotFree) -> Section {
+pub fn copilot_free_section(free: &CopilotFree) -> SectionBody {
     let plan_row = match &free.plan {
         SubscriptionPlan::Named(plan) => Some(LabeledValue::new("Plan", plan.as_str())),
         SubscriptionPlan::Unnamed => None,
@@ -53,16 +56,18 @@ pub fn copilot_free_section(free: &CopilotFree) -> Section {
         )),
         QuotaReset::Unannounced => None,
     };
-    Section::new(dictionary_table(
-        plan_row
-            .into_iter()
-            .chain([
-                LabeledValue::new("Chat left", Quantity::count(free.chat)),
-                LabeledValue::new("Completions left", Quantity::count(free.completions)),
-            ])
-            .chain(reset_row),
-    ))
-    .captioned(format!("From {USER_ENDPOINT}"))
+    SectionBody {
+        caption: Caption::Captioned(format!("From {USER_ENDPOINT}")),
+        content: SectionContent::Table(dictionary_table(
+            plan_row
+                .into_iter()
+                .chain([
+                    LabeledValue::new("Chat left", Quantity::count(free.chat)),
+                    LabeledValue::new("Completions left", Quantity::count(free.completions)),
+                ])
+                .chain(reset_row),
+        )),
+    }
 }
 
 fn free_severity(free: &CopilotFree) -> Severity {

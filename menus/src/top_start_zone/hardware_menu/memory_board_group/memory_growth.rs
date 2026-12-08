@@ -14,7 +14,8 @@ use sottomano_surfaces::{
     },
     hover_cards::{
         hover_card_body::{
-            Section, SectionWidget, dictionary_table, hover_card_source_delivery::HoverCard,
+            Caption, SectionBody, SectionContent, dictionary_table,
+            hover_card_source_delivery::HoverCard,
         },
         value_cells::{LabeledValue, ValueCell},
     },
@@ -100,14 +101,14 @@ fn growth_toast_body(growth: &MemoryGrowth, locale: Locale) -> ToastBody {
     ToastBody::from(definition_list(body_rows))
 }
 
-fn memory_growth_section(growth: &MemoryGrowth) -> Section {
+fn memory_growth_section(growth: &MemoryGrowth) -> SectionBody {
     let growth_per_minute = match growth.trend {
         MemoryUsageTrend::Steady => ValueCell::from("steady".to_owned()),
         MemoryUsageTrend::Rising {
             used_per_minute, ..
         } => Quantity::size(used_per_minute).into(),
     };
-    Section::new(dictionary_table(
+    SectionBody::from(dictionary_table(
         once(LabeledValue::new("Growth per minute", growth_per_minute)).chain(
             near_exhaustion(growth)
                 .map(|remaining| LabeledValue::new("Full in", ValueCell::duration(remaining))),
@@ -115,17 +116,22 @@ fn memory_growth_section(growth: &MemoryGrowth) -> Section {
     ))
 }
 
-fn growing_processes_section(growing: &GrowingProcesses) -> Section {
+fn growing_processes_section(growing: &GrowingProcesses) -> SectionBody {
     if growing.processes.is_empty() {
-        return Section::new(SectionWidget::paragraph("no process is growing"));
+        return SectionBody {
+            caption: Caption::Uncaptioned,
+            content: SectionContent::Paragraph("no process is growing".into()),
+        };
     }
-    Section::new(dictionary_table(growing.processes.iter().map(|process| {
-        LabeledValue::new(
-            process.name.clone(),
-            Quantity::size(process.growth_per_minute),
-        )
-    })))
-    .captioned("Growth per minute.")
+    SectionBody {
+        caption: Caption::Captioned("Growth per minute.".into()),
+        content: SectionContent::Table(dictionary_table(growing.processes.iter().map(|process| {
+            LabeledValue::new(
+                process.name.clone(),
+                Quantity::size(process.growth_per_minute),
+            )
+        }))),
+    }
 }
 
 pub struct MemoryGrowthTrend {

@@ -5,7 +5,7 @@ use sottomano_surfaces::{
     glyph_icons::phosphor::{Phosphor, Weight},
     hover_cards::{
         MouseGesture,
-        hover_card_body::{Section, dictionary_table, hover_card_source_delivery::HoverCard},
+        hover_card_body::{SectionBody, dictionary_table, hover_card_source_delivery::HoverCard},
         value_cells::LabeledValue,
     },
     indicator_group_identity::NodeName,
@@ -60,7 +60,7 @@ fn vpn_connection_state(connection: &VpnConnection) -> StatusLook {
     }
 }
 
-fn vpn_connection_section(connection: &VpnConnection) -> Section {
+fn vpn_connection_section(connection: &VpnConnection) -> SectionBody {
     let gateway = match &connection.remote_gateway {
         VpnRemoteGateway::Configured(gateway) => {
             vec![LabeledValue::new("Gateway", gateway.as_str())]
@@ -69,7 +69,7 @@ fn vpn_connection_section(connection: &VpnConnection) -> Section {
     };
     let protocol = LabeledValue::new(connection.name.as_str(), connection.protocol_label());
     let VpnActivity::Active(tunnel) = &connection.activity else {
-        return Section::new(dictionary_table(
+        return SectionBody::from(dictionary_table(
             [protocol]
                 .into_iter()
                 .chain(gateway)
@@ -91,7 +91,7 @@ fn vpn_connection_section(connection: &VpnConnection) -> Section {
         ServerBanner::Message(banner) => vec![LabeledValue::new("Banner", banner.as_str())],
         ServerBanner::Silent => Vec::new(),
     };
-    Section::new(dictionary_table(
+    SectionBody::from(dictionary_table(
         [protocol]
             .into_iter()
             .chain(gateway)

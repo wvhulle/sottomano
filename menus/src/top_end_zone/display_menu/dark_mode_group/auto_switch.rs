@@ -14,7 +14,10 @@ use sottomano_surfaces::{
     background_runtime::{background_work::logged_failure_task, clock::Clock},
     glyph_icons::phosphor::{Phosphor, Weight},
     hover_cards::{
-        hover_card_body::{Section, dictionary_table, hover_card_source_delivery::HoverCard},
+        hover_card_body::{
+            Section, SectionBadge, SectionBody, dictionary_table,
+            hover_card_source_delivery::HoverCard,
+        },
         value_cells::{LabeledValue, ValueCell},
     },
     indicator_group_identity::NodeName,
@@ -78,22 +81,24 @@ impl AutoSwitchToggle {
         let upcoming = match self.status_at(clock.utc()) {
             ScheduleStatus::Disarmed => return vec![],
             ScheduleStatus::AwaitingLocationFix => {
-                return vec![
-                    Section::new(dictionary_table([LabeledValue::new(
+                return vec![Section {
+                    title: "Next switch",
+                    badge: SectionBadge::ShellBuilt,
+                    body: SectionBody::from(dictionary_table([LabeledValue::new(
                         "Next",
                         "waiting for a location fix",
-                    )]))
-                    .titled("Next switch"),
-                ];
+                    )])),
+                }];
             }
             ScheduleStatus::NoSunEvents => {
-                return vec![
-                    Section::new(dictionary_table([LabeledValue::new(
+                return vec![Section {
+                    title: "Next switch",
+                    badge: SectionBadge::ShellBuilt,
+                    body: SectionBody::from(dictionary_table([LabeledValue::new(
                         "Next",
                         "no sunrise or sunset soon",
-                    )]))
-                    .titled("Next switch"),
-                ];
+                    )])),
+                }];
             }
             ScheduleStatus::Following { upcoming, .. } => upcoming,
         };
@@ -101,8 +106,10 @@ impl AutoSwitchToggle {
             .saved_schedule
             .sun_event_offsets
             .offset_for_mode(upcoming.target_mode);
-        vec![
-            Section::new(dictionary_table([
+        vec![Section {
+            title: "Next switch",
+            badge: SectionBadge::ShellBuilt,
+            body: SectionBody::from(dictionary_table([
                 LabeledValue::new(
                     upcoming.target_mode.sun_event_label().to_owned(),
                     ValueCell::Time {
@@ -118,9 +125,8 @@ impl AutoSwitchToggle {
                         format: LocalizedTimeFormat::TimeOfDay,
                     },
                 ),
-            ]))
-            .titled("Next switch"),
-        ]
+            ])),
+        }]
     }
 
     pub fn update_location(&mut self, observer_location: GeoCoordinates) {

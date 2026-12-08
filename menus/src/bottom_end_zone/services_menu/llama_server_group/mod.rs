@@ -110,6 +110,7 @@ impl Default for LlamaServerGroup {
 }
 
 impl LlamaServerGroup {
+    #[must_use]
     pub fn rows_view<'node>(
         &'node self,
         config: &'node Config,

@@ -14,7 +14,8 @@ use sottomano_surfaces::{
     },
     hover_cards::{
         hover_card_body::{
-            Section, SectionWidget, dictionary_table, hover_card_source_delivery::HoverCard,
+            Caption, SectionBody, SectionContent, dictionary_table,
+            hover_card_source_delivery::HoverCard,
         },
         value_cells::LabeledValue,
     },
@@ -57,7 +58,7 @@ impl SubvolumeUsageIndicator<'_> {
     }
 }
 
-impl From<&SubvolumeUsageIndicator<'_>> for Section {
+impl From<&SubvolumeUsageIndicator<'_>> for SectionBody {
     fn from(subvolume_usage_indicator: &SubvolumeUsageIndicator<'_>) -> Self {
         let mounted_at = subvolume_usage_indicator
             .subvolume
@@ -84,7 +85,7 @@ impl From<&SubvolumeUsageIndicator<'_>> for Section {
             })
             .into_iter()
             .flatten();
-        Section::new(dictionary_table(
+        SectionBody::from(dictionary_table(
             [
                 LabeledValue::new(
                     "Subvolume",
@@ -107,7 +108,6 @@ impl From<&SubvolumeUsageIndicator<'_>> for Section {
             .into_iter()
             .chain(snapshot_entries),
         ))
-        .titled("Usage")
     }
 }
 
@@ -118,11 +118,14 @@ fn mount_description(mount: &SubvolumeMount) -> String {
     }
 }
 
-pub(crate) fn subvolume_usage_section(usage: &BcachefsSubvolumeUsage) -> Section {
+pub(crate) fn subvolume_usage_section(usage: &BcachefsSubvolumeUsage) -> SectionBody {
     if usage.subvolumes.is_empty() {
-        return Section::new(SectionWidget::paragraph("no subvolumes"));
+        return SectionBody {
+            caption: Caption::Uncaptioned,
+            content: SectionContent::Paragraph("no subvolumes".into()),
+        };
     }
-    Section::new(dictionary_table(usage.subvolumes.iter().map(|subvolume| {
+    SectionBody::from(dictionary_table(usage.subvolumes.iter().map(|subvolume| {
         LabeledValue::new(
             subvolume.path.display().to_string(),
             Quantity::size(subvolume.used),
@@ -229,14 +232,18 @@ impl CardedNode for SubvolumeSpace {
         let readings = from_parent;
         let sections = [readings.subvolume_usage.section(|_| {
             let Some(subvolume) = self.subvolume(readings) else {
-                return Section::new(SectionWidget::paragraph(
-                    "the subvolume is no longer listed",
-                ));
+                return SectionBody {
+                    caption: Caption::Uncaptioned,
+                    content: SectionContent::Paragraph("the subvolume is no longer listed".into()),
+                };
             };
             let Some(usage) = readings.usage.get() else {
-                return Section::new(SectionWidget::paragraph("the pool size is not read yet"));
+                return SectionBody {
+                    caption: Caption::Uncaptioned,
+                    content: SectionContent::Paragraph("the pool size is not read yet".into()),
+                };
             };
-            Section::from(&SubvolumeUsageIndicator {
+            SectionBody::from(&SubvolumeUsageIndicator {
                 subvolume,
                 pool_total: usage.total,
             })

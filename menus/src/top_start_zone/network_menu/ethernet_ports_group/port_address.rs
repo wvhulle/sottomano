@@ -6,7 +6,9 @@ use iced::{Element, widget::Space};
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
     glyph_icons::icon_glyph::IconGlyph,
-    hover_cards::hover_card_body::{Section, SectionWidget, hover_card_source_delivery::HoverCard},
+    hover_cards::hover_card_body::{
+        Caption, SectionBody, SectionContent, hover_card_source_delivery::HoverCard,
+    },
     indicator_group_identity::NodeName,
     shell_theme::menu_row_metrics::menu_metrics,
 };
@@ -106,7 +108,10 @@ impl CardedNode for PortAddress {
         let sections = [
             readings.port_detail_section(|port| {
                 let PortLink::Up(link) = &port.link else {
-                    return Section::new(SectionWidget::paragraph("the link is down"));
+                    return SectionBody {
+                        caption: Caption::Uncaptioned,
+                        content: SectionContent::Paragraph("the link is down".into()),
+                    };
                 };
                 family_address_section(family, &link.ipv4, &link.ipv6)
             }),

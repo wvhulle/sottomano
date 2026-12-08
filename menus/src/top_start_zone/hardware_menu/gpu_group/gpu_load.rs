@@ -10,7 +10,10 @@ use sottomano_surfaces::{
         phosphor::{Phosphor, Weight},
     },
     hover_cards::{
-        hover_card_body::{Section, dictionary_table, hover_card_source_delivery::HoverCard},
+        hover_card_body::{
+            Section, SectionBadge, SectionBody, dictionary_table,
+            hover_card_source_delivery::HoverCard,
+        },
         value_cells::LabeledValue,
         vendor_logo::VendorLogo,
     },
@@ -33,8 +36,8 @@ use crate::group_indicators::{
 pub const GPU_SNAPSHOT_FALLBACK_GLYPH: IconGlyph =
     IconGlyph::Phosphor(Phosphor::GraphicsCard(Weight::Regular));
 
-pub fn gpu_load_section(snapshot: &GpuSnapshot) -> Section {
-    Section::new(dictionary_table([LabeledValue::new(
+pub fn gpu_load_section(snapshot: &GpuSnapshot) -> SectionBody {
+    SectionBody::from(dictionary_table([LabeledValue::new(
         "GPU",
         Quantity::share(snapshot.load),
     )]))
@@ -130,7 +133,14 @@ impl CardedNode for GpuLoad {
                 handle_failure.source_state(GpuSnapshot::NAME)
             }
         };
-        let sections = [load_section, Section::from(&device.model)];
+        let sections = [
+            load_section,
+            Section {
+                title: "Hardware",
+                badge: SectionBadge::ShellBuilt,
+                body: SectionBody::from(&device.model),
+            },
+        ];
         self.gestures(config, from_parent).hover_card(sections)
     }
 }

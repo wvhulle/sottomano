@@ -12,7 +12,10 @@ use sottomano_surfaces::{
         icon_glyph::IconGlyph,
         phosphor::{Phosphor, Weight},
     },
-    hover_cards::hover_card_body::{Section, SectionWidget, hover_card_source_delivery::HoverCard},
+    hover_cards::hover_card_body::{
+        Caption, Section, SectionBadge, SectionBody, SectionContent,
+        hover_card_source_delivery::HoverCard,
+    },
     indicator_group_identity::{IndicatorGroupFamily, IndicatorGroupIdentity, NodeName},
     shell_theme::{
         engaged_looks::{glyph_looks, status_glyph},
@@ -155,10 +158,14 @@ impl CardedNode for AppearancePresetRow {
         _parent_state: Self::ParentState<'node>,
     ) -> HoverCard {
         let sections = {
-            vec![
-                Section::new(SectionWidget::paragraph(self.preset.description()))
-                    .titled("Description"),
-            ]
+            vec![Section {
+                title: "Description",
+                badge: SectionBadge::ShellBuilt,
+                body: SectionBody {
+                    caption: Caption::Uncaptioned,
+                    content: SectionContent::Paragraph(self.preset.description().into()),
+                },
+            }]
         };
         self.gestures(config, from_parent).hover_card(sections)
     }

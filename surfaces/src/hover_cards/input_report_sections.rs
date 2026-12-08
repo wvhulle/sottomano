@@ -10,7 +10,7 @@ use uom::si::{f64::Ratio, ratio::percent};
 
 use crate::{
     hover_cards::{
-        hover_card_body::{Section, dictionary_table},
+        hover_card_body::{Caption, SectionBody, SectionContent, dictionary_table},
         value_cells::{LabeledValue, ValueCell},
     },
     localized_text::localized_quantities::Quantity,
@@ -64,7 +64,7 @@ impl MeasuredReportTiming {
     }
 
     #[must_use]
-    pub fn report_section(self, title: &'static str) -> Section {
+    pub fn report_body(self) -> SectionBody {
         let entries = match self {
             MeasuredReportTiming::Pending => vec![LabeledValue::new("Reports", "measuring")],
             MeasuredReportTiming::Measured(timing) => {
@@ -96,14 +96,22 @@ impl MeasuredReportTiming {
                     .collect()
             }
         };
-        Section::new(dictionary_table(entries)).titled(title)
+        SectionBody::from(dictionary_table(entries))
     }
 }
 
 impl KernelErrorListing<'_> {
     #[must_use]
-    pub fn section(&self) -> Option<Section> {
-        (!self.kernel_errors.is_empty()).then(|| {
+    pub fn body(&self) -> SectionBody {
+        if self.kernel_errors.is_empty() {
+            return SectionBody {
+                caption: Caption::Uncaptioned,
+                content: SectionContent::Paragraph(
+                    "no kernel errors in the last 10 minutes".to_owned(),
+                ),
+            };
+        }
+        {
             let listed = self.kernel_errors.iter().rev().map(|error| {
                 LabeledValue::new(
                     ValueCell::RelativeMoment(DateTime::<Utc>::from(error.at)),
@@ -111,7 +119,7 @@ impl KernelErrorListing<'_> {
                 )
                 .level(Severity::Warning)
             });
-            Section::new(
+            SectionBody::from(
                 dictionary_table(
                     [LabeledValue::new(
                         "Errors in the last 10 minutes",
@@ -123,7 +131,6 @@ impl KernelErrorListing<'_> {
                 )
                 .truncated_to(LISTED_KERNEL_ERRORS),
             )
-            .titled("Kernel messages")
-        })
+        }
     }
 }

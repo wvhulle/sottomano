@@ -5,7 +5,10 @@ use sottomano_surfaces::{
     glyph_icons::phosphor::{Phosphor, Weight},
     hover_cards::{
         hardware_identity_sections::HardwareIdentity,
-        hover_card_body::{Section, dictionary_table, hover_card_source_delivery::HoverCard},
+        hover_card_body::{
+            Section, SectionBadge, SectionBody, dictionary_table,
+            hover_card_source_delivery::HoverCard,
+        },
         value_cells::LabeledValue,
     },
     indicator_group_identity::NodeName,
@@ -179,7 +182,11 @@ impl CardedNode for ModemSignal {
                 .collect();
             let mut sections = Vec::new();
             if !network_rows.is_empty() {
-                sections.push(Section::new(dictionary_table(network_rows)).titled("Network"));
+                sections.push(Section {
+                    title: "Network",
+                    badge: SectionBadge::ShellBuilt,
+                    body: SectionBody::from(dictionary_table(network_rows)),
+                });
             }
             sections.extend(HardwareIdentity::from(modem));
             sections

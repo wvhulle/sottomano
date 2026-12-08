@@ -14,7 +14,8 @@ use sottomano_surfaces::{
     },
     hover_cards::{
         hover_card_body::{
-            Section, SectionWidget, dictionary_table, hover_card_source_delivery::HoverCard,
+            Caption, SectionBody, SectionContent, dictionary_table,
+            hover_card_source_delivery::HoverCard,
         },
         value_cells::{LabeledValue, ValueCell},
     },
@@ -43,22 +44,26 @@ use crate::group_indicators::{
 
 pub(super) const LOGIN_NAME: &str = "Login";
 
-fn login_manager_section(identity: &SessionIdentity) -> Section {
-    Section::new(dictionary_table([
-        LabeledValue::new("Logged in through", identity.login_manager.clone()),
-        LabeledValue::new(
-            "Wiki",
-            ValueCell::BrandedLink {
-                label: "Display manager".to_owned(),
-                url: "https://wiki.archlinux.org/title/Display_manager".to_owned(),
-                glyph: SimpleIcon::ArchLinux.into(),
-            },
+fn login_manager_section(identity: &SessionIdentity) -> SectionBody {
+    SectionBody {
+        caption: Caption::Captioned(
+            "The login manager that checked your password and started this session.".into(),
         ),
-    ]))
-    .captioned("The login manager that checked your password and started this session.")
+        content: SectionContent::Table(dictionary_table([
+            LabeledValue::new("Logged in through", identity.login_manager.clone()),
+            LabeledValue::new(
+                "Wiki",
+                ValueCell::BrandedLink {
+                    label: "Display manager".to_owned(),
+                    url: "https://wiki.archlinux.org/title/Display_manager".to_owned(),
+                    glyph: SimpleIcon::ArchLinux.into(),
+                },
+            ),
+        ])),
+    }
 }
 
-fn session_info_section(session_info: &SessionInfo) -> Section {
+fn session_info_section(session_info: &SessionInfo) -> SectionBody {
     let idle_entry = match session_info.idleness {
         SessionIdleness::IdleSince(idle_at) => Some(LabeledValue::new(
             "Idle since",
@@ -69,49 +74,62 @@ fn session_info_section(session_info: &SessionInfo) -> Section {
         )),
         SessionIdleness::Active => None,
     };
-    Section::new(dictionary_table(
-        [
-            LabeledValue::new("Session number", session_info.id.clone()),
-            LabeledValue::new("State", session_info.state.clone()),
-            LabeledValue::new(
-                "Logged in",
-                ValueCell::Time {
-                    at: session_info.since,
-                    format: LocalizedTimeFormat::DateAndTime,
-                },
-            ),
-        ]
-        .into_iter()
-        .chain(idle_entry),
-    ))
-    .captioned("logind tracks this login and every process started from it.")
+    SectionBody {
+        caption: Caption::Captioned(
+            "logind tracks this login and every process started from it.".into(),
+        ),
+        content: SectionContent::Table(dictionary_table(
+            [
+                LabeledValue::new("Session number", session_info.id.clone()),
+                LabeledValue::new("State", session_info.state.clone()),
+                LabeledValue::new(
+                    "Logged in",
+                    ValueCell::Time {
+                        at: session_info.since,
+                        format: LocalizedTimeFormat::DateAndTime,
+                    },
+                ),
+            ]
+            .into_iter()
+            .chain(idle_entry),
+        )),
+    }
 }
 
-fn session_greeter_section(session_greeter: &SessionGreeter) -> Section {
+fn session_greeter_section(session_greeter: &SessionGreeter) -> SectionBody {
     let GreeterProgram::Identified(greeter_name) = &session_greeter.greeter else {
-        return Section::new(SectionWidget::paragraph(
-            "no greeter ran before this session",
-        ));
+        return SectionBody {
+            caption: Caption::Uncaptioned,
+            content: SectionContent::Paragraph("no greeter ran before this session".into()),
+        };
     };
-    Section::new(dictionary_table([LabeledValue::new(
-        "Greeter",
-        greeter_name.clone(),
-    )]))
-    .captioned("Drew the password prompt in its own short session, closed once you logged in.")
+    SectionBody {
+        caption: Caption::Captioned(
+            "Drew the password prompt in its own short session, closed once you logged in.".into(),
+        ),
+        content: SectionContent::Table(dictionary_table([LabeledValue::new(
+            "Greeter",
+            greeter_name.clone(),
+        )])),
+    }
 }
 
-fn session_processes_section(session_processes: &SessionProcesses) -> Section {
+fn session_processes_section(session_processes: &SessionProcesses) -> SectionBody {
     let leader_entry = match &session_processes.leader_name {
         LeaderName::Named(leader_name) => {
             Some(LabeledValue::new("Started by", leader_name.clone()))
         }
         LeaderName::Unreadable => None,
     };
-    Section::new(dictionary_table(leader_entry.into_iter().chain([
-        LabeledValue::new("Starter process id", session_processes.leader.to_string()),
-        LabeledValue::new("Processes kept in", session_processes.scope.clone()),
-    ])))
-    .captioned("Everything launched in this login lives in one systemd scope.")
+    SectionBody {
+        caption: Caption::Captioned(
+            "Everything launched in this login lives in one systemd scope.".into(),
+        ),
+        content: SectionContent::Table(dictionary_table(leader_entry.into_iter().chain([
+            LabeledValue::new("Starter process id", session_processes.leader.to_string()),
+            LabeledValue::new("Processes kept in", session_processes.scope.clone()),
+        ]))),
+    }
 }
 
 pub struct LoginRow {

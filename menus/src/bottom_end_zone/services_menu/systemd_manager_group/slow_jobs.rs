@@ -15,7 +15,8 @@ use sottomano_surfaces::{
     glyph_icons::phosphor::{Phosphor, Weight},
     hover_cards::{
         hover_card_body::{
-            Section, SectionWidget, headed_table, hover_card_source_delivery::HoverCard,
+            Caption, SectionBody, SectionContent, headed_table,
+            hover_card_source_delivery::HoverCard,
         },
         keyed_record_table::{ColumnHeading, TableRecord},
         value_cells::ValueCell,
@@ -128,18 +129,26 @@ pub(super) fn slow_jobs_name(jobs: &SlowJobs) -> Cow<'static, str> {
     })
 }
 
-pub(super) fn slow_jobs_section(jobs: &SlowJobs) -> Section {
+pub(super) fn slow_jobs_section(jobs: &SlowJobs) -> SectionBody {
     if jobs.jobs.is_empty() {
-        return Section::new(SectionWidget::paragraph("no slow jobs"));
+        return SectionBody {
+            caption: Caption::Uncaptioned,
+            content: SectionContent::Paragraph("no slow jobs".into()),
+        };
     }
-    Section::new(headed_table(
-        [
-            ColumnHeading::titled("Job").align_x(Horizontal::Left),
-            ColumnHeading::titled("Since"),
-        ],
-        jobs.jobs.iter().map(slow_job_table_row),
-    ))
-    .captioned("Start or stop jobs still running after slow_job_secs; each also raises a toast.")
+    SectionBody {
+        caption: Caption::Captioned(
+            "Start or stop jobs still running after slow_job_secs; each also raises a toast."
+                .into(),
+        ),
+        content: SectionContent::Table(headed_table(
+            [
+                ColumnHeading::titled("Job").align_x(Horizontal::Left),
+                ColumnHeading::titled("Since"),
+            ],
+            jobs.jobs.iter().map(slow_job_table_row),
+        )),
+    }
 }
 
 pub struct SlowJobsRow {

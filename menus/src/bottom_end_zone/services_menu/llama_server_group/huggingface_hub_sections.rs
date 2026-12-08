@@ -1,6 +1,6 @@
 use sottomano_surfaces::{
     hover_cards::{
-        hover_card_body::{Section, dictionary_table},
+        hover_card_body::{SectionBody, dictionary_table},
         value_cells::{LabeledValue, ValueCell},
     },
     localized_text::localized_quantities::Quantity,
@@ -12,8 +12,10 @@ fn filled_text(text: &str) -> Option<&str> {
 }
 
 #[must_use]
-pub fn hugging_face_model_card_section(hugging_face_model_card: &HuggingFaceModelCard) -> Section {
-    Section::new(dictionary_table(
+pub fn hugging_face_model_card_section(
+    hugging_face_model_card: &HuggingFaceModelCard,
+) -> SectionBody {
+    SectionBody::from(dictionary_table(
         [
             Some(LabeledValue::new(
                 "Likes",

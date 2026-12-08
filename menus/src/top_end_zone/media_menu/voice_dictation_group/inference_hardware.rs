@@ -13,7 +13,8 @@ use sottomano_surfaces::{
     },
     hover_cards::{
         hover_card_body::{
-            Section, SectionWidget, dictionary_table, hover_card_source_delivery::HoverCard,
+            Caption, SectionBody, SectionContent, dictionary_table,
+            hover_card_source_delivery::HoverCard,
         },
         value_cells::LabeledValue,
     },
@@ -69,12 +70,15 @@ fn inference_hardware_rows(engine: &DictationEngine) -> impl Iterator<Item = Lab
     .flatten()
 }
 
-pub fn inference_hardware_section(engine: &DictationEngine) -> Section {
+pub fn inference_hardware_section(engine: &DictationEngine) -> SectionBody {
     let device_rows: Vec<LabeledValue> = inference_hardware_rows(engine).collect();
     if device_rows.is_empty() {
-        return Section::new(SectionWidget::paragraph("no inference devices reported"));
+        return SectionBody {
+            caption: Caption::Uncaptioned,
+            content: SectionContent::Paragraph("no inference devices reported".into()),
+        };
     }
-    Section::new(dictionary_table(device_rows))
+    SectionBody::from(dictionary_table(device_rows))
 }
 
 fn inference_device_glyph(engine: &DictationEngine) -> IconGlyph {

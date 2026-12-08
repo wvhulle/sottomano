@@ -2,7 +2,7 @@ use chrono::Locale;
 use maud::html;
 use sottomano_surfaces::{
     hover_cards::{
-        hover_card_body::{Section, dictionary_table},
+        hover_card_body::{SectionBody, dictionary_table},
         value_cells::LabeledValue,
     },
     localized_text::localized_quantities::Quantity,
@@ -73,9 +73,9 @@ impl InodeUsageIndicator {
     }
 }
 
-impl From<&InodeUsageIndicator> for Section {
+impl From<&InodeUsageIndicator> for SectionBody {
     fn from(inode_usage_indicator: &InodeUsageIndicator) -> Self {
-        Section::new(dictionary_table([
+        SectionBody::from(dictionary_table([
             LabeledValue::new(
                 "Used",
                 Quantity::share(percent_fill(inode_usage_indicator.used_percent())),
@@ -88,6 +88,5 @@ impl From<&InodeUsageIndicator> for Section {
             ),
             LabeledValue::new("Total", Quantity::count(inode_usage_indicator.inodes.total)),
         ]))
-        .titled("Usage")
     }
 }

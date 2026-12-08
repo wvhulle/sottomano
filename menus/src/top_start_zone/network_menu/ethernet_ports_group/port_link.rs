@@ -5,7 +5,8 @@ use sottomano_surfaces::{
     glyph_icons::phosphor::{Phosphor, Weight},
     hover_cards::{
         hover_card_body::{
-            Section, SectionWidget, dictionary_table, hover_card_source_delivery::HoverCard,
+            Caption, Section, SectionBadge, SectionBody, SectionContent, dictionary_table,
+            hover_card_source_delivery::HoverCard,
         },
         value_cells::LabeledValue,
     },
@@ -65,13 +66,16 @@ fn attachment_description(attachment: InterfaceAttachment) -> &'static str {
     }
 }
 
-fn port_identity_section(port: &Port) -> Section {
+fn port_identity_section(port: &Port) -> SectionBody {
     match &port.link {
-        PortLinkState::Up(link) => Section::new(dictionary_table([LabeledValue::new(
+        PortLinkState::Up(link) => SectionBody::from(dictionary_table([LabeledValue::new(
             "MAC Address",
             link.mac.as_str(),
         )])),
-        PortLinkState::Down => Section::new(SectionWidget::paragraph("the link is down")),
+        PortLinkState::Down => SectionBody {
+            caption: Caption::Uncaptioned,
+            content: SectionContent::Paragraph("the link is down".into()),
+        },
     }
 }
 
@@ -83,7 +87,11 @@ fn port_hardware_sections(readings: &EthernetPortReadings) -> Option<Section> {
         .iter()
         .find(|port| port.name == readings.port.name)?;
     match &port.adapter {
-        AdapterIdentity::Identified(adapter) => Some(Section::from(adapter)),
+        AdapterIdentity::Identified(adapter) => Some(Section {
+            title: "Hardware",
+            badge: SectionBadge::ShellBuilt,
+            body: SectionBody::from(adapter),
+        }),
         AdapterIdentity::Virtual => None,
     }
 }
@@ -178,12 +186,15 @@ impl CardedNode for PortLink {
         let readings = from_parent;
         let sections: Vec<Section> = {
             let port = &readings.port;
-            [Section::new(dictionary_table([
-                LabeledValue::new("Port", port.name.as_str()),
-                LabeledValue::new("Attachment", attachment_description(port.attachment)),
-                LabeledValue::new("Connection", port.link_state.label()),
-            ]))
-            .titled("Port")]
+            [Section {
+                title: "Port",
+                badge: SectionBadge::ShellBuilt,
+                body: SectionBody::from(dictionary_table([
+                    LabeledValue::new("Port", port.name.as_str()),
+                    LabeledValue::new("Attachment", attachment_description(port.attachment)),
+                    LabeledValue::new("Connection", port.link_state.label()),
+                ])),
+            }]
             .into_iter()
             .chain([readings.port_detail_section(port_identity_section)])
             .chain(port_hardware_sections(readings))

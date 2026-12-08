@@ -7,7 +7,7 @@ use sottomano_surfaces::{
     background_runtime::clock::Clock,
     glyph_icons::{icon_glyph::IconGlyph, simple_icons::SimpleIcon},
     hover_cards::{
-        hover_card_body::{Section, dictionary_table, hover_card_source_delivery::HoverCard},
+        hover_card_body::{SectionBody, dictionary_table, hover_card_source_delivery::HoverCard},
         value_cells::{LabeledValue, ValueCell},
     },
     indicator_group_identity::NodeName,
@@ -37,7 +37,7 @@ pub struct Photo {
     url: String,
 }
 
-impl From<&Photo> for Section {
+impl From<&Photo> for SectionBody {
     fn from(photo: &Photo) -> Self {
         let caption_row = match &photo.caption {
             PhotoCaption::Described(caption) => {
@@ -45,7 +45,7 @@ impl From<&Photo> for Section {
             }
             PhotoCaption::Undescribed => None,
         };
-        Section::new(dictionary_table(
+        SectionBody::from(dictionary_table(
             [
                 Some(LabeledValue::new("File", photo.file_name.as_str())),
                 match &photo.photographer {
@@ -157,7 +157,7 @@ impl CardedNode for WallpaperPhoto {
         _parent_state: Self::ParentState<'node>,
     ) -> HoverCard {
         let lookup = from_parent;
-        let sections = [lookup.section(|found| Section::from(&found.photo))];
+        let sections = [lookup.section(|found| SectionBody::from(&found.photo))];
         self.gestures(config, from_parent).hover_card(sections)
     }
 }

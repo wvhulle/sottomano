@@ -11,7 +11,10 @@ use sottomano_surfaces::{
         phosphor::{Phosphor, Weight},
     },
     hover_cards::{
-        hover_card_body::{Section, dictionary_table, hover_card_source_delivery::HoverCard},
+        hover_card_body::{
+            Section, SectionBadge, SectionBody, dictionary_table,
+            hover_card_source_delivery::HoverCard,
+        },
         value_cells::{LabeledValue, ValueCell},
     },
     indicator_group_identity::NodeName,
@@ -157,16 +160,17 @@ impl CardedNode for SteamPageLinkRow {
     ) -> HoverCard {
         let sections = {
             match self.link.page {
-                SteamClientPage::GameDetails(app_id) => vec![
-                    Section::new(dictionary_table([LabeledValue::new(
+                SteamClientPage::GameDetails(app_id) => vec![Section {
+                    title: "Guides",
+                    badge: SectionBadge::ShellBuilt,
+                    body: SectionBody::from(dictionary_table([LabeledValue::new(
                         "Fixes and settings",
                         ValueCell::Link {
                             label: "PCGamingWiki".to_owned(),
                             url: format!("{PCGAMINGWIKI_APPID_REDIRECT}?appid={}", app_id.number),
                         },
-                    )]))
-                    .titled("Guides"),
-                ],
+                    )])),
+                }],
                 _ => Vec::new(),
             }
         };

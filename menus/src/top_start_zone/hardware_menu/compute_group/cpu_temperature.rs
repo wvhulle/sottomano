@@ -11,7 +11,7 @@ use sottomano_surfaces::{
     },
     hover_cards::{
         hover_card_body::{
-            Section, SectionWidget, dictionary_table, headed_table,
+            Caption, Section, SectionBody, SectionContent, dictionary_table, headed_table,
             hover_card_figure_payloads::ThreadCell, hover_card_source_delivery::HoverCard,
         },
         keyed_record_table::{ColumnHeading, TableRecord},
@@ -86,7 +86,7 @@ impl PerCoreSample for CoreTemperature {
     }
 }
 
-pub(super) fn temperature_section(temperature: &Temperature) -> Section {
+pub(super) fn temperature_section(temperature: &Temperature) -> SectionBody {
     let mut chips: Vec<&str> = temperature
         .samples
         .iter()
@@ -110,7 +110,7 @@ pub(super) fn temperature_section(temperature: &Temperature) -> Section {
         )),
         ThrottleLimit::Unreported => None,
     };
-    Section::new(dictionary_table(
+    SectionBody::from(dictionary_table(
         [
             Some(LabeledValue::new("Chips", chips.join(", "))),
             Some(LabeledValue::new(
@@ -157,28 +157,31 @@ impl From<ThrottleScopeRow> for TableRecord<3> {
 }
 
 impl ChipletLiveState<'_> {
-    pub fn core_temperature_section(&self, temperatures: &CpuCoreTemperatures) -> Section {
-        CoreGridSection {
-            topology: &temperatures.topology,
-            samples: &temperatures.cores,
+    pub fn core_temperature_section(&self, temperatures: &CpuCoreTemperatures) -> SectionBody {
+        SectionBody {
+            caption: Caption::Captioned(
+                "Each square is one physical core in core-number order, not die position, split \
+                 into its hardware threads; bar height shows the core's sensor against the \
+                 critical threshold."
+                    .into(),
+            ),
+            ..CoreGridSection {
+                topology: &temperatures.topology,
+                samples: &temperatures.cores,
+            }
+            .body(
+                |group| self.title(group),
+                |_, members| {
+                    members
+                        .iter()
+                        .map(|sample| sample.temperature)
+                        .reduce(ThermodynamicTemperature::max)
+                        .map(|hottest| LabeledValue::new("Hottest", Quantity::temperature(hottest)))
+                        .into_iter()
+                        .collect()
+                },
+            )
         }
-        .body(
-            |group| self.title(group),
-            |_, members| {
-                members
-                    .iter()
-                    .map(|sample| sample.temperature)
-                    .reduce(ThermodynamicTemperature::max)
-                    .map(|hottest| LabeledValue::new("Hottest", Quantity::temperature(hottest)))
-                    .into_iter()
-                    .collect()
-            },
-        )
-        .captioned(
-            "Each square is one physical core in core-number order, not die position, split into \
-             its hardware threads; bar height shows the core's sensor against the critical \
-             threshold.",
-        )
     }
 }
 
@@ -390,9 +393,12 @@ impl CardedNode for CpuTemperature {
                             throttled_cores,
                         } = activity
                         else {
-                            return Section::new(SectionWidget::paragraph(
-                                "no throttling in the recent window",
-                            ));
+                            return SectionBody {
+                                caption: Caption::Uncaptioned,
+                                content: SectionContent::Paragraph(
+                                    "no throttling in the recent window".into(),
+                                ),
+                            };
                         };
                         let package_row = ThrottleScopeRow {
                             scope: "Package",
@@ -408,18 +414,21 @@ impl CardedNode for CpuTemperature {
                                 cpus: cpu_ranges(throttled_cores.iter().map(|core| core.cpu)),
                                 throttled_time: longest,
                             });
-                        Section::new(headed_table(
-                            [
-                                ColumnHeading::titled("CPUs"),
-                                ColumnHeading::titled("Throttled"),
-                                ColumnHeading::titled("Share"),
-                            ],
-                            once(package_row).chain(core_row),
-                        ))
-                        .captioned(
-                            "Time in the recent window during which the CPU slowed its own clock \
-                             because it ran hot, and that time as a share of the window.",
-                        )
+                        SectionBody {
+                            caption: Caption::Captioned(
+                                "Time in the recent window during which the CPU slowed its own \
+                                 clock because it ran hot, and that time as a share of the window."
+                                    .into(),
+                            ),
+                            content: SectionContent::Table(headed_table(
+                                [
+                                    ColumnHeading::titled("CPUs"),
+                                    ColumnHeading::titled("Throttled"),
+                                    ColumnHeading::titled("Share"),
+                                ],
+                                once(package_row).chain(core_row),
+                            )),
+                        }
                     });
             vec![
                 readings.cpu_temperature.section(temperature_section),

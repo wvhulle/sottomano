@@ -14,14 +14,12 @@ use sottomano_system_readings::{
 use crate::{
     glyph_icons::simple_icons::SimpleIcon,
     hover_cards::{
-        hover_card_body::{Section, dictionary_table},
+        hover_card_body::{Section, SectionBadge, SectionBody, dictionary_table},
         value_cells::{LabeledValue, ValueCell},
         vendor_logo::{PciVendorId, VendorLogo},
     },
     localized_text::localized_quantities::Quantity,
 };
-
-const HARDWARE_SECTION_TITLE: &str = "Hardware";
 
 pub struct HardwareIdentity {
     pub identity_rows: Vec<LabeledValue>,
@@ -33,14 +31,16 @@ impl IntoIterator for HardwareIdentity {
 
     fn into_iter(self) -> Self::IntoIter {
         (!self.identity_rows.is_empty())
-            .then(|| {
-                Section::new(dictionary_table(self.identity_rows)).titled(HARDWARE_SECTION_TITLE)
+            .then(|| Section {
+                title: "Hardware",
+                badge: SectionBadge::ShellBuilt,
+                body: SectionBody::from(dictionary_table(self.identity_rows)),
             })
             .into_iter()
     }
 }
 
-impl From<&CpuModel> for Section {
+impl From<&CpuModel> for SectionBody {
     fn from(model: &CpuModel) -> Self {
         let vendor_logo = model.identity.vendor.vendor_logo();
         let named_model = match &model.identity.name {
@@ -87,7 +87,7 @@ impl From<&CpuModel> for Section {
                 .join(" + ");
             LabeledValue::new(cache.position.to_string(), sizes)
         });
-        Section::new(dictionary_table(identity.chain(counts).chain(caches)))
+        SectionBody::from(dictionary_table(identity.chain(counts).chain(caches)))
     }
 }
 
@@ -170,17 +170,16 @@ impl From<&Mobile> for HardwareIdentity {
     }
 }
 
-impl From<&Adapter> for Section {
+impl From<&Adapter> for SectionBody {
     fn from(adapter: &Adapter) -> Self {
-        Section::new(dictionary_table(
+        SectionBody::from(dictionary_table(
             device_identity_entries(&adapter.identity, adapter.bus_id.vendor_logo())
                 .chain(adapter_bus_entries(adapter)),
         ))
-        .titled(HARDWARE_SECTION_TITLE)
     }
 }
 
-impl From<&GpuModel> for Section {
+impl From<&GpuModel> for SectionBody {
     fn from(model: &GpuModel) -> Self {
         let logo = model.vendor.vendor_logo();
         let name_entries = match &model.names {
@@ -193,12 +192,11 @@ impl From<&GpuModel> for Section {
                 LabeledValue::new("Chip", chip.as_str()),
             ],
         };
-        Section::new(dictionary_table(
+        SectionBody::from(dictionary_table(
             name_entries
                 .into_iter()
                 .chain([LabeledValue::new("Driver", model.driver.as_str())]),
         ))
-        .titled(HARDWARE_SECTION_TITLE)
     }
 }
 

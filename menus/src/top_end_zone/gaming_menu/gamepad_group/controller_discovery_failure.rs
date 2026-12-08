@@ -12,7 +12,10 @@ use sottomano_surfaces::{
         icon_glyph::IconGlyph,
         phosphor::{Phosphor, Weight},
     },
-    hover_cards::hover_card_body::{Section, SectionWidget, hover_card_source_delivery::HoverCard},
+    hover_cards::hover_card_body::{
+        Caption, Section, SectionBadge, SectionBody, SectionContent,
+        hover_card_source_delivery::HoverCard,
+    },
     indicator_group_identity::{IndicatorGroupFamily, IndicatorGroupIdentity, NodeName},
     shell_theme::{
         engaged_looks::status_glyph,
@@ -53,11 +56,25 @@ pub struct DiscoveryFailureRow {
 impl DiscoveryFailureRow {
     pub fn sections(&self, failure: &ChangeWatchFailure) -> Vec<Section> {
         vec![
-            Section::new(SectionWidget::paragraph(failure.to_string())).titled("Error"),
-            Section::new(SectionWidget::paragraph(
-                "New or removed controllers are not noticed until the panel restarts.",
-            ))
-            .titled("Hotplug"),
+            Section {
+                title: "Error",
+                badge: SectionBadge::ShellBuilt,
+                body: SectionBody {
+                    caption: Caption::Uncaptioned,
+                    content: SectionContent::Paragraph(failure.to_string()),
+                },
+            },
+            Section {
+                title: "Hotplug",
+                badge: SectionBadge::ShellBuilt,
+                body: SectionBody {
+                    caption: Caption::Uncaptioned,
+                    content: SectionContent::Paragraph(
+                        "New or removed controllers are not noticed until the panel restarts."
+                            .into(),
+                    ),
+                },
+            },
         ]
     }
 }

@@ -9,7 +9,10 @@ use sottomano_surfaces::{
         phosphor::{Phosphor, Weight},
     },
     hover_cards::{
-        hover_card_body::{Section, dictionary_table, hover_card_source_delivery::HoverCard},
+        hover_card_body::{
+            Section, SectionBadge, SectionBody, dictionary_table,
+            hover_card_source_delivery::HoverCard,
+        },
         value_cells::{LabeledValue, ValueCell},
     },
     indicator_group_identity::NodeName,
@@ -333,7 +336,11 @@ impl CardedNode for NspawnContainerRow {
                     ));
                 }
             }
-            vec![Section::new(dictionary_table(detail_entries)).titled("Container")]
+            vec![Section {
+                title: "Container",
+                badge: SectionBadge::ShellBuilt,
+                body: SectionBody::from(dictionary_table(detail_entries)),
+            }]
         };
         self.gestures(config, from_parent).hover_card(sections)
     }

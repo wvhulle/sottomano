@@ -3,7 +3,7 @@ use std::{iter::once, time::Duration};
 use iced::alignment::Horizontal;
 use sottomano_surfaces::{
     hover_cards::{
-        hover_card_body::{Section, SectionWidget, dictionary_table, headed_table},
+        hover_card_body::{Caption, SectionBody, SectionContent, dictionary_table, headed_table},
         keyed_record_table::{ColumnHeading, RecordCells, TableRecord},
         value_cells::{LabeledValue, ValueCell},
     },
@@ -48,7 +48,7 @@ fn login_record(stage: &str, took: Duration, meaning: &str) -> TableRecord<2> {
     )
 }
 
-pub(super) fn boot_timeline_section(timeline: &BootTimeline) -> Section {
+pub(super) fn boot_timeline_section(timeline: &BootTimeline) -> SectionBody {
     let comparison = match &timeline.startup_comparison {
         PreviousBootComparison::Compared(comparison) => Some(comparison),
         PreviousBootComparison::NoPreviousBoot => None,
@@ -75,30 +75,35 @@ pub(super) fn boot_timeline_section(timeline: &BootTimeline) -> Section {
         }
         None => "No previous boot in the journal to compare with.",
     };
-    Section::new(
-        headed_table(
-            [
-                ColumnHeading::titled("Took"),
-                ColumnHeading::titled("Previous"),
-                ColumnHeading::titled("Difference"),
-                ColumnHeading::titled("Meaning").align_x(Horizontal::Left),
-            ],
-            stage_records,
-        )
-        .with_total_record(RecordCells::from(os_startup_total)),
-    )
-    .captioned(caption)
+    SectionBody {
+        caption: Caption::Captioned(caption.into()),
+        content: SectionContent::Table(
+            headed_table(
+                [
+                    ColumnHeading::titled("Took"),
+                    ColumnHeading::titled("Previous"),
+                    ColumnHeading::titled("Difference"),
+                    ColumnHeading::titled("Meaning").align_x(Horizontal::Left),
+                ],
+                stage_records,
+            )
+            .with_total_record(RecordCells::from(os_startup_total)),
+        ),
+    }
 }
 
-pub(super) fn login_startup_section(login_startup: &LoginStartup) -> Section {
+pub(super) fn login_startup_section(login_startup: &LoginStartup) -> SectionBody {
     let UserStartupProgress::Finished(user) = &login_startup.user_startup else {
-        return Section::new(SectionWidget::paragraph("no user session has started yet"));
+        return SectionBody {
+            caption: Caption::Uncaptioned,
+            content: SectionContent::Paragraph("no user session has started yet".into()),
+        };
     };
     let login_wait = user
         .started_at
         .checked_sub(login_startup.system_finish)
         .map(|gap| login_record("login", gap, "waiting for the first user session manager"));
-    Section::new(headed_table(
+    SectionBody::from(headed_table(
         [
             ColumnHeading::titled("Took"),
             ColumnHeading::titled("Meaning").align_x(Horizontal::Left),
@@ -111,35 +116,42 @@ pub(super) fn login_startup_section(login_startup: &LoginStartup) -> Section {
     ))
 }
 
-fn slow_units_section(ranked: &RankedActivations) -> Section {
+fn slow_units_section(ranked: &RankedActivations) -> SectionBody {
     if ranked.slowest_first.is_empty() {
-        return Section::new(SectionWidget::paragraph("no units took 0.1 s or longer"));
+        return SectionBody {
+            caption: Caption::Uncaptioned,
+            content: SectionContent::Paragraph("no units took 0.1 s or longer".into()),
+        };
     }
-    Section::new(dictionary_table(ranked.slowest_first.iter().map(
-        |activation| {
-            LabeledValue::new(
-                activation.name.clone(),
-                ValueCell::duration(activation.duration),
-            )
-            .level(activation.severity)
-        },
-    )))
-    .captioned(
-        "Time from starting to active, for units up before startup finished. Devices and units \
-         under 0.1 s are left out; amber ones crossed slow_boot_unit_secs.",
-    )
+    SectionBody {
+        caption: Caption::Captioned(
+            "Time from starting to active, for units up before startup finished. Devices and \
+             units under 0.1 s are left out; amber ones crossed slow_boot_unit_secs."
+                .into(),
+        ),
+        content: SectionContent::Table(dictionary_table(ranked.slowest_first.iter().map(
+            |activation| {
+                LabeledValue::new(
+                    activation.name.clone(),
+                    ValueCell::duration(activation.duration),
+                )
+                .level(activation.severity)
+            },
+        ))),
+    }
 }
 
-pub(super) fn slow_system_units_section(slow_system_units: &SlowSystemUnits) -> Section {
+pub(super) fn slow_system_units_section(slow_system_units: &SlowSystemUnits) -> SectionBody {
     slow_units_section(&slow_system_units.slowest_units)
 }
 
-pub(super) fn slow_user_units_section(slow_user_units: &SlowUserUnits) -> Section {
+pub(super) fn slow_user_units_section(slow_user_units: &SlowUserUnits) -> SectionBody {
     match &slow_user_units.user_startup {
         UserStartupProgress::Finished(user) => slow_units_section(&user.slowest_units),
-        UserStartupProgress::AwaitingLogin => {
-            Section::new(SectionWidget::paragraph("no user session has started yet"))
-        }
+        UserStartupProgress::AwaitingLogin => SectionBody {
+            caption: Caption::Uncaptioned,
+            content: SectionContent::Paragraph("no user session has started yet".into()),
+        },
     }
 }
 

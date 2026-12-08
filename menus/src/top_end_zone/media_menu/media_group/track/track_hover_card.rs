@@ -5,7 +5,7 @@ use sottomano_surfaces::{
     background_runtime::clock::Clock,
     glyph_icons::{icon_glyph::IconGlyph, simple_icons::SimpleIcon},
     hover_cards::{
-        hover_card_body::{Section, SectionWidget, dictionary_table},
+        hover_card_body::{Caption, Section, SectionBody, SectionContent, dictionary_table},
         value_cells::{LabeledValue, ValueCell},
     },
 };
@@ -146,8 +146,8 @@ fn playback_rows(media: &Media, now: Instant) -> Vec<LabeledValue> {
     .collect()
 }
 
-fn track_section(media: &Media, desktop_entries: &DesktopEntries, now: Instant) -> Section {
-    Section::new(dictionary_table(
+fn track_section(media: &Media, desktop_entries: &DesktopEntries, now: Instant) -> SectionBody {
+    SectionBody::from(dictionary_table(
         metadata_rows(media, desktop_entries)
             .into_iter()
             .chain(playback_rows(media, now)),
@@ -170,16 +170,17 @@ impl DerivedSource for TrackSearch {
     }
 }
 
-fn track_search_section(search: &TrackSearch, desktop_entries: &DesktopEntries) -> Section {
+fn track_search_section(search: &TrackSearch, desktop_entries: &DesktopEntries) -> SectionBody {
     match &search.media.title {
         TrackTitle::Titled(title) => search_section(title, &search.media, desktop_entries),
-        TrackTitle::Untitled => Section::new(SectionWidget::paragraph(
-            "the track has no title to search for",
-        )),
+        TrackTitle::Untitled => SectionBody {
+            caption: Caption::Uncaptioned,
+            content: SectionContent::Paragraph("the track has no title to search for".into()),
+        },
     }
 }
 
-fn search_section(title: &str, media: &Media, desktop_entries: &DesktopEntries) -> Section {
+fn search_section(title: &str, media: &Media, desktop_entries: &DesktopEntries) -> SectionBody {
     let query = media
         .joined_artists()
         .map_or_else(|| title.to_owned(), |artists| format!("{artists} {title}"));
@@ -201,7 +202,7 @@ fn search_section(title: &str, media: &Media, desktop_entries: &DesktopEntries) 
             )
         })
         .collect();
-    Section::new(dictionary_table(links))
+    SectionBody::from(dictionary_table(links))
 }
 
 pub(in crate::top_end_zone::media_menu::media_group) fn track_hover_card(

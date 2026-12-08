@@ -12,7 +12,10 @@ use sottomano_surfaces::{
         phosphor::{Phosphor, Weight},
     },
     hover_cards::{
-        hover_card_body::{Section, dictionary_table, hover_card_source_delivery::HoverCard},
+        hover_card_body::{
+            Section, SectionBadge, SectionBody, dictionary_table,
+            hover_card_source_delivery::HoverCard,
+        },
         value_cells::LabeledValue,
     },
     indicator_group_identity::NodeName,
@@ -222,10 +225,13 @@ impl CardedNode for WaydroidSessionRow {
                 lcd_density,
             }) = readings.shown_state()
             else {
-                break 'sections vec![
-                    Section::new(dictionary_table([LabeledValue::new("Session", "none")]))
-                        .titled("Status"),
-                ];
+                break 'sections vec![Section {
+                    title: "Status",
+                    badge: SectionBadge::ShellBuilt,
+                    body: SectionBody::from(dictionary_table([LabeledValue::new(
+                        "Session", "none",
+                    )])),
+                }];
             };
             let mut detail_entries = vec![LabeledValue::new("Session", session_state.clone())];
             if let SessionUserName::Reported(user_name) = user_name {
@@ -234,7 +240,11 @@ impl CardedNode for WaydroidSessionRow {
             if let SessionLcdDensity::Reported(lcd_density) = lcd_density {
                 detail_entries.push(LabeledValue::new("Screen density", lcd_density.clone()));
             }
-            vec![Section::new(dictionary_table(detail_entries)).titled("Status")]
+            vec![Section {
+                title: "Status",
+                badge: SectionBadge::ShellBuilt,
+                body: SectionBody::from(dictionary_table(detail_entries)),
+            }]
         };
         self.gestures(config, from_parent).hover_card(sections)
     }

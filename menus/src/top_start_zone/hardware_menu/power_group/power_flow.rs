@@ -9,7 +9,7 @@ use sottomano_surfaces::{
     },
     hover_cards::{
         hover_card_body::{
-            Section, SectionTable, SectionWidget, dictionary_table,
+            Caption, SectionBody, SectionContent, SectionTable, dictionary_table,
             hover_card_source_delivery::HoverCard,
         },
         value_cells::LabeledValue,
@@ -72,16 +72,22 @@ impl PowerDraw {
         ChargerConnection::from(self.status)
     }
 
-    fn breakdown_on_battery(&self) -> Section {
-        Section::new(self.battery_feeds_table()).captioned("On battery")
+    fn breakdown_on_battery(&self) -> SectionBody {
+        SectionBody {
+            caption: Caption::Captioned("On battery".into()),
+            content: SectionContent::Table(self.battery_feeds_table()),
+        }
     }
 
     fn battery_feeds_table(&self) -> SectionTable {
         dictionary_table([LabeledValue::new("Laptop", Quantity::power(self.power))])
     }
 
-    fn breakdown_on_ac(&self) -> Section {
-        Section::new(self.charger_feeds_table()).captioned("Power split")
+    fn breakdown_on_ac(&self) -> SectionBody {
+        SectionBody {
+            caption: Caption::Captioned("Power split".into()),
+            content: SectionContent::Table(self.charger_feeds_table()),
+        }
     }
 
     fn charger_feeds_table(&self) -> SectionTable {
@@ -132,16 +138,17 @@ fn charger_rating_table(limit: &ChargerLimit) -> SectionTable {
     ])
 }
 
-pub fn charger_supply_section(charger_supply: &ChargerSupply) -> Section {
+pub fn charger_supply_section(charger_supply: &ChargerSupply) -> SectionBody {
     match charger_supply {
-        ChargerSupply::Online(limit) => Section::new(charger_rating_table(limit)),
-        ChargerSupply::NoChargerOnline => {
-            Section::new(SectionWidget::paragraph("no charger is plugged in"))
-        }
+        ChargerSupply::Online(limit) => SectionBody::from(charger_rating_table(limit)),
+        ChargerSupply::NoChargerOnline => SectionBody {
+            caption: Caption::Uncaptioned,
+            content: SectionContent::Paragraph("no charger is plugged in".into()),
+        },
     }
 }
 
-impl From<&PowerDraw> for Section {
+impl From<&PowerDraw> for SectionBody {
     fn from(power_draw: &PowerDraw) -> Self {
         if power_draw.connection().feeds_from_charger() {
             power_draw.breakdown_on_ac()
@@ -292,7 +299,7 @@ impl CardedNode for PowerFlow {
         let profile = from_parent.profile;
         let sections = [
             readings.battery.section(|battery| {
-                Section::from(&PowerDraw::battery_draw(battery, profile.expected_draw()))
+                SectionBody::from(&PowerDraw::battery_draw(battery, profile.expected_draw()))
             }),
             self.charger.section(charger_supply_section),
         ];

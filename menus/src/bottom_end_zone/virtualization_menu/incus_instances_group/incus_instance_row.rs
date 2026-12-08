@@ -9,7 +9,10 @@ use sottomano_surfaces::{
         phosphor::{Phosphor, Weight},
     },
     hover_cards::{
-        hover_card_body::{Section, dictionary_table, hover_card_source_delivery::HoverCard},
+        hover_card_body::{
+            Section, SectionBadge, SectionBody, dictionary_table,
+            hover_card_source_delivery::HoverCard,
+        },
         value_cells::LabeledValue,
     },
     indicator_group_identity::NodeName,
@@ -200,34 +203,40 @@ impl IncusRecord {
                 {
                     detail_entries.push(LabeledValue::new("Image", image_description.clone()));
                 }
-                vec![Section::new(dictionary_table(detail_entries)).titled("Instance")]
+                vec![Section {
+                    title: "Instance",
+                    badge: SectionBadge::ShellBuilt,
+                    body: SectionBody::from(dictionary_table(detail_entries)),
+                }]
             }
             IncusRecord::Listed {
                 instance_daemon,
                 listing,
-            } => vec![
-                Section::new(dictionary_table([
+            } => vec![Section {
+                title: "Instance",
+                badge: SectionBadge::ShellBuilt,
+                body: SectionBody::from(dictionary_table([
                     LabeledValue::new("Kind", kind_text(listing.kind)),
                     LabeledValue::new("Status", listing.status_text.clone()),
                     LabeledValue::new("Daemon", instance_daemon.product_name()),
                     LabeledValue::new("Project", listing.project_name.clone()),
-                ]))
-                .titled("Instance"),
-            ],
+                ])),
+            }],
             IncusRecord::Unreadable {
                 instance_daemon,
                 failure_text,
                 ..
-            } => vec![
-                Section::new(dictionary_table([
+            } => vec![Section {
+                title: "Error",
+                badge: SectionBadge::ShellBuilt,
+                body: SectionBody::from(dictionary_table([
                     LabeledValue::new("Problem", failure_text.clone()),
                     LabeledValue::new(
                         "Socket",
                         instance_daemon.socket_path().display().to_string(),
                     ),
-                ]))
-                .titled("Error"),
-            ],
+                ])),
+            }],
         }
     }
 }

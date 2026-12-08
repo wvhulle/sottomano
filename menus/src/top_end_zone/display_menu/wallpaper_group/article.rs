@@ -10,7 +10,8 @@ use sottomano_surfaces::{
     glyph_icons::{icon_glyph::IconGlyph, simple_icons::SimpleIcon},
     hover_cards::{
         hover_card_body::{
-            Section, SectionWidget, dictionary_table, hover_card_source_delivery::HoverCard,
+            Caption, SectionBody, SectionContent, dictionary_table,
+            hover_card_source_delivery::HoverCard,
         },
         value_cells::{LabeledValue, ValueCell},
     },
@@ -40,7 +41,7 @@ pub struct Article {
     summary: ArticleSummary,
 }
 
-impl From<&Article> for Section {
+impl From<&Article> for SectionBody {
     fn from(article: &Article) -> Self {
         let summary_row = match &article.summary {
             ArticleSummary::Extract(summary) => {
@@ -48,7 +49,7 @@ impl From<&Article> for Section {
             }
             ArticleSummary::Unextracted => None,
         };
-        Section::new(dictionary_table(
+        SectionBody::from(dictionary_table(
             once(LabeledValue::new(
                 "Article",
                 ValueCell::BrandedLink {
@@ -164,10 +165,11 @@ impl CardedNode for WallpaperArticleLink {
     ) -> HoverCard {
         let lookup = from_parent;
         let sections = [lookup.section(|found| match &found.article {
-            WallpaperArticle::Found(article) => Section::from(article),
-            WallpaperArticle::Unmatched => Section::new(SectionWidget::paragraph(
-                "no Wikipedia article matches the place",
-            )),
+            WallpaperArticle::Found(article) => SectionBody::from(article),
+            WallpaperArticle::Unmatched => SectionBody {
+                caption: Caption::Uncaptioned,
+                content: SectionContent::Paragraph("no Wikipedia article matches the place".into()),
+            },
         })];
         self.gestures(config, from_parent).hover_card(sections)
     }

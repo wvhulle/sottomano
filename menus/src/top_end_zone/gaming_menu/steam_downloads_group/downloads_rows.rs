@@ -47,6 +47,7 @@ impl SteamDownloadsGroup {
         ))
     }
 
+    #[must_use]
     pub fn rows_view<'node>(
         &'node self,
         config: &'node Config,

@@ -14,7 +14,8 @@ use sottomano_surfaces::{
     },
     hover_cards::{
         hover_card_body::{
-            Section, SectionWidget, dictionary_table, hover_card_source_delivery::HoverCard,
+            Caption, SectionBody, SectionContent, dictionary_table,
+            hover_card_source_delivery::HoverCard,
         },
         value_cells::{LabeledValue, ValueCell},
     },
@@ -34,40 +35,47 @@ use crate::group_indicators::node_tree::{
 
 pub(super) const SEAT_NAME: &str = "Seat";
 
-fn hardware_seat_section(hardware_seat: &HardwareSeat) -> Section {
-    Section::new(dictionary_table([
-        LabeledValue::new("Hardware seat", hardware_seat.seat.clone()),
-        LabeledValue::new(
-            "Wiki",
-            ValueCell::BrandedLink {
-                label: "Multiseat".to_owned(),
-                url: "https://wiki.archlinux.org/title/Multiseat".to_owned(),
-                glyph: SimpleIcon::ArchLinux.into(),
-            },
-        ),
-    ]))
-    .captioned("The screen, keyboard and mouse this login owns.")
+fn hardware_seat_section(hardware_seat: &HardwareSeat) -> SectionBody {
+    SectionBody {
+        caption: Caption::Captioned("The screen, keyboard and mouse this login owns.".into()),
+        content: SectionContent::Table(dictionary_table([
+            LabeledValue::new("Hardware seat", hardware_seat.seat.clone()),
+            LabeledValue::new(
+                "Wiki",
+                ValueCell::BrandedLink {
+                    label: "Multiseat".to_owned(),
+                    url: "https://wiki.archlinux.org/title/Multiseat".to_owned(),
+                    glyph: SimpleIcon::ArchLinux.into(),
+                },
+            ),
+        ])),
+    }
 }
 
-fn session_console_section(session_console: &SessionConsole) -> Section {
+fn session_console_section(session_console: &SessionConsole) -> SectionBody {
     let VirtualTerminal::Console(console) = session_console.virtual_terminal else {
-        return Section::new(SectionWidget::paragraph(
-            "this login has no virtual console",
-        ));
+        return SectionBody {
+            caption: Caption::Uncaptioned,
+            content: SectionContent::Paragraph("this login has no virtual console".into()),
+        };
     };
-    Section::new(dictionary_table([
-        LabeledValue::new("Virtual console", format!("tty{console}")),
-        LabeledValue::new("Switch with", format!("Ctrl+Alt+F{console}")),
-        LabeledValue::new(
-            "Wiki",
-            ValueCell::BrandedLink {
-                label: "Linux console".to_owned(),
-                url: "https://wiki.archlinux.org/title/Linux_console".to_owned(),
-                glyph: SimpleIcon::ArchLinux.into(),
-            },
+    SectionBody {
+        caption: Caption::Captioned(
+            "The text terminal this login started on; the compositor took it over.".into(),
         ),
-    ]))
-    .captioned("The text terminal this login started on; the compositor took it over.")
+        content: SectionContent::Table(dictionary_table([
+            LabeledValue::new("Virtual console", format!("tty{console}")),
+            LabeledValue::new("Switch with", format!("Ctrl+Alt+F{console}")),
+            LabeledValue::new(
+                "Wiki",
+                ValueCell::BrandedLink {
+                    label: "Linux console".to_owned(),
+                    url: "https://wiki.archlinux.org/title/Linux_console".to_owned(),
+                    glyph: SimpleIcon::ArchLinux.into(),
+                },
+            ),
+        ])),
+    }
 }
 
 pub struct SeatRow {

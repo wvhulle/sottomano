@@ -11,7 +11,8 @@ use sottomano_surfaces::{
     },
     hover_cards::{
         hover_card_body::{
-            Section, SectionWidget, dictionary_table, hover_card_source_delivery::HoverCard,
+            Caption, SectionBody, SectionContent, dictionary_table,
+            hover_card_source_delivery::HoverCard,
         },
         value_cells::LabeledValue,
     },
@@ -114,8 +115,8 @@ fn allergen_gauge_fill(concentration: &AllergenConcentration) -> Ratio {
     Ratio::new::<ratio>(logarithmic_share)
 }
 
-pub fn allergen_section(concentration: &AllergenConcentration) -> Section {
-    Section::new(dictionary_table([LabeledValue::new(
+pub fn allergen_section(concentration: &AllergenConcentration) -> SectionBody {
+    SectionBody::from(dictionary_table([LabeledValue::new(
         concentration.allergen.name(),
         Quantity::measured(
             concentration.grains_per_cubic_metre,
@@ -261,7 +262,10 @@ impl CardedNode for AllergenLevel {
         let pollen = from_parent;
         let sections = [pollen.section(|_| match self.concentration(pollen) {
             Some(concentration) => allergen_section(concentration),
-            None => Section::new(SectionWidget::paragraph("not in the air today")),
+            None => SectionBody {
+                caption: Caption::Uncaptioned,
+                content: SectionContent::Paragraph("not in the air today".into()),
+            },
         })];
         self.gestures(config, from_parent).hover_card(sections)
     }
@@ -338,7 +342,7 @@ impl CardedNode for PollenSource {
         let pollen = from_parent;
         self.gestures(config, from_parent)
             .hover_card([pollen.section(|pollen_reading| {
-                Section::new(dictionary_table([LabeledValue::new(
+                SectionBody::from(dictionary_table([LabeledValue::new(
                     "Allergens in the air",
                     Quantity::count(pollen_reading.airborne().count()),
                 )]))

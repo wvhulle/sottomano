@@ -1,12 +1,13 @@
-use std::iter::once;
-
 use corredo::popovers::{MenuRow, MenuRowContent};
 use iced::{Element, widget::Space};
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
     glyph_icons::phosphor::{Phosphor, Weight},
     hover_cards::{
-        hover_card_body::{Section, dictionary_table, hover_card_source_delivery::HoverCard},
+        hover_card_body::{
+            Section, SectionBadge, SectionBody, dictionary_table,
+            hover_card_source_delivery::HoverCard,
+        },
         input_report_sections::KernelErrorListing,
         value_cells::LabeledValue,
     },
@@ -192,23 +193,30 @@ impl CardedNode for AdapterRadio {
                     Vec::new()
                 }
             };
-            let overview = Section::new(dictionary_table(
-                once(LabeledValue::new(
-                    "Power",
-                    power_description(&adapter.power),
-                ))
-                .chain(connected_count),
-            ))
-            .titled(format!("Bluetooth {}", adapter.controller_name));
+            let overview = Section {
+                title: "Adapter",
+                badge: SectionBadge::ShellBuilt,
+                body: SectionBody::from(dictionary_table(
+                    [
+                        LabeledValue::new("Controller", adapter.controller_name.as_str()),
+                        LabeledValue::new("Power", power_description(&adapter.power)),
+                    ]
+                    .into_iter()
+                    .chain(connected_count),
+                )),
+            };
             let kernel_errors = adapter_kernel_errors(readings, clock);
-            once(overview)
-                .chain(
-                    KernelErrorListing {
+            vec![
+                overview,
+                Section {
+                    title: "Kernel messages",
+                    badge: SectionBadge::ShellBuilt,
+                    body: KernelErrorListing {
                         kernel_errors: &kernel_errors,
                     }
-                    .section(),
-                )
-                .collect()
+                    .body(),
+                },
+            ]
         };
         self.gestures(config, from_parent).hover_card(sections)
     }

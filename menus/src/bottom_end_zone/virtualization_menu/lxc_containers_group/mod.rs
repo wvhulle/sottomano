@@ -5,7 +5,7 @@ use sottomano_surfaces::{
         phosphor::{Phosphor, Weight},
     },
     hover_cards::{
-        hover_card_body::{Section, dictionary_table},
+        hover_card_body::{Section, SectionBadge, SectionBody, dictionary_table},
         value_cells::LabeledValue,
     },
     indicator_group_identity::IndicatorGroupFamily,
@@ -82,7 +82,11 @@ fn detailed_sections(container: &LxcContainer) -> Vec<Section> {
             .map(|configured_address| LabeledValue::new("Address", configured_address.clone())),
     )
     .chain(config_entry);
-    vec![Section::new(dictionary_table(detail_entries)).titled("Container")]
+    vec![Section {
+        title: "Container",
+        badge: SectionBadge::ShellBuilt,
+        body: SectionBody::from(dictionary_table(detail_entries)),
+    }]
 }
 
 impl ContainerFamily for LxcFamily {
@@ -154,13 +158,14 @@ impl ContainerFamily for LxcFamily {
 
     fn member_sections(member: &LxcMember, _clock: Clock) -> Vec<Section> {
         match member {
-            LxcMember::Listed(listing) => vec![
-                Section::new(dictionary_table([LabeledValue::new(
+            LxcMember::Listed(listing) => vec![Section {
+                title: "Status",
+                badge: SectionBadge::ShellBuilt,
+                body: SectionBody::from(dictionary_table([LabeledValue::new(
                     "State",
                     listing.run_state.label(),
-                )]))
-                .titled("Status"),
-            ],
+                )])),
+            }],
             LxcMember::Detailed(container) => detailed_sections(container),
         }
     }

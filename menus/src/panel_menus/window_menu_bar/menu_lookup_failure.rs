@@ -3,7 +3,10 @@ use iced::Element;
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
     glyph_icons::phosphor::{Phosphor, Weight},
-    hover_cards::hover_card_body::{Section, SectionWidget, hover_card_source_delivery::HoverCard},
+    hover_cards::hover_card_body::{
+        Caption, Section, SectionBadge, SectionBody, SectionContent,
+        hover_card_source_delivery::HoverCard,
+    },
     indicator_group_identity::NodeName,
     shell_theme::{
         engaged_looks::status_glyph,
@@ -34,7 +37,14 @@ pub struct MenuLookupFailureRow {
 impl MenuLookupFailureRow {
     #[must_use]
     pub fn sections(&self, lookup_failure: &X11MenuLookupError) -> Vec<Section> {
-        vec![Section::new(SectionWidget::paragraph(lookup_failure.to_string())).titled("Error")]
+        vec![Section {
+            title: "Error",
+            badge: SectionBadge::ShellBuilt,
+            body: SectionBody {
+                caption: Caption::Uncaptioned,
+                content: SectionContent::Paragraph(lookup_failure.to_string()),
+            },
+        }]
     }
 }
 

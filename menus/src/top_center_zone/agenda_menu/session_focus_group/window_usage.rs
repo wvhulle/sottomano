@@ -1,6 +1,6 @@
 use chrono::{DateTime, Utc};
 use sottomano_surfaces::hover_cards::{
-    hover_card_body::{Section, dictionary_table, headed_table},
+    hover_card_body::{Section, SectionBadge, SectionBody, dictionary_table, headed_table},
     keyed_record_table::{ColumnHeading, TableRecord},
     value_cells::{LabeledValue, ValueCell},
 };
@@ -14,7 +14,7 @@ pub struct WindowUsage<'view> {
 }
 
 impl WindowUsage<'_> {
-    fn this_window(&self, last_day: Interval, now: DateTime<Utc>) -> Section {
+    fn this_window(&self, last_day: Interval, now: DateTime<Utc>) -> SectionBody {
         let project = self
             .accounting
             .ledger
@@ -41,7 +41,7 @@ impl WindowUsage<'_> {
             )),
             longest,
         ];
-        Section::new(dictionary_table(entries.into_iter().flatten())).titled("This window")
+        SectionBody::from(dictionary_table(entries.into_iter().flatten()))
     }
 
     fn projects(&self, last_day: Interval, now: DateTime<Utc>) -> Option<Section> {
@@ -57,16 +57,21 @@ impl WindowUsage<'_> {
                 )
             })
             .collect();
-        (rows.len() > 1).then(|| {
-            Section::new(headed_table([ColumnHeading::titled("Active (24h)")], rows))
-                .titled("Projects in this window")
+        (rows.len() > 1).then(|| Section {
+            title: "Projects in this window",
+            badge: SectionBadge::ShellBuilt,
+            body: SectionBody::from(headed_table([ColumnHeading::titled("Active (24h)")], rows)),
         })
     }
 
     pub fn body(&self, now: DateTime<Utc>) -> Vec<Section> {
         let last_day = LAST_DAY.ending_at(now);
         [
-            Some(self.this_window(last_day, now)),
+            Some(Section {
+                title: "This window",
+                badge: SectionBadge::ShellBuilt,
+                body: self.this_window(last_day, now),
+            }),
             self.projects(last_day, now),
         ]
         .into_iter()

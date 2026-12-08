@@ -7,7 +7,8 @@ use sottomano_surfaces::{
     glyph_icons::phosphor::{Phosphor, Weight},
     hover_cards::{
         hover_card_body::{
-            Section, SectionWidget, dictionary_table, hover_card_source_delivery::HoverCard,
+            Caption, Section, SectionBody, SectionContent, dictionary_table,
+            hover_card_source_delivery::HoverCard,
         },
         value_cells::{LabeledValue, ValueCell},
     },
@@ -70,7 +71,7 @@ pub fn llama_model_state(model: &LlamaModel) -> StatusLook {
     }
 }
 
-pub fn llama_model_props_section(llama_model_props: &LlamaModelProps) -> Section {
+pub fn llama_model_props_section(llama_model_props: &LlamaModelProps) -> SectionBody {
     let modalities = [
         ("text", true),
         ("vision", llama_model_props.modalities.vision),
@@ -80,7 +81,7 @@ pub fn llama_model_props_section(llama_model_props: &LlamaModelProps) -> Section
     .filter_map(|(modality, supported)| supported.then_some(modality))
     .collect::<Vec<_>>()
     .join(", ");
-    Section::new(dictionary_table([
+    SectionBody::from(dictionary_table([
         LabeledValue::new("File", ValueCell::Path(llama_model_props.path.clone())),
         LabeledValue::new("Quantization", llama_model_props.quantization.clone()),
         LabeledValue::new("Slots", Quantity::count(llama_model_props.total_slots)),
@@ -207,7 +208,7 @@ impl CardedNode for ServedModelRow {
         self.gestures(config, from_parent).hover_card(
             [
                 from_parent.server_snapshot.section(|server| {
-                    Section::new(dictionary_table(
+                    SectionBody::from(dictionary_table(
                         server
                             .resident_model()
                             .map(|model| {
@@ -227,11 +228,12 @@ impl CardedNode for ServedModelRow {
                     .server_snapshot
                     .derived_section(|available: &AvailableLlamaModels| {
                         if available.models.is_empty() {
-                            return Section::new(SectionWidget::paragraph(
-                                "no other models listed",
-                            ));
+                            return SectionBody {
+                                caption: Caption::Uncaptioned,
+                                content: SectionContent::Paragraph("no other models listed".into()),
+                            };
                         }
-                        Section::new(dictionary_table(available.models.iter().map(|model| {
+                        SectionBody::from(dictionary_table(available.models.iter().map(|model| {
                             LabeledValue::new(
                                 model.id.clone(),
                                 llama_model_status_cell(model.status),

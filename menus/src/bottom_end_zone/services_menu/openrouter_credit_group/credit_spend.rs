@@ -7,7 +7,9 @@ use sottomano_surfaces::{
     background_runtime::clock::Clock,
     glyph_icons::phosphor::{Phosphor, Weight},
     hover_cards::{
-        hover_card_body::{Section, dictionary_table, hover_card_source_delivery::HoverCard},
+        hover_card_body::{
+            Caption, Section, SectionBody, dictionary_table, hover_card_source_delivery::HoverCard,
+        },
         value_cells::LabeledValue,
     },
     indicator_group_identity::NodeName,
@@ -66,11 +68,11 @@ fn span_section(
     spent: &SpanSpend,
     now: DateTime<Local>,
     threshold: Option<LabeledValue>,
-) -> Section {
+) -> SectionBody {
     let projected = spent
         .projected_cost(now)
         .map(|cost| LabeledValue::new("Projected Cost", Quantity::spend(cost)));
-    Section::new(dictionary_table(
+    SectionBody::from(dictionary_table(
         once(LabeledValue::new(
             "Cost",
             Quantity::spend(spent.models.total()),
@@ -86,8 +88,11 @@ pub(crate) fn spend_sections(
 ) -> [Section; 3] {
     let now = clock.local();
     [
-        spend.derived_section(|today: &OpenRouterSpendToday| {
-            span_section(
+        spend.derived_section(|today: &OpenRouterSpendToday| SectionBody {
+            caption: Caption::Captioned(
+                "From OpenRouter analytics; projected at the cost per hour so far.".into(),
+            ),
+            ..span_section(
                 &today.spend,
                 now,
                 Some(
@@ -95,19 +100,27 @@ pub(crate) fn spend_sections(
                         .level(today.daily_severity),
                 ),
             )
-            .captioned("From OpenRouter analytics; projected at the cost per hour so far.")
         }),
-        spend.derived_section(|week: &OpenRouterSpendThisWeek| {
-            span_section(&week.spend, now, None).captioned(
+        spend.derived_section(|week: &OpenRouterSpendThisWeek| SectionBody {
+            caption: Caption::Captioned(
                 week.spend
                     .span
                     .since
                     .format(WEEK_HEADING_FORMAT)
                     .to_string(),
-            )
+            ),
+            ..span_section(&week.spend, now, None)
         }),
-        spend.derived_section(|month: &OpenRouterSpendThisMonth| {
-            span_section(
+        spend.derived_section(|month: &OpenRouterSpendThisMonth| SectionBody {
+            caption: Caption::Captioned(
+                month
+                    .spend
+                    .span
+                    .since
+                    .format(MONTH_HEADING_FORMAT)
+                    .to_string(),
+            ),
+            ..span_section(
                 &month.spend,
                 now,
                 Some(monthly_budget_entry(
@@ -115,14 +128,6 @@ pub(crate) fn spend_sections(
                     &month.spend.models.total(),
                     month.spend.projected_cost(now),
                 )),
-            )
-            .captioned(
-                month
-                    .spend
-                    .span
-                    .since
-                    .format(MONTH_HEADING_FORMAT)
-                    .to_string(),
             )
         }),
     ]

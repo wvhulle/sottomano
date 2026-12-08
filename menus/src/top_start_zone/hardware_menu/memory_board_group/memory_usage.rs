@@ -12,7 +12,8 @@ use sottomano_surfaces::{
     },
     hover_cards::{
         hover_card_body::{
-            Section, SectionWidget, dictionary_table, hover_card_source_delivery::HoverCard,
+            Caption, Section, SectionBody, SectionContent, dictionary_table,
+            hover_card_source_delivery::HoverCard,
         },
         value_cells::LabeledValue,
     },
@@ -49,11 +50,14 @@ const FULL_PERCENT_LIMITS: SeverityLimits<i64> = SeverityLimits {
     critical: 90,
 };
 
-fn memory_processes_section(memory_processes: &MemoryProcesses) -> Section {
+fn memory_processes_section(memory_processes: &MemoryProcesses) -> SectionBody {
     if memory_processes.processes.is_empty() {
-        return Section::new(SectionWidget::paragraph("no processes listed"));
+        return SectionBody {
+            caption: Caption::Uncaptioned,
+            content: SectionContent::Paragraph("no processes listed".into()),
+        };
     }
-    Section::new(
+    SectionBody::from(
         dictionary_table(memory_processes.processes.iter().map(|process| {
             LabeledValue::new(process.name.clone(), Quantity::size(process.resident))
         }))
@@ -88,8 +92,8 @@ fn memory_alert<Message>(memory: &Memory, locale: Locale) -> NodeAlert<Message> 
     )
 }
 
-fn memory_section(memory: &Memory) -> Section {
-    Section::new(dictionary_table([
+fn memory_section(memory: &Memory) -> SectionBody {
+    SectionBody::from(dictionary_table([
         LabeledValue::new("RAM used", Quantity::share(percent_fill(memory.percent()))),
         LabeledValue::new("Used", Quantity::size(memory.used)),
         LabeledValue::new("Total", Quantity::size(memory.total)),

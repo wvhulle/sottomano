@@ -9,7 +9,10 @@ use sottomano_surfaces::{
         phosphor::{Phosphor, Weight},
     },
     hover_cards::{
-        hover_card_body::{Section, dictionary_table, hover_card_source_delivery::HoverCard},
+        hover_card_body::{
+            Section, SectionBadge, SectionBody, dictionary_table,
+            hover_card_source_delivery::HoverCard,
+        },
         value_cells::LabeledValue,
     },
     indicator_group_identity::NodeName,
@@ -233,7 +236,11 @@ impl CardedNode for WaydroidContainerRow {
                     approximate_memory_text(*memory_in_use),
                 ));
             }
-            vec![Section::new(dictionary_table(detail_entries)).titled("Status")]
+            vec![Section {
+                title: "Status",
+                badge: SectionBadge::ShellBuilt,
+                body: SectionBody::from(dictionary_table(detail_entries)),
+            }]
         };
         self.gestures(config, from_parent).hover_card(sections)
     }

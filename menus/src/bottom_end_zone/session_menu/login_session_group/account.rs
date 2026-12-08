@@ -10,7 +10,10 @@ use sottomano_surfaces::{
         phosphor::{Phosphor, Weight},
     },
     hover_cards::{
-        hover_card_body::{Section, dictionary_table, hover_card_source_delivery::HoverCard},
+        hover_card_body::{
+            Caption, SectionBody, SectionContent, dictionary_table,
+            hover_card_source_delivery::HoverCard,
+        },
         value_cells::LabeledValue,
     },
     indicator_group_identity::NodeName,
@@ -27,12 +30,16 @@ use crate::group_indicators::node_tree::{
 
 pub(super) const ACCOUNT_NAME: &str = "Account";
 
-fn account_section(identity: &SessionIdentity) -> Section {
-    Section::new(dictionary_table([
-        LabeledValue::new("User", identity.user.clone()),
-        LabeledValue::new("User id", identity.uid.to_string()),
-    ]))
-    .captioned("The user this session runs as; everything above runs with its permissions.")
+fn account_section(identity: &SessionIdentity) -> SectionBody {
+    SectionBody {
+        caption: Caption::Captioned(
+            "The user this session runs as; everything above runs with its permissions.".into(),
+        ),
+        content: SectionContent::Table(dictionary_table([
+            LabeledValue::new("User", identity.user.clone()),
+            LabeledValue::new("User id", identity.uid.to_string()),
+        ])),
+    }
 }
 
 pub struct AccountRow {

@@ -1,6 +1,6 @@
 use sottomano_surfaces::hover_cards::{
     hover_card_body::{
-        Section,
+        Caption, SectionBody, SectionContent,
         hover_card_figure_payloads::{
             ChipletCells, PhysicalCoreCells, ThreadCell, core_grid_widget,
         },
@@ -32,37 +32,40 @@ impl<Sample: PerCoreSample> CoreGridSection<'_, Sample> {
         &self,
         chiplet_title: impl Fn(&CoreGroup) -> String,
         facts: impl Fn(&CoreGroup, &[&Sample]) -> Vec<LabeledValue>,
-    ) -> Section {
-        Section::new(core_grid_widget(
-            self.topology.core_groups.iter().filter_map(|group| {
-                let members = self.members(group);
-                let cores: Vec<PhysicalCoreCells> = group
-                    .physical_cores
-                    .iter()
-                    .map(|core| PhysicalCoreCells {
-                        threads: core
-                            .threads
-                            .iter()
-                            .filter_map(|thread| {
-                                members
-                                    .iter()
-                                    .find(|sample| sample.core_index() == *thread)
-                                    .map(|sample| sample.thread_cell())
-                            })
+    ) -> SectionBody {
+        SectionBody {
+            caption: Caption::Uncaptioned,
+            content: SectionContent::Drawn(core_grid_widget(
+                self.topology.core_groups.iter().filter_map(|group| {
+                    let members = self.members(group);
+                    let cores: Vec<PhysicalCoreCells> = group
+                        .physical_cores
+                        .iter()
+                        .map(|core| PhysicalCoreCells {
+                            threads: core
+                                .threads
+                                .iter()
+                                .filter_map(|thread| {
+                                    members
+                                        .iter()
+                                        .find(|sample| sample.core_index() == *thread)
+                                        .map(|sample| sample.thread_cell())
+                                })
+                                .collect(),
+                        })
+                        .filter(|core| !core.threads.is_empty())
+                        .collect();
+                    (!cores.is_empty()).then(|| ChipletCells {
+                        title: chiplet_title(group),
+                        facts: topology_facts(group)
+                            .into_iter()
+                            .chain(facts(group, &members))
                             .collect(),
+                        cores,
                     })
-                    .filter(|core| !core.threads.is_empty())
-                    .collect();
-                (!cores.is_empty()).then(|| ChipletCells {
-                    title: chiplet_title(group),
-                    facts: topology_facts(group)
-                        .into_iter()
-                        .chain(facts(group, &members))
-                        .collect(),
-                    cores,
-                })
-            }),
-        ))
+                }),
+            )),
+        }
     }
 }
 

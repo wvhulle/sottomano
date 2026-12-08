@@ -5,7 +5,7 @@ use sottomano_surfaces::{
     background_runtime::{background_work::snapshot_subscription, clock::Clock},
     glyph_icons::phosphor::Phosphor,
     hover_cards::{
-        hover_card_body::{Section, dictionary_table},
+        hover_card_body::{Section, SectionBody, dictionary_table},
         value_cells::LabeledValue,
     },
     shell_theme::status_look::{Activity, StatusLook},
@@ -78,8 +78,8 @@ impl UnitSwitchIndicator {
         }
     }
 
-    fn status_section(activity: UnitActivity) -> Section {
-        Section::new(dictionary_table([LabeledValue::new(
+    fn status_section(activity: UnitActivity) -> SectionBody {
+        SectionBody::from(dictionary_table([LabeledValue::new(
             "Service",
             activity_text(activity),
         )]))

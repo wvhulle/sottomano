@@ -15,7 +15,8 @@ use sottomano_surfaces::{
     },
     hover_cards::{
         hover_card_body::{
-            Section, SectionWidget, dictionary_table, hover_card_source_delivery::HoverCard,
+            Caption, Section, SectionBadge, SectionBody, SectionContent, dictionary_table,
+            hover_card_source_delivery::HoverCard,
         },
         value_cells::{LabeledValue, ValueCell},
     },
@@ -82,12 +83,22 @@ impl WatchedCiRunner<'_> {
     pub(super) fn failure_section(&self) -> Option<Section> {
         match &self.runner.access {
             RunnerAccess::Complete => None,
-            RunnerAccess::EngineUnreadable(failure) => {
-                Some(Section::new(SectionWidget::paragraph(failure.to_string())).titled("Error"))
-            }
-            RunnerAccess::AgentUnreachable(failure) => {
-                Some(Section::new(SectionWidget::paragraph(failure.to_string())).titled("Error"))
-            }
+            RunnerAccess::EngineUnreadable(failure) => Some(Section {
+                title: "Error",
+                badge: SectionBadge::ShellBuilt,
+                body: SectionBody {
+                    caption: Caption::Uncaptioned,
+                    content: SectionContent::Paragraph(failure.to_string()),
+                },
+            }),
+            RunnerAccess::AgentUnreachable(failure) => Some(Section {
+                title: "Error",
+                badge: SectionBadge::ShellBuilt,
+                body: SectionBody {
+                    caption: Caption::Uncaptioned,
+                    content: SectionContent::Paragraph(failure.to_string()),
+                },
+            }),
         }
     }
 }
@@ -176,8 +187,10 @@ fn task_hover_card(task: &CiTask) -> Vec<Section> {
             )])
             .collect(),
     };
-    vec![
-        Section::new(dictionary_table(
+    vec![Section {
+        title: "Task",
+        badge: SectionBadge::ShellBuilt,
+        body: SectionBody::from(dictionary_table(
             [
                 LabeledValue::new("Task", task_full_name(task)),
                 LabeledValue::new("Running", joined_or_none(&task.activities)),
@@ -187,9 +200,8 @@ fn task_hover_card(task: &CiTask) -> Vec<Section> {
             .chain(usage)
             .chain(deadline)
             .chain(web_log_entry(&task.web_log)),
-        ))
-        .titled("Task"),
-    ]
+        )),
+    }]
 }
 
 const CANCEL_RUN_HINT: &str = "Cancel run";

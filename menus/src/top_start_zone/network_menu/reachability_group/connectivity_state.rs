@@ -4,7 +4,10 @@ use sottomano_surfaces::{
     background_runtime::clock::Clock,
     glyph_icons::phosphor::{Phosphor, Weight},
     hover_cards::{
-        hover_card_body::{Section, dictionary_table, hover_card_source_delivery::HoverCard},
+        hover_card_body::{
+            Caption, SectionBody, SectionContent, dictionary_table,
+            hover_card_source_delivery::HoverCard,
+        },
         value_cells::LabeledValue,
     },
     indicator_group_identity::NodeName,
@@ -171,16 +174,17 @@ impl CardedNode for UplinkState {
         _parent_state: Self::ParentState<'node>,
     ) -> HoverCard {
         let sections = {
-            self.connectivity.section(|uplink| {
-                Section::new(dictionary_table([LabeledValue::new(
+            self.connectivity.section(|uplink| SectionBody {
+                caption: Caption::Captioned(
+                    "NetworkManager's own check whether the internet answers or a login portal is \
+                     in the way."
+                        .into(),
+                ),
+                content: SectionContent::Table(dictionary_table([LabeledValue::new(
                     "Internet",
                     uplink.connectivity.to_string(),
                 )
-                .level(severity(uplink.connectivity))]))
-                .captioned(
-                    "NetworkManager's own check whether the internet answers or a login portal is \
-                     in the way.",
-                )
+                .level(severity(uplink.connectivity))])),
             })
         };
         self.gestures(config, from_parent).hover_card([sections])

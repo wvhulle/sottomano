@@ -9,7 +9,10 @@ use sottomano_surfaces::{
         icon_glyph::IconGlyph,
         phosphor::{Phosphor, Weight},
     },
-    hover_cards::hover_card_body::{Section, SectionWidget, hover_card_source_delivery::HoverCard},
+    hover_cards::hover_card_body::{
+        Caption, Section, SectionBadge, SectionBody, SectionContent,
+        hover_card_source_delivery::HoverCard,
+    },
     indicator_group_identity::NodeName,
     shell_theme::{
         engaged_looks::status_glyph, menu_row_metrics::menu_metrics, status_look::StatusLook,
@@ -44,7 +47,14 @@ impl GamepadReadings {
                  is remembered for this controller.",
             ),
         };
-        Section::new(SectionWidget::paragraph(note_body)).titled(note_title)
+        Section {
+            title: note_title,
+            badge: SectionBadge::ShellBuilt,
+            body: SectionBody {
+                caption: Caption::Uncaptioned,
+                content: SectionContent::Paragraph(note_body.into()),
+            },
+        }
     }
 }
 

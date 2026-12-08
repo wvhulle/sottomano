@@ -12,7 +12,8 @@ use sottomano_surfaces::{
     hover_cards::{
         hardware_identity_sections::HardwareIdentity,
         hover_card_body::{
-            Section, SectionWidget, dictionary_table, hover_card_source_delivery::HoverCard,
+            Caption, Section, SectionBody, SectionContent, dictionary_table,
+            hover_card_source_delivery::HoverCard,
         },
         value_cells::{LabeledValue, ValueCell},
     },
@@ -47,7 +48,7 @@ fn backlight_section(
     backlight: &Backlight,
     brightness: ValueCell,
     output: Option<&ConnectedOutput>,
-) -> Section {
+) -> SectionBody {
     let kind = match backlight.kind {
         BacklightKind::Internal => "Internal",
         BacklightKind::External => "External (DDC)",
@@ -58,7 +59,7 @@ fn backlight_section(
         LabeledValue::new("Brightness", brightness),
     ];
     let output_entries = output.into_iter().flat_map(ConnectedOutput::entries);
-    Section::new(dictionary_table(
+    SectionBody::from(dictionary_table(
         display_entries.into_iter().chain(output_entries),
     ))
 }
@@ -103,9 +104,12 @@ impl BacklightSlider {
                     self.slider.readout_cell(),
                     ConnectedOutput::driving(backlight, outputs).as_ref(),
                 ),
-                None => Section::new(SectionWidget::paragraph(
-                    "this backlight is no longer reported",
-                )),
+                None => SectionBody {
+                    caption: Caption::Uncaptioned,
+                    content: SectionContent::Paragraph(
+                        "this backlight is no longer reported".into(),
+                    ),
+                },
             }
         })
     }
@@ -124,7 +128,7 @@ impl BacklightSlider {
         HardwareIdentity {
             identity_rows: output
                 .iter()
-                .flat_map(|output| output.hardware_entries())
+                .flat_map(super::output_details::ConnectedOutput::hardware_entries)
                 .collect(),
         }
     }

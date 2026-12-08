@@ -7,7 +7,7 @@ use sottomano_surfaces::{
         phosphor::{Phosphor, Weight},
     },
     hover_cards::{
-        hover_card_body::{Section, dictionary_table, hover_card_source_delivery::HoverCard},
+        hover_card_body::{SectionBody, dictionary_table, hover_card_source_delivery::HoverCard},
         value_cells::LabeledValue,
     },
     indicator_group_identity::NodeName,
@@ -40,8 +40,8 @@ const MISMATCH_LOOK: StatusLook = StatusLook {
 const MISMATCH_REMEDY: &str =
     "build sottomano and notulist against the same notulist-client revision";
 
-pub fn notulist_interface_mismatch_section(mismatch: &NotulistInterfaceMismatch) -> Section {
-    Section::new(dictionary_table(interface_mismatch_rows(mismatch)))
+pub fn notulist_interface_mismatch_section(mismatch: &NotulistInterfaceMismatch) -> SectionBody {
+    SectionBody::from(dictionary_table(interface_mismatch_rows(mismatch)))
 }
 
 fn interface_mismatch_rows(mismatch: &NotulistInterfaceMismatch) -> [LabeledValue; 3] {

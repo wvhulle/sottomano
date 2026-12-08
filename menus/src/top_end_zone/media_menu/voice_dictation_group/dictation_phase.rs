@@ -16,7 +16,7 @@ use sottomano_surfaces::{
     },
     hover_cards::{
         MouseGesture,
-        hover_card_body::{Section, dictionary_table, hover_card_source_delivery::HoverCard},
+        hover_card_body::{SectionBody, dictionary_table, hover_card_source_delivery::HoverCard},
         value_cells::LabeledValue,
     },
     indicator_group_identity::NodeName,
@@ -75,7 +75,7 @@ impl From<&NotulistDictation> for SwitchPosition {
     }
 }
 
-pub fn notulist_dictation_section(dictation: &NotulistDictation) -> Section {
+pub fn notulist_dictation_section(dictation: &NotulistDictation) -> SectionBody {
     let phase_indicator = LabeledValue::new("Dictation", phase_text(&dictation.phase));
     let error_rows = match &dictation.phase {
         DictationPhase::StoppedByError(dictation_error) => dictation_error_rows(dictation_error),
@@ -84,7 +84,7 @@ pub fn notulist_dictation_section(dictation: &NotulistDictation) -> Section {
         | DictationPhase::Listening
         | DictationPhase::Finishing => Vec::new(),
     };
-    Section::new(dictionary_table(
+    SectionBody::from(dictionary_table(
         [phase_indicator].into_iter().chain(error_rows),
     ))
 }

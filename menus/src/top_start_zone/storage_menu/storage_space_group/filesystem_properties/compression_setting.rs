@@ -2,7 +2,7 @@ use bytesize::ByteSize;
 use chrono::Locale;
 use sottomano_surfaces::{
     hover_cards::{
-        hover_card_body::{Section, dictionary_table},
+        hover_card_body::{SectionBody, dictionary_table},
         value_cells::LabeledValue,
     },
     localized_text::localized_quantities::{Quantity, localized_decimal},
@@ -73,7 +73,7 @@ impl CompressionSettingIndicator<'_> {
     }
 }
 
-impl From<&CompressionSettingIndicator<'_>> for Section {
+impl From<&CompressionSettingIndicator<'_>> for SectionBody {
     fn from(compression_setting_indicator: &CompressionSettingIndicator<'_>) -> Self {
         let compressed_sizes = match compression_setting_indicator {
             CompressionSettingIndicator::Bcachefs(space)
@@ -94,7 +94,7 @@ impl From<&CompressionSettingIndicator<'_>> for Section {
                 Vec::new()
             }
         };
-        Section::new(dictionary_table(
+        SectionBody::from(dictionary_table(
             [LabeledValue::new(
                 "Compression",
                 compression_setting_indicator.algorithm_text(),
@@ -102,6 +102,5 @@ impl From<&CompressionSettingIndicator<'_>> for Section {
             .into_iter()
             .chain(compressed_sizes),
         ))
-        .titled("Setting")
     }
 }

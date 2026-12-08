@@ -10,7 +10,7 @@ use sottomano_surfaces::{
     glyph_icons::phosphor::{Phosphor, Weight},
     hover_cards::{
         hover_card_body::{
-            Section, SectionWidget, dictionary_table, headed_table,
+            Caption, SectionBody, SectionContent, dictionary_table, headed_table,
             hover_card_source_delivery::HoverCard,
         },
         keyed_record_table::TableRecord,
@@ -52,18 +52,21 @@ pub(crate) fn strict_budget_panel_visibility(budget: &OpenRouterStrictBudget) ->
     }
 }
 
-pub(crate) fn strict_budget_section(budget: &OpenRouterStrictBudget) -> Section {
-    Section::new(dictionary_table([
+pub(crate) fn strict_budget_section(budget: &OpenRouterStrictBudget) -> SectionBody {
+    SectionBody::from(dictionary_table([
         remaining_entry(budget.credits.remaining()),
         LabeledValue::new("Lifetime Purchased", Quantity::spend(budget.credits.total)),
     ]))
 }
 
-fn key_limits_section(key_limits: &OpenRouterKeyLimits) -> Section {
+fn key_limits_section(key_limits: &OpenRouterKeyLimits) -> SectionBody {
     if key_limits.key_limits.is_empty() {
-        return Section::new(SectionWidget::paragraph("no API key has a limit"));
+        return SectionBody {
+            caption: Caption::Uncaptioned,
+            content: SectionContent::Paragraph("no API key has a limit".into()),
+        };
     }
-    Section::new(headed_table(
+    SectionBody::from(headed_table(
         [
             ColumnHeading::titled("Limit"),
             ColumnHeading::titled("Remaining"),

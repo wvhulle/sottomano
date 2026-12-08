@@ -20,7 +20,7 @@ use sottomano_surfaces::{
         phosphor::{Phosphor, Weight},
     },
     hover_cards::{
-        hover_card_body::{Section, dictionary_table, hover_card_source_delivery::HoverCard},
+        hover_card_body::{SectionBody, dictionary_table, hover_card_source_delivery::HoverCard},
         value_cells::LabeledValue,
     },
     indicator_group_identity::NodeName,
@@ -162,9 +162,9 @@ fn displayed_lookups(
     }
 }
 
-impl From<&Lookup> for Section {
+impl From<&Lookup> for SectionBody {
     fn from(lookup: &Lookup) -> Self {
-        Section::new(dictionary_table([LabeledValue::new(
+        SectionBody::from(dictionary_table([LabeledValue::new(
             "File",
             lookup.photo.file_name.clone(),
         )]))
@@ -239,7 +239,7 @@ impl CardedNode for WallpaperLookup {
         _parent_state: Self::ParentState<'node>,
     ) -> HoverCard {
         let lookup = from_parent;
-        let sections = lookup.section(|snapshot| Section::from(snapshot));
+        let sections = lookup.section(|snapshot| SectionBody::from(snapshot));
         self.gestures(config, from_parent).hover_card([sections])
     }
 }

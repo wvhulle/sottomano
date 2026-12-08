@@ -7,7 +7,10 @@ use sottomano_surfaces::{
         phosphor::{Phosphor, Weight},
     },
     hover_cards::{
-        hover_card_body::{Section, dictionary_table, hover_card_source_delivery::HoverCard},
+        hover_card_body::{
+            Section, SectionBadge, SectionBody, dictionary_table,
+            hover_card_source_delivery::HoverCard,
+        },
         value_cells::LabeledValue,
     },
     indicator_group_identity::NodeName,
@@ -96,9 +99,9 @@ impl ControllerBattery {
     }
 }
 
-impl From<&ControllerBattery> for Section {
+impl From<&ControllerBattery> for SectionBody {
     fn from(controller_battery: &ControllerBattery) -> Self {
-        Section::new(dictionary_table([LabeledValue::new(
+        SectionBody::from(dictionary_table([LabeledValue::new(
             "Battery",
             controller_battery.charge_description(),
         )
@@ -107,7 +110,6 @@ impl From<&ControllerBattery> for Section {
         } else {
             Severity::Normal
         })]))
-        .titled("Charge")
     }
 }
 
@@ -219,8 +221,13 @@ impl CardedNode for ControllerBatteryRow {
         _parent_state: Self::ParentState<'node>,
     ) -> HoverCard {
         let sections = {
-            ControllerBattery::shown_battery(from_parent.gamepad, from_parent.link)
-                .map(|battery| Section::from(&battery))
+            ControllerBattery::shown_battery(from_parent.gamepad, from_parent.link).map(|battery| {
+                Section {
+                    title: "Charge",
+                    badge: SectionBadge::ShellBuilt,
+                    body: SectionBody::from(&battery),
+                }
+            })
         };
         self.gestures(config, from_parent).hover_card(sections)
     }

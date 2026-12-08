@@ -12,7 +12,10 @@ use sottomano_surfaces::{
         phosphor::{Phosphor, Weight},
     },
     hover_cards::{
-        hover_card_body::{Section, dictionary_table, hover_card_source_delivery::HoverCard},
+        hover_card_body::{
+            Section, SectionBadge, SectionBody, dictionary_table,
+            hover_card_source_delivery::HoverCard,
+        },
         value_cells::LabeledValue,
     },
     indicator_group_identity::NodeName,
@@ -238,8 +241,13 @@ impl CardedNode for LimitedCgroupRow {
         from_parent: Self::FromParent<'node>,
         _parent_state: Self::ParentState<'node>,
     ) -> HoverCard {
-        let sections =
-            { vec![Section::new(dictionary_table(self.detail_entries())).titled("Memory")] };
+        let sections = {
+            vec![Section {
+                title: "Memory",
+                badge: SectionBadge::ShellBuilt,
+                body: SectionBody::from(dictionary_table(self.detail_entries())),
+            }]
+        };
         self.gestures(config, from_parent).hover_card(sections)
     }
 }

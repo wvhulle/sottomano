@@ -12,7 +12,7 @@ use sottomano_surfaces::{
         simple_icons::SimpleIcon,
     },
     hover_cards::{
-        hover_card_body::{Section, dictionary_table, hover_card_source_delivery::HoverCard},
+        hover_card_body::{SectionBody, dictionary_table, hover_card_source_delivery::HoverCard},
         value_cells::{LabeledValue, ValueCell},
     },
     indicator_group_identity::NodeName,
@@ -37,10 +37,10 @@ pub struct PlaceIndicator<'view> {
     pub location: &'view LocationUpdate,
 }
 
-impl From<&PlaceIndicator<'_>> for Section {
+impl From<&PlaceIndicator<'_>> for SectionBody {
     fn from(place_indicator: &PlaceIndicator<'_>) -> Self {
         let position = place_indicator.location.fix.position;
-        Section::new(dictionary_table(
+        SectionBody::from(dictionary_table(
             place_rows(place_indicator.location.fix.place.as_ref())
                 .chain([
                     LabeledValue::new("Latitude", Quantity::angle(position.latitude).decimals(4)),
@@ -212,7 +212,8 @@ impl CardedNode for PlaceFix {
         _parent_state: Self::ParentState<'node>,
     ) -> HoverCard {
         let location = from_parent;
-        let sections = [location.section(|fix| Section::from(&PlaceIndicator { location: fix }))];
+        let sections =
+            [location.section(|fix| SectionBody::from(&PlaceIndicator { location: fix }))];
         self.gestures(config, from_parent).hover_card(sections)
     }
 }

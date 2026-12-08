@@ -1,7 +1,7 @@
 use chrono::Locale;
 use sottomano_surfaces::{
     hover_cards::{
-        hover_card_body::{Section, dictionary_table},
+        hover_card_body::{SectionBody, dictionary_table},
         value_cells::LabeledValue,
     },
     localized_text::localized_quantities::Quantity,
@@ -43,19 +43,18 @@ impl Ext4ErrorCountIndicator {
     }
 }
 
-impl From<&Ext4ErrorCountIndicator> for Section {
+impl From<&Ext4ErrorCountIndicator> for SectionBody {
     fn from(ext4_error_count_indicator: &Ext4ErrorCountIndicator) -> Self {
         match ext4_error_count_indicator.recorded_errors {
-            RecordedErrors::Clean => Section::new(dictionary_table([LabeledValue::new(
+            RecordedErrors::Clean => SectionBody::from(dictionary_table([LabeledValue::new(
                 "Recorded errors",
                 "none",
-            )]))
-            .titled("History"),
+            )])),
             RecordedErrors::Recorded {
                 count,
                 first_seen,
                 last_seen,
-            } => Section::new(dictionary_table([
+            } => SectionBody::from(dictionary_table([
                 LabeledValue::new("Recorded errors", Quantity::count(count))
                     .level(Severity::Warning),
                 LabeledValue::new(
@@ -66,8 +65,7 @@ impl From<&Ext4ErrorCountIndicator> for Section {
                     "Last seen",
                     last_seen.format(ERROR_MOMENT_FORMAT).to_string(),
                 ),
-            ]))
-            .titled("History"),
+            ])),
         }
     }
 }

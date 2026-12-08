@@ -5,7 +5,10 @@ use sottomano_surfaces::{
     glyph_icons::phosphor::{Phosphor, Weight},
     hover_cards::{
         MouseGesture,
-        hover_card_body::{Section, dictionary_table, hover_card_source_delivery::HoverCard},
+        hover_card_body::{
+            Section, SectionBadge, SectionBody, dictionary_table,
+            hover_card_source_delivery::HoverCard,
+        },
         value_cells::LabeledValue,
     },
     indicator_group_identity::NodeName,
@@ -200,13 +203,14 @@ impl CardedNode for AdapterPowerControl {
     ) -> HoverCard {
         let readings = from_parent;
         let sections = {
-            vec![
-                Section::new(dictionary_table([
+            vec![Section {
+                title: "Status",
+                badge: SectionBadge::ShellBuilt,
+                body: SectionBody::from(dictionary_table([
                     LabeledValue::new("Adapter", readings.adapter.controller_name.as_str()),
                     LabeledValue::new("Power", power_description(&readings.adapter.power)),
-                ]))
-                .titled("Status"),
-            ]
+                ])),
+            }]
         };
         self.gestures(config, from_parent).hover_card(sections)
     }

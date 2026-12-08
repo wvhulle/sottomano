@@ -7,7 +7,7 @@ use sottomano_surfaces::{
         phosphor::{Phosphor, Weight},
     },
     hover_cards::{
-        hover_card_body::{Section, dictionary_table},
+        hover_card_body::{Section, SectionBadge, SectionBody, dictionary_table},
         value_cells::LabeledValue,
     },
     indicator_group_identity::IndicatorGroupFamily,
@@ -77,7 +77,11 @@ fn detailed_sections(machine: &VmwareMachine, clock: Clock) -> Vec<Section> {
         ),
         LabeledValue::new("PID", machine.listing.pid.to_string()),
     ]);
-    vec![Section::new(dictionary_table(detail_entries)).titled("Machine")]
+    vec![Section {
+        title: "Machine",
+        badge: SectionBadge::ShellBuilt,
+        body: SectionBody::from(dictionary_table(detail_entries)),
+    }]
 }
 
 impl ContainerFamily for VmwareFamily {
@@ -135,13 +139,14 @@ impl ContainerFamily for VmwareFamily {
 
     fn member_sections(member: &VmwareMember, clock: Clock) -> Vec<Section> {
         match member {
-            VmwareMember::Listed(listing) => vec![
-                Section::new(dictionary_table([
+            VmwareMember::Listed(listing) => vec![Section {
+                title: "Status",
+                badge: SectionBadge::ShellBuilt,
+                body: SectionBody::from(dictionary_table([
                     LabeledValue::new("State", "running"),
                     LabeledValue::new("PID", listing.pid.to_string()),
-                ]))
-                .titled("Status"),
-            ],
+                ])),
+            }],
             VmwareMember::Detailed(machine) => detailed_sections(machine, clock),
         }
     }

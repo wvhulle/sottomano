@@ -11,7 +11,7 @@ use sottomano_surfaces::{
         phosphor::{Phosphor, Weight},
     },
     hover_cards::hover_card_body::{
-        Section, SectionWidget,
+        Caption, SectionBody, SectionContent,
         hover_card_source_delivery::{AlertWatch, HoverCard},
     },
     indicator_group_identity::NodeName,
@@ -261,16 +261,16 @@ impl FilesystemPropertyIndicator<'_> {
     }
 }
 
-impl From<&FilesystemPropertyIndicator<'_>> for Section {
+impl From<&FilesystemPropertyIndicator<'_>> for SectionBody {
     fn from(filesystem_property_indicator: &FilesystemPropertyIndicator<'_>) -> Self {
         match filesystem_property_indicator {
-            FilesystemPropertyIndicator::Mount(row) => Section::from(row),
-            FilesystemPropertyIndicator::Volume(row) => Section::from(row),
-            FilesystemPropertyIndicator::Inodes(row) => Section::from(row),
-            FilesystemPropertyIndicator::MetadataRoom(row) => Section::from(row),
-            FilesystemPropertyIndicator::Compression(row) => Section::from(row),
-            FilesystemPropertyIndicator::Ext4Errors(row) => Section::from(row),
-            FilesystemPropertyIndicator::Ext4Writes(row) => Section::from(row),
+            FilesystemPropertyIndicator::Mount(row) => SectionBody::from(row),
+            FilesystemPropertyIndicator::Volume(row) => SectionBody::from(row),
+            FilesystemPropertyIndicator::Inodes(row) => SectionBody::from(row),
+            FilesystemPropertyIndicator::MetadataRoom(row) => SectionBody::from(row),
+            FilesystemPropertyIndicator::Compression(row) => SectionBody::from(row),
+            FilesystemPropertyIndicator::Ext4Errors(row) => SectionBody::from(row),
+            FilesystemPropertyIndicator::Ext4Writes(row) => SectionBody::from(row),
         }
     }
 }
@@ -389,10 +389,13 @@ impl CardedNode for MountedProperty {
         let sections = [readings
             .usage
             .section(|usage| match self.property.row(usage) {
-                Some(property_row) => Section::from(&property_row),
-                None => Section::new(SectionWidget::paragraph(
-                    "this filesystem has no such property",
-                )),
+                Some(property_row) => SectionBody::from(&property_row),
+                None => SectionBody {
+                    caption: Caption::Uncaptioned,
+                    content: SectionContent::Paragraph(
+                        "this filesystem has no such property".into(),
+                    ),
+                },
             })];
         self.gestures(config, from_parent).hover_card(sections)
     }

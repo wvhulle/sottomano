@@ -5,7 +5,10 @@ use sottomano_surfaces::{
     background_runtime::clock::Clock,
     glyph_icons::phosphor::{Phosphor, Weight},
     hover_cards::{
-        hover_card_body::{Section, dictionary_table, hover_card_source_delivery::HoverCard},
+        hover_card_body::{
+            Caption, SectionBody, SectionContent, dictionary_table,
+            hover_card_source_delivery::HoverCard,
+        },
         value_cells::LabeledValue,
     },
     indicator_group_identity::NodeName,
@@ -59,22 +62,24 @@ pub fn copilot_ccusage_alert(
         .with_quota_windows(ccusage.quotas(clock.utc()))
 }
 
-pub fn copilot_ccusage_section(ccusage: &CopilotCcusage) -> Section {
+pub fn copilot_ccusage_section(ccusage: &CopilotCcusage) -> SectionBody {
     let usage = &ccusage.period.usage;
-    Section::new(dictionary_table([
-        LabeledValue::new("Plan", "copilot-cli"),
-        LabeledValue::new(
-            "Monthly Budget",
-            Quantity::spend(usd(Decimal::from(ccusage.budget.monthly_limit_usd))),
-        ),
-        LabeledValue::new("Tokens", Quantity::count(usage.tokens)),
-        LabeledValue::new("Cost", Quantity::spend(usage.cost)),
-        LabeledValue::new("Models", usage.models.to_string()),
-    ]))
-    .captioned(format!(
-        "{}, from ccusage over local CLI session data",
-        ccusage.period.span.since.format(MONTH_HEADING_FORMAT)
-    ))
+    SectionBody {
+        caption: Caption::Captioned(format!(
+            "{}, from ccusage over local CLI session data",
+            ccusage.period.span.since.format(MONTH_HEADING_FORMAT)
+        )),
+        content: SectionContent::Table(dictionary_table([
+            LabeledValue::new("Plan", "copilot-cli"),
+            LabeledValue::new(
+                "Monthly Budget",
+                Quantity::spend(usd(Decimal::from(ccusage.budget.monthly_limit_usd))),
+            ),
+            LabeledValue::new("Tokens", Quantity::count(usage.tokens)),
+            LabeledValue::new("Cost", Quantity::spend(usage.cost)),
+            LabeledValue::new("Models", usage.models.to_string()),
+        ])),
+    }
 }
 
 pub struct CopilotCliSpend {

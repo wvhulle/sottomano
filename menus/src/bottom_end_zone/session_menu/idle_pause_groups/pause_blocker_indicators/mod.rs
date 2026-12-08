@@ -1,3 +1,6 @@
+use sottomano_surfaces::hover_cards::hover_card_body::{
+    Caption, SectionBadge, SectionBody, SectionContent,
+};
 pub(super) mod scheduled_shutdown;
 pub(super) mod sleep_obstacle_blockers;
 pub(super) mod sleep_state_answers;
@@ -192,9 +195,14 @@ pub(super) fn blocker_sections<'view>(
                 )
             };
             let (heading, caption) = cause.section_heading();
-            Section::new(blocker_table)
-                .titled(heading)
-                .captioned(caption)
+            Section {
+                title: heading,
+                badge: SectionBadge::ShellBuilt,
+                body: SectionBody {
+                    caption: Caption::Captioned(caption.into()),
+                    content: SectionContent::Table(blocker_table),
+                },
+            }
         })
         .collect()
 }

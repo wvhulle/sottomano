@@ -6,7 +6,8 @@ use sottomano_surfaces::{
     hover_cards::{
         MouseGesture,
         hover_card_body::{
-            Section, SectionWidget, dictionary_table, hover_card_source_delivery::HoverCard,
+            Caption, Section, SectionBadge, SectionBody, SectionContent, dictionary_table,
+            hover_card_source_delivery::HoverCard,
         },
         value_cells::LabeledValue,
     },
@@ -31,9 +32,12 @@ use crate::{
     top_start_zone::network_menu::interface_address_sections::link_stats_rows,
 };
 
-fn link_detail_section(port: &Port) -> Section {
+fn link_detail_section(port: &Port) -> SectionBody {
     let PortLink::Up(link) = &port.link else {
-        return Section::new(SectionWidget::paragraph("the link is down"));
+        return SectionBody {
+            caption: Caption::Uncaptioned,
+            content: SectionContent::Paragraph("the link is down".into()),
+        };
     };
     let profile_row = match &link.connection {
         ConnectionProfile::Named(profile) => {
@@ -41,7 +45,7 @@ fn link_detail_section(port: &Port) -> Section {
         }
         ConnectionProfile::Unassigned => None,
     };
-    Section::new(dictionary_table(profile_row.into_iter().chain(
+    SectionBody::from(dictionary_table(profile_row.into_iter().chain(
         link_stats_rows("Link Speed", link.speed, link.mtu, link.fault_counters),
     )))
 }
@@ -186,11 +190,14 @@ impl CardedNode for PortConnection {
     ) -> HoverCard {
         let readings = from_parent;
         let sections = [
-            Section::new(dictionary_table([
-                LabeledValue::new("Port", readings.port.name.as_str()),
-                LabeledValue::new("Connection", readings.port.link_state.label()),
-            ]))
-            .titled("Port"),
+            Section {
+                title: "Port",
+                badge: SectionBadge::ShellBuilt,
+                body: SectionBody::from(dictionary_table([
+                    LabeledValue::new("Port", readings.port.name.as_str()),
+                    LabeledValue::new("Connection", readings.port.link_state.label()),
+                ])),
+            },
             readings.port_detail_section(link_detail_section),
         ];
         self.gestures(config, from_parent).hover_card(sections)

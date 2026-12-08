@@ -11,7 +11,7 @@ use sottomano_surfaces::{
     hover_cards::{
         MouseGesture,
         hover_card_body::{
-            Section, SectionWidget, dictionary_table, headed_table,
+            Caption, SectionBody, SectionContent, dictionary_table, headed_table,
             hover_card_source_delivery::HoverCard,
         },
         keyed_record_table::{ColumnHeading, TableRecord},
@@ -114,17 +114,17 @@ fn peer_table_row(peer: &Peer) -> TableRecord<7> {
     )
 }
 
-fn tailscale_section(tailscale: &Tailscale, clock: Clock) -> Section {
+fn tailscale_section(tailscale: &Tailscale, clock: Clock) -> SectionBody {
     let tailnet = match tailscale {
         Tailscale::Running(tailnet) => tailnet,
         Tailscale::Starting => {
-            return Section::new(dictionary_table([LabeledValue::new(
+            return SectionBody::from(dictionary_table([LabeledValue::new(
                 "Tailscale",
                 "starting",
             )]));
         }
         Tailscale::Stopped => {
-            return Section::new(dictionary_table([LabeledValue::new(
+            return SectionBody::from(dictionary_table([LabeledValue::new(
                 "Tailscale",
                 "disconnected",
             )]));
@@ -134,7 +134,7 @@ fn tailscale_section(tailscale: &Tailscale, clock: Clock) -> Section {
         .health_warnings
         .iter()
         .map(|warning| LabeledValue::new("Health", warning.as_str()).level(Severity::Warning));
-    Section::new(dictionary_table(
+    SectionBody::from(dictionary_table(
         [
             LabeledValue::new("Tailscale", "connected"),
             LabeledValue::new("Tailnet", tailnet.tailnet_name.as_str()),
@@ -162,11 +162,14 @@ fn tailscale_section(tailscale: &Tailscale, clock: Clock) -> Section {
     ))
 }
 
-fn online_peers_section(online: &OnlinePeers) -> Section {
+fn online_peers_section(online: &OnlinePeers) -> SectionBody {
     if online.peers.is_empty() {
-        return Section::new(SectionWidget::paragraph("no peers online"));
+        return SectionBody {
+            caption: Caption::Uncaptioned,
+            content: SectionContent::Paragraph("no peers online".into()),
+        };
     }
-    Section::new(
+    SectionBody::from(
         headed_table(
             [
                 ColumnHeading::titled("IP").align_x(Horizontal::Left),

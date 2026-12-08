@@ -11,7 +11,7 @@ use sottomano_surfaces::{
     },
     hover_cards::{
         hover_card_body::{
-            Section, SectionWidget, dictionary_table, headed_grouped_table,
+            Caption, SectionBody, SectionContent, dictionary_table, headed_grouped_table,
             hover_card_source_delivery::HoverCard,
         },
         keyed_record_table::{ColumnHeading, TableRecord},
@@ -117,7 +117,7 @@ fn progress_cell(task: &OpenTask) -> ValueCell {
     }
 }
 
-fn open_tasks_section(open_tasks: &OpenTaskList, clock: Clock) -> Section {
+fn open_tasks_section(open_tasks: &OpenTaskList, clock: Clock) -> SectionBody {
     let now = clock.local();
     let provider = &open_tasks.provider;
     let with_deadline: Vec<&OpenTask> = open_tasks
@@ -144,35 +144,40 @@ fn open_tasks_section(open_tasks: &OpenTaskList, clock: Clock) -> Section {
         open_tasks.task_list_count
     );
     if rows.is_empty() {
-        return Section::new(SectionWidget::paragraph("no open tasks with a deadline"))
-            .captioned(caption);
+        return SectionBody {
+            caption: Caption::Captioned(caption),
+            content: SectionContent::Paragraph("no open tasks with a deadline".into()),
+        };
     }
-    Section::new(
-        headed_grouped_table(
-            [
-                ColumnHeading::titled("Day"),
-                ColumnHeading::titled("Time"),
-                ColumnHeading::titled("Priority"),
-                ColumnHeading::titled("Progress"),
-            ],
-            rows.chunk_by(|earlier, later| earlier.due_on() == later.due_on()),
-        )
-        .truncated_to(LISTED_TASKS)
-        .without_blank_columns(ValueCell::is_blank),
-    )
-    .captioned(caption)
+    SectionBody {
+        caption: Caption::Captioned(caption),
+        content: SectionContent::Table(
+            headed_grouped_table(
+                [
+                    ColumnHeading::titled("Day"),
+                    ColumnHeading::titled("Time"),
+                    ColumnHeading::titled("Priority"),
+                    ColumnHeading::titled("Progress"),
+                ],
+                rows.chunk_by(|earlier, later| earlier.due_on() == later.due_on()),
+            )
+            .truncated_to(LISTED_TASKS)
+            .without_blank_columns(ValueCell::is_blank),
+        ),
+    }
 }
 
-fn tasks_app_section(tasks_app: &TasksAppLink) -> Section {
+fn tasks_app_section(tasks_app: &TasksAppLink) -> SectionBody {
     match nextcloud_app_link(
         "open Tasks",
         &tasks_app.provider,
         NextcloudWebRoot::tasks_app,
     ) {
-        Some(link) => Section::new(dictionary_table([link])),
-        None => Section::new(SectionWidget::paragraph(
-            "the CalDAV server has no web app to link",
-        )),
+        Some(link) => SectionBody::from(dictionary_table([link])),
+        None => SectionBody {
+            caption: Caption::Uncaptioned,
+            content: SectionContent::Paragraph("the CalDAV server has no web app to link".into()),
+        },
     }
 }
 

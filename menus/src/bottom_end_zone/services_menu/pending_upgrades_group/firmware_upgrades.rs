@@ -14,7 +14,8 @@ use sottomano_surfaces::{
     glyph_icons::phosphor::{Phosphor, Weight},
     hover_cards::{
         hover_card_body::{
-            Section, SectionWidget, headed_table, hover_card_source_delivery::HoverCard,
+            Caption, SectionBody, SectionContent, headed_table,
+            hover_card_source_delivery::HoverCard,
         },
         keyed_record_table::{ColumnHeading, TableRecord},
         value_cells::ValueCell,
@@ -62,11 +63,14 @@ pub(super) fn firmware_upgrades_badge(upgrades: &[FirmwareUpgrade]) -> usize {
     upgrades.len()
 }
 
-pub(super) fn firmware_upgrades_section(upgrades: &[FirmwareUpgrade]) -> Section {
+pub(super) fn firmware_upgrades_section(upgrades: &[FirmwareUpgrade]) -> SectionBody {
     if upgrades.is_empty() {
-        return Section::new(SectionWidget::paragraph("no firmware upgrades offered"));
+        return SectionBody {
+            caption: Caption::Uncaptioned,
+            content: SectionContent::Paragraph("no firmware upgrades offered".into()),
+        };
     }
-    Section::new(headed_table(
+    SectionBody::from(headed_table(
         [
             ColumnHeading::titled("Vendor").align_x(Horizontal::Left),
             ColumnHeading::titled("Installed"),

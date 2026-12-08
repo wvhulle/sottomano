@@ -12,7 +12,7 @@ use sottomano_surfaces::{
     },
     hover_cards::{
         hover_card_body::{
-            LineOverflow, Section, SectionWidget, dictionary_table, headed_grouped_table,
+            Caption, SectionBody, SectionContent, dictionary_table, headed_grouped_table,
             hover_card_source_delivery::HoverCard,
         },
         keyed_record_table::{ColumnHeading, TableRecord},
@@ -193,7 +193,7 @@ fn upcoming_events_state(upcoming_events: &UpcomingEventList, clock: Clock) -> S
     }
 }
 
-fn upcoming_events_section(upcoming_events: &UpcomingEventList, clock: Clock) -> Section {
+fn upcoming_events_section(upcoming_events: &UpcomingEventList, clock: Clock) -> SectionBody {
     let now = clock.local();
     let rows: Vec<_> = upcoming_events
         .events
@@ -214,33 +214,38 @@ fn upcoming_events_section(upcoming_events: &UpcomingEventList, clock: Clock) ->
         calendar_count_caption(upcoming_events.calendar_count)
     );
     if rows.is_empty() {
-        return Section::new(SectionWidget::paragraph("no upcoming events")).captioned(caption);
+        return SectionBody {
+            caption: Caption::Captioned(caption),
+            content: SectionContent::Paragraph("no upcoming events".into()),
+        };
     }
-    Section::new(
-        headed_grouped_table(
-            [
-                ColumnHeading::titled("Date"),
-                ColumnHeading::titled("Time"),
-                ColumnHeading::titled("Location").align_x(Horizontal::Left),
-            ],
-            rows.chunk_by(|earlier, later| earlier.starts_on() == later.starts_on()),
-        )
-        .truncated_to(LISTED_EVENTS),
-    )
-    .line_overflow(LineOverflow::ScrollSideways)
-    .captioned(caption)
+    SectionBody {
+        caption: Caption::Captioned(caption),
+        content: SectionContent::WideTable(
+            headed_grouped_table(
+                [
+                    ColumnHeading::titled("Date"),
+                    ColumnHeading::titled("Time"),
+                    ColumnHeading::titled("Location").align_x(Horizontal::Left),
+                ],
+                rows.chunk_by(|earlier, later| earlier.starts_on() == later.starts_on()),
+            )
+            .truncated_to(LISTED_EVENTS),
+        ),
+    }
 }
 
-fn calendar_app_section(calendar_app: &CalendarAppLink) -> Section {
+fn calendar_app_section(calendar_app: &CalendarAppLink) -> SectionBody {
     match nextcloud_app_link(
         "open Calendar",
         &calendar_app.provider,
         NextcloudWebRoot::calendar_app,
     ) {
-        Some(link) => Section::new(dictionary_table([link])),
-        None => Section::new(SectionWidget::paragraph(
-            "the CalDAV server has no web app to link",
-        )),
+        Some(link) => SectionBody::from(dictionary_table([link])),
+        None => SectionBody {
+            caption: Caption::Uncaptioned,
+            content: SectionContent::Paragraph("the CalDAV server has no web app to link".into()),
+        },
     }
 }
 

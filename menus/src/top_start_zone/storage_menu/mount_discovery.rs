@@ -1,16 +1,19 @@
 use sottomano_surfaces::hover_cards::{
-    hover_card_body::{Section, SectionWidget, dictionary_table},
+    hover_card_body::{Caption, Section, SectionBody, SectionContent, dictionary_table},
     value_cells::LabeledValue,
 };
 use sottomano_system_readings::disk_storage::block_filesystem_mounts::BlockFilesystemDiscovery;
 
 use crate::group_indicators::subscribed_snapshot::SubscribedSnapshot;
 
-fn block_filesystem_discovery_section(discovery: &BlockFilesystemDiscovery) -> Section {
+fn block_filesystem_discovery_section(discovery: &BlockFilesystemDiscovery) -> SectionBody {
     if discovery.filesystems.is_empty() {
-        return Section::new(SectionWidget::paragraph("no mounted block filesystems"));
+        return SectionBody {
+            caption: Caption::Uncaptioned,
+            content: SectionContent::Paragraph("no mounted block filesystems".into()),
+        };
     }
-    Section::new(dictionary_table(discovery.filesystems.iter().map(
+    SectionBody::from(dictionary_table(discovery.filesystems.iter().map(
         |filesystem| {
             LabeledValue::new(
                 filesystem.primary_mount_point().display().to_string(),

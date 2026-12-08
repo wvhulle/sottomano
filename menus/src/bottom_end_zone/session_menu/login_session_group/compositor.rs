@@ -13,7 +13,10 @@ use sottomano_surfaces::{
         simple_icons::SimpleIcon,
     },
     hover_cards::{
-        hover_card_body::{Section, dictionary_table, hover_card_source_delivery::HoverCard},
+        hover_card_body::{
+            Caption, Section, SectionBody, SectionContent, dictionary_table,
+            hover_card_source_delivery::HoverCard,
+        },
         value_cells::{LabeledValue, ValueCell},
     },
     indicator_group_identity::NodeName,
@@ -52,22 +55,26 @@ fn compositor_glyph(identity: &SessionIdentity) -> IconGlyph {
     }
 }
 
-fn compositor_section(identity: &SessionIdentity) -> Section {
-    Section::new(dictionary_table([
-        LabeledValue::new("Protocol", identity.session_type.clone()),
-        LabeledValue::new(
-            "Wiki",
-            ValueCell::BrandedLink {
-                label: "Wayland".to_owned(),
-                url: "https://wiki.archlinux.org/title/Wayland".to_owned(),
-                glyph: SimpleIcon::ArchLinux.into(),
-            },
+fn compositor_section(identity: &SessionIdentity) -> SectionBody {
+    SectionBody {
+        caption: Caption::Captioned(
+            "The compositor draws every window and routes input; apps connect to it.".into(),
         ),
-    ]))
-    .captioned("The compositor draws every window and routes input; apps connect to it.")
+        content: SectionContent::Table(dictionary_table([
+            LabeledValue::new("Protocol", identity.session_type.clone()),
+            LabeledValue::new(
+                "Wiki",
+                ValueCell::BrandedLink {
+                    label: "Wayland".to_owned(),
+                    url: "https://wiki.archlinux.org/title/Wayland".to_owned(),
+                    glyph: SimpleIcon::ArchLinux.into(),
+                },
+            ),
+        ])),
+    }
 }
 
-fn graphical_session_section(graphical_session: &GraphicalSession) -> Section {
+fn graphical_session_section(graphical_session: &GraphicalSession) -> SectionBody {
     let mut entries = vec![
         LabeledValue::new("Runs", graphical_session.compositor_version.clone()),
         LabeledValue::new(
@@ -92,8 +99,10 @@ fn graphical_session_section(graphical_session: &GraphicalSession) -> Section {
             session_desktop.clone(),
         ));
     }
-    Section::new(dictionary_table(entries))
-        .captioned("Apps find the compositor through these sockets.")
+    SectionBody {
+        caption: Caption::Captioned("Apps find the compositor through these sockets.".into()),
+        content: SectionContent::Table(dictionary_table(entries)),
+    }
 }
 
 pub struct CompositorRow {

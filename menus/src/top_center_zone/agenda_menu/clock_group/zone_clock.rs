@@ -14,7 +14,7 @@ use sottomano_surfaces::{
         phosphor::{Phosphor, Weight},
     },
     hover_cards::{
-        hover_card_body::{Section, dictionary_table, hover_card_source_delivery::HoverCard},
+        hover_card_body::{SectionBody, dictionary_table, hover_card_source_delivery::HoverCard},
         value_cells::{LabeledValue, ValueCell},
     },
     indicator_group_identity::NodeName,
@@ -84,10 +84,10 @@ impl ZoneTime {
     }
 }
 
-impl From<&ZoneTime> for Section {
+impl From<&ZoneTime> for SectionBody {
     fn from(zone_time: &ZoneTime) -> Self {
         let there = zone_time.there();
-        Section::new(dictionary_table([
+        SectionBody::from(dictionary_table([
             LabeledValue::new("Zone", zone_time.time_zone.name().to_owned()),
             LabeledValue::new("Abbreviation", there.format("%Z").to_string()),
             LabeledValue::new("UTC offset", there.format("%:z").to_string()),
@@ -206,7 +206,7 @@ impl CardedNode for ZoneClock {
         from_parent: Self::FromParent<'node>,
         _parent_state: Self::ParentState<'node>,
     ) -> HoverCard {
-        let sections = self.time.section(|snapshot| Section::from(snapshot));
+        let sections = self.time.section(|snapshot| SectionBody::from(snapshot));
         self.gestures(config, from_parent).hover_card([sections])
     }
 }

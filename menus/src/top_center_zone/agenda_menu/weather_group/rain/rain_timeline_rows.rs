@@ -3,7 +3,7 @@ use iced::alignment::Horizontal;
 use sottomano_surfaces::{
     glyph_icons::icon_glyph::IconGlyph,
     hover_cards::{
-        hover_card_body::{Section, headed_grouped_table},
+        hover_card_body::{SectionBody, headed_grouped_table},
         keyed_record_table::{ColumnHeading, TableRecord},
         value_cells::ValueCell,
     },
@@ -139,13 +139,12 @@ pub(super) fn rain_timeline<'forecast>(
         .collect()
 }
 
-pub(super) fn rain_timeline_section(rows: &[RainTimelineRow<'_>]) -> Section {
-    Section::new(
+pub(super) fn rain_timeline_section(rows: &[RainTimelineRow<'_>]) -> SectionBody {
+    SectionBody::from(
         headed_grouped_table(
             TIMELINE_HEADINGS,
             rows.chunk_by(|earlier, later| earlier.starting_hour() == later.starting_hour()),
         )
         .marked_as_continuing(),
     )
-    .titled("Timeline")
 }

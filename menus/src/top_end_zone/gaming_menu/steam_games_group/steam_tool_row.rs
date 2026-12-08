@@ -3,7 +3,10 @@ use iced::Element;
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
     hover_cards::{
-        hover_card_body::{Section, dictionary_table, hover_card_source_delivery::HoverCard},
+        hover_card_body::{
+            Section, SectionBadge, SectionBody, dictionary_table,
+            hover_card_source_delivery::HoverCard,
+        },
         value_cells::LabeledValue,
     },
     indicator_group_identity::NodeName,
@@ -24,9 +27,9 @@ fn tool_section(
     installed_app: &InstalledSteamApp,
     folder_usage: &SteamLibraryFolderUsage,
     config: &Config,
-) -> Section {
+) -> SectionBody {
     let locale = config.calendar.locale;
-    Section::new(dictionary_table([
+    SectionBody::from(dictionary_table([
         LabeledValue::new(
             "Folder",
             installed_app.install_directory.display().to_string(),
@@ -37,7 +40,6 @@ fn tool_section(
         ),
         LabeledValue::new("App id", installed_app.app_id.number.to_string()),
     ]))
-    .titled("Installed")
 }
 
 pub struct SteamToolRow {
@@ -113,10 +115,10 @@ impl CardedNode for SteamToolRow {
         from_parent: Self::FromParent<'node>,
         _parent_state: Self::ParentState<'node>,
     ) -> HoverCard {
-        self.gestures(config, from_parent).hover_card([tool_section(
-            from_parent.installed_app,
-            from_parent.folder_usage,
-            config,
-        )])
+        self.gestures(config, from_parent).hover_card([Section {
+            title: "Installed",
+            badge: SectionBadge::ShellBuilt,
+            body: tool_section(from_parent.installed_app, from_parent.folder_usage, config),
+        }])
     }
 }

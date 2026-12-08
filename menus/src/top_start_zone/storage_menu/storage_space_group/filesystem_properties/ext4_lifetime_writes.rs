@@ -1,7 +1,7 @@
 use chrono::Locale;
 use sottomano_surfaces::{
     hover_cards::{
-        hover_card_body::{Section, dictionary_table},
+        hover_card_body::{SectionBody, dictionary_table},
         value_cells::LabeledValue,
     },
     localized_text::localized_quantities::Quantity,
@@ -18,9 +18,9 @@ impl Ext4LifetimeWritesIndicator {
     }
 }
 
-impl From<&Ext4LifetimeWritesIndicator> for Section {
+impl From<&Ext4LifetimeWritesIndicator> for SectionBody {
     fn from(ext4_lifetime_writes_indicator: &Ext4LifetimeWritesIndicator) -> Self {
-        Section::new(dictionary_table([
+        SectionBody::from(dictionary_table([
             LabeledValue::new(
                 "Written over lifetime",
                 Quantity::size(ext4_lifetime_writes_indicator.counters.lifetime_written),
@@ -30,6 +30,5 @@ impl From<&Ext4LifetimeWritesIndicator> for Section {
                 Quantity::size(ext4_lifetime_writes_indicator.counters.written_since_mount),
             ),
         ]))
-        .titled("Totals")
     }
 }

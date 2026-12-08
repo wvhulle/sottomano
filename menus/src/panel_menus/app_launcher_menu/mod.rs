@@ -1,3 +1,4 @@
+use sottomano_surfaces::hover_cards::hover_card_body::{SectionBadge, SectionBody};
 mod app_launcher_menu_entries;
 pub mod app_ranking;
 mod launch_usage;
@@ -165,7 +166,11 @@ impl AppLauncherMenu {
         if app.launch_surface == LaunchSurface::Terminal {
             entry_rows.push(LabeledValue::new("Runs in", "a terminal".to_owned()));
         }
-        vec![Section::new(dictionary_table(entry_rows)).titled("Desktop entry")]
+        vec![Section {
+            title: "Desktop entry",
+            badge: SectionBadge::ShellBuilt,
+            body: SectionBody::from(dictionary_table(entry_rows)),
+        }]
     }
 
     pub fn update(&mut self, message: AppLauncherMessage, config: &Config) -> Action {

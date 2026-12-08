@@ -13,7 +13,8 @@ use sottomano_surfaces::{
     },
     hover_cards::{
         hover_card_body::{
-            Section, dictionary_table, headed_table, hover_card_source_delivery::HoverCard,
+            Caption, Section, SectionBadge, SectionBody, SectionContent, dictionary_table,
+            headed_table, hover_card_source_delivery::HoverCard,
         },
         keyed_record_table::{ColumnHeading, TableRecord},
         value_cells::{LabeledValue, ValueCell},
@@ -55,33 +56,35 @@ pub(crate) fn best_models_panel_visibility(rankings: &OpenRouterModelRankings) -
     }
 }
 
-pub(crate) fn best_models_section(rankings: &OpenRouterModelRankings) -> Section {
+pub(crate) fn best_models_section(rankings: &OpenRouterModelRankings) -> SectionBody {
     let unscored_note = match rankings.unscored_count {
         0 => String::new(),
         unscored => format!(" {unscored} affordable models have no Intelligence Index."),
     };
-    Section::new(
-        headed_table(
-            [
-                ColumnHeading::titled("Intelligence"),
-                ColumnHeading::titled("In/Mtok"),
-                ColumnHeading::titled("Out/Mtok"),
-                ColumnHeading::titled("Context"),
-                ColumnHeading::titled("Page"),
-            ],
-            rankings.best_first.iter().map(scored_model_table_row),
-        )
-        .truncated_to(LISTED_MODELS),
-    )
-    .captioned(format!(
-        "Tool-capable models up to {} blended per million tokens, by Intelligence Index from \
-         Artificial Analysis via OpenRouter.{unscored_note}",
-        spend_text(&rankings.max_blended_per_million)
-    ))
+    SectionBody {
+        caption: Caption::Captioned(format!(
+            "Tool-capable models up to {} blended per million tokens, by Intelligence Index from \
+             Artificial Analysis via OpenRouter.{unscored_note}",
+            spend_text(&rankings.max_blended_per_million)
+        )),
+        content: SectionContent::Table(
+            headed_table(
+                [
+                    ColumnHeading::titled("Intelligence"),
+                    ColumnHeading::titled("In/Mtok"),
+                    ColumnHeading::titled("Out/Mtok"),
+                    ColumnHeading::titled("Context"),
+                    ColumnHeading::titled("Page"),
+                ],
+                rankings.best_first.iter().map(scored_model_table_row),
+            )
+            .truncated_to(LISTED_MODELS),
+        ),
+    }
 }
 
-fn ranking_sources_section() -> Section {
-    Section::new(dictionary_table([
+fn ranking_sources_section() -> SectionBody {
+    SectionBody::from(dictionary_table([
         LabeledValue::new(
             "Benchmarks",
             ValueCell::Link {
@@ -97,7 +100,6 @@ fn ranking_sources_section() -> Section {
             },
         ),
     ]))
-    .titled("Sources")
 }
 
 fn scored_model_table_row(scored: &ScoredModel) -> TableRecord<5> {
@@ -253,7 +255,11 @@ impl CardedNode for BestModels {
     ) -> HoverCard {
         self.gestures(config, from_parent).hover_card([
             self.rankings.section(best_models_section),
-            ranking_sources_section(),
+            Section {
+                title: "Sources",
+                badge: SectionBadge::ShellBuilt,
+                body: ranking_sources_section(),
+            },
         ])
     }
 }

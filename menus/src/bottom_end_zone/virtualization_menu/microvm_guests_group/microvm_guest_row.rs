@@ -12,7 +12,10 @@ use sottomano_surfaces::{
         phosphor::{Phosphor, Weight},
     },
     hover_cards::{
-        hover_card_body::{Section, dictionary_table, hover_card_source_delivery::HoverCard},
+        hover_card_body::{
+            Section, SectionBadge, SectionBody, dictionary_table,
+            hover_card_source_delivery::HoverCard,
+        },
         value_cells::LabeledValue,
     },
     indicator_group_identity::NodeName,
@@ -373,26 +376,30 @@ impl CardedNode for MicrovmGuestRow {
                     managed_guest: ManagedGuest::Running(machine),
                     ..
                 }
-                | MicrovmRecord::Guest(machine) => vec![
-                    Section::new(dictionary_table(guest_entries(machine, clock))).titled("Machine"),
-                ],
+                | MicrovmRecord::Guest(machine) => vec![Section {
+                    title: "Machine",
+                    badge: SectionBadge::ShellBuilt,
+                    body: SectionBody::from(dictionary_table(guest_entries(machine, clock))),
+                }],
                 MicrovmRecord::Unit {
                     unit,
                     managed_guest: ManagedGuest::NotRunning,
-                } => vec![
-                    Section::new(dictionary_table([
+                } => vec![Section {
+                    title: "Status",
+                    badge: SectionBadge::ShellBuilt,
+                    body: SectionBody::from(dictionary_table([
                         LabeledValue::new("State", activity_text(self.unit_activity())),
                         LabeledValue::new("Unit", unit.unit_name.clone()),
-                    ]))
-                    .titled("Status"),
-                ],
-                MicrovmRecord::Listed(_) => vec![
-                    Section::new(dictionary_table([LabeledValue::new(
+                    ])),
+                }],
+                MicrovmRecord::Listed(_) => vec![Section {
+                    title: "Status",
+                    badge: SectionBadge::ShellBuilt,
+                    body: SectionBody::from(dictionary_table([LabeledValue::new(
                         "State",
                         ContainerRunState::Running.label(),
-                    )]))
-                    .titled("Status"),
-                ],
+                    )])),
+                }],
             }
         };
         self.gestures(config, from_parent).hover_card(sections)

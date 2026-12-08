@@ -1,4 +1,6 @@
-use sottomano_surfaces::hover_cards::hover_card_body::hover_card_source_delivery::HoverCard;
+use sottomano_surfaces::hover_cards::hover_card_body::{
+    SectionBody, hover_card_source_delivery::HoverCard,
+};
 
 use crate::group_indicators::node_tree::{CardedNode, GroupState};
 pub(super) mod track_hover_card;
@@ -77,7 +79,7 @@ pub(super) fn label_spans<'view>(config: &Config, media: &Media) -> Vec<Span<'vi
 
 pub(super) fn player_section(player_snapshot: &SubscribedSnapshot<Media>) -> Section {
     player_snapshot.section(|media| {
-        Section::new(dictionary_table([
+        SectionBody::from(dictionary_table([
             LabeledValue::new("Player", media.identity.clone()),
             LabeledValue::new("State", media.status.label()),
         ]))

@@ -16,7 +16,8 @@ use sottomano_surfaces::{
     glyph_icons::phosphor::{Phosphor, Weight},
     hover_cards::{
         hover_card_body::{
-            Section, SectionWidget, headed_table, hover_card_source_delivery::HoverCard,
+            Caption, Section, SectionBody, SectionContent, headed_table,
+            hover_card_source_delivery::HoverCard,
         },
         keyed_record_table::{ColumnHeading, TableRecord},
         value_cells::ValueCell,
@@ -94,20 +95,27 @@ pub(super) fn coredump_log_panel_visibility(entries: &[CoredumpEntry]) -> Presen
     shown_while_alerting(entries.iter().map(|entry| entry.severity))
 }
 
-pub(super) fn coredump_log_section(entries: &[CoredumpEntry]) -> Section {
+pub(super) fn coredump_log_section(entries: &[CoredumpEntry]) -> SectionBody {
     if entries.is_empty() {
-        return Section::new(SectionWidget::paragraph("no crashes in the last hour"));
+        return SectionBody {
+            caption: Caption::Uncaptioned,
+            content: SectionContent::Paragraph("no crashes in the last hour".into()),
+        };
     }
-    Section::new(headed_table(
-        [
-            ColumnHeading::titled("Process").align_x(Horizontal::Left),
-            ColumnHeading::titled("Signal").align_x(Horizontal::Left),
-            ColumnHeading::titled("PID"),
-            ColumnHeading::titled("Unit").align_x(Horizontal::Left),
-        ],
-        entries.iter().map(coredump_entry_table_row),
-    ))
-    .captioned("Programs that crashed in the last hour, as recorded by systemd-coredump.")
+    SectionBody {
+        caption: Caption::Captioned(
+            "Programs that crashed in the last hour, as recorded by systemd-coredump.".into(),
+        ),
+        content: SectionContent::Table(headed_table(
+            [
+                ColumnHeading::titled("Process").align_x(Horizontal::Left),
+                ColumnHeading::titled("Signal").align_x(Horizontal::Left),
+                ColumnHeading::titled("PID"),
+                ColumnHeading::titled("Unit").align_x(Horizontal::Left),
+            ],
+            entries.iter().map(coredump_entry_table_row),
+        )),
+    }
 }
 
 pub struct CoredumpLog {

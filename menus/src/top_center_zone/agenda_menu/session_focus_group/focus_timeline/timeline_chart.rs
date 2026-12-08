@@ -4,7 +4,8 @@ use sottomano_surfaces::{
     background_runtime::clock::Clock,
     glyph_icons::phosphor::{Phosphor, Weight},
     hover_cards::hover_card_body::{
-        Section, hover_card_figure_payloads::timeline_widget, hover_card_source_delivery::HoverCard,
+        Caption, Section, SectionBadge, SectionBody, SectionContent,
+        hover_card_figure_payloads::timeline_widget, hover_card_source_delivery::HoverCard,
     },
     indicator_group_identity::NodeName,
     shell_theme::{
@@ -147,13 +148,25 @@ impl CardedNode for FocusTimelineChart {
                 .ledger
                 .accounted(&config.panel_menus.agenda.session_focus);
             vec![
-                Section::new(timeline_widget(readings.focus_timeline(config).timeline(
-                    clock.utc(),
-                    config.calendar.locale,
-                    resolved_text_face(&config.theme.font),
-                )))
-                .titled("Last 24 hours"),
-                BreakLog { accounting }.focus_settings(),
+                Section {
+                    title: "Last 24 hours",
+                    badge: SectionBadge::ShellBuilt,
+                    body: SectionBody {
+                        caption: Caption::Uncaptioned,
+                        content: SectionContent::Drawn(timeline_widget(
+                            readings.focus_timeline(config).timeline(
+                                clock.utc(),
+                                config.calendar.locale,
+                                resolved_text_face(&config.theme.font),
+                            ),
+                        )),
+                    },
+                },
+                Section {
+                    title: "Settings",
+                    badge: SectionBadge::ShellBuilt,
+                    body: BreakLog { accounting }.focus_settings(),
+                },
             ]
         };
         self.gestures(config, from_parent).hover_card(sections)

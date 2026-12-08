@@ -10,7 +10,8 @@ use sottomano_surfaces::{
     },
     hover_cards::{
         hover_card_body::{
-            Section, SectionWidget, dictionary_table, hover_card_source_delivery::HoverCard,
+            Caption, Section, SectionBadge, SectionBody, SectionContent, dictionary_table,
+            hover_card_source_delivery::HoverCard,
         },
         input_report_sections::{KernelErrorListing, MeasuredReportTiming, ReportHealth},
         value_cells::LabeledValue,
@@ -121,32 +122,50 @@ impl ControllerLink<'_> {
                     }
                 };
                 vec![
-                    Section::new(dictionary_table(
-                        [
-                            LabeledValue::new("Wi-Fi network", network_name),
-                            LabeledValue::new("Frequency", Quantity::clock_megahertz(frequency)),
-                            LabeledValue::new(
-                                "Channel",
-                                two_point_four_gigahertz_channel(frequency).to_string(),
-                            ),
-                        ]
-                        .into_iter()
-                        .chain(ethernet),
-                    ))
-                    .titled("Interference"),
-                    Section::new(SectionWidget::paragraph(remedy)).titled("Shared radio band"),
+                    Section {
+                        title: "Interference",
+                        badge: SectionBadge::ShellBuilt,
+                        body: SectionBody::from(dictionary_table(
+                            [
+                                LabeledValue::new("Wi-Fi network", network_name),
+                                LabeledValue::new(
+                                    "Frequency",
+                                    Quantity::clock_megahertz(frequency),
+                                ),
+                                LabeledValue::new(
+                                    "Channel",
+                                    two_point_four_gigahertz_channel(frequency).to_string(),
+                                ),
+                            ]
+                            .into_iter()
+                            .chain(ethernet),
+                        )),
+                    },
+                    Section {
+                        title: "Shared radio band",
+                        badge: SectionBadge::ShellBuilt,
+                        body: SectionBody {
+                            caption: Caption::Uncaptioned,
+                            content: SectionContent::Paragraph(remedy.into()),
+                        },
+                    },
                 ]
             }
             _ if matches!(self.transport, GamepadTransport::Bluetooth { .. })
                 && self.link_stability() == LinkStability::Unstable =>
             {
-                vec![
-                    Section::new(SectionWidget::paragraph(
-                        "Move the controller closer to the Bluetooth adapter, or connect it by \
-                         cable.",
-                    ))
-                    .titled("Unstable Bluetooth link"),
-                ]
+                vec![Section {
+                    title: "Unstable Bluetooth link",
+                    badge: SectionBadge::ShellBuilt,
+                    body: SectionBody {
+                        caption: Caption::Uncaptioned,
+                        content: SectionContent::Paragraph(
+                            "Move the controller closer to the Bluetooth adapter, or connect it \
+                             by cable."
+                                .into(),
+                        ),
+                    },
+                }]
             }
             _ => Vec::new(),
         }
@@ -186,19 +205,23 @@ impl ControllerLink<'_> {
 
     pub fn sections(&self) -> Vec<Section> {
         [
-            Some(
-                self.report_timing
-                    .report_section("Controller reports, last 2 s"),
-            ),
-            KernelErrorListing {
-                kernel_errors: &self.kernel_errors,
-            }
-            .section(),
+            Section {
+                title: "Controller reports, last 2 s",
+                badge: SectionBadge::ShellBuilt,
+                body: self.report_timing.report_body(),
+            },
+            Section {
+                title: "Kernel messages",
+                badge: SectionBadge::ShellBuilt,
+                body: KernelErrorListing {
+                    kernel_errors: &self.kernel_errors,
+                }
+                .body(),
+            },
         ]
         .into_iter()
-        .flatten()
         .chain(self.interference_sections())
-        .collect::<Vec<_>>()
+        .collect()
     }
 }
 

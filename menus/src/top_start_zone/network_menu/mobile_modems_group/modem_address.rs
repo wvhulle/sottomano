@@ -7,7 +7,10 @@ use sottomano_surfaces::{
     background_runtime::clock::Clock,
     glyph_icons::icon_glyph::IconGlyph,
     hover_cards::{
-        hover_card_body::{Section, dictionary_table, hover_card_source_delivery::HoverCard},
+        hover_card_body::{
+            Section, SectionBadge, SectionBody, dictionary_table,
+            hover_card_source_delivery::HoverCard,
+        },
         value_cells::LabeledValue,
     },
     indicator_group_identity::NodeName,
@@ -118,13 +121,14 @@ impl CardedNode for ModemAddress {
             let BearerAddress::Assigned(address) = self.family_address(readings) else {
                 break 'sections Vec::new();
             };
-            vec![
-                Section::new(dictionary_table([LabeledValue::new(
+            vec![Section {
+                title: "Address",
+                badge: SectionBadge::ShellBuilt,
+                body: SectionBody::from(dictionary_table([LabeledValue::new(
                     "Address",
                     address.as_str(),
-                )]))
-                .titled("Address"),
-            ]
+                )])),
+            }]
         };
         self.gestures(config, from_parent).hover_card(sections)
     }

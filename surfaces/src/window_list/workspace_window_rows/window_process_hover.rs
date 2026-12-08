@@ -8,7 +8,7 @@ use sottomano_toml_config::Config;
 use super::{WindowList, WindowListMessage};
 use crate::{
     background_runtime::clock::Clock,
-    hover_cards::hover_card_body::Section,
+    hover_cards::hover_card_body::{Caption, Section, SectionBody, SectionContent},
     window_list::{
         process_tree::process_tree_widget,
         window_hover_card::{inspection_section, nix_package_facts_section},
@@ -75,7 +75,10 @@ impl WindowList {
                 let kept = window_processes
                     .window_terminal_pids(window)
                     .map_or_else(|| tree.clone(), |kept| tree.pruned_to(kept));
-                Section::new(process_tree_widget(&kept, &self.folding))
+                SectionBody {
+                    caption: Caption::Uncaptioned,
+                    content: SectionContent::Drawn(process_tree_widget(&kept, &self.folding)),
+                }
             }),
         ]
         .into()

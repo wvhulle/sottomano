@@ -1,7 +1,7 @@
 use rust_decimal::Decimal;
 use sottomano_surfaces::{
     hover_cards::{
-        hover_card_body::{Section, dictionary_table},
+        hover_card_body::{SectionBody, dictionary_table},
         value_cells::LabeledValue,
     },
     localized_text::localized_quantities::Quantity,
@@ -16,11 +16,12 @@ pub const WEEK_HEADING_FORMAT: &str = "Week Since %a %-d %b";
 
 pub const MONTH_HEADING_FORMAT: &str = "%B";
 
-pub fn spend_forecast_basis_section(sources: impl IntoIterator<Item = LabeledValue>) -> Section {
-    Section::new(dictionary_table(sources.into_iter().chain([
+pub fn spend_forecast_basis_section(
+    sources: impl IntoIterator<Item = LabeledValue>,
+) -> SectionBody {
+    SectionBody::from(dictionary_table(sources.into_iter().chain([
         LabeledValue::new("Projection", "cost per hour elapsed so far, every day"),
     ])))
-    .titled("Forecast Basis")
 }
 
 #[must_use]

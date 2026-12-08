@@ -12,7 +12,8 @@ use sottomano_surfaces::{
     },
     hover_cards::{
         hover_card_body::{
-            Section, SectionWidget, dictionary_table, hover_card_source_delivery::HoverCard,
+            Caption, SectionBody, SectionContent, dictionary_table,
+            hover_card_source_delivery::HoverCard,
         },
         value_cells::LabeledValue,
     },
@@ -57,11 +58,15 @@ fn problems_look(output: &NotulistOutputProblems) -> StatusLook {
     }
 }
 
-pub fn notulist_output_problems_section(output: &NotulistOutputProblems) -> Section {
+#[must_use]
+pub fn notulist_output_problems_section(output: &NotulistOutputProblems) -> SectionBody {
     if output.problems.is_empty() {
-        return Section::new(SectionWidget::paragraph("no typing problems"));
+        return SectionBody {
+            caption: Caption::Uncaptioned,
+            content: SectionContent::Paragraph("no typing problems".into()),
+        };
     }
-    Section::new(dictionary_table(output.problems.iter().map(|problem| {
+    SectionBody::from(dictionary_table(output.problems.iter().map(|problem| {
         LabeledValue::new(output_problem_label(problem), problem.to_string())
     })))
 }

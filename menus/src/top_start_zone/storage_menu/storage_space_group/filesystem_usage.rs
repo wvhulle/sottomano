@@ -8,7 +8,7 @@ use sottomano_surfaces::{
         phosphor::{Phosphor, Weight},
     },
     hover_cards::{
-        hover_card_body::{Section, dictionary_table, hover_card_source_delivery::HoverCard},
+        hover_card_body::{SectionBody, dictionary_table, hover_card_source_delivery::HoverCard},
         value_cells::LabeledValue,
     },
     indicator_group_identity::NodeName,
@@ -65,8 +65,8 @@ pub fn filesystem_usage_alert<Message>(usage: &FilesystemUsage) -> NodeAlert<Mes
     )
 }
 
-fn filesystem_usage_section(usage: &FilesystemUsage) -> Section {
-    Section::new(dictionary_table([
+fn filesystem_usage_section(usage: &FilesystemUsage) -> SectionBody {
+    SectionBody::from(dictionary_table([
         LabeledValue::new("Used", Quantity::share(percent_fill(usage.used_pct()))),
         LabeledValue::new("Free", Quantity::size(usage.free))
             .level(Crossing::Below.severity(&usage.free, &free_space_limits(usage))),

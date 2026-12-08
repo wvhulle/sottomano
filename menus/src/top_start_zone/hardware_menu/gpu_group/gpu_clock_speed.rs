@@ -11,7 +11,8 @@ use sottomano_surfaces::{
     },
     hover_cards::{
         hover_card_body::{
-            Section, SectionWidget, dictionary_table, hover_card_source_delivery::HoverCard,
+            Caption, SectionBody, SectionContent, dictionary_table,
+            hover_card_source_delivery::HoverCard,
         },
         value_cells::LabeledValue,
     },
@@ -49,17 +50,16 @@ pub struct GpuClockLabel {
     pub current: Frequency,
 }
 
-impl From<&GpuClockLabel> for Section {
+impl From<&GpuClockLabel> for SectionBody {
     fn from(gpu_clock_label: &GpuClockLabel) -> Self {
-        Section::new(dictionary_table([LabeledValue::new(
+        SectionBody::from(dictionary_table([LabeledValue::new(
             "Graphics clock",
             Quantity::clock_megahertz(gpu_clock_label.current),
         )]))
-        .titled("Now")
     }
 }
 
-pub fn gpu_clocks_section(gpu_clocks: &GpuClocks) -> Section {
+pub fn gpu_clocks_section(gpu_clocks: &GpuClocks) -> SectionBody {
     let reported = |key, speed: GpuClockSpeed| match speed {
         GpuClockSpeed::Reported(frequency) => {
             Some(LabeledValue::new(key, Quantity::clock_megahertz(frequency)))
@@ -80,7 +80,7 @@ pub fn gpu_clocks_section(gpu_clocks: &GpuClocks) -> Section {
         .throttle_reasons
         .iter()
         .map(|reason| LabeledValue::new("Throttled by", throttle_reason_text(*reason)));
-    Section::new(dictionary_table(
+    SectionBody::from(dictionary_table(
         [
             reported("Ceiling", gpu_clocks.graphics_clock_ceiling),
             reported("Memory clock", gpu_clocks.memory_clock),
@@ -205,10 +205,13 @@ impl CardedNode for GpuCoreClock {
         let device = from_parent;
         let sections = [
             device.snapshot_section(|gpu_snapshot| match gpu_snapshot.graphics_clock {
-                GpuClockSpeed::Reported(current) => Section::from(&GpuClockLabel { current }),
-                GpuClockSpeed::NotExposed => Section::new(SectionWidget::paragraph(
-                    "the driver reports no graphics clock",
-                )),
+                GpuClockSpeed::Reported(current) => SectionBody::from(&GpuClockLabel { current }),
+                GpuClockSpeed::NotExposed => SectionBody {
+                    caption: Caption::Uncaptioned,
+                    content: SectionContent::Paragraph(
+                        "the driver reports no graphics clock".into(),
+                    ),
+                },
             }),
             self.clocks.section(gpu_clocks_section),
         ];

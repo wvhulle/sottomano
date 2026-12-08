@@ -2,7 +2,7 @@ use sottomano_surfaces::{
     background_runtime::clock::Clock,
     glyph_icons::{icon_glyph::IconGlyph, simple_icons::SimpleIcon},
     hover_cards::{
-        hover_card_body::{Section, dictionary_table},
+        hover_card_body::{Section, SectionBadge, SectionBody, dictionary_table},
         value_cells::LabeledValue,
     },
     indicator_group_identity::IndicatorGroupFamily,
@@ -88,7 +88,11 @@ fn detailed_sections(machine: &VirtualBoxMachine, clock: Clock) -> Vec<Section> 
         LabeledValue::new("Machine", machine.listing.machine_reference.clone()),
         LabeledValue::new("PID", machine.listing.pid.to_string()),
     ]);
-    vec![Section::new(dictionary_table(detail_entries)).titled("Machine")]
+    vec![Section {
+        title: "Machine",
+        badge: SectionBadge::ShellBuilt,
+        body: SectionBody::from(dictionary_table(detail_entries)),
+    }]
 }
 
 impl ContainerFamily for VirtualBoxFamily {
@@ -177,21 +181,23 @@ impl ContainerFamily for VirtualBoxFamily {
         let state_entry = LabeledValue::new("State", member.run_state().label());
         match member {
             VirtualBoxMember::Detailed(machine) => detailed_sections(machine, clock),
-            VirtualBoxMember::Running(listing) => vec![
-                Section::new(dictionary_table([
+            VirtualBoxMember::Running(listing) => vec![Section {
+                title: "Status",
+                badge: SectionBadge::ShellBuilt,
+                body: SectionBody::from(dictionary_table([
                     state_entry,
                     LabeledValue::new("Machine", listing.machine_reference.clone()),
                     LabeledValue::new("PID", listing.pid.to_string()),
-                ]))
-                .titled("Status"),
-            ],
-            VirtualBoxMember::Stopped(machine) => vec![
-                Section::new(dictionary_table([
+                ])),
+            }],
+            VirtualBoxMember::Stopped(machine) => vec![Section {
+                title: "Status",
+                badge: SectionBadge::ShellBuilt,
+                body: SectionBody::from(dictionary_table([
                     state_entry,
                     LabeledValue::new("UUID", machine.machine_uuid.clone()),
-                ]))
-                .titled("Status"),
-            ],
+                ])),
+            }],
         }
     }
 

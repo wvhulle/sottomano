@@ -12,7 +12,10 @@ use sottomano_surfaces::{
         phosphor::{Phosphor, Weight},
     },
     hover_cards::{
-        hover_card_body::{Section, dictionary_table, hover_card_source_delivery::HoverCard},
+        hover_card_body::{
+            Caption, Section, SectionBody, SectionContent, dictionary_table,
+            hover_card_source_delivery::HoverCard,
+        },
         value_cells::{LabeledValue, ValueCell},
     },
     indicator_group_identity::NodeName,
@@ -37,15 +40,21 @@ use crate::group_indicators::{
 
 pub(super) const DESKTOP_SERVICES_NAME: &str = "Desktop services";
 
-fn desktop_services_section() -> Section {
-    Section::new(dictionary_table([LabeledValue::new(
-        "Started by",
-        "systemd --user",
-    )]))
-    .captioned("The panel, notifications and other services that need a running compositor.")
+fn desktop_services_section() -> SectionBody {
+    SectionBody {
+        caption: Caption::Captioned(
+            "The panel, notifications and other services that need a running compositor.".into(),
+        ),
+        content: SectionContent::Table(dictionary_table([LabeledValue::new(
+            "Started by",
+            "systemd --user",
+        )])),
+    }
 }
 
-fn graphical_session_target_section(graphical_session_target: &GraphicalSessionTarget) -> Section {
+fn graphical_session_target_section(
+    graphical_session_target: &GraphicalSessionTarget,
+) -> SectionBody {
     let mut entries = vec![LabeledValue::new(
         "State",
         graphical_session_target.state.clone(),
@@ -59,8 +68,12 @@ fn graphical_session_target_section(graphical_session_target: &GraphicalSessionT
             },
         ));
     }
-    Section::new(dictionary_table(entries))
-        .captioned("graphical-session.target is reached once the compositor is ready for services.")
+    SectionBody {
+        caption: Caption::Captioned(
+            "graphical-session.target is reached once the compositor is ready for services.".into(),
+        ),
+        content: SectionContent::Table(dictionary_table(entries)),
+    }
 }
 
 pub struct DesktopServicesRow {

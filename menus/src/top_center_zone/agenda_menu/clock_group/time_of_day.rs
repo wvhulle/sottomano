@@ -13,7 +13,7 @@ use sottomano_surfaces::{
         phosphor::{Phosphor, Weight},
     },
     hover_cards::{
-        hover_card_body::{Section, dictionary_table, hover_card_source_delivery::HoverCard},
+        hover_card_body::{SectionBody, dictionary_table, hover_card_source_delivery::HoverCard},
         value_cells::LabeledValue,
     },
     indicator_group_identity::NodeName,
@@ -62,9 +62,9 @@ impl SnapshotSource for LocalTime {
     }
 }
 
-impl From<&LocalTime> for Section {
+impl From<&LocalTime> for SectionBody {
     fn from(local_time: &LocalTime) -> Self {
-        Section::new(dictionary_table([
+        SectionBody::from(dictionary_table([
             LabeledValue::new("UTC offset", local_time.at.format("%:z").to_string()),
             LabeledValue::new("Unix time", local_time.at.timestamp().to_string()),
         ]))
@@ -184,7 +184,7 @@ impl CardedNode for TimeOfDay {
         from_parent: Self::FromParent<'node>,
         _parent_state: Self::ParentState<'node>,
     ) -> HoverCard {
-        let sections = self.time.section(|snapshot| Section::from(snapshot));
+        let sections = self.time.section(|snapshot| SectionBody::from(snapshot));
         self.gestures(config, from_parent).hover_card([sections])
     }
 }

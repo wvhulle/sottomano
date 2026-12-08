@@ -5,7 +5,10 @@ use sottomano_surfaces::{
     background_runtime::clock::Clock,
     glyph_icons::phosphor::{Phosphor, Weight},
     hover_cards::{
-        hover_card_body::{Section, dictionary_table, hover_card_source_delivery::HoverCard},
+        hover_card_body::{
+            Caption, Section, SectionBadge, SectionBody, SectionContent, dictionary_table,
+            hover_card_source_delivery::HoverCard,
+        },
         value_cells::{LabeledValue, ValueCell},
     },
     indicator_group_identity::NodeName,
@@ -63,39 +66,46 @@ impl ContextSwitchRate<'_> {
                 / i32::try_from(switches_last_day)
                     .expect("a day holds fewer than i32::MAX focus switches")
         });
-        let samples = Section::new(dictionary_table(
-            [
-                Some(
-                    LabeledValue::new(
-                        "Switches in the last hour",
-                        Quantity::count(self.per_hour(now)),
-                    )
-                    .level(Crossing::Above.severity(&self.per_hour(now), &self.switch_limits())),
-                ),
-                Some(LabeledValue::new(
-                    "Switches in the last 24 hours",
-                    Quantity::count(switches_last_day),
-                )),
-                average_span.map(|span| {
-                    LabeledValue::new("Average time per window", ValueCell::duration(span))
-                }),
-                Some(LabeledValue::new(
-                    "Active time in the last hour",
-                    ValueCell::duration(
-                        self.accounting.screen_spent(LAST_HOUR.ending_at(now), now),
+        let samples = SectionBody {
+            caption: Caption::Captioned(
+                "A switch is focusing another window, or the same window in another app or \
+                 project; refocusing the same one doesn't count."
+                    .to_owned(),
+            ),
+            content: SectionContent::Table(dictionary_table(
+                [
+                    Some(
+                        LabeledValue::new(
+                            "Switches in the last hour",
+                            Quantity::count(self.per_hour(now)),
+                        )
+                        .level(
+                            Crossing::Above.severity(&self.per_hour(now), &self.switch_limits()),
+                        ),
                     ),
-                )),
-            ]
-            .into_iter()
-            .flatten(),
-        ))
-        .titled("Window switches".to_owned())
-        .captioned(
-            "A switch is focusing another window, or the same window in another app or project; \
-             refocusing the same one doesn't count."
-                .to_owned(),
-        );
-        [samples]
+                    Some(LabeledValue::new(
+                        "Switches in the last 24 hours",
+                        Quantity::count(switches_last_day),
+                    )),
+                    average_span.map(|span| {
+                        LabeledValue::new("Average time per window", ValueCell::duration(span))
+                    }),
+                    Some(LabeledValue::new(
+                        "Active time in the last hour",
+                        ValueCell::duration(
+                            self.accounting.screen_spent(LAST_HOUR.ending_at(now), now),
+                        ),
+                    )),
+                ]
+                .into_iter()
+                .flatten(),
+            )),
+        };
+        [Section {
+            title: "Window switches",
+            badge: SectionBadge::ShellBuilt,
+            body: samples,
+        }]
     }
 }
 
