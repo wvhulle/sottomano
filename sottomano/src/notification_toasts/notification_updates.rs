@@ -51,6 +51,7 @@ fn menu_rescan_need(menu_message: &GroupMenuMessage) -> AlertRescanNeed {
 }
 
 impl DesktopShell {
+    #[tracing::instrument(level = "trace", skip_all)]
     pub(crate) fn show_shell_notices(&mut self, notices: Vec<ShellNotice>) -> Task<Message> {
         let watched_families = match self.open_group_menu() {
             Some(topic) => self
@@ -75,6 +76,7 @@ impl DesktopShell {
             .map(Message::from)
     }
 
+    #[tracing::instrument(level = "trace", skip_all)]
     pub(crate) fn admit_toast(&mut self, toast: ToastContent<ShellInteraction>) -> Task<Message> {
         self.notifications
             .admit(
@@ -87,6 +89,7 @@ impl DesktopShell {
             .map(Message::from)
     }
 
+    #[tracing::instrument(level = "trace", skip_all)]
     pub fn update_notification(
         &mut self,
         notification_message: NotificationMessage,

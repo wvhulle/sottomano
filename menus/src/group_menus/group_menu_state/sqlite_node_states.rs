@@ -2,24 +2,18 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use iced::Task;
 use sottomano_surfaces::{
-    hover_cards::{IndicatorKey, hover_card_body::hover_card_source_delivery::AlertWatch},
-    indicator_group_identity::IndicatorGroupIdentity,
+    hover_cards::hover_card_body::hover_card_source_delivery::AlertWatch,
+    menu_handles::menu_pins::GroupMenuPin,
 };
 use sottomano_system_readings::sqlite_state_store::StoreError;
 
-use super::{
-    GroupMenuPin, sqlite_alert_watches,
-    sqlite_alert_watches::WatchChange,
-    sqlite_panel_pins,
-    sqlite_panel_pins::{PinChange, StoredGroupMenuPin},
-    stored_menu_pin,
-};
+use super::{sqlite_alert_watches, sqlite_panel_pins, sqlite_panel_pins::StoredNodeKey};
 use crate::group_indicators::node_tree::{PinState, WatchSetting};
 
 #[derive(Debug, Clone, Default)]
 pub struct StoredNodeStates {
-    pub pins: BTreeSet<StoredGroupMenuPin>,
-    pub watches: BTreeMap<StoredGroupMenuPin, AlertWatch>,
+    pub pins: BTreeSet<StoredNodeKey>,
+    pub watches: BTreeMap<StoredNodeKey, AlertWatch>,
 }
 
 impl StoredNodeStates {
@@ -30,105 +24,56 @@ impl StoredNodeStates {
         }
     }
 
-    fn stored_pin(&self, target: &StoredGroupMenuPin) -> PinState {
-        if self.pins.contains(target) {
+    #[must_use]
+    pub fn pin(&self, target: &GroupMenuPin) -> PinState {
+        if self.pins.contains(&StoredNodeKey::from(target)) {
             PinState::Pinned
         } else {
             PinState::Unpinned
         }
     }
 
-    fn stored_watch(&self, target: &StoredGroupMenuPin) -> WatchSetting {
+    #[must_use]
+    pub fn watch(&self, target: &GroupMenuPin) -> WatchSetting {
         self.watches
-            .get(target)
+            .get(&StoredNodeKey::from(target))
             .map_or(WatchSetting::Unset, |watch| WatchSetting::Set(*watch))
-    }
-
-    #[must_use]
-    pub fn row_pin(&self, key: &IndicatorKey) -> PinState {
-        self.stored_pin(&stored_menu_pin(GroupMenuPin::Item(key.clone())))
-    }
-
-    #[must_use]
-    pub fn row_watch(&self, key: &IndicatorKey) -> WatchSetting {
-        self.stored_watch(&stored_menu_pin(GroupMenuPin::Item(key.clone())))
-    }
-
-    #[must_use]
-    pub fn group_pin(&self, identity: &IndicatorGroupIdentity) -> PinState {
-        self.stored_pin(&stored_menu_pin(GroupMenuPin::Group(identity.clone())))
-    }
-
-    #[must_use]
-    pub fn group_watch(&self, identity: &IndicatorGroupIdentity) -> WatchSetting {
-        self.stored_watch(&stored_menu_pin(GroupMenuPin::Group(identity.clone())))
     }
 }
 
 pub enum NodeStateSave {
     Pin {
-        target: StoredGroupMenuPin,
-        change: PinChange,
+        target: StoredNodeKey,
+        pin: PinState,
     },
     Watch {
-        target: StoredGroupMenuPin,
-        change: WatchChange,
+        target: StoredNodeKey,
+        setting: WatchSetting,
     },
-}
-
-fn pin_change(pin: PinState) -> PinChange {
-    match pin {
-        PinState::Pinned => PinChange::Pin,
-        PinState::Unpinned => PinChange::Unpin,
-    }
 }
 
 impl NodeStateSave {
     #[must_use]
-    pub fn row_pin(key: IndicatorKey, pin: PinState) -> Self {
+    pub fn pin(target: &GroupMenuPin, pin: PinState) -> Self {
         NodeStateSave::Pin {
-            target: stored_menu_pin(GroupMenuPin::Item(key)),
-            change: pin_change(pin),
+            target: StoredNodeKey::from(target),
+            pin,
         }
     }
 
     #[must_use]
-    pub fn group_pin(identity: IndicatorGroupIdentity, pin: PinState) -> Self {
-        NodeStateSave::Pin {
-            target: stored_menu_pin(GroupMenuPin::Group(identity)),
-            change: pin_change(pin),
-        }
-    }
-
-    #[must_use]
-    pub fn row_watch(key: IndicatorKey, watch: AlertWatch) -> Self {
+    pub fn watch(target: &GroupMenuPin, setting: WatchSetting) -> Self {
         NodeStateSave::Watch {
-            target: stored_menu_pin(GroupMenuPin::Item(key)),
-            change: WatchChange::Set(watch),
-        }
-    }
-
-    #[must_use]
-    pub fn group_watch(identity: IndicatorGroupIdentity, watch: AlertWatch) -> Self {
-        NodeStateSave::Watch {
-            target: stored_menu_pin(GroupMenuPin::Group(identity)),
-            change: WatchChange::Set(watch),
-        }
-    }
-
-    #[must_use]
-    pub fn cleared_watch(key: IndicatorKey) -> Self {
-        NodeStateSave::Watch {
-            target: stored_menu_pin(GroupMenuPin::Item(key)),
-            change: WatchChange::Cleared,
+            target: StoredNodeKey::from(target),
+            setting,
         }
     }
 
     async fn written(self) -> Result<(), StoreError> {
         match self {
-            NodeStateSave::Pin { target, change } => sqlite_panel_pins::save(target, change).await,
-            NodeStateSave::Watch { target, change } => {
-                sqlite_alert_watches::save(target, change).await
+            NodeStateSave::Pin { target, pin } => sqlite_panel_pins::save(target, pin).await,
+            NodeStateSave::Watch { target, setting } => {
+                sqlite_alert_watches::save(target, setting).await
             }
         }
     }

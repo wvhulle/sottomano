@@ -4,7 +4,6 @@ use iced::{Subscription, Task};
 use sottomano_surfaces::background_runtime::clock::Clock;
 use sottomano_system_readings::system_protocol_clients::dbus_desktop_buses::DesktopBuses;
 use sottomano_toml_config::Config;
-use strum::IntoStaticStr;
 
 use super::PanelMenus;
 use crate::{
@@ -36,7 +35,7 @@ use crate::{
     },
 };
 
-#[derive(Debug, Clone, IntoStaticStr)]
+#[derive(Debug, Clone)]
 pub enum PanelMenusMessage {
     TopStart(TopStartMessage),
     TopCenter(TopCenterMessage),

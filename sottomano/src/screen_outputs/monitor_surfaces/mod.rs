@@ -143,6 +143,7 @@ fn reservation_settings(
 }
 
 impl DesktopShell {
+    #[tracing::instrument(level = "trace", skip_all)]
     pub fn apply_output_change(&mut self, change: OutputChange) -> Task<Message> {
         match change {
             OutputChange::Connected(name) => {
@@ -175,6 +176,7 @@ impl DesktopShell {
         }))
     }
 
+    #[tracing::instrument(level = "trace", skip_all)]
     pub fn forget_window(&mut self, window: Id) -> Task<Message> {
         self.surfaces.remove(&window);
         self.backdrops.remove(&window);

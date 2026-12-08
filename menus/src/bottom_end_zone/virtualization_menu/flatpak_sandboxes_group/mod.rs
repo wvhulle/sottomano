@@ -100,7 +100,6 @@ impl ContainerFamily for FlatpakFamily {
     type PowerRequest = String;
 
     const FAMILY: IndicatorGroupFamily = IndicatorGroupFamily::FlatpakSandboxes;
-    const GROUP_NAME: &'static str = "Flatpak apps";
     const POWER_HINTS: PowerHints = PowerHints {
         stopping: "quit the app",
         starting: "start",

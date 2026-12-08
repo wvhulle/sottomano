@@ -10,17 +10,13 @@ use std::{
     time::{Duration, Instant},
 };
 
-use bytesize::ByteSize;
 use rustix::{io::Errno, param::clock_ticks_per_second};
 use signal_hook::{
     consts::{SIGINT, SIGTERM, SIGUSR1},
     iterator::Signals,
     low_level::emulate_default_handler,
 };
-use sottomano_surfaces::background_runtime::{
-    clock::Clock,
-    load_tally::{LoadTally, WorkTotals, take_load_tally},
-};
+use sottomano_surfaces::background_runtime::clock::Clock;
 
 use crate::process_diagnostics::process_load_report::process_memory_status::ProcessMemoryStatus;
 
@@ -100,11 +96,6 @@ struct ThreadCpuTicks {
 struct ThreadCpuShare {
     thread_name: String,
     spent_ticks: u64,
-}
-
-struct ListedWork {
-    work_name: String,
-    totals: WorkTotals,
 }
 
 fn stat_field(field_text: Option<&str>, field: &'static str) -> Result<u64, StatParseError> {
@@ -217,33 +208,7 @@ fn percent_of_window(spent_ticks: u64, window: Duration) -> f64 {
     spent_ticks as f64 * 100.0 / available_ticks
 }
 
-fn listed_work(entries: impl IntoIterator<Item = ListedWork>) -> String {
-    let mut sorted: Vec<ListedWork> = entries.into_iter().collect();
-    sorted.sort_by_key(|listed| Reverse(listed.totals.busy));
-    sorted
-        .into_iter()
-        .take(LISTED_ENTRIES)
-        .map(|listed| format!("{} {}", listed.work_name, work_totals_text(listed.totals)))
-        .collect::<Vec<_>>()
-        .join(", ")
-}
-
-fn work_totals_text(totals: WorkTotals) -> String {
-    let allocated = match totals.allocations.allocations {
-        0 => String::new(),
-        allocation_count => format!(
-            " {allocation_count} allocs/{}",
-            ByteSize::b(totals.allocations.bytes)
-        ),
-    };
-    format!(
-        "{}x/{:.1}ms{allocated}",
-        totals.runs,
-        totals.busy.as_secs_f64() * 1000.0
-    )
-}
-
-fn report_load(tally: LoadTally, threads: &[ThreadCpuShare], window: Duration) {
+fn report_load(threads: &[ThreadCpuShare], window: Duration) {
     let process_cpu_percent: f64 = threads
         .iter()
         .map(|share| percent_of_window(share.spent_ticks, window))
@@ -259,29 +224,10 @@ fn report_load(tally: LoadTally, threads: &[ThreadCpuShare], window: Duration) {
         })
         .collect::<Vec<_>>()
         .join(", ");
-    let update_count: u64 = tally.updates.values().map(|totals| totals.runs).sum();
-    let busiest_updates = listed_work(tally.updates.into_iter().map(|(kind, totals)| ListedWork {
-        work_name: kind.to_string(),
-        totals,
-    }));
-    let busiest_sources =
-        listed_work(
-            tally
-                .source_polls
-                .iter()
-                .map(|(source_name, source)| ListedWork {
-                    work_name: format!("{source_name} ({} delivered)", source.deliveries),
-                    totals: source.polls,
-                }),
-        );
     tracing::debug!(
         window_seconds = format!("{:.1}", window.as_secs_f64()),
         process_cpu_percent = format!("{process_cpu_percent:.2}"),
-        updates = update_count,
-        views = work_totals_text(tally.views),
         busiest_threads,
-        busiest_updates,
-        busiest_sources,
         "process load"
     );
 }
@@ -311,11 +257,7 @@ impl LoadWindow {
             .started
             .checked_duration_since(self.started)
             .expect("the monotonic clock does not run backwards");
-        report_load(
-            take_load_tally(),
-            &busiest_threads(&self.threads, &reopened.threads),
-            window,
-        );
+        report_load(&busiest_threads(&self.threads, &reopened.threads), window);
         *self = reopened;
         Ok(())
     }

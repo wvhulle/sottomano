@@ -134,7 +134,7 @@ impl<Family: ContainerFamily> PanelNode for FamilyMemberRow<Family> {
                 RowPower::Unpowered => NodeAction::None,
             },
             FamilyMemberMessage::PowerRefused(refusal) => {
-                tracing::warn!(group = Family::GROUP_NAME, error = %refusal, "power change refused");
+                tracing::warn!(group = Family::FAMILY.title(), error = %refusal, "power change refused");
                 NodeAction::None
             }
             FamilyMemberMessage::State(message) => self.state.update(message, parent_state),

@@ -1,5 +1,6 @@
 [package]
 name = "sottomano-surfaces"
+publish.workspace = true
 edition.workspace = true
 version.workspace = true
 license.workspace = true
@@ -9,7 +10,6 @@ workspace = true
 
 [dependencies]
 corredo = { path = "../corredo", features = ["chrono", "karaoke", "markup"] }
-strum.workspace = true
 sottomano-toml-config = { path = "../toml-config" }
 sottomano-phosphor-icons = { path = "../icons/phosphor" }
 sottomano-simple-icons = { path = "../icons/simple" }
@@ -21,6 +21,7 @@ sottomano-system-commands = { path = "../system-commands" }
 bytesize.workspace = true
 chrono.workspace = true
 diesel.workspace = true
+thiserror.workspace = true
 fixed_decimal = { version = "0.7.3", features = ["ryu"] }
 icu_decimal = { version = "2.4.0", features = ["alloc"] }
 icu_experimental = "0.7.0"

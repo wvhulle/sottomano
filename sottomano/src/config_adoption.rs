@@ -15,6 +15,7 @@ use sottomano_toml_config::{Config, LoadError, theme::Theme};
 use crate::{desktop_shell::DesktopShell, shell_message::Message};
 
 impl DesktopShell {
+    #[tracing::instrument(level = "trace", skip_all)]
     pub(crate) fn reload_config(&self) -> Task<Message> {
         let file = self.config_file.clone();
         Task::future(blocking("config reload", move || Some(file.load()))).and_then(|loaded| {
@@ -24,6 +25,7 @@ impl DesktopShell {
         })
     }
 
+    #[tracing::instrument(level = "trace", skip_all)]
     pub(crate) fn adopt_config(&mut self, config: Config) -> Task<Message> {
         self.typing_under_cards
             .adopt_config(&config.overlay_surfaces);
@@ -70,6 +72,7 @@ impl DesktopShell {
         Task::batch([self.resize_backdrops(), self.reserve()])
     }
 
+    #[tracing::instrument(level = "trace", skip_all)]
     pub(crate) fn show_change_watch_failure(
         &mut self,
         stopped_watch: StoppedChangeWatch,
@@ -84,6 +87,7 @@ impl DesktopShell {
         self.admit_toast(failure_toast)
     }
 
+    #[tracing::instrument(level = "trace", skip_all)]
     pub(crate) fn reject_config(&mut self, error: &LoadError) -> Task<Message> {
         let path = &self.config_file.path;
         tracing::warn!("invalid configuration {}: {error}", path.display());

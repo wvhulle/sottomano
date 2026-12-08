@@ -36,6 +36,13 @@ in
             RUST_TEST_THREADS = "1";
           }
         );
+        cargo-deny = craneLib.cargoDeny (
+          workspaceArgs
+          // {
+            cargoExtraArgs = "--locked";
+            cargoDenyChecks = "bans licenses sources";
+          }
+        );
         cargo-clippy = craneLib.cargoClippy (
           workspaceArgs
           // {

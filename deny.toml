@@ -1,0 +1,54 @@
+[graph]
+all-features = true
+targets = ["x86_64-unknown-linux-gnu", "aarch64-unknown-linux-gnu"]
+
+[advisories]
+yanked = "deny"
+ignore = []
+
+[licenses]
+confidence-threshold = 0.93
+allow = [
+  "Apache-2.0",
+  "Apache-2.0 WITH LLVM-exception",
+  "BSL-1.0",
+  "BSD-2-Clause",
+  "BSD-3-Clause",
+  "CC0-1.0",
+  "GPL-3.0-or-later",
+  "ISC",
+  "MIT",
+  "MPL-2.0",
+  "Unicode-3.0",
+  "Unlicense",
+  "Zlib",
+]
+exceptions = [
+  { crate = "iced_controller_diagram", allow = ["CC-BY-NC-SA-4.0"] },
+  { crate = "libsystemd-sys", allow = ["LGPL-2.1-or-later WITH GCC-exception-2.0"] },
+  { crate = "systemd", allow = ["LGPL-2.1-or-later WITH GCC-exception-2.0"] },
+  { crate = "virt", allow = ["LGPL-2.1"] },
+  { crate = "virt-sys", allow = ["LGPL-2.1"] },
+]
+
+[bans]
+multiple-versions = "warn"
+wildcards = "deny"
+allow-wildcard-paths = true
+deny = [
+  { crate = "strum", reason = "enum names drift from hand-written lists; use exhaustive matches and Diesel custom SQL types" },
+  { crate = "strum_macros", reason = "enum names drift from hand-written lists; use exhaustive matches and Diesel custom SQL types" },
+]
+
+[sources]
+unknown-registry = "deny"
+unknown-git = "deny"
+allow-registry = ["https://github.com/rust-lang/crates.io-index"]
+allow-git = [
+  "https://codeberg.org/wvhulle/notulist",
+  "https://codeberg.org/wvhulle/situo",
+  "https://github.com/niri-wm/niri",
+  "https://github.com/wvhulle/exwlshelleventloop.git",
+  "https://github.com/wvhulle/iced.git",
+  "https://github.com/wvhulle/system-tray.git",
+]

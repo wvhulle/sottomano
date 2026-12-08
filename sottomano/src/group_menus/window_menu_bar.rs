@@ -16,6 +16,7 @@ use sottomano_system_readings::system_protocol_clients::dbus_desktop_buses::Desk
 use crate::{desktop_shell::DesktopShell, shell_message::Message};
 
 impl DesktopShell {
+    #[tracing::instrument(level = "trace", skip_all)]
     pub(crate) fn update_window_menu_bar(&mut self, msg: WindowMenuBarMessage) -> Task<Message> {
         let action = self
             .panel_contents

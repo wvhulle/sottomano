@@ -35,7 +35,6 @@ use sottomano_system_readings::{
     system_protocol_clients::dbus_desktop_buses::DesktopBusEvent,
 };
 use sottomano_toml_config::{Config, LoadError, screen_edges::Position};
-use strum::IntoStaticStr;
 
 #[derive(Debug, Clone)]
 pub enum OutputChange {
@@ -46,7 +45,7 @@ pub enum OutputChange {
 }
 
 #[to_layer_message(multi)]
-#[derive(Debug, IntoStaticStr)]
+#[derive(Debug)]
 pub enum Message {
     PanelMenus(PanelMenusMessage),
     NodeStates(GroupMenuMessage),
@@ -147,7 +146,7 @@ pub struct PanelSurfaceOrigin {
     pub origin_in_overlay: Vector,
 }
 
-#[derive(Debug, Clone, IntoStaticStr)]
+#[derive(Debug, Clone)]
 pub enum ShellInteraction {
     Group(IndicatorGroupInteraction),
     PanelMenusOnSurface {

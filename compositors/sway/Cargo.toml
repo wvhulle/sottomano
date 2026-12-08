@@ -1,5 +1,6 @@
 [package]
 name = "sottomano-sway"
+publish.workspace = true
 edition.workspace = true
 version.workspace = true
 license.workspace = true

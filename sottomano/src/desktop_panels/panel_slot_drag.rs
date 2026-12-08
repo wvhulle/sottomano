@@ -100,6 +100,7 @@ impl DesktopShell {
         Subscription::batch([pointer, spring_charging])
     }
 
+    #[tracing::instrument(level = "trace", skip_all)]
     pub fn update_pointer_drag(&mut self, msg: DragMessage) -> Task<Message> {
         match msg {
             DragMessage::Pointer(event) => {

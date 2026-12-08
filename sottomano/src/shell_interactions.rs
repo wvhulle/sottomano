@@ -21,6 +21,7 @@ use crate::{
 };
 
 impl DesktopShell {
+    #[tracing::instrument(level = "trace", skip_all)]
     pub(crate) fn interact(&mut self, interaction: ShellInteraction) -> Task<Message> {
         match interaction {
             ShellInteraction::Group(group_interaction) => self.interact_group(group_interaction),
@@ -106,6 +107,7 @@ impl DesktopShell {
         }
     }
 
+    #[tracing::instrument(level = "trace", skip_all)]
     pub(crate) fn update_workspace_switcher(
         &mut self,
         switcher_message: WorkspaceSwitcherMessage,
@@ -146,6 +148,7 @@ impl DesktopShell {
         }
     }
 
+    #[tracing::instrument(level = "trace", skip_all)]
     pub(crate) fn update_group_menus(&mut self, message: GroupMenuMessage) -> Task<Message> {
         let group_menus = &self.panel_contents.group_menus;
         let expanded_before = group_menus.expansions.expanded.clone();

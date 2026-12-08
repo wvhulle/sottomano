@@ -34,6 +34,7 @@ impl DesktopShell {
             workspace_window_snapshot::Snapshot::derive(&self.compositor, &self.window_processes);
     }
 
+    #[tracing::instrument(level = "trace", skip_all)]
     pub(crate) fn adopt_window_processes(
         &mut self,
         window_processes: WindowProcesses,
@@ -43,6 +44,7 @@ impl DesktopShell {
         Task::batch([self.request_icons(), self.refocus_session()])
     }
 
+    #[tracing::instrument(level = "trace", skip_all)]
     pub(crate) fn show_compositor_failure(
         &mut self,
         failure: &CompositorRequestFailure,
@@ -68,6 +70,7 @@ impl DesktopShell {
         )
     }
 
+    #[tracing::instrument(level = "trace", skip_all)]
     pub(crate) fn apply_compositor_update(&mut self, update: CompositorUpdate) -> Task<Message> {
         let changed = |change| update.changes.contains(&change);
         let config_reloaded = changed(CompositorChange::ConfigReload);

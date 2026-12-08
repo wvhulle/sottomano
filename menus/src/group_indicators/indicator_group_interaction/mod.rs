@@ -1,7 +1,6 @@
 use sottomano_surfaces::{
     indicator_group_identity::IndicatorGroupIdentity, window_list::OutputWindowsInteraction,
 };
-use strum::IntoStaticStr;
 
 use crate::{
     group_indicators::group_events::IndicatorGroupExpansionMessage,
@@ -12,7 +11,7 @@ use crate::{
     },
 };
 
-#[derive(Debug, Clone, IntoStaticStr)]
+#[derive(Debug, Clone)]
 pub enum IndicatorGroupInteraction {
     PanelMenus(PanelMenusMessage),
     WindowMenuBar(WindowMenuBarInteraction),

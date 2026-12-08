@@ -1,4 +1,4 @@
-use std::{convert::identity, fmt::Display, hash::Hash, task::Poll};
+use std::{convert::identity, fmt::Display, hash::Hash};
 
 use iced::{
     Subscription, Task,
@@ -12,8 +12,6 @@ use sottomano_system_commands::desktop_windows_apps::clipboard_copy;
 use sottomano_system_readings::{
     SnapshotFetch, SnapshotSource, blocking_background_work::blocking,
 };
-
-use crate::background_runtime::load_tally::{PollOutcome, WorkMeasurement, record_source_poll};
 
 pub fn compositor_request<Routed: From<CompositorRequestFailure> + Send + 'static>(
     request: CompositorRequest,
@@ -47,15 +45,7 @@ fn source_spanned_stream<Delivery>(
     let source_span = tracing::debug_span!("snapshot_source", source = source_name);
     let mut pinned_deliveries = Box::pin(deliveries);
     stream::poll_fn(move |context| {
-        let measurement = WorkMeasurement::start();
-        let polled = source_span.in_scope(|| pinned_deliveries.as_mut().poll_next(context));
-        let outcome = match &polled {
-            Poll::Ready(Some(_)) => PollOutcome::Delivered,
-            Poll::Ready(None) => PollOutcome::Finished,
-            Poll::Pending => PollOutcome::Pending,
-        };
-        record_source_poll(source_name, measurement.finish(), outcome);
-        polled
+        source_span.in_scope(|| pinned_deliveries.as_mut().poll_next(context))
     })
 }
 

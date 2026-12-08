@@ -4,10 +4,10 @@ use std::{
     fmt::{Display, Formatter, Result as FmtResult},
 };
 
-use strum::IntoStaticStr;
+use diesel::{deserialize::FromSqlRow, expression::AsExpression, sql_types::Text};
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, IntoStaticStr)]
-#[strum(serialize_all = "snake_case")]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, AsExpression, FromSqlRow)]
+#[diesel(sql_type = Text)]
 pub enum IndicatorGroupFamily {
     AppearancePresets,
     ApptainerContainers,
@@ -26,7 +26,6 @@ pub enum IndicatorGroupFamily {
     EthernetPorts,
     FlatpakSandboxes,
     Gamepad,
-    #[strum(serialize = "global_menu_switch")]
     WindowMenuBarSwitch,
     Gpu,
     GroupMenuSettings,

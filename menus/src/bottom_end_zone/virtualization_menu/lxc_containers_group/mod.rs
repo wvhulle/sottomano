@@ -97,7 +97,6 @@ impl ContainerFamily for LxcFamily {
     type PowerRequest = String;
 
     const FAMILY: IndicatorGroupFamily = IndicatorGroupFamily::LxcContainers;
-    const GROUP_NAME: &'static str = "LXC containers";
     const POWER_HINTS: PowerHints = PowerHints {
         stopping: "stop the container",
         starting: "start the container",

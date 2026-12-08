@@ -103,7 +103,6 @@ impl ContainerFamily for VirtualBoxFamily {
     type PowerRequest = String;
 
     const FAMILY: IndicatorGroupFamily = IndicatorGroupFamily::VirtualBoxMachines;
-    const GROUP_NAME: &'static str = "VirtualBox machines";
     const POWER_HINTS: PowerHints = PowerHints {
         stopping: "press the guest's power button",
         starting: "start the machine",

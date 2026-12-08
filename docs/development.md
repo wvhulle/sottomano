@@ -84,33 +84,15 @@ started, and has two events:
   - `process_cpu_percent`: CPU time of all threads as a percentage of one core.
   - `busiest_threads`: CPU per thread name, read from `/proc/self/task`, so
     tokio workers, blocking threads and the UI thread show up separately.
-  - `updates` and `busiest_updates`: how many messages `update` handled, and
-    per message kind (for example `Message::Compute` or
-    `GroupInteraction::Weather`) how often it ran and how long it took in
-    total. Every message wakes the UI thread, so a kind with many runs keeps
-    the laptop out of idle even when each run is short.
-  - `views`: how often `view` built a widget tree and how long that took. It
-    does not include iced's layout and drawing.
-  - `busiest_sources`: per snapshot source, how often its stream was polled,
-    how long the polls took and how many snapshots it delivered.
 
-Build with `--features allocation-tally` to add allocation counts and bytes to
-the update, view and source totals:
-
-```sh
-RUST_LOG=sottomano=debug cargo r --features allocation-tally
-```
-
-The counter is process-wide, so allocations by other threads during an update
-are counted towards that update too.
-
-For a timeline of single updates, views and source polls, set
+For where the time goes in updates, views and source polls, set
 `SOTTOMANO_TRACE_FILE` to a path; the shell then writes a Chrome trace there,
 which [Perfetto](https://ui.perfetto.dev) opens. `SOTTOMANO_TRACE_FILTER`
 chooses which spans it records, in `RUST_LOG` syntax. Each source poll runs in
-a `snapshot_source` span named after its source. The `update` span, which
-carries the message kind, and the `view` span are at trace level, so include
-them explicitly:
+a `snapshot_source` span named after its source. The `update` span
+contains one span per message handler, named after the handler function (for
+example `update_panel_menus` or `apply_compositor_update`). The `update`,
+handler and `view` spans are at trace level, so include them explicitly:
 
 ```sh
 SOTTOMANO_TRACE_FILE=/tmp/sottomano-trace.json \
@@ -120,7 +102,7 @@ SOTTOMANO_TRACE_FILTER=error,sottomano=trace,sottomano_menus=debug \
 
 ## CI
 
-Woodpecker CI (`.woodpecker/`) builds the flake `checks` (tests, clippy and
+Woodpecker CI (`.woodpecker/`) builds the flake `checks` (tests, clippy, `cargo deny` bans, licenses and sources, and
 the pre-commit hooks) on pull requests and on `main`. Its steps run the Nushell
 scripts in `ci/` inside the `ci` devshell (`ci-cargo` adds the Rust toolchain
 and release-plz), so any step runs locally the same way. It also checks pull
@@ -320,9 +302,12 @@ file is written and the test passes, so after an intended change, delete the
 hash files the failure names and run the tests again. A failure names the file
 and the scene, so render the demo of that scene to see what changed.
 
+They are slow, so they are `#[ignore]`d and a plain `cargo test` skips them.
+Run them with `--ignored`:
+
 ```bash
-cargo test -p sottomano-menus --test ui_regressions
-cargo test -p sottomano-menus --test ui_regressions toasts
+cargo test -p sottomano-menus --test ui_regressions -- --ignored
+cargo test -p sottomano-menus --test ui_regressions toasts -- --ignored
 ```
 
 `.cargo/config.toml` sets `ICED_TEST_BACKEND=tiny-skia`, which `iced_test`'s

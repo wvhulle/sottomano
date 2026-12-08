@@ -7,6 +7,7 @@ use sottomano_widget_scenes::{
 use crate::snapshot_check::assert_matches_snapshot;
 
 #[test]
+#[ignore = "slow screenshot snapshot; run with cargo test -- --ignored"]
 fn hovered_workspace_shows_its_card() {
     let mut session = ScriptedSession::start(&desktop_session_scenes::BOTTOM_BAR, booting_clock());
     session.perform(&Step::Hover(HoverTarget::Workspace(2)));

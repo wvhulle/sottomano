@@ -24,10 +24,7 @@ use sottomano_menus::{
     },
 };
 use sottomano_surfaces::{
-    background_runtime::{
-        clock::Clock,
-        load_tally::{WorkKind, WorkMeasurement, record_update, record_view},
-    },
+    background_runtime::clock::Clock,
     hover_cards::HoverCardHost,
     icon_catalog::{drawable_icon_catalog::IconCatalog, favicons::Favicons},
     notification_toasts::{
@@ -170,15 +167,11 @@ impl DesktopShell {
     }
 
     pub fn update(&mut self, message: Message) -> Task<Message> {
-        let kind = message_work_kind(&message);
-        let _span = tracing::trace_span!("update", kind = %kind).entered();
-        let measurement = WorkMeasurement::start();
-        let updated = self.measured_update(message);
-        record_update(kind, measurement.finish());
-        updated
+        let _span = tracing::trace_span!("update").entered();
+        self.applied_update(message)
     }
 
-    fn measured_update(&mut self, message: Message) -> Task<Message> {
+    fn applied_update(&mut self, message: Message) -> Task<Message> {
         self.clock = Clock::real();
         let menu_target_before = self.hover_card.menu.target().cloned();
         let hovered_before = self.hovered_indicator_target();
@@ -272,10 +265,7 @@ impl DesktopShell {
     }
 
     pub fn view(&self, window: Id) -> Element<'_, Message> {
-        let measurement = WorkMeasurement::start();
-        let viewed = self.interaction_view(window).map(Message::from);
-        record_view(measurement.finish());
-        viewed
+        self.interaction_view(window).map(Message::from)
     }
 
     fn interaction_view(&self, window: Id) -> Element<'_, ShellInteraction> {
@@ -343,22 +333,5 @@ impl DesktopShell {
             background_color: Color::TRANSPARENT,
             text_color: text_color(theme),
         }
-    }
-}
-
-fn message_work_kind(message: &Message) -> WorkKind {
-    match message {
-        Message::Interaction(ShellInteraction::Group(group_interaction)) => WorkKind {
-            layer: "GroupInteraction",
-            variant: group_interaction.into(),
-        },
-        Message::Interaction(shell_interaction) => WorkKind {
-            layer: "ShellInteraction",
-            variant: shell_interaction.into(),
-        },
-        message => WorkKind {
-            layer: "Message",
-            variant: message.into(),
-        },
     }
 }

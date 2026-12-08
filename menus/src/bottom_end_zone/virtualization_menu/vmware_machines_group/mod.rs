@@ -92,7 +92,6 @@ impl ContainerFamily for VmwareFamily {
     type PowerRequest = PathBuf;
 
     const FAMILY: IndicatorGroupFamily = IndicatorGroupFamily::VmwareMachines;
-    const GROUP_NAME: &'static str = "VMware machines";
     const POWER_HINTS: PowerHints = PowerHints {
         stopping: "shut the machine down",
         starting: "start",

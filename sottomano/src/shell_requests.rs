@@ -31,6 +31,7 @@ use sottomano_system_readings::{
 use crate::{desktop_shell::DesktopShell, shell_message::Message};
 
 impl DesktopShell {
+    #[tracing::instrument(level = "trace", skip_all)]
     pub(crate) fn update_panel_menus(&mut self, message: PanelMenusMessage) -> Task<Message> {
         let action = self
             .panel_contents

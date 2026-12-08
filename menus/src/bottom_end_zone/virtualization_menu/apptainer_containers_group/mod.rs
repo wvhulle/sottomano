@@ -105,7 +105,6 @@ impl ContainerFamily for ApptainerFamily {
     type PowerRequest = i32;
 
     const FAMILY: IndicatorGroupFamily = IndicatorGroupFamily::ApptainerContainers;
-    const GROUP_NAME: &'static str = "Apptainer containers";
     const POWER_HINTS: PowerHints = PowerHints {
         stopping: "stop the container",
         starting: "start",

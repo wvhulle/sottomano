@@ -15,6 +15,7 @@ use sottomano_surfaces::{
 use crate::{desktop_shell::DesktopShell, shell_message::Message};
 
 impl DesktopShell {
+    #[tracing::instrument(level = "trace", skip_all)]
     pub(crate) fn update_output_windows(
         &mut self,
         window_message: OutputWindowsMessage,
@@ -26,6 +27,7 @@ impl DesktopShell {
         self.run_output_windows_action(action)
     }
 
+    #[tracing::instrument(level = "trace", skip_all)]
     pub(crate) fn update_window_preference(
         &mut self,
         preference: WindowPreferenceMessage,

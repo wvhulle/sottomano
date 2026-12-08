@@ -2,7 +2,6 @@ pub mod settings_menu;
 use iced::{Element, Subscription};
 use sottomano_surfaces::{background_runtime::clock::Clock, hover_cards::HoverCardMessage};
 use sottomano_toml_config::Config;
-use strum::IntoStaticStr;
 
 use crate::{
     bottom_start_zone::settings_menu::{
@@ -17,7 +16,7 @@ pub struct BottomStartZone {
     pub settings: SettingsMenu,
 }
 
-#[derive(Debug, Clone, IntoStaticStr)]
+#[derive(Debug, Clone)]
 pub enum BottomStartMessage {
     Settings(SettingsMenuMessage),
     Handle(HoverCardMessage),

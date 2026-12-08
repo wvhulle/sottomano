@@ -9,6 +9,7 @@ use sottomano_system_readings::desktop_windows_apps::{
 use crate::{desktop_shell::DesktopShell, shell_message::Message};
 
 impl DesktopShell {
+    #[tracing::instrument(level = "trace", skip_all)]
     pub(crate) fn load_launch_tracker(&mut self, launches: Vec<Launch>) -> Task<Message> {
         self.panel_contents
             .app_launcher_menu
@@ -16,6 +17,7 @@ impl DesktopShell {
         self.refresh_app_launcher()
     }
 
+    #[tracing::instrument(level = "trace", skip_all)]
     pub(crate) fn load_desktop_entries(&mut self, entries: Arc<DesktopEntries>) -> Task<Message> {
         self.panel_contents
             .app_launcher_menu
@@ -40,6 +42,7 @@ impl DesktopShell {
         self.request_icons()
     }
 
+    #[tracing::instrument(level = "trace", skip_all)]
     pub(crate) fn update_app_launcher(
         &mut self,
         launcher_message: AppLauncherMessage,

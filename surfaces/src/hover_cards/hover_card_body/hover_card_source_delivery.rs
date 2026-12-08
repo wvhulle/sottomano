@@ -3,6 +3,7 @@ use std::{
     time::{Duration, Instant},
 };
 
+use diesel::{deserialize::FromSqlRow, expression::AsExpression, sql_types::Text};
 use sottomano_system_readings::delivery_cadence_drivers::DeliveryCadence;
 use sottomano_toml_config::severity::Severity;
 
@@ -122,7 +123,8 @@ impl HoverCard {
     }
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, AsExpression, FromSqlRow)]
+#[diesel(sql_type = Text)]
 pub enum AlertWatch {
     Watched,
     Unwatched,

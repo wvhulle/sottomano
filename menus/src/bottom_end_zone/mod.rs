@@ -5,7 +5,6 @@ use iced::{Element, Subscription};
 use sottomano_surfaces::{background_runtime::clock::Clock, hover_cards::HoverCardMessage};
 use sottomano_system_readings::desktop_windows_apps::window_edge_placement::Placement;
 use sottomano_toml_config::Config;
-use strum::IntoStaticStr;
 
 use crate::{
     bottom_end_zone::{
@@ -27,7 +26,7 @@ pub struct BottomEndZone {
     pub session: SessionMenu,
 }
 
-#[derive(Debug, Clone, IntoStaticStr)]
+#[derive(Debug, Clone)]
 pub enum BottomEndMessage {
     Virtualization(VirtualizationMenuMessage),
     Services(ServicesMenuMessage),

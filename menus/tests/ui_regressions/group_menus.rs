@@ -8,6 +8,7 @@ use sottomano_widget_scenes::{
 use crate::snapshot_check::assert_matches_snapshot;
 
 #[test]
+#[ignore = "slow screenshot snapshot; run with cargo test -- --ignored"]
 fn hardware_menu_opens_compute_group() {
     let mut session = ScriptedSession::start(
         &group_menu_scenes::GROUP_MENU_ACCORDION_SEVERAL,

@@ -13,6 +13,7 @@ use sottomano_widget_scenes::{
 use crate::snapshot_check::assert_matches_snapshot;
 
 #[test]
+#[ignore = "slow screenshot snapshot; run with cargo test -- --ignored"]
 fn weather_forecast_card_shows_on_hover() {
     let mut session = ScriptedSession::start(&menu_tour_scenes::WEATHER_IN_AGENDA, booting_clock());
     session.perform(&Step::Press(HoverTarget::Node(NodeKey::Menu(

@@ -37,25 +37,9 @@ pub use self::sqlite_node_states::StoredNodeStates;
 pub(crate) mod sqlite_group_menu_presentation;
 pub(crate) mod sqlite_panel_pins;
 
-pub use family_topics::{family_topic, stored_family_topic};
-
-use self::sqlite_panel_pins::{StoredGroupInstance, StoredGroupMenuPin};
+pub use family_topics::family_topic;
 
 const MENU_SOURCE_LINGER: Duration = Duration::from_secs(30);
-
-pub(crate) fn stored_menu_pin(pin: GroupMenuPin) -> StoredGroupMenuPin {
-    match pin {
-        GroupMenuPin::Group(group) => StoredGroupMenuPin::Group {
-            group_family: <&'static str>::from(group.family).to_owned(),
-            group_instance: StoredGroupInstance::from(&group.instance),
-        },
-        GroupMenuPin::Item(IndicatorKey { group, name }) => StoredGroupMenuPin::Item {
-            group_family: <&'static str>::from(group.family).to_owned(),
-            group_instance: StoredGroupInstance::from(&group.instance),
-            indicator_name: name.into_owned(),
-        },
-    }
-}
 
 #[derive(Debug, Clone)]
 pub enum GroupMenuMessage {

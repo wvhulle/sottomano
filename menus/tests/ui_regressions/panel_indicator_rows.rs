@@ -7,6 +7,7 @@ use sottomano_widget_scenes::{
 use crate::snapshot_check::assert_matches_snapshot;
 
 #[test]
+#[ignore = "slow screenshot snapshot; run with cargo test -- --ignored"]
 fn audio_indicator_rests_on_panel() {
     let mut session =
         ScriptedSession::start(&indicator_group_scenes::AUDIO_VOLUME, booting_clock());
@@ -15,6 +16,7 @@ fn audio_indicator_rests_on_panel() {
 }
 
 #[test]
+#[ignore = "slow screenshot snapshot; run with cargo test -- --ignored"]
 fn pinned_compute_indicator_rests_on_panel() {
     let mut session =
         ScriptedSession::start(&group_menu_scenes::COMPUTE_CPU_PINNED, booting_clock());

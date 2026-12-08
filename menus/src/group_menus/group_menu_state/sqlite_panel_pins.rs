@@ -1,18 +1,29 @@
 use std::collections::BTreeSet;
 
-use diesel::{ExpressionMethods, Insertable, Queryable, RunQueryDsl, SqliteConnection};
-use sottomano_surfaces::indicator_group_identity::IndicatorGroupInstance;
+use diesel::{
+    ExpressionMethods, Insertable, QueryDsl, Queryable, RunQueryDsl, Selectable, SelectableHelper,
+    SqliteConnection,
+    deserialize::{self, FromSql, FromSqlRow},
+    expression::AsExpression,
+    serialize::{self, IsNull, Output, ToSql},
+    sql_types::Text,
+    sqlite::{Sqlite, SqliteValue},
+};
+use sottomano_surfaces::{
+    hover_cards::IndicatorKey,
+    indicator_group_identity::{IndicatorGroupFamily, IndicatorGroupInstance},
+    menu_handles::menu_pins::GroupMenuPin,
+};
 use sottomano_system_readings::sqlite_state_store::{
     StoreError, in_state_store, table_schema::panel_pins, with_state_store,
 };
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum PinChange {
-    Pin,
-    Unpin,
-}
+use crate::group_indicators::node_tree::PinState;
 
-#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
+const ABSENT_IN_COLUMN: &str = "";
+
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, AsExpression, FromSqlRow)]
+#[diesel(sql_type = Text)]
 pub enum StoredGroupInstance {
     Sole,
     Named(String),
@@ -30,117 +41,112 @@ impl From<&IndicatorGroupInstance> for StoredGroupInstance {
     }
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
-pub enum StoredGroupMenuPin {
-    Group {
-        group_family: String,
-        group_instance: StoredGroupInstance,
-    },
-    Item {
-        group_family: String,
-        group_instance: StoredGroupInstance,
-        indicator_name: String,
-    },
-}
-
-#[derive(Queryable, Insertable)]
-#[diesel(table_name = panel_pins)]
-pub(super) struct PanelPinRow {
-    pub(super) group_family: String,
-    pub(super) group_instance: String,
-    pub(super) indicator_name: String,
-}
-
-impl From<PanelPinRow> for StoredGroupMenuPin {
-    fn from(row: PanelPinRow) -> Self {
-        let group_instance = match row.group_instance.as_str() {
-            "" => StoredGroupInstance::Sole,
-            _ => StoredGroupInstance::Named(row.group_instance),
-        };
-        match row.indicator_name.as_str() {
-            "" => StoredGroupMenuPin::Group {
-                group_family: row.group_family,
-                group_instance,
-            },
-            _ => StoredGroupMenuPin::Item {
-                group_family: row.group_family,
-                group_instance,
-                indicator_name: row.indicator_name,
-            },
-        }
-    }
-}
-
-impl From<&StoredGroupMenuPin> for PanelPinRow {
-    fn from(pin: &StoredGroupMenuPin) -> Self {
-        match pin {
-            StoredGroupMenuPin::Group {
-                group_family,
-                group_instance,
-            } => Self {
-                group_family: group_family.clone(),
-                group_instance: group_instance.stored_name().to_owned(),
-                indicator_name: String::new(),
-            },
-            StoredGroupMenuPin::Item {
-                group_family,
-                group_instance,
-                indicator_name,
-            } => Self {
-                group_family: group_family.clone(),
-                group_instance: group_instance.stored_name().to_owned(),
-                indicator_name: indicator_name.clone(),
-            },
-        }
-    }
-}
-
-impl StoredGroupInstance {
-    fn stored_name(&self) -> &str {
+impl ToSql<Text, Sqlite> for StoredGroupInstance {
+    fn to_sql<'bytes>(&'bytes self, out: &mut Output<'bytes, '_, Sqlite>) -> serialize::Result {
         match self {
-            StoredGroupInstance::Sole => "",
-            StoredGroupInstance::Named(instance_name) => instance_name,
+            StoredGroupInstance::Sole => out.set_value(ABSENT_IN_COLUMN),
+            StoredGroupInstance::Named(instance_name) => out.set_value(instance_name.as_str()),
+        }
+        Ok(IsNull::No)
+    }
+}
+
+impl FromSql<Text, Sqlite> for StoredGroupInstance {
+    fn from_sql(value: SqliteValue<'_, '_, '_>) -> deserialize::Result<Self> {
+        let stored = <String as FromSql<Text, Sqlite>>::from_sql(value)?;
+        Ok(match stored.as_str() {
+            ABSENT_IN_COLUMN => StoredGroupInstance::Sole,
+            _ => StoredGroupInstance::Named(stored),
+        })
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, AsExpression, FromSqlRow)]
+#[diesel(sql_type = Text)]
+pub enum StoredIndicatorName {
+    WholeGroup,
+    Indicator(String),
+}
+
+impl ToSql<Text, Sqlite> for StoredIndicatorName {
+    fn to_sql<'bytes>(&'bytes self, out: &mut Output<'bytes, '_, Sqlite>) -> serialize::Result {
+        match self {
+            StoredIndicatorName::WholeGroup => out.set_value(ABSENT_IN_COLUMN),
+            StoredIndicatorName::Indicator(indicator_name) => {
+                out.set_value(indicator_name.as_str());
+            }
+        }
+        Ok(IsNull::No)
+    }
+}
+
+impl FromSql<Text, Sqlite> for StoredIndicatorName {
+    fn from_sql(value: SqliteValue<'_, '_, '_>) -> deserialize::Result<Self> {
+        let stored = <String as FromSql<Text, Sqlite>>::from_sql(value)?;
+        Ok(match stored.as_str() {
+            ABSENT_IN_COLUMN => StoredIndicatorName::WholeGroup,
+            _ => StoredIndicatorName::Indicator(stored),
+        })
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Queryable, Selectable, Insertable)]
+#[diesel(table_name = panel_pins, check_for_backend(Sqlite))]
+pub struct StoredNodeKey {
+    pub group_family: IndicatorGroupFamily,
+    pub group_instance: StoredGroupInstance,
+    pub indicator_name: StoredIndicatorName,
+}
+
+impl From<&GroupMenuPin> for StoredNodeKey {
+    fn from(pin: &GroupMenuPin) -> Self {
+        match pin {
+            GroupMenuPin::Group(group) => Self {
+                group_family: group.family,
+                group_instance: StoredGroupInstance::from(&group.instance),
+                indicator_name: StoredIndicatorName::WholeGroup,
+            },
+            GroupMenuPin::Item(IndicatorKey { group, name }) => Self {
+                group_family: group.family,
+                group_instance: StoredGroupInstance::from(&group.instance),
+                indicator_name: StoredIndicatorName::Indicator(name.clone().into_owned()),
+            },
         }
     }
 }
 
-pub async fn load() -> BTreeSet<StoredGroupMenuPin> {
+pub async fn load() -> BTreeSet<StoredNodeKey> {
     with_state_store("group menu pins: load failed", read_pins)
         .await
         .unwrap_or_default()
 }
 
-pub async fn save(pin: StoredGroupMenuPin, pin_change: PinChange) -> Result<(), StoreError> {
-    in_state_store(move |connection| write_pin(connection, &pin, pin_change)).await
+pub async fn save(target: StoredNodeKey, pin: PinState) -> Result<(), StoreError> {
+    in_state_store(move |connection| write_pin(connection, &target, pin)).await
 }
 
-fn read_pins(
-    connection: &mut SqliteConnection,
-) -> Result<BTreeSet<StoredGroupMenuPin>, StoreError> {
+fn read_pins(connection: &mut SqliteConnection) -> Result<BTreeSet<StoredNodeKey>, StoreError> {
     Ok(panel_pins::table
-        .load::<PanelPinRow>(connection)?
+        .select(StoredNodeKey::as_select())
+        .load(connection)?
         .into_iter()
-        .map(StoredGroupMenuPin::from)
         .collect())
 }
 
 fn write_pin(
     connection: &mut SqliteConnection,
-    pin: &StoredGroupMenuPin,
-    pin_change: PinChange,
+    target: &StoredNodeKey,
+    pin: PinState,
 ) -> Result<(), StoreError> {
-    let row = PanelPinRow::from(pin);
-    match pin_change {
-        PinChange::Pin => diesel::insert_or_ignore_into(panel_pins::table)
-            .values(row)
+    match pin {
+        PinState::Pinned => diesel::insert_or_ignore_into(panel_pins::table)
+            .values(target)
             .execute(connection)?,
-        PinChange::Unpin => diesel::delete(panel_pins::table)
-            .filter(panel_pins::group_family.eq(row.group_family))
-            .filter(panel_pins::group_instance.eq(row.group_instance))
-            .filter(panel_pins::indicator_name.eq(row.indicator_name))
+        PinState::Unpinned => diesel::delete(panel_pins::table)
+            .filter(panel_pins::group_family.eq(target.group_family))
+            .filter(panel_pins::group_instance.eq(&target.group_instance))
+            .filter(panel_pins::indicator_name.eq(&target.indicator_name))
             .execute(connection)?,
     };
     Ok(())
 }
-
-impl StoredGroupMenuPin {}

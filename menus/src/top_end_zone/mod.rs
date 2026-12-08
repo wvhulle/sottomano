@@ -9,7 +9,6 @@ use sottomano_compositor_model::compositor_output_facts::OutputInfo;
 use sottomano_surfaces::{background_runtime::clock::Clock, hover_cards::HoverCardMessage};
 use sottomano_system_readings::desktop_windows_apps::desktop_entries::DesktopEntries;
 use sottomano_toml_config::Config;
-use strum::IntoStaticStr;
 
 use crate::{
     group_indicators::node_tree::{DrawPlacement, NodeAction, NodeStateMessage, PanelNode},
@@ -36,7 +35,7 @@ pub struct TopEndZone {
     pub session_power: SessionPowerMenu,
 }
 
-#[derive(Debug, Clone, IntoStaticStr)]
+#[derive(Debug, Clone)]
 pub enum TopEndMessage {
     Display(DisplayMenuMessage),
     Media(MediaMenuMessage),

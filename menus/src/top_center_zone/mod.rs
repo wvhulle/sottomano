@@ -5,7 +5,6 @@ use sottomano_surfaces::{
     notification_toasts::toast_preferences::AlertSound,
 };
 use sottomano_toml_config::Config;
-use strum::IntoStaticStr;
 
 use crate::{
     group_indicators::node_tree::{DrawPlacement, NodeAction, NodeStateMessage, PanelNode},
@@ -22,7 +21,7 @@ pub struct TopCenterZone {
     pub agenda: AgendaMenu,
 }
 
-#[derive(Debug, Clone, IntoStaticStr)]
+#[derive(Debug, Clone)]
 pub enum TopCenterMessage {
     Agenda(AgendaMenuMessage),
     Handle(HoverCardMessage),

@@ -18,6 +18,7 @@
       devShells.default = cargoBuild.craneLib.devShell {
         inputsFrom = [ cargoBuild.workspaceArtifacts ];
         packages = [
+          pkgs.cargo-deny
           pkgs.diesel-cli
           pkgs.glib.bin
           pkgs.mdbook

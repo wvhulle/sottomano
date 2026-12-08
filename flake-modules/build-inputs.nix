@@ -38,7 +38,11 @@
 
       src = lib.fileset.toSource {
         root = ../.;
-        fileset = lib.fileset.union cargoWorkspaceFileset ../.clippy.toml;
+        fileset = lib.fileset.unions [
+          cargoWorkspaceFileset
+          ../.clippy.toml
+          ../deny.toml
+        ];
       };
 
       runtimeDlopenLibraries = [

@@ -228,6 +228,7 @@ impl DesktopShell {
         })
     }
 
+    #[tracing::instrument(level = "trace", skip_all)]
     pub fn leave_popups(&mut self) -> Task<Message> {
         Task::batch(
             self.hover_card
@@ -246,6 +247,7 @@ impl DesktopShell {
         Task::none()
     }
 
+    #[tracing::instrument(level = "trace", skip_all)]
     pub fn dismiss_menu(&mut self) -> Task<Message> {
         let departing = self
             .hover_card
@@ -266,6 +268,7 @@ impl DesktopShell {
         }
     }
 
+    #[tracing::instrument(level = "trace", skip_all)]
     pub fn leave_popup_after_grace(&mut self, kind: PopupKind) -> Task<Message> {
         let now = self.clock.instant;
         match kind {

@@ -313,11 +313,17 @@ impl IndicatorState {
         match message {
             NodeStateMessage::Change(NodeStateChange::TogglePin) => {
                 self.pin = self.pin.toggled();
-                persisted(NodeStateSave::row_pin(self.key.clone(), self.pin))
+                persisted(NodeStateSave::pin(
+                    &GroupMenuPin::Item(self.key.clone()),
+                    self.pin,
+                ))
             }
             NodeStateMessage::Change(NodeStateChange::SetWatch(watch)) => {
                 self.watch = WatchSetting::Set(watch);
-                persisted(NodeStateSave::row_watch(self.key.clone(), watch))
+                persisted(NodeStateSave::watch(
+                    &GroupMenuPin::Item(self.key.clone()),
+                    self.watch,
+                ))
             }
             NodeStateMessage::Restore(stored) => {
                 self.restore_from(&stored);
@@ -329,7 +335,10 @@ impl IndicatorState {
                 }
                 (AddressedChange::GroupWatchSet, WatchSetting::Set(_)) => {
                     self.watch = WatchSetting::Unset;
-                    persisted(NodeStateSave::cleared_watch(self.key.clone()))
+                    persisted(NodeStateSave::watch(
+                        &GroupMenuPin::Item(self.key.clone()),
+                        self.watch,
+                    ))
                 }
                 (
                     AddressedChange::Row { .. }
@@ -352,8 +361,9 @@ impl IndicatorState {
     }
 
     pub fn restore_from(&mut self, stored: &StoredNodeStates) {
-        self.pin = stored.row_pin(&self.key);
-        self.watch = stored.row_watch(&self.key);
+        let target = GroupMenuPin::Item(self.key.clone());
+        self.pin = stored.pin(&target);
+        self.watch = stored.watch(&target);
     }
 
     #[must_use]
@@ -545,7 +555,10 @@ impl GroupState {
             | NodeStateMessage::GroupChanged => Task::none(),
             NodeStateMessage::Change(NodeStateChange::TogglePin) => {
                 self.pin = self.pin.toggled();
-                persisted(NodeStateSave::group_pin(self.identity.clone(), self.pin))
+                persisted(NodeStateSave::pin(
+                    &GroupMenuPin::Group(self.identity.clone()),
+                    self.pin,
+                ))
             }
             NodeStateMessage::Change(NodeStateChange::TogglePanelExpansion) => {
                 self.panel_expansion = match self.panel_expansion {
@@ -561,11 +574,15 @@ impl GroupState {
             NodeStateMessage::Change(NodeStateChange::SetWatch(watch)) => {
                 self.watch = WatchSetting::Set(watch);
                 self.addressed = AddressedChange::GroupWatchSet;
-                persisted(NodeStateSave::group_watch(self.identity.clone(), watch))
+                persisted(NodeStateSave::watch(
+                    &GroupMenuPin::Group(self.identity.clone()),
+                    self.watch,
+                ))
             }
             NodeStateMessage::Restore(stored) => {
-                self.pin = stored.group_pin(&self.identity);
-                self.watch = stored.group_watch(&self.identity);
+                let target = GroupMenuPin::Group(self.identity.clone());
+                self.pin = stored.pin(&target);
+                self.watch = stored.watch(&target);
                 Task::none()
             }
             NodeStateMessage::Focus(focus) => {

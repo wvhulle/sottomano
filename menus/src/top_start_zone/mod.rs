@@ -4,7 +4,6 @@ pub mod storage_menu;
 use iced::{Element, Subscription};
 use sottomano_surfaces::{background_runtime::clock::Clock, hover_cards::HoverCardMessage};
 use sottomano_toml_config::Config;
-use strum::IntoStaticStr;
 
 use crate::{
     group_indicators::node_tree::{DrawPlacement, NodeAction, NodeStateMessage, PanelNode},
@@ -24,7 +23,7 @@ pub struct TopStartZone {
     pub network: NetworkMenu,
 }
 
-#[derive(Debug, Clone, IntoStaticStr)]
+#[derive(Debug, Clone)]
 pub enum TopStartMessage {
     Hardware(HardwareMenuMessage),
     Storage(StorageMenuMessage),

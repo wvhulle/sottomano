@@ -54,7 +54,6 @@ pub trait ContainerFamily: Debug + Clone + Send + Sized + 'static {
     type PowerRequest: Debug + Clone + Send + 'static;
 
     const FAMILY: IndicatorGroupFamily;
-    const GROUP_NAME: &'static str;
     const POWER_HINTS: PowerHints;
 
     fn group_glyph() -> IconGlyph;
@@ -90,7 +89,7 @@ pub trait ContainerFamily: Debug + Clone + Send + Sized + 'static {
         request: Self::PowerRequest,
     ) -> impl Future<Output = Result<(), GuestPowerError>> + Send + 'static {
         ready(Err(GuestPowerError::StartUnsupported {
-            group_name: Self::GROUP_NAME,
+            group_name: Self::FAMILY.title(),
             request: format!("{request:?}"),
         }))
     }

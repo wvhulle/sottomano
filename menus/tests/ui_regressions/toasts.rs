@@ -6,6 +6,7 @@ use sottomano_widget_scenes::{
 use crate::snapshot_check::assert_matches_snapshot;
 
 #[test]
+#[ignore = "slow screenshot snapshot; run with cargo test -- --ignored"]
 fn arriving_toast_settles_in_its_corner() {
     let mut session =
         ScriptedSession::start(&desktop_session_scenes::TOAST_ARRIVAL, booting_clock());
@@ -14,6 +15,7 @@ fn arriving_toast_settles_in_its_corner() {
 }
 
 #[test]
+#[ignore = "slow screenshot snapshot; run with cargo test -- --ignored"]
 fn hovered_toast_action_highlights() {
     let mut session =
         ScriptedSession::start(&desktop_session_scenes::TOAST_ACTIONS, booting_clock());

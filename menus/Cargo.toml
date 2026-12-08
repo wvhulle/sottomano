@@ -1,5 +1,6 @@
 [package]
 name = "sottomano-menus"
+publish.workspace = true
 edition.workspace = true
 version.workspace = true
 license.workspace = true
@@ -10,7 +11,6 @@ workspace = true
 [dependencies]
 sottomano-surfaces = { path = "../surfaces" }
 corredo = { path = "../corredo", features = ["chrono", "karaoke", "markup"] }
-strum.workspace = true
 futures-rx.workspace = true
 sottomano-toml-config = { path = "../toml-config" }
 sottomano-compositor-model = { path = "../compositors/model" }
