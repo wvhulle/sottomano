@@ -126,10 +126,6 @@ impl Default for ReachabilityGroup {
 }
 
 impl ReachabilityGroup {
-    fn row_input(&self) -> &'_ ReachabilityReadings {
-        &self.readings
-    }
-
     fn headline_view<'node>(
         &'node self,
         config: &'node Config,
@@ -149,7 +145,7 @@ impl ReachabilityGroup {
         shown: impl Fn(&IndicatorState) -> bool,
         placed: impl Fn(&IndicatorState, Element<'node, ReachabilityMessage>) -> Placed,
     ) -> Vec<Placed> {
-        let input = self.row_input();
+        let input = &self.readings;
         let uplink_row = shown(&self.uplink_state.state).then(|| {
             placed(
                 &self.uplink_state.state,
@@ -416,7 +412,7 @@ impl ReachabilityGroup {
     pub fn card(&self, config: &Config, clock: Clock, row: &NodeName) -> Option<HoverCard> {
         let headline_name = self.uplink_state.name();
         let row = self.state.headline_row(row, &headline_name);
-        let input = self.row_input();
+        let input = &self.readings;
         match row {
             name if *name == self.uplink_state.name() => {
                 Some(self.uplink_state.hover_card(config, clock, (), &self.state))

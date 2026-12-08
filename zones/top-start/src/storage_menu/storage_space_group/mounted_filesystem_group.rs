@@ -130,10 +130,6 @@ impl FilesystemCard {
         }
     }
 
-    pub(super) fn row_input(&self) -> &'_ FilesystemReadings {
-        &self.readings
-    }
-
     pub fn rows_view<'node>(
         &'node self,
         config: &'node Config,
@@ -169,7 +165,7 @@ impl FilesystemCard {
                 placed(
                     &mounted_property.state,
                     mounted_property
-                        .view(config, clock, place, self.row_input(), &self.state)
+                        .view(config, clock, place, &self.readings, &self.state)
                         .map(move |message| FilesystemMessage::Property(property, message)),
                 )
             });
@@ -182,7 +178,7 @@ impl FilesystemCard {
                 placed(
                     &subvolume.state,
                     subvolume
-                        .view(config, clock, place, self.row_input(), &self.state)
+                        .view(config, clock, place, &self.readings, &self.state)
                         .map(move |message| {
                             FilesystemMessage::Subvolume(subvolume_path.clone(), message)
                         }),
@@ -192,7 +188,7 @@ impl FilesystemCard {
             placed(
                 &self.filesystem_space.state,
                 self.filesystem_space
-                    .view(config, clock, place, self.row_input(), &self.state)
+                    .view(config, clock, place, &self.readings, &self.state)
                     .map(FilesystemMessage::FilesystemSpace),
             )
         })]
@@ -208,7 +204,7 @@ impl FilesystemCard {
                     placed(
                         &self.subvolume_failure.state,
                         self.subvolume_failure
-                            .view(config, clock, place, self.row_input(), &self.state)
+                            .view(config, clock, place, &self.readings, &self.state)
                             .map(FilesystemMessage::SubvolumeFailure),
                     )
                 }),
@@ -218,7 +214,7 @@ impl FilesystemCard {
                     placed(
                         &self.snapshot_deletion.state,
                         self.snapshot_deletion
-                            .view(config, clock, place, self.row_input(), &self.state)
+                            .view(config, clock, place, &self.readings, &self.state)
                             .map(FilesystemMessage::SnapshotDeletion),
                     )
                 }),

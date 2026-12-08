@@ -17,7 +17,7 @@ use crate::{
     container_run_state::ContainerRunState,
     delivery_cadence_drivers::{
         CarriedRead, ChangeTriggerStreams, DeliveryCadence, PeriodicPolling, RereadSchedule,
-        SamplingNeed, live_push_deliveries, triggered_deliveries_with_recheck,
+        SamplingNeed, triggered_deliveries_with_recheck,
     },
     podman_container_engine::{
         libpod_running_containers::{
@@ -28,6 +28,7 @@ use crate::{
     },
     system_protocol_clients::{
         http_json_client::UnixSocketJsonClient, inotify_file_presence::path_present,
+        protocol_peer_reconnects::subscribed,
     },
 };
 
@@ -145,7 +146,7 @@ impl SnapshotSource for DockerEngineProbe {
     const NAME: &'static str = "Docker engine presence";
 
     fn snapshot_stream(socket_path: PathBuf) -> impl Stream<Item = SnapshotFetch<Self>> + Send {
-        live_push_deliveries(socket_path, |socket_path| {
+        subscribed(socket_path, |socket_path| {
             ready(Ok(path_present(socket_path).map(|presence| {
                 Ok(DockerEngineProbe {
                     engine_availability: presence,
@@ -192,7 +193,7 @@ impl SnapshotSource for DockerEngineListing {
         path_present(socket_path).while_available(
             move || {
                 let listed_socket = listed_socket.clone();
-                live_push_deliveries(listed_socket.clone(), |listed_socket| {
+                subscribed(listed_socket.clone(), |listed_socket| {
                     ready(Ok(docker_events::docker_container_event_triggers(
                         listed_socket.clone(),
                     )

@@ -106,10 +106,6 @@ impl Default for LocationGroup {
 }
 
 impl LocationGroup {
-    fn row_input(&self) -> &'_ SubscribedSnapshot<LocationUpdate> {
-        &self.location
-    }
-
     #[must_use]
     pub fn rows_view<'node>(
         &'node self,
@@ -117,7 +113,7 @@ impl LocationGroup {
         clock: Clock,
         layout: MenuRowLayout,
     ) -> Vec<MenuItem<'node, LocationMessage>> {
-        let input = self.row_input();
+        let input = &self.location;
         [
             (self.presence_of_location_source() == Presence::Listed).then(|| {
                 self.location_source.state.menu_item(
@@ -312,7 +308,7 @@ impl PanelNode for LocationGroup {
                                         config,
                                         clock,
                                         DrawPlacement::PanelItem,
-                                        self.row_input(),
+                                        &self.location,
                                         &self.state,
                                     )
                                     .map(LocationMessage::LocationSource)
@@ -325,7 +321,7 @@ impl PanelNode for LocationGroup {
                                         config,
                                         clock,
                                         DrawPlacement::PanelItem,
-                                        self.row_input(),
+                                        &self.location,
                                         &self.state,
                                     )
                                     .map(LocationMessage::PlaceFix)
@@ -339,7 +335,7 @@ impl PanelNode for LocationGroup {
                                         config,
                                         clock,
                                         DrawPlacement::PanelItem,
-                                        self.row_input(),
+                                        &self.location,
                                         &self.state,
                                     )
                                     .map(LocationMessage::EstimateAccuracy)
@@ -352,7 +348,7 @@ impl PanelNode for LocationGroup {
                                         config,
                                         clock,
                                         DrawPlacement::PanelItem,
-                                        self.row_input(),
+                                        &self.location,
                                         &self.state,
                                     )
                                     .map(LocationMessage::RadioEstimate)
@@ -366,7 +362,7 @@ impl PanelNode for LocationGroup {
                                         config,
                                         clock,
                                         DrawPlacement::PanelItem,
-                                        self.row_input(),
+                                        &self.location,
                                         &self.state,
                                     )
                                     .map(LocationMessage::LocationUpdates)
@@ -481,28 +477,28 @@ impl LocationGroup {
             name if *name == self.location_source.name() => {
                 Some(
                     self.location_source
-                        .hover_card(config, clock, self.row_input(), &self.state),
+                        .hover_card(config, clock, &self.location, &self.state),
                 )
             }
             name if *name == self.place_fix.name() => {
                 Some(
                     self.place_fix
-                        .hover_card(config, clock, self.row_input(), &self.state),
+                        .hover_card(config, clock, &self.location, &self.state),
                 )
             }
             name if *name == self.estimate_accuracy.name() => Some(
                 self.estimate_accuracy
-                    .hover_card(config, clock, self.row_input(), &self.state),
+                    .hover_card(config, clock, &self.location, &self.state),
             ),
             name if *name == self.radio_estimate.name() => {
                 Some(
                     self.radio_estimate
-                        .hover_card(config, clock, self.row_input(), &self.state),
+                        .hover_card(config, clock, &self.location, &self.state),
                 )
             }
             name if *name == self.location_updates.name() => Some(
                 self.location_updates
-                    .hover_card(config, clock, self.row_input(), &self.state),
+                    .hover_card(config, clock, &self.location, &self.state),
             ),
             _ => None,
         }

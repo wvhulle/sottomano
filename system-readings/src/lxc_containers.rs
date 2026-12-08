@@ -13,11 +13,10 @@ use crate::{
     container_family_snapshots::{FamilyDetails, FamilyListings},
     container_run_state::ContainerRunState,
     container_runtime_facts::ContainerMemoryUse,
-    delivery_cadence_drivers::{
-        ChangeTriggerStreams, DeliveryCadence, PeriodicPolling, live_push_deliveries,
-    },
+    delivery_cadence_drivers::{ChangeTriggerStreams, DeliveryCadence, PeriodicPolling},
     system_protocol_clients::{
         inotify_directory_changes::{WatchTarget, changes},
+        protocol_peer_reconnects::subscribed,
         sysfs_attribute_reads::FileReadError,
         sysfs_cgroup_memory::{CGROUP_ROOT, read_cgroup_memory},
     },
@@ -57,7 +56,7 @@ impl SnapshotSource for LxcProbe {
     const NAME: &'static str = "LXC presence";
 
     fn snapshot_stream((): Self::StreamInputs) -> impl Stream<Item = SnapshotFetch<Self>> + Send {
-        live_push_deliveries((), |()| {
+        subscribed((), |()| {
             ready(Ok(changes(vec![
                 WatchTarget::EntriesOf(Path::new(DEFAULT_LXC_PATH).to_path_buf()),
                 WatchTarget::EntriesOf(Path::new(CGROUP_ROOT).to_path_buf()),

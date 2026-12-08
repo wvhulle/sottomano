@@ -119,7 +119,7 @@ impl PanelNode for VoiceDictationGroup {
             .view(layout, menu_metrics(config)),
             DrawPlacement::PanelItem => {
                 let readings = &self.readings;
-                let lent = self.row_input();
+                let lent = &self.readings;
                 let pinned = |pin: PinState, presence: Presence| {
                     pin == PinState::Pinned && presence == Presence::Listed
                 };

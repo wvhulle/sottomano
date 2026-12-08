@@ -149,10 +149,6 @@ impl EthernetPortGroup {
         }
     }
 
-    fn row_input(&self) -> &'_ EthernetPortReadings {
-        &self.readings
-    }
-
     fn headline_view<'node>(
         &'node self,
         config: &'node Config,
@@ -160,7 +156,7 @@ impl EthernetPortGroup {
         place: DrawPlacement,
     ) -> Element<'node, EthernetPortMessage> {
         self.link
-            .view(config, clock, place, self.row_input(), &self.state)
+            .view(config, clock, place, &self.readings, &self.state)
             .map(EthernetPortMessage::Link)
     }
 
@@ -173,7 +169,7 @@ impl EthernetPortGroup {
         placed: impl Fn(&IndicatorState, Element<'node, EthernetPortMessage>) -> Placed,
     ) -> Vec<Placed> {
         let readings = &self.readings;
-        let input = self.row_input();
+        let input = &self.readings;
         let link_row = (shown(&self.link.state)).then(|| {
             placed(
                 &self.link.state,
@@ -246,7 +242,7 @@ impl EthernetPortGroup {
     pub fn card(&self, config: &Config, row: &NodeName, clock: Clock) -> Option<HoverCard> {
         let headline_name = self.link.name();
         let row = self.state.headline_row(row, &headline_name);
-        let input = self.row_input();
+        let input = &self.readings;
         match row {
             name if *name == self.link.name() => {
                 Some(self.link.hover_card(config, clock, input, &self.state))

@@ -1,10 +1,10 @@
-use futures::Stream;
+use futures::{Stream, stream};
 use serde::Deserialize;
 
 use super::steam_log_lines::SteamAppId;
 use crate::{
     SnapshotFetch, SnapshotSource,
-    delivery_cadence_drivers::{DeliveryCadence, single_read_deliveries},
+    delivery_cadence_drivers::DeliveryCadence,
     system_protocol_clients::http_json_client::{self, HttpJsonClient},
 };
 
@@ -81,7 +81,7 @@ impl SnapshotSource for ProtonDbCompatibility {
     const NAME: &'static str = "On ProtonDB";
 
     fn snapshot_stream(app_id: SteamAppId) -> impl Stream<Item = SnapshotFetch<Self>> + Send {
-        single_read_deliveries(fetched_compatibility(app_id))
+        stream::once(fetched_compatibility(app_id))
     }
 
     fn delivery_cadence(&self) -> DeliveryCadence {

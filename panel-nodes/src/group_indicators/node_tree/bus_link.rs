@@ -35,17 +35,12 @@ impl<Bus: for<'buses> From<&'buses DesktopBuses>> BusLink<Bus> {
 }
 
 impl BusLink<ScopeBus> {
-    #[must_use]
-    pub fn for_scope(scope: SystemdUnitScope, link: &DesktopBusLink) -> Self {
-        match link {
-            DesktopBusLink::Connected(buses) => BusLink::Connected(scope.scope_bus(buses)),
-            DesktopBusLink::Disconnected => BusLink::Disconnected,
-        }
-    }
-
     pub fn adopt_for_scope(&mut self, scope: SystemdUnitScope, message: &NodeStateMessage) {
         if let NodeStateMessage::Buses(link) = message {
-            *self = BusLink::for_scope(scope, link);
+            *self = match link {
+                DesktopBusLink::Connected(buses) => BusLink::Connected(scope.scope_bus(buses)),
+                DesktopBusLink::Disconnected => BusLink::Disconnected,
+            };
         }
     }
 }

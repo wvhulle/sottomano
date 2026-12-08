@@ -15,10 +15,11 @@ use crate::{
     backing_service_availability::Availability,
     container_run_state::ContainerRunState,
     container_runtime_facts::ContainerMemoryUse,
-    delivery_cadence_drivers::{DeliveryCadence, PeriodicPolling, live_push_deliveries},
+    delivery_cadence_drivers::{DeliveryCadence, PeriodicPolling},
     system_protocol_clients::{
         dbus_desktop_buses::SystemBus,
         inotify_file_presence::path_present,
+        protocol_peer_reconnects::subscribed,
         sysfs_cgroup_memory::{CGROUP_ROOT, read_cgroup_memory},
     },
 };
@@ -87,7 +88,7 @@ impl SnapshotSource for WaydroidProbe {
     const NAME: &'static str = "Waydroid presence";
 
     fn snapshot_stream((): Self::StreamInputs) -> impl Stream<Item = SnapshotFetch<Self>> + Send {
-        live_push_deliveries((), |()| {
+        subscribed((), |()| {
             ready(Ok(path_present(waydroid_payload_cgroup()).map(
                 |presence| {
                     Ok(WaydroidProbe {

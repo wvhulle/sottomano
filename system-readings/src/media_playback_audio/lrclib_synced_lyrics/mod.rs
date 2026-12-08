@@ -1,11 +1,11 @@
 use std::time::Duration;
 
-use futures::Stream;
+use futures::{Stream, stream};
 use serde::Deserialize;
 
 use crate::{
     SnapshotFetch, SnapshotSource,
-    delivery_cadence_drivers::{DeliveryCadence, single_read_deliveries},
+    delivery_cadence_drivers::DeliveryCadence,
     network_connectivity::internet_connectivity_gate,
     system_protocol_clients::{
         dbus_desktop_buses::{OnBus, SystemBus},
@@ -263,7 +263,7 @@ impl SnapshotSource for TrackLyrics {
     ) -> impl Stream<Item = SnapshotFetch<Self>> + Send {
         internet_connectivity_gate::while_online(system_bus, move || {
             let query = query.clone();
-            single_read_deliveries(async move { fetch_track_lyrics(&query).await })
+            stream::once(async move { fetch_track_lyrics(&query).await })
         })
     }
 

@@ -46,7 +46,7 @@ impl SystemdManagerGroup {
                 placed(
                     &self.boot_duration.state,
                     self.boot_duration
-                        .view(config, clock, place, self.input(), &self.state)
+                        .view(config, clock, place, &self.boot, &self.state)
                         .map(SystemdManagerMessage::BootDuration),
                 )
             }),
@@ -59,7 +59,7 @@ impl SystemdManagerGroup {
                 placed(
                     &self.startup_units.state,
                     self.startup_units
-                        .view(config, clock, place, self.input(), &self.state)
+                        .view(config, clock, place, &self.boot, &self.state)
                         .map(SystemdManagerMessage::StartupUnits),
                 )
             }),
@@ -147,13 +147,13 @@ impl SystemdManagerGroup {
             name if *name == self.boot_duration.name() => {
                 Some(
                     self.boot_duration
-                        .hover_card(config, clock, self.input(), &self.state),
+                        .hover_card(config, clock, &self.boot, &self.state),
                 )
             }
             name if *name == self.startup_units.name() => {
                 Some(
                     self.startup_units
-                        .hover_card(config, clock, self.input(), &self.state),
+                        .hover_card(config, clock, &self.boot, &self.state),
                 )
             }
             name if *name == self.slow_system_jobs.name() => Some(

@@ -162,10 +162,6 @@ impl Default for SystemdManagerGroup {
 }
 
 impl SystemdManagerGroup {
-    fn input(&self) -> &'_ SubscribedSnapshot<BootTimeline> {
-        &self.boot
-    }
-
     fn icon_view<'node>(&self, config: &Config) -> Element<'node, SystemdManagerMessage> {
         let look = match self.boot.get() {
             Some(_) => StatusLook::default(),

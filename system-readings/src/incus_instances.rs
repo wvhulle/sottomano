@@ -16,12 +16,13 @@ use crate::{
     container_family_snapshots::{FamilyDetails, FamilyListings},
     container_run_state::ContainerRunState,
     container_runtime_facts::ContainerMemoryUse,
-    delivery_cadence_drivers::{DeliveryCadence, PeriodicPolling, live_push_deliveries},
+    delivery_cadence_drivers::{DeliveryCadence, PeriodicPolling},
     podman_container_engine::libpod_running_containers::{
         EngineReadError, classified_engine_failure,
     },
     system_protocol_clients::{
         http_json_client::UnixSocketJsonClient, inotify_file_presence::path_present,
+        protocol_peer_reconnects::subscribed,
     },
 };
 
@@ -45,7 +46,7 @@ impl SnapshotSource for InstanceDaemonProbe {
     fn snapshot_stream(
         instance_daemon: InstanceDaemon,
     ) -> impl Stream<Item = SnapshotFetch<Self>> + Send {
-        live_push_deliveries(instance_daemon, |instance_daemon| {
+        subscribed(instance_daemon, |instance_daemon| {
             ready(Ok(path_present(instance_daemon.socket_path()).map(
                 |presence| {
                     Ok(InstanceDaemonProbe {

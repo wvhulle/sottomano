@@ -180,7 +180,7 @@ impl PanelNode for PlayerGroup {
                 ))
                 .view(layout, menu_metrics(config)),
             DrawPlacement::PanelItem => {
-                let lent = self.row_input();
+                let lent = &self.readings;
                 let pinned = |pin: PinState| pin == PinState::Pinned;
                 let headline = (self.state.pin == PinState::Pinned).then(|| {
                     PanelItem::new(self.icon_view(config))

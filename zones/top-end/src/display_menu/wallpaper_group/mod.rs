@@ -98,10 +98,6 @@ impl WallpaperGroup {
         }
     }
 
-    fn row_input(&self) -> &'_ SubscribedSnapshot<Lookup> {
-        &self.lookup
-    }
-
     fn headline_view<'node>(
         &'node self,
         config: &'node Config,
@@ -109,7 +105,7 @@ impl WallpaperGroup {
         place: DrawPlacement,
     ) -> Element<'node, WallpaperMessage> {
         self.wallpaper_lookup
-            .view(config, clock, place, self.row_input(), &self.state)
+            .view(config, clock, place, &self.lookup, &self.state)
             .map(WallpaperMessage::WallpaperLookup)
     }
 
@@ -125,7 +121,7 @@ impl WallpaperGroup {
             (self.presence_of_wallpaper_lookup() == Presence::Listed).then(|| {
                 self.wallpaper_lookup.state.menu_item(
                     self.wallpaper_lookup
-                        .view(config, clock, place, self.row_input(), &self.state)
+                        .view(config, clock, place, &self.lookup, &self.state)
                         .map(WallpaperMessage::WallpaperLookup),
                     &self.state,
                 )
@@ -133,7 +129,7 @@ impl WallpaperGroup {
             (self.presence_of_wallpaper_place() == Presence::Listed).then(|| {
                 self.wallpaper_place.state.menu_item(
                     self.wallpaper_place
-                        .view(config, clock, place, self.row_input(), &self.state)
+                        .view(config, clock, place, &self.lookup, &self.state)
                         .map(WallpaperMessage::WallpaperPlace),
                     &self.state,
                 )
@@ -141,7 +137,7 @@ impl WallpaperGroup {
             (self.presence_of_wallpaper_article() == Presence::Listed).then(|| {
                 self.wallpaper_article.state.menu_item(
                     self.wallpaper_article
-                        .view(config, clock, place, self.row_input(), &self.state)
+                        .view(config, clock, place, &self.lookup, &self.state)
                         .map(WallpaperMessage::WallpaperArticle),
                     &self.state,
                 )
@@ -149,7 +145,7 @@ impl WallpaperGroup {
             (self.presence_of_wallpaper_photo() == Presence::Listed).then(|| {
                 self.wallpaper_photo.state.menu_item(
                     self.wallpaper_photo
-                        .view(config, clock, place, self.row_input(), &self.state)
+                        .view(config, clock, place, &self.lookup, &self.state)
                         .map(WallpaperMessage::WallpaperPhoto),
                     &self.state,
                 )
@@ -282,7 +278,7 @@ impl PanelNode for WallpaperGroup {
                                         config,
                                         clock,
                                         DrawPlacement::PanelItem,
-                                        self.row_input(),
+                                        &self.lookup,
                                         &self.state,
                                     )
                                     .map(WallpaperMessage::WallpaperLookup)
@@ -295,7 +291,7 @@ impl PanelNode for WallpaperGroup {
                                         config,
                                         clock,
                                         DrawPlacement::PanelItem,
-                                        self.row_input(),
+                                        &self.lookup,
                                         &self.state,
                                     )
                                     .map(WallpaperMessage::WallpaperPlace)
@@ -309,7 +305,7 @@ impl PanelNode for WallpaperGroup {
                                         config,
                                         clock,
                                         DrawPlacement::PanelItem,
-                                        self.row_input(),
+                                        &self.lookup,
                                         &self.state,
                                     )
                                     .map(WallpaperMessage::WallpaperArticle)
@@ -322,7 +318,7 @@ impl PanelNode for WallpaperGroup {
                                         config,
                                         clock,
                                         DrawPlacement::PanelItem,
-                                        self.row_input(),
+                                        &self.lookup,
                                         &self.state,
                                     )
                                     .map(WallpaperMessage::WallpaperPhoto)
@@ -432,22 +428,22 @@ impl WallpaperGroup {
         match row {
             name if *name == self.wallpaper_lookup.name() => Some(
                 self.wallpaper_lookup
-                    .hover_card(config, clock, self.row_input(), &self.state),
+                    .hover_card(config, clock, &self.lookup, &self.state),
             ),
             name if *name == self.wallpaper_place.name() => {
                 Some(
                     self.wallpaper_place
-                        .hover_card(config, clock, self.row_input(), &self.state),
+                        .hover_card(config, clock, &self.lookup, &self.state),
                 )
             }
             name if *name == self.wallpaper_article.name() => Some(
                 self.wallpaper_article
-                    .hover_card(config, clock, self.row_input(), &self.state),
+                    .hover_card(config, clock, &self.lookup, &self.state),
             ),
             name if *name == self.wallpaper_photo.name() => {
                 Some(
                     self.wallpaper_photo
-                        .hover_card(config, clock, self.row_input(), &self.state),
+                        .hover_card(config, clock, &self.lookup, &self.state),
                 )
             }
             _ => None,

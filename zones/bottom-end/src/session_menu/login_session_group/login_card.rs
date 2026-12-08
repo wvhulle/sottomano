@@ -18,7 +18,7 @@ impl LoginSessionGroup {
 
     #[must_use]
     pub fn card(&self, config: &Config, clock: Clock, row: &NodeName) -> Option<HoverCard> {
-        let row_input = self.row_input();
+        let row_input = &self.readings;
         match row {
             name if *name == self.kernel.name() => {
                 Some(self.kernel.hover_card(config, clock, (), &self.state))

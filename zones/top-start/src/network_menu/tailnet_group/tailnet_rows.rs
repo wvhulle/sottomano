@@ -22,7 +22,7 @@ impl TailnetGroup {
         placed: impl Fn(&IndicatorState, Element<'node, TailnetMessage>) -> Placed,
     ) -> Vec<Placed> {
         let readings = &self.readings;
-        let input = self.row_input();
+        let input = &self.readings;
         let membership_row = shown(&self.membership.state).then(|| {
             placed(
                 &self.membership.state,
@@ -114,7 +114,7 @@ impl TailnetGroup {
     #[must_use]
     pub fn card(&self, config: &Config, clock: Clock, row: &NodeName) -> Option<HoverCard> {
         let readings = &self.readings;
-        let input = self.row_input();
+        let input = &self.readings;
         match row {
             name if *name == self.membership.name() => {
                 Some(

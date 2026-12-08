@@ -122,17 +122,13 @@ impl SessionFocusGroup {
         }
     }
 
-    fn row_input(&self) -> &'_ SessionFocusReadings {
-        &self.readings
-    }
-
     pub fn rows_view<'node>(
         &'node self,
         config: &'node Config,
         clock: Clock,
         layout: MenuRowLayout,
     ) -> Vec<MenuItem<'node, SessionFocusMessage>> {
-        let input = self.row_input();
+        let input = &self.readings;
         vec![
             self.focus_timeline.state.menu_item(
                 self.focus_timeline
@@ -252,7 +248,7 @@ impl PanelNode for SessionFocusGroup {
                                         config,
                                         clock,
                                         DrawPlacement::PanelItem,
-                                        self.row_input(),
+                                        &self.readings,
                                         &self.state,
                                     )
                                     .map(SessionFocusMessage::FocusSessionRun)
@@ -264,7 +260,7 @@ impl PanelNode for SessionFocusGroup {
                                         config,
                                         clock,
                                         DrawPlacement::PanelItem,
-                                        self.row_input(),
+                                        &self.readings,
                                         &self.state,
                                     )
                                     .map(SessionFocusMessage::FocusTimeline)
@@ -276,7 +272,7 @@ impl PanelNode for SessionFocusGroup {
                                         config,
                                         clock,
                                         DrawPlacement::PanelItem,
-                                        self.row_input(),
+                                        &self.readings,
                                         &self.state,
                                     )
                                     .map(SessionFocusMessage::DailyTotals)
@@ -289,7 +285,7 @@ impl PanelNode for SessionFocusGroup {
                                         config,
                                         clock,
                                         DrawPlacement::PanelItem,
-                                        self.row_input(),
+                                        &self.readings,
                                         &self.state,
                                     )
                                     .map(SessionFocusMessage::ContextSwitches)
@@ -401,23 +397,23 @@ impl SessionFocusGroup {
         match row {
             name if *name == self.focus_session_run.name() => Some(
                 self.focus_session_run
-                    .hover_card(config, clock, self.row_input(), &self.state),
+                    .hover_card(config, clock, &self.readings, &self.state),
             ),
             name if *name == self.focus_timeline.name() => {
                 Some(
                     self.focus_timeline
-                        .hover_card(config, clock, self.row_input(), &self.state),
+                        .hover_card(config, clock, &self.readings, &self.state),
                 )
             }
             name if *name == self.daily_totals.name() => {
                 Some(
                     self.daily_totals
-                        .hover_card(config, clock, self.row_input(), &self.state),
+                        .hover_card(config, clock, &self.readings, &self.state),
                 )
             }
             name if *name == self.context_switches.name() => Some(
                 self.context_switches
-                    .hover_card(config, clock, self.row_input(), &self.state),
+                    .hover_card(config, clock, &self.readings, &self.state),
             ),
             _ => None,
         }

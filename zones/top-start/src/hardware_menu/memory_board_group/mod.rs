@@ -144,10 +144,6 @@ impl MemoryBoardGroup {
         }
     }
 
-    fn row_input(&self) -> &'_ MemoryBoardReadings {
-        &self.readings
-    }
-
     #[must_use]
     pub fn rows_view<'node>(
         &'node self,
@@ -217,7 +213,7 @@ impl MemoryBoardGroup {
                 let slot_key = key.clone();
                 placed(
                     &slot.state,
-                    slot.view(config, clock, place, self.row_input(), &self.state)
+                    slot.view(config, clock, place, &self.readings, &self.state)
                         .map(move |message| {
                             MemoryBoardMessage::MemorySlot(slot_key.clone(), message)
                         }),
@@ -232,7 +228,7 @@ impl MemoryBoardGroup {
                 placed(
                     &module.state,
                     module
-                        .view(config, clock, place, self.row_input(), &self.state)
+                        .view(config, clock, place, &self.readings, &self.state)
                         .map(move |message| {
                             MemoryBoardMessage::ModuleTemperature(module_key.clone(), message)
                         }),
@@ -518,14 +514,12 @@ impl MemoryBoardGroup {
                 .memory_slots
                 .values()
                 .find(|slot| slot.name == *name)
-                .map(|slot| slot.hover_card(config, clock, self.row_input(), &self.state))
+                .map(|slot| slot.hover_card(config, clock, &self.readings, &self.state))
                 .or_else(|| {
                     self.module_temperatures
                         .values()
                         .find(|module| module.name() == *name)
-                        .map(|module| {
-                            module.hover_card(config, clock, self.row_input(), &self.state)
-                        })
+                        .map(|module| module.hover_card(config, clock, &self.readings, &self.state))
                 }),
         }
     }

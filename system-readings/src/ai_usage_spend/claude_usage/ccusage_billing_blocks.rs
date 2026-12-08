@@ -15,9 +15,8 @@ use crate::{
         claude_usage::SubscriptionCoverage,
         usage_quota::Quota,
     },
-    delivery_cadence_drivers::{
-        ChangeTriggerStreams, DeliveryCadence, RereadSchedule, live_push_deliveries,
-    },
+    delivery_cadence_drivers::{ChangeTriggerStreams, DeliveryCadence, RereadSchedule},
+    system_protocol_clients::protocol_peer_reconnects::subscribed,
 };
 
 #[derive(Debug, Clone, PartialEq)]
@@ -51,7 +50,7 @@ impl SnapshotSource for ClaudeCcusagePeriods {
 
     fn snapshot_stream(logs: ClaudeLocalLogs) -> impl Stream<Item = SnapshotFetch<Self>> + Send {
         local_log_samples(logs, SubscriptionCoverage::Uncovered, |logs| {
-            live_push_deliveries(logs, |logs| {
+            subscribed(logs, |logs| {
                 ready(Ok(ccusage_cli_reports::transcript_changes(
                     Agent::ClaudeCode,
                 )
@@ -92,7 +91,7 @@ impl SnapshotSource for ClaudeCcusageBlock {
 
     fn snapshot_stream(logs: ClaudeLocalLogs) -> impl Stream<Item = SnapshotFetch<Self>> + Send {
         local_log_samples(logs, SubscriptionCoverage::Uncovered, |_| {
-            live_push_deliveries((), |()| {
+            subscribed((), |()| {
                 ready(Ok(ccusage_cli_reports::transcript_changes(
                     Agent::ClaudeCode,
                 )

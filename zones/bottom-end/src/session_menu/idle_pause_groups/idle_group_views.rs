@@ -17,13 +17,8 @@ use super::{
     hibernate_delay::{DelayFailureShown, SystemDelayShown},
     pause_group_elements::IDLE_CHAIN_TITLE,
 };
-use crate::session_menu::idle_pause_groups::IdleReadings;
 
 impl IdlePauseGroups {
-    fn row_input(&self) -> &'_ IdleReadings {
-        &self.readings
-    }
-
     fn stage_rows_view<'node, Placed>(
         &'node self,
         config: &'node Config,
@@ -40,7 +35,7 @@ impl IdlePauseGroups {
                 vec![placed(
                     &self.standby.state,
                     self.standby
-                        .view(config, clock, place, self.row_input(), &self.state)
+                        .view(config, clock, place, &self.readings, &self.state)
                         .map(IdlePauseMessage::Standby),
                 )]
             }
@@ -57,7 +52,7 @@ impl IdlePauseGroups {
                 placed(
                     &timer_row.state,
                     timer_row
-                        .view(config, clock, place, self.row_input(), &self.state)
+                        .view(config, clock, place, &self.readings, &self.state)
                         .map(move |message| IdlePauseMessage::StageTimer(stage, message)),
                 )
             });
@@ -79,7 +74,7 @@ impl IdlePauseGroups {
                         placed(
                             &self.scheduled_shutdown.state,
                             self.scheduled_shutdown
-                                .view(config, clock, place, self.row_input(), &self.state)
+                                .view(config, clock, place, &self.readings, &self.state)
                                 .map(IdlePauseMessage::ScheduledShutdown),
                         )
                     })
@@ -116,7 +111,7 @@ impl IdlePauseGroups {
                 vec![placed(
                     &self.system_hibernate_delay.state,
                     self.system_hibernate_delay
-                        .view(config, clock, place, self.row_input(), &self.state)
+                        .view(config, clock, place, &self.readings, &self.state)
                         .map(IdlePauseMessage::SystemHibernateDelay),
                 )]
             }
@@ -133,7 +128,7 @@ impl IdlePauseGroups {
                 vec![placed(
                     &self.hibernate_delay_failure.state,
                     self.hibernate_delay_failure
-                        .view(config, clock, place, self.row_input(), &self.state)
+                        .view(config, clock, place, &self.readings, &self.state)
                         .map(IdlePauseMessage::HibernateDelayFailure),
                 )]
             }
@@ -172,7 +167,7 @@ impl IdlePauseGroups {
                 placed(
                     &self.timeline.state,
                     self.timeline
-                        .view(config, clock, place, self.row_input(), &self.state)
+                        .view(config, clock, place, &self.readings, &self.state)
                         .map(IdlePauseMessage::Timeline),
                 )
             });
@@ -193,7 +188,7 @@ impl IdlePauseGroups {
 
     #[must_use]
     pub fn card(&self, config: &Config, clock: Clock, row: &NodeName) -> Option<HoverCard> {
-        let row_input = self.row_input();
+        let row_input = &self.readings;
         if let Some(stage) = IdleAction::ALL
             .into_iter()
             .find(|stage| *row == self.timer_row(*stage).name())

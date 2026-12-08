@@ -128,10 +128,6 @@ impl Default for LoginSessionGroup {
 }
 
 impl LoginSessionGroup {
-    fn row_input(&self) -> &'_ LoginSessionReadings {
-        &self.readings
-    }
-
     #[must_use]
     pub fn identity_presence(&self) -> Presence {
         match self.readings.identity.get() {
@@ -183,7 +179,7 @@ impl LoginSessionGroup {
                         placed(
                             &self.seat.state,
                             self.seat
-                                .view(config, clock, place, self.row_input(), &self.state)
+                                .view(config, clock, place, &self.readings, &self.state)
                                 .map(LoginSessionMessage::Seat),
                         )
                     }),
@@ -193,7 +189,7 @@ impl LoginSessionGroup {
                         placed(
                             &self.login.state,
                             self.login
-                                .view(config, clock, place, self.row_input(), &self.state)
+                                .view(config, clock, place, &self.readings, &self.state)
                                 .map(LoginSessionMessage::Login),
                         )
                     }),
@@ -203,7 +199,7 @@ impl LoginSessionGroup {
                         placed(
                             &self.account.state,
                             self.account
-                                .view(config, clock, place, self.row_input(), &self.state)
+                                .view(config, clock, place, &self.readings, &self.state)
                                 .map(LoginSessionMessage::Account),
                         )
                     }),
@@ -213,7 +209,7 @@ impl LoginSessionGroup {
                         placed(
                             &self.service_manager.state,
                             self.service_manager
-                                .view(config, clock, place, self.row_input(), &self.state)
+                                .view(config, clock, place, &self.readings, &self.state)
                                 .map(LoginSessionMessage::ServiceManager),
                         )
                     }),
@@ -223,7 +219,7 @@ impl LoginSessionGroup {
                         placed(
                             &self.compositor.state,
                             self.compositor
-                                .view(config, clock, place, self.row_input(), &self.state)
+                                .view(config, clock, place, &self.readings, &self.state)
                                 .map(LoginSessionMessage::Compositor),
                         )
                     }),
@@ -233,7 +229,7 @@ impl LoginSessionGroup {
                         placed(
                             &self.desktop_services.state,
                             self.desktop_services
-                                .view(config, clock, place, self.row_input(), &self.state)
+                                .view(config, clock, place, &self.readings, &self.state)
                                 .map(LoginSessionMessage::DesktopServices),
                         )
                     }),

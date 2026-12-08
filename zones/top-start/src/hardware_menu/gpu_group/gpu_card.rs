@@ -118,10 +118,6 @@ impl GpuCard {
         .any(|liveness| *liveness != Liveness::Closed)
     }
 
-    pub(super) fn row_input(&self) -> &'_ GpuDevice {
-        &self.device
-    }
-
     pub fn rows_view<'node>(
         &'node self,
         config: &'node Config,
@@ -150,7 +146,7 @@ impl GpuCard {
                 placed(
                     &self.gpu_load.state,
                     self.gpu_load
-                        .view(config, clock, place, self.row_input(), &self.state)
+                        .view(config, clock, place, &self.device, &self.state)
                         .map(GpuCardMessage::GpuLoad),
                 )
             }),
@@ -160,7 +156,7 @@ impl GpuCard {
                 placed(
                     &self.gpu_core_clock.state,
                     self.gpu_core_clock
-                        .view(config, clock, place, self.row_input(), &self.state)
+                        .view(config, clock, place, &self.device, &self.state)
                         .map(GpuCardMessage::GpuCoreClock),
                 )
             }),
@@ -168,7 +164,7 @@ impl GpuCard {
                 placed(
                     &self.gpu_memory_use.state,
                     self.gpu_memory_use
-                        .view(config, clock, place, self.row_input(), &self.state)
+                        .view(config, clock, place, &self.device, &self.state)
                         .map(GpuCardMessage::GpuMemoryUse),
                 )
             }),
@@ -178,7 +174,7 @@ impl GpuCard {
                 placed(
                     &self.gpu_temperature.state,
                     self.gpu_temperature
-                        .view(config, clock, place, self.row_input(), &self.state)
+                        .view(config, clock, place, &self.device, &self.state)
                         .map(GpuCardMessage::GpuTemperature),
                 )
             }),
@@ -187,7 +183,7 @@ impl GpuCard {
                     placed(
                         &self.gpu_power.state,
                         self.gpu_power
-                            .view(config, clock, place, self.row_input(), &self.state)
+                            .view(config, clock, place, &self.device, &self.state)
                             .map(GpuCardMessage::GpuPower),
                     )
                 }),

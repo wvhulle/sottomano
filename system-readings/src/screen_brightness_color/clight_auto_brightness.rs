@@ -6,10 +6,11 @@ use zbus::{Connection, proxy, proxy::CacheProperties};
 use crate::{
     SnapshotFetch, SnapshotSource,
     backing_service_availability::AvailabilityStreams,
-    delivery_cadence_drivers::{ChangeTriggerStreams, DeliveryCadence, live_push_deliveries},
+    delivery_cadence_drivers::{ChangeTriggerStreams, DeliveryCadence},
     system_protocol_clients::{
         dbus_desktop_buses::{BusReadError, SessionBus, name_owned},
         inotify_directory_changes::{WatchTarget, changes},
+        protocol_peer_reconnects::subscribed,
     },
 };
 
@@ -69,7 +70,7 @@ impl SnapshotSource for AutoBrightness {
         name_owned(session_bus.connection.clone(), CLIGHT_SERVICE).while_available(
             move || {
                 let session_bus = session_bus.clone();
-                live_push_deliveries(session_bus, calibration_changes)
+                subscribed(session_bus, calibration_changes)
             },
             || Err(BusReadError::Absent),
         )

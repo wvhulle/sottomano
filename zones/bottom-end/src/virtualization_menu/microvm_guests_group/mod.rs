@@ -178,7 +178,7 @@ impl MicrovmGuestsGroup {
             MicrovmRecord::name,
             |row: MicrovmGuestRow, record| row.adopt(record, &system_bus),
             |record: MicrovmRecord, state| MicrovmGuestRow {
-                guest_switch: GuestSwitch::for_record(&record, &system_bus),
+                guest_switch: GuestSwitch::new(&record, &system_bus),
                 record,
                 state,
             },

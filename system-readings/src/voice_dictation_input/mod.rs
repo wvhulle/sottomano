@@ -12,9 +12,11 @@ use notulist_client::{DICTATION_BUS_NAME, DICTATION_INTERFACE, DICTATION_OBJECT_
 use crate::{
     SnapshotFetch, SnapshotSource,
     backing_service_availability::{Availability, AvailabilityStreams},
-    delivery_cadence_drivers::live_push_deliveries,
-    system_protocol_clients::dbus_desktop_buses::{
-        BusReadError, InterfaceOffer, SessionBus, introspected_interface_offer, name_owned,
+    system_protocol_clients::{
+        dbus_desktop_buses::{
+            BusReadError, InterfaceOffer, SessionBus, introspected_interface_offer, name_owned,
+        },
+        protocol_peer_reconnects::subscribed,
     },
 };
 
@@ -62,7 +64,7 @@ where
         .while_available(
             move || {
                 let follow = follow.clone();
-                live_push_deliveries(session.clone(), move |session| {
+                subscribed(session.clone(), move |session| {
                     let followed = follow(session);
                     async move { Ok(followed.await?.map(move |value| Ok(snapshot_of(value?)))) }
                 })

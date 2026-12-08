@@ -7,7 +7,7 @@ use zbus::{proxy, proxy::CacheProperties, zvariant::OwnedObjectPath};
 
 use crate::{
     DerivedSource, SnapshotFetch, SnapshotSource,
-    delivery_cadence_drivers::{ChangeTriggerStreams, DeliveryCadence, live_push_deliveries},
+    delivery_cadence_drivers::{ChangeTriggerStreams, DeliveryCadence},
     host_machine_identity::hostname1_os_identity::at_micros,
     login_session_presence::{
         greetd_greeter_program::greeter_program,
@@ -17,6 +17,7 @@ use crate::{
     system_protocol_clients::{
         dbus_change_signals::{change_triggers, properties_changed_rule},
         dbus_desktop_buses::{BusReadError, SystemBus},
+        protocol_peer_reconnects::subscribed,
     },
     systemd_units_journal::graphical_session_target::DesktopName,
 };
@@ -138,7 +139,7 @@ impl SnapshotSource for SessionIdentity {
     const NAME: &'static str = "Session identity";
 
     fn snapshot_stream(system_bus: SystemBus) -> impl Stream<Item = SnapshotFetch<Self>> + Send {
-        live_push_deliveries(system_bus, identity_changes)
+        subscribed(system_bus, identity_changes)
     }
 
     fn delivery_cadence(&self) -> DeliveryCadence {
@@ -259,7 +260,7 @@ impl SnapshotSource for SessionInfo {
     const NAME: &'static str = "Login session";
 
     fn snapshot_stream(system_bus: SystemBus) -> impl Stream<Item = SnapshotFetch<Self>> + Send {
-        live_push_deliveries(system_bus, session_changes)
+        subscribed(system_bus, session_changes)
     }
 
     fn delivery_cadence(&self) -> DeliveryCadence {

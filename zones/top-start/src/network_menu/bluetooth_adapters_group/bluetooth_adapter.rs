@@ -149,10 +149,6 @@ impl BluetoothAdapterGroup {
             .collect();
     }
 
-    fn row_input(&self) -> &'_ BluetoothAdapterReadings {
-        &self.readings
-    }
-
     fn headline_view<'node>(
         &'node self,
         config: &'node Config,
@@ -160,7 +156,7 @@ impl BluetoothAdapterGroup {
         place: DrawPlacement,
     ) -> Element<'node, BluetoothAdapterMessage> {
         self.radio
-            .view(config, clock, place, self.row_input(), &self.state)
+            .view(config, clock, place, &self.readings, &self.state)
             .map(BluetoothAdapterMessage::Radio)
     }
 
@@ -173,7 +169,7 @@ impl BluetoothAdapterGroup {
         shown: impl Fn(&IndicatorState) -> bool,
         placed: impl Fn(&IndicatorState, Element<'node, BluetoothAdapterMessage>) -> Placed,
     ) -> Vec<Placed> {
-        let row_input = self.row_input();
+        let row_input = &self.readings;
         let peripheral_input = PeripheralRowFromParent {
             readings: &self.readings,
             gamepad_roster: input.gamepad_roster,
@@ -250,7 +246,7 @@ impl BluetoothAdapterGroup {
         let headline_name = self.radio.name();
         let row = self.state.headline_row(row, &headline_name);
         let readings = &self.readings;
-        let input = self.row_input();
+        let input = &self.readings;
         match row {
             name if *name == self.radio.name() => {
                 Some(self.radio.hover_card(config, clock, input, &self.state))

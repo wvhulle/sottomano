@@ -16,31 +16,31 @@ impl GpuCard {
             name if *name == self.gpu_load.name() => {
                 Some(
                     self.gpu_load
-                        .hover_card(config, clock, self.row_input(), &self.state),
+                        .hover_card(config, clock, &self.device, &self.state),
                 )
             }
             name if *name == self.gpu_core_clock.name() => {
                 Some(
                     self.gpu_core_clock
-                        .hover_card(config, clock, self.row_input(), &self.state),
+                        .hover_card(config, clock, &self.device, &self.state),
                 )
             }
             name if *name == self.gpu_memory_use.name() => {
                 Some(
                     self.gpu_memory_use
-                        .hover_card(config, clock, self.row_input(), &self.state),
+                        .hover_card(config, clock, &self.device, &self.state),
                 )
             }
             name if *name == self.gpu_temperature.name() => {
                 Some(
                     self.gpu_temperature
-                        .hover_card(config, clock, self.row_input(), &self.state),
+                        .hover_card(config, clock, &self.device, &self.state),
                 )
             }
             name if *name == self.gpu_power.name() => {
                 Some(
                     self.gpu_power
-                        .hover_card(config, clock, self.row_input(), &self.state),
+                        .hover_card(config, clock, &self.device, &self.state),
                 )
             }
             _ => None,

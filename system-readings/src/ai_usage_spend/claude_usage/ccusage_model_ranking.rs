@@ -13,8 +13,8 @@ use crate::{
         model_spend_ranking::ModelRanking,
     },
     backing_service_availability::AvailabilityStreams,
-    delivery_cadence_drivers::{ChangeTriggerStreams, DeliveryCadence, live_push_deliveries},
-    system_protocol_clients::shell_command_output,
+    delivery_cadence_drivers::{ChangeTriggerStreams, DeliveryCadence},
+    system_protocol_clients::{protocol_peer_reconnects::subscribed, shell_command_output},
 };
 
 #[derive(Debug, Clone, PartialEq)]
@@ -42,7 +42,7 @@ impl SnapshotSource for ClaudeCcusageModels {
                 subscription_logins
                     .distinct_until_changed()
                     .switch_map(|subscription_coverage| {
-                        live_push_deliveries(subscription_coverage, |subscription_coverage| {
+                        subscribed(subscription_coverage, |subscription_coverage| {
                             ready(Ok(ccusage_cli_reports::transcript_changes(
                                 Agent::ClaudeCode,
                             )

@@ -90,10 +90,6 @@ impl Default for PendingUpgradesGroup {
 }
 
 impl PendingUpgradesGroup {
-    fn input(&self) -> &'_ SubscribedSnapshot<Vec<FirmwareUpgrade>> {
-        &self.firmware
-    }
-
     fn headline_view<'node>(
         &'node self,
         config: &'node Config,
@@ -101,7 +97,7 @@ impl PendingUpgradesGroup {
         place: DrawPlacement,
     ) -> Element<'node, PendingUpgradesMessage> {
         self.available_upgrades
-            .view(config, clock, place, self.input(), &self.state)
+            .view(config, clock, place, &self.firmware, &self.state)
             .map(PendingUpgradesMessage::AvailableUpgrades)
     }
 
@@ -148,7 +144,7 @@ impl PendingUpgradesGroup {
                 placed(
                     &self.firmware_upgrades.state,
                     self.firmware_upgrades
-                        .view(config, clock, place, self.input(), &self.state)
+                        .view(config, clock, place, &self.firmware, &self.state)
                         .map(PendingUpgradesMessage::FirmwareUpgrades),
                 )
             }),
@@ -349,11 +345,11 @@ impl PendingUpgradesGroup {
         match row {
             name if *name == self.available_upgrades.name() => Some(
                 self.available_upgrades
-                    .hover_card(config, clock, self.input(), &self.state),
+                    .hover_card(config, clock, &self.firmware, &self.state),
             ),
             name if *name == self.firmware_upgrades.name() => Some(
                 self.firmware_upgrades
-                    .hover_card(config, clock, self.input(), &self.state),
+                    .hover_card(config, clock, &self.firmware, &self.state),
             ),
             _ => None,
         }

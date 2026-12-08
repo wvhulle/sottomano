@@ -3,10 +3,11 @@ use zbus::proxy::CacheProperties;
 
 use crate::{
     SnapshotFetch, SnapshotSource,
-    delivery_cadence_drivers::{ChangeTriggerStreams, DeliveryCadence, live_push_deliveries},
+    delivery_cadence_drivers::{ChangeTriggerStreams, DeliveryCadence},
     system_protocol_clients::{
         dbus_change_signals::change_triggers,
         dbus_desktop_buses::{BusReadError, SessionBus},
+        protocol_peer_reconnects::subscribed,
     },
     systemd_units_journal::{
         ManagerProxy, SystemdTimestamp, UNIT_INTERFACE, manager_signal, realtime_usec_timestamp,
@@ -28,7 +29,7 @@ impl SnapshotSource for UserServiceManager {
     const NAME: &'static str = "Your systemd instance right now";
 
     fn snapshot_stream(session_bus: SessionBus) -> impl Stream<Item = SnapshotFetch<Self>> + Send {
-        live_push_deliveries(session_bus, manager_state_changes)
+        subscribed(session_bus, manager_state_changes)
     }
 
     fn delivery_cadence(&self) -> DeliveryCadence {

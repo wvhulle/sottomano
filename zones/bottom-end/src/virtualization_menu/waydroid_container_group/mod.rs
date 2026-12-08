@@ -143,10 +143,6 @@ impl WaydroidContainerGroup {
         )
     }
 
-    fn row_input(&self) -> &'_ WaydroidReadings {
-        &self.readings
-    }
-
     pub fn rows_view<'node>(
         &'node self,
         config: &'node Config,
@@ -156,7 +152,7 @@ impl WaydroidContainerGroup {
         let place = DrawPlacement::MenuRow(layout);
         let container = self.container.state.menu_item(
             self.container
-                .view(config, clock, place, self.row_input(), &self.state)
+                .view(config, clock, place, &self.readings, &self.state)
                 .map(WaydroidGroupMessage::Container),
             &self.state,
         );
@@ -165,7 +161,7 @@ impl WaydroidContainerGroup {
                 container,
                 self.session.state.menu_item(
                     self.session
-                        .view(config, clock, place, self.row_input(), &self.state)
+                        .view(config, clock, place, &self.readings, &self.state)
                         .map(WaydroidGroupMessage::Session),
                     &self.state,
                 ),
@@ -233,7 +229,7 @@ impl PanelNode for WaydroidContainerGroup {
                     }
                     PinState::Unpinned => Vec::new(),
                 };
-                let input = self.row_input();
+                let input = &self.readings;
                 let pinned_container = match self.container.state.effective_pin(&self.state) {
                     PinState::Pinned => vec![
                         self.container
@@ -363,13 +359,13 @@ impl WaydroidContainerGroup {
             name if *name == self.container.name() => {
                 Some(
                     self.container
-                        .hover_card(config, clock, self.row_input(), &self.state),
+                        .hover_card(config, clock, &self.readings, &self.state),
                 )
             }
             name if *name == self.session.name() => {
                 Some(
                     self.session
-                        .hover_card(config, clock, self.row_input(), &self.state),
+                        .hover_card(config, clock, &self.readings, &self.state),
                 )
             }
             _ => None,

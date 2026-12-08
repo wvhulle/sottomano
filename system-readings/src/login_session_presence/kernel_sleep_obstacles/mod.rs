@@ -6,7 +6,7 @@ use zbus::proxy::CacheProperties;
 
 use crate::{
     SnapshotFetch, SnapshotSource,
-    delivery_cadence_drivers::{ChangeTriggerStreams, DeliveryCadence, live_push_deliveries},
+    delivery_cadence_drivers::{ChangeTriggerStreams, DeliveryCadence},
     host_machine_identity::hostname1_os_identity::at_micros,
     login_session_presence::{
         cgroup_inhibitor_app_names::InhibitorAppNames,
@@ -18,6 +18,7 @@ use crate::{
     system_protocol_clients::{
         dbus_change_signals::{change_triggers, properties_changed_rule, signal_rule},
         dbus_desktop_buses::{BusReadError, OnBus, SystemBus},
+        protocol_peer_reconnects::subscribed,
     },
 };
 
@@ -229,7 +230,7 @@ impl SnapshotSource for SleepObstacles {
     fn snapshot_stream(
         watch: OnBus<SystemBus, Duration>,
     ) -> impl Stream<Item = SnapshotFetch<Self>> + Send {
-        live_push_deliveries(watch, obstacle_changes)
+        subscribed(watch, obstacle_changes)
     }
 
     fn delivery_cadence(&self) -> DeliveryCadence {

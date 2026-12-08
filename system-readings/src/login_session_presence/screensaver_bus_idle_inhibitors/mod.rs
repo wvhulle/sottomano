@@ -13,11 +13,14 @@ use zbus::{
 
 use crate::{
     SnapshotFetch, SnapshotSource, StateChange,
-    delivery_cadence_drivers::{DeliveryCadence, live_push_deliveries},
+    delivery_cadence_drivers::DeliveryCadence,
     login_session_presence::{
         cgroup_inhibitor_app_names::InhibitorAppNames, inhibit_reason_text::InhibitReason,
     },
-    system_protocol_clients::dbus_desktop_buses::{BusReadError, SessionBus},
+    system_protocol_clients::{
+        dbus_desktop_buses::{BusReadError, SessionBus},
+        protocol_peer_reconnects::subscribed,
+    },
 };
 
 const SCREENSAVER_SERVICE: &str = "org.freedesktop.ScreenSaver";
@@ -44,7 +47,7 @@ impl SnapshotSource for ScreenSaverInhibitors {
     const NAME: &'static str = "Idle inhibitors";
 
     fn snapshot_stream(session_bus: SessionBus) -> impl Stream<Item = SnapshotFetch<Self>> + Send {
-        live_push_deliveries(session_bus, inhibitor_changes)
+        subscribed(session_bus, inhibitor_changes)
     }
 
     fn delivery_cadence(&self) -> DeliveryCadence {

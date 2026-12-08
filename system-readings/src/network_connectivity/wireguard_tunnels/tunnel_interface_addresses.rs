@@ -4,12 +4,11 @@ use serde_json::Value as Json;
 use super::TunnelAddress;
 use crate::{
     SnapshotFetch, SnapshotSource,
-    delivery_cadence_drivers::{
-        ChangeTriggerStreams, ChangeWatchFailure, DeliveryCadence, live_push_deliveries,
-    },
+    delivery_cadence_drivers::{ChangeTriggerStreams, ChangeWatchFailure, DeliveryCadence},
     network_connectivity::network_manager_proxies,
     system_protocol_clients::{
         dbus_desktop_buses::{OnBus, SystemBus},
+        protocol_peer_reconnects::subscribed,
         shell_command_output::{self, WatchedCommandError},
     },
 };
@@ -23,7 +22,7 @@ impl SnapshotSource for TunnelAddress {
     fn snapshot_stream(
         watched: OnBus<SystemBus, String>,
     ) -> impl Stream<Item = SnapshotFetch<Self>> + Send {
-        live_push_deliveries(watched, address_changes)
+        subscribed(watched, address_changes)
     }
 
     fn delivery_cadence(&self) -> DeliveryCadence {

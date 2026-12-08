@@ -158,10 +158,6 @@ impl WifiAdapterGroup {
         }
     }
 
-    pub(super) fn row_input(&self) -> &'_ WifiAdapterReadings {
-        &self.readings
-    }
-
     fn headline_view<'node>(
         &'node self,
         config: &'node Config,
@@ -169,7 +165,7 @@ impl WifiAdapterGroup {
         place: DrawPlacement,
     ) -> Element<'node, WifiAdapterMessage> {
         self.signal
-            .view(config, clock, place, self.row_input(), &self.state)
+            .view(config, clock, place, &self.readings, &self.state)
             .map(WifiAdapterMessage::Signal)
     }
 

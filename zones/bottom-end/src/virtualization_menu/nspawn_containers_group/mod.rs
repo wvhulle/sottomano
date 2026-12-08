@@ -99,7 +99,7 @@ impl NspawnContainersGroup {
             |container: &NspawnContainer| container.machine_name.clone(),
             |row: NspawnContainerRow, container| row.adopt(container, &system_bus),
             |container: NspawnContainer, state| NspawnContainerRow {
-                service_switch: ServiceSwitch::for_container(&container, &system_bus),
+                service_switch: ServiceSwitch::new(&container, &system_bus),
                 container,
                 state,
             },

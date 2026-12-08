@@ -6,7 +6,7 @@ use zbus::{proxy, proxy::CacheProperties};
 
 use crate::{
     SnapshotFetch, SnapshotSource,
-    delivery_cadence_drivers::{ChangeTriggerStreams, DeliveryCadence, live_push_deliveries},
+    delivery_cadence_drivers::{ChangeTriggerStreams, DeliveryCadence},
     host_machine_identity::{
         fwupd_firmware_upgrades::FirmwareReleaseDate,
         udev_hardware_identity::{HardwareText, reported},
@@ -14,6 +14,7 @@ use crate::{
     system_protocol_clients::{
         dbus_change_signals::{change_triggers, properties_changed_rule},
         dbus_desktop_buses::{BusReadError, SystemBus},
+        protocol_peer_reconnects::subscribed,
     },
 };
 
@@ -97,7 +98,7 @@ impl SnapshotSource for OperatingSystemIdentity {
     const NAME: &'static str = "Operating system";
 
     fn snapshot_stream(system_bus: SystemBus) -> impl Stream<Item = SnapshotFetch<Self>> + Send {
-        live_push_deliveries(system_bus, identity_changes)
+        subscribed(system_bus, identity_changes)
     }
 
     fn delivery_cadence(&self) -> DeliveryCadence {

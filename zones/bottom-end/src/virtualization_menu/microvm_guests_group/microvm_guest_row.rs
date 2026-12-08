@@ -101,7 +101,7 @@ pub enum GuestSwitch {
 }
 
 impl GuestSwitch {
-    pub(super) fn for_record(record: &MicrovmRecord, system_bus: &BusLink<SystemBus>) -> Self {
+    pub(super) fn new(record: &MicrovmRecord, system_bus: &BusLink<SystemBus>) -> Self {
         match record {
             MicrovmRecord::Unit { unit, .. } => GuestSwitch::Unit(UnitSwitch::new(
                 ScopedSystemdUnit {
@@ -169,7 +169,7 @@ impl MicrovmGuestRow {
     pub fn adopt(self, record: MicrovmRecord, system_bus: &BusLink<SystemBus>) -> Self {
         let guest_switch = match (&self.guest_switch, &record) {
             (GuestSwitch::Unit(_), MicrovmRecord::Unit { .. }) => self.guest_switch,
-            _ => GuestSwitch::for_record(&record, system_bus),
+            _ => GuestSwitch::new(&record, system_bus),
         };
         Self {
             record,

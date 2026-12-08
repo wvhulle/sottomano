@@ -204,10 +204,6 @@ impl PlayerGroup {
         }
     }
 
-    pub(super) fn row_input(&self) -> &'_ PlayerReadings {
-        &self.readings
-    }
-
     pub(super) fn icon_view<'node>(&self, config: &Config) -> Element<'node, PlayerMessage> {
         let size = config.theme.font.icon_size_px;
         let Some(media) = self.readings.media.get() else {
@@ -266,7 +262,7 @@ impl PlayerGroup {
         let lyrics = listed(self.presence_of_lyrics_line()).then(|| {
             self.lyrics_line.state.menu_item(
                 self.lyrics_line
-                    .view(config, clock, place, self.row_input(), &self.state)
+                    .view(config, clock, place, &self.readings, &self.state)
                     .map(PlayerMessage::LyricsLine),
                 &self.state,
             )
@@ -274,7 +270,7 @@ impl PlayerGroup {
         let seek = listed(self.presence_of_seek_position(media, clock.instant)).then(|| {
             self.seek_position.state.menu_item(
                 self.seek_position
-                    .view(config, clock, place, self.row_input(), &self.state)
+                    .view(config, clock, place, &self.readings, &self.state)
                     .map(PlayerMessage::SeekPosition),
                 &self.state,
             )
@@ -287,7 +283,7 @@ impl PlayerGroup {
                 let kind = control.kind;
                 control.state.menu_item(
                     control
-                        .view(config, clock, place, self.row_input(), &self.state)
+                        .view(config, clock, place, &self.readings, &self.state)
                         .map(move |message| PlayerMessage::Transport(kind, message)),
                     &self.state,
                 )
@@ -295,7 +291,7 @@ impl PlayerGroup {
         let stop = listed(StopButton::presence(media)).then(|| {
             self.stop.state.menu_item(
                 self.stop
-                    .view(config, clock, place, self.row_input(), &self.state)
+                    .view(config, clock, place, &self.readings, &self.state)
                     .map(PlayerMessage::Stop),
                 &self.state,
             )
@@ -303,7 +299,7 @@ impl PlayerGroup {
         let quit = listed(QuitButton::presence(media)).then(|| {
             self.quit.state.menu_item(
                 self.quit
-                    .view(config, clock, place, self.row_input(), &self.state)
+                    .view(config, clock, place, &self.readings, &self.state)
                     .map(PlayerMessage::Quit),
                 &self.state,
             )
@@ -326,7 +322,7 @@ impl PlayerGroup {
         desktop_entries: &DesktopEntries,
     ) -> Option<HoverCard> {
         let readings = &self.readings;
-        let lent = self.row_input();
+        let lent = &self.readings;
         let transport = self
             .transport_controls
             .iter()

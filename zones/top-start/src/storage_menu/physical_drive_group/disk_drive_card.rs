@@ -137,10 +137,6 @@ impl DiskDriveCard {
         }
     }
 
-    fn row_input(&self) -> &'_ DiskReadings {
-        &self.readings
-    }
-
     fn icon_view<'node>(&self, config: &Config) -> Element<'node, DiskDriveMessage> {
         let icon = IconGlyph::from(Phosphor::Cylinder(Weight::Regular))
             .view(config.theme.font.icon_size_px, text_color);
@@ -190,7 +186,7 @@ impl DiskDriveCard {
                 placed(
                     &member.state,
                     member
-                        .view(config, clock, place, self.row_input(), &self.state)
+                        .view(config, clock, place, &self.readings, &self.state)
                         .map(move |message| {
                             DiskDriveMessage::BcachefsMember(member_key.clone(), message)
                         }),
@@ -200,7 +196,7 @@ impl DiskDriveCard {
             placed(
                 &self.disk_space.state,
                 self.disk_space
-                    .view(config, clock, place, self.row_input(), &self.state)
+                    .view(config, clock, place, &self.readings, &self.state)
                     .map(DiskDriveMessage::DiskSpace),
             )
         })]
@@ -221,7 +217,7 @@ impl DiskDriveCard {
                     placed(
                         &self.disk_reads.state,
                         self.disk_reads
-                            .view(config, clock, place, self.row_input(), &self.state)
+                            .view(config, clock, place, &self.readings, &self.state)
                             .map(DiskDriveMessage::DiskReads),
                     )
                 }),
@@ -229,7 +225,7 @@ impl DiskDriveCard {
                     placed(
                         &self.disk_writes.state,
                         self.disk_writes
-                            .view(config, clock, place, self.row_input(), &self.state)
+                            .view(config, clock, place, &self.readings, &self.state)
                             .map(DiskDriveMessage::DiskWrites),
                     )
                 }),
@@ -247,7 +243,7 @@ impl DiskDriveCard {
             name if *name == self.disk_space.name() => {
                 Some(
                     self.disk_space
-                        .hover_card(config, clock, self.row_input(), &self.state),
+                        .hover_card(config, clock, &self.readings, &self.state),
                 )
             }
             name if *name == self.drive_health.name() => {
@@ -256,20 +252,20 @@ impl DiskDriveCard {
             name if *name == self.disk_reads.name() => {
                 Some(
                     self.disk_reads
-                        .hover_card(config, clock, self.row_input(), &self.state),
+                        .hover_card(config, clock, &self.readings, &self.state),
                 )
             }
             name if *name == self.disk_writes.name() => {
                 Some(
                     self.disk_writes
-                        .hover_card(config, clock, self.row_input(), &self.state),
+                        .hover_card(config, clock, &self.readings, &self.state),
                 )
             }
             name => self
                 .bcachefs_members
                 .values()
                 .find(|member| member.name() == *name)
-                .map(|member| member.hover_card(config, clock, self.row_input(), &self.state)),
+                .map(|member| member.hover_card(config, clock, &self.readings, &self.state)),
         }
     }
 

@@ -7,10 +7,11 @@ use zbus::{Connection, proxy, proxy::CacheProperties};
 use crate::{
     SnapshotFetch, SnapshotSource,
     backing_service_availability::AvailabilityStreams,
-    delivery_cadence_drivers::{ChangeTriggerStreams, DeliveryCadence, live_push_deliveries},
+    delivery_cadence_drivers::{ChangeTriggerStreams, DeliveryCadence},
     system_protocol_clients::{
         dbus_change_signals::{change_triggers, properties_changed_rule},
         dbus_desktop_buses::{BusReadError, SessionBus, name_owned},
+        protocol_peer_reconnects::subscribed,
     },
 };
 
@@ -52,7 +53,7 @@ impl SnapshotSource for ColorTemperature {
         name_owned(session_bus.connection.clone(), RELAY_SERVICE).while_available(
             move || {
                 let session_bus = session_bus.clone();
-                live_push_deliveries(session_bus, relay_changes)
+                subscribed(session_bus, relay_changes)
             },
             || Err(BusReadError::Absent),
         )

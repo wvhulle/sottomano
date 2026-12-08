@@ -1,5 +1,4 @@
 mod periodic_polling_deliveries;
-mod snapshot_delivery_constructors;
 
 use std::{
     collections::VecDeque,
@@ -15,7 +14,6 @@ use futures::{
     stream::{Fuse, FusedStream},
 };
 use pin_project_lite::pin_project;
-pub use snapshot_delivery_constructors::{live_push_deliveries, single_read_deliveries};
 use tokio::time::{Instant as TokioClockInstant, Sleep, sleep, sleep_until};
 
 use crate::{SnapshotFetch, SnapshotSource, SourcePresence};

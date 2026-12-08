@@ -70,10 +70,7 @@ pub enum ServiceSwitch {
 }
 
 impl ServiceSwitch {
-    pub(super) fn for_container(
-        container: &NspawnContainer,
-        system_bus: &BusLink<SystemBus>,
-    ) -> Self {
+    pub(super) fn new(container: &NspawnContainer, system_bus: &BusLink<SystemBus>) -> Self {
         match container.controllable_service() {
             Some(service_name) => ServiceSwitch::Controlled {
                 service_name: service_name.to_owned(),
@@ -118,9 +115,9 @@ impl NspawnContainerRow {
                 ServiceSwitch::Controlled { service_name, .. } if service_name == wanted => {
                     self.service_switch
                 }
-                _ => ServiceSwitch::for_container(&container, system_bus),
+                _ => ServiceSwitch::new(&container, system_bus),
             },
-            None => ServiceSwitch::for_container(&container, system_bus),
+            None => ServiceSwitch::new(&container, system_bus),
         };
         Self {
             container,

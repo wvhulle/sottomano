@@ -12,8 +12,8 @@ use crate::{
         usage_quota::Quota,
     },
     backing_service_availability::AvailabilityStreams,
-    delivery_cadence_drivers::{ChangeTriggerStreams, DeliveryCadence, live_push_deliveries},
-    system_protocol_clients::shell_command_output,
+    delivery_cadence_drivers::{ChangeTriggerStreams, DeliveryCadence},
+    system_protocol_clients::{protocol_peer_reconnects::subscribed, shell_command_output},
 };
 
 #[derive(Debug, Clone, PartialEq)]
@@ -42,7 +42,7 @@ impl SnapshotSource for CopilotCcusage {
     fn snapshot_stream(budget: SpendBudget) -> impl Stream<Item = SnapshotFetch<Self>> + Send {
         stream::once(ccusage_cli_reports::ccusage_availability()).while_available(
             move || {
-                live_push_deliveries(budget.clone(), |budget| {
+                subscribed(budget.clone(), |budget| {
                     ready(Ok(ccusage_cli_reports::transcript_changes(
                         Agent::CopilotCli,
                     )

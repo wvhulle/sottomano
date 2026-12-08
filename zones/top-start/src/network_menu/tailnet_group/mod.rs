@@ -154,10 +154,6 @@ impl TailnetGroup {
         }
     }
 
-    pub(super) fn row_input(&self) -> &'_ TailnetReadings {
-        &self.readings
-    }
-
     fn forward_to_rows(
         &mut self,
         message: &NodeStateMessage,

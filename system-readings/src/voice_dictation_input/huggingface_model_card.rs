@@ -1,10 +1,10 @@
 use chrono::{DateTime, Utc};
-use futures::Stream;
+use futures::{Stream, stream};
 use serde::Deserialize;
 
 use crate::{
     SnapshotFetch, SnapshotSource,
-    delivery_cadence_drivers::{DeliveryCadence, single_read_deliveries},
+    delivery_cadence_drivers::DeliveryCadence,
     system_protocol_clients::http_json_client::{self, HttpJsonClient},
 };
 
@@ -42,7 +42,7 @@ impl SnapshotSource for HuggingFaceModelCard {
     const NAME: &'static str = "On Hugging Face";
 
     fn snapshot_stream(repository: String) -> impl Stream<Item = SnapshotFetch<Self>> + Send {
-        single_read_deliveries(async move {
+        stream::once(async move {
             HttpJsonClient::default()
                 .get_json(&model_card_url(&repository), &[])
                 .await

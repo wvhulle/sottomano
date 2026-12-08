@@ -209,10 +209,6 @@ impl Default for VoiceDictationGroup {
 }
 
 impl VoiceDictationGroup {
-    pub(super) fn row_input(&self) -> &'_ VoiceReadings {
-        &self.readings
-    }
-
     pub(super) fn icon_view<'node>(
         &self,
         config: &Config,
@@ -228,7 +224,7 @@ impl VoiceDictationGroup {
         place: DrawPlacement,
     ) -> Element<'node, VoiceDictationMessage> {
         self.dictation_phase
-            .view(config, clock, place, self.row_input(), &self.state)
+            .view(config, clock, place, &self.readings, &self.state)
             .map(VoiceDictationMessage::DictationPhase)
     }
 
@@ -244,7 +240,7 @@ impl VoiceDictationGroup {
             Some(
                 self.dictation_phase.state.menu_item(
                     self.dictation_phase
-                        .view(config, clock, place, self.row_input(), &self.state)
+                        .view(config, clock, place, &self.readings, &self.state)
                         .map(VoiceDictationMessage::DictationPhase),
                     &self.state,
                 ),
@@ -268,7 +264,7 @@ impl VoiceDictationGroup {
             listed(self.speech_runtime.presence()).then(|| {
                 self.speech_runtime.state.menu_item(
                     self.speech_runtime
-                        .view(config, clock, place, self.row_input(), &self.state)
+                        .view(config, clock, place, &self.readings, &self.state)
                         .map(VoiceDictationMessage::SpeechRuntime),
                     &self.state,
                 )
@@ -276,7 +272,7 @@ impl VoiceDictationGroup {
             listed(self.presence_of_speech_model()).then(|| {
                 self.speech_model.state.menu_item(
                     self.speech_model
-                        .view(config, clock, place, self.row_input(), &self.state)
+                        .view(config, clock, place, &self.readings, &self.state)
                         .map(VoiceDictationMessage::SpeechModel),
                     &self.state,
                 )
@@ -284,7 +280,7 @@ impl VoiceDictationGroup {
             listed(self.presence_of_runtime_configuration()).then(|| {
                 self.runtime_configuration.state.menu_item(
                     self.runtime_configuration
-                        .view(config, clock, place, self.row_input(), &self.state)
+                        .view(config, clock, place, &self.readings, &self.state)
                         .map(VoiceDictationMessage::RuntimeConfiguration),
                     &self.state,
                 )
@@ -292,7 +288,7 @@ impl VoiceDictationGroup {
             listed(self.presence_of_inference_hardware()).then(|| {
                 self.inference_hardware.state.menu_item(
                     self.inference_hardware
-                        .view(config, clock, place, self.row_input(), &self.state)
+                        .view(config, clock, place, &self.readings, &self.state)
                         .map(VoiceDictationMessage::InferenceHardware),
                     &self.state,
                 )
@@ -359,7 +355,7 @@ impl VoiceDictationGroup {
             name if *name == self.dictation_phase.name() => {
                 Some(
                     self.dictation_phase
-                        .hover_card(config, clock, self.row_input(), &self.state),
+                        .hover_card(config, clock, &self.readings, &self.state),
                 )
             }
             name if *name == self.interface_mismatch.name() => Some(
@@ -375,22 +371,22 @@ impl VoiceDictationGroup {
             name if *name == self.speech_runtime.name() => {
                 Some(
                     self.speech_runtime
-                        .hover_card(config, clock, self.row_input(), &self.state),
+                        .hover_card(config, clock, &self.readings, &self.state),
                 )
             }
             name if *name == self.speech_model.name() => {
                 Some(
                     self.speech_model
-                        .hover_card(config, clock, self.row_input(), &self.state),
+                        .hover_card(config, clock, &self.readings, &self.state),
                 )
             }
             name if *name == self.runtime_configuration.name() => Some(
                 self.runtime_configuration
-                    .hover_card(config, clock, self.row_input(), &self.state),
+                    .hover_card(config, clock, &self.readings, &self.state),
             ),
             name if *name == self.inference_hardware.name() => Some(
                 self.inference_hardware
-                    .hover_card(config, clock, self.row_input(), &self.state),
+                    .hover_card(config, clock, &self.readings, &self.state),
             ),
             name if *name == self.output_problems.name() => {
                 Some(

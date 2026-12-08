@@ -117,10 +117,6 @@ impl MobileModemGroup {
         }
     }
 
-    fn row_input(&self) -> &'_ MobileModemReadings {
-        &self.readings
-    }
-
     fn headline_view<'node>(
         &'node self,
         config: &'node Config,
@@ -128,7 +124,7 @@ impl MobileModemGroup {
         place: DrawPlacement,
     ) -> Element<'node, MobileModemMessage> {
         self.signal
-            .view(config, clock, place, self.row_input(), &self.state)
+            .view(config, clock, place, &self.readings, &self.state)
             .map(MobileModemMessage::Signal)
     }
 
@@ -141,7 +137,7 @@ impl MobileModemGroup {
         placed: impl Fn(&IndicatorState, Element<'node, MobileModemMessage>) -> Placed,
     ) -> Vec<Placed> {
         let readings = &self.readings;
-        let input = self.row_input();
+        let input = &self.readings;
         let signal_row = (shown(&self.signal.state)).then(|| {
             placed(
                 &self.signal.state,
@@ -225,7 +221,7 @@ impl MobileModemGroup {
     pub fn card(&self, config: &Config, row: &NodeName, clock: Clock) -> Option<HoverCard> {
         let headline_name = self.signal.name();
         let row = self.state.headline_row(row, &headline_name);
-        let input = self.row_input();
+        let input = &self.readings;
         match row {
             name if *name == self.signal.name() => {
                 Some(self.signal.hover_card(config, clock, input, &self.state))

@@ -10,10 +10,11 @@ use futures::{Stream, future::ready};
 
 use crate::{
     SnapshotFetch, SnapshotSource, SourcePresence,
-    delivery_cadence_drivers::{
-        ChangeTriggerStreams, ChangeWatchFailure, DeliveryCadence, live_push_deliveries,
+    delivery_cadence_drivers::{ChangeTriggerStreams, ChangeWatchFailure, DeliveryCadence},
+    system_protocol_clients::{
+        inotify_directory_changes::{WatchTarget, changes},
+        protocol_peer_reconnects::subscribed,
     },
-    system_protocol_clients::inotify_directory_changes::{WatchTarget, changes},
 };
 
 const MAIN_SLEEP_CONFIG: &str = "/etc/systemd/sleep.conf";
@@ -53,7 +54,7 @@ impl SnapshotSource for HibernateDelay {
     const NAME: &'static str = "Hibernate delay";
 
     fn snapshot_stream((): Self::StreamInputs) -> impl Stream<Item = SnapshotFetch<Self>> + Send {
-        live_push_deliveries((), |()| {
+        subscribed((), |()| {
             let watched_paths = DROP_IN_DIRECTORIES_BY_PRECEDENCE
                 .into_iter()
                 .map(|directory| WatchTarget::EntriesOf(PathBuf::from(directory)))

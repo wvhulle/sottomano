@@ -162,10 +162,6 @@ impl ComputeGroup {
         }
     }
 
-    fn row_input(&self) -> &'_ ComputeReadings {
-        &self.readings
-    }
-
     fn headline_view<'node>(
         &'node self,
         config: &'node Config,
@@ -173,7 +169,7 @@ impl ComputeGroup {
         place: DrawPlacement,
     ) -> Element<'node, ComputeMessage> {
         self.cpu_load
-            .view(config, clock, place, self.row_input(), &self.state)
+            .view(config, clock, place, &self.readings, &self.state)
             .map(ComputeMessage::CpuLoad)
     }
 
@@ -206,7 +202,7 @@ impl ComputeGroup {
                 placed(
                     &self.cpu_load.state,
                     self.cpu_load
-                        .view(config, clock, place, self.row_input(), &self.state)
+                        .view(config, clock, place, &self.readings, &self.state)
                         .map(ComputeMessage::CpuLoad),
                 )
             }),
@@ -214,7 +210,7 @@ impl ComputeGroup {
                 placed(
                     &self.cpu_frequency.state,
                     self.cpu_frequency
-                        .view(config, clock, place, self.row_input(), &self.state)
+                        .view(config, clock, place, &self.readings, &self.state)
                         .map(ComputeMessage::CpuFrequency),
                 )
             }),
@@ -224,7 +220,7 @@ impl ComputeGroup {
                 placed(
                     &self.cpu_clock_limits.state,
                     self.cpu_clock_limits
-                        .view(config, clock, place, self.row_input(), &self.state)
+                        .view(config, clock, place, &self.readings, &self.state)
                         .map(ComputeMessage::CpuClockLimits),
                 )
             }),
@@ -232,7 +228,7 @@ impl ComputeGroup {
                 placed(
                     &self.cpu_temperature.state,
                     self.cpu_temperature
-                        .view(config, clock, place, self.row_input(), &self.state)
+                        .view(config, clock, place, &self.readings, &self.state)
                         .map(ComputeMessage::CpuTemperatureRow),
                 )
             }),
@@ -259,7 +255,7 @@ impl ComputeGroup {
                 placed(
                     &self.x3d_cache_mode.state,
                     self.x3d_cache_mode
-                        .view(config, clock, place, self.row_input(), &self.state)
+                        .view(config, clock, place, &self.readings, &self.state)
                         .map(ComputeMessage::X3dCacheMode),
                 )
             }),
@@ -563,23 +559,23 @@ impl ComputeGroup {
             name if *name == self.cpu_load.name() => {
                 Some(
                     self.cpu_load
-                        .hover_card(config, clock, self.row_input(), &self.state),
+                        .hover_card(config, clock, &self.readings, &self.state),
                 )
             }
             name if *name == self.cpu_frequency.name() => {
                 Some(
                     self.cpu_frequency
-                        .hover_card(config, clock, self.row_input(), &self.state),
+                        .hover_card(config, clock, &self.readings, &self.state),
                 )
             }
             name if *name == self.cpu_clock_limits.name() => Some(
                 self.cpu_clock_limits
-                    .hover_card(config, clock, self.row_input(), &self.state),
+                    .hover_card(config, clock, &self.readings, &self.state),
             ),
             name if *name == self.cpu_temperature.name() => {
                 Some(
                     self.cpu_temperature
-                        .hover_card(config, clock, self.row_input(), &self.state),
+                        .hover_card(config, clock, &self.readings, &self.state),
                 )
             }
             name if *name == self.cpu_power_draw.name() => {
@@ -594,7 +590,7 @@ impl ComputeGroup {
             name if *name == self.x3d_cache_mode.name() => {
                 Some(
                     self.x3d_cache_mode
-                        .hover_card(config, clock, self.row_input(), &self.state),
+                        .hover_card(config, clock, &self.readings, &self.state),
                 )
             }
             _ => None,

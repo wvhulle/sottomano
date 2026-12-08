@@ -19,29 +19,29 @@ impl FilesystemCard {
         match row_name {
             name if *name == self.filesystem_space.name() => Some(
                 self.filesystem_space
-                    .hover_card(config, clock, self.row_input(), &self.state),
+                    .hover_card(config, clock, &self.readings, &self.state),
             ),
             name if *name == self.subvolume_failure.name() => Some(
                 self.subvolume_failure
-                    .hover_card(config, clock, self.row_input(), &self.state),
+                    .hover_card(config, clock, &self.readings, &self.state),
             ),
             name if *name == self.snapshot_deletion.name() => Some(
                 self.snapshot_deletion
-                    .hover_card(config, clock, self.row_input(), &self.state),
+                    .hover_card(config, clock, &self.readings, &self.state),
             ),
             name => self
                 .properties
                 .iter()
                 .find(|mounted_property| mounted_property.name() == *name)
                 .map(|mounted_property| {
-                    mounted_property.hover_card(config, clock, self.row_input(), &self.state)
+                    mounted_property.hover_card(config, clock, &self.readings, &self.state)
                 })
                 .or_else(|| {
                     self.subvolumes
                         .values()
                         .find(|subvolume| subvolume.name() == *name)
                         .map(|subvolume| {
-                            subvolume.hover_card(config, clock, self.row_input(), &self.state)
+                            subvolume.hover_card(config, clock, &self.readings, &self.state)
                         })
                 }),
         }
