@@ -70,6 +70,16 @@ impl ShowcaseState {
                 &self.config,
                 self.clock,
             ),
+            PopupMessage::TogglePanelPin(indicator) => self.group.update(
+                ShowcaseMessage::PanelMenus(PanelMenusMessage::Shared(
+                    NodeStateMessage::Addressed(
+                        NodeTarget::Row(indicator),
+                        NodeStateChange::TogglePin,
+                    ),
+                )),
+                &self.config,
+                self.clock,
+            ),
             PopupMessage::CopyText(_)
             | PopupMessage::OpenUrl(_)
             | PopupMessage::FocusWindow(_)

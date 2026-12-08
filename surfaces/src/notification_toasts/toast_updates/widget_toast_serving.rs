@@ -89,6 +89,17 @@ impl<Routed: ToastLayerHost> NotificationLayer<Routed> {
             .map(|toast| toast.data.id)
             .collect();
         let closed = self.close_all(cleared, close_reason::CLOSED_BY_CALL, config, clock.instant);
+        self.live.iter_mut().for_each(|notif| {
+            if let ToastKind::Ongoing {
+                key,
+                indicator_controls,
+                ..
+            } = &mut notif.kind
+                && let Some(served) = active.iter().find(|toast| toast.key == *key)
+            {
+                indicator_controls.clone_from(&served.indicator_controls);
+            }
+        });
         let to_raise: Vec<OngoingToast<Routed>> = active
             .into_iter()
             .filter(|toast| !self.snoozed.iter().any(|snoozed| snoozed.key == toast.key))

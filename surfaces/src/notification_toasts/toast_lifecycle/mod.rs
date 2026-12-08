@@ -1,4 +1,4 @@
-use crate::notification_toasts::ongoing_toast::ToastMuting;
+use crate::notification_toasts::ongoing_toast::ToastIndicatorControls;
 pub mod toast_countdown;
 
 use std::time::SystemTime;
@@ -92,7 +92,7 @@ pub enum ToastKind<Routed> {
         key: OngoingKey,
         since: SystemTime,
         action_messages: Vec<Routed>,
-        muting: ToastMuting<Routed>,
+        indicator_controls: ToastIndicatorControls,
     },
 }
 
@@ -164,7 +164,7 @@ impl<Routed> ToastContent<Routed> {
                     .into_iter()
                     .map(|button| button.on_button_pressed)
                     .collect(),
-                muting: toast.muting,
+                indicator_controls: toast.indicator_controls,
             },
             body_click: BodyClick::Shell(Box::new(toast.on_body_clicked)),
         }

@@ -113,19 +113,20 @@ pub enum OngoingKey {
     ConfigFile,
 }
 
-#[derive(Debug, Clone)]
-pub enum ToastMuting<Message> {
-    Mutes(Message),
-    Unmutable,
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ToastPanelPin {
+    Pinned,
+    Unpinned,
+    Unpinnable,
 }
 
-impl<Message> ToastMuting<Message> {
-    pub fn map_message<Lifted>(self, lift: impl Fn(Message) -> Lifted) -> ToastMuting<Lifted> {
-        match self {
-            ToastMuting::Mutes(message) => ToastMuting::Mutes(lift(message)),
-            ToastMuting::Unmutable => ToastMuting::Unmutable,
-        }
-    }
+#[derive(Debug, Clone, PartialEq)]
+pub enum ToastIndicatorControls {
+    Uncontrolled,
+    Controlled {
+        indicator: IndicatorKey,
+        panel_pin: ToastPanelPin,
+    },
 }
 
 #[derive(Debug, Clone)]
@@ -140,7 +141,7 @@ pub struct OngoingToast<Message> {
     pub since: SystemTime,
     pub on_body_clicked: Message,
     pub action_buttons: Vec<OngoingToastActionButton<Message>>,
-    pub muting: ToastMuting<Message>,
+    pub indicator_controls: ToastIndicatorControls,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -284,7 +285,7 @@ impl<Message> OngoingToast<Message> {
                 .into_iter()
                 .map(|button| button.map_message(&lift))
                 .collect(),
-            muting: self.muting.map_message(&lift),
+            indicator_controls: self.indicator_controls,
         }
     }
 

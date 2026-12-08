@@ -10,6 +10,7 @@ use sottomano_surfaces::{
     notification_toasts::{
         ongoing_toast::{
             ChangeNotice, IndicatorAlerts, OngoingToast, OngoingToastActionButton, StateToast,
+            ToastIndicatorControls, ToastPanelPin,
         },
         toast_requests::ToastRequests,
     },
@@ -40,7 +41,7 @@ impl<Message> Default for DeclaredToasts<Message> {
 
 pub struct ToastMessages<Message> {
     pub on_body_clicked: Message,
-    pub on_muted: Message,
+    pub panel_pin: ToastPanelPin,
 }
 
 impl<Message: Clone> DeclaredToasts<Message> {
@@ -108,7 +109,12 @@ impl<Message: Clone> DeclaredToasts<Message> {
                 .into_iter()
                 .chain(quota_toast)
                 .chain(self.ongoing_toasts.iter().cloned())
-                .map(|toast| toast.with_muting(messages.on_muted.clone()))
+                .map(|toast| {
+                    toast.with_indicator_controls(ToastIndicatorControls::Controlled {
+                        indicator: indicator.clone(),
+                        panel_pin: messages.panel_pin,
+                    })
+                })
                 .collect(),
             changes: self
                 .alerts

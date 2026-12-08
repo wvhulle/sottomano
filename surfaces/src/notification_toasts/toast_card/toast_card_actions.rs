@@ -1,39 +1,55 @@
-use std::path::Path;
-
 use corredo::theming::thin_outline;
 use iced::{
-    Alignment, Border, Element, Length,
+    Alignment, Border, Color, Element, Length,
     widget::{Row, button, mouse_area, text_input},
 };
-use sottomano_system_readings::desktop_notifications::notification_data::NotifAction;
 use sottomano_toml_config::severity::Severity;
 
 use super::{ToastCard, family_shades};
 use crate::{
-    notification_toasts::toast_messages::{
-        NotificationMessage, ReplyMessage, ToastActivationMessage, ToastLifecycleMessage,
+    glyph_icons::{
+        glyph_button::glyph_button,
+        phosphor::{Phosphor, Weight},
+    },
+    notification_toasts::{
+        ongoing_toast::{ToastIndicatorControls, ToastPanelPin},
+        toast_lifecycle::ToastKind,
+        toast_messages::{
+            NotificationMessage, ReplyMessage, ToastActivationMessage, ToastLifecycleMessage,
+        },
     },
     shell_theme::themed_text::{panel_text, resolved_font_faces},
 };
 
 impl<Routed> ToastCard<'_, Routed> {
-    pub(super) fn actions_row<'view>(
-        &self,
-        button_actions: &[&NotifAction],
-        previewed_file: Option<&Path>,
-    ) -> Row<'view, NotificationMessage> {
+    pub(super) fn action_buttons<'view>(&self) -> Vec<Element<'view, NotificationMessage>> {
         let id = self.notif.data.id;
-        let app_buttons = button_actions.iter().map(|action| {
-            self.action_button(
-                action.label.clone(),
-                NotificationMessage::Activation(ToastActivationMessage::ActionClicked {
-                    id,
-                    key: action.key.clone(),
-                }),
-                action.severity,
-            )
-        });
-        let file_buttons = previewed_file
+        let app_buttons = self
+            .notif
+            .data
+            .actions
+            .iter()
+            .filter(|offered_action| {
+                offered_action.key != "default" && !offered_action.label.trim().is_empty()
+            })
+            .filter(|offered_action| {
+                offered_action.key != "move"
+                    || !self.notif.place.window_focus.makes_move_pointless()
+            })
+            .map(|action| {
+                self.action_button(
+                    action.label.clone(),
+                    NotificationMessage::Activation(ToastActivationMessage::ActionClicked {
+                        id,
+                        key: action.key.clone(),
+                    }),
+                    action.severity,
+                )
+            });
+        let file_buttons = self
+            .notif
+            .icons
+            .previewed_file()
             .map(|_| {
                 [
                     self.action_button(
@@ -50,9 +66,7 @@ impl<Routed> ToastCard<'_, Routed> {
             })
             .into_iter()
             .flatten();
-        Row::with_children(app_buttons.chain(file_buttons))
-            .spacing(self.config.theme.spacing.item_gap)
-            .align_y(Alignment::Center)
+        app_buttons.chain(file_buttons).collect()
     }
 
     pub(super) fn reply_row<'view>(
@@ -95,6 +109,54 @@ impl<Routed> ToastCard<'_, Routed> {
             .on_enter(reply(ReplyMessage::PointerEntered))
             .on_exit(reply(ReplyMessage::PointerLeft))
             .into()
+    }
+
+    pub(super) fn indicator_control_glyphs<'view>(
+        &self,
+        text: Color,
+    ) -> Vec<Element<'view, NotificationMessage>> {
+        let ToastKind::Ongoing {
+            indicator_controls:
+                ToastIndicatorControls::Controlled {
+                    indicator,
+                    panel_pin,
+                },
+            ..
+        } = &self.notif.kind
+        else {
+            return Vec::new();
+        };
+        let alerts_glyph = self.control_glyph(
+            Phosphor::BellRinging(Weight::Fill),
+            ToastLifecycleMessage::MuteIndicator(indicator.clone()),
+            text,
+        );
+        let pin_glyph = |weight| {
+            self.control_glyph(
+                Phosphor::PushPin(weight),
+                ToastLifecycleMessage::TogglePanelPin(indicator.clone()),
+                text,
+            )
+        };
+        match panel_pin {
+            ToastPanelPin::Pinned => vec![pin_glyph(Weight::Fill), alerts_glyph],
+            ToastPanelPin::Unpinned => vec![pin_glyph(Weight::Regular), alerts_glyph],
+            ToastPanelPin::Unpinnable => vec![alerts_glyph],
+        }
+    }
+
+    fn control_glyph<'view>(
+        &self,
+        glyph: Phosphor,
+        message: ToastLifecycleMessage,
+        text: Color,
+    ) -> Element<'view, NotificationMessage> {
+        glyph_button(
+            glyph,
+            self.config.theme.font.icon_size_px,
+            move |_| text,
+            NotificationMessage::Lifecycle(message),
+        )
     }
 
     fn action_button<'view>(

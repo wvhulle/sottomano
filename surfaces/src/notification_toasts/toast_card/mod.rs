@@ -1,12 +1,5 @@
 use corredo::theming::{pill_corners, thin_outline};
 
-use crate::{
-    glyph_icons::{
-        glyph_button::glyph_button,
-        phosphor::{Phosphor, Weight},
-    },
-    notification_toasts::ongoing_toast::ToastMuting,
-};
 mod toast_card_actions;
 pub mod toast_card_icons;
 
@@ -20,7 +13,7 @@ use iced::{
     widget::{Column, Row, container, mouse_area, progress_bar, space},
 };
 use sottomano_system_readings::desktop_notifications::notification_data::{
-    NotifAction, NotificationBody, NotificationProgress, NotifyingAppName, ReplyPrompt,
+    NotificationBody, NotificationProgress, NotifyingAppName, ReplyPrompt,
 };
 use sottomano_toml_config::{Config, severity::Severity};
 use uom::si::{f64::Ratio, ratio::ratio};
@@ -174,27 +167,6 @@ impl<Routed> From<ToastCard<'_, Routed>> for Element<'_, NotificationMessage> {
 }
 
 impl<Routed> ToastCard<'_, Routed> {
-    fn with_mute_button<'view>(
-        &self,
-        title: Row<'view, NotificationMessage>,
-        text: Color,
-    ) -> Row<'view, NotificationMessage> {
-        match &self.notif.kind {
-            ToastKind::Ongoing {
-                muting: ToastMuting::Mutes(_),
-                ..
-            } => title.push(glyph_button(
-                Phosphor::BellSlash(Weight::Regular),
-                self.config.theme.font.icon_size_px,
-                move |_| text,
-                NotificationMessage::Lifecycle(ToastLifecycleMessage::MuteSource(
-                    self.notif.data.id,
-                )),
-            )),
-            ToastKind::Ongoing { .. } | ToastKind::Event { .. } => title,
-        }
-    }
-
     fn card_surface(&self, pointer_presence: PointerPresence) -> Pair {
         let background = self.theme.extended_palette().background;
         match pointer_presence {
@@ -251,19 +223,9 @@ impl<Routed> ToastCard<'_, Routed> {
         let data = &self.notif.data;
         let font = &self.config.theme.font;
 
-        let button_actions: Vec<&NotifAction> = data
-            .actions
-            .iter()
-            .filter(|offered_action| {
-                offered_action.key != "default" && !offered_action.label.trim().is_empty()
-            })
-            .filter(|offered_action| {
-                offered_action.key != "move"
-                    || !self.notif.place.window_focus.makes_move_pointless()
-            })
-            .collect();
-        let previewed_file = self.notif.icons.previewed_file();
-        let has_actions = !button_actions.is_empty() || previewed_file.is_some();
+        let action_buttons = self.action_buttons();
+        let control_glyphs = self.indicator_control_glyphs(text);
+        let has_actions = !action_buttons.is_empty() || !control_glyphs.is_empty();
         let now = self.now;
         let has_body = data.body != NotificationBody::Bodiless;
         let started = match &self.notif.kind {
@@ -302,7 +264,6 @@ impl<Routed> ToastCard<'_, Routed> {
         if !has_actions && !has_body {
             title = title.push(reltime_span());
         }
-        title = self.with_mute_button(title, text);
 
         let mut column = Column::new()
             .spacing(self.config.theme.spacing.item_gap)
@@ -345,10 +306,13 @@ impl<Routed> ToastCard<'_, Routed> {
             column = column.push(self.reply_row(placeholder, submit.clone()));
         }
         if has_actions {
-            let actions = self
-                .actions_row(&button_actions, previewed_file)
-                .push(space::horizontal());
-            column = column.push(actions.push(reltime_span()));
+            let actions = Row::with_children(action_buttons)
+                .push(space::horizontal())
+                .push(reltime_span())
+                .extend(control_glyphs)
+                .spacing(self.config.theme.spacing.item_gap)
+                .align_y(Alignment::Center);
+            column = column.push(actions);
         }
         column
     }

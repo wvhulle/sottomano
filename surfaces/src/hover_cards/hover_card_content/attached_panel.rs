@@ -104,11 +104,7 @@ impl HoverCardContent<'_> {
                 .spacing(item_gap)
                 .into()
         });
-        self.inset(
-            Column::with_children(alert_views)
-                .spacing(item_gap)
-                .into(),
-        )
+        self.inset(Column::with_children(alert_views).spacing(item_gap).into())
     }
 
     pub(super) fn gestures_block(

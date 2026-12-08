@@ -70,6 +70,12 @@ impl DesktopShell {
                     NodeStateChange::SetWatch(current.toggled()),
                 )))
             }
+            PopupMessage::TogglePanelPin(indicator) => {
+                self.update_panel_menus(PanelMenusMessage::Shared(NodeStateMessage::Addressed(
+                    NodeTarget::Row(indicator),
+                    NodeStateChange::TogglePin,
+                )))
+            }
         }
     }
 

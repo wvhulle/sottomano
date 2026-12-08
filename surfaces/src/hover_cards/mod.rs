@@ -215,4 +215,5 @@ pub enum PopupMessage {
         indicator: IndicatorKey,
         current: AlertWatch,
     },
+    TogglePanelPin(IndicatorKey),
 }

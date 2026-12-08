@@ -24,6 +24,7 @@ use sottomano_surfaces::{
         menu_pins::{GroupMenuPin, PanelPin, PanelPinDuration},
         node_key::NodeKey,
     },
+    notification_toasts::ongoing_toast::ToastPanelPin,
 };
 use sottomano_system_readings::system_protocol_clients::dbus_desktop_buses::DesktopBusLink;
 use sottomano_toml_config::Config;
@@ -506,9 +507,14 @@ impl IndicatorState {
                         on_body_clicked: Message::from(NodeStateMessage::Inspected(
                             self.key.clone(),
                         )),
-                        on_muted: Message::from(NodeStateMessage::Change(
-                            NodeStateChange::SetWatch(AlertWatch::Unwatched),
-                        )),
+                        panel_pin: match self.pinning {
+                            IndicatorPinning::Pinnable => match self.pin {
+                                PinState::Pinned => ToastPanelPin::Pinned,
+                                PinState::Unpinned => ToastPanelPin::Unpinned,
+                            },
+                            IndicatorPinning::ForcedByConfig { .. }
+                            | IndicatorPinning::Unpinnable => ToastPanelPin::Unpinnable,
+                        },
                     },
                     config.calendar.locale,
                     clock,
