@@ -384,7 +384,7 @@ fn serve(
     let _core_listener = core
         .add_listener_local()
         .error(|id, _, res, message| {
-            tracing::warn!("audio: pipewire object {id} reported an error ({res}): {message}");
+            tracing::debug!("audio: pipewire object {id} reported an error ({res}): {message}");
         })
         .done({
             let core = core.clone();

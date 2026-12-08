@@ -67,11 +67,11 @@ fn report_missing_defaults(session: &mut BoundAudioSession) {
         } else if session.reported_missing.insert(direction) {
             let label = direction.label();
             if let Some(name) = graph.default_name(direction) {
-                tracing::warn!(
+                tracing::debug!(
                     "audio: default {label} {name} matches none of the {present} {label} nodes"
                 );
             } else {
-                tracing::warn!(
+                tracing::debug!(
                     "audio: no default {label} has been published while {present} {label} nodes \
                      are present"
                 );

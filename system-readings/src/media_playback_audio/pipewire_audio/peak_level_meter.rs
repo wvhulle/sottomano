@@ -149,7 +149,7 @@ impl Capture {
         match state {
             StreamState::Error(message) if self.error_report == StreamErrorReport::Pending => {
                 self.error_report = StreamErrorReport::Logged;
-                tracing::warn!(
+                tracing::debug!(
                     "audio: {} stopped: {message}{}",
                     stream_name(self.direction),
                     remedy(self.direction)
