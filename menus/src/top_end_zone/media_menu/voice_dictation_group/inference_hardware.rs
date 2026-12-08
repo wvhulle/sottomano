@@ -69,7 +69,7 @@ fn inference_hardware_rows(engine: &DictationEngine) -> impl Iterator<Item = Lab
     .flatten()
 }
 
-pub fn inference_hardware_hover_card(engine: &DictationEngine) -> Section {
+pub fn inference_hardware_section(engine: &DictationEngine) -> Section {
     let device_rows: Vec<LabeledValue> = inference_hardware_rows(engine).collect();
     if device_rows.is_empty() {
         return Section::new(SectionWidget::paragraph("no inference devices reported"));
@@ -177,7 +177,7 @@ impl CardedNode for InferenceHardware {
     ) -> HoverCard {
         let readings = from_parent;
         let sections = [readings.engine.section(|engine| {
-            VoiceReadings::loaded_engine_body(engine, inference_hardware_hover_card)
+            VoiceReadings::loaded_engine_section(engine, inference_hardware_section)
         })];
         self.gestures(config, from_parent).hover_card(sections)
     }

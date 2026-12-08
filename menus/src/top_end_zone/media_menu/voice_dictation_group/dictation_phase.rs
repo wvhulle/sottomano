@@ -75,7 +75,7 @@ impl From<&NotulistDictation> for SwitchPosition {
     }
 }
 
-pub fn notulist_dictation_hover_card(dictation: &NotulistDictation) -> Section {
+pub fn notulist_dictation_section(dictation: &NotulistDictation) -> Section {
     let phase_indicator = LabeledValue::new("Dictation", phase_text(&dictation.phase));
     let error_rows = match &dictation.phase {
         DictationPhase::StoppedByError(dictation_error) => dictation_error_rows(dictation_error),
@@ -306,7 +306,7 @@ impl CardedNode for DictationPhaseSwitch {
         _parent_state: Self::ParentState<'node>,
     ) -> HoverCard {
         let readings = from_parent;
-        let sections = { readings.dictation.section(notulist_dictation_hover_card) };
+        let sections = { readings.dictation.section(notulist_dictation_section) };
         self.gestures(config, from_parent).hover_card([sections])
     }
 }

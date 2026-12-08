@@ -70,7 +70,7 @@ pub(super) fn failed_units_state() -> StatusLook {
     }
 }
 
-pub(super) fn failed_units_hover_card(failed: &FailedUnits) -> Section {
+pub(super) fn failed_units_section(failed: &FailedUnits) -> Section {
     if failed.units.is_empty() {
         return Section::new(SectionWidget::paragraph("no failed units"));
     }
@@ -312,7 +312,7 @@ impl CardedNode for FailedUnitsRow {
         from_parent: Self::FromParent<'node>,
         _parent_state: Self::ParentState<'node>,
     ) -> HoverCard {
-        let sections = { self.failed.section(failed_units_hover_card) };
+        let sections = { self.failed.section(failed_units_section) };
         self.gestures(config, from_parent).hover_card([sections])
     }
 }

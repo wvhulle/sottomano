@@ -114,7 +114,7 @@ fn allergen_gauge_fill(concentration: &AllergenConcentration) -> Ratio {
     Ratio::new::<ratio>(logarithmic_share)
 }
 
-pub fn allergen_hover_card(concentration: &AllergenConcentration) -> Section {
+pub fn allergen_section(concentration: &AllergenConcentration) -> Section {
     Section::new(dictionary_table([LabeledValue::new(
         concentration.allergen.name(),
         Quantity::measured(
@@ -260,7 +260,7 @@ impl CardedNode for AllergenLevel {
     ) -> HoverCard {
         let pollen = from_parent;
         let sections = [pollen.section(|_| match self.concentration(pollen) {
-            Some(concentration) => allergen_hover_card(concentration),
+            Some(concentration) => allergen_section(concentration),
             None => Section::new(SectionWidget::paragraph("not in the air today")),
         })];
         self.gestures(config, from_parent).hover_card(sections)

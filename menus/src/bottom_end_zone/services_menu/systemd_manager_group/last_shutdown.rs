@@ -66,7 +66,7 @@ fn unit_stop_table_row(unit_stop: &UnitStop) -> TableRecord<2> {
     TableRecord::with_cells(unit_stop.unit.name(), cells).level(unit_stop.outcome.severity())
 }
 
-pub(super) fn last_shutdown_hover_card(shutdown: &LastShutdown) -> Section {
+pub(super) fn last_shutdown_section(shutdown: &LastShutdown) -> Section {
     if shutdown.slowest_stops.is_empty() {
         return Section::new(SectionWidget::paragraph("no slow stops recorded"));
     }
@@ -258,7 +258,7 @@ impl CardedNode for LastShutdownRow {
         from_parent: Self::FromParent<'node>,
         _parent_state: Self::ParentState<'node>,
     ) -> HoverCard {
-        let sections = { self.shutdown.section(last_shutdown_hover_card) };
+        let sections = { self.shutdown.section(last_shutdown_section) };
         self.gestures(config, from_parent).hover_card([sections])
     }
 }

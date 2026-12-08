@@ -90,7 +90,7 @@ pub(super) fn oom_kill_log_panel_visibility(entries: &[OomKillEntry]) -> Presenc
     shown_while_alerting(entries.iter().map(|entry| entry.severity))
 }
 
-pub(super) fn oom_kill_log_hover_card(entries: &[OomKillEntry]) -> Section {
+pub(super) fn oom_kill_log_section(entries: &[OomKillEntry]) -> Section {
     if entries.is_empty() {
         return Section::new(SectionWidget::paragraph("no processes killed for memory"));
     }
@@ -130,9 +130,9 @@ impl OomKillLog {
         })
     }
 
-    pub fn sections(&self, now: SystemTime) -> Section {
+    pub fn section(&self, now: SystemTime) -> Section {
         self.entries
-            .section(|entries| oom_kill_log_hover_card(&live_oom_kills(entries, now)))
+            .section(|entries| oom_kill_log_section(&live_oom_kills(entries, now)))
     }
 
     fn status_look(&self, now: SystemTime) -> StatusLook {
@@ -284,6 +284,6 @@ impl CardedNode for OomKillLog {
         _parent_state: Self::ParentState<'node>,
     ) -> HoverCard {
         self.gestures(config, from_parent)
-            .hover_card([self.sections(clock.wall)])
+            .hover_card([self.section(clock.wall)])
     }
 }

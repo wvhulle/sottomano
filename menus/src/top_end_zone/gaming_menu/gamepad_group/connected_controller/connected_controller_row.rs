@@ -34,7 +34,7 @@ pub struct ConnectedControllerRow {
 
 impl ConnectedControllerRow {
     pub fn sections(&self, connected: &ConnectedController<'_>) -> Vec<Section> {
-        connected.hover_card()
+        connected.sections()
     }
 
     pub fn icon_view<'node>(

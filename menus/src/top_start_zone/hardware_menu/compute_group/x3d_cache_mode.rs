@@ -79,7 +79,7 @@ impl DerivedSource for ChipletRoles {
     }
 }
 
-fn chiplet_roles_body(roles: &ChipletRoles) -> Section {
+fn chiplet_roles_section(roles: &ChipletRoles) -> Section {
     Section::new(dictionary_table(
         [X3dCachePreference::Cache, X3dCachePreference::Frequency]
             .into_iter()
@@ -284,8 +284,8 @@ impl CardedNode for X3dCacheMode {
         let readings = from_parent;
         let sections: Vec<Section> = {
             vec![
-                self.preference.hover_card(),
-                readings.cpu_clock.derived_section(chiplet_roles_body),
+                Section::from(&self.preference),
+                readings.cpu_clock.derived_section(chiplet_roles_section),
             ]
         };
         self.gestures(config, from_parent).hover_card(sections)

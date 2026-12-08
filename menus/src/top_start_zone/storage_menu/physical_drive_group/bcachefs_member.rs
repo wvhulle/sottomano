@@ -61,19 +61,35 @@ impl BcachefsMemberIndicator<'_> {
     }
 }
 
-impl BcachefsMemberIndicator<'_> {
-    fn hover_card(&self) -> Section {
-        let metadata_text = match self.device.allowed_data {
+impl From<&BcachefsMemberIndicator<'_>> for Section {
+    fn from(bcachefs_member_indicator: &BcachefsMemberIndicator<'_>) -> Self {
+        let metadata_text = match bcachefs_member_indicator.device.allowed_data {
             AllowedDeviceData::DataAndMetadata => "data and metadata",
             AllowedDeviceData::DataOnly => "data only",
         };
         Section::new(dictionary_table([
-            LabeledValue::new("Device label", self.device.label.clone()),
-            LabeledValue::new("Partition", self.device.partition.clone()),
-            LabeledValue::new("State", self.device.state.clone()).level(self.writable_severity()),
-            LabeledValue::new("Used", Quantity::share(percent_fill(self.used_percent()))),
-            LabeledValue::new("Free", Quantity::size(self.device.free)),
-            LabeledValue::new("Capacity", Quantity::size(self.device.capacity)),
+            LabeledValue::new(
+                "Device label",
+                bcachefs_member_indicator.device.label.clone(),
+            ),
+            LabeledValue::new(
+                "Partition",
+                bcachefs_member_indicator.device.partition.clone(),
+            ),
+            LabeledValue::new("State", bcachefs_member_indicator.device.state.clone())
+                .level(bcachefs_member_indicator.writable_severity()),
+            LabeledValue::new(
+                "Used",
+                Quantity::share(percent_fill(bcachefs_member_indicator.used_percent())),
+            ),
+            LabeledValue::new(
+                "Free",
+                Quantity::size(bcachefs_member_indicator.device.free),
+            ),
+            LabeledValue::new(
+                "Capacity",
+                Quantity::size(bcachefs_member_indicator.device.capacity),
+            ),
             LabeledValue::new("Holds", metadata_text),
         ]))
         .titled("Device")
@@ -192,7 +208,7 @@ impl CardedNode for BcachefsMember {
     ) -> HoverCard {
         let readings = from_parent;
         let sections = [readings.space.section(|_| match self.device(readings) {
-            Some(device) => BcachefsMemberIndicator { device }.hover_card(),
+            Some(device) => Section::from(&BcachefsMemberIndicator { device }),
             None => Section::new(SectionWidget::paragraph("the member is no longer listed")),
         })];
         self.gestures(config, from_parent).hover_card(sections)

@@ -62,7 +62,7 @@ pub(super) fn firmware_upgrades_badge(upgrades: &[FirmwareUpgrade]) -> usize {
     upgrades.len()
 }
 
-pub(super) fn firmware_upgrades_hover_card(upgrades: &[FirmwareUpgrade]) -> Section {
+pub(super) fn firmware_upgrades_section(upgrades: &[FirmwareUpgrade]) -> Section {
     if upgrades.is_empty() {
         return Section::new(SectionWidget::paragraph("no firmware upgrades offered"));
     }
@@ -264,7 +264,7 @@ impl CardedNode for FirmwareUpgrades {
         _parent_state: Self::ParentState<'node>,
     ) -> HoverCard {
         let firmware = from_parent;
-        let sections = { firmware.section(|upgrades| firmware_upgrades_hover_card(upgrades)) };
+        let sections = { firmware.section(|upgrades| firmware_upgrades_section(upgrades)) };
         self.gestures(config, from_parent).hover_card([sections])
     }
 }

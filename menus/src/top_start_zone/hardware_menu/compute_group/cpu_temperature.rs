@@ -86,7 +86,7 @@ impl PerCoreSample for CoreTemperature {
     }
 }
 
-pub(super) fn temperature_hover_card(temperature: &Temperature) -> Section {
+pub(super) fn temperature_section(temperature: &Temperature) -> Section {
     let mut chips: Vec<&str> = temperature
         .samples
         .iter()
@@ -157,7 +157,7 @@ impl From<ThrottleScopeRow> for TableRecord<3> {
 }
 
 impl ChipletLiveState<'_> {
-    pub fn core_temperature_body(&self, temperatures: &CpuCoreTemperatures) -> Section {
+    pub fn core_temperature_section(&self, temperatures: &CpuCoreTemperatures) -> Section {
         CoreGridSection {
             topology: &temperatures.topology,
             samples: &temperatures.cores,
@@ -422,10 +422,10 @@ impl CardedNode for CpuTemperature {
                         )
                     });
             vec![
-                readings.cpu_temperature.section(temperature_hover_card),
+                readings.cpu_temperature.section(temperature_section),
                 throttling,
                 self.core_temperatures
-                    .section(|temperatures| live.core_temperature_body(temperatures)),
+                    .section(|temperatures| live.core_temperature_section(temperatures)),
             ]
         };
         self.gestures(config, from_parent).hover_card(sections)

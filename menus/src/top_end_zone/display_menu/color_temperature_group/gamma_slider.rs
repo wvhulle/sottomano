@@ -53,7 +53,7 @@ impl GammaSlider {
         }
     }
 
-    pub fn sections(&self, gamma: &SubscribedSnapshot<ColorTemperature>) -> Section {
+    pub fn section(&self, gamma: &SubscribedSnapshot<ColorTemperature>) -> Section {
         gamma.section(|_| {
             Section::new(dictionary_table([LabeledValue::new(
                 self.setting_label,
@@ -178,6 +178,6 @@ impl CardedNode for GammaSlider {
         _parent_state: Self::ParentState<'node>,
     ) -> HoverCard {
         self.gestures(config, from_parent)
-            .hover_card([self.sections(from_parent)])
+            .hover_card([self.section(from_parent)])
     }
 }

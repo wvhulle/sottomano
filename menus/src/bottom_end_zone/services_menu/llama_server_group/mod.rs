@@ -6,7 +6,7 @@ use sottomano_surfaces::{
 
 mod context_fill;
 mod generation_rate;
-mod gguf_model_card_sections;
+mod gguf_model_card_section;
 pub mod huggingface_hub_sections;
 mod llama_server_instance;
 mod loaded_model;

@@ -7,9 +7,7 @@ use sottomano_surfaces::{
         phosphor::{Phosphor, Weight},
     },
     hover_cards::{
-        hover_card_body::{
-            Section, SectionWidget, dictionary_table, hover_card_source_delivery::HoverCard,
-        },
+        hover_card_body::{Section, dictionary_table, hover_card_source_delivery::HoverCard},
         value_cells::LabeledValue,
     },
     indicator_group_identity::NodeName,
@@ -60,16 +58,6 @@ impl SteamFirmware {
         Some("firmware update".to_owned())
     }
 
-    fn hover_card(&self) -> Vec<Section> {
-        vec![
-            Section::new(dictionary_table(self.pending_hardware())).titled("Firmware"),
-            Section::new(SectionWidget::paragraph(
-                "Steam's hardware updater found newer firmware during its last check.".to_owned(),
-            ))
-            .titled("Reported by Steam"),
-        ]
-    }
-
     fn pending_hardware(&self) -> Vec<LabeledValue> {
         [
             (self.facts.controller_firmware, "Controller"),
@@ -79,6 +67,14 @@ impl SteamFirmware {
         .filter(|(status, _)| *status == FirmwareStatus::UpdatePending)
         .map(|(_, hardware)| LabeledValue::new(hardware, "update available"))
         .collect()
+    }
+}
+
+impl From<&SteamFirmware> for Section {
+    fn from(steam_firmware: &SteamFirmware) -> Self {
+        Section::new(dictionary_table(steam_firmware.pending_hardware()))
+            .titled("Firmware")
+            .captioned("Steam's hardware updater found newer firmware during its last check.")
     }
 }
 
@@ -173,10 +169,8 @@ impl CardedNode for SteamFirmwareRow {
         from_parent: Self::FromParent<'node>,
         _parent_state: Self::ParentState<'node>,
     ) -> HoverCard {
-        let sections = {
-            SteamFirmware::pending(from_parent.link)
-                .map_or_else(Vec::new, |firmware| firmware.hover_card())
-        };
+        let sections =
+            { SteamFirmware::pending(from_parent.link).map(|firmware| Section::from(&firmware)) };
         self.gestures(config, from_parent).hover_card(sections)
     }
 }

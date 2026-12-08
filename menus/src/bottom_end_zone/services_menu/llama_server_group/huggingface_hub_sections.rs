@@ -12,7 +12,7 @@ fn filled_text(text: &str) -> Option<&str> {
 }
 
 #[must_use]
-pub fn hugging_face_model_card_sections(hugging_face_model_card: &HuggingFaceModelCard) -> Section {
+pub fn hugging_face_model_card_section(hugging_face_model_card: &HuggingFaceModelCard) -> Section {
     Section::new(dictionary_table(
         [
             Some(LabeledValue::new(

@@ -62,7 +62,11 @@ pub(crate) fn spend_alert(spend: &OpenRouterSpend, clock: Clock) -> NodeAlert<No
     NodeAlert::from(spend_severity(spend, clock)).with_quota_windows(spend.quotas(clock.utc()))
 }
 
-fn span_body(spent: &SpanSpend, now: DateTime<Local>, threshold: Option<LabeledValue>) -> Section {
+fn span_section(
+    spent: &SpanSpend,
+    now: DateTime<Local>,
+    threshold: Option<LabeledValue>,
+) -> Section {
     let projected = spent
         .projected_cost(now)
         .map(|cost| LabeledValue::new("Projected Cost", Quantity::spend(cost)));
@@ -83,7 +87,7 @@ pub(crate) fn spend_sections(
     let now = clock.local();
     [
         spend.derived_section(|today: &OpenRouterSpendToday| {
-            span_body(
+            span_section(
                 &today.spend,
                 now,
                 Some(
@@ -94,7 +98,7 @@ pub(crate) fn spend_sections(
             .captioned("From OpenRouter analytics; projected at the cost per hour so far.")
         }),
         spend.derived_section(|week: &OpenRouterSpendThisWeek| {
-            span_body(&week.spend, now, None).captioned(
+            span_section(&week.spend, now, None).captioned(
                 week.spend
                     .span
                     .since
@@ -103,7 +107,7 @@ pub(crate) fn spend_sections(
             )
         }),
         spend.derived_section(|month: &OpenRouterSpendThisMonth| {
-            span_body(
+            span_section(
                 &month.spend,
                 now,
                 Some(monthly_budget_entry(

@@ -75,7 +75,7 @@ pub struct VoiceReadings {
 }
 
 impl VoiceReadings {
-    pub(super) fn loaded_engine_body(
+    pub(super) fn loaded_engine_section(
         engine: &NotulistEngine,
         describe: impl FnOnce(&DictationEngine) -> Section,
     ) -> Section {

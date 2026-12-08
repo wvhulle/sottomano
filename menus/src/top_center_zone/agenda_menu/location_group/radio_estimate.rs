@@ -99,7 +99,7 @@ const fn cell_radio_label(cell_radio: CellRadio) -> &'static str {
     }
 }
 
-fn observations_body(observed: &RadioObservations) -> Section {
+fn observations_section(observed: &RadioObservations) -> Section {
     let Some(estimate) = radio_estimate(&observed.origin) else {
         return Section::new(SectionWidget::paragraph(NOT_ESTIMATED));
     };
@@ -121,7 +121,7 @@ fn observations_body(observed: &RadioObservations) -> Section {
     .captioned("What the Wi-Fi scan and the modems reported, and what was sent to BeaconDB.")
 }
 
-fn held_back_access_points_body(held_back: &HeldBackAccessPoints) -> Section {
+fn held_back_access_points_section(held_back: &HeldBackAccessPoints) -> Section {
     let Some(estimate) = radio_estimate(&held_back.origin) else {
         return Section::new(SectionWidget::paragraph(NOT_ESTIMATED));
     };
@@ -152,7 +152,7 @@ fn serving_cell_record(serving_cell: &ServingCell) -> TableRecord<4> {
     )
 }
 
-fn serving_cells_body(serving: &ServingCells) -> Section {
+fn serving_cells_section(serving: &ServingCells) -> Section {
     let Some(estimate) = radio_estimate(&serving.origin) else {
         return Section::new(SectionWidget::paragraph(NOT_ESTIMATED));
     };
@@ -263,9 +263,9 @@ impl CardedNode for RadioEstimate {
     ) -> HoverCard {
         let location = from_parent;
         let sections = [
-            location.derived_section(observations_body),
-            location.derived_section(held_back_access_points_body),
-            location.derived_section(serving_cells_body),
+            location.derived_section(observations_section),
+            location.derived_section(held_back_access_points_section),
+            location.derived_section(serving_cells_section),
         ];
         self.gestures(config, from_parent).hover_card(sections)
     }

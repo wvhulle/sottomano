@@ -76,7 +76,7 @@ pub(super) fn entry_app(entry: &SteamContentEntry) -> &InstalledSteamApp {
     }
 }
 
-pub(super) fn entry_sections(entry: &SteamContentEntry, locale: Locale) -> Section {
+pub(super) fn entry_section(entry: &SteamContentEntry, locale: Locale) -> Section {
     let SteamContentEntry::Downloading(installed_app) = entry else {
         return Section::new(SectionWidget::paragraph("not downloading"));
     };
@@ -219,6 +219,6 @@ impl CardedNode for DownloadEntryRow {
     ) -> HoverCard {
         self.gestures(config, from_parent).hover_card([from_parent
             .activity
-            .section(|_| entry_sections(from_parent.entry, config.calendar.locale))])
+            .section(|_| entry_section(from_parent.entry, config.calendar.locale))])
     }
 }

@@ -52,7 +52,7 @@ fn compositor_glyph(identity: &SessionIdentity) -> IconGlyph {
     }
 }
 
-fn compositor_sections(identity: &SessionIdentity) -> Section {
+fn compositor_section(identity: &SessionIdentity) -> Section {
     Section::new(dictionary_table([
         LabeledValue::new("Protocol", identity.session_type.clone()),
         LabeledValue::new(
@@ -67,7 +67,7 @@ fn compositor_sections(identity: &SessionIdentity) -> Section {
     .captioned("The compositor draws every window and routes input; apps connect to it.")
 }
 
-fn graphical_session_sections(graphical_session: &GraphicalSession) -> Section {
+fn graphical_session_section(graphical_session: &GraphicalSession) -> Section {
     let mut entries = vec![
         LabeledValue::new("Runs", graphical_session.compositor_version.clone()),
         LabeledValue::new(
@@ -210,8 +210,8 @@ impl CardedNode for CompositorRow {
     ) -> HoverCard {
         let readings = from_parent;
         let sections: Vec<Section> = {
-            once(readings.identity.section(compositor_sections))
-                .chain(once(self.graphical.section(graphical_session_sections)))
+            once(readings.identity.section(compositor_section))
+                .chain(once(self.graphical.section(graphical_session_section)))
                 .collect()
         };
         self.gestures(config, from_parent).hover_card(sections)

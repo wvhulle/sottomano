@@ -38,7 +38,7 @@ fn watt_text(power: Power) -> String {
     format!("{:.0}", power.into_format_args(watt, Abbreviation))
 }
 
-pub fn gpu_power_hover_card(power: &GpuPowerDraw) -> Section {
+pub fn gpu_power_section(power: &GpuPowerDraw) -> Section {
     Section::new(dictionary_table(
         [
             Some(LabeledValue::new(
@@ -138,7 +138,7 @@ impl CardedNode for GpuPower {
         let device = from_parent;
         let sections = [
             device.snapshot_section(|gpu_snapshot| match gpu_snapshot.power_draw {
-                GpuPowerReading::Drawing(draw) => gpu_power_hover_card(&GpuPowerDraw {
+                GpuPowerReading::Drawing(draw) => gpu_power_section(&GpuPowerDraw {
                     draw,
                     limit: device.model.power_limit,
                 }),

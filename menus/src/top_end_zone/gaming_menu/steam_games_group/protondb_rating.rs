@@ -76,7 +76,7 @@ fn rating_rows(summary: &ProtonDbSummary) -> [LabeledValue; 4] {
     ]
 }
 
-fn compatibility_sections(app_id: SteamAppId, compatibility: &ProtonDbCompatibility) -> Section {
+fn compatibility_section(app_id: SteamAppId, compatibility: &ProtonDbCompatibility) -> Section {
     let page_link = LabeledValue::new(
         "Reports page",
         ValueCell::Link {
@@ -191,7 +191,7 @@ impl CardedNode for ProtonDbRow {
         let sections = {
             let app_id = self.app_id;
             self.compatibility
-                .section(|compatibility| compatibility_sections(app_id, compatibility))
+                .section(|compatibility| compatibility_section(app_id, compatibility))
         };
         self.gestures(config, from_parent).hover_card([sections])
     }

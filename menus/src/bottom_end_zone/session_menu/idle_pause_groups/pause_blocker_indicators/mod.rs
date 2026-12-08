@@ -2,36 +2,18 @@ pub(super) mod scheduled_shutdown;
 pub(super) mod sleep_obstacle_blockers;
 pub(super) mod sleep_state_answers;
 
-use std::borrow::Cow;
-
-use corredo::popovers::{MenuRow, MenuRowContent};
-use iced::{Element, alignment::Horizontal};
+use iced::alignment::Horizontal;
 use sottomano_surfaces::{
-    background_runtime::clock::Clock,
-    glyph_icons::{
-        icon_glyph::IconGlyph,
-        phosphor::{Phosphor, Weight},
-    },
     hover_cards::{
-        hover_card_body::{Section, headed_table, hover_card_source_delivery::HoverCard},
+        hover_card_body::{Section, headed_table},
         keyed_record_table::{ColumnHeading, TableRecord},
     },
-    indicator_group_identity::NodeName,
-    shell_theme::{
-        engaged_looks::status_glyph, menu_row_metrics::menu_metrics, status_look::StatusLook,
-        themed_text::panel_text,
-    },
+    shell_theme::status_look::StatusLook,
 };
 use sottomano_system_readings::login_session_presence::{
     idle_session_actions::IdleAction, kernel_sleep_obstacles::WindowOwnership,
 };
-use sottomano_toml_config::{Config, severity::Severity};
-
-use super::IdleReadings;
-use crate::group_indicators::node_tree::{
-    CardedNode, DrawPlacement, GroupState, IndicatorState, NodeAction, NodeStateMessage, PanelItem,
-    PanelNode,
-};
+use sottomano_toml_config::severity::Severity;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum BlockerCause {
@@ -117,18 +99,6 @@ pub enum HolderProcessIdentity {
 pub struct HolderProcess {
     pub pid: u32,
     pub window_ownership: WindowOwnership,
-}
-
-impl PauseBlocker {
-    fn blocked_phrase(&self) -> Cow<'static, str> {
-        match (self.cause, self.pause) {
-            (BlockerCause::ScreenSaverHold, pause) => format!("{} held", pause_title(pause)).into(),
-            (BlockerCause::LogindIdleLock, _) => "Idle action held".into(),
-            (_, IdleAction::Hibernate) => "No hibernate".into(),
-            (_, IdleAction::PowerOff) => "No power-down".into(),
-            (_, _) => "No sleep".into(),
-        }
-    }
 }
 
 #[must_use]
@@ -233,104 +203,4 @@ pub(super) fn blocker_sections<'view>(
 pub(super) enum TimerArming {
     Armed,
     Unarmed,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct BlockerKey {
-    pub pause: IdleAction,
-    pub holder: String,
-}
-
-impl From<&PauseBlocker> for BlockerKey {
-    fn from(blocker: &PauseBlocker) -> Self {
-        BlockerKey {
-            pause: blocker.pause,
-            holder: blocker.holder.clone(),
-        }
-    }
-}
-
-pub struct PauseBlockerRow {
-    pub blocker: PauseBlocker,
-    pub state: IndicatorState,
-}
-
-impl PauseBlockerRow {
-    pub fn sections(&self, readings: &IdleReadings) -> Vec<Section> {
-        blocker_sections(readings.pause_blockers_for(self.blocker.pause))
-    }
-
-    pub fn value_view<'node>(&self, config: &Config) -> Element<'node, NodeStateMessage> {
-        panel_text(
-            &config.theme.font,
-            self.blocker.blocked_phrase().into_owned(),
-        )
-        .style(self.blocker.status_look().text_style())
-        .into()
-    }
-}
-
-impl PanelNode for PauseBlockerRow {
-    type Message = NodeStateMessage;
-    type FromParent<'parent> = &'parent IdleReadings;
-    type ParentState<'parent> = &'parent GroupState;
-
-    fn view<'node>(
-        &'node self,
-        config: &'node Config,
-        _clock: Clock,
-        placement: DrawPlacement,
-        _from_parent: Self::FromParent<'node>,
-        parent_state: Self::ParentState<'node>,
-    ) -> Element<'node, NodeStateMessage> {
-        fn icon_view<'node>(config: &Config, look: StatusLook) -> Element<'node, NodeStateMessage> {
-            status_glyph(
-                IconGlyph::from(Phosphor::Warning(Weight::Regular)),
-                look,
-                config.theme.font.icon_size_px,
-            )
-        }
-
-        let look = self.blocker.status_look();
-        match placement {
-            DrawPlacement::MenuRow(layout) | DrawPlacement::MenuHeader(layout) => MenuRow::new(
-                MenuRowContent::new(self.name().to_string())
-                    .icon(move |engagement| icon_view(config, look.engaged_as(engagement)))
-                    .value(self.value_view(config))
-                    .toggles(self.state.toggles(config, parent_state)),
-            )
-            .view(layout, menu_metrics(config)),
-            DrawPlacement::PanelItem => PanelItem::new(icon_view(config, look))
-                .value(self.value_view(config))
-                .view(&self.state, parent_state, config),
-            DrawPlacement::Handle(_) => self.value_view(config),
-        }
-    }
-
-    fn update(
-        &mut self,
-        message: NodeStateMessage,
-        _config: &Config,
-        _clock: Clock,
-        parent_state: Self::ParentState<'_>,
-    ) -> NodeAction<NodeStateMessage> {
-        self.state.update(message, parent_state)
-    }
-}
-
-impl CardedNode for PauseBlockerRow {
-    fn name(&self) -> NodeName {
-        NodeName::Named(Cow::Owned(self.blocker.holder.clone()))
-    }
-
-    fn hover_card<'node>(
-        &'node self,
-        config: &'node Config,
-        _clock: Clock,
-        from_parent: Self::FromParent<'node>,
-        _parent_state: Self::ParentState<'node>,
-    ) -> HoverCard {
-        self.gestures(config, from_parent)
-            .hover_card(self.sections(from_parent))
-    }
 }

@@ -49,17 +49,17 @@ pub struct GpuClockLabel {
     pub current: Frequency,
 }
 
-impl GpuClockLabel {
-    pub fn hover_card(self) -> Section {
+impl From<&GpuClockLabel> for Section {
+    fn from(gpu_clock_label: &GpuClockLabel) -> Self {
         Section::new(dictionary_table([LabeledValue::new(
             "Graphics clock",
-            Quantity::clock_megahertz(self.current),
+            Quantity::clock_megahertz(gpu_clock_label.current),
         )]))
         .titled("Now")
     }
 }
 
-pub fn gpu_clocks_sections(gpu_clocks: &GpuClocks) -> Section {
+pub fn gpu_clocks_section(gpu_clocks: &GpuClocks) -> Section {
     let reported = |key, speed: GpuClockSpeed| match speed {
         GpuClockSpeed::Reported(frequency) => {
             Some(LabeledValue::new(key, Quantity::clock_megahertz(frequency)))
@@ -205,12 +205,12 @@ impl CardedNode for GpuCoreClock {
         let device = from_parent;
         let sections = [
             device.snapshot_section(|gpu_snapshot| match gpu_snapshot.graphics_clock {
-                GpuClockSpeed::Reported(current) => GpuClockLabel { current }.hover_card(),
+                GpuClockSpeed::Reported(current) => Section::from(&GpuClockLabel { current }),
                 GpuClockSpeed::NotExposed => Section::new(SectionWidget::paragraph(
                     "the driver reports no graphics clock",
                 )),
             }),
-            self.clocks.section(gpu_clocks_sections),
+            self.clocks.section(gpu_clocks_section),
         ];
         self.gestures(config, from_parent).hover_card(sections)
     }

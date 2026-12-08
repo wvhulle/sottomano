@@ -65,7 +65,7 @@ fn attachment_description(attachment: InterfaceAttachment) -> &'static str {
     }
 }
 
-fn port_identity_sections(port: &Port) -> Section {
+fn port_identity_section(port: &Port) -> Section {
     match &port.link {
         PortLinkState::Up(link) => Section::new(dictionary_table([LabeledValue::new(
             "MAC Address",
@@ -185,7 +185,7 @@ impl CardedNode for PortLink {
             ]))
             .titled("Port")]
             .into_iter()
-            .chain([readings.port_detail_sections(port_identity_sections)])
+            .chain([readings.port_detail_section(port_identity_section)])
             .chain(port_hardware_sections(readings))
             .collect()
         };

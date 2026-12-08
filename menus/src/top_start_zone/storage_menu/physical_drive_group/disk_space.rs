@@ -34,7 +34,7 @@ use crate::group_indicators::{
     },
 };
 
-fn disk_space_hover_card(occupancy: &DiskSpaceOccupancy) -> Section {
+fn disk_space_section(occupancy: &DiskSpaceOccupancy) -> Section {
     Section::new(dictionary_table([
         LabeledValue::new("Disk", occupancy.disk.as_str()),
         LabeledValue::new("Used", Quantity::share(percent_fill(occupancy.used_pct()))),
@@ -43,7 +43,7 @@ fn disk_space_hover_card(occupancy: &DiskSpaceOccupancy) -> Section {
     ]))
 }
 
-fn filesystem_shares_body(shares: &FilesystemShares) -> Section {
+fn filesystem_shares_section(shares: &FilesystemShares) -> Section {
     if shares.shares.is_empty() {
         return Section::new(SectionWidget::paragraph(
             "no mounted filesystems on this disk",
@@ -136,8 +136,8 @@ impl CardedNode for DiskSpace {
     ) -> HoverCard {
         let readings = from_parent;
         self.gestures(config, from_parent).hover_card([
-            readings.space.section(disk_space_hover_card),
-            readings.space.derived_section(filesystem_shares_body),
+            readings.space.section(disk_space_section),
+            readings.space.derived_section(filesystem_shares_section),
         ])
     }
 }

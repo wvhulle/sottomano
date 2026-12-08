@@ -32,8 +32,8 @@ use sottomano_system_readings::{
 use sottomano_toml_config::Config;
 
 use super::{
-    gguf_model_card_sections::gguf_model_card_sections,
-    huggingface_hub_sections::hugging_face_model_card_sections,
+    gguf_model_card_section::gguf_model_card_section,
+    huggingface_hub_sections::hugging_face_model_card_section,
 };
 use crate::group_indicators::{
     node_tree::{
@@ -70,7 +70,7 @@ pub fn llama_model_state(model: &LlamaModel) -> StatusLook {
     }
 }
 
-pub fn llama_model_props_sections(llama_model_props: &LlamaModelProps) -> Section {
+pub fn llama_model_props_section(llama_model_props: &LlamaModelProps) -> Section {
     let modalities = [
         ("text", true),
         ("vision", llama_model_props.modalities.vision),
@@ -104,10 +104,10 @@ pub struct LoadedModelCards {
 impl LoadedModelCards {
     pub fn sections(&self) -> Vec<Section> {
         vec![
-            self.model_props.section(llama_model_props_sections),
-            self.gguf_card.section(gguf_model_card_sections),
+            self.model_props.section(llama_model_props_section),
+            self.gguf_card.section(gguf_model_card_section),
             self.base_model_card
-                .section(hugging_face_model_card_sections),
+                .section(hugging_face_model_card_section),
         ]
     }
 }

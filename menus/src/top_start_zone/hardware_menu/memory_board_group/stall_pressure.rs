@@ -59,7 +59,7 @@ impl From<StalledTasksRow> for TableRecord<3> {
     }
 }
 
-fn memory_stall_hover_card(pressure: &MemoryStallPressure) -> Section {
+fn memory_stall_section(pressure: &MemoryStallPressure) -> Section {
     Section::new(headed_table(
         STALL_WINDOW_HEADINGS,
         [
@@ -207,7 +207,7 @@ impl CardedNode for StallPressure {
         from_parent: Self::FromParent<'node>,
         _parent_state: Self::ParentState<'node>,
     ) -> HoverCard {
-        let sections = { self.pressure.section(memory_stall_hover_card) };
+        let sections = { self.pressure.section(memory_stall_section) };
         self.gestures(config, from_parent).hover_card([sections])
     }
 }

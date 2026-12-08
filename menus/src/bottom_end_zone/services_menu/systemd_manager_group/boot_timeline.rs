@@ -48,7 +48,7 @@ fn login_record(stage: &str, took: Duration, meaning: &str) -> TableRecord<2> {
     )
 }
 
-pub(super) fn boot_timeline_hover_card(timeline: &BootTimeline) -> Section {
+pub(super) fn boot_timeline_section(timeline: &BootTimeline) -> Section {
     let comparison = match &timeline.startup_comparison {
         PreviousBootComparison::Compared(comparison) => Some(comparison),
         PreviousBootComparison::NoPreviousBoot => None,
@@ -90,7 +90,7 @@ pub(super) fn boot_timeline_hover_card(timeline: &BootTimeline) -> Section {
     .captioned(caption)
 }
 
-pub(super) fn login_startup_body(login_startup: &LoginStartup) -> Section {
+pub(super) fn login_startup_section(login_startup: &LoginStartup) -> Section {
     let UserStartupProgress::Finished(user) = &login_startup.user_startup else {
         return Section::new(SectionWidget::paragraph("no user session has started yet"));
     };
@@ -111,7 +111,7 @@ pub(super) fn login_startup_body(login_startup: &LoginStartup) -> Section {
     ))
 }
 
-fn slow_units_body(ranked: &RankedActivations) -> Section {
+fn slow_units_section(ranked: &RankedActivations) -> Section {
     if ranked.slowest_first.is_empty() {
         return Section::new(SectionWidget::paragraph("no units took 0.1 s or longer"));
     }
@@ -130,13 +130,13 @@ fn slow_units_body(ranked: &RankedActivations) -> Section {
     )
 }
 
-pub(super) fn slow_system_units_body(slow_system_units: &SlowSystemUnits) -> Section {
-    slow_units_body(&slow_system_units.slowest_units)
+pub(super) fn slow_system_units_section(slow_system_units: &SlowSystemUnits) -> Section {
+    slow_units_section(&slow_system_units.slowest_units)
 }
 
-pub(super) fn slow_user_units_body(slow_user_units: &SlowUserUnits) -> Section {
+pub(super) fn slow_user_units_section(slow_user_units: &SlowUserUnits) -> Section {
     match &slow_user_units.user_startup {
-        UserStartupProgress::Finished(user) => slow_units_body(&user.slowest_units),
+        UserStartupProgress::Finished(user) => slow_units_section(&user.slowest_units),
         UserStartupProgress::AwaitingLogin => {
             Section::new(SectionWidget::paragraph("no user session has started yet"))
         }

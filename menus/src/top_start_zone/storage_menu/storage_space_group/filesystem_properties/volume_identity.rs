@@ -38,20 +38,29 @@ impl VolumeIdentityIndicator<'_> {
             None => format_text,
         }
     }
+}
 
-    pub(super) fn hover_card(&self) -> Section {
+impl From<&VolumeIdentityIndicator<'_>> for Section {
+    fn from(volume_identity_indicator: &VolumeIdentityIndicator<'_>) -> Self {
         Section::new(dictionary_table(
             [LabeledValue::new(
                 "Filesystem",
-                self.usage.mount.fs_type.clone(),
+                volume_identity_indicator.usage.mount.fs_type.clone(),
             )]
             .into_iter()
-            .chain(self.usage.volume.properties.iter().map(|property| {
-                LabeledValue::new(property_title(property.kind), property.value.clone())
-            }))
+            .chain(
+                volume_identity_indicator
+                    .usage
+                    .volume
+                    .properties
+                    .iter()
+                    .map(|property| {
+                        LabeledValue::new(property_title(property.kind), property.value.clone())
+                    }),
+            )
             .chain([LabeledValue::new(
                 "Block size",
-                Quantity::size(self.usage.block_size),
+                Quantity::size(volume_identity_indicator.usage.block_size),
             )]),
         ))
         .titled("Identity")

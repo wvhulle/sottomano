@@ -178,7 +178,7 @@ impl MonitorGroup {
                     self.backlight_sliders
                         .sliders
                         .values()
-                        .map(|backlight| backlight.sections(&self.backlights, outputs)),
+                        .map(|backlight| backlight.section(&self.backlights, outputs)),
                 ),
             ),
         }

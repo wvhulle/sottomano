@@ -37,15 +37,15 @@ pub struct PlaceIndicator<'view> {
     pub location: &'view LocationUpdate,
 }
 
-impl PlaceIndicator<'_> {
-    pub fn hover_card(&self) -> Section {
-        let position = self.location.fix.position;
+impl From<&PlaceIndicator<'_>> for Section {
+    fn from(place_indicator: &PlaceIndicator<'_>) -> Self {
+        let position = place_indicator.location.fix.position;
         Section::new(dictionary_table(
-            place_rows(self.location.fix.place.as_ref())
+            place_rows(place_indicator.location.fix.place.as_ref())
                 .chain([
                     LabeledValue::new("Latitude", Quantity::angle(position.latitude).decimals(4)),
                     LabeledValue::new("Longitude", Quantity::angle(position.longitude).decimals(4)),
-                    LabeledValue::new("Source", origin_label(&self.location.fix.origin)),
+                    LabeledValue::new("Source", origin_label(&place_indicator.location.fix.origin)),
                 ])
                 .chain(map_rows(position)),
         ))
@@ -212,7 +212,7 @@ impl CardedNode for PlaceFix {
         _parent_state: Self::ParentState<'node>,
     ) -> HoverCard {
         let location = from_parent;
-        let sections = [location.section(|fix| PlaceIndicator { location: fix }.hover_card())];
+        let sections = [location.section(|fix| Section::from(&PlaceIndicator { location: fix }))];
         self.gestures(config, from_parent).hover_card(sections)
     }
 }

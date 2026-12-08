@@ -53,7 +53,7 @@ fn capacity_state(capacity: Ratio) -> StatusLook {
     }
 }
 
-pub fn battery_hover_card(battery: &Battery) -> Section {
+pub fn battery_section(battery: &Battery) -> Section {
     Section::new(dictionary_table(
         [
             Some(LabeledValue::new(
@@ -171,7 +171,7 @@ impl CardedNode for BatteryCharge {
         _parent_state: Self::ParentState<'node>,
     ) -> HoverCard {
         let readings = from_parent.readings;
-        let sections: Vec<Section> = once(readings.battery.section(battery_hover_card))
+        let sections: Vec<Section> = once(readings.battery.section(battery_section))
             .chain(
                 readings
                     .battery

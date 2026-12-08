@@ -21,14 +21,17 @@ impl MountAccessIndicator<'_> {
     pub(super) fn label(&self) -> String {
         access_text(self.usage.access).to_owned()
     }
+}
 
-    pub(super) fn hover_card(&self) -> Section {
+impl From<&MountAccessIndicator<'_>> for Section {
+    fn from(mount_access_indicator: &MountAccessIndicator<'_>) -> Self {
         let joined = |parts: Vec<String>| parts.join("  ");
         Section::new(dictionary_table([
             LabeledValue::new(
                 "Mounted at",
                 joined(
-                    self.usage
+                    mount_access_indicator
+                        .usage
                         .mount
                         .mount_points
                         .iter()
@@ -36,12 +39,16 @@ impl MountAccessIndicator<'_> {
                         .collect(),
                 ),
             ),
-            LabeledValue::new("Access", access_text(self.usage.access)),
-            LabeledValue::new("Filesystem", self.usage.mount.fs_type.clone()),
+            LabeledValue::new("Access", access_text(mount_access_indicator.usage.access)),
+            LabeledValue::new(
+                "Filesystem",
+                mount_access_indicator.usage.mount.fs_type.clone(),
+            ),
             LabeledValue::new(
                 "Devices",
                 joined(
-                    self.usage
+                    mount_access_indicator
+                        .usage
                         .mount
                         .devices
                         .iter()

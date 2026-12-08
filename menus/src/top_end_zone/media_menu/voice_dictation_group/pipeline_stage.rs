@@ -85,7 +85,7 @@ fn stage_rows(activity: &PipelineActivity) -> impl Iterator<Item = LabeledValue>
 }
 
 #[must_use]
-pub fn notulist_pipeline_hover_card(pipeline: &NotulistPipeline) -> Section {
+pub fn notulist_pipeline_section(pipeline: &NotulistPipeline) -> Section {
     Section::new(dictionary_table(stage_rows(&pipeline.activity)))
 }
 
@@ -261,7 +261,7 @@ impl CardedNode for PipelineStageNow {
         from_parent: Self::FromParent<'node>,
         _parent_state: Self::ParentState<'node>,
     ) -> HoverCard {
-        let sections = { self.pipeline.section(notulist_pipeline_hover_card) };
+        let sections = { self.pipeline.section(notulist_pipeline_section) };
         self.gestures(config, from_parent).hover_card([sections])
     }
 }

@@ -40,7 +40,7 @@ use crate::group_indicators::{
 pub(crate) const TEMPERATURE_FALLBACK_GLYPH: IconGlyph =
     IconGlyph::WeatherIcon(WeatherIcon::Thermometer);
 
-pub fn temperature_hover_card(temperature: &Temperature) -> Section {
+pub fn temperature_section(temperature: &Temperature) -> Section {
     let sky_entry = match temperature.condition {
         SkyCondition::Recognized(condition) => {
             Some(LabeledValue::new("Sky", condition.to_string()))
@@ -56,7 +56,7 @@ pub fn temperature_hover_card(temperature: &Temperature) -> Section {
     ])))
 }
 
-fn hourly_temperature_body(hourly: &HourlyForecast) -> Section {
+fn hourly_temperature_section(hourly: &HourlyForecast) -> Section {
     Section::new(
         headed_grouped_table(
             HOURLY_HEADINGS,
@@ -205,8 +205,8 @@ impl CardedNode for OutsideTemperature {
         _parent_state: Self::ParentState<'node>,
     ) -> HoverCard {
         self.gestures(config, from_parent).hover_card([
-            self.temperature.section(temperature_hover_card),
-            self.temperature.derived_section(hourly_temperature_body),
+            self.temperature.section(temperature_section),
+            self.temperature.derived_section(hourly_temperature_section),
         ])
     }
 }

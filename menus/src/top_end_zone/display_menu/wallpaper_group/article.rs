@@ -40,9 +40,9 @@ pub struct Article {
     summary: ArticleSummary,
 }
 
-impl Article {
-    pub(super) fn hover_card(&self) -> Section {
-        let summary_row = match &self.summary {
+impl From<&Article> for Section {
+    fn from(article: &Article) -> Self {
+        let summary_row = match &article.summary {
             ArticleSummary::Extract(summary) => {
                 Some(LabeledValue::new("Summary", summary.as_str()))
             }
@@ -52,8 +52,8 @@ impl Article {
             once(LabeledValue::new(
                 "Article",
                 ValueCell::BrandedLink {
-                    label: self.title.clone(),
-                    url: self.url.clone(),
+                    label: article.title.clone(),
+                    url: article.url.clone(),
                     glyph: SimpleIcon::Wikipedia.into(),
                 },
             ))
@@ -164,7 +164,7 @@ impl CardedNode for WallpaperArticleLink {
     ) -> HoverCard {
         let lookup = from_parent;
         let sections = [lookup.section(|found| match &found.article {
-            WallpaperArticle::Found(article) => article.hover_card(),
+            WallpaperArticle::Found(article) => Section::from(article),
             WallpaperArticle::Unmatched => Section::new(SectionWidget::paragraph(
                 "no Wikipedia article matches the place",
             )),

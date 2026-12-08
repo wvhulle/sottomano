@@ -38,7 +38,7 @@ use crate::group_indicators::{
 
 pub(super) const SERVICE_MANAGER_NAME: &str = "Service manager";
 
-fn service_manager_sections() -> Section {
+fn service_manager_section() -> Section {
     Section::new(dictionary_table([
         LabeledValue::new("Service manager", "systemd --user"),
         LabeledValue::new(
@@ -53,7 +53,7 @@ fn service_manager_sections() -> Section {
     .captioned("Starts and supervises your services, the compositor included.")
 }
 
-fn user_service_manager_sections(user_service_manager: &UserServiceManager) -> Section {
+fn user_service_manager_section(user_service_manager: &UserServiceManager) -> Section {
     let mut entries = vec![
         LabeledValue::new("systemd version", user_service_manager.version.clone()),
         LabeledValue::new("State", user_service_manager.state.clone()),
@@ -179,9 +179,9 @@ impl CardedNode for ServiceManagerRow {
     ) -> HoverCard {
         let readings = from_parent;
         let sections: Vec<Section> = {
-            once(readings.identity.section(|_| service_manager_sections()))
+            once(readings.identity.section(|_| service_manager_section()))
                 .chain(once(
-                    self.service_manager.section(user_service_manager_sections),
+                    self.service_manager.section(user_service_manager_section),
                 ))
                 .collect()
         };

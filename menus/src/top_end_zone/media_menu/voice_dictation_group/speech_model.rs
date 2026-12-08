@@ -31,7 +31,7 @@ use sottomano_toml_config::{Config, severity::Severity};
 
 use super::VoiceReadings;
 use crate::{
-    bottom_end_zone::services_menu::llama_server_group::huggingface_hub_sections::hugging_face_model_card_sections,
+    bottom_end_zone::services_menu::llama_server_group::huggingface_hub_sections::hugging_face_model_card_section,
     group_indicators::{
         indicator_alert::NodeAlert,
         node_tree::{
@@ -59,7 +59,7 @@ const HUGGING_FACE_SITE: &str = "https://huggingface.co";
 
 pub(super) const NOTULIST_ENGINE_GLYPH: Phosphor = Phosphor::Brain(Weight::Regular);
 
-pub fn notulist_engine_hover_card(speech: &NotulistEngine) -> Section {
+pub fn notulist_engine_section(speech: &NotulistEngine) -> Section {
     match &speech.engine {
         EngineState::LoadingSpeechModel => {
             Section::new(dictionary_table([LabeledValue::new("Model", "loading")]))
@@ -271,11 +271,9 @@ impl CardedNode for SpeechModel {
     ) -> HoverCard {
         let readings = from_parent;
         let sections: Vec<Section> = {
-            once(readings.engine.section(notulist_engine_hover_card))
+            once(readings.engine.section(notulist_engine_section))
                 .chain(once(
-                    readings
-                        .model_card
-                        .section(hugging_face_model_card_sections),
+                    readings.model_card.section(hugging_face_model_card_section),
                 ))
                 .collect()
         };

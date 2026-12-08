@@ -60,7 +60,7 @@ fn vpn_connection_state(connection: &VpnConnection) -> StatusLook {
     }
 }
 
-fn vpn_connection_hover_card(connection: &VpnConnection) -> Section {
+fn vpn_connection_section(connection: &VpnConnection) -> Section {
     let gateway = match &connection.remote_gateway {
         VpnRemoteGateway::Configured(gateway) => {
             vec![LabeledValue::new("Gateway", gateway.as_str())]
@@ -248,7 +248,7 @@ impl CardedNode for VpnConnectionRow {
         let readings = from_parent;
         let sections = [readings
             .network_manager_vpns
-            .section(|_| vpn_connection_hover_card(&self.connection))];
+            .section(|_| vpn_connection_section(&self.connection))];
         self.gestures(config, from_parent).hover_card(sections)
     }
 }

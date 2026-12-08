@@ -38,7 +38,7 @@ use super::{
     session_buttons::{QUIT_NAME, QuitButton, QuitMessage, STOP_NAME, StopButton, StopMessage},
     track::{
         PlayingTrack, PlayingTrackMessage, TRACK_NAME, TrackFromParent, playback_state,
-        player_hover_card,
+        player_section,
     },
     transport::{TransportControl, TransportKind, TransportMessage},
 };
@@ -360,7 +360,7 @@ impl PlayerGroup {
                 Some(control) => Some(control.hover_card(config, clock, lent, &self.state)),
                 None => Some(
                     self.gestures(config, self.header_input(clock, desktop_entries))
-                        .hover_card([player_hover_card(&readings.media)]),
+                        .hover_card([player_section(&readings.media)]),
                 ),
             },
         }

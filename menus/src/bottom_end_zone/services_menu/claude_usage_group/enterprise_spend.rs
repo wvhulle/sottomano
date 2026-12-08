@@ -52,7 +52,7 @@ fn enterprise_presence(spend: &ClaudeEnterpriseSpend) -> Presence {
     }
 }
 
-pub fn claude_enterprise_hover_card(spend: &ClaudeEnterpriseSpend) -> Section {
+pub fn claude_enterprise_section(spend: &ClaudeEnterpriseSpend) -> Section {
     let mut credit_rows = extra_status_rows(&spend.status);
     credit_rows.push(LabeledValue::new(
         "Used This Month",
@@ -79,7 +79,7 @@ pub(crate) fn extra_status_rows(status: &ExtraStatus) -> Vec<LabeledValue> {
     }
 }
 
-pub fn claude_organization_sections(claude_organization: &ClaudeOrganization) -> Section {
+pub fn claude_organization_section(claude_organization: &ClaudeOrganization) -> Section {
     Section::new(dictionary_table([
         LabeledValue::new("Organization", claude_organization.organization.as_str()),
         LabeledValue::new("Seat Tier", claude_organization.seat_tier.as_str()),
@@ -266,10 +266,8 @@ impl CardedNode for EnterpriseSpendRow {
         _parent_state: Self::ParentState<'node>,
     ) -> HoverCard {
         let sections: Vec<Section> = {
-            once(self.spend.section(claude_enterprise_hover_card))
-                .chain(once(
-                    self.organization.section(claude_organization_sections),
-                ))
+            once(self.spend.section(claude_enterprise_section))
+                .chain(once(self.organization.section(claude_organization_section)))
                 .collect()
         };
         self.gestures(config, from_parent).hover_card(sections)

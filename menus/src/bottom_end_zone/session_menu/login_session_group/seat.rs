@@ -34,7 +34,7 @@ use crate::group_indicators::node_tree::{
 
 pub(super) const SEAT_NAME: &str = "Seat";
 
-fn hardware_seat_body(hardware_seat: &HardwareSeat) -> Section {
+fn hardware_seat_section(hardware_seat: &HardwareSeat) -> Section {
     Section::new(dictionary_table([
         LabeledValue::new("Hardware seat", hardware_seat.seat.clone()),
         LabeledValue::new(
@@ -49,7 +49,7 @@ fn hardware_seat_body(hardware_seat: &HardwareSeat) -> Section {
     .captioned("The screen, keyboard and mouse this login owns.")
 }
 
-fn session_console_body(session_console: &SessionConsole) -> Section {
+fn session_console_section(session_console: &SessionConsole) -> Section {
     let VirtualTerminal::Console(console) = session_console.virtual_terminal else {
         return Section::new(SectionWidget::paragraph(
             "this login has no virtual console",
@@ -151,8 +151,8 @@ impl CardedNode for SeatRow {
     ) -> HoverCard {
         let readings = from_parent;
         self.gestures(config, from_parent).hover_card(
-            once(readings.identity.derived_section(hardware_seat_body)).chain(once(
-                readings.identity.derived_section(session_console_body),
+            once(readings.identity.derived_section(hardware_seat_section)).chain(once(
+                readings.identity.derived_section(session_console_section),
             )),
         )
     }

@@ -304,7 +304,7 @@ impl ConnectedController<'_> {
             .filter(|alias| !alias.is_empty())
     }
 
-    pub fn hover_card(&self) -> Vec<Section> {
+    pub fn sections(&self) -> Vec<Section> {
         once(self.identity_section())
             .chain(self.marking.numbering_note())
             .chain(self.physical_link().and_then(steam_input_note))

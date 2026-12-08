@@ -38,7 +38,7 @@ use crate::{
 
 pub(super) const SIGNAL_NAME: &str = "Signal";
 
-fn signal_link_sections(readings: &WifiAdapterReadings) -> Section {
+fn signal_link_section(readings: &WifiAdapterReadings) -> Section {
     let adapter = &readings.adapter;
     let AccessPointAssociation::Associated(link) = &adapter.link else {
         let radio_state = match readings.radio_power {
@@ -69,7 +69,7 @@ fn signal_link_sections(readings: &WifiAdapterReadings) -> Section {
     .titled("Link")
 }
 
-fn adapter_identity_sections(details: &WifiAdapterDetails) -> Section {
+fn adapter_identity_section(details: &WifiAdapterDetails) -> Section {
     match &details.addressing {
         AdapterAddressing::Addressed(addressing) => {
             Section::new(dictionary_table([LabeledValue::new(
@@ -203,8 +203,8 @@ impl CardedNode for AdapterSignal {
         let readings = from_parent;
         let sections: Vec<Section> = {
             [
-                signal_link_sections(readings),
-                readings.adapter_detail_sections(adapter_identity_sections),
+                signal_link_section(readings),
+                readings.adapter_detail_section(adapter_identity_section),
             ]
             .into_iter()
             .chain(adapter_hardware_sections(readings))

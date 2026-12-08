@@ -247,12 +247,14 @@ impl IdleBattery {
             IdleReason::Unexplained => "on AC, no cause reported by the battery",
         }
     }
+}
 
-    fn hover_card(self) -> Section {
+impl From<&IdleBattery> for Section {
+    fn from(idle_battery: &IdleBattery) -> Self {
         Section::new(dictionary_table([
-            LabeledValue::new("Status", self.explanation()),
-            LabeledValue::new("Charge", Quantity::share(self.capacity)),
-            LabeledValue::new("Charge limit", Quantity::share(self.charge_limit)),
+            LabeledValue::new("Status", idle_battery.explanation()),
+            LabeledValue::new("Charge", Quantity::share(idle_battery.capacity)),
+            LabeledValue::new("Charge limit", Quantity::share(idle_battery.charge_limit)),
         ]))
         .captioned("Idle on charger")
     }
@@ -308,12 +310,14 @@ impl BatteryTime {
                     .with_sound(running_out_sound),
             )
     }
+}
 
-    pub fn hover_card(self) -> Section {
-        match self {
-            BatteryTime::Idle(idle) => idle.hover_card(),
+impl From<&BatteryTime> for Section {
+    fn from(battery_time: &BatteryTime) -> Self {
+        match battery_time {
+            BatteryTime::Idle(idle) => Section::from(idle),
             BatteryTime::Countdown(countdown) => {
-                Section::new(headed_table(ESTIMATE_HEADINGS, [countdown]))
+                Section::new(headed_table(ESTIMATE_HEADINGS, [*countdown]))
                     .captioned(countdown.section_heading())
             }
         }

@@ -100,7 +100,7 @@ fn growth_toast_body(growth: &MemoryGrowth, locale: Locale) -> ToastBody {
     ToastBody::from(definition_list(body_rows))
 }
 
-fn memory_growth_hover_card(growth: &MemoryGrowth) -> Section {
+fn memory_growth_section(growth: &MemoryGrowth) -> Section {
     let growth_per_minute = match growth.trend {
         MemoryUsageTrend::Steady => ValueCell::from("steady".to_owned()),
         MemoryUsageTrend::Rising {
@@ -115,7 +115,7 @@ fn memory_growth_hover_card(growth: &MemoryGrowth) -> Section {
     ))
 }
 
-fn growing_processes_body(growing: &GrowingProcesses) -> Section {
+fn growing_processes_section(growing: &GrowingProcesses) -> Section {
     if growing.processes.is_empty() {
         return Section::new(SectionWidget::paragraph("no process is growing"));
     }
@@ -256,8 +256,8 @@ impl CardedNode for MemoryGrowthTrend {
         _parent_state: Self::ParentState<'node>,
     ) -> HoverCard {
         self.gestures(config, from_parent).hover_card([
-            self.growth.section(memory_growth_hover_card),
-            self.growth.derived_section(growing_processes_body),
+            self.growth.section(memory_growth_section),
+            self.growth.derived_section(growing_processes_section),
         ])
     }
 }

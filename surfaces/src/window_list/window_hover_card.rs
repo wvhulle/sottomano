@@ -52,7 +52,7 @@ pub fn window_identity_body(
     ])
 }
 
-pub fn inspection_sections(inspection: &Inspection) -> Section {
+pub fn inspection_section(inspection: &Inspection) -> Section {
     let provenance = &inspection.provenance;
     let mut provenance_rows = Vec::new();
     if let LaunchPackaging::Packaged { package, runtime } = &provenance.packaging {
@@ -77,7 +77,7 @@ pub fn inspection_sections(inspection: &Inspection) -> Section {
     Section::new(dictionary_table(provenance_rows))
 }
 
-pub fn nix_package_facts_sections(nix_package_facts: &NixPackageFacts) -> Section {
+pub fn nix_package_facts_section(nix_package_facts: &NixPackageFacts) -> Section {
     let closure = &nix_package_facts.closure;
     let mut derivation_rows = Vec::new();
     if let NixpkgsListing::Listed(entry) = &nix_package_facts.nixpkgs {

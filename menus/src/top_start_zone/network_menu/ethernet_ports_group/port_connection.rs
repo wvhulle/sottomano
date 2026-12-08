@@ -31,7 +31,7 @@ use crate::{
     top_start_zone::network_menu::interface_address_sections::link_stats_rows,
 };
 
-fn link_detail_sections(port: &Port) -> Section {
+fn link_detail_section(port: &Port) -> Section {
     let PortLink::Up(link) = &port.link else {
         return Section::new(SectionWidget::paragraph("the link is down"));
     };
@@ -191,7 +191,7 @@ impl CardedNode for PortConnection {
                 LabeledValue::new("Connection", readings.port.link_state.label()),
             ]))
             .titled("Port"),
-            readings.port_detail_sections(link_detail_sections),
+            readings.port_detail_section(link_detail_section),
         ];
         self.gestures(config, from_parent).hover_card(sections)
     }

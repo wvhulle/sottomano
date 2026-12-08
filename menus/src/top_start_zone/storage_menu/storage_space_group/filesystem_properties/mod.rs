@@ -259,16 +259,18 @@ impl FilesystemPropertyIndicator<'_> {
             | FilesystemPropertyIndicator::Ext4Writes(_) => None,
         }
     }
+}
 
-    fn hover_card(&self) -> Section {
-        match self {
-            FilesystemPropertyIndicator::Mount(row) => row.hover_card(),
-            FilesystemPropertyIndicator::Volume(row) => row.hover_card(),
-            FilesystemPropertyIndicator::Inodes(row) => row.hover_card(),
-            FilesystemPropertyIndicator::MetadataRoom(row) => row.hover_card(),
-            FilesystemPropertyIndicator::Compression(row) => row.hover_card(),
-            FilesystemPropertyIndicator::Ext4Errors(row) => row.hover_card(),
-            FilesystemPropertyIndicator::Ext4Writes(row) => row.hover_card(),
+impl From<&FilesystemPropertyIndicator<'_>> for Section {
+    fn from(filesystem_property_indicator: &FilesystemPropertyIndicator<'_>) -> Self {
+        match filesystem_property_indicator {
+            FilesystemPropertyIndicator::Mount(row) => Section::from(row),
+            FilesystemPropertyIndicator::Volume(row) => Section::from(row),
+            FilesystemPropertyIndicator::Inodes(row) => Section::from(row),
+            FilesystemPropertyIndicator::MetadataRoom(row) => Section::from(row),
+            FilesystemPropertyIndicator::Compression(row) => Section::from(row),
+            FilesystemPropertyIndicator::Ext4Errors(row) => Section::from(row),
+            FilesystemPropertyIndicator::Ext4Writes(row) => Section::from(row),
         }
     }
 }
@@ -387,7 +389,7 @@ impl CardedNode for MountedProperty {
         let sections = [readings
             .usage
             .section(|usage| match self.property.row(usage) {
-                Some(property_row) => property_row.hover_card(),
+                Some(property_row) => Section::from(&property_row),
                 None => Section::new(SectionWidget::paragraph(
                     "this filesystem has no such property",
                 )),

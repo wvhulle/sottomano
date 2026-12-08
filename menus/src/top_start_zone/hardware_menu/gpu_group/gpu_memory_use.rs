@@ -42,18 +42,18 @@ use crate::group_indicators::{
 
 pub const GPU_MEMORY_NAME: &str = "GPU memory";
 
-pub fn gpu_memory_sections(gpu_memory: &GpuMemory) -> Section {
+pub fn gpu_memory_section(gpu_memory: &GpuMemory) -> Section {
     match gpu_memory {
         GpuMemory::Dedicated(vram) => Section::new(dictionary_table([
             LabeledValue::new("VRAM", Quantity::share(vram.fill())),
             LabeledValue::new("Used", Quantity::size(vram.used)),
             LabeledValue::new("Total", Quantity::size(vram.total)),
         ])),
-        GpuMemory::SharedWithSystem(shared) => shared_memory_sections(shared),
+        GpuMemory::SharedWithSystem(shared) => shared_memory_section(shared),
     }
 }
 
-fn shared_memory_sections(shared: &SharedGpuMemory) -> Section {
+fn shared_memory_section(shared: &SharedGpuMemory) -> Section {
     let system_row = match &shared.system {
         SystemMemoryReading::Read(system) => Some(LabeledValue::new(
             "System memory used",
@@ -75,7 +75,7 @@ fn shared_memory_sections(shared: &SharedGpuMemory) -> Section {
     ))
 }
 
-pub fn gpu_processes_sections(gpu_processes: &GpuProcesses) -> Section {
+pub fn gpu_processes_section(gpu_processes: &GpuProcesses) -> Section {
     let resident_rows: Vec<LabeledValue> = gpu_processes
         .processes
         .iter()
@@ -209,8 +209,8 @@ impl CardedNode for GpuMemoryUse {
     ) -> HoverCard {
         let device = from_parent;
         let sections = [
-            device.snapshot_section(|gpu_snapshot| gpu_memory_sections(&gpu_snapshot.memory)),
-            self.processes.section(gpu_processes_sections),
+            device.snapshot_section(|gpu_snapshot| gpu_memory_section(&gpu_snapshot.memory)),
+            self.processes.section(gpu_processes_section),
         ];
         self.gestures(config, from_parent).hover_card(sections)
     }

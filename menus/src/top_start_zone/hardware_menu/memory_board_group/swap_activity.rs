@@ -75,7 +75,7 @@ fn swapped_process_table(swapped: &SwappedProcesses) -> SectionTable {
     .truncated_to(LISTED_PROCESSES)
 }
 
-fn swapped_processes_sections(swapped_processes: &SwappedProcesses) -> Section {
+fn swapped_processes_section(swapped_processes: &SwappedProcesses) -> Section {
     if swapped_processes.processes.is_empty() {
         return Section::new(SectionWidget::paragraph("no processes in swap"));
     }
@@ -98,7 +98,7 @@ fn paging_label(activity: &SwapActivity, locale: Locale) -> Option<String> {
     })
 }
 
-fn swap_activity_hover_card(activity: &SwapActivity) -> Section {
+fn swap_activity_section(activity: &SwapActivity) -> Section {
     let occupancy_rows = match activity.swap {
         Swap::NotConfigured => vec![LabeledValue::new("Swap", "none")],
         Swap::Configured { used, total } => vec![
@@ -272,9 +272,9 @@ impl CardedNode for SwapPaging {
         _parent_state: Self::ParentState<'node>,
     ) -> HoverCard {
         let sections: Vec<Section> = {
-            once(self.activity.section(swap_activity_hover_card))
+            once(self.activity.section(swap_activity_section))
                 .chain(once(
-                    self.swapped_processes.section(swapped_processes_sections),
+                    self.swapped_processes.section(swapped_processes_section),
                 ))
                 .collect()
         };

@@ -35,7 +35,7 @@ use crate::group_indicators::{
 
 pub(super) const KERNEL_NAME: &str = "Kernel";
 
-fn kernel_sections(system: &OperatingSystemIdentity) -> Section {
+fn kernel_section(system: &OperatingSystemIdentity) -> Section {
     Section::new(dictionary_table(
         [
             Some(LabeledValue::new("Host", system.hostname.clone())),
@@ -191,7 +191,7 @@ impl CardedNode for KernelRow {
         from_parent: Self::FromParent<'node>,
         _parent_state: Self::ParentState<'node>,
     ) -> HoverCard {
-        let sections = { self.system.section(kernel_sections) };
+        let sections = { self.system.section(kernel_section) };
         self.gestures(config, from_parent).hover_card([sections])
     }
 }

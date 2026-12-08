@@ -52,14 +52,14 @@ pub(crate) fn strict_budget_panel_visibility(budget: &OpenRouterStrictBudget) ->
     }
 }
 
-pub(crate) fn strict_budget_hover_card(budget: &OpenRouterStrictBudget) -> Section {
+pub(crate) fn strict_budget_section(budget: &OpenRouterStrictBudget) -> Section {
     Section::new(dictionary_table([
         remaining_entry(budget.credits.remaining()),
         LabeledValue::new("Lifetime Purchased", Quantity::spend(budget.credits.total)),
     ]))
 }
 
-fn key_limits_body(key_limits: &OpenRouterKeyLimits) -> Section {
+fn key_limits_section(key_limits: &OpenRouterKeyLimits) -> Section {
     if key_limits.key_limits.is_empty() {
         return Section::new(SectionWidget::paragraph("no API key has a limit"));
     }
@@ -261,8 +261,8 @@ impl CardedNode for StrictBudget {
         _parent_state: Self::ParentState<'node>,
     ) -> HoverCard {
         self.gestures(config, from_parent).hover_card([
-            self.budget.section(strict_budget_hover_card),
-            self.budget.derived_section(key_limits_body),
+            self.budget.section(strict_budget_section),
+            self.budget.derived_section(key_limits_section),
         ])
     }
 }

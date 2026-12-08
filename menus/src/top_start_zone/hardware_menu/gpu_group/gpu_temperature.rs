@@ -86,11 +86,13 @@ impl GpuTemperatureLabel {
             StatusLook::default()
         }
     }
+}
 
-    pub fn hover_card(&self) -> Section {
+impl From<&GpuTemperatureLabel> for Section {
+    fn from(gpu_temperature_label: &GpuTemperatureLabel) -> Self {
         Section::new(dictionary_table([LabeledValue::new(
             "GPU",
-            Quantity::temperature(self.current),
+            Quantity::temperature(gpu_temperature_label.current),
         )]))
         .titled("Now")
     }
@@ -185,11 +187,10 @@ impl CardedNode for GpuTemperature {
         let device = from_parent;
         let sections = [
             device.snapshot_section(|gpu_snapshot| match gpu_snapshot.temperature {
-                GpuTemperatureReading::Measured(current) => GpuTemperatureLabel {
+                GpuTemperatureReading::Measured(current) => Section::from(&GpuTemperatureLabel {
                     current,
                     limits: device.model.temperature_limits,
-                }
-                .hover_card(),
+                }),
                 GpuTemperatureReading::NoSensor => Section::new(SectionWidget::paragraph(
                     "the GPU has no temperature sensor",
                 )),

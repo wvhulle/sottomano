@@ -1,5 +1,3 @@
-use std::mem;
-
 use iced::{Element, Task};
 use sottomano_surfaces::{
     glyph_icons::{
@@ -32,16 +30,14 @@ use super::{
         SystemHibernateDelayRow,
     },
     pause_blocker_indicators::{
-        BlockerKey, PauseBlockerRow, pause_title,
+        pause_title,
         scheduled_shutdown::{SCHEDULED_SHUTDOWN_NAME, ScheduledShutdownRow},
     },
     pause_group_elements::{IDLE_CHAIN_INSTANCE, IdleTimelineRow, TIMELINE_NAME},
     stage_timer_row::{StageTimerMessage, StageTimerRow},
 };
 use crate::group_indicators::{
-    node_tree::{
-        BusLink, GroupState, IndicatorState, NodeAction, NodeStateMessage, RestoredStates,
-    },
+    node_tree::{BusLink, GroupState, IndicatorState, NodeStateMessage, RestoredStates},
     slider_control::ControlMessage,
 };
 
@@ -54,7 +50,6 @@ pub struct IdlePauseGroups {
     pub hibernate_timer: StageTimerRow,
     pub power_off_timer: StageTimerRow,
     pub standby: StandbyRow,
-    pub blocker_rows: Vec<PauseBlockerRow>,
     pub system_hibernate_delay: SystemHibernateDelayRow,
     pub hibernate_delay_failure: HibernateDelayFailureRow,
     pub scheduled_shutdown: ScheduledShutdownRow,
@@ -78,7 +73,6 @@ pub enum IdlePauseMessage {
     Timeline(NodeStateMessage),
     StageTimer(IdleAction, StageTimerMessage),
     Standby(StandbyMessage),
-    Blocker(BlockerKey, NodeStateMessage),
     SystemHibernateDelay(NodeStateMessage),
     HibernateDelayFailure(NodeStateMessage),
     ScheduledShutdown(NodeStateMessage),
@@ -117,7 +111,6 @@ impl Default for IdlePauseGroups {
             standby: StandbyRow {
                 state: row_state(STANDBY_ON_MAINS_NAME),
             },
-            blocker_rows: Vec::new(),
             system_hibernate_delay: SystemHibernateDelayRow {
                 state: row_state(SYSTEM_HIBERNATE_DELAY_NAME),
             },
@@ -169,31 +162,5 @@ impl IdlePauseGroups {
             IdleAction::Hibernate => &mut self.hibernate_timer,
             IdleAction::PowerOff => &mut self.power_off_timer,
         }
-    }
-
-    pub(super) fn with_reconciled_blockers(
-        &mut self,
-        task: Task<IdlePauseMessage>,
-    ) -> NodeAction<IdlePauseMessage> {
-        let mut previous_rows = mem::take(&mut self.blocker_rows);
-        let blockers = self.readings.pause_blockers.clone();
-        blockers.into_iter().for_each(|blocker| {
-            let key = BlockerKey::from(&blocker);
-            let state = if let Some(position) = previous_rows
-                .iter()
-                .position(|row| BlockerKey::from(&row.blocker) == key)
-            {
-                previous_rows.swap_remove(position).state
-            } else {
-                let mut state = IndicatorState::from(
-                    self.state
-                        .row_key(NodeName::Named(blocker.holder.clone().into())),
-                );
-                self.stored.prepare(&mut state);
-                state
-            };
-            self.blocker_rows.push(PauseBlockerRow { blocker, state });
-        });
-        task.into()
     }
 }

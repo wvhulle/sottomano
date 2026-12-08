@@ -76,7 +76,7 @@ fn drive_health_alert<Message>(health: &DriveHealth) -> NodeAlert<Message> {
         )
 }
 
-fn drive_health_hover_card(health: &DriveHealth) -> Section {
+fn drive_health_section(health: &DriveHealth) -> Section {
     let temperature_cell = match health.temperature {
         DriveTemperature::Reported { current, .. } => Quantity::temperature(current).into(),
         DriveTemperature::Unreported(MissingSensor::DrivetempNotLoaded) => {
@@ -92,7 +92,7 @@ fn drive_health_hover_card(health: &DriveHealth) -> Section {
     ]))
 }
 
-fn io_errors_body(io_errors: &DriveIoErrors) -> Section {
+fn io_errors_section(io_errors: &DriveIoErrors) -> Section {
     if io_errors.errors.is_empty() {
         return Section::new(SectionWidget::paragraph("no error counters for this drive"));
     }
@@ -230,8 +230,8 @@ impl CardedNode for DriveHealthState {
         _parent_state: Self::ParentState<'node>,
     ) -> HoverCard {
         let sections: Vec<Section> = [
-            self.health.section(drive_health_hover_card),
-            self.health.derived_section(io_errors_body),
+            self.health.section(drive_health_section),
+            self.health.derived_section(io_errors_section),
         ]
         .into_iter()
         .chain(

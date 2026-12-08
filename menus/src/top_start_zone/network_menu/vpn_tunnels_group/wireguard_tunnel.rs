@@ -25,8 +25,8 @@ use sottomano_toml_config::Config;
 use super::{
     VpnReadings,
     tunnel_cards::{
-        server_clients_section, tunnel_address_sections, tunnel_badge, tunnel_glyph,
-        tunnel_hover_card, tunnel_state,
+        server_clients_section, tunnel_address_section, tunnel_badge, tunnel_glyph, tunnel_section,
+        tunnel_state,
     },
 };
 use crate::group_indicators::{
@@ -212,14 +212,10 @@ impl CardedNode for WireguardTunnel {
     ) -> HoverCard {
         let readings = from_parent;
         let sections: Vec<Section> = {
-            once(
-                readings
-                    .wireguard
-                    .section(|_| tunnel_hover_card(&self.tunnel)),
-            )
-            .chain(once(self.tunnel_address.section(tunnel_address_sections)))
-            .chain(server_clients_section(&self.tunnel))
-            .collect()
+            once(readings.wireguard.section(|_| tunnel_section(&self.tunnel)))
+                .chain(once(self.tunnel_address.section(tunnel_address_section)))
+                .chain(server_clients_section(&self.tunnel))
+                .collect()
         };
         self.gestures(config, from_parent).hover_card(sections)
     }

@@ -186,6 +186,6 @@ impl CardedNode for ServerSwitchRow {
         _parent_state: Self::ParentState<'node>,
     ) -> HoverCard {
         self.gestures(config, from_parent)
-            .hover_card([self.switch.hover_card(from_parent.readiness)])
+            .hover_card([self.switch.section(from_parent.readiness)])
     }
 }

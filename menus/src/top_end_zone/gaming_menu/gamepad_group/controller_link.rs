@@ -184,7 +184,7 @@ impl ControllerLink<'_> {
         }
     }
 
-    pub fn hover_card(&self) -> Vec<Section> {
+    pub fn sections(&self) -> Vec<Section> {
         [
             Some(
                 self.report_timing
@@ -335,7 +335,7 @@ impl CardedNode for ControllerLinkRow {
             from_parent
                 .readings
                 .controller_link(from_parent.gamepad.slot, from_parent.link, clock.wall)
-                .hover_card()
+                .sections()
         };
         self.gestures(config, from_parent).hover_card(sections)
     }

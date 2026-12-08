@@ -55,7 +55,7 @@ pub(crate) fn best_models_panel_visibility(rankings: &OpenRouterModelRankings) -
     }
 }
 
-pub(crate) fn best_models_hover_card(rankings: &OpenRouterModelRankings) -> Section {
+pub(crate) fn best_models_section(rankings: &OpenRouterModelRankings) -> Section {
     let unscored_note = match rankings.unscored_count {
         0 => String::new(),
         unscored => format!(" {unscored} affordable models have no Intelligence Index."),
@@ -252,7 +252,7 @@ impl CardedNode for BestModels {
         _parent_state: Self::ParentState<'node>,
     ) -> HoverCard {
         self.gestures(config, from_parent).hover_card([
-            self.rankings.section(best_models_hover_card),
+            self.rankings.section(best_models_section),
             ranking_sources_section(),
         ])
     }

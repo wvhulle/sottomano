@@ -66,7 +66,7 @@ impl ChannelVolume {
     }
 
     #[must_use]
-    pub fn sections(&self, audio: &SubscribedSnapshot<AudioState>) -> Section {
+    pub fn section(&self, audio: &SubscribedSnapshot<AudioState>) -> Section {
         audio.section(|audio_state| {
             let channel = match self.kind {
                 ControlKind::Sink => &audio_state.sink,
@@ -200,6 +200,6 @@ impl CardedNode for ChannelVolume {
         _parent_state: Self::ParentState<'node>,
     ) -> HoverCard {
         self.gestures(config, from_parent)
-            .hover_card([self.sections(from_parent)])
+            .hover_card([self.section(from_parent)])
     }
 }

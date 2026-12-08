@@ -94,7 +94,7 @@ pub(super) fn coredump_log_panel_visibility(entries: &[CoredumpEntry]) -> Presen
     shown_while_alerting(entries.iter().map(|entry| entry.severity))
 }
 
-pub(super) fn coredump_log_hover_card(entries: &[CoredumpEntry]) -> Section {
+pub(super) fn coredump_log_section(entries: &[CoredumpEntry]) -> Section {
     if entries.is_empty() {
         return Section::new(SectionWidget::paragraph("no crashes in the last hour"));
     }
@@ -136,9 +136,9 @@ impl CoredumpLog {
         })
     }
 
-    pub fn sections(&self, now: SystemTime) -> Section {
+    pub fn section(&self, now: SystemTime) -> Section {
         self.entries
-            .section(|entries| coredump_log_hover_card(&live_coredumps(entries, now)))
+            .section(|entries| coredump_log_section(&live_coredumps(entries, now)))
     }
 
     fn status_look(&self, now: SystemTime) -> StatusLook {
@@ -290,6 +290,6 @@ impl CardedNode for CoredumpLog {
         _parent_state: Self::ParentState<'node>,
     ) -> HoverCard {
         self.gestures(config, from_parent)
-            .hover_card([self.sections(clock.wall)])
+            .hover_card([self.section(clock.wall)])
     }
 }

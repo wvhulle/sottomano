@@ -71,13 +71,22 @@ impl InodeUsageIndicator {
     pub(super) fn fill(&self) -> Ratio {
         percent_fill(self.used_percent())
     }
+}
 
-    pub(super) fn hover_card(&self) -> Section {
+impl From<&InodeUsageIndicator> for Section {
+    fn from(inode_usage_indicator: &InodeUsageIndicator) -> Self {
         Section::new(dictionary_table([
-            LabeledValue::new("Used", Quantity::share(percent_fill(self.used_percent()))),
-            LabeledValue::new("Free", Quantity::count(self.inodes.free))
-                .level(Crossing::Below.severity(&self.free_share(), &FREE_INODES_SHARE_LIMITS)),
-            LabeledValue::new("Total", Quantity::count(self.inodes.total)),
+            LabeledValue::new(
+                "Used",
+                Quantity::share(percent_fill(inode_usage_indicator.used_percent())),
+            ),
+            LabeledValue::new("Free", Quantity::count(inode_usage_indicator.inodes.free)).level(
+                Crossing::Below.severity(
+                    &inode_usage_indicator.free_share(),
+                    &FREE_INODES_SHARE_LIMITS,
+                ),
+            ),
+            LabeledValue::new("Total", Quantity::count(inode_usage_indicator.inodes.total)),
         ]))
         .titled("Usage")
     }

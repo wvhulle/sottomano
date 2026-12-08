@@ -19,7 +19,7 @@ use sottomano_toml_config::Config;
 
 use super::{
     RAIN_FALLBACK_GLYPH, RAIN_INDICATOR_NAME, RainForecast, RainSources,
-    precipitation_model_hover_card, rain_hover_card,
+    precipitation_model_section, rain_section,
 };
 use crate::{
     group_indicators::{
@@ -213,24 +213,24 @@ impl CardedNode for RainOutlook {
                 let forecast_section = match forecast.sources {
                     RainSources::Model(_) => self
                         .precipitation_model
-                        .section(|_| forecast.summary_body(clock)),
+                        .section(|_| forecast.summary_section(clock)),
                     RainSources::RadarAndModel { .. } | RainSources::Radar(_) => {
-                        self.rain.section(|_| forecast.summary_body(clock))
+                        self.rain.section(|_| forecast.summary_section(clock))
                     }
                 };
                 let radar_failure = self
                     .rain
                     .failure()
-                    .map(|_| self.rain.section(|rain| rain_hover_card(rain, clock)));
+                    .map(|_| self.rain.section(|rain| rain_section(rain, clock)));
                 once(forecast_section)
                     .chain(forecast.timeline_section(clock))
                     .chain(radar_failure)
                     .collect()
             }
             None => vec![
-                self.rain.section(|rain| rain_hover_card(rain, clock)),
+                self.rain.section(|rain| rain_section(rain, clock)),
                 self.precipitation_model
-                    .section(|model| precipitation_model_hover_card(model, clock)),
+                    .section(|model| precipitation_model_section(model, clock)),
             ],
         };
         self.gestures(config, from_parent).hover_card(sections)

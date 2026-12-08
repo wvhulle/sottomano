@@ -137,7 +137,7 @@ fn source_lookup_record(source_lookup: &SourceLookup, published: GeoCoordinates)
     }
 }
 
-fn source_lookups_body(lookups: &SourceLookups) -> Section {
+fn source_lookups_section(lookups: &SourceLookups) -> Section {
     let FixOrigin::Estimated(estimate) = &lookups.origin else {
         return Section::new(SectionWidget::paragraph(NOT_ESTIMATED));
     };
@@ -161,7 +161,7 @@ fn source_lookups_body(lookups: &SourceLookups) -> Section {
     .captioned("What each radio source looks up to on its own at BeaconDB.")
 }
 
-fn beacondb_answer_body(location: &LocationUpdate) -> Section {
+fn beacondb_answer_section(location: &LocationUpdate) -> Section {
     let FixOrigin::Estimated(estimate) = &location.fix.origin else {
         return Section::new(SectionWidget::paragraph(NOT_ESTIMATED));
     };
@@ -258,8 +258,8 @@ impl CardedNode for EstimateAccuracy {
     ) -> HoverCard {
         let location = from_parent;
         let sections = [
-            location.section(beacondb_answer_body),
-            location.derived_section(source_lookups_body),
+            location.section(beacondb_answer_section),
+            location.derived_section(source_lookups_section),
         ];
         self.gestures(config, from_parent).hover_card(sections)
     }

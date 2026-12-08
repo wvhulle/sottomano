@@ -64,7 +64,7 @@ fn block_severity(block: &ClaudeCcusageBlock) -> Severity {
 }
 
 #[must_use]
-pub fn claude_ccusage_block_hover_card(block: &ClaudeCcusageBlock, clock: Clock) -> Section {
+pub fn claude_ccusage_block_section(block: &ClaudeCcusageBlock, clock: Clock) -> Section {
     let ClaudeCcusageBlock::Active(active) = block else {
         return Section::new(SectionWidget::paragraph("no active 5-hour block"));
     };
@@ -231,6 +231,6 @@ impl CardedNode for CcusageBlockRow {
     ) -> HoverCard {
         self.gestures(config, from_parent).hover_card([self
             .block
-            .section(|block| claude_ccusage_block_hover_card(block, clock))])
+            .section(|block| claude_ccusage_block_section(block, clock))])
     }
 }

@@ -1,5 +1,5 @@
 use corredo::popovers::{MenuRow, MenuRowContent, MenuRowEmphasis};
-use iced::{Alignment, Element, Subscription, Task, widget::Row};
+use iced::{Alignment, Element, Subscription, widget::Row};
 use sottomano_surfaces::{
     background_runtime::{background_work::snapshot_subscription, clock::Clock},
     shell_theme::menu_row_metrics::menu_metrics,
@@ -16,7 +16,7 @@ use sottomano_toml_config::Config;
 
 use super::{
     IdlePauseGroups, IdlePauseMessage, external_power_standby::StandbyMessage,
-    pause_blocker_indicators::BlockerKey, stage_timer_row::StageTimerMessage,
+    stage_timer_row::StageTimerMessage,
 };
 use crate::{
     bottom_end_zone::session_menu::RowSelection,
@@ -44,12 +44,6 @@ impl IdlePauseGroups {
                 .map(move |row_message| IdlePauseMessage::StageTimer(stage, row_message))
         });
         let timer_actions: Vec<NodeAction<IdlePauseMessage>> = timers.collect();
-        let blockers = self.blocker_rows.iter_mut().map(|row| {
-            let key = BlockerKey::from(&row.blocker);
-            row.update(message.clone(), config, clock, &self.state)
-                .map(move |row_message| IdlePauseMessage::Blocker(key.clone(), row_message))
-        });
-        let blocker_actions: Vec<NodeAction<IdlePauseMessage>> = blockers.collect();
         NodeAction::Batch(
             [
                 self.timeline
@@ -75,7 +69,6 @@ impl IdlePauseGroups {
             ]
             .into_iter()
             .chain(timer_actions)
-            .chain(blocker_actions)
             .collect(),
         )
     }
@@ -132,24 +125,24 @@ impl PanelNode for IdlePauseGroups {
         match message {
             IdlePauseMessage::Loaded(timeouts) => {
                 let rearmed = self.readings.receive_timeouts(&timeouts);
-                self.with_reconciled_blockers(rearmed)
+                rearmed.into()
             }
             IdlePauseMessage::ExternalPowerStandbyLoaded(saved_choice) => {
                 let rearmed = self.readings.receive_standby_choice(saved_choice);
-                self.with_reconciled_blockers(rearmed)
+                rearmed.into()
             }
             IdlePauseMessage::ScreenPowerChangedByIdleAction(_) => NodeAction::None,
             IdlePauseMessage::ScreenOffOverridden(screen_off_override) => {
                 let rearmed = self.readings.override_screen_off(screen_off_override);
-                self.with_reconciled_blockers(rearmed)
+                rearmed.into()
             }
             IdlePauseMessage::SleepObstacles(delivery) => {
                 let rearmed = self.readings.receive_sleep_obstacles(*delivery, clock);
-                self.with_reconciled_blockers(rearmed)
+                rearmed.into()
             }
             IdlePauseMessage::IdleInhibitors(delivery) => {
                 self.readings.receive_idle_inhibitors(*delivery, clock);
-                self.with_reconciled_blockers(Task::none())
+                NodeAction::None
             }
             IdlePauseMessage::HibernateDelay(delivery) => {
                 self.readings.hibernate_delay.receive(*delivery, clock);
@@ -162,7 +155,7 @@ impl PanelNode for IdlePauseGroups {
             IdlePauseMessage::TimeoutPersisted(stage, control_message)
             | IdlePauseMessage::StageTimer(stage, StageTimerMessage::Control(control_message)) => {
                 let changed = self.readings.update_timer(stage, control_message);
-                self.with_reconciled_blockers(changed)
+                changed.into()
             }
             IdlePauseMessage::StageTimer(stage, row_message) => {
                 let group_state = self.state.clone();
@@ -172,23 +165,12 @@ impl PanelNode for IdlePauseGroups {
             }
             IdlePauseMessage::Standby(StandbyMessage::Toggle) => {
                 let toggled = self.readings.toggle_external_power_standby();
-                self.with_reconciled_blockers(toggled)
+                toggled.into()
             }
             IdlePauseMessage::Standby(row_message) => self
                 .standby
                 .update(row_message, config, clock, &self.state)
                 .map(IdlePauseMessage::Standby),
-            IdlePauseMessage::Blocker(key, row_message) => {
-                let Some(row) = self
-                    .blocker_rows
-                    .iter_mut()
-                    .find(|row| BlockerKey::from(&row.blocker) == key)
-                else {
-                    return NodeAction::None;
-                };
-                row.update(row_message, config, clock, &self.state)
-                    .map(move |row_message| IdlePauseMessage::Blocker(key.clone(), row_message))
-            }
             IdlePauseMessage::Timeline(row_message) => self
                 .timeline
                 .update(row_message, config, clock, &self.state)

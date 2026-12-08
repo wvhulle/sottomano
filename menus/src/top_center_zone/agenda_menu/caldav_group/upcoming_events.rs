@@ -193,7 +193,7 @@ fn upcoming_events_state(upcoming_events: &UpcomingEventList, clock: Clock) -> S
     }
 }
 
-fn upcoming_events_hover_card(upcoming_events: &UpcomingEventList, clock: Clock) -> Section {
+fn upcoming_events_section(upcoming_events: &UpcomingEventList, clock: Clock) -> Section {
     let now = clock.local();
     let rows: Vec<_> = upcoming_events
         .events
@@ -231,7 +231,7 @@ fn upcoming_events_hover_card(upcoming_events: &UpcomingEventList, clock: Clock)
     .captioned(caption)
 }
 
-fn calendar_app_body(calendar_app: &CalendarAppLink) -> Section {
+fn calendar_app_section(calendar_app: &CalendarAppLink) -> Section {
     match nextcloud_app_link(
         "open Calendar",
         &calendar_app.provider,
@@ -376,8 +376,8 @@ impl CardedNode for UpcomingEvents {
     ) -> HoverCard {
         self.gestures(config, from_parent).hover_card([
             self.events
-                .section(|events| upcoming_events_hover_card(events, clock)),
-            self.events.derived_section(calendar_app_body),
+                .section(|events| upcoming_events_section(events, clock)),
+            self.events.derived_section(calendar_app_section),
         ])
     }
 }

@@ -134,10 +134,12 @@ impl MetadataRoomIndicator<'_> {
     pub(super) fn label(&self, locale: Locale) -> String {
         Quantity::size(self.room()).localized_text(locale)
     }
+}
 
-    pub(super) fn hover_card(&self) -> Section {
-        let pressure = self.pressure();
-        match self {
+impl From<&MetadataRoomIndicator<'_>> for Section {
+    fn from(metadata_room_indicator: &MetadataRoomIndicator<'_>) -> Self {
+        let pressure = metadata_room_indicator.pressure();
+        match metadata_room_indicator {
             MetadataRoomIndicator::Btrfs(space) => {
                 let reclaim_hint = (pressure > MetadataPressure::Comfortable)
                     .then(|| LabeledValue::new("Reclaim with", BTRFS_RECLAIM_COMMAND));

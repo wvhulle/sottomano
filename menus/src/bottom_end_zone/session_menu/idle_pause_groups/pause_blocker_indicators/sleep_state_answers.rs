@@ -8,7 +8,7 @@ use sottomano_system_readings::login_session_presence::kernel_sleep_obstacles::{
 };
 use sottomano_toml_config::severity::Severity;
 
-pub(in crate::bottom_end_zone::session_menu::idle_pause_groups) fn sleep_state_sections(
+pub(in crate::bottom_end_zone::session_menu::idle_pause_groups) fn sleep_state_section(
     obstacles: &SleepObstacles,
 ) -> Section {
     let state_that_runs = obstacles.sleep_state_that_runs();

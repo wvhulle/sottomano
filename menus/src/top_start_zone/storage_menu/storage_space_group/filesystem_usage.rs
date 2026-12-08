@@ -65,7 +65,7 @@ pub fn filesystem_usage_alert<Message>(usage: &FilesystemUsage) -> NodeAlert<Mes
     )
 }
 
-fn filesystem_usage_hover_card(usage: &FilesystemUsage) -> Section {
+fn filesystem_usage_section(usage: &FilesystemUsage) -> Section {
     Section::new(dictionary_table([
         LabeledValue::new("Used", Quantity::share(percent_fill(usage.used_pct()))),
         LabeledValue::new("Free", Quantity::size(usage.free))
@@ -166,7 +166,7 @@ impl CardedNode for FilesystemSpace {
         _parent_state: Self::ParentState<'node>,
     ) -> HoverCard {
         let readings = from_parent;
-        let sections = { readings.usage.section(filesystem_usage_hover_card) };
+        let sections = { readings.usage.section(filesystem_usage_section) };
         self.gestures(config, from_parent).hover_card([sections])
     }
 }

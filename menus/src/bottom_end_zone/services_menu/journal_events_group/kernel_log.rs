@@ -93,7 +93,7 @@ pub(super) fn kernel_log_panel_visibility(occurrences: &[KernelOccurrence]) -> P
     shown_while_alerting(occurrences.iter().map(|occurrence| occurrence.severity))
 }
 
-pub(super) fn kernel_log_hover_card(occurrences: &[KernelOccurrence]) -> Section {
+pub(super) fn kernel_log_section(occurrences: &[KernelOccurrence]) -> Section {
     if occurrences.is_empty() {
         return Section::new(SectionWidget::paragraph(
             "no kernel warnings in the last hour",
@@ -159,9 +159,9 @@ impl KernelLog {
         })
     }
 
-    pub fn sections(&self, now: SystemTime) -> Section {
+    pub fn section(&self, now: SystemTime) -> Section {
         self.entries
-            .section(|entries| kernel_log_hover_card(&live_kernel_occurrences(entries, now)))
+            .section(|entries| kernel_log_section(&live_kernel_occurrences(entries, now)))
     }
 
     fn status_look(&self, now: SystemTime) -> StatusLook {
@@ -312,6 +312,6 @@ impl CardedNode for KernelLog {
         _parent_state: Self::ParentState<'node>,
     ) -> HoverCard {
         self.gestures(config, from_parent)
-            .hover_card([self.sections(clock.wall)])
+            .hover_card([self.section(clock.wall)])
     }
 }

@@ -78,7 +78,7 @@ impl UnitSwitchIndicator {
         }
     }
 
-    fn status_sections(activity: UnitActivity) -> Section {
+    fn status_section(activity: UnitActivity) -> Section {
         Section::new(dictionary_table([LabeledValue::new(
             "Service",
             activity_text(activity),
@@ -229,13 +229,13 @@ impl UnitSwitch {
     }
 
     #[must_use]
-    pub fn hover_card(&self, service_readiness: ServiceReadiness) -> Section {
+    pub fn section(&self, service_readiness: ServiceReadiness) -> Section {
         self.active_state.section(|unit_state| {
             let activity = match (unit_state.activity, service_readiness) {
                 (UnitActivity::Running, ServiceReadiness::NotYetServing) => UnitActivity::Starting,
                 (activity, _) => activity,
             };
-            UnitSwitchIndicator::status_sections(activity)
+            UnitSwitchIndicator::status_section(activity)
         })
     }
 }

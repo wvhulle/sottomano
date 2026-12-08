@@ -37,7 +37,7 @@ use crate::group_indicators::{
 
 pub(super) const DESKTOP_SERVICES_NAME: &str = "Desktop services";
 
-fn desktop_services_sections() -> Section {
+fn desktop_services_section() -> Section {
     Section::new(dictionary_table([LabeledValue::new(
         "Started by",
         "systemd --user",
@@ -45,7 +45,7 @@ fn desktop_services_sections() -> Section {
     .captioned("The panel, notifications and other services that need a running compositor.")
 }
 
-fn graphical_session_target_sections(graphical_session_target: &GraphicalSessionTarget) -> Section {
+fn graphical_session_target_section(graphical_session_target: &GraphicalSessionTarget) -> Section {
     let mut entries = vec![LabeledValue::new(
         "State",
         graphical_session_target.state.clone(),
@@ -171,10 +171,10 @@ impl CardedNode for DesktopServicesRow {
     ) -> HoverCard {
         let readings = from_parent;
         let sections: Vec<Section> = {
-            once(readings.identity.section(|_| desktop_services_sections()))
+            once(readings.identity.section(|_| desktop_services_section()))
                 .chain(once(
                     self.graphical_target
-                        .section(graphical_session_target_sections),
+                        .section(graphical_session_target_section),
                 ))
                 .collect()
         };

@@ -146,7 +146,7 @@ fn playback_rows(media: &Media, now: Instant) -> Vec<LabeledValue> {
     .collect()
 }
 
-fn track_body(media: &Media, desktop_entries: &DesktopEntries, now: Instant) -> Section {
+fn track_section(media: &Media, desktop_entries: &DesktopEntries, now: Instant) -> Section {
     Section::new(dictionary_table(
         metadata_rows(media, desktop_entries)
             .into_iter()
@@ -170,16 +170,16 @@ impl DerivedSource for TrackSearch {
     }
 }
 
-fn track_search_body(search: &TrackSearch, desktop_entries: &DesktopEntries) -> Section {
+fn track_search_section(search: &TrackSearch, desktop_entries: &DesktopEntries) -> Section {
     match &search.media.title {
-        TrackTitle::Titled(title) => search_body(title, &search.media, desktop_entries),
+        TrackTitle::Titled(title) => search_section(title, &search.media, desktop_entries),
         TrackTitle::Untitled => Section::new(SectionWidget::paragraph(
             "the track has no title to search for",
         )),
     }
 }
 
-fn search_body(title: &str, media: &Media, desktop_entries: &DesktopEntries) -> Section {
+fn search_section(title: &str, media: &Media, desktop_entries: &DesktopEntries) -> Section {
     let query = media
         .joined_artists()
         .map_or_else(|| title.to_owned(), |artists| format!("{artists} {title}"));
@@ -210,8 +210,8 @@ pub(in crate::top_end_zone::media_menu::media_group) fn track_hover_card(
     clock: Clock,
 ) -> [Section; 2] {
     [
-        player_snapshot.section(|media| track_body(media, desktop_entries, clock.instant)),
+        player_snapshot.section(|media| track_section(media, desktop_entries, clock.instant)),
         player_snapshot
-            .derived_section(|search: &TrackSearch| track_search_body(search, desktop_entries)),
+            .derived_section(|search: &TrackSearch| track_search_section(search, desktop_entries)),
     ]
 }

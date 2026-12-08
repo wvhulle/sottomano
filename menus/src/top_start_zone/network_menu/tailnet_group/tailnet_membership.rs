@@ -114,7 +114,7 @@ fn peer_table_row(peer: &Peer) -> TableRecord<7> {
     )
 }
 
-fn tailscale_hover_card(tailscale: &Tailscale, clock: Clock) -> Section {
+fn tailscale_section(tailscale: &Tailscale, clock: Clock) -> Section {
     let tailnet = match tailscale {
         Tailscale::Running(tailnet) => tailnet,
         Tailscale::Starting => {
@@ -162,7 +162,7 @@ fn tailscale_hover_card(tailscale: &Tailscale, clock: Clock) -> Section {
     ))
 }
 
-fn online_peers_body(online: &OnlinePeers) -> Section {
+fn online_peers_section(online: &OnlinePeers) -> Section {
     if online.peers.is_empty() {
         return Section::new(SectionWidget::paragraph("no peers online"));
     }
@@ -364,8 +364,8 @@ impl CardedNode for TailscaleMembership {
         let sections = [
             readings
                 .tailscale
-                .section(|tailscale| tailscale_hover_card(tailscale, clock)),
-            readings.tailscale.derived_section(online_peers_body),
+                .section(|tailscale| tailscale_section(tailscale, clock)),
+            readings.tailscale.derived_section(online_peers_section),
         ];
         self.gestures(config, from_parent).hover_card(sections)
     }

@@ -54,7 +54,7 @@ fn usage_windows_severity(windows: &ClaudeUsageWindows, clock: Clock) -> Severit
         .unwrap_or_else(|| level_from_used(windows.fullest_window_used()))
 }
 
-fn plan_body(windows: &ClaudeUsageWindows) -> Section {
+fn plan_section(windows: &ClaudeUsageWindows) -> Section {
     match &windows.plan {
         SubscriptionPlan::Named(plan) => {
             Section::new(dictionary_table([LabeledValue::new("Plan", plan.as_str())]))
@@ -68,21 +68,23 @@ fn plan_body(windows: &ClaudeUsageWindows) -> Section {
 fn window_sections(windows: &SubscribedSnapshot<ClaudeUsageWindows>, clock: Clock) -> [Section; 5] {
     let now = clock.utc();
     [
-        windows.section(plan_body),
+        windows.section(plan_section),
         windows.derived_section(|session: &ClaudeSessionWindow| {
-            window_body(&session.window, session.quota(now).as_ref(), now)
+            window_section(&session.window, session.quota(now).as_ref(), now)
         }),
         windows.derived_section(|weekly: &ClaudeWeeklyWindow| {
-            window_body(&weekly.window, weekly.quota(now).as_ref(), now)
+            window_section(&weekly.window, weekly.quota(now).as_ref(), now)
         }),
         windows.derived_section(|sonnet: &ClaudeSonnetWindow| match &sonnet.window {
-            SonnetWindow::Tracked(window) => window_body(window, sonnet.quota(now).as_ref(), now),
+            SonnetWindow::Tracked(window) => {
+                window_section(window, sonnet.quota(now).as_ref(), now)
+            }
             SonnetWindow::Untracked => {
                 Section::new(SectionWidget::paragraph("no separate Sonnet limit"))
             }
         }),
         windows.derived_section(|extra: &ClaudeExtraUsage| match &extra.offer {
-            ExtraUsageOffer::Taken(extra) => extra_body(extra),
+            ExtraUsageOffer::Taken(extra) => extra_section(extra),
             ExtraUsageOffer::NeverUsed => {
                 Section::new(SectionWidget::paragraph("extra usage never used"))
             }
@@ -90,7 +92,7 @@ fn window_sections(windows: &SubscribedSnapshot<ClaudeUsageWindows>, clock: Cloc
     ]
 }
 
-fn window_body(window: &WindowUsage, quota: Option<&Quota>, now: DateTime<Utc>) -> Section {
+fn window_section(window: &WindowUsage, quota: Option<&Quota>, now: DateTime<Utc>) -> Section {
     let used = LabeledValue::new("Used", Quantity::share(window.utilization).decimals(2));
     let pace_entry = quota.and_then(Quota::pace).map(|pace| match pace {
         Pace::Lasts { at_reset } => {
@@ -105,7 +107,7 @@ fn window_body(window: &WindowUsage, quota: Option<&Quota>, now: DateTime<Utc>) 
     Section::new(dictionary_table(once(used).chain(pace_entry).chain(resets)))
 }
 
-fn extra_body(extra: &ExtraUsage) -> Section {
+fn extra_section(extra: &ExtraUsage) -> Section {
     let mut extra_rows = extra_status_rows(&extra.status);
     if let ExtraSpend::Spent(spent) = extra.spent {
         extra_rows.push(LabeledValue::new(

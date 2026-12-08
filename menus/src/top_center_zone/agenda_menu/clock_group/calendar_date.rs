@@ -95,9 +95,9 @@ fn until_next_midnight<Zone: TimeZone>(now: &DateTime<Zone>) -> Duration {
         .expect("the next midnight lies after now")
 }
 
-impl LocalDate {
-    fn hover_card(&self) -> Section {
-        let local = self.at;
+impl From<&LocalDate> for Section {
+    fn from(local_date: &LocalDate) -> Self {
+        let local = local_date.at;
         Section::new(dictionary_table([
             LabeledValue::new(
                 "Weekday",
@@ -218,7 +218,7 @@ impl CardedNode for CalendarDate {
         from_parent: Self::FromParent<'node>,
         _parent_state: Self::ParentState<'node>,
     ) -> HoverCard {
-        let sections = { self.date.section(LocalDate::hover_card) };
+        let sections = self.date.section(|snapshot| Section::from(snapshot));
         self.gestures(config, from_parent).hover_card([sections])
     }
 }

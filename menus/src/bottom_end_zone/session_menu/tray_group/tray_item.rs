@@ -122,7 +122,7 @@ fn tray_item_drawable(
     }
 }
 
-pub(super) fn tray_item_body(item: &TrayItem) -> Section {
+pub(super) fn tray_item_section(item: &TrayItem) -> Section {
     match &item.tooltip {
         TrayTooltip::NoTooltip if item.name.is_empty() => {
             Section::new(SectionWidget::paragraph("no tooltip"))
@@ -278,6 +278,6 @@ impl CardedNode for TrayItemRow {
     ) -> HoverCard {
         self.gestures(config, from_parent).hover_card([from_parent
             .items
-            .section(|_| tray_item_body(from_parent.item))])
+            .section(|_| tray_item_section(from_parent.item))])
     }
 }

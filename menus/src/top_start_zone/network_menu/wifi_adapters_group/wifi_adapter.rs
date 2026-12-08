@@ -58,7 +58,7 @@ pub struct WifiAdapterReadings {
 }
 
 impl WifiAdapterReadings {
-    pub fn adapter_detail_sections(
+    pub fn adapter_detail_section(
         &self,
         describe_adapter: impl Fn(&WifiAdapterDetails) -> Section,
     ) -> Section {

@@ -29,7 +29,7 @@ use crate::group_indicators::{
 pub(super) const COMPOSITOR_DRIVING_NAME: &str = "Compositor control";
 
 impl GamepadReadings {
-    pub(super) fn compositor_driving_hover_card(&self, slot: usize) -> Vec<Section> {
+    pub(super) fn compositor_driving_section(&self, slot: usize) -> Section {
         let (note_title, note_body) = match self.controller_custody(slot) {
             ControllerCustody::Compositor => (
                 "Driving the compositor",
@@ -44,7 +44,7 @@ impl GamepadReadings {
                  is remembered for this controller.",
             ),
         };
-        vec![Section::new(SectionWidget::paragraph(note_body)).titled(note_title)]
+        Section::new(SectionWidget::paragraph(note_body)).titled(note_title)
     }
 }
 
@@ -167,11 +167,9 @@ impl CardedNode for CompositorDrivingRow {
         from_parent: Self::FromParent<'node>,
         _parent_state: Self::ParentState<'node>,
     ) -> HoverCard {
-        let sections = {
-            from_parent
-                .readings
-                .compositor_driving_hover_card(from_parent.gamepad.slot)
-        };
+        let sections = [from_parent
+            .readings
+            .compositor_driving_section(from_parent.gamepad.slot)];
         self.gestures(config, from_parent).hover_card(sections)
     }
 }

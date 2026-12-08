@@ -12,7 +12,7 @@ use sottomano_surfaces::{
         icon_glyph::IconGlyph,
         phosphor::{Phosphor, Weight},
     },
-    hover_cards::hover_card_body::hover_card_source_delivery::HoverCard,
+    hover_cards::hover_card_body::{Section, hover_card_source_delivery::HoverCard},
     indicator_group_identity::NodeName,
     shell_theme::menu_row_metrics::menu_metrics,
 };
@@ -191,6 +191,6 @@ impl CardedNode for ColorModeSwitch {
         _parent_state: Self::ParentState<'node>,
     ) -> HoverCard {
         self.gestures(config, from_parent)
-            .hover_card([self.mode_toggle.hover_card()])
+            .hover_card([Section::from(&self.mode_toggle)])
     }
 }

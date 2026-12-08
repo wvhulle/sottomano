@@ -131,12 +131,12 @@ impl RadarRainForecast<'_> {
         ])))
     }
 
-    pub(super) fn summary_body(&self, clock: Clock) -> Section {
+    pub(super) fn summary_section(&self, clock: Clock) -> Section {
         RainForecast {
             sources: RainSources::Radar(self.rain),
             alerts: self.alerts,
         }
-        .summary_body(clock)
+        .summary_section(clock)
     }
 }
 

@@ -43,7 +43,7 @@ pub fn face(backlight: &Backlight) -> Phosphor {
     }
 }
 
-fn hover_card(
+fn backlight_section(
     backlight: &Backlight,
     brightness: ValueCell,
     output: Option<&ConnectedOutput>,
@@ -88,7 +88,7 @@ pub struct BacklightFromParent<'parent> {
 }
 
 impl BacklightSlider {
-    pub fn sections(
+    pub fn section(
         &self,
         backlights: &SubscribedSnapshot<Vec<Backlight>>,
         outputs: &HashMap<String, OutputInfo>,
@@ -98,7 +98,7 @@ impl BacklightSlider {
                 .iter()
                 .find(|known_backlight| known_backlight.serial == self.serial)
             {
-                Some(backlight) => hover_card(
+                Some(backlight) => backlight_section(
                     backlight,
                     self.slider.readout_cell(),
                     ConnectedOutput::driving(backlight, outputs).as_ref(),
@@ -263,7 +263,7 @@ impl CardedNode for BacklightSlider {
         _parent_state: Self::ParentState<'node>,
     ) -> HoverCard {
         self.gestures(config, from_parent).hover_card(
-            once(self.sections(from_parent.backlights, from_parent.outputs))
+            once(self.section(from_parent.backlights, from_parent.outputs))
                 .chain(self.output_identity(from_parent.backlights, from_parent.outputs)),
         )
     }

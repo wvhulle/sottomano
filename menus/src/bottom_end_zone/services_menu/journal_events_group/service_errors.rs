@@ -103,7 +103,7 @@ pub(super) fn service_errors_panel_visibility(errors: &ServiceErrors) -> Presenc
     )
 }
 
-pub(super) fn service_errors_hover_card(errors: &ServiceErrors) -> Section {
+pub(super) fn service_errors_section(errors: &ServiceErrors) -> Section {
     if errors.by_unit_oldest_first.is_empty() {
         return Section::new(SectionWidget::paragraph(
             "no service errors in the last hour",
@@ -157,9 +157,9 @@ impl ServiceErrorLog {
         })
     }
 
-    pub fn sections(&self, now: SystemTime) -> Section {
+    pub fn section(&self, now: SystemTime) -> Section {
         self.entries
-            .section(|entries| service_errors_hover_card(&live_service_errors(entries, now)))
+            .section(|entries| service_errors_section(&live_service_errors(entries, now)))
     }
 
     fn status_look(&self, now: SystemTime) -> StatusLook {
@@ -318,6 +318,6 @@ impl CardedNode for ServiceErrorLog {
         _parent_state: Self::ParentState<'node>,
     ) -> HoverCard {
         self.gestures(config, from_parent)
-            .hover_card([self.sections(clock.wall)])
+            .hover_card([self.section(clock.wall)])
     }
 }

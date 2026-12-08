@@ -30,7 +30,7 @@ pub fn speech_runtime_glyph(engine: &DictationEngine) -> IconGlyph {
 }
 
 #[must_use]
-pub fn speech_runtime_sections(engine: &DictationEngine) -> Section {
+pub fn speech_runtime_section(engine: &DictationEngine) -> Section {
     let runtime_rows: Vec<LabeledValue> = [
         non_empty(&engine.inference_runtime)
             .map(|inference_runtime| LabeledValue::new("Runtime", inference_runtime)),

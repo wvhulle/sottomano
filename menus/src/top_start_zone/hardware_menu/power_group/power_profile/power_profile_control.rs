@@ -298,7 +298,7 @@ impl PowerProfileControl {
             .flatten()
     }
 
-    pub fn hover_card(&self) -> Vec<Section> {
+    pub fn sections(&self) -> Vec<Section> {
         let active = LabeledValue::new("Active", self.control.readout_cell());
         let battery_life = (!self.estimates.is_empty()).then(|| self.battery_life_section());
         once(

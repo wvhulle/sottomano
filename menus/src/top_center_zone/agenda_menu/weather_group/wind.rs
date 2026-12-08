@@ -27,7 +27,7 @@ use crate::group_indicators::{
 };
 
 #[must_use]
-pub fn wind_hover_card(wind: &Wind) -> Section {
+pub fn wind_section(wind: &Wind) -> Section {
     Section::new(dictionary_table([
         LabeledValue::new("Speed", Quantity::wind_speed(wind.speed)),
         LabeledValue::new("Beaufort", Quantity::count(wind.beaufort())),
@@ -155,7 +155,7 @@ impl CardedNode for WindForce {
         from_parent: Self::FromParent<'node>,
         _parent_state: Self::ParentState<'node>,
     ) -> HoverCard {
-        let sections = { self.wind.section(wind_hover_card) };
+        let sections = { self.wind.section(wind_section) };
         self.gestures(config, from_parent).hover_card([sections])
     }
 }

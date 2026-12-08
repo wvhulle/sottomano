@@ -11,7 +11,7 @@ use crate::{
     hover_cards::hover_card_body::Section,
     window_list::{
         process_tree::process_tree_widget,
-        window_hover_card::{inspection_sections, nix_package_facts_sections},
+        window_hover_card::{inspection_section, nix_package_facts_section},
     },
 };
 
@@ -69,8 +69,8 @@ impl WindowList {
             return Vec::new();
         };
         [
-            self.inspection.section(inspection_sections),
-            self.package_facts.section(nix_package_facts_sections),
+            self.inspection.section(inspection_section),
+            self.package_facts.section(nix_package_facts_section),
             self.process_tree.section(|tree| {
                 let kept = window_processes
                     .window_terminal_pids(window)

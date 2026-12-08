@@ -20,7 +20,7 @@ use crate::{
         PanelItem, PanelNode,
     },
     top_start_zone::network_menu::interface_address_sections::{
-        InterfaceDnsIndicator, dns_server_sections,
+        InterfaceDnsIndicator, dns_server_section,
     },
 };
 
@@ -87,11 +87,11 @@ impl CardedNode for PortDns {
     ) -> HoverCard {
         let readings = from_parent;
         let sections = {
-            readings.port_detail_sections(|port| {
+            readings.port_detail_section(|port| {
                 let PortLink::Up(link) = &port.link else {
                     return Section::new(SectionWidget::paragraph("the link is down"));
                 };
-                dns_server_sections(&link.dns)
+                dns_server_section(&link.dns)
             })
         };
         self.gestures(config, from_parent).hover_card([sections])

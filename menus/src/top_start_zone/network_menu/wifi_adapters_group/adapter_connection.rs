@@ -31,7 +31,7 @@ use crate::{
     top_start_zone::network_menu::interface_address_sections::link_stats_rows,
 };
 
-fn adapter_radio_stats_sections(details: &WifiAdapterDetails) -> Section {
+fn adapter_radio_stats_section(details: &WifiAdapterDetails) -> Section {
     let AdapterAddressing::Addressed(addressing) = &details.addressing else {
         return Section::new(SectionWidget::paragraph("the adapter is disconnected"));
     };
@@ -194,7 +194,7 @@ impl CardedNode for AdapterConnection {
                 LabeledValue::new("Connection", readings.adapter.link_state.label()),
             ]))
             .titled("Adapter"),
-            readings.adapter_detail_sections(adapter_radio_stats_sections),
+            readings.adapter_detail_section(adapter_radio_stats_section),
         ];
         self.gestures(config, from_parent).hover_card(sections)
     }

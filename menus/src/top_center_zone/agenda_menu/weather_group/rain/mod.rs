@@ -166,7 +166,7 @@ impl RainForecast<'_> {
         )
     }
 
-    pub fn summary_body(&self, clock: Clock) -> Section {
+    pub fn summary_section(&self, clock: Clock) -> Section {
         let time_of_day = |at: DateTime<Local>| ValueCell::Time {
             at: at.to_utc(),
             format: LocalizedTimeFormat::HourAndMinute,
@@ -325,11 +325,11 @@ impl<'forecast> RainForecast<'forecast> {
 pub(crate) const RAIN_FALLBACK_GLYPH: IconGlyph = IconGlyph::WeatherIcon(WeatherIcon::Raindrop);
 
 #[must_use]
-pub fn rain_hover_card(rain: &Rain, clock: Clock) -> Section {
-    RadarRainForecast::with_default_alerts(rain).summary_body(clock)
+pub fn rain_section(rain: &Rain, clock: Clock) -> Section {
+    RadarRainForecast::with_default_alerts(rain).summary_section(clock)
 }
 
 #[must_use]
-pub fn precipitation_model_hover_card(model: &PrecipitationModel, clock: Clock) -> Section {
-    RainForecast::modelled_with_default_alerts(model).summary_body(clock)
+pub fn precipitation_model_section(model: &PrecipitationModel, clock: Clock) -> Section {
+    RainForecast::modelled_with_default_alerts(model).summary_section(clock)
 }

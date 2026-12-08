@@ -22,7 +22,7 @@ use crate::{
         PanelItem, PanelNode, Presence,
     },
     top_start_zone::network_menu::interface_address_sections::{
-        AddressFamily, InterfaceAddressIndicator, family_address_sections, family_router_sections,
+        AddressFamily, InterfaceAddressIndicator, family_address_section, family_router_section,
     },
 };
 
@@ -104,15 +104,15 @@ impl CardedNode for AdapterAddress {
         let family = self.family;
         let device = readings.adapter.device.as_str();
         let sections = [
-            readings.adapter_detail_sections(|details| {
+            readings.adapter_detail_section(|details| {
                 let AdapterAddressing::Addressed(addressing) = &details.addressing else {
                     return Section::new(SectionWidget::paragraph("the link is down"));
                 };
-                family_address_sections(family, &addressing.ipv4, &addressing.ipv6)
+                family_address_section(family, &addressing.ipv4, &addressing.ipv6)
             }),
             readings
                 .gateway_latencies
-                .section(|latencies| family_router_sections(latencies, device, family)),
+                .section(|latencies| family_router_section(latencies, device, family)),
         ];
         self.gestures(config, from_parent).hover_card(sections)
     }

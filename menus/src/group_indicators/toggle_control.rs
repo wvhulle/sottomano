@@ -184,9 +184,11 @@ impl<S: ToggleableSource> ToggleControl<S> {
     pub fn apply_command(&mut self, command_outcome: CommandOutcome<S>) {
         self.sample.apply_command(command_outcome);
     }
+}
 
-    pub fn hover_card(&self) -> Section {
-        self.sample.section(|sample| {
+impl<S: ToggleableSource> From<&ToggleControl<S>> for Section {
+    fn from(toggle_control: &ToggleControl<S>) -> Self {
+        toggle_control.sample.section(|sample| {
             Section::new(dictionary_table([LabeledValue::new(
                 "Switch",
                 match sample.switch_position() {

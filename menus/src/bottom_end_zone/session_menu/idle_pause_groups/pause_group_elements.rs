@@ -30,7 +30,7 @@ use super::{
     idle_notify_ladder::timer::IdleTimer,
     idle_timeline::{first_stage_text, idle_timeline},
     pause_blocker_indicators::{
-        PauseBlocker, blocker_sections, sleep_state_answers::sleep_state_sections,
+        PauseBlocker, blocker_sections, sleep_state_answers::sleep_state_section,
     },
     stage_schedule_cards::{ScreenOffOverride, schedule_section},
 };
@@ -108,7 +108,7 @@ impl IdleReadings {
     #[must_use]
     pub fn pause_sections(&self, kind: IdleAction, clock: Clock) -> Vec<Section> {
         let sleep_states = match kind {
-            IdleAction::Sleep => vec![self.sleep_obstacles.section(sleep_state_sections)],
+            IdleAction::Sleep => vec![self.sleep_obstacles.section(sleep_state_section)],
             IdleAction::Lock
             | IdleAction::ScreenOff
             | IdleAction::Hibernate
@@ -135,11 +135,6 @@ impl IdleReadings {
             Section::new(timeline_widget(self.shown_idle_timeline(config, clock)))
                 .titled(TIMELINE_SECTION_TITLE),
         ]
-    }
-
-    #[must_use]
-    pub fn blocker_group_sections(&self, pause: IdleAction) -> Vec<Section> {
-        blocker_sections(self.pause_blockers_for(pause))
     }
 
     pub fn headline_state(&self) -> StatusLook {

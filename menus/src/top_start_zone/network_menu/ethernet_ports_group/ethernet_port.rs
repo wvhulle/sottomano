@@ -57,7 +57,7 @@ pub struct EthernetPortReadings {
 }
 
 impl EthernetPortReadings {
-    pub fn port_detail_sections(&self, describe_port: impl Fn(&Port) -> Section) -> Section {
+    pub fn port_detail_section(&self, describe_port: impl Fn(&Port) -> Section) -> Section {
         self.details.section(|details| {
             details
                 .ports

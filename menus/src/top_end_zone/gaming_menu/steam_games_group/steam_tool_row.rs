@@ -20,26 +20,24 @@ use crate::group_indicators::node_tree::{
     PanelNode,
 };
 
-fn tool_sections(
+fn tool_section(
     installed_app: &InstalledSteamApp,
     folder_usage: &SteamLibraryFolderUsage,
     config: &Config,
-) -> Vec<Section> {
+) -> Section {
     let locale = config.calendar.locale;
-    vec![
-        Section::new(dictionary_table([
-            LabeledValue::new(
-                "Folder",
-                installed_app.install_directory.display().to_string(),
-            ),
-            LabeledValue::new(
-                "Free on its drive",
-                size_text(folder_usage.free_bytes, locale),
-            ),
-            LabeledValue::new("App id", installed_app.app_id.number.to_string()),
-        ]))
-        .titled("Installed"),
-    ]
+    Section::new(dictionary_table([
+        LabeledValue::new(
+            "Folder",
+            installed_app.install_directory.display().to_string(),
+        ),
+        LabeledValue::new(
+            "Free on its drive",
+            size_text(folder_usage.free_bytes, locale),
+        ),
+        LabeledValue::new("App id", installed_app.app_id.number.to_string()),
+    ]))
+    .titled("Installed")
 }
 
 pub struct SteamToolRow {
@@ -115,10 +113,10 @@ impl CardedNode for SteamToolRow {
         from_parent: Self::FromParent<'node>,
         _parent_state: Self::ParentState<'node>,
     ) -> HoverCard {
-        self.gestures(config, from_parent).hover_card(tool_sections(
+        self.gestures(config, from_parent).hover_card([tool_section(
             from_parent.installed_app,
             from_parent.folder_usage,
             config,
-        ))
+        )])
     }
 }

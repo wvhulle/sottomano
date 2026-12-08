@@ -47,7 +47,7 @@ fn metered_severity(metered: &CopilotMetered, clock: Clock) -> Severity {
         .unwrap_or_else(|| level_from_used(metered.used_share))
 }
 
-pub fn copilot_metered_hover_card(metered: &CopilotMetered) -> Section {
+pub fn copilot_metered_section(metered: &CopilotMetered) -> Section {
     let plan_row = match &metered.plan {
         SubscriptionPlan::Named(plan) => Some(LabeledValue::new("Plan", plan.as_str())),
         SubscriptionPlan::Unnamed => None,
@@ -235,6 +235,6 @@ impl CardedNode for CopilotMeteredQuota {
         _parent_state: Self::ParentState<'node>,
     ) -> HoverCard {
         self.gestures(config, from_parent)
-            .hover_card([self.metered.section(copilot_metered_hover_card)])
+            .hover_card([self.metered.section(copilot_metered_section)])
     }
 }

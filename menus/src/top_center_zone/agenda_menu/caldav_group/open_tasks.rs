@@ -117,7 +117,7 @@ fn progress_cell(task: &OpenTask) -> ValueCell {
     }
 }
 
-fn open_tasks_hover_card(open_tasks: &OpenTaskList, clock: Clock) -> Section {
+fn open_tasks_section(open_tasks: &OpenTaskList, clock: Clock) -> Section {
     let now = clock.local();
     let provider = &open_tasks.provider;
     let with_deadline: Vec<&OpenTask> = open_tasks
@@ -163,7 +163,7 @@ fn open_tasks_hover_card(open_tasks: &OpenTaskList, clock: Clock) -> Section {
     .captioned(caption)
 }
 
-fn tasks_app_body(tasks_app: &TasksAppLink) -> Section {
+fn tasks_app_section(tasks_app: &TasksAppLink) -> Section {
     match nextcloud_app_link(
         "open Tasks",
         &tasks_app.provider,
@@ -318,8 +318,8 @@ impl CardedNode for OpenTasks {
     ) -> HoverCard {
         self.gestures(config, from_parent).hover_card([
             self.tasks
-                .section(|open_tasks| open_tasks_hover_card(open_tasks, clock)),
-            self.tasks.derived_section(tasks_app_body),
+                .section(|open_tasks| open_tasks_section(open_tasks, clock)),
+            self.tasks.derived_section(tasks_app_section),
         ])
     }
 }

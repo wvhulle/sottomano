@@ -178,7 +178,7 @@ impl CardedNode for BatteryTimeLeft {
         let sections = [readings
             .battery
             .section(|_| match battery_time(readings, profile) {
-                Some(time) => time.hover_card(),
+                Some(time) => Section::from(&time),
                 None => Section::new(SectionWidget::paragraph("no battery time estimate yet")),
             })];
         self.gestures(config, from_parent).hover_card(sections)

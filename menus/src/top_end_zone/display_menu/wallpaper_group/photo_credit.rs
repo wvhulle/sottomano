@@ -37,9 +37,9 @@ pub struct Photo {
     url: String,
 }
 
-impl Photo {
-    pub(super) fn hover_card(&self) -> Section {
-        let caption_row = match &self.caption {
+impl From<&Photo> for Section {
+    fn from(photo: &Photo) -> Self {
+        let caption_row = match &photo.caption {
             PhotoCaption::Described(caption) => {
                 Some(LabeledValue::new("Caption", caption.as_str()))
             }
@@ -47,8 +47,8 @@ impl Photo {
         };
         Section::new(dictionary_table(
             [
-                Some(LabeledValue::new("File", self.file_name.as_str())),
-                match &self.photographer {
+                Some(LabeledValue::new("File", photo.file_name.as_str())),
+                match &photo.photographer {
                     PhotoCredit::Photographer(photographer) => {
                         Some(LabeledValue::new("Photographer", photographer.as_str()))
                     }
@@ -58,7 +58,7 @@ impl Photo {
                     "Unsplash",
                     ValueCell::BrandedLink {
                         label: "photo page".to_owned(),
-                        url: self.url.clone(),
+                        url: photo.url.clone(),
                         glyph: SimpleIcon::Unsplash.into(),
                     },
                 )),
@@ -157,7 +157,7 @@ impl CardedNode for WallpaperPhoto {
         _parent_state: Self::ParentState<'node>,
     ) -> HoverCard {
         let lookup = from_parent;
-        let sections = [lookup.section(|found| found.photo.hover_card())];
+        let sections = [lookup.section(|found| Section::from(&found.photo))];
         self.gestures(config, from_parent).hover_card(sections)
     }
 }

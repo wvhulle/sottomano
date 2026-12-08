@@ -128,7 +128,7 @@ pub(super) fn slow_jobs_name(jobs: &SlowJobs) -> Cow<'static, str> {
     })
 }
 
-pub(super) fn slow_jobs_hover_card(jobs: &SlowJobs) -> Section {
+pub(super) fn slow_jobs_section(jobs: &SlowJobs) -> Section {
     if jobs.jobs.is_empty() {
         return Section::new(SectionWidget::paragraph("no slow jobs"));
     }
@@ -330,7 +330,7 @@ impl CardedNode for SlowJobsRow {
         from_parent: Self::FromParent<'node>,
         _parent_state: Self::ParentState<'node>,
     ) -> HoverCard {
-        let sections = { self.jobs.section(slow_jobs_hover_card) };
+        let sections = { self.jobs.section(slow_jobs_section) };
         self.gestures(config, from_parent).hover_card([sections])
     }
 }

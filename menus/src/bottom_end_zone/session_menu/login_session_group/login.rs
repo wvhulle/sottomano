@@ -43,7 +43,7 @@ use crate::group_indicators::{
 
 pub(super) const LOGIN_NAME: &str = "Login";
 
-fn login_manager_sections(identity: &SessionIdentity) -> Section {
+fn login_manager_section(identity: &SessionIdentity) -> Section {
     Section::new(dictionary_table([
         LabeledValue::new("Logged in through", identity.login_manager.clone()),
         LabeledValue::new(
@@ -58,7 +58,7 @@ fn login_manager_sections(identity: &SessionIdentity) -> Section {
     .captioned("The login manager that checked your password and started this session.")
 }
 
-fn session_info_body(session_info: &SessionInfo) -> Section {
+fn session_info_section(session_info: &SessionInfo) -> Section {
     let idle_entry = match session_info.idleness {
         SessionIdleness::IdleSince(idle_at) => Some(LabeledValue::new(
             "Idle since",
@@ -87,7 +87,7 @@ fn session_info_body(session_info: &SessionInfo) -> Section {
     .captioned("logind tracks this login and every process started from it.")
 }
 
-fn session_greeter_body(session_greeter: &SessionGreeter) -> Section {
+fn session_greeter_section(session_greeter: &SessionGreeter) -> Section {
     let GreeterProgram::Identified(greeter_name) = &session_greeter.greeter else {
         return Section::new(SectionWidget::paragraph(
             "no greeter ran before this session",
@@ -100,7 +100,7 @@ fn session_greeter_body(session_greeter: &SessionGreeter) -> Section {
     .captioned("Drew the password prompt in its own short session, closed once you logged in.")
 }
 
-fn session_processes_body(session_processes: &SessionProcesses) -> Section {
+fn session_processes_section(session_processes: &SessionProcesses) -> Section {
     let leader_entry = match &session_processes.leader_name {
         LeaderName::Named(leader_name) => {
             Some(LabeledValue::new("Started by", leader_name.clone()))
@@ -228,10 +228,12 @@ impl CardedNode for LoginRow {
     ) -> HoverCard {
         let readings = from_parent;
         self.gestures(config, from_parent).hover_card(
-            once(readings.identity.section(login_manager_sections))
-                .chain(once(self.session.derived_section(session_greeter_body)))
-                .chain(once(self.session.section(session_info_body)))
-                .chain(once(self.session.derived_section(session_processes_body))),
+            once(readings.identity.section(login_manager_section))
+                .chain(once(self.session.derived_section(session_greeter_section)))
+                .chain(once(self.session.section(session_info_section)))
+                .chain(once(
+                    self.session.derived_section(session_processes_section),
+                )),
         )
     }
 }

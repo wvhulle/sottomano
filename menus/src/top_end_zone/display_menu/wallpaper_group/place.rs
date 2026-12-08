@@ -41,9 +41,9 @@ pub struct Place {
     position: PhotoPosition,
 }
 
-impl Place {
-    pub(super) fn hover_card(&self) -> Section {
-        let located_position = match self.position {
+impl From<&Place> for Section {
+    fn from(place: &Place) -> Self {
+        let located_position = match place.position {
             PhotoPosition::Located(position) => Some(position),
             PhotoPosition::Unlocated => None,
         };
@@ -54,7 +54,7 @@ impl Place {
             ]
         });
         Section::new(dictionary_table(
-            [LabeledValue::new("Where", self.name.as_str())]
+            [LabeledValue::new("Where", place.name.as_str())]
                 .into_iter()
                 .chain(coordinates),
         ))
@@ -157,7 +157,7 @@ impl CardedNode for WallpaperPlaceName {
     ) -> HoverCard {
         let lookup = from_parent;
         let sections = [lookup.section(|found| match &found.place {
-            WallpaperPlace::Named(place) => place.hover_card(),
+            WallpaperPlace::Named(place) => Section::from(place),
             WallpaperPlace::Unnamed => {
                 Section::new(SectionWidget::paragraph("the photo names no place"))
             }

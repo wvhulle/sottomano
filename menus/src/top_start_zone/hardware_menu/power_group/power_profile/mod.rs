@@ -24,7 +24,7 @@ use sottomano_system_readings::{
 use sottomano_toml_config::Config;
 
 use self::{
-    cpu_tuning_sections::cpu_tuning_sections,
+    cpu_tuning_section::cpu_tuning_section,
     power_profile_control::{PowerProfileControl, ProfileControlMessage, commit_profile_switch},
 };
 use crate::group_indicators::{
@@ -38,7 +38,7 @@ use crate::group_indicators::{
     subscribed_snapshot::SubscribedSnapshot,
 };
 
-mod cpu_tuning_sections;
+mod cpu_tuning_section;
 pub(super) mod power_profile_control;
 mod profile_status_sections;
 
@@ -256,9 +256,9 @@ impl CardedNode for PowerProfile {
     ) -> HoverCard {
         let sections: Vec<Section> = {
             self.profile
-                .hover_card()
+                .sections()
                 .into_iter()
-                .chain(once(self.cpu_tuning.section(cpu_tuning_sections)))
+                .chain(once(self.cpu_tuning.section(cpu_tuning_section)))
                 .collect()
         };
         self.gestures(config, from_parent).hover_card(sections)

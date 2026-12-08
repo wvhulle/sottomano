@@ -75,7 +75,7 @@ pub(super) fn label_spans<'view>(config: &Config, media: &Media) -> Vec<Span<'vi
     vec![span(title.clone()).font(resolved_font_faces(&config.theme.font).regular)]
 }
 
-pub(super) fn player_hover_card(player_snapshot: &SubscribedSnapshot<Media>) -> Section {
+pub(super) fn player_section(player_snapshot: &SubscribedSnapshot<Media>) -> Section {
     player_snapshot.section(|media| {
         Section::new(dictionary_table([
             LabeledValue::new("Player", media.identity.clone()),

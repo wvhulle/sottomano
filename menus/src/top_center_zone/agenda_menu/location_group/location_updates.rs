@@ -33,17 +33,18 @@ pub struct UpdatesIndicator<'view> {
     pub location: &'view LocationUpdate,
 }
 
-impl UpdatesIndicator<'_> {
-    pub fn hover_card(&self) -> Section {
+impl From<&UpdatesIndicator<'_>> for Section {
+    fn from(updates_indicator: &UpdatesIndicator<'_>) -> Self {
         let status_rows = [LabeledValue::new(
             "Last lookup",
-            update_status_label(self.location.update_status),
+            update_status_label(updates_indicator.location.update_status),
         )];
         let schedule_rows = [
             LabeledValue::new(
                 "Fallback interval",
                 ValueCell::duration(Duration::from_secs_f64(
-                    self.location
+                    updates_indicator
+                        .location
                         .update_schedule
                         .fallback_interval
                         .get::<second>(),
@@ -52,7 +53,8 @@ impl UpdatesIndicator<'_> {
             LabeledValue::new(
                 "Cell check interval",
                 ValueCell::duration(Duration::from_secs_f64(
-                    self.location
+                    updates_indicator
+                        .location
                         .update_schedule
                         .cell_check_interval
                         .get::<second>(),
@@ -60,7 +62,7 @@ impl UpdatesIndicator<'_> {
             ),
         ];
         let trigger_rows = ALL_UPDATE_TRIGGERS.map(|update_trigger| {
-            let watch_state = if self
+            let watch_state = if updates_indicator
                 .location
                 .update_schedule
                 .triggers
@@ -216,7 +218,7 @@ impl CardedNode for LocationUpdates {
         _parent_state: Self::ParentState<'node>,
     ) -> HoverCard {
         let location = from_parent;
-        let sections = [location.section(|fix| UpdatesIndicator { location: fix }.hover_card())];
+        let sections = [location.section(|fix| Section::from(&UpdatesIndicator { location: fix }))];
         self.gestures(config, from_parent).hover_card(sections)
     }
 }

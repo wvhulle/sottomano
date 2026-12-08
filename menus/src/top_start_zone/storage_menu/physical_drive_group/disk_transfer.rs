@@ -54,7 +54,7 @@ fn transfer_fill(transfer: &DiskTransfer) -> Ratio {
     Ratio::new::<ratio>((position / scale_width).clamp(0.0, 1.0))
 }
 
-fn disk_transfer_hover_card(transfer: &DiskTransfer) -> Section {
+fn disk_transfer_section(transfer: &DiskTransfer) -> Section {
     let rate_label = match transfer.direction {
         DiskTransferDirection::Read => "Read",
         DiskTransferDirection::Write => "Write",
@@ -192,7 +192,7 @@ impl CardedNode for DiskTransferRate {
         let sections = {
             readings
                 .activity
-                .section(|activity| disk_transfer_hover_card(self.transfer(activity)))
+                .section(|activity| disk_transfer_section(self.transfer(activity)))
         };
         self.gestures(config, from_parent).hover_card([sections])
     }

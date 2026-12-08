@@ -57,22 +57,28 @@ impl SubvolumeUsageIndicator<'_> {
     }
 }
 
-impl SubvolumeUsageIndicator<'_> {
-    fn hover_card(&self) -> Section {
-        let mounted_at = self
+impl From<&SubvolumeUsageIndicator<'_>> for Section {
+    fn from(subvolume_usage_indicator: &SubvolumeUsageIndicator<'_>) -> Self {
+        let mounted_at = subvolume_usage_indicator
             .subvolume
             .mounts
             .iter()
             .map(mount_description)
             .collect::<Vec<_>>()
             .join("  ");
-        let snapshot_entries = (self.subvolume.snapshot_count > 0)
+        let snapshot_entries = (subvolume_usage_indicator.subvolume.snapshot_count > 0)
             .then(|| {
                 [
-                    LabeledValue::new("Snapshots", self.subvolume.snapshot_count.to_string()),
+                    LabeledValue::new(
+                        "Snapshots",
+                        subvolume_usage_indicator
+                            .subvolume
+                            .snapshot_count
+                            .to_string(),
+                    ),
                     LabeledValue::new(
                         "Only in snapshots",
-                        Quantity::size(self.subvolume.only_in_snapshots),
+                        Quantity::size(subvolume_usage_indicator.subvolume.only_in_snapshots),
                     ),
                 ]
             })
@@ -80,10 +86,23 @@ impl SubvolumeUsageIndicator<'_> {
             .flatten();
         Section::new(dictionary_table(
             [
-                LabeledValue::new("Subvolume", self.subvolume.path.display().to_string()),
+                LabeledValue::new(
+                    "Subvolume",
+                    subvolume_usage_indicator
+                        .subvolume
+                        .path
+                        .display()
+                        .to_string(),
+                ),
                 LabeledValue::new("Mounted at", mounted_at),
-                LabeledValue::new("Used", Quantity::size(self.subvolume.used)),
-                LabeledValue::new("Share of filesystem", Quantity::share(self.pool_share())),
+                LabeledValue::new(
+                    "Used",
+                    Quantity::size(subvolume_usage_indicator.subvolume.used),
+                ),
+                LabeledValue::new(
+                    "Share of filesystem",
+                    Quantity::share(subvolume_usage_indicator.pool_share()),
+                ),
             ]
             .into_iter()
             .chain(snapshot_entries),
@@ -99,7 +118,7 @@ fn mount_description(mount: &SubvolumeMount) -> String {
     }
 }
 
-pub(crate) fn subvolume_usage_hover_card(usage: &BcachefsSubvolumeUsage) -> Section {
+pub(crate) fn subvolume_usage_section(usage: &BcachefsSubvolumeUsage) -> Section {
     if usage.subvolumes.is_empty() {
         return Section::new(SectionWidget::paragraph("no subvolumes"));
     }
@@ -217,11 +236,10 @@ impl CardedNode for SubvolumeSpace {
             let Some(usage) = readings.usage.get() else {
                 return Section::new(SectionWidget::paragraph("the pool size is not read yet"));
             };
-            SubvolumeUsageIndicator {
+            Section::from(&SubvolumeUsageIndicator {
                 subvolume,
                 pool_total: usage.total,
-            }
-            .hover_card()
+            })
         })];
         self.gestures(config, from_parent).hover_card(sections)
     }
@@ -301,7 +319,7 @@ impl CardedNode for SubvolumeUsageFailure {
         _parent_state: Self::ParentState<'node>,
     ) -> HoverCard {
         let readings = from_parent;
-        let sections = { readings.subvolume_usage.section(subvolume_usage_hover_card) };
+        let sections = { readings.subvolume_usage.section(subvolume_usage_section) };
         self.gestures(config, from_parent).hover_card([sections])
     }
 }

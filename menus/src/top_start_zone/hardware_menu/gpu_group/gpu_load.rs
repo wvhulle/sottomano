@@ -33,7 +33,7 @@ use crate::group_indicators::{
 pub const GPU_SNAPSHOT_FALLBACK_GLYPH: IconGlyph =
     IconGlyph::Phosphor(Phosphor::GraphicsCard(Weight::Regular));
 
-pub fn gpu_load_hover_card(snapshot: &GpuSnapshot) -> Section {
+pub fn gpu_load_section(snapshot: &GpuSnapshot) -> Section {
     Section::new(dictionary_table([LabeledValue::new(
         "GPU",
         Quantity::share(snapshot.load),
@@ -125,7 +125,7 @@ impl CardedNode for GpuLoad {
     ) -> HoverCard {
         let device = from_parent;
         let load_section = match &device.access {
-            GpuDeviceAccess::Readable { snapshot, .. } => snapshot.section(gpu_load_hover_card),
+            GpuDeviceAccess::Readable { snapshot, .. } => snapshot.section(gpu_load_section),
             GpuDeviceAccess::Unreadable { handle_failure } => {
                 handle_failure.source_state(GpuSnapshot::NAME)
             }

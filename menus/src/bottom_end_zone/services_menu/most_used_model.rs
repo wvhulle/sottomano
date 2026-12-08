@@ -100,46 +100,6 @@ impl<'ranking, const SPANS: usize> ModelSpendRanking<'ranking, SPANS> {
     }
 
     #[must_use]
-    pub fn hover_card(&self) -> Section {
-        let ranked = self.ranked_models();
-        let listed = &ranked[..ranked.len().min(LISTED_MODELS)];
-        let other = TableRecord::with_cells(
-            "other",
-            self.narrowest_to_widest.map(|span| {
-                let unlisted = usd(span
-                    .models
-                    .model_spends
-                    .iter()
-                    .filter(|spend| !listed.contains(&spend.model.as_str()))
-                    .map(|spend| *spend.cost.amount())
-                    .sum());
-                ValueCell::from(Quantity::spend(unlisted))
-            }),
-        );
-        Section::new(headed_table(
-            self.narrowest_to_widest
-                .map(|span| ColumnHeading::titled(span.heading)),
-            listed
-                .iter()
-                .map(|model| {
-                    TableRecord::with_cells(
-                        *model,
-                        self.narrowest_to_widest.map(|span| {
-                            Quantity::spend(
-                                span.models
-                                    .model_cost(model)
-                                    .unwrap_or_else(|| usd(Decimal::ZERO)),
-                            )
-                            .into()
-                        }),
-                    )
-                })
-                .chain((ranked.len() > LISTED_MODELS).then_some(other)),
-        ))
-        .captioned(self.source)
-    }
-
-    #[must_use]
     pub fn top_model_share(&self) -> Section {
         let top = self
             .top()
@@ -165,6 +125,48 @@ impl<'ranking, const SPANS: usize> ModelSpendRanking<'ranking, SPANS> {
             return Section::new(SectionWidget::paragraph("no usage in these spans"));
         }
         Section::new(dictionary_table(span_shares)).captioned(self.source)
+    }
+}
+
+impl<'ranking, const SPANS: usize> From<&ModelSpendRanking<'ranking, SPANS>> for Section {
+    fn from(model_spend_ranking: &ModelSpendRanking<'ranking, SPANS>) -> Self {
+        let ranked = model_spend_ranking.ranked_models();
+        let listed = &ranked[..ranked.len().min(LISTED_MODELS)];
+        let other = TableRecord::with_cells(
+            "other",
+            model_spend_ranking.narrowest_to_widest.map(|span| {
+                let unlisted = usd(span
+                    .models
+                    .model_spends
+                    .iter()
+                    .filter(|spend| !listed.contains(&spend.model.as_str()))
+                    .map(|spend| *spend.cost.amount())
+                    .sum());
+                ValueCell::from(Quantity::spend(unlisted))
+            }),
+        );
+        Section::new(headed_table(
+            model_spend_ranking
+                .narrowest_to_widest
+                .map(|span| ColumnHeading::titled(span.heading)),
+            listed
+                .iter()
+                .map(|model| {
+                    TableRecord::with_cells(
+                        *model,
+                        model_spend_ranking.narrowest_to_widest.map(|span| {
+                            Quantity::spend(
+                                span.models
+                                    .model_cost(model)
+                                    .unwrap_or_else(|| usd(Decimal::ZERO)),
+                            )
+                            .into()
+                        }),
+                    )
+                })
+                .chain((ranked.len() > LISTED_MODELS).then_some(other)),
+        ))
+        .captioned(model_spend_ranking.source)
     }
 }
 
@@ -254,7 +256,7 @@ impl<Source: SnapshotSource, const SPANS: usize> CardedNode for MostUsedModel<So
     ) -> HoverCard {
         self.gestures(config, from_parent).hover_card([from_parent
             .source
-            .section(|_| from_parent.ranking.hover_card())])
+            .section(|_| Section::from(&from_parent.ranking))])
     }
 }
 

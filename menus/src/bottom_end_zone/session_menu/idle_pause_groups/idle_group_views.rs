@@ -11,7 +11,6 @@ use sottomano_toml_config::Config;
 use super::{
     IdlePauseGroups, IdlePauseMessage,
     hibernate_delay::{DelayFailureShown, SystemDelayShown},
-    pause_blocker_indicators::BlockerKey,
     pause_group_elements::IDLE_CHAIN_TITLE,
 };
 use crate::{
@@ -61,20 +60,6 @@ impl IdlePauseGroups {
                         .map(move |message| IdlePauseMessage::StageTimer(stage, message)),
                 )
             });
-        let blockers = self
-            .blocker_rows
-            .iter()
-            .filter(move |row| {
-                row.blocker.pause == stage && selection.admits(row.state.effective_pin(&self.state))
-            })
-            .map(move |row| {
-                let key = BlockerKey::from(&row.blocker);
-                placed(
-                    &row.state,
-                    row.view(config, clock, place, self.row_input(), &self.state)
-                        .map(move |message| IdlePauseMessage::Blocker(key.clone(), message)),
-                )
-            });
         let hibernate_rows = match stage {
             IdleAction::Hibernate => {
                 self.hibernate_rows_view(config, clock, place, selection, &placed)
@@ -109,7 +94,6 @@ impl IdlePauseGroups {
         standby
             .into_iter()
             .chain(timer)
-            .chain(blockers)
             .chain(hibernate_rows)
             .chain(shutdown)
             .collect()
@@ -216,13 +200,6 @@ impl IdlePauseGroups {
                 self.timer_row(stage)
                     .hover_card(config, clock, row_input, &self.state),
             );
-        }
-        if let Some(blocker_row) = self
-            .blocker_rows
-            .iter()
-            .find(|blocker_row| *row == blocker_row.name())
-        {
-            return Some(blocker_row.hover_card(config, clock, row_input, &self.state));
         }
         match row {
             name if *name == self.timeline.name() => {

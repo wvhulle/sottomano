@@ -57,7 +57,7 @@ fn problems_look(output: &NotulistOutputProblems) -> StatusLook {
     }
 }
 
-pub fn notulist_output_problems_hover_card(output: &NotulistOutputProblems) -> Section {
+pub fn notulist_output_problems_section(output: &NotulistOutputProblems) -> Section {
     if output.problems.is_empty() {
         return Section::new(SectionWidget::paragraph("no typing problems"));
     }
@@ -210,7 +210,7 @@ impl CardedNode for OutputProblems {
         from_parent: Self::FromParent<'node>,
         _parent_state: Self::ParentState<'node>,
     ) -> HoverCard {
-        let sections = { self.problems.section(notulist_output_problems_hover_card) };
+        let sections = { self.problems.section(notulist_output_problems_section) };
         self.gestures(config, from_parent).hover_card([sections])
     }
 }

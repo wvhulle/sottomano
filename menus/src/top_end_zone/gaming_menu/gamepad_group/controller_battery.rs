@@ -94,20 +94,20 @@ impl ControllerBattery {
             GamepadPower::NoBattery => None,
         }
     }
+}
 
-    pub fn hover_card(&self) -> Vec<Section> {
-        vec![
-            Section::new(dictionary_table([LabeledValue::new(
-                "Battery",
-                self.charge_description(),
-            )
-            .level(if self.battery_level() == BatteryLevel::Low {
-                Severity::Warning
-            } else {
-                Severity::Normal
-            })]))
-            .titled("Charge"),
-        ]
+impl From<&ControllerBattery> for Section {
+    fn from(controller_battery: &ControllerBattery) -> Self {
+        Section::new(dictionary_table([LabeledValue::new(
+            "Battery",
+            controller_battery.charge_description(),
+        )
+        .level(if controller_battery.battery_level() == BatteryLevel::Low {
+            Severity::Warning
+        } else {
+            Severity::Normal
+        })]))
+        .titled("Charge")
     }
 }
 
@@ -220,7 +220,7 @@ impl CardedNode for ControllerBatteryRow {
     ) -> HoverCard {
         let sections = {
             ControllerBattery::shown_battery(from_parent.gamepad, from_parent.link)
-                .map_or_else(Vec::new, |battery| battery.hover_card())
+                .map(|battery| Section::from(&battery))
         };
         self.gestures(config, from_parent).hover_card(sections)
     }

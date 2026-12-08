@@ -77,7 +77,7 @@ fn mean_share(shares: impl Iterator<Item = Ratio>) -> Option<Ratio> {
 }
 
 impl ChipletLiveState<'_> {
-    pub fn core_load_body(&self, loads: &CpuCoreLoads) -> Section {
+    pub fn core_load_section(&self, loads: &CpuCoreLoads) -> Section {
         let samples: Vec<CoreLoadSample> = loads
             .cores
             .iter()
@@ -304,7 +304,7 @@ impl CardedNode for CpuLoad {
                 busy_processes,
                 readings
                     .core_loads
-                    .section(|loads| live.core_load_body(loads)),
+                    .section(|loads| live.core_load_section(loads)),
             ]
         };
         self.gestures(config, from_parent).hover_card(sections)

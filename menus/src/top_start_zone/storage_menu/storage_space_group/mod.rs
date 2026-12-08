@@ -34,7 +34,7 @@ use sottomano_toml_config::Config;
 
 pub use self::filesystem_properties::FilesystemProperty;
 use self::mounted_filesystem_group::{FilesystemCard, FilesystemMessage};
-use super::mount_discovery::mount_discovery_sections;
+use super::mount_discovery::mount_discovery_section;
 use crate::group_indicators::{
     node_tree::{
         CascadeGroup, DrawPlacement, GroupState, Liveness, NodeAction, NodeStateMessage, NodeValue,
@@ -218,7 +218,7 @@ impl StorageSpaceGroup {
         {
             Some(card) => card.card(config, clock, row),
             None if *identity == self.discovery_state.identity => Some(HoverCard::new(
-                [mount_discovery_sections(&self.discovery)],
+                [mount_discovery_section(&self.discovery)],
                 Vec::new(),
                 Vec::new(),
                 CardHeader::Unheaded,

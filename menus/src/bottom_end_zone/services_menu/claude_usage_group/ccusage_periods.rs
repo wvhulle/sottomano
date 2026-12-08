@@ -49,7 +49,11 @@ fn periods_severity(periods: &ClaudeCcusagePeriods, clock: Clock) -> Severity {
         .unwrap_or_else(|| level_from_cost(&periods.recent.today.usage.cost))
 }
 
-fn period_body(period: &Period, now: DateTime<Local>, threshold: Option<LabeledValue>) -> Section {
+fn period_section(
+    period: &Period,
+    now: DateTime<Local>,
+    threshold: Option<LabeledValue>,
+) -> Section {
     let projected = period
         .projected_cost(now)
         .map(|cost| LabeledValue::new("Projected Cost", Quantity::spend(cost)));
@@ -79,13 +83,13 @@ fn spend_sections(
     let now = clock.local();
     [
         periods.derived_section(|today: &ClaudeSpendToday| {
-            period_body(&today.period, now, None).captioned(
+            period_section(&today.period, now, None).captioned(
                 "Estimated by ccusage from local Claude Code logs at API list prices; projected \
                  at the cost per hour so far.",
             )
         }),
         periods.derived_section(|week: &ClaudeSpendThisWeek| {
-            period_body(&week.period, now, None).captioned(
+            period_section(&week.period, now, None).captioned(
                 week.period
                     .span
                     .since
@@ -94,7 +98,7 @@ fn spend_sections(
             )
         }),
         periods.derived_section(|month: &ClaudeSpendThisMonth| {
-            period_body(
+            period_section(
                 &month.period,
                 now,
                 Some(monthly_budget_entry(

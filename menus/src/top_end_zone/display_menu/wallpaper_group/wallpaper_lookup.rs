@@ -162,11 +162,11 @@ fn displayed_lookups(
     }
 }
 
-impl Lookup {
-    pub(super) fn hover_card(&self) -> Section {
+impl From<&Lookup> for Section {
+    fn from(lookup: &Lookup) -> Self {
         Section::new(dictionary_table([LabeledValue::new(
             "File",
-            self.photo.file_name.clone(),
+            lookup.photo.file_name.clone(),
         )]))
     }
 }
@@ -239,7 +239,7 @@ impl CardedNode for WallpaperLookup {
         _parent_state: Self::ParentState<'node>,
     ) -> HoverCard {
         let lookup = from_parent;
-        let sections = { lookup.section(Lookup::hover_card) };
+        let sections = lookup.section(|snapshot| Section::from(snapshot));
         self.gestures(config, from_parent).hover_card([sections])
     }
 }

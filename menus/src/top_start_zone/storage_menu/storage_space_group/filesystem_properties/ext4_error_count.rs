@@ -41,9 +41,11 @@ impl Ext4ErrorCountIndicator {
             RecordedErrors::Recorded { count, .. } => Quantity::count(count).localized_text(locale),
         }
     }
+}
 
-    pub(super) fn hover_card(&self) -> Section {
-        match self.recorded_errors {
+impl From<&Ext4ErrorCountIndicator> for Section {
+    fn from(ext4_error_count_indicator: &Ext4ErrorCountIndicator) -> Self {
+        match ext4_error_count_indicator.recorded_errors {
             RecordedErrors::Clean => Section::new(dictionary_table([LabeledValue::new(
                 "Recorded errors",
                 "none",

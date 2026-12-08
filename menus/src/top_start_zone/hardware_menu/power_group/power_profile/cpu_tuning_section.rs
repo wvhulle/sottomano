@@ -17,7 +17,7 @@ fn explained_setting(key: &str, value: String, meaning: &str) -> TableRecord<2> 
     TableRecord::with_cells(key, [value.into(), ValueCell::Hint(meaning.to_owned())])
 }
 
-pub fn cpu_tuning_sections(cpu_tuning: &CpuTuning) -> Section {
+pub fn cpu_tuning_section(cpu_tuning: &CpuTuning) -> Section {
     let driver = match &cpu_tuning.driver_mode {
         KernelSetting::Exposed(mode) => format!("{} ({mode})", cpu_tuning.driver),
         KernelSetting::NotExposed => cpu_tuning.driver.clone(),

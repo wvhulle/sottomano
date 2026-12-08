@@ -67,7 +67,7 @@ fn sung_text(timed_line: &TimedLyricLine) -> &str {
     }
 }
 
-pub(super) fn lyrics_body(track_lyrics: &TrackLyrics, played: Duration) -> Section {
+pub(super) fn lyrics_section(track_lyrics: &TrackLyrics, played: Duration) -> Section {
     let TrackLyrics::Synced(timed_lines) = track_lyrics else {
         let lookup_outcome = match track_lyrics {
             TrackLyrics::PlainOnly(_) => "LRCLIB has only unsynced lyrics for this track",
@@ -132,14 +132,14 @@ pub(super) fn singing_line<'view>(
     lyrics_snapshot.get()?.current_line(played)
 }
 
-fn lyrics_hover_card(
+fn played_lyrics_section(
     lyrics_snapshot: &SubscribedSnapshot<TrackLyrics>,
     media: &Media,
     clock: Clock,
 ) -> Section {
     lyrics_snapshot.section(|track_lyrics| {
         match media.progress.played(media.status, clock.instant) {
-            Some(played) => lyrics_body(track_lyrics, played),
+            Some(played) => lyrics_section(track_lyrics, played),
             None => Section::new(SectionWidget::paragraph(
                 "the player reports no playback position",
             )),
@@ -279,7 +279,7 @@ impl CardedNode for TrackLyricLine {
         let readings = from_parent;
         let sections: Vec<Section> = match &readings.lyrics {
             TrackLyricsLookup::Queried { lyrics, .. } => match readings.media.get() {
-                Some(media) => vec![lyrics_hover_card(lyrics, media, clock)],
+                Some(media) => vec![played_lyrics_section(lyrics, media, clock)],
                 None => vec![
                     lyrics
                         .section(|_| Section::new(SectionWidget::paragraph("no track is playing"))),

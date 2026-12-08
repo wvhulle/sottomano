@@ -38,7 +38,7 @@ use crate::{
     },
 };
 
-pub fn copilot_free_hover_card(free: &CopilotFree) -> Section {
+pub fn copilot_free_section(free: &CopilotFree) -> Section {
     let plan_row = match &free.plan {
         SubscriptionPlan::Named(plan) => Some(LabeledValue::new("Plan", plan.as_str())),
         SubscriptionPlan::Unnamed => None,
@@ -221,6 +221,6 @@ impl CardedNode for CopilotFreeQuota {
         _parent_state: Self::ParentState<'node>,
     ) -> HoverCard {
         self.gestures(config, from_parent)
-            .hover_card([self.free.section(copilot_free_hover_card)])
+            .hover_card([self.free.section(copilot_free_section)])
     }
 }

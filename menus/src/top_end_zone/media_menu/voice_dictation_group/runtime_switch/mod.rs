@@ -1,7 +1,7 @@
 use sottomano_surfaces::hover_cards::hover_card_body::hover_card_source_delivery::HoverCard;
 
 use crate::group_indicators::node_tree::{CardedNode, GroupState};
-pub(super) mod speech_runtime_sections;
+pub(super) mod speech_runtime_section;
 
 use std::borrow::Cow;
 
@@ -18,8 +18,8 @@ use sottomano_surfaces::{
 use sottomano_system_readings::voice_dictation_input::notulist_dbus_dictation::NotulistDictation;
 use sottomano_toml_config::Config;
 
-use self::speech_runtime_sections::{
-    idle_runtime_glyph, speech_runtime_glyph, speech_runtime_sections,
+use self::speech_runtime_section::{
+    idle_runtime_glyph, speech_runtime_glyph, speech_runtime_section,
 };
 use super::VoiceReadings;
 use crate::group_indicators::{
@@ -199,9 +199,9 @@ impl CardedNode for SpeechRuntime {
     ) -> HoverCard {
         let readings = from_parent;
         let sections = [
-            self.runtime.hover_card(readiness(&readings.dictation)),
+            self.runtime.section(readiness(&readings.dictation)),
             readings.engine.section(|engine| {
-                VoiceReadings::loaded_engine_body(engine, speech_runtime_sections)
+                VoiceReadings::loaded_engine_section(engine, speech_runtime_section)
             }),
         ];
         self.gestures(config, from_parent).hover_card(sections)

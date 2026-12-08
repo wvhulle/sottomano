@@ -27,7 +27,7 @@ use crate::group_indicators::node_tree::{
 
 pub(super) const ACCOUNT_NAME: &str = "Account";
 
-fn account_sections(identity: &SessionIdentity) -> Section {
+fn account_section(identity: &SessionIdentity) -> Section {
     Section::new(dictionary_table([
         LabeledValue::new("User", identity.user.clone()),
         LabeledValue::new("User id", identity.uid.to_string()),
@@ -111,7 +111,7 @@ impl CardedNode for AccountRow {
         _parent_state: Self::ParentState<'node>,
     ) -> HoverCard {
         let readings = from_parent;
-        let sections = { readings.identity.section(account_sections) };
+        let sections = { readings.identity.section(account_section) };
         self.gestures(config, from_parent).hover_card([sections])
     }
 }

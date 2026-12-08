@@ -76,7 +76,7 @@ fn gguf_metadata_rows(card: &GgufModelCard) -> Vec<LabeledValue> {
         .collect()
 }
 
-pub fn gguf_model_card_sections(gguf_model_card: &GgufModelCard) -> Section {
+pub fn gguf_model_card_section(gguf_model_card: &GgufModelCard) -> Section {
     let metadata_rows = gguf_metadata_rows(gguf_model_card);
     if metadata_rows.is_empty() {
         return Section::new(SectionWidget::paragraph("the model file has no metadata"));

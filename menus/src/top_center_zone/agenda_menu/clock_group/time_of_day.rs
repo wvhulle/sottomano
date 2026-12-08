@@ -62,11 +62,11 @@ impl SnapshotSource for LocalTime {
     }
 }
 
-impl LocalTime {
-    fn hover_card(&self) -> Section {
+impl From<&LocalTime> for Section {
+    fn from(local_time: &LocalTime) -> Self {
         Section::new(dictionary_table([
-            LabeledValue::new("UTC offset", self.at.format("%:z").to_string()),
-            LabeledValue::new("Unix time", self.at.timestamp().to_string()),
+            LabeledValue::new("UTC offset", local_time.at.format("%:z").to_string()),
+            LabeledValue::new("Unix time", local_time.at.timestamp().to_string()),
         ]))
     }
 }
@@ -184,7 +184,7 @@ impl CardedNode for TimeOfDay {
         from_parent: Self::FromParent<'node>,
         _parent_state: Self::ParentState<'node>,
     ) -> HoverCard {
-        let sections = { self.time.section(LocalTime::hover_card) };
+        let sections = self.time.section(|snapshot| Section::from(snapshot));
         self.gestures(config, from_parent).hover_card([sections])
     }
 }

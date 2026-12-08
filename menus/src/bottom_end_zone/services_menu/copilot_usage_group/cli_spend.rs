@@ -59,7 +59,7 @@ pub fn copilot_ccusage_alert(
         .with_quota_windows(ccusage.quotas(clock.utc()))
 }
 
-pub fn copilot_ccusage_hover_card(ccusage: &CopilotCcusage) -> Section {
+pub fn copilot_ccusage_section(ccusage: &CopilotCcusage) -> Section {
     let usage = &ccusage.period.usage;
     Section::new(dictionary_table([
         LabeledValue::new("Plan", "copilot-cli"),
@@ -169,6 +169,6 @@ impl CardedNode for CopilotCliSpend {
     ) -> HoverCard {
         let cli = from_parent;
         self.gestures(config, from_parent)
-            .hover_card([cli.section(copilot_ccusage_hover_card)])
+            .hover_card([cli.section(copilot_ccusage_section)])
     }
 }

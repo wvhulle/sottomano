@@ -88,7 +88,7 @@ pub fn address_section(label: &str, block: &AddressBlock) -> Section {
     Section::new(dictionary_table(entries)).titled(label)
 }
 
-pub fn family_address_sections(
+pub fn family_address_section(
     family: AddressFamily,
     ipv4_assignment: &AddressAssignment,
     ipv6_assignment: &AddressAssignment,
@@ -115,7 +115,7 @@ pub fn dns_section(servers: &[String]) -> Section {
     .titled("DNS")
 }
 
-pub fn dns_server_sections(servers: &[String]) -> Section {
+pub fn dns_server_section(servers: &[String]) -> Section {
     if servers.is_empty() {
         return Section::new(SectionWidget::paragraph("no DNS servers"));
     }
@@ -166,7 +166,7 @@ pub fn link_stats_rows(
         .collect()
 }
 
-pub fn family_router_sections(
+pub fn family_router_section(
     latencies: &GatewayLatencies,
     interface_name: &str,
     family: AddressFamily,

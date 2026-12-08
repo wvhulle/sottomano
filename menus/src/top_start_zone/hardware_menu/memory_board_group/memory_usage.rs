@@ -49,7 +49,7 @@ const FULL_PERCENT_LIMITS: SeverityLimits<i64> = SeverityLimits {
     critical: 90,
 };
 
-fn memory_processes_sections(memory_processes: &MemoryProcesses) -> Section {
+fn memory_processes_section(memory_processes: &MemoryProcesses) -> Section {
     if memory_processes.processes.is_empty() {
         return Section::new(SectionWidget::paragraph("no processes listed"));
     }
@@ -88,7 +88,7 @@ fn memory_alert<Message>(memory: &Memory, locale: Locale) -> NodeAlert<Message> 
     )
 }
 
-fn memory_hover_card(memory: &Memory) -> Section {
+fn memory_section(memory: &Memory) -> Section {
     Section::new(dictionary_table([
         LabeledValue::new("RAM used", Quantity::share(percent_fill(memory.percent()))),
         LabeledValue::new("Used", Quantity::size(memory.used)),
@@ -237,9 +237,9 @@ impl CardedNode for MemoryUsage {
         _parent_state: Self::ParentState<'node>,
     ) -> HoverCard {
         let sections: Vec<Section> = {
-            once(self.memory.section(memory_hover_card))
+            once(self.memory.section(memory_section))
                 .chain(once(
-                    self.memory_processes.section(memory_processes_sections),
+                    self.memory_processes.section(memory_processes_section),
                 ))
                 .collect()
         };

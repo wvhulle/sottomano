@@ -132,7 +132,7 @@ fn charger_rating_table(limit: &ChargerLimit) -> SectionTable {
     ])
 }
 
-pub fn charger_supply_sections(charger_supply: &ChargerSupply) -> Section {
+pub fn charger_supply_section(charger_supply: &ChargerSupply) -> Section {
     match charger_supply {
         ChargerSupply::Online(limit) => Section::new(charger_rating_table(limit)),
         ChargerSupply::NoChargerOnline => {
@@ -141,12 +141,12 @@ pub fn charger_supply_sections(charger_supply: &ChargerSupply) -> Section {
     }
 }
 
-impl PowerDraw {
-    pub fn hover_card(&self) -> Section {
-        if self.connection().feeds_from_charger() {
-            self.breakdown_on_ac()
+impl From<&PowerDraw> for Section {
+    fn from(power_draw: &PowerDraw) -> Self {
+        if power_draw.connection().feeds_from_charger() {
+            power_draw.breakdown_on_ac()
         } else {
-            self.breakdown_on_battery()
+            power_draw.breakdown_on_battery()
         }
     }
 }
@@ -292,9 +292,9 @@ impl CardedNode for PowerFlow {
         let profile = from_parent.profile;
         let sections = [
             readings.battery.section(|battery| {
-                PowerDraw::battery_draw(battery, profile.expected_draw()).hover_card()
+                Section::from(&PowerDraw::battery_draw(battery, profile.expected_draw()))
             }),
-            self.charger.section(charger_supply_sections),
+            self.charger.section(charger_supply_section),
         ];
         self.gestures(config, from_parent).hover_card(sections)
     }

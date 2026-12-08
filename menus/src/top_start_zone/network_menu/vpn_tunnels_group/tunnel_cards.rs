@@ -122,7 +122,7 @@ fn clients_entry(tunnel: &Tunnel) -> LabeledValue {
     LabeledValue::new("Clients", clients)
 }
 
-fn server_hover_card(tunnel: &Tunnel, listen_port: u32) -> Section {
+fn server_section(tunnel: &Tunnel, listen_port: u32) -> Section {
     Section::new(dictionary_table(
         [
             LabeledValue::new(tunnel.name.as_str(), "server"),
@@ -156,7 +156,7 @@ pub(super) fn server_clients_section(tunnel: &Tunnel) -> Option<Section> {
     )
 }
 
-fn client_hover_card(tunnel: &Tunnel) -> Section {
+fn client_section(tunnel: &Tunnel) -> Section {
     let peer_entries = tunnel.peers.iter().flat_map(|peer| {
         let transfer_entries =
             transfer_cells(peer.traffic)
@@ -186,7 +186,7 @@ fn client_hover_card(tunnel: &Tunnel) -> Section {
     .titled("Status")
 }
 
-fn undetermined_hover_card(tunnel: &Tunnel) -> Section {
+fn undetermined_section(tunnel: &Tunnel) -> Section {
     Section::new(dictionary_table(
         [LabeledValue::new(tunnel.name.as_str(), "tunnel")]
             .into_iter()
@@ -275,15 +275,15 @@ pub(super) fn tunnel_badge(tunnel: &Tunnel) -> ReadoutBadge {
     }
 }
 
-pub(super) fn tunnel_hover_card(tunnel: &Tunnel) -> Section {
+pub(super) fn tunnel_section(tunnel: &Tunnel) -> Section {
     match tunnel.role {
-        TunnelRole::Server { listen_port } => server_hover_card(tunnel, listen_port),
-        TunnelRole::Client => client_hover_card(tunnel),
-        TunnelRole::Undetermined => undetermined_hover_card(tunnel),
+        TunnelRole::Server { listen_port } => server_section(tunnel, listen_port),
+        TunnelRole::Client => client_section(tunnel),
+        TunnelRole::Undetermined => undetermined_section(tunnel),
     }
 }
 
-pub(super) fn tunnel_address_sections(tunnel_address: &TunnelAddress) -> Section {
+pub(super) fn tunnel_address_section(tunnel_address: &TunnelAddress) -> Section {
     match tunnel_address {
         TunnelAddress::Assigned(tunnel_ip) => Section::new(dictionary_table([LabeledValue::new(
             "IP",

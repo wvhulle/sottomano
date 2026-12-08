@@ -144,7 +144,7 @@ fn policy_ssh_section(ssh_rules: &[PolicySshRule]) -> Section {
     ))
 }
 
-fn tailscale_policy_file_sections(tailscale_policy_file: &TailscalePolicyFile) -> Section {
+fn tailscale_policy_file_section(tailscale_policy_file: &TailscalePolicyFile) -> Section {
     let exit_node_approvers_entry = (!tailscale_policy_file.exit_node_auto_approvers.is_empty())
         .then(|| {
             LabeledValue::new(
@@ -287,7 +287,7 @@ impl CardedNode for PolicyFile {
                 .titled(ADMINISTRATION_TITLE),
             ],
             PolicyFileAccess::ApiToken { policy_file, .. } => vec![
-                policy_file.section(tailscale_policy_file_sections),
+                policy_file.section(tailscale_policy_file_section),
                 policy_file
                     .derived_section(|grants: &PolicyGrants| policy_rule_section(&grants.rules)),
                 policy_file.derived_section(|acls: &PolicyAcls| policy_rule_section(&acls.rules)),
