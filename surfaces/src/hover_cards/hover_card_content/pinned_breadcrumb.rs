@@ -22,17 +22,18 @@ impl HoverCardContent<'_> {
         breadcrumb: &PinnedBreadcrumb,
     ) -> Element<'static, PopupMessage> {
         let group_name = self.small_dim_text(breadcrumb.group_title.to_string());
-        let trail: Element<'static, PopupMessage> = match &breadcrumb.pin.entry {
-            GroupMenuPin::Group(_) => group_name.into(),
-            GroupMenuPin::Item(indicator_key) => row([
-                group_name.into(),
-                self.small_dim_text("\u{203a}".to_owned()).into(),
-                self.bold_title(&indicator_key.name).into(),
-            ])
-            .spacing(self.config.theme.spacing.item_gap)
-            .align_y(Vertical::Center)
-            .into(),
+        let pinned_entry = match &breadcrumb.pin.entry {
+            GroupMenuPin::Group(_) => self.small_dim_text("whole group".to_owned()),
+            GroupMenuPin::Item(indicator_key) => self.bold_title(&indicator_key.name),
         };
+        let trail: Element<'static, PopupMessage> = row([
+            group_name.into(),
+            self.small_dim_text("\u{203a}".to_owned()).into(),
+            pinned_entry.into(),
+        ])
+        .spacing(self.config.theme.spacing.item_gap)
+        .align_y(Vertical::Center)
+        .into();
         container(
             row([
                 container(trail)
