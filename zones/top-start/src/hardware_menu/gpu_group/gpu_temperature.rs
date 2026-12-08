@@ -102,8 +102,6 @@ pub struct GpuTemperature {
     pub state: IndicatorState,
 }
 
-impl GpuTemperature {}
-
 impl PanelNode for GpuTemperature {
     type Message = NodeStateMessage;
     type FromParent<'parent> = &'parent GpuDevice;

@@ -2,7 +2,7 @@ id: hover-card-outside-card-lookup
 language: rust
 severity: error
 message: "`HoverCard::new` inside the menus bypasses the one path from a hovered target to its card."
-note: Rows and groups describe their card as a NodeCard of sections and press actions. Only the shell and the showcase turn a hovered target into a HoverCard; inside the menus only described_hover_card and the menu handle's handle_card construct one.
+note: Rows and groups build their card with NodeGestures::hover_card from their sections, so the press actions come from the same gestures the row reacts to. Only the shell and the showcase turn a hovered target into a HoverCard; inside the menus only NodeGestures::hover_card, described_hover_card and the menu handle's handle_card construct one.
 ignores:
   - "**/*_tests.rs"
 files:
@@ -27,3 +27,11 @@ rule:
             any:
             - pattern: described_hover_card
             - pattern: handle_card
+      - inside:
+          kind: impl_item
+          stopBy: end
+          has:
+            field: type
+            pattern:
+              context: "type Gestures = NodeGestures<$$$ARGUMENTS>;"
+              selector: generic_type

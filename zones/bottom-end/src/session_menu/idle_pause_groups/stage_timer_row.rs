@@ -41,8 +41,6 @@ impl From<NodeStateMessage> for StageTimerMessage {
     }
 }
 
-impl StageTimerRow {}
-
 impl PanelNode for StageTimerRow {
     type Message = StageTimerMessage;
     type FromParent<'parent> = &'parent IdleReadings;

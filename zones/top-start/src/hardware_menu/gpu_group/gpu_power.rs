@@ -63,8 +63,6 @@ pub struct GpuPower {
     pub state: IndicatorState,
 }
 
-impl GpuPower {}
-
 impl PanelNode for GpuPower {
     type Message = NodeStateMessage;
     type FromParent<'parent> = &'parent GpuDevice;

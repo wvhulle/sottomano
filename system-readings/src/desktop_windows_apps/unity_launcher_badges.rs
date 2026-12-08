@@ -88,8 +88,6 @@ pub struct LauncherEntries {
     pub by_app: HashMap<String, LauncherEntry>,
 }
 
-impl LauncherEntries {}
-
 #[allow(clippy::cast_precision_loss)]
 fn number(props: &HashMap<String, OwnedValue>, key: &str) -> Option<f64> {
     let value = props.get(key)?;

@@ -82,8 +82,6 @@ pub struct SeatRow {
     pub state: IndicatorState,
 }
 
-impl SeatRow {}
-
 impl PanelNode for SeatRow {
     type Message = NodeStateMessage;
     type FromParent<'parent> = &'parent LoginSessionReadings;

@@ -35,8 +35,6 @@ pub struct ModemData {
     pub state: IndicatorState,
 }
 
-impl ModemData {}
-
 impl PanelNode for ModemData {
     type Message = NodeStateMessage;
     type FromParent<'parent> = &'parent MobileModemReadings;

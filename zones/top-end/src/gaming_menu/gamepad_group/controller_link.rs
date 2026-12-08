@@ -272,8 +272,6 @@ pub struct ControllerLinkRow {
     pub state: IndicatorState,
 }
 
-impl ControllerLinkRow {}
-
 impl PanelNode for ControllerLinkRow {
     type Message = NodeStateMessage;
     type FromParent<'parent> = ControllerRowFromParent<'parent>;

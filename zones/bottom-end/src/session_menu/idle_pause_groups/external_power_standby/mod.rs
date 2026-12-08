@@ -108,8 +108,6 @@ impl From<NodeStateMessage> for StandbyMessage {
     }
 }
 
-impl StandbyRow {}
-
 impl PanelNode for StandbyRow {
     type Message = StandbyMessage;
     type FromParent<'parent> = &'parent IdleReadings;

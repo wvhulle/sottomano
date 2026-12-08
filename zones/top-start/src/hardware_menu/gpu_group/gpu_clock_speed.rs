@@ -123,8 +123,6 @@ impl From<NodeStateMessage> for GpuCoreClockMessage {
     }
 }
 
-impl GpuCoreClock {}
-
 impl PanelNode for GpuCoreClock {
     type Message = GpuCoreClockMessage;
     type FromParent<'parent> = &'parent GpuDevice;

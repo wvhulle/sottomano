@@ -54,8 +54,6 @@ pub struct SlotOccupancyRow {
     pub state: IndicatorState,
 }
 
-impl SlotOccupancyRow {}
-
 impl PanelNode for SlotOccupancyRow {
     type Message = NodeStateMessage;
     type FromParent<'parent> = &'parent LlamaServer;

@@ -41,8 +41,6 @@ impl From<NodeStateMessage> for DoNotDisturbMessage {
     }
 }
 
-impl DoNotDisturb {}
-
 impl PanelNode for DoNotDisturb {
     type Message = DoNotDisturbMessage;
     type FromParent<'parent> = NotificationFromParent<'parent>;

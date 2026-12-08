@@ -100,8 +100,6 @@ impl From<NodeStateMessage> for ServiceManagerMessage {
     }
 }
 
-impl ServiceManagerRow {}
-
 impl PanelNode for ServiceManagerRow {
     type Message = ServiceManagerMessage;
     type FromParent<'parent> = &'parent LoginSessionReadings;

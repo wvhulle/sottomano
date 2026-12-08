@@ -199,8 +199,6 @@ pub struct RadioEstimate {
     pub state: IndicatorState,
 }
 
-impl RadioEstimate {}
-
 impl PanelNode for RadioEstimate {
     type Message = NodeStateMessage;
     type FromParent<'parent> = &'parent SubscribedSnapshot<LocationUpdate>;

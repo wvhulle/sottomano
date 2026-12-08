@@ -33,8 +33,6 @@ pub struct GameProcessesRow {
     pub state: IndicatorState,
 }
 
-impl GameProcessesRow {}
-
 impl PanelNode for GameProcessesRow {
     type Message = NodeStateMessage;
     type FromParent<'parent> = GameRowFromParent<'parent>;

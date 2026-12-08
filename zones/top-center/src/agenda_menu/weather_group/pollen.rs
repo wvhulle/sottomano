@@ -273,8 +273,6 @@ pub struct PollenSource {
     pub state: IndicatorState,
 }
 
-impl PollenSource {}
-
 impl PanelNode for PollenSource {
     type Message = NodeStateMessage;
     type FromParent<'parent> = &'parent SubscribedSnapshot<Pollen>;

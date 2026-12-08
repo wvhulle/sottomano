@@ -46,8 +46,6 @@ pub struct AccountRow {
     pub state: IndicatorState,
 }
 
-impl AccountRow {}
-
 impl PanelNode for AccountRow {
     type Message = NodeStateMessage;
     type FromParent<'parent> = &'parent LoginSessionReadings;

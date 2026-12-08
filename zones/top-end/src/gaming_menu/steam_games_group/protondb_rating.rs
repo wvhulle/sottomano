@@ -112,8 +112,6 @@ impl From<NodeStateMessage> for ProtonDbMessage {
     }
 }
 
-impl ProtonDbRow {}
-
 impl PanelNode for ProtonDbRow {
     type Message = ProtonDbMessage;
     type FromParent<'parent> = ();

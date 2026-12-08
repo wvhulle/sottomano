@@ -141,8 +141,6 @@ pub struct ControllerBatteryRow {
     pub state: IndicatorState,
 }
 
-impl ControllerBatteryRow {}
-
 impl PanelNode for ControllerBatteryRow {
     type Message = NodeStateMessage;
     type FromParent<'parent> = ControllerRowFromParent<'parent>;

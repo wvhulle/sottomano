@@ -61,8 +61,6 @@ pub struct RuntimeConfiguration {
     pub state: IndicatorState,
 }
 
-impl RuntimeConfiguration {}
-
 impl PanelNode for RuntimeConfiguration {
     type Message = NodeStateMessage;
     type FromParent<'parent> = &'parent VoiceReadings;

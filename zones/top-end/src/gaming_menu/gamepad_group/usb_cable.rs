@@ -126,8 +126,6 @@ pub struct UsbCableRow {
     pub state: IndicatorState,
 }
 
-impl UsbCableRow {}
-
 impl PanelNode for UsbCableRow {
     type Message = UsbCableMessage;
     type FromParent<'parent> = ControllerRowFromParent<'parent>;

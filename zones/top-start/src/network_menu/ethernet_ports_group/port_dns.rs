@@ -26,8 +26,6 @@ pub struct PortDns {
     pub state: IndicatorState,
 }
 
-impl PortDns {}
-
 impl PanelNode for PortDns {
     type Message = NodeStateMessage;
     type FromParent<'parent> = &'parent EthernetPortReadings;

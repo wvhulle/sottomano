@@ -8,8 +8,6 @@ use sottomano_toml_config::Config;
 
 use super::LoginSessionGroup;
 
-impl LoginSessionGroup {}
-
 impl LoginSessionGroup {
     #[must_use]
     pub fn name(&self) -> NodeName {

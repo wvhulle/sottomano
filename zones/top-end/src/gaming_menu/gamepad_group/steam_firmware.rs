@@ -97,8 +97,6 @@ pub struct SteamFirmwareRow {
     pub state: IndicatorState,
 }
 
-impl SteamFirmwareRow {}
-
 impl PanelNode for SteamFirmwareRow {
     type Message = NodeStateMessage;
     type FromParent<'parent> = ControllerRowFromParent<'parent>;

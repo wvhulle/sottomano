@@ -35,8 +35,6 @@ pub struct GenerationRateRow {
     pub state: IndicatorState,
 }
 
-impl GenerationRateRow {}
-
 impl PanelNode for GenerationRateRow {
     type Message = NodeStateMessage;
     type FromParent<'parent> = &'parent LlamaServer;

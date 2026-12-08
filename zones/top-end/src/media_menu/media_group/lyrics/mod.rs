@@ -156,8 +156,6 @@ pub struct TrackLyricLine {
     pub state: IndicatorState,
 }
 
-impl TrackLyricLine {}
-
 impl PanelNode for TrackLyricLine {
     type Message = NodeStateMessage;
     type FromParent<'parent> = &'parent PlayerReadings;

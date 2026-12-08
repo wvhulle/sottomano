@@ -32,8 +32,6 @@ pub struct WeatherLocation {
     pub state: IndicatorState,
 }
 
-impl WeatherLocation {}
-
 impl PanelNode for WeatherLocation {
     type Message = NodeStateMessage;
     type FromParent<'parent> = &'parent SubscribedSnapshot<LocationUpdate>;

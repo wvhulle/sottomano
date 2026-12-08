@@ -100,8 +100,6 @@ pub struct PortLink {
     pub state: IndicatorState,
 }
 
-impl PortLink {}
-
 impl PortLink {
     pub fn icon_view<'node>(
         config: &Config,

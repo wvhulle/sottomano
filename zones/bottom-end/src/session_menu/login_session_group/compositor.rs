@@ -122,8 +122,6 @@ impl From<NodeStateMessage> for CompositorMessage {
     }
 }
 
-impl CompositorRow {}
-
 impl PanelNode for CompositorRow {
     type Message = CompositorMessage;
     type FromParent<'parent> = &'parent LoginSessionReadings;

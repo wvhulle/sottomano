@@ -101,8 +101,6 @@ enum CacheChange {
     Layout,
 }
 
-impl CacheChange {}
-
 enum WallpaperLookup {
     Cached(String),
     QueryDaemon,

@@ -105,8 +105,6 @@ pub struct TrayHost {
     pub session_bus: zbus::Connection,
 }
 
-impl TrayHost {}
-
 fn adapt_tooltip(item: &StatusNotifierItem) -> TrayTooltip {
     match &item.tool_tip {
         Some(tip) => tray_tooltip(tip.title.clone(), tip.description.clone()),

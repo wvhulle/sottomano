@@ -158,8 +158,6 @@ impl From<NodeStateMessage> for SeekPositionMessage {
     }
 }
 
-impl SeekPosition {}
-
 impl PanelNode for SeekPosition {
     type Message = SeekPositionMessage;
     type FromParent<'parent> = &'parent PlayerReadings;

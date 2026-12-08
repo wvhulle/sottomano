@@ -48,8 +48,6 @@ impl From<NodeStateMessage> for AlertSoundMessage {
     }
 }
 
-impl AlertSoundSwitch {}
-
 impl PanelNode for AlertSoundSwitch {
     type Message = AlertSoundMessage;
     type FromParent<'parent> = NotificationFromParent<'parent>;

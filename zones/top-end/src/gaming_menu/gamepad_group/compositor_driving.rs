@@ -74,8 +74,6 @@ impl From<NodeStateMessage> for CompositorDrivingMessage {
     }
 }
 
-impl CompositorDrivingRow {}
-
 impl PanelNode for CompositorDrivingRow {
     type Message = CompositorDrivingMessage;
     type FromParent<'parent> = ControllerRowFromParent<'parent>;

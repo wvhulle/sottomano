@@ -92,8 +92,6 @@ pub struct WallpaperArticleLink {
     pub state: IndicatorState,
 }
 
-impl WallpaperArticleLink {}
-
 impl PanelNode for WallpaperArticleLink {
     type Message = NodeStateMessage;
     type FromParent<'parent> = &'parent SubscribedSnapshot<Lookup>;

@@ -47,8 +47,6 @@ impl From<NodeStateMessage> for AllMobileRadiosMessage {
     }
 }
 
-impl AllMobileRadios {}
-
 impl PanelNode for AllMobileRadios {
     type Message = AllMobileRadiosMessage;
     type FromParent<'parent> = &'parent MobileModemReadings;

@@ -14,8 +14,8 @@ use iced::{
 };
 use sottomano_panel_nodes::group_indicators::{
     node_tree::{
-        CascadeGroup, DrawPlacement, GroupState, Liveness, NodeAction, NodeStateMessage, NodeValue,
-        PanelNode, RestoredStates,
+        CascadeGroup, DrawPlacement, GroupState, Liveness, NodeAction, NodeGestures,
+        NodeStateMessage, NodeValue, PanelNode, RestoredStates,
     },
     subscribed_snapshot::SubscribedSnapshot,
 };
@@ -217,11 +217,10 @@ impl StorageSpaceGroup {
             .find(|card| card.state.identity == *identity)
         {
             Some(card) => card.card(config, clock, row),
-            None if *identity == self.discovery_state.identity => Some(HoverCard::new(
-                [mount_discovery_section(&self.discovery)],
-                Vec::new(),
-                Vec::new(),
-            )),
+            None if *identity == self.discovery_state.identity => Some(
+                NodeGestures::<StorageSpaceMessage>::default()
+                    .hover_card([mount_discovery_section(&self.discovery)]),
+            ),
             None => None,
         }
     }

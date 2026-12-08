@@ -85,8 +85,6 @@ pub struct WallpaperPhoto {
     pub state: IndicatorState,
 }
 
-impl WallpaperPhoto {}
-
 impl PanelNode for WallpaperPhoto {
     type Message = NodeStateMessage;
     type FromParent<'parent> = &'parent SubscribedSnapshot<Lookup>;

@@ -47,8 +47,6 @@ impl From<NodeStateMessage> for AllWifiRadiosMessage {
     }
 }
 
-impl AllWifiRadios {}
-
 impl PanelNode for AllWifiRadios {
     type Message = AllWifiRadiosMessage;
     type FromParent<'parent> = &'parent WifiAdapterReadings;

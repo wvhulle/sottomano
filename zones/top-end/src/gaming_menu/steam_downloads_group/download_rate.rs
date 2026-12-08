@@ -145,8 +145,6 @@ pub struct HiddenEntriesRow {
     pub state: IndicatorState,
 }
 
-impl HiddenEntriesRow {}
-
 impl PanelNode for HiddenEntriesRow {
     type Message = DownloadRowMessage;
     type FromParent<'parent> = HiddenEntriesFromParent;

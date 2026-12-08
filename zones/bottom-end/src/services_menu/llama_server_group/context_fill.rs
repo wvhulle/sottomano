@@ -80,8 +80,6 @@ pub struct ContextFillRow {
     pub state: IndicatorState,
 }
 
-impl ContextFillRow {}
-
 impl PanelNode for ContextFillRow {
     type Message = NodeStateMessage;
     type FromParent<'parent> = &'parent LlamaServer;

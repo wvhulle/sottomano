@@ -65,8 +65,6 @@ impl From<NodeStateMessage> for AdapterPowerMessage {
     }
 }
 
-impl AdapterPowerControl {}
-
 impl PanelNode for AdapterPowerControl {
     type Message = AdapterPowerMessage;
     type FromParent<'parent> = &'parent BluetoothAdapterReadings;

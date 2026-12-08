@@ -84,8 +84,6 @@ pub struct CopilotCliSpend {
     pub state: IndicatorState,
 }
 
-impl CopilotCliSpend {}
-
 impl PanelNode for CopilotCliSpend {
     type Message = NodeStateMessage;
     type FromParent<'parent> = &'parent SubscribedSnapshot<CopilotCcusage>;

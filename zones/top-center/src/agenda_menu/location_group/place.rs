@@ -131,8 +131,6 @@ pub struct PlaceFix {
     pub state: IndicatorState,
 }
 
-impl PlaceFix {}
-
 impl PanelNode for PlaceFix {
     type Message = NodeStateMessage;
     type FromParent<'parent> = &'parent SubscribedSnapshot<LocationUpdate>;

@@ -247,8 +247,6 @@ const FAILED_LOOK: StatusLook = StatusLook {
     severity: Severity::Critical,
 };
 
-impl HibernateDelayFailureRow {}
-
 impl PanelNode for HibernateDelayFailureRow {
     type Message = NodeStateMessage;
     type FromParent<'parent> = &'parent IdleReadings;

@@ -160,8 +160,6 @@ pub struct IdleTimelineRow {
     pub state: IndicatorState,
 }
 
-impl IdleTimelineRow {}
-
 impl PanelNode for IdleTimelineRow {
     type Message = NodeStateMessage;
     type FromParent<'parent> = &'parent IdleReadings;

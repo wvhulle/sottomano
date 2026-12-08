@@ -30,8 +30,6 @@ pub struct LocationSource {
     pub state: IndicatorState,
 }
 
-impl LocationSource {}
-
 impl PanelNode for LocationSource {
     type Message = NodeStateMessage;
     type FromParent<'parent> = &'parent SubscribedSnapshot<LocationUpdate>;

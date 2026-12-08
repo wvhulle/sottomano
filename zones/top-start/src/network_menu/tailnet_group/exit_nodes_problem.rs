@@ -35,8 +35,6 @@ pub struct ExitNodesProblem {
     pub state: IndicatorState,
 }
 
-impl ExitNodesProblem {}
-
 impl PanelNode for ExitNodesProblem {
     type Message = NodeStateMessage;
     type FromParent<'parent> = &'parent TailnetReadings;

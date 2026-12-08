@@ -256,8 +256,6 @@ pub struct SubvolumeUsageFailure {
     pub state: IndicatorState,
 }
 
-impl SubvolumeUsageFailure {}
-
 impl PanelNode for SubvolumeUsageFailure {
     type Message = NodeStateMessage;
     type FromParent<'parent> = &'parent FilesystemReadings;

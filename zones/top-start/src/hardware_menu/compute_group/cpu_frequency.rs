@@ -59,8 +59,6 @@ pub struct CpuFrequency {
     pub state: IndicatorState,
 }
 
-impl CpuFrequency {}
-
 impl PanelNode for CpuFrequency {
     type Message = NodeStateMessage;
     type FromParent<'parent> = &'parent ComputeReadings;

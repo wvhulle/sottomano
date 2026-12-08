@@ -3,5 +3,7 @@ valid:
   - "fn wifi_card(&self) -> Vec<Section> { self.wifi.hover_card_with(vec![Section::new(\"Radio\", dictionary_table([]))]) }"
   - "impl DesktopShell { fn described_hover_card(&self, target: &HoverTarget) -> Option<HoverCard> { HoverCard::new(self.sections(target), CardHeader::Unheaded) } }"
   - "mod tests { fn card() -> Option<HoverCard> { HoverCard::new([], CardHeader::Unheaded) } }"
+  - "impl<Message> NodeGestures<'_, Message> { fn hover_card(&self, sections: Vec<Section>) -> HoverCard { HoverCard::new(sections, self.press_actions(), Vec::new()) } }"
 invalid:
   - "fn wifi_card(sections: Vec<Section>) -> Option<HoverCard> { HoverCard::new(sections, CardHeader::Unheaded) }"
+  - "impl WifiRow { fn hover_card(&self, sections: Vec<Section>) -> HoverCard { HoverCard::new(sections, Vec::new(), Vec::new()) } }"

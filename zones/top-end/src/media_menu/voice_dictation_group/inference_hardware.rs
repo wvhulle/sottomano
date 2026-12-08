@@ -106,8 +106,6 @@ pub struct InferenceHardware {
     pub state: IndicatorState,
 }
 
-impl InferenceHardware {}
-
 impl PanelNode for InferenceHardware {
     type Message = NodeStateMessage;
     type FromParent<'parent> = &'parent VoiceReadings;

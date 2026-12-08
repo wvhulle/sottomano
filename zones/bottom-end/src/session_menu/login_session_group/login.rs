@@ -150,8 +150,6 @@ impl From<NodeStateMessage> for LoginMessage {
     }
 }
 
-impl LoginRow {}
-
 impl PanelNode for LoginRow {
     type Message = LoginMessage;
     type FromParent<'parent> = &'parent LoginSessionReadings;

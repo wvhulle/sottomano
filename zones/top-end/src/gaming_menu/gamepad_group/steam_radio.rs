@@ -97,8 +97,6 @@ pub struct SteamRadioRow {
     pub state: IndicatorState,
 }
 
-impl SteamRadioRow {}
-
 impl PanelNode for SteamRadioRow {
     type Message = NodeStateMessage;
     type FromParent<'parent> = ControllerRowFromParent<'parent>;

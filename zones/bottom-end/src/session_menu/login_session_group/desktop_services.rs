@@ -94,8 +94,6 @@ impl From<NodeStateMessage> for DesktopServicesMessage {
     }
 }
 
-impl DesktopServicesRow {}
-
 impl PanelNode for DesktopServicesRow {
     type Message = DesktopServicesMessage;
     type FromParent<'parent> = &'parent LoginSessionReadings;
