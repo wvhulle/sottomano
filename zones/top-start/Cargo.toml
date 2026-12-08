@@ -10,7 +10,6 @@ workspace = true
 
 [dependencies]
 sottomano-panel-nodes = { path = "../../panel-nodes" }
-sottomano-top-end-zone = { path = "../top-end" }
 sottomano-surfaces = { path = "../../surfaces" }
 corredo = { path = "../../corredo", features = ["chrono", "karaoke", "markup"] }
 sottomano-toml-config = { path = "../../toml-config" }

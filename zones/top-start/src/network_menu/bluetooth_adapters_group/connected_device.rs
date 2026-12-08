@@ -5,11 +5,14 @@ use iced::{
     Alignment, Element,
     widget::{Space, row},
 };
-use sottomano_panel_nodes::group_indicators::{
-    gauge::{Gauge, percent_fill},
-    node_tree::{
-        CardedNode, DrawPlacement, GestureResponse, GroupState, IndicatorState, NodeAction,
-        NodeGesture, NodeGestures, NodeStateMessage, PanelItem, PanelNode,
+use sottomano_panel_nodes::{
+    gamepad_roster::GamepadRoster,
+    group_indicators::{
+        gauge::{Gauge, percent_fill},
+        node_tree::{
+            CardedNode, DrawPlacement, GestureResponse, GroupState, IndicatorState, NodeAction,
+            NodeGesture, NodeGestures, NodeStateMessage, PanelItem, PanelNode,
+        },
     },
 };
 use sottomano_surfaces::{
@@ -42,7 +45,6 @@ use sottomano_system_readings::{
     systemd_units_journal::journal_device_kernel_errors::DeviceKernelError,
 };
 use sottomano_toml_config::{Config, severity::Severity};
-use sottomano_top_end_zone::gaming_menu::gamepad_group::GamepadGroup;
 
 use super::{
     bluetooth_adapter::BluetoothAdapterReadings,
@@ -121,7 +123,7 @@ fn charging_description(charging: ChargeStatus) -> Option<&'static str> {
 #[derive(Clone, Copy)]
 pub struct PeripheralRowFromParent<'parent> {
     pub readings: &'parent BluetoothAdapterReadings,
-    pub gamepad: &'parent GamepadGroup,
+    pub gamepad_roster: &'parent GamepadRoster,
     pub reconnects: &'parent ReconnectHistory,
 }
 
@@ -151,11 +153,8 @@ impl ConnectedPeripheral {
         reconnects.recent_reconnects(&self.device.address, clock.utc())
     }
 
-    fn input_reports(&self, gamepad: &GamepadGroup) -> InputReports {
-        match gamepad
-            .readings
-            .report_timing_for_address(&self.device.address)
-        {
+    fn input_reports(&self, gamepad_roster: &GamepadRoster) -> InputReports {
+        match gamepad_roster.report_timing_for_address(&self.device.address) {
             Some(timing) => InputReports::Streamed(MeasuredReportTiming::Measured(timing)),
             None => InputReports::NotStreamed,
         }
@@ -192,7 +191,7 @@ impl ConnectedPeripheral {
         input: PeripheralRowFromParent<'_>,
         clock: Clock,
     ) -> ConnectionStability {
-        let lossy_reports = match self.input_reports(input.gamepad) {
+        let lossy_reports = match self.input_reports(input.gamepad_roster) {
             InputReports::Streamed(report_timing) => {
                 report_timing.report_health() == ReportHealth::Degraded
             }
@@ -352,7 +351,7 @@ impl CardedNode for ConnectedPeripheral {
         _parent_state: Self::ParentState<'node>,
     ) -> HoverCard {
         let sections: Vec<Section> = {
-            let input_reports = match self.input_reports(from_parent.gamepad) {
+            let input_reports = match self.input_reports(from_parent.gamepad_roster) {
                 InputReports::Streamed(report_timing) => {
                     vec![Section {
                         title: "Input reports, last 2 s",

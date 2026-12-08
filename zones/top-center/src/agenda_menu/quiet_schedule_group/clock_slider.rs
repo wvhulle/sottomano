@@ -6,15 +6,15 @@ use corredo::{
     press_actions::MouseGesture,
 };
 use iced::{Element, widget::Space};
-use sottomano_bottom_end_zone::session_menu::idle_pause_groups::idle_notify_ladder::{
-    IdleTimeout, position, timeout_at,
-};
-use sottomano_panel_nodes::group_indicators::{
-    node_tree::{
-        CardedNode, DrawPlacement, GestureResponse, GroupState, IndicatorState, NodeAction,
-        NodeGesture, NodeGestures, NodeStateMessage, PanelItem, PanelNode,
+use sottomano_panel_nodes::{
+    group_indicators::{
+        node_tree::{
+            CardedNode, DrawPlacement, GestureResponse, GroupState, IndicatorState, NodeAction,
+            NodeGesture, NodeGestures, NodeStateMessage, PanelItem, PanelNode,
+        },
+        slider_control::{ControlMessage, SliderControl, SliderShownIndicator},
     },
-    slider_control::{ControlMessage, SliderControl, SliderShownIndicator},
+    idle_chain::idle_notify_ladder::{IdleTimeout, position, timeout_at},
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,

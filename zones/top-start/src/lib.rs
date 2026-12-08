@@ -3,6 +3,7 @@ pub mod network_menu;
 pub mod storage_menu;
 use iced::{Element, Subscription};
 use sottomano_panel_nodes::{
+    gamepad_roster::GamepadRoster,
     group_indicators::node_tree::{DrawPlacement, NodeAction, NodeStateMessage, PanelNode},
     group_menus::{group_menu_state::GroupMenuTopic, group_menu_view::MenuHandleBadge},
     menu_update::ShellRequest,
@@ -10,7 +11,6 @@ use sottomano_panel_nodes::{
 };
 use sottomano_surfaces::{background_runtime::clock::Clock, hover_cards::HoverCardMessage};
 use sottomano_toml_config::Config;
-use sottomano_top_end_zone::gaming_menu::gamepad_group::GamepadGroup;
 
 use crate::{
     hardware_menu::{HardwareMenu, menu_routing::HardwareMenuMessage},
@@ -36,7 +36,7 @@ pub enum TopStartMessage {
 #[derive(Clone, Copy)]
 pub struct TopStartFromParent<'parent> {
     pub handles: ZoneHandles<'parent>,
-    pub gamepad: &'parent GamepadGroup,
+    pub gamepad_roster: &'parent GamepadRoster,
 }
 
 impl PanelNode for TopStartZone {
@@ -84,7 +84,7 @@ impl PanelNode for TopStartZone {
                             config,
                             clock,
                             DrawPlacement::PanelItem,
-                            from_parent.gamepad,
+                            from_parent.gamepad_roster,
                             (),
                         )
                         .map(TopStartMessage::Network),

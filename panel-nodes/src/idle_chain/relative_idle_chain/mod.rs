@@ -4,7 +4,7 @@ use sottomano_system_readings::login_session_presence::{
     idle_session_actions::IdleAction, session_power_actions::SessionAction,
 };
 
-use crate::session_menu::idle_pause_groups::idle_notify_ladder::{ActionTrigger, ArmedIdleChain};
+use crate::idle_chain::idle_notify_ladder::{ActionTrigger, ArmedIdleChain};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum StageSetting {

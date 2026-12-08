@@ -17,12 +17,12 @@ use iced::{
     Alignment, Element, Subscription,
     widget::{Row, Space, row},
 };
-use sottomano_bottom_end_zone::session_menu::RowSelection;
 use sottomano_panel_nodes::group_indicators::{
     node_tree::{
         DrawPlacement, GestureResponse, GroupState, IndicatorState, NodeAction, NodeGesture,
         NodeGestures, NodeStateMessage, PanelItem, PanelNode, PinState, Presence, RestoredStates,
     },
+    row_selection::RowSelection,
     subscribed_snapshot::SubscribedSnapshot,
 };
 use sottomano_surfaces::{

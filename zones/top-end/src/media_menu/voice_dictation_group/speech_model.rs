@@ -6,13 +6,15 @@ use corredo::{
 };
 use iced::{Element, widget::Space};
 use notulist_client::{DictationEngine, EngineState, ModelLoadError};
-use sottomano_bottom_end_zone::services_menu::llama_server_group::huggingface_hub_sections::hugging_face_model_card_section;
-use sottomano_panel_nodes::group_indicators::{
-    indicator_alert::NodeAlert,
-    node_tree::{
-        CardedNode, DrawPlacement, GroupState, IndicatorState, NodeAction, NodeStateMessage,
-        NodeValue, PanelItem, PanelNode,
+use sottomano_panel_nodes::{
+    group_indicators::{
+        indicator_alert::NodeAlert,
+        node_tree::{
+            CardedNode, DrawPlacement, GroupState, IndicatorState, NodeAction, NodeStateMessage,
+            NodeValue, PanelItem, PanelNode,
+        },
     },
+    huggingface_hub_sections::hugging_face_model_card_section,
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,

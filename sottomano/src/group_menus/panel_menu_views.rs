@@ -124,7 +124,7 @@ impl DesktopShell {
                     config,
                     clock,
                     layout,
-                    &menus.top_end.gaming.gamepad_group,
+                    &menus.top_end.gaming.gamepad_group.readings.roster,
                 ),
                 PanelMenusMessage::from,
             ),
@@ -229,7 +229,7 @@ impl DesktopShell {
                 key,
                 config,
                 clock,
-                &menus.top_end.gaming.gamepad_group,
+                &menus.top_end.gaming.gamepad_group.readings.roster,
             ),
             GroupMenuTopic::Agenda => menus.top_center.agenda.card(
                 key,

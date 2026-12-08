@@ -19,6 +19,7 @@ use sottomano_panel_nodes::group_indicators::{
         DrawPlacement, GroupState, IndicatorState, Liveness, NodeAction, NodeStateMessage,
         PanelItem, PanelNode, PinState, Presence,
     },
+    row_selection::RowSelection,
     subscribed_snapshot::SubscribedSnapshot,
 };
 use sottomano_surfaces::{
@@ -44,7 +45,6 @@ use self::{
     seat::{SEAT_NAME, SeatRow},
     service_manager::{SERVICE_MANAGER_NAME, ServiceManagerMessage, ServiceManagerRow},
 };
-use super::RowSelection;
 
 #[derive(Default)]
 pub struct LoginSessionReadings {

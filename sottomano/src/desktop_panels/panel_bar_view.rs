@@ -125,7 +125,7 @@ impl DesktopShell {
                     DrawPlacement::PanelItem,
                     TopStartFromParent {
                         handles,
-                        gamepad: &menus.top_end.gaming.gamepad_group,
+                        gamepad_roster: &menus.top_end.gaming.gamepad_group.readings.roster,
                     },
                     (),
                 )

@@ -3,12 +3,10 @@ mod external_power_standby;
 mod hibernate_delay;
 mod idle_group_update;
 mod idle_group_views;
-pub mod idle_notify_ladder;
 mod idle_pause_group;
 mod idle_timeline;
 mod pause_blocker_indicators;
 mod pause_group_elements;
-mod relative_idle_chain;
 mod sqlite_idle_delays;
 mod stage_schedule_cards;
 mod stage_timer_row;
@@ -22,6 +20,13 @@ use iced::{
 };
 use sottomano_panel_nodes::{
     group_indicators::{slider_control::ControlMessage, subscribed_snapshot::SubscribedSnapshot},
+    idle_chain::{
+        idle_notify_ladder::{
+            ArmedIdleChain, IdleTimeout, performed_idle_action_edges,
+            timer::{IdleTimer, TimerChange},
+        },
+        relative_idle_chain::StageSetting,
+    },
     menu_update::ScreenOffOverride,
 };
 use sottomano_surfaces::background_runtime::{clock::Clock, sqlite_singleton_flag};
@@ -53,15 +58,7 @@ use self::{
 };
 pub use self::{
     idle_pause_group::{IdlePauseGroups, IdlePauseMessage},
-    relative_idle_chain::{
-        HibernateDelayDemand, ResolvedIdleChain, ScheduledAfterIdle, StageSchedule, StageSetting,
-        StandbyArming, SuspendThenHibernateSupport,
-    },
     sqlite_idle_delays::Timeouts,
-};
-use crate::session_menu::idle_pause_groups::idle_notify_ladder::{
-    ArmedIdleChain, IdleTimeout, performed_idle_action_edges,
-    timer::{IdleTimer, TimerChange},
 };
 
 pub struct IdlePause {

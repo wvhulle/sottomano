@@ -3,12 +3,15 @@ use corredo::{
     press_actions::MouseGesture,
 };
 use iced::{Element, Task, widget::Space};
-use sottomano_panel_nodes::group_indicators::{
-    node_tree::{
-        CardedNode, DrawPlacement, GestureResponse, GroupState, IndicatorState, NodeAction,
-        NodeGesture, NodeGestures, NodeStateMessage, PanelItem, PanelNode,
+use sottomano_panel_nodes::{
+    group_indicators::{
+        node_tree::{
+            CardedNode, DrawPlacement, GestureResponse, GroupState, IndicatorState, NodeAction,
+            NodeGesture, NodeGestures, NodeStateMessage, PanelItem, PanelNode,
+        },
+        toggle_control::SwitchPosition,
     },
-    toggle_control::SwitchPosition,
+    idle_chain::relative_idle_chain::StandbyArming,
 };
 use sottomano_surfaces::{
     background_runtime::{
@@ -30,7 +33,7 @@ use sottomano_surfaces::{
 use sottomano_system_readings::login_session_presence::kernel_sleep_obstacles::ExternalPower;
 use sottomano_toml_config::Config;
 
-use super::{IdlePauseMessage, IdleReadings, StandbyArming};
+use super::{IdlePauseMessage, IdleReadings};
 
 pub(super) const STANDBY_ON_MAINS_NAME: &str = "Standby on mains";
 

@@ -8,10 +8,12 @@ use iced::{
     Alignment, Element,
     widget::{Row, row},
 };
-use sottomano_bottom_end_zone::session_menu::RowSelection;
-use sottomano_panel_nodes::group_indicators::node_tree::{
-    CardedNode, DrawPlacement, GroupState, IndicatorState, NodeAction, NodeStateMessage, PanelItem,
-    PanelNode, PinState, RestoredStates,
+use sottomano_panel_nodes::group_indicators::{
+    node_tree::{
+        CardedNode, DrawPlacement, GroupState, IndicatorState, NodeAction, NodeStateMessage,
+        PanelItem, PanelNode, PinState, RestoredStates,
+    },
+    row_selection::RowSelection,
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,

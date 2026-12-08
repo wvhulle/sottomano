@@ -246,7 +246,7 @@ impl GamepadReadings {
     ) -> ControllerLink<'view> {
         ControllerLink {
             transport: link.transport,
-            report_timing: self.report_timings.get(&slot).copied().map_or(
+            report_timing: self.roster.report_timings.get(&slot).copied().map_or(
                 MeasuredReportTiming::Pending,
                 MeasuredReportTiming::Measured,
             ),

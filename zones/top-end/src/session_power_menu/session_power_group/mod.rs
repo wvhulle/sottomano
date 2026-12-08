@@ -10,11 +10,9 @@ use iced::{
     Element, Task,
     widget::{Space, text},
 };
-use sottomano_bottom_end_zone::session_menu::idle_pause_groups::{
-    ResolvedIdleChain, ScheduledAfterIdle,
-};
 use sottomano_panel_nodes::{
     group_indicators::node_tree::{BusLink, NodeAction, NodeStateMessage},
+    idle_chain::relative_idle_chain::{ResolvedIdleChain, ScheduledAfterIdle},
     menu_update::ShellRequest,
 };
 use sottomano_surfaces::{

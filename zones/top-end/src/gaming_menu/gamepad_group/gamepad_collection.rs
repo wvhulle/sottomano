@@ -263,7 +263,7 @@ impl PanelNode for GamepadGroup {
         match message {
             GamepadMessage::Input(GamepadInput::Roster(controllers)) => {
                 self.readings.controller_discovery = ControllerDiscovery::Watching;
-                self.readings.receive_roster(controllers);
+                self.readings.roster.receive(controllers);
                 self.reconciled_groups(config, clock)
             }
             GamepadMessage::Input(GamepadInput::DiscoveryFailed(discovery_failure)) => {
@@ -271,7 +271,7 @@ impl PanelNode for GamepadGroup {
                 NodeAction::None
             }
             GamepadMessage::Input(GamepadInput::ReportTiming { slot, timing }) => {
-                self.readings.report_timings.insert(slot, timing);
+                self.readings.roster.report_timings.insert(slot, timing);
                 NodeAction::None
             }
             GamepadMessage::Input(input) => match self.readings.input_action(&input, bindings) {
@@ -319,9 +319,10 @@ impl PanelNode for GamepadGroup {
             ) => {
                 let Some(hardware_address) = self
                     .readings
+                    .roster
                     .physical_controllers()
                     .find(|(_, link)| controller_custody_key(link) == custody_key)
-                    .and_then(|(gamepad, _)| self.readings.bluetooth_address(gamepad.slot))
+                    .and_then(|(gamepad, _)| self.readings.roster.bluetooth_address(gamepad.slot))
                     .map(str::to_owned)
                 else {
                     return NodeAction::None;

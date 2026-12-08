@@ -1,7 +1,10 @@
 pub mod app_launcher_menu;
 pub mod appearance_presets;
+pub mod gamepad_roster;
 pub mod group_indicators;
 pub mod group_menus;
+pub mod huggingface_hub_sections;
+pub mod idle_chain;
 pub mod layer_appearance_controls;
 pub mod menu_update;
 pub mod panel_layout;

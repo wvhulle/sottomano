@@ -5,12 +5,14 @@ use iced::{
     Element, Subscription,
     widget::{Column, Row},
 };
-use sottomano_panel_nodes::group_indicators::node_tree::{
-    CascadeGroup, DrawPlacement, NodeAction, NodeStateMessage, PanelNode,
+use sottomano_panel_nodes::{
+    gamepad_roster::GamepadRoster,
+    group_indicators::node_tree::{
+        CascadeGroup, DrawPlacement, NodeAction, NodeStateMessage, PanelNode,
+    },
 };
 use sottomano_surfaces::background_runtime::clock::Clock;
 use sottomano_toml_config::Config;
-use sottomano_top_end_zone::gaming_menu::gamepad_group::GamepadGroup;
 
 use super::{
     NetworkMenu, bluetooth_adapters_group::BluetoothAdaptersMessage,
@@ -33,7 +35,7 @@ pub enum NetworkMenuMessage {
 
 impl PanelNode for NetworkMenu {
     type Message = NetworkMenuMessage;
-    type FromParent<'parent> = &'parent GamepadGroup;
+    type FromParent<'parent> = &'parent GamepadRoster;
     type ParentState<'parent> = ();
 
     fn view<'node>(
@@ -207,7 +209,7 @@ impl NetworkMenu {
         config: &'node Config,
         clock: Clock,
         layout: MenuRowLayout,
-        gamepad: &'node GamepadGroup,
+        gamepad_roster: &'node GamepadRoster,
     ) -> Vec<CascadeGroup<'node, NetworkMenuMessage>> {
         self.wifi_adapters
             .cascade_groups(config, clock, layout)
@@ -227,7 +229,7 @@ impl NetworkMenu {
             )
             .chain(
                 self.bluetooth_adapters
-                    .cascade_groups(config, clock, layout, gamepad)
+                    .cascade_groups(config, clock, layout, gamepad_roster)
                     .into_iter()
                     .map(|group| group.map(NetworkMenuMessage::BluetoothAdapters)),
             )

@@ -16,6 +16,7 @@ use sottomano_panel_nodes::{
             CardedNode, DrawPlacement, GroupState, IndicatorState, NodeAction, NodeStateMessage,
             PanelItem, PanelNode, PinState, RestoredStates,
         },
+        row_selection::RowSelection,
         subscribed_snapshot::SubscribedSnapshot,
     },
     group_menus::menu_node_entries::{PressDismissal, press_dismissal},
@@ -43,7 +44,6 @@ use sottomano_system_readings::desktop_windows_apps::{
 use sottomano_toml_config::{Config, element_visibility::ElementVisibility};
 
 use self::tray_item::{TrayItemMessage, TrayItemRow, TrayRowFromParent};
-use super::RowSelection;
 
 pub enum TrayHostConnection {
     Disconnected,

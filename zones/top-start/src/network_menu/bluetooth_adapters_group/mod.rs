@@ -8,12 +8,15 @@ use iced::{
     Element, Subscription,
     widget::{Column, Row},
 };
-use sottomano_panel_nodes::group_indicators::{
-    node_tree::{
-        BusLink, CascadeGroup, DrawPlacement, NodeAction, NodeStateMessage, PanelNode,
-        RestoredStates,
+use sottomano_panel_nodes::{
+    gamepad_roster::GamepadRoster,
+    group_indicators::{
+        node_tree::{
+            BusLink, CascadeGroup, DrawPlacement, NodeAction, NodeStateMessage, PanelNode,
+            RestoredStates,
+        },
+        subscribed_snapshot::SubscribedSnapshot,
     },
-    subscribed_snapshot::SubscribedSnapshot,
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
@@ -30,7 +33,6 @@ use sottomano_system_readings::{
     },
 };
 use sottomano_toml_config::Config;
-use sottomano_top_end_zone::gaming_menu::gamepad_group::GamepadGroup;
 
 use self::{
     adapter_radio::AdapterNaming,
@@ -193,7 +195,7 @@ impl BluetoothAdapters {
         config: &'node Config,
         clock: Clock,
         layout: MenuRowLayout,
-        gamepad: &'node GamepadGroup,
+        gamepad_roster: &'node GamepadRoster,
     ) -> Vec<CascadeGroup<'node, BluetoothAdaptersMessage>> {
         self.adapters
             .iter()
@@ -206,12 +208,18 @@ impl BluetoothAdapters {
                         clock,
                         DrawPlacement::MenuHeader(layout),
                         BluetoothAdapterFromParent {
-                            gamepad,
+                            gamepad_roster,
                             reconnects: &self.reconnects,
                         },
                         (),
                     ),
-                    rows: instance.rows_view(config, clock, layout, gamepad, &self.reconnects),
+                    rows: instance.rows_view(
+                        config,
+                        clock,
+                        layout,
+                        gamepad_roster,
+                        &self.reconnects,
+                    ),
                 }
                 .map(move |message| {
                     BluetoothAdaptersMessage::Instance(instance_key.clone(), message)
@@ -227,18 +235,18 @@ impl BluetoothAdapters {
         clock: Clock,
         identity: &IndicatorGroupIdentity,
         row: &NodeName,
-        gamepad: &GamepadGroup,
+        gamepad_roster: &GamepadRoster,
     ) -> Option<HoverCard> {
         self.adapters
             .values()
             .find(|adapter| adapter.state.identity == *identity)
-            .and_then(|adapter| adapter.card(config, clock, row, gamepad, &self.reconnects))
+            .and_then(|adapter| adapter.card(config, clock, row, gamepad_roster, &self.reconnects))
     }
 }
 
 impl PanelNode for BluetoothAdapters {
     type Message = BluetoothAdaptersMessage;
-    type FromParent<'parent> = &'parent GamepadGroup;
+    type FromParent<'parent> = &'parent GamepadRoster;
     type ParentState<'parent> = ();
 
     fn view<'node>(
@@ -250,7 +258,7 @@ impl PanelNode for BluetoothAdapters {
         _parent_state: Self::ParentState<'node>,
     ) -> Element<'node, BluetoothAdaptersMessage> {
         let adapter_input = BluetoothAdapterFromParent {
-            gamepad: from_parent,
+            gamepad_roster: from_parent,
             reconnects: &self.reconnects,
         };
         let instance_views = self.adapters.iter().map(|(controller_name, adapter)| {

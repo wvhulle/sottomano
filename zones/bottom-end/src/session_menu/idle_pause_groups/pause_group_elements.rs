@@ -14,6 +14,7 @@ use sottomano_panel_nodes::{
         },
         slider_control::SliderActivity,
     },
+    idle_chain::idle_notify_ladder::timer::IdleTimer,
     menu_update::ScreenOffOverride,
 };
 use sottomano_surfaces::{
@@ -38,7 +39,6 @@ use sottomano_toml_config::{Config, severity::Severity};
 
 use super::{
     IdleReadings,
-    idle_notify_ladder::timer::IdleTimer,
     idle_timeline::{first_stage_text, idle_timeline},
     pause_blocker_indicators::{
         PauseBlocker, blocker_sections, sleep_state_answers::sleep_state_section,

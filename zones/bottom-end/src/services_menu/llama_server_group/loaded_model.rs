@@ -2,12 +2,15 @@ use std::borrow::Cow;
 
 use corredo::popovers::{MenuRow, MenuRowContent};
 use iced::{Element, widget::Space};
-use sottomano_panel_nodes::group_indicators::{
-    node_tree::{
-        CardedNode, DrawPlacement, GroupState, IndicatorState, NodeAction, NodeStateMessage,
-        PanelItem, PanelNode,
+use sottomano_panel_nodes::{
+    group_indicators::{
+        node_tree::{
+            CardedNode, DrawPlacement, GroupState, IndicatorState, NodeAction, NodeStateMessage,
+            PanelItem, PanelNode,
+        },
+        subscribed_snapshot::SubscribedSnapshot,
     },
-    subscribed_snapshot::SubscribedSnapshot,
+    huggingface_hub_sections::hugging_face_model_card_section,
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
@@ -39,10 +42,7 @@ use sottomano_system_readings::{
 };
 use sottomano_toml_config::Config;
 
-use super::{
-    gguf_model_card_section::gguf_model_card_section,
-    huggingface_hub_sections::hugging_face_model_card_section,
-};
+use super::gguf_model_card_section::gguf_model_card_section;
 
 pub(super) fn llama_model_status_cell(status: LlamaModelStatus) -> ValueCell {
     ValueCell::from(match status {

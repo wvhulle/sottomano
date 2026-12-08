@@ -26,17 +26,18 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use notulist_client::DictationCommand;
 use sottomano_compositor_model::compositor_requests::CompositorRequest;
-use sottomano_panel_nodes::group_indicators::{
-    node_tree::{NodeStateMessage, RestoredStates},
-    toggle_control::SwitchPosition,
+use sottomano_panel_nodes::{
+    gamepad_roster::GamepadRoster,
+    group_indicators::{
+        node_tree::{NodeStateMessage, RestoredStates},
+        toggle_control::SwitchPosition,
+    },
 };
 use sottomano_system_readings::{
     SnapshotFetch,
     gamepad_controller_input::{
-        accelerometer_report_timing::ReportTiming,
         evdev_gamepad_devices::{
-            ButtonEdge, ConnectedGamepad, ControllerIdentity, GamepadOrigin, GamepadTransport,
-            PhysicalGamepadLink,
+            ButtonEdge, ConnectedGamepad, ControllerIdentity, PhysicalGamepadLink,
         },
         gamepad_input_machine::{GamepadInput, GamepadStreamSettings, PointerGate},
     },
@@ -100,8 +101,7 @@ impl<'parent> ControllerRowFromParent<'parent> {
 
 #[derive(Default)]
 pub struct GamepadReadings {
-    pub controllers: Vec<ConnectedGamepad>,
-    pub report_timings: BTreeMap<usize, ReportTiming>,
+    pub roster: GamepadRoster,
     pub kernel_errors: Vec<DeviceKernelError>,
     pub wifi_band_use: WifiBandUse,
     pub wired_fallback: WiredFallback,
@@ -135,7 +135,7 @@ impl From<ControllerCustody> for SwitchPosition {
 
 impl GamepadReadings {
     pub(super) fn controller_custody(&self, slot: usize) -> ControllerCustody {
-        match self.physical_link(slot) {
+        match self.roster.physical_link(slot) {
             Some(link)
                 if self
                     .compositor_driving_controllers
@@ -148,7 +148,8 @@ impl GamepadReadings {
     }
 
     fn compositor_driving_slots(&self) -> impl Iterator<Item = usize> + '_ {
-        self.controllers
+        self.roster
+            .controllers
             .iter()
             .map(|controller| controller.slot)
             .filter(|slot| self.controller_custody(*slot) == ControllerCustody::Compositor)
@@ -165,12 +166,6 @@ impl GamepadReadings {
             gate: PointerGate::driving_slots(self.compositor_driving_slots()),
             alias_bus,
         }
-    }
-
-    pub(super) fn receive_roster(&mut self, controllers: Vec<ConnectedGamepad>) {
-        let connected = |slot: &usize| controllers.iter().any(|gamepad| gamepad.slot == *slot);
-        self.report_timings.retain(|slot, _| connected(slot));
-        self.controllers = controllers;
     }
 
     pub(super) fn input_action(
@@ -215,48 +210,6 @@ impl GamepadReadings {
             .claimed_role(button)
             .and_then(|role| role_request(role, edge))
             .unwrap_or(Action::Idle)
-    }
-
-    pub(super) fn physical_controllers(
-        &self,
-    ) -> impl Iterator<Item = (&ConnectedGamepad, &PhysicalGamepadLink)> {
-        self.controllers
-            .iter()
-            .filter_map(|controller| match &controller.origin {
-                GamepadOrigin::Physical(link) => Some((controller, link)),
-                GamepadOrigin::Virtual => None,
-            })
-    }
-
-    fn physical_link(&self, slot: usize) -> Option<&PhysicalGamepadLink> {
-        self.physical_controllers()
-            .find(|(controller, _)| controller.slot == slot)
-            .map(|(_, link)| link)
-    }
-
-    #[must_use]
-    pub fn report_timing_for_address(&self, hardware_address: &str) -> Option<ReportTiming> {
-        self.controllers
-            .iter()
-            .map(|controller| controller.slot)
-            .find(|slot| {
-                self.bluetooth_address(*slot)
-                    .is_some_and(|address| address.eq_ignore_ascii_case(hardware_address))
-            })
-            .and_then(|slot| self.report_timings.get(&slot).copied())
-    }
-
-    pub(super) fn bluetooth_address(&self, slot: usize) -> Option<&str> {
-        let link = self.physical_link(slot)?;
-        match (&link.transport, &link.identity) {
-            (
-                GamepadTransport::Bluetooth { .. },
-                ControllerIdentity::Addressed {
-                    hardware_address, ..
-                },
-            ) => Some(hardware_address),
-            _ => None,
-        }
     }
 }
 

@@ -1,7 +1,8 @@
 use corredo::popovers::{MenuItem, MenuRowLayout};
 use iced::Element;
-use sottomano_panel_nodes::group_indicators::node_tree::{
-    CardedNode, DrawPlacement, IndicatorState, PanelNode,
+use sottomano_panel_nodes::group_indicators::{
+    node_tree::{CardedNode, DrawPlacement, IndicatorState, PanelNode},
+    row_selection::RowSelection,
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
@@ -16,7 +17,7 @@ use super::{
     hibernate_delay::{DelayFailureShown, SystemDelayShown},
     pause_group_elements::IDLE_CHAIN_TITLE,
 };
-use crate::session_menu::{RowSelection, idle_pause_groups::IdleReadings};
+use crate::session_menu::idle_pause_groups::IdleReadings;
 
 impl IdlePauseGroups {
     fn row_input(&self) -> &'_ IdleReadings {

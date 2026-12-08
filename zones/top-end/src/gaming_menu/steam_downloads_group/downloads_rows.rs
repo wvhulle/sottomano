@@ -1,8 +1,8 @@
 use corredo::popovers::{MenuItem, MenuRowLayout};
 use iced::Element;
-use sottomano_bottom_end_zone::session_menu::RowSelection;
-use sottomano_panel_nodes::group_indicators::node_tree::{
-    DrawPlacement, IndicatorState, PanelNode,
+use sottomano_panel_nodes::group_indicators::{
+    node_tree::{DrawPlacement, IndicatorState, PanelNode},
+    row_selection::RowSelection,
 };
 use sottomano_surfaces::background_runtime::clock::Clock;
 use sottomano_system_readings::steam_client_files::steam_content_activity::SteamContentEntry;

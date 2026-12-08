@@ -6,10 +6,12 @@ use iced::{
     Alignment, Element,
     widget::{Row, row},
 };
-use sottomano_bottom_end_zone::session_menu::RowSelection;
-use sottomano_panel_nodes::group_indicators::node_tree::{
-    AlertDeclaration, DrawPlacement, GroupState, IndicatorState, NodeAction, NodeStateMessage,
-    PanelItem, PanelNode, PinState,
+use sottomano_panel_nodes::group_indicators::{
+    node_tree::{
+        AlertDeclaration, DrawPlacement, GroupState, IndicatorState, NodeAction, NodeStateMessage,
+        PanelItem, PanelNode, PinState,
+    },
+    row_selection::RowSelection,
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,

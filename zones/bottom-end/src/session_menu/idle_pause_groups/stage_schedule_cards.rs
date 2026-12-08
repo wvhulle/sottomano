@@ -1,4 +1,7 @@
-use sottomano_panel_nodes::menu_update::ScreenOffOverride;
+use sottomano_panel_nodes::{
+    idle_chain::relative_idle_chain::{ChainBase, ResolvedStage, StageSchedule},
+    menu_update::ScreenOffOverride,
+};
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
     hover_cards::{
@@ -11,10 +14,7 @@ use sottomano_system_readings::login_session_presence::{
     idle_session_actions::IdleAction, system_hibernate_delay::HibernateDelay,
 };
 
-use super::{
-    pause_blocker_indicators::pause_title,
-    relative_idle_chain::{ChainBase, ResolvedStage, StageSchedule},
-};
+use super::pause_blocker_indicators::pause_title;
 
 pub(super) fn stage_caption(stage: IdleAction, resolved: ResolvedStage) -> &'static str {
     match (resolved.schedule, resolved.counted_from) {

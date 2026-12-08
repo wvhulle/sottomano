@@ -9,6 +9,7 @@ use corredo::{
     },
     theming::TextFace,
 };
+use sottomano_panel_nodes::idle_chain::relative_idle_chain::{ResolvedIdleChain, StageSchedule};
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
     localized_text::{
@@ -17,10 +18,7 @@ use sottomano_surfaces::{
 };
 use sottomano_system_readings::login_session_presence::idle_session_actions::IdleAction;
 
-use super::{
-    ResolvedIdleChain, StageSchedule, pause_blocker_indicators::pause_title,
-    pause_group_elements::pause_glyph,
-};
+use super::{pause_blocker_indicators::pause_title, pause_group_elements::pause_glyph};
 
 const EMPTY_CHAIN_SPAN: Duration = Duration::from_hours(1);
 const SPAN_END_MARGIN_FRACTION: f64 = 0.15;

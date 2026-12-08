@@ -248,7 +248,7 @@ impl ShowcasedMenus {
                     config,
                     clock,
                     place,
-                    &menus.top_end.gaming.gamepad_group,
+                    &menus.top_end.gaming.gamepad_group.readings.roster,
                     (),
                 )
                 .map(|message| {
@@ -377,7 +377,7 @@ impl ShowcasedMenus {
                     config,
                     clock,
                     layout,
-                    &menus.top_end.gaming.gamepad_group,
+                    &menus.top_end.gaming.gamepad_group.readings.roster,
                 ),
                 PanelMenusMessage::from,
             ),
@@ -484,7 +484,7 @@ impl ShowcasedMenus {
                 key,
                 config,
                 clock,
-                &menus.top_end.gaming.gamepad_group,
+                &menus.top_end.gaming.gamepad_group.readings.roster,
             ),
             GroupMenuTopic::Agenda => menus.top_center.agenda.card(
                 key,

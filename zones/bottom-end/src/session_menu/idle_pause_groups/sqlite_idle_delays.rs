@@ -1,14 +1,13 @@
 use std::{collections::HashMap, time::Duration};
 
 use diesel::{Insertable, Queryable, RunQueryDsl, SqliteConnection};
+use sottomano_panel_nodes::idle_chain::idle_notify_ladder::IdleTimeout;
 use sottomano_system_readings::{
     login_session_presence::idle_session_actions::IdleAction,
     sqlite_state_store::{
         StoreError, in_state_store, table_schema::idle_action_delays, with_state_store,
     },
 };
-
-use crate::session_menu::idle_pause_groups::idle_notify_ladder::IdleTimeout;
 
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Timeouts {

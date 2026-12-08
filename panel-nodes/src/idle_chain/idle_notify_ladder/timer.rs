@@ -1,13 +1,15 @@
-use sottomano_panel_nodes::group_indicators::slider_control::{
-    Action, ControlMessage, SliderActivity, SliderCaption, SliderControl,
-};
 use sottomano_surfaces::{
     glyph_icons::phosphor::Phosphor, localized_text::localized_durations::duration_text,
 };
 
-use crate::session_menu::idle_pause_groups::{
-    StageSetting,
-    idle_notify_ladder::{IdleTimeout, MAX_POSITION, position, timeout_at},
+use crate::{
+    group_indicators::slider_control::{
+        Action, ControlMessage, SliderActivity, SliderCaption, SliderControl,
+    },
+    idle_chain::{
+        idle_notify_ladder::{IdleTimeout, MAX_POSITION, position, timeout_at},
+        relative_idle_chain::StageSetting,
+    },
 };
 
 pub enum TimerChange {

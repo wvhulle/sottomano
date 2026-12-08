@@ -3,12 +3,15 @@ use std::time::Duration;
 use chrono::Locale;
 use corredo::popovers::{MenuRow, MenuRowContent};
 use iced::{Element, widget::Space};
-use sottomano_panel_nodes::group_indicators::{
-    indicator_drawing::failure_marker,
-    node_tree::{
-        CardedNode, DrawPlacement, GroupState, IndicatorState, NodeAction, NodeStateMessage,
-        PanelItem, PanelNode,
+use sottomano_panel_nodes::{
+    group_indicators::{
+        indicator_drawing::failure_marker,
+        node_tree::{
+            CardedNode, DrawPlacement, GroupState, IndicatorState, NodeAction, NodeStateMessage,
+            PanelItem, PanelNode,
+        },
     },
+    idle_chain::relative_idle_chain::StageSchedule,
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
@@ -31,7 +34,7 @@ use sottomano_system_readings::login_session_presence::{
 };
 use sottomano_toml_config::{Config, severity::Severity};
 
-use super::{IdleReadings, StageSchedule};
+use super::IdleReadings;
 
 pub(super) const SYSTEM_HIBERNATE_DELAY_NAME: &str = "System hibernate delay";
 pub(super) const HIBERNATE_DELAY_FAILURE_NAME: &str = "Hibernate delay not changed";

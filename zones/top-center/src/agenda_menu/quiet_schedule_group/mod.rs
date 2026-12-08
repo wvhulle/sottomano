@@ -15,9 +15,6 @@ use corredo::{
     theming::text_color,
 };
 use iced::{Alignment, Element, Subscription, Task, widget::row};
-use sottomano_bottom_end_zone::session_menu::idle_pause_groups::idle_notify_ladder::{
-    IdleTimeout, MAX_POSITION, timeout_at,
-};
 use sottomano_panel_nodes::{
     group_indicators::{
         node_tree::{
@@ -26,6 +23,7 @@ use sottomano_panel_nodes::{
         },
         slider_control::SliderControl,
     },
+    idle_chain::idle_notify_ladder::{IdleTimeout, MAX_POSITION, timeout_at},
     menu_update::{ScreenOffOverride, ShellRequest},
 };
 use sottomano_surfaces::{

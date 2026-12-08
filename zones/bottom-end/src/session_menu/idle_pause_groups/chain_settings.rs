@@ -1,5 +1,13 @@
 use iced::Task;
-use sottomano_panel_nodes::menu_update::ScreenOffOverride;
+use sottomano_panel_nodes::{
+    idle_chain::{
+        idle_notify_ladder::timer::{ActionAvailability, IdleTimer},
+        relative_idle_chain::{
+            HibernateDelayDemand, ResolvedIdleChain, StageSetting, SuspendThenHibernateSupport,
+        },
+    },
+    menu_update::ScreenOffOverride,
+};
 use sottomano_system_commands::login_session_presence::hibernate_delay_writes::apply_hibernate_delay;
 use sottomano_system_readings::login_session_presence::{
     idle_session_actions::IdleAction,
@@ -7,13 +15,8 @@ use sottomano_system_readings::login_session_presence::{
     system_hibernate_delay::HibernateDelay,
 };
 
-use super::{
-    HibernateDelayDemand, IdlePauseMessage, IdleReadings, ResolvedIdleChain, StageSetting,
-};
-use crate::session_menu::idle_pause_groups::{
-    HibernateDelayApply, SuspendThenHibernateSupport,
-    idle_notify_ladder::timer::{ActionAvailability, IdleTimer},
-};
+use super::{IdlePauseMessage, IdleReadings};
+use crate::session_menu::idle_pause_groups::HibernateDelayApply;
 
 pub(super) fn capability_availability(capability: Option<LogindCapability>) -> ActionAvailability {
     match capability {

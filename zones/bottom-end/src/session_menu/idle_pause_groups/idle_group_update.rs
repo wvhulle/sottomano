@@ -1,7 +1,10 @@
 use corredo::popovers::{MenuRow, MenuRowContent, MenuRowEmphasis};
 use iced::{Alignment, Element, Subscription, widget::Row};
-use sottomano_panel_nodes::group_indicators::node_tree::{
-    DrawPlacement, NodeAction, NodeOpening, NodeStateMessage, PanelItem, PanelNode, PinState,
+use sottomano_panel_nodes::group_indicators::{
+    node_tree::{
+        DrawPlacement, NodeAction, NodeOpening, NodeStateMessage, PanelItem, PanelNode, PinState,
+    },
+    row_selection::RowSelection,
 };
 use sottomano_surfaces::{
     background_runtime::{background_work::snapshot_subscription, clock::Clock},
@@ -21,7 +24,6 @@ use super::{
     IdlePauseGroups, IdlePauseMessage, external_power_standby::StandbyMessage,
     stage_timer_row::StageTimerMessage,
 };
-use crate::session_menu::RowSelection;
 
 impl IdlePauseGroups {
     fn forward_to_rows(

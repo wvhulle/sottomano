@@ -3,12 +3,12 @@ use iced::{
     Alignment, Element, Subscription,
     widget::{Row, Space, row},
 };
-use sottomano_bottom_end_zone::session_menu::RowSelection;
 use sottomano_panel_nodes::group_indicators::{
     node_tree::{
         DrawPlacement, GroupState, IndicatorState, NodeAction, NodeStateMessage, PanelItem,
         PanelNode, PinState,
     },
+    row_selection::RowSelection,
     subscribed_snapshot::SubscribedSnapshot,
 };
 use sottomano_surfaces::{

@@ -1,10 +1,10 @@
+use sottomano_panel_nodes::gamepad_roster::GamepadRoster;
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
     hover_cards::{IndicatorKey, hover_card_body::hover_card_source_delivery::HoverCard},
     indicator_group_identity::{IndicatorGroupFamily, NodeName},
 };
 use sottomano_toml_config::{Config, secrets::StoredSecret};
-use sottomano_top_end_zone::gaming_menu::gamepad_group::GamepadGroup;
 
 use self::{
     bluetooth_adapters_group::BluetoothAdapters, ethernet_ports_group::EthernetPorts,
@@ -59,7 +59,7 @@ impl NetworkMenu {
         key: &IndicatorKey,
         config: &Config,
         clock: Clock,
-        gamepad: &GamepadGroup,
+        gamepad_roster: &GamepadRoster,
     ) -> Option<HoverCard> {
         let identity = &key.group;
         let row = NodeName::Named(key.name.clone());
@@ -73,9 +73,10 @@ impl NetworkMenu {
             IndicatorGroupFamily::EthernetPorts => {
                 self.ethernet_ports.card(config, identity, &row, clock)
             }
-            IndicatorGroupFamily::BluetoothAdapters => self
-                .bluetooth_adapters
-                .card(config, clock, identity, &row, gamepad),
+            IndicatorGroupFamily::BluetoothAdapters => {
+                self.bluetooth_adapters
+                    .card(config, clock, identity, &row, gamepad_roster)
+            }
             IndicatorGroupFamily::Reachability => self.reachability.card(config, clock, &row),
             IndicatorGroupFamily::Tailnet => self.tailnet.card(config, clock, &row),
             IndicatorGroupFamily::VpnTunnels => self.vpn_tunnels.card(config, clock, &row),

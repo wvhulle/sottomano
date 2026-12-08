@@ -9,9 +9,12 @@ use iced::{
     Alignment, Element,
     widget::{Row, row},
 };
-use sottomano_panel_nodes::group_indicators::node_tree::{
-    CardedNode, DrawPlacement, GroupState, IndicatorState, NodeAction, NodeStateMessage, PanelItem,
-    PanelNode, PinState, RestoredStates,
+use sottomano_panel_nodes::{
+    gamepad_roster::GamepadRoster,
+    group_indicators::node_tree::{
+        CardedNode, DrawPlacement, GroupState, IndicatorState, NodeAction, NodeStateMessage,
+        PanelItem, PanelNode, PinState, RestoredStates,
+    },
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
@@ -28,7 +31,6 @@ use sottomano_system_readings::{
     systemd_units_journal::journal_device_kernel_errors::DeviceKernelError,
 };
 use sottomano_toml_config::Config;
-use sottomano_top_end_zone::gaming_menu::gamepad_group::GamepadGroup;
 
 use super::{
     adapter_power::{AdapterPowerControl, AdapterPowerMessage, BLUETOOTH_POWER_NAME},
@@ -47,7 +49,7 @@ pub struct BluetoothAdapterReadings {
 
 #[derive(Clone, Copy)]
 pub struct BluetoothAdapterFromParent<'parent> {
-    pub gamepad: &'parent GamepadGroup,
+    pub gamepad_roster: &'parent GamepadRoster,
     pub reconnects: &'parent ReconnectHistory,
 }
 
@@ -174,7 +176,7 @@ impl BluetoothAdapterGroup {
         let row_input = self.row_input();
         let peripheral_input = PeripheralRowFromParent {
             readings: &self.readings,
-            gamepad: input.gamepad,
+            gamepad_roster: input.gamepad_roster,
             reconnects: input.reconnects,
         };
         let radio_row = shown(&self.radio.state).then(|| {
@@ -220,14 +222,14 @@ impl BluetoothAdapterGroup {
         config: &'node Config,
         clock: Clock,
         layout: MenuRowLayout,
-        gamepad: &'node GamepadGroup,
+        gamepad_roster: &'node GamepadRoster,
         reconnects: &'node ReconnectHistory,
     ) -> Vec<MenuItem<'node, BluetoothAdapterMessage>> {
         self.placed_rows(
             config,
             clock,
             BluetoothAdapterFromParent {
-                gamepad,
+                gamepad_roster,
                 reconnects,
             },
             DrawPlacement::MenuRow(layout),
@@ -242,7 +244,7 @@ impl BluetoothAdapterGroup {
         config: &Config,
         clock: Clock,
         row: &NodeName,
-        gamepad: &GamepadGroup,
+        gamepad_roster: &GamepadRoster,
         reconnects: &ReconnectHistory,
     ) -> Option<HoverCard> {
         let headline_name = self.radio.name();
@@ -263,7 +265,7 @@ impl BluetoothAdapterGroup {
                 .map(|peripheral| {
                     let peripheral_input = PeripheralRowFromParent {
                         readings,
-                        gamepad,
+                        gamepad_roster,
                         reconnects,
                     };
                     peripheral.hover_card(config, clock, peripheral_input, &self.state)
