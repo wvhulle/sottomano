@@ -1,0 +1,9 @@
+pub mod browser;
+pub mod editor;
+pub mod mail;
+pub mod program_icons;
+pub mod project_directory;
+pub mod recognised_apps;
+pub mod split_app_title;
+pub mod terminal;
+pub mod window_caption;

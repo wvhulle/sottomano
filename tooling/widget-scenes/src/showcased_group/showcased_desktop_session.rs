@@ -1,5 +1,6 @@
 use iced::Element;
 use iced_controller_diagram::ControllerArtwork;
+use sottomano_app_integration::terminal::WindowProcesses;
 use sottomano_compositor_model::{
     compositor_styling_model::AppWindowLayout, compositor_window_facts::WorkspaceName,
     compositor_window_state::CompositorWindowState,
@@ -24,7 +25,7 @@ use sottomano_surfaces::{
 };
 use sottomano_system_readings::desktop_windows_apps::{
     configured_workspace_order::ConfiguredWorkspaces, desktop_entries::DesktopEntries,
-    terminal_emulator_windows::WindowProcesses, workspace_window_snapshot::Snapshot,
+    workspace_window_snapshot::Snapshot,
 };
 use sottomano_toml_config::{Config, screen_edges::Position};
 

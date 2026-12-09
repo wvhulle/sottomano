@@ -1,3 +1,4 @@
+mod command_finished_toasts;
 mod quiet_hours_holding;
 mod shell_failure_toasts;
 mod shell_notice_serving;
@@ -14,14 +15,13 @@ use iced::{
     window::Id,
 };
 use quiet_hours_holding::hold_while_quiet;
+use sottomano_app_integration::terminal::WindowProcesses;
 use sottomano_system_commands::desktop_notifications::{
     alert_sound_policy::ToastSlot, freedesktop_notification_signals::notification_signal_sink,
 };
 use sottomano_system_readings::{
     desktop_notifications::notification_data::{Outbound, Residency, close_reason},
-    desktop_windows_apps::{
-        terminal_emulator_windows::WindowProcesses, window_edge_placement::Placement,
-    },
+    desktop_windows_apps::window_edge_placement::Placement,
 };
 use sottomano_toml_config::Config;
 

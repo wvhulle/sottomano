@@ -1,10 +1,8 @@
 use iced::Element;
 use iced_controller_diagram::ControllerArtwork;
+use sottomano_app_integration::window_caption::IconCandidate;
 use sottomano_system_readings::{
-    desktop_windows_apps::{
-        desktop_entries::DesktopEntries, window_title_labels::IconCandidate,
-        workspace_window_snapshot,
-    },
+    desktop_windows_apps::{desktop_entries::DesktopEntries, workspace_window_snapshot},
     theme_icons::icon_requests::{app_icon_request, window_theme_icon_request},
 };
 

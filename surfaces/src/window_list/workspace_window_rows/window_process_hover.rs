@@ -1,7 +1,7 @@
 use iced::Task;
+use sottomano_app_integration::terminal::WindowProcesses;
 use sottomano_system_readings::desktop_windows_apps::{
     nix_package_facts::PackageWatch, process_tree_inspection::Watched,
-    terminal_emulator_windows::WindowProcesses,
 };
 use sottomano_toml_config::Config;
 

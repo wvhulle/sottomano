@@ -1,5 +1,6 @@
 use std::time::Duration;
 
+use sottomano_app_integration::terminal::shell_reports::ShellIntegrationEvent;
 use sottomano_toml_config::severity::Severity;
 use uom::si::f64::Ratio;
 
@@ -141,6 +142,12 @@ pub enum ReplyPrompt {
 pub enum ServerEvent {
     Notify(Box<NotificationData>),
     CloseRequested(u32),
+}
+
+#[derive(Debug)]
+pub enum ServedBusEvent {
+    Notification(ServerEvent),
+    Shell(ShellIntegrationEvent),
 }
 
 pub mod close_reason {

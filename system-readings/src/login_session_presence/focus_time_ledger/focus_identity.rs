@@ -1,15 +1,13 @@
 use std::{iter::successors, path::PathBuf};
 
 use procfs::process::Process as Proc;
+use sottomano_app_integration::{project_directory::repository_root, terminal::WindowProcesses};
 use sottomano_compositor_model::{
     compositor_window_facts::{WindowAppId, WindowPid, WindowTitle},
     compositor_window_state::CompositorWindowState,
 };
 
 use super::focus_units::FocusUnit;
-use crate::desktop_windows_apps::{
-    project_directory_labels::repository_root, terminal_emulator_windows::WindowProcesses,
-};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct FocusIdentity {

@@ -1,4 +1,4 @@
-use std::{collections::HashSet, io, path::PathBuf};
+use std::{collections::HashSet, io};
 
 use sottomano_compositor_model::{
     compositor_test_windows::unplaced_compositor_window,
@@ -8,8 +8,8 @@ use sottomano_compositor_model::{
 use sottomano_toml_config::output_windows::WindowAgentsConfig;
 
 use super::{
-    ListedTitle, TerminalAgent, TerminalAgentAccess, TerminalLabelSource, TerminalPairing,
-    TerminalWindow, TerminalWindowKey, terminal_window_pairing::Pairing,
+    ListedTitle, TerminalAgent, TerminalAgentAccess, TerminalPairing, TerminalWindow,
+    TerminalWindowKey, window_pairing::Pairing,
 };
 
 const GHOSTTY_PID: i32 = 700;
@@ -43,7 +43,6 @@ fn terminal_window(number: u64, listed_title: ListedTitle) -> TerminalWindow {
         listed_title,
         shown_pid: shell_pid,
         pids: vec![shell_pid],
-        label_source: TerminalLabelSource::Unlabelled,
     }
 }
 
@@ -74,7 +73,7 @@ fn ghostty_windows(titles: &[(u64, &str)]) -> CompositorWindowState {
 }
 
 fn pairing() -> Pairing {
-    Pairing::new(PathBuf::from("/home/user"), WindowAgentsConfig::default())
+    Pairing::new(WindowAgentsConfig::default())
 }
 
 #[test]

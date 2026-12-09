@@ -21,6 +21,7 @@ use super::{
     panel_menus::PanelMenusConfig,
     scrolling::ScrollingConfig,
     secrets::SecretsConfig,
+    shell_integration::ShellIntegrationConfig,
     spacing::Spacing,
     theme::{
         Theme, ThemeChoice,
@@ -45,6 +46,7 @@ pub struct Config {
     pub notification_toasts: NotificationToastsConfig,
     pub calendar: Calendar,
     pub launched_programs: LaunchedPrograms,
+    pub shell_integration: ShellIntegrationConfig,
     pub secrets: SecretsConfig,
 }
 
@@ -73,6 +75,7 @@ struct UserConfig {
     notification_toasts: NotificationToastsConfig,
     calendar: CalendarChoice,
     launched_programs: LaunchedPrograms,
+    shell_integration: ShellIntegrationConfig,
     secrets: SecretsConfig,
 }
 
@@ -111,6 +114,7 @@ impl UserConfig {
                 other_time_zones: self.calendar.other_time_zones,
             },
             launched_programs: self.launched_programs,
+            shell_integration: self.shell_integration,
             secrets: self.secrets,
         })
     }

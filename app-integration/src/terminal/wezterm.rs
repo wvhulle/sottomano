@@ -6,8 +6,8 @@ use procfs::process::Process as Proc;
 use serde::Deserialize;
 
 use super::{
-    ListedTitle, TerminalLabelSource, TerminalWindow, TerminalWindowKey,
-    pty_shell_sessions::{child_pids, shell_sessions},
+    ListedTitle, TerminalWindow, TerminalWindowKey,
+    pty_shells::{child_pids, shell_sessions},
 };
 
 const SOCKET_VARIABLE: &str = "WEZTERM_UNIX_SOCKET";
@@ -120,7 +120,6 @@ pub fn terminal_windows(wezterm_pid: i32) -> io::Result<Vec<TerminalWindow>> {
                     })
                     .map(|window_session| window_session.shell_pid)
                     .collect(),
-                label_source: TerminalLabelSource::ShellSession(session.clone()),
             })
         })
         .collect())

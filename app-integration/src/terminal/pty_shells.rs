@@ -1,63 +1,18 @@
-use std::{
-    ops::RangeInclusive,
-    path::{Path, PathBuf},
-};
+use std::{ops::RangeInclusive, path::PathBuf};
 
 use procfs::process::Process as Proc;
 use rustix::{fs::stat as file_status, process::getuid};
 
-use super::{
-    ListedTitle, TerminalLabelSource, TerminalWindow, TerminalWindowKey,
-    shell_prompt_title::{ForegroundProgram, PromptPresence, ShellState},
-    terminal_shell_label::{ActiveTerminalShell, TerminalShellLabel, program_name},
-};
+use super::{ListedTitle, TerminalWindow, TerminalWindowKey};
 
 const PTY_MAJOR_NUMBERS: RangeInclusive<i32> = 136..=143;
 const PTY_MINOR_COUNT: i32 = 256;
-const LOGIN_SHELL_PREFIX: char = '-';
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub enum ShellForeground {
-    AtPrompt,
-    Running(Vec<String>),
-}
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ShellSession {
     pub shell_pid: i32,
     pub pty_path: PathBuf,
     pub pty_number: u32,
-    pub shell_command: Vec<String>,
-    pub cwd: PathBuf,
-    pub foreground: ShellForeground,
-}
-
-impl ShellSession {
-    pub fn terminal_label(&self, niri_title: &str, home: &Path) -> Option<TerminalShellLabel> {
-        let shell_name = program_name(&self.shell_command)?;
-        let (prompt_presence, foreground_program) = match &self.foreground {
-            ShellForeground::AtPrompt => (
-                PromptPresence::AtPrompt,
-                ForegroundProgram::NoForegroundProgram,
-            ),
-            ShellForeground::Running(command) => (
-                PromptPresence::AwayFromPrompt,
-                ForegroundProgram::Running(command.as_slice()),
-            ),
-        };
-        let active_shell = ActiveTerminalShell {
-            shell: ShellState {
-                title: niri_title,
-                cwd: &self.cwd,
-                home,
-                prompt_presence,
-                reported_command_line: "",
-                foreground_program,
-            },
-            shell_name: shell_name.trim_start_matches(LOGIN_SHELL_PREFIX),
-        };
-        Some(active_shell.window_label())
-    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -156,34 +111,10 @@ fn read_shell_session(pid: i32, terminal_pid: i32, our_uid: u32) -> Option<Shell
     if pty_status.st_uid != our_uid {
         return None;
     }
-    let foreground = if stat.tpgid <= 0 || stat.tpgid == stat.pgrp {
-        ShellForeground::AtPrompt
-    } else {
-        Proc::new(stat.tpgid)
-            .and_then(|leader| leader.cmdline())
-            .inspect_err(|leader_failure| {
-                tracing::debug!(
-                    "shell session {pid}: foreground {}: {leader_failure}",
-                    stat.tpgid
-                );
-            })
-            .map_or(ShellForeground::AtPrompt, ShellForeground::Running)
-    };
     Some(ShellSession {
         shell_pid: pid,
         pty_path,
         pty_number,
-        shell_command: process
-            .cmdline()
-            .inspect_err(|cmdline_failure| {
-                tracing::debug!("shell session {pid}: cmdline: {cmdline_failure}");
-            })
-            .ok()?,
-        cwd: process
-            .cwd()
-            .inspect_err(|cwd_failure| tracing::debug!("shell session {pid}: cwd: {cwd_failure}"))
-            .ok()?,
-        foreground,
     })
 }
 
@@ -207,7 +138,6 @@ pub fn terminal_windows(terminal_pid: i32, compositor_window_count: usize) -> Ve
             listed_title: ListedTitle::Unknown,
             shown_pid: session.shell_pid,
             pids: vec![session.shell_pid],
-            label_source: TerminalLabelSource::ShellSession(session),
         })
         .collect()
 }

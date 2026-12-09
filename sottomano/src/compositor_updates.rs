@@ -1,4 +1,5 @@
 use iced::Task;
+use sottomano_app_integration::terminal::WindowProcesses;
 use sottomano_bottom_start_zone::{
     BottomStartMessage, settings_menu::menu_routing::SettingsMenuMessage,
 };
@@ -18,8 +19,8 @@ use sottomano_surfaces::workspace_switcher::switcher_state::WorkspaceSwitcherMes
 use sottomano_system_readings::{
     desktop_windows_apps::{
         configured_workspace_order::ConfiguredWorkspaces,
-        focused_window_menu_bar::FocusedWindowIdentity, terminal_emulator_windows::WindowProcesses,
-        window_edge_placement::Placement, workspace_window_snapshot,
+        focused_window_menu_bar::FocusedWindowIdentity, window_edge_placement::Placement,
+        workspace_window_snapshot,
     },
     theme_icons::icon_requests::{app_icon_request, window_icon_requests},
 };
@@ -35,6 +36,7 @@ impl DesktopShell {
         self.window_snapshot = workspace_window_snapshot::Snapshot::derive(
             &self.compositor,
             &self.window_processes,
+            &self.shell_reports,
             &self.config.output_windows.agents,
         );
     }
@@ -45,6 +47,7 @@ impl DesktopShell {
         window_processes: WindowProcesses,
     ) -> Task<Message> {
         self.window_processes = window_processes;
+        self.shell_reports.forget_exited_shells();
         self.derive_window_snapshot();
         Task::batch([self.request_icons(), self.refocus_session()])
     }

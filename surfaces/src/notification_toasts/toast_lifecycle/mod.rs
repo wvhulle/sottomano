@@ -62,6 +62,7 @@ pub enum BodyClick<Routed> {
 pub enum EventSource {
     DbusClient,
     ShellFailure,
+    FinishedCommand,
     ChangeAnnouncement {
         indicator: IndicatorKey,
         glyph: IconGlyph,
@@ -105,7 +106,8 @@ impl<Routed> ToastKind<Routed> {
                 ..
             } => Some(*glyph),
             Self::Event {
-                source: EventSource::DbusClient | EventSource::ShellFailure,
+                source:
+                    EventSource::DbusClient | EventSource::ShellFailure | EventSource::FinishedCommand,
                 ..
             }
             | Self::Ongoing { .. } => None,
@@ -132,6 +134,17 @@ impl<Routed> ToastContent<Routed> {
                 source: EventSource::ShellFailure,
             },
             body_click: BodyClick::Shell(Box::new(on_body_clicked)),
+        }
+    }
+
+    pub(super) fn finished_command(data: NotificationData, at: SystemTime) -> Self {
+        Self {
+            data,
+            kind: ToastKind::Event {
+                at,
+                source: EventSource::FinishedCommand,
+            },
+            body_click: BodyClick::DbusDefaultAction,
         }
     }
 

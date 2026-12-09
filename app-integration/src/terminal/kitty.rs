@@ -8,12 +8,7 @@ use std::{
 use procfs::process::Process as Proc;
 use serde::{Deserialize, Serialize};
 
-use super::{
-    ListedTitle, TerminalLabelSource, TerminalWindow, TerminalWindowKey,
-    pty_shell_sessions::child_pids,
-    shell_prompt_title::{ForegroundProgram, PromptPresence, ShellState},
-    terminal_shell_label::{ActiveTerminalShell, TerminalShellLabel, program_name},
-};
+use super::{ListedTitle, TerminalWindow, TerminalWindowKey, pty_shells::child_pids};
 
 const FRAME_START: &[u8] = b"\x1bP@kitty-cmd";
 const FRAME_END: &[u8] = b"\x1b\\";
@@ -46,7 +41,7 @@ pub fn kitty_socket_path(kitty_pid: i32) -> Option<PathBuf> {
         })
 }
 
-pub fn list(socket: &Path, kitty_pid: i32, home: &Path) -> io::Result<Vec<TerminalWindow>> {
+pub fn list(socket: &Path, kitty_pid: i32) -> io::Result<Vec<TerminalWindow>> {
     let reply = exchange(socket, "ls", NoPayload {})?;
     let listing = reply
         .data
@@ -54,12 +49,30 @@ pub fn list(socket: &Path, kitty_pid: i32, home: &Path) -> io::Result<Vec<Termin
     let os_windows: Vec<OsWindow> = serde_json::from_str(&listing)?;
     Ok(os_windows
         .into_iter()
-        .filter_map(|os_window| os_window.terminal_window(kitty_pid, home))
+        .filter_map(|os_window| os_window.terminal_window(kitty_pid))
         .collect())
+}
+
+pub fn launch_os_window(socket: &Path, cwd: &Path) -> io::Result<()> {
+    exchange(
+        socket,
+        "launch",
+        LaunchPayload {
+            r#type: "os-window",
+            cwd,
+        },
+    )
+    .map(drop)
 }
 
 #[derive(Serialize)]
 struct NoPayload {}
+
+#[derive(Serialize)]
+struct LaunchPayload<'launch> {
+    r#type: &'launch str,
+    cwd: &'launch Path,
+}
 
 #[derive(Serialize)]
 struct Command<'command, P> {
@@ -126,55 +139,10 @@ struct KittyWindow {
     pid: i32,
     title: String,
     is_active: bool,
-    cwd: PathBuf,
-    cmdline: Vec<String>,
-    at_prompt: bool,
-    last_reported_cmdline: String,
-    foreground_processes: Vec<ForegroundProcess>,
-}
-
-#[derive(Deserialize)]
-struct ForegroundProcess {
-    pid: i32,
-    cmdline: Vec<String>,
-}
-
-impl KittyWindow {
-    fn window_label(&self, home: &Path) -> Option<TerminalShellLabel> {
-        let shell_name = program_name(&self.cmdline)?;
-        let foreground_program = self
-            .foreground_processes
-            .iter()
-            .filter(|process| process.pid != self.pid)
-            .find(|process| {
-                Proc::new(process.pid)
-                    .and_then(|procfs_process| procfs_process.stat())
-                    .is_ok_and(|stat| stat.pgrp == process.pid)
-            })
-            .map_or(ForegroundProgram::NoForegroundProgram, |process| {
-                ForegroundProgram::Running(process.cmdline.as_slice())
-            });
-        let active_window = ActiveTerminalShell {
-            shell: ShellState {
-                title: &self.title,
-                cwd: &self.cwd,
-                home,
-                prompt_presence: if self.at_prompt {
-                    PromptPresence::AtPrompt
-                } else {
-                    PromptPresence::AwayFromPrompt
-                },
-                reported_command_line: &self.last_reported_cmdline,
-                foreground_program,
-            },
-            shell_name: &shell_name,
-        };
-        Some(active_window.window_label())
-    }
 }
 
 impl OsWindow {
-    fn terminal_window(self, kitty_pid: i32, home: &Path) -> Option<TerminalWindow> {
+    fn terminal_window(self, kitty_pid: i32) -> Option<TerminalWindow> {
         let shown = self
             .tabs
             .iter()
@@ -189,10 +157,6 @@ impl OsWindow {
             },
             listed_title: ListedTitle::Known(shown.title.clone()),
             shown_pid: shown.pid,
-            label_source: shown.window_label(home).map_or(
-                TerminalLabelSource::Unlabelled,
-                TerminalLabelSource::Labelled,
-            ),
             pids: self
                 .tabs
                 .iter()

@@ -6,12 +6,12 @@ use std::{
 };
 
 use futures::{StreamExt, stream};
+use sottomano_app_integration::window_caption::IconCandidate;
 use tokio::fs;
 
 use crate::{
     desktop_windows_apps::{
         desktop_entries::{AppIconCandidate, DesktopEntries},
-        window_title_labels::IconCandidate,
         workspace_window_snapshot::{Snapshot, WinEntry},
     },
     theme_icons::{

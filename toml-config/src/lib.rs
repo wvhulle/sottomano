@@ -19,6 +19,7 @@ pub mod screen_edges;
 pub mod scrolling;
 pub mod secrets;
 pub mod severity;
+pub mod shell_integration;
 pub mod spacing;
 pub mod theme;
 pub mod workspace_switcher;

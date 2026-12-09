@@ -1,4 +1,5 @@
 use iced::{Subscription, Task};
+use sottomano_app_integration::terminal::WindowProcesses;
 use sottomano_compositor_model::{
     compositor_styling_model::HeatedWindow, compositor_window_facts::WindowTitle,
     compositor_window_state::CompositorWindowState,
@@ -6,7 +7,6 @@ use sottomano_compositor_model::{
 use sottomano_panel_nodes::group_indicators::node_tree::{NodeAction, PanelNode};
 use sottomano_surfaces::background_runtime::clock::Clock;
 use sottomano_system_readings::{
-    desktop_windows_apps::terminal_emulator_windows::WindowProcesses,
     login_session_presence::focus_time_ledger::FocusSignal,
     system_protocol_clients::dbus_desktop_buses::DesktopBuses,
 };

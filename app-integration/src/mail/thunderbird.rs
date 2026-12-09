@@ -1,4 +1,4 @@
-use super::split_app_title::SplitAppTitle;
+use crate::split_app_title::SplitAppTitle;
 
 pub const THUNDERBIRD_APP_IDS: [&str; 3] = [
     "thunderbird",

@@ -1,5 +1,6 @@
 use std::{
     collections::{BTreeMap, HashMap},
+    env,
     path::PathBuf,
     sync::Arc,
 };
@@ -10,6 +11,7 @@ use corredo::{
 };
 use iced::{Color, Element, Length, Task, task::Handle, theme::Style, widget::Space, window::Id};
 use iced_controller_diagram::ControllerArtwork;
+use sottomano_app_integration::terminal::{WindowProcesses, shell_label::ShellReports};
 use sottomano_compositor_model::{
     compositor_output_facts, compositor_styling_model::EdgeShadowRendering,
     compositor_window_state::CompositorWindowState,
@@ -39,8 +41,7 @@ use sottomano_surfaces::{
 use sottomano_system_commands::compositor_rule_files::CompositorRulesFile;
 use sottomano_system_readings::{
     desktop_windows_apps::{
-        desktop_entries::DesktopEntries, desktop_entry_changes,
-        terminal_emulator_windows::WindowProcesses, window_edge_placement::Placement,
+        desktop_entries::DesktopEntries, desktop_entry_changes, window_edge_placement::Placement,
         workspace_window_snapshot,
     },
     system_protocol_clients::dbus_desktop_buses::DesktopBusLink,
@@ -82,6 +83,7 @@ pub struct DesktopShell {
     pub window_snapshot: workspace_window_snapshot::Snapshot,
     pub window_placement: Placement,
     pub window_processes: WindowProcesses,
+    pub shell_reports: ShellReports,
     pub outputs: HashMap<String, compositor_output_facts::OutputInfo>,
     pub surfaces: BTreeMap<Id, Surface>,
     pub backdrops: BTreeMap<Id, Position>,
@@ -120,6 +122,10 @@ impl DesktopShell {
             window_snapshot: workspace_window_snapshot::Snapshot::default(),
             window_placement: Placement::derive(&CompositorWindowState::default()),
             window_processes: WindowProcesses::default(),
+            shell_reports: ShellReports {
+                home: env::home_dir().unwrap_or_default(),
+                ..ShellReports::default()
+            },
             panel_alerts: PanelAlerts::default(),
             outputs: HashMap::new(),
             surfaces: BTreeMap::new(),

@@ -12,11 +12,12 @@ use sottomano_compositor_model::{
 mod snapshot_pairing_tests;
 mod window_entry_layout;
 
+use sottomano_app_integration::terminal::{
+    TerminalPairing, WindowProcesses, shell_label::ShellReports,
+};
 use sottomano_toml_config::output_windows::WindowAgentsConfig;
 use window_entry_layout::win_entry;
 pub use window_entry_layout::{WinEntry, WinLayout, WorkspacePlacement};
-
-use crate::desktop_windows_apps::terminal_emulator_windows::{TerminalPairing, WindowProcesses};
 
 #[derive(Debug, Clone)]
 pub struct WorkspaceIndicator {
@@ -44,6 +45,7 @@ impl Snapshot {
     pub fn derive(
         state: &CompositorWindowState,
         processes: &WindowProcesses,
+        shell_reports: &ShellReports,
         agents: &WindowAgentsConfig,
     ) -> Self {
         let mut workspaces: HashMap<String, Vec<WorkspaceIndicator>> = HashMap::new();
@@ -78,10 +80,11 @@ impl Snapshot {
             if processes.terminal_pairing(compositor_window, agents) == TerminalPairing::Awaiting {
                 continue;
             }
-            windows
-                .entry(workspace)
-                .or_default()
-                .push(win_entry(compositor_window, processes));
+            windows.entry(workspace).or_default().push(win_entry(
+                compositor_window,
+                processes,
+                shell_reports,
+            ));
         }
         for entries in windows.values_mut() {
             entries.sort_by(compare_reading_order);

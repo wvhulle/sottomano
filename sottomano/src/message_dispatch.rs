@@ -65,6 +65,7 @@ impl DesktopShell {
             Message::WindowProcessesPaired(window_processes) => {
                 self.adopt_window_processes(window_processes)
             }
+            Message::ShellIntegration(shell_event) => self.integrate_shell_event(shell_event),
             Message::WindowClosed(window) => self.forget_window(window),
             Message::PointerLeft => {
                 self.pointer_drag = ShellDrag::Idle;

@@ -18,6 +18,7 @@ path = "src/secret_memory_holders_main.rs"
 workspace = true
 
 [dependencies]
+sottomano-app-integration = { path = "../app-integration" }
 sottomano-surfaces = { path = "../surfaces" }
 sottomano-toml-config = { path = "../toml-config" }
 sottomano-compositor-model = { path = "../compositors/model" }

@@ -6064,6 +6064,7 @@ dependencies = [
  "libm",
  "rustix 1.1.5",
  "signal-hook",
+ "sottomano-app-integration",
  "sottomano-bottom-end-zone",
  "sottomano-bottom-start-zone",
  "sottomano-compositor-model",
@@ -6083,6 +6084,24 @@ dependencies = [
  "tracing-subscriber",
  "wayland-client",
  "zbus",
+]
+
+[[package]]
+name = "sottomano-app-integration"
+version = "0.1.0"
+dependencies = [
+ "futures",
+ "futures-rx",
+ "procfs",
+ "rustix 1.1.5",
+ "serde",
+ "serde_json",
+ "sottomano-compositor-model",
+ "sottomano-compositors",
+ "sottomano-ctl",
+ "sottomano-toml-config",
+ "tokio",
+ "tracing",
 ]
 
 [[package]]
@@ -6143,6 +6162,20 @@ dependencies = [
  "sottomano-niri",
  "sottomano-sway",
  "tracing",
+]
+
+[[package]]
+name = "sottomano-ctl"
+version = "0.1.0"
+dependencies = [
+ "clap",
+ "futures",
+ "jiff",
+ "serde",
+ "serde_json",
+ "thiserror 2.0.21",
+ "tokio",
+ "zbus",
 ]
 
 [[package]]
@@ -6245,6 +6278,7 @@ dependencies = [
  "maud",
  "rust_decimal",
  "rusty-money",
+ "sottomano-app-integration",
  "sottomano-compositor-model",
  "sottomano-compositors",
  "sottomano-phosphor-icons",
@@ -6321,6 +6355,7 @@ dependencies = [
  "jiff",
  "libdav",
  "libsqlite3-sys",
+ "maud",
  "mtp-rs",
  "nalgebra",
  "notulist-client",
@@ -6338,8 +6373,10 @@ dependencies = [
  "serde",
  "serde_json",
  "situo-client",
+ "sottomano-app-integration",
  "sottomano-compositor-model",
  "sottomano-compositors",
+ "sottomano-ctl",
  "sottomano-toml-config",
  "sunrise",
  "system-tray",
@@ -6389,6 +6426,7 @@ dependencies = [
  "iced",
  "maud",
  "situo-client",
+ "sottomano-app-integration",
  "sottomano-compositor-model",
  "sottomano-panel-nodes",
  "sottomano-surfaces",
@@ -6485,6 +6523,7 @@ dependencies = [
  "rusty-money",
  "sha2",
  "situo-client",
+ "sottomano-app-integration",
  "sottomano-bottom-end-zone",
  "sottomano-bottom-start-zone",
  "sottomano-compositor-model",

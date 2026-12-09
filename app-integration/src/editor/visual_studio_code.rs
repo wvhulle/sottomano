@@ -1,4 +1,4 @@
-use super::split_app_title::SplitAppTitle;
+use crate::split_app_title::SplitAppTitle;
 
 pub const VISUAL_STUDIO_CODE_APP_IDS: [&str; 4] = [
     "code",

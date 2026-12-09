@@ -1,0 +1,28 @@
+[package]
+name = "sottomano-ctl"
+description = "Control client for the sottomano desktop shell: shell integration, window notifications and terminal launching over the session bus."
+publish.workspace = true
+edition.workspace = true
+version.workspace = true
+license.workspace = true
+
+[lints]
+workspace = true
+
+[lib]
+name = "sottomano_ctl"
+path = "src/lib.rs"
+
+[[bin]]
+name = "sottomanoctl"
+path = "src/main.rs"
+
+[dependencies]
+clap.workspace = true
+futures.workspace = true
+jiff.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+tokio = { workspace = true, features = ["rt", "macros"] }
+zbus.workspace = true

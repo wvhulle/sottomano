@@ -9,6 +9,7 @@ license.workspace = true
 workspace = true
 
 [dependencies]
+sottomano-app-integration = { path = "../../app-integration" }
 sottomano-panel-nodes = { path = "../../panel-nodes" }
 sottomano-surfaces = { path = "../../surfaces" }
 corredo = { path = "../../corredo", features = ["chrono", "karaoke", "markup"] }

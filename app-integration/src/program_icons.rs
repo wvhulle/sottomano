@@ -183,14 +183,92 @@ const SCRIPT_ICONS: &[(&str, &str)] = &[
     (".py", "python"),
 ];
 
-pub fn command_icon(command: &str) -> Option<String> {
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ProgramBrand {
+    Nushell,
+    Bash,
+    Zsh,
+    Neovim,
+    Vim,
+    Helix,
+    ClaudeCode,
+    Rust,
+    NixOS,
+    Git,
+    Python,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ProgramIcon {
+    Brand(ProgramBrand),
+    Theme(&'static str),
+}
+
+fn program_brand(program: &str) -> Option<ProgramBrand> {
+    match program {
+        "nu" | "nushell" => Some(ProgramBrand::Nushell),
+        "bash" => Some(ProgramBrand::Bash),
+        "zsh" => Some(ProgramBrand::Zsh),
+        "nvim" | "neovim" => Some(ProgramBrand::Neovim),
+        "vim" => Some(ProgramBrand::Vim),
+        "hx" | "helix" => Some(ProgramBrand::Helix),
+        "claude" => Some(ProgramBrand::ClaudeCode),
+        "cargo" | "rustc" | "rustup" | "bacon" => Some(ProgramBrand::Rust),
+        "nix" | "nh" | "nom" | "nixos-rebuild" | "home-manager" => Some(ProgramBrand::NixOS),
+        "git" | "jj" | "lazygit" | "gitui" => Some(ProgramBrand::Git),
+        "uv" | "ipython" | "pip" => Some(ProgramBrand::Python),
+        python if python.starts_with("python") => Some(ProgramBrand::Python),
+        _ => None,
+    }
+}
+
+#[must_use]
+pub fn theme_icon_name(program: &str) -> Option<&'static str> {
     CMD_ICONS
         .iter()
-        .find(|(cmd, _)| *cmd == command)
+        .find(|(command, _)| *command == program)
         .or_else(|| {
             SCRIPT_ICONS
                 .iter()
-                .find(|(extension, _)| command.ends_with(*extension))
+                .find(|(extension, _)| program.ends_with(*extension))
         })
-        .map(|(_, icon)| (*icon).to_string())
+        .map(|(_, icon_name)| *icon_name)
+}
+
+#[must_use]
+pub fn program_icon(program: &str) -> Option<ProgramIcon> {
+    match program_brand(program) {
+        Some(brand) => Some(ProgramIcon::Brand(brand)),
+        None => theme_icon_name(program).map(ProgramIcon::Theme),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{ProgramBrand, ProgramIcon, program_icon};
+
+    #[test]
+    fn a_branded_program_wins_over_its_theme_icon() {
+        assert_eq!(
+            program_icon("nvim"),
+            Some(ProgramIcon::Brand(ProgramBrand::Neovim))
+        );
+    }
+
+    #[test]
+    fn an_unbranded_program_uses_its_theme_icon() {
+        assert_eq!(
+            program_icon("yazi"),
+            Some(ProgramIcon::Theme("system-file-manager"))
+        );
+        assert_eq!(
+            program_icon("deploy.sh"),
+            Some(ProgramIcon::Theme("system-run"))
+        );
+    }
+
+    #[test]
+    fn an_unknown_program_has_no_icon() {
+        assert_eq!(program_icon("frobnicate"), None);
+    }
 }

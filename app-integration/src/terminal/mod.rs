@@ -1,48 +1,39 @@
-mod kitty_remote_control;
-mod pty_shell_sessions;
-mod shell_prompt_title;
-pub mod terminal_shell_label;
-mod terminal_window_pairing;
+mod kitty;
 #[cfg(test)]
-mod terminal_window_tests;
-mod wezterm_cli_listing;
+mod pairing_tests;
+mod pty_shells;
+pub mod shell_label;
+pub mod shell_reports;
+mod wezterm;
+mod window_pairing;
 
 use std::{
     collections::{HashMap, HashSet},
-    env, io,
-    path::{Path, PathBuf},
+    io,
+    path::Path,
 };
 
 use futures::{Stream, StreamExt, future::ready, stream};
 use futures_rx::RxExt;
-use pty_shell_sessions::ShellSession;
 use sottomano_compositor_model::{
     compositor_window_facts::WindowAppId,
     compositor_window_state::{CompositorChange, CompositorWindow, CompositorWindowState},
 };
 use sottomano_compositors::compositor_connection::compositor_updates;
 use sottomano_toml_config::output_windows::{TerminalAgentUse, WindowAgentsConfig};
-use terminal_shell_label::TerminalShellLabel;
-use terminal_window_pairing::Pairing;
 use tokio::task::spawn_blocking;
+use window_pairing::Pairing;
 
-const KITTY_APP_ID: &str = "kitty";
+pub const KITTY_APP_ID: &str = "kitty";
 
 const WEZTERM_APP_ID: &str = "org.wezfurlong.wezterm";
 
 const PTY_SHELL_APP_IDS: [&str; 3] = ["foot", "Alacritty", "com.mitchellh.ghostty"];
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-enum PairedTerminalLabel {
-    Labelled(TerminalShellLabel),
-    Unlabelled,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq)]
 struct PairedWindow {
     shown: i32,
     pids: Vec<i32>,
-    terminal_label: PairedTerminalLabel,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -66,31 +57,12 @@ pub struct WindowProcesses {
 
 impl WindowProcesses {
     #[must_use]
-    pub fn with_terminal_label(
-        mut self,
-        window: u64,
-        shown_pid: i32,
-        terminal_label: TerminalShellLabel,
-    ) -> Self {
-        self.by_window.insert(
-            window,
-            PairedWindow {
-                shown: shown_pid,
-                pids: vec![shown_pid],
-                terminal_label: PairedTerminalLabel::Labelled(terminal_label),
-            },
-        );
-        self
-    }
-
-    #[must_use]
     pub fn with_terminal_shells(mut self, window: u64, shell_pids: Vec<i32>) -> Self {
         self.by_window.insert(
             window,
             PairedWindow {
                 shown: shell_pids.first().copied().unwrap_or_default(),
                 pids: shell_pids,
-                terminal_label: PairedTerminalLabel::Unlabelled,
             },
         );
         self
@@ -141,14 +113,6 @@ impl WindowProcesses {
             TerminalPairing::Awaiting
         }
     }
-
-    #[must_use]
-    pub fn terminal_label_in(&self, window: u64) -> Option<&TerminalShellLabel> {
-        match &self.by_window.get(&window)?.terminal_label {
-            PairedTerminalLabel::Labelled(terminal_label) => Some(terminal_label),
-            PairedTerminalLabel::Unlabelled => None,
-        }
-    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -164,34 +128,11 @@ enum ListedTitle {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-enum TerminalLabelSource {
-    Unlabelled,
-    Labelled(TerminalShellLabel),
-    ShellSession(ShellSession),
-}
-
-impl TerminalLabelSource {
-    fn terminal_label(&self, compositor_title: &str, home: &Path) -> PairedTerminalLabel {
-        match self {
-            TerminalLabelSource::Unlabelled => PairedTerminalLabel::Unlabelled,
-            TerminalLabelSource::Labelled(label) => PairedTerminalLabel::Labelled(label.clone()),
-            TerminalLabelSource::ShellSession(session) => {
-                session.terminal_label(compositor_title, home).map_or(
-                    PairedTerminalLabel::Unlabelled,
-                    PairedTerminalLabel::Labelled,
-                )
-            }
-        }
-    }
-}
-
-#[derive(Debug, Clone, PartialEq, Eq)]
 struct TerminalWindow {
     key: TerminalWindowKey,
     listed_title: ListedTitle,
     shown_pid: i32,
     pids: Vec<i32>,
-    label_source: TerminalLabelSource,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -220,6 +161,12 @@ impl TerminalAgent {
     }
 }
 
+pub fn open_kitty_window(kitty_pid: i32, cwd: &Path) -> io::Result<()> {
+    let socket = kitty::kitty_socket_path(kitty_pid)
+        .ok_or_else(|| io::Error::other("kitty exposes no remote control socket"))?;
+    kitty::launch_os_window(&socket, cwd)
+}
+
 trait TerminalAgentAccess {
     fn list_terminal_windows(
         &mut self,
@@ -229,9 +176,7 @@ trait TerminalAgentAccess {
     ) -> io::Result<Vec<TerminalWindow>>;
 }
 
-struct LiveTerminalAgents {
-    home: PathBuf,
-}
+struct LiveTerminalAgents;
 
 impl TerminalAgentAccess for LiveTerminalAgents {
     fn list_terminal_windows(
@@ -242,12 +187,12 @@ impl TerminalAgentAccess for LiveTerminalAgents {
     ) -> io::Result<Vec<TerminalWindow>> {
         match agent {
             TerminalAgent::KittyRemoteControl => {
-                let socket = kitty_remote_control::kitty_socket_path(process)
+                let socket = kitty::kitty_socket_path(process)
                     .ok_or_else(|| io::Error::other("kitty exposes no remote control socket"))?;
-                kitty_remote_control::list(&socket, process, &self.home)
+                kitty::list(&socket, process)
             }
-            TerminalAgent::WeztermCli => wezterm_cli_listing::terminal_windows(process),
-            TerminalAgent::PtyShells => Ok(pty_shell_sessions::terminal_windows(
+            TerminalAgent::WeztermCli => wezterm::terminal_windows(process),
+            TerminalAgent::PtyShells => Ok(pty_shells::terminal_windows(
                 process,
                 compositor_window_count,
             )),
@@ -278,22 +223,9 @@ impl PairingWorker {
 }
 
 pub fn window_pairings(agents: WindowAgentsConfig) -> impl Stream<Item = WindowProcesses> + Send {
-    let home = env::home_dir();
-    if home.is_none() {
-        tracing::warn!("window pairing stopped: no home directory");
-    }
-    stream::iter(home.map(|home| paired_window_processes(home, agents)))
-        .flatten()
-        .distinct_until_changed()
-}
-
-fn paired_window_processes(
-    home: PathBuf,
-    agents: WindowAgentsConfig,
-) -> impl Stream<Item = WindowProcesses> + Send {
     let worker = PairingWorker {
-        pairing: Pairing::new(home.clone(), agents),
-        access: LiveTerminalAgents { home },
+        pairing: Pairing::new(agents),
+        access: LiveTerminalAgents,
     };
     let window_updates = compositor_updates()
         .filter(|update| ready(update.changes.contains(&CompositorChange::Windows)))
@@ -306,4 +238,5 @@ fn paired_window_processes(
             Some((processes, (window_updates, worker)))
         },
     )
+    .distinct_until_changed()
 }

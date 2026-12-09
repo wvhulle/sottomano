@@ -8,10 +8,8 @@ use iced::{
     border::Radius,
     widget::{Column, Row as RowWidget, Stack, button, button::Status, container, text::Wrapping},
 };
+use sottomano_app_integration::window_caption::{WindowCaption, WindowLabel};
 use sottomano_compositor_model::compositor_window_facts::{Urgency, WindowFocus, WindowTiling};
-use sottomano_system_readings::desktop_windows_apps::window_title_labels::{
-    WindowCaption, WindowLabel,
-};
 use sottomano_toml_config::Config;
 
 use crate::{

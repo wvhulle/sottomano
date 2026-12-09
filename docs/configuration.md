@@ -308,6 +308,10 @@ other_time_zones = ["Asia/Shanghai"]
 terminal_command_prefix = ["kitty", "-e"]
 color_temperature_service = "screen-temperature.service"
 
+[shell_integration]
+command_toast_threshold = "10s"
+quiet_commands = ["top", "htop", "btop", "watch", "vim", "nvim", "nano", "less", "man", "ssh", "zellij", "hx", "lazygit"]
+
 [secrets]
 ```
 <!-- default-config:end -->
@@ -350,6 +354,20 @@ matches. The popup shows which one a press will do.
 ## Menu bar
 
 The menu bar has no config keys; its switches are in the App menu bar group of the Settings menu, as [Menu bar](guide/menu-bar.md) shows.
+
+## Shell integration
+
+Each interactive shell reports its prompt, the command it runs and its working directory to the bar through `sottomanoctl shell report`. The window list labels and groups terminal windows from these reports, and a long command that finishes in a window you are not looking at shows a toast; `[shell_integration]` sets how long counts as long and which commands never toast. The home-manager module adds the hook to every shell enabled through home-manager (nushell, bash, zsh and fish); turn that off with `services.sottomano.shellIntegration.enable = false`. Elsewhere, source the hook for your shell from the `share/sottomanoctl/hooks` directory of the `sottomanoctl` package. A terminal whose shell has no hook shows the window title instead.
+
+`sottomanoctl` also drives the bar from scripts and keybindings:
+
+```sh
+sottomanoctl terminal open
+sottomanoctl notify --summary "Backup done" --program restic --text "42 GiB copied"
+sottomanoctl notify --summary "Approve?" --program claude --action allow Allow --action deny Deny --choice print
+```
+
+`terminal open` opens a terminal in the directory of the focused or last focused terminal. `notify` anchors its toast to the window that runs it; `sottomanoctl notify --help` lists the flags, and `--json` takes the whole toast as JSON. Both talk to the bar on the session bus as `work.sottomano`, so `busctl --user monitor work.sottomano` shows every call.
 
 ## Secrets
 

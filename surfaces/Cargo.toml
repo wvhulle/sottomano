@@ -9,6 +9,7 @@ license.workspace = true
 workspace = true
 
 [dependencies]
+sottomano-app-integration = { path = "../app-integration" }
 corredo = { path = "../corredo", features = ["chrono", "karaoke", "markup"] }
 sottomano-toml-config = { path = "../toml-config" }
 sottomano-phosphor-icons = { path = "../icons/phosphor" }

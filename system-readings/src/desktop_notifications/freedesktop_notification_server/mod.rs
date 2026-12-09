@@ -2,11 +2,15 @@ mod notification_hint_parsing;
 
 use std::{
     collections::HashMap,
-    sync::atomic::{AtomicU32, Ordering},
+    sync::{
+        Arc,
+        atomic::{AtomicU32, Ordering},
+    },
 };
 
-use futures::Stream;
+use futures::{Stream, StreamExt, stream};
 use sottomano_compositors::compositor_connection::CompositorKind;
+use sottomano_ctl::bus_contract::{BUS_NAME, SHELL_OBJECT_PATH};
 use tokio::sync::{OnceCell, mpsc};
 use tokio_stream::wrappers::ReceiverStream;
 use zbus::{
@@ -36,7 +40,10 @@ use super::{
     vendor_hints::stack_tag,
 };
 use crate::{
-    desktop_notifications::notification_data::Residency,
+    desktop_notifications::{
+        notification_data::{Residency, ServedBusEvent},
+        sottomano_bus_objects::ShellIntegrationObject,
+    },
     non_empty_text::non_empty,
     system_protocol_clients::{
         dbus_desktop_buses::OwnerProcess, procfs_process_ancestry::process_ancestry,
@@ -51,9 +58,9 @@ const NIRI_WINDOW_ID_HINT: &str = "x-niri-window-id";
 const TERMINAL_SHELL_PID_HINT: &str = "x-terminal-shell-pid";
 
 struct NotificationServer {
-    next_id: AtomicU32,
+    next_id: Arc<AtomicU32>,
     events: mpsc::Sender<ServerEvent>,
-    bus_proxy: OnceCell<DBusProxy<'static>>,
+    bus_proxy: Arc<OnceCell<DBusProxy<'static>>>,
 }
 
 impl NotificationServer {
@@ -205,16 +212,25 @@ impl NotificationServer {
     ) -> zbus::Result<()>;
 }
 
-pub async fn serve() -> zbus::Result<(impl Stream<Item = ServerEvent> + Send, NotificationSignals)>
-{
+pub async fn serve() -> zbus::Result<(
+    impl Stream<Item = ServedBusEvent> + Send,
+    NotificationSignals,
+)> {
     let (event_sender, event_receiver) = mpsc::channel(256);
+    let (shell_event_sender, shell_event_receiver) = mpsc::channel(256);
+    let bus_proxy = Arc::new(OnceCell::new());
     let server = NotificationServer {
-        next_id: AtomicU32::new(1),
+        next_id: Arc::new(AtomicU32::new(1)),
         events: event_sender,
-        bus_proxy: OnceCell::new(),
+        bus_proxy: Arc::clone(&bus_proxy),
+    };
+    let shell_integration = ShellIntegrationObject {
+        events: shell_event_sender,
+        bus_proxy,
     };
     let connection = connection::Builder::session()?
         .serve_at(PATH, server)?
+        .serve_at(SHELL_OBJECT_PATH, shell_integration)?
         .build()
         .await?;
 
@@ -234,10 +250,27 @@ pub async fn serve() -> zbus::Result<(impl Stream<Item = ServerEvent> + Send, No
         }
     }
 
+    match connection
+        .request_name_with_flags(BUS_NAME, RequestNameFlags::DoNotQueue.into())
+        .await?
+    {
+        RequestNameReply::PrimaryOwner | RequestNameReply::AlreadyOwner => {}
+        RequestNameReply::InQueue | RequestNameReply::Exists => {
+            tracing::error!(
+                name = BUS_NAME,
+                "another sottomano owns the control bus name; sottomanoctl reaches that one"
+            );
+        }
+    }
+
     let signals = NotificationSignals {
         signal_emitter: SignalEmitter::new(&connection, PATH)?,
     };
-    Ok((ReceiverStream::new(event_receiver), signals))
+    let events = stream::select(
+        ReceiverStream::new(event_receiver).map(ServedBusEvent::Notification),
+        ReceiverStream::new(shell_event_receiver).map(ServedBusEvent::Shell),
+    );
+    Ok((events, signals))
 }
 
 #[derive(Debug, Clone)]
@@ -268,7 +301,7 @@ impl NotificationSignals {
     }
 }
 
-async fn sender_process(
+pub(crate) async fn sender_process(
     bus_proxy: &OnceCell<DBusProxy<'static>>,
     connection: &Connection,
     header: &Header<'_>,

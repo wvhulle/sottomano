@@ -12,6 +12,7 @@ pub mod notification_toasts;
 mod panel_contents;
 pub mod process_diagnostics;
 mod screen_outputs;
+mod shell_integration_updates;
 mod shell_interactions;
 mod shell_message;
 mod shell_requests;

@@ -4,9 +4,8 @@ use iced::{
     Alignment, Element,
     widget::{Row, text},
 };
-use sottomano_system_readings::desktop_windows_apps::{
-    window_title_labels::WindowGroupKey, workspace_window_snapshot,
-};
+use sottomano_app_integration::window_caption::WindowGroupKey;
+use sottomano_system_readings::desktop_windows_apps::workspace_window_snapshot;
 use sottomano_toml_config::Config;
 
 use super::window_row_presentation::WindowSlotPresentation;

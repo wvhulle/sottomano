@@ -12,6 +12,8 @@ members = [
   "compositors/hyprland",
   "compositors/sway",
   "compositors/connection",
+  "ctl",
+  "app-integration",
   "system-readings",
   "system-commands",
   "surfaces",

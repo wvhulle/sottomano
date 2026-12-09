@@ -1,19 +1,11 @@
-pub mod branded_browser_titles;
-mod command_icon_names;
-pub mod firefox_page_titles;
-pub mod recognised_app_titles;
-pub mod split_app_title;
-mod thunderbird_mail_titles;
-mod visual_studio_code_titles;
-mod zed_editor_titles;
+use sottomano_compositor_model::compositor_window_facts::{WindowAppId, WindowTitle};
 
-use command_icon_names::command_icon;
-use firefox_page_titles::firefox_favicon_key;
-use recognised_app_titles::{RecognisedApp, RecognisedAppKind};
-use split_app_title::SplitAppTitle;
-
-use crate::desktop_windows_apps::terminal_emulator_windows::terminal_shell_label::{
-    TerminalShellLabel, WorkingLocation,
+use crate::{
+    browser::firefox::firefox_favicon_key,
+    program_icons::theme_icon_name,
+    recognised_apps::{RecognisedApp, RecognisedAppKind},
+    split_app_title::SplitAppTitle,
+    terminal::shell_label::{TerminalShellLabel, WorkingLocation},
 };
 
 const SSH_COMMAND: &str = "ssh";
@@ -54,7 +46,52 @@ pub enum WindowCaption {
     Unlabelled,
 }
 
+impl From<TerminalShellLabel> for WindowCaption {
+    fn from(terminal_label: TerminalShellLabel) -> Self {
+        WindowCaption::Labelled(WindowLabel::TerminalShell(terminal_label))
+    }
+}
+
 impl WindowCaption {
+    #[must_use]
+    pub fn titled_window(app_id: &WindowAppId, title: &WindowTitle) -> Self {
+        match (app_id, title) {
+            (WindowAppId::Reported(app_id), WindowTitle::Titled(title)) => {
+                WindowCaption::Labelled(WindowLabel::classify(app_id, title))
+            }
+            (WindowAppId::Reported(app_id), WindowTitle::Untitled) => {
+                WindowCaption::Labelled(WindowLabel::classify(app_id, app_id))
+            }
+            (WindowAppId::Unreported, WindowTitle::Titled(title)) => {
+                WindowCaption::Labelled(WindowLabel::Titled(title.clone()))
+            }
+            (WindowAppId::Unreported, WindowTitle::Untitled) => WindowCaption::Unlabelled,
+        }
+    }
+
+    #[must_use]
+    pub fn icon_candidates(&self, app_id: &WindowAppId) -> Vec<IconCandidate> {
+        self.theme_icon()
+            .map(IconCandidate::Theme)
+            .into_iter()
+            .chain(match app_id {
+                WindowAppId::Reported(app_id) => Some(IconCandidate::AppId(app_id.clone())),
+                WindowAppId::Unreported => None,
+            })
+            .collect()
+    }
+
+    #[must_use]
+    pub fn window_group_key<'window>(
+        &'window self,
+        app_id: &'window WindowAppId,
+    ) -> Option<WindowGroupKey<'window>> {
+        self.group_key().or(match app_id {
+            WindowAppId::Reported(app_id) => Some(WindowGroupKey::Application(app_id)),
+            WindowAppId::Unreported => None,
+        })
+    }
+
     #[must_use]
     pub fn theme_icon(&self) -> Option<String> {
         match self {
@@ -126,7 +163,7 @@ impl WindowLabel {
 
     #[must_use]
     pub fn theme_icon(&self) -> Option<String> {
-        command_icon(self.program_name()?)
+        theme_icon_name(self.program_name()?).map(ToOwned::to_owned)
     }
 
     #[must_use]
@@ -182,16 +219,13 @@ impl WindowLabel {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::desktop_windows_apps::terminal_emulator_windows::terminal_shell_label::{
-        ForegroundActivity, ForegroundProgramName,
-    };
+    use crate::terminal::shell_label::ForegroundActivity;
 
     fn shell_running(command_line: &str) -> TerminalShellLabel {
         TerminalShellLabel {
             working_location: WorkingLocation::LocalDirectory("sottomano".to_owned()),
             foreground_activity: ForegroundActivity::ShellCommand {
                 command_line: command_line.to_owned(),
-                program_name: ForegroundProgramName::Unidentified,
             },
         }
     }

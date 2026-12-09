@@ -1,4 +1,4 @@
-use super::split_app_title::SplitAppTitle;
+use crate::split_app_title::SplitAppTitle;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum BrandedBrowser {

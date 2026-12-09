@@ -9,6 +9,7 @@ publish = false
 workspace = true
 
 [dependencies]
+sottomano-app-integration = { path = "../../app-integration" }
 sottomano-surfaces = { path = "../../surfaces" }
 sottomano-toml-config = { path = "../../toml-config" }
 sottomano-compositor-model = { path = "../../compositors/model" }

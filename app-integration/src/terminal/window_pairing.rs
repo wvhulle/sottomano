@@ -1,4 +1,4 @@
-use std::{collections::HashMap, path::PathBuf};
+use std::collections::HashMap;
 
 use sottomano_compositor_model::{
     compositor_window_facts::{WindowAppId, WindowPid, WindowTitle},
@@ -23,15 +23,13 @@ struct WindowMatch {
 
 pub(super) struct Pairing {
     paired: HashMap<u64, TerminalWindowKey>,
-    home: PathBuf,
     agents: WindowAgentsConfig,
 }
 
 impl Pairing {
-    pub(super) fn new(home: PathBuf, agents: WindowAgentsConfig) -> Self {
+    pub(super) fn new(agents: WindowAgentsConfig) -> Self {
         Self {
             paired: HashMap::new(),
-            home,
             agents,
         }
     }
@@ -97,14 +95,9 @@ impl Pairing {
                 self.compositor_windows_paired_with(terminal_window.key)
                     .into_iter()
                     .map(|compositor_window| {
-                        let compositor_title =
-                            window_title(compositor, compositor_window).unwrap_or_default();
                         let paired_window = PairedWindow {
                             shown: terminal_window.shown_pid,
                             pids: terminal_window.pids.clone(),
-                            terminal_label: terminal_window
-                                .label_source
-                                .terminal_label(compositor_title, &self.home),
                         };
                         (compositor_window, paired_window)
                     })

@@ -1,11 +1,10 @@
 use std::time::SystemTime;
 
 use iced::Task;
+use sottomano_app_integration::terminal::WindowProcesses;
 use sottomano_system_readings::{
     desktop_notifications::notification_data::{NotificationBody, NotificationData},
-    desktop_windows_apps::{
-        terminal_emulator_windows::WindowProcesses, window_edge_placement::Placement,
-    },
+    desktop_windows_apps::window_edge_placement::Placement,
 };
 use sottomano_toml_config::Config;
 

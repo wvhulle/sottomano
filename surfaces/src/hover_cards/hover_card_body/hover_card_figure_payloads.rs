@@ -1,11 +1,11 @@
 use corredo::gauges::{DurationTimeline, TimelineDensity};
 use iced::{Size, Vector};
 use iced_controller_diagram::{ControllerModel, DiagramAnchor};
+use sottomano_app_integration::window_caption::WindowCaption;
 use sottomano_compositor_model::{
     compositor_styling_model::AppWindowLayout,
     compositor_window_facts::{Urgency, WindowFocus, WindowTiling},
 };
-use sottomano_system_readings::desktop_windows_apps::window_title_labels::WindowCaption;
 use sottomano_toml_config::severity::Severity;
 use uom::si::f64::Ratio;
 

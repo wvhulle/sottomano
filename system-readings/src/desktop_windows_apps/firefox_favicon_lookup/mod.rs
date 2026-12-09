@@ -9,6 +9,9 @@ use std::{
 
 use diesel::{QueryResult, SqliteConnection};
 use futures::Stream;
+use sottomano_app_integration::{
+    browser::firefox::strip_unread_badge, window_caption::WindowLabel,
+};
 use sottomano_compositor_model::{
     compositor_window_facts::{WindowAppId, WindowTitle},
     compositor_window_state::CompositorWindowState,
@@ -20,9 +23,6 @@ use self::profile_database_queries::{
 use crate::{
     blocking_background_work::blocking,
     delivery_cadence_drivers::ChangeWatchFailure,
-    desktop_windows_apps::window_title_labels::{
-        WindowLabel, firefox_page_titles::strip_unread_badge,
-    },
     system_protocol_clients::inotify_directory_changes::{WatchTarget, changes},
 };
 

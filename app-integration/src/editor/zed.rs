@@ -1,4 +1,4 @@
-use super::split_app_title::SplitAppTitle;
+use crate::split_app_title::SplitAppTitle;
 
 pub const ZED_APP_IDS: [&str; 2] = ["dev.zed.Zed", "dev.zed.Zed-Preview"];
 

@@ -1,16 +1,15 @@
 use std::cmp::Ordering;
 
+use sottomano_app_integration::{
+    terminal::{WindowProcesses, shell_label::ShellReports},
+    window_caption::{IconCandidate, WindowCaption, WindowGroupKey},
+};
 use sottomano_compositor_model::{
     compositor_window_facts::{
         ScrollingPosition, TileViewPosition, Urgency, WindowAppId, WindowFocus, WindowPid,
-        WindowTiling, WindowTitle,
+        WindowTiling,
     },
     compositor_window_state::{CompositorWindow, CompositorWindowLayout},
-};
-
-use crate::desktop_windows_apps::{
-    terminal_emulator_windows::WindowProcesses,
-    window_title_labels::{IconCandidate, WindowCaption, WindowGroupKey, WindowLabel},
 };
 
 #[derive(Debug, Clone, Copy, Default, PartialEq)]
@@ -117,44 +116,28 @@ pub struct WinEntry {
 }
 
 impl WinEntry {
+    #[must_use]
     pub fn icon_candidates(&self) -> Vec<IconCandidate> {
-        self.caption
-            .theme_icon()
-            .map(IconCandidate::Theme)
-            .into_iter()
-            .chain(match &self.app_id {
-                WindowAppId::Reported(app_id) => Some(IconCandidate::AppId(app_id.clone())),
-                WindowAppId::Unreported => None,
-            })
-            .collect()
+        self.caption.icon_candidates(&self.app_id)
     }
 
     #[must_use]
     pub fn group_key(&self) -> Option<WindowGroupKey<'_>> {
-        self.caption.group_key().or(match &self.app_id {
-            WindowAppId::Reported(app_id) => Some(WindowGroupKey::Application(app_id)),
-            WindowAppId::Unreported => None,
-        })
+        self.caption.window_group_key(&self.app_id)
     }
 }
 
-pub(super) fn win_entry(window: &CompositorWindow, processes: &WindowProcesses) -> WinEntry {
-    let caption = match processes.terminal_label_in(window.id) {
-        Some(terminal_label) => {
-            WindowCaption::Labelled(WindowLabel::TerminalShell(terminal_label.clone()))
-        }
-        None => match (&window.app_id, &window.title) {
-            (WindowAppId::Reported(app_id), WindowTitle::Titled(title)) => {
-                WindowCaption::Labelled(WindowLabel::classify(app_id, title))
-            }
-            (WindowAppId::Reported(app_id), WindowTitle::Untitled) => {
-                WindowCaption::Labelled(WindowLabel::classify(app_id, app_id))
-            }
-            (WindowAppId::Unreported, WindowTitle::Titled(title)) => {
-                WindowCaption::Labelled(WindowLabel::Titled(title.clone()))
-            }
-            (WindowAppId::Unreported, WindowTitle::Untitled) => WindowCaption::Unlabelled,
-        },
+pub(super) fn win_entry(
+    window: &CompositorWindow,
+    processes: &WindowProcesses,
+    shell_reports: &ShellReports,
+) -> WinEntry {
+    let terminal_label = processes
+        .shown_in(window.id)
+        .and_then(|shell_pid| shell_reports.terminal_label(shell_pid));
+    let caption = match terminal_label {
+        Some(terminal_label) => WindowCaption::from(terminal_label),
+        None => WindowCaption::titled_window(&window.app_id, &window.title),
     };
     WinEntry {
         id: window.id,

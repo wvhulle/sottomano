@@ -1,3 +1,4 @@
+use sottomano_app_integration::terminal::{WindowProcesses, shell_label::ShellReports};
 use sottomano_compositor_model::{
     compositor_test_windows::unplaced_compositor_window,
     compositor_window_facts::{WindowAppId, WindowPid},
@@ -6,7 +7,6 @@ use sottomano_compositor_model::{
 use sottomano_toml_config::output_windows::{TerminalAgentUse, WindowAgentsConfig};
 
 use super::Snapshot;
-use crate::desktop_windows_apps::terminal_emulator_windows::WindowProcesses;
 
 const KITTY_WINDOW: u64 = 1;
 const FIREFOX_WINDOW: u64 = 2;
@@ -27,7 +27,12 @@ fn listed_window_ids(agents: &WindowAgentsConfig) -> Vec<u64> {
             app_window(FIREFOX_WINDOW, "firefox"),
         ],
     );
-    let snapshot = Snapshot::derive(&compositor, &WindowProcesses::default(), agents);
+    let snapshot = Snapshot::derive(
+        &compositor,
+        &WindowProcesses::default(),
+        &ShellReports::default(),
+        agents,
+    );
     snapshot
         .windows_on_workspace(1)
         .iter()

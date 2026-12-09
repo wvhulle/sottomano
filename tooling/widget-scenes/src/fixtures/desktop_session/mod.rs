@@ -1,4 +1,12 @@
+use std::path::PathBuf;
+
 use iced_controller_diagram::ControllerArtwork;
+use sottomano_app_integration::terminal::{
+    WindowProcesses,
+    shell_label::{
+        ForegroundActivity, ReportedShell, ShellReports, TerminalShellLabel, WorkingLocation,
+    },
+};
 use sottomano_compositor_model::{
     compositor_test_windows::{unnamed_compositor_workspace, unplaced_compositor_window},
     compositor_window_facts::{
@@ -14,14 +22,7 @@ use sottomano_surfaces::{
     window_list::{OutputWindows, WindowRowLayout, window_preferences::WindowPreferenceMessage},
 };
 use sottomano_system_readings::desktop_windows_apps::{
-    desktop_entries::DesktopEntries,
-    terminal_emulator_windows::{
-        WindowProcesses,
-        terminal_shell_label::{
-            ForegroundActivity, ForegroundProgramName, TerminalShellLabel, WorkingLocation,
-        },
-    },
-    workspace_window_snapshot::Snapshot,
+    desktop_entries::DesktopEntries, workspace_window_snapshot::Snapshot,
 };
 use sottomano_toml_config::output_windows::{TerminalAgentUse, WindowAgentsConfig};
 
@@ -246,6 +247,7 @@ pub fn bottom_bar() -> ShowcasedGroup {
         &NAMED_WORKSPACES[..BOTTOM_BAR_WORKSPACE_COUNT],
         PLACED_WINDOWS,
         &WindowProcesses::default(),
+        &ShellReports::default(),
         WindowRowLayout::default(),
     )))
 }
@@ -258,7 +260,8 @@ fn terminals_in_layout(window_row_layout: WindowRowLayout) -> ShowcasedGroup {
     ShowcasedGroup::BottomPanel(Box::new(session(
         &NAMED_WORKSPACES[..BOTTOM_BAR_WORKSPACE_COUNT],
         KITTY_TERMINALS,
-        &kitty_terminal_labels(),
+        &kitty_terminal_processes(),
+        &kitty_terminal_reports(),
         window_row_layout,
     )))
 }
@@ -276,37 +279,62 @@ fn terminal_label_in(
 fn typed_command(command_line: &str) -> ForegroundActivity {
     ForegroundActivity::ShellCommand {
         command_line: command_line.to_owned(),
-        program_name: ForegroundProgramName::Unidentified,
     }
 }
 
-fn kitty_terminal_labels() -> WindowProcesses {
-    WindowProcesses::default()
-        .with_terminal_label(
-            SECOND_PROJECT_TERMINAL,
-            window_pid(SECOND_PROJECT_TERMINAL),
-            terminal_label_in(PROJECT_DIRECTORY, typed_command("hx src/main.rs")),
-        )
-        .with_terminal_label(
-            TERMINAL_WINDOW,
-            window_pid(TERMINAL_WINDOW),
-            terminal_label_in(PROJECT_DIRECTORY, typed_command("cargo test")),
-        )
-        .with_terminal_label(
-            IDLE_PROJECT_TERMINAL,
-            window_pid(IDLE_PROJECT_TERMINAL),
-            terminal_label_in(
+fn kitty_terminal_shells() -> [LabelledTerminal; 4] {
+    [
+        LabelledTerminal {
+            window: SECOND_PROJECT_TERMINAL,
+            label: terminal_label_in(PROJECT_DIRECTORY, typed_command("hx src/main.rs")),
+        },
+        LabelledTerminal {
+            window: TERMINAL_WINDOW,
+            label: terminal_label_in(PROJECT_DIRECTORY, typed_command("cargo test")),
+        },
+        LabelledTerminal {
+            window: IDLE_PROJECT_TERMINAL,
+            label: terminal_label_in(
                 PROJECT_DIRECTORY,
                 ForegroundActivity::ShellPrompt {
                     shell_name: "nu".to_owned(),
                 },
             ),
-        )
-        .with_terminal_label(
-            NOTES_TERMINAL,
-            window_pid(NOTES_TERMINAL),
-            terminal_label_in(NOTES_DIRECTORY, typed_command("jj log")),
-        )
+        },
+        LabelledTerminal {
+            window: NOTES_TERMINAL,
+            label: terminal_label_in(NOTES_DIRECTORY, typed_command("jj log")),
+        },
+    ]
+}
+
+struct LabelledTerminal {
+    window: u64,
+    label: TerminalShellLabel,
+}
+
+fn kitty_terminal_processes() -> WindowProcesses {
+    kitty_terminal_shells()
+        .into_iter()
+        .fold(WindowProcesses::default(), |processes, terminal| {
+            processes.with_terminal_shells(terminal.window, vec![window_pid(terminal.window)])
+        })
+}
+
+fn kitty_terminal_reports() -> ShellReports {
+    kitty_terminal_shells().into_iter().fold(
+        ShellReports::default(),
+        |mut shell_reports, terminal| {
+            shell_reports.by_shell.insert(
+                window_pid(terminal.window),
+                ReportedShell {
+                    cwd: PathBuf::from(PROJECT_DIRECTORY),
+                    label: terminal.label,
+                },
+            );
+            shell_reports
+        },
+    )
 }
 
 fn window_pid(window: u64) -> i32 {
@@ -317,6 +345,7 @@ fn session(
     shown_workspaces: &[NamedWorkspace],
     placed_windows: &[PlacedWindow],
     window_processes: &WindowProcesses,
+    shell_reports: &ShellReports,
     window_row_layout: WindowRowLayout,
 ) -> ShowcasedDesktopSession {
     let shown_windows: Vec<&PlacedWindow> = placed_windows
@@ -336,7 +365,12 @@ fn session(
         wezterm: TerminalAgentUse::Disabled,
         pty_shells: TerminalAgentUse::Disabled,
     };
-    let snapshot = Snapshot::derive(&compositor, window_processes, &unpaired_terminals_shown);
+    let snapshot = Snapshot::derive(
+        &compositor,
+        window_processes,
+        shell_reports,
+        &unpaired_terminals_shown,
+    );
     let mut output_windows = OutputWindows::default();
     let _ = output_windows
         .update_preference(WindowPreferenceMessage::RowLayoutLoaded(window_row_layout));

@@ -4,6 +4,7 @@
     { config }:
     let
       sottomanoPackage = config.packages.default;
+      controlPackage = config.packages.sottomanoctl;
     in
     {
       config,
@@ -59,6 +60,12 @@
           power-profiles-daemon. Features that grant users extra rights each have their
           own toggle below. The bar itself is installed per user through sottomano's
           home-manager module
+        '';
+
+        shellIntegration.enable = lib.mkEnableOption ''
+          sottomanoctl and its hook in the system-wide bash, zsh and fish init, for
+          shells not configured through home-manager (sottomano's home-manager module
+          hooks those itself; the hooks load once even when both modules add them)
         '';
 
         autoBrightness.enable = lib.mkEnableOption ''
@@ -230,6 +237,18 @@
 
             boot.kernelModules = [ "drivetemp" ];
           }
+
+          (lib.mkIf cfg.shellIntegration.enable (
+            let
+              shellHook = shellName: "${controlPackage}/share/sottomanoctl/hooks/sottomano.${shellName}";
+            in
+            {
+              environment.systemPackages = [ controlPackage ];
+              programs.bash.interactiveShellInit = "source ${shellHook "bash"}";
+              programs.zsh.interactiveShellInit = lib.mkIf config.programs.zsh.enable "source ${shellHook "zsh"}";
+              programs.fish.interactiveShellInit = lib.mkIf config.programs.fish.enable "source ${shellHook "fish"}";
+            }
+          ))
 
           (lib.mkIf cfg.containerControl.enable {
             users.groups.${controlGroupNames.containerControl} = { };

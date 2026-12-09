@@ -15,6 +15,7 @@ in
         { config }:
         let
           flakePackage = config.packages.default;
+          flakeControlPackage = config.packages.sottomanoctl;
         in
         {
           config,
@@ -28,13 +29,6 @@ in
           themeCfg = config.services.umbra or null;
           tomlFormat = pkgs.formats.toml { };
           qmpSocketQemuOptions = "-qmp unix:qmp.sock,server=on,wait=off";
-          compositorsNarrowed = lib.naturalSort cfg.compositors != lib.naturalSort supportedCompositors;
-          packageNarrowable = cfg.package ? compositors && cfg.package ? override;
-          packageForCompositors =
-            if compositorsNarrowed && packageNarrowable then
-              cfg.package.override { inherit (cfg) compositors; }
-            else
-              cfg.package;
 
           modeToPalette = base16Palette: {
             background = base16Palette.base00;
@@ -80,17 +74,17 @@ in
 
             package = lib.mkOption {
               type = lib.types.package;
-              default = flakePackage;
-              defaultText = lib.literalExpression "sottomano.packages.\${system}.default";
-              description = "The sottomano package to install.";
+              default = flakePackage.override { inherit (cfg) compositors; };
+              defaultText = lib.literalExpression "sottomano.packages.\${system}.default.override { inherit (config.services.sottomano) compositors; }";
+              description = "The sottomano package to install. The default is built for {option}`services.sottomano.compositors`.";
             };
 
             compositors = lib.mkOption {
-              type = lib.types.listOf (lib.types.enum supportedCompositors);
+              type = lib.types.nonEmptyListOf (lib.types.enum supportedCompositors);
               default = supportedCompositors;
               example = [ "niri" ];
               description = ''
-                Compositors whose support is compiled into the package. Sottomano
+                Compositors whose support is compiled into the default package. Sottomano
                 finds the running one from its socket variable at startup, so listing
                 only the compositor you use makes a smaller build without changing
                 behaviour.
@@ -138,6 +132,27 @@ in
               '';
             };
 
+            shellIntegration = {
+              enable = lib.mkOption {
+                type = lib.types.bool;
+                default = true;
+                description = ''
+                  Install sottomanoctl and add its hook to every shell enabled
+                  through home-manager (nushell, bash, zsh and fish). The hook
+                  reports each prompt and command to the bar, which labels terminal
+                  windows with their directory and command and shows a toast when a
+                  long command finishes in a window you are not looking at.
+                '';
+              };
+
+              package = lib.mkOption {
+                type = lib.types.package;
+                default = flakeControlPackage;
+                defaultText = lib.literalExpression "sottomano.packages.\${system}.sottomanoctl";
+                description = "The sottomanoctl package whose hooks the shells load.";
+              };
+            };
+
             windowAgents.kitty.enable = lib.mkEnableOption ''
               kitty's socket-only remote control (at `mkDefault` priority, so an
               existing kitty config wins), which the bar's kitty window agent uses to
@@ -166,26 +181,7 @@ in
               QEMU_OPTS = lib.mkDefault qmpSocketQemuOptions;
             };
 
-            programs.kitty.settings = lib.mkIf cfg.windowAgents.kitty.enable {
-              allow_remote_control = lib.mkDefault "socket-only";
-              listen_on = lib.mkDefault "unix:$XDG_RUNTIME_DIR/kitty.sock";
-            };
-
-            assertions = [
-              {
-                assertion = cfg.compositors != [ ];
-                message = "services.sottomano.compositors needs at least one compositor.";
-              }
-              {
-                assertion = !compositorsNarrowed || packageNarrowable;
-                message = ''
-                  services.sottomano.compositors can only narrow the package from the
-                  sottomano flake; the configured services.sottomano.package cannot be
-                  rebuilt with fewer compositors.
-                '';
-              }
-            ]
-            ++ lib.optionals cfg.umbra.enable [
+            assertions = lib.optionals cfg.umbra.enable [
               {
                 assertion = themeCfg != null && themeCfg ? palettes;
                 message = ''
@@ -196,7 +192,29 @@ in
               }
             ];
 
-            home.packages = [ packageForCompositors ];
+            home.packages = [
+              cfg.package
+            ]
+            ++ lib.optional cfg.shellIntegration.enable cfg.shellIntegration.package;
+
+            programs =
+              let
+                shellHook =
+                  shellName: "${cfg.shellIntegration.package}/share/sottomanoctl/hooks/sottomano.${shellName}";
+                hookedShell = shellName: cfg.shellIntegration.enable && config.programs.${shellName}.enable;
+              in
+              {
+                kitty.settings = lib.mkIf cfg.windowAgents.kitty.enable {
+                  allow_remote_control = lib.mkDefault "socket-only";
+                  listen_on = lib.mkDefault "unix:$XDG_RUNTIME_DIR/kitty.sock";
+                };
+                nushell.extraConfig = lib.mkIf (hookedShell "nushell") (lib.mkAfter "use ${shellHook "nu"} *");
+                bash.initExtra = lib.mkIf (hookedShell "bash") (lib.mkAfter "source ${shellHook "bash"}");
+                zsh.initContent = lib.mkIf (hookedShell "zsh") (lib.mkAfter "source ${shellHook "zsh"}");
+                fish.interactiveShellInit = lib.mkIf (hookedShell "fish") (
+                  lib.mkAfter "source ${shellHook "fish"}"
+                );
+              };
 
             xdg.configFile = {
               "sottomano.toml" = lib.mkIf (!cfg.umbra.enable && cfg.settings != { }) {
@@ -254,7 +272,7 @@ in
                 StartLimitBurst = 5;
               };
               Service = {
-                ExecStart = lib.getExe packageForCompositors;
+                ExecStart = lib.getExe cfg.package;
                 Restart = "on-failure";
                 RestartSec = 2;
                 RestartPreventExitStatus = 78;

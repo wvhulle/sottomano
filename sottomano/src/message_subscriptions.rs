@@ -9,6 +9,7 @@ use iced::{
     window::{close_events, frames},
 };
 use iced_wayland_subscriber::output::{self, OutputEvent};
+use sottomano_app_integration::terminal;
 use sottomano_compositors::compositor_connection;
 use sottomano_surfaces::{
     hover_cards::HoverCardMessage,
@@ -17,10 +18,8 @@ use sottomano_surfaces::{
     },
 };
 use sottomano_system_readings::{
-    desktop_notifications::freedesktop_notification_server,
-    desktop_windows_apps::{
-        desktop_entry_changes, firefox_favicon_lookup, terminal_emulator_windows,
-    },
+    desktop_notifications::{freedesktop_notification_server, notification_data::ServedBusEvent},
+    desktop_windows_apps::{desktop_entry_changes, firefox_favicon_lookup},
     system_protocol_clients::{
         dbus_desktop_buses::desktop_bus_events,
         inotify_directory_changes::{WatchTarget, changes},
@@ -150,7 +149,7 @@ fn compositor_subscription() -> Subscription<Message> {
 fn window_process_subscription(agents: &WindowAgentsConfig) -> Subscription<Message> {
     if [agents.kitty, agents.wezterm, agents.pty_shells].contains(&TerminalAgentUse::Enabled) {
         Subscription::run_with(agents.clone(), |agents| {
-            terminal_emulator_windows::window_pairings(agents.clone())
+            terminal::window_pairings(agents.clone())
         })
         .map(Message::WindowProcessesPaired)
     } else {
@@ -161,17 +160,24 @@ fn window_process_subscription(agents: &WindowAgentsConfig) -> Subscription<Mess
 fn notifications_subscription() -> Subscription<Message> {
     use iced::futures::StreamExt;
     Subscription::run(|| {
-        subscribed((), |()| served_notifications()).map(|served| {
-            served.map_or_else(Message::NotificationServerFailed, Message::Notification)
-        })
+        subscribed((), |()| served_desktop_bus())
+            .map(|served| served.unwrap_or_else(Message::NotificationServerFailed))
     })
 }
 
-async fn served_notifications()
--> zbus::Result<impl Stream<Item = zbus::Result<NotificationMessage>>> {
+async fn served_desktop_bus() -> zbus::Result<impl Stream<Item = zbus::Result<Message>>> {
     use iced::futures::{StreamExt, stream};
-    let (server_events, signals) = freedesktop_notification_server::serve().await?;
-    Ok(stream::iter([NotificationMessage::Connected(signals)])
-        .chain(server_events.map(NotificationMessage::from))
-        .map(Ok))
+    let (bus_events, signals) = freedesktop_notification_server::serve().await?;
+    Ok(
+        stream::iter([Message::Notification(NotificationMessage::Connected(
+            signals,
+        ))])
+        .chain(bus_events.map(|bus_event| match bus_event {
+            ServedBusEvent::Notification(server_event) => {
+                Message::Notification(NotificationMessage::from(server_event))
+            }
+            ServedBusEvent::Shell(shell_event) => Message::ShellIntegration(shell_event),
+        }))
+        .map(Ok),
+    )
 }

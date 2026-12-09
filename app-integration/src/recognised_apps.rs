@@ -1,10 +1,14 @@
-use super::{
-    branded_browser_titles::BrandedBrowser,
-    firefox_page_titles::{FIREFOX_APP_IDS, split_firefox_title},
+use crate::{
+    browser::{
+        branded_browsers::BrandedBrowser,
+        firefox::{FIREFOX_APP_IDS, split_firefox_title},
+    },
+    editor::{
+        visual_studio_code::{VISUAL_STUDIO_CODE_APP_IDS, split_visual_studio_code_title},
+        zed::{ZED_APP_IDS, split_zed_title},
+    },
+    mail::thunderbird::{THUNDERBIRD_APP_IDS, split_thunderbird_title},
     split_app_title::SplitAppTitle,
-    thunderbird_mail_titles::{THUNDERBIRD_APP_IDS, split_thunderbird_title},
-    visual_studio_code_titles::{VISUAL_STUDIO_CODE_APP_IDS, split_visual_studio_code_title},
-    zed_editor_titles::{ZED_APP_IDS, split_zed_title},
 };
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

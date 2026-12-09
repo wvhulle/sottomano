@@ -2,6 +2,7 @@ use std::{collections::HashMap, sync::Arc};
 
 use iced::{Vector, window::Id};
 use iced_exwlshell::{actions::RegionActionCB, to_layer_message};
+use sottomano_app_integration::terminal::{WindowProcesses, shell_reports::ShellIntegrationEvent};
 use sottomano_compositor_model::{
     compositor_output_facts, compositor_requests::CompositorRequestFailure,
     compositor_window_state::CompositorUpdate,
@@ -28,7 +29,7 @@ use sottomano_system_readings::{
     delivery_cadence_drivers::ChangeWatchFailure,
     desktop_windows_apps::{
         app_launch_history::Launch, desktop_entries::DesktopEntries,
-        firefox_favicon_lookup::RawFavicon, terminal_emulator_windows::WindowProcesses,
+        firefox_favicon_lookup::RawFavicon,
     },
     system_protocol_clients::dbus_desktop_buses::DesktopBusEvent,
 };
@@ -59,6 +60,7 @@ pub enum Message {
     FirefoxProfileChanged(Result<(), ChangeWatchFailure>),
     Compositor(CompositorUpdate),
     WindowProcessesPaired(WindowProcesses),
+    ShellIntegration(ShellIntegrationEvent),
     Redraw,
     WindowClosed(Id),
     PointerLeft,

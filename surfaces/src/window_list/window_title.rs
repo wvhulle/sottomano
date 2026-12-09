@@ -6,7 +6,7 @@ use iced::{
         text::{LineHeight, Wrapping},
     },
 };
-use sottomano_system_readings::desktop_windows_apps::window_title_labels::WindowLabel;
+use sottomano_app_integration::window_caption::WindowLabel;
 use sottomano_toml_config::Config;
 
 use crate::shell_theme::themed_text::resolved_font_faces;

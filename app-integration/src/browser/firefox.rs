@@ -1,4 +1,4 @@
-use super::split_app_title::{SplitAppTitle, title_without_brand};
+use crate::split_app_title::{SplitAppTitle, title_without_brand};
 
 pub const FIREFOX_APP_IDS: [&str; 2] = ["firefox", "org.mozilla.firefox"];
 
@@ -32,7 +32,8 @@ pub fn strip_unread_badge(title: &str) -> &str {
 
 #[cfg(test)]
 mod tests {
-    use super::{super::split_app_title::in_context, *};
+    use super::*;
+    use crate::split_app_title::in_context;
 
     #[test]
     fn firefox_titles_split_into_page_and_site() {
