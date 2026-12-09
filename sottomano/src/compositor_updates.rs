@@ -32,8 +32,11 @@ use crate::{
 
 impl DesktopShell {
     pub(crate) fn derive_window_snapshot(&mut self) {
-        self.window_snapshot =
-            workspace_window_snapshot::Snapshot::derive(&self.compositor, &self.window_processes);
+        self.window_snapshot = workspace_window_snapshot::Snapshot::derive(
+            &self.compositor,
+            &self.window_processes,
+            &self.config.output_windows.agents,
+        );
     }
 
     #[tracing::instrument(level = "trace", skip_all)]

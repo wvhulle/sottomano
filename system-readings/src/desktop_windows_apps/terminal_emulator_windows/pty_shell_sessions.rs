@@ -7,7 +7,7 @@ use procfs::process::Process as Proc;
 use rustix::{fs::stat as file_status, process::getuid};
 
 use super::{
-    TerminalLabelSource, TerminalWindow, TerminalWindowKey, TitleProbeTarget,
+    ListedTitle, TerminalLabelSource, TerminalWindow, TerminalWindowKey,
     shell_prompt_title::{ForegroundProgram, PromptPresence, ShellState},
     terminal_shell_label::{ActiveTerminalShell, TerminalShellLabel, program_name},
 };
@@ -204,9 +204,7 @@ pub fn terminal_windows(terminal_pid: i32, compositor_window_count: usize) -> Ve
                 process: terminal_pid,
                 terminal_window: u64::from(session.pty_number),
             },
-            probe_target: TitleProbeTarget::ShellPty {
-                pty_path: session.pty_path.clone(),
-            },
+            listed_title: ListedTitle::Unknown,
             shown_pid: session.shell_pid,
             pids: vec![session.shell_pid],
             label_source: TerminalLabelSource::ShellSession(session),

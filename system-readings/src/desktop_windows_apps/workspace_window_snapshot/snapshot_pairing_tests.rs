@@ -1,0 +1,55 @@
+use sottomano_compositor_model::{
+    compositor_test_windows::unplaced_compositor_window,
+    compositor_window_facts::{WindowAppId, WindowPid},
+    compositor_window_state::{CompositorWindow, CompositorWindowState},
+};
+use sottomano_toml_config::output_windows::{TerminalAgentUse, WindowAgentsConfig};
+
+use super::Snapshot;
+use crate::desktop_windows_apps::terminal_emulator_windows::WindowProcesses;
+
+const KITTY_WINDOW: u64 = 1;
+const FIREFOX_WINDOW: u64 = 2;
+
+fn app_window(id: u64, app_id: &str) -> CompositorWindow {
+    CompositorWindow {
+        app_id: WindowAppId::Reported(app_id.to_owned()),
+        pid: WindowPid::Reported(500),
+        ..unplaced_compositor_window(id)
+    }
+}
+
+fn listed_window_ids(agents: &WindowAgentsConfig) -> Vec<u64> {
+    let compositor = CompositorWindowState::indexed_by_id(
+        [],
+        [
+            app_window(KITTY_WINDOW, "kitty"),
+            app_window(FIREFOX_WINDOW, "firefox"),
+        ],
+    );
+    let snapshot = Snapshot::derive(&compositor, &WindowProcesses::default(), agents);
+    snapshot
+        .windows_on_workspace(1)
+        .iter()
+        .map(|window_entry| window_entry.id)
+        .collect()
+}
+
+#[test]
+fn a_terminal_waits_for_pairing_while_other_windows_are_listed() {
+    assert_eq!(
+        listed_window_ids(&WindowAgentsConfig::default()),
+        [FIREFOX_WINDOW]
+    );
+}
+
+#[test]
+fn a_terminal_without_an_agent_is_listed_at_once() {
+    let kitty_unserved = WindowAgentsConfig {
+        kitty: TerminalAgentUse::Disabled,
+        ..WindowAgentsConfig::default()
+    };
+    let mut listed = listed_window_ids(&kitty_unserved);
+    listed.sort_unstable();
+    assert_eq!(listed, [KITTY_WINDOW, FIREFOX_WINDOW]);
+}

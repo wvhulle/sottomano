@@ -8,12 +8,15 @@ use sottomano_compositor_model::{
     compositor_window_state::CompositorWindowState,
 };
 
+#[cfg(test)]
+mod snapshot_pairing_tests;
 mod window_entry_layout;
 
+use sottomano_toml_config::output_windows::WindowAgentsConfig;
 use window_entry_layout::win_entry;
 pub use window_entry_layout::{WinEntry, WinLayout, WorkspacePlacement};
 
-use crate::desktop_windows_apps::terminal_emulator_windows::WindowProcesses;
+use crate::desktop_windows_apps::terminal_emulator_windows::{TerminalPairing, WindowProcesses};
 
 #[derive(Debug, Clone)]
 pub struct WorkspaceIndicator {
@@ -38,7 +41,11 @@ pub struct Snapshot {
 
 impl Snapshot {
     #[must_use]
-    pub fn derive(state: &CompositorWindowState, processes: &WindowProcesses) -> Self {
+    pub fn derive(
+        state: &CompositorWindowState,
+        processes: &WindowProcesses,
+        agents: &WindowAgentsConfig,
+    ) -> Self {
         let mut workspaces: HashMap<String, Vec<WorkspaceIndicator>> = HashMap::new();
         let mut active = HashMap::new();
         for workspace in state.workspaces.values() {
@@ -68,6 +75,9 @@ impl Snapshot {
             let WindowWorkspace::OnWorkspace(workspace) = compositor_window.workspace else {
                 continue;
             };
+            if processes.terminal_pairing(compositor_window, agents) == TerminalPairing::Awaiting {
+                continue;
+            }
             windows
                 .entry(workspace)
                 .or_default()

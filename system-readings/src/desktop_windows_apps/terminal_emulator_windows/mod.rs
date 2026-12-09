@@ -1,30 +1,29 @@
 mod kitty_remote_control;
 mod pty_shell_sessions;
-mod pty_title_escape;
 mod shell_prompt_title;
 pub mod terminal_shell_label;
+mod terminal_window_pairing;
 #[cfg(test)]
 mod terminal_window_tests;
-mod title_probe_pairing;
 mod wezterm_cli_listing;
 
 use std::{
-    collections::HashMap,
+    collections::{HashMap, HashSet},
     env, io,
     path::{Path, PathBuf},
-    time::Instant,
 };
 
 use futures::{Stream, StreamExt, future::ready, stream};
 use futures_rx::RxExt;
 use pty_shell_sessions::ShellSession;
-use sottomano_compositor_model::compositor_window_state::{
-    CompositorChange, CompositorWindowState,
+use sottomano_compositor_model::{
+    compositor_window_facts::WindowAppId,
+    compositor_window_state::{CompositorChange, CompositorWindow, CompositorWindowState},
 };
 use sottomano_compositors::compositor_connection::compositor_updates;
 use sottomano_toml_config::output_windows::{TerminalAgentUse, WindowAgentsConfig};
 use terminal_shell_label::TerminalShellLabel;
-use title_probe_pairing::Pairing;
+use terminal_window_pairing::Pairing;
 use tokio::task::spawn_blocking;
 
 const KITTY_APP_ID: &str = "kitty";
@@ -53,9 +52,16 @@ pub enum ShellHosting {
     AmbiguouslyHosted,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum TerminalPairing {
+    Settled,
+    Awaiting,
+}
+
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct WindowProcesses {
     by_window: HashMap<u64, PairedWindow>,
+    unpairable_windows: HashSet<u64>,
 }
 
 impl WindowProcesses {
@@ -118,6 +124,25 @@ impl WindowProcesses {
     }
 
     #[must_use]
+    pub fn terminal_pairing(
+        &self,
+        window: &CompositorWindow,
+        agents: &WindowAgentsConfig,
+    ) -> TerminalPairing {
+        let WindowAppId::Reported(app_id) = &window.app_id else {
+            return TerminalPairing::Settled;
+        };
+        if TerminalAgent::serving(app_id, agents).is_none()
+            || self.by_window.contains_key(&window.id)
+            || self.unpairable_windows.contains(&window.id)
+        {
+            TerminalPairing::Settled
+        } else {
+            TerminalPairing::Awaiting
+        }
+    }
+
+    #[must_use]
     pub fn terminal_label_in(&self, window: u64) -> Option<&TerminalShellLabel> {
         match &self.by_window.get(&window)?.terminal_label {
             PairedTerminalLabel::Labelled(terminal_label) => Some(terminal_label),
@@ -133,29 +158,9 @@ struct TerminalWindowKey {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-enum TitleProbeTarget {
-    KittyWindow {
-        socket: PathBuf,
-        kitty_window: u64,
-        title: String,
-    },
-    WeztermPane {
-        pty_path: PathBuf,
-        title: String,
-    },
-    ShellPty {
-        pty_path: PathBuf,
-    },
-}
-
-impl TitleProbeTarget {
-    fn known_title(&self) -> Option<&str> {
-        match self {
-            TitleProbeTarget::KittyWindow { title, .. }
-            | TitleProbeTarget::WeztermPane { title, .. } => Some(title),
-            TitleProbeTarget::ShellPty { .. } => None,
-        }
-    }
+enum ListedTitle {
+    Known(String),
+    Unknown,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -183,7 +188,7 @@ impl TerminalLabelSource {
 #[derive(Debug, Clone, PartialEq, Eq)]
 struct TerminalWindow {
     key: TerminalWindowKey,
-    probe_target: TitleProbeTarget,
+    listed_title: ListedTitle,
     shown_pid: i32,
     pids: Vec<i32>,
     label_source: TerminalLabelSource,
@@ -222,10 +227,6 @@ trait TerminalAgentAccess {
         process: i32,
         compositor_window_count: usize,
     ) -> io::Result<Vec<TerminalWindow>>;
-
-    fn hold_title(&mut self, target: &TitleProbeTarget, marker: &str) -> io::Result<()>;
-
-    fn yield_title(&mut self, target: &TitleProbeTarget, title: &str) -> io::Result<()>;
 }
 
 struct LiveTerminalAgents {
@@ -252,34 +253,6 @@ impl TerminalAgentAccess for LiveTerminalAgents {
             )),
         }
     }
-
-    fn hold_title(&mut self, target: &TitleProbeTarget, marker: &str) -> io::Result<()> {
-        match target {
-            TitleProbeTarget::KittyWindow {
-                socket,
-                kitty_window,
-                ..
-            } => kitty_remote_control::hold_title(socket, *kitty_window, marker),
-            TitleProbeTarget::WeztermPane { pty_path, .. }
-            | TitleProbeTarget::ShellPty { pty_path } => {
-                pty_title_escape::write_title(pty_path, marker)
-            }
-        }
-    }
-
-    fn yield_title(&mut self, target: &TitleProbeTarget, title: &str) -> io::Result<()> {
-        match target {
-            TitleProbeTarget::KittyWindow {
-                socket,
-                kitty_window,
-                ..
-            } => kitty_remote_control::yield_title(socket, *kitty_window, title),
-            TitleProbeTarget::WeztermPane { pty_path, .. }
-            | TitleProbeTarget::ShellPty { pty_path } => {
-                pty_title_escape::write_title(pty_path, title)
-            }
-        }
-    }
 }
 
 struct PairingWorker {
@@ -293,9 +266,7 @@ impl PairingWorker {
         compositor: CompositorWindowState,
     ) -> Option<(WindowProcesses, Self)> {
         spawn_blocking(move || {
-            let processes = self
-                .pairing
-                .refresh(&compositor, &mut self.access, Instant::now());
+            let processes = self.pairing.refresh(&compositor, &mut self.access);
             (processes, self)
         })
         .await

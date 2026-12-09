@@ -9,7 +9,7 @@ use procfs::process::Process as Proc;
 use serde::{Deserialize, Serialize};
 
 use super::{
-    TerminalLabelSource, TerminalWindow, TerminalWindowKey, TitleProbeTarget,
+    ListedTitle, TerminalLabelSource, TerminalWindow, TerminalWindowKey,
     pty_shell_sessions::child_pids,
     shell_prompt_title::{ForegroundProgram, PromptPresence, ShellState},
     terminal_shell_label::{ActiveTerminalShell, TerminalShellLabel, program_name},
@@ -54,45 +54,12 @@ pub fn list(socket: &Path, kitty_pid: i32, home: &Path) -> io::Result<Vec<Termin
     let os_windows: Vec<OsWindow> = serde_json::from_str(&listing)?;
     Ok(os_windows
         .into_iter()
-        .filter_map(|os_window| os_window.terminal_window(socket, kitty_pid, home))
+        .filter_map(|os_window| os_window.terminal_window(kitty_pid, home))
         .collect())
-}
-
-pub fn hold_title(socket: &Path, kitty_window: u64, title: &str) -> io::Result<()> {
-    retitle(socket, kitty_window, title, TitleLifetime::Held)
-}
-
-pub fn yield_title(socket: &Path, kitty_window: u64, title: &str) -> io::Result<()> {
-    retitle(socket, kitty_window, title, TitleLifetime::Temporary)
-}
-
-fn retitle(
-    socket: &Path,
-    kitty_window: u64,
-    title: &str,
-    title_lifetime: TitleLifetime,
-) -> io::Result<()> {
-    exchange(
-        socket,
-        "set-window-title",
-        TitlePayload {
-            title,
-            r#match: format!("id:{kitty_window}"),
-            temporary: title_lifetime == TitleLifetime::Temporary,
-        },
-    )
-    .map(drop)
 }
 
 #[derive(Serialize)]
 struct NoPayload {}
-
-#[derive(Serialize)]
-struct TitlePayload<'title> {
-    title: &'title str,
-    r#match: String,
-    temporary: bool,
-}
 
 #[derive(Serialize)]
 struct Command<'command, P> {
@@ -156,7 +123,6 @@ struct Tab {
 
 #[derive(Deserialize)]
 struct KittyWindow {
-    id: u64,
     pid: i32,
     title: String,
     is_active: bool,
@@ -208,7 +174,7 @@ impl KittyWindow {
 }
 
 impl OsWindow {
-    fn terminal_window(self, socket: &Path, kitty_pid: i32, home: &Path) -> Option<TerminalWindow> {
+    fn terminal_window(self, kitty_pid: i32, home: &Path) -> Option<TerminalWindow> {
         let shown = self
             .tabs
             .iter()
@@ -221,11 +187,7 @@ impl OsWindow {
                 process: kitty_pid,
                 terminal_window: self.id,
             },
-            probe_target: TitleProbeTarget::KittyWindow {
-                socket: socket.to_owned(),
-                kitty_window: shown.id,
-                title: shown.title.clone(),
-            },
+            listed_title: ListedTitle::Known(shown.title.clone()),
             shown_pid: shown.pid,
             label_source: shown.window_label(home).map_or(
                 TerminalLabelSource::Unlabelled,
@@ -238,10 +200,4 @@ impl OsWindow {
                 .collect(),
         })
     }
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum TitleLifetime {
-    Held,
-    Temporary,
 }

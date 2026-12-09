@@ -23,6 +23,7 @@ use sottomano_system_readings::desktop_windows_apps::{
     },
     workspace_window_snapshot::Snapshot,
 };
+use sottomano_toml_config::output_windows::{TerminalAgentUse, WindowAgentsConfig};
 
 use crate::{
     fixtures::bundled_app_icons::bundled_app_icon,
@@ -330,7 +331,12 @@ fn session(
         shown_workspaces.iter().map(workspace),
         shown_windows.iter().copied().map(window),
     );
-    let snapshot = Snapshot::derive(&compositor, window_processes);
+    let unpaired_terminals_shown = WindowAgentsConfig {
+        kitty: TerminalAgentUse::Disabled,
+        wezterm: TerminalAgentUse::Disabled,
+        pty_shells: TerminalAgentUse::Disabled,
+    };
+    let snapshot = Snapshot::derive(&compositor, window_processes, &unpaired_terminals_shown);
     let mut output_windows = OutputWindows::default();
     let _ = output_windows
         .update_preference(WindowPreferenceMessage::RowLayoutLoaded(window_row_layout));

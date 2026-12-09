@@ -6,7 +6,7 @@ use procfs::process::Process as Proc;
 use serde::Deserialize;
 
 use super::{
-    TerminalLabelSource, TerminalWindow, TerminalWindowKey, TitleProbeTarget,
+    ListedTitle, TerminalLabelSource, TerminalWindow, TerminalWindowKey,
     pty_shell_sessions::{child_pids, shell_sessions},
 };
 
@@ -111,10 +111,7 @@ pub fn terminal_windows(wezterm_pid: i32) -> io::Result<Vec<TerminalWindow>> {
                     process: wezterm_pid,
                     terminal_window: shown_pane.wezterm_window,
                 },
-                probe_target: TitleProbeTarget::WeztermPane {
-                    pty_path: shown_pane.pty_path,
-                    title: shown_pane.title,
-                },
+                listed_title: ListedTitle::Known(shown_pane.title),
                 shown_pid: session.shell_pid,
                 pids: sessions
                     .iter()
