@@ -1,10 +1,9 @@
 use std::collections::HashMap;
 
 use iced::{Task, task::Handle};
+use sottomano_app_integration::browser::firefox::favicons::{RawFavicon, firefox_keys};
 use sottomano_compositor_model::compositor_window_state::CompositorWindowState;
-use sottomano_system_readings::desktop_windows_apps::{
-    firefox_favicon_lookup, firefox_favicon_lookup::RawFavicon,
-};
+use sottomano_system_readings::desktop_windows_apps::firefox_favicon_lookup;
 
 use crate::icon_catalog::icon_handle::IconHandle;
 
@@ -57,7 +56,7 @@ impl Favicons {
         &mut self,
         compositor: &CompositorWindowState,
     ) -> Task<HashMap<String, RawFavicon>> {
-        let titles = firefox_favicon_lookup::firefox_keys(compositor);
+        let titles = firefox_keys(compositor);
         if titles == self.titles {
             return Task::none();
         }

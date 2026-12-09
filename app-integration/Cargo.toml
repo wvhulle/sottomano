@@ -13,7 +13,9 @@ workspace = true
 sottomano-compositor-model = { path = "../compositors/model" }
 sottomano-compositors = { path = "../compositors/connection" }
 sottomano-ctl = { path = "../ctl" }
+sottomano-simple-icons = { path = "../icons/simple" }
 sottomano-toml-config = { path = "../toml-config" }
+diesel.workspace = true
 futures.workspace = true
 futures-rx.workspace = true
 procfs = { version = "0.18.0", default-features = false }
@@ -22,6 +24,7 @@ serde.workspace = true
 serde_json.workspace = true
 tokio.workspace = true
 tracing.workspace = true
+url = "2.5.8"
 
 [dev-dependencies]
 sottomano-compositor-model = { path = "../compositors/model", features = ["test-support"] }

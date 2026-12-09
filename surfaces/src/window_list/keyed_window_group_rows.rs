@@ -4,7 +4,7 @@ use iced::{
     Alignment, Element,
     widget::{Row, text},
 };
-use sottomano_app_integration::window_caption::WindowGroupKey;
+use sottomano_app_integration::window_caption::{GroupIconPlacement, WindowGroupKey};
 use sottomano_system_readings::desktop_windows_apps::workspace_window_snapshot;
 use sottomano_toml_config::Config;
 
@@ -17,26 +17,6 @@ use crate::{
     shell_theme::themed_text::resolved_font_faces,
     window_list::workspace_window_rows::WindowListInteraction,
 };
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(super) enum GroupIconPlacement {
-    OnHeading,
-    OnEachWindow,
-}
-
-impl From<WindowGroupKey<'_>> for GroupIconPlacement {
-    fn from(group_key: WindowGroupKey<'_>) -> Self {
-        match group_key {
-            WindowGroupKey::WorkingDirectory(_) | WindowGroupKey::RemoteHost(_) => {
-                GroupIconPlacement::OnEachWindow
-            }
-            WindowGroupKey::WebSite(_)
-            | WindowGroupKey::EditorProject(_)
-            | WindowGroupKey::MailAccount(_)
-            | WindowGroupKey::Application(_) => GroupIconPlacement::OnHeading,
-        }
-    }
-}
 
 #[derive(Debug, Clone, Copy, PartialEq)]
 enum HeadingIcon<'window> {

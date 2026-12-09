@@ -1,3 +1,6 @@
+pub mod favicons;
+mod profile_database_queries;
+
 use crate::split_app_title::{SplitAppTitle, title_without_brand};
 
 pub const FIREFOX_APP_IDS: [&str; 2] = ["firefox", "org.mozilla.firefox"];

@@ -5,7 +5,7 @@ use diesel::{
     OptionalExtension, QueryDsl, QueryResult, Queryable, RunQueryDsl, SqliteConnection,
     TextExpressionMethods, allow_tables_to_appear_in_same_query, table,
 };
-use reqwest::Url;
+use url::Url;
 
 const HISTORY_MATCH_LIMIT: i64 = 32;
 

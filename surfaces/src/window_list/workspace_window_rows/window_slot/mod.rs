@@ -15,7 +15,7 @@ use iced::{
 };
 use sottomano_app_integration::{
     program_icons::{ProgramIcon, program_icon},
-    window_caption::WindowCaption,
+    window_caption::{GroupIconPlacement, WindowCaption},
 };
 use sottomano_compositor_model::compositor_window_facts::{Urgency, WindowFocus, WindowTiling};
 use sottomano_system_readings::{
@@ -41,7 +41,6 @@ use crate::{
     glyph_icons::{
         icon_glyph::IconGlyph,
         phosphor::{Phosphor, Weight},
-        program_brand_icons::brand_simple_icon,
         simple_icons::view_simple_icon,
     },
     hover_cards::HoverTarget,
@@ -52,7 +51,6 @@ use crate::{
     },
     window_list::{
         WindowTitleLength,
-        keyed_window_group_rows::GroupIconPlacement,
         window_row_presentation::{SlotBackdrop, WindowSlotPresentation, WindowTileMarking},
         window_title::WindowTitle,
     },
@@ -347,7 +345,7 @@ impl WindowSlot<'_> {
             return self.resolved_icon(icons);
         };
         Some(view_simple_icon(
-            brand_simple_icon(brand),
+            brand,
             self.slot_context.config.theme.font.icon_size_px,
             glyph_color(StatusLook::default(), self.opacity, self.slot_backdrop()),
         ))

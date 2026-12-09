@@ -40,6 +40,26 @@ impl<'label> WindowGroupKey<'label> {
     }
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum GroupIconPlacement {
+    OnHeading,
+    OnEachWindow,
+}
+
+impl From<WindowGroupKey<'_>> for GroupIconPlacement {
+    fn from(group_key: WindowGroupKey<'_>) -> Self {
+        match group_key {
+            WindowGroupKey::WorkingDirectory(_) | WindowGroupKey::RemoteHost(_) => {
+                GroupIconPlacement::OnEachWindow
+            }
+            WindowGroupKey::WebSite(_)
+            | WindowGroupKey::EditorProject(_)
+            | WindowGroupKey::MailAccount(_)
+            | WindowGroupKey::Application(_) => GroupIconPlacement::OnHeading,
+        }
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum WindowCaption {
     Labelled(WindowLabel),

@@ -6,10 +6,8 @@ use iced::{
     Color, ContentFit, Element, Length, Theme,
     widget::{image, svg},
 };
-use sottomano_system_readings::{
-    desktop_windows_apps::firefox_favicon_lookup::{FaviconKind, RawFavicon},
-    theme_icons::icon_ink_classification::IconDrawing,
-};
+use sottomano_app_integration::browser::firefox::favicons::{FaviconKind, RawFavicon};
+use sottomano_system_readings::theme_icons::icon_ink_classification::IconDrawing;
 
 impl From<RawFavicon> for IconHandle {
     fn from(favicon: RawFavicon) -> Self {

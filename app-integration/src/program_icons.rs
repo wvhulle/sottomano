@@ -1,3 +1,5 @@
+use sottomano_simple_icons::SimpleIcon;
+
 const CMD_ICONS: &[(&str, &str)] = &[
     ("nvim", "nvim"),
     ("neovim", "nvim"),
@@ -184,40 +186,25 @@ const SCRIPT_ICONS: &[(&str, &str)] = &[
 ];
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum ProgramBrand {
-    Nushell,
-    Bash,
-    Zsh,
-    Neovim,
-    Vim,
-    Helix,
-    ClaudeCode,
-    Rust,
-    NixOS,
-    Git,
-    Python,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ProgramIcon {
-    Brand(ProgramBrand),
+    Brand(SimpleIcon),
     Theme(&'static str),
 }
 
-fn program_brand(program: &str) -> Option<ProgramBrand> {
+fn program_brand(program: &str) -> Option<SimpleIcon> {
     match program {
-        "nu" | "nushell" => Some(ProgramBrand::Nushell),
-        "bash" => Some(ProgramBrand::Bash),
-        "zsh" => Some(ProgramBrand::Zsh),
-        "nvim" | "neovim" => Some(ProgramBrand::Neovim),
-        "vim" => Some(ProgramBrand::Vim),
-        "hx" | "helix" => Some(ProgramBrand::Helix),
-        "claude" => Some(ProgramBrand::ClaudeCode),
-        "cargo" | "rustc" | "rustup" | "bacon" => Some(ProgramBrand::Rust),
-        "nix" | "nh" | "nom" | "nixos-rebuild" | "home-manager" => Some(ProgramBrand::NixOS),
-        "git" | "jj" | "lazygit" | "gitui" => Some(ProgramBrand::Git),
-        "uv" | "ipython" | "pip" => Some(ProgramBrand::Python),
-        python if python.starts_with("python") => Some(ProgramBrand::Python),
+        "nu" | "nushell" => Some(SimpleIcon::Nushell),
+        "bash" => Some(SimpleIcon::GNUBash),
+        "zsh" => Some(SimpleIcon::Zsh),
+        "nvim" | "neovim" => Some(SimpleIcon::Neovim),
+        "vim" => Some(SimpleIcon::Vim),
+        "hx" | "helix" => Some(SimpleIcon::Helix),
+        "claude" => Some(SimpleIcon::ClaudeCode),
+        "cargo" | "rustc" | "rustup" | "bacon" => Some(SimpleIcon::Rust),
+        "nix" | "nh" | "nom" | "nixos-rebuild" | "home-manager" => Some(SimpleIcon::NixOS),
+        "git" | "jj" | "lazygit" | "gitui" => Some(SimpleIcon::Git),
+        "uv" | "ipython" | "pip" => Some(SimpleIcon::Python),
+        python if python.starts_with("python") => Some(SimpleIcon::Python),
         _ => None,
     }
 }
@@ -245,13 +232,13 @@ pub fn program_icon(program: &str) -> Option<ProgramIcon> {
 
 #[cfg(test)]
 mod tests {
-    use super::{ProgramBrand, ProgramIcon, program_icon};
+    use super::{ProgramIcon, SimpleIcon, program_icon};
 
     #[test]
     fn a_branded_program_wins_over_its_theme_icon() {
         assert_eq!(
             program_icon("nvim"),
-            Some(ProgramIcon::Brand(ProgramBrand::Neovim))
+            Some(ProgramIcon::Brand(SimpleIcon::Neovim))
         );
     }
 
