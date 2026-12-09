@@ -1,7 +1,7 @@
 use iced::Task;
 use sottomano_surfaces::{
     hover_cards::{IndicatorKey, hover_card_body::hover_card_source_delivery::AlertLine},
-    notification_toasts::toast_requests::ToastRequests,
+    notification_toasts::{ongoing_toast::ToastPanelPin, toast_requests::ToastRequests},
 };
 use sottomano_toml_config::severity::Severity;
 
@@ -11,16 +11,18 @@ use crate::{group_indicators::group_notices::ShellNotice, menu_update::ShellRequ
 pub struct NodeAlerts<Message> {
     pub key: IndicatorKey,
     pub severity: Severity,
+    pub panel_pin: ToastPanelPin,
     pub toasts: ToastRequests<Message>,
     pub lines: Vec<AlertLine>,
 }
 
 impl<Message> NodeAlerts<Message> {
     #[must_use]
-    pub fn cleared(key: IndicatorKey) -> Self {
+    pub fn cleared(key: IndicatorKey, panel_pin: ToastPanelPin) -> Self {
         Self {
             key,
             severity: Severity::Normal,
+            panel_pin,
             toasts: ToastRequests::default(),
             lines: Vec::new(),
         }
@@ -47,6 +49,7 @@ impl<Message: Send + 'static> NodeAction<Message> {
             NodeAction::Alerts(alerts) => NodeAction::Alerts(NodeAlerts {
                 key: alerts.key,
                 severity: alerts.severity,
+                panel_pin: alerts.panel_pin,
                 toasts: alerts.toasts.map_messages(lift),
                 lines: alerts.lines,
             }),

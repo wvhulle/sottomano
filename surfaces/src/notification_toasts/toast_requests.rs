@@ -1,5 +1,6 @@
 use crate::notification_toasts::{
-    announced_change::ChangeToastRequest, ongoing_toast::OngoingToast,
+    announced_change::ChangeToastRequest,
+    ongoing_toast::{OngoingToast, ToastIndicatorControls},
 };
 
 #[derive(Debug, Clone)]
@@ -30,6 +31,18 @@ impl<Interaction> FromIterator<ToastRequests<Interaction>> for ToastRequests<Int
 }
 
 impl<Interaction> ToastRequests<Interaction> {
+    #[must_use]
+    pub fn with_indicator_controls(self, indicator_controls: &ToastIndicatorControls) -> Self {
+        ToastRequests {
+            ongoing_toasts: self
+                .ongoing_toasts
+                .into_iter()
+                .map(|toast| toast.with_indicator_controls(indicator_controls.clone()))
+                .collect(),
+            changes: self.changes,
+        }
+    }
+
     pub fn map_messages<Lifted>(
         self,
         lift: impl Fn(Interaction) -> Lifted,

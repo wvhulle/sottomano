@@ -10,7 +10,6 @@ use sottomano_surfaces::{
     notification_toasts::{
         ongoing_toast::{
             ChangeNotice, IndicatorAlerts, OngoingToast, OngoingToastActionButton, StateToast,
-            ToastIndicatorControls, ToastPanelPin,
         },
         toast_requests::ToastRequests,
     },
@@ -37,11 +36,6 @@ impl<Message> Default for DeclaredToasts<Message> {
             ongoing_toasts: Vec::new(),
         }
     }
-}
-
-pub struct ToastMessages<Message> {
-    pub on_body_clicked: Message,
-    pub panel_pin: ToastPanelPin,
 }
 
 impl<Message: Clone> DeclaredToasts<Message> {
@@ -78,7 +72,7 @@ impl<Message: Clone> DeclaredToasts<Message> {
         name: Cow<'static, str>,
         status_look: StatusLook,
         indicator: IndicatorKey,
-        messages: ToastMessages<Message>,
+        on_body_clicked: Message,
         locale: Locale,
         clock: Clock,
     ) -> ToastRequests<Message> {
@@ -87,7 +81,7 @@ impl<Message: Clone> DeclaredToasts<Message> {
             indicator.clone(),
             status_look,
             &self.alerts.state_toast,
-            messages.on_body_clicked.clone(),
+            on_body_clicked.clone(),
             clock,
         )
         .map(|alert| {
@@ -100,7 +94,7 @@ impl<Message: Clone> DeclaredToasts<Message> {
             name,
             indicator.clone(),
             &self.alerts.quota_windows,
-            messages.on_body_clicked.clone(),
+            on_body_clicked.clone(),
             locale,
             clock,
         );
@@ -109,17 +103,11 @@ impl<Message: Clone> DeclaredToasts<Message> {
                 .into_iter()
                 .chain(quota_toast)
                 .chain(self.ongoing_toasts.iter().cloned())
-                .map(|toast| {
-                    toast.with_indicator_controls(ToastIndicatorControls::Controlled {
-                        indicator: indicator.clone(),
-                        panel_pin: messages.panel_pin,
-                    })
-                })
                 .collect(),
             changes: self
                 .alerts
                 .change
-                .toast_request(indicator, messages.on_body_clicked)
+                .toast_request(indicator, on_body_clicked)
                 .into_iter()
                 .collect(),
         }

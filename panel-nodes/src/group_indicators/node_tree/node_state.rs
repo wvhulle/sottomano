@@ -31,10 +31,7 @@ use sottomano_toml_config::Config;
 
 use super::{Liveness, NodeAction, NodeAlerts, NodeOpening, node_value::AlertDeclaration};
 use crate::{
-    group_indicators::{
-        indicator_alert::{NodeAlert, ToastMessages},
-        indicator_controls::IndicatorPinning,
-    },
+    group_indicators::{indicator_alert::NodeAlert, indicator_controls::IndicatorPinning},
     group_menus::group_menu_state::{
         GroupMenuTopic, StoredNodeStates, family_topic,
         sqlite_node_states::{NodeStateSave, persisted},
@@ -302,7 +299,7 @@ impl IndicatorState {
         match message {
             NodeStateMessage::Hovered(hover) => NodeAction::Shell(ShellRequest::HoverCard(hover)),
             NodeStateMessage::Inspected(key) => NodeAction::Shell(ShellRequest::InspectRow(key)),
-            message => NodeAction::Run(self.updated(message, group)),
+            message => self.updated(message, group),
         }
     }
 
@@ -310,25 +307,43 @@ impl IndicatorState {
         &mut self,
         message: NodeStateMessage,
         group: &GroupState,
-    ) -> Task<Message> {
+    ) -> NodeAction<Message> {
         match message {
             NodeStateMessage::Change(NodeStateChange::TogglePin) => {
                 self.pin = self.pin.toggled();
-                persisted(NodeStateSave::pin(
-                    &GroupMenuPin::Item(self.key.clone()),
-                    self.pin,
-                ))
+                NodeAction::Batch(vec![
+                    persisted(NodeStateSave::pin(
+                        &GroupMenuPin::Item(self.key.clone()),
+                        self.pin,
+                    ))
+                    .into(),
+                    NodeAction::Shell(ShellRequest::PanelPinChanged {
+                        indicator: self.key.clone(),
+                        panel_pin: self.toast_panel_pin(),
+                    }),
+                ])
             }
             NodeStateMessage::Change(NodeStateChange::SetWatch(watch)) => {
                 self.watch = WatchSetting::Set(watch);
-                persisted(NodeStateSave::watch(
+                let persist_watch = persisted(NodeStateSave::watch(
                     &GroupMenuPin::Item(self.key.clone()),
                     self.watch,
                 ))
+                .into();
+                match watch {
+                    AlertWatch::Watched => persist_watch,
+                    AlertWatch::Unwatched => NodeAction::Batch(vec![
+                        persist_watch,
+                        NodeAction::Alerts(NodeAlerts::cleared(
+                            self.key.clone(),
+                            self.toast_panel_pin(),
+                        )),
+                    ]),
+                }
             }
             NodeStateMessage::Restore(stored) => {
                 self.restore_from(&stored);
-                Task::none()
+                NodeAction::None
             }
             NodeStateMessage::GroupChanged => match (&group.addressed, self.watch) {
                 (AddressedChange::Row { key, change }, _) if *key == self.key => {
@@ -340,13 +355,14 @@ impl IndicatorState {
                         &GroupMenuPin::Item(self.key.clone()),
                         self.watch,
                     ))
+                    .into()
                 }
                 (
                     AddressedChange::Row { .. }
                     | AddressedChange::GroupWatchSet
                     | AddressedChange::Nothing,
                     _,
-                ) => Task::none(),
+                ) => NodeAction::None,
             },
             NodeStateMessage::Addressed(NodeTarget::Row(key), change) if key == self.key => {
                 self.updated(NodeStateMessage::Change(change), group)
@@ -357,7 +373,19 @@ impl IndicatorState {
             | NodeStateMessage::Addressed(..)
             | NodeStateMessage::Hovered(_)
             | NodeStateMessage::Inspected(_)
-            | NodeStateMessage::Focus(_) => Task::none(),
+            | NodeStateMessage::Focus(_) => NodeAction::None,
+        }
+    }
+
+    fn toast_panel_pin(&self) -> ToastPanelPin {
+        match self.pinning {
+            IndicatorPinning::Pinnable => match self.pin {
+                PinState::Pinned => ToastPanelPin::Pinned,
+                PinState::Unpinned => ToastPanelPin::Unpinned,
+            },
+            IndicatorPinning::ForcedByConfig { .. } | IndicatorPinning::Unpinnable => {
+                ToastPanelPin::Unpinnable
+            }
         }
     }
 
@@ -499,23 +527,12 @@ impl IndicatorState {
             AlertWatch::Watched => NodeAction::Alerts(NodeAlerts {
                 key: self.key.clone(),
                 severity: alert.declared.severity(alert.status_look),
+                panel_pin: self.toast_panel_pin(),
                 toasts: alert.declared.toast_requests(
                     name.clone(),
                     alert.status_look,
                     self.key.clone(),
-                    ToastMessages {
-                        on_body_clicked: Message::from(NodeStateMessage::Inspected(
-                            self.key.clone(),
-                        )),
-                        panel_pin: match self.pinning {
-                            IndicatorPinning::Pinnable => match self.pin {
-                                PinState::Pinned => ToastPanelPin::Pinned,
-                                PinState::Unpinned => ToastPanelPin::Unpinned,
-                            },
-                            IndicatorPinning::ForcedByConfig { .. }
-                            | IndicatorPinning::Unpinnable => ToastPanelPin::Unpinnable,
-                        },
-                    },
+                    Message::from(NodeStateMessage::Inspected(self.key.clone())),
                     config.calendar.locale,
                     clock,
                 ),
@@ -523,7 +540,10 @@ impl IndicatorState {
                     .declared
                     .alert_lines(&name, self.key.clone(), AlertWatch::Watched),
             }),
-            AlertWatch::Unwatched => NodeAction::Alerts(NodeAlerts::cleared(self.key.clone())),
+            AlertWatch::Unwatched => NodeAction::Alerts(NodeAlerts::cleared(
+                self.key.clone(),
+                self.toast_panel_pin(),
+            )),
         }
     }
 }

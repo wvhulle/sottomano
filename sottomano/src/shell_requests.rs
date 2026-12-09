@@ -115,6 +115,13 @@ impl DesktopShell {
                     indicator,
                 })
             }
+            ShellRequest::PanelPinChanged {
+                indicator,
+                panel_pin,
+            } => {
+                self.panel_alerts.record_panel_pin(&indicator, panel_pin);
+                Task::none()
+            }
         }
     }
 

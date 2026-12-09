@@ -224,8 +224,7 @@ impl<Routed> ToastCard<'_, Routed> {
         let font = &self.config.theme.font;
 
         let action_buttons = self.action_buttons();
-        let control_glyphs = self.indicator_control_glyphs(text);
-        let has_actions = !action_buttons.is_empty() || !control_glyphs.is_empty();
+        let has_actions = !action_buttons.is_empty();
         let now = self.now;
         let has_body = data.body != NotificationBody::Bodiless;
         let started = match &self.notif.kind {
@@ -309,7 +308,6 @@ impl<Routed> ToastCard<'_, Routed> {
             let actions = Row::with_children(action_buttons)
                 .push(space::horizontal())
                 .push(reltime_span())
-                .extend(control_glyphs)
                 .spacing(self.config.theme.spacing.item_gap)
                 .align_y(Alignment::Center);
             column = column.push(actions);

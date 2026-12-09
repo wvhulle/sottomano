@@ -1,16 +1,12 @@
 use corredo::theming::thin_outline;
 use iced::{
-    Alignment, Border, Color, Element, Length,
+    Alignment, Border, Element, Length,
     widget::{Row, button, mouse_area, text_input},
 };
 use sottomano_toml_config::severity::Severity;
 
 use super::{ToastCard, family_shades};
 use crate::{
-    glyph_icons::{
-        glyph_button::glyph_button,
-        phosphor::{Phosphor, Weight},
-    },
     notification_toasts::{
         ongoing_toast::{ToastIndicatorControls, ToastPanelPin},
         toast_lifecycle::ToastKind,
@@ -66,7 +62,10 @@ impl<Routed> ToastCard<'_, Routed> {
             })
             .into_iter()
             .flatten();
-        app_buttons.chain(file_buttons).collect()
+        app_buttons
+            .chain(file_buttons)
+            .chain(self.indicator_control_buttons())
+            .collect()
     }
 
     pub(super) fn reply_row<'view>(
@@ -111,10 +110,7 @@ impl<Routed> ToastCard<'_, Routed> {
             .into()
     }
 
-    pub(super) fn indicator_control_glyphs<'view>(
-        &self,
-        text: Color,
-    ) -> Vec<Element<'view, NotificationMessage>> {
+    fn indicator_control_buttons<'view>(&self) -> Vec<Element<'view, NotificationMessage>> {
         let ToastKind::Ongoing {
             indicator_controls:
                 ToastIndicatorControls::Controlled {
@@ -126,37 +122,28 @@ impl<Routed> ToastCard<'_, Routed> {
         else {
             return Vec::new();
         };
-        let alerts_glyph = self.control_glyph(
-            Phosphor::BellRinging(Weight::Fill),
-            ToastLifecycleMessage::MuteIndicator(indicator.clone()),
-            text,
-        );
-        let pin_glyph = |weight| {
-            self.control_glyph(
-                Phosphor::PushPin(weight),
-                ToastLifecycleMessage::TogglePanelPin(indicator.clone()),
-                text,
+        let control_button = |label: &str, message| {
+            self.action_button(
+                label.to_owned(),
+                NotificationMessage::Lifecycle(message),
+                Severity::Normal,
             )
         };
+        let mute_button = control_button(
+            "Mute alerts",
+            ToastLifecycleMessage::MuteIndicator(indicator.clone()),
+        );
+        let pin_message = ToastLifecycleMessage::TogglePanelPin(indicator.clone());
         match panel_pin {
-            ToastPanelPin::Pinned => vec![pin_glyph(Weight::Fill), alerts_glyph],
-            ToastPanelPin::Unpinned => vec![pin_glyph(Weight::Regular), alerts_glyph],
-            ToastPanelPin::Unpinnable => vec![alerts_glyph],
+            ToastPanelPin::Unpinned => {
+                vec![control_button("Show on panel", pin_message), mute_button]
+            }
+            ToastPanelPin::Pinned => vec![
+                control_button("Remove from panel", pin_message),
+                mute_button,
+            ],
+            ToastPanelPin::Unpinnable => vec![mute_button],
         }
-    }
-
-    fn control_glyph<'view>(
-        &self,
-        glyph: Phosphor,
-        message: ToastLifecycleMessage,
-        text: Color,
-    ) -> Element<'view, NotificationMessage> {
-        glyph_button(
-            glyph,
-            self.config.theme.font.icon_size_px,
-            move |_| text,
-            NotificationMessage::Lifecycle(message),
-        )
     }
 
     fn action_button<'view>(

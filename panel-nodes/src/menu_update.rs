@@ -3,7 +3,7 @@ use std::time::Duration;
 use sottomano_compositor_model::compositor_requests::CompositorRequest;
 use sottomano_surfaces::{
     hover_cards::{HoverCardMessage, IndicatorKey},
-    notification_toasts::toast_messages::NotificationMessage,
+    notification_toasts::{ongoing_toast::ToastPanelPin, toast_messages::NotificationMessage},
     window_list::window_preferences::WindowPreferenceMessage,
     workspace_switcher::switcher_state::WorkspaceSwitcherMessage,
 };
@@ -35,6 +35,10 @@ pub enum ShellRequest<Message> {
     ScreenOffOverride(ScreenOffOverride),
     HoverCard(HoverCardMessage),
     InspectRow(IndicatorKey),
+    PanelPinChanged {
+        indicator: IndicatorKey,
+        panel_pin: ToastPanelPin,
+    },
 }
 
 impl<Message> ShellRequest<Message> {
@@ -67,6 +71,13 @@ impl<Message> ShellRequest<Message> {
             }
             ShellRequest::HoverCard(hover) => ShellRequest::HoverCard(hover),
             ShellRequest::InspectRow(key) => ShellRequest::InspectRow(key),
+            ShellRequest::PanelPinChanged {
+                indicator,
+                panel_pin,
+            } => ShellRequest::PanelPinChanged {
+                indicator,
+                panel_pin,
+            },
         }
     }
 }
