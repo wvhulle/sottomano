@@ -1,4 +1,4 @@
-use std::{future::ready, io};
+use std::future::ready;
 
 use clap::{Args, ValueEnum};
 use futures::{StreamExt, stream};
@@ -8,10 +8,22 @@ use sottomano_ctl::{
 };
 use zbus::{Connection, proxy::CacheProperties};
 
-use crate::session_bus_reach::{PanelDelivery, panel_delivery};
+use crate::{
+    notify_flags::NotifyFlags,
+    session_bus_reach::{PanelDelivery, panel_delivery},
+};
 
 #[derive(Debug, Args)]
 pub struct NotifyArguments {
+    #[arg(
+        long,
+        conflicts_with = "notify_flags",
+        help = "The whole toast as JSON instead of flags: summary, program, and optionally \
+                sections, severity, actions, focused_window and window."
+    )]
+    json: Option<NotifyRequest>,
+    #[command(flatten)]
+    flags: NotifyFlags,
     #[arg(
         long,
         value_enum,
@@ -29,8 +41,6 @@ enum ChoiceReporting {
 
 #[derive(Debug, thiserror::Error)]
 pub enum NotifyFailure {
-    #[error("notification request on stdin: {0}")]
-    Request(#[from] serde_json::Error),
     #[error("session bus: {0}")]
     Bus(#[from] zbus::Error),
 }
@@ -50,7 +60,10 @@ impl NotificationOutcome {
 
 impl NotifyArguments {
     pub async fn send(self, connection: &Connection) -> Result<(), NotifyFailure> {
-        let request: NotifyRequest = serde_json::from_reader(io::stdin().lock())?;
+        let request = match self.json {
+            Some(request) => request,
+            None => NotifyRequest::from(self.flags),
+        };
         let outcomes = NotificationOutcomesProxy::builder(connection)
             .cache_properties(CacheProperties::No)
             .build()

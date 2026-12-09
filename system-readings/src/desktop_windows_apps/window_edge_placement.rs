@@ -2,7 +2,7 @@ use std::{cmp::Ordering, collections::HashMap};
 
 use sottomano_compositor_model::{
     compositor_window_facts::{
-        OverviewVisibility, ScrollingPosition, WindowAppId, WindowFocus, WindowPid,
+        OverviewVisibility, ScrollingPosition, WindowAppId, WindowFocus, WindowPid, WindowTitle,
         WindowWorkspace, WorkspaceActiveWindow, WorkspaceActivity, WorkspaceOutput,
     },
     compositor_window_state::{CompositorWindow, CompositorWindowLayout, CompositorWindowState},
@@ -35,6 +35,7 @@ pub struct Placement {
 struct WindowIdentity {
     id: u64,
     app_id: WindowAppId,
+    title: WindowTitle,
     pid: WindowPid,
 }
 
@@ -49,6 +50,7 @@ pub enum ProcessWindows {
 pub enum WindowOwner {
     App(String),
     Process(u32),
+    TitledApp { app_id: String, title_part: String },
 }
 
 impl Placement {
@@ -105,6 +107,7 @@ impl Placement {
             windows.push(WindowIdentity {
                 id: window.id,
                 app_id: window.app_id.clone(),
+                title: window.title.clone(),
                 pid: window.pid,
             });
         }
@@ -196,6 +199,13 @@ impl Placement {
                 matches!(&window.app_id, WindowAppId::Reported(window_app_id) if window_app_id == app_id)
             }
             WindowOwner::Process(pid) => window_pid_matches(window.pid, *pid),
+            WindowOwner::TitledApp {
+                app_id,
+                title_part,
+            } => {
+                matches!(&window.app_id, WindowAppId::Reported(window_app_id) if window_app_id == app_id)
+                    && matches!(&window.title, WindowTitle::Titled(title) if title.contains(title_part.as_str()))
+            }
         });
         unique(&mut matching).map(|window| window.id)
     }

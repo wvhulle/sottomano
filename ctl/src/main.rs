@@ -1,4 +1,5 @@
 mod notify_command;
+mod notify_flags;
 mod session_bus_reach;
 mod shell_report_command;
 
@@ -38,7 +39,7 @@ enum ControlArea {
         terminal_action: TerminalAction,
     },
     #[command(about = "Show a toast anchored to the window that runs this command.")]
-    Notify(NotifyArguments),
+    Notify(Box<NotifyArguments>),
 }
 
 #[derive(Debug, Subcommand)]

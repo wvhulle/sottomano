@@ -164,9 +164,9 @@ fn action(key: &str, label: &str) -> NotifAction {
 fn desk(opening: NotificationData) -> ShowcasedGroup {
     let editor_view = match opening.window_id_hint {
         SenderWindowHint::Window(_) => EDITOR_POSITION_IN_VIEW,
-        SenderWindowHint::TerminalShell(_) | SenderWindowHint::Unhinted => {
-            TileViewPosition::OutsideView
-        }
+        SenderWindowHint::TerminalShell(_)
+        | SenderWindowHint::TitledWindow { .. }
+        | SenderWindowHint::Unhinted => TileViewPosition::OutsideView,
     };
     let compositor =
         CompositorWindowState::indexed_by_id([desk_workspace()], [editor_window(editor_view)]);

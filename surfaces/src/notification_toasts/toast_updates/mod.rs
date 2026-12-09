@@ -20,7 +20,9 @@ use sottomano_system_commands::desktop_notifications::{
     alert_sound_policy::ToastSlot, freedesktop_notification_signals::notification_signal_sink,
 };
 use sottomano_system_readings::{
-    desktop_notifications::notification_data::{Outbound, Residency, close_reason},
+    desktop_notifications::notification_data::{
+        FocusedWindowPolicy, Outbound, Residency, close_reason,
+    },
     desktop_windows_apps::window_edge_placement::Placement,
 };
 use sottomano_toml_config::Config;
@@ -162,6 +164,15 @@ impl<Routed: ToastLayerHost> NotificationLayer<Routed> {
         let settings = self.settings;
         let data = &toast.data;
         let id = data.id;
+        let window = ToastWindow::resolve(data, placement, window_processes);
+        if data.focused_window == FocusedWindowPolicy::Skip
+            && window.focus_within(placement) == AnchoredWindowFocus::Focused
+        {
+            return self.emit_in_order(vec![Outbound::Closed {
+                id,
+                reason: close_reason::DISMISSED,
+            }]);
+        }
         let mut tasks = Vec::new();
         if let Some(window) = delegated_sender_window(data, placement, window_processes) {
             let superseded: Vec<u32> = self
@@ -186,7 +197,6 @@ impl<Routed: ToastLayerHost> NotificationLayer<Routed> {
             ),
             now,
         );
-        let window = ToastWindow::resolve(data, placement, window_processes);
         let place = placement_for(window, placement, settings, config);
         let stacked_predecessors = self.stacked_predecessors(data);
         let toast_slot = self

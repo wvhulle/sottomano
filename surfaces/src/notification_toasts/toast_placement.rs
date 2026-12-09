@@ -77,10 +77,16 @@ impl ToastWindow {
         placement: &Placement,
         window_processes: &WindowProcesses,
     ) -> Self {
-        let resolved = match data.window_id_hint {
-            SenderWindowHint::Window(window) => Some(window),
+        let resolved = match &data.window_id_hint {
+            SenderWindowHint::Window(window) => Some(*window),
             SenderWindowHint::TerminalShell(shell_pid) => {
-                hosting_window(window_processes.shell_hosting(shell_pid))
+                hosting_window(window_processes.shell_hosting(*shell_pid))
+            }
+            SenderWindowHint::TitledWindow { app_id, title_part } => {
+                placement.window_owned_by(&WindowOwner::TitledApp {
+                    app_id: app_id.clone(),
+                    title_part: title_part.clone(),
+                })
             }
             SenderWindowHint::Unhinted => {
                 window_of_sender_ancestry(&data.sender_ancestry, placement, window_processes)
@@ -125,10 +131,16 @@ pub fn delegated_sender_window(
     placement: &Placement,
     window_processes: &WindowProcesses,
 ) -> Option<u64> {
-    match data.window_id_hint {
-        SenderWindowHint::Window(window) => return Some(window),
+    match &data.window_id_hint {
+        SenderWindowHint::Window(window) => return Some(*window),
         SenderWindowHint::TerminalShell(shell_pid) => {
-            return hosting_window(window_processes.shell_hosting(shell_pid));
+            return hosting_window(window_processes.shell_hosting(*shell_pid));
+        }
+        SenderWindowHint::TitledWindow { app_id, title_part } => {
+            return placement.window_owned_by(&WindowOwner::TitledApp {
+                app_id: app_id.clone(),
+                title_part: title_part.clone(),
+            });
         }
         SenderWindowHint::Unhinted => {}
     }

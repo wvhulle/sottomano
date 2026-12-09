@@ -1,3 +1,5 @@
+use std::str::FromStr;
+
 use serde::{Deserialize, Serialize};
 use zbus::zvariant::Type;
 
@@ -77,6 +79,14 @@ pub struct NotifyRequest {
     pub window: WindowLocator,
 }
 
+impl FromStr for NotifyRequest {
+    type Err = serde_json::Error;
+
+    fn from_str(request_text: &str) -> Result<Self, Self::Err> {
+        serde_json::from_str(request_text)
+    }
+}
+
 #[zbus::proxy(
     interface = "work.sottomano.Notify1",
     default_service = "work.sottomano",
@@ -90,4 +100,54 @@ pub trait WindowNotifier {
         notification: WindowNotification,
         window: TitledWindow,
     ) -> zbus::Result<u32>;
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{
+        FocusedWindowPolicy, NotificationSeverity, NotifyRequest, SectionStyle, TitledWindow,
+        WindowLocator,
+    };
+
+    #[test]
+    fn a_minimal_request_shows_a_normal_toast_at_the_callers_window() {
+        let request: NotifyRequest =
+            serde_json::from_str(r#"{"summary": "Turn complete", "program": "maki"}"#).unwrap();
+        assert_eq!(request.window, WindowLocator::CallerAncestry);
+        assert_eq!(request.notification.severity, NotificationSeverity::Normal);
+        assert_eq!(
+            request.notification.focused_window,
+            FocusedWindowPolicy::Show
+        );
+        assert!(request.notification.sections.is_empty());
+    }
+
+    #[test]
+    fn a_full_request_names_its_window_sections_and_actions() {
+        let request: NotifyRequest = serde_json::from_str(
+            r#"{
+                "summary": "Cursor finished in sottomano",
+                "program": "cursor",
+                "severity": "critical",
+                "focused_window": "skip",
+                "sections": [{"style": "quote", "text": "Done."}],
+                "actions": [{"key": "move", "label": "Move here"}],
+                "window": {"titled-window": {"app_id": "cursor", "title_part": "sottomano"}}
+            }"#,
+        )
+        .unwrap();
+        assert_eq!(
+            request.window,
+            WindowLocator::TitledWindow(TitledWindow {
+                app_id: "cursor".to_owned(),
+                title_part: "sottomano".to_owned(),
+            })
+        );
+        assert_eq!(request.notification.sections[0].style, SectionStyle::Quote);
+        assert_eq!(request.notification.actions[0].key, "move");
+        assert_eq!(
+            request.notification.focused_window,
+            FocusedWindowPolicy::Skip
+        );
+    }
 }

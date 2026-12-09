@@ -10,7 +10,7 @@ use std::{
 
 use futures::{Stream, StreamExt, stream};
 use sottomano_compositors::compositor_connection::CompositorKind;
-use sottomano_ctl::bus_contract::{BUS_NAME, SHELL_OBJECT_PATH};
+use sottomano_ctl::bus_contract::{BUS_NAME, NOTIFY_OBJECT_PATH, SHELL_OBJECT_PATH};
 use tokio::sync::{OnceCell, mpsc};
 use tokio_stream::wrappers::ReceiverStream;
 use zbus::{
@@ -41,8 +41,8 @@ use super::{
 };
 use crate::{
     desktop_notifications::{
-        notification_data::{Residency, ServedBusEvent},
-        sottomano_bus_objects::ShellIntegrationObject,
+        notification_data::{FocusedWindowPolicy, Residency, ServedBusEvent},
+        sottomano_bus_objects::{ShellIntegrationObject, WindowNotifierObject},
     },
     non_empty_text::non_empty,
     system_protocol_clients::{
@@ -127,6 +127,7 @@ impl NotificationServer {
                 Some(window) => SenderWindowHint::Window(window),
                 None => hinted_terminal_shell(&hints),
             },
+            focused_window: FocusedWindowPolicy::Show,
             sender_ancestry: match sender {
                 OwnerProcess::Identified(pid) => process_ancestry(pid),
                 OwnerProcess::Unidentified => Vec::new(),
@@ -219,8 +220,14 @@ pub async fn serve() -> zbus::Result<(
     let (event_sender, event_receiver) = mpsc::channel(256);
     let (shell_event_sender, shell_event_receiver) = mpsc::channel(256);
     let bus_proxy = Arc::new(OnceCell::new());
+    let next_id = Arc::new(AtomicU32::new(1));
+    let window_notifier = WindowNotifierObject {
+        next_id: Arc::clone(&next_id),
+        events: event_sender.clone(),
+        bus_proxy: Arc::clone(&bus_proxy),
+    };
     let server = NotificationServer {
-        next_id: Arc::new(AtomicU32::new(1)),
+        next_id,
         events: event_sender,
         bus_proxy: Arc::clone(&bus_proxy),
     };
@@ -231,6 +238,7 @@ pub async fn serve() -> zbus::Result<(
     let connection = connection::Builder::session()?
         .serve_at(PATH, server)?
         .serve_at(SHELL_OBJECT_PATH, shell_integration)?
+        .serve_at(NOTIFY_OBJECT_PATH, window_notifier)?
         .build()
         .await?;
 
