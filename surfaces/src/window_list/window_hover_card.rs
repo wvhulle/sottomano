@@ -1,10 +1,3 @@
-use std::time::{Duration, SystemTime};
-
-use sottomano_compositor_model::{
-    compositor_window_facts::{FocusTimestamp, WindowAppId, WindowTitle},
-    compositor_window_state::{CompositorWindow, CompositorWindowState},
-    monotonic_clock::monotonic_since_boot,
-};
 use sottomano_system_readings::desktop_windows_apps::{
     nix_flake_pin::FlakePin,
     nix_package_facts::{
@@ -21,40 +14,11 @@ use sottomano_toml_config::severity::Severity;
 use crate::{
     glyph_icons::simple_icons::SimpleIcon,
     hover_cards::{
-        hover_card_body::{
-            Caption, Section, SectionBadge, SectionBody, SectionContent, dictionary_table,
-        },
+        hover_card_body::{Caption, SectionBody, SectionContent, dictionary_table},
         value_cells::{LabeledValue, ValueCell},
     },
     localized_text::localized_quantities::Quantity,
 };
-
-pub fn window_identity_body(
-    compositor: &CompositorWindowState,
-    window: u64,
-    now: SystemTime,
-) -> Option<Vec<Section>> {
-    let window = compositor.windows.get(&window)?;
-    let window_entries = [
-        match &window.title {
-            WindowTitle::Titled(title) => Some(LabeledValue::new("Title", title.as_str())),
-            WindowTitle::Untitled => None,
-        },
-        match &window.app_id {
-            WindowAppId::Reported(app_id) => Some(LabeledValue::new("App id", app_id.as_str())),
-            WindowAppId::Unreported => None,
-        },
-        Some(LabeledValue::new("Window id", window.id.to_string())),
-        focus_age(window).map(|focused| {
-            LabeledValue::new("Focused", ValueCell::RelativeMoment((now - focused).into()))
-        }),
-    ];
-    Some(vec![Section {
-        title: "Window",
-        badge: SectionBadge::ShellBuilt,
-        body: SectionBody::from(dictionary_table(window_entries.into_iter().flatten())),
-    }])
-}
 
 pub fn inspection_section(inspection: &Inspection) -> SectionBody {
     let provenance = &inspection.provenance;
@@ -200,13 +164,6 @@ fn upstream_entries(
         );
     }
     entries
-}
-
-fn focus_age(window: &CompositorWindow) -> Option<Duration> {
-    match window.focused_at_monotonic {
-        FocusTimestamp::FocusedAt(focused_at) => monotonic_since_boot().checked_sub(focused_at),
-        FocusTimestamp::NeverFocused => None,
-    }
 }
 
 fn versioned(key: &'static str, package: &StorePackage) -> LabeledValue {

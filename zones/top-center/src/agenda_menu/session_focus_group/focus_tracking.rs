@@ -4,7 +4,7 @@ use sottomano_compositor_model::{
     compositor_window_state::CompositorWindowState,
 };
 use sottomano_panel_nodes::group_indicators::node_tree::{NodeAction, PanelNode};
-use sottomano_surfaces::{background_runtime::clock::Clock, hover_cards::hover_card_body::Section};
+use sottomano_surfaces::background_runtime::clock::Clock;
 use sottomano_system_readings::{
     desktop_windows_apps::terminal_emulator_windows::WindowProcesses,
     login_session_presence::focus_time_ledger::FocusSignal,
@@ -15,7 +15,6 @@ use sottomano_toml_config::Config;
 use super::{
     SessionFocusGroup, SessionFocusMessage,
     focus_tracker::{FocusTracker, TrackerMessage},
-    window_usage::WindowUsage,
 };
 
 impl SessionFocusGroup {
@@ -87,23 +86,5 @@ impl SessionFocusGroup {
                 )
             })
             .collect()
-    }
-
-    #[must_use]
-    pub fn window_usage_hover_card(
-        &self,
-        window: u64,
-        config: &Config,
-        clock: Clock,
-    ) -> Vec<Section> {
-        WindowUsage {
-            accounting: self
-                .readings
-                .tracker
-                .ledger
-                .accounted(&config.panel_menus.agenda.session_focus),
-            window,
-        }
-        .body(clock.utc())
     }
 }

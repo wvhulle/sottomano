@@ -1,6 +1,6 @@
 use std::time::Duration;
 
-use sottomano_surfaces::{hover_cards::HoverTarget, window_list::WindowTarget};
+use sottomano_surfaces::hover_cards::HoverTarget;
 use sottomano_widget_scenes::{scenes::desktop_session_scenes, script_steps::Step};
 
 use crate::demo_script::Demo;
@@ -14,13 +14,13 @@ pub(super) const BOTTOM_WORKSPACES: Demo = Demo {
 pub(super) const BOTTOM_WINDOW_DIRECTORY_GROUPS: Demo = Demo {
     name: "bottom_window_directory_groups",
     scene: &desktop_session_scenes::BOTTOM_WINDOW_DIRECTORY_GROUPS,
-    script: &[Step::Hover(HoverTarget::Window(WindowTarget::Usage(2)))],
+    script: &[Step::Hover(HoverTarget::Window(2))],
 };
 
 pub(super) const BOTTOM_PROCESS_INSPECTOR: Demo = Demo {
     name: "bottom_process_inspector",
     scene: &desktop_session_scenes::BOTTOM_BAR,
-    script: &[Step::Hover(HoverTarget::Window(WindowTarget::Inspect(2)))],
+    script: &[Step::Hover(HoverTarget::Window(2))],
 };
 
 pub(super) const TOAST_ARRIVAL: Demo = Demo {

@@ -33,7 +33,7 @@ use crate::{
         menu_pins::{GroupMenuPin, PanelPin},
         node_key::NodeKey,
     },
-    window_list::{OutputWindowsInteraction, WindowTarget},
+    window_list::OutputWindowsInteraction,
 };
 
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
@@ -46,7 +46,7 @@ pub struct IndicatorKey {
 pub enum HoverTarget {
     Node(NodeKey),
     PinnedOnPanel(Box<PanelPin>),
-    Window(WindowTarget),
+    Window(u64),
     Workspace(u64),
     WorkspaceOrder,
     WorkspaceFolding,

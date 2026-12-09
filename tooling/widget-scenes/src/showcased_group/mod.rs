@@ -220,7 +220,7 @@ impl ShowcasedGroup {
             }
             ShowcasedGroup::BottomPanel(session) | ShowcasedGroup::WorkspaceSidebar(session) => {
                 session
-                    .standalone_hover_card(target, config, clock)
+                    .standalone_hover_card(target, config)
                     .map(ShownHoverCard::Floating)
             }
             ShowcasedGroup::AppLauncher(_)

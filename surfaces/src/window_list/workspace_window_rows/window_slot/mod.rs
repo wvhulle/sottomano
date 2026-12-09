@@ -10,7 +10,7 @@ use corredo::{
     },
 };
 use iced::{
-    Alignment, Element, Padding,
+    Alignment, Element,
     widget::{Row, container, progress_bar, right, stack, text, text::Wrapping},
 };
 use sottomano_compositor_model::compositor_window_facts::{Urgency, WindowFocus, WindowTiling};
@@ -41,13 +41,14 @@ use crate::{
         program_brand_icons::program_brand_icon,
         simple_icons::view_simple_icon,
     },
+    hover_cards::HoverTarget,
     icon_catalog::window_icons::{WindowAssets, window_icon},
     shell_theme::{
         status_look::{Activity, StatusLook},
         themed_text::resolved_font_faces,
     },
     window_list::{
-        WindowTarget, WindowTitleLength,
+        WindowTitleLength,
         keyed_window_group_rows::GroupIconPlacement,
         window_row_presentation::{SlotBackdrop, WindowSlotPresentation, WindowTileMarking},
         window_title::WindowTitle,
@@ -169,53 +170,16 @@ impl WindowSlot<'_> {
             Some(ticks) => window_slot.ticks(ticks),
             None => window_slot,
         }
-        .view(edge);
-        let window_slot = match self.waveform_strip() {
+        .hovered(
+            edge,
+            NestedMenuOpenTrigger::Hover,
+            HoverTarget::Window(window),
+            WindowListInteraction::HoverCard,
+        );
+        match self.waveform_strip() {
             Some(waveform_strip) => stack([window_slot]).push_under(waveform_strip).into(),
             None => window_slot,
-        };
-        let glyph_slot = |icon: fn(Weight) -> Phosphor, target: WindowTarget| {
-            PanelSlot::new(
-                self.secondary_glyph(icon),
-                self.indicator_line(),
-                config.theme.line_widths.sliders_progress_and_markers,
-            )
-            .hovered(
-                edge,
-                NestedMenuOpenTrigger::Hover,
-                target.into(),
-                WindowListInteraction::HoverCard,
-            )
-        };
-        let focused_glyph_slots = (self.window_entry.focus == WindowFocus::Focused).then(|| {
-            [
-                glyph_slot(Phosphor::UserFocus, WindowTarget::Usage(window)),
-                glyph_slot(Phosphor::Package, WindowTarget::Inspect(window)),
-            ]
-        });
-        let window_row = Row::new().push(window_slot);
-        match focused_glyph_slots {
-            Some(glyph_slots) => window_row
-                .extend(glyph_slots)
-                .padding(Padding::ZERO.right(config.theme.spacing.item_gap))
-                .spacing(config.theme.spacing.item_gap)
-                .into(),
-            None => window_row.into(),
         }
-    }
-
-    fn secondary_glyph<'view>(
-        &self,
-        icon: fn(Weight) -> Phosphor,
-    ) -> Element<'view, WindowListInteraction> {
-        let look = StatusLook {
-            activity: Activity::Off,
-            ..StatusLook::default()
-        };
-        IconGlyph::from(icon(look.activity.weight())).view(
-            self.slot_context.config.theme.font.icon_size_px,
-            glyph_color(look, self.opacity, self.slot_backdrop()),
-        )
     }
 
     fn slot_backdrop(&self) -> SlotBackdrop {

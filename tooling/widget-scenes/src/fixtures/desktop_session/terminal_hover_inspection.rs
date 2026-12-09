@@ -3,7 +3,7 @@ use std::{path::PathBuf, time::Duration};
 use bytesize::ByteSize;
 use sottomano_surfaces::{
     hover_cards::HoverTarget,
-    window_list::{OutputWindowsMessage, WindowTarget, workspace_window_rows::WindowListMessage},
+    window_list::{OutputWindowsMessage, workspace_window_rows::WindowListMessage},
 };
 use sottomano_system_readings::desktop_windows_apps::{
     nix_flake_pin::FlakePin,
@@ -25,7 +25,7 @@ use crate::fixtures::{
 
 pub fn on_hover(target: &HoverTarget) -> Vec<OutputWindowsMessage> {
     match target {
-        HoverTarget::Window(WindowTarget::Inspect(TERMINAL_WINDOW)) => vec![
+        HoverTarget::Window(TERMINAL_WINDOW) => vec![
             OutputWindowsMessage::WindowList(WindowListMessage::ProcessTreeScanned(Ok(
                 terminal_processes(),
             ))),

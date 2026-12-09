@@ -23,7 +23,7 @@ use sottomano_toml_config::Config;
 use crate::{
     background_runtime::clock::Clock,
     desktop_panels::{panel_slot_drag::PanelSlotContext, panel_zone_items::PanelGroupViews},
-    hover_cards::{HoverCardMessage, HoverTarget, PressAction, hover_card_body::Section},
+    hover_cards::{HoverCardMessage, HoverTarget, PressAction},
     icon_catalog::window_icons::WindowAssets,
     window_list::{
         window_sounds::WindowSounds,
@@ -86,12 +86,6 @@ impl WindowTitleLength {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum WindowTarget {
-    Usage(u64),
-    Inspect(u64),
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum WindowInspection {
     Inspecting(u64),
     Idle,
@@ -100,17 +94,9 @@ pub enum WindowInspection {
 impl From<Option<&HoverTarget>> for WindowInspection {
     fn from(hovered_target: Option<&HoverTarget>) -> Self {
         match hovered_target {
-            Some(HoverTarget::Window(WindowTarget::Inspect(window))) => {
-                WindowInspection::Inspecting(*window)
-            }
+            Some(HoverTarget::Window(window)) => WindowInspection::Inspecting(*window),
             Some(_) | None => WindowInspection::Idle,
         }
-    }
-}
-
-impl From<WindowTarget> for HoverTarget {
-    fn from(target: WindowTarget) -> Self {
-        HoverTarget::Window(target)
     }
 }
 
@@ -149,15 +135,6 @@ impl OutputWindows {
     ) -> Vec<PressAction> {
         self.window_list
             .window_press_actions(compositor, sounds, window, config)
-    }
-
-    #[must_use]
-    pub fn window_identity_hover_card(
-        compositor: &CompositorWindowState,
-        window: u64,
-        clock: Clock,
-    ) -> Vec<Section> {
-        window_hover_card::window_identity_body(compositor, window, clock.wall).unwrap_or_default()
     }
 
     pub fn update(&mut self, msg: OutputWindowsMessage, clock: Clock) -> Action {

@@ -16,7 +16,7 @@ use sottomano_surfaces::{
     icon_catalog::{
         drawable_icon_catalog::IconCatalog, favicons::Favicons, window_icons::WindowAssets,
     },
-    window_list::{OutputWindows, WindowTarget},
+    window_list::OutputWindows,
     workspace_switcher::{
         empty_workspace_folding::{EmptyWorkspaceFolding, EmptyWorkspaces},
         inline_strip, sidebar_column, workspace_hover_card,
@@ -129,19 +129,13 @@ impl ShowcasedDesktopSession {
         &self,
         target: &HoverTarget,
         config: &Config,
-        clock: Clock,
     ) -> Option<HoverCard> {
         let window_press_actions = |window: u64| {
             self.output_windows
                 .window_press_actions(&self.snapshot, None, window, config)
         };
         match target {
-            HoverTarget::Window(WindowTarget::Usage(window)) => Some(HoverCard::new(
-                OutputWindows::window_identity_hover_card(&self.compositor, *window, clock),
-                window_press_actions(*window),
-                Vec::new(),
-            )),
-            HoverTarget::Window(WindowTarget::Inspect(window)) => Some(HoverCard::new(
+            HoverTarget::Window(window) => Some(HoverCard::new(
                 self.output_windows
                     .window_list
                     .process_sections(&WindowProcesses::default()),

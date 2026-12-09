@@ -5,7 +5,6 @@ use sottomano_surfaces::{
         hover_card_body::hover_card_source_delivery::{HoverCard, ShownHoverCard},
     },
     menu_handles::node_key::NodeKey,
-    window_list::{OutputWindows, WindowTarget},
     workspace_switcher::{workspace_hover_card, workspace_order_press_actions},
 };
 
@@ -59,24 +58,10 @@ impl DesktopShell {
     fn standalone_hover_card(&self, target: &HoverTarget) -> Option<HoverCard> {
         let output_windows = &self.panel_contents.output_windows;
         match target {
-            HoverTarget::Window(WindowTarget::Inspect(window)) => Some(HoverCard::new(
+            HoverTarget::Window(window) => Some(HoverCard::new(
                 output_windows
                     .window_list
                     .process_sections(&self.window_processes),
-                self.window_press_actions(*window),
-                Vec::new(),
-            )),
-            HoverTarget::Window(WindowTarget::Usage(window)) => Some(HoverCard::new(
-                OutputWindows::window_identity_hover_card(&self.compositor, *window, self.clock)
-                    .into_iter()
-                    .chain(
-                        self.panel_contents
-                            .panel_menus
-                            .top_center
-                            .agenda
-                            .session_focus_group
-                            .window_usage_hover_card(*window, &self.config, self.clock),
-                    ),
                 self.window_press_actions(*window),
                 Vec::new(),
             )),

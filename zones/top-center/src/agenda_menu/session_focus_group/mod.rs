@@ -8,7 +8,6 @@ mod focus_timeline;
 mod focus_tracker;
 mod focus_tracking;
 mod sqlite_focus_spans;
-mod window_usage;
 
 use chrono::{DateTime, Utc};
 use corredo::popovers::{MenuItem, MenuRow, MenuRowContent, MenuRowEmphasis, MenuRowLayout};
