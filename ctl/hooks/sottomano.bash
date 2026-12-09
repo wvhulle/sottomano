@@ -16,6 +16,7 @@ __sottomano_save_status() {
 }
 
 __sottomano_preexec() {
+  [[ $BASH_COMMAND == __sottomano_save_status ]] && return
   [[ $__sottomano_inside_prompt_command == 1 || -n $COMP_LINE ]] && return
   [[ -n $__sottomano_command_line ]] && return
   __sottomano_command_line=$(HISTTIMEFORMAT='' builtin history 1 | sed -e 's/^ *[0-9]* *//')

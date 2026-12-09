@@ -8,6 +8,7 @@ function __sottomano_report
 end
 
 function __sottomano_preexec --on-event fish_preexec
+    test -n "$argv[1]"; or return
     __sottomano_report started -- $argv[1]
 end
 

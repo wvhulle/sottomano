@@ -17,7 +17,7 @@ export def --env sottomano-prompt-shown []: nothing -> nothing {
     report-to-sottomano prompt
   } else {
     let command_duration = $"($env.CMD_DURATION_MS)ms"
-    report-to-sottomano finished --exit-code $env.LAST_EXIT_CODE --duration $command_duration -- $finished_command_line
+    report-to-sottomano finished --exit-code ($env.LAST_EXIT_CODE | into string) --duration $command_duration -- $finished_command_line
   }
 }
 

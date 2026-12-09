@@ -20,8 +20,9 @@ __sottomano_preexec() {
 __sottomano_precmd() {
   local exit_code=$?
   if [[ -n $__sottomano_command_line ]]; then
+    local -i duration_ms=$(( (EPOCHREALTIME - __sottomano_started_at) * 1000 ))
     __sottomano_report finished --exit-code "$exit_code" \
-      --duration "$(( int((EPOCHREALTIME - __sottomano_started_at) * 1000) ))ms" -- "$__sottomano_command_line"
+      --duration "${duration_ms}ms" -- "$__sottomano_command_line"
   else
     __sottomano_report prompt
   fi
