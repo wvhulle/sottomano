@@ -336,7 +336,7 @@ impl<'snapshot> WorkspaceSlot<'snapshot> {
         let label_over_markers =
             column![self.label(), self.window_markers(Position::Bottom).view()]
                 .width(Length::Shrink)
-                .align_x(Alignment::Center);
+                .align_x(Alignment::End);
         let label_with_edge = row![
             Space::new().width(config.theme.line_widths.sliders_progress_and_markers),
             label_over_markers,

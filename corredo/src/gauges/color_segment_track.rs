@@ -104,7 +104,7 @@ impl<Message> Widget<Message, Theme, iced::Renderer> for ColorSegmentTrack {
                         radius: Radius::new(thickness / 2.0),
                         ..Border::default()
                     },
-                    snap: true,
+                    snap: false,
                     ..Quad::default()
                 },
                 (marker.color)(theme),
