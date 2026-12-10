@@ -1,8 +1,7 @@
 use iced::{Subscription, Task};
 use sottomano_app_integration::terminal::WindowProcesses;
 use sottomano_compositor_model::{
-    compositor_styling_model::HeatedWindow, compositor_window_facts::WindowTitle,
-    compositor_window_state::CompositorWindowState,
+    compositor_styling_model::HeatedWindow, compositor_window_state::CompositorWindowState,
 };
 use sottomano_panel_nodes::group_indicators::node_tree::{NodeAction, PanelNode};
 use sottomano_surfaces::background_runtime::clock::Clock;
@@ -49,6 +48,7 @@ impl SessionFocusGroup {
         compositor: &CompositorWindowState,
         processes: &WindowProcesses,
     ) -> Task<SessionFocusMessage> {
+        self.readings.shown_titles.observe(compositor);
         self.readings
             .tracker
             .refocus(compositor, processes)
@@ -75,16 +75,18 @@ impl SessionFocusGroup {
         windows
             .into_iter()
             .filter_map(|window| {
-                let WindowTitle::Titled(title) = &window.title else {
-                    return None;
-                };
+                let shown_titles = self
+                    .readings
+                    .shown_titles
+                    .titles_by_window
+                    .get(&window.id)?;
                 let color = accounting.switch_heat_color(window.id, &config.theme.palette, now)?;
-                HeatedWindow::titled(
-                    window.app_id.clone(),
-                    title,
-                    format!("{:x}", color.to_rgba8()),
-                )
+                let border_color = format!("{:x}", color.to_rgba8());
+                Some(shown_titles.iter().filter_map(move |shown_title| {
+                    HeatedWindow::titled(window.app_id.clone(), shown_title, border_color.clone())
+                }))
             })
+            .flatten()
             .collect()
     }
 }

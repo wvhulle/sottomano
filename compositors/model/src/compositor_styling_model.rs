@@ -69,6 +69,11 @@ impl StyledSurface {
     }
 }
 
+#[must_use]
+pub fn title_without_status_prefix(title: &str) -> &str {
+    title.trim_start_matches(|character: char| !character.is_alphanumeric())
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct HeatedWindow {
     pub app_id: WindowAppId,
@@ -79,8 +84,7 @@ pub struct HeatedWindow {
 impl HeatedWindow {
     #[must_use]
     pub fn titled(app_id: WindowAppId, title: &str, border_color: String) -> Option<Self> {
-        let title_without_status_prefix =
-            title.trim_start_matches(|character: char| !character.is_alphanumeric());
+        let title_without_status_prefix = title_without_status_prefix(title);
         (!title_without_status_prefix.is_empty()).then(|| Self {
             app_id,
             title_without_status_prefix: title_without_status_prefix.to_owned(),
