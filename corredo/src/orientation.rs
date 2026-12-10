@@ -46,7 +46,7 @@ impl Axis {
             Self::Horizontal => Size::new(f32::INFINITY, room.height),
             Self::Vertical => Size::new(room.width, f32::INFINITY),
         };
-        Limits::new(Size::ZERO, unbounded)
+        Limits::new(limits.min(), unbounded)
     }
 
     #[must_use]

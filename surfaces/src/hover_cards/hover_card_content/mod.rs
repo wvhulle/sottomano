@@ -268,7 +268,8 @@ impl<'card> HoverCardContent<'card> {
                 .into(),
             self.badge_view(badge),
         ])
-        .align_y(Vertical::Center)
+        .spacing(self.config.theme.spacing.group_gap)
+        .align_y(Vertical::Bottom)
         .into()
     }
 
