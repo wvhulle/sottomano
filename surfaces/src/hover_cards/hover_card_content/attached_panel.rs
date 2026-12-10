@@ -6,7 +6,7 @@ use corredo::{
     width_layout::equal_width_column,
 };
 use iced::{
-    Background, Border, Color, Element, Padding, Theme,
+    Background, Border, Color, Element, Length, Padding, Theme,
     alignment::Vertical,
     border::Radius,
     widget::{Column, container, row, rule, text},
@@ -137,6 +137,7 @@ impl HoverCardContent<'_> {
             recessed_edge.into(),
             self.attached_block(attached_content, frame, bottom_corners),
         ])
+        .width(Length::Fill)
         .into()
     }
 

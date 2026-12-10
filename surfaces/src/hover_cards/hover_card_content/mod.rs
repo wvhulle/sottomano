@@ -16,7 +16,7 @@ use corredo::{
 use iced::{
     Element, Length, Padding, Pixels,
     alignment::Vertical,
-    widget::{Column, Space, Text, container, row, text, text::Wrapping},
+    widget::{Column, Space, Text, column, container, row, text, text::Wrapping},
 };
 use sottomano_toml_config::Config;
 
@@ -124,11 +124,11 @@ impl<'card> HoverCardContent<'card> {
         if framed_blocks.is_empty() {
             return self.attached_block(self.attached_content(), frame, frame.corner_radius());
         }
-        equal_width_column(
-            framed_blocks
-                .into_iter()
-                .chain(once(self.attached_panel(self.attached_content(), frame))),
-        )
+        column![
+            equal_width_column(framed_blocks),
+            self.attached_panel(self.attached_content(), frame),
+        ]
+        .width(Length::Shrink)
         .into()
     }
 
@@ -140,7 +140,9 @@ impl<'card> HoverCardContent<'card> {
         let section_views = sections.iter().map(|section| self.section(section, frame));
         configured_scroll(
             container(
-                equal_width_column(section_views).spacing(self.config.theme.spacing.group_gap),
+                equal_width_column(section_views)
+                    .spacing(self.config.theme.spacing.group_gap)
+                    .width(Length::Fill),
             )
             .padding(self.shell_padding()),
             Axis::Vertical,
@@ -250,12 +252,13 @@ impl<'card> HoverCardContent<'card> {
             SectionContent::Drawn(widget) => (widget.draw)(&delivered),
         };
         self.inset(
-            Column::with_children(
+            equal_width_column(
                 once(self.heading_row(section.title, section.badge))
                     .chain(self.caption_rows(&section.body.caption))
                     .chain(once(section_view)),
             )
             .spacing(self.config.theme.spacing.item_gap)
+            .width(Length::Fill)
             .into(),
         )
     }

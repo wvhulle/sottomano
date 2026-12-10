@@ -15,12 +15,14 @@ pub fn equal_width_column<'view, Message>(
     EqualWidthColumn {
         rows: rows.into_iter().map(Into::into).collect(),
         spacing: 0.0,
+        width: Length::Shrink,
     }
 }
 
 pub struct EqualWidthColumn<'view, Message> {
     rows: Vec<Element<'view, Message>>,
     spacing: f32,
+    width: Length,
 }
 
 impl<'view, Message: 'view> From<EqualWidthColumn<'view, Message>> for Element<'view, Message> {
@@ -33,6 +35,12 @@ impl<Message> EqualWidthColumn<'_, Message> {
     #[must_use]
     pub fn spacing(mut self, spacing: f32) -> Self {
         self.spacing = spacing;
+        self
+    }
+
+    #[must_use]
+    pub fn width(mut self, width: impl Into<Length>) -> Self {
+        self.width = width.into();
         self
     }
 
@@ -70,13 +78,16 @@ impl<Message> Widget<Message, iced::Theme, iced::Renderer> for EqualWidthColumn<
     }
 
     fn size(&self) -> Size<Length> {
-        Size::new(Length::Shrink, Length::Shrink)
+        Size::new(self.width, Length::Shrink)
     }
 
     fn layout(&mut self, tree: &mut Tree, renderer: &iced::Renderer, limits: &Limits) -> Node {
-        let width = self
+        let intrinsic_width = self
             .widest_intrinsic_width(&mut tree.children, renderer, limits)
             .ceil();
+        let width = limits
+            .resolve(self.width, Length::Shrink, Size::new(intrinsic_width, 0.0))
+            .width;
         let stretched = Limits::new(Size::new(width, 0.0), Size::new(width, limits.max().height));
         let mut top = 0.0;
         let nodes = self

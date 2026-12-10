@@ -42,11 +42,19 @@ impl Axis {
     #[must_use]
     pub fn unbounded_along(self, limits: &Limits) -> Limits {
         let room = limits.max();
-        let unbounded = match self {
-            Self::Horizontal => Size::new(f32::INFINITY, room.height),
-            Self::Vertical => Size::new(room.width, f32::INFINITY),
-        };
-        Limits::new(limits.min(), unbounded)
+        let compression = limits.compression();
+        match self {
+            Self::Horizontal => Limits::with_compression(
+                Size::ZERO,
+                Size::new(f32::INFINITY, room.height),
+                Size::new(true, compression.height),
+            ),
+            Self::Vertical => Limits::with_compression(
+                Size::ZERO,
+                Size::new(room.width, f32::INFINITY),
+                Size::new(compression.width, true),
+            ),
+        }
     }
 
     #[must_use]
