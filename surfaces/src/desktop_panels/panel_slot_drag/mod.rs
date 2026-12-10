@@ -54,12 +54,17 @@ pub fn window_source_workspace(drag: &DragView) -> Option<u64> {
 
 #[must_use]
 pub fn window_arrival_on(drag: &DragView, workspace: u64) -> WindowArrival {
-    if window_source_workspace(drag).is_some()
-        && drag
-            .hovers(DraggedPanelSlot::Workspace(workspace))
-            .is_some()
+    let DragActivity::Dragging(active_drag) = drag.drag else {
+        return WindowArrival::NotAwaited;
+    };
+    let DraggedPanelSlot::Window { window, .. } = active_drag.item else {
+        return WindowArrival::NotAwaited;
+    };
+    if drag
+        .hovers(DraggedPanelSlot::Workspace(workspace))
+        .is_some()
     {
-        WindowArrival::Awaited
+        WindowArrival::Awaited { window }
     } else {
         WindowArrival::NotAwaited
     }
@@ -67,6 +72,6 @@ pub fn window_arrival_on(drag: &DragView, workspace: u64) -> WindowArrival {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum WindowArrival {
-    Awaited,
+    Awaited { window: u64 },
     NotAwaited,
 }

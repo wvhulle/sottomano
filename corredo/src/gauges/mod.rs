@@ -3,7 +3,7 @@ pub use fill_gauge::FillGauge;
 mod countdown_dial;
 pub use countdown_dial::CountdownDial;
 mod color_segment_track;
-pub use color_segment_track::ColorSegmentTrack;
+pub use color_segment_track::{ColorSegmentTrack, SegmentMarker};
 mod activity_line;
 pub use activity_line::activity_line;
 mod audio_waveform_strip;

@@ -12,25 +12,23 @@ use iced::{
 
 use crate::{orientation::Axis, theming::ThemedColor};
 
+pub struct SegmentMarker {
+    pub color: ThemedColor<'static>,
+    pub length: f32,
+}
+
 pub struct ColorSegmentTrack {
-    markers: Vec<ThemedColor<'static>>,
+    markers: Vec<SegmentMarker>,
     segment_thickness: f32,
-    segment_length: f32,
     axis: Axis,
 }
 
 impl ColorSegmentTrack {
     #[must_use]
-    pub fn new(
-        markers: Vec<ThemedColor<'static>>,
-        segment_thickness: f32,
-        segment_length: f32,
-        axis: Axis,
-    ) -> Self {
+    pub fn new(markers: Vec<SegmentMarker>, segment_thickness: f32, axis: Axis) -> Self {
         Self {
             markers,
             segment_thickness,
-            segment_length,
             axis,
         }
     }
@@ -40,30 +38,24 @@ impl ColorSegmentTrack {
         Element::new(self)
     }
 
+    fn occupied_length(&self) -> f32 {
+        let marker_lengths: f32 = self.markers.iter().map(|marker| marker.length).sum();
+        let gap_lengths: f32 = self
+            .markers
+            .iter()
+            .skip(1)
+            .map(|_| self.segment_thickness)
+            .sum();
+        marker_lengths + gap_lengths
+    }
+
     fn track_size(&self) -> Size<Length> {
         let thickness = Length::Fixed(self.segment_thickness);
+        let running_length = Length::Fixed(self.occupied_length());
         match self.axis {
-            Axis::Vertical => Size::new(thickness, Length::Fill),
-            Axis::Horizontal => Size::new(Length::Fill, thickness),
+            Axis::Vertical => Size::new(thickness, running_length),
+            Axis::Horizontal => Size::new(running_length, thickness),
         }
-    }
-
-    fn total_gap_length(&self) -> f32 {
-        (self.markers.len() as f32 - 1.0) * self.segment_thickness
-    }
-
-    fn fitted_segment_length(&self, track_length: f32) -> f32 {
-        let available_length = (track_length - self.total_gap_length()).max(0.0);
-        self.segment_length
-            .min(available_length / self.markers.len() as f32)
-    }
-
-    fn segment_starts(&self, track_length: f32) -> impl Iterator<Item = f32> {
-        let fitted_length = self.fitted_segment_length(track_length);
-        let stride = fitted_length + self.segment_thickness;
-        let occupied_length = fitted_length * self.markers.len() as f32 + self.total_gap_length();
-        let leading = (track_length - occupied_length) / 2.0;
-        (0..self.markers.len()).map(move |position| leading + stride * position as f32)
     }
 }
 
@@ -87,40 +79,37 @@ impl<Message> Widget<Message, Theme, iced::Renderer> for ColorSegmentTrack {
         _cursor: Cursor,
         _viewport: &Rectangle,
     ) {
-        if self.markers.is_empty() {
-            return;
-        }
         let bounds = layout.bounds();
         let track_length = match self.axis {
             Axis::Vertical => bounds.height,
             Axis::Horizontal => bounds.width,
         };
-        let fitted_length = self.fitted_segment_length(track_length);
         let thickness = self.segment_thickness;
-        self.segment_starts(track_length)
-            .zip(&self.markers)
-            .for_each(|(along, color)| {
-                let segment_bounds = match self.axis {
-                    Axis::Vertical => Rectangle::new(
-                        Point::new(bounds.x, bounds.y + along),
-                        Size::new(thickness, fitted_length),
-                    ),
-                    Axis::Horizontal => Rectangle::new(
-                        Point::new(bounds.x + along, bounds.y),
-                        Size::new(fitted_length, thickness),
-                    ),
-                };
-                renderer.fill_quad(
-                    Quad {
-                        bounds: segment_bounds,
-                        border: Border {
-                            radius: Radius::new(thickness / 2.0),
-                            ..Border::default()
-                        },
-                        ..Quad::default()
+        let leading = (track_length - self.occupied_length()) / 2.0;
+        self.markers.iter().fold(leading, |along, marker| {
+            let segment_bounds = match self.axis {
+                Axis::Vertical => Rectangle::new(
+                    Point::new(bounds.x, bounds.y + along),
+                    Size::new(thickness, marker.length),
+                ),
+                Axis::Horizontal => Rectangle::new(
+                    Point::new(bounds.x + along, bounds.y),
+                    Size::new(marker.length, thickness),
+                ),
+            };
+            renderer.fill_quad(
+                Quad {
+                    bounds: segment_bounds,
+                    border: Border {
+                        radius: Radius::new(thickness / 2.0),
+                        ..Border::default()
                     },
-                    color(theme),
-                );
-            });
+                    snap: true,
+                    ..Quad::default()
+                },
+                (marker.color)(theme),
+            );
+            along + marker.length + thickness
+        });
     }
 }

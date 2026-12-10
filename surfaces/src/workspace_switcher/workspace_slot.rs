@@ -1,10 +1,10 @@
 use corredo::{
     drag_reorder::{HoverReorder, draggable_slot},
-    gauges::{ColorSegmentTrack, activity_line},
+    gauges::{ColorSegmentTrack, SegmentMarker, activity_line},
     orientation::Axis,
     popovers::NestedMenuOpenTrigger,
     theming::{
-        ThemedColor, background_strong_color, danger_color, pill_corners, primary_color,
+        background_strong_color, danger_color, pill_corners, primary_color,
         primary_weak_color, secondary_text_color, text_color,
     },
 };
@@ -33,7 +33,7 @@ use crate::{
     shell_theme::themed_text::panel_text,
 };
 
-const WINDOW_MARKER_LENGTH_PX: f32 = 8.0;
+const WINDOW_MARKER_SCALE: f32 = 0.01;
 
 #[derive(Debug, Clone, Copy)]
 enum SlotTone {
@@ -68,6 +68,10 @@ fn window_marker_color(
         (Urgency::NotUrgent, WindowFocus::Focused) => primary_color,
         (Urgency::NotUrgent, WindowFocus::Unfocused) => unfocused,
     }
+}
+
+fn window_marker_length(window_entry: &workspace_window_snapshot::WinEntry) -> f32 {
+    window_entry.layout.tile_size.0 as f32 * WINDOW_MARKER_SCALE
 }
 
 pub(super) fn workspace_slot_key(
@@ -184,7 +188,7 @@ impl<'snapshot> WorkspaceSlot<'snapshot> {
     fn drop_tint(&self, highlight_radius: Radius) -> impl Fn(&Theme) -> container::Style + 'static {
         let window_arrival = window_arrival_on(&self.slot_context.drag, self.workspace.id);
         move |theme| match window_arrival {
-            WindowArrival::Awaited => {
+            WindowArrival::Awaited { .. } => {
                 container::background(primary_weak_color(theme)).border(Border {
                     radius: highlight_radius,
                     ..Border::default()
@@ -243,27 +247,34 @@ impl<'snapshot> WorkspaceSlot<'snapshot> {
 
     fn window_markers(&self, marker_edge: Position) -> ColorSegmentTrack {
         let incoming = match window_arrival_on(&self.slot_context.drag, self.workspace.id) {
-            WindowArrival::Awaited => Some(Box::new(primary_color) as ThemedColor<'static>),
+            WindowArrival::Awaited { window } => self
+                .compositor
+                .all_windows()
+                .find(|window_entry| window_entry.id == window)
+                .map(|window_entry| SegmentMarker {
+                    color: Box::new(primary_color),
+                    length: window_marker_length(window_entry),
+                }),
             WindowArrival::NotAwaited => None,
         };
         let tone = self.tone;
-        let colors = self
+        let markers = self
             .compositor
             .windows_on_workspace(self.workspace.id)
             .iter()
-            .map(|window_entry| -> ThemedColor<'static> {
-                Box::new(tone.tint(window_marker_color(window_entry, secondary_text_color)))
+            .map(|window_entry| SegmentMarker {
+                color: Box::new(tone.tint(window_marker_color(window_entry, secondary_text_color))),
+                length: window_marker_length(window_entry),
             })
             .chain(incoming)
             .collect();
         ColorSegmentTrack::new(
-            colors,
+            markers,
             self.slot_context
                 .config
                 .theme
                 .line_widths
                 .sliders_progress_and_markers,
-            WINDOW_MARKER_LENGTH_PX,
             if marker_edge == Position::Left {
                 Axis::Vertical
             } else {
