@@ -4,6 +4,7 @@ use clap::{Parser, Subcommand};
 use toml::ser;
 
 mod default_config;
+mod runtime_tool_listing;
 mod secrets;
 mod setup;
 mod sound_listing;
@@ -31,6 +32,14 @@ pub enum SetupCommand {
                  is present."
     )]
     Secrets,
+    #[command(
+        about = "List the commands the widgets run, whether each is on PATH, and the background \
+                 services they read."
+    )]
+    RuntimeTools {
+        #[arg(long, help = "List only the commands missing from PATH.")]
+        missing: bool,
+    },
     #[command(
         about = "List sound themes, their sound names and the sound each notification category \
                  plays."
@@ -62,6 +71,14 @@ impl SetupCommand {
             SetupCommand::DefaultConfig => Ok(default_config::print()?),
             SetupCommand::Secrets => {
                 secrets::print(config_home);
+                Ok(())
+            }
+            SetupCommand::RuntimeTools { missing } => {
+                runtime_tool_listing::print(if *missing {
+                    runtime_tool_listing::ToolListing::MissingOnly
+                } else {
+                    runtime_tool_listing::ToolListing::Every
+                });
                 Ok(())
             }
             SetupCommand::Sounds { listing } => Ok(listing.print(config_home)?),

@@ -22,23 +22,14 @@
           GLIBC_TUNABLES = "glibc.malloc.mmap_threshold=131072:glibc.malloc.trim_threshold=131072";
         };
 
-        runtimeDeps = [
-          pkgs.fontconfig
-          pkgs.iproute2
-          pkgs.networkmanager
-          pkgs.modemmanager
-          pkgs.bluez
-          pkgs.inxi
-          pkgs.wireplumber
-          pkgs.pipewire
-          pkgs.openssl
-          pkgs.wireguard-tools
-          pkgs.tailscale
-          pkgs.xdg-utils
-          pkgs.wl-clipboard
-          pkgs.systemd
-          inputs'.umbra.packages.default
-        ];
+        runtimeDeps =
+          let
+            packageSet = pkgs // {
+              umbra = inputs'.umbra.packages.default;
+            };
+            runtimeTools = (lib.importTOML ../sottomano/runtime-tools.toml).tool;
+          in
+          map (runtimeTool: lib.getAttrFromPath (lib.splitString "." runtimeTool.nix) packageSet) runtimeTools;
 
         gsettingsRuntime = {
           binPath = "${pkgs.glib.bin}/bin";

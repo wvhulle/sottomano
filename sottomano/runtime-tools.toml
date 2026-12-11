@@ -1,0 +1,115 @@
+[[tool]]
+commands = ["fc-match"]
+used_for = "resolving the configured fonts"
+nix = "fontconfig"
+apt = "fontconfig"
+dnf = "fontconfig"
+
+[[tool]]
+commands = ["ip"]
+used_for = "network addresses and routes"
+nix = "iproute2"
+apt = "iproute2"
+dnf = "iproute"
+
+[[tool]]
+commands = ["nmcli"]
+used_for = "Wi-Fi and ethernet connections"
+nix = "networkmanager"
+apt = "network-manager"
+dnf = "NetworkManager"
+
+[[tool]]
+commands = ["mmcli"]
+used_for = "mobile broadband modems"
+nix = "modemmanager"
+apt = "modemmanager"
+dnf = "ModemManager"
+
+[[tool]]
+commands = ["bluetoothctl"]
+used_for = "Bluetooth adapters and devices"
+nix = "bluez"
+apt = "bluez"
+dnf = "bluez"
+
+[[tool]]
+commands = ["inxi"]
+used_for = "hardware identity in hover cards"
+nix = "inxi"
+apt = "inxi"
+dnf = "inxi"
+
+[[tool]]
+commands = ["wpctl"]
+used_for = "audio volume and devices"
+nix = "wireplumber"
+apt = "wireplumber"
+dnf = "wireplumber"
+
+[[tool]]
+commands = ["pw-play"]
+used_for = "notification sounds"
+nix = "pipewire"
+apt = "pipewire"
+dnf = "pipewire"
+
+[[tool]]
+commands = ["wg"]
+used_for = "WireGuard tunnels"
+nix = "wireguard-tools"
+apt = "wireguard-tools"
+dnf = "wireguard-tools"
+
+[[tool]]
+commands = ["tailscale"]
+used_for = "the tailnet group"
+nix = "tailscale"
+apt = { unpackaged = "install it from Tailscale's own apt repository" }
+dnf = { unpackaged = "install it from Tailscale's own dnf repository" }
+
+[[tool]]
+commands = ["xdg-open"]
+used_for = "opening links and files"
+nix = "xdg-utils"
+apt = "xdg-utils"
+dnf = "xdg-utils"
+
+[[tool]]
+commands = ["wl-copy"]
+used_for = "copying values to the clipboard"
+nix = "wl-clipboard"
+apt = "wl-clipboard"
+dnf = "wl-clipboard"
+
+[[tool]]
+commands = ["systemctl", "journalctl"]
+used_for = "units, timers and their logs"
+nix = "systemd"
+apt = "systemd"
+dnf = "systemd"
+
+[[tool]]
+commands = ["umbra"]
+used_for = "dark and light mode switching"
+nix = "umbra"
+apt = { unpackaged = "install umbra from https://codeberg.org/wvhulle/umbra" }
+dnf = { unpackaged = "install umbra from https://codeberg.org/wvhulle/umbra" }
+
+[[service]]
+bus_name = "org.freedesktop.fwupd"
+used_for = "firmware upgrades"
+apt = "fwupd"
+dnf = "fwupd"
+
+[[service]]
+bus_name = "org.freedesktop.UPower"
+used_for = "battery and power readings"
+apt = "upower"
+dnf = "upower"
+
+[[service]]
+bus_name = "org.freedesktop.UPower.PowerProfiles"
+used_for = "power profile switching"
+apt = "power-profiles-daemon"
+dnf = "tuned-ppd"

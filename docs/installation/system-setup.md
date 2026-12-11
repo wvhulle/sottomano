@@ -26,8 +26,12 @@ piece is for:
   the journal group read the system journal.
 
 The runtime tools and D-Bus services the widgets call come from each
-distribution's package manager — NetworkManager and its VPN plugins,
-ModemManager, bluez, PipeWire with wireplumber, fwupd, UPower and a
-power-profiles-daemon implementation (Fedora's `tuned-ppd` serves the same
-D-Bus API). Tailscale comes from
-[its own repository](https://tailscale.com/download/linux).
+distribution's package manager. One list in the source,
+[`sottomano/runtime-tools.toml`](https://codeberg.org/wvhulle/sottomano/src/branch/main/sottomano/runtime-tools.toml),
+names each command, what it is for and its Nix, apt and dnf package; the Nix
+package and the Ubuntu and Fedora setup subcommands all install from it.
+`sottomano runtime-tools` prints each command and whether it is on `PATH`, and
+`sottomano runtime-tools --missing` only the missing ones with the package that
+provides them. Tailscale and umbra are not in the distribution repositories:
+Tailscale comes from [its own repository](https://tailscale.com/download/linux)
+and umbra from [its repository](https://codeberg.org/wvhulle/umbra).

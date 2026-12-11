@@ -13,6 +13,7 @@ pub mod notification_toasts;
 mod panel_contents;
 pub mod process_diagnostics;
 mod quiet_control_link;
+mod runtime_tools;
 mod screen_outputs;
 mod shell_integration_updates;
 mod shell_interactions;

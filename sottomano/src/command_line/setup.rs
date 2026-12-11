@@ -8,6 +8,8 @@ use std::{
 
 use clap::{Args, Subcommand, ValueEnum};
 
+use crate::runtime_tools::{DistroPackage, PackageManager, RuntimeTools as BundledRuntimeTools};
+
 #[derive(Debug, thiserror::Error)]
 pub enum SetupFailure {
     #[error("detecting the admin group: {0}")]
@@ -77,18 +79,11 @@ impl DistroSetupCommand {
         Ok(match self {
             DistroSetupCommand::Ubuntu(_) => DistroSetup {
                 admin_group: "sudo".to_string(),
-                runtime_tools: RuntimeTools::InstalledBy(
-                    "apt install -y iproute2 network-manager modemmanager bluez inxi pipewire \
-                     wireplumber wireguard-tools xdg-utils wl-clipboard fwupd upower \
-                     power-profiles-daemon",
-                ),
+                runtime_tools: RuntimeTools::InstalledBy(PackageManager::Apt),
             },
             DistroSetupCommand::Fedora(_) => DistroSetup {
                 admin_group: "wheel".to_string(),
-                runtime_tools: RuntimeTools::InstalledBy(
-                    "dnf install -y iproute NetworkManager ModemManager bluez inxi pipewire \
-                     wireplumber wireguard-tools xdg-utils wl-clipboard fwupd upower tuned-ppd",
-                ),
+                runtime_tools: RuntimeTools::InstalledBy(PackageManager::Dnf),
             },
             DistroSetupCommand::Linux(_) => DistroSetup {
                 admin_group: auto_detected_admin_group()?,
@@ -133,8 +128,23 @@ struct DistroSetup {
 }
 
 enum RuntimeTools {
-    InstalledBy(&'static str),
+    InstalledBy(PackageManager),
     LeftToUser,
+}
+
+fn install_argv(package_manager: PackageManager) -> Vec<String> {
+    let program = match package_manager {
+        PackageManager::Apt => "apt",
+        PackageManager::Dnf => "dnf",
+    };
+    let mut argv = vec![program.to_owned(), "install".to_owned(), "-y".to_owned()];
+    for package in BundledRuntimeTools::bundled().packages_for(package_manager) {
+        match package {
+            DistroPackage::Packaged(package_name) => argv.push(package_name.clone()),
+            DistroPackage::Unpackaged { unpackaged } => println!("# note: {unpackaged}"),
+        }
+    }
+    argv
 }
 
 fn auto_detected_admin_group() -> io::Result<String> {
@@ -209,10 +219,7 @@ fn setup_steps(distro_setup: &DistroSetup, skipped: &[SetupStepName]) -> Vec<Set
     if let RuntimeTools::InstalledBy(runtime_tools) = distro_setup.runtime_tools
         && !skipped.contains(&SetupStepName::RuntimeTools)
     {
-        let runtime_tools_argv = runtime_tools
-            .split_whitespace()
-            .map(str::to_string)
-            .collect();
+        let runtime_tools_argv = install_argv(runtime_tools);
         steps.push(SetupStep::RunCommand {
             summary: "install the tools and services the widgets call".to_string(),
             argv: runtime_tools_argv,

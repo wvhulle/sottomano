@@ -6111,6 +6111,7 @@ dependencies = [
  "iced_wayland_subscriber",
  "libm",
  "rustix 1.1.5",
+ "serde",
  "signal-hook",
  "sottomano-app-integration",
  "sottomano-bottom-end-zone",
