@@ -7,6 +7,7 @@ use uom::si::f64::Ratio;
 
 use crate::{
     desktop_notifications::{
+        appearance_requests::{AppearanceRequest, AppearanceStatusPublisher},
         notification_image_policy::ImageRole,
         quiet_requests::{QuietRequest, QuietStatusPublisher},
         spec_hints::{Persistence, SoundRequest, SpecAppIcon, SpecImage},
@@ -167,6 +168,8 @@ pub enum ServedBusEvent {
     Shell(ShellIntegrationEvent),
     Quiet(QuietRequest),
     QuietStatusPublisherReady(QuietStatusPublisher),
+    Appearance(AppearanceRequest),
+    AppearanceStatusPublisherReady(AppearanceStatusPublisher),
     PeerLeft(String),
 }
 

@@ -2,6 +2,7 @@ use situo_client::LocationUpdate;
 use sottomano_panel_nodes::group_indicators::node_tree::CardedNode;
 use sottomano_surfaces::hover_cards::hover_card_body::hover_card_source_delivery::HoverCard;
 
+mod appearance_requests;
 mod auto_switch;
 pub mod color_mode_switch;
 mod offset_slider;
@@ -16,13 +17,16 @@ use corredo::{
     theming::text_color,
 };
 use iced::{Alignment, Element, Subscription, Task, widget::row};
-use sottomano_panel_nodes::group_indicators::{
-    node_tree::{
-        BusLink, DrawPlacement, GroupState, IndicatorState, NodeAction, NodeOpening,
-        NodeStateMessage, PanelItem, PanelNode, PinState,
+use sottomano_panel_nodes::{
+    group_indicators::{
+        node_tree::{
+            BusLink, DrawPlacement, GroupState, IndicatorState, NodeAction, NodeOpening,
+            NodeStateMessage, PanelItem, PanelNode, PinState,
+        },
+        slider_control::ControlMessage,
+        toggle_control::ToggleControl,
     },
-    slider_control::ControlMessage,
-    toggle_control::ToggleControl,
+    menu_update::ShellRequest,
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
@@ -36,6 +40,7 @@ use sottomano_surfaces::{
 };
 use sottomano_system_readings::{
     SnapshotFetch, SnapshotSource,
+    desktop_notifications::appearance_requests::{AppearanceRequest, AppearanceStatus},
     login_session_presence::logind_manager,
     screen_brightness_color::{solar_switch_schedule::ColorMode, umbra_dark_mode::DarkMode},
     system_protocol_clients::dbus_desktop_buses::{DesktopBuses, SystemBus},
@@ -63,6 +68,7 @@ pub struct DarkModeGroup {
     switch_timer: SwitchTimer,
     pub state: GroupState,
     pub system_bus: BusLink<SystemBus>,
+    pub published_status: AppearanceStatus,
 }
 
 #[derive(Debug, Clone)]
@@ -71,6 +77,7 @@ pub enum DarkModeMessage {
     LocationFix(SnapshotFetch<LocationUpdate>),
     SwitchDue,
     SwitchScheme(ColorMode),
+    Requested(AppearanceRequest),
     ColorMode(ColorModeSwitchMessage),
     AutoSwitch(AutoSwitchMessage),
     SunriseOffset(OffsetSliderMessage),
@@ -111,6 +118,7 @@ impl DarkModeGroup {
             switch_timer: SwitchTimer::Unarmed,
             system_bus: BusLink::Disconnected,
             state,
+            published_status: AppearanceStatus::default(),
         }
     }
 
@@ -212,6 +220,7 @@ impl DarkModeGroup {
                 }
             }
             DarkModeMessage::SwitchScheme(mode) => self.apply_color_mode(mode).into(),
+            DarkModeMessage::Requested(request) => self.follow_appearance_request(request, clock),
             DarkModeMessage::ColorMode(message) => self
                 .color_mode
                 .update(message, config, clock, &self.state)
@@ -376,7 +385,18 @@ impl PanelNode for DarkModeGroup {
         _parent_state: Self::ParentState<'_>,
     ) -> NodeAction<DarkModeMessage> {
         let handled = self.handle(message, config, clock);
-        NodeAction::Batch(vec![handled, self.rearm_switch(clock).into()])
+        let status = self.appearance_status(clock);
+        let status_report = if status == self.published_status {
+            NodeAction::None
+        } else {
+            self.published_status = status;
+            NodeAction::Shell(ShellRequest::AppearanceStatus(status))
+        };
+        NodeAction::Batch(vec![
+            handled,
+            self.rearm_switch(clock).into(),
+            status_report,
+        ])
     }
 
     fn subscription(

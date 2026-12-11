@@ -11,7 +11,7 @@ use std::{
 use futures::{Stream, StreamExt, future, stream};
 use sottomano_compositors::compositor_connection::CompositorKind;
 use sottomano_ctl::bus_contract::{
-    BUS_NAME, NOTIFY_OBJECT_PATH, QUIET_OBJECT_PATH, SHELL_OBJECT_PATH,
+    APPEARANCE_OBJECT_PATH, BUS_NAME, NOTIFY_OBJECT_PATH, QUIET_OBJECT_PATH, SHELL_OBJECT_PATH,
 };
 use tokio::sync::{OnceCell, mpsc};
 use tokio_stream::wrappers::ReceiverStream;
@@ -43,9 +43,13 @@ use super::{
 };
 use crate::{
     desktop_notifications::{
+        appearance_requests::{AppearanceStatus, AppearanceStatusPublisher},
         notification_data::{FocusedWindowPolicy, Residency, ServedBusEvent},
         quiet_requests::{QuietStatus, QuietStatusPublisher},
-        sottomano_bus_objects::{QuietControlObject, ShellIntegrationObject, WindowNotifierObject},
+        sottomano_bus_objects::{
+            AppearanceControlObject, QuietControlObject, ShellIntegrationObject,
+            WindowNotifierObject,
+        },
     },
     login_session_presence::sender_login_origin::LoginSessionLookup,
     non_empty_text::non_empty,
@@ -249,6 +253,13 @@ pub async fn serve() -> zbus::Result<(
         login_sessions: Arc::clone(&login_sessions),
         status: QuietStatus::default(),
     };
+    let (appearance_request_sender, appearance_request_receiver) = mpsc::channel(64);
+    let appearance_control = AppearanceControlObject {
+        requests: appearance_request_sender,
+        bus_proxy: Arc::clone(&bus_proxy),
+        login_sessions: Arc::clone(&login_sessions),
+        status: AppearanceStatus::default(),
+    };
     let shell_integration = ShellIntegrationObject {
         events: shell_event_sender,
         bus_proxy,
@@ -259,6 +270,7 @@ pub async fn serve() -> zbus::Result<(
         .serve_at(SHELL_OBJECT_PATH, shell_integration)?
         .serve_at(NOTIFY_OBJECT_PATH, window_notifier)?
         .serve_at(QUIET_OBJECT_PATH, quiet_control)?
+        .serve_at(APPEARANCE_OBJECT_PATH, appearance_control)?
         .build()
         .await?;
 
@@ -297,16 +309,22 @@ pub async fn serve() -> zbus::Result<(
     let peers_left = departed_bus_peers(&connection)
         .await?
         .map(ServedBusEvent::PeerLeft);
-    let quiet_publisher_ready = stream::once(future::ready(
+    let publishers_ready = stream::iter([
         ServedBusEvent::QuietStatusPublisherReady(QuietStatusPublisher::new(connection.clone())),
-    ));
-    let events = quiet_publisher_ready.chain(stream::select(
+        ServedBusEvent::AppearanceStatusPublisherReady(AppearanceStatusPublisher::new(
+            connection.clone(),
+        )),
+    ]);
+    let events = publishers_ready.chain(stream::select(
         stream::select(
             ReceiverStream::new(event_receiver).map(ServedBusEvent::Notification),
             ReceiverStream::new(shell_event_receiver).map(ServedBusEvent::Shell),
         ),
         stream::select(
-            ReceiverStream::new(quiet_request_receiver).map(ServedBusEvent::Quiet),
+            stream::select(
+                ReceiverStream::new(quiet_request_receiver).map(ServedBusEvent::Quiet),
+                ReceiverStream::new(appearance_request_receiver).map(ServedBusEvent::Appearance),
+            ),
             peers_left,
         ),
     ));

@@ -1,16 +1,18 @@
 use std::{io, process::ExitCode};
 
 use clap::{Args, Subcommand};
-use futures::StreamExt;
-use jiff::{SignedDuration, Timestamp, ToSpan, Zoned, civil::Time, tz::TimeZone};
+use jiff::{SignedDuration, ToSpan, Zoned, civil::Time};
 use sottomano_ctl::{
     bus_contract::QUIET_OBJECT_PATH,
     quiet_control::{QuietControlProxy, QuietState},
 };
 use tokio::{process::Command, signal::ctrl_c};
-use zbus::{Connection, fdo::PropertiesProxy, proxy::CacheProperties};
+use zbus::{Connection, proxy::CacheProperties};
 
-use crate::session_bus_reach::panel_delivery;
+use crate::{
+    commands::status_follow::{RenderedStatus, StatusFlags, StatusFormat, local_time},
+    session_bus_reach::panel_delivery,
+};
 
 #[derive(Debug, Args)]
 pub struct QuietArguments {
@@ -45,12 +47,7 @@ enum QuietAction {
     #[command(about = "Drop manual quiet changes and holds, and follow the quiet hours schedule.")]
     Schedule,
     #[command(about = "Print whether toasts are held back, what decided it, and until when.")]
-    Status {
-        #[arg(long, help = "Keep printing the status each time it changes.")]
-        follow: bool,
-        #[arg(long, help = "Print each status as a JSON object.")]
-        json: bool,
-    },
+    Status(StatusFlags),
 }
 
 #[derive(Debug, Args)]
@@ -147,18 +144,6 @@ async fn hold_quiet(
     }
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum StatusUpdates {
-    Once,
-    Follow,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum StatusFormat {
-    Text,
-    Json,
-}
-
 struct PrintedStatus {
     state: String,
     control: String,
@@ -173,31 +158,20 @@ impl PrintedStatus {
             ends_at: quiet_control.ends_at().await?,
         })
     }
+}
 
-    fn local_end(&self) -> Option<Zoned> {
-        if self.ends_at.is_empty() {
-            return None;
-        }
-        match self.ends_at.parse::<Timestamp>() {
-            Ok(ends_at) => Some(ends_at.to_zoned(TimeZone::system())),
-            Err(unreadable_end) => {
-                eprintln!("sottomanoctl: quiet end {}: {unreadable_end}", self.ends_at);
-                None
-            }
-        }
-    }
-
+impl RenderedStatus for PrintedStatus {
     fn rendered(&self, format: StatusFormat) -> String {
+        let local_end = local_time(&self.ends_at);
         if format == StatusFormat::Json {
-            let ends_at = self.local_end().map(|end| end.timestamp().to_string());
             return serde_json::json!({
                 "state": self.state,
                 "control": self.control,
-                "ends_at": ends_at,
+                "ends_at": local_end.map(|end| end.timestamp().to_string()),
             })
             .to_string();
         }
-        match self.local_end() {
+        match local_end {
             Some(end) => format!(
                 "{} ({}) until {}",
                 self.state,
@@ -207,33 +181,6 @@ impl PrintedStatus {
             None => format!("{} ({})", self.state, self.control),
         }
     }
-}
-
-async fn print_status(
-    connection: &Connection,
-    quiet_control: &QuietControlProxy<'_>,
-    updates: StatusUpdates,
-    format: StatusFormat,
-) -> Result<(), QuietFailure> {
-    let mut last_printed = PrintedStatus::read(quiet_control).await?.rendered(format);
-    println!("{last_printed}");
-    if updates == StatusUpdates::Once {
-        return Ok(());
-    }
-    let properties = PropertiesProxy::builder(connection)
-        .destination(quiet_control.inner().destination().to_owned())?
-        .path(QUIET_OBJECT_PATH)?
-        .build()
-        .await?;
-    let mut changes = properties.receive_properties_changed().await?;
-    while changes.next().await.is_some() {
-        let current = PrintedStatus::read(quiet_control).await?.rendered(format);
-        if current != last_printed {
-            println!("{current}");
-            last_printed = current;
-        }
-    }
-    Ok(())
 }
 
 impl QuietArguments {
@@ -251,18 +198,13 @@ impl QuietArguments {
             QuietAction::Schedule => {
                 panel_delivery(quiet_control.follow_schedule().await)?;
             }
-            QuietAction::Status { follow, json } => {
-                let updates = if follow {
-                    StatusUpdates::Follow
-                } else {
-                    StatusUpdates::Once
-                };
-                let format = if json {
-                    StatusFormat::Json
-                } else {
-                    StatusFormat::Text
-                };
-                print_status(connection, &quiet_control, updates, format).await?;
+            QuietAction::Status(status_flags) => {
+                let destination = quiet_control.inner().destination().to_owned();
+                status_flags
+                    .print(connection, destination, QUIET_OBJECT_PATH, || {
+                        PrintedStatus::read(&quiet_control)
+                    })
+                    .await?;
             }
         }
         Ok(ExitCode::SUCCESS)

@@ -70,6 +70,12 @@ impl DesktopShell {
             Message::QuietStatusPublisherReady(publisher) => {
                 self.adopt_quiet_status_publisher(publisher)
             }
+            Message::AppearanceRequested(appearance_request) => {
+                self.follow_appearance_request(appearance_request)
+            }
+            Message::AppearanceStatusPublisherReady(publisher) => {
+                self.adopt_appearance_status_publisher(publisher)
+            }
             Message::BusPeerLeft(peer_name) => self.forget_bus_peer(peer_name),
             Message::WindowClosed(window) => self.forget_window(window),
             Message::PointerLeft => {

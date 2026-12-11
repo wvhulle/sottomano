@@ -49,6 +49,7 @@ use sottomano_system_readings::{
 use sottomano_toml_config::{Config, ConfigFile, LoadError, SecretPaths, screen_edges::Position};
 
 use crate::{
+    appearance_control_link::AppearanceStatusLink,
     compositor_updates::{SwitchHeatEffect, report_missing_compositor, switch_heat_effect},
     desktop_panels::panel_slot_drag::ShellDrag,
     notification_toasts::notification_updates::{AlertRescanNeed, alert_rescan_need},
@@ -76,6 +77,7 @@ pub struct DesktopShell {
     pub wayland: WaylandLink,
     pub desktop_buses: DesktopBusLink,
     pub(crate) quiet_status_link: QuietStatusLink,
+    pub(crate) appearance_status_link: AppearanceStatusLink,
     pub config_file: ConfigFile,
     pub clock: Clock,
     pub config: Config,
@@ -152,6 +154,7 @@ impl DesktopShell {
             wayland,
             desktop_buses: DesktopBusLink::Disconnected,
             quiet_status_link: QuietStatusLink::Unpublished,
+            appearance_status_link: AppearanceStatusLink::Unpublished,
             config,
             config_file,
             clock,

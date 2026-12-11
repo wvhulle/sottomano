@@ -7,6 +7,7 @@ use clap::{Parser, Subcommand};
 
 use self::{
     commands::{
+        appearance::AppearanceArguments,
         close::CloseArguments,
         notify::{NotifyArguments, NotifyFailure},
         quiet::{QuietArguments, QuietFailure},
@@ -47,6 +48,11 @@ enum ControlArea {
         about = "Quiet mode: hold toasts back for a while, while a command runs, or on schedule."
     )]
     Quiet(QuietArguments),
+    #[command(
+        about = "Color scheme: switch dark or light, toggle switching at sunrise and sunset, or \
+                 print the status."
+    )]
+    Appearance(AppearanceArguments),
 }
 
 #[derive(Debug, Subcommand)]
@@ -93,6 +99,7 @@ async fn main() -> Result<ExitCode, ControlFailure> {
         ControlArea::Notify(notify) => notify.send(&connection).await?,
         ControlArea::Close(close) => close.send(&connection).await?,
         ControlArea::Quiet(quiet) => return Ok(quiet.send(&connection).await?),
+        ControlArea::Appearance(appearance) => appearance.send(&connection).await?,
     }
     Ok(ExitCode::SUCCESS)
 }

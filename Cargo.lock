@@ -6508,6 +6508,7 @@ dependencies = [
  "reqwest",
  "situo-client",
  "sottomano-compositor-model",
+ "sottomano-ctl",
  "sottomano-panel-nodes",
  "sottomano-surfaces",
  "sottomano-system-commands",

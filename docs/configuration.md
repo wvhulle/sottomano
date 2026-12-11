@@ -427,11 +427,15 @@ sottomanoctl close --program cargo --tag build
 sottomanoctl quiet on --for 25m
 sottomanoctl quiet hold -- obs
 sottomanoctl quiet status --follow
+sottomanoctl appearance toggle
+sottomanoctl appearance status --json
 ```
 
 `terminal open` opens a terminal in the directory of the focused or last focused terminal. `notify` anchors its toast to the window that runs it; `sottomanoctl notify --help` lists the flags, and `--json` takes the whole toast as JSON. A toast sent with `--tag` replaces the earlier toast of the same program with that tag, so `--progress` can count up in one toast, and `close --tag` withdraws it. A toast that `--choice print` waits on closes when the waiting `sottomanoctl` exits, and `--reply` adds a reply field whose text prints after a `reply` line. `--category` names what happened, such as `x-agent.finished`, so the toast plays that category's sound (see [Toast sounds by category](#toast-sounds-by-category)); `--sound`, `--sound-file` and `--silent` override it for one toast.
 
 `quiet` sets the quiet mode the Do not disturb switch sets: `on` and `off` last until the next edge of the quiet hours schedule, or for `--for` or `--until`; `hold` stays quiet while its command runs, until the last hold ends; `schedule` drops manual changes; and `status` prints the state, with `--follow` printing each change. While quiet, toasts wait and show when quiet ends, except one that `--choice print` waits on: it closes at once, so an agent asking for approval falls back to its own prompt. All of these talk to the bar on the session bus as `work.sottomano`, so `busctl --user monitor work.sottomano` shows every call. Notifications and shell reports sent from a remote login, such as an SSH session (logind marks it `Remote=yes`), show no toast: an agent left running over SSH does not leave toasts waiting on the desktop. A remote login cannot change quiet mode either; `quiet status` still works.
+
+`appearance` sets the color scheme the dark mode switch sets: `dark`, `light` and `toggle` switch it, and with auto-switch on the choice holds until the next sunrise or sunset; `auto on` and `auto off` turn switching at sunrise and sunset on or off, and `auto on` applies the scheme for the current time of day at once; `status` prints the scheme, whether it auto-switches and when it switches next, with `--follow` and `--json` as for `quiet status`. A remote login can read the status but not change the scheme.
 
 ## Secrets
 

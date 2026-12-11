@@ -1,3 +1,4 @@
+mod appearance_control_link;
 mod command_line;
 mod compact_tokio_executor;
 mod compositor_updates;

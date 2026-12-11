@@ -1,0 +1,55 @@
+use iced::Task;
+use sottomano_panel_menus::panel_menus::menu_routing::PanelMenusMessage;
+use sottomano_system_readings::desktop_notifications::appearance_requests::{
+    AppearanceRequest, AppearanceStatus, AppearanceStatusPublisher,
+};
+use sottomano_top_end_zone::{
+    TopEndMessage,
+    display_menu::{dark_mode_group::DarkModeMessage, menu_routing::DisplayMenuMessage},
+};
+
+use crate::{desktop_shell::DesktopShell, shell_message::Message};
+
+pub(crate) enum AppearanceStatusLink {
+    Unpublished,
+    Publishing(AppearanceStatusPublisher),
+}
+
+impl DesktopShell {
+    pub(crate) fn adopt_appearance_status_publisher(
+        &mut self,
+        publisher: AppearanceStatusPublisher,
+    ) -> Task<Message> {
+        self.appearance_status_link = AppearanceStatusLink::Publishing(publisher);
+        let current_status = self
+            .panel_contents
+            .panel_menus
+            .top_end
+            .display
+            .dark_mode_group
+            .published_status;
+        self.publish_appearance_status(current_status)
+    }
+
+    pub(crate) fn publish_appearance_status(&self, status: AppearanceStatus) -> Task<Message> {
+        let AppearanceStatusLink::Publishing(publisher) = &self.appearance_status_link else {
+            return Task::none();
+        };
+        let publisher = publisher.clone();
+        Task::future(async move {
+            if let Err(publish_failure) = publisher.publish(status).await {
+                tracing::warn!("appearance control: publish status: {publish_failure}");
+            }
+        })
+        .discard()
+    }
+
+    pub(crate) fn follow_appearance_request(
+        &mut self,
+        request: AppearanceRequest,
+    ) -> Task<Message> {
+        self.update_panel_menus(PanelMenusMessage::TopEnd(TopEndMessage::Display(
+            DisplayMenuMessage::DarkMode(DarkModeMessage::Requested(request)),
+        )))
+    }
+}

@@ -181,6 +181,12 @@ async fn served_desktop_bus() -> zbus::Result<impl Stream<Item = zbus::Result<Me
             ServedBusEvent::QuietStatusPublisherReady(publisher) => {
                 Message::QuietStatusPublisherReady(publisher)
             }
+            ServedBusEvent::Appearance(appearance_request) => {
+                Message::AppearanceRequested(appearance_request)
+            }
+            ServedBusEvent::AppearanceStatusPublisherReady(publisher) => {
+                Message::AppearanceStatusPublisherReady(publisher)
+            }
             ServedBusEvent::PeerLeft(peer_name) => Message::BusPeerLeft(peer_name),
         }))
         .map(Ok),
