@@ -1,6 +1,7 @@
 use niri_ipc::{Action, Request, WorkspaceReferenceArg, socket::Socket};
-use sottomano_compositor_model::compositor_requests::{
-    CompositorRequest, CompositorRequestFailure, FocusFollow,
+use sottomano_compositor_model::{
+    compositor_backend::CompositorFeatureSupport,
+    compositor_requests::{CompositorRequest, CompositorRequestFailure, FocusFollow},
 };
 
 fn niri_action(request: &CompositorRequest) -> Action {
@@ -85,5 +86,28 @@ pub fn send_niri_request(request: &CompositorRequest) -> Result<(), CompositorRe
             request: format!("{request:?}"),
             reason: connection_error.to_string(),
         }),
+    }
+}
+
+pub fn niri_window_tagging_support() -> CompositorFeatureSupport {
+    let untagging_absent_window = Action::SetWindowTags {
+        id: u64::MAX,
+        tags: Vec::new(),
+    };
+    match Socket::connect()
+        .and_then(|mut socket| socket.send(Request::Action(untagging_absent_window)))
+    {
+        Ok(Ok(_)) => CompositorFeatureSupport::Available,
+        Ok(Err(rejection)) => {
+            tracing::info!(
+                reason = %rejection,
+                "niri has no window tags; switch-heat borders need the wvhulle/niri fork"
+            );
+            CompositorFeatureSupport::Missing
+        }
+        Err(connection_error) => {
+            tracing::warn!(error = %connection_error, "niri window tagging probe failed");
+            CompositorFeatureSupport::Missing
+        }
     }
 }

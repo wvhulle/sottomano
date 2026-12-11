@@ -48,6 +48,7 @@ pub enum CompositorStylingMessage {
     Xray(SwitchRowMessage),
     SwitchHeat(SwitchRowMessage),
     SwitchHeatLoaded(SwitchHeatVisibility),
+    WindowTaggingProbed(CompositorFeatureSupport),
     StylingLoaded(CompositorStyling),
     RulesWritten(Result<(), io::ErrorKind>),
     State(NodeStateMessage),
@@ -119,6 +120,7 @@ pub struct CompositorStylingGroup {
     pub xray: SettingSwitchRow<ShellBlurDepth>,
     pub switch_heat_row: SettingSwitchRow<SwitchHeatVisibility>,
     pub(super) switch_heat: SwitchHeatBorders,
+    pub(super) window_tagging: CompositorFeatureSupport,
     pub state: GroupState,
 }
 
@@ -175,6 +177,7 @@ impl CompositorStylingGroup {
                 },
             },
             switch_heat: SwitchHeatBorders::default(),
+            window_tagging: CompositorFeatureSupport::Missing,
             state,
         };
         compositor_styling_group.adopt_styling(defaults);
@@ -182,7 +185,15 @@ impl CompositorStylingGroup {
     }
 
     pub fn load(&self) -> Task<CompositorStylingMessage> {
+        let window_tagging_probe = match self.rules_file.compositor() {
+            Some(compositor) => Task::perform(
+                compositor.window_tagging_support(),
+                CompositorStylingMessage::WindowTaggingProbed,
+            ),
+            None => Task::none(),
+        };
         Task::batch([
+            window_tagging_probe,
             SwitchHeatBorders::load(),
             Task::perform(
                 sqlite_compositor_styling::load(),
@@ -237,11 +248,15 @@ impl CompositorStylingGroup {
     }
 
     pub(super) fn control_support(&self, control: StylingControl) -> CompositorFeatureSupport {
-        self.rules_file
-            .compositor()
-            .map_or(CompositorFeatureSupport::Available, |compositor| {
-                compositor.styling_support(control)
-            })
+        let Some(compositor) = self.rules_file.compositor() else {
+            return CompositorFeatureSupport::Available;
+        };
+        match (control, compositor.styling_support(control)) {
+            (StylingControl::SwitchHeatBorders, CompositorFeatureSupport::Available) => {
+                self.window_tagging
+            }
+            (_, styling_support) => styling_support,
+        }
     }
 
     pub fn reheat(
@@ -254,6 +269,7 @@ impl CompositorStylingGroup {
     ) -> Task<CompositorStylingMessage> {
         let styling = self.requested_styling();
         let saved = self.switch_heat.reheat(
+            self.control_support(StylingControl::SwitchHeatBorders),
             &mut self.rules_file,
             styling,
             &config.theme.palette,

@@ -20,7 +20,7 @@ use sottomano_compositor_model::{
 use tokio::task::spawn_blocking;
 
 use crate::{
-    niri_action_requests::send_niri_request,
+    niri_action_requests::{niri_window_tagging_support, send_niri_request},
     niri_event_stream::{LARGEST_EVENT_BATCH, NiriStreamProgress, niri_events},
     niri_kdl_config::configured_niri_workspace_names,
     niri_kdl_rules::SottomanoRules,
@@ -42,6 +42,15 @@ impl CompositorBackend for NiriBackend {
 
     fn styling_support(_control: StylingControl) -> CompositorFeatureSupport {
         CompositorFeatureSupport::Available
+    }
+
+    async fn window_tagging_support() -> CompositorFeatureSupport {
+        spawn_blocking(niri_window_tagging_support)
+            .await
+            .unwrap_or_else(|join_failure| {
+                tracing::warn!(error = %join_failure, "niri window tagging probe did not finish");
+                CompositorFeatureSupport::Missing
+            })
     }
 
     fn compositor_updates() -> impl Stream<Item = CompositorUpdate> + Send {

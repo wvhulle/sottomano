@@ -39,6 +39,8 @@ pub trait CompositorBackend {
 
     fn styling_support(control: StylingControl) -> CompositorFeatureSupport;
 
+    fn window_tagging_support() -> impl Future<Output = CompositorFeatureSupport> + Send;
+
     fn compositor_updates() -> impl Stream<Item = CompositorUpdate> + Send;
 
     fn compositor_version() -> impl Future<Output = Option<String>> + Send;

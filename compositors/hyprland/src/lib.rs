@@ -5,7 +5,7 @@ mod hyprland_socket_connection;
 mod hyprland_socket_events;
 mod hyprland_workspace_identity;
 
-use std::{collections::HashMap, path::Path};
+use std::{collections::HashMap, future::ready, path::Path};
 
 use futures::Stream;
 use sottomano_compositor_model::{
@@ -53,6 +53,10 @@ impl CompositorBackend for HyprlandBackend {
 
     fn styling_support(_control: StylingControl) -> CompositorFeatureSupport {
         CompositorFeatureSupport::Available
+    }
+
+    fn window_tagging_support() -> impl Future<Output = CompositorFeatureSupport> + Send {
+        ready(CompositorFeatureSupport::Available)
     }
 
     fn compositor_updates() -> impl Stream<Item = CompositorUpdate> + Send {

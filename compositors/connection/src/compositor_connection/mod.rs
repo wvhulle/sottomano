@@ -170,6 +170,17 @@ impl CompositorKind {
         }
     }
 
+    pub async fn window_tagging_support(self) -> CompositorFeatureSupport {
+        match self.backend {
+            #[cfg(feature = "niri")]
+            CompiledBackend::Niri => NiriBackend::window_tagging_support().await,
+            #[cfg(feature = "sway")]
+            CompiledBackend::Sway => SwayBackend::window_tagging_support().await,
+            #[cfg(feature = "hyprland")]
+            CompiledBackend::Hyprland => HyprlandBackend::window_tagging_support().await,
+        }
+    }
+
     pub fn rendered_rules(
         self,
         styling: CompositorStyling,

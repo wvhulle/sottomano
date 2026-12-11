@@ -1,5 +1,6 @@
 use iced::Task;
 use sottomano_compositor_model::{
+    compositor_backend::CompositorFeatureSupport,
     compositor_requests::CompositorRequest,
     compositor_styling_model::{
         CompositorStyling, EdgeShadowLook, HeatLevelBorder, SwitchHeat, WindowHeat,
@@ -78,19 +79,23 @@ impl SwitchHeatBorders {
 
     pub(super) fn reheat(
         &self,
+        heat_support: CompositorFeatureSupport,
         rules_file: &mut CompositorRulesFile,
         styling: CompositorStyling,
         palette: &Palette,
         edge_shadow_look: EdgeShadowLook,
         heat_level_borders: impl FnOnce() -> Vec<HeatLevelBorder>,
     ) -> Result<SaveStep, RulesSaveError> {
-        let switch_heat = match self.heat_visibility {
-            SwitchHeatVisibility::Shown => SwitchHeat::Shown {
-                focus_ring_color: format!("{:x}", palette.primary.to_rgba8()),
-                neutral_border_color: format!("{:x}", palette.background.to_rgba8()),
-                level_borders: heat_level_borders(),
+        let switch_heat = match heat_support {
+            CompositorFeatureSupport::Missing => SwitchHeat::Hidden,
+            CompositorFeatureSupport::Available => match self.heat_visibility {
+                SwitchHeatVisibility::Shown => SwitchHeat::Shown {
+                    focus_ring_color: format!("{:x}", palette.primary.to_rgba8()),
+                    neutral_border_color: format!("{:x}", palette.background.to_rgba8()),
+                    level_borders: heat_level_borders(),
+                },
+                SwitchHeatVisibility::Hidden => SwitchHeat::Hidden,
             },
-            SwitchHeatVisibility::Hidden => SwitchHeat::Hidden,
         };
         rules_file.reheat(styling, switch_heat, edge_shadow_look)
     }

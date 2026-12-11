@@ -38,3 +38,8 @@ or newer expands `~`; with a custom `$XDG_CONFIG_HOME`, write that path instead)
 The home-manager module includes the same snippet from the package when
 `services.niri.enable` is set.
 niri reloads the file after each change.
+
+Switch-heat borders match windows by tag, which only the
+[wvhulle/niri fork](https://github.com/wvhulle/niri) supports. On upstream niri
+the Switch heat row is absent and the rules file leaves the borders out, so niri
+keeps parsing it.

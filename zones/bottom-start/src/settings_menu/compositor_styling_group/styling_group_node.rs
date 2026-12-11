@@ -313,6 +313,10 @@ impl PanelNode for CompositorStylingGroup {
                 self.switch_heat.adopt_loaded(heat_visibility);
                 NodeAction::None
             }
+            CompositorStylingMessage::WindowTaggingProbed(window_tagging) => {
+                self.window_tagging = window_tagging;
+                NodeAction::None
+            }
             CompositorStylingMessage::StylingLoaded(styling) => {
                 NodeAction::Run(self.adopt_loaded_styling(styling))
             }

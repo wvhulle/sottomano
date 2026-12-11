@@ -70,3 +70,11 @@ fn each_heat_level_is_matched_by_its_anchored_tag() {
         .collect();
     assert_eq!(level_tags, ["^sottomano-heat-2$", "^sottomano-heat-3$"]);
 }
+
+#[test]
+fn hidden_heat_writes_no_tag_matcher_for_upstream_niri() {
+    let rendered = SottomanoRules::styled(styled(), &SwitchHeat::Hidden, EdgeShadowLook::default())
+        .to_kdl_v1()
+        .unwrap();
+    assert!(!rendered.contains("tag="));
+}

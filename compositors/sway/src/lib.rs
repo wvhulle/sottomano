@@ -2,7 +2,7 @@ mod sway_command_requests;
 mod sway_ipc_connection;
 mod sway_ipc_events;
 
-use std::{collections::HashMap, path::Path};
+use std::{collections::HashMap, future::ready, path::Path};
 
 use futures::Stream;
 use sottomano_compositor_model::{
@@ -45,6 +45,10 @@ impl CompositorBackend for SwayBackend {
             | StylingControl::SwitchHeatBorders => CompositorFeatureSupport::Missing,
             StylingControl::WindowGaps => CompositorFeatureSupport::Available,
         }
+    }
+
+    fn window_tagging_support() -> impl Future<Output = CompositorFeatureSupport> + Send {
+        ready(CompositorFeatureSupport::Missing)
     }
 
     fn compositor_updates() -> impl Stream<Item = CompositorUpdate> + Send {
