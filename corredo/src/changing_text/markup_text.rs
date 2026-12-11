@@ -167,10 +167,12 @@ impl Emphasis {
         };
         for tag in stack {
             match tag.as_str() {
-                "b" => emphasis.font.weight = Weight::Bold,
-                "i" => emphasis.font.style = FontStyle::Italic,
+                "b" | "strong" | "h1" | "h2" | "h3" | "h4" | "h5" | "h6" => {
+                    emphasis.font.weight = Weight::Bold;
+                }
+                "i" | "em" => emphasis.font.style = FontStyle::Italic,
                 "u" => emphasis.decoration = TextDecoration::Underlined,
-                "pre" | "tt" => emphasis.font.family = mono.family,
+                "pre" | "tt" | "code" => emphasis.font.family = mono.family,
                 _ => {}
             }
         }

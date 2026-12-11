@@ -6,10 +6,9 @@ use std::{
     },
 };
 
-use maud::html;
 use sottomano_app_integration::program_icons::theme_icon_name;
 use sottomano_ctl::window_notifications::{
-    NotificationSection, NotificationSeverity, SectionStyle, TitledWindow, WindowNotification,
+    NotificationSeverity, TitledWindow, WindowNotification,
     toast_hint_names,
 };
 use sottomano_toml_config::{notification_categories::NotificationCategory, severity::Severity};
@@ -46,21 +45,12 @@ pub(crate) struct WindowNotifierObject {
     pub(crate) login_sessions: Arc<LoginSessionLookup>,
 }
 
-fn rendered_sections(sections: &[NotificationSection]) -> NotificationBody {
-    if sections.is_empty() {
-        return NotificationBody::Bodiless;
+fn notification_body(body_markup: String) -> NotificationBody {
+    if body_markup.is_empty() {
+        NotificationBody::Bodiless
+    } else {
+        NotificationBody::Text(body_markup)
     }
-    let markup = html! {
-        @for (position, section) in sections.iter().enumerate() {
-            @if position > 0 { "\n" }
-            @match section.style {
-                SectionStyle::Text => (section.text),
-                SectionStyle::Code => pre { (section.text) },
-                SectionStyle::Quote => i { (section.text) },
-            }
-        }
-    };
-    NotificationBody::Text(markup.into_string())
 }
 
 struct ToastDetails {
@@ -146,7 +136,7 @@ impl WindowNotifierObject {
             app_name: NotifyingAppName::Named(notification.program.clone()),
             app_icon: SpecAppIcon::Given(IconReference::ThemeName(icon_name.to_owned())),
             summary: notification.summary,
-            body: rendered_sections(&notification.sections),
+            body: notification_body(notification.body),
             actions: notification
                 .actions
                 .into_iter()
@@ -243,39 +233,19 @@ impl WindowNotifierObject {
 
 #[cfg(test)]
 mod tests {
-    use maud::html;
-    use sottomano_ctl::window_notifications::{NotificationSection, SectionStyle};
-
-    use super::rendered_sections;
+    use super::notification_body;
     use crate::desktop_notifications::notification_data::NotificationBody;
 
     #[test]
-    fn sections_render_in_order_with_their_markup_and_escaped_text() {
-        let sections = [
-            NotificationSection {
-                style: SectionStyle::Code,
-                text: "cargo test <all>".to_owned(),
-            },
-            NotificationSection {
-                style: SectionStyle::Quote,
-                text: "Waiting for input".to_owned(),
-            },
-        ];
-        assert_eq!(
-            rendered_sections(&sections),
-            NotificationBody::Text(
-                html! {
-                    pre { "cargo test <all>" }
-                    "\n"
-                    i { "Waiting for input" }
-                }
-                .into_string()
-            )
-        );
+    fn an_empty_body_makes_a_bodiless_toast() {
+        assert_eq!(notification_body(String::new()), NotificationBody::Bodiless);
     }
 
     #[test]
-    fn no_sections_make_a_bodiless_toast() {
-        assert_eq!(rendered_sections(&[]), NotificationBody::Bodiless);
+    fn body_markup_reaches_the_toast_unchanged() {
+        assert_eq!(
+            notification_body("<b>done</b>".to_owned()),
+            NotificationBody::Text("<b>done</b>".to_owned())
+        );
     }
 }

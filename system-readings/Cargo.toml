@@ -9,7 +9,6 @@ license.workspace = true
 workspace = true
 
 [dependencies]
-maud.workspace = true
 sottomano-app-integration = { path = "../app-integration" }
 sottomano-ctl = { path = "../ctl" }
 sottomano-toml-config = { path = "../toml-config" }

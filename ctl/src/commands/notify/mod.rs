@@ -22,7 +22,7 @@ pub struct NotifyArguments {
         long,
         conflicts_with = "notify_flags",
         help = "The whole toast as JSON instead of flags: summary, program, and optionally \
-                sections, severity, actions, focused_window, window, tag, progress and reply."
+                body, format, severity, actions, focused_window, window, tag, progress and reply."
     )]
     json: Option<NotifyRequest>,
     #[command(flatten)]
@@ -146,10 +146,11 @@ async fn show_without_hints(
 
 impl NotifyArguments {
     pub async fn send(self, connection: &Connection) -> Result<(), NotifyFailure> {
-        let request = match self.json {
+        let mut request = match self.json {
             Some(request) => request,
             None => NotifyRequest::from(self.flags),
         };
+        request.notification.body = request.format.markup(&request.notification.body);
         let outcome_signals = ordered_notification_outcomes(connection).await?;
         let notifier = WindowNotifierProxy::builder(connection)
             .cache_properties(CacheProperties::No)

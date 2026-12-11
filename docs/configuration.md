@@ -443,7 +443,8 @@ Each interactive shell reports its prompt, the command it runs and its working d
 
 ```sh
 sottomanoctl terminal open
-sottomanoctl notify --summary "Backup done" --program restic --text "42 GiB copied"
+sottomanoctl notify --summary "Backup done" --program restic --body "42 GiB copied"
+sottomanoctl notify --summary "Claude is waiting" --program claude --body "**Done**, see `README.md`" --format markdown
 sottomanoctl notify --summary "Approve?" --program claude --action allow Allow --action deny Deny --choice print
 sottomanoctl notify --summary "Build" --program cargo --tag build --progress 40
 sottomanoctl close --program cargo --tag build

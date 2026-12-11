@@ -1,7 +1,8 @@
 use clap::{Args, ValueEnum};
 use sottomano_ctl::window_notifications::{
-    FocusedWindowPolicy, NotificationActionChoice, NotificationSection, NotificationSeverity,
-    NotifyRequest, SectionStyle, TitledWindow, ToastCategory, ToastProgress, ToastReply,
+    BodyFormat,
+    FocusedWindowPolicy, NotificationActionChoice, NotificationSeverity,
+    NotifyRequest, TitledWindow, ToastCategory, ToastProgress, ToastReply,
     ToastSound, ToastTag, ToastWindowTarget, WindowNotification,
 };
 
@@ -20,15 +21,17 @@ pub struct NotifyFlags {
         help = "Program whose icon the toast shows, such as claude or cargo."
     )]
     program: Option<String>,
-    #[arg(long, help = "Body text.")]
-    text: Option<String>,
+    #[arg(long, help = "Body of the toast, read according to --format.")]
+    body: Option<String>,
     #[arg(
+        short,
         long,
-        help = "Preformatted body text, such as a command or its output."
+        value_enum,
+        default_value_t = BodyFormat::Literal,
+        requires = "body",
+        help = "How to read the body: literal text, toast HTML markup, or Markdown."
     )]
-    code: Option<String>,
-    #[arg(long, help = "Quoted body text, such as an agent's last answer.")]
-    quote: Option<String>,
+    format: BodyFormat,
     #[arg(long, value_enum, default_value_t = SeverityChoice::Normal)]
     severity: SeverityChoice,
     #[arg(
@@ -115,23 +118,6 @@ enum WhenFocused {
 
 impl From<NotifyFlags> for NotifyRequest {
     fn from(flags: NotifyFlags) -> Self {
-        let sections = [
-            flags.text.map(|text| NotificationSection {
-                style: SectionStyle::Text,
-                text,
-            }),
-            flags.code.map(|text| NotificationSection {
-                style: SectionStyle::Code,
-                text,
-            }),
-            flags.quote.map(|text| NotificationSection {
-                style: SectionStyle::Quote,
-                text,
-            }),
-        ]
-        .into_iter()
-        .flatten()
-        .collect();
         let actions = flags
             .action
             .as_chunks::<2>()
@@ -168,7 +154,7 @@ impl From<NotifyFlags> for NotifyRequest {
                 program: flags
                     .program
                     .expect("clap requires --program unless --json is given"),
-                sections,
+                body: flags.body.unwrap_or_default(),
                 severity: match flags.severity {
                     SeverityChoice::Quiet => NotificationSeverity::Quiet,
                     SeverityChoice::Normal => NotificationSeverity::Normal,
@@ -180,6 +166,7 @@ impl From<NotifyFlags> for NotifyRequest {
                     WhenFocused::Skip => FocusedWindowPolicy::Skip,
                 },
             },
+            format: flags.format,
             window,
             tag: flags.tag.map_or(ToastTag::Untagged, ToastTag::Tagged),
             progress: flags

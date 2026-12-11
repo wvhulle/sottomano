@@ -1,5 +1,6 @@
-use std::{collections::HashMap, str::FromStr};
+use std::{collections::HashMap, iter::once, str::FromStr};
 
+use pulldown_cmark::{Event, Parser, html::push_html};
 use serde::{Deserialize, Serialize};
 use zbus::zvariant::{Type, Value};
 
@@ -16,19 +17,37 @@ pub mod toast_hint_names {
     pub const SUPPRESS_SOUND: &str = "suppress-sound";
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Type)]
-#[zvariant(signature = "s")]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize, clap::ValueEnum)]
 #[serde(rename_all = "kebab-case")]
-pub enum SectionStyle {
-    Text,
-    Code,
-    Quote,
+pub enum BodyFormat {
+    #[default]
+    Literal,
+    Html,
+    Markdown,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Type)]
-pub struct NotificationSection {
-    pub style: SectionStyle,
-    pub text: String,
+impl BodyFormat {
+    #[must_use]
+    pub fn markup(self, body_text: &str) -> String {
+        let mut body_markup = String::new();
+        match self {
+            BodyFormat::Literal => {
+                push_html(&mut body_markup, once(Event::Text(body_text.into())));
+            }
+            BodyFormat::Html => body_markup.push_str(body_text),
+            BodyFormat::Markdown => {
+                let raw_html_as_text =
+                    Parser::new(body_text).map(|markdown_event| match markdown_event {
+                        Event::Html(raw_html) | Event::InlineHtml(raw_html) => {
+                            Event::Text(raw_html)
+                        }
+                        other_event => other_event,
+                    });
+                push_html(&mut body_markup, raw_html_as_text);
+            }
+        }
+        body_markup
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize, Type)]
@@ -60,7 +79,7 @@ pub struct NotificationActionChoice {
 pub struct WindowNotification {
     pub summary: String,
     #[serde(default)]
-    pub sections: Vec<NotificationSection>,
+    pub body: String,
     #[serde(default)]
     pub severity: NotificationSeverity,
     pub program: String,
@@ -139,6 +158,8 @@ pub enum SenderBinding {
 pub struct NotifyRequest {
     #[serde(flatten)]
     pub notification: WindowNotification,
+    #[serde(default)]
+    pub format: BodyFormat,
     #[serde(default)]
     pub window: ToastWindowTarget,
     #[serde(default)]
@@ -257,7 +278,7 @@ pub trait WindowNotifier {
 #[cfg(test)]
 mod tests {
     use super::{
-        FocusedWindowPolicy, NotificationSeverity, NotifyRequest, SectionStyle, TitledWindow,
+        BodyFormat, FocusedWindowPolicy, NotificationSeverity, NotifyRequest, TitledWindow,
         ToastWindowTarget,
     };
 
@@ -271,18 +292,20 @@ mod tests {
             request.notification.focused_window,
             FocusedWindowPolicy::Show
         );
-        assert!(request.notification.sections.is_empty());
+        assert!(request.notification.body.is_empty());
+        assert_eq!(request.format, BodyFormat::Literal);
     }
 
     #[test]
-    fn a_full_request_names_its_window_sections_and_actions() {
+    fn a_full_request_names_its_window_body_and_actions() {
         let request: NotifyRequest = serde_json::from_str(
             r#"{
                 "summary": "Cursor finished in sottomano",
                 "program": "cursor",
                 "severity": "critical",
                 "focused_window": "skip",
-                "sections": [{"style": "quote", "text": "Done."}],
+                "body": "**Done.**",
+                "format": "markdown",
                 "actions": [{"key": "move", "label": "Move here"}],
                 "window": {"titled-window": {"app_id": "cursor", "title_part": "sottomano"}}
             }"#,
@@ -295,11 +318,32 @@ mod tests {
                 title_part: "sottomano".to_owned(),
             })
         );
-        assert_eq!(request.notification.sections[0].style, SectionStyle::Quote);
+        assert_eq!(request.format, BodyFormat::Markdown);
         assert_eq!(request.notification.actions[0].key, "move");
         assert_eq!(
             request.notification.focused_window,
             FocusedWindowPolicy::Skip
+        );
+    }
+
+    #[test]
+    fn literal_bodies_are_escaped() {
+        assert_eq!(
+            BodyFormat::Literal.markup("cargo test <all> & more"),
+            "cargo test &lt;all&gt; &amp; more"
+        );
+    }
+
+    #[test]
+    fn html_bodies_pass_unchanged() {
+        assert_eq!(BodyFormat::Html.markup("<b>done</b>"), "<b>done</b>");
+    }
+
+    #[test]
+    fn markdown_bodies_render_as_html_with_raw_html_shown_as_text() {
+        assert_eq!(
+            BodyFormat::Markdown.markup("**nobody** adds `services.bootvine` <now>"),
+            "<p><strong>nobody</strong> adds <code>services.bootvine</code> &lt;now&gt;</p>\n"
         );
     }
 }
