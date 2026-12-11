@@ -1,7 +1,7 @@
 use clap::{Args, ValueEnum};
 use sottomano_ctl::window_notifications::{
     FocusedWindowPolicy, NotificationActionChoice, NotificationSection, NotificationSeverity,
-    NotifyRequest, SectionStyle, TitledWindow, WindowLocator, WindowNotification,
+    NotifyRequest, SectionStyle, TitledWindow, ToastWindowTarget, WindowNotification,
 };
 
 #[derive(Debug, Args)]
@@ -101,13 +101,13 @@ impl From<NotifyFlags> for NotifyRequest {
             })
             .collect();
         let window = match flags.window_app_id {
-            Some(app_id) => WindowLocator::TitledWindow(TitledWindow {
+            Some(app_id) => ToastWindowTarget::TitledWindow(TitledWindow {
                 app_id,
                 title_part: flags
                     .window_title_part
                     .expect("clap requires --window-title-part with --window-app-id"),
             }),
-            None => WindowLocator::CallerAncestry,
+            None => ToastWindowTarget::SenderWindow,
         };
         NotifyRequest {
             notification: WindowNotification {

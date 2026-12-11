@@ -1,18 +1,15 @@
-mod notify_command;
-mod notify_flags;
+mod commands;
 mod session_bus_reach;
-mod shell_report_command;
 
 use std::{error::Error, process::ExitCode};
 
 use clap::{Parser, Subcommand};
-use sottomano_ctl::shell_integration::ShellIntegrationProxy;
-use zbus::proxy::CacheProperties;
-
 use self::{
-    notify_command::NotifyArguments,
-    session_bus_reach::{SessionBusReach, panel_delivery, reach_session_bus},
-    shell_report_command::ShellReportArguments,
+    commands::{
+        notify::NotifyArguments, shell_report::ShellReportArguments,
+        terminal_open::open_terminal_beside_focus,
+    },
+    session_bus_reach::{SessionBusReach, reach_session_bus},
 };
 
 #[derive(Debug, Parser)]
@@ -70,13 +67,7 @@ async fn main() -> Result<ExitCode, Box<dyn Error>> {
         } => report.send(&connection).await?,
         ControlArea::Terminal {
             terminal_action: TerminalAction::Open,
-        } => {
-            let shell_integration = ShellIntegrationProxy::builder(&connection)
-                .cache_properties(CacheProperties::No)
-                .build()
-                .await?;
-            panel_delivery(shell_integration.open_terminal().await)?;
-        }
+        } => open_terminal_beside_focus(&connection).await?,
         ControlArea::Notify(notify) => notify.send(&connection).await?,
     }
     Ok(ExitCode::SUCCESS)

@@ -65,9 +65,9 @@ pub struct TitledWindow {
 
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
-pub enum WindowLocator {
+pub enum ToastWindowTarget {
     #[default]
-    CallerAncestry,
+    SenderWindow,
     TitledWindow(TitledWindow),
 }
 
@@ -76,7 +76,7 @@ pub struct NotifyRequest {
     #[serde(flatten)]
     pub notification: WindowNotification,
     #[serde(default)]
-    pub window: WindowLocator,
+    pub window: ToastWindowTarget,
 }
 
 impl FromStr for NotifyRequest {
@@ -106,14 +106,14 @@ pub trait WindowNotifier {
 mod tests {
     use super::{
         FocusedWindowPolicy, NotificationSeverity, NotifyRequest, SectionStyle, TitledWindow,
-        WindowLocator,
+        ToastWindowTarget,
     };
 
     #[test]
-    fn a_minimal_request_shows_a_normal_toast_at_the_callers_window() {
+    fn a_minimal_request_shows_a_normal_toast_at_the_sender_window() {
         let request: NotifyRequest =
             serde_json::from_str(r#"{"summary": "Turn complete", "program": "maki"}"#).unwrap();
-        assert_eq!(request.window, WindowLocator::CallerAncestry);
+        assert_eq!(request.window, ToastWindowTarget::SenderWindow);
         assert_eq!(request.notification.severity, NotificationSeverity::Normal);
         assert_eq!(
             request.notification.focused_window,
@@ -138,7 +138,7 @@ mod tests {
         .unwrap();
         assert_eq!(
             request.window,
-            WindowLocator::TitledWindow(TitledWindow {
+            ToastWindowTarget::TitledWindow(TitledWindow {
                 app_id: "cursor".to_owned(),
                 title_part: "sottomano".to_owned(),
             })

@@ -1,17 +1,17 @@
+mod flags;
+
 use std::future::ready;
 
 use clap::{Args, ValueEnum};
 use futures::{StreamExt, stream};
 use sottomano_ctl::{
     notification_outcome_signals::NotificationOutcomesProxy,
-    window_notifications::{NotifyRequest, WindowLocator, WindowNotifierProxy},
+    window_notifications::{NotifyRequest, ToastWindowTarget, WindowNotifierProxy},
 };
 use zbus::{Connection, proxy::CacheProperties};
 
-use crate::{
-    notify_flags::NotifyFlags,
-    session_bus_reach::{PanelDelivery, panel_delivery},
-};
+use self::flags::NotifyFlags;
+use crate::session_bus_reach::{PanelDelivery, panel_delivery};
 
 #[derive(Debug, Args)]
 pub struct NotifyArguments {
@@ -85,8 +85,8 @@ impl NotifyArguments {
             .build()
             .await?;
         let shown = match request.window {
-            WindowLocator::CallerAncestry => notifier.notify(request.notification).await,
-            WindowLocator::TitledWindow(window) => {
+            ToastWindowTarget::SenderWindow => notifier.notify(request.notification).await,
+            ToastWindowTarget::TitledWindow(window) => {
                 notifier
                     .notify_titled_window(request.notification, window)
                     .await
