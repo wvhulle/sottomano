@@ -1,7 +1,7 @@
-use sottomano_system_readings::desktop_notifications::{
-    spec_categories::NotificationCategory, spec_hints::SoundRequest,
+use sottomano_system_readings::desktop_notifications::spec_hints::SoundRequest;
+use sottomano_toml_config::{
+    event_sounds::EventSound, notification_categories::NotificationCategory,
 };
-use sottomano_toml_config::event_sounds::EventSound;
 
 use crate::{
     glyph_icons::icon_glyph::IconGlyph, indicator_group_identity::IndicatorGroupFamily,

@@ -7,11 +7,10 @@ use sottomano_surfaces::{
     indicator_group_identity::{IndicatorGroupFamily, IndicatorGroupIdentity},
     notification_toasts::membership_changes::{MemberBaseline, membership_changes},
 };
-use sottomano_system_readings::{
-    desktop_notifications::spec_categories::NotificationCategory,
-    network_connectivity::bluez_bluetooth::{AdapterPower, Bluetooth},
+use sottomano_system_readings::network_connectivity::bluez_bluetooth::{AdapterPower, Bluetooth};
+use sottomano_toml_config::{
+    event_sounds::PresenceSounds, notification_categories::NotificationCategory,
 };
-use sottomano_toml_config::event_sounds::PresenceSounds;
 
 #[derive(Debug, Clone)]
 pub(super) struct ConnectedPeripheral {

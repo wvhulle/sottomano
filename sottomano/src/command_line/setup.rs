@@ -1,6 +1,33 @@
-use std::{env, error::Error, fmt::Write, fs, io, path::PathBuf, process};
+use std::{
+    env,
+    fmt::Write,
+    fs, io,
+    path::PathBuf,
+    process::{self, ExitStatus},
+};
 
 use clap::{Args, Subcommand, ValueEnum};
+
+#[derive(Debug, thiserror::Error)]
+pub enum SetupFailure {
+    #[error("detecting the admin group: {0}")]
+    AdminGroup(#[source] io::Error),
+    #[error("creating {}: {source}", directory.display())]
+    CreateDirectory {
+        directory: PathBuf,
+        source: io::Error,
+    },
+    #[error("writing {} needs root; rerun under sudo or pass --print first", path.display())]
+    NeedsRoot { path: PathBuf },
+    #[error("writing {}: {source}", path.display())]
+    Write { path: PathBuf, source: io::Error },
+    #[error("a setup step has an empty command")]
+    EmptyCommand,
+    #[error("running `{command}` failed: {source}")]
+    Spawn { command: String, source: io::Error },
+    #[error("`{command}` failed with {status}")]
+    CommandFailed { command: String, status: ExitStatus },
+}
 
 #[derive(Debug, Args)]
 pub struct SetupArguments {
@@ -248,7 +275,7 @@ fn print_steps(steps: &[SetupStep]) {
     }
 }
 
-fn apply_step(step: &SetupStep) -> Result<(), Box<dyn Error>> {
+fn apply_step(step: &SetupStep) -> Result<(), SetupFailure> {
     match step {
         SetupStep::WriteFile { path, contents } => {
             if let Ok(existing_contents) = fs::read_to_string(path)
@@ -258,16 +285,21 @@ fn apply_step(step: &SetupStep) -> Result<(), Box<dyn Error>> {
                 return Ok(());
             }
             if let Some(parent_directory) = path.parent() {
-                fs::create_dir_all(parent_directory)?;
+                fs::create_dir_all(parent_directory).map_err(|source| {
+                    SetupFailure::CreateDirectory {
+                        directory: parent_directory.to_path_buf(),
+                        source,
+                    }
+                })?;
             }
             fs::write(path, contents).map_err(|write_error| {
                 if write_error.kind() == io::ErrorKind::PermissionDenied {
-                    format!(
-                        "writing {} needs root; rerun under sudo or pass --print first",
-                        path.display()
-                    )
+                    SetupFailure::NeedsRoot { path: path.clone() }
                 } else {
-                    write_error.to_string()
+                    SetupFailure::Write {
+                        path: path.clone(),
+                        source: write_error,
+                    }
                 }
             })?;
             println!("wrote {}", path.display());
@@ -278,7 +310,7 @@ fn apply_step(step: &SetupStep) -> Result<(), Box<dyn Error>> {
             failure,
         } => {
             let [program, arguments @ ..] = argv.as_slice() else {
-                return Err("empty command".into());
+                return Err(SetupFailure::EmptyCommand);
             };
             println!("{summary}");
             let command_result = process::Command::new(program).args(arguments).status();
@@ -286,7 +318,10 @@ fn apply_step(step: &SetupStep) -> Result<(), Box<dyn Error>> {
                 Ok(command_status) => command_status,
                 Err(spawn_error) => match failure {
                     CommandFailure::Fatal => {
-                        return Err(format!("running `{argv:?}` failed: {spawn_error}").into());
+                        return Err(SetupFailure::Spawn {
+                            command: argv.join(" "),
+                            source: spawn_error,
+                        });
                     }
                     CommandFailure::AppliesAtNextBoot => {
                         println!(
@@ -301,9 +336,10 @@ fn apply_step(step: &SetupStep) -> Result<(), Box<dyn Error>> {
             if !command_status.success() {
                 match failure {
                     CommandFailure::Fatal => {
-                        return Err(
-                            format!("`{}` failed with {command_status}", argv.join(" ")).into()
-                        );
+                        return Err(SetupFailure::CommandFailed {
+                            command: argv.join(" "),
+                            status: command_status,
+                        });
                     }
                     CommandFailure::AppliesAtNextBoot => {
                         println!(
@@ -319,9 +355,9 @@ fn apply_step(step: &SetupStep) -> Result<(), Box<dyn Error>> {
     Ok(())
 }
 
-pub fn run(distro: &DistroSetupCommand) -> Result<(), Box<dyn Error>> {
+pub fn run(distro: &DistroSetupCommand) -> Result<(), SetupFailure> {
     let arguments = distro.arguments();
-    let distro_setup = distro.distro_setup()?;
+    let distro_setup = distro.distro_setup().map_err(SetupFailure::AdminGroup)?;
     let steps = setup_steps(&distro_setup, &arguments.skip);
     if !skipped(arguments, SetupStepName::Rapl) {
         println!(

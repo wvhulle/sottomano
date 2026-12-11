@@ -239,7 +239,7 @@ impl<Routed: ToastLayerHost> NotificationLayer<Routed> {
             .map_or(ToastSlot::Vacant, |shown_severity| ToastSlot::Occupied {
                 shown_severity,
             });
-        let chime = arrival_chime(data, toast_slot, settings.alert_sound);
+        let chime = arrival_chime(data, toast_slot, settings.alert_sound, &config.toast_sounds);
         tasks.push(self.close_all(
             stacked_predecessors,
             close_reason::UNDEFINED,
@@ -253,10 +253,10 @@ impl<Routed: ToastLayerHost> NotificationLayer<Routed> {
             shown.replace_content(toast, icons, countdown, place);
             match shown.motion(now) {
                 MotionState::Settled => {
-                    tasks.push(ring_chime(chime, &config.notification_toasts.sound_theme));
+                    tasks.push(ring_chime(chime));
                 }
                 MotionState::Moving => {
-                    if let Chime::Awaiting(_) = chime {
+                    if let Chime::Awaiting { .. } = chime {
                         shown.chime = chime;
                     }
                 }

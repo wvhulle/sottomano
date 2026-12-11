@@ -2,14 +2,13 @@ use std::time::Duration;
 
 use sottomano_app_integration::terminal::shell_reports::ShellIntegrationEvent;
 pub use sottomano_ctl::window_notifications::FocusedWindowPolicy;
-use sottomano_toml_config::severity::Severity;
+use sottomano_toml_config::{notification_categories::NotificationCategory, severity::Severity};
 use uom::si::f64::Ratio;
 
 use crate::{
     desktop_notifications::{
         notification_image_policy::ImageRole,
         quiet_requests::{QuietRequest, QuietStatusPublisher},
-        spec_categories::NotificationCategory,
         spec_hints::{Persistence, SoundRequest, SpecAppIcon, SpecImage},
         vendor_hints::StackTag,
     },

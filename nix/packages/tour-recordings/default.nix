@@ -31,6 +31,7 @@
 
       recordingRenderEnvironment = {
         inherit (cargoBuild.showcaseFonts) FONTCONFIG_FILE;
+        XDG_DATA_DIRS = config.sottomano.desktopRuntime.soundThemeShare;
         nativeBuildInputs = [ pkgs.fontconfig ];
         LANG = "en_US.UTF-8";
         VK_ICD_FILENAMES = "${pkgs.mesa}/share/vulkan/icd.d/lvp_icd.x86_64.json";

@@ -26,11 +26,10 @@ use sottomano_surfaces::{
 };
 use sottomano_system_readings::{
     SnapshotFetch,
-    desktop_notifications::spec_categories::NotificationCategory,
     portable_media_devices::{PortableMediaDevice, PortableMediaDevices},
     system_protocol_clients::dbus_desktop_buses::SessionBus,
 };
-use sottomano_toml_config::Config;
+use sottomano_toml_config::{Config, notification_categories::NotificationCategory};
 
 use self::portable_device_card::{PortableDeviceCard, PortableDeviceMessage};
 

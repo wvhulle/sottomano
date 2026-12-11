@@ -10,6 +10,7 @@ pub mod hover_cards;
 pub mod indicator_group_layout;
 pub mod launched_programs;
 pub mod load;
+pub mod notification_categories;
 pub mod notification_toasts;
 pub mod output_windows;
 pub mod overlay_surfaces;
@@ -20,8 +21,10 @@ pub mod scrolling;
 pub mod secrets;
 pub mod severity;
 pub mod shell_integration;
+pub mod sound_themes;
 pub mod spacing;
 pub mod theme;
+pub mod toast_sound_palette;
 pub mod workspace_switcher;
 
 pub use load::{Config, ConfigFile, LoadError, config_home, default_config_toml};

@@ -6,11 +6,8 @@ use sottomano_surfaces::{
     indicator_group_identity::IndicatorGroupFamily,
     notification_toasts::membership_changes::{MemberBaseline, membership_changes},
 };
-use sottomano_system_readings::{
-    desktop_notifications::spec_categories::NotificationCategory,
-    disk_storage::block_filesystem_mounts::KernelDevice,
-};
-use sottomano_toml_config::Config;
+use sottomano_system_readings::disk_storage::block_filesystem_mounts::KernelDevice;
+use sottomano_toml_config::{Config, notification_categories::NotificationCategory};
 
 use super::{HARD_DRIVES_GLYPH, PhysicalDriveGroup, disk_group_identity};
 

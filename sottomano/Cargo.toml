@@ -35,6 +35,8 @@ sottomano-top-end-zone = { path = "../zones/top-end" }
 sottomano-top-start-zone = { path = "../zones/top-start" }
 clap.workspace = true
 iced.workspace = true
+thiserror.workspace = true
+toml.workspace = true
 iced_controller_diagram.workspace = true
 iced_exwlshell.workspace = true
 iced_wayland_subscriber = { git = "https://github.com/wvhulle/exwlshelleventloop.git", branch = "master" }

@@ -12,7 +12,7 @@ use sottomano_ctl::window_notifications::{
     NotificationSection, NotificationSeverity, SectionStyle, TitledWindow, WindowNotification,
     toast_hint_names,
 };
-use sottomano_toml_config::severity::Severity;
+use sottomano_toml_config::{notification_categories::NotificationCategory, severity::Severity};
 use tokio::sync::{OnceCell, mpsc};
 use zbus::{Connection, fdo, fdo::DBusProxy, message::Header, zvariant::OwnedValue};
 
@@ -26,7 +26,10 @@ use crate::{
             NotifyingAppName, ReplyPrompt, SenderBusBinding, SenderWindowHint, ServerEvent,
             action_key_severity,
         },
-        spec_hints::{IconReference, SpecAppIcon, hint_str},
+        spec_hints::{
+            IconReference, SoundRequest, SpecAppIcon, hint_str, notification_category,
+            sound_request,
+        },
         vendor_hints::{StackTag, stack_tag},
     },
     login_session_presence::sender_login_origin::LoginSessionLookup,
@@ -66,6 +69,8 @@ struct ToastDetails {
     progress: NotificationProgress,
     reply: ReplyPrompt,
     sender_binding: SenderBusBinding,
+    sound_request: SoundRequest,
+    category: NotificationCategory,
 }
 
 impl ToastDetails {
@@ -76,6 +81,8 @@ impl ToastDetails {
             progress: NotificationProgress::Unmeasured,
             reply: ReplyPrompt::NotOffered,
             sender_binding: SenderBusBinding::Unbound,
+            sound_request: SoundRequest::Unspecified,
+            category: NotificationCategory::Unspecified,
         }
     }
 }
@@ -117,6 +124,8 @@ fn hinted_toast_details(hints: &HashMap<String, OwnedValue>, header: &Header<'_>
         progress: hint_progress(hints),
         reply,
         sender_binding: hinted_sender_binding(hints, header),
+        sound_request: sound_request(hints),
+        category: notification_category(hints),
     }
 }
 
@@ -157,6 +166,8 @@ impl WindowNotifierObject {
             progress: details.progress,
             reply: details.reply,
             sender_binding: details.sender_binding,
+            sound_request: details.sound_request,
+            category: details.category,
             focused_window: notification.focused_window,
             sender_ancestry: match sender {
                 OwnerProcess::Identified(pid) => process_ancestry(pid),

@@ -6,8 +6,9 @@ use sottomano_surfaces::{
     glyph_icons::phosphor::{Phosphor, Weight},
     indicator_group_identity::{IndicatorGroupFamily, IndicatorGroupIdentity},
 };
-use sottomano_system_readings::desktop_notifications::spec_categories::NotificationCategory;
-use sottomano_toml_config::event_sounds::DictationSounds;
+use sottomano_toml_config::{
+    event_sounds::DictationSounds, notification_categories::NotificationCategory,
+};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum DictationActivity {

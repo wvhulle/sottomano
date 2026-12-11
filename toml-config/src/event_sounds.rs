@@ -70,3 +70,36 @@ impl Default for DictationSounds {
         }
     }
 }
+
+impl PresenceSounds {
+    #[must_use]
+    pub fn named_sounds(&self) -> [(&'static str, &EventSound); 2] {
+        [
+            ("appeared", &self.appeared),
+            ("disappeared", &self.disappeared),
+        ]
+    }
+}
+
+impl PowerSounds {
+    #[must_use]
+    pub fn named_sounds(&self) -> [(&'static str, &EventSound); 4] {
+        [
+            ("plugged", &self.plugged),
+            ("unplugged", &self.unplugged),
+            ("low", &self.low),
+            ("critical", &self.critical),
+        ]
+    }
+}
+
+impl DictationSounds {
+    #[must_use]
+    pub fn named_sounds(&self) -> [(&'static str, &EventSound); 3] {
+        [
+            ("listening", &self.listening),
+            ("finished", &self.finished),
+            ("failed", &self.failed),
+        ]
+    }
+}

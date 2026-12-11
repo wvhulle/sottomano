@@ -1,8 +1,10 @@
-use std::time::Duration;
+use std::{collections::BTreeMap, time::Duration};
 
 use serde::{Deserialize, Serialize};
 
 use crate::{
+    event_sounds::EventSound,
+    notification_categories::NotificationCategory,
     screen_edges::{HEdge, VEdge},
     severity::Severity,
 };
@@ -14,6 +16,7 @@ pub struct NotificationToastsConfig {
     pub lifetime: ToastLifetimeConfig,
     pub card: ToastCardConfig,
     pub sound_theme: String,
+    pub category_sounds: BTreeMap<NotificationCategory, EventSound>,
 }
 
 impl Default for NotificationToastsConfig {
@@ -23,6 +26,7 @@ impl Default for NotificationToastsConfig {
             lifetime: ToastLifetimeConfig::default(),
             card: ToastCardConfig::default(),
             sound_theme: "ocean".to_owned(),
+            category_sounds: BTreeMap::new(),
         }
     }
 }

@@ -2,8 +2,9 @@ use sottomano_panel_nodes::{
     group_indicators::group_notices::ShellNotice, group_menus::group_menu_state::GroupMenuMessage,
 };
 use sottomano_surfaces::indicator_group_identity::{IndicatorGroupFamily, IndicatorGroupIdentity};
-use sottomano_system_readings::desktop_notifications::spec_categories::NotificationCategory;
-use sottomano_toml_config::event_sounds::PowerSounds;
+use sottomano_toml_config::{
+    event_sounds::PowerSounds, notification_categories::NotificationCategory,
+};
 
 use super::{battery_charge::BATTERY_CHARGE_GLYPH, charger_connection::ChargerConnection};
 

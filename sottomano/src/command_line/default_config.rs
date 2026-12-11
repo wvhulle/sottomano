@@ -1,8 +1,7 @@
-use std::error::Error;
-
 use sottomano_toml_config::default_config_toml;
+use toml::ser;
 
-pub fn print() -> Result<(), Box<dyn Error>> {
+pub fn print() -> Result<(), ser::Error> {
     std::print!("{}", default_config_toml()?);
     Ok(())
 }

@@ -68,7 +68,7 @@ impl<Routed: ToastLayerHost> NotificationLayer<Routed> {
             }
             ToastLifecycleMessage::CopyFilePath(id) => self.copy_previewed_file_path(id),
             ToastLifecycleMessage::CardsSettled { toast_ids } => {
-                self.ring_settled_chimes(&toast_ids, &config.notification_toasts.sound_theme)
+                self.ring_settled_chimes(&toast_ids)
             }
             ToastLifecycleMessage::CardsLaidOut {
                 output,

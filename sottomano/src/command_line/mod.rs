@@ -1,10 +1,12 @@
-use std::{error::Error, path::Path};
+use std::path::Path;
 
 use clap::{Parser, Subcommand};
+use toml::ser;
 
 mod default_config;
 mod secrets;
 mod setup;
+mod sound_listing;
 
 #[derive(Debug, Parser)]
 #[command(
@@ -29,6 +31,14 @@ pub enum SetupCommand {
                  is present."
     )]
     Secrets,
+    #[command(
+        about = "List sound themes, their sound names and the sound each notification category \
+                 plays."
+    )]
+    Sounds {
+        #[command(subcommand)]
+        listing: sound_listing::SoundListing,
+    },
     #[command(about = "Set up the system pieces the widgets read on a distribution.")]
     Setup {
         #[command(subcommand)]
@@ -36,15 +46,26 @@ pub enum SetupCommand {
     },
 }
 
+#[derive(Debug, thiserror::Error)]
+pub enum CommandFailure {
+    #[error("printing the default configuration: {0}")]
+    DefaultConfig(#[from] ser::Error),
+    #[error("{0}")]
+    Sounds(#[from] sound_listing::SoundListingFailure),
+    #[error("{0}")]
+    Setup(#[from] setup::SetupFailure),
+}
+
 impl SetupCommand {
-    pub fn print(&self, config_home: &Path) -> Result<(), Box<dyn Error>> {
+    pub fn print(&self, config_home: &Path) -> Result<(), CommandFailure> {
         match self {
-            SetupCommand::DefaultConfig => default_config::print(),
+            SetupCommand::DefaultConfig => Ok(default_config::print()?),
             SetupCommand::Secrets => {
                 secrets::print(config_home);
                 Ok(())
             }
-            SetupCommand::Setup { distro } => setup::run(distro),
+            SetupCommand::Sounds { listing } => Ok(listing.print(config_home)?),
+            SetupCommand::Setup { distro } => Ok(setup::run(distro)?),
         }
     }
 }

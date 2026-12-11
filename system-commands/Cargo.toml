@@ -13,7 +13,6 @@ sottomano-system-readings = { path = "../system-readings" }
 sottomano-compositor-model = { path = "../compositors/model" }
 sottomano-compositors = { path = "../compositors/connection" }
 sottomano-toml-config = { path = "../toml-config" }
-freedesktop-sound = "0.1.0"
 futures.workspace = true
 notulist-client.workspace = true
 rustix = { workspace = true, features = ["process"] }

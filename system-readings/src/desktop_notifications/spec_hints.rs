@@ -1,15 +1,14 @@
 use std::{collections::HashMap, path::PathBuf, str::FromStr, sync::Arc};
 
 use image::RgbaImage;
-use sottomano_toml_config::event_sounds::EventSound;
+use sottomano_toml_config::{
+    event_sounds::EventSound, notification_categories::NotificationCategory,
+};
 use url::Url;
 use zbus::zvariant::OwnedValue;
 
 use crate::{
-    desktop_notifications::{
-        spec_categories::NotificationCategory, spec_image_data::image_data_pixels,
-    },
-    non_empty_text::non_empty,
+    desktop_notifications::spec_image_data::image_data_pixels, non_empty_text::non_empty,
     system_protocol_clients::dbus_desktop_buses::prop,
 };
 
@@ -188,7 +187,7 @@ pub fn sound_request(hints: &HashMap<String, OwnedValue>) -> SoundRequest {
 #[must_use]
 pub fn notification_category(hints: &HashMap<String, OwnedValue>) -> NotificationCategory {
     hint_str(hints, "category").map_or(NotificationCategory::Unspecified, |category_name| {
-        NotificationCategory::from(category_name.as_str())
+        NotificationCategory::hinted(&category_name)
     })
 }
 

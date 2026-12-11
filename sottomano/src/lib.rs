@@ -20,7 +20,6 @@ mod shell_requests;
 
 use std::{
     env::{self, VarError},
-    error::Error,
     io,
     process::ExitCode,
     sync::Arc,
@@ -102,7 +101,17 @@ fn install_tracing_subscriber() -> io::Result<()> {
 
 const MIGRATION_FAILED_EXIT_CODE: u8 = 78;
 
-pub fn run_shell() -> Result<ExitCode, Box<dyn Error>> {
+#[derive(Debug, thiserror::Error)]
+pub enum ShellFailure {
+    #[error("{0}")]
+    Command(#[from] command_line::CommandFailure),
+    #[error("installing the tracing subscriber: {0}")]
+    Tracing(#[from] io::Error),
+    #[error("running the shell: {0}")]
+    Shell(#[from] iced_exwlshell::Error),
+}
+
+pub fn run_shell() -> Result<ExitCode, ShellFailure> {
     let command_line = CommandLine::parse();
     if let Some(setup_command) = command_line.setup_command {
         setup_command.print(&sottomano_toml_config::config_home())?;

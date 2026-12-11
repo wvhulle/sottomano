@@ -6,7 +6,7 @@ in
   perSystem =
     { config, pkgs, ... }:
     let
-      inherit (config.sottomano) cargoBuild;
+      inherit (config.sottomano) cargoBuild desktopRuntime;
       inherit (cargoBuild) craneLib workspaceArgs workspaceArtifacts;
 
       clippyForCompositor = compositor: {
@@ -34,6 +34,7 @@ in
             doInstallCargoArtifacts = false;
             RUST_BACKTRACE = "1";
             RUST_TEST_THREADS = "1";
+            XDG_DATA_DIRS = desktopRuntime.soundThemeShare;
           }
         );
         cargo-deny = craneLib.cargoDeny (

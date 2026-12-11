@@ -10,6 +10,10 @@ pub mod toast_hint_names {
     pub const WINDOW_APP_ID: &str = "x-sottomano-window-app-id";
     pub const WINDOW_TITLE_PART: &str = "x-sottomano-window-title-part";
     pub const CLOSES_WITH_SENDER: &str = "x-sottomano-closes-with-sender";
+    pub const CATEGORY: &str = "category";
+    pub const SOUND_NAME: &str = "sound-name";
+    pub const SOUND_FILE: &str = "sound-file";
+    pub const SUPPRESS_SOUND: &str = "suppress-sound";
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Type)]
@@ -106,6 +110,24 @@ pub enum ToastReply {
     },
 }
 
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum ToastCategory {
+    #[default]
+    Unspecified,
+    Named(String),
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum ToastSound {
+    #[default]
+    ThemeDefault,
+    Named(String),
+    File(String),
+    Suppressed,
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum SenderBinding {
     #[default]
@@ -125,6 +147,10 @@ pub struct NotifyRequest {
     pub progress: ToastProgress,
     #[serde(default)]
     pub reply: ToastReply,
+    #[serde(default)]
+    pub category: ToastCategory,
+    #[serde(default)]
+    pub sound: ToastSound,
 }
 
 impl NotifyRequest {
@@ -167,12 +193,32 @@ impl NotifyRequest {
             }
             SenderBinding::Independent => None,
         };
+        let category_hint = match &self.category {
+            ToastCategory::Named(category) => {
+                Some((toast_hint_names::CATEGORY, Value::from(category.as_str())))
+            }
+            ToastCategory::Unspecified => None,
+        };
+        let sound_hint = match &self.sound {
+            ToastSound::Named(sound_name) => Some((
+                toast_hint_names::SOUND_NAME,
+                Value::from(sound_name.as_str()),
+            )),
+            ToastSound::File(sound_file) => Some((
+                toast_hint_names::SOUND_FILE,
+                Value::from(sound_file.as_str()),
+            )),
+            ToastSound::Suppressed => Some((toast_hint_names::SUPPRESS_SOUND, Value::from(true))),
+            ToastSound::ThemeDefault => None,
+        };
         window_hints
             .into_iter()
             .chain(tag_hint)
             .chain(progress_hint)
             .chain(reply_hint)
             .chain(binding_hint)
+            .chain(category_hint)
+            .chain(sound_hint)
             .collect()
     }
 }

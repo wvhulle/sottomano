@@ -301,6 +301,8 @@ dismiss_fade = "140ms"
 expire_fade = "220ms"
 motion = "160ms"
 
+[notification_toasts.category_sounds]
+
 [calendar]
 other_time_zones = ["Asia/Shanghai"]
 
@@ -318,20 +320,75 @@ quiet_commands = ["top", "htop", "btop", "watch", "vim", "nvim", "nano", "less",
 
 ## Sounds
 
-The shell raises its own notifications when a drive, phone or Bluetooth device
-connects or disconnects, when the charger is plugged in or out, when dictation
-starts, stops or fails, and when the battery runs low. Each plays a sound from
-the freedesktop sound theme named by `notification_toasts.sound_theme`. The
-package ships the KDE Ocean theme, and names missing from it fall back to the
-freedesktop theme.
+Every toast and every notification the shell raises itself plays one sound
+from the freedesktop sound theme named by `notification_toasts.sound_theme`
+(default `ocean`). The package ships the KDE Ocean and freedesktop themes. Any
+other theme works once it is installed where the shell looks: `sounds/<theme>/`
+under `$XDG_DATA_HOME` (usually `~/.local/share`) or under any directory in
+`$XDG_DATA_DIRS`. Installing it is up to you, through any package manager or by
+unpacking it into `~/.local/share/sounds`. A theme's `Inherits` themes are
+searched after it, and the freedesktop theme last, as the sound theme
+specification describes.
 
-Each group sets its sounds in its `sounds` table. A sound is one of:
+`sottomano sounds themes` lists the installed themes, `sottomano sounds names
+[THEME]` the sound names a theme provides, and `sottomano sounds categories`
+which sound file each notification category plays with your configuration.
+
+A sound is one of:
 
 ```toml
 appeared = "silent"
 appeared = { theme = "device-added" }
 appeared = { file = "/path/to/sound.oga" }
 ```
+
+The configuration is rejected, and the previous one stays active, when the
+sound theme is not installed, when a theme it inherits is missing, or when a
+configured sound name or file does not exist. A toast that asks for a missing
+sound itself plays nothing and logs an error.
+
+### Toast sounds by category
+
+A toast's sound follows what it reports. A program names that with the
+freedesktop `category` hint (`notify-send --category`, or
+`sottomanoctl notify --category`). The built-in categories and their sounds:
+
+| category | sound (first one the theme has) |
+|---|---|
+| `x-agent.approval` | `dialog-warning-auth`, `dialog-question` |
+| `x-agent.waiting` | `message-attention`, `message-new-instant` |
+| `x-agent.finished` | `completion-success`, `complete` |
+| `x-agent.failed` | `completion-fail`, `dialog-error` |
+| `x-agent.plan` | `message-highlight`, `message` |
+| `x-ci.passed` | `outcome-success`, `complete` |
+| `x-ci.failed` | `outcome-failure`, `dialog-error` |
+| `x-auth.failed` | `dialog-warning-auth`, `dialog-error` |
+
+The freedesktop categories (`device.added`, `email.arrived`, `im.received`,
+`network.disconnected`, `transfer.complete` and the others) have sounds of their
+own as well. A toast without a known category sounds by urgency: critical,
+warning, with actions, plain or quiet.
+
+Replace a category's sound in `[notification_toasts.category_sounds]`. Keys are
+category names; an unknown name that does not start with `x-` is rejected.
+
+```toml
+[notification_toasts.category_sounds]
+"x-agent.finished" = { theme = "bell" }
+"x-ci.passed" = "silent"
+"x-gnome.music" = { file = "/path/to/chime.oga" }
+```
+
+A toast's own `sound-name`, `sound-file` or `suppress-sound` hint
+(`sottomanoctl notify --sound`, `--sound-file` or `--silent`) takes precedence
+over its category.
+
+### Notification groups
+
+The shell raises its own notifications when a drive, phone or Bluetooth device
+connects or disconnects, when the charger is plugged in or out, when dictation
+starts, stops or fails, and when the battery runs low. Each group sets its
+sounds in its `sounds` table.
 
 The notification sound toggle in the agenda menu mutes every sound. During
 quiet hours these notifications are not shown, and a group whose menu is open
@@ -372,7 +429,7 @@ sottomanoctl quiet hold -- obs
 sottomanoctl quiet status --follow
 ```
 
-`terminal open` opens a terminal in the directory of the focused or last focused terminal. `notify` anchors its toast to the window that runs it; `sottomanoctl notify --help` lists the flags, and `--json` takes the whole toast as JSON. A toast sent with `--tag` replaces the earlier toast of the same program with that tag, so `--progress` can count up in one toast, and `close --tag` withdraws it. A toast that `--choice print` waits on closes when the waiting `sottomanoctl` exits, and `--reply` adds a reply field whose text prints after a `reply` line.
+`terminal open` opens a terminal in the directory of the focused or last focused terminal. `notify` anchors its toast to the window that runs it; `sottomanoctl notify --help` lists the flags, and `--json` takes the whole toast as JSON. A toast sent with `--tag` replaces the earlier toast of the same program with that tag, so `--progress` can count up in one toast, and `close --tag` withdraws it. A toast that `--choice print` waits on closes when the waiting `sottomanoctl` exits, and `--reply` adds a reply field whose text prints after a `reply` line. `--category` names what happened, such as `x-agent.finished`, so the toast plays that category's sound (see [Toast sounds by category](#toast-sounds-by-category)); `--sound`, `--sound-file` and `--silent` override it for one toast.
 
 `quiet` sets the quiet mode the Do not disturb switch sets: `on` and `off` last until the next edge of the quiet hours schedule, or for `--for` or `--until`; `hold` stays quiet while its command runs, until the last hold ends; `schedule` drops manual changes; and `status` prints the state, with `--follow` printing each change. While quiet, toasts wait and show when quiet ends, except one that `--choice print` waits on: it closes at once, so an agent asking for approval falls back to its own prompt. All of these talk to the bar on the session bus as `work.sottomano`, so `busctl --user monitor work.sottomano` shows every call. Notifications and shell reports sent from a remote login, such as an SSH session (logind marks it `Remote=yes`), show no toast: an agent left running over SSH does not leave toasts waiting on the desktop. A remote login cannot change quiet mode either; `quiet status` still works.
 

@@ -1,8 +1,8 @@
 use clap::{Args, ValueEnum};
 use sottomano_ctl::window_notifications::{
     FocusedWindowPolicy, NotificationActionChoice, NotificationSection, NotificationSeverity,
-    NotifyRequest, SectionStyle, TitledWindow, ToastProgress, ToastReply, ToastTag,
-    ToastWindowTarget, WindowNotification,
+    NotifyRequest, SectionStyle, TitledWindow, ToastCategory, ToastProgress, ToastReply,
+    ToastSound, ToastTag, ToastWindowTarget, WindowNotification,
 };
 
 #[derive(Debug, Args)]
@@ -76,6 +76,28 @@ pub struct NotifyFlags {
                 as `reply` followed by its text."
     )]
     reply: Option<String>,
+    #[arg(
+        long,
+        help = "What happened, as a freedesktop category such as transfer.complete or a vendor \
+                category such as x-agent.finished; the bar picks the sound for it."
+    )]
+    category: Option<String>,
+    #[arg(
+        long,
+        value_name = "NAME",
+        conflicts_with_all = ["sound_file", "silent"],
+        help = "Play this sound from the bar's sound theme instead of the category's sound."
+    )]
+    sound: Option<String>,
+    #[arg(
+        long,
+        value_name = "PATH",
+        conflicts_with = "silent",
+        help = "Play this sound file instead of the category's sound."
+    )]
+    sound_file: Option<String>,
+    #[arg(long, help = "Show the toast without a sound.")]
+    silent: bool,
 }
 
 #[derive(Debug, Clone, Copy, ValueEnum)]
@@ -129,6 +151,15 @@ impl From<NotifyFlags> for NotifyRequest {
             }),
             None => ToastWindowTarget::SenderWindow,
         };
+        let sound = if flags.silent {
+            ToastSound::Suppressed
+        } else if let Some(sound_file) = flags.sound_file {
+            ToastSound::File(sound_file)
+        } else {
+            flags
+                .sound
+                .map_or(ToastSound::ThemeDefault, ToastSound::Named)
+        };
         NotifyRequest {
             notification: WindowNotification {
                 summary: flags
@@ -159,6 +190,10 @@ impl From<NotifyFlags> for NotifyRequest {
                 .map_or(ToastReply::NotOffered, |placeholder| ToastReply::Offered {
                     placeholder,
                 }),
+            category: flags
+                .category
+                .map_or(ToastCategory::Unspecified, ToastCategory::Named),
+            sound,
         }
     }
 }

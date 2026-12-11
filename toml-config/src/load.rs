@@ -1,5 +1,5 @@
 use std::{
-    env, fmt, fs, io,
+    env, error, fmt, fs, io,
     path::{Path, PathBuf},
 };
 
@@ -10,6 +10,7 @@ use toml::{de, ser};
 use super::{
     calendar::{self, Calendar, CalendarChoice},
     desktop_panels::DesktopPanelsConfig,
+    event_sounds::EventSound,
     group_indicators::GroupIndicatorsConfig,
     group_menus::GroupMenusConfig,
     hover_cards::HoverCardsConfig,
@@ -22,11 +23,13 @@ use super::{
     scrolling::ScrollingConfig,
     secrets::SecretsConfig,
     shell_integration::ShellIntegrationConfig,
+    sound_themes::{SoundThemeError, SoundThemeSearch},
     spacing::Spacing,
     theme::{
         Theme, ThemeChoice,
         font::{self, FontError, FontRole},
     },
+    toast_sound_palette::{ToastSoundPalette, resolve_event_sound},
     workspace_switcher::WorkspaceSwitcherConfig,
 };
 
@@ -44,6 +47,7 @@ pub struct Config {
     pub output_windows: OutputWindowsConfig,
     pub workspace_switcher: WorkspaceSwitcherConfig,
     pub notification_toasts: NotificationToastsConfig,
+    pub toast_sounds: ToastSoundPalette,
     pub calendar: Calendar,
     pub launched_programs: LaunchedPrograms,
     pub shell_integration: ShellIntegrationConfig,
@@ -80,7 +84,56 @@ struct UserConfig {
 }
 
 impl UserConfig {
+    fn configured_event_sounds(&self) -> Vec<(String, &EventSound)> {
+        let menus = &self.panel_menus;
+        let sound_groups = [
+            (
+                "panel_menus.network.bluetooth.sounds",
+                menus.network.bluetooth.sounds.named_sounds().to_vec(),
+            ),
+            (
+                "panel_menus.storage.physical_drive.sounds",
+                menus.storage.physical_drive.sounds.named_sounds().to_vec(),
+            ),
+            (
+                "panel_menus.storage.mtp_device.sounds",
+                menus.storage.mtp_device.sounds.named_sounds().to_vec(),
+            ),
+            (
+                "panel_menus.media.voice_dictation.sounds",
+                menus.media.voice_dictation.sounds.named_sounds().to_vec(),
+            ),
+            (
+                "panel_menus.hardware.power.sounds",
+                menus.hardware.power.sounds.named_sounds().to_vec(),
+            ),
+        ];
+        sound_groups
+            .into_iter()
+            .flat_map(|(group_setting, named_sounds)| {
+                named_sounds
+                    .into_iter()
+                    .map(move |(sound_key, event_sound)| {
+                        (format!("{group_setting}.{sound_key}"), event_sound)
+                    })
+            })
+            .collect()
+    }
+
+    fn resolve_toast_sounds(&self) -> Result<ToastSoundPalette, SoundThemeError> {
+        let toast_sounds = ToastSoundPalette::resolve(
+            &self.notification_toasts.sound_theme,
+            &self.notification_toasts.category_sounds,
+            &SoundThemeSearch::in_xdg_data_dirs(),
+        )?;
+        for (setting, event_sound) in self.configured_event_sounds() {
+            resolve_event_sound(&toast_sounds.theme, &setting, event_sound)?;
+        }
+        Ok(toast_sounds)
+    }
+
     fn resolve(self) -> Result<Config, LoadError> {
+        let toast_sounds = self.resolve_toast_sounds().map_err(LoadError::SoundTheme)?;
         let locale = match self.calendar.locale {
             None => calendar::locale_from_environment(),
             Some(configured) => configured
@@ -109,6 +162,7 @@ impl UserConfig {
             output_windows: self.output_windows,
             workspace_switcher: self.workspace_switcher,
             notification_toasts: self.notification_toasts,
+            toast_sounds,
             calendar: Calendar {
                 locale,
                 other_time_zones: self.calendar.other_time_zones,
@@ -126,6 +180,7 @@ pub enum LoadError {
     Invalid { error: de::Error, text: String },
     UnknownLocale(String),
     Font(FontError),
+    SoundTheme(SoundThemeError),
 }
 
 pub struct OffendingLine<'source> {
@@ -173,9 +228,12 @@ impl fmt::Display for LoadError {
             Self::Invalid { error, .. } => write!(formatter, "{error}"),
             Self::UnknownLocale(locale) => write!(formatter, "unknown locale {locale:?}"),
             Self::Font(font_error) => write!(formatter, "{font_error}"),
+            Self::SoundTheme(sound_error) => write!(formatter, "{sound_error}"),
         }
     }
 }
+
+impl error::Error for LoadError {}
 
 #[derive(Debug, Clone, Hash)]
 pub struct ConfigFile {
