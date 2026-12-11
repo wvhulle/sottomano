@@ -16,6 +16,7 @@ pub(crate) const TOP_PANEL: PanelBarComposition = PanelBarComposition {
         Menu(GroupMenuTopic::Display),
         Menu(GroupMenuTopic::Media),
         Menu(GroupMenuTopic::Gaming),
+        Menu(GroupMenuTopic::Home),
         Menu(GroupMenuTopic::SessionPower),
     ],
 };

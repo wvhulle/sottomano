@@ -18,6 +18,7 @@ pub mod docker_container_engine;
 pub mod flatpak_sandboxes;
 pub mod gamepad_controller_input;
 pub mod guest_machine_sizing;
+pub mod home_assistant_entities;
 pub mod host_machine_identity;
 pub mod incus_instances;
 pub mod login_session_presence;

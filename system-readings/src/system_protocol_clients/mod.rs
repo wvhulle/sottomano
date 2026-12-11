@@ -13,3 +13,4 @@ pub mod shell_command_output;
 pub mod sysfs_attribute_reads;
 pub mod sysfs_cgroup_memory;
 pub mod wayland_protocol_errors;
+pub mod websocket_link_failures;

@@ -24,6 +24,7 @@
   - [Display](guide/display.md)
   - [Media](guide/media.md)
   - [Gaming](guide/gaming.md)
+  - [Home](guide/home.md)
   - [Power](guide/power.md)
   - [Applications](guide/applications.md)
   - [Settings](guide/settings.md)

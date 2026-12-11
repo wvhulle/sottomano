@@ -32,7 +32,7 @@ fn stored_variant<Variant: Copy>(
         .ok_or_else(|| UnknownStoredName { column, stored }.into())
 }
 
-pub const ALL_FAMILIES: [IndicatorGroupFamily; 69] = [
+pub const ALL_FAMILIES: [IndicatorGroupFamily; 71] = [
     IndicatorGroupFamily::AppearancePresets,
     IndicatorGroupFamily::ApptainerContainers,
     IndicatorGroupFamily::Audio,
@@ -54,6 +54,8 @@ pub const ALL_FAMILIES: [IndicatorGroupFamily; 69] = [
     IndicatorGroupFamily::Gpu,
     IndicatorGroupFamily::GroupMenuSettings,
     IndicatorGroupFamily::GroupMenuBehaviour,
+    IndicatorGroupFamily::HomeArea,
+    IndicatorGroupFamily::HomeAssistant,
     IndicatorGroupFamily::IdleTimeouts,
     IndicatorGroupFamily::IncusInstances,
     IndicatorGroupFamily::LauncherSettings,
@@ -129,6 +131,8 @@ impl IndicatorGroupFamily {
             IndicatorGroupFamily::Gpu => "gpu",
             IndicatorGroupFamily::GroupMenuSettings => "group_menu_settings",
             IndicatorGroupFamily::GroupMenuBehaviour => "group_menu_behaviour",
+            IndicatorGroupFamily::HomeArea => "home_area",
+            IndicatorGroupFamily::HomeAssistant => "home_assistant",
             IndicatorGroupFamily::IdleTimeouts => "idle_timeouts",
             IndicatorGroupFamily::IncusInstances => "incus_instances",
             IndicatorGroupFamily::LauncherSettings => "launcher_settings",

@@ -17,6 +17,8 @@ pub struct SecretsConfig {
     pub caldav_password: Option<PathBuf>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub tailscale_api_token: Option<PathBuf>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub home_assistant_token: Option<PathBuf>,
 }
 
 impl SecretsConfig {
@@ -29,6 +31,7 @@ impl SecretsConfig {
             SecretFile::UnsplashAccessKey => self.unsplash_access_key.as_deref(),
             SecretFile::CaldavPassword => self.caldav_password.as_deref(),
             SecretFile::TailscaleApiToken => self.tailscale_api_token.as_deref(),
+            SecretFile::HomeAssistantToken => self.home_assistant_token.as_deref(),
         }
     }
 }
@@ -41,16 +44,18 @@ pub enum SecretFile {
     UnsplashAccessKey,
     CaldavPassword,
     TailscaleApiToken,
+    HomeAssistantToken,
 }
 
 impl SecretFile {
-    pub const ALL: [SecretFile; 6] = [
+    pub const ALL: [SecretFile; 7] = [
         SecretFile::OpenrouterManagement,
         SecretFile::ClaudeCodeOauth,
         SecretFile::GhAuthToken,
         SecretFile::UnsplashAccessKey,
         SecretFile::CaldavPassword,
         SecretFile::TailscaleApiToken,
+        SecretFile::HomeAssistantToken,
     ];
 
     #[must_use]
@@ -62,6 +67,7 @@ impl SecretFile {
             SecretFile::UnsplashAccessKey => "unsplash_access_key",
             SecretFile::CaldavPassword => "caldav_password",
             SecretFile::TailscaleApiToken => "tailscale_api_token",
+            SecretFile::HomeAssistantToken => "home_assistant_token",
         }
     }
 
@@ -92,6 +98,10 @@ impl SecretFile {
             SecretFile::TailscaleApiToken => {
                 "Tailscale API access token, plain text. Shows the tailnet policy file in the \
                  Tailscale access hover card."
+            }
+            SecretFile::HomeAssistantToken => {
+                "Home Assistant long-lived access token, plain text (Profile → Security). Shows \
+                 the entities labelled panel_menus.home.home_assistant.label in the Home menu."
             }
         }
     }
@@ -130,6 +140,7 @@ pub struct SecretPaths {
     pub unsplash_access_key: StoredSecret,
     pub caldav_password: StoredSecret,
     pub tailscale_api_token: StoredSecret,
+    pub home_assistant_token: StoredSecret,
 }
 
 impl SecretPaths {
@@ -145,6 +156,8 @@ impl SecretPaths {
             caldav_password: SecretFile::CaldavPassword.stored_in(secrets_config, config_home),
             tailscale_api_token: SecretFile::TailscaleApiToken
                 .stored_in(secrets_config, config_home),
+            home_assistant_token: SecretFile::HomeAssistantToken
+                .stored_in(secrets_config, config_home),
         }
     }
 
@@ -157,6 +170,7 @@ impl SecretPaths {
             SecretFile::UnsplashAccessKey => &self.unsplash_access_key,
             SecretFile::CaldavPassword => &self.caldav_password,
             SecretFile::TailscaleApiToken => &self.tailscale_api_token,
+            SecretFile::HomeAssistantToken => &self.home_assistant_token,
         }
     }
 }

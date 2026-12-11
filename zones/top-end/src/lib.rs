@@ -1,5 +1,6 @@
 pub mod display_menu;
 pub mod gaming_menu;
+pub mod home_menu;
 pub mod media_menu;
 pub mod session_power_menu;
 use std::collections::HashMap;
@@ -22,6 +23,7 @@ use crate::{
         menu_routing::{DisplayMenuFromParent, DisplayMenuMessage},
     },
     gaming_menu::{GamingMenu, menu_routing::GamingMenuMessage},
+    home_menu::{HomeMenu, menu_routing::HomeMenuMessage},
     media_menu::{MediaMenu, menu_routing::MediaMenuMessage},
     session_power_menu::{
         SessionPowerMenu, menu_routing::SessionPowerMenuMessage,
@@ -33,6 +35,7 @@ pub struct TopEndZone {
     pub display: DisplayMenu,
     pub media: MediaMenu,
     pub gaming: GamingMenu,
+    pub home: HomeMenu,
     pub session_power: SessionPowerMenu,
 }
 
@@ -41,6 +44,7 @@ pub enum TopEndMessage {
     Display(DisplayMenuMessage),
     Media(MediaMenuMessage),
     Gaming(GamingMenuMessage),
+    Home(HomeMenuMessage),
     SessionPower(SessionPowerMenuMessage),
     Handle(HoverCardMessage),
     Shared(NodeStateMessage),
@@ -127,6 +131,15 @@ impl PanelNode for TopEndZone {
                         )
                         .map(TopEndMessage::Gaming),
                 ),
+                handles.menu_pill(
+                    config,
+                    GroupMenuTopic::Home,
+                    MenuHandleBadge::Unbadged,
+                    TopEndMessage::Handle,
+                    self.home
+                        .view(config, clock, DrawPlacement::PanelItem, (), ())
+                        .map(TopEndMessage::Home),
+                ),
             ]
             .into_iter()
             .chain(session_power_pill),
@@ -153,6 +166,10 @@ impl PanelNode for TopEndZone {
                 .gaming
                 .update(message, config, clock, ())
                 .map(TopEndMessage::Gaming),
+            TopEndMessage::Home(message) => self
+                .home
+                .update(message, config, clock, ())
+                .map(TopEndMessage::Home),
             TopEndMessage::SessionPower(message) => self
                 .session_power
                 .update(message)
@@ -173,6 +190,9 @@ impl PanelNode for TopEndZone {
                 self.gaming
                     .update(GamingMenuMessage::Shared(shared.clone()), config, clock, ())
                     .map(TopEndMessage::Gaming),
+                self.home
+                    .update(HomeMenuMessage::Shared(shared.clone()), config, clock, ())
+                    .map(TopEndMessage::Home),
                 self.session_power
                     .update(SessionPowerMenuMessage::Shared(shared))
                     .map(TopEndMessage::SessionPower),
@@ -195,6 +215,7 @@ impl PanelNode for TopEndZone {
             self.gaming
                 .subscription(config, ())
                 .map(TopEndMessage::Gaming),
+            self.home.subscription(config, ()).map(TopEndMessage::Home),
         ])
     }
 }

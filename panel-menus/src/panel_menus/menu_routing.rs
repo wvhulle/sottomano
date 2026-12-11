@@ -26,7 +26,8 @@ use sottomano_top_center_zone::{
 };
 use sottomano_top_end_zone::{
     TopEndMessage, display_menu::menu_routing::DisplayMenuMessage,
-    gaming_menu::menu_routing::GamingMenuMessage, media_menu::menu_routing::MediaMenuMessage,
+    gaming_menu::menu_routing::GamingMenuMessage, home_menu::menu_routing::HomeMenuMessage,
+    media_menu::menu_routing::MediaMenuMessage,
     session_power_menu::menu_routing::SessionPowerMenuMessage,
 };
 use sottomano_top_start_zone::{
@@ -85,6 +86,12 @@ impl From<MediaMenuMessage> for PanelMenusMessage {
 impl From<GamingMenuMessage> for PanelMenusMessage {
     fn from(message: GamingMenuMessage) -> Self {
         PanelMenusMessage::TopEnd(TopEndMessage::Gaming(message))
+    }
+}
+
+impl From<HomeMenuMessage> for PanelMenusMessage {
+    fn from(message: HomeMenuMessage) -> Self {
+        PanelMenusMessage::TopEnd(TopEndMessage::Home(message))
     }
 }
 

@@ -18,11 +18,11 @@ use tokio_tungstenite::{
 };
 
 use crate::{
-    caldav_tasks_events::nextcloud_socket_failures::WebSocketFailure,
     secret_file_reads::{SecretUnreadable, read_secret},
     system_protocol_clients::{
         http_json_client::{self, HttpJsonClient},
         protocol_peer_reconnects::subscribed,
+        websocket_link_failures::WebSocketFailure,
     },
 };
 

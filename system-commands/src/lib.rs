@@ -8,6 +8,7 @@ pub mod desktop_notifications;
 pub mod desktop_windows_apps;
 mod finished_commands;
 pub mod flatpak_sandboxes;
+pub mod home_assistant_services;
 pub mod incus_instances;
 pub mod login_session_presence;
 pub mod lxc_containers;

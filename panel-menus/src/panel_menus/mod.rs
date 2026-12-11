@@ -14,8 +14,8 @@ use sottomano_system_commands::compositor_rule_files::CompositorRulesFile;
 use sottomano_toml_config::{Config, SecretPaths};
 use sottomano_top_center_zone::{TopCenterZone, agenda_menu::AgendaMenu};
 use sottomano_top_end_zone::{
-    TopEndZone, display_menu::DisplayMenu, gaming_menu::GamingMenu, media_menu::MediaMenu,
-    session_power_menu::SessionPowerMenu,
+    TopEndZone, display_menu::DisplayMenu, gaming_menu::GamingMenu, home_menu::HomeMenu,
+    media_menu::MediaMenu, session_power_menu::SessionPowerMenu,
 };
 use sottomano_top_start_zone::{
     TopStartZone, hardware_menu::HardwareMenu, network_menu::NetworkMenu, storage_menu::StorageMenu,
@@ -50,6 +50,7 @@ impl PanelMenus {
                 display,
                 media: MediaMenu::default(),
                 gaming: GamingMenu::default(),
+                home: HomeMenu::new(secrets.home_assistant_token),
                 session_power: SessionPowerMenu::default(),
             },
             bottom_start: BottomStartZone {

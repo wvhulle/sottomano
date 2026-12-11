@@ -284,6 +284,11 @@ impl ShowcasedMenus {
                 .gaming
                 .view(config, clock, place, &self.icon_catalog, ())
                 .map(|message| lifted(PanelMenusMessage::TopEnd(TopEndMessage::Gaming(message)))),
+            GroupMenuTopic::Home => menus
+                .top_end
+                .home
+                .view(config, clock, place, (), ())
+                .map(|message| lifted(PanelMenusMessage::TopEnd(TopEndMessage::Home(message)))),
             GroupMenuTopic::Display => menus
                 .top_end
                 .display
@@ -405,6 +410,10 @@ impl ShowcasedMenus {
                     .cascade_groups(config, clock, layout, &self.icon_catalog),
                 PanelMenusMessage::from,
             ),
+            GroupMenuTopic::Home => lifted_groups(
+                menus.top_end.home.cascade_groups(config, clock, layout),
+                PanelMenusMessage::from,
+            ),
             GroupMenuTopic::Display => lifted_groups(
                 menus
                     .top_end
@@ -500,6 +509,7 @@ impl ShowcasedMenus {
                     .card(key, config, clock, &self.desktop_entries)
             }
             GroupMenuTopic::Gaming => menus.top_end.gaming.card(key, config, clock),
+            GroupMenuTopic::Home => menus.top_end.home.card(key, config, clock),
             GroupMenuTopic::Display => {
                 menus
                     .top_end

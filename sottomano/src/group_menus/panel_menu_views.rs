@@ -62,6 +62,7 @@ impl DesktopShell {
             | GroupMenuTopic::Network
             | GroupMenuTopic::Agenda
             | GroupMenuTopic::Media
+            | GroupMenuTopic::Home
             | GroupMenuTopic::Display
             | GroupMenuTopic::Virtualization
             | GroupMenuTopic::Services
@@ -150,6 +151,10 @@ impl DesktopShell {
                     .top_end
                     .gaming
                     .cascade_groups(config, clock, layout, &self.icon_catalog),
+                PanelMenusMessage::from,
+            ),
+            GroupMenuTopic::Home => lifted_groups(
+                menus.top_end.home.cascade_groups(config, clock, layout),
                 PanelMenusMessage::from,
             ),
             GroupMenuTopic::Display => lifted_groups(
@@ -245,6 +250,7 @@ impl DesktopShell {
                     .card(key, config, clock, &self.desktop_entries)
             }
             GroupMenuTopic::Gaming => menus.top_end.gaming.card(key, config, clock),
+            GroupMenuTopic::Home => menus.top_end.home.card(key, config, clock),
             GroupMenuTopic::Display => {
                 menus
                     .top_end

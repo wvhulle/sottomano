@@ -261,7 +261,8 @@ impl DesktopShell {
             | GroupMenuTopic::Services
             | GroupMenuTopic::Session
             | GroupMenuTopic::Settings
-            | GroupMenuTopic::Gaming => MenuContents::Groups {
+            | GroupMenuTopic::Gaming
+            | GroupMenuTopic::Home => MenuContents::Groups {
                 groups: self
                     .topic_cascade_groups(topic, MenuRowLayout::in_panel(IconColumn::Reserved)),
                 side_card: self.inspected_side_card(),

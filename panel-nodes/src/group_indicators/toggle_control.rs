@@ -15,6 +15,7 @@ use sottomano_surfaces::{
 };
 use sottomano_system_readings::{
     SnapshotFetch, SnapshotSource,
+    home_assistant_entities::entity_controls::EntityPower,
     network_connectivity::{
         network_manager_proxies::{LinkPhase, RadioPower},
         tailscale_exit_nodes::ExitNodeLanAccess,
@@ -56,6 +57,15 @@ impl From<RadioPower> for SwitchPosition {
         match radio_power {
             RadioPower::On => SwitchPosition::On,
             RadioPower::Off => SwitchPosition::Off,
+        }
+    }
+}
+
+impl From<EntityPower> for SwitchPosition {
+    fn from(power: EntityPower) -> Self {
+        match power {
+            EntityPower::On => SwitchPosition::On,
+            EntityPower::Off => SwitchPosition::Off,
         }
     }
 }

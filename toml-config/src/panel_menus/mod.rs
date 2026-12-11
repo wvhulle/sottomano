@@ -1,6 +1,7 @@
 pub mod agenda_menu;
 pub mod gaming_menu;
 pub mod hardware_menu;
+pub mod home_menu;
 pub mod media_menu;
 pub mod network_menu;
 pub mod services_menu;
@@ -11,7 +12,7 @@ use serde::{Deserialize, Serialize};
 
 use self::{
     agenda_menu::AgendaMenuConfig, gaming_menu::GamingMenuConfig,
-    hardware_menu::HardwareMenuConfig, media_menu::MediaMenuConfig,
+    hardware_menu::HardwareMenuConfig, home_menu::HomeMenuConfig, media_menu::MediaMenuConfig,
     network_menu::NetworkMenuConfig, services_menu::ServicesMenuConfig,
     session_menu::SessionMenuConfig, storage_menu::StorageMenuConfig,
 };
@@ -25,6 +26,7 @@ pub struct PanelMenusConfig {
     pub agenda: AgendaMenuConfig,
     pub media: MediaMenuConfig,
     pub gaming: GamingMenuConfig,
+    pub home: HomeMenuConfig,
     pub services: ServicesMenuConfig,
     pub session: SessionMenuConfig,
 }

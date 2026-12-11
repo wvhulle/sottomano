@@ -8,6 +8,7 @@ pub enum GroupMenuTopic {
     Agenda,
     Media,
     Gaming,
+    Home,
     Display,
     Virtualization,
     Services,
@@ -19,13 +20,14 @@ pub enum GroupMenuTopic {
 }
 
 impl GroupMenuTopic {
-    pub const ALL: [GroupMenuTopic; 14] = [
+    pub const ALL: [GroupMenuTopic; 15] = [
         GroupMenuTopic::Hardware,
         GroupMenuTopic::Storage,
         GroupMenuTopic::Network,
         GroupMenuTopic::Agenda,
         GroupMenuTopic::Media,
         GroupMenuTopic::Gaming,
+        GroupMenuTopic::Home,
         GroupMenuTopic::Display,
         GroupMenuTopic::Virtualization,
         GroupMenuTopic::Services,
@@ -45,6 +47,7 @@ impl GroupMenuTopic {
             GroupMenuTopic::Agenda => "Agenda",
             GroupMenuTopic::Media => "Media",
             GroupMenuTopic::Gaming => "Gaming",
+            GroupMenuTopic::Home => "Home",
             GroupMenuTopic::Display => "Display",
             GroupMenuTopic::Virtualization => "Virtualization",
             GroupMenuTopic::Services => "Services",
@@ -65,6 +68,7 @@ impl GroupMenuTopic {
             GroupMenuTopic::Agenda => Phosphor::CalendarBlank(Weight::Regular),
             GroupMenuTopic::Media => Phosphor::MonitorPlay(Weight::Regular),
             GroupMenuTopic::Gaming => Phosphor::Joystick(Weight::Regular),
+            GroupMenuTopic::Home => Phosphor::House(Weight::Regular),
             GroupMenuTopic::Display => Phosphor::Monitor(Weight::Regular),
             GroupMenuTopic::Virtualization => Phosphor::Cube(Weight::Regular),
             GroupMenuTopic::Services => Phosphor::Stack(Weight::Regular),

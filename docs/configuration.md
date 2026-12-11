@@ -227,6 +227,10 @@ left_stick = "focus_previous_window"
 [panel_menus.gaming.gamepad.push_to_talk]
 button = "left_trigger"
 
+[panel_menus.home.home_assistant]
+server_url = ""
+label = "sottomano"
+
 [panel_menus.services.systemd_manager]
 slow_job = "10s"
 slow_boot_unit = "5s"
