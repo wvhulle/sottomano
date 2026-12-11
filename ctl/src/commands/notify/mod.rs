@@ -1,14 +1,17 @@
 mod flags;
 
-use std::future::ready;
+use std::{future::ready, pin::pin};
 
 use clap::{Args, ValueEnum};
-use futures::{StreamExt, stream};
+use futures::TryStreamExt;
 use sottomano_ctl::{
-    notification_outcome_signals::NotificationOutcomesProxy,
+    notification_outcome_signals::{ActionInvoked, NotificationClosed, NotificationReplied},
     window_notifications::{NotifyRequest, SenderBinding, ToastWindowTarget, WindowNotifierProxy},
 };
-use zbus::{Connection, proxy::CacheProperties};
+use zbus::{
+    Connection, MatchRule, Message, MessageStream, message::Type as MessageKind,
+    proxy::CacheProperties,
+};
 
 use self::flags::NotifyFlags;
 use crate::session_bus_reach::{PanelDelivery, panel_delivery};
@@ -59,9 +62,43 @@ impl NotificationOutcome {
             | NotificationOutcome::Closed { id } => *id,
         }
     }
+
+    fn from_signal(message: Message) -> Option<Self> {
+        if let Some(invoked) = ActionInvoked::from_message(message.clone()) {
+            let arguments = invoked.args().unwrap();
+            return Some(NotificationOutcome::Invoked {
+                id: arguments.id,
+                action_key: arguments.action_key,
+            });
+        }
+        if let Some(replied) = NotificationReplied::from_message(message.clone()) {
+            let arguments = replied.args().unwrap();
+            return Some(NotificationOutcome::Replied {
+                id: arguments.id,
+                reply_text: arguments.text,
+            });
+        }
+        let closed = NotificationClosed::from_message(message)?;
+        Some(NotificationOutcome::Closed {
+            id: closed.args().unwrap().id,
+        })
+    }
 }
 
 const UNKNOWN_METHOD: &str = "org.freedesktop.DBus.Error.UnknownMethod";
+const NOTIFICATIONS_SERVICE: &str = "org.freedesktop.Notifications";
+const NOTIFICATIONS_PATH: &str = "/org/freedesktop/Notifications";
+
+async fn ordered_notification_outcomes(connection: &Connection) -> zbus::Result<MessageStream> {
+    let outcome_signals = MatchRule::builder()
+        .msg_type(MessageKind::Signal)
+        .sender(NOTIFICATIONS_SERVICE)?
+        .path(NOTIFICATIONS_PATH)?
+        .interface(NOTIFICATIONS_SERVICE)?
+        .build()
+        .into_owned();
+    MessageStream::for_match_rule(outcome_signals, connection, None).await
+}
 
 async fn show_request(
     notifier: &WindowNotifierProxy<'_>,
@@ -104,32 +141,7 @@ impl NotifyArguments {
             Some(request) => request,
             None => NotifyRequest::from(self.flags),
         };
-        let outcomes = NotificationOutcomesProxy::builder(connection)
-            .cache_properties(CacheProperties::No)
-            .build()
-            .await?;
-        let invoked = outcomes.receive_action_invoked().await?.map(|signal| {
-            let arguments = signal.args().unwrap();
-            NotificationOutcome::Invoked {
-                id: arguments.id,
-                action_key: arguments.action_key,
-            }
-        });
-        let replied = outcomes
-            .receive_notification_replied()
-            .await?
-            .map(|signal| {
-                let arguments = signal.args().unwrap();
-                NotificationOutcome::Replied {
-                    id: arguments.id,
-                    reply_text: arguments.text,
-                }
-            });
-        let closed = outcomes.receive_notification_closed().await?.map(|signal| {
-            NotificationOutcome::Closed {
-                id: signal.args().unwrap().id,
-            }
-        });
+        let outcome_signals = ordered_notification_outcomes(connection).await?;
         let notifier = WindowNotifierProxy::builder(connection)
             .cache_properties(CacheProperties::No)
             .build()
@@ -146,10 +158,10 @@ impl NotifyArguments {
         if self.choice == ChoiceReporting::Ignore {
             return Ok(());
         }
-        let outcome = stream::select(stream::select(invoked, replied), closed)
-            .filter(|outcome| ready(outcome.id() == id))
-            .next()
-            .await;
+        let own_outcomes = outcome_signals
+            .try_filter_map(|message| ready(Ok(NotificationOutcome::from_signal(message))))
+            .try_filter(|outcome| ready(outcome.id() == id));
+        let outcome = pin!(own_outcomes).try_next().await?;
         match outcome {
             Some(NotificationOutcome::Invoked { action_key, .. }) => println!("{action_key}"),
             Some(NotificationOutcome::Replied { reply_text, .. }) => {
