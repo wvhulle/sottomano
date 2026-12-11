@@ -1,6 +1,7 @@
 use std::collections::{BTreeMap, HashMap};
 
 use serde::Deserialize;
+use serde_json::Value;
 
 use super::{
     AreaPlacement, HomeArea, HomeEntity, LabelledHome,
@@ -126,6 +127,11 @@ impl LabelledRegistry {
                 entity_id: entity_id.clone(),
                 friendly_name: entity_state.friendly_name(entity_id),
                 state_text: entity_state.state.clone(),
+                icon_name: entity_state
+                    .attributes
+                    .get("icon")
+                    .and_then(Value::as_str)
+                    .map(str::to_owned),
                 control: EntityControl::decoded(
                     entity_id,
                     &entity_state.state,

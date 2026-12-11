@@ -2,7 +2,7 @@ use chrono::Locale;
 use sottomano_panel_nodes::group_indicators::slider_control::{
     ControlMessage, SliderActivity, SliderControl, as_percent,
 };
-use sottomano_surfaces::glyph_icons::phosphor::{Phosphor, Weight};
+use sottomano_surfaces::glyph_icons::phosphor::Phosphor;
 use sottomano_system_readings::home_assistant_entities::entity_controls::{
     EntityControl, EntityPower, LevelKind, LevelPower, LevelSetting,
 };
@@ -12,17 +12,6 @@ const PERCENT_SCROLL_STEP: f32 = 5.0;
 pub enum EntitySlider {
     Level(SliderControl),
     Levelless,
-}
-
-pub fn level_glyph(kind: LevelKind) -> Phosphor {
-    match kind {
-        LevelKind::LightBrightness => Phosphor::Lightbulb(Weight::Regular),
-        LevelKind::FanSpeed => Phosphor::Fan(Weight::Regular),
-        LevelKind::CoverPosition => Phosphor::Door(Weight::Regular),
-        LevelKind::TargetTemperature => Phosphor::Thermometer(Weight::Regular),
-        LevelKind::MediaVolume => Phosphor::SpeakerHigh(Weight::Regular),
-        LevelKind::NumberValue => Phosphor::Hash(Weight::Regular),
-    }
 }
 
 fn level_readout(kind: LevelKind) -> fn(f32, Locale) -> String {
@@ -80,14 +69,14 @@ fn same_scale(previous: &EntityControl, setting: &LevelSetting) -> bool {
 
 impl EntitySlider {
     #[must_use]
-    pub fn built(friendly_name: &str, control: &EntityControl) -> Self {
+    pub fn built(friendly_name: &str, glyph: Phosphor, control: &EntityControl) -> Self {
         let EntityControl::Level { setting, power } = control else {
             return EntitySlider::Levelless;
         };
         let slider = SliderControl::new(
             friendly_name.to_owned(),
             setting.lowest..=setting.highest,
-            level_glyph(setting.kind),
+            glyph,
         )
         .slider_step(setting.step)
         .scroll_step(scroll_step(setting))
@@ -105,6 +94,7 @@ impl EntitySlider {
     pub fn followed(
         self,
         friendly_name: &str,
+        glyph: Phosphor,
         previous: &EntityControl,
         control: &EntityControl,
     ) -> Self {
@@ -113,11 +103,14 @@ impl EntitySlider {
         };
         match self {
             EntitySlider::Level(mut slider) if same_scale(previous, setting) => {
+                slider.set_icon(glyph);
                 slider.update(ControlMessage::Sample(setting.value));
                 slider.update(ControlMessage::Activity(slider_activity(*power)));
                 EntitySlider::Level(slider)
             }
-            EntitySlider::Level(_) | EntitySlider::Levelless => Self::built(friendly_name, control),
+            EntitySlider::Level(_) | EntitySlider::Levelless => {
+                Self::built(friendly_name, glyph, control)
+            }
         }
     }
 }

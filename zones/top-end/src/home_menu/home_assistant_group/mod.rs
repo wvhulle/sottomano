@@ -1,4 +1,5 @@
 mod area_group;
+mod entity_glyphs;
 mod entity_level_slider;
 mod entity_row;
 mod server_setup_card;

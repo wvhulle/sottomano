@@ -12,10 +12,7 @@ use sottomano_panel_nodes::group_indicators::{
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
-    glyph_icons::{
-        icon_glyph::IconGlyph,
-        phosphor::{Phosphor, Weight},
-    },
+    glyph_icons::icon_glyph::IconGlyph,
     hover_cards::{
         MouseGesture,
         hover_card_body::{
@@ -41,7 +38,7 @@ use sottomano_system_readings::home_assistant_entities::{
 };
 use sottomano_toml_config::Config;
 
-use super::entity_level_slider::{EntitySlider, level_glyph};
+use super::{entity_glyphs::entity_glyph, entity_level_slider::EntitySlider};
 
 pub struct EntityRow {
     pub entity: HomeEntity,
@@ -60,28 +57,6 @@ pub enum EntityRowMessage {
 impl From<NodeStateMessage> for EntityRowMessage {
     fn from(message: NodeStateMessage) -> Self {
         EntityRowMessage::State(message)
-    }
-}
-
-fn entity_glyph(entity: &HomeEntity) -> Phosphor {
-    match &entity.control {
-        EntityControl::Level { setting, .. } => level_glyph(setting.kind),
-        EntityControl::Trigger(TriggerKind::Scene) => Phosphor::MagicWand(Weight::Regular),
-        EntityControl::Trigger(TriggerKind::Script) => Phosphor::Play(Weight::Regular),
-        EntityControl::Trigger(TriggerKind::Button) => Phosphor::HandTap(Weight::Regular),
-        EntityControl::Unavailable => Phosphor::WarningCircle(Weight::Regular),
-        EntityControl::Switch(_) | EntityControl::Reading(_) => {
-            match entity_domain(&entity.entity_id) {
-                "light" => Phosphor::Lightbulb(Weight::Regular),
-                "fan" => Phosphor::Fan(Weight::Regular),
-                "cover" => Phosphor::Door(Weight::Regular),
-                "media_player" => Phosphor::SpeakerHigh(Weight::Regular),
-                "climate" => Phosphor::Thermometer(Weight::Regular),
-                "automation" => Phosphor::Robot(Weight::Regular),
-                "switch" | "input_boolean" | "siren" => Phosphor::Plug(Weight::Regular),
-                _ => Phosphor::Gauge(Weight::Regular),
-            }
-        }
     }
 }
 
@@ -108,7 +83,11 @@ impl EntityRow {
     #[must_use]
     pub fn created(entity: HomeEntity, state: IndicatorState) -> Self {
         Self {
-            slider: EntitySlider::built(&entity.friendly_name, &entity.control),
+            slider: EntitySlider::built(
+                &entity.friendly_name,
+                entity_glyph(&entity),
+                &entity.control,
+            ),
             entity,
             state,
         }
@@ -119,6 +98,7 @@ impl EntityRow {
         Self {
             slider: self.slider.followed(
                 &entity.friendly_name,
+                entity_glyph(&entity),
                 &self.entity.control,
                 &entity.control,
             ),

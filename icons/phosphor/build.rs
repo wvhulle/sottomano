@@ -72,6 +72,7 @@ fn generate(assets_dir: &Path) -> String {
     let mut svg_arms = String::new();
     let mut weight_arms = String::new();
     let mut reweight_arms = String::new();
+    let mut named_arms = String::new();
     for Icon { variant, slug } in &icons {
         writeln!(variants, "    {variant}(Weight),").unwrap();
         writeln!(
@@ -97,6 +98,11 @@ fn generate(assets_dir: &Path) -> String {
         writeln!(
             reweight_arms,
             "            Phosphor::{variant}(_) => Phosphor::{variant}(weight),"
+        )
+        .unwrap();
+        writeln!(
+            named_arms,
+            "            {slug:?} => Some(Phosphor::{variant}(weight)),"
         )
         .unwrap();
     }
@@ -126,6 +132,14 @@ impl Phosphor {{
     pub const fn with_weight(self, weight: Weight) -> Self {{
         match self {{
 {reweight_arms}        }}
+    }}
+
+    #[must_use]
+    #[allow(clippy::too_many_lines)]
+    pub fn named(slug: &str, weight: Weight) -> Option<Self> {{
+        match slug {{
+{named_arms}            _ => None,
+        }}
     }}
 }}
 "

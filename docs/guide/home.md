@@ -4,7 +4,7 @@ Top panel, right. It needs `server_url` under `[panel_menus.home.home_assistant]
 
 ## Area
 
-One group per Home Assistant area, plus a No area group for labelled entities that have no area themselves or through their device.
+One group per Home Assistant area, plus a No area group for labelled entities that have no area themselves or through their device. An entity shows the icon set on it in Home Assistant when the shell has a matching one, and otherwise the icon of its kind.
 
 | Indicator | Press | Popup |
 |---|---|---|

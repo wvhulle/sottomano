@@ -40,6 +40,7 @@ pub struct HomeEntity {
     pub entity_id: String,
     pub friendly_name: String,
     pub state_text: String,
+    pub icon_name: Option<String>,
     pub control: EntityControl,
 }
 
