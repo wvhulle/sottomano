@@ -187,27 +187,24 @@ impl PrintedStatus {
         }
     }
 
-    fn print(&self, format: StatusFormat) {
+    fn rendered(&self, format: StatusFormat) -> String {
         if format == StatusFormat::Json {
             let ends_at = self.local_end().map(|end| end.timestamp().to_string());
-            println!(
-                "{}",
-                serde_json::json!({
-                    "state": self.state,
-                    "control": self.control,
-                    "ends_at": ends_at,
-                })
-            );
-            return;
+            return serde_json::json!({
+                "state": self.state,
+                "control": self.control,
+                "ends_at": ends_at,
+            })
+            .to_string();
         }
         match self.local_end() {
-            Some(end) => println!(
+            Some(end) => format!(
                 "{} ({}) until {}",
                 self.state,
                 self.control,
                 end.strftime("%a %H:%M")
             ),
-            None => println!("{} ({})", self.state, self.control),
+            None => format!("{} ({})", self.state, self.control),
         }
     }
 }
@@ -218,7 +215,8 @@ async fn print_status(
     updates: StatusUpdates,
     format: StatusFormat,
 ) -> Result<(), QuietFailure> {
-    PrintedStatus::read(quiet_control).await?.print(format);
+    let mut last_printed = PrintedStatus::read(quiet_control).await?.rendered(format);
+    println!("{last_printed}");
     if updates == StatusUpdates::Once {
         return Ok(());
     }
@@ -229,7 +227,11 @@ async fn print_status(
         .await?;
     let mut changes = properties.receive_properties_changed().await?;
     while changes.next().await.is_some() {
-        PrintedStatus::read(quiet_control).await?.print(format);
+        let current = PrintedStatus::read(quiet_control).await?.rendered(format);
+        if current != last_printed {
+            println!("{current}");
+            last_printed = current;
+        }
     }
     Ok(())
 }

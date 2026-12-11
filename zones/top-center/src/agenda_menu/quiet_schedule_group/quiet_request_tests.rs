@@ -27,10 +27,9 @@ fn quiet_lasts_until_the_last_holder_leaves() {
         now,
     );
     assert_eq!(quiet_group.manual_at(now), Some(QuietPhase::Active));
-    assert_eq!(
-        quiet_group.quiet_status(now).control,
-        QuietControlSource::Held
-    );
+    let held_status = quiet_group.quiet_status(now);
+    assert_eq!(held_status.control, QuietControlSource::Held);
+    assert!(matches!(held_status.end, QuietStatusEnd::Unbounded));
 
     quiet_group.follow_request(QuietRequest::HolderLeft(":1.10".to_owned()), now);
     assert_eq!(quiet_group.manual_at(now), Some(QuietPhase::Active));

@@ -176,12 +176,14 @@ impl QuietScheduleGroup {
                 QuietControl::Manual(_) | QuietControl::Scheduled => QuietControlSource::Manual,
             },
         };
+        let end = match self.next_change(now) {
+            Some(change_at) if control != QuietControlSource::Held => QuietStatusEnd::At(change_at),
+            _ => QuietStatusEnd::Unbounded,
+        };
         QuietStatus {
             state: reported_state(self.phase_at(now)),
             control,
-            end: self
-                .next_change(now)
-                .map_or(QuietStatusEnd::Unbounded, QuietStatusEnd::At),
+            end,
         }
     }
 
