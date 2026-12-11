@@ -15,7 +15,8 @@ use full_moon::{
 pub(crate) enum LuaValue {
     Text(String),
     Number(String),
-    Boolean(bool),
+    True,
+    False,
     Table(Vec<LuaField>),
     Call(LuaCall),
 }
@@ -46,7 +47,7 @@ impl From<i64> for LuaValue {
 
 impl From<bool> for LuaValue {
     fn from(boolean: bool) -> Self {
-        Self::Boolean(boolean)
+        if boolean { Self::True } else { Self::False }
     }
 }
 
@@ -134,9 +135,8 @@ impl From<&LuaValue> for Expression {
             LuaValue::Number(number_text) => Expression::Number(plain_token(TokenType::Number {
                 text: ShortString::new(number_text),
             })),
-            LuaValue::Boolean(boolean) => {
-                Expression::Symbol(fixed_symbol(if *boolean { "true" } else { "false" }))
-            }
+            LuaValue::True => Expression::Symbol(fixed_symbol("true")),
+            LuaValue::False => Expression::Symbol(fixed_symbol("false")),
             LuaValue::Table(fields) => {
                 Expression::TableConstructor(Box::new(TableConstructor::new().with_fields(
                     comma_separated(fields.iter().map(|field| Field::NameKey {

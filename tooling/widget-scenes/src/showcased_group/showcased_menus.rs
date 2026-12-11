@@ -509,7 +509,11 @@ impl ShowcasedMenus {
                     .card(key, config, clock, &self.desktop_entries)
             }
             GroupMenuTopic::Gaming => menus.top_end.gaming.card(key, config, clock),
-            GroupMenuTopic::Home => menus.top_end.home.card(key, config, clock),
+            GroupMenuTopic::Home => menus
+                .top_end
+                .home
+                .home_assistant_group
+                .card(key, config, clock),
             GroupMenuTopic::Display => {
                 menus
                     .top_end

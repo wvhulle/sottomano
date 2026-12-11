@@ -3,10 +3,7 @@ use iced::{Element, Subscription};
 use sottomano_panel_nodes::group_indicators::node_tree::{
     CascadeGroup, DrawPlacement, NodeAction, NodeStateMessage, PanelNode,
 };
-use sottomano_surfaces::{
-    background_runtime::clock::Clock,
-    hover_cards::{IndicatorKey, hover_card_body::hover_card_source_delivery::HoverCard},
-};
+use sottomano_surfaces::background_runtime::clock::Clock;
 use sottomano_toml_config::Config;
 
 use super::{HomeMenu, home_assistant_group::HomeAssistantMessage};
@@ -18,11 +15,6 @@ pub enum HomeMenuMessage {
 }
 
 impl HomeMenu {
-    #[must_use]
-    pub fn card(&self, key: &IndicatorKey, config: &Config, clock: Clock) -> Option<HoverCard> {
-        self.home_assistant_group.card(key, config, clock)
-    }
-
     #[must_use]
     pub fn cascade_groups<'node>(
         &'node self,

@@ -21,8 +21,8 @@ pub struct NotifyArguments {
     #[arg(
         long,
         conflicts_with = "notify_flags",
-        help = "The whole toast as JSON instead of flags: summary, program, and optionally \
-                body, format, severity, actions, focused_window, window, tag, progress and reply."
+        help = "The whole toast as JSON instead of flags: summary, program, and optionally body, \
+                format, severity, actions, focused_window, window, tag, progress and reply."
     )]
     json: Option<NotifyRequest>,
     #[command(flatten)]

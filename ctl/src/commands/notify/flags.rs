@@ -1,9 +1,8 @@
 use clap::{Args, ValueEnum};
 use sottomano_ctl::window_notifications::{
-    BodyFormat,
-    FocusedWindowPolicy, NotificationActionChoice, NotificationSeverity,
-    NotifyRequest, TitledWindow, ToastCategory, ToastProgress, ToastReply,
-    ToastSound, ToastTag, ToastWindowTarget, WindowNotification,
+    BodyFormat, FocusedWindowPolicy, NotificationActionChoice, NotificationSeverity, NotifyRequest,
+    TitledWindow, ToastCategory, ToastProgress, ToastReply, ToastSound, ToastTag,
+    ToastWindowTarget, WindowNotification,
 };
 
 #[derive(Debug, Args)]

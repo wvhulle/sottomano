@@ -8,8 +8,7 @@ use std::{
 
 use sottomano_app_integration::program_icons::theme_icon_name;
 use sottomano_ctl::window_notifications::{
-    NotificationSeverity, TitledWindow, WindowNotification,
-    toast_hint_names,
+    NotificationSeverity, TitledWindow, WindowNotification, toast_hint_names,
 };
 use sottomano_toml_config::{notification_categories::NotificationCategory, severity::Severity};
 use tokio::sync::{OnceCell, mpsc};

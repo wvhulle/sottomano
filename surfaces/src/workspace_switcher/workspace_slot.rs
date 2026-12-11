@@ -4,8 +4,8 @@ use corredo::{
     orientation::Axis,
     popovers::NestedMenuOpenTrigger,
     theming::{
-        background_strong_color, danger_color, pill_corners, primary_color,
-        primary_weak_color, secondary_text_color, text_color,
+        background_strong_color, danger_color, pill_corners, primary_color, primary_weak_color,
+        secondary_text_color, text_color,
     },
 };
 use iced::{
@@ -188,12 +188,11 @@ impl<'snapshot> WorkspaceSlot<'snapshot> {
     fn drop_tint(&self, highlight_radius: Radius) -> impl Fn(&Theme) -> container::Style + 'static {
         let window_arrival = window_arrival_on(&self.slot_context.drag, self.workspace.id);
         move |theme| match window_arrival {
-            WindowArrival::Awaited { .. } => {
-                container::background(primary_weak_color(theme)).border(Border {
+            WindowArrival::Awaited { .. } => container::background(primary_weak_color(theme))
+                .border(Border {
                     radius: highlight_radius,
                     ..Border::default()
-                })
-            }
+                }),
             WindowArrival::NotAwaited => container::Style::default(),
         }
     }
