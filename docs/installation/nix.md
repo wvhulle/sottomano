@@ -1,14 +1,11 @@
 # Nix
 
-The flake provides a package, a home-manager module for the bar and a NixOS
-module for the system pieces some widgets read. NixOS is the tested setup; the
-`nix profile` route below works on any distribution.
+The flake provides a package, a home-manager module and a NixOS module. NixOS is
+the tested setup.
 
 ## On NixOS
 
-Add the flake as an input and import both modules. The NixOS module enables the
-system services and kernel modules. The home-manager module installs the bar,
-writes its config and starts it with the graphical session.
+Add the flake as an input and import both modules.
 
 ```nix
 {
@@ -46,21 +43,15 @@ writes its config and starts it with the graphical session.
 }
 ```
 
-`sottomano.homeModules.default` also imports niri-hm's module. When
-home-manager runs niri (`services.niri.enable`) or sway
-(`wayland.windowManager.sway.enable`), the module includes the window styling
-rules sottomano writes for that compositor. Hyprland's Lua config loads them
-itself, as [its page](../compositors/hyprland.md#window-styling-rules) shows.
+When home-manager runs niri or sway, the module includes the window styling
+rules sottomano writes. Hyprland loads them from
+[its own config](../compositors/hyprland.md#window-styling-rules).
 
 ## System module
 
-`programs.sottomano.enable` loads `drivetemp` for SATA drive temperatures. The
-services and programs the widgets read but sottomano does not own (fwupd,
-UPower, a power-profiles daemon, clight, kitty's remote control, QEMU's QMP
-socket, niri's CPU weight) are set in your own configuration, as [companion
-programs](companion-programs.md) describes. Features that give users extra rights
-each create a group; you add users to it yourself, using the name from the
-read-only `programs.sottomano.groups`:
+Features that give users extra rights each create a group, named in the
+read-only `programs.sottomano.groups`; you add the users. Settings in other
+programs are on the [companion programs](companion-programs.md) page.
 
 ```nix
 { config, ... }:
@@ -88,28 +79,17 @@ read-only `programs.sottomano.groups`:
 ```
 
 - `systemd-journal` lets the systemd and journal groups read the system journal.
-  Members of `wheel` already can.
-- `containerControl` lets members of `groups.containerControl` start, stop and
-  restart systemd-nspawn and NixOS containers, microVMs and the Waydroid
-  container from their switches: a polkit rule allows exactly those verbs on
-  `container@*.service`, `systemd-nspawn@*.service`, `microvm@*.service` and
-  `waydroid-container.service`, and nothing else. Any app running as a member
-  can use it, and group changes apply at the next login.
-- `hibernateDelayControl` lets members of `groups.hibernateDelayControl` set
-  `HibernateDelaySec` from the Hibernate group, from 10 seconds to one day.
-- `tailnetPolicyToken` mints a Tailscale API token from an OAuth client (scope
-  `policy_file:read`) every 30 minutes into `tailnetPolicyToken.path`, readable
-  by `groups.tailnetPolicyReaders`. Point `settings.secrets.tailscale_api_token`
-  at that path. `timerWantedBy` (default `timers.target`) picks which target
-  starts and stops the timer; bind it to one that is up only while online.
-- `cpuPowerReading` (on by default) makes the RAPL energy counters
-  world-readable for the CPU power reading. That is the PLATYPUS power side
-  channel, so turn it off on machines shared with untrusted users.
-- `cacheCounters` (on by default with AMD microcode) loads `amd_uncore` and sets
-  `kernel.perf_event_paranoid = 0` for per-chiplet L3 hit rates.
-- `x3dPreferenceSwitching` (on by default) lets `wheel` switch the X3D cache or
-  frequency preference from the bar. It matches no device on CPUs without the
-  `amd_x3d_vcache` driver.
+- `containerControl` lets its group start, stop and restart systemd-nspawn and
+  NixOS containers, microVMs and the Waydroid container. Any app running as a
+  member can do the same.
+- `hibernateDelayControl` lets its group set the hibernate delay from the bar.
+- `tailnetPolicyToken` mints a Tailscale API token from an OAuth client with
+  scope `policy_file:read` into `tailnetPolicyToken.path`. Point
+  `settings.secrets.tailscale_api_token` at that path.
+- `cpuPowerReading`, `cacheCounters` and `x3dPreferenceSwitching` are the
+  [system pieces](system-setup.md) for the CPU power reading, L3 hit rates and
+  the X3D switch. Turn `cpuPowerReading` off on machines shared with untrusted
+  users.
 
 ## Home-manager module
 
@@ -129,28 +109,21 @@ read-only `programs.sottomano.groups`:
 - `settings` takes the keys of the
   [full default](../configuration.md#full-default) as Nix attributes and is
   written verbatim to `~/.config/sottomano.toml`.
-- `settings.secrets` names the path of each secret file wherever it lives
-  (agenix, sops-nix), so only the path enters the Nix store.
+- `settings.secrets` names the path of each secret file, so only the path
+  enters the Nix store.
 - `settings.theme.base16` takes a dark and a light base16 scheme file; with
   [umbra](https://codeberg.org/wvhulle/umbra) that is
   `{ inherit (config.services.umbra.schemeFiles) dark light; }`. See [palette
   from base16 schemes](../configuration.md#palette-from-base16-schemes).
-- `compositors` (default `[ "niri" "sway" "hyprland" ]`) lists the
-  compositors compiled into the bar. Listing only yours gives a smaller build;
-  the bar still finds the running one at startup, and names the missing entry
-  if it runs under a compositor left out of the list.
-- `systemdUnit` (default `true`) adds a user service started by home-manager's
-  `wayland.systemd.target`, which defaults to `graphical-session.target`.
-  Disable it to start sottomano from the compositor's own startup commands
-  instead.
+- `compositors` lists the compositors compiled in; all three by default.
+- `systemdUnit` adds the user service that starts the bar with the graphical
+  session; on by default.
 
-The home-manager modules also work with
+The home-manager module also works with
 [standalone home-manager](https://github.com/nix-community/home-manager) on
 other distributions.
 
 ## On other distributions
-
-`nix profile` builds the same package as on NixOS:
 
 ```bash
 sh <(curl -L https://nixos.org/nix/install) --daemon
@@ -159,8 +132,7 @@ echo "experimental-features = nix-command flakes" >> ~/.config/nix/nix.conf
 nix profile install git+https://codeberg.org/wvhulle/sottomano
 ```
 
-A Nix-built binary looks for GPU drivers under `/run/opengl-driver`, which only
-NixOS provides. If it fails to open its surfaces, start it through
+A Nix-built binary looks for GPU drivers where only NixOS has them. If it fails
+to open its surfaces, start it through
 [nixGL](https://github.com/nix-community/nixGL) or build it
-[from source](from-source.md) instead. The system pieces some widgets read need
-a manual [system setup](system-setup.md).
+[from source](from-source.md). Then run the [system setup](system-setup.md).

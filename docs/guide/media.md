@@ -2,16 +2,7 @@
 
 Top panel, right.
 
-<div class="beside">
-<div class="beside-text">
-
-Opening the Media menu and hovering the playing track, the microphone and the speech model.
-
-</div>
-
 <img src="https://sottomano.work/recordings/tour_media.webp" srcset="https://sottomano.work/recordings/tour_media.webp 2x" alt="Opening the Media menu, hovering the playing track, the microphone volume and the speech model">
-
-</div>
 
 ## Player
 
@@ -34,16 +25,7 @@ Scrolling on the group changes the output volume.
 | Speaker volume | slider | |
 | Microphone volume | slider | live level meter |
 
-<div class="beside">
-<div class="beside-text">
-
-Pressing the speaker opens a slider in place.
-
-</div>
-
 <img src="https://sottomano.work/recordings/audio_speaker_volume.webp" srcset="https://sottomano.work/recordings/audio_speaker_volume.webp 2x" alt="Opening the volume slider and dragging it">
-
-</div>
 
 ## Voice dictation
 

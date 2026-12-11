@@ -2,16 +2,7 @@
 
 Top panel, left.
 
-<div class="beside">
-<div class="beside-text">
-
-Turning the home-server exit node off and on again, then connecting the wg-lab tunnel and hovering its handshake.
-
-</div>
-
 <img src="https://sottomano.work/recordings/tour_network.webp" srcset="https://sottomano.work/recordings/tour_network.webp 2x" alt="Opening the Network menu, switching the exit node off and on, then connecting a WireGuard tunnel">
-
-</div>
 
 ## Wi-Fi
 

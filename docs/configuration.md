@@ -1,32 +1,20 @@
 # Configuration
 
-There is one TOML file. The complete default below is generated from the code,
-so it cannot drift from what the shell actually reads.
-
-## The config file
-
-The file is `$XDG_CONFIG_HOME/sottomano.toml`, usually
-`~/.config/sottomano.toml`. Every key is optional, so the file only needs what
-differs from the defaults. `sottomano default-config` prints the
-[full default](#full-default), and its output is a working starting point for
-the file.
-
-The running shell watches the file and applies every saved change in place.
-Unknown keys are rejected. An invalid file raises a toast naming the problem,
-and the previous configuration stays in use.
+The file is `~/.config/sottomano.toml`. Every key is optional, and
+`sottomano default-config` prints the [full default](#full-default) as a
+starting point. The running shell applies every saved change. Unknown keys are
+rejected: an invalid file raises a toast and the previous configuration stays
+in use.
 
 With home-manager, `services.sottomano.settings` takes the same keys as Nix
 attributes, and the module writes them to that file verbatim.
 
 ## Compositors
 
-The same file works on niri, sway and Hyprland. The gamepad's
-`compositor_actions` name compositor-neutral actions; on a compositor without an
-equivalent, such as `toggle_overview` on sway, pressing the button shows a toast
-saying so. The Windows group in the Settings menu keeps its settings in the state database
-and writes them as rules for the running compositor, which its page explains how
-to include: [niri](compositors/niri.md), [sway](compositors/sway.md),
-[Hyprland](compositors/hyprland.md).
+The same file works on [niri](compositors/niri.md),
+[sway](compositors/sway.md) and [Hyprland](compositors/hyprland.md). A gamepad
+`compositor_actions` entry the running compositor has no equivalent for shows a
+toast saying so.
 
 ## Full default
 
@@ -343,15 +331,10 @@ that is not a color rejects the config.
 
 ## Sounds
 
-Every toast and every notification the shell raises itself plays one sound
-from the freedesktop sound theme named by `notification_toasts.sound_theme`
-(default `ocean`). The package ships the KDE Ocean and freedesktop themes. Any
-other theme works once it is installed where the shell looks: `sounds/<theme>/`
-under `$XDG_DATA_HOME` (usually `~/.local/share`) or under any directory in
-`$XDG_DATA_DIRS`. Installing it is up to you, through any package manager or by
-unpacking it into `~/.local/share/sounds`. A theme's `Inherits` themes are
-searched after it, and the freedesktop theme last, as the sound theme
-specification describes.
+Every toast plays one sound from the freedesktop sound theme named by
+`notification_toasts.sound_theme`. The package ships the KDE Ocean and
+freedesktop themes; any other theme installed under `sounds/` in an XDG data
+directory works.
 
 `sottomano sounds themes` lists the installed themes, `sottomano sounds names
 [THEME]` the sound names a theme provides, and `sottomano sounds categories`
@@ -365,10 +348,7 @@ appeared = { theme = "device-added" }
 appeared = { file = "/path/to/sound.oga" }
 ```
 
-The configuration is rejected, and the previous one stays active, when the
-sound theme is not installed, when a theme it inherits is missing, or when a
-configured sound name or file does not exist. A toast that asks for a missing
-sound itself plays nothing and logs an error.
+A missing theme, sound name or file rejects the configuration.
 
 ### Toast sounds by category
 
@@ -408,14 +388,9 @@ over its category.
 
 ### Notification groups
 
-The shell raises its own notifications when a drive, phone or Bluetooth device
-connects or disconnects, when the charger is plugged in or out, when dictation
-starts, stops or fails, and when the battery runs low. Each group sets its
-sounds in its `sounds` table.
-
-The notification sound toggle in the agenda menu mutes every sound. During
-quiet hours these notifications are not shown, and a group whose menu is open
-shows none.
+The notifications the shell raises itself, such as a drive connecting or the
+battery running low, set their sounds in their group's `sounds` table. The
+notification sound switch in the Agenda menu mutes every sound.
 
 ## Tray clicks
 
@@ -437,7 +412,12 @@ The menu bar has no config keys; its switches are in the App menu bar group of t
 
 ## Shell integration
 
-Each interactive shell reports its prompt, the command it runs and its working directory to the bar through `sottomanoctl shell report`. The window list labels and groups terminal windows from these reports, and a long command that finishes in a window you are not looking at shows a toast; `[shell_integration]` sets how long counts as long and which commands never toast. The home-manager module adds the hook to every shell enabled through home-manager (nushell, bash, zsh and fish); turn that off with `services.sottomano.shellIntegration.enable = false`. Elsewhere, source the hook for your shell from the `share/sottomanoctl/hooks` directory of the `sottomanoctl` package. A terminal whose shell has no hook shows the window title instead.
+Each interactive shell reports its command and working directory to the bar.
+The window list labels and groups terminals from these reports, and a long
+command that finishes in a window you are not looking at shows a toast;
+`[shell_integration]` sets how long counts as long. The home-manager module adds
+the hook to nushell, bash, zsh and fish. Elsewhere, source the hook for your
+shell from `share/sottomanoctl/hooks` in the `sottomanoctl` package.
 
 `sottomanoctl` also drives the bar from scripts and keybindings:
 
@@ -455,17 +435,21 @@ sottomanoctl appearance toggle
 sottomanoctl appearance status --json
 ```
 
-`terminal open` opens a terminal in the directory of the focused or last focused terminal. `notify` anchors its toast to the window that runs it; `sottomanoctl notify --help` lists the flags, and `--json` takes the whole toast as JSON. A toast sent with `--tag` replaces the earlier toast of the same program with that tag, so `--progress` can count up in one toast, and `close --tag` withdraws it. A toast that `--choice print` waits on closes when the waiting `sottomanoctl` exits, and `--reply` adds a reply field whose text prints after a `reply` line. `--category` names what happened, such as `x-agent.finished`, so the toast plays that category's sound (see [Toast sounds by category](#toast-sounds-by-category)); `--sound`, `--sound-file` and `--silent` override it for one toast.
+| Command | Does |
+|---|---|
+| `terminal open` | opens a terminal in the directory of the last focused terminal |
+| `notify` | shows a toast on the window that runs it; `--tag` replaces the earlier toast with that tag, `--choice print` waits for the pressed action |
+| `close` | withdraws a tagged toast |
+| `quiet` | sets do not disturb: `on`, `off`, `hold -- <command>`, `schedule`, `status` |
+| `appearance` | sets the colour scheme: `dark`, `light`, `toggle`, `auto on`, `auto off`, `status` |
 
-`quiet` sets the quiet mode the Do not disturb switch sets: `on` and `off` last until the next edge of the quiet hours schedule, or for `--for` or `--until`; `hold` stays quiet while its command runs, until the last hold ends; `schedule` drops manual changes; and `status` prints the state, with `--follow` printing each change. While quiet, toasts wait and show when quiet ends, except one that `--choice print` waits on: it closes at once, so an agent asking for approval falls back to its own prompt. All of these talk to the bar on the session bus as `work.sottomano`, so `busctl --user monitor work.sottomano` shows every call. Notifications and shell reports sent from a remote login, such as an SSH session (logind marks it `Remote=yes`), show no toast: an agent left running over SSH does not leave toasts waiting on the desktop. A remote login cannot change quiet mode either; `quiet status` still works.
-
-`appearance` sets the color scheme the dark mode switch sets: `dark`, `light` and `toggle` switch it, and with auto-switch on the choice holds until the next sunrise or sunset; `auto on` and `auto off` turn switching at sunrise and sunset on or off, and `auto on` applies the scheme for the current time of day at once; `status` prints the scheme, whether it auto-switches and when it switches next, with `--follow` and `--json` as for `quiet status`. A remote login can read the status but not change the scheme.
+`--help` on each command lists its flags. A remote login such as an SSH session
+shows no toasts and can read status but not change it.
 
 ## Secrets
 
-A few widgets need an API key or password. Each one is optional, and the
-widgets that need a missing one stay hidden. The `[secrets]` table names the
-file that holds each one; a relative path resolves against `~/.config`:
+The `[secrets]` table names the file that holds each API key or password; a
+relative path resolves against `~/.config`:
 
 ```toml
 [secrets]
@@ -474,6 +458,5 @@ gh_auth_token = "sottomano/gh-auth-token"
 ```
 
 `sottomano secrets` lists every key, what it enables and whether its file is
-present. The bar reads the table at startup, so restart it after changing a
-path. With home-manager, set `services.sottomano.settings.secrets` to the paths
-of your agenix or sops-nix secrets.
+present. Widgets whose secret is missing stay hidden. Restart the bar after
+changing a path.

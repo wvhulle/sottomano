@@ -1,30 +1,22 @@
 # Style
 
-The rules the code in sottomano follows. Setup, building, CI and the tour
-recordings are in [Development](development.md).
-
 ## Vocabulary
-
-The shell is one hierarchy, and the surfaces and menus crates follow it:
 
 | Level | What it is | Where it lives |
 |---|---|---|
-| Panel | bar along a screen edge, with left, middle and right zones | `desktop_panels/` |
-| Menu | icon in a zone that opens a list of groups | `panel_menus/<menu>_menu/` |
-| Group | one source, one row in its menu; an instance group per device or item | `panel_menus/<menu>_menu/<source>_group/` |
+| Panel | bar along a screen edge, with left, middle and right zones | `surfaces/src/desktop_panels/` |
+| Menu | icon in a zone that opens a list of groups | `zones/<zone>/src/<menu>_menu/` |
+| Group | one source, one row in its menu; an instance group per device or item | `zones/<zone>/src/<menu>_menu/<source>_group/` |
 | Indicator | one reading or control of a group | one module in its group |
-| Popup | hover card of an indicator | `hover_cards/` |
+| Popup | hover card of an indicator | `surfaces/src/hover_cards/` |
 | Section | titled block in a popup | built by the indicator |
 
 Each group gets its own directory under its menu; no directory bundles several
 groups. A list item that deserves indicators of its own becomes an instance
 group in the menu, not a row in a list.
 
-One further module holds only iced primitives and helpers that belong to no
-level. A module used by one group lives in that group. Pins and layouts describe
-things in the hierarchy rather than adding levels, and panels declare what they
-contain: a menu or group never says where it sits. Side surfaces of a cascading
-menu are satellites, and "panel" always means the bar along a screen edge.
+Panels declare what they contain: a menu or group never says where it sits.
+"Panel" always means the bar along a screen edge.
 
 ## Conventions
 

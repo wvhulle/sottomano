@@ -2,16 +2,7 @@
 
 Bottom panel, right.
 
-<div class="beside">
-<div class="beside-text">
-
-Hovering a CI run, then the Claude subscription windows.
-
-</div>
-
 <img src="https://sottomano.work/recordings/tour_services.webp" srcset="https://sottomano.work/recordings/tour_services.webp 2x" alt="Opening the Services menu, hovering a CI run and the Claude usage windows">
-
-</div>
 
 ## Llama server
 
@@ -29,16 +20,7 @@ Runs of the Woodpecker and Forgejo runners on this computer.
 |---|---|---|
 | One row per run | right press: cancel the run | running step, image, CPU, memory, log link |
 
-<div class="beside">
-<div class="beside-text">
-
-Hovering a Woodpecker run.
-
-</div>
-
 <img src="https://sottomano.work/recordings/ci_runs_task.webp" srcset="https://sottomano.work/recordings/ci_runs_task.webp 2x" alt="Opening the CI runs group from the Services menu and hovering a Woodpecker run">
-
-</div>
 
 ## Claude usage
 
@@ -51,16 +33,7 @@ Budget under `[panel_menus.services.claude_usage]`.
 | API-priced spend | | spend against the monthly budget |
 | Enterprise credit spend | | usage credits |
 
-<div class="beside">
-<div class="beside-text">
-
-Hovering the Claude subscription windows.
-
-</div>
-
 <img src="https://sottomano.work/recordings/claude_usage_windows.webp" srcset="https://sottomano.work/recordings/claude_usage_windows.webp 2x" alt="Opening the AI usage group from the Services menu and hovering the Claude usage windows">
-
-</div>
 
 ## Copilot usage
 

@@ -1,18 +1,13 @@
 # Hyprland
 
-Sottomano follows [Hyprland](https://hypr.land) through its request and event
-sockets (`HYPRLAND_INSTANCE_SIGNATURE`). It sends its requests as Lua
-dispatchers (`hl.dsp`) and writes a Lua rule file, so it needs Hyprland 0.56 or
-newer with a Lua config (`hyprland.lua`). It is tested with Hyprland 0.56.2. For
-installing Hyprland itself, follow
-[its installation guide](https://wiki.hypr.land/Getting-Started/Installation/).
+Needs [Hyprland](https://hypr.land) 0.56 or newer with a Lua config
+(`hyprland.lua`).
 
 ## Start with the session
 
-Hyprland does not start `graphical-session.target` by itself, which the
-sottomano user service from [the session page](../session.md) waits for.
-Start a target bound to it from your Lua config, after exporting the session
-environment to systemd:
+Hyprland does not start `graphical-session.target`, which the
+[user service](../session.md) waits for. Start a target bound to it from your
+Lua config:
 
 ```lua
 hl.on("hyprland.start", function()
@@ -31,18 +26,15 @@ After=graphical-session-pre.target
 
 ## Window styling rules
 
-The window styling group writes `~/.config/sottomano/hyprland.lua`: gaps,
-rounding, blur for the panel and toasts, and the switch-heat border colours.
-Load it at the end of your `hyprland.lua`:
+The window styling group writes `~/.config/sottomano/hyprland.lua`. Load it at
+the end of your `hyprland.lua`:
 
 ```bash
 sottomano include-snippet hyprland >> ~/.config/hypr/hyprland.lua
 ```
 
-The snippet loads the rules file from `$XDG_CONFIG_HOME` (or `~/.config`) when
-it exists. The home-manager module loads the same snippet from the package when
-`wayland.windowManager.hyprland.configType` is `"lua"`. Sottomano asks Hyprland
-to reload after each change.
+The home-manager module does this when
+`wayland.windowManager.hyprland.configType` is `"lua"`.
 
 ## What Hyprland does not offer
 
@@ -52,6 +44,3 @@ to reload after each change.
 - Workspaces cannot be reordered: dragging one in the bar reports that the
   compositor has no equivalent. Dragging a window onto another workspace moves
   it, but windows have no columns to reorder within a workspace.
-
-Apps launched from the bar start in their own transient user service through
-`systemd-run --user`.

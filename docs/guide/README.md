@@ -1,6 +1,6 @@
 # Guide
 
-Each panel holds menus; a menu holds groups; a group holds indicators; hovering an indicator opens its popup, made of sections. The recordings use fixtures, so the numbers are made up.
+The recordings use fixtures, so the numbers are made up.
 
 ## Levels
 

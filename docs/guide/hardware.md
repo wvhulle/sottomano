@@ -2,16 +2,7 @@
 
 Top panel, left.
 
-<div class="beside">
-<div class="beside-text">
-
-Opening the Hardware menu and hovering the CPU load, the CPU temperature and the memory.
-
-</div>
-
 <img src="https://sottomano.work/recordings/tour_hardware.webp" srcset="https://sottomano.work/recordings/tour_hardware.webp 2x" alt="Opening the Hardware menu, hovering the CPU load and temperature, then the memory">
-
-</div>
 
 ## Power
 
@@ -34,16 +25,7 @@ Opening the Hardware menu and hovering the CPU load, the CPU temperature and the
 | CPU temperature | | sensors, thresholds and throttling |
 | X3D scheduling preference | switch: favour the other chiplet | |
 
-<div class="beside">
-<div class="beside-text">
-
-The same group pinned on the panel, then expanded.
-
-</div>
-
 <img src="https://sottomano.work/recordings/compute_cpu_pinned.webp" srcset="https://sottomano.work/recordings/compute_cpu_pinned.webp 2x" alt="The compute group pinned in the panel, then expanded">
-
-</div>
 
 ## Memory
 

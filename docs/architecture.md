@@ -1,59 +1,34 @@
 # Architecture
 
-How sottomano's crates fit together and how the running shell works, one
-diagram per flow. The workflow for building, debugging and testing it is in
-[Development](development.md).
+One diagram per flow. Building and testing is in [Development](development.md).
 
 ## Workspace
 
-The repository is a cargo workspace:
+| Crate | Holds |
+|---|---|
+| `toml-config/` | the config types and their loading |
+| `compositors/model/` | compositor-neutral windows, workspaces, outputs, requests and styling |
+| `compositors/niri/`, `sway/`, `hyprland/` | one backend each; all compositor-specific code |
+| `compositors/connection/` | detection of the running compositor |
+| `system-readings/` | the data sources, as streams |
+| `system-commands/` | what the shell writes to desktop services |
+| `app-integration/` | how each application's windows are titled, grouped and iconed |
+| `icons/` | the embedded icon sets |
+| `corredo/` | generic iced widgets that know nothing about the shell |
+| `surfaces/` | panels, window list, workspace switcher, hover cards, toasts and theme |
+| `panel-nodes/` | what groups and indicators are built from |
+| `zones/` | the menus with their groups, one crate per panel zone |
+| `panel-menus/` | the zone crates combined into one set of menus |
+| `sottomano/` | the running shell |
+| `ctl/` | `sottomanoctl` |
+| `tooling/` | scenes and fixtures, tour recordings, xtask |
 
-- `toml-config/` holds the TOML config types and their loading.
-- `compositors/model/` holds the compositor-neutral window, workspace,
-  output, request and styling types, and the `CompositorBackend` trait every
-  compositor implements.
-- `compositors/niri/`, `compositors/hyprland/` and `compositors/sway/` each implement
-  `CompositorBackend` for one compositor: its IPC events and queries, its
-  requests, its window styling rules and whatever only it supports. All
-  compositor-specific code lives in these three crates.
-- `compositors/connection/` detects the running compositor from its session
-  variable and hands the concrete backend to a `CompositorBackendConsumer`; the
-  shell's consumer runs `DesktopShell<Backend>`. Other crates stay
-  compositor-neutral by construction: none of them depends on a backend crate
-  or an IPC library, they receive the backend or data computed from it from
-  the shell, and the `compositor-feature-cfg` ast-grep rule leaves the
-  compositor features to this crate.
-- `system-readings/` holds the data sources the shell reads, as
-  streams, together with the bus proxies and connection handles they share.
-- `system-commands/` holds what the shell writes: commands, settings and
-  signals sent to desktop services, built on the handles from the sources crate.
-- `corredo/` holds generic iced widgets that know nothing about the shell.
-- `surfaces/` holds what the panels show around the menus: panel slots, the
-  window list, the workspace switcher, hover cards, toasts, icons and theme.
-  It does not depend on the menus crate; toasts and the window list take the
-  interaction type as a type parameter.
-- `menus/` holds the panel menus, their indicator groups and indicators and the
-  group menu popup, laid out by the hierarchy in [Style](style.md#vocabulary).
-  Each indicator group restores and persists the state it uses itself, and each
-  panel menu routes its own messages. Toast, window list and workspace switcher
-  preferences belong to those surfaces; the settings and agenda groups draw
-  their switches and request the change through `ShellRequest`.
-- `sottomano/` composes them into the running shell (binary `sottomano`).
-  The menus crate defines the interactions its groups emit; the shell and the
-  scenes crate each wrap them in their own message type.
-- `tooling/widget-scenes/` holds the widget fixtures and scenes, and the
-  scripted session that plays steps on them, for the windowed tester, the UI
-  regression tests and the `.ice` scenarios in `tooling/widget-scenes/tests/`.
-- `tooling/tour-recordings/` renders the demos of the guide and the README.
+Only the shell crate depends on a compositor backend.
 
 ## Startup
 
-The shell loads the config and starts its daemon. A data source becomes a
-subscription that yields a message while a reading it backs is on screen or can
-alert, decided the same way for pinned groups and groups in a menu. Windows and
-workspaces come from whichever compositor runs (niri, sway or Hyprland), detected
-by `sottomano-compositors` from its socket variable; each compositor's backend
-crate sits behind a cargo feature of the same name, all on by default.
+A data source becomes a subscription that yields messages while a reading it
+backs is on screen or can alert.
 
 ```mermaid
 flowchart TB
@@ -61,11 +36,11 @@ flowchart TB
   config_loading["config loading"]
   config_file --> config_loading
 
-  subgraph compositors_crate [sottomano-compositors]
+  subgraph compositors_crate [compositors]
     compositor_events["compositor IPC<br>niri, sway or Hyprland backend"]
   end
 
-  subgraph sources_crate [sottomano-system-readings]
+  subgraph sources_crate [system-readings]
     file_watches["inotify<br>config file, desktop entries"]
   end
 
@@ -83,14 +58,12 @@ flowchart TB
 
 ## Readings to messages
 
-Every live reading arrives as a message from a subscription: D-Bus services,
-the notification server, compositor events, Wayland outputs and file watches.
-Snapshot sources instead yield whole widgets at once, for the tour recordings
-and the windowed tester.
+Every live reading arrives as a message from a subscription. The tour
+recordings and the windowed tester feed fixtures instead.
 
 ```mermaid
 flowchart TB
-  subgraph sources_crate [sottomano-system-readings]
+  subgraph sources_crate [system-readings]
     desktop_bus["D-Bus (zbus)<br>power, login session, media, …"]
     notification_server["freedesktop<br>notification server"]
     wayland_outputs["Wayland outputs"]
@@ -98,7 +71,7 @@ flowchart TB
     snapshot_sources["snapshot sources"]
   end
 
-  subgraph compositors_crate [sottomano-compositors]
+  subgraph compositors_crate [compositors]
     compositor_events["compositor IPC<br>niri, sway or Hyprland backend"]
   end
 
@@ -114,20 +87,19 @@ flowchart TB
 
 ## Messages to screen and back
 
-The update step applies each message, persisting state where needed, and the
-view renders the layer-shell surfaces. Each indicator group updates and views its
-own items. Groups and surfaces restore and persist their own state in SQLite.
+Each group updates and views its own indicators, and restores and persists its
+own state in SQLite.
 
 ```mermaid
 flowchart TB
   shell_update["shell update"]
   shell_view["shell view"]
 
-  subgraph surfaces_crate [sottomano-surfaces]
+  subgraph surfaces_crate [surfaces]
     surface_stores["surface preferences<br>toasts, window list, workspaces"]
   end
 
-  subgraph widgets_crate [sottomano-menus]
+  subgraph widgets_crate [zones]
     indicator_groups["indicator groups<br>update, view"]
     group_stores["per-group SQLite state<br>dark mode schedule, idle timeouts,<br>focus spans, app launches, shell settings, …"]
     indicator_groups <-->|restore / persist| group_stores
@@ -145,22 +117,20 @@ flowchart TB
 
 ## Writes to the desktop
 
-The write tasks the indicator groups produce go through the sinks crate: service
-commands, notification signals and the window styling rule file, which each
-[compositor's page](compositors/) includes in its config. The running
-compositor's backend renders the rules and carries out compositor requests.
+Groups write through the commands crate and through the running compositor's
+backend, which also renders the window styling rule file.
 
 ```mermaid
 flowchart TB
   indicator_groups["indicator groups"]
 
-  subgraph sinks_crate [sottomano-system-commands]
+  subgraph sinks_crate [system-commands]
     service_commands["service commands<br>volume, power, network, tray, …"]
     notification_signals["notification<br>signals"]
     rules_file_writes["window styling<br>rule file writes"]
   end
 
-  subgraph compositors_crate [sottomano-compositors]
+  subgraph compositors_crate [compositors]
     compositor_requests["compositor requests<br>and rule rendering"]
   end
 
@@ -170,6 +140,3 @@ flowchart TB
   rules_file_writes -->|rendered by| compositor_requests
   rules_file_writes -->|rewrite| compositor_rules_file
 ```
-
-The CI pipelines and the tour recordings each have a diagram of their own in
-[Development](development.md).

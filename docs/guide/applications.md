@@ -9,24 +9,6 @@ Bottom panel, left. The installed applications as cascading lists.
 
 The Launcher group in the [Settings](settings.md) menu hides apps that are already open and sorts categories by use.
 
-<div class="beside">
-<div class="beside-text">
-
-Frequently launched apps with a popup and open-window buttons.
-
-</div>
-
 <img src="https://sottomano.work/recordings/app_launcher_frequent.webp" srcset="https://sottomano.work/recordings/app_launcher_frequent.webp 2x" alt="Frequently launched apps with a hover card and open window buttons">
 
-</div>
-
-<div class="beside">
-<div class="beside-text">
-
-A long list scrolls and fades at an edge with rows beyond it.
-
-</div>
-
 <img src="https://sottomano.work/recordings/app_launcher_overflow.webp" srcset="https://sottomano.work/recordings/app_launcher_overflow.webp 2x" alt="A scrolled application list fading at both edges">
-
-</div>

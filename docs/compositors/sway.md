@@ -1,14 +1,12 @@
 # sway
 
-Sottomano follows [sway](https://swaywm.org) through its IPC socket
-(`SWAYSOCK`). It is tested with sway 1.12. For installing sway itself, follow
-[its instructions](https://swaywm.org).
+Tested with [sway](https://swaywm.org) 1.12.
 
 ## Start with the session
 
-sway does not start `graphical-session.target` by itself, which the sottomano
-user service from [the session page](../session.md) waits for. Start a target bound to it at the end of your sway config, after
-exporting the session environment to systemd:
+sway does not start `graphical-session.target`, which the
+[user service](../session.md) waits for. Start a target bound to it at the end
+of your sway config:
 
 ```text
 exec dbus-update-activation-environment --systemd WAYLAND_DISPLAY SWAYSOCK XDG_CURRENT_DESKTOP && systemctl --user start sway-session.target
@@ -32,10 +30,8 @@ gaps. Include it in your sway config:
 sottomano include-snippet sway >> ~/.config/sway/config
 ```
 
-which appends `include ${XDG_CONFIG_HOME:-$HOME/.config}/sottomano/sway.conf`.
-The home-manager module includes the same snippet from the package when
-`wayland.windowManager.sway.enable` is set. Sottomano asks sway to reload after
-each change.
+The home-manager module does this when `wayland.windowManager.sway.enable` is
+set.
 
 ## What sway does not offer
 
@@ -47,6 +43,3 @@ each change.
   it, but windows have no columns to reorder within a workspace.
 - Toggling the overview, maximizing, centring and focusing the previous window
   from a gamepad report that sway has no equivalent.
-
-Apps launched from the bar start in their own transient user service through
-`systemd-run --user`.
