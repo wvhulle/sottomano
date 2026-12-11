@@ -20,7 +20,8 @@ which takes effect at the next login:
 CPUWeight=1000
 ```
 
-The home-manager module writes this file when `services.niri.enable` is set.
+[Companion programs](../installation/companion-programs.md#niri-cpu-weight)
+shows the same file as home-manager configuration.
 
 ## Window styling rules
 

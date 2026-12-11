@@ -46,6 +46,9 @@
           Set programs.sottomano.hibernateDelayControl.enable and add each user to the group named by
           programs.sottomano.groups.hibernateDelayControl.
         '')
+        (lib.mkRemovedOptionModule [ "programs" "sottomano" "autoBrightness" "enable" ] ''
+          Configure clight yourself: https://codeberg.org/wvhulle/sottomano/src/branch/main/docs/installation/companion-programs.md#webcam-auto-brightness-with-clight
+        '')
         (lib.mkRemovedOptionModule [ "programs" "sottomano" "journalReaders" ] ''
           Add each user to the systemd-journal group (users.users.<name>.extraGroups) instead.
         '')
@@ -53,12 +56,10 @@
 
       options.programs.sottomano = {
         enable = lib.mkEnableOption ''
-          the system services sottomano widgets read: fwupd for firmware upgrades,
-          UPower for the power group, power-profiles-daemon for the power profile and
-          the drivetemp kernel module for SATA drive temperatures. Services are set with
-          mkDefault, so a host running tlp or auto-cpufreq can still disable
-          power-profiles-daemon. Features that grant users extra rights each have their
-          own toggle below. The bar itself is installed per user through sottomano's
+          the drivetemp kernel module for SATA drive temperatures. The services the
+          widgets read (fwupd, UPower, a power-profiles daemon) are yours to enable;
+          see docs/installation/companion-programs.md. Features that grant users
+          extra rights each have their own toggle below. The bar itself is installed per user through sottomano's
           home-manager module
         '';
 
@@ -66,13 +67,6 @@
           sottomanoctl and its hook in the system-wide bash, zsh and fish init, for
           shells not configured through home-manager (sottomano's home-manager module
           hooks those itself; the hooks load once even when both modules add them)
-        '';
-
-        autoBrightness.enable = lib.mkEnableOption ''
-          webcam-based automatic brightness through clight, which drives the
-          monitor group's auto toggle and, through clightd, its backlight slider.
-          clight's gamma, dimmer, DPMS, keyboard and screen modules are disabled by
-          default because sottomano owns colour temperature and the idle timers
         '';
 
         cpuPowerReading.enable =
@@ -229,12 +223,6 @@
       config = lib.mkIf cfg.enable (
         lib.mkMerge [
           {
-            services = {
-              fwupd.enable = lib.mkDefault true;
-              upower.enable = lib.mkDefault true;
-              power-profiles-daemon.enable = lib.mkDefault true;
-            };
-
             boot.kernelModules = [ "drivetemp" ];
           }
 
@@ -394,46 +382,6 @@
             systemd.tmpfiles.rules = [
               "z /sys/bus/platform/drivers/amd_x3d_vcache/*/amd_x3d_mode 0664 root wheel - -"
             ];
-          })
-
-          (lib.mkIf cfg.autoBrightness.enable {
-            nixpkgs.overlays = [
-              (_: prev: {
-                clight = prev.clight.overrideAttrs (old: {
-                  postInstall = (old.postInstall or "") + ''
-                    sed -i 's|^Exec=.*|SystemdService=clight.service|' \
-                      $out/share/dbus-1/services/org.clight.clight.service
-                  '';
-                });
-              })
-            ];
-
-            services.clight = {
-              enable = true;
-              settings = {
-                gamma.disabled = lib.mkDefault true;
-                dimmer.disabled = lib.mkDefault true;
-                dpms.disabled = lib.mkDefault true;
-                keyboard.disabled = lib.mkDefault true;
-                screen.disabled = lib.mkDefault true;
-              };
-            };
-
-            systemd.user.services.clight.serviceConfig = {
-              Type = "dbus";
-              BusName = "org.clight.clight";
-            };
-
-            services.geoclue2.enable = lib.mkDefault true;
-            location.provider = lib.mkDefault "geoclue2";
-
-            environment.etc."xdg/autostart/clight.desktop".text = lib.generators.toINI { } {
-              "Desktop Entry" = {
-                Type = "Application";
-                Name = "Clight";
-                Hidden = true;
-              };
-            };
           })
         ]
       );

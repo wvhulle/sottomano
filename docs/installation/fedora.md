@@ -44,4 +44,6 @@ power group reads. Tailscale comes from
 when NetworkManager runs them through a VPN plugin, such as
 `NetworkManager-openconnect` or `NetworkManager-openvpn`. Fedora uses the
 `wheel` group; what each system piece is for is on the
-[system setup page](system-setup.md).
+[system setup page](system-setup.md). kitty's remote control, QEMU's QMP socket, niri's CPU weight and clight are set
+in their own configuration, as [companion programs](companion-programs.md)
+shows.

@@ -8,6 +8,7 @@
   - [Ubuntu](installation/ubuntu.md)
   - [Fedora](installation/fedora.md)
   - [System setup without NixOS](installation/system-setup.md)
+  - [Companion programs](installation/companion-programs.md)
 - [Configuration](configuration.md)
   - [Session startup](session.md)
   - [Compositors](compositors/README.md)

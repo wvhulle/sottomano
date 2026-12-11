@@ -28,7 +28,6 @@ in
           cfg = config.services.sottomano;
           themeCfg = config.services.umbra or null;
           tomlFormat = pkgs.formats.toml { };
-          qmpSocketQemuOptions = "-qmp unix:qmp.sock,server=on,wait=off";
 
           modeToPalette = base16Palette: {
             background = base16Palette.base00;
@@ -51,8 +50,15 @@ in
             );
         in
         {
-          imports =
-            lib.mapAttrsToList
+          imports = [
+            (lib.mkRemovedOptionModule [ "services" "sottomano" "windowAgents" "kitty" "enable" ] ''
+              Set kitty's remote control yourself: https://codeberg.org/wvhulle/sottomano/src/branch/main/docs/installation/companion-programs.md#kitty-remote-control
+            '')
+            (lib.mkRemovedOptionModule [ "services" "sottomano" "virtualMachines" "qmpSocket" "enable" ] ''
+              Set QEMU_OPTS yourself: https://codeberg.org/wvhulle/sottomano/src/branch/main/docs/installation/companion-programs.md#qemu-qmp-socket
+            '')
+          ]
+          ++ lib.mapAttrsToList
               (
                 removed_option_name: secrets_table_key:
                 lib.mkRemovedOptionModule [ "services" "sottomano" "secretFiles" removed_option_name ] ''
@@ -153,34 +159,9 @@ in
               };
             };
 
-            windowAgents.kitty.enable = lib.mkEnableOption ''
-              kitty's socket-only remote control (at `mkDefault` priority, so an
-              existing kitty config wins), which the bar's kitty window agent uses to
-              tell apart kitty OS windows sharing one `--single-instance` process
-            '';
-
-            virtualMachines.qmpSocket.enable = lib.mkOption {
-              type = lib.types.bool;
-              default = true;
-              description = ''
-                Set QEMU_OPTS (at `mkDefault` priority, so an existing value wins) to
-                give every NixOS `run-*-vm` script started in this session a QMP
-                socket in its own temporary directory. The virtual machines group
-                reads it to show whether a VM is paused and to power it off.
-              '';
-            };
-
           };
 
           config = lib.mkIf cfg.enable {
-            home.sessionVariables = lib.mkIf cfg.virtualMachines.qmpSocket.enable {
-              QEMU_OPTS = lib.mkDefault qmpSocketQemuOptions;
-            };
-
-            systemd.user.sessionVariables = lib.mkIf cfg.virtualMachines.qmpSocket.enable {
-              QEMU_OPTS = lib.mkDefault qmpSocketQemuOptions;
-            };
-
             assertions = lib.optionals cfg.umbra.enable [
               {
                 assertion = themeCfg != null && themeCfg ? palettes;
@@ -204,10 +185,6 @@ in
                 hookedShell = shellName: cfg.shellIntegration.enable && config.programs.${shellName}.enable;
               in
               {
-                kitty.settings = lib.mkIf cfg.windowAgents.kitty.enable {
-                  allow_remote_control = lib.mkDefault "socket-only";
-                  listen_on = lib.mkDefault "unix:$XDG_RUNTIME_DIR/kitty.sock";
-                };
                 nushell.extraConfig = lib.mkIf (hookedShell "nushell") (lib.mkAfter "use ${shellHook "nu"} *");
                 bash.initExtra = lib.mkIf (hookedShell "bash") (lib.mkAfter "source ${shellHook "bash"}");
                 zsh.initContent = lib.mkIf (hookedShell "zsh") (lib.mkAfter "source ${shellHook "zsh"}");
@@ -220,15 +197,6 @@ in
               "sottomano.toml" = lib.mkIf (!cfg.umbra.enable && cfg.settings != { }) {
                 source = tomlFormat.generate "sottomano.toml" cfg.settings;
               };
-
-              "systemd/user/niri.service.d/sottomano-priority.conf" =
-                lib.mkIf (cfg.systemdUnit && config.services.niri.enable)
-                  {
-                    text = ''
-                      [Service]
-                      CPUWeight=1000
-                    '';
-                  };
             };
 
             services.umbra.apps.sottomano = lib.mkIf cfg.umbra.enable {

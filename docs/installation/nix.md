@@ -54,9 +54,11 @@ itself, as [its page](../compositors/hyprland.md#window-styling-rules) shows.
 
 ## System module
 
-`programs.sottomano.enable` turns on fwupd, UPower and power-profiles-daemon (at
-`mkDefault`, so a host using tlp can turn the last one off) and loads
-`drivetemp` for SATA drive temperatures. Features that give users extra rights
+`programs.sottomano.enable` loads `drivetemp` for SATA drive temperatures. The
+services and programs the widgets read but sottomano does not own (fwupd,
+UPower, a power-profiles daemon, clight, kitty's remote control, QEMU's QMP
+socket, niri's CPU weight) are set in your own configuration, as [companion
+programs](companion-programs.md) describes. Features that give users extra rights
 each create a group; you add users to it yourself, using the name from the
 read-only `programs.sottomano.groups`:
 
@@ -71,7 +73,6 @@ read-only `programs.sottomano.groups`:
       enable = true;
       oauthClientEnvironmentFile = config.age.secrets.tailscale-oauth-client.path;
     };
-    autoBrightness.enable = true;
     cpuPowerReading.enable = true;
     cacheCounters.enable = true;
     x3dPreferenceSwitching.enable = true;
@@ -101,8 +102,6 @@ read-only `programs.sottomano.groups`:
   by `groups.tailnetPolicyReaders`. Point `settings.secrets.tailscale_api_token`
   at that path. `timerWantedBy` (default `timers.target`) picks which target
   starts and stops the timer; bind it to one that is up only while online.
-- `autoBrightness` runs clight for webcam-based brightness, which drives the
-  monitor group's auto toggle and backlight slider.
 - `cpuPowerReading` (on by default) makes the RAPL energy counters
   world-readable for the CPU power reading. That is the PLATYPUS power side
   channel, so turn it off on machines shared with untrusted users.
@@ -120,7 +119,6 @@ read-only `programs.sottomano.groups`:
   services.sottomano = {
     enable = true;
     umbra.enable = false;
-    windowAgents.kitty.enable = true;
     settings.secrets = {
       caldav_password = config.age.secrets.caldav-password.path;
       gh_auth_token = config.age.secrets.gh-auth-token.path;
@@ -137,12 +135,6 @@ read-only `programs.sottomano.groups`:
 - `umbra.enable` (on when umbra's home-manager module is imported) registers
   dark and light palettes with [umbra](https://codeberg.org/wvhulle/umbra). Set
   it to `false` for a static palette.
-- `windowAgents.kitty.enable` turns on kitty's socket-only remote control so the
-  window list can tell kitty OS windows apart.
-- `virtualMachines.qmpSocket.enable` (default `true`) sets `QEMU_OPTS` so every
-  NixOS `run-*-vm` script you start opens a QMP socket in its own temporary
-  directory, which the virtual machines group uses to show a paused VM and power
-  it off. An existing `QEMU_OPTS` wins.
 - `compositors` (default `[ "niri" "sway" "hyprland" ]`) lists the
   compositors compiled into the bar. Listing only yours gives a smaller build;
   the bar still finds the running one at startup, and names the missing entry
