@@ -66,6 +66,11 @@ impl DesktopShell {
                 self.adopt_window_processes(window_processes)
             }
             Message::ShellIntegration(shell_event) => self.integrate_shell_event(shell_event),
+            Message::QuietRequested(quiet_request) => self.follow_quiet_request(quiet_request),
+            Message::QuietStatusPublisherReady(publisher) => {
+                self.adopt_quiet_status_publisher(publisher)
+            }
+            Message::BusPeerLeft(peer_name) => self.forget_bus_peer(peer_name),
             Message::WindowClosed(window) => self.forget_window(window),
             Message::PointerLeft => {
                 self.pointer_drag = ShellDrag::Idle;

@@ -7,8 +7,8 @@ use clap::{Parser, Subcommand};
 
 use self::{
     commands::{
-        close::CloseArguments, notify::NotifyArguments, shell_report::ShellReportArguments,
-        terminal_open::open_terminal_beside_focus,
+        close::CloseArguments, notify::NotifyArguments, quiet::QuietArguments,
+        shell_report::ShellReportArguments, terminal_open::open_terminal_beside_focus,
     },
     session_bus_reach::{SessionBusReach, reach_session_bus},
 };
@@ -40,6 +40,10 @@ enum ControlArea {
     Notify(Box<NotifyArguments>),
     #[command(about = "Close the toasts a program sent with a tag.")]
     Close(CloseArguments),
+    #[command(
+        about = "Quiet mode: hold toasts back for a while, while a command runs, or on schedule."
+    )]
+    Quiet(QuietArguments),
 }
 
 #[derive(Debug, Subcommand)]
@@ -73,6 +77,7 @@ async fn main() -> Result<ExitCode, Box<dyn Error>> {
         } => open_terminal_beside_focus(&connection).await?,
         ControlArea::Notify(notify) => notify.send(&connection).await?,
         ControlArea::Close(close) => close.send(&connection).await?,
+        ControlArea::Quiet(quiet) => return Ok(quiet.send(&connection).await?),
     }
     Ok(ExitCode::SUCCESS)
 }

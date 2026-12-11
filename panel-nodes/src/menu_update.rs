@@ -8,6 +8,7 @@ use sottomano_surfaces::{
     workspace_switcher::switcher_state::WorkspaceSwitcherMessage,
 };
 use sottomano_system_commands::desktop_windows_apps::status_notifier_tray_activation::TrayCommand;
+use sottomano_system_readings::desktop_notifications::quiet_requests::QuietStatus;
 
 use crate::{
     app_launcher_menu::AppLauncherMessage, appearance_presets::AppearancePreset,
@@ -33,6 +34,7 @@ pub enum ShellRequest<Message> {
     AppLauncher(AppLauncherMessage),
     ApplyAppearancePreset(AppearancePreset),
     ScreenOffOverride(ScreenOffOverride),
+    QuietStatus(QuietStatus),
     HoverCard(HoverCardMessage),
     InspectRow(IndicatorKey),
     PanelPinChanged {
@@ -69,6 +71,7 @@ impl<Message> ShellRequest<Message> {
             ShellRequest::ScreenOffOverride(screen_off) => {
                 ShellRequest::ScreenOffOverride(screen_off)
             }
+            ShellRequest::QuietStatus(status) => ShellRequest::QuietStatus(status),
             ShellRequest::HoverCard(hover) => ShellRequest::HoverCard(hover),
             ShellRequest::InspectRow(key) => ShellRequest::InspectRow(key),
             ShellRequest::PanelPinChanged {

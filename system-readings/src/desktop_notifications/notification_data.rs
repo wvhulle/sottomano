@@ -8,6 +8,7 @@ use uom::si::f64::Ratio;
 use crate::{
     desktop_notifications::{
         notification_image_policy::ImageRole,
+        quiet_requests::{QuietRequest, QuietStatusPublisher},
         spec_categories::NotificationCategory,
         spec_hints::{Persistence, SoundRequest, SpecAppIcon, SpecImage},
         vendor_hints::StackTag,
@@ -159,13 +160,15 @@ pub enum ServerEvent {
     Notify(Box<NotificationData>),
     CloseRequested(u32),
     CloseTagged { program: String, tag: String },
-    SenderLeft(String),
 }
 
 #[derive(Debug)]
 pub enum ServedBusEvent {
     Notification(ServerEvent),
     Shell(ShellIntegrationEvent),
+    Quiet(QuietRequest),
+    QuietStatusPublisherReady(QuietStatusPublisher),
+    PeerLeft(String),
 }
 
 pub mod close_reason {

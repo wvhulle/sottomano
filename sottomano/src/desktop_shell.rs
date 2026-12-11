@@ -53,6 +53,7 @@ use crate::{
     desktop_panels::panel_slot_drag::ShellDrag,
     notification_toasts::notification_updates::{AlertRescanNeed, alert_rescan_need},
     panel_contents::PanelContents,
+    quiet_control_link::QuietStatusLink,
     screen_outputs::{
         edge_backdrops::backdrop_view,
         monitor_surfaces::{Surface, SurfaceRole, query_outputs},
@@ -74,6 +75,7 @@ pub enum SpringLoad {
 pub struct DesktopShell {
     pub wayland: WaylandLink,
     pub desktop_buses: DesktopBusLink,
+    pub(crate) quiet_status_link: QuietStatusLink,
     pub config_file: ConfigFile,
     pub clock: Clock,
     pub config: Config,
@@ -149,6 +151,7 @@ impl DesktopShell {
             theme: configured_theme(&config.theme.palette),
             wayland,
             desktop_buses: DesktopBusLink::Disconnected,
+            quiet_status_link: QuietStatusLink::Unpublished,
             config,
             config_file,
             clock,

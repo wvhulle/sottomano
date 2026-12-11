@@ -102,9 +102,6 @@ impl From<ServerEvent> for NotificationMessage {
             ServerEvent::CloseTagged { program, tag } => {
                 Self::Lifecycle(ToastLifecycleMessage::CloseTagged { program, tag })
             }
-            ServerEvent::SenderLeft(peer_name) => {
-                Self::Lifecycle(ToastLifecycleMessage::SenderLeft(peer_name))
-            }
         }
     }
 }

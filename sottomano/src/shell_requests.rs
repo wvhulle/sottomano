@@ -108,6 +108,7 @@ impl DesktopShell {
                     )),
                 )))
             }
+            ShellRequest::QuietStatus(status) => self.publish_quiet_status(status),
             ShellRequest::HoverCard(hover) => self.update_hover_card(hover),
             ShellRequest::InspectRow(indicator) => {
                 self.update_group_menus(GroupMenuMessage::InspectRow {

@@ -3,6 +3,8 @@ use sottomano_system_readings::system_protocol_clients::dbus_desktop_buses::Syst
 mod clock_slider;
 mod follow_schedule;
 mod quiet_phase_timing;
+#[cfg(test)]
+mod quiet_request_tests;
 mod quiet_schedule_rows;
 pub mod quiet_window;
 mod schedule_settings;
@@ -39,6 +41,7 @@ use sottomano_surfaces::{
     shell_theme::menu_row_metrics::menu_metrics,
 };
 use sottomano_system_readings::{
+    desktop_notifications::quiet_requests::{QuietRequest, QuietStatus},
     login_session_presence::logind_manager,
     system_protocol_clients::dbus_desktop_buses::DesktopBuses,
 };
@@ -68,6 +71,7 @@ pub enum QuietScheduleMessage {
     ScheduleLoaded(QuietHoursSchedule),
     EdgeDue,
     ToggleQuietNow,
+    Requested(QuietRequest),
     FollowSchedule(FollowScheduleMessage),
     QuietFrom(ScheduleSliderMessage),
     QuietUntil(ScheduleSliderMessage),
@@ -96,6 +100,7 @@ pub struct QuietScheduleGroup {
     pub screen_off: ScheduleSlider,
     control: QuietControl,
     pub phase: QuietPhase,
+    pub published_status: QuietStatus,
     edge_timer: EdgeTimer,
     pub state: GroupState,
 }
@@ -136,6 +141,7 @@ impl Default for QuietScheduleGroup {
             ),
             control: QuietControl::Scheduled,
             phase: QuietPhase::Inactive,
+            published_status: QuietStatus::default(),
             edge_timer: EdgeTimer::Disarmed,
             state,
         };
@@ -176,6 +182,10 @@ impl QuietScheduleGroup {
             }
             QuietScheduleMessage::ToggleQuietNow => {
                 self.toggle_quiet_now(clock.local());
+                NodeAction::None
+            }
+            QuietScheduleMessage::Requested(request) => {
+                self.follow_request(request, clock.local());
                 NodeAction::None
             }
             QuietScheduleMessage::FollowSchedule(FollowScheduleMessage::Pressed) => {
@@ -401,6 +411,13 @@ impl PanelNode for QuietScheduleGroup {
             (QuietPhase::Active, QuietPhase::Active)
             | (QuietPhase::Inactive, QuietPhase::Inactive) => NodeAction::None,
         };
-        NodeAction::Batch(vec![handled, rearmed.into(), announced])
+        let status = self.quiet_status(now);
+        let status_report = if status == self.published_status {
+            NodeAction::None
+        } else {
+            self.published_status = status;
+            NodeAction::Shell(ShellRequest::QuietStatus(status))
+        };
+        NodeAction::Batch(vec![handled, rearmed.into(), announced, status_report])
     }
 }

@@ -10,7 +10,9 @@ use std::{
 
 use futures::{Stream, StreamExt, future, stream};
 use sottomano_compositors::compositor_connection::CompositorKind;
-use sottomano_ctl::bus_contract::{BUS_NAME, NOTIFY_OBJECT_PATH, SHELL_OBJECT_PATH};
+use sottomano_ctl::bus_contract::{
+    BUS_NAME, NOTIFY_OBJECT_PATH, QUIET_OBJECT_PATH, SHELL_OBJECT_PATH,
+};
 use tokio::sync::{OnceCell, mpsc};
 use tokio_stream::wrappers::ReceiverStream;
 use zbus::{
@@ -42,7 +44,8 @@ use super::{
 use crate::{
     desktop_notifications::{
         notification_data::{FocusedWindowPolicy, Residency, ServedBusEvent},
-        sottomano_bus_objects::{ShellIntegrationObject, WindowNotifierObject},
+        quiet_requests::{QuietStatus, QuietStatusPublisher},
+        sottomano_bus_objects::{QuietControlObject, ShellIntegrationObject, WindowNotifierObject},
     },
     login_session_presence::sender_login_origin::LoginSessionLookup,
     non_empty_text::non_empty,
@@ -239,6 +242,13 @@ pub async fn serve() -> zbus::Result<(
         bus_proxy: Arc::clone(&bus_proxy),
         login_sessions: Arc::clone(&login_sessions),
     };
+    let (quiet_request_sender, quiet_request_receiver) = mpsc::channel(64);
+    let quiet_control = QuietControlObject {
+        requests: quiet_request_sender,
+        bus_proxy: Arc::clone(&bus_proxy),
+        login_sessions: Arc::clone(&login_sessions),
+        status: QuietStatus::default(),
+    };
     let shell_integration = ShellIntegrationObject {
         events: shell_event_sender,
         bus_proxy,
@@ -248,6 +258,7 @@ pub async fn serve() -> zbus::Result<(
         .serve_at(PATH, server)?
         .serve_at(SHELL_OBJECT_PATH, shell_integration)?
         .serve_at(NOTIFY_OBJECT_PATH, window_notifier)?
+        .serve_at(QUIET_OBJECT_PATH, quiet_control)?
         .build()
         .await?;
 
@@ -283,16 +294,22 @@ pub async fn serve() -> zbus::Result<(
     let signals = NotificationSignals {
         signal_emitter: SignalEmitter::new(&connection, PATH)?,
     };
-    let senders_left = departed_bus_peers(&connection)
+    let peers_left = departed_bus_peers(&connection)
         .await?
-        .map(|peer_name| ServedBusEvent::Notification(ServerEvent::SenderLeft(peer_name)));
-    let events = stream::select(
+        .map(ServedBusEvent::PeerLeft);
+    let quiet_publisher_ready = stream::once(future::ready(
+        ServedBusEvent::QuietStatusPublisherReady(QuietStatusPublisher::new(connection.clone())),
+    ));
+    let events = quiet_publisher_ready.chain(stream::select(
         stream::select(
             ReceiverStream::new(event_receiver).map(ServedBusEvent::Notification),
             ReceiverStream::new(shell_event_receiver).map(ServedBusEvent::Shell),
         ),
-        senders_left,
-    );
+        stream::select(
+            ReceiverStream::new(quiet_request_receiver).map(ServedBusEvent::Quiet),
+            peers_left,
+        ),
+    ));
     Ok((events, signals))
 }
 

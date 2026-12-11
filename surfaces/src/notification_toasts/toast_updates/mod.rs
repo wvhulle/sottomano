@@ -21,7 +21,7 @@ use sottomano_system_commands::desktop_notifications::{
 };
 use sottomano_system_readings::{
     desktop_notifications::notification_data::{
-        FocusedWindowPolicy, Outbound, Residency, close_reason,
+        FocusedWindowPolicy, Outbound, Residency, SenderBusBinding, close_reason,
     },
     desktop_windows_apps::window_edge_placement::Placement,
     login_session_presence::sender_login_origin::SenderLoginOrigin,
@@ -152,9 +152,18 @@ impl<Routed: ToastLayerHost> NotificationLayer<Routed> {
                 reason: close_reason::DISMISSED,
             }]);
         }
-        match &mut self.admission {
-            ToastAdmission::Showing => self.show(toast, placement, window_processes, config, clock),
-            ToastAdmission::HoldingForQuietHours { held } => {
+        match (&mut self.admission, &toast.data.sender_binding) {
+            (ToastAdmission::Showing, _) => {
+                self.show(toast, placement, window_processes, config, clock)
+            }
+            (
+                ToastAdmission::HoldingForQuietHours { .. },
+                SenderBusBinding::ClosesWithSender(_),
+            ) => self.emit_in_order(vec![Outbound::Closed {
+                id: toast.data.id,
+                reason: close_reason::DISMISSED,
+            }]),
+            (ToastAdmission::HoldingForQuietHours { held }, SenderBusBinding::Unbound) => {
                 hold_while_quiet(held, &self.signal_connection, toast)
             }
         }

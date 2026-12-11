@@ -6501,6 +6501,7 @@ dependencies = [
  "situo-client",
  "sottomano-app-integration",
  "sottomano-compositor-model",
+ "sottomano-ctl",
  "sottomano-panel-nodes",
  "sottomano-surfaces",
  "sottomano-system-commands",

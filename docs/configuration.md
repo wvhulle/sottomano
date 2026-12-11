@@ -365,9 +365,16 @@ Each interactive shell reports its prompt, the command it runs and its working d
 sottomanoctl terminal open
 sottomanoctl notify --summary "Backup done" --program restic --text "42 GiB copied"
 sottomanoctl notify --summary "Approve?" --program claude --action allow Allow --action deny Deny --choice print
+sottomanoctl notify --summary "Build" --program cargo --tag build --progress 40
+sottomanoctl close --program cargo --tag build
+sottomanoctl quiet on --for 25m
+sottomanoctl quiet hold -- obs
+sottomanoctl quiet status --follow
 ```
 
-`terminal open` opens a terminal in the directory of the focused or last focused terminal. `notify` anchors its toast to the window that runs it; `sottomanoctl notify --help` lists the flags, and `--json` takes the whole toast as JSON. Both talk to the bar on the session bus as `work.sottomano`, so `busctl --user monitor work.sottomano` shows every call. Notifications and shell reports sent from a remote login, such as an SSH session (logind marks it `Remote=yes`), show no toast: an agent left running over SSH does not leave toasts waiting on the desktop.
+`terminal open` opens a terminal in the directory of the focused or last focused terminal. `notify` anchors its toast to the window that runs it; `sottomanoctl notify --help` lists the flags, and `--json` takes the whole toast as JSON. A toast sent with `--tag` replaces the earlier toast of the same program with that tag, so `--progress` can count up in one toast, and `close --tag` withdraws it. A toast that `--choice print` waits on closes when the waiting `sottomanoctl` exits, and `--reply` adds a reply field whose text prints after a `reply` line.
+
+`quiet` sets the quiet mode the Do not disturb switch sets: `on` and `off` last until the next edge of the quiet hours schedule, or for `--for` or `--until`; `hold` stays quiet while its command runs, until the last hold ends; `schedule` drops manual changes; and `status` prints the state, with `--follow` printing each change. While quiet, toasts wait and show when quiet ends, except one that `--choice print` waits on: it closes at once, so an agent asking for approval falls back to its own prompt. All of these talk to the bar on the session bus as `work.sottomano`, so `busctl --user monitor work.sottomano` shows every call. Notifications and shell reports sent from a remote login, such as an SSH session (logind marks it `Remote=yes`), show no toast: an agent left running over SSH does not leave toasts waiting on the desktop. A remote login cannot change quiet mode either; `quiet status` still works.
 
 ## Secrets
 

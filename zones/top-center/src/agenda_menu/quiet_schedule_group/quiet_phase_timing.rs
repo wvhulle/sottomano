@@ -1,7 +1,11 @@
-use std::time::Duration;
+use std::{collections::BTreeSet, time::Duration};
 
 use chrono::{DateTime, Local, TimeDelta};
 use iced::{Task, task};
+use sottomano_ctl::quiet_control::{QuietControlSource, QuietState};
+use sottomano_system_readings::desktop_notifications::quiet_requests::{
+    QuietRequest, QuietRequestEnd, QuietStatus, QuietStatusEnd,
+};
 use tokio::time::sleep;
 
 use super::{
@@ -16,10 +20,35 @@ pub(super) struct ManualOverride {
     until: ManualOverrideEnd,
 }
 
-#[derive(Debug, Clone, Copy)]
+#[derive(Debug, Clone)]
 pub(super) enum ManualOverrideEnd {
     ScheduleEdge(DateTime<Local>),
+    At(DateTime<Local>),
     NextToggle,
+    WhileHeld(BTreeSet<String>),
+}
+
+impl ManualOverrideEnd {
+    fn deadline(&self) -> Option<DateTime<Local>> {
+        match self {
+            ManualOverrideEnd::ScheduleEdge(until) | ManualOverrideEnd::At(until) => Some(*until),
+            ManualOverrideEnd::NextToggle | ManualOverrideEnd::WhileHeld(_) => None,
+        }
+    }
+}
+
+const fn requested_phase(state: QuietState) -> QuietPhase {
+    match state {
+        QuietState::Quiet => QuietPhase::Active,
+        QuietState::Audible => QuietPhase::Inactive,
+    }
+}
+
+const fn reported_state(phase: QuietPhase) -> QuietState {
+    match phase {
+        QuietPhase::Active => QuietState::Quiet,
+        QuietPhase::Inactive => QuietState::Audible,
+    }
 }
 
 pub(super) enum QuietControl {
@@ -42,11 +71,9 @@ impl QuietScheduleGroup {
         let QuietControl::Manual(manual) = &self.control else {
             return None;
         };
-        match manual.until {
-            ManualOverrideEnd::ScheduleEdge(until) if now >= until => None,
-            ManualOverrideEnd::ScheduleEdge(_) | ManualOverrideEnd::NextToggle => {
-                Some(manual.phase)
-            }
+        match manual.until.deadline() {
+            Some(until) if now >= until => None,
+            Some(_) | None => Some(manual.phase),
         }
     }
 
@@ -63,11 +90,8 @@ impl QuietScheduleGroup {
 
     pub(super) fn next_change(&self, now: DateTime<Local>) -> Option<DateTime<Local>> {
         let manual_expiry = match &self.control {
-            QuietControl::Manual(ManualOverride {
-                until: ManualOverrideEnd::ScheduleEdge(until),
-                ..
-            }) => Some(*until),
-            QuietControl::Manual(_) | QuietControl::Scheduled => None,
+            QuietControl::Manual(manual) => manual.until.deadline(),
+            QuietControl::Scheduled => None,
         };
         let scheduled = match self.follow_schedule.schedule_adherence {
             QuietScheduleAdherence::Followed => Some(self.window().next_edge(now)),
@@ -78,6 +102,10 @@ impl QuietScheduleGroup {
 
     pub(super) fn toggle_quiet_now(&mut self, now: DateTime<Local>) {
         let phase = self.phase_at(now).opposite();
+        self.override_until_schedule_edge(phase, now);
+    }
+
+    fn override_until_schedule_edge(&mut self, phase: QuietPhase, now: DateTime<Local>) {
         let until = match self.follow_schedule.schedule_adherence {
             QuietScheduleAdherence::Followed => ManualOverrideEnd::ScheduleEdge(
                 self.window().next_transition_into(phase.opposite(), now),
@@ -85,6 +113,76 @@ impl QuietScheduleGroup {
             QuietScheduleAdherence::Ignored => ManualOverrideEnd::NextToggle,
         };
         self.control = QuietControl::Manual(ManualOverride { phase, until });
+    }
+
+    pub(super) fn follow_request(&mut self, request: QuietRequest, now: DateTime<Local>) {
+        match request {
+            QuietRequest::Set {
+                state,
+                end: QuietRequestEnd::NextScheduleEdge,
+            } => self.override_until_schedule_edge(requested_phase(state), now),
+            QuietRequest::Set {
+                state,
+                end: QuietRequestEnd::At(until),
+            } => {
+                self.control = QuietControl::Manual(ManualOverride {
+                    phase: requested_phase(state),
+                    until: ManualOverrideEnd::At(until),
+                });
+            }
+            QuietRequest::FollowSchedule => self.control = QuietControl::Scheduled,
+            QuietRequest::Hold { holder } => self.add_quiet_holder(holder),
+            QuietRequest::HolderLeft(holder) => self.release_quiet_holder(&holder),
+        }
+    }
+
+    fn add_quiet_holder(&mut self, holder: String) {
+        if let QuietControl::Manual(ManualOverride {
+            until: ManualOverrideEnd::WhileHeld(holders),
+            ..
+        }) = &mut self.control
+        {
+            holders.insert(holder);
+            return;
+        }
+        self.control = QuietControl::Manual(ManualOverride {
+            phase: QuietPhase::Active,
+            until: ManualOverrideEnd::WhileHeld(BTreeSet::from([holder])),
+        });
+    }
+
+    fn release_quiet_holder(&mut self, holder: &str) {
+        let QuietControl::Manual(ManualOverride {
+            until: ManualOverrideEnd::WhileHeld(holders),
+            ..
+        }) = &mut self.control
+        else {
+            return;
+        };
+        holders.remove(holder);
+        if holders.is_empty() {
+            self.control = QuietControl::Scheduled;
+        }
+    }
+
+    pub(super) fn quiet_status(&self, now: DateTime<Local>) -> QuietStatus {
+        let control = match self.manual_at(now) {
+            None => QuietControlSource::Schedule,
+            Some(_) => match &self.control {
+                QuietControl::Manual(ManualOverride {
+                    until: ManualOverrideEnd::WhileHeld(_),
+                    ..
+                }) => QuietControlSource::Held,
+                QuietControl::Manual(_) | QuietControl::Scheduled => QuietControlSource::Manual,
+            },
+        };
+        QuietStatus {
+            state: reported_state(self.phase_at(now)),
+            control,
+            end: self
+                .next_change(now)
+                .map_or(QuietStatusEnd::Unbounded, QuietStatusEnd::At),
+        }
     }
 
     pub(super) fn rearm_edge(&mut self, now: DateTime<Local>) -> Task<QuietScheduleMessage> {
