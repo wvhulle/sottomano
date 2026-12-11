@@ -1,8 +1,6 @@
-use std::ops::RangeInclusive;
+use std::{collections::BTreeSet, ops::RangeInclusive};
 
 use sottomano_toml_config::screen_edges::Position;
-
-use crate::compositor_window_facts::WindowAppId;
 
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct AppWindowLayout {
@@ -69,27 +67,45 @@ impl StyledSurface {
     }
 }
 
+const SWITCH_HEAT_TAG_PREFIX: &str = "sottomano-heat-";
+
 #[must_use]
-pub fn title_without_status_prefix(title: &str) -> &str {
-    title.trim_start_matches(|character: char| !character.is_alphanumeric())
+pub fn switch_heat_tag(recent_switches: usize) -> String {
+    format!("{SWITCH_HEAT_TAG_PREFIX}{recent_switches}")
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum WindowHeat {
+    Cold,
+    Heated { recent_switches: usize },
+}
+
+impl WindowHeat {
+    #[must_use]
+    pub fn retagged(self, window_tags: &BTreeSet<String>) -> BTreeSet<String> {
+        let tags_without_heat = window_tags
+            .iter()
+            .filter(|tag| !tag.starts_with(SWITCH_HEAT_TAG_PREFIX))
+            .cloned();
+        match self {
+            Self::Cold => tags_without_heat.collect(),
+            Self::Heated { recent_switches } => tags_without_heat
+                .chain([switch_heat_tag(recent_switches)])
+                .collect(),
+        }
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct HeatedWindow {
-    pub app_id: WindowAppId,
-    pub title_without_status_prefix: String,
+pub struct HeatLevelBorder {
+    pub recent_switches: usize,
     pub border_color: String,
 }
 
-impl HeatedWindow {
+impl HeatLevelBorder {
     #[must_use]
-    pub fn titled(app_id: WindowAppId, title: &str, border_color: String) -> Option<Self> {
-        let title_without_status_prefix = title_without_status_prefix(title);
-        (!title_without_status_prefix.is_empty()).then(|| Self {
-            app_id,
-            title_without_status_prefix: title_without_status_prefix.to_owned(),
-            border_color,
-        })
+    pub fn window_tag(&self) -> String {
+        switch_heat_tag(self.recent_switches)
     }
 }
 
@@ -100,18 +116,8 @@ pub enum SwitchHeat {
     Shown {
         focus_ring_color: String,
         neutral_border_color: String,
-        windows: Vec<HeatedWindow>,
+        level_borders: Vec<HeatLevelBorder>,
     },
-}
-
-impl SwitchHeat {
-    #[must_use]
-    pub fn heated_windows(&self) -> &[HeatedWindow] {
-        match self {
-            Self::Hidden => &[],
-            Self::Shown { windows, .. } => windows,
-        }
-    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -200,16 +206,4 @@ pub enum StylingControl {
     WindowGaps,
     ShellBlurDepth,
     SwitchHeatBorders,
-}
-
-#[must_use]
-pub fn escaped_for_regex(literal: &str) -> String {
-    literal
-        .chars()
-        .filter(|character| !character.is_control())
-        .flat_map(|character| {
-            let metacharacter = "\\.+*?()|[]{}^$#&-~".contains(character);
-            metacharacter.then_some('\\').into_iter().chain([character])
-        })
-        .collect()
 }

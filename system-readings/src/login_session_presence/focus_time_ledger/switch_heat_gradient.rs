@@ -1,8 +1,17 @@
 use chrono::{DateTime, Utc};
 use color::{AlphaColor, Oklab, Srgb};
+use sottomano_compositor_model::compositor_styling_model::WindowHeat;
 use sottomano_toml_config::theme::palette::Palette;
 
 use super::{Accounting, time_intervals::TrailingPeriod};
+
+const FIRST_HEATED_SWITCH: usize = 2;
+
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct HeatGradientStep {
+    pub recent_switches: usize,
+    pub color: AlphaColor<Srgb>,
+}
 
 impl Accounting<'_> {
     #[must_use]
@@ -14,20 +23,38 @@ impl Accounting<'_> {
     }
 
     #[must_use]
-    pub fn switch_heat_color(
-        &self,
-        window: u64,
-        palette: &Palette,
-        now: DateTime<Utc>,
-    ) -> Option<AlphaColor<Srgb>> {
-        let switches = self.recent_switches_to(window, now);
-        (switches > 1).then(|| self.heat_gradient_at(switches, palette))
+    pub fn window_heat(&self, window: u64, now: DateTime<Utc>) -> WindowHeat {
+        let recent_switches = self.recent_switches_to(window, now);
+        if recent_switches < FIRST_HEATED_SWITCH {
+            return WindowHeat::Cold;
+        }
+        WindowHeat::Heated {
+            recent_switches: recent_switches.min(self.critical_switches()),
+        }
+    }
+
+    #[must_use]
+    pub fn heat_gradient_steps(&self, palette: &Palette) -> Vec<HeatGradientStep> {
+        (FIRST_HEATED_SWITCH..=self.critical_switches())
+            .map(|recent_switches| HeatGradientStep {
+                recent_switches,
+                color: self.heat_gradient_at(recent_switches, palette),
+            })
+            .collect()
+    }
+
+    fn warning_switches(&self) -> usize {
+        self.config.switch_heat_warning.max(2) as usize
+    }
+
+    fn critical_switches(&self) -> usize {
+        (self.config.switch_heat_critical as usize).max(self.warning_switches() + 1)
     }
 
     #[allow(clippy::cast_precision_loss)]
     fn heat_gradient_at(&self, switches: usize, palette: &Palette) -> AlphaColor<Srgb> {
-        let warning = self.config.switch_heat_warning.max(2) as usize;
-        let critical = (self.config.switch_heat_critical as usize).max(warning + 1);
+        let warning = self.warning_switches();
+        let critical = self.critical_switches();
         let progress_between = |from: usize, until: usize| {
             (switches.clamp(from, until) - from) as f32 / (until - from) as f32
         };

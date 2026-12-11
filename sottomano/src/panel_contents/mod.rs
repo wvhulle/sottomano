@@ -76,7 +76,9 @@ impl PanelContents {
                     .settings
                     .screen_edge_group
                     .edge_shadow_look(&config.theme.palette),
-                || session_focus_group.heated_windows(compositor, config, clock),
+                compositor,
+                || session_focus_group.heat_level_borders(config),
+                |window| session_focus_group.window_heat(window, config, clock),
             )
             .map(SettingsMenuMessage::CompositorStyling)
             .map(PanelMenusMessage::from)

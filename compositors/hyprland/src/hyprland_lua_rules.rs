@@ -1,16 +1,8 @@
-use std::fmt::Write;
-
-use sottomano_compositor_model::{
-    compositor_styling_model::{
-        CompositorStyling, HeatedWindow, ShellBlurDepth, StyledSurface, SwitchHeat,
-        escaped_for_regex,
-    },
-    compositor_window_facts::WindowAppId,
+use sottomano_compositor_model::compositor_styling_model::{
+    CompositorStyling, HeatLevelBorder, ShellBlurDepth, StyledSurface, SwitchHeat,
 };
 
-pub(crate) fn lua_string(text: &str) -> String {
-    format!("\"{}\"", text.replace('\\', "\\\\").replace('"', "\\\""))
-}
+use crate::hyprland_lua_syntax::{LuaCall, LuaField, LuaValue};
 
 fn hyprland_color(palette_color: &str) -> String {
     let hex_digits = palette_color.trim_start_matches('#');
@@ -20,72 +12,111 @@ fn hyprland_color(palette_color: &str) -> String {
     }
 }
 
-pub(crate) fn general_section(styling: CompositorStyling, switch_heat: &SwitchHeat) -> String {
+fn general_fields(styling: CompositorStyling, switch_heat: &SwitchHeat) -> Vec<LuaField> {
     let gaps = styling.layout.gaps_px.round();
-    let border_colors = match switch_heat {
-        SwitchHeat::Hidden => String::new(),
+    let gap_fields = [
+        LuaField::new("gaps_in", (gaps / 2.0).round() as i64),
+        LuaField::new("gaps_out", gaps as i64),
+    ];
+    match switch_heat {
+        SwitchHeat::Hidden => gap_fields.into(),
         SwitchHeat::Shown {
             focus_ring_color,
             neutral_border_color,
             ..
-        } => format!(
-            "        col = {{\n            active_border = {},\n            inactive_border = \
-             {},\n        }},\n",
-            lua_string(&hyprland_color(focus_ring_color)),
-            lua_string(&hyprland_color(neutral_border_color)),
-        ),
-    };
-    format!(
-        "    general = {{\n        gaps_in = {},\n        gaps_out = {gaps},\n{border_colors}    \
-         }},\n",
-        (gaps / 2.0).round()
+        } => gap_fields
+            .into_iter()
+            .chain([LuaField::new(
+                "col",
+                vec![
+                    LuaField::new("active_border", hyprland_color(focus_ring_color)),
+                    LuaField::new("inactive_border", hyprland_color(neutral_border_color)),
+                ],
+            )])
+            .collect(),
+    }
+}
+
+fn config_call(styling: CompositorStyling, switch_heat: &SwitchHeat) -> LuaCall {
+    LuaCall::new(
+        ["hl", "config"],
+        [LuaValue::from(vec![
+            LuaField::new("general", general_fields(styling, switch_heat)),
+            LuaField::new(
+                "decoration",
+                vec![LuaField::new(
+                    "rounding",
+                    styling.layout.window_corner_radius_px.round() as i64,
+                )],
+            ),
+        ])],
     )
 }
 
-pub(crate) fn hyprland_layer_rule(
-    surface: StyledSurface,
-    styling: CompositorStyling,
-) -> Option<String> {
+fn layer_rule_call(surface: StyledSurface, styling: CompositorStyling) -> Option<LuaCall> {
     let (StyledSurface::Panel | StyledSurface::NotificationToasts) = surface else {
         return None;
     };
-    let xray = styling.blur_depth == ShellBlurDepth::WallpaperOnly;
-    Some(format!(
-            "hl.layer_rule({{\n    name = {},\n    match = {{ namespace = {} }},\n    blur = \
-             true,\n    xray = {xray},\n}})\n",
-            lua_string(surface.namespace()),
-            lua_string(&format!("^{}$", surface.namespace())),
-        ))
+    Some(LuaCall::new(
+        ["hl", "layer_rule"],
+        [LuaValue::from(vec![
+            LuaField::new("name", surface.namespace()),
+            LuaField::new(
+                "match",
+                vec![LuaField::new(
+                    "namespace",
+                    format!("^{}$", surface.namespace()),
+                )],
+            ),
+            LuaField::new("blur", true),
+            LuaField::new("xray", styling.blur_depth == ShellBlurDepth::WallpaperOnly),
+        ])],
+    ))
 }
 
-pub(crate) fn heated_window_rule(
-    heat_index: usize,
-    heated: &HeatedWindow,
-    focus_ring_color: &str,
-) -> String {
-    let mut window_match = format!(
-        "title = {}",
-        lua_string(&format!(
-            "^\\W*{}$",
-            escaped_for_regex(&heated.title_without_status_prefix)
-        ))
-    );
-    if let WindowAppId::Reported(app_id) = &heated.app_id {
-        let _ = write!(
-            window_match,
-            ", class = {}",
-            lua_string(&format!("^{}$", escaped_for_regex(app_id)))
-        );
-    }
-    format!(
-        "hl.window_rule({{\n    name = \"sottomano-switch-heat-{heat_index}\",\n    match = {{ \
-         {window_match} }},\n    border_color = {},\n}})\n",
-        lua_string(&format!(
-            "{} {}",
-            hyprland_color(focus_ring_color),
-            hyprland_color(&heated.border_color)
-        )),
+fn heat_level_rule_call(level_border: &HeatLevelBorder, focus_ring_color: &str) -> LuaCall {
+    let window_tag = level_border.window_tag();
+    LuaCall::new(
+        ["hl", "window_rule"],
+        [LuaValue::from(vec![
+            LuaField::new("name", window_tag.clone()),
+            LuaField::new("match", vec![LuaField::new("tag", window_tag)]),
+            LuaField::new(
+                "border_color",
+                format!(
+                    "{} {}",
+                    hyprland_color(focus_ring_color),
+                    hyprland_color(&level_border.border_color)
+                ),
+            ),
+        ])],
     )
+}
+
+pub(crate) fn hyprland_rule_calls(
+    styling: CompositorStyling,
+    switch_heat: &SwitchHeat,
+) -> Vec<LuaCall> {
+    let heat_level_rules = match switch_heat {
+        SwitchHeat::Hidden => Vec::new(),
+        SwitchHeat::Shown {
+            focus_ring_color,
+            level_borders,
+            ..
+        } => level_borders
+            .iter()
+            .map(|level_border| heat_level_rule_call(level_border, focus_ring_color))
+            .collect(),
+    };
+    [config_call(styling, switch_heat)]
+        .into_iter()
+        .chain(
+            StyledSurface::ALL
+                .into_iter()
+                .filter_map(|surface| layer_rule_call(surface, styling)),
+        )
+        .chain(heat_level_rules)
+        .collect()
 }
 
 #[cfg(test)]
@@ -93,10 +124,9 @@ mod tests {
     use sottomano_compositor_model::{
         compositor_backend::CompositorBackend,
         compositor_styling_model::{
-            AppWindowLayout, CompositorStyling, EdgeShadowLook, HeatedWindow, ShellBlurDepth,
+            AppWindowLayout, CompositorStyling, EdgeShadowLook, HeatLevelBorder, ShellBlurDepth,
             SwitchHeat,
         },
-        compositor_window_facts::WindowAppId,
     };
 
     use crate::HyprlandBackend;
@@ -112,25 +142,22 @@ mod tests {
     }
 
     #[test]
-    fn a_heated_window_gets_a_border_rule_matched_by_its_escaped_title() {
+    fn each_heat_level_gets_a_border_rule_matched_by_its_tag() {
         let switch_heat = SwitchHeat::Shown {
             focus_ring_color: "#95e6cb".to_owned(),
             neutral_border_color: "#0b0e14".to_owned(),
-            windows: HeatedWindow::titled(
-                WindowAppId::Reported("kitty".to_owned()),
-                "✳ nvim (main)",
-                "#ffb454".to_owned(),
-            )
-            .into_iter()
-            .collect(),
+            level_borders: vec![HeatLevelBorder {
+                recent_switches: 3,
+                border_color: "#ffb454".to_owned(),
+            }],
         };
         let rendered =
             HyprlandBackend::rendered_rules(styled(), &switch_heat, EdgeShadowLook::default())
                 .unwrap();
         assert!(rendered.contains("active_border = \"rgb(95e6cb)\""));
         assert!(rendered.contains(
-            "match = { title = \"^\\\\W*nvim \\\\(main\\\\)$\", class = \"^kitty$\" },\n    \
-             border_color = \"rgb(95e6cb) rgb(ffb454)\","
+            "hl.window_rule({ name = \"sottomano-heat-3\", match = { tag = \"sottomano-heat-3\" \
+             }, border_color = \"rgb(95e6cb) rgb(ffb454)\" })"
         ));
     }
 }

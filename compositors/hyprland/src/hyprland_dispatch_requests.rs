@@ -1,38 +1,77 @@
+use std::collections::BTreeSet;
+
 use sottomano_compositor_model::compositor_requests::{
     CompositorRequest, CompositorRequestFailure, FocusFollow,
 };
 
 use crate::{
-    hyprland_lua_rules::lua_string, hyprland_socket_connection::hyprland_request,
+    hyprland_lua_syntax::{LuaCall, LuaField, LuaValue},
+    hyprland_socket_connection::hyprland_request,
     hyprland_workspace_identity::RegularHyprlandWorkspace,
 };
 
 const HYPRLAND_ACCEPTED_REPLY: &str = "ok";
 
-const HYPREXPO_OVERVIEW_TOGGLE: &str = "hl.plugin.hyprexpo.expo(\"toggle\")";
-
 pub(crate) enum HyprlandDispatch {
-    Dispatcher(String),
-    Evaluation(&'static str),
+    Dispatcher(LuaCall),
+    Evaluation(Vec<LuaCall>),
     Command(&'static str),
     Launch(Vec<String>),
     WorkspaceGone,
     Unsupported,
 }
 
-fn window_selector(window: u64) -> String {
-    format!("\"address:0x{window:x}\"")
+fn window_selector(window: u64) -> LuaValue {
+    LuaValue::from(format!("address:0x{window:x}"))
 }
 
-fn workspace_selector(workspace: &RegularHyprlandWorkspace) -> String {
+fn workspace_selector(workspace: &RegularHyprlandWorkspace) -> LuaValue {
     match workspace {
-        RegularHyprlandWorkspace::Numbered { id } => id.to_string(),
-        RegularHyprlandWorkspace::Addressed { address } => lua_string(&format!("name:{address}")),
+        RegularHyprlandWorkspace::Numbered { id } => LuaValue::from(*id),
+        RegularHyprlandWorkspace::Addressed { address } => {
+            LuaValue::from(format!("name:{address}"))
+        }
     }
 }
 
-fn lua_dispatcher(expression: &str) -> HyprlandDispatch {
-    HyprlandDispatch::Dispatcher(format!("hl.dsp.{expression}"))
+fn dispatcher_call(
+    dispatcher_path: &[&'static str],
+    arguments: impl IntoIterator<Item = LuaValue>,
+) -> LuaCall {
+    LuaCall::new(
+        ["hl", "dsp"]
+            .into_iter()
+            .chain(dispatcher_path.iter().copied()),
+        arguments,
+    )
+}
+
+fn dispatched(dispatcher_path: &[&'static str], options: Vec<LuaField>) -> HyprlandDispatch {
+    HyprlandDispatch::Dispatcher(dispatcher_call(dispatcher_path, [LuaValue::from(options)]))
+}
+
+fn window_retagging(window: u64, tags: &BTreeSet<String>) -> HyprlandDispatch {
+    let window_option = || LuaField::new("window", window_selector(window));
+    let cleared = dispatcher_call(
+        &["window", "clear_tags"],
+        [LuaValue::from(vec![window_option()])],
+    );
+    let tagged = tags.iter().map(|tag| {
+        dispatcher_call(
+            &["window", "tag"],
+            [LuaValue::from(vec![
+                LuaField::new("tag", format!("+{tag}")),
+                window_option(),
+            ])],
+        )
+    });
+    HyprlandDispatch::Evaluation(
+        [cleared]
+            .into_iter()
+            .chain(tagged)
+            .map(|dispatcher| LuaCall::new(["hl", "dispatch"], [LuaValue::from(dispatcher)]))
+            .collect(),
+    )
 }
 
 impl HyprlandDispatch {
@@ -41,23 +80,25 @@ impl HyprlandDispatch {
         mut listed_workspace: impl FnMut(u64) -> Option<RegularHyprlandWorkspace>,
     ) -> Self {
         match request {
-            CompositorRequest::FocusWindow(window) => lua_dispatcher(&format!(
-                "focus({{ window = {} }})",
-                window_selector(*window)
-            )),
-            CompositorRequest::CloseWindow(window) => lua_dispatcher(&format!(
-                "window.close({{ window = {} }})",
-                window_selector(*window)
-            )),
-            CompositorRequest::CloseFocusedWindow => lua_dispatcher("window.close()"),
+            CompositorRequest::FocusWindow(window) => dispatched(
+                &["focus"],
+                vec![LuaField::new("window", window_selector(*window))],
+            ),
+            CompositorRequest::CloseWindow(window) => dispatched(
+                &["window", "close"],
+                vec![LuaField::new("window", window_selector(*window))],
+            ),
+            CompositorRequest::CloseFocusedWindow => {
+                HyprlandDispatch::Dispatcher(dispatcher_call(&["window", "close"], []))
+            }
             CompositorRequest::FocusWorkspace(workspace_key) => {
                 let Some(workspace) = listed_workspace(*workspace_key) else {
                     return HyprlandDispatch::WorkspaceGone;
                 };
-                lua_dispatcher(&format!(
-                    "focus({{ workspace = {} }})",
-                    workspace_selector(&workspace)
-                ))
+                dispatched(
+                    &["focus"],
+                    vec![LuaField::new("workspace", workspace_selector(&workspace))],
+                )
             }
             CompositorRequest::MoveWindowToWorkspace {
                 window,
@@ -67,43 +108,68 @@ impl HyprlandDispatch {
                 let Some(workspace) = listed_workspace(*workspace_key) else {
                     return HyprlandDispatch::WorkspaceGone;
                 };
-                let follows_window = *focus_follow == FocusFollow::FollowWindow;
-                lua_dispatcher(&format!(
-                    "window.move({{ workspace = {}, follow = {follows_window}, window = {} }})",
-                    workspace_selector(&workspace),
-                    window_selector(*window)
-                ))
+                dispatched(
+                    &["window", "move"],
+                    vec![
+                        LuaField::new("workspace", workspace_selector(&workspace)),
+                        LuaField::new("follow", *focus_follow == FocusFollow::FollowWindow),
+                        LuaField::new("window", window_selector(*window)),
+                    ],
+                )
             }
-            CompositorRequest::FocusLeft => lua_dispatcher("focus({ direction = \"left\" })"),
-            CompositorRequest::FocusRight => lua_dispatcher("focus({ direction = \"right\" })"),
-            CompositorRequest::FocusUp => lua_dispatcher("focus({ direction = \"up\" })"),
-            CompositorRequest::FocusDown => lua_dispatcher("focus({ direction = \"down\" })"),
-            CompositorRequest::MoveLeft => lua_dispatcher("window.move({ direction = \"left\" })"),
-            CompositorRequest::MoveRight => {
-                lua_dispatcher("window.move({ direction = \"right\" })")
+            CompositorRequest::FocusLeft => {
+                dispatched(&["focus"], vec![LuaField::new("direction", "left")])
             }
-            CompositorRequest::FocusWorkspaceUp => lua_dispatcher("focus({ workspace = \"m-1\" })"),
+            CompositorRequest::FocusRight => {
+                dispatched(&["focus"], vec![LuaField::new("direction", "right")])
+            }
+            CompositorRequest::FocusUp => {
+                dispatched(&["focus"], vec![LuaField::new("direction", "up")])
+            }
+            CompositorRequest::FocusDown => {
+                dispatched(&["focus"], vec![LuaField::new("direction", "down")])
+            }
+            CompositorRequest::MoveLeft => dispatched(
+                &["window", "move"],
+                vec![LuaField::new("direction", "left")],
+            ),
+            CompositorRequest::MoveRight => dispatched(
+                &["window", "move"],
+                vec![LuaField::new("direction", "right")],
+            ),
+            CompositorRequest::FocusWorkspaceUp => {
+                dispatched(&["focus"], vec![LuaField::new("workspace", "m-1")])
+            }
             CompositorRequest::FocusWorkspaceDown => {
-                lua_dispatcher("focus({ workspace = \"m+1\" })")
+                dispatched(&["focus"], vec![LuaField::new("workspace", "m+1")])
             }
             CompositorRequest::MoveFocusedWindowToWorkspaceUp => {
-                lua_dispatcher("window.move({ workspace = \"m-1\" })")
+                dispatched(&["window", "move"], vec![LuaField::new("workspace", "m-1")])
             }
             CompositorRequest::MoveFocusedWindowToWorkspaceDown => {
-                lua_dispatcher("window.move({ workspace = \"m+1\" })")
+                dispatched(&["window", "move"], vec![LuaField::new("workspace", "m+1")])
             }
-            CompositorRequest::FocusPreviousWindow => lua_dispatcher("focus({ last = true })"),
-            CompositorRequest::MaximizeFocused => {
-                lua_dispatcher("window.fullscreen({ mode = \"maximized\" })")
+            CompositorRequest::FocusPreviousWindow => {
+                dispatched(&["focus"], vec![LuaField::new("last", true)])
             }
-            CompositorRequest::CenterFocused => lua_dispatcher("window.center()"),
-            CompositorRequest::PowerOffMonitors => lua_dispatcher("dpms({ action = \"off\" })"),
-            CompositorRequest::Quit => lua_dispatcher("exit()"),
+            CompositorRequest::MaximizeFocused => dispatched(
+                &["window", "fullscreen"],
+                vec![LuaField::new("mode", "maximized")],
+            ),
+            CompositorRequest::CenterFocused => {
+                HyprlandDispatch::Dispatcher(dispatcher_call(&["window", "center"], []))
+            }
+            CompositorRequest::PowerOffMonitors => {
+                dispatched(&["dpms"], vec![LuaField::new("action", "off")])
+            }
+            CompositorRequest::Quit => HyprlandDispatch::Dispatcher(dispatcher_call(&["exit"], [])),
             CompositorRequest::ReloadConfig => HyprlandDispatch::Command("reload"),
             CompositorRequest::Spawn(command) => HyprlandDispatch::Launch(command.clone()),
-            CompositorRequest::ToggleOverview => {
-                HyprlandDispatch::Evaluation(HYPREXPO_OVERVIEW_TOGGLE)
-            }
+            CompositorRequest::ToggleOverview => HyprlandDispatch::Evaluation(vec![LuaCall::new(
+                ["hl", "plugin", "hyprexpo", "expo"],
+                [LuaValue::from("toggle")],
+            )]),
+            CompositorRequest::SetWindowTags { window, tags } => window_retagging(*window, tags),
             CompositorRequest::MoveWorkspaceToIndex { .. }
             | CompositorRequest::MoveNamedWorkspaceToIndex { .. }
             | CompositorRequest::MoveFocusedColumnToIndex(_) => HyprlandDispatch::Unsupported,

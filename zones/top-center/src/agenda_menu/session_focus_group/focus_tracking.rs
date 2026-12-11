@@ -1,7 +1,8 @@
 use iced::{Subscription, Task};
 use sottomano_app_integration::terminal::WindowProcesses;
 use sottomano_compositor_model::{
-    compositor_styling_model::HeatedWindow, compositor_window_state::CompositorWindowState,
+    compositor_styling_model::{HeatLevelBorder, WindowHeat},
+    compositor_window_state::CompositorWindowState,
 };
 use sottomano_panel_nodes::group_indicators::node_tree::{NodeAction, PanelNode};
 use sottomano_surfaces::background_runtime::clock::Clock;
@@ -48,7 +49,6 @@ impl SessionFocusGroup {
         compositor: &CompositorWindowState,
         processes: &WindowProcesses,
     ) -> Task<SessionFocusMessage> {
-        self.readings.shown_titles.observe(compositor);
         self.readings
             .tracker
             .refocus(compositor, processes)
@@ -58,35 +58,26 @@ impl SessionFocusGroup {
     }
 
     #[must_use]
-    pub fn heated_windows(
-        &self,
-        compositor: &CompositorWindowState,
-        config: &Config,
-        clock: Clock,
-    ) -> Vec<HeatedWindow> {
-        let accounting = self
-            .readings
+    pub fn heat_level_borders(&self, config: &Config) -> Vec<HeatLevelBorder> {
+        self.readings
             .tracker
             .ledger
-            .accounted(&config.panel_menus.agenda.session_focus);
-        let now = clock.utc();
-        let mut windows: Vec<_> = compositor.windows.values().collect();
-        windows.sort_by_key(|window| window.id);
-        windows
+            .accounted(&config.panel_menus.agenda.session_focus)
+            .heat_gradient_steps(&config.theme.palette)
             .into_iter()
-            .filter_map(|window| {
-                let shown_titles = self
-                    .readings
-                    .shown_titles
-                    .titles_by_window
-                    .get(&window.id)?;
-                let color = accounting.switch_heat_color(window.id, &config.theme.palette, now)?;
-                let border_color = format!("{:x}", color.to_rgba8());
-                Some(shown_titles.iter().filter_map(move |shown_title| {
-                    HeatedWindow::titled(window.app_id.clone(), shown_title, border_color.clone())
-                }))
+            .map(|gradient_step| HeatLevelBorder {
+                recent_switches: gradient_step.recent_switches,
+                border_color: format!("{:x}", gradient_step.color.to_rgba8()),
             })
-            .flatten()
             .collect()
+    }
+
+    #[must_use]
+    pub fn window_heat(&self, window: u64, config: &Config, clock: Clock) -> WindowHeat {
+        self.readings
+            .tracker
+            .ledger
+            .accounted(&config.panel_menus.agenda.session_focus)
+            .window_heat(window, clock.utc())
     }
 }

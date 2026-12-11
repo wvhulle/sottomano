@@ -13,7 +13,7 @@ sottomano-compositor-model = { path = "../model" }
 club-kdl = { version = "0.14.1", features = ["kdl-rs"] }
 futures.workspace = true
 kdl = { version = "6.7.1", default-features = false, features = ["v1"] }
-niri-ipc = { git = "https://github.com/niri-wm/niri", branch = "main" }
+niri-ipc = { git = "https://github.com/wvhulle/niri", branch = "main" }
 serde_json.workspace = true
 thiserror.workspace = true
 tokio = { workspace = true, features = ["fs", "net", "rt"] }

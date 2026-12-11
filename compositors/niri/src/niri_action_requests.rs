@@ -32,15 +32,16 @@ fn niri_action(request: &CompositorRequest) -> Action {
             reference: WorkspaceReferenceArg::Id(*workspace),
             focus: *focus_follow == FocusFollow::FollowWindow,
         },
-        CompositorRequest::MoveFocusedColumnToIndex(index) => {
-            Action::MoveColumnToIndex { index: *index }
-        }
+        CompositorRequest::MoveFocusedColumnToIndex(index) => Action::MoveColumnToIndex {
+            index: *index,
+            focus: true,
+        },
         CompositorRequest::FocusLeft => Action::FocusColumnLeft {},
         CompositorRequest::FocusRight => Action::FocusColumnRight {},
         CompositorRequest::FocusUp => Action::FocusWindowUp {},
         CompositorRequest::FocusDown => Action::FocusWindowDown {},
-        CompositorRequest::MoveLeft => Action::MoveColumnLeft {},
-        CompositorRequest::MoveRight => Action::MoveColumnRight {},
+        CompositorRequest::MoveLeft => Action::MoveColumnLeft { focus: true },
+        CompositorRequest::MoveRight => Action::MoveColumnRight { focus: true },
         CompositorRequest::FocusWorkspaceUp => Action::FocusWorkspaceUp {},
         CompositorRequest::FocusWorkspaceDown => Action::FocusWorkspaceDown {},
         CompositorRequest::MoveFocusedWindowToWorkspaceUp => {
@@ -49,7 +50,10 @@ fn niri_action(request: &CompositorRequest) -> Action {
         CompositorRequest::MoveFocusedWindowToWorkspaceDown => {
             Action::MoveWindowToWorkspaceDown { focus: true }
         }
-        CompositorRequest::FocusPreviousWindow => Action::FocusWindowPrevious {},
+        CompositorRequest::FocusPreviousWindow => Action::FocusWindowPrevious {
+            scope: None,
+            filter: None,
+        },
         CompositorRequest::ToggleOverview => Action::ToggleOverview {},
         CompositorRequest::MaximizeFocused => Action::MaximizeColumn {},
         CompositorRequest::CenterFocused => Action::CenterColumn {},
@@ -61,6 +65,10 @@ fn niri_action(request: &CompositorRequest) -> Action {
             skip_confirmation: true,
         },
         CompositorRequest::ReloadConfig => Action::LoadConfigFile { path: None },
+        CompositorRequest::SetWindowTags { window, tags } => Action::SetWindowTags {
+            id: *window,
+            tags: tags.iter().cloned().collect(),
+        },
     }
 }
 

@@ -8,9 +8,10 @@ use iced::Task;
 use sottomano_compositor_model::{
     compositor_backend::CompositorFeatureSupport,
     compositor_styling_model::{
-        AppWindowLayout, CompositorStyling, EdgeShadowLook, HeatedWindow, ShellBlurDepth,
-        StylingControl,
+        AppWindowLayout, CompositorStyling, EdgeShadowLook, HeatLevelBorder, ShellBlurDepth,
+        StylingControl, WindowHeat,
     },
+    compositor_window_state::CompositorWindowState,
 };
 use sottomano_panel_nodes::{
     group_indicators::{
@@ -244,7 +245,9 @@ impl CompositorStylingGroup {
         &mut self,
         config: &Config,
         edge_shadow_look: EdgeShadowLook,
-        heated_windows: impl FnOnce() -> Vec<HeatedWindow>,
+        compositor: &CompositorWindowState,
+        heat_level_borders: impl FnOnce() -> Vec<HeatLevelBorder>,
+        window_heat: impl Fn(u64) -> WindowHeat,
     ) -> Task<CompositorStylingMessage> {
         let styling = self.requested_styling();
         let saved = self.switch_heat.reheat(
@@ -252,9 +255,15 @@ impl CompositorStylingGroup {
             styling,
             &config.theme.palette,
             edge_shadow_look,
-            heated_windows,
+            heat_level_borders,
         );
-        followed_rules_save(saved)
+        let retagged = match self.control_support(StylingControl::SwitchHeatBorders) {
+            CompositorFeatureSupport::Available => {
+                self.switch_heat.retag_windows(compositor, window_heat)
+            }
+            CompositorFeatureSupport::Missing => Task::none(),
+        };
+        Task::batch([followed_rules_save(saved), retagged])
     }
 
     fn adopt_styling(&mut self, styling: CompositorStyling) {

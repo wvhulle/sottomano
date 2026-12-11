@@ -1,10 +1,7 @@
 use club_kdl::{KdlDeserialize, KdlSerialize};
-use sottomano_compositor_model::{
-    compositor_styling_model::{
-        CompositorStyling, EdgeShadowLook, EdgeShadowVisibility, HeatedWindow, ShellBlurDepth,
-        StyledSurface, SwitchHeat, escaped_for_regex,
-    },
-    compositor_window_facts::WindowAppId,
+use sottomano_compositor_model::compositor_styling_model::{
+    CompositorStyling, EdgeShadowLook, EdgeShadowVisibility, HeatLevelBorder, ShellBlurDepth,
+    StyledSurface, SwitchHeat,
 };
 
 #[derive(Debug, PartialEq, KdlDeserialize, KdlSerialize)]
@@ -127,7 +124,7 @@ struct LayoutSection {
 #[kdl(name = "window-rule")]
 struct WindowRule {
     #[kdl(child)]
-    matches: Option<WindowMatch>,
+    matches: Option<WindowTagMatch>,
     #[kdl(child(name = "geometry-corner-radius"), unwrap_arg)]
     geometry_corner_radius: Option<f32>,
     #[kdl(child(name = "clip-to-geometry"), unwrap_arg)]
@@ -149,11 +146,9 @@ struct FocusRing {
 
 #[derive(Debug, PartialEq, KdlDeserialize, KdlSerialize)]
 #[kdl(name = "match")]
-struct WindowMatch {
-    #[kdl(property(rename = "app-id"))]
-    app_id: Option<String>,
+struct WindowTagMatch {
     #[kdl(property)]
-    title: String,
+    tag: String,
 }
 
 #[derive(Debug, PartialEq, KdlDeserialize, KdlSerialize)]
@@ -225,25 +220,27 @@ impl LayerRule {
     }
 }
 
-impl From<&HeatedWindow> for WindowRule {
-    fn from(heated: &HeatedWindow) -> Self {
+impl From<&HeatLevelBorder> for WindowRule {
+    fn from(level_border: &HeatLevelBorder) -> Self {
         Self {
-            matches: Some(WindowMatch {
-                app_id: match &heated.app_id {
-                    WindowAppId::Reported(app_id) => {
-                        Some(format!("^{}$", escaped_for_regex(app_id)))
-                    }
-                    WindowAppId::Unreported => None,
-                },
-                title: format!(
-                    "^\\W*{}$",
-                    escaped_for_regex(&heated.title_without_status_prefix)
-                ),
+            matches: Some(WindowTagMatch {
+                tag: format!("^{}$", level_border.window_tag()),
             }),
             geometry_corner_radius: None,
             clip_to_geometry: None,
             focus_ring: None,
-            border: Some(UniformBorder::colored(&heated.border_color)),
+            border: Some(UniformBorder::colored(&level_border.border_color)),
+        }
+    }
+}
+
+impl WindowRule {
+    fn per_heat_level(switch_heat: &SwitchHeat) -> Vec<Self> {
+        match switch_heat {
+            SwitchHeat::Hidden => Vec::new(),
+            SwitchHeat::Shown { level_borders, .. } => {
+                level_borders.iter().map(WindowRule::from).collect()
+            }
         }
     }
 }
@@ -271,7 +268,7 @@ impl SottomanoRules {
             },
             window_rules: [every_window_rule]
                 .into_iter()
-                .chain(switch_heat.heated_windows().iter().map(WindowRule::from))
+                .chain(WindowRule::per_heat_level(switch_heat))
                 .collect(),
         }
     }

@@ -7,7 +7,6 @@ mod focus_session;
 mod focus_timeline;
 mod focus_tracker;
 mod focus_tracking;
-mod shown_window_titles;
 mod sqlite_focus_spans;
 
 use chrono::{DateTime, Utc};
@@ -33,7 +32,6 @@ use self::{
     focus_session::{FOCUS_SESSION_NAME, FocusSessionRun},
     focus_timeline::FocusTimelineChart,
     focus_tracker::FocusTracker,
-    shown_window_titles::ShownWindowTitles,
 };
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -46,7 +44,6 @@ pub struct SessionFocusReadings {
     pub tracker: FocusTracker,
     pub snooze: WarningSnooze,
     pub daily_totals: DailyTotalsGauge,
-    pub shown_titles: ShownWindowTitles,
 }
 
 #[derive(Debug, Clone)]
@@ -107,7 +104,6 @@ impl SessionFocusGroup {
                 tracker,
                 snooze: WarningSnooze::NotSnoozed,
                 daily_totals,
-                shown_titles: ShownWindowTitles::default(),
             },
             focus_session_run: FocusSessionRun {
                 state: row_state(FOCUS_SESSION_NAME),

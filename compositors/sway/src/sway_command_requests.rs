@@ -62,6 +62,7 @@ impl SwayCommand {
             CompositorRequest::MoveWorkspaceToIndex { .. }
             | CompositorRequest::MoveNamedWorkspaceToIndex { .. }
             | CompositorRequest::MoveFocusedColumnToIndex(_)
+            | CompositorRequest::SetWindowTags { .. }
             | CompositorRequest::FocusPreviousWindow
             | CompositorRequest::ToggleOverview
             | CompositorRequest::MaximizeFocused

@@ -28,6 +28,7 @@ pub struct CompositorWindow {
     pub focus: WindowFocus,
     pub tiling: WindowTiling,
     pub urgency: Urgency,
+    pub tags: BTreeSet<String>,
     pub layout: CompositorWindowLayout,
     pub focused_at_monotonic: FocusTimestamp,
 }

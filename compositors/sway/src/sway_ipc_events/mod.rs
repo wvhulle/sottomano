@@ -153,6 +153,7 @@ fn compositor_window(
         } else {
             Urgency::NotUrgent
         },
+        tags: BTreeSet::new(),
         layout: CompositorWindowLayout {
             scrolling_position: ScrollingPosition::OutsideScrolling,
             tile_size: (f64::from(node.rect.width), f64::from(node.rect.height)),

@@ -1,9 +1,9 @@
 use sottomano_compositor_model::compositor_styling_model::{
-    AppWindowLayout, CompositorStyling, EdgeShadowLook, HeatedWindow, ShellBlurDepth,
+    AppWindowLayout, CompositorStyling, EdgeShadowLook, HeatLevelBorder, ShellBlurDepth,
     StyledSurface, SwitchHeat,
 };
 
-use super::{NamespaceMatch, SottomanoRules, WindowAppId};
+use super::{NamespaceMatch, SottomanoRules};
 
 impl From<SottomanoRules> for CompositorStyling {
     fn from(rules: SottomanoRules) -> Self {
@@ -34,22 +34,21 @@ impl From<SottomanoRules> for CompositorStyling {
     }
 }
 
-fn heated_terminal_titled(title: &str) -> SwitchHeat {
+fn two_heat_levels() -> SwitchHeat {
     SwitchHeat::Shown {
         focus_ring_color: "#95e6cb".to_owned(),
         neutral_border_color: "#0b0e14".to_owned(),
-        windows: HeatedWindow::titled(
-            WindowAppId::Reported("kitty".to_owned()),
-            title,
-            "#ffb454".to_owned(),
-        )
-        .into_iter()
-        .collect(),
+        level_borders: vec![
+            HeatLevelBorder {
+                recent_switches: 2,
+                border_color: "#e6b450".to_owned(),
+            },
+            HeatLevelBorder {
+                recent_switches: 3,
+                border_color: "#ffb454".to_owned(),
+            },
+        ],
     }
-}
-
-fn heated_terminal() -> SwitchHeat {
-    heated_terminal_titled("nvim (main) \"notes\".md")
 }
 
 fn styled() -> CompositorStyling {
@@ -63,17 +62,11 @@ fn styled() -> CompositorStyling {
 }
 
 #[test]
-fn a_heated_window_is_matched_by_its_escaped_title() {
-    let rules = SottomanoRules::styled(styled(), &heated_terminal(), EdgeShadowLook::default());
-    let heated_match = rules.window_rules[1].matches.as_ref().unwrap();
-    assert_eq!(heated_match.app_id.as_deref(), Some("^kitty$"));
-    assert_eq!(heated_match.title, "^\\W*nvim \\(main\\) \"notes\"\\.md$");
-}
-
-#[test]
-fn a_spinning_status_prefix_keeps_the_same_rule() {
-    assert_eq!(
-        heated_terminal_titled("✳ enable-flash-attention"),
-        heated_terminal_titled("◐ enable-flash-attention")
-    );
+fn each_heat_level_is_matched_by_its_anchored_tag() {
+    let rules = SottomanoRules::styled(styled(), &two_heat_levels(), EdgeShadowLook::default());
+    let level_tags: Vec<_> = rules.window_rules[1..]
+        .iter()
+        .map(|rule| rule.matches.as_ref().unwrap().tag.as_str())
+        .collect();
+    assert_eq!(level_tags, ["^sottomano-heat-2$", "^sottomano-heat-3$"]);
 }

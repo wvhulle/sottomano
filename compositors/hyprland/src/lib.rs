@@ -1,5 +1,6 @@
 mod hyprland_dispatch_requests;
 mod hyprland_lua_rules;
+mod hyprland_lua_syntax;
 mod hyprland_socket_connection;
 mod hyprland_socket_events;
 mod hyprland_workspace_identity;
@@ -14,8 +15,7 @@ use sottomano_compositor_model::{
     compositor_output_facts::OutputInfo,
     compositor_requests::{CompositorRequest, CompositorRequestFailure},
     compositor_styling_model::{
-        CompositorStyling, EdgeShadowLook, EdgeShadowRendering, StyledSurface, StylingControl,
-        SwitchHeat,
+        CompositorStyling, EdgeShadowLook, EdgeShadowRendering, StylingControl, SwitchHeat,
     },
     compositor_window_state::CompositorUpdate,
     systemd_run_launches::launch_in_user_service,
@@ -25,7 +25,7 @@ use crate::{
     hyprland_dispatch_requests::{
         HyprlandDispatch, hyprland_command_accepted, referenced_workspace_key,
     },
-    hyprland_lua_rules::{general_section, heated_window_rule, hyprland_layer_rule},
+    hyprland_lua_rules::hyprland_rule_calls,
     hyprland_socket_connection::HYPRLAND_SIGNATURE_ENV,
     hyprland_socket_events::{
         hyprland_compositor_updates, hyprland_outputs, hyprland_version, hyprland_window_pids,
@@ -95,8 +95,10 @@ impl CompositorBackend for HyprlandBackend {
             HyprlandDispatch::Dispatcher(dispatcher) => {
                 hyprland_command_accepted(format!("dispatch {dispatcher}")).await
             }
-            HyprlandDispatch::Evaluation(lua_code) => {
-                hyprland_command_accepted(format!("eval {lua_code}")).await
+            HyprlandDispatch::Evaluation(statement_calls) => {
+                let lua_statements: Vec<String> =
+                    statement_calls.iter().map(ToString::to_string).collect();
+                hyprland_command_accepted(format!("eval {}", lua_statements.join("; "))).await
             }
             HyprlandDispatch::Command(command) => {
                 hyprland_command_accepted(command.to_owned()).await
@@ -109,34 +111,10 @@ impl CompositorBackend for HyprlandBackend {
         switch_heat: &SwitchHeat,
         _edge_shadow_look: EdgeShadowLook,
     ) -> Result<String, String> {
-        let config = format!(
-            "hl.config({{\n{}    decoration = {{\n        rounding = {},\n    }},\n}})\n",
-            general_section(styling, switch_heat),
-            styling.layout.window_corner_radius_px.round()
-        );
-        let layer_rules = StyledSurface::ALL
-            .into_iter()
-            .filter_map(|surface| hyprland_layer_rule(surface, styling));
-        let window_rules: Vec<String> = match switch_heat {
-            SwitchHeat::Hidden => Vec::new(),
-            SwitchHeat::Shown {
-                focus_ring_color,
-                windows,
-                ..
-            } => windows
-                .iter()
-                .enumerate()
-                .map(|(heat_index, heated)| {
-                    heated_window_rule(heat_index, heated, focus_ring_color)
-                })
-                .collect(),
-        };
-        Ok([config]
-            .into_iter()
-            .chain(layer_rules)
-            .chain(window_rules)
-            .collect::<Vec<_>>()
-            .join("\n"))
+        Ok(hyprland_rule_calls(styling, switch_heat)
+            .iter()
+            .map(|rule_call| rule_call.to_string() + "\n")
+            .collect())
     }
 
     fn configured_workspace_names(

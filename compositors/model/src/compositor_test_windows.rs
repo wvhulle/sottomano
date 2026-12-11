@@ -1,3 +1,5 @@
+use std::collections::BTreeSet;
+
 use crate::{
     compositor_window_facts::{
         FocusTimestamp, Urgency, WindowAppId, WindowFocus, WindowPid, WindowTiling, WindowTitle,
@@ -17,6 +19,7 @@ pub fn unplaced_compositor_window(id: u64) -> CompositorWindow {
         focus: WindowFocus::Unfocused,
         tiling: WindowTiling::Tiled,
         urgency: Urgency::NotUrgent,
+        tags: BTreeSet::new(),
         layout: CompositorWindowLayout::default(),
         focused_at_monotonic: FocusTimestamp::NeverFocused,
     }

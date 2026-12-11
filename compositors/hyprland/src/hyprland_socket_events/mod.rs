@@ -44,6 +44,8 @@ struct HyprlandClient {
     pid: i32,
     #[serde(rename = "focusHistoryID")]
     focus_history_id: i64,
+    #[serde(default)]
+    tags: Vec<String>,
 }
 
 fn mapped_by_default() -> bool {
@@ -220,6 +222,7 @@ fn compositor_state(
                     WindowTiling::Tiled
                 },
                 urgency: Urgency::NotUrgent,
+                tags: client.tags.iter().cloned().collect(),
                 layout: CompositorWindowLayout {
                     scrolling_position: ScrollingPosition::OutsideScrolling,
                     tile_size: (f64::from(client.size[0]), f64::from(client.size[1])),

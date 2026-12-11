@@ -1,4 +1,4 @@
-use std::{error::Error, fmt};
+use std::{collections::BTreeSet, error::Error, fmt};
 
 use sottomano_toml_config::panel_menus::gaming_menu::gamepad_bindings::CompositorAction;
 
@@ -40,6 +40,10 @@ pub enum CompositorRequest {
     PowerOffMonitors,
     Quit,
     ReloadConfig,
+    SetWindowTags {
+        window: u64,
+        tags: BTreeSet<String>,
+    },
 }
 
 impl From<CompositorAction> for CompositorRequest {
