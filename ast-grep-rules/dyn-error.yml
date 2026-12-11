@@ -1,0 +1,13 @@
+id: dyn-error
+language: rust
+severity: error
+message: "`$ERASED` erases the error type, so callers cannot match on what went wrong."
+labels:
+  ERASED:
+    style: primary
+    message: return a typed error enum instead
+note: "Define an error enum (thiserror) with one variant per failure, wrapping each source error with #[from] or #[source], and return Result<_, ThatEnum>. When the error is only logged, log the concrete error where it happens and return a payload-free variant."
+rule:
+  kind: dynamic_type
+  pattern: $ERASED
+  regex: ^dyn\s+((std|core)::)?(error::)?Error\b

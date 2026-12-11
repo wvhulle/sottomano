@@ -1,14 +1,17 @@
 mod commands;
 mod session_bus_reach;
 
-use std::{error::Error, process::ExitCode};
+use std::process::ExitCode;
 
 use clap::{Parser, Subcommand};
 
 use self::{
     commands::{
-        close::CloseArguments, notify::NotifyArguments, quiet::QuietArguments,
-        shell_report::ShellReportArguments, terminal_open::open_terminal_beside_focus,
+        close::CloseArguments,
+        notify::{NotifyArguments, NotifyFailure},
+        quiet::{QuietArguments, QuietFailure},
+        shell_report::{ShellReportArguments, ShellReportFailure},
+        terminal_open::open_terminal_beside_focus,
     },
     session_bus_reach::{SessionBusReach, reach_session_bus},
 };
@@ -61,8 +64,20 @@ enum TerminalAction {
     Open,
 }
 
+#[derive(Debug, thiserror::Error)]
+enum ControlFailure {
+    #[error("session bus: {0}")]
+    Bus(#[from] zbus::Error),
+    #[error("{0}")]
+    ShellReport(#[from] ShellReportFailure),
+    #[error("{0}")]
+    Notify(#[from] NotifyFailure),
+    #[error("{0}")]
+    Quiet(#[from] QuietFailure),
+}
+
 #[tokio::main(flavor = "current_thread")]
-async fn main() -> Result<ExitCode, Box<dyn Error>> {
+async fn main() -> Result<ExitCode, ControlFailure> {
     let command_line = ControlCommandLine::parse();
     let connection = match reach_session_bus().await? {
         SessionBusReach::Reached(connection) => connection,

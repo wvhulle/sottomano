@@ -1,4 +1,4 @@
-use std::{error::Error, sync::Arc};
+use std::error::Error;
 
 use corredo::value_controls::{
     SliderEffect, SliderGesture, SliderMessage, SourceTracking, ValueWrite, WriteOutcome,
@@ -15,14 +15,12 @@ impl ControlMessage {
         write: impl Future<Output = Result<(), WriteError>> + Send + 'static,
     ) -> Task<ControlMessage> {
         let device_write = async move {
-            write
-                .await
-                .map_err(|write_error| ControlWriteFailure::Rejected(Arc::new(write_error)))
+            write.await.map_err(|write_error| {
+                tracing::warn!("{label}: {write_error}");
+                ControlWriteFailure::Rejected
+            })
         };
         Task::perform(device_write, move |write_outcome| {
-            if let Err(write_failure) = &write_outcome {
-                tracing::warn!("{label}: {write_failure}");
-            }
             ControlMessage::DeviceAccepted {
                 value,
                 write_outcome,
@@ -36,8 +34,10 @@ impl ControlMessage {
     ) -> ControlMessage {
         ControlMessage::Persisted {
             value,
-            write_outcome: store_outcome
-                .map_err(|store_failure| ControlWriteFailure::Rejected(Arc::new(store_failure))),
+            write_outcome: store_outcome.map_err(|store_failure| {
+                tracing::warn!("slider setting not saved: {store_failure}");
+                ControlWriteFailure::Rejected
+            }),
         }
     }
 }
@@ -57,7 +57,7 @@ impl SliderControl {
                 self.expanding_slider
                     .update(SliderMessage::AbsoluteWritten {
                         value,
-                        outcome: slider_write_outcome(&write_outcome),
+                        outcome: slider_write_outcome(write_outcome),
                     }),
             ),
             ControlMessage::Persisted {
@@ -68,14 +68,14 @@ impl SliderControl {
                     .expanding_slider
                     .update(SliderMessage::AbsoluteWritten {
                         value,
-                        outcome: slider_write_outcome(&write_outcome),
+                        outcome: slider_write_outcome(write_outcome),
                     });
                 match write_outcome {
                     Ok(()) => {
                         self.expanding_slider
                             .update(SliderMessage::SourceReported(value));
                     }
-                    Err(store_failure) => tracing::warn!("slider value not saved: {store_failure}"),
+                    Err(ControlWriteFailure::Rejected) => {}
                 }
                 into_action(follow_up)
             }
@@ -147,7 +147,7 @@ impl From<SliderGesture> for ControlMessage {
     }
 }
 
-fn slider_write_outcome(write_outcome: &Result<(), ControlWriteFailure>) -> WriteOutcome {
+fn slider_write_outcome(write_outcome: Result<(), ControlWriteFailure>) -> WriteOutcome {
     match write_outcome {
         Ok(()) => WriteOutcome::Accepted,
         Err(_) => WriteOutcome::Rejected,

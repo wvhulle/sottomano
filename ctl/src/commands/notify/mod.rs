@@ -62,26 +62,35 @@ impl NotificationOutcome {
             | NotificationOutcome::Closed { id } => *id,
         }
     }
+}
 
-    fn from_signal(message: Message) -> Option<Self> {
+enum OutcomeSignalFailure {
+    Unrelated,
+    Unreadable(zbus::Error),
+}
+
+impl TryFrom<Message> for NotificationOutcome {
+    type Error = OutcomeSignalFailure;
+
+    fn try_from(message: Message) -> Result<Self, Self::Error> {
         if let Some(invoked) = ActionInvoked::from_message(message.clone()) {
-            let arguments = invoked.args().unwrap();
-            return Some(NotificationOutcome::Invoked {
+            let arguments = invoked.args().map_err(OutcomeSignalFailure::Unreadable)?;
+            return Ok(NotificationOutcome::Invoked {
                 id: arguments.id,
                 action_key: arguments.action_key,
             });
         }
         if let Some(replied) = NotificationReplied::from_message(message.clone()) {
-            let arguments = replied.args().unwrap();
-            return Some(NotificationOutcome::Replied {
+            let arguments = replied.args().map_err(OutcomeSignalFailure::Unreadable)?;
+            return Ok(NotificationOutcome::Replied {
                 id: arguments.id,
                 reply_text: arguments.text,
             });
         }
-        let closed = NotificationClosed::from_message(message)?;
-        Some(NotificationOutcome::Closed {
-            id: closed.args().unwrap().id,
-        })
+        let closed =
+            NotificationClosed::from_message(message).ok_or(OutcomeSignalFailure::Unrelated)?;
+        let arguments = closed.args().map_err(OutcomeSignalFailure::Unreadable)?;
+        Ok(NotificationOutcome::Closed { id: arguments.id })
     }
 }
 
@@ -159,7 +168,13 @@ impl NotifyArguments {
             return Ok(());
         }
         let own_outcomes = outcome_signals
-            .try_filter_map(|message| ready(Ok(NotificationOutcome::from_signal(message))))
+            .try_filter_map(|message| {
+                ready(match NotificationOutcome::try_from(message) {
+                    Ok(outcome) => Ok(Some(outcome)),
+                    Err(OutcomeSignalFailure::Unrelated) => Ok(None),
+                    Err(OutcomeSignalFailure::Unreadable(read_failure)) => Err(read_failure),
+                })
+            })
             .try_filter(|outcome| ready(outcome.id() == id));
         let outcome = pin!(own_outcomes).try_next().await?;
         match outcome {

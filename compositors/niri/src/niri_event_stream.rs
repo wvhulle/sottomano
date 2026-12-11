@@ -1,4 +1,4 @@
-use std::{env, error::Error, fmt, process, time::Duration};
+use std::{env, fmt, io, process, time::Duration};
 
 use futures::{SinkExt, Stream, StreamExt, stream};
 use niri_ipc::{
@@ -27,30 +27,60 @@ fn exit_without_niri(reason: &dyn fmt::Display) -> ! {
     process::exit(1)
 }
 
-type NiriSubscribeFailure = Box<dyn Error + Send + Sync>;
+#[derive(Debug, thiserror::Error)]
+enum NiriSubscribeFailure {
+    #[error("{SOCKET_PATH_ENV} is not set")]
+    SocketUnset,
+    #[error("connecting to the niri socket: {0}")]
+    Connect(#[source] io::Error),
+    #[error("encoding the event stream request: {0}")]
+    EncodeRequest(#[source] serde_json::Error),
+    #[error("niri socket: {0}")]
+    Socket(#[from] LinesCodecError),
+    #[error("socket closed before replying")]
+    ClosedBeforeReply,
+    #[error("decoding niri's reply: {0}")]
+    DecodeReply(#[source] serde_json::Error),
+    #[error("unexpected reply {0:?}")]
+    UnexpectedReply(Box<Response>),
+    #[error("niri refused the event stream: {0}")]
+    Refused(String),
+}
+
+#[derive(Debug, thiserror::Error)]
+enum NiriEventReadFailure {
+    #[error("{0}")]
+    Socket(#[from] LinesCodecError),
+    #[error("decoding an event: {0}")]
+    Decode(#[from] serde_json::Error),
+}
 
 async fn subscribe_to_niri_events() -> Result<Framed<UnixStream, LinesCodec>, NiriSubscribeFailure>
 {
-    let socket_path =
-        env::var_os(SOCKET_PATH_ENV).ok_or_else(|| format!("{SOCKET_PATH_ENV} is not set"))?;
-    let mut niri_lines = Framed::new(UnixStream::connect(socket_path).await?, LinesCodec::new());
-    niri_lines
-        .send(serde_json::to_string(&Request::EventStream)?)
-        .await?;
+    let socket_path = env::var_os(SOCKET_PATH_ENV).ok_or(NiriSubscribeFailure::SocketUnset)?;
+    let socket = UnixStream::connect(socket_path)
+        .await
+        .map_err(NiriSubscribeFailure::Connect)?;
+    let mut niri_lines = Framed::new(socket, LinesCodec::new());
+    let request_line = serde_json::to_string(&Request::EventStream)
+        .map_err(NiriSubscribeFailure::EncodeRequest)?;
+    niri_lines.send(request_line).await?;
     let reply_line = niri_lines
         .next()
         .await
-        .ok_or("socket closed before replying")??;
-    match serde_json::from_str::<Reply>(&reply_line)? {
+        .ok_or(NiriSubscribeFailure::ClosedBeforeReply)??;
+    match serde_json::from_str::<Reply>(&reply_line).map_err(NiriSubscribeFailure::DecodeReply)? {
         Ok(Response::Handled) => Ok(niri_lines),
-        Ok(unexpected_response) => Err(format!("unexpected reply {unexpected_response:?}").into()),
-        Err(rejection) => Err(rejection.into()),
+        Ok(unexpected_response) => Err(NiriSubscribeFailure::UnexpectedReply(Box::new(
+            unexpected_response,
+        ))),
+        Err(rejection) => Err(NiriSubscribeFailure::Refused(rejection)),
     }
 }
 
 fn decoded_niri_event(event_line: Result<String, LinesCodecError>) -> Event {
     let decoded = event_line
-        .map_err(NiriSubscribeFailure::from)
+        .map_err(NiriEventReadFailure::from)
         .and_then(|event_line| Ok(serde_json::from_str::<Event>(&event_line)?));
     match decoded {
         Ok(event) => event,

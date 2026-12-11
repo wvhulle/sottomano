@@ -9,6 +9,7 @@ license.workspace = true
 workspace = true
 
 [dependencies]
+thiserror.workspace = true
 sottomano-surfaces = { path = "../surfaces" }
 corredo = { path = "../corredo", features = ["chrono", "karaoke", "markup"] }
 sottomano-toml-config = { path = "../toml-config" }

@@ -1,0 +1,10 @@
+id: dyn-error
+valid:
+  - "fn run() -> Result<(), SetupFailure> { Ok(()) }"
+  - "fn draw(shape: &dyn Shape) {}"
+  - "enum Failure { Rejected }"
+invalid:
+  - "fn main() -> Result<(), Box<dyn Error>> { Ok(()) }"
+  - "type Failure = Box<dyn std::error::Error + Send + Sync>;"
+  - "enum Failure { Rejected(Arc<dyn Error + Send + Sync>) }"
+  - "fn erased(failure: &dyn error::Error) {}"

@@ -2,7 +2,7 @@ pub mod sqlite_compositor_styling;
 pub mod styling_group_node;
 pub mod switch_heat_borders;
 
-use std::{io, sync::Arc};
+use std::io;
 
 use iced::Task;
 use sottomano_compositor_model::{
@@ -92,7 +92,10 @@ fn report_unsaved_rules(save_error: &RulesSaveError) {
 }
 
 fn written_outcome(written: Result<(), StoreError>) -> Result<(), ControlWriteFailure> {
-    written.map_err(|store_error| ControlWriteFailure::Rejected(Arc::new(store_error)))
+    written.map_err(|store_error| {
+        tracing::warn!("compositor styling not saved: {store_error}");
+        ControlWriteFailure::Rejected
+    })
 }
 
 fn followed_rules_save(saved: Result<SaveStep, RulesSaveError>) -> Task<CompositorStylingMessage> {

@@ -1,11 +1,14 @@
-use std::{error::Error, fmt, fs, path::Path, process::ExitCode};
+use std::{error::Error, fmt, fs, io, path::Path, process::ExitCode};
 
 use clap::{Parser, Subcommand, ValueEnum};
 use sottomano_toml_config::default_config_toml;
+use toml::ser;
 
 use crate::{
-    documentation_site::{DocumentationSiteSources, build_documentation_site},
-    icon_set_fetching::fetch_icon_sets,
+    documentation_site::{
+        DocumentationSiteError, DocumentationSiteSources, build_documentation_site,
+    },
+    icon_set_fetching::{IconSetFetchError, fetch_icon_sets},
 };
 
 mod documentation_site;
@@ -114,7 +117,21 @@ impl GeneratedSection {
     }
 }
 
-fn fenced_default_config() -> Result<String, Box<dyn Error>> {
+#[derive(Debug, thiserror::Error)]
+enum XtaskFailure {
+    #[error("printing the default configuration: {0}")]
+    DefaultConfig(#[from] ser::Error),
+    #[error("{CONFIGURATION_DOCS}: {source}")]
+    ConfigurationDocs { source: io::Error },
+    #[error("{0}")]
+    SectionSplice(#[from] SectionSpliceError),
+    #[error("{0}")]
+    IconSets(#[from] IconSetFetchError),
+    #[error("{0}")]
+    DocumentationSite(#[from] DocumentationSiteError),
+}
+
+fn fenced_default_config() -> Result<String, ser::Error> {
     Ok(format!(
         "```toml\n{}\n```",
         default_config_toml()?.trim_end()
@@ -127,9 +144,10 @@ enum DocsMode {
     Write,
 }
 
-fn update_config_docs(docs_mode: DocsMode) -> Result<ExitCode, Box<dyn Error>> {
+fn update_config_docs(docs_mode: DocsMode) -> Result<ExitCode, XtaskFailure> {
     let docs_path = Path::new(WORKSPACE_ROOT).join(CONFIGURATION_DOCS);
-    let current_markdown = fs::read_to_string(&docs_path)?;
+    let current_markdown = fs::read_to_string(&docs_path)
+        .map_err(|source| XtaskFailure::ConfigurationDocs { source })?;
     let updated_markdown =
         DEFAULT_CONFIG_SECTION.spliced_markdown(&current_markdown, &fenced_default_config()?)?;
     if updated_markdown == current_markdown {
@@ -143,12 +161,13 @@ fn update_config_docs(docs_mode: DocsMode) -> Result<ExitCode, Box<dyn Error>> {
         );
         return Ok(ExitCode::FAILURE);
     }
-    fs::write(&docs_path, updated_markdown)?;
+    fs::write(&docs_path, updated_markdown)
+        .map_err(|source| XtaskFailure::ConfigurationDocs { source })?;
     println!("updated the default config in {CONFIGURATION_DOCS}");
     Ok(ExitCode::SUCCESS)
 }
 
-fn main() -> Result<ExitCode, Box<dyn Error>> {
+fn main() -> Result<ExitCode, XtaskFailure> {
     match XtaskCommandLine::parse().task {
         MaintenanceTask::UpdateConfigDocs { docs_mode } => update_config_docs(docs_mode),
         MaintenanceTask::FetchIconSets => {

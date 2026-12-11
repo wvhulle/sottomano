@@ -1,12 +1,11 @@
 use std::{
     env,
-    error::Error,
     ffi::OsStr,
-    iter,
+    io, iter,
     num::NonZeroUsize,
     os::unix::ffi::OsStrExt,
     path::{Path, PathBuf},
-    process::Command,
+    process::{Command, ExitStatus},
     sync::atomic::{AtomicUsize, Ordering},
     thread,
     time::Instant,
@@ -84,12 +83,32 @@ fn default_render_jobs() -> NonZeroUsize {
         .unwrap_or(NonZeroUsize::MIN)
 }
 
-fn select_demos(demo_names: &[String]) -> Result<Vec<&'static Demo>, Box<dyn Error>> {
+#[derive(Debug, thiserror::Error)]
+enum RecorderFailure {
+    #[error("no demo is named {0}")]
+    UnknownDemo(String),
+    #[error("finding this executable: {0}")]
+    OwnExecutable(#[source] io::Error),
+    #[error("demos failed to render: {}", .0.join(", "))]
+    DemosFailed(Vec<&'static str>),
+    #[error("resolving the output directory: {0}")]
+    OutputDirectory(#[source] io::Error),
+}
+
+#[derive(Debug, thiserror::Error)]
+enum ChildRenderFailure {
+    #[error("cannot start the renderer: {0}")]
+    Spawn(#[from] io::Error),
+    #[error("{status}\n{stderr}")]
+    Exited { status: ExitStatus, stderr: String },
+}
+
+fn select_demos(demo_names: &[String]) -> Result<Vec<&'static Demo>, RecorderFailure> {
     if let Some(unknown_name) = demo_names
         .iter()
         .find(|demo_name| DEMOS.iter().all(|demo| demo.name != demo_name.as_str()))
     {
-        return Err(format!("no demo is named {unknown_name}").into());
+        return Err(RecorderFailure::UnknownDemo(unknown_name.clone()));
     }
     Ok(DEMOS
         .iter()
@@ -103,7 +122,11 @@ fn render_single_demo(demo: &'static Demo, output: &Path) {
     animation_recording::record(demo, booting_clock(), output);
 }
 
-fn render_in_child_process(executable: &Path, demo: &Demo, output: &Path) -> Result<(), String> {
+fn render_in_child_process(
+    executable: &Path,
+    demo: &Demo,
+    output: &Path,
+) -> Result<(), ChildRenderFailure> {
     let child_output = Command::new(executable)
         .arg(RENDER_IN_THIS_PROCESS_COMMAND)
         .arg(demo.name)
@@ -114,21 +137,25 @@ fn render_in_child_process(executable: &Path, demo: &Demo, output: &Path) -> Res
             LAVAPIPE_THREADS_PER_DEMO.to_string(),
         )
         .env(ICED_TEST_BACKEND_VARIABLE, RECORDING_BACKEND)
-        .output()
-        .map_err(|spawn_error| spawn_error.to_string())?;
+        .output()?;
     if child_output.status.success() {
         Ok(())
     } else {
-        Err(format!(
-            "{}\n{}",
-            child_output.status,
-            OsStr::from_bytes(&child_output.stderr).display()
-        ))
+        Err(ChildRenderFailure::Exited {
+            status: child_output.status,
+            stderr: OsStr::from_bytes(&child_output.stderr)
+                .display()
+                .to_string(),
+        })
     }
 }
 
-fn render_demos(demos: &[&Demo], jobs: NonZeroUsize, output: &Path) -> Result<(), Box<dyn Error>> {
-    let executable = env::current_exe()?;
+fn render_demos(
+    demos: &[&'static Demo],
+    jobs: NonZeroUsize,
+    output: &Path,
+) -> Result<(), RecorderFailure> {
+    let executable = env::current_exe().map_err(RecorderFailure::OwnExecutable)?;
     let next_demo_position = AtomicUsize::new(0);
     let finished_demo_count = AtomicUsize::new(0);
     let run_started = Instant::now();
@@ -160,7 +187,7 @@ fn render_demos(demos: &[&Demo], jobs: NonZeroUsize, output: &Path) -> Result<()
             })
             .collect::<Vec<_>>()
     };
-    let failed_demos: Vec<&str> = thread::scope(|scope| {
+    let failed_demos: Vec<&'static str> = thread::scope(|scope| {
         let workers: Vec<_> = (0..jobs.get())
             .map(|_| scope.spawn(render_queued_demos))
             .collect();
@@ -170,7 +197,7 @@ fn render_demos(demos: &[&Demo], jobs: NonZeroUsize, output: &Path) -> Result<()
             .collect()
     });
     if !failed_demos.is_empty() {
-        return Err(format!("demos failed to render: {}", failed_demos.join(", ")).into());
+        return Err(RecorderFailure::DemosFailed(failed_demos));
     }
     eprintln!(
         "recorded {} demos in {:.0}s",
@@ -180,8 +207,10 @@ fn render_demos(demos: &[&Demo], jobs: NonZeroUsize, output: &Path) -> Result<()
     Ok(())
 }
 
-fn print_preview_commands(demos: &[&Demo], output_root: &Path) -> Result<(), Box<dyn Error>> {
-    let output_root = output_root.canonicalize()?;
+fn print_preview_commands(demos: &[&Demo], output_root: &Path) -> Result<(), RecorderFailure> {
+    let output_root = output_root
+        .canonicalize()
+        .map_err(RecorderFailure::OutputDirectory)?;
     demos.iter().for_each(|demo| {
         println!(
             "xdg-open {}",
@@ -198,7 +227,7 @@ fn seconds_since(started: Instant) -> f32 {
         .as_secs_f32()
 }
 
-fn main() -> Result<(), Box<dyn Error>> {
+fn main() -> Result<(), RecorderFailure> {
     match CommandLine::parse().recorder_command {
         RecorderCommand::List => {
             DEMOS

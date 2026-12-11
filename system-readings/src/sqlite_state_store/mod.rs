@@ -1,14 +1,14 @@
 pub mod table_schema;
 pub mod write_rate_limit;
 
-use std::{env, error::Error, fs, io, num::TryFromIntError, path::PathBuf, time::Duration};
+use std::{env, fs, io, num::TryFromIntError, path::PathBuf, time::Duration};
 
 use chrono::ParseError;
 use diesel::{
     Connection, ConnectionError, SqliteConnection, connection::SimpleConnection,
     result::Error as DieselError,
 };
-use diesel_migrations::{EmbeddedMigrations, MigrationHarness, embed_migrations};
+use diesel_migrations::{EmbeddedMigrations, MigrationError, MigrationHarness, embed_migrations};
 
 use crate::blocking_background_work::{Panicked, blocking_poll};
 
@@ -23,7 +23,9 @@ pub enum StoreError {
     #[error("database error: {0}")]
     Database(#[from] DieselError),
     #[error("schema migration failed: {0}")]
-    Migration(#[from] Box<dyn Error + Send + Sync>),
+    Migration(#[from] MigrationError),
+    #[error("schema migration failed: {reason}")]
+    UnrecognizedMigration { reason: String },
     #[error("stored number is out of range: {0}")]
     OutOfRange(#[from] TryFromIntError),
     #[error("stored date or time is malformed: {0}")]
@@ -47,7 +49,19 @@ pub fn migrated_in_memory_store() -> SqliteConnection {
 }
 
 pub fn migrate_state_store() -> Result<(), StoreError> {
-    connect_state_store()?.run_pending_migrations(MIGRATIONS)?;
+    connect_state_store()?
+        .run_pending_migrations(MIGRATIONS)
+        .map_err(
+            |erased_failure| match erased_failure.downcast::<DieselError>() {
+                Ok(database_failure) => StoreError::Database(*database_failure),
+                Err(erased_failure) => match erased_failure.downcast::<MigrationError>() {
+                    Ok(migration_failure) => StoreError::Migration(*migration_failure),
+                    Err(unrecognized_failure) => StoreError::UnrecognizedMigration {
+                        reason: unrecognized_failure.to_string(),
+                    },
+                },
+            },
+        )?;
     Ok(())
 }
 

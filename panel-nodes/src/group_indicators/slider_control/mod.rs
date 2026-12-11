@@ -4,13 +4,7 @@ mod slider_control_updates;
 mod slider_control_views;
 pub mod slider_look;
 
-use std::{
-    borrow::Cow,
-    error::Error,
-    fmt::{self, Display, Formatter},
-    ops::RangeInclusive,
-    sync::Arc,
-};
+use std::{borrow::Cow, ops::RangeInclusive};
 
 use chrono::Locale;
 use corredo::value_controls::{ExpandingSlider, ScrollWrites, SecondaryPress};
@@ -134,17 +128,9 @@ pub enum ControlMessage {
     Right,
 }
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ControlWriteFailure {
-    Rejected(Arc<dyn Error + Send + Sync>),
-}
-
-impl Display for ControlWriteFailure {
-    fn fmt(&self, formatter: &mut Formatter<'_>) -> fmt::Result {
-        match self {
-            ControlWriteFailure::Rejected(write_error) => write!(formatter, "{write_error}"),
-        }
-    }
+    Rejected,
 }
 
 pub enum Action {

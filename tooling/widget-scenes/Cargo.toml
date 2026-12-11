@@ -9,6 +9,7 @@ publish = false
 workspace = true
 
 [dependencies]
+thiserror.workspace = true
 sottomano-app-integration = { path = "../../app-integration" }
 sottomano-surfaces = { path = "../../surfaces" }
 sottomano-toml-config = { path = "../../toml-config" }

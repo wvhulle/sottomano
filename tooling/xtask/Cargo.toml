@@ -9,6 +9,7 @@ publish = false
 workspace = true
 
 [dependencies]
+thiserror.workspace = true
 sottomano-toml-config = { path = "../../toml-config" }
 clap.workspace = true
 flate2 = "1.1.10"
