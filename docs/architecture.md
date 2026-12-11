@@ -43,7 +43,7 @@ The repository is a cargo workspace:
   scenes crate each wrap them in their own message type.
 - `tooling/widget-scenes/` holds the widget fixtures and scenes, and the
   scripted session that plays steps on them, for the windowed tester, the UI
-  regression tests and the `.ice` scenarios in `menus/tests/`.
+  regression tests and the `.ice` scenarios in `tooling/widget-scenes/tests/`.
 - `tooling/tour-recordings/` renders the demos of the guide and the README.
 
 ## Startup

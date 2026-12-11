@@ -185,7 +185,7 @@ Three places share the widget fixtures:
   boots a scene in `iced_test`'s emulator on a scripted clock and plays steps.
 - `sottomano-tour-recordings` holds the demos, each a scene plus a script, and
   renders them into the recordings of the guide and the README.
-- `menus/tests/` holds the UI regression tests, which play their own
+- `tooling/widget-scenes/tests/` holds the UI regression tests, which play their own
   steps on the same scenes.
 
 ## Tour recordings
@@ -232,7 +232,7 @@ flowchart LR
     demo_scripts --> animation_recorder
   end
 
-  subgraph widget_tests [menus/tests]
+  subgraph widget_tests [tooling/widget-scenes/tests]
     ui_regressions["UI regression tests<br>screenshot hashes, tiny-skia"]
     ice_scenarios[".ice scenarios"]
   end
@@ -296,7 +296,7 @@ blinks its cursor from the real clock, so no demo types into one.
 
 ### UI regression tests
 
-`menus/tests/ui_regressions/` has one module per UI part: toasts,
+`tooling/widget-scenes/tests/ui_regressions/` has one module per UI part: toasts,
 group menus, hover cards, panel faces and the bottom panel. Each test boots a
 scene, plays a few steps and compares the SHA-256 of the screenshot with
 `snapshots/<renderer>/<part>/<name>.sha256` next to the tests. A missing hash
@@ -308,8 +308,8 @@ They are slow, so they are `#[ignore]`d and a plain `cargo test` skips them.
 Run them with `--ignored`:
 
 ```bash
-cargo test -p sottomano-menus --test ui_regressions -- --ignored
-cargo test -p sottomano-menus --test ui_regressions toasts -- --ignored
+cargo test -p sottomano-widget-scenes --test ui_regressions -- --ignored
+cargo test -p sottomano-widget-scenes --test ui_regressions toasts -- --ignored
 ```
 
 `.cargo/config.toml` sets `ICED_TEST_BACKEND=tiny-skia`, which `iced_test`'s
@@ -322,7 +322,7 @@ processes it renders in, because only wgpu draws the backdrop blur.
 `cargo run -p sottomano-widget-scenes` opens the scenes in a real window with
 the iced tester attached, which switches between presets and records
 interactions as `.ice` scenarios. Scenarios saved in
-`menus/tests/ice/<part>/` run with `cargo test` (and so in CI), one
+`tooling/widget-scenes/tests/ice/<part>/` run with `cargo test` (and so in CI), one
 test per directory; `expect` sees plain text widgets, not rich text such as
 toast bodies.
 

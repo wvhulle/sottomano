@@ -12,7 +12,7 @@ After twenty years of GNOME and KDE Plasma I wanted a desktop that never asks
 for attention but answers when I look, with the widgets I kept missing there.
 Sottomano is written in Rust, so readings arrive as streams from compositor IPC,
 D-Bus, PipeWire and native libraries instead of polled commands, and each one
-explains itself in a hover card whose top line says what a click does.
+explains itself in a hover card that also says what a click does.
 
 Previous work:
 

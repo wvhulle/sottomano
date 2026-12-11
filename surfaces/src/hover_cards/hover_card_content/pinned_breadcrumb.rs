@@ -1,11 +1,15 @@
-use corredo::{popovers::anchor_marker, theming::text_color};
+use corredo::{
+    popovers::anchor_marker,
+    theming::{FrameStyle, text_color},
+};
 use iced::{
-    Element, Length,
+    Element, Length, Padding,
     alignment::Vertical,
-    widget::{container, row, rule},
+    border::Radius,
+    widget::{container, row},
 };
 
-use super::HoverCardContent;
+use super::{HoverCardContent, attached_panel::recessed_block};
 use crate::{
     glyph_icons::{
         glyph_button::glyph_button,
@@ -20,21 +24,24 @@ impl HoverCardContent<'_> {
     pub(super) fn breadcrumb_block(
         &self,
         breadcrumb: &PinnedBreadcrumb,
+        frame: FrameStyle,
+        corners: Radius,
     ) -> Element<'static, PopupMessage> {
+        let spacing = &self.config.theme.spacing;
         let group_name = self.small_dim_text(breadcrumb.group_title.to_string());
         let pinned_entry = match &breadcrumb.pin.entry {
             GroupMenuPin::Group(_) => self.small_dim_text("whole group".to_owned()),
-            GroupMenuPin::Item(indicator_key) => self.bold_title(&indicator_key.name),
+            GroupMenuPin::Item(indicator_key) => self.small_text(indicator_key.name.to_string()),
         };
         let trail: Element<'static, PopupMessage> = row([
             group_name.into(),
             self.small_dim_text("\u{203a}".to_owned()).into(),
             pinned_entry.into(),
         ])
-        .spacing(self.config.theme.spacing.item_gap)
+        .spacing(spacing.item_gap)
         .align_y(Vertical::Center)
         .into();
-        container(
+        let padded_strip = container(
             row([
                 container(trail)
                     .padding(self.title_padding())
@@ -42,17 +49,15 @@ impl HoverCardContent<'_> {
                     .into(),
                 self.pin_control((*breadcrumb.pin).clone()),
             ])
-            .spacing(self.config.theme.spacing.item_gap)
+            .spacing(spacing.item_gap)
             .align_y(Vertical::Center),
         )
-        .padding(self.config.theme.spacing.surface_inset)
-        .into()
-    }
-
-    pub(super) fn separator_rule(&self) -> Element<'static, PopupMessage> {
-        rule::horizontal(self.config.theme.line_widths.outlines_and_dividers)
-            .style(rule::default)
-            .into()
+        .padding(
+            Padding::ZERO
+                .vertical(spacing.item_gap)
+                .horizontal(spacing.surface_inset),
+        );
+        recessed_block(padded_strip.into(), frame, corners)
     }
 
     fn pin_control(&self, panel_pin: PanelPin) -> Element<'static, PopupMessage> {

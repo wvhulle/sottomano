@@ -13,7 +13,7 @@ use iced::{
 };
 use sottomano_toml_config::severity::Severity;
 
-use super::HoverCardContent;
+use super::{CardBlockOrder, HoverCardContent};
 use crate::{
     glyph_icons::{
         glyph_button::glyph_button,
@@ -34,6 +34,7 @@ impl HoverCardContent<'_> {
         let alerts_view = (!alerts.is_empty()).then(|| self.alerts_block(alerts));
         Column::with_children(gestures_view.into_iter().chain(alerts_view))
             .spacing(self.config.theme.spacing.group_gap)
+            .padding(self.shell_padding())
             .into()
     }
 
@@ -119,8 +120,31 @@ impl HoverCardContent<'_> {
         attached_content: Element<'static, PopupMessage>,
         frame: FrameStyle,
     ) -> Element<'static, PopupMessage> {
+        let square_corners = Radius::from(0.0);
+        let edged_blocks = match self.block_order {
+            CardBlockOrder::TitleOnTop => [
+                self.recessed_edge(),
+                recessed_block(
+                    attached_content,
+                    frame,
+                    square_corners.bottom(frame.corner_radius_px),
+                ),
+            ],
+            CardBlockOrder::GesturesOnTop => [
+                recessed_block(
+                    attached_content,
+                    frame,
+                    square_corners.top(frame.corner_radius_px),
+                ),
+                self.recessed_edge(),
+            ],
+        };
+        equal_width_column(edged_blocks).width(Length::Fill).into()
+    }
+
+    pub(super) fn recessed_edge(&self) -> Element<'static, PopupMessage> {
         let edge_width = self.config.theme.line_widths.outlines_and_dividers;
-        let recessed_edge = equal_width_column([
+        equal_width_column([
             rule::horizontal(edge_width).style(|theme| rule::Style {
                 color: background_strong_color(theme),
                 ..rule::default(theme)
@@ -129,38 +153,28 @@ impl HoverCardContent<'_> {
                 color: background_color(theme),
                 ..rule::default(theme)
             }),
-        ]);
-        let bottom_corners = Radius::from(0.0)
-            .bottom_left(frame.corner_radius_px)
-            .bottom_right(frame.corner_radius_px);
-        equal_width_column([
-            recessed_edge.into(),
-            self.attached_block(attached_content, frame, bottom_corners),
         ])
-        .width(Length::Fill)
         .into()
     }
+}
 
-    pub(super) fn attached_block(
-        &self,
-        attached_content: Element<'static, PopupMessage>,
-        frame: FrameStyle,
-        corners: Radius,
-    ) -> Element<'static, PopupMessage> {
-        let weak_frame = FrameStyle {
-            background: FrameBackground::Weak,
-            ..frame
-        };
-        container(attached_content)
-            .padding(self.shell_padding())
-            .style(move |theme| container::Style {
-                background: Some(Background::Color(weak_frame.fill_color(theme))),
-                border: Border {
-                    radius: corners,
-                    ..Border::default()
-                },
-                ..container::Style::default()
-            })
-            .into()
-    }
+pub(super) fn recessed_block(
+    block_content: Element<'static, PopupMessage>,
+    frame: FrameStyle,
+    corners: Radius,
+) -> Element<'static, PopupMessage> {
+    let weak_frame = FrameStyle {
+        background: FrameBackground::Weak,
+        ..frame
+    };
+    container(block_content)
+        .style(move |theme| container::Style {
+            background: Some(Background::Color(weak_frame.fill_color(theme))),
+            border: Border {
+                radius: corners,
+                ..Border::default()
+            },
+            ..container::Style::default()
+        })
+        .into()
 }

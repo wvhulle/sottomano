@@ -82,13 +82,18 @@ impl HoverCardHost {
         clock: Clock,
     ) -> Element<'view, Message> {
         let tooltip_frame = surface_style.tooltip.frame;
-        let describe = move |shown_card: &ShownHoverCard| -> Element<'view, Message> {
+        let describe = move |shown_card: &ShownHoverCard,
+                             panel_position: Position|
+              -> Element<'view, Message> {
             let card_view = match shown_card {
                 ShownHoverCard::Floating(card) => {
-                    HoverCardContent::new(card, config, assets, clock).view(tooltip_frame)
+                    HoverCardContent::new(card, config, assets, clock)
+                        .opened_from(panel_position)
+                        .view(tooltip_frame)
                 }
                 ShownHoverCard::Pinned { breadcrumb, card } => {
                     HoverCardContent::new(card, config, assets, clock)
+                        .opened_from(panel_position)
                         .pinned_view(breadcrumb, tooltip_frame)
                 }
             };
@@ -105,21 +110,16 @@ impl HoverCardHost {
             float_offset_px: surface_style.float_offset_px,
         };
         self.popup_layer(&self.tooltip, output, layer, || {
-            let departed = self
-                .tooltip
-                .transition
-                .previous()
-                .map(|previous| PopupRendering::outgoing(describe(&previous.snapshot)));
-            let arriving = self
-                .tooltip
-                .target()
-                .and_then(&tooltip_of)
-                .map(|hover_card| {
-                    PopupRendering::incoming(hoverable_content(
-                        describe(&hover_card),
-                        PopupKind::Tooltip,
-                    ))
-                });
+            let departed = self.tooltip.transition.previous().map(|previous| {
+                PopupRendering::outgoing(describe(&previous.snapshot, previous.placement.position))
+            });
+            let arriving = self.tooltip.transition.current().and_then(|occupant| {
+                let hover_card = tooltip_of(&occupant.target)?;
+                Some(PopupRendering::incoming(hoverable_content(
+                    describe(&hover_card, occupant.placement.position),
+                    PopupKind::Tooltip,
+                )))
+            });
             departed.into_iter().chain(arriving).collect()
         })
     }

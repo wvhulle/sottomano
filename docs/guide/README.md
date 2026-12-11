@@ -12,7 +12,7 @@ Each panel holds menus; a menu holds groups; a group holds indicators; hovering 
 | Instance group | A group repeated per device or item: per GPU, adapter, player, controller or game. |
 | Indicator | One reading or control inside a group. |
 | Popup | The card that opens when hovering an indicator or its info icon. |
-| Section | A titled block in a popup. The last section, Actions, lists what each mouse button does. |
+| Section | A titled block in a popup. |
 
 ## Using menus
 

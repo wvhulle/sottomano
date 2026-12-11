@@ -16,10 +16,12 @@ use corredo::{
 use iced::{
     Element, Length, Padding, Pixels,
     alignment::Vertical,
+    border::Radius,
     widget::{Column, Space, Text, column, container, row, text, text::Wrapping},
 };
-use sottomano_toml_config::Config;
+use sottomano_toml_config::{Config, screen_edges::Position};
 
+use self::attached_panel::recessed_block;
 use crate::{
     background_runtime::clock::Clock,
     glyph_icons::icon_glyph::IconGlyph,
@@ -43,6 +45,12 @@ use crate::{
 
 const VALUE_COLUMN_WIDTH_PX: f32 = 620.0;
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum CardBlockOrder {
+    TitleOnTop,
+    GesturesOnTop,
+}
+
 #[derive(Clone, Copy)]
 pub struct HoverCardContent<'card> {
     hover_card: &'card HoverCard,
@@ -50,6 +58,7 @@ pub struct HoverCardContent<'card> {
     assets: WindowAssets<'card>,
     clock: Clock,
     presence: TextPresence,
+    block_order: CardBlockOrder,
 }
 
 impl<'card> HoverCardContent<'card> {
@@ -66,6 +75,19 @@ impl<'card> HoverCardContent<'card> {
             assets,
             clock,
             presence: TextPresence::Shown,
+            block_order: CardBlockOrder::TitleOnTop,
+        }
+    }
+
+    #[must_use]
+    pub fn opened_from(self, panel_position: Position) -> Self {
+        let block_order = match panel_position {
+            Position::Top => CardBlockOrder::GesturesOnTop,
+            Position::Bottom | Position::Left => CardBlockOrder::TitleOnTop,
+        };
+        Self {
+            block_order,
+            ..self
         }
     }
 
@@ -96,24 +118,43 @@ impl<'card> HoverCardContent<'card> {
         breadcrumb: &PinnedBreadcrumb,
         frame: FrameStyle,
     ) -> Element<'static, PopupMessage> {
-        self.stacked_blocks(vec![self.breadcrumb_block(breadcrumb)], frame)
+        let card = self.hover_card;
+        let square_corners = Radius::from(0.0);
+        let title_corners =
+            if card.sections.is_empty() && card.gestures.is_empty() && card.alerts.is_empty() {
+                frame.corner_radius()
+            } else {
+                match self.block_order {
+                    CardBlockOrder::TitleOnTop => square_corners.top(frame.corner_radius_px),
+                    CardBlockOrder::GesturesOnTop => square_corners.bottom(frame.corner_radius_px),
+                }
+            };
+        self.stacked_blocks(
+            vec![self.breadcrumb_block(breadcrumb, frame, title_corners)],
+            frame,
+        )
     }
 
     fn stacked_blocks(
         self,
-        leading_blocks: Vec<Element<'static, PopupMessage>>,
+        title_strip: Vec<Element<'static, PopupMessage>>,
         frame: FrameStyle,
     ) -> Element<'static, PopupMessage> {
         let card = self.hover_card;
         let sections_block =
             (!card.sections.is_empty()).then(|| self.sections_block(&card.sections, frame));
-        let framed_blocks: Vec<Element<'static, PopupMessage>> = leading_blocks
+        let title_then_sections: Vec<Element<'static, PopupMessage>> =
+            title_strip.into_iter().chain(sections_block).collect();
+        let blocks_in_order: Vec<Element<'static, PopupMessage>> = match self.block_order {
+            CardBlockOrder::TitleOnTop => title_then_sections,
+            CardBlockOrder::GesturesOnTop => title_then_sections.into_iter().rev().collect(),
+        };
+        let framed_blocks: Vec<Element<'static, PopupMessage>> = blocks_in_order
             .into_iter()
-            .chain(sections_block)
             .enumerate()
             .flat_map(|(position, block)| {
                 (position > 0)
-                    .then(|| self.separator_rule())
+                    .then(|| self.recessed_edge())
                     .into_iter()
                     .chain(once(block))
             })
@@ -122,12 +163,14 @@ impl<'card> HoverCardContent<'card> {
             return equal_width_column(framed_blocks).into();
         }
         if framed_blocks.is_empty() {
-            return self.attached_block(self.attached_content(), frame, frame.corner_radius());
+            return recessed_block(self.attached_content(), frame, frame.corner_radius());
         }
-        column![
-            equal_width_column(framed_blocks),
-            self.attached_panel(self.attached_content(), frame),
-        ]
+        let framed_column = equal_width_column(framed_blocks);
+        let attached_panel = self.attached_panel(self.attached_content(), frame);
+        match self.block_order {
+            CardBlockOrder::TitleOnTop => column![framed_column, attached_panel],
+            CardBlockOrder::GesturesOnTop => column![attached_panel, framed_column],
+        }
         .width(Length::Shrink)
         .into()
     }
@@ -224,12 +267,6 @@ impl<'card> HoverCardContent<'card> {
         self.small_text(text).style(text::secondary)
     }
 
-    fn bold_title(&self, title: &str) -> Text<'static> {
-        panel_text(&self.config.theme.font, title.to_owned())
-            .font(resolved_font_faces(&self.config.theme.font).bold)
-            .style(text::base)
-    }
-
     fn section(&self, section: &Section, frame: FrameStyle) -> Element<'static, PopupMessage> {
         let delivered = match section.badge {
             SectionBadge::Delivery(delivery) => self.in_delivery_state(delivery),
@@ -264,8 +301,12 @@ impl<'card> HoverCardContent<'card> {
     }
 
     fn heading_row(&self, title: &str, badge: SectionBadge) -> Element<'static, PopupMessage> {
+        let font = &self.config.theme.font;
+        let bold_title = panel_text(font, title.to_owned())
+            .font(resolved_font_faces(font).bold)
+            .style(text::base);
         row([
-            container(self.bold_title(title))
+            container(bold_title)
                 .padding(self.title_padding())
                 .width(Length::Fill)
                 .into(),
