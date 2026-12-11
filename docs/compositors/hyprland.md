@@ -35,16 +35,12 @@ The window styling group writes `~/.config/sottomano/hyprland.lua`: gaps,
 rounding, blur for the panel and toasts, and the switch-heat border colours.
 Load it at the end of your `hyprland.lua`:
 
-```lua
-local sottomano_rules = os.getenv("HOME") .. "/.config/sottomano/hyprland.lua"
-local sottomano_rules_file = io.open(sottomano_rules)
-if sottomano_rules_file then
-    sottomano_rules_file:close()
-    dofile(sottomano_rules)
-end
+```bash
+sottomano include-snippet hyprland >> ~/.config/hypr/hyprland.lua
 ```
 
-The home-manager module adds this for you when
+The snippet loads the rules file from `$XDG_CONFIG_HOME` (or `~/.config`) when
+it exists. The home-manager module loads the same snippet from the package when
 `wayland.windowManager.hyprland.configType` is `"lua"`. Sottomano asks Hyprland
 to reload after each change.
 

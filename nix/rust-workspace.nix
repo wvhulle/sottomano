@@ -3,12 +3,15 @@
   options.sottomano.compositors = lib.mkOption {
     type = lib.types.listOf lib.types.str;
     readOnly = true;
-    default = [
-      "niri"
-      "sway"
-      "hyprland"
-    ];
-    description = "Compositors sottomano supports, one cargo feature each.";
+    default = (lib.importTOML ../sottomano/Cargo.toml).features.compositors;
+    description = "Compositors sottomano supports: the members of its `compositors` cargo feature.";
+  };
+
+  options.sottomano.nonCompositorDefaultFeatures = lib.mkOption {
+    type = lib.types.listOf lib.types.str;
+    readOnly = true;
+    default = lib.remove "compositors" (lib.importTOML ../sottomano/Cargo.toml).features.default;
+    description = "The default cargo features of sottomano other than the compositors.";
   };
 
   config.perSystem =

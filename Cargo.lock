@@ -6118,6 +6118,7 @@ dependencies = [
  "sottomano-bottom-start-zone",
  "sottomano-compositor-model",
  "sottomano-compositors",
+ "sottomano-ctl",
  "sottomano-panel-menus",
  "sottomano-panel-nodes",
  "sottomano-surfaces",

@@ -31,6 +31,15 @@ impl DesktopShell {
             .adopt_config(&config.overlay_surfaces);
         let previous = mem::replace(&mut self.config, config);
         self.theme = configured_theme(&self.config.theme.palette);
+        let current_scheme = self
+            .panel_contents
+            .panel_menus
+            .top_end
+            .display
+            .dark_mode_group
+            .published_status
+            .scheme;
+        self.retheme_for_scheme(current_scheme);
         Task::batch([
             self.notifications
                 .withdraw_config_error(&self.config, self.clock.instant)

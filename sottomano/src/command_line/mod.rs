@@ -1,6 +1,7 @@
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use clap::{Parser, Subcommand};
+use sottomano_compositors::compositor_connection::CompositorKind;
 use toml::ser;
 
 mod default_config;
@@ -8,6 +9,7 @@ mod runtime_tool_listing;
 mod secrets;
 mod setup;
 mod sound_listing;
+mod user_unit;
 
 #[derive(Debug, Parser)]
 #[command(
@@ -32,6 +34,26 @@ pub enum SetupCommand {
                  is present."
     )]
     Secrets,
+    #[command(
+        about = "Print the line that includes the window styling rules the bar writes, for the \
+                 compositor's own config."
+    )]
+    IncludeSnippet { compositor: String },
+    #[command(about = "Print the systemd user unit that starts the bar.")]
+    UserUnit {
+        #[arg(
+            long,
+            value_name = "PATH",
+            help = "The sottomano executable the unit starts."
+        )]
+        executable: PathBuf,
+        #[arg(
+            long,
+            default_value = "graphical-session.target",
+            help = "The target that starts the unit."
+        )]
+        wanted_by: String,
+    },
     #[command(
         about = "List the commands the widgets run, whether each is on PATH, and the background \
                  services they read."
@@ -63,6 +85,8 @@ pub enum CommandFailure {
     Sounds(#[from] sound_listing::SoundListingFailure),
     #[error("{0}")]
     Setup(#[from] setup::SetupFailure),
+    #[error("no compositor named {0} is built into this sottomano")]
+    UnknownCompositor(String),
 }
 
 impl SetupCommand {
@@ -71,6 +95,20 @@ impl SetupCommand {
             SetupCommand::DefaultConfig => Ok(default_config::print()?),
             SetupCommand::Secrets => {
                 secrets::print(config_home);
+                Ok(())
+            }
+            SetupCommand::IncludeSnippet { compositor } => {
+                let Some(compositor_kind) = CompositorKind::compiled_in_named(compositor) else {
+                    return Err(CommandFailure::UnknownCompositor(compositor.clone()));
+                };
+                print!("{}", compositor_kind.include_snippet());
+                Ok(())
+            }
+            SetupCommand::UserUnit {
+                executable,
+                wanted_by,
+            } => {
+                user_unit::print(executable, wanted_by);
                 Ok(())
             }
             SetupCommand::RuntimeTools { missing } => {

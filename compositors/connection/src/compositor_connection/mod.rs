@@ -57,6 +57,37 @@ impl CompositorKind {
     }
 
     #[must_use]
+    pub fn compiled_in_named(display_name: &str) -> Option<Self> {
+        Self::COMPILED_IN
+            .iter()
+            .copied()
+            .find(|compositor| compositor.name().eq_ignore_ascii_case(display_name))
+    }
+
+    #[must_use]
+    pub fn include_snippet(self) -> String {
+        let rules_file_name = self.rules_file_name();
+        match self.backend {
+            #[cfg(feature = "niri")]
+            CompiledBackend::Niri => {
+                format!("include optional=true \"~/.config/sottomano/{rules_file_name}\"\n")
+            }
+            #[cfg(feature = "sway")]
+            CompiledBackend::Sway => {
+                format!("include ${{XDG_CONFIG_HOME:-$HOME/.config}}/sottomano/{rules_file_name}\n")
+            }
+            #[cfg(feature = "hyprland")]
+            CompiledBackend::Hyprland => format!(
+                "local sottomano_config_home = os.getenv(\"XDG_CONFIG_HOME\") or \
+                 (os.getenv(\"HOME\") .. \"/.config\")\nlocal sottomano_rules_path = \
+                 sottomano_config_home .. \"/sottomano/{rules_file_name}\"\nlocal \
+                 sottomano_rules_file = io.open(sottomano_rules_path)\nif sottomano_rules_file \
+                 then\n  sottomano_rules_file:close()\n  dofile(sottomano_rules_path)\nend\n"
+            ),
+        }
+    }
+
+    #[must_use]
     pub fn name(self) -> &'static str {
         match self.backend {
             #[cfg(feature = "niri")]
@@ -234,12 +265,11 @@ fn missing_compositor_reason_among(
             .map(|candidate| candidate.display_name)
             .collect();
         return format!(
-            "a {} session is running ({} is set), but this build only includes {}; add \"{}\" to \
-             services.sottomano.compositors or build with the {} cargo feature",
+            "a {} session is running ({} is set), but this build only includes {}; build it with \
+             the {} cargo feature",
             compiled_out.display_name,
             compiled_out.session_variable,
             included_names.join(", "),
-            compiled_out.feature_name,
             compiled_out.feature_name,
         );
     }

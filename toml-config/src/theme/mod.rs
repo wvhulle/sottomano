@@ -1,3 +1,4 @@
+pub mod base16_scheme;
 pub mod font;
 pub mod line_widths;
 pub mod palette;
@@ -8,6 +9,7 @@ use serde::{Deserialize, Serialize};
 use crate::{
     spacing::Spacing,
     theme::{
+        base16_scheme::{Base16Schemes, PaletteVariants},
         font::{FontChoice, ResolvedFont},
         line_widths::LineWidths,
         palette::Palette,
@@ -19,6 +21,8 @@ use crate::{
 #[serde(default, deny_unknown_fields)]
 pub struct ThemeChoice {
     pub palette: Palette,
+    #[serde(skip_serializing_if = "Base16Schemes::is_unused")]
+    pub base16: Base16Schemes,
     pub font: FontChoice,
     pub spacing: SpacingTokens<Spacing>,
     pub line_widths: LineWidths<Spacing>,
@@ -27,6 +31,7 @@ pub struct ThemeChoice {
 #[derive(Debug, Clone)]
 pub struct Theme {
     pub palette: Palette,
+    pub palette_variants: PaletteVariants,
     pub font: ResolvedFont,
     pub monospace_font: ResolvedFont,
     pub spacing: SpacingTokens,

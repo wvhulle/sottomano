@@ -29,11 +29,9 @@ impl<Routed: ToastLayerHost> NotificationLayer<Routed> {
         error: &LoadError,
         raised_at: SystemTime,
     ) -> ToastContent<Routed> {
-        let body = html! {
-            (error.message())
-            @if let Some(line) = error.offending_line() {
-                pre { (line.number) " " (line.before) u { (line.offending) } (line.after) }
-            }
+        let body = match error {
+            LoadError::Invalid(parse_error) => html! { pre { (parse_error) } },
+            other_error => html! { (other_error) },
         };
         self.ongoing_content(
             OngoingToast::new(

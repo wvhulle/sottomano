@@ -27,6 +27,7 @@ use super::{
     spacing::Spacing,
     theme::{
         Theme, ThemeChoice,
+        base16_scheme::{Base16SchemeError, PaletteVariants},
         font::{self, FontError, FontRole},
     },
     toast_sound_palette::{ToastSoundPalette, resolve_event_sound},
@@ -134,6 +135,8 @@ impl UserConfig {
 
     fn resolve(self) -> Result<Config, LoadError> {
         let toast_sounds = self.resolve_toast_sounds().map_err(LoadError::SoundTheme)?;
+        let palette_variants =
+            PaletteVariants::try_from(&self.theme.base16).map_err(LoadError::Base16Scheme)?;
         let locale = match self.calendar.locale {
             None => calendar::locale_from_environment(),
             Some(configured) => configured
@@ -148,6 +151,7 @@ impl UserConfig {
                 monospace_font: font::resolve(&self.theme.font, FontRole::Monospace)
                     .map_err(LoadError::Font)?,
                 palette: self.theme.palette,
+                palette_variants,
                 spacing: self.theme.spacing.resolve(em_px),
                 line_widths: self.theme.line_widths.resolve(em_px),
             },
@@ -177,58 +181,22 @@ impl UserConfig {
 #[derive(Debug)]
 pub enum LoadError {
     Unreadable(io::Error),
-    Invalid { error: de::Error, text: String },
+    Invalid(de::Error),
     UnknownLocale(String),
     Font(FontError),
     SoundTheme(SoundThemeError),
-}
-
-pub struct OffendingLine<'source> {
-    pub number: usize,
-    pub before: &'source str,
-    pub offending: &'source str,
-    pub after: &'source str,
-}
-
-impl LoadError {
-    #[must_use]
-    pub fn message(&self) -> String {
-        match self {
-            Self::Invalid { error, .. } => error.message().to_owned(),
-            _ => self.to_string(),
-        }
-    }
-
-    #[must_use]
-    pub fn offending_line(&self) -> Option<OffendingLine<'_>> {
-        let Self::Invalid { error, text } = self else {
-            return None;
-        };
-        let span = error.span()?;
-        let preceding = text.get(..span.start)?;
-        let line_start = preceding.rfind('\n').map_or(0, |newline| newline + 1);
-        let line_end = text
-            .get(span.start..)?
-            .find('\n')
-            .map_or(text.len(), |newline| span.start + newline);
-        let offending_end = span.end.clamp(span.start, line_end);
-        Some(OffendingLine {
-            number: preceding.matches('\n').count() + 1,
-            before: text.get(line_start..span.start)?,
-            offending: text.get(span.start..offending_end)?,
-            after: text.get(offending_end..line_end)?,
-        })
-    }
+    Base16Scheme(Base16SchemeError),
 }
 
 impl fmt::Display for LoadError {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::Unreadable(read_error) => write!(formatter, "cannot be read: {read_error}"),
-            Self::Invalid { error, .. } => write!(formatter, "{error}"),
+            Self::Invalid(parse_error) => write!(formatter, "{parse_error}"),
             Self::UnknownLocale(locale) => write!(formatter, "unknown locale {locale:?}"),
             Self::Font(font_error) => write!(formatter, "{font_error}"),
             Self::SoundTheme(sound_error) => write!(formatter, "{sound_error}"),
+            Self::Base16Scheme(scheme_error) => write!(formatter, "{scheme_error}"),
         }
     }
 }
@@ -254,7 +222,7 @@ impl ConfigFile {
 
     fn read(&self) -> Result<UserConfig, LoadError> {
         match fs::read_to_string(&self.path) {
-            Ok(text) => toml::from_str(&text).map_err(|error| LoadError::Invalid { error, text }),
+            Ok(text) => toml::from_str(&text).map_err(LoadError::Invalid),
             Err(e) if e.kind() == io::ErrorKind::NotFound => Ok(UserConfig::default()),
             Err(e) => Err(LoadError::Unreadable(e)),
         }
@@ -388,7 +356,7 @@ mod tests {
             let file = file_containing("old-keys", toml);
             let error = file.load().unwrap_err();
             fs::remove_dir_all(file.path.parent().unwrap()).unwrap();
-            assert!(matches!(error, LoadError::Invalid { .. }));
+            assert!(matches!(error, LoadError::Invalid(_)));
             assert!(error.to_string().contains(table_name));
         }
     }

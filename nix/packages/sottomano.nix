@@ -1,6 +1,7 @@
 { config, ... }:
 let
   supportedCompositors = config.sottomano.compositors;
+  inherit (config.sottomano) nonCompositorDefaultFeatures;
 in
 {
   perSystem =
@@ -23,7 +24,7 @@ in
           shellArgs.cargoExtraArgs
         else
           "${shellArgs.cargoExtraArgs} --no-default-features --features ${
-            lib.concatStringsSep "," (compositors ++ [ "libvirt-domains" ])
+            lib.concatStringsSep "," (compositors ++ nonCompositorDefaultFeatures)
           }";
 
       buildSottomanoForCompositors =
@@ -50,6 +51,11 @@ in
             '';
             postFixup = ''
               patchelf --add-rpath ${lib.makeLibraryPath desktopRuntime.runtimeDlopenLibraries} $out/libexec/sottomano
+              mkdir -p $out/share/sottomano/include $out/share/systemd/user
+              for compositor in ${lib.escapeShellArgs compositors}; do
+                $out/libexec/sottomano include-snippet "$compositor" > "$out/share/sottomano/include/$compositor.include"
+              done
+              $out/libexec/sottomano user-unit --executable $out/bin/sottomano > $out/share/systemd/user/sottomano.service
             '';
             passthru = { inherit compositors; };
             meta = {

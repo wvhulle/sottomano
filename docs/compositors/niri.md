@@ -29,9 +29,12 @@ The window styling group writes `~/.config/sottomano/niri.kdl`: blur for the
 panel and toasts, shadows behind the panels, window corner radius, gaps, and the
 switch-heat borders. Include it in `~/.config/niri/config.kdl`:
 
-```kdl
-include "/home/alice/.config/sottomano/niri.kdl" optional=true
+```bash
+sottomano include-snippet niri >> ~/.config/niri/config.kdl
 ```
 
-The home-manager module adds this include when `services.niri.enable` is set.
+which appends `include optional=true "~/.config/sottomano/niri.kdl"` (niri 26.04
+or newer expands `~`; with a custom `$XDG_CONFIG_HOME`, write that path instead).
+The home-manager module includes the same snippet from the package when
+`services.niri.enable` is set.
 niri reloads the file after each change.

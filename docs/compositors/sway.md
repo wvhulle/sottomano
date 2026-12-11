@@ -28,11 +28,12 @@ After=graphical-session-pre.target
 The window styling group writes `~/.config/sottomano/sway.conf` with the window
 gaps. Include it in your sway config:
 
-```text
-include ~/.config/sottomano/sway.conf
+```bash
+sottomano include-snippet sway >> ~/.config/sway/config
 ```
 
-The home-manager module adds this include when
+which appends `include ${XDG_CONFIG_HOME:-$HOME/.config}/sottomano/sway.conf`.
+The home-manager module includes the same snippet from the package when
 `wayland.windowManager.sway.enable` is set. Sottomano asks sway to reload after
 each change.
 

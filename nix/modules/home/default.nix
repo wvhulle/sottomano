@@ -26,54 +26,22 @@ in
         }:
         let
           cfg = config.services.sottomano;
-          themeCfg = config.services.umbra or null;
           tomlFormat = pkgs.formats.toml { };
 
-          modeToPalette = base16Palette: {
-            background = base16Palette.base00;
-            background_weak = base16Palette.base02;
-            background_strong = base16Palette.base03;
-            text = base16Palette.base05;
-            secondary = base16Palette.base04;
-            primary = base16Palette.base0C;
-            success = base16Palette.base0B;
-            warning = base16Palette.base0A;
-            danger = base16Palette.base08;
-          };
-
-          variantToml =
-            modePalette:
-            tomlFormat.generate "sottomano.toml" (
-              lib.recursiveUpdate cfg.settings {
-                theme.palette = modeToPalette modePalette // (cfg.settings.theme.palette or { });
-              }
-            );
         in
         {
           imports = [
+            (lib.mkRemovedOptionModule [ "services" "sottomano" "umbra" "enable" ] ''
+              Set services.sottomano.settings.theme.base16 to your dark and light base16 scheme files
+              instead, for example umbra's config.services.umbra.schemeFiles: https://codeberg.org/wvhulle/sottomano/src/branch/main/docs/configuration.md#palette-from-base16-schemes
+            '')
             (lib.mkRemovedOptionModule [ "services" "sottomano" "windowAgents" "kitty" "enable" ] ''
               Set kitty's remote control yourself: https://codeberg.org/wvhulle/sottomano/src/branch/main/docs/installation/companion-programs.md#kitty-remote-control
             '')
             (lib.mkRemovedOptionModule [ "services" "sottomano" "virtualMachines" "qmpSocket" "enable" ] ''
               Set QEMU_OPTS yourself: https://codeberg.org/wvhulle/sottomano/src/branch/main/docs/installation/companion-programs.md#qemu-qmp-socket
             '')
-          ]
-          ++ lib.mapAttrsToList
-              (
-                removed_option_name: secrets_table_key:
-                lib.mkRemovedOptionModule [ "services" "sottomano" "secretFiles" removed_option_name ] ''
-                  Set services.sottomano.settings.secrets.${secrets_table_key} to the secret's path instead;
-                  sottomano reads secret paths from the [secrets] table of sottomano.toml.
-                ''
-              )
-              {
-                "openrouter-management-key" = "openrouter_management_key";
-                "claude-code-oauth" = "claude_code_oauth";
-                "gh-auth-token" = "gh_auth_token";
-                "unsplash-access-key" = "unsplash_access_key";
-                "tailscale-api-token" = "tailscale_api_token";
-                "caldav-password" = "caldav_password";
-              };
+          ];
 
           options.services.sottomano = {
             enable = lib.mkEnableOption "sottomano bar";
@@ -121,23 +89,6 @@ in
               '';
             };
 
-            umbra.enable = lib.mkOption {
-              type = lib.types.bool;
-              default = options.services ? umbra;
-              defaultText = lib.literalExpression "options.services ? umbra";
-              description = ''
-                Runtime dark/light palette switching via the umbra app registry.
-                Defaults to on when the umbra home-manager module is imported.
-                Requires services.umbra (from umbra.homeModules) in the same
-                home-manager config: registers services.umbra.apps.sottomano with
-                dark/light palette variants derived from services.umbra.palettes.*. On
-                a mode switch umbra re-points ~/.config/sottomano.toml and the running
-                bar reloads it in place. Set false for a standalone
-                install with no umbra — sottomano then falls back to the static
-                palette in settings.
-              '';
-            };
-
             shellIntegration = {
               enable = lib.mkOption {
                 type = lib.types.bool;
@@ -162,17 +113,6 @@ in
           };
 
           config = lib.mkIf cfg.enable {
-            assertions = lib.optionals cfg.umbra.enable [
-              {
-                assertion = themeCfg != null && themeCfg ? palettes;
-                message = ''
-                  services.sottomano.umbra.enable requires services.umbra (provided by
-                  umbra.homeModules.default/schema). Import it in the same home-manager
-                  config, or set services.sottomano.umbra.enable = false.
-                '';
-              }
-            ];
-
             home.packages = [
               cfg.package
             ]
@@ -194,26 +134,25 @@ in
               };
 
             xdg.configFile = {
-              "sottomano.toml" = lib.mkIf (!cfg.umbra.enable && cfg.settings != { }) {
+              "sottomano.toml" = lib.mkIf (cfg.settings != { }) {
                 source = tomlFormat.generate "sottomano.toml" cfg.settings;
               };
-            };
-
-            services.umbra.apps.sottomano = lib.mkIf cfg.umbra.enable {
-              target = "sottomano.toml";
-              dark.source = variantToml themeCfg.palettes.dark;
-              light.source = variantToml themeCfg.palettes.light;
+              "systemd/user/sottomano.service" = lib.mkIf cfg.systemdUnit {
+                source = "${cfg.package}/share/systemd/user/sottomano.service";
+              };
+              "systemd/user/${config.wayland.systemd.target}.wants/sottomano.service" =
+                lib.mkIf cfg.systemdUnit
+                  {
+                    source = "${cfg.package}/share/systemd/user/sottomano.service";
+                  };
             };
 
             services.niri.settings.includes = lib.mkIf config.services.niri.enable [
-              {
-                path = "${config.xdg.configHome}/sottomano/niri.kdl";
-                optional = true;
-              }
+              { path = "${cfg.package}/share/sottomano/include/niri.include"; }
             ];
 
             wayland.windowManager.sway.extraConfig = lib.mkIf config.wayland.windowManager.sway.enable ''
-              include ${config.xdg.configHome}/sottomano/sway.conf
+              include ${cfg.package}/share/sottomano/include/sway.include
             '';
 
             wayland.windowManager.hyprland.extraConfig =
@@ -221,35 +160,10 @@ in
                 hyprlandConfig = config.wayland.windowManager.hyprland;
               in
               lib.mkIf (hyprlandConfig.enable && hyprlandConfig.configType == "lua") (
-                lib.mkAfter (
-                  builtins.replaceStrings
-                    [ "@hyprlandRulesPath@" ]
-                    [
-                      "${config.xdg.configHome}/sottomano/hyprland.lua"
-                    ]
-                    (builtins.readFile ./hyprland-include.lua)
-                )
+                lib.mkAfter ''
+                  dofile("${cfg.package}/share/sottomano/include/hyprland.include")
+                ''
               );
-
-            systemd.user.services.sottomano = lib.mkIf cfg.systemdUnit {
-              Unit = {
-                Description = "sottomano bar";
-                PartOf = [ "graphical-session.target" ];
-                After = [ "graphical-session.target" ];
-                StartLimitIntervalSec = 60;
-                StartLimitBurst = 5;
-              };
-              Service = {
-                ExecStart = lib.getExe cfg.package;
-                Restart = "on-failure";
-                RestartSec = 2;
-                RestartPreventExitStatus = 78;
-                Slice = "session.slice";
-                CPUWeight = 500;
-                MemoryMin = lib.mkDefault "300M";
-              };
-              Install.WantedBy = [ config.wayland.systemd.target ];
-            };
           };
         }
       ))

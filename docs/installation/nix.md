@@ -118,7 +118,6 @@ read-only `programs.sottomano.groups`:
 {
   services.sottomano = {
     enable = true;
-    umbra.enable = false;
     settings.secrets = {
       caldav_password = config.age.secrets.caldav-password.path;
       gh_auth_token = config.age.secrets.gh-auth-token.path;
@@ -132,9 +131,10 @@ read-only `programs.sottomano.groups`:
   written verbatim to `~/.config/sottomano.toml`.
 - `settings.secrets` names the path of each secret file wherever it lives
   (agenix, sops-nix), so only the path enters the Nix store.
-- `umbra.enable` (on when umbra's home-manager module is imported) registers
-  dark and light palettes with [umbra](https://codeberg.org/wvhulle/umbra). Set
-  it to `false` for a static palette.
+- `settings.theme.base16` takes a dark and a light base16 scheme file; with
+  [umbra](https://codeberg.org/wvhulle/umbra) that is
+  `{ inherit (config.services.umbra.schemeFiles) dark light; }`. See [palette
+  from base16 schemes](../configuration.md#palette-from-base16-schemes).
 - `compositors` (default `[ "niri" "sway" "hyprland" ]`) lists the
   compositors compiled into the bar. Listing only yours gives a smaller build;
   the bar still finds the running one at startup, and names the missing entry

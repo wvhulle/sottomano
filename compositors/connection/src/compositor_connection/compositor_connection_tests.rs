@@ -21,7 +21,7 @@ fn a_compiled_out_session_names_the_missing_compositor() {
     });
     assert_eq!(
         reason,
-        "a sway session is running (SWAYSOCK is set), but this build only includes niri; add \
-         \"sway\" to services.sottomano.compositors or build with the sway cargo feature"
+        "a sway session is running (SWAYSOCK is set), but this build only includes niri; build it \
+         with the sway cargo feature"
     );
 }

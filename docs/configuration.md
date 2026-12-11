@@ -318,6 +318,25 @@ quiet_commands = ["top", "htop", "btop", "watch", "vim", "nvim", "nano", "less",
 ```
 <!-- default-config:end -->
 
+## Palette from base16 schemes
+
+`[theme.palette]` fixes the colors. To follow the dark and light color scheme
+instead, name a [base16](https://github.com/tinted-theming/home) scheme file for
+each; the bar reads both when the config loads and switches between them as the
+color scheme changes:
+
+```toml
+[theme.base16]
+dark = "/path/to/gruvbox-dark-hard.yaml"
+light = "/path/to/atelier-dune-light.yaml"
+```
+
+The roles map from the scheme's slots: `base00` background, `base02` weak
+background, `base03` strong background, `base04` secondary text, `base05` text,
+`base0C` primary, `base0B` success, `base0A` warning and `base08` danger. A
+scheme file that cannot be read, lacks one of those slots or holds something
+that is not a color rejects the config.
+
 ## Sounds
 
 Every toast and every notification the shell raises itself plays one sound
