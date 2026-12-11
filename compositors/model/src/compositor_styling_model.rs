@@ -2,6 +2,8 @@ use std::{collections::BTreeSet, ops::RangeInclusive};
 
 use sottomano_toml_config::screen_edges::Position;
 
+use crate::compositor_backend::{CompositorBackend, CompositorFeatureSupport};
+
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct AppWindowLayout {
     pub window_corner_radius_px: f32,
@@ -206,4 +208,53 @@ pub enum StylingControl {
     WindowGaps,
     ShellBlurDepth,
     SwitchHeatBorders,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct CompositorRulesRendering {
+    pub styling: CompositorStyling,
+    pub switch_heat: SwitchHeat,
+    pub edge_shadow_look: EdgeShadowLook,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct StylingControlSupport {
+    pub window_corner_radius: CompositorFeatureSupport,
+    pub window_gaps: CompositorFeatureSupport,
+    pub shell_blur_depth: CompositorFeatureSupport,
+    pub switch_heat_borders: CompositorFeatureSupport,
+}
+
+impl StylingControlSupport {
+    #[must_use]
+    pub fn support(&self, control: StylingControl) -> CompositorFeatureSupport {
+        match control {
+            StylingControl::WindowCornerRadius => self.window_corner_radius,
+            StylingControl::WindowGaps => self.window_gaps,
+            StylingControl::ShellBlurDepth => self.shell_blur_depth,
+            StylingControl::SwitchHeatBorders => self.switch_heat_borders,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct CompositorStylingFacts {
+    pub display_name: &'static str,
+    pub rules_file_name: &'static str,
+    pub control_support: StylingControlSupport,
+}
+
+impl<Backend: CompositorBackend> From<&Backend> for CompositorStylingFacts {
+    fn from(backend: &Backend) -> Self {
+        Self {
+            display_name: backend.display_name(),
+            rules_file_name: backend.rules_file_name(),
+            control_support: StylingControlSupport {
+                window_corner_radius: backend.styling_support(StylingControl::WindowCornerRadius),
+                window_gaps: backend.styling_support(StylingControl::WindowGaps),
+                shell_blur_depth: backend.styling_support(StylingControl::ShellBlurDepth),
+                switch_heat_borders: backend.styling_support(StylingControl::SwitchHeatBorders),
+            },
+        }
+    }
 }

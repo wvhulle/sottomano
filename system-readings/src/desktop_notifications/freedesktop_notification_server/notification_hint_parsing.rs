@@ -8,7 +8,8 @@ use super::{NIRI_WINDOW_ID_HINT, TERMINAL_SHELL_PID_HINT, WINDOW_ID_HINT};
 use crate::{
     desktop_notifications::{
         notification_data::{
-            NotifAction, NotificationProgress, ReplyPrompt, SenderWindowHint, action_key_severity,
+            CompositorWindowText, NotifAction, NotificationProgress, ReplyPrompt, SenderWindowHint,
+            action_key_severity,
         },
         spec_hints::hint_str,
     },
@@ -36,14 +37,15 @@ pub(super) fn parse_urgency(hints: &HashMap<String, OwnedValue>) -> Severity {
     }
 }
 
-pub(super) fn hinted_window_id(
-    hints: &HashMap<String, OwnedValue>,
-    parse_window_text: impl Fn(&str) -> Option<u64>,
-) -> Option<u64> {
-    hint_str(hints, WINDOW_ID_HINT)
-        .and_then(|hint_text| parse_window_text(&hint_text))
-        .or_else(|| hint_window_id(hints, WINDOW_ID_HINT))
-        .or_else(|| hint_window_id(hints, NIRI_WINDOW_ID_HINT))
+pub(super) fn hinted_window_text(hints: &HashMap<String, OwnedValue>) -> CompositorWindowText {
+    match hint_str(hints, WINDOW_ID_HINT) {
+        Some(window_text) => CompositorWindowText::Sent(window_text),
+        None => CompositorWindowText::Unsent,
+    }
+}
+
+pub(super) fn hinted_window_id(hints: &HashMap<String, OwnedValue>) -> Option<u64> {
+    hint_window_id(hints, WINDOW_ID_HINT).or_else(|| hint_window_id(hints, NIRI_WINDOW_ID_HINT))
 }
 
 fn hint_window_id(hints: &HashMap<String, OwnedValue>, key: &str) -> Option<u64> {

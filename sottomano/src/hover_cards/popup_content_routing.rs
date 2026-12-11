@@ -4,6 +4,7 @@ use corredo::popovers::{
 };
 use iced::Element;
 use sottomano_bottom_end_zone::{BottomEndMessage, session_menu::menu_routing::SessionMenuMessage};
+use sottomano_compositor_model::compositor_backend::CompositorBackend;
 use sottomano_panel_menus::{
     group_events::GroupEvent,
     group_menu_cascade::{MenuContents, SideCard, topic_menu_surfaces},
@@ -37,7 +38,7 @@ use sottomano_top_end_zone::{
 
 use crate::{desktop_shell::DesktopShell, shell_message::ShellInteraction};
 
-impl DesktopShell {
+impl<Backend: CompositorBackend> DesktopShell<Backend> {
     pub(crate) fn menu_content(
         &self,
         target: &HoverTarget,

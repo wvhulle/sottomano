@@ -106,6 +106,13 @@ pub enum DesktopEntryHint {
     Unhinted,
 }
 
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub enum CompositorWindowText {
+    #[default]
+    Unsent,
+    Sent(String),
+}
+
 #[derive(Debug, Clone, Default)]
 pub struct NotificationData {
     pub id: u32,
@@ -117,6 +124,7 @@ pub struct NotificationData {
     pub severity: Severity,
     pub expire_timeout: ExpireTimeout,
     pub window_id_hint: SenderWindowHint,
+    pub compositor_window_text: CompositorWindowText,
     pub focused_window: FocusedWindowPolicy,
     pub sender: OwnerProcess,
     pub sender_login: SenderLoginOrigin,

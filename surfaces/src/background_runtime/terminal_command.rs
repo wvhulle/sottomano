@@ -1,9 +1,5 @@
-use iced::Task;
 use sottomano_compositor_model::compositor_requests::CompositorRequest;
-use sottomano_compositors::compositor_connection::send_compositor_request;
 use sottomano_toml_config::Config;
-
-use crate::background_runtime::background_work::logged_failure_task;
 
 #[derive(Debug, Clone)]
 pub struct TerminalCommand {
@@ -34,11 +30,10 @@ impl TerminalCommand {
                 .collect(),
         }
     }
+}
 
-    pub fn open<M: Send + 'static>(self) -> Task<M> {
-        logged_failure_task(
-            "open a terminal command".to_owned(),
-            send_compositor_request(CompositorRequest::Spawn(self.command)),
-        )
+impl From<TerminalCommand> for CompositorRequest {
+    fn from(terminal: TerminalCommand) -> Self {
+        CompositorRequest::Spawn(terminal.command)
     }
 }

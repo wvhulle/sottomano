@@ -1,14 +1,30 @@
+use std::collections::BTreeSet;
+
 use iced::Task;
-use sottomano_app_integration::terminal::WindowProcesses;
+use sottomano_app_integration::terminal::{
+    PairingRefresh, WindowProcesses,
+    pairing_worker_runs::{FinishedPairing, PairedProcesses, PairingRun, WindowPairing},
+};
+use sottomano_bottom_end_zone::{
+    BottomEndMessage,
+    session_menu::{
+        idle_pause_groups::IdlePauseMessage,
+        login_session_group::{LoginSessionMessage, compositor::CompositorMessage},
+        menu_routing::SessionMenuMessage,
+    },
+};
 use sottomano_bottom_start_zone::{
-    BottomStartMessage, settings_menu::menu_routing::SettingsMenuMessage,
+    BottomStartMessage,
+    settings_menu::{
+        compositor_styling_group::CompositorStylingMessage, menu_routing::SettingsMenuMessage,
+    },
 };
 use sottomano_compositor_model::{
+    compositor_backend::CompositorBackend,
     compositor_requests::CompositorRequestFailure,
+    compositor_styling_model::CompositorRulesRendering,
+    compositor_window_facts::WindowPid,
     compositor_window_state::{CompositorChange, CompositorUpdate},
-};
-use sottomano_compositors::compositor_connection::{
-    CompositorKind, configured_workspace_names, missing_compositor_reason,
 };
 use sottomano_panel_menus::{
     indicator_group_interaction::IndicatorGroupInteraction,
@@ -31,7 +47,7 @@ use crate::{
     shell_message::{Message, ShellInteraction},
 };
 
-impl DesktopShell {
+impl<Backend: CompositorBackend> DesktopShell<Backend> {
     pub(crate) fn derive_window_snapshot(&mut self) {
         self.window_snapshot = workspace_window_snapshot::Snapshot::derive(
             &self.compositor,
@@ -66,16 +82,17 @@ impl DesktopShell {
     }
 
     pub(crate) fn read_configured_workspace_order(&self) -> Task<Message> {
-        let config_home = self.config_home.clone();
-        Task::future(async move { configured_workspace_names(&config_home).await }).and_then(
-            |configured_names| {
-                Task::done(Message::WorkspaceSwitcher(
-                    WorkspaceSwitcherMessage::ConfiguredOrderRead(
-                        configured_names.map(ConfiguredWorkspaces::from_iter),
-                    ),
-                ))
-            },
+        Task::future(
+            self.compositor_backend
+                .configured_workspace_names(&self.config_home),
         )
+        .and_then(|configured_names| {
+            Task::done(Message::WorkspaceSwitcher(
+                WorkspaceSwitcherMessage::ConfiguredOrderRead(
+                    configured_names.map(ConfiguredWorkspaces::from_iter),
+                ),
+            ))
+        })
     }
 
     #[tracing::instrument(level = "trace", skip_all)]
@@ -122,6 +139,8 @@ impl DesktopShell {
                     .track_titles(&self.compositor)
                     .map(Message::FaviconsResolved),
             );
+            tasks.push(self.refresh_window_pairing());
+            tasks.push(self.report_window_pids_to_idle_group());
         }
         if workspaces_changed {
             tasks.push(
@@ -176,16 +195,48 @@ impl DesktopShell {
     }
 }
 
-pub(crate) fn report_missing_compositor() -> Task<Message> {
-    if CompositorKind::detected().is_some() {
-        return Task::none();
-    }
-    Task::done(Message::CompositorRequestFailed(
-        CompositorRequestFailure::Unreachable {
-            request: "follow windows and workspaces".to_owned(),
-            reason: missing_compositor_reason(),
-        },
+pub(crate) fn followed_compositor_events(compositor: &impl CompositorBackend) -> Task<Message> {
+    Task::run(compositor.compositor_updates(), Message::Compositor)
+}
+
+pub(crate) fn reported_compositor_version(compositor: &impl CompositorBackend) -> Task<Message> {
+    Task::future(compositor.compositor_version()).and_then(|version| {
+        Task::done(Message::PanelMenus(PanelMenusMessage::BottomEnd(
+            BottomEndMessage::Session(SessionMenuMessage::LoginSession(
+                LoginSessionMessage::Compositor(CompositorMessage::VersionReported(version)),
+            )),
+        )))
+    })
+}
+
+pub(crate) fn probed_window_tagging(compositor: &impl CompositorBackend) -> Task<Message> {
+    Task::perform(compositor.window_tagging_support(), |window_tagging| {
+        compositor_styling_message(CompositorStylingMessage::WindowTaggingProbed(
+            window_tagging,
+        ))
+    })
+}
+
+fn compositor_styling_message(styling_message: CompositorStylingMessage) -> Message {
+    Message::PanelMenus(PanelMenusMessage::from(
+        SettingsMenuMessage::CompositorStyling(styling_message),
     ))
+}
+
+impl<Backend: CompositorBackend> DesktopShell<Backend> {
+    pub(crate) fn render_compositor_rules(
+        &self,
+        rendering: &CompositorRulesRendering,
+    ) -> Task<Message> {
+        let rendered_rules = self.compositor_backend.rendered_rules(
+            rendering.styling,
+            &rendering.switch_heat,
+            rendering.edge_shadow_look,
+        );
+        Task::done(compositor_styling_message(
+            CompositorStylingMessage::RulesRendered(rendered_rules),
+        ))
+    }
 }
 
 pub(crate) fn switch_heat_effect(message: &Message) -> SwitchHeatEffect {
@@ -231,4 +282,63 @@ pub(crate) fn switch_heat_effect(message: &Message) -> SwitchHeatEffect {
 pub(crate) enum SwitchHeatEffect {
     Reheats,
     Unaffected,
+}
+
+fn pairing_task(
+    pairing_run: PairingRun<impl Future<Output = PairingRefresh> + Send + 'static>,
+) -> Task<Message> {
+    match pairing_run {
+        PairingRun::Idle => Task::none(),
+        PairingRun::Started(refreshing) => {
+            Task::perform(refreshing, Message::WindowPairingRefreshed)
+        }
+    }
+}
+
+impl<Backend: CompositorBackend> DesktopShell<Backend> {
+    pub(crate) fn refresh_window_pairing(&mut self) -> Task<Message> {
+        pairing_task(self.window_pairing.refresh(&self.compositor))
+    }
+
+    pub(crate) fn finish_window_pairing(&mut self, refresh: PairingRefresh) -> Task<Message> {
+        let FinishedPairing {
+            paired_processes,
+            next_run,
+        } = self
+            .window_pairing
+            .finish(refresh, &self.config.output_windows.agents);
+        let next_refresh = pairing_task(next_run);
+        match paired_processes {
+            PairedProcesses::Refreshed(processes) if processes != self.window_processes => {
+                Task::batch([self.adopt_window_processes(processes), next_refresh])
+            }
+            PairedProcesses::Refreshed(_) | PairedProcesses::Unchanged => next_refresh,
+        }
+    }
+
+    fn report_window_pids_to_idle_group(&mut self) -> Task<Message> {
+        let window_pids: BTreeSet<u32> = self
+            .compositor
+            .windows
+            .values()
+            .filter_map(|window| match window.pid {
+                WindowPid::Reported(pid) => u32::try_from(pid)
+                    .inspect_err(|range_failure| {
+                        tracing::warn!(pid, error = %range_failure, "compositor window pid is negative");
+                    })
+                    .ok(),
+                WindowPid::Unreported => None,
+            })
+            .collect();
+        self.update_panel_menus(PanelMenusMessage::BottomEnd(BottomEndMessage::Session(
+            SessionMenuMessage::IdlePause(IdlePauseMessage::CompositorWindowPids(
+                window_pids.into_iter().collect(),
+            )),
+        )))
+    }
+
+    pub(crate) fn restart_window_pairing(&mut self) -> Task<Message> {
+        self.window_pairing = WindowPairing::from(&self.config.output_windows.agents);
+        self.refresh_window_pairing()
+    }
 }

@@ -12,7 +12,8 @@ use sottomano_surfaces::{
 };
 use sottomano_system_readings::{
     login_session_presence::{
-        idle_session_actions::IdleAction, kernel_sleep_obstacles::SleepObstacles,
+        idle_session_actions::IdleAction,
+        kernel_sleep_obstacles::{SleepObstacleWatch, SleepObstacles},
         screensaver_bus_idle_inhibitors::ScreenSaverInhibitors,
         system_hibernate_delay::HibernateDelay,
     },
@@ -132,6 +133,11 @@ impl PanelNode for IdlePauseGroups {
                 rearmed.into()
             }
             IdlePauseMessage::ScreenPowerChangedByIdleAction(_) => NodeAction::None,
+            IdlePauseMessage::CompositorWindowPids(window_pids) => {
+                self.compositor_window_pids = window_pids;
+                NodeAction::None
+            }
+            IdlePauseMessage::IdleActionDue(session_action) => session_action.into(),
             IdlePauseMessage::ScreenOffOverridden(screen_off_override) => {
                 let rearmed = self.readings.override_screen_off(screen_off_override);
                 rearmed.into()
@@ -224,7 +230,14 @@ impl PanelNode for IdlePauseGroups {
         Subscription::batch([
             self.system_bus
                 .keyed_snapshot_subscription::<SleepObstacles, _>(
-                    config.panel_menus.agenda.session_focus.idle_detection_delay,
+                    SleepObstacleWatch {
+                        idle_onset_after: config
+                            .panel_menus
+                            .agenda
+                            .session_focus
+                            .idle_detection_delay,
+                        window_pids: self.compositor_window_pids.clone(),
+                    },
                     |bus, inputs| OnBus { bus, inputs },
                 )
                 .map(|(_, delivery)| IdlePauseMessage::SleepObstacles(Box::new(delivery))),

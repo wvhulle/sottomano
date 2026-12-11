@@ -1,9 +1,7 @@
 use sottomano_panel_nodes::group_indicators::node_tree::{CardedNode, NodeAction};
 use sottomano_surfaces::{
-    background_runtime::{background_work::logged_failure_task, clock::Clock},
-    notification_toasts::ongoing_toast::OngoingToastActionButton,
+    background_runtime::clock::Clock, notification_toasts::ongoing_toast::OngoingToastActionButton,
 };
-use sottomano_system_commands::login_session_presence::logind_session_commands::perform_session_action;
 use sottomano_system_readings::login_session_presence::session_power_actions::SessionAction;
 use sottomano_toml_config::{Config, severity::Severity};
 
@@ -83,16 +81,12 @@ impl SessionFocusGroup {
 
     pub(super) fn alert_pressed(
         &mut self,
-        message: FocusAlertMessage,
+        message: &FocusAlertMessage,
         config: &Config,
         clock: Clock,
     ) -> NodeAction<SessionFocusMessage> {
         match message {
-            FocusAlertMessage::BreakStarted(action) => logged_failure_task(
-                format!("break action {action:?}"),
-                perform_session_action(action),
-            )
-            .into(),
+            FocusAlertMessage::BreakStarted(action) => (*action).into(),
             FocusAlertMessage::WarningSnoozed => {
                 self.readings.snooze = WarningSnooze::SnoozedUntil(
                     clock.utc() + config.panel_menus.agenda.session_focus.warning_snooze,

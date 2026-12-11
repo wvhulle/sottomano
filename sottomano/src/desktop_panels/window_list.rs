@@ -1,4 +1,5 @@
 use iced::Task;
+use sottomano_compositor_model::compositor_backend::CompositorBackend;
 use sottomano_panel_menus::panel_menus::menu_routing::PanelMenusMessage;
 use sottomano_surfaces::{
     window_list,
@@ -12,7 +13,7 @@ use sottomano_top_end_zone::media_menu::menu_routing::MediaMenuMessage;
 
 use crate::{desktop_shell::DesktopShell, shell_message::Message};
 
-impl DesktopShell {
+impl<Backend: CompositorBackend> DesktopShell<Backend> {
     #[tracing::instrument(level = "trace", skip_all)]
     pub(crate) fn update_output_windows(
         &mut self,

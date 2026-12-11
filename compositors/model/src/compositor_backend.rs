@@ -1,4 +1,9 @@
-use std::{collections::HashMap, fmt::Display, path::Path, process};
+use std::{
+    collections::HashMap,
+    fmt::{Debug, Display},
+    path::Path,
+    process,
+};
 
 use futures::{Stream, StreamExt, stream};
 
@@ -17,15 +22,19 @@ pub enum CompositorFeatureSupport {
     Missing,
 }
 
-pub trait CompositorBackend {
-    const DISPLAY_NAME: &'static str;
-    const FEATURE_NAME: &'static str;
-    const SESSION_VARIABLE: &'static str;
-    const RULES_FILE_NAME: &'static str;
-    const EDGE_SHADOW_RENDERING: EdgeShadowRendering;
+pub trait CompositorBackend: Clone + Debug + Send + Sync + 'static {
+    fn display_name(&self) -> &'static str;
+
+    fn session_variable(&self) -> &'static str;
+
+    fn rules_file_name(&self) -> &'static str;
+
+    fn include_snippet(&self) -> String;
+
+    fn edge_shadow_rendering(&self) -> EdgeShadowRendering;
 
     #[must_use]
-    fn notification_window_id(hint_text: &str) -> Option<u64> {
+    fn notification_window_id(&self, hint_text: &str) -> Option<u64> {
         hint_text
             .trim()
             .parse()
@@ -35,31 +44,38 @@ pub trait CompositorBackend {
             .ok()
     }
 
-    fn overview_support() -> CompositorFeatureSupport;
+    fn overview_support(&self) -> CompositorFeatureSupport;
 
-    fn styling_support(control: StylingControl) -> CompositorFeatureSupport;
+    fn window_thumbnail_support(&self) -> CompositorFeatureSupport;
 
-    fn window_tagging_support() -> impl Future<Output = CompositorFeatureSupport> + Send;
+    fn styling_support(&self, control: StylingControl) -> CompositorFeatureSupport;
 
-    fn compositor_updates() -> impl Stream<Item = CompositorUpdate> + Send;
+    fn window_tagging_support(
+        &self,
+    ) -> impl Future<Output = CompositorFeatureSupport> + Send + use<Self>;
 
-    fn compositor_version() -> impl Future<Output = Option<String>> + Send;
+    fn compositor_updates(&self) -> impl Stream<Item = CompositorUpdate> + Send + use<Self>;
 
-    fn compositor_outputs() -> impl Future<Output = Option<HashMap<String, OutputInfo>>> + Send;
+    fn compositor_version(&self) -> impl Future<Output = Option<String>> + Send + use<Self>;
 
-    fn compositor_window_pids() -> impl Future<Output = Option<Vec<i32>>> + Send;
+    fn compositor_outputs(
+        &self,
+    ) -> impl Future<Output = Option<HashMap<String, OutputInfo>>> + Send + use<Self>;
 
     fn send_request(
+        &self,
         request: CompositorRequest,
-    ) -> impl Future<Output = Result<(), CompositorRequestFailure>> + Send;
+    ) -> impl Future<Output = Result<(), CompositorRequestFailure>> + Send + use<Self>;
 
     fn rendered_rules(
+        &self,
         styling: CompositorStyling,
         switch_heat: &SwitchHeat,
         edge_shadow_look: EdgeShadowLook,
     ) -> Result<String, String>;
 
     fn configured_workspace_names(
+        &self,
         config_home: &Path,
     ) -> impl Future<Output = Option<Result<Vec<String>, String>>> + Send + use<Self>;
 }

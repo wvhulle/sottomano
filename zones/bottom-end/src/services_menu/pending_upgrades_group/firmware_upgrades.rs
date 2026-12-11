@@ -248,7 +248,7 @@ impl PanelNode for FirmwareUpgrades {
         parent_state: Self::ParentState<'_>,
     ) -> NodeAction<FirmwareUpgradesMessage> {
         match message {
-            FirmwareUpgradesMessage::Install(terminal) => terminal.open().into(),
+            FirmwareUpgradesMessage::Install(terminal) => terminal.into(),
             FirmwareUpgradesMessage::State(message) => self.state.update(message, parent_state),
         }
     }

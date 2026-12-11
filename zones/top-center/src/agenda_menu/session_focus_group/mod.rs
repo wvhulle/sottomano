@@ -341,7 +341,7 @@ impl PanelNode for SessionFocusGroup {
                 .map(SessionFocusMessage::FocusTimeline),
             SessionFocusMessage::FocusSessionRun(pressed)
             | SessionFocusMessage::FocusTimeline(pressed) => {
-                self.alert_pressed(pressed, config, clock)
+                self.alert_pressed(&pressed, config, clock)
             }
             SessionFocusMessage::DailyTotals(message) => self
                 .daily_totals

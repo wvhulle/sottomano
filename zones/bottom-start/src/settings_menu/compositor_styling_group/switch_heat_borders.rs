@@ -7,8 +7,10 @@ use sottomano_compositor_model::{
     },
     compositor_window_state::CompositorWindowState,
 };
-use sottomano_compositors::compositor_connection::send_compositor_request;
-use sottomano_panel_nodes::group_indicators::toggle_control::SwitchPosition;
+use sottomano_panel_nodes::{
+    group_indicators::{node_tree::NodeAction, toggle_control::SwitchPosition},
+    menu_update::ShellRequest,
+};
 use sottomano_surfaces::background_runtime::{
     background_work::logged_failure_task,
     sqlite_singleton_flag,
@@ -100,26 +102,31 @@ impl SwitchHeatBorders {
         rules_file.reheat(styling, switch_heat, edge_shadow_look)
     }
 
-    pub(super) fn retag_windows<Message: Send + 'static>(
+    pub(super) fn retag_windows<Message>(
         &self,
         compositor: &CompositorWindowState,
         window_heat: impl Fn(u64) -> WindowHeat,
-    ) -> Task<Message> {
-        Task::batch(compositor.windows.values().filter_map(|window| {
-            let heat = match self.heat_visibility {
-                SwitchHeatVisibility::Shown => window_heat(window.id),
-                SwitchHeatVisibility::Hidden => WindowHeat::Cold,
-            };
-            let heat_tags = heat.retagged(&window.tags);
-            (heat_tags != window.tags).then(|| {
-                logged_failure_task(
-                    "switch heat borders: tag window".to_owned(),
-                    send_compositor_request(CompositorRequest::SetWindowTags {
-                        window: window.id,
-                        tags: heat_tags,
-                    }),
-                )
-            })
-        }))
+    ) -> NodeAction<Message> {
+        NodeAction::Batch(
+            compositor
+                .windows
+                .values()
+                .filter_map(|window| {
+                    let heat = match self.heat_visibility {
+                        SwitchHeatVisibility::Shown => window_heat(window.id),
+                        SwitchHeatVisibility::Hidden => WindowHeat::Cold,
+                    };
+                    let heat_tags = heat.retagged(&window.tags);
+                    (heat_tags != window.tags).then(|| {
+                        NodeAction::Shell(ShellRequest::CompositorLogged(
+                            CompositorRequest::SetWindowTags {
+                                window: window.id,
+                                tags: heat_tags,
+                            },
+                        ))
+                    })
+                })
+                .collect(),
+        )
     }
 }

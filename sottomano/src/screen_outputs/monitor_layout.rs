@@ -4,6 +4,7 @@ use iced::{
     widget::{column, container, stack},
     window::Id,
 };
+use sottomano_compositor_model::compositor_backend::CompositorBackend;
 use sottomano_panel_menus::{
     indicator_group_interaction::IndicatorGroupInteraction,
     panel_menus::menu_routing::PanelMenusMessage,
@@ -75,7 +76,7 @@ fn anchor_hover_cards_on_surface(
     })
 }
 
-impl DesktopShell {
+impl<Backend: CompositorBackend> DesktopShell<Backend> {
     pub(crate) fn monitor_layout<'view>(
         &'view self,
         window: Id,

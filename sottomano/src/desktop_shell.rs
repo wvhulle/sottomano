@@ -11,12 +11,15 @@ use corredo::{
 };
 use iced::{Color, Element, Length, Task, task::Handle, theme::Style, widget::Space, window::Id};
 use iced_controller_diagram::ControllerArtwork;
-use sottomano_app_integration::terminal::{WindowProcesses, shell_label::ShellReports};
+use sottomano_app_integration::terminal::{
+    WindowProcesses, pairing_worker_runs::WindowPairing, shell_label::ShellReports,
+};
 use sottomano_compositor_model::{
-    compositor_output_facts, compositor_styling_model::EdgeShadowRendering,
+    compositor_backend::CompositorBackend,
+    compositor_output_facts,
+    compositor_styling_model::{CompositorStylingFacts, EdgeShadowRendering},
     compositor_window_state::CompositorWindowState,
 };
-use sottomano_compositors::compositor_connection::CompositorKind;
 use sottomano_panel_menus::panel_menus::{
     menu_routing::PanelMenusMessage, panel_alerts::PanelAlerts,
 };
@@ -50,7 +53,10 @@ use sottomano_toml_config::{Config, ConfigFile, LoadError, SecretPaths, screen_e
 
 use crate::{
     appearance_control_link::AppearanceStatusLink,
-    compositor_updates::{SwitchHeatEffect, report_missing_compositor, switch_heat_effect},
+    compositor_updates::{
+        SwitchHeatEffect, followed_compositor_events, probed_window_tagging,
+        reported_compositor_version, switch_heat_effect,
+    },
     desktop_panels::panel_slot_drag::ShellDrag,
     notification_toasts::notification_updates::{AlertRescanNeed, alert_rescan_need},
     panel_contents::PanelContents,
@@ -73,7 +79,8 @@ pub enum SpringLoad {
     Pending { _abort_on_drop: Handle },
 }
 
-pub struct DesktopShell {
+pub struct DesktopShell<Backend> {
+    pub compositor_backend: Backend,
     pub wayland: WaylandLink,
     pub desktop_buses: DesktopBusLink,
     pub(crate) quiet_status_link: QuietStatusLink,
@@ -87,6 +94,7 @@ pub struct DesktopShell {
     pub window_snapshot: workspace_window_snapshot::Snapshot,
     pub window_placement: Placement,
     pub window_processes: WindowProcesses,
+    pub window_pairing: WindowPairing,
     pub shell_reports: ShellReports,
     pub outputs: HashMap<String, compositor_output_facts::OutputInfo>,
     pub surfaces: BTreeMap<Id, Surface>,
@@ -107,25 +115,30 @@ pub struct DesktopShell {
     pub(crate) panel_alerts: PanelAlerts,
 }
 
-impl DesktopShell {
+impl<Backend: CompositorBackend> DesktopShell<Backend> {
     pub fn new(
         wayland: WaylandLink,
         config: Config,
         config_file: ConfigFile,
         secrets: SecretPaths,
-        compositor_rules: CompositorRulesFile,
+        config_home: PathBuf,
+        compositor_backend: Backend,
         loaded: Result<Box<Config>, Arc<LoadError>>,
     ) -> (Self, Task<Message>) {
         let _span = tracing::debug_span!("desktop shell init").entered();
         point_generic_font_families_at(&config.theme);
         let clock = Clock::real();
-        let config_home = compositor_rules.config_home.clone();
+        let compositor_rules = CompositorRulesFile::for_compositor(
+            &config_home,
+            CompositorStylingFacts::from(&compositor_backend),
+        );
         let shell = Self {
             panel_contents: PanelContents::new(&config, secrets, compositor_rules, clock),
             compositor: CompositorWindowState::default(),
             window_snapshot: workspace_window_snapshot::Snapshot::default(),
             window_placement: Placement::derive(&CompositorWindowState::default()),
             window_processes: WindowProcesses::default(),
+            window_pairing: WindowPairing::from(&config.output_windows.agents),
             shell_reports: ShellReports {
                 home: env::home_dir().unwrap_or_default(),
                 ..ShellReports::default()
@@ -134,10 +147,7 @@ impl DesktopShell {
             outputs: HashMap::new(),
             surfaces: BTreeMap::new(),
             backdrops: BTreeMap::new(),
-            edge_shadow_rendering: CompositorKind::detected().map_or(
-                EdgeShadowRendering::SelfDrawnFalloff,
-                CompositorKind::edge_shadow_rendering,
-            ),
+            edge_shadow_rendering: compositor_backend.edge_shadow_rendering(),
             sidebar_widths: HashMap::new(),
             hover_card: HoverCardHost::default(),
             notifications: NotificationLayer::default(),
@@ -158,6 +168,7 @@ impl DesktopShell {
             config,
             config_file,
             clock,
+            compositor_backend,
         };
         let init = Task::batch([
             Task::done(Message::ConfigLoaded(loaded)),
@@ -167,8 +178,10 @@ impl DesktopShell {
             NotificationSettings::load().map(Message::from),
             WorkspaceSwitcher::load().map(Message::WorkspaceSwitcher),
             shell.read_configured_workspace_order(),
-            report_missing_compositor(),
-            query_outputs(),
+            followed_compositor_events(&shell.compositor_backend),
+            probed_window_tagging(&shell.compositor_backend),
+            reported_compositor_version(&shell.compositor_backend),
+            query_outputs(&shell.compositor_backend),
         ]);
         (shell, init)
     }
@@ -198,8 +211,10 @@ impl DesktopShell {
             self.resize_backdrops()
         };
         let reheated = if heat_effect == SwitchHeatEffect::Reheats {
-            self.panel_contents
-                .reheat_switch_heat(&self.config, &self.compositor, self.clock)
+            let reheat_action =
+                self.panel_contents
+                    .reheat_switch_heat(&self.config, &self.compositor, self.clock);
+            self.apply_node_action(reheat_action)
         } else {
             Task::none()
         };

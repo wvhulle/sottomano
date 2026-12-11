@@ -212,17 +212,15 @@ impl PanelNode for LimitedCgroupRow {
         parent_state: Self::ParentState<'_>,
     ) -> NodeAction<LimitedCgroupMessage> {
         match message {
-            LimitedCgroupMessage::Pressed => NodeAction::Run(
-                TerminalCommand::running(
-                    config,
-                    [
-                        "systemd-cgtop".to_owned(),
-                        "--order=memory".to_owned(),
-                        self.cgroup.cgroup_path.clone(),
-                    ],
-                )
-                .open(),
-            ),
+            LimitedCgroupMessage::Pressed => TerminalCommand::running(
+                config,
+                [
+                    "systemd-cgtop".to_owned(),
+                    "--order=memory".to_owned(),
+                    self.cgroup.cgroup_path.clone(),
+                ],
+            )
+            .into(),
             LimitedCgroupMessage::State(message) => self.state.update(message, parent_state),
         }
     }

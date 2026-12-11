@@ -1,4 +1,5 @@
 use iced::Task;
+use sottomano_compositor_model::compositor_backend::CompositorBackend;
 use sottomano_ctl::appearance_control::ColorScheme;
 use sottomano_panel_menus::panel_menus::menu_routing::PanelMenusMessage;
 use sottomano_surfaces::shell_theme::configured_theme::configured_theme;
@@ -18,7 +19,7 @@ pub(crate) enum AppearanceStatusLink {
     Publishing(AppearanceStatusPublisher),
 }
 
-impl DesktopShell {
+impl<Backend: CompositorBackend> DesktopShell<Backend> {
     pub(crate) fn adopt_appearance_status_publisher(
         &mut self,
         publisher: AppearanceStatusPublisher,

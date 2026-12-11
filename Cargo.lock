@@ -6161,14 +6161,11 @@ name = "sottomano-app-integration"
 version = "0.1.0"
 dependencies = [
  "diesel",
- "futures",
- "futures-rx",
  "procfs",
  "rustix 1.1.5",
  "serde",
  "serde_json",
  "sottomano-compositor-model",
- "sottomano-compositors",
  "sottomano-ctl",
  "sottomano-simple-icons",
  "sottomano-toml-config",
@@ -6205,7 +6202,6 @@ dependencies = [
  "diesel",
  "iced",
  "sottomano-compositor-model",
- "sottomano-compositors",
  "sottomano-panel-nodes",
  "sottomano-surfaces",
  "sottomano-system-commands",
@@ -6229,12 +6225,10 @@ dependencies = [
 name = "sottomano-compositors"
 version = "0.1.0"
 dependencies = [
- "futures",
  "sottomano-compositor-model",
  "sottomano-hyprland",
  "sottomano-niri",
  "sottomano-sway",
- "tracing",
 ]
 
 [[package]]
@@ -6311,7 +6305,6 @@ dependencies = [
  "iced",
  "notulist-client",
  "sottomano-compositor-model",
- "sottomano-compositors",
  "sottomano-surfaces",
  "sottomano-system-commands",
  "sottomano-system-readings",
@@ -6356,7 +6349,6 @@ dependencies = [
  "rusty-money",
  "sottomano-app-integration",
  "sottomano-compositor-model",
- "sottomano-compositors",
  "sottomano-phosphor-icons",
  "sottomano-simple-icons",
  "sottomano-system-commands",
@@ -6392,7 +6384,6 @@ dependencies = [
  "rustix 1.1.5",
  "serde_json",
  "sottomano-compositor-model",
- "sottomano-compositors",
  "sottomano-system-readings",
  "sottomano-toml-config",
  "system-tray",

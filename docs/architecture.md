@@ -16,11 +16,13 @@ The repository is a cargo workspace:
   `CompositorBackend` for one compositor: its IPC events and queries, its
   requests, its window styling rules and whatever only it supports. All
   compositor-specific code lives in these three crates.
-- `compositors/connection/` detects the running compositor and dispatches to its
-  backend. Other crates stay compositor-neutral by construction: none of them
-  depends on a backend crate or an IPC library, `CompositorKind` keeps its
-  variants private, and the `compositor-feature-cfg` ast-grep rule leaves the
-  compositor features to this crate's dispatch.
+- `compositors/connection/` detects the running compositor from its session
+  variable and hands the concrete backend to a `CompositorBackendConsumer`; the
+  shell's consumer runs `DesktopShell<Backend>`. Other crates stay
+  compositor-neutral by construction: none of them depends on a backend crate
+  or an IPC library, they receive the backend or data computed from it from
+  the shell, and the `compositor-feature-cfg` ast-grep rule leaves the
+  compositor features to this crate.
 - `system-readings/` holds the data sources the shell reads, as
   streams, together with the bus proxies and connection handles they share.
 - `system-commands/` holds what the shell writes: commands, settings and

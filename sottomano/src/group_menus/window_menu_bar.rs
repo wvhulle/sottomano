@@ -1,4 +1,5 @@
 use iced::Task;
+use sottomano_compositor_model::compositor_backend::CompositorBackend;
 use sottomano_panel_menus::panel_menus::{
     window_menu_bar,
     window_menu_bar::{
@@ -14,7 +15,7 @@ use sottomano_system_readings::system_protocol_clients::dbus_desktop_buses::Desk
 
 use crate::{desktop_shell::DesktopShell, shell_message::Message};
 
-impl DesktopShell {
+impl<Backend: CompositorBackend> DesktopShell<Backend> {
     #[tracing::instrument(level = "trace", skip_all)]
     pub(crate) fn update_window_menu_bar(&mut self, msg: WindowMenuBarMessage) -> Task<Message> {
         let action = self

@@ -11,13 +11,10 @@ workspace = true
 
 [dependencies]
 sottomano-compositor-model = { path = "../compositors/model" }
-sottomano-compositors = { path = "../compositors/connection" }
 sottomano-ctl = { path = "../ctl" }
 sottomano-simple-icons = { path = "../icons/simple" }
 sottomano-toml-config = { path = "../toml-config" }
 diesel.workspace = true
-futures.workspace = true
-futures-rx.workspace = true
 procfs = { version = "0.18.0", default-features = false }
 rustix = { workspace = true, features = ["fs", "process"] }
 serde.workspace = true

@@ -1,5 +1,6 @@
 use corredo::{popovers::MenuRowLayout, transitions::ExpansionState};
 use sottomano_bottom_start_zone::settings_menu::SettingsMenuFromParent;
+use sottomano_compositor_model::compositor_backend::CompositorBackend;
 use sottomano_panel_menus::{
     group_events::GroupEvent, indicator_group_interaction::IndicatorGroupInteraction,
     panel_menus::menu_routing::PanelMenusMessage,
@@ -34,7 +35,7 @@ fn lifted_groups<'view, Message: Clone + 'static>(
         .collect()
 }
 
-impl DesktopShell {
+impl<Backend: CompositorBackend> DesktopShell<Backend> {
     pub(crate) fn notification_status(&self) -> NotificationStatus {
         NotificationStatus {
             quiet_phase: self

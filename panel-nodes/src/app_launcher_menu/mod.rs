@@ -6,7 +6,6 @@ mod sqlite_app_launches;
 
 use iced::Task;
 use sottomano_compositor_model::compositor_requests::CompositorRequest;
-use sottomano_compositors::compositor_connection::send_compositor_request;
 pub use sottomano_surfaces::menu_handles::node_key::AppLauncherSubmenu;
 use sottomano_surfaces::{
     background_runtime::{
@@ -49,7 +48,7 @@ pub enum AppLauncherMessage {
 
 pub enum Action {
     Run(Task<AppLauncherMessage>),
-    RunAndDismissMenu(Task<AppLauncherMessage>),
+    SendAndDismissMenu(CompositorRequest),
 }
 
 pub struct AppCategoryGroup {
@@ -87,22 +86,12 @@ impl Default for AppLauncherMenu {
     }
 }
 
-fn launch_task(app: &LaunchableApp, config: &Config) -> Task<AppLauncherMessage> {
+fn launch_request(app: &LaunchableApp, config: &Config) -> CompositorRequest {
     let launch_command = app.launch_command.clone();
     match app.launch_surface {
-        LaunchSurface::Terminal => TerminalCommand::running(config, launch_command).open(),
-        LaunchSurface::Graphical => logged_failure_task(
-            "launch an app".to_owned(),
-            send_compositor_request(CompositorRequest::Spawn(launch_command)),
-        ),
+        LaunchSurface::Terminal => TerminalCommand::running(config, launch_command).into(),
+        LaunchSurface::Graphical => CompositorRequest::Spawn(launch_command),
     }
-}
-
-fn jump_task(window: u64) -> Task<AppLauncherMessage> {
-    logged_failure_task(
-        "jump to a window".to_owned(),
-        send_compositor_request(CompositorRequest::FocusWindow(window)),
-    )
 }
 
 impl AppLauncherMenu {
@@ -184,10 +173,10 @@ impl AppLauncherMenu {
                 .iter()
                 .find(|app| app.app_id == app_id)
                 .map_or(Action::Run(Task::none()), |app| {
-                    Action::RunAndDismissMenu(launch_task(app, config))
+                    Action::SendAndDismissMenu(launch_request(app, config))
                 }),
             AppLauncherMessage::JumpToWindow(window) => {
-                Action::RunAndDismissMenu(jump_task(window))
+                Action::SendAndDismissMenu(CompositorRequest::FocusWindow(window))
             }
             AppLauncherMessage::ToggleHideOpenApps => {
                 self.open_app_listing = self.open_app_listing.toggled();

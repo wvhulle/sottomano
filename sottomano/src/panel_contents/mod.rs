@@ -11,8 +11,8 @@ use sottomano_panel_menus::panel_menus::{
     PanelMenus, menu_routing::PanelMenusMessage, window_menu_bar::WindowMenuBar,
 };
 use sottomano_panel_nodes::{
-    app_launcher_menu::AppLauncherMenu, group_menus::group_menu_state::NodeStates,
-    panel_layout::GroupCollapsing,
+    app_launcher_menu::AppLauncherMenu, group_indicators::node_tree::NodeAction,
+    group_menus::group_menu_state::NodeStates, panel_layout::GroupCollapsing,
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
@@ -63,7 +63,7 @@ impl PanelContents {
         config: &Config,
         compositor: &CompositorWindowState,
         clock: Clock,
-    ) -> Task<Message> {
+    ) -> NodeAction<PanelMenusMessage> {
         let session_focus_group = &self.panel_menus.top_center.agenda.session_focus_group;
         self.panel_menus
             .bottom_start
@@ -82,7 +82,6 @@ impl PanelContents {
             )
             .map(SettingsMenuMessage::CompositorStyling)
             .map(PanelMenusMessage::from)
-            .map(Message::PanelMenus)
     }
 
     pub fn collapse_when_auto_collapsing(&mut self) {

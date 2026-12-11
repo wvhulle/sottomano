@@ -30,7 +30,9 @@ use iced::{
     futures::{StreamExt, stream},
     time::Instant,
 };
-use sottomano_compositor_model::compositor_requests::CompositorRequestFailure;
+use sottomano_compositor_model::compositor_requests::{
+    CompositorRequest, CompositorRequestFailure,
+};
 use sottomano_system_readings::{
     desktop_notifications::{
         freedesktop_notification_server::NotificationSignals, notification_data::NotificationData,
@@ -98,6 +100,7 @@ pub trait ToastLayerHost:
     + From<SurfaceRequest>
     + From<NotificationMessage>
     + From<CompositorRequestFailure>
+    + From<CompositorRequest>
 {
 }
 
@@ -109,6 +112,7 @@ impl<Routed> ToastLayerHost for Routed where
         + From<SurfaceRequest>
         + From<NotificationMessage>
         + From<CompositorRequestFailure>
+        + From<CompositorRequest>
 {
 }
 

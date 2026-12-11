@@ -151,9 +151,9 @@ mod tests {
                 border_color: "#ffb454".to_owned(),
             }],
         };
-        let rendered =
-            HyprlandBackend::rendered_rules(styled(), &switch_heat, EdgeShadowLook::default())
-                .unwrap();
+        let rendered = HyprlandBackend
+            .rendered_rules(styled(), &switch_heat, EdgeShadowLook::default())
+            .unwrap();
         assert!(rendered.contains("active_border = \"rgb(95e6cb)\""));
         assert!(rendered.contains(
             "hl.window_rule({ name = \"sottomano-heat-3\", match = { tag = \"sottomano-heat-3\" \

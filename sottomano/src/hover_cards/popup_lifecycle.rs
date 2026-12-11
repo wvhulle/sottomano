@@ -1,4 +1,5 @@
 use iced::{Task, window::Id};
+use sottomano_compositor_model::compositor_backend::CompositorBackend;
 use sottomano_panel_menus::panel_menus::menu_routing::PanelMenusMessage;
 use sottomano_panel_nodes::{
     group_indicators::node_tree::{MenuFocus, NodeStateMessage},
@@ -36,7 +37,7 @@ struct PopupPlacement {
     parent: PanelEdge,
 }
 
-impl DesktopShell {
+impl<Backend: CompositorBackend> DesktopShell<Backend> {
     pub fn update_hover_card(&mut self, msg: HoverCardMessage) -> Task<Message> {
         match msg {
             HoverCardMessage::OnSurface {

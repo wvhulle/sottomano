@@ -3,18 +3,16 @@ pub mod timer;
 use std::{future::ready, time::Duration};
 
 use iced::futures::{Stream, StreamExt, stream};
-use sottomano_system_commands::login_session_presence::logind_session_commands::perform_session_action;
 use sottomano_system_readings::{
     login_session_presence::{
         idle_session_actions::IdleAction,
         session_power_actions::SessionAction,
-        wayland_idle_notify::{IdleEdge, IdleNotifier, IdleTrigger, InputOrInhibitors, TaggedEdge},
+        wayland_idle_notify::{IdleNotifier, IdleTrigger, InputOrInhibitors, TaggedEdge},
     },
     system_protocol_clients::{
         protocol_peer_reconnects::subscribed, wayland_protocol_errors::WaylandProtocolError,
     },
 };
-use tokio::task::spawn;
 
 const LADDER: [Duration; 16] = [
     Duration::ZERO,
@@ -75,7 +73,8 @@ pub struct ArmedIdleChain {
 }
 
 impl ArmedIdleChain {
-    fn performed_action(&self, stage: IdleAction) -> SessionAction {
+    #[must_use]
+    pub fn performed_action(&self, stage: IdleAction) -> SessionAction {
         match stage {
             IdleAction::Sleep => self.standby_performs,
             IdleAction::Lock
@@ -84,20 +83,6 @@ impl ArmedIdleChain {
             | IdleAction::PowerOff => stage.session_action(),
         }
     }
-}
-
-fn perform_idled_actions(armed_chain: &ArmedIdleChain, edges: &[IdleActionEdge]) {
-    edges
-        .iter()
-        .filter(|tagged| tagged.edge == IdleEdge::Idled)
-        .for_each(|tagged| {
-            let action = armed_chain.performed_action(tagged.tag);
-            spawn(async move {
-                if let Err(action_failure) = perform_session_action(action).await {
-                    tracing::warn!("idle action {action:?}: {action_failure}");
-                }
-            });
-        });
 }
 
 pub fn performed_idle_action_edges(
@@ -110,10 +95,7 @@ pub fn performed_idle_action_edges(
             (notifier, armed_chain),
             |(mut notifier, armed_chain)| async move {
                 match notifier.edges().await {
-                    Ok(edges) => {
-                        perform_idled_actions(&armed_chain, &edges);
-                        Some((Ok(edges), (notifier, armed_chain)))
-                    }
+                    Ok(edges) => Some((Ok(edges), (notifier, armed_chain))),
                     Err(failure) => {
                         tracing::warn!("idle daemon: {failure}");
                         None

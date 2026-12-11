@@ -7,6 +7,7 @@ use std::io;
 use iced::Task;
 use sottomano_compositor_model::{
     compositor_backend::CompositorFeatureSupport,
+    compositor_requests::CompositorRequest,
     compositor_styling_model::{
         AppWindowLayout, CompositorStyling, EdgeShadowLook, HeatLevelBorder, ShellBlurDepth,
         StylingControl, WindowHeat,
@@ -15,10 +16,11 @@ use sottomano_compositor_model::{
 };
 use sottomano_panel_nodes::{
     group_indicators::{
-        node_tree::{GroupState, IndicatorState, NodeStateMessage},
+        node_tree::{GroupState, IndicatorState, NodeAction, NodeStateMessage},
         slider_control::{ControlMessage, ControlWriteFailure, SliderControl},
         toggle_control::SwitchPresses,
     },
+    menu_update::ShellRequest,
     setting_rows::{
         setting_slider_row::{SettingSliderRow, SliderRowMessage},
         setting_switch_row::{SettingSwitchRow, SwitchRowMessage},
@@ -50,6 +52,7 @@ pub enum CompositorStylingMessage {
     SwitchHeatLoaded(SwitchHeatVisibility),
     WindowTaggingProbed(CompositorFeatureSupport),
     StylingLoaded(CompositorStyling),
+    RulesRendered(Result<String, String>),
     RulesWritten(Result<(), io::ErrorKind>),
     State(NodeStateMessage),
 }
@@ -99,15 +102,21 @@ fn written_outcome(written: Result<(), StoreError>) -> Result<(), ControlWriteFa
     })
 }
 
-fn followed_rules_save(saved: Result<SaveStep, RulesSaveError>) -> Task<CompositorStylingMessage> {
+fn followed_rules_save(
+    saved: Result<SaveStep, RulesSaveError>,
+) -> NodeAction<CompositorStylingMessage> {
     match saved {
-        Ok(SaveStep::StartWrite(rules_write)) => {
-            Task::perform(rules_write.run(), CompositorStylingMessage::RulesWritten)
+        Ok(SaveStep::StartWrite(rules_write)) => NodeAction::Run(Task::perform(
+            rules_write.run(),
+            CompositorStylingMessage::RulesWritten,
+        )),
+        Ok(SaveStep::Render(rendering)) => {
+            NodeAction::Shell(ShellRequest::RenderCompositorRules(rendering))
         }
-        Ok(SaveStep::WriteInFlight | SaveStep::NothingInFlight) => Task::none(),
+        Ok(SaveStep::WriteInFlight | SaveStep::NothingInFlight) => NodeAction::None,
         Err(save_error) => {
             report_unsaved_rules(&save_error);
-            Task::none()
+            NodeAction::None
         }
     }
 }
@@ -185,15 +194,7 @@ impl CompositorStylingGroup {
     }
 
     pub fn load(&self) -> Task<CompositorStylingMessage> {
-        let window_tagging_probe = match self.rules_file.compositor() {
-            Some(compositor) => Task::perform(
-                compositor.window_tagging_support(),
-                CompositorStylingMessage::WindowTaggingProbed,
-            ),
-            None => Task::none(),
-        };
         Task::batch([
-            window_tagging_probe,
             SwitchHeatBorders::load(),
             Task::perform(
                 sqlite_compositor_styling::load(),
@@ -248,10 +249,10 @@ impl CompositorStylingGroup {
     }
 
     pub(super) fn control_support(&self, control: StylingControl) -> CompositorFeatureSupport {
-        let Some(compositor) = self.rules_file.compositor() else {
-            return CompositorFeatureSupport::Available;
-        };
-        match (control, compositor.styling_support(control)) {
+        match (
+            control,
+            self.rules_file.facts.control_support.support(control),
+        ) {
             (StylingControl::SwitchHeatBorders, CompositorFeatureSupport::Available) => {
                 self.window_tagging
             }
@@ -266,7 +267,7 @@ impl CompositorStylingGroup {
         compositor: &CompositorWindowState,
         heat_level_borders: impl FnOnce() -> Vec<HeatLevelBorder>,
         window_heat: impl Fn(u64) -> WindowHeat,
-    ) -> Task<CompositorStylingMessage> {
+    ) -> NodeAction<CompositorStylingMessage> {
         let styling = self.requested_styling();
         let saved = self.switch_heat.reheat(
             self.control_support(StylingControl::SwitchHeatBorders),
@@ -280,9 +281,9 @@ impl CompositorStylingGroup {
             CompositorFeatureSupport::Available => {
                 self.switch_heat.retag_windows(compositor, window_heat)
             }
-            CompositorFeatureSupport::Missing => Task::none(),
+            CompositorFeatureSupport::Missing => NodeAction::None,
         };
-        Task::batch([followed_rules_save(saved), retagged])
+        NodeAction::Batch(vec![followed_rules_save(saved), retagged])
     }
 
     fn adopt_styling(&mut self, styling: CompositorStyling) {
@@ -298,43 +299,54 @@ impl CompositorStylingGroup {
     pub(super) fn adopt_loaded_styling(
         &mut self,
         styling: CompositorStyling,
-    ) -> Task<CompositorStylingMessage> {
+    ) -> NodeAction<CompositorStylingMessage> {
         self.adopt_styling(styling);
         let saved = self.rules_file.styling_loaded(styling);
         followed_rules_save(saved)
     }
 
-    pub(super) fn save_rules(&mut self) -> Task<CompositorStylingMessage> {
+    pub(super) fn save_rules(&mut self) -> NodeAction<CompositorStylingMessage> {
         let saved = self.rules_file.save(self.requested_styling());
+        followed_rules_save(saved)
+    }
+
+    pub(super) fn adopt_rendered_rules(
+        &mut self,
+        rendered: Result<String, String>,
+    ) -> NodeAction<CompositorStylingMessage> {
+        let saved = self.rules_file.adopt_rendered(rendered);
         followed_rules_save(saved)
     }
 
     pub(super) fn persist_committed_slider(
         &mut self,
         committed: CommittedSlider,
-    ) -> Task<CompositorStylingMessage> {
+    ) -> NodeAction<CompositorStylingMessage> {
         let layout_saved = Task::perform(
             sqlite_compositor_styling::save_layout(self.requested_layout()),
             move |written| committed.persisted(written_outcome(written)),
         );
-        Task::batch([layout_saved, self.save_rules()])
+        NodeAction::Batch(vec![NodeAction::Run(layout_saved), self.save_rules()])
     }
 
     pub(super) fn finish_rules_write(
         &mut self,
         written: Result<(), io::ErrorKind>,
-    ) -> Task<CompositorStylingMessage> {
-        if let (Err(kind), Some(path)) = (written, self.rules_file.path()) {
-            tracing::warn!(
-                "compositor rules: writing {} failed: {kind}",
-                path.display()
-            );
-        }
-        match self.rules_file.finish_write(written) {
-            SaveStep::StartWrite(rules_write) => {
-                Task::perform(rules_write.run(), CompositorStylingMessage::RulesWritten)
+    ) -> NodeAction<CompositorStylingMessage> {
+        let reloaded = match written {
+            Ok(()) => NodeAction::Shell(ShellRequest::CompositorLogged(
+                CompositorRequest::ReloadConfig,
+            )),
+            Err(kind) => {
+                tracing::warn!(
+                    path = %self.rules_file.path.display(),
+                    error = %kind,
+                    "compositor rules not written"
+                );
+                NodeAction::None
             }
-            SaveStep::WriteInFlight | SaveStep::NothingInFlight => Task::none(),
-        }
+        };
+        let next_write = followed_rules_save(Ok(self.rules_file.finish_write(written)));
+        NodeAction::Batch(vec![reloaded, next_write])
     }
 }

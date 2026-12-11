@@ -1,7 +1,6 @@
 use std::env;
 
 use futures::{Stream, stream};
-use sottomano_compositors::compositor_connection::compositor_version;
 use zbus::proxy::CacheProperties;
 
 use crate::{
@@ -25,7 +24,6 @@ const GRAPHICAL_TARGET: &str = "graphical-session.target";
 pub struct GraphicalSession {
     pub current_desktop: DesktopName,
     pub session_desktop: DesktopName,
-    pub compositor_version: String,
     pub wayland_display: String,
     pub x11_display: Xwayland,
 }
@@ -55,7 +53,7 @@ impl SnapshotSource for GraphicalSession {
     const NAME: &'static str = "Where apps connect to it";
 
     fn snapshot_stream((): ()) -> impl Stream<Item = SnapshotFetch<Self>> + Send {
-        stream::once(Self::read())
+        stream::iter([Self::read()])
     }
 
     fn delivery_cadence(&self) -> DeliveryCadence {
@@ -64,14 +62,12 @@ impl SnapshotSource for GraphicalSession {
 }
 
 impl GraphicalSession {
-    async fn read() -> Result<Self, BusReadError> {
-        let compositor_version = compositor_version().await.ok_or(BusReadError::Absent)?;
+    fn read() -> Result<Self, BusReadError> {
         Ok(Self {
             current_desktop: session_environment_variable("XDG_CURRENT_DESKTOP")
                 .map_or(DesktopName::Unnamed, DesktopName::Named),
             session_desktop: session_environment_variable("XDG_SESSION_DESKTOP")
                 .map_or(DesktopName::Unnamed, DesktopName::Named),
-            compositor_version,
             wayland_display: session_environment_variable("WAYLAND_DISPLAY")
                 .ok_or(BusReadError::Absent)?,
             x11_display: session_environment_variable("DISPLAY")

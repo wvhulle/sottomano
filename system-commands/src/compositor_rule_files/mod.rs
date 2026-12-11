@@ -4,11 +4,9 @@ use std::{
     path::{Path, PathBuf},
 };
 
-use sottomano_compositor_model::{
-    compositor_requests::CompositorRequest,
-    compositor_styling_model::{CompositorStyling, EdgeShadowLook, SwitchHeat},
+use sottomano_compositor_model::compositor_styling_model::{
+    CompositorRulesRendering, CompositorStyling, CompositorStylingFacts, EdgeShadowLook, SwitchHeat,
 };
-use sottomano_compositors::compositor_connection::{CompositorKind, send_compositor_request};
 use tokio::fs;
 
 #[cfg(test)]
@@ -37,12 +35,7 @@ impl RulesWrite {
     pub async fn run(self) -> Result<(), io::ErrorKind> {
         replace(&self.path, &self.rules)
             .await
-            .map_err(|write_error| write_error.kind())?;
-        if let Err(reload_failure) = send_compositor_request(CompositorRequest::ReloadConfig).await
-        {
-            tracing::warn!("reloading the compositor rules: {reload_failure}");
-        }
-        Ok(())
+            .map_err(|write_error| write_error.kind())
     }
 }
 
@@ -51,6 +44,7 @@ pub enum SaveStep {
     NothingInFlight,
     WriteInFlight,
     StartWrite(RulesWrite),
+    Render(CompositorRulesRendering),
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -77,18 +71,6 @@ pub struct UnwritableRules<'path> {
 }
 
 #[derive(Debug, Clone)]
-struct RulesTarget {
-    compositor: CompositorKind,
-    path: PathBuf,
-}
-
-#[derive(Debug, Clone)]
-enum RulesDestination {
-    NoCompositor,
-    Compositor(RulesTarget),
-}
-
-#[derive(Debug, Clone)]
 enum WrittenRules {
     NothingWritten,
     Written(String),
@@ -103,7 +85,8 @@ enum WriteHealth {
 #[derive(Debug, Clone)]
 pub struct CompositorRulesFile {
     pub config_home: PathBuf,
-    destination: RulesDestination,
+    pub facts: CompositorStylingFacts,
+    pub path: PathBuf,
     readiness: StylingReadiness,
     written: WrittenRules,
     write_health: WriteHealth,
@@ -114,18 +97,11 @@ pub struct CompositorRulesFile {
 
 impl CompositorRulesFile {
     #[must_use]
-    pub fn in_config_home(config_home: &Path, compositor: Option<CompositorKind>) -> Self {
+    pub fn for_compositor(config_home: &Path, facts: CompositorStylingFacts) -> Self {
         Self {
             config_home: config_home.to_path_buf(),
-            destination: match compositor {
-                Some(compositor) => RulesDestination::Compositor(RulesTarget {
-                    compositor,
-                    path: config_home
-                        .join("sottomano")
-                        .join(compositor.rules_file_name()),
-                }),
-                None => RulesDestination::NoCompositor,
-            },
+            facts,
+            path: config_home.join("sottomano").join(facts.rules_file_name),
             readiness: StylingReadiness::AwaitingStyling,
             written: WrittenRules::NothingWritten,
             write_health: WriteHealth::Writable,
@@ -136,29 +112,12 @@ impl CompositorRulesFile {
     }
 
     #[must_use]
-    pub fn compositor(&self) -> Option<CompositorKind> {
-        self.target().map(|target| target.compositor)
-    }
-
-    #[must_use]
-    pub fn path(&self) -> Option<&Path> {
-        self.target().map(|target| target.path.as_path())
-    }
-
-    fn target(&self) -> Option<&RulesTarget> {
-        match &self.destination {
-            RulesDestination::Compositor(target) => Some(target),
-            RulesDestination::NoCompositor => None,
-        }
-    }
-
-    #[must_use]
     pub fn unwritable(&self) -> Option<UnwritableRules<'_>> {
         let WriteHealth::Unwritable(kind) = self.write_health else {
             return None;
         };
         Some(UnwritableRules {
-            path: self.path()?,
+            path: &self.path,
             kind,
         })
     }
@@ -189,13 +148,18 @@ impl CompositorRulesFile {
         if self.readiness == StylingReadiness::AwaitingStyling {
             return Err(RulesSaveError::StylingNotLoaded);
         }
-        let RulesDestination::Compositor(target) = &self.destination else {
-            return Ok(SaveStep::NothingInFlight);
-        };
-        let rules = target
-            .compositor
-            .rendered_rules(styling, &self.switch_heat, self.edge_shadow_look)
-            .map_err(RulesSaveError::Rendering)?;
+        Ok(SaveStep::Render(CompositorRulesRendering {
+            styling,
+            switch_heat: self.switch_heat.clone(),
+            edge_shadow_look: self.edge_shadow_look,
+        }))
+    }
+
+    pub fn adopt_rendered(
+        &mut self,
+        rendered: Result<String, String>,
+    ) -> Result<SaveStep, RulesSaveError> {
+        let rules = rendered.map_err(RulesSaveError::Rendering)?;
         if self.newest_rules() == Some(rules.as_str()) {
             return Ok(self.current_step());
         }
@@ -232,10 +196,7 @@ impl CompositorRulesFile {
     }
 
     fn start_write(&mut self, rules: String) -> SaveStep {
-        let RulesDestination::Compositor(target) = &self.destination else {
-            return SaveStep::NothingInFlight;
-        };
-        let path = target.path.clone();
+        let path = self.path.clone();
         self.write_slot = WriteSlot::Writing {
             rules: rules.clone(),
         };

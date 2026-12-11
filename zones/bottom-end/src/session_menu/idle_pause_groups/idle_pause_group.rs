@@ -20,7 +20,7 @@ use sottomano_system_readings::{
         focus_time_ledger::ScreenEdge, idle_session_actions::IdleAction,
         kernel_sleep_obstacles::SleepObstacles,
         screensaver_bus_idle_inhibitors::ScreenSaverInhibitors,
-        system_hibernate_delay::HibernateDelay,
+        session_power_actions::SessionAction, system_hibernate_delay::HibernateDelay,
     },
     system_protocol_clients::dbus_desktop_buses::{SessionBus, SystemBus},
     systemd_units_journal::unit_active_state::UnitChangeFailure,
@@ -60,10 +60,13 @@ pub struct IdlePauseGroups {
     pub state: GroupState,
     pub session_bus: BusLink<SessionBus>,
     pub system_bus: BusLink<SystemBus>,
+    pub compositor_window_pids: Vec<u32>,
 }
 
 #[derive(Debug, Clone)]
 pub enum IdlePauseMessage {
+    CompositorWindowPids(Vec<u32>),
+    IdleActionDue(SessionAction),
     Loaded(Timeouts),
     ExternalPowerStandbyLoaded(ExternalPowerStandby),
     ScreenPowerChangedByIdleAction(ScreenEdge),
@@ -102,6 +105,7 @@ impl Default for IdlePauseGroups {
         Self {
             session_bus: BusLink::Disconnected,
             system_bus: BusLink::Disconnected,
+            compositor_window_pids: Vec::new(),
             readings: IdleReadings::default(),
             timeline: IdleTimelineRow {
                 state: row_state(TIMELINE_NAME),

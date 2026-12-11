@@ -1,7 +1,10 @@
 use std::path::{Path, PathBuf};
 
 use clap::{Parser, Subcommand};
-use sottomano_compositors::compositor_connection::CompositorKind;
+use sottomano_compositor_model::compositor_backend::CompositorBackend;
+use sottomano_compositors::compositor_connection::{
+    CompositorBackendConsumer, consumed_compiled_in_compositor,
+};
 use toml::ser;
 
 mod default_config;
@@ -127,10 +130,12 @@ impl SetupCommand {
                 action: HibernateDelayAction::Write { delay_seconds },
             } => Ok(hibernate_delay_write::write(*delay_seconds)?),
             SetupCommand::IncludeSnippet { compositor } => {
-                let Some(compositor_kind) = CompositorKind::compiled_in_named(compositor) else {
+                let Some(include_snippet) =
+                    consumed_compiled_in_compositor(compositor, IncludeSnippetText)
+                else {
                     return Err(CommandFailure::UnknownCompositor(compositor.clone()));
                 };
-                print!("{}", compositor_kind.include_snippet());
+                print!("{include_snippet}");
                 Ok(())
             }
             SetupCommand::UserUnit {
@@ -151,5 +156,15 @@ impl SetupCommand {
             SetupCommand::Sounds { listing } => Ok(listing.print(config_home)?),
             SetupCommand::Setup { distro } => Ok(setup::run(distro)?),
         }
+    }
+}
+
+struct IncludeSnippetText;
+
+impl CompositorBackendConsumer for IncludeSnippetText {
+    type Outcome = String;
+
+    fn consume_backend<Backend: CompositorBackend>(self, backend: Backend) -> String {
+        backend.include_snippet()
     }
 }

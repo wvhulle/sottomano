@@ -4,10 +4,11 @@ use iced::{Vector, window::Id};
 use iced_exwlshell::{actions::RegionActionCB, to_layer_message};
 use sottomano_app_integration::{
     browser::firefox::favicons::RawFavicon,
-    terminal::{WindowProcesses, shell_reports::ShellIntegrationEvent},
+    terminal::{PairingRefresh, shell_reports::ShellIntegrationEvent},
 };
 use sottomano_compositor_model::{
-    compositor_output_facts, compositor_requests::CompositorRequestFailure,
+    compositor_output_facts,
+    compositor_requests::{CompositorRequest, CompositorRequestFailure},
     compositor_window_state::CompositorUpdate,
 };
 use sottomano_panel_menus::{
@@ -63,7 +64,7 @@ pub enum Message {
     FaviconsResolved(HashMap<String, RawFavicon>),
     FirefoxProfileChanged(Result<(), ChangeWatchFailure>),
     Compositor(CompositorUpdate),
-    WindowProcessesPaired(WindowProcesses),
+    WindowPairingRefreshed(PairingRefresh),
     ShellIntegration(ShellIntegrationEvent),
     Redraw,
     WindowClosed(Id),
@@ -171,6 +172,7 @@ pub enum ShellInteraction {
     },
     Workspaces(WorkspacesMessage),
     SurfaceRequest(SurfaceRequest),
+    CompositorRequested(CompositorRequest),
     CompositorRequestFailed(CompositorRequestFailure),
 }
 
@@ -222,6 +224,12 @@ impl From<NotificationMessage> for ShellInteraction {
 impl From<CompositorRequestFailure> for ShellInteraction {
     fn from(failure: CompositorRequestFailure) -> Self {
         ShellInteraction::CompositorRequestFailed(failure)
+    }
+}
+
+impl From<CompositorRequest> for ShellInteraction {
+    fn from(request: CompositorRequest) -> Self {
+        ShellInteraction::CompositorRequested(request)
     }
 }
 

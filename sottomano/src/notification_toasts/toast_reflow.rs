@@ -1,11 +1,11 @@
 use std::collections::HashMap;
 
 use iced::Task;
-use sottomano_compositor_model::compositor_output_facts;
+use sottomano_compositor_model::{compositor_backend::CompositorBackend, compositor_output_facts};
 
 use crate::{desktop_shell::DesktopShell, shell_message::Message};
 
-impl DesktopShell {
+impl<Backend: CompositorBackend> DesktopShell<Backend> {
     #[tracing::instrument(level = "trace", skip_all)]
     pub(crate) fn adopt_outputs(
         &mut self,

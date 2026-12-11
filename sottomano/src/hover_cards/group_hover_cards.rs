@@ -1,3 +1,4 @@
+use sottomano_compositor_model::compositor_backend::CompositorBackend;
 use sottomano_panel_nodes::group_indicators::node_tree::hovered_card_key;
 use sottomano_surfaces::{
     hover_cards::{
@@ -10,7 +11,7 @@ use sottomano_surfaces::{
 
 use crate::desktop_shell::DesktopShell;
 
-impl DesktopShell {
+impl<Backend: CompositorBackend> DesktopShell<Backend> {
     fn indicator_hover_card(&self, target: &HoverTarget) -> Option<ShownHoverCard> {
         if let Some(NodeKey::Menu(topic)) = target.node_key() {
             return Some(ShownHoverCard::Floating(

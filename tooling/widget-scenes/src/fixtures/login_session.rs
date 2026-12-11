@@ -79,7 +79,6 @@ fn niri_graphical_session() -> GraphicalSession {
     GraphicalSession {
         current_desktop: DesktopName::Named("niri".to_owned()),
         session_desktop: DesktopName::Named("niri".to_owned()),
-        compositor_version: "niri 25.11".to_owned(),
         wayland_display: "wayland-1".to_owned(),
         x11_display: Xwayland::Serving(":0".to_owned()),
     }

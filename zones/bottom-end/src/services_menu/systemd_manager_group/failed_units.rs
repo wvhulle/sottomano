@@ -271,7 +271,7 @@ impl PanelNode for FailedUnitsRow {
                 )
             }
             FailedUnitsMessage::OpenLog(command) | FailedUnitsMessage::InspectCoredump(command) => {
-                command.open().into()
+                command.into()
             }
             FailedUnitsMessage::RestartFailedUnit(restart) => logged_failure_task(
                 format!("systemd: restarting {}", restart.unit),

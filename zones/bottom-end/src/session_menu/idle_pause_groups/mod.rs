@@ -15,7 +15,7 @@ use std::convert::identity;
 
 use iced::{
     Task,
-    futures::{StreamExt, future::ready},
+    futures::{StreamExt, stream},
     task,
 };
 use sottomano_panel_nodes::{
@@ -308,16 +308,21 @@ impl IdleReadings {
             self.idle_watch = IdleWatch::Disarmed;
             return Task::none();
         }
-        let screen_power_edges =
-            performed_idle_action_edges(armed_chain.clone()).filter_map(|tagged| {
-                ready((tagged.tag == IdleAction::ScreenOff).then_some(
+        let performing_chain = armed_chain.clone();
+        let idle_action_messages =
+            performed_idle_action_edges(armed_chain.clone()).flat_map(move |tagged| {
+                let due_action = (tagged.edge == IdleEdge::Idled).then(|| {
+                    IdlePauseMessage::IdleActionDue(performing_chain.performed_action(tagged.tag))
+                });
+                let screen_power = (tagged.tag == IdleAction::ScreenOff).then_some(
                     IdlePauseMessage::ScreenPowerChangedByIdleAction(match tagged.edge {
                         IdleEdge::Idled => ScreenEdge::Off,
                         IdleEdge::Resumed => ScreenEdge::On,
                     }),
-                ))
+                );
+                stream::iter(due_action.into_iter().chain(screen_power))
             });
-        let (watcher, handle) = Task::run(screen_power_edges, identity).abortable();
+        let (watcher, handle) = Task::run(idle_action_messages, identity).abortable();
         self.idle_watch = IdleWatch::Watching {
             armed_chain,
             _watcher: handle.abort_on_drop(),

@@ -9,8 +9,7 @@ use iced::{
     window::{close_events, frames},
 };
 use iced_wayland_subscriber::output::{self, OutputEvent};
-use sottomano_app_integration::terminal;
-use sottomano_compositors::compositor_connection;
+use sottomano_compositor_model::compositor_backend::CompositorBackend;
 use sottomano_surfaces::{
     hover_cards::HoverCardMessage,
     notification_toasts::{
@@ -27,7 +26,6 @@ use sottomano_system_readings::{
     },
     theme_icons::icon_theme_setting::{fallback_icon_theme, icon_theme_changes},
 };
-use sottomano_toml_config::output_windows::{TerminalAgentUse, WindowAgentsConfig};
 
 use crate::{
     desktop_shell::{DesktopShell, WaylandLink},
@@ -50,7 +48,9 @@ fn outputs(wayland: &WaylandLink) -> Subscription<Message> {
     })
 }
 
-pub fn subscription(state: &DesktopShell) -> Subscription<Message> {
+pub fn subscription<Backend: CompositorBackend>(
+    state: &DesktopShell<Backend>,
+) -> Subscription<Message> {
     let animation = if state.notifications.motion(state.clock.instant) == MotionState::Moving
         || state
             .typing_under_cards
@@ -117,8 +117,6 @@ pub fn subscription(state: &DesktopShell) -> Subscription<Message> {
             .map(|()| Message::ReloadDesktopEntries),
         Subscription::run(firefox_favicon_lookup::profile_changes)
             .map(Message::FirefoxProfileChanged),
-        compositor_subscription(),
-        window_process_subscription(&state.config.output_windows.agents),
         notifications_subscription(),
         state
             .typing_under_cards
@@ -139,22 +137,6 @@ pub fn subscription(state: &DesktopShell) -> Subscription<Message> {
             .expiry_subscription()
             .map(Message::Notification),
     ])
-}
-
-fn compositor_subscription() -> Subscription<Message> {
-    use iced::futures::StreamExt;
-    Subscription::run(|| compositor_connection::compositor_updates().map(Message::Compositor))
-}
-
-fn window_process_subscription(agents: &WindowAgentsConfig) -> Subscription<Message> {
-    if [agents.kitty, agents.wezterm, agents.pty_shells].contains(&TerminalAgentUse::Enabled) {
-        Subscription::run_with(agents.clone(), |agents| {
-            terminal::window_pairings(agents.clone())
-        })
-        .map(Message::WindowProcessesPaired)
-    } else {
-        Subscription::none()
-    }
 }
 
 fn notifications_subscription() -> Subscription<Message> {

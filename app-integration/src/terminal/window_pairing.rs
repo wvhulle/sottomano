@@ -21,6 +21,7 @@ struct WindowMatch {
     terminal_window: TerminalWindowKey,
 }
 
+#[derive(Debug)]
 pub(super) struct Pairing {
     paired: HashMap<u64, TerminalWindowKey>,
     agents: WindowAgentsConfig,

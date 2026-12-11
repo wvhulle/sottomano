@@ -1,5 +1,4 @@
 use sottomano_compositor_model::compositor_requests::CompositorRequest;
-use sottomano_compositors::compositor_connection::send_compositor_request;
 use sottomano_system_readings::{
     login_session_presence::{
         logind_manager::{self, ManagerProxy},
@@ -13,27 +12,47 @@ use crate::sink_write_errors::{BusWriteError, SessionActionError};
 
 const BOOT_LOADER_MENU_DEFAULT_TIMEOUT: u64 = 0;
 
-pub async fn perform_session_action(
+pub enum SessionActionRoute {
+    Compositor(CompositorRequest),
+    SystemServices(SystemServiceAction),
+}
+
+#[derive(Debug, Clone, Copy)]
+pub struct SystemServiceAction {
     session_action: SessionAction,
-) -> Result<(), SessionActionError> {
+}
+
+#[must_use]
+pub fn routed_session_action(session_action: SessionAction) -> SessionActionRoute {
     match session_action {
         SessionAction::ScreenOff => {
-            send_compositor_request(CompositorRequest::PowerOffMonitors).await?;
+            SessionActionRoute::Compositor(CompositorRequest::PowerOffMonitors)
         }
-        SessionAction::LogOut => {
-            send_compositor_request(CompositorRequest::Quit).await?;
-        }
-        SessionAction::RestartShell => {
-            shell_command_output::output("systemctl", &["--user", "restart", "sottomano.service"])
-                .await?;
-        }
-        logind_action => {
-            perform_logind_action(logind_action)
-                .await
-                .map_err(BusWriteError::from)?;
-        }
+        SessionAction::LogOut => SessionActionRoute::Compositor(CompositorRequest::Quit),
+        service_action => SessionActionRoute::SystemServices(SystemServiceAction {
+            session_action: service_action,
+        }),
     }
-    Ok(())
+}
+
+impl SystemServiceAction {
+    pub async fn perform(self) -> Result<(), SessionActionError> {
+        match self.session_action {
+            SessionAction::RestartShell => {
+                shell_command_output::output(
+                    "systemctl",
+                    &["--user", "restart", "sottomano.service"],
+                )
+                .await?;
+            }
+            logind_action => {
+                perform_logind_action(logind_action)
+                    .await
+                    .map_err(BusWriteError::from)?;
+            }
+        }
+        Ok(())
+    }
 }
 
 async fn perform_logind_action(session_action: SessionAction) -> zbus::Result<()> {

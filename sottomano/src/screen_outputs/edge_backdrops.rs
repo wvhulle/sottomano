@@ -7,9 +7,12 @@ use iced::{
     window::Id,
 };
 use iced_exwlshell::reexport::{Anchor, Layer, LayerSize, Margin, NewLayerShellSettings};
-use sottomano_compositor_model::compositor_styling_model::{
-    EdgeShadowGeometry, EdgeShadowLook, EdgeShadowRendering, EdgeShadowShape, EdgeShadowVisibility,
-    StyledSurface,
+use sottomano_compositor_model::{
+    compositor_backend::CompositorBackend,
+    compositor_styling_model::{
+        EdgeShadowGeometry, EdgeShadowLook, EdgeShadowRendering, EdgeShadowShape,
+        EdgeShadowVisibility, StyledSurface,
+    },
 };
 use sottomano_surfaces::background_runtime::layer_surfaces::base_settings;
 use sottomano_toml_config::screen_edges::Position;
@@ -137,7 +140,7 @@ fn self_drawn_shadow_view<'view, Interaction: 'view>(
         .into()
 }
 
-impl DesktopShell {
+impl<Backend: CompositorBackend> DesktopShell<Backend> {
     pub(crate) fn edge_shadow_look(&self) -> EdgeShadowLook {
         self.panel_contents
             .panel_menus

@@ -10,10 +10,7 @@ use sottomano_toml_config::Config;
 
 use super::super::{DEFAULT_ACTION, NotificationLayer, toast_lifecycle::ExitPace};
 use crate::{
-    background_runtime::{
-        background_work::compositor_request,
-        layer_surfaces::{ActivationTokenOutcome, activation_token_request},
-    },
+    background_runtime::layer_surfaces::{ActivationTokenOutcome, activation_token_request},
     hover_cards::PopupMessage,
     notification_toasts::{
         ToastLayerHost,
@@ -232,17 +229,21 @@ fn action_on_window<Routed: ToastLayerHost>(
     placement: &Placement,
 ) -> Option<Task<Routed>> {
     match key {
-        DEFAULT_ACTION => Some(compositor_request(CompositorRequest::FocusWindow(window))),
-        "quit" => Some(compositor_request(CompositorRequest::CloseWindow(window))),
+        DEFAULT_ACTION => Some(Task::done(Routed::from(CompositorRequest::FocusWindow(
+            window,
+        )))),
+        "quit" => Some(Task::done(Routed::from(CompositorRequest::CloseWindow(
+            window,
+        )))),
         "move" => Some(
             placement
                 .active_workspace_for_move()
                 .map_or_else(Task::none, |target| {
-                    compositor_request(CompositorRequest::MoveWindowToWorkspace {
+                    Task::done(Routed::from(CompositorRequest::MoveWindowToWorkspace {
                         window,
                         workspace: target,
                         focus_follow: FocusFollow::FollowWindow,
-                    })
+                    }))
                 }),
         ),
         _ => None,

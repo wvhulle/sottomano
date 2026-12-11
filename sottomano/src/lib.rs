@@ -17,6 +17,7 @@ mod runtime_tools;
 mod screen_outputs;
 mod shell_integration_updates;
 mod shell_interactions;
+mod shell_launch;
 mod shell_message;
 mod shell_requests;
 
@@ -29,14 +30,11 @@ use std::{
 
 use clap::Parser;
 use command_line::CommandLine;
-use desktop_shell::{DesktopShell, WaylandLink};
-use iced_exwlshell::{
-    build_pattern::daemon,
-    settings::{ExWlSettings, LayerShellSettings, StartMode},
-};
-use sottomano_compositors::compositor_connection::CompositorKind;
+use desktop_shell::WaylandLink;
+use iced_exwlshell::settings::{ExWlSettings, LayerShellSettings, StartMode};
+use shell_launch::DesktopShellLaunch;
+use sottomano_compositors::compositor_connection::consumed_running_compositor;
 use sottomano_surfaces::shell_theme::themed_text::resolved_font_faces;
-use sottomano_system_commands::compositor_rule_files::CompositorRulesFile;
 use sottomano_system_readings::sqlite_state_store::migrate_state_store;
 use sottomano_toml_config::{Config, ConfigFile, SecretPaths};
 use tracing_chrome::{ChromeLayerBuilder, FlushGuard};
@@ -128,8 +126,6 @@ pub fn run_shell() -> Result<ExitCode, ShellFailure> {
 
     let config_home = sottomano_toml_config::config_home();
     let config_file = ConfigFile::in_config_home(&config_home);
-    let compositor_rules =
-        CompositorRulesFile::in_config_home(&config_home, CompositorKind::detected());
     let loaded = tracing::debug_span!("load config").in_scope(|| config_file.load());
     let config = loaded
         .as_ref()
@@ -160,29 +156,25 @@ pub fn run_shell() -> Result<ExitCode, ShellFailure> {
     let default_font = resolved_font_faces(&config.theme.font).regular;
     let font_data = config.theme.font.data.to_vec();
 
-    daemon(
-        move || {
-            DesktopShell::new(
-                wayland.clone(),
-                config.clone(),
-                config_file.clone(),
-                secrets.clone(),
-                compositor_rules.clone(),
-                loaded.clone(),
-            )
-        },
-        DesktopShell::namespace,
-        DesktopShell::update,
-        DesktopShell::view,
-    )
-    .style(|_shell: &DesktopShell, theme| DesktopShell::style(theme))
-    .theme(DesktopShell::theme)
-    .subscription(message_subscriptions::subscription)
-    .executor::<compact_tokio_executor::CompactTokioExecutor>()
-    .wl_settings(wl_settings)
-    .default_font(default_font)
-    .antialiasing(true)
-    .font(font_data)
-    .run()?;
-    Ok(ExitCode::SUCCESS)
+    let shell_launch = DesktopShellLaunch {
+        wayland,
+        wl_settings,
+        config,
+        config_file,
+        secrets,
+        config_home,
+        loaded,
+        default_font,
+        font_data,
+    };
+    match consumed_running_compositor(shell_launch) {
+        Ok(shell_run) => {
+            shell_run?;
+            Ok(ExitCode::SUCCESS)
+        }
+        Err(missing_compositor) => {
+            tracing::error!(reason = %missing_compositor, "no compositor session to run the shell in");
+            Ok(ExitCode::FAILURE)
+        }
+    }
 }

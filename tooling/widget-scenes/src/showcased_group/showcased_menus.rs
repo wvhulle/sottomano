@@ -7,9 +7,13 @@ use sottomano_bottom_end_zone::{
 };
 use sottomano_bottom_start_zone::{BottomStartMessage, settings_menu::SettingsMenuFromParent};
 use sottomano_compositor_model::{
-    compositor_output_facts::OutputInfo, compositor_window_state::CompositorWindowState,
+    compositor_backend::CompositorBackend, compositor_output_facts::OutputInfo,
+    compositor_styling_model::CompositorStylingFacts,
+    compositor_window_state::CompositorWindowState,
 };
-use sottomano_compositors::compositor_connection::CompositorKind;
+use sottomano_compositors::compositor_connection::{
+    CompositorBackendConsumer, consumed_compiled_in_compositor,
+};
 use sottomano_panel_menus::{
     group_events::GroupEvent,
     indicator_group_interaction::IndicatorGroupInteraction,
@@ -160,10 +164,10 @@ impl ShowcasedMenus {
 
     #[must_use]
     pub fn seeded(seed: MenuSeed, config: &Config, clock: Clock) -> Self {
-        let compositor_rules = CompositorRulesFile::in_config_home(
-            Path::new(UNREAD_CONFIG_HOME),
-            CompositorKind::COMPILED_IN.first().copied(),
-        );
+        let showcased_facts = consumed_compiled_in_compositor("niri", StylingFactsOfBackend)
+            .expect("widget scenes build with the niri compositor feature");
+        let compositor_rules =
+            CompositorRulesFile::for_compositor(Path::new(UNREAD_CONFIG_HOME), showcased_facts);
         let mut menus = PanelMenus::new(config, SecretPaths::default(), compositor_rules, clock);
         seed.messages.into_iter().for_each(|message| {
             let _fixture_action = menus.update(message, config, clock);
@@ -541,5 +545,18 @@ impl ShowcasedMenus {
             | GroupMenuTopic::WindowMenuBar
             | GroupMenuTopic::SessionPower => None,
         }
+    }
+}
+
+struct StylingFactsOfBackend;
+
+impl CompositorBackendConsumer for StylingFactsOfBackend {
+    type Outcome = CompositorStylingFacts;
+
+    fn consume_backend<Backend: CompositorBackend>(
+        self,
+        backend: Backend,
+    ) -> CompositorStylingFacts {
+        CompositorStylingFacts::from(&backend)
     }
 }

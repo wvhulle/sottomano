@@ -1,7 +1,6 @@
 use std::{io, path::PathBuf};
 
 use rustix::io::Errno;
-use sottomano_compositor_model::compositor_requests::CompositorRequestFailure;
 use sottomano_system_readings::system_protocol_clients::{http_json_client, shell_command_output};
 use tokio::task::JoinError;
 #[cfg(feature = "libvirt-domains")]
@@ -79,8 +78,6 @@ impl From<JoinError> for WorkerEnding {
 
 #[derive(Debug, Clone, thiserror::Error)]
 pub enum SessionActionError {
-    #[error(transparent)]
-    Compositor(#[from] CompositorRequestFailure),
     #[error(transparent)]
     Command(#[from] shell_command_output::Error),
     #[error("logind: {0}")]

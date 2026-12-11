@@ -1,8 +1,14 @@
 use iced::Task;
+use sottomano_compositor_model::compositor_requests::CompositorRequest;
 use sottomano_surfaces::{
+    background_runtime::{background_work::logged_failure_task, terminal_command::TerminalCommand},
     hover_cards::{IndicatorKey, hover_card_body::hover_card_source_delivery::AlertLine},
     notification_toasts::{ongoing_toast::ToastPanelPin, toast_requests::ToastRequests},
 };
+use sottomano_system_commands::login_session_presence::logind_session_commands::{
+    SessionActionRoute, routed_session_action,
+};
+use sottomano_system_readings::login_session_presence::session_power_actions::SessionAction;
 use sottomano_toml_config::severity::Severity;
 
 use crate::{group_indicators::group_notices::ShellNotice, menu_update::ShellRequest};
@@ -61,6 +67,30 @@ impl<Message: Send + 'static> NodeAction<Message> {
                     .map(|action| action.map(lift.clone()))
                     .collect(),
             ),
+        }
+    }
+}
+
+impl<Message> From<TerminalCommand> for NodeAction<Message> {
+    fn from(terminal: TerminalCommand) -> Self {
+        NodeAction::Shell(ShellRequest::CompositorLogged(CompositorRequest::from(
+            terminal,
+        )))
+    }
+}
+
+impl<Message: Send + 'static> From<SessionAction> for NodeAction<Message> {
+    fn from(session_action: SessionAction) -> Self {
+        match routed_session_action(session_action) {
+            SessionActionRoute::Compositor(request) => {
+                NodeAction::Shell(ShellRequest::CompositorLogged(request))
+            }
+            SessionActionRoute::SystemServices(service_action) => {
+                NodeAction::Run(logged_failure_task(
+                    format!("session action {session_action:?}"),
+                    service_action.perform(),
+                ))
+            }
         }
     }
 }

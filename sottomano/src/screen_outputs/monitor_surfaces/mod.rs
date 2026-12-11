@@ -2,8 +2,9 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use iced::{Padding, Task, window::Id};
 use iced_exwlshell::reexport::{Anchor, Layer, LayerSize, NewLayerShellSettings};
-use sottomano_compositor_model::compositor_styling_model::StyledSurface;
-use sottomano_compositors::compositor_connection;
+use sottomano_compositor_model::{
+    compositor_backend::CompositorBackend, compositor_styling_model::StyledSurface,
+};
 use sottomano_surfaces::{
     background_runtime::layer_surfaces::{base_settings, input_regions},
     hover_cards::hover_card_surfaces::HoverCardPresence,
@@ -142,17 +143,19 @@ fn reservation_settings(
     }
 }
 
-impl DesktopShell {
+impl<Backend: CompositorBackend> DesktopShell<Backend> {
     #[tracing::instrument(level = "trace", skip_all)]
     pub fn apply_output_change(&mut self, change: OutputChange) -> Task<Message> {
         match change {
-            OutputChange::Connected(name) => {
-                Task::batch([self.open_monitor_surfaces_once(&name), query_outputs()])
-            }
-            OutputChange::Disconnected(name) => {
-                Task::batch([self.forget_output(&name), query_outputs()])
-            }
-            OutputChange::Rearranged => query_outputs(),
+            OutputChange::Connected(name) => Task::batch([
+                self.open_monitor_surfaces_once(&name),
+                query_outputs(&self.compositor_backend),
+            ]),
+            OutputChange::Disconnected(name) => Task::batch([
+                self.forget_output(&name),
+                query_outputs(&self.compositor_backend),
+            ]),
+            OutputChange::Rearranged => query_outputs(&self.compositor_backend),
             OutputChange::Unavailable(reason) => {
                 tracing::error!("wayland: output tracking stopped: {reason}");
                 Task::none()
@@ -364,9 +367,8 @@ impl DesktopShell {
     }
 }
 
-pub fn query_outputs() -> Task<Message> {
-    Task::perform(
-        compositor_connection::compositor_outputs(),
-        Message::OutputsResolved,
-    )
+pub fn query_outputs(compositor: &impl CompositorBackend) -> Task<Message> {
+    Task::perform(compositor.compositor_outputs(), |outputs| {
+        Message::OutputsResolved(outputs.unwrap_or_default())
+    })
 }

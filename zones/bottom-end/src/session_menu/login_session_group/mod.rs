@@ -38,7 +38,7 @@ use sottomano_toml_config::Config;
 
 use self::{
     account::{ACCOUNT_NAME, AccountRow},
-    compositor::{COMPOSITOR_NAME, CompositorMessage, CompositorRow},
+    compositor::{COMPOSITOR_NAME, CompositorMessage, CompositorRow, CompositorVersion},
     desktop_services::{DESKTOP_SERVICES_NAME, DesktopServicesMessage, DesktopServicesRow},
     kernel::{KERNEL_NAME, KernelMessage, KernelRow},
     login::{LOGIN_NAME, LoginMessage, LoginRow},
@@ -115,6 +115,7 @@ impl Default for LoginSessionGroup {
             },
             compositor: CompositorRow {
                 graphical: SubscribedSnapshot::default(),
+                compositor_version: CompositorVersion::Unreported,
                 state: row_state(COMPOSITOR_NAME),
             },
             desktop_services: DesktopServicesRow {

@@ -290,7 +290,7 @@ impl PanelNode for ServiceErrorLog {
                 self.state
                     .raised(alert, &self.name(), config, clock, parent_state)
             }
-            ServiceErrorLogMessage::OpenLog(terminal) => terminal.open().into(),
+            ServiceErrorLogMessage::OpenLog(terminal) => terminal.into(),
             ServiceErrorLogMessage::State(message) => self.state.update(message, parent_state),
         }
     }

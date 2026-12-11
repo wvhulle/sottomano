@@ -1,6 +1,7 @@
 mod kitty;
 #[cfg(test)]
 mod pairing_tests;
+pub mod pairing_worker_runs;
 mod pty_shells;
 pub mod shell_label;
 pub mod shell_reports;
@@ -13,13 +14,10 @@ use std::{
     path::Path,
 };
 
-use futures::{Stream, StreamExt, future::ready, stream};
-use futures_rx::RxExt;
 use sottomano_compositor_model::{
     compositor_window_facts::WindowAppId,
-    compositor_window_state::{CompositorChange, CompositorWindow, CompositorWindowState},
+    compositor_window_state::{CompositorWindow, CompositorWindowState},
 };
-use sottomano_compositors::compositor_connection::compositor_updates;
 use sottomano_toml_config::output_windows::{TerminalAgentUse, WindowAgentsConfig};
 use tokio::task::spawn_blocking;
 use window_pairing::Pairing;
@@ -188,6 +186,7 @@ trait TerminalAgentAccess {
     ) -> io::Result<Vec<TerminalWindow>>;
 }
 
+#[derive(Debug)]
 struct LiveTerminalAgents;
 
 impl TerminalAgentAccess for LiveTerminalAgents {
@@ -212,43 +211,43 @@ impl TerminalAgentAccess for LiveTerminalAgents {
     }
 }
 
-struct PairingWorker {
+#[derive(Debug)]
+pub struct PairingWorker {
     pairing: Pairing,
     access: LiveTerminalAgents,
 }
 
-impl PairingWorker {
-    async fn refreshed(
-        mut self,
-        compositor: CompositorWindowState,
-    ) -> Option<(WindowProcesses, Self)> {
-        spawn_blocking(move || {
-            let processes = self.pairing.refresh(&compositor, &mut self.access);
-            (processes, self)
-        })
-        .await
-        .inspect_err(|join_failure| {
-            tracing::warn!("window pairing: refresh task failed: {join_failure}");
-        })
-        .ok()
+#[derive(Debug)]
+pub enum PairingRefresh {
+    Refreshed {
+        processes: WindowProcesses,
+        worker: PairingWorker,
+    },
+    WorkerLost,
+}
+
+impl From<WindowAgentsConfig> for PairingWorker {
+    fn from(agents: WindowAgentsConfig) -> Self {
+        Self {
+            pairing: Pairing::new(agents),
+            access: LiveTerminalAgents,
+        }
     }
 }
 
-pub fn window_pairings(agents: WindowAgentsConfig) -> impl Stream<Item = WindowProcesses> + Send {
-    let worker = PairingWorker {
-        pairing: Pairing::new(agents),
-        access: LiveTerminalAgents,
-    };
-    let window_updates = compositor_updates()
-        .filter(|update| ready(update.changes.contains(&CompositorChange::Windows)))
-        .boxed();
-    stream::unfold(
-        (window_updates, worker),
-        |(mut window_updates, worker)| async move {
-            let update = window_updates.next().await?;
-            let (processes, worker) = worker.refreshed(update.state).await?;
-            Some((processes, (window_updates, worker)))
-        },
-    )
-    .distinct_until_changed()
+impl PairingWorker {
+    pub async fn refreshed(mut self, compositor: CompositorWindowState) -> PairingRefresh {
+        spawn_blocking(move || {
+            let processes = self.pairing.refresh(&compositor, &mut self.access);
+            PairingRefresh::Refreshed {
+                processes,
+                worker: self,
+            }
+        })
+        .await
+        .unwrap_or_else(|join_failure| {
+            tracing::warn!(error = %join_failure, "window pairing refresh task failed");
+            PairingRefresh::WorkerLost
+        })
+    }
 }

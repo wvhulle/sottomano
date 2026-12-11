@@ -3,11 +3,10 @@ use std::mem;
 use corredo::drag_reorder::{MoveTracking, drag_pointer_events};
 use iced::{Subscription, Task, window::frames};
 use sottomano_compositor_model::{
-    compositor_backend::CompositorFeatureSupport,
+    compositor_backend::{CompositorBackend, CompositorFeatureSupport},
     compositor_requests::{CompositorRequest, FocusFollow},
     compositor_window_facts::{WindowWorkspace, WorkspaceActivity},
 };
-use sottomano_compositors::compositor_connection::CompositorKind;
 use sottomano_surfaces::{
     background_runtime::background_work::compositor_request,
     desktop_panels::{
@@ -32,7 +31,7 @@ use crate::{
 
 pub type ShellDrag = PointerDrag<SlotClick>;
 
-impl DesktopShell {
+impl<Backend: CompositorBackend> DesktopShell<Backend> {
     #[must_use]
     pub fn drag_view(&self) -> DragView {
         let settings = &self.panel_contents.panel_menus.bottom_start.settings;
@@ -119,7 +118,10 @@ impl DesktopShell {
                 if self.drag_view().foreign_hover() != Some(hover) {
                     return Task::none();
                 }
-                compositor_request(CompositorRequest::FocusWorkspace(workspace))
+                compositor_request(
+                    &self.compositor_backend,
+                    CompositorRequest::FocusWorkspace(workspace),
+                )
             }
         }
     }
@@ -128,7 +130,7 @@ impl DesktopShell {
         match outcome {
             DragOutcome::Unchanged => Task::none(),
             DragOutcome::Started => self.dismiss_popups(),
-            DragOutcome::Clicked(click) => click_slot(click),
+            DragOutcome::Clicked(click) => click_slot(&self.compositor_backend, click),
             DragOutcome::Dropped(drag) => self.drop_dragged(drag),
             DragOutcome::HoveringForeign(hover) => match hover.item {
                 DraggedPanelSlot::Workspace(_) => {
@@ -184,7 +186,10 @@ impl DesktopShell {
                     return Task::none();
                 };
                 self.reshape_snapshot(|snapshot| snapshot.with_workspace_moved(workspace, index));
-                compositor_request(CompositorRequest::MoveWorkspaceToIndex { workspace, index })
+                compositor_request(
+                    &self.compositor_backend,
+                    CompositorRequest::MoveWorkspaceToIndex { workspace, index },
+                )
             }
             DraggedPanelSlot::Window { window, workspace } => {
                 let Some(index) = snapshot
@@ -195,9 +200,14 @@ impl DesktopShell {
                     return Task::none();
                 };
                 self.reshape_snapshot(|snapshot| snapshot.with_column_moved(window, index));
-                compositor_request(CompositorRequest::FocusWindow(window)).chain(
-                    compositor_request(CompositorRequest::MoveFocusedColumnToIndex(index)),
+                compositor_request(
+                    &self.compositor_backend,
+                    CompositorRequest::FocusWindow(window),
                 )
+                .chain(compositor_request(
+                    &self.compositor_backend,
+                    CompositorRequest::MoveFocusedColumnToIndex(index),
+                ))
             }
         }
     }
@@ -211,10 +221,13 @@ impl DesktopShell {
             .restoring_moves(snapshot.workspaces_for_output(output))
             .into_iter()
             .map(|restored| {
-                compositor_request(CompositorRequest::MoveNamedWorkspaceToIndex {
-                    name: restored.name,
-                    index: restored.index,
-                })
+                compositor_request(
+                    &self.compositor_backend,
+                    CompositorRequest::MoveNamedWorkspaceToIndex {
+                        name: restored.name,
+                        index: restored.index,
+                    },
+                )
             })
             .fold(Task::none(), Task::chain)
     }
@@ -231,11 +244,14 @@ impl DesktopShell {
         self.reshape_snapshot(|snapshot| {
             snapshot.with_window_moved_to_workspace(window, workspace)
         });
-        compositor_request(CompositorRequest::MoveWindowToWorkspace {
-            window,
-            workspace,
-            focus_follow: FocusFollow::StayOnCurrent,
-        })
+        compositor_request(
+            &self.compositor_backend,
+            CompositorRequest::MoveWindowToWorkspace {
+                window,
+                workspace,
+                focus_follow: FocusFollow::StayOnCurrent,
+            },
+        )
     }
 
     fn reshape_snapshot(
@@ -246,26 +262,25 @@ impl DesktopShell {
     }
 }
 
-fn click_slot(click: SlotClick) -> Task<Message> {
+fn click_slot(compositor: &impl CompositorBackend, click: SlotClick) -> Task<Message> {
     match click {
         SlotClick::Workspace {
             activity: WorkspaceActivity::Active | WorkspaceActivity::Focused,
             ..
-        } => {
-            if CompositorKind::detected().map(CompositorKind::overview_support)
-                == Some(CompositorFeatureSupport::Available)
-            {
-                compositor_request(CompositorRequest::ToggleOverview)
-            } else {
-                Task::none()
+        } => match compositor.overview_support() {
+            CompositorFeatureSupport::Available => {
+                compositor_request(compositor, CompositorRequest::ToggleOverview)
             }
-        }
+            CompositorFeatureSupport::Missing => Task::none(),
+        },
         SlotClick::Workspace { id, .. } => {
-            compositor_request(CompositorRequest::FocusWorkspace(id))
+            compositor_request(compositor, CompositorRequest::FocusWorkspace(id))
         }
         SlotClick::FocusWindow(window) => {
-            compositor_request(CompositorRequest::FocusWindow(window))
+            compositor_request(compositor, CompositorRequest::FocusWindow(window))
         }
-        SlotClick::MaximizeColumn => compositor_request(CompositorRequest::MaximizeFocused),
+        SlotClick::MaximizeColumn => {
+            compositor_request(compositor, CompositorRequest::MaximizeFocused)
+        }
     }
 }

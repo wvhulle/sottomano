@@ -6,6 +6,7 @@ use sottomano_app_integration::terminal::{
     shell_reports::{FinishedCommand, ShellIntegrationEvent},
 };
 use sottomano_compositor_model::{
+    compositor_backend::CompositorBackend,
     compositor_requests::CompositorRequest,
     compositor_window_facts::{WindowAppId, WindowPid},
     compositor_window_state::CompositorWindow,
@@ -24,7 +25,7 @@ struct ReportedTerminal<'compositor> {
     cwd: PathBuf,
 }
 
-impl DesktopShell {
+impl<Backend: CompositorBackend> DesktopShell<Backend> {
     pub(crate) fn integrate_shell_event(&mut self, event: ShellIntegrationEvent) -> Task<Message> {
         match event {
             ShellIntegrationEvent::Reported { shell_pid, report } => {
@@ -133,11 +134,14 @@ impl DesktopShell {
         else {
             return Task::none();
         };
-        compositor_request(CompositorRequest::Spawn(vec![
-            "env".to_owned(),
-            "-C".to_owned(),
-            cwd.display().to_string(),
-            terminal_program.clone(),
-        ]))
+        compositor_request(
+            &self.compositor_backend,
+            CompositorRequest::Spawn(vec![
+                "env".to_owned(),
+                "-C".to_owned(),
+                cwd.display().to_string(),
+                terminal_program.clone(),
+            ]),
+        )
     }
 }

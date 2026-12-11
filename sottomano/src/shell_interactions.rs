@@ -1,5 +1,7 @@
 use iced::Task;
-use sottomano_compositor_model::compositor_requests::CompositorRequest;
+use sottomano_compositor_model::{
+    compositor_backend::CompositorBackend, compositor_requests::CompositorRequest,
+};
 use sottomano_panel_menus::{
     indicator_group_interaction::IndicatorGroupInteraction,
     panel_menus::menu_routing::PanelMenusMessage,
@@ -20,7 +22,7 @@ use crate::{
     shell_message::{Message, ShellInteraction},
 };
 
-impl DesktopShell {
+impl<Backend: CompositorBackend> DesktopShell<Backend> {
     #[tracing::instrument(level = "trace", skip_all)]
     pub(crate) fn interact(&mut self, interaction: ShellInteraction) -> Task<Message> {
         match interaction {
@@ -44,6 +46,9 @@ impl DesktopShell {
             ShellInteraction::SurfaceRequest(surface_request) => {
                 Task::done(Message::from(surface_request))
             }
+            ShellInteraction::CompositorRequested(request) => {
+                compositor_request(&self.compositor_backend, request)
+            }
             ShellInteraction::CompositorRequestFailed(failure) => {
                 self.show_compositor_failure(&failure)
             }
@@ -57,7 +62,10 @@ impl DesktopShell {
             PopupMessage::OpenUrl(url) => self.open_url(url),
             PopupMessage::FocusWindow(window) => Task::batch([
                 self.dismiss_popups(),
-                compositor_request(CompositorRequest::FocusWindow(window)),
+                compositor_request(
+                    &self.compositor_backend,
+                    CompositorRequest::FocusWindow(window),
+                ),
             ]),
             PopupMessage::RefreshHoveredIndicator => self.refresh_hovered_indicator(),
             PopupMessage::OutputWindows(window_interaction) => {
@@ -107,9 +115,10 @@ impl DesktopShell {
             WorkspacesMessage::ToggleEmptyWorkspaces => {
                 self.update_workspace_switcher(WorkspaceSwitcherMessage::ToggleTemporaryReveal)
             }
-            WorkspacesMessage::Focus(workspace_id) => {
-                compositor_request(CompositorRequest::FocusWorkspace(workspace_id))
-            }
+            WorkspacesMessage::Focus(workspace_id) => compositor_request(
+                &self.compositor_backend,
+                CompositorRequest::FocusWorkspace(workspace_id),
+            ),
         }
     }
 

@@ -1,4 +1,5 @@
 use iced::Task;
+use sottomano_compositor_model::compositor_backend::CompositorBackend;
 use sottomano_panel_menus::panel_menus::menu_routing::PanelMenusMessage;
 use sottomano_surfaces::notification_toasts::toast_messages::{
     NotificationMessage, ToastLifecycleMessage,
@@ -18,7 +19,7 @@ pub(crate) enum QuietStatusLink {
     Publishing(QuietStatusPublisher),
 }
 
-impl DesktopShell {
+impl<Backend: CompositorBackend> DesktopShell<Backend> {
     pub(crate) fn adopt_quiet_status_publisher(
         &mut self,
         publisher: QuietStatusPublisher,

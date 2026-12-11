@@ -352,18 +352,6 @@ pub async fn sway_version() -> Fallible<String> {
     Ok(version.human_readable)
 }
 
-pub async fn sway_window_pids() -> Fallible<Vec<i32>> {
-    let state = read_sway_state(&mut SwayIpcConnection::connect().await?).await?;
-    Ok(state
-        .windows
-        .values()
-        .filter_map(|window| match window.pid {
-            WindowPid::Reported(pid) => Some(pid),
-            WindowPid::Unreported => None,
-        })
-        .collect())
-}
-
 fn output_side(output_name: &str, reported_side: i32) -> u32 {
     u32::try_from(reported_side).unwrap_or_else(|negative_side| {
         tracing::warn!("sway: output {output_name} reports side {reported_side}: {negative_side}");

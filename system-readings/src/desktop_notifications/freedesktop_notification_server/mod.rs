@@ -9,7 +9,6 @@ use std::{
 };
 
 use futures::{Stream, StreamExt, future, stream};
-use sottomano_compositors::compositor_connection::CompositorKind;
 use sottomano_ctl::bus_contract::{
     APPEARANCE_OBJECT_PATH, BUS_NAME, NOTIFY_OBJECT_PATH, QUIET_OBJECT_PATH, SHELL_OBJECT_PATH,
 };
@@ -26,8 +25,8 @@ use zbus::{
 };
 
 use self::notification_hint_parsing::{
-    hint_progress, hinted_terminal_shell, hinted_window_id, parse_actions, parse_urgency,
-    reply_prompt,
+    hint_progress, hinted_terminal_shell, hinted_window_id, hinted_window_text, parse_actions,
+    parse_urgency, reply_prompt,
 };
 use super::{
     notification_data::{
@@ -129,14 +128,11 @@ impl NotificationServer {
             actions,
             severity: parse_urgency(&hints),
             expire_timeout: ExpireTimeout::client_requested_millis(expire_timeout),
-            window_id_hint: match CompositorKind::detected().and_then(|compositor| {
-                hinted_window_id(&hints, |hint_text| {
-                    compositor.notification_window_id(hint_text)
-                })
-            }) {
+            window_id_hint: match hinted_window_id(&hints) {
                 Some(window) => SenderWindowHint::Window(window),
                 None => hinted_terminal_shell(&hints),
             },
+            compositor_window_text: hinted_window_text(&hints),
             focused_window: FocusedWindowPolicy::Show,
             sender_ancestry: match sender {
                 OwnerProcess::Identified(pid) => process_ancestry(pid),

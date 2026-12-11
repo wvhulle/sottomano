@@ -1,6 +1,7 @@
 use std::{mem, sync::Arc};
 
 use iced::{Task, font};
+use sottomano_compositor_model::compositor_backend::CompositorBackend;
 use sottomano_surfaces::{
     notification_toasts::toast_updates::StoppedChangeWatch,
     shell_theme::{
@@ -14,7 +15,7 @@ use sottomano_toml_config::{Config, LoadError, theme::Theme};
 
 use crate::{desktop_shell::DesktopShell, shell_message::Message};
 
-impl DesktopShell {
+impl<Backend: CompositorBackend> DesktopShell<Backend> {
     #[tracing::instrument(level = "trace", skip_all)]
     pub(crate) fn reload_config(&self) -> Task<Message> {
         let file = self.config_file.clone();
@@ -30,6 +31,16 @@ impl DesktopShell {
         self.typing_under_cards
             .adopt_config(&config.overlay_surfaces);
         let previous = mem::replace(&mut self.config, config);
+        let pairing_restarted =
+            if previous.output_windows.agents == self.config.output_windows.agents {
+                Task::none()
+            } else {
+                self.restart_window_pairing()
+            };
+        let reheat_action =
+            self.panel_contents
+                .reheat_switch_heat(&self.config, &self.compositor, self.clock);
+        let reheated = self.apply_node_action(reheat_action);
         self.theme = configured_theme(&self.config.theme.palette);
         let current_scheme = self
             .panel_contents
@@ -46,8 +57,8 @@ impl DesktopShell {
                 .map(Message::from),
             self.adopt_fonts(&previous.theme),
             self.adopt_panel_geometry(&previous),
-            self.panel_contents
-                .reheat_switch_heat(&self.config, &self.compositor, self.clock),
+            reheated,
+            pairing_restarted,
         ])
     }
 

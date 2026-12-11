@@ -2,11 +2,11 @@ use corredo::{
     popovers::{MenuItem, MenuRowEmphasis, MenuRowLayout},
     theming::text_color,
 };
-use iced::{Element, Task};
+use iced::Element;
 use sottomano_compositor_model::{
-    compositor_backend::CompositorFeatureSupport, compositor_styling_model::StylingControl,
+    compositor_backend::CompositorFeatureSupport,
+    compositor_styling_model::{CompositorStylingFacts, StylingControl},
 };
-use sottomano_compositors::compositor_connection::CompositorKind;
 use sottomano_panel_nodes::{
     group_indicators::{
         node_tree::{
@@ -43,11 +43,11 @@ use super::{
 };
 use crate::settings_menu::settings_group_header::{settings_group_header, settings_panel_strip};
 
-fn compositor_face(compositor: Option<CompositorKind>) -> IconGlyph {
-    match compositor.map(CompositorKind::name) {
-        Some("niri") => SimpleIcon::niri.into(),
-        Some("sway") => SimpleIcon::Sway.into(),
-        Some("Hyprland") => SimpleIcon::Hyprland.into(),
+fn compositor_face(facts: CompositorStylingFacts) -> IconGlyph {
+    match facts.display_name {
+        "niri" => SimpleIcon::niri.into(),
+        "sway" => SimpleIcon::Sway.into(),
+        "Hyprland" => SimpleIcon::Hyprland.into(),
         _ => Phosphor::AppWindow(Weight::Regular).into(),
     }
 }
@@ -245,17 +245,17 @@ impl PanelNode for CompositorStylingGroup {
                     config,
                     layout,
                     &self.name(),
-                    compositor_face(self.rules_file.compositor()),
+                    compositor_face(self.rules_file.facts),
                     self.state.toggles(config, MenuRowEmphasis::Plain),
                 )
             }
             DrawPlacement::PanelItem => settings_panel_strip(
                 config,
-                compositor_face(self.rules_file.compositor()),
+                compositor_face(self.rules_file.facts),
                 &self.state,
                 self.pinned_rows_view(config, clock),
             ),
-            DrawPlacement::Handle(_) => compositor_face(self.rules_file.compositor())
+            DrawPlacement::Handle(_) => compositor_face(self.rules_file.facts)
                 .view(config.theme.font.icon_size_px, text_color),
         }
     }
@@ -272,23 +272,23 @@ impl PanelNode for CompositorStylingGroup {
                 let SliderAction::Commit(value) = self.corner_radius.slider.update(control) else {
                     return NodeAction::None;
                 };
-                NodeAction::Run(self.persist_committed_slider(CommittedSlider::CornerRadius(value)))
+                self.persist_committed_slider(CommittedSlider::CornerRadius(value))
             }
             CompositorStylingMessage::Gaps(SliderRowMessage::Control(control)) => {
                 let SliderAction::Commit(value) = self.gaps.slider.update(control) else {
                     return NodeAction::None;
                 };
-                NodeAction::Run(self.persist_committed_slider(CommittedSlider::Gaps(value)))
+                self.persist_committed_slider(CommittedSlider::Gaps(value))
             }
             CompositorStylingMessage::Xray(SwitchRowMessage::Pressed) => {
                 self.blur_depth = self.blur_depth.toggled();
-                NodeAction::Run(Task::batch([
-                    logged_failure_task(
+                NodeAction::Batch(vec![
+                    NodeAction::Run(logged_failure_task(
                         "shell blur depth: save".to_owned(),
                         sqlite_compositor_styling::save_blur_depth(self.blur_depth),
-                    ),
+                    )),
                     self.save_rules(),
-                ]))
+                ])
             }
             CompositorStylingMessage::SwitchHeat(SwitchRowMessage::Pressed) => {
                 NodeAction::Run(self.switch_heat.flip())
@@ -317,12 +317,11 @@ impl PanelNode for CompositorStylingGroup {
                 self.window_tagging = window_tagging;
                 NodeAction::None
             }
-            CompositorStylingMessage::StylingLoaded(styling) => {
-                NodeAction::Run(self.adopt_loaded_styling(styling))
+            CompositorStylingMessage::StylingLoaded(styling) => self.adopt_loaded_styling(styling),
+            CompositorStylingMessage::RulesRendered(rendered) => {
+                self.adopt_rendered_rules(rendered)
             }
-            CompositorStylingMessage::RulesWritten(written) => {
-                NodeAction::Run(self.finish_rules_write(written))
-            }
+            CompositorStylingMessage::RulesWritten(written) => self.finish_rules_write(written),
             CompositorStylingMessage::State(
                 message @ (NodeStateMessage::Restore(_) | NodeStateMessage::Buses(_)),
             ) => {

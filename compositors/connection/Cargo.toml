@@ -13,8 +13,6 @@ sottomano-compositor-model = { path = "../model" }
 sottomano-hyprland = { path = "../hyprland", optional = true }
 sottomano-niri = { path = "../niri", optional = true }
 sottomano-sway = { path = "../sway", optional = true }
-futures.workspace = true
-tracing.workspace = true
 
 [features]
 hyprland = ["dep:sottomano-hyprland"]

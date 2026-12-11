@@ -16,7 +16,6 @@ use sottomano_panel_nodes::{
     menu_update::ShellRequest,
 };
 use sottomano_surfaces::{
-    background_runtime::background_work::logged_failure_task,
     glyph_icons::phosphor::{Phosphor, Weight},
     localized_text::localized_durations::duration_text,
     menu_handles::node_key::NodeKey,
@@ -25,7 +24,6 @@ use sottomano_surfaces::{
         themed_text::resolved_text_face,
     },
 };
-use sottomano_system_commands::login_session_presence::logind_session_commands::perform_session_action;
 use sottomano_system_readings::{
     login_session_presence::{
         logind_action_permissions::{self, ActionAuthorisation, Permissions},
@@ -132,6 +130,7 @@ pub enum SessionMessage {
     State(NodeStateMessage),
     PermissionsLoaded(Permissions),
     Press(SessionAction),
+    Settled(SessionAction),
 }
 
 impl SessionPowerGroup {
@@ -154,15 +153,12 @@ impl SessionPowerGroup {
                 NodeAction::None
             }
             SessionMessage::Press(action) => NodeAction::Batch(vec![
-                NodeAction::Run(logged_failure_task(
-                    format!("session action {action:?}"),
-                    async move {
-                        sleep(PRESS_SETTLE_DELAY).await;
-                        perform_session_action(action).await
-                    },
-                )),
+                NodeAction::Run(Task::perform(sleep(PRESS_SETTLE_DELAY), move |()| {
+                    SessionMessage::Settled(action)
+                })),
                 NodeAction::Shell(ShellRequest::DismissMenu),
             ]),
+            SessionMessage::Settled(action) => action.into(),
         }
     }
 

@@ -219,16 +219,17 @@ impl SleepObstacles {
 struct ObstacleReaders {
     manager: ManagerProxy<'static>,
     app_names: Arc<InhibitorAppNames>,
+    window_pids: Arc<[u32]>,
 }
 
 impl SnapshotSource for SleepObstacles {
     type Error = BusReadError;
-    type StreamInputs = OnBus<SystemBus, Duration>;
+    type StreamInputs = OnBus<SystemBus, SleepObstacleWatch>;
 
     const NAME: &'static str = "Sleep obstacles";
 
     fn snapshot_stream(
-        watch: OnBus<SystemBus, Duration>,
+        watch: OnBus<SystemBus, SleepObstacleWatch>,
     ) -> impl Stream<Item = SnapshotFetch<Self>> + Send {
         subscribed(watch, obstacle_changes)
     }
@@ -238,12 +239,22 @@ impl SnapshotSource for SleepObstacles {
     }
 }
 
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+pub struct SleepObstacleWatch {
+    pub idle_onset_after: Duration,
+    pub window_pids: Vec<u32>,
+}
+
 async fn obstacle_changes(
-    watch: OnBus<SystemBus, Duration>,
+    watch: OnBus<SystemBus, SleepObstacleWatch>,
 ) -> Result<impl Stream<Item = Result<SleepObstacles, BusReadError>> + Send, BusReadError> {
     let OnBus {
         bus: system_bus,
-        inputs: idle_onset_after,
+        inputs:
+            SleepObstacleWatch {
+                idle_onset_after,
+                window_pids,
+            },
     } = watch;
     let logind_changes = change_triggers(
         &system_bus.connection,
@@ -261,13 +272,17 @@ async fn obstacle_changes(
     let idle_onsets = input_idle_edges(idle_onset_after)
         .filter(|edge| ready(*edge == IdleEdge::Idled))
         .map(|_| Ok(()));
-    let readers = prepare_readers(system_bus).await?;
+    let readers = prepare_readers(system_bus, window_pids).await?;
     Ok(stream::select(logind_changes, idle_onsets)
         .triggered_rereads(move || read_obstacles(readers.clone())))
 }
 
-async fn prepare_readers(system_bus: SystemBus) -> Result<ObstacleReaders, BusReadError> {
+async fn prepare_readers(
+    system_bus: SystemBus,
+    window_pids: Vec<u32>,
+) -> Result<ObstacleReaders, BusReadError> {
     Ok(ObstacleReaders {
+        window_pids: Arc::from(window_pids),
         manager: ManagerProxy::builder(&system_bus.connection)
             .cache_properties(CacheProperties::No)
             .build()
@@ -277,7 +292,11 @@ async fn prepare_readers(system_bus: SystemBus) -> Result<ObstacleReaders, BusRe
 }
 
 async fn read_obstacles(readers: ObstacleReaders) -> Result<SleepObstacles, BusReadError> {
-    let ObstacleReaders { manager, app_names } = readers;
+    let ObstacleReaders {
+        manager,
+        app_names,
+        window_pids,
+    } = readers;
     let (shutdown_kind, shutdown_usec) = manager.scheduled_shutdown().await?;
     let sleep_states = vec![
         SleepStateSupport {
@@ -307,7 +326,7 @@ async fn read_obstacles(readers: ObstacleReaders) -> Result<SleepObstacles, BusR
             .iter()
             .filter_map(|operation| SleepState::parsed_logind_operation(operation))
             .collect(),
-        kernel_hibernation: read_kernel_hibernation(&app_names).await,
+        kernel_hibernation: read_kernel_hibernation(&app_names, &window_pids).await,
         resume_device: ResumeDevice::from(read_kernel_text(RESUME_DEVICE_PATH).as_str()),
         blocking_inhibitors: blocking_inhibitors(manager.list_inhibitors().await?, &app_names),
         idle_action_setting: if manager.idle_action().await? == "ignore" {

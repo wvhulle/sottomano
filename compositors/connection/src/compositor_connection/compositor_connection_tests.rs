@@ -16,9 +16,10 @@ fn candidates_with(compiled_in_features: &[&str]) -> Vec<CompositorSessionVariab
 
 #[test]
 fn a_compiled_out_session_names_the_missing_compositor() {
-    let reason = missing_compositor_reason_among(&candidates_with(&["niri"]), |variable| {
+    let reason = missing_compositor_among(&candidates_with(&["niri"]), |variable| {
         variable == "SWAYSOCK"
-    });
+    })
+    .to_string();
     assert_eq!(
         reason,
         "a sway session is running (SWAYSOCK is set), but this build only includes niri; build it \

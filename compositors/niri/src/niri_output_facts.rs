@@ -71,10 +71,3 @@ pub fn niri_outputs() -> Result<HashMap<String, OutputInfo>, NiriQueryError> {
         _ => Err(NiriQueryError::UnexpectedResponse),
     }
 }
-
-pub fn niri_window_pids() -> Result<Vec<i32>, NiriQueryError> {
-    match niri_response(Request::Windows)? {
-        Response::Windows(windows) => Ok(windows.iter().filter_map(|window| window.pid).collect()),
-        _ => Err(NiriQueryError::UnexpectedResponse),
-    }
-}

@@ -3,6 +3,7 @@ use iced::{
     widget::{Column, container},
     window::Id,
 };
+use sottomano_compositor_model::compositor_backend::CompositorBackend;
 use sottomano_surfaces::{
     desktop_panels::{
         panel_frame::{inward_outlined_sides, panel_frame},
@@ -14,7 +15,7 @@ use sottomano_toml_config::screen_edges::Position;
 
 use crate::{desktop_shell::DesktopShell, shell_message::ShellInteraction};
 
-impl DesktopShell {
+impl<Backend: CompositorBackend> DesktopShell<Backend> {
     pub(crate) fn workspace_sidebar<'view>(
         &'view self,
         window: Id,

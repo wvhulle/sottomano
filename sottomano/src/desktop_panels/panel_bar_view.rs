@@ -10,6 +10,7 @@ use iced::{
 };
 use sottomano_bottom_end_zone::BottomEndFromParent;
 use sottomano_bottom_start_zone::BottomStartFromParent;
+use sottomano_compositor_model::compositor_backend::CompositorBackend;
 use sottomano_panel_menus::{
     group_events::GroupEvent, indicator_group_interaction::IndicatorGroupInteraction,
     panel_menus::menu_routing::PanelMenusMessage,
@@ -51,7 +52,7 @@ fn zone_owns(entry: PanelZoneEntry) -> bool {
     }
 }
 
-impl DesktopShell {
+impl<Backend: CompositorBackend> DesktopShell<Backend> {
     pub(crate) fn panel_bar_view<'view>(
         &'view self,
         composition: &PanelBarComposition,

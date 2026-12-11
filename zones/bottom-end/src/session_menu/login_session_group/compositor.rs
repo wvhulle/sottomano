@@ -74,14 +74,18 @@ fn compositor_section(identity: &SessionIdentity) -> SectionBody {
     }
 }
 
-fn graphical_session_section(graphical_session: &GraphicalSession) -> SectionBody {
-    let mut entries = vec![
-        LabeledValue::new("Runs", graphical_session.compositor_version.clone()),
-        LabeledValue::new(
-            "Wayland apps connect to",
-            graphical_session.wayland_display.clone(),
-        ),
-    ];
+fn graphical_session_section(
+    graphical_session: &GraphicalSession,
+    compositor_version: &CompositorVersion,
+) -> SectionBody {
+    let mut entries = Vec::new();
+    if let CompositorVersion::Reported(version) = compositor_version {
+        entries.push(LabeledValue::new("Runs", version.clone()));
+    }
+    entries.push(LabeledValue::new(
+        "Wayland apps connect to",
+        graphical_session.wayland_display.clone(),
+    ));
     if let Xwayland::Serving(x11_display) = &graphical_session.x11_display {
         entries.push(LabeledValue::new(
             "X11 apps connect to",
@@ -105,14 +109,23 @@ fn graphical_session_section(graphical_session: &GraphicalSession) -> SectionBod
     }
 }
 
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub enum CompositorVersion {
+    #[default]
+    Unreported,
+    Reported(String),
+}
+
 pub struct CompositorRow {
     pub graphical: SubscribedSnapshot<GraphicalSession>,
+    pub compositor_version: CompositorVersion,
     pub state: IndicatorState,
 }
 
 #[derive(Debug, Clone)]
 pub enum CompositorMessage {
     Graphical(SnapshotFetch<GraphicalSession>),
+    VersionReported(String),
     State(NodeStateMessage),
 }
 
@@ -185,6 +198,10 @@ impl PanelNode for CompositorRow {
                 self.graphical.receive(delivery, clock);
                 NodeAction::None
             }
+            CompositorMessage::VersionReported(version) => {
+                self.compositor_version = CompositorVersion::Reported(version);
+                NodeAction::None
+            }
             CompositorMessage::State(message) => self.state.update(message, parent_state),
         }
     }
@@ -218,7 +235,9 @@ impl CardedNode for CompositorRow {
         let readings = from_parent;
         let sections: Vec<Section> = {
             once(readings.identity.section(compositor_section))
-                .chain(once(self.graphical.section(graphical_session_section)))
+                .chain(once(self.graphical.section(|graphical_session| {
+                    graphical_session_section(graphical_session, &self.compositor_version)
+                })))
                 .collect()
         };
         self.gestures(config, from_parent).hover_card(sections)

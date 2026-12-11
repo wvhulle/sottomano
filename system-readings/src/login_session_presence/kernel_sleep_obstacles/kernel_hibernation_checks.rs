@@ -1,6 +1,5 @@
 use std::{ffi::OsStr, fs, io, os::unix::ffi::OsStrExt};
 
-use sottomano_compositors::compositor_connection::compositor_window_pids;
 use tokio::{process::Command, task::spawn_blocking};
 
 use super::{KernelHibernation, SecretMemoryHolder, WindowOwnership};
@@ -29,7 +28,10 @@ pub(super) fn read_kernel_text(path: &str) -> String {
     }
 }
 
-pub(super) async fn read_kernel_hibernation(app_names: &InhibitorAppNames) -> KernelHibernation {
+pub(super) async fn read_kernel_hibernation(
+    app_names: &InhibitorAppNames,
+    window_pids: &[u32],
+) -> KernelHibernation {
     if HibernationModes::from(read_kernel_text(HIBERNATION_MODES_PATH).as_str())
         == HibernationModes::Offered
     {
@@ -47,7 +49,7 @@ pub(super) async fn read_kernel_hibernation(app_names: &InhibitorAppNames) -> Ke
             KernelHibernation::DisabledForUnidentifiedCause
         }
         SecretMemoryScan::Scanned(pids) => KernelHibernation::DisabledBySecretMemory(
-            secret_memory_holders(&pids, app_names, &open_window_owners().await),
+            secret_memory_holders(&pids, app_names, &window_owners(window_pids.to_vec()).await),
         ),
     }
 }
@@ -156,11 +158,8 @@ fn process_scope(pid: u32) -> Option<String> {
     }
 }
 
-async fn open_window_owners() -> CompositorWindows {
-    let Some(compositor_pids) = compositor_window_pids().await else {
-        return CompositorWindows::Unavailable;
-    };
-    spawn_blocking(move || listed_window_owners(compositor_pids))
+async fn window_owners(window_pids: Vec<u32>) -> CompositorWindows {
+    spawn_blocking(move || listed_window_owners(window_pids))
         .await
         .unwrap_or_else(|join_failure| {
             tracing::warn!("sleep obstacles: window owner lookup did not finish: {join_failure}");
@@ -168,19 +167,7 @@ async fn open_window_owners() -> CompositorWindows {
         })
 }
 
-fn listed_window_owners(compositor_pids: Vec<i32>) -> CompositorWindows {
-    let window_pids: Vec<u32> = compositor_pids
-        .into_iter()
-        .filter_map(|pid| {
-            u32::try_from(pid)
-                .inspect_err(|range_failure| {
-                    tracing::warn!(
-                        "sleep obstacles: compositor window pid {pid} is negative: {range_failure}"
-                    );
-                })
-                .ok()
-        })
-        .collect();
+fn listed_window_owners(window_pids: Vec<u32>) -> CompositorWindows {
     let window_scopes = window_pids
         .iter()
         .filter_map(|pid| process_scope(*pid))

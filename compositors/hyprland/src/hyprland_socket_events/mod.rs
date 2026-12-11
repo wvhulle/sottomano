@@ -331,15 +331,3 @@ pub async fn hyprland_version() -> io::Result<Option<String>> {
     let version: HyprlandVersion = queried("j/version").await?;
     Ok(version.tag.or(version.version))
 }
-
-pub async fn hyprland_window_pids() -> io::Result<Vec<i32>> {
-    let state = read_hyprland_state().await?;
-    Ok(state
-        .windows
-        .values()
-        .filter_map(|window| match window.pid {
-            WindowPid::Reported(pid) => Some(pid),
-            WindowPid::Unreported => None,
-        })
-        .collect())
-}

@@ -1,4 +1,5 @@
 use iced::Task;
+use sottomano_compositor_model::compositor_backend::CompositorBackend;
 use sottomano_panel_menus::panel_menus::menu_routing::PanelMenusMessage;
 use sottomano_panel_nodes::group_indicators::node_tree::NodeStateMessage;
 use sottomano_surfaces::{
@@ -15,7 +16,7 @@ use crate::{
     screen_outputs::monitor_surfaces::SurfaceRole, shell_message::Message,
 };
 
-impl DesktopShell {
+impl<Backend: CompositorBackend> DesktopShell<Backend> {
     #[allow(clippy::too_many_lines)]
     pub(crate) fn dispatch_message(&mut self, message: Message) -> Task<Message> {
         match message {
@@ -62,9 +63,7 @@ impl DesktopShell {
             Message::ConfigLoaded(Ok(config)) => self.adopt_config(*config),
             Message::ConfigLoaded(Err(error)) => self.reject_config(&error),
             Message::Compositor(update) => self.apply_compositor_update(update),
-            Message::WindowProcessesPaired(window_processes) => {
-                self.adopt_window_processes(window_processes)
-            }
+            Message::WindowPairingRefreshed(refresh) => self.finish_window_pairing(refresh),
             Message::ShellIntegration(shell_event) => self.integrate_shell_event(shell_event),
             Message::QuietRequested(quiet_request) => self.follow_quiet_request(quiet_request),
             Message::QuietStatusPublisherReady(publisher) => {

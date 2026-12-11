@@ -1,6 +1,8 @@
 use std::time::Duration;
 
-use sottomano_compositor_model::compositor_requests::CompositorRequest;
+use sottomano_compositor_model::{
+    compositor_requests::CompositorRequest, compositor_styling_model::CompositorRulesRendering,
+};
 use sottomano_surfaces::{
     hover_cards::{HoverCardMessage, IndicatorKey},
     notification_toasts::{ongoing_toast::ToastPanelPin, toast_messages::NotificationMessage},
@@ -26,6 +28,8 @@ pub enum ScreenOffOverride {
 pub enum ShellRequest<Message> {
     FocusAppWindow(AppWindowFocus<Message>),
     Compositor(CompositorRequest),
+    CompositorLogged(CompositorRequest),
+    RenderCompositorRules(CompositorRulesRendering),
     RequestIcons,
     ReservePanelSpace,
     DismissMenu,
@@ -54,6 +58,10 @@ impl<Message> ShellRequest<Message> {
                 unmatched: lift(focus.unmatched),
             }),
             ShellRequest::Compositor(request) => ShellRequest::Compositor(request),
+            ShellRequest::CompositorLogged(request) => ShellRequest::CompositorLogged(request),
+            ShellRequest::RenderCompositorRules(rendering) => {
+                ShellRequest::RenderCompositorRules(rendering)
+            }
             ShellRequest::RequestIcons => ShellRequest::RequestIcons,
             ShellRequest::ReservePanelSpace => ShellRequest::ReservePanelSpace,
             ShellRequest::DismissMenu => ShellRequest::DismissMenu,

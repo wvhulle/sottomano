@@ -16,7 +16,6 @@ sottomano-phosphor-icons = { path = "../icons/phosphor" }
 sottomano-simple-icons = { path = "../icons/simple" }
 sottomano-weather-icons = { path = "../icons/weather" }
 sottomano-compositor-model = { path = "../compositors/model" }
-sottomano-compositors = { path = "../compositors/connection" }
 sottomano-system-readings = { path = "../system-readings" }
 sottomano-system-commands = { path = "../system-commands" }
 bytesize.workspace = true

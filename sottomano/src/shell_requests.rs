@@ -6,7 +6,9 @@ use sottomano_bottom_end_zone::{
         tray_group::TrayMessage,
     },
 };
-use sottomano_compositor_model::compositor_requests::CompositorRequest;
+use sottomano_compositor_model::{
+    compositor_backend::CompositorBackend, compositor_requests::CompositorRequest,
+};
 use sottomano_panel_menus::panel_menus::{
     appearance_adoption::PresetAdoption, menu_routing::PanelMenusMessage,
 };
@@ -18,7 +20,7 @@ use sottomano_panel_nodes::{
     menu_update::ShellRequest,
 };
 use sottomano_surfaces::background_runtime::{
-    background_work::compositor_request,
+    background_work::{compositor_request, logged_compositor_request},
     layer_surfaces::{ActivationTokenOutcome, activation_token_request},
 };
 use sottomano_system_commands::desktop_windows_apps::status_notifier_tray_activation::TrayCommand;
@@ -29,7 +31,7 @@ use sottomano_system_readings::{
 
 use crate::{desktop_shell::DesktopShell, shell_message::Message};
 
-impl DesktopShell {
+impl<Backend: CompositorBackend> DesktopShell<Backend> {
     #[tracing::instrument(level = "trace", skip_all)]
     pub(crate) fn update_panel_menus(&mut self, message: PanelMenusMessage) -> Task<Message> {
         let action = self
@@ -85,7 +87,15 @@ impl DesktopShell {
             ShellRequest::FocusAppWindow(focus) => {
                 self.focus_app_window(focus, Message::PanelMenus)
             }
-            ShellRequest::Compositor(request) => compositor_request(request),
+            ShellRequest::Compositor(request) => {
+                compositor_request(&self.compositor_backend, request)
+            }
+            ShellRequest::CompositorLogged(request) => {
+                logged_compositor_request(&self.compositor_backend, request)
+            }
+            ShellRequest::RenderCompositorRules(rendering) => {
+                self.render_compositor_rules(&rendering)
+            }
             ShellRequest::RequestIcons => self.request_icons(),
             ShellRequest::ReservePanelSpace => self.reserve(),
             ShellRequest::DismissMenu => self.dismiss_menu(),
@@ -170,7 +180,10 @@ impl DesktopShell {
             tracing::debug!("no single window owned by {:?}", focus.owner);
             return Task::done(lift(focus.unmatched));
         };
-        compositor_request(CompositorRequest::FocusWindow(window))
+        compositor_request(
+            &self.compositor_backend,
+            CompositorRequest::FocusWindow(window),
+        )
     }
 }
 

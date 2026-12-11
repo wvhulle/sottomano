@@ -289,7 +289,7 @@ impl PanelNode for SlowJobsRow {
                     parent_state,
                 )
             }
-            SlowJobsMessage::OpenLog(command) => command.open().into(),
+            SlowJobsMessage::OpenLog(command) => command.into(),
             SlowJobsMessage::State(message) => {
                 self.scope_bus.adopt_for_scope(self.scope, &message);
                 self.state.update(message, parent_state)

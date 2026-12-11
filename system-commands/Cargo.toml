@@ -11,7 +11,6 @@ workspace = true
 [dependencies]
 sottomano-system-readings = { path = "../system-readings" }
 sottomano-compositor-model = { path = "../compositors/model" }
-sottomano-compositors = { path = "../compositors/connection" }
 sottomano-toml-config = { path = "../toml-config" }
 futures.workspace = true
 notulist-client.workspace = true
@@ -26,6 +25,3 @@ zbus.workspace = true
 
 [features]
 libvirt-domains = ["dep:virt", "sottomano-system-readings/libvirt-domains"]
-
-[dev-dependencies]
-sottomano-compositors = { path = "../compositors/connection", features = ["niri"] }

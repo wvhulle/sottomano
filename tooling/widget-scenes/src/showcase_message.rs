@@ -1,5 +1,7 @@
 use iced_exwlshell::SurfaceRegionsCollector;
-use sottomano_compositor_model::compositor_requests::CompositorRequestFailure;
+use sottomano_compositor_model::compositor_requests::{
+    CompositorRequest, CompositorRequestFailure,
+};
 use sottomano_panel_menus::{
     group_events::GroupEvent, indicator_group_interaction::IndicatorGroupInteraction,
     panel_menus::menu_routing::PanelMenusMessage,
@@ -89,6 +91,12 @@ impl From<NotificationMessage> for ShowcaseInteraction {
 
 impl From<SurfaceRequest> for ShowcaseInteraction {
     fn from(_surface_request: SurfaceRequest) -> Self {
+        ShowcaseInteraction::OutsideShowcase
+    }
+}
+
+impl From<CompositorRequest> for ShowcaseInteraction {
+    fn from(_request: CompositorRequest) -> Self {
         ShowcaseInteraction::OutsideShowcase
     }
 }

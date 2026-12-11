@@ -4,20 +4,32 @@ use iced::{
     Subscription, Task,
     futures::{Stream, StreamExt, stream},
 };
-use sottomano_compositor_model::compositor_requests::{
-    CompositorRequest, CompositorRequestFailure,
+use sottomano_compositor_model::{
+    compositor_backend::CompositorBackend,
+    compositor_requests::{CompositorRequest, CompositorRequestFailure},
 };
-use sottomano_compositors::compositor_connection::send_compositor_request;
 use sottomano_system_commands::desktop_windows_apps::clipboard_copy;
 use sottomano_system_readings::{
     SnapshotFetch, SnapshotSource, blocking_background_work::blocking,
 };
 
 pub fn compositor_request<Routed: From<CompositorRequestFailure> + Send + 'static>(
+    compositor: &impl CompositorBackend,
     request: CompositorRequest,
 ) -> Task<Routed> {
-    Task::future(async move { send_compositor_request(request).await.err() })
+    let sent_request = compositor.send_request(request);
+    Task::future(async move { sent_request.await.err() })
         .and_then(|failure| Task::done(Routed::from(failure)))
+}
+
+pub fn logged_compositor_request<Message: Send + 'static>(
+    compositor: &impl CompositorBackend,
+    request: CompositorRequest,
+) -> Task<Message> {
+    logged_failure_task(
+        format!("compositor request {request:?}"),
+        compositor.send_request(request),
+    )
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
