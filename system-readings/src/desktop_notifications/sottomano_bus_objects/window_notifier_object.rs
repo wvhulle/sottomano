@@ -1,29 +1,38 @@
-use std::sync::{
-    Arc,
-    atomic::{AtomicU32, Ordering},
+use std::{
+    collections::HashMap,
+    sync::{
+        Arc,
+        atomic::{AtomicU32, Ordering},
+    },
 };
 
 use maud::html;
 use sottomano_app_integration::program_icons::theme_icon_name;
 use sottomano_ctl::window_notifications::{
     NotificationSection, NotificationSeverity, SectionStyle, TitledWindow, WindowNotification,
+    toast_hint_names,
 };
 use sottomano_toml_config::severity::Severity;
 use tokio::sync::{OnceCell, mpsc};
-use zbus::{Connection, fdo, fdo::DBusProxy, message::Header};
+use zbus::{Connection, fdo, fdo::DBusProxy, message::Header, zvariant::OwnedValue};
 
 use crate::{
     desktop_notifications::{
-        freedesktop_notification_server::sender_process,
-        notification_data::{
-            NotifAction, NotificationBody, NotificationData, NotifyingAppName, SenderWindowHint,
-            ServerEvent, action_key_severity,
+        freedesktop_notification_server::{
+            notification_hint_parsing::hint_progress, sender_process,
         },
-        spec_hints::{IconReference, SpecAppIcon},
+        notification_data::{
+            NotifAction, NotificationBody, NotificationData, NotificationProgress,
+            NotifyingAppName, ReplyPrompt, SenderBusBinding, SenderWindowHint, ServerEvent,
+            action_key_severity,
+        },
+        spec_hints::{IconReference, SpecAppIcon, hint_str},
+        vendor_hints::{StackTag, stack_tag},
     },
     login_session_presence::sender_login_origin::LoginSessionLookup,
     system_protocol_clients::{
-        dbus_desktop_buses::OwnerProcess, procfs_process_ancestry::process_ancestry,
+        dbus_desktop_buses::{OwnerProcess, prop},
+        procfs_process_ancestry::process_ancestry,
     },
 };
 
@@ -51,11 +60,71 @@ fn rendered_sections(sections: &[NotificationSection]) -> NotificationBody {
     NotificationBody::Text(markup.into_string())
 }
 
+struct ToastDetails {
+    window_id_hint: SenderWindowHint,
+    stack_tag: StackTag,
+    progress: NotificationProgress,
+    reply: ReplyPrompt,
+    sender_binding: SenderBusBinding,
+}
+
+impl ToastDetails {
+    fn at_window(window_id_hint: SenderWindowHint) -> Self {
+        Self {
+            window_id_hint,
+            stack_tag: StackTag::Untagged,
+            progress: NotificationProgress::Unmeasured,
+            reply: ReplyPrompt::NotOffered,
+            sender_binding: SenderBusBinding::Unbound,
+        }
+    }
+}
+
+fn hinted_window(hints: &HashMap<String, OwnedValue>) -> SenderWindowHint {
+    let Some(app_id) = hint_str(hints, toast_hint_names::WINDOW_APP_ID) else {
+        return SenderWindowHint::Unhinted;
+    };
+    let Some(title_part) = hint_str(hints, toast_hint_names::WINDOW_TITLE_PART) else {
+        return SenderWindowHint::Unhinted;
+    };
+    SenderWindowHint::TitledWindow { app_id, title_part }
+}
+
+fn hinted_sender_binding(
+    hints: &HashMap<String, OwnedValue>,
+    header: &Header<'_>,
+) -> SenderBusBinding {
+    if prop::<bool>(hints, toast_hint_names::CLOSES_WITH_SENDER) != Some(true) {
+        return SenderBusBinding::Unbound;
+    }
+    let Some(sender) = header.sender() else {
+        return SenderBusBinding::Unbound;
+    };
+    SenderBusBinding::ClosesWithSender(sender.to_string())
+}
+
+fn hinted_toast_details(hints: &HashMap<String, OwnedValue>, header: &Header<'_>) -> ToastDetails {
+    let reply = hint_str(hints, toast_hint_names::REPLY_PLACEHOLDER).map_or(
+        ReplyPrompt::NotOffered,
+        |placeholder| ReplyPrompt::Offered {
+            placeholder,
+            submit: "Send".to_owned(),
+        },
+    );
+    ToastDetails {
+        window_id_hint: hinted_window(hints),
+        stack_tag: stack_tag(hints),
+        progress: hint_progress(hints),
+        reply,
+        sender_binding: hinted_sender_binding(hints, header),
+    }
+}
+
 impl WindowNotifierObject {
     async fn issue(
         &self,
         notification: WindowNotification,
-        window_id_hint: SenderWindowHint,
+        details: ToastDetails,
         connection: &Connection,
         header: &Header<'_>,
     ) -> fdo::Result<u32> {
@@ -83,7 +152,11 @@ impl WindowNotifierObject {
                 NotificationSeverity::Normal => Severity::Normal,
                 NotificationSeverity::Critical => Severity::Critical,
             },
-            window_id_hint,
+            window_id_hint: details.window_id_hint,
+            stack_tag: details.stack_tag,
+            progress: details.progress,
+            reply: details.reply,
+            sender_binding: details.sender_binding,
             focused_window: notification.focused_window,
             sender_ancestry: match sender {
                 OwnerProcess::Identified(pid) => process_ancestry(pid),
@@ -111,7 +184,7 @@ impl WindowNotifierObject {
     ) -> fdo::Result<u32> {
         self.issue(
             notification,
-            SenderWindowHint::Unhinted,
+            ToastDetails::at_window(SenderWindowHint::Unhinted),
             connection,
             &header,
         )
@@ -129,8 +202,31 @@ impl WindowNotifierObject {
             app_id: window.app_id,
             title_part: window.title_part,
         };
-        self.issue(notification, window_id_hint, connection, &header)
+        self.issue(
+            notification,
+            ToastDetails::at_window(window_id_hint),
+            connection,
+            &header,
+        )
+        .await
+    }
+
+    async fn notify_with_hints(
+        &self,
+        notification: WindowNotification,
+        hints: HashMap<String, OwnedValue>,
+        #[zbus(header)] header: Header<'_>,
+        #[zbus(connection)] connection: &Connection,
+    ) -> fdo::Result<u32> {
+        let details = hinted_toast_details(&hints, &header);
+        self.issue(notification, details, connection, &header).await
+    }
+
+    async fn close_tagged(&self, program: String, tag: String) -> fdo::Result<()> {
+        self.events
+            .send(ServerEvent::CloseTagged { program, tag })
             .await
+            .map_err(|closed| fdo::Error::Failed(closed.to_string()))
     }
 }
 

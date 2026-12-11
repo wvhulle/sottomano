@@ -1,4 +1,4 @@
-use iced::{Task, window::Id};
+use iced::{Task, time::Instant, window::Id};
 use sottomano_system_readings::desktop_notifications::notification_data::close_reason;
 use sottomano_toml_config::Config;
 
@@ -48,10 +48,17 @@ impl<Routed: ToastLayerHost> NotificationLayer<Routed> {
                 self.snooze_ongoing_toast(id);
                 self.close_all([id], close_reason::DISMISSED, config, clock.instant)
             }
-            ToastLifecycleMessage::CloseRequested(id) => Task::batch([
-                self.drop_held(id),
-                self.close_all([id], close_reason::CLOSED_BY_CALL, config, clock.instant),
-            ]),
+            ToastLifecycleMessage::CloseRequested(id) => {
+                self.close_by_call(vec![id], config, clock.instant)
+            }
+            ToastLifecycleMessage::CloseTagged { program, tag } => {
+                let tagged = self.tagged_toast_ids(&program, &tag);
+                self.close_by_call(tagged, config, clock.instant)
+            }
+            ToastLifecycleMessage::SenderLeft(peer_name) => {
+                let bound = self.toast_ids_bound_to_sender(&peer_name);
+                self.close_by_call(bound, config, clock.instant)
+            }
             ToastLifecycleMessage::ExpiryDue => self.expire(config, clock.instant),
             ToastLifecycleMessage::Reply { id, message } => {
                 self.update_reply(id, message, toast_surface_on, config, clock.instant)
@@ -73,5 +80,19 @@ impl<Routed: ToastLayerHost> NotificationLayer<Routed> {
                 },
             ))),
         }
+    }
+
+    fn close_by_call(
+        &mut self,
+        toast_ids: Vec<u32>,
+        config: &Config,
+        now: Instant,
+    ) -> Task<Routed> {
+        let held_drops: Vec<Task<Routed>> = toast_ids
+            .iter()
+            .map(|&toast_id| self.drop_held(toast_id))
+            .collect();
+        let shown_closes = self.close_all(toast_ids, close_reason::CLOSED_BY_CALL, config, now);
+        Task::batch(held_drops.into_iter().chain([shown_closes]))
     }
 }

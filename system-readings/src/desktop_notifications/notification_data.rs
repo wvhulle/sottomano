@@ -92,6 +92,13 @@ pub enum SenderWindowHint {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub enum SenderBusBinding {
+    #[default]
+    Unbound,
+    ClosesWithSender(String),
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub enum DesktopEntryHint {
     Entry(String),
     #[default]
@@ -112,6 +119,7 @@ pub struct NotificationData {
     pub focused_window: FocusedWindowPolicy,
     pub sender: OwnerProcess,
     pub sender_login: SenderLoginOrigin,
+    pub sender_binding: SenderBusBinding,
     pub sender_ancestry: Vec<u32>,
     pub desktop_entry: DesktopEntryHint,
     pub image: SpecImage,
@@ -150,6 +158,8 @@ pub enum ReplyPrompt {
 pub enum ServerEvent {
     Notify(Box<NotificationData>),
     CloseRequested(u32),
+    CloseTagged { program: String, tag: String },
+    SenderLeft(String),
 }
 
 #[derive(Debug)]

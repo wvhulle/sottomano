@@ -1,7 +1,16 @@
-use std::str::FromStr;
+use std::{collections::HashMap, str::FromStr};
 
 use serde::{Deserialize, Serialize};
-use zbus::zvariant::Type;
+use zbus::zvariant::{Type, Value};
+
+pub mod toast_hint_names {
+    pub const STACK_TAG: &str = "x-dunst-stack-tag";
+    pub const PROGRESS_PERCENT: &str = "value";
+    pub const REPLY_PLACEHOLDER: &str = "x-kde-reply-placeholder-text";
+    pub const WINDOW_APP_ID: &str = "x-sottomano-window-app-id";
+    pub const WINDOW_TITLE_PART: &str = "x-sottomano-window-title-part";
+    pub const CLOSES_WITH_SENDER: &str = "x-sottomano-closes-with-sender";
+}
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Type)]
 #[zvariant(signature = "s")]
@@ -71,12 +80,101 @@ pub enum ToastWindowTarget {
     TitledWindow(TitledWindow),
 }
 
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum ToastTag {
+    #[default]
+    Untagged,
+    Tagged(String),
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum ToastProgress {
+    #[default]
+    Unmeasured,
+    Percent(u8),
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum ToastReply {
+    #[default]
+    NotOffered,
+    Offered {
+        placeholder: String,
+    },
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum SenderBinding {
+    #[default]
+    Independent,
+    ClosesWithSender,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct NotifyRequest {
     #[serde(flatten)]
     pub notification: WindowNotification,
     #[serde(default)]
     pub window: ToastWindowTarget,
+    #[serde(default)]
+    pub tag: ToastTag,
+    #[serde(default)]
+    pub progress: ToastProgress,
+    #[serde(default)]
+    pub reply: ToastReply,
+}
+
+impl NotifyRequest {
+    #[must_use]
+    pub fn bus_hints(&self, sender_binding: SenderBinding) -> HashMap<&'static str, Value<'_>> {
+        let window_hints = match &self.window {
+            ToastWindowTarget::SenderWindow => Vec::new(),
+            ToastWindowTarget::TitledWindow(window) => vec![
+                (
+                    toast_hint_names::WINDOW_APP_ID,
+                    Value::from(window.app_id.as_str()),
+                ),
+                (
+                    toast_hint_names::WINDOW_TITLE_PART,
+                    Value::from(window.title_part.as_str()),
+                ),
+            ],
+        };
+        let tag_hint = match &self.tag {
+            ToastTag::Tagged(tag) => Some((toast_hint_names::STACK_TAG, Value::from(tag.as_str()))),
+            ToastTag::Untagged => None,
+        };
+        let progress_hint = match self.progress {
+            ToastProgress::Percent(percent) => Some((
+                toast_hint_names::PROGRESS_PERCENT,
+                Value::from(i32::from(percent.min(100))),
+            )),
+            ToastProgress::Unmeasured => None,
+        };
+        let reply_hint = match &self.reply {
+            ToastReply::Offered { placeholder } => Some((
+                toast_hint_names::REPLY_PLACEHOLDER,
+                Value::from(placeholder.as_str()),
+            )),
+            ToastReply::NotOffered => None,
+        };
+        let binding_hint = match sender_binding {
+            SenderBinding::ClosesWithSender => {
+                Some((toast_hint_names::CLOSES_WITH_SENDER, Value::from(true)))
+            }
+            SenderBinding::Independent => None,
+        };
+        window_hints
+            .into_iter()
+            .chain(tag_hint)
+            .chain(progress_hint)
+            .chain(reply_hint)
+            .chain(binding_hint)
+            .collect()
+    }
 }
 
 impl FromStr for NotifyRequest {
@@ -100,6 +198,14 @@ pub trait WindowNotifier {
         notification: WindowNotification,
         window: TitledWindow,
     ) -> zbus::Result<u32>;
+
+    fn notify_with_hints(
+        &self,
+        notification: WindowNotification,
+        hints: HashMap<&str, Value<'_>>,
+    ) -> zbus::Result<u32>;
+
+    fn close_tagged(&self, program: &str, tag: &str) -> zbus::Result<()>;
 }
 
 #[cfg(test)]

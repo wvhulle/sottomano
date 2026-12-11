@@ -62,7 +62,7 @@ pub(super) fn hinted_terminal_shell(hints: &HashMap<String, OwnedValue>) -> Send
     }
 }
 
-pub(super) fn hint_progress(hints: &HashMap<String, OwnedValue>) -> NotificationProgress {
+pub(crate) fn hint_progress(hints: &HashMap<String, OwnedValue>) -> NotificationProgress {
     match prop::<i32>(hints, "value") {
         Some(percent_value) => NotificationProgress::Measured(clamped_progress(percent_value)),
         None => NotificationProgress::Unmeasured,

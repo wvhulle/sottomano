@@ -6,7 +6,7 @@ use clap::{Args, ValueEnum};
 use futures::{StreamExt, stream};
 use sottomano_ctl::{
     notification_outcome_signals::NotificationOutcomesProxy,
-    window_notifications::{NotifyRequest, ToastWindowTarget, WindowNotifierProxy},
+    window_notifications::{NotifyRequest, SenderBinding, ToastWindowTarget, WindowNotifierProxy},
 };
 use zbus::{Connection, proxy::CacheProperties};
 
@@ -19,7 +19,7 @@ pub struct NotifyArguments {
         long,
         conflicts_with = "notify_flags",
         help = "The whole toast as JSON instead of flags: summary, program, and optionally \
-                sections, severity, actions, focused_window and window."
+                sections, severity, actions, focused_window, window, tag, progress and reply."
     )]
     json: Option<NotifyRequest>,
     #[command(flatten)]
@@ -47,13 +47,53 @@ pub enum NotifyFailure {
 
 enum NotificationOutcome {
     Invoked { id: u32, action_key: String },
+    Replied { id: u32, reply_text: String },
     Closed { id: u32 },
 }
 
 impl NotificationOutcome {
     fn id(&self) -> u32 {
         match self {
-            NotificationOutcome::Invoked { id, .. } | NotificationOutcome::Closed { id } => *id,
+            NotificationOutcome::Invoked { id, .. }
+            | NotificationOutcome::Replied { id, .. }
+            | NotificationOutcome::Closed { id } => *id,
+        }
+    }
+}
+
+const UNKNOWN_METHOD: &str = "org.freedesktop.DBus.Error.UnknownMethod";
+
+async fn show_request(
+    notifier: &WindowNotifierProxy<'_>,
+    request: NotifyRequest,
+    sender_binding: SenderBinding,
+) -> zbus::Result<u32> {
+    let hinted = notifier
+        .notify_with_hints(
+            request.notification.clone(),
+            request.bus_hints(sender_binding),
+        )
+        .await;
+    match hinted {
+        Err(zbus::Error::MethodError(error_name, _, _))
+            if error_name.as_str() == UNKNOWN_METHOD =>
+        {
+            show_without_hints(notifier, request).await
+        }
+        hinted => hinted,
+    }
+}
+
+async fn show_without_hints(
+    notifier: &WindowNotifierProxy<'_>,
+    request: NotifyRequest,
+) -> zbus::Result<u32> {
+    match request.window {
+        ToastWindowTarget::SenderWindow => notifier.notify(request.notification).await,
+        ToastWindowTarget::TitledWindow(window) => {
+            notifier
+                .notify_titled_window(request.notification, window)
+                .await
         }
     }
 }
@@ -75,6 +115,16 @@ impl NotifyArguments {
                 action_key: arguments.action_key,
             }
         });
+        let replied = outcomes
+            .receive_notification_replied()
+            .await?
+            .map(|signal| {
+                let arguments = signal.args().unwrap();
+                NotificationOutcome::Replied {
+                    id: arguments.id,
+                    reply_text: arguments.text,
+                }
+            });
         let closed = outcomes.receive_notification_closed().await?.map(|signal| {
             NotificationOutcome::Closed {
                 id: signal.args().unwrap().id,
@@ -84,14 +134,11 @@ impl NotifyArguments {
             .cache_properties(CacheProperties::No)
             .build()
             .await?;
-        let shown = match request.window {
-            ToastWindowTarget::SenderWindow => notifier.notify(request.notification).await,
-            ToastWindowTarget::TitledWindow(window) => {
-                notifier
-                    .notify_titled_window(request.notification, window)
-                    .await
-            }
+        let sender_binding = match self.choice {
+            ChoiceReporting::Print => SenderBinding::ClosesWithSender,
+            ChoiceReporting::Ignore => SenderBinding::Independent,
         };
+        let shown = show_request(&notifier, request, sender_binding).await;
         let id = match panel_delivery(shown)? {
             PanelDelivery::Delivered(id) => id,
             PanelDelivery::PanelAbsent => return Ok(()),
@@ -99,12 +146,16 @@ impl NotifyArguments {
         if self.choice == ChoiceReporting::Ignore {
             return Ok(());
         }
-        let outcome = stream::select(invoked, closed)
+        let outcome = stream::select(stream::select(invoked, replied), closed)
             .filter(|outcome| ready(outcome.id() == id))
             .next()
             .await;
-        if let Some(NotificationOutcome::Invoked { action_key, .. }) = outcome {
-            println!("{action_key}");
+        match outcome {
+            Some(NotificationOutcome::Invoked { action_key, .. }) => println!("{action_key}"),
+            Some(NotificationOutcome::Replied { reply_text, .. }) => {
+                println!("reply\n{reply_text}");
+            }
+            Some(NotificationOutcome::Closed { .. }) | None => {}
         }
         Ok(())
     }

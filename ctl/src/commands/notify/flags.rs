@@ -1,7 +1,8 @@
 use clap::{Args, ValueEnum};
 use sottomano_ctl::window_notifications::{
     FocusedWindowPolicy, NotificationActionChoice, NotificationSection, NotificationSeverity,
-    NotifyRequest, SectionStyle, TitledWindow, ToastWindowTarget, WindowNotification,
+    NotifyRequest, SectionStyle, TitledWindow, ToastProgress, ToastReply, ToastTag,
+    ToastWindowTarget, WindowNotification,
 };
 
 #[derive(Debug, Args)]
@@ -56,6 +57,25 @@ pub struct NotifyFlags {
         help = "Part of the title of the window named by --window-app-id."
     )]
     window_title_part: Option<String>,
+    #[arg(
+        long,
+        help = "Replace the toast of the same program that carries this tag, and let \
+                `sottomanoctl close --tag` close it."
+    )]
+    tag: Option<String>,
+    #[arg(
+        long,
+        value_parser = clap::value_parser!(u8).range(0..=100),
+        help = "Progress bar filled to this percentage."
+    )]
+    progress: Option<u8>,
+    #[arg(
+        long,
+        value_name = "PLACEHOLDER",
+        help = "Offer a reply field with this placeholder; with --choice print the reply prints \
+                as `reply` followed by its text."
+    )]
+    reply: Option<String>,
 }
 
 #[derive(Debug, Clone, Copy, ValueEnum)]
@@ -130,6 +150,15 @@ impl From<NotifyFlags> for NotifyRequest {
                 },
             },
             window,
+            tag: flags.tag.map_or(ToastTag::Untagged, ToastTag::Tagged),
+            progress: flags
+                .progress
+                .map_or(ToastProgress::Unmeasured, ToastProgress::Percent),
+            reply: flags
+                .reply
+                .map_or(ToastReply::NotOffered, |placeholder| ToastReply::Offered {
+                    placeholder,
+                }),
         }
     }
 }

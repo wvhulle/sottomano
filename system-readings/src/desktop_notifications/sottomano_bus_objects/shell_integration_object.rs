@@ -29,7 +29,8 @@ impl ShellIntegrationObject {
         event_for_shell: impl FnOnce(i32) -> ShellIntegrationEvent,
     ) -> fdo::Result<()> {
         let reporter = sender_process(&self.bus_proxy, connection, header).await;
-        if self.login_sessions.sender_login_origin(reporter).await == SenderLoginOrigin::RemoteLogin {
+        if self.login_sessions.sender_login_origin(reporter).await == SenderLoginOrigin::RemoteLogin
+        {
             return Ok(());
         }
         let shell_pid = reporting_shell_pid(reporter)?;

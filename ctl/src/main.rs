@@ -4,9 +4,10 @@ mod session_bus_reach;
 use std::{error::Error, process::ExitCode};
 
 use clap::{Parser, Subcommand};
+
 use self::{
     commands::{
-        notify::NotifyArguments, shell_report::ShellReportArguments,
+        close::CloseArguments, notify::NotifyArguments, shell_report::ShellReportArguments,
         terminal_open::open_terminal_beside_focus,
     },
     session_bus_reach::{SessionBusReach, reach_session_bus},
@@ -37,6 +38,8 @@ enum ControlArea {
     },
     #[command(about = "Show a toast anchored to the window that runs this command.")]
     Notify(Box<NotifyArguments>),
+    #[command(about = "Close the toasts a program sent with a tag.")]
+    Close(CloseArguments),
 }
 
 #[derive(Debug, Subcommand)]
@@ -69,6 +72,7 @@ async fn main() -> Result<ExitCode, Box<dyn Error>> {
             terminal_action: TerminalAction::Open,
         } => open_terminal_beside_focus(&connection).await?,
         ControlArea::Notify(notify) => notify.send(&connection).await?,
+        ControlArea::Close(close) => close.send(&connection).await?,
     }
     Ok(ExitCode::SUCCESS)
 }

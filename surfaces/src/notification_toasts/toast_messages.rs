@@ -52,6 +52,11 @@ pub enum ToastActivationMessage {
 #[derive(Debug, Clone)]
 pub enum ToastLifecycleMessage {
     CloseRequested(u32),
+    CloseTagged {
+        program: String,
+        tag: String,
+    },
+    SenderLeft(String),
     HoverChanged {
         id: u32,
         pointer_presence: PointerPresence,
@@ -93,6 +98,12 @@ impl From<ServerEvent> for NotificationMessage {
             ServerEvent::Notify(data) => Self::Served(data),
             ServerEvent::CloseRequested(id) => {
                 Self::Lifecycle(ToastLifecycleMessage::CloseRequested(id))
+            }
+            ServerEvent::CloseTagged { program, tag } => {
+                Self::Lifecycle(ToastLifecycleMessage::CloseTagged { program, tag })
+            }
+            ServerEvent::SenderLeft(peer_name) => {
+                Self::Lifecycle(ToastLifecycleMessage::SenderLeft(peer_name))
             }
         }
     }

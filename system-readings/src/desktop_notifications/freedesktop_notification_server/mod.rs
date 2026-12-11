@@ -1,4 +1,4 @@
-mod notification_hint_parsing;
+pub(crate) mod notification_hint_parsing;
 
 use std::{
     collections::HashMap,
@@ -8,7 +8,7 @@ use std::{
     },
 };
 
-use futures::{Stream, StreamExt, stream};
+use futures::{Stream, StreamExt, future, stream};
 use sottomano_compositors::compositor_connection::CompositorKind;
 use sottomano_ctl::bus_contract::{BUS_NAME, NOTIFY_OBJECT_PATH, SHELL_OBJECT_PATH};
 use tokio::sync::{OnceCell, mpsc};
@@ -30,7 +30,7 @@ use self::notification_hint_parsing::{
 use super::{
     notification_data::{
         DesktopEntryHint, ExpireTimeout, NotifAction, NotificationBody, NotificationData,
-        NotifyingAppName, Outbound, SenderWindowHint, ServerEvent,
+        NotifyingAppName, Outbound, SenderBusBinding, SenderWindowHint, ServerEvent,
     },
     notification_image_policy::image_role,
     spec_hints::{
@@ -137,6 +137,7 @@ impl NotificationServer {
             },
             sender,
             sender_login,
+            sender_binding: SenderBusBinding::Unbound,
             desktop_entry: match hint_str(&hints, "desktop-entry") {
                 Some(entry) => DesktopEntryHint::Entry(entry),
                 None => DesktopEntryHint::Unhinted,
@@ -282,11 +283,41 @@ pub async fn serve() -> zbus::Result<(
     let signals = NotificationSignals {
         signal_emitter: SignalEmitter::new(&connection, PATH)?,
     };
+    let senders_left = departed_bus_peers(&connection)
+        .await?
+        .map(|peer_name| ServedBusEvent::Notification(ServerEvent::SenderLeft(peer_name)));
     let events = stream::select(
-        ReceiverStream::new(event_receiver).map(ServedBusEvent::Notification),
-        ReceiverStream::new(shell_event_receiver).map(ServedBusEvent::Shell),
+        stream::select(
+            ReceiverStream::new(event_receiver).map(ServedBusEvent::Notification),
+            ReceiverStream::new(shell_event_receiver).map(ServedBusEvent::Shell),
+        ),
+        senders_left,
     );
     Ok((events, signals))
+}
+
+async fn departed_bus_peers(
+    connection: &Connection,
+) -> zbus::Result<impl Stream<Item = String> + Send + use<>> {
+    let bus = DBusProxy::builder(connection)
+        .cache_properties(CacheProperties::No)
+        .build()
+        .await?;
+    let owner_changes = bus.receive_name_owner_changed().await?;
+    Ok(owner_changes.filter_map(|owner_change| {
+        let departed = match owner_change.args() {
+            Ok(change) => {
+                let unique_peer = change.name().starts_with(':');
+                let owner_gone = change.new_owner().is_none();
+                (unique_peer && owner_gone).then(|| change.name().to_string())
+            }
+            Err(unreadable_change) => {
+                tracing::debug!("notifications: unreadable NameOwnerChanged: {unreadable_change}");
+                None
+            }
+        };
+        future::ready(departed)
+    }))
 }
 
 #[derive(Debug, Clone)]
