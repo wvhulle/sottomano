@@ -27,6 +27,7 @@ use sottomano_system_readings::{
     login_session_presence::sender_login_origin::SenderLoginOrigin,
 };
 use sottomano_toml_config::Config;
+use toast_action_invocation::DesktopWindows;
 
 use super::{
     DEFAULT_ACTION, HoveredToast, NotificationLayer, SignalConnection, ToastAdmission,
@@ -96,9 +97,14 @@ impl<Routed: ToastLayerHost> NotificationLayer<Routed> {
                 config,
                 clock,
             ),
-            NotificationMessage::Activation(activation) => {
-                self.update_activation(activation, placement, config, clock, toast_surface_on)
-            }
+            NotificationMessage::Activation(activation) => self.update_activation(
+                activation,
+                placement,
+                window_processes,
+                config,
+                clock,
+                toast_surface_on,
+            ),
             NotificationMessage::Lifecycle(lifecycle) => {
                 self.update_lifecycle(lifecycle, config, clock, toast_surface_on)
             }
@@ -116,22 +122,32 @@ impl<Routed: ToastLayerHost> NotificationLayer<Routed> {
         &mut self,
         message: ToastActivationMessage,
         placement: &Placement,
+        window_processes: &WindowProcesses,
         config: &Config,
         clock: Clock,
         toast_surface_on: &dyn Fn(&str) -> Option<Id>,
     ) -> Task<Routed> {
+        let desktop_windows = DesktopWindows {
+            placement,
+            window_processes,
+        };
         match message {
             ToastActivationMessage::BodyClicked(id) => self.activate_action(
                 id,
                 DEFAULT_ACTION,
-                placement,
+                desktop_windows,
                 config,
                 clock.instant,
                 toast_surface_on,
             ),
-            ToastActivationMessage::ActionClicked { id, key } => {
-                self.activate_action(id, &key, placement, config, clock.instant, toast_surface_on)
-            }
+            ToastActivationMessage::ActionClicked { id, key } => self.activate_action(
+                id,
+                &key,
+                desktop_windows,
+                config,
+                clock.instant,
+                toast_surface_on,
+            ),
             ToastActivationMessage::DefaultActivated { id, token } => {
                 self.invoke_default(id, token, config, clock.instant)
             }

@@ -39,6 +39,12 @@ struct WindowIdentity {
     pid: WindowPid,
 }
 
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct WindowProgram {
+    pub app_id: String,
+    pub pid: i32,
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ProcessWindows {
     Owns(u64),
@@ -208,6 +214,21 @@ impl Placement {
             }
         });
         unique(&mut matching).map(|window| window.id)
+    }
+
+    #[must_use]
+    pub fn window_program(&self, id: u64) -> Option<WindowProgram> {
+        let window = self.windows.iter().find(|window| window.id == id)?;
+        let WindowAppId::Reported(app_id) = &window.app_id else {
+            return None;
+        };
+        let WindowPid::Reported(pid) = window.pid else {
+            return None;
+        };
+        Some(WindowProgram {
+            app_id: app_id.clone(),
+            pid,
+        })
     }
 
     #[must_use]

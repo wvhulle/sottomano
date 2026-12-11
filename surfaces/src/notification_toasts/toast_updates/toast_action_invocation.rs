@@ -1,6 +1,8 @@
 use iced::{Task, time::Instant, window::Id};
+use sottomano_app_integration::terminal::{ShellHosting, WindowProcesses, focus_terminal_pane};
 use sottomano_compositor_model::compositor_requests::{CompositorRequest, FocusFollow};
 use sottomano_system_readings::{
+    blocking_background_work::blocking,
     desktop_notifications::notification_data::{Outbound, Residency, close_reason},
     desktop_windows_apps::window_edge_placement::Placement,
 };
@@ -63,7 +65,7 @@ impl<Routed: ToastLayerHost> NotificationLayer<Routed> {
         &mut self,
         id: u32,
         key: &str,
-        placement: &Placement,
+        desktop_windows: DesktopWindows<'_>,
         config: &Config,
         now: Instant,
         toast_surface_on: &dyn Fn(&str) -> Option<Id>,
@@ -90,9 +92,16 @@ impl<Routed: ToastLayerHost> NotificationLayer<Routed> {
         let survives_action_invocation = self
             .showing()
             .any(|toast| toast.data.id == id && toast.data.residency == Residency::Resident);
-        let window_action = self
-            .anchored_window_id(id, placement)
-            .and_then(|window| action_on_window(key, window, placement));
+        let placement = desktop_windows.placement;
+        let window_action = self.anchored_window_id(id, placement).and_then(|window| {
+            let window_task = action_on_window(key, window, placement)?;
+            Some(match key {
+                DEFAULT_ACTION | "move" => {
+                    window_task.chain(self.focus_sender_pane(id, window, desktop_windows))
+                }
+                _ => window_task,
+            })
+        });
         let activation = match window_action {
             Some(task) => task,
             None if key == DEFAULT_ACTION => Task::none(),
@@ -107,6 +116,41 @@ impl<Routed: ToastLayerHost> NotificationLayer<Routed> {
         } else {
             activation.chain(self.close_all([id], close_reason::DISMISSED, config, now))
         }
+    }
+
+    fn focus_sender_pane(
+        &self,
+        id: u32,
+        window: u64,
+        desktop_windows: DesktopWindows<'_>,
+    ) -> Task<Routed> {
+        let Some(toast) = self.showing().find(|toast| toast.data.id == id) else {
+            return Task::none();
+        };
+        let Some(shell_pid) = toast
+            .data
+            .sender_ancestry
+            .iter()
+            .map(|ancestor_pid| ancestor_pid.cast_signed())
+            .find(|&ancestor_pid| {
+                desktop_windows.window_processes.shell_hosting(ancestor_pid)
+                    == ShellHosting::HostedIn(window)
+            })
+        else {
+            return Task::none();
+        };
+        let Some(program) = desktop_windows.placement.window_program(window) else {
+            return Task::none();
+        };
+        Task::future(blocking("terminal pane focus", move || {
+            if let Err(focus_failure) = focus_terminal_pane(&program.app_id, program.pid, shell_pid)
+            {
+                tracing::debug!(
+                    "toast {id}: focus terminal pane of shell {shell_pid}: {focus_failure}"
+                );
+            }
+        }))
+        .discard()
     }
 
     fn hand_default_action_back_to_sender(
@@ -174,6 +218,12 @@ impl<Routed: ToastLayerHost> NotificationLayer<Routed> {
         );
         self.emit_in_order(outbound)
     }
+}
+
+#[derive(Clone, Copy)]
+pub(super) struct DesktopWindows<'windows> {
+    pub(super) placement: &'windows Placement,
+    pub(super) window_processes: &'windows WindowProcesses,
 }
 
 fn action_on_window<Routed: ToastLayerHost>(

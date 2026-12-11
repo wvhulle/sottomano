@@ -15,6 +15,7 @@ const CLI_BINARY: &str = "wezterm";
 
 #[derive(Debug, Deserialize)]
 struct WeztermPane {
+    pane_id: u64,
     window_id: u64,
     title: String,
     window_title: String,
@@ -77,7 +78,7 @@ fn wezterm_socket_path(wezterm_pid: i32) -> Option<PathBuf> {
     })
 }
 
-fn list_panes(wezterm_pid: i32) -> io::Result<Vec<WeztermPane>> {
+fn wezterm_cli_output(wezterm_pid: i32, cli_arguments: &[&str]) -> io::Result<Vec<u8>> {
     let gui_binary = Proc::new(wezterm_pid)
         .map_err(io::Error::other)?
         .exe()
@@ -85,16 +86,41 @@ fn list_panes(wezterm_pid: i32) -> io::Result<Vec<WeztermPane>> {
     let cli_binary = gui_binary.with_file_name(CLI_BINARY);
     let socket = wezterm_socket_path(wezterm_pid)
         .ok_or_else(|| io::Error::other("wezterm exposes no unix socket to its shells"))?;
-    let listing = Command::new(cli_binary)
+    let finished = Command::new(cli_binary)
         .env(SOCKET_VARIABLE, socket)
-        .args(["cli", "--no-auto-start", "list", "--format", "json"])
+        .args(["cli", "--no-auto-start"])
+        .args(cli_arguments)
         .output()?;
-    if !listing.status.success() {
+    if !finished.status.success() {
         return Err(io::Error::other(
-            String::from_utf8(listing.stderr).map_err(io::Error::other)?,
+            String::from_utf8(finished.stderr).map_err(io::Error::other)?,
         ));
     }
-    Ok(serde_json::from_slice(&listing.stdout)?)
+    Ok(finished.stdout)
+}
+
+fn list_panes(wezterm_pid: i32) -> io::Result<Vec<WeztermPane>> {
+    let listing = wezterm_cli_output(wezterm_pid, &["list", "--format", "json"])?;
+    Ok(serde_json::from_slice(&listing)?)
+}
+
+pub fn activate_pane_running(wezterm_pid: i32, shell_pid: i32) -> io::Result<()> {
+    let shell_pty = shell_sessions(wezterm_pid)
+        .into_iter()
+        .find(|session| session.shell_pid == shell_pid)
+        .map(|session| session.pty_path)
+        .ok_or_else(|| io::Error::other(format!("shell {shell_pid} runs in no wezterm pane")))?;
+    let pane = list_panes(wezterm_pid)?
+        .into_iter()
+        .find(|pane| pane.tty_name.as_ref() == Some(&shell_pty))
+        .ok_or_else(|| {
+            io::Error::other(format!("no wezterm pane shows {}", shell_pty.display()))
+        })?;
+    wezterm_cli_output(
+        wezterm_pid,
+        &["activate-pane", "--pane-id", &pane.pane_id.to_string()],
+    )
+    .map(drop)
 }
 
 pub fn terminal_windows(wezterm_pid: i32) -> io::Result<Vec<TerminalWindow>> {

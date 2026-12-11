@@ -167,6 +167,18 @@ pub fn open_kitty_window(kitty_pid: i32, cwd: &Path) -> io::Result<()> {
     kitty::launch_os_window(&socket, cwd)
 }
 
+pub fn focus_terminal_pane(app_id: &str, terminal_pid: i32, shell_pid: i32) -> io::Result<()> {
+    match app_id {
+        KITTY_APP_ID => {
+            let socket = kitty::kitty_socket_path(terminal_pid)
+                .ok_or_else(|| io::Error::other("kitty exposes no remote control socket"))?;
+            kitty::focus_window_running(&socket, shell_pid)
+        }
+        WEZTERM_APP_ID => wezterm::activate_pane_running(terminal_pid, shell_pid),
+        _ => Ok(()),
+    }
+}
+
 trait TerminalAgentAccess {
     fn list_terminal_windows(
         &mut self,

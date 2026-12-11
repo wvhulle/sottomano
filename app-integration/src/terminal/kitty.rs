@@ -65,6 +65,22 @@ pub fn launch_os_window(socket: &Path, cwd: &Path) -> io::Result<()> {
     .map(drop)
 }
 
+pub fn focus_window_running(socket: &Path, shell_pid: i32) -> io::Result<()> {
+    exchange(
+        socket,
+        "focus-window",
+        FocusPayload {
+            r#match: format!("pid:{shell_pid}"),
+        },
+    )
+    .map(drop)
+}
+
+#[derive(Serialize)]
+struct FocusPayload {
+    r#match: String,
+}
+
 #[derive(Serialize)]
 struct NoPayload {}
 
