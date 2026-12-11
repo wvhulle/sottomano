@@ -16,6 +16,7 @@ use sottomano_surfaces::{
     },
     menu_handles::node_key::NodeKey,
     window_list::WindowInspection,
+    workspace_switcher::captured_window_images::workspace_window_capture,
 };
 use sottomano_toml_config::screen_edges::Position;
 use tokio::time::sleep_until;
@@ -65,16 +66,12 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
                 }
             }
             HoverCardMessage::SwitchIntentElapsed(kind) => {
-                match self.hover_card.take_pending_switch(kind) {
-                    Some(pending) => {
-                        tracing::trace!(target: HOVER_LOG_TARGET, target = ?pending.target, "opened deferred switch");
-                        self.open_popup(kind, &pending.parent, pending.target);
-                    }
-                    None => {
-                        tracing::trace!(target: HOVER_LOG_TARGET, "dropped deferred switch: no pending switch or its widget is gone");
-                    }
-                }
-                Task::none()
+                let Some(pending) = self.hover_card.take_pending_switch(kind) else {
+                    tracing::trace!(target: HOVER_LOG_TARGET, "dropped deferred switch: no pending switch or its widget is gone");
+                    return Task::none();
+                };
+                tracing::trace!(target: HOVER_LOG_TARGET, target = ?pending.target, "opened deferred switch");
+                self.open_popup(kind, &pending.parent, pending.target)
             }
             unanchored @ HoverCardMessage::Anchor(_) => {
                 tracing::trace!(target: HOVER_LOG_TARGET, message = ?unanchored, "dropped: reached the shell without its surface and screen edge");
@@ -120,8 +117,7 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
                     return intent_elapsed.map(Message::from);
                 }
                 tracing::trace!(target: HOVER_LOG_TARGET, ?target, ?position, ?kind, "opened");
-                self.open_popup(kind, &parent, target);
-                Task::none()
+                self.open_popup(kind, &parent, target)
             }
             AnchorEvent::HandlePointed { target, pointing } => {
                 self.follow_menu_handle_pointer(surface, position, target, pointing)
@@ -132,7 +128,12 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
         }
     }
 
-    fn open_popup(&mut self, kind: PopupKind, parent: &PanelEdge, target: HoverTarget) {
+    fn open_popup(
+        &mut self,
+        kind: PopupKind,
+        parent: &PanelEdge,
+        target: HoverTarget,
+    ) -> Task<Message> {
         match kind {
             PopupKind::Tooltip => {
                 let _menu_dismissed = self.dismiss_menu();
@@ -141,7 +142,19 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
                 let _tooltip_dismissed = self.dismiss_tooltip();
             }
         }
+        let thumbnail_capture = if let HoverTarget::Workspace(workspace) = &target {
+            workspace_window_capture(
+                &self.compositor_backend,
+                &self.window_snapshot,
+                *workspace,
+                self.config.workspace_switcher.preview_scale,
+            )
+            .map(Message::WorkspaceSwitcher)
+        } else {
+            Task::none()
+        };
         self.hover_card.open(kind, parent, target);
+        thumbnail_capture
     }
 
     fn open_menu_until_dismissed(&mut self, parent: &PanelEdge, target: HoverTarget) {
@@ -170,16 +183,20 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
             return Task::none();
         };
         match self.hover_card.hover_effect(&target, &output) {
-            HoverEffect::SwitchesMenu => self.open_menu_until_dismissed(&parent, target),
+            HoverEffect::SwitchesMenu => {
+                self.open_menu_until_dismissed(&parent, target);
+                Task::none()
+            }
             HoverEffect::KeepsMenu => {
                 if self.hover_card.menu.target() != Some(&target)
                     && self.described_hover_card(&target).is_some()
                 {
-                    self.open_popup(PopupKind::Tooltip, &parent, target);
+                    self.open_popup(PopupKind::Tooltip, &parent, target)
+                } else {
+                    Task::none()
                 }
             }
         }
-        Task::none()
     }
 
     fn toggle_menu_of_handle(

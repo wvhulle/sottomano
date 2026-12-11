@@ -31,7 +31,9 @@ use sottomano_panel_menus::{
     panel_menus::menu_routing::PanelMenusMessage,
 };
 use sottomano_panel_nodes::group_menus::group_menu_state::GroupMenuTopic;
-use sottomano_surfaces::workspace_switcher::switcher_state::WorkspaceSwitcherMessage;
+use sottomano_surfaces::workspace_switcher::{
+    captured_window_images::workspace_window_capture, switcher_state::WorkspaceSwitcherMessage,
+};
 use sottomano_system_readings::{
     desktop_windows_apps::{
         configured_workspace_order::ConfiguredWorkspaces,
@@ -102,6 +104,10 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
         let focus_changed = changed(CompositorChange::Focus);
         let windows_changed = changed(CompositorChange::Windows);
         let workspaces_changed = changed(CompositorChange::Workspaces);
+        let left_workspace = self
+            .compositor
+            .focused_workspace()
+            .map(|workspace| workspace.id);
         self.compositor = update.state;
         self.window_placement = Placement::derive(&self.compositor);
         let mut tasks: Vec<Task<Message>> = vec![
@@ -140,7 +146,28 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
                     .map(Message::FaviconsResolved),
             );
             tasks.push(self.refresh_window_pairing());
+            self.workspace_switcher
+                .captured_window_images
+                .forget_closed_windows(&self.compositor.windows);
             tasks.push(self.report_window_pids_to_idle_group());
+        }
+        if workspaces_changed
+            && let Some(left_workspace) = left_workspace
+            && self
+                .compositor
+                .focused_workspace()
+                .map(|workspace| workspace.id)
+                != Some(left_workspace)
+        {
+            tasks.push(
+                workspace_window_capture(
+                    &self.compositor_backend,
+                    &self.window_snapshot,
+                    left_workspace,
+                    self.config.workspace_switcher.preview_scale,
+                )
+                .map(Message::WorkspaceSwitcher),
+            );
         }
         if workspaces_changed {
             tasks.push(

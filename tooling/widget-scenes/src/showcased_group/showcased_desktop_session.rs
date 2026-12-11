@@ -19,6 +19,7 @@ use sottomano_surfaces::{
     },
     window_list::OutputWindows,
     workspace_switcher::{
+        captured_window_images::CapturedWindowImages,
         empty_workspace_folding::{EmptyWorkspaceFolding, EmptyWorkspaces},
         inline_strip, sidebar_column, workspace_hover_card,
     },
@@ -149,6 +150,7 @@ impl ShowcasedDesktopSession {
                     &self.icon_catalog,
                     AppWindowLayout::default(),
                     *workspace,
+                    &CapturedWindowImages::default(),
                 ),
                 Vec::new(),
                 Vec::new(),

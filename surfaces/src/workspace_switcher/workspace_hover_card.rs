@@ -10,10 +10,12 @@ use crate::{
     hover_cards::hover_card_body::{
         Caption, Section, SectionBadge, SectionBody, SectionContent, SectionWidget,
         hover_card_figure_payloads::{
-            PlacedPreviewTile, PreviewTile, TileIcon, WorkspaceArrangement, WorkspacePreview,
+            PlacedPreviewTile, PreviewTile, TileIcon, TileThumbnail, WorkspaceArrangement,
+            WorkspacePreview,
         },
     },
     icon_catalog::{drawable_icon_catalog::IconCatalog, window_icons::resolved_window_icon},
+    workspace_switcher::captured_window_images::CapturedWindowImages,
 };
 
 #[must_use]
@@ -22,6 +24,7 @@ pub fn hover_card(
     icon_catalog: &IconCatalog,
     app_window_layout: AppWindowLayout,
     workspace: u64,
+    captured_images: &CapturedWindowImages,
 ) -> Vec<Section> {
     let windows = snapshot.windows_on_workspace(workspace);
     if windows.is_empty() {
@@ -33,7 +36,9 @@ pub fn hover_card(
         body: SectionBody {
             caption: Caption::Uncaptioned,
             content: SectionContent::Drawn(SectionWidget::from(WorkspacePreview {
-                arrangement: workspace_arrangement(icon_catalog, windows),
+                arrangement: workspace_arrangement(icon_catalog, windows, |window| {
+                    captured_images.tile_thumbnail(window)
+                }),
                 app_window_layout,
             })),
         },
@@ -43,8 +48,11 @@ pub fn hover_card(
 fn workspace_arrangement(
     icon_catalog: &IconCatalog,
     windows: &[workspace_window_snapshot::WinEntry],
+    window_thumbnail: impl Fn(u64) -> TileThumbnail,
 ) -> WorkspaceArrangement {
-    let tile = |window| preview_tile(icon_catalog, window);
+    let tile = |window: &workspace_window_snapshot::WinEntry| {
+        preview_tile(icon_catalog, window, window_thumbnail(window.id))
+    };
     let has_scrolling_columns = windows.iter().any(|window| {
         window.layout.tiling == WindowTiling::Tiled && window.layout.column().is_some()
     });
@@ -121,6 +129,7 @@ fn scrolling_columns(
 fn preview_tile(
     icon_catalog: &IconCatalog,
     window: &workspace_window_snapshot::WinEntry,
+    thumbnail: TileThumbnail,
 ) -> PreviewTile {
     PreviewTile {
         window: window.id,
@@ -136,5 +145,6 @@ fn preview_tile(
         focus: window.focus,
         urgency: window.urgency,
         tiling: window.layout.tiling,
+        thumbnail,
     }
 }

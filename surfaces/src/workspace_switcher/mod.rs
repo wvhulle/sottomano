@@ -2,6 +2,7 @@ use corredo::{engagement::Engagement, popovers::NestedMenuOpenTrigger};
 use sottomano_toml_config::severity::Severity;
 
 use crate::shell_theme::engaged_looks::{glyph_looks, label_looks};
+pub mod captured_window_images;
 pub mod empty_workspace_folding;
 pub mod inline_strip;
 pub mod sidebar_column;

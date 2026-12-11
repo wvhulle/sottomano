@@ -167,6 +167,9 @@ split-debuginfo = "unpacked"
 opt-level = 2
 debug = false
 
+[profile.dev.package.sottomano-system-readings]
+opt-level = 2
+
 [profile.debugging]
 inherits = "dev"
 debug = 2

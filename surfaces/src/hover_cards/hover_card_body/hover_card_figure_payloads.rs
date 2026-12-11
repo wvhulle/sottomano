@@ -1,5 +1,5 @@
 use corredo::gauges::{DurationTimeline, TimelineDensity};
-use iced::{Size, Vector};
+use iced::{Size, Vector, widget::image};
 use iced_controller_diagram::{ControllerModel, DiagramAnchor};
 use sottomano_app_integration::window_caption::WindowCaption;
 use sottomano_compositor_model::{
@@ -54,6 +54,13 @@ pub struct PreviewTile {
     pub focus: WindowFocus,
     pub urgency: Urgency,
     pub tiling: WindowTiling,
+    pub thumbnail: TileThumbnail,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub enum TileThumbnail {
+    Uncaptured,
+    Captured(image::Handle),
 }
 
 #[derive(Debug, Clone, PartialEq)]

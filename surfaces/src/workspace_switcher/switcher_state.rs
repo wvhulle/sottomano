@@ -2,11 +2,16 @@ use std::time::Duration;
 
 use iced::{Task, task};
 use sottomano_system_readings::desktop_windows_apps::{
-    configured_workspace_order::ConfiguredWorkspaces, workspace_window_snapshot,
+    configured_workspace_order::ConfiguredWorkspaces,
+    window_thumbnail_capture::{ThumbnailCaptureError, WindowThumbnail},
+    workspace_window_snapshot,
 };
 use tokio::time::sleep;
 
-use super::empty_workspace_folding::{EmptyWorkspaceFolding, EmptyWorkspaces, RevealFoldTimer};
+use super::{
+    captured_window_images::CapturedWindowImages,
+    empty_workspace_folding::{EmptyWorkspaceFolding, EmptyWorkspaces, RevealFoldTimer},
+};
 use crate::background_runtime::{
     background_work::logged_failure_task,
     sqlite_singleton_flag,
@@ -64,6 +69,7 @@ pub enum WorkspaceSwitcherMessage {
     ToggleEmptyWorkspaces,
     ToggleTemporaryReveal,
     FoldTemporaryReveal,
+    WindowThumbnailCaptured(Result<WindowThumbnail, ThumbnailCaptureError>),
 }
 
 #[derive(Default)]
@@ -80,6 +86,7 @@ pub struct WorkspaceSwitcher {
     pub placement: WorkspacesPlacement,
     pub empty_workspace_folding: EmptyWorkspaceFolding,
     pub configured_order: ConfiguredWorkspaceOrder,
+    pub captured_window_images: CapturedWindowImages,
     reveal_fold_timer: RevealFoldCountdown,
 }
 
@@ -165,6 +172,14 @@ impl WorkspaceSwitcher {
             WorkspaceSwitcherMessage::FoldTemporaryReveal => {
                 self.empty_workspace_folding.fold_temporary_reveal();
                 self.reveal_fold_timer = RevealFoldCountdown::Stopped;
+                Task::none()
+            }
+            WorkspaceSwitcherMessage::WindowThumbnailCaptured(Ok(thumbnail)) => {
+                self.captured_window_images.adopt(thumbnail);
+                Task::none()
+            }
+            WorkspaceSwitcherMessage::WindowThumbnailCaptured(Err(capture_failure)) => {
+                tracing::warn!(error = %capture_failure, "window thumbnails not captured");
                 Task::none()
             }
         }

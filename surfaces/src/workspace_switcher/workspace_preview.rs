@@ -3,10 +3,13 @@ use corredo::theming::{
     secondary_text_color, text_color, thin_outline,
 };
 use iced::{
-    Color, Element, Padding, Shadow, Theme, Vector,
+    Color, ContentFit, Element, Length, Padding, Shadow, Theme, Vector,
     alignment::Vertical,
     border::Radius,
-    widget::{Column, Row as RowWidget, Stack, button, button::Status, container, text::Wrapping},
+    widget::{
+        Column, Row as RowWidget, Space, Stack, button, button::Status, container, image,
+        text::Wrapping,
+    },
 };
 use sottomano_app_integration::window_caption::{WindowCaption, WindowLabel};
 use sottomano_compositor_model::compositor_window_facts::{Urgency, WindowFocus, WindowTiling};
@@ -16,7 +19,8 @@ use crate::{
     hover_cards::{
         PopupMessage,
         hover_card_body::hover_card_figure_payloads::{
-            PlacedPreviewTile, PreviewTile, TileIcon, WorkspaceArrangement, WorkspacePreview,
+            PlacedPreviewTile, PreviewTile, TileIcon, TileThumbnail, WorkspaceArrangement,
+            WorkspacePreview,
         },
     },
     icon_catalog::{
@@ -129,9 +133,21 @@ impl<'view> WorkspaceSchematic<'view> {
             }
             WindowCaption::Labelled(_) | WindowCaption::Unlabelled => None,
         };
-        let content = RowWidget::with_children(icon.into_iter().chain(label).collect::<Vec<_>>())
-            .spacing(self.config.theme.spacing.item_gap)
-            .align_y(Vertical::Top);
+        let caption_row = container(
+            RowWidget::with_children(icon.into_iter().chain(label).collect::<Vec<_>>())
+                .spacing(self.config.theme.spacing.item_gap)
+                .align_y(Vertical::Center),
+        )
+        .width(width)
+        .clip(true);
+        let window_face: Element<'static, PopupMessage> = match &tile.thumbnail {
+            TileThumbnail::Captured(window_image) => image(window_image.clone())
+                .width(Length::Fill)
+                .height(Length::Fill)
+                .content_fit(ContentFit::Cover)
+                .into(),
+            TileThumbnail::Uncaptured => Space::new().into(),
+        };
 
         let outline = tile_outline(tile);
         let radius = Radius::from(self.preview.app_window_layout.window_corner_radius_px);
@@ -141,10 +157,11 @@ impl<'view> WorkspaceSchematic<'view> {
         };
 
         let outline_width = self.config.theme.line_widths.outlines_and_dividers;
-        button(content)
+        let hovered_outline_width = self.config.theme.line_widths.sliders_progress_and_markers;
+        let window_frame = button(window_face)
             .width(width)
             .height(height)
-            .padding(self.config.theme.spacing.item_gap)
+            .padding(hovered_outline_width)
             .clip(true)
             .on_press(PopupMessage::FocusWindow(tile.window))
             .style(move |theme, status| {
@@ -157,27 +174,27 @@ impl<'view> WorkspaceSchematic<'view> {
                 button::Style {
                     background: Some(fill.into()),
                     text_color: text_color(theme),
-                    border: thin_outline(
-                        if hovered {
-                            primary_color(theme)
-                        } else {
-                            outline(theme)
-                        },
-                        outline_width,
-                    )
+                    border: if hovered {
+                        thin_outline(primary_color(theme), hovered_outline_width)
+                    } else {
+                        thin_outline(outline(theme), outline_width)
+                    }
                     .rounded(radius),
                     shadow: floating_lift(theme, tile_layer),
                     ..button::Style::default()
                 }
-            })
+            });
+        Column::new()
+            .push(caption_row)
+            .push(window_frame)
+            .spacing(self.config.theme.spacing.item_gap)
             .into()
     }
 
     fn label(&self, label: &WindowLabel) -> Element<'static, PopupMessage> {
         WindowTitle::new(label, self.config)
             .size(self.config.theme.font.small_text_size_px)
-            .wrapping(Wrapping::WordOrGlyph)
-            .group_key_above_title()
+            .wrapping(Wrapping::None)
             .into()
     }
 }

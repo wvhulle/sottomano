@@ -77,6 +77,7 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
                         .compositor_styling_group
                         .app_window_layout(),
                     *workspace,
+                    &self.workspace_switcher.captured_window_images,
                 ),
                 Vec::new(),
                 Vec::new(),

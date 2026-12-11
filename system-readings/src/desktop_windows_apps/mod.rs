@@ -17,5 +17,6 @@ pub mod process_tree_inspection;
 pub mod status_notifier_tray;
 pub mod unity_launcher_badges;
 pub mod window_edge_placement;
+pub mod window_thumbnail_capture;
 pub mod workspace_window_snapshot;
 pub mod x11_window_menu_properties;
