@@ -16,7 +16,7 @@ const KERNEL_COMMAND_LINE_PATH: &str = "/proc/cmdline";
 
 const KERNEL_LOCKDOWN_PATH: &str = "/sys/kernel/security/lockdown";
 
-const SECRET_MEMORY_HELPER_PATH: &str = "/run/wrappers/bin/sottomano-secret-memory-holders";
+const SECRET_MEMORY_HELPER: &str = "sottomano-secret-memory-holders";
 
 pub(super) fn read_kernel_text(path: &str) -> String {
     match fs::read_to_string(path) {
@@ -58,7 +58,7 @@ enum SecretMemoryScan {
 }
 
 async fn secret_memory_scan() -> SecretMemoryScan {
-    match Command::new(SECRET_MEMORY_HELPER_PATH).output().await {
+    match Command::new(SECRET_MEMORY_HELPER).output().await {
         Ok(output) if output.status.success() => match String::from_utf8(output.stdout) {
             Ok(helper_output) => SecretMemoryScan::Scanned(pids_in_helper_output(&helper_output)),
             Err(encoding_failure) => {

@@ -5,10 +5,12 @@ use sottomano_compositors::compositor_connection::CompositorKind;
 use toml::ser;
 
 mod default_config;
+mod hibernate_delay_write;
 mod runtime_tool_listing;
 mod secrets;
 mod setup;
 mod sound_listing;
+pub mod system_files;
 mod user_unit;
 
 #[derive(Debug, Parser)]
@@ -39,6 +41,19 @@ pub enum SetupCommand {
                  compositor's own config."
     )]
     IncludeSnippet { compositor: String },
+    #[command(
+        about = "Write the system files one feature needs: udev and polkit rules, systemd units, \
+                 modules-load.d and sysctl.d entries."
+    )]
+    SystemFiles(system_files::SystemFilesArguments),
+    #[command(
+        about = "Set HibernateDelaySec in a sleep.conf.d drop-in; run as root by the \
+                 sottomano-hibernate-delay@ unit."
+    )]
+    HibernateDelay {
+        #[command(subcommand)]
+        action: HibernateDelayAction,
+    },
     #[command(about = "Print the systemd user unit that starts the bar.")]
     UserUnit {
         #[arg(
@@ -77,6 +92,12 @@ pub enum SetupCommand {
     },
 }
 
+#[derive(Debug, Subcommand)]
+pub enum HibernateDelayAction {
+    #[command(about = "Write the hibernate delay, in whole seconds.")]
+    Write { delay_seconds: u64 },
+}
+
 #[derive(Debug, thiserror::Error)]
 pub enum CommandFailure {
     #[error("printing the default configuration: {0}")]
@@ -85,6 +106,10 @@ pub enum CommandFailure {
     Sounds(#[from] sound_listing::SoundListingFailure),
     #[error("{0}")]
     Setup(#[from] setup::SetupFailure),
+    #[error("{0}")]
+    SystemFiles(#[from] system_files::SystemFileWriteFailure),
+    #[error("{0}")]
+    HibernateDelay(#[from] hibernate_delay_write::HibernateDelayWriteFailure),
     #[error("no compositor named {0} is built into this sottomano")]
     UnknownCompositor(String),
 }
@@ -97,6 +122,10 @@ impl SetupCommand {
                 secrets::print(config_home);
                 Ok(())
             }
+            SetupCommand::SystemFiles(system_files) => Ok(system_files.write()?),
+            SetupCommand::HibernateDelay {
+                action: HibernateDelayAction::Write { delay_seconds },
+            } => Ok(hibernate_delay_write::write(*delay_seconds)?),
             SetupCommand::IncludeSnippet { compositor } => {
                 let Some(compositor_kind) = CompositorKind::compiled_in_named(compositor) else {
                     return Err(CommandFailure::UnknownCompositor(compositor.clone()));

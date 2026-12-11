@@ -1,1 +1,0 @@
-ACTION=="add|bind", SUBSYSTEM=="platform", DRIVER=="amd_x3d_vcache", RUN+="@chgrp@ wheel /sys%p/amd_x3d_mode", RUN+="@chmod@ 0664 /sys%p/amd_x3d_mode"

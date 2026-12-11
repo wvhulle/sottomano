@@ -47,7 +47,7 @@ use self::{
     waydroid_session_row::{WaydroidSessionMessage, WaydroidSessionRow},
 };
 
-const WAYDROID_CONTAINER_UNIT: &str = "waydroid-container.service";
+pub const WAYDROID_CONTAINER_UNIT: &str = "waydroid-container.service";
 
 #[derive(Default)]
 pub struct WaydroidReadings {

@@ -1,13 +1,12 @@
 use std::{
-    env,
-    fmt::Write,
-    fs, io,
-    path::PathBuf,
+    env, fs, io,
+    path::{Path, PathBuf},
     process::{self, ExitStatus},
 };
 
 use clap::{Args, Subcommand, ValueEnum};
 
+use super::system_files::{FeatureGrant, FileLayout, SystemFeature, feature_files};
 use crate::runtime_tools::{DistroPackage, PackageManager, RuntimeTools as BundledRuntimeTools};
 
 #[derive(Debug, thiserror::Error)]
@@ -23,6 +22,8 @@ pub enum SetupFailure {
     NeedsRoot { path: PathBuf },
     #[error("writing {}: {source}", path.display())]
     Write { path: PathBuf, source: io::Error },
+    #[error("removing {}: {source}", path.display())]
+    Remove { path: PathBuf, source: io::Error },
     #[error("a setup step has an empty command")]
     EmptyCommand,
     #[error("running `{command}` failed: {source}")]
@@ -93,10 +94,19 @@ impl DistroSetupCommand {
     }
 }
 
+const FILES_FROM_EARLIER_SETUPS: [&str; 3] = [
+    "/etc/udev/rules.d/90-sottomano.rules",
+    "/etc/modules-load.d/sottomano.conf",
+    "/etc/sysctl.d/90-sottomano.conf",
+];
+
 enum SetupStep {
     WriteFile {
         path: PathBuf,
         contents: String,
+    },
+    RemoveFile {
+        path: PathBuf,
     },
     RunCommand {
         summary: String,
@@ -159,24 +169,6 @@ fn auto_detected_admin_group() -> io::Result<String> {
     }
 }
 
-fn udev_rules(admin_group: &str, skipped: &[SetupStepName]) -> String {
-    let mut rules = String::new();
-    if !skipped.contains(&SetupStepName::Rapl) {
-        rules.push_str(
-            "ACTION==\"add\", SUBSYSTEM=\"powercap\", KERNEL=\"intel-rapl:*\", RUN+=\"/bin/chmod \
-             0444 /sys%p/energy_uj\"\n",
-        );
-    }
-    writeln!(
-        rules,
-        "ACTION==\"add|bind\", SUBSYSTEM=\"platform\", DRIVER=\"amd_x3d_vcache\", \
-         RUN+=\"/bin/chgrp {admin_group} /sys%p/amd_x3d_mode\", RUN+=\"/bin/chmod 0664 \
-         /sys%p/amd_x3d_mode\""
-    )
-    .expect("writing to a String cannot fail");
-    rules
-}
-
 fn login_user() -> Option<String> {
     match env::var("SUDO_USER").or_else(|_| env::var("USER")) {
         Ok(user) => Some(user).filter(|user| user != "root"),
@@ -188,33 +180,49 @@ fn login_user() -> Option<String> {
     }
 }
 
+fn system_file_steps(distro_setup: &DistroSetup, skipped: &[SetupStepName]) -> Vec<SetupStep> {
+    let grant = FeatureGrant {
+        group: &distro_setup.admin_group,
+        coreutils_bin: Path::new("/bin"),
+        executable: Path::new("/usr/bin/sottomano"),
+    };
+    let wanted_features = [
+        (SystemFeature::DriveTemperature, None),
+        (SystemFeature::Rapl, Some(SetupStepName::Rapl)),
+        (SystemFeature::X3dPreference, None),
+        (SystemFeature::CacheCounters, Some(SetupStepName::AmdUncore)),
+    ];
+    wanted_features
+        .into_iter()
+        .filter(|(_, skip_name)| skip_name.is_none_or(|skip_name| !skipped.contains(&skip_name)))
+        .flat_map(|(feature, _)| feature_files(feature, &grant))
+        .map(|file| SetupStep::WriteFile {
+            path: file.path_under(Path::new("/"), FileLayout::Etc),
+            contents: file.contents,
+        })
+        .collect()
+}
+
 fn setup_steps(distro_setup: &DistroSetup, skipped: &[SetupStepName]) -> Vec<SetupStep> {
     let amd_uncore = !skipped.contains(&SetupStepName::AmdUncore);
-    let mut modules = "drivetemp\n".to_string();
-    if amd_uncore {
-        modules.push_str("amd_uncore\n");
-    }
-    let mut steps = vec![
-        SetupStep::WriteFile {
-            path: PathBuf::from("/etc/modules-load.d/sottomano.conf"),
-            contents: modules,
-        },
-        run_command_step(
-            "load drivetemp now",
-            &["modprobe", "drivetemp"],
-            CommandFailure::AppliesAtNextBoot,
-        ),
-    ];
+    let mut steps: Vec<SetupStep> = FILES_FROM_EARLIER_SETUPS
+        .iter()
+        .map(|earlier_file| SetupStep::RemoveFile {
+            path: PathBuf::from(earlier_file),
+        })
+        .collect();
+    steps.extend(system_file_steps(distro_setup, skipped));
+    steps.extend([run_command_step(
+        "load drivetemp now",
+        &["modprobe", "drivetemp"],
+        CommandFailure::AppliesAtNextBoot,
+    )]);
     if amd_uncore {
         steps.push(run_command_step(
             "load amd_uncore now",
             &["modprobe", "amd_uncore"],
             CommandFailure::AppliesAtNextBoot,
         ));
-        steps.push(SetupStep::WriteFile {
-            path: PathBuf::from("/etc/sysctl.d/90-sottomano.conf"),
-            contents: "kernel.perf_event_paranoid = 0\n".to_string(),
-        });
     }
     if let RuntimeTools::InstalledBy(runtime_tools) = distro_setup.runtime_tools
         && !skipped.contains(&SetupStepName::RuntimeTools)
@@ -226,10 +234,6 @@ fn setup_steps(distro_setup: &DistroSetup, skipped: &[SetupStepName]) -> Vec<Set
             failure: CommandFailure::Fatal,
         });
     }
-    steps.push(SetupStep::WriteFile {
-        path: PathBuf::from("/etc/udev/rules.d/90-sottomano.rules"),
-        contents: udev_rules(&distro_setup.admin_group, skipped),
-    });
     steps.push(run_command_step(
         "reload the udev rules and trigger them",
         &["udevadm", "control", "--reload"],
@@ -273,6 +277,13 @@ fn print_steps(steps: &[SetupStep]) {
                 println!("{}", contents.trim_end());
                 println!();
             }
+            SetupStep::RemoveFile { path } => {
+                println!(
+                    "# remove {}, which an earlier sottomano setup wrote",
+                    path.display()
+                );
+                println!();
+            }
             SetupStep::RunCommand { summary, argv, .. } => {
                 println!("# {summary}");
                 println!("$ {}", argv.join(" "));
@@ -284,6 +295,16 @@ fn print_steps(steps: &[SetupStep]) {
 
 fn apply_step(step: &SetupStep) -> Result<(), SetupFailure> {
     match step {
+        SetupStep::RemoveFile { path } => match fs::remove_file(path) {
+            Ok(()) => println!("removed {}", path.display()),
+            Err(remove_error) if remove_error.kind() == io::ErrorKind::NotFound => {}
+            Err(remove_error) => {
+                return Err(SetupFailure::Remove {
+                    path: path.clone(),
+                    source: remove_error,
+                });
+            }
+        },
         SetupStep::WriteFile { path, contents } => {
             if let Ok(existing_contents) = fs::read_to_string(path)
                 && existing_contents == *contents

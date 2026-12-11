@@ -30,7 +30,14 @@
         "/run/credentials/${tailnetPolicyTokenServiceName}.service/${oauthClientCredentialName}"
         tailnetPolicyTokenPath
       ];
-      hibernateDelayDropIn = "/etc/systemd/sleep.conf.d/50-sottomano.conf";
+      systemFiles =
+        feature: group:
+        pkgs.runCommand "sottomano-${feature}-system-files" { } ''
+          ${sottomanoPackage}/bin/sottomano system-files ${feature} --into $out \
+            --group ${group} \
+            --coreutils-bin ${pkgs.coreutils}/bin \
+            --executable ${sottomanoPackage}/bin/sottomano
+        '';
     in
     {
       imports = [
@@ -48,6 +55,9 @@
         '')
         (lib.mkRemovedOptionModule [ "programs" "sottomano" "autoBrightness" "enable" ] ''
           Configure clight yourself: https://codeberg.org/wvhulle/sottomano/src/branch/main/docs/installation/companion-programs.md#webcam-auto-brightness-with-clight
+        '')
+        (lib.mkRemovedOptionModule [ "programs" "sottomano" "hibernateDelayRange" ] ''
+          The accepted hibernate delays are fixed in sottomano: 10 seconds to one day.
         '')
         (lib.mkRemovedOptionModule [ "programs" "sottomano" "journalReaders" ] ''
           Add each user to the systemd-journal group (users.users.<name>.extraGroups) instead.
@@ -137,25 +147,12 @@
           `HibernateDelaySec`) from the bar's Hibernate group. Creates the group named by
           `groups.hibernateDelayControl`; a polkit rule lets its members start only
           `sottomano-hibernate-delay@<seconds>.service`, without a password prompt. The
-          unit accepts whole seconds within `hibernateDelayRange` and writes
-          `${hibernateDelayDropIn}`; delete that file to return to the NixOS value. The
+          unit accepts whole seconds within the bounds sottomano allows and writes a
+          sleep.conf.d drop-in; delete that file to return to the NixOS value. The
           drop-in overrides `systemd.sleep.settings.Sleep.HibernateDelaySec` and applies
           to every suspend-then-hibernate, including lid close. Add users with
           `users.users.<name>.extraGroups`; group changes apply at the next login
         '';
-
-        hibernateDelayRange = {
-          shortestSeconds = lib.mkOption {
-            type = lib.types.ints.positive;
-            default = 10;
-            description = "Shortest hibernate delay the helper unit accepts.";
-          };
-          longestSeconds = lib.mkOption {
-            type = lib.types.ints.positive;
-            default = 86400;
-            description = "Longest hibernate delay the helper unit accepts.";
-          };
-        };
 
         tailnetPolicyToken = {
           enable = lib.mkEnableOption ''
@@ -241,47 +238,20 @@
           (lib.mkIf cfg.containerControl.enable {
             users.groups.${controlGroupNames.containerControl} = { };
 
-            security.polkit = {
-              enable = true;
-              extraConfig =
-                builtins.replaceStrings [ "@containerControlGroup@" ] [ controlGroupNames.containerControl ]
-                  (builtins.readFile ./container-control.rules);
-            };
+            security.polkit.enable = true;
+            environment.systemPackages = [
+              (systemFiles "container-control" controlGroupNames.containerControl)
+            ];
           })
 
           (lib.mkIf cfg.hibernateDelayControl.enable {
             users.groups.${controlGroupNames.hibernateDelayControl} = { };
 
-            systemd.services."sottomano-hibernate-delay@" = {
-              description = "Set the suspend-then-hibernate delay to %i";
-              serviceConfig = {
-                Type = "oneshot";
-                ExecStart = lib.concatStringsSep " " [
-                  (lib.getExe pkgs.nushell)
-                  "--no-config-file"
-                  "${./write-hibernate-delay.nu}"
-                  "%i"
-                  hibernateDelayDropIn
-                  "--shortest-delay ${toString cfg.hibernateDelayRange.shortestSeconds}sec"
-                  "--longest-delay ${toString cfg.hibernateDelayRange.longestSeconds}sec"
-                ];
-                UMask = "0022";
-                ProtectSystem = "strict";
-                ReadWritePaths = [ "/etc/systemd" ];
-                ProtectHome = true;
-                PrivateNetwork = true;
-                PrivateTmp = true;
-                NoNewPrivileges = true;
-                CapabilityBoundingSet = "";
-              };
-            };
-
-            security.polkit = {
-              enable = true;
-              extraConfig =
-                builtins.replaceStrings [ "@hibernateDelayGroup@" ] [ controlGroupNames.hibernateDelayControl ]
-                  (builtins.readFile ./hibernate-delay.rules);
-            };
+            security.polkit.enable = true;
+            systemd.packages = [ (systemFiles "hibernate-delay" controlGroupNames.hibernateDelayControl) ];
+            environment.systemPackages = [
+              (systemFiles "hibernate-delay" controlGroupNames.hibernateDelayControl)
+            ];
           })
 
           (lib.mkIf cfg.tailnetPolicyToken.enable {
@@ -359,13 +329,7 @@
           })
 
           (lib.mkIf cfg.cpuPowerReading.enable {
-            services.udev.extraRules =
-              builtins.replaceStrings
-                [ "@chmod@" ]
-                [
-                  (lib.getExe' pkgs.coreutils "chmod")
-                ]
-                (builtins.readFile ./rapl-energy-readable.rules);
+            services.udev.packages = [ (systemFiles "rapl" "root") ];
           })
 
           (lib.mkIf cfg.cacheCounters.enable {
@@ -374,14 +338,8 @@
           })
 
           (lib.mkIf cfg.x3dPreferenceSwitching.enable {
-            services.udev.extraRules =
-              builtins.replaceStrings
-                [ "@chgrp@" "@chmod@" ]
-                [ (lib.getExe' pkgs.coreutils "chgrp") (lib.getExe' pkgs.coreutils "chmod") ]
-                (builtins.readFile ./x3d-mode-writable.rules);
-            systemd.tmpfiles.rules = [
-              "z /sys/bus/platform/drivers/amd_x3d_vcache/*/amd_x3d_mode 0664 root wheel - -"
-            ];
+            services.udev.packages = [ (systemFiles "x3d-preference" "wheel") ];
+            systemd.tmpfiles.packages = [ (systemFiles "x3d-preference" "wheel") ];
           })
         ]
       );

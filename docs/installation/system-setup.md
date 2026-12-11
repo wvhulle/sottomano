@@ -8,7 +8,10 @@ sudo sottomano setup linux
 ```
 
 `sottomano setup linux --print` shows every file it writes and every command it
-runs first. On Ubuntu and Fedora the [distribution
+runs first. The files come from `sottomano system-files <feature>`, the same
+command the NixOS module builds its udev rules, polkit rules and units from, so
+both install the same thing; `sottomano system-files --help` lists the
+features. On Ubuntu and Fedora the [distribution
 subcommands](ubuntu.md#system-setup) also install the runtime tools. What each
 piece is for:
 

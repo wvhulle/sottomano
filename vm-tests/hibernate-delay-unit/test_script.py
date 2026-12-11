@@ -20,3 +20,5 @@ machine.succeed(f"grep -Fx 'HibernateDelaySec=3600s' {drop_in}")
 
 machine.succeed(start_as("alice", "10800"))
 machine.succeed(f"grep -Fx 'HibernateDelaySec=10800s' {drop_in}")
+
+machine.succeed("grep -rl energy_uj /etc/udev/rules.d")

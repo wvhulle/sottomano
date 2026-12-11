@@ -96,7 +96,7 @@ read-only `programs.sottomano.groups`:
   `waydroid-container.service`, and nothing else. Any app running as a member
   can use it, and group changes apply at the next login.
 - `hibernateDelayControl` lets members of `groups.hibernateDelayControl` set
-  `HibernateDelaySec` from the Hibernate group, within `hibernateDelayRange`.
+  `HibernateDelaySec` from the Hibernate group, from 10 seconds to one day.
 - `tailnetPolicyToken` mints a Tailscale API token from an OAuth client (scope
   `policy_file:read`) every 30 minutes into `tailnetPolicyToken.path`, readable
   by `groups.tailnetPolicyReaders`. Point `settings.secrets.tailscale_api_token`

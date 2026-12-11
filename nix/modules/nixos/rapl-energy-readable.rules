@@ -1,1 +1,0 @@
-ACTION=="add", SUBSYSTEM=="powercap", KERNEL=="intel-rapl:*", RUN+="@chmod@ 0444 /sys%p/energy_uj"
