@@ -21,6 +21,7 @@ use crate::{
         },
         spec_hints::{IconReference, SpecAppIcon},
     },
+    login_session_presence::sender_login_origin::LoginSessionLookup,
     system_protocol_clients::{
         dbus_desktop_buses::OwnerProcess, procfs_process_ancestry::process_ancestry,
     },
@@ -30,6 +31,7 @@ pub(crate) struct WindowNotifierObject {
     pub(crate) next_id: Arc<AtomicU32>,
     pub(crate) events: mpsc::Sender<ServerEvent>,
     pub(crate) bus_proxy: Arc<OnceCell<DBusProxy<'static>>>,
+    pub(crate) login_sessions: Arc<LoginSessionLookup>,
 }
 
 fn rendered_sections(sections: &[NotificationSection]) -> NotificationBody {
@@ -58,6 +60,7 @@ impl WindowNotifierObject {
         header: &Header<'_>,
     ) -> fdo::Result<u32> {
         let sender = sender_process(&self.bus_proxy, connection, header).await;
+        let sender_login = self.login_sessions.sender_login_origin(sender).await;
         let id = self.next_id.fetch_add(1, Ordering::Relaxed);
         let icon_name = theme_icon_name(&notification.program).unwrap_or(&notification.program);
         let data = NotificationData {
@@ -87,6 +90,7 @@ impl WindowNotifierObject {
                 OwnerProcess::Unidentified => Vec::new(),
             },
             sender,
+            sender_login,
             ..NotificationData::default()
         };
         self.events

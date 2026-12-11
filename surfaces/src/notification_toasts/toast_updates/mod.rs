@@ -24,6 +24,7 @@ use sottomano_system_readings::{
         FocusedWindowPolicy, Outbound, Residency, close_reason,
     },
     desktop_windows_apps::window_edge_placement::Placement,
+    login_session_presence::sender_login_origin::SenderLoginOrigin,
 };
 use sottomano_toml_config::Config;
 
@@ -145,6 +146,12 @@ impl<Routed: ToastLayerHost> NotificationLayer<Routed> {
         config: &Config,
         clock: Clock,
     ) -> Task<Routed> {
+        if toast.data.sender_login == SenderLoginOrigin::RemoteLogin {
+            return self.emit_in_order(vec![Outbound::Closed {
+                id: toast.data.id,
+                reason: close_reason::DISMISSED,
+            }]);
+        }
         match &mut self.admission {
             ToastAdmission::Showing => self.show(toast, placement, window_processes, config, clock),
             ToastAdmission::HoldingForQuietHours { held } => {

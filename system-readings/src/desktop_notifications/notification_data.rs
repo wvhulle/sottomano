@@ -12,6 +12,7 @@ use crate::{
         spec_hints::{Persistence, SoundRequest, SpecAppIcon, SpecImage},
         vendor_hints::StackTag,
     },
+    login_session_presence::sender_login_origin::SenderLoginOrigin,
     system_protocol_clients::dbus_desktop_buses::OwnerProcess,
 };
 
@@ -110,6 +111,7 @@ pub struct NotificationData {
     pub window_id_hint: SenderWindowHint,
     pub focused_window: FocusedWindowPolicy,
     pub sender: OwnerProcess,
+    pub sender_login: SenderLoginOrigin,
     pub sender_ancestry: Vec<u32>,
     pub desktop_entry: DesktopEntryHint,
     pub image: SpecImage,

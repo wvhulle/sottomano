@@ -30,7 +30,7 @@ const SESSION_INTERFACE: &str = "org.freedesktop.login1.Session";
     default_service = "org.freedesktop.login1",
     gen_blocking = false
 )]
-trait Session {
+pub(crate) trait Session {
     #[zbus(property)]
     fn id(&self) -> zbus::Result<String>;
     #[zbus(property)]
@@ -61,6 +61,8 @@ trait Session {
     fn idle_hint(&self) -> zbus::Result<bool>;
     #[zbus(property)]
     fn idle_since_hint(&self) -> zbus::Result<u64>;
+    #[zbus(property)]
+    fn remote(&self) -> zbus::Result<bool>;
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]

@@ -367,7 +367,7 @@ sottomanoctl notify --summary "Backup done" --program restic --text "42 GiB copi
 sottomanoctl notify --summary "Approve?" --program claude --action allow Allow --action deny Deny --choice print
 ```
 
-`terminal open` opens a terminal in the directory of the focused or last focused terminal. `notify` anchors its toast to the window that runs it; `sottomanoctl notify --help` lists the flags, and `--json` takes the whole toast as JSON. Both talk to the bar on the session bus as `work.sottomano`, so `busctl --user monitor work.sottomano` shows every call.
+`terminal open` opens a terminal in the directory of the focused or last focused terminal. `notify` anchors its toast to the window that runs it; `sottomanoctl notify --help` lists the flags, and `--json` takes the whole toast as JSON. Both talk to the bar on the session bus as `work.sottomano`, so `busctl --user monitor work.sottomano` shows every call. Notifications and shell reports sent from a remote login, such as an SSH session (logind marks it `Remote=yes`), show no toast: an agent left running over SSH does not leave toasts waiting on the desktop.
 
 ## Secrets
 

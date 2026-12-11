@@ -8,6 +8,7 @@ pub mod logind_action_permissions;
 pub mod logind_manager;
 pub mod logind_session_facts;
 pub mod screensaver_bus_idle_inhibitors;
+pub mod sender_login_origin;
 pub mod session_power_actions;
 pub mod system_hibernate_delay;
 pub mod wayland_idle_notify;

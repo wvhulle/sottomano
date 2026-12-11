@@ -46,6 +46,8 @@ pub trait Manager {
     fn lock_sessions(&self) -> zbus::Result<()>;
     fn terminate_session(&self, session_id: &str) -> zbus::Result<()>;
     fn get_session(&self, session_id: &str) -> zbus::Result<OwnedObjectPath>;
+    #[zbus(name = "GetSessionByPID")]
+    fn get_session_by_pid(&self, pid: u32) -> zbus::Result<OwnedObjectPath>;
     fn can_sleep(&self) -> zbus::Result<String>;
     fn can_suspend(&self) -> zbus::Result<String>;
     fn can_hibernate(&self) -> zbus::Result<String>;

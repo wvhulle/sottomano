@@ -44,6 +44,7 @@ use crate::{
         notification_data::{FocusedWindowPolicy, Residency, ServedBusEvent},
         sottomano_bus_objects::{ShellIntegrationObject, WindowNotifierObject},
     },
+    login_session_presence::sender_login_origin::LoginSessionLookup,
     non_empty_text::non_empty,
     system_protocol_clients::{
         dbus_desktop_buses::OwnerProcess, procfs_process_ancestry::process_ancestry,
@@ -61,6 +62,7 @@ struct NotificationServer {
     next_id: Arc<AtomicU32>,
     events: mpsc::Sender<ServerEvent>,
     bus_proxy: Arc<OnceCell<DBusProxy<'static>>>,
+    login_sessions: Arc<LoginSessionLookup>,
 }
 
 impl NotificationServer {
@@ -93,6 +95,7 @@ impl NotificationServer {
         #[zbus(connection)] connection: &Connection,
     ) -> u32 {
         let sender = sender_process(&self.bus_proxy, connection, &header).await;
+        let sender_login = self.login_sessions.sender_login_origin(sender).await;
         let id = self.replaced_or_fresh_id(replaces_id);
         let app_icon = spec_app_icon(&app_icon);
         let image = spec_image(&hints, &app_icon);
@@ -133,6 +136,7 @@ impl NotificationServer {
                 OwnerProcess::Unidentified => Vec::new(),
             },
             sender,
+            sender_login,
             desktop_entry: match hint_str(&hints, "desktop-entry") {
                 Some(entry) => DesktopEntryHint::Entry(entry),
                 None => DesktopEntryHint::Unhinted,
@@ -220,20 +224,24 @@ pub async fn serve() -> zbus::Result<(
     let (event_sender, event_receiver) = mpsc::channel(256);
     let (shell_event_sender, shell_event_receiver) = mpsc::channel(256);
     let bus_proxy = Arc::new(OnceCell::new());
+    let login_sessions = Arc::new(LoginSessionLookup::default());
     let next_id = Arc::new(AtomicU32::new(1));
     let window_notifier = WindowNotifierObject {
         next_id: Arc::clone(&next_id),
         events: event_sender.clone(),
         bus_proxy: Arc::clone(&bus_proxy),
+        login_sessions: Arc::clone(&login_sessions),
     };
     let server = NotificationServer {
         next_id,
         events: event_sender,
         bus_proxy: Arc::clone(&bus_proxy),
+        login_sessions: Arc::clone(&login_sessions),
     };
     let shell_integration = ShellIntegrationObject {
         events: shell_event_sender,
         bus_proxy,
+        login_sessions,
     };
     let connection = connection::Builder::session()?
         .serve_at(PATH, server)?
