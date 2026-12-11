@@ -140,24 +140,27 @@ impl<'view> WorkspaceSchematic<'view> {
         )
         .width(width)
         .clip(true);
+        let outline_width = self.config.theme.line_widths.outlines_and_dividers;
+        let hovered_outline_width = self.config.theme.line_widths.sliders_progress_and_markers;
+        let corner_radius_px = self.preview.app_window_layout.window_corner_radius_px;
+        let frame_radius = Radius::from(corner_radius_px);
+        let thumbnail_radius = Radius::from((corner_radius_px - hovered_outline_width).max(0.0));
         let window_face: Element<'static, PopupMessage> = match &tile.thumbnail {
             TileThumbnail::Captured(window_image) => image(window_image.clone())
                 .width(Length::Fill)
                 .height(Length::Fill)
                 .content_fit(ContentFit::Cover)
+                .border_radius(thumbnail_radius)
                 .into(),
             TileThumbnail::Uncaptured => Space::new().into(),
         };
 
         let outline = tile_outline(tile);
-        let radius = Radius::from(self.preview.app_window_layout.window_corner_radius_px);
         let tile_layer = match tile.tiling {
             WindowTiling::Floating => TileLayer::Floating,
             WindowTiling::Tiled => TileLayer::Tiled,
         };
 
-        let outline_width = self.config.theme.line_widths.outlines_and_dividers;
-        let hovered_outline_width = self.config.theme.line_widths.sliders_progress_and_markers;
         let window_frame = button(window_face)
             .width(width)
             .height(height)
@@ -179,7 +182,7 @@ impl<'view> WorkspaceSchematic<'view> {
                     } else {
                         thin_outline(outline(theme), outline_width)
                     }
-                    .rounded(radius),
+                    .rounded(frame_radius),
                     shadow: floating_lift(theme, tile_layer),
                     ..button::Style::default()
                 }

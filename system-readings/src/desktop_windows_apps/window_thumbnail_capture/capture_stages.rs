@@ -55,7 +55,7 @@ pub(super) struct ThumbnailCaptures {
 }
 
 const PREFERRED_SHM_FORMATS: [wl_shm::Format; 2] =
-    [wl_shm::Format::Xrgb8888, wl_shm::Format::Argb8888];
+    [wl_shm::Format::Argb8888, wl_shm::Format::Xrgb8888];
 
 pub(super) fn toplevel_listed(
     EventCtx { conn, event, .. }: EventCtx<ThumbnailCaptures, ExtForeignToplevelListV1>,
