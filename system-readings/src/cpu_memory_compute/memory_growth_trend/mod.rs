@@ -1,11 +1,16 @@
 use std::{
-    cmp::Reverse,
     collections::{HashMap, VecDeque},
     time::{Duration, Instant},
 };
 
 use bytesize::ByteSize;
 use futures::Stream;
+use uom::si::{
+    f64::{Information, InformationRate, Time},
+    information::byte,
+    information_rate::byte_per_second,
+    time::second,
+};
 use procfs::{
     Current, Meminfo, WithCurrentSystemInfo,
     process::{Process, all_processes},
@@ -30,9 +35,8 @@ const MEMORY_GROWTH_POLLING: PeriodicPolling = PeriodicPolling::every(GROWTH_POL
 
 const SHOWN_GROWING_PROCESSES: usize = 3;
 const GROWTH_POLL_PERIOD: Duration = Duration::from_secs(2);
-const PROCESS_SCAN_HORIZON: Duration = Duration::from_secs(600);
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct MemoryGrowth {
     pub trend: MemoryUsageTrend,
     pub filling_limits: SeverityLimits<Duration>,
@@ -43,20 +47,20 @@ impl MemoryGrowth {
     #[must_use]
     pub fn filling_severity(&self) -> Severity {
         match self.trend {
-            MemoryUsageTrend::Rising {
+            MemoryUsageTrend::Measured {
                 exhaustion: ExhaustionProjection::FullWithin(remaining),
                 ..
             } => Crossing::Below.severity(&remaining, &self.filling_limits),
-            MemoryUsageTrend::Steady | MemoryUsageTrend::Rising { .. } => Severity::Normal,
+            MemoryUsageTrend::Measuring | MemoryUsageTrend::Measured { .. } => Severity::Normal,
         }
     }
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq)]
 pub enum MemoryUsageTrend {
-    Steady,
-    Rising {
-        used_per_minute: ByteSize,
+    Measuring,
+    Measured {
+        used_rate: InformationRate,
         exhaustion: ExhaustionProjection,
     },
 }
@@ -67,12 +71,12 @@ pub enum ExhaustionProjection {
     FullWithin(Duration),
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct GrowingMemoryProcess {
     pub pid: i32,
     pub name: String,
     pub resident: ByteSize,
-    pub growth_per_minute: ByteSize,
+    pub growth_rate: InformationRate,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -119,37 +123,27 @@ fn read_memory_growth(
     now: Instant,
 ) -> Result<MemoryGrowth, FileReadError> {
     let usage = read_used_and_headroom()?;
-    let trend = match window
-        .record_used(now, usage.used)
-        .filter(|bytes_per_second| *bytes_per_second > 0.0)
-    {
-        Some(bytes_per_second) => MemoryUsageTrend::Rising {
-            used_per_minute: ByteSize::b((bytes_per_second * 60.0) as u64),
-            exhaustion: projected_exhaustion(usage.headroom, bytes_per_second),
-        },
-        None => MemoryUsageTrend::Steady,
-    };
-    let process_scan_horizon = PROCESS_SCAN_HORIZON.max(trend_config.warning_when_full_within);
-    let growing_processes = if let MemoryUsageTrend::Rising {
-        exhaustion: ExhaustionProjection::FullWithin(remaining),
-        ..
-    } = trend
-        && remaining < process_scan_horizon
-    {
-        window
-            .record_residents(now, resident_by_process()?)
-            .into_iter()
-            .map(with_binary_name)
-            .collect()
-    } else {
-        window.forget_residents();
-        Vec::new()
-    };
+    let trend = usage_trend(window.record_used(now, usage.used), usage.headroom);
+    let growing_processes = window
+        .record_residents(now, resident_by_process()?)
+        .into_iter()
+        .map(with_binary_name)
+        .collect();
     Ok(MemoryGrowth {
         trend,
         filling_limits: SeverityLimits::from(trend_config),
         growing_processes,
     })
+}
+
+fn usage_trend(used_rate: Option<InformationRate>, headroom: ByteSize) -> MemoryUsageTrend {
+    match used_rate {
+        None => MemoryUsageTrend::Measuring,
+        Some(used_rate) => MemoryUsageTrend::Measured {
+            used_rate,
+            exhaustion: projected_exhaustion(headroom, used_rate),
+        },
+    }
 }
 
 struct UsedAndHeadroom {
@@ -175,13 +169,18 @@ fn read_used_and_headroom() -> Result<UsedAndHeadroom, FileReadError> {
     })
 }
 
-fn projected_exhaustion(headroom: ByteSize, bytes_per_second: f64) -> ExhaustionProjection {
-    match Duration::try_from_secs_f64(headroom.as_u64() as f64 / bytes_per_second) {
+fn projected_exhaustion(headroom: ByteSize, used_rate: InformationRate) -> ExhaustionProjection {
+    if used_rate <= InformationRate::new::<byte_per_second>(0.0) {
+        return ExhaustionProjection::BeyondProjection;
+    }
+    let until_full = Information::new::<byte>(headroom.as_u64() as f64) / used_rate;
+    match Duration::try_from_secs_f64(until_full.get::<second>()) {
         Ok(remaining) => ExhaustionProjection::FullWithin(remaining),
         Err(conversion_failure) => {
             tracing::debug!(
                 "memory growth: no exhaustion projection for {headroom} headroom at \
-                 {bytes_per_second} bytes per second: {conversion_failure}"
+                 {} bytes per second: {conversion_failure}",
+                used_rate.get::<byte_per_second>()
             );
             ExhaustionProjection::BeyondProjection
         }
@@ -211,10 +210,10 @@ impl MemoryTrendWindow {
         }
     }
 
-    fn record_used(&mut self, now: Instant, used: ByteSize) -> Option<f64> {
+    fn record_used(&mut self, now: Instant, used: ByteSize) -> Option<InformationRate> {
         self.used_samples.push_back((now, used));
         drop_samples_outside_window(&mut self.used_samples, self.window_length, now);
-        used_bytes_per_second(&self.used_samples, self.window_length / 2)
+        used_growth_rate(&self.used_samples, self.window_length / 2)
     }
 
     fn record_residents(
@@ -244,10 +243,6 @@ impl MemoryTrendWindow {
         ));
         growing
     }
-
-    fn forget_residents(&mut self) {
-        self.resident_snapshots.clear();
-    }
 }
 
 fn drop_samples_outside_window<Sample>(
@@ -264,10 +259,10 @@ fn drop_samples_outside_window<Sample>(
     }
 }
 
-fn used_bytes_per_second(
+fn used_growth_rate(
     samples: &VecDeque<(Instant, ByteSize)>,
     minimum_span: Duration,
-) -> Option<f64> {
+) -> Option<InformationRate> {
     let (first_at, _) = *samples.front()?;
     let (last_at, _) = *samples.back()?;
     if last_at
@@ -300,7 +295,7 @@ fn used_bytes_per_second(
         .iter()
         .map(|(seconds, _)| (seconds - mean_seconds).powi(2))
         .sum();
-    (variance > 0.0).then(|| covariance / variance)
+    (variance > 0.0).then(|| InformationRate::new::<byte_per_second>(covariance / variance))
 }
 
 fn fastest_growing_processes(
@@ -311,21 +306,27 @@ fn fastest_growing_processes(
     if elapsed.is_zero() {
         return Vec::new();
     }
-    let minutes = elapsed.as_secs_f64() / 60.0;
+    let elapsed_time = Time::new::<second>(elapsed.as_secs_f64());
     let mut growing: Vec<GrowingMemoryProcess> = residents
         .iter()
         .filter_map(|sample| {
-            let earlier = baseline.get(&sample.incarnation)?;
-            let grown = sample.resident.as_u64().checked_sub(earlier.as_u64())?;
-            (grown > 0).then(|| GrowingMemoryProcess {
+            let earlier = *baseline.get(&sample.incarnation)?;
+            (sample.resident > earlier).then(|| GrowingMemoryProcess {
                 pid: sample.incarnation.pid,
                 name: sample.command_name.clone(),
                 resident: sample.resident,
-                growth_per_minute: ByteSize::b((grown as f64 / minutes) as u64),
+                growth_rate: (Information::new::<byte>((sample.resident - earlier).as_u64() as f64)
+                    / elapsed_time)
+                    .into(),
             })
         })
         .collect();
-    growing.sort_by_key(|process| Reverse(process.growth_per_minute));
+    growing.sort_by(|faster, slower| {
+        slower
+            .growth_rate
+            .get::<byte_per_second>()
+            .total_cmp(&faster.growth_rate.get::<byte_per_second>())
+    });
     growing.truncate(SHOWN_GROWING_PROCESSES);
     growing
 }

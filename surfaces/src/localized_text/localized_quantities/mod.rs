@@ -36,6 +36,7 @@ const IEC_STEP: f64 = 1024.0;
 const IEC_PREFIXES: [&str; 5] = ["", "Ki", "Mi", "Gi", "Ti"];
 const METERS_PER_KILOMETER: f64 = 1000.0;
 const MILLIMETERS_PER_KILOMETER: f64 = 1_000_000.0;
+const SECONDS_PER_MINUTE: f64 = 60.0;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Quantity {
@@ -68,6 +69,7 @@ pub enum DisplayUnit {
     Megahertz,
     Hertz,
     BytesPerSecond,
+    SignedBytesPerMinute,
     MegabitPerSecond,
     KilometerPerHour,
     MillimeterPerHour,
@@ -98,6 +100,7 @@ impl DisplayUnit {
             DisplayUnit::Megahertz => "MHz",
             DisplayUnit::Hertz => "Hz",
             DisplayUnit::BytesPerSecond => "B/s",
+            DisplayUnit::SignedBytesPerMinute => "B/min",
             DisplayUnit::MegabitPerSecond => "Mb/s",
             DisplayUnit::KilometerPerHour => "km/h",
             DisplayUnit::MillimeterPerHour => "mm/h",
@@ -129,6 +132,16 @@ impl Measurement {
                 format!(
                     "{} {prefix}B/s",
                     localized_decimal(scaled, decimals, locale)
+                )
+            }
+            DisplayUnit::SignedBytesPerMinute => {
+                let (scaled, prefix) = iec_scaled(self.magnitude().abs());
+                let decimals = if prefix.is_empty() { 0 } else { self.decimals };
+                format!(
+                    "{}{} {prefix}{}",
+                    if self.magnitude() < 0.0 { '−' } else { '+' },
+                    localized_decimal(scaled, decimals, locale),
+                    self.unit.symbol()
                 )
             }
             DisplayUnit::MeterOrKilometer if self.magnitude() >= METERS_PER_KILOMETER => format!(
@@ -252,6 +265,15 @@ impl Quantity {
         Self::measured(
             rate.get::<byte_per_second>(),
             DisplayUnit::BytesPerSecond,
+            1,
+        )
+    }
+
+    #[must_use]
+    pub fn size_change_per_minute(rate: InformationRate) -> Self {
+        Self::measured(
+            rate.get::<byte_per_second>() * SECONDS_PER_MINUTE,
+            DisplayUnit::SignedBytesPerMinute,
             1,
         )
     }

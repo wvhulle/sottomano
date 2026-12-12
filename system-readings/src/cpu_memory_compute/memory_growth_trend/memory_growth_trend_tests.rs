@@ -1,4 +1,21 @@
+use uom::si::information_rate::mebibyte_per_second;
+
 use super::*;
+
+const RATE_TOLERANCE_BYTES_PER_SECOND: f64 = 1.0;
+
+fn mebibytes_per_minute(mebibytes: f64) -> InformationRate {
+    InformationRate::new::<mebibyte_per_second>(mebibytes / 60.0)
+}
+
+fn assert_rate_near(actual: InformationRate, expected: InformationRate) {
+    assert!(
+        (actual - expected).get::<byte_per_second>().abs() < RATE_TOLERANCE_BYTES_PER_SECOND,
+        "{} B/s differs from {} B/s",
+        actual.get::<byte_per_second>(),
+        expected.get::<byte_per_second>()
+    );
+}
 
 fn process_incarnation(pid: i32, started: u64) -> ProcessIncarnation {
     ProcessIncarnation { pid, started }
@@ -25,10 +42,8 @@ fn projection_after(used_mebibytes: &[u64], headroom_mebibytes: u64) -> Option<D
                         + GROWTH_POLL_PERIOD * u32::try_from(tick).expect("test series are short"),
                     ByteSize::mib(*used),
                 )
-                .filter(|bytes_per_second| *bytes_per_second > 0.0)
-                .and_then(|bytes_per_second| {
-                    match projected_exhaustion(ByteSize::mib(headroom_mebibytes), bytes_per_second)
-                    {
+                .and_then(|used_rate| {
+                    match projected_exhaustion(ByteSize::mib(headroom_mebibytes), used_rate) {
                         ExhaustionProjection::FullWithin(remaining) => Some(remaining),
                         ExhaustionProjection::BeyondProjection => None,
                     }
@@ -70,4 +85,51 @@ fn a_reused_pid_is_not_growth() {
         vec![resident_sample(7, 200, 4_000)],
     );
     assert!(growing.is_empty());
+}
+
+#[test]
+fn a_growing_process_is_listed() {
+    let start = Instant::now();
+    let mut window = MemoryTrendWindow::spanning(MemoryGrowthTrendConfig::default().trend_window);
+    window.record_residents(
+        start,
+        vec![resident_sample(7, 100, 100), resident_sample(8, 100, 500)],
+    );
+    let growing = window.record_residents(
+        start + Duration::from_mins(1),
+        vec![resident_sample(7, 100, 160), resident_sample(8, 100, 400)],
+    );
+    let [only_grown] = growing.as_slice() else {
+        panic!("expected one growing process: {growing:?}");
+    };
+    assert_eq!(only_grown.pid, 7);
+    assert_eq!(only_grown.resident, ByteSize::mib(160));
+    assert_rate_near(only_grown.growth_rate, mebibytes_per_minute(60.0));
+}
+
+#[test]
+fn falling_usage_has_a_negative_rate_and_no_exhaustion() {
+    let start = Instant::now();
+    let mut window = MemoryTrendWindow::spanning(MemoryGrowthTrendConfig::default().trend_window);
+    let falling_rate = [6_000u64, 5_900, 5_800, 5_700]
+        .iter()
+        .zip(0u32..)
+        .map(|(used, tick)| {
+            window.record_used(start + Duration::from_mins(1) * tick, ByteSize::mib(*used))
+        })
+        .last()
+        .flatten();
+    let MemoryUsageTrend::Measured {
+        used_rate,
+        exhaustion: ExhaustionProjection::BeyondProjection,
+    } = usage_trend(falling_rate, ByteSize::gib(8))
+    else {
+        panic!("falling usage projects exhaustion: {falling_rate:?}");
+    };
+    assert_rate_near(used_rate, mebibytes_per_minute(-100.0));
+}
+
+#[test]
+fn too_few_samples_are_still_measuring() {
+    assert_eq!(usage_trend(None, ByteSize::gib(8)), MemoryUsageTrend::Measuring);
 }

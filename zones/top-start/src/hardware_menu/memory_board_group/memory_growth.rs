@@ -22,9 +22,10 @@ use sottomano_surfaces::{
     },
     hover_cards::{
         hover_card_body::{
-            Caption, SectionBody, SectionContent, dictionary_table,
+            Caption, SectionBody, SectionContent, dictionary_table, headed_table,
             hover_card_source_delivery::HoverCard,
         },
+        keyed_record_table::{ColumnHeading, TableRecord},
         value_cells::{LabeledValue, ValueCell},
     },
     indicator_group_identity::NodeName,
@@ -47,27 +48,38 @@ use sottomano_toml_config::{
     severity::{Crossing, Severity},
 };
 
-fn growth_rate_text(growth_per_minute: bytesize::ByteSize, locale: Locale) -> String {
-    format!(
-        "+{}/min",
-        Quantity::size(growth_per_minute).localized_text(locale)
-    )
+fn usage_trend_cell(trend: MemoryUsageTrend) -> ValueCell {
+    match trend {
+        MemoryUsageTrend::Measuring => ValueCell::from("measuring".to_owned()),
+        MemoryUsageTrend::Measured { used_rate, .. } => {
+            Quantity::size_change_per_minute(used_rate).into()
+        }
+    }
+}
+
+fn usage_trend_text(trend: MemoryUsageTrend, locale: Locale) -> String {
+    match trend {
+        MemoryUsageTrend::Measuring => "measuring".to_owned(),
+        MemoryUsageTrend::Measured { used_rate, .. } => {
+            Quantity::size_change_per_minute(used_rate).localized_text(locale)
+        }
+    }
 }
 
 fn near_exhaustion(growth: &MemoryGrowth) -> Option<Duration> {
     match growth.trend {
-        MemoryUsageTrend::Rising {
+        MemoryUsageTrend::Measured {
             exhaustion: ExhaustionProjection::FullWithin(remaining),
             ..
         } if growth.filling_severity() >= Severity::Warning => Some(remaining),
-        MemoryUsageTrend::Steady | MemoryUsageTrend::Rising { .. } => None,
+        MemoryUsageTrend::Measuring | MemoryUsageTrend::Measured { .. } => None,
     }
 }
 
 fn growing_process_row(process: &GrowingMemoryProcess, locale: Locale) -> (String, String) {
     (
         process.name.clone(),
-        growth_rate_text(process.growth_per_minute, locale),
+        Quantity::size_change_per_minute(process.growth_rate).localized_text(locale),
     )
 }
 
@@ -100,22 +112,28 @@ fn growth_toast_body(growth: &MemoryGrowth, locale: Locale) -> ToastBody {
     ToastBody::from(definition_list(body_rows))
 }
 
-fn memory_growth_section(growth: &MemoryGrowth) -> SectionBody {
-    let growth_per_minute = match growth.trend {
-        MemoryUsageTrend::Steady => ValueCell::from("steady".to_owned()),
-        MemoryUsageTrend::Rising {
-            used_per_minute, ..
-        } => Quantity::size(used_per_minute).into(),
-    };
+fn memory_growth_section(
+    growth: &MemoryGrowth,
+    trend_window: Duration,
+    locale: Locale,
+) -> SectionBody {
     SectionBody::from(dictionary_table(
-        once(LabeledValue::new("Growth per minute", growth_per_minute)).chain(
+        once(LabeledValue::new(
+            format!("Total, last {}", duration_text(trend_window, locale)),
+            usage_trend_cell(growth.trend),
+        ))
+        .chain(
             near_exhaustion(growth)
                 .map(|remaining| LabeledValue::new("Full in", ValueCell::duration(remaining))),
         ),
     ))
 }
 
-fn growing_processes_section(growing: &GrowingProcesses) -> SectionBody {
+fn growing_processes_section(
+    growing: &GrowingProcesses,
+    trend_window: Duration,
+    locale: Locale,
+) -> SectionBody {
     if growing.processes.is_empty() {
         return SectionBody {
             caption: Caption::Uncaptioned,
@@ -123,13 +141,25 @@ fn growing_processes_section(growing: &GrowingProcesses) -> SectionBody {
         };
     }
     SectionBody {
-        caption: Caption::Captioned("Growth per minute.".into()),
-        content: SectionContent::Table(dictionary_table(growing.processes.iter().map(|process| {
-            LabeledValue::new(
-                process.name.clone(),
-                Quantity::size(process.growth_per_minute),
-            )
-        }))),
+        caption: Caption::Captioned(format!(
+            "Over the last {}.",
+            duration_text(trend_window, locale)
+        )),
+        content: SectionContent::Table(headed_table(
+            [
+                ColumnHeading::titled("Resident"),
+                ColumnHeading::titled("Growth"),
+            ],
+            growing.processes.iter().map(|process| {
+                TableRecord::with_cells(
+                    process.name.clone(),
+                    [
+                        Quantity::size(process.resident).into(),
+                        Quantity::size_change_per_minute(process.growth_rate).into(),
+                    ],
+                )
+            }),
+        )),
     }
 }
 
@@ -158,12 +188,7 @@ impl MemoryGrowthTrend {
         NodeValue::from(&self.growth).view(config, |growth| {
             panel_figures(
                 &config.theme.font,
-                match growth.trend {
-                    MemoryUsageTrend::Steady => "steady".to_owned(),
-                    MemoryUsageTrend::Rising {
-                        used_per_minute, ..
-                    } => growth_rate_text(used_per_minute, config.calendar.locale),
-                },
+                usage_trend_text(growth.trend, config.calendar.locale),
             )
             .into()
         })
@@ -260,9 +285,19 @@ impl CardedNode for MemoryGrowthTrend {
         from_parent: Self::FromParent<'node>,
         _parent_state: Self::ParentState<'node>,
     ) -> HoverCard {
+        let trend_window = config
+            .panel_menus
+            .hardware
+            .memory_board
+            .growth_trend
+            .trend_window;
+        let locale = config.calendar.locale;
         self.gestures(config, from_parent).hover_card([
-            self.growth.section(memory_growth_section),
-            self.growth.derived_section(growing_processes_section),
+            self.growth
+                .section(|growth| memory_growth_section(growth, trend_window, locale)),
+            self.growth.derived_section(|growing| {
+                growing_processes_section(growing, trend_window, locale)
+            }),
         ])
     }
 }
