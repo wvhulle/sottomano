@@ -7,19 +7,15 @@ use zbus::{proxy, proxy::CacheProperties};
 
 use crate::{
     SnapshotFetch, SnapshotSource,
-    backing_service_availability::AvailabilityStreams,
     delivery_cadence_drivers::{ChangeTriggerStreams, DeliveryCadence},
     host_machine_identity::udev_hardware_identity::{HardwareText, reported},
     system_protocol_clients::{
-        dbus_desktop_buses::{
-            BusReadError, Properties, SERVICE_ABSENT_ERRORS, SystemBus, name_owned, prop,
-        },
+        dbus_desktop_buses::{BusReadError, Properties, SystemBus, prop},
         protocol_peer_reconnects::subscribed,
     },
 };
 
 const UPDATABLE_DEVICE_FLAG: u64 = 1 << 1;
-const FWUPD_SERVICE: &str = "org.freedesktop.fwupd";
 
 #[proxy(
     interface = "org.freedesktop.fwupd",
@@ -139,11 +135,7 @@ impl SnapshotSource for Vec<FirmwareUpgrade> {
     const NAME: &'static str = "Firmware upgrades";
 
     fn snapshot_stream(system_bus: SystemBus) -> impl Stream<Item = SnapshotFetch<Self>> + Send {
-        let system = system_bus.connection;
-        name_owned(system.clone(), FWUPD_SERVICE).while_available(
-            move || signalled_upgrades(system.clone()).map(|upgrades| upgrades),
-            || Err(BusReadError::Absent),
-        )
+        signalled_upgrades(system_bus.connection)
     }
 
     fn delivery_cadence(&self) -> DeliveryCadence {
@@ -188,10 +180,7 @@ async fn pending_upgrades(system: &zbus::Connection) -> Result<Vec<FirmwareUpgra
         .cache_properties(CacheProperties::No)
         .build()
         .await?;
-    let devices = match fwupd.get_devices().await.map_err(BusReadError::from) {
-        Err(BusReadError::Absent) => return Ok(Vec::new()),
-        listed => listed?,
-    };
+    let devices = fwupd.get_devices().await?;
     let mut upgrades = Vec::new();
     for device in devices.iter().filter(|device| {
         prop::<u64>(device, "Flags").is_some_and(|flags| flags & UPDATABLE_DEVICE_FLAG != 0)
@@ -201,8 +190,7 @@ async fn pending_upgrades(system: &zbus::Connection) -> Result<Vec<FirmwareUpgra
         };
         let releases = match fwupd.get_upgrades(&device_id).await {
             Err(zbus::Error::MethodError(name, _, _))
-                if NO_UPGRADE_ERRORS.contains(&name.as_str())
-                    || SERVICE_ABSENT_ERRORS.contains(&name.as_str()) =>
+                if NO_UPGRADE_ERRORS.contains(&name.as_str()) =>
             {
                 continue;
             }
