@@ -30,6 +30,7 @@ use sottomano_system_readings::{
     cpu_memory_compute::{
         amd_l3_pmu_cache_traffic::L3CacheTraffic,
         amd_x3d_cache_preference::X3dCachePreference,
+        cpu_busy_processes::CpuBusyProcesses,
         cpu_clock_frequency::CpuClock,
         cpu_core_loads::{CpuCoreLoads, CpuUsage},
         cpu_temperature::Temperature,
@@ -39,11 +40,13 @@ use sottomano_toml_config::Config;
 
 use self::{
     chiplet_live_state::ChipletLiveState,
+    cpu_chiplet_load::CpuChipletLoad,
     cpu_clock_limits::CpuClockLimits,
     cpu_frequency::CpuFrequency,
     cpu_identity::{CpuIdentity, CpuIdentityMessage},
     cpu_load::{CpuLoad, CpuLoadMessage},
     cpu_power_draw::{CpuPowerDraw, CpuPowerDrawMessage},
+    cpu_process_load::{CpuProcessLoad, CpuProcessLoadMessage},
     cpu_temperature::{CpuTemperature, CpuTemperatureMessage},
     x3d_cache_mode::{X3dCacheMode, X3dCacheModeMessage},
 };
@@ -51,11 +54,13 @@ use self::{
 mod chiplet_clock_table;
 mod chiplet_live_state;
 mod core_grid_sections;
+mod cpu_chiplet_load;
 mod cpu_clock_limits;
 mod cpu_frequency;
 pub mod cpu_identity;
 pub mod cpu_load;
 pub mod cpu_power_draw;
+pub mod cpu_process_load;
 pub mod cpu_temperature;
 pub mod x3d_cache_mode;
 
@@ -79,6 +84,8 @@ impl ComputeReadings {
 pub struct ComputeGroup {
     pub readings: ComputeReadings,
     pub cpu_load: CpuLoad,
+    pub cpu_process_load: CpuProcessLoad,
+    pub cpu_chiplet_load: CpuChipletLoad,
     pub cpu_frequency: CpuFrequency,
     pub cpu_clock_limits: CpuClockLimits,
     pub cpu_temperature: CpuTemperature,
@@ -95,6 +102,8 @@ pub enum ComputeMessage {
     CoreLoads(SnapshotFetch<CpuCoreLoads>),
     CacheTraffic(SnapshotFetch<L3CacheTraffic>),
     CpuLoad(CpuLoadMessage),
+    CpuProcessLoad(CpuProcessLoadMessage),
+    CpuChipletLoad(NodeStateMessage),
     CpuFrequency(NodeStateMessage),
     CpuClockLimits(NodeStateMessage),
     CpuTemperatureRow(CpuTemperatureMessage),
@@ -122,11 +131,17 @@ impl ComputeGroup {
             readings: ComputeReadings::default(),
             cpu_load: CpuLoad {
                 usage: SubscribedSnapshot::default(),
-                busy_processes: SubscribedSnapshot::default(),
                 state: IndicatorState {
                     alerting: AlertDeclaration::Declared,
                     ..row_state(CpuUsage::NAME)
                 },
+            },
+            cpu_process_load: CpuProcessLoad {
+                busy_processes: SubscribedSnapshot::default(),
+                state: row_state(CpuBusyProcesses::NAME),
+            },
+            cpu_chiplet_load: CpuChipletLoad {
+                state: row_state(CpuCoreLoads::NAME),
             },
             cpu_frequency: CpuFrequency {
                 state: row_state(CpuClock::NAME),
@@ -169,7 +184,7 @@ impl ComputeGroup {
         place: DrawPlacement,
     ) -> Element<'node, ComputeMessage> {
         self.cpu_load
-            .view(config, clock, place, &self.readings, &self.state)
+            .view(config, clock, place, (), &self.state)
             .map(ComputeMessage::CpuLoad)
     }
 
@@ -202,8 +217,24 @@ impl ComputeGroup {
                 placed(
                     &self.cpu_load.state,
                     self.cpu_load
-                        .view(config, clock, place, &self.readings, &self.state)
+                        .view(config, clock, place, (), &self.state)
                         .map(ComputeMessage::CpuLoad),
+                )
+            }),
+            shown(&self.cpu_process_load.state).then(|| {
+                placed(
+                    &self.cpu_process_load.state,
+                    self.cpu_process_load
+                        .view(config, clock, place, (), &self.state)
+                        .map(ComputeMessage::CpuProcessLoad),
+                )
+            }),
+            shown(&self.cpu_chiplet_load.state).then(|| {
+                placed(
+                    &self.cpu_chiplet_load.state,
+                    self.cpu_chiplet_load
+                        .view(config, clock, place, &self.readings, &self.state)
+                        .map(ComputeMessage::CpuChipletLoad),
                 )
             }),
             shown(&self.cpu_frequency.state).then(|| {
@@ -280,6 +311,17 @@ impl ComputeGroup {
                     &self.state,
                 )
                 .map(ComputeMessage::CpuLoad),
+            self.cpu_process_load
+                .update(
+                    CpuProcessLoadMessage::State(message.clone()),
+                    config,
+                    clock,
+                    &self.state,
+                )
+                .map(ComputeMessage::CpuProcessLoad),
+            self.cpu_chiplet_load
+                .update(message.clone(), config, clock, &self.state)
+                .map(ComputeMessage::CpuChipletLoad),
             self.cpu_frequency
                 .update(message.clone(), config, clock, &self.state)
                 .map(ComputeMessage::CpuFrequency),
@@ -449,6 +491,14 @@ impl PanelNode for ComputeGroup {
                 .cpu_load
                 .update(message, config, clock, &self.state)
                 .map(ComputeMessage::CpuLoad),
+            ComputeMessage::CpuProcessLoad(message) => self
+                .cpu_process_load
+                .update(message, config, clock, &self.state)
+                .map(ComputeMessage::CpuProcessLoad),
+            ComputeMessage::CpuChipletLoad(message) => self
+                .cpu_chiplet_load
+                .update(message, config, clock, &self.state)
+                .map(ComputeMessage::CpuChipletLoad),
             ComputeMessage::CpuFrequency(message) => self
                 .cpu_frequency
                 .update(message, config, clock, &self.state)
@@ -498,7 +548,7 @@ impl PanelNode for ComputeGroup {
         _parent_state: Self::ParentState<'_>,
     ) -> Subscription<ComputeMessage> {
         let readers_live = [
-            self.cpu_load.state.liveness(&self.state),
+            self.cpu_chiplet_load.state.liveness(&self.state),
             self.cpu_frequency.state.liveness(&self.state),
             self.cpu_clock_limits.state.liveness(&self.state),
             self.cpu_temperature.state.liveness(&self.state),
@@ -529,6 +579,9 @@ impl PanelNode for ComputeGroup {
             self.cpu_load
                 .subscription(config, &self.state)
                 .map(ComputeMessage::CpuLoad),
+            self.cpu_process_load
+                .subscription(config, &self.state)
+                .map(ComputeMessage::CpuProcessLoad),
             self.cpu_temperature
                 .subscription(config, &self.state)
                 .map(ComputeMessage::CpuTemperatureRow),
@@ -557,11 +610,16 @@ impl ComputeGroup {
         let row = self.state.headline_row(row, &headline_name);
         match row {
             name if *name == self.cpu_load.name() => {
-                Some(
-                    self.cpu_load
-                        .hover_card(config, clock, &self.readings, &self.state),
-                )
+                Some(self.cpu_load.hover_card(config, clock, (), &self.state))
             }
+            name if *name == self.cpu_process_load.name() => Some(
+                self.cpu_process_load
+                    .hover_card(config, clock, (), &self.state),
+            ),
+            name if *name == self.cpu_chiplet_load.name() => Some(
+                self.cpu_chiplet_load
+                    .hover_card(config, clock, &self.readings, &self.state),
+            ),
             name if *name == self.cpu_frequency.name() => {
                 Some(
                     self.cpu_frequency

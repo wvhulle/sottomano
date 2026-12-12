@@ -17,7 +17,9 @@ Top panel, left.
 
 | Indicator | Press | Popup |
 |---|---|---|
-| CPU load | | top processes and per-core load |
+| CPU load | | |
+| CPU load per process | | threads and share each busy process uses |
+| CPU load per chiplet | | load per hardware thread, grouped by chiplet |
 | CPU clock | | clock per core and chiplet |
 | CPU clock limits | | limits the kernel publishes |
 | CPU model | | vendor, model and caches |

@@ -1,7 +1,7 @@
 use std::{collections::HashMap, thread, time::Duration};
 
 use futures::Stream;
-use procfs::process::all_processes;
+use procfs::{CurrentSI, KernelStats, process::all_processes};
 use uom::si::f64::Ratio;
 
 use crate::{
@@ -14,13 +14,15 @@ use crate::{
 const CPU_BUSY_PROCESSES_POLLING: PeriodicPolling = PeriodicPolling::every(Duration::from_secs(3));
 
 const PROC: &str = "/proc";
+const PROC_STAT: &str = "/proc/stat";
 const SAMPLE_GAP: Duration = Duration::from_millis(500);
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct CpuBusyProcess {
     pub pid: i32,
     pub name: String,
-    pub busy: Ratio,
+    pub busy_threads: Ratio,
+    pub machine_share: Ratio,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -85,7 +87,12 @@ fn spent_ticks_by_process() -> Result<HashMap<ProcessIncarnation, u64>, FileRead
 }
 
 fn read_cpu_busy_processes() -> Result<CpuBusyProcesses, FileReadError> {
-    let capacity = CpuCapacity::one_core();
+    let logical_cpu_count = KernelStats::current()
+        .map_err(|stat_failure| FileReadError::Unreadable(format!("{PROC_STAT}: {stat_failure}")))?
+        .cpu_time
+        .len() as u64;
+    let one_thread_capacity = CpuCapacity::one_core();
+    let all_cpus_capacity = CpuCapacity::from(logical_cpu_count);
     let earlier = spent_ticks_by_process()?;
     thread::sleep(SAMPLE_GAP);
     let mut processes: Vec<CpuBusyProcess> = all_processes()
@@ -119,10 +126,16 @@ fn read_cpu_busy_processes() -> Result<CpuBusyProcesses, FileReadError> {
             (spent > 0).then(|| CpuBusyProcess {
                 pid: stat.pid,
                 name: binary_name(&process).unwrap_or(stat.comm),
-                busy: capacity.busy_fraction(spent, SAMPLE_GAP),
+                busy_threads: one_thread_capacity.busy_fraction(spent, SAMPLE_GAP),
+                machine_share: all_cpus_capacity.busy_fraction(spent, SAMPLE_GAP),
             })
         })
         .collect();
-    processes.sort_by(|first, second| second.busy.value.total_cmp(&first.busy.value));
+    processes.sort_by(|first, second| {
+        second
+            .busy_threads
+            .value
+            .total_cmp(&first.busy_threads.value)
+    });
     Ok(CpuBusyProcesses { processes })
 }

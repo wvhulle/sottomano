@@ -35,8 +35,8 @@ use sottomano_top_start_zone::{
     hardware_menu::{
         compute_group::{
             ComputeMessage, cpu_identity::CpuIdentityMessage, cpu_load::CpuLoadMessage,
-            cpu_power_draw::CpuPowerDrawMessage, cpu_temperature::CpuTemperatureMessage,
-            x3d_cache_mode::X3dCacheModeMessage,
+            cpu_power_draw::CpuPowerDrawMessage, cpu_process_load::CpuProcessLoadMessage,
+            cpu_temperature::CpuTemperatureMessage, x3d_cache_mode::X3dCacheModeMessage,
         },
         menu_routing::HardwareMenuMessage,
     },
@@ -159,20 +159,25 @@ fn latest_snapshot_messages(tick: u32) -> [ComputeMessage; 4] {
     ]
 }
 
+const FIXTURE_LOGICAL_CPUS: f64 = 16.0;
+
 fn hover_fetched_snapshot_messages(tick: u32) -> Vec<ComputeMessage> {
     let busy = cycled(CPU_BUSY_PERCENT, tick);
     vec![
-        ComputeMessage::CpuLoad(CpuLoadMessage::BusyProcesses(Ok(CpuBusyProcesses {
-            processes: [("cargo", 0.5), ("rust-analyzer", 0.3), ("firefox", 0.15)]
-                .into_iter()
-                .zip(1000..)
-                .map(|((name, share), pid)| CpuBusyProcess {
-                    pid,
-                    name: name.to_owned(),
-                    busy: Ratio::new::<percent>(busy * share),
-                })
-                .collect(),
-        }))),
+        ComputeMessage::CpuProcessLoad(CpuProcessLoadMessage::BusyProcesses(Ok(
+            CpuBusyProcesses {
+                processes: [("cargo", 0.5), ("rust-analyzer", 0.3), ("firefox", 0.15)]
+                    .into_iter()
+                    .zip(1000..)
+                    .map(|((name, share), pid)| CpuBusyProcess {
+                        pid,
+                        name: name.to_owned(),
+                        busy_threads: Ratio::new::<percent>(busy * share * FIXTURE_LOGICAL_CPUS),
+                        machine_share: Ratio::new::<percent>(busy * share),
+                    })
+                    .collect(),
+            },
+        ))),
         core_loads_fetched(tick),
         ComputeMessage::CacheTraffic(Ok(cache_traffic(tick))),
         ComputeMessage::CpuTemperatureRow(CpuTemperatureMessage::CoreTemperatures(Ok(
