@@ -67,7 +67,7 @@ fn period_section(
             threshold,
             Some(LabeledValue::new(
                 "Tokens",
-                Quantity::compact_count(period.usage.tokens),
+                Quantity::tokens(period.usage.tokens),
             )),
             Some(LabeledValue::new("Models", period.usage.models.to_string())),
         ]

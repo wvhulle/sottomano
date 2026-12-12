@@ -73,7 +73,7 @@ pub fn copilot_ccusage_section(ccusage: &CopilotCcusage) -> SectionBody {
                 "Monthly Budget",
                 Quantity::spend(usd(Decimal::from(ccusage.budget.monthly_limit_usd))),
             ),
-            LabeledValue::new("Tokens", Quantity::count(usage.tokens)),
+            LabeledValue::new("Tokens", Quantity::tokens(usage.tokens)),
             LabeledValue::new("Cost", Quantity::spend(usage.cost)),
             LabeledValue::new("Models", usage.models.to_string()),
         ])),

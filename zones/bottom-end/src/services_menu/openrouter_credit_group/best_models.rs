@@ -35,8 +35,10 @@ use sottomano_surfaces::{
 };
 use sottomano_system_readings::{
     SnapshotFetch, SnapshotSource,
-    ai_usage_spend::openrouter_model_rankings::{
-        ModelRankingInputs, OpenRouterModelRankings, ScoredModel,
+    ai_usage_spend::{
+        openrouter_model_rankings::{ModelRankingInputs, OpenRouterModelRankings, ScoredModel},
+        spend_money::usd,
+        token_quantities::{TokenCount, token_price::TokenPrice},
     },
     system_protocol_clients::dbus_desktop_buses::{OnBus, SystemBus},
 };
@@ -64,7 +66,7 @@ pub fn best_models_section(rankings: &OpenRouterModelRankings) -> SectionBody {
         caption: Caption::Captioned(format!(
             "Tool-capable models up to {} blended per million tokens, by Intelligence Index from \
              Artificial Analysis via OpenRouter.{unscored_note}",
-            spend_text(&rankings.max_blended_per_million)
+            spend_text(&(rankings.max_blended_price * TokenCount::ONE_MILLION))
         )),
         content: SectionContent::Table(
             headed_table(
@@ -111,9 +113,9 @@ fn scored_model_table_row(scored: &ScoredModel) -> TableRecord<5> {
                 INTELLIGENCE_INDEX_DECIMALS,
             )
             .into(),
-            Quantity::spend(scored.input_per_million).into(),
-            Quantity::spend(scored.output_per_million).into(),
-            Quantity::compact_count(scored.context_tokens).into(),
+            Quantity::price_for(scored.input_price, TokenCount::ONE_MILLION).into(),
+            Quantity::price_for(scored.output_price, TokenCount::ONE_MILLION).into(),
+            Quantity::tokens(scored.context_window).into(),
             ValueCell::Link {
                 label: "↗".to_owned(),
                 url: scored.openrouter_page(),
@@ -227,11 +229,14 @@ impl PanelNode for BestModels {
                 .keyed_snapshot_subscription::<OpenRouterModelRankings, ModelRankingInputs>(
                     ModelRankingInputs {
                         management_key: management_key.clone(),
-                        max_blended_per_million: config
-                            .panel_menus
-                            .services
-                            .openrouter_credit
-                            .max_blended_usd_per_million,
+                        max_blended_price: TokenPrice::new(
+                            usd(config
+                                .panel_menus
+                                .services
+                                .openrouter_credit
+                                .max_blended_usd_per_million),
+                            TokenCount::ONE_MILLION,
+                        ),
                     },
                     |bus, inputs| OnBus { bus, inputs },
                 )

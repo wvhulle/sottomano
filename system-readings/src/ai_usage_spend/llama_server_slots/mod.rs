@@ -11,11 +11,11 @@ use std::{
 
 use futures::{Stream, StreamExt, stream};
 use serde::Deserialize;
-use uom::si::{f64::Frequency, frequency::hertz};
 
 use self::llama_server_listings::fetch_server;
 use crate::{
     DerivedSource, SnapshotFetch, SnapshotSource,
+    ai_usage_spend::token_quantities::{TokenCount, TokenRate},
     backing_service_availability::AvailabilityStreams,
     delivery_cadence_drivers::PeriodicPolling,
     system_protocol_clients::{
@@ -104,13 +104,13 @@ pub struct LlamaModel {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct SlotTask {
     id: i64,
-    pub prompt_tokens: u32,
-    pub decoded_tokens: u32,
+    pub prompt_tokens: TokenCount,
+    pub decoded_tokens: TokenCount,
 }
 
 impl SlotTask {
     #[must_use]
-    pub fn tokens(&self) -> u32 {
+    pub fn tokens(&self) -> TokenCount {
         self.prompt_tokens + self.decoded_tokens
     }
 }
@@ -130,14 +130,14 @@ pub enum SlotAssignment {
 #[derive(Debug, Clone, PartialEq)]
 pub struct LlamaSlot {
     pub id: u32,
-    pub context: u32,
+    pub context: TokenCount,
     pub work: SlotWork,
     pub task: SlotAssignment,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum DecodeRate {
-    Measured(Frequency),
+    Measured(TokenRate),
     Unmeasured,
 }
 
@@ -171,9 +171,8 @@ impl LlamaServer {
             let elapsed = self
                 .sampled_at
                 .checked_duration_since(previous.sampled_at)
-                .expect("the previous slot sample was taken earlier")
-                .as_secs_f64();
-            let decoded: Vec<u32> = self
+                .expect("the previous slot sample was taken earlier");
+            let decoded: Vec<TokenCount> = self
                 .busy_slots()
                 .filter_map(|slot| {
                     let SlotAssignment::Assigned(task) = slot.task else {
@@ -202,8 +201,8 @@ impl LlamaServer {
                     Some(decoded_since)
                 })
                 .collect();
-            (elapsed > 0.0 && !decoded.is_empty())
-                .then(|| Frequency::new::<hertz>(f64::from(decoded.iter().sum::<u32>()) / elapsed))
+            (!elapsed.is_zero() && !decoded.is_empty())
+                .then(|| decoded.into_iter().sum::<TokenCount>().per_second(elapsed))
         });
         Self {
             generation_rate: measured_rate.map_or(DecodeRate::Unmeasured, DecodeRate::Measured),

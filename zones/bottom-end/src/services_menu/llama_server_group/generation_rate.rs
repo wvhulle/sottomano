@@ -23,7 +23,7 @@ use sottomano_surfaces::{
         value_cells::LabeledValue,
     },
     indicator_group_identity::NodeName,
-    localized_text::localized_quantities::{DisplayUnit, Quantity},
+    localized_text::localized_quantities::Quantity,
     shell_theme::{menu_row_metrics::menu_metrics, themed_text::panel_figures},
 };
 use sottomano_system_readings::ai_usage_spend::llama_server_slots::{DecodeRate, LlamaServer};
@@ -55,7 +55,7 @@ impl PanelNode for GenerationRateRow {
             match server.generation_rate {
                 DecodeRate::Measured(rate) => panel_figures(
                     &config.theme.font,
-                    format!("{:.0} tok/s", rate.get::<hertz>()),
+                    format!("{:.0} tok/s", rate.token_frequency.get::<hertz>()),
                 )
                 .into(),
                 DecodeRate::Unmeasured => Space::new().into(),
@@ -116,7 +116,7 @@ impl CardedNode for GenerationRateRow {
                     badge: SectionBadge::ShellBuilt,
                     body: SectionBody::from(dictionary_table([LabeledValue::new(
                         "Decoding",
-                        Quantity::measured(rate.get::<hertz>(), DisplayUnit::TokensPerSecond, 0),
+                        Quantity::token_rate(rate),
                     )])),
                 }],
                 DecodeRate::Unmeasured => Vec::new(),

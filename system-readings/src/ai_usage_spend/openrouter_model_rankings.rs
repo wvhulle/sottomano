@@ -6,7 +6,10 @@ use serde::{Deserialize, Deserializer, de};
 
 use crate::{
     SnapshotFetch, SnapshotSource,
-    ai_usage_spend::spend_money::{Money, usd},
+    ai_usage_spend::{
+        spend_money::usd,
+        token_quantities::{TokenCount, token_price::TokenPrice},
+    },
     delivery_cadence_drivers::{DeliveryCadence, PeriodicPolling},
     network_connectivity::internet_connectivity_gate,
     secret_file_reads::{AuthenticatedFetchError, read_secret},
@@ -23,25 +26,27 @@ const OPENROUTER_MODELS_URL: &str = "https://openrouter.ai/api/v1/models";
 const OPENROUTER_BENCHMARKS_URL: &str = "https://openrouter.ai/api/v1/benchmarks?source=artificial-analysis&task_type=intelligence&max_results=100";
 const OPENROUTER_SITE_URL: &str = "https://openrouter.ai";
 const TOOL_CALLING_PARAMETER: &str = "tools";
-const AGENTIC_MINIMUM_CONTEXT_TOKENS: u64 = 131_072;
+const AGENTIC_MINIMUM_CONTEXT: TokenCount = TokenCount {
+    token_total: 131_072,
+};
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub struct ModelRankingInputs {
     pub management_key: PathBuf,
-    pub max_blended_per_million: Decimal,
+    pub max_blended_price: TokenPrice,
 }
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct ScoredModel {
     pub model: String,
     pub intelligence_index: f64,
-    pub input_per_million: Money,
-    pub output_per_million: Money,
-    pub context_tokens: u64,
+    pub input_price: TokenPrice,
+    pub output_price: TokenPrice,
+    pub context_window: TokenCount,
 }
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct OpenRouterModelRankings {
-    pub max_blended_per_million: Money,
+    pub max_blended_price: TokenPrice,
     pub best_first: Vec<ScoredModel>,
     pub unscored_count: usize,
 }
@@ -57,7 +62,7 @@ struct OpenRouterModel {
     #[serde(default)]
     canonical_slug: String,
     #[serde(default)]
-    context_length: u64,
+    context_length: TokenCount,
     pricing: TokenPricing,
     #[serde(
         default,
@@ -69,10 +74,10 @@ struct OpenRouterModel {
 
 #[derive(Deserialize)]
 struct TokenPricing {
-    #[serde(rename = "prompt", deserialize_with = "usd_per_million_tokens")]
-    input_per_million: Money,
-    #[serde(rename = "completion", deserialize_with = "usd_per_million_tokens")]
-    output_per_million: Money,
+    #[serde(rename = "prompt", deserialize_with = "usd_per_token")]
+    input_price: TokenPrice,
+    #[serde(rename = "completion", deserialize_with = "usd_per_token")]
+    output_price: TokenPrice,
 }
 
 #[derive(Deserialize)]
@@ -82,9 +87,12 @@ struct ModelBenchmarkRow {
 }
 
 impl TokenPricing {
-    fn blended_per_million(&self) -> Decimal {
-        (self.input_per_million.amount() * Decimal::from(3) + self.output_per_million.amount())
-            / Decimal::from(4)
+    fn blended_price(&self) -> TokenPrice {
+        TokenPrice {
+            per_token: usd((self.input_price.per_token.amount() * Decimal::from(3)
+                + self.output_price.per_token.amount())
+                / Decimal::from(4)),
+        }
     }
 }
 
@@ -97,9 +105,9 @@ impl OpenRouterModel {
             .reduce(f64::max)?;
         Some(ScoredModel {
             intelligence_index,
-            input_per_million: self.pricing.input_per_million,
-            output_per_million: self.pricing.output_per_million,
-            context_tokens: self.context_length,
+            input_price: self.pricing.input_price,
+            output_price: self.pricing.output_price,
+            context_window: self.context_length,
             model: self.id,
         })
     }
@@ -116,19 +124,22 @@ impl OpenRouterModelRankings {
     fn ranked(
         openrouter_models: Vec<OpenRouterModel>,
         benchmark_rows: &[ModelBenchmarkRow],
-        max_blended_per_million: Decimal,
+        max_blended_price: TokenPrice,
     ) -> Self {
         let mut affordable: Vec<OpenRouterModel> = openrouter_models
             .into_iter()
             .filter(|model| {
                 let canonical = !model.id.contains(':') && !model.id.starts_with('~');
                 model.tool_calling
-                    && model.pricing.input_per_million.is_positive()
-                    && model.pricing.output_per_million.is_positive()
+                    && model.pricing.input_price.per_token.is_positive()
+                    && model.pricing.output_price.per_token.is_positive()
                     && canonical
-                    && model.context_length >= AGENTIC_MINIMUM_CONTEXT_TOKENS
+                    && model.context_length >= AGENTIC_MINIMUM_CONTEXT
             })
-            .filter(|model| model.pricing.blended_per_million() <= max_blended_per_million)
+            .filter(|model| {
+                model.pricing.blended_price().per_token.amount()
+                    <= max_blended_price.per_token.amount()
+            })
             .collect();
         affordable.sort_by(|left, right| left.id.cmp(&right.id));
         affordable.dedup_by(|left, right| left.id == right.id);
@@ -140,7 +151,7 @@ impl OpenRouterModelRankings {
         best_first
             .sort_by(|left, right| right.intelligence_index.total_cmp(&left.intelligence_index));
         Self {
-            max_blended_per_million: usd(max_blended_per_million),
+            max_blended_price,
             unscored_count: affordable_count - best_first.len(),
             best_first,
         }
@@ -161,7 +172,7 @@ impl OpenRouterModelRankings {
         Ok(Self::ranked(
             openrouter_listing.data,
             &benchmark_listing.data,
-            inputs.max_blended_per_million,
+            inputs.max_blended_price,
         ))
     }
 }
@@ -197,9 +208,11 @@ fn lists_tool_calling<'de, D: Deserializer<'de>>(deserializer: D) -> Result<bool
     })
 }
 
-fn usd_per_million_tokens<'de, D: Deserializer<'de>>(deserializer: D) -> Result<Money, D::Error> {
+fn usd_per_token<'de, D: Deserializer<'de>>(deserializer: D) -> Result<TokenPrice, D::Error> {
     let per_token_text = String::deserialize(deserializer)?;
     Decimal::from_str(&per_token_text)
-        .map(|per_token| usd(per_token * Decimal::from(1_000_000)))
+        .map(|per_token| TokenPrice {
+            per_token: usd(per_token),
+        })
         .map_err(de::Error::custom)
 }

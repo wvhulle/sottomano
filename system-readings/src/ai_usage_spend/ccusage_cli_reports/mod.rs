@@ -14,6 +14,7 @@ use crate::{
         calendar_spend_forecast::{CalendarSpan, SpendBudget},
         model_spend_ranking::{ModelRanking, ModelSpend},
         spend_money::{Money, usd},
+        token_quantities::TokenCount,
         usage_quota::Quota,
     },
     backing_service_availability::Availability,
@@ -111,7 +112,7 @@ impl Agent {
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct Usage {
-    pub tokens: u64,
+    pub tokens: TokenCount,
     pub cost: Money,
     pub models: ModelRanking,
 }
@@ -119,7 +120,7 @@ pub struct Usage {
 impl Usage {
     #[must_use]
     pub fn activity(&self) -> UsageActivity {
-        if self.tokens > 0 || self.cost.is_positive() {
+        if self.tokens > TokenCount::ZERO || self.cost.is_positive() {
             UsageActivity::Active
         } else {
             UsageActivity::Idle
@@ -241,7 +242,7 @@ struct DayTotals {
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct Totals {
-    total_tokens: u64,
+    total_tokens: TokenCount,
     total_cost: Decimal,
     model_breakdowns: Vec<ModelBreakdown>,
 }

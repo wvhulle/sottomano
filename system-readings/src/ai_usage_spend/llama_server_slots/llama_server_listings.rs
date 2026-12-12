@@ -6,7 +6,10 @@ use super::{
     ChildInstance, DecodeRate, LlamaModel, LlamaModelStatus, LlamaServer, LlamaSlot,
     ModelFileArgument, ModelInstance, SlotAssignment, SlotTask, SlotWork,
 };
-use crate::system_protocol_clients::http_json_client::{self, HttpJsonClient};
+use crate::{
+    ai_usage_spend::token_quantities::TokenCount,
+    system_protocol_clients::http_json_client::{self, HttpJsonClient},
+};
 
 #[derive(Deserialize)]
 pub(super) struct ModelList {
@@ -102,8 +105,12 @@ impl From<ListedSlot> for LlamaSlot {
             .and_then(|(id, prompt_tokens)| {
                 Some(SlotTask {
                     id,
-                    prompt_tokens,
-                    decoded_tokens: listed.next_token.first()?.n_decoded,
+                    prompt_tokens: TokenCount {
+                        token_total: u64::from(prompt_tokens),
+                    },
+                    decoded_tokens: TokenCount {
+                        token_total: u64::from(listed.next_token.first()?.n_decoded),
+                    },
                 })
             })
             .map_or(SlotAssignment::Unassigned, SlotAssignment::Assigned);
@@ -114,7 +121,9 @@ impl From<ListedSlot> for LlamaSlot {
         };
         Self {
             id: listed.id,
-            context: listed.n_ctx,
+            context: TokenCount {
+                token_total: u64::from(listed.n_ctx),
+            },
             work,
             task,
         }

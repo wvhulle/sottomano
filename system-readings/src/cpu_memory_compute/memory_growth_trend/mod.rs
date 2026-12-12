@@ -5,12 +5,6 @@ use std::{
 
 use bytesize::ByteSize;
 use futures::Stream;
-use uom::si::{
-    f64::{Information, InformationRate, Time},
-    information::byte,
-    information_rate::byte_per_second,
-    time::second,
-};
 use procfs::{
     Current, Meminfo, WithCurrentSystemInfo,
     process::{Process, all_processes},
@@ -18,6 +12,12 @@ use procfs::{
 use sottomano_toml_config::{
     panel_menus::hardware_menu::memory_growth_trend::MemoryGrowthTrendConfig,
     severity::{Crossing, Severity, SeverityLimits},
+};
+use uom::si::{
+    f64::{Information, InformationRate, Time},
+    information::byte,
+    information_rate::byte_per_second,
+    time::second,
 };
 
 use crate::{
@@ -178,8 +178,8 @@ fn projected_exhaustion(headroom: ByteSize, used_rate: InformationRate) -> Exhau
         Ok(remaining) => ExhaustionProjection::FullWithin(remaining),
         Err(conversion_failure) => {
             tracing::debug!(
-                "memory growth: no exhaustion projection for {headroom} headroom at \
-                 {} bytes per second: {conversion_failure}",
+                "memory growth: no exhaustion projection for {headroom} headroom at {} bytes per \
+                 second: {conversion_failure}",
                 used_rate.get::<byte_per_second>()
             );
             ExhaustionProjection::BeyondProjection

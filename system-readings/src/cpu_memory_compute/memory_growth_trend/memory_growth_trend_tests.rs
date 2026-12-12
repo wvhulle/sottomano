@@ -131,5 +131,8 @@ fn falling_usage_has_a_negative_rate_and_no_exhaustion() {
 
 #[test]
 fn too_few_samples_are_still_measuring() {
-    assert_eq!(usage_trend(None, ByteSize::gib(8)), MemoryUsageTrend::Measuring);
+    assert_eq!(
+        usage_trend(None, ByteSize::gib(8)),
+        MemoryUsageTrend::Measuring
+    );
 }

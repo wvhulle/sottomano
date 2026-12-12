@@ -27,6 +27,7 @@ use sottomano_system_readings::ai_usage_spend::{
     model_spend_ranking::{ModelRanking, ModelSpend},
     spend_money::{Money, usd},
     subscription_plan::SubscriptionPlan,
+    token_quantities::TokenCount,
 };
 use sottomano_toml_config::{Config, screen_edges::Position};
 use uom::si::{f64::Ratio, ratio::percent};
@@ -138,7 +139,7 @@ fn ranked_models(model_cents: &[(&str, i64)]) -> ModelRanking {
         .collect()
 }
 
-fn logged_period(span: CalendarSpan, tokens: u64, model_cents: &[(&str, i64)]) -> Period {
+fn logged_period(span: CalendarSpan, tokens: TokenCount, model_cents: &[(&str, i64)]) -> Period {
     let models = ranked_models(model_cents);
     Period {
         span,
@@ -174,15 +175,25 @@ fn local_log_periods(clock: Clock) -> ClaudeCcusagePeriods {
     let today = clock.local().date_naive();
     ClaudeCcusagePeriods {
         recent: RecentUsage {
-            today: logged_period(CalendarSpan::day(today), 4_812_000, &today_model_cents()),
+            today: logged_period(
+                CalendarSpan::day(today),
+                TokenCount {
+                    token_total: 4_812_000,
+                },
+                &today_model_cents(),
+            ),
             week: logged_period(
                 CalendarSpan::week_containing(today),
-                17_390_000,
+                TokenCount {
+                    token_total: 17_390_000,
+                },
                 &week_model_cents(),
             ),
             month: logged_period(
                 CalendarSpan::month_containing(today),
-                26_045_000,
+                TokenCount {
+                    token_total: 26_045_000,
+                },
                 &month_model_cents(),
             ),
         },

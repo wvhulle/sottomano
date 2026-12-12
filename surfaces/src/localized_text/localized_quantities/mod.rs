@@ -8,7 +8,10 @@ use bytesize::ByteSize;
 use chrono::Locale;
 use fixed_decimal::{Decimal, FloatPrecision};
 use icu_decimal::{DecimalFormatter, options::DecimalFormatterOptions};
-use sottomano_system_readings::ai_usage_spend::spend_money::Money;
+use sottomano_system_readings::ai_usage_spend::{
+    spend_money::Money,
+    token_quantities::{TokenCount, TokenRate, token_price::TokenPrice},
+};
 use uom::si::{
     angle::degree,
     electric_current::ampere,
@@ -28,7 +31,7 @@ use uom::si::{
 };
 
 use crate::localized_text::{
-    amount_text::{spend_text, token_count},
+    amount_text::{compact_count_text, spend_text},
     localized_durations::icu_locale,
 };
 
@@ -345,6 +348,25 @@ impl Quantity {
     }
 
     #[must_use]
+    pub fn tokens(tokens: TokenCount) -> Self {
+        Quantity::CompactCount(tokens.token_total)
+    }
+
+    #[must_use]
+    pub fn token_rate(rate: TokenRate) -> Self {
+        Self::measured(
+            rate.token_frequency.get::<hertz>(),
+            DisplayUnit::TokensPerSecond,
+            0,
+        )
+    }
+
+    #[must_use]
+    pub fn price_for(price: TokenPrice, tokens: TokenCount) -> Self {
+        Quantity::Spend(price * tokens)
+    }
+
+    #[must_use]
     pub fn spend(money: Money) -> Self {
         Quantity::Spend(money)
     }
@@ -355,7 +377,7 @@ impl Quantity {
             Quantity::Measured(measurement) => measurement.localized_text(locale),
             #[allow(clippy::cast_precision_loss)]
             Quantity::Count(count) => localized_decimal(count as f64, 0, locale),
-            Quantity::CompactCount(count) => token_count(count),
+            Quantity::CompactCount(count) => compact_count_text(count),
             Quantity::InformationSize(size) => {
                 #[allow(clippy::cast_precision_loss)]
                 let (scaled, prefix) = iec_scaled(size.as_u64() as f64);

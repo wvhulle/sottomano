@@ -44,15 +44,15 @@ pub fn spend_text(money: &Money) -> String {
 }
 
 #[must_use]
-pub fn token_count(tokens: u64) -> String {
-    match tokens {
+pub fn compact_count_text(count: u64) -> String {
+    match count {
         1_000_000_000.. => format!(
             "{}.{}B",
-            tokens / 1_000_000_000,
-            tokens % 1_000_000_000 / 100_000_000
+            count / 1_000_000_000,
+            count % 1_000_000_000 / 100_000_000
         ),
-        1_000_000.. => format!("{}.{}M", tokens / 1_000_000, tokens % 1_000_000 / 100_000),
-        1_000.. => format!("{}.{}k", tokens / 1_000, tokens % 1_000 / 100),
-        _ => tokens.to_string(),
+        1_000_000.. => format!("{}.{}M", count / 1_000_000, count % 1_000_000 / 100_000),
+        1_000.. => format!("{}.{}k", count / 1_000, count % 1_000 / 100),
+        _ => count.to_string(),
     }
 }

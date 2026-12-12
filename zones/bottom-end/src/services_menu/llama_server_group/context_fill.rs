@@ -30,21 +30,17 @@ use sottomano_surfaces::{
     shell_theme::{menu_row_metrics::menu_metrics, status_look::StatusLook},
 };
 use sottomano_system_readings::ai_usage_spend::llama_server_slots::{
-    LlamaServer, LlamaSlot, SlotAssignment, SlotTask, SlotWork,
+    LlamaServer, LlamaSlot, SlotAssignment, SlotWork,
 };
 use sottomano_toml_config::Config;
-use uom::si::{f64::Ratio, ratio::ratio};
-
-fn context_fill(task: &SlotTask, context: u32) -> Ratio {
-    Ratio::new::<ratio>(f64::from(task.tokens()) / f64::from(context))
-}
+use uom::si::f64::Ratio;
 
 pub fn fullest_busy_slot(slots: &[LlamaSlot]) -> Option<Ratio> {
     slots
         .iter()
         .filter(|slot| slot.work == SlotWork::Processing)
         .filter_map(|slot| match slot.task {
-            SlotAssignment::Assigned(task) => Some(context_fill(&task, slot.context)),
+            SlotAssignment::Assigned(task) => Some(task.tokens().filled_share(slot.context)),
             SlotAssignment::Unassigned => None,
         })
         .max_by(|left, right| left.value.total_cmp(&right.value))
@@ -60,14 +56,17 @@ fn slot_record(slot: &LlamaSlot) -> TableRecord<3> {
             }
             .into(),
             match slot.task {
-                SlotAssignment::Assigned(task) => {
-                    format!("{} / {}", task.tokens(), slot.context).into()
-                }
+                SlotAssignment::Assigned(task) => format!(
+                    "{} / {}",
+                    task.tokens().token_total,
+                    slot.context.token_total
+                )
+                .into(),
                 SlotAssignment::Unassigned => ValueCell::Blank,
             },
             match slot.task {
                 SlotAssignment::Assigned(task) => {
-                    Quantity::share(context_fill(&task, slot.context)).into()
+                    Quantity::share(task.tokens().filled_share(slot.context)).into()
                 }
                 SlotAssignment::Unassigned => ValueCell::Blank,
             },
