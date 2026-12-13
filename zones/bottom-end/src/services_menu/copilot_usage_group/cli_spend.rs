@@ -37,6 +37,7 @@ use sottomano_toml_config::{Config, severity::Severity};
 
 use crate::services_menu::{
     spend_forecast_basis::MONTH_HEADING_FORMAT, spend_to_level::level_from_cost,
+    token_breakdown_rows::token_breakdown_rows,
 };
 
 pub fn copilot_ccusage_panel_visibility(ccusage: &CopilotCcusage) -> Presence {
@@ -67,16 +68,19 @@ pub fn copilot_ccusage_section(ccusage: &CopilotCcusage) -> SectionBody {
             "{}, from ccusage over local CLI session data",
             ccusage.period.span.since.format(MONTH_HEADING_FORMAT)
         )),
-        content: SectionContent::Table(dictionary_table([
-            LabeledValue::new("Plan", "copilot-cli"),
-            LabeledValue::new(
-                "Monthly Budget",
-                Quantity::spend(usd(Decimal::from(ccusage.budget.monthly_limit_usd))),
-            ),
-            LabeledValue::new("Tokens", Quantity::tokens(usage.tokens)),
-            LabeledValue::new("Cost", Quantity::spend(usage.cost)),
-            LabeledValue::new("Models", usage.models.to_string()),
-        ])),
+        content: SectionContent::Table(dictionary_table(
+            [
+                LabeledValue::new("Plan", "copilot-cli"),
+                LabeledValue::new(
+                    "Monthly Budget",
+                    Quantity::spend(usd(Decimal::from(ccusage.budget.monthly_limit_usd))),
+                ),
+                LabeledValue::new("Cost", Quantity::spend(usage.cost)),
+            ]
+            .into_iter()
+            .chain(token_breakdown_rows(usage.tokens))
+            .chain([LabeledValue::new("Models", usage.models.to_string())]),
+        )),
     }
 }
 

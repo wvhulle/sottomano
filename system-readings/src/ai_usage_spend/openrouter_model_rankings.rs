@@ -26,13 +26,16 @@ const OPENROUTER_MODELS_URL: &str = "https://openrouter.ai/api/v1/models";
 const OPENROUTER_BENCHMARKS_URL: &str = "https://openrouter.ai/api/v1/benchmarks?source=artificial-analysis&task_type=intelligence&max_results=100";
 const OPENROUTER_SITE_URL: &str = "https://openrouter.ai";
 const TOOL_CALLING_PARAMETER: &str = "tools";
-const AGENTIC_MINIMUM_CONTEXT: TokenCount = TokenCount {
-    token_total: 131_072,
-};
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub struct ModelRankingInputs {
     pub management_key: PathBuf,
-    pub max_blended_price: TokenPrice,
+    pub price_caps: PriceCaps,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct PriceCaps {
+    pub input_cap: TokenPrice,
+    pub output_cap: TokenPrice,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -46,7 +49,6 @@ pub struct ScoredModel {
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct OpenRouterModelRankings {
-    pub max_blended_price: TokenPrice,
     pub best_first: Vec<ScoredModel>,
     pub unscored_count: usize,
 }
@@ -86,16 +88,6 @@ struct ModelBenchmarkRow {
     intelligence_index: Option<f64>,
 }
 
-impl TokenPricing {
-    fn blended_price(&self) -> TokenPrice {
-        TokenPrice {
-            per_token: usd((self.input_price.per_token.amount() * Decimal::from(3)
-                + self.output_price.per_token.amount())
-                / Decimal::from(4)),
-        }
-    }
-}
-
 impl OpenRouterModel {
     fn scored(self, benchmark_rows: &[ModelBenchmarkRow]) -> Option<ScoredModel> {
         let intelligence_index = benchmark_rows
@@ -124,21 +116,18 @@ impl OpenRouterModelRankings {
     fn ranked(
         openrouter_models: Vec<OpenRouterModel>,
         benchmark_rows: &[ModelBenchmarkRow],
-        max_blended_price: TokenPrice,
+        price_caps: PriceCaps,
     ) -> Self {
         let mut affordable: Vec<OpenRouterModel> = openrouter_models
             .into_iter()
             .filter(|model| {
-                let canonical = !model.id.contains(':') && !model.id.starts_with('~');
                 model.tool_calling
                     && model.pricing.input_price.per_token.is_positive()
                     && model.pricing.output_price.per_token.is_positive()
-                    && canonical
-                    && model.context_length >= AGENTIC_MINIMUM_CONTEXT
-            })
-            .filter(|model| {
-                model.pricing.blended_price().per_token.amount()
-                    <= max_blended_price.per_token.amount()
+                    && model.pricing.input_price.per_token.amount()
+                        <= price_caps.input_cap.per_token.amount()
+                    && model.pricing.output_price.per_token.amount()
+                        <= price_caps.output_cap.per_token.amount()
             })
             .collect();
         affordable.sort_by(|left, right| left.id.cmp(&right.id));
@@ -151,7 +140,6 @@ impl OpenRouterModelRankings {
         best_first
             .sort_by(|left, right| right.intelligence_index.total_cmp(&left.intelligence_index));
         Self {
-            max_blended_price,
             unscored_count: affordable_count - best_first.len(),
             best_first,
         }
@@ -172,7 +160,7 @@ impl OpenRouterModelRankings {
         Ok(Self::ranked(
             openrouter_listing.data,
             &benchmark_listing.data,
-            inputs.max_blended_price,
+            inputs.price_caps,
         ))
     }
 }

@@ -78,7 +78,8 @@ impl SecretFile {
                 "OpenRouter management key, plain text; a regular API key cannot call \
                  /analytics/query. Shows OpenRouter spend and ranks tool-capable OpenRouter models \
                  by Intelligence Index, within \
-                 panel_menus.services.openrouter_credit.max_blended_usd_per_million."
+                 panel_menus.services.openrouter_credit.max_input_usd_per_million_tokens and \
+                 max_output_usd_per_million_tokens."
             }
             SecretFile::ClaudeCodeOauth => {
                 "Claude Code credentials JSON (~/.claude/.credentials.json). Pro or Max shows the \

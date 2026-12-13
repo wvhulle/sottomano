@@ -10,7 +10,7 @@ use fixed_decimal::{Decimal, FloatPrecision};
 use icu_decimal::{DecimalFormatter, options::DecimalFormatterOptions};
 use sottomano_system_readings::ai_usage_spend::{
     spend_money::Money,
-    token_quantities::{TokenCount, TokenRate, token_price::TokenPrice},
+    token_quantities::{TokenCount, TokenRate},
 };
 use uom::si::{
     angle::degree,
@@ -359,11 +359,6 @@ impl Quantity {
             DisplayUnit::TokensPerSecond,
             0,
         )
-    }
-
-    #[must_use]
-    pub fn price_for(price: TokenPrice, tokens: TokenCount) -> Self {
-        Quantity::Spend(price * tokens)
     }
 
     #[must_use]

@@ -42,6 +42,7 @@ use crate::services_menu::{
     snapshot_presence,
     spend_forecast_basis::{MONTH_HEADING_FORMAT, WEEK_HEADING_FORMAT, monthly_budget_entry},
     spend_to_level::level_from_cost,
+    token_breakdown_rows::token_breakdown_rows,
 };
 
 fn periods_severity(periods: &ClaudeCcusagePeriods, clock: Clock) -> Severity {
@@ -65,14 +66,11 @@ fn period_section(
             )),
             projected,
             threshold,
-            Some(LabeledValue::new(
-                "Tokens",
-                Quantity::tokens(period.usage.tokens),
-            )),
-            Some(LabeledValue::new("Models", period.usage.models.to_string())),
         ]
         .into_iter()
-        .flatten(),
+        .flatten()
+        .chain(token_breakdown_rows(period.usage.tokens))
+        .chain([LabeledValue::new("Models", period.usage.models.to_string())]),
     ))
 }
 

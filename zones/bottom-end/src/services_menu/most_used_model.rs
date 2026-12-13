@@ -5,7 +5,7 @@ use corredo::{
     theming::text_color,
 };
 use iced::{Element, widget::Space};
-use rust_decimal::{Decimal, prelude::ToPrimitive};
+use rust_decimal::prelude::ToPrimitive;
 use sottomano_panel_nodes::group_indicators::{
     node_tree::{
         CardedNode, DrawPlacement, GroupState, IndicatorState, NodeAction, NodeStateMessage,
@@ -21,7 +21,7 @@ use sottomano_surfaces::{
     },
     hover_cards::{
         hover_card_body::{
-            Caption, SectionBody, SectionContent, dictionary_table, headed_table,
+            Caption, Section, SectionBody, SectionContent, dictionary_table, headed_table,
             hover_card_source_delivery::HoverCard,
         },
         keyed_record_table::{ColumnHeading, TableRecord},
@@ -133,47 +133,64 @@ impl<'ranking, const SPANS: usize> ModelSpendRanking<'ranking, SPANS> {
     }
 }
 
-impl<'ranking, const SPANS: usize> From<&ModelSpendRanking<'ranking, SPANS>> for SectionBody {
-    fn from(model_spend_ranking: &ModelSpendRanking<'ranking, SPANS>) -> Self {
-        let ranked = model_spend_ranking.ranked_models();
+impl<const SPANS: usize> ModelSpendRanking<'_, SPANS> {
+    fn span_cells(
+        &self,
+        included: impl Fn(&ModelSpend) -> bool,
+        cell_quantity: &impl Fn(&[&ModelSpend]) -> Quantity,
+    ) -> [ValueCell; SPANS] {
+        self.narrowest_to_widest.map(|span| {
+            let spends: Vec<&ModelSpend> = span
+                .models
+                .model_spends
+                .iter()
+                .filter(|spend| included(spend))
+                .collect();
+            ValueCell::from(cell_quantity(&spends))
+        })
+    }
+
+    fn per_model_table(&self, cell_quantity: impl Fn(&[&ModelSpend]) -> Quantity) -> SectionBody {
+        let ranked = self.ranked_models();
         let listed = &ranked[..ranked.len().min(LISTED_MODELS)];
         let other = TableRecord::with_cells(
             "other",
-            model_spend_ranking.narrowest_to_widest.map(|span| {
-                let unlisted = usd(span
-                    .models
-                    .model_spends
-                    .iter()
-                    .filter(|spend| !listed.contains(&spend.model.as_str()))
-                    .map(|spend| *spend.cost.amount())
-                    .sum());
-                ValueCell::from(Quantity::spend(unlisted))
-            }),
+            self.span_cells(
+                |spend| !listed.contains(&spend.model.as_str()),
+                &cell_quantity,
+            ),
         );
         SectionBody {
-            caption: Caption::Captioned(model_spend_ranking.source.into()),
+            caption: Caption::Captioned(self.source.into()),
             content: SectionContent::Table(headed_table(
-                model_spend_ranking
-                    .narrowest_to_widest
+                self.narrowest_to_widest
                     .map(|span| ColumnHeading::titled(span.heading)),
                 listed
                     .iter()
                     .map(|model| {
                         TableRecord::with_cells(
                             *model,
-                            model_spend_ranking.narrowest_to_widest.map(|span| {
-                                Quantity::spend(
-                                    span.models
-                                        .model_cost(model)
-                                        .unwrap_or_else(|| usd(Decimal::ZERO)),
-                                )
-                                .into()
-                            }),
+                            self.span_cells(|spend| spend.model == *model, &cell_quantity),
                         )
                     })
                     .chain((ranked.len() > LISTED_MODELS).then_some(other)),
             )),
         }
+    }
+
+    #[must_use]
+    pub fn token_table(&self) -> SectionBody {
+        self.per_model_table(|spends| {
+            Quantity::tokens(spends.iter().map(|spend| spend.tokens).sum())
+        })
+    }
+}
+
+impl<'ranking, const SPANS: usize> From<&ModelSpendRanking<'ranking, SPANS>> for SectionBody {
+    fn from(model_spend_ranking: &ModelSpendRanking<'ranking, SPANS>) -> Self {
+        model_spend_ranking.per_model_table(|spends| {
+            Quantity::spend(usd(spends.iter().map(|spend| *spend.cost.amount()).sum()))
+        })
     }
 }
 
@@ -261,9 +278,17 @@ impl<Source: SnapshotSource, const SPANS: usize> CardedNode for MostUsedModel<So
         from_parent: Self::FromParent<'node>,
         _parent_state: Self::ParentState<'node>,
     ) -> HoverCard {
-        self.gestures(config, from_parent).hover_card([from_parent
-            .source
-            .section(|_| SectionBody::from(&from_parent.ranking))])
+        self.gestures(config, from_parent).hover_card([
+            from_parent
+                .source
+                .section(|_| SectionBody::from(&from_parent.ranking)),
+            Section {
+                title: "Tokens",
+                ..from_parent
+                    .source
+                    .section(|_| from_parent.ranking.token_table())
+            },
+        ])
     }
 }
 

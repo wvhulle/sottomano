@@ -27,22 +27,23 @@ use sottomano_surfaces::{
         value_cells::{LabeledValue, ValueCell},
     },
     indicator_group_identity::NodeName,
-    localized_text::{
-        amount_text::spend_text,
-        localized_quantities::{DisplayUnit, Quantity},
-    },
+    localized_text::localized_quantities::{DisplayUnit, Quantity},
     shell_theme::{menu_row_metrics::menu_metrics, themed_text::panel_text},
 };
 use sottomano_system_readings::{
     SnapshotFetch, SnapshotSource,
     ai_usage_spend::{
-        openrouter_model_rankings::{ModelRankingInputs, OpenRouterModelRankings, ScoredModel},
+        openrouter_model_rankings::{
+            ModelRankingInputs, OpenRouterModelRankings, PriceCaps, ScoredModel,
+        },
         spend_money::usd,
-        token_quantities::{TokenCount, token_price::TokenPrice},
+        token_quantities::token_price::TokenPrice,
     },
     system_protocol_clients::dbus_desktop_buses::{OnBus, SystemBus},
 };
-use sottomano_toml_config::{Config, secrets::StoredSecret};
+use sottomano_toml_config::{
+    Config, panel_menus::services_menu::spend_budget::OpenRouterBudgetConfig, secrets::StoredSecret,
+};
 
 const LISTED_MODELS: NonZeroUsize = NonZeroUsize::new(16).unwrap();
 const INTELLIGENCE_INDEX_DECIMALS: u8 = 1;
@@ -64,9 +65,8 @@ pub fn best_models_section(rankings: &OpenRouterModelRankings) -> SectionBody {
     };
     SectionBody {
         caption: Caption::Captioned(format!(
-            "Tool-capable models up to {} blended per million tokens, by Intelligence Index from \
-             Artificial Analysis via OpenRouter.{unscored_note}",
-            spend_text(&(rankings.max_blended_price * TokenCount::ONE_MILLION))
+            "Tool-capable models within the price cap, by Intelligence Index from Artificial \
+             Analysis via OpenRouter.{unscored_note}"
         )),
         content: SectionContent::Table(
             headed_table(
@@ -81,6 +81,38 @@ pub fn best_models_section(rankings: &OpenRouterModelRankings) -> SectionBody {
             )
             .truncated_to(LISTED_MODELS),
         ),
+    }
+}
+
+fn configured_price_caps(budget: &OpenRouterBudgetConfig) -> PriceCaps {
+    PriceCaps {
+        input_cap: TokenPrice::quoted_per_million_tokens(usd(
+            budget.max_input_usd_per_million_tokens
+        )),
+        output_cap: TokenPrice::quoted_per_million_tokens(usd(
+            budget.max_output_usd_per_million_tokens
+        )),
+    }
+}
+
+fn price_cap_section(price_caps: PriceCaps) -> SectionBody {
+    SectionBody {
+        caption: Caption::Captioned(
+            "Highest price per million tokens a listed model may charge. Set \
+             max_input_usd_per_million_tokens and max_output_usd_per_million_tokens under \
+             [panel_menus.services.openrouter_credit]."
+                .into(),
+        ),
+        content: SectionContent::Table(dictionary_table([
+            LabeledValue::new(
+                "Input",
+                Quantity::spend(price_caps.input_cap.per_million_tokens()),
+            ),
+            LabeledValue::new(
+                "Output",
+                Quantity::spend(price_caps.output_cap.per_million_tokens()),
+            ),
+        ])),
     }
 }
 
@@ -113,8 +145,8 @@ fn scored_model_table_row(scored: &ScoredModel) -> TableRecord<5> {
                 INTELLIGENCE_INDEX_DECIMALS,
             )
             .into(),
-            Quantity::price_for(scored.input_price, TokenCount::ONE_MILLION).into(),
-            Quantity::price_for(scored.output_price, TokenCount::ONE_MILLION).into(),
+            Quantity::spend(scored.input_price.per_million_tokens()).into(),
+            Quantity::spend(scored.output_price.per_million_tokens()).into(),
             Quantity::tokens(scored.context_window).into(),
             ValueCell::Link {
                 label: "↗".to_owned(),
@@ -229,13 +261,8 @@ impl PanelNode for BestModels {
                 .keyed_snapshot_subscription::<OpenRouterModelRankings, ModelRankingInputs>(
                     ModelRankingInputs {
                         management_key: management_key.clone(),
-                        max_blended_price: TokenPrice::new(
-                            usd(config
-                                .panel_menus
-                                .services
-                                .openrouter_credit
-                                .max_blended_usd_per_million),
-                            TokenCount::ONE_MILLION,
+                        price_caps: configured_price_caps(
+                            &config.panel_menus.services.openrouter_credit,
                         ),
                     },
                     |bus, inputs| OnBus { bus, inputs },
@@ -259,6 +286,13 @@ impl CardedNode for BestModels {
     ) -> HoverCard {
         self.gestures(config, from_parent).hover_card([
             self.rankings.section(best_models_section),
+            Section {
+                title: "Price Cap",
+                badge: SectionBadge::ShellBuilt,
+                body: price_cap_section(configured_price_caps(
+                    &config.panel_menus.services.openrouter_credit,
+                )),
+            },
             Section {
                 title: "Sources",
                 badge: SectionBadge::ShellBuilt,

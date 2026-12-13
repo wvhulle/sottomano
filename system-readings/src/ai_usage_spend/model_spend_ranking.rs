@@ -1,11 +1,15 @@
 use std::fmt::{Display, Formatter, Result as FmtResult};
 
-use crate::ai_usage_spend::spend_money::{Money, usd};
+use crate::ai_usage_spend::{
+    spend_money::{Money, usd},
+    token_quantities::TokenCount,
+};
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct ModelSpend {
     pub model: String,
     pub cost: Money,
+    pub tokens: TokenCount,
 }
 
 #[derive(Debug, Clone, PartialEq, Default)]
@@ -43,6 +47,7 @@ impl FromIterator<ModelSpend> for ModelRanking {
                 {
                     Some(existing) => {
                         existing.cost = usd(existing.cost.amount() + spend.cost.amount());
+                        existing.tokens = existing.tokens + spend.tokens;
                     }
                     None => merged.push(spend),
                 }

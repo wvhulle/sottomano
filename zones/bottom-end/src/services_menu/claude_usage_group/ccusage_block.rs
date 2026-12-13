@@ -31,7 +31,7 @@ use sottomano_system_readings::{
     SnapshotFetch, SnapshotSource,
     ai_usage_spend::{
         calendar_spend_forecast::SpendBudget,
-        ccusage_cli_reports::BlockProjection,
+        ccusage_cli_reports::active_block_report::BlockProjection,
         claude_usage::{ClaudeCcusageBlock, ClaudeLocalLogs},
     },
 };
@@ -73,10 +73,14 @@ pub fn claude_ccusage_block_section(block: &ClaudeCcusageBlock, clock: Clock) ->
     let projection_rows = match active.projection {
         BlockProjection::Projected {
             cost_per_hour,
+            token_rate,
             projected_cost,
+            projected_tokens,
         } => vec![
             LabeledValue::new("Burn Rate", format!("{cost_per_hour}/h")),
+            LabeledValue::new("Token Rate", Quantity::token_rate(token_rate)),
             LabeledValue::new("Projected Cost", Quantity::spend(projected_cost)),
+            LabeledValue::new("Projected Tokens", Quantity::tokens(projected_tokens)),
         ],
         BlockProjection::Unprojected => Vec::new(),
     };
@@ -85,12 +89,16 @@ pub fn claude_ccusage_block_section(block: &ClaudeCcusageBlock, clock: Clock) ->
             "Estimated by ccusage from local Claude Code logs at API list prices.".into(),
         ),
         content: SectionContent::Table(dictionary_table(
-            once(LabeledValue::new("Cost", Quantity::spend(active.cost)))
-                .chain(projection_rows)
-                .chain(once(LabeledValue::new(
-                    "Ends In",
-                    ValueCell::duration(active.ends_at - clock.utc()),
-                ))),
+            [
+                LabeledValue::new("Cost", Quantity::spend(active.cost)),
+                LabeledValue::new("Tokens", Quantity::tokens(active.tokens.total_tokens())),
+            ]
+            .into_iter()
+            .chain(projection_rows)
+            .chain(once(LabeledValue::new(
+                "Ends In",
+                ValueCell::duration(active.ends_at - clock.utc()),
+            ))),
         )),
     }
 }

@@ -235,7 +235,8 @@ monthly_budget_usd = 40
 [panel_menus.services.openrouter_credit]
 monthly_budget_usd = 20
 daily_warning_usd = 5
-max_blended_usd_per_million = 4.0
+max_input_usd_per_million_tokens = 4.0
+max_output_usd_per_million_tokens = 4.0
 
 [panel_menus.session.tray.items.Signal_status_icon_1]
 icon = "shown"

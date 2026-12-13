@@ -10,6 +10,7 @@ pub mod pending_upgrades_group;
 pub mod spend_forecast_basis;
 pub mod spend_to_level;
 pub mod systemd_manager_group;
+pub mod token_breakdown_rows;
 
 use sottomano_panel_nodes::group_indicators::{
     node_tree::{DrawPlacement, NodeValue, PinState, Presence},

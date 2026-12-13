@@ -34,7 +34,8 @@ impl Default for CopilotCliBudgetConfig {
 pub struct OpenRouterBudgetConfig {
     pub monthly_budget_usd: u32,
     pub daily_warning_usd: u32,
-    pub max_blended_usd_per_million: Decimal,
+    pub max_input_usd_per_million_tokens: Decimal,
+    pub max_output_usd_per_million_tokens: Decimal,
 }
 
 impl Default for OpenRouterBudgetConfig {
@@ -42,7 +43,8 @@ impl Default for OpenRouterBudgetConfig {
         Self {
             monthly_budget_usd: 20,
             daily_warning_usd: 5,
-            max_blended_usd_per_million: Decimal::from(4),
+            max_input_usd_per_million_tokens: Decimal::from(4),
+            max_output_usd_per_million_tokens: Decimal::from(4),
         }
     }
 }

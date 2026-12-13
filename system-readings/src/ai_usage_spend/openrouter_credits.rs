@@ -13,6 +13,7 @@ use crate::{
         calendar_spend_forecast::{CalendarSpan, SpendBudget},
         model_spend_ranking::{ModelRanking, ModelSpend},
         spend_money::{Money, deserialize_usd, usd},
+        token_quantities::TokenCount,
         usage_quota::Quota,
     },
     delivery_cadence_drivers::{DeliveryCadence, PeriodicPolling},
@@ -51,6 +52,8 @@ struct Usage {
     model: Option<String>,
     #[serde(rename = "total_usage", deserialize_with = "deserialize_usd")]
     cost: Money,
+    #[serde(rename = "tokens_total")]
+    tokens: TokenCount,
 }
 
 impl Usage {
@@ -87,6 +90,7 @@ impl SpanSpend {
                 Some(ModelSpend {
                     model: short_model(usage.model.as_deref()?),
                     cost: usage.cost,
+                    tokens: usage.tokens,
                 })
             })
             .collect();
@@ -315,7 +319,7 @@ async fn hourly_usage_since(
 ) -> Result<Vec<Usage>, AuthenticatedFetchError> {
     let start = first_day.starts_at();
     let payload = json!({
-        "metrics": ["total_usage"],
+        "metrics": ["total_usage", "tokens_total"],
         "dimensions": ["model"],
         "granularity": "hour",
         "time_range": { "start": rfc3339(start), "end": rfc3339(Utc::now()) },

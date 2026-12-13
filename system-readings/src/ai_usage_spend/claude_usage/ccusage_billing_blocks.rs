@@ -10,7 +10,8 @@ use crate::{
     ai_usage_spend::{
         calendar_spend_forecast::SpendBudget,
         ccusage_cli_reports::{
-            self, Agent, BillingBlock, Period, RecentUsage, TRANSCRIPT_REREAD_MINIMUM_GAP,
+            self, Agent, Period, RecentUsage, TRANSCRIPT_REREAD_MINIMUM_GAP,
+            active_block_report::{self, BillingBlock},
         },
         claude_usage::SubscriptionCoverage,
         usage_quota::Quota,
@@ -118,7 +119,7 @@ impl SnapshotSource for ClaudeCcusageBlock {
 
 impl ClaudeCcusageBlock {
     async fn read() -> Result<Self, Error> {
-        Ok(ccusage_cli_reports::active_blocks(Agent::ClaudeCode)
+        Ok(active_block_report::active_blocks(Agent::ClaudeCode)
             .await?
             .into_iter()
             .next()

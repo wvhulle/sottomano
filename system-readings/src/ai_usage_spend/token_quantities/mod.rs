@@ -1,3 +1,4 @@
+pub mod token_breakdown;
 pub mod token_price;
 
 use std::{iter::Sum, ops::Add, time::Duration};
@@ -5,7 +6,7 @@ use std::{iter::Sum, ops::Add, time::Duration};
 use serde::Deserialize;
 use uom::si::{
     f64::{Frequency, Ratio},
-    frequency::hertz,
+    frequency::{cycle_per_minute, hertz},
     ratio::ratio,
 };
 
@@ -20,12 +21,16 @@ pub struct TokenRate {
     pub token_frequency: Frequency,
 }
 
-impl TokenCount {
-    pub const ZERO: Self = Self { token_total: 0 };
-    pub const ONE_MILLION: Self = Self {
-        token_total: 1_000_000,
-    };
+impl TokenRate {
+    #[must_use]
+    pub fn per_minute(tokens_per_minute: f64) -> Self {
+        Self {
+            token_frequency: Frequency::new::<cycle_per_minute>(tokens_per_minute),
+        }
+    }
+}
 
+impl TokenCount {
     #[must_use]
     pub fn checked_sub(self, earlier: Self) -> Option<Self> {
         self.token_total

@@ -18,7 +18,10 @@ use sottomano_surfaces::{
 };
 use sottomano_system_readings::ai_usage_spend::{
     calendar_spend_forecast::{CalendarSpan, SpendBudget},
-    ccusage_cli_reports::{BillingBlock, BlockProjection, Period, RecentUsage, Usage},
+    ccusage_cli_reports::{
+        Period, RecentUsage, Usage,
+        active_block_report::{BillingBlock, BlockProjection},
+    },
     claude_usage::{
         ClaudeCcusageBlock, ClaudeCcusageModels, ClaudeCcusagePeriods, ClaudeUsageWindows,
         ExtraAllowance, ExtraSpend, ExtraStatus, ExtraUsage, ExtraUsageOffer, SonnetWindow,
@@ -27,7 +30,7 @@ use sottomano_system_readings::ai_usage_spend::{
     model_spend_ranking::{ModelRanking, ModelSpend},
     spend_money::{Money, usd},
     subscription_plan::SubscriptionPlan,
-    token_quantities::TokenCount,
+    token_quantities::{TokenCount, TokenRate, token_breakdown::TokenBreakdown},
 };
 use sottomano_toml_config::{Config, screen_edges::Position};
 use uom::si::{f64::Ratio, ratio::percent};
@@ -129,18 +132,30 @@ fn dollar_cents(cents: i64) -> Money {
     usd(Decimal::new(cents, 2))
 }
 
-fn ranked_models(model_cents: &[(&str, i64)]) -> ModelRanking {
-    model_cents
-        .iter()
-        .map(|&(model, cents)| ModelSpend {
-            model: model.to_owned(),
-            cost: dollar_cents(cents),
-        })
-        .collect()
+fn model_spend(model: &str, cents: i64, token_total: u64) -> ModelSpend {
+    ModelSpend {
+        model: model.to_owned(),
+        cost: dollar_cents(cents),
+        tokens: TokenCount { token_total },
+    }
 }
 
-fn logged_period(span: CalendarSpan, tokens: TokenCount, model_cents: &[(&str, i64)]) -> Period {
-    let models = ranked_models(model_cents);
+fn token_breakdown(input: u64, output: u64, cache_write: u64, cache_read: u64) -> TokenBreakdown {
+    TokenBreakdown {
+        input_tokens: TokenCount { token_total: input },
+        output_tokens: TokenCount {
+            token_total: output,
+        },
+        cache_write_tokens: TokenCount {
+            token_total: cache_write,
+        },
+        cache_read_tokens: TokenCount {
+            token_total: cache_read,
+        },
+    }
+}
+
+fn logged_period(span: CalendarSpan, tokens: TokenBreakdown, models: ModelRanking) -> Period {
     Period {
         span,
         usage: Usage {
@@ -151,24 +166,33 @@ fn logged_period(span: CalendarSpan, tokens: TokenCount, model_cents: &[(&str, i
     }
 }
 
-fn today_model_cents() -> [(&'static str, i64); 2] {
-    [(OPUS_MODEL, 1_842), (SONNET_MODEL, 391)]
+fn today_models() -> ModelRanking {
+    [
+        model_spend(OPUS_MODEL, 1_842, 4_210_000),
+        model_spend(SONNET_MODEL, 391, 602_000),
+    ]
+    .into_iter()
+    .collect()
 }
 
-fn week_model_cents() -> [(&'static str, i64); 3] {
+fn week_models() -> ModelRanking {
     [
-        (OPUS_MODEL, 6_920),
-        (SONNET_MODEL, 2_315),
-        (HAIKU_MODEL, 148),
+        model_spend(OPUS_MODEL, 6_920, 13_960_000),
+        model_spend(SONNET_MODEL, 2_315, 3_180_000),
+        model_spend(HAIKU_MODEL, 148, 250_000),
     ]
+    .into_iter()
+    .collect()
 }
 
-fn month_model_cents() -> [(&'static str, i64); 3] {
+fn month_models() -> ModelRanking {
     [
-        (OPUS_MODEL, 9_871),
-        (SONNET_MODEL, 3_604),
-        (HAIKU_MODEL, 262),
+        model_spend(OPUS_MODEL, 9_871, 20_715_000),
+        model_spend(SONNET_MODEL, 3_604, 4_910_000),
+        model_spend(HAIKU_MODEL, 262, 420_000),
     ]
+    .into_iter()
+    .collect()
 }
 
 fn local_log_periods(clock: Clock) -> ClaudeCcusagePeriods {
@@ -177,24 +201,18 @@ fn local_log_periods(clock: Clock) -> ClaudeCcusagePeriods {
         recent: RecentUsage {
             today: logged_period(
                 CalendarSpan::day(today),
-                TokenCount {
-                    token_total: 4_812_000,
-                },
-                &today_model_cents(),
+                token_breakdown(1_200, 38_400, 301_000, 4_471_400),
+                today_models(),
             ),
             week: logged_period(
                 CalendarSpan::week_containing(today),
-                TokenCount {
-                    token_total: 17_390_000,
-                },
-                &week_model_cents(),
+                token_breakdown(4_300, 141_700, 1_087_000, 16_157_000),
+                week_models(),
             ),
             month: logged_period(
                 CalendarSpan::month_containing(today),
-                TokenCount {
-                    token_total: 26_045_000,
-                },
-                &month_model_cents(),
+                token_breakdown(6_500, 212_500, 1_628_000, 24_198_000),
+                month_models(),
             ),
         },
         budget: SpendBudget {
@@ -206,10 +224,15 @@ fn local_log_periods(clock: Clock) -> ClaudeCcusagePeriods {
 fn active_billing_block(clock: Clock) -> ClaudeCcusageBlock {
     ClaudeCcusageBlock::Active(BillingBlock {
         cost: dollar_cents(1_274),
+        tokens: token_breakdown(870, 25_430, 199_000, 2_959_700),
         ends_at: clock.utc() + TimeDelta::minutes(95),
         projection: BlockProjection::Projected {
             cost_per_hour: dollar_cents(397),
+            token_rate: TokenRate::per_minute(3_920.0),
             projected_cost: dollar_cents(1_903),
+            projected_tokens: TokenCount {
+                token_total: 4_757_500,
+            },
         },
     })
 }
@@ -217,8 +240,8 @@ fn active_billing_block(clock: Clock) -> ClaudeCcusageBlock {
 fn subscription_model_ranking() -> ClaudeCcusageModels {
     ClaudeCcusageModels {
         subscription_coverage: SubscriptionCoverage::Covered,
-        today: ranked_models(&today_model_cents()),
-        week: ranked_models(&week_model_cents()),
-        month: ranked_models(&month_model_cents()),
+        today: today_models(),
+        week: week_models(),
+        month: month_models(),
     }
 }

@@ -1,3 +1,5 @@
+pub mod active_block_report;
+
 use std::{
     env,
     path::PathBuf,
@@ -14,7 +16,7 @@ use crate::{
         calendar_spend_forecast::{CalendarSpan, SpendBudget},
         model_spend_ranking::{ModelRanking, ModelSpend},
         spend_money::{Money, usd},
-        token_quantities::TokenCount,
+        token_quantities::{TokenCount, token_breakdown::TokenBreakdown},
         usage_quota::Quota,
     },
     backing_service_availability::Availability,
@@ -112,7 +114,7 @@ impl Agent {
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct Usage {
-    pub tokens: TokenCount,
+    pub tokens: TokenBreakdown,
     pub cost: Money,
     pub models: ModelRanking,
 }
@@ -120,7 +122,7 @@ pub struct Usage {
 impl Usage {
     #[must_use]
     pub fn activity(&self) -> UsageActivity {
-        if self.tokens > TokenCount::ZERO || self.cost.is_positive() {
+        if self.tokens.total_tokens() > TokenCount::default() || self.cost.is_positive() {
             UsageActivity::Active
         } else {
             UsageActivity::Idle
@@ -158,75 +160,6 @@ pub struct RecentUsage {
     pub month: Period,
 }
 
-#[derive(Debug, Clone, PartialEq)]
-pub struct BillingBlock {
-    pub cost: Money,
-    pub ends_at: DateTime<Utc>,
-    pub projection: BlockProjection,
-}
-
-#[derive(Debug, Clone, PartialEq)]
-pub enum BlockProjection {
-    Projected {
-        cost_per_hour: Money,
-        projected_cost: Money,
-    },
-    Unprojected,
-}
-
-#[derive(Deserialize)]
-struct BlocksReport {
-    blocks: Vec<Block>,
-}
-
-#[derive(Deserialize)]
-#[serde(rename_all = "camelCase")]
-struct Block {
-    #[serde(rename = "costUSD")]
-    cost_usd: Decimal,
-    end_time: DateTime<Utc>,
-    burn_rate: Option<BurnRate>,
-    projection: Option<Projection>,
-}
-
-#[derive(Deserialize)]
-#[serde(rename_all = "camelCase")]
-struct BurnRate {
-    cost_per_hour: Decimal,
-}
-
-#[derive(Deserialize)]
-#[serde(rename_all = "camelCase")]
-struct Projection {
-    total_cost: Decimal,
-}
-
-impl From<Block> for BillingBlock {
-    fn from(block: Block) -> Self {
-        BillingBlock {
-            cost: usd(block.cost_usd),
-            ends_at: block.end_time,
-            projection: block_projection(block.burn_rate, block.projection),
-        }
-    }
-}
-
-fn block_projection(
-    burn_rate: Option<BurnRate>,
-    projection: Option<Projection>,
-) -> BlockProjection {
-    let Some(burn_rate) = burn_rate else {
-        return BlockProjection::Unprojected;
-    };
-    let Some(projection) = projection else {
-        return BlockProjection::Unprojected;
-    };
-    BlockProjection::Projected {
-        cost_per_hour: usd(burn_rate.cost_per_hour),
-        projected_cost: usd(projection.total_cost),
-    }
-}
-
 #[derive(Deserialize)]
 struct DailyReport {
     daily: Vec<DayTotals>,
@@ -242,7 +175,8 @@ struct DayTotals {
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct Totals {
-    total_tokens: TokenCount,
+    #[serde(flatten)]
+    tokens: TokenBreakdown,
     total_cost: Decimal,
     model_breakdowns: Vec<ModelBreakdown>,
 }
@@ -252,6 +186,8 @@ struct Totals {
 struct ModelBreakdown {
     model_name: String,
     cost: Decimal,
+    #[serde(flatten)]
+    tokens: TokenBreakdown,
 }
 
 impl DailyReport {
@@ -265,7 +201,7 @@ impl DailyReport {
         Period {
             span,
             usage: Usage {
-                tokens: days.iter().map(|totals| totals.total_tokens).sum(),
+                tokens: days.iter().map(|totals| totals.tokens).sum(),
                 cost: usd(days.iter().map(|totals| totals.total_cost).sum()),
                 models: days
                     .iter()
@@ -273,6 +209,7 @@ impl DailyReport {
                     .map(|breakdown| ModelSpend {
                         model: breakdown.model_name.clone(),
                         cost: usd(breakdown.cost),
+                        tokens: breakdown.tokens.total_tokens(),
                     })
                     .collect(),
             },
@@ -302,14 +239,6 @@ pub async fn recent(agent: Agent) -> Result<RecentUsage, Error> {
     Ok(report.recent(today))
 }
 
-pub async fn active_blocks(agent: Agent) -> Result<Vec<BillingBlock>, Error> {
-    let mut args = agent.report_args("blocks");
-    args.extend(["--active", "--json"]);
-    let report: BlocksReport =
-        serde_json::from_str(&shell_command_output::background_output(PROGRAM, &args).await?)?;
-    Ok(report.blocks.into_iter().map(BillingBlock::from).collect())
-}
-
 async fn report(agent: Agent, period: &'static str, since: &str) -> Result<String, Error> {
     let mut args = agent.report_args(period);
     args.extend(["--since", since, "--json"]);
@@ -321,3 +250,6 @@ pub enum UsageActivity {
     Active,
     Idle,
 }
+
+#[cfg(test)]
+mod daily_report_tests;
