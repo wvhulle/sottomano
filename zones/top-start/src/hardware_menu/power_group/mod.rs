@@ -1,3 +1,5 @@
+use std::sync::Arc;
+
 use corredo::{
     engagement::Engagement,
     popovers::{MenuItem, MenuRow, MenuRowContent, MenuRowEmphasis, MenuRowLayout},
@@ -7,25 +9,25 @@ use iced::{
     Alignment, Element, Subscription,
     widget::{Row, Space, row},
 };
-use sottomano_panel_nodes::group_indicators::{
-    node_tree::{
-        AlertDeclaration, BusLink, CardedNode, DrawPlacement, GroupState, IndicatorState, Liveness,
-        NodeAction, NodeStateMessage, PanelItem, PanelNode, PinState, Presence,
-    },
-    subscribed_snapshot::SubscribedSnapshot,
+use sottomano_panel_nodes::group_indicators::node_tree::{
+    AlertDeclaration, BusLink, CardedNode, DrawPlacement, GroupState, IndicatorState, Liveness,
+    NodeAction, NodeStateMessage, PanelItem, PanelNode, PinState, Presence,
 };
 use sottomano_surfaces::{
-    background_runtime::clock::Clock,
+    background_runtime::{background_work::push_polled_subscription, clock::Clock},
     glyph_icons::{
         icon_glyph::IconGlyph,
         phosphor::{Phosphor, Weight},
     },
-    hover_cards::hover_card_body::hover_card_source_delivery::{AlertWatch, HoverCard},
+    hover_cards::{
+        hover_card_body::shown_hover_card::{AlertWatch, HoverCard},
+        latest_source_value::LatestSourceValue,
+    },
     indicator_group_identity::{IndicatorGroupFamily, IndicatorGroupIdentity, NodeName},
     shell_theme::menu_row_metrics::menu_metrics,
 };
 use sottomano_system_readings::{
-    SnapshotFetch,
+    Source,
     battery_power_profiles::{battery_time_forecast::ChargeCurve, upower_battery_state::Battery},
     system_protocol_clients::dbus_desktop_buses::SystemBus,
 };
@@ -54,20 +56,16 @@ mod power_flow;
 mod power_profile;
 mod sample_spacing;
 
-#[derive(Default)]
-pub struct PowerReadings {
-    pub battery: SubscribedSnapshot<Battery>,
-    pub charge_curve: BatteryTimeIndicator,
-}
-
 #[derive(Clone, Copy)]
 pub struct PowerRowFromParent<'parent> {
-    pub readings: &'parent PowerReadings,
+    pub battery: &'parent LatestSourceValue<Battery>,
+    pub charge_curve: &'parent BatteryTimeIndicator,
     pub profile: &'parent PowerProfileControl,
 }
 
 pub struct PowerGroup {
-    pub readings: PowerReadings,
+    pub battery: LatestSourceValue<Battery>,
+    pub charge_curve: BatteryTimeIndicator,
     pub power_profile: PowerProfile,
     pub battery_charge: BatteryCharge,
     pub power_flow: PowerFlow,
@@ -78,7 +76,7 @@ pub struct PowerGroup {
 
 #[derive(Debug, Clone)]
 pub enum PowerMessage {
-    Battery(SnapshotFetch<Battery>),
+    Battery(Result<Arc<Battery>, <Battery as Source>::SourceError>),
     ChargeCurveLoaded(Box<ChargeCurve>),
     PowerProfile(PowerProfileMessage),
     BatteryCharge(NodeStateMessage),
@@ -106,18 +104,19 @@ impl PowerGroup {
         };
         Self {
             system_bus: BusLink::Disconnected,
-            readings: PowerReadings::default(),
+            battery: LatestSourceValue::default(),
+            charge_curve: BatteryTimeIndicator::default(),
             power_profile: PowerProfile {
                 system_bus: BusLink::Disconnected,
                 profile: PowerProfileControl::default(),
-                cpu_tuning: SubscribedSnapshot::default(),
+                cpu_tuning: LatestSourceValue::default(),
                 state: alerting_state(POWER_PROFILE_NAME),
             },
             battery_charge: BatteryCharge {
                 state: alerting_state(CHARGE_INDICATOR_NAME),
             },
             power_flow: PowerFlow {
-                charger: SubscribedSnapshot::default(),
+                charger: LatestSourceValue::default(),
                 state: alerting_state(POWER_FLOW_INDICATOR_NAME),
             },
             battery_time_left: BatteryTimeLeft {
@@ -132,20 +131,21 @@ impl PowerGroup {
 
     fn row_input(&self) -> PowerRowFromParent<'_> {
         PowerRowFromParent {
-            readings: &self.readings,
+            battery: &self.battery,
+            charge_curve: &self.charge_curve,
             profile: &self.power_profile.profile,
         }
     }
 
     fn icon_view<'node>(&self, config: &Config) -> Element<'node, PowerMessage> {
-        match self.readings.battery {
-            SubscribedSnapshot::Available { .. } => {
-                BatteryCharge::icon_view(config, &self.readings)
+        match self.battery {
+            LatestSourceValue::Current { .. } | LatestSourceValue::Stale { .. } => {
+                BatteryCharge::icon_view(config, &self.battery)
             }
-            SubscribedSnapshot::Unavailable { .. } => {
-                IconGlyph::from(Phosphor::Plug(Weight::Regular))
-                    .view(config.theme.font.icon_size_px, text_color)
-            }
+            LatestSourceValue::Awaiting
+            | LatestSourceValue::Absent(_)
+            | LatestSourceValue::Failed(_) => IconGlyph::from(Phosphor::Plug(Weight::Regular))
+                .view(config.theme.font.icon_size_px, text_color),
         }
     }
 
@@ -154,15 +154,25 @@ impl PowerGroup {
         config: &'node Config,
         place: DrawPlacement,
     ) -> Element<'node, PowerMessage> {
-        match (&self.readings.battery, place) {
-            (SubscribedSnapshot::Available { .. }, _) => {
-                BatteryCharge::value_view(config, &self.readings)
+        match (&self.battery, place) {
+            (LatestSourceValue::Current { .. } | LatestSourceValue::Stale { .. }, _) => {
+                BatteryCharge::value_view(config, &self.battery)
             }
-            (SubscribedSnapshot::Unavailable { .. }, DrawPlacement::PanelItem) => self
+            (
+                LatestSourceValue::Awaiting
+                | LatestSourceValue::Absent(_)
+                | LatestSourceValue::Failed(_),
+                DrawPlacement::PanelItem,
+            ) => self
                 .power_profile
                 .panel_view(config)
                 .map(PowerMessage::PowerProfile),
-            (SubscribedSnapshot::Unavailable { .. }, _) => Space::new().into(),
+            (
+                LatestSourceValue::Awaiting
+                | LatestSourceValue::Absent(_)
+                | LatestSourceValue::Failed(_),
+                _,
+            ) => Space::new().into(),
         }
     }
 
@@ -216,10 +226,11 @@ impl PowerGroup {
                             .map(PowerMessage::PowerFlow),
                     )
                 }),
-            (self
-                .battery_time_left
-                .presence(&self.readings, &self.power_profile.profile)
-                == Presence::Listed
+            (self.battery_time_left.presence(
+                &self.battery,
+                &self.charge_curve,
+                &self.power_profile.profile,
+            ) == Presence::Listed
                 && shown(&self.battery_time_left.state))
             .then(|| {
                 placed(
@@ -274,8 +285,7 @@ impl PowerGroup {
 
     #[must_use]
     pub fn presence_of_power_flow(&self) -> Presence {
-        let readings = &self.readings;
-        match readings.battery.get() {
+        match self.battery.get() {
             Some(_) => Presence::Listed,
             None => Presence::Unlisted,
         }
@@ -346,7 +356,7 @@ impl PanelNode for PowerGroup {
         match message {
             PowerMessage::Battery(delivery) => self.receive_battery(delivery, config, clock),
             PowerMessage::ChargeCurveLoaded(curve) => {
-                self.readings.charge_curve.loaded(curve);
+                self.charge_curve.loaded(curve);
                 NodeAction::None
             }
             PowerMessage::PowerProfile(message) => self
@@ -417,7 +427,7 @@ impl PanelNode for PowerGroup {
             .any(|liveness| *liveness != Liveness::Closed);
         let battery = if battery_readers_live {
             self.system_bus
-                .snapshot_subscription::<Battery>(|bus| bus)
+                .subscription(push_polled_subscription::<Battery>)
                 .map(PowerMessage::Battery)
         } else {
             Subscription::none()

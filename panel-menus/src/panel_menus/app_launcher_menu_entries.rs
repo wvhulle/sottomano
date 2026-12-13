@@ -10,6 +10,7 @@ use sottomano_panel_nodes::app_launcher_menu::{
     AppLauncherMenu, AppLauncherMessage, AppLauncherSubmenu, InspectedApp,
 };
 use sottomano_surfaces::{
+    background_runtime::clock::Clock,
     glyph_icons::{
         glyph_button::glyph_button,
         phosphor::{Phosphor, Weight},
@@ -69,6 +70,7 @@ fn app_entry<'view>(
     app: &LaunchableApp,
     icon_catalog: &IconCatalog,
     config: &Config,
+    clock: Clock,
     card_view: &dyn Fn(Vec<Section>) -> Option<Element<'view, GroupEvent>>,
     row_layout: MenuRowLayout,
 ) -> MenuEntry<'view, NodeKey, GroupEvent> {
@@ -101,7 +103,7 @@ fn app_entry<'view>(
     );
     let inspected_card = match &launcher_menu.inspected_app {
         InspectedApp::App(app_id) if *app_id == app.app_id => {
-            card_view(launcher_menu.app_hover_card(app_id))
+            card_view(launcher_menu.app_hover_card(app_id, config, clock))
         }
         InspectedApp::App(_) | InspectedApp::Nothing => None,
     };
@@ -144,6 +146,7 @@ pub fn app_launcher_entries<'view>(
     launcher_menu: &AppLauncherMenu,
     icon_catalog: &IconCatalog,
     config: &Config,
+    clock: Clock,
     output: &str,
     card_view: &dyn Fn(Vec<Section>) -> Option<Element<'view, GroupEvent>>,
 ) -> Vec<MenuEntry<'view, NodeKey, GroupEvent>> {
@@ -156,6 +159,7 @@ pub fn app_launcher_entries<'view>(
                 app,
                 icon_catalog,
                 config,
+                clock,
                 card_view,
                 frequent_layout,
             )
@@ -192,6 +196,7 @@ pub fn app_launcher_entries<'view>(
                         app,
                         icon_catalog,
                         config,
+                        clock,
                         card_view,
                         category_layout,
                     )

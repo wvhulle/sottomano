@@ -15,9 +15,9 @@ use sottomano_surfaces::{
     },
     hover_cards::{
         hover_card_body::{
-            Caption, SectionBody, SectionContent, dictionary_table,
-            hover_card_source_delivery::HoverCard,
+            Caption, SectionBody, SectionContent, dictionary_table, shown_hover_card::HoverCard,
         },
+        latest_source_value::LatestSourceValue,
         value_cells::LabeledValue,
     },
     indicator_group_identity::NodeName,
@@ -25,8 +25,6 @@ use sottomano_surfaces::{
 };
 use sottomano_system_readings::login_session_presence::logind_session_facts::SessionIdentity;
 use sottomano_toml_config::Config;
-
-use super::LoginSessionReadings;
 
 pub(super) const ACCOUNT_NAME: &str = "Account";
 
@@ -48,7 +46,7 @@ pub struct AccountRow {
 
 impl PanelNode for AccountRow {
     type Message = NodeStateMessage;
-    type FromParent<'parent> = &'parent LoginSessionReadings;
+    type FromParent<'parent> = &'parent LatestSourceValue<SessionIdentity>;
     type ParentState<'parent> = &'parent GroupState;
 
     fn view<'node>(
@@ -61,9 +59,9 @@ impl PanelNode for AccountRow {
     ) -> Element<'node, NodeStateMessage> {
         fn value_view<'node>(
             config: &'node Config,
-            readings: &'node LoginSessionReadings,
+            session_identity: &'node LatestSourceValue<SessionIdentity>,
         ) -> Element<'node, NodeStateMessage> {
-            NodeValue::from(&readings.identity).view(config, |identity| {
+            NodeValue::from(session_identity).view(config, |identity| {
                 if identity.user.is_empty() {
                     Space::new().into()
                 } else {
@@ -115,8 +113,8 @@ impl CardedNode for AccountRow {
         from_parent: Self::FromParent<'node>,
         _parent_state: Self::ParentState<'node>,
     ) -> HoverCard {
-        let readings = from_parent;
-        let sections = { readings.identity.section(account_section) };
+        let session_identity = from_parent;
+        let sections = { session_identity.section(account_section) };
         self.gestures(config, from_parent).hover_card([sections])
     }
 }

@@ -17,10 +17,10 @@ use self::{
     gtk_menu_item_tree::{GtkActionDescriptions, gtk_menu_bar, loaded_menu_items},
 };
 use crate::{
-    delivery_cadence_drivers::ChangeTriggerStreams,
     desktop_windows_apps::{
         application_menu_nodes::MenuNode, dbusmenu_menu_bar_layout::introspected_node,
     },
+    source_loops::ChangeTriggerStreams,
 };
 
 const MENU_BAR_SUFFIX: &str = "/menus/menubar";

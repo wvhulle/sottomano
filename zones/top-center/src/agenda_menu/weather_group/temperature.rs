@@ -1,14 +1,13 @@
+use std::sync::Arc;
+
 use corredo::{
     popovers::{MenuRow, MenuRowContent},
     theming::text_color,
 };
 use iced::{Element, alignment::Horizontal};
-use sottomano_panel_nodes::group_indicators::{
-    node_tree::{
-        CardedNode, DrawPlacement, GroupState, IndicatorState, NodeAction, NodeStateMessage,
-        NodeValue, PanelItem, PanelNode,
-    },
-    subscribed_snapshot::SubscribedSnapshot,
+use sottomano_panel_nodes::group_indicators::node_tree::{
+    CardedNode, DrawPlacement, GroupState, IndicatorState, NodeAction, NodeStateMessage, NodeValue,
+    PanelItem, PanelNode,
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
@@ -16,9 +15,10 @@ use sottomano_surfaces::{
     hover_cards::{
         hover_card_body::{
             Caption, SectionBody, SectionContent, dictionary_table, headed_grouped_table,
-            hover_card_source_delivery::HoverCard,
+            shown_hover_card::HoverCard,
         },
         keyed_record_table::{ColumnHeading, TableRecord},
+        latest_source_value::LatestSourceValue,
         value_cells::{LabeledValue, ValueCell},
     },
     indicator_group_identity::NodeName,
@@ -26,7 +26,7 @@ use sottomano_surfaces::{
     shell_theme::{menu_row_metrics::menu_metrics, themed_text::panel_figures},
 };
 use sottomano_system_readings::{
-    SnapshotFetch, SnapshotSource,
+    Source,
     weather::open_meteo_temperature::{
         HourlyForecast, HourlyTemperature, SkyCondition, Temperature,
     },
@@ -109,13 +109,13 @@ fn weather_temperature(temperature: ThermodynamicTemperature) -> Quantity {
 }
 
 pub struct OutsideTemperature {
-    pub temperature: SubscribedSnapshot<Temperature>,
+    pub temperature: LatestSourceValue<Temperature>,
     pub state: IndicatorState,
 }
 
 #[derive(Debug, Clone)]
 pub enum OutsideTemperatureMessage {
-    Temperature(SnapshotFetch<Temperature>),
+    Temperature(Result<Arc<Temperature>, <Temperature as Source>::SourceError>),
     State(NodeStateMessage),
 }
 
@@ -186,7 +186,7 @@ impl PanelNode for OutsideTemperature {
     ) -> NodeAction<OutsideTemperatureMessage> {
         match message {
             OutsideTemperatureMessage::Temperature(delivery) => {
-                self.temperature.receive(delivery, clock);
+                self.temperature.receive_polled(delivery, clock);
                 NodeAction::None
             }
             OutsideTemperatureMessage::State(message) => self.state.update(message, parent_state),
@@ -208,7 +208,10 @@ impl CardedNode for OutsideTemperature {
     ) -> HoverCard {
         self.gestures(config, from_parent).hover_card([
             self.temperature.section(temperature_section),
-            self.temperature.derived_section(hourly_temperature_section),
+            self.temperature
+                .titled_section("Hourly temperature", |temperature_value| {
+                    hourly_temperature_section(&HourlyForecast::from(temperature_value))
+                }),
         ])
     }
 }

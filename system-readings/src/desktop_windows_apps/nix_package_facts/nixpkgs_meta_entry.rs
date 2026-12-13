@@ -8,7 +8,7 @@ use crate::{
         nix_package_facts::{
             Definition, Generation, NixpkgsEntry, NixpkgsListing, PackageHomepage, PackageLicense,
         },
-        nix_store_provenance::{StorePackage, below_derivation},
+        nix_store_packages::{StorePackage, below_derivation},
     },
     system_protocol_clients::shell_command_output,
 };

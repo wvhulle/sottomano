@@ -1,4 +1,4 @@
-use std::num::NonZeroU32;
+use std::{num::NonZeroU32, sync::Arc};
 
 use sottomano_bottom_end_zone::{
     BottomEndMessage,
@@ -48,14 +48,16 @@ pub fn group(config: &Config, clock: Clock) -> ShowcasedGroup {
 
 fn session_indicators() -> [LoginSessionMessage; 2] {
     [
-        LoginSessionMessage::Kernel(KernelMessage::System(Ok(OperatingSystemIdentity {
-            hostname: "workstation".to_owned(),
-            kernel: "6.18.2".to_owned(),
-            operating_system: "NixOS 26.05 (Yarara)".to_owned(),
-            distribution_ids: vec!["nixos".to_owned()],
-            chassis: Chassis::Desktop,
-        }))),
-        LoginSessionMessage::Identity(Ok(SessionIdentity {
+        LoginSessionMessage::Kernel(KernelMessage::System(Ok(Arc::new(
+            OperatingSystemIdentity {
+                hostname: "workstation".to_owned(),
+                kernel: "6.18.2".to_owned(),
+                operating_system: "NixOS 26.05 (Yarara)".to_owned(),
+                distribution_ids: vec!["nixos".to_owned()],
+                chassis: Chassis::Desktop,
+            },
+        )))),
+        LoginSessionMessage::Identity(Ok(Arc::new(SessionIdentity {
             user: "demo".to_owned(),
             uid: 1000,
             seat: "seat0".to_owned(),
@@ -65,13 +67,13 @@ fn session_indicators() -> [LoginSessionMessage; 2] {
             login_manager: "greetd".to_owned(),
             desktop: DesktopName::Named("niri".to_owned()),
             session_type: "wayland".to_owned(),
-        })),
+        }))),
     ]
 }
 
 pub fn on_hover() -> Vec<PanelMenusMessage> {
     vec![session_message(LoginSessionMessage::Compositor(
-        CompositorMessage::Graphical(Ok(niri_graphical_session())),
+        CompositorMessage::Graphical(Ok(Arc::new(niri_graphical_session()))),
     ))]
 }
 

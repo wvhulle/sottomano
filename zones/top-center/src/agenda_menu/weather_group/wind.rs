@@ -1,3 +1,5 @@
+use std::sync::Arc;
+
 use corredo::popovers::{MenuRow, MenuRowContent};
 use iced::Element;
 use sottomano_panel_nodes::group_indicators::{
@@ -6,13 +8,13 @@ use sottomano_panel_nodes::group_indicators::{
         CardedNode, DrawPlacement, GroupState, IndicatorState, NodeAction, NodeStateMessage,
         NodeValue, PanelItem, PanelNode,
     },
-    subscribed_snapshot::SubscribedSnapshot,
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
     glyph_icons::{icon_glyph::IconGlyph, weather_icons::WeatherIcon},
     hover_cards::{
-        hover_card_body::{SectionBody, dictionary_table, hover_card_source_delivery::HoverCard},
+        hover_card_body::{SectionBody, dictionary_table, shown_hover_card::HoverCard},
+        latest_source_value::LatestSourceValue,
         value_cells::LabeledValue,
     },
     indicator_group_identity::NodeName,
@@ -22,7 +24,7 @@ use sottomano_surfaces::{
         themed_text::panel_figures,
     },
 };
-use sottomano_system_readings::{SnapshotFetch, SnapshotSource, weather::open_meteo_wind::Wind};
+use sottomano_system_readings::{Source, weather::open_meteo_wind::Wind};
 use sottomano_toml_config::{Config, severity::Severity};
 
 #[must_use]
@@ -45,13 +47,13 @@ fn wind_severity(wind: &Wind) -> Severity {
 }
 
 pub struct WindForce {
-    pub wind: SubscribedSnapshot<Wind>,
+    pub wind: LatestSourceValue<Wind>,
     pub state: IndicatorState,
 }
 
 #[derive(Debug, Clone)]
 pub enum WindForceMessage {
-    Wind(SnapshotFetch<Wind>),
+    Wind(Result<Arc<Wind>, <Wind as Source>::SourceError>),
     State(NodeStateMessage),
 }
 
@@ -125,7 +127,7 @@ impl PanelNode for WindForce {
     ) -> NodeAction<WindForceMessage> {
         match message {
             WindForceMessage::Wind(delivery) => {
-                self.wind.receive(delivery, clock);
+                self.wind.receive_polled(delivery, clock);
                 match self.wind.get() {
                     Some(wind) => self.state.raised(
                         NodeAlert::from(wind_severity(wind)),

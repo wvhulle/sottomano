@@ -9,12 +9,10 @@ use super::{
     PortableMediaDevices,
 };
 use crate::{
-    SnapshotFetch,
-    delivery_cadence_drivers::PeriodicPolling,
     host_machine_identity::udev_hardware_identity::{HardwareText, sysfs_attribute},
     system_protocol_clients::{
         dbus_change_signals::{change_triggers, properties_changed_rule, signal_rule},
-        protocol_peer_reconnects::subscribed,
+        peer_subscription::subscribed,
     },
 };
 
@@ -22,7 +20,7 @@ const KMTP_DAEMON_INTERFACE: &str = "org.kde.kmtp.Daemon";
 const KMTP_STORAGE_INTERFACE: &str = "org.kde.kmtp.Storage";
 const SOLID_UDEV_PREFIX: &str = "/org/kde/solid/udev";
 const BUS_READS_IN_FLIGHT: usize = 4;
-const UNLOCK_RECHECK: PeriodicPolling = PeriodicPolling::every(Duration::from_secs(10));
+const UNLOCK_RECHECK: Duration = Duration::from_secs(10);
 
 #[proxy(
     interface = "org.kde.kmtp.Daemon",
@@ -67,16 +65,13 @@ trait KmtpStorage {
     fn free_space_in_bytes(&self) -> zbus::Result<u64>;
 }
 
-pub(super) fn deliveries(
+pub(super) fn daemon_triggers(
     session: Connection,
-) -> impl Stream<Item = SnapshotFetch<PortableMediaDevices>> + Send {
-    let read_connection = session.clone();
-    UNLOCK_RECHECK.triggered_deliveries(
-        subscribed(session, |signal_connection| async move {
-            daemon_change_triggers(signal_connection).await
-        }),
-        move || read_daemon_devices(read_connection.clone()),
-    )
+) -> impl Stream<Item = Result<(), PortableDeviceReadError>> + Send + 'static {
+    subscribed(session, |signal_connection| async move {
+        daemon_change_triggers(signal_connection).await
+    })
+    .map(|trigger| trigger.map_err(PortableDeviceReadError::from))
 }
 
 async fn daemon_change_triggers(
@@ -92,7 +87,7 @@ async fn daemon_change_triggers(
     .await
 }
 
-async fn read_daemon_devices(
+pub(super) async fn read_daemon_devices(
     session: Connection,
 ) -> Result<PortableMediaDevices, PortableDeviceReadError> {
     let daemon = KmtpDaemonProxy::builder(&session)

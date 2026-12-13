@@ -6,12 +6,11 @@ use std::{
 };
 
 use bytesize::ByteSize;
-use futures::Stream;
 
 use crate::{
-    SnapshotFetch, SnapshotSource,
+    PolledSource, Source,
+    blocking_background_work::blocking_poll,
     container_family_snapshots::{FamilyDetails, FamilyListings},
-    delivery_cadence_drivers::{DeliveryCadence, PeriodicPolling},
     qemu_virtual_machines::procfs_qemu_processes::account_names_by_uid,
     system_protocol_clients::{
         procfs_process_scan::{ScannedProcess, scan_processes},
@@ -19,7 +18,7 @@ use crate::{
     },
 };
 
-const APPTAINER_PROBE_POLLING: PeriodicPolling = PeriodicPolling::every(PROBE_POLL_PERIOD);
+const APPTAINER_PROBE_POLLING: Duration = PROBE_POLL_PERIOD;
 
 const CONTAINER_POLL_PERIOD: Duration = Duration::from_secs(5);
 const PROBE_POLL_PERIOD: Duration = Duration::from_secs(30);
@@ -32,22 +31,28 @@ pub struct ApptainerProbe {
     pub running_count: usize,
 }
 
-impl SnapshotSource for ApptainerProbe {
-    type Error = FileReadError;
-    type StreamInputs = ();
+impl Source for ApptainerProbe {
+    type SourceError = FileReadError;
+    type SourceInputs = ();
 
     const NAME: &'static str = "Apptainer presence";
+}
 
-    fn snapshot_stream((): Self::StreamInputs) -> impl Stream<Item = SnapshotFetch<Self>> + Send {
-        APPTAINER_PROBE_POLLING.blocking_poll_deliveries(|| {
+impl PolledSource for ApptainerProbe {
+    const POLL_PERIOD: Duration = APPTAINER_PROBE_POLLING;
+
+    type PollState = ();
+
+    async fn poll(
+        (): &Self::SourceInputs,
+        _poll_state: &mut (),
+    ) -> Result<Self, Self::SourceError> {
+        blocking_poll(move || {
             Ok(ApptainerProbe {
                 running_count: counted_runtime_parents(),
             })
         })
-    }
-
-    fn delivery_cadence(&self) -> DeliveryCadence {
-        DeliveryCadence::PeriodicPolling(APPTAINER_PROBE_POLLING)
+        .await
     }
 }
 
@@ -61,19 +66,23 @@ pub struct ApptainerContainerListing {
     pub container_name: String,
 }
 
-impl SnapshotSource for FamilyListings<ApptainerContainerListing> {
-    type Error = FileReadError;
-    type StreamInputs = ();
+impl Source for FamilyListings<ApptainerContainerListing> {
+    type SourceError = FileReadError;
+    type SourceInputs = ();
 
     const NAME: &'static str = "Apptainer container names";
+}
 
-    fn snapshot_stream((): Self::StreamInputs) -> impl Stream<Item = SnapshotFetch<Self>> + Send {
-        PeriodicPolling::every(CONTAINER_POLL_PERIOD)
-            .blocking_poll_deliveries(named_runtime_parents)
-    }
+impl PolledSource for FamilyListings<ApptainerContainerListing> {
+    const POLL_PERIOD: Duration = CONTAINER_POLL_PERIOD;
 
-    fn delivery_cadence(&self) -> DeliveryCadence {
-        DeliveryCadence::PeriodicPolling(PeriodicPolling::every(CONTAINER_POLL_PERIOD))
+    type PollState = ();
+
+    async fn poll(
+        (): &Self::SourceInputs,
+        _poll_state: &mut (),
+    ) -> Result<Self, Self::SourceError> {
+        blocking_poll(named_runtime_parents).await
     }
 }
 
@@ -140,18 +149,23 @@ pub struct ApptainerContainer {
     pub memory_in_use: ByteSize,
 }
 
-impl SnapshotSource for FamilyDetails<ApptainerContainer> {
-    type Error = FileReadError;
-    type StreamInputs = ();
+impl Source for FamilyDetails<ApptainerContainer> {
+    type SourceError = FileReadError;
+    type SourceInputs = ();
 
     const NAME: &'static str = "Apptainer containers";
+}
 
-    fn snapshot_stream((): Self::StreamInputs) -> impl Stream<Item = SnapshotFetch<Self>> + Send {
-        PeriodicPolling::every(CONTAINER_POLL_PERIOD).blocking_poll_deliveries(scanned_containers)
-    }
+impl PolledSource for FamilyDetails<ApptainerContainer> {
+    const POLL_PERIOD: Duration = CONTAINER_POLL_PERIOD;
 
-    fn delivery_cadence(&self) -> DeliveryCadence {
-        DeliveryCadence::PeriodicPolling(PeriodicPolling::every(CONTAINER_POLL_PERIOD))
+    type PollState = ();
+
+    async fn poll(
+        (): &Self::SourceInputs,
+        _poll_state: &mut (),
+    ) -> Result<Self, Self::SourceError> {
+        blocking_poll(scanned_containers).await
     }
 }
 

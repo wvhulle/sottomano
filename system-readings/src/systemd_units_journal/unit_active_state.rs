@@ -8,14 +8,14 @@ use super::{
     ManagerProxy, ScopedSystemdUnit, UNIT_INTERFACE, UnitProxy, connect_systemd_bus, systemd_signal,
 };
 use crate::{
-    SnapshotFetch, SnapshotSource,
+    PushedSource, Source,
     backing_service_availability::Availability,
     container_run_state::RunChange,
-    delivery_cadence_drivers::{ChangeTriggerStreams, DeliveryCadence},
+    source_loops::ChangeTriggerStreams,
     system_protocol_clients::{
         dbus_change_signals::change_triggers,
         dbus_desktop_buses::{OnBus, ScopeBus},
-        protocol_peer_reconnects::subscribed,
+        peer_subscription::subscribed,
     },
     systemd_units_journal::SystemdUnitScope,
 };
@@ -74,20 +74,18 @@ pub struct UnitActiveState {
     pub activity: UnitActivity,
 }
 
-impl SnapshotSource for UnitActiveState {
-    type Error = zbus::Error;
-    type StreamInputs = OnBus<ScopeBus, ScopedSystemdUnit>;
+impl Source for UnitActiveState {
+    type SourceError = zbus::Error;
+    type SourceInputs = OnBus<ScopeBus, ScopedSystemdUnit>;
 
     const NAME: &'static str = "Systemd unit activity";
+}
 
-    fn snapshot_stream(
+impl PushedSource for UnitActiveState {
+    fn pushed_values(
         unit: OnBus<ScopeBus, ScopedSystemdUnit>,
-    ) -> impl Stream<Item = SnapshotFetch<Self>> + Send {
+    ) -> impl Stream<Item = Result<Self, Self::SourceError>> + Send + 'static {
         unit_activity(unit).map(|activity| activity.map(|activity| UnitActiveState { activity }))
-    }
-
-    fn delivery_cadence(&self) -> DeliveryCadence {
-        DeliveryCadence::LivePush
     }
 }
 

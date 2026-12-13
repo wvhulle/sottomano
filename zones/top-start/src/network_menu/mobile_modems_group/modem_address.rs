@@ -11,10 +11,7 @@ use sottomano_surfaces::{
     background_runtime::clock::Clock,
     glyph_icons::icon_glyph::IconGlyph,
     hover_cards::{
-        hover_card_body::{
-            Section, SectionBadge, SectionBody, dictionary_table,
-            hover_card_source_delivery::HoverCard,
-        },
+        hover_card_body::{SectionBody, dictionary_table, shown_hover_card::HoverCard},
         value_cells::LabeledValue,
     },
     indicator_group_identity::NodeName,
@@ -25,7 +22,7 @@ use sottomano_system_readings::network_connectivity::{
 };
 use sottomano_toml_config::Config;
 
-use super::mobile_modem::MobileModemReadings;
+use super::mobile_modem::MobileModemRowFromParent;
 use crate::network_menu::interface_address_sections::{AddressFamily, InterfaceAddressIndicator};
 
 pub struct ModemAddress {
@@ -34,18 +31,18 @@ pub struct ModemAddress {
 }
 
 impl ModemAddress {
-    fn family_address<'readings>(
+    fn family_address<'row_input>(
         &self,
-        readings: &'readings MobileModemReadings,
-    ) -> &'readings BearerAddress {
+        row_input: MobileModemRowFromParent<'row_input>,
+    ) -> &'row_input BearerAddress {
         match self.family {
-            AddressFamily::Ipv4 => &readings.modem.ipv4,
-            AddressFamily::Ipv6 => &readings.modem.ipv6,
+            AddressFamily::Ipv4 => &row_input.modem.ipv4,
+            AddressFamily::Ipv6 => &row_input.modem.ipv6,
         }
     }
 
-    pub fn presence(&self, readings: &MobileModemReadings) -> Presence {
-        match (readings.modem.link_state(), self.family_address(readings)) {
+    pub fn presence(&self, row_input: MobileModemRowFromParent<'_>) -> Presence {
+        match (row_input.modem.link_state(), self.family_address(row_input)) {
             (LinkPhase::Up, BearerAddress::Assigned(_)) => Presence::Listed,
             (LinkPhase::Up | LinkPhase::Switching | LinkPhase::Down, _) => Presence::Unlisted,
         }
@@ -64,7 +61,7 @@ impl ModemAddress {
 
 impl PanelNode for ModemAddress {
     type Message = NodeStateMessage;
-    type FromParent<'parent> = &'parent MobileModemReadings;
+    type FromParent<'parent> = MobileModemRowFromParent<'parent>;
     type ParentState<'parent> = &'parent GroupState;
 
     fn view<'node>(
@@ -112,19 +109,17 @@ impl CardedNode for ModemAddress {
         from_parent: Self::FromParent<'node>,
         _parent_state: Self::ParentState<'node>,
     ) -> HoverCard {
-        let readings = from_parent;
+        let row_input = from_parent;
         let sections = 'sections: {
-            let BearerAddress::Assigned(address) = self.family_address(readings) else {
+            let BearerAddress::Assigned(address) = self.family_address(row_input) else {
                 break 'sections Vec::new();
             };
-            vec![Section {
-                title: "Address",
-                badge: SectionBadge::ShellBuilt,
-                body: SectionBody::from(dictionary_table([LabeledValue::new(
+            vec![row_input.discovery.titled_section("Address", |_| {
+                SectionBody::from(dictionary_table([LabeledValue::new(
                     "Address",
                     address.as_str(),
-                )])),
-            }]
+                )]))
+            })]
         };
         self.gestures(config, from_parent).hover_card(sections)
     }

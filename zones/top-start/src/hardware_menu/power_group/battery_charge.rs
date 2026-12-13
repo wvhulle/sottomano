@@ -18,9 +18,8 @@ use sottomano_surfaces::{
     },
     hover_cards::{
         hardware_identity_sections::HardwareIdentity,
-        hover_card_body::{
-            Section, SectionBody, dictionary_table, hover_card_source_delivery::HoverCard,
-        },
+        hover_card_body::{Section, SectionBody, dictionary_table, shown_hover_card::HoverCard},
+        latest_source_value::LatestSourceValue,
         value_cells::LabeledValue,
     },
     indicator_group_identity::NodeName,
@@ -33,7 +32,7 @@ use sottomano_system_readings::battery_power_profiles::upower_battery_state::{
 use sottomano_toml_config::{Config, severity::Severity};
 use uom::si::{f64::Ratio, ratio::percent};
 
-use super::{PowerReadings, PowerRowFromParent, charger_connection::ChargerConnection};
+use super::{PowerRowFromParent, charger_connection::ChargerConnection};
 
 pub const CHARGE_INDICATOR_NAME: &str = "Charge";
 
@@ -89,14 +88,14 @@ impl BatteryCharge {
 
     pub fn icon_view<'node, Message: 'node>(
         config: &Config,
-        readings: &PowerReadings,
+        battery: &LatestSourceValue<Battery>,
     ) -> Element<'node, Message> {
-        let look = match readings.battery.get() {
+        let look = match battery.get() {
             Some(battery) => battery_look(battery),
             None => StatusLook::default(),
         };
 
-        match readings.battery.get() {
+        match battery.get() {
             Some(battery) => ChargerConnection::from(battery).battery_glyph(battery.capacity),
             None => IconGlyph::from(BATTERY_CHARGE_GLYPH),
         }
@@ -105,9 +104,9 @@ impl BatteryCharge {
 
     pub fn value_view<'node, Message: 'node>(
         config: &'node Config,
-        readings: &'node PowerReadings,
+        battery: &'node LatestSourceValue<Battery>,
     ) -> Element<'node, Message> {
-        NodeValue::from(&readings.battery).view(config, |battery| {
+        NodeValue::from(battery).view(config, |battery| {
             Gauge::new(
                 battery.capacity,
                 battery_look(battery),
@@ -135,17 +134,17 @@ impl PanelNode for BatteryCharge {
         match placement {
             DrawPlacement::MenuRow(layout) | DrawPlacement::MenuHeader(layout) => MenuRow::new(
                 MenuRowContent::new(self.name().to_string())
-                    .icon(move |_engagement| Self::icon_view(config, from_parent.readings))
-                    .value(Self::value_view(config, from_parent.readings))
+                    .icon(move |_engagement| Self::icon_view(config, from_parent.battery))
+                    .value(Self::value_view(config, from_parent.battery))
                     .toggles(self.state.toggles(config, parent_state)),
             )
             .view(layout, menu_metrics(config)),
             DrawPlacement::PanelItem => {
-                PanelItem::new(Self::icon_view(config, from_parent.readings))
-                    .value(Self::value_view(config, from_parent.readings))
+                PanelItem::new(Self::icon_view(config, from_parent.battery))
+                    .value(Self::value_view(config, from_parent.battery))
                     .view(&self.state, parent_state, config)
             }
-            DrawPlacement::Handle(_) => Self::value_view(config, from_parent.readings),
+            DrawPlacement::Handle(_) => Self::value_view(config, from_parent.battery),
         }
     }
 
@@ -172,14 +171,14 @@ impl CardedNode for BatteryCharge {
         from_parent: Self::FromParent<'node>,
         _parent_state: Self::ParentState<'node>,
     ) -> HoverCard {
-        let readings = from_parent.readings;
-        let sections: Vec<Section> = once(readings.battery.section(battery_section))
+        let battery = from_parent.battery;
+        let sections: Vec<Section> = once(battery.section(battery_section))
             .chain(
-                readings
-                    .battery
+                battery
                     .get()
                     .into_iter()
-                    .flat_map(HardwareIdentity::from),
+                    .flat_map(HardwareIdentity::from)
+                    .map(|identity_body| battery.titled_section("Hardware", |_| identity_body)),
             )
             .collect();
         self.gestures(config, from_parent).hover_card(sections)

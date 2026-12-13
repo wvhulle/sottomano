@@ -17,8 +17,7 @@ use sottomano_surfaces::{
     },
     hover_cards::{
         hover_card_body::{
-            Caption, SectionBody, SectionContent, dictionary_table,
-            hover_card_source_delivery::HoverCard,
+            Caption, SectionBody, SectionContent, dictionary_table, shown_hover_card::HoverCard,
         },
         value_cells::LabeledValue,
     },
@@ -28,7 +27,7 @@ use sottomano_surfaces::{
 use sottomano_toml_config::Config;
 
 use super::{
-    INFERENCE_HARDWARE_NAME, VoiceReadings,
+    INFERENCE_HARDWARE_NAME, VoiceRowFromParent,
     speech_model::{NOTULIST_ENGINE_GLYPH, non_empty},
 };
 
@@ -108,7 +107,7 @@ pub struct InferenceHardware {
 
 impl PanelNode for InferenceHardware {
     type Message = NodeStateMessage;
-    type FromParent<'parent> = &'parent VoiceReadings;
+    type FromParent<'parent> = VoiceRowFromParent<'parent>;
     type ParentState<'parent> = &'parent GroupState;
 
     fn view<'node>(
@@ -121,16 +120,16 @@ impl PanelNode for InferenceHardware {
     ) -> Element<'node, NodeStateMessage> {
         fn value_view<'node>(
             config: &'node Config,
-            readings: &'node VoiceReadings,
+            row_input: VoiceRowFromParent<'node>,
         ) -> Element<'node, NodeStateMessage> {
-            NodeValue::from(&readings.engine).view(config, |_| Space::new().into())
+            NodeValue::from(row_input.engine).view(config, |_| Space::new().into())
         }
 
         fn icon_view<'node>(
             config: &Config,
-            readings: &VoiceReadings,
+            row_input: VoiceRowFromParent<'_>,
         ) -> Element<'node, NodeStateMessage> {
-            readings
+            row_input
                 .loaded_engine()
                 .map_or(
                     IconGlyph::from(NOTULIST_ENGINE_GLYPH),
@@ -177,9 +176,9 @@ impl CardedNode for InferenceHardware {
         from_parent: Self::FromParent<'node>,
         _parent_state: Self::ParentState<'node>,
     ) -> HoverCard {
-        let readings = from_parent;
-        let sections = [readings.engine.section(|engine| {
-            VoiceReadings::loaded_engine_section(engine, inference_hardware_section)
+        let row_input = from_parent;
+        let sections = [row_input.engine.section(|engine| {
+            VoiceRowFromParent::loaded_engine_section(engine, inference_hardware_section)
         })];
         self.gestures(config, from_parent).hover_card(sections)
     }

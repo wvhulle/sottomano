@@ -24,10 +24,11 @@ use sottomano_surfaces::{
     hover_cards::{
         MouseGesture,
         hover_card_body::{
-            Caption, Section, SectionBadge, SectionBody, SectionContent, dictionary_table,
-            hover_card_source_delivery::HoverCard,
+            Caption, Section, SectionBody, SectionContent, dictionary_table,
+            shown_hover_card::HoverCard,
         },
         input_report_sections::{KernelErrorListing, MeasuredReportTiming, ReportHealth},
+        latest_source_value::LatestSourceValue,
         value_cells::LabeledValue,
     },
     indicator_group_identity::NodeName,
@@ -47,9 +48,10 @@ use sottomano_system_readings::{
 use sottomano_toml_config::{Config, severity::Severity};
 
 use super::{
-    bluetooth_adapter::BluetoothAdapterReadings,
+    bluetooth_adapter::BluetoothAdapterRowFromParent,
     reconnect_churn_counting::{RECONNECT_HORIZON, ReconnectHistory},
 };
+use crate::network_menu::discovery_freshness::DiscoveryFreshness;
 
 const SHORT_LABEL_CHARACTERS: usize = 8;
 const CRITICAL_BATTERY_PERCENT: u8 = 10;
@@ -122,8 +124,8 @@ fn charging_description(charging: ChargeStatus) -> Option<&'static str> {
 
 #[derive(Clone, Copy)]
 pub struct PeripheralRowFromParent<'parent> {
-    pub readings: &'parent BluetoothAdapterReadings,
-    pub gamepad_roster: &'parent GamepadRoster,
+    pub row_input: BluetoothAdapterRowFromParent<'parent>,
+    pub gamepad_roster: &'parent LatestSourceValue<GamepadRoster>,
     pub reconnects: &'parent ReconnectHistory,
 }
 
@@ -153,21 +155,30 @@ impl ConnectedPeripheral {
         reconnects.recent_reconnects(&self.device.address, clock.utc())
     }
 
-    fn input_reports(&self, gamepad_roster: &GamepadRoster) -> InputReports {
-        match gamepad_roster.report_timing_for_address(&self.device.address) {
+    fn input_reports(&self, gamepad_roster: &LatestSourceValue<GamepadRoster>) -> InputReports {
+        match gamepad_roster
+            .get()
+            .and_then(|roster| roster.report_timing_for_address(&self.device.address))
+        {
             Some(timing) => InputReports::Streamed(MeasuredReportTiming::Measured(timing)),
             None => InputReports::NotStreamed,
         }
     }
 
-    fn kernel_errors<'readings>(
+    fn kernel_errors<'row_input>(
         &self,
-        readings: &'readings BluetoothAdapterReadings,
+        row_input: BluetoothAdapterRowFromParent<'row_input>,
         clock: Clock,
-    ) -> Vec<&'readings DeviceKernelError> {
-        unexpired_events(&readings.kernel_errors, clock.wall)
-            .filter(|error| self.device.kernel_devices.contains(&error.kernel_device))
-            .collect()
+    ) -> Vec<&'row_input DeviceKernelError> {
+        unexpired_events(
+            row_input
+                .kernel_errors
+                .get()
+                .map_or(&[][..], |kernel_errors| kernel_errors.errors.as_slice()),
+            clock.wall,
+        )
+        .filter(|error| self.device.kernel_devices.contains(&error.kernel_device))
+        .collect()
     }
 
     fn battery_drain_to(&self, threshold_percent: u8) -> BatteryDrain {
@@ -199,7 +210,7 @@ impl ConnectedPeripheral {
         };
         if lossy_reports
             || self.recent_reconnects(input.reconnects, clock) > 0
-            || !self.kernel_errors(input.readings, clock).is_empty()
+            || !self.kernel_errors(input.row_input, clock).is_empty()
         {
             ConnectionStability::Unstable
         } else {
@@ -244,9 +255,8 @@ impl ConnectedPeripheral {
         clock: Clock,
     ) -> Element<'node, ConnectedPeripheralMessage> {
         let look = self.status_look(input, clock);
-        let readings = input.readings;
-        readings
-            .freshness
+        let row_input = input.row_input;
+        DiscoveryFreshness::from(row_input.discovery)
             .value(&self.device)
             .view(config, move |device| match device.battery {
                 DeviceBattery::Reported { level_percent, .. } => Gauge::new(
@@ -257,7 +267,7 @@ impl ConnectedPeripheral {
                 )
                 .into(),
                 DeviceBattery::Unreported => {
-                    let label = short_label(device, readings.adapter.power.connected_devices());
+                    let label = short_label(device, row_input.adapter.power.connected_devices());
                     if label.is_empty() {
                         Space::new().into()
                     } else {
@@ -353,11 +363,13 @@ impl CardedNode for ConnectedPeripheral {
         let sections: Vec<Section> = {
             let input_reports = match self.input_reports(from_parent.gamepad_roster) {
                 InputReports::Streamed(report_timing) => {
-                    vec![Section {
-                        title: "Input reports, last 2 s",
-                        badge: SectionBadge::ShellBuilt,
-                        body: report_timing.report_body(),
-                    }]
+                    vec![
+                        from_parent
+                            .gamepad_roster
+                            .titled_section("Input reports, last 2 s", |_| {
+                                report_timing.report_body()
+                            }),
+                    ]
                 }
                 InputReports::NotStreamed => Vec::new(),
             };
@@ -371,51 +383,57 @@ impl CardedNode for ConnectedPeripheral {
             } else {
                 reconnects
             };
-            let kernel_errors = self.kernel_errors(from_parent.readings, clock);
+            let kernel_errors = self.kernel_errors(from_parent.row_input, clock);
             let battery = match self.device.battery {
                 DeviceBattery::Reported {
                     level_percent,
                     charging,
-                } => vec![Section {
-                    title: "Battery",
-                    badge: SectionBadge::ShellBuilt,
-                    body: SectionBody::from(dictionary_table(
-                        once(LabeledValue::new(
-                            "Level",
-                            Quantity::whole_percent(level_percent),
-                        ))
-                        .chain(
-                            charging_description(charging)
-                                .map(|description| LabeledValue::new("Status", description)),
-                        ),
-                    )),
-                }],
+                } => vec![
+                    from_parent
+                        .row_input
+                        .discovery
+                        .titled_section("Battery", |_| {
+                            SectionBody::from(dictionary_table(
+                                once(LabeledValue::new(
+                                    "Level",
+                                    Quantity::whole_percent(level_percent),
+                                ))
+                                .chain(
+                                    charging_description(charging).map(|description| {
+                                        LabeledValue::new("Status", description)
+                                    }),
+                                ),
+                            ))
+                        }),
+                ],
                 DeviceBattery::Unreported => Vec::new(),
             };
             (!self.device.name.is_empty())
-                .then(|| Section {
-                    title: "Device",
-                    badge: SectionBadge::ShellBuilt,
-                    body: SectionBody {
-                        caption: Caption::Uncaptioned,
-                        content: SectionContent::Paragraph(self.device.name.clone()),
-                    },
+                .then(|| {
+                    from_parent
+                        .row_input
+                        .discovery
+                        .titled_section("Device", |_| SectionBody {
+                            caption: Caption::Uncaptioned,
+                            content: SectionContent::Paragraph(self.device.name.clone()),
+                        })
                 })
                 .into_iter()
                 .chain(input_reports)
-                .chain([Section {
-                    title: "Link",
-                    badge: SectionBadge::ShellBuilt,
-                    body: SectionBody::from(dictionary_table([reconnects])),
-                }])
-                .chain([Section {
-                    title: "Kernel messages",
-                    badge: SectionBadge::ShellBuilt,
-                    body: KernelErrorListing {
-                        kernel_errors: &kernel_errors,
-                    }
-                    .body(),
-                }])
+                .chain(
+                    [from_parent.row_input.discovery.titled_section("Link", |_| {
+                        SectionBody::from(dictionary_table([reconnects]))
+                    })],
+                )
+                .chain([from_parent.row_input.kernel_errors.titled_section(
+                    "Kernel messages",
+                    |_| {
+                        KernelErrorListing {
+                            kernel_errors: &kernel_errors,
+                        }
+                        .body()
+                    },
+                )])
                 .chain(battery)
                 .collect()
         };

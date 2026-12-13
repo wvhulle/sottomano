@@ -15,7 +15,7 @@ use sottomano_panel_nodes::group_indicators::{
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
-    hover_cards::{IndicatorKey, hover_card_body::hover_card_source_delivery::AlertWatch},
+    hover_cards::{IndicatorKey, hover_card_body::shown_hover_card::AlertWatch},
     indicator_group_identity::{IndicatorGroupIdentity, NodeName},
 };
 use sottomano_system_commands::screen_brightness_color::clightd_backlight_writes;

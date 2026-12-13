@@ -1,4 +1,4 @@
-use std::collections::BTreeMap;
+use std::{collections::BTreeMap, sync::Arc};
 
 use bytesize::ByteSize;
 use chrono::TimeDelta;
@@ -61,14 +61,14 @@ pub fn group(config: &Config, clock: Clock) -> ShowcasedGroup {
 
 fn routed_through_home_server(home_server_use: ExitNodeUse, clock: Clock) -> [TailnetMessage; 2] {
     [
-        TailnetMessage::Tailscale(Ok(Tailscale::Running(Box::new(home_tailnet(
+        TailnetMessage::Tailscale(Ok(Arc::new(Tailscale::Running(Box::new(home_tailnet(
+            home_server_use,
+            clock,
+        )))))),
+        TailnetMessage::ExitNodes(Ok(Arc::new(TailscaleExitNodes::Running(home_exit_nodes(
             home_server_use,
             clock,
         ))))),
-        TailnetMessage::ExitNodes(Ok(TailscaleExitNodes::Running(home_exit_nodes(
-            home_server_use,
-            clock,
-        )))),
     ]
 }
 
@@ -198,7 +198,7 @@ fn home_exit_nodes(home_server_use: ExitNodeUse, clock: Clock) -> ExitNodeChoice
 
 pub fn on_hover() -> Vec<PanelMenusMessage> {
     vec![network_message(TailnetMessage::InboundAccess(
-        InboundAccessMessage::Fetched(Ok(TailscaleInboundAccess {
+        InboundAccessMessage::Fetched(Ok(Arc::new(TailscaleInboundAccess {
             rules: vec![
                 InboundAccessRule {
                     source_name: "home-server".to_owned(),
@@ -223,6 +223,6 @@ pub fn on_hover() -> Vec<PanelMenusMessage> {
                     ports: InboundPorts::All,
                 },
             ],
-        })),
+        }))),
     ))]
 }

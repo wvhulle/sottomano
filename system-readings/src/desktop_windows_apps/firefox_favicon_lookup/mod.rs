@@ -7,7 +7,7 @@ use sottomano_app_integration::browser::firefox::favicons::{
 
 use crate::{
     blocking_background_work::blocking,
-    delivery_cadence_drivers::ChangeWatchFailure,
+    source_loops::ChangeWatchFailure,
     system_protocol_clients::inotify_directory_changes::{WatchTarget, changes},
 };
 

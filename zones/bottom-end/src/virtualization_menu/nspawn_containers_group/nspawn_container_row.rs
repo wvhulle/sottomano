@@ -17,10 +17,8 @@ use sottomano_surfaces::{
         phosphor::{Phosphor, Weight},
     },
     hover_cards::{
-        hover_card_body::{
-            Section, SectionBadge, SectionBody, dictionary_table,
-            hover_card_source_delivery::HoverCard,
-        },
+        hover_card_body::{SectionBody, dictionary_table, shown_hover_card::HoverCard},
+        latest_source_value::LatestSourceValue,
         value_cells::{LabeledValue, ValueCell},
     },
     indicator_group_identity::NodeName,
@@ -33,7 +31,7 @@ use sottomano_surfaces::{
 };
 use sottomano_system_readings::{
     container_runtime_facts::{ContainerMemoryUse, ContainerStartTime},
-    nspawn_containers::machined_nspawn_containers::NspawnContainer,
+    nspawn_containers::machined_nspawn_containers::{NspawnContainer, NspawnContainersReadout},
     system_protocol_clients::dbus_desktop_buses::{ScopeBus, SystemBus},
     systemd_units_journal::{ScopedSystemdUnit, SystemdUnitScope, unit_active_state::UnitActivity},
 };
@@ -90,6 +88,7 @@ impl ServiceSwitch {
 
 pub struct NspawnContainerRow {
     pub container: NspawnContainer,
+    pub readout: LatestSourceValue<NspawnContainersReadout>,
     pub service_switch: ServiceSwitch,
     pub state: IndicatorState,
 }
@@ -122,7 +121,7 @@ impl NspawnContainerRow {
         Self {
             container,
             service_switch,
-            state: self.state,
+            ..self
         }
     }
 
@@ -331,11 +330,9 @@ impl CardedNode for NspawnContainerRow {
                     ));
                 }
             }
-            vec![Section {
-                title: "Container",
-                badge: SectionBadge::ShellBuilt,
-                body: SectionBody::from(dictionary_table(detail_entries)),
-            }]
+            vec![self.readout.titled_section("Container", |_| {
+                SectionBody::from(dictionary_table(detail_entries))
+            })]
         };
         self.gestures(config, from_parent).hover_card(sections)
     }

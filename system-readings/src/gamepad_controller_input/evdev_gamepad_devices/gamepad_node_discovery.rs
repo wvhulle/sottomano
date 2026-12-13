@@ -8,20 +8,21 @@ use std::{
 use evdev::{AbsoluteAxisCode, Device, EventStream, KeyCode};
 use futures::{Stream, StreamExt, stream};
 use futures_rx::RxExt;
-use tokio::time::sleep;
+use tokio::time::{interval, sleep};
+use tokio_stream::wrappers::IntervalStream;
 
 use super::{
     ConnectedGamepad, GamepadOrigin, GamepadPower, RawGamepadEvent,
     gamepad_event_translation::GamepadEventTranslator, is_steam_virtual_pad,
 };
 use crate::{
-    delivery_cadence_drivers::{ChangeTriggerStreams, PeriodicPolling},
     gamepad_controller_input::{
         accelerometer_report_timing::{accelerometer_node_beside, report_timings},
         bluez_device_aliases::bluetooth_aliases,
         steam_dongle_hidraw::{dongle_button_changes, dongle_interfaces, dongle_samples},
         steam_input_pairing::{DeviceSignal, SteamInputPairing},
     },
+    source_loops::ChangeTriggerStreams,
     steam_client_files::{
         steam_controller_facts::steam_controller_facts, steam_root_location::SteamRoot,
     },
@@ -172,8 +173,13 @@ fn roster_with_refresh(
     gamepads: Vec<DiscoveredGamepad>,
     alias_bus: BluetoothAliasBus,
 ) -> impl Stream<Item = RawGamepadEvent> + Send {
-    PeriodicPolling::every(ROSTER_REFRESH)
-        .poll_ticks()
+    #[expect(
+        clippy::disallowed_methods,
+        reason = "the gamepad roster rereads device names on a timer; it is part of the evdev \
+                  input stream, not a source with a section"
+    )]
+    let refresh_ticks = IntervalStream::new(interval(ROSTER_REFRESH));
+    refresh_ticks
         .map(move |_| {
             let alias_bus = alias_bus.clone();
             let gamepads = gamepads.clone();
@@ -259,6 +265,11 @@ fn connected_gamepad_events(
         .flatten()
 }
 
+#[expect(
+    clippy::disallowed_methods,
+    reason = "a new input node needs a moment before udev grants access; the delay follows each \
+              device change and is not a poll"
+)]
 pub fn raw_gamepad_events(
     alias_bus: BluetoothAliasBus,
 ) -> impl Stream<Item = RawGamepadEvent> + Send {

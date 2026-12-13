@@ -1,26 +1,27 @@
 use std::{
     collections::BTreeMap,
     path::{Path, PathBuf},
-    time::SystemTime,
+    time::{Duration, SystemTime},
 };
 
 use futures::Stream;
 
 use crate::{
-    SnapshotFetch, SnapshotSource,
+    BackoffSource, PushPolledSource, Source,
+    blocking_background_work::PreparedOnce,
     ci_runner_tasks::{
         CiRunnerTasks, CiTask, RunnerAccess, TaskDeadline, TaskRepository, TaskStopControl,
         TaskUsage, TaskWebLog, distinct_container_images, sorted_unique,
         woodpecker_agent_varz::{AgentVarz, RunningWorkflow, fetch_agent_varz},
     },
-    delivery_cadence_drivers::{CarriedRead, DeliveryCadence, PeriodicPolling, SamplingNeed},
     podman_container_engine::{
         libpod_running_containers::{
             ContainerCiIdentity, ENGINE_POLL_PERIOD, EngineContainers, EngineReadError,
             RunningContainer, libpod_engine_sampler::EngineSampler,
         },
-        running_set_changes::deliveries_on_running_set_changes,
+        running_set_changes::running_set_triggers,
     },
+    source_loops::SamplingNeed,
     system_protocol_clients::{
         http_json_client::{self, HttpJsonClient},
         journal_follow::JournalFollowError,
@@ -159,52 +160,56 @@ fn unreachable_agent(failure: http_json_client::Error) -> CiRunnerTasks {
     }
 }
 
-impl SnapshotSource for WoodpeckerAgentTasks {
-    type Error = JournalFollowError;
-    type StreamInputs = WoodpeckerAgentWatch;
+impl Source for WoodpeckerAgentTasks {
+    type SourceError = JournalFollowError;
+    type SourceInputs = WoodpeckerAgentWatch;
 
     const NAME: &'static str = "Woodpecker agent tasks";
+}
 
-    fn snapshot_stream(
-        watch: WoodpeckerAgentWatch,
-    ) -> impl Stream<Item = SnapshotFetch<Self>> + Send {
-        let engine_socket = watch.engine_socket;
-        let varz_url = watch.varz_url;
-        let http_client = HttpJsonClient::default();
-        deliveries_on_running_set_changes(
-            EngineSampler::new(engine_socket.clone()),
-            move |mut sampler| {
-                let varz_url = varz_url.clone();
-                let engine_socket = engine_socket.clone();
-                let http_client = http_client.clone();
-                async move {
-                    let engine_read = sampler.sample().await;
-                    let runner = async { fetch_agent_varz(&http_client, &varz_url).await }
-                        .await
-                        .map_or_else(unreachable_agent, |varz| {
-                            joined_agent_tasks(&varz, engine_read, &engine_socket)
-                        });
-                    CarriedRead {
-                        carried_state: sampler,
-                        snapshot_fetch: Ok(WoodpeckerAgentTasks { runner }),
-                    }
-                }
-            },
-            |delivered| {
-                delivered
-                    .as_ref()
-                    .map_or(SamplingNeed::KeepSampling, |tasks| {
-                        tasks.runner.sampling_need()
-                    })
-            },
-        )
+#[derive(Default)]
+pub struct AgentSampler {
+    engine: PreparedOnce<EngineSampler>,
+    http_client: HttpJsonClient,
+}
+
+impl PushPolledSource for WoodpeckerAgentTasks {
+    type PollState = AgentSampler;
+
+    fn change_triggers(
+        _watch: &Self::SourceInputs,
+    ) -> impl Stream<Item = Result<(), Self::SourceError>> + Send + 'static + use<> {
+        running_set_triggers()
     }
 
-    fn delivery_cadence(&self) -> DeliveryCadence {
-        self.runner
-            .sampling_need()
-            .cadence(PeriodicPolling::every(ENGINE_POLL_PERIOD))
+    async fn poll(
+        watch: &Self::SourceInputs,
+        agent_sampler: &mut AgentSampler,
+    ) -> Result<Self, Self::SourceError> {
+        let engine_read = agent_sampler
+            .engine
+            .prepared_with(|| EngineSampler::new(watch.engine_socket.clone()))
+            .sample()
+            .await;
+        let runner = fetch_agent_varz(&agent_sampler.http_client, &watch.varz_url)
+            .await
+            .map_or_else(unreachable_agent, |varz| {
+                joined_agent_tasks(&varz, engine_read, &watch.engine_socket)
+            });
+        Ok(WoodpeckerAgentTasks { runner })
     }
+
+    fn poll_period(&self) -> Duration {
+        ENGINE_POLL_PERIOD
+    }
+
+    fn sampling_need(&self) -> SamplingNeed {
+        self.runner.sampling_need()
+    }
+}
+
+impl BackoffSource for WoodpeckerAgentTasks {
+    const RETRY_DELAY: Duration = ENGINE_POLL_PERIOD;
 }
 
 #[cfg(test)]

@@ -1,4 +1,4 @@
-use std::{borrow::Cow, time::SystemTime};
+use std::{borrow::Cow, sync::Arc, time::SystemTime};
 
 use corredo::{
     popovers::{MenuRow, MenuRowContent},
@@ -17,19 +17,19 @@ use sottomano_panel_nodes::group_indicators::{
         NodeAction, NodeGesture, NodeGestures, NodeStateMessage, NodeValue, PanelItem, PanelNode,
         Presence,
     },
-    subscribed_snapshot::SubscribedSnapshot,
 };
 use sottomano_surfaces::{
     background_runtime::{
-        background_work::snapshot_subscription, clock::Clock, terminal_command::TerminalCommand,
+        background_work::pushed_subscription, clock::Clock, terminal_command::TerminalCommand,
     },
     glyph_icons::phosphor::{Phosphor, Weight},
     hover_cards::{
         hover_card_body::{
             Caption, Section, SectionBody, SectionContent, SectionTable, headed_table,
-            hover_card_source_delivery::HoverCard,
+            shown_hover_card::HoverCard,
         },
         keyed_record_table::{ColumnHeading, TableRecord},
+        latest_source_value::LatestSourceValue,
         value_cells::ValueCell,
     },
     indicator_group_identity::NodeName,
@@ -39,7 +39,7 @@ use sottomano_surfaces::{
     },
 };
 use sottomano_system_readings::{
-    SnapshotFetch,
+    Source,
     systemd_units_journal::{
         SystemdUnitScope,
         journal_kernel_errors::{KernelOccurrence, RepeatedKernelMessage, live_kernel_occurrences},
@@ -138,13 +138,18 @@ fn kernel_message_table(occurrences: &[KernelOccurrence]) -> SectionTable {
 
 pub struct KernelLog {
     pub unit_scope: SystemdUnitScope,
-    pub entries: SubscribedSnapshot<Vec<RepeatedKernelMessage>>,
+    pub entries: LatestSourceValue<Vec<RepeatedKernelMessage>>,
     pub state: IndicatorState,
 }
 
 #[derive(Debug, Clone)]
 pub enum KernelLogMessage {
-    Entries(SnapshotFetch<Vec<RepeatedKernelMessage>>),
+    Entries(
+        Result<
+            Arc<Vec<RepeatedKernelMessage>>,
+            <Vec<RepeatedKernelMessage> as Source>::SourceError,
+        >,
+    ),
     OpenLog(TerminalCommand),
     State(NodeStateMessage),
 }
@@ -271,7 +276,7 @@ impl PanelNode for KernelLog {
     ) -> NodeAction<KernelLogMessage> {
         match message {
             KernelLogMessage::Entries(delivery) => {
-                self.entries.receive(delivery, clock);
+                self.entries.receive_pushed(delivery);
                 let Some(entries) = self.entries.get() else {
                     return NodeAction::None;
                 };
@@ -295,8 +300,7 @@ impl PanelNode for KernelLog {
             (SystemdUnitScope::UserSession, _)
             | (SystemdUnitScope::SystemWide, Liveness::Closed) => Subscription::none(),
             (SystemdUnitScope::SystemWide, Liveness::Open | Liveness::Shown) => {
-                snapshot_subscription::<Vec<RepeatedKernelMessage>>(())
-                    .map(KernelLogMessage::Entries)
+                pushed_subscription::<Vec<RepeatedKernelMessage>>(()).map(KernelLogMessage::Entries)
             }
         }
     }

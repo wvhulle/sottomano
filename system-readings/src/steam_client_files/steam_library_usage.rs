@@ -11,8 +11,8 @@ use super::{
     steam_root_location::SteamRoot,
 };
 use crate::{
-    SnapshotFetch, SnapshotSource, SourcePresence,
-    delivery_cadence_drivers::{ChangeTriggerStreams, ChangeWatchFailure, DeliveryCadence},
+    PushedSource, Source, SourcePresence,
+    source_loops::{ChangeTriggerStreams, ChangeWatchFailure},
     system_protocol_clients::inotify_directory_changes::{self, WatchTarget},
 };
 
@@ -84,13 +84,17 @@ fn read_library_usage(
     Ok(SteamLibraryUsage { folders, app_kinds })
 }
 
-impl SnapshotSource for SteamLibraryUsage {
-    type Error = SteamLibraryReadFailure;
-    type StreamInputs = ();
+impl Source for SteamLibraryUsage {
+    type SourceError = SteamLibraryReadFailure;
+    type SourceInputs = ();
 
     const NAME: &'static str = "Steam library";
+}
 
-    fn snapshot_stream((): Self::StreamInputs) -> impl Stream<Item = SnapshotFetch<Self>> + Send {
+impl PushedSource for SteamLibraryUsage {
+    fn pushed_values(
+        (): Self::SourceInputs,
+    ) -> impl Stream<Item = Result<Self, Self::SourceError>> + Send + 'static {
         let watched = SteamRoot::located().map(|steam_root| {
             let library_watches = library_folder_paths(&steam_root)
                 .unwrap_or_else(|manifest_failure| {
@@ -108,10 +112,6 @@ impl SnapshotSource for SteamLibraryUsage {
                 .triggered_rereads(move || ready(read_library_usage(&steam_root)))
         });
         stream::iter(watched).flatten()
-    }
-
-    fn delivery_cadence(&self) -> DeliveryCadence {
-        DeliveryCadence::LivePush
     }
 }
 

@@ -24,10 +24,7 @@ use sottomano_surfaces::{
         icon_glyph::IconGlyph,
         phosphor::{Phosphor, Weight},
     },
-    hover_cards::hover_card_body::{
-        Caption, Section, SectionBadge, SectionBody, SectionContent,
-        hover_card_source_delivery::HoverCard,
-    },
+    hover_cards::hover_card_body::{Section, shown_hover_card::HoverCard},
     indicator_group_identity::{IndicatorGroupFamily, IndicatorGroupIdentity, NodeName},
     shell_theme::{
         engaged_looks::{glyph_looks, status_glyph},
@@ -156,16 +153,7 @@ impl CardedNode for AppearancePresetRow {
         from_parent: Self::FromParent<'node>,
         _parent_state: Self::ParentState<'node>,
     ) -> HoverCard {
-        let sections = {
-            vec![Section {
-                title: "Description",
-                badge: SectionBadge::ShellBuilt,
-                body: SectionBody {
-                    caption: Caption::Uncaptioned,
-                    content: SectionContent::Paragraph(self.preset.description().into()),
-                },
-            }]
-        };
+        let sections = { vec![Section::note("Description", self.preset.description())] };
         self.gestures(config, from_parent).hover_card(sections)
     }
 }
@@ -254,15 +242,17 @@ impl AppearancePresetsGroup {
         current: ShellAppearance,
         clock: Clock,
     ) -> Option<HoverCard> {
-        match self.presets.iter().find(|preset| preset.name() == *row) {
-            Some(preset) => Some(preset.hover_card(
-                config,
-                clock,
-                AppearancePresetFromParent { current },
-                &self.state,
-            )),
-            None => None,
-        }
+        self.presets
+            .iter()
+            .find(|preset| preset.name() == *row)
+            .map(|preset| {
+                preset.hover_card(
+                    config,
+                    clock,
+                    AppearancePresetFromParent { current },
+                    &self.state,
+                )
+            })
     }
 
     fn forward_to_rows(

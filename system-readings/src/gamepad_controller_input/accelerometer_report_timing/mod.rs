@@ -7,6 +7,8 @@ use std::{
 
 use evdev::{Device, EventSummary, MiscCode, PropType, SynchronizationCode};
 use futures::{Stream, StreamExt, stream};
+use tokio::time::interval;
+use tokio_stream::wrappers::IntervalStream;
 use uom::si::{
     f64::{Frequency, Ratio},
     frequency::hertz,
@@ -14,9 +16,7 @@ use uom::si::{
 };
 
 use super::evdev_gamepad_devices::RawGamepadEvent;
-use crate::{
-    delivery_cadence_drivers::PeriodicPolling, system_protocol_clients::sysfs_attribute_reads,
-};
+use crate::system_protocol_clients::sysfs_attribute_reads;
 
 const REPORT_TIMING_WINDOW: Duration = Duration::from_secs(2);
 const STALL_GAP: Duration = Duration::from_millis(20);
@@ -306,9 +306,13 @@ pub fn report_timings(
                 }))
             })
             .filter_map(ready);
-        let window_ends = PeriodicPolling::every(REPORT_TIMING_WINDOW)
-            .poll_ticks()
-            .map(|_| MotionSample::WindowEnd);
+        #[expect(
+            clippy::disallowed_methods,
+            reason = "report timing is measured over fixed windows of the controller's own input \
+                      stream; the window is not a source read"
+        )]
+        let window_ends =
+            IntervalStream::new(interval(REPORT_TIMING_WINDOW)).map(|_| MotionSample::WindowEnd);
         stream::select(reports, window_ends)
             .scan(ReportWindow::default(), move |window, sample| {
                 ready(Some(match sample {

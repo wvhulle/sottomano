@@ -3,12 +3,9 @@ use corredo::{
     theming::text_color,
 };
 use iced::{Element, widget::Space};
-use sottomano_panel_nodes::group_indicators::{
-    node_tree::{
-        CardedNode, DrawPlacement, GroupState, IndicatorState, NodeAction, NodeStateMessage,
-        NodeValue, PanelItem, PanelNode,
-    },
-    subscribed_snapshot::SubscribedSnapshot,
+use sottomano_panel_nodes::group_indicators::node_tree::{
+    CardedNode, DrawPlacement, GroupState, IndicatorState, MissingCause, NodeAction,
+    NodeStateMessage, NodeValue, PanelItem, PanelNode,
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
@@ -17,14 +14,15 @@ use sottomano_surfaces::{
         phosphor::{Phosphor, Weight},
     },
     hover_cards::{
-        hover_card_body::{SectionBody, dictionary_table, hover_card_source_delivery::HoverCard},
+        hover_card_body::{SectionBody, dictionary_table, shown_hover_card::HoverCard},
+        latest_source_value::LatestSourceValue,
         value_cells::LabeledValue,
     },
     indicator_group_identity::NodeName,
     shell_theme::{engaged_looks::status_glyph, menu_row_metrics::menu_metrics},
 };
 use sottomano_system_readings::{
-    SnapshotSource,
+    Source,
     media_playback_audio::pipewire_audio::{AudioState, DeviceDescription},
 };
 use sottomano_toml_config::Config;
@@ -39,7 +37,7 @@ pub struct AudioConnection {
 
 impl PanelNode for AudioConnection {
     type Message = NodeStateMessage;
-    type FromParent<'parent> = &'parent SubscribedSnapshot<AudioState>;
+    type FromParent<'parent> = &'parent LatestSourceValue<AudioState>;
     type ParentState<'parent> = &'parent GroupState;
 
     fn view<'node>(
@@ -52,19 +50,19 @@ impl PanelNode for AudioConnection {
     ) -> Element<'node, NodeStateMessage> {
         fn value_view<'node>(
             config: &'node Config,
-            audio: &'node SubscribedSnapshot<AudioState>,
+            audio: &'node LatestSourceValue<AudioState>,
         ) -> Element<'node, NodeStateMessage> {
             NodeValue::from(audio).view(config, |_| Space::new().into())
         }
 
         fn icon_view<'node>(
             config: &Config,
-            audio: &SubscribedSnapshot<AudioState>,
+            audio: &LatestSourceValue<AudioState>,
         ) -> Element<'node, NodeStateMessage> {
             match audio.failure() {
-                Some(cause) => status_glyph(
+                Some(_read_failure) => status_glyph(
                     IconGlyph::from(AUDIO_STATE_GLYPH),
-                    cause.shown_status_look(),
+                    MissingCause::Failed.status_look(),
                     config.theme.font.icon_size_px,
                 ),
                 None => IconGlyph::from(AUDIO_STATE_GLYPH)

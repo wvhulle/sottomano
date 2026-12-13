@@ -24,7 +24,7 @@ use sottomano_surfaces::{
         icon_glyph::IconGlyph,
         phosphor::{Phosphor, Weight},
     },
-    hover_cards::hover_card_body::hover_card_source_delivery::HoverCard,
+    hover_cards::hover_card_body::shown_hover_card::HoverCard,
     indicator_group_identity::NodeName,
     shell_theme::{
         engaged_looks::status_glyph, menu_row_metrics::menu_metrics, status_look::StatusLook,
@@ -33,7 +33,7 @@ use sottomano_surfaces::{
 use sottomano_system_readings::login_session_presence::kernel_sleep_obstacles::ExternalPower;
 use sottomano_toml_config::Config;
 
-use super::{IdlePauseMessage, IdleReadings};
+use super::{IdleChainState, IdlePauseMessage};
 
 pub(super) const STANDBY_ON_MAINS_NAME: &str = "Standby on mains";
 
@@ -67,7 +67,7 @@ impl From<ExternalPowerStandby> for SwitchPosition {
     }
 }
 
-impl IdleReadings {
+impl IdleChainState {
     pub(super) fn standby_arming(&self) -> StandbyArming {
         let Some(obstacles) = self.sleep_obstacles.get() else {
             return StandbyArming::Armed;
@@ -110,7 +110,7 @@ impl From<NodeStateMessage> for StandbyMessage {
 
 impl PanelNode for StandbyRow {
     type Message = StandbyMessage;
-    type FromParent<'parent> = &'parent IdleReadings;
+    type FromParent<'parent> = &'parent IdleChainState;
     type ParentState<'parent> = &'parent GroupState;
 
     fn view<'node>(

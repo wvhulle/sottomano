@@ -1,6 +1,7 @@
 use std::{
     collections::{BTreeMap, BTreeSet},
     mem::take,
+    sync::Arc,
 };
 
 use corredo::popovers::MenuRowLayout;
@@ -10,27 +11,27 @@ use iced::{
 };
 use sottomano_panel_nodes::{
     gamepad_roster::GamepadRoster,
-    group_indicators::{
-        node_tree::{
-            BusLink, CascadeGroup, DrawPlacement, NodeAction, NodeStateMessage, PanelNode,
-            RestoredStates,
-        },
-        subscribed_snapshot::SubscribedSnapshot,
+    group_indicators::node_tree::{
+        BusLink, CascadeGroup, DrawPlacement, NodeAction, NodeStateMessage, PanelNode,
+        RestoredStates,
     },
 };
 use sottomano_surfaces::{
-    background_runtime::clock::Clock,
-    hover_cards::hover_card_body::hover_card_source_delivery::HoverCard,
+    background_runtime::{
+        background_work::{push_polled_subscription, pushed_subscription},
+        clock::Clock,
+    },
+    hover_cards::{
+        hover_card_body::shown_hover_card::HoverCard, latest_source_value::LatestSourceValue,
+    },
     indicator_group_identity::{IndicatorGroupIdentity, NodeName},
     notification_toasts::membership_changes::MemberBaseline,
 };
 use sottomano_system_readings::{
-    SnapshotFetch,
+    Source,
     network_connectivity::bluez_bluetooth::{Bluetooth, BluetoothAdapter},
     system_protocol_clients::dbus_desktop_buses::SystemBus,
-    systemd_units_journal::journal_device_kernel_errors::{
-        DeviceKernelError, device_kernel_error_windows,
-    },
+    systemd_units_journal::journal_device_kernel_errors::DeviceKernelErrors,
 };
 use sottomano_toml_config::Config;
 
@@ -38,12 +39,10 @@ use self::{
     adapter_radio::AdapterNaming,
     bluetooth_adapter::{
         BluetoothAdapterFromParent, BluetoothAdapterGroup, BluetoothAdapterMessage,
-        BluetoothAdapterReadings,
     },
     peripheral_notices::{connected_peripherals, peripheral_notices},
     reconnect_churn_counting::ReconnectHistory,
 };
-use super::discovery_freshness::DiscoveryFreshness;
 
 mod adapter_power;
 mod adapter_radio;
@@ -53,9 +52,9 @@ mod peripheral_notices;
 mod reconnect_churn_counting;
 
 pub struct BluetoothAdapters {
-    pub discovery: SubscribedSnapshot<Bluetooth>,
+    pub discovery: LatestSourceValue<Bluetooth>,
     pub reconnects: ReconnectHistory,
-    pub kernel_errors: Vec<DeviceKernelError>,
+    pub kernel_errors: LatestSourceValue<DeviceKernelErrors>,
     pub adapters: BTreeMap<String, BluetoothAdapterGroup>,
     pub restored: RestoredStates,
     pub system_bus: BusLink<SystemBus>,
@@ -63,8 +62,8 @@ pub struct BluetoothAdapters {
 
 #[derive(Debug, Clone)]
 pub enum BluetoothAdaptersMessage {
-    Discovered(Box<SnapshotFetch<Bluetooth>>),
-    KernelErrors(Vec<DeviceKernelError>),
+    Discovered(Box<Result<Arc<Bluetooth>, <Bluetooth as Source>::SourceError>>),
+    KernelErrors(Result<Arc<DeviceKernelErrors>, <DeviceKernelErrors as Source>::SourceError>),
     Instance(String, BluetoothAdapterMessage),
     Shared(NodeStateMessage),
 }
@@ -73,9 +72,9 @@ impl Default for BluetoothAdapters {
     fn default() -> Self {
         Self {
             system_bus: BusLink::Disconnected,
-            discovery: SubscribedSnapshot::default(),
+            discovery: LatestSourceValue::default(),
             reconnects: ReconnectHistory::default(),
-            kernel_errors: Vec::new(),
+            kernel_errors: LatestSourceValue::default(),
             adapters: BTreeMap::new(),
             restored: RestoredStates::Unrestored,
         }
@@ -167,14 +166,6 @@ impl BluetoothAdapters {
             self.adapters.clear();
             return;
         };
-        let freshness = DiscoveryFreshness::from(&self.discovery);
-        let kernel_errors = &self.kernel_errors;
-        let readings_of = |adapter: &BluetoothAdapter| BluetoothAdapterReadings {
-            adapter: adapter.clone(),
-            naming: adapter_naming(bluetooth, adapter),
-            kernel_errors: kernel_errors.clone(),
-            freshness,
-        };
         let mut previous = take(&mut self.adapters);
         self.adapters = bluetooth
             .adapters
@@ -182,8 +173,18 @@ impl BluetoothAdapters {
             .map(|adapter| {
                 let mut group = previous
                     .remove(&adapter.controller_name)
-                    .unwrap_or_else(|| BluetoothAdapterGroup::new(readings_of(adapter)));
-                group.renew(readings_of(adapter));
+                    .unwrap_or_else(|| {
+                        BluetoothAdapterGroup::new(
+                            adapter.clone(),
+                            adapter_naming(bluetooth, adapter),
+                        )
+                    });
+                group.renew(
+                    adapter.clone(),
+                    adapter_naming(bluetooth, adapter),
+                    &self.kernel_errors,
+                    &self.discovery,
+                );
                 (adapter.controller_name.clone(), group)
             })
             .collect();
@@ -195,7 +196,7 @@ impl BluetoothAdapters {
         config: &'node Config,
         clock: Clock,
         layout: MenuRowLayout,
-        gamepad_roster: &'node GamepadRoster,
+        gamepad_roster: &'node LatestSourceValue<GamepadRoster>,
     ) -> Vec<CascadeGroup<'node, BluetoothAdaptersMessage>> {
         self.adapters
             .iter()
@@ -235,7 +236,7 @@ impl BluetoothAdapters {
         clock: Clock,
         identity: &IndicatorGroupIdentity,
         row: &NodeName,
-        gamepad_roster: &GamepadRoster,
+        gamepad_roster: &LatestSourceValue<GamepadRoster>,
     ) -> Option<HoverCard> {
         self.adapters
             .values()
@@ -246,7 +247,7 @@ impl BluetoothAdapters {
 
 impl PanelNode for BluetoothAdapters {
     type Message = BluetoothAdaptersMessage;
-    type FromParent<'parent> = &'parent GamepadRoster;
+    type FromParent<'parent> = &'parent LatestSourceValue<GamepadRoster>;
     type ParentState<'parent> = ();
 
     fn view<'node>(
@@ -302,7 +303,7 @@ impl PanelNode for BluetoothAdapters {
                     Some(bluetooth) => MemberBaseline::Delivered(connected_peripherals(bluetooth)),
                     None => MemberBaseline::Awaiting,
                 };
-                self.discovery.receive(*delivery, clock);
+                self.discovery.receive_push_polled(*delivery, clock);
                 let notices = match self.discovery.get() {
                     Some(bluetooth) => {
                         self.reconnects.observe(bluetooth, clock.utc());
@@ -329,8 +330,8 @@ impl PanelNode for BluetoothAdapters {
                         .collect(),
                 )
             }
-            BluetoothAdaptersMessage::KernelErrors(kernel_errors) => {
-                self.kernel_errors = kernel_errors;
+            BluetoothAdaptersMessage::KernelErrors(outcome) => {
+                self.kernel_errors.receive_pushed(outcome);
                 self.reconcile();
                 NodeAction::None
             }
@@ -357,9 +358,9 @@ impl PanelNode for BluetoothAdapters {
         Subscription::batch(
             [
                 self.system_bus
-                    .snapshot_subscription::<Bluetooth>(|bus| bus)
+                    .subscription(push_polled_subscription::<Bluetooth>)
                     .map(|delivery| BluetoothAdaptersMessage::Discovered(Box::new(delivery))),
-                Subscription::run(device_kernel_error_windows)
+                pushed_subscription::<DeviceKernelErrors>(())
                     .map(BluetoothAdaptersMessage::KernelErrors),
             ]
             .into_iter()

@@ -1,8 +1,8 @@
-use std::{convert::identity, fmt::Display, hash::Hash};
+use std::{convert::identity, fmt::Display, hash::Hash, sync::Arc};
 
 use iced::{
     Subscription, Task,
-    futures::{Stream, StreamExt, stream},
+    futures::{Stream, StreamExt, TryStreamExt, stream},
 };
 use sottomano_compositor_model::{
     compositor_backend::CompositorBackend,
@@ -10,7 +10,12 @@ use sottomano_compositor_model::{
 };
 use sottomano_system_commands::desktop_windows_apps::clipboard_copy;
 use sottomano_system_readings::{
-    SnapshotFetch, SnapshotSource, blocking_background_work::blocking,
+    BackoffSource, PolledSource, PushPolledSource, PushedSource, ReadOnceSource,
+    blocking_background_work::blocking,
+    source_loops::{
+        backoff_poll_loop, backoff_push_loop, backoff_push_poll_loop, poll_loop, push_loop,
+        push_poll_loop, read_once_loop,
+    },
 };
 
 pub fn compositor_request<Routed: From<CompositorRequestFailure> + Send + 'static>(
@@ -38,32 +43,159 @@ struct SubscribedSource<I> {
     inputs: I,
 }
 
-pub fn snapshot_subscription<S: SnapshotSource>(
-    inputs: S::StreamInputs,
-) -> Subscription<SnapshotFetch<S>> {
+pub fn polled_subscription<S: PolledSource>(
+    inputs: S::SourceInputs,
+) -> Subscription<Result<Arc<S>, S::SourceError>> {
     Subscription::run_with(
         SubscribedSource {
             name: S::NAME,
             inputs,
         },
-        |subscribed| source_spanned_stream(S::NAME, S::snapshot_stream(subscribed.inputs.clone())),
+        |subscribed| {
+            source_spanned_stream(
+                S::NAME,
+                poll_loop::<S>(subscribed.inputs.clone()).map_ok(Arc::new),
+            )
+        },
     )
 }
 
-fn source_spanned_stream<Delivery>(
+pub fn backoff_polled_subscription<S: PolledSource + BackoffSource>(
+    inputs: S::SourceInputs,
+) -> Subscription<Result<Arc<S>, S::SourceError>> {
+    Subscription::run_with(
+        SubscribedSource {
+            name: S::NAME,
+            inputs,
+        },
+        |subscribed| {
+            source_spanned_stream(
+                S::NAME,
+                backoff_poll_loop::<S>(subscribed.inputs.clone()).map_ok(Arc::new),
+            )
+        },
+    )
+}
+
+pub fn pushed_subscription<S: PushedSource>(
+    inputs: S::SourceInputs,
+) -> Subscription<Result<Arc<S>, S::SourceError>> {
+    Subscription::run_with(
+        SubscribedSource {
+            name: S::NAME,
+            inputs,
+        },
+        |subscribed| {
+            source_spanned_stream(
+                S::NAME,
+                push_loop::<S>(subscribed.inputs.clone()).map_ok(Arc::new),
+            )
+        },
+    )
+}
+
+pub fn backoff_pushed_subscription<S: PushedSource + BackoffSource>(
+    inputs: S::SourceInputs,
+) -> Subscription<Result<Arc<S>, S::SourceError>> {
+    Subscription::run_with(
+        SubscribedSource {
+            name: S::NAME,
+            inputs,
+        },
+        |subscribed| {
+            source_spanned_stream(
+                S::NAME,
+                backoff_push_loop::<S>(subscribed.inputs.clone()).map_ok(Arc::new),
+            )
+        },
+    )
+}
+
+pub fn push_polled_subscription<S: PushPolledSource>(
+    inputs: S::SourceInputs,
+) -> Subscription<Result<Arc<S>, S::SourceError>> {
+    Subscription::run_with(
+        SubscribedSource {
+            name: S::NAME,
+            inputs,
+        },
+        |subscribed| {
+            source_spanned_stream(
+                S::NAME,
+                push_poll_loop::<S>(subscribed.inputs.clone()).map_ok(Arc::new),
+            )
+        },
+    )
+}
+
+pub fn backoff_push_polled_subscription<S: PushPolledSource + BackoffSource>(
+    inputs: S::SourceInputs,
+) -> Subscription<Result<Arc<S>, S::SourceError>> {
+    Subscription::run_with(
+        SubscribedSource {
+            name: S::NAME,
+            inputs,
+        },
+        |subscribed| {
+            source_spanned_stream(
+                S::NAME,
+                backoff_push_poll_loop::<S>(subscribed.inputs.clone()).map_ok(Arc::new),
+            )
+        },
+    )
+}
+
+pub fn read_once_subscription<S: ReadOnceSource>(
+    inputs: S::SourceInputs,
+) -> Subscription<Result<Arc<S>, S::SourceError>> {
+    Subscription::run_with(
+        SubscribedSource {
+            name: S::NAME,
+            inputs,
+        },
+        |subscribed| {
+            source_spanned_stream(
+                S::NAME,
+                read_once_loop::<S>(subscribed.inputs.clone()).map_ok(Arc::new),
+            )
+        },
+    )
+}
+
+fn source_spanned_stream<SourceItem>(
     source_name: &'static str,
-    deliveries: impl Stream<Item = Delivery> + Send + 'static,
-) -> impl Stream<Item = Delivery> + Send + 'static {
-    let source_span = tracing::debug_span!("snapshot_source", source = source_name);
-    let mut pinned_deliveries = Box::pin(deliveries);
+    source_values: impl Stream<Item = SourceItem> + Send + 'static,
+) -> impl Stream<Item = SourceItem> + Send + 'static {
+    let source_span = tracing::debug_span!("source", source = source_name);
+    let mut pinned_values = Box::pin(source_values);
     stream::poll_fn(move |context| {
-        source_span.in_scope(|| pinned_deliveries.as_mut().poll_next(context))
+        source_span.in_scope(|| pinned_values.as_mut().poll_next(context))
     })
 }
 
-pub fn first_delivery<S: SnapshotSource>(inputs: S::StreamInputs) -> Task<SnapshotFetch<S>> {
+pub fn first_pushed_value<S: PushedSource>(
+    inputs: S::SourceInputs,
+) -> Task<Result<Arc<S>, S::SourceError>> {
     Task::run(
-        source_spanned_stream(S::NAME, S::snapshot_stream(inputs)).take(1),
+        source_spanned_stream(S::NAME, push_loop::<S>(inputs).map_ok(Arc::new)).take(1),
+        identity,
+    )
+}
+
+pub fn first_read_once_value<S: ReadOnceSource>(
+    inputs: S::SourceInputs,
+) -> Task<Result<Arc<S>, S::SourceError>> {
+    Task::run(
+        source_spanned_stream(S::NAME, read_once_loop::<S>(inputs).map_ok(Arc::new)).take(1),
+        identity,
+    )
+}
+
+pub fn first_polled_value<S: PolledSource>(
+    inputs: S::SourceInputs,
+) -> Task<Result<Arc<S>, S::SourceError>> {
+    Task::run(
+        source_spanned_stream(S::NAME, poll_loop::<S>(inputs).map_ok(Arc::new)).take(1),
         identity,
     )
 }

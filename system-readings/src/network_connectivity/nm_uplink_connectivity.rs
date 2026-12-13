@@ -1,8 +1,7 @@
 use futures::{Stream, StreamExt};
 
 use crate::{
-    SnapshotFetch, SnapshotSource,
-    delivery_cadence_drivers::DeliveryCadence,
+    PushedSource, Source,
     network_connectivity::{
         network_manager_proxies::{self, Connectivity},
         nm_samples,
@@ -15,22 +14,22 @@ pub struct UplinkConnectivity {
     pub connectivity: Connectivity,
 }
 
-impl SnapshotSource for UplinkConnectivity {
-    type Error = BusReadError;
-    type StreamInputs = SystemBus;
+impl Source for UplinkConnectivity {
+    type SourceError = BusReadError;
+    type SourceInputs = SystemBus;
 
     const NAME: &'static str = "Connectivity";
+}
 
-    fn snapshot_stream(system_bus: SystemBus) -> impl Stream<Item = SnapshotFetch<Self>> + Send {
+impl PushedSource for UplinkConnectivity {
+    fn pushed_values(
+        system_bus: SystemBus,
+    ) -> impl Stream<Item = Result<Self, Self::SourceError>> + Send + 'static {
         nm_samples(
             system_bus.connection,
             network_manager_proxies::CONNECTIVITY_PROPERTIES,
             network_manager_proxies::manager_connectivity,
         )
         .map(|sample| sample.map(|connectivity| Self { connectivity }))
-    }
-
-    fn delivery_cadence(&self) -> DeliveryCadence {
-        DeliveryCadence::LivePush
     }
 }

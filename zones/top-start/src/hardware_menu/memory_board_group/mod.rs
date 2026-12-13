@@ -1,4 +1,4 @@
-use std::{collections::BTreeMap, iter};
+use std::{collections::BTreeMap, iter, sync::Arc};
 
 use corredo::{
     engagement::Engagement,
@@ -9,25 +9,28 @@ use iced::{
     Alignment, Element, Subscription,
     widget::{Row, row},
 };
-use sottomano_panel_nodes::group_indicators::{
-    node_tree::{
-        AlertDeclaration, BusLink, CardedNode, DrawPlacement, GroupState, IndicatorState, Liveness,
-        NodeAction, NodeStateMessage, PanelItem, PanelNode, PinState, Presence, RestoredStates,
-    },
-    subscribed_snapshot::SubscribedSnapshot,
+use sottomano_panel_nodes::group_indicators::node_tree::{
+    AlertDeclaration, BusLink, CardedNode, DrawPlacement, GroupState, IndicatorState, Liveness,
+    NodeAction, NodeStateMessage, PanelItem, PanelNode, PinState, Presence, RestoredStates,
 };
 use sottomano_surfaces::{
-    background_runtime::{background_work::snapshot_subscription, clock::Clock},
+    background_runtime::{
+        background_work::{polled_subscription, read_once_subscription},
+        clock::Clock,
+    },
     glyph_icons::{
         icon_glyph::IconGlyph,
         phosphor::{Phosphor, Weight},
     },
-    hover_cards::hover_card_body::hover_card_source_delivery::{AlertWatch, HoverCard},
+    hover_cards::{
+        hover_card_body::shown_hover_card::{AlertWatch, HoverCard},
+        latest_source_value::LatestSourceValue,
+    },
     indicator_group_identity::{IndicatorGroupFamily, IndicatorGroupIdentity, NodeName},
     shell_theme::menu_row_metrics::menu_metrics,
 };
 use sottomano_system_readings::{
-    SnapshotFetch, SnapshotSource,
+    Source,
     cpu_memory_compute::{
         memory_growth_trend::MemoryGrowth, memory_module_temperatures::MemoryModuleTemperatures,
         memory_stall_pressure::MemoryStallPressure, memory_usage::Memory,
@@ -56,14 +59,9 @@ mod module_temperature;
 pub mod stall_pressure;
 pub mod swap_activity;
 
-#[derive(Default)]
-pub struct MemoryBoardReadings {
-    pub hardware: SubscribedSnapshot<HostHardware>,
-    pub module_temperatures: SubscribedSnapshot<MemoryModuleTemperatures>,
-}
-
 pub struct MemoryBoardGroup {
-    pub readings: MemoryBoardReadings,
+    pub hardware: LatestSourceValue<HostHardware>,
+    pub temperature_readout: LatestSourceValue<MemoryModuleTemperatures>,
     pub memory_usage: MemoryUsage,
     pub memory_growth: MemoryGrowthTrend,
     pub stall_pressure: StallPressure,
@@ -77,8 +75,10 @@ pub struct MemoryBoardGroup {
 
 #[derive(Debug, Clone)]
 pub enum MemoryBoardMessage {
-    Hardware(Box<SnapshotFetch<HostHardware>>),
-    ModuleTemperatures(SnapshotFetch<MemoryModuleTemperatures>),
+    Hardware(Box<Result<Arc<HostHardware>, <HostHardware as Source>::SourceError>>),
+    ModuleTemperatures(
+        Result<Arc<MemoryModuleTemperatures>, <MemoryModuleTemperatures as Source>::SourceError>,
+    ),
     MemoryUsage(MemoryUsageMessage),
     MemoryGrowth(MemoryGrowthMessage),
     StallPressure(StallPressureMessage),
@@ -115,26 +115,27 @@ impl MemoryBoardGroup {
         };
         Self {
             system_bus: BusLink::Disconnected,
-            readings: MemoryBoardReadings::default(),
+            hardware: LatestSourceValue::default(),
+            temperature_readout: LatestSourceValue::default(),
             memory_usage: MemoryUsage {
-                memory: SubscribedSnapshot::default(),
-                memory_processes: SubscribedSnapshot::default(),
+                memory: LatestSourceValue::default(),
+                memory_processes: LatestSourceValue::default(),
                 state: IndicatorState {
                     default_watch: AlertWatch::Watched,
                     ..alerting_state(Memory::NAME)
                 },
             },
             memory_growth: MemoryGrowthTrend {
-                growth: SubscribedSnapshot::default(),
+                growth: LatestSourceValue::default(),
                 state: alerting_state(MemoryGrowth::NAME),
             },
             stall_pressure: StallPressure {
-                pressure: SubscribedSnapshot::default(),
+                pressure: LatestSourceValue::default(),
                 state: alerting_state(MemoryStallPressure::NAME),
             },
             swap_paging: SwapPaging {
-                activity: SubscribedSnapshot::default(),
-                swapped_processes: SubscribedSnapshot::default(),
+                activity: LatestSourceValue::default(),
+                swapped_processes: LatestSourceValue::default(),
                 state: alerting_state(SwapActivity::NAME),
             },
             memory_slots: BTreeMap::new(),
@@ -213,7 +214,7 @@ impl MemoryBoardGroup {
                 let slot_key = key.clone();
                 placed(
                     &slot.state,
-                    slot.view(config, clock, place, &self.readings, &self.state)
+                    slot.view(config, clock, place, &self.hardware, &self.state)
                         .map(move |message| {
                             MemoryBoardMessage::MemorySlot(slot_key.clone(), message)
                         }),
@@ -228,7 +229,7 @@ impl MemoryBoardGroup {
                 placed(
                     &module.state,
                     module
-                        .view(config, clock, place, &self.readings, &self.state)
+                        .view(config, clock, place, &self.temperature_readout, &self.state)
                         .map(move |message| {
                             MemoryBoardMessage::ModuleTemperature(module_key.clone(), message)
                         }),
@@ -367,12 +368,12 @@ impl PanelNode for MemoryBoardGroup {
     ) -> NodeAction<MemoryBoardMessage> {
         match message {
             MemoryBoardMessage::Hardware(delivery) => {
-                self.readings.hardware.receive(*delivery, clock);
+                self.hardware.receive_read_once(*delivery);
                 self.reconcile_slots();
                 NodeAction::None
             }
             MemoryBoardMessage::ModuleTemperatures(delivery) => {
-                self.readings.module_temperatures.receive(delivery, clock);
+                self.temperature_readout.receive_polled(delivery, clock);
                 self.reconcile_modules();
                 NodeAction::None
             }
@@ -445,7 +446,7 @@ impl PanelNode for MemoryBoardGroup {
             ),
         ) {
             self.system_bus
-                .snapshot_subscription::<HostHardware>(|bus| bus)
+                .subscription(read_once_subscription::<HostHardware>)
                 .map(|delivery| MemoryBoardMessage::Hardware(Box::new(delivery)))
         } else {
             Subscription::none()
@@ -457,7 +458,7 @@ impl PanelNode for MemoryBoardGroup {
                     .map(|module| module.state.liveness(&self.state)),
             ),
         ) {
-            snapshot_subscription::<MemoryModuleTemperatures>(())
+            polled_subscription::<MemoryModuleTemperatures>(())
                 .map(MemoryBoardMessage::ModuleTemperatures)
         } else {
             Subscription::none()
@@ -514,12 +515,14 @@ impl MemoryBoardGroup {
                 .memory_slots
                 .values()
                 .find(|slot| slot.name == *name)
-                .map(|slot| slot.hover_card(config, clock, &self.readings, &self.state))
+                .map(|slot| slot.hover_card(config, clock, &self.hardware, &self.state))
                 .or_else(|| {
                     self.module_temperatures
                         .values()
                         .find(|module| module.name() == *name)
-                        .map(|module| module.hover_card(config, clock, &self.readings, &self.state))
+                        .map(|module| {
+                            module.hover_card(config, clock, &self.temperature_readout, &self.state)
+                        })
                 }),
         }
     }

@@ -1,6 +1,7 @@
 use crate::{
     SourcePresence,
-    delivery_cadence_drivers::ChangeWatchFailure,
+    network_connectivity::internet_connectivity_gate::InternetUnreachable,
+    source_loops::{ChangeWatchFailure, nested_gate},
     system_protocol_clients::{dbus_desktop_buses::SystemBus, shell_command_output},
 };
 mod ccusage_monthly_usage;
@@ -13,17 +14,15 @@ use std::{
 };
 
 use chrono::{DateTime, NaiveDate, NaiveTime, Utc};
-use futures::{Stream, StreamExt, TryStreamExt, stream};
+use futures::{Stream, StreamExt, stream};
 use serde::Deserialize;
 
 pub use self::{
     ccusage_monthly_usage::CopilotCcusage, free_quota::CopilotFree, metered_quota::CopilotMetered,
 };
 use crate::{
-    SnapshotFetch, SnapshotSource,
     ai_usage_spend::{ccusage_cli_reports, subscription_plan::SubscriptionPlan},
-    backing_service_availability::{Availability, AvailabilityStreams},
-    delivery_cadence_drivers::PeriodicPolling,
+    backing_service_availability::Availability,
     network_connectivity::internet_connectivity_gate,
     secret_file_reads::{SecretUnreadable, read_secret},
     system_protocol_clients::{
@@ -36,7 +35,7 @@ use crate::{
 const API_BASE: &str = "https://api.github.com";
 pub const USER_ENDPOINT: &str = "/copilot_internal/user";
 const USER_AGENT: &str = "sottomano";
-pub(super) const USER_POLLING: PeriodicPolling = PeriodicPolling::every(Duration::from_secs(15));
+pub(super) const USER_POLLING: Duration = Duration::from_secs(15);
 
 #[derive(Debug, Clone, thiserror::Error)]
 pub enum Error {
@@ -52,10 +51,12 @@ pub enum Error {
     OtherPlan,
     #[error("ccusage: {0}")]
     Ccusage(#[from] ccusage_cli_reports::Error),
+    #[error("{0}")]
+    Offline(#[from] InternetUnreachable),
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum CopilotPlan {
+pub(super) enum CopilotPlan {
     Free,
     Metered,
 }
@@ -118,65 +119,38 @@ impl UserInfo {
     }
 }
 
-fn plan_polls<S, F>(
-    account: OnBus<SystemBus, PathBuf>,
+pub(super) fn plan_online_gate(
+    account: &OnBus<SystemBus, PathBuf>,
     wanted_plan: CopilotPlan,
-    poll: impl Fn(HttpJsonClient, OnBus<SystemBus, PathBuf>) -> F + Send + Sync + Clone + 'static,
-) -> impl Stream<Item = SnapshotFetch<S>> + Send
-where
-    S: SnapshotSource<StreamInputs = OnBus<SystemBus, PathBuf>, Error = Error> + PartialEq,
-    F: Future<Output = Result<S, Error>> + Send + 'static,
-{
-    let http_client = HttpJsonClient::default();
+) -> impl Stream<Item = Result<(), Error>> + Send + 'static + use<> {
+    let system_bus = account.bus.clone();
+    let credentials = account.inputs.clone();
     let missing_credentials = account.inputs.clone();
-    path_present(account.inputs.clone()).while_available(
-        move || {
-            let account = account.clone();
-            let poll = poll.clone();
-            let http_client = http_client.clone();
-            internet_connectivity_gate::while_online(account.bus.clone(), move || {
-                let checked = account.inputs.clone();
-                let polled = account.clone();
-                let poll = poll.clone();
-                let checking_client = http_client.clone();
-                let http_client = http_client.clone();
-                stream::once(async move { user_info(&checking_client, &checked).await })
-                    .map_ok(move |info| {
-                        let plan_availability = if info.plan_kind() == wanted_plan {
-                            Availability::Available
-                        } else {
-                            Availability::Unavailable
-                        };
-                        let polled = polled.clone();
-                        let poll = poll.clone();
-                        let http_client = http_client.clone();
-                        stream::iter([plan_availability])
-                            .while_available(
-                                move || {
-                                    let polled = polled.clone();
-                                    let poll = poll.clone();
-                                    let http_client = http_client.clone();
-                                    USER_POLLING.poll_deliveries(move || {
-                                        let http_client = http_client.clone();
-                                        let polled = polled.clone();
-                                        let poll = poll.clone();
-                                        async move { poll(http_client, polled).await }
-                                    })
-                                },
-                                || Err(Error::OtherPlan),
-                            )
-                            .map(Ok)
-                    })
-                    .try_flatten()
-                    .map(|delivery| delivery.unwrap_or_else(|failure| Err(failure)))
-            })
-        },
-        move || {
-            Err(Error::Secret(SecretUnreadable::Missing {
+    let credentials_gate =
+        path_present(account.inputs.clone()).map(move |availability| match availability {
+            Availability::Available => Ok(()),
+            Availability::Unavailable => Err(Error::Secret(SecretUnreadable::Missing {
                 path: missing_credentials.clone(),
-            }))
-        },
-    )
+            })),
+        });
+    nested_gate(credentials_gate, move || {
+        let credentials = credentials.clone();
+        nested_gate(
+            internet_connectivity_gate::online_gate(system_bus.clone())
+                .map(|access| access.map_err(Error::from)),
+            move || {
+                let credentials = credentials.clone();
+                stream::once(async move {
+                    let info = user_info(&HttpJsonClient::default(), &credentials).await?;
+                    if info.plan_kind() == wanted_plan {
+                        Ok(())
+                    } else {
+                        Err(Error::OtherPlan)
+                    }
+                })
+            },
+        )
+    })
 }
 
 async fn user_info(http_client: &HttpJsonClient, key: &Path) -> Result<UserInfo, Error> {

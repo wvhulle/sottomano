@@ -1,8 +1,11 @@
+use std::sync::Arc;
+
 use sottomano_panel_nodes::group_indicators::node_tree::CardedNode;
 use sottomano_surfaces::{
-    background_runtime::background_work::snapshot_subscription,
-    hover_cards::hover_card_body::hover_card_source_delivery::HoverCard,
+    background_runtime::background_work::polled_subscription,
+    hover_cards::hover_card_body::shown_hover_card::HoverCard,
 };
+use sottomano_system_readings::PolledSource;
 mod family_member;
 
 use std::{
@@ -17,17 +20,14 @@ use iced::{
     Alignment, Element, Subscription,
     widget::{Row, Space, row},
 };
-use sottomano_panel_nodes::group_indicators::{
-    node_tree::{
-        DrawPlacement, GroupState, Liveness, NodeAction, NodeStateMessage, NodeValue, PanelItem,
-        PanelNode, PinState, RestoredStates,
-    },
-    subscribed_snapshot::SubscribedSnapshot,
+use sottomano_panel_nodes::group_indicators::node_tree::{
+    DrawPlacement, GroupState, Liveness, NodeAction, NodeStateMessage, NodeValue, PanelItem,
+    PanelNode, PinState, RestoredStates,
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
     glyph_icons::icon_glyph::IconGlyph,
-    hover_cards::hover_card_body::Section,
+    hover_cards::{hover_card_body::Section, latest_source_value::LatestSourceValue},
     indicator_group_identity::{IndicatorGroupFamily, IndicatorGroupIdentity, NodeName},
     shell_theme::{
         engaged_looks::{glyph_looks, status_glyph},
@@ -36,7 +36,7 @@ use sottomano_surfaces::{
     },
 };
 use sottomano_system_commands::sink_write_errors::GuestPowerError;
-use sottomano_system_readings::{SnapshotFetch, SnapshotSource};
+use sottomano_system_readings::Source;
 use sottomano_toml_config::Config;
 
 pub use self::family_member::{FamilyMemberMessage, FamilyMemberRow, MemberLabel};
@@ -46,9 +46,9 @@ use super::{
 };
 
 pub trait ContainerFamily: Debug + Clone + Send + Sized + 'static {
-    type Probe: SnapshotSource<StreamInputs = ()>;
-    type Listings: SnapshotSource<StreamInputs = ()>;
-    type Detail: SnapshotSource<StreamInputs = ()>;
+    type Probe: Source<SourceInputs = ()>;
+    type Listings: PolledSource<SourceInputs = ()>;
+    type Detail: PolledSource<SourceInputs = ()>;
     type Member: Clone;
     type PowerRequest: Debug + Clone + Send + 'static;
 
@@ -57,11 +57,19 @@ pub trait ContainerFamily: Debug + Clone + Send + Sized + 'static {
 
     fn group_glyph() -> IconGlyph;
 
+    fn probe_subscription() -> Subscription<ContainerFamilyMessage<Self>>;
+
+    fn receive_probe(
+        probe: &mut LatestSourceValue<Self::Probe>,
+        outcome: Result<Arc<Self::Probe>, <Self::Probe as Source>::SourceError>,
+        clock: Clock,
+    );
+
     fn running_count(probe: &Self::Probe) -> usize;
 
     fn members(
         listings: &Self::Listings,
-        detail: &SubscribedSnapshot<Self::Detail>,
+        detail: &LatestSourceValue<Self::Detail>,
     ) -> Vec<Self::Member>;
 
     fn member_name(member: &Self::Member) -> String;
@@ -76,7 +84,12 @@ pub trait ContainerFamily: Debug + Clone + Send + Sized + 'static {
 
     fn member_label(member: &Self::Member) -> MemberLabel;
 
-    fn member_sections(member: &Self::Member, clock: Clock) -> Vec<Section>;
+    fn member_sections(
+        member: &Self::Member,
+        listings: &LatestSourceValue<Self::Listings>,
+        detail: &LatestSourceValue<Self::Detail>,
+        clock: Clock,
+    ) -> Vec<Section>;
 
     fn member_power(member: &Self::Member) -> RowPower<Self::PowerRequest>;
 
@@ -95,9 +108,9 @@ pub trait ContainerFamily: Debug + Clone + Send + Sized + 'static {
 }
 
 pub struct ContainerFamilyGroup<Family: ContainerFamily> {
-    pub probe: SubscribedSnapshot<Family::Probe>,
-    pub listings: SubscribedSnapshot<Family::Listings>,
-    pub detail: SubscribedSnapshot<Family::Detail>,
+    pub probe: LatestSourceValue<Family::Probe>,
+    pub listings: LatestSourceValue<Family::Listings>,
+    pub detail: LatestSourceValue<Family::Detail>,
     pub members: BTreeMap<String, FamilyMemberRow<Family>>,
     pub restored: RestoredStates,
     pub state: GroupState,
@@ -105,9 +118,9 @@ pub struct ContainerFamilyGroup<Family: ContainerFamily> {
 
 #[derive(Debug, Clone)]
 pub enum ContainerFamilyMessage<Family: ContainerFamily> {
-    Probe(SnapshotFetch<Family::Probe>),
-    Listings(SnapshotFetch<Family::Listings>),
-    Detail(SnapshotFetch<Family::Detail>),
+    Probe(Result<Arc<Family::Probe>, <Family::Probe as Source>::SourceError>),
+    Listings(Result<Arc<Family::Listings>, <Family::Listings as Source>::SourceError>),
+    Detail(Result<Arc<Family::Detail>, <Family::Detail as Source>::SourceError>),
     Member(String, FamilyMemberMessage),
     State(NodeStateMessage),
 }
@@ -121,9 +134,9 @@ impl<Family: ContainerFamily> From<NodeStateMessage> for ContainerFamilyMessage<
 impl<Family: ContainerFamily> Default for ContainerFamilyGroup<Family> {
     fn default() -> Self {
         Self {
-            probe: SubscribedSnapshot::default(),
-            listings: SubscribedSnapshot::default(),
-            detail: SubscribedSnapshot::default(),
+            probe: LatestSourceValue::default(),
+            listings: LatestSourceValue::default(),
+            detail: LatestSourceValue::default(),
             members: BTreeMap::new(),
             restored: RestoredStates::default(),
             state: GroupState::from(IndicatorGroupIdentity::sole(Family::FAMILY)),
@@ -195,8 +208,18 @@ impl<Family: ContainerFamily> ContainerFamilyGroup<Family> {
             &self.state,
             &self.restored,
             Family::member_name,
-            |kept: FamilyMemberRow<Family>, member| FamilyMemberRow { member, ..kept },
-            |member, state| FamilyMemberRow { member, state },
+            |kept: FamilyMemberRow<Family>, member| FamilyMemberRow {
+                member,
+                listings: self.listings.clone(),
+                detail: self.detail.clone(),
+                ..kept
+            },
+            |member, state| FamilyMemberRow {
+                member,
+                listings: self.listings.clone(),
+                detail: self.detail.clone(),
+                state,
+            },
         );
         NodeAction::None
     }
@@ -304,15 +327,15 @@ impl<Family: ContainerFamily> PanelNode for ContainerFamilyGroup<Family> {
     ) -> NodeAction<ContainerFamilyMessage<Family>> {
         match message {
             ContainerFamilyMessage::Probe(delivery) => {
-                self.probe.receive(delivery, clock);
+                Family::receive_probe(&mut self.probe, delivery, clock);
                 NodeAction::None
             }
             ContainerFamilyMessage::Listings(delivery) => {
-                self.listings.receive(delivery, clock);
+                self.listings.receive_polled(delivery, clock);
                 self.reconcile_members()
             }
             ContainerFamilyMessage::Detail(delivery) => {
-                self.detail.receive(delivery, clock);
+                self.detail.receive_polled(delivery, clock);
                 self.reconcile_members()
             }
             ContainerFamilyMessage::Member(name, message) => {
@@ -357,14 +380,14 @@ impl<Family: ContainerFamily> PanelNode for ContainerFamilyGroup<Family> {
                 .members_liveness()
                 .any(|liveness| liveness == Liveness::Open);
         Subscription::batch([
-            snapshot_subscription::<Family::Probe>(()).map(ContainerFamilyMessage::Probe),
+            Family::probe_subscription(),
             if listed {
-                snapshot_subscription::<Family::Listings>(()).map(ContainerFamilyMessage::Listings)
+                polled_subscription::<Family::Listings>(()).map(ContainerFamilyMessage::Listings)
             } else {
                 Subscription::none()
             },
             if detailed {
-                snapshot_subscription::<Family::Detail>(()).map(ContainerFamilyMessage::Detail)
+                polled_subscription::<Family::Detail>(()).map(ContainerFamilyMessage::Detail)
             } else {
                 Subscription::none()
             },
@@ -378,9 +401,8 @@ impl<Family: ContainerFamily> ContainerFamilyGroup<Family> {
     }
 
     pub fn card(&self, config: &Config, clock: Clock, row: &NodeName) -> Option<HoverCard> {
-        match self.members.get(&row.to_string()) {
-            Some(member) => Some(member.hover_card(config, clock, (), &self.state)),
-            None => None,
-        }
+        self.members
+            .get(&row.to_string())
+            .map(|member| member.hover_card(config, clock, (), &self.state))
     }
 }

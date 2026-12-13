@@ -1,16 +1,16 @@
-use std::env;
+use std::{env, future::ready};
 
-use futures::{Stream, stream};
+use futures::Stream;
 use zbus::proxy::CacheProperties;
 
 use crate::{
-    SnapshotFetch, SnapshotSource,
-    delivery_cadence_drivers::{ChangeTriggerStreams, DeliveryCadence},
+    PushedSource, ReadOnceSource, Source,
     non_empty_text::non_empty,
+    source_loops::ChangeTriggerStreams,
     system_protocol_clients::{
         dbus_change_signals::change_triggers,
         dbus_desktop_buses::{BusReadError, SessionBus},
-        protocol_peer_reconnects::subscribed,
+        peer_subscription::subscribed,
     },
     systemd_units_journal::{
         ManagerProxy, SystemdTimestamp, UNIT_INTERFACE, UnitProxy, realtime_usec_timestamp,
@@ -46,18 +46,18 @@ pub struct GraphicalSessionTarget {
     pub reached_at: SystemdTimestamp,
 }
 
-impl SnapshotSource for GraphicalSession {
-    type Error = BusReadError;
-    type StreamInputs = ();
+impl Source for GraphicalSession {
+    type SourceError = BusReadError;
+    type SourceInputs = ();
 
     const NAME: &'static str = "Where apps connect to it";
+}
 
-    fn snapshot_stream((): ()) -> impl Stream<Item = SnapshotFetch<Self>> + Send {
-        stream::iter([Self::read()])
-    }
-
-    fn delivery_cadence(&self) -> DeliveryCadence {
-        DeliveryCadence::SingleRead
+impl ReadOnceSource for GraphicalSession {
+    fn read_once(
+        (): &Self::SourceInputs,
+    ) -> impl Future<Output = Result<Self, Self::SourceError>> + Send {
+        ready(Self::read())
     }
 }
 
@@ -87,18 +87,18 @@ fn session_environment_variable(variable_name: &str) -> Option<String> {
     }
 }
 
-impl SnapshotSource for GraphicalSessionTarget {
-    type Error = BusReadError;
-    type StreamInputs = SessionBus;
+impl Source for GraphicalSessionTarget {
+    type SourceError = BusReadError;
+    type SourceInputs = SessionBus;
 
     const NAME: &'static str = "Desktop startup progress";
+}
 
-    fn snapshot_stream(session_bus: SessionBus) -> impl Stream<Item = SnapshotFetch<Self>> + Send {
+impl PushedSource for GraphicalSessionTarget {
+    fn pushed_values(
+        session_bus: SessionBus,
+    ) -> impl Stream<Item = Result<Self, Self::SourceError>> + Send + 'static {
         subscribed(session_bus, target_changes)
-    }
-
-    fn delivery_cadence(&self) -> DeliveryCadence {
-        DeliveryCadence::LivePush
     }
 }
 

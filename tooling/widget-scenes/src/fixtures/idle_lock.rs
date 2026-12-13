@@ -1,4 +1,4 @@
-use std::time::Duration;
+use std::{sync::Arc, time::Duration};
 
 use sottomano_bottom_end_zone::{
     BottomEndMessage,
@@ -36,7 +36,9 @@ pub fn seed(_clock: Clock) -> MenuSeed {
                 (IdleAction::ScreenOff, Duration::from_mins(5)),
                 (IdleAction::Sleep, Duration::from_mins(40)),
             ])),
-            IdlePauseMessage::SleepObstacles(Box::new(Ok(hibernation_held_by_secret_memory()))),
+            IdlePauseMessage::SleepObstacles(Box::new(Ok(Arc::new(
+                hibernation_held_by_secret_memory(),
+            )))),
         ]
         .into_iter()
         .map(|message| {

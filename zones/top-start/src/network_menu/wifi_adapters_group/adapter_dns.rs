@@ -11,7 +11,7 @@ use sottomano_surfaces::{
     background_runtime::clock::Clock,
     glyph_icons::icon_glyph::IconGlyph,
     hover_cards::hover_card_body::{
-        Caption, SectionBody, SectionContent, hover_card_source_delivery::HoverCard,
+        Caption, SectionBody, SectionContent, shown_hover_card::HoverCard,
     },
     indicator_group_identity::NodeName,
     shell_theme::menu_row_metrics::menu_metrics,
@@ -21,7 +21,7 @@ use sottomano_system_readings::network_connectivity::{
 };
 use sottomano_toml_config::Config;
 
-use super::wifi_adapter::WifiAdapterReadings;
+use super::wifi_adapter::WifiAdapterRowFromParent;
 use crate::network_menu::interface_address_sections::{InterfaceDnsIndicator, dns_server_section};
 
 pub struct AdapterDns {
@@ -29,8 +29,8 @@ pub struct AdapterDns {
 }
 
 impl AdapterDns {
-    pub fn presence(&self, readings: &WifiAdapterReadings) -> Presence {
-        match readings.adapter.link_state {
+    pub fn presence(&self, row_input: WifiAdapterRowFromParent<'_>) -> Presence {
+        match row_input.adapter.link_state {
             LinkPhase::Up => Presence::Listed,
             LinkPhase::Switching | LinkPhase::Down => Presence::Unlisted,
         }
@@ -39,7 +39,7 @@ impl AdapterDns {
 
 impl PanelNode for AdapterDns {
     type Message = NodeStateMessage;
-    type FromParent<'parent> = &'parent WifiAdapterReadings;
+    type FromParent<'parent> = WifiAdapterRowFromParent<'parent>;
     type ParentState<'parent> = &'parent GroupState;
 
     fn view<'node>(
@@ -92,9 +92,9 @@ impl CardedNode for AdapterDns {
         from_parent: Self::FromParent<'node>,
         _parent_state: Self::ParentState<'node>,
     ) -> HoverCard {
-        let readings = from_parent;
+        let row_input = from_parent;
         let sections = {
-            readings.adapter_detail_section(|details| {
+            row_input.adapter_detail_section(|details| {
                 let AdapterAddressing::Addressed(addressing) = &details.addressing else {
                     return SectionBody {
                         caption: Caption::Uncaptioned,

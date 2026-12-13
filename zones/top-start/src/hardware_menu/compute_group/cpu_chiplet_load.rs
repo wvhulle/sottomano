@@ -16,7 +16,7 @@ use sottomano_surfaces::{
     hover_cards::{
         hover_card_body::{
             Caption, SectionBody, hover_card_figure_payloads::ThreadCell,
-            hover_card_source_delivery::HoverCard,
+            shown_hover_card::HoverCard,
         },
         value_cells::LabeledValue,
     },
@@ -25,15 +25,14 @@ use sottomano_surfaces::{
     shell_theme::{menu_row_metrics::menu_metrics, status_look::StatusLook},
 };
 use sottomano_system_readings::{
-    SnapshotSource,
+    Source,
     cpu_memory_compute::cpu_core_loads::{CpuCoreLoads, LoadSplit},
 };
 use sottomano_toml_config::Config;
 use uom::si::f64::Ratio;
 
 use super::{
-    ComputeReadings,
-    chiplet_live_state::ChipletLiveState,
+    chiplet_live_state::{ChipletLiveState, CoreLoadsFromParent},
     core_grid_sections::{CoreGridSection, PerCoreSample},
     cpu_load::busy_level,
 };
@@ -153,7 +152,7 @@ impl CpuChipletLoad {
 
 impl PanelNode for CpuChipletLoad {
     type Message = NodeStateMessage;
-    type FromParent<'parent> = &'parent ComputeReadings;
+    type FromParent<'parent> = CoreLoadsFromParent<'parent>;
     type ParentState<'parent> = &'parent GroupState;
 
     fn view<'node>(
@@ -180,7 +179,7 @@ impl PanelNode for CpuChipletLoad {
                 .view(config.theme.font.icon_size_px, look.glyph_color())
         };
         let value_view = || {
-            NodeValue::from(&from_parent.core_loads).view(config, |loads| {
+            NodeValue::from(from_parent.core_loads).view(config, |loads| {
                 match Self::busiest_chiplet_load(loads) {
                     Some(busy) => Gauge::new(
                         busy,
@@ -236,9 +235,8 @@ impl CardedNode for CpuChipletLoad {
         from_parent: Self::FromParent<'node>,
         _parent_state: Self::ParentState<'node>,
     ) -> HoverCard {
-        let readings = from_parent;
-        let live = readings.live();
-        let per_chiplet = readings
+        let live = from_parent.live;
+        let per_chiplet = from_parent
             .core_loads
             .section(|loads| live.core_load_section(loads));
         self.gestures(config, from_parent)

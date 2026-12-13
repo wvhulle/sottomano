@@ -4,8 +4,7 @@ use sottomano_panel_nodes::group_indicators::node_tree::{
     CardedNode, DrawPlacement, IndicatorState, PanelNode, Presence,
 };
 use sottomano_surfaces::{
-    background_runtime::clock::Clock,
-    hover_cards::hover_card_body::hover_card_source_delivery::HoverCard,
+    background_runtime::clock::Clock, hover_cards::hover_card_body::shown_hover_card::HoverCard,
     indicator_group_identity::NodeName,
 };
 use sottomano_toml_config::Config;
@@ -22,8 +21,8 @@ impl WifiAdapterGroup {
         shown: impl Fn(&IndicatorState) -> bool,
         placed: impl Fn(&IndicatorState, Element<'node, WifiAdapterMessage>) -> Placed,
     ) -> Vec<Placed> {
-        let readings = &self.readings;
-        let input = &self.readings;
+        let row_input = self.row_input();
+        let input = self.row_input();
         let signal_row = shown(&self.signal.state).then(|| {
             placed(
                 &self.signal.state,
@@ -32,7 +31,7 @@ impl WifiAdapterGroup {
                     .map(WifiAdapterMessage::Signal),
             )
         });
-        let connection_row = (self.connection.presence(readings) == Presence::Listed
+        let connection_row = (self.connection.presence(row_input) == Presence::Listed
             && shown(&self.connection.state))
         .then(|| {
             placed(
@@ -45,7 +44,7 @@ impl WifiAdapterGroup {
         let address_rows = [&self.ipv4_address, &self.ipv6_address]
             .into_iter()
             .filter(|address| {
-                address.presence(readings) == Presence::Listed && shown(&address.state)
+                address.presence(row_input) == Presence::Listed && shown(&address.state)
             })
             .map(|address| match address.family {
                 AddressFamily::Ipv4 => placed(
@@ -61,7 +60,7 @@ impl WifiAdapterGroup {
                         .map(WifiAdapterMessage::Ipv6Address),
                 ),
             });
-        let dns_row = (self.dns.presence(readings) == Presence::Listed && shown(&self.dns.state))
+        let dns_row = (self.dns.presence(row_input) == Presence::Listed && shown(&self.dns.state))
             .then(|| {
                 placed(
                     &self.dns.state,
@@ -107,7 +106,7 @@ impl WifiAdapterGroup {
     pub fn card(&self, config: &Config, row: &NodeName, clock: Clock) -> Option<HoverCard> {
         let headline_name = self.signal.name();
         let row = self.state.headline_row(row, &headline_name);
-        let input = &self.readings;
+        let input = self.row_input();
         match row {
             name if *name == self.signal.name() => {
                 Some(self.signal.hover_card(config, clock, input, &self.state))

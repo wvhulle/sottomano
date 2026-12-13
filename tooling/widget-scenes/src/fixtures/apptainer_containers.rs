@@ -1,4 +1,4 @@
-use std::{path::PathBuf, time::Duration};
+use std::{path::PathBuf, sync::Arc, time::Duration};
 
 use bytesize::ByteSize;
 use sottomano_bottom_end_zone::{
@@ -32,24 +32,26 @@ pub fn seed(clock: Clock) -> MenuSeed {
         topic: GroupMenuTopic::Virtualization,
         position: Position::Top,
         families: vec![IndicatorGroupFamily::ApptainerContainers],
-        messages: [ApptainerContainersMessage::Detail(Ok(FamilyDetails {
-            details: vec![ApptainerContainer {
-                listing: ApptainerContainerListing {
-                    runtime_pid: HOVERED_RUNTIME_PID,
-                    container_name: "pytorch_24.08".to_owned(),
-                },
-                runtime_title: "Apptainer runtime parent".to_owned(),
-                image_file: ApptainerImage::LoopMounted(PathBuf::from(
-                    "/home/user/images/pytorch_24.08.sif",
-                )),
-                running_command: ContainedCommand::Running(
-                    "python3 train.py --epochs 40".to_owned(),
-                ),
-                owner: ContainerOwner::Account("user".to_owned()),
-                started_at: clock.wall - Duration::from_mins(73),
-                memory_in_use: ByteSize::mib(5_870),
-            }],
-        }))]
+        messages: [ApptainerContainersMessage::Detail(Ok(Arc::new(
+            FamilyDetails {
+                details: vec![ApptainerContainer {
+                    listing: ApptainerContainerListing {
+                        runtime_pid: HOVERED_RUNTIME_PID,
+                        container_name: "pytorch_24.08".to_owned(),
+                    },
+                    runtime_title: "Apptainer runtime parent".to_owned(),
+                    image_file: ApptainerImage::LoopMounted(PathBuf::from(
+                        "/home/user/images/pytorch_24.08.sif",
+                    )),
+                    running_command: ContainedCommand::Running(
+                        "python3 train.py --epochs 40".to_owned(),
+                    ),
+                    owner: ContainerOwner::Account("user".to_owned()),
+                    started_at: clock.wall - Duration::from_mins(73),
+                    memory_in_use: ByteSize::mib(5_870),
+                }],
+            },
+        )))]
         .into_iter()
         .map(|message| {
             PanelMenusMessage::BottomEnd(BottomEndMessage::Virtualization(

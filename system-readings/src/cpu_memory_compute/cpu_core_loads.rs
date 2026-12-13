@@ -1,6 +1,5 @@
 use std::{fs, thread, time::Duration};
 
-use futures::Stream;
 use uom::si::{f64::Ratio, ratio::ratio};
 
 use super::{
@@ -9,13 +8,12 @@ use super::{
     cpu_topology::CpuTopology,
 };
 use crate::{
-    SnapshotFetch, SnapshotSource,
-    blocking_background_work::blocking_poll,
-    delivery_cadence_drivers::{DeliveryCadence, PeriodicPolling},
+    PolledSource, Source,
+    blocking_background_work::{PreparedOnce, blocking_poll, blocking_poll_carrying},
     system_protocol_clients::sysfs_attribute_reads::FileReadError,
 };
 
-const CPU_USAGE_POLLING: PeriodicPolling = PeriodicPolling::every(Duration::from_secs(3));
+const CPU_USAGE_POLLING: Duration = Duration::from_secs(3);
 
 const CPU_STAT: &str = "/proc/stat";
 const SAMPLE_GAP: Duration = Duration::from_millis(200);
@@ -39,36 +37,46 @@ pub struct CpuCoreLoads {
     pub topology: CpuTopology,
 }
 
-impl SnapshotSource for CpuUsage {
-    type Error = FileReadError;
-    type StreamInputs = ();
+impl Source for CpuUsage {
+    type SourceError = FileReadError;
+    type SourceInputs = ();
 
     const NAME: &'static str = "CPU load";
+}
 
-    fn snapshot_stream((): Self::StreamInputs) -> impl Stream<Item = SnapshotFetch<Self>> + Send {
-        CPU_USAGE_POLLING.blocking_poll_deliveries(read_cpu_usage)
-    }
+impl PolledSource for CpuUsage {
+    const POLL_PERIOD: Duration = CPU_USAGE_POLLING;
 
-    fn delivery_cadence(&self) -> DeliveryCadence {
-        DeliveryCadence::PeriodicPolling(CPU_USAGE_POLLING)
+    type PollState = ();
+
+    async fn poll(
+        (): &Self::SourceInputs,
+        _poll_state: &mut (),
+    ) -> Result<Self, Self::SourceError> {
+        blocking_poll(read_cpu_usage).await
     }
 }
 
-impl SnapshotSource for CpuCoreLoads {
-    type Error = FileReadError;
-    type StreamInputs = ();
+impl Source for CpuCoreLoads {
+    type SourceError = FileReadError;
+    type SourceInputs = ();
 
     const NAME: &'static str = "CPU load per chiplet";
+}
 
-    fn snapshot_stream((): ()) -> impl Stream<Item = SnapshotFetch<Self>> + Send {
-        CPU_USAGE_POLLING.blocking_poll_deliveries_after_setup(
-            blocking_poll(|| Ok(CpuTopology::detect())),
-            read_core_loads,
-        )
-    }
+impl PolledSource for CpuCoreLoads {
+    const POLL_PERIOD: Duration = CPU_USAGE_POLLING;
 
-    fn delivery_cadence(&self) -> DeliveryCadence {
-        DeliveryCadence::PeriodicPolling(CPU_USAGE_POLLING)
+    type PollState = PreparedOnce<CpuTopology>;
+
+    async fn poll(
+        (): &Self::SourceInputs,
+        topology: &mut PreparedOnce<CpuTopology>,
+    ) -> Result<Self, Self::SourceError> {
+        blocking_poll_carrying(topology, |topology| {
+            read_core_loads(topology.prepared_with(CpuTopology::detect).clone())
+        })
+        .await
     }
 }
 

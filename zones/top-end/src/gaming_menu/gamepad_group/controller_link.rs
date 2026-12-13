@@ -13,11 +13,9 @@ use sottomano_surfaces::{
         phosphor::{Phosphor, Weight},
     },
     hover_cards::{
-        hover_card_body::{
-            Caption, Section, SectionBadge, SectionBody, SectionContent, dictionary_table,
-            hover_card_source_delivery::HoverCard,
-        },
+        hover_card_body::{Section, SectionBody, dictionary_table, shown_hover_card::HoverCard},
         input_report_sections::{KernelErrorListing, MeasuredReportTiming, ReportHealth},
+        latest_source_value::combined_section,
         value_cells::LabeledValue,
     },
     indicator_group_identity::NodeName,
@@ -40,7 +38,7 @@ use sottomano_system_readings::{
 use sottomano_toml_config::{Config, severity::Severity};
 use uom::si::{f64::Frequency, frequency::megahertz, ratio::percent};
 
-use super::{ControllerRowFromParent, GamepadReadings, wifi_band_use::WifiBandUse};
+use super::{ControllerRowFromParent, GamepadState, wifi_band_use::WifiBandUse};
 
 pub(super) const CONTROLLER_LINK_NAME: &str = "Controller lag";
 
@@ -83,6 +81,7 @@ fn gap_label(longest_gap: Duration) -> String {
 }
 
 pub struct ControllerLink<'view> {
+    pub gamepad_state: &'view GamepadState,
     pub transport: GamepadTransport,
     pub report_timing: MeasuredReportTiming,
     pub kernel_errors: Vec<&'view DeviceKernelError>,
@@ -122,50 +121,38 @@ impl ControllerLink<'_> {
                     }
                 };
                 vec![
-                    Section {
-                        title: "Interference",
-                        badge: SectionBadge::ShellBuilt,
-                        body: SectionBody::from(dictionary_table(
-                            [
-                                LabeledValue::new("Wi-Fi network", network_name),
-                                LabeledValue::new(
-                                    "Frequency",
-                                    Quantity::clock_megahertz(frequency),
-                                ),
-                                LabeledValue::new(
-                                    "Channel",
-                                    two_point_four_gigahertz_channel(frequency).to_string(),
-                                ),
-                            ]
-                            .into_iter()
-                            .chain(ethernet),
-                        )),
-                    },
-                    Section {
-                        title: "Shared radio band",
-                        badge: SectionBadge::ShellBuilt,
-                        body: SectionBody {
-                            caption: Caption::Uncaptioned,
-                            content: SectionContent::Paragraph(remedy.into()),
+                    combined_section(
+                        "Interference",
+                        &self.gamepad_state.wifi,
+                        &self.gamepad_state.ethernet,
+                        |_, _| {
+                            SectionBody::from(dictionary_table(
+                                [
+                                    LabeledValue::new("Wi-Fi network", network_name),
+                                    LabeledValue::new(
+                                        "Frequency",
+                                        Quantity::clock_megahertz(frequency),
+                                    ),
+                                    LabeledValue::new(
+                                        "Channel",
+                                        two_point_four_gigahertz_channel(frequency).to_string(),
+                                    ),
+                                ]
+                                .into_iter()
+                                .chain(ethernet),
+                            ))
                         },
-                    },
+                    ),
+                    Section::note("Shared radio band", remedy),
                 ]
             }
             _ if matches!(self.transport, GamepadTransport::Bluetooth { .. })
                 && self.link_stability() == LinkStability::Unstable =>
             {
-                vec![Section {
-                    title: "Unstable Bluetooth link",
-                    badge: SectionBadge::ShellBuilt,
-                    body: SectionBody {
-                        caption: Caption::Uncaptioned,
-                        content: SectionContent::Paragraph(
-                            "Move the controller closer to the Bluetooth adapter, or connect it \
-                             by cable."
-                                .into(),
-                        ),
-                    },
-                }]
+                vec![Section::note(
+                    "Unstable Bluetooth link",
+                    "Move the controller closer to the Bluetooth adapter, or connect it by cable.",
+                )]
             }
             _ => Vec::new(),
         }
@@ -205,19 +192,19 @@ impl ControllerLink<'_> {
 
     pub fn sections(&self) -> Vec<Section> {
         [
-            Section {
-                title: "Controller reports, last 2 s",
-                badge: SectionBadge::ShellBuilt,
-                body: self.report_timing.report_body(),
-            },
-            Section {
-                title: "Kernel messages",
-                badge: SectionBadge::ShellBuilt,
-                body: KernelErrorListing {
-                    kernel_errors: &self.kernel_errors,
-                }
-                .body(),
-            },
+            self.gamepad_state
+                .roster
+                .titled_section("Controller reports, last 2 s", |_| {
+                    self.report_timing.report_body()
+                }),
+            self.gamepad_state
+                .kernel_errors
+                .titled_section("Kernel messages", |_| {
+                    KernelErrorListing {
+                        kernel_errors: &self.kernel_errors,
+                    }
+                    .body()
+                }),
         ]
         .into_iter()
         .chain(self.interference_sections())
@@ -237,7 +224,7 @@ enum LinkStability {
     Stable,
 }
 
-impl GamepadReadings {
+impl GamepadState {
     pub(super) fn controller_link<'view>(
         &'view self,
         slot: usize,
@@ -245,14 +232,24 @@ impl GamepadReadings {
         now: SystemTime,
     ) -> ControllerLink<'view> {
         ControllerLink {
+            gamepad_state: self,
             transport: link.transport,
-            report_timing: self.roster.report_timings.get(&slot).copied().map_or(
-                MeasuredReportTiming::Pending,
-                MeasuredReportTiming::Measured,
-            ),
-            kernel_errors: unexpired_events(&self.kernel_errors, now)
-                .filter(|error| error.kernel_device == link.kernel_device)
-                .collect(),
+            report_timing: self
+                .roster
+                .get()
+                .and_then(|roster| roster.report_timings.get(&slot).copied())
+                .map_or(
+                    MeasuredReportTiming::Pending,
+                    MeasuredReportTiming::Measured,
+                ),
+            kernel_errors: unexpired_events(
+                self.kernel_errors
+                    .get()
+                    .map_or(&[][..], |kernel_errors| kernel_errors.errors.as_slice()),
+                now,
+            )
+            .filter(|error| error.kernel_device == link.kernel_device)
+            .collect(),
             band_sharing: match &self.wifi_band_use {
                 WifiBandUse::ClearOfBluetooth => BandSharing::NoConflict,
                 WifiBandUse::SharingBluetoothBand {
@@ -285,7 +282,7 @@ impl PanelNode for ControllerLinkRow {
         from_parent: Self::FromParent<'node>,
         parent_state: Self::ParentState<'node>,
     ) -> Element<'node, NodeStateMessage> {
-        let Some(shown) = Some(from_parent.readings.controller_link(
+        let Some(shown) = Some(from_parent.gamepad_state.controller_link(
             from_parent.gamepad.slot,
             from_parent.link,
             clock.wall,
@@ -354,7 +351,7 @@ impl CardedNode for ControllerLinkRow {
     ) -> HoverCard {
         let sections = {
             from_parent
-                .readings
+                .gamepad_state
                 .controller_link(from_parent.gamepad.slot, from_parent.link, clock.wall)
                 .sections()
         };

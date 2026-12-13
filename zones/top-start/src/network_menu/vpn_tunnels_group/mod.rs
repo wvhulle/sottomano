@@ -1,4 +1,4 @@
-use std::{collections::BTreeMap, mem::take};
+use std::{collections::BTreeMap, mem::take, sync::Arc};
 
 use corredo::{
     popovers::{MenuItem, MenuRow, MenuRowContent, MenuRowEmphasis, MenuRowLayout},
@@ -8,25 +8,27 @@ use iced::{
     Alignment, Element, Subscription,
     widget::{Row, Space},
 };
-use sottomano_panel_nodes::group_indicators::{
-    node_tree::{
-        BusLink, CardedNode, DrawPlacement, GroupState, IndicatorState, NodeAction,
-        NodeStateMessage, PanelItem, PanelNode, PinState, RestoredStates,
-    },
-    subscribed_snapshot::SubscribedSnapshot,
+use sottomano_panel_nodes::group_indicators::node_tree::{
+    BusLink, CardedNode, DrawPlacement, GroupState, IndicatorState, NodeAction, NodeStateMessage,
+    PanelItem, PanelNode, PinState, RestoredStates,
 };
 use sottomano_surfaces::{
-    background_runtime::clock::Clock,
+    background_runtime::{
+        background_work::{push_polled_subscription, pushed_subscription},
+        clock::Clock,
+    },
     glyph_icons::{
         icon_glyph::IconGlyph,
         phosphor::{Phosphor, Weight},
     },
-    hover_cards::hover_card_body::hover_card_source_delivery::HoverCard,
+    hover_cards::{
+        hover_card_body::shown_hover_card::HoverCard, latest_source_value::LatestSourceValue,
+    },
     indicator_group_identity::{IndicatorGroupFamily, IndicatorGroupIdentity, NodeName},
     shell_theme::menu_row_metrics::menu_metrics,
 };
 use sottomano_system_readings::{
-    SnapshotFetch,
+    Source,
     network_connectivity::{
         network_manager_vpn_connections::NetworkManagerVpns,
         wireguard_tunnels::{Tunnel, TunnelAddress, Wireguard},
@@ -44,13 +46,9 @@ mod tunnel_cards;
 pub mod vpn_connection;
 pub mod wireguard_tunnel;
 
-pub struct VpnReadings {
-    pub wireguard: SubscribedSnapshot<Wireguard>,
-    pub network_manager_vpns: SubscribedSnapshot<NetworkManagerVpns>,
-}
-
 pub struct VpnTunnelsGroup {
-    pub readings: VpnReadings,
+    pub wireguard: LatestSourceValue<Wireguard>,
+    pub network_manager_vpns: LatestSourceValue<NetworkManagerVpns>,
     pub tunnels: BTreeMap<String, WireguardTunnel>,
     pub connections: BTreeMap<String, VpnConnectionRow>,
     pub restored: RestoredStates,
@@ -60,8 +58,10 @@ pub struct VpnTunnelsGroup {
 
 #[derive(Debug, Clone)]
 pub enum VpnTunnelsMessage {
-    Wireguard(SnapshotFetch<Wireguard>),
-    NetworkManagerVpns(SnapshotFetch<NetworkManagerVpns>),
+    Wireguard(Result<Arc<Wireguard>, <Wireguard as Source>::SourceError>),
+    NetworkManagerVpns(
+        Result<Arc<NetworkManagerVpns>, <NetworkManagerVpns as Source>::SourceError>,
+    ),
     Tunnel(String, WireguardTunnelMessage),
     Connection(String, VpnConnectionMessage),
     State(NodeStateMessage),
@@ -93,10 +93,8 @@ impl Default for VpnTunnelsGroup {
     fn default() -> Self {
         Self {
             system_bus: BusLink::Disconnected,
-            readings: VpnReadings {
-                wireguard: SubscribedSnapshot::default(),
-                network_manager_vpns: SubscribedSnapshot::default(),
-            },
+            wireguard: LatestSourceValue::default(),
+            network_manager_vpns: LatestSourceValue::default(),
             tunnels: BTreeMap::new(),
             connections: BTreeMap::new(),
             restored: RestoredStates::Unrestored,
@@ -116,7 +114,6 @@ impl VpnTunnelsGroup {
 
     fn reconcile_tunnels(&mut self) {
         let tunnels = self
-            .readings
             .wireguard
             .get()
             .map(|wireguard| wireguard.tunnels.clone())
@@ -133,7 +130,7 @@ impl VpnTunnelsGroup {
                     None => WireguardTunnel {
                         system_bus: self.system_bus.clone(),
                         state: self.new_row_state(WireguardTunnel::row_name(&tunnel)),
-                        tunnel_address: SubscribedSnapshot::default(),
+                        tunnel_address: LatestSourceValue::default(),
                         tunnel: tunnel.clone(),
                     },
                 };
@@ -144,7 +141,6 @@ impl VpnTunnelsGroup {
 
     fn reconcile_connections(&mut self) {
         let connections = self
-            .readings
             .network_manager_vpns
             .get()
             .map(|vpns| vpns.connections.clone())
@@ -176,7 +172,6 @@ impl VpnTunnelsGroup {
         shown: impl Fn(&IndicatorState) -> bool,
         placed: impl Fn(&IndicatorState, Element<'node, VpnTunnelsMessage>) -> Placed,
     ) -> Vec<Placed> {
-        let input = &self.readings;
         self.tunnels
             .iter()
             .filter(|(_, tunnel)| shown(&tunnel.state))
@@ -184,7 +179,7 @@ impl VpnTunnelsGroup {
                 placed(
                     &tunnel.state,
                     tunnel
-                        .view(config, clock, place, input, &self.state)
+                        .view(config, clock, place, &self.wireguard, &self.state)
                         .map(move |message| {
                             VpnTunnelsMessage::Tunnel(tunnel_name.clone(), message)
                         }),
@@ -198,7 +193,13 @@ impl VpnTunnelsGroup {
                         placed(
                             &connection.state,
                             connection
-                                .view(config, clock, place, input, &self.state)
+                                .view(
+                                    config,
+                                    clock,
+                                    place,
+                                    &self.network_manager_vpns,
+                                    &self.state,
+                                )
                                 .map(move |message| {
                                     VpnTunnelsMessage::Connection(connection_name.clone(), message)
                                 }),
@@ -317,12 +318,12 @@ impl PanelNode for VpnTunnelsGroup {
     ) -> NodeAction<VpnTunnelsMessage> {
         match message {
             VpnTunnelsMessage::Wireguard(delivery) => {
-                self.readings.wireguard.receive(delivery, clock);
+                self.wireguard.receive_push_polled(delivery, clock);
                 self.reconcile_tunnels();
                 NodeAction::None
             }
             VpnTunnelsMessage::NetworkManagerVpns(delivery) => {
-                self.readings.network_manager_vpns.receive(delivery, clock);
+                self.network_manager_vpns.receive_pushed(delivery);
                 self.reconcile_connections();
                 NodeAction::None
             }
@@ -376,10 +377,10 @@ impl PanelNode for VpnTunnelsGroup {
         Subscription::batch(
             [
                 self.system_bus
-                    .snapshot_subscription::<Wireguard>(|bus| bus)
+                    .subscription(push_polled_subscription::<Wireguard>)
                     .map(VpnTunnelsMessage::Wireguard),
                 self.system_bus
-                    .snapshot_subscription::<NetworkManagerVpns>(|bus| bus)
+                    .subscription(pushed_subscription::<NetworkManagerVpns>)
                     .map(VpnTunnelsMessage::NetworkManagerVpns),
             ]
             .into_iter()
@@ -401,18 +402,18 @@ impl VpnTunnelsGroup {
 
     #[must_use]
     pub fn card(&self, config: &Config, clock: Clock, row: &NodeName) -> Option<HoverCard> {
-        let readings = &self.readings;
-        let input = readings;
         let tunnel_card = self
             .tunnels
             .values()
             .find(|tunnel| tunnel.name() == *row)
-            .map(|tunnel| tunnel.hover_card(config, clock, input, &self.state));
+            .map(|tunnel| tunnel.hover_card(config, clock, &self.wireguard, &self.state));
         let connection_card = self
             .connections
             .values()
             .find(|connection| connection.name() == *row)
-            .map(|connection| connection.hover_card(config, clock, input, &self.state));
+            .map(|connection| {
+                connection.hover_card(config, clock, &self.network_manager_vpns, &self.state)
+            });
         tunnel_card.or(connection_card)
     }
 }

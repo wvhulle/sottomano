@@ -1,4 +1,4 @@
-use std::time::Duration;
+use std::{sync::Arc, time::Duration};
 
 use bytesize::ByteSize;
 use sottomano_bottom_end_zone::{
@@ -11,7 +11,7 @@ use sottomano_surfaces::{
     background_runtime::clock::Clock, indicator_group_identity::IndicatorGroupFamily,
 };
 use sottomano_system_readings::{
-    self, SnapshotFetch,
+    self, Source,
     ci_runner_tasks::{
         CiRunnerTasks, CiTask, RunnerAccess, TaskDeadline, TaskRepository, TaskStopControl,
         TaskUsage, TaskWebLog, forgejo_runner_tasks::ForgejoRunnerTasks,
@@ -67,7 +67,9 @@ fn nix_task(
     }
 }
 
-fn woodpecker_delivery(clock: Clock) -> SnapshotFetch<WoodpeckerAgentTasks> {
+fn woodpecker_delivery(
+    clock: Clock,
+) -> Result<WoodpeckerAgentTasks, <WoodpeckerAgentTasks as Source>::SourceError> {
     let build_site = nix_task(
         "demo/website",
         HOVERED_RUN,
@@ -110,7 +112,9 @@ fn woodpecker_delivery(clock: Clock) -> SnapshotFetch<WoodpeckerAgentTasks> {
     })
 }
 
-fn forgejo_delivery(clock: Clock) -> SnapshotFetch<ForgejoRunnerTasks> {
+fn forgejo_delivery(
+    clock: Clock,
+) -> Result<ForgejoRunnerTasks, <ForgejoRunnerTasks as Source>::SourceError> {
     Ok(ForgejoRunnerTasks {
         runner: CiRunnerTasks {
             tasks: vec![CiTask {
@@ -165,8 +169,14 @@ pub fn seed(clock: Clock) -> MenuSeed {
         families: vec![IndicatorGroupFamily::CiRuns],
         messages: [
             services,
-            CiRunsMessage::WoodpeckerRunner(SHOWN_RUNNER.to_owned(), woodpecker_delivery(clock)),
-            CiRunsMessage::ForgejoRunner(SHOWN_RUNNER.to_owned(), forgejo_delivery(clock)),
+            CiRunsMessage::WoodpeckerRunner(
+                SHOWN_RUNNER.to_owned(),
+                woodpecker_delivery(clock).map(Arc::new),
+            ),
+            CiRunsMessage::ForgejoRunner(
+                SHOWN_RUNNER.to_owned(),
+                forgejo_delivery(clock).map(Arc::new),
+            ),
         ]
         .into_iter()
         .map(|message| {

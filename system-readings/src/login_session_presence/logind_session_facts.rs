@@ -6,18 +6,18 @@ use procfs::process::Process as Proc;
 use zbus::{proxy, proxy::CacheProperties, zvariant::OwnedObjectPath};
 
 use crate::{
-    DerivedSource, SnapshotFetch, SnapshotSource,
-    delivery_cadence_drivers::{ChangeTriggerStreams, DeliveryCadence},
+    PushedSource, Source,
     host_machine_identity::hostname1_os_identity::at_micros,
     login_session_presence::{
         greetd_greeter_program::greeter_program,
         logind_manager::{ManagerProxy, session_id},
     },
     non_empty_text::non_empty,
+    source_loops::ChangeTriggerStreams,
     system_protocol_clients::{
         dbus_change_signals::{change_triggers, properties_changed_rule},
         dbus_desktop_buses::{BusReadError, SystemBus},
-        protocol_peer_reconnects::subscribed,
+        peer_subscription::subscribed,
     },
     systemd_units_journal::graphical_session_target::DesktopName,
 };
@@ -87,12 +87,8 @@ pub struct HardwareSeat {
     pub seat: String,
 }
 
-impl DerivedSource for HardwareSeat {
-    type Base = SessionIdentity;
-
-    const NAME: &'static str = "Hardware seat";
-
-    fn derive(identity: &SessionIdentity) -> Self {
+impl From<&SessionIdentity> for HardwareSeat {
+    fn from(identity: &SessionIdentity) -> Self {
         HardwareSeat {
             seat: identity.seat.clone(),
         }
@@ -104,12 +100,8 @@ pub struct SessionConsole {
     pub virtual_terminal: VirtualTerminal,
 }
 
-impl DerivedSource for SessionConsole {
-    type Base = SessionIdentity;
-
-    const NAME: &'static str = "Virtual console";
-
-    fn derive(identity: &SessionIdentity) -> Self {
+impl From<&SessionIdentity> for SessionConsole {
+    fn from(identity: &SessionIdentity) -> Self {
         SessionConsole {
             virtual_terminal: identity.virtual_terminal,
         }
@@ -134,18 +126,18 @@ pub enum SessionIdleness {
     Active,
 }
 
-impl SnapshotSource for SessionIdentity {
-    type Error = BusReadError;
-    type StreamInputs = SystemBus;
+impl Source for SessionIdentity {
+    type SourceError = BusReadError;
+    type SourceInputs = SystemBus;
 
     const NAME: &'static str = "Session identity";
+}
 
-    fn snapshot_stream(system_bus: SystemBus) -> impl Stream<Item = SnapshotFetch<Self>> + Send {
+impl PushedSource for SessionIdentity {
+    fn pushed_values(
+        system_bus: SystemBus,
+    ) -> impl Stream<Item = Result<Self, Self::SourceError>> + Send + 'static {
         subscribed(system_bus, identity_changes)
-    }
-
-    fn delivery_cadence(&self) -> DeliveryCadence {
-        DeliveryCadence::LivePush
     }
 }
 
@@ -222,12 +214,8 @@ pub struct SessionGreeter {
     pub greeter: GreeterProgram,
 }
 
-impl DerivedSource for SessionGreeter {
-    type Base = SessionInfo;
-
-    const NAME: &'static str = "Login screen";
-
-    fn derive(session_info: &SessionInfo) -> Self {
+impl From<&SessionInfo> for SessionGreeter {
+    fn from(session_info: &SessionInfo) -> Self {
         SessionGreeter {
             greeter: session_info.greeter.clone(),
         }
@@ -241,12 +229,8 @@ pub struct SessionProcesses {
     pub scope: String,
 }
 
-impl DerivedSource for SessionProcesses {
-    type Base = SessionInfo;
-
-    const NAME: &'static str = "Session processes";
-
-    fn derive(session_info: &SessionInfo) -> Self {
+impl From<&SessionInfo> for SessionProcesses {
+    fn from(session_info: &SessionInfo) -> Self {
         SessionProcesses {
             leader: session_info.leader,
             leader_name: session_info.leader_name.clone(),
@@ -255,18 +239,18 @@ impl DerivedSource for SessionProcesses {
     }
 }
 
-impl SnapshotSource for SessionInfo {
-    type Error = BusReadError;
-    type StreamInputs = SystemBus;
+impl Source for SessionInfo {
+    type SourceError = BusReadError;
+    type SourceInputs = SystemBus;
 
     const NAME: &'static str = "Login session";
+}
 
-    fn snapshot_stream(system_bus: SystemBus) -> impl Stream<Item = SnapshotFetch<Self>> + Send {
+impl PushedSource for SessionInfo {
+    fn pushed_values(
+        system_bus: SystemBus,
+    ) -> impl Stream<Item = Result<Self, Self::SourceError>> + Send + 'static {
         subscribed(system_bus, session_changes)
-    }
-
-    fn delivery_cadence(&self) -> DeliveryCadence {
-        DeliveryCadence::LivePush
     }
 }
 

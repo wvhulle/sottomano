@@ -22,13 +22,15 @@ use sottomano_surfaces::{
         icon_glyph::IconGlyph,
         phosphor::{Phosphor, Weight},
     },
-    hover_cards::hover_card_body::hover_card_source_delivery::HoverCard,
+    hover_cards::{
+        hover_card_body::shown_hover_card::HoverCard, latest_source_value::LatestSourceValue,
+    },
     indicator_group_identity::{IndicatorGroupFamily, IndicatorGroupIdentity, NodeName},
     shell_theme::menu_row_metrics::menu_metrics,
 };
 use sottomano_system_readings::{
-    network_connectivity::bluez_bluetooth::BluetoothAdapter,
-    systemd_units_journal::journal_device_kernel_errors::DeviceKernelError,
+    network_connectivity::bluez_bluetooth::{Bluetooth, BluetoothAdapter},
+    systemd_units_journal::journal_device_kernel_errors::DeviceKernelErrors,
 };
 use sottomano_toml_config::Config;
 
@@ -38,24 +40,27 @@ use super::{
     connected_device::{ConnectedPeripheral, ConnectedPeripheralMessage, PeripheralRowFromParent},
     reconnect_churn_counting::ReconnectHistory,
 };
-use crate::network_menu::discovery_freshness::DiscoveryFreshness;
 
-pub struct BluetoothAdapterReadings {
-    pub adapter: BluetoothAdapter,
-    pub naming: AdapterNaming,
-    pub kernel_errors: Vec<DeviceKernelError>,
-    pub freshness: DiscoveryFreshness,
+#[derive(Clone, Copy)]
+pub struct BluetoothAdapterRowFromParent<'parent> {
+    pub adapter: &'parent BluetoothAdapter,
+    pub naming: &'parent AdapterNaming,
+    pub kernel_errors: &'parent LatestSourceValue<DeviceKernelErrors>,
+    pub discovery: &'parent LatestSourceValue<Bluetooth>,
 }
 
 #[derive(Clone, Copy)]
 pub struct BluetoothAdapterFromParent<'parent> {
-    pub gamepad_roster: &'parent GamepadRoster,
+    pub gamepad_roster: &'parent LatestSourceValue<GamepadRoster>,
     pub reconnects: &'parent ReconnectHistory,
 }
 
 pub struct BluetoothAdapterGroup {
     pub name: NodeName,
-    pub readings: BluetoothAdapterReadings,
+    pub adapter: BluetoothAdapter,
+    pub naming: AdapterNaming,
+    pub kernel_errors: LatestSourceValue<DeviceKernelErrors>,
+    pub discovery: LatestSourceValue<Bluetooth>,
     pub radio: AdapterRadio,
     pub power: AdapterPowerControl,
     pub peripherals: BTreeMap<String, ConnectedPeripheral>,
@@ -101,16 +106,28 @@ fn peripheral_action(
 }
 
 impl BluetoothAdapterGroup {
+    pub(super) fn row_input(&self) -> BluetoothAdapterRowFromParent<'_> {
+        BluetoothAdapterRowFromParent {
+            adapter: &self.adapter,
+            naming: &self.naming,
+            kernel_errors: &self.kernel_errors,
+            discovery: &self.discovery,
+        }
+    }
+
     #[must_use]
-    pub fn new(readings: BluetoothAdapterReadings) -> Self {
+    pub fn new(adapter: BluetoothAdapter, naming: AdapterNaming) -> Self {
         let state = GroupState::from(IndicatorGroupIdentity::durable(
             IndicatorGroupFamily::BluetoothAdapters,
-            readings.adapter.controller_name.clone(),
+            adapter.controller_name.clone(),
         ));
         let row_state = |name| IndicatorState::from(state.row_key(NodeName::fixed(name)));
         Self {
-            name: adapter_group_title(&readings.naming),
-            readings,
+            name: adapter_group_title(&naming),
+            adapter,
+            naming,
+            kernel_errors: LatestSourceValue::default(),
+            discovery: LatestSourceValue::default(),
             radio: AdapterRadio {
                 state: row_state(BLUETOOTH_ADAPTER_NAME),
             },
@@ -123,11 +140,20 @@ impl BluetoothAdapterGroup {
         }
     }
 
-    pub fn renew(&mut self, readings: BluetoothAdapterReadings) {
-        self.name = adapter_group_title(&readings.naming);
-        self.readings = readings;
+    pub fn renew(
+        &mut self,
+        adapter: BluetoothAdapter,
+        naming: AdapterNaming,
+        kernel_errors: &LatestSourceValue<DeviceKernelErrors>,
+        discovery: &LatestSourceValue<Bluetooth>,
+    ) {
+        self.name = adapter_group_title(&naming);
+        self.adapter = adapter;
+        self.naming = naming;
+        self.kernel_errors = kernel_errors.clone();
+        self.discovery = discovery.clone();
         let mut previous = take(&mut self.peripherals);
-        let connected = self.readings.adapter.power.connected_devices();
+        let connected = self.adapter.power.connected_devices();
         self.peripherals = connected
             .iter()
             .map(|device| {
@@ -156,7 +182,7 @@ impl BluetoothAdapterGroup {
         place: DrawPlacement,
     ) -> Element<'node, BluetoothAdapterMessage> {
         self.radio
-            .view(config, clock, place, &self.readings, &self.state)
+            .view(config, clock, place, self.row_input(), &self.state)
             .map(BluetoothAdapterMessage::Radio)
     }
 
@@ -169,9 +195,9 @@ impl BluetoothAdapterGroup {
         shown: impl Fn(&IndicatorState) -> bool,
         placed: impl Fn(&IndicatorState, Element<'node, BluetoothAdapterMessage>) -> Placed,
     ) -> Vec<Placed> {
-        let row_input = &self.readings;
+        let row_input = self.row_input();
         let peripheral_input = PeripheralRowFromParent {
-            readings: &self.readings,
+            row_input: self.row_input(),
             gamepad_roster: input.gamepad_roster,
             reconnects: input.reconnects,
         };
@@ -218,7 +244,7 @@ impl BluetoothAdapterGroup {
         config: &'node Config,
         clock: Clock,
         layout: MenuRowLayout,
-        gamepad_roster: &'node GamepadRoster,
+        gamepad_roster: &'node LatestSourceValue<GamepadRoster>,
         reconnects: &'node ReconnectHistory,
     ) -> Vec<MenuItem<'node, BluetoothAdapterMessage>> {
         self.placed_rows(
@@ -240,13 +266,13 @@ impl BluetoothAdapterGroup {
         config: &Config,
         clock: Clock,
         row: &NodeName,
-        gamepad_roster: &GamepadRoster,
+        gamepad_roster: &LatestSourceValue<GamepadRoster>,
         reconnects: &ReconnectHistory,
     ) -> Option<HoverCard> {
         let headline_name = self.radio.name();
         let row = self.state.headline_row(row, &headline_name);
-        let readings = &self.readings;
-        let input = &self.readings;
+        let row_input = self.row_input();
+        let input = self.row_input();
         match row {
             name if *name == self.radio.name() => {
                 Some(self.radio.hover_card(config, clock, input, &self.state))
@@ -260,7 +286,7 @@ impl BluetoothAdapterGroup {
                 .find(|peripheral| peripheral.name() == *name)
                 .map(|peripheral| {
                     let peripheral_input = PeripheralRowFromParent {
-                        readings,
+                        row_input,
                         gamepad_roster,
                         reconnects,
                     };
@@ -340,11 +366,11 @@ impl PanelNode for BluetoothAdapterGroup {
                 (self.state.pin == PinState::Pinned)
                     .then(|| {
                         PanelItem::new(
-                            AdapterRadio::icon_view(config, &self.readings, clock)
+                            AdapterRadio::icon_view(config, self.row_input(), clock)
                                 .map(BluetoothAdapterMessage::Radio),
                         )
                         .value(
-                            AdapterRadio::value_view(config, &self.readings, clock)
+                            AdapterRadio::value_view(config, self.row_input(), clock)
                                 .map(BluetoothAdapterMessage::Radio),
                         )
                         .group_view(&self.state, config)

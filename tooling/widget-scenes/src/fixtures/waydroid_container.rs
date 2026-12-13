@@ -1,3 +1,5 @@
+use std::sync::Arc;
+
 use bytesize::ByteSize;
 use sottomano_bottom_end_zone::{
     BottomEndMessage,
@@ -24,14 +26,16 @@ pub fn seed(_clock: Clock) -> MenuSeed {
         topic: GroupMenuTopic::Virtualization,
         position: Position::Top,
         families: vec![IndicatorGroupFamily::WaydroidContainer],
-        messages: [WaydroidGroupMessage::Readout(Ok(WaydroidReadout {
-            state: WaydroidState::Session {
-                session_state: "RUNNING".to_owned(),
-                user_name: SessionUserName::Reported("wvhulle".to_owned()),
-                lcd_density: SessionLcdDensity::Reported("180".to_owned()),
+        messages: [WaydroidGroupMessage::Readout(Ok(Arc::new(
+            WaydroidReadout {
+                state: WaydroidState::Session {
+                    session_state: "RUNNING".to_owned(),
+                    user_name: SessionUserName::Reported("wvhulle".to_owned()),
+                    lcd_density: SessionLcdDensity::Reported("180".to_owned()),
+                },
+                memory_in_use: ContainerMemoryUse::Measured(ByteSize::mib(1_420)),
             },
-            memory_in_use: ContainerMemoryUse::Measured(ByteSize::mib(1_420)),
-        }))]
+        )))]
         .into_iter()
         .map(|message| {
             PanelMenusMessage::BottomEnd(BottomEndMessage::Virtualization(

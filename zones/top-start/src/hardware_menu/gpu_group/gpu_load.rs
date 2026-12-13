@@ -17,10 +17,7 @@ use sottomano_surfaces::{
         phosphor::{Phosphor, Weight},
     },
     hover_cards::{
-        hover_card_body::{
-            Section, SectionBadge, SectionBody, dictionary_table,
-            hover_card_source_delivery::HoverCard,
-        },
+        hover_card_body::{SectionBody, dictionary_table, shown_hover_card::HoverCard},
         value_cells::LabeledValue,
         vendor_logo::VendorLogo,
     },
@@ -28,10 +25,10 @@ use sottomano_surfaces::{
     localized_text::localized_quantities::Quantity,
     shell_theme::{menu_row_metrics::menu_metrics, status_look::StatusLook},
 };
-use sottomano_system_readings::{SnapshotSource, cpu_memory_compute::pci_gpu_samples::GpuSnapshot};
+use sottomano_system_readings::{Source, cpu_memory_compute::pci_gpu_samples::GpuSnapshot};
 use sottomano_toml_config::Config;
 
-use super::gpu_device_access::{GpuDevice, GpuDeviceAccess};
+use super::gpu_device_access::GpuDevice;
 
 pub const GPU_SNAPSHOT_FALLBACK_GLYPH: IconGlyph =
     IconGlyph::Phosphor(Phosphor::GraphicsCard(Weight::Regular));
@@ -127,19 +124,12 @@ impl CardedNode for GpuLoad {
         _parent_state: Self::ParentState<'node>,
     ) -> HoverCard {
         let device = from_parent;
-        let load_section = match &device.access {
-            GpuDeviceAccess::Readable { snapshot, .. } => snapshot.section(gpu_load_section),
-            GpuDeviceAccess::Unreadable { handle_failure } => {
-                handle_failure.source_state(GpuSnapshot::NAME)
-            }
-        };
+        let load_section = device.snapshot_section(gpu_load_section);
         let sections = [
             load_section,
-            Section {
-                title: "Hardware",
-                badge: SectionBadge::ShellBuilt,
-                body: SectionBody::from(&device.model),
-            },
+            device
+                .discovery
+                .titled_section("Hardware", |_| SectionBody::from(&device.model)),
         ];
         self.gestures(config, from_parent).hover_card(sections)
     }

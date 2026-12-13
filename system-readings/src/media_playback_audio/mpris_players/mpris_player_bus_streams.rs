@@ -13,12 +13,12 @@ use super::{
     mpris_property_decoding::{artists, controllable_setting, declared_queue_order, parsed},
 };
 use crate::{
-    SnapshotFetch, SnapshotSource,
-    delivery_cadence_drivers::{ChangeTriggerStreams, DeliveryCadence},
+    PushedSource, Source,
+    source_loops::ChangeTriggerStreams,
     system_protocol_clients::{
         dbus_change_signals::signal_messages,
         dbus_desktop_buses::{OnBus, OwnerProcess, Properties, SessionBus, prop, text_prop},
-        protocol_peer_reconnects::subscribed,
+        peer_subscription::subscribed,
     },
 };
 
@@ -111,18 +111,18 @@ async fn listed_player_owners(dbus: &DBusProxy<'_>) -> zbus::Result<PlayerBusOwn
     })
 }
 
-impl SnapshotSource for PlayerBusOwners {
-    type Error = zbus::Error;
-    type StreamInputs = SessionBus;
+impl Source for PlayerBusOwners {
+    type SourceError = zbus::Error;
+    type SourceInputs = SessionBus;
 
     const NAME: &'static str = "Media players";
+}
 
-    fn snapshot_stream(session_bus: SessionBus) -> impl Stream<Item = SnapshotFetch<Self>> + Send {
+impl PushedSource for PlayerBusOwners {
+    fn pushed_values(
+        session_bus: SessionBus,
+    ) -> impl Stream<Item = Result<Self, Self::SourceError>> + Send + 'static {
         subscribed(session_bus.connection, connect_player_owners)
-    }
-
-    fn delivery_cadence(&self) -> DeliveryCadence {
-        DeliveryCadence::LivePush
     }
 }
 
@@ -147,25 +147,23 @@ async fn connect_player_owners(
     }))
 }
 
-impl SnapshotSource for Media {
-    type Error = zbus::Error;
-    type StreamInputs = OnBus<SessionBus, PlayerBusOwner>;
+impl Source for Media {
+    type SourceError = zbus::Error;
+    type SourceInputs = OnBus<SessionBus, PlayerBusOwner>;
 
     const NAME: &'static str = "Media player";
+}
 
-    fn snapshot_stream(
+impl PushedSource for Media {
+    fn pushed_values(
         OnBus {
             bus: session_bus,
             inputs: player,
-        }: Self::StreamInputs,
-    ) -> impl Stream<Item = SnapshotFetch<Self>> + Send {
+        }: Self::SourceInputs,
+    ) -> impl Stream<Item = Result<Self, Self::SourceError>> + Send + 'static {
         subscribed(session_bus.connection, move |connection| {
             connect_player(connection, player.clone())
         })
-    }
-
-    fn delivery_cadence(&self) -> DeliveryCadence {
-        DeliveryCadence::LivePush
     }
 }
 

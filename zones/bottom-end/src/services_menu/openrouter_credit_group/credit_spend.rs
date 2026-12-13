@@ -9,15 +9,15 @@ use sottomano_panel_nodes::group_indicators::{
         CardedNode, DrawPlacement, GroupState, IndicatorState, NodeAction, NodeStateMessage,
         NodeValue, PanelItem, PanelNode, Presence,
     },
-    subscribed_snapshot::SubscribedSnapshot,
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
     glyph_icons::phosphor::{Phosphor, Weight},
     hover_cards::{
         hover_card_body::{
-            Caption, Section, SectionBody, dictionary_table, hover_card_source_delivery::HoverCard,
+            Caption, Section, SectionBody, dictionary_table, shown_hover_card::HoverCard,
         },
+        latest_source_value::LatestSourceValue,
         value_cells::LabeledValue,
     },
     indicator_group_identity::NodeName,
@@ -28,7 +28,7 @@ use sottomano_surfaces::{
     },
 };
 use sottomano_system_readings::{
-    SnapshotSource,
+    Source,
     ai_usage_spend::{
         openrouter_credits::{
             OpenRouterSpend, OpenRouterSpendThisMonth, OpenRouterSpendThisWeek,
@@ -80,50 +80,59 @@ fn span_section(
     ))
 }
 
-pub fn spend_sections(spend: &SubscribedSnapshot<OpenRouterSpend>, clock: Clock) -> [Section; 3] {
+pub fn spend_sections(spend: &LatestSourceValue<OpenRouterSpend>, clock: Clock) -> [Section; 3] {
     let now = clock.local();
     [
-        spend.derived_section(|today: &OpenRouterSpendToday| SectionBody {
-            caption: Caption::Captioned(
-                "From OpenRouter analytics; projected at the cost per hour so far.".into(),
-            ),
-            ..span_section(
-                &today.spend,
-                now,
-                Some(
-                    LabeledValue::new("Daily Warning", Quantity::spend(today.daily_warning))
-                        .level(today.daily_severity),
+        spend.titled_section("Spend today", |spend_value| {
+            let today = &OpenRouterSpendToday::from(spend_value);
+            SectionBody {
+                caption: Caption::Captioned(
+                    "From OpenRouter analytics; projected at the cost per hour so far.".into(),
                 ),
-            )
+                ..span_section(
+                    &today.spend,
+                    now,
+                    Some(
+                        LabeledValue::new("Daily Warning", Quantity::spend(today.daily_warning))
+                            .level(today.daily_severity),
+                    ),
+                )
+            }
         }),
-        spend.derived_section(|week: &OpenRouterSpendThisWeek| SectionBody {
-            caption: Caption::Captioned(
-                week.spend
-                    .span
-                    .since
-                    .format(WEEK_HEADING_FORMAT)
-                    .to_string(),
-            ),
-            ..span_section(&week.spend, now, None)
+        spend.titled_section("Spend this week", |spend_value| {
+            let week = &OpenRouterSpendThisWeek::from(spend_value);
+            SectionBody {
+                caption: Caption::Captioned(
+                    week.spend
+                        .span
+                        .since
+                        .format(WEEK_HEADING_FORMAT)
+                        .to_string(),
+                ),
+                ..span_section(&week.spend, now, None)
+            }
         }),
-        spend.derived_section(|month: &OpenRouterSpendThisMonth| SectionBody {
-            caption: Caption::Captioned(
-                month
-                    .spend
-                    .span
-                    .since
-                    .format(MONTH_HEADING_FORMAT)
-                    .to_string(),
-            ),
-            ..span_section(
-                &month.spend,
-                now,
-                Some(monthly_budget_entry(
-                    &month.budget,
-                    &month.spend.models.total(),
-                    month.spend.projected_cost(now),
-                )),
-            )
+        spend.titled_section("Spend this month", |spend_value| {
+            let month = &OpenRouterSpendThisMonth::from(spend_value);
+            SectionBody {
+                caption: Caption::Captioned(
+                    month
+                        .spend
+                        .span
+                        .since
+                        .format(MONTH_HEADING_FORMAT)
+                        .to_string(),
+                ),
+                ..span_section(
+                    &month.spend,
+                    now,
+                    Some(monthly_budget_entry(
+                        &month.budget,
+                        &month.spend.models.total(),
+                        month.spend.projected_cost(now),
+                    )),
+                )
+            }
         }),
     ]
 }
@@ -133,14 +142,14 @@ pub struct CreditSpend {
 }
 
 impl CreditSpend {
-    pub fn presence(&self, spend: &SubscribedSnapshot<OpenRouterSpend>) -> Presence {
+    pub fn presence(&self, spend: &LatestSourceValue<OpenRouterSpend>) -> Presence {
         snapshot_presence(spend, |_spend| Presence::Listed)
     }
 }
 
 impl PanelNode for CreditSpend {
     type Message = NodeStateMessage;
-    type FromParent<'parent> = &'parent SubscribedSnapshot<OpenRouterSpend>;
+    type FromParent<'parent> = &'parent LatestSourceValue<OpenRouterSpend>;
     type ParentState<'parent> = &'parent GroupState;
 
     fn view<'node>(
@@ -153,7 +162,7 @@ impl PanelNode for CreditSpend {
     ) -> Element<'node, NodeStateMessage> {
         fn value_view<'node>(
             config: &'node Config,
-            spend: &'node SubscribedSnapshot<OpenRouterSpend>,
+            spend: &'node LatestSourceValue<OpenRouterSpend>,
             look: StatusLook,
         ) -> Element<'node, NodeStateMessage> {
             NodeValue::from(spend).view(config, |spend| {

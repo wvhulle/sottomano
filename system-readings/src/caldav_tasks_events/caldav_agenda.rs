@@ -8,12 +8,12 @@ use std::{
 
 use calcard::icalendar::ICalendar;
 use chrono::Local;
-use futures::{Stream, future::try_join_all};
+use futures::{Stream, StreamExt, future::try_join_all};
 use http::uri::InvalidUri;
 use libdav::ServiceForUrlError;
 
 use crate::{
-    SnapshotFetch, SnapshotSource, SourcePresence, StateChange,
+    Source, SourcePresence, StateChange,
     caldav_tasks_events::{
         caldav_calendar_discovery::{
             CaldavLogin, CalendarCollection, CalendarHome, ChangeTracking, connect_calendar_home,
@@ -25,11 +25,11 @@ use crate::{
         caldav_webdav_requests::{CaldavRequestError, CalendarObjectData},
         nextcloud_notify_push::{NotifyPushFailure, PushLogin, activity_pings},
     },
-    delivery_cadence_drivers::{
-        CarriedRead, PeriodicPolling, SamplingNeed, triggered_deliveries_with_recheck,
+    network_connectivity::{
+        internet_connectivity_gate, internet_connectivity_gate::InternetUnreachable,
     },
-    network_connectivity::internet_connectivity_gate,
     secret_file_reads::{SecretUnreadable, read_secret},
+    source_loops::debounced,
     system_protocol_clients::dbus_desktop_buses::{OnBus, SystemBus},
 };
 
@@ -55,6 +55,8 @@ pub enum Error {
     ServerUrlSchemeUnknown,
     #[error("server url names no host")]
     ServerUrlWithoutHost,
+    #[error("{0}")]
+    Offline(#[from] InternetUnreachable),
     #[error("caldav context path: {0}")]
     ContextPathUnresolved(CaldavRequestFailure),
     #[error("current-user-principal lookup: {0}")]
@@ -138,48 +140,33 @@ pub(super) trait CalendarEntryQuery: Clone + Send + Sync + 'static {
 }
 
 pub(super) trait AgendaSnapshotPolling: Send + 'static {
-    type Snapshot: SnapshotSource<Error = Error> + PartialEq;
+    type Snapshot: Source<SourceError = Error> + PartialEq;
 
     fn polled_snapshot(&mut self) -> impl Future<Output = Result<Self::Snapshot, Error>> + Send;
 }
 
-pub(super) fn push_or_poll_deliveries<Poller: AgendaSnapshotPolling>(
-    OnBus {
-        bus: system_bus,
-        inputs: account,
-    }: OnBus<SystemBus, CaldavAccount>,
-    new_poller: impl Fn(CaldavAccount) -> Poller + Send + 'static,
-) -> impl Stream<Item = SnapshotFetch<Poller::Snapshot>> + Send {
-    internet_connectivity_gate::while_online(system_bus, move || {
-        push_or_poll_session(&account, new_poller(account.clone()))
-    })
+pub(super) fn online_account_gate(
+    account: &OnBus<SystemBus, CaldavAccount>,
+) -> impl Stream<Item = Result<(), Error>> + Send + 'static + use<> {
+    internet_connectivity_gate::online_gate(account.bus.clone())
+        .map(|access| access.map_err(Error::from))
 }
 
-fn push_or_poll_session<Poller: AgendaSnapshotPolling>(
+pub(super) fn account_change_triggers(
     account: &CaldavAccount,
-    poller: Poller,
-) -> impl Stream<Item = SnapshotFetch<Poller::Snapshot>> + Send + use<Poller> {
-    let push_live = Arc::new(AtomicBool::new(false));
-    let push_login = PushLogin {
-        server_url: account.server_url.clone(),
-        user: account.user.clone(),
-        password: account.password.clone(),
-    };
-    let recheck = PeriodicPolling::every(account.push_safety_recheck_interval);
-    triggered_deliveries_with_recheck(
-        activity_pings(push_login, push_live),
+) -> impl Stream<Item = Result<(), Error>> + Send + 'static + use<> {
+    debounced(
+        activity_pings(
+            PushLogin {
+                server_url: account.server_url.clone(),
+                user: account.user.clone(),
+                password: account.password.clone(),
+            },
+            Arc::new(AtomicBool::new(false)),
+        ),
         account.change_poll_interval,
-        recheck,
-        poller,
-        |mut poller| async move {
-            let snapshot_fetch = poller.polled_snapshot().await;
-            CarriedRead {
-                carried_state: poller,
-                snapshot_fetch,
-            }
-        },
-        |_| SamplingNeed::KeepSampling,
     )
+    .map(|ping| ping.map_err(Error::from))
 }
 
 enum HomeConnection {

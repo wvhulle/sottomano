@@ -11,7 +11,10 @@ use sottomano_panel_nodes::group_indicators::node_tree::{
     PinState, Presence,
 };
 use sottomano_surfaces::{
-    background_runtime::{background_work::snapshot_subscription, clock::Clock},
+    background_runtime::{
+        background_work::{pushed_subscription, read_once_subscription},
+        clock::Clock,
+    },
     shell_theme::menu_row_metrics::menu_metrics,
 };
 use sottomano_system_readings::voice_dictation_input::{
@@ -118,8 +121,8 @@ impl PanelNode for VoiceDictationGroup {
             )
             .view(layout, menu_metrics(config)),
             DrawPlacement::PanelItem => {
-                let readings = &self.readings;
-                let lent = &self.readings;
+                let row_input = self.row_input();
+                let lent = self.row_input();
                 let pinned = |pin: PinState, presence: Presence| {
                     pin == PinState::Pinned && presence == Presence::Listed
                 };
@@ -149,7 +152,7 @@ impl PanelNode for VoiceDictationGroup {
                     }),
                     pinned(
                         self.pipeline_stage.state.effective_pin(&self.state),
-                        self.pipeline_stage.presence(&readings.dictation),
+                        self.pipeline_stage.presence(row_input.dictation),
                     )
                     .then(|| {
                         self.pipeline_stage
@@ -226,12 +229,11 @@ impl PanelNode for VoiceDictationGroup {
         match message {
             VoiceDictationMessage::Dictation(delivery) => {
                 let previous_phase = self
-                    .readings
                     .dictation
                     .get()
                     .map(|dictation| dictation.phase.clone());
-                self.readings.dictation.receive(delivery, clock);
-                let Some(current) = self.readings.dictation.get() else {
+                self.dictation.receive_pushed(delivery);
+                let Some(current) = self.dictation.get() else {
                     return NodeAction::None;
                 };
                 let raised = self
@@ -261,8 +263,8 @@ impl PanelNode for VoiceDictationGroup {
                 )
             }
             VoiceDictationMessage::Engine(delivery) => {
-                self.readings.engine.receive(delivery, clock);
-                let Some(speech) = self.readings.engine.get() else {
+                self.engine.receive_pushed(delivery);
+                let Some(speech) = self.engine.get() else {
                     return NodeAction::None;
                 };
                 self.speech_model
@@ -277,7 +279,7 @@ impl PanelNode for VoiceDictationGroup {
                     .map(VoiceDictationMessage::SpeechModel)
             }
             VoiceDictationMessage::ModelCard(delivery) => {
-                self.readings.model_card.receive(delivery, clock);
+                self.model_card.receive_read_once(delivery);
                 NodeAction::None
             }
             VoiceDictationMessage::DictationPhase(message) => self
@@ -350,14 +352,14 @@ impl PanelNode for VoiceDictationGroup {
         .any(|liveness| *liveness != Liveness::Closed);
         let engine_feed = if engine_readers_live {
             self.session_bus
-                .snapshot_subscription::<NotulistEngine>(|bus| bus)
+                .subscription(pushed_subscription::<NotulistEngine>)
                 .map(VoiceDictationMessage::Engine)
         } else {
             Subscription::none()
         };
         let model_card_feed = match self.speech_model.state.liveness(&self.state) {
-            Liveness::Open => match self.readings.model_repository() {
-                Some(repository) => snapshot_subscription::<HuggingFaceModelCard>(repository)
+            Liveness::Open => match self.row_input().model_repository() {
+                Some(repository) => read_once_subscription::<HuggingFaceModelCard>(repository)
                     .map(VoiceDictationMessage::ModelCard),
                 None => Subscription::none(),
             },
@@ -365,7 +367,7 @@ impl PanelNode for VoiceDictationGroup {
         };
         Subscription::batch([
             self.session_bus
-                .snapshot_subscription::<NotulistDictation>(|bus| bus)
+                .subscription(pushed_subscription::<NotulistDictation>)
                 .map(VoiceDictationMessage::Dictation),
             engine_feed,
             model_card_feed,

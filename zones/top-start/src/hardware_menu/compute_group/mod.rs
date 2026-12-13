@@ -1,3 +1,5 @@
+use std::sync::Arc;
+
 use corredo::{
     engagement::Engagement,
     popovers::{MenuItem, MenuRow, MenuRowContent, MenuRowEmphasis, MenuRowLayout},
@@ -12,21 +14,23 @@ use sottomano_panel_nodes::group_indicators::{
         AlertDeclaration, BusLink, CardedNode, DrawPlacement, GroupState, IndicatorState, Liveness,
         NodeAction, NodeStateMessage, PanelItem, PanelNode, PinState, Presence,
     },
-    subscribed_snapshot::SubscribedSnapshot,
     toggle_control::ToggleControl,
 };
 use sottomano_surfaces::{
-    background_runtime::{background_work::snapshot_subscription, clock::Clock},
+    background_runtime::{background_work::polled_subscription, clock::Clock},
     glyph_icons::{
         icon_glyph::IconGlyph,
         phosphor::{Phosphor, Weight},
     },
-    hover_cards::hover_card_body::hover_card_source_delivery::{AlertWatch, HoverCard},
+    hover_cards::{
+        hover_card_body::shown_hover_card::{AlertWatch, HoverCard},
+        latest_source_value::LatestSourceValue,
+    },
     indicator_group_identity::{IndicatorGroupFamily, IndicatorGroupIdentity, NodeName},
     shell_theme::menu_row_metrics::menu_metrics,
 };
 use sottomano_system_readings::{
-    SnapshotFetch, SnapshotSource,
+    Source,
     cpu_memory_compute::{
         amd_l3_pmu_cache_traffic::L3CacheTraffic,
         amd_x3d_cache_preference::X3dCachePreference,
@@ -39,7 +43,7 @@ use sottomano_system_readings::{
 use sottomano_toml_config::Config;
 
 use self::{
-    chiplet_live_state::ChipletLiveState,
+    chiplet_live_state::{ChipletLiveState, CoreLoadsFromParent, CpuTemperatureFromParent},
     cpu_chiplet_load::CpuChipletLoad,
     cpu_clock_limits::CpuClockLimits,
     cpu_frequency::CpuFrequency,
@@ -64,25 +68,34 @@ pub mod cpu_process_load;
 pub mod cpu_temperature;
 pub mod x3d_cache_mode;
 
-#[derive(Default)]
-pub struct ComputeReadings {
-    pub cpu_clock: SubscribedSnapshot<CpuClock>,
-    pub cpu_temperature: SubscribedSnapshot<Temperature>,
-    pub core_loads: SubscribedSnapshot<CpuCoreLoads>,
-    pub cache_traffic: SubscribedSnapshot<L3CacheTraffic>,
-}
-
-impl ComputeReadings {
+impl ComputeGroup {
     fn live(&self) -> ChipletLiveState<'_> {
         ChipletLiveState {
             clock: &self.cpu_clock,
             cache_traffic: &self.cache_traffic,
         }
     }
+
+    fn core_loads_input(&self) -> CoreLoadsFromParent<'_> {
+        CoreLoadsFromParent {
+            core_loads: &self.core_loads,
+            live: self.live(),
+        }
+    }
+
+    fn temperature_input(&self) -> CpuTemperatureFromParent<'_> {
+        CpuTemperatureFromParent {
+            temperature: &self.temperature,
+            live: self.live(),
+        }
+    }
 }
 
 pub struct ComputeGroup {
-    pub readings: ComputeReadings,
+    pub cpu_clock: LatestSourceValue<CpuClock>,
+    pub temperature: LatestSourceValue<Temperature>,
+    pub core_loads: LatestSourceValue<CpuCoreLoads>,
+    pub cache_traffic: LatestSourceValue<L3CacheTraffic>,
     pub cpu_load: CpuLoad,
     pub cpu_process_load: CpuProcessLoad,
     pub cpu_chiplet_load: CpuChipletLoad,
@@ -97,10 +110,10 @@ pub struct ComputeGroup {
 
 #[derive(Debug, Clone)]
 pub enum ComputeMessage {
-    CpuClock(SnapshotFetch<CpuClock>),
-    CpuTemperature(SnapshotFetch<Temperature>),
-    CoreLoads(SnapshotFetch<CpuCoreLoads>),
-    CacheTraffic(SnapshotFetch<L3CacheTraffic>),
+    CpuClock(Result<Arc<CpuClock>, <CpuClock as Source>::SourceError>),
+    CpuTemperature(Result<Arc<Temperature>, <Temperature as Source>::SourceError>),
+    CoreLoads(Result<Arc<CpuCoreLoads>, <CpuCoreLoads as Source>::SourceError>),
+    CacheTraffic(Result<Arc<L3CacheTraffic>, <L3CacheTraffic as Source>::SourceError>),
     CpuLoad(CpuLoadMessage),
     CpuProcessLoad(CpuProcessLoadMessage),
     CpuChipletLoad(NodeStateMessage),
@@ -128,16 +141,19 @@ impl ComputeGroup {
         };
         let row_state = |name| IndicatorState::from(state.row_key(NodeName::fixed(name)));
         Self {
-            readings: ComputeReadings::default(),
+            cpu_clock: LatestSourceValue::default(),
+            temperature: LatestSourceValue::default(),
+            core_loads: LatestSourceValue::default(),
+            cache_traffic: LatestSourceValue::default(),
             cpu_load: CpuLoad {
-                usage: SubscribedSnapshot::default(),
+                usage: LatestSourceValue::default(),
                 state: IndicatorState {
                     alerting: AlertDeclaration::Declared,
                     ..row_state(CpuUsage::NAME)
                 },
             },
             cpu_process_load: CpuProcessLoad {
-                busy_processes: SubscribedSnapshot::default(),
+                busy_processes: LatestSourceValue::default(),
                 state: row_state(CpuBusyProcesses::NAME),
             },
             cpu_chiplet_load: CpuChipletLoad {
@@ -153,7 +169,7 @@ impl ComputeGroup {
                 },
             },
             cpu_temperature: CpuTemperature {
-                core_temperatures: SubscribedSnapshot::default(),
+                core_temperatures: LatestSourceValue::default(),
                 state: IndicatorState {
                     alerting: AlertDeclaration::Declared,
                     default_watch: AlertWatch::Watched,
@@ -161,12 +177,12 @@ impl ComputeGroup {
                 },
             },
             cpu_power_draw: CpuPowerDraw {
-                power: SubscribedSnapshot::default(),
+                power: LatestSourceValue::default(),
                 state: row_state(cpu_power_draw::CPU_POWER_DRAW_NAME),
             },
             cpu_identity: CpuIdentity {
                 system_bus: BusLink::Disconnected,
-                hardware: SubscribedSnapshot::default(),
+                hardware: LatestSourceValue::default(),
                 state: row_state(cpu_identity::CPU_IDENTITY_NAME),
             },
             x3d_cache_mode: X3dCacheMode {
@@ -233,7 +249,7 @@ impl ComputeGroup {
                 placed(
                     &self.cpu_chiplet_load.state,
                     self.cpu_chiplet_load
-                        .view(config, clock, place, &self.readings, &self.state)
+                        .view(config, clock, place, self.core_loads_input(), &self.state)
                         .map(ComputeMessage::CpuChipletLoad),
                 )
             }),
@@ -241,7 +257,7 @@ impl ComputeGroup {
                 placed(
                     &self.cpu_frequency.state,
                     self.cpu_frequency
-                        .view(config, clock, place, &self.readings, &self.state)
+                        .view(config, clock, place, self.core_loads_input(), &self.state)
                         .map(ComputeMessage::CpuFrequency),
                 )
             }),
@@ -251,7 +267,7 @@ impl ComputeGroup {
                 placed(
                     &self.cpu_clock_limits.state,
                     self.cpu_clock_limits
-                        .view(config, clock, place, &self.readings, &self.state)
+                        .view(config, clock, place, &self.cpu_clock, &self.state)
                         .map(ComputeMessage::CpuClockLimits),
                 )
             }),
@@ -259,7 +275,7 @@ impl ComputeGroup {
                 placed(
                     &self.cpu_temperature.state,
                     self.cpu_temperature
-                        .view(config, clock, place, &self.readings, &self.state)
+                        .view(config, clock, place, self.temperature_input(), &self.state)
                         .map(ComputeMessage::CpuTemperatureRow),
                 )
             }),
@@ -286,7 +302,7 @@ impl ComputeGroup {
                 placed(
                     &self.x3d_cache_mode.state,
                     self.x3d_cache_mode
-                        .view(config, clock, place, &self.readings, &self.state)
+                        .view(config, clock, place, &self.cpu_clock, &self.state)
                         .map(ComputeMessage::X3dCacheMode),
                 )
             }),
@@ -365,8 +381,7 @@ impl ComputeGroup {
 
     #[must_use]
     pub fn presence_of_cpu_clock_limits(&self) -> Presence {
-        let readings = &self.readings;
-        match readings.cpu_clock.get() {
+        match self.cpu_clock.get() {
             Some(cpu_clock) if cpu_clock.limited_cores() > 0 => Presence::Listed,
             Some(_) | None => Presence::Unlisted,
         }
@@ -445,8 +460,8 @@ impl PanelNode for ComputeGroup {
     ) -> NodeAction<ComputeMessage> {
         match message {
             ComputeMessage::CpuClock(delivery) => {
-                self.readings.cpu_clock.receive(delivery, clock);
-                match self.readings.cpu_clock.get() {
+                self.cpu_clock.receive_polled(delivery, clock);
+                match self.cpu_clock.get() {
                     Some(cpu_clock) => self
                         .cpu_clock_limits
                         .state
@@ -462,8 +477,8 @@ impl PanelNode for ComputeGroup {
                 }
             }
             ComputeMessage::CpuTemperature(delivery) => {
-                self.readings.cpu_temperature.receive(delivery, clock);
-                match self.readings.cpu_temperature.get() {
+                self.temperature.receive_polled(delivery, clock);
+                match self.temperature.get() {
                     Some(temperature) => self
                         .cpu_temperature
                         .state
@@ -480,11 +495,11 @@ impl PanelNode for ComputeGroup {
                 }
             }
             ComputeMessage::CoreLoads(delivery) => {
-                self.readings.core_loads.receive(delivery, clock);
+                self.core_loads.receive_polled(delivery, clock);
                 NodeAction::None
             }
             ComputeMessage::CacheTraffic(delivery) => {
-                self.readings.cache_traffic.receive(delivery, clock);
+                self.cache_traffic.receive_polled(delivery, clock);
                 NodeAction::None
             }
             ComputeMessage::CpuLoad(message) => self
@@ -558,8 +573,8 @@ impl PanelNode for ComputeGroup {
         .any(|liveness| *liveness != Liveness::Closed);
         let shared_readings = if readers_live {
             Subscription::batch([
-                snapshot_subscription::<CpuClock>(()).map(ComputeMessage::CpuClock),
-                snapshot_subscription::<Temperature>(
+                polled_subscription::<CpuClock>(()).map(ComputeMessage::CpuClock),
+                polled_subscription::<Temperature>(
                     config
                         .panel_menus
                         .hardware
@@ -568,8 +583,8 @@ impl PanelNode for ComputeGroup {
                         .clone(),
                 )
                 .map(ComputeMessage::CpuTemperature),
-                snapshot_subscription::<CpuCoreLoads>(()).map(ComputeMessage::CoreLoads),
-                snapshot_subscription::<L3CacheTraffic>(()).map(ComputeMessage::CacheTraffic),
+                polled_subscription::<CpuCoreLoads>(()).map(ComputeMessage::CoreLoads),
+                polled_subscription::<L3CacheTraffic>(()).map(ComputeMessage::CacheTraffic),
             ])
         } else {
             Subscription::none()
@@ -616,26 +631,30 @@ impl ComputeGroup {
                 self.cpu_process_load
                     .hover_card(config, clock, (), &self.state),
             ),
-            name if *name == self.cpu_chiplet_load.name() => Some(
-                self.cpu_chiplet_load
-                    .hover_card(config, clock, &self.readings, &self.state),
-            ),
-            name if *name == self.cpu_frequency.name() => {
-                Some(
-                    self.cpu_frequency
-                        .hover_card(config, clock, &self.readings, &self.state),
-                )
+            name if *name == self.cpu_chiplet_load.name() => {
+                Some(self.cpu_chiplet_load.hover_card(
+                    config,
+                    clock,
+                    self.core_loads_input(),
+                    &self.state,
+                ))
             }
+            name if *name == self.cpu_frequency.name() => Some(self.cpu_frequency.hover_card(
+                config,
+                clock,
+                self.core_loads_input(),
+                &self.state,
+            )),
             name if *name == self.cpu_clock_limits.name() => Some(
                 self.cpu_clock_limits
-                    .hover_card(config, clock, &self.readings, &self.state),
+                    .hover_card(config, clock, &self.cpu_clock, &self.state),
             ),
-            name if *name == self.cpu_temperature.name() => {
-                Some(
-                    self.cpu_temperature
-                        .hover_card(config, clock, &self.readings, &self.state),
-                )
-            }
+            name if *name == self.cpu_temperature.name() => Some(self.cpu_temperature.hover_card(
+                config,
+                clock,
+                self.temperature_input(),
+                &self.state,
+            )),
             name if *name == self.cpu_power_draw.name() => {
                 Some(
                     self.cpu_power_draw
@@ -648,7 +667,7 @@ impl ComputeGroup {
             name if *name == self.x3d_cache_mode.name() => {
                 Some(
                     self.x3d_cache_mode
-                        .hover_card(config, clock, &self.readings, &self.state),
+                        .hover_card(config, clock, &self.cpu_clock, &self.state),
                 )
             }
             _ => None,

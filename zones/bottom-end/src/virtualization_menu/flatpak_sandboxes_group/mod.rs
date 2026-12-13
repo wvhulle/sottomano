@@ -1,11 +1,13 @@
-use sottomano_panel_nodes::group_indicators::{
-    process_usage_cells::approximate_memory_text, subscribed_snapshot::SubscribedSnapshot,
-};
+use std::sync::Arc;
+
+use iced::Subscription;
+use sottomano_panel_nodes::group_indicators::process_usage_cells::approximate_memory_text;
 use sottomano_surfaces::{
-    background_runtime::clock::Clock,
+    background_runtime::{background_work::pushed_subscription, clock::Clock},
     glyph_icons::{icon_glyph::IconGlyph, simple_icons::SimpleIcon},
     hover_cards::{
-        hover_card_body::{Section, SectionBadge, SectionBody, dictionary_table},
+        hover_card_body::{Section, SectionBody, dictionary_table},
+        latest_source_value::LatestSourceValue,
         value_cells::{LabeledValue, ValueCell},
     },
     indicator_group_identity::IndicatorGroupFamily,
@@ -14,6 +16,7 @@ use sottomano_system_commands::{
     flatpak_sandboxes::stop_flatpak_instance, sink_write_errors::GuestPowerError,
 };
 use sottomano_system_readings::{
+    Source,
     container_family_snapshots::{FamilyDetails, FamilyListings},
     container_run_state::ContainerRunState,
     container_runtime_facts::{ContainerMemoryUse, ContainerStartTime},
@@ -50,7 +53,11 @@ impl FlatpakMember {
     }
 }
 
-fn detailed_sections(sandbox: &FlatpakSandbox, clock: Clock) -> Vec<Section> {
+fn detailed_sections<Detail: Source>(
+    detail: &LatestSourceValue<Detail>,
+    sandbox: &FlatpakSandbox,
+    clock: Clock,
+) -> Vec<Section> {
     let mut detail_entries = vec![LabeledValue::new(
         "App",
         sandbox.listing.application_id.clone(),
@@ -83,11 +90,9 @@ fn detailed_sections(sandbox: &FlatpakSandbox, clock: Clock) -> Vec<Section> {
         LabeledValue::new("Instance", sandbox.listing.instance_id.clone()),
         LabeledValue::new("Sandbox PID", sandbox.sandbox_pid.to_string()),
     ]);
-    vec![Section {
-        title: "Sandbox",
-        badge: SectionBadge::ShellBuilt,
-        body: SectionBody::from(dictionary_table(detail_entries)),
-    }]
+    vec![detail.titled_section("Sandbox", |_| {
+        SectionBody::from(dictionary_table(detail_entries))
+    })]
 }
 
 impl ContainerFamily for FlatpakFamily {
@@ -107,13 +112,25 @@ impl ContainerFamily for FlatpakFamily {
         IconGlyph::SimpleIcon(SimpleIcon::Flatpak)
     }
 
+    fn probe_subscription() -> Subscription<ContainerFamilyMessage<Self>> {
+        pushed_subscription::<Self::Probe>(()).map(ContainerFamilyMessage::Probe)
+    }
+
+    fn receive_probe(
+        probe: &mut LatestSourceValue<Self::Probe>,
+        outcome: Result<Arc<Self::Probe>, <Self::Probe as Source>::SourceError>,
+        _clock: Clock,
+    ) {
+        probe.receive_pushed(outcome);
+    }
+
     fn running_count(probe: &FlatpakProbe) -> usize {
         probe.running_count
     }
 
     fn members(
         listings: &FamilyListings<FlatpakSandboxListing>,
-        detail: &SubscribedSnapshot<FamilyDetails<FlatpakSandbox>>,
+        detail: &LatestSourceValue<FamilyDetails<FlatpakSandbox>>,
     ) -> Vec<FlatpakMember> {
         match detail.get() {
             Some(detail) if !detail.details.is_empty() => detail
@@ -149,17 +166,20 @@ impl ContainerFamily for FlatpakFamily {
         }
     }
 
-    fn member_sections(member: &FlatpakMember, clock: Clock) -> Vec<Section> {
+    fn member_sections(
+        member: &FlatpakMember,
+        listings: &LatestSourceValue<Self::Listings>,
+        detail: &LatestSourceValue<Self::Detail>,
+        clock: Clock,
+    ) -> Vec<Section> {
         match member {
-            FlatpakMember::Listed(listing) => vec![Section {
-                title: "Status",
-                badge: SectionBadge::ShellBuilt,
-                body: SectionBody::from(dictionary_table([
+            FlatpakMember::Listed(listing) => vec![listings.titled_section("Status", |_| {
+                SectionBody::from(dictionary_table([
                     LabeledValue::new("App", listing.application_id.clone()),
                     LabeledValue::new("State", ContainerRunState::Running.label()),
-                ])),
-            }],
-            FlatpakMember::Detailed(sandbox) => detailed_sections(sandbox, clock),
+                ]))
+            })],
+            FlatpakMember::Detailed(sandbox) => detailed_sections(detail, sandbox, clock),
         }
     }
 

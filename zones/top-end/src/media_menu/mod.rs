@@ -5,7 +5,7 @@ pub mod voice_dictation_group;
 
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
-    hover_cards::{IndicatorKey, hover_card_body::hover_card_source_delivery::HoverCard},
+    hover_cards::{IndicatorKey, hover_card_body::shown_hover_card::HoverCard},
     indicator_group_identity::NodeName,
 };
 use sottomano_system_readings::desktop_windows_apps::desktop_entries::DesktopEntries;

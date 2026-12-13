@@ -9,7 +9,6 @@ use sottomano_panel_nodes::group_indicators::{
         CardedNode, DrawPlacement, GroupState, IndicatorState, NodeAction, NodeStateMessage,
         PanelItem, PanelNode,
     },
-    subscribed_snapshot::SubscribedSnapshot,
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
@@ -19,9 +18,9 @@ use sottomano_surfaces::{
     },
     hover_cards::{
         hover_card_body::{
-            Caption, SectionBody, SectionContent, dictionary_table,
-            hover_card_source_delivery::HoverCard,
+            Caption, SectionBody, SectionContent, dictionary_table, shown_hover_card::HoverCard,
         },
+        latest_source_value::LatestSourceValue,
         value_cells::LabeledValue,
     },
     indicator_group_identity::NodeName,
@@ -40,7 +39,7 @@ pub struct AvailableUpgrades {
 }
 
 impl AvailableUpgrades {
-    pub fn badge(&self, firmware: &SubscribedSnapshot<Vec<FirmwareUpgrade>>) -> ReadoutBadge {
+    pub fn badge(&self, firmware: &LatestSourceValue<Vec<FirmwareUpgrade>>) -> ReadoutBadge {
         match firmware.get().map_or(0, Vec::len) {
             0 => ReadoutBadge::Unbadged,
             total => ReadoutBadge::Counted(total),
@@ -50,7 +49,7 @@ impl AvailableUpgrades {
 
 impl PanelNode for AvailableUpgrades {
     type Message = NodeStateMessage;
-    type FromParent<'parent> = &'parent SubscribedSnapshot<Vec<FirmwareUpgrade>>;
+    type FromParent<'parent> = &'parent LatestSourceValue<Vec<FirmwareUpgrade>>;
     type ParentState<'parent> = &'parent GroupState;
 
     fn view<'node>(

@@ -11,7 +11,6 @@ use sottomano_panel_nodes::group_indicators::{
         CardedNode, DrawPlacement, GroupState, IndicatorState, NodeAction, NodeGestures, PanelItem,
         PanelNode,
     },
-    subscribed_snapshot::SubscribedSnapshot,
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
@@ -21,9 +20,9 @@ use sottomano_surfaces::{
     },
     hover_cards::{
         hover_card_body::{
-            Caption, SectionBody, SectionContent, dictionary_table,
-            hover_card_source_delivery::HoverCard,
+            Caption, SectionBody, SectionContent, dictionary_table, shown_hover_card::HoverCard,
         },
+        latest_source_value::LatestSourceValue,
         value_cells::LabeledValue,
     },
     indicator_group_identity::NodeName,
@@ -108,7 +107,7 @@ pub struct DownloadEntryRow {
 #[derive(Clone, Copy)]
 pub struct DownloadEntryFromParent<'parent> {
     pub entry: &'parent SteamContentEntry,
-    pub activity: &'parent SubscribedSnapshot<SteamContentActivity>,
+    pub activity: &'parent LatestSourceValue<SteamContentActivity>,
 }
 
 impl PanelNode for DownloadEntryRow {

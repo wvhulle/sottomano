@@ -12,10 +12,7 @@ use sottomano_surfaces::{
     glyph_icons::phosphor::{Phosphor, Weight},
     hover_cards::{
         MouseGesture,
-        hover_card_body::{
-            Section, SectionBadge, SectionBody, dictionary_table,
-            hover_card_source_delivery::HoverCard,
-        },
+        hover_card_body::{SectionBody, dictionary_table, shown_hover_card::HoverCard},
         value_cells::LabeledValue,
     },
     indicator_group_identity::NodeName,
@@ -27,7 +24,8 @@ use sottomano_system_commands::network_connectivity::network_manager_activations
 use sottomano_system_readings::network_connectivity::network_manager_proxies::RadioPower;
 use sottomano_toml_config::Config;
 
-use super::wifi_adapter::WifiAdapterReadings;
+use super::wifi_adapter::WifiAdapterRowFromParent;
+use crate::network_menu::discovery_freshness::DiscoveryFreshness;
 
 pub(super) const ALL_WIFI_RADIOS_NAME: &str = "All Wi-Fi radios";
 
@@ -49,7 +47,7 @@ impl From<NodeStateMessage> for AllWifiRadiosMessage {
 
 impl PanelNode for AllWifiRadios {
     type Message = AllWifiRadiosMessage;
-    type FromParent<'parent> = &'parent WifiAdapterReadings;
+    type FromParent<'parent> = WifiAdapterRowFromParent<'parent>;
     type ParentState<'parent> = &'parent GroupState;
 
     fn gestures<'node>(
@@ -57,17 +55,17 @@ impl PanelNode for AllWifiRadios {
         _config: &'node Config,
         from_parent: Self::FromParent<'node>,
     ) -> NodeGestures<'node, AllWifiRadiosMessage> {
-        let readings = from_parent;
+        let row_input = from_parent;
         NodeGestures {
             gestures: vec![NodeGesture {
                 gesture: MouseGesture::LeftClick,
-                does: match readings.radio_power {
+                does: match row_input.radio_power {
                     RadioPower::On => "turn all Wi-Fi radios off",
                     RadioPower::Off => "turn all Wi-Fi radios on",
                 }
                 .into(),
                 response: GestureResponse::Switches {
-                    position: readings.radio_power.into(),
+                    position: (*row_input.radio_power).into(),
                     message: AllWifiRadiosMessage::Toggle,
                 },
             }],
@@ -84,26 +82,25 @@ impl PanelNode for AllWifiRadios {
     ) -> Element<'node, AllWifiRadiosMessage> {
         fn value_view<'node>(
             config: &'node Config,
-            readings: &'node WifiAdapterReadings,
+            row_input: WifiAdapterRowFromParent<'node>,
             gestures: &NodeGestures<'node, AllWifiRadiosMessage>,
         ) -> Element<'node, AllWifiRadiosMessage> {
-            readings
-                .freshness
-                .value(&readings.radio_power)
+            DiscoveryFreshness::from(row_input.discovery)
+                .value(row_input.radio_power)
                 .view(config, |_| gestures.power_glyph().view(config))
         }
 
         fn icon_view<'node>(
             config: &Config,
-            readings: &WifiAdapterReadings,
+            row_input: WifiAdapterRowFromParent<'_>,
         ) -> Element<'node, AllWifiRadiosMessage> {
-            let glyph = match readings.radio_power {
+            let glyph = match row_input.radio_power {
                 RadioPower::On => Phosphor::WifiHigh(Weight::Regular),
                 RadioPower::Off => Phosphor::WifiSlash(Weight::Regular),
             };
             status_glyph(
                 glyph.into(),
-                StatusLook::from(SwitchPosition::from(readings.radio_power)),
+                StatusLook::from(SwitchPosition::from(*row_input.radio_power)),
                 config.theme.font.icon_size_px,
             )
         }
@@ -162,16 +159,14 @@ impl CardedNode for AllWifiRadios {
         from_parent: Self::FromParent<'node>,
         _parent_state: Self::ParentState<'node>,
     ) -> HoverCard {
-        let readings = from_parent;
+        let row_input = from_parent;
         let sections = {
-            vec![Section {
-                title: "Radio power",
-                badge: SectionBadge::ShellBuilt,
-                body: SectionBody::from(dictionary_table([LabeledValue::new(
+            vec![row_input.discovery.titled_section("Radio power", |_| {
+                SectionBody::from(dictionary_table([LabeledValue::new(
                     ALL_WIFI_RADIOS_NAME,
-                    readings.radio_power.label(),
-                )])),
-            }]
+                    row_input.radio_power.label(),
+                )]))
+            })]
         };
         self.gestures(config, from_parent).hover_card(sections)
     }

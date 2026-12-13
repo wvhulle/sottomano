@@ -12,14 +12,12 @@ use sottomano_panel_nodes::group_indicators::{
         NodeGesture, NodeGestures, NodeStateMessage, NodeValue, PanelItem, PanelNode, Presence,
     },
     slider_control::{ControlMessage, SliderControl, SliderShownIndicator},
-    subscribed_snapshot::SubscribedSnapshot,
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
     hover_cards::{
-        hover_card_body::{
-            Section, SectionBody, dictionary_table, hover_card_source_delivery::HoverCard,
-        },
+        hover_card_body::{Section, SectionBody, dictionary_table, shown_hover_card::HoverCard},
+        latest_source_value::LatestSourceValue,
         value_cells::LabeledValue,
     },
     indicator_group_identity::NodeName,
@@ -47,14 +45,14 @@ impl From<NodeStateMessage> for GammaSliderMessage {
 }
 
 impl GammaSlider {
-    pub fn presence(&self, gamma: &SubscribedSnapshot<ColorTemperature>) -> Presence {
+    pub fn presence(&self, gamma: &LatestSourceValue<ColorTemperature>) -> Presence {
         match NodeValue::from(gamma) {
             NodeValue::Fresh(_) | NodeValue::Stale(_) => Presence::Listed,
             NodeValue::Missing(_) | NodeValue::Valueless => Presence::Unlisted,
         }
     }
 
-    pub fn section(&self, gamma: &SubscribedSnapshot<ColorTemperature>) -> Section {
+    pub fn section(&self, gamma: &LatestSourceValue<ColorTemperature>) -> Section {
         gamma.section(|_| {
             SectionBody::from(dictionary_table([LabeledValue::new(
                 self.setting_label,
@@ -85,7 +83,7 @@ impl GammaSlider {
 
 impl PanelNode for GammaSlider {
     type Message = GammaSliderMessage;
-    type FromParent<'parent> = &'parent SubscribedSnapshot<ColorTemperature>;
+    type FromParent<'parent> = &'parent LatestSourceValue<ColorTemperature>;
     type ParentState<'parent> = &'parent GroupState;
 
     fn view<'node>(

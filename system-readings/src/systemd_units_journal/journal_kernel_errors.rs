@@ -6,26 +6,25 @@ use sottomano_toml_config::severity::Severity;
 use systemd::journal::Journal;
 
 use crate::{
-    SnapshotFetch, SnapshotSource,
-    delivery_cadence_drivers::DeliveryCadence,
+    PushedSource, Source,
     system_protocol_clients::journal_follow::{
         EVENT_HORIZON, JournalEvent, JournalFollowError, journal_windows,
     },
     systemd_units_journal::journal_record_fields::{JournalPriority, JournalTransport},
 };
 
-impl SnapshotSource for Vec<RepeatedKernelMessage> {
-    type Error = JournalFollowError;
-    type StreamInputs = ();
+impl Source for Vec<RepeatedKernelMessage> {
+    type SourceError = JournalFollowError;
+    type SourceInputs = ();
 
     const NAME: &'static str = "Kernel errors";
+}
 
-    fn snapshot_stream(_key: ()) -> impl Stream<Item = SnapshotFetch<Self>> + Send {
+impl PushedSource for Vec<RepeatedKernelMessage> {
+    fn pushed_values(
+        _key: (),
+    ) -> impl Stream<Item = Result<Self, Self::SourceError>> + Send + 'static {
         journal_windows::<KernelEntry>().map_ok(repeated_kernel_messages)
-    }
-
-    fn delivery_cadence(&self) -> DeliveryCadence {
-        DeliveryCadence::LivePush
     }
 }
 

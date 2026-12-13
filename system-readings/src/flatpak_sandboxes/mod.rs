@@ -12,12 +12,11 @@ use futures::Stream;
 use serde::Deserialize;
 
 use crate::{
-    SnapshotFetch, SnapshotSource,
+    PolledSource, PushedSource, Source,
+    blocking_background_work::blocking_poll,
     container_family_snapshots::{FamilyDetails, FamilyListings},
     container_runtime_facts::{ContainerMemoryUse, ContainerStartTime},
-    delivery_cadence_drivers::{
-        ChangeTriggerStreams, ChangeWatchFailure, DeliveryCadence, PeriodicPolling,
-    },
+    source_loops::{ChangeTriggerStreams, ChangeWatchFailure},
     system_protocol_clients::{
         inotify_directory_changes::{WatchTarget, changes},
         sysfs_attribute_reads::FileReadError,
@@ -38,18 +37,18 @@ pub struct FlatpakProbe {
     pub running_count: usize,
 }
 
-impl SnapshotSource for FlatpakProbe {
-    type Error = FileReadError;
-    type StreamInputs = ();
+impl Source for FlatpakProbe {
+    type SourceError = FileReadError;
+    type SourceInputs = ();
 
     const NAME: &'static str = "Flatpak instance presence";
+}
 
-    fn snapshot_stream((): Self::StreamInputs) -> impl Stream<Item = SnapshotFetch<Self>> + Send {
+impl PushedSource for FlatpakProbe {
+    fn pushed_values(
+        (): Self::SourceInputs,
+    ) -> impl Stream<Item = Result<Self, Self::SourceError>> + Send + 'static {
         flatpak_instance_changes().triggered_rereads(|| ready(counted_running_instances()))
-    }
-
-    fn delivery_cadence(&self) -> DeliveryCadence {
-        DeliveryCadence::LivePush
     }
 }
 
@@ -83,14 +82,23 @@ pub struct FlatpakSandboxListing {
     pub instance_id: String,
 }
 
-impl SnapshotSource for FamilyListings<FlatpakSandboxListing> {
-    type Error = FileReadError;
-    type StreamInputs = ();
+impl Source for FamilyListings<FlatpakSandboxListing> {
+    type SourceError = FileReadError;
+    type SourceInputs = ();
 
     const NAME: &'static str = "Flatpak app ids";
+}
 
-    fn snapshot_stream((): Self::StreamInputs) -> impl Stream<Item = SnapshotFetch<Self>> + Send {
-        PeriodicPolling::every(SANDBOX_POLL_PERIOD).blocking_poll_deliveries(|| {
+impl PolledSource for FamilyListings<FlatpakSandboxListing> {
+    const POLL_PERIOD: Duration = SANDBOX_POLL_PERIOD;
+
+    type PollState = ();
+
+    async fn poll(
+        (): &Self::SourceInputs,
+        _poll_state: &mut (),
+    ) -> Result<Self, Self::SourceError> {
+        blocking_poll(move || {
             let instances_directory = flatpak_instances_directory()
                 .ok_or_else(|| FileReadError::Unreadable(RUNTIME_DIRECTORY_VARIABLE.to_owned()))?;
             Ok(listed_sandboxes_in(
@@ -98,10 +106,7 @@ impl SnapshotSource for FamilyListings<FlatpakSandboxListing> {
                 Path::new(PROC_ROOT),
             ))
         })
-    }
-
-    fn delivery_cadence(&self) -> DeliveryCadence {
-        DeliveryCadence::PeriodicPolling(PeriodicPolling::every(SANDBOX_POLL_PERIOD))
+        .await
     }
 }
 
@@ -160,14 +165,23 @@ pub enum FlatpakBranch {
     Unstated,
 }
 
-impl SnapshotSource for FamilyDetails<FlatpakSandbox> {
-    type Error = FileReadError;
-    type StreamInputs = ();
+impl Source for FamilyDetails<FlatpakSandbox> {
+    type SourceError = FileReadError;
+    type SourceInputs = ();
 
     const NAME: &'static str = "Flatpak sandboxes";
+}
 
-    fn snapshot_stream((): Self::StreamInputs) -> impl Stream<Item = SnapshotFetch<Self>> + Send {
-        PeriodicPolling::every(SANDBOX_POLL_PERIOD).blocking_poll_deliveries(|| {
+impl PolledSource for FamilyDetails<FlatpakSandbox> {
+    const POLL_PERIOD: Duration = SANDBOX_POLL_PERIOD;
+
+    type PollState = ();
+
+    async fn poll(
+        (): &Self::SourceInputs,
+        _poll_state: &mut (),
+    ) -> Result<Self, Self::SourceError> {
+        blocking_poll(move || {
             let instances_directory = flatpak_instances_directory()
                 .ok_or_else(|| FileReadError::Unreadable(RUNTIME_DIRECTORY_VARIABLE.to_owned()))?;
             Ok(running_sandboxes_in(
@@ -175,10 +189,7 @@ impl SnapshotSource for FamilyDetails<FlatpakSandbox> {
                 Path::new(PROC_ROOT),
             ))
         })
-    }
-
-    fn delivery_cadence(&self) -> DeliveryCadence {
-        DeliveryCadence::PeriodicPolling(PeriodicPolling::every(SANDBOX_POLL_PERIOD))
+        .await
     }
 }
 

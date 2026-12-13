@@ -21,7 +21,7 @@ use super::{
     },
 };
 use crate::{
-    delivery_cadence_drivers::{ChangeTriggerStreams, ChangeWatchFailure},
+    source_loops::{ChangeTriggerStreams, ChangeWatchFailure},
     system_protocol_clients::inotify_directory_changes::{self, WatchTarget},
 };
 

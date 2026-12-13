@@ -15,7 +15,7 @@ use sottomano_system_readings::login_session_presence::{
     system_hibernate_delay::HibernateDelay,
 };
 
-use super::{IdlePauseMessage, IdleReadings};
+use super::{IdleChainState, IdlePauseMessage};
 use crate::session_menu::idle_pause_groups::HibernateDelayApply;
 
 pub(super) fn capability_availability(capability: Option<LogindCapability>) -> ActionAvailability {
@@ -29,7 +29,7 @@ pub(super) fn capability_availability(capability: Option<LogindCapability>) -> A
     }
 }
 
-impl IdleReadings {
+impl IdleChainState {
     pub(super) fn apply_wanted_hibernate_delay(&mut self) -> Task<IdlePauseMessage> {
         let HibernateDelayDemand::Wanted(wanted_delay) = self.idle_chain().hibernate_delay_demand()
         else {

@@ -16,8 +16,8 @@ use sottomano_surfaces::{
     glyph_icons::phosphor::{Phosphor, Weight},
     hover_cards::{
         hover_card_body::{
-            Caption, Section, SectionBadge, SectionBody, SectionContent, dictionary_table,
-            headed_table, hover_card_source_delivery::HoverCard,
+            Caption, Section, SectionBody, SectionContent, dictionary_table, headed_table,
+            shown_hover_card::HoverCard,
         },
         keyed_record_table::{ColumnHeading, TableRecord},
         value_cells::{LabeledValue, ValueCell},
@@ -30,6 +30,7 @@ use sottomano_surfaces::{
     },
 };
 use sottomano_system_readings::{
+    ShellSource,
     ai_usage_spend::usage_quota::Quota,
     login_session_presence::focus_time_ledger::{
         Accounting, BudgetStanding, FocusUnit, LAST_DAY, UnitTotal,
@@ -37,9 +38,15 @@ use sottomano_system_readings::{
 };
 use sottomano_toml_config::Config;
 
-use crate::agenda_menu::session_focus_group::SessionFocusReadings;
+use crate::agenda_menu::session_focus_group::SessionFocusState;
 
 pub(super) const DAILY_BUDGET_NAME: &str = "Daily focus budget";
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum FocusUnitListing {
+    Applications,
+    Projects,
+}
 
 pub struct DailyTotalsGauge {
     pub computed_at: DateTime<Utc>,
@@ -47,6 +54,8 @@ pub struct DailyTotalsGauge {
     screen_budget: BudgetStanding,
     units: Vec<UnitSpendRecord>,
 }
+
+impl ShellSource for DailyTotalsGauge {}
 
 impl DailyTotalsGauge {
     pub fn new(accounting: &Accounting<'_>, now: DateTime<Utc>) -> Self {
@@ -75,19 +84,56 @@ impl DailyTotalsGauge {
         })
     }
 
-    pub fn sections(&self) -> Vec<Section> {
-        let (apps, projects): (Vec<&UnitSpendRecord>, Vec<&UnitSpendRecord>) = self
-            .units
-            .iter()
-            .partition(|record| matches!(record.total.unit, FocusUnit::App(_)));
-        once(Section {
-            title: "Screen",
-            badge: SectionBadge::ShellBuilt,
-            body: self.screen(),
-        })
-        .chain(UnitSpendRecord::section(&apps, "Applications"))
-        .chain(UnitSpendRecord::section(&projects, "Projects"))
+    pub fn sections(&self, config: &Config, clock: Clock) -> Vec<Section> {
+        let applications = if self.unit_records(FocusUnitListing::Applications).is_empty() {
+            Vec::new()
+        } else {
+            vec![Section::shell(
+                "Applications",
+                self,
+                config,
+                clock,
+                |gauge, _config, _clock| {
+                    UnitSpendRecord::body(&gauge.unit_records(FocusUnitListing::Applications))
+                },
+            )]
+        };
+        let projects = if self.unit_records(FocusUnitListing::Projects).is_empty() {
+            Vec::new()
+        } else {
+            vec![Section::shell(
+                "Projects",
+                self,
+                config,
+                clock,
+                |gauge, _config, _clock| {
+                    UnitSpendRecord::body(&gauge.unit_records(FocusUnitListing::Projects))
+                },
+            )]
+        };
+        once(Section::shell(
+            "Screen",
+            self,
+            config,
+            clock,
+            |gauge, _config, _clock| gauge.screen(),
+        ))
+        .chain(applications)
+        .chain(projects)
         .collect()
+    }
+
+    fn unit_records(&self, listing: FocusUnitListing) -> Vec<&UnitSpendRecord> {
+        self.units
+            .iter()
+            .filter(|record| {
+                matches!(
+                    (listing, &record.total.unit),
+                    (FocusUnitListing::Applications, FocusUnit::App(_))
+                        | (FocusUnitListing::Projects, FocusUnit::Project(_))
+                )
+            })
+            .collect()
     }
 
     fn screen(&self) -> SectionBody {
@@ -117,33 +163,23 @@ struct UnitSpendRecord {
 }
 
 impl UnitSpendRecord {
-    fn section(records: &[&Self], title: &'static str) -> Option<Section> {
-        if records.is_empty() {
-            None
-        } else if records
+    fn body(records: &[&Self]) -> SectionBody {
+        if records
             .iter()
             .any(|record| matches!(record.budget, BudgetStanding::Budgeted(_)))
         {
-            Some(Section {
-                title,
-                badge: SectionBadge::ShellBuilt,
-                body: SectionBody::from(headed_table(
-                    [
-                        ColumnHeading::titled("Active (24h)"),
-                        ColumnHeading::titled("Daily budget"),
-                    ],
-                    records.iter().map(|record| record.budgeted_record()),
-                )),
-            })
+            SectionBody::from(headed_table(
+                [
+                    ColumnHeading::titled("Active (24h)"),
+                    ColumnHeading::titled("Daily budget"),
+                ],
+                records.iter().map(|record| record.budgeted_record()),
+            ))
         } else {
-            Some(Section {
-                title,
-                badge: SectionBadge::ShellBuilt,
-                body: SectionBody::from(headed_table(
-                    [ColumnHeading::titled("Active (24h)")],
-                    records.iter().map(|record| record.plain_record()),
-                )),
-            })
+            SectionBody::from(headed_table(
+                [ColumnHeading::titled("Active (24h)")],
+                records.iter().map(|record| record.plain_record()),
+            ))
         }
     }
 
@@ -207,14 +243,19 @@ pub struct DailyTotals {
 }
 
 impl DailyTotals {
-    pub fn sections(&self, totals: &DailyTotalsGauge) -> Vec<Section> {
-        totals.sections()
+    pub fn sections(
+        &self,
+        totals: &DailyTotalsGauge,
+        config: &Config,
+        clock: Clock,
+    ) -> Vec<Section> {
+        totals.sections(config, clock)
     }
 }
 
 impl PanelNode for DailyTotals {
     type Message = NodeStateMessage;
-    type FromParent<'parent> = &'parent SessionFocusReadings;
+    type FromParent<'parent> = &'parent SessionFocusState;
     type ParentState<'parent> = &'parent GroupState;
 
     fn view<'node>(
@@ -299,11 +340,14 @@ impl CardedNode for DailyTotals {
     fn hover_card<'node>(
         &'node self,
         config: &'node Config,
-        _clock: Clock,
+        clock: Clock,
         from_parent: Self::FromParent<'node>,
         _parent_state: Self::ParentState<'node>,
     ) -> HoverCard {
-        self.gestures(config, from_parent)
-            .hover_card(self.sections(&from_parent.daily_totals))
+        self.gestures(config, from_parent).hover_card(self.sections(
+            &from_parent.daily_totals,
+            config,
+            clock,
+        ))
     }
 }

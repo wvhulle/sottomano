@@ -1,12 +1,11 @@
 use std::time::Duration;
 
 use chrono::{DateTime, Utc};
-use futures::{Stream, stream};
+use futures::{Stream, StreamExt, stream};
 
 use crate::{
-    SnapshotFetch, SnapshotSource,
-    backing_service_availability::AvailabilityStreams,
-    delivery_cadence_drivers::{DeliveryCadence, PeriodicPolling},
+    PolledSource, Source,
+    backing_service_availability::Availability,
     network_connectivity::tailscale_status::{
         Error, ExitNodeOffer, ExitNodeUse, NodeLastSeen, TailscaleNodeJson, TailscalePrefsJson,
         TailscaleStatusJson,
@@ -14,8 +13,7 @@ use crate::{
     system_protocol_clients::shell_command_output,
 };
 
-const TAILSCALE_EXIT_NODES_POLLING: PeriodicPolling =
-    PeriodicPolling::every(Duration::from_secs(10));
+const TAILSCALE_EXIT_NODES_POLLING: Duration = Duration::from_secs(10);
 
 const RUNNING_BACKEND_STATE: &str = "Running";
 
@@ -117,25 +115,39 @@ impl ExitNodeChoices {
     }
 }
 
-impl SnapshotSource for TailscaleExitNodes {
-    type Error = Error;
-    type StreamInputs = ();
+impl Source for TailscaleExitNodes {
+    type SourceError = Error;
+    type SourceInputs = ();
 
     const NAME: &'static str = "Tailscale exit nodes";
 
-    fn snapshot_stream((): ()) -> impl Stream<Item = SnapshotFetch<Self>> + Send {
-        stream::once(shell_command_output::program_availability("tailscale")).while_available(
-            move || TAILSCALE_EXIT_NODES_POLLING.poll_deliveries(move || Self::poll(())),
-            || {
-                Err(Error::Command(shell_command_output::Error::NotInstalled {
-                    program: "tailscale".to_owned(),
-                }))
-            },
-        )
+    fn gate(
+        (): &Self::SourceInputs,
+    ) -> impl Stream<Item = Result<(), Self::SourceError>> + Send + 'static + use<> {
+        stream::once(shell_command_output::program_availability("tailscale")).map(|availability| {
+            match availability {
+                Availability::Available => Ok(()),
+                Availability::Unavailable => {
+                    Err(Error::Command(shell_command_output::Error::NotInstalled {
+                        program: "tailscale".to_owned(),
+                    }))
+                }
+                .map(|_: Self| ()),
+            }
+        })
     }
+}
 
-    fn delivery_cadence(&self) -> DeliveryCadence {
-        DeliveryCadence::PeriodicPolling(TAILSCALE_EXIT_NODES_POLLING)
+impl PolledSource for TailscaleExitNodes {
+    const POLL_PERIOD: Duration = TAILSCALE_EXIT_NODES_POLLING;
+
+    type PollState = ();
+
+    async fn poll(
+        (): &Self::SourceInputs,
+        _poll_state: &mut (),
+    ) -> Result<Self, Self::SourceError> {
+        Self::poll(()).await
     }
 }
 

@@ -1,19 +1,19 @@
 use std::{io, thread, time::Duration};
 
-use futures::{Stream, stream};
+use futures::{Stream, StreamExt, stream};
 use perf_event::{Builder, Counter, events::Dynamic};
 use tokio::task::spawn_blocking;
 use uom::si::{f64::Ratio, ratio::ratio};
 
 use super::cpu_topology::cpulist;
 use crate::{
-    SnapshotFetch, SnapshotSource,
-    backing_service_availability::{Availability, AvailabilityStreams},
-    delivery_cadence_drivers::{DeliveryCadence, PeriodicPolling},
+    PolledSource, Source,
+    backing_service_availability::Availability,
+    blocking_background_work::blocking_poll,
     system_protocol_clients::sysfs_attribute_reads::{FileReadError, read_trimmed},
 };
 
-const L3_CACHE_TRAFFIC_POLLING: PeriodicPolling = PeriodicPolling::every(Duration::from_secs(3));
+const L3_CACHE_TRAFFIC_POLLING: Duration = Duration::from_secs(3);
 
 const L3_PMU: &str = "amd_l3";
 const L3_PMU_CPUMASK: &str = "/sys/bus/event_source/devices/amd_l3/cpumask";
@@ -34,27 +34,38 @@ pub struct SharedCacheTraffic {
     pub hit_rate: Ratio,
 }
 
-impl SnapshotSource for L3CacheTraffic {
-    type Error = FileReadError;
-    type StreamInputs = ();
+impl Source for L3CacheTraffic {
+    type SourceError = FileReadError;
+    type SourceInputs = ();
 
     const NAME: &'static str = "L3 cache traffic";
 
-    fn snapshot_stream((): ()) -> impl Stream<Item = SnapshotFetch<Self>> + Send {
+    fn gate(
+        (): &Self::SourceInputs,
+    ) -> impl Stream<Item = Result<(), Self::SourceError>> + Send + 'static + use<> {
         let countable = async {
             match spawn_blocking(read_l3_cache_traffic).await {
                 Ok(Ok(_)) => Availability::Available,
                 Ok(Err(_)) | Err(_) => Availability::Unavailable,
             }
         };
-        stream::once(countable).while_available(
-            move || L3_CACHE_TRAFFIC_POLLING.blocking_poll_deliveries(read_l3_cache_traffic),
-            || Err(FileReadError::Missing("L3 cache event counter")),
-        )
+        stream::once(countable).map(|availability| match availability {
+            Availability::Available => Ok(()),
+            Availability::Unavailable => Err(FileReadError::Missing("L3 cache event counter")),
+        })
     }
+}
 
-    fn delivery_cadence(&self) -> DeliveryCadence {
-        DeliveryCadence::PeriodicPolling(L3_CACHE_TRAFFIC_POLLING)
+impl PolledSource for L3CacheTraffic {
+    const POLL_PERIOD: Duration = L3_CACHE_TRAFFIC_POLLING;
+
+    type PollState = ();
+
+    async fn poll(
+        (): &Self::SourceInputs,
+        _poll_state: &mut (),
+    ) -> Result<Self, Self::SourceError> {
+        blocking_poll(read_l3_cache_traffic).await
     }
 }
 

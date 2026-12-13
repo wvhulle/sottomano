@@ -2,7 +2,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use iced::Task;
 use sottomano_surfaces::{
-    hover_cards::hover_card_body::hover_card_source_delivery::AlertWatch,
+    hover_cards::hover_card_body::shown_hover_card::AlertWatch,
     menu_handles::menu_pins::GroupMenuPin,
 };
 use sottomano_system_readings::sqlite_state_store::StoreError;

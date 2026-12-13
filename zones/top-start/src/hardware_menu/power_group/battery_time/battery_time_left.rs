@@ -13,8 +13,9 @@ use sottomano_surfaces::{
         icon_glyph::IconGlyph,
         phosphor::{Phosphor, Weight},
     },
-    hover_cards::hover_card_body::{
-        Caption, SectionBody, SectionContent, hover_card_source_delivery::HoverCard,
+    hover_cards::{
+        hover_card_body::{Caption, SectionBody, SectionContent, shown_hover_card::HoverCard},
+        latest_source_value::LatestSourceValue,
     },
     indicator_group_identity::NodeName,
     notification_toasts::ongoing_toast::OngoingToastActionButton,
@@ -22,21 +23,22 @@ use sottomano_surfaces::{
         menu_row_metrics::menu_metrics, status_look::StatusLook, themed_text::panel_figures,
     },
 };
-use sottomano_system_readings::battery_power_profiles::power_profiles_daemon::Profile;
+use sottomano_system_readings::battery_power_profiles::{
+    power_profiles_daemon::Profile, upower_battery_state::Battery,
+};
 use sottomano_toml_config::{Config, severity::Severity};
 
-use super::{BatteryTime, TIME_LEFT_INDICATOR_NAME};
+use super::{BatteryTime, BatteryTimeIndicator, TIME_LEFT_INDICATOR_NAME};
 use crate::hardware_menu::power_group::{
-    PowerReadings, PowerRowFromParent, power_profile::power_profile_control::PowerProfileControl,
+    PowerRowFromParent, power_profile::power_profile_control::PowerProfileControl,
 };
 
 pub fn battery_time(
-    readings: &PowerReadings,
+    battery: &LatestSourceValue<Battery>,
+    charge_curve: &BatteryTimeIndicator,
     profile: &PowerProfileControl,
 ) -> Option<BatteryTime> {
-    readings
-        .charge_curve
-        .time_for(readings.battery.get()?, profile.active_estimate())
+    charge_curve.time_for(battery.get()?, profile.active_estimate())
 }
 
 #[derive(Debug, Clone)]
@@ -56,8 +58,13 @@ pub struct BatteryTimeLeft {
 }
 
 impl BatteryTimeLeft {
-    pub fn presence(&self, readings: &PowerReadings, profile: &PowerProfileControl) -> Presence {
-        match battery_time(readings, profile) {
+    pub fn presence(
+        &self,
+        battery: &LatestSourceValue<Battery>,
+        charge_curve: &BatteryTimeIndicator,
+        profile: &PowerProfileControl,
+    ) -> Presence {
+        match battery_time(battery, charge_curve, profile) {
             Some(_) => Presence::Listed,
             None => Presence::Unlisted,
         }
@@ -102,10 +109,14 @@ impl PanelNode for BatteryTimeLeft {
             config: &'node Config,
             from_parent: PowerRowFromParent<'node>,
         ) -> Element<'node, BatteryTimeLeftMessage> {
-            NodeValue::from(&from_parent.readings.battery)
+            NodeValue::from(from_parent.battery)
                 .unlisted_while_missing()
                 .view(config, move |_battery| {
-                    match battery_time(from_parent.readings, from_parent.profile) {
+                    match battery_time(
+                        from_parent.battery,
+                        from_parent.charge_curve,
+                        from_parent.profile,
+                    ) {
                         Some(time) => panel_figures(
                             &config.theme.font,
                             time.label_text(config.calendar.locale),
@@ -120,12 +131,20 @@ impl PanelNode for BatteryTimeLeft {
             config: &Config,
             from_parent: PowerRowFromParent<'_>,
         ) -> Element<'node, BatteryTimeLeftMessage> {
-            let look = match battery_time(from_parent.readings, from_parent.profile) {
+            let look = match battery_time(
+                from_parent.battery,
+                from_parent.charge_curve,
+                from_parent.profile,
+            ) {
                 Some(time) => time.status_look(),
                 None => StatusLook::default(),
             };
 
-            match battery_time(from_parent.readings, from_parent.profile) {
+            match battery_time(
+                from_parent.battery,
+                from_parent.charge_curve,
+                from_parent.profile,
+            ) {
                 Some(time) => time.glyph(),
                 None => IconGlyph::from(Phosphor::Hourglass(Weight::Regular)),
             }
@@ -173,17 +192,16 @@ impl CardedNode for BatteryTimeLeft {
         from_parent: Self::FromParent<'node>,
         _parent_state: Self::ParentState<'node>,
     ) -> HoverCard {
-        let readings = from_parent.readings;
         let profile = from_parent.profile;
-        let sections = [readings
-            .battery
-            .section(|_| match battery_time(readings, profile) {
+        let sections = [from_parent.battery.section(|_| {
+            match battery_time(from_parent.battery, from_parent.charge_curve, profile) {
                 Some(time) => SectionBody::from(&time),
                 None => SectionBody {
                     caption: Caption::Uncaptioned,
                     content: SectionContent::Paragraph("no battery time estimate yet".into()),
                 },
-            })];
+            }
+        })];
         self.gestures(config, from_parent).hover_card(sections)
     }
 }

@@ -1,14 +1,13 @@
+use std::sync::Arc;
+
 use corredo::{
     popovers::{MenuRow, MenuRowContent},
     theming::text_color,
 };
 use iced::{Element, widget::Space};
-use sottomano_panel_nodes::group_indicators::{
-    node_tree::{
-        CardedNode, DrawPlacement, GroupState, IndicatorState, NodeAction, NodeStateMessage,
-        PanelItem, PanelNode,
-    },
-    subscribed_snapshot::SubscribedSnapshot,
+use sottomano_panel_nodes::group_indicators::node_tree::{
+    CardedNode, DrawPlacement, GroupState, IndicatorState, NodeAction, NodeStateMessage, PanelItem,
+    PanelNode,
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
@@ -18,9 +17,9 @@ use sottomano_surfaces::{
     },
     hover_cards::{
         hover_card_body::{
-            Caption, SectionBody, SectionContent, dictionary_table,
-            hover_card_source_delivery::HoverCard,
+            Caption, SectionBody, SectionContent, dictionary_table, shown_hover_card::HoverCard,
         },
+        latest_source_value::LatestSourceValue,
         value_cells::LabeledValue,
     },
     indicator_group_identity::NodeName,
@@ -28,7 +27,7 @@ use sottomano_surfaces::{
     shell_theme::{menu_row_metrics::menu_metrics, themed_text::panel_figures},
 };
 use sottomano_system_readings::{
-    SnapshotFetch,
+    Source,
     cpu_memory_compute::pci_gpu_samples::{
         GpuClockSpeed, GpuClocks, GpuFanDuty, GpuPerformanceState, GpuThrottleReason,
     },
@@ -107,13 +106,13 @@ fn throttle_reason_text(reason: GpuThrottleReason) -> &'static str {
 }
 
 pub struct GpuCoreClock {
-    pub clocks: SubscribedSnapshot<GpuClocks>,
+    pub clocks: LatestSourceValue<GpuClocks>,
     pub state: IndicatorState,
 }
 
 #[derive(Debug, Clone)]
 pub enum GpuCoreClockMessage {
-    Clocks(SnapshotFetch<GpuClocks>),
+    Clocks(Result<Arc<GpuClocks>, <GpuClocks as Source>::SourceError>),
     State(NodeStateMessage),
 }
 
@@ -181,7 +180,7 @@ impl PanelNode for GpuCoreClock {
     ) -> NodeAction<GpuCoreClockMessage> {
         match message {
             GpuCoreClockMessage::Clocks(delivery) => {
-                self.clocks.receive(delivery, clock);
+                self.clocks.receive_polled(delivery, clock);
                 NodeAction::None
             }
             GpuCoreClockMessage::State(message) => self.state.update(message, parent_state),

@@ -12,10 +12,7 @@ use sottomano_surfaces::{
     glyph_icons::phosphor::{Phosphor, Weight},
     hover_cards::{
         hardware_identity_sections::HardwareIdentity,
-        hover_card_body::{
-            Section, SectionBadge, SectionBody, dictionary_table,
-            hover_card_source_delivery::HoverCard,
-        },
+        hover_card_body::{SectionBody, dictionary_table, shown_hover_card::HoverCard},
         value_cells::LabeledValue,
     },
     indicator_group_identity::NodeName,
@@ -33,8 +30,10 @@ use sottomano_system_readings::network_connectivity::{
 };
 use sottomano_toml_config::{Config, severity::Severity};
 
-use super::mobile_modem::MobileModemReadings;
-use crate::network_menu::interface_address_sections::signal_level;
+use super::mobile_modem::MobileModemRowFromParent;
+use crate::network_menu::{
+    discovery_freshness::DiscoveryFreshness, interface_address_sections::signal_level,
+};
 
 pub(super) const MODEM_SIGNAL_NAME: &str = "Signal";
 
@@ -66,22 +65,21 @@ pub struct ModemSignal {
 impl ModemSignal {
     pub fn icon_view<'node>(
         config: &Config,
-        readings: &MobileModemReadings,
+        row_input: MobileModemRowFromParent<'_>,
     ) -> Element<'node, NodeStateMessage> {
         status_glyph(
             Phosphor::Broadcast(Weight::Regular).into(),
-            signal_status_look(&readings.modem),
+            signal_status_look(row_input.modem),
             config.theme.font.icon_size_px,
         )
     }
 
     pub fn value_view<'node>(
         config: &'node Config,
-        readings: &'node MobileModemReadings,
+        row_input: MobileModemRowFromParent<'node>,
     ) -> Element<'node, NodeStateMessage> {
-        readings
-            .freshness
-            .value(&readings.modem)
+        DiscoveryFreshness::from(row_input.discovery)
+            .value(row_input.modem)
             .view(config, |modem| match modem.signal {
                 SignalQuality::Measured { percent, .. } => Gauge::new(
                     percent_fill(percent),
@@ -97,7 +95,7 @@ impl ModemSignal {
 
 impl PanelNode for ModemSignal {
     type Message = NodeStateMessage;
-    type FromParent<'parent> = &'parent MobileModemReadings;
+    type FromParent<'parent> = MobileModemRowFromParent<'parent>;
     type ParentState<'parent> = &'parent GroupState;
 
     fn view<'node>(
@@ -146,9 +144,9 @@ impl CardedNode for ModemSignal {
         from_parent: Self::FromParent<'node>,
         _parent_state: Self::ParentState<'node>,
     ) -> HoverCard {
-        let readings = from_parent;
+        let row_input = from_parent;
         let sections = {
-            let modem = &readings.modem;
+            let modem = row_input.modem;
             let carrier = match &modem.operator {
                 MobileOperator::Named(operator) => {
                     vec![LabeledValue::new("Carrier", operator.as_str())]
@@ -180,13 +178,19 @@ impl CardedNode for ModemSignal {
                 .collect();
             let mut sections = Vec::new();
             if !network_rows.is_empty() {
-                sections.push(Section {
-                    title: "Network",
-                    badge: SectionBadge::ShellBuilt,
-                    body: SectionBody::from(dictionary_table(network_rows)),
-                });
+                sections.push(row_input.discovery.titled_section("Network", |_| {
+                    SectionBody::from(dictionary_table(network_rows))
+                }));
             }
-            sections.extend(HardwareIdentity::from(modem));
+            sections.extend(
+                HardwareIdentity::from(modem)
+                    .into_iter()
+                    .map(|identity_body| {
+                        row_input
+                            .discovery
+                            .titled_section("Hardware", |_| identity_body)
+                    }),
+            );
             sections
         };
         self.gestures(config, from_parent).hover_card(sections)

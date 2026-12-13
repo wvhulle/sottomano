@@ -19,9 +19,12 @@ use sottomano_surfaces::{
         icon_glyph::IconGlyph,
         phosphor::{Phosphor, Weight},
     },
-    hover_cards::hover_card_body::{
-        Caption, SectionBody, SectionContent,
-        hover_card_source_delivery::{AlertWatch, HoverCard},
+    hover_cards::{
+        hover_card_body::{
+            Caption, SectionBody, SectionContent,
+            shown_hover_card::{AlertWatch, HoverCard},
+        },
+        latest_source_value::LatestSourceValue,
     },
     indicator_group_identity::NodeName,
     shell_theme::{
@@ -42,7 +45,6 @@ use self::{
     mount_access::MountAccessIndicator,
     volume_identity::VolumeIdentityIndicator,
 };
-use super::mounted_filesystem_group::FilesystemReadings;
 
 mod compression_setting;
 mod ext4_error_count;
@@ -281,12 +283,8 @@ pub struct MountedProperty {
 }
 
 impl MountedProperty {
-    pub fn presence(&self, readings: &FilesystemReadings) -> Presence {
-        match readings
-            .usage
-            .get()
-            .and_then(|usage| self.property.row(usage))
-        {
+    pub fn presence(&self, usage: &LatestSourceValue<FilesystemUsage>) -> Presence {
+        match usage.get().and_then(|usage| self.property.row(usage)) {
             Some(_) => Presence::Listed,
             None => Presence::Unlisted,
         }
@@ -305,13 +303,9 @@ impl MountedProperty {
     fn icon_view<'node>(
         &self,
         config: &Config,
-        readings: &FilesystemReadings,
+        usage: &LatestSourceValue<FilesystemUsage>,
     ) -> Element<'node, NodeStateMessage> {
-        match readings
-            .usage
-            .get()
-            .and_then(|usage| self.property.row(usage))
-        {
+        match usage.get().and_then(|usage| self.property.row(usage)) {
             Some(property_row) => IconGlyph::from(property_row.glyph()).view(
                 config.theme.font.icon_size_px,
                 property_row.status_look().glyph_color(),
@@ -323,9 +317,9 @@ impl MountedProperty {
     fn value_view<'node>(
         &self,
         config: &'node Config,
-        readings: &'node FilesystemReadings,
+        usage: &'node LatestSourceValue<FilesystemUsage>,
     ) -> Element<'node, NodeStateMessage> {
-        NodeValue::from(&readings.usage)
+        NodeValue::from(usage)
             .unlisted_while_missing()
             .view(config, |usage| match self.property.row(usage) {
                 Some(property_row) => property_row.value_view(config),
@@ -336,7 +330,7 @@ impl MountedProperty {
 
 impl PanelNode for MountedProperty {
     type Message = NodeStateMessage;
-    type FromParent<'parent> = &'parent FilesystemReadings;
+    type FromParent<'parent> = &'parent LatestSourceValue<FilesystemUsage>;
     type ParentState<'parent> = &'parent GroupState;
 
     fn view<'node>(
@@ -385,18 +379,14 @@ impl CardedNode for MountedProperty {
         from_parent: Self::FromParent<'node>,
         _parent_state: Self::ParentState<'node>,
     ) -> HoverCard {
-        let readings = from_parent;
-        let sections = [readings
-            .usage
-            .section(|usage| match self.property.row(usage) {
-                Some(property_row) => SectionBody::from(&property_row),
-                None => SectionBody {
-                    caption: Caption::Uncaptioned,
-                    content: SectionContent::Paragraph(
-                        "this filesystem has no such property".into(),
-                    ),
-                },
-            })];
+        let usage = from_parent;
+        let sections = [usage.section(|usage| match self.property.row(usage) {
+            Some(property_row) => SectionBody::from(&property_row),
+            None => SectionBody {
+                caption: Caption::Uncaptioned,
+                content: SectionContent::Paragraph("this filesystem has no such property".into()),
+            },
+        })];
         self.gestures(config, from_parent).hover_card(sections)
     }
 }

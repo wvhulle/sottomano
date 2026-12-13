@@ -13,7 +13,7 @@ use sottomano_surfaces::{
         panel_slot_drag::PanelSlotContext,
         pointer_drag::{DragActivity, DragView},
     },
-    hover_cards::{HoverTarget, hover_card_body::hover_card_source_delivery::HoverCard},
+    hover_cards::{HoverTarget, hover_card_body::shown_hover_card::HoverCard},
     icon_catalog::{
         drawable_icon_catalog::IconCatalog, favicons::Favicons, window_icons::WindowAssets,
     },
@@ -131,6 +131,7 @@ impl ShowcasedDesktopSession {
         &self,
         target: &HoverTarget,
         config: &Config,
+        clock: Clock,
     ) -> Option<HoverCard> {
         let window_press_actions = |window: u64| {
             self.output_windows
@@ -151,6 +152,8 @@ impl ShowcasedDesktopSession {
                     AppWindowLayout::default(),
                     *workspace,
                     &CapturedWindowImages::default(),
+                    config,
+                    clock,
                 ),
                 Vec::new(),
                 Vec::new(),

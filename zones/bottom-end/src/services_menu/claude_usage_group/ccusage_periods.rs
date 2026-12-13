@@ -1,3 +1,5 @@
+use std::sync::Arc;
+
 use chrono::{DateTime, Local};
 use corredo::popovers::{MenuRow, MenuRowContent};
 use iced::{Element, Subscription};
@@ -7,15 +9,15 @@ use sottomano_panel_nodes::group_indicators::{
         CardedNode, DrawPlacement, GroupState, IndicatorState, Liveness, NodeAction,
         NodeStateMessage, NodeValue, PanelItem, PanelNode, Presence,
     },
-    subscribed_snapshot::SubscribedSnapshot,
 };
 use sottomano_surfaces::{
-    background_runtime::{background_work::snapshot_subscription, clock::Clock},
+    background_runtime::{background_work::pushed_subscription, clock::Clock},
     glyph_icons::phosphor::{Phosphor, Weight},
     hover_cards::{
         hover_card_body::{
-            Caption, Section, SectionBody, dictionary_table, hover_card_source_delivery::HoverCard,
+            Caption, Section, SectionBody, dictionary_table, shown_hover_card::HoverCard,
         },
+        latest_source_value::LatestSourceValue,
         value_cells::LabeledValue,
     },
     indicator_group_identity::NodeName,
@@ -26,7 +28,7 @@ use sottomano_surfaces::{
     },
 };
 use sottomano_system_readings::{
-    SnapshotFetch, SnapshotSource,
+    Source,
     ai_usage_spend::{
         ccusage_cli_reports::Period,
         claude_usage::{
@@ -74,61 +76,67 @@ fn period_section(
     ))
 }
 
-fn spend_sections(
-    periods: &SubscribedSnapshot<ClaudeCcusagePeriods>,
-    clock: Clock,
-) -> [Section; 3] {
+fn spend_sections(periods: &LatestSourceValue<ClaudeCcusagePeriods>, clock: Clock) -> [Section; 3] {
     let now = clock.local();
     [
-        periods.derived_section(|today: &ClaudeSpendToday| SectionBody {
-            caption: Caption::Captioned(
-                "Estimated by ccusage from local Claude Code logs at API list prices; projected \
-                 at the cost per hour so far."
-                    .into(),
-            ),
-            ..period_section(&today.period, now, None)
+        periods.titled_section("Spend today", |periods_value| {
+            let today = &ClaudeSpendToday::from(periods_value);
+            SectionBody {
+                caption: Caption::Captioned(
+                    "Estimated by ccusage from local Claude Code logs at API list prices; \
+                     projected at the cost per hour so far."
+                        .into(),
+                ),
+                ..period_section(&today.period, now, None)
+            }
         }),
-        periods.derived_section(|week: &ClaudeSpendThisWeek| SectionBody {
-            caption: Caption::Captioned(
-                week.period
-                    .span
-                    .since
-                    .format(WEEK_HEADING_FORMAT)
-                    .to_string(),
-            ),
-            ..period_section(&week.period, now, None)
+        periods.titled_section("Spend this week", |periods_value| {
+            let week = &ClaudeSpendThisWeek::from(periods_value);
+            SectionBody {
+                caption: Caption::Captioned(
+                    week.period
+                        .span
+                        .since
+                        .format(WEEK_HEADING_FORMAT)
+                        .to_string(),
+                ),
+                ..period_section(&week.period, now, None)
+            }
         }),
-        periods.derived_section(|month: &ClaudeSpendThisMonth| SectionBody {
-            caption: Caption::Captioned(
-                month
-                    .period
-                    .span
-                    .since
-                    .format(MONTH_HEADING_FORMAT)
-                    .to_string(),
-            ),
-            ..period_section(
-                &month.period,
-                now,
-                Some(monthly_budget_entry(
-                    &month.budget,
-                    &month.period.usage.cost,
-                    month.period.projected_cost(now),
-                )),
-            )
+        periods.titled_section("Spend this month", |periods_value| {
+            let month = &ClaudeSpendThisMonth::from(periods_value);
+            SectionBody {
+                caption: Caption::Captioned(
+                    month
+                        .period
+                        .span
+                        .since
+                        .format(MONTH_HEADING_FORMAT)
+                        .to_string(),
+                ),
+                ..period_section(
+                    &month.period,
+                    now,
+                    Some(monthly_budget_entry(
+                        &month.budget,
+                        &month.period.usage.cost,
+                        month.period.projected_cost(now),
+                    )),
+                )
+            }
         }),
     ]
 }
 
 pub struct CcusagePeriodsRow {
-    pub periods: SubscribedSnapshot<ClaudeCcusagePeriods>,
+    pub periods: LatestSourceValue<ClaudeCcusagePeriods>,
     pub credentials: StoredSecret,
     pub state: IndicatorState,
 }
 
 #[derive(Debug, Clone)]
 pub enum CcusagePeriodsMessage {
-    Delivered(SnapshotFetch<ClaudeCcusagePeriods>),
+    Delivered(Result<Arc<ClaudeCcusagePeriods>, <ClaudeCcusagePeriods as Source>::SourceError>),
     State(NodeStateMessage),
 }
 
@@ -219,7 +227,7 @@ impl PanelNode for CcusagePeriodsRow {
     ) -> NodeAction<CcusagePeriodsMessage> {
         match message {
             CcusagePeriodsMessage::Delivered(delivery) => {
-                self.periods.receive(delivery, clock);
+                self.periods.receive_pushed(delivery);
                 let Some(reading) = self.periods.get() else {
                     return NodeAction::None;
                 };
@@ -241,7 +249,7 @@ impl PanelNode for CcusagePeriodsRow {
     ) -> Subscription<CcusagePeriodsMessage> {
         match self.state.liveness(parent_state) {
             Liveness::Closed => Subscription::none(),
-            Liveness::Open | Liveness::Shown => snapshot_subscription::<ClaudeCcusagePeriods>(
+            Liveness::Open | Liveness::Shown => pushed_subscription::<ClaudeCcusagePeriods>(
                 claude_local_logs(config, &self.credentials),
             )
             .map(CcusagePeriodsMessage::Delivered),

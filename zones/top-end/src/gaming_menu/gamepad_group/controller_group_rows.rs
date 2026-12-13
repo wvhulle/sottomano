@@ -1,15 +1,21 @@
+use sottomano_panel_nodes::gamepad_roster::GamepadRoster;
 use sottomano_system_readings::gamepad_controller_input::{
     evdev_gamepad_devices::{ConnectedGamepad, ControllerIdentity, PhysicalGamepadLink},
     player_indicator_leds::PlayerIndicator,
 };
 
-use crate::gaming_menu::gamepad_group::{GamepadReadings, connected_controller::ControllerMarking};
+use crate::gaming_menu::gamepad_group::{GamepadState, connected_controller::ControllerMarking};
 
-impl GamepadReadings {
+impl GamepadState {
     pub(super) fn controllers_in_player_order(
         &self,
     ) -> Vec<(&ConnectedGamepad, &PhysicalGamepadLink)> {
-        let mut ordered: Vec<_> = self.roster.physical_controllers().collect();
+        let mut ordered: Vec<_> = self
+            .roster
+            .get()
+            .into_iter()
+            .flat_map(GamepadRoster::physical_controllers)
+            .collect();
         ordered.sort_by(
             |(left_controller, left_link), (right_controller, right_link)| {
                 (&left_link.player_indicator, left_controller.slot)
@@ -26,7 +32,9 @@ impl GamepadReadings {
     ) -> ControllerMarking<'view> {
         let unlit_controller_count = self
             .roster
-            .physical_controllers()
+            .get()
+            .into_iter()
+            .flat_map(GamepadRoster::physical_controllers)
             .filter(|(_, other_link)| matches!(other_link.player_indicator, PlayerIndicator::Unlit))
             .count();
         match (&link.player_indicator, &link.identity) {

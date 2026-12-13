@@ -12,7 +12,7 @@ use sottomano_surfaces::{
         icon_glyph::IconGlyph,
         phosphor::{Phosphor, Weight},
     },
-    hover_cards::{MouseGesture, hover_card_body::hover_card_source_delivery::HoverCard},
+    hover_cards::{MouseGesture, hover_card_body::shown_hover_card::HoverCard},
     indicator_group_identity::NodeName,
     shell_theme::{
         engaged_looks::status_glyph, menu_row_metrics::menu_metrics, status_look::StatusLook,
@@ -23,7 +23,7 @@ use sottomano_system_readings::media_playback_audio::mpris_players::{
 };
 use sottomano_toml_config::Config;
 
-use crate::media_menu::media_group::player_group::PlayerReadings;
+use crate::media_menu::media_group::player_group::PlayerRowFromParent;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum TransportKind {
@@ -176,7 +176,7 @@ impl TransportControl {
     fn icon_view<'node>(
         &self,
         config: &Config,
-        input: &'_ PlayerReadings,
+        input: PlayerRowFromParent<'_>,
     ) -> Element<'node, TransportMessage> {
         let Some(button) = input
             .media
@@ -195,7 +195,7 @@ impl TransportControl {
 
 impl PanelNode for TransportControl {
     type Message = TransportMessage;
-    type FromParent<'parent> = &'parent PlayerReadings;
+    type FromParent<'parent> = PlayerRowFromParent<'parent>;
     type ParentState<'parent> = &'parent GroupState;
 
     fn view<'node>(

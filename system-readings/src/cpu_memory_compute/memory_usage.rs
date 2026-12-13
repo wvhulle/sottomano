@@ -1,19 +1,17 @@
 use std::{cmp::Reverse, time::Duration};
 
 use bytesize::ByteSize;
-use futures::Stream;
 use procfs::{Current, Meminfo, WithCurrentSystemInfo, process::all_processes};
 
 use crate::{
-    SnapshotFetch, SnapshotSource,
-    delivery_cadence_drivers::{DeliveryCadence, PeriodicPolling},
+    PolledSource, Source, blocking_background_work::blocking_poll,
     desktop_windows_apps::process_tree_inspection::binary_name,
     system_protocol_clients::sysfs_attribute_reads::FileReadError,
 };
 
-const MEMORY_PROCESSES_POLLING: PeriodicPolling = PeriodicPolling::every(Duration::from_secs(3));
+const MEMORY_PROCESSES_POLLING: Duration = Duration::from_secs(3);
 
-const MEMORY_POLLING: PeriodicPolling = PeriodicPolling::every(Duration::from_secs(5));
+const MEMORY_POLLING: Duration = Duration::from_secs(5);
 
 pub(super) const MEMINFO: &str = "/proc/meminfo";
 pub(super) const PROC: &str = "/proc";
@@ -31,18 +29,23 @@ impl Memory {
     }
 }
 
-impl SnapshotSource for Memory {
-    type Error = FileReadError;
-    type StreamInputs = ();
+impl Source for Memory {
+    type SourceError = FileReadError;
+    type SourceInputs = ();
 
     const NAME: &'static str = "RAM";
+}
 
-    fn snapshot_stream((): Self::StreamInputs) -> impl Stream<Item = SnapshotFetch<Self>> + Send {
-        MEMORY_POLLING.blocking_poll_deliveries(read_meminfo)
-    }
+impl PolledSource for Memory {
+    const POLL_PERIOD: Duration = MEMORY_POLLING;
 
-    fn delivery_cadence(&self) -> DeliveryCadence {
-        DeliveryCadence::PeriodicPolling(MEMORY_POLLING)
+    type PollState = ();
+
+    async fn poll(
+        (): &Self::SourceInputs,
+        _poll_state: &mut (),
+    ) -> Result<Self, Self::SourceError> {
+        blocking_poll(read_meminfo).await
     }
 }
 
@@ -72,18 +75,23 @@ pub struct MemoryProcesses {
     pub processes: Vec<MemoryProcess>,
 }
 
-impl SnapshotSource for MemoryProcesses {
-    type Error = FileReadError;
-    type StreamInputs = ();
+impl Source for MemoryProcesses {
+    type SourceError = FileReadError;
+    type SourceInputs = ();
 
     const NAME: &'static str = "Resident memory";
+}
 
-    fn snapshot_stream((): Self::StreamInputs) -> impl Stream<Item = SnapshotFetch<Self>> + Send {
-        MEMORY_PROCESSES_POLLING.blocking_poll_deliveries(read_memory_processes)
-    }
+impl PolledSource for MemoryProcesses {
+    const POLL_PERIOD: Duration = MEMORY_PROCESSES_POLLING;
 
-    fn delivery_cadence(&self) -> DeliveryCadence {
-        DeliveryCadence::PeriodicPolling(MEMORY_PROCESSES_POLLING)
+    type PollState = ();
+
+    async fn poll(
+        (): &Self::SourceInputs,
+        _poll_state: &mut (),
+    ) -> Result<Self, Self::SourceError> {
+        blocking_poll(read_memory_processes).await
     }
 }
 

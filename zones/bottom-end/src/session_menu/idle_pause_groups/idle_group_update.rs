@@ -7,7 +7,7 @@ use sottomano_panel_nodes::group_indicators::{
     row_selection::RowSelection,
 };
 use sottomano_surfaces::{
-    background_runtime::{background_work::snapshot_subscription, clock::Clock},
+    background_runtime::{background_work::pushed_subscription, clock::Clock},
     shell_theme::menu_row_metrics::menu_metrics,
 };
 use sottomano_system_readings::{
@@ -88,7 +88,7 @@ impl PanelNode for IdlePauseGroups {
         _from_parent: Self::FromParent<'node>,
         _parent_state: Self::ParentState<'node>,
     ) -> Element<'node, IdlePauseMessage> {
-        let look = self.readings.headline_state();
+        let look = self.chain_state.headline_state();
         match placement {
             DrawPlacement::MenuHeader(layout) | DrawPlacement::MenuRow(layout) => MenuRow::new(
                 MenuRowContent::new(self.name().to_string())
@@ -125,11 +125,11 @@ impl PanelNode for IdlePauseGroups {
     ) -> NodeAction<IdlePauseMessage> {
         match message {
             IdlePauseMessage::Loaded(timeouts) => {
-                let rearmed = self.readings.receive_timeouts(&timeouts);
+                let rearmed = self.chain_state.receive_timeouts(&timeouts);
                 rearmed.into()
             }
             IdlePauseMessage::ExternalPowerStandbyLoaded(saved_choice) => {
-                let rearmed = self.readings.receive_standby_choice(saved_choice);
+                let rearmed = self.chain_state.receive_standby_choice(saved_choice);
                 rearmed.into()
             }
             IdlePauseMessage::ScreenPowerChangedByIdleAction(_) => NodeAction::None,
@@ -139,28 +139,28 @@ impl PanelNode for IdlePauseGroups {
             }
             IdlePauseMessage::IdleActionDue(session_action) => session_action.into(),
             IdlePauseMessage::ScreenOffOverridden(screen_off_override) => {
-                let rearmed = self.readings.override_screen_off(screen_off_override);
+                let rearmed = self.chain_state.override_screen_off(screen_off_override);
                 rearmed.into()
             }
             IdlePauseMessage::SleepObstacles(delivery) => {
-                let rearmed = self.readings.receive_sleep_obstacles(*delivery, clock);
+                let rearmed = self.chain_state.receive_sleep_obstacles(*delivery);
                 rearmed.into()
             }
             IdlePauseMessage::IdleInhibitors(delivery) => {
-                self.readings.receive_idle_inhibitors(*delivery, clock);
+                self.chain_state.receive_idle_inhibitors(*delivery);
                 NodeAction::None
             }
             IdlePauseMessage::HibernateDelay(delivery) => {
-                self.readings.hibernate_delay.receive(*delivery, clock);
+                self.chain_state.hibernate_delay.receive_pushed(*delivery);
                 NodeAction::None
             }
             IdlePauseMessage::HibernateDelayApplied(outcome) => {
-                self.readings.receive_hibernate_delay_outcome(outcome);
+                self.chain_state.receive_hibernate_delay_outcome(outcome);
                 NodeAction::None
             }
             IdlePauseMessage::TimeoutPersisted(stage, control_message)
             | IdlePauseMessage::StageTimer(stage, StageTimerMessage::Control(control_message)) => {
-                let changed = self.readings.update_timer(stage, control_message);
+                let changed = self.chain_state.update_timer(stage, control_message);
                 changed.into()
             }
             IdlePauseMessage::StageTimer(stage, row_message) => {
@@ -170,7 +170,7 @@ impl PanelNode for IdlePauseGroups {
                     .map(move |row_message| IdlePauseMessage::StageTimer(stage, row_message))
             }
             IdlePauseMessage::Standby(StandbyMessage::Toggle) => {
-                let toggled = self.readings.toggle_external_power_standby();
+                let toggled = self.chain_state.toggle_external_power_standby();
                 toggled.into()
             }
             IdlePauseMessage::Standby(row_message) => self
@@ -212,7 +212,7 @@ impl PanelNode for IdlePauseGroups {
 
                 let changed = self.state.update(message);
                 if self.state.opening() == NodeOpening::Closed {
-                    self.readings.close_all_timers();
+                    self.chain_state.close_all_timers();
                 }
                 NodeAction::Batch(vec![
                     changed,
@@ -229,22 +229,24 @@ impl PanelNode for IdlePauseGroups {
     ) -> Subscription<IdlePauseMessage> {
         Subscription::batch([
             self.system_bus
-                .keyed_snapshot_subscription::<SleepObstacles, _>(
-                    SleepObstacleWatch {
+                .subscription(|bus| {
+                    let subscription_key = SleepObstacleWatch {
                         idle_onset_after: config
                             .panel_menus
                             .agenda
                             .session_focus
                             .idle_detection_delay,
                         window_pids: self.compositor_window_pids.clone(),
-                    },
-                    |bus, inputs| OnBus { bus, inputs },
-                )
+                    };
+                    let inputs = subscription_key.clone();
+                    pushed_subscription::<SleepObstacles>(OnBus { bus, inputs })
+                        .with(subscription_key)
+                })
                 .map(|(_, delivery)| IdlePauseMessage::SleepObstacles(Box::new(delivery))),
             self.session_bus
-                .snapshot_subscription::<ScreenSaverInhibitors>(|bus| bus)
+                .subscription(pushed_subscription::<ScreenSaverInhibitors>)
                 .map(|delivery| IdlePauseMessage::IdleInhibitors(Box::new(delivery))),
-            snapshot_subscription::<HibernateDelay>(())
+            pushed_subscription::<HibernateDelay>(())
                 .map(|delivery| IdlePauseMessage::HibernateDelay(Box::new(delivery))),
         ])
     }

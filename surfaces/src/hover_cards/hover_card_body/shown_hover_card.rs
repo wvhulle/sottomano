@@ -1,73 +1,14 @@
-use std::{
-    borrow::Cow,
-    time::{Duration, Instant},
-};
+use std::borrow::Cow;
 
 use diesel::{deserialize::FromSqlRow, expression::AsExpression, sql_types::Text};
-use sottomano_system_readings::delivery_cadence_drivers::DeliveryCadence;
 use sottomano_toml_config::severity::Severity;
 
 use super::Section;
 use crate::{
-    background_runtime::clock::Clock,
     hover_cards::{HoverTarget, IndicatorKey, MouseGesture, PinnedBreadcrumb, PressAction},
     indicator_group_identity::NodeName,
     menu_handles::menu_pins::GroupMenuPin,
 };
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct DeliveryStamp {
-    pub cadence: DeliveryCadence,
-    pub delivered_at: Instant,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum RefreshDeadline {
-    DueAt {
-        refresh_period: Duration,
-        deadline: Instant,
-    },
-    NeverRefreshes,
-}
-
-impl DeliveryStamp {
-    #[must_use]
-    pub fn delivered(cadence: DeliveryCadence, clock: Clock) -> Self {
-        Self {
-            cadence,
-            delivered_at: clock.instant,
-        }
-    }
-
-    #[must_use]
-    pub fn redelivered(self, clock: Clock) -> Self {
-        Self {
-            delivered_at: clock.instant,
-            ..self
-        }
-    }
-
-    #[must_use]
-    pub fn refresh_deadline(self) -> RefreshDeadline {
-        match self.cadence {
-            DeliveryCadence::PeriodicPolling(polling)
-            | DeliveryCadence::LivePushWithRecheck(polling) => RefreshDeadline::DueAt {
-                refresh_period: polling.poll_period,
-                deadline: self.delivered_at + polling.poll_period,
-            },
-            DeliveryCadence::LivePush | DeliveryCadence::SingleRead => {
-                RefreshDeadline::NeverRefreshes
-            }
-        }
-    }
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum SourceDelivery {
-    Delivered(DeliveryStamp),
-    Loading,
-    Failed,
-}
 
 #[derive(Debug, Clone)]
 pub struct HoverCard {

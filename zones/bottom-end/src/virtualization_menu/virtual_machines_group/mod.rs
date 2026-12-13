@@ -1,6 +1,11 @@
+use std::sync::Arc;
+
 use sottomano_panel_nodes::group_indicators::node_tree::{BusLink, CardedNode};
-use sottomano_surfaces::hover_cards::hover_card_body::hover_card_source_delivery::HoverCard;
-use sottomano_system_readings::system_protocol_clients::dbus_desktop_buses::SystemBus;
+use sottomano_surfaces::{
+    background_runtime::background_work::backoff_push_polled_subscription,
+    hover_cards::hover_card_body::shown_hover_card::HoverCard,
+};
+use sottomano_system_readings::{Source, system_protocol_clients::dbus_desktop_buses::SystemBus};
 mod machine_record;
 mod virtual_machine_rows;
 
@@ -14,12 +19,9 @@ use iced::{
     Alignment, Element, Subscription,
     widget::{Row, Space, row},
 };
-use sottomano_panel_nodes::group_indicators::{
-    node_tree::{
-        DrawPlacement, GroupState, Liveness, NodeAction, NodeStateMessage, NodeValue, PanelItem,
-        PanelNode, PinState, RestoredStates,
-    },
-    subscribed_snapshot::SubscribedSnapshot,
+use sottomano_panel_nodes::group_indicators::node_tree::{
+    DrawPlacement, GroupState, Liveness, NodeAction, NodeStateMessage, NodeValue, PanelItem,
+    PanelNode, PinState, RestoredStates,
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
@@ -27,12 +29,11 @@ use sottomano_surfaces::{
         icon_glyph::IconGlyph,
         phosphor::{Phosphor, Weight},
     },
+    hover_cards::latest_source_value::LatestSourceValue,
     indicator_group_identity::{IndicatorGroupFamily, IndicatorGroupIdentity, NodeName},
     shell_theme::menu_row_metrics::menu_metrics,
 };
-use sottomano_system_readings::{
-    SnapshotFetch, qemu_virtual_machines::running_virtual_machines::VirtualMachinesReadout,
-};
+use sottomano_system_readings::qemu_virtual_machines::running_virtual_machines::VirtualMachinesReadout;
 use sottomano_toml_config::Config;
 
 pub use self::{
@@ -42,7 +43,7 @@ pub use self::{
 use super::reconciled_rows::reconciled_rows;
 
 pub struct VirtualMachinesGroup {
-    pub readout: SubscribedSnapshot<VirtualMachinesReadout>,
+    pub readout: LatestSourceValue<VirtualMachinesReadout>,
     pub machines: BTreeMap<String, VirtualMachineRow>,
     pub restored: RestoredStates,
     pub state: GroupState,
@@ -51,7 +52,7 @@ pub struct VirtualMachinesGroup {
 
 #[derive(Debug, Clone)]
 pub enum VirtualMachinesMessage {
-    Machines(SnapshotFetch<VirtualMachinesReadout>),
+    Machines(Result<Arc<VirtualMachinesReadout>, <VirtualMachinesReadout as Source>::SourceError>),
     Machine(String, VirtualMachineMessage),
     State(NodeStateMessage),
 }
@@ -70,7 +71,7 @@ impl Default for VirtualMachinesGroup {
     fn default() -> Self {
         Self {
             system_bus: BusLink::Disconnected,
-            readout: SubscribedSnapshot::default(),
+            readout: LatestSourceValue::default(),
             machines: BTreeMap::new(),
             restored: RestoredStates::default(),
             state: GroupState::from(IndicatorGroupIdentity::sole(
@@ -112,8 +113,15 @@ impl VirtualMachinesGroup {
             &self.restored,
             MachineRecord::name,
             |kept: VirtualMachineRow, record| VirtualMachineRow { record, ..kept },
-            |record, state| VirtualMachineRow { record, state },
+            |record, state| VirtualMachineRow {
+                record,
+                readout: LatestSourceValue::default(),
+                state,
+            },
         );
+        self.machines
+            .values_mut()
+            .for_each(|row| row.readout = self.readout.clone());
         NodeAction::None
     }
 
@@ -240,7 +248,7 @@ impl PanelNode for VirtualMachinesGroup {
     ) -> NodeAction<VirtualMachinesMessage> {
         match message {
             VirtualMachinesMessage::Machines(delivery) => {
-                self.readout.receive(delivery, clock);
+                self.readout.receive_push_polled(delivery, clock);
                 self.reconcile_machines()
             }
             VirtualMachinesMessage::Machine(name, message) => {
@@ -287,7 +295,7 @@ impl PanelNode for VirtualMachinesGroup {
                 .any(|machine| machine.state.liveness(&self.state) != Liveness::Closed);
         if listed {
             self.system_bus
-                .snapshot_subscription::<VirtualMachinesReadout>(|bus| bus)
+                .subscription(backoff_push_polled_subscription::<VirtualMachinesReadout>)
                 .map(VirtualMachinesMessage::Machines)
         } else {
             Subscription::none()
@@ -303,9 +311,8 @@ impl VirtualMachinesGroup {
 
     #[must_use]
     pub fn card(&self, config: &Config, clock: Clock, row: &NodeName) -> Option<HoverCard> {
-        match self.machines.get(&row.to_string()) {
-            Some(machine) => Some(machine.hover_card(config, clock, (), &self.state)),
-            None => None,
-        }
+        self.machines
+            .get(&row.to_string())
+            .map(|machine| machine.hover_card(config, clock, (), &self.state))
     }
 }

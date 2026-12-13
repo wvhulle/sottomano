@@ -10,8 +10,7 @@ use futures::{Stream, StreamExt};
 use inotify::{EventMask, Inotify, WatchDescriptor, WatchMask};
 
 use crate::{
-    delivery_cadence_drivers::ChangeWatchFailure,
-    system_protocol_clients::protocol_peer_reconnects::subscribed,
+    source_loops::ChangeWatchFailure, system_protocol_clients::peer_subscription::subscribed,
 };
 
 const EVENT_BUFFER_BYTES: usize = 4096;

@@ -17,12 +17,14 @@ use sottomano_surfaces::{
         icon_glyph::IconGlyph,
         phosphor::{Phosphor, Weight},
     },
-    hover_cards::hover_card_body::hover_card_source_delivery::HoverCard,
+    hover_cards::{
+        hover_card_body::shown_hover_card::HoverCard, latest_source_value::LatestSourceValue,
+    },
     indicator_group_identity::{IndicatorGroupFamily, IndicatorGroupIdentity, NodeName},
     shell_theme::menu_row_metrics::menu_metrics,
 };
 use sottomano_system_readings::network_connectivity::{
-    modem_manager_mobile::{BearerTraffic, Mobile},
+    modem_manager_mobile::{BearerTraffic, Mobile, MobileModems},
     network_manager_proxies::RadioPower,
 };
 use sottomano_toml_config::Config;
@@ -34,19 +36,20 @@ use super::{
     modem_data::{MOBILE_DATA_NAME, ModemData},
     modem_signal::{MODEM_SIGNAL_NAME, ModemSignal},
 };
-use crate::network_menu::{
-    discovery_freshness::DiscoveryFreshness, interface_address_sections::AddressFamily,
-};
+use crate::network_menu::interface_address_sections::AddressFamily;
 
-pub struct MobileModemReadings {
-    pub modem: Mobile,
-    pub any_radio_power: RadioPower,
-    pub freshness: DiscoveryFreshness,
+#[derive(Clone, Copy)]
+pub struct MobileModemRowFromParent<'parent> {
+    pub modem: &'parent Mobile,
+    pub any_radio_power: &'parent RadioPower,
+    pub discovery: &'parent LatestSourceValue<MobileModems>,
 }
 
 pub struct MobileModemGroup {
     pub name: NodeName,
-    pub readings: MobileModemReadings,
+    pub modem: Mobile,
+    pub any_radio_power: RadioPower,
+    pub discovery: LatestSourceValue<MobileModems>,
     pub signal: ModemSignal,
     pub connection: ModemConnection,
     pub ipv4_address: ModemAddress,
@@ -74,12 +77,20 @@ impl From<NodeStateMessage> for MobileModemMessage {
 }
 
 impl MobileModemGroup {
+    pub(super) fn row_input(&self) -> MobileModemRowFromParent<'_> {
+        MobileModemRowFromParent {
+            modem: &self.modem,
+            any_radio_power: &self.any_radio_power,
+            discovery: &self.discovery,
+        }
+    }
+
     #[must_use]
     pub fn new(
         name: NodeName,
         modem: Mobile,
         any_radio_power: RadioPower,
-        freshness: DiscoveryFreshness,
+        discovery: LatestSourceValue<MobileModems>,
     ) -> Self {
         let state = GroupState::from(IndicatorGroupIdentity::durable(
             IndicatorGroupFamily::MobileModems,
@@ -88,11 +99,9 @@ impl MobileModemGroup {
         let row_state = |name| IndicatorState::from(state.row_key(NodeName::fixed(name)));
         Self {
             name,
-            readings: MobileModemReadings {
-                modem,
-                any_radio_power,
-                freshness,
-            },
+            modem,
+            any_radio_power,
+            discovery,
             signal: ModemSignal {
                 state: row_state(MODEM_SIGNAL_NAME),
             },
@@ -124,7 +133,7 @@ impl MobileModemGroup {
         place: DrawPlacement,
     ) -> Element<'node, MobileModemMessage> {
         self.signal
-            .view(config, clock, place, &self.readings, &self.state)
+            .view(config, clock, place, self.row_input(), &self.state)
             .map(MobileModemMessage::Signal)
     }
 
@@ -136,8 +145,8 @@ impl MobileModemGroup {
         shown: impl Fn(&IndicatorState) -> bool,
         placed: impl Fn(&IndicatorState, Element<'node, MobileModemMessage>) -> Placed,
     ) -> Vec<Placed> {
-        let readings = &self.readings;
-        let input = &self.readings;
+        let row_input = self.row_input();
+        let input = self.row_input();
         let signal_row = (shown(&self.signal.state)).then(|| {
             placed(
                 &self.signal.state,
@@ -159,7 +168,7 @@ impl MobileModemGroup {
         let address_rows = [&self.ipv4_address, &self.ipv6_address]
             .into_iter()
             .filter(|address| {
-                address.presence(readings) == Presence::Listed && shown(&address.state)
+                address.presence(row_input) == Presence::Listed && shown(&address.state)
             })
             .map(|address| match address.family {
                 AddressFamily::Ipv4 => placed(
@@ -221,7 +230,7 @@ impl MobileModemGroup {
     pub fn card(&self, config: &Config, row: &NodeName, clock: Clock) -> Option<HoverCard> {
         let headline_name = self.signal.name();
         let row = self.state.headline_row(row, &headline_name);
-        let input = &self.readings;
+        let input = self.row_input();
         match row {
             name if *name == self.signal.name() => {
                 Some(self.signal.hover_card(config, clock, input, &self.state))
@@ -297,8 +306,8 @@ impl MobileModemGroup {
 
     #[must_use]
     pub fn presence_of_connection(&self) -> Presence {
-        let readings = &self.readings;
-        match readings.modem.radio_power() {
+        let row_input = self.row_input();
+        match row_input.modem.radio_power() {
             RadioPower::On => Presence::Listed,
             RadioPower::Off => Presence::Unlisted,
         }
@@ -306,8 +315,8 @@ impl MobileModemGroup {
 
     #[must_use]
     pub fn presence_of_data(&self) -> Presence {
-        let readings = &self.readings;
-        match readings.modem.traffic {
+        let row_input = self.row_input();
+        match row_input.modem.traffic {
             BearerTraffic::Counted { .. } => Presence::Listed,
             BearerTraffic::Uncounted => Presence::Unlisted,
         }
@@ -348,11 +357,11 @@ impl PanelNode for MobileModemGroup {
                 (self.state.pin == PinState::Pinned)
                     .then(|| {
                         PanelItem::new(
-                            ModemSignal::icon_view(config, &self.readings)
+                            ModemSignal::icon_view(config, self.row_input())
                                 .map(MobileModemMessage::Signal),
                         )
                         .value(
-                            ModemSignal::value_view(config, &self.readings)
+                            ModemSignal::value_view(config, self.row_input())
                                 .map(MobileModemMessage::Signal),
                         )
                         .group_view(&self.state, config)

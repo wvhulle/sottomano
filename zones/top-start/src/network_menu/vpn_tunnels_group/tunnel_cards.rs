@@ -8,19 +8,22 @@ use sottomano_surfaces::{
     },
     hover_cards::{
         hover_card_body::{
-            Caption, Section, SectionBadge, SectionBody, SectionContent, dictionary_table,
-            headed_table,
+            Caption, Section, SectionBody, SectionContent, dictionary_table, headed_table,
         },
         keyed_record_table::TableRecord,
+        latest_source_value::LatestSourceValue,
         value_cells::{LabeledValue, ValueCell},
     },
     localized_text::localized_quantities::Quantity,
     shell_theme::status_look::{Activity, StatusLook},
 };
-use sottomano_system_readings::network_connectivity::{
-    network_manager_proxies::LinkPhase,
-    wireguard_tunnels::{
-        Peer, PeerEndpoint, PeerLink, PeerTraffic, RouteScope, StatisticsAccess, TunnelRole,
+use sottomano_system_readings::{
+    Source,
+    network_connectivity::{
+        network_manager_proxies::LinkPhase,
+        wireguard_tunnels::{
+            Peer, PeerEndpoint, PeerLink, PeerTraffic, RouteScope, StatisticsAccess, TunnelRole,
+        },
     },
 };
 use sottomano_toml_config::severity::Severity;
@@ -136,17 +139,18 @@ fn server_section(tunnel: &Tunnel, listen_port: u32) -> SectionBody {
     ))
 }
 
-pub(super) fn server_clients_section(tunnel: &Tunnel) -> Option<Section> {
+pub(super) fn server_clients_section<TunnelSource: Source>(
+    tunnels: &LatestSourceValue<TunnelSource>,
+    tunnel: &Tunnel,
+) -> Option<Section> {
     let TunnelRole::Server { .. } = tunnel.role else {
         return None;
     };
     if tunnel.peers.is_empty() {
         return None;
     }
-    Some(Section {
-        title: "Clients",
-        badge: SectionBadge::ShellBuilt,
-        body: SectionBody::from(headed_table(
+    Some(tunnels.titled_section("Clients", |_| {
+        SectionBody::from(headed_table(
             [
                 ColumnHeading::titled("Endpoint").align_x(Horizontal::Left),
                 ColumnHeading::titled("Handshake"),
@@ -154,8 +158,8 @@ pub(super) fn server_clients_section(tunnel: &Tunnel) -> Option<Section> {
                 ColumnHeading::titled("Sent"),
             ],
             tunnel.peers.iter().map(peer_table_row),
-        )),
-    })
+        ))
+    }))
 }
 
 fn client_section(tunnel: &Tunnel) -> SectionBody {

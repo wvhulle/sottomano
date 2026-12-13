@@ -2,7 +2,7 @@ use iced::Task;
 use sottomano_compositor_model::compositor_requests::CompositorRequest;
 use sottomano_surfaces::{
     background_runtime::{background_work::logged_failure_task, terminal_command::TerminalCommand},
-    hover_cards::{IndicatorKey, hover_card_body::hover_card_source_delivery::AlertLine},
+    hover_cards::{IndicatorKey, hover_card_body::shown_hover_card::AlertLine},
     notification_toasts::{ongoing_toast::ToastPanelPin, toast_requests::ToastRequests},
 };
 use sottomano_system_commands::login_session_presence::logind_session_commands::{

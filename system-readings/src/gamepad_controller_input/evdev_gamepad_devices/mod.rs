@@ -13,9 +13,8 @@ use super::{
 };
 use crate::{
     battery_power_profiles::upower_battery_state::ChargeStatus,
-    delivery_cadence_drivers::ChangeWatchFailure,
     network_connectivity::hid_sysfs_bluetooth_peripherals::DeviceBattery,
-    system_protocol_clients::sysfs_attribute_reads,
+    source_loops::ChangeWatchFailure, system_protocol_clients::sysfs_attribute_reads,
 };
 
 mod gamepad_event_translation;

@@ -1,4 +1,4 @@
-use std::num::NonZeroUsize;
+use std::{num::NonZeroUsize, sync::Arc};
 
 use chrono::{DateTime, Local, Locale, NaiveDate};
 use corredo::popovers::{MenuRow, MenuRowContent};
@@ -9,7 +9,6 @@ use sottomano_panel_nodes::group_indicators::{
         CardedNode, DrawPlacement, GroupState, IndicatorState, NodeAction, NodeStateMessage,
         NodeValue, PanelItem, PanelNode, Presence,
     },
-    subscribed_snapshot::SubscribedSnapshot,
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
@@ -21,9 +20,10 @@ use sottomano_surfaces::{
     hover_cards::{
         hover_card_body::{
             Caption, SectionBody, SectionContent, dictionary_table, headed_grouped_table,
-            hover_card_source_delivery::HoverCard,
+            shown_hover_card::HoverCard,
         },
         keyed_record_table::{ColumnHeading, TableRecord},
+        latest_source_value::LatestSourceValue,
         value_cells::{LabeledValue, ValueCell},
     },
     indicator_group_identity::NodeName,
@@ -39,7 +39,7 @@ use sottomano_surfaces::{
     },
 };
 use sottomano_system_readings::{
-    SnapshotFetch, SnapshotSource,
+    Source,
     caldav_tasks_events::{
         agenda_moment_zones::AgendaMoment,
         caldav_event_query::{EventPhase, UpcomingEvent},
@@ -249,13 +249,13 @@ fn calendar_app_section(calendar_app: &CalendarAppLink) -> SectionBody {
 }
 
 pub struct UpcomingEvents {
-    pub events: SubscribedSnapshot<UpcomingEventList>,
+    pub events: LatestSourceValue<UpcomingEventList>,
     pub state: IndicatorState,
 }
 
 #[derive(Debug, Clone)]
 pub enum UpcomingEventsMessage {
-    Events(Box<SnapshotFetch<UpcomingEventList>>),
+    Events(Box<Result<Arc<UpcomingEventList>, <UpcomingEventList as Source>::SourceError>>),
     State(NodeStateMessage),
 }
 
@@ -349,7 +349,7 @@ impl PanelNode for UpcomingEvents {
     ) -> NodeAction<UpcomingEventsMessage> {
         match message {
             UpcomingEventsMessage::Events(delivery) => {
-                self.events.receive(*delivery, clock);
+                self.events.receive_push_polled(*delivery, clock);
                 match self.events.get() {
                     Some(found) => self.state.raised(
                         self.alert(found, clock),
@@ -381,7 +381,9 @@ impl CardedNode for UpcomingEvents {
         self.gestures(config, from_parent).hover_card([
             self.events
                 .section(|events| upcoming_events_section(events, clock)),
-            self.events.derived_section(calendar_app_section),
+            self.events.titled_section("Calendar app", |events_value| {
+                calendar_app_section(&CalendarAppLink::from(events_value))
+            }),
         ])
     }
 }

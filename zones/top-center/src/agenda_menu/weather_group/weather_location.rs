@@ -4,12 +4,9 @@ use corredo::{
 };
 use iced::{Element, widget::Space};
 use situo_client::LocationUpdate;
-use sottomano_panel_nodes::group_indicators::{
-    node_tree::{
-        CardedNode, DrawPlacement, GroupState, IndicatorState, NodeAction, NodeStateMessage,
-        NodeValue, PanelItem, PanelNode,
-    },
-    subscribed_snapshot::SubscribedSnapshot,
+use sottomano_panel_nodes::group_indicators::node_tree::{
+    CardedNode, DrawPlacement, GroupState, IndicatorState, NodeAction, NodeStateMessage, NodeValue,
+    PanelItem, PanelNode,
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
@@ -18,14 +15,15 @@ use sottomano_surfaces::{
         phosphor::{Phosphor, Weight},
     },
     hover_cards::{
-        hover_card_body::{SectionBody, dictionary_table, hover_card_source_delivery::HoverCard},
+        hover_card_body::{SectionBody, dictionary_table, shown_hover_card::HoverCard},
+        latest_source_value::LatestSourceValue,
         value_cells::LabeledValue,
     },
     indicator_group_identity::NodeName,
     localized_text::localized_quantities::Quantity,
     shell_theme::menu_row_metrics::menu_metrics,
 };
-use sottomano_system_readings::SnapshotSource;
+use sottomano_system_readings::Source;
 use sottomano_toml_config::Config;
 
 pub struct WeatherLocation {
@@ -34,7 +32,7 @@ pub struct WeatherLocation {
 
 impl PanelNode for WeatherLocation {
     type Message = NodeStateMessage;
-    type FromParent<'parent> = &'parent SubscribedSnapshot<LocationUpdate>;
+    type FromParent<'parent> = &'parent LatestSourceValue<LocationUpdate>;
     type ParentState<'parent> = &'parent GroupState;
 
     fn view<'node>(
@@ -47,7 +45,7 @@ impl PanelNode for WeatherLocation {
     ) -> Element<'node, NodeStateMessage> {
         fn value_view<'node>(
             config: &'node Config,
-            location: &'node SubscribedSnapshot<LocationUpdate>,
+            location: &'node LatestSourceValue<LocationUpdate>,
         ) -> Element<'node, NodeStateMessage> {
             NodeValue::from(location).view(config, |_| Space::new().into())
         }

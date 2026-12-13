@@ -1,3 +1,4 @@
+use crate::{PolledSource, PushPolledSource};
 #[cfg(test)]
 mod upower_battery_reading_tests;
 
@@ -23,26 +24,26 @@ use uom::si::{
 use zbus::{Connection, proxy, proxy::CacheProperties, zvariant::OwnedObjectPath};
 
 use crate::{
-    SnapshotFetch, SnapshotSource,
-    backing_service_availability::{Availability, AvailabilityStreams},
+    Source,
+    backing_service_availability::Availability,
     blocking_background_work::blocking_poll,
-    delivery_cadence_drivers::{ChangeWatchFailure, DeliveryCadence, PeriodicPolling},
     host_machine_identity::udev_hardware_identity::{
         DeviceIdentity, HardwareText, sysfs_attribute,
     },
+    source_loops::ChangeWatchFailure,
     system_protocol_clients::{
         dbus_change_signals::{change_triggers, properties_changed_rule},
         dbus_desktop_buses::SystemBus,
-        protocol_peer_reconnects::subscribed,
+        peer_subscription::subscribed,
         sysfs_attribute_reads::{
             FileReadError, list_dir, parse_field, read_field, read_i64, read_trimmed,
         },
     },
 };
 
-const BATTERY_POLLING: PeriodicPolling = PeriodicPolling::every(BATTERY_POLL_INTERVAL);
+const BATTERY_POLLING: Duration = BATTERY_POLL_INTERVAL;
 
-const CHARGER_SUPPLY_POLLING: PeriodicPolling = PeriodicPolling::every(Duration::from_secs(5));
+const CHARGER_SUPPLY_POLLING: Duration = Duration::from_secs(5);
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ChargeBehaviour {
@@ -128,18 +129,23 @@ pub enum ChargerSupply {
     NoChargerOnline,
 }
 
-impl SnapshotSource for ChargerSupply {
-    type Error = FileReadError;
-    type StreamInputs = ();
+impl Source for ChargerSupply {
+    type SourceError = FileReadError;
+    type SourceInputs = ();
 
     const NAME: &'static str = "Charger";
+}
 
-    fn snapshot_stream((): Self::StreamInputs) -> impl Stream<Item = SnapshotFetch<Self>> + Send {
-        CHARGER_SUPPLY_POLLING.poll_deliveries(move || Self::poll(()))
-    }
+impl PolledSource for ChargerSupply {
+    const POLL_PERIOD: Duration = CHARGER_SUPPLY_POLLING;
 
-    fn delivery_cadence(&self) -> DeliveryCadence {
-        DeliveryCadence::PeriodicPolling(CHARGER_SUPPLY_POLLING)
+    type PollState = ();
+
+    async fn poll(
+        (): &Self::SourceInputs,
+        _poll_state: &mut (),
+    ) -> Result<Self, Self::SourceError> {
+        Self::poll(()).await
     }
 }
 
@@ -215,27 +221,46 @@ impl Battery {
     }
 }
 
-impl SnapshotSource for Battery {
-    type Error = FileReadError;
-    type StreamInputs = SystemBus;
+impl Source for Battery {
+    type SourceError = FileReadError;
+    type SourceInputs = SystemBus;
 
     const NAME: &'static str = "Battery";
 
-    fn snapshot_stream(system_bus: SystemBus) -> impl Stream<Item = SnapshotFetch<Self>> + Send {
+    fn gate(
+        inputs: &Self::SourceInputs,
+    ) -> impl Stream<Item = Result<(), Self::SourceError>> + Send + 'static + use<> {
+        let system_bus: SystemBus = inputs.clone();
         let system = system_bus.connection;
-        present(system.clone()).while_available(
-            move || {
-                BATTERY_POLLING.triggered_deliveries(
-                    supply_state_changes(system.clone()).map_err(ChangeWatchFailure::from),
-                    || blocking_poll(read_battery),
-                )
-            },
-            || Err(FileReadError::Missing("battery")),
-        )
+        present(system.clone()).map(|availability| match availability {
+            Availability::Available => Ok(()),
+            Availability::Unavailable => Err(FileReadError::Missing("battery")),
+        })
+    }
+}
+
+impl PushPolledSource for Battery {
+    type PollState = ();
+
+    fn change_triggers(
+        inputs: &Self::SourceInputs,
+    ) -> impl Stream<Item = Result<(), Self::SourceError>> + Send + 'static + use<> {
+        let system_bus: SystemBus = inputs.clone();
+        let system = system_bus.connection;
+        supply_state_changes(system.clone())
+            .map_err(ChangeWatchFailure::from)
+            .map(|trigger| trigger.map_err(Self::SourceError::from))
     }
 
-    fn delivery_cadence(&self) -> DeliveryCadence {
-        DeliveryCadence::LivePushWithRecheck(BATTERY_POLLING)
+    async fn poll(
+        _inputs: &Self::SourceInputs,
+        _poll_state: &mut (),
+    ) -> Result<Self, Self::SourceError> {
+        blocking_poll(read_battery).await
+    }
+
+    fn poll_period(&self) -> Duration {
+        BATTERY_POLLING
     }
 }
 

@@ -14,7 +14,7 @@ use sottomano_panel_nodes::group_indicators::{
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
-    hover_cards::hover_card_body::hover_card_source_delivery::HoverCard,
+    hover_cards::hover_card_body::shown_hover_card::HoverCard,
     indicator_group_identity::NodeName,
     shell_theme::{engaged_looks::status_glyph, menu_row_metrics::menu_metrics},
 };
@@ -22,7 +22,7 @@ use sottomano_system_readings::login_session_presence::idle_session_actions::Idl
 use sottomano_toml_config::Config;
 
 use super::pause_blocker_indicators::pause_title;
-use crate::session_menu::idle_pause_groups::IdleReadings;
+use crate::session_menu::idle_pause_groups::IdleChainState;
 
 pub struct StageTimerRow {
     pub stage: IdleAction,
@@ -43,7 +43,7 @@ impl From<NodeStateMessage> for StageTimerMessage {
 
 impl PanelNode for StageTimerRow {
     type Message = StageTimerMessage;
-    type FromParent<'parent> = &'parent IdleReadings;
+    type FromParent<'parent> = &'parent IdleChainState;
     type ParentState<'parent> = &'parent GroupState;
 
     fn view<'node>(

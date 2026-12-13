@@ -186,6 +186,11 @@ async fn sample_once(interface: &DongleInterface) -> io::Result<DongleSample> {
     Ok(sample)
 }
 
+#[expect(
+    clippy::disallowed_methods,
+    reason = "the dongle's radio state is sampled from its hidraw interface on a fixed interval \
+              inside the gamepad stream"
+)]
 pub fn dongle_samples(
     interface: DongleInterface,
 ) -> impl Stream<Item = (DongleInterface, DongleSample)> + Send {

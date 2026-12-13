@@ -4,8 +4,8 @@ use iced::{Task, time::Instant};
 use maud::html;
 use sottomano_compositor_model::compositor_requests::CompositorRequestFailure;
 use sottomano_system_readings::{
-    delivery_cadence_drivers::ChangeWatchFailure,
     desktop_notifications::notification_data::{NotificationBody, NotificationData, close_reason},
+    source_loops::ChangeWatchFailure,
 };
 use sottomano_toml_config::{Config, LoadError, severity::Severity};
 

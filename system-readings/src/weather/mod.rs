@@ -1,3 +1,4 @@
+use crate::network_connectivity::internet_connectivity_gate::InternetUnreachable;
 pub mod buienradar_rain;
 pub mod open_meteo_pollen;
 pub mod open_meteo_precipitation_model;
@@ -18,6 +19,8 @@ pub enum Error {
     Malformed,
     #[error("rain radar only covers the Netherlands and Belgium")]
     OutsideRainRadar,
+    #[error("{0}")]
+    Offline(#[from] InternetUnreachable),
 }
 
 impl From<Error> for SourcePresence {

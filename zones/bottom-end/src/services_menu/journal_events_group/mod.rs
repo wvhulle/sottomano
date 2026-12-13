@@ -6,12 +6,9 @@ mod service_errors;
 
 pub use journal_scope_group::{JournalScopeGroup, JournalScopeMessage};
 use sottomano_panel_nodes::group_indicators::node_tree::Presence;
-use sottomano_system_readings::{
-    SnapshotFetch, SnapshotSource,
-    systemd_units_journal::{
-        SystemdUnitScope, journal_coredumps::CoredumpEntry, journal_oom_kills::OomKillEntry,
-        journal_service_errors::ServiceErrorEntry,
-    },
+use sottomano_system_readings::systemd_units_journal::{
+    SystemdUnitScope, journal_coredumps::CoredumpEntry, journal_oom_kills::OomKillEntry,
+    journal_service_errors::ServiceErrorEntry,
 };
 use sottomano_toml_config::severity::Severity;
 
@@ -28,21 +25,6 @@ pub(super) fn shown_while_alerting(
     } else {
         Presence::Unlisted
     }
-}
-
-pub(super) fn scoped_delivery<Snapshot>(
-    delivery: &SnapshotFetch<Snapshot>,
-    unit_scope: SystemdUnitScope,
-    part_in_scope: impl Fn(&Snapshot, SystemdUnitScope) -> Snapshot,
-) -> SnapshotFetch<Snapshot>
-where
-    Snapshot: SnapshotSource,
-    Snapshot::Error: Clone,
-{
-    delivery
-        .as_ref()
-        .map(|snapshot| part_in_scope(snapshot, unit_scope))
-        .map_err(Clone::clone)
 }
 
 pub(super) fn coredumps_in_scope(

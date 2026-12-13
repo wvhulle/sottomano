@@ -1,3 +1,5 @@
+use std::sync::Arc;
+
 use corredo::{
     popovers::{MenuRow, MenuRowContent},
     theming::text_color,
@@ -9,7 +11,6 @@ use sottomano_panel_nodes::group_indicators::{
         CardedNode, DrawPlacement, GroupState, IndicatorState, NodeAction, NodeStateMessage,
         PanelItem, PanelNode,
     },
-    subscribed_snapshot::SubscribedSnapshot,
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
@@ -19,9 +20,9 @@ use sottomano_surfaces::{
     },
     hover_cards::{
         hover_card_body::{
-            Caption, SectionBody, SectionContent, dictionary_table,
-            hover_card_source_delivery::HoverCard,
+            Caption, SectionBody, SectionContent, dictionary_table, shown_hover_card::HoverCard,
         },
+        latest_source_value::LatestSourceValue,
         value_cells::LabeledValue,
     },
     indicator_group_identity::NodeName,
@@ -31,7 +32,7 @@ use sottomano_surfaces::{
     },
 };
 use sottomano_system_readings::{
-    SnapshotFetch,
+    Source,
     cpu_memory_compute::pci_gpu_samples::{
         GpuMemory, GpuProcessMemory, GpuProcessName, GpuProcesses, SharedGpuMemory,
         SystemMemoryReading,
@@ -101,13 +102,13 @@ pub fn gpu_processes_section(gpu_processes: &GpuProcesses) -> SectionBody {
 }
 
 pub struct GpuMemoryUse {
-    pub processes: SubscribedSnapshot<GpuProcesses>,
+    pub processes: LatestSourceValue<GpuProcesses>,
     pub state: IndicatorState,
 }
 
 #[derive(Debug, Clone)]
 pub enum GpuMemoryUseMessage {
-    Processes(SnapshotFetch<GpuProcesses>),
+    Processes(Result<Arc<GpuProcesses>, <GpuProcesses as Source>::SourceError>),
     State(NodeStateMessage),
 }
 
@@ -191,7 +192,7 @@ impl PanelNode for GpuMemoryUse {
     ) -> NodeAction<GpuMemoryUseMessage> {
         match message {
             GpuMemoryUseMessage::Processes(delivery) => {
-                self.processes.receive(delivery, clock);
+                self.processes.receive_polled(delivery, clock);
                 NodeAction::None
             }
             GpuMemoryUseMessage::State(message) => self.state.update(message, parent_state),

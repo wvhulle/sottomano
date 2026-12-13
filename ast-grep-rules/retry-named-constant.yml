@@ -5,12 +5,24 @@ message: "`$NAME` is a retry or backoff delay outside the central reconnect poli
 labels:
   NAME:
     style: primary
-    message: classify the failure instead
-note: Classify the failure instead and let protocol_peer_reconnects::subscribed choose the delay.
-ignores:
-  - system-readings/src/system_protocol_clients/protocol_peer_reconnects.rs
+    message: state the delay as BackoffSource::RETRY_DELAY
+note: A source that must wait after a failure implements BackoffSource; its RETRY_DELAY is the only place a retry delay is stated.
 rule:
   kind: const_item
+  not:
+    any:
+      - inside:
+          kind: impl_item
+          has:
+            field: trait
+            regex: ^BackoffSource$
+          stopBy: end
+      - inside:
+          kind: trait_item
+          has:
+            field: name
+            regex: ^BackoffSource$
+          stopBy: end
   all:
     - has:
         field: name

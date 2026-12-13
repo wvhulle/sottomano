@@ -16,9 +16,9 @@ use sottomano_surfaces::{
     },
     hover_cards::{
         hover_card_body::{
-            Caption, SectionBody, SectionContent, dictionary_table,
-            hover_card_source_delivery::HoverCard,
+            Caption, SectionBody, SectionContent, dictionary_table, shown_hover_card::HoverCard,
         },
+        latest_source_value::LatestSourceValue,
         value_cells::LabeledValue,
     },
     indicator_group_identity::NodeName,
@@ -32,8 +32,6 @@ use sottomano_system_readings::disk_storage::{
     whole_disk_space_occupancy::DiskSpaceOccupancy,
 };
 use sottomano_toml_config::{Config, severity::Severity};
-
-use super::disk_drive_card::DiskReadings;
 
 const WRITABLE_MEMBER_STATE: &str = "rw";
 
@@ -111,8 +109,11 @@ pub struct BcachefsMember {
 }
 
 impl BcachefsMember {
-    fn device<'node>(&self, readings: &'node DiskReadings) -> Option<&'node BcachefsDeviceSpace> {
-        member_devices(readings.space.get()?).find(|device| device.partition == self.partition)
+    fn device<'node>(
+        &self,
+        space: &'node LatestSourceValue<DiskSpaceOccupancy>,
+    ) -> Option<&'node BcachefsDeviceSpace> {
+        member_devices(space.get()?).find(|device| device.partition == self.partition)
     }
 
     pub fn member_alert<Message>(&self, device: &BcachefsDeviceSpace) -> NodeAlert<Message> {
@@ -122,9 +123,9 @@ impl BcachefsMember {
     fn icon_view<'node>(
         &self,
         config: &Config,
-        readings: &DiskReadings,
+        space: &LatestSourceValue<DiskSpaceOccupancy>,
     ) -> Element<'node, NodeStateMessage> {
-        let look = match self.device(readings) {
+        let look = match self.device(space) {
             Some(device) => StatusLook {
                 severity: BcachefsMemberIndicator { device }.writable_severity(),
                 ..StatusLook::default()
@@ -139,9 +140,9 @@ impl BcachefsMember {
     fn value_view<'node>(
         &'node self,
         config: &'node Config,
-        readings: &'node DiskReadings,
+        space: &'node LatestSourceValue<DiskSpaceOccupancy>,
     ) -> Element<'node, NodeStateMessage> {
-        NodeValue::from(&readings.space).view(config, |_occupancy| match self.device(readings) {
+        NodeValue::from(space).view(config, |_occupancy| match self.device(space) {
             Some(device) => panel_text(
                 &config.theme.font,
                 format!(
@@ -157,7 +158,7 @@ impl BcachefsMember {
 
 impl PanelNode for BcachefsMember {
     type Message = NodeStateMessage;
-    type FromParent<'parent> = &'parent DiskReadings;
+    type FromParent<'parent> = &'parent LatestSourceValue<DiskSpaceOccupancy>;
     type ParentState<'parent> = &'parent GroupState;
 
     fn view<'node>(
@@ -206,8 +207,8 @@ impl CardedNode for BcachefsMember {
         from_parent: Self::FromParent<'node>,
         _parent_state: Self::ParentState<'node>,
     ) -> HoverCard {
-        let readings = from_parent;
-        let sections = [readings.space.section(|_| match self.device(readings) {
+        let space = from_parent;
+        let sections = [space.section(|_| match self.device(space) {
             Some(device) => SectionBody::from(&BcachefsMemberIndicator { device }),
             None => SectionBody {
                 caption: Caption::Uncaptioned,

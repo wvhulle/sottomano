@@ -1,4 +1,4 @@
-use std::{path::PathBuf, time::Duration};
+use std::{path::PathBuf, sync::Arc, time::Duration};
 
 use bytesize::ByteSize;
 use sottomano_bottom_end_zone::{
@@ -50,9 +50,9 @@ fn service_container(
 fn delivered(socket_path: &str, listing: EngineListing) -> DockerEnginesMessage {
     DockerEnginesMessage::Readout(
         PathBuf::from(socket_path),
-        Ok(DockerEngineReadout {
+        Ok(Arc::new(DockerEngineReadout {
             engine_listing: listing,
-        }),
+        })),
     )
 }
 

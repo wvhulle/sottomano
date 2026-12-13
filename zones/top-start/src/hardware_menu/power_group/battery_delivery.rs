@@ -1,8 +1,8 @@
+use std::sync::Arc;
+
 use sottomano_panel_nodes::group_indicators::node_tree::{CardedNode, NodeAction, PanelNode};
 use sottomano_surfaces::background_runtime::clock::Clock;
-use sottomano_system_readings::{
-    SnapshotFetch, battery_power_profiles::upower_battery_state::Battery,
-};
+use sottomano_system_readings::{Source, battery_power_profiles::upower_battery_state::Battery};
 use sottomano_toml_config::Config;
 
 use super::{
@@ -14,24 +14,23 @@ use super::{
 impl PowerGroup {
     pub(super) fn receive_battery(
         &mut self,
-        delivery: SnapshotFetch<Battery>,
+        delivery: Result<Arc<Battery>, <Battery as Source>::SourceError>,
         config: &Config,
         clock: Clock,
     ) -> NodeAction<PowerMessage> {
-        let previous_connection = self.readings.battery.get().map(ChargerConnection::from);
-        self.readings.battery.receive(delivery, clock);
-        let Some(battery) = self.readings.battery.get() else {
+        let previous_connection = self.battery.get().map(ChargerConnection::from);
+        self.battery.receive_push_polled(delivery, clock);
+        let Some(battery) = self.battery.get() else {
             return NodeAction::None;
         };
         let learned = self
-            .readings
             .charge_curve
             .learn(battery, clock.instant)
             .map(PowerMessage::ChargeCurveLoaded);
         let observed = self
             .power_profile
             .update(
-                PowerProfileMessage::BatteryObserved(Box::new(battery.clone())),
+                PowerProfileMessage::BatteryObserved(Box::new(self.battery.clone())),
                 config,
                 clock,
                 &self.state,
@@ -57,7 +56,7 @@ impl PowerGroup {
             )
             .map(PowerMessage::BatteryCharge);
         let profile = &self.power_profile.profile;
-        let flow_alert = match power_draw(&self.readings, profile) {
+        let flow_alert = match power_draw(&self.battery, profile) {
             Some(draw) => self
                 .power_flow
                 .state
@@ -71,7 +70,7 @@ impl PowerGroup {
                 .map(PowerMessage::PowerFlow),
             None => NodeAction::None,
         };
-        let time_alert = match battery_time(&self.readings, profile) {
+        let time_alert = match battery_time(&self.battery, &self.charge_curve, profile) {
             Some(time) => self
                 .battery_time_left
                 .state

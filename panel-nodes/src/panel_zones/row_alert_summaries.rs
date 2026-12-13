@@ -1,8 +1,6 @@
 use std::collections::HashMap;
 
-use sottomano_surfaces::hover_cards::{
-    IndicatorKey, hover_card_body::hover_card_source_delivery::AlertLine,
-};
+use sottomano_surfaces::hover_cards::{IndicatorKey, hover_card_body::shown_hover_card::AlertLine};
 use sottomano_toml_config::severity::Severity;
 
 use crate::group_menus::{

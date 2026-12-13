@@ -14,10 +14,7 @@ use sottomano_surfaces::{
         phosphor::{Phosphor, Weight},
     },
     hover_cards::{
-        hover_card_body::{
-            Section, SectionBadge, SectionBody, dictionary_table,
-            hover_card_source_delivery::HoverCard,
-        },
+        hover_card_body::{SectionBody, dictionary_table, shown_hover_card::HoverCard},
         value_cells::LabeledValue,
     },
     indicator_group_identity::NodeName,
@@ -220,11 +217,10 @@ impl CardedNode for ControllerBatteryRow {
     ) -> HoverCard {
         let sections = {
             ControllerBattery::shown_battery(from_parent.gamepad, from_parent.link).map(|battery| {
-                Section {
-                    title: "Charge",
-                    badge: SectionBadge::ShellBuilt,
-                    body: SectionBody::from(&battery),
-                }
+                from_parent
+                    .gamepad_state
+                    .roster
+                    .titled_section("Charge", |_| SectionBody::from(&battery))
             })
         };
         self.gestures(config, from_parent).hover_card(sections)

@@ -1,15 +1,8 @@
-use std::time::Duration;
-
 use futures::{Stream, TryStreamExt};
-use situo_client::{FixOrigin, GeoCoordinates, LocationUpdate, location_updates};
-use uom::si::time::second;
+use situo_client::{GeoCoordinates, LocationUpdate, location_updates};
 
 use super::Error;
-use crate::{
-    SnapshotFetch, SnapshotSource,
-    delivery_cadence_drivers::{DeliveryCadence, PeriodicPolling},
-    system_protocol_clients::dbus_desktop_buses::SystemBus,
-};
+use crate::{PushedSource, Source, system_protocol_clients::dbus_desktop_buses::SystemBus};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ForecastGrid {
@@ -37,25 +30,18 @@ impl ForecastGrid {
     }
 }
 
-impl SnapshotSource for LocationUpdate {
-    type Error = Error;
-    type StreamInputs = SystemBus;
+impl Source for LocationUpdate {
+    type SourceError = Error;
+    type SourceInputs = SystemBus;
 
     const NAME: &'static str = "Location";
+}
 
-    fn snapshot_stream(system_bus: SystemBus) -> impl Stream<Item = SnapshotFetch<Self>> + Send {
+impl PushedSource for LocationUpdate {
+    fn pushed_values(
+        system_bus: SystemBus,
+    ) -> impl Stream<Item = Result<Self, Self::SourceError>> + Send + 'static {
         location_updates(system_bus.connection).map_err(Error::from)
-    }
-
-    fn delivery_cadence(&self) -> DeliveryCadence {
-        match self.fix.origin {
-            FixOrigin::Manual | FixOrigin::Pinned => DeliveryCadence::LivePush,
-            FixOrigin::Estimated(_) => {
-                DeliveryCadence::LivePushWithRecheck(PeriodicPolling::every(
-                    Duration::from_secs_f64(self.update_schedule.fallback_interval.get::<second>()),
-                ))
-            }
-        }
     }
 }
 

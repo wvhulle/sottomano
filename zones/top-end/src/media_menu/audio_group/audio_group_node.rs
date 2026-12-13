@@ -143,7 +143,7 @@ impl PanelNode for AudioGroup {
                 self.speaker
                     .slider
                     .set_icon(audio_output_icon(&audio_state));
-                self.audio.receive(Ok(audio_state), clock);
+                self.audio.receive_pushed(Ok(Arc::new(audio_state)));
                 self.raised_levels(config, clock)
             }
             AudioMessage::Peaks(peaks) => {
@@ -158,12 +158,12 @@ impl PanelNode for AudioGroup {
                 self.command_link = PipewireCommandLink::Disconnected;
                 self.window_spectra = Arc::default();
                 self.audio
-                    .receive(Err(AudioConnectError::Disconnected), clock);
+                    .receive_pushed(Err(AudioConnectError::Disconnected));
                 NodeAction::None
             }
             AudioMessage::ConnectFailed(connect_failure) => {
                 self.command_link = PipewireCommandLink::Disconnected;
-                self.audio.receive(Err(connect_failure), clock);
+                self.audio.receive_pushed(Err(connect_failure));
                 NodeAction::None
             }
             AudioMessage::AudioConnection(message) => self

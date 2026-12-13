@@ -12,8 +12,7 @@ use sottomano_toml_config::severity::Severity;
 use systemd::journal::{Journal, OpenOptions};
 
 use crate::{
-    SnapshotFetch, SnapshotSource,
-    delivery_cadence_drivers::DeliveryCadence,
+    PushedSource, Source,
     system_protocol_clients::journal_follow::{
         JournalEvent, JournalFollowError, decode_record, journal_windows,
     },
@@ -23,18 +22,18 @@ use crate::{
     },
 };
 
-impl SnapshotSource for Vec<CoredumpEntry> {
-    type Error = JournalFollowError;
-    type StreamInputs = ();
+impl Source for Vec<CoredumpEntry> {
+    type SourceError = JournalFollowError;
+    type SourceInputs = ();
 
     const NAME: &'static str = "Coredumps";
+}
 
-    fn snapshot_stream(_key: ()) -> impl Stream<Item = SnapshotFetch<Self>> + Send {
+impl PushedSource for Vec<CoredumpEntry> {
+    fn pushed_values(
+        _key: (),
+    ) -> impl Stream<Item = Result<Self, Self::SourceError>> + Send + 'static {
         journal_windows::<CoredumpEntry>()
-    }
-
-    fn delivery_cadence(&self) -> DeliveryCadence {
-        DeliveryCadence::LivePush
     }
 }
 

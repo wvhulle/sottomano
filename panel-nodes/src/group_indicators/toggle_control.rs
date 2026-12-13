@@ -1,20 +1,20 @@
-use std::borrow::Cow;
+use std::{borrow::Cow, sync::Arc};
 
 use iced::{Subscription, Task};
 use sottomano_surfaces::{
-    background_runtime::{
-        background_work::{first_delivery, snapshot_subscription},
-        clock::Clock,
+    background_runtime::background_work::{
+        first_pushed_value, first_read_once_value, pushed_subscription, read_once_subscription,
     },
     glyph_icons::phosphor::Phosphor,
     hover_cards::{
         hover_card_body::{Section, SectionBody, dictionary_table},
+        latest_source_value::{CommandOutcome, LatestSourceValue},
         value_cells::LabeledValue,
     },
     shell_theme::status_look::{Activity, StatusLook},
 };
 use sottomano_system_readings::{
-    SnapshotFetch, SnapshotSource,
+    PushedSource, ReadOnceSource, Source,
     home_assistant_entities::entity_controls::EntityPower,
     network_connectivity::{
         network_manager_proxies::{LinkPhase, RadioPower},
@@ -22,8 +22,6 @@ use sottomano_system_readings::{
         tailscale_status::ExitNodeUse,
     },
 };
-
-use crate::group_indicators::subscribed_snapshot::{CommandOutcome, SubscribedSnapshot};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SwitchPosition {
@@ -127,65 +125,95 @@ impl IconToggle {
     }
 }
 
-pub trait ToggleableSource: SnapshotSource {
+pub trait ToggleableSource: Source {
     #[must_use]
     fn toggled_value(&self) -> Self;
-    fn apply_toggle(&self) -> impl Future<Output = Result<(), Self::Error>> + Send + 'static;
+    fn apply_toggle(&self) -> impl Future<Output = Result<(), Self::SourceError>> + Send + 'static;
     fn press_action_text(&self) -> &'static str;
     fn switch_position(&self) -> SwitchPosition;
 }
 
 pub struct ToggleControl<S: ToggleableSource> {
-    pub sample: SubscribedSnapshot<S>,
+    pub sample: LatestSourceValue<S>,
 }
 
 impl<S: ToggleableSource> Default for ToggleControl<S> {
     fn default() -> Self {
         Self {
-            sample: SubscribedSnapshot::default(),
+            sample: LatestSourceValue::default(),
         }
     }
 }
 
 #[derive(Debug, Clone)]
 pub enum ToggleMessage<S: ToggleableSource> {
-    Sample(SnapshotFetch<S>),
+    Sample(Result<Arc<S>, <S as Source>::SourceError>),
     Applied,
-    Refused(S::Error),
+    Refused(S::SourceError),
 }
 
-impl<S: ToggleableSource> ToggleControl<S> {
-    pub fn subscription(inputs: S::StreamInputs) -> Subscription<ToggleMessage<S>> {
-        snapshot_subscription::<S>(inputs).map(ToggleMessage::Sample)
+impl<S: ToggleableSource + PushedSource> ToggleControl<S> {
+    pub fn pushed_subscription(inputs: S::SourceInputs) -> Subscription<ToggleMessage<S>> {
+        pushed_subscription::<S>(inputs).map(ToggleMessage::Sample)
     }
 
-    pub fn refresh(inputs: S::StreamInputs) -> Task<ToggleMessage<S>> {
-        first_delivery::<S>(inputs).map(ToggleMessage::Sample)
+    pub fn refresh_pushed(inputs: S::SourceInputs) -> Task<ToggleMessage<S>> {
+        first_pushed_value::<S>(inputs).map(ToggleMessage::Sample)
     }
 
-    pub fn update(&mut self, message: ToggleMessage<S>, clock: Clock) -> Task<ToggleMessage<S>> {
+    pub fn update_pushed(&mut self, message: ToggleMessage<S>) -> Task<ToggleMessage<S>> {
         match message {
             ToggleMessage::Sample(sample) => {
-                self.sample.receive(sample, clock);
+                self.sample.receive_pushed(sample);
                 Task::none()
             }
-            ToggleMessage::Applied => Task::none(),
-            ToggleMessage::Refused(refusal) => {
-                self.sample
-                    .apply_command(CommandOutcome::Refused { refusal });
-                Task::none()
+            command_message @ (ToggleMessage::Applied | ToggleMessage::Refused(_)) => {
+                self.command_answered(command_message)
             }
         }
     }
+}
+
+impl<S: ToggleableSource + ReadOnceSource> ToggleControl<S> {
+    pub fn read_once_subscription(inputs: S::SourceInputs) -> Subscription<ToggleMessage<S>> {
+        read_once_subscription::<S>(inputs).map(ToggleMessage::Sample)
+    }
+
+    pub fn refresh_read_once(inputs: S::SourceInputs) -> Task<ToggleMessage<S>> {
+        first_read_once_value::<S>(inputs).map(ToggleMessage::Sample)
+    }
+
+    pub fn update_read_once(&mut self, message: ToggleMessage<S>) -> Task<ToggleMessage<S>> {
+        match message {
+            ToggleMessage::Sample(sample) => {
+                self.sample.receive_read_once(sample);
+                Task::none()
+            }
+            command_message @ (ToggleMessage::Applied | ToggleMessage::Refused(_)) => {
+                self.command_answered(command_message)
+            }
+        }
+    }
+}
+
+impl<S: ToggleableSource> ToggleControl<S> {
+    fn command_answered(&mut self, message: ToggleMessage<S>) -> Task<ToggleMessage<S>> {
+        if let ToggleMessage::Refused(refusal) = message {
+            self.sample
+                .apply_command(CommandOutcome::Refused { refusal });
+        }
+        Task::none()
+    }
 
     pub fn press(&mut self) -> Task<ToggleMessage<S>> {
-        let Some(current) = self.sample.get().cloned() else {
+        let Some(current) = self.sample.get() else {
             return Task::none();
         };
-        self.sample.apply_command(CommandOutcome::Applied {
-            expected_snapshot: current.toggled_value(),
-        });
-        Task::future(current.apply_toggle()).map(|applied| match applied {
+        let expected_value = Arc::new(current.toggled_value());
+        let toggle_applied = current.apply_toggle();
+        self.sample
+            .apply_command(CommandOutcome::Applied { expected_value });
+        Task::future(toggle_applied).map(|applied| match applied {
             Ok(()) => ToggleMessage::Applied,
             Err(refusal) => ToggleMessage::Refused(refusal),
         })

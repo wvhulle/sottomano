@@ -14,17 +14,17 @@ use sottomano_panel_nodes::group_indicators::{
     toggle_control::{ToggleControl, ToggleMessage, ToggleableSource},
 };
 use sottomano_surfaces::{
-    background_runtime::{background_work::snapshot_subscription, clock::Clock},
+    background_runtime::{background_work::pushed_subscription, clock::Clock},
     glyph_icons::{
         icon_glyph::IconGlyph,
         phosphor::{Phosphor, Weight},
     },
-    hover_cards::hover_card_body::{Section, hover_card_source_delivery::HoverCard},
+    hover_cards::hover_card_body::{Section, shown_hover_card::HoverCard},
     indicator_group_identity::NodeName,
     shell_theme::menu_row_metrics::menu_metrics,
 };
 use sottomano_system_readings::{
-    SnapshotSource,
+    Source,
     screen_brightness_color::{solar_switch_schedule::ColorMode, umbra_dark_mode::DarkMode},
 };
 use sottomano_toml_config::Config;
@@ -119,13 +119,13 @@ impl PanelNode for ColorModeSwitch {
         &mut self,
         message: ColorModeSwitchMessage,
         _config: &Config,
-        clock: Clock,
+        _clock: Clock,
         parent_state: Self::ParentState<'_>,
     ) -> NodeAction<ColorModeSwitchMessage> {
         match message {
             ColorModeSwitchMessage::Toggle(toggle_message) => self
                 .mode_toggle
-                .update(toggle_message, clock)
+                .update_pushed(toggle_message)
                 .map(ColorModeSwitchMessage::Toggle)
                 .into(),
             ColorModeSwitchMessage::Pressed => self
@@ -142,7 +142,7 @@ impl PanelNode for ColorModeSwitch {
         _config: &Config,
         _parent_state: Self::ParentState<'_>,
     ) -> Subscription<ColorModeSwitchMessage> {
-        snapshot_subscription::<DarkMode>(())
+        pushed_subscription::<DarkMode>(())
             .map(|delivery| ColorModeSwitchMessage::Toggle(ToggleMessage::Sample(delivery)))
     }
 }

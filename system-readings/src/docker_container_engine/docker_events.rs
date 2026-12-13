@@ -7,7 +7,7 @@ use serde::Deserialize;
 use super::DOCKER_API_ROOT;
 use crate::system_protocol_clients::{
     http_json_client::{CONNECT_TIMEOUT, Error, ResponseBody},
-    protocol_peer_reconnects::subscribed,
+    peer_subscription::subscribed,
 };
 
 pub(crate) const TRIGGER_BURST_GAP: Duration = Duration::from_secs(1);

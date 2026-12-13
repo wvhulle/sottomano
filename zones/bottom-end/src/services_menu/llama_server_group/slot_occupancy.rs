@@ -13,10 +13,8 @@ use sottomano_surfaces::{
     background_runtime::clock::Clock,
     glyph_icons::phosphor::{Phosphor, Weight},
     hover_cards::{
-        hover_card_body::{
-            Section, SectionBadge, SectionBody, dictionary_table,
-            hover_card_source_delivery::HoverCard,
-        },
+        hover_card_body::{SectionBody, dictionary_table, shown_hover_card::HoverCard},
+        latest_source_value::LatestSourceValue,
         value_cells::LabeledValue,
     },
     indicator_group_identity::NodeName,
@@ -56,7 +54,7 @@ pub struct SlotOccupancyRow {
 
 impl PanelNode for SlotOccupancyRow {
     type Message = NodeStateMessage;
-    type FromParent<'parent> = &'parent LlamaServer;
+    type FromParent<'parent> = &'parent LatestSourceValue<LlamaServer>;
     type ParentState<'parent> = &'parent GroupState;
 
     fn view<'node>(
@@ -94,18 +92,21 @@ impl PanelNode for SlotOccupancyRow {
             )
         }
 
+        let Some(server) = from_parent.get() else {
+            return Space::new().into();
+        };
         match placement {
             DrawPlacement::MenuRow(layout) | DrawPlacement::MenuHeader(layout) => MenuRow::new(
                 MenuRowContent::new(self.title.clone())
-                    .icon(move |_engagement| icon_view(config, from_parent))
-                    .value(value_view(config, from_parent))
+                    .icon(move |_engagement| icon_view(config, server))
+                    .value(value_view(config, server))
                     .toggles(self.state.toggles(config, parent_state)),
             )
             .view(layout, menu_metrics(config)),
-            DrawPlacement::PanelItem => PanelItem::new(icon_view(config, from_parent))
-                .value(value_view(config, from_parent))
+            DrawPlacement::PanelItem => PanelItem::new(icon_view(config, server))
+                .value(value_view(config, server))
                 .view(&self.state, parent_state, config),
-            DrawPlacement::Handle(_) => value_view(config, from_parent),
+            DrawPlacement::Handle(_) => value_view(config, server),
         }
     }
 
@@ -132,16 +133,16 @@ impl CardedNode for SlotOccupancyRow {
         from_parent: Self::FromParent<'node>,
         _parent_state: Self::ParentState<'node>,
     ) -> HoverCard {
-        let server = from_parent;
+        let Some(server) = from_parent.get() else {
+            return self.gestures(config, from_parent).hover_card(Vec::new());
+        };
         let sections = {
-            vec![Section {
-                title: "Occupancy",
-                badge: SectionBadge::ShellBuilt,
-                body: SectionBody::from(dictionary_table([
+            vec![from_parent.titled_section("Occupancy", |_| {
+                SectionBody::from(dictionary_table([
                     LabeledValue::new("Processing", Quantity::count(busy_slots(server))),
                     LabeledValue::new("Slots", Quantity::count(server.slots.len())),
-                ])),
-            }]
+                ]))
+            })]
         };
         self.gestures(config, from_parent).hover_card(sections)
     }

@@ -1,19 +1,16 @@
-use std::iter::once;
+use std::{iter::once, sync::Arc};
 
 use corredo::{
     popovers::{MenuRow, MenuRowContent},
     theming::text_color,
 };
 use iced::{Element, Subscription, widget::Space};
-use sottomano_panel_nodes::group_indicators::{
-    node_tree::{
-        CardedNode, DrawPlacement, GroupState, IndicatorState, Liveness, NodeAction,
-        NodeStateMessage, NodeValue, PanelItem, PanelNode,
-    },
-    subscribed_snapshot::SubscribedSnapshot,
+use sottomano_panel_nodes::group_indicators::node_tree::{
+    CardedNode, DrawPlacement, GroupState, IndicatorState, Liveness, NodeAction, NodeStateMessage,
+    NodeValue, PanelItem, PanelNode,
 };
 use sottomano_surfaces::{
-    background_runtime::{background_work::snapshot_subscription, clock::Clock},
+    background_runtime::{background_work::read_once_subscription, clock::Clock},
     glyph_icons::{
         icon_glyph::IconGlyph,
         phosphor::{Phosphor, Weight},
@@ -22,21 +19,20 @@ use sottomano_surfaces::{
     hover_cards::{
         hover_card_body::{
             Caption, Section, SectionBody, SectionContent, dictionary_table,
-            hover_card_source_delivery::HoverCard,
+            shown_hover_card::HoverCard,
         },
+        latest_source_value::LatestSourceValue,
         value_cells::{LabeledValue, ValueCell},
     },
     indicator_group_identity::NodeName,
     shell_theme::{menu_row_metrics::menu_metrics, themed_text::panel_text},
 };
 use sottomano_system_readings::{
-    SnapshotFetch,
+    Source,
     login_session_presence::logind_session_facts::SessionIdentity,
     systemd_units_journal::graphical_session_target::{DesktopName, GraphicalSession, Xwayland},
 };
 use sottomano_toml_config::Config;
-
-use super::LoginSessionReadings;
 
 pub(super) const COMPOSITOR_NAME: &str = "Compositor";
 
@@ -117,14 +113,14 @@ pub enum CompositorVersion {
 }
 
 pub struct CompositorRow {
-    pub graphical: SubscribedSnapshot<GraphicalSession>,
+    pub graphical: LatestSourceValue<GraphicalSession>,
     pub compositor_version: CompositorVersion,
     pub state: IndicatorState,
 }
 
 #[derive(Debug, Clone)]
 pub enum CompositorMessage {
-    Graphical(SnapshotFetch<GraphicalSession>),
+    Graphical(Result<Arc<GraphicalSession>, <GraphicalSession as Source>::SourceError>),
     VersionReported(String),
     State(NodeStateMessage),
 }
@@ -137,7 +133,7 @@ impl From<NodeStateMessage> for CompositorMessage {
 
 impl PanelNode for CompositorRow {
     type Message = CompositorMessage;
-    type FromParent<'parent> = &'parent LoginSessionReadings;
+    type FromParent<'parent> = &'parent LatestSourceValue<SessionIdentity>;
     type ParentState<'parent> = &'parent GroupState;
 
     fn view<'node>(
@@ -150,9 +146,9 @@ impl PanelNode for CompositorRow {
     ) -> Element<'node, CompositorMessage> {
         fn value_view<'node>(
             config: &'node Config,
-            readings: &'node LoginSessionReadings,
+            session_identity: &'node LatestSourceValue<SessionIdentity>,
         ) -> Element<'node, CompositorMessage> {
-            NodeValue::from(&readings.identity).view(config, |identity| match &identity.desktop {
+            NodeValue::from(session_identity).view(config, |identity| match &identity.desktop {
                 DesktopName::Named(desktop_name) => {
                     panel_text(&config.theme.font, desktop_name.clone()).into()
                 }
@@ -162,9 +158,9 @@ impl PanelNode for CompositorRow {
 
         fn icon_view<'node>(
             config: &Config,
-            readings: &LoginSessionReadings,
+            session_identity: &LatestSourceValue<SessionIdentity>,
         ) -> Element<'node, CompositorMessage> {
-            match readings.identity.get() {
+            match session_identity.get() {
                 Some(identity) => compositor_glyph(identity),
                 None => IconGlyph::from(Phosphor::AppWindow(Weight::Regular)),
             }
@@ -190,12 +186,12 @@ impl PanelNode for CompositorRow {
         &mut self,
         message: CompositorMessage,
         _config: &Config,
-        clock: Clock,
+        _clock: Clock,
         parent_state: Self::ParentState<'_>,
     ) -> NodeAction<CompositorMessage> {
         match message {
             CompositorMessage::Graphical(delivery) => {
-                self.graphical.receive(delivery, clock);
+                self.graphical.receive_read_once(delivery);
                 NodeAction::None
             }
             CompositorMessage::VersionReported(version) => {
@@ -213,7 +209,7 @@ impl PanelNode for CompositorRow {
     ) -> Subscription<CompositorMessage> {
         match self.state.liveness(parent_state) {
             Liveness::Open => {
-                snapshot_subscription::<GraphicalSession>(()).map(CompositorMessage::Graphical)
+                read_once_subscription::<GraphicalSession>(()).map(CompositorMessage::Graphical)
             }
             Liveness::Shown | Liveness::Closed => Subscription::none(),
         }
@@ -232,9 +228,9 @@ impl CardedNode for CompositorRow {
         from_parent: Self::FromParent<'node>,
         _parent_state: Self::ParentState<'node>,
     ) -> HoverCard {
-        let readings = from_parent;
+        let session_identity = from_parent;
         let sections: Vec<Section> = {
-            once(readings.identity.section(compositor_section))
+            once(session_identity.section(compositor_section))
                 .chain(once(self.graphical.section(|graphical_session| {
                     graphical_session_section(graphical_session, &self.compositor_version)
                 })))

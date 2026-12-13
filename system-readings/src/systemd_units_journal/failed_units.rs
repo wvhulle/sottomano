@@ -7,12 +7,12 @@ use super::{
     UnitRow, UnitStateChange, manager_signal, state_changed_at, systemd_signal,
 };
 use crate::{
-    SnapshotFetch, SnapshotSource,
-    delivery_cadence_drivers::{ChangeTriggerStreams, DeliveryCadence},
+    PushedSource, Source,
+    source_loops::ChangeTriggerStreams,
     system_protocol_clients::{
         dbus_change_signals::change_triggers,
         dbus_desktop_buses::{OnBus, ScopeBus},
-        protocol_peer_reconnects::subscribed,
+        peer_subscription::subscribed,
     },
     systemd_units_journal::{
         journal_coredumps::CoredumpEntry, journal_record_fields::JournalPriority,
@@ -67,24 +67,22 @@ pub struct FailedUnitRestart {
     pub unit: String,
 }
 
-impl SnapshotSource for FailedUnits {
-    type Error = zbus::Error;
-    type StreamInputs = OnBus<ScopeBus, SystemdUnitScope>;
+impl Source for FailedUnits {
+    type SourceError = zbus::Error;
+    type SourceInputs = OnBus<ScopeBus, SystemdUnitScope>;
 
     const NAME: &'static str = "Failed systemd units";
+}
 
-    fn snapshot_stream(
+impl PushedSource for FailedUnits {
+    fn pushed_values(
         systemd: OnBus<ScopeBus, SystemdUnitScope>,
-    ) -> impl Stream<Item = SnapshotFetch<Self>> + Send {
+    ) -> impl Stream<Item = Result<Self, Self::SourceError>> + Send + 'static {
         let scope = systemd.inputs;
         subscribed(systemd.connection(), move |connection| {
             watch_failed(connection, scope)
         })
         .map(move |listed| listed.map(|units| FailedUnits { units, scope }))
-    }
-
-    fn delivery_cadence(&self) -> DeliveryCadence {
-        DeliveryCadence::LivePush
     }
 }
 

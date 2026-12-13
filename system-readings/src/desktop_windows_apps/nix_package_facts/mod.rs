@@ -6,17 +6,16 @@ use std::{
 };
 
 use bytesize::ByteSize;
-use futures::{Stream, stream};
+use futures::{Stream, StreamExt, stream};
 use serde::Deserialize;
 
 use crate::{
-    SnapshotFetch, SnapshotSource, SourcePresence,
-    backing_service_availability::AvailabilityStreams,
-    blocking_background_work::{Panicked, blocking_poll},
-    delivery_cadence_drivers::{DeliveryCadence, PeriodicPolling},
+    PolledSource, Source, SourcePresence,
+    backing_service_availability::Availability,
+    blocking_background_work::{Panicked, PreparedOnce, blocking_poll},
     desktop_windows_apps::{
         nix_flake_pin::{FlakePin, evaluate_version},
-        nix_store_provenance::{LaunchPackaging, PackageVersion, Provenance, StorePackage},
+        nix_store_packages::{LaunchPackaging, PackageVersion, StorePackage, launch_packaging},
         process_tree_inspection::{LaunchBinary, Watched, launch},
     },
     system_protocol_clients::shell_command_output,
@@ -26,7 +25,7 @@ mod nixpkgs_meta_entry;
 
 use nixpkgs_meta_entry::nixpkgs_listing;
 
-const NIX_PACKAGE_FACTS_POLLING: PeriodicPolling = PeriodicPolling::every(Duration::from_secs(600));
+const NIX_PACKAGE_FACTS_POLLING: Duration = Duration::from_secs(600);
 
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub struct PackageWatch {
@@ -154,30 +153,46 @@ struct PathInfo {
     ultimate: bool,
 }
 
-impl SnapshotSource for NixPackageFacts {
-    type Error = Error;
-    type StreamInputs = PackageWatch;
+impl Source for NixPackageFacts {
+    type SourceError = Error;
+    type SourceInputs = PackageWatch;
 
     const NAME: &'static str = "Nix";
 
-    fn snapshot_stream(inputs: PackageWatch) -> impl Stream<Item = SnapshotFetch<Self>> + Send {
-        stream::once(shell_command_output::program_availability("nix")).while_available(
-            move || {
-                NIX_PACKAGE_FACTS_POLLING.poll_deliveries_after_setup(
-                    InstalledPackage::read(inputs.clone()),
-                    Self::poll_upstream,
-                )
-            },
-            || {
-                Err(Error::Command(shell_command_output::Error::NotInstalled {
-                    program: "nix".to_owned(),
-                }))
-            },
-        )
+    fn gate(
+        _package_watch: &Self::SourceInputs,
+    ) -> impl Stream<Item = Result<(), Self::SourceError>> + Send + 'static + use<> {
+        stream::once(shell_command_output::program_availability("nix")).map(|availability| {
+            match availability {
+                Availability::Available => Ok(()),
+                Availability::Unavailable => {
+                    Err(Error::Command(shell_command_output::Error::NotInstalled {
+                        program: "nix".to_owned(),
+                    }))
+                }
+            }
+        })
     }
+}
 
-    fn delivery_cadence(&self) -> DeliveryCadence {
-        DeliveryCadence::PeriodicPolling(NIX_PACKAGE_FACTS_POLLING)
+impl PolledSource for NixPackageFacts {
+    const POLL_PERIOD: Duration = NIX_PACKAGE_FACTS_POLLING;
+
+    type PollState = PreparedOnce<InstalledPackage>;
+
+    async fn poll(
+        package_watch: &Self::SourceInputs,
+        installed_package: &mut PreparedOnce<InstalledPackage>,
+    ) -> Result<Self, Self::SourceError> {
+        let installed = match installed_package {
+            PreparedOnce::Prepared(installed) => installed.clone(),
+            PreparedOnce::Unprepared => {
+                let installed = InstalledPackage::read(package_watch.clone()).await?;
+                *installed_package = PreparedOnce::Prepared(installed.clone());
+                installed
+            }
+        };
+        Self::poll_upstream(installed).await
     }
 }
 
@@ -250,7 +265,7 @@ fn hovered_package(watched: &Watched) -> Result<StorePackage, Error> {
     let LaunchBinary::Resolved(binary) = &launched.binary else {
         return Err(Error::OutsideStore);
     };
-    match Provenance::trace_launch(binary, &launched.arguments, &watched.app_id).packaging {
+    match launch_packaging(binary, &launched.arguments, &watched.app_id) {
         LaunchPackaging::Packaged { package, .. } => Ok(package),
         LaunchPackaging::Unpackaged => Err(Error::OutsideStore),
     }

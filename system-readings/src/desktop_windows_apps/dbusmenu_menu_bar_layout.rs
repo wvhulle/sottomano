@@ -12,8 +12,8 @@ use zbus::{
 };
 
 use crate::{
-    delivery_cadence_drivers::ChangeTriggerStreams,
     desktop_windows_apps::application_menu_nodes::{MenuNode, visible_menu_node},
+    source_loops::ChangeTriggerStreams,
     system_protocol_clients::dbus_desktop_buses::OwnerProcess,
 };
 

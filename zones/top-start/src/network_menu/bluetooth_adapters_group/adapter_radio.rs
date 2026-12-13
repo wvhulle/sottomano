@@ -11,10 +11,7 @@ use sottomano_surfaces::{
     background_runtime::clock::Clock,
     glyph_icons::phosphor::{Phosphor, Weight},
     hover_cards::{
-        hover_card_body::{
-            Section, SectionBadge, SectionBody, dictionary_table,
-            hover_card_source_delivery::HoverCard,
-        },
+        hover_card_body::{Section, SectionBody, dictionary_table, shown_hover_card::HoverCard},
         input_report_sections::KernelErrorListing,
         value_cells::LabeledValue,
     },
@@ -34,7 +31,8 @@ use sottomano_system_readings::{
 };
 use sottomano_toml_config::{Config, severity::Severity};
 
-use super::bluetooth_adapter::BluetoothAdapterReadings;
+use super::bluetooth_adapter::BluetoothAdapterRowFromParent;
+use crate::network_menu::discovery_freshness::DiscoveryFreshness;
 
 pub(super) const BLUETOOTH_ADAPTER_NAME: &str = "Bluetooth adapter";
 
@@ -54,17 +52,23 @@ pub(super) fn power_description(power: &AdapterPower) -> &'static str {
 }
 
 fn adapter_kernel_errors(
-    readings: &BluetoothAdapterReadings,
+    row_input: BluetoothAdapterRowFromParent<'_>,
     clock: Clock,
 ) -> Vec<&DeviceKernelError> {
-    let kernel_device = format!("+bluetooth:{}", readings.adapter.controller_name);
-    unexpired_events(&readings.kernel_errors, clock.wall)
-        .filter(|error| error.kernel_device == kernel_device)
-        .collect()
+    let kernel_device = format!("+bluetooth:{}", row_input.adapter.controller_name);
+    unexpired_events(
+        row_input
+            .kernel_errors
+            .get()
+            .map_or(&[][..], |kernel_errors| kernel_errors.errors.as_slice()),
+        clock.wall,
+    )
+    .filter(|error| error.kernel_device == kernel_device)
+    .collect()
 }
 
-fn radio_status_look(readings: &BluetoothAdapterReadings, clock: Clock) -> StatusLook {
-    match readings.adapter.power {
+fn radio_status_look(row_input: BluetoothAdapterRowFromParent<'_>, clock: Clock) -> StatusLook {
+    match row_input.adapter.power {
         AdapterPower::SwitchingOn | AdapterPower::SwitchingOff => StatusLook {
             activity: Activity::Pending,
             ..StatusLook::default()
@@ -73,7 +77,7 @@ fn radio_status_look(readings: &BluetoothAdapterReadings, clock: Clock) -> Statu
             activity: Activity::Off,
             ..StatusLook::default()
         },
-        AdapterPower::On(_) if !adapter_kernel_errors(readings, clock).is_empty() => StatusLook {
+        AdapterPower::On(_) if !adapter_kernel_errors(row_input, clock).is_empty() => StatusLook {
             severity: Severity::Warning,
             ..StatusLook::default()
         },
@@ -88,10 +92,10 @@ pub struct AdapterRadio {
 impl AdapterRadio {
     pub fn icon_view<'node>(
         config: &Config,
-        readings: &BluetoothAdapterReadings,
+        row_input: BluetoothAdapterRowFromParent<'_>,
         clock: Clock,
     ) -> Element<'node, NodeStateMessage> {
-        let glyph = match readings.adapter.power {
+        let glyph = match row_input.adapter.power {
             AdapterPower::On(_) | AdapterPower::SwitchingOn => Phosphor::Bluetooth(Weight::Regular),
             AdapterPower::Off | AdapterPower::SwitchingOff => {
                 Phosphor::BluetoothSlash(Weight::Regular)
@@ -99,21 +103,20 @@ impl AdapterRadio {
         };
         status_glyph(
             glyph.into(),
-            radio_status_look(readings, clock),
+            radio_status_look(row_input, clock),
             config.theme.font.icon_size_px,
         )
     }
 
     pub fn value_view<'node>(
         config: &'node Config,
-        readings: &'node BluetoothAdapterReadings,
+        row_input: BluetoothAdapterRowFromParent<'node>,
         clock: Clock,
     ) -> Element<'node, NodeStateMessage> {
-        readings
-            .freshness
-            .value(&readings.adapter)
+        DiscoveryFreshness::from(row_input.discovery)
+            .value(row_input.adapter)
             .view(config, |adapter| {
-                let label: Element<'node, NodeStateMessage> = match &readings.naming {
+                let label: Element<'node, NodeStateMessage> = match &row_input.naming {
                     AdapterNaming::OneOfSeveral { label } if !label.is_empty() => {
                         panel_text(&config.theme.font, label.clone()).into()
                     }
@@ -125,14 +128,14 @@ impl AdapterRadio {
                     0 => ReadoutBadge::Unbadged,
                     connected_count => ReadoutBadge::Counted(connected_count),
                 };
-                badged(config, label, badge, radio_status_look(readings, clock))
+                badged(config, label, badge, radio_status_look(row_input, clock))
             })
     }
 }
 
 impl PanelNode for AdapterRadio {
     type Message = NodeStateMessage;
-    type FromParent<'parent> = &'parent BluetoothAdapterReadings;
+    type FromParent<'parent> = BluetoothAdapterRowFromParent<'parent>;
     type ParentState<'parent> = &'parent GroupState;
 
     fn view<'node>(
@@ -181,9 +184,9 @@ impl CardedNode for AdapterRadio {
         from_parent: Self::FromParent<'node>,
         _parent_state: Self::ParentState<'node>,
     ) -> HoverCard {
-        let readings = from_parent;
+        let row_input = from_parent;
         let sections: Vec<Section> = {
-            let adapter = &readings.adapter;
+            let adapter = &row_input.adapter;
             let connected_count = match &adapter.power {
                 AdapterPower::On(powered) => vec![LabeledValue::new(
                     "Connected",
@@ -193,29 +196,27 @@ impl CardedNode for AdapterRadio {
                     Vec::new()
                 }
             };
-            let overview = Section {
-                title: "Adapter",
-                badge: SectionBadge::ShellBuilt,
-                body: SectionBody::from(dictionary_table(
+            let overview = row_input.discovery.titled_section("Adapter", |_| {
+                SectionBody::from(dictionary_table(
                     [
                         LabeledValue::new("Controller", adapter.controller_name.as_str()),
                         LabeledValue::new("Power", power_description(&adapter.power)),
                     ]
                     .into_iter()
                     .chain(connected_count),
-                )),
-            };
-            let kernel_errors = adapter_kernel_errors(readings, clock);
+                ))
+            });
+            let kernel_errors = adapter_kernel_errors(row_input, clock);
             vec![
                 overview,
-                Section {
-                    title: "Kernel messages",
-                    badge: SectionBadge::ShellBuilt,
-                    body: KernelErrorListing {
-                        kernel_errors: &kernel_errors,
-                    }
-                    .body(),
-                },
+                row_input
+                    .kernel_errors
+                    .titled_section("Kernel messages", |_| {
+                        KernelErrorListing {
+                            kernel_errors: &kernel_errors,
+                        }
+                        .body()
+                    }),
             ]
         };
         self.gestures(config, from_parent).hover_card(sections)

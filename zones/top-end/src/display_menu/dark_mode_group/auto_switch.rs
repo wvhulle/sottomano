@@ -18,10 +18,7 @@ use sottomano_surfaces::{
     background_runtime::{background_work::logged_failure_task, clock::Clock},
     glyph_icons::phosphor::{Phosphor, Weight},
     hover_cards::{
-        hover_card_body::{
-            Section, SectionBadge, SectionBody, dictionary_table,
-            hover_card_source_delivery::HoverCard,
-        },
+        hover_card_body::{Section, SectionBody, dictionary_table, shown_hover_card::HoverCard},
         value_cells::{LabeledValue, ValueCell},
     },
     indicator_group_identity::NodeName,
@@ -31,8 +28,11 @@ use sottomano_surfaces::{
         themed_text::panel_text,
     },
 };
-use sottomano_system_readings::screen_brightness_color::solar_switch_schedule::{
-    ColorMode, ModeSwitch, SolarSwitchSchedule, SunEventOffsets, SunOutlook,
+use sottomano_system_readings::{
+    ShellSource,
+    screen_brightness_color::solar_switch_schedule::{
+        ColorMode, ModeSwitch, SolarSwitchSchedule, SunEventOffsets, SunOutlook,
+    },
 };
 use sottomano_toml_config::Config;
 
@@ -66,6 +66,8 @@ pub enum SwitchDecision {
     Hold,
 }
 
+impl ShellSource for AutoSwitchToggle {}
+
 impl AutoSwitchToggle {
     #[must_use]
     pub fn new(clock: Clock) -> Self {
@@ -77,56 +79,19 @@ impl AutoSwitchToggle {
     }
 
     #[must_use]
-    pub fn schedule_hover_card(&self, clock: Clock) -> Vec<Section> {
-        let upcoming = match self.status_at(clock.utc()) {
-            ScheduleStatus::Disarmed => return vec![],
-            ScheduleStatus::AwaitingLocationFix => {
-                return vec![Section {
-                    title: "Next switch",
-                    badge: SectionBadge::ShellBuilt,
-                    body: SectionBody::from(dictionary_table([LabeledValue::new(
-                        "Next",
-                        "waiting for a location fix",
-                    )])),
-                }];
-            }
-            ScheduleStatus::NoSunEvents => {
-                return vec![Section {
-                    title: "Next switch",
-                    badge: SectionBadge::ShellBuilt,
-                    body: SectionBody::from(dictionary_table([LabeledValue::new(
-                        "Next",
-                        "no sunrise or sunset soon",
-                    )])),
-                }];
-            }
-            ScheduleStatus::Following { upcoming, .. } => upcoming,
-        };
-        let offset = self
-            .saved_schedule
-            .sun_event_offsets
-            .offset_for_mode(upcoming.target_mode);
-        vec![Section {
-            title: "Next switch",
-            badge: SectionBadge::ShellBuilt,
-            body: SectionBody::from(dictionary_table([
-                LabeledValue::new(
-                    upcoming.target_mode.sun_event_label().to_owned(),
-                    ValueCell::Time {
-                        at: upcoming.switch_time - offset,
-                        format: LocalizedTimeFormat::TimeOfDay,
-                    },
-                ),
-                LabeledValue::new("Offset".to_owned(), ValueCell::SignedDuration(offset)),
-                LabeledValue::new(
-                    format!("Switch to {}", upcoming.target_mode.umbra_name()),
-                    ValueCell::Time {
-                        at: upcoming.switch_time,
-                        format: LocalizedTimeFormat::TimeOfDay,
-                    },
-                ),
-            ])),
-        }]
+    pub fn schedule_hover_card(&self, config: &Config, clock: Clock) -> Vec<Section> {
+        match self.status_at(clock.utc()) {
+            ScheduleStatus::Disarmed => Vec::new(),
+            ScheduleStatus::AwaitingLocationFix
+            | ScheduleStatus::NoSunEvents
+            | ScheduleStatus::Following { .. } => vec![Section::shell(
+                "Next switch",
+                self,
+                config,
+                clock,
+                next_switch_body,
+            )],
+        }
     }
 
     pub fn update_location(&mut self, observer_location: GeoCoordinates) {
@@ -328,6 +293,46 @@ impl CardedNode for AutoSwitch {
         _parent_state: Self::ParentState<'node>,
     ) -> HoverCard {
         self.gestures(config, from_parent)
-            .hover_card(self.schedule.schedule_hover_card(clock))
+            .hover_card(self.schedule.schedule_hover_card(config, clock))
     }
+}
+
+fn next_switch_body(schedule: &AutoSwitchToggle, _config: &Config, clock: Clock) -> SectionBody {
+    let upcoming = match schedule.status_at(clock.utc()) {
+        ScheduleStatus::Disarmed => return SectionBody::from(dictionary_table([])),
+        ScheduleStatus::AwaitingLocationFix => {
+            return SectionBody::from(dictionary_table([LabeledValue::new(
+                "Next",
+                "waiting for a location fix",
+            )]));
+        }
+        ScheduleStatus::NoSunEvents => {
+            return SectionBody::from(dictionary_table([LabeledValue::new(
+                "Next",
+                "no sunrise or sunset soon",
+            )]));
+        }
+        ScheduleStatus::Following { upcoming, .. } => upcoming,
+    };
+    let offset = schedule
+        .saved_schedule
+        .sun_event_offsets
+        .offset_for_mode(upcoming.target_mode);
+    SectionBody::from(dictionary_table([
+        LabeledValue::new(
+            upcoming.target_mode.sun_event_label().to_owned(),
+            ValueCell::Time {
+                at: upcoming.switch_time - offset,
+                format: LocalizedTimeFormat::TimeOfDay,
+            },
+        ),
+        LabeledValue::new("Offset".to_owned(), ValueCell::SignedDuration(offset)),
+        LabeledValue::new(
+            format!("Switch to {}", upcoming.target_mode.umbra_name()),
+            ValueCell::Time {
+                at: upcoming.switch_time,
+                format: LocalizedTimeFormat::TimeOfDay,
+            },
+        ),
+    ]))
 }

@@ -24,9 +24,7 @@ use sottomano_surfaces::{
         simple_icons::SimpleIcon,
     },
     hover_cards::{
-        hover_card_body::{
-            Section, SectionBody, dictionary_table, hover_card_source_delivery::HoverCard,
-        },
+        hover_card_body::{Section, SectionBody, dictionary_table, shown_hover_card::HoverCard},
         value_cells::{LabeledValue, ValueCell},
     },
     indicator_group_identity::NodeName,
@@ -37,11 +35,11 @@ use sottomano_surfaces::{
     },
 };
 use sottomano_system_readings::{
-    SnapshotSource, voice_dictation_input::notulist_dbus_engine::NotulistEngine,
+    Source, voice_dictation_input::notulist_dbus_engine::NotulistEngine,
 };
 use sottomano_toml_config::{Config, severity::Severity};
 
-use super::VoiceReadings;
+use super::VoiceRowFromParent;
 
 fn engine_look(engine: &EngineState) -> StatusLook {
     match engine {
@@ -198,7 +196,7 @@ impl SpeechModel {
 
 impl PanelNode for SpeechModel {
     type Message = NodeStateMessage;
-    type FromParent<'parent> = &'parent VoiceReadings;
+    type FromParent<'parent> = VoiceRowFromParent<'parent>;
     type ParentState<'parent> = &'parent GroupState;
 
     fn view<'node>(
@@ -211,17 +209,17 @@ impl PanelNode for SpeechModel {
     ) -> Element<'node, NodeStateMessage> {
         fn value_view<'node>(
             config: &'node Config,
-            readings: &'node VoiceReadings,
+            row_input: VoiceRowFromParent<'node>,
         ) -> Element<'node, NodeStateMessage> {
-            NodeValue::from(&readings.engine).view(config, |_| Space::new().into())
+            NodeValue::from(row_input.engine).view(config, |_| Space::new().into())
         }
 
         fn icon_view<'node>(
             config: &Config,
-            readings: &VoiceReadings,
+            row_input: VoiceRowFromParent<'_>,
         ) -> Element<'node, NodeStateMessage> {
             let size = config.theme.font.icon_size_px;
-            let Some(speech) = readings.engine.get() else {
+            let Some(speech) = row_input.engine.get() else {
                 return IconGlyph::from(NOTULIST_ENGINE_GLYPH).view(size, text_color);
             };
             let glyph = match &speech.engine {
@@ -273,11 +271,13 @@ impl CardedNode for SpeechModel {
         from_parent: Self::FromParent<'node>,
         _parent_state: Self::ParentState<'node>,
     ) -> HoverCard {
-        let readings = from_parent;
+        let row_input = from_parent;
         let sections: Vec<Section> = {
-            once(readings.engine.section(notulist_engine_section))
+            once(row_input.engine.section(notulist_engine_section))
                 .chain(once(
-                    readings.model_card.section(hugging_face_model_card_section),
+                    row_input
+                        .model_card
+                        .section(hugging_face_model_card_section),
                 ))
                 .collect()
         };

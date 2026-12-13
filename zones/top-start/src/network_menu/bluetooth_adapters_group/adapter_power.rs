@@ -12,10 +12,7 @@ use sottomano_surfaces::{
     glyph_icons::phosphor::{Phosphor, Weight},
     hover_cards::{
         MouseGesture,
-        hover_card_body::{
-            Section, SectionBadge, SectionBody, dictionary_table,
-            hover_card_source_delivery::HoverCard,
-        },
+        hover_card_body::{SectionBody, dictionary_table, shown_hover_card::HoverCard},
         value_cells::LabeledValue,
     },
     indicator_group_identity::NodeName,
@@ -31,7 +28,8 @@ use sottomano_system_readings::network_connectivity::bluez_bluetooth::AdapterPow
 use sottomano_toml_config::Config;
 use zbus::zvariant::OwnedObjectPath;
 
-use super::{adapter_radio::power_description, bluetooth_adapter::BluetoothAdapterReadings};
+use super::{adapter_radio::power_description, bluetooth_adapter::BluetoothAdapterRowFromParent};
+use crate::network_menu::discovery_freshness::DiscoveryFreshness;
 
 pub(super) const BLUETOOTH_POWER_NAME: &str = "Bluetooth power";
 
@@ -67,7 +65,7 @@ impl From<NodeStateMessage> for AdapterPowerMessage {
 
 impl PanelNode for AdapterPowerControl {
     type Message = AdapterPowerMessage;
-    type FromParent<'parent> = &'parent BluetoothAdapterReadings;
+    type FromParent<'parent> = BluetoothAdapterRowFromParent<'parent>;
     type ParentState<'parent> = &'parent GroupState;
 
     fn gestures<'node>(
@@ -75,8 +73,8 @@ impl PanelNode for AdapterPowerControl {
         _config: &'node Config,
         from_parent: Self::FromParent<'node>,
     ) -> NodeGestures<'node, AdapterPowerMessage> {
-        let readings = from_parent;
-        let power = &readings.adapter.power;
+        let row_input = from_parent;
+        let power = &row_input.adapter.power;
         NodeGestures {
             gestures: vec![NodeGesture {
                 gesture: MouseGesture::LeftClick,
@@ -91,7 +89,7 @@ impl PanelNode for AdapterPowerControl {
                 .into(),
                 response: GestureResponse::Switches {
                     position: SwitchPosition::from(power),
-                    message: AdapterPowerMessage::Toggle(readings.adapter.object_path.clone()),
+                    message: AdapterPowerMessage::Toggle(row_input.adapter.object_path.clone()),
                 },
             }],
         }
@@ -107,12 +105,11 @@ impl PanelNode for AdapterPowerControl {
     ) -> Element<'node, AdapterPowerMessage> {
         fn value_view<'node>(
             config: &'node Config,
-            readings: &'node BluetoothAdapterReadings,
+            row_input: BluetoothAdapterRowFromParent<'node>,
             gestures: &NodeGestures<'node, AdapterPowerMessage>,
         ) -> Element<'node, AdapterPowerMessage> {
-            readings
-                .freshness
-                .value(&readings.adapter)
+            DiscoveryFreshness::from(row_input.discovery)
+                .value(row_input.adapter)
                 .view(config, |adapter| {
                     row![
                         panel_text(&config.theme.font, power_description(&adapter.power)),
@@ -126,11 +123,11 @@ impl PanelNode for AdapterPowerControl {
 
         fn icon_view<'node>(
             config: &Config,
-            readings: &BluetoothAdapterReadings,
+            row_input: BluetoothAdapterRowFromParent<'_>,
         ) -> Element<'node, AdapterPowerMessage> {
             status_glyph(
                 Phosphor::Power(Weight::Regular).into(),
-                power_status_look(&readings.adapter.power),
+                power_status_look(&row_input.adapter.power),
                 config.theme.font.icon_size_px,
             )
         }
@@ -190,16 +187,14 @@ impl CardedNode for AdapterPowerControl {
         from_parent: Self::FromParent<'node>,
         _parent_state: Self::ParentState<'node>,
     ) -> HoverCard {
-        let readings = from_parent;
+        let row_input = from_parent;
         let sections = {
-            vec![Section {
-                title: "Status",
-                badge: SectionBadge::ShellBuilt,
-                body: SectionBody::from(dictionary_table([
-                    LabeledValue::new("Adapter", readings.adapter.controller_name.as_str()),
-                    LabeledValue::new("Power", power_description(&readings.adapter.power)),
-                ])),
-            }]
+            vec![row_input.discovery.titled_section("Status", |_| {
+                SectionBody::from(dictionary_table([
+                    LabeledValue::new("Adapter", row_input.adapter.controller_name.as_str()),
+                    LabeledValue::new("Power", power_description(&row_input.adapter.power)),
+                ]))
+            })]
         };
         self.gestures(config, from_parent).hover_card(sections)
     }

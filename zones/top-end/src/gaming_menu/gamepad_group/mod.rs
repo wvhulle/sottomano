@@ -1,5 +1,9 @@
+use std::sync::Arc;
+
 use sottomano_panel_nodes::group_indicators::node_tree::BusLink;
+use sottomano_surfaces::hover_cards::latest_source_value::LatestSourceValue;
 use sottomano_system_readings::{
+    Source,
     gamepad_controller_input::evdev_gamepad_devices::gamepad_node_discovery::BluetoothAliasBus,
     system_protocol_clients::dbus_desktop_buses::SystemBus,
 };
@@ -34,7 +38,6 @@ use sottomano_panel_nodes::{
     },
 };
 use sottomano_system_readings::{
-    SnapshotFetch,
     gamepad_controller_input::{
         evdev_gamepad_devices::{
             ButtonEdge, ConnectedGamepad, ControllerIdentity, PhysicalGamepadLink,
@@ -42,7 +45,7 @@ use sottomano_system_readings::{
         gamepad_input_machine::{GamepadInput, GamepadStreamSettings, PointerGate},
     },
     network_connectivity::{ethernet_connection::Ethernet, wifi_connection::Wifi},
-    systemd_units_journal::journal_device_kernel_errors::DeviceKernelError,
+    systemd_units_journal::journal_device_kernel_errors::DeviceKernelErrors,
 };
 use sottomano_toml_config::{
     Config,
@@ -63,11 +66,11 @@ pub use self::{
 
 #[derive(Debug, Clone)]
 pub enum GamepadMessage {
-    Input(GamepadInput),
+    Roster(Box<Result<Arc<GamepadRoster>, <GamepadRoster as Source>::SourceError>>),
     DrivingControllersLoaded(BTreeSet<String>),
-    KernelErrors(Vec<DeviceKernelError>),
-    Wifi(Box<SnapshotFetch<Wifi>>),
-    Ethernet(Box<SnapshotFetch<Ethernet>>),
+    KernelErrors(Result<Arc<DeviceKernelErrors>, <DeviceKernelErrors as Source>::SourceError>),
+    Wifi(Box<Result<Arc<Wifi>, <Wifi as Source>::SourceError>>),
+    Ethernet(Box<Result<Arc<Ethernet>, <Ethernet as Source>::SourceError>>),
     Controller(String, ControllerMessage),
     Discovery(DiscoveryMessage),
     Shared(NodeStateMessage),
@@ -82,7 +85,7 @@ pub enum Action {
 
 #[derive(Clone, Copy)]
 pub struct ControllerRowFromParent<'parent> {
-    pub readings: &'parent GamepadReadings,
+    pub gamepad_state: &'parent GamepadState,
     pub gamepad: &'parent ConnectedGamepad,
     pub link: &'parent PhysicalGamepadLink,
 }
@@ -91,18 +94,23 @@ impl<'parent> ControllerRowFromParent<'parent> {
     #[must_use]
     pub fn connected_controller(self, config: &'parent Config) -> ConnectedController<'parent> {
         ConnectedController {
+            roster: &self.gamepad_state.roster,
             gamepad: self.gamepad,
             bindings: &config.panel_menus.gaming.gamepad,
-            custody: self.readings.controller_custody(self.gamepad.slot),
-            marking: self.readings.controller_marking(self.gamepad, self.link),
+            custody: self.gamepad_state.controller_custody(self.gamepad.slot),
+            marking: self
+                .gamepad_state
+                .controller_marking(self.gamepad, self.link),
         }
     }
 }
 
 #[derive(Default)]
-pub struct GamepadReadings {
-    pub roster: GamepadRoster,
-    pub kernel_errors: Vec<DeviceKernelError>,
+pub struct GamepadState {
+    pub roster: LatestSourceValue<GamepadRoster>,
+    pub kernel_errors: LatestSourceValue<DeviceKernelErrors>,
+    pub wifi: LatestSourceValue<Wifi>,
+    pub ethernet: LatestSourceValue<Ethernet>,
     pub wifi_band_use: WifiBandUse,
     pub wired_fallback: WiredFallback,
     pub compositor_driving_controllers: BTreeSet<String>,
@@ -133,9 +141,13 @@ impl From<ControllerCustody> for SwitchPosition {
     }
 }
 
-impl GamepadReadings {
+impl GamepadState {
     pub(super) fn controller_custody(&self, slot: usize) -> ControllerCustody {
-        match self.roster.physical_link(slot) {
+        match self
+            .roster
+            .get()
+            .and_then(|roster| roster.physical_link(slot))
+        {
             Some(link)
                 if self
                     .compositor_driving_controllers
@@ -149,8 +161,9 @@ impl GamepadReadings {
 
     fn compositor_driving_slots(&self) -> impl Iterator<Item = usize> + '_ {
         self.roster
-            .controllers
-            .iter()
+            .get()
+            .into_iter()
+            .flat_map(|roster| roster.controllers.iter())
             .map(|controller| controller.slot)
             .filter(|slot| self.controller_custody(*slot) == ControllerCustody::Compositor)
     }
@@ -214,7 +227,7 @@ impl GamepadReadings {
 }
 
 pub struct GamepadGroup {
-    pub readings: GamepadReadings,
+    pub gamepad_state: GamepadState,
     pub controller_groups: BTreeMap<String, ControllerGroup>,
     pub discovery: DiscoveryGroup,
     pub stored: RestoredStates,
@@ -225,7 +238,7 @@ impl Default for GamepadGroup {
     fn default() -> Self {
         Self {
             system_bus: BusLink::Disconnected,
-            readings: GamepadReadings::default(),
+            gamepad_state: GamepadState::default(),
             controller_groups: BTreeMap::new(),
             discovery: DiscoveryGroup::default(),
             stored: RestoredStates::Unrestored,

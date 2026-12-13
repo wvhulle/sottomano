@@ -1,13 +1,12 @@
-use std::{collections::BTreeMap, mem, net::SocketAddr, pin::Pin};
+use std::{collections::BTreeMap, mem, net::SocketAddr, time::Duration};
 
 use futures::{
     Stream, StreamExt,
-    stream::{self, select},
+    stream::{self},
 };
 
 use crate::{
-    SnapshotFetch, SnapshotSource,
-    delivery_cadence_drivers::{DeliveryCadence, PeriodicPolling},
+    PolledSource, PushedSource, Source,
     network_connectivity::{
         icmp_echo_probes::{
             LatencyProbeError, PROBE_POLLING, ProbeOutcome, ProbeWindow, echo_round_trip,
@@ -32,66 +31,54 @@ pub struct GatewayLatencies {
     pub gateways: Vec<GatewayLatency>,
 }
 
-impl SnapshotSource for GatewayLatencies {
-    type Error = LatencyProbeError;
-    type StreamInputs = SystemBus;
+#[derive(Debug, Clone, Default, PartialEq, Eq, Hash)]
+pub struct RoutedGateways {
+    pub gateways: Vec<DeviceGateway>,
+}
 
-    const NAME: &'static str = "Router latency";
+impl Source for RoutedGateways {
+    type SourceError = BusReadError;
+    type SourceInputs = SystemBus;
 
-    fn snapshot_stream(system_bus: SystemBus) -> impl Stream<Item = SnapshotFetch<Self>> + Send {
-        let gateway_changes = nm_samples(
+    const NAME: &'static str = "Routers";
+}
+
+impl PushedSource for RoutedGateways {
+    fn pushed_values(
+        system_bus: SystemBus,
+    ) -> impl Stream<Item = Result<Self, Self::SourceError>> + Send + 'static {
+        nm_samples(
             system_bus.connection,
             network_manager_proxies::GATEWAY_PROPERTIES,
             network_manager_proxies::device_gateways,
         )
-        .map(|gateway_sample| match gateway_sample {
-            Ok(gateways) => ProbeEvent::GatewaysChanged(gateways),
-            Err(listing_error) => ProbeEvent::GatewayListingFailed(listing_error),
-        });
-        let ticks = PROBE_POLLING.poll_ticks().map(ProbeEvent::Tick);
-        let probe_events: Pin<Box<dyn Stream<Item = ProbeEvent> + Send>> =
-            Box::pin(select(gateway_changes, ticks));
-        stream::unfold(
-            (probe_events, GatewayProber::default()),
-            |(mut probe_events, mut prober)| async move {
-                loop {
-                    match probe_events.next().await? {
-                        ProbeEvent::GatewaysChanged(gateways) => prober.retarget(gateways),
-                        ProbeEvent::GatewayListingFailed(listing_error) => {
-                            prober.retarget(Vec::new());
-                            let delivery = match listing_error {
-                                BusReadError::Absent => {
-                                    Err(LatencyProbeError::NetworkManagerAbsent)
-                                }
-                                listing_failure => Err(LatencyProbeError::GatewayListing(
-                                    listing_failure.to_string(),
-                                )),
-                            };
-                            return Some((delivery, (probe_events, prober)));
-                        }
-                        ProbeEvent::Tick(polling) => {
-                            let delivery = prober.probe_round(polling).await;
-                            return Some((delivery, (probe_events, prober)));
-                        }
-                    }
-                }
-            },
-        )
-    }
-
-    fn delivery_cadence(&self) -> DeliveryCadence {
-        DeliveryCadence::PeriodicPolling(PROBE_POLLING)
+        .map(|listed_gateways| listed_gateways.map(|gateways| RoutedGateways { gateways }))
     }
 }
 
-enum ProbeEvent {
-    GatewaysChanged(Vec<DeviceGateway>),
-    GatewayListingFailed(BusReadError),
-    Tick(PeriodicPolling),
+impl Source for GatewayLatencies {
+    type SourceError = LatencyProbeError;
+    type SourceInputs = RoutedGateways;
+
+    const NAME: &'static str = "Router latency";
+}
+
+impl PolledSource for GatewayLatencies {
+    const POLL_PERIOD: Duration = PROBE_POLLING;
+
+    type PollState = GatewayProber;
+
+    async fn poll(
+        routed: &Self::SourceInputs,
+        prober: &mut GatewayProber,
+    ) -> Result<Self, Self::SourceError> {
+        prober.retarget(routed.gateways.clone());
+        prober.probe_round().await
+    }
 }
 
 #[derive(Default)]
-struct GatewayProber {
+pub struct GatewayProber {
     windows: BTreeMap<DeviceGateway, ProbeWindow>,
     next_sequence: u16,
 }
@@ -114,7 +101,7 @@ impl GatewayProber {
         clippy::disallowed_methods,
         reason = "icmp echo sequence numbers wrap around by design"
     )]
-    async fn probe_round(&mut self, _polling: PeriodicPolling) -> SnapshotFetch<GatewayLatencies> {
+    async fn probe_round(&mut self) -> Result<GatewayLatencies, LatencyProbeError> {
         let sequence = self.next_sequence;
         self.next_sequence = self.next_sequence.wrapping_add(1);
         let probe_targets: Vec<SocketAddr> = self

@@ -1,4 +1,4 @@
-use std::time::Duration;
+use std::{sync::Arc, time::Duration};
 
 use corredo::{
     popovers::{MenuRow, MenuRowContent},
@@ -6,21 +6,19 @@ use corredo::{
 };
 use iced::{Element, Subscription, widget::Space};
 use notulist_client::{DictationPhase, GateVerdict, PipelineActivity, PipelineStage};
-use sottomano_panel_nodes::group_indicators::{
-    node_tree::{
-        BusLink, CardedNode, DrawPlacement, GroupState, IndicatorState, Liveness, NodeAction,
-        NodeStateMessage, NodeValue, PanelItem, PanelNode, Presence,
-    },
-    subscribed_snapshot::SubscribedSnapshot,
+use sottomano_panel_nodes::group_indicators::node_tree::{
+    BusLink, CardedNode, DrawPlacement, GroupState, IndicatorState, Liveness, NodeAction,
+    NodeStateMessage, NodeValue, PanelItem, PanelNode, Presence,
 };
 use sottomano_surfaces::{
-    background_runtime::clock::Clock,
+    background_runtime::{background_work::pushed_subscription, clock::Clock},
     glyph_icons::{
         icon_glyph::IconGlyph,
         phosphor::{Phosphor, Weight},
     },
     hover_cards::{
-        hover_card_body::{SectionBody, dictionary_table, hover_card_source_delivery::HoverCard},
+        hover_card_body::{SectionBody, dictionary_table, shown_hover_card::HoverCard},
+        latest_source_value::LatestSourceValue,
         value_cells::{LabeledValue, ValueCell},
     },
     indicator_group_identity::NodeName,
@@ -31,7 +29,7 @@ use sottomano_surfaces::{
     },
 };
 use sottomano_system_readings::{
-    SnapshotFetch, SnapshotSource,
+    Source,
     system_protocol_clients::dbus_desktop_buses::SessionBus,
     voice_dictation_input::{
         notulist_dbus_dictation::NotulistDictation,
@@ -133,14 +131,14 @@ fn seconds_cell(seconds: f64) -> Option<ValueCell> {
 }
 
 pub struct PipelineStageNow {
-    pub pipeline: SubscribedSnapshot<NotulistPipeline>,
+    pub pipeline: LatestSourceValue<NotulistPipeline>,
     pub state: IndicatorState,
     pub session_bus: BusLink<SessionBus>,
 }
 
 #[derive(Debug, Clone)]
 pub enum PipelineStageMessage {
-    Pipeline(SnapshotFetch<NotulistPipeline>),
+    Pipeline(Result<Arc<NotulistPipeline>, <NotulistPipeline as Source>::SourceError>),
     State(NodeStateMessage),
 }
 
@@ -152,7 +150,7 @@ impl From<NodeStateMessage> for PipelineStageMessage {
 
 impl PipelineStageNow {
     #[must_use]
-    pub fn presence(&self, dictation: &SubscribedSnapshot<NotulistDictation>) -> Presence {
+    pub fn presence(&self, dictation: &LatestSourceValue<NotulistDictation>) -> Presence {
         let pipeline_active = dictation.get().is_some_and(|dictation| {
             matches!(
                 dictation.phase,
@@ -218,12 +216,12 @@ impl PanelNode for PipelineStageNow {
         &mut self,
         message: PipelineStageMessage,
         _config: &Config,
-        clock: Clock,
+        _clock: Clock,
         parent_state: Self::ParentState<'_>,
     ) -> NodeAction<PipelineStageMessage> {
         match message {
             PipelineStageMessage::Pipeline(delivery) => {
-                self.pipeline.receive(delivery, clock);
+                self.pipeline.receive_pushed(delivery);
                 NodeAction::None
             }
             PipelineStageMessage::State(message) => {
@@ -242,7 +240,7 @@ impl PanelNode for PipelineStageNow {
             Liveness::Closed => Subscription::none(),
             Liveness::Open | Liveness::Shown => self
                 .session_bus
-                .snapshot_subscription::<NotulistPipeline>(|bus| bus)
+                .subscription(pushed_subscription::<NotulistPipeline>)
                 .map(PipelineStageMessage::Pipeline),
         }
     }

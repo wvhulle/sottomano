@@ -19,7 +19,7 @@ pub use sottomano_surfaces::notification_toasts::toast_preferences::AlertSound;
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
     glyph_icons::phosphor::{Phosphor, Weight},
-    hover_cards::hover_card_body::hover_card_source_delivery::HoverCard,
+    hover_cards::hover_card_body::shown_hover_card::HoverCard,
     indicator_group_identity::NodeName,
     notification_toasts::toast_messages::{NotificationMessage, ToastPreferenceMessage},
     shell_theme::{

@@ -1,17 +1,18 @@
-use std::path::PathBuf;
+use std::{path::PathBuf, sync::Arc};
 
-use sottomano_panel_nodes::group_indicators::{
-    process_usage_cells::{approximate_memory_text, uptime_entry},
-    subscribed_snapshot::SubscribedSnapshot,
+use iced::Subscription;
+use sottomano_panel_nodes::group_indicators::process_usage_cells::{
+    approximate_memory_text, uptime_entry,
 };
 use sottomano_surfaces::{
-    background_runtime::clock::Clock,
+    background_runtime::{background_work::polled_subscription, clock::Clock},
     glyph_icons::{
         icon_glyph::IconGlyph,
         phosphor::{Phosphor, Weight},
     },
     hover_cards::{
-        hover_card_body::{Section, SectionBadge, SectionBody, dictionary_table},
+        hover_card_body::{Section, SectionBody, dictionary_table},
+        latest_source_value::LatestSourceValue,
         value_cells::LabeledValue,
     },
     indicator_group_identity::IndicatorGroupFamily,
@@ -20,6 +21,7 @@ use sottomano_system_commands::{
     sink_write_errors::GuestPowerError, vmware_machines::stop_vmware_machine,
 };
 use sottomano_system_readings::{
+    Source,
     container_family_snapshots::{FamilyDetails, FamilyListings},
     guest_machine_sizing::{GuestCoreCount, GuestMemorySize},
     vmware_machines::{VmwareGuestOs, VmwareMachine, VmwareMachineListing, VmwareMachineProbe},
@@ -53,7 +55,11 @@ impl VmwareMember {
     }
 }
 
-fn detailed_sections(machine: &VmwareMachine, clock: Clock) -> Vec<Section> {
+fn detailed_sections<Detail: Source>(
+    detail: &LatestSourceValue<Detail>,
+    machine: &VmwareMachine,
+    clock: Clock,
+) -> Vec<Section> {
     let mut detail_entries = vec![LabeledValue::new(
         "Memory use",
         approximate_memory_text(machine.memory_in_use),
@@ -75,11 +81,9 @@ fn detailed_sections(machine: &VmwareMachine, clock: Clock) -> Vec<Section> {
         ),
         LabeledValue::new("PID", machine.listing.pid.to_string()),
     ]);
-    vec![Section {
-        title: "Machine",
-        badge: SectionBadge::ShellBuilt,
-        body: SectionBody::from(dictionary_table(detail_entries)),
-    }]
+    vec![detail.titled_section("Machine", |_| {
+        SectionBody::from(dictionary_table(detail_entries))
+    })]
 }
 
 impl ContainerFamily for VmwareFamily {
@@ -99,13 +103,25 @@ impl ContainerFamily for VmwareFamily {
         Phosphor::Desktop(Weight::Regular).into()
     }
 
+    fn probe_subscription() -> Subscription<ContainerFamilyMessage<Self>> {
+        polled_subscription::<Self::Probe>(()).map(ContainerFamilyMessage::Probe)
+    }
+
+    fn receive_probe(
+        probe: &mut LatestSourceValue<Self::Probe>,
+        outcome: Result<Arc<Self::Probe>, <Self::Probe as Source>::SourceError>,
+        clock: Clock,
+    ) {
+        probe.receive_polled(outcome, clock);
+    }
+
     fn running_count(probe: &VmwareMachineProbe) -> usize {
         probe.running_count
     }
 
     fn members(
         listings: &FamilyListings<VmwareMachineListing>,
-        detail: &SubscribedSnapshot<FamilyDetails<VmwareMachine>>,
+        detail: &LatestSourceValue<FamilyDetails<VmwareMachine>>,
     ) -> Vec<VmwareMember> {
         match detail.get() {
             Some(detail) if !detail.details.is_empty() => detail
@@ -134,17 +150,20 @@ impl ContainerFamily for VmwareFamily {
         })
     }
 
-    fn member_sections(member: &VmwareMember, clock: Clock) -> Vec<Section> {
+    fn member_sections(
+        member: &VmwareMember,
+        listings: &LatestSourceValue<Self::Listings>,
+        detail: &LatestSourceValue<Self::Detail>,
+        clock: Clock,
+    ) -> Vec<Section> {
         match member {
-            VmwareMember::Listed(listing) => vec![Section {
-                title: "Status",
-                badge: SectionBadge::ShellBuilt,
-                body: SectionBody::from(dictionary_table([
+            VmwareMember::Listed(listing) => vec![listings.titled_section("Status", |_| {
+                SectionBody::from(dictionary_table([
                     LabeledValue::new("State", "running"),
                     LabeledValue::new("PID", listing.pid.to_string()),
-                ])),
-            }],
-            VmwareMember::Detailed(machine) => detailed_sections(machine, clock),
+                ]))
+            })],
+            VmwareMember::Detailed(machine) => detailed_sections(detail, machine, clock),
         }
     }
 

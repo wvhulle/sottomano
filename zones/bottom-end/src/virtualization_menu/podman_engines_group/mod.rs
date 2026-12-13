@@ -1,4 +1,4 @@
-use std::{collections::BTreeMap, mem::take, path::PathBuf};
+use std::{collections::BTreeMap, mem::take, path::PathBuf, sync::Arc};
 
 use corredo::{
     popovers::{MenuItem, MenuRow, MenuRowContent, MenuRowEmphasis, MenuRowLayout},
@@ -8,18 +8,16 @@ use iced::{
     Alignment, Element, Subscription,
     widget::{Row, Space},
 };
-use sottomano_panel_nodes::group_indicators::{
-    node_tree::{
-        BusLink, CardedNode, DrawPlacement, GroupState, Liveness, NodeAction, NodeStateMessage,
-        PanelItem, PanelNode, PinState, RestoredStates,
-    },
-    snapshot_absence::AbsenceCause,
-    subscribed_snapshot::SubscribedSnapshot,
+use sottomano_panel_nodes::group_indicators::node_tree::{
+    BusLink, CardedNode, DrawPlacement, GroupState, Liveness, NodeAction, NodeStateMessage,
+    PanelItem, PanelNode, PinState, RestoredStates,
 };
 use sottomano_surfaces::{
-    background_runtime::{background_work::snapshot_subscription, clock::Clock},
+    background_runtime::{background_work::backoff_push_polled_subscription, clock::Clock},
     glyph_icons::{icon_glyph::IconGlyph, simple_icons::SimpleIcon},
-    hover_cards::hover_card_body::hover_card_source_delivery::HoverCard,
+    hover_cards::{
+        hover_card_body::shown_hover_card::HoverCard, latest_source_value::LatestSourceValue,
+    },
     indicator_group_identity::{IndicatorGroupFamily, IndicatorGroupIdentity, NodeName},
     shell_theme::{
         engaged_looks::glyph_looks, menu_row_metrics::menu_metrics, status_look::StatusLook,
@@ -27,7 +25,7 @@ use sottomano_surfaces::{
 };
 use sottomano_system_commands::container_power::ContainerEngineApi;
 use sottomano_system_readings::{
-    SnapshotFetch,
+    Source,
     podman_container_engine::{
         libpod_running_containers::EngineListing,
         systemd_service_engine_discovery::DiscoveredPodmanEngine,
@@ -43,14 +41,17 @@ use super::{
     },
     reconciled_rows::reconciled_rows,
 };
-use crate::services_menu::ci_runs_group::discovered_systemd_services::{
-    DiscoveredSystemdServices, ScopedServiceCommands,
+use crate::{
+    services_menu::ci_runs_group::discovered_systemd_services::{
+        DiscoveredSystemdServices, ScopedServiceCommands,
+    },
+    virtualization_menu::engine_containers::EngineSourceValue,
 };
 
 pub struct PodmanEnginesGroup {
     pub services: DiscoveredSystemdServices,
     pub engines: Vec<DiscoveredPodmanEngine>,
-    pub readouts: BTreeMap<PathBuf, SubscribedSnapshot<EngineListing>>,
+    pub readouts: BTreeMap<PathBuf, LatestSourceValue<EngineListing>>,
     pub containers: BTreeMap<String, EngineContainerRow>,
     pub restored: RestoredStates,
     pub state: GroupState,
@@ -60,7 +61,10 @@ pub struct PodmanEnginesGroup {
 #[derive(Debug, Clone)]
 pub enum PodmanEnginesMessage {
     Services(ScopedServiceCommands),
-    Engine(PathBuf, SnapshotFetch<EngineListing>),
+    Engine(
+        PathBuf,
+        Result<Arc<EngineListing>, <EngineListing as Source>::SourceError>,
+    ),
     Container(String, EngineContainerMessage),
     State(NodeStateMessage),
 }
@@ -108,25 +112,27 @@ impl PodmanEnginesGroup {
 
     fn engine_records(&self, engine: &DiscoveredPodmanEngine) -> Vec<EngineRowRecord> {
         match self.readouts.get(&engine.socket_path) {
-            Some(SubscribedSnapshot::Available { snapshot, .. }) => listing_records(
+            Some(
+                readout_value @ (LatestSourceValue::Current { value, .. }
+                | LatestSourceValue::Stale { value, .. }),
+            ) => listing_records(
                 ContainerEngineApi::Libpod,
                 &engine.socket_path,
                 &engine.owner,
-                snapshot,
+                value,
+                &EngineSourceValue::PodmanListing(readout_value.clone()),
             ),
-            Some(SubscribedSnapshot::Unavailable {
-                cause: AbsenceCause::FetchFailed(read_failure),
-            }) => vec![EngineRowRecord::Unreadable {
-                socket_path: engine.socket_path.clone(),
-                owner: engine.owner.clone(),
-                unit: UnreadableUnit::Named(engine.unit.unit_name.clone()),
-                failure_label: engine_failure_label(read_failure),
-                failure_text: read_failure.to_string(),
-            }],
-            Some(SubscribedSnapshot::Unavailable {
-                cause: AbsenceCause::SourceAbsent(_) | AbsenceCause::Awaiting,
-            })
-            | None => Vec::new(),
+            Some(readout_value @ LatestSourceValue::Failed(read_failure)) => {
+                vec![EngineRowRecord::Unreadable {
+                    source: EngineSourceValue::PodmanListing(readout_value.clone()),
+                    socket_path: engine.socket_path.clone(),
+                    owner: engine.owner.clone(),
+                    unit: UnreadableUnit::Named(engine.unit.unit_name.clone()),
+                    failure_label: engine_failure_label(read_failure),
+                    failure_text: read_failure.to_string(),
+                }]
+            }
+            Some(LatestSourceValue::Awaiting | LatestSourceValue::Absent(_)) | None => Vec::new(),
         }
     }
 
@@ -272,7 +278,7 @@ impl PanelNode for PodmanEnginesGroup {
     ) -> NodeAction<PodmanEnginesMessage> {
         match message {
             PodmanEnginesMessage::Services(scoped_commands) => {
-                self.services.receive(scoped_commands, clock);
+                self.services.receive_pushed(scoped_commands);
                 self.adopt_discovered();
                 self.reconcile_containers()
             }
@@ -280,7 +286,7 @@ impl PanelNode for PodmanEnginesGroup {
                 self.readouts
                     .entry(socket_path)
                     .or_default()
-                    .receive(delivery, clock);
+                    .receive_push_polled(delivery, clock);
                 self.reconcile_containers()
             }
             PodmanEnginesMessage::Container(name, message) => {
@@ -327,7 +333,7 @@ impl PanelNode for PodmanEnginesGroup {
                 .any(|container| container.state.liveness(&self.state) != Liveness::Closed);
         let engine_feeds = if listed {
             Subscription::batch(self.engines.iter().map(|engine| {
-                snapshot_subscription::<EngineListing>(engine.socket_path.clone())
+                backoff_push_polled_subscription::<EngineListing>(engine.socket_path.clone())
                     .with(engine.socket_path.clone())
                     .map(|(key, fetch)| PodmanEnginesMessage::Engine(key, fetch))
             }))
@@ -350,9 +356,8 @@ impl PodmanEnginesGroup {
 
     #[must_use]
     pub fn card(&self, config: &Config, clock: Clock, row: &NodeName) -> Option<HoverCard> {
-        match self.containers.get(&row.to_string()) {
-            Some(container) => Some(container.hover_card(config, clock, (), &self.state)),
-            None => None,
-        }
+        self.containers
+            .get(&row.to_string())
+            .map(|container| container.hover_card(config, clock, (), &self.state))
     }
 }

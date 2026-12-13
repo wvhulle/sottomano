@@ -3,15 +3,14 @@ use uom::si::f64::InformationRate;
 use zbus::Connection;
 
 use crate::{
-    SnapshotFetch, SnapshotSource,
-    delivery_cadence_drivers::DeliveryCadence,
+    PushedSource, Source,
+    backing_service_availability::Availability,
     network_connectivity::{
-        device_or_absent,
         interface_bus_attachment::{AdapterIdentity, InterfaceAttachment},
         network_manager_proxies, nm_samples,
         sysfs_interface_faults::InterfaceFaultCounters,
     },
-    system_protocol_clients::dbus_desktop_buses::{BusReadError, SystemBus},
+    system_protocol_clients::dbus_desktop_buses::{BusReadError, SystemBus, name_owned},
 };
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -152,60 +151,76 @@ async fn read_details(connection: Connection) -> Result<EthernetDetails, BusRead
     Ok(EthernetDetails { ports })
 }
 
-impl SnapshotSource for Ethernet {
-    type Error = BusReadError;
-    type StreamInputs = SystemBus;
+impl Source for Ethernet {
+    type SourceError = BusReadError;
+    type SourceInputs = SystemBus;
 
     const NAME: &'static str = "Ethernet";
 
-    fn snapshot_stream(system_bus: SystemBus) -> impl Stream<Item = SnapshotFetch<Self>> + Send {
+    fn gate(
+        inputs: &Self::SourceInputs,
+    ) -> impl Stream<Item = Result<(), Self::SourceError>> + Send + 'static + use<> {
+        let system_bus: SystemBus = inputs.clone();
         let system = system_bus.connection;
-        device_or_absent(
-            system.clone(),
-            network_manager_proxies::SERVICE,
-            move || {
-                nm_samples(
-                    system.clone(),
-                    network_manager_proxies::UPLINK_PROPERTIES,
-                    read,
-                )
-            },
-        )
-    }
-
-    fn delivery_cadence(&self) -> DeliveryCadence {
-        DeliveryCadence::LivePush
+        name_owned(system.clone(), network_manager_proxies::SERVICE).map(|availability| {
+            match availability {
+                Availability::Available => Ok(()),
+                Availability::Unavailable => Err(BusReadError::Absent),
+            }
+        })
     }
 }
 
-impl SnapshotSource for EthernetDetails {
-    type Error = BusReadError;
-    type StreamInputs = SystemBus;
+impl PushedSource for Ethernet {
+    fn pushed_values(
+        inputs: Self::SourceInputs,
+    ) -> impl Stream<Item = Result<Self, Self::SourceError>> + Send + 'static {
+        let system_bus: SystemBus = inputs;
+        let system = system_bus.connection;
+        nm_samples(
+            system.clone(),
+            network_manager_proxies::UPLINK_PROPERTIES,
+            read,
+        )
+    }
+}
+
+impl Source for EthernetDetails {
+    type SourceError = BusReadError;
+    type SourceInputs = SystemBus;
 
     const NAME: &'static str = "Ethernet details";
 
-    fn snapshot_stream(system_bus: SystemBus) -> impl Stream<Item = SnapshotFetch<Self>> + Send {
+    fn gate(
+        inputs: &Self::SourceInputs,
+    ) -> impl Stream<Item = Result<(), Self::SourceError>> + Send + 'static + use<> {
+        let system_bus: SystemBus = inputs.clone();
         let system = system_bus.connection;
-        device_or_absent(
-            system.clone(),
-            network_manager_proxies::SERVICE,
-            move || {
-                nm_samples(
-                    system.clone(),
-                    &[
-                        network_manager_proxies::MANAGER_PROPERTIES,
-                        network_manager_proxies::DEVICE_PROPERTIES,
-                        network_manager_proxies::WIRED_PROPERTIES,
-                        network_manager_proxies::IP4_CONFIG_PROPERTIES,
-                        network_manager_proxies::IP6_CONFIG_PROPERTIES,
-                    ],
-                    read_details,
-                )
-            },
-        )
+        name_owned(system.clone(), network_manager_proxies::SERVICE).map(|availability| {
+            match availability {
+                Availability::Available => Ok(()),
+                Availability::Unavailable => Err(BusReadError::Absent),
+            }
+        })
     }
+}
 
-    fn delivery_cadence(&self) -> DeliveryCadence {
-        DeliveryCadence::LivePush
+impl PushedSource for EthernetDetails {
+    fn pushed_values(
+        inputs: Self::SourceInputs,
+    ) -> impl Stream<Item = Result<Self, Self::SourceError>> + Send + 'static {
+        let system_bus: SystemBus = inputs;
+        let system = system_bus.connection;
+        nm_samples(
+            system.clone(),
+            &[
+                network_manager_proxies::MANAGER_PROPERTIES,
+                network_manager_proxies::DEVICE_PROPERTIES,
+                network_manager_proxies::WIRED_PROPERTIES,
+                network_manager_proxies::IP4_CONFIG_PROPERTIES,
+                network_manager_proxies::IP6_CONFIG_PROPERTIES,
+            ],
+            read_details,
+        )
     }
 }

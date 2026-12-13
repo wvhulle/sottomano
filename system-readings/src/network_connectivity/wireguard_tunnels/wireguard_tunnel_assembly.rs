@@ -8,18 +8,17 @@ use super::{
     wireguard_kernel_dumps::{KernelTunnelStatus, kernel_wireguard_interfaces, read_kernel_tunnel},
 };
 use crate::{
-    SnapshotFetch, SnapshotSource,
-    delivery_cadence_drivers::{DeliveryCadence, PeriodicPolling},
+    PushPolledSource, Source,
     network_connectivity::network_manager_proxies::{
         self, ActivationState, ActiveWireguard, WireguardProfile,
     },
     system_protocol_clients::{
         dbus_desktop_buses::{SERVICE_ABSENT_ERRORS, SystemBus},
-        protocol_peer_reconnects::subscribed,
+        peer_subscription::subscribed,
     },
 };
 
-const WIREGUARD_POLLING: PeriodicPolling = PeriodicPolling::every(STATISTICS_RECHECK);
+const WIREGUARD_POLLING: Duration = STATISTICS_RECHECK;
 
 const KERNEL_TUNNEL_READS_IN_FLIGHT: usize = 4;
 const STATISTICS_RECHECK: Duration = Duration::from_secs(10);
@@ -94,26 +93,37 @@ const WATCHED_WIREGUARD_PROPERTIES: &[&str] = &[
     network_manager_proxies::ACTIVE_CONNECTION_PROPERTIES,
 ];
 
-impl SnapshotSource for Wireguard {
-    type Error = zbus::Error;
-    type StreamInputs = SystemBus;
+impl Source for Wireguard {
+    type SourceError = zbus::Error;
+    type SourceInputs = SystemBus;
 
     const NAME: &'static str = "WireGuard tunnel list";
+}
 
-    fn snapshot_stream(system_bus: SystemBus) -> impl Stream<Item = SnapshotFetch<Self>> + Send {
+impl PushPolledSource for Wireguard {
+    type PollState = ();
+
+    fn change_triggers(
+        inputs: &Self::SourceInputs,
+    ) -> impl Stream<Item = Result<(), Self::SourceError>> + Send + 'static + use<> {
+        let system_bus: SystemBus = inputs.clone();
         let signal_connection = system_bus.connection.clone();
-        let read_connection = system_bus.connection;
-        WIREGUARD_POLLING.triggered_deliveries(
-            subscribed(signal_connection, |signal_connection| async move {
-                network_manager_proxies::changes(&signal_connection, WATCHED_WIREGUARD_PROPERTIES)
-                    .await
-            }),
-            move || read_wireguard(read_connection.clone()),
-        )
+        subscribed(signal_connection, |signal_connection| async move {
+            network_manager_proxies::changes(&signal_connection, WATCHED_WIREGUARD_PROPERTIES).await
+        })
     }
 
-    fn delivery_cadence(&self) -> DeliveryCadence {
-        DeliveryCadence::LivePushWithRecheck(WIREGUARD_POLLING)
+    async fn poll(
+        inputs: &Self::SourceInputs,
+        _poll_state: &mut (),
+    ) -> Result<Self, Self::SourceError> {
+        let system_bus: SystemBus = inputs.clone();
+        let read_connection = system_bus.connection;
+        read_wireguard(read_connection.clone()).await
+    }
+
+    fn poll_period(&self) -> Duration {
+        WIREGUARD_POLLING
     }
 }
 

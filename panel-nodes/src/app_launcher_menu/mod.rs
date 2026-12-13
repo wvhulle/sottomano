@@ -1,4 +1,9 @@
-use sottomano_surfaces::hover_cards::hover_card_body::{SectionBadge, SectionBody};
+use sottomano_surfaces::{
+    background_runtime::clock::Clock, hover_cards::hover_card_body::SectionBody,
+};
+use sottomano_system_readings::{
+    ShellSource, desktop_windows_apps::desktop_entry_app_catalog::OpenAppWindows,
+};
 pub mod app_ranking;
 mod launch_usage;
 pub mod launcher_options;
@@ -94,6 +99,50 @@ fn launch_request(app: &LaunchableApp, config: &Config) -> CompositorRequest {
     }
 }
 
+pub struct ShownDesktopEntry<'launcher> {
+    app: &'launcher LaunchableApp,
+    open_windows: AppWindowsShown<'launcher>,
+}
+
+enum AppWindowsShown<'launcher> {
+    Open(&'launcher OpenAppWindows),
+    NoneOpen,
+}
+
+impl ShellSource for ShownDesktopEntry<'_> {}
+
+fn desktop_entry_body(
+    shown: &ShownDesktopEntry<'_>,
+    _config: &Config,
+    _clock: Clock,
+) -> SectionBody {
+    let app = shown.app;
+    let description_row = match &app.description {
+        AppDescription::Described(description) => {
+            vec![LabeledValue::new("Description", description.clone())]
+        }
+        AppDescription::Undescribed => Vec::new(),
+    };
+    let open_windows_row = match shown.open_windows {
+        AppWindowsShown::Open(open_windows) => vec![LabeledValue::new(
+            "Open windows",
+            open_windows.window_count.to_string(),
+        )],
+        AppWindowsShown::NoneOpen => Vec::new(),
+    };
+    let terminal_row = match app.launch_surface {
+        LaunchSurface::Terminal => vec![LabeledValue::new("Runs in", "a terminal".to_owned())],
+        LaunchSurface::Graphical => Vec::new(),
+    };
+    SectionBody::from(dictionary_table(
+        [LabeledValue::new("App", app.name.clone())]
+            .into_iter()
+            .chain(description_row)
+            .chain(open_windows_row)
+            .chain(terminal_row),
+    ))
+}
+
 impl AppLauncherMenu {
     pub fn load() -> Task<AppLauncherMessage> {
         Task::batch([
@@ -138,28 +187,24 @@ impl AppLauncherMenu {
     }
 
     #[must_use]
-    pub fn app_hover_card(&self, app_id: &str) -> Vec<Section> {
+    pub fn app_hover_card(&self, app_id: &str, config: &Config, clock: Clock) -> Vec<Section> {
         let Some(app) = self.catalog.iter().find(|app| app.app_id == app_id) else {
             return Vec::new();
         };
-        let mut entry_rows = vec![LabeledValue::new("App", app.name.clone())];
-        if let AppDescription::Described(description) = &app.description {
-            entry_rows.push(LabeledValue::new("Description", description.clone()));
-        }
-        if let Some(open_windows) = self.usage.open_windows.get(app_id) {
-            entry_rows.push(LabeledValue::new(
-                "Open windows",
-                open_windows.window_count.to_string(),
-            ));
-        }
-        if app.launch_surface == LaunchSurface::Terminal {
-            entry_rows.push(LabeledValue::new("Runs in", "a terminal".to_owned()));
-        }
-        vec![Section {
-            title: "Desktop entry",
-            badge: SectionBadge::ShellBuilt,
-            body: SectionBody::from(dictionary_table(entry_rows)),
-        }]
+        let shown_entry = ShownDesktopEntry {
+            app,
+            open_windows: match self.usage.open_windows.get(app_id) {
+                Some(open_windows) => AppWindowsShown::Open(open_windows),
+                None => AppWindowsShown::NoneOpen,
+            },
+        };
+        vec![Section::shell(
+            "Desktop entry",
+            &shown_entry,
+            config,
+            clock,
+            desktop_entry_body,
+        )]
     }
 
     pub fn update(&mut self, message: AppLauncherMessage, config: &Config) -> Action {

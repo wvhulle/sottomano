@@ -3,6 +3,7 @@ pub mod bluez_device_aliases;
 pub mod evdev_gamepad_devices;
 pub mod gamepad_input_machine;
 pub mod gamepad_input_stream;
+pub mod gamepad_roster;
 pub mod player_indicator_leds;
 pub mod playstation_player_leds;
 pub mod steam_dongle_hidraw;

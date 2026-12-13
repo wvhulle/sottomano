@@ -7,7 +7,7 @@ use diesel::{
 use thiserror::Error;
 
 use crate::{
-    hover_cards::hover_card_body::hover_card_source_delivery::AlertWatch,
+    hover_cards::hover_card_body::shown_hover_card::AlertWatch,
     indicator_group_identity::IndicatorGroupFamily,
 };
 
@@ -239,7 +239,7 @@ mod variant_list_tests {
 
     use super::{ALL_ALERT_WATCHES, ALL_FAMILIES};
     use crate::{
-        hover_cards::hover_card_body::hover_card_source_delivery::AlertWatch,
+        hover_cards::hover_card_body::shown_hover_card::AlertWatch,
         indicator_group_identity::IndicatorGroupFamily,
     };
 

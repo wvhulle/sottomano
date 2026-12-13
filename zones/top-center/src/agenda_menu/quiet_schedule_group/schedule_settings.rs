@@ -5,7 +5,7 @@ use sottomano_panel_nodes::group_indicators::{
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
-    hover_cards::hover_card_body::hover_card_source_delivery::HoverCard,
+    hover_cards::hover_card_body::shown_hover_card::HoverCard,
     indicator_group_identity::{IndicatorGroupFamily, NodeName},
 };
 use sottomano_toml_config::Config;
@@ -131,14 +131,11 @@ impl QuietScheduleGroup {
                         .hover_card(config, clock, (), &self.state),
                 )
             }
-            name => match [QuietSlider::Start, QuietSlider::End, QuietSlider::ScreenOff]
+            name => [QuietSlider::Start, QuietSlider::End, QuietSlider::ScreenOff]
                 .into_iter()
                 .map(|slider| self.slider_row(slider))
                 .find(|slider_row| slider_row.name() == *name)
-            {
-                Some(slider_row) => Some(slider_row.hover_card(config, clock, (), &self.state)),
-                None => None,
-            },
+                .map(|slider_row| slider_row.hover_card(config, clock, (), &self.state)),
         }
     }
 }

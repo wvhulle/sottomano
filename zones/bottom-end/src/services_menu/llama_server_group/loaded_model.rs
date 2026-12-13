@@ -3,12 +3,9 @@ use std::borrow::Cow;
 use corredo::popovers::{MenuRow, MenuRowContent};
 use iced::{Element, widget::Space};
 use sottomano_panel_nodes::{
-    group_indicators::{
-        node_tree::{
-            CardedNode, DrawPlacement, GroupState, IndicatorState, NodeAction, NodeStateMessage,
-            PanelItem, PanelNode,
-        },
-        subscribed_snapshot::SubscribedSnapshot,
+    group_indicators::node_tree::{
+        CardedNode, DrawPlacement, GroupState, IndicatorState, NodeAction, NodeStateMessage,
+        PanelItem, PanelNode,
     },
     huggingface_hub_sections::hugging_face_model_card_section,
 };
@@ -18,8 +15,9 @@ use sottomano_surfaces::{
     hover_cards::{
         hover_card_body::{
             Caption, Section, SectionBody, SectionContent, dictionary_table,
-            hover_card_source_delivery::HoverCard,
+            shown_hover_card::HoverCard,
         },
+        latest_source_value::LatestSourceValue,
         value_cells::{LabeledValue, ValueCell},
     },
     indicator_group_identity::NodeName,
@@ -97,9 +95,9 @@ pub struct ServedModelRow {
 
 #[derive(Default)]
 pub struct LoadedModelCards {
-    pub model_props: SubscribedSnapshot<LlamaModelProps>,
-    pub gguf_card: SubscribedSnapshot<GgufModelCard>,
-    pub base_model_card: SubscribedSnapshot<HuggingFaceModelCard>,
+    pub model_props: LatestSourceValue<LlamaModelProps>,
+    pub gguf_card: LatestSourceValue<GgufModelCard>,
+    pub base_model_card: LatestSourceValue<HuggingFaceModelCard>,
 }
 
 impl LoadedModelCards {
@@ -116,7 +114,7 @@ impl LoadedModelCards {
 #[derive(Clone, Copy)]
 pub struct ServedModelFromParent<'parent> {
     pub server: &'parent LlamaServer,
-    pub server_snapshot: &'parent SubscribedSnapshot<LlamaServer>,
+    pub server_snapshot: &'parent LatestSourceValue<LlamaServer>,
     pub endpoint: &'parent str,
     pub model_cards: &'parent LoadedModelCards,
 }
@@ -224,22 +222,30 @@ impl CardedNode for ServedModelRow {
                             )]),
                     ))
                 }),
-                from_parent
-                    .server_snapshot
-                    .derived_section(|available: &AvailableLlamaModels| {
-                        if available.models.is_empty() {
-                            return SectionBody {
-                                caption: Caption::Uncaptioned,
-                                content: SectionContent::Paragraph("no other models listed".into()),
-                            };
+                from_parent.server_snapshot.titled_section(
+                    "Available models",
+                    |server_snapshot_value| {
+                        let available = &AvailableLlamaModels::from(server_snapshot_value);
+                        {
+                            if available.models.is_empty() {
+                                return SectionBody {
+                                    caption: Caption::Uncaptioned,
+                                    content: SectionContent::Paragraph(
+                                        "no other models listed".into(),
+                                    ),
+                                };
+                            }
+                            SectionBody::from(dictionary_table(available.models.iter().map(
+                                |model| {
+                                    LabeledValue::new(
+                                        model.id.clone(),
+                                        llama_model_status_cell(model.status),
+                                    )
+                                },
+                            )))
                         }
-                        SectionBody::from(dictionary_table(available.models.iter().map(|model| {
-                            LabeledValue::new(
-                                model.id.clone(),
-                                llama_model_status_cell(model.status),
-                            )
-                        })))
-                    }),
+                    },
+                ),
             ]
             .into_iter()
             .chain(from_parent.model_cards.sections()),

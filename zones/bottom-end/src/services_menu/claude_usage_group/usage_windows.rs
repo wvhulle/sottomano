@@ -1,4 +1,4 @@
-use std::{iter::once, path::PathBuf};
+use std::{iter::once, sync::Arc};
 
 use chrono::{DateTime, Utc};
 use corredo::popovers::{MenuRow, MenuRowContent};
@@ -10,16 +10,16 @@ use sottomano_panel_nodes::group_indicators::{
         BusLink, CardedNode, DrawPlacement, GroupState, IndicatorState, Liveness, NodeAction,
         NodeStateMessage, NodeValue, PanelItem, PanelNode, Presence,
     },
-    subscribed_snapshot::SubscribedSnapshot,
 };
 use sottomano_surfaces::{
-    background_runtime::clock::Clock,
+    background_runtime::{background_work::polled_subscription, clock::Clock},
     glyph_icons::phosphor::{Phosphor, Weight},
     hover_cards::{
         hover_card_body::{
             Caption, Section, SectionBody, SectionContent, dictionary_table,
-            hover_card_source_delivery::HoverCard,
+            shown_hover_card::HoverCard,
         },
+        latest_source_value::LatestSourceValue,
         value_cells::{LabeledValue, ValueCell},
     },
     indicator_group_identity::NodeName,
@@ -29,7 +29,7 @@ use sottomano_surfaces::{
     },
 };
 use sottomano_system_readings::{
-    SnapshotFetch, SnapshotSource,
+    Source,
     ai_usage_spend::{
         claude_usage::{
             ClaudeExtraUsage, ClaudeSessionWindow, ClaudeSonnetWindow, ClaudeUsageWindows,
@@ -65,31 +65,39 @@ fn plan_section(windows: &ClaudeUsageWindows) -> SectionBody {
     }
 }
 
-fn window_sections(windows: &SubscribedSnapshot<ClaudeUsageWindows>, clock: Clock) -> [Section; 5] {
+fn window_sections(windows: &LatestSourceValue<ClaudeUsageWindows>, clock: Clock) -> [Section; 5] {
     let now = clock.utc();
     [
         windows.section(plan_section),
-        windows.derived_section(|session: &ClaudeSessionWindow| {
+        windows.titled_section("Session window", |windows_value| {
+            let session = &ClaudeSessionWindow::from(windows_value);
             window_section(&session.window, session.quota(now).as_ref(), now)
         }),
-        windows.derived_section(|weekly: &ClaudeWeeklyWindow| {
+        windows.titled_section("Weekly window", |windows_value| {
+            let weekly = &ClaudeWeeklyWindow::from(windows_value);
             window_section(&weekly.window, weekly.quota(now).as_ref(), now)
         }),
-        windows.derived_section(|sonnet: &ClaudeSonnetWindow| match &sonnet.window {
-            SonnetWindow::Tracked(window) => {
-                window_section(window, sonnet.quota(now).as_ref(), now)
+        windows.titled_section("Weekly Sonnet window", |windows_value| {
+            let sonnet = &ClaudeSonnetWindow::from(windows_value);
+            match &sonnet.window {
+                SonnetWindow::Tracked(window) => {
+                    window_section(window, sonnet.quota(now).as_ref(), now)
+                }
+                SonnetWindow::Untracked => SectionBody {
+                    caption: Caption::Uncaptioned,
+                    content: SectionContent::Paragraph("no separate Sonnet limit".into()),
+                },
             }
-            SonnetWindow::Untracked => SectionBody {
-                caption: Caption::Uncaptioned,
-                content: SectionContent::Paragraph("no separate Sonnet limit".into()),
-            },
         }),
-        windows.derived_section(|extra: &ClaudeExtraUsage| match &extra.offer {
-            ExtraUsageOffer::Taken(extra) => extra_section(extra),
-            ExtraUsageOffer::NeverUsed => SectionBody {
-                caption: Caption::Uncaptioned,
-                content: SectionContent::Paragraph("extra usage never used".into()),
-            },
+        windows.titled_section("Extra usage", |windows_value| {
+            let extra = &ClaudeExtraUsage::from(windows_value);
+            match &extra.offer {
+                ExtraUsageOffer::Taken(extra) => extra_section(extra),
+                ExtraUsageOffer::NeverUsed => SectionBody {
+                    caption: Caption::Uncaptioned,
+                    content: SectionContent::Paragraph("extra usage never used".into()),
+                },
+            }
         }),
     ]
 }
@@ -135,7 +143,7 @@ fn extra_section(extra: &ExtraUsage) -> SectionBody {
 }
 
 pub struct UsageWindowsRow {
-    pub windows: SubscribedSnapshot<ClaudeUsageWindows>,
+    pub windows: LatestSourceValue<ClaudeUsageWindows>,
     pub credentials: StoredSecret,
     pub state: IndicatorState,
     pub system_bus: BusLink<SystemBus>,
@@ -143,7 +151,7 @@ pub struct UsageWindowsRow {
 
 #[derive(Debug, Clone)]
 pub enum UsageWindowsMessage {
-    Windows(Box<SnapshotFetch<ClaudeUsageWindows>>),
+    Windows(Box<Result<Arc<ClaudeUsageWindows>, <ClaudeUsageWindows as Source>::SourceError>>),
     State(NodeStateMessage),
 }
 
@@ -234,7 +242,7 @@ impl PanelNode for UsageWindowsRow {
     ) -> NodeAction<UsageWindowsMessage> {
         match message {
             UsageWindowsMessage::Windows(delivery) => {
-                self.windows.receive(*delivery, clock);
+                self.windows.receive_polled(*delivery, clock);
                 let Some(windows) = self.windows.get() else {
                     return NodeAction::None;
                 };
@@ -262,10 +270,12 @@ impl PanelNode for UsageWindowsRow {
             Liveness::Closed => Subscription::none(),
             Liveness::Open | Liveness::Shown => self
                 .system_bus
-                .keyed_snapshot_subscription::<ClaudeUsageWindows, PathBuf>(
-                    credentials.clone(),
-                    |bus, inputs| OnBus { bus, inputs },
-                )
+                .subscription(|bus| {
+                    let subscription_key = credentials.clone();
+                    let inputs = subscription_key.clone();
+                    polled_subscription::<ClaudeUsageWindows>(OnBus { bus, inputs })
+                        .with(subscription_key)
+                })
                 .map(|(_credentials, delivery)| UsageWindowsMessage::Windows(Box::new(delivery))),
         }
     }

@@ -16,9 +16,9 @@ use sottomano_surfaces::{
     hover_cards::{
         MouseGesture,
         hover_card_body::{
-            Caption, SectionBody, SectionContent, dictionary_table,
-            hover_card_source_delivery::HoverCard,
+            Caption, SectionBody, SectionContent, dictionary_table, shown_hover_card::HoverCard,
         },
+        latest_source_value::LatestSourceValue,
         value_cells::{LabeledValue, ValueCell},
     },
     indicator_group_identity::NodeName,
@@ -36,7 +36,6 @@ use sottomano_system_readings::network_connectivity::{
 use sottomano_toml_config::{Config, severity::Severity};
 
 use super::{
-    TailnetReadings,
     exit_lan_access::{lan_access_entry, running_exit_node_choices},
     tailnet_presses::{TailnetPress, TailnetRowMessage},
 };
@@ -98,11 +97,11 @@ impl ExitNodeChoice {
     fn value_view<'node>(
         &'node self,
         config: &'node Config,
-        readings: &'node TailnetReadings,
+        exit_nodes: &'node LatestSourceValue<TailscaleExitNodes>,
         gestures: &NodeGestures<'node, TailnetRowMessage>,
     ) -> Element<'node, TailnetRowMessage> {
-        NodeValue::from(&readings.exit_nodes).view(config, |_| {
-            let Some(exit_node_choices) = running_exit_node_choices(readings) else {
+        NodeValue::from(exit_nodes).view(config, |_| {
+            let Some(exit_node_choices) = running_exit_node_choices(exit_nodes) else {
                 return Space::new().into();
             };
             match exit_node_choices.control_for_option(&self.option) {
@@ -118,7 +117,7 @@ impl ExitNodeChoice {
 
 impl PanelNode for ExitNodeChoice {
     type Message = TailnetRowMessage;
-    type FromParent<'parent> = &'parent TailnetReadings;
+    type FromParent<'parent> = &'parent LatestSourceValue<TailscaleExitNodes>;
     type ParentState<'parent> = &'parent GroupState;
 
     fn gestures<'node>(
@@ -126,8 +125,8 @@ impl PanelNode for ExitNodeChoice {
         _config: &'node Config,
         from_parent: Self::FromParent<'node>,
     ) -> NodeGestures<'node, TailnetRowMessage> {
-        let readings = from_parent;
-        let Some(exit_node_choices) = running_exit_node_choices(readings) else {
+        let exit_nodes = from_parent;
+        let Some(exit_node_choices) = running_exit_node_choices(exit_nodes) else {
             return NodeGestures::default();
         };
         NodeGestures {
@@ -210,8 +209,8 @@ impl CardedNode for ExitNodeChoice {
         from_parent: Self::FromParent<'node>,
         _parent_state: Self::ParentState<'node>,
     ) -> HoverCard {
-        let readings = from_parent;
-        let sections = [readings.exit_nodes.section(|exit_nodes| match exit_nodes {
+        let exit_nodes = from_parent;
+        let sections = [exit_nodes.section(|exit_nodes| match exit_nodes {
             TailscaleExitNodes::Running(exit_node_choices) => {
                 self.status_section(exit_node_choices)
             }

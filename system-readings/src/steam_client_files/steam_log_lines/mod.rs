@@ -16,6 +16,8 @@ pub struct SteamAppId {
     pub number: u32,
 }
 
+impl crate::ShellSource for SteamAppId {}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum LogLineShape<'line> {
     Stamped {

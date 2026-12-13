@@ -1,4 +1,4 @@
-use std::path::PathBuf;
+use std::{path::PathBuf, sync::Arc};
 
 use corredo::{
     popovers::{MenuRow, MenuRowContent, MenuRowEmphasis},
@@ -8,24 +8,22 @@ use iced::{
     Alignment, Element, Subscription, Task,
     widget::{Row, Space},
 };
-use sottomano_panel_nodes::group_indicators::{
-    node_tree::{
-        BusLink, DrawPlacement, GroupState, IndicatorState, Liveness, NodeAction, NodeStateMessage,
-        NodeValue, PanelItem, PanelNode, PinState, Presence,
-    },
-    subscribed_snapshot::SubscribedSnapshot,
+use sottomano_panel_nodes::group_indicators::node_tree::{
+    BusLink, DrawPlacement, GroupState, IndicatorState, Liveness, NodeAction, NodeStateMessage,
+    NodeValue, PanelItem, PanelNode, PinState, Presence,
 };
 use sottomano_surfaces::{
     background_runtime::{
-        background_work::{first_delivery, snapshot_subscription},
+        background_work::{first_polled_value, polled_subscription},
         clock::Clock,
     },
     glyph_icons::{icon_glyph::IconGlyph, simple_icons::SimpleIcon},
+    hover_cards::latest_source_value::LatestSourceValue,
     indicator_group_identity::{IndicatorGroupFamily, IndicatorGroupIdentity, NodeName},
     shell_theme::menu_row_metrics::menu_metrics,
 };
 use sottomano_system_readings::{
-    SnapshotFetch,
+    Source,
     network_connectivity::{tailscale_exit_nodes::TailscaleExitNodes, tailscale_status::Tailscale},
 };
 use sottomano_toml_config::Config;
@@ -54,13 +52,9 @@ mod tailnet_membership;
 pub mod tailnet_presses;
 mod tailnet_rows;
 
-pub struct TailnetReadings {
-    pub tailscale: SubscribedSnapshot<Tailscale>,
-    pub exit_nodes: SubscribedSnapshot<TailscaleExitNodes>,
-}
-
 pub struct TailnetGroup {
-    pub readings: TailnetReadings,
+    pub tailscale: LatestSourceValue<Tailscale>,
+    pub exit_nodes: LatestSourceValue<TailscaleExitNodes>,
     pub membership: TailscaleMembership,
     pub own_node: OwnNode,
     pub inbound_access: InboundAccess,
@@ -72,8 +66,8 @@ pub struct TailnetGroup {
 
 #[derive(Debug, Clone)]
 pub enum TailnetMessage {
-    Tailscale(SnapshotFetch<Tailscale>),
-    ExitNodes(SnapshotFetch<TailscaleExitNodes>),
+    Tailscale(Result<Arc<Tailscale>, <Tailscale as Source>::SourceError>),
+    ExitNodes(Result<Arc<TailscaleExitNodes>, <TailscaleExitNodes as Source>::SourceError>),
     Membership(TailnetRowMessage),
     OwnNode(NodeStateMessage),
     InboundAccess(InboundAccessMessage),
@@ -90,7 +84,7 @@ impl From<NodeStateMessage> for TailnetMessage {
 }
 
 #[must_use]
-pub fn running_presence(tailscale: &SubscribedSnapshot<Tailscale>) -> Presence {
+pub fn running_presence(tailscale: &LatestSourceValue<Tailscale>) -> Presence {
     match NodeValue::from(tailscale).unlisted_while_missing() {
         NodeValue::Fresh(Tailscale::Running(_)) | NodeValue::Stale(Tailscale::Running(_)) => {
             Presence::Listed
@@ -104,8 +98,8 @@ pub fn running_presence(tailscale: &SubscribedSnapshot<Tailscale>) -> Presence {
 
 fn refreshed_feeds() -> Task<TailnetMessage> {
     Task::batch([
-        first_delivery::<Tailscale>(()).map(TailnetMessage::Tailscale),
-        first_delivery::<TailscaleExitNodes>(()).map(TailnetMessage::ExitNodes),
+        first_polled_value::<Tailscale>(()).map(TailnetMessage::Tailscale),
+        first_polled_value::<TailscaleExitNodes>(()).map(TailnetMessage::ExitNodes),
     ])
 }
 
@@ -127,10 +121,8 @@ impl TailnetGroup {
         let state = GroupState::from(IndicatorGroupIdentity::sole(IndicatorGroupFamily::Tailnet));
         let row_state = |name| IndicatorState::from(state.row_key(NodeName::fixed(name)));
         Self {
-            readings: TailnetReadings {
-                tailscale: SubscribedSnapshot::default(),
-                exit_nodes: SubscribedSnapshot::default(),
-            },
+            tailscale: LatestSourceValue::default(),
+            exit_nodes: LatestSourceValue::default(),
             membership: TailscaleMembership {
                 state: row_state(TailscaleMembership::NAME),
             },
@@ -138,7 +130,7 @@ impl TailnetGroup {
                 state: row_state(OwnNode::NAME),
             },
             inbound_access: InboundAccess {
-                inbound_access: SubscribedSnapshot::default(),
+                inbound_access: LatestSourceValue::default(),
                 state: row_state(InboundAccess::NAME),
             },
             policy_file: PolicyFile {
@@ -260,12 +252,12 @@ impl PanelNode for TailnetGroup {
     ) -> NodeAction<TailnetMessage> {
         match message {
             TailnetMessage::Tailscale(delivery) => {
-                self.readings.tailscale.receive(delivery, clock);
+                self.tailscale.receive_polled(delivery, clock);
                 NodeAction::None
             }
             TailnetMessage::ExitNodes(delivery) => {
-                self.readings.exit_nodes.receive(delivery, clock);
-                self.exit_node_rows.reconcile(&self.readings, &self.state);
+                self.exit_nodes.receive_polled(delivery, clock);
+                self.exit_node_rows.reconcile(&self.exit_nodes, &self.state);
                 NodeAction::None
             }
             TailnetMessage::Membership(TailnetRowMessage::Press(press))
@@ -334,8 +326,8 @@ impl PanelNode for TailnetGroup {
         .any(|liveness| liveness != Liveness::Closed);
         let shared_readings = if readers_live {
             Subscription::batch([
-                snapshot_subscription::<Tailscale>(()).map(TailnetMessage::Tailscale),
-                snapshot_subscription::<TailscaleExitNodes>(()).map(TailnetMessage::ExitNodes),
+                polled_subscription::<Tailscale>(()).map(TailnetMessage::Tailscale),
+                polled_subscription::<TailscaleExitNodes>(()).map(TailnetMessage::ExitNodes),
             ])
         } else {
             Subscription::none()

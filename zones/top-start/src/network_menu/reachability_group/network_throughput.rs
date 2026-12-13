@@ -13,10 +13,8 @@ use sottomano_surfaces::{
     background_runtime::clock::Clock,
     glyph_icons::phosphor::{Phosphor, Weight},
     hover_cards::{
-        hover_card_body::{
-            Section, SectionBadge, SectionBody, dictionary_table,
-            hover_card_source_delivery::HoverCard,
-        },
+        hover_card_body::{SectionBody, dictionary_table, shown_hover_card::HoverCard},
+        latest_source_value::LatestSourceValue,
         value_cells::LabeledValue,
     },
     indicator_group_identity::NodeName,
@@ -41,7 +39,7 @@ use uom::si::{
 };
 
 use super::{
-    ReachabilityReadings,
+    metered_volume_tally::MeteredVolumeTally,
     sqlite_daily_metered_traffic::{MeteredVolumeTotals, TransferTotals},
 };
 
@@ -135,20 +133,18 @@ impl DirectionThroughput {
         }
     }
 
-    fn value<'readings>(
+    fn value<'source>(
         &self,
-        readings: &'readings ReachabilityReadings,
-    ) -> NodeValue<'readings, InterfaceThroughput> {
+        throughput: &'source LatestSourceValue<InterfaceThroughput>,
+    ) -> NodeValue<'source, InterfaceThroughput> {
         match self.direction {
-            NetworkTrafficDirection::Download => NodeValue::from(&readings.throughput),
-            NetworkTrafficDirection::Upload => {
-                NodeValue::from(&readings.throughput).unlisted_while_missing()
-            }
+            NetworkTrafficDirection::Download => NodeValue::from(throughput),
+            NetworkTrafficDirection::Upload => NodeValue::from(throughput).unlisted_while_missing(),
         }
     }
 
-    pub fn presence(&self, readings: &ReachabilityReadings) -> Presence {
-        match self.value(readings) {
+    pub fn presence(&self, throughput: &LatestSourceValue<InterfaceThroughput>) -> Presence {
+        match self.value(throughput) {
             NodeValue::Missing(cause) => cause.presence(),
             NodeValue::Fresh(_) | NodeValue::Stale(_) | NodeValue::Valueless => Presence::Listed,
         }
@@ -157,13 +153,13 @@ impl DirectionThroughput {
     fn icon_view<'node>(
         &self,
         config: &Config,
-        readings: &ReachabilityReadings,
+        throughput: &LatestSourceValue<InterfaceThroughput>,
     ) -> Element<'node, NodeStateMessage> {
         let glyph = match self.direction {
             NetworkTrafficDirection::Upload => Phosphor::UploadSimple(Weight::Regular),
             NetworkTrafficDirection::Download => Phosphor::DownloadSimple(Weight::Regular),
         };
-        let look = match readings.throughput.get() {
+        let look = match throughput.get() {
             Some(samples) => throughput_state(self.throughput(samples)),
             None => StatusLook::default(),
         };
@@ -173,9 +169,9 @@ impl DirectionThroughput {
     fn value_view<'node>(
         &self,
         config: &'node Config,
-        readings: &'node ReachabilityReadings,
+        throughput: &'node LatestSourceValue<InterfaceThroughput>,
     ) -> Element<'node, NodeStateMessage> {
-        self.value(readings).view(config, |samples| {
+        self.value(throughput).view(config, |samples| {
             let throughput = self.throughput(samples);
             Gauge::new(
                 Ratio::new::<ratio>(f64::from(throughput.peak_fraction())),
@@ -193,7 +189,7 @@ impl DirectionThroughput {
 
 impl PanelNode for DirectionThroughput {
     type Message = NodeStateMessage;
-    type FromParent<'parent> = &'parent ReachabilityReadings;
+    type FromParent<'parent> = ThroughputFromParent<'parent>;
     type ParentState<'parent> = &'parent GroupState;
 
     fn view<'node>(
@@ -207,15 +203,17 @@ impl PanelNode for DirectionThroughput {
         match placement {
             DrawPlacement::MenuRow(layout) | DrawPlacement::MenuHeader(layout) => MenuRow::new(
                 MenuRowContent::new(self.name().to_string())
-                    .icon(move |_engagement| self.icon_view(config, from_parent))
-                    .value(self.value_view(config, from_parent))
+                    .icon(move |_engagement| self.icon_view(config, from_parent.throughput))
+                    .value(self.value_view(config, from_parent.throughput))
                     .toggles(self.state.toggles(config, parent_state)),
             )
             .view(layout, menu_metrics(config)),
-            DrawPlacement::PanelItem => PanelItem::new(self.icon_view(config, from_parent))
-                .value(self.value_view(config, from_parent))
-                .view(&self.state, parent_state, config),
-            DrawPlacement::Handle(_) => self.value_view(config, from_parent),
+            DrawPlacement::PanelItem => {
+                PanelItem::new(self.icon_view(config, from_parent.throughput))
+                    .value(self.value_view(config, from_parent.throughput))
+                    .view(&self.state, parent_state, config)
+            }
+            DrawPlacement::Handle(_) => self.value_view(config, from_parent.throughput),
         }
     }
 
@@ -228,6 +226,12 @@ impl PanelNode for DirectionThroughput {
     ) -> NodeAction<NodeStateMessage> {
         self.state.update(message, parent_state)
     }
+}
+
+#[derive(Clone, Copy)]
+pub struct ThroughputFromParent<'parent> {
+    pub throughput: &'parent LatestSourceValue<InterfaceThroughput>,
+    pub metered_volume: &'parent MeteredVolumeTally,
 }
 
 impl CardedNode for DirectionThroughput {
@@ -245,24 +249,20 @@ impl CardedNode for DirectionThroughput {
         from_parent: Self::FromParent<'node>,
         _parent_state: Self::ParentState<'node>,
     ) -> HoverCard {
-        let readings = from_parent;
-        let metered = readings
+        let metered = from_parent
             .throughput
             .get()
             .and_then(|samples| match samples.metering {
-                Metering::Metered => {
-                    readings
-                        .metered_volume
-                        .displayed_totals()
-                        .map(|totals| Section {
-                            title: METERED_CONNECTION_TITLE,
-                            badge: SectionBadge::ShellBuilt,
-                            body: metered_section(&totals, self.throughput(samples).direction),
+                Metering::Metered => from_parent.metered_volume.displayed_totals().map(|totals| {
+                    from_parent
+                        .throughput
+                        .titled_section(METERED_CONNECTION_TITLE, |_| {
+                            metered_section(&totals, self.throughput(samples).direction)
                         })
-                }
+                }),
                 Metering::Unmetered => None,
             });
-        let rate = readings
+        let rate = from_parent
             .throughput
             .section(|samples| throughput_rate_section(self.throughput(samples)));
         self.gestures(config, from_parent)

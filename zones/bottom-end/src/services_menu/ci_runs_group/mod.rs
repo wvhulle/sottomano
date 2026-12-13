@@ -1,7 +1,11 @@
+use std::sync::Arc;
+
 use corredo::engagement::Engagement;
 use sottomano_panel_nodes::group_indicators::node_tree::{BusLink, CardedNode};
-use sottomano_surfaces::hover_cards::hover_card_body::hover_card_source_delivery::HoverCard;
-use sottomano_system_readings::system_protocol_clients::dbus_desktop_buses::DesktopBuses;
+use sottomano_surfaces::hover_cards::hover_card_body::shown_hover_card::HoverCard;
+use sottomano_system_readings::{
+    Source, system_protocol_clients::dbus_desktop_buses::DesktopBuses,
+};
 mod ci_runner_watches;
 mod ci_task;
 pub mod discovered_systemd_services;
@@ -32,17 +36,14 @@ use sottomano_surfaces::{
     indicator_group_identity::{IndicatorGroupFamily, IndicatorGroupIdentity, NodeName},
     shell_theme::menu_row_metrics::menu_metrics,
 };
-use sottomano_system_readings::{
-    SnapshotFetch,
-    ci_runner_tasks::{
-        RunnerAccess, forgejo_runner_tasks::ForgejoRunnerTasks,
-        woodpecker_agent_tasks::WoodpeckerAgentTasks,
-    },
+use sottomano_system_readings::ci_runner_tasks::{
+    RunnerAccess, forgejo_runner_tasks::ForgejoRunnerTasks,
+    woodpecker_agent_tasks::WoodpeckerAgentTasks,
 };
 use sottomano_toml_config::Config;
 
 use self::{
-    ci_task::{CiTaskMessage, CiTaskRow, WatchedCiRunner, task_indicator_name},
+    ci_task::{CiTaskFromParent, CiTaskMessage, CiTaskRow, WatchedCiRunner, task_indicator_name},
     discovered_systemd_services::{DiscoveredSystemdServices, ScopedServiceCommands},
     runner_failure::{CiRunnerFailureRow, CiRunnerFromParent},
 };
@@ -62,8 +63,14 @@ pub struct CiRunsGroup {
 #[derive(Debug, Clone)]
 pub enum CiRunsMessage {
     Services(ScopedServiceCommands),
-    WoodpeckerRunner(String, SnapshotFetch<WoodpeckerAgentTasks>),
-    ForgejoRunner(String, SnapshotFetch<ForgejoRunnerTasks>),
+    WoodpeckerRunner(
+        String,
+        Result<Arc<WoodpeckerAgentTasks>, <WoodpeckerAgentTasks as Source>::SourceError>,
+    ),
+    ForgejoRunner(
+        String,
+        Result<Arc<ForgejoRunnerTasks>, <ForgejoRunnerTasks as Source>::SourceError>,
+    ),
     Task(String, CiTaskMessage),
     RunnerFailure(String, NodeStateMessage),
     State(NodeStateMessage),
@@ -205,7 +212,13 @@ impl CiRunsGroup {
                     Some(placed(
                         &task_row.state,
                         task_row
-                            .view(config, clock, place, task, &self.state)
+                            .view(
+                                config,
+                                clock,
+                                place,
+                                CiTaskFromParent { watched, task },
+                                &self.state,
+                            )
                             .map(move |message| CiRunsMessage::Task(run_label.clone(), message)),
                     ))
                 });
@@ -305,7 +318,7 @@ impl PanelNode for CiRunsGroup {
     ) -> NodeAction<CiRunsMessage> {
         match message {
             CiRunsMessage::Services(scoped_commands) => {
-                self.services.receive(scoped_commands, clock);
+                self.services.receive_pushed(scoped_commands);
                 self.woodpecker_watches.adopt_discovered(&self.services);
                 self.forgejo_watches.adopt_discovered(&self.services);
                 self.reconcile_rows();
@@ -416,13 +429,20 @@ impl CiRunsGroup {
         });
         let task_card = || {
             self.watched_runners()
-                .flat_map(|watched| watched.runner.tasks.iter())
-                .find_map(|task| {
+                .flat_map(|watched| {
+                    watched
+                        .runner
+                        .tasks
+                        .iter()
+                        .map(move |task| CiTaskFromParent { watched, task })
+                })
+                .find_map(|from_parent| {
+                    let task = from_parent.task;
                     let task_row = self
                         .task_rows
                         .get(&task.run_label)
                         .filter(|task_row| task_row.name() == *row)?;
-                    Some(task_row.hover_card(config, clock, task, &self.state))
+                    Some(task_row.hover_card(config, clock, from_parent, &self.state))
                 })
         };
         failure_card.or_else(task_card)

@@ -19,7 +19,7 @@ use sottomano_surfaces::{
         icon_glyph::IconGlyph,
         phosphor::{Phosphor, Weight},
     },
-    hover_cards::hover_card_body::hover_card_source_delivery::HoverCard,
+    hover_cards::hover_card_body::shown_hover_card::HoverCard,
     indicator_group_identity::NodeName,
     localized_text::localized_durations::duration_text,
     shell_theme::{
@@ -34,7 +34,7 @@ use sottomano_system_readings::login_session_presence::{
 };
 use sottomano_toml_config::{Config, severity::Severity};
 
-use super::IdleReadings;
+use super::IdleChainState;
 
 pub(super) const SYSTEM_HIBERNATE_DELAY_NAME: &str = "System hibernate delay";
 pub(super) const HIBERNATE_DELAY_FAILURE_NAME: &str = "Hibernate delay not changed";
@@ -94,12 +94,12 @@ pub enum SystemDelayShown {
     Hidden,
 }
 
-pub enum DelayFailureShown<'readings> {
-    Shown(&'readings str),
+pub enum DelayFailureShown<'chain_state> {
+    Shown(&'chain_state str),
     Hidden,
 }
 
-impl IdleReadings {
+impl IdleChainState {
     #[must_use]
     pub fn system_delay_shown(&self) -> SystemDelayShown {
         let StageSchedule::AsleepAfterStandby { asleep_for } =
@@ -144,15 +144,15 @@ pub struct SystemHibernateDelayRow {
 }
 
 impl SystemHibernateDelayRow {
-    fn shown_face(readings: &IdleReadings, locale: Locale) -> HibernateDelayFace {
-        match readings.system_delay_shown() {
+    fn shown_face(chain_state: &IdleChainState, locale: Locale) -> HibernateDelayFace {
+        match chain_state.system_delay_shown() {
             SystemDelayShown::Shown {
                 wanted_delay,
                 system_delay,
             } => hibernate_delay_face(
                 wanted_delay,
                 system_delay,
-                &readings.hibernate_delay_apply,
+                &chain_state.hibernate_delay_apply,
                 locale,
             ),
             SystemDelayShown::Hidden => HibernateDelayFace {
@@ -165,7 +165,7 @@ impl SystemHibernateDelayRow {
 
 impl PanelNode for SystemHibernateDelayRow {
     type Message = NodeStateMessage;
-    type FromParent<'parent> = &'parent IdleReadings;
+    type FromParent<'parent> = &'parent IdleChainState;
     type ParentState<'parent> = &'parent GroupState;
 
     fn view<'node>(
@@ -178,9 +178,9 @@ impl PanelNode for SystemHibernateDelayRow {
     ) -> Element<'node, NodeStateMessage> {
         fn value_view<'node>(
             config: &Config,
-            readings: &IdleReadings,
+            chain_state: &IdleChainState,
         ) -> Element<'node, NodeStateMessage> {
-            let face = SystemHibernateDelayRow::shown_face(readings, config.calendar.locale);
+            let face = SystemHibernateDelayRow::shown_face(chain_state, config.calendar.locale);
             panel_figures(&config.theme.font, face.readout_text)
                 .style(face.status_look.text_style())
                 .into()
@@ -249,7 +249,7 @@ const FAILED_LOOK: StatusLook = StatusLook {
 
 impl PanelNode for HibernateDelayFailureRow {
     type Message = NodeStateMessage;
-    type FromParent<'parent> = &'parent IdleReadings;
+    type FromParent<'parent> = &'parent IdleChainState;
     type ParentState<'parent> = &'parent GroupState;
 
     fn view<'node>(
@@ -262,9 +262,9 @@ impl PanelNode for HibernateDelayFailureRow {
     ) -> Element<'node, NodeStateMessage> {
         fn value_view<'node>(
             config: &Config,
-            readings: &IdleReadings,
+            chain_state: &IdleChainState,
         ) -> Element<'node, NodeStateMessage> {
-            match readings.delay_failure_shown() {
+            match chain_state.delay_failure_shown() {
                 DelayFailureShown::Shown(_) => failure_marker(config, FAILED_LOOK),
                 DelayFailureShown::Hidden => Space::new().into(),
             }

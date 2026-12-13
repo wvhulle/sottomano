@@ -1,12 +1,13 @@
-use sottomano_panel_nodes::group_indicators::{
-    node_tree::NodeValue, snapshot_absence::AbsenceCause, subscribed_snapshot::SubscribedSnapshot,
+use sottomano_panel_nodes::group_indicators::node_tree::{MissingCause, NodeValue};
+use sottomano_surfaces::hover_cards::{
+    hover_card_body::{Caption, Section, SectionBody, SectionContent},
+    latest_source_value::LatestSourceValue,
 };
-use sottomano_surfaces::hover_cards::hover_card_body::{Section, SectionBody};
 use sottomano_system_readings::{
-    SnapshotSource,
+    Source,
     cpu_memory_compute::pci_gpu_samples::{
-        GpuClockSpeed, GpuHandle, GpuMemory, GpuModel, GpuPowerDraw, GpuPowerReading,
-        GpuRuntimePower, GpuSnapshot, GpuTemperatureReading,
+        Error as GpuHandleError, GpuClockSpeed, GpuDiscovery, GpuHandle, GpuMemory, GpuModel,
+        GpuPowerDraw, GpuPowerReading, GpuRuntimePower, GpuSnapshot, GpuTemperatureReading,
     },
 };
 
@@ -15,14 +16,15 @@ use super::{gpu_clock_speed::GpuClockLabel, gpu_temperature::GpuTemperatureLabel
 pub enum GpuDeviceAccess {
     Readable {
         handle: GpuHandle,
-        snapshot: SubscribedSnapshot<GpuSnapshot>,
+        snapshot: LatestSourceValue<GpuSnapshot>,
     },
     Unreadable {
-        handle_failure: AbsenceCause<GpuSnapshot>,
+        handle_failure: GpuHandleError,
     },
 }
 
 pub struct GpuDevice {
+    pub discovery: LatestSourceValue<GpuDiscovery>,
     pub model: GpuModel,
     pub access: GpuDeviceAccess,
     pub runtime_power: GpuRuntimePower,
@@ -39,7 +41,7 @@ impl GpuDevice {
     pub fn snapshot_value(&self) -> NodeValue<'_, GpuSnapshot> {
         match &self.access {
             GpuDeviceAccess::Readable { snapshot, .. } => NodeValue::from(snapshot),
-            GpuDeviceAccess::Unreadable { handle_failure } => NodeValue::from(handle_failure),
+            GpuDeviceAccess::Unreadable { .. } => NodeValue::Missing(MissingCause::Failed),
         }
     }
 
@@ -54,7 +56,11 @@ impl GpuDevice {
         match &self.access {
             GpuDeviceAccess::Readable { snapshot, .. } => snapshot.section(describe),
             GpuDeviceAccess::Unreadable { handle_failure } => {
-                handle_failure.source_state(GpuSnapshot::NAME)
+                self.discovery
+                    .titled_section(GpuSnapshot::NAME, |_| SectionBody {
+                        caption: Caption::Uncaptioned,
+                        content: SectionContent::Paragraph(handle_failure.to_string()),
+                    })
             }
         }
     }

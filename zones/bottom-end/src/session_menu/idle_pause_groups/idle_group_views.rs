@@ -5,8 +5,7 @@ use sottomano_panel_nodes::group_indicators::{
     row_selection::RowSelection,
 };
 use sottomano_surfaces::{
-    background_runtime::clock::Clock,
-    hover_cards::hover_card_body::hover_card_source_delivery::HoverCard,
+    background_runtime::clock::Clock, hover_cards::hover_card_body::shown_hover_card::HoverCard,
     indicator_group_identity::NodeName,
 };
 use sottomano_system_readings::login_session_presence::idle_session_actions::IdleAction;
@@ -35,7 +34,7 @@ impl IdlePauseGroups {
                 vec![placed(
                     &self.standby.state,
                     self.standby
-                        .view(config, clock, place, &self.readings, &self.state)
+                        .view(config, clock, place, &self.chain_state, &self.state)
                         .map(IdlePauseMessage::Standby),
                 )]
             }
@@ -52,7 +51,7 @@ impl IdlePauseGroups {
                 placed(
                     &timer_row.state,
                     timer_row
-                        .view(config, clock, place, &self.readings, &self.state)
+                        .view(config, clock, place, &self.chain_state, &self.state)
                         .map(move |message| IdlePauseMessage::StageTimer(stage, message)),
                 )
             });
@@ -68,13 +67,13 @@ impl IdlePauseGroups {
             IdleAction::PowerOff
                 if selection.admits(self.scheduled_shutdown.state.effective_pin(&self.state)) =>
             {
-                self.readings
+                self.chain_state
                     .scheduled_shutdown()
                     .map(|_| {
                         placed(
                             &self.scheduled_shutdown.state,
                             self.scheduled_shutdown
-                                .view(config, clock, place, &self.readings, &self.state)
+                                .view(config, clock, place, &self.chain_state, &self.state)
                                 .map(IdlePauseMessage::ScheduledShutdown),
                         )
                     })
@@ -103,7 +102,7 @@ impl IdlePauseGroups {
         selection: RowSelection,
         placed: &impl Fn(&IndicatorState, Element<'node, IdlePauseMessage>) -> Placed,
     ) -> Vec<Placed> {
-        let system_delay = match self.readings.system_delay_shown() {
+        let system_delay = match self.chain_state.system_delay_shown() {
             SystemDelayShown::Shown { .. }
                 if selection
                     .admits(self.system_hibernate_delay.state.effective_pin(&self.state)) =>
@@ -111,13 +110,13 @@ impl IdlePauseGroups {
                 vec![placed(
                     &self.system_hibernate_delay.state,
                     self.system_hibernate_delay
-                        .view(config, clock, place, &self.readings, &self.state)
+                        .view(config, clock, place, &self.chain_state, &self.state)
                         .map(IdlePauseMessage::SystemHibernateDelay),
                 )]
             }
             SystemDelayShown::Shown { .. } | SystemDelayShown::Hidden => Vec::new(),
         };
-        let failure = match self.readings.delay_failure_shown() {
+        let failure = match self.chain_state.delay_failure_shown() {
             DelayFailureShown::Shown(_)
                 if selection.admits(
                     self.hibernate_delay_failure
@@ -128,7 +127,7 @@ impl IdlePauseGroups {
                 vec![placed(
                     &self.hibernate_delay_failure.state,
                     self.hibernate_delay_failure
-                        .view(config, clock, place, &self.readings, &self.state)
+                        .view(config, clock, place, &self.chain_state, &self.state)
                         .map(IdlePauseMessage::HibernateDelayFailure),
                 )]
             }
@@ -167,7 +166,7 @@ impl IdlePauseGroups {
                 placed(
                     &self.timeline.state,
                     self.timeline
-                        .view(config, clock, place, &self.readings, &self.state)
+                        .view(config, clock, place, &self.chain_state, &self.state)
                         .map(IdlePauseMessage::Timeline),
                 )
             });
@@ -188,7 +187,7 @@ impl IdlePauseGroups {
 
     #[must_use]
     pub fn card(&self, config: &Config, clock: Clock, row: &NodeName) -> Option<HoverCard> {
-        let row_input = &self.readings;
+        let row_input = &self.chain_state;
         if let Some(stage) = IdleAction::ALL
             .into_iter()
             .find(|stage| *row == self.timer_row(*stage).name())

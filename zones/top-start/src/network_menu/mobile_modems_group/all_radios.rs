@@ -12,10 +12,7 @@ use sottomano_surfaces::{
     glyph_icons::phosphor::{Phosphor, Weight},
     hover_cards::{
         MouseGesture,
-        hover_card_body::{
-            Section, SectionBadge, SectionBody, dictionary_table,
-            hover_card_source_delivery::HoverCard,
-        },
+        hover_card_body::{SectionBody, dictionary_table, shown_hover_card::HoverCard},
         value_cells::LabeledValue,
     },
     indicator_group_identity::NodeName,
@@ -27,7 +24,8 @@ use sottomano_system_commands::network_connectivity::network_manager_activations
 use sottomano_system_readings::network_connectivity::network_manager_proxies::RadioPower;
 use sottomano_toml_config::Config;
 
-use super::mobile_modem::MobileModemReadings;
+use super::mobile_modem::MobileModemRowFromParent;
+use crate::network_menu::discovery_freshness::DiscoveryFreshness;
 
 pub(super) const ALL_MOBILE_RADIOS_NAME: &str = "All mobile radios";
 
@@ -49,7 +47,7 @@ impl From<NodeStateMessage> for AllMobileRadiosMessage {
 
 impl PanelNode for AllMobileRadios {
     type Message = AllMobileRadiosMessage;
-    type FromParent<'parent> = &'parent MobileModemReadings;
+    type FromParent<'parent> = MobileModemRowFromParent<'parent>;
     type ParentState<'parent> = &'parent GroupState;
 
     fn gestures<'node>(
@@ -57,17 +55,17 @@ impl PanelNode for AllMobileRadios {
         _config: &'node Config,
         from_parent: Self::FromParent<'node>,
     ) -> NodeGestures<'node, AllMobileRadiosMessage> {
-        let readings = from_parent;
+        let row_input = from_parent;
         NodeGestures {
             gestures: vec![NodeGesture {
                 gesture: MouseGesture::LeftClick,
-                does: match readings.any_radio_power {
+                does: match row_input.any_radio_power {
                     RadioPower::On => "turn all mobile radios off",
                     RadioPower::Off => "turn all mobile radios on",
                 }
                 .into(),
                 response: GestureResponse::Switches {
-                    position: readings.any_radio_power.into(),
+                    position: (*row_input.any_radio_power).into(),
                     message: AllMobileRadiosMessage::Toggle,
                 },
             }],
@@ -84,26 +82,25 @@ impl PanelNode for AllMobileRadios {
     ) -> Element<'node, AllMobileRadiosMessage> {
         fn value_view<'node>(
             config: &'node Config,
-            readings: &'node MobileModemReadings,
+            row_input: MobileModemRowFromParent<'node>,
             gestures: &NodeGestures<'node, AllMobileRadiosMessage>,
         ) -> Element<'node, AllMobileRadiosMessage> {
-            readings
-                .freshness
-                .value(&readings.any_radio_power)
+            DiscoveryFreshness::from(row_input.discovery)
+                .value(row_input.any_radio_power)
                 .view(config, |_| gestures.power_glyph().view(config))
         }
 
         fn icon_view<'node>(
             config: &Config,
-            readings: &MobileModemReadings,
+            row_input: MobileModemRowFromParent<'_>,
         ) -> Element<'node, AllMobileRadiosMessage> {
-            let glyph = match readings.any_radio_power {
+            let glyph = match row_input.any_radio_power {
                 RadioPower::On => Phosphor::CellSignalFull(Weight::Regular),
                 RadioPower::Off => Phosphor::CellSignalSlash(Weight::Regular),
             };
             status_glyph(
                 glyph.into(),
-                StatusLook::from(SwitchPosition::from(readings.any_radio_power)),
+                StatusLook::from(SwitchPosition::from(*row_input.any_radio_power)),
                 config.theme.font.icon_size_px,
             )
         }
@@ -162,16 +159,14 @@ impl CardedNode for AllMobileRadios {
         from_parent: Self::FromParent<'node>,
         _parent_state: Self::ParentState<'node>,
     ) -> HoverCard {
-        let readings = from_parent;
+        let row_input = from_parent;
         let sections = {
-            vec![Section {
-                title: "Status",
-                badge: SectionBadge::ShellBuilt,
-                body: SectionBody::from(dictionary_table([LabeledValue::new(
+            vec![row_input.discovery.titled_section("Status", |_| {
+                SectionBody::from(dictionary_table([LabeledValue::new(
                     ALL_MOBILE_RADIOS_NAME,
-                    readings.any_radio_power.label(),
-                )])),
-            }]
+                    row_input.any_radio_power.label(),
+                )]))
+            })]
         };
         self.gestures(config, from_parent).hover_card(sections)
     }

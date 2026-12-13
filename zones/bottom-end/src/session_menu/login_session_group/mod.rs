@@ -1,5 +1,8 @@
+use std::sync::Arc;
+
 use sottomano_panel_nodes::group_indicators::node_tree::BusLink;
-use sottomano_system_readings::system_protocol_clients::dbus_desktop_buses::SystemBus;
+use sottomano_surfaces::background_runtime::background_work::pushed_subscription;
+use sottomano_system_readings::{Source, system_protocol_clients::dbus_desktop_buses::SystemBus};
 mod account;
 pub mod compositor;
 mod desktop_services;
@@ -20,7 +23,6 @@ use sottomano_panel_nodes::group_indicators::{
         PanelItem, PanelNode, PinState, Presence,
     },
     row_selection::RowSelection,
-    subscribed_snapshot::SubscribedSnapshot,
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
@@ -28,12 +30,11 @@ use sottomano_surfaces::{
         icon_glyph::IconGlyph,
         phosphor::{Phosphor, Weight},
     },
+    hover_cards::latest_source_value::LatestSourceValue,
     indicator_group_identity::{IndicatorGroupFamily, IndicatorGroupIdentity, NodeName},
     shell_theme::menu_row_metrics::menu_metrics,
 };
-use sottomano_system_readings::{
-    SnapshotFetch, login_session_presence::logind_session_facts::SessionIdentity,
-};
+use sottomano_system_readings::login_session_presence::logind_session_facts::SessionIdentity;
 use sottomano_toml_config::Config;
 
 use self::{
@@ -46,13 +47,8 @@ use self::{
     service_manager::{SERVICE_MANAGER_NAME, ServiceManagerMessage, ServiceManagerRow},
 };
 
-#[derive(Default)]
-pub struct LoginSessionReadings {
-    pub identity: SubscribedSnapshot<SessionIdentity>,
-}
-
 pub struct LoginSessionGroup {
-    pub readings: LoginSessionReadings,
+    pub identity: LatestSourceValue<SessionIdentity>,
     pub kernel: KernelRow,
     pub seat: SeatRow,
     pub login: LoginRow,
@@ -66,7 +62,7 @@ pub struct LoginSessionGroup {
 
 #[derive(Debug, Clone)]
 pub enum LoginSessionMessage {
-    Identity(SnapshotFetch<SessionIdentity>),
+    Identity(Result<Arc<SessionIdentity>, <SessionIdentity as Source>::SourceError>),
     Kernel(KernelMessage),
     Seat(NodeStateMessage),
     Login(LoginMessage),
@@ -91,10 +87,10 @@ impl Default for LoginSessionGroup {
         let row_state = |name| IndicatorState::from(state.row_key(NodeName::fixed(name)));
         Self {
             system_bus: BusLink::Disconnected,
-            readings: LoginSessionReadings::default(),
+            identity: LatestSourceValue::default(),
             kernel: KernelRow {
                 system_bus: BusLink::Disconnected,
-                system: SubscribedSnapshot::default(),
+                system: LatestSourceValue::default(),
                 state: row_state(KERNEL_NAME),
             },
             seat: SeatRow {
@@ -102,7 +98,7 @@ impl Default for LoginSessionGroup {
             },
             login: LoginRow {
                 system_bus: BusLink::Disconnected,
-                session: SubscribedSnapshot::default(),
+                session: LatestSourceValue::default(),
                 state: row_state(LOGIN_NAME),
             },
             account: AccountRow {
@@ -110,17 +106,17 @@ impl Default for LoginSessionGroup {
             },
             service_manager: ServiceManagerRow {
                 session_bus: BusLink::Disconnected,
-                service_manager: SubscribedSnapshot::default(),
+                service_manager: LatestSourceValue::default(),
                 state: row_state(SERVICE_MANAGER_NAME),
             },
             compositor: CompositorRow {
-                graphical: SubscribedSnapshot::default(),
+                graphical: LatestSourceValue::default(),
                 compositor_version: CompositorVersion::Unreported,
                 state: row_state(COMPOSITOR_NAME),
             },
             desktop_services: DesktopServicesRow {
                 session_bus: BusLink::Disconnected,
-                graphical_target: SubscribedSnapshot::default(),
+                graphical_target: LatestSourceValue::default(),
                 state: row_state(DESKTOP_SERVICES_NAME),
             },
             state,
@@ -131,7 +127,7 @@ impl Default for LoginSessionGroup {
 impl LoginSessionGroup {
     #[must_use]
     pub fn identity_presence(&self) -> Presence {
-        match self.readings.identity.get() {
+        match self.identity.get() {
             Some(_) => Presence::Listed,
             None => Presence::Unlisted,
         }
@@ -180,7 +176,7 @@ impl LoginSessionGroup {
                         placed(
                             &self.seat.state,
                             self.seat
-                                .view(config, clock, place, &self.readings, &self.state)
+                                .view(config, clock, place, &self.identity, &self.state)
                                 .map(LoginSessionMessage::Seat),
                         )
                     }),
@@ -190,7 +186,7 @@ impl LoginSessionGroup {
                         placed(
                             &self.login.state,
                             self.login
-                                .view(config, clock, place, &self.readings, &self.state)
+                                .view(config, clock, place, &self.identity, &self.state)
                                 .map(LoginSessionMessage::Login),
                         )
                     }),
@@ -200,7 +196,7 @@ impl LoginSessionGroup {
                         placed(
                             &self.account.state,
                             self.account
-                                .view(config, clock, place, &self.readings, &self.state)
+                                .view(config, clock, place, &self.identity, &self.state)
                                 .map(LoginSessionMessage::Account),
                         )
                     }),
@@ -210,7 +206,7 @@ impl LoginSessionGroup {
                         placed(
                             &self.service_manager.state,
                             self.service_manager
-                                .view(config, clock, place, &self.readings, &self.state)
+                                .view(config, clock, place, &self.identity, &self.state)
                                 .map(LoginSessionMessage::ServiceManager),
                         )
                     }),
@@ -220,7 +216,7 @@ impl LoginSessionGroup {
                         placed(
                             &self.compositor.state,
                             self.compositor
-                                .view(config, clock, place, &self.readings, &self.state)
+                                .view(config, clock, place, &self.identity, &self.state)
                                 .map(LoginSessionMessage::Compositor),
                         )
                     }),
@@ -230,7 +226,7 @@ impl LoginSessionGroup {
                         placed(
                             &self.desktop_services.state,
                             self.desktop_services
-                                .view(config, clock, place, &self.readings, &self.state)
+                                .view(config, clock, place, &self.identity, &self.state)
                                 .map(LoginSessionMessage::DesktopServices),
                         )
                     }),
@@ -351,7 +347,7 @@ impl PanelNode for LoginSessionGroup {
     ) -> NodeAction<LoginSessionMessage> {
         match message {
             LoginSessionMessage::Identity(delivery) => {
-                self.readings.identity.receive(delivery, clock);
+                self.identity.receive_pushed(delivery);
                 NodeAction::None
             }
             LoginSessionMessage::Kernel(message) => self
@@ -422,7 +418,7 @@ impl PanelNode for LoginSessionGroup {
         .any(|liveness| *liveness != Liveness::Closed);
         let shared_readings = if readers_live {
             self.system_bus
-                .snapshot_subscription::<SessionIdentity>(|bus| bus)
+                .subscription(pushed_subscription::<SessionIdentity>)
                 .map(LoginSessionMessage::Identity)
         } else {
             Subscription::none()

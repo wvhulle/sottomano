@@ -1,7 +1,6 @@
 use std::{path::PathBuf, time::Duration};
 
 use bytesize::ByteSize;
-use futures::Stream;
 use rustix::fs::statvfs;
 
 use super::{
@@ -9,13 +8,12 @@ use super::{
     block_filesystem_mounts::{FilesystemMount, KernelDevice},
 };
 use crate::{
-    DerivedSource, SnapshotFetch, SnapshotSource,
-    delivery_cadence_drivers::{DeliveryCadence, PeriodicPolling},
+    PolledSource, Source,
+    blocking_background_work::blocking_poll,
     system_protocol_clients::sysfs_attribute_reads::{FileReadError, parse_field},
 };
 
-const DISK_SPACE_OCCUPANCY_POLLING: PeriodicPolling =
-    PeriodicPolling::every(Duration::from_secs(60));
+const DISK_SPACE_OCCUPANCY_POLLING: Duration = Duration::from_secs(60);
 
 const SECTOR_BYTES: u64 = 512;
 
@@ -71,20 +69,24 @@ impl DiskSpaceOccupancy {
     }
 }
 
-impl SnapshotSource for DiskSpaceOccupancy {
-    type Error = FileReadError;
-    type StreamInputs = DiskOccupancyInputs;
+impl Source for DiskSpaceOccupancy {
+    type SourceError = FileReadError;
+    type SourceInputs = DiskOccupancyInputs;
 
     const NAME: &'static str = "Disk space";
+}
 
-    fn snapshot_stream(
-        inputs: Self::StreamInputs,
-    ) -> impl Stream<Item = SnapshotFetch<Self>> + Send {
-        DISK_SPACE_OCCUPANCY_POLLING.blocking_poll_deliveries(move || read_disk_occupancy(&inputs))
-    }
+impl PolledSource for DiskSpaceOccupancy {
+    const POLL_PERIOD: Duration = DISK_SPACE_OCCUPANCY_POLLING;
 
-    fn delivery_cadence(&self) -> DeliveryCadence {
-        DeliveryCadence::PeriodicPolling(DISK_SPACE_OCCUPANCY_POLLING)
+    type PollState = ();
+
+    async fn poll(
+        inputs: &Self::SourceInputs,
+        _poll_state: &mut (),
+    ) -> Result<Self, Self::SourceError> {
+        let inputs: Self::SourceInputs = inputs.clone();
+        blocking_poll(move || read_disk_occupancy(&inputs)).await
     }
 }
 
@@ -200,12 +202,8 @@ pub struct FilesystemShares {
     pub shares: Vec<FilesystemShare>,
 }
 
-impl DerivedSource for FilesystemShares {
-    type Base = DiskSpaceOccupancy;
-
-    const NAME: &'static str = "Used by filesystem";
-
-    fn derive(occupancy: &DiskSpaceOccupancy) -> Self {
+impl From<&DiskSpaceOccupancy> for FilesystemShares {
+    fn from(occupancy: &DiskSpaceOccupancy) -> Self {
         FilesystemShares {
             shares: occupancy.filesystem_shares.clone(),
         }

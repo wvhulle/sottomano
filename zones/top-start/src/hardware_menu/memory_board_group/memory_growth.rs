@@ -1,4 +1,4 @@
-use std::{iter::once, time::Duration};
+use std::{iter::once, sync::Arc, time::Duration};
 
 use chrono::Locale;
 use corredo::{
@@ -12,10 +12,9 @@ use sottomano_panel_nodes::group_indicators::{
         CardedNode, DrawPlacement, GroupState, IndicatorState, Liveness, NodeAction,
         NodeStateMessage, NodeValue, PanelItem, PanelNode,
     },
-    subscribed_snapshot::SubscribedSnapshot,
 };
 use sottomano_surfaces::{
-    background_runtime::{background_work::snapshot_subscription, clock::Clock},
+    background_runtime::{background_work::polled_subscription, clock::Clock},
     glyph_icons::{
         icon_glyph::IconGlyph,
         phosphor::{Phosphor, Weight},
@@ -23,9 +22,10 @@ use sottomano_surfaces::{
     hover_cards::{
         hover_card_body::{
             Caption, SectionBody, SectionContent, dictionary_table, headed_table,
-            hover_card_source_delivery::HoverCard,
+            shown_hover_card::HoverCard,
         },
         keyed_record_table::{ColumnHeading, TableRecord},
+        latest_source_value::LatestSourceValue,
         value_cells::{LabeledValue, ValueCell},
     },
     indicator_group_identity::NodeName,
@@ -37,7 +37,7 @@ use sottomano_surfaces::{
     shell_theme::{menu_row_metrics::menu_metrics, themed_text::panel_figures},
 };
 use sottomano_system_readings::{
-    SnapshotFetch, SnapshotSource,
+    Source,
     cpu_memory_compute::memory_growth_trend::{
         ExhaustionProjection, GrowingMemoryProcess, GrowingProcesses, MemoryGrowth,
         MemoryUsageTrend,
@@ -164,13 +164,13 @@ fn growing_processes_section(
 }
 
 pub struct MemoryGrowthTrend {
-    pub growth: SubscribedSnapshot<MemoryGrowth>,
+    pub growth: LatestSourceValue<MemoryGrowth>,
     pub state: IndicatorState,
 }
 
 #[derive(Debug, Clone)]
 pub enum MemoryGrowthMessage {
-    Growth(SnapshotFetch<MemoryGrowth>),
+    Growth(Result<Arc<MemoryGrowth>, <MemoryGrowth as Source>::SourceError>),
     State(NodeStateMessage),
 }
 
@@ -237,7 +237,7 @@ impl PanelNode for MemoryGrowthTrend {
     ) -> NodeAction<MemoryGrowthMessage> {
         match message {
             MemoryGrowthMessage::Growth(delivery) => {
-                self.growth.receive(delivery, clock);
+                self.growth.receive_polled(delivery, clock);
                 let Some(growth) = self.growth.get() else {
                     return NodeAction::None;
                 };
@@ -260,7 +260,7 @@ impl PanelNode for MemoryGrowthTrend {
     ) -> Subscription<MemoryGrowthMessage> {
         match self.state.liveness(parent_state) {
             Liveness::Closed => Subscription::none(),
-            Liveness::Open | Liveness::Shown => snapshot_subscription::<MemoryGrowth>(
+            Liveness::Open | Liveness::Shown => polled_subscription::<MemoryGrowth>(
                 config
                     .panel_menus
                     .hardware
@@ -295,8 +295,8 @@ impl CardedNode for MemoryGrowthTrend {
         self.gestures(config, from_parent).hover_card([
             self.growth
                 .section(|growth| memory_growth_section(growth, trend_window, locale)),
-            self.growth.derived_section(|growing| {
-                growing_processes_section(growing, trend_window, locale)
+            self.growth.titled_section("Growing fastest", |growth| {
+                growing_processes_section(&GrowingProcesses::from(growth), trend_window, locale)
             }),
         ])
     }

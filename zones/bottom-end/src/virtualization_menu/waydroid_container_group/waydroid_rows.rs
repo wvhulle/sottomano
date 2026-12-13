@@ -18,10 +18,8 @@ use sottomano_surfaces::{
         phosphor::{Phosphor, Weight},
     },
     hover_cards::{
-        hover_card_body::{
-            Section, SectionBadge, SectionBody, dictionary_table,
-            hover_card_source_delivery::HoverCard,
-        },
+        hover_card_body::{SectionBody, dictionary_table, shown_hover_card::HoverCard},
+        latest_source_value::combined_section,
         value_cells::LabeledValue,
     },
     indicator_group_identity::NodeName,
@@ -38,7 +36,7 @@ use sottomano_system_readings::{
 };
 use sottomano_toml_config::Config;
 
-use super::{WAYDROID_CONTAINER_UNIT, WaydroidReadings};
+use super::{WAYDROID_CONTAINER_UNIT, WaydroidRowFromParent};
 use crate::virtualization_menu::row_power::{power_switched, unit_switch_gestures};
 
 pub const CONTAINER_ROW_NAME: &str = "Container";
@@ -76,8 +74,8 @@ impl From<NodeStateMessage> for WaydroidContainerMessage {
 }
 
 impl WaydroidContainerRow {
-    fn look(readings: &WaydroidReadings) -> StatusLook {
-        match readings.shown_state() {
+    fn look(row_input: WaydroidRowFromParent<'_>) -> StatusLook {
+        match row_input.shown_state() {
             Some(state) => state.container_run_state().into(),
             None => StatusLook {
                 activity: Activity::Off,
@@ -89,11 +87,11 @@ impl WaydroidContainerRow {
     pub fn value_view<'node>(
         &'node self,
         config: &'node Config,
-        input: &'node WaydroidReadings,
+        input: WaydroidRowFromParent<'node>,
     ) -> Element<'node, WaydroidContainerMessage> {
-        let readings = input;
-        let label = NodeValue::from(&readings.listing).view(config, |listing| {
-            let text = match readings.detail.get() {
+        let row_input = input;
+        let label = NodeValue::from(row_input.listing).view(config, |listing| {
+            let text = match row_input.detail.get() {
                 Some(WaydroidReadout {
                     memory_in_use: ContainerMemoryUse::Measured(memory_in_use),
                     state,
@@ -111,7 +109,7 @@ impl WaydroidContainerRow {
 
 impl PanelNode for WaydroidContainerRow {
     type Message = WaydroidContainerMessage;
-    type FromParent<'parent> = &'parent WaydroidReadings;
+    type FromParent<'parent> = WaydroidRowFromParent<'parent>;
     type ParentState<'parent> = &'parent GroupState;
 
     fn view<'node>(
@@ -124,11 +122,11 @@ impl PanelNode for WaydroidContainerRow {
     ) -> Element<'node, WaydroidContainerMessage> {
         fn icon_view<'node>(
             config: &Config,
-            readings: &WaydroidReadings,
+            row_input: WaydroidRowFromParent<'_>,
         ) -> Element<'node, WaydroidContainerMessage> {
             status_glyph(
                 container_glyph(),
-                WaydroidContainerRow::look(readings),
+                WaydroidContainerRow::look(row_input),
                 config.theme.font.icon_size_px,
             )
         }
@@ -215,9 +213,9 @@ impl CardedNode for WaydroidContainerRow {
         from_parent: Self::FromParent<'node>,
         _parent_state: Self::ParentState<'node>,
     ) -> HoverCard {
-        let readings = from_parent;
+        let row_input = from_parent;
         let sections = 'sections: {
-            let Some(state) = readings.shown_state() else {
+            let Some(state) = row_input.shown_state() else {
                 break 'sections Vec::new();
             };
             let mut detail_entries = vec![
@@ -227,18 +225,19 @@ impl CardedNode for WaydroidContainerRow {
             if let Some(WaydroidReadout {
                 memory_in_use: ContainerMemoryUse::Measured(memory_in_use),
                 ..
-            }) = readings.detail.get()
+            }) = row_input.detail.get()
             {
                 detail_entries.push(LabeledValue::new(
                     "Memory use",
                     approximate_memory_text(*memory_in_use),
                 ));
             }
-            vec![Section {
-                title: "Status",
-                badge: SectionBadge::ShellBuilt,
-                body: SectionBody::from(dictionary_table(detail_entries)),
-            }]
+            vec![combined_section(
+                "Status",
+                row_input.listing,
+                row_input.detail,
+                |_listing, _detail| SectionBody::from(dictionary_table(detail_entries)),
+            )]
         };
         self.gestures(config, from_parent).hover_card(sections)
     }

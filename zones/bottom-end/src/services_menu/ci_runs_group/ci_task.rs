@@ -22,9 +22,10 @@ use sottomano_surfaces::{
     },
     hover_cards::{
         hover_card_body::{
-            Caption, Section, SectionBadge, SectionBody, SectionContent, dictionary_table,
-            hover_card_source_delivery::HoverCard,
+            Caption, Section, SectionBody, SectionContent, dictionary_table,
+            shown_hover_card::HoverCard,
         },
+        latest_source_value::LatestSourceValue,
         value_cells::{LabeledValue, ValueCell},
     },
     indicator_group_identity::NodeName,
@@ -43,7 +44,8 @@ use sottomano_system_commands::{
 use sottomano_system_readings::{
     ci_runner_tasks::{
         CiRunnerTasks, CiTask, RunnerAccess, TaskDeadline, TaskRepository, TaskStopControl,
-        TaskUsage, TaskWebLog,
+        TaskUsage, TaskWebLog, forgejo_runner_tasks::ForgejoRunnerTasks,
+        woodpecker_agent_tasks::WoodpeckerAgentTasks,
     },
     podman_container_engine::libpod_running_containers::EngineReadError,
 };
@@ -65,10 +67,38 @@ impl CiRunnerKind {
 }
 
 #[derive(Clone, Copy)]
+pub enum RunnerSourceValue<'snapshot> {
+    Woodpecker(&'snapshot LatestSourceValue<WoodpeckerAgentTasks>),
+    Forgejo(&'snapshot LatestSourceValue<ForgejoRunnerTasks>),
+}
+
+impl RunnerSourceValue<'_> {
+    pub fn titled_section(
+        self,
+        title: &'static str,
+        describe: impl FnOnce() -> SectionBody,
+    ) -> Section {
+        match self {
+            RunnerSourceValue::Woodpecker(woodpecker) => {
+                woodpecker.titled_section(title, |_| describe())
+            }
+            RunnerSourceValue::Forgejo(forgejo) => forgejo.titled_section(title, |_| describe()),
+        }
+    }
+}
+
+#[derive(Clone, Copy)]
 pub struct WatchedCiRunner<'snapshot> {
     pub kind: CiRunnerKind,
     pub runner_label: &'snapshot str,
     pub runner: &'snapshot CiRunnerTasks,
+    pub source: RunnerSourceValue<'snapshot>,
+}
+
+#[derive(Clone, Copy)]
+pub struct CiTaskFromParent<'parent> {
+    pub watched: WatchedCiRunner<'parent>,
+    pub task: &'parent CiTask,
 }
 
 impl WatchedCiRunner<'_> {
@@ -80,25 +110,15 @@ impl WatchedCiRunner<'_> {
     }
 
     pub(super) fn failure_section(&self) -> Option<Section> {
-        match &self.runner.access {
-            RunnerAccess::Complete => None,
-            RunnerAccess::EngineUnreadable(failure) => Some(Section {
-                title: "Error",
-                badge: SectionBadge::ShellBuilt,
-                body: SectionBody {
-                    caption: Caption::Uncaptioned,
-                    content: SectionContent::Paragraph(failure.to_string()),
-                },
-            }),
-            RunnerAccess::AgentUnreachable(failure) => Some(Section {
-                title: "Error",
-                badge: SectionBadge::ShellBuilt,
-                body: SectionBody {
-                    caption: Caption::Uncaptioned,
-                    content: SectionContent::Paragraph(failure.to_string()),
-                },
-            }),
-        }
+        let failure_text = match &self.runner.access {
+            RunnerAccess::Complete => return None,
+            RunnerAccess::EngineUnreadable(failure) => failure.to_string(),
+            RunnerAccess::AgentUnreachable(failure) => failure.to_string(),
+        };
+        Some(self.source.titled_section("Error", || SectionBody {
+            caption: Caption::Uncaptioned,
+            content: SectionContent::Paragraph(failure_text),
+        }))
     }
 }
 
@@ -157,7 +177,7 @@ fn web_log_entry(web_log: &TaskWebLog) -> Option<LabeledValue> {
     }
 }
 
-fn task_hover_card(task: &CiTask) -> Vec<Section> {
+fn task_hover_card(watched: WatchedCiRunner<'_>, task: &CiTask) -> Vec<Section> {
     let joined_or_none = |values: &[String]| {
         if values.is_empty() {
             ValueCell::Hint("no container right now".to_owned())
@@ -186,10 +206,8 @@ fn task_hover_card(task: &CiTask) -> Vec<Section> {
             )])
             .collect(),
     };
-    vec![Section {
-        title: "Task",
-        badge: SectionBadge::ShellBuilt,
-        body: SectionBody::from(dictionary_table(
+    vec![watched.source.titled_section("Task", || {
+        SectionBody::from(dictionary_table(
             [
                 LabeledValue::new("Task", task_full_name(task)),
                 LabeledValue::new("Running", joined_or_none(&task.activities)),
@@ -199,8 +217,8 @@ fn task_hover_card(task: &CiTask) -> Vec<Section> {
             .chain(usage)
             .chain(deadline)
             .chain(web_log_entry(&task.web_log)),
-        )),
-    }]
+        ))
+    })]
 }
 
 const CANCEL_RUN_HINT: &str = "Cancel run";
@@ -242,7 +260,7 @@ impl CiTaskRow {
 
 impl PanelNode for CiTaskRow {
     type Message = CiTaskMessage;
-    type FromParent<'parent> = &'parent CiTask;
+    type FromParent<'parent> = CiTaskFromParent<'parent>;
     type ParentState<'parent> = &'parent GroupState;
 
     fn view<'node>(
@@ -271,15 +289,15 @@ impl PanelNode for CiTaskRow {
                 .menu_row(MenuRow::new(
                     MenuRowContent::new(self.name().to_string())
                         .icon(move |_engagement| self.icon_view(config))
-                        .value(value_view(config, clock, from_parent))
+                        .value(value_view(config, clock, from_parent.task))
                         .toggles(self.state.toggles(config, parent_state)),
                 ))
                 .view(layout, menu_metrics(config)),
             DrawPlacement::PanelItem => PanelItem::new(self.icon_view(config))
-                .value(value_view(config, clock, from_parent))
+                .value(value_view(config, clock, from_parent.task))
                 .pressed_by(self.gestures(config, from_parent))
                 .view(&self.state, parent_state, config),
-            DrawPlacement::Handle(_) => value_view(config, clock, from_parent),
+            DrawPlacement::Handle(_) => value_view(config, clock, from_parent.task),
         }
     }
 
@@ -289,7 +307,7 @@ impl PanelNode for CiTaskRow {
         from_parent: Self::FromParent<'node>,
     ) -> NodeGestures<'node, CiTaskMessage> {
         NodeGestures {
-            gestures: match &from_parent.stop_control {
+            gestures: match &from_parent.task.stop_control {
                 stop_control @ TaskStopControl::StopContainers { .. } => vec![NodeGesture {
                     gesture: MouseGesture::RightClick,
                     does: Cow::Borrowed(CANCEL_RUN_HINT),
@@ -346,8 +364,7 @@ impl CardedNode for CiTaskRow {
         from_parent: Self::FromParent<'node>,
         _parent_state: Self::ParentState<'node>,
     ) -> HoverCard {
-        let task = from_parent;
-        let sections = { task_hover_card(task) };
+        let sections = task_hover_card(from_parent.watched, from_parent.task);
         self.gestures(config, from_parent).hover_card(sections)
     }
 }

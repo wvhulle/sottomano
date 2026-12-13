@@ -1,6 +1,7 @@
 use std::{
     collections::BTreeMap,
     path::{Path, PathBuf},
+    sync::Arc,
 };
 
 use corredo::{
@@ -12,12 +13,9 @@ use iced::{
     Alignment, Element,
     widget::{Row, row},
 };
-use sottomano_panel_nodes::group_indicators::{
-    node_tree::{
-        AlertDeclaration, DrawPlacement, GroupState, IndicatorState, NodeAction, NodeStateMessage,
-        PanelItem, PanelNode, PinState, Presence, RestoredStates,
-    },
-    subscribed_snapshot::SubscribedSnapshot,
+use sottomano_panel_nodes::group_indicators::node_tree::{
+    AlertDeclaration, DrawPlacement, GroupState, IndicatorState, NodeAction, NodeStateMessage,
+    PanelItem, PanelNode, PinState, Presence, RestoredStates,
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
@@ -25,12 +23,14 @@ use sottomano_surfaces::{
         icon_glyph::IconGlyph,
         phosphor::{Phosphor, Weight},
     },
-    hover_cards::hover_card_body::hover_card_source_delivery::AlertWatch,
+    hover_cards::{
+        hover_card_body::shown_hover_card::AlertWatch, latest_source_value::LatestSourceValue,
+    },
     indicator_group_identity::{IndicatorGroupFamily, IndicatorGroupIdentity, NodeName},
     shell_theme::menu_row_metrics::menu_metrics,
 };
 use sottomano_system_readings::{
-    SnapshotFetch, SnapshotSource,
+    Source,
     disk_storage::{
         bcachefs_subvolume_usage::BcachefsSubvolumeUsage, block_filesystem_mounts::FilesystemMount,
         mounted_filesystem_usage::FilesystemUsage,
@@ -42,7 +42,7 @@ use super::{
     filesystem_properties::{FilesystemProperty, LISTED_PROPERTIES, MountedProperty},
     filesystem_usage::FilesystemSpace,
     snapshot_deletion::{SNAPSHOT_DELETION_NAME, SnapshotDeletionState},
-    subvolume_usage::{SubvolumeSpace, SubvolumeUsageFailure},
+    subvolume_usage::{SubvolumeFromParent, SubvolumeSpace, SubvolumeUsageFailure},
 };
 
 pub fn mount_group_identity(primary_mount_point: &Path) -> IndicatorGroupIdentity {
@@ -52,15 +52,10 @@ pub fn mount_group_identity(primary_mount_point: &Path) -> IndicatorGroupIdentit
     )
 }
 
-#[derive(Default)]
-pub struct FilesystemReadings {
-    pub usage: SubscribedSnapshot<FilesystemUsage>,
-    pub subvolume_usage: SubscribedSnapshot<BcachefsSubvolumeUsage>,
-}
-
 pub struct FilesystemCard {
     pub mount: FilesystemMount,
-    pub readings: FilesystemReadings,
+    pub usage: LatestSourceValue<FilesystemUsage>,
+    pub subvolume_usage: LatestSourceValue<BcachefsSubvolumeUsage>,
     pub filesystem_space: FilesystemSpace,
     pub properties: Vec<MountedProperty>,
     pub subvolumes: BTreeMap<PathBuf, SubvolumeSpace>,
@@ -72,8 +67,10 @@ pub struct FilesystemCard {
 
 #[derive(Debug, Clone)]
 pub enum FilesystemMessage {
-    Usage(Box<SnapshotFetch<FilesystemUsage>>),
-    SubvolumeUsage(Box<SnapshotFetch<BcachefsSubvolumeUsage>>),
+    Usage(Box<Result<Arc<FilesystemUsage>, <FilesystemUsage as Source>::SourceError>>),
+    SubvolumeUsage(
+        Box<Result<Arc<BcachefsSubvolumeUsage>, <BcachefsSubvolumeUsage as Source>::SourceError>>,
+    ),
     FilesystemSpace(NodeStateMessage),
     Property(FilesystemProperty, NodeStateMessage),
     Subvolume(PathBuf, NodeStateMessage),
@@ -98,7 +95,8 @@ impl FilesystemCard {
         let row_state =
             |name: &'static str| IndicatorState::from(state.row_key(NodeName::fixed(name)));
         Self {
-            readings: FilesystemReadings::default(),
+            usage: LatestSourceValue::default(),
+            subvolume_usage: LatestSourceValue::default(),
             filesystem_space: FilesystemSpace {
                 state: IndicatorState {
                     alerting: AlertDeclaration::Declared,
@@ -157,7 +155,7 @@ impl FilesystemCard {
             .properties
             .iter()
             .filter(|mounted_property| {
-                mounted_property.presence(&self.readings) == Presence::Listed
+                mounted_property.presence(&self.usage) == Presence::Listed
                     && shown(&mounted_property.state)
             })
             .map(|mounted_property| {
@@ -165,7 +163,7 @@ impl FilesystemCard {
                 placed(
                     &mounted_property.state,
                     mounted_property
-                        .view(config, clock, place, &self.readings, &self.state)
+                        .view(config, clock, place, &self.usage, &self.state)
                         .map(move |message| FilesystemMessage::Property(property, message)),
                 )
             });
@@ -178,7 +176,7 @@ impl FilesystemCard {
                 placed(
                     &subvolume.state,
                     subvolume
-                        .view(config, clock, place, &self.readings, &self.state)
+                        .view(config, clock, place, self.subvolume_input(), &self.state)
                         .map(move |message| {
                             FilesystemMessage::Subvolume(subvolume_path.clone(), message)
                         }),
@@ -188,7 +186,7 @@ impl FilesystemCard {
             placed(
                 &self.filesystem_space.state,
                 self.filesystem_space
-                    .view(config, clock, place, &self.readings, &self.state)
+                    .view(config, clock, place, &self.usage, &self.state)
                     .map(FilesystemMessage::FilesystemSpace),
             )
         })]
@@ -204,17 +202,17 @@ impl FilesystemCard {
                     placed(
                         &self.subvolume_failure.state,
                         self.subvolume_failure
-                            .view(config, clock, place, &self.readings, &self.state)
+                            .view(config, clock, place, &self.subvolume_usage, &self.state)
                             .map(FilesystemMessage::SubvolumeFailure),
                     )
                 }),
-                (SnapshotDeletionState::presence(&self.readings) == Presence::Listed
+                (SnapshotDeletionState::presence(&self.usage) == Presence::Listed
                     && shown(&self.snapshot_deletion.state))
                 .then(|| {
                     placed(
                         &self.snapshot_deletion.state,
                         self.snapshot_deletion
-                            .view(config, clock, place, &self.readings, &self.state)
+                            .view(config, clock, place, &self.usage, &self.state)
                             .map(FilesystemMessage::SnapshotDeletion),
                     )
                 }),
@@ -225,9 +223,15 @@ impl FilesystemCard {
         .collect()
     }
 
+    pub(super) fn subvolume_input(&self) -> SubvolumeFromParent<'_> {
+        SubvolumeFromParent {
+            subvolume_usage: &self.subvolume_usage,
+            usage: &self.usage,
+        }
+    }
+
     pub fn presence_of_subvolume_failure(&self) -> Presence {
-        let readings = &self.readings;
-        match readings.subvolume_usage.failure() {
+        match self.subvolume_usage.failure() {
             Some(_) => Presence::Listed,
             None => Presence::Unlisted,
         }
@@ -256,7 +260,7 @@ impl PanelNode for FilesystemCard {
             DrawPlacement::MenuHeader(layout) | DrawPlacement::MenuRow(layout) => MenuRow::new(
                 MenuRowContent::new(self.name().to_string())
                     .icon(move |_engagement| icon_view(config))
-                    .value(FilesystemSpace::value_view(config, &self.readings))
+                    .value(FilesystemSpace::value_view(config, &self.usage))
                     .toggles(self.state.toggles(config, MenuRowEmphasis::Plain)),
             )
             .view(layout, menu_metrics(config)),
@@ -285,7 +289,7 @@ impl PanelNode for FilesystemCard {
             .into(),
             DrawPlacement::Handle(_) => row![
                 icon_view(config),
-                FilesystemSpace::value_view(config, &self.readings)
+                FilesystemSpace::value_view(config, &self.usage)
             ]
             .spacing(config.theme.spacing.item_gap)
             .align_y(Alignment::Center)
@@ -302,11 +306,11 @@ impl PanelNode for FilesystemCard {
     ) -> NodeAction<FilesystemMessage> {
         match message {
             FilesystemMessage::Usage(delivery) => {
-                self.readings.usage.receive(*delivery, clock);
+                self.usage.receive_polled(*delivery, clock);
                 self.usage_alerts(config, clock)
             }
             FilesystemMessage::SubvolumeUsage(delivery) => {
-                self.readings.subvolume_usage.receive(*delivery, clock);
+                self.subvolume_usage.receive_polled(*delivery, clock);
                 self.reconcile_subvolumes();
                 NodeAction::None
             }

@@ -1,9 +1,11 @@
+use std::sync::Arc;
+
 use sottomano_panel_nodes::group_indicators::node_tree::{BusLink, CardedNode};
 use sottomano_surfaces::{
-    background_runtime::background_work::snapshot_subscription,
-    hover_cards::hover_card_body::hover_card_source_delivery::HoverCard,
+    background_runtime::background_work::{polled_subscription, pushed_subscription},
+    hover_cards::hover_card_body::shown_hover_card::HoverCard,
 };
-use sottomano_system_readings::system_protocol_clients::dbus_desktop_buses::SystemBus;
+use sottomano_system_readings::{Source, system_protocol_clients::dbus_desktop_buses::SystemBus};
 mod waydroid_rows;
 mod waydroid_session_row;
 
@@ -17,12 +19,12 @@ use sottomano_panel_nodes::group_indicators::{
         DrawPlacement, GroupState, IndicatorState, Liveness, NodeAction, NodeStateMessage,
         PanelItem, PanelNode, PinState,
     },
-    subscribed_snapshot::SubscribedSnapshot,
     unit_switch::UnitSwitch,
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
     glyph_icons::{icon_glyph::IconGlyph, simple_icons::SimpleIcon},
+    hover_cards::latest_source_value::LatestSourceValue,
     indicator_group_identity::{IndicatorGroupFamily, IndicatorGroupIdentity, NodeName},
     shell_theme::{
         engaged_looks::{glyph_looks, status_glyph},
@@ -31,7 +33,6 @@ use sottomano_surfaces::{
     },
 };
 use sottomano_system_readings::{
-    SnapshotFetch,
     backing_service_availability::Availability,
     container_run_state::ContainerRunState,
     systemd_units_journal::{ScopedSystemdUnit, SystemdUnitScope},
@@ -49,14 +50,14 @@ use self::{
 
 pub const WAYDROID_CONTAINER_UNIT: &str = "waydroid-container.service";
 
-#[derive(Default)]
-pub struct WaydroidReadings {
-    pub probe: SubscribedSnapshot<WaydroidProbe>,
-    pub listing: SubscribedSnapshot<WaydroidListing>,
-    pub detail: SubscribedSnapshot<WaydroidReadout>,
+#[derive(Clone, Copy)]
+pub struct WaydroidRowFromParent<'parent> {
+    pub probe: &'parent LatestSourceValue<WaydroidProbe>,
+    pub listing: &'parent LatestSourceValue<WaydroidListing>,
+    pub detail: &'parent LatestSourceValue<WaydroidReadout>,
 }
 
-impl WaydroidReadings {
+impl WaydroidRowFromParent<'_> {
     fn shown_state(&self) -> Option<&WaydroidState> {
         match self.detail.get() {
             Some(readout) => Some(&readout.state),
@@ -66,7 +67,9 @@ impl WaydroidReadings {
 }
 
 pub struct WaydroidContainerGroup {
-    pub readings: WaydroidReadings,
+    pub probe: LatestSourceValue<WaydroidProbe>,
+    pub listing: LatestSourceValue<WaydroidListing>,
+    pub detail: LatestSourceValue<WaydroidReadout>,
     pub container: WaydroidContainerRow,
     pub session: WaydroidSessionRow,
     pub state: GroupState,
@@ -75,9 +78,9 @@ pub struct WaydroidContainerGroup {
 
 #[derive(Debug, Clone)]
 pub enum WaydroidGroupMessage {
-    Probe(SnapshotFetch<WaydroidProbe>),
-    Listing(SnapshotFetch<WaydroidListing>),
-    Readout(SnapshotFetch<WaydroidReadout>),
+    Probe(Result<Arc<WaydroidProbe>, <WaydroidProbe as Source>::SourceError>),
+    Listing(Result<Arc<WaydroidListing>, <WaydroidListing as Source>::SourceError>),
+    Readout(Result<Arc<WaydroidReadout>, <WaydroidReadout as Source>::SourceError>),
     Container(WaydroidContainerMessage),
     Session(WaydroidSessionMessage),
     State(NodeStateMessage),
@@ -101,7 +104,9 @@ impl Default for WaydroidContainerGroup {
         let row_state = |name| IndicatorState::from(state.row_key(NodeName::fixed(name)));
         Self {
             system_bus: BusLink::Disconnected,
-            readings: WaydroidReadings::default(),
+            probe: LatestSourceValue::default(),
+            listing: LatestSourceValue::default(),
+            detail: LatestSourceValue::default(),
             container: WaydroidContainerRow {
                 container_switch: UnitSwitch::new(
                     ScopedSystemdUnit {
@@ -122,8 +127,16 @@ impl Default for WaydroidContainerGroup {
 }
 
 impl WaydroidContainerGroup {
+    pub(super) fn row_input(&self) -> WaydroidRowFromParent<'_> {
+        WaydroidRowFromParent {
+            probe: &self.probe,
+            listing: &self.listing,
+            detail: &self.detail,
+        }
+    }
+
     fn status_look(&self) -> StatusLook {
-        match self.readings.probe.get() {
+        match self.probe.get() {
             Some(probe) if probe.container_availability == Availability::Available => {
                 StatusLook::default()
             }
@@ -152,16 +165,16 @@ impl WaydroidContainerGroup {
         let place = DrawPlacement::MenuRow(layout);
         let container = self.container.state.menu_item(
             self.container
-                .view(config, clock, place, &self.readings, &self.state)
+                .view(config, clock, place, self.row_input(), &self.state)
                 .map(WaydroidGroupMessage::Container),
             &self.state,
         );
-        match self.readings.shown_state() {
+        match self.row_input().shown_state() {
             Some(state) if state.container_run_state() == ContainerRunState::Running => vec![
                 container,
                 self.session.state.menu_item(
                     self.session
-                        .view(config, clock, place, &self.readings, &self.state)
+                        .view(config, clock, place, self.row_input(), &self.state)
                         .map(WaydroidGroupMessage::Session),
                     &self.state,
                 ),
@@ -229,7 +242,7 @@ impl PanelNode for WaydroidContainerGroup {
                     }
                     PinState::Unpinned => Vec::new(),
                 };
-                let input = &self.readings;
+                let input = self.row_input();
                 let pinned_container = match self.container.state.effective_pin(&self.state) {
                     PinState::Pinned => vec![
                         self.container
@@ -268,15 +281,15 @@ impl PanelNode for WaydroidContainerGroup {
     ) -> NodeAction<WaydroidGroupMessage> {
         match message {
             WaydroidGroupMessage::Probe(delivery) => {
-                self.readings.probe.receive(delivery, clock);
+                self.probe.receive_pushed(delivery);
                 NodeAction::None
             }
             WaydroidGroupMessage::Listing(delivery) => {
-                self.readings.listing.receive(delivery, clock);
+                self.listing.receive_polled(delivery, clock);
                 NodeAction::None
             }
             WaydroidGroupMessage::Readout(delivery) => {
-                self.readings.detail.receive(delivery, clock);
+                self.detail.receive_polled(delivery, clock);
                 NodeAction::None
             }
             WaydroidGroupMessage::Container(message) => self
@@ -325,17 +338,17 @@ impl PanelNode for WaydroidContainerGroup {
             .any(|liveness| *liveness != Liveness::Closed);
         let detailed = rows_liveness.contains(&Liveness::Open);
         Subscription::batch([
-            snapshot_subscription::<WaydroidProbe>(()).map(WaydroidGroupMessage::Probe),
+            pushed_subscription::<WaydroidProbe>(()).map(WaydroidGroupMessage::Probe),
             if listed {
                 self.system_bus
-                    .snapshot_subscription::<WaydroidListing>(|bus| bus)
+                    .subscription(polled_subscription::<WaydroidListing>)
                     .map(WaydroidGroupMessage::Listing)
             } else {
                 Subscription::none()
             },
             if detailed {
                 self.system_bus
-                    .snapshot_subscription::<WaydroidReadout>(|bus| bus)
+                    .subscription(polled_subscription::<WaydroidReadout>)
                     .map(WaydroidGroupMessage::Readout)
             } else {
                 Subscription::none()
@@ -359,13 +372,13 @@ impl WaydroidContainerGroup {
             name if *name == self.container.name() => {
                 Some(
                     self.container
-                        .hover_card(config, clock, &self.readings, &self.state),
+                        .hover_card(config, clock, self.row_input(), &self.state),
                 )
             }
             name if *name == self.session.name() => {
                 Some(
                     self.session
-                        .hover_card(config, clock, &self.readings, &self.state),
+                        .hover_card(config, clock, self.row_input(), &self.state),
                 )
             }
             _ => None,

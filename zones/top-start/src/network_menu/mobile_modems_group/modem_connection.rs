@@ -9,10 +9,7 @@ use sottomano_surfaces::{
     glyph_icons::phosphor::{Phosphor, Weight},
     hover_cards::{
         MouseGesture,
-        hover_card_body::{
-            Section, SectionBadge, SectionBody, dictionary_table,
-            hover_card_source_delivery::HoverCard,
-        },
+        hover_card_body::{SectionBody, dictionary_table, shown_hover_card::HoverCard},
         value_cells::LabeledValue,
     },
     indicator_group_identity::NodeName,
@@ -27,7 +24,8 @@ use sottomano_system_readings::network_connectivity::{
 };
 use sottomano_toml_config::Config;
 
-use super::mobile_modem::MobileModemReadings;
+use super::mobile_modem::MobileModemRowFromParent;
+use crate::network_menu::discovery_freshness::DiscoveryFreshness;
 
 pub struct ModemConnection {
     pub state: IndicatorState,
@@ -51,7 +49,7 @@ impl ModemConnection {
 
 impl PanelNode for ModemConnection {
     type Message = ModemConnectionMessage;
-    type FromParent<'parent> = &'parent MobileModemReadings;
+    type FromParent<'parent> = MobileModemRowFromParent<'parent>;
     type ParentState<'parent> = &'parent GroupState;
 
     fn gestures<'node>(
@@ -59,8 +57,8 @@ impl PanelNode for ModemConnection {
         _config: &'node Config,
         from_parent: Self::FromParent<'node>,
     ) -> NodeGestures<'node, ModemConnectionMessage> {
-        let readings = from_parent;
-        let link_state = readings.modem.link_state();
+        let row_input = from_parent;
+        let link_state = row_input.modem.link_state();
         NodeGestures {
             gestures: vec![NodeGesture {
                 gesture: MouseGesture::LeftClick,
@@ -71,7 +69,7 @@ impl PanelNode for ModemConnection {
                 .into(),
                 response: GestureResponse::Switches {
                     position: link_state.into(),
-                    message: ModemConnectionMessage::Toggle(readings.modem.modem_path.clone()),
+                    message: ModemConnectionMessage::Toggle(row_input.modem.modem_path.clone()),
                 },
             }],
         }
@@ -87,20 +85,19 @@ impl PanelNode for ModemConnection {
     ) -> Element<'node, ModemConnectionMessage> {
         fn value_view<'node>(
             config: &'node Config,
-            readings: &'node MobileModemReadings,
+            row_input: MobileModemRowFromParent<'node>,
             gestures: &NodeGestures<'node, ModemConnectionMessage>,
         ) -> Element<'node, ModemConnectionMessage> {
-            readings
-                .freshness
-                .value(&readings.modem)
+            DiscoveryFreshness::from(row_input.discovery)
+                .value(row_input.modem)
                 .view(config, |_| gestures.power_glyph().view(config))
         }
 
         fn icon_view<'node>(
             config: &Config,
-            readings: &MobileModemReadings,
+            row_input: MobileModemRowFromParent<'_>,
         ) -> Element<'node, ModemConnectionMessage> {
-            let link_state = readings.modem.link_state();
+            let link_state = row_input.modem.link_state();
             let glyph = match link_state {
                 LinkPhase::Up => Phosphor::ToggleRight(Weight::Regular),
                 LinkPhase::Switching | LinkPhase::Down => Phosphor::ToggleLeft(Weight::Regular),
@@ -168,9 +165,9 @@ impl CardedNode for ModemConnection {
         from_parent: Self::FromParent<'node>,
         _parent_state: Self::ParentState<'node>,
     ) -> HoverCard {
-        let readings = from_parent;
+        let row_input = from_parent;
         let sections = 'sections: {
-            let modem = &readings.modem;
+            let modem = row_input.modem;
             if modem.state == ModemState::Unreported {
                 break 'sections Vec::new();
             }
@@ -181,13 +178,11 @@ impl CardedNode for ModemConnection {
                 }
                 _ => Vec::new(),
             };
-            vec![Section {
-                title: "Status",
-                badge: SectionBadge::ShellBuilt,
-                body: SectionBody::from(dictionary_table(
+            vec![row_input.discovery.titled_section("Status", |_| {
+                SectionBody::from(dictionary_table(
                     [connection_state].into_iter().chain(failure_reason),
-                )),
-            }]
+                ))
+            })]
         };
         self.gestures(config, from_parent).hover_card(sections)
     }

@@ -12,7 +12,7 @@ pub mod gtk_menus_menu_bar;
 pub mod kde_job_view_progress;
 pub mod nix_flake_pin;
 pub mod nix_package_facts;
-pub mod nix_store_provenance;
+pub mod nix_store_packages;
 pub mod process_tree_inspection;
 pub mod status_notifier_tray;
 pub mod unity_launcher_badges;

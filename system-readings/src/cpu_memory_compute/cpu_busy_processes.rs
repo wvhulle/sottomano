@@ -1,17 +1,16 @@
 use std::{collections::HashMap, thread, time::Duration};
 
-use futures::Stream;
 use procfs::{CurrentSI, KernelStats, process::all_processes};
 use uom::si::f64::Ratio;
 
 use crate::{
-    SnapshotFetch, SnapshotSource,
-    delivery_cadence_drivers::{DeliveryCadence, PeriodicPolling},
+    PolledSource, Source,
+    blocking_background_work::blocking_poll,
     desktop_windows_apps::process_tree_inspection::{CpuCapacity, binary_name},
     system_protocol_clients::sysfs_attribute_reads::FileReadError,
 };
 
-const CPU_BUSY_PROCESSES_POLLING: PeriodicPolling = PeriodicPolling::every(Duration::from_secs(3));
+const CPU_BUSY_PROCESSES_POLLING: Duration = Duration::from_secs(3);
 
 const PROC: &str = "/proc";
 const PROC_STAT: &str = "/proc/stat";
@@ -30,18 +29,23 @@ pub struct CpuBusyProcesses {
     pub processes: Vec<CpuBusyProcess>,
 }
 
-impl SnapshotSource for CpuBusyProcesses {
-    type Error = FileReadError;
-    type StreamInputs = ();
+impl Source for CpuBusyProcesses {
+    type SourceError = FileReadError;
+    type SourceInputs = ();
 
     const NAME: &'static str = "CPU load per process";
+}
 
-    fn snapshot_stream((): Self::StreamInputs) -> impl Stream<Item = SnapshotFetch<Self>> + Send {
-        CPU_BUSY_PROCESSES_POLLING.blocking_poll_deliveries(read_cpu_busy_processes)
-    }
+impl PolledSource for CpuBusyProcesses {
+    const POLL_PERIOD: Duration = CPU_BUSY_PROCESSES_POLLING;
 
-    fn delivery_cadence(&self) -> DeliveryCadence {
-        DeliveryCadence::PeriodicPolling(CPU_BUSY_PROCESSES_POLLING)
+    type PollState = ();
+
+    async fn poll(
+        (): &Self::SourceInputs,
+        _poll_state: &mut (),
+    ) -> Result<Self, Self::SourceError> {
+        blocking_poll(read_cpu_busy_processes).await
     }
 }
 

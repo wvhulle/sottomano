@@ -4,7 +4,7 @@ use sottomano_panel_nodes::group_indicators::node_tree::{
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
-    hover_cards::hover_card_body::hover_card_source_delivery::HoverCard,
+    hover_cards::hover_card_body::shown_hover_card::HoverCard,
     indicator_group_identity::{IndicatorGroupFamily, NodeName},
 };
 use sottomano_toml_config::Config;
@@ -106,17 +106,14 @@ impl WeatherGroup {
                         .hover_card(config, clock, pollen_input, &self.state),
                 )
             }
-            name => match self
+            name => self
                 .allergen_levels
                 .levels
                 .iter()
                 .find(|allergen_level| allergen_level.name() == *name)
-            {
-                Some(allergen_level) => {
-                    Some(allergen_level.hover_card(config, clock, pollen_input, &self.state))
-                }
-                None => None,
-            },
+                .map(|allergen_level| {
+                    allergen_level.hover_card(config, clock, pollen_input, &self.state)
+                }),
         }
     }
 }

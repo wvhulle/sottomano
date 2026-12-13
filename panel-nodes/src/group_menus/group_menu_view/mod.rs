@@ -9,7 +9,7 @@ use sottomano_surfaces::{
     glyph_icons::{icon_glyph::IconGlyph, phosphor::Phosphor},
     hover_cards::{
         Gesture, HoverCardMessage, HoverTarget, MouseGesture, PopupMessage, PressAction,
-        hover_card_body::hover_card_source_delivery::{AlertLine, HoverCard},
+        hover_card_body::shown_hover_card::{AlertLine, HoverCard},
         hover_card_content::HoverCardContent,
         hoverable,
     },

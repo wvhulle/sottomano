@@ -8,7 +8,9 @@ use sottomano_panel_nodes::group_indicators::node_tree::{
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
-    hover_cards::hover_card_body::hover_card_source_delivery::HoverCard,
+    hover_cards::{
+        hover_card_body::shown_hover_card::HoverCard, latest_source_value::LatestSourceValue,
+    },
     indicator_group_identity::NodeName,
     shell_theme::{
         engaged_looks::{glyph_looks, status_glyph},
@@ -29,6 +31,8 @@ pub enum MemberLabel {
 
 pub struct FamilyMemberRow<Family: ContainerFamily> {
     pub member: Family::Member,
+    pub listings: LatestSourceValue<Family::Listings>,
+    pub detail: LatestSourceValue<Family::Detail>,
     pub state: IndicatorState,
 }
 
@@ -150,7 +154,8 @@ impl<Family: ContainerFamily> CardedNode for FamilyMemberRow<Family> {
         from_parent: Self::FromParent<'node>,
         _parent_state: Self::ParentState<'node>,
     ) -> HoverCard {
-        let sections = { Family::member_sections(&self.member, clock) };
+        let sections =
+            { Family::member_sections(&self.member, &self.listings, &self.detail, clock) };
         self.gestures(config, from_parent).hover_card(sections)
     }
 }

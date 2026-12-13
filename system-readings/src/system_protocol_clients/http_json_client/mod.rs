@@ -1,3 +1,4 @@
+use crate::network_connectivity::internet_connectivity_gate::InternetUnreachable;
 mod tcp_json_client;
 mod unix_socket_json_client;
 
@@ -41,6 +42,7 @@ pub enum Error {
     },
     Body(String),
     Empty,
+    Offline(InternetUnreachable),
     Status {
         status: u16,
         message: StatusExplanation,
@@ -142,6 +144,7 @@ impl Display for Error {
             }
             Error::Body(detail) => write!(formatter, "unreadable response: {detail}"),
             Error::Empty => write!(formatter, "empty response"),
+            Error::Offline(reason) => write!(formatter, "{reason}"),
             Error::Status {
                 status,
                 message: StatusExplanation::Stated(message),
@@ -199,6 +202,12 @@ fn innermost_cause(failure: &(dyn StdError + 'static)) -> String {
     successors(Some(failure), |&cause| cause.source())
         .last()
         .map_or_else(|| failure.to_string(), ToString::to_string)
+}
+
+impl From<InternetUnreachable> for Error {
+    fn from(reason: InternetUnreachable) -> Self {
+        Error::Offline(reason)
+    }
 }
 
 impl From<Error> for SourcePresence {

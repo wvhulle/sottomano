@@ -1,4 +1,4 @@
-use std::{collections::BTreeMap, iter::once};
+use std::{collections::BTreeMap, iter::once, sync::Arc};
 
 use corredo::popovers::MenuRowLayout;
 use iced::{
@@ -13,19 +13,20 @@ use sottomano_panel_nodes::{
             BusLink, CascadeGroup, DrawPlacement, NodeAction, NodeStateMessage, PanelNode,
             RestoredStates,
         },
-        subscribed_snapshot::SubscribedSnapshot,
     },
     group_menus::group_menu_state::GroupMenuMessage,
 };
 use sottomano_surfaces::{
-    background_runtime::clock::Clock,
+    background_runtime::{background_work::backoff_push_polled_subscription, clock::Clock},
     glyph_icons::phosphor::{Phosphor, Weight},
-    hover_cards::hover_card_body::hover_card_source_delivery::HoverCard,
+    hover_cards::{
+        hover_card_body::shown_hover_card::HoverCard, latest_source_value::LatestSourceValue,
+    },
     indicator_group_identity::{IndicatorGroupFamily, IndicatorGroupIdentity, NodeName},
     notification_toasts::membership_changes::{MemberBaseline, membership_changes},
 };
 use sottomano_system_readings::{
-    SnapshotFetch,
+    Source,
     portable_media_devices::{PortableMediaDevice, PortableMediaDevices},
     system_protocol_clients::dbus_desktop_buses::SessionBus,
 };
@@ -67,7 +68,7 @@ fn instance_action(
 }
 
 pub struct MtpDeviceGroup {
-    pub portable_devices: SubscribedSnapshot<PortableMediaDevices>,
+    pub portable_devices: LatestSourceValue<PortableMediaDevices>,
     pub cards: BTreeMap<String, PortableDeviceCard>,
     pub stored: RestoredStates,
     pub session_bus: BusLink<SessionBus>,
@@ -75,7 +76,7 @@ pub struct MtpDeviceGroup {
 
 #[derive(Debug, Clone)]
 pub enum MtpDeviceMessage {
-    Discovered(SnapshotFetch<PortableMediaDevices>),
+    Discovered(Result<Arc<PortableMediaDevices>, <PortableMediaDevices as Source>::SourceError>),
     Instance(String, PortableDeviceMessage),
     Shared(NodeStateMessage),
 }
@@ -85,7 +86,7 @@ impl MtpDeviceGroup {
     pub fn new() -> Self {
         Self {
             session_bus: BusLink::Disconnected,
-            portable_devices: SubscribedSnapshot::default(),
+            portable_devices: LatestSourceValue::default(),
             cards: BTreeMap::new(),
             stored: RestoredStates::Unrestored,
         }
@@ -108,10 +109,15 @@ impl MtpDeviceGroup {
             .map(|device| device.instance_key.clone())
             .collect();
         let stored = &self.stored;
+        let discovered = &self.portable_devices;
         let cards = &mut self.cards;
         let reconciled = portable_devices.devices.iter().map(|device| {
             let card = cards.entry(device.instance_key.clone()).or_insert_with(|| {
-                PortableDeviceCard::new(device.clone(), device_group_identity(device))
+                PortableDeviceCard::new(
+                    discovered.clone(),
+                    device.clone(),
+                    device_group_identity(device),
+                )
             });
             let restored = match (stored, fresh_keys.contains(&device.instance_key)) {
                 (RestoredStates::Restored(stored), true) => card.update(
@@ -122,7 +128,7 @@ impl MtpDeviceGroup {
                 ),
                 (RestoredStates::Restored(_) | RestoredStates::Unrestored, _) => NodeAction::None,
             };
-            card.reconcile_rows(device.clone());
+            card.reconcile_rows(discovered.clone(), device.clone());
             instance_action(&device.instance_key, restored)
         });
         NodeAction::Batch(reconciled.collect())
@@ -249,7 +255,7 @@ impl PanelNode for MtpDeviceGroup {
                     }
                     None => MemberBaseline::Awaiting,
                 };
-                self.portable_devices.receive(delivery, clock);
+                self.portable_devices.receive_push_polled(delivery, clock);
                 let reconciled = self.reconcile_cards(config, clock);
                 let notices = self.membership_notices(&baseline, config);
                 NodeAction::Batch(
@@ -293,7 +299,7 @@ impl PanelNode for MtpDeviceGroup {
         _parent_state: Self::ParentState<'_>,
     ) -> Subscription<MtpDeviceMessage> {
         self.session_bus
-            .snapshot_subscription::<PortableMediaDevices>(|bus| bus)
+            .subscription(backoff_push_polled_subscription::<PortableMediaDevices>)
             .map(MtpDeviceMessage::Discovered)
     }
 }

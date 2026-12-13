@@ -7,7 +7,7 @@ use crate::{
     background_runtime::clock::Clock,
     hover_cards::{
         HoverCardMessage, PointerPresence, PopupMessage,
-        hover_card_body::hover_card_source_delivery::AlertWatch,
+        hover_card_body::shown_hover_card::AlertWatch,
     },
     notification_toasts::{ToastLayerHost, toast_messages::ToastLifecycleMessage},
 };

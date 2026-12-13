@@ -17,9 +17,9 @@ use sottomano_surfaces::{
     },
     hover_cards::{
         hover_card_body::{
-            Caption, SectionBody, SectionContent, dictionary_table,
-            hover_card_source_delivery::HoverCard,
+            Caption, SectionBody, SectionContent, dictionary_table, shown_hover_card::HoverCard,
         },
+        latest_source_value::LatestSourceValue,
         value_cells::LabeledValue,
     },
     indicator_group_identity::NodeName,
@@ -33,7 +33,7 @@ use sottomano_system_readings::cpu_memory_compute::{
 };
 use sottomano_toml_config::{Config, severity::Severity};
 
-use super::{ComputeReadings, core_grid_sections::cpu_ranges};
+use super::core_grid_sections::cpu_ranges;
 
 pub(super) fn cause_text(cause: FrequencyLimitCause) -> String {
     match cause {
@@ -103,7 +103,7 @@ impl CpuClockLimits {
 
 impl PanelNode for CpuClockLimits {
     type Message = NodeStateMessage;
-    type FromParent<'parent> = &'parent ComputeReadings;
+    type FromParent<'parent> = &'parent LatestSourceValue<CpuClock>;
     type ParentState<'parent> = &'parent GroupState;
 
     fn view<'node>(
@@ -116,9 +116,9 @@ impl PanelNode for CpuClockLimits {
     ) -> Element<'node, NodeStateMessage> {
         fn value_view<'node>(
             config: &'node Config,
-            readings: &'node ComputeReadings,
+            cpu_clock: &'node LatestSourceValue<CpuClock>,
         ) -> Element<'node, NodeStateMessage> {
-            NodeValue::from(&readings.cpu_clock).view(config, |cpu_clock| {
+            NodeValue::from(cpu_clock).view(config, |cpu_clock| {
                 let spreads = cause_spreads(cpu_clock);
                 match spreads.first() {
                     Some(most_severe) => panel_text(
@@ -136,9 +136,9 @@ impl PanelNode for CpuClockLimits {
 
         fn icon_view<'node>(
             config: &Config,
-            readings: &ComputeReadings,
+            cpu_clock: &LatestSourceValue<CpuClock>,
         ) -> Element<'node, NodeStateMessage> {
-            let look = match readings.cpu_clock.get() {
+            let look = match cpu_clock.get() {
                 Some(cpu_clock) if cpu_clock.limited_cores() > 0 => StatusLook {
                     severity: match cpu_clock.limit_kind() {
                         ClockLimitKind::Thermal => Severity::Critical,
@@ -191,9 +191,9 @@ impl CardedNode for CpuClockLimits {
         from_parent: Self::FromParent<'node>,
         _parent_state: Self::ParentState<'node>,
     ) -> HoverCard {
-        let readings = from_parent;
+        let cpu_clock = from_parent;
         let sections = {
-            readings.cpu_clock.section(|cpu_clock| {
+            cpu_clock.section(|cpu_clock| {
                 let spreads = cause_spreads(cpu_clock);
                 if spreads.is_empty() {
                     return SectionBody {

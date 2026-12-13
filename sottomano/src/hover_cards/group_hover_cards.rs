@@ -3,7 +3,7 @@ use sottomano_panel_nodes::group_indicators::node_tree::hovered_card_key;
 use sottomano_surfaces::{
     hover_cards::{
         HoverTarget, PressAction,
-        hover_card_body::hover_card_source_delivery::{HoverCard, ShownHoverCard},
+        hover_card_body::shown_hover_card::{HoverCard, ShownHoverCard},
     },
     menu_handles::node_key::NodeKey,
     workspace_switcher::{workspace_hover_card, workspace_order_press_actions},
@@ -78,6 +78,8 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
                         .app_window_layout(),
                     *workspace,
                     &self.workspace_switcher.captured_window_images,
+                    &self.config,
+                    self.clock,
                 ),
                 Vec::new(),
                 Vec::new(),

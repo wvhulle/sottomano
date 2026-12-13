@@ -6,16 +6,16 @@ use zbus::{proxy::CacheProperties, zvariant::OwnedObjectPath};
 
 use super::{ManagerProxy, ServiceProxy, SystemdUnitScope, UNIT_PROPERTY_READS_IN_FLIGHT};
 use crate::{
-    SnapshotFetch, SnapshotSource,
+    PushedSource, Source,
     ai_usage_spend::llama_server_slots::LLAMA_SERVER_PROGRAM,
     ci_runner_tasks::systemd_service_runner_discovery::{
         FORGEJO_RUNNER_PROGRAM, WOODPECKER_AGENT_PROGRAM,
     },
-    delivery_cadence_drivers::{ChangeTriggerStreams, DeliveryCadence},
     podman_container_engine::systemd_service_engine_discovery::PODMAN_PROGRAM,
+    source_loops::ChangeTriggerStreams,
     system_protocol_clients::{
         dbus_desktop_buses::{OnBus, ScopeBus},
-        protocol_peer_reconnects::subscribed,
+        peer_subscription::subscribed,
     },
 };
 
@@ -115,21 +115,19 @@ pub struct ServiceCommands {
     pub services: Vec<ServiceCommand>,
 }
 
-impl SnapshotSource for ServiceCommands {
-    type Error = zbus::Error;
-    type StreamInputs = OnBus<ScopeBus, SystemdUnitScope>;
+impl Source for ServiceCommands {
+    type SourceError = zbus::Error;
+    type SourceInputs = OnBus<ScopeBus, SystemdUnitScope>;
 
     const NAME: &'static str = "Systemd service commands";
+}
 
-    fn snapshot_stream(
+impl PushedSource for ServiceCommands {
+    fn pushed_values(
         systemd: OnBus<ScopeBus, SystemdUnitScope>,
-    ) -> impl Stream<Item = SnapshotFetch<Self>> + Send {
+    ) -> impl Stream<Item = Result<Self, Self::SourceError>> + Send + 'static {
         subscribed(systemd.connection(), watch_service_commands)
             .map(|listed| listed.map(|services| Self { services }))
-    }
-
-    fn delivery_cadence(&self) -> DeliveryCadence {
-        DeliveryCadence::LivePush
     }
 }
 

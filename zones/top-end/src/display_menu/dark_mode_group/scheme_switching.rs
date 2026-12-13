@@ -1,8 +1,8 @@
+use std::sync::Arc;
+
 use iced::Task;
-use sottomano_panel_nodes::group_indicators::{
-    slider_control::{Action, ControlMessage},
-    subscribed_snapshot::CommandOutcome,
-};
+use sottomano_panel_nodes::group_indicators::slider_control::{Action, ControlMessage};
+use sottomano_surfaces::hover_cards::latest_source_value::CommandOutcome;
 use sottomano_system_commands::screen_brightness_color::umbra_mode_writes::set_mode;
 use sottomano_system_readings::{
     blocking_background_work::blocking,
@@ -61,7 +61,7 @@ impl DarkModeGroup {
         self.color_mode
             .mode_toggle
             .apply_command(CommandOutcome::Applied {
-                expected_snapshot: DarkMode { color_mode: mode },
+                expected_value: Arc::new(DarkMode { color_mode: mode }),
             });
         Task::future(blocking("umbra set", move || {
             if let Err(umbra_failure) = set_mode(mode) {

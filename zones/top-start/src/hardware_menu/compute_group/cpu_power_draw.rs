@@ -1,33 +1,32 @@
+use std::sync::Arc;
+
 use corredo::{
     popovers::{MenuRow, MenuRowContent},
     theming::text_color,
 };
 use iced::{Element, Subscription, widget::Space};
-use sottomano_panel_nodes::group_indicators::{
-    node_tree::{
-        CardedNode, DrawPlacement, GroupState, IndicatorState, Liveness, NodeAction,
-        NodeStateMessage, NodeValue, PanelItem, PanelNode, Presence,
-    },
-    subscribed_snapshot::SubscribedSnapshot,
+use sottomano_panel_nodes::group_indicators::node_tree::{
+    CardedNode, DrawPlacement, GroupState, IndicatorState, Liveness, NodeAction, NodeStateMessage,
+    NodeValue, PanelItem, PanelNode, Presence,
 };
 use sottomano_surfaces::{
-    background_runtime::{background_work::snapshot_subscription, clock::Clock},
+    background_runtime::{background_work::polled_subscription, clock::Clock},
     glyph_icons::{
         icon_glyph::IconGlyph,
         phosphor::{Phosphor, Weight},
     },
     hover_cards::{
         hover_card_body::{
-            Caption, SectionBody, SectionContent, dictionary_table,
-            hover_card_source_delivery::HoverCard,
+            Caption, SectionBody, SectionContent, dictionary_table, shown_hover_card::HoverCard,
         },
+        latest_source_value::LatestSourceValue,
         value_cells::LabeledValue,
     },
     indicator_group_identity::NodeName,
     localized_text::localized_quantities::Quantity,
     shell_theme::{menu_row_metrics::menu_metrics, themed_text::panel_figures},
 };
-use sottomano_system_readings::{SnapshotFetch, cpu_memory_compute::cpu_power_draw::CpuPower};
+use sottomano_system_readings::{Source, cpu_memory_compute::cpu_power_draw::CpuPower};
 use sottomano_toml_config::Config;
 use uom::{
     fmt::DisplayStyle::Abbreviation,
@@ -46,13 +45,13 @@ fn package_draw(power: &CpuPower) -> Option<Power> {
 }
 
 pub struct CpuPowerDraw {
-    pub power: SubscribedSnapshot<CpuPower>,
+    pub power: LatestSourceValue<CpuPower>,
     pub state: IndicatorState,
 }
 
 #[derive(Debug, Clone)]
 pub enum CpuPowerDrawMessage {
-    Power(SnapshotFetch<CpuPower>),
+    Power(Result<Arc<CpuPower>, <CpuPower as Source>::SourceError>),
     State(NodeStateMessage),
 }
 
@@ -127,7 +126,7 @@ impl PanelNode for CpuPowerDraw {
     ) -> NodeAction<CpuPowerDrawMessage> {
         match message {
             CpuPowerDrawMessage::Power(delivery) => {
-                self.power.receive(delivery, clock);
+                self.power.receive_polled(delivery, clock);
                 NodeAction::None
             }
             CpuPowerDrawMessage::State(message) => self.state.update(message, parent_state),
@@ -142,7 +141,7 @@ impl PanelNode for CpuPowerDraw {
         match self.state.liveness(parent_state) {
             Liveness::Closed => Subscription::none(),
             Liveness::Open | Liveness::Shown => {
-                snapshot_subscription::<CpuPower>(()).map(CpuPowerDrawMessage::Power)
+                polled_subscription::<CpuPower>(()).map(CpuPowerDrawMessage::Power)
             }
         }
     }

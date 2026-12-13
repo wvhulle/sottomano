@@ -5,10 +5,12 @@ use sottomano_compositor_model::{
 use sottomano_system_readings::desktop_windows_apps::workspace_window_snapshot::{
     self, WorkspacePlacement,
 };
+use sottomano_toml_config::Config;
 
 use crate::{
+    background_runtime::clock::Clock,
     hover_cards::hover_card_body::{
-        Caption, Section, SectionBadge, SectionBody, SectionContent, SectionWidget,
+        Caption, Section, SectionBody, SectionContent, SectionWidget,
         hover_card_figure_payloads::{
             PlacedPreviewTile, PreviewTile, TileIcon, TileThumbnail, WorkspaceArrangement,
             WorkspacePreview,
@@ -25,24 +27,29 @@ pub fn hover_card(
     app_window_layout: AppWindowLayout,
     workspace: u64,
     captured_images: &CapturedWindowImages,
+    config: &Config,
+    clock: Clock,
 ) -> Vec<Section> {
     let windows = snapshot.windows_on_workspace(workspace);
     if windows.is_empty() {
         return Vec::new();
     }
-    vec![Section {
-        title: "Layout",
-        badge: SectionBadge::ShellBuilt,
-        body: SectionBody {
+    let preview = WorkspacePreview {
+        arrangement: workspace_arrangement(icon_catalog, windows, |window| {
+            captured_images.tile_thumbnail(window)
+        }),
+        app_window_layout,
+    };
+    vec![Section::shell(
+        "Layout",
+        &preview,
+        config,
+        clock,
+        |preview, _config, _clock| SectionBody {
             caption: Caption::Uncaptioned,
-            content: SectionContent::Drawn(SectionWidget::from(WorkspacePreview {
-                arrangement: workspace_arrangement(icon_catalog, windows, |window| {
-                    captured_images.tile_thumbnail(window)
-                }),
-                app_window_layout,
-            })),
+            content: SectionContent::Drawn(SectionWidget::from(preview.clone())),
         },
-    }]
+    )]
 }
 
 fn workspace_arrangement(

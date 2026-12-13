@@ -1,4 +1,4 @@
-use std::{collections::BTreeMap, mem};
+use std::{collections::BTreeMap, mem, sync::Arc};
 
 use corredo::{
     engagement::Engagement,
@@ -15,7 +15,6 @@ use sottomano_panel_nodes::group_indicators::{
         AlertDeclaration, CardedNode, DrawPlacement, GroupState, IndicatorState, NodeAction,
         NodeStateMessage, PanelItem, PanelNode, PinState, RestoredStates,
     },
-    subscribed_snapshot::SubscribedSnapshot,
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
@@ -23,7 +22,10 @@ use sottomano_surfaces::{
         icon_glyph::IconGlyph,
         phosphor::{Phosphor, Weight},
     },
-    hover_cards::hover_card_body::hover_card_source_delivery::{AlertWatch, HoverCard},
+    hover_cards::{
+        hover_card_body::shown_hover_card::{AlertWatch, HoverCard},
+        latest_source_value::LatestSourceValue,
+    },
     indicator_group_identity::{IndicatorGroupIdentity, NodeName},
     shell_theme::{
         menu_row_metrics::menu_metrics,
@@ -31,7 +33,7 @@ use sottomano_surfaces::{
     },
 };
 use sottomano_system_readings::{
-    SnapshotFetch, SnapshotSource,
+    Source,
     disk_storage::{
         block_filesystem_mounts::KernelDevice,
         disk_io_activity::{DiskActivity, DiskTransferDirection},
@@ -48,12 +50,6 @@ use super::{
     drive_health::{DriveHealthMessage, DriveHealthState},
 };
 
-#[derive(Default)]
-pub struct DiskReadings {
-    pub space: SubscribedSnapshot<DiskSpaceOccupancy>,
-    pub activity: SubscribedSnapshot<DiskActivity>,
-}
-
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum DiskOrdinal {
     OnlyDisk,
@@ -65,7 +61,8 @@ pub struct DiskDriveCard {
     pub ordinal: DiskOrdinal,
     pub name: NodeName,
     pub occupancy_inputs: DiskOccupancyInputs,
-    pub readings: DiskReadings,
+    pub space: LatestSourceValue<DiskSpaceOccupancy>,
+    pub activity: LatestSourceValue<DiskActivity>,
     pub disk_space: DiskSpace,
     pub bcachefs_members: BTreeMap<String, BcachefsMember>,
     pub drive_health: DriveHealthState,
@@ -77,8 +74,8 @@ pub struct DiskDriveCard {
 
 #[derive(Debug, Clone)]
 pub enum DiskDriveMessage {
-    Space(Box<SnapshotFetch<DiskSpaceOccupancy>>),
-    Activity(SnapshotFetch<DiskActivity>),
+    Space(Box<Result<Arc<DiskSpaceOccupancy>, <DiskSpaceOccupancy as Source>::SourceError>>),
+    Activity(Result<Arc<DiskActivity>, <DiskActivity as Source>::SourceError>),
     DiskSpace(NodeStateMessage),
     BcachefsMember(String, NodeStateMessage),
     DriveHealth(DriveHealthMessage),
@@ -111,13 +108,14 @@ impl DiskDriveCard {
             ordinal: DiskOrdinal::OnlyDisk,
             name,
             occupancy_inputs,
-            readings: DiskReadings::default(),
+            space: LatestSourceValue::default(),
+            activity: LatestSourceValue::default(),
             disk_space: DiskSpace {
                 state: row_state(NodeName::fixed(DiskSpaceOccupancy::NAME)),
             },
             bcachefs_members: BTreeMap::new(),
             drive_health: DriveHealthState {
-                health: SubscribedSnapshot::default(),
+                health: LatestSourceValue::default(),
                 state: IndicatorState {
                     alerting: AlertDeclaration::Declared,
                     default_watch: AlertWatch::Watched,
@@ -186,7 +184,7 @@ impl DiskDriveCard {
                 placed(
                     &member.state,
                     member
-                        .view(config, clock, place, &self.readings, &self.state)
+                        .view(config, clock, place, &self.space, &self.state)
                         .map(move |message| {
                             DiskDriveMessage::BcachefsMember(member_key.clone(), message)
                         }),
@@ -196,7 +194,7 @@ impl DiskDriveCard {
             placed(
                 &self.disk_space.state,
                 self.disk_space
-                    .view(config, clock, place, &self.readings, &self.state)
+                    .view(config, clock, place, &self.space, &self.state)
                     .map(DiskDriveMessage::DiskSpace),
             )
         })]
@@ -217,7 +215,7 @@ impl DiskDriveCard {
                     placed(
                         &self.disk_reads.state,
                         self.disk_reads
-                            .view(config, clock, place, &self.readings, &self.state)
+                            .view(config, clock, place, &self.activity, &self.state)
                             .map(DiskDriveMessage::DiskReads),
                     )
                 }),
@@ -225,7 +223,7 @@ impl DiskDriveCard {
                     placed(
                         &self.disk_writes.state,
                         self.disk_writes
-                            .view(config, clock, place, &self.readings, &self.state)
+                            .view(config, clock, place, &self.activity, &self.state)
                             .map(DiskDriveMessage::DiskWrites),
                     )
                 }),
@@ -243,7 +241,7 @@ impl DiskDriveCard {
             name if *name == self.disk_space.name() => {
                 Some(
                     self.disk_space
-                        .hover_card(config, clock, &self.readings, &self.state),
+                        .hover_card(config, clock, &self.space, &self.state),
                 )
             }
             name if *name == self.drive_health.name() => {
@@ -252,20 +250,20 @@ impl DiskDriveCard {
             name if *name == self.disk_reads.name() => {
                 Some(
                     self.disk_reads
-                        .hover_card(config, clock, &self.readings, &self.state),
+                        .hover_card(config, clock, &self.activity, &self.state),
                 )
             }
             name if *name == self.disk_writes.name() => {
                 Some(
                     self.disk_writes
-                        .hover_card(config, clock, &self.readings, &self.state),
+                        .hover_card(config, clock, &self.activity, &self.state),
                 )
             }
             name => self
                 .bcachefs_members
                 .values()
                 .find(|member| member.name() == *name)
-                .map(|member| member.hover_card(config, clock, &self.readings, &self.state)),
+                .map(|member| member.hover_card(config, clock, &self.space, &self.state)),
         }
     }
 
@@ -295,7 +293,7 @@ impl DiskDriveCard {
     }
 
     fn receive_space(&mut self, config: &Config, clock: Clock) -> NodeAction<DiskDriveMessage> {
-        let Some(occupancy) = self.readings.space.get() else {
+        let Some(occupancy) = self.space.get() else {
             return NodeAction::None;
         };
         let mut previous_members = mem::take(&mut self.bcachefs_members);
@@ -391,7 +389,7 @@ impl PanelNode for DiskDriveCard {
             DrawPlacement::MenuHeader(layout) | DrawPlacement::MenuRow(layout) => MenuRow::new(
                 MenuRowContent::new(self.name.to_string())
                     .icon(move |_engagement| self.icon_view(config))
-                    .value(DiskSpace::value_view(config, &self.readings))
+                    .value(DiskSpace::value_view(config, &self.space))
                     .toggles(self.state.toggles(config, MenuRowEmphasis::Plain)),
             )
             .view(layout, menu_metrics(config)),
@@ -420,7 +418,7 @@ impl PanelNode for DiskDriveCard {
             .into(),
             DrawPlacement::Handle(_) => row![
                 self.icon_view(config),
-                DiskSpace::value_view(config, &self.readings)
+                DiskSpace::value_view(config, &self.space)
             ]
             .spacing(config.theme.spacing.item_gap)
             .align_y(Alignment::Center)
@@ -437,11 +435,11 @@ impl PanelNode for DiskDriveCard {
     ) -> NodeAction<DiskDriveMessage> {
         match message {
             DiskDriveMessage::Space(delivery) => {
-                self.readings.space.receive(*delivery, clock);
+                self.space.receive_polled(*delivery, clock);
                 self.receive_space(config, clock)
             }
             DiskDriveMessage::Activity(delivery) => {
-                self.readings.activity.receive(delivery, clock);
+                self.activity.receive_polled(delivery, clock);
                 NodeAction::None
             }
             DiskDriveMessage::DiskSpace(message) => self

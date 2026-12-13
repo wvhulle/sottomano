@@ -8,17 +8,16 @@ use serde::Deserialize;
 use uom::si::{f64::Ratio, ratio::percent};
 
 use super::{
-    Error, LoginKind, login_polls,
+    Error, LoginKind, login_online_gate,
     oauth_usage_api::{self, PlanReply},
 };
 use crate::{
-    DerivedSource, SnapshotFetch, SnapshotSource,
+    PolledSource, Source,
     ai_usage_spend::{
         spend_money::{Money, minor_units_money},
         subscription_plan::SubscriptionPlan,
         usage_quota::Quota,
     },
-    delivery_cadence_drivers::{DeliveryCadence, PeriodicPolling},
     system_protocol_clients::{
         dbus_desktop_buses::{OnBus, SystemBus},
         http_json_client::{HttpJsonClient, deserialize_percent_ratio},
@@ -28,8 +27,7 @@ use crate::{
 const SESSION_LENGTH: TimeDelta = TimeDelta::hours(5);
 const WEEKLY_LENGTH: TimeDelta = TimeDelta::days(7);
 
-const CLAUDE_USAGE_WINDOWS_POLLING: PeriodicPolling =
-    PeriodicPolling::every(Duration::from_mins(1));
+const CLAUDE_USAGE_WINDOWS_POLLING: Duration = Duration::from_mins(1);
 
 #[derive(Deserialize)]
 struct Usage {
@@ -201,25 +199,29 @@ impl ClaudeUsageWindows {
     }
 }
 
-impl SnapshotSource for ClaudeUsageWindows {
-    type Error = Error;
-    type StreamInputs = OnBus<SystemBus, PathBuf>;
+impl Source for ClaudeUsageWindows {
+    type SourceError = Error;
+    type SourceInputs = OnBus<SystemBus, PathBuf>;
 
     const NAME: &'static str = "Subscription windows";
 
-    fn snapshot_stream(
-        inputs: Self::StreamInputs,
-    ) -> impl Stream<Item = SnapshotFetch<Self>> + Send {
-        login_polls(
-            CLAUDE_USAGE_WINDOWS_POLLING,
-            inputs,
-            LoginKind::Subscription,
-            Self::poll,
-        )
+    fn gate(
+        account: &Self::SourceInputs,
+    ) -> impl Stream<Item = Result<(), Self::SourceError>> + Send + 'static + use<> {
+        login_online_gate(account, LoginKind::Subscription)
     }
+}
 
-    fn delivery_cadence(&self) -> DeliveryCadence {
-        DeliveryCadence::PeriodicPolling(CLAUDE_USAGE_WINDOWS_POLLING)
+impl PolledSource for ClaudeUsageWindows {
+    const POLL_PERIOD: Duration = CLAUDE_USAGE_WINDOWS_POLLING;
+
+    type PollState = HttpJsonClient;
+
+    async fn poll(
+        account: &Self::SourceInputs,
+        http_client: &mut HttpJsonClient,
+    ) -> Result<Self, Self::SourceError> {
+        Self::poll(http_client.clone(), account.inputs.clone()).await
     }
 }
 
@@ -296,12 +298,8 @@ impl ClaudeSessionWindow {
     }
 }
 
-impl DerivedSource for ClaudeSessionWindow {
-    type Base = ClaudeUsageWindows;
-
-    const NAME: &'static str = "Session window";
-
-    fn derive(windows: &ClaudeUsageWindows) -> Self {
+impl From<&ClaudeUsageWindows> for ClaudeSessionWindow {
+    fn from(windows: &ClaudeUsageWindows) -> Self {
         ClaudeSessionWindow {
             window: windows.session.clone(),
         }
@@ -320,12 +318,8 @@ impl ClaudeWeeklyWindow {
     }
 }
 
-impl DerivedSource for ClaudeWeeklyWindow {
-    type Base = ClaudeUsageWindows;
-
-    const NAME: &'static str = "Weekly window";
-
-    fn derive(windows: &ClaudeUsageWindows) -> Self {
+impl From<&ClaudeUsageWindows> for ClaudeWeeklyWindow {
+    fn from(windows: &ClaudeUsageWindows) -> Self {
         ClaudeWeeklyWindow {
             window: windows.weekly.clone(),
         }
@@ -347,12 +341,8 @@ impl ClaudeSonnetWindow {
     }
 }
 
-impl DerivedSource for ClaudeSonnetWindow {
-    type Base = ClaudeUsageWindows;
-
-    const NAME: &'static str = "Weekly Sonnet window";
-
-    fn derive(windows: &ClaudeUsageWindows) -> Self {
+impl From<&ClaudeUsageWindows> for ClaudeSonnetWindow {
+    fn from(windows: &ClaudeUsageWindows) -> Self {
         ClaudeSonnetWindow {
             window: windows.sonnet.clone(),
         }
@@ -364,12 +354,8 @@ pub struct ClaudeExtraUsage {
     pub offer: ExtraUsageOffer,
 }
 
-impl DerivedSource for ClaudeExtraUsage {
-    type Base = ClaudeUsageWindows;
-
-    const NAME: &'static str = "Extra usage";
-
-    fn derive(windows: &ClaudeUsageWindows) -> Self {
+impl From<&ClaudeUsageWindows> for ClaudeExtraUsage {
+    fn from(windows: &ClaudeUsageWindows) -> Self {
         ClaudeExtraUsage {
             offer: windows.extra.clone(),
         }

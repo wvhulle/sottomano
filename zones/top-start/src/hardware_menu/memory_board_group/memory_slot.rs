@@ -15,10 +15,8 @@ use sottomano_surfaces::{
         phosphor::{Phosphor, Weight},
     },
     hover_cards::{
-        hover_card_body::{
-            Section, SectionBadge, SectionBody, dictionary_table,
-            hover_card_source_delivery::HoverCard,
-        },
+        hover_card_body::{Section, SectionBody, dictionary_table, shown_hover_card::HoverCard},
+        latest_source_value::LatestSourceValue,
         value_cells::{LabeledValue, ValueCell},
     },
     indicator_group_identity::NodeName,
@@ -31,11 +29,11 @@ use sottomano_surfaces::{
 use sottomano_system_readings::host_machine_identity::{
     fwupd_firmware_upgrades::FirmwareReleaseDate,
     hostname1_os_identity::MachineInfo,
-    udev_hardware_identity::{HardwareText, MemoryModule, MemorySlotModule, MemoryTransferRate},
+    udev_hardware_identity::{
+        HardwareText, HostHardware, MemoryModule, MemorySlotModule, MemoryTransferRate,
+    },
 };
 use sottomano_toml_config::Config;
-
-use super::MemoryBoardReadings;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct MatchingModuleBank {
@@ -77,7 +75,10 @@ pub fn matching_module_banks(slots: &[MemorySlotModule]) -> Vec<MatchingModuleBa
     })
 }
 
-fn board_section(machine: &MachineInfo) -> Option<Section> {
+fn board_section(
+    hardware: &LatestSourceValue<HostHardware>,
+    machine: &MachineInfo,
+) -> Option<Section> {
     if machine.hardware_vendor == HardwareText::Unreported
         && machine.hardware_model == HardwareText::Unreported
     {
@@ -112,11 +113,9 @@ fn board_section(machine: &MachineInfo) -> Option<Section> {
     if board_entries.is_empty() {
         return None;
     }
-    Some(Section {
-        title: "Board",
-        badge: SectionBadge::ShellBuilt,
-        body: SectionBody::from(dictionary_table(board_entries)),
-    })
+    Some(hardware.titled_section("Board", |_| {
+        SectionBody::from(dictionary_table(board_entries))
+    }))
 }
 
 impl From<&MatchingModuleBank> for SectionBody {
@@ -178,18 +177,14 @@ pub struct MemorySlot {
 }
 
 impl MemorySlot {
-    pub fn sections(&self, readings: &MemoryBoardReadings) -> Vec<Section> {
+    pub fn sections(&self, hardware: &LatestSourceValue<HostHardware>) -> Vec<Section> {
         let board = match &self.board {
-            SlotBoard::Described(machine) => board_section(machine),
+            SlotBoard::Described(machine) => board_section(hardware, machine),
             SlotBoard::Undescribed => None,
         };
         [
-            readings.hardware.section(|_| SectionBody::from(&self.bank)),
-            Section {
-                title: "Slots",
-                badge: SectionBadge::ShellBuilt,
-                body: slots_section(&self.bank),
-            },
+            hardware.section(|_| SectionBody::from(&self.bank)),
+            hardware.titled_section("Slots", |_| slots_section(&self.bank)),
         ]
         .into_iter()
         .chain(board)
@@ -199,9 +194,9 @@ impl MemorySlot {
     fn value_view<'node>(
         &'node self,
         config: &'node Config,
-        readings: &'node MemoryBoardReadings,
+        hardware: &'node LatestSourceValue<HostHardware>,
     ) -> Element<'node, NodeStateMessage> {
-        NodeValue::from(&readings.hardware).view(config, |_hardware| {
+        NodeValue::from(hardware).view(config, |_hardware| {
             panel_figures(
                 &config.theme.font,
                 Quantity::size(self.bank.total_size()).localized_text(config.calendar.locale),
@@ -213,7 +208,7 @@ impl MemorySlot {
 
 impl PanelNode for MemorySlot {
     type Message = NodeStateMessage;
-    type FromParent<'parent> = &'parent MemoryBoardReadings;
+    type FromParent<'parent> = &'parent LatestSourceValue<HostHardware>;
     type ParentState<'parent> = &'parent GroupState;
 
     fn view<'node>(

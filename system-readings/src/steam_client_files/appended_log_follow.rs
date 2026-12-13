@@ -10,9 +10,7 @@ use std::{
 use futures::Stream;
 
 use crate::{
-    delivery_cadence_drivers::{
-        CarriedRead, ChangeTriggerStreams, ChangeWatchFailure, RereadSchedule,
-    },
+    source_loops::{CarriedRead, ChangeTriggerStreams, ChangeWatchFailure, RereadSchedule},
     system_protocol_clients::inotify_directory_changes::{self, WatchTarget},
 };
 
@@ -83,10 +81,10 @@ pub fn appended_log_lines(
         MINIMUM_REREAD_GAP,
         follow,
         |mut follow| {
-            let snapshot_fetch = follow.appended_lines().map_err(ChangeWatchFailure::from);
+            let read_outcome = follow.appended_lines().map_err(ChangeWatchFailure::from);
             ready(CarriedRead {
                 carried_state: follow,
-                snapshot_fetch,
+                read_outcome,
             })
         },
         |_| RereadSchedule::WaitForTrigger,

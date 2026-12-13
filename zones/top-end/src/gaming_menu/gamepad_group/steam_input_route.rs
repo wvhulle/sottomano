@@ -1,7 +1,4 @@
-use sottomano_surfaces::hover_cards::{
-    hover_card_body::{Caption, Section, SectionBadge, SectionBody, SectionContent},
-    value_cells::LabeledValue,
-};
+use sottomano_surfaces::hover_cards::{hover_card_body::Section, value_cells::LabeledValue};
 use sottomano_system_readings::gamepad_controller_input::{
     evdev_gamepad_devices::{GamepadTransport, InputRoute, PhysicalGamepadLink},
     steam_input_facts::PairingEvidence,
@@ -31,17 +28,12 @@ pub fn connection_rows(link: &PhysicalGamepadLink) -> Vec<LabeledValue> {
 }
 
 pub fn steam_input_note(link: &PhysicalGamepadLink) -> Option<Section> {
-    matches!(link.input_route, InputRoute::SteamInput(_)).then(|| Section {
-        title: "Held by Steam",
-        badge: SectionBadge::ShellBuilt,
-        body: SectionBody {
-            caption: Caption::Uncaptioned,
-            content: SectionContent::Paragraph(
-                "Steam has the controller open, so the kernel driver steps back. Buttons arrive \
-                 through the virtual pad Steam creates, and the battery level is read from the \
-                 reports the dongle sends to Steam, every 30 seconds."
-                    .to_owned(),
-            ),
-        },
+    matches!(link.input_route, InputRoute::SteamInput(_)).then(|| {
+        Section::note(
+            "Held by Steam",
+            "Steam has the controller open, so the kernel driver steps back. Buttons arrive \
+             through the virtual pad Steam creates, and the battery level is read from the \
+             reports the dongle sends to Steam, every 30 seconds.",
+        )
     })
 }

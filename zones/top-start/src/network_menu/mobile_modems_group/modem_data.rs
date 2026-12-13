@@ -14,10 +14,7 @@ use sottomano_surfaces::{
         phosphor::{Phosphor, Weight},
     },
     hover_cards::{
-        hover_card_body::{
-            Section, SectionBadge, SectionBody, dictionary_table,
-            hover_card_source_delivery::HoverCard,
-        },
+        hover_card_body::{SectionBody, dictionary_table, shown_hover_card::HoverCard},
         value_cells::LabeledValue,
     },
     indicator_group_identity::NodeName,
@@ -27,7 +24,7 @@ use sottomano_surfaces::{
 use sottomano_system_readings::network_connectivity::modem_manager_mobile::BearerTraffic;
 use sottomano_toml_config::Config;
 
-use super::mobile_modem::MobileModemReadings;
+use super::mobile_modem::MobileModemRowFromParent;
 
 pub(super) const MOBILE_DATA_NAME: &str = "Mobile data";
 
@@ -37,7 +34,7 @@ pub struct ModemData {
 
 impl PanelNode for ModemData {
     type Message = NodeStateMessage;
-    type FromParent<'parent> = &'parent MobileModemReadings;
+    type FromParent<'parent> = MobileModemRowFromParent<'parent>;
     type ParentState<'parent> = &'parent GroupState;
 
     fn view<'node>(
@@ -90,16 +87,16 @@ impl CardedNode for ModemData {
         from_parent: Self::FromParent<'node>,
         _parent_state: Self::ParentState<'node>,
     ) -> HoverCard {
-        let readings = from_parent;
-        let sections = match readings.modem.traffic {
-            BearerTraffic::Counted { received, sent } => vec![Section {
-                title: "Transferred",
-                badge: SectionBadge::ShellBuilt,
-                body: SectionBody::from(dictionary_table([
-                    LabeledValue::new("Received (RX)", Quantity::size(received)),
-                    LabeledValue::new("Sent (TX)", Quantity::size(sent)),
-                ])),
-            }],
+        let row_input = from_parent;
+        let sections = match row_input.modem.traffic {
+            BearerTraffic::Counted { received, sent } => {
+                vec![row_input.discovery.titled_section("Transferred", |_| {
+                    SectionBody::from(dictionary_table([
+                        LabeledValue::new("Received (RX)", Quantity::size(received)),
+                        LabeledValue::new("Sent (TX)", Quantity::size(sent)),
+                    ]))
+                })]
+            }
             BearerTraffic::Uncounted => Vec::new(),
         };
         self.gestures(config, from_parent).hover_card(sections)

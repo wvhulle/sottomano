@@ -1,4 +1,4 @@
-use std::{iter::once, num::NonZeroUsize};
+use std::{iter::once, num::NonZeroUsize, sync::Arc};
 
 use bytesize::ByteSize;
 use chrono::Locale;
@@ -14,10 +14,9 @@ use sottomano_panel_nodes::group_indicators::{
         CardedNode, DrawPlacement, GroupState, IndicatorState, Liveness, NodeAction,
         NodeStateMessage, NodeValue, PanelItem, PanelNode, Presence,
     },
-    subscribed_snapshot::SubscribedSnapshot,
 };
 use sottomano_surfaces::{
-    background_runtime::{background_work::snapshot_subscription, clock::Clock},
+    background_runtime::{background_work::polled_subscription, clock::Clock},
     glyph_icons::{
         icon_glyph::IconGlyph,
         phosphor::{Phosphor, Weight},
@@ -25,8 +24,9 @@ use sottomano_surfaces::{
     hover_cards::{
         hover_card_body::{
             Caption, Section, SectionBody, SectionContent, SectionTable, dictionary_table,
-            hover_card_source_delivery::HoverCard,
+            shown_hover_card::HoverCard,
         },
+        latest_source_value::LatestSourceValue,
         value_cells::LabeledValue,
     },
     indicator_group_identity::NodeName,
@@ -36,7 +36,7 @@ use sottomano_surfaces::{
     },
 };
 use sottomano_system_readings::{
-    SnapshotFetch, SnapshotSource,
+    Source,
     cpu_memory_compute::swap_paging_activity::{Swap, SwapActivity, SwappedProcesses},
 };
 use sottomano_toml_config::{Config, severity::Severity};
@@ -120,15 +120,15 @@ fn swap_activity_section(activity: &SwapActivity) -> SectionBody {
 }
 
 pub struct SwapPaging {
-    pub activity: SubscribedSnapshot<SwapActivity>,
-    pub swapped_processes: SubscribedSnapshot<SwappedProcesses>,
+    pub activity: LatestSourceValue<SwapActivity>,
+    pub swapped_processes: LatestSourceValue<SwappedProcesses>,
     pub state: IndicatorState,
 }
 
 #[derive(Debug, Clone)]
 pub enum SwapPagingMessage {
-    Activity(SnapshotFetch<SwapActivity>),
-    SwappedProcesses(SnapshotFetch<SwappedProcesses>),
+    Activity(Result<Arc<SwapActivity>, <SwapActivity as Source>::SourceError>),
+    SwappedProcesses(Result<Arc<SwappedProcesses>, <SwappedProcesses as Source>::SourceError>),
     State(NodeStateMessage),
 }
 
@@ -222,7 +222,7 @@ impl PanelNode for SwapPaging {
     ) -> NodeAction<SwapPagingMessage> {
         match message {
             SwapPagingMessage::Activity(delivery) => {
-                self.activity.receive(delivery, clock);
+                self.activity.receive_polled(delivery, clock);
                 let Some(activity) = self.activity.get() else {
                     return NodeAction::None;
                 };
@@ -240,7 +240,7 @@ impl PanelNode for SwapPaging {
                 )
             }
             SwapPagingMessage::SwappedProcesses(delivery) => {
-                self.swapped_processes.receive(delivery, clock);
+                self.swapped_processes.receive_polled(delivery, clock);
                 NodeAction::None
             }
             SwapPagingMessage::State(message) => self.state.update(message, parent_state),
@@ -252,14 +252,13 @@ impl PanelNode for SwapPaging {
         _config: &Config,
         parent_state: Self::ParentState<'_>,
     ) -> Subscription<SwapPagingMessage> {
-        let activity =
-            || snapshot_subscription::<SwapActivity>(()).map(SwapPagingMessage::Activity);
+        let activity = || polled_subscription::<SwapActivity>(()).map(SwapPagingMessage::Activity);
         match self.state.liveness(parent_state) {
             Liveness::Closed => Subscription::none(),
             Liveness::Shown => activity(),
             Liveness::Open => Subscription::batch([
                 activity(),
-                snapshot_subscription::<SwappedProcesses>(())
+                polled_subscription::<SwappedProcesses>(())
                     .map(SwapPagingMessage::SwappedProcesses),
             ]),
         }

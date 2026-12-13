@@ -6,12 +6,9 @@ use std::{
     path::{Path, PathBuf},
 };
 
-use futures::{Stream, stream};
 use tokio::task::spawn_blocking;
 
-use crate::{
-    SnapshotFetch, SnapshotSource, SourcePresence, delivery_cadence_drivers::DeliveryCadence,
-};
+use crate::{ReadOnceSource, Source, SourcePresence};
 
 const GGUF_MAGIC: &[u8; 4] = b"GGUF";
 const OLDEST_READABLE_VERSION: u32 = 2;
@@ -102,11 +99,11 @@ enum GeneralValue {
     Other,
 }
 
-struct HeaderReader<Source> {
-    source: Source,
+struct HeaderReader<SourceValue> {
+    source: SourceValue,
 }
 
-impl<Source: Read + Seek> HeaderReader<Source> {
+impl<SourceValue: Read + Seek> HeaderReader<SourceValue> {
     fn bytes<const LENGTH: usize>(&mut self) -> Result<[u8; LENGTH], GgufHeaderError> {
         let mut buffer = [0; LENGTH];
         self.source.read_exact(&mut buffer)?;
@@ -264,24 +261,24 @@ pub fn read_model_card(model_file: &Path) -> Result<GgufModelCard, GgufHeaderErr
     Ok(model_card_from(&reader.general_metadata()?))
 }
 
-impl SnapshotSource for GgufModelCard {
-    type Error = GgufHeaderError;
-    type StreamInputs = PathBuf;
+impl Source for GgufModelCard {
+    type SourceError = GgufHeaderError;
+    type SourceInputs = PathBuf;
 
     const NAME: &'static str = "Model card";
+}
 
-    fn snapshot_stream(model_file: PathBuf) -> impl Stream<Item = SnapshotFetch<Self>> + Send {
-        stream::once(async move {
+impl ReadOnceSource for GgufModelCard {
+    async fn read_once(inputs: &Self::SourceInputs) -> Result<Self, Self::SourceError> {
+        let model_file: PathBuf = inputs.clone();
+        async move {
             spawn_blocking(move || read_model_card(&model_file))
                 .await
                 .unwrap_or_else(|join_error| {
                     Err(GgufHeaderError::Unreadable(join_error.to_string()))
                 })
-        })
-    }
-
-    fn delivery_cadence(&self) -> DeliveryCadence {
-        DeliveryCadence::SingleRead
+        }
+        .await
     }
 }
 

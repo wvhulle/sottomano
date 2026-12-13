@@ -126,7 +126,7 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
                     DrawPlacement::PanelItem,
                     TopStartFromParent {
                         handles,
-                        gamepad_roster: &menus.top_end.gaming.gamepad_group.readings.roster,
+                        gamepad_roster: &menus.top_end.gaming.gamepad_group.gamepad_state.roster,
                     },
                     (),
                 )

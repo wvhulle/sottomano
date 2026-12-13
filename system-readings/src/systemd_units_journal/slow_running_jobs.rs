@@ -8,12 +8,12 @@ use super::{
     UnitStateChange, manager_signal, state_changed_at,
 };
 use crate::{
-    SnapshotFetch, SnapshotSource,
-    delivery_cadence_drivers::{ChangeTriggerStreams, DeliveryCadence, RereadSchedule},
+    PushedSource, Source,
+    source_loops::{ChangeTriggerStreams, RereadSchedule},
     system_protocol_clients::{
         dbus_change_signals::change_triggers,
         dbus_desktop_buses::{OnBus, ScopeBus},
-        protocol_peer_reconnects::subscribed,
+        peer_subscription::subscribed,
     },
 };
 
@@ -48,23 +48,23 @@ pub struct SlowJobsWatch {
     pub slow_after: Duration,
 }
 
-impl SnapshotSource for SlowJobs {
-    type Error = zbus::Error;
-    type StreamInputs = SlowJobsWatch;
+impl Source for SlowJobs {
+    type SourceError = zbus::Error;
+    type SourceInputs = SlowJobsWatch;
 
     const NAME: &'static str = "Slow systemd jobs";
+}
 
-    fn snapshot_stream(watch: SlowJobsWatch) -> impl Stream<Item = SnapshotFetch<Self>> + Send {
+impl PushedSource for SlowJobs {
+    fn pushed_values(
+        watch: SlowJobsWatch,
+    ) -> impl Stream<Item = Result<Self, Self::SourceError>> + Send + 'static {
         let scope = watch.systemd.inputs;
         let slow_after = watch.slow_after;
         subscribed(watch.systemd.connection(), move |connection| {
             watch_running_jobs(connection, slow_after)
         })
         .map(move |listed| listed.map(|jobs| SlowJobs { jobs, scope }))
-    }
-
-    fn delivery_cadence(&self) -> DeliveryCadence {
-        DeliveryCadence::LivePush
     }
 }
 

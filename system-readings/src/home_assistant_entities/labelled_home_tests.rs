@@ -2,7 +2,7 @@ use serde::de::DeserializeOwned;
 use serde_json::{Map, Value, json};
 
 use super::{
-    AreaPlacement,
+    AreaPlacement, EntityIcon,
     entity_controls::{EntityControl, EntityPower, LevelKind, LevelPower, TriggerKind},
     entity_state_diffs::EntityStates,
     labelled_registry::LabelledRegistry,
@@ -102,33 +102,39 @@ fn state_diffs_add_change_and_remove_entities() {
     assert_eq!(living_room_registry().labelled_home(&states).areas.len(), 1);
 }
 
-fn reading_lamp_icon(states: &EntityStates) -> Option<String> {
+fn reading_lamp_icon(states: &EntityStates) -> EntityIcon {
     living_room_registry().labelled_home(states).areas[0].entities[0]
-        .icon_name
+        .icon
         .clone()
 }
 
 #[test]
-fn icon_name_follows_attribute_additions_changes_and_removals() {
+fn icon_follows_attribute_additions_changes_and_removals() {
     let mut states = EntityStates::default();
     states
         .apply_event(json!({ "a": { "light.reading_lamp": { "s": "on", "a": {} } } }))
         .expect("additions decode");
-    assert_eq!(reading_lamp_icon(&states), None);
+    assert_eq!(reading_lamp_icon(&states), EntityIcon::DomainDefault);
     states
         .apply_event(json!({ "c": { "light.reading_lamp": {
             "+": { "a": { "icon": "mdi:desk-lamp" } } } } }))
         .expect("icon additions decode");
-    assert_eq!(reading_lamp_icon(&states).as_deref(), Some("mdi:desk-lamp"));
+    assert_eq!(
+        reading_lamp_icon(&states),
+        EntityIcon::Named("mdi:desk-lamp".to_owned())
+    );
     states
         .apply_event(json!({ "c": { "light.reading_lamp": {
             "+": { "a": { "icon": "mdi:bookshelf" } } } } }))
         .expect("icon changes decode");
-    assert_eq!(reading_lamp_icon(&states).as_deref(), Some("mdi:bookshelf"));
+    assert_eq!(
+        reading_lamp_icon(&states),
+        EntityIcon::Named("mdi:bookshelf".to_owned())
+    );
     states
         .apply_event(json!({ "c": { "light.reading_lamp": { "-": { "a": ["icon"] } } } }))
         .expect("icon removals decode");
-    assert_eq!(reading_lamp_icon(&states), None);
+    assert_eq!(reading_lamp_icon(&states), EntityIcon::DomainDefault);
 }
 
 fn attribute_map(attributes: Value) -> Map<String, Value> {

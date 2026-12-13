@@ -1,6 +1,8 @@
+use std::sync::Arc;
+
 use sottomano_panel_nodes::group_indicators::node_tree::{BusLink, CardedNode, NodeValue};
 use sottomano_surfaces::hover_cards::hover_card_body::{
-    Caption, SectionBody, SectionContent, hover_card_source_delivery::HoverCard,
+    Caption, SectionBody, SectionContent, shown_hover_card::HoverCard,
 };
 use sottomano_system_readings::system_protocol_clients::dbus_desktop_buses::SessionBus;
 mod dictation_notices;
@@ -25,7 +27,6 @@ use sottomano_panel_nodes::group_indicators::{
         AlertDeclaration, DrawPlacement, GroupState, IndicatorState, NodeStateMessage, PanelNode,
         Presence,
     },
-    subscribed_snapshot::SubscribedSnapshot,
     toggle_control::SwitchPresses,
     unit_switch::{UnitSwitch, UnitSwitchFace},
 };
@@ -35,10 +36,11 @@ use sottomano_surfaces::{
         icon_glyph::IconGlyph,
         phosphor::{Phosphor, Weight},
     },
+    hover_cards::latest_source_value::LatestSourceValue,
     indicator_group_identity::{IndicatorGroupFamily, IndicatorGroupIdentity, NodeName},
 };
 use sottomano_system_readings::{
-    SnapshotFetch, SnapshotSource,
+    Source,
     systemd_units_journal::{ScopedSystemdUnit, SystemdUnitScope},
     voice_dictation_input::{
         huggingface_model_card::HuggingFaceModelCard, notulist_dbus_dictation::NotulistDictation,
@@ -66,14 +68,14 @@ const DICTATION_UNIT: &str = "notulist.service";
 const RUNTIME_CONFIGURATION_NAME: &str = "Runtime configuration";
 const INFERENCE_HARDWARE_NAME: &str = "Inference hardware";
 
-#[derive(Default)]
-pub struct VoiceReadings {
-    pub dictation: SubscribedSnapshot<NotulistDictation>,
-    pub engine: SubscribedSnapshot<NotulistEngine>,
-    pub model_card: SubscribedSnapshot<HuggingFaceModelCard>,
+#[derive(Clone, Copy)]
+pub struct VoiceRowFromParent<'parent> {
+    pub dictation: &'parent LatestSourceValue<NotulistDictation>,
+    pub engine: &'parent LatestSourceValue<NotulistEngine>,
+    pub model_card: &'parent LatestSourceValue<HuggingFaceModelCard>,
 }
 
-impl VoiceReadings {
+impl VoiceRowFromParent<'_> {
     pub(super) fn loaded_engine_section(
         engine: &NotulistEngine,
         describe: impl FnOnce(&DictationEngine) -> SectionBody,
@@ -106,7 +108,9 @@ impl VoiceReadings {
 }
 
 pub struct VoiceDictationGroup {
-    pub readings: VoiceReadings,
+    pub dictation: LatestSourceValue<NotulistDictation>,
+    pub engine: LatestSourceValue<NotulistEngine>,
+    pub model_card: LatestSourceValue<HuggingFaceModelCard>,
     pub dictation_phase: DictationPhaseSwitch,
     pub interface_mismatch: InterfaceMismatch,
     pub pipeline_stage: PipelineStageNow,
@@ -121,9 +125,9 @@ pub struct VoiceDictationGroup {
 
 #[derive(Debug, Clone)]
 pub enum VoiceDictationMessage {
-    Dictation(SnapshotFetch<NotulistDictation>),
-    Engine(SnapshotFetch<NotulistEngine>),
-    ModelCard(SnapshotFetch<HuggingFaceModelCard>),
+    Dictation(Result<Arc<NotulistDictation>, <NotulistDictation as Source>::SourceError>),
+    Engine(Result<Arc<NotulistEngine>, <NotulistEngine as Source>::SourceError>),
+    ModelCard(Result<Arc<HuggingFaceModelCard>, <HuggingFaceModelCard as Source>::SourceError>),
     DictationPhase(DictationPhaseMessage),
     InterfaceMismatch(InterfaceMismatchMessage),
     PipelineStage(PipelineStageMessage),
@@ -156,18 +160,20 @@ impl Default for VoiceDictationGroup {
         };
         Self {
             session_bus: BusLink::Disconnected,
-            readings: VoiceReadings::default(),
+            dictation: LatestSourceValue::default(),
+            engine: LatestSourceValue::default(),
+            model_card: LatestSourceValue::default(),
             dictation_phase: DictationPhaseSwitch {
                 state: alerting_state(NotulistDictation::NAME),
             },
             interface_mismatch: InterfaceMismatch {
                 session_bus: BusLink::Disconnected,
-                mismatch: SubscribedSnapshot::default(),
+                mismatch: LatestSourceValue::default(),
                 state: alerting_state(NotulistInterfaceMismatch::NAME),
             },
             pipeline_stage: PipelineStageNow {
                 session_bus: BusLink::Disconnected,
-                pipeline: SubscribedSnapshot::default(),
+                pipeline: LatestSourceValue::default(),
                 state: row_state(NotulistPipeline::NAME),
             },
             speech_runtime: SpeechRuntime {
@@ -200,7 +206,7 @@ impl Default for VoiceDictationGroup {
             },
             output_problems: OutputProblems {
                 session_bus: BusLink::Disconnected,
-                problems: SubscribedSnapshot::default(),
+                problems: LatestSourceValue::default(),
                 state: alerting_state(NotulistOutputProblems::NAME),
             },
             state,
@@ -209,6 +215,14 @@ impl Default for VoiceDictationGroup {
 }
 
 impl VoiceDictationGroup {
+    pub(super) fn row_input(&self) -> VoiceRowFromParent<'_> {
+        VoiceRowFromParent {
+            dictation: &self.dictation,
+            engine: &self.engine,
+            model_card: &self.model_card,
+        }
+    }
+
     pub(super) fn icon_view<'node>(
         &self,
         config: &Config,
@@ -224,7 +238,7 @@ impl VoiceDictationGroup {
         place: DrawPlacement,
     ) -> Element<'node, VoiceDictationMessage> {
         self.dictation_phase
-            .view(config, clock, place, &self.readings, &self.state)
+            .view(config, clock, place, self.row_input(), &self.state)
             .map(VoiceDictationMessage::DictationPhase)
     }
 
@@ -240,7 +254,7 @@ impl VoiceDictationGroup {
             Some(
                 self.dictation_phase.state.menu_item(
                     self.dictation_phase
-                        .view(config, clock, place, &self.readings, &self.state)
+                        .view(config, clock, place, self.row_input(), &self.state)
                         .map(VoiceDictationMessage::DictationPhase),
                     &self.state,
                 ),
@@ -253,7 +267,7 @@ impl VoiceDictationGroup {
                     &self.state,
                 )
             }),
-            listed(self.pipeline_stage.presence(&self.readings.dictation)).then(|| {
+            listed(self.pipeline_stage.presence(self.row_input().dictation)).then(|| {
                 self.pipeline_stage.state.menu_item(
                     self.pipeline_stage
                         .view(config, clock, place, (), &self.state)
@@ -264,7 +278,7 @@ impl VoiceDictationGroup {
             listed(self.speech_runtime.presence()).then(|| {
                 self.speech_runtime.state.menu_item(
                     self.speech_runtime
-                        .view(config, clock, place, &self.readings, &self.state)
+                        .view(config, clock, place, self.row_input(), &self.state)
                         .map(VoiceDictationMessage::SpeechRuntime),
                     &self.state,
                 )
@@ -272,7 +286,7 @@ impl VoiceDictationGroup {
             listed(self.presence_of_speech_model()).then(|| {
                 self.speech_model.state.menu_item(
                     self.speech_model
-                        .view(config, clock, place, &self.readings, &self.state)
+                        .view(config, clock, place, self.row_input(), &self.state)
                         .map(VoiceDictationMessage::SpeechModel),
                     &self.state,
                 )
@@ -280,7 +294,7 @@ impl VoiceDictationGroup {
             listed(self.presence_of_runtime_configuration()).then(|| {
                 self.runtime_configuration.state.menu_item(
                     self.runtime_configuration
-                        .view(config, clock, place, &self.readings, &self.state)
+                        .view(config, clock, place, self.row_input(), &self.state)
                         .map(VoiceDictationMessage::RuntimeConfiguration),
                     &self.state,
                 )
@@ -288,7 +302,7 @@ impl VoiceDictationGroup {
             listed(self.presence_of_inference_hardware()).then(|| {
                 self.inference_hardware.state.menu_item(
                     self.inference_hardware
-                        .view(config, clock, place, &self.readings, &self.state)
+                        .view(config, clock, place, self.row_input(), &self.state)
                         .map(VoiceDictationMessage::InferenceHardware),
                     &self.state,
                 )
@@ -309,8 +323,8 @@ impl VoiceDictationGroup {
 
     #[must_use]
     pub fn presence_of_speech_model(&self) -> Presence {
-        let readings = &self.readings;
-        match NodeValue::from(&readings.engine) {
+        let row_input = self.row_input();
+        match NodeValue::from(row_input.engine) {
             NodeValue::Fresh(speech) | NodeValue::Stale(speech) => match speech.engine {
                 EngineState::LoadingSpeechModel => Presence::Unlisted,
                 EngineState::SpeechModelReady(_) | EngineState::SpeechModelUnavailable(_) => {
@@ -324,8 +338,8 @@ impl VoiceDictationGroup {
 
     #[must_use]
     pub fn presence_of_runtime_configuration(&self) -> Presence {
-        let readings = &self.readings;
-        match readings.loaded_engine() {
+        let row_input = self.row_input();
+        match row_input.loaded_engine() {
             Some(_) => Presence::Listed,
             None => Presence::Unlisted,
         }
@@ -333,8 +347,8 @@ impl VoiceDictationGroup {
 
     #[must_use]
     pub fn presence_of_inference_hardware(&self) -> Presence {
-        let readings = &self.readings;
-        match readings.loaded_engine() {
+        let row_input = self.row_input();
+        match row_input.loaded_engine() {
             Some(_) => Presence::Listed,
             None => Presence::Unlisted,
         }
@@ -355,7 +369,7 @@ impl VoiceDictationGroup {
             name if *name == self.dictation_phase.name() => {
                 Some(
                     self.dictation_phase
-                        .hover_card(config, clock, &self.readings, &self.state),
+                        .hover_card(config, clock, self.row_input(), &self.state),
                 )
             }
             name if *name == self.interface_mismatch.name() => Some(
@@ -371,22 +385,22 @@ impl VoiceDictationGroup {
             name if *name == self.speech_runtime.name() => {
                 Some(
                     self.speech_runtime
-                        .hover_card(config, clock, &self.readings, &self.state),
+                        .hover_card(config, clock, self.row_input(), &self.state),
                 )
             }
             name if *name == self.speech_model.name() => {
                 Some(
                     self.speech_model
-                        .hover_card(config, clock, &self.readings, &self.state),
+                        .hover_card(config, clock, self.row_input(), &self.state),
                 )
             }
             name if *name == self.runtime_configuration.name() => Some(
                 self.runtime_configuration
-                    .hover_card(config, clock, &self.readings, &self.state),
+                    .hover_card(config, clock, self.row_input(), &self.state),
             ),
             name if *name == self.inference_hardware.name() => Some(
                 self.inference_hardware
-                    .hover_card(config, clock, &self.readings, &self.state),
+                    .hover_card(config, clock, self.row_input(), &self.state),
             ),
             name if *name == self.output_problems.name() => {
                 Some(

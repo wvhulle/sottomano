@@ -1,5 +1,5 @@
 use sottomano_panel_nodes::group_indicators::node_tree::CardedNode;
-use sottomano_surfaces::hover_cards::hover_card_body::hover_card_source_delivery::HoverCard;
+use sottomano_surfaces::hover_cards::hover_card_body::shown_hover_card::HoverCard;
 
 mod screen_edge_node;
 

@@ -5,7 +5,7 @@ use sottomano_surfaces::{
     background_runtime::clock::Clock,
     hover_cards::{
         IndicatorKey,
-        hover_card_body::hover_card_source_delivery::{AlertLine, AlertWatch, LimitLine},
+        hover_card_body::shown_hover_card::{AlertLine, AlertWatch, LimitLine},
     },
     notification_toasts::{
         ongoing_toast::{

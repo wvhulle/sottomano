@@ -7,7 +7,6 @@ use sottomano_toml_config::Config;
 
 use super::{WindowList, WindowListMessage};
 use crate::{
-    background_runtime::clock::Clock,
     hover_cards::hover_card_body::{Caption, Section, SectionBody, SectionContent},
     window_list::{
         process_tree::process_tree_widget,
@@ -27,7 +26,6 @@ impl WindowList {
         &mut self,
         watched: Option<Watched>,
         config: &Config,
-        clock: Clock,
     ) -> Task<WindowListMessage> {
         let Some(watched) = watched else {
             self.hovered_window = ProcessHover::Idle;
@@ -38,27 +36,24 @@ impl WindowList {
         };
         self.hovered_window = ProcessHover::Watching(watched.window);
         Task::batch([
-            self.process_tree.start_hover_fetch(
+            self.process_tree.start_hover_poll(
                 watched.clone(),
                 WindowListMessage::ProcessTreeScanned,
                 config,
-                clock,
             ),
-            self.inspection.start_hover_fetch(
+            self.inspection.start_hover_read_once(
                 watched.clone(),
-                |fetched| WindowListMessage::ProcessInspected(Box::new(fetched)),
+                |received| WindowListMessage::ProcessInspected(Box::new(received)),
                 config,
-                clock,
             ),
-            self.package_facts.start_hover_fetch(
+            self.package_facts.start_hover_poll(
                 PackageWatch {
                     watched,
                     upstream_branch: config.output_windows.nixpkgs_branch.clone(),
                     nixos_flake: config.output_windows.nixos_flake.clone(),
                 },
-                |fetched| WindowListMessage::PackageFactsRead(Box::new(fetched)),
+                |received| WindowListMessage::PackageFactsRead(Box::new(received)),
                 config,
-                clock,
             ),
         ])
     }

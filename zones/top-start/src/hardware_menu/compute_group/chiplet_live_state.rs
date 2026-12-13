@@ -1,19 +1,21 @@
-use sottomano_panel_nodes::group_indicators::subscribed_snapshot::SubscribedSnapshot;
 use sottomano_surfaces::{
-    hover_cards::value_cells::LabeledValue,
+    hover_cards::{latest_source_value::LatestSourceValue, value_cells::LabeledValue},
     localized_text::localized_quantities::{DisplayUnit, Quantity},
 };
 use sottomano_system_readings::cpu_memory_compute::{
     amd_l3_pmu_cache_traffic::L3CacheTraffic,
     cpu_clock_frequency::{CpuClock, PreferredCoreRank},
+    cpu_core_loads::CpuCoreLoads,
+    cpu_temperature::Temperature,
     cpu_topology::CoreGroup,
 };
 
 const LOOKUPS_PER_MILLION: f64 = 1_000_000.0;
 
+#[derive(Clone, Copy)]
 pub struct ChipletLiveState<'group> {
-    pub clock: &'group SubscribedSnapshot<CpuClock>,
-    pub cache_traffic: &'group SubscribedSnapshot<L3CacheTraffic>,
+    pub clock: &'group LatestSourceValue<CpuClock>,
+    pub cache_traffic: &'group LatestSourceValue<L3CacheTraffic>,
 }
 
 impl ChipletLiveState<'_> {
@@ -84,4 +86,16 @@ fn highest_preference_rank(clock: &CpuClock, group: &CoreGroup) -> Option<u32> {
 enum SchedulerPreference {
     Preferred,
     Ordinary,
+}
+
+#[derive(Clone, Copy)]
+pub struct CoreLoadsFromParent<'group> {
+    pub core_loads: &'group LatestSourceValue<CpuCoreLoads>,
+    pub live: ChipletLiveState<'group>,
+}
+
+#[derive(Clone, Copy)]
+pub struct CpuTemperatureFromParent<'group> {
+    pub temperature: &'group LatestSourceValue<Temperature>,
+    pub live: ChipletLiveState<'group>,
 }

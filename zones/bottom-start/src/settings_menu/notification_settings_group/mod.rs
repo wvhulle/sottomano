@@ -25,7 +25,7 @@ use sottomano_surfaces::{
         icon_glyph::IconGlyph,
         phosphor::{Phosphor, Weight},
     },
-    hover_cards::hover_card_body::hover_card_source_delivery::HoverCard,
+    hover_cards::hover_card_body::shown_hover_card::HoverCard,
     indicator_group_identity::{IndicatorGroupFamily, IndicatorGroupIdentity, NodeName},
     notification_toasts::toast_messages::{NotificationMessage, ToastPreferenceMessage},
     shell_theme::shell_layer_appearance::ShellLayer,

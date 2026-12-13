@@ -5,18 +5,16 @@ use std::{
 };
 
 use chrono::{DateTime, Datelike, Utc};
-use futures::{Stream, stream};
+use futures::{Stream, StreamExt, stream};
 use serde::{Deserialize, Deserializer};
 use serde_json::Value;
 
 use crate::{
-    DerivedSource, SnapshotFetch, SnapshotSource, SourcePresence,
-    backing_service_availability::AvailabilityStreams,
-    delivery_cadence_drivers::{DeliveryCadence, PeriodicPolling},
+    PolledSource, Source, SourcePresence, backing_service_availability::Availability,
     system_protocol_clients::shell_command_output,
 };
 
-const TAILSCALE_POLLING: PeriodicPolling = PeriodicPolling::every(Duration::from_secs(10));
+const TAILSCALE_POLLING: Duration = Duration::from_secs(10);
 
 const RUNNING_BACKEND_STATE: &str = "Running";
 const STARTING_BACKEND_STATE: &str = "Starting";
@@ -307,25 +305,39 @@ impl TryFrom<&TailscaleNodeJson> for Peer {
     }
 }
 
-impl SnapshotSource for Tailscale {
-    type Error = Error;
-    type StreamInputs = ();
+impl Source for Tailscale {
+    type SourceError = Error;
+    type SourceInputs = ();
 
     const NAME: &'static str = "Tailnet connection";
 
-    fn snapshot_stream((): ()) -> impl Stream<Item = SnapshotFetch<Self>> + Send {
-        stream::once(shell_command_output::program_availability("tailscale")).while_available(
-            move || TAILSCALE_POLLING.poll_deliveries(move || Self::poll(())),
-            || {
-                Err(Error::Command(shell_command_output::Error::NotInstalled {
-                    program: "tailscale".to_owned(),
-                }))
-            },
-        )
+    fn gate(
+        (): &Self::SourceInputs,
+    ) -> impl Stream<Item = Result<(), Self::SourceError>> + Send + 'static + use<> {
+        stream::once(shell_command_output::program_availability("tailscale")).map(|availability| {
+            match availability {
+                Availability::Available => Ok(()),
+                Availability::Unavailable => {
+                    Err(Error::Command(shell_command_output::Error::NotInstalled {
+                        program: "tailscale".to_owned(),
+                    }))
+                }
+                .map(|_: Self| ()),
+            }
+        })
     }
+}
 
-    fn delivery_cadence(&self) -> DeliveryCadence {
-        DeliveryCadence::PeriodicPolling(TAILSCALE_POLLING)
+impl PolledSource for Tailscale {
+    const POLL_PERIOD: Duration = TAILSCALE_POLLING;
+
+    type PollState = ();
+
+    async fn poll(
+        (): &Self::SourceInputs,
+        _poll_state: &mut (),
+    ) -> Result<Self, Self::SourceError> {
+        Self::poll(()).await
     }
 }
 
@@ -421,12 +433,8 @@ pub struct OnlinePeers {
     pub peers: Vec<Peer>,
 }
 
-impl DerivedSource for OnlinePeers {
-    type Base = Tailscale;
-
-    const NAME: &'static str = "Online peers";
-
-    fn derive(tailscale: &Tailscale) -> Self {
+impl From<&Tailscale> for OnlinePeers {
+    fn from(tailscale: &Tailscale) -> Self {
         OnlinePeers {
             peers: match tailscale {
                 Tailscale::Running(tailnet) => tailnet.online.clone(),
@@ -442,12 +450,8 @@ pub enum OwnCapabilities {
     NotRunning,
 }
 
-impl DerivedSource for OwnCapabilities {
-    type Base = Tailscale;
-
-    const NAME: &'static str = "Capabilities";
-
-    fn derive(tailscale: &Tailscale) -> Self {
+impl From<&Tailscale> for OwnCapabilities {
+    fn from(tailscale: &Tailscale) -> Self {
         match tailscale {
             Tailscale::Running(tailnet) => {
                 OwnCapabilities::Running(tailnet.own_capabilities.clone())

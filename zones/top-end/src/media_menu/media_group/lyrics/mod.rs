@@ -1,6 +1,6 @@
 use sottomano_panel_nodes::group_indicators::node_tree::{CardedNode, GroupState};
 use sottomano_surfaces::hover_cards::hover_card_body::{
-    Caption, Section, SectionBody, SectionContent, hover_card_source_delivery::HoverCard,
+    Caption, Section, SectionBody, SectionContent, shown_hover_card::HoverCard,
 };
 mod karaoke_lyric_line;
 
@@ -11,11 +11,8 @@ use corredo::{
     popovers::{MenuRow, MenuRowContent},
 };
 use iced::{Element, alignment::Horizontal, widget::Space};
-use sottomano_panel_nodes::group_indicators::{
-    node_tree::{
-        DrawPlacement, IndicatorState, NodeAction, NodeStateMessage, PanelItem, PanelNode,
-    },
-    subscribed_snapshot::SubscribedSnapshot,
+use sottomano_panel_nodes::group_indicators::node_tree::{
+    DrawPlacement, IndicatorState, NodeAction, NodeStateMessage, PanelItem, PanelNode,
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
@@ -26,6 +23,7 @@ use sottomano_surfaces::{
     hover_cards::{
         hover_card_body::{SectionTable, headed_grouped_table},
         keyed_record_table::{ColumnHeading, TableRecord},
+        latest_source_value::LatestSourceValue,
         value_cells::ValueCell,
     },
     indicator_group_identity::NodeName,
@@ -36,7 +34,7 @@ use sottomano_surfaces::{
     },
 };
 use sottomano_system_readings::{
-    SnapshotSource,
+    Source,
     media_playback_audio::{
         lrclib_synced_lyrics::{LyricsQuery, TimedLyricLine, TrackLyrics},
         mpris_players::Media,
@@ -45,7 +43,7 @@ use sottomano_system_readings::{
 use sottomano_toml_config::{Config, severity::Severity};
 
 use self::karaoke_lyric_line::{INSTRUMENTAL_BREAK_MARK, KaraokeLyricLine, PlaybackPosition};
-use super::player_group::PlayerReadings;
+use super::player_group::PlayerRowFromParent;
 
 const LINES_BEFORE_CURRENT: usize = 2;
 const LINES_AFTER_CURRENT: usize = 3;
@@ -54,7 +52,7 @@ pub enum TrackLyricsLookup {
     Unqueried,
     Queried {
         query: LyricsQuery,
-        lyrics: SubscribedSnapshot<TrackLyrics>,
+        lyrics: LatestSourceValue<TrackLyrics>,
     },
 }
 
@@ -126,7 +124,7 @@ fn synced_lyrics_table(
 }
 
 pub(super) fn singing_line<'view>(
-    lyrics_snapshot: &'view SubscribedSnapshot<TrackLyrics>,
+    lyrics_snapshot: &'view LatestSourceValue<TrackLyrics>,
     media: &Media,
     sampled_at: Instant,
 ) -> Option<&'view TimedLyricLine> {
@@ -135,7 +133,7 @@ pub(super) fn singing_line<'view>(
 }
 
 fn played_lyrics_section(
-    lyrics_snapshot: &SubscribedSnapshot<TrackLyrics>,
+    lyrics_snapshot: &LatestSourceValue<TrackLyrics>,
     media: &Media,
     clock: Clock,
 ) -> Section {
@@ -158,7 +156,7 @@ pub struct TrackLyricLine {
 
 impl PanelNode for TrackLyricLine {
     type Message = NodeStateMessage;
-    type FromParent<'parent> = &'parent PlayerReadings;
+    type FromParent<'parent> = PlayerRowFromParent<'parent>;
     type ParentState<'parent> = &'parent GroupState;
 
     fn view<'node>(
@@ -172,13 +170,13 @@ impl PanelNode for TrackLyricLine {
         fn value_view<'node>(
             config: &'node Config,
             clock: Clock,
-            readings: &'node PlayerReadings,
+            row_input: PlayerRowFromParent<'node>,
         ) -> Element<'node, NodeStateMessage> {
             let instant = clock.instant;
-            let TrackLyricsLookup::Queried { lyrics, .. } = &readings.lyrics else {
+            let TrackLyricsLookup::Queried { lyrics, .. } = &row_input.lyrics else {
                 return Space::new().into();
             };
-            let Some(media) = readings.media.get() else {
+            let Some(media) = row_input.media.get() else {
                 return Space::new().into();
             };
             let Some(timed_line) = singing_line(lyrics, media, instant) else {
@@ -214,10 +212,10 @@ impl PanelNode for TrackLyricLine {
 
         fn icon_view<'node>(
             config: &Config,
-            readings: &PlayerReadings,
+            row_input: PlayerRowFromParent<'_>,
         ) -> Element<'node, NodeStateMessage> {
             let size = config.theme.font.icon_size_px;
-            let held_lyrics = match &readings.lyrics {
+            let held_lyrics = match &row_input.lyrics {
                 TrackLyricsLookup::Queried { lyrics, .. } => lyrics.get(),
                 TrackLyricsLookup::Unqueried => None,
             };
@@ -279,9 +277,9 @@ impl CardedNode for TrackLyricLine {
         from_parent: Self::FromParent<'node>,
         _parent_state: Self::ParentState<'node>,
     ) -> HoverCard {
-        let readings = from_parent;
-        let sections: Vec<Section> = match &readings.lyrics {
-            TrackLyricsLookup::Queried { lyrics, .. } => match readings.media.get() {
+        let row_input = from_parent;
+        let sections: Vec<Section> = match &row_input.lyrics {
+            TrackLyricsLookup::Queried { lyrics, .. } => match row_input.media.get() {
                 Some(media) => vec![played_lyrics_section(lyrics, media, clock)],
                 None => vec![lyrics.section(|_| SectionBody {
                     caption: Caption::Uncaptioned,

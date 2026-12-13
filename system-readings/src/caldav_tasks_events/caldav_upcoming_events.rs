@@ -1,14 +1,19 @@
-use std::{collections::HashMap, mem, time::Instant};
+use std::{
+    collections::HashMap,
+    mem,
+    time::{Duration, Instant},
+};
 
 use chrono::{DateTime, Local};
 use futures::{Stream, future::join_all};
 
+use super::caldav_agenda::{AgendaSnapshotPolling, account_change_triggers, online_account_gate};
 use crate::{
-    DerivedSource, SnapshotFetch, SnapshotSource,
+    BackoffSource, PushPolledSource, Source,
+    blocking_background_work::PreparedOnce,
     caldav_tasks_events::{
         caldav_agenda::{
-            AgendaSnapshotPolling, CaldavAccount, CalendarEntryQuery, CalendarHolding,
-            CalendarHomePoller, Error, push_or_poll_deliveries,
+            CaldavAccount, CalendarEntryQuery, CalendarHolding, CalendarHomePoller, Error,
         },
         caldav_calendar_discovery::{CalendarCollection, CalendarHome},
         caldav_event_query::{EventPhase, EventWindow, UpcomingEvent, query_upcoming_events},
@@ -16,13 +21,12 @@ use crate::{
         caldav_server_provider::CaldavProvider,
         webcal_feed_expansion::download_feed_events,
     },
-    delivery_cadence_drivers::{DeliveryCadence, PeriodicPolling},
     system_protocol_clients::dbus_desktop_buses::{OnBus, SystemBus},
 };
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct UpcomingEventList {
-    pub push_recheck: PeriodicPolling,
+    pub push_recheck: Duration,
     pub events: Vec<UpcomingEvent>,
     pub calendar_count: usize,
     pub failed_subscription_names: Vec<String>,
@@ -132,7 +136,7 @@ async fn downloaded_feed_events(
     }
 }
 
-struct UpcomingEventPoller {
+pub struct UpcomingEventPoller {
     calendar_home: CalendarHomePoller<UpcomingEvent>,
     http_client: reqwest::Client,
     fetched_subscriptions: HashMap<String, FetchedSubscription>,
@@ -146,9 +150,7 @@ impl UpcomingEventPoller {
     ) {
         let mut previous_subscriptions = mem::take(&mut self.fetched_subscriptions);
         let http_client = &self.http_client;
-        let refresh_interval =
-            PeriodicPolling::every(self.calendar_home.account.subscription_download_interval)
-                .poll_period;
+        let refresh_interval = self.calendar_home.account.subscription_download_interval;
         let subscription_downloads = subscriptions.iter().map(|subscription| {
             let cached = previous_subscriptions.remove(&subscription.href);
             async move {
@@ -220,9 +222,7 @@ impl AgendaSnapshotPolling for UpcomingEventPoller {
             self.calendar_home.fetched_calendars.len(),
         );
         Ok(UpcomingEventList {
-            push_recheck: PeriodicPolling::every(
-                self.calendar_home.account.push_safety_recheck_interval,
-            ),
+            push_recheck: self.calendar_home.account.push_safety_recheck_interval,
             events,
             failed_subscription_names,
             calendar_count: self.calendar_home.fetched_calendars.len()
@@ -232,25 +232,49 @@ impl AgendaSnapshotPolling for UpcomingEventPoller {
     }
 }
 
-impl SnapshotSource for UpcomingEventList {
-    type Error = Error;
-    type StreamInputs = OnBus<SystemBus, CaldavAccount>;
+impl Source for UpcomingEventList {
+    type SourceError = Error;
+    type SourceInputs = OnBus<SystemBus, CaldavAccount>;
 
     const NAME: &'static str = "Upcoming events";
 
-    fn snapshot_stream(
-        account: Self::StreamInputs,
-    ) -> impl Stream<Item = SnapshotFetch<Self>> + Send {
-        push_or_poll_deliveries(account, |account| UpcomingEventPoller {
-            calendar_home: CalendarHomePoller::new(account),
-            http_client: reqwest::Client::new(),
-            fetched_subscriptions: HashMap::new(),
-        })
+    fn gate(
+        account: &Self::SourceInputs,
+    ) -> impl Stream<Item = Result<(), Self::SourceError>> + Send + 'static + use<> {
+        online_account_gate(account)
+    }
+}
+
+impl PushPolledSource for UpcomingEventList {
+    type PollState = PreparedOnce<UpcomingEventPoller>;
+
+    fn change_triggers(
+        account: &Self::SourceInputs,
+    ) -> impl Stream<Item = Result<(), Self::SourceError>> + Send + 'static + use<> {
+        account_change_triggers(&account.inputs)
     }
 
-    fn delivery_cadence(&self) -> DeliveryCadence {
-        DeliveryCadence::LivePushWithRecheck(self.push_recheck)
+    async fn poll(
+        account: &Self::SourceInputs,
+        poller: &mut PreparedOnce<UpcomingEventPoller>,
+    ) -> Result<Self, Self::SourceError> {
+        poller
+            .prepared_with(|| UpcomingEventPoller {
+                calendar_home: CalendarHomePoller::new(account.inputs.clone()),
+                http_client: reqwest::Client::new(),
+                fetched_subscriptions: HashMap::new(),
+            })
+            .polled_snapshot()
+            .await
     }
+
+    fn poll_period(&self) -> Duration {
+        self.push_recheck
+    }
+}
+
+impl BackoffSource for UpcomingEventList {
+    const RETRY_DELAY: Duration = Duration::from_mins(1);
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -258,12 +282,8 @@ pub struct CalendarAppLink {
     pub provider: CaldavProvider,
 }
 
-impl DerivedSource for CalendarAppLink {
-    type Base = UpcomingEventList;
-
-    const NAME: &'static str = "Calendar app";
-
-    fn derive(upcoming_events: &UpcomingEventList) -> Self {
+impl From<&UpcomingEventList> for CalendarAppLink {
+    fn from(upcoming_events: &UpcomingEventList) -> Self {
         CalendarAppLink {
             provider: upcoming_events.provider.clone(),
         }

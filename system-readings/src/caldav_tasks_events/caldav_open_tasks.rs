@@ -1,25 +1,27 @@
+use std::time::Duration;
+
 use chrono::{DateTime, Local};
 use futures::Stream;
 
+use super::caldav_agenda::{AgendaSnapshotPolling, account_change_triggers, online_account_gate};
 use crate::{
-    DerivedSource, SnapshotFetch, SnapshotSource,
+    BackoffSource, PushPolledSource, Source,
+    blocking_background_work::PreparedOnce,
     caldav_tasks_events::{
         caldav_agenda::{
-            AgendaSnapshotPolling, CaldavAccount, CalendarEntryQuery, CalendarHolding,
-            CalendarHomePoller, Error, push_or_poll_deliveries,
+            CaldavAccount, CalendarEntryQuery, CalendarHolding, CalendarHomePoller, Error,
         },
         caldav_calendar_discovery::{CalendarCollection, CalendarHome},
         caldav_event_query::EventWindow,
         caldav_server_provider::CaldavProvider,
         caldav_task_query::{OpenTask, TaskDueStatus, query_open_tasks},
     },
-    delivery_cadence_drivers::{DeliveryCadence, PeriodicPolling},
     system_protocol_clients::dbus_desktop_buses::{OnBus, SystemBus},
 };
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct OpenTaskList {
-    pub push_recheck: PeriodicPolling,
+    pub push_recheck: Duration,
     pub tasks: Vec<OpenTask>,
     pub task_list_count: usize,
     pub provider: CaldavProvider,
@@ -49,7 +51,7 @@ impl CalendarEntryQuery for OpenTask {
     }
 }
 
-struct OpenTaskPoller {
+pub struct OpenTaskPoller {
     home_poller: CalendarHomePoller<OpenTask>,
 }
 
@@ -61,9 +63,7 @@ impl AgendaSnapshotPolling for OpenTaskPoller {
         let mut tasks: Vec<OpenTask> = self.home_poller.fetched_entries().cloned().collect();
         tasks.sort_by(OpenTask::earliest_due_first);
         Ok(OpenTaskList {
-            push_recheck: PeriodicPolling::every(
-                self.home_poller.account.push_safety_recheck_interval,
-            ),
+            push_recheck: self.home_poller.account.push_safety_recheck_interval,
             tasks,
             task_list_count: self.home_poller.fetched_calendars.len(),
             provider: polled_home.provider,
@@ -71,23 +71,47 @@ impl AgendaSnapshotPolling for OpenTaskPoller {
     }
 }
 
-impl SnapshotSource for OpenTaskList {
-    type Error = Error;
-    type StreamInputs = OnBus<SystemBus, CaldavAccount>;
+impl Source for OpenTaskList {
+    type SourceError = Error;
+    type SourceInputs = OnBus<SystemBus, CaldavAccount>;
 
     const NAME: &'static str = "Open tasks";
 
-    fn snapshot_stream(
-        account: Self::StreamInputs,
-    ) -> impl Stream<Item = SnapshotFetch<Self>> + Send {
-        push_or_poll_deliveries(account, |account| OpenTaskPoller {
-            home_poller: CalendarHomePoller::new(account),
-        })
+    fn gate(
+        account: &Self::SourceInputs,
+    ) -> impl Stream<Item = Result<(), Self::SourceError>> + Send + 'static + use<> {
+        online_account_gate(account)
+    }
+}
+
+impl PushPolledSource for OpenTaskList {
+    type PollState = PreparedOnce<OpenTaskPoller>;
+
+    fn change_triggers(
+        account: &Self::SourceInputs,
+    ) -> impl Stream<Item = Result<(), Self::SourceError>> + Send + 'static + use<> {
+        account_change_triggers(&account.inputs)
     }
 
-    fn delivery_cadence(&self) -> DeliveryCadence {
-        DeliveryCadence::LivePushWithRecheck(self.push_recheck)
+    async fn poll(
+        account: &Self::SourceInputs,
+        poller: &mut PreparedOnce<OpenTaskPoller>,
+    ) -> Result<Self, Self::SourceError> {
+        poller
+            .prepared_with(|| OpenTaskPoller {
+                home_poller: CalendarHomePoller::new(account.inputs.clone()),
+            })
+            .polled_snapshot()
+            .await
     }
+
+    fn poll_period(&self) -> Duration {
+        self.push_recheck
+    }
+}
+
+impl BackoffSource for OpenTaskList {
+    const RETRY_DELAY: Duration = Duration::from_mins(1);
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -95,12 +119,8 @@ pub struct TasksAppLink {
     pub provider: CaldavProvider,
 }
 
-impl DerivedSource for TasksAppLink {
-    type Base = OpenTaskList;
-
-    const NAME: &'static str = "Tasks app";
-
-    fn derive(open_tasks: &OpenTaskList) -> Self {
+impl From<&OpenTaskList> for TasksAppLink {
+    fn from(open_tasks: &OpenTaskList) -> Self {
         TasksAppLink {
             provider: open_tasks.provider.clone(),
         }

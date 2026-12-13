@@ -19,7 +19,7 @@ impl FilesystemCard {
         config: &Config,
         clock: Clock,
     ) -> NodeAction<FilesystemMessage> {
-        let Some(usage) = self.readings.usage.get() else {
+        let Some(usage) = self.usage.get() else {
             return NodeAction::None;
         };
         let space_alert = self
@@ -47,7 +47,7 @@ impl FilesystemCard {
     }
 
     pub(super) fn reconcile_subvolumes(&mut self) {
-        let Some(subvolume_usage) = self.readings.subvolume_usage.get() else {
+        let Some(subvolume_usage) = self.subvolume_usage.get() else {
             return;
         };
         let mut previous_subvolumes = mem::take(&mut self.subvolumes);

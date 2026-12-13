@@ -16,10 +16,8 @@ use sottomano_surfaces::{
         phosphor::{Phosphor, Weight},
     },
     hover_cards::{
-        hover_card_body::{
-            Section, SectionBadge, SectionBody, dictionary_table,
-            hover_card_source_delivery::HoverCard,
-        },
+        hover_card_body::{Section, SectionBody, dictionary_table, shown_hover_card::HoverCard},
+        latest_source_value::LatestSourceValue,
         value_cells::LabeledValue,
     },
     indicator_group_identity::NodeName,
@@ -34,6 +32,7 @@ use sottomano_system_commands::{
     incus_instances::change_instance_state, sink_write_errors::GuestPowerError,
 };
 use sottomano_system_readings::{
+    container_family_snapshots::{FamilyDetails, FamilyListings},
     container_run_state::{ContainerRunState, RunChange},
     container_runtime_facts::ContainerMemoryUse,
     incus_instances::{
@@ -81,13 +80,16 @@ pub enum IncusRecord {
     Detailed {
         instance_daemon: InstanceDaemon,
         instance: DaemonInstance,
+        details: LatestSourceValue<FamilyDetails<DaemonInstance>>,
     },
     Listed {
         instance_daemon: InstanceDaemon,
         listing: DaemonInstanceListing,
+        listings: LatestSourceValue<FamilyListings<DaemonInstanceListing>>,
     },
     Unreadable {
         instance_daemon: InstanceDaemon,
+        listings: LatestSourceValue<FamilyListings<DaemonInstanceListing>>,
         failure_label: &'static str,
         failure_text: String,
     },
@@ -108,10 +110,12 @@ impl IncusRecord {
             IncusRecord::Detailed {
                 instance_daemon,
                 instance: DaemonInstance { listing, .. },
+                ..
             }
             | IncusRecord::Listed {
                 instance_daemon,
                 listing,
+                ..
             } => daemon_instance_name(
                 *instance_daemon,
                 &listing.project_name,
@@ -177,6 +181,7 @@ impl IncusRecord {
             IncusRecord::Detailed {
                 instance_daemon,
                 instance,
+                details,
             } => {
                 let mut detail_entries = vec![
                     LabeledValue::new("Kind", kind_text(instance.listing.kind)),
@@ -201,40 +206,36 @@ impl IncusRecord {
                 {
                     detail_entries.push(LabeledValue::new("Image", image_description.clone()));
                 }
-                vec![Section {
-                    title: "Instance",
-                    badge: SectionBadge::ShellBuilt,
-                    body: SectionBody::from(dictionary_table(detail_entries)),
-                }]
+                vec![details.titled_section("Instance", |_| {
+                    SectionBody::from(dictionary_table(detail_entries))
+                })]
             }
             IncusRecord::Listed {
                 instance_daemon,
                 listing,
-            } => vec![Section {
-                title: "Instance",
-                badge: SectionBadge::ShellBuilt,
-                body: SectionBody::from(dictionary_table([
+                listings,
+            } => vec![listings.titled_section("Instance", |_| {
+                SectionBody::from(dictionary_table([
                     LabeledValue::new("Kind", kind_text(listing.kind)),
                     LabeledValue::new("Status", listing.status_text.clone()),
                     LabeledValue::new("Daemon", instance_daemon.product_name()),
                     LabeledValue::new("Project", listing.project_name.clone()),
-                ])),
-            }],
+                ]))
+            })],
             IncusRecord::Unreadable {
                 instance_daemon,
                 failure_text,
+                listings,
                 ..
-            } => vec![Section {
-                title: "Error",
-                badge: SectionBadge::ShellBuilt,
-                body: SectionBody::from(dictionary_table([
+            } => vec![listings.titled_section("Error", |_| {
+                SectionBody::from(dictionary_table([
                     LabeledValue::new("Problem", failure_text.clone()),
                     LabeledValue::new(
                         "Socket",
                         instance_daemon.socket_path().display().to_string(),
                     ),
-                ])),
-            }],
+                ]))
+            })],
         }
     }
 }
@@ -348,10 +349,12 @@ impl PanelNode for IncusInstanceRow {
                 let (IncusRecord::Detailed {
                     instance_daemon,
                     instance: DaemonInstance { listing, .. },
+                    ..
                 }
                 | IncusRecord::Listed {
                     instance_daemon,
                     listing,
+                    ..
                 }) = &self.record
                 else {
                     return NodeAction::None;

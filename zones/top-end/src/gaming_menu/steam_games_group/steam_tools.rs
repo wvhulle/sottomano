@@ -21,7 +21,9 @@ use sottomano_surfaces::{
         icon_glyph::IconGlyph,
         phosphor::{Phosphor, Weight},
     },
-    hover_cards::hover_card_body::hover_card_source_delivery::HoverCard,
+    hover_cards::{
+        hover_card_body::shown_hover_card::HoverCard, latest_source_value::LatestSourceValue,
+    },
     indicator_group_identity::{IndicatorGroupFamily, IndicatorGroupIdentity, NodeName},
     shell_theme::{menu_row_metrics::menu_metrics, themed_text::panel_text},
 };
@@ -102,13 +104,13 @@ impl SteamTools {
         &'node self,
         config: &'node Config,
         clock: Clock,
-        library_usage: &'node SteamLibraryUsage,
+        library: &'node LatestSourceValue<SteamLibraryUsage>,
         layout: MenuRowLayout,
     ) -> Vec<MenuItem<'node, SteamToolsMessage>> {
         self.placed_rows(
             config,
             clock,
-            library_usage,
+            library,
             DrawPlacement::MenuRow(layout),
             RowSelection::Listed,
             |row_state: &IndicatorState, element| row_state.menu_item(element, &self.state),
@@ -119,11 +121,14 @@ impl SteamTools {
         &'node self,
         config: &'node Config,
         clock: Clock,
-        library_usage: &'node SteamLibraryUsage,
+        library: &'node LatestSourceValue<SteamLibraryUsage>,
         place: DrawPlacement,
         selection: RowSelection,
         placed: impl Fn(&IndicatorState, Element<'node, SteamToolsMessage>) -> Placed,
     ) -> Vec<Placed> {
+        let Some(library_usage) = library.get() else {
+            return Vec::new();
+        };
         sorted_tools(library_usage)
             .into_iter()
             .filter_map(|entry| {
@@ -142,6 +147,7 @@ impl SteamTools {
                             ToolRowFromParent {
                                 installed_app: entry.installed_app,
                                 folder_usage: entry.folder_usage,
+                                library,
                             },
                             &self.state,
                         )
@@ -156,10 +162,10 @@ impl SteamTools {
         &self,
         config: &Config,
         clock: Clock,
-        library_usage: &SteamLibraryUsage,
+        library: &LatestSourceValue<SteamLibraryUsage>,
         row: &NodeName,
     ) -> Option<HoverCard> {
-        let tools = sorted_tools(library_usage);
+        let tools = sorted_tools(library.get()?);
         let Some(entry) = tools
             .iter()
             .find(|entry| NodeName::Named(entry.installed_app.name.clone().into()) == *row)
@@ -176,6 +182,7 @@ impl SteamTools {
             ToolRowFromParent {
                 installed_app: entry.installed_app,
                 folder_usage: entry.folder_usage,
+                library,
             },
             &self.state,
         ))
@@ -225,7 +232,7 @@ impl SteamTools {
 
 impl PanelNode for SteamTools {
     type Message = SteamToolsMessage;
-    type FromParent<'parent> = &'parent SteamLibraryUsage;
+    type FromParent<'parent> = &'parent LatestSourceValue<SteamLibraryUsage>;
     type ParentState<'parent> = ();
 
     fn view<'node>(
@@ -236,7 +243,10 @@ impl PanelNode for SteamTools {
         from_parent: Self::FromParent<'node>,
         _parent_state: Self::ParentState<'node>,
     ) -> Element<'node, SteamToolsMessage> {
-        let summary = panel_text(&config.theme.font, Self::summary_text(config, from_parent));
+        let summary_text = from_parent.get().map_or_else(String::new, |library_usage| {
+            Self::summary_text(config, library_usage)
+        });
+        let summary = panel_text(&config.theme.font, summary_text);
         match placement {
             DrawPlacement::MenuHeader(layout) | DrawPlacement::MenuRow(layout) => MenuRow::new(
                 MenuRowContent::new(self.name().to_string())

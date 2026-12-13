@@ -45,7 +45,7 @@ where
 
 impl MemoryBoardGroup {
     pub(super) fn reconcile_slots(&mut self) {
-        let Some(hardware) = self.readings.hardware.get() else {
+        let Some(hardware) = self.hardware.get() else {
             return;
         };
         let banks = matching_module_banks(&hardware.memory);
@@ -83,7 +83,7 @@ impl MemoryBoardGroup {
     }
 
     pub(super) fn reconcile_modules(&mut self) {
-        let Some(temperatures) = self.readings.module_temperatures.get() else {
+        let Some(temperatures) = self.temperature_readout.get() else {
             return;
         };
         let mut previous_modules = mem::take(&mut self.module_temperatures);

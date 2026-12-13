@@ -10,7 +10,6 @@ use sottomano_panel_nodes::group_indicators::{
         CardedNode, DrawPlacement, GroupState, IndicatorState, NodeAction, NodeStateMessage,
         NodeValue, PanelItem, PanelNode, Presence,
     },
-    subscribed_snapshot::SubscribedSnapshot,
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
@@ -20,9 +19,9 @@ use sottomano_surfaces::{
     },
     hover_cards::{
         hover_card_body::{
-            Caption, SectionBody, SectionContent, dictionary_table,
-            hover_card_source_delivery::HoverCard,
+            Caption, SectionBody, SectionContent, dictionary_table, shown_hover_card::HoverCard,
         },
+        latest_source_value::LatestSourceValue,
         value_cells::LabeledValue,
     },
     indicator_group_identity::NodeName,
@@ -32,7 +31,7 @@ use sottomano_surfaces::{
     },
 };
 use sottomano_system_readings::{
-    SnapshotSource,
+    Source,
     weather::open_meteo_pollen::{Allergen, AllergenConcentration, Pollen},
 };
 use sottomano_toml_config::{
@@ -151,7 +150,7 @@ pub struct AllergenLevel {
 impl AllergenLevel {
     pub fn concentration<'pollen>(
         &self,
-        pollen: &'pollen SubscribedSnapshot<Pollen>,
+        pollen: &'pollen LatestSourceValue<Pollen>,
     ) -> Option<&'pollen AllergenConcentration> {
         pollen
             .get()?
@@ -159,14 +158,14 @@ impl AllergenLevel {
             .find(|concentration| concentration.allergen == self.allergen)
     }
 
-    pub fn presence(&self, pollen: &SubscribedSnapshot<Pollen>) -> Presence {
+    pub fn presence(&self, pollen: &LatestSourceValue<Pollen>) -> Presence {
         match self.concentration(pollen) {
             Some(_) => Presence::Listed,
             None => Presence::Unlisted,
         }
     }
 
-    fn look(&self, pollen: &SubscribedSnapshot<Pollen>) -> StatusLook {
+    fn look(&self, pollen: &LatestSourceValue<Pollen>) -> StatusLook {
         StatusLook {
             severity: match self.concentration(pollen) {
                 Some(concentration) => allergen_severity(concentration),
@@ -179,7 +178,7 @@ impl AllergenLevel {
     fn icon_view<'node>(
         &self,
         config: &Config,
-        pollen: &SubscribedSnapshot<Pollen>,
+        pollen: &LatestSourceValue<Pollen>,
     ) -> Element<'node, NodeStateMessage> {
         status_glyph(
             allergen_glyph(self.allergen),
@@ -191,7 +190,7 @@ impl AllergenLevel {
     fn value_view<'node>(
         &'node self,
         config: &'node Config,
-        pollen: &'node SubscribedSnapshot<Pollen>,
+        pollen: &'node LatestSourceValue<Pollen>,
     ) -> Element<'node, NodeStateMessage> {
         NodeValue::from(pollen).view(config, |_| match self.concentration(pollen) {
             Some(concentration) => Gauge::new(
@@ -208,7 +207,7 @@ impl AllergenLevel {
 
 impl PanelNode for AllergenLevel {
     type Message = NodeStateMessage;
-    type FromParent<'parent> = &'parent SubscribedSnapshot<Pollen>;
+    type FromParent<'parent> = &'parent LatestSourceValue<Pollen>;
     type ParentState<'parent> = &'parent GroupState;
 
     fn view<'node>(
@@ -275,7 +274,7 @@ pub struct PollenSource {
 
 impl PanelNode for PollenSource {
     type Message = NodeStateMessage;
-    type FromParent<'parent> = &'parent SubscribedSnapshot<Pollen>;
+    type FromParent<'parent> = &'parent LatestSourceValue<Pollen>;
     type ParentState<'parent> = &'parent GroupState;
 
     fn view<'node>(
@@ -288,7 +287,7 @@ impl PanelNode for PollenSource {
     ) -> Element<'node, NodeStateMessage> {
         fn value_view<'node>(
             config: &'node Config,
-            pollen: &'node SubscribedSnapshot<Pollen>,
+            pollen: &'node LatestSourceValue<Pollen>,
         ) -> Element<'node, NodeStateMessage> {
             NodeValue::from(pollen).view(config, |_| Space::new().into())
         }

@@ -1,7 +1,6 @@
 use sottomano_panel_nodes::group_indicators::node_tree::CardedNode;
 use sottomano_surfaces::{
-    background_runtime::clock::Clock,
-    hover_cards::hover_card_body::hover_card_source_delivery::HoverCard,
+    background_runtime::clock::Clock, hover_cards::hover_card_body::shown_hover_card::HoverCard,
     indicator_group_identity::NodeName,
 };
 use sottomano_toml_config::Config;
@@ -19,29 +18,33 @@ impl FilesystemCard {
         match row_name {
             name if *name == self.filesystem_space.name() => Some(
                 self.filesystem_space
-                    .hover_card(config, clock, &self.readings, &self.state),
+                    .hover_card(config, clock, &self.usage, &self.state),
             ),
-            name if *name == self.subvolume_failure.name() => Some(
-                self.subvolume_failure
-                    .hover_card(config, clock, &self.readings, &self.state),
-            ),
+            name if *name == self.subvolume_failure.name() => {
+                Some(self.subvolume_failure.hover_card(
+                    config,
+                    clock,
+                    &self.subvolume_usage,
+                    &self.state,
+                ))
+            }
             name if *name == self.snapshot_deletion.name() => Some(
                 self.snapshot_deletion
-                    .hover_card(config, clock, &self.readings, &self.state),
+                    .hover_card(config, clock, &self.usage, &self.state),
             ),
             name => self
                 .properties
                 .iter()
                 .find(|mounted_property| mounted_property.name() == *name)
                 .map(|mounted_property| {
-                    mounted_property.hover_card(config, clock, &self.readings, &self.state)
+                    mounted_property.hover_card(config, clock, &self.usage, &self.state)
                 })
                 .or_else(|| {
                     self.subvolumes
                         .values()
                         .find(|subvolume| subvolume.name() == *name)
                         .map(|subvolume| {
-                            subvolume.hover_card(config, clock, &self.readings, &self.state)
+                            subvolume.hover_card(config, clock, self.subvolume_input(), &self.state)
                         })
                 }),
         }

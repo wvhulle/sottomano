@@ -6,15 +6,15 @@ use sottomano_toml_config::secrets::StoredSecret;
 
 use super::{Error, credential_paths, logged_out_kinds, logins};
 use crate::{
-    SnapshotFetch, SnapshotSource,
+    PushedSource, Source,
     ai_usage_spend::{
         ccusage_cli_reports::{self, Agent, TRANSCRIPT_REREAD_MINIMUM_GAP},
         claude_usage::SubscriptionCoverage,
         model_spend_ranking::ModelRanking,
     },
-    backing_service_availability::AvailabilityStreams,
-    delivery_cadence_drivers::{ChangeTriggerStreams, DeliveryCadence},
-    system_protocol_clients::{protocol_peer_reconnects::subscribed, shell_command_output},
+    backing_service_availability::Availability,
+    source_loops::ChangeTriggerStreams,
+    system_protocol_clients::{peer_subscription::subscribed, shell_command_output},
 };
 
 #[derive(Debug, Clone, PartialEq)]
@@ -25,47 +25,53 @@ pub struct ClaudeCcusageModels {
     pub month: ModelRanking,
 }
 
-impl SnapshotSource for ClaudeCcusageModels {
-    type Error = Error;
-    type StreamInputs = StoredSecret;
+impl Source for ClaudeCcusageModels {
+    type SourceError = Error;
+    type SourceInputs = StoredSecret;
 
     const NAME: &'static str = "Claude Code models";
 
-    fn snapshot_stream(
-        credentials: StoredSecret,
-    ) -> impl Stream<Item = SnapshotFetch<Self>> + Send {
-        stream::once(ccusage_cli_reports::ccusage_availability()).while_available(
-            move || {
-                let subscription_logins = stream::iter(logged_out_kinds(&credentials))
-                    .chain(stream::iter(credential_paths(&credentials)).flat_map(logins))
-                    .map(SubscriptionCoverage::from);
-                subscription_logins
-                    .distinct_until_changed()
-                    .switch_map(|subscription_coverage| {
-                        subscribed(subscription_coverage, |subscription_coverage| {
-                            ready(Ok(ccusage_cli_reports::transcript_changes(
-                                Agent::ClaudeCode,
-                            )
-                            .paced_rereads(
-                                TRANSCRIPT_REREAD_MINIMUM_GAP,
-                                move || Self::read(subscription_coverage),
-                                |_| ccusage_cli_reports::next_local_midnight(),
-                            )))
-                        })
-                    })
-            },
-            || {
-                Err(Error::Ccusage(ccusage_cli_reports::Error::Command(
-                    shell_command_output::Error::NotInstalled {
-                        program: ccusage_cli_reports::PROGRAM.to_owned(),
-                    },
-                )))
-            },
-        )
+    fn gate(
+        _inputs: &Self::SourceInputs,
+    ) -> impl Stream<Item = Result<(), Self::SourceError>> + Send + 'static + use<> {
+        stream::once(ccusage_cli_reports::ccusage_availability()).map(|availability| {
+            match availability {
+                Availability::Available => Ok(()),
+                Availability::Unavailable => {
+                    Err(Error::Ccusage(ccusage_cli_reports::Error::Command(
+                        shell_command_output::Error::NotInstalled {
+                            program: ccusage_cli_reports::PROGRAM.to_owned(),
+                        },
+                    )))
+                }
+                .map(|_: Self| ()),
+            }
+        })
     }
+}
 
-    fn delivery_cadence(&self) -> DeliveryCadence {
-        DeliveryCadence::LivePush
+impl PushedSource for ClaudeCcusageModels {
+    fn pushed_values(
+        inputs: Self::SourceInputs,
+    ) -> impl Stream<Item = Result<Self, Self::SourceError>> + Send + 'static {
+        let credentials: StoredSecret = inputs;
+        let subscription_logins = stream::iter(logged_out_kinds(&credentials))
+            .chain(stream::iter(credential_paths(&credentials)).flat_map(logins))
+            .map(SubscriptionCoverage::from);
+        subscription_logins
+            .distinct_until_changed()
+            .switch_map(|subscription_coverage| {
+                subscribed(subscription_coverage, |subscription_coverage| {
+                    ready(Ok(ccusage_cli_reports::transcript_changes(
+                        Agent::ClaudeCode,
+                    )
+                    .paced_rereads(
+                        TRANSCRIPT_REREAD_MINIMUM_GAP,
+                        move || Self::read(subscription_coverage),
+                        |_| ccusage_cli_reports::next_local_midnight(),
+                    )))
+                })
+            })
     }
 }
 

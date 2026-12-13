@@ -3,21 +3,18 @@ use std::time::Duration;
 use corredo::popovers::{MenuRow, MenuRowContent};
 use iced::Element;
 use situo_client::{LocationUpdate, UpdateStatus, UpdateTrigger};
-use sottomano_panel_nodes::group_indicators::{
-    node_tree::{
-        CardedNode, DrawPlacement, GroupState, IndicatorState, NodeAction, NodeStateMessage,
-        NodeValue, PanelItem, PanelNode,
-    },
-    subscribed_snapshot::SubscribedSnapshot,
+use sottomano_panel_nodes::group_indicators::node_tree::{
+    CardedNode, DrawPlacement, GroupState, IndicatorState, NodeAction, NodeStateMessage, NodeValue,
+    PanelItem, PanelNode,
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
     glyph_icons::phosphor::{Phosphor, Weight},
     hover_cards::{
         hover_card_body::{
-            Caption, SectionBody, SectionContent, dictionary_table,
-            hover_card_source_delivery::HoverCard,
+            Caption, SectionBody, SectionContent, dictionary_table, shown_hover_card::HoverCard,
         },
+        latest_source_value::LatestSourceValue,
         value_cells::{LabeledValue, ValueCell},
     },
     indicator_group_identity::NodeName,
@@ -142,7 +139,7 @@ pub struct LocationUpdates {
 
 impl PanelNode for LocationUpdates {
     type Message = NodeStateMessage;
-    type FromParent<'parent> = &'parent SubscribedSnapshot<LocationUpdate>;
+    type FromParent<'parent> = &'parent LatestSourceValue<LocationUpdate>;
     type ParentState<'parent> = &'parent GroupState;
 
     fn view<'node>(
@@ -155,7 +152,7 @@ impl PanelNode for LocationUpdates {
     ) -> Element<'node, NodeStateMessage> {
         fn value_view<'node>(
             config: &'node Config,
-            location: &'node SubscribedSnapshot<LocationUpdate>,
+            location: &'node LatestSourceValue<LocationUpdate>,
         ) -> Element<'node, NodeStateMessage> {
             NodeValue::from(location)
                 .unlisted_while_missing()
@@ -170,7 +167,7 @@ impl PanelNode for LocationUpdates {
 
         fn icon_view<'node>(
             config: &Config,
-            location: &SubscribedSnapshot<LocationUpdate>,
+            location: &LatestSourceValue<LocationUpdate>,
         ) -> Element<'node, NodeStateMessage> {
             let look = match location.get() {
                 Some(fix) => update_status_look(fix.update_status),

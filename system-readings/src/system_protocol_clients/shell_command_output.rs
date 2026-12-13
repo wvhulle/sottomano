@@ -8,8 +8,7 @@ use std::{
 use tokio::process::Command;
 
 use crate::{
-    SourcePresence, backing_service_availability::Availability,
-    delivery_cadence_drivers::ChangeWatchFailure,
+    SourcePresence, backing_service_availability::Availability, source_loops::ChangeWatchFailure,
 };
 
 const TRANSIENT_SCOPE_PROGRAM: &str = "systemd-run";

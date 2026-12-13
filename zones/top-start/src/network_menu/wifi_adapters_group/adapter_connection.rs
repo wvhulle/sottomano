@@ -10,8 +10,7 @@ use sottomano_surfaces::{
     hover_cards::{
         MouseGesture,
         hover_card_body::{
-            Caption, Section, SectionBadge, SectionBody, SectionContent, dictionary_table,
-            hover_card_source_delivery::HoverCard,
+            Caption, SectionBody, SectionContent, dictionary_table, shown_hover_card::HoverCard,
         },
         value_cells::LabeledValue,
     },
@@ -27,8 +26,10 @@ use sottomano_system_readings::network_connectivity::{
 };
 use sottomano_toml_config::Config;
 
-use super::wifi_adapter::WifiAdapterReadings;
-use crate::network_menu::interface_address_sections::link_stats_rows;
+use super::wifi_adapter::WifiAdapterRowFromParent;
+use crate::network_menu::{
+    discovery_freshness::DiscoveryFreshness, interface_address_sections::link_stats_rows,
+};
 
 fn adapter_radio_stats_section(details: &WifiAdapterDetails) -> SectionBody {
     let AdapterAddressing::Addressed(addressing) = &details.addressing else {
@@ -64,8 +65,8 @@ impl From<NodeStateMessage> for AdapterConnectionMessage {
 impl AdapterConnection {
     pub const NAME: &str = "Connection";
 
-    pub fn presence(&self, readings: &WifiAdapterReadings) -> Presence {
-        match readings.radio_power {
+    pub fn presence(&self, row_input: WifiAdapterRowFromParent<'_>) -> Presence {
+        match row_input.radio_power {
             RadioPower::On => Presence::Listed,
             RadioPower::Off => Presence::Unlisted,
         }
@@ -74,7 +75,7 @@ impl AdapterConnection {
 
 impl PanelNode for AdapterConnection {
     type Message = AdapterConnectionMessage;
-    type FromParent<'parent> = &'parent WifiAdapterReadings;
+    type FromParent<'parent> = WifiAdapterRowFromParent<'parent>;
     type ParentState<'parent> = &'parent GroupState;
 
     fn gestures<'node>(
@@ -82,8 +83,8 @@ impl PanelNode for AdapterConnection {
         _config: &'node Config,
         from_parent: Self::FromParent<'node>,
     ) -> NodeGestures<'node, AdapterConnectionMessage> {
-        let readings = from_parent;
-        let link_state = readings.adapter.link_state;
+        let row_input = from_parent;
+        let link_state = row_input.adapter.link_state;
         NodeGestures {
             gestures: vec![NodeGesture {
                 gesture: MouseGesture::LeftClick,
@@ -94,7 +95,7 @@ impl PanelNode for AdapterConnection {
                 .into(),
                 response: GestureResponse::Switches {
                     position: link_state.into(),
-                    message: AdapterConnectionMessage::Toggle(readings.adapter.device.clone()),
+                    message: AdapterConnectionMessage::Toggle(row_input.adapter.device.clone()),
                 },
             }],
         }
@@ -110,26 +111,25 @@ impl PanelNode for AdapterConnection {
     ) -> Element<'node, AdapterConnectionMessage> {
         fn value_view<'node>(
             config: &'node Config,
-            readings: &'node WifiAdapterReadings,
+            row_input: WifiAdapterRowFromParent<'node>,
             gestures: &NodeGestures<'node, AdapterConnectionMessage>,
         ) -> Element<'node, AdapterConnectionMessage> {
-            readings
-                .freshness
-                .value(&readings.adapter)
+            DiscoveryFreshness::from(row_input.discovery)
+                .value(row_input.adapter)
                 .view(config, |_| gestures.power_glyph().view(config))
         }
 
         fn icon_view<'node>(
             config: &Config,
-            readings: &WifiAdapterReadings,
+            row_input: WifiAdapterRowFromParent<'_>,
         ) -> Element<'node, AdapterConnectionMessage> {
-            let glyph = match readings.adapter.link_state {
+            let glyph = match row_input.adapter.link_state {
                 LinkPhase::Up => Phosphor::ToggleRight(Weight::Regular),
                 LinkPhase::Switching | LinkPhase::Down => Phosphor::ToggleLeft(Weight::Regular),
             };
             status_glyph(
                 glyph.into(),
-                StatusLook::from(readings.adapter.link_state),
+                StatusLook::from(row_input.adapter.link_state),
                 config.theme.font.icon_size_px,
             )
         }
@@ -189,17 +189,15 @@ impl CardedNode for AdapterConnection {
         from_parent: Self::FromParent<'node>,
         _parent_state: Self::ParentState<'node>,
     ) -> HoverCard {
-        let readings = from_parent;
+        let row_input = from_parent;
         let sections = [
-            Section {
-                title: "Adapter",
-                badge: SectionBadge::ShellBuilt,
-                body: SectionBody::from(dictionary_table([
-                    LabeledValue::new("Interface Name", readings.adapter.device.as_str()),
-                    LabeledValue::new("Connection", readings.adapter.link_state.label()),
-                ])),
-            },
-            readings.adapter_detail_section(adapter_radio_stats_section),
+            row_input.discovery.titled_section("Adapter", |_| {
+                SectionBody::from(dictionary_table([
+                    LabeledValue::new("Interface Name", row_input.adapter.device.as_str()),
+                    LabeledValue::new("Connection", row_input.adapter.link_state.label()),
+                ]))
+            }),
+            row_input.adapter_detail_section(adapter_radio_stats_section),
         ];
         self.gestures(config, from_parent).hover_card(sections)
     }

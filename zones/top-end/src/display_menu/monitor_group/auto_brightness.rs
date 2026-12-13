@@ -13,9 +13,9 @@ use sottomano_panel_nodes::group_indicators::{
     toggle_control::{ToggleControl, ToggleMessage, ToggleableSource},
 };
 use sottomano_surfaces::{
-    background_runtime::clock::Clock,
+    background_runtime::{background_work::pushed_subscription, clock::Clock},
     glyph_icons::phosphor::{Phosphor, Weight},
-    hover_cards::hover_card_body::{Section, hover_card_source_delivery::HoverCard},
+    hover_cards::hover_card_body::{Section, shown_hover_card::HoverCard},
     indicator_group_identity::NodeName,
     shell_theme::{
         engaged_looks::status_glyph,
@@ -24,7 +24,7 @@ use sottomano_surfaces::{
     },
 };
 use sottomano_system_readings::{
-    SnapshotSource,
+    Source,
     screen_brightness_color::clight_auto_brightness::{AutoBrightness, BrightnessCalibration},
     system_protocol_clients::dbus_desktop_buses::SessionBus,
 };
@@ -132,13 +132,13 @@ impl PanelNode for AutoBrightnessSwitch {
         &mut self,
         message: AutoBrightnessMessage,
         _config: &Config,
-        clock: Clock,
+        _clock: Clock,
         parent_state: Self::ParentState<'_>,
     ) -> NodeAction<AutoBrightnessMessage> {
         match message {
             AutoBrightnessMessage::Toggle(toggle_message) => self
                 .toggle
-                .update(toggle_message, clock)
+                .update_pushed(toggle_message)
                 .map(AutoBrightnessMessage::Toggle)
                 .into(),
             AutoBrightnessMessage::Pressed => self
@@ -162,7 +162,7 @@ impl PanelNode for AutoBrightnessSwitch {
             Liveness::Closed => Subscription::none(),
             Liveness::Open | Liveness::Shown => self
                 .session_bus
-                .snapshot_subscription::<AutoBrightness>(|bus| bus)
+                .subscription(pushed_subscription::<AutoBrightness>)
                 .map(|delivery| AutoBrightnessMessage::Toggle(ToggleMessage::Sample(delivery))),
         }
     }

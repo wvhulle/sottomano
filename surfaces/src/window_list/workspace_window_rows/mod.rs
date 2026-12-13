@@ -1,3 +1,5 @@
+use std::sync::Arc;
+
 use sottomano_system_readings::system_protocol_clients::dbus_desktop_buses::SessionBus;
 mod slot_extras;
 mod window_process_hover;
@@ -12,11 +14,10 @@ use iced::{Element, Subscription, widget::container};
 use slot_extras::{Extras, WaveformSpectrum, WindowSound, slot_press_actions};
 use sottomano_compositor_model::compositor_window_facts::{Urgency, WindowAppId, WindowPid};
 use sottomano_system_readings::{
-    SnapshotFetch,
     desktop_windows_apps::{
         kde_job_view_progress::{self, JobProgress},
-        nix_package_facts::NixPackageFacts,
-        process_tree_inspection::{Inspection, Process},
+        nix_package_facts::{Error as NixFactsError, NixPackageFacts},
+        process_tree_inspection::{Error as ProcessError, Inspection, Process},
         unity_launcher_badges::{self, LauncherCount, LauncherEntries, LauncherProgress},
         workspace_window_snapshot,
     },
@@ -35,7 +36,7 @@ use crate::{
         panel_zone_items::PanelGroupViews,
         pointer_drag::DragView,
     },
-    hover_cards::{HoverCardMessage, PressAction, hover_fetched_snapshot::HoverFetchedSnapshot},
+    hover_cards::{HoverCardMessage, PressAction, hover_source_value::HoverSourceValue},
     icon_catalog::window_icons::WindowAssets,
     window_list::{
         WindowRowLayout, WindowTitleLength, process_tree::Folding, window_sounds::WindowSounds,
@@ -71,9 +72,9 @@ pub struct WindowList {
     jobs: JobProgress,
     folding: Folding,
     hovered_window: ProcessHover,
-    process_tree: HoverFetchedSnapshot<Process>,
-    inspection: HoverFetchedSnapshot<Inspection>,
-    package_facts: HoverFetchedSnapshot<NixPackageFacts>,
+    process_tree: HoverSourceValue<Process>,
+    inspection: HoverSourceValue<Inspection>,
+    package_facts: HoverSourceValue<NixPackageFacts>,
     output_workspaces: HashMap<String, OutputWorkspaces>,
 }
 
@@ -96,9 +97,9 @@ fn shown_workspace(
 pub enum WindowListMessage {
     LauncherEntriesChanged(LauncherEntries),
     JobsChanged(JobProgress),
-    ProcessTreeScanned(SnapshotFetch<Process>),
-    ProcessInspected(Box<SnapshotFetch<Inspection>>),
-    PackageFactsRead(Box<SnapshotFetch<NixPackageFacts>>),
+    ProcessTreeScanned(Result<Arc<Process>, ProcessError>),
+    ProcessInspected(Box<Result<Arc<Inspection>, ProcessError>>),
+    PackageFactsRead(Box<Result<Arc<NixPackageFacts>, NixFactsError>>),
 }
 
 #[derive(Debug, Clone)]
@@ -140,15 +141,15 @@ impl WindowList {
                 Action::None
             }
             WindowListMessage::ProcessTreeScanned(fetched) => {
-                self.process_tree.receive(fetched, clock);
+                self.process_tree.receive_polled(fetched, clock);
                 Action::None
             }
             WindowListMessage::ProcessInspected(fetched) => {
-                self.inspection.receive(*fetched, clock);
+                self.inspection.receive_read_once(*fetched);
                 Action::None
             }
             WindowListMessage::PackageFactsRead(fetched) => {
-                self.package_facts.receive(*fetched, clock);
+                self.package_facts.receive_polled(*fetched, clock);
                 Action::None
             }
         }

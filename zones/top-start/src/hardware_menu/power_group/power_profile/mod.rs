@@ -1,4 +1,4 @@
-use std::{borrow::Cow, iter::once, rc::Rc};
+use std::{borrow::Cow, iter::once, rc::Rc, sync::Arc};
 
 use corredo::{
     popovers::{MenuRow, MenuRowContent},
@@ -14,16 +14,21 @@ use sottomano_panel_nodes::group_indicators::{
         PanelNode,
     },
     slider_control::{ControlMessage, SliderShownIndicator},
-    subscribed_snapshot::SubscribedSnapshot,
 };
 use sottomano_surfaces::{
-    background_runtime::clock::Clock,
-    hover_cards::hover_card_body::{Section, hover_card_source_delivery::HoverCard},
+    background_runtime::{
+        background_work::{polled_subscription, pushed_subscription},
+        clock::Clock,
+    },
+    hover_cards::{
+        hover_card_body::{Section, shown_hover_card::HoverCard},
+        latest_source_value::LatestSourceValue,
+    },
     indicator_group_identity::NodeName,
     shell_theme::menu_row_metrics::menu_metrics,
 };
 use sottomano_system_readings::{
-    SnapshotFetch,
+    Source,
     battery_power_profiles::{
         cpu_tuning_platform_profile::CpuTuning,
         power_profiles_daemon::{Conditions, Profile, ProfileStatus},
@@ -46,7 +51,7 @@ pub const POWER_PROFILE_NAME: &str = "Power profile";
 
 pub struct PowerProfile {
     pub profile: PowerProfileControl,
-    pub cpu_tuning: SubscribedSnapshot<CpuTuning>,
+    pub cpu_tuning: LatestSourceValue<CpuTuning>,
     pub state: IndicatorState,
     pub system_bus: BusLink<SystemBus>,
 }
@@ -56,8 +61,8 @@ pub enum PowerProfileMessage {
     Control(ProfileControlMessage),
     Slider(ControlMessage),
     SwitchToProfile(Profile),
-    BatteryObserved(Box<Battery>),
-    CpuTuning(SnapshotFetch<CpuTuning>),
+    BatteryObserved(Box<LatestSourceValue<Battery>>),
+    CpuTuning(Result<Arc<CpuTuning>, <CpuTuning as Source>::SourceError>),
     State(NodeStateMessage),
 }
 
@@ -71,12 +76,12 @@ impl PowerProfile {
     pub fn status_feeds(system_bus: &BusLink<SystemBus>) -> Subscription<PowerProfileMessage> {
         Subscription::batch([
             system_bus
-                .snapshot_subscription::<ProfileStatus>(|bus| bus)
+                .subscription(pushed_subscription::<ProfileStatus>)
                 .map(|delivery| {
                     PowerProfileMessage::Control(ProfileControlMessage::Status(delivery))
                 }),
             system_bus
-                .snapshot_subscription::<Conditions>(|bus| bus)
+                .subscription(polled_subscription::<Conditions>)
                 .map(|delivery| {
                     PowerProfileMessage::Control(ProfileControlMessage::Conditions(delivery))
                 }),
@@ -204,11 +209,11 @@ impl PanelNode for PowerProfile {
                 .into(),
             PowerProfileMessage::BatteryObserved(battery) => self
                 .profile
-                .observe_battery(&battery, clock.instant)
+                .observe_battery(*battery, clock.instant)
                 .map(PowerProfileMessage::Control)
                 .into(),
             PowerProfileMessage::CpuTuning(delivery) => {
-                self.cpu_tuning.receive(delivery, clock);
+                self.cpu_tuning.receive_pushed(delivery);
                 NodeAction::None
             }
             PowerProfileMessage::State(message @ NodeStateMessage::GroupChanged) => {
@@ -235,7 +240,7 @@ impl PanelNode for PowerProfile {
             Liveness::Open => Subscription::batch([
                 Self::status_feeds(&self.system_bus),
                 self.system_bus
-                    .snapshot_subscription::<CpuTuning>(|bus| bus)
+                    .subscription(pushed_subscription::<CpuTuning>)
                     .map(PowerProfileMessage::CpuTuning),
             ]),
         }

@@ -1,18 +1,19 @@
-use crate::{
-    SourcePresence,
-    delivery_cadence_drivers::{DeliveryCadence, PeriodicPolling},
-};
+use std::time::Duration;
+
+use futures::future::Either;
+
+use crate::{BackoffSource, PushPolledSource, SourcePresence};
 mod direct_usb_devices;
 mod kmtpd_daemon_devices;
 mod mtp_device_failures;
 
 use bytesize::ByteSize;
-use futures::{Stream, StreamExt, stream};
+use futures::{Stream, StreamExt};
 use futures_rx::RxExt;
 
 pub use self::mtp_device_failures::MtpDeviceFailure;
 use crate::{
-    SnapshotFetch, SnapshotSource,
+    Source,
     backing_service_availability::Availability,
     system_protocol_clients::dbus_desktop_buses::{BusReadError, SessionBus, name_owned},
 };
@@ -21,7 +22,7 @@ const KIO_DAEMON_SERVICE: &str = "org.kde.kiod6";
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PortableMediaDevices {
-    pub unlock_recheck: PeriodicPolling,
+    pub unlock_recheck: Duration,
     pub devices: Vec<PortableMediaDevice>,
 }
 
@@ -100,30 +101,53 @@ impl From<zbus::Error> for PortableDeviceReadError {
     }
 }
 
-impl SnapshotSource for PortableMediaDevices {
-    type Error = PortableDeviceReadError;
-    type StreamInputs = SessionBus;
+impl Source for PortableMediaDevices {
+    type SourceError = PortableDeviceReadError;
+    type SourceInputs = SessionBus;
 
     const NAME: &'static str = "Portable devices";
+}
 
-    fn snapshot_stream(session_bus: SessionBus) -> impl Stream<Item = SnapshotFetch<Self>> + Send {
-        let session = session_bus.connection;
+impl PushPolledSource for PortableMediaDevices {
+    type PollState = ();
+
+    fn change_triggers(
+        session_bus: &Self::SourceInputs,
+    ) -> impl Stream<Item = Result<(), Self::SourceError>> + Send + 'static + use<> {
+        let session = session_bus.connection.clone();
         name_owned(session.clone(), KIO_DAEMON_SERVICE)
             .distinct_until_changed()
-            .switch_map(move |availability| {
-                let daemon_reads = (availability == Availability::Available)
-                    .then(|| kmtpd_daemon_devices::deliveries(session.clone()));
-                let direct_reads = (availability == Availability::Unavailable)
-                    .then(direct_usb_devices::deliveries);
-                stream::iter(daemon_reads)
-                    .flatten()
-                    .chain(stream::iter(direct_reads).flatten())
+            .switch_map(move |availability| match availability {
+                Availability::Available => {
+                    Either::Left(kmtpd_daemon_devices::daemon_triggers(session.clone()))
+                }
+                Availability::Unavailable => Either::Right(direct_usb_devices::hotplug_triggers()),
             })
     }
 
-    fn delivery_cadence(&self) -> DeliveryCadence {
-        DeliveryCadence::LivePushWithRecheck(self.unlock_recheck)
+    async fn poll(
+        session_bus: &Self::SourceInputs,
+        _poll_state: &mut (),
+    ) -> Result<Self, Self::SourceError> {
+        let session = session_bus.connection.clone();
+        let daemon_presence = Box::pin(name_owned(session.clone(), KIO_DAEMON_SERVICE))
+            .next()
+            .await;
+        match daemon_presence {
+            Some(Availability::Available) => {
+                kmtpd_daemon_devices::read_daemon_devices(session).await
+            }
+            Some(Availability::Unavailable) | None => direct_usb_devices::read_usb_devices().await,
+        }
     }
+
+    fn poll_period(&self) -> Duration {
+        self.unlock_recheck
+    }
+}
+
+impl BackoffSource for PortableMediaDevices {
+    const RETRY_DELAY: Duration = Duration::from_secs(10);
 }
 
 impl From<PortableDeviceReadError> for SourcePresence {

@@ -1,26 +1,23 @@
-use std::num::NonZeroUsize;
+use std::{num::NonZeroUsize, sync::Arc};
 
 use corredo::popovers::{MenuRow, MenuRowContent};
 use iced::{Element, Subscription, widget::Space};
-use sottomano_panel_nodes::group_indicators::{
-    node_tree::{
-        CardedNode, DrawPlacement, GroupState, IndicatorState, Liveness, NodeAction,
-        NodeStateMessage, NodeValue, PanelItem, PanelNode,
-    },
-    subscribed_snapshot::SubscribedSnapshot,
+use sottomano_panel_nodes::group_indicators::node_tree::{
+    CardedNode, DrawPlacement, GroupState, IndicatorState, Liveness, NodeAction, NodeStateMessage,
+    NodeValue, PanelItem, PanelNode,
 };
 use sottomano_surfaces::{
-    background_runtime::{background_work::snapshot_subscription, clock::Clock},
+    background_runtime::{background_work::polled_subscription, clock::Clock},
     glyph_icons::{
         icon_glyph::IconGlyph,
         phosphor::{Phosphor, Weight},
     },
     hover_cards::{
         hover_card_body::{
-            Caption, SectionBody, SectionContent, headed_table,
-            hover_card_source_delivery::HoverCard,
+            Caption, SectionBody, SectionContent, headed_table, shown_hover_card::HoverCard,
         },
         keyed_record_table::{ColumnHeading, TableRecord},
+        latest_source_value::LatestSourceValue,
     },
     indicator_group_identity::NodeName,
     localized_text::localized_quantities::{DisplayUnit, Quantity},
@@ -28,9 +25,7 @@ use sottomano_surfaces::{
         menu_row_metrics::menu_metrics, status_look::StatusLook, themed_text::panel_figures,
     },
 };
-use sottomano_system_readings::{
-    SnapshotFetch, SnapshotSource, cpu_memory_compute::cpu_busy_processes::CpuBusyProcesses,
-};
+use sottomano_system_readings::{Source, cpu_memory_compute::cpu_busy_processes::CpuBusyProcesses};
 use sottomano_toml_config::Config;
 use uom::si::ratio::ratio;
 
@@ -41,13 +36,13 @@ const CPU_PROCESS_LOAD_GLYPH: Phosphor = Phosphor::ListBullets(Weight::Regular);
 const LISTED_PROCESSES: NonZeroUsize = NonZeroUsize::new(10).unwrap();
 
 pub struct CpuProcessLoad {
-    pub busy_processes: SubscribedSnapshot<CpuBusyProcesses>,
+    pub busy_processes: LatestSourceValue<CpuBusyProcesses>,
     pub state: IndicatorState,
 }
 
 #[derive(Debug, Clone)]
 pub enum CpuProcessLoadMessage {
-    BusyProcesses(SnapshotFetch<CpuBusyProcesses>),
+    BusyProcesses(Result<Arc<CpuBusyProcesses>, <CpuBusyProcesses as Source>::SourceError>),
     State(NodeStateMessage),
 }
 
@@ -132,7 +127,7 @@ impl PanelNode for CpuProcessLoad {
     ) -> NodeAction<CpuProcessLoadMessage> {
         match message {
             CpuProcessLoadMessage::BusyProcesses(delivery) => {
-                self.busy_processes.receive(delivery, clock);
+                self.busy_processes.receive_polled(delivery, clock);
                 NodeAction::None
             }
             CpuProcessLoadMessage::State(message) => self.state.update(message, parent_state),
@@ -146,7 +141,7 @@ impl PanelNode for CpuProcessLoad {
     ) -> Subscription<CpuProcessLoadMessage> {
         match self.state.liveness(parent_state) {
             Liveness::Closed => Subscription::none(),
-            Liveness::Shown | Liveness::Open => snapshot_subscription::<CpuBusyProcesses>(())
+            Liveness::Shown | Liveness::Open => polled_subscription::<CpuBusyProcesses>(())
                 .map(CpuProcessLoadMessage::BusyProcesses),
         }
     }

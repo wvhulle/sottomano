@@ -3,16 +3,13 @@ use iced::{
     Alignment, Element,
     widget::{Column, Space, row},
 };
-use sottomano_panel_nodes::group_indicators::{
-    node_tree::{
-        AlertDeclaration, CardedNode, DrawPlacement, GroupState, IndicatorState, NodeAction,
-        NodeStateMessage, PanelNode, PinState, Presence, RestoredStates,
-    },
-    subscribed_snapshot::SubscribedSnapshot,
+use sottomano_panel_nodes::group_indicators::node_tree::{
+    AlertDeclaration, CardedNode, DrawPlacement, GroupState, IndicatorState, NodeAction,
+    NodeStateMessage, PanelNode, PinState, Presence, RestoredStates,
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
-    hover_cards::IndicatorKey,
+    hover_cards::{IndicatorKey, latest_source_value::LatestSourceValue},
     indicator_group_identity::{IndicatorGroupIdentity, NodeName},
 };
 use sottomano_system_readings::weather::open_meteo_pollen::{
@@ -119,7 +116,7 @@ impl AllergenLevels {
         &'node self,
         config: &'node Config,
         clock: Clock,
-        pollen: &'node SubscribedSnapshot<Pollen>,
+        pollen: &'node LatestSourceValue<Pollen>,
         layout: MenuRowLayout,
         group_state: &'node GroupState,
     ) -> Vec<MenuItem<'node, AllergenLevelsMessage>> {
@@ -146,7 +143,7 @@ impl AllergenLevels {
 
 impl PanelNode for AllergenLevels {
     type Message = AllergenLevelsMessage;
-    type FromParent<'parent> = &'parent SubscribedSnapshot<Pollen>;
+    type FromParent<'parent> = &'parent LatestSourceValue<Pollen>;
     type ParentState<'parent> = &'parent GroupState;
 
     fn view<'node>(

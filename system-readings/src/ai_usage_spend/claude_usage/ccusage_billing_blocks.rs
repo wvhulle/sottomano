@@ -6,7 +6,7 @@ use sottomano_toml_config::secrets::StoredSecret;
 
 use super::{Error, local_log_samples};
 use crate::{
-    DerivedSource, SnapshotFetch, SnapshotSource,
+    PushedSource, Source,
     ai_usage_spend::{
         calendar_spend_forecast::SpendBudget,
         ccusage_cli_reports::{
@@ -16,8 +16,8 @@ use crate::{
         claude_usage::SubscriptionCoverage,
         usage_quota::Quota,
     },
-    delivery_cadence_drivers::{ChangeTriggerStreams, DeliveryCadence, RereadSchedule},
-    system_protocol_clients::protocol_peer_reconnects::subscribed,
+    source_loops::{ChangeTriggerStreams, RereadSchedule},
+    system_protocol_clients::peer_subscription::subscribed,
 };
 
 #[derive(Debug, Clone, PartialEq)]
@@ -43,13 +43,17 @@ impl ClaudeCcusagePeriods {
     }
 }
 
-impl SnapshotSource for ClaudeCcusagePeriods {
-    type Error = Error;
-    type StreamInputs = ClaudeLocalLogs;
+impl Source for ClaudeCcusagePeriods {
+    type SourceError = Error;
+    type SourceInputs = ClaudeLocalLogs;
 
     const NAME: &'static str = "API-priced spend";
+}
 
-    fn snapshot_stream(logs: ClaudeLocalLogs) -> impl Stream<Item = SnapshotFetch<Self>> + Send {
+impl PushedSource for ClaudeCcusagePeriods {
+    fn pushed_values(
+        logs: ClaudeLocalLogs,
+    ) -> impl Stream<Item = Result<Self, Self::SourceError>> + Send + 'static {
         local_log_samples(logs, SubscriptionCoverage::Uncovered, |logs| {
             subscribed(logs, |logs| {
                 ready(Ok(ccusage_cli_reports::transcript_changes(
@@ -62,10 +66,6 @@ impl SnapshotSource for ClaudeCcusagePeriods {
                 )))
             })
         })
-    }
-
-    fn delivery_cadence(&self) -> DeliveryCadence {
-        DeliveryCadence::LivePush
     }
 }
 
@@ -84,13 +84,17 @@ pub enum ClaudeCcusageBlock {
     NoActiveBlock,
 }
 
-impl SnapshotSource for ClaudeCcusageBlock {
-    type Error = Error;
-    type StreamInputs = ClaudeLocalLogs;
+impl Source for ClaudeCcusageBlock {
+    type SourceError = Error;
+    type SourceInputs = ClaudeLocalLogs;
 
     const NAME: &'static str = "5-hour block spend";
+}
 
-    fn snapshot_stream(logs: ClaudeLocalLogs) -> impl Stream<Item = SnapshotFetch<Self>> + Send {
+impl PushedSource for ClaudeCcusageBlock {
+    fn pushed_values(
+        logs: ClaudeLocalLogs,
+    ) -> impl Stream<Item = Result<Self, Self::SourceError>> + Send + 'static {
         local_log_samples(logs, SubscriptionCoverage::Uncovered, |_| {
             subscribed((), |()| {
                 ready(Ok(ccusage_cli_reports::transcript_changes(
@@ -110,10 +114,6 @@ impl SnapshotSource for ClaudeCcusageBlock {
                 )))
             })
         })
-    }
-
-    fn delivery_cadence(&self) -> DeliveryCadence {
-        DeliveryCadence::LivePush
     }
 }
 
@@ -135,12 +135,8 @@ pub struct ClaudeSpendToday {
     pub period: Period,
 }
 
-impl DerivedSource for ClaudeSpendToday {
-    type Base = ClaudeCcusagePeriods;
-
-    const NAME: &'static str = "Spend today";
-
-    fn derive(periods: &ClaudeCcusagePeriods) -> Self {
+impl From<&ClaudeCcusagePeriods> for ClaudeSpendToday {
+    fn from(periods: &ClaudeCcusagePeriods) -> Self {
         ClaudeSpendToday {
             period: periods.recent.today.clone(),
         }
@@ -152,12 +148,8 @@ pub struct ClaudeSpendThisWeek {
     pub period: Period,
 }
 
-impl DerivedSource for ClaudeSpendThisWeek {
-    type Base = ClaudeCcusagePeriods;
-
-    const NAME: &'static str = "Spend this week";
-
-    fn derive(periods: &ClaudeCcusagePeriods) -> Self {
+impl From<&ClaudeCcusagePeriods> for ClaudeSpendThisWeek {
+    fn from(periods: &ClaudeCcusagePeriods) -> Self {
         ClaudeSpendThisWeek {
             period: periods.recent.week.clone(),
         }
@@ -170,12 +162,8 @@ pub struct ClaudeSpendThisMonth {
     pub budget: SpendBudget,
 }
 
-impl DerivedSource for ClaudeSpendThisMonth {
-    type Base = ClaudeCcusagePeriods;
-
-    const NAME: &'static str = "Spend this month";
-
-    fn derive(periods: &ClaudeCcusagePeriods) -> Self {
+impl From<&ClaudeCcusagePeriods> for ClaudeSpendThisMonth {
+    fn from(periods: &ClaudeCcusagePeriods) -> Self {
         ClaudeSpendThisMonth {
             period: periods.recent.month.clone(),
             budget: periods.budget.clone(),

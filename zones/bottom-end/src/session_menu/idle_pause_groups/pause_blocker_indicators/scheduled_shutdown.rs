@@ -10,7 +10,7 @@ use sottomano_surfaces::{
         icon_glyph::IconGlyph,
         phosphor::{Phosphor, Weight},
     },
-    hover_cards::hover_card_body::hover_card_source_delivery::HoverCard,
+    hover_cards::hover_card_body::shown_hover_card::HoverCard,
     indicator_group_identity::NodeName,
     notification_toasts::ongoing_toast::moment_text,
     shell_theme::{
@@ -26,7 +26,7 @@ use sottomano_system_readings::login_session_presence::{
 };
 use sottomano_toml_config::{Config, severity::Severity};
 
-use super::super::IdleReadings;
+use super::super::IdleChainState;
 
 pub(in super::super) const SCHEDULED_SHUTDOWN_NAME: &str = "Shutdown scheduled";
 
@@ -35,7 +35,7 @@ const SCHEDULED_SHUTDOWN_LOOK: StatusLook = StatusLook {
     severity: Severity::Warning,
 };
 
-impl IdleReadings {
+impl IdleChainState {
     #[must_use]
     pub fn scheduled_shutdown(&self) -> Option<&ScheduledShutdown> {
         match &self.sleep_obstacles.get()?.shutdown_schedule {
@@ -62,7 +62,7 @@ impl ScheduledShutdownRow {
 
 impl PanelNode for ScheduledShutdownRow {
     type Message = NodeStateMessage;
-    type FromParent<'parent> = &'parent IdleReadings;
+    type FromParent<'parent> = &'parent IdleChainState;
     type ParentState<'parent> = &'parent GroupState;
 
     fn view<'node>(
@@ -75,10 +75,10 @@ impl PanelNode for ScheduledShutdownRow {
     ) -> Element<'node, NodeStateMessage> {
         fn value_view<'node>(
             config: &Config,
-            readings: &IdleReadings,
+            chain_state: &IdleChainState,
             clock: Clock,
         ) -> Element<'node, NodeStateMessage> {
-            match readings
+            match chain_state
                 .scheduled_shutdown()
                 .map(|shutdown| shutdown.moment)
             {

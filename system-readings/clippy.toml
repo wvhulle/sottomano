@@ -1,4 +1,8 @@
 disallowed-methods = [
+  { path = "tokio::time::sleep", reason = "timers belong to the source loops in system-readings/src/source_loops, which read every period from the source traits; a source states its timing in its PolledSource or PushPolledSource impl" },
+  { path = "tokio::time::sleep_until", reason = "timers belong to the source loops in system-readings/src/source_loops, which read every period from the source traits; a source states its timing in its PolledSource or PushPolledSource impl" },
+  { path = "tokio::time::interval", reason = "timers belong to the source loops in system-readings/src/source_loops, which read every period from the source traits; a source states its timing in its PolledSource or PushPolledSource impl" },
+  { path = "tokio::time::interval_at", reason = "timers belong to the source loops in system-readings/src/source_loops, which read every period from the source traits; a source states its timing in its PolledSource or PushPolledSource impl" },
   { path = "iced_core::renderer::Renderer::with_translation", reason = "shifting content only while drawing leaves its layout bounds, and so hover card anchors, at the unshifted position; move the child node in layout instead" },
   { path = "iced_widget::helpers::scrollable", reason = "scrollable translates content only while drawing, so hover anchors inside it are off by the scroll offset" },
   { path = "futures_util::stream::stream::StreamExt::take_while", reason = "a finished take_while keeps its inner stream and any bus subscription alive without polling it; end the stream instead and let subscribed reconnect" },

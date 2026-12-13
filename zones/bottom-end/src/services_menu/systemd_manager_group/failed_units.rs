@@ -1,4 +1,4 @@
-use std::{borrow::Cow, cmp::Reverse};
+use std::{borrow::Cow, cmp::Reverse, sync::Arc};
 
 use corredo::{
     popovers::{MenuRow, MenuRowContent},
@@ -16,11 +16,10 @@ use sottomano_panel_nodes::group_indicators::{
         NodeAction, NodeGesture, NodeGestures, NodeStateMessage, NodeValue, PanelItem, PanelNode,
         Presence,
     },
-    subscribed_snapshot::SubscribedSnapshot,
 };
 use sottomano_surfaces::{
     background_runtime::{
-        background_work::{copy_to_clipboard, logged_failure_task},
+        background_work::{copy_to_clipboard, logged_failure_task, pushed_subscription},
         clock::Clock,
         terminal_command::TerminalCommand,
     },
@@ -28,9 +27,10 @@ use sottomano_surfaces::{
     hover_cards::{
         hover_card_body::{
             Caption, SectionBody, SectionContent, SectionTable, headed_table,
-            hover_card_source_delivery::HoverCard,
+            shown_hover_card::HoverCard,
         },
         keyed_record_table::{ColumnHeading, TableRecord},
+        latest_source_value::LatestSourceValue,
         value_cells::ValueCell,
     },
     indicator_group_identity::NodeName,
@@ -41,7 +41,7 @@ use sottomano_surfaces::{
 };
 use sottomano_system_commands::systemd_units_journal::systemd_unit_restarts::restart_failed_unit;
 use sottomano_system_readings::{
-    SnapshotFetch,
+    Source,
     system_protocol_clients::dbus_desktop_buses::{OnBus, ScopeBus},
     systemd_units_journal::{
         SystemdUnitScope, UnitStateChange,
@@ -117,14 +117,14 @@ fn failed_unit_info_table_row(failed_unit_info: &FailedUnitInfo) -> TableRecord<
 
 pub struct FailedUnitsRow {
     pub scope: SystemdUnitScope,
-    pub failed: SubscribedSnapshot<FailedUnits>,
+    pub failed: LatestSourceValue<FailedUnits>,
     pub state: IndicatorState,
     pub scope_bus: BusLink<ScopeBus>,
 }
 
 #[derive(Debug, Clone)]
 pub enum FailedUnitsMessage {
-    Failed(SnapshotFetch<FailedUnits>),
+    Failed(Result<Arc<FailedUnits>, <FailedUnits as Source>::SourceError>),
     OpenLog(TerminalCommand),
     RestartFailedUnit(FailedUnitRestart),
     InspectCoredump(TerminalCommand),
@@ -258,7 +258,7 @@ impl PanelNode for FailedUnitsRow {
     ) -> NodeAction<FailedUnitsMessage> {
         match message {
             FailedUnitsMessage::Failed(delivery) => {
-                self.failed.receive(delivery, clock);
+                self.failed.receive_pushed(delivery);
                 let Some(failed) = self.failed.get() else {
                     return NodeAction::None;
                 };
@@ -295,10 +295,11 @@ impl PanelNode for FailedUnitsRow {
             Liveness::Closed => Subscription::none(),
             Liveness::Open | Liveness::Shown => self
                 .scope_bus
-                .keyed_snapshot_subscription::<FailedUnits, SystemdUnitScope>(
-                    self.scope,
-                    |bus, inputs| OnBus { bus, inputs },
-                )
+                .subscription(|bus| {
+                    let subscription_key = self.scope;
+                    let inputs = subscription_key;
+                    pushed_subscription::<FailedUnits>(OnBus { bus, inputs }).with(subscription_key)
+                })
                 .map(|(_scope, delivery)| FailedUnitsMessage::Failed(delivery)),
         }
     }

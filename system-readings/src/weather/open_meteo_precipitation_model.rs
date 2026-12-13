@@ -1,7 +1,7 @@
 use std::time::Duration;
 
 use chrono::{DateTime, TimeDelta, Utc};
-use futures::Stream;
+use futures::{Stream, StreamExt};
 use serde::Deserialize;
 use situo_client::GeoCoordinates;
 use uom::si::f64::Velocity;
@@ -12,8 +12,7 @@ use super::{
     open_meteo_temperature::{Daylight, WeatherCondition, open_meteo_time, open_meteo_times},
 };
 use crate::{
-    SnapshotFetch, SnapshotSource,
-    delivery_cadence_drivers::{DeliveryCadence, PeriodicPolling},
+    PolledSource, Source,
     network_connectivity::internet_connectivity_gate,
     system_protocol_clients::{
         dbus_desktop_buses::{OnBus, SystemBus},
@@ -21,8 +20,7 @@ use crate::{
     },
 };
 
-const PRECIPITATION_MODEL_POLLING: PeriodicPolling =
-    PeriodicPolling::every(Duration::from_mins(15));
+const PRECIPITATION_MODEL_POLLING: Duration = Duration::from_mins(15);
 
 const QUARTER_HOUR: TimeDelta = TimeDelta::minutes(15);
 
@@ -109,30 +107,30 @@ impl From<ModelResponse> for PrecipitationModel {
     }
 }
 
-impl SnapshotSource for PrecipitationModel {
-    type Error = Error;
-    type StreamInputs = OnBus<SystemBus, GeoCoordinates>;
+impl Source for PrecipitationModel {
+    type SourceError = Error;
+    type SourceInputs = OnBus<SystemBus, GeoCoordinates>;
 
     const NAME: &'static str = "Precipitation model";
 
-    fn snapshot_stream(
-        OnBus {
-            bus: system_bus,
-            inputs,
-        }: Self::StreamInputs,
-    ) -> impl Stream<Item = SnapshotFetch<Self>> + Send {
-        let http_client = HttpJsonClient::default();
-        internet_connectivity_gate::while_online(system_bus, move || {
-            let http_client = http_client.clone();
-            PRECIPITATION_MODEL_POLLING.poll_deliveries(move || {
-                let http_client = http_client.clone();
-                async move { Self::poll(&http_client, inputs).await }
-            })
-        })
+    fn gate(
+        inputs: &Self::SourceInputs,
+    ) -> impl Stream<Item = Result<(), Self::SourceError>> + Send + 'static + use<> {
+        internet_connectivity_gate::online_gate(inputs.bus.clone())
+            .map(|access| access.map_err(Self::SourceError::from))
     }
+}
 
-    fn delivery_cadence(&self) -> DeliveryCadence {
-        DeliveryCadence::PeriodicPolling(PRECIPITATION_MODEL_POLLING)
+impl PolledSource for PrecipitationModel {
+    const POLL_PERIOD: Duration = PRECIPITATION_MODEL_POLLING;
+
+    type PollState = HttpJsonClient;
+
+    async fn poll(
+        inputs: &Self::SourceInputs,
+        http_client: &mut HttpJsonClient,
+    ) -> Result<Self, Self::SourceError> {
+        Self::poll(http_client, inputs.inputs).await
     }
 }
 

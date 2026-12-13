@@ -1,37 +1,39 @@
-use std::convert::Infallible;
+use std::{
+    convert::Infallible,
+    future::{Future, ready},
+    sync::Arc,
+    time::Duration,
+};
 
 use chrono::{DateTime, Local};
 use corredo::{
     popovers::{MenuRow, MenuRowContent},
     theming::text_color,
 };
-use iced::{Element, Subscription, futures::Stream};
+use iced::{Element, Subscription};
 use sottomano_panel_nodes::group_indicators::{
     indicator_controls::IndicatorPinning,
     node_tree::{
         CardedNode, DrawPlacement, GroupState, IndicatorState, Liveness, NodeAction,
         NodeStateMessage, NodeValue, PanelItem, PanelNode,
     },
-    subscribed_snapshot::SubscribedSnapshot,
 };
 use sottomano_surfaces::{
-    background_runtime::{background_work::snapshot_subscription, clock::Clock},
+    background_runtime::{background_work::polled_subscription, clock::Clock},
     glyph_icons::{
         icon_glyph::IconGlyph,
         phosphor::{Phosphor, Weight},
     },
     hover_cards::{
-        hover_card_body::{SectionBody, dictionary_table, hover_card_source_delivery::HoverCard},
+        hover_card_body::{SectionBody, dictionary_table, shown_hover_card::HoverCard},
+        latest_source_value::LatestSourceValue,
         value_cells::LabeledValue,
     },
     indicator_group_identity::NodeName,
     localized_text::localized_time::LocalizedTimeFormat,
     shell_theme::{menu_row_metrics::menu_metrics, themed_text::panel_figures},
 };
-use sottomano_system_readings::{
-    SnapshotFetch, SnapshotSource,
-    delivery_cadence_drivers::{DeliveryCadence, PeriodicPolling},
-};
+use sottomano_system_readings::{PollAlignment, PolledSource, Source};
 use sottomano_toml_config::{Config, panel_pin_setting::PanelPinSetting};
 
 use super::TICK;
@@ -45,20 +47,26 @@ pub struct LocalTime {
     pub at: DateTime<Local>,
 }
 
-impl SnapshotSource for LocalTime {
-    type Error = Infallible;
-    type StreamInputs = ();
+impl Source for LocalTime {
+    type SourceError = Infallible;
+    type SourceInputs = ();
 
     const NAME: &'static str = "Local time";
+}
 
-    fn snapshot_stream((): ()) -> impl Stream<Item = SnapshotFetch<Self>> + Send {
-        PeriodicPolling::every(TICK).boundary_aligned_deliveries(|| LocalTime {
+impl PolledSource for LocalTime {
+    const POLL_PERIOD: Duration = TICK;
+    const POLL_ALIGNMENT: PollAlignment = PollAlignment::WallClock;
+
+    type PollState = ();
+
+    fn poll(
+        (): &Self::SourceInputs,
+        _poll_state: &mut (),
+    ) -> impl Future<Output = Result<Self, Self::SourceError>> + Send {
+        ready(Ok(LocalTime {
             at: Clock::real().local(),
-        })
-    }
-
-    fn delivery_cadence(&self) -> DeliveryCadence {
-        DeliveryCadence::PeriodicPolling(PeriodicPolling::every(TICK))
+        }))
     }
 }
 
@@ -81,13 +89,13 @@ pub(super) fn local_time_pinning(config: &Config) -> IndicatorPinning {
 }
 
 pub struct TimeOfDay {
-    pub time: SubscribedSnapshot<LocalTime>,
+    pub time: LatestSourceValue<LocalTime>,
     pub state: IndicatorState,
 }
 
 #[derive(Debug, Clone)]
 pub enum TimeOfDayMessage {
-    Time(SnapshotFetch<LocalTime>),
+    Time(Result<Arc<LocalTime>, <LocalTime as Source>::SourceError>),
     State(NodeStateMessage),
 }
 
@@ -151,7 +159,7 @@ impl PanelNode for TimeOfDay {
         self.state.pinning = local_time_pinning(config);
         match message {
             TimeOfDayMessage::Time(delivery) => {
-                self.time.receive(delivery, clock);
+                self.time.receive_polled(delivery, clock);
                 NodeAction::None
             }
             TimeOfDayMessage::State(message) => self.state.update(message, parent_state),
@@ -166,7 +174,7 @@ impl PanelNode for TimeOfDay {
         match self.state.liveness(parent_state) {
             Liveness::Closed => Subscription::none(),
             Liveness::Open | Liveness::Shown => {
-                snapshot_subscription::<LocalTime>(()).map(TimeOfDayMessage::Time)
+                polled_subscription::<LocalTime>(()).map(TimeOfDayMessage::Time)
             }
         }
     }

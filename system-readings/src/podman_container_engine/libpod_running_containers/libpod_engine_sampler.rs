@@ -60,7 +60,7 @@ impl HostProcesses {
     }
 }
 
-pub(crate) struct EngineSampler {
+pub struct EngineSampler {
     socket_path: PathBuf,
     engine_client: UnixSocketJsonClient,
     identities_by_id: HashMap<String, WoodpeckerStepIdentity>,

@@ -13,12 +13,9 @@ use iced::{
     futures::{Stream, StreamExt, stream},
     widget::Space,
 };
-use sottomano_panel_nodes::group_indicators::{
-    node_tree::{
-        CardedNode, DrawPlacement, GroupState, IndicatorState, NodeAction, NodeStateMessage,
-        NodeValue, PanelItem, PanelNode,
-    },
-    subscribed_snapshot::SubscribedSnapshot,
+use sottomano_panel_nodes::group_indicators::node_tree::{
+    CardedNode, DrawPlacement, GroupState, IndicatorState, NodeAction, NodeStateMessage, NodeValue,
+    PanelItem, PanelNode,
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
@@ -27,18 +24,21 @@ use sottomano_surfaces::{
         phosphor::{Phosphor, Weight},
     },
     hover_cards::{
-        hover_card_body::{SectionBody, dictionary_table, hover_card_source_delivery::HoverCard},
+        hover_card_body::{SectionBody, dictionary_table, shown_hover_card::HoverCard},
+        latest_source_value::LatestSourceValue,
         value_cells::LabeledValue,
     },
     indicator_group_identity::NodeName,
     shell_theme::menu_row_metrics::menu_metrics,
 };
 use sottomano_system_readings::{
-    SnapshotFetch, SnapshotSource, SourcePresence,
-    backing_service_availability::AvailabilityStreams,
-    delivery_cadence_drivers::DeliveryCadence,
-    network_connectivity::internet_connectivity_gate,
+    PushedSource, Source, SourcePresence,
+    backing_service_availability::Availability,
+    network_connectivity::{
+        internet_connectivity_gate, internet_connectivity_gate::InternetUnreachable,
+    },
     secret_file_reads::AuthenticatedFetchError,
+    source_loops::nested_gate,
     system_protocol_clients::{
         dbus_desktop_buses::{OnBus, SystemBus},
         shell_command_output,
@@ -80,6 +80,7 @@ pub enum Failure {
     NotUnsplashPhoto,
     Query(shell_command_output::Error),
     Resolve(AuthenticatedFetchError),
+    Offline(InternetUnreachable),
 }
 
 impl Display for Failure {
@@ -95,47 +96,57 @@ impl Display for Failure {
             }
             Failure::Query(error) => write!(formatter, "awww: {error}"),
             Failure::Resolve(error) => write!(formatter, "{error}"),
+            Failure::Offline(reason) => write!(formatter, "{reason}"),
         }
     }
 }
 
-impl SnapshotSource for Lookup {
-    type Error = Failure;
-    type StreamInputs = OnBus<SystemBus, PathBuf>;
+impl From<InternetUnreachable> for Failure {
+    fn from(reason: InternetUnreachable) -> Self {
+        Failure::Offline(reason)
+    }
+}
+
+impl Source for Lookup {
+    type SourceError = Failure;
+    type SourceInputs = OnBus<SystemBus, PathBuf>;
 
     const NAME: &'static str = "Wallpaper lookup";
 
-    fn snapshot_stream(
-        OnBus {
-            bus: system_bus,
-            inputs: unsplash_key,
-        }: Self::StreamInputs,
-    ) -> impl Stream<Item = SnapshotFetch<Self>> + Send {
-        stream::once(wallpaper_place_article::daemon_availability()).while_available(
+    fn gate(
+        inputs: &Self::SourceInputs,
+    ) -> impl Stream<Item = Result<(), Self::SourceError>> + Send + 'static + use<> {
+        let system_bus = inputs.bus.clone();
+        nested_gate(
+            stream::once(wallpaper_place_article::daemon_availability()).map(|availability| {
+                match availability {
+                    Availability::Available => Ok(()),
+                    Availability::Unavailable => Err(Failure::DaemonAbsent),
+                }
+            }),
             move || {
-                let unsplash_key = unsplash_key.clone();
-                internet_connectivity_gate::while_online(system_bus.clone(), move || {
-                    let unsplash_key = unsplash_key.clone();
-                    wallpaper_place_article::displayed()
-                        .distinct_until_changed()
-                        .flat_map(move |displayed| {
-                            displayed_lookups(displayed, unsplash_key.clone())
-                        })
-                })
+                internet_connectivity_gate::online_gate(system_bus.clone())
+                    .map(|access| access.map_err(Failure::from))
             },
-            || Err(Failure::DaemonAbsent),
         )
     }
+}
 
-    fn delivery_cadence(&self) -> DeliveryCadence {
-        DeliveryCadence::LivePush
+impl PushedSource for Lookup {
+    fn pushed_values(
+        inputs: Self::SourceInputs,
+    ) -> impl Stream<Item = Result<Self, Self::SourceError>> + Send + 'static {
+        let unsplash_key = inputs.inputs;
+        wallpaper_place_article::displayed()
+            .distinct_until_changed()
+            .flat_map(move |displayed| displayed_lookups(displayed, unsplash_key.clone()))
     }
 }
 
 fn displayed_lookups(
     displayed: Result<DisplayedWallpaper, shell_command_output::Error>,
     unsplash_key: PathBuf,
-) -> impl Stream<Item = SnapshotFetch<Lookup>> + Send {
+) -> impl Stream<Item = Result<Lookup, Failure>> + Send {
     let credited_photo = match displayed {
         Err(failure) => Err(Err(Failure::Query(failure))),
         Ok(DisplayedWallpaper::NoImageFile) => Err(Err(Failure::NoImageFile)),
@@ -175,7 +186,7 @@ pub struct WallpaperLookup {
 
 impl PanelNode for WallpaperLookup {
     type Message = NodeStateMessage;
-    type FromParent<'parent> = &'parent SubscribedSnapshot<Lookup>;
+    type FromParent<'parent> = &'parent LatestSourceValue<Lookup>;
     type ParentState<'parent> = &'parent GroupState;
 
     fn view<'node>(
@@ -188,7 +199,7 @@ impl PanelNode for WallpaperLookup {
     ) -> Element<'node, NodeStateMessage> {
         fn value_view<'node>(
             config: &'node Config,
-            lookup: &'node SubscribedSnapshot<Lookup>,
+            lookup: &'node LatestSourceValue<Lookup>,
         ) -> Element<'node, NodeStateMessage> {
             NodeValue::from(lookup).view(config, |_| Space::new().into())
         }
@@ -248,7 +259,9 @@ impl From<Failure> for SourcePresence {
             Failure::DaemonAbsent | Failure::NoImageFile | Failure::NotUnsplashPhoto => {
                 SourcePresence::Absent
             }
-            Failure::Query(_) | Failure::Resolve(_) => SourcePresence::Present,
+            Failure::Query(_) | Failure::Resolve(_) | Failure::Offline(_) => {
+                SourcePresence::Present
+            }
         }
     }
 }

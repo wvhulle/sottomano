@@ -22,7 +22,7 @@ use sottomano_system_readings::{
     system_protocol_clients::{
         dbus_desktop_buses::desktop_bus_events,
         inotify_directory_changes::{WatchTarget, changes},
-        protocol_peer_reconnects::subscribed,
+        peer_subscription::subscribed,
     },
     theme_icons::icon_theme_setting::{fallback_icon_theme, icon_theme_changes},
 };

@@ -4,12 +4,9 @@ use corredo::{
 };
 use iced::{Element, widget::Space};
 use situo_client::{BeaconDbEstimate, CellRadio, FixOrigin, LocationUpdate, ServingCell};
-use sottomano_panel_nodes::group_indicators::{
-    node_tree::{
-        CardedNode, DrawPlacement, GroupState, IndicatorState, NodeAction, NodeStateMessage,
-        NodeValue, PanelItem, PanelNode,
-    },
-    subscribed_snapshot::SubscribedSnapshot,
+use sottomano_panel_nodes::group_indicators::node_tree::{
+    CardedNode, DrawPlacement, GroupState, IndicatorState, NodeAction, NodeStateMessage, NodeValue,
+    PanelItem, PanelNode,
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
@@ -20,28 +17,24 @@ use sottomano_surfaces::{
     hover_cards::{
         hover_card_body::{
             Caption, SectionBody, SectionContent, dictionary_table, headed_table,
-            hover_card_source_delivery::HoverCard,
+            shown_hover_card::HoverCard,
         },
         keyed_record_table::{ColumnHeading, TableRecord},
+        latest_source_value::LatestSourceValue,
         value_cells::LabeledValue,
     },
     indicator_group_identity::NodeName,
     localized_text::localized_quantities::Quantity,
     shell_theme::{menu_row_metrics::menu_metrics, themed_text::panel_figures},
 };
-use sottomano_system_readings::DerivedSource;
 use sottomano_toml_config::Config;
 
 pub struct RadioObservations {
     pub origin: FixOrigin,
 }
 
-impl DerivedSource for RadioObservations {
-    type Base = LocationUpdate;
-
-    const NAME: &'static str = "Radio observations";
-
-    fn derive(location: &LocationUpdate) -> Self {
+impl From<&LocationUpdate> for RadioObservations {
+    fn from(location: &LocationUpdate) -> Self {
         RadioObservations {
             origin: location.fix.origin.clone(),
         }
@@ -52,12 +45,8 @@ pub struct HeldBackAccessPoints {
     pub origin: FixOrigin,
 }
 
-impl DerivedSource for HeldBackAccessPoints {
-    type Base = LocationUpdate;
-
-    const NAME: &'static str = "Held-back access points";
-
-    fn derive(location: &LocationUpdate) -> Self {
+impl From<&LocationUpdate> for HeldBackAccessPoints {
+    fn from(location: &LocationUpdate) -> Self {
         HeldBackAccessPoints {
             origin: location.fix.origin.clone(),
         }
@@ -68,12 +57,8 @@ pub struct ServingCells {
     pub origin: FixOrigin,
 }
 
-impl DerivedSource for ServingCells {
-    type Base = LocationUpdate;
-
-    const NAME: &'static str = "Serving cells";
-
-    fn derive(location: &LocationUpdate) -> Self {
+impl From<&LocationUpdate> for ServingCells {
+    fn from(location: &LocationUpdate) -> Self {
         ServingCells {
             origin: location.fix.origin.clone(),
         }
@@ -201,7 +186,7 @@ pub struct RadioEstimate {
 
 impl PanelNode for RadioEstimate {
     type Message = NodeStateMessage;
-    type FromParent<'parent> = &'parent SubscribedSnapshot<LocationUpdate>;
+    type FromParent<'parent> = &'parent LatestSourceValue<LocationUpdate>;
     type ParentState<'parent> = &'parent GroupState;
 
     fn view<'node>(
@@ -214,7 +199,7 @@ impl PanelNode for RadioEstimate {
     ) -> Element<'node, NodeStateMessage> {
         fn value_view<'node>(
             config: &'node Config,
-            location: &'node SubscribedSnapshot<LocationUpdate>,
+            location: &'node LatestSourceValue<LocationUpdate>,
         ) -> Element<'node, NodeStateMessage> {
             NodeValue::from(location)
                 .unlisted_while_missing()
@@ -234,7 +219,7 @@ impl PanelNode for RadioEstimate {
 
         fn icon_view<'node>(
             config: &Config,
-            _location: &SubscribedSnapshot<LocationUpdate>,
+            _location: &LatestSourceValue<LocationUpdate>,
         ) -> Element<'node, NodeStateMessage> {
             IconGlyph::from(Phosphor::Broadcast(Weight::Regular))
                 .view(config.theme.font.icon_size_px, text_color)
@@ -280,9 +265,15 @@ impl CardedNode for RadioEstimate {
     ) -> HoverCard {
         let location = from_parent;
         let sections = [
-            location.derived_section(observations_section),
-            location.derived_section(held_back_access_points_section),
-            location.derived_section(serving_cells_section),
+            location.titled_section("Radio observations", |location_value| {
+                observations_section(&RadioObservations::from(location_value))
+            }),
+            location.titled_section("Held-back access points", |location_value| {
+                held_back_access_points_section(&HeldBackAccessPoints::from(location_value))
+            }),
+            location.titled_section("Serving cells", |location_value| {
+                serving_cells_section(&ServingCells::from(location_value))
+            }),
         ];
         self.gestures(config, from_parent).hover_card(sections)
     }

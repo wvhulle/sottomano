@@ -2,6 +2,7 @@ use std::{
     collections::{BTreeMap, BTreeSet},
     iter::once,
     mem::take,
+    sync::Arc,
 };
 
 use corredo::popovers::MenuRowLayout;
@@ -9,27 +10,24 @@ use iced::{
     Element, Subscription,
     widget::{Column, Row},
 };
-use sottomano_panel_nodes::group_indicators::{
-    node_tree::{
-        BusLink, CascadeGroup, DrawPlacement, NodeAction, NodeStateMessage, PanelNode,
-        RestoredStates,
-    },
-    subscribed_snapshot::SubscribedSnapshot,
+use sottomano_panel_nodes::group_indicators::node_tree::{
+    BusLink, CascadeGroup, DrawPlacement, NodeAction, NodeStateMessage, PanelNode, RestoredStates,
 };
 use sottomano_surfaces::{
-    background_runtime::clock::Clock,
-    hover_cards::hover_card_body::hover_card_source_delivery::HoverCard,
+    background_runtime::{background_work::pushed_subscription, clock::Clock},
+    hover_cards::{
+        hover_card_body::shown_hover_card::HoverCard, latest_source_value::LatestSourceValue,
+    },
     indicator_group_identity::{IndicatorGroupFamily, IndicatorGroupIdentity, NodeName},
 };
 use sottomano_system_readings::{
-    SnapshotFetch,
+    Source,
     network_connectivity::{modem_manager_mobile, network_manager_proxies::RadioPower},
     system_protocol_clients::dbus_desktop_buses::SystemBus,
 };
 use sottomano_toml_config::Config;
 
 use self::mobile_modem::{MobileModemGroup, MobileModemMessage};
-use super::discovery_freshness::DiscoveryFreshness;
 
 mod all_radios;
 pub mod mobile_modem;
@@ -39,7 +37,7 @@ mod modem_data;
 mod modem_signal;
 
 pub struct MobileModems {
-    pub discovery: SubscribedSnapshot<modem_manager_mobile::MobileModems>,
+    pub discovery: LatestSourceValue<modem_manager_mobile::MobileModems>,
     pub modems: BTreeMap<String, MobileModemGroup>,
     pub restored: RestoredStates,
     pub system_bus: BusLink<SystemBus>,
@@ -47,7 +45,12 @@ pub struct MobileModems {
 
 #[derive(Debug, Clone)]
 pub enum MobileModemsMessage {
-    Discovered(SnapshotFetch<modem_manager_mobile::MobileModems>),
+    Discovered(
+        Result<
+            Arc<modem_manager_mobile::MobileModems>,
+            <modem_manager_mobile::MobileModems as Source>::SourceError,
+        >,
+    ),
     Instance(String, MobileModemMessage),
     Shared(NodeStateMessage),
 }
@@ -56,7 +59,7 @@ impl Default for MobileModems {
     fn default() -> Self {
         Self {
             system_bus: BusLink::Disconnected,
-            discovery: SubscribedSnapshot::default(),
+            discovery: LatestSourceValue::default(),
             modems: BTreeMap::new(),
             restored: RestoredStates::Unrestored,
         }
@@ -129,7 +132,7 @@ impl MobileModems {
         } else {
             RadioPower::Off
         };
-        let freshness = DiscoveryFreshness::from(&self.discovery);
+        let discovery = &self.discovery;
         let mut previous = take(&mut self.modems);
         self.modems = mobile_modems
             .modems
@@ -143,12 +146,17 @@ impl MobileModems {
                 let group = match previous.remove(&modem.modem_path) {
                     Some(mut kept) => {
                         kept.name = name;
-                        kept.readings.modem = modem.clone();
-                        kept.readings.any_radio_power = any_radio_power;
-                        kept.readings.freshness = freshness;
+                        kept.modem = modem.clone();
+                        kept.any_radio_power = any_radio_power;
+                        kept.discovery = discovery.clone();
                         kept
                     }
-                    None => MobileModemGroup::new(name, modem.clone(), any_radio_power, freshness),
+                    None => MobileModemGroup::new(
+                        name,
+                        modem.clone(),
+                        any_radio_power,
+                        discovery.clone(),
+                    ),
                 };
                 (modem.modem_path.clone(), group)
             })
@@ -239,7 +247,7 @@ impl PanelNode for MobileModems {
     ) -> NodeAction<MobileModemsMessage> {
         match message {
             MobileModemsMessage::Discovered(delivery) => {
-                self.discovery.receive(delivery, clock);
+                self.discovery.receive_pushed(delivery);
                 let kept_modems: BTreeSet<String> = self.modems.keys().cloned().collect();
                 self.reconcile();
                 self.restored_instances(
@@ -273,7 +281,9 @@ impl PanelNode for MobileModems {
         Subscription::batch(
             once(
                 self.system_bus
-                    .snapshot_subscription::<modem_manager_mobile::MobileModems>(|bus| bus)
+                    .subscription(|bus| {
+                        pushed_subscription::<modem_manager_mobile::MobileModems>(bus)
+                    })
                     .map(MobileModemsMessage::Discovered),
             )
             .chain(self.modems.iter().map(|(modem_path, modem)| {

@@ -16,8 +16,8 @@ use super::{
     },
 };
 use crate::{
-    delivery_cadence_drivers::ChangeWatchFailure,
     gamepad_controller_input::evdev_gamepad_devices::gamepad_node_discovery::BluetoothAliasBus,
+    source_loops::ChangeWatchFailure,
 };
 
 const POINTER_TICK: Duration = Duration::from_millis(8);

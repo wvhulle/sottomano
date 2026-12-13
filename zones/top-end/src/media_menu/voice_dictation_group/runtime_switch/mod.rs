@@ -1,5 +1,5 @@
 use sottomano_panel_nodes::group_indicators::node_tree::{CardedNode, GroupState};
-use sottomano_surfaces::hover_cards::hover_card_body::hover_card_source_delivery::HoverCard;
+use sottomano_surfaces::hover_cards::hover_card_body::shown_hover_card::HoverCard;
 pub(super) mod speech_runtime_section;
 
 use std::borrow::Cow;
@@ -11,13 +11,12 @@ use sottomano_panel_nodes::group_indicators::{
         DrawPlacement, GestureResponse, IndicatorState, Liveness, NodeAction, NodeGesture,
         NodeGestures, NodeStateMessage, PanelItem, PanelNode, Presence,
     },
-    subscribed_snapshot::SubscribedSnapshot,
     toggle_control::SwitchPosition,
     unit_switch::{ServiceReadiness, UnitSwitch, UnitSwitchMessage},
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
-    hover_cards::MouseGesture,
+    hover_cards::{MouseGesture, latest_source_value::LatestSourceValue},
     indicator_group_identity::NodeName,
     shell_theme::{
         engaged_looks::status_glyph, menu_row_metrics::menu_metrics, status_look::StatusLook,
@@ -29,7 +28,7 @@ use sottomano_toml_config::Config;
 use self::speech_runtime_section::{
     idle_runtime_glyph, speech_runtime_glyph, speech_runtime_section,
 };
-use super::VoiceReadings;
+use super::VoiceRowFromParent;
 
 pub(super) const SPEECH_RUNTIME_NAME: &str = "Speech runtime";
 
@@ -51,7 +50,7 @@ impl From<NodeStateMessage> for SpeechRuntimeMessage {
     }
 }
 
-fn readiness(dictation: &SubscribedSnapshot<NotulistDictation>) -> ServiceReadiness {
+fn readiness(dictation: &LatestSourceValue<NotulistDictation>) -> ServiceReadiness {
     match dictation.get() {
         Some(_) => ServiceReadiness::Serving,
         None => ServiceReadiness::NotYetServing,
@@ -70,12 +69,12 @@ impl SpeechRuntime {
     fn icon_view<'node>(
         &self,
         config: &Config,
-        input: &'_ VoiceReadings,
+        input: VoiceRowFromParent<'_>,
     ) -> Element<'node, SpeechRuntimeMessage> {
         let glyph = input
             .loaded_engine()
             .map_or_else(idle_runtime_glyph, speech_runtime_glyph);
-        let look = match self.runtime.switch_indicator(readiness(&input.dictation)) {
+        let look = match self.runtime.switch_indicator(readiness(input.dictation)) {
             Some(indicator) => indicator.shown_status_look(),
             None => StatusLook::default(),
         };
@@ -85,7 +84,7 @@ impl SpeechRuntime {
     fn value_view<'node>(
         &'node self,
         config: &'node Config,
-        input: &'node VoiceReadings,
+        input: VoiceRowFromParent<'node>,
     ) -> Element<'node, SpeechRuntimeMessage> {
         self.gestures(config, input).power_glyph().view(config)
     }
@@ -93,7 +92,7 @@ impl SpeechRuntime {
 
 impl PanelNode for SpeechRuntime {
     type Message = SpeechRuntimeMessage;
-    type FromParent<'parent> = &'parent VoiceReadings;
+    type FromParent<'parent> = VoiceRowFromParent<'parent>;
     type ParentState<'parent> = &'parent GroupState;
 
     fn view<'node>(
@@ -196,11 +195,11 @@ impl CardedNode for SpeechRuntime {
         from_parent: Self::FromParent<'node>,
         _parent_state: Self::ParentState<'node>,
     ) -> HoverCard {
-        let readings = from_parent;
+        let row_input = from_parent;
         let sections = [
-            self.runtime.section(readiness(&readings.dictation)),
-            readings.engine.section(|engine| {
-                VoiceReadings::loaded_engine_section(engine, speech_runtime_section)
+            self.runtime.section(readiness(row_input.dictation)),
+            row_input.engine.section(|engine| {
+                VoiceRowFromParent::loaded_engine_section(engine, speech_runtime_section)
             }),
         ];
         self.gestures(config, from_parent).hover_card(sections)

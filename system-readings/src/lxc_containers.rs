@@ -9,14 +9,15 @@ use std::{
 use futures::Stream;
 
 use crate::{
-    SnapshotFetch, SnapshotSource,
+    PolledSource, PushedSource, Source,
+    blocking_background_work::blocking_poll,
     container_family_snapshots::{FamilyDetails, FamilyListings},
     container_run_state::ContainerRunState,
     container_runtime_facts::ContainerMemoryUse,
-    delivery_cadence_drivers::{ChangeTriggerStreams, DeliveryCadence, PeriodicPolling},
+    source_loops::ChangeTriggerStreams,
     system_protocol_clients::{
         inotify_directory_changes::{WatchTarget, changes},
-        protocol_peer_reconnects::subscribed,
+        peer_subscription::subscribed,
         sysfs_attribute_reads::FileReadError,
         sysfs_cgroup_memory::{CGROUP_ROOT, read_cgroup_memory},
     },
@@ -49,13 +50,17 @@ pub struct LxcProbe {
     pub configured_count: usize,
 }
 
-impl SnapshotSource for LxcProbe {
-    type Error = FileReadError;
-    type StreamInputs = ();
+impl Source for LxcProbe {
+    type SourceError = FileReadError;
+    type SourceInputs = ();
 
     const NAME: &'static str = "LXC presence";
+}
 
-    fn snapshot_stream((): Self::StreamInputs) -> impl Stream<Item = SnapshotFetch<Self>> + Send {
+impl PushedSource for LxcProbe {
+    fn pushed_values(
+        (): Self::SourceInputs,
+    ) -> impl Stream<Item = Result<Self, Self::SourceError>> + Send + 'static {
         subscribed((), |()| {
             ready(Ok(changes(vec![
                 WatchTarget::EntriesOf(Path::new(DEFAULT_LXC_PATH).to_path_buf()),
@@ -68,10 +73,6 @@ impl SnapshotSource for LxcProbe {
                 )))
             })))
         })
-    }
-
-    fn delivery_cadence(&self) -> DeliveryCadence {
-        DeliveryCadence::LivePush
     }
 }
 
@@ -94,23 +95,29 @@ pub struct LxcContainerListing {
     pub run_state: ContainerRunState,
 }
 
-impl SnapshotSource for FamilyListings<LxcContainerListing> {
-    type Error = FileReadError;
-    type StreamInputs = ();
+impl Source for FamilyListings<LxcContainerListing> {
+    type SourceError = FileReadError;
+    type SourceInputs = ();
 
     const NAME: &'static str = "LXC container names";
+}
 
-    fn snapshot_stream((): Self::StreamInputs) -> impl Stream<Item = SnapshotFetch<Self>> + Send {
-        PeriodicPolling::every(CONTAINER_POLL_PERIOD).blocking_poll_deliveries(|| {
+impl PolledSource for FamilyListings<LxcContainerListing> {
+    const POLL_PERIOD: Duration = CONTAINER_POLL_PERIOD;
+
+    type PollState = ();
+
+    async fn poll(
+        (): &Self::SourceInputs,
+        _poll_state: &mut (),
+    ) -> Result<Self, Self::SourceError> {
+        blocking_poll(move || {
             Ok(named_lxc_containers(
                 Path::new(DEFAULT_LXC_PATH),
                 Path::new(CGROUP_ROOT),
             ))
         })
-    }
-
-    fn delivery_cadence(&self) -> DeliveryCadence {
-        DeliveryCadence::PeriodicPolling(PeriodicPolling::every(CONTAINER_POLL_PERIOD))
+        .await
     }
 }
 
@@ -135,23 +142,29 @@ fn named_lxc_containers(
     FamilyListings { listings }
 }
 
-impl SnapshotSource for FamilyDetails<LxcContainer> {
-    type Error = FileReadError;
-    type StreamInputs = ();
+impl Source for FamilyDetails<LxcContainer> {
+    type SourceError = FileReadError;
+    type SourceInputs = ();
 
     const NAME: &'static str = "LXC containers";
+}
 
-    fn snapshot_stream((): Self::StreamInputs) -> impl Stream<Item = SnapshotFetch<Self>> + Send {
-        PeriodicPolling::every(CONTAINER_POLL_PERIOD).blocking_poll_deliveries(|| {
+impl PolledSource for FamilyDetails<LxcContainer> {
+    const POLL_PERIOD: Duration = CONTAINER_POLL_PERIOD;
+
+    type PollState = ();
+
+    async fn poll(
+        (): &Self::SourceInputs,
+        _poll_state: &mut (),
+    ) -> Result<Self, Self::SourceError> {
+        blocking_poll(move || {
             Ok(listed_containers(
                 Path::new(DEFAULT_LXC_PATH),
                 Path::new(CGROUP_ROOT),
             ))
         })
-    }
-
-    fn delivery_cadence(&self) -> DeliveryCadence {
-        DeliveryCadence::PeriodicPolling(PeriodicPolling::every(CONTAINER_POLL_PERIOD))
+        .await
     }
 }
 

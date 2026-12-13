@@ -7,12 +7,9 @@ use iced::{
     Alignment, Element, Subscription,
     widget::{Row, row},
 };
-use sottomano_panel_nodes::group_indicators::{
-    node_tree::{
-        AlertDeclaration, CardedNode, DrawPlacement, GroupState, IndicatorState, NodeAction,
-        NodeStateMessage, PanelItem, PanelNode, PinState,
-    },
-    subscribed_snapshot::SubscribedSnapshot,
+use sottomano_panel_nodes::group_indicators::node_tree::{
+    AlertDeclaration, CardedNode, DrawPlacement, GroupState, IndicatorState, NodeAction,
+    NodeStateMessage, PanelItem, PanelNode, PinState,
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
@@ -20,12 +17,14 @@ use sottomano_surfaces::{
         icon_glyph::IconGlyph,
         phosphor::{Phosphor, Weight},
     },
-    hover_cards::hover_card_body::hover_card_source_delivery::HoverCard,
+    hover_cards::{
+        hover_card_body::shown_hover_card::HoverCard, latest_source_value::LatestSourceValue,
+    },
     indicator_group_identity::{IndicatorGroupFamily, IndicatorGroupIdentity, NodeName},
     shell_theme::menu_row_metrics::menu_metrics,
 };
 use sottomano_system_readings::{
-    SnapshotSource,
+    Source,
     systemd_units_journal::{SystemdUnitScope, journal_service_errors::ServiceErrorEntry},
 };
 use sottomano_toml_config::Config;
@@ -79,22 +78,22 @@ impl From<SystemdUnitScope> for JournalScopeGroup {
         Self {
             kernel_log: KernelLog {
                 unit_scope,
-                entries: SubscribedSnapshot::default(),
+                entries: LatestSourceValue::default(),
                 state: row_state("Kernel log"),
             },
             service_errors: ServiceErrorLog {
                 unit_scope,
-                entries: SubscribedSnapshot::default(),
+                entries: LatestSourceValue::default(),
                 state: row_state(Vec::<ServiceErrorEntry>::NAME),
             },
             coredumps: CoredumpLog {
                 unit_scope,
-                entries: SubscribedSnapshot::default(),
+                entries: LatestSourceValue::default(),
                 state: row_state("Coredumps"),
             },
             oom_kills: OomKillLog {
                 unit_scope,
-                entries: SubscribedSnapshot::default(),
+                entries: LatestSourceValue::default(),
                 state: row_state("OOM kills"),
             },
             unit_scope,

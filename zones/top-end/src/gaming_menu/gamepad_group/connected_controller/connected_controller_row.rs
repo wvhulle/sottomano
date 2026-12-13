@@ -13,7 +13,7 @@ use sottomano_surfaces::{
         icon_glyph::IconGlyph,
         phosphor::{Phosphor, Weight},
     },
-    hover_cards::hover_card_body::{Section, hover_card_source_delivery::HoverCard},
+    hover_cards::hover_card_body::{Section, shown_hover_card::HoverCard},
     indicator_group_identity::NodeName,
     shell_theme::{
         engaged_looks::status_glyph,
@@ -33,8 +33,13 @@ pub struct ConnectedControllerRow {
 }
 
 impl ConnectedControllerRow {
-    pub fn sections(&self, connected: &ConnectedController<'_>) -> Vec<Section> {
-        connected.sections()
+    pub fn sections(
+        &self,
+        connected: &ConnectedController<'_>,
+        config: &Config,
+        clock: Clock,
+    ) -> Vec<Section> {
+        connected.sections(config, clock)
     }
 
     pub fn icon_view<'node>(
@@ -127,11 +132,14 @@ impl CardedNode for ConnectedControllerRow {
     fn hover_card<'node>(
         &'node self,
         config: &'node Config,
-        _clock: Clock,
+        clock: Clock,
         from_parent: Self::FromParent<'node>,
         _parent_state: Self::ParentState<'node>,
     ) -> HoverCard {
-        self.gestures(config, from_parent)
-            .hover_card(self.sections(&from_parent.connected_controller(config)))
+        self.gestures(config, from_parent).hover_card(self.sections(
+            &from_parent.connected_controller(config),
+            config,
+            clock,
+        ))
     }
 }

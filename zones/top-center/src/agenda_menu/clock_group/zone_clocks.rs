@@ -4,16 +4,13 @@ use iced::{
     Alignment, Element, Subscription,
     widget::{Column, Space, row},
 };
-use sottomano_panel_nodes::group_indicators::{
-    node_tree::{
-        DrawPlacement, GroupState, IndicatorState, Liveness, NodeAction, NodeStateMessage,
-        PanelNode, PinState, RestoredStates,
-    },
-    subscribed_snapshot::SubscribedSnapshot,
+use sottomano_panel_nodes::group_indicators::node_tree::{
+    DrawPlacement, GroupState, IndicatorState, Liveness, NodeAction, NodeStateMessage, PanelNode,
+    PinState, RestoredStates,
 };
 use sottomano_surfaces::{
-    background_runtime::{background_work::snapshot_subscription, clock::Clock},
-    hover_cards::IndicatorKey,
+    background_runtime::{background_work::polled_subscription, clock::Clock},
+    hover_cards::{IndicatorKey, latest_source_value::LatestSourceValue},
     indicator_group_identity::IndicatorGroupIdentity,
 };
 use sottomano_toml_config::Config;
@@ -76,7 +73,7 @@ impl ZoneClocks {
                 self.restored.prepare(&mut row_state);
                 ZoneClock {
                     zone: *zone,
-                    time: SubscribedSnapshot::default(),
+                    time: LatestSourceValue::default(),
                     state: row_state,
                 }
             })
@@ -210,7 +207,7 @@ impl PanelNode for ZoneClocks {
                 .iter()
                 .filter(|zone_clock| zone_clock.state.liveness(parent_state) != Liveness::Closed)
                 .map(|zone_clock| {
-                    snapshot_subscription::<ZoneTime>(zone_clock.zone)
+                    polled_subscription::<ZoneTime>(zone_clock.zone)
                         .with(zone_clock.zone)
                         .map(|(zone, delivery)| {
                             ZoneClocksMessage::Instance(zone, ZoneClockMessage::Time(delivery))

@@ -8,16 +8,13 @@ use sottomano_surfaces::{
         icon_glyph::IconGlyph,
         phosphor::{Phosphor, Weight},
     },
+    hover_cards::latest_source_value::LatestSourceValue,
     shell_theme::status_look::{Activity, StatusLook},
 };
-use sottomano_system_readings::SnapshotSource;
+use sottomano_system_readings::Source;
 use sottomano_toml_config::{Config, severity::Severity};
 
-use crate::group_indicators::{
-    indicator_drawing::failure_marker,
-    snapshot_absence::{AbsenceCause, Staleness},
-    subscribed_snapshot::SubscribedSnapshot,
-};
+use crate::group_indicators::indicator_drawing::failure_marker;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum MissingCause {
@@ -54,16 +51,6 @@ impl MissingCause {
     }
 }
 
-impl<S: SnapshotSource> From<&AbsenceCause<S>> for MissingCause {
-    fn from(cause: &AbsenceCause<S>) -> Self {
-        match cause {
-            AbsenceCause::Awaiting => MissingCause::Awaiting,
-            AbsenceCause::SourceAbsent(_) => MissingCause::Absent,
-            AbsenceCause::FetchFailed(_) => MissingCause::Failed,
-        }
-    }
-}
-
 pub enum NodeValue<'node, Value> {
     Fresh(&'node Value),
     Stale(&'node Value),
@@ -71,29 +58,15 @@ pub enum NodeValue<'node, Value> {
     Valueless,
 }
 
-impl<'node, Value: SnapshotSource> From<&'node SubscribedSnapshot<Value>>
-    for NodeValue<'node, Value>
-{
-    fn from(snapshot: &'node SubscribedSnapshot<Value>) -> Self {
-        match snapshot {
-            SubscribedSnapshot::Available {
-                snapshot,
-                staleness: Staleness::Current,
-                ..
-            } => NodeValue::Fresh(snapshot),
-            SubscribedSnapshot::Available {
-                snapshot,
-                staleness: Staleness::StaleAfterFailure(_),
-                ..
-            } => NodeValue::Stale(snapshot),
-            SubscribedSnapshot::Unavailable { cause } => NodeValue::from(cause),
+impl<'node, Value: Source> From<&'node LatestSourceValue<Value>> for NodeValue<'node, Value> {
+    fn from(latest: &'node LatestSourceValue<Value>) -> Self {
+        match latest {
+            LatestSourceValue::Current { value, .. } => NodeValue::Fresh(value),
+            LatestSourceValue::Stale { value, .. } => NodeValue::Stale(value),
+            LatestSourceValue::Awaiting => NodeValue::Missing(MissingCause::Awaiting),
+            LatestSourceValue::Absent(_) => NodeValue::Missing(MissingCause::Absent),
+            LatestSourceValue::Failed(_) => NodeValue::Missing(MissingCause::Failed),
         }
-    }
-}
-
-impl<'node, Value: SnapshotSource> From<&'node AbsenceCause<Value>> for NodeValue<'node, Value> {
-    fn from(cause: &'node AbsenceCause<Value>) -> Self {
-        NodeValue::Missing(MissingCause::from(cause))
     }
 }
 

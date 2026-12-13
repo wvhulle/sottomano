@@ -1,17 +1,21 @@
-use std::future::{Future, ready};
+use std::{
+    future::{Future, ready},
+    sync::Arc,
+};
 
-use sottomano_panel_nodes::group_indicators::{
-    process_usage_cells::{approximate_memory_text, uptime_entry},
-    subscribed_snapshot::SubscribedSnapshot,
+use iced::Subscription;
+use sottomano_panel_nodes::group_indicators::process_usage_cells::{
+    approximate_memory_text, uptime_entry,
 };
 use sottomano_surfaces::{
-    background_runtime::clock::Clock,
+    background_runtime::{background_work::polled_subscription, clock::Clock},
     glyph_icons::{
         icon_glyph::IconGlyph,
         phosphor::{Phosphor, Weight},
     },
     hover_cards::{
-        hover_card_body::{Section, SectionBadge, SectionBody, dictionary_table},
+        hover_card_body::{Section, SectionBody, dictionary_table},
+        latest_source_value::LatestSourceValue,
         value_cells::LabeledValue,
     },
     indicator_group_identity::IndicatorGroupFamily,
@@ -20,6 +24,7 @@ use sottomano_system_commands::{
     apptainer_containers::stop_apptainer_container, sink_write_errors::GuestPowerError,
 };
 use sottomano_system_readings::{
+    Source,
     apptainer_containers::{
         ApptainerContainer, ApptainerContainerListing, ApptainerImage, ApptainerProbe,
         ContainedCommand, ContainerOwner,
@@ -56,7 +61,11 @@ impl ApptainerMember {
     }
 }
 
-fn detailed_sections(container: &ApptainerContainer, clock: Clock) -> Vec<Section> {
+fn detailed_sections<Detail: Source>(
+    detail: &LatestSourceValue<Detail>,
+    container: &ApptainerContainer,
+    clock: Clock,
+) -> Vec<Section> {
     let image_entry = match &container.image_file {
         ApptainerImage::LoopMounted(image_file) => {
             vec![LabeledValue::new("Image", image_file.display().to_string())]
@@ -88,11 +97,9 @@ fn detailed_sections(container: &ApptainerContainer, clock: Clock) -> Vec<Sectio
             LabeledValue::new("Runtime", container.runtime_title.clone()),
             LabeledValue::new("PID", container.listing.runtime_pid.to_string()),
         ]);
-    vec![Section {
-        title: "Instance",
-        badge: SectionBadge::ShellBuilt,
-        body: SectionBody::from(dictionary_table(detail_entries)),
-    }]
+    vec![detail.titled_section("Instance", |_| {
+        SectionBody::from(dictionary_table(detail_entries))
+    })]
 }
 
 impl ContainerFamily for ApptainerFamily {
@@ -112,13 +119,25 @@ impl ContainerFamily for ApptainerFamily {
         Phosphor::Flask(Weight::Regular).into()
     }
 
+    fn probe_subscription() -> Subscription<ContainerFamilyMessage<Self>> {
+        polled_subscription::<Self::Probe>(()).map(ContainerFamilyMessage::Probe)
+    }
+
+    fn receive_probe(
+        probe: &mut LatestSourceValue<Self::Probe>,
+        outcome: Result<Arc<Self::Probe>, <Self::Probe as Source>::SourceError>,
+        clock: Clock,
+    ) {
+        probe.receive_polled(outcome, clock);
+    }
+
     fn running_count(probe: &ApptainerProbe) -> usize {
         probe.running_count
     }
 
     fn members(
         listings: &FamilyListings<ApptainerContainerListing>,
-        detail: &SubscribedSnapshot<FamilyDetails<ApptainerContainer>>,
+        detail: &LatestSourceValue<FamilyDetails<ApptainerContainer>>,
     ) -> Vec<ApptainerMember> {
         match detail.get() {
             Some(detail) if !detail.details.is_empty() => detail
@@ -150,17 +169,20 @@ impl ContainerFamily for ApptainerFamily {
         })
     }
 
-    fn member_sections(member: &ApptainerMember, clock: Clock) -> Vec<Section> {
+    fn member_sections(
+        member: &ApptainerMember,
+        listings: &LatestSourceValue<Self::Listings>,
+        detail: &LatestSourceValue<Self::Detail>,
+        clock: Clock,
+    ) -> Vec<Section> {
         match member {
-            ApptainerMember::Listed(_) => vec![Section {
-                title: "Status",
-                badge: SectionBadge::ShellBuilt,
-                body: SectionBody::from(dictionary_table([LabeledValue::new(
+            ApptainerMember::Listed(_) => vec![listings.titled_section("Status", |_| {
+                SectionBody::from(dictionary_table([LabeledValue::new(
                     "State",
                     ContainerRunState::Running.label(),
-                )])),
-            }],
-            ApptainerMember::Detailed(container) => detailed_sections(container, clock),
+                )]))
+            })],
+            ApptainerMember::Detailed(container) => detailed_sections(detail, container, clock),
         }
     }
 

@@ -1,17 +1,16 @@
-use std::iter::once;
+use std::{iter::once, sync::Arc};
 
 use corredo::popovers::{MenuRow, MenuRowContent};
 use iced::{Element, widget::Space};
-use sottomano_panel_nodes::group_indicators::{
-    node_tree::{
-        CardedNode, DrawPlacement, GroupState, IndicatorState, MissingCause, NodeAction,
-        NodeStateMessage, NodeValue, PanelItem, PanelNode, Presence,
-    },
-    subscribed_snapshot::SubscribedSnapshot,
+use sottomano_panel_nodes::group_indicators::node_tree::{
+    CardedNode, DrawPlacement, GroupState, IndicatorState, MissingCause, NodeAction,
+    NodeStateMessage, NodeValue, PanelItem, PanelNode, Presence,
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
-    hover_cards::hover_card_body::hover_card_source_delivery::HoverCard,
+    hover_cards::{
+        hover_card_body::shown_hover_card::HoverCard, latest_source_value::LatestSourceValue,
+    },
     indicator_group_identity::NodeName,
     shell_theme::{
         engaged_looks::status_glyph, menu_row_metrics::menu_metrics, status_look::StatusLook,
@@ -19,7 +18,7 @@ use sottomano_surfaces::{
     },
 };
 use sottomano_system_readings::{
-    SnapshotFetch,
+    Source,
     weather::{buienradar_rain::Rain, open_meteo_precipitation_model::PrecipitationModel},
 };
 use sottomano_toml_config::Config;
@@ -31,15 +30,17 @@ use super::{
 use crate::agenda_menu::weather_group::rain::Section;
 
 pub struct RainOutlook {
-    pub rain: SubscribedSnapshot<Rain>,
-    pub precipitation_model: SubscribedSnapshot<PrecipitationModel>,
+    pub rain: LatestSourceValue<Rain>,
+    pub precipitation_model: LatestSourceValue<PrecipitationModel>,
     pub state: IndicatorState,
 }
 
 #[derive(Debug, Clone)]
 pub enum RainOutlookMessage {
-    Rain(SnapshotFetch<Rain>),
-    PrecipitationModel(SnapshotFetch<PrecipitationModel>),
+    Rain(Result<Arc<Rain>, <Rain as Source>::SourceError>),
+    PrecipitationModel(
+        Result<Arc<PrecipitationModel>, <PrecipitationModel as Source>::SourceError>,
+    ),
     State(NodeStateMessage),
 }
 
@@ -75,8 +76,8 @@ impl RainOutlook {
         let missing_cause = self
             .rain
             .failure()
-            .map(MissingCause::from)
-            .or_else(|| self.precipitation_model.failure().map(MissingCause::from));
+            .or_else(|| self.precipitation_model.failure())
+            .map(|_read_failure| MissingCause::Failed);
         match missing_cause {
             Some(cause) => NodeValue::Missing(cause),
             None => NodeValue::Missing(MissingCause::Absent),
@@ -182,11 +183,11 @@ impl PanelNode for RainOutlook {
     ) -> NodeAction<RainOutlookMessage> {
         match message {
             RainOutlookMessage::Rain(delivery) => {
-                self.rain.receive(delivery, clock);
+                self.rain.receive_polled(delivery, clock);
                 self.raised_alert(config, clock, parent_state)
             }
             RainOutlookMessage::PrecipitationModel(delivery) => {
-                self.precipitation_model.receive(delivery, clock);
+                self.precipitation_model.receive_polled(delivery, clock);
                 self.raised_alert(config, clock, parent_state)
             }
             RainOutlookMessage::State(message) => self.state.update(message, parent_state),
@@ -220,8 +221,19 @@ impl CardedNode for RainOutlook {
                     .rain
                     .failure()
                     .map(|_| self.rain.section(|rain| rain_section(rain, clock)));
+                let timeline_section =
+                    forecast
+                        .timeline_body(clock)
+                        .map(|timeline_body| match forecast.sources {
+                            RainSources::Model(_) => self
+                                .precipitation_model
+                                .titled_section("Timeline", |_| timeline_body),
+                            RainSources::RadarAndModel { .. } | RainSources::Radar(_) => {
+                                self.rain.titled_section("Timeline", |_| timeline_body)
+                            }
+                        });
                 once(forecast_section)
-                    .chain(forecast.timeline_section(clock))
+                    .chain(timeline_section)
                     .chain(radar_failure)
                     .collect()
             }

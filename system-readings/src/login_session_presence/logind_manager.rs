@@ -10,7 +10,7 @@ use zbus::{
 };
 
 use crate::system_protocol_clients::{
-    dbus_desktop_buses::SystemBus, protocol_peer_reconnects::subscribed,
+    dbus_desktop_buses::SystemBus, peer_subscription::subscribed,
 };
 
 #[derive(Debug, Deserialize, Type)]

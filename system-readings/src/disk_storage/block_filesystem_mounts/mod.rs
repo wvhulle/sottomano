@@ -8,13 +8,11 @@ use std::{
     time::Duration,
 };
 
-use futures::Stream;
 use procfs::process::{MountInfo, Process};
 
 use crate::{
-    SnapshotFetch, SnapshotSource,
+    PolledSource, Source,
     blocking_background_work::blocking_poll,
-    delivery_cadence_drivers::{DeliveryCadence, PeriodicPolling},
     host_machine_identity::udev_hardware_identity::{HardwareText, sysfs_attribute},
     system_protocol_clients::sysfs_attribute_reads::{FileReadError, list_dir},
 };
@@ -23,8 +21,7 @@ pub mod mount_compression_options;
 
 use mount_compression_options::Compression;
 
-const BLOCK_FILESYSTEM_DISCOVERY_POLLING: PeriodicPolling =
-    PeriodicPolling::every(Duration::from_secs(60));
+const BLOCK_FILESYSTEM_DISCOVERY_POLLING: Duration = Duration::from_secs(60);
 
 const MOUNTINFO: &str = "/proc/self/mountinfo";
 const SYS_CLASS_BLOCK: &str = "/sys/class/block";
@@ -78,18 +75,23 @@ pub struct BlockFilesystemDiscovery {
     pub drive_models: BTreeMap<KernelDevice, String>,
 }
 
-impl SnapshotSource for BlockFilesystemDiscovery {
-    type Error = FileReadError;
-    type StreamInputs = ();
+impl Source for BlockFilesystemDiscovery {
+    type SourceError = FileReadError;
+    type SourceInputs = ();
 
     const NAME: &'static str = "Mounted filesystems";
+}
 
-    fn snapshot_stream((): Self::StreamInputs) -> impl Stream<Item = SnapshotFetch<Self>> + Send {
-        BLOCK_FILESYSTEM_DISCOVERY_POLLING.poll_deliveries(|| blocking_poll(Self::read_mountinfo))
-    }
+impl PolledSource for BlockFilesystemDiscovery {
+    const POLL_PERIOD: Duration = BLOCK_FILESYSTEM_DISCOVERY_POLLING;
 
-    fn delivery_cadence(&self) -> DeliveryCadence {
-        DeliveryCadence::PeriodicPolling(BLOCK_FILESYSTEM_DISCOVERY_POLLING)
+    type PollState = ();
+
+    async fn poll(
+        (): &Self::SourceInputs,
+        _poll_state: &mut (),
+    ) -> Result<Self, Self::SourceError> {
+        blocking_poll(Self::read_mountinfo).await
     }
 }
 

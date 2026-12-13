@@ -1,3 +1,5 @@
+use std::sync::Arc;
+
 use sottomano_panel_menus::panel_menus::menu_routing::PanelMenusMessage;
 use sottomano_panel_nodes::group_menus::group_menu_state::GroupMenuTopic;
 use sottomano_surfaces::{
@@ -26,8 +28,8 @@ pub fn seed(_clock: Clock) -> MenuSeed {
         position: screen_edges::Position::Top,
         families: vec![IndicatorGroupFamily::Wallpaper],
         messages: vec![PanelMenusMessage::TopEnd(TopEndMessage::Display(
-            DisplayMenuMessage::Wallpaper(WallpaperMessage::Lookup(Box::new(Ok(Lookup::from(
-                &milos(),
+            DisplayMenuMessage::Wallpaper(WallpaperMessage::Lookup(Box::new(Ok(Arc::new(
+                Lookup::from(&milos()),
             ))))),
         ))],
     }

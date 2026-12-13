@@ -1,3 +1,4 @@
+use crate::PushedSource;
 pub mod entity_controls;
 mod entity_state_diffs;
 mod labelled_registry;
@@ -17,10 +18,7 @@ use self::{
     labelled_registry::LabelledRegistry,
     websocket_session::{HomeAssistantSession, ServerMessage},
 };
-use crate::{
-    SnapshotFetch, SnapshotSource, SourcePresence, delivery_cadence_drivers::DeliveryCadence,
-    system_protocol_clients::protocol_peer_reconnects::subscribed,
-};
+use crate::{Source, SourcePresence, system_protocol_clients::peer_subscription::subscribed};
 
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub struct HomeAssistantLogin {
@@ -35,12 +33,18 @@ pub enum AreaPlacement {
     Unplaced,
 }
 
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum EntityIcon {
+    Named(String),
+    DomainDefault,
+}
+
 #[derive(Debug, Clone, PartialEq)]
 pub struct HomeEntity {
     pub entity_id: String,
     pub friendly_name: String,
     pub state_text: String,
-    pub icon_name: Option<String>,
+    pub icon: EntityIcon,
     pub control: EntityControl,
 }
 
@@ -149,19 +153,17 @@ async fn next_watched_home(
     }
 }
 
-impl SnapshotSource for LabelledHome {
-    type Error = HomeAssistantFailure;
-    type StreamInputs = HomeAssistantLogin;
+impl Source for LabelledHome {
+    type SourceError = HomeAssistantFailure;
+    type SourceInputs = HomeAssistantLogin;
 
     const NAME: &'static str = "Home Assistant";
+}
 
-    fn snapshot_stream(
+impl PushedSource for LabelledHome {
+    fn pushed_values(
         login: HomeAssistantLogin,
-    ) -> impl Stream<Item = SnapshotFetch<Self>> + Send {
+    ) -> impl Stream<Item = Result<Self, Self::SourceError>> + Send + 'static {
         subscribed(login, watched_home)
-    }
-
-    fn delivery_cadence(&self) -> DeliveryCadence {
-        DeliveryCadence::LivePush
     }
 }

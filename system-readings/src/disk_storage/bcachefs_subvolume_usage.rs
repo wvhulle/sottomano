@@ -5,19 +5,17 @@ use std::{
 };
 
 use bytesize::ByteSize;
-use futures::Stream;
 use rustix::fs::statvfs;
 use serde::Deserialize;
 
 use super::{block_filesystem_mounts::FilesystemMount, mounted_filesystem_usage::MountAccess};
 use crate::{
-    SnapshotFetch, SnapshotSource,
-    delivery_cadence_drivers::{DeliveryCadence, PeriodicPolling},
+    PolledSource, Source,
+    blocking_background_work::blocking_poll,
     system_protocol_clients::{shell_command_output, sysfs_attribute_reads::FileReadError},
 };
 
-const BCACHEFS_SUBVOLUME_USAGE_POLLING: PeriodicPolling =
-    PeriodicPolling::every(Duration::from_secs(60));
+const BCACHEFS_SUBVOLUME_USAGE_POLLING: Duration = Duration::from_secs(60);
 
 const BCACHEFS_PROGRAM: &str = "bcachefs";
 const SECTOR_BYTES: u64 = 512;
@@ -43,21 +41,24 @@ pub struct SubvolumeMount {
     pub access: MountAccess,
 }
 
-impl SnapshotSource for BcachefsSubvolumeUsage {
-    type Error = FileReadError;
-    type StreamInputs = FilesystemMount;
+impl Source for BcachefsSubvolumeUsage {
+    type SourceError = FileReadError;
+    type SourceInputs = FilesystemMount;
 
     const NAME: &'static str = "Subvolumes";
+}
 
-    fn snapshot_stream(
-        mount: Self::StreamInputs,
-    ) -> impl Stream<Item = SnapshotFetch<Self>> + Send {
-        BCACHEFS_SUBVOLUME_USAGE_POLLING
-            .blocking_poll_deliveries(move || read_subvolume_usage(&mount))
-    }
+impl PolledSource for BcachefsSubvolumeUsage {
+    const POLL_PERIOD: Duration = BCACHEFS_SUBVOLUME_USAGE_POLLING;
 
-    fn delivery_cadence(&self) -> DeliveryCadence {
-        DeliveryCadence::PeriodicPolling(BCACHEFS_SUBVOLUME_USAGE_POLLING)
+    type PollState = ();
+
+    async fn poll(
+        inputs: &Self::SourceInputs,
+        _poll_state: &mut (),
+    ) -> Result<Self, Self::SourceError> {
+        let mount: Self::SourceInputs = inputs.clone();
+        blocking_poll(move || read_subvolume_usage(&mount)).await
     }
 }
 

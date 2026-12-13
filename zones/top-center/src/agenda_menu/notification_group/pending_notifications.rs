@@ -11,10 +11,7 @@ use sottomano_surfaces::{
     background_runtime::clock::Clock,
     glyph_icons::phosphor::{Phosphor, Weight},
     hover_cards::{
-        hover_card_body::{
-            Section, SectionBadge, SectionBody, dictionary_table,
-            hover_card_source_delivery::HoverCard,
-        },
+        hover_card_body::{Section, SectionBody, dictionary_table, shown_hover_card::HoverCard},
         value_cells::LabeledValue,
     },
     indicator_group_identity::NodeName,
@@ -26,6 +23,7 @@ use sottomano_surfaces::{
         themed_text::panel_figures,
     },
 };
+use sottomano_system_readings::ShellSource;
 use sottomano_toml_config::Config;
 
 use super::NotificationFromParent;
@@ -38,6 +36,19 @@ pub struct NotificationStatus {
     pub quiet_phase: QuietPhase,
     pub live: usize,
     pub held: usize,
+}
+
+impl ShellSource for NotificationStatus {}
+
+fn held_notifications_body(
+    status: &NotificationStatus,
+    _config: &Config,
+    _clock: Clock,
+) -> SectionBody {
+    SectionBody::from(dictionary_table([LabeledValue::new(
+        "Held until do not disturb ends",
+        Quantity::count(status.held),
+    )]))
 }
 
 pub struct PendingNotifications {
@@ -130,23 +141,20 @@ impl CardedNode for PendingNotifications {
     fn hover_card<'node>(
         &'node self,
         config: &'node Config,
-        _clock: Clock,
+        clock: Clock,
         from_parent: Self::FromParent<'node>,
         _parent_state: Self::ParentState<'node>,
     ) -> HoverCard {
         let status = from_parent.status;
-        let sections = {
-            match status.held {
-                0 => Vec::new(),
-                held => vec![Section {
-                    title: "Counts",
-                    badge: SectionBadge::ShellBuilt,
-                    body: SectionBody::from(dictionary_table([LabeledValue::new(
-                        "Held until do not disturb ends",
-                        Quantity::count(held),
-                    )])),
-                }],
-            }
+        let sections = match status.held {
+            0 => Vec::new(),
+            _ => vec![Section::shell(
+                "Counts",
+                &status,
+                config,
+                clock,
+                held_notifications_body,
+            )],
         };
         self.gestures(config, from_parent).hover_card(sections)
     }

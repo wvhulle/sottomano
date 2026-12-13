@@ -1,4 +1,4 @@
-use std::{borrow::Cow, time::SystemTime};
+use std::{borrow::Cow, sync::Arc, time::SystemTime};
 
 use corredo::{
     popovers::{MenuRow, MenuRowContent},
@@ -17,19 +17,19 @@ use sottomano_panel_nodes::group_indicators::{
         NodeAction, NodeGesture, NodeGestures, NodeStateMessage, NodeValue, PanelItem, PanelNode,
         Presence,
     },
-    subscribed_snapshot::SubscribedSnapshot,
 };
 use sottomano_surfaces::{
     background_runtime::{
-        background_work::snapshot_subscription, clock::Clock, terminal_command::TerminalCommand,
+        background_work::pushed_subscription, clock::Clock, terminal_command::TerminalCommand,
     },
     glyph_icons::phosphor::{Phosphor, Weight},
     hover_cards::{
         hover_card_body::{
             Caption, Section, SectionBody, SectionContent, headed_table,
-            hover_card_source_delivery::HoverCard,
+            shown_hover_card::HoverCard,
         },
         keyed_record_table::{ColumnHeading, TableRecord},
+        latest_source_value::LatestSourceValue,
         value_cells::ValueCell,
     },
     indicator_group_identity::NodeName,
@@ -39,7 +39,7 @@ use sottomano_surfaces::{
     },
 };
 use sottomano_system_readings::{
-    SnapshotFetch,
+    Source,
     system_protocol_clients::journal_follow::unexpired_events,
     systemd_units_journal::{
         SystemdUnitScope,
@@ -49,7 +49,7 @@ use sottomano_system_readings::{
 use sottomano_toml_config::Config;
 
 use crate::services_menu::{
-    journal_events_group::{coredumps_in_scope, scoped_delivery, shown_while_alerting},
+    journal_events_group::{coredumps_in_scope, shown_while_alerting},
     snapshot_presence,
 };
 
@@ -74,8 +74,14 @@ fn coredump_entry_table_row(coredump_entry: &CoredumpEntry) -> TableRecord<4> {
 
 pub(super) const COREDUMP_LOG_GLYPH: Phosphor = Phosphor::Bug(Weight::Regular);
 
-pub(super) fn live_coredumps(entries: &[CoredumpEntry], now: SystemTime) -> Vec<CoredumpEntry> {
-    unexpired_events(entries, now).cloned().collect()
+pub(super) fn live_coredumps(
+    entries: &[CoredumpEntry],
+    unit_scope: SystemdUnitScope,
+    now: SystemTime,
+) -> Vec<CoredumpEntry> {
+    unexpired_events(&coredumps_in_scope(entries, unit_scope), now)
+        .cloned()
+        .collect()
 }
 
 pub(super) fn coredump_log_state(entries: &[CoredumpEntry]) -> StatusLook {
@@ -118,13 +124,13 @@ pub(super) fn coredump_log_section(entries: &[CoredumpEntry]) -> SectionBody {
 
 pub struct CoredumpLog {
     pub unit_scope: SystemdUnitScope,
-    pub entries: SubscribedSnapshot<Vec<CoredumpEntry>>,
+    pub entries: LatestSourceValue<Vec<CoredumpEntry>>,
     pub state: IndicatorState,
 }
 
 #[derive(Debug, Clone)]
 pub enum CoredumpLogMessage {
-    Entries(SnapshotFetch<Vec<CoredumpEntry>>),
+    Entries(Result<Arc<Vec<CoredumpEntry>>, <Vec<CoredumpEntry> as Source>::SourceError>),
     OpenLog(TerminalCommand),
     State(NodeStateMessage),
 }
@@ -138,20 +144,20 @@ impl From<NodeStateMessage> for CoredumpLogMessage {
 impl CoredumpLog {
     pub fn presence(&self, now: SystemTime) -> Presence {
         snapshot_presence(&self.entries, |entries| {
-            coredump_log_panel_visibility(&live_coredumps(entries, now))
+            coredump_log_panel_visibility(&live_coredumps(entries, self.unit_scope, now))
         })
     }
 
     pub fn section(&self, now: SystemTime) -> Section {
         self.entries
-            .section(|entries| coredump_log_section(&live_coredumps(entries, now)))
+            .section(|entries| coredump_log_section(&live_coredumps(entries, self.unit_scope, now)))
     }
 
     fn status_look(&self, now: SystemTime) -> StatusLook {
         self.entries
             .get()
             .map_or_else(StatusLook::default, |entries| {
-                coredump_log_state(&live_coredumps(entries, now))
+                coredump_log_state(&live_coredumps(entries, self.unit_scope, now))
             })
     }
 
@@ -159,7 +165,7 @@ impl CoredumpLog {
         let Some(entries) = self.entries.get() else {
             return ReadoutBadge::Unbadged;
         };
-        let live = live_coredumps(entries, now);
+        let live = live_coredumps(entries, self.unit_scope, now);
         match live.len() {
             0 => ReadoutBadge::Unbadged,
             count => ReadoutBadge::Counted(count),
@@ -250,17 +256,16 @@ impl PanelNode for CoredumpLog {
     ) -> NodeAction<CoredumpLogMessage> {
         match message {
             CoredumpLogMessage::Entries(delivery) => {
-                self.entries.receive(
-                    scoped_delivery(&delivery, self.unit_scope, |entries, unit_scope| {
-                        coredumps_in_scope(entries, unit_scope)
-                    }),
-                    clock,
-                );
+                self.entries.receive_pushed(delivery);
                 let Some(entries) = self.entries.get() else {
                     return NodeAction::None;
                 };
                 let now = clock.wall;
-                let alert = NodeAlert::from(coredump_log_state(&live_coredumps(entries, now)));
+                let alert = NodeAlert::from(coredump_log_state(&live_coredumps(
+                    entries,
+                    self.unit_scope,
+                    now,
+                )));
                 self.state
                     .raised(alert, &self.name(), config, clock, parent_state)
             }
@@ -277,7 +282,7 @@ impl PanelNode for CoredumpLog {
         match self.state.liveness(parent_state) {
             Liveness::Closed => Subscription::none(),
             Liveness::Open | Liveness::Shown => {
-                snapshot_subscription::<Vec<CoredumpEntry>>(()).map(CoredumpLogMessage::Entries)
+                pushed_subscription::<Vec<CoredumpEntry>>(()).map(CoredumpLogMessage::Entries)
             }
         }
     }

@@ -16,8 +16,7 @@ use tokio_stream::wrappers::{BroadcastStream, errors::BroadcastStreamRecvError};
 use zbus::{fdo::DBusProxy, names::BusName};
 
 use crate::{
-    SnapshotFetch, SnapshotSource,
-    delivery_cadence_drivers::DeliveryCadence,
+    PushedSource, Source,
     desktop_windows_apps::application_menu_nodes::{MenuNode, tray_menu_nodes},
     non_empty_text::non_empty,
     system_protocol_clients::dbus_desktop_buses::OwnerProcess,
@@ -258,13 +257,17 @@ fn hosted_updates(connected_host: ConnectedTrayHost) -> impl Stream<Item = TrayU
     stream::iter([TrayUpdate::Connected(host), TrayUpdate::Items(listed)]).chain(item_changes)
 }
 
-impl SnapshotSource for Vec<TrayItem> {
-    type Error = TrayHostFailure;
-    type StreamInputs = ();
+impl Source for Vec<TrayItem> {
+    type SourceError = TrayHostFailure;
+    type SourceInputs = ();
 
     const NAME: &'static str = "Tray";
+}
 
-    fn snapshot_stream(_key: ()) -> impl Stream<Item = SnapshotFetch<Self>> + Send {
+impl PushedSource for Vec<TrayItem> {
+    fn pushed_values(
+        _key: (),
+    ) -> impl Stream<Item = Result<Self, Self::SourceError>> + Send + 'static {
         updates().filter_map(|update| {
             ready(match update {
                 TrayUpdate::Items(items) => Some(Ok(items)),
@@ -272,10 +275,6 @@ impl SnapshotSource for Vec<TrayItem> {
                 TrayUpdate::Connected(_) => None,
             })
         })
-    }
-
-    fn delivery_cadence(&self) -> DeliveryCadence {
-        DeliveryCadence::LivePush
     }
 }
 

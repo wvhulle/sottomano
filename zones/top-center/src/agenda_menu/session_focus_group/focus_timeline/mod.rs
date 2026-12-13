@@ -3,7 +3,7 @@ mod timeline_chart;
 
 pub use self::timeline_chart::{FOCUS_TIMELINE_NAME, FocusTimelineChart};
 
-impl SessionFocusReadings {
+impl SessionFocusState {
     pub(super) fn focus_timeline<'view>(
         &'view self,
         config: &'view Config,
@@ -36,7 +36,7 @@ use sottomano_system_readings::login_session_presence::focus_time_ledger::{
 };
 use sottomano_toml_config::Config;
 
-use super::{SessionFocusReadings, focus_session::FocusSession};
+use super::{SessionFocusState, focus_session::FocusSession};
 
 const FOCUS_TIMELINE_LOOKBACK: TimeDelta = TimeDelta::hours(24);
 const END_MARGIN_FRACTION: f64 = 1.0 / 12.0;

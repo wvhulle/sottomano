@@ -14,7 +14,8 @@ use sottomano_surfaces::{
         phosphor::{Phosphor, Weight},
     },
     hover_cards::{
-        hover_card_body::{SectionBody, dictionary_table, hover_card_source_delivery::HoverCard},
+        hover_card_body::{SectionBody, dictionary_table, shown_hover_card::HoverCard},
+        latest_source_value::LatestSourceValue,
         value_cells::LabeledValue,
     },
     indicator_group_identity::NodeName,
@@ -33,8 +34,6 @@ use uom::si::{
     information_rate::{gibibyte_per_second, kibibyte_per_second},
     ratio::ratio,
 };
-
-use super::disk_drive_card::DiskReadings;
 
 const BACKGROUND_TRANSFER_KIB_PER_S: f64 = 64.0;
 const SCALE_END_GIB_PER_S: f64 = 4.0;
@@ -89,9 +88,9 @@ impl DiskTransferRate {
     fn icon_view<'node>(
         &self,
         config: &Config,
-        readings: &DiskReadings,
+        activity: &LatestSourceValue<DiskActivity>,
     ) -> Element<'node, NodeStateMessage> {
-        let look = match readings.activity.get() {
+        let look = match activity.get() {
             Some(activity) if self.transfer(activity).rate <= background_rate() => StatusLook {
                 activity: Activity::Off,
                 ..StatusLook::default()
@@ -109,13 +108,11 @@ impl DiskTransferRate {
     fn value_view<'node>(
         &'node self,
         config: &'node Config,
-        readings: &'node DiskReadings,
+        activity: &'node LatestSourceValue<DiskActivity>,
     ) -> Element<'node, NodeStateMessage> {
         let activity_value = match self.direction {
-            DiskTransferDirection::Read => NodeValue::from(&readings.activity),
-            DiskTransferDirection::Write => {
-                NodeValue::from(&readings.activity).unlisted_while_missing()
-            }
+            DiskTransferDirection::Read => NodeValue::from(activity),
+            DiskTransferDirection::Write => NodeValue::from(activity).unlisted_while_missing(),
         };
         activity_value.view(config, |activity| {
             let transfer = self.transfer(activity);
@@ -139,7 +136,7 @@ impl DiskTransferRate {
 
 impl PanelNode for DiskTransferRate {
     type Message = NodeStateMessage;
-    type FromParent<'parent> = &'parent DiskReadings;
+    type FromParent<'parent> = &'parent LatestSourceValue<DiskActivity>;
     type ParentState<'parent> = &'parent GroupState;
 
     fn view<'node>(
@@ -188,12 +185,9 @@ impl CardedNode for DiskTransferRate {
         from_parent: Self::FromParent<'node>,
         _parent_state: Self::ParentState<'node>,
     ) -> HoverCard {
-        let readings = from_parent;
-        let sections = {
-            readings
-                .activity
-                .section(|activity| disk_transfer_section(self.transfer(activity)))
-        };
+        let activity = from_parent;
+        let sections =
+            { activity.section(|activity| disk_transfer_section(self.transfer(activity))) };
         self.gestures(config, from_parent).hover_card([sections])
     }
 }

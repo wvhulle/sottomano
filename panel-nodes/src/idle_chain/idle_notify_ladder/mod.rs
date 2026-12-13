@@ -10,7 +10,7 @@ use sottomano_system_readings::{
         wayland_idle_notify::{IdleNotifier, IdleTrigger, InputOrInhibitors, TaggedEdge},
     },
     system_protocol_clients::{
-        protocol_peer_reconnects::subscribed, wayland_protocol_errors::WaylandProtocolError,
+        peer_subscription::subscribed, wayland_protocol_errors::WaylandProtocolError,
     },
 };
 

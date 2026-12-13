@@ -1,6 +1,4 @@
-use sottomano_surfaces::hover_cards::hover_card_body::{
-    Caption, SectionBadge, SectionBody, SectionContent,
-};
+use sottomano_surfaces::hover_cards::hover_card_body::{Caption, SectionBody, SectionContent};
 mod precipitation_type_forecast;
 mod rain_forecast_ranking;
 pub mod rain_outlook;
@@ -306,16 +304,12 @@ impl RainForecast<'_> {
     }
 
     #[must_use]
-    pub fn timeline_section(&self, clock: Clock) -> Option<Section> {
+    pub fn timeline_body(&self, clock: Clock) -> Option<SectionBody> {
         let timeline = self.timeline(clock);
         timeline
             .iter()
             .any(|row| row.sample.sky_wetness() == SkyWetness::Precipitating)
-            .then(|| Section {
-                title: "Timeline",
-                badge: SectionBadge::ShellBuilt,
-                body: rain_timeline_section(&timeline),
-            })
+            .then(|| rain_timeline_section(&timeline))
     }
 }
 

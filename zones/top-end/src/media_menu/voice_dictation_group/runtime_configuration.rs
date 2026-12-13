@@ -17,7 +17,7 @@ use sottomano_surfaces::{
         phosphor::{Phosphor, Weight},
     },
     hover_cards::{
-        hover_card_body::{SectionBody, dictionary_table, hover_card_source_delivery::HoverCard},
+        hover_card_body::{SectionBody, dictionary_table, shown_hover_card::HoverCard},
         value_cells::{LabeledValue, ValueCell},
     },
     indicator_group_identity::NodeName,
@@ -26,7 +26,7 @@ use sottomano_surfaces::{
 };
 use sottomano_toml_config::Config;
 
-use super::{RUNTIME_CONFIGURATION_NAME, VoiceReadings};
+use super::{RUNTIME_CONFIGURATION_NAME, VoiceRowFromParent};
 
 fn runtime_configuration_rows(engine: &DictationEngine) -> impl Iterator<Item = LabeledValue> {
     [
@@ -63,7 +63,7 @@ pub struct RuntimeConfiguration {
 
 impl PanelNode for RuntimeConfiguration {
     type Message = NodeStateMessage;
-    type FromParent<'parent> = &'parent VoiceReadings;
+    type FromParent<'parent> = VoiceRowFromParent<'parent>;
     type ParentState<'parent> = &'parent GroupState;
 
     fn view<'node>(
@@ -76,9 +76,9 @@ impl PanelNode for RuntimeConfiguration {
     ) -> Element<'node, NodeStateMessage> {
         fn value_view<'node>(
             config: &'node Config,
-            readings: &'node VoiceReadings,
+            row_input: VoiceRowFromParent<'node>,
         ) -> Element<'node, NodeStateMessage> {
-            NodeValue::from(&readings.engine).view(config, |_| Space::new().into())
+            NodeValue::from(row_input.engine).view(config, |_| Space::new().into())
         }
 
         fn icon_view<'node>(config: &Config) -> Element<'node, NodeStateMessage> {
@@ -124,9 +124,9 @@ impl CardedNode for RuntimeConfiguration {
         from_parent: Self::FromParent<'node>,
         _parent_state: Self::ParentState<'node>,
     ) -> HoverCard {
-        let readings = from_parent;
-        let sections = [readings.engine.section(|engine| {
-            VoiceReadings::loaded_engine_section(engine, runtime_configuration_section)
+        let row_input = from_parent;
+        let sections = [row_input.engine.section(|engine| {
+            VoiceRowFromParent::loaded_engine_section(engine, runtime_configuration_section)
         })];
         self.gestures(config, from_parent).hover_card(sections)
     }

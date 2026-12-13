@@ -28,14 +28,12 @@ use sottomano_surfaces::{
         simple_icons::SimpleIcon,
     },
     hover_cards::{
-        hover_card_body::{
-            Section, SectionBadge, SectionBody, dictionary_table,
-            hover_card_source_delivery::HoverCard,
-        },
+        hover_card_body::{Section, SectionBody, dictionary_table, shown_hover_card::HoverCard},
         value_cells::{LabeledValue, ValueCell},
     },
     indicator_group_identity::{IndicatorGroupFamily, NodeName},
 };
+use sottomano_system_commands::compositor_rule_files::UnwritableRules;
 use sottomano_toml_config::{Config, severity::Severity};
 
 use super::{
@@ -384,16 +382,26 @@ impl CompositorStylingGroup {
             return Some(row_card);
         };
         Some(HoverCard {
-            sections: vec![Section {
-                title: "The compositor rules are not written",
-                badge: SectionBadge::ShellBuilt,
-                body: SectionBody::from(dictionary_table([LabeledValue::new(
-                    ValueCell::Path(unwritable.path.to_path_buf()),
-                    unwritable.kind.to_string(),
-                )
-                .level(Severity::Critical)])),
-            }],
+            sections: vec![Section::shell(
+                "The compositor rules are not written",
+                &unwritable,
+                config,
+                clock,
+                unwritable_rules_body,
+            )],
             ..row_card
         })
     }
+}
+
+fn unwritable_rules_body(
+    unwritable: &UnwritableRules<'_>,
+    _config: &Config,
+    _clock: Clock,
+) -> SectionBody {
+    SectionBody::from(dictionary_table([LabeledValue::new(
+        ValueCell::Path(unwritable.path.to_path_buf()),
+        unwritable.kind.to_string(),
+    )
+    .level(Severity::Critical)]))
 }

@@ -1,6 +1,6 @@
 use std::{collections::HashMap, path::Path, time::Duration};
 
-use futures::Stream;
+use futures::{Stream, StreamExt};
 use zbus::{
     Connection,
     fdo::{ManagedObjects, ObjectManagerProxy},
@@ -11,22 +11,21 @@ use zbus::{
 
 pub use crate::network_connectivity::hid_sysfs_bluetooth_peripherals::DeviceBattery;
 use crate::{
-    SnapshotFetch, SnapshotSource,
-    backing_service_availability::AvailabilityStreams,
+    PushPolledSource, Source,
+    backing_service_availability::Availability,
     battery_power_profiles::upower_battery_state::ChargeStatus,
-    delivery_cadence_drivers::{DeliveryCadence, PeriodicPolling},
     network_connectivity::{
         hid_sysfs_bluetooth_peripherals::hid_peripherals_with_address, interface,
     },
     system_protocol_clients::{
         dbus_change_signals::object_manager_changes,
         dbus_desktop_buses::{BusReadError, Properties, SystemBus, name_owned, prop},
-        protocol_peer_reconnects::subscribed,
+        peer_subscription::subscribed,
         sysfs_attribute_reads::read_trimmed,
     },
 };
 
-const BLUETOOTH_POLLING: PeriodicPolling = PeriodicPolling::every(PERIPHERAL_BATTERY_RECHECK);
+const BLUETOOTH_POLLING: Duration = PERIPHERAL_BATTERY_RECHECK;
 
 const SERVICE: &str = "org.bluez";
 const ROOT: &str = "/";
@@ -291,33 +290,54 @@ async fn bluez_object_signals(
     object_manager_changes(&connection, SERVICE, ROOT).await
 }
 
-impl SnapshotSource for Bluetooth {
-    type Error = BusReadError;
-    type StreamInputs = SystemBus;
+impl Source for Bluetooth {
+    type SourceError = BusReadError;
+    type SourceInputs = SystemBus;
 
     const NAME: &'static str = "Bluetooth";
 
-    fn snapshot_stream(system_bus: SystemBus) -> impl Stream<Item = SnapshotFetch<Self>> + Send {
+    fn gate(
+        inputs: &Self::SourceInputs,
+    ) -> impl Stream<Item = Result<(), Self::SourceError>> + Send + 'static + use<> {
+        let system_bus: SystemBus = inputs.clone();
         let system = system_bus.connection;
-        name_owned(system.clone(), SERVICE).while_available(
-            move || {
-                let signal_connection = system.clone();
-                let read_connection = system.clone();
-                BLUETOOTH_POLLING.triggered_deliveries(
-                    subscribed(signal_connection, |signal_connection| async move {
-                        bluez_object_signals(signal_connection).await
-                    }),
-                    move || {
-                        let read_connection = read_connection.clone();
-                        async move { Ok(read_bluetooth(read_connection).await?) }
-                    },
-                )
-            },
-            || Err(BusReadError::Absent),
-        )
+        name_owned(system.clone(), SERVICE).map(|availability| match availability {
+            Availability::Available => Ok(()),
+            Availability::Unavailable => Err(BusReadError::Absent),
+        })
+    }
+}
+
+impl PushPolledSource for Bluetooth {
+    type PollState = ();
+
+    fn change_triggers(
+        inputs: &Self::SourceInputs,
+    ) -> impl Stream<Item = Result<(), Self::SourceError>> + Send + 'static + use<> {
+        let system_bus: SystemBus = inputs.clone();
+        let system = system_bus.connection;
+        let signal_connection = system.clone();
+        subscribed(signal_connection, |signal_connection| async move {
+            bluez_object_signals(signal_connection).await
+        })
+        .map(|trigger| trigger.map_err(Self::SourceError::from))
     }
 
-    fn delivery_cadence(&self) -> DeliveryCadence {
-        DeliveryCadence::LivePushWithRecheck(BLUETOOTH_POLLING)
+    async fn poll(
+        inputs: &Self::SourceInputs,
+        _poll_state: &mut (),
+    ) -> Result<Self, Self::SourceError> {
+        let system_bus: SystemBus = inputs.clone();
+        let system = system_bus.connection;
+        let read_connection = system.clone();
+        {
+            let read_connection = read_connection.clone();
+            async move { Ok(read_bluetooth(read_connection).await?) }
+        }
+        .await
+    }
+
+    fn poll_period(&self) -> Duration {
+        BLUETOOTH_POLLING
     }
 }

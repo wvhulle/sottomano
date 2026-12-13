@@ -5,9 +5,9 @@ use serde::{Deserialize, Serialize};
 use zbus::{proxy, proxy::CacheProperties, zvariant::Type};
 
 use crate::{
-    SnapshotFetch, SnapshotSource,
-    backing_service_availability::AvailabilityStreams,
-    delivery_cadence_drivers::{DeliveryCadence, PeriodicPolling},
+    BackoffSource, PushPolledSource, Source,
+    backing_service_availability::Availability,
+    blocking_background_work::PreparedOnce,
     system_protocol_clients::{
         dbus_desktop_buses::{BusReadError, SystemBus, name_owned},
         sysfs_attribute_reads::{list_dir, read_i64},
@@ -55,55 +55,73 @@ pub struct Backlight {
     pub percent: i64,
 }
 
-const BACKLIGHT_RECHECK: PeriodicPolling = PeriodicPolling::every(Duration::from_secs(10));
+const BACKLIGHT_RECHECK: Duration = Duration::from_secs(10);
 
-impl SnapshotSource for Vec<Backlight> {
-    type Error = BusReadError;
-    type StreamInputs = SystemBus;
+impl Source for Vec<Backlight> {
+    type SourceError = BusReadError;
+    type SourceInputs = SystemBus;
 
     const NAME: &'static str = "Backlight";
 
-    fn snapshot_stream(system_bus: SystemBus) -> impl Stream<Item = SnapshotFetch<Self>> + Send {
-        let system = system_bus.connection;
-        name_owned(system.clone(), CLIGHTD_SERVICE).while_available(
-            move || backlight_deliveries(system.clone()),
-            || Err(BusReadError::Absent),
-        )
-    }
-
-    fn delivery_cadence(&self) -> DeliveryCadence {
-        DeliveryCadence::LivePushWithRecheck(BACKLIGHT_RECHECK)
-    }
-}
-
-struct BacklightWatch<Changes> {
-    proxy: ClightdBacklightProxy<'static>,
-    changes: Changes,
-}
-
-fn backlight_deliveries(
-    system: zbus::Connection,
-) -> impl Stream<Item = SnapshotFetch<Vec<Backlight>>> + Send {
-    stream::once(watched_backlights(system))
-        .map_err(BusReadError::from)
-        .map_ok(|BacklightWatch { proxy, changes }| {
-            BACKLIGHT_RECHECK.triggered_deliveries(changes, move || {
-                let proxy = proxy.clone();
-                async move { Ok(proxy.get_all("").await.map(backlights)?) }
-            })
+    fn gate(
+        system_bus: &Self::SourceInputs,
+    ) -> impl Stream<Item = Result<(), Self::SourceError>> + Send + 'static + use<> {
+        name_owned(system_bus.connection.clone(), CLIGHTD_SERVICE).map(|availability| {
+            match availability {
+                Availability::Available => Ok(()),
+                Availability::Unavailable => Err(BusReadError::Absent),
+            }
         })
-        .try_flatten()
+    }
 }
 
-async fn watched_backlights(
+impl PushPolledSource for Vec<Backlight> {
+    type PollState = PreparedOnce<ClightdBacklightProxy<'static>>;
+
+    fn change_triggers(
+        system_bus: &Self::SourceInputs,
+    ) -> impl Stream<Item = Result<(), Self::SourceError>> + Send + 'static + use<> {
+        stream::once(watched_backlight_changes(system_bus.connection.clone()))
+            .try_flatten()
+            .map_err(BusReadError::from)
+    }
+
+    async fn poll(
+        system_bus: &Self::SourceInputs,
+        backlight_proxy: &mut PreparedOnce<ClightdBacklightProxy<'static>>,
+    ) -> Result<Self, Self::SourceError> {
+        let proxy = match backlight_proxy {
+            PreparedOnce::Prepared(proxy) => proxy.clone(),
+            PreparedOnce::Unprepared => {
+                let proxy: ClightdBacklightProxy<'static> =
+                    proxy::Builder::new(&system_bus.connection)
+                        .cache_properties(CacheProperties::No)
+                        .build()
+                        .await?;
+                *backlight_proxy = PreparedOnce::Prepared(proxy.clone());
+                proxy
+            }
+        };
+        Ok(proxy.get_all("").await.map(backlights)?)
+    }
+
+    fn poll_period(&self) -> Duration {
+        BACKLIGHT_RECHECK
+    }
+}
+
+impl BackoffSource for Vec<Backlight> {
+    const RETRY_DELAY: Duration = BACKLIGHT_RECHECK;
+}
+
+async fn watched_backlight_changes(
     system: zbus::Connection,
-) -> zbus::Result<BacklightWatch<impl Stream<Item = zbus::Result<()>> + Send + 'static>> {
+) -> zbus::Result<impl Stream<Item = zbus::Result<()>> + Send + 'static> {
     let proxy: ClightdBacklightProxy<'static> = proxy::Builder::new(&system)
         .cache_properties(CacheProperties::No)
         .build()
         .await?;
-    let changes = proxy.receive_changed().await?.map(|_| Ok(()));
-    Ok(BacklightWatch { proxy, changes })
+    Ok(proxy.receive_changed().await?.map(|_| Ok(())))
 }
 
 pub async fn system_backlight_proxy() -> zbus::Result<ClightdBacklightProxy<'static>> {

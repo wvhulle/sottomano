@@ -1,6 +1,5 @@
 use std::time::{Duration, Instant};
 
-use futures::Stream;
 use tokio::time::sleep;
 use uom::si::{
     f64::{Information, InformationRate, Ratio, Time},
@@ -11,13 +10,12 @@ use uom::si::{
 
 use super::block_filesystem_mounts::KernelDevice;
 use crate::{
-    SnapshotFetch, SnapshotSource,
-    delivery_cadence_drivers::{DeliveryCadence, PeriodicPolling},
+    PolledSource, Source,
     restarting_counters::count_since_counter_restart,
     system_protocol_clients::sysfs_attribute_reads::{FileReadError, read_field, unparsable_file},
 };
 
-const DISK_ACTIVITY_POLLING: PeriodicPolling = PeriodicPolling::every(SAMPLE_INTERVAL);
+const DISK_ACTIVITY_POLLING: Duration = SAMPLE_INTERVAL;
 
 const SAMPLE_INTERVAL: Duration = Duration::from_secs(3);
 const SAMPLE_WINDOW: Duration = Duration::from_secs(1);
@@ -43,22 +41,32 @@ pub struct DiskActivity {
     pub write: DiskTransfer,
 }
 
-impl SnapshotSource for DiskActivity {
-    type Error = FileReadError;
-    type StreamInputs = KernelDevice;
+impl Source for DiskActivity {
+    type SourceError = FileReadError;
+    type SourceInputs = KernelDevice;
 
     const NAME: &'static str = "Disk activity";
+}
 
-    fn snapshot_stream(disk: Self::StreamInputs) -> impl Stream<Item = SnapshotFetch<Self>> + Send {
-        DISK_ACTIVITY_POLLING.poll_deliveries(move || Self::poll(disk.clone()))
-    }
+impl PolledSource for DiskActivity {
+    const POLL_PERIOD: Duration = DISK_ACTIVITY_POLLING;
 
-    fn delivery_cadence(&self) -> DeliveryCadence {
-        DeliveryCadence::PeriodicPolling(DISK_ACTIVITY_POLLING)
+    type PollState = ();
+
+    async fn poll(
+        inputs: &Self::SourceInputs,
+        _poll_state: &mut (),
+    ) -> Result<Self, Self::SourceError> {
+        Self::poll(inputs.clone()).await
     }
 }
 
 impl DiskActivity {
+    #[expect(
+        clippy::disallowed_methods,
+        reason = "disk activity is the difference between two counter samples a fixed window \
+                  apart inside one read"
+    )]
     async fn poll(disk: KernelDevice) -> Result<Self, FileReadError> {
         let earlier = CounterSample::take(&disk)?;
         sleep(SAMPLE_WINDOW).await;

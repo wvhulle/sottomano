@@ -2,6 +2,7 @@ use std::{
     collections::{BTreeMap, BTreeSet},
     iter::once,
     mem::take,
+    sync::Arc,
 };
 
 use corredo::popovers::MenuRowLayout;
@@ -9,20 +10,18 @@ use iced::{
     Element, Subscription,
     widget::{Column, Row},
 };
-use sottomano_panel_nodes::group_indicators::{
-    node_tree::{
-        BusLink, CascadeGroup, DrawPlacement, NodeAction, NodeStateMessage, PanelNode,
-        RestoredStates,
-    },
-    subscribed_snapshot::SubscribedSnapshot,
+use sottomano_panel_nodes::group_indicators::node_tree::{
+    BusLink, CascadeGroup, DrawPlacement, NodeAction, NodeStateMessage, PanelNode, RestoredStates,
 };
 use sottomano_surfaces::{
-    background_runtime::clock::Clock,
-    hover_cards::hover_card_body::hover_card_source_delivery::HoverCard,
+    background_runtime::{background_work::pushed_subscription, clock::Clock},
+    hover_cards::{
+        hover_card_body::shown_hover_card::HoverCard, latest_source_value::LatestSourceValue,
+    },
     indicator_group_identity::{IndicatorGroupIdentity, NodeName},
 };
 use sottomano_system_readings::{
-    SnapshotFetch, network_connectivity::ethernet_connection::Ethernet,
+    Source, network_connectivity::ethernet_connection::Ethernet,
     system_protocol_clients::dbus_desktop_buses::SystemBus,
 };
 use sottomano_toml_config::Config;
@@ -31,7 +30,7 @@ use self::{
     ethernet_port::{EthernetPortGroup, EthernetPortMessage},
     port_link::port_marking,
 };
-use super::{discovery_freshness::DiscoveryFreshness, interface_group_titles::AttachmentTitles};
+use super::interface_group_titles::AttachmentTitles;
 
 pub mod ethernet_port;
 mod port_address;
@@ -45,7 +44,7 @@ pub const PORT_TITLES: AttachmentTitles = AttachmentTitles {
 };
 
 pub struct EthernetPorts {
-    pub discovery: SubscribedSnapshot<Ethernet>,
+    pub discovery: LatestSourceValue<Ethernet>,
     pub ports: BTreeMap<String, EthernetPortGroup>,
     pub restored: RestoredStates,
     pub system_bus: BusLink<SystemBus>,
@@ -53,7 +52,7 @@ pub struct EthernetPorts {
 
 #[derive(Debug, Clone)]
 pub enum EthernetPortsMessage {
-    Discovered(SnapshotFetch<Ethernet>),
+    Discovered(Result<Arc<Ethernet>, <Ethernet as Source>::SourceError>),
     Instance(String, EthernetPortMessage),
     Shared(NodeStateMessage),
 }
@@ -62,7 +61,7 @@ impl Default for EthernetPorts {
     fn default() -> Self {
         Self {
             system_bus: BusLink::Disconnected,
-            discovery: SubscribedSnapshot::default(),
+            discovery: LatestSourceValue::default(),
             ports: BTreeMap::new(),
             restored: RestoredStates::Unrestored,
         }
@@ -126,7 +125,7 @@ impl EthernetPorts {
             return;
         };
         let names = PORT_TITLES.group_titles(ethernet.ports.iter().map(|port| port.attachment));
-        let freshness = DiscoveryFreshness::from(&self.discovery);
+        let discovery = &self.discovery;
         let mut previous = take(&mut self.ports);
         self.ports = ethernet
             .ports
@@ -136,16 +135,16 @@ impl EthernetPorts {
                 let group = match previous.remove(&port.name) {
                     Some(mut kept) => {
                         kept.name = name;
-                        kept.readings.port = port.clone();
-                        kept.readings.marking = port_marking(&ethernet.ports, port);
-                        kept.readings.freshness = freshness;
+                        kept.port = port.clone();
+                        kept.marking = port_marking(&ethernet.ports, port);
+                        kept.discovery = discovery.clone();
                         kept
                     }
                     None => EthernetPortGroup::new(
                         name,
                         port.clone(),
                         port_marking(&ethernet.ports, port),
-                        freshness,
+                        discovery.clone(),
                         self.system_bus.clone(),
                     ),
                 };
@@ -238,7 +237,7 @@ impl PanelNode for EthernetPorts {
     ) -> NodeAction<EthernetPortsMessage> {
         match message {
             EthernetPortsMessage::Discovered(delivery) => {
-                self.discovery.receive(delivery, clock);
+                self.discovery.receive_pushed(delivery);
                 let kept_ports: BTreeSet<String> = self.ports.keys().cloned().collect();
                 self.reconcile();
                 self.restored_instances(|port_name| !kept_ports.contains(port_name), config, clock)
@@ -267,7 +266,7 @@ impl PanelNode for EthernetPorts {
         Subscription::batch(
             once(
                 self.system_bus
-                    .snapshot_subscription::<Ethernet>(|bus| bus)
+                    .subscription(pushed_subscription::<Ethernet>)
                     .map(EthernetPortsMessage::Discovered),
             )
             .chain(self.ports.iter().map(|(port_name, port)| {

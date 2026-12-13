@@ -1,24 +1,22 @@
-use std::{collections::HashMap, iter::once, ops::RangeInclusive, time::Instant};
+use std::{collections::HashMap, iter::once, ops::RangeInclusive, sync::Arc, time::Instant};
 
 use iced::Task;
-use sottomano_panel_nodes::group_indicators::{
-    slider_control::{Action, ControlMessage, SliderControl},
-    subscribed_snapshot::SubscribedSnapshot,
+use sottomano_panel_nodes::group_indicators::slider_control::{
+    Action, ControlMessage, SliderControl,
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
     glyph_icons::phosphor::{Phosphor, Weight},
     hover_cards::{
-        hover_card_body::{
-            Caption, Section, SectionBadge, SectionBody, SectionContent, headed_table,
-        },
+        hover_card_body::{Caption, Section, SectionBody, SectionContent, headed_table},
         keyed_record_table::TableRecord,
+        latest_source_value::{LatestSourceValue, combined_section},
         value_cells::LabeledValue,
     },
 };
 use sottomano_system_commands::battery_power_profiles::power_profile_selection;
 use sottomano_system_readings::{
-    SnapshotFetch,
+    Source,
     battery_power_profiles::{
         battery_time_forecast::{
             Estimate, RegressionState, load_power_regressions, save_power_regression,
@@ -51,22 +49,11 @@ const MIN_SAMPLE_W: f64 = 0.5;
 
 pub struct PowerProfileControl {
     pub control: SliderControl,
-    pub status: SubscribedSnapshot<ProfileStatus>,
-    conditions: ReportedConditions,
-    battery: ObservedBattery,
+    pub status: LatestSourceValue<ProfileStatus>,
+    conditions: LatestSourceValue<Conditions>,
+    battery: LatestSourceValue<Battery>,
     profile_models: DrainModelLearning,
     estimates: HashMap<Profile, Option<Estimate>>,
-}
-
-#[derive(Debug, Clone, Copy)]
-enum ReportedConditions {
-    Unreported,
-    Reported(Conditions),
-}
-
-enum ObservedBattery {
-    NotObserved,
-    Observed(Battery),
 }
 
 enum DrainModelLearning {
@@ -93,9 +80,9 @@ impl Default for PowerProfileControl {
                 .icon_only()
                 .readout(|value, _| Profile::nearest_position_profile(value).title().to_string())
                 .glyph(|value, _| profile_face(Profile::nearest_position_profile(value))),
-            status: SubscribedSnapshot::default(),
-            conditions: ReportedConditions::Unreported,
-            battery: ObservedBattery::NotObserved,
+            status: LatestSourceValue::default(),
+            conditions: LatestSourceValue::default(),
+            battery: LatestSourceValue::default(),
             profile_models: DrainModelLearning::NotLoaded,
             estimates: HashMap::new(),
         }
@@ -104,8 +91,8 @@ impl Default for PowerProfileControl {
 
 #[derive(Debug, Clone)]
 pub enum ProfileControlMessage {
-    Status(SnapshotFetch<ProfileStatus>),
-    Conditions(SnapshotFetch<Conditions>),
+    Status(Result<Arc<ProfileStatus>, <ProfileStatus as Source>::SourceError>),
+    Conditions(Result<Arc<Conditions>, <Conditions as Source>::SourceError>),
     Loaded(HashMap<Profile, RegressionState>),
     ControlCommitted(ControlMessage),
 }
@@ -137,7 +124,7 @@ impl PowerProfileControl {
     ) -> Task<ProfileControlMessage> {
         match profile_message {
             ProfileControlMessage::Status(delivery) => {
-                self.status.receive(delivery, clock);
+                self.status.receive_pushed(delivery);
                 if let Some(profile) = self.active_profile() {
                     self.control
                         .update(ControlMessage::Sample(profile.position()));
@@ -145,13 +132,7 @@ impl PowerProfileControl {
                 self.recompute();
             }
             ProfileControlMessage::Conditions(delivery) => {
-                self.conditions = match delivery {
-                    Ok(conditions) => ReportedConditions::Reported(conditions),
-                    Err(error) => {
-                        tracing::debug!("power conditions: {error}");
-                        ReportedConditions::Unreported
-                    }
-                };
+                self.conditions.receive_polled(delivery, clock);
             }
             ProfileControlMessage::Loaded(models) => {
                 self.profile_models = DrainModelLearning::Learning {
@@ -192,11 +173,14 @@ impl PowerProfileControl {
 
     pub fn observe_battery(
         &mut self,
-        battery: &Battery,
+        battery: LatestSourceValue<Battery>,
         now: Instant,
     ) -> Task<ProfileControlMessage> {
-        let task = self.learn(battery, now);
-        self.battery = ObservedBattery::Observed(battery.clone());
+        let task = match battery.get() {
+            Some(value) => self.learn(value, now),
+            None => Task::none(),
+        };
+        self.battery = battery;
         self.recompute();
         task
     }
@@ -204,9 +188,7 @@ impl PowerProfileControl {
     fn drain_sample(&self, battery: &Battery) -> Option<DrainSample> {
         let measurable = battery.status == ChargeStatus::Discharging
             && battery.power > Power::new::<watt>(MIN_SAMPLE_W);
-        let ReportedConditions::Reported(conditions) = self.conditions else {
-            return None;
-        };
+        let &conditions = self.conditions.get()?;
         Some(DrainSample {
             profile: self.active_profile()?,
             conditions,
@@ -246,12 +228,8 @@ impl PowerProfileControl {
     }
 
     fn drain_estimates(&self) -> Option<HashMap<Profile, Option<Estimate>>> {
-        let ObservedBattery::Observed(battery) = &self.battery else {
-            return None;
-        };
-        let ReportedConditions::Reported(conditions) = self.conditions else {
-            return None;
-        };
+        let battery = self.battery.get()?;
+        let &conditions = self.conditions.get()?;
         let DrainModelLearning::Learning { models, .. } = &self.profile_models else {
             return None;
         };
@@ -274,7 +252,7 @@ impl PowerProfileControl {
         let DrainModelLearning::Learning { models, .. } = &self.profile_models else {
             return LaptopDrawEstimate::NotModelled;
         };
-        let ReportedConditions::Reported(conditions) = self.conditions else {
+        let Some(&conditions) = self.conditions.get() else {
             return LaptopDrawEstimate::NotModelled;
         };
         let Some(model) = self
@@ -300,10 +278,13 @@ impl PowerProfileControl {
 
     pub fn sections(&self) -> Vec<Section> {
         let active = LabeledValue::new("Active", self.control.readout_cell());
-        let battery_life = (!self.estimates.is_empty()).then(|| Section {
-            title: "Battery life",
-            badge: SectionBadge::ShellBuilt,
-            body: self.battery_life_section(),
+        let battery_life = (!self.estimates.is_empty()).then(|| {
+            combined_section(
+                "Battery life",
+                &self.battery,
+                &self.conditions,
+                |_battery, _conditions| self.battery_life_section(),
+            )
         });
         once(
             self.status

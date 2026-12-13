@@ -1,4 +1,4 @@
-use std::time::Instant;
+use std::{sync::Arc, time::Instant};
 
 use corredo::{
     popovers::{MenuItem, MenuRowLayout},
@@ -12,7 +12,6 @@ use sottomano_panel_nodes::group_indicators::{
         BusLink, CardedNode, DrawPlacement, GroupState, IndicatorState, NodeStateMessage,
         NodeValue, PanelNode, Presence,
     },
-    subscribed_snapshot::SubscribedSnapshot,
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
@@ -21,7 +20,9 @@ use sottomano_surfaces::{
         phosphor::{Phosphor, Weight},
         simple_icons::SimpleIcon,
     },
-    hover_cards::hover_card_body::hover_card_source_delivery::HoverCard,
+    hover_cards::{
+        hover_card_body::shown_hover_card::HoverCard, latest_source_value::LatestSourceValue,
+    },
     icon_catalog::icon_handle::IconHandle,
     indicator_group_identity::{
         IndicatorGroupFamily, IndicatorGroupIdentity, IndicatorGroupInstance, NodeName,
@@ -29,7 +30,7 @@ use sottomano_surfaces::{
     shell_theme::engaged_looks::status_glyph,
 };
 use sottomano_system_readings::{
-    SnapshotFetch, SnapshotSource,
+    Source,
     desktop_windows_apps::desktop_entries::DesktopEntries,
     media_playback_audio::{
         lrclib_synced_lyrics::{LyricsQuery, TrackLyrics},
@@ -62,11 +63,12 @@ pub enum SessionCoverArt {
     Loaded(CoverArt),
 }
 
-pub struct PlayerReadings {
-    pub media: SubscribedSnapshot<Media>,
-    pub lyrics: TrackLyricsLookup,
-    pub cover_art: SessionCoverArt,
-    pub seek_bar: SeekBar,
+#[derive(Clone, Copy)]
+pub struct PlayerRowFromParent<'parent> {
+    pub media: &'parent LatestSourceValue<Media>,
+    pub lyrics: &'parent TrackLyricsLookup,
+    pub cover_art: &'parent SessionCoverArt,
+    pub seek_bar: &'parent SeekBar,
 }
 
 #[derive(Clone, Copy)]
@@ -78,7 +80,10 @@ pub struct PlayerHeaderFromParent<'parent> {
 pub struct PlayerGroup {
     pub bus: String,
     pub name: NodeName,
-    pub readings: PlayerReadings,
+    pub media: LatestSourceValue<Media>,
+    pub lyrics: TrackLyricsLookup,
+    pub cover_art: SessionCoverArt,
+    pub seek_bar: SeekBar,
     pub track: PlayingTrack,
     pub lyrics_line: TrackLyricLine,
     pub seek_position: SeekPosition,
@@ -91,10 +96,16 @@ pub struct PlayerGroup {
 
 #[derive(Debug, Clone)]
 pub enum PlayerMessage {
-    Sampled(SnapshotFetch<Media>),
-    Lyrics(LyricsQuery, SnapshotFetch<TrackLyrics>),
-    CommandRefused(<Media as SnapshotSource>::Error),
-    ArtLoaded { url: String, handle: IconHandle },
+    Sampled(Result<Arc<Media>, <Media as Source>::SourceError>),
+    Lyrics(
+        LyricsQuery,
+        Result<Arc<TrackLyrics>, <TrackLyrics as Source>::SourceError>,
+    ),
+    CommandRefused(<Media as Source>::SourceError),
+    ArtLoaded {
+        url: String,
+        handle: IconHandle,
+    },
     RaiseByMpris,
     Track(PlayingTrackMessage),
     LyricsLine(NodeStateMessage),
@@ -122,6 +133,15 @@ pub(super) fn player_identity(bus: &str, durable: String) -> IndicatorGroupIdent
 }
 
 impl PlayerGroup {
+    pub(super) fn row_input(&self) -> PlayerRowFromParent<'_> {
+        PlayerRowFromParent {
+            media: &self.media,
+            lyrics: &self.lyrics,
+            cover_art: &self.cover_art,
+            seek_bar: &self.seek_bar,
+        }
+    }
+
     #[must_use]
     pub fn new(
         bus: String,
@@ -139,12 +159,10 @@ impl PlayerGroup {
             system_bus,
             name: NodeName::Named(mpris_player_name(&bus).to_owned().into()),
             bus,
-            readings: PlayerReadings {
-                media: SubscribedSnapshot::default(),
-                lyrics: TrackLyricsLookup::Unqueried,
-                cover_art: SessionCoverArt::NotLoaded,
-                seek_bar: SeekBar::default(),
-            },
+            media: LatestSourceValue::default(),
+            lyrics: TrackLyricsLookup::Unqueried,
+            cover_art: SessionCoverArt::NotLoaded,
+            seek_bar: SeekBar::default(),
             track: PlayingTrack {
                 state: unpinnable_state(TRACK_NAME),
             },
@@ -170,12 +188,12 @@ impl PlayerGroup {
     }
 
     pub fn presence(&self) -> Presence {
-        match NodeValue::from(&self.readings.media) {
+        match NodeValue::from(self.row_input().media) {
             NodeValue::Fresh(media) | NodeValue::Stale(media) => match media.title {
                 TrackTitle::Titled(_) => Presence::Listed,
                 TrackTitle::Untitled => Presence::Unlisted,
             },
-            NodeValue::Missing(_) if self.readings.media.failure().is_some() => Presence::Listed,
+            NodeValue::Missing(_) if self.media.failure().is_some() => Presence::Listed,
             NodeValue::Missing(_) | NodeValue::Valueless => Presence::Unlisted,
         }
     }
@@ -187,7 +205,7 @@ impl PlayerGroup {
     ) -> PlayerHeaderFromParent<'parent> {
         PlayerHeaderFromParent {
             desktop_entries,
-            seek: match self.readings.media.get() {
+            seek: match self.media.get() {
                 Some(media) => SeekBar::seek_availability(media, clock.instant),
                 None => SeekAvailability::Fixed,
             },
@@ -199,14 +217,14 @@ impl PlayerGroup {
         desktop_entries: &'node DesktopEntries,
     ) -> TrackFromParent<'node> {
         TrackFromParent {
-            readings: &self.readings,
+            row_input: self.row_input(),
             desktop_entries,
         }
     }
 
     pub(super) fn icon_view<'node>(&self, config: &Config) -> Element<'node, PlayerMessage> {
         let size = config.theme.font.icon_size_px;
-        let Some(media) = self.readings.media.get() else {
+        let Some(media) = self.media.get() else {
             return IconGlyph::from(Phosphor::MusicNotes(Weight::Regular)).view(size, text_color);
         };
         let glyph = match SimpleIcon::titled(&media.identity) {
@@ -221,7 +239,7 @@ impl PlayerGroup {
         config: &'node Config,
         clock: Clock,
     ) -> Element<'node, PlayerMessage> {
-        NodeValue::from(&self.readings.media).view(config, |media| {
+        NodeValue::from(self.row_input().media).view(config, |media| {
             match media.progress.fraction(media.status, clock.instant) {
                 Some(fraction) => Gauge::new(
                     fraction,
@@ -255,14 +273,14 @@ impl PlayerGroup {
                 .map(PlayerMessage::Track),
             &self.state,
         );
-        let Some(media) = self.readings.media.get() else {
+        let Some(media) = self.media.get() else {
             return vec![track];
         };
         let listed = |presence: Presence| presence == Presence::Listed;
         let lyrics = listed(self.presence_of_lyrics_line()).then(|| {
             self.lyrics_line.state.menu_item(
                 self.lyrics_line
-                    .view(config, clock, place, &self.readings, &self.state)
+                    .view(config, clock, place, self.row_input(), &self.state)
                     .map(PlayerMessage::LyricsLine),
                 &self.state,
             )
@@ -270,7 +288,7 @@ impl PlayerGroup {
         let seek = listed(self.presence_of_seek_position(media, clock.instant)).then(|| {
             self.seek_position.state.menu_item(
                 self.seek_position
-                    .view(config, clock, place, &self.readings, &self.state)
+                    .view(config, clock, place, self.row_input(), &self.state)
                     .map(PlayerMessage::SeekPosition),
                 &self.state,
             )
@@ -283,7 +301,7 @@ impl PlayerGroup {
                 let kind = control.kind;
                 control.state.menu_item(
                     control
-                        .view(config, clock, place, &self.readings, &self.state)
+                        .view(config, clock, place, self.row_input(), &self.state)
                         .map(move |message| PlayerMessage::Transport(kind, message)),
                     &self.state,
                 )
@@ -291,7 +309,7 @@ impl PlayerGroup {
         let stop = listed(StopButton::presence(media)).then(|| {
             self.stop.state.menu_item(
                 self.stop
-                    .view(config, clock, place, &self.readings, &self.state)
+                    .view(config, clock, place, self.row_input(), &self.state)
                     .map(PlayerMessage::Stop),
                 &self.state,
             )
@@ -299,7 +317,7 @@ impl PlayerGroup {
         let quit = listed(QuitButton::presence(media)).then(|| {
             self.quit.state.menu_item(
                 self.quit
-                    .view(config, clock, place, &self.readings, &self.state)
+                    .view(config, clock, place, self.row_input(), &self.state)
                     .map(PlayerMessage::Quit),
                 &self.state,
             )
@@ -321,8 +339,8 @@ impl PlayerGroup {
         clock: Clock,
         desktop_entries: &DesktopEntries,
     ) -> Option<HoverCard> {
-        let readings = &self.readings;
-        let lent = &self.readings;
+        let row_input = self.row_input();
+        let lent = self.row_input();
         let transport = self
             .transport_controls
             .iter()
@@ -356,7 +374,7 @@ impl PlayerGroup {
                 Some(control) => Some(control.hover_card(config, clock, lent, &self.state)),
                 None => Some(
                     self.gestures(config, self.header_input(clock, desktop_entries))
-                        .hover_card([player_section(&readings.media)]),
+                        .hover_card([player_section(row_input.media)]),
                 ),
             },
         }
@@ -370,11 +388,11 @@ impl PlayerGroup {
     }
 
     pub fn presence_of_lyrics_line(&self) -> Presence {
-        let readings = &self.readings;
-        let TrackLyricsLookup::Queried { lyrics, .. } = &readings.lyrics else {
+        let row_input = self.row_input();
+        let TrackLyricsLookup::Queried { lyrics, .. } = &row_input.lyrics else {
             return Presence::Unlisted;
         };
-        if lyrics.awaits_first_delivery() {
+        if lyrics.awaits_first_value() {
             Presence::Unlisted
         } else {
             Presence::Listed

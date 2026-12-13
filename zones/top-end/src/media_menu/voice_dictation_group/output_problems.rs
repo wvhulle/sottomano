@@ -1,3 +1,5 @@
+use std::sync::Arc;
+
 use corredo::{
     popovers::{MenuRow, MenuRowContent},
     theming::text_color,
@@ -11,19 +13,18 @@ use sottomano_panel_nodes::group_indicators::{
         BusLink, CardedNode, DrawPlacement, GroupState, IndicatorState, Liveness, NodeAction,
         NodeStateMessage, NodeValue, PanelItem, PanelNode, Presence,
     },
-    subscribed_snapshot::SubscribedSnapshot,
 };
 use sottomano_surfaces::{
-    background_runtime::clock::Clock,
+    background_runtime::{background_work::pushed_subscription, clock::Clock},
     glyph_icons::{
         icon_glyph::IconGlyph,
         phosphor::{Phosphor, Weight},
     },
     hover_cards::{
         hover_card_body::{
-            Caption, SectionBody, SectionContent, dictionary_table,
-            hover_card_source_delivery::HoverCard,
+            Caption, SectionBody, SectionContent, dictionary_table, shown_hover_card::HoverCard,
         },
+        latest_source_value::LatestSourceValue,
         value_cells::LabeledValue,
     },
     indicator_group_identity::NodeName,
@@ -34,7 +35,7 @@ use sottomano_surfaces::{
     },
 };
 use sottomano_system_readings::{
-    SnapshotFetch, SnapshotSource, system_protocol_clients::dbus_desktop_buses::SessionBus,
+    Source, system_protocol_clients::dbus_desktop_buses::SessionBus,
     voice_dictation_input::notulist_dbus_output_problems::NotulistOutputProblems,
 };
 use sottomano_toml_config::{Config, severity::Severity};
@@ -80,14 +81,14 @@ const fn output_problem_label(problem: &OutputProblem) -> &'static str {
 }
 
 pub struct OutputProblems {
-    pub problems: SubscribedSnapshot<NotulistOutputProblems>,
+    pub problems: LatestSourceValue<NotulistOutputProblems>,
     pub state: IndicatorState,
     pub session_bus: BusLink<SessionBus>,
 }
 
 #[derive(Debug, Clone)]
 pub enum OutputProblemsMessage {
-    Problems(SnapshotFetch<NotulistOutputProblems>),
+    Problems(Result<Arc<NotulistOutputProblems>, <NotulistOutputProblems as Source>::SourceError>),
     State(NodeStateMessage),
 }
 
@@ -168,7 +169,7 @@ impl PanelNode for OutputProblems {
     ) -> NodeAction<OutputProblemsMessage> {
         match message {
             OutputProblemsMessage::Problems(delivery) => {
-                self.problems.receive(delivery, clock);
+                self.problems.receive_pushed(delivery);
                 let Some(output) = self.problems.get() else {
                     return NodeAction::None;
                 };
@@ -196,7 +197,7 @@ impl PanelNode for OutputProblems {
             Liveness::Closed => Subscription::none(),
             Liveness::Open | Liveness::Shown => self
                 .session_bus
-                .snapshot_subscription::<NotulistOutputProblems>(|bus| bus)
+                .subscription(pushed_subscription::<NotulistOutputProblems>)
                 .map(OutputProblemsMessage::Problems),
         }
     }

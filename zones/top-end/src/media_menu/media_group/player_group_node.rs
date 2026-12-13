@@ -16,18 +16,21 @@ use sottomano_panel_nodes::{
             DrawPlacement, GestureResponse, Liveness, NodeAction, NodeGesture, NodeGestures,
             NodeStateMessage, PanelItem, PanelNode, PinState, Presence,
         },
-        subscribed_snapshot::{CommandOutcome, SubscribedSnapshot},
     },
     menu_update::ShellRequest,
 };
 use sottomano_surfaces::{
-    background_runtime::clock::Clock, hover_cards::MouseGesture,
+    background_runtime::{background_work::read_once_subscription, clock::Clock},
+    hover_cards::{
+        MouseGesture,
+        latest_source_value::{CommandOutcome, LatestSourceValue},
+    },
     shell_theme::menu_row_metrics::menu_metrics,
 };
 use sottomano_system_readings::{
     desktop_windows_apps::window_edge_placement::WindowOwner,
     media_playback_audio::{
-        lrclib_synced_lyrics::{LyricsQuery, TrackLyrics},
+        lrclib_synced_lyrics::TrackLyrics,
         mpris_players::{Command, CoverArtUrl, Status},
     },
     system_protocol_clients::dbus_desktop_buses::{OnBus, OwnerProcess},
@@ -46,37 +49,37 @@ use super::{
 
 impl PlayerGroup {
     fn follow_media(&mut self, now: Instant) -> Task<PlayerMessage> {
-        let Some(media) = self.readings.media.get() else {
+        let Some(media) = self.media.get() else {
             return Task::none();
         };
-        self.readings.seek_bar.player_reported(media, now);
-        if let SessionCoverArt::Loaded(art) = &self.readings.cover_art
+        self.seek_bar.player_reported(media, now);
+        if let SessionCoverArt::Loaded(art) = self.row_input().cover_art
             && !matches!(&media.art_url, CoverArtUrl::Advertised(shown) if *shown == art.url)
         {
-            self.readings.cover_art = SessionCoverArt::NotLoaded;
+            self.cover_art = SessionCoverArt::NotLoaded;
         }
         let wanted_query = media.lyrics_query();
-        let query_held = match &self.readings.lyrics {
+        let query_held = match self.row_input().lyrics {
             TrackLyricsLookup::Queried { query, .. } => wanted_query.as_ref() == Some(query),
             TrackLyricsLookup::Unqueried => wanted_query.is_none(),
         };
         if !query_held {
-            self.readings.lyrics = match wanted_query {
+            self.lyrics = match wanted_query {
                 Some(query) => TrackLyricsLookup::Queried {
                     query,
-                    lyrics: SubscribedSnapshot::default(),
+                    lyrics: LatestSourceValue::default(),
                 },
                 None => TrackLyricsLookup::Unqueried,
             };
         }
-        match cover_art_load(media, &self.readings.cover_art) {
+        match cover_art_load(media, self.row_input().cover_art) {
             Some(art_load) => art_load,
             None => Task::none(),
         }
     }
 
     fn raised_window(&self) -> NodeAction<PlayerMessage> {
-        let Some(media) = self.readings.media.get() else {
+        let Some(media) = self.media.get() else {
             return NodeAction::None;
         };
         match media.owner {
@@ -180,7 +183,7 @@ impl PanelNode for PlayerGroup {
                 ))
                 .view(layout, menu_metrics(config)),
             DrawPlacement::PanelItem => {
-                let lent = &self.readings;
+                let lent = self.row_input();
                 let pinned = |pin: PinState| pin == PinState::Pinned;
                 let headline = (self.state.pin == PinState::Pinned).then(|| {
                     PanelItem::new(self.icon_view(config))
@@ -199,8 +202,7 @@ impl PanelNode for PlayerGroup {
                         )
                         .map(PlayerMessage::Track)
                 });
-                let media_rows: Vec<Element<'node, PlayerMessage>> = match self.readings.media.get()
-                {
+                let media_rows: Vec<Element<'node, PlayerMessage>> = match self.media.get() {
                     Some(media) => {
                         let listed = |pin: PinState, presence: Presence| {
                             pinned(pin) && presence == Presence::Listed
@@ -309,33 +311,32 @@ impl PanelNode for PlayerGroup {
     ) -> NodeAction<PlayerMessage> {
         match message {
             PlayerMessage::Sampled(delivery) => {
-                self.readings.media.receive(delivery, clock);
+                self.media.receive_pushed(delivery);
                 self.follow_media(clock.instant).into()
             }
             PlayerMessage::Lyrics(delivered_query, delivery) => {
-                if let TrackLyricsLookup::Queried { query, lyrics } = &mut self.readings.lyrics
+                if let TrackLyricsLookup::Queried { query, lyrics } = &mut self.lyrics
                     && *query == delivered_query
                 {
-                    lyrics.receive(delivery, clock);
+                    lyrics.receive_read_once(delivery);
                 }
                 NodeAction::None
             }
             PlayerMessage::CommandRefused(refusal) => {
-                self.readings
-                    .media
+                self.media
                     .apply_command(CommandOutcome::Refused { refusal });
                 NodeAction::None
             }
             PlayerMessage::ArtLoaded { url, handle } => {
-                let still_shown = self.readings.media.get().is_some_and(|media| {
+                let still_shown = self.media.get().is_some_and(|media| {
                     matches!(&media.art_url, CoverArtUrl::Advertised(shown) if *shown == url)
                 });
                 if still_shown {
-                    self.readings.cover_art = SessionCoverArt::Loaded(CoverArt { url, handle });
+                    self.cover_art = SessionCoverArt::Loaded(CoverArt { url, handle });
                 }
                 NodeAction::None
             }
-            PlayerMessage::RaiseByMpris => match self.readings.media.get() {
+            PlayerMessage::RaiseByMpris => match self.media.get() {
                 Some(media) => raise_by_mpris(media).into(),
                 None => NodeAction::None,
             },
@@ -349,10 +350,10 @@ impl PanelNode for PlayerGroup {
                 .update(message, config, clock, &self.state)
                 .map(PlayerMessage::LyricsLine),
             PlayerMessage::SeekPosition(SeekPositionMessage::Seek(seek)) => {
-                let Some(media) = self.readings.media.get() else {
+                let Some(media) = self.media.get() else {
                     return NodeAction::None;
                 };
-                seek_by(&mut self.readings.seek_bar, media, seek, clock.instant).into()
+                seek_by(&mut self.seek_bar, media, seek, clock.instant).into()
             }
             PlayerMessage::SeekPosition(message) => self
                 .seek_position
@@ -414,13 +415,13 @@ impl PanelNode for PlayerGroup {
         config: &Config,
         _parent_state: Self::ParentState<'_>,
     ) -> Subscription<PlayerMessage> {
-        let Some(media) = self.readings.media.get() else {
+        let Some(media) = self.media.get() else {
             return Subscription::none();
         };
         let lyrics_live = self.lyrics_line.state.liveness(&self.state) != Liveness::Closed;
         let lookup_enabled =
             config.panel_menus.media.media.lyrics.lrclib_lookup == LrclibLookup::Enabled;
-        match &self.readings.lyrics {
+        match self.row_input().lyrics {
             TrackLyricsLookup::Queried { query, lyrics }
                 if lyrics.get().is_none()
                     && lyrics_live
@@ -428,10 +429,12 @@ impl PanelNode for PlayerGroup {
                     && media.status == Status::Playing =>
             {
                 self.system_bus
-                    .keyed_snapshot_subscription::<TrackLyrics, LyricsQuery>(
-                        query.clone(),
-                        |bus, query| OnBus { bus, inputs: query },
-                    )
+                    .subscription(|bus| {
+                        let subscription_key = query.clone();
+                        let query = subscription_key.clone();
+                        read_once_subscription::<TrackLyrics>(OnBus { bus, inputs: query })
+                            .with(subscription_key)
+                    })
                     .map(|(key, fetch)| PlayerMessage::Lyrics(key, fetch))
             }
             TrackLyricsLookup::Queried { .. } | TrackLyricsLookup::Unqueried => {

@@ -2,14 +2,13 @@ use std::{
     collections::BTreeMap,
     fs,
     future::ready,
-    mem,
     ops::Add,
     path::Path,
     time::{Duration, Instant},
 };
 
 use bytesize::ByteSize;
-use futures::{Stream, StreamExt, stream::select};
+use futures::{Stream, StreamExt};
 use uom::si::{
     f64::{Information, InformationRate, Time},
     information::byte,
@@ -19,15 +18,14 @@ use uom::si::{
 };
 
 use crate::{
-    SnapshotFetch, SnapshotSource,
-    delivery_cadence_drivers::{DeliveryCadence, PeriodicPolling},
+    PolledSource, PushedSource, Source,
     network_connectivity::{
         network_manager_proxies, network_manager_proxies::Metering, nm_samples,
     },
     system_protocol_clients::dbus_desktop_buses::{BusReadError, SystemBus},
 };
 
-const SAMPLE_POLLING: PeriodicPolling = PeriodicPolling::every(Duration::from_secs(2));
+const SAMPLE_POLLING: Duration = Duration::from_secs(2);
 const BACKGROUND_CHATTER_KB_PER_S: f64 = 10.0;
 const SCALE_START_KB_PER_S: f64 = 100.0;
 pub const SCALE_END_MB_PER_S: f64 = 125.0;
@@ -97,140 +95,80 @@ pub struct InterfaceThroughput {
     pub cumulative_counters: BTreeMap<String, InterfaceByteCounters>,
 }
 
-impl SnapshotSource for InterfaceThroughput {
-    type Error = BusReadError;
-    type StreamInputs = SystemBus;
+#[derive(Debug, Clone, Default, PartialEq, Eq, Hash)]
+pub struct ThroughputUplink {
+    pub interfaces: Vec<String>,
+    pub metering: Metering,
+}
 
-    const NAME: &'static str = "Network throughput";
+impl Source for ThroughputUplink {
+    type SourceError = BusReadError;
+    type SourceInputs = SystemBus;
 
-    fn snapshot_stream(system_bus: SystemBus) -> impl Stream<Item = SnapshotFetch<Self>> + Send {
-        let uplink_changes = nm_samples(
+    const NAME: &'static str = "Uplink interfaces";
+}
+
+impl PushedSource for ThroughputUplink {
+    fn pushed_values(
+        system_bus: SystemBus,
+    ) -> impl Stream<Item = Result<Self, Self::SourceError>> + Send + 'static {
+        nm_samples(
             system_bus.connection,
             network_manager_proxies::UPLINK_PROPERTIES,
             network_manager_proxies::uplink,
         )
         .map(|uplink| match uplink {
-            Ok(uplink) => ThroughputEvent::UplinkChanged(uplink),
-            Err(BusReadError::Absent) => ThroughputEvent::UplinkAbsent,
-            Err(failure) => ThroughputEvent::UplinkUnreadable(failure),
-        });
-        let ticks = SAMPLE_POLLING.poll_ticks().map(ThroughputEvent::Tick);
-        select(uplink_changes, ticks)
-            .scan(ThroughputSampler::default(), |sampler, event| {
-                let delivered = match event {
-                    ThroughputEvent::UplinkUnreadable(failure) => Some(Err(failure)),
-                    ThroughputEvent::Tick(polling) => {
-                        *sampler = mem::take(sampler).observed(ThroughputEvent::Tick(polling));
-                        sampler.samples().map(Ok)
-                    }
-                    uplink_event @ (ThroughputEvent::UplinkChanged(_)
-                    | ThroughputEvent::UplinkAbsent) => {
-                        *sampler = mem::take(sampler).observed(uplink_event);
-                        None
-                    }
-                };
-                ready(Some(delivered))
-            })
-            .filter_map(ready)
-    }
-
-    fn delivery_cadence(&self) -> DeliveryCadence {
-        DeliveryCadence::PeriodicPolling(SAMPLE_POLLING)
-    }
-}
-
-enum ThroughputEvent {
-    UplinkChanged(network_manager_proxies::Uplink),
-    UplinkAbsent,
-    UplinkUnreadable(BusReadError),
-    Tick(PeriodicPolling),
-}
-
-#[derive(Default)]
-struct UplinkSelection {
-    interfaces: Vec<String>,
-    metering: Metering,
-}
-
-enum ThroughputSampler {
-    Unsampled(UplinkSelection),
-    Sampled {
-        selection: UplinkSelection,
-        latest: Sample,
-        rates: Rates,
-        peak: Rates,
-    },
-}
-
-impl Default for ThroughputSampler {
-    fn default() -> Self {
-        Self::Unsampled(UplinkSelection::default())
-    }
-}
-
-impl ThroughputSampler {
-    fn retargeted(self, selection: UplinkSelection) -> Self {
-        match self {
-            Self::Unsampled(_) => Self::Unsampled(selection),
-            Self::Sampled {
-                latest,
-                rates,
-                peak,
-                ..
-            } => Self::Sampled {
-                selection,
-                latest,
-                rates,
-                peak,
-            },
-        }
-    }
-
-    fn observed(self, event: ThroughputEvent) -> Self {
-        match event {
-            ThroughputEvent::UplinkChanged(uplink) => self.retargeted(UplinkSelection {
+            Ok(uplink) => Ok(ThroughputUplink {
                 interfaces: physical(&uplink.activated_interfaces),
                 metering: uplink.metering,
             }),
-            ThroughputEvent::UplinkAbsent => self.retargeted(UplinkSelection::default()),
-            ThroughputEvent::Tick(_) => match self {
-                Self::Unsampled(selection) => Self::Sampled {
-                    latest: capture(&selection.interfaces),
-                    selection,
-                    rates: Rates::default(),
-                    peak: Rates::default(),
-                },
-                Self::Sampled {
-                    selection,
-                    latest,
-                    peak,
-                    ..
-                } => {
-                    let current = capture(&selection.interfaces);
-                    let rates = current.rates_since(&latest);
-                    Self::Sampled {
-                        selection,
-                        latest: current,
-                        rates,
-                        peak: peak.raised_by(rates),
-                    }
-                }
-            },
-            ThroughputEvent::UplinkUnreadable(_) => self,
-        }
+            Err(BusReadError::Absent) => Ok(ThroughputUplink::default()),
+            Err(read_failure) => Err(read_failure),
+        })
     }
+}
 
-    fn samples(&self) -> Option<InterfaceThroughput> {
-        match self {
-            Self::Unsampled(_) => None,
-            Self::Sampled {
-                selection,
-                latest,
-                rates,
-                peak,
-            } => Some(samples(latest, *rates, *peak, selection.metering)),
-        }
+impl Source for InterfaceThroughput {
+    type SourceError = BusReadError;
+    type SourceInputs = ThroughputUplink;
+
+    const NAME: &'static str = "Network throughput";
+}
+
+impl PolledSource for InterfaceThroughput {
+    const POLL_PERIOD: Duration = SAMPLE_POLLING;
+
+    type PollState = ThroughputSampler;
+
+    fn poll(
+        uplink: &Self::SourceInputs,
+        sampler: &mut ThroughputSampler,
+    ) -> impl Future<Output = Result<Self, Self::SourceError>> + Send {
+        let current = capture(&uplink.interfaces);
+        let (rates, peak) = match sampler {
+            ThroughputSampler::Unsampled => (Rates::default(), Rates::default()),
+            ThroughputSampler::Sampled { latest, peak, .. } => {
+                let rates = current.rates_since(latest);
+                (rates, peak.raised_by(rates))
+            }
+        };
+        let throughput = samples(&current, rates, peak, uplink.metering);
+        *sampler = ThroughputSampler::Sampled {
+            latest: current,
+            peak,
+        };
+        ready(Ok(throughput))
     }
+}
+
+#[derive(Default)]
+pub enum ThroughputSampler {
+    #[default]
+    Unsampled,
+    Sampled {
+        latest: Sample,
+        peak: Rates,
+    },
 }
 
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
@@ -239,13 +177,13 @@ pub struct InterfaceByteCounters {
     pub sent: ByteSize,
 }
 
-struct Sample {
+pub struct Sample {
     counters: BTreeMap<String, InterfaceByteCounters>,
     at: Instant,
 }
 
 #[derive(Default, Clone, Copy)]
-struct Rates {
+pub struct Rates {
     rx: InformationRate,
     tx: InformationRate,
 }

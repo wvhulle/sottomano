@@ -5,12 +5,11 @@ use std::{
 };
 
 use bytesize::ByteSize;
-use futures::Stream;
 
 use crate::{
-    SnapshotFetch, SnapshotSource,
+    PolledSource, Source,
+    blocking_background_work::blocking_poll,
     container_family_snapshots::FamilyDetails,
-    delivery_cadence_drivers::{DeliveryCadence, PeriodicPolling},
     guest_machine_sizing::{GuestCoreCount, GuestMemorySize},
     system_protocol_clients::{
         procfs_process_scan::{ScannedProcess, program_stem, readable_text, scan_processes},
@@ -19,11 +18,9 @@ use crate::{
     },
 };
 
-const VIRTUAL_BOX_MACHINE_LISTINGS_POLLING: PeriodicPolling =
-    PeriodicPolling::every(MACHINE_POLL_PERIOD);
+const VIRTUAL_BOX_MACHINE_LISTINGS_POLLING: Duration = MACHINE_POLL_PERIOD;
 
-const VIRTUAL_BOX_MACHINE_PROBE_POLLING: PeriodicPolling =
-    PeriodicPolling::every(PROBE_POLL_PERIOD);
+const VIRTUAL_BOX_MACHINE_PROBE_POLLING: Duration = PROBE_POLL_PERIOD;
 
 const MACHINE_POLL_PERIOD: Duration = Duration::from_secs(5);
 const PROBE_POLL_PERIOD: Duration = Duration::from_secs(30);
@@ -36,18 +33,23 @@ pub struct VirtualBoxMachineProbe {
     pub running_count: usize,
 }
 
-impl SnapshotSource for VirtualBoxMachineProbe {
-    type Error = FileReadError;
-    type StreamInputs = ();
+impl Source for VirtualBoxMachineProbe {
+    type SourceError = FileReadError;
+    type SourceInputs = ();
 
     const NAME: &'static str = "VirtualBox presence";
+}
 
-    fn snapshot_stream((): Self::StreamInputs) -> impl Stream<Item = SnapshotFetch<Self>> + Send {
-        VIRTUAL_BOX_MACHINE_PROBE_POLLING.blocking_poll_deliveries(probed_machines)
-    }
+impl PolledSource for VirtualBoxMachineProbe {
+    const POLL_PERIOD: Duration = VIRTUAL_BOX_MACHINE_PROBE_POLLING;
 
-    fn delivery_cadence(&self) -> DeliveryCadence {
-        DeliveryCadence::PeriodicPolling(VIRTUAL_BOX_MACHINE_PROBE_POLLING)
+    type PollState = ();
+
+    async fn poll(
+        (): &Self::SourceInputs,
+        _poll_state: &mut (),
+    ) -> Result<Self, Self::SourceError> {
+        blocking_poll(probed_machines).await
     }
 }
 
@@ -81,18 +83,23 @@ pub struct VirtualBoxMachineListings {
     pub stopped_machines: Vec<RegisteredVirtualBoxMachine>,
 }
 
-impl SnapshotSource for VirtualBoxMachineListings {
-    type Error = FileReadError;
-    type StreamInputs = ();
+impl Source for VirtualBoxMachineListings {
+    type SourceError = FileReadError;
+    type SourceInputs = ();
 
     const NAME: &'static str = "VirtualBox machine names";
+}
 
-    fn snapshot_stream((): Self::StreamInputs) -> impl Stream<Item = SnapshotFetch<Self>> + Send {
-        VIRTUAL_BOX_MACHINE_LISTINGS_POLLING.blocking_poll_deliveries(named_machines)
-    }
+impl PolledSource for VirtualBoxMachineListings {
+    const POLL_PERIOD: Duration = VIRTUAL_BOX_MACHINE_LISTINGS_POLLING;
 
-    fn delivery_cadence(&self) -> DeliveryCadence {
-        DeliveryCadence::PeriodicPolling(VIRTUAL_BOX_MACHINE_LISTINGS_POLLING)
+    type PollState = ();
+
+    async fn poll(
+        (): &Self::SourceInputs,
+        _poll_state: &mut (),
+    ) -> Result<Self, Self::SourceError> {
+        blocking_poll(named_machines).await
     }
 }
 
@@ -189,18 +196,23 @@ pub struct VirtualBoxMachine {
     pub memory_in_use: ByteSize,
 }
 
-impl SnapshotSource for FamilyDetails<VirtualBoxMachine> {
-    type Error = FileReadError;
-    type StreamInputs = ();
+impl Source for FamilyDetails<VirtualBoxMachine> {
+    type SourceError = FileReadError;
+    type SourceInputs = ();
 
     const NAME: &'static str = "VirtualBox machines";
+}
 
-    fn snapshot_stream((): Self::StreamInputs) -> impl Stream<Item = SnapshotFetch<Self>> + Send {
-        VIRTUAL_BOX_MACHINE_LISTINGS_POLLING.blocking_poll_deliveries(scanned_machines)
-    }
+impl PolledSource for FamilyDetails<VirtualBoxMachine> {
+    const POLL_PERIOD: Duration = VIRTUAL_BOX_MACHINE_LISTINGS_POLLING;
 
-    fn delivery_cadence(&self) -> DeliveryCadence {
-        DeliveryCadence::PeriodicPolling(PeriodicPolling::every(MACHINE_POLL_PERIOD))
+    type PollState = ();
+
+    async fn poll(
+        (): &Self::SourceInputs,
+        _poll_state: &mut (),
+    ) -> Result<Self, Self::SourceError> {
+        blocking_poll(scanned_machines).await
     }
 }
 

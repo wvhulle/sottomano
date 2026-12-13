@@ -70,6 +70,8 @@ pub struct UnwritableRules<'path> {
     pub kind: io::ErrorKind,
 }
 
+impl sottomano_system_readings::ShellSource for UnwritableRules<'_> {}
+
 #[derive(Debug, Clone)]
 enum WrittenRules {
     NothingWritten,

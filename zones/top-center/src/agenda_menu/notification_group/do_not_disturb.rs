@@ -12,7 +12,7 @@ use sottomano_panel_nodes::group_indicators::node_tree::{
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
     glyph_icons::phosphor::{Phosphor, Weight},
-    hover_cards::hover_card_body::hover_card_source_delivery::HoverCard,
+    hover_cards::hover_card_body::shown_hover_card::HoverCard,
     indicator_group_identity::NodeName,
     shell_theme::{
         engaged_looks::status_glyph, menu_row_metrics::menu_metrics, status_look::StatusLook,
@@ -136,7 +136,7 @@ impl CardedNode for DoNotDisturb {
         _parent_state: Self::ParentState<'node>,
     ) -> HoverCard {
         let quiet_schedule = from_parent.quiet_schedule;
-        let sections = { quiet_schedule.do_not_disturb_hover_card(clock) };
+        let sections = { quiet_schedule.do_not_disturb_hover_card(config, clock) };
         self.gestures(config, from_parent).hover_card(sections)
     }
 }

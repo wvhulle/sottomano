@@ -1,3 +1,5 @@
+use std::sync::Arc;
+
 use chrono::Locale;
 use corredo::popovers::{MenuRow, MenuRowContent};
 use iced::{Element, Subscription, widget::Space};
@@ -7,10 +9,9 @@ use sottomano_panel_nodes::group_indicators::{
         CardedNode, DrawPlacement, GroupState, IndicatorState, Liveness, NodeAction,
         NodeStateMessage, NodeValue, PanelItem, PanelNode,
     },
-    subscribed_snapshot::SubscribedSnapshot,
 };
 use sottomano_surfaces::{
-    background_runtime::{background_work::snapshot_subscription, clock::Clock},
+    background_runtime::{background_work::polled_subscription, clock::Clock},
     glyph_icons::{
         icon_glyph::IconGlyph,
         phosphor::{Phosphor, Weight},
@@ -18,8 +19,9 @@ use sottomano_surfaces::{
     hover_cards::{
         hover_card_body::{
             Caption, SectionBody, SectionContent, SectionTable, dictionary_table,
-            hover_card_source_delivery::HoverCard,
+            shown_hover_card::HoverCard,
         },
+        latest_source_value::LatestSourceValue,
         value_cells::LabeledValue,
     },
     indicator_group_identity::NodeName,
@@ -29,7 +31,7 @@ use sottomano_surfaces::{
     },
 };
 use sottomano_system_readings::{
-    SnapshotFetch,
+    Source,
     battery_power_profiles::upower_battery_state::{
         Battery, ChargeStatus, ChargerLimit, ChargerSupply,
     },
@@ -38,7 +40,7 @@ use sottomano_toml_config::{Config, severity::Severity};
 use uom::si::{f64::Power, power::watt};
 
 use super::{
-    PowerReadings, PowerRowFromParent, charger_connection::ChargerConnection,
+    PowerRowFromParent, charger_connection::ChargerConnection,
     power_profile::power_profile_control::PowerProfileControl,
 };
 
@@ -158,21 +160,23 @@ impl From<&PowerDraw> for SectionBody {
     }
 }
 
-pub fn power_draw(readings: &PowerReadings, profile: &PowerProfileControl) -> Option<PowerDraw> {
-    readings
-        .battery
+pub fn power_draw(
+    battery: &LatestSourceValue<Battery>,
+    profile: &PowerProfileControl,
+) -> Option<PowerDraw> {
+    battery
         .get()
         .map(|battery| PowerDraw::battery_draw(battery, profile.expected_draw()))
 }
 
 pub struct PowerFlow {
-    pub charger: SubscribedSnapshot<ChargerSupply>,
+    pub charger: LatestSourceValue<ChargerSupply>,
     pub state: IndicatorState,
 }
 
 #[derive(Debug, Clone)]
 pub enum PowerFlowMessage {
-    Charger(SnapshotFetch<ChargerSupply>),
+    Charger(Result<Arc<ChargerSupply>, <ChargerSupply as Source>::SourceError>),
     State(NodeStateMessage),
 }
 
@@ -205,10 +209,10 @@ impl PanelNode for PowerFlow {
             config: &'node Config,
             from_parent: PowerRowFromParent<'node>,
         ) -> Element<'node, PowerFlowMessage> {
-            NodeValue::from(&from_parent.readings.battery)
+            NodeValue::from(from_parent.battery)
                 .unlisted_while_missing()
                 .view(config, move |_battery| {
-                    match power_draw(from_parent.readings, from_parent.profile) {
+                    match power_draw(from_parent.battery, from_parent.profile) {
                         Some(draw) => panel_figures(
                             &config.theme.font,
                             draw.flow_label(config.calendar.locale),
@@ -223,19 +227,17 @@ impl PanelNode for PowerFlow {
             config: &Config,
             from_parent: PowerRowFromParent<'_>,
         ) -> Element<'node, PowerFlowMessage> {
-            let look = match power_draw(from_parent.readings, from_parent.profile) {
+            let look = match power_draw(from_parent.battery, from_parent.profile) {
                 Some(draw) => draw.connection().status_look(draw.unplugged_state()),
                 None => StatusLook::default(),
             };
 
-            IconGlyph::from(
-                match power_draw(from_parent.readings, from_parent.profile) {
-                    Some(draw) if draw.connection().feeds_from_charger() => {
-                        Phosphor::PlugCharging(Weight::Regular)
-                    }
-                    Some(_) | None => Phosphor::Lightning(Weight::Regular),
-                },
-            )
+            IconGlyph::from(match power_draw(from_parent.battery, from_parent.profile) {
+                Some(draw) if draw.connection().feeds_from_charger() => {
+                    Phosphor::PlugCharging(Weight::Regular)
+                }
+                Some(_) | None => Phosphor::Lightning(Weight::Regular),
+            })
             .view(config.theme.font.icon_size_px, look.glyph_color())
         }
 
@@ -263,7 +265,7 @@ impl PanelNode for PowerFlow {
     ) -> NodeAction<PowerFlowMessage> {
         match message {
             PowerFlowMessage::Charger(delivery) => {
-                self.charger.receive(delivery, clock);
+                self.charger.receive_polled(delivery, clock);
                 NodeAction::None
             }
             PowerFlowMessage::State(message) => self.state.update(message, parent_state),
@@ -277,7 +279,7 @@ impl PanelNode for PowerFlow {
     ) -> Subscription<PowerFlowMessage> {
         match self.state.liveness(parent_state) {
             Liveness::Open => {
-                snapshot_subscription::<ChargerSupply>(()).map(PowerFlowMessage::Charger)
+                polled_subscription::<ChargerSupply>(()).map(PowerFlowMessage::Charger)
             }
             Liveness::Shown | Liveness::Closed => Subscription::none(),
         }
@@ -296,10 +298,9 @@ impl CardedNode for PowerFlow {
         from_parent: Self::FromParent<'node>,
         _parent_state: Self::ParentState<'node>,
     ) -> HoverCard {
-        let readings = from_parent.readings;
         let profile = from_parent.profile;
         let sections = [
-            readings.battery.section(|battery| {
+            from_parent.battery.section(|battery| {
                 SectionBody::from(&PowerDraw::battery_draw(battery, profile.expected_draw()))
             }),
             self.charger.section(charger_supply_section),

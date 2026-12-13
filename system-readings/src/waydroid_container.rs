@@ -11,20 +11,19 @@ use tokio::fs;
 use zbus::{proxy, proxy::CacheProperties};
 
 use crate::{
-    SnapshotFetch, SnapshotSource,
+    PolledSource, PushedSource, Source,
     backing_service_availability::Availability,
     container_run_state::ContainerRunState,
     container_runtime_facts::ContainerMemoryUse,
-    delivery_cadence_drivers::{DeliveryCadence, PeriodicPolling},
     system_protocol_clients::{
         dbus_desktop_buses::SystemBus,
         inotify_file_presence::path_present,
-        protocol_peer_reconnects::subscribed,
+        peer_subscription::subscribed,
         sysfs_cgroup_memory::{CGROUP_ROOT, read_cgroup_memory},
     },
 };
 
-const WAYDROID_LISTING_POLLING: PeriodicPolling = PeriodicPolling::every(SESSION_POLL_PERIOD);
+const WAYDROID_LISTING_POLLING: Duration = SESSION_POLL_PERIOD;
 
 const SESSION_POLL_PERIOD: Duration = Duration::from_secs(5);
 const WAYDROID_PAYLOAD_CGROUP: &str = "lxc.payload.waydroid";
@@ -81,13 +80,17 @@ pub struct WaydroidProbe {
     pub container_availability: Availability,
 }
 
-impl SnapshotSource for WaydroidProbe {
-    type Error = Infallible;
-    type StreamInputs = ();
+impl Source for WaydroidProbe {
+    type SourceError = Infallible;
+    type SourceInputs = ();
 
     const NAME: &'static str = "Waydroid presence";
+}
 
-    fn snapshot_stream((): Self::StreamInputs) -> impl Stream<Item = SnapshotFetch<Self>> + Send {
+impl PushedSource for WaydroidProbe {
+    fn pushed_values(
+        (): Self::SourceInputs,
+    ) -> impl Stream<Item = Result<Self, Self::SourceError>> + Send + 'static {
         subscribed((), |()| {
             ready(Ok(path_present(waydroid_payload_cgroup()).map(
                 |presence| {
@@ -97,10 +100,6 @@ impl SnapshotSource for WaydroidProbe {
                 },
             )))
         })
-    }
-
-    fn delivery_cadence(&self) -> DeliveryCadence {
-        DeliveryCadence::LivePush
     }
 }
 
@@ -113,21 +112,28 @@ pub struct WaydroidListing {
     pub state: WaydroidState,
 }
 
-impl SnapshotSource for WaydroidListing {
-    type Error = Infallible;
-    type StreamInputs = SystemBus;
+impl Source for WaydroidListing {
+    type SourceError = Infallible;
+    type SourceInputs = SystemBus;
 
     const NAME: &'static str = "Waydroid state";
+}
 
-    fn snapshot_stream(system_bus: SystemBus) -> impl Stream<Item = SnapshotFetch<Self>> + Send {
-        WAYDROID_LISTING_POLLING.poll_deliveries(move || {
+impl PolledSource for WaydroidListing {
+    const POLL_PERIOD: Duration = WAYDROID_LISTING_POLLING;
+
+    type PollState = ();
+
+    async fn poll(
+        inputs: &Self::SourceInputs,
+        _poll_state: &mut (),
+    ) -> Result<Self, Self::SourceError> {
+        let system_bus: SystemBus = inputs.clone();
+        {
             let system_bus = system_bus.connection.clone();
             async move { Ok(read_waydroid_listing(&system_bus).await) }
-        })
-    }
-
-    fn delivery_cadence(&self) -> DeliveryCadence {
-        DeliveryCadence::PeriodicPolling(WAYDROID_LISTING_POLLING)
+        }
+        .await
     }
 }
 
@@ -212,20 +218,27 @@ async fn read_waydroid(system_bus: &zbus::Connection) -> WaydroidReadout {
     }
 }
 
-impl SnapshotSource for WaydroidReadout {
-    type Error = Infallible;
-    type StreamInputs = SystemBus;
+impl Source for WaydroidReadout {
+    type SourceError = Infallible;
+    type SourceInputs = SystemBus;
 
     const NAME: &'static str = "Waydroid";
+}
 
-    fn snapshot_stream(system_bus: SystemBus) -> impl Stream<Item = SnapshotFetch<Self>> + Send {
-        WAYDROID_LISTING_POLLING.poll_deliveries(move || {
+impl PolledSource for WaydroidReadout {
+    const POLL_PERIOD: Duration = WAYDROID_LISTING_POLLING;
+
+    type PollState = ();
+
+    async fn poll(
+        inputs: &Self::SourceInputs,
+        _poll_state: &mut (),
+    ) -> Result<Self, Self::SourceError> {
+        let system_bus: SystemBus = inputs.clone();
+        {
             let system_bus = system_bus.connection.clone();
             async move { Ok(read_waydroid(&system_bus).await) }
-        })
-    }
-
-    fn delivery_cadence(&self) -> DeliveryCadence {
-        DeliveryCadence::PeriodicPolling(WAYDROID_LISTING_POLLING)
+        }
+        .await
     }
 }

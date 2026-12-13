@@ -1,3 +1,5 @@
+use std::sync::Arc;
+
 use corredo::popovers::{MenuRow, MenuRowContent};
 use iced::{Element, Subscription};
 use sottomano_panel_nodes::group_indicators::{
@@ -6,17 +8,17 @@ use sottomano_panel_nodes::group_indicators::{
         CardedNode, DrawPlacement, GroupState, IndicatorState, Liveness, NodeAction,
         NodeStateMessage, NodeValue, PanelItem, PanelNode,
     },
-    subscribed_snapshot::SubscribedSnapshot,
 };
 use sottomano_surfaces::{
-    background_runtime::{background_work::snapshot_subscription, clock::Clock},
+    background_runtime::{background_work::polled_subscription, clock::Clock},
     glyph_icons::{
         icon_glyph::IconGlyph,
         phosphor::{Phosphor, Weight},
     },
     hover_cards::{
-        hover_card_body::{SectionBody, headed_table, hover_card_source_delivery::HoverCard},
+        hover_card_body::{SectionBody, headed_table, shown_hover_card::HoverCard},
         keyed_record_table::{ColumnHeading, TableRecord},
+        latest_source_value::LatestSourceValue,
     },
     indicator_group_identity::NodeName,
     localized_text::localized_quantities::Quantity,
@@ -25,7 +27,7 @@ use sottomano_surfaces::{
     },
 };
 use sottomano_system_readings::{
-    SnapshotFetch, SnapshotSource,
+    Source,
     cpu_memory_compute::memory_stall_pressure::{MemoryStallPressure, StallAverages},
 };
 use sottomano_toml_config::{Config, severity::Severity};
@@ -83,13 +85,13 @@ fn stall_level(pressure: &MemoryStallPressure) -> Severity {
 }
 
 pub struct StallPressure {
-    pub pressure: SubscribedSnapshot<MemoryStallPressure>,
+    pub pressure: LatestSourceValue<MemoryStallPressure>,
     pub state: IndicatorState,
 }
 
 #[derive(Debug, Clone)]
 pub enum StallPressureMessage {
-    Pressure(SnapshotFetch<MemoryStallPressure>),
+    Pressure(Result<Arc<MemoryStallPressure>, <MemoryStallPressure as Source>::SourceError>),
     State(NodeStateMessage),
 }
 
@@ -164,7 +166,7 @@ impl PanelNode for StallPressure {
     ) -> NodeAction<StallPressureMessage> {
         match message {
             StallPressureMessage::Pressure(delivery) => {
-                self.pressure.receive(delivery, clock);
+                self.pressure.receive_polled(delivery, clock);
                 let Some(pressure) = self.pressure.get() else {
                     return NodeAction::None;
                 };
@@ -188,7 +190,7 @@ impl PanelNode for StallPressure {
         match self.state.liveness(parent_state) {
             Liveness::Closed => Subscription::none(),
             Liveness::Open | Liveness::Shown => {
-                snapshot_subscription::<MemoryStallPressure>(()).map(StallPressureMessage::Pressure)
+                polled_subscription::<MemoryStallPressure>(()).map(StallPressureMessage::Pressure)
             }
         }
     }

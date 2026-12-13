@@ -2,6 +2,7 @@ use std::{
     collections::BTreeMap,
     iter::once,
     path::{Path, PathBuf},
+    sync::Arc,
 };
 
 use corredo::{
@@ -12,25 +13,24 @@ use iced::{
     Element, Subscription,
     widget::{Column, Row, Space},
 };
-use sottomano_panel_nodes::group_indicators::{
-    node_tree::{
-        CascadeGroup, DrawPlacement, GroupState, Liveness, NodeAction, NodeGestures,
-        NodeStateMessage, NodeValue, PanelNode, RestoredStates,
-    },
-    subscribed_snapshot::SubscribedSnapshot,
+use sottomano_panel_nodes::group_indicators::node_tree::{
+    CascadeGroup, DrawPlacement, GroupState, Liveness, NodeAction, NodeGestures, NodeStateMessage,
+    NodeValue, PanelNode, RestoredStates,
 };
 use sottomano_surfaces::{
-    background_runtime::{background_work::snapshot_subscription, clock::Clock},
+    background_runtime::{background_work::polled_subscription, clock::Clock},
     glyph_icons::{
         icon_glyph::IconGlyph,
         phosphor::{Phosphor, Weight},
     },
-    hover_cards::hover_card_body::hover_card_source_delivery::HoverCard,
+    hover_cards::{
+        hover_card_body::shown_hover_card::HoverCard, latest_source_value::LatestSourceValue,
+    },
     indicator_group_identity::{IndicatorGroupFamily, IndicatorGroupIdentity, NodeName},
     shell_theme::menu_row_metrics::menu_metrics,
 };
 use sottomano_system_readings::{
-    SnapshotFetch,
+    Source,
     disk_storage::{
         bcachefs_subvolume_usage::BcachefsSubvolumeUsage,
         block_filesystem_mounts::BlockFilesystemDiscovery,
@@ -100,7 +100,7 @@ fn subvolume_readers_live(card: &FilesystemCard) -> bool {
 }
 
 pub struct StorageSpaceGroup {
-    pub discovery: SubscribedSnapshot<BlockFilesystemDiscovery>,
+    pub discovery: LatestSourceValue<BlockFilesystemDiscovery>,
     pub cards: BTreeMap<PathBuf, FilesystemCard>,
     pub stored: RestoredStates,
     pub discovery_state: GroupState,
@@ -108,7 +108,9 @@ pub struct StorageSpaceGroup {
 
 #[derive(Debug, Clone)]
 pub enum StorageSpaceMessage {
-    Discovered(SnapshotFetch<BlockFilesystemDiscovery>),
+    Discovered(
+        Result<Arc<BlockFilesystemDiscovery>, <BlockFilesystemDiscovery as Source>::SourceError>,
+    ),
     Instance(PathBuf, FilesystemMessage),
     DiscoveryState(NodeStateMessage),
     Shared(NodeStateMessage),
@@ -118,7 +120,7 @@ impl StorageSpaceGroup {
     #[must_use]
     pub fn new() -> Self {
         Self {
-            discovery: SubscribedSnapshot::default(),
+            discovery: LatestSourceValue::default(),
             cards: BTreeMap::new(),
             stored: RestoredStates::Unrestored,
             discovery_state: GroupState::from(IndicatorGroupIdentity::sole(
@@ -287,7 +289,7 @@ impl PanelNode for StorageSpaceGroup {
     ) -> NodeAction<StorageSpaceMessage> {
         match message {
             StorageSpaceMessage::Discovered(delivery) => {
-                self.discovery.receive(delivery, clock);
+                self.discovery.receive_polled(delivery, clock);
                 self.reconcile_cards(config, clock)
             }
             StorageSpaceMessage::Instance(mount_point, message) => {
@@ -328,7 +330,7 @@ impl PanelNode for StorageSpaceGroup {
     ) -> Subscription<StorageSpaceMessage> {
         let card_feeds = self.cards.iter().map(|(mount_point, card)| {
             let usage = if usage_readers_live(card) {
-                snapshot_subscription::<FilesystemUsage>(card.mount.clone())
+                polled_subscription::<FilesystemUsage>(card.mount.clone())
                     .with(mount_point.clone())
                     .map(|(mount_point, delivery)| {
                         StorageSpaceMessage::Instance(
@@ -341,7 +343,7 @@ impl PanelNode for StorageSpaceGroup {
             };
             let subvolume_usage =
                 if card.mount.fs_type == BCACHEFS_FS_TYPE && subvolume_readers_live(card) {
-                    snapshot_subscription::<BcachefsSubvolumeUsage>(card.mount.clone())
+                    polled_subscription::<BcachefsSubvolumeUsage>(card.mount.clone())
                         .with(mount_point.clone())
                         .map(|(mount_point, delivery)| {
                             StorageSpaceMessage::Instance(
@@ -356,7 +358,7 @@ impl PanelNode for StorageSpaceGroup {
         });
         Subscription::batch(
             once(
-                snapshot_subscription::<BlockFilesystemDiscovery>(())
+                polled_subscription::<BlockFilesystemDiscovery>(())
                     .map(StorageSpaceMessage::Discovered),
             )
             .chain(card_feeds),

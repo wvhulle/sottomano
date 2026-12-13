@@ -1,3 +1,5 @@
+use std::sync::Arc;
+
 use corredo::popovers::{MenuRow, MenuRowContent};
 use iced::{Element, Subscription, widget::Space};
 use sottomano_panel_nodes::group_indicators::{
@@ -6,16 +8,16 @@ use sottomano_panel_nodes::group_indicators::{
         BusLink, CardedNode, DrawPlacement, GroupState, IndicatorState, Liveness, NodeAction,
         NodeStateMessage, NodeValue, PanelItem, PanelNode, Presence,
     },
-    subscribed_snapshot::SubscribedSnapshot,
 };
 use sottomano_surfaces::{
-    background_runtime::clock::Clock,
+    background_runtime::{background_work::pushed_subscription, clock::Clock},
     glyph_icons::{
         icon_glyph::IconGlyph,
         phosphor::{Phosphor, Weight},
     },
     hover_cards::{
-        hover_card_body::{SectionBody, dictionary_table, hover_card_source_delivery::HoverCard},
+        hover_card_body::{SectionBody, dictionary_table, shown_hover_card::HoverCard},
+        latest_source_value::LatestSourceValue,
         value_cells::LabeledValue,
     },
     indicator_group_identity::NodeName,
@@ -26,7 +28,7 @@ use sottomano_surfaces::{
     },
 };
 use sottomano_system_readings::{
-    SnapshotFetch, SnapshotSource, system_protocol_clients::dbus_desktop_buses::SessionBus,
+    Source, system_protocol_clients::dbus_desktop_buses::SessionBus,
     voice_dictation_input::notulist_dbus_interface_mismatch::NotulistInterfaceMismatch,
 };
 use sottomano_toml_config::{Config, severity::Severity};
@@ -57,14 +59,16 @@ fn interface_mismatch_rows(mismatch: &NotulistInterfaceMismatch) -> [LabeledValu
 }
 
 pub struct InterfaceMismatch {
-    pub mismatch: SubscribedSnapshot<NotulistInterfaceMismatch>,
+    pub mismatch: LatestSourceValue<NotulistInterfaceMismatch>,
     pub state: IndicatorState,
     pub session_bus: BusLink<SessionBus>,
 }
 
 #[derive(Debug, Clone)]
 pub enum InterfaceMismatchMessage {
-    Mismatch(SnapshotFetch<NotulistInterfaceMismatch>),
+    Mismatch(
+        Result<Arc<NotulistInterfaceMismatch>, <NotulistInterfaceMismatch as Source>::SourceError>,
+    ),
     State(NodeStateMessage),
 }
 
@@ -135,7 +139,7 @@ impl PanelNode for InterfaceMismatch {
     ) -> NodeAction<InterfaceMismatchMessage> {
         match message {
             InterfaceMismatchMessage::Mismatch(delivery) => {
-                self.mismatch.receive(delivery, clock);
+                self.mismatch.receive_pushed(delivery);
                 match self.mismatch.get() {
                     Some(_) => self.state.raised(
                         NodeAlert::from(MISMATCH_LOOK),
@@ -163,7 +167,7 @@ impl PanelNode for InterfaceMismatch {
             Liveness::Closed => Subscription::none(),
             Liveness::Open | Liveness::Shown => self
                 .session_bus
-                .snapshot_subscription::<NotulistInterfaceMismatch>(|bus| bus)
+                .subscription(pushed_subscription::<NotulistInterfaceMismatch>)
                 .map(InterfaceMismatchMessage::Mismatch),
         }
     }

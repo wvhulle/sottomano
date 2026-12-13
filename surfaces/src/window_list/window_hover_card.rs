@@ -4,7 +4,7 @@ use sottomano_system_readings::desktop_windows_apps::{
         Generation, NixPackageFacts, NixpkgsListing, Origin, PackageHomepage, PackageLicense,
         UpstreamState,
     },
-    nix_store_provenance::{
+    nix_store_packages::{
         LaunchPackaging, PackageRuntime, PackageVersion, ProfileProvider, StorePackage,
     },
     process_tree_inspection::{CgroupScope, Inspection, Launch, LaunchBinary},
@@ -21,31 +21,30 @@ use crate::{
 };
 
 pub fn inspection_section(inspection: &Inspection) -> SectionBody {
-    let provenance = &inspection.provenance;
-    let mut provenance_rows = Vec::new();
-    if let LaunchPackaging::Packaged { package, runtime } = &provenance.packaging {
-        provenance_rows.push(LabeledValue::new("Package", package.name.as_str()));
+    let mut package_rows = Vec::new();
+    if let LaunchPackaging::Packaged { package, runtime } = &inspection.packaging {
+        package_rows.push(LabeledValue::new("Package", package.name.as_str()));
         if let PackageRuntime::Separate(runtime) = runtime {
-            provenance_rows.push(versioned("Runtime", runtime));
+            package_rows.push(versioned("Runtime", runtime));
         }
     }
-    provenance_rows.extend(
-        provenance
+    package_rows.extend(
+        inspection
             .referenced
             .iter()
             .map(|referenced| versioned("Referenced", referenced)),
     );
-    if let ProfileProvider::Provided(profile) = &provenance.profile {
-        provenance_rows.push(LabeledValue::new("Profile", profile.as_str()));
+    if let ProfileProvider::Provided(profile) = &inspection.profile {
+        package_rows.push(LabeledValue::new("Profile", profile.as_str()));
     }
-    provenance_rows.extend(command(inspection));
-    if provenance_rows.is_empty() {
+    package_rows.extend(command(inspection));
+    if package_rows.is_empty() {
         return SectionBody {
             caption: Caption::Uncaptioned,
             content: SectionContent::Paragraph("no launch details recorded".into()),
         };
     }
-    SectionBody::from(dictionary_table(provenance_rows))
+    SectionBody::from(dictionary_table(package_rows))
 }
 
 pub fn nix_package_facts_section(nix_package_facts: &NixPackageFacts) -> SectionBody {

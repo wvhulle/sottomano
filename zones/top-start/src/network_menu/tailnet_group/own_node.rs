@@ -17,9 +17,9 @@ use sottomano_surfaces::{
     },
     hover_cards::{
         hover_card_body::{
-            Caption, SectionBody, SectionContent, dictionary_table,
-            hover_card_source_delivery::HoverCard,
+            Caption, SectionBody, SectionContent, dictionary_table, shown_hover_card::HoverCard,
         },
+        latest_source_value::LatestSourceValue,
         value_cells::LabeledValue,
     },
     indicator_group_identity::NodeName,
@@ -30,7 +30,7 @@ use sottomano_system_readings::network_connectivity::tailscale_status::{
 };
 use sottomano_toml_config::Config;
 
-use super::{TailnetReadings, running_presence};
+use super::running_presence;
 
 const NO_TAGS_TEXT: &str = "none";
 const BARE_WORD_TEXT: &str = "enabled";
@@ -124,14 +124,14 @@ pub struct OwnNode {
 impl OwnNode {
     pub const NAME: &str = "This machine";
 
-    pub fn presence(&self, readings: &TailnetReadings) -> Presence {
-        running_presence(&readings.tailscale)
+    pub fn presence(&self, tailscale: &LatestSourceValue<Tailscale>) -> Presence {
+        running_presence(tailscale)
     }
 }
 
 impl PanelNode for OwnNode {
     type Message = NodeStateMessage;
-    type FromParent<'parent> = &'parent TailnetReadings;
+    type FromParent<'parent> = &'parent LatestSourceValue<Tailscale>;
     type ParentState<'parent> = &'parent GroupState;
 
     fn view<'node>(
@@ -144,9 +144,9 @@ impl PanelNode for OwnNode {
     ) -> Element<'node, NodeStateMessage> {
         fn value_view<'node>(
             config: &'node Config,
-            readings: &'node TailnetReadings,
+            tailscale: &'node LatestSourceValue<Tailscale>,
         ) -> Element<'node, NodeStateMessage> {
-            NodeValue::from(&readings.tailscale).view(config, |tailscale| match tailscale {
+            NodeValue::from(tailscale).view(config, |tailscale| match tailscale {
                 Tailscale::Running(tailnet) => {
                     panel_text(&config.theme.font, own_tags_text(tailnet)).into()
                 }
@@ -197,9 +197,9 @@ impl CardedNode for OwnNode {
         from_parent: Self::FromParent<'node>,
         _parent_state: Self::ParentState<'node>,
     ) -> HoverCard {
-        let readings = from_parent;
+        let tailscale = from_parent;
         let sections = [
-            readings.tailscale.section(|tailscale| {
+            tailscale.section(|tailscale| {
                 let Tailscale::Running(tailnet) = tailscale else {
                     return SectionBody {
                         caption: Caption::Uncaptioned,
@@ -211,9 +211,9 @@ impl CardedNode for OwnNode {
                     LabeledValue::new("Tags", own_tags_text(tailnet)),
                 ]))
             }),
-            readings
-                .tailscale
-                .derived_section(|own: &OwnCapabilities| match own {
+            tailscale.titled_section("Capabilities", |tailscale_value| {
+                let own = &OwnCapabilities::from(tailscale_value);
+                match own {
                     OwnCapabilities::Running(capabilities) => {
                         let rows = capability_rows(capabilities);
                         if rows.is_empty() {
@@ -230,7 +230,8 @@ impl CardedNode for OwnNode {
                         caption: Caption::Uncaptioned,
                         content: SectionContent::Paragraph("Tailscale is not running".into()),
                     },
-                }),
+                }
+            }),
         ];
         self.gestures(config, from_parent).hover_card(sections)
     }

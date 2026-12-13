@@ -10,8 +10,7 @@ use sottomano_surfaces::{
     hover_cards::{
         MouseGesture,
         hover_card_body::{
-            Caption, Section, SectionBadge, SectionBody, SectionContent, dictionary_table,
-            hover_card_source_delivery::HoverCard,
+            Caption, SectionBody, SectionContent, dictionary_table, shown_hover_card::HoverCard,
         },
         value_cells::LabeledValue,
     },
@@ -27,8 +26,10 @@ use sottomano_system_readings::network_connectivity::{
 };
 use sottomano_toml_config::Config;
 
-use super::ethernet_port::EthernetPortReadings;
-use crate::network_menu::interface_address_sections::link_stats_rows;
+use super::ethernet_port::EthernetPortRowFromParent;
+use crate::network_menu::{
+    discovery_freshness::DiscoveryFreshness, interface_address_sections::link_stats_rows,
+};
 
 fn link_detail_section(port: &Port) -> SectionBody {
     let PortLink::Up(link) = &port.link else {
@@ -70,7 +71,7 @@ impl PortConnection {
 
 impl PanelNode for PortConnection {
     type Message = PortConnectionMessage;
-    type FromParent<'parent> = &'parent EthernetPortReadings;
+    type FromParent<'parent> = EthernetPortRowFromParent<'parent>;
     type ParentState<'parent> = &'parent GroupState;
 
     fn gestures<'node>(
@@ -78,8 +79,8 @@ impl PanelNode for PortConnection {
         _config: &'node Config,
         from_parent: Self::FromParent<'node>,
     ) -> NodeGestures<'node, PortConnectionMessage> {
-        let readings = from_parent;
-        let link_state = readings.port.link_state;
+        let row_input = from_parent;
+        let link_state = row_input.port.link_state;
         NodeGestures {
             gestures: vec![NodeGesture {
                 gesture: MouseGesture::LeftClick,
@@ -90,7 +91,7 @@ impl PanelNode for PortConnection {
                 .into(),
                 response: GestureResponse::Switches {
                     position: link_state.into(),
-                    message: PortConnectionMessage::Toggle(readings.port.name.clone()),
+                    message: PortConnectionMessage::Toggle(row_input.port.name.clone()),
                 },
             }],
         }
@@ -106,26 +107,25 @@ impl PanelNode for PortConnection {
     ) -> Element<'node, PortConnectionMessage> {
         fn value_view<'node>(
             config: &'node Config,
-            readings: &'node EthernetPortReadings,
+            row_input: EthernetPortRowFromParent<'node>,
             gestures: &NodeGestures<'node, PortConnectionMessage>,
         ) -> Element<'node, PortConnectionMessage> {
-            readings
-                .freshness
-                .value(&readings.port)
+            DiscoveryFreshness::from(row_input.discovery)
+                .value(row_input.port)
                 .view(config, |_| gestures.power_glyph().view(config))
         }
 
         fn icon_view<'node>(
             config: &Config,
-            readings: &EthernetPortReadings,
+            row_input: EthernetPortRowFromParent<'_>,
         ) -> Element<'node, PortConnectionMessage> {
-            let glyph = match readings.port.link_state {
+            let glyph = match row_input.port.link_state {
                 LinkPhase::Up => Phosphor::ToggleRight(Weight::Regular),
                 LinkPhase::Switching | LinkPhase::Down => Phosphor::ToggleLeft(Weight::Regular),
             };
             status_glyph(
                 glyph.into(),
-                StatusLook::from(readings.port.link_state),
+                StatusLook::from(row_input.port.link_state),
                 config.theme.font.icon_size_px,
             )
         }
@@ -186,17 +186,15 @@ impl CardedNode for PortConnection {
         from_parent: Self::FromParent<'node>,
         _parent_state: Self::ParentState<'node>,
     ) -> HoverCard {
-        let readings = from_parent;
+        let row_input = from_parent;
         let sections = [
-            Section {
-                title: "Port",
-                badge: SectionBadge::ShellBuilt,
-                body: SectionBody::from(dictionary_table([
-                    LabeledValue::new("Port", readings.port.name.as_str()),
-                    LabeledValue::new("Connection", readings.port.link_state.label()),
-                ])),
-            },
-            readings.port_detail_section(link_detail_section),
+            row_input.discovery.titled_section("Port", |_| {
+                SectionBody::from(dictionary_table([
+                    LabeledValue::new("Port", row_input.port.name.as_str()),
+                    LabeledValue::new("Connection", row_input.port.link_state.label()),
+                ]))
+            }),
+            row_input.port_detail_section(link_detail_section),
         ];
         self.gestures(config, from_parent).hover_card(sections)
     }

@@ -1,6 +1,7 @@
 use crate::{
     SourcePresence,
-    delivery_cadence_drivers::ChangeWatchFailure,
+    network_connectivity::internet_connectivity_gate::InternetUnreachable,
+    source_loops::{ChangeWatchFailure, nested_gate},
     system_protocol_clients::{dbus_desktop_buses::SystemBus, shell_command_output},
 };
 mod ccusage_billing_blocks;
@@ -35,14 +36,13 @@ pub use self::{
     },
 };
 use crate::{
-    SnapshotFetch, SnapshotSource,
+    Source,
     ai_usage_spend::{ccusage_cli_reports, subscription_plan::SubscriptionPlan},
     backing_service_availability::{Availability, AvailabilityStreams},
-    delivery_cadence_drivers::PeriodicPolling,
     network_connectivity::internet_connectivity_gate,
     system_protocol_clients::{
         dbus_desktop_buses::OnBus,
-        http_json_client::{self, HttpJsonClient},
+        http_json_client::{self},
         inotify_file_presence::path_present,
     },
 };
@@ -64,6 +64,7 @@ pub enum Error {
     Fetch(http_json_client::Error),
     Ccusage(ccusage_cli_reports::Error),
     UnknownCurrency(String),
+    Offline(InternetUnreachable),
 }
 
 impl Display for Error {
@@ -84,7 +85,14 @@ impl Display for Error {
             Error::Fetch(error) => write!(formatter, "{error}"),
             Error::Ccusage(error) => write!(formatter, "ccusage: {error}"),
             Error::UnknownCurrency(code) => write!(formatter, "unknown currency {code:?}"),
+            Error::Offline(reason) => write!(formatter, "{reason}"),
         }
+    }
+}
+
+impl From<InternetUnreachable> for Error {
+    fn from(reason: InternetUnreachable) -> Self {
+        Error::Offline(reason)
     }
 }
 
@@ -193,59 +201,35 @@ fn logged_out_kinds(credentials: &StoredSecret) -> Vec<LoginKind> {
     }
 }
 
-fn login_polls<S, F>(
-    polling: PeriodicPolling,
-    OnBus {
-        bus: system_bus,
-        inputs: credentials,
-    }: OnBus<SystemBus, PathBuf>,
+pub(super) fn login_online_gate(
+    account: &OnBus<SystemBus, PathBuf>,
     wanted: LoginKind,
-    poll: impl Fn(HttpJsonClient, PathBuf) -> F + Send + Clone + 'static,
-) -> impl Stream<Item = SnapshotFetch<S>> + Send
-where
-    S: SnapshotSource + PartialEq,
-    S::Error: From<http_json_client::Error> + From<Error>,
-    F: Future<Output = Result<S, S::Error>> + Send + 'static,
-{
-    let http_client = HttpJsonClient::default();
-    logins(credentials.clone())
-        .map(move |kind| {
+) -> impl Stream<Item = Result<(), Error>> + Send + 'static + use<> {
+    let system_bus = account.bus.clone();
+    nested_gate(
+        logins(account.inputs.clone()).map(move |kind| {
             if kind == wanted {
-                Availability::Available
+                Ok(())
             } else {
-                Availability::Unavailable
+                Err(Error::NoMatchingLogin)
             }
-        })
-        .while_available(
-            move || {
-                let credentials = credentials.clone();
-                let poll = poll.clone();
-                let http_client = http_client.clone();
-                internet_connectivity_gate::while_online(system_bus.clone(), move || {
-                    let credentials = credentials.clone();
-                    let poll = poll.clone();
-                    let http_client = http_client.clone();
-                    polling.poll_deliveries(move || {
-                        let credentials = credentials.clone();
-                        let poll = poll.clone();
-                        let http_client = http_client.clone();
-                        async move { poll(http_client, credentials).await }
-                    })
-                })
-            },
-            || Err(Error::NoMatchingLogin.into()),
-        )
+        }),
+        move || {
+            internet_connectivity_gate::online_gate(system_bus.clone())
+                .map(|access| access.map_err(Error::from))
+        },
+    )
 }
 
 fn local_log_samples<S, R>(
     logs: ClaudeLocalLogs,
     wanted_coverage: SubscriptionCoverage,
     samples: impl Fn(ClaudeLocalLogs) -> R + Send + Clone + 'static,
-) -> impl Stream<Item = SnapshotFetch<S>> + Send
+) -> impl Stream<Item = Result<S, S::SourceError>> + Send
 where
-    S: SnapshotSource<StreamInputs = ClaudeLocalLogs> + PartialEq,
-    S::Error: From<Error>,
-    R: Stream<Item = SnapshotFetch<S>> + Send,
+    S: Source<SourceInputs = ClaudeLocalLogs> + PartialEq,
+    S::SourceError: From<Error>,
+    R: Stream<Item = Result<S, S::SourceError>> + Send,
 {
     stream::once(ccusage_cli_reports::ccusage_availability()).while_available(
         move || {

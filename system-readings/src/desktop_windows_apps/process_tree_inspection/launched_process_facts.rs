@@ -1,15 +1,19 @@
 use std::path::PathBuf;
 
-use futures::{Stream, stream};
 use procfs::process::Process as Proc;
 use sottomano_compositor_model::compositor_window_facts::WindowAppId;
 use tokio::task::spawn_blocking;
 
 use crate::{
-    SnapshotFetch, SnapshotSource,
+    ReadOnceSource, Source,
     blocking_background_work::Panicked,
-    delivery_cadence_drivers::DeliveryCadence,
-    desktop_windows_apps::{nix_store_provenance::Provenance, process_tree_inspection::Error},
+    desktop_windows_apps::{
+        nix_store_packages::{
+            LaunchPackaging, ProfileProvider, StorePackage, launch_packaging, profile_provider,
+            referenced_packages,
+        },
+        process_tree_inspection::Error,
+    },
 };
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -63,36 +67,45 @@ pub struct Watched {
 pub struct Inspection {
     pub pid: i32,
     pub launch: Launch,
-    pub provenance: Provenance,
+    pub packaging: LaunchPackaging,
+    pub referenced: Vec<StorePackage>,
+    pub profile: ProfileProvider,
 }
 
 fn inspect(watched: &Watched) -> Option<Inspection> {
     let launch = launch(watched.pid)?;
-    let provenance = match &launch.binary {
-        LaunchBinary::Resolved(binary) => {
-            Provenance::trace_launch(binary, &launch.arguments, &watched.app_id)
-        }
-        LaunchBinary::Unreadable => Provenance::untraced(),
+    let LaunchBinary::Resolved(binary) = &launch.binary else {
+        return Some(Inspection {
+            pid: watched.pid,
+            launch,
+            packaging: LaunchPackaging::Unpackaged,
+            referenced: Vec::new(),
+            profile: ProfileProvider::OutsideProfiles,
+        });
     };
+    let packaging = launch_packaging(binary, &launch.arguments, &watched.app_id);
+    let referenced = referenced_packages(&packaging, binary, &launch.arguments);
+    let profile = profile_provider(binary);
     Some(Inspection {
         pid: watched.pid,
         launch,
-        provenance,
+        packaging,
+        referenced,
+        profile,
     })
 }
 
-impl SnapshotSource for Inspection {
-    type Error = Error;
-    type StreamInputs = Watched;
+impl Source for Inspection {
+    type SourceError = Error;
+    type SourceInputs = Watched;
 
     const NAME: &'static str = "Package";
+}
 
-    fn snapshot_stream(watched: Watched) -> impl Stream<Item = SnapshotFetch<Self>> + Send {
-        stream::once(Self::read(watched))
-    }
-
-    fn delivery_cadence(&self) -> DeliveryCadence {
-        DeliveryCadence::SingleRead
+impl ReadOnceSource for Inspection {
+    async fn read_once(inputs: &Self::SourceInputs) -> Result<Self, Self::SourceError> {
+        let watched: Watched = inputs.clone();
+        (Self::read(watched)).await
     }
 }
 

@@ -91,71 +91,58 @@ pub enum LaunchPackaging {
     },
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Provenance {
-    pub packaging: LaunchPackaging,
-    pub referenced: Vec<StorePackage>,
-    pub profile: ProfileProvider,
+#[must_use]
+pub fn launch_packaging(
+    binary: &Path,
+    arguments: &[String],
+    app_id: &WindowAppId,
+) -> LaunchPackaging {
+    let executing = package(binary);
+    let identified = match app_id {
+        WindowAppId::Reported(app_id) => {
+            let slug = app_slug(app_id);
+            candidates(executing.clone(), arguments)
+                .into_iter()
+                .find(|found| {
+                    let lowered_name = found.name.to_lowercase();
+                    lowered_name.starts_with(&slug) || slug.starts_with(&lowered_name)
+                })
+        }
+        WindowAppId::Unreported => None,
+    };
+    match identified.or_else(|| executing.clone()) {
+        None => LaunchPackaging::Unpackaged,
+        Some(package) => LaunchPackaging::Packaged {
+            runtime: match executing {
+                Some(exe) if exe.name != package.name => PackageRuntime::Separate(exe),
+                Some(_) | None => PackageRuntime::WithinPackage,
+            },
+            package,
+        },
+    }
 }
 
-impl Provenance {
-    #[must_use]
-    pub fn untraced() -> Self {
-        Self {
-            packaging: LaunchPackaging::Unpackaged,
-            referenced: Vec::new(),
-            profile: ProfileProvider::OutsideProfiles,
-        }
-    }
-
-    #[must_use]
-    pub fn trace_launch(binary: &Path, arguments: &[String], app_id: &WindowAppId) -> Self {
-        let executing = package(binary);
-        let candidates = candidates(executing.clone(), arguments);
-        let identified = match app_id {
-            WindowAppId::Reported(app_id) => {
-                let slug = app_slug(app_id);
-                candidates
-                    .iter()
-                    .find(|found| {
-                        let lowered_name = found.name.to_lowercase();
-                        lowered_name.starts_with(&slug) || slug.starts_with(&lowered_name)
-                    })
-                    .cloned()
-            }
-            WindowAppId::Unreported => None,
-        };
-        let packaging = match identified.or_else(|| executing.clone()) {
-            None => LaunchPackaging::Unpackaged,
-            Some(package) => LaunchPackaging::Packaged {
-                runtime: match executing {
-                    Some(exe) if exe.name != package.name => PackageRuntime::Separate(exe),
-                    Some(_) | None => PackageRuntime::WithinPackage,
-                },
-                package,
-            },
-        };
-        let shown_names: Vec<&str> = match &packaging {
-            LaunchPackaging::Unpackaged => Vec::new(),
-            LaunchPackaging::Packaged {
-                package,
-                runtime: PackageRuntime::WithinPackage,
-            } => vec![package.name.as_str()],
-            LaunchPackaging::Packaged {
-                package,
-                runtime: PackageRuntime::Separate(runtime),
-            } => vec![package.name.as_str(), runtime.name.as_str()],
-        };
-        let referenced = candidates
-            .into_iter()
-            .filter(|found| !shown_names.contains(&found.name.as_str()))
-            .collect();
-        Self {
-            referenced,
-            profile: profile(binary),
-            packaging,
-        }
-    }
+#[must_use]
+pub fn referenced_packages(
+    packaging: &LaunchPackaging,
+    binary: &Path,
+    arguments: &[String],
+) -> Vec<StorePackage> {
+    let shown_names: Vec<&str> = match packaging {
+        LaunchPackaging::Unpackaged => Vec::new(),
+        LaunchPackaging::Packaged {
+            package,
+            runtime: PackageRuntime::WithinPackage,
+        } => vec![package.name.as_str()],
+        LaunchPackaging::Packaged {
+            package,
+            runtime: PackageRuntime::Separate(runtime),
+        } => vec![package.name.as_str(), runtime.name.as_str()],
+    };
+    candidates(package(binary), arguments)
+        .into_iter()
+        .filter(|found| !shown_names.contains(&found.name.as_str()))
+        .collect()
 }
 
 fn candidates(executing: Option<StorePackage>, arguments: &[String]) -> Vec<StorePackage> {
@@ -183,7 +170,8 @@ fn store_paths(argument: &str) -> impl Iterator<Item = StorePackage> + '_ {
         .filter_map(StorePackage::parse)
 }
 
-fn profile(exe: &Path) -> ProfileProvider {
+#[must_use]
+pub fn profile_provider(exe: &Path) -> ProfileProvider {
     let Some(installed) = package(exe) else {
         return ProfileProvider::OutsideProfiles;
     };
@@ -195,7 +183,7 @@ fn profile(exe: &Path) -> ProfileProvider {
             canonicalize(&root)
                 .inspect_err(|resolve_failure| {
                     tracing::debug!(
-                        "nix provenance: cannot resolve profile {}: {resolve_failure}",
+                        "nix packages: cannot resolve profile {}: {resolve_failure}",
                         root.display()
                     );
                 })
@@ -207,10 +195,10 @@ fn profile(exe: &Path) -> ProfileProvider {
 
 fn profile_roots() -> impl Iterator<Item = PathBuf> {
     let user = var("USER")
-        .inspect_err(|user_failure| tracing::debug!("nix provenance: USER: {user_failure}"))
+        .inspect_err(|user_failure| tracing::debug!("nix packages: USER: {user_failure}"))
         .ok();
     let home = var("HOME")
-        .inspect_err(|home_failure| tracing::debug!("nix provenance: HOME: {home_failure}"))
+        .inspect_err(|home_failure| tracing::debug!("nix packages: HOME: {home_failure}"))
         .ok();
     [
         user.map(|user| PathBuf::from(format!("/etc/profiles/per-user/{user}"))),
@@ -246,7 +234,7 @@ fn hops(start: PathBuf) -> impl Iterator<Item = PathBuf> {
             Err(link_failure) if link_failure.kind() == ErrorKind::InvalidInput => return None,
             Err(link_failure) => {
                 tracing::debug!(
-                    "nix provenance: cannot follow {}: {link_failure}",
+                    "nix packages: cannot follow {}: {link_failure}",
                     current.display()
                 );
                 return None;

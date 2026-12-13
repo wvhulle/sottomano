@@ -9,8 +9,8 @@ use iced::{Element, widget::Space};
 use sottomano_panel_nodes::group_indicators::{
     gauge::percent_fill,
     node_tree::{
-        CardedNode, DrawPlacement, GroupState, IndicatorState, NodeAction, NodeStateMessage,
-        NodeValue, PanelItem, PanelNode,
+        CardedNode, DrawPlacement, GroupState, IndicatorState, MissingCause, NodeAction,
+        NodeStateMessage, NodeValue, PanelItem, PanelNode,
     },
 };
 use sottomano_surfaces::{
@@ -21,9 +21,9 @@ use sottomano_surfaces::{
     },
     hover_cards::{
         hover_card_body::{
-            Caption, SectionBody, SectionContent, dictionary_table,
-            hover_card_source_delivery::HoverCard,
+            Caption, SectionBody, SectionContent, dictionary_table, shown_hover_card::HoverCard,
         },
+        latest_source_value::{LatestSourceValue, combined_section},
         value_cells::LabeledValue,
     },
     indicator_group_identity::NodeName,
@@ -31,16 +31,16 @@ use sottomano_surfaces::{
     shell_theme::{menu_row_metrics::menu_metrics, themed_text::panel_figures},
 };
 use sottomano_system_readings::{
-    SnapshotSource,
+    Source,
     disk_storage::{
         bcachefs_subvolume_usage::{BcachefsSubvolume, BcachefsSubvolumeUsage, SubvolumeMount},
-        mounted_filesystem_usage::MountAccess,
+        mounted_filesystem_usage::{FilesystemUsage, MountAccess},
     },
 };
 use sottomano_toml_config::Config;
 use uom::si::f64::Ratio;
 
-use super::{SUBVOLUME_USAGE_GLYPH, mounted_filesystem_group::FilesystemReadings};
+use super::SUBVOLUME_USAGE_GLYPH;
 
 struct SubvolumeUsageIndicator<'view> {
     pub subvolume: &'view BcachefsSubvolume,
@@ -142,14 +142,18 @@ pub struct SubvolumeSpace {
     pub state: IndicatorState,
 }
 
+#[derive(Clone, Copy)]
+pub struct SubvolumeFromParent<'parent> {
+    pub subvolume_usage: &'parent LatestSourceValue<BcachefsSubvolumeUsage>,
+    pub usage: &'parent LatestSourceValue<FilesystemUsage>,
+}
+
 impl SubvolumeSpace {
     fn subvolume<'node>(
         &self,
-        readings: &'node FilesystemReadings,
+        subvolume_usage: &'node BcachefsSubvolumeUsage,
     ) -> Option<&'node BcachefsSubvolume> {
-        readings
-            .subvolume_usage
-            .get()?
+        subvolume_usage
             .subvolumes
             .iter()
             .find(|subvolume| subvolume.path == self.path)
@@ -158,10 +162,10 @@ impl SubvolumeSpace {
     fn value_view<'node>(
         &'node self,
         config: &'node Config,
-        readings: &'node FilesystemReadings,
+        subvolume_usage: &'node LatestSourceValue<BcachefsSubvolumeUsage>,
     ) -> Element<'node, NodeStateMessage> {
-        NodeValue::from(&readings.subvolume_usage).view(config, |_usage| {
-            match self.subvolume(readings) {
+        NodeValue::from(subvolume_usage).view(config, |subvolumes| {
+            match self.subvolume(subvolumes) {
                 Some(subvolume) => panel_figures(
                     &config.theme.font,
                     Quantity::size(subvolume.used).localized_text(config.calendar.locale),
@@ -175,7 +179,7 @@ impl SubvolumeSpace {
 
 impl PanelNode for SubvolumeSpace {
     type Message = NodeStateMessage;
-    type FromParent<'parent> = &'parent FilesystemReadings;
+    type FromParent<'parent> = SubvolumeFromParent<'parent>;
     type ParentState<'parent> = &'parent GroupState;
 
     fn view<'node>(
@@ -195,14 +199,14 @@ impl PanelNode for SubvolumeSpace {
             DrawPlacement::MenuRow(layout) | DrawPlacement::MenuHeader(layout) => MenuRow::new(
                 MenuRowContent::new(self.name().to_string())
                     .icon(move |_engagement| icon_view(config))
-                    .value(self.value_view(config, from_parent))
+                    .value(self.value_view(config, from_parent.subvolume_usage))
                     .toggles(self.state.toggles(config, parent_state)),
             )
             .view(layout, menu_metrics(config)),
             DrawPlacement::PanelItem => PanelItem::new(icon_view(config))
-                .value(self.value_view(config, from_parent))
+                .value(self.value_view(config, from_parent.subvolume_usage))
                 .view(&self.state, parent_state, config),
-            DrawPlacement::Handle(_) => self.value_view(config, from_parent),
+            DrawPlacement::Handle(_) => self.value_view(config, from_parent.subvolume_usage),
         }
     }
 
@@ -229,25 +233,25 @@ impl CardedNode for SubvolumeSpace {
         from_parent: Self::FromParent<'node>,
         _parent_state: Self::ParentState<'node>,
     ) -> HoverCard {
-        let readings = from_parent;
-        let sections = [readings.subvolume_usage.section(|_| {
-            let Some(subvolume) = self.subvolume(readings) else {
-                return SectionBody {
-                    caption: Caption::Uncaptioned,
-                    content: SectionContent::Paragraph("the subvolume is no longer listed".into()),
+        let sections = [combined_section(
+            BcachefsSubvolumeUsage::NAME,
+            from_parent.subvolume_usage,
+            from_parent.usage,
+            |subvolumes, usage| {
+                let Some(subvolume) = self.subvolume(subvolumes) else {
+                    return SectionBody {
+                        caption: Caption::Uncaptioned,
+                        content: SectionContent::Paragraph(
+                            "the subvolume is no longer listed".into(),
+                        ),
+                    };
                 };
-            };
-            let Some(usage) = readings.usage.get() else {
-                return SectionBody {
-                    caption: Caption::Uncaptioned,
-                    content: SectionContent::Paragraph("the pool size is not read yet".into()),
-                };
-            };
-            SectionBody::from(&SubvolumeUsageIndicator {
-                subvolume,
-                pool_total: usage.total,
-            })
-        })];
+                SectionBody::from(&SubvolumeUsageIndicator {
+                    subvolume,
+                    pool_total: usage.total,
+                })
+            },
+        )];
         self.gestures(config, from_parent).hover_card(sections)
     }
 }
@@ -258,7 +262,7 @@ pub struct SubvolumeUsageFailure {
 
 impl PanelNode for SubvolumeUsageFailure {
     type Message = NodeStateMessage;
-    type FromParent<'parent> = &'parent FilesystemReadings;
+    type FromParent<'parent> = &'parent LatestSourceValue<BcachefsSubvolumeUsage>;
     type ParentState<'parent> = &'parent GroupState;
 
     fn view<'node>(
@@ -271,12 +275,11 @@ impl PanelNode for SubvolumeUsageFailure {
     ) -> Element<'node, NodeStateMessage> {
         fn value_view<'node>(
             config: &'node Config,
-            readings: &'node FilesystemReadings,
+            subvolume_usage: &'node LatestSourceValue<BcachefsSubvolumeUsage>,
         ) -> Element<'node, NodeStateMessage> {
-            match readings.subvolume_usage.failure() {
-                Some(failure) => {
-                    NodeValue::from(failure).view(config, |_usage| Space::new().into())
-                }
+            match subvolume_usage.failure() {
+                Some(_read_failure) => NodeValue::<()>::Missing(MissingCause::Failed)
+                    .view(config, |()| Space::new().into()),
                 None => Space::new().into(),
             }
         }
@@ -323,8 +326,7 @@ impl CardedNode for SubvolumeUsageFailure {
         from_parent: Self::FromParent<'node>,
         _parent_state: Self::ParentState<'node>,
     ) -> HoverCard {
-        let readings = from_parent;
-        let sections = { readings.subvolume_usage.section(subvolume_usage_section) };
+        let sections = from_parent.section(subvolume_usage_section);
         self.gestures(config, from_parent).hover_card([sections])
     }
 }

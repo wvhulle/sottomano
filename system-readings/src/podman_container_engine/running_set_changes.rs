@@ -1,5 +1,4 @@
 use std::{
-    future::Future,
     io,
     time::{Duration, SystemTime},
 };
@@ -9,15 +8,8 @@ use serde::Deserialize;
 use systemd::journal::Journal;
 
 use crate::{
-    SnapshotFetch, SnapshotSource,
-    delivery_cadence_drivers::{
-        CarriedRead, PeriodicPolling, SamplingNeed, triggered_deliveries_with_recheck,
-    },
-    podman_container_engine::libpod_running_containers::ENGINE_POLL_PERIOD,
-    system_protocol_clients::{
-        journal_follow::{JournalEvent, JournalFollowError, journal_windows},
-        protocol_peer_reconnects::subscribed,
-    },
+    source_loops::debounced,
+    system_protocol_clients::journal_follow::{JournalEvent, JournalFollowError, journal_windows},
 };
 
 const PODMAN_TYPE_FIELD: &str = "PODMAN_TYPE";
@@ -63,27 +55,8 @@ impl JournalEvent for RunningSetChange {
 }
 
 pub(crate) fn running_set_triggers() -> impl Stream<Item = Result<(), JournalFollowError>> + Send {
-    subscribed((), |()| async { Ok(journal_windows::<RunningSetChange>()) })
-        .map(|window| window.map(drop))
-}
-
-pub(crate) fn deliveries_on_running_set_changes<Source, State, ReadFuture>(
-    carried_state: State,
-    read: impl FnMut(State) -> ReadFuture + Send + 'static,
-    sampling_need: fn(&Result<Source, Source::Error>) -> SamplingNeed,
-) -> impl Stream<Item = SnapshotFetch<Source>> + Send
-where
-    Source: SnapshotSource + PartialEq,
-    State: Send + 'static,
-    JournalFollowError: Into<Source::Error>,
-    ReadFuture: Future<Output = CarriedRead<State, Result<Source, Source::Error>>> + Send + 'static,
-{
-    triggered_deliveries_with_recheck(
-        running_set_triggers(),
+    debounced(
+        journal_windows::<RunningSetChange>().map(|window| window.map(drop)),
         TRIGGER_BURST_GAP,
-        PeriodicPolling::every(ENGINE_POLL_PERIOD),
-        carried_state,
-        read,
-        sampling_need,
     )
 }

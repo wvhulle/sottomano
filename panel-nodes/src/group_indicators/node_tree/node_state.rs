@@ -16,8 +16,8 @@ use sottomano_surfaces::{
         phosphor::{Phosphor, Weight},
     },
     hover_cards::{
-        HoverCardMessage, HoverTarget, IndicatorKey,
-        hover_card_body::hover_card_source_delivery::AlertWatch, hoverable,
+        HoverCardMessage, HoverTarget, IndicatorKey, hover_card_body::shown_hover_card::AlertWatch,
+        hoverable,
     },
     indicator_group_identity::{IndicatorGroupIdentity, NodeName},
     menu_handles::{

@@ -5,7 +5,7 @@ use sottomano_panel_nodes::{
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
     hover_cards::{
-        hover_card_body::{Section, SectionBadge, SectionBody, dictionary_table},
+        hover_card_body::{SectionBody, dictionary_table},
         value_cells::{LabeledValue, ValueCell},
     },
     localized_text::localized_time::LocalizedTimeFormat,
@@ -51,13 +51,12 @@ fn hibernate_delay_cell(system_delay: HibernateDelay) -> ValueCell {
     }
 }
 
-pub(super) fn schedule_section(
-    section_title: &'static str,
+pub(super) fn schedule_body(
     resolved: ResolvedStage,
     screen_off_override: ScreenOffOverride,
     system_delay: Option<HibernateDelay>,
     clock: Clock,
-) -> Section {
+) -> SectionBody {
     let counted_from = LabeledValue::new("Counted from", counted_from_text(resolved.counted_from));
     let schedule_rows = match resolved.schedule {
         StageSchedule::Off => vec![LabeledValue::new("State", "disabled")],
@@ -113,11 +112,7 @@ pub(super) fn schedule_section(
         )),
         ScreenOffOverride::FollowsSlider => None,
     };
-    Section {
-        title: section_title,
-        badge: SectionBadge::ShellBuilt,
-        body: SectionBody::from(dictionary_table(
-            schedule_rows.into_iter().chain(quiet_hours_row),
-        )),
-    }
+    SectionBody::from(dictionary_table(
+        schedule_rows.into_iter().chain(quiet_hours_row),
+    ))
 }

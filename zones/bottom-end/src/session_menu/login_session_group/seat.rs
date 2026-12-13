@@ -18,20 +18,18 @@ use sottomano_surfaces::{
     },
     hover_cards::{
         hover_card_body::{
-            Caption, SectionBody, SectionContent, dictionary_table,
-            hover_card_source_delivery::HoverCard,
+            Caption, SectionBody, SectionContent, dictionary_table, shown_hover_card::HoverCard,
         },
+        latest_source_value::LatestSourceValue,
         value_cells::{LabeledValue, ValueCell},
     },
     indicator_group_identity::NodeName,
     shell_theme::{menu_row_metrics::menu_metrics, themed_text::panel_text},
 };
 use sottomano_system_readings::login_session_presence::logind_session_facts::{
-    HardwareSeat, SessionConsole, VirtualTerminal,
+    HardwareSeat, SessionConsole, SessionIdentity, VirtualTerminal,
 };
 use sottomano_toml_config::Config;
-
-use super::LoginSessionReadings;
 
 pub(super) const SEAT_NAME: &str = "Seat";
 
@@ -84,7 +82,7 @@ pub struct SeatRow {
 
 impl PanelNode for SeatRow {
     type Message = NodeStateMessage;
-    type FromParent<'parent> = &'parent LoginSessionReadings;
+    type FromParent<'parent> = &'parent LatestSourceValue<SessionIdentity>;
     type ParentState<'parent> = &'parent GroupState;
 
     fn view<'node>(
@@ -97,9 +95,9 @@ impl PanelNode for SeatRow {
     ) -> Element<'node, NodeStateMessage> {
         fn value_view<'node>(
             config: &'node Config,
-            readings: &'node LoginSessionReadings,
+            session_identity: &'node LatestSourceValue<SessionIdentity>,
         ) -> Element<'node, NodeStateMessage> {
-            NodeValue::from(&readings.identity).view(config, |identity| {
+            NodeValue::from(session_identity).view(config, |identity| {
                 let seat_text = match identity.virtual_terminal {
                     VirtualTerminal::Console(console) => format!("tty{console}"),
                     VirtualTerminal::NoConsole => identity.seat.clone(),
@@ -155,10 +153,17 @@ impl CardedNode for SeatRow {
         from_parent: Self::FromParent<'node>,
         _parent_state: Self::ParentState<'node>,
     ) -> HoverCard {
-        let readings = from_parent;
+        let session_identity = from_parent;
         self.gestures(config, from_parent).hover_card(
-            once(readings.identity.derived_section(hardware_seat_section)).chain(once(
-                readings.identity.derived_section(session_console_section),
+            once(
+                session_identity.titled_section("Hardware seat", |identity_value| {
+                    hardware_seat_section(&HardwareSeat::from(identity_value))
+                }),
+            )
+            .chain(once(
+                session_identity.titled_section("Virtual console", |identity_value| {
+                    session_console_section(&SessionConsole::from(identity_value))
+                }),
             )),
         )
     }

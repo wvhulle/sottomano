@@ -1,4 +1,4 @@
-use std::path::PathBuf;
+use std::{path::PathBuf, sync::Arc};
 
 use bytesize::ByteSize;
 use sottomano_bottom_end_zone::{
@@ -30,7 +30,7 @@ pub fn seed(_clock: Clock) -> MenuSeed {
         topic: GroupMenuTopic::Virtualization,
         position: Position::Top,
         families: vec![IndicatorGroupFamily::LxcContainers],
-        messages: [LxcContainersMessage::Detail(Ok(FamilyDetails {
+        messages: [LxcContainersMessage::Detail(Ok(Arc::new(FamilyDetails {
             details: vec![
                 LxcContainer {
                     listing: LxcContainerListing {
@@ -55,7 +55,7 @@ pub fn seed(_clock: Clock) -> MenuSeed {
                     )),
                 },
             ],
-        }))]
+        })))]
         .into_iter()
         .map(|message| {
             PanelMenusMessage::BottomEnd(BottomEndMessage::Virtualization(

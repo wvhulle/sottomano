@@ -13,8 +13,8 @@ use sottomano_surfaces::{
     glyph_icons::phosphor::{Phosphor, Weight},
     hover_cards::{
         hover_card_body::{
-            Caption, Section, SectionBadge, SectionBody, SectionContent, dictionary_table,
-            hover_card_source_delivery::HoverCard,
+            Caption, Section, SectionBody, SectionContent, dictionary_table,
+            shown_hover_card::HoverCard,
         },
         value_cells::{LabeledValue, ValueCell},
     },
@@ -30,8 +30,11 @@ use sottomano_surfaces::{
         themed_text::panel_figures,
     },
 };
-use sottomano_system_readings::login_session_presence::focus_time_ledger::{
-    Accounting, FocusUnit, Interval, ScreenRun, UnitTotal,
+use sottomano_system_readings::{
+    ShellSource,
+    login_session_presence::focus_time_ledger::{
+        Accounting, FocusUnit, Interval, ScreenRun, UnitTotal,
+    },
 };
 use sottomano_toml_config::{
     Config,
@@ -39,7 +42,7 @@ use sottomano_toml_config::{
 };
 
 use super::{
-    FocusAlertMessage, SessionFocusReadings, WarningSnooze, focus_alerts::break_action_buttons,
+    FocusAlertMessage, SessionFocusState, WarningSnooze, focus_alerts::break_action_buttons,
 };
 
 pub const FOCUS_SESSION_NAME: &str = "Current focus";
@@ -48,6 +51,8 @@ pub struct FocusSession<'view> {
     pub accounting: Accounting<'view>,
     pub snooze: WarningSnooze,
 }
+
+impl ShellSource for FocusSession<'_> {}
 
 impl FocusSession<'_> {
     pub(super) fn snoozed_until(&self, now: DateTime<Utc>) -> Option<DateTime<Utc>> {
@@ -139,14 +144,31 @@ impl FocusSession<'_> {
         }
     }
 
-    pub fn sections(&self, now: DateTime<Utc>) -> Vec<Section> {
-        let mut sections = self.current_session_sections(now);
-        sections.push(Section {
-            title: "Session alerts",
-            badge: SectionBadge::ShellBuilt,
-            body: self.session_alerts(),
-        });
-        sections
+    pub fn sections(&self, config: &Config, clock: Clock) -> Vec<Section> {
+        let current_session = match self.current_session_body(clock.utc()) {
+            Some(_) => vec![Section::shell(
+                "Current session",
+                self,
+                config,
+                clock,
+                |session, _config, clock| {
+                    session
+                        .current_session_body(clock.utc())
+                        .expect("the session had rows a moment ago")
+                },
+            )],
+            None => Vec::new(),
+        };
+        current_session
+            .into_iter()
+            .chain([Section::shell(
+                "Session alerts",
+                self,
+                config,
+                clock,
+                |session, _config, _clock| session.session_alerts(),
+            )])
+            .collect()
     }
 
     pub(super) fn long_session_toast(
@@ -167,7 +189,7 @@ impl FocusSession<'_> {
             .into()
     }
 
-    fn current_session_sections(&self, now: DateTime<Utc>) -> Vec<Section> {
+    fn current_session_body(&self, now: DateTime<Utc>) -> Option<SectionBody> {
         let last_break = self.accounting.last_break(now);
         let entries = [
             self.accounting.screen_run(now).map(|ScreenRun { since }| {
@@ -201,20 +223,16 @@ impl FocusSession<'_> {
         ];
         let session_rows: Vec<LabeledValue> = entries.into_iter().flatten().collect();
         if session_rows.is_empty() {
-            return Vec::new();
+            return None;
         }
-        vec![Section {
-            title: "Current session",
-            badge: SectionBadge::ShellBuilt,
-            body: SectionBody {
-                caption: Caption::Captioned(
-                    "Active means recent keyboard or pointer input. The count starts when the \
-                     last break ended; the break rows show what counts as one."
-                        .to_owned(),
-                ),
-                content: SectionContent::Table(dictionary_table(session_rows)),
-            },
-        }]
+        Some(SectionBody {
+            caption: Caption::Captioned(
+                "Active means recent keyboard or pointer input. The count starts when the last \
+                 break ended; the break rows show what counts as one."
+                    .to_owned(),
+            ),
+            content: SectionContent::Table(dictionary_table(session_rows)),
+        })
     }
 }
 
@@ -231,7 +249,7 @@ impl FocusSession<'_> {
     }
 }
 
-impl SessionFocusReadings {
+impl SessionFocusState {
     pub(super) fn focus_session<'view>(&'view self, config: &'view Config) -> FocusSession<'view> {
         FocusSession {
             accounting: self
@@ -250,13 +268,13 @@ pub struct FocusSessionRun {
 impl FocusSessionRun {
     pub fn icon_view<'node, Message: 'node>(
         config: &Config,
-        readings: &SessionFocusReadings,
+        focus_state: &SessionFocusState,
         clock: Clock,
     ) -> Element<'node, Message> {
         status_glyph(
             Phosphor::UserFocus(Weight::Regular).into(),
             StatusLook {
-                severity: readings.focus_session(config).severity(clock.utc()),
+                severity: focus_state.focus_session(config).severity(clock.utc()),
                 ..StatusLook::default()
             },
             config.theme.font.icon_size_px,
@@ -265,10 +283,10 @@ impl FocusSessionRun {
 
     pub fn value_view<'node, Message: 'node>(
         config: &Config,
-        readings: &SessionFocusReadings,
+        focus_state: &SessionFocusState,
         clock: Clock,
     ) -> Element<'node, Message> {
-        let whole_minutes = readings
+        let whole_minutes = focus_state
             .focus_session(config)
             .run_length(clock.utc())
             .map(|run_length| TimeDelta::minutes(run_length.num_minutes()));
@@ -285,7 +303,7 @@ impl FocusSessionRun {
 
 impl PanelNode for FocusSessionRun {
     type Message = FocusAlertMessage;
-    type FromParent<'parent> = &'parent SessionFocusReadings;
+    type FromParent<'parent> = &'parent SessionFocusState;
     type ParentState<'parent> = &'parent GroupState;
 
     fn view<'node>(
@@ -339,11 +357,11 @@ impl CardedNode for FocusSessionRun {
         from_parent: Self::FromParent<'node>,
         _parent_state: Self::ParentState<'node>,
     ) -> HoverCard {
-        let readings = from_parent;
+        let focus_state = from_parent;
         let sections: Vec<Section> = {
-            readings
+            focus_state
                 .focus_session(config)
-                .sections(clock.utc())
+                .sections(config, clock)
                 .into_iter()
                 .collect()
         };

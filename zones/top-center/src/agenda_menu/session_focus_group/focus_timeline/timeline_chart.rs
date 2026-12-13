@@ -10,8 +10,8 @@ use sottomano_surfaces::{
     background_runtime::clock::Clock,
     glyph_icons::phosphor::{Phosphor, Weight},
     hover_cards::hover_card_body::{
-        Caption, Section, SectionBadge, SectionBody, SectionContent,
-        hover_card_figure_payloads::timeline_widget, hover_card_source_delivery::HoverCard,
+        Caption, Section, SectionBody, SectionContent, hover_card_figure_payloads::timeline_widget,
+        shown_hover_card::HoverCard,
     },
     indicator_group_identity::NodeName,
     shell_theme::{
@@ -25,7 +25,7 @@ use sottomano_toml_config::Config;
 
 use super::break_log::BreakLog;
 use crate::agenda_menu::session_focus_group::{
-    FocusAlertMessage, SessionFocusReadings, focus_alerts::break_action_buttons,
+    FocusAlertMessage, SessionFocusState, focus_alerts::break_action_buttons,
 };
 
 pub const FOCUS_TIMELINE_NAME: &str = "Timeline";
@@ -37,11 +37,11 @@ pub struct FocusTimelineChart {
 impl FocusTimelineChart {
     pub fn alert(
         &self,
-        readings: &SessionFocusReadings,
+        focus_state: &SessionFocusState,
         config: &Config,
         clock: Clock,
     ) -> NodeAlert<FocusAlertMessage> {
-        let focus_session = readings.focus_session(config);
+        let focus_session = focus_state.focus_session(config);
         let now = clock.utc();
         let severity = focus_session.severity(now);
         NodeAlert::from(severity)
@@ -56,7 +56,7 @@ impl FocusTimelineChart {
 
 impl PanelNode for FocusTimelineChart {
     type Message = FocusAlertMessage;
-    type FromParent<'parent> = &'parent SessionFocusReadings;
+    type FromParent<'parent> = &'parent SessionFocusState;
     type ParentState<'parent> = &'parent GroupState;
 
     fn view<'node>(
@@ -69,12 +69,12 @@ impl PanelNode for FocusTimelineChart {
     ) -> Element<'node, FocusAlertMessage> {
         fn value_view<'node>(
             config: &Config,
-            readings: &SessionFocusReadings,
+            focus_state: &SessionFocusState,
             clock: Clock,
         ) -> Element<'node, FocusAlertMessage> {
             panel_text(
                 &config.theme.font,
-                readings
+                focus_state
                     .focus_timeline(config)
                     .break_due_text(clock.utc(), config.calendar.locale),
             )
@@ -83,13 +83,13 @@ impl PanelNode for FocusTimelineChart {
 
         fn icon_view<'node>(
             config: &Config,
-            readings: &SessionFocusReadings,
+            focus_state: &SessionFocusState,
             clock: Clock,
         ) -> Element<'node, FocusAlertMessage> {
             status_glyph(
                 Phosphor::ChartBar(Weight::Regular).into(),
                 StatusLook {
-                    severity: readings.focus_session(config).severity(clock.utc()),
+                    severity: focus_state.focus_session(config).severity(clock.utc()),
                     ..StatusLook::default()
                 },
                 config.theme.font.icon_size_px,
@@ -139,34 +139,40 @@ impl CardedNode for FocusTimelineChart {
         from_parent: Self::FromParent<'node>,
         _parent_state: Self::ParentState<'node>,
     ) -> HoverCard {
-        let readings = from_parent;
-        let sections = {
-            let accounting = readings
-                .tracker
-                .ledger
-                .accounted(&config.panel_menus.agenda.session_focus);
-            vec![
-                Section {
-                    title: "Last 24 hours",
-                    badge: SectionBadge::ShellBuilt,
-                    body: SectionBody {
-                        caption: Caption::Uncaptioned,
-                        content: SectionContent::Drawn(timeline_widget(
-                            readings.focus_timeline(config).timeline(
-                                clock.utc(),
-                                config.calendar.locale,
-                                resolved_text_face(&config.theme.font),
-                            ),
-                        )),
-                    },
+        let focus_state = from_parent;
+        let sections = vec![
+            Section::shell(
+                "Last 24 hours",
+                focus_state,
+                config,
+                clock,
+                |focus_state, config, clock| SectionBody {
+                    caption: Caption::Uncaptioned,
+                    content: SectionContent::Drawn(timeline_widget(
+                        focus_state.focus_timeline(config).timeline(
+                            clock.utc(),
+                            config.calendar.locale,
+                            resolved_text_face(&config.theme.font),
+                        ),
+                    )),
                 },
-                Section {
-                    title: "Settings",
-                    badge: SectionBadge::ShellBuilt,
-                    body: BreakLog { accounting }.focus_settings(),
+            ),
+            Section::shell(
+                "Settings",
+                focus_state,
+                config,
+                clock,
+                |focus_state, config, _clock| {
+                    BreakLog {
+                        accounting: focus_state
+                            .tracker
+                            .ledger
+                            .accounted(&config.panel_menus.agenda.session_focus),
+                    }
+                    .focus_settings()
                 },
-            ]
-        };
+            ),
+        ];
         self.gestures(config, from_parent).hover_card(sections)
     }
 }

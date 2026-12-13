@@ -1,3 +1,5 @@
+use std::sync::Arc;
+
 use chrono::{DurationRound, TimeDelta};
 use sottomano_panel_menus::panel_menus::menu_routing::PanelMenusMessage;
 use sottomano_panel_nodes::group_menus::group_menu_state::GroupMenuTopic;
@@ -143,17 +145,17 @@ fn pollen_counts() -> Pollen {
 
 fn fixture_messages(clock: Clock) -> [WeatherMessage; 5] {
     [
-        WeatherMessage::Location(Ok(porto_location(clock))),
-        WeatherMessage::WindForce(WindForceMessage::Wind(Ok(Wind {
+        WeatherMessage::Location(Ok(Arc::new(porto_location(clock)))),
+        WeatherMessage::WindForce(WindForceMessage::Wind(Ok(Arc::new(Wind {
             speed: Velocity::new::<kilometer_per_hour>(18.0),
             gusts: Velocity::new::<kilometer_per_hour>(31.0),
             direction: Angle::new::<degree>(320.0),
-        }))),
-        WeatherMessage::RainOutlook(RainOutlookMessage::PrecipitationModel(Ok(
+        })))),
+        WeatherMessage::RainOutlook(RainOutlookMessage::PrecipitationModel(Ok(Arc::new(
             precipitation_model(clock),
-        ))),
-        WeatherMessage::Pollen(Ok(pollen_counts())),
-        WeatherMessage::OutsideTemperature(OutsideTemperatureMessage::Temperature(Ok(
+        )))),
+        WeatherMessage::Pollen(Ok(Arc::new(pollen_counts()))),
+        WeatherMessage::OutsideTemperature(OutsideTemperatureMessage::Temperature(Ok(Arc::new(
             Temperature {
                 condition: SkyCondition::Recognized(WeatherCondition::PartlyCloudy),
                 daylight: Daylight::Day,
@@ -186,6 +188,6 @@ fn fixture_messages(clock: Clock) -> [WeatherMessage; 5] {
                     ],
                 },
             },
-        ))),
+        )))),
     ]
 }

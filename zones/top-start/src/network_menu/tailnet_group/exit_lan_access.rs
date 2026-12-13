@@ -13,9 +13,9 @@ use sottomano_surfaces::{
     hover_cards::{
         MouseGesture,
         hover_card_body::{
-            Caption, SectionBody, SectionContent, dictionary_table,
-            hover_card_source_delivery::HoverCard,
+            Caption, SectionBody, SectionContent, dictionary_table, shown_hover_card::HoverCard,
         },
+        latest_source_value::LatestSourceValue,
         value_cells::LabeledValue,
     },
     indicator_group_identity::NodeName,
@@ -28,10 +28,7 @@ use sottomano_system_readings::network_connectivity::tailscale_exit_nodes::{
 };
 use sottomano_toml_config::Config;
 
-use super::{
-    TailnetReadings,
-    tailnet_presses::{TailnetPress, TailnetRowMessage},
-};
+use super::tailnet_presses::{TailnetPress, TailnetRowMessage};
 
 pub fn lan_access_entry(exit_node_choices: &ExitNodeChoices) -> LabeledValue {
     LabeledValue::new(
@@ -43,8 +40,10 @@ pub fn lan_access_entry(exit_node_choices: &ExitNodeChoices) -> LabeledValue {
     )
 }
 
-pub fn running_exit_node_choices(readings: &TailnetReadings) -> Option<&ExitNodeChoices> {
-    match readings.exit_nodes.get()? {
+pub fn running_exit_node_choices(
+    exit_nodes: &LatestSourceValue<TailscaleExitNodes>,
+) -> Option<&ExitNodeChoices> {
+    match exit_nodes.get()? {
         TailscaleExitNodes::Running(exit_node_choices) => Some(exit_node_choices),
         TailscaleExitNodes::NotRunning => None,
     }
@@ -60,7 +59,7 @@ impl ExitLanAccess {
 
 impl PanelNode for ExitLanAccess {
     type Message = TailnetRowMessage;
-    type FromParent<'parent> = &'parent TailnetReadings;
+    type FromParent<'parent> = &'parent LatestSourceValue<TailscaleExitNodes>;
     type ParentState<'parent> = &'parent GroupState;
 
     fn gestures<'node>(
@@ -68,8 +67,8 @@ impl PanelNode for ExitLanAccess {
         _config: &'node Config,
         from_parent: Self::FromParent<'node>,
     ) -> NodeGestures<'node, TailnetRowMessage> {
-        let readings = from_parent;
-        let Some(exit_node_choices) = running_exit_node_choices(readings) else {
+        let exit_nodes = from_parent;
+        let Some(exit_node_choices) = running_exit_node_choices(exit_nodes) else {
             return NodeGestures::default();
         };
         NodeGestures {
@@ -100,18 +99,17 @@ impl PanelNode for ExitLanAccess {
     ) -> Element<'node, TailnetRowMessage> {
         fn value_view<'node>(
             config: &'node Config,
-            readings: &'node TailnetReadings,
+            exit_nodes: &'node LatestSourceValue<TailscaleExitNodes>,
             gestures: &NodeGestures<'node, TailnetRowMessage>,
         ) -> Element<'node, TailnetRowMessage> {
-            NodeValue::from(&readings.exit_nodes)
-                .view(config, |_| gestures.power_glyph().view(config))
+            NodeValue::from(exit_nodes).view(config, |_| gestures.power_glyph().view(config))
         }
 
         fn icon_view<'node>(
             config: &Config,
-            readings: &TailnetReadings,
+            exit_nodes: &LatestSourceValue<TailscaleExitNodes>,
         ) -> Element<'node, TailnetRowMessage> {
-            let look = match running_exit_node_choices(readings) {
+            let look = match running_exit_node_choices(exit_nodes) {
                 Some(exit_node_choices) => {
                     StatusLook::from(SwitchPosition::from(exit_node_choices.lan_access))
                 }
@@ -175,8 +173,8 @@ impl CardedNode for ExitLanAccess {
         from_parent: Self::FromParent<'node>,
         _parent_state: Self::ParentState<'node>,
     ) -> HoverCard {
-        let readings = from_parent;
-        let sections = [readings.exit_nodes.section(|exit_nodes| match exit_nodes {
+        let exit_nodes = from_parent;
+        let sections = [exit_nodes.section(|exit_nodes| match exit_nodes {
             TailscaleExitNodes::Running(exit_node_choices) => {
                 SectionBody::from(dictionary_table([lan_access_entry(exit_node_choices)]))
             }

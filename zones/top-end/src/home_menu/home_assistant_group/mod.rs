@@ -1,3 +1,8 @@
+use std::sync::Arc;
+
+use sottomano_panel_nodes::group_indicators::node_tree::NodeValue;
+use sottomano_surfaces::background_runtime::background_work::pushed_subscription;
+use sottomano_system_readings::Source;
 mod area_group;
 mod entity_glyphs;
 mod entity_level_slider;
@@ -10,22 +15,21 @@ use corredo::popovers::{MenuRow, MenuRowContent, MenuRowEmphasis, MenuRowLayout}
 use iced::{Alignment, Element, Subscription, widget::Row};
 use sottomano_panel_nodes::group_indicators::{
     node_tree::{
-        CascadeGroup, DrawPlacement, GroupState, Liveness, NodeAction, NodeStateMessage, NodeValue,
-        PanelItem, PanelNode, PinState, RestoredStates,
+        CascadeGroup, DrawPlacement, GroupState, Liveness, NodeAction, NodeStateMessage, PanelItem,
+        PanelNode, PinState, RestoredStates,
     },
     slider_control::ControlMessage,
-    subscribed_snapshot::SubscribedSnapshot,
 };
 use sottomano_surfaces::{
-    background_runtime::{
-        background_work::{logged_failure_task, snapshot_subscription},
-        clock::Clock,
-    },
+    background_runtime::{background_work::logged_failure_task, clock::Clock},
     glyph_icons::{
         icon_glyph::IconGlyph,
         phosphor::{Phosphor, Weight},
     },
-    hover_cards::{IndicatorKey, hover_card_body::hover_card_source_delivery::HoverCard},
+    hover_cards::{
+        IndicatorKey, hover_card_body::shown_hover_card::HoverCard,
+        latest_source_value::LatestSourceValue,
+    },
     indicator_group_identity::{IndicatorGroupFamily, IndicatorGroupIdentity, NodeName},
     shell_theme::{
         engaged_looks::{glyph_looks, status_glyph},
@@ -35,9 +39,8 @@ use sottomano_surfaces::{
     },
 };
 use sottomano_system_commands::home_assistant_services::{EntityServiceCall, call_entity_service};
-use sottomano_system_readings::{
-    SnapshotFetch,
-    home_assistant_entities::{AreaPlacement, HomeAssistantLogin, LabelledHome},
+use sottomano_system_readings::home_assistant_entities::{
+    AreaPlacement, HomeAssistantLogin, LabelledHome,
 };
 use sottomano_toml_config::{Config, secrets::StoredSecret};
 
@@ -49,7 +52,7 @@ use self::{
 
 pub struct HomeAssistantGroup {
     pub access_token: StoredSecret,
-    pub home: SubscribedSnapshot<LabelledHome>,
+    pub home: LatestSourceValue<LabelledHome>,
     pub area_groups: BTreeMap<AreaPlacement, AreaGroup>,
     pub restored: RestoredStates,
     pub state: GroupState,
@@ -57,7 +60,7 @@ pub struct HomeAssistantGroup {
 
 #[derive(Debug, Clone)]
 pub enum HomeAssistantMessage {
-    Home(SnapshotFetch<LabelledHome>),
+    Home(Result<Arc<LabelledHome>, <LabelledHome as Source>::SourceError>),
     Area(AreaPlacement, AreaMessage),
     State(NodeStateMessage),
 }
@@ -77,7 +80,7 @@ impl HomeAssistantGroup {
     pub fn new(access_token: StoredSecret) -> Self {
         Self {
             access_token,
-            home: SubscribedSnapshot::default(),
+            home: LatestSourceValue::default(),
             area_groups: BTreeMap::new(),
             restored: RestoredStates::default(),
             state: GroupState::from(IndicatorGroupIdentity::sole(
@@ -233,10 +236,10 @@ impl HomeAssistantGroup {
                         config,
                         clock,
                         DrawPlacement::MenuHeader(layout),
-                        (),
+                        &self.home,
                         (),
                     ),
-                    rows: area_group.rows_view(config, clock, layout),
+                    rows: area_group.rows_view(config, clock, layout, &self.home),
                 }
                 .map(move |message| HomeAssistantMessage::Area(placement.clone(), message))
             })
@@ -246,13 +249,18 @@ impl HomeAssistantGroup {
     #[must_use]
     pub fn card(&self, key: &IndicatorKey, config: &Config, clock: Clock) -> Option<HoverCard> {
         if key.group == self.state.identity {
-            return Some(self.server_card(config));
+            return Some(self.server_card(config, clock));
         }
         self.area_groups
             .values()
             .find(|area_group| area_group.state.identity == key.group)
             .and_then(|area_group| {
-                area_group.card(config, clock, &NodeName::Named(key.name.clone()))
+                area_group.card(
+                    config,
+                    clock,
+                    &NodeName::Named(key.name.clone()),
+                    &self.home,
+                )
             })
     }
 
@@ -318,7 +326,7 @@ impl PanelNode for HomeAssistantGroup {
                 Row::with_children(pinned_header.into_iter().chain(self.area_groups.iter().map(
                     |(area_placement, area_group)| {
                         area_group
-                            .view(config, clock, DrawPlacement::PanelItem, (), ())
+                            .view(config, clock, DrawPlacement::PanelItem, &self.home, ())
                             .map(move |message| {
                                 HomeAssistantMessage::Area(area_placement.clone(), message)
                             })
@@ -340,7 +348,7 @@ impl PanelNode for HomeAssistantGroup {
     ) -> NodeAction<HomeAssistantMessage> {
         match message {
             HomeAssistantMessage::Home(delivery) => {
-                self.home.receive(delivery, clock);
+                self.home.receive_pushed(delivery);
                 self.reconcile_areas(config, clock)
             }
             HomeAssistantMessage::Area(
@@ -373,7 +381,7 @@ impl PanelNode for HomeAssistantGroup {
     ) -> Subscription<HomeAssistantMessage> {
         match self.login(config) {
             Ok(login) if self.subscribed_while_shown() => {
-                snapshot_subscription::<LabelledHome>(login).map(HomeAssistantMessage::Home)
+                pushed_subscription::<LabelledHome>(login).map(HomeAssistantMessage::Home)
             }
             Ok(_) | Err(_) => Subscription::none(),
         }

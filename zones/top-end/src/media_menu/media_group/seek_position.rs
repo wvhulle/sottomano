@@ -18,7 +18,7 @@ use sottomano_surfaces::{
         icon_glyph::IconGlyph,
         phosphor::{Phosphor, Weight},
     },
-    hover_cards::hover_card_body::hover_card_source_delivery::HoverCard,
+    hover_cards::hover_card_body::shown_hover_card::HoverCard,
     indicator_group_identity::NodeName,
     shell_theme::menu_row_metrics::menu_metrics,
 };
@@ -28,7 +28,7 @@ use sottomano_system_readings::media_playback_audio::mpris_players::{
 };
 use sottomano_toml_config::Config;
 
-use super::player_group::{PlayerMessage, PlayerReadings};
+use super::player_group::{PlayerMessage, PlayerRowFromParent};
 
 pub const SEEK_POSITION_NAME: &str = "Position";
 
@@ -160,7 +160,7 @@ impl From<NodeStateMessage> for SeekPositionMessage {
 
 impl PanelNode for SeekPosition {
     type Message = SeekPositionMessage;
-    type FromParent<'parent> = &'parent PlayerReadings;
+    type FromParent<'parent> = PlayerRowFromParent<'parent>;
     type ParentState<'parent> = &'parent GroupState;
 
     fn view<'node>(
@@ -174,10 +174,10 @@ impl PanelNode for SeekPosition {
         fn value_view<'node>(
             config: &'node Config,
             clock: Clock,
-            readings: &'node PlayerReadings,
+            row_input: PlayerRowFromParent<'node>,
         ) -> Element<'node, SeekPositionMessage> {
-            NodeValue::from(&readings.media).view(config, |media| {
-                match readings.seek_bar.view(config, media, clock.instant) {
+            NodeValue::from(row_input.media).view(config, |media| {
+                match row_input.seek_bar.view(config, media, clock.instant) {
                     Some(bar) => bar.map(SeekPositionMessage::Seek),
                     None => Space::new().into(),
                 }

@@ -11,26 +11,25 @@ use sottomano_toml_config::severity::Severity;
 use systemd::journal::Journal;
 
 use crate::{
-    SnapshotFetch, SnapshotSource,
-    delivery_cadence_drivers::DeliveryCadence,
+    PushedSource, Source,
     system_protocol_clients::journal_follow::{JournalEvent, JournalFollowError, journal_windows},
     systemd_units_journal::journal_record_fields::{
         JournalPriority, MessageId, OwningUnit, SubjectUnit,
     },
 };
 
-impl SnapshotSource for Vec<OomKillEntry> {
-    type Error = JournalFollowError;
-    type StreamInputs = ();
+impl Source for Vec<OomKillEntry> {
+    type SourceError = JournalFollowError;
+    type SourceInputs = ();
 
     const NAME: &'static str = "OOM kills";
+}
 
-    fn snapshot_stream(_key: ()) -> impl Stream<Item = SnapshotFetch<Self>> + Send {
+impl PushedSource for Vec<OomKillEntry> {
+    fn pushed_values(
+        _key: (),
+    ) -> impl Stream<Item = Result<Self, Self::SourceError>> + Send + 'static {
         journal_windows::<OomKillEntry>().map(|entries| entries.map(OomKillEntry::innermost))
-    }
-
-    fn delivery_cadence(&self) -> DeliveryCadence {
-        DeliveryCadence::LivePush
     }
 }
 

@@ -1,4 +1,4 @@
-use std::num::NonZeroUsize;
+use std::{num::NonZeroUsize, sync::Arc};
 
 use chrono::{DateTime, Local, NaiveDate};
 use corredo::popovers::{MenuRow, MenuRowContent};
@@ -9,7 +9,6 @@ use sottomano_panel_nodes::group_indicators::{
         CardedNode, DrawPlacement, GroupState, IndicatorState, NodeAction, NodeStateMessage,
         NodeValue, PanelItem, PanelNode, Presence,
     },
-    subscribed_snapshot::SubscribedSnapshot,
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
@@ -20,9 +19,10 @@ use sottomano_surfaces::{
     hover_cards::{
         hover_card_body::{
             Caption, SectionBody, SectionContent, dictionary_table, headed_grouped_table,
-            hover_card_source_delivery::HoverCard,
+            shown_hover_card::HoverCard,
         },
         keyed_record_table::{ColumnHeading, TableRecord},
+        latest_source_value::LatestSourceValue,
         value_cells::ValueCell,
     },
     indicator_group_identity::NodeName,
@@ -32,7 +32,7 @@ use sottomano_surfaces::{
     },
 };
 use sottomano_system_readings::{
-    SnapshotFetch, SnapshotSource,
+    Source,
     caldav_tasks_events::{
         caldav_open_tasks::{OpenTaskList, TasksAppLink},
         caldav_server_provider::CaldavProvider,
@@ -182,13 +182,13 @@ fn tasks_app_section(tasks_app: &TasksAppLink) -> SectionBody {
 }
 
 pub struct OpenTasks {
-    pub tasks: SubscribedSnapshot<OpenTaskList>,
+    pub tasks: LatestSourceValue<OpenTaskList>,
     pub state: IndicatorState,
 }
 
 #[derive(Debug, Clone)]
 pub enum OpenTasksMessage {
-    Tasks(Box<SnapshotFetch<OpenTaskList>>),
+    Tasks(Box<Result<Arc<OpenTaskList>, <OpenTaskList as Source>::SourceError>>),
     State(NodeStateMessage),
 }
 
@@ -294,7 +294,7 @@ impl PanelNode for OpenTasks {
     ) -> NodeAction<OpenTasksMessage> {
         match message {
             OpenTasksMessage::Tasks(delivery) => {
-                self.tasks.receive(*delivery, clock);
+                self.tasks.receive_push_polled(*delivery, clock);
                 match self.tasks.get() {
                     Some(found) => self.state.raised(
                         self.alert(found, clock),
@@ -326,7 +326,9 @@ impl CardedNode for OpenTasks {
         self.gestures(config, from_parent).hover_card([
             self.tasks
                 .section(|open_tasks| open_tasks_section(open_tasks, clock)),
-            self.tasks.derived_section(tasks_app_section),
+            self.tasks.titled_section("Tasks app", |tasks_value| {
+                tasks_app_section(&TasksAppLink::from(tasks_value))
+            }),
         ])
     }
 }

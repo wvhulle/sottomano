@@ -33,13 +33,13 @@ impl SessionFocusGroup {
         config: &Config,
         clock: Clock,
     ) -> NodeAction<SessionFocusMessage> {
-        let readings = &self.readings;
+        let focus_state = &self.focus_state;
         let locale = config.calendar.locale;
         NodeAction::Batch(vec![
             self.focus_session_run
                 .state
                 .raised(
-                    readings.focus_session(config).alert(clock, locale),
+                    focus_state.focus_session(config).alert(clock, locale),
                     &self.focus_session_run.name(),
                     config,
                     clock,
@@ -49,7 +49,7 @@ impl SessionFocusGroup {
             self.focus_timeline
                 .state
                 .raised(
-                    self.focus_timeline.alert(readings, config, clock),
+                    self.focus_timeline.alert(focus_state, config, clock),
                     &self.focus_timeline.name(),
                     config,
                     clock,
@@ -59,7 +59,7 @@ impl SessionFocusGroup {
             self.daily_totals
                 .state
                 .raised(
-                    readings.daily_totals.alert(),
+                    focus_state.daily_totals.alert(),
                     &self.daily_totals.name(),
                     config,
                     clock,
@@ -69,7 +69,7 @@ impl SessionFocusGroup {
             self.context_switches
                 .state
                 .raised(
-                    self.context_switches.alert(readings, config, clock),
+                    self.context_switches.alert(focus_state, config, clock),
                     &self.context_switches.name(),
                     config,
                     clock,
@@ -88,7 +88,7 @@ impl SessionFocusGroup {
         match message {
             FocusAlertMessage::BreakStarted(action) => (*action).into(),
             FocusAlertMessage::WarningSnoozed => {
-                self.readings.snooze = WarningSnooze::SnoozedUntil(
+                self.focus_state.snooze = WarningSnooze::SnoozedUntil(
                     clock.utc() + config.panel_menus.agenda.session_focus.warning_snooze,
                 );
                 self.raised_alerts(config, clock)

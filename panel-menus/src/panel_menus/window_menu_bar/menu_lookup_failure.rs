@@ -8,8 +8,7 @@ use sottomano_surfaces::{
     background_runtime::clock::Clock,
     glyph_icons::phosphor::{Phosphor, Weight},
     hover_cards::hover_card_body::{
-        Caption, Section, SectionBadge, SectionBody, SectionContent,
-        hover_card_source_delivery::HoverCard,
+        Caption, Section, SectionBody, SectionContent, shown_hover_card::HoverCard,
     },
     indicator_group_identity::NodeName,
     shell_theme::{
@@ -35,15 +34,22 @@ pub struct MenuLookupFailureRow {
 
 impl MenuLookupFailureRow {
     #[must_use]
-    pub fn sections(&self, lookup_failure: &X11MenuLookupError) -> Vec<Section> {
-        vec![Section {
-            title: "Error",
-            badge: SectionBadge::ShellBuilt,
-            body: SectionBody {
+    pub fn sections(
+        &self,
+        lookup_failure: &X11MenuLookupError,
+        config: &Config,
+        clock: Clock,
+    ) -> Vec<Section> {
+        vec![Section::shell(
+            "Error",
+            lookup_failure,
+            config,
+            clock,
+            |lookup_failure, _config, _clock| SectionBody {
                 caption: Caption::Uncaptioned,
                 content: SectionContent::Paragraph(lookup_failure.to_string()),
             },
-        }]
+        )]
     }
 }
 
@@ -108,11 +114,11 @@ impl CardedNode for MenuLookupFailureRow {
     fn hover_card<'node>(
         &'node self,
         config: &'node Config,
-        _clock: Clock,
+        clock: Clock,
         from_parent: Self::FromParent<'node>,
         _parent_state: Self::ParentState<'node>,
     ) -> HoverCard {
         self.gestures(config, from_parent)
-            .hover_card(self.sections(from_parent))
+            .hover_card(self.sections(from_parent, config, clock))
     }
 }

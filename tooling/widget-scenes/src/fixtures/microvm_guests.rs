@@ -1,4 +1,4 @@
-use std::{path::PathBuf, time::Duration};
+use std::{path::PathBuf, sync::Arc, time::Duration};
 
 use bytesize::ByteSize;
 use sottomano_bottom_end_zone::{
@@ -83,9 +83,11 @@ pub fn seed(clock: Clock) -> MenuSeed {
         topic: GroupMenuTopic::Virtualization,
         position: Position::Top,
         families: vec![IndicatorGroupFamily::MicrovmGuests],
-        messages: [MicrovmGuestsMessage::Machines(Ok(FamilyDetails {
-            details: vec![ci_builder_microvm(clock), sandbox_firecracker(clock)],
-        }))]
+        messages: [MicrovmGuestsMessage::Machines(Ok(Arc::new(
+            FamilyDetails {
+                details: vec![ci_builder_microvm(clock), sandbox_firecracker(clock)],
+            },
+        )))]
         .into_iter()
         .map(|message| {
             PanelMenusMessage::BottomEnd(BottomEndMessage::Virtualization(

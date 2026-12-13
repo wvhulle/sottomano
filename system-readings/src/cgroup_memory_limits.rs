@@ -4,18 +4,16 @@ use std::{
     time::Duration,
 };
 
-use futures::{Stream, TryStreamExt};
-
 use crate::{
-    SnapshotFetch, SnapshotSource,
-    delivery_cadence_drivers::{DeliveryCadence, PeriodicPolling},
+    PolledSource, Source,
+    blocking_background_work::blocking_poll,
     system_protocol_clients::{
         sysfs_attribute_reads::FileReadError,
         sysfs_cgroup_memory::{CGROUP_ROOT, CgroupMemorySample, read_cgroup_memory},
     },
 };
 
-const LIMITED_CGROUPS_POLLING: PeriodicPolling = PeriodicPolling::every(Duration::from_secs(2));
+const LIMITED_CGROUPS_POLLING: Duration = Duration::from_secs(2);
 
 const CGROUP_SEARCH_DEPTH: usize = 3;
 const ALWAYS_SHOWN_CGROUPS: [&str; 1] = ["machine.slice"];
@@ -32,27 +30,32 @@ pub struct LimitedCgroups {
     pub cgroups: Vec<LimitedCgroup>,
 }
 
-impl SnapshotSource for LimitedCgroups {
-    type Error = FileReadError;
-    type StreamInputs = ();
+impl Source for LimitedCgroups {
+    type SourceError = FileReadError;
+    type SourceInputs = ();
 
     const NAME: &'static str = "Memory limits";
+}
 
-    fn snapshot_stream((): Self::StreamInputs) -> impl Stream<Item = SnapshotFetch<Self>> + Send {
-        LIMITED_CGROUPS_POLLING
-            .blocking_poll_deliveries(|| limited_cgroups_under(Path::new(CGROUP_ROOT)))
-            .map_err(|fetch_error| match fetch_error {
+impl PolledSource for LimitedCgroups {
+    const POLL_PERIOD: Duration = LIMITED_CGROUPS_POLLING;
+
+    type PollState = ();
+
+    async fn poll(
+        (): &Self::SourceInputs,
+        _poll_state: &mut (),
+    ) -> Result<Self, Self::SourceError> {
+        blocking_poll(|| limited_cgroups_under(Path::new(CGROUP_ROOT)))
+            .await
+            .map_err(|read_failure| match read_failure {
                 FileReadError::Unreadable(_)
                     if !Path::new(CGROUP_ROOT).join("cgroup.controllers").exists() =>
                 {
                     FileReadError::Missing("cgroup v2 controllers")
                 }
-                fetch_error => fetch_error,
+                read_failure => read_failure,
             })
-    }
-
-    fn delivery_cadence(&self) -> DeliveryCadence {
-        DeliveryCadence::PeriodicPolling(LIMITED_CGROUPS_POLLING)
     }
 }
 

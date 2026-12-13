@@ -42,7 +42,7 @@ struct ContainerProcessStart {
     started_at: ContainerStartTime,
 }
 
-pub(crate) struct DockerEngineSampler {
+pub struct DockerEngineSampler {
     socket_path: PathBuf,
     engine_client: UnixSocketJsonClient,
     process_starts_by_id: HashMap<String, ContainerProcessStart>,

@@ -1,7 +1,5 @@
-use sottomano_panel_nodes::group_indicators::node_tree::{CardedNode, GroupState};
-use sottomano_surfaces::hover_cards::hover_card_body::{
-    SectionBody, hover_card_source_delivery::HoverCard,
-};
+use sottomano_panel_nodes::group_indicators::node_tree::{CardedNode, GroupState, NodeValue};
+use sottomano_surfaces::hover_cards::hover_card_body::{SectionBody, shown_hover_card::HoverCard};
 pub(super) mod track_hover_card;
 
 use std::borrow::Cow;
@@ -11,12 +9,9 @@ use iced::{
     Element, Task,
     widget::{rich_text, span, text::Span},
 };
-use sottomano_panel_nodes::group_indicators::{
-    node_tree::{
-        DrawPlacement, GestureResponse, IndicatorState, NodeAction, NodeGesture, NodeGestures,
-        NodeStateMessage, NodeValue, PanelItem, PanelNode,
-    },
-    subscribed_snapshot::SubscribedSnapshot,
+use sottomano_panel_nodes::group_indicators::node_tree::{
+    DrawPlacement, GestureResponse, IndicatorState, NodeAction, NodeGesture, NodeGestures,
+    NodeStateMessage, PanelItem, PanelNode,
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
@@ -27,6 +22,7 @@ use sottomano_surfaces::{
     hover_cards::{
         MouseGesture,
         hover_card_body::{Section, dictionary_table},
+        latest_source_value::LatestSourceValue,
         value_cells::LabeledValue,
     },
     icon_catalog::icon_handle::IconHandle,
@@ -49,7 +45,7 @@ use sottomano_system_readings::{
 use sottomano_toml_config::{Config, severity::Severity};
 
 use self::track_hover_card::track_hover_card;
-use super::player_group::{PlayerMessage, PlayerReadings, SessionCoverArt};
+use super::player_group::{PlayerMessage, PlayerRowFromParent, SessionCoverArt};
 
 pub const TRACK_NAME: &str = "Track";
 const RAISE_PLAYER_HINT: &str = "bring the player's window forward";
@@ -76,7 +72,7 @@ pub(super) fn label_spans<'view>(config: &Config, media: &Media) -> Vec<Span<'vi
     vec![span(title.clone()).font(resolved_font_faces(&config.theme.font).regular)]
 }
 
-pub(super) fn player_section(player_snapshot: &SubscribedSnapshot<Media>) -> Section {
+pub(super) fn player_section(player_snapshot: &LatestSourceValue<Media>) -> Section {
     player_snapshot.section(|media| {
         SectionBody::from(dictionary_table([
             LabeledValue::new("Player", media.identity.clone()),
@@ -126,17 +122,17 @@ impl From<NodeStateMessage> for PlayingTrackMessage {
 impl PlayingTrack {
     pub fn sections(
         &self,
-        readings: &PlayerReadings,
+        row_input: PlayerRowFromParent<'_>,
         desktop_entries: &DesktopEntries,
         clock: Clock,
     ) -> [Section; 2] {
-        track_hover_card(&readings.media, desktop_entries, clock)
+        track_hover_card(row_input.media, desktop_entries, clock)
     }
 }
 
 #[derive(Clone, Copy)]
 pub struct TrackFromParent<'parent> {
-    pub readings: &'parent PlayerReadings,
+    pub row_input: PlayerRowFromParent<'parent>,
     pub desktop_entries: &'parent DesktopEntries,
 }
 
@@ -155,9 +151,9 @@ impl PanelNode for PlayingTrack {
     ) -> Element<'node, PlayingTrackMessage> {
         fn value_view<'node>(
             config: &'node Config,
-            readings: &'node PlayerReadings,
+            row_input: PlayerRowFromParent<'node>,
         ) -> Element<'node, PlayingTrackMessage> {
-            NodeValue::from(&readings.media).view(config, |media| {
+            NodeValue::from(row_input.media).view(config, |media| {
                 rich_text(label_spans(config, media))
                     .style(StatusLook::default().text_style())
                     .size(config.theme.font.text_size_px)
@@ -167,14 +163,14 @@ impl PanelNode for PlayingTrack {
 
         fn icon_view<'node>(
             config: &Config,
-            readings: &PlayerReadings,
+            row_input: PlayerRowFromParent<'_>,
         ) -> Element<'node, PlayingTrackMessage> {
             let size = config.theme.font.icon_size_px;
-            let look = match readings.media.get() {
+            let look = match row_input.media.get() {
                 Some(media) => playback_state(media),
                 None => StatusLook::default(),
             };
-            match &readings.cover_art {
+            match &row_input.cover_art {
                 SessionCoverArt::Loaded(art) => {
                     art.handle.view(size, look.activity.image_opacity())
                 }
@@ -191,16 +187,16 @@ impl PanelNode for PlayingTrack {
                 .gestures(config, from_parent)
                 .menu_row(MenuRow::new(
                     MenuRowContent::new(self.name().to_string())
-                        .icon(move |_engagement| icon_view(config, from_parent.readings))
-                        .value(value_view(config, from_parent.readings))
+                        .icon(move |_engagement| icon_view(config, from_parent.row_input))
+                        .value(value_view(config, from_parent.row_input))
                         .toggles(self.state.toggles(config, parent_state)),
                 ))
                 .view(layout, menu_metrics(config)),
-            DrawPlacement::PanelItem => PanelItem::new(icon_view(config, from_parent.readings))
-                .value(value_view(config, from_parent.readings))
+            DrawPlacement::PanelItem => PanelItem::new(icon_view(config, from_parent.row_input))
+                .value(value_view(config, from_parent.row_input))
                 .pressed_by(self.gestures(config, from_parent))
                 .view(&self.state, parent_state, config),
-            DrawPlacement::Handle(_) => value_view(config, from_parent.readings),
+            DrawPlacement::Handle(_) => value_view(config, from_parent.row_input),
         }
     }
 
@@ -209,7 +205,7 @@ impl PanelNode for PlayingTrack {
         _config: &'node Config,
         from_parent: Self::FromParent<'node>,
     ) -> NodeGestures<'node, PlayingTrackMessage> {
-        let Some(media) = from_parent.readings.media.get() else {
+        let Some(media) = from_parent.row_input.media.get() else {
             return NodeGestures::default();
         };
         if media.owner == OwnerProcess::Unidentified
@@ -253,7 +249,7 @@ impl CardedNode for PlayingTrack {
         _parent_state: Self::ParentState<'node>,
     ) -> HoverCard {
         self.gestures(config, from_parent).hover_card(self.sections(
-            from_parent.readings,
+            from_parent.row_input,
             from_parent.desktop_entries,
             clock,
         ))

@@ -30,12 +30,9 @@ use self::{
     window_stream_spectrum::{StreamSpectra, StreamSpectrumCaptures, window_spectra},
 };
 use crate::{
-    SnapshotFetch, SnapshotSource,
+    PushedSource, Source,
     backing_service_availability::{Availability, AvailabilityStreams},
-    delivery_cadence_drivers::DeliveryCadence,
-    system_protocol_clients::{
-        inotify_file_presence::path_present, protocol_peer_reconnects::subscribed,
-    },
+    system_protocol_clients::{inotify_file_presence::path_present, peer_subscription::subscribed},
 };
 
 mod audio_connect_failures;
@@ -199,33 +196,33 @@ fn socket_present() -> impl Stream<Item = Availability> + Send {
     stream::iter(socket).flat_map(path_present)
 }
 
-impl SnapshotSource for AudioState {
-    type Error = AudioConnectError;
-    type StreamInputs = ();
+impl Source for AudioState {
+    type SourceError = AudioConnectError;
+    type SourceInputs = ();
 
     const NAME: &'static str = "Audio connection";
 
-    fn snapshot_stream(_key: ()) -> impl Stream<Item = SnapshotFetch<Self>> + Send {
-        socket_present().while_available(
-            || {
-                subscribed(WindowSpectrumCapture::Uncaptured, connect).filter_map(|event| {
-                    match event {
-                        Ok(AudioEvent::State(state)) => Some(Ok(state)),
-                        Ok(
-                            AudioEvent::Connected(_)
-                            | AudioEvent::Peaks(_)
-                            | AudioEvent::WindowSpectra(_),
-                        ) => None,
-                        Err(e) => Some(Err(e)),
-                    }
-                })
-            },
-            || Err(AudioConnectError::SocketMissing),
-        )
+    fn gate(
+        (): &Self::SourceInputs,
+    ) -> impl Stream<Item = Result<(), Self::SourceError>> + Send + 'static + use<> {
+        socket_present().map(|availability| match availability {
+            Availability::Available => Ok(()),
+            Availability::Unavailable => Err(AudioConnectError::SocketMissing),
+        })
     }
+}
 
-    fn delivery_cadence(&self) -> DeliveryCadence {
-        DeliveryCadence::LivePush
+impl PushedSource for AudioState {
+    fn pushed_values(
+        (): Self::SourceInputs,
+    ) -> impl Stream<Item = Result<Self, Self::SourceError>> + Send + 'static {
+        subscribed(WindowSpectrumCapture::Uncaptured, connect).filter_map(|event| match event {
+            Ok(AudioEvent::State(state)) => Some(Ok(state)),
+            Ok(AudioEvent::Connected(_) | AudioEvent::Peaks(_) | AudioEvent::WindowSpectra(_)) => {
+                None
+            }
+            Err(e) => Some(Err(e)),
+        })
     }
 }
 

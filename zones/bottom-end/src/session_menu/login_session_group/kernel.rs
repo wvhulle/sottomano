@@ -1,17 +1,16 @@
+use std::sync::Arc;
+
 use corredo::{
     popovers::{MenuRow, MenuRowContent},
     theming::text_color,
 };
 use iced::{Element, Subscription, widget::Space};
-use sottomano_panel_nodes::group_indicators::{
-    node_tree::{
-        BusLink, CardedNode, DrawPlacement, GroupState, IndicatorState, Liveness, NodeAction,
-        NodeStateMessage, NodeValue, PanelItem, PanelNode, Presence,
-    },
-    subscribed_snapshot::SubscribedSnapshot,
+use sottomano_panel_nodes::group_indicators::node_tree::{
+    BusLink, CardedNode, DrawPlacement, GroupState, IndicatorState, Liveness, NodeAction,
+    NodeStateMessage, NodeValue, PanelItem, PanelNode, Presence,
 };
 use sottomano_surfaces::{
-    background_runtime::clock::Clock,
+    background_runtime::{background_work::pushed_subscription, clock::Clock},
     glyph_icons::{
         icon_glyph::IconGlyph,
         phosphor::{Phosphor, Weight},
@@ -19,9 +18,9 @@ use sottomano_surfaces::{
     },
     hover_cards::{
         hover_card_body::{
-            Caption, SectionBody, SectionContent, dictionary_table,
-            hover_card_source_delivery::HoverCard,
+            Caption, SectionBody, SectionContent, dictionary_table, shown_hover_card::HoverCard,
         },
+        latest_source_value::LatestSourceValue,
         value_cells::{LabeledValue, ValueCell},
         vendor_logo::{DistributionIds, VendorLogo},
     },
@@ -29,7 +28,7 @@ use sottomano_surfaces::{
     shell_theme::{menu_row_metrics::menu_metrics, themed_text::panel_text},
 };
 use sottomano_system_readings::{
-    SnapshotFetch,
+    Source,
     host_machine_identity::hostname1_os_identity::{Chassis, OperatingSystemIdentity},
     system_protocol_clients::dbus_desktop_buses::SystemBus,
 };
@@ -71,14 +70,14 @@ fn kernel_section(system: &OperatingSystemIdentity) -> SectionBody {
 }
 
 pub struct KernelRow {
-    pub system: SubscribedSnapshot<OperatingSystemIdentity>,
+    pub system: LatestSourceValue<OperatingSystemIdentity>,
     pub state: IndicatorState,
     pub system_bus: BusLink<SystemBus>,
 }
 
 #[derive(Debug, Clone)]
 pub enum KernelMessage {
-    System(SnapshotFetch<OperatingSystemIdentity>),
+    System(Result<Arc<OperatingSystemIdentity>, <OperatingSystemIdentity as Source>::SourceError>),
     State(NodeStateMessage),
 }
 
@@ -156,12 +155,12 @@ impl PanelNode for KernelRow {
         &mut self,
         message: KernelMessage,
         _config: &Config,
-        clock: Clock,
+        _clock: Clock,
         parent_state: Self::ParentState<'_>,
     ) -> NodeAction<KernelMessage> {
         match message {
             KernelMessage::System(delivery) => {
-                self.system.receive(delivery, clock);
+                self.system.receive_pushed(delivery);
                 NodeAction::None
             }
             KernelMessage::State(message) => {
@@ -180,7 +179,7 @@ impl PanelNode for KernelRow {
             Liveness::Closed => Subscription::none(),
             Liveness::Open | Liveness::Shown => self
                 .system_bus
-                .snapshot_subscription::<OperatingSystemIdentity>(|bus| bus)
+                .subscription(pushed_subscription::<OperatingSystemIdentity>)
                 .map(KernelMessage::System),
         }
     }

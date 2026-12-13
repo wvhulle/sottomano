@@ -1,4 +1,4 @@
-use std::{iter::once, num::NonZeroUsize};
+use std::{iter::once, num::NonZeroUsize, sync::Arc};
 
 use bytesize::ByteSize;
 use chrono::Locale;
@@ -11,10 +11,9 @@ use sottomano_panel_nodes::group_indicators::{
         CardedNode, DrawPlacement, GroupState, IndicatorState, Liveness, NodeAction,
         NodeStateMessage, NodeValue, PanelItem, PanelNode,
     },
-    subscribed_snapshot::SubscribedSnapshot,
 };
 use sottomano_surfaces::{
-    background_runtime::{background_work::snapshot_subscription, clock::Clock},
+    background_runtime::{background_work::polled_subscription, clock::Clock},
     glyph_icons::{
         icon_glyph::IconGlyph,
         phosphor::{Phosphor, Weight},
@@ -22,8 +21,9 @@ use sottomano_surfaces::{
     hover_cards::{
         hover_card_body::{
             Caption, Section, SectionBody, SectionContent, dictionary_table,
-            hover_card_source_delivery::HoverCard,
+            shown_hover_card::HoverCard,
         },
+        latest_source_value::LatestSourceValue,
         value_cells::LabeledValue,
     },
     indicator_group_identity::NodeName,
@@ -35,7 +35,7 @@ use sottomano_surfaces::{
     shell_theme::{menu_row_metrics::menu_metrics, status_look::StatusLook},
 };
 use sottomano_system_readings::{
-    SnapshotFetch, SnapshotSource,
+    Source,
     cpu_memory_compute::memory_usage::{Memory, MemoryProcesses},
 };
 use sottomano_toml_config::{
@@ -100,15 +100,15 @@ fn memory_section(memory: &Memory) -> SectionBody {
 }
 
 pub struct MemoryUsage {
-    pub memory: SubscribedSnapshot<Memory>,
-    pub memory_processes: SubscribedSnapshot<MemoryProcesses>,
+    pub memory: LatestSourceValue<Memory>,
+    pub memory_processes: LatestSourceValue<MemoryProcesses>,
     pub state: IndicatorState,
 }
 
 #[derive(Debug, Clone)]
 pub enum MemoryUsageMessage {
-    Memory(SnapshotFetch<Memory>),
-    MemoryProcesses(SnapshotFetch<MemoryProcesses>),
+    Memory(Result<Arc<Memory>, <Memory as Source>::SourceError>),
+    MemoryProcesses(Result<Arc<MemoryProcesses>, <MemoryProcesses as Source>::SourceError>),
     State(NodeStateMessage),
 }
 
@@ -189,7 +189,7 @@ impl PanelNode for MemoryUsage {
     ) -> NodeAction<MemoryUsageMessage> {
         match message {
             MemoryUsageMessage::Memory(delivery) => {
-                self.memory.receive(delivery, clock);
+                self.memory.receive_polled(delivery, clock);
                 let Some(memory) = self.memory.get() else {
                     return NodeAction::None;
                 };
@@ -202,7 +202,7 @@ impl PanelNode for MemoryUsage {
                 )
             }
             MemoryUsageMessage::MemoryProcesses(delivery) => {
-                self.memory_processes.receive(delivery, clock);
+                self.memory_processes.receive_polled(delivery, clock);
                 NodeAction::None
             }
             MemoryUsageMessage::State(message) => self.state.update(message, parent_state),
@@ -214,14 +214,13 @@ impl PanelNode for MemoryUsage {
         _config: &Config,
         parent_state: Self::ParentState<'_>,
     ) -> Subscription<MemoryUsageMessage> {
-        let memory = || snapshot_subscription::<Memory>(()).map(MemoryUsageMessage::Memory);
+        let memory = || polled_subscription::<Memory>(()).map(MemoryUsageMessage::Memory);
         match self.state.liveness(parent_state) {
             Liveness::Closed => Subscription::none(),
             Liveness::Shown => memory(),
             Liveness::Open => Subscription::batch([
                 memory(),
-                snapshot_subscription::<MemoryProcesses>(())
-                    .map(MemoryUsageMessage::MemoryProcesses),
+                polled_subscription::<MemoryProcesses>(()).map(MemoryUsageMessage::MemoryProcesses),
             ]),
         }
     }

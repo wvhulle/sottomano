@@ -5,7 +5,7 @@ use sottomano_panel_nodes::group_indicators::node_tree::{
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
-    hover_cards::hover_card_body::hover_card_source_delivery::HoverCard,
+    hover_cards::hover_card_body::shown_hover_card::HoverCard,
     indicator_group_identity::{IndicatorGroupFamily, NodeName},
 };
 use sottomano_toml_config::Config;
@@ -21,53 +21,52 @@ impl TailnetGroup {
         shown: impl Fn(&IndicatorState) -> bool,
         placed: impl Fn(&IndicatorState, Element<'node, TailnetMessage>) -> Placed,
     ) -> Vec<Placed> {
-        let readings = &self.readings;
-        let input = &self.readings;
+        let tailscale = &self.tailscale;
         let membership_row = shown(&self.membership.state).then(|| {
             placed(
                 &self.membership.state,
                 self.membership
-                    .view(config, clock, place, input, &self.state)
+                    .view(config, clock, place, tailscale, &self.state)
                     .map(TailnetMessage::Membership),
             )
         });
-        let own_node_row = (self.own_node.presence(readings) == Presence::Listed
+        let own_node_row = (self.own_node.presence(tailscale) == Presence::Listed
             && shown(&self.own_node.state))
         .then(|| {
             placed(
                 &self.own_node.state,
                 self.own_node
-                    .view(config, clock, place, input, &self.state)
+                    .view(config, clock, place, tailscale, &self.state)
                     .map(TailnetMessage::OwnNode),
             )
         });
-        let inbound_access_row = (self.inbound_access.presence(readings) == Presence::Listed
+        let inbound_access_row = (self.inbound_access.presence(tailscale) == Presence::Listed
             && shown(&self.inbound_access.state))
         .then(|| {
             placed(
                 &self.inbound_access.state,
                 self.inbound_access
-                    .view(config, clock, place, input, &self.state)
+                    .view(config, clock, place, tailscale, &self.state)
                     .map(TailnetMessage::InboundAccess),
             )
         });
-        let policy_file_row = (self.policy_file.presence(readings) == Presence::Listed
+        let policy_file_row = (self.policy_file.presence(tailscale) == Presence::Listed
             && shown(&self.policy_file.state))
         .then(|| {
             placed(
                 &self.policy_file.state,
                 self.policy_file
-                    .view(config, clock, place, input, &self.state)
+                    .view(config, clock, place, tailscale, &self.state)
                     .map(TailnetMessage::PolicyFile),
             )
         });
-        let exit_offer_row = (self.exit_offer.presence(readings) == Presence::Listed
+        let exit_offer_row = (self.exit_offer.presence(tailscale) == Presence::Listed
             && shown(&self.exit_offer.state))
         .then(|| {
             placed(
                 &self.exit_offer.state,
                 self.exit_offer
-                    .view(config, clock, place, input, &self.state)
+                    .view(config, clock, place, tailscale, &self.state)
                     .map(TailnetMessage::ExitOffer),
             )
         });
@@ -80,7 +79,7 @@ impl TailnetGroup {
             .chain(self.exit_node_rows.placed_rows(
                 config,
                 clock,
-                input,
+                &self.exit_nodes,
                 place,
                 |row_state, element| placed(row_state, element.map(TailnetMessage::ExitNodeRows)),
                 &self.state,
@@ -113,39 +112,41 @@ impl TailnetGroup {
 
     #[must_use]
     pub fn card(&self, config: &Config, clock: Clock, row: &NodeName) -> Option<HoverCard> {
-        let readings = &self.readings;
-        let input = &self.readings;
+        let tailscale = &self.tailscale;
         match row {
             name if *name == self.membership.name() => {
                 Some(
                     self.membership
-                        .hover_card(config, clock, input, &self.state),
+                        .hover_card(config, clock, tailscale, &self.state),
                 )
             }
             name if *name == self.own_node.name() => {
-                Some(self.own_node.hover_card(config, clock, input, &self.state))
+                Some(
+                    self.own_node
+                        .hover_card(config, clock, tailscale, &self.state),
+                )
             }
             name if *name == self.inbound_access.name() => {
                 Some(
                     self.inbound_access
-                        .hover_card(config, clock, input, &self.state),
+                        .hover_card(config, clock, tailscale, &self.state),
                 )
             }
             name if *name == self.policy_file.name() => {
                 Some(
                     self.policy_file
-                        .hover_card(config, clock, input, &self.state),
+                        .hover_card(config, clock, tailscale, &self.state),
                 )
             }
             name if *name == self.exit_offer.name() => {
                 Some(
                     self.exit_offer
-                        .hover_card(config, clock, input, &self.state),
+                        .hover_card(config, clock, tailscale, &self.state),
                 )
             }
             name => self
                 .exit_node_rows
-                .card(config, name, readings, clock, &self.state),
+                .card(config, name, &self.exit_nodes, clock, &self.state),
         }
     }
 }

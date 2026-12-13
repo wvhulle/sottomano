@@ -1,17 +1,14 @@
 use std::time::Duration;
 
-use futures::Stream;
 use procfs::{Current, MemoryPressure, PressureRecord};
 use uom::si::{f64::Ratio, ratio::percent};
 
 use crate::{
-    SnapshotFetch, SnapshotSource,
-    delivery_cadence_drivers::{DeliveryCadence, PeriodicPolling},
+    PolledSource, Source, blocking_background_work::blocking_poll,
     system_protocol_clients::sysfs_attribute_reads::FileReadError,
 };
 
-const MEMORY_STALL_PRESSURE_POLLING: PeriodicPolling =
-    PeriodicPolling::every(Duration::from_secs(2));
+const MEMORY_STALL_PRESSURE_POLLING: Duration = Duration::from_secs(2);
 
 const MEMORY_PRESSURE: &str = "/proc/pressure/memory";
 
@@ -38,18 +35,23 @@ impl From<&PressureRecord> for StallAverages {
     }
 }
 
-impl SnapshotSource for MemoryStallPressure {
-    type Error = FileReadError;
-    type StreamInputs = ();
+impl Source for MemoryStallPressure {
+    type SourceError = FileReadError;
+    type SourceInputs = ();
 
     const NAME: &'static str = "RAM pressure";
+}
 
-    fn snapshot_stream((): Self::StreamInputs) -> impl Stream<Item = SnapshotFetch<Self>> + Send {
-        MEMORY_STALL_PRESSURE_POLLING.blocking_poll_deliveries(read_memory_stall_pressure)
-    }
+impl PolledSource for MemoryStallPressure {
+    const POLL_PERIOD: Duration = MEMORY_STALL_PRESSURE_POLLING;
 
-    fn delivery_cadence(&self) -> DeliveryCadence {
-        DeliveryCadence::PeriodicPolling(MEMORY_STALL_PRESSURE_POLLING)
+    type PollState = ();
+
+    async fn poll(
+        (): &Self::SourceInputs,
+        _poll_state: &mut (),
+    ) -> Result<Self, Self::SourceError> {
+        blocking_poll(read_memory_stall_pressure).await
     }
 }
 

@@ -1,3 +1,4 @@
+use std::sync::Arc;
 mod tray_host_commands;
 mod tray_item;
 
@@ -17,7 +18,6 @@ use sottomano_panel_nodes::{
             PanelItem, PanelNode, PinState, RestoredStates,
         },
         row_selection::RowSelection,
-        subscribed_snapshot::SubscribedSnapshot,
     },
     group_menus::menu_node_entries::{PressDismissal, press_dismissal},
     menu_update::ShellRequest,
@@ -28,7 +28,9 @@ use sottomano_surfaces::{
         icon_glyph::IconGlyph,
         phosphor::{Phosphor, Weight},
     },
-    hover_cards::hover_card_body::hover_card_source_delivery::HoverCard,
+    hover_cards::{
+        hover_card_body::shown_hover_card::HoverCard, latest_source_value::LatestSourceValue,
+    },
     icon_catalog::{
         drawable_icon_catalog::{DrawableIconSources, IconCatalog},
         pixmap_handles::PixmapHandles,
@@ -57,7 +59,7 @@ pub struct TrayFromParent<'parent> {
 }
 
 pub struct TrayGroup {
-    pub items: SubscribedSnapshot<Vec<TrayItem>>,
+    pub items: LatestSourceValue<Vec<TrayItem>>,
     pub pixmap_handles: PixmapHandles,
     pub host: TrayHostConnection,
     pub rows: BTreeMap<String, TrayItemRow>,
@@ -90,7 +92,7 @@ impl From<NodeStateMessage> for TrayMessage {
 impl Default for TrayGroup {
     fn default() -> Self {
         Self {
-            items: SubscribedSnapshot::default(),
+            items: LatestSourceValue::default(),
             pixmap_handles: PixmapHandles::default(),
             host: TrayHostConnection::Disconnected,
             rows: BTreeMap::new(),
@@ -186,18 +188,13 @@ impl TrayGroup {
         input: TrayFromParent<'_>,
         row: &NodeName,
     ) -> Option<HoverCard> {
-        let Some(item) = self
+        let item = self
             .items
             .get()
             .into_iter()
             .flatten()
-            .find(|item| TrayItemRow::item_row_name(item) == *row)
-        else {
-            return None;
-        };
-        let Some(item_row) = self.rows.get(&item.address) else {
-            return None;
-        };
+            .find(|item| TrayItemRow::item_row_name(item) == *row)?;
+        let item_row = self.rows.get(&item.address)?;
         Some(item_row.hover_card(
             config,
             clock,
@@ -362,12 +359,12 @@ impl PanelNode for TrayGroup {
                     .pixmap_handles
                     .refreshed(items.iter().flat_map(TrayItem::pixmaps));
                 self.reconcile_rows(&items);
-                self.items.receive(Ok(items), clock);
+                self.items.receive_pushed(Ok(Arc::new(items)));
                 NodeAction::None
             }
             TrayMessage::Update(TrayUpdate::HostFailed(failure)) => {
                 self.host = TrayHostConnection::Disconnected;
-                self.items.receive(Err(failure), clock);
+                self.items.receive_pushed(Err(failure));
                 NodeAction::None
             }
             TrayMessage::Item(address, message) => {

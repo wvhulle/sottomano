@@ -14,18 +14,18 @@ use sottomano_surfaces::{
         phosphor::{Phosphor, Weight},
     },
     hover_cards::{
-        hover_card_body::{SectionBody, dictionary_table, hover_card_source_delivery::HoverCard},
+        hover_card_body::{SectionBody, dictionary_table, shown_hover_card::HoverCard},
+        latest_source_value::LatestSourceValue,
         value_cells::LabeledValue,
     },
     indicator_group_identity::NodeName,
     shell_theme::{menu_row_metrics::menu_metrics, themed_text::panel_text},
 };
 use sottomano_system_readings::disk_storage::{
-    bcachefs_filesystem_space::SnapshotDeletion, mounted_filesystem_usage::Filesystem,
+    bcachefs_filesystem_space::SnapshotDeletion,
+    mounted_filesystem_usage::{Filesystem, FilesystemUsage},
 };
 use sottomano_toml_config::Config;
-
-use super::mounted_filesystem_group::FilesystemReadings;
 
 pub const SNAPSHOT_DELETION_NAME: &str = "Snapshot deletion";
 
@@ -48,18 +48,18 @@ impl SnapshotDeletionState {
     fn value_view<'node>(
         &self,
         config: &'node Config,
-        readings: &'node FilesystemReadings,
+        usage: &'node LatestSourceValue<FilesystemUsage>,
     ) -> Element<'node, NodeStateMessage> {
-        NodeValue::from(&readings.usage)
+        NodeValue::from(usage)
             .unlisted_while_missing()
-            .view(config, |_usage| match Self::presence(readings) {
+            .view(config, |_usage| match Self::presence(usage) {
                 Presence::Listed => panel_text(&config.theme.font, "in progress").into(),
                 Presence::Unlisted => Space::new().into(),
             })
     }
 
-    pub fn presence(readings: &FilesystemReadings) -> Presence {
-        match readings.usage.get().map(|usage| &usage.filesystem) {
+    pub fn presence(usage: &LatestSourceValue<FilesystemUsage>) -> Presence {
+        match usage.get().map(|usage| &usage.filesystem) {
             Some(Filesystem::Bcachefs(space))
                 if space.snapshot_deletion == SnapshotDeletion::Running =>
             {
@@ -72,7 +72,7 @@ impl SnapshotDeletionState {
 
 impl PanelNode for SnapshotDeletionState {
     type Message = NodeStateMessage;
-    type FromParent<'parent> = &'parent FilesystemReadings;
+    type FromParent<'parent> = &'parent LatestSourceValue<FilesystemUsage>;
     type ParentState<'parent> = &'parent GroupState;
 
     fn view<'node>(
@@ -126,10 +126,8 @@ impl CardedNode for SnapshotDeletionState {
         from_parent: Self::FromParent<'node>,
         _parent_state: Self::ParentState<'node>,
     ) -> HoverCard {
-        let readings = from_parent;
-        let sections = readings
-            .usage
-            .section(|_| SnapshotDeletionIndicator::section());
+        let usage = from_parent;
+        let sections = usage.section(|_| SnapshotDeletionIndicator::section());
         self.gestures(config, from_parent).hover_card([sections])
     }
 }

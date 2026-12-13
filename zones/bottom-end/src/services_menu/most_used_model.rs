@@ -6,12 +6,9 @@ use corredo::{
 };
 use iced::{Element, widget::Space};
 use rust_decimal::prelude::ToPrimitive;
-use sottomano_panel_nodes::group_indicators::{
-    node_tree::{
-        CardedNode, DrawPlacement, GroupState, IndicatorState, NodeAction, NodeStateMessage,
-        PanelItem, PanelNode,
-    },
-    subscribed_snapshot::SubscribedSnapshot,
+use sottomano_panel_nodes::group_indicators::node_tree::{
+    CardedNode, DrawPlacement, GroupState, IndicatorState, NodeAction, NodeStateMessage, PanelItem,
+    PanelNode,
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
@@ -21,10 +18,11 @@ use sottomano_surfaces::{
     },
     hover_cards::{
         hover_card_body::{
-            Caption, Section, SectionBody, SectionContent, dictionary_table, headed_table,
-            hover_card_source_delivery::HoverCard,
+            Caption, SectionBody, SectionContent, dictionary_table, headed_table,
+            shown_hover_card::HoverCard,
         },
         keyed_record_table::{ColumnHeading, TableRecord},
+        latest_source_value::LatestSourceValue,
         value_cells::{LabeledValue, ValueCell},
     },
     indicator_group_identity::NodeName,
@@ -35,7 +33,7 @@ use sottomano_surfaces::{
     shell_theme::{menu_row_metrics::menu_metrics, themed_text::panel_text},
 };
 use sottomano_system_readings::{
-    SnapshotSource,
+    Source,
     ai_usage_spend::{
         model_spend_ranking::{ModelRanking, ModelSpend},
         spend_money::{Money, usd},
@@ -194,27 +192,32 @@ impl<'ranking, const SPANS: usize> From<&ModelSpendRanking<'ranking, SPANS>> for
     }
 }
 
-pub struct RankingRowFromParent<'parent, Source: SnapshotSource, const SPANS: usize> {
+pub struct RankingRowFromParent<'parent, SourceValue: Source, const SPANS: usize> {
     pub ranking: ModelSpendRanking<'parent, SPANS>,
-    pub source: &'parent SubscribedSnapshot<Source>,
+    pub source: &'parent LatestSourceValue<SourceValue>,
 }
 
-impl<Source: SnapshotSource, const SPANS: usize> Clone for RankingRowFromParent<'_, Source, SPANS> {
+impl<SourceValue: Source, const SPANS: usize> Clone
+    for RankingRowFromParent<'_, SourceValue, SPANS>
+{
     fn clone(&self) -> Self {
         *self
     }
 }
 
-impl<Source: SnapshotSource, const SPANS: usize> Copy for RankingRowFromParent<'_, Source, SPANS> {}
-
-pub struct MostUsedModel<Source, const SPANS: usize> {
-    pub state: IndicatorState,
-    pub ranked_source: PhantomData<Source>,
+impl<SourceValue: Source, const SPANS: usize> Copy
+    for RankingRowFromParent<'_, SourceValue, SPANS>
+{
 }
 
-impl<Source: SnapshotSource, const SPANS: usize> PanelNode for MostUsedModel<Source, SPANS> {
+pub struct MostUsedModel<SourceValue, const SPANS: usize> {
+    pub state: IndicatorState,
+    pub ranked_source: PhantomData<SourceValue>,
+}
+
+impl<SourceValue: Source, const SPANS: usize> PanelNode for MostUsedModel<SourceValue, SPANS> {
     type Message = NodeStateMessage;
-    type FromParent<'parent> = RankingRowFromParent<'parent, Source, SPANS>;
+    type FromParent<'parent> = RankingRowFromParent<'parent, SourceValue, SPANS>;
     type ParentState<'parent> = &'parent GroupState;
 
     fn view<'node>(
@@ -266,7 +269,7 @@ impl<Source: SnapshotSource, const SPANS: usize> PanelNode for MostUsedModel<Sou
     }
 }
 
-impl<Source: SnapshotSource, const SPANS: usize> CardedNode for MostUsedModel<Source, SPANS> {
+impl<SourceValue: Source, const SPANS: usize> CardedNode for MostUsedModel<SourceValue, SPANS> {
     fn name(&self) -> NodeName {
         NodeName::fixed(MOST_USED_MODEL_NAME)
     }
@@ -282,24 +285,21 @@ impl<Source: SnapshotSource, const SPANS: usize> CardedNode for MostUsedModel<So
             from_parent
                 .source
                 .section(|_| SectionBody::from(&from_parent.ranking)),
-            Section {
-                title: "Tokens",
-                ..from_parent
-                    .source
-                    .section(|_| from_parent.ranking.token_table())
-            },
+            from_parent
+                .source
+                .titled_section("Tokens", |_| from_parent.ranking.token_table()),
         ])
     }
 }
 
-pub struct MostUsedSpend<Source, const SPANS: usize> {
+pub struct MostUsedSpend<SourceValue, const SPANS: usize> {
     pub state: IndicatorState,
-    pub ranked_source: PhantomData<Source>,
+    pub ranked_source: PhantomData<SourceValue>,
 }
 
-impl<Source: SnapshotSource, const SPANS: usize> PanelNode for MostUsedSpend<Source, SPANS> {
+impl<SourceValue: Source, const SPANS: usize> PanelNode for MostUsedSpend<SourceValue, SPANS> {
     type Message = NodeStateMessage;
-    type FromParent<'parent> = RankingRowFromParent<'parent, Source, SPANS>;
+    type FromParent<'parent> = RankingRowFromParent<'parent, SourceValue, SPANS>;
     type ParentState<'parent> = &'parent GroupState;
 
     fn view<'node>(
@@ -351,7 +351,7 @@ impl<Source: SnapshotSource, const SPANS: usize> PanelNode for MostUsedSpend<Sou
     }
 }
 
-impl<Source: SnapshotSource, const SPANS: usize> CardedNode for MostUsedSpend<Source, SPANS> {
+impl<SourceValue: Source, const SPANS: usize> CardedNode for MostUsedSpend<SourceValue, SPANS> {
     fn name(&self) -> NodeName {
         NodeName::fixed(MOST_USED_SPEND_NAME)
     }

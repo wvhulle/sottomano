@@ -1,4 +1,4 @@
-use sottomano_surfaces::hover_cards::hover_card_body::hover_card_source_delivery::HoverCard;
+use sottomano_surfaces::hover_cards::hover_card_body::shown_hover_card::HoverCard;
 
 pub mod appearance_presets_group;
 pub mod compositor_styling_group;

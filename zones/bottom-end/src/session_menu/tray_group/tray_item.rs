@@ -4,12 +4,9 @@ use corredo::{
     press_actions::MouseGesture,
 };
 use iced::Element;
-use sottomano_panel_nodes::group_indicators::{
-    node_tree::{
-        CardedNode, DrawPlacement, GestureResponse, GroupState, IndicatorState, NodeAction,
-        NodeGesture, NodeGestures, NodeStateMessage, PanelItem, PanelNode,
-    },
-    subscribed_snapshot::SubscribedSnapshot,
+use sottomano_panel_nodes::group_indicators::node_tree::{
+    CardedNode, DrawPlacement, GestureResponse, GroupState, IndicatorState, NodeAction,
+    NodeGesture, NodeGestures, NodeStateMessage, PanelItem, PanelNode,
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
@@ -17,8 +14,9 @@ use sottomano_surfaces::{
         icon_glyph::IconGlyph,
         phosphor::{Phosphor, Weight},
     },
-    hover_cards::hover_card_body::{
-        Caption, SectionBody, SectionContent, hover_card_source_delivery::HoverCard,
+    hover_cards::{
+        hover_card_body::{Caption, SectionBody, SectionContent, shown_hover_card::HoverCard},
+        latest_source_value::LatestSourceValue,
     },
     icon_catalog::drawable_icon_catalog::{DrawableIcon, DrawableIconSources, IconFreshness},
     indicator_group_identity::NodeName,
@@ -151,7 +149,7 @@ pub(super) fn tray_item_section(item: &TrayItem) -> SectionBody {
 #[derive(Clone, Copy)]
 pub struct TrayRowFromParent<'parent> {
     pub item: &'parent TrayItem,
-    pub items: &'parent SubscribedSnapshot<Vec<TrayItem>>,
+    pub items: &'parent LatestSourceValue<Vec<TrayItem>>,
     pub icon_sources: DrawableIconSources<'parent>,
     pub window_placement: &'parent Placement,
 }

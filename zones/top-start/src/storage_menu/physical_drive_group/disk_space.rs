@@ -18,9 +18,9 @@ use sottomano_surfaces::{
     },
     hover_cards::{
         hover_card_body::{
-            Caption, SectionBody, SectionContent, dictionary_table,
-            hover_card_source_delivery::HoverCard,
+            Caption, SectionBody, SectionContent, dictionary_table, shown_hover_card::HoverCard,
         },
+        latest_source_value::LatestSourceValue,
         value_cells::LabeledValue,
     },
     indicator_group_identity::NodeName,
@@ -28,12 +28,10 @@ use sottomano_surfaces::{
     shell_theme::{menu_row_metrics::menu_metrics, status_look::StatusLook},
 };
 use sottomano_system_readings::{
-    SnapshotSource,
+    Source,
     disk_storage::whole_disk_space_occupancy::{DiskSpaceOccupancy, FilesystemShares},
 };
 use sottomano_toml_config::Config;
-
-use super::disk_drive_card::DiskReadings;
 
 fn disk_space_section(occupancy: &DiskSpaceOccupancy) -> SectionBody {
     SectionBody::from(dictionary_table([
@@ -66,9 +64,9 @@ pub struct DiskSpace {
 impl DiskSpace {
     pub fn value_view<'node, Message: 'node>(
         config: &'node Config,
-        readings: &'node DiskReadings,
+        space: &'node LatestSourceValue<DiskSpaceOccupancy>,
     ) -> Element<'node, Message> {
-        NodeValue::from(&readings.space).view(config, |occupancy| {
+        NodeValue::from(space).view(config, |occupancy| {
             Gauge::new(
                 percent_fill(occupancy.used_pct()),
                 StatusLook::default(),
@@ -82,7 +80,7 @@ impl DiskSpace {
 
 impl PanelNode for DiskSpace {
     type Message = NodeStateMessage;
-    type FromParent<'parent> = &'parent DiskReadings;
+    type FromParent<'parent> = &'parent LatestSourceValue<DiskSpaceOccupancy>;
     type ParentState<'parent> = &'parent GroupState;
 
     fn view<'node>(
@@ -136,10 +134,12 @@ impl CardedNode for DiskSpace {
         from_parent: Self::FromParent<'node>,
         _parent_state: Self::ParentState<'node>,
     ) -> HoverCard {
-        let readings = from_parent;
+        let space = from_parent;
         self.gestures(config, from_parent).hover_card([
-            readings.space.section(disk_space_section),
-            readings.space.derived_section(filesystem_shares_section),
+            space.section(disk_space_section),
+            space.titled_section("Used by filesystem", |space_value| {
+                filesystem_shares_section(&FilesystemShares::from(space_value))
+            }),
         ])
     }
 }

@@ -11,7 +11,7 @@ use sottomano_surfaces::{
     background_runtime::clock::Clock,
     glyph_icons::icon_glyph::IconGlyph,
     hover_cards::hover_card_body::{
-        Caption, SectionBody, SectionContent, hover_card_source_delivery::HoverCard,
+        Caption, SectionBody, SectionContent, shown_hover_card::HoverCard,
     },
     indicator_group_identity::NodeName,
     shell_theme::menu_row_metrics::menu_metrics,
@@ -21,7 +21,7 @@ use sottomano_system_readings::network_connectivity::{
 };
 use sottomano_toml_config::Config;
 
-use super::wifi_adapter::WifiAdapterReadings;
+use super::wifi_adapter::WifiAdapterRowFromParent;
 use crate::network_menu::interface_address_sections::{
     AddressFamily, InterfaceAddressIndicator, family_address_section, family_router_section,
 };
@@ -32,8 +32,8 @@ pub struct AdapterAddress {
 }
 
 impl AdapterAddress {
-    pub fn presence(&self, readings: &WifiAdapterReadings) -> Presence {
-        match readings.adapter.link_state {
+    pub fn presence(&self, row_input: WifiAdapterRowFromParent<'_>) -> Presence {
+        match row_input.adapter.link_state {
             LinkPhase::Up => Presence::Listed,
             LinkPhase::Switching | LinkPhase::Down => Presence::Unlisted,
         }
@@ -52,7 +52,7 @@ impl AdapterAddress {
 
 impl PanelNode for AdapterAddress {
     type Message = NodeStateMessage;
-    type FromParent<'parent> = &'parent WifiAdapterReadings;
+    type FromParent<'parent> = WifiAdapterRowFromParent<'parent>;
     type ParentState<'parent> = &'parent GroupState;
 
     fn view<'node>(
@@ -100,11 +100,11 @@ impl CardedNode for AdapterAddress {
         from_parent: Self::FromParent<'node>,
         _parent_state: Self::ParentState<'node>,
     ) -> HoverCard {
-        let readings = from_parent;
+        let row_input = from_parent;
         let family = self.family;
-        let device = readings.adapter.device.as_str();
+        let device = row_input.adapter.device.as_str();
         let sections = [
-            readings.adapter_detail_section(|details| {
+            row_input.adapter_detail_section(|details| {
                 let AdapterAddressing::Addressed(addressing) = &details.addressing else {
                     return SectionBody {
                         caption: Caption::Uncaptioned,
@@ -113,7 +113,7 @@ impl CardedNode for AdapterAddress {
                 };
                 family_address_section(family, &addressing.ipv4, &addressing.ipv6)
             }),
-            readings
+            row_input
                 .gateway_latencies
                 .section(|latencies| family_router_section(latencies, device, family)),
         ];

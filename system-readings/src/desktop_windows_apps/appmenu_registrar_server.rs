@@ -17,7 +17,7 @@ use crate::{
     desktop_windows_apps::dbusmenu_menu_bar_layout::DbusMenuLocation,
     system_protocol_clients::{
         dbus_desktop_buses::{OwnerProcess, served_while_connected},
-        protocol_peer_reconnects::subscribed,
+        peer_subscription::subscribed,
     },
 };
 

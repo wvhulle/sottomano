@@ -1,19 +1,16 @@
-use std::iter::once;
+use std::{iter::once, sync::Arc};
 
 use corredo::{
     popovers::{MenuRow, MenuRowContent},
     theming::text_color,
 };
 use iced::{Element, Subscription, widget::Space};
-use sottomano_panel_nodes::group_indicators::{
-    node_tree::{
-        BusLink, CardedNode, DrawPlacement, GroupState, IndicatorState, Liveness, NodeAction,
-        NodeStateMessage, NodeValue, PanelItem, PanelNode,
-    },
-    subscribed_snapshot::SubscribedSnapshot,
+use sottomano_panel_nodes::group_indicators::node_tree::{
+    BusLink, CardedNode, DrawPlacement, GroupState, IndicatorState, Liveness, NodeAction,
+    NodeStateMessage, NodeValue, PanelItem, PanelNode,
 };
 use sottomano_surfaces::{
-    background_runtime::clock::Clock,
+    background_runtime::{background_work::pushed_subscription, clock::Clock},
     glyph_icons::{
         icon_glyph::IconGlyph,
         phosphor::{Phosphor, Weight},
@@ -22,8 +19,9 @@ use sottomano_surfaces::{
     hover_cards::{
         hover_card_body::{
             Caption, Section, SectionBody, SectionContent, dictionary_table,
-            hover_card_source_delivery::HoverCard,
+            shown_hover_card::HoverCard,
         },
+        latest_source_value::LatestSourceValue,
         value_cells::{LabeledValue, ValueCell},
     },
     indicator_group_identity::NodeName,
@@ -31,13 +29,12 @@ use sottomano_surfaces::{
     shell_theme::menu_row_metrics::menu_metrics,
 };
 use sottomano_system_readings::{
-    SnapshotFetch,
+    Source,
+    login_session_presence::logind_session_facts::SessionIdentity,
     system_protocol_clients::dbus_desktop_buses::SessionBus,
     systemd_units_journal::{SystemdTimestamp, user_service_manager::UserServiceManager},
 };
 use sottomano_toml_config::Config;
-
-use super::LoginSessionReadings;
 
 pub(super) const SERVICE_MANAGER_NAME: &str = "Service manager";
 
@@ -83,14 +80,14 @@ fn user_service_manager_section(user_service_manager: &UserServiceManager) -> Se
 }
 
 pub struct ServiceManagerRow {
-    pub service_manager: SubscribedSnapshot<UserServiceManager>,
+    pub service_manager: LatestSourceValue<UserServiceManager>,
     pub state: IndicatorState,
     pub session_bus: BusLink<SessionBus>,
 }
 
 #[derive(Debug, Clone)]
 pub enum ServiceManagerMessage {
-    ServiceManager(SnapshotFetch<UserServiceManager>),
+    ServiceManager(Result<Arc<UserServiceManager>, <UserServiceManager as Source>::SourceError>),
     State(NodeStateMessage),
 }
 
@@ -102,7 +99,7 @@ impl From<NodeStateMessage> for ServiceManagerMessage {
 
 impl PanelNode for ServiceManagerRow {
     type Message = ServiceManagerMessage;
-    type FromParent<'parent> = &'parent LoginSessionReadings;
+    type FromParent<'parent> = &'parent LatestSourceValue<SessionIdentity>;
     type ParentState<'parent> = &'parent GroupState;
 
     fn view<'node>(
@@ -115,9 +112,9 @@ impl PanelNode for ServiceManagerRow {
     ) -> Element<'node, ServiceManagerMessage> {
         fn value_view<'node>(
             config: &'node Config,
-            readings: &'node LoginSessionReadings,
+            session_identity: &'node LatestSourceValue<SessionIdentity>,
         ) -> Element<'node, ServiceManagerMessage> {
-            NodeValue::from(&readings.identity).view(config, |_| Space::new().into())
+            NodeValue::from(session_identity).view(config, |_| Space::new().into())
         }
 
         fn icon_view<'node>(config: &Config) -> Element<'node, ServiceManagerMessage> {
@@ -144,12 +141,12 @@ impl PanelNode for ServiceManagerRow {
         &mut self,
         message: ServiceManagerMessage,
         _config: &Config,
-        clock: Clock,
+        _clock: Clock,
         parent_state: Self::ParentState<'_>,
     ) -> NodeAction<ServiceManagerMessage> {
         match message {
             ServiceManagerMessage::ServiceManager(delivery) => {
-                self.service_manager.receive(delivery, clock);
+                self.service_manager.receive_pushed(delivery);
                 NodeAction::None
             }
             ServiceManagerMessage::State(message) => {
@@ -167,7 +164,7 @@ impl PanelNode for ServiceManagerRow {
         match self.state.liveness(parent_state) {
             Liveness::Open => self
                 .session_bus
-                .snapshot_subscription::<UserServiceManager>(|bus| bus)
+                .subscription(pushed_subscription::<UserServiceManager>)
                 .map(ServiceManagerMessage::ServiceManager),
             Liveness::Shown | Liveness::Closed => Subscription::none(),
         }
@@ -186,9 +183,9 @@ impl CardedNode for ServiceManagerRow {
         from_parent: Self::FromParent<'node>,
         _parent_state: Self::ParentState<'node>,
     ) -> HoverCard {
-        let readings = from_parent;
+        let session_identity = from_parent;
         let sections: Vec<Section> = {
-            once(readings.identity.section(|_| service_manager_section()))
+            once(session_identity.section(|_| service_manager_section()))
                 .chain(once(
                     self.service_manager.section(user_service_manager_section),
                 ))

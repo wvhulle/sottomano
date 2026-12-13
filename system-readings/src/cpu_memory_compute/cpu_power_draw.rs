@@ -4,18 +4,17 @@ use std::{
     time::Duration,
 };
 
-use futures::Stream;
 use uom::si::{f64::Power, power::watt};
 
 use crate::{
-    SnapshotFetch, SnapshotSource,
-    delivery_cadence_drivers::{DeliveryCadence, PeriodicPolling},
+    PolledSource, Source,
+    blocking_background_work::blocking_poll,
     system_protocol_clients::sysfs_attribute_reads::{
         FileReadError, list_dir, read_i64, read_trimmed,
     },
 };
 
-const CPU_POWER_POLLING: PeriodicPolling = PeriodicPolling::every(Duration::from_secs(3));
+const CPU_POWER_POLLING: Duration = Duration::from_secs(3);
 
 const POWERCAP: &str = "/sys/class/powercap";
 const SAMPLE_GAP: Duration = Duration::from_millis(250);
@@ -31,18 +30,23 @@ pub struct PowerZone {
     pub draw: Power,
 }
 
-impl SnapshotSource for CpuPower {
-    type Error = FileReadError;
-    type StreamInputs = ();
+impl Source for CpuPower {
+    type SourceError = FileReadError;
+    type SourceInputs = ();
 
     const NAME: &'static str = "CPU power";
+}
 
-    fn snapshot_stream((): Self::StreamInputs) -> impl Stream<Item = SnapshotFetch<Self>> + Send {
-        CPU_POWER_POLLING.blocking_poll_deliveries(|| Ok(read_cpu_power()))
-    }
+impl PolledSource for CpuPower {
+    const POLL_PERIOD: Duration = CPU_POWER_POLLING;
 
-    fn delivery_cadence(&self) -> DeliveryCadence {
-        DeliveryCadence::PeriodicPolling(CPU_POWER_POLLING)
+    type PollState = ();
+
+    async fn poll(
+        (): &Self::SourceInputs,
+        _poll_state: &mut (),
+    ) -> Result<Self, Self::SourceError> {
+        blocking_poll(move || Ok(read_cpu_power())).await
     }
 }
 

@@ -1,4 +1,4 @@
-use std::time::Duration;
+use std::{sync::Arc, time::Duration};
 
 use chrono::{NaiveDateTime, TimeDelta, Timelike};
 use sottomano_panel_menus::panel_menus::menu_routing::PanelMenusMessage;
@@ -6,16 +6,13 @@ use sottomano_panel_nodes::group_menus::group_menu_state::GroupMenuTopic;
 use sottomano_surfaces::{
     background_runtime::clock::Clock, indicator_group_identity::IndicatorGroupFamily,
 };
-use sottomano_system_readings::{
-    caldav_tasks_events::{
-        agenda_moment_zones::AgendaMoment,
-        caldav_event_query::{EventOrigin, UpcomingEvent},
-        caldav_open_tasks::OpenTaskList,
-        caldav_server_provider::CaldavProvider,
-        caldav_task_query::{OpenTask, TaskDeadline, TaskPriority, TaskProgress},
-        caldav_upcoming_events::UpcomingEventList,
-    },
-    delivery_cadence_drivers::{DeliveryCadence, PeriodicPolling},
+use sottomano_system_readings::caldav_tasks_events::{
+    agenda_moment_zones::AgendaMoment,
+    caldav_event_query::{EventOrigin, UpcomingEvent},
+    caldav_open_tasks::OpenTaskList,
+    caldav_server_provider::CaldavProvider,
+    caldav_task_query::{OpenTask, TaskDeadline, TaskPriority, TaskProgress},
+    caldav_upcoming_events::UpcomingEventList,
 };
 use sottomano_toml_config::{Config, screen_edges::Position};
 use sottomano_top_center_zone::{
@@ -35,18 +32,16 @@ const PERSONAL_CALENDAR: &str = "/remote.php/dav/calendars/demo/personal/";
 
 #[must_use]
 pub fn seed(clock: Clock) -> MenuSeed {
-    let _push_cadence =
-        DeliveryCadence::LivePushWithRecheck(PeriodicPolling::every(Duration::from_mins(15)));
     MenuSeed {
         topic: GroupMenuTopic::Agenda,
         position: Position::Top,
         families: vec![IndicatorGroupFamily::Caldav],
         messages: [
-            CaldavMessage::UpcomingEvents(UpcomingEventsMessage::Events(Box::new(Ok(
+            CaldavMessage::UpcomingEvents(UpcomingEventsMessage::Events(Box::new(Ok(Arc::new(
                 nextcloud_events(clock),
-            )))),
-            CaldavMessage::OpenTasks(OpenTasksMessage::Tasks(Box::new(Ok(nextcloud_tasks(
-                clock,
+            ))))),
+            CaldavMessage::OpenTasks(OpenTasksMessage::Tasks(Box::new(Ok(Arc::new(
+                nextcloud_tasks(clock),
             ))))),
         ]
         .into_iter()
@@ -97,7 +92,7 @@ fn nextcloud_events(clock: Clock) -> UpcomingEventList {
         location: location.to_owned(),
     };
     UpcomingEventList {
-        push_recheck: PeriodicPolling::every(Duration::from_mins(15)),
+        push_recheck: Duration::from_mins(15),
         events: vec![
             timed_event("Standup", -15, 15, ""),
             timed_event("Design review", 120, 180, "Room 2.14"),
@@ -121,7 +116,7 @@ fn nextcloud_tasks(clock: Clock) -> OpenTaskList {
         };
     let due_in_minutes = |minutes: i64| TaskDeadline::Due(moment_from_hour(clock, minutes));
     OpenTaskList {
-        push_recheck: PeriodicPolling::every(Duration::from_mins(15)),
+        push_recheck: Duration::from_mins(15),
         tasks: vec![
             open_task(
                 "Renew passport",

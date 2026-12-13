@@ -1,5 +1,9 @@
-use sottomano_surfaces::hover_cards::hover_card_body::{
-    Caption, SectionBadge, SectionBody, SectionContent,
+use sottomano_surfaces::hover_cards::{
+    hover_card_body::{Caption, SectionBody, SectionContent},
+    latest_source_value::LatestSourceValue,
+};
+use sottomano_system_readings::login_session_presence::{
+    kernel_sleep_obstacles::SleepObstacles, screensaver_bus_idle_inhibitors::ScreenSaverInhibitors,
 };
 pub(super) mod scheduled_shutdown;
 pub(super) mod sleep_obstacle_blockers;
@@ -164,6 +168,8 @@ impl From<&PauseBlocker> for TableRecord<2> {
 }
 
 pub(super) fn blocker_sections<'view>(
+    sleep_obstacles: &LatestSourceValue<SleepObstacles>,
+    idle_inhibitors: &LatestSourceValue<ScreenSaverInhibitors>,
     blockers: impl IntoIterator<Item = &'view PauseBlocker>,
 ) -> Vec<Section> {
     let blockers: Vec<&PauseBlocker> = blockers.into_iter().collect();
@@ -195,13 +201,25 @@ pub(super) fn blocker_sections<'view>(
                 )
             };
             let (heading, caption) = cause.section_heading();
-            Section {
-                title: heading,
-                badge: SectionBadge::ShellBuilt,
-                body: SectionBody {
-                    caption: Caption::Captioned(caption.into()),
-                    content: SectionContent::Table(blocker_table),
-                },
+            let blocker_body = SectionBody {
+                caption: Caption::Captioned(caption.into()),
+                content: SectionContent::Table(blocker_table),
+            };
+            match cause {
+                BlockerCause::ScreenSaverHold => {
+                    idle_inhibitors.titled_section(heading, |_| blocker_body)
+                }
+                BlockerCause::KernelSecretMemory
+                | BlockerCause::KernelBootFlag
+                | BlockerCause::KernelLockdown
+                | BlockerCause::KernelUnidentified
+                | BlockerCause::KernelUninspected
+                | BlockerCause::LogindRefusal
+                | BlockerCause::SleepLock
+                | BlockerCause::ShutdownLock
+                | BlockerCause::LogindIdleLock => {
+                    sleep_obstacles.titled_section(heading, |_| blocker_body)
+                }
             }
         })
         .collect()

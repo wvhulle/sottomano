@@ -16,10 +16,8 @@ use sottomano_surfaces::{
         phosphor::{Phosphor, Weight},
     },
     hover_cards::{
-        hover_card_body::{
-            Section, SectionBadge, SectionBody, dictionary_table,
-            hover_card_source_delivery::HoverCard,
-        },
+        hover_card_body::{SectionBody, dictionary_table, shown_hover_card::HoverCard},
+        latest_source_value::LatestSourceValue,
         value_cells::LabeledValue,
     },
     indicator_group_identity::NodeName,
@@ -31,7 +29,7 @@ use sottomano_surfaces::{
     },
 };
 use sottomano_system_readings::{
-    cgroup_memory_limits::LimitedCgroup,
+    cgroup_memory_limits::{LimitedCgroup, LimitedCgroups},
     system_protocol_clients::sysfs_cgroup_memory::{MemoryBound, MemoryPressure, SwapUsage},
 };
 use sottomano_toml_config::{Config, severity::Severity};
@@ -51,6 +49,7 @@ fn cgroup_glyph() -> IconGlyph {
 
 pub struct LimitedCgroupRow {
     pub cgroup: LimitedCgroup,
+    pub readout: LatestSourceValue<LimitedCgroups>,
     pub first_seen_oom_kills: u64,
     pub state: IndicatorState,
 }
@@ -239,11 +238,9 @@ impl CardedNode for LimitedCgroupRow {
         _parent_state: Self::ParentState<'node>,
     ) -> HoverCard {
         let sections = {
-            vec![Section {
-                title: "Memory",
-                badge: SectionBadge::ShellBuilt,
-                body: SectionBody::from(dictionary_table(self.detail_entries())),
-            }]
+            vec![self.readout.titled_section("Memory", |_| {
+                SectionBody::from(dictionary_table(self.detail_entries()))
+            })]
         };
         self.gestures(config, from_parent).hover_card(sections)
     }

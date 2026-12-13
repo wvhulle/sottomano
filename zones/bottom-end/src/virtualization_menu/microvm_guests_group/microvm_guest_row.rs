@@ -21,10 +21,8 @@ use sottomano_surfaces::{
         phosphor::{Phosphor, Weight},
     },
     hover_cards::{
-        hover_card_body::{
-            Section, SectionBadge, SectionBody, dictionary_table,
-            hover_card_source_delivery::HoverCard,
-        },
+        hover_card_body::{SectionBody, dictionary_table, shown_hover_card::HoverCard},
+        latest_source_value::LatestSourceValue,
         value_cells::LabeledValue,
     },
     indicator_group_identity::NodeName,
@@ -39,10 +37,11 @@ use sottomano_system_commands::{
     microvm_guests::press_guest_power_button, sink_write_errors::GuestPowerError,
 };
 use sottomano_system_readings::{
+    container_family_snapshots::{FamilyDetails, FamilyListings},
     container_run_state::ContainerRunState,
     guest_machine_sizing::{GuestCoreCount, GuestMemorySize},
     microvm_guests::{
-        EnclosingUnit, MicrovmGuest, MicrovmGuestListing, MicrovmUnit,
+        EnclosingUnit, MicrovmGuest, MicrovmGuestListing, MicrovmUnit, MicrovmUnits,
         hypervisor_command_lines::{GuestKernelImage, HypervisorApiSocket},
         power_button_socket,
     },
@@ -146,6 +145,9 @@ fn guest_entries(machine: &MicrovmGuest, clock: Clock) -> Vec<LabeledValue> {
 
 pub struct MicrovmGuestRow {
     pub record: MicrovmRecord,
+    pub units: LatestSourceValue<MicrovmUnits>,
+    pub detail: LatestSourceValue<FamilyDetails<MicrovmGuest>>,
+    pub listings: LatestSourceValue<FamilyListings<MicrovmGuestListing>>,
     pub guest_switch: GuestSwitch,
     pub state: IndicatorState,
 }
@@ -174,7 +176,7 @@ impl MicrovmGuestRow {
         Self {
             record,
             guest_switch,
-            state: self.state,
+            ..self
         }
     }
 
@@ -373,30 +375,26 @@ impl CardedNode for MicrovmGuestRow {
                     managed_guest: ManagedGuest::Running(machine),
                     ..
                 }
-                | MicrovmRecord::Guest(machine) => vec![Section {
-                    title: "Machine",
-                    badge: SectionBadge::ShellBuilt,
-                    body: SectionBody::from(dictionary_table(guest_entries(machine, clock))),
-                }],
+                | MicrovmRecord::Guest(machine) => {
+                    vec![self.detail.titled_section("Machine", |_| {
+                        SectionBody::from(dictionary_table(guest_entries(machine, clock)))
+                    })]
+                }
                 MicrovmRecord::Unit {
                     unit,
                     managed_guest: ManagedGuest::NotRunning,
-                } => vec![Section {
-                    title: "Status",
-                    badge: SectionBadge::ShellBuilt,
-                    body: SectionBody::from(dictionary_table([
+                } => vec![self.units.titled_section("Status", |_| {
+                    SectionBody::from(dictionary_table([
                         LabeledValue::new("State", activity_text(self.unit_activity())),
                         LabeledValue::new("Unit", unit.unit_name.clone()),
-                    ])),
-                }],
-                MicrovmRecord::Listed(_) => vec![Section {
-                    title: "Status",
-                    badge: SectionBadge::ShellBuilt,
-                    body: SectionBody::from(dictionary_table([LabeledValue::new(
+                    ]))
+                })],
+                MicrovmRecord::Listed(_) => vec![self.listings.titled_section("Status", |_| {
+                    SectionBody::from(dictionary_table([LabeledValue::new(
                         "State",
                         ContainerRunState::Running.label(),
-                    )])),
-                }],
+                    )]))
+                })],
             }
         };
         self.gestures(config, from_parent).hover_card(sections)

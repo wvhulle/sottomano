@@ -16,10 +16,7 @@ use sottomano_surfaces::{
         icon_glyph::IconGlyph,
         phosphor::{Phosphor, Weight},
     },
-    hover_cards::hover_card_body::{
-        Caption, Section, SectionBadge, SectionBody, SectionContent,
-        hover_card_source_delivery::HoverCard,
-    },
+    hover_cards::hover_card_body::{Section, shown_hover_card::HoverCard},
     indicator_group_identity::NodeName,
     shell_theme::{
         engaged_looks::status_glyph, menu_row_metrics::menu_metrics, status_look::StatusLook,
@@ -27,11 +24,11 @@ use sottomano_surfaces::{
 };
 use sottomano_toml_config::Config;
 
-use super::{ControllerCustody, ControllerRowFromParent, GamepadReadings};
+use super::{ControllerCustody, ControllerRowFromParent, GamepadState};
 
 pub(super) const COMPOSITOR_DRIVING_NAME: &str = "Compositor control";
 
-impl GamepadReadings {
+impl GamepadState {
     pub(super) fn compositor_driving_section(&self, slot: usize) -> Section {
         let (note_title, note_body) = match self.controller_custody(slot) {
             ControllerCustody::Compositor => (
@@ -47,14 +44,7 @@ impl GamepadReadings {
                  is remembered for this controller.",
             ),
         };
-        Section {
-            title: note_title,
-            badge: SectionBadge::ShellBuilt,
-            body: SectionBody {
-                caption: Caption::Uncaptioned,
-                content: SectionContent::Paragraph(note_body.into()),
-            },
-        }
+        Section::note(note_title, note_body)
     }
 }
 
@@ -99,7 +89,7 @@ impl PanelNode for CompositorDrivingRow {
         }
 
         let custody = from_parent
-            .readings
+            .gamepad_state
             .controller_custody(from_parent.gamepad.slot);
         let look = StatusLook::from(SwitchPosition::from(custody));
         let gestures = self.gestures(config, from_parent);
@@ -128,7 +118,7 @@ impl PanelNode for CompositorDrivingRow {
         from_parent: Self::FromParent<'node>,
     ) -> NodeGestures<'node, CompositorDrivingMessage> {
         let custody = from_parent
-            .readings
+            .gamepad_state
             .controller_custody(from_parent.gamepad.slot);
         let position = SwitchPosition::from(custody);
         NodeGestures {
@@ -176,7 +166,7 @@ impl CardedNode for CompositorDrivingRow {
         _parent_state: Self::ParentState<'node>,
     ) -> HoverCard {
         let sections = [from_parent
-            .readings
+            .gamepad_state
             .compositor_driving_section(from_parent.gamepad.slot)];
         self.gestures(config, from_parent).hover_card(sections)
     }

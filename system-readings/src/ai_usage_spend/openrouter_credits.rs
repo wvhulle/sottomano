@@ -1,14 +1,14 @@
 use std::{path::PathBuf, time::Duration};
 
 use chrono::{DateTime, Local, NaiveDate, NaiveDateTime, SecondsFormat, Utc};
-use futures::Stream;
+use futures::{Stream, StreamExt};
 use rust_decimal::Decimal;
 use serde::{Deserialize, Deserializer, de};
 use serde_json::json;
 use sottomano_toml_config::severity::Severity;
 
 use crate::{
-    DerivedSource, SnapshotFetch, SnapshotSource,
+    PolledSource, Source,
     ai_usage_spend::{
         calendar_spend_forecast::{CalendarSpan, SpendBudget},
         model_spend_ranking::{ModelRanking, ModelSpend},
@@ -16,7 +16,6 @@ use crate::{
         token_quantities::TokenCount,
         usage_quota::Quota,
     },
-    delivery_cadence_drivers::{DeliveryCadence, PeriodicPolling},
     network_connectivity::internet_connectivity_gate,
     secret_file_reads::{AuthenticatedFetchError, read_secret},
     system_protocol_clients::{
@@ -25,10 +24,9 @@ use crate::{
     },
 };
 
-const OPEN_ROUTER_STRICT_BUDGET_POLLING: PeriodicPolling =
-    PeriodicPolling::every(Duration::from_secs(300));
+const OPEN_ROUTER_STRICT_BUDGET_POLLING: Duration = Duration::from_secs(300);
 
-const OPEN_ROUTER_SPEND_POLLING: PeriodicPolling = PeriodicPolling::every(Duration::from_mins(1));
+const OPEN_ROUTER_SPEND_POLLING: Duration = Duration::from_mins(1);
 
 const ANALYTICS_URL: &str = "https://openrouter.ai/api/v1/analytics/query";
 const CREDITS_URL: &str = "https://openrouter.ai/api/v1/credits";
@@ -140,32 +138,30 @@ impl OpenRouterSpend {
     }
 }
 
-impl SnapshotSource for OpenRouterSpend {
-    type Error = AuthenticatedFetchError;
-    type StreamInputs = OnBus<SystemBus, OpenRouterAccount>;
+impl Source for OpenRouterSpend {
+    type SourceError = AuthenticatedFetchError;
+    type SourceInputs = OnBus<SystemBus, OpenRouterAccount>;
 
     const NAME: &'static str = "OpenRouter soft budget";
 
-    fn snapshot_stream(
-        OnBus {
-            bus: system_bus,
-            inputs,
-        }: Self::StreamInputs,
-    ) -> impl Stream<Item = SnapshotFetch<Self>> + Send {
-        let http_client = HttpJsonClient::default();
-        internet_connectivity_gate::while_online(system_bus, move || {
-            let inputs = inputs.clone();
-            let http_client = http_client.clone();
-            OPEN_ROUTER_SPEND_POLLING.poll_deliveries(move || {
-                let inputs = inputs.clone();
-                let http_client = http_client.clone();
-                async move { Self::poll(&http_client, inputs).await }
-            })
-        })
+    fn gate(
+        inputs: &Self::SourceInputs,
+    ) -> impl Stream<Item = Result<(), Self::SourceError>> + Send + 'static + use<> {
+        internet_connectivity_gate::online_gate(inputs.bus.clone())
+            .map(|access| access.map_err(Self::SourceError::from))
     }
+}
 
-    fn delivery_cadence(&self) -> DeliveryCadence {
-        DeliveryCadence::PeriodicPolling(OPEN_ROUTER_SPEND_POLLING)
+impl PolledSource for OpenRouterSpend {
+    const POLL_PERIOD: Duration = OPEN_ROUTER_SPEND_POLLING;
+
+    type PollState = HttpJsonClient;
+
+    async fn poll(
+        inputs: &Self::SourceInputs,
+        http_client: &mut HttpJsonClient,
+    ) -> Result<Self, Self::SourceError> {
+        Self::poll(http_client, inputs.inputs.clone()).await
     }
 }
 
@@ -270,32 +266,30 @@ impl OpenRouterStrictBudget {
     }
 }
 
-impl SnapshotSource for OpenRouterStrictBudget {
-    type Error = AuthenticatedFetchError;
-    type StreamInputs = OnBus<SystemBus, PathBuf>;
+impl Source for OpenRouterStrictBudget {
+    type SourceError = AuthenticatedFetchError;
+    type SourceInputs = OnBus<SystemBus, PathBuf>;
 
     const NAME: &'static str = "OpenRouter strict budget";
 
-    fn snapshot_stream(
-        OnBus {
-            bus: system_bus,
-            inputs,
-        }: Self::StreamInputs,
-    ) -> impl Stream<Item = SnapshotFetch<Self>> + Send {
-        let http_client = HttpJsonClient::default();
-        internet_connectivity_gate::while_online(system_bus, move || {
-            let inputs = inputs.clone();
-            let http_client = http_client.clone();
-            OPEN_ROUTER_STRICT_BUDGET_POLLING.poll_deliveries(move || {
-                let inputs = inputs.clone();
-                let http_client = http_client.clone();
-                async move { Self::poll(&http_client, inputs).await }
-            })
-        })
+    fn gate(
+        inputs: &Self::SourceInputs,
+    ) -> impl Stream<Item = Result<(), Self::SourceError>> + Send + 'static + use<> {
+        internet_connectivity_gate::online_gate(inputs.bus.clone())
+            .map(|access| access.map_err(Self::SourceError::from))
     }
+}
 
-    fn delivery_cadence(&self) -> DeliveryCadence {
-        DeliveryCadence::PeriodicPolling(OPEN_ROUTER_STRICT_BUDGET_POLLING)
+impl PolledSource for OpenRouterStrictBudget {
+    const POLL_PERIOD: Duration = OPEN_ROUTER_STRICT_BUDGET_POLLING;
+
+    type PollState = HttpJsonClient;
+
+    async fn poll(
+        inputs: &Self::SourceInputs,
+        http_client: &mut HttpJsonClient,
+    ) -> Result<Self, Self::SourceError> {
+        Self::poll(http_client, inputs.inputs.clone()).await
     }
 }
 
@@ -397,12 +391,8 @@ pub struct OpenRouterSpendToday {
     pub daily_severity: Severity,
 }
 
-impl DerivedSource for OpenRouterSpendToday {
-    type Base = OpenRouterSpend;
-
-    const NAME: &'static str = "Spend today";
-
-    fn derive(spend: &OpenRouterSpend) -> Self {
+impl From<&OpenRouterSpend> for OpenRouterSpendToday {
+    fn from(spend: &OpenRouterSpend) -> Self {
         OpenRouterSpendToday {
             spend: spend.today.clone(),
             daily_warning: spend.daily_warning(),
@@ -416,12 +406,8 @@ pub struct OpenRouterSpendThisWeek {
     pub spend: SpanSpend,
 }
 
-impl DerivedSource for OpenRouterSpendThisWeek {
-    type Base = OpenRouterSpend;
-
-    const NAME: &'static str = "Spend this week";
-
-    fn derive(spend: &OpenRouterSpend) -> Self {
+impl From<&OpenRouterSpend> for OpenRouterSpendThisWeek {
+    fn from(spend: &OpenRouterSpend) -> Self {
         OpenRouterSpendThisWeek {
             spend: spend.week.clone(),
         }
@@ -434,12 +420,8 @@ pub struct OpenRouterSpendThisMonth {
     pub budget: SpendBudget,
 }
 
-impl DerivedSource for OpenRouterSpendThisMonth {
-    type Base = OpenRouterSpend;
-
-    const NAME: &'static str = "Spend this month";
-
-    fn derive(spend: &OpenRouterSpend) -> Self {
+impl From<&OpenRouterSpend> for OpenRouterSpendThisMonth {
+    fn from(spend: &OpenRouterSpend) -> Self {
         OpenRouterSpendThisMonth {
             spend: spend.month.clone(),
             budget: spend.budget.clone(),
@@ -452,12 +434,8 @@ pub struct OpenRouterKeyLimits {
     pub key_limits: Vec<KeyLimit>,
 }
 
-impl DerivedSource for OpenRouterKeyLimits {
-    type Base = OpenRouterStrictBudget;
-
-    const NAME: &'static str = "API key limits";
-
-    fn derive(budget: &OpenRouterStrictBudget) -> Self {
+impl From<&OpenRouterStrictBudget> for OpenRouterKeyLimits {
+    fn from(budget: &OpenRouterStrictBudget) -> Self {
         OpenRouterKeyLimits {
             key_limits: budget.key_limits.clone(),
         }

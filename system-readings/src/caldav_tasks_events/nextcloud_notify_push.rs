@@ -21,7 +21,7 @@ use crate::{
     secret_file_reads::{SecretUnreadable, read_secret},
     system_protocol_clients::{
         http_json_client::{self, HttpJsonClient},
-        protocol_peer_reconnects::subscribed,
+        peer_subscription::subscribed,
         websocket_link_failures::WebSocketFailure,
     },
 };

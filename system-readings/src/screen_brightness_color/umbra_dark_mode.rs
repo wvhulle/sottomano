@@ -1,12 +1,12 @@
 use std::{env, path::PathBuf};
 
-use futures::{Stream, stream};
+use futures::{Stream, StreamExt, stream};
 
 use crate::{
-    SnapshotFetch, SnapshotSource,
-    backing_service_availability::AvailabilityStreams,
-    delivery_cadence_drivers::{ChangeTriggerStreams, DeliveryCadence},
+    PushedSource, Source,
+    backing_service_availability::Availability,
     screen_brightness_color::solar_switch_schedule::ColorMode,
+    source_loops::ChangeTriggerStreams,
     system_protocol_clients::{
         inotify_directory_changes::{WatchTarget, changes},
         shell_command_output::{self, WatchedCommandError},
@@ -18,30 +18,37 @@ pub struct DarkMode {
     pub color_mode: ColorMode,
 }
 
-impl SnapshotSource for DarkMode {
-    type Error = WatchedCommandError;
-    type StreamInputs = ();
+impl Source for DarkMode {
+    type SourceError = WatchedCommandError;
+    type SourceInputs = ();
 
     const NAME: &'static str = "Color scheme";
 
-    fn snapshot_stream((): ()) -> impl Stream<Item = SnapshotFetch<Self>> + Send {
-        stream::once(shell_command_output::program_availability("umbra")).while_available(
-            || {
-                changes(mode_file().map(WatchTarget::File).into_iter().collect())
-                    .triggered_rereads(Self::read)
-            },
-            || {
-                Err(WatchedCommandError::Command(
-                    shell_command_output::Error::NotInstalled {
-                        program: "umbra".to_owned(),
-                    },
-                ))
-            },
-        )
+    fn gate(
+        (): &Self::SourceInputs,
+    ) -> impl Stream<Item = Result<(), Self::SourceError>> + Send + 'static + use<> {
+        stream::once(shell_command_output::program_availability("umbra")).map(|availability| {
+            match availability {
+                Availability::Available => Ok(()),
+                Availability::Unavailable => {
+                    Err(WatchedCommandError::Command(
+                        shell_command_output::Error::NotInstalled {
+                            program: "umbra".to_owned(),
+                        },
+                    ))
+                }
+                .map(|_: Self| ()),
+            }
+        })
     }
+}
 
-    fn delivery_cadence(&self) -> DeliveryCadence {
-        DeliveryCadence::LivePush
+impl PushedSource for DarkMode {
+    fn pushed_values(
+        (): Self::SourceInputs,
+    ) -> impl Stream<Item = Result<Self, Self::SourceError>> + Send + 'static {
+        changes(mode_file().map(WatchTarget::File).into_iter().collect())
+            .triggered_rereads(Self::read)
     }
 }
 

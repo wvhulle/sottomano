@@ -1,3 +1,5 @@
+use std::sync::Arc;
+
 use corredo::popovers::{MenuRow, MenuRowContent};
 use iced::{Element, widget::Space};
 use maud::html;
@@ -7,7 +9,6 @@ use sottomano_panel_nodes::group_indicators::{
         CardedNode, DrawPlacement, GroupState, IndicatorState, NodeAction, NodeStateMessage,
         NodeValue, PanelItem, PanelNode,
     },
-    subscribed_snapshot::SubscribedSnapshot,
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
@@ -19,8 +20,9 @@ use sottomano_surfaces::{
         hardware_identity_sections::HardwareIdentity,
         hover_card_body::{
             Caption, Section, SectionBody, SectionContent, dictionary_table,
-            hover_card_source_delivery::HoverCard,
+            shown_hover_card::HoverCard,
         },
+        latest_source_value::LatestSourceValue,
         value_cells::{LabeledValue, ValueCell},
     },
     indicator_group_identity::NodeName,
@@ -31,7 +33,7 @@ use sottomano_surfaces::{
     },
 };
 use sottomano_system_readings::{
-    SnapshotFetch, SnapshotSource,
+    Source,
     cpu_memory_compute::temperature_thresholds::celsius_text,
     disk_storage::{
         drive_temperature_health::{DriveHealth, DriveIoErrors, DriveTemperature, MissingSensor},
@@ -129,13 +131,13 @@ fn error_entries(errors: &DeviceErrors) -> Vec<LabeledValue> {
 const DRIVE_HEALTH_GLYPH: Phosphor = Phosphor::Thermometer(Weight::Regular);
 
 pub struct DriveHealthState {
-    pub health: SubscribedSnapshot<DriveHealth>,
+    pub health: LatestSourceValue<DriveHealth>,
     pub state: IndicatorState,
 }
 
 #[derive(Debug, Clone)]
 pub enum DriveHealthMessage {
-    Health(SnapshotFetch<DriveHealth>),
+    Health(Result<Arc<DriveHealth>, <DriveHealth as Source>::SourceError>),
     State(NodeStateMessage),
 }
 
@@ -205,7 +207,7 @@ impl PanelNode for DriveHealthState {
     ) -> NodeAction<DriveHealthMessage> {
         match message {
             DriveHealthMessage::Health(delivery) => {
-                self.health.receive(delivery, clock);
+                self.health.receive_polled(delivery, clock);
                 let Some(health) = self.health.get() else {
                     return NodeAction::None;
                 };
@@ -236,14 +238,17 @@ impl CardedNode for DriveHealthState {
     ) -> HoverCard {
         let sections: Vec<Section> = [
             self.health.section(drive_health_section),
-            self.health.derived_section(io_errors_section),
+            self.health.titled_section("I/O errors", |health_value| {
+                io_errors_section(&DriveIoErrors::from(health_value))
+            }),
         ]
         .into_iter()
         .chain(
             self.health
                 .get()
                 .into_iter()
-                .flat_map(HardwareIdentity::from),
+                .flat_map(HardwareIdentity::from)
+                .map(|identity_body| self.health.titled_section("Hardware", |_| identity_body)),
         )
         .collect();
         self.gestures(config, from_parent).hover_card(sections)

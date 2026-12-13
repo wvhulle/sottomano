@@ -18,13 +18,15 @@ use sottomano_surfaces::{
         icon_glyph::IconGlyph,
         phosphor::{Phosphor, Weight},
     },
-    hover_cards::hover_card_body::hover_card_source_delivery::HoverCard,
+    hover_cards::{
+        hover_card_body::shown_hover_card::HoverCard, latest_source_value::LatestSourceValue,
+    },
     indicator_group_identity::{IndicatorGroupFamily, IndicatorGroupIdentity, NodeName},
     shell_theme::{
         engaged_looks::glyph_looks, menu_row_metrics::menu_metrics, status_look::StatusLook,
     },
 };
-use sottomano_system_readings::home_assistant_entities::{AreaPlacement, HomeEntity};
+use sottomano_system_readings::home_assistant_entities::{AreaPlacement, HomeEntity, LabelledHome};
 use sottomano_toml_config::Config;
 
 use super::entity_row::{EntityRow, EntityRowMessage};
@@ -100,6 +102,7 @@ impl AreaGroup {
         config: &'node Config,
         clock: Clock,
         layout: MenuRowLayout,
+        home: &'node LatestSourceValue<LabelledHome>,
     ) -> Vec<MenuItem<'node, AreaMessage>> {
         self.entity_rows
             .iter()
@@ -110,7 +113,7 @@ impl AreaGroup {
                             config,
                             clock,
                             DrawPlacement::MenuRow(layout),
-                            (),
+                            home,
                             &self.state,
                         )
                         .map(move |message| AreaMessage::Entity(entity_id.clone(), message)),
@@ -121,10 +124,16 @@ impl AreaGroup {
     }
 
     #[must_use]
-    pub fn card(&self, config: &Config, clock: Clock, row: &NodeName) -> Option<HoverCard> {
+    pub fn card(
+        &self,
+        config: &Config,
+        clock: Clock,
+        row: &NodeName,
+        home: &LatestSourceValue<LabelledHome>,
+    ) -> Option<HoverCard> {
         self.entity_rows
             .get(&row.to_string())
-            .map(|entity_row| entity_row.hover_card(config, clock, (), &self.state))
+            .map(|entity_row| entity_row.hover_card(config, clock, home, &self.state))
     }
 
     fn forward_to_rows(
@@ -154,7 +163,7 @@ impl AreaGroup {
 
 impl PanelNode for AreaGroup {
     type Message = AreaMessage;
-    type FromParent<'parent> = ();
+    type FromParent<'parent> = &'parent LatestSourceValue<LabelledHome>;
     type ParentState<'parent> = ();
 
     fn view<'node>(
@@ -162,7 +171,7 @@ impl PanelNode for AreaGroup {
         config: &'node Config,
         clock: Clock,
         placement: DrawPlacement,
-        _from_parent: Self::FromParent<'node>,
+        home: Self::FromParent<'node>,
         _parent_state: Self::ParentState<'node>,
     ) -> Element<'node, AreaMessage> {
         let icon_size = config.theme.font.icon_size_px;
@@ -190,7 +199,13 @@ impl PanelNode for AreaGroup {
                             })
                             .map(|(entity_id, entity_row)| {
                                 entity_row
-                                    .view(config, clock, DrawPlacement::PanelItem, (), &self.state)
+                                    .view(
+                                        config,
+                                        clock,
+                                        DrawPlacement::PanelItem,
+                                        home,
+                                        &self.state,
+                                    )
                                     .map(move |message| {
                                         AreaMessage::Entity(entity_id.clone(), message)
                                     })

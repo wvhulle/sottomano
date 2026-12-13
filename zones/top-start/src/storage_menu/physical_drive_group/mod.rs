@@ -1,4 +1,4 @@
-use std::{collections::BTreeMap, iter::once};
+use std::{collections::BTreeMap, iter::once, sync::Arc};
 
 use corredo::{
     popovers::{MenuRow, MenuRowContent, MenuRowEmphasis, MenuRowLayout},
@@ -8,26 +8,25 @@ use iced::{
     Element, Subscription,
     widget::{Column, Row, Space},
 };
-use sottomano_panel_nodes::group_indicators::{
-    node_tree::{
-        CascadeGroup, DrawPlacement, GroupState, Liveness, NodeAction, NodeStateMessage, NodeValue,
-        PanelNode, RestoredStates,
-    },
-    subscribed_snapshot::SubscribedSnapshot,
+use sottomano_panel_nodes::group_indicators::node_tree::{
+    CascadeGroup, DrawPlacement, GroupState, Liveness, NodeAction, NodeStateMessage, NodeValue,
+    PanelNode, RestoredStates,
 };
 use sottomano_surfaces::{
-    background_runtime::{background_work::snapshot_subscription, clock::Clock},
+    background_runtime::{background_work::polled_subscription, clock::Clock},
     glyph_icons::{
         icon_glyph::IconGlyph,
         phosphor::{Phosphor, Weight},
     },
-    hover_cards::hover_card_body::hover_card_source_delivery::HoverCard,
+    hover_cards::{
+        hover_card_body::shown_hover_card::HoverCard, latest_source_value::LatestSourceValue,
+    },
     indicator_group_identity::{IndicatorGroupFamily, IndicatorGroupIdentity, NodeName},
     notification_toasts::membership_changes::MemberBaseline,
     shell_theme::menu_row_metrics::menu_metrics,
 };
 use sottomano_system_readings::{
-    SnapshotFetch,
+    Source,
     disk_storage::{
         block_filesystem_mounts::{BlockFilesystemDiscovery, KernelDevice},
         disk_io_activity::DiskActivity,
@@ -92,7 +91,7 @@ fn live(liveness: Liveness) -> bool {
 }
 
 pub struct PhysicalDriveGroup {
-    pub discovery: SubscribedSnapshot<BlockFilesystemDiscovery>,
+    pub discovery: LatestSourceValue<BlockFilesystemDiscovery>,
     pub cards: BTreeMap<KernelDevice, DiskDriveCard>,
     pub stored: RestoredStates,
     pub discovery_state: GroupState,
@@ -100,7 +99,9 @@ pub struct PhysicalDriveGroup {
 
 #[derive(Debug, Clone)]
 pub enum PhysicalDriveMessage {
-    Discovered(SnapshotFetch<BlockFilesystemDiscovery>),
+    Discovered(
+        Result<Arc<BlockFilesystemDiscovery>, <BlockFilesystemDiscovery as Source>::SourceError>,
+    ),
     Instance(KernelDevice, DiskDriveMessage),
     DiscoveryState(NodeStateMessage),
     Shared(NodeStateMessage),
@@ -110,7 +111,7 @@ impl PhysicalDriveGroup {
     #[must_use]
     pub fn new() -> Self {
         Self {
-            discovery: SubscribedSnapshot::default(),
+            discovery: LatestSourceValue::default(),
             cards: BTreeMap::new(),
             stored: RestoredStates::Unrestored,
             discovery_state: GroupState::from(IndicatorGroupIdentity::sole(
@@ -290,7 +291,7 @@ impl PanelNode for PhysicalDriveGroup {
                     Some(_) => MemberBaseline::Delivered(self.cards.keys().cloned().collect()),
                     None => MemberBaseline::Awaiting,
                 };
-                self.discovery.receive(delivery, clock);
+                self.discovery.receive_polled(delivery, clock);
                 let reconciled = self.receive_discovery(config, clock);
                 let notices = self.membership_notices(&baseline, config);
                 NodeAction::Batch(
@@ -343,7 +344,7 @@ impl PanelNode for PhysicalDriveGroup {
                 )
                 .any(live);
             let space = if space_live {
-                snapshot_subscription::<DiskSpaceOccupancy>(card.occupancy_inputs.clone())
+                polled_subscription::<DiskSpaceOccupancy>(card.occupancy_inputs.clone())
                     .with(card.disk.clone())
                     .map(|(disk, delivery)| {
                         PhysicalDriveMessage::Instance(
@@ -357,7 +358,7 @@ impl PanelNode for PhysicalDriveGroup {
             let activity = if live(card.disk_reads.state.liveness(&card.state))
                 || live(card.disk_writes.state.liveness(&card.state))
             {
-                snapshot_subscription::<DiskActivity>(card.disk.clone())
+                polled_subscription::<DiskActivity>(card.disk.clone())
                     .with(card.disk.clone())
                     .map(|(disk, delivery)| {
                         PhysicalDriveMessage::Instance(disk, DiskDriveMessage::Activity(delivery))
@@ -366,7 +367,7 @@ impl PanelNode for PhysicalDriveGroup {
                 Subscription::none()
             };
             let health = if live(card.drive_health.state.liveness(&card.state)) {
-                snapshot_subscription::<DriveHealth>(DriveHealthInputs {
+                polled_subscription::<DriveHealth>(DriveHealthInputs {
                     disk: card.disk.clone(),
                     sensor: sensor.clone(),
                 })
@@ -384,7 +385,7 @@ impl PanelNode for PhysicalDriveGroup {
         });
         Subscription::batch(
             once(
-                snapshot_subscription::<BlockFilesystemDiscovery>(())
+                polled_subscription::<BlockFilesystemDiscovery>(())
                     .map(PhysicalDriveMessage::Discovered),
             )
             .chain(card_feeds),

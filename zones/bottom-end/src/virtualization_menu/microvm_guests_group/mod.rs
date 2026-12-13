@@ -1,9 +1,11 @@
+use std::sync::Arc;
+
 use sottomano_panel_nodes::group_indicators::node_tree::{BusLink, CardedNode};
 use sottomano_surfaces::{
-    background_runtime::background_work::snapshot_subscription,
-    hover_cards::hover_card_body::hover_card_source_delivery::HoverCard,
+    background_runtime::background_work::polled_subscription,
+    hover_cards::hover_card_body::shown_hover_card::HoverCard,
 };
-use sottomano_system_readings::system_protocol_clients::dbus_desktop_buses::SystemBus;
+use sottomano_system_readings::{Source, system_protocol_clients::dbus_desktop_buses::SystemBus};
 mod microvm_guest_row;
 
 use std::{collections::BTreeMap, mem::take};
@@ -13,12 +15,9 @@ use iced::{
     Alignment, Element, Subscription,
     widget::{Row, Space, row},
 };
-use sottomano_panel_nodes::group_indicators::{
-    node_tree::{
-        DrawPlacement, GroupState, Liveness, NodeAction, NodeStateMessage, NodeValue, PanelItem,
-        PanelNode, PinState, RestoredStates,
-    },
-    subscribed_snapshot::SubscribedSnapshot,
+use sottomano_panel_nodes::group_indicators::node_tree::{
+    DrawPlacement, GroupState, Liveness, NodeAction, NodeStateMessage, NodeValue, PanelItem,
+    PanelNode, PinState, RestoredStates,
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
@@ -26,6 +25,7 @@ use sottomano_surfaces::{
         icon_glyph::IconGlyph,
         phosphor::{Phosphor, Weight},
     },
+    hover_cards::latest_source_value::LatestSourceValue,
     indicator_group_identity::{IndicatorGroupFamily, IndicatorGroupIdentity, NodeName},
     shell_theme::{
         engaged_looks::{glyph_looks, status_glyph},
@@ -34,7 +34,6 @@ use sottomano_surfaces::{
     },
 };
 use sottomano_system_readings::{
-    SnapshotFetch,
     container_family_snapshots::{FamilyDetails, FamilyListings},
     microvm_guests::{
         EnclosingUnit, MicrovmGuest, MicrovmGuestListing, MicrovmProbe, MicrovmUnit, MicrovmUnits,
@@ -48,10 +47,10 @@ pub use self::microvm_guest_row::{
 use super::reconciled_rows::reconciled_rows;
 
 pub struct MicrovmGuestsGroup {
-    pub probe: SubscribedSnapshot<MicrovmProbe>,
-    pub listings: SubscribedSnapshot<FamilyListings<MicrovmGuestListing>>,
-    pub detail: SubscribedSnapshot<FamilyDetails<MicrovmGuest>>,
-    pub units: SubscribedSnapshot<MicrovmUnits>,
+    pub probe: LatestSourceValue<MicrovmProbe>,
+    pub listings: LatestSourceValue<FamilyListings<MicrovmGuestListing>>,
+    pub detail: LatestSourceValue<FamilyDetails<MicrovmGuest>>,
+    pub units: LatestSourceValue<MicrovmUnits>,
     pub guests: BTreeMap<String, MicrovmGuestRow>,
     pub restored: RestoredStates,
     pub state: GroupState,
@@ -60,10 +59,20 @@ pub struct MicrovmGuestsGroup {
 
 #[derive(Debug, Clone)]
 pub enum MicrovmGuestsMessage {
-    Probe(SnapshotFetch<MicrovmProbe>),
-    Listings(SnapshotFetch<FamilyListings<MicrovmGuestListing>>),
-    Machines(SnapshotFetch<FamilyDetails<MicrovmGuest>>),
-    Units(SnapshotFetch<MicrovmUnits>),
+    Probe(Result<Arc<MicrovmProbe>, <MicrovmProbe as Source>::SourceError>),
+    Listings(
+        Result<
+            Arc<FamilyListings<MicrovmGuestListing>>,
+            <FamilyListings<MicrovmGuestListing> as Source>::SourceError,
+        >,
+    ),
+    Machines(
+        Result<
+            Arc<FamilyDetails<MicrovmGuest>>,
+            <FamilyDetails<MicrovmGuest> as Source>::SourceError,
+        >,
+    ),
+    Units(Result<Arc<MicrovmUnits>, <MicrovmUnits as Source>::SourceError>),
     Guest(String, MicrovmGuestMessage),
     State(NodeStateMessage),
 }
@@ -86,10 +95,10 @@ impl Default for MicrovmGuestsGroup {
     fn default() -> Self {
         Self {
             system_bus: BusLink::Disconnected,
-            probe: SubscribedSnapshot::default(),
-            listings: SubscribedSnapshot::default(),
-            detail: SubscribedSnapshot::default(),
-            units: SubscribedSnapshot::default(),
+            probe: LatestSourceValue::default(),
+            listings: LatestSourceValue::default(),
+            detail: LatestSourceValue::default(),
+            units: LatestSourceValue::default(),
             guests: BTreeMap::new(),
             restored: RestoredStates::default(),
             state: GroupState::from(IndicatorGroupIdentity::sole(
@@ -180,9 +189,17 @@ impl MicrovmGuestsGroup {
             |record: MicrovmRecord, state| MicrovmGuestRow {
                 guest_switch: GuestSwitch::new(&record, &system_bus),
                 record,
+                units: LatestSourceValue::default(),
+                detail: LatestSourceValue::default(),
+                listings: LatestSourceValue::default(),
                 state,
             },
         );
+        self.guests.values_mut().for_each(|guest| {
+            guest.units = self.units.clone();
+            guest.detail = self.detail.clone();
+            guest.listings = self.listings.clone();
+        });
         NodeAction::None
     }
 
@@ -309,19 +326,19 @@ impl PanelNode for MicrovmGuestsGroup {
     ) -> NodeAction<MicrovmGuestsMessage> {
         match message {
             MicrovmGuestsMessage::Probe(delivery) => {
-                self.probe.receive(delivery, clock);
+                self.probe.receive_polled(delivery, clock);
                 NodeAction::None
             }
             MicrovmGuestsMessage::Listings(delivery) => {
-                self.listings.receive(delivery, clock);
+                self.listings.receive_polled(delivery, clock);
                 self.reconcile_guests()
             }
             MicrovmGuestsMessage::Machines(delivery) => {
-                self.detail.receive(delivery, clock);
+                self.detail.receive_polled(delivery, clock);
                 self.reconcile_guests()
             }
             MicrovmGuestsMessage::Units(delivery) => {
-                self.units.receive(delivery, clock);
+                self.units.receive_polled(delivery, clock);
                 self.reconcile_guests()
             }
             MicrovmGuestsMessage::Guest(name, message) => {
@@ -373,23 +390,23 @@ impl PanelNode for MicrovmGuestsGroup {
         let listing_feeds = if listed {
             Subscription::batch([
                 self.system_bus
-                    .snapshot_subscription::<MicrovmUnits>(|bus| bus)
+                    .subscription(polled_subscription::<MicrovmUnits>)
                     .map(MicrovmGuestsMessage::Units),
-                snapshot_subscription::<FamilyListings<MicrovmGuestListing>>(())
+                polled_subscription::<FamilyListings<MicrovmGuestListing>>(())
                     .map(MicrovmGuestsMessage::Listings),
             ])
         } else {
             Subscription::none()
         };
         let detail_feed = if detailed {
-            snapshot_subscription::<FamilyDetails<MicrovmGuest>>(())
+            polled_subscription::<FamilyDetails<MicrovmGuest>>(())
                 .map(MicrovmGuestsMessage::Machines)
         } else {
             Subscription::none()
         };
         Subscription::batch(
             [
-                snapshot_subscription::<MicrovmProbe>(()).map(MicrovmGuestsMessage::Probe),
+                polled_subscription::<MicrovmProbe>(()).map(MicrovmGuestsMessage::Probe),
                 listing_feeds,
                 detail_feed,
             ]
@@ -412,9 +429,8 @@ impl MicrovmGuestsGroup {
 
     #[must_use]
     pub fn card(&self, config: &Config, clock: Clock, row: &NodeName) -> Option<HoverCard> {
-        match self.guests.get(&row.to_string()) {
-            Some(guest) => Some(guest.hover_card(config, clock, (), &self.state)),
-            None => None,
-        }
+        self.guests
+            .get(&row.to_string())
+            .map(|guest| guest.hover_card(config, clock, (), &self.state))
     }
 }

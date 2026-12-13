@@ -1,6 +1,6 @@
-use sottomano_panel_nodes::group_indicators::subscribed_snapshot::SubscribedSnapshot;
 use sottomano_surfaces::hover_cards::{
     hover_card_body::{Caption, Section, SectionBody, SectionContent, dictionary_table},
+    latest_source_value::LatestSourceValue,
     value_cells::LabeledValue,
 };
 use sottomano_system_readings::disk_storage::block_filesystem_mounts::BlockFilesystemDiscovery;
@@ -22,8 +22,6 @@ fn block_filesystem_discovery_section(discovery: &BlockFilesystemDiscovery) -> S
     )))
 }
 
-pub fn mount_discovery_section(
-    discovery: &SubscribedSnapshot<BlockFilesystemDiscovery>,
-) -> Section {
+pub fn mount_discovery_section(discovery: &LatestSourceValue<BlockFilesystemDiscovery>) -> Section {
     discovery.section(block_filesystem_discovery_section)
 }

@@ -16,9 +16,9 @@ use sottomano_surfaces::{
     hover_cards::{
         MouseGesture,
         hover_card_body::{
-            Caption, SectionBody, SectionContent, dictionary_table,
-            hover_card_source_delivery::HoverCard,
+            Caption, SectionBody, SectionContent, dictionary_table, shown_hover_card::HoverCard,
         },
+        latest_source_value::LatestSourceValue,
         value_cells::LabeledValue,
     },
     indicator_group_identity::NodeName,
@@ -33,7 +33,7 @@ use sottomano_system_readings::network_connectivity::tailscale_status::{
 use sottomano_toml_config::{Config, severity::Severity};
 
 use super::{
-    TailnetReadings, running_presence,
+    running_presence,
     tailnet_presses::{TailnetPress, TailnetRowMessage},
 };
 
@@ -47,8 +47,8 @@ fn exit_offer_text(exit_offer: ExitNodeOffer) -> &'static str {
     }
 }
 
-fn offer_status_look(readings: &TailnetReadings) -> StatusLook {
-    match readings.tailscale.get() {
+fn offer_status_look(tailscale: &LatestSourceValue<Tailscale>) -> StatusLook {
+    match tailscale.get() {
         Some(Tailscale::Running(tailnet)) => StatusLook::from(tailnet.exit_offer),
         Some(Tailscale::Stopped | Tailscale::Starting) | None => StatusLook::default(),
     }
@@ -61,14 +61,14 @@ pub struct ExitOffer {
 impl ExitOffer {
     pub const NAME: &str = "Offer as exit node";
 
-    pub fn presence(&self, readings: &TailnetReadings) -> Presence {
-        running_presence(&readings.tailscale)
+    pub fn presence(&self, tailscale: &LatestSourceValue<Tailscale>) -> Presence {
+        running_presence(tailscale)
     }
 }
 
 impl PanelNode for ExitOffer {
     type Message = TailnetRowMessage;
-    type FromParent<'parent> = &'parent TailnetReadings;
+    type FromParent<'parent> = &'parent LatestSourceValue<Tailscale>;
     type ParentState<'parent> = &'parent GroupState;
 
     fn gestures<'node>(
@@ -76,8 +76,8 @@ impl PanelNode for ExitOffer {
         _config: &'node Config,
         from_parent: Self::FromParent<'node>,
     ) -> NodeGestures<'node, TailnetRowMessage> {
-        let readings = from_parent;
-        let Some(Tailscale::Running(tailnet)) = readings.tailscale.get() else {
+        let tailscale = from_parent;
+        let Some(Tailscale::Running(tailnet)) = tailscale.get() else {
             return NodeGestures::default();
         };
         NodeGestures {
@@ -123,10 +123,10 @@ impl PanelNode for ExitOffer {
     ) -> Element<'node, TailnetRowMessage> {
         fn value_view<'node>(
             config: &'node Config,
-            readings: &'node TailnetReadings,
+            tailscale: &'node LatestSourceValue<Tailscale>,
             gestures: &NodeGestures<'node, TailnetRowMessage>,
         ) -> Element<'node, TailnetRowMessage> {
-            NodeValue::from(&readings.tailscale).view(config, |tailscale| match tailscale {
+            NodeValue::from(tailscale).view(config, |tailscale| match tailscale {
                 Tailscale::Running(tailnet) => match tailnet.offer_control() {
                     ExitOfferControl::Switchable(_) => gestures.power_glyph().view(config),
                     ExitOfferControl::BlockedByExitNodeInUse => {
@@ -139,11 +139,11 @@ impl PanelNode for ExitOffer {
 
         fn icon_view<'node>(
             config: &Config,
-            readings: &TailnetReadings,
+            tailscale: &LatestSourceValue<Tailscale>,
         ) -> Element<'node, TailnetRowMessage> {
             status_glyph(
                 Phosphor::Broadcast(Weight::Regular).into(),
-                offer_status_look(readings),
+                offer_status_look(tailscale),
                 config.theme.font.icon_size_px,
             )
         }
@@ -199,8 +199,8 @@ impl CardedNode for ExitOffer {
         from_parent: Self::FromParent<'node>,
         _parent_state: Self::ParentState<'node>,
     ) -> HoverCard {
-        let readings = from_parent;
-        let sections = [readings.tailscale.section(|tailscale| {
+        let tailscale = from_parent;
+        let sections = [tailscale.section(|tailscale| {
             let Tailscale::Running(tailnet) = tailscale else {
                 return SectionBody {
                     caption: Caption::Uncaptioned,

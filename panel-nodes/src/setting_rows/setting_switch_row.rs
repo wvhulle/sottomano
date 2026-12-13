@@ -9,7 +9,7 @@ use iced::Element;
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
     glyph_icons::phosphor::Phosphor,
-    hover_cards::hover_card_body::hover_card_source_delivery::HoverCard,
+    hover_cards::hover_card_body::shown_hover_card::HoverCard,
     indicator_group_identity::NodeName,
     shell_theme::{
         engaged_looks::{glyph_looks, status_glyph},

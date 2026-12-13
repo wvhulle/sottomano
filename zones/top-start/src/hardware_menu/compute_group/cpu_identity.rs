@@ -1,30 +1,30 @@
+use std::sync::Arc;
+
 use corredo::{
     popovers::{MenuRow, MenuRowContent},
     theming::text_color,
 };
 use iced::{Element, Subscription, widget::Space};
-use sottomano_panel_nodes::group_indicators::{
-    node_tree::{
-        BusLink, CardedNode, DrawPlacement, GroupState, IndicatorState, Liveness, NodeAction,
-        NodeStateMessage, NodeValue, PanelItem, PanelNode, Presence,
-    },
-    subscribed_snapshot::SubscribedSnapshot,
+use sottomano_panel_nodes::group_indicators::node_tree::{
+    BusLink, CardedNode, DrawPlacement, GroupState, IndicatorState, Liveness, NodeAction,
+    NodeStateMessage, NodeValue, PanelItem, PanelNode, Presence,
 };
 use sottomano_surfaces::{
-    background_runtime::clock::Clock,
+    background_runtime::{background_work::read_once_subscription, clock::Clock},
     glyph_icons::{
         icon_glyph::IconGlyph,
         phosphor::{Phosphor, Weight},
     },
     hover_cards::{
-        hover_card_body::{SectionBody, hover_card_source_delivery::HoverCard},
+        hover_card_body::{SectionBody, shown_hover_card::HoverCard},
+        latest_source_value::LatestSourceValue,
         vendor_logo::VendorLogo,
     },
     indicator_group_identity::NodeName,
     shell_theme::{menu_row_metrics::menu_metrics, themed_text::panel_text},
 };
 use sottomano_system_readings::{
-    SnapshotFetch,
+    Source,
     host_machine_identity::udev_hardware_identity::{HardwareText, HostHardware},
     system_protocol_clients::dbus_desktop_buses::SystemBus,
 };
@@ -33,14 +33,14 @@ use sottomano_toml_config::Config;
 pub const CPU_IDENTITY_NAME: &str = "CPU model";
 
 pub struct CpuIdentity {
-    pub hardware: SubscribedSnapshot<HostHardware>,
+    pub hardware: LatestSourceValue<HostHardware>,
     pub state: IndicatorState,
     pub system_bus: BusLink<SystemBus>,
 }
 
 #[derive(Debug, Clone)]
 pub enum CpuIdentityMessage {
-    Hardware(Box<SnapshotFetch<HostHardware>>),
+    Hardware(Box<Result<Arc<HostHardware>, <HostHardware as Source>::SourceError>>),
     State(NodeStateMessage),
 }
 
@@ -120,12 +120,12 @@ impl PanelNode for CpuIdentity {
         &mut self,
         message: CpuIdentityMessage,
         _config: &Config,
-        clock: Clock,
+        _clock: Clock,
         parent_state: Self::ParentState<'_>,
     ) -> NodeAction<CpuIdentityMessage> {
         match message {
             CpuIdentityMessage::Hardware(delivery) => {
-                self.hardware.receive(*delivery, clock);
+                self.hardware.receive_read_once(*delivery);
                 NodeAction::None
             }
             CpuIdentityMessage::State(message) => {
@@ -144,7 +144,7 @@ impl PanelNode for CpuIdentity {
             Liveness::Closed => Subscription::none(),
             Liveness::Open | Liveness::Shown => self
                 .system_bus
-                .snapshot_subscription::<HostHardware>(|bus| bus)
+                .subscription(read_once_subscription::<HostHardware>)
                 .map(|delivery| CpuIdentityMessage::Hardware(Box::new(delivery))),
         }
     }

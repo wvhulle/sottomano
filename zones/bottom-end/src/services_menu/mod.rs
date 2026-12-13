@@ -12,11 +12,11 @@ pub mod spend_to_level;
 pub mod systemd_manager_group;
 pub mod token_breakdown_rows;
 
-use sottomano_panel_nodes::group_indicators::{
-    node_tree::{DrawPlacement, NodeValue, PinState, Presence},
-    subscribed_snapshot::SubscribedSnapshot,
+use sottomano_panel_nodes::group_indicators::node_tree::{
+    DrawPlacement, NodeValue, PinState, Presence,
 };
-use sottomano_system_readings::{SnapshotSource, systemd_units_journal::SystemdUnitScope};
+use sottomano_surfaces::hover_cards::latest_source_value::LatestSourceValue;
+use sottomano_system_readings::{Source, systemd_units_journal::SystemdUnitScope};
 use sottomano_toml_config::secrets::StoredSecret;
 
 use self::{
@@ -26,8 +26,8 @@ use self::{
     pending_upgrades_group::PendingUpgradesGroup, systemd_manager_group::SystemdManagerGroup,
 };
 
-pub fn snapshot_presence<Value: SnapshotSource>(
-    snapshot: &SubscribedSnapshot<Value>,
+pub fn snapshot_presence<Value: Source>(
+    snapshot: &LatestSourceValue<Value>,
     listed: impl FnOnce(&Value) -> Presence,
 ) -> Presence {
     match NodeValue::from(snapshot) {

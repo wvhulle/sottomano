@@ -1,16 +1,15 @@
 use std::{path::PathBuf, str::FromStr, time::Duration};
 
-use futures::{Stream, try_join};
+use futures::{Stream, StreamExt, try_join};
 use rust_decimal::Decimal;
 use serde::{Deserialize, Deserializer, de};
 
 use crate::{
-    SnapshotFetch, SnapshotSource,
+    PolledSource, Source,
     ai_usage_spend::{
         spend_money::usd,
         token_quantities::{TokenCount, token_price::TokenPrice},
     },
-    delivery_cadence_drivers::{DeliveryCadence, PeriodicPolling},
     network_connectivity::internet_connectivity_gate,
     secret_file_reads::{AuthenticatedFetchError, read_secret},
     system_protocol_clients::{
@@ -19,8 +18,7 @@ use crate::{
     },
 };
 
-const OPEN_ROUTER_MODEL_RANKINGS_POLLING: PeriodicPolling =
-    PeriodicPolling::every(Duration::from_hours(6));
+const OPEN_ROUTER_MODEL_RANKINGS_POLLING: Duration = Duration::from_hours(6);
 
 const OPENROUTER_MODELS_URL: &str = "https://openrouter.ai/api/v1/models";
 const OPENROUTER_BENCHMARKS_URL: &str = "https://openrouter.ai/api/v1/benchmarks?source=artificial-analysis&task_type=intelligence&max_results=100";
@@ -165,26 +163,30 @@ impl OpenRouterModelRankings {
     }
 }
 
-impl SnapshotSource for OpenRouterModelRankings {
-    type Error = AuthenticatedFetchError;
-    type StreamInputs = OnBus<SystemBus, ModelRankingInputs>;
+impl Source for OpenRouterModelRankings {
+    type SourceError = AuthenticatedFetchError;
+    type SourceInputs = OnBus<SystemBus, ModelRankingInputs>;
 
     const NAME: &'static str = "Best models within price cap";
 
-    fn snapshot_stream(
-        OnBus {
-            bus: system_bus,
-            inputs,
-        }: Self::StreamInputs,
-    ) -> impl Stream<Item = SnapshotFetch<Self>> + Send {
-        internet_connectivity_gate::while_online(system_bus, move || {
-            let inputs = inputs.clone();
-            OPEN_ROUTER_MODEL_RANKINGS_POLLING.poll_deliveries(move || Self::poll(inputs.clone()))
-        })
+    fn gate(
+        inputs: &Self::SourceInputs,
+    ) -> impl Stream<Item = Result<(), Self::SourceError>> + Send + 'static + use<> {
+        internet_connectivity_gate::online_gate(inputs.bus.clone())
+            .map(|access| access.map_err(Self::SourceError::from))
     }
+}
 
-    fn delivery_cadence(&self) -> DeliveryCadence {
-        DeliveryCadence::PeriodicPolling(OPEN_ROUTER_MODEL_RANKINGS_POLLING)
+impl PolledSource for OpenRouterModelRankings {
+    const POLL_PERIOD: Duration = OPEN_ROUTER_MODEL_RANKINGS_POLLING;
+
+    type PollState = ();
+
+    async fn poll(
+        inputs: &Self::SourceInputs,
+        _poll_state: &mut (),
+    ) -> Result<Self, Self::SourceError> {
+        Self::poll(inputs.inputs.clone()).await
     }
 }
 

@@ -20,9 +20,10 @@ use sottomano_surfaces::{
         MouseGesture,
         hover_card_body::{
             Caption, SectionBody, SectionContent, dictionary_table, headed_table,
-            hover_card_source_delivery::HoverCard,
+            shown_hover_card::HoverCard,
         },
         keyed_record_table::{ColumnHeading, TableRecord},
+        latest_source_value::LatestSourceValue,
         value_cells::{LabeledValue, ValueCell},
     },
     indicator_group_identity::NodeName,
@@ -34,17 +35,14 @@ use sottomano_surfaces::{
     },
 };
 use sottomano_system_readings::{
-    SnapshotSource,
+    Source,
     network_connectivity::tailscale_status::{
         ADMIN_CONSOLE_URL, KeyExpiry, OnlinePeers, Peer, PeerPath, Tailscale, TailscaleSwitch,
     },
 };
 use sottomano_toml_config::{Config, severity::Severity};
 
-use super::{
-    TailnetReadings,
-    tailnet_presses::{TailnetPress, TailnetRowMessage},
-};
+use super::tailnet_presses::{TailnetPress, TailnetRowMessage};
 
 const KEY_EXPIRY_WARNING_WINDOW: TimeDelta = TimeDelta::days(14);
 
@@ -190,8 +188,8 @@ pub struct TailscaleMembership {
     pub state: IndicatorState,
 }
 
-fn membership_status_look(readings: &TailnetReadings, clock: Clock) -> StatusLook {
-    match readings.tailscale.get() {
+fn membership_status_look(tailscale: &LatestSourceValue<Tailscale>, clock: Clock) -> StatusLook {
+    match tailscale.get() {
         Some(Tailscale::Stopped) => StatusLook {
             activity: Activity::Off,
             ..StatusLook::default()
@@ -220,7 +218,7 @@ impl TailscaleMembership {
 
 impl PanelNode for TailscaleMembership {
     type Message = TailnetRowMessage;
-    type FromParent<'parent> = &'parent TailnetReadings;
+    type FromParent<'parent> = &'parent LatestSourceValue<Tailscale>;
     type ParentState<'parent> = &'parent GroupState;
 
     fn gestures<'node>(
@@ -228,32 +226,29 @@ impl PanelNode for TailscaleMembership {
         _config: &'node Config,
         from_parent: Self::FromParent<'node>,
     ) -> NodeGestures<'node, TailnetRowMessage> {
-        let readings = from_parent;
-        let switch = readings
-            .tailscale
-            .get()
-            .map(|tailscale| match tailscale.switch() {
-                TailscaleSwitch::Up => NodeGesture {
-                    gesture: MouseGesture::LeftClick,
-                    does: "turn Tailscale on".into(),
-                    response: GestureResponse::Switches {
-                        position: SwitchPosition::Off,
-                        message: TailnetRowMessage::Press(TailnetPress::SwitchTailscale(
-                            TailscaleSwitch::Up,
-                        )),
-                    },
+        let tailscale = from_parent;
+        let switch = tailscale.get().map(|tailscale| match tailscale.switch() {
+            TailscaleSwitch::Up => NodeGesture {
+                gesture: MouseGesture::LeftClick,
+                does: "turn Tailscale on".into(),
+                response: GestureResponse::Switches {
+                    position: SwitchPosition::Off,
+                    message: TailnetRowMessage::Press(TailnetPress::SwitchTailscale(
+                        TailscaleSwitch::Up,
+                    )),
                 },
-                TailscaleSwitch::Down => NodeGesture {
-                    gesture: MouseGesture::LeftClick,
-                    does: "turn Tailscale off".into(),
-                    response: GestureResponse::Switches {
-                        position: SwitchPosition::On,
-                        message: TailnetRowMessage::Press(TailnetPress::SwitchTailscale(
-                            TailscaleSwitch::Down,
-                        )),
-                    },
+            },
+            TailscaleSwitch::Down => NodeGesture {
+                gesture: MouseGesture::LeftClick,
+                does: "turn Tailscale off".into(),
+                response: GestureResponse::Switches {
+                    position: SwitchPosition::On,
+                    message: TailnetRowMessage::Press(TailnetPress::SwitchTailscale(
+                        TailscaleSwitch::Down,
+                    )),
                 },
-            });
+            },
+        });
         NodeGestures {
             gestures: switch
                 .into_iter()
@@ -278,12 +273,12 @@ impl PanelNode for TailscaleMembership {
     ) -> Element<'node, TailnetRowMessage> {
         fn value_view<'node>(
             config: &'node Config,
-            readings: &'node TailnetReadings,
+            tailscale: &'node LatestSourceValue<Tailscale>,
             clock: Clock,
             gestures: &NodeGestures<'node, TailnetRowMessage>,
         ) -> Element<'node, TailnetRowMessage> {
-            NodeValue::from(&readings.tailscale).view(config, |tailscale| {
-                let badge = match tailscale {
+            NodeValue::from(tailscale).view(config, |tailscale_status| {
+                let badge = match tailscale_status {
                     Tailscale::Running(tailnet) if !tailnet.online.is_empty() => {
                         ReadoutBadge::Counted(tailnet.online.len())
                     }
@@ -295,19 +290,19 @@ impl PanelNode for TailscaleMembership {
                     config,
                     gestures.power_glyph().view(config),
                     badge,
-                    membership_status_look(readings, clock),
+                    membership_status_look(tailscale, clock),
                 )
             })
         }
 
         fn icon_view<'node>(
             config: &Config,
-            readings: &TailnetReadings,
+            tailscale: &LatestSourceValue<Tailscale>,
             clock: Clock,
         ) -> Element<'node, TailnetRowMessage> {
             status_glyph(
                 Phosphor::Plugs(Weight::Regular).into(),
-                membership_status_look(readings, clock),
+                membership_status_look(tailscale, clock),
                 config.theme.font.icon_size_px,
             )
         }
@@ -363,12 +358,12 @@ impl CardedNode for TailscaleMembership {
         from_parent: Self::FromParent<'node>,
         _parent_state: Self::ParentState<'node>,
     ) -> HoverCard {
-        let readings = from_parent;
+        let tailscale = from_parent;
         let sections = [
-            readings
-                .tailscale
-                .section(|tailscale| tailscale_section(tailscale, clock)),
-            readings.tailscale.derived_section(online_peers_section),
+            tailscale.section(|tailscale| tailscale_section(tailscale, clock)),
+            tailscale.titled_section("Online peers", |tailscale_value| {
+                online_peers_section(&OnlinePeers::from(tailscale_value))
+            }),
         ];
         self.gestures(config, from_parent).hover_card(sections)
     }

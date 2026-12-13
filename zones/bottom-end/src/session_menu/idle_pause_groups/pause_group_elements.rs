@@ -23,9 +23,12 @@ use sottomano_surfaces::{
         icon_glyph::IconGlyph,
         phosphor::{Phosphor, Weight},
     },
-    hover_cards::hover_card_body::{
-        Caption, Section, SectionBadge, SectionBody, SectionContent,
-        hover_card_figure_payloads::timeline_widget, hover_card_source_delivery::HoverCard,
+    hover_cards::{
+        hover_card_body::{
+            Caption, Section, SectionBody, SectionContent,
+            hover_card_figure_payloads::timeline_widget, shown_hover_card::HoverCard,
+        },
+        latest_source_value::combined_section,
     },
     indicator_group_identity::NodeName,
     shell_theme::{
@@ -38,12 +41,12 @@ use sottomano_system_readings::login_session_presence::idle_session_actions::Idl
 use sottomano_toml_config::{Config, severity::Severity};
 
 use super::{
-    IdleReadings,
+    IdleChainState,
     idle_timeline::{first_stage_text, idle_timeline},
     pause_blocker_indicators::{
         PauseBlocker, blocker_sections, sleep_state_answers::sleep_state_section,
     },
-    stage_schedule_cards::schedule_section,
+    stage_schedule_cards::schedule_body,
 };
 
 pub(super) const IDLE_CHAIN_INSTANCE: &str = "chain";
@@ -83,7 +86,7 @@ fn headline_rank(state: StatusLook) -> u8 {
     }
 }
 
-impl IdleReadings {
+impl IdleChainState {
     fn screen_off_override(&self, kind: IdleAction) -> ScreenOffOverride {
         match kind {
             IdleAction::ScreenOff => self.screen_off_override,
@@ -99,13 +102,19 @@ impl IdleReadings {
         kind: IdleAction,
         clock: Clock,
     ) -> Section {
-        schedule_section(
+        combined_section(
             section_title,
-            self.resolved_chain_with(IdleTimer::shown_setting)
-                .stage(kind),
-            self.screen_off_override(kind),
-            self.hibernate_delay.get().copied(),
-            clock,
+            &self.sleep_obstacles,
+            &self.hibernate_delay,
+            |_sleep_obstacles, _hibernate_delay| {
+                schedule_body(
+                    self.resolved_chain_with(IdleTimer::shown_setting)
+                        .stage(kind),
+                    self.screen_off_override(kind),
+                    self.hibernate_delay.get().copied(),
+                    clock,
+                )
+            },
         )
     }
 
@@ -120,7 +129,11 @@ impl IdleReadings {
         };
         once(self.stage_schedule_section(STAGE_SCHEDULE_TITLE, kind, clock))
             .chain(sleep_states)
-            .chain(blocker_sections(self.pause_blockers_for(kind)))
+            .chain(blocker_sections(
+                &self.sleep_obstacles,
+                &self.idle_inhibitors,
+                self.pause_blockers_for(kind),
+            ))
             .collect()
     }
 
@@ -135,16 +148,17 @@ impl IdleReadings {
 
     #[must_use]
     pub fn timeline_sections(&self, config: &Config, clock: Clock) -> Vec<Section> {
-        vec![Section {
-            title: TIMELINE_SECTION_TITLE,
-            badge: SectionBadge::ShellBuilt,
-            body: SectionBody {
+        vec![combined_section(
+            TIMELINE_SECTION_TITLE,
+            &self.sleep_obstacles,
+            &self.hibernate_delay,
+            |_sleep_obstacles, _hibernate_delay| SectionBody {
                 caption: Caption::Uncaptioned,
                 content: SectionContent::Drawn(timeline_widget(
                     self.shown_idle_timeline(config, clock),
                 )),
             },
-        }]
+        )]
     }
 
     pub fn headline_state(&self) -> StatusLook {
@@ -162,7 +176,7 @@ pub struct IdleTimelineRow {
 
 impl PanelNode for IdleTimelineRow {
     type Message = NodeStateMessage;
-    type FromParent<'parent> = &'parent IdleReadings;
+    type FromParent<'parent> = &'parent IdleChainState;
     type ParentState<'parent> = &'parent GroupState;
 
     fn view<'node>(
@@ -175,12 +189,12 @@ impl PanelNode for IdleTimelineRow {
     ) -> Element<'node, NodeStateMessage> {
         fn value_view<'node>(
             config: &Config,
-            readings: &IdleReadings,
+            chain_state: &IdleChainState,
         ) -> Element<'node, NodeStateMessage> {
             panel_figures(
                 &config.theme.font,
                 first_stage_text(
-                    &readings.resolved_chain_with(IdleTimer::shown_setting),
+                    &chain_state.resolved_chain_with(IdleTimer::shown_setting),
                     config.calendar.locale,
                 ),
             )

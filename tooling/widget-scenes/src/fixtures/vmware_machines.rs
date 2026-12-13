@@ -1,4 +1,4 @@
-use std::{path::PathBuf, time::Duration};
+use std::{path::PathBuf, sync::Arc, time::Duration};
 
 use bytesize::ByteSize;
 use sottomano_bottom_end_zone::{
@@ -29,7 +29,7 @@ pub fn seed(clock: Clock) -> MenuSeed {
         topic: GroupMenuTopic::Virtualization,
         position: Position::Top,
         families: vec![IndicatorGroupFamily::VmwareMachines],
-        messages: [VmwareMachinesMessage::Detail(Ok(FamilyDetails {
+        messages: [VmwareMachinesMessage::Detail(Ok(Arc::new(FamilyDetails {
             details: vec![VmwareMachine {
                 listing: VmwareMachineListing {
                     pid: HOVERED_MACHINE_PID,
@@ -42,7 +42,7 @@ pub fn seed(clock: Clock) -> MenuSeed {
                 started_at: clock.wall - Duration::from_mins(22),
                 memory_in_use: ByteSize::mib(4_310),
             }],
-        }))]
+        })))]
         .into_iter()
         .map(|message| {
             PanelMenusMessage::BottomEnd(BottomEndMessage::Virtualization(

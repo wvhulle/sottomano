@@ -1,4 +1,4 @@
-use std::iter::once;
+use std::{iter::once, sync::Arc};
 
 use corredo::popovers::{MenuRow, MenuRowContent};
 use iced::{Element, Subscription, widget::Space};
@@ -8,16 +8,15 @@ use sottomano_panel_nodes::group_indicators::{
         CardedNode, DrawPlacement, GroupState, IndicatorState, Liveness, NodeAction,
         NodeStateMessage, NodeValue, PanelItem, PanelNode, Presence,
     },
-    subscribed_snapshot::SubscribedSnapshot,
 };
 use sottomano_surfaces::{
-    background_runtime::{background_work::snapshot_subscription, clock::Clock},
+    background_runtime::{background_work::pushed_subscription, clock::Clock},
     glyph_icons::phosphor::{Phosphor, Weight},
     hover_cards::{
         hover_card_body::{
-            Caption, SectionBody, SectionContent, dictionary_table,
-            hover_card_source_delivery::HoverCard,
+            Caption, SectionBody, SectionContent, dictionary_table, shown_hover_card::HoverCard,
         },
+        latest_source_value::LatestSourceValue,
         value_cells::{LabeledValue, ValueCell},
     },
     indicator_group_identity::NodeName,
@@ -28,7 +27,7 @@ use sottomano_surfaces::{
     },
 };
 use sottomano_system_readings::{
-    SnapshotFetch, SnapshotSource,
+    Source,
     ai_usage_spend::{
         calendar_spend_forecast::SpendBudget,
         ccusage_cli_reports::active_block_report::BlockProjection,
@@ -104,14 +103,14 @@ pub fn claude_ccusage_block_section(block: &ClaudeCcusageBlock, clock: Clock) ->
 }
 
 pub struct CcusageBlockRow {
-    pub block: SubscribedSnapshot<ClaudeCcusageBlock>,
+    pub block: LatestSourceValue<ClaudeCcusageBlock>,
     pub credentials: StoredSecret,
     pub state: IndicatorState,
 }
 
 #[derive(Debug, Clone)]
 pub enum CcusageBlockMessage {
-    Delivered(SnapshotFetch<ClaudeCcusageBlock>),
+    Delivered(Result<Arc<ClaudeCcusageBlock>, <ClaudeCcusageBlock as Source>::SourceError>),
     State(NodeStateMessage),
 }
 
@@ -204,7 +203,7 @@ impl PanelNode for CcusageBlockRow {
     ) -> NodeAction<CcusageBlockMessage> {
         match message {
             CcusageBlockMessage::Delivered(delivery) => {
-                self.block.receive(delivery, clock);
+                self.block.receive_pushed(delivery);
                 let Some(reading) = self.block.get() else {
                     return NodeAction::None;
                 };
@@ -223,7 +222,7 @@ impl PanelNode for CcusageBlockRow {
     ) -> Subscription<CcusageBlockMessage> {
         match self.state.liveness(parent_state) {
             Liveness::Closed => Subscription::none(),
-            Liveness::Open | Liveness::Shown => snapshot_subscription::<ClaudeCcusageBlock>(
+            Liveness::Open | Liveness::Shown => pushed_subscription::<ClaudeCcusageBlock>(
                 claude_local_logs(config, &self.credentials),
             )
             .map(CcusageBlockMessage::Delivered),

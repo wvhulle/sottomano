@@ -3,7 +3,10 @@ use std::{
     path::{Path, PathBuf},
 };
 
-use crate::{SourcePresence, non_empty_text::non_empty, system_protocol_clients::http_json_client};
+use crate::{
+    SourcePresence, network_connectivity::internet_connectivity_gate::InternetUnreachable,
+    non_empty_text::non_empty, system_protocol_clients::http_json_client,
+};
 
 #[derive(Debug, Clone, thiserror::Error)]
 pub enum SecretUnreadable {
@@ -24,6 +27,8 @@ pub enum AuthenticatedFetchError {
     Secret(#[from] SecretUnreadable),
     #[error("{0}")]
     Fetch(#[from] http_json_client::Error),
+    #[error("{0}")]
+    Offline(#[from] InternetUnreachable),
 }
 
 pub fn read_secret(path: &Path) -> Result<String, SecretUnreadable> {

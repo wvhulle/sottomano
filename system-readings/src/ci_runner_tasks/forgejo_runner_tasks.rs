@@ -1,19 +1,15 @@
-#[expect(
-    clippy::disallowed_types,
-    reason = "imported for the task origins the journal reader and the engine reads share"
-)]
 use std::{
     collections::{BTreeMap, HashMap},
-    future::ready,
     path::{Path, PathBuf},
-    sync::{Arc, Mutex},
-    time::SystemTime,
+    pin::Pin,
+    time::{Duration, SystemTime},
 };
 
-use futures::{Stream, StreamExt, stream};
+use futures::{FutureExt, Stream, StreamExt};
 
 use crate::{
-    SnapshotFetch, SnapshotSource,
+    BackoffSource, PushPolledSource, Source,
+    blocking_background_work::PreparedOnce,
     ci_runner_tasks::{
         CiRunnerTasks, CiTask, RunnerAccess, TaskDeadline, TaskRepository, TaskStopControl,
         TaskUsage, TaskWebLog, distinct_container_images,
@@ -21,14 +17,14 @@ use crate::{
         forgejo_runner_journal_repos::ForgejoTaskStart,
         sorted_unique,
     },
-    delivery_cadence_drivers::{CarriedRead, DeliveryCadence, PeriodicPolling, SamplingNeed},
     podman_container_engine::{
         libpod_running_containers::{
             ENGINE_POLL_PERIOD, EngineContainers, RunningContainer,
             libpod_engine_sampler::EngineSampler,
         },
-        running_set_changes::deliveries_on_running_set_changes,
+        running_set_changes::running_set_triggers,
     },
+    source_loops::SamplingNeed,
     system_protocol_clients::journal_follow::{JournalFollowError, journal_windows},
 };
 
@@ -97,96 +93,79 @@ pub struct ForgejoRunnerWatch {
     pub engine_socket: PathBuf,
 }
 
-impl SnapshotSource for ForgejoRunnerTasks {
-    type Error = JournalFollowError;
-    type StreamInputs = ForgejoRunnerWatch;
+pub struct ForgejoTaskWatch {
+    sampler: EngineSampler,
+    task_starts:
+        Pin<Box<dyn Stream<Item = Result<Vec<ForgejoTaskStart>, JournalFollowError>> + Send>>,
+    origins_by_task: HashMap<u64, ForgejoTaskOrigin>,
+}
+
+impl Source for ForgejoRunnerTasks {
+    type SourceError = JournalFollowError;
+    type SourceInputs = ForgejoRunnerWatch;
 
     const NAME: &'static str = "Forgejo runner tasks";
+}
 
-    fn snapshot_stream(
-        watch: ForgejoRunnerWatch,
-    ) -> impl Stream<Item = SnapshotFetch<Self>> + Send {
-        #[expect(
-            clippy::disallowed_types,
-            reason = "the journal reader and the task stream run concurrently and both update the \
-                      task origins"
-        )]
-        let origins_by_task: Arc<Mutex<HashMap<u64, ForgejoTaskOrigin>>> = Arc::default();
-        let origins_for_journal = origins_by_task.clone();
-        let unit_name = watch.unit_name;
-        let task_starts = journal_windows::<ForgejoTaskStart>().filter_map(move |window| {
-            let starts = window.unwrap_or_else(|failure| {
-                tracing::warn!("{failure}");
-                Vec::new()
-            });
-            {
-                let mut origins = origins_for_journal
-                    .lock()
-                    .expect("no holder of the task origins panics");
-                origins.extend(
-                    starts
+impl PushPolledSource for ForgejoRunnerTasks {
+    type PollState = PreparedOnce<ForgejoTaskWatch>;
+
+    fn change_triggers(
+        _watch: &Self::SourceInputs,
+    ) -> impl Stream<Item = Result<(), Self::SourceError>> + Send + 'static + use<> {
+        running_set_triggers()
+    }
+
+    async fn poll(
+        watch: &Self::SourceInputs,
+        task_watch: &mut PreparedOnce<ForgejoTaskWatch>,
+    ) -> Result<Self, Self::SourceError> {
+        let task_watch = task_watch.prepared_with(|| ForgejoTaskWatch {
+            sampler: EngineSampler::new(watch.engine_socket.clone()),
+            task_starts: Box::pin(journal_windows::<ForgejoTaskStart>()),
+            origins_by_task: HashMap::new(),
+        });
+        while let Some(Some(started_window)) = task_watch.task_starts.next().now_or_never() {
+            match started_window {
+                Ok(task_starts) => task_watch.origins_by_task.extend(
+                    task_starts
                         .into_iter()
-                        .filter(|start| start.unit_name == unit_name)
-                        .map(|start| {
+                        .filter(|task_start| task_start.unit_name == watch.unit_name)
+                        .map(|task_start| {
                             (
-                                start.task_id,
+                                task_start.task_id,
                                 ForgejoTaskOrigin {
-                                    repository: start.repository,
-                                    actions_page: start.actions_page,
+                                    repository: task_start.repository,
+                                    actions_page: task_start.actions_page,
                                 },
                             )
                         }),
-                );
+                ),
+                Err(journal_failure) => tracing::warn!("{journal_failure}"),
             }
-            ready(None)
-        });
-        let engine_socket = watch.engine_socket;
-        let engine_deliveries = deliveries_on_running_set_changes(
-            EngineSampler::new(engine_socket.clone()),
-            move |mut sampler| {
-                let origins_by_task = origins_by_task.clone();
-                let engine_socket = engine_socket.clone();
-                async move {
-                    let engine_read = sampler.sample().await;
-                    let runner = match engine_read {
-                        Ok(engine) => {
-                            let tasks = forgejo_tasks(
-                                &engine,
-                                &origins_by_task
-                                    .lock()
-                                    .expect("no holder of the task origins panics"),
-                                &engine_socket,
-                            );
-                            CiRunnerTasks {
-                                tasks,
-                                access: RunnerAccess::Complete,
-                            }
-                        }
-                        Err(failure) => CiRunnerTasks {
-                            tasks: Vec::new(),
-                            access: RunnerAccess::EngineUnreadable(failure),
-                        },
-                    };
-                    CarriedRead {
-                        carried_state: sampler,
-                        snapshot_fetch: Ok(ForgejoRunnerTasks { runner }),
-                    }
-                }
+        }
+        let runner = match task_watch.sampler.sample().await {
+            Ok(engine) => CiRunnerTasks {
+                tasks: forgejo_tasks(&engine, &task_watch.origins_by_task, &watch.engine_socket),
+                access: RunnerAccess::Complete,
             },
-            |delivered| {
-                delivered
-                    .as_ref()
-                    .map_or(SamplingNeed::KeepSampling, |tasks| {
-                        tasks.runner.sampling_need()
-                    })
+            Err(engine_failure) => CiRunnerTasks {
+                tasks: Vec::new(),
+                access: RunnerAccess::EngineUnreadable(engine_failure),
             },
-        );
-        stream::select(task_starts, engine_deliveries)
+        };
+        Ok(ForgejoRunnerTasks { runner })
     }
 
-    fn delivery_cadence(&self) -> DeliveryCadence {
-        self.runner
-            .sampling_need()
-            .cadence(PeriodicPolling::every(ENGINE_POLL_PERIOD))
+    fn poll_period(&self) -> Duration {
+        ENGINE_POLL_PERIOD
     }
+
+    fn sampling_need(&self) -> SamplingNeed {
+        self.runner.sampling_need()
+    }
+}
+
+impl BackoffSource for ForgejoRunnerTasks {
+    const RETRY_DELAY: Duration = ENGINE_POLL_PERIOD;
 }

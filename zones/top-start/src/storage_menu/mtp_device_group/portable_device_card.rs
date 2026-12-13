@@ -19,11 +19,15 @@ use sottomano_surfaces::{
         icon_glyph::IconGlyph,
         phosphor::{Phosphor, Weight},
     },
-    hover_cards::hover_card_body::hover_card_source_delivery::HoverCard,
+    hover_cards::{
+        hover_card_body::shown_hover_card::HoverCard, latest_source_value::LatestSourceValue,
+    },
     indicator_group_identity::{IndicatorGroupIdentity, NodeName},
     shell_theme::menu_row_metrics::menu_metrics,
 };
-use sottomano_system_readings::portable_media_devices::{DeviceStorageAccess, PortableMediaDevice};
+use sottomano_system_readings::portable_media_devices::{
+    DeviceStorageAccess, PortableMediaDevice, PortableMediaDevices,
+};
 use sottomano_toml_config::Config;
 
 use super::device_storage::{
@@ -31,6 +35,7 @@ use super::device_storage::{
 };
 
 pub struct PortableDeviceCard {
+    pub devices: LatestSourceValue<PortableMediaDevices>,
     pub device: PortableMediaDevice,
     pub access_rows: Vec<DeviceAccessRow>,
     pub stored: RestoredStates,
@@ -51,8 +56,13 @@ impl From<NodeStateMessage> for PortableDeviceMessage {
 
 impl PortableDeviceCard {
     #[must_use]
-    pub fn new(device: PortableMediaDevice, identity: IndicatorGroupIdentity) -> Self {
+    pub fn new(
+        devices: LatestSourceValue<PortableMediaDevices>,
+        device: PortableMediaDevice,
+        identity: IndicatorGroupIdentity,
+    ) -> Self {
         Self {
+            devices,
             device,
             access_rows: Vec::new(),
             stored: RestoredStates::Unrestored,
@@ -60,7 +70,12 @@ impl PortableDeviceCard {
         }
     }
 
-    pub fn reconcile_rows(&mut self, device: PortableMediaDevice) {
+    pub fn reconcile_rows(
+        &mut self,
+        devices: LatestSourceValue<PortableMediaDevices>,
+        device: PortableMediaDevice,
+    ) {
+        self.devices = devices;
         self.device = device;
         let mut previous_rows = mem::take(&mut self.access_rows);
         let group_state = &self.state;
@@ -149,7 +164,7 @@ impl PortableDeviceCard {
                 placed(
                     &access_row.state,
                     access_row
-                        .view(config, clock, place, &self.device, &self.state)
+                        .view(config, clock, place, self, &self.state)
                         .map(move |message| PortableDeviceMessage::Access(kind.clone(), message)),
                 )
             })
@@ -252,15 +267,9 @@ impl PortableDeviceCard {
     }
 
     pub fn card(&self, config: &Config, clock: Clock, row: &NodeName) -> Option<HoverCard> {
-        match self
-            .access_rows
+        self.access_rows
             .iter()
             .find(|access_row| access_row.kind.row_name() == *row)
-        {
-            Some(access_row) => {
-                Some(access_row.hover_card(config, clock, &self.device, &self.state))
-            }
-            None => None,
-        }
+            .map(|access_row| access_row.hover_card(config, clock, self, &self.state))
     }
 }

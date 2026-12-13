@@ -14,10 +14,8 @@ use sottomano_surfaces::{
         phosphor::{Phosphor, Weight},
     },
     hover_cards::{
-        hover_card_body::{
-            Section, SectionBadge, SectionBody, dictionary_table,
-            hover_card_source_delivery::HoverCard,
-        },
+        hover_card_body::{Section, SectionBody, dictionary_table, shown_hover_card::HoverCard},
+        latest_source_value::LatestSourceValue,
         value_cells::LabeledValue,
     },
     indicator_group_identity::NodeName,
@@ -28,31 +26,35 @@ use sottomano_surfaces::{
     },
 };
 use sottomano_system_readings::portable_media_devices::{
-    DeviceStorage, DeviceStorageAccess, MtpReadPath, PortableMediaDevice,
+    DeviceStorage, DeviceStorageAccess, MtpReadPath, PortableMediaDevice, PortableMediaDevices,
 };
 use sottomano_toml_config::{Config, severity::Severity};
+
+use super::portable_device_card::PortableDeviceCard;
 
 const LOCKED_INDICATOR_NAME: &str = "Device lock";
 const HELD_INDICATOR_NAME: &str = "Device access";
 
-fn storage_section(storage: &DeviceStorage) -> Section {
-    Section {
-        title: "Storage",
-        badge: SectionBadge::ShellBuilt,
-        body: SectionBody::from(dictionary_table([
+fn storage_section(
+    devices: &LatestSourceValue<PortableMediaDevices>,
+    storage: &DeviceStorage,
+) -> Section {
+    devices.titled_section("Storage", |_| {
+        SectionBody::from(dictionary_table([
             LabeledValue::new("Description", storage.description.as_str()),
             LabeledValue::new("Used", Quantity::share(percent_fill(storage.used_pct()))),
             LabeledValue::new("Free", Quantity::size(storage.free)),
             LabeledValue::new("Capacity", Quantity::size(storage.capacity)),
-        ])),
-    }
+        ]))
+    })
 }
 
-fn device_section(device: &PortableMediaDevice) -> Section {
-    Section {
-        title: "Device",
-        badge: SectionBadge::ShellBuilt,
-        body: SectionBody::from(dictionary_table([
+fn device_section(
+    devices: &LatestSourceValue<PortableMediaDevices>,
+    device: &PortableMediaDevice,
+) -> Section {
+    devices.titled_section("Device", |_| {
+        SectionBody::from(dictionary_table([
             LabeledValue::new("Serial", device.instance_key.as_str()),
             LabeledValue::new(
                 "Read through",
@@ -61,8 +63,8 @@ fn device_section(device: &PortableMediaDevice) -> Section {
                     MtpReadPath::DirectUsb => "direct USB session",
                 },
             ),
-        ])),
-    }
+        ]))
+    })
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -137,35 +139,35 @@ impl DeviceAccessRow {
             .find(|storage| storage.description == *description)
     }
 
-    pub fn sections(&self, device: &PortableMediaDevice) -> Vec<Section> {
+    pub fn sections(
+        &self,
+        devices: &LatestSourceValue<PortableMediaDevices>,
+        device: &PortableMediaDevice,
+    ) -> Vec<Section> {
         match &self.kind {
             AccessKind::Locked => vec![
-                Section {
-                    title: "Locked",
-                    badge: SectionBadge::ShellBuilt,
-                    body: SectionBody::from(dictionary_table([LabeledValue::new(
+                devices.titled_section("Locked", |_| {
+                    SectionBody::from(dictionary_table([LabeledValue::new(
                         "Storage",
                         "listed once the device is unlocked",
-                    )])),
-                },
-                device_section(device),
+                    )]))
+                }),
+                device_section(devices, device),
             ],
             AccessKind::Held => vec![
-                Section {
-                    title: "In use",
-                    badge: SectionBadge::ShellBuilt,
-                    body: SectionBody::from(dictionary_table([LabeledValue::new(
+                devices.titled_section("In use", |_| {
+                    SectionBody::from(dictionary_table([LabeledValue::new(
                         "Storage",
                         "another program holds the MTP session",
-                    )])),
-                },
-                device_section(device),
+                    )]))
+                }),
+                device_section(devices, device),
             ],
             AccessKind::Storage(_) => self
                 .storage(device)
-                .map(storage_section)
+                .map(|storage| storage_section(devices, storage))
                 .into_iter()
-                .chain([device_section(device)])
+                .chain([device_section(devices, device)])
                 .collect(),
         }
     }
@@ -205,7 +207,7 @@ impl DeviceAccessRow {
 
 impl PanelNode for DeviceAccessRow {
     type Message = NodeStateMessage;
-    type FromParent<'parent> = &'parent PortableMediaDevice;
+    type FromParent<'parent> = &'parent PortableDeviceCard;
     type ParentState<'parent> = &'parent GroupState;
 
     fn view<'node>(
@@ -220,14 +222,14 @@ impl PanelNode for DeviceAccessRow {
             DrawPlacement::MenuRow(layout) | DrawPlacement::MenuHeader(layout) => MenuRow::new(
                 MenuRowContent::new(self.kind.row_name().to_string())
                     .icon(move |_engagement| self.icon_view(config))
-                    .value(self.value_view(config, from_parent))
+                    .value(self.value_view(config, &from_parent.device))
                     .toggles(self.state.toggles(config, parent_state)),
             )
             .view(layout, menu_metrics(config)),
             DrawPlacement::PanelItem => PanelItem::new(self.icon_view(config))
-                .value(self.value_view(config, from_parent))
+                .value(self.value_view(config, &from_parent.device))
                 .view(&self.state, parent_state, config),
-            DrawPlacement::Handle(_) => self.value_view(config, from_parent),
+            DrawPlacement::Handle(_) => self.value_view(config, &from_parent.device),
         }
     }
 
@@ -255,6 +257,6 @@ impl CardedNode for DeviceAccessRow {
         _parent_state: Self::ParentState<'node>,
     ) -> HoverCard {
         self.gestures(config, from_parent)
-            .hover_card(self.sections(from_parent))
+            .hover_card(self.sections(&from_parent.devices, &from_parent.device))
     }
 }

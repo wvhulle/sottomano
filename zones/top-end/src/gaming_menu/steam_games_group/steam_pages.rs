@@ -15,10 +15,7 @@ use sottomano_surfaces::{
         phosphor::{Phosphor, Weight},
     },
     hover_cards::{
-        hover_card_body::{
-            Section, SectionBadge, SectionBody, dictionary_table,
-            hover_card_source_delivery::HoverCard,
-        },
+        hover_card_body::{Section, SectionBody, dictionary_table, shown_hover_card::HoverCard},
         value_cells::{LabeledValue, ValueCell},
     },
     indicator_group_identity::NodeName,
@@ -153,23 +150,30 @@ impl CardedNode for SteamPageLinkRow {
     fn hover_card<'node>(
         &'node self,
         config: &'node Config,
-        _clock: Clock,
+        clock: Clock,
         from_parent: Self::FromParent<'node>,
         _parent_state: Self::ParentState<'node>,
     ) -> HoverCard {
         let sections = {
             match self.link.page {
-                SteamClientPage::GameDetails(app_id) => vec![Section {
-                    title: "Guides",
-                    badge: SectionBadge::ShellBuilt,
-                    body: SectionBody::from(dictionary_table([LabeledValue::new(
-                        "Fixes and settings",
-                        ValueCell::Link {
-                            label: "PCGamingWiki".to_owned(),
-                            url: format!("{PCGAMINGWIKI_APPID_REDIRECT}?appid={}", app_id.number),
-                        },
-                    )])),
-                }],
+                SteamClientPage::GameDetails(app_id) => vec![Section::shell(
+                    "Guides",
+                    &app_id,
+                    config,
+                    clock,
+                    |app_id, _config, _clock| {
+                        SectionBody::from(dictionary_table([LabeledValue::new(
+                            "Fixes and settings",
+                            ValueCell::Link {
+                                label: "PCGamingWiki".to_owned(),
+                                url: format!(
+                                    "{PCGAMINGWIKI_APPID_REDIRECT}?appid={}",
+                                    app_id.number
+                                ),
+                            },
+                        )]))
+                    },
+                )],
                 _ => Vec::new(),
             }
         };

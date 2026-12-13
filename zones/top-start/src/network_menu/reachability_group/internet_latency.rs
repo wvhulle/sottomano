@@ -1,4 +1,4 @@
-use std::time::Duration;
+use std::{sync::Arc, time::Duration};
 
 use corredo::{
     popovers::{MenuRow, MenuRowContent},
@@ -12,20 +12,22 @@ use sottomano_panel_nodes::group_indicators::{
         CardedNode, DrawPlacement, GroupState, IndicatorState, Liveness, NodeAction,
         NodeStateMessage, NodeValue, PanelItem, PanelNode,
     },
-    subscribed_snapshot::SubscribedSnapshot,
 };
 use sottomano_surfaces::{
-    background_runtime::{background_work::snapshot_subscription, clock::Clock},
+    background_runtime::{background_work::polled_subscription, clock::Clock},
     glyph_icons::{
         icon_glyph::IconGlyph,
         phosphor::{Phosphor, Weight},
     },
-    hover_cards::hover_card_body::{Caption, SectionBody, hover_card_source_delivery::HoverCard},
+    hover_cards::{
+        hover_card_body::{Caption, SectionBody, shown_hover_card::HoverCard},
+        latest_source_value::LatestSourceValue,
+    },
     indicator_group_identity::NodeName,
     shell_theme::{menu_row_metrics::menu_metrics, status_look::StatusLook},
 };
 use sottomano_system_readings::{
-    SnapshotFetch, SnapshotSource, network_connectivity::icmp_internet_latency::InternetLatency,
+    Source, network_connectivity::icmp_internet_latency::InternetLatency,
 };
 use sottomano_toml_config::Config;
 use uom::si::{f64::Ratio, ratio::ratio};
@@ -42,13 +44,13 @@ fn fraction_of_scale(round_trip: Duration) -> f64 {
 }
 
 pub struct InternetRoundTrip {
-    pub latency: SubscribedSnapshot<InternetLatency>,
+    pub latency: LatestSourceValue<InternetLatency>,
     pub state: IndicatorState,
 }
 
 #[derive(Debug, Clone)]
 pub enum InternetRoundTripMessage {
-    Latency(SnapshotFetch<InternetLatency>),
+    Latency(Result<Arc<InternetLatency>, <InternetLatency as Source>::SourceError>),
     State(NodeStateMessage),
 }
 
@@ -123,7 +125,7 @@ impl PanelNode for InternetRoundTrip {
     ) -> NodeAction<InternetRoundTripMessage> {
         match message {
             InternetRoundTripMessage::Latency(delivery) => {
-                self.latency.receive(delivery, clock);
+                self.latency.receive_polled(delivery, clock);
                 let Some(latency) = self.latency.get() else {
                     return NodeAction::None;
                 };
@@ -142,7 +144,7 @@ impl PanelNode for InternetRoundTrip {
     ) -> Subscription<InternetRoundTripMessage> {
         match self.state.liveness(parent_state) {
             Liveness::Closed => Subscription::none(),
-            Liveness::Open | Liveness::Shown => snapshot_subscription::<InternetLatency>(
+            Liveness::Open | Liveness::Shown => polled_subscription::<InternetLatency>(
                 config.panel_menus.network.reachability.latency_target,
             )
             .map(InternetRoundTripMessage::Latency),

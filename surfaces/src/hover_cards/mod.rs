@@ -1,4 +1,4 @@
-use crate::hover_cards::hover_card_body::hover_card_source_delivery::AlertWatch;
+use crate::hover_cards::hover_card_body::shown_hover_card::AlertWatch;
 pub mod anchored_popup;
 pub mod core_grid;
 pub mod hardware_identity_sections;
@@ -7,10 +7,11 @@ pub mod hover_card_body;
 pub mod hover_card_content;
 pub mod hover_card_surfaces;
 pub mod hover_card_transition;
-pub mod hover_fetched_snapshot;
+pub mod hover_source_value;
 pub mod input_report_sections;
 pub mod keyed_record_table;
 pub mod laid_out_anchors;
+pub mod latest_source_value;
 pub mod value_cells;
 pub mod vendor_logo;
 use std::borrow::Cow;

@@ -1,11 +1,10 @@
 use std::time::Duration;
 
-use futures::{Stream, stream};
+use futures::{Stream, StreamExt};
 use serde::Deserialize;
 
 use crate::{
-    SnapshotFetch, SnapshotSource,
-    delivery_cadence_drivers::DeliveryCadence,
+    ReadOnceSource, Source,
     network_connectivity::internet_connectivity_gate,
     system_protocol_clients::{
         dbus_desktop_buses::{OnBus, SystemBus},
@@ -249,26 +248,23 @@ async fn search_track_lyrics(
     Ok(closest_search_match(candidate_records, query))
 }
 
-impl SnapshotSource for TrackLyrics {
-    type Error = http_json_client::Error;
-    type StreamInputs = OnBus<SystemBus, LyricsQuery>;
+impl Source for TrackLyrics {
+    type SourceError = http_json_client::Error;
+    type SourceInputs = OnBus<SystemBus, LyricsQuery>;
 
     const NAME: &'static str = "Lyrics";
 
-    fn snapshot_stream(
-        OnBus {
-            bus: system_bus,
-            inputs: query,
-        }: Self::StreamInputs,
-    ) -> impl Stream<Item = SnapshotFetch<Self>> + Send {
-        internet_connectivity_gate::while_online(system_bus, move || {
-            let query = query.clone();
-            stream::once(async move { fetch_track_lyrics(&query).await })
-        })
+    fn gate(
+        inputs: &Self::SourceInputs,
+    ) -> impl Stream<Item = Result<(), Self::SourceError>> + Send + 'static + use<> {
+        internet_connectivity_gate::online_gate(inputs.bus.clone())
+            .map(|access| access.map_err(Self::SourceError::from))
     }
+}
 
-    fn delivery_cadence(&self) -> DeliveryCadence {
-        DeliveryCadence::SingleRead
+impl ReadOnceSource for TrackLyrics {
+    async fn read_once(inputs: &Self::SourceInputs) -> Result<Self, Self::SourceError> {
+        fetch_track_lyrics(&inputs.inputs).await
     }
 }
 

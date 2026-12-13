@@ -16,17 +16,16 @@ use sottomano_panel_nodes::group_indicators::{
         CardedNode, DrawPlacement, GestureResponse, GroupState, IndicatorState, NodeAction,
         NodeGesture, NodeGestures, NodeStateMessage, NodeValue, PanelItem, PanelNode,
     },
-    subscribed_snapshot::SubscribedSnapshot,
 };
 use sottomano_surfaces::{
     background_runtime::{clock::Clock, terminal_command::TerminalCommand},
     glyph_icons::phosphor::{Phosphor, Weight},
     hover_cards::{
         hover_card_body::{
-            Caption, SectionBody, SectionContent, headed_table,
-            hover_card_source_delivery::HoverCard,
+            Caption, SectionBody, SectionContent, headed_table, shown_hover_card::HoverCard,
         },
         keyed_record_table::{ColumnHeading, TableRecord},
+        latest_source_value::LatestSourceValue,
         value_cells::ValueCell,
     },
     indicator_group_identity::NodeName,
@@ -152,7 +151,7 @@ impl From<NodeStateMessage> for FirmwareUpgradesMessage {
 }
 
 impl FirmwareUpgrades {
-    fn badge(&self, firmware: &SubscribedSnapshot<Vec<FirmwareUpgrade>>) -> ReadoutBadge {
+    fn badge(&self, firmware: &LatestSourceValue<Vec<FirmwareUpgrade>>) -> ReadoutBadge {
         match firmware
             .get()
             .map_or(0, |upgrades| firmware_upgrades_badge(upgrades))
@@ -165,7 +164,7 @@ impl FirmwareUpgrades {
 
 impl PanelNode for FirmwareUpgrades {
     type Message = FirmwareUpgradesMessage;
-    type FromParent<'parent> = &'parent SubscribedSnapshot<Vec<FirmwareUpgrade>>;
+    type FromParent<'parent> = &'parent LatestSourceValue<Vec<FirmwareUpgrade>>;
     type ParentState<'parent> = &'parent GroupState;
 
     fn view<'node>(
@@ -178,7 +177,7 @@ impl PanelNode for FirmwareUpgrades {
     ) -> Element<'node, FirmwareUpgradesMessage> {
         fn value_view<'node>(
             config: &'node Config,
-            firmware: &'node SubscribedSnapshot<Vec<FirmwareUpgrade>>,
+            firmware: &'node LatestSourceValue<Vec<FirmwareUpgrade>>,
         ) -> Element<'node, FirmwareUpgradesMessage> {
             NodeValue::from(firmware).view(config, |_upgrades| Space::new().into())
         }

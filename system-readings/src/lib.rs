@@ -10,7 +10,6 @@ pub mod container_family_snapshots;
 pub mod container_run_state;
 pub mod container_runtime_facts;
 pub mod cpu_memory_compute;
-pub mod delivery_cadence_drivers;
 pub mod desktop_notifications;
 pub mod desktop_windows_apps;
 pub mod disk_storage;
@@ -34,6 +33,7 @@ pub mod qemu_virtual_machines;
 pub mod restarting_counters;
 pub mod screen_brightness_color;
 pub mod secret_file_reads;
+pub mod source_loops;
 pub mod sqlite_state_store;
 pub mod steam_client_files;
 pub mod system_protocol_clients;
@@ -49,12 +49,15 @@ pub mod weather;
 use std::{
     convert,
     fmt::{Debug, Display},
+    future::{Future, ready},
     hash::Hash,
+    time::Duration,
 };
 
-use futures::Stream;
+use futures::{Stream, stream};
+use sottomano_toml_config::{Config, secrets::StoredSecret};
 
-use crate::delivery_cadence_drivers::DeliveryCadence;
+use crate::source_loops::SamplingNeed;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum StateChange {
@@ -62,34 +65,83 @@ pub enum StateChange {
     Unchanged,
 }
 
-pub trait SnapshotSource: Clone + Debug + Sized + Send + 'static {
-    type Error: Clone + Debug + Display + Send + Into<SourcePresence> + 'static;
-    type StreamInputs: Clone + Hash + Send + Sync + 'static;
+pub trait Source: Clone + Debug + Sized + Send + Sync + 'static {
+    type SourceError: Clone + Debug + Display + Send + Into<SourcePresence> + 'static;
+    type SourceInputs: Clone + Hash + Send + Sync + 'static;
 
     const NAME: &'static str;
 
-    fn snapshot_stream(
-        inputs: Self::StreamInputs,
-    ) -> impl Stream<Item = SnapshotFetch<Self>> + Send;
-
-    fn delivery_cadence(&self) -> DeliveryCadence;
+    fn gate(
+        _inputs: &Self::SourceInputs,
+    ) -> impl Stream<Item = Result<(), Self::SourceError>> + Send + 'static + use<Self> {
+        stream::once(ready(Ok(())))
+    }
 }
 
-pub trait DerivedSource: Sized {
-    type Base: SnapshotSource;
-
-    const NAME: &'static str;
-
-    fn derive(base: &Self::Base) -> Self;
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum PollAlignment {
+    FromStart,
+    WallClock,
 }
+
+pub trait PolledSource: Source {
+    const POLL_PERIOD: Duration;
+    const POLL_ALIGNMENT: PollAlignment = PollAlignment::FromStart;
+
+    type PollState: Default + Send + 'static;
+
+    fn poll(
+        inputs: &Self::SourceInputs,
+        state: &mut Self::PollState,
+    ) -> impl Future<Output = Result<Self, Self::SourceError>> + Send;
+}
+
+pub trait PushedSource: Source {
+    fn pushed_values(
+        inputs: Self::SourceInputs,
+    ) -> impl Stream<Item = Result<Self, Self::SourceError>> + Send + 'static;
+}
+
+pub trait PushPolledSource: Source {
+    type PollState: Default + Send + 'static;
+
+    fn change_triggers(
+        inputs: &Self::SourceInputs,
+    ) -> impl Stream<Item = Result<(), Self::SourceError>> + Send + 'static + use<Self>;
+
+    fn poll(
+        inputs: &Self::SourceInputs,
+        state: &mut Self::PollState,
+    ) -> impl Future<Output = Result<Self, Self::SourceError>> + Send;
+
+    fn poll_period(&self) -> Duration;
+
+    fn sampling_need(&self) -> SamplingNeed {
+        SamplingNeed::KeepSampling
+    }
+}
+
+pub trait ReadOnceSource: Source {
+    fn read_once(
+        inputs: &Self::SourceInputs,
+    ) -> impl Future<Output = Result<Self, Self::SourceError>> + Send;
+}
+
+pub trait BackoffSource: Source {
+    const RETRY_DELAY: Duration;
+}
+
+pub trait ShellSource {}
+
+impl ShellSource for Config {}
+
+impl ShellSource for StoredSecret {}
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SourcePresence {
     Present,
     Absent,
 }
-
-pub type SnapshotFetch<Source> = Result<Source, <Source as SnapshotSource>::Error>;
 
 impl From<convert::Infallible> for SourcePresence {
     fn from(never: convert::Infallible) -> Self {

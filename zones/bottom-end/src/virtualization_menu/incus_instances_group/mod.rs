@@ -1,8 +1,11 @@
+use std::sync::Arc;
+
 use sottomano_panel_nodes::group_indicators::node_tree::CardedNode;
 use sottomano_surfaces::{
-    background_runtime::background_work::snapshot_subscription,
-    hover_cards::hover_card_body::hover_card_source_delivery::HoverCard,
+    background_runtime::background_work::{polled_subscription, pushed_subscription},
+    hover_cards::hover_card_body::shown_hover_card::HoverCard,
 };
+use sottomano_system_readings::Source;
 
 mod incus_instance_row;
 
@@ -13,13 +16,9 @@ use iced::{
     Alignment, Element, Subscription,
     widget::{Row, Space},
 };
-use sottomano_panel_nodes::group_indicators::{
-    node_tree::{
-        DrawPlacement, GroupState, Liveness, NodeAction, NodeStateMessage, PanelItem, PanelNode,
-        PinState, RestoredStates,
-    },
-    snapshot_absence::AbsenceCause,
-    subscribed_snapshot::SubscribedSnapshot,
+use sottomano_panel_nodes::group_indicators::node_tree::{
+    DrawPlacement, GroupState, Liveness, NodeAction, NodeStateMessage, PanelItem, PanelNode,
+    PinState, RestoredStates,
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
@@ -27,6 +26,7 @@ use sottomano_surfaces::{
         icon_glyph::IconGlyph,
         phosphor::{Phosphor, Weight},
     },
+    hover_cards::latest_source_value::LatestSourceValue,
     indicator_group_identity::{IndicatorGroupFamily, IndicatorGroupIdentity, NodeName},
     shell_theme::{
         engaged_looks::{glyph_looks, status_glyph},
@@ -35,7 +35,6 @@ use sottomano_surfaces::{
     },
 };
 use sottomano_system_readings::{
-    SnapshotFetch,
     backing_service_availability::Availability,
     container_family_snapshots::{FamilyDetails, FamilyListings},
     incus_instances::{DaemonInstance, DaemonInstanceListing, InstanceDaemon, InstanceDaemonProbe},
@@ -48,10 +47,10 @@ use super::{engine_containers::engine_failure_label, reconciled_rows::reconciled
 const WATCHED_DAEMONS: [InstanceDaemon; 2] = [InstanceDaemon::Incus, InstanceDaemon::Lxd];
 
 pub struct IncusInstancesGroup {
-    pub probes: BTreeMap<InstanceDaemon, SubscribedSnapshot<InstanceDaemonProbe>>,
+    pub probes: BTreeMap<InstanceDaemon, LatestSourceValue<InstanceDaemonProbe>>,
     pub listings:
-        BTreeMap<InstanceDaemon, SubscribedSnapshot<FamilyListings<DaemonInstanceListing>>>,
-    pub details: BTreeMap<InstanceDaemon, SubscribedSnapshot<FamilyDetails<DaemonInstance>>>,
+        BTreeMap<InstanceDaemon, LatestSourceValue<FamilyListings<DaemonInstanceListing>>>,
+    pub details: BTreeMap<InstanceDaemon, LatestSourceValue<FamilyDetails<DaemonInstance>>>,
     pub instances: BTreeMap<String, IncusInstanceRow>,
     pub restored: RestoredStates,
     pub state: GroupState,
@@ -59,12 +58,24 @@ pub struct IncusInstancesGroup {
 
 #[derive(Debug, Clone)]
 pub enum IncusInstancesMessage {
-    Probe(InstanceDaemon, SnapshotFetch<InstanceDaemonProbe>),
+    Probe(
+        InstanceDaemon,
+        Result<Arc<InstanceDaemonProbe>, <InstanceDaemonProbe as Source>::SourceError>,
+    ),
     Listings(
         InstanceDaemon,
-        SnapshotFetch<FamilyListings<DaemonInstanceListing>>,
+        Result<
+            Arc<FamilyListings<DaemonInstanceListing>>,
+            <FamilyListings<DaemonInstanceListing> as Source>::SourceError,
+        >,
     ),
-    Details(InstanceDaemon, SnapshotFetch<FamilyDetails<DaemonInstance>>),
+    Details(
+        InstanceDaemon,
+        Result<
+            Arc<FamilyDetails<DaemonInstance>>,
+            <FamilyDetails<DaemonInstance> as Source>::SourceError,
+        >,
+    ),
     Instance(String, IncusInstanceMessage),
     State(NodeStateMessage),
 }
@@ -125,10 +136,8 @@ impl IncusInstancesGroup {
     }
 
     fn daemon_records(&self, instance_daemon: InstanceDaemon) -> Vec<IncusRecord> {
-        if let Some(instances) = self
-            .details
-            .get(&instance_daemon)
-            .and_then(SubscribedSnapshot::get)
+        if let Some(details) = self.details.get(&instance_daemon)
+            && let Some(instances) = details.get()
         {
             return instances
                 .details
@@ -137,6 +146,7 @@ impl IncusInstancesGroup {
                 .map(|instance| IncusRecord::Detailed {
                     instance_daemon,
                     instance,
+                    details: details.clone(),
                 })
                 .collect();
         }
@@ -144,26 +154,28 @@ impl IncusInstancesGroup {
             return Vec::new();
         }
         match self.listings.get(&instance_daemon) {
-            Some(SubscribedSnapshot::Unavailable {
-                cause: AbsenceCause::FetchFailed(read_failure),
-            }) => vec![IncusRecord::Unreadable {
-                instance_daemon,
-                failure_label: engine_failure_label(read_failure),
-                failure_text: read_failure.to_string(),
-            }],
-            Some(SubscribedSnapshot::Available { snapshot, .. }) => snapshot
+            Some(listings @ LatestSourceValue::Failed(read_failure)) => {
+                vec![IncusRecord::Unreadable {
+                    instance_daemon,
+                    listings: listings.clone(),
+                    failure_label: engine_failure_label(read_failure),
+                    failure_text: read_failure.to_string(),
+                }]
+            }
+            Some(
+                listings @ (LatestSourceValue::Current { value, .. }
+                | LatestSourceValue::Stale { value, .. }),
+            ) => value
                 .listings
                 .iter()
                 .cloned()
                 .map(|listing| IncusRecord::Listed {
                     instance_daemon,
                     listing,
+                    listings: listings.clone(),
                 })
                 .collect(),
-            Some(SubscribedSnapshot::Unavailable {
-                cause: AbsenceCause::Awaiting | AbsenceCause::SourceAbsent(_),
-            })
-            | None => Vec::new(),
+            Some(LatestSourceValue::Awaiting | LatestSourceValue::Absent(_)) | None => Vec::new(),
         }
     }
 
@@ -301,21 +313,21 @@ impl PanelNode for IncusInstancesGroup {
                 self.probes
                     .entry(instance_daemon)
                     .or_default()
-                    .receive(delivery, clock);
+                    .receive_pushed(delivery);
                 self.reconcile_instances()
             }
             IncusInstancesMessage::Listings(instance_daemon, delivery) => {
                 self.listings
                     .entry(instance_daemon)
                     .or_default()
-                    .receive(delivery, clock);
+                    .receive_polled(delivery, clock);
                 self.reconcile_instances()
             }
             IncusInstancesMessage::Details(instance_daemon, delivery) => {
                 self.details
                     .entry(instance_daemon)
                     .or_default()
-                    .receive(delivery, clock);
+                    .receive_polled(delivery, clock);
                 self.reconcile_instances()
             }
             IncusInstancesMessage::Instance(name, message) => {
@@ -362,18 +374,18 @@ impl PanelNode for IncusInstancesGroup {
             || rows_liveness().any(|liveness| liveness == Liveness::Open);
         Subscription::batch(WATCHED_DAEMONS.into_iter().flat_map(|instance_daemon| {
             [
-                snapshot_subscription::<InstanceDaemonProbe>(instance_daemon)
+                pushed_subscription::<InstanceDaemonProbe>(instance_daemon)
                     .with(instance_daemon)
                     .map(|(key, fetch)| IncusInstancesMessage::Probe(key, fetch)),
                 if listed {
-                    snapshot_subscription::<FamilyListings<DaemonInstanceListing>>(instance_daemon)
+                    polled_subscription::<FamilyListings<DaemonInstanceListing>>(instance_daemon)
                         .with(instance_daemon)
                         .map(|(key, fetch)| IncusInstancesMessage::Listings(key, fetch))
                 } else {
                     Subscription::none()
                 },
                 if detailed {
-                    snapshot_subscription::<FamilyDetails<DaemonInstance>>(instance_daemon)
+                    polled_subscription::<FamilyDetails<DaemonInstance>>(instance_daemon)
                         .with(instance_daemon)
                         .map(|(key, fetch)| IncusInstancesMessage::Details(key, fetch))
                 } else {
@@ -392,9 +404,8 @@ impl IncusInstancesGroup {
 
     #[must_use]
     pub fn card(&self, config: &Config, clock: Clock, row: &NodeName) -> Option<HoverCard> {
-        match self.instances.get(&row.to_string()) {
-            Some(instance) => Some(instance.hover_card(config, clock, (), &self.state)),
-            None => None,
-        }
+        self.instances
+            .get(&row.to_string())
+            .map(|instance| instance.hover_card(config, clock, (), &self.state))
     }
 }

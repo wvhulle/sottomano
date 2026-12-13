@@ -1,7 +1,7 @@
 use sottomano_panel_nodes::group_indicators::node_tree::{CardedNode, GroupState};
-use sottomano_surfaces::hover_cards::hover_card_body::hover_card_source_delivery::HoverCard;
+use sottomano_surfaces::hover_cards::hover_card_body::shown_hover_card::HoverCard;
 
-use crate::media_menu::media_group::player_group::PlayerReadings;
+use crate::media_menu::media_group::player_group::PlayerRowFromParent;
 mod confirm_button;
 
 use std::borrow::Cow;
@@ -73,7 +73,7 @@ impl StopButton {
 
 impl PanelNode for StopButton {
     type Message = StopMessage;
-    type FromParent<'parent> = &'parent PlayerReadings;
+    type FromParent<'parent> = PlayerRowFromParent<'parent>;
     type ParentState<'parent> = &'parent GroupState;
 
     fn view<'node>(
@@ -209,7 +209,7 @@ impl QuitButton {
 
 impl PanelNode for QuitButton {
     type Message = QuitMessage;
-    type FromParent<'parent> = &'parent PlayerReadings;
+    type FromParent<'parent> = PlayerRowFromParent<'parent>;
     type ParentState<'parent> = &'parent GroupState;
 
     fn view<'node>(

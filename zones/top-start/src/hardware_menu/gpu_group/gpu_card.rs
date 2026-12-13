@@ -1,3 +1,5 @@
+use std::sync::Arc;
+
 use corredo::{
     engagement::Engagement,
     popovers::{MenuItem, MenuRow, MenuRowContent, MenuRowEmphasis, MenuRowLayout},
@@ -7,12 +9,9 @@ use iced::{
     Alignment, Element,
     widget::{Row, row},
 };
-use sottomano_panel_nodes::group_indicators::{
-    node_tree::{
-        AlertDeclaration, CardedNode, DrawPlacement, GroupState, IndicatorState, Liveness,
-        NodeAction, NodeStateMessage, PanelItem, PanelNode, PinState, Presence,
-    },
-    subscribed_snapshot::SubscribedSnapshot,
+use sottomano_panel_nodes::group_indicators::node_tree::{
+    AlertDeclaration, CardedNode, DrawPlacement, GroupState, IndicatorState, Liveness, NodeAction,
+    NodeStateMessage, PanelItem, PanelNode, PinState, Presence,
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
@@ -20,12 +19,14 @@ use sottomano_surfaces::{
         icon_glyph::IconGlyph,
         phosphor::{Phosphor, Weight},
     },
-    hover_cards::hover_card_body::hover_card_source_delivery::AlertWatch,
+    hover_cards::{
+        hover_card_body::shown_hover_card::AlertWatch, latest_source_value::LatestSourceValue,
+    },
     indicator_group_identity::{IndicatorGroupIdentity, NodeName},
     shell_theme::menu_row_metrics::menu_metrics,
 };
 use sottomano_system_readings::{
-    SnapshotFetch, SnapshotSource,
+    Source,
     cpu_memory_compute::pci_gpu_samples::{GpuRuntimePower, GpuSnapshot, PciBusId},
 };
 use sottomano_toml_config::Config;
@@ -53,8 +54,8 @@ pub struct GpuCard {
 
 #[derive(Debug, Clone)]
 pub enum GpuCardMessage {
-    RuntimePower(SnapshotFetch<GpuRuntimePower>),
-    Snapshot(SnapshotFetch<GpuSnapshot>),
+    RuntimePower(Result<Arc<GpuRuntimePower>, <GpuRuntimePower as Source>::SourceError>),
+    Snapshot(Result<Arc<GpuSnapshot>, <GpuSnapshot as Source>::SourceError>),
     GpuLoad(NodeStateMessage),
     GpuCoreClock(GpuCoreClockMessage),
     GpuMemoryUse(GpuMemoryUseMessage),
@@ -85,11 +86,11 @@ impl GpuCard {
                 state: row_state(GpuSnapshot::NAME),
             },
             gpu_core_clock: GpuCoreClock {
-                clocks: SubscribedSnapshot::default(),
+                clocks: LatestSourceValue::default(),
                 state: row_state("GPU clock"),
             },
             gpu_memory_use: GpuMemoryUse {
-                processes: SubscribedSnapshot::default(),
+                processes: LatestSourceValue::default(),
                 state: row_state(GPU_MEMORY_NAME),
             },
             gpu_temperature: GpuTemperature {
@@ -320,7 +321,7 @@ impl PanelNode for GpuCard {
     ) -> NodeAction<GpuCardMessage> {
         match message {
             GpuCardMessage::RuntimePower(Ok(power)) => {
-                self.device.runtime_power = power;
+                self.device.runtime_power = Arc::unwrap_or_clone(power);
                 NodeAction::None
             }
             GpuCardMessage::RuntimePower(_) => NodeAction::None,
@@ -328,7 +329,7 @@ impl PanelNode for GpuCard {
                 let GpuDeviceAccess::Readable { snapshot, .. } = &mut self.device.access else {
                     return NodeAction::None;
                 };
-                snapshot.receive(delivery, clock);
+                snapshot.receive_polled(delivery, clock);
                 let Some(temperature_label) = self.device.temperature_label() else {
                     return NodeAction::None;
                 };

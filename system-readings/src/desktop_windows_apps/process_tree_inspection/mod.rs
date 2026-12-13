@@ -6,7 +6,6 @@ use std::{
 };
 
 use bytesize::ByteSize;
-use futures::Stream;
 use procfs::{
     Current, Uptime, WithCurrentSystemInfo,
     process::{Process as Proc, Stat, all_processes},
@@ -16,13 +15,11 @@ use tokio::{task::spawn_blocking, time::sleep};
 use uom::si::{f64::Ratio, ratio::ratio};
 
 use crate::{
-    SnapshotFetch, SnapshotSource, SourcePresence,
-    blocking_background_work::Panicked,
-    delivery_cadence_drivers::{DeliveryCadence, PeriodicPolling},
+    PolledSource, Source, SourcePresence, blocking_background_work::Panicked,
     non_empty_text::non_empty,
 };
 
-const PROCESS_POLLING: PeriodicPolling = PeriodicPolling::every(SCAN_INTERVAL);
+const PROCESS_POLLING: Duration = SCAN_INTERVAL;
 
 mod launched_process_facts;
 
@@ -282,24 +279,31 @@ fn forest(window: &CpuWindow, samples: &mut CpuSamples) -> Forest {
     Forest { roots }
 }
 
-impl SnapshotSource for Process {
-    type Error = Error;
-    type StreamInputs = Watched;
+impl Source for Process {
+    type SourceError = Error;
+    type SourceInputs = Watched;
 
     const NAME: &'static str = "Process";
+}
 
-    fn snapshot_stream(
-        inputs: Self::StreamInputs,
-    ) -> impl Stream<Item = SnapshotFetch<Self>> + Send {
-        PROCESS_POLLING.poll_deliveries(move || Self::poll(inputs.clone()))
-    }
+impl PolledSource for Process {
+    const POLL_PERIOD: Duration = PROCESS_POLLING;
 
-    fn delivery_cadence(&self) -> DeliveryCadence {
-        DeliveryCadence::PeriodicPolling(PROCESS_POLLING)
+    type PollState = ();
+
+    async fn poll(
+        inputs: &Self::SourceInputs,
+        _poll_state: &mut (),
+    ) -> Result<Self, Self::SourceError> {
+        Self::poll(inputs.clone()).await
     }
 }
 
 impl Process {
+    #[expect(
+        clippy::disallowed_methods,
+        reason = "CPU use is the difference between two scans a fixed window apart inside one read"
+    )]
     async fn poll(watched: Watched) -> Result<Self, Error> {
         let pid = watched.pid;
         let capacity = CpuCapacity::one_core();

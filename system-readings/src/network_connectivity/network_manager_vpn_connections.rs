@@ -1,18 +1,17 @@
-use futures::{Stream, try_join};
+use futures::{Stream, StreamExt, try_join};
 use zbus::{Connection, zvariant::OwnedObjectPath};
 
 use crate::{
-    SnapshotFetch, SnapshotSource,
-    delivery_cadence_drivers::DeliveryCadence,
+    PushedSource, Source,
+    backing_service_availability::Availability,
     network_connectivity::{
-        device_or_absent,
         network_manager_proxies::{
             self, ActiveVpn, AddressAssignment, LinkPhase, NmConnectionSwitch, VpnProfile,
         },
         nm_samples,
     },
     non_empty_text::non_empty,
-    system_protocol_clients::dbus_desktop_buses::{BusReadError, SystemBus},
+    system_protocol_clients::dbus_desktop_buses::{BusReadError, SystemBus, name_owned},
 };
 
 const PLUGIN_SERVICE_PREFIX: &str = "org.freedesktop.NetworkManager.";
@@ -217,22 +216,32 @@ async fn read(connection: Connection) -> Result<NetworkManagerVpns, BusReadError
     })
 }
 
-impl SnapshotSource for NetworkManagerVpns {
-    type Error = BusReadError;
-    type StreamInputs = SystemBus;
+impl Source for NetworkManagerVpns {
+    type SourceError = BusReadError;
+    type SourceInputs = SystemBus;
 
     const NAME: &'static str = "NetworkManager VPNs";
 
-    fn snapshot_stream(system_bus: SystemBus) -> impl Stream<Item = SnapshotFetch<Self>> + Send {
+    fn gate(
+        inputs: &Self::SourceInputs,
+    ) -> impl Stream<Item = Result<(), Self::SourceError>> + Send + 'static + use<> {
+        let system_bus: SystemBus = inputs.clone();
         let system = system_bus.connection;
-        device_or_absent(
-            system.clone(),
-            network_manager_proxies::SERVICE,
-            move || nm_samples(system.clone(), WATCHED_VPN_PROPERTIES, read),
-        )
+        name_owned(system.clone(), network_manager_proxies::SERVICE).map(|availability| {
+            match availability {
+                Availability::Available => Ok(()),
+                Availability::Unavailable => Err(BusReadError::Absent),
+            }
+        })
     }
+}
 
-    fn delivery_cadence(&self) -> DeliveryCadence {
-        DeliveryCadence::LivePush
+impl PushedSource for NetworkManagerVpns {
+    fn pushed_values(
+        inputs: Self::SourceInputs,
+    ) -> impl Stream<Item = Result<Self, Self::SourceError>> + Send + 'static {
+        let system_bus: SystemBus = inputs;
+        let system = system_bus.connection;
+        nm_samples(system.clone(), WATCHED_VPN_PROPERTIES, read)
     }
 }

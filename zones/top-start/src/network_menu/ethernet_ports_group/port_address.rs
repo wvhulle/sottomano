@@ -11,7 +11,7 @@ use sottomano_surfaces::{
     background_runtime::clock::Clock,
     glyph_icons::icon_glyph::IconGlyph,
     hover_cards::hover_card_body::{
-        Caption, SectionBody, SectionContent, hover_card_source_delivery::HoverCard,
+        Caption, SectionBody, SectionContent, shown_hover_card::HoverCard,
     },
     indicator_group_identity::NodeName,
     shell_theme::menu_row_metrics::menu_metrics,
@@ -21,7 +21,7 @@ use sottomano_system_readings::network_connectivity::{
 };
 use sottomano_toml_config::Config;
 
-use super::ethernet_port::EthernetPortReadings;
+use super::ethernet_port::EthernetPortRowFromParent;
 use crate::network_menu::interface_address_sections::{
     AddressFamily, InterfaceAddressIndicator, family_address_section, family_router_section,
 };
@@ -32,8 +32,8 @@ pub struct PortAddress {
 }
 
 impl PortAddress {
-    pub fn presence(&self, readings: &EthernetPortReadings) -> Presence {
-        match readings.port.link_state {
+    pub fn presence(&self, row_input: EthernetPortRowFromParent<'_>) -> Presence {
+        match row_input.port.link_state {
             LinkPhase::Up => Presence::Listed,
             LinkPhase::Switching | LinkPhase::Down => Presence::Unlisted,
         }
@@ -52,7 +52,7 @@ impl PortAddress {
 
 impl PanelNode for PortAddress {
     type Message = NodeStateMessage;
-    type FromParent<'parent> = &'parent EthernetPortReadings;
+    type FromParent<'parent> = EthernetPortRowFromParent<'parent>;
     type ParentState<'parent> = &'parent GroupState;
 
     fn view<'node>(
@@ -100,11 +100,11 @@ impl CardedNode for PortAddress {
         from_parent: Self::FromParent<'node>,
         _parent_state: Self::ParentState<'node>,
     ) -> HoverCard {
-        let readings = from_parent;
+        let row_input = from_parent;
         let family = self.family;
-        let port_name = readings.port.name.as_str();
+        let port_name = row_input.port.name.as_str();
         let sections = [
-            readings.port_detail_section(|port| {
+            row_input.port_detail_section(|port| {
                 let PortLink::Up(link) = &port.link else {
                     return SectionBody {
                         caption: Caption::Uncaptioned,
@@ -113,7 +113,7 @@ impl CardedNode for PortAddress {
                 };
                 family_address_section(family, &link.ipv4, &link.ipv6)
             }),
-            readings
+            row_input
                 .gateway_latencies
                 .section(|latencies| family_router_section(latencies, port_name, family)),
         ];

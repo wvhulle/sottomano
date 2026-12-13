@@ -21,7 +21,7 @@ use crate::{
     },
     hover_cards::{
         IconGlyph, PopupMessage, PressAction,
-        hover_card_body::hover_card_source_delivery::{AlertLine, AlertWatch},
+        hover_card_body::shown_hover_card::{AlertLine, AlertWatch},
         hover_card_content::secondary_text_color,
     },
 };

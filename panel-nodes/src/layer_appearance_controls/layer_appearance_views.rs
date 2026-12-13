@@ -1,8 +1,7 @@
 use corredo::popovers::{MenuItem, MenuRowLayout};
 use iced::Element;
 use sottomano_surfaces::{
-    background_runtime::clock::Clock,
-    hover_cards::hover_card_body::hover_card_source_delivery::HoverCard,
+    background_runtime::clock::Clock, hover_cards::hover_card_body::shown_hover_card::HoverCard,
     indicator_group_identity::NodeName,
 };
 use sottomano_toml_config::Config;

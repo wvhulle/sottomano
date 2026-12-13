@@ -12,8 +12,7 @@ use sottomano_surfaces::{
     },
     hover_cards::{
         hover_card_body::{
-            Caption, Section, SectionBadge, SectionBody, SectionContent, dictionary_table,
-            hover_card_source_delivery::HoverCard,
+            Caption, SectionBody, SectionContent, dictionary_table, shown_hover_card::HoverCard,
         },
         value_cells::LabeledValue,
     },
@@ -174,10 +173,11 @@ impl CardedNode for SteamFirmwareRow {
         _parent_state: Self::ParentState<'node>,
     ) -> HoverCard {
         let sections = {
-            SteamFirmware::pending(from_parent.link).map(|firmware| Section {
-                title: "Firmware",
-                badge: SectionBadge::ShellBuilt,
-                body: SectionBody::from(&firmware),
+            SteamFirmware::pending(from_parent.link).map(|firmware| {
+                from_parent
+                    .gamepad_state
+                    .roster
+                    .titled_section("Firmware", |_| SectionBody::from(&firmware))
             })
         };
         self.gestures(config, from_parent).hover_card(sections)

@@ -9,7 +9,6 @@ use sottomano_panel_nodes::group_indicators::{
         NodeGesture, NodeGestures, NodeStateMessage, PanelItem, PanelNode, Presence,
     },
     slider_control::{ControlMessage, SliderControl, SliderShownIndicator},
-    subscribed_snapshot::SubscribedSnapshot,
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
@@ -17,8 +16,9 @@ use sottomano_surfaces::{
         MouseGesture,
         hover_card_body::{
             Caption, Section, SectionBody, SectionContent, dictionary_table,
-            hover_card_source_delivery::HoverCard,
+            shown_hover_card::HoverCard,
         },
+        latest_source_value::LatestSourceValue,
         value_cells::LabeledValue,
     },
     indicator_group_identity::NodeName,
@@ -52,7 +52,7 @@ impl From<NodeStateMessage> for ChannelVolumeMessage {
 
 impl ChannelVolume {
     #[must_use]
-    pub fn presence(&self, audio: &SubscribedSnapshot<AudioState>) -> Presence {
+    pub fn presence(&self, audio: &LatestSourceValue<AudioState>) -> Presence {
         let Some(audio_state) = audio.get() else {
             return Presence::Unlisted;
         };
@@ -67,7 +67,7 @@ impl ChannelVolume {
     }
 
     #[must_use]
-    pub fn section(&self, audio: &SubscribedSnapshot<AudioState>) -> Section {
+    pub fn section(&self, audio: &LatestSourceValue<AudioState>) -> Section {
         audio.section(|audio_state| {
             let channel = match self.kind {
                 ControlKind::Sink => &audio_state.sink,
@@ -114,7 +114,7 @@ impl ChannelVolume {
 
 impl PanelNode for ChannelVolume {
     type Message = ChannelVolumeMessage;
-    type FromParent<'parent> = &'parent SubscribedSnapshot<AudioState>;
+    type FromParent<'parent> = &'parent LatestSourceValue<AudioState>;
     type ParentState<'parent> = &'parent GroupState;
 
     fn view<'node>(

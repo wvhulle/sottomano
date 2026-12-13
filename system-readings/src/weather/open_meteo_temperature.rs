@@ -1,7 +1,7 @@
 use std::time::Duration;
 
 use chrono::{DateTime, Utc};
-use futures::Stream;
+use futures::{Stream, StreamExt};
 use serde::{Deserialize, Deserializer, de::Error as DeserializeError};
 use situo_client::GeoCoordinates;
 use uom::si::{
@@ -14,8 +14,7 @@ pub use super::wmo_weather_codes::{
     Daylight, Intensity, SkyCondition, SkyWetness, WeatherCondition,
 };
 use crate::{
-    DerivedSource, SnapshotFetch, SnapshotSource,
-    delivery_cadence_drivers::{DeliveryCadence, PeriodicPolling},
+    PolledSource, Source,
     network_connectivity::internet_connectivity_gate,
     system_protocol_clients::{
         dbus_desktop_buses::{OnBus, SystemBus},
@@ -23,7 +22,7 @@ use crate::{
     },
 };
 
-const TEMPERATURE_POLLING: PeriodicPolling = PeriodicPolling::every(Duration::from_secs(300));
+const TEMPERATURE_POLLING: Duration = Duration::from_secs(300);
 
 fn unix_instant<E: DeserializeError>(seconds: i64) -> Result<DateTime<Utc>, E> {
     DateTime::from_timestamp(seconds, 0).ok_or_else(|| E::custom("timestamp out of range"))
@@ -157,40 +156,36 @@ pub struct HourlyTemperature {
     pub daylight: Daylight,
 }
 
-impl DerivedSource for HourlyForecast {
-    type Base = Temperature;
-
-    const NAME: &'static str = "Hourly temperature";
-
-    fn derive(temperature: &Temperature) -> Self {
+impl From<&Temperature> for HourlyForecast {
+    fn from(temperature: &Temperature) -> Self {
         temperature.hourly.clone()
     }
 }
 
-impl SnapshotSource for Temperature {
-    type Error = Error;
-    type StreamInputs = OnBus<SystemBus, GeoCoordinates>;
+impl Source for Temperature {
+    type SourceError = Error;
+    type SourceInputs = OnBus<SystemBus, GeoCoordinates>;
 
     const NAME: &'static str = "Temperature forecast";
 
-    fn snapshot_stream(
-        OnBus {
-            bus: system_bus,
-            inputs,
-        }: Self::StreamInputs,
-    ) -> impl Stream<Item = SnapshotFetch<Self>> + Send {
-        let http_client = HttpJsonClient::default();
-        internet_connectivity_gate::while_online(system_bus, move || {
-            let http_client = http_client.clone();
-            TEMPERATURE_POLLING.poll_deliveries(move || {
-                let http_client = http_client.clone();
-                async move { Self::poll(&http_client, inputs).await }
-            })
-        })
+    fn gate(
+        inputs: &Self::SourceInputs,
+    ) -> impl Stream<Item = Result<(), Self::SourceError>> + Send + 'static + use<> {
+        internet_connectivity_gate::online_gate(inputs.bus.clone())
+            .map(|access| access.map_err(Self::SourceError::from))
     }
+}
 
-    fn delivery_cadence(&self) -> DeliveryCadence {
-        DeliveryCadence::PeriodicPolling(TEMPERATURE_POLLING)
+impl PolledSource for Temperature {
+    const POLL_PERIOD: Duration = TEMPERATURE_POLLING;
+
+    type PollState = HttpJsonClient;
+
+    async fn poll(
+        inputs: &Self::SourceInputs,
+        http_client: &mut HttpJsonClient,
+    ) -> Result<Self, Self::SourceError> {
+        Self::poll(http_client, inputs.inputs).await
     }
 }
 

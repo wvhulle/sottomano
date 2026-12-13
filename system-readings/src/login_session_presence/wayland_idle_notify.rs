@@ -8,7 +8,7 @@ use wayrs_protocols::ext_idle_notify_v1::{
 };
 
 use crate::system_protocol_clients::{
-    protocol_peer_reconnects::subscribed, wayland_protocol_errors::WaylandProtocolError,
+    peer_subscription::subscribed, wayland_protocol_errors::WaylandProtocolError,
 };
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

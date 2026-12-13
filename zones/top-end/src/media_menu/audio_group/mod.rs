@@ -1,5 +1,5 @@
-use sottomano_panel_nodes::group_indicators::node_tree::CardedNode;
-use sottomano_surfaces::hover_cards::hover_card_body::hover_card_source_delivery::HoverCard;
+use sottomano_panel_nodes::group_indicators::node_tree::{CardedNode, NodeValue};
+use sottomano_surfaces::hover_cards::hover_card_body::shown_hover_card::HoverCard;
 mod audio_connection;
 mod audio_group_node;
 mod channel_level_control;
@@ -17,10 +17,9 @@ use sottomano_panel_nodes::group_indicators::{
     indicator_drawing::readout_view,
     node_tree::{
         AlertDeclaration, DrawPlacement, GroupState, IndicatorState, NodeAction, NodeStateMessage,
-        NodeValue, PanelNode, Presence,
+        PanelNode, Presence,
     },
     slider_control::{Action, ControlMessage, SeverityDirection, SliderControl, as_percent},
-    subscribed_snapshot::SubscribedSnapshot,
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
@@ -28,6 +27,7 @@ use sottomano_surfaces::{
         icon_glyph::IconGlyph,
         phosphor::{Phosphor, Weight},
     },
+    hover_cards::latest_source_value::LatestSourceValue,
     indicator_group_identity::{IndicatorGroupFamily, IndicatorGroupIdentity, NodeName},
     shell_theme::engaged_looks::status_glyph,
 };
@@ -35,7 +35,7 @@ pub use sottomano_surfaces::{
     notification_toasts::announced_change::ControlKind, window_list::window_sounds::WindowSounds,
 };
 use sottomano_system_readings::{
-    SnapshotSource,
+    Source,
     media_playback_audio::pipewire_audio::{
         AudioConnectError, AudioState, ChannelLevels, Commands, DefaultChannel, Peaks, Target,
         WindowSpectrum,
@@ -56,7 +56,7 @@ const SPEAKER_VOLUME_NAME: &str = "Speaker volume";
 const MICROPHONE_VOLUME_NAME: &str = "Microphone volume";
 
 pub struct AudioGroup {
-    pub audio: SubscribedSnapshot<AudioState>,
+    pub audio: LatestSourceValue<AudioState>,
     pub window_spectra: Arc<HashMap<i32, WindowSpectrum>>,
     pub command_link: PipewireCommandLink,
     pub audio_connection: AudioConnection,
@@ -109,7 +109,7 @@ impl Default for AudioGroup {
         };
         let row_state = |name| IndicatorState::from(state.row_key(NodeName::fixed(name)));
         Self {
-            audio: SubscribedSnapshot::default(),
+            audio: LatestSourceValue::default(),
             window_spectra: Arc::default(),
             command_link: PipewireCommandLink::Disconnected,
             audio_connection: AudioConnection {

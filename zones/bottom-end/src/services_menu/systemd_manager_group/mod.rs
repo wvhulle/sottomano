@@ -1,5 +1,8 @@
+use std::sync::Arc;
+
 use corredo::engagement::Engagement;
 use sottomano_panel_nodes::group_indicators::node_tree::{BusLink, CardedNode};
+use sottomano_surfaces::background_runtime::background_work::pushed_subscription;
 use sottomano_system_readings::system_protocol_clients::dbus_desktop_buses::DesktopBuses;
 mod boot_rows;
 mod boot_timeline;
@@ -16,17 +19,17 @@ use iced::{
     Alignment, Element, Subscription,
     widget::{Row, row},
 };
-use sottomano_panel_nodes::group_indicators::{
-    node_tree::{
-        AlertDeclaration, DrawPlacement, GroupState, IndicatorState, Liveness, NodeAction,
-        NodeStateMessage, PanelItem, PanelNode, PinState,
-    },
-    subscribed_snapshot::SubscribedSnapshot,
+use sottomano_panel_nodes::group_indicators::node_tree::{
+    AlertDeclaration, DrawPlacement, GroupState, IndicatorState, Liveness, NodeAction,
+    NodeStateMessage, PanelItem, PanelNode, PinState,
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
     glyph_icons::phosphor::{Phosphor, Weight},
-    hover_cards::{IndicatorKey, hover_card_body::hover_card_source_delivery::AlertWatch},
+    hover_cards::{
+        IndicatorKey, hover_card_body::shown_hover_card::AlertWatch,
+        latest_source_value::LatestSourceValue,
+    },
     indicator_group_identity::{IndicatorGroupFamily, IndicatorGroupIdentity, NodeName},
     notification_toasts::ongoing_toast::OngoingKey,
     shell_theme::{
@@ -36,7 +39,7 @@ use sottomano_surfaces::{
     },
 };
 use sottomano_system_readings::{
-    SnapshotFetch, SnapshotSource,
+    Source,
     systemd_units_journal::{
         SystemdUnitScope,
         boot_timeline::{BootTimeline, BootTimelineWatch, StartupSlowdownThresholds},
@@ -71,7 +74,7 @@ struct BootWatchSettings {
 }
 
 pub struct SystemdManagerGroup {
-    pub boot: SubscribedSnapshot<BootTimeline>,
+    pub boot: LatestSourceValue<BootTimeline>,
     pub boot_duration: BootDuration,
     pub startup_units: StartupUnits,
     pub slow_system_jobs: SlowJobsRow,
@@ -85,7 +88,7 @@ pub struct SystemdManagerGroup {
 
 #[derive(Debug, Clone)]
 pub enum SystemdManagerMessage {
-    Boot(SnapshotFetch<BootTimeline>),
+    Boot(Result<Arc<BootTimeline>, <BootTimeline as Source>::SourceError>),
     BootDuration(NodeStateMessage),
     StartupUnits(NodeStateMessage),
     SlowSystemJobs(SlowJobsMessage),
@@ -114,7 +117,7 @@ impl Default for SystemdManagerGroup {
         let failed_units = |scope, name| FailedUnitsRow {
             scope_bus: BusLink::Disconnected,
             scope,
-            failed: SubscribedSnapshot::default(),
+            failed: LatestSourceValue::default(),
             state: IndicatorState {
                 alerting: AlertDeclaration::Declared,
                 default_watch: AlertWatch::Watched,
@@ -124,7 +127,7 @@ impl Default for SystemdManagerGroup {
         let slow_jobs = |scope, name| SlowJobsRow {
             scope_bus: BusLink::Disconnected,
             scope,
-            jobs: SubscribedSnapshot::default(),
+            jobs: LatestSourceValue::default(),
             state: IndicatorState {
                 alerting: AlertDeclaration::Declared,
                 ..row_state(name)
@@ -132,7 +135,7 @@ impl Default for SystemdManagerGroup {
         };
         Self {
             desktop_buses: BusLink::Disconnected,
-            boot: SubscribedSnapshot::default(),
+            boot: LatestSourceValue::default(),
             boot_duration: BootDuration {
                 state: IndicatorState {
                     alerting: AlertDeclaration::Declared,
@@ -150,7 +153,7 @@ impl Default for SystemdManagerGroup {
             failed_system: failed_units(SystemdUnitScope::SystemWide, "Failed system units"),
             failed_user: failed_units(SystemdUnitScope::UserSession, "Failed user units"),
             last_shutdown: LastShutdownRow {
-                shutdown: SubscribedSnapshot::default(),
+                shutdown: LatestSourceValue::default(),
                 state: IndicatorState {
                     alerting: AlertDeclaration::Declared,
                     ..row_state(LastShutdown::NAME)
@@ -292,7 +295,7 @@ impl PanelNode for SystemdManagerGroup {
     ) -> NodeAction<SystemdManagerMessage> {
         match message {
             SystemdManagerMessage::Boot(delivery) => {
-                self.boot.receive(delivery, clock);
+                self.boot.receive_pushed(delivery);
                 let Some(timeline) = self.boot.get() else {
                     return NodeAction::None;
                 };
@@ -385,20 +388,22 @@ impl PanelNode for SystemdManagerGroup {
         let systemd_manager = &config.panel_menus.services.systemd_manager;
         let shared_readings = if readers_live {
             self.desktop_buses
-                .keyed_snapshot_subscription::<BootTimeline, BootWatchSettings>(
-                    BootWatchSettings {
+                .subscription(|buses| {
+                    let subscription_key = BootWatchSettings {
                         slow_unit: systemd_manager.slow_boot_unit,
                         slowdown_thresholds: StartupSlowdownThresholds {
                             warning_percent: systemd_manager.slower_boot_warning_percent,
                             critical_percent: systemd_manager.slower_boot_critical_percent,
                         },
-                    },
-                    |buses, settings| BootTimelineWatch {
+                    };
+                    let settings = subscription_key.clone();
+                    pushed_subscription::<BootTimeline>(BootTimelineWatch {
                         buses,
                         slow_unit: settings.slow_unit,
                         slowdown_thresholds: settings.slowdown_thresholds,
-                    },
-                )
+                    })
+                    .with(subscription_key)
+                })
                 .map(|(_settings, delivery)| SystemdManagerMessage::Boot(delivery))
         } else {
             Subscription::none()

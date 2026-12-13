@@ -28,7 +28,7 @@ use sottomano_surfaces::{
         HoverTarget, PopupKind,
         hover_card_body::{
             Section,
-            hover_card_source_delivery::{HoverCard, ShownHoverCard},
+            shown_hover_card::{HoverCard, ShownHoverCard},
         },
         hover_card_surfaces::{CascadingMenu, HoverCardSurfaceStyle},
     },
@@ -121,6 +121,7 @@ impl ShowcaseState {
                     &launcher.group,
                     &launcher.icon_catalog,
                     &self.config,
+                    self.clock,
                     SHOWCASE_OUTPUT,
                     &app_card_view,
                 ),

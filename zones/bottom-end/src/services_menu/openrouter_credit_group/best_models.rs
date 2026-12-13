@@ -1,29 +1,27 @@
-use std::num::NonZeroUsize;
+use std::{num::NonZeroUsize, sync::Arc};
 
 use corredo::{
     popovers::{MenuRow, MenuRowContent},
     theming::text_color,
 };
 use iced::{Element, Subscription, widget::Space};
-use sottomano_panel_nodes::group_indicators::{
-    node_tree::{
-        BusLink, CardedNode, DrawPlacement, GroupState, IndicatorState, Liveness, NodeAction,
-        NodeStateMessage, NodeValue, PanelItem, PanelNode, Presence,
-    },
-    subscribed_snapshot::SubscribedSnapshot,
+use sottomano_panel_nodes::group_indicators::node_tree::{
+    BusLink, CardedNode, DrawPlacement, GroupState, IndicatorState, Liveness, NodeAction,
+    NodeStateMessage, NodeValue, PanelItem, PanelNode, Presence,
 };
 use sottomano_surfaces::{
-    background_runtime::clock::Clock,
+    background_runtime::{background_work::polled_subscription, clock::Clock},
     glyph_icons::{
         icon_glyph::IconGlyph,
         phosphor::{Phosphor, Weight},
     },
     hover_cards::{
         hover_card_body::{
-            Caption, Section, SectionBadge, SectionBody, SectionContent, dictionary_table,
-            headed_table, hover_card_source_delivery::HoverCard,
+            Caption, Section, SectionBody, SectionContent, dictionary_table, headed_table,
+            shown_hover_card::HoverCard,
         },
         keyed_record_table::{ColumnHeading, TableRecord},
+        latest_source_value::LatestSourceValue,
         value_cells::{LabeledValue, ValueCell},
     },
     indicator_group_identity::NodeName,
@@ -31,7 +29,7 @@ use sottomano_surfaces::{
     shell_theme::{menu_row_metrics::menu_metrics, themed_text::panel_text},
 };
 use sottomano_system_readings::{
-    SnapshotFetch, SnapshotSource,
+    Source,
     ai_usage_spend::{
         openrouter_model_rankings::{
             ModelRankingInputs, OpenRouterModelRankings, PriceCaps, ScoredModel,
@@ -157,7 +155,7 @@ fn scored_model_table_row(scored: &ScoredModel) -> TableRecord<5> {
 }
 
 pub struct BestModels {
-    pub rankings: SubscribedSnapshot<OpenRouterModelRankings>,
+    pub rankings: LatestSourceValue<OpenRouterModelRankings>,
     pub management_key: StoredSecret,
     pub state: IndicatorState,
     pub system_bus: BusLink<SystemBus>,
@@ -165,7 +163,9 @@ pub struct BestModels {
 
 #[derive(Debug, Clone)]
 pub enum BestModelsMessage {
-    Rankings(SnapshotFetch<OpenRouterModelRankings>),
+    Rankings(
+        Result<Arc<OpenRouterModelRankings>, <OpenRouterModelRankings as Source>::SourceError>,
+    ),
     State(NodeStateMessage),
 }
 
@@ -236,7 +236,7 @@ impl PanelNode for BestModels {
     ) -> NodeAction<BestModelsMessage> {
         match message {
             BestModelsMessage::Rankings(delivery) => {
-                self.rankings.receive(delivery, clock);
+                self.rankings.receive_polled(delivery, clock);
                 NodeAction::None
             }
             BestModelsMessage::State(message) => {
@@ -258,15 +258,17 @@ impl PanelNode for BestModels {
             Liveness::Closed => Subscription::none(),
             Liveness::Open | Liveness::Shown => self
                 .system_bus
-                .keyed_snapshot_subscription::<OpenRouterModelRankings, ModelRankingInputs>(
-                    ModelRankingInputs {
+                .subscription(|bus| {
+                    let subscription_key = ModelRankingInputs {
                         management_key: management_key.clone(),
                         price_caps: configured_price_caps(
                             &config.panel_menus.services.openrouter_credit,
                         ),
-                    },
-                    |bus, inputs| OnBus { bus, inputs },
-                )
+                    };
+                    let inputs = subscription_key.clone();
+                    polled_subscription::<OpenRouterModelRankings>(OnBus { bus, inputs })
+                        .with(subscription_key)
+                })
                 .map(|(_inputs, delivery)| BestModelsMessage::Rankings(delivery)),
         }
     }
@@ -280,24 +282,30 @@ impl CardedNode for BestModels {
     fn hover_card<'node>(
         &'node self,
         config: &'node Config,
-        _clock: Clock,
+        clock: Clock,
         from_parent: Self::FromParent<'node>,
         _parent_state: Self::ParentState<'node>,
     ) -> HoverCard {
         self.gestures(config, from_parent).hover_card([
             self.rankings.section(best_models_section),
-            Section {
-                title: "Price Cap",
-                badge: SectionBadge::ShellBuilt,
-                body: price_cap_section(configured_price_caps(
-                    &config.panel_menus.services.openrouter_credit,
-                )),
-            },
-            Section {
-                title: "Sources",
-                badge: SectionBadge::ShellBuilt,
-                body: ranking_sources_section(),
-            },
+            Section::shell(
+                "Price Cap",
+                config,
+                config,
+                clock,
+                |shell_config, _config, _clock| {
+                    price_cap_section(configured_price_caps(
+                        &shell_config.panel_menus.services.openrouter_credit,
+                    ))
+                },
+            ),
+            Section::shell(
+                "Sources",
+                config,
+                config,
+                clock,
+                |_config, _shell_config, _clock| ranking_sources_section(),
+            ),
         ])
     }
 }

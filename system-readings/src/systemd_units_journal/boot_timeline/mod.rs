@@ -1,3 +1,4 @@
+use crate::PushedSource;
 mod boot_stage_phases;
 mod startup_comparison;
 mod unit_activation_ranking;
@@ -16,9 +17,8 @@ pub use self::{
 };
 use super::{ManagerProxy, manager_signal};
 use crate::{
-    DerivedSource, SnapshotFetch, SnapshotSource,
+    Source,
     blocking_background_work::blocking,
-    delivery_cadence_drivers::DeliveryCadence,
     system_protocol_clients::{
         dbus_change_signals::change_triggers, dbus_desktop_buses::DesktopBuses,
     },
@@ -47,12 +47,8 @@ pub struct LoginStartup {
     pub user_startup: UserStartupProgress,
 }
 
-impl DerivedSource for LoginStartup {
-    type Base = BootTimeline;
-
-    const NAME: &'static str = "After boot";
-
-    fn derive(timeline: &BootTimeline) -> Self {
+impl From<&BootTimeline> for LoginStartup {
+    fn from(timeline: &BootTimeline) -> Self {
         LoginStartup {
             system_finish: timeline.system_startup.finish,
             user_startup: timeline.user_startup.clone(),
@@ -65,12 +61,8 @@ pub struct SlowSystemUnits {
     pub slowest_units: RankedActivations,
 }
 
-impl DerivedSource for SlowSystemUnits {
-    type Base = BootTimeline;
-
-    const NAME: &'static str = "Slowest system units at boot";
-
-    fn derive(timeline: &BootTimeline) -> Self {
+impl From<&BootTimeline> for SlowSystemUnits {
+    fn from(timeline: &BootTimeline) -> Self {
         SlowSystemUnits {
             slowest_units: timeline.system_startup.slowest_units.clone(),
         }
@@ -82,12 +74,8 @@ pub struct SlowUserUnits {
     pub user_startup: UserStartupProgress,
 }
 
-impl DerivedSource for SlowUserUnits {
-    type Base = BootTimeline;
-
-    const NAME: &'static str = "Slowest user units at login";
-
-    fn derive(timeline: &BootTimeline) -> Self {
+impl From<&BootTimeline> for SlowUserUnits {
+    fn from(timeline: &BootTimeline) -> Self {
         SlowUserUnits {
             user_startup: timeline.user_startup.clone(),
         }
@@ -121,13 +109,17 @@ pub struct BootTimelineWatch {
     pub slowdown_thresholds: StartupSlowdownThresholds,
 }
 
-impl SnapshotSource for BootTimeline {
-    type Error = zbus::Error;
-    type StreamInputs = BootTimelineWatch;
+impl Source for BootTimeline {
+    type SourceError = zbus::Error;
+    type SourceInputs = BootTimelineWatch;
 
     const NAME: &'static str = "Boot timeline";
+}
 
-    fn snapshot_stream(watch: BootTimelineWatch) -> impl Stream<Item = SnapshotFetch<Self>> + Send {
+impl PushedSource for BootTimeline {
+    fn pushed_values(
+        watch: BootTimelineWatch,
+    ) -> impl Stream<Item = Result<Self, Self::SourceError>> + Send + 'static {
         let BootTimelineWatch {
             buses,
             slow_unit,
@@ -163,10 +155,6 @@ impl SnapshotSource for BootTimeline {
                 .map(Ok::<_, zbus::Error>)
         })
         .try_flatten()
-    }
-
-    fn delivery_cadence(&self) -> DeliveryCadence {
-        DeliveryCadence::LivePush
     }
 }
 

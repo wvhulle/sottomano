@@ -1,12 +1,11 @@
 use std::{path::PathBuf, time::Duration};
 
-use futures::Stream;
+use futures::{Stream, StreamExt};
 use serde::Deserialize;
 use serde_json::Value;
 
 use crate::{
-    SnapshotFetch, SnapshotSource,
-    delivery_cadence_drivers::{DeliveryCadence, PeriodicPolling},
+    PolledSource, Source,
     network_connectivity::internet_connectivity_gate,
     secret_file_reads::{AuthenticatedFetchError, read_secret},
     system_protocol_clients::{
@@ -15,8 +14,7 @@ use crate::{
     },
 };
 
-const TAILSCALE_POLICY_FILE_POLLING: PeriodicPolling =
-    PeriodicPolling::every(Duration::from_mins(5));
+const TAILSCALE_POLICY_FILE_POLLING: Duration = Duration::from_mins(5);
 
 const POLICY_FILE_URL: &str = "https://api.tailscale.com/api/v2/tailnet/-/acl";
 pub const ACCESS_CONTROLS_URL: &str = "https://login.tailscale.com/admin/acls";
@@ -182,32 +180,30 @@ impl From<PolicyFileJson> for TailscalePolicyFile {
     }
 }
 
-impl SnapshotSource for TailscalePolicyFile {
-    type Error = AuthenticatedFetchError;
-    type StreamInputs = OnBus<SystemBus, PathBuf>;
+impl Source for TailscalePolicyFile {
+    type SourceError = AuthenticatedFetchError;
+    type SourceInputs = OnBus<SystemBus, PathBuf>;
 
     const NAME: &'static str = "Tailscale policy file";
 
-    fn snapshot_stream(
-        OnBus {
-            bus: system_bus,
-            inputs: token_path,
-        }: Self::StreamInputs,
-    ) -> impl Stream<Item = SnapshotFetch<Self>> + Send {
-        let http_client = HttpJsonClient::default();
-        internet_connectivity_gate::while_online(system_bus, move || {
-            let token_path = token_path.clone();
-            let http_client = http_client.clone();
-            TAILSCALE_POLICY_FILE_POLLING.poll_deliveries(move || {
-                let token_path = token_path.clone();
-                let http_client = http_client.clone();
-                async move { Self::poll(&http_client, token_path).await }
-            })
-        })
+    fn gate(
+        inputs: &Self::SourceInputs,
+    ) -> impl Stream<Item = Result<(), Self::SourceError>> + Send + 'static + use<> {
+        internet_connectivity_gate::online_gate(inputs.bus.clone())
+            .map(|access| access.map_err(Self::SourceError::from))
     }
+}
 
-    fn delivery_cadence(&self) -> DeliveryCadence {
-        DeliveryCadence::PeriodicPolling(TAILSCALE_POLICY_FILE_POLLING)
+impl PolledSource for TailscalePolicyFile {
+    const POLL_PERIOD: Duration = TAILSCALE_POLICY_FILE_POLLING;
+
+    type PollState = HttpJsonClient;
+
+    async fn poll(
+        inputs: &Self::SourceInputs,
+        http_client: &mut HttpJsonClient,
+    ) -> Result<Self, Self::SourceError> {
+        Self::poll(http_client, inputs.inputs.clone()).await
     }
 }
 

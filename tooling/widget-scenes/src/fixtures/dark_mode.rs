@@ -1,3 +1,5 @@
+use std::sync::Arc;
+
 use sottomano_panel_menus::panel_menus::menu_routing::PanelMenusMessage;
 use sottomano_panel_nodes::{
     group_indicators::toggle_control::ToggleMessage, group_menus::group_menu_state::GroupMenuTopic,
@@ -27,9 +29,9 @@ pub fn seed(_clock: Clock) -> MenuSeed {
         families: vec![IndicatorGroupFamily::DarkMode],
         messages: vec![PanelMenusMessage::TopEnd(TopEndMessage::Display(
             DisplayMenuMessage::DarkMode(DarkModeMessage::ColorMode(
-                ColorModeSwitchMessage::Toggle(ToggleMessage::Sample(Ok(DarkMode {
+                ColorModeSwitchMessage::Toggle(ToggleMessage::Sample(Ok(Arc::new(DarkMode {
                     color_mode: ColorMode::Dark,
-                }))),
+                })))),
             )),
         ))],
     }

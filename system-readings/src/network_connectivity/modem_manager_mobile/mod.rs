@@ -1,4 +1,9 @@
-use crate::delivery_cadence_drivers::DeliveryCadence;
+use futures::StreamExt;
+
+use crate::{
+    PushedSource, backing_service_availability::Availability,
+    system_protocol_clients::dbus_desktop_buses::name_owned,
+};
 mod modem_state_codes;
 
 use std::collections::HashMap;
@@ -13,11 +18,11 @@ use zbus::{
 };
 
 use crate::{
-    SnapshotFetch, SnapshotSource,
+    Source,
     host_machine_identity::udev_hardware_identity::{DeviceIdentity, HardwareText, reported},
     network_connectivity::{
-        device_or_absent, interface, interface_bus_attachment::AdapterIdentity,
-        managed_objects_samples, network_manager_proxies,
+        interface, interface_bus_attachment::AdapterIdentity, managed_objects_samples,
+        network_manager_proxies,
     },
     system_protocol_clients::dbus_desktop_buses::{BusReadError, Properties, SystemBus, prop},
 };
@@ -257,20 +262,30 @@ fn modem_sample(
     })
 }
 
-impl SnapshotSource for MobileModems {
-    type Error = BusReadError;
-    type StreamInputs = SystemBus;
+impl Source for MobileModems {
+    type SourceError = BusReadError;
+    type SourceInputs = SystemBus;
 
     const NAME: &'static str = "Mobile broadband";
 
-    fn snapshot_stream(system_bus: SystemBus) -> impl Stream<Item = SnapshotFetch<Self>> + Send {
+    fn gate(
+        inputs: &Self::SourceInputs,
+    ) -> impl Stream<Item = Result<(), Self::SourceError>> + Send + 'static + use<> {
+        let system_bus: SystemBus = inputs.clone();
         let system = system_bus.connection;
-        device_or_absent(system.clone(), SERVICE, move || {
-            managed_objects_samples(system.clone(), SERVICE, ROOT, sample)
+        name_owned(system.clone(), SERVICE).map(|availability| match availability {
+            Availability::Available => Ok(()),
+            Availability::Unavailable => Err(BusReadError::Absent),
         })
     }
+}
 
-    fn delivery_cadence(&self) -> DeliveryCadence {
-        DeliveryCadence::LivePush
+impl PushedSource for MobileModems {
+    fn pushed_values(
+        inputs: Self::SourceInputs,
+    ) -> impl Stream<Item = Result<Self, Self::SourceError>> + Send + 'static {
+        let system_bus: SystemBus = inputs;
+        let system = system_bus.connection;
+        managed_objects_samples(system.clone(), SERVICE, ROOT, sample)
     }
 }

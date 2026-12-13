@@ -9,7 +9,7 @@ use sottomano_surfaces::{
     },
 };
 use sottomano_system_readings::{
-    blocking_background_work::blocking, delivery_cadence_drivers::ChangeWatchFailure,
+    blocking_background_work::blocking, source_loops::ChangeWatchFailure,
 };
 use sottomano_toml_config::{Config, LoadError, theme::Theme};
 

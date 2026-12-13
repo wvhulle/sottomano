@@ -1,6 +1,5 @@
 use std::{path::Path, time::Duration};
 
-use futures::Stream;
 use sottomano_toml_config::{
     panel_menus::hardware_menu::temperature_sensors::{
         SensorChoice, SensorConfig, ThresholdOverrides,
@@ -16,19 +15,19 @@ use super::{
     filesystem_device_errors::DeviceErrors,
 };
 use crate::{
-    DerivedSource, SnapshotFetch, SnapshotSource,
+    PolledSource, Source,
+    blocking_background_work::blocking_poll,
     cpu_memory_compute::{
         hwmon_temperature_sensors::{ChosenSensors, HwmonChip, LimitKind},
         temperature_thresholds::{TemperatureThresholds, ThresholdBasis, celsius},
     },
-    delivery_cadence_drivers::{DeliveryCadence, PeriodicPolling},
     host_machine_identity::udev_hardware_identity::{
         DeviceIdentity, ParentPciVendor, pci_parent_vendor,
     },
     system_protocol_clients::sysfs_attribute_reads::FileReadError,
 };
 
-const DRIVE_HEALTH_POLLING: PeriodicPolling = PeriodicPolling::every(Duration::from_secs(60));
+const DRIVE_HEALTH_POLLING: Duration = Duration::from_secs(60);
 
 const COMPOSITE_LABEL: &str = "Composite";
 const DRIVETEMP_MODULE: &str = "/sys/module/drivetemp";
@@ -129,20 +128,24 @@ impl DriveTemperature {
     }
 }
 
-impl SnapshotSource for DriveHealth {
-    type Error = FileReadError;
-    type StreamInputs = DriveHealthInputs;
+impl Source for DriveHealth {
+    type SourceError = FileReadError;
+    type SourceInputs = DriveHealthInputs;
 
     const NAME: &'static str = "Drive health";
+}
 
-    fn snapshot_stream(
-        inputs: Self::StreamInputs,
-    ) -> impl Stream<Item = SnapshotFetch<Self>> + Send {
-        DRIVE_HEALTH_POLLING.blocking_poll_deliveries(move || read_drive_health(&inputs))
-    }
+impl PolledSource for DriveHealth {
+    const POLL_PERIOD: Duration = DRIVE_HEALTH_POLLING;
 
-    fn delivery_cadence(&self) -> DeliveryCadence {
-        DeliveryCadence::PeriodicPolling(DRIVE_HEALTH_POLLING)
+    type PollState = ();
+
+    async fn poll(
+        inputs: &Self::SourceInputs,
+        _poll_state: &mut (),
+    ) -> Result<Self, Self::SourceError> {
+        let inputs: Self::SourceInputs = inputs.clone();
+        blocking_poll(move || read_drive_health(&inputs)).await
     }
 }
 
@@ -243,12 +246,8 @@ pub struct DriveIoErrors {
     pub errors: Vec<DeviceErrors>,
 }
 
-impl DerivedSource for DriveIoErrors {
-    type Base = DriveHealth;
-
-    const NAME: &'static str = "I/O errors";
-
-    fn derive(health: &DriveHealth) -> Self {
+impl From<&DriveHealth> for DriveIoErrors {
+    fn from(health: &DriveHealth) -> Self {
         DriveIoErrors {
             errors: health.errors.clone(),
         }

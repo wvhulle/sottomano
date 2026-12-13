@@ -1,4 +1,11 @@
-mod periodic_polling_deliveries;
+#![expect(
+    clippy::disallowed_methods,
+    reason = "the source loops are the one place that owns timers; every wait is read from a \
+              source trait"
+)]
+
+mod poll_loop;
+mod push_poll_loop;
 
 use std::{
     collections::VecDeque,
@@ -10,13 +17,22 @@ use std::{
 };
 
 use futures::{
-    Stream, StreamExt,
-    stream::{Fuse, FusedStream},
+    FutureExt, Stream, StreamExt,
+    future::{Either, ready},
+    stream::{self, Fuse, FusedStream},
 };
+use futures_rx::RxExt;
 use pin_project_lite::pin_project;
-use tokio::time::{Instant as TokioClockInstant, Sleep, sleep, sleep_until};
+use tokio::{
+    task::yield_now,
+    time::{Instant as TokioClockInstant, Sleep, sleep, sleep_until},
+};
 
-use crate::{SnapshotFetch, SnapshotSource, SourcePresence};
+pub use self::{
+    poll_loop::{backoff_poll_loop, poll_loop},
+    push_poll_loop::{backoff_push_poll_loop, push_poll_loop},
+};
+use crate::{BackoffSource, PushedSource, ReadOnceSource, Source, SourcePresence};
 
 #[derive(Debug, Clone, PartialEq, thiserror::Error)]
 pub enum ChangeWatchFailure {
@@ -34,7 +50,7 @@ impl From<io::Error> for ChangeWatchFailure {
 
 pub struct CarriedRead<State, Fetch> {
     pub carried_state: State,
-    pub snapshot_fetch: Fetch,
+    pub read_outcome: Fetch,
 }
 
 pin_project! {
@@ -51,9 +67,9 @@ impl<ReadFuture: Future> Future for UncarriedRead<ReadFuture> {
         self.project()
             .read_future
             .poll(context)
-            .map(|snapshot_fetch| CarriedRead {
+            .map(|read_outcome| CarriedRead {
                 carried_state: (),
-                snapshot_fetch,
+                read_outcome,
             })
     }
 }
@@ -92,7 +108,7 @@ pub trait ChangeTriggerStreams<TriggerFailure>:
         self,
         minimum_trigger_gap: Duration,
         read: impl FnMut() -> ReadFuture + Send + 'static,
-        recheck_after: impl Fn(&Result<Sample, Failure>) -> RereadSchedule + Send + 'static,
+        recheck_after: impl FnMut(&Result<Sample, Failure>) -> RereadSchedule + Send + 'static,
     ) -> impl Stream<Item = Result<Sample, Failure>> + Send
     where
         Sample: Send + 'static,
@@ -113,7 +129,7 @@ pub trait ChangeTriggerStreams<TriggerFailure>:
         minimum_trigger_gap: Duration,
         carried_state: State,
         read: impl FnMut(State) -> ReadFuture + Send + 'static,
-        recheck_after: impl Fn(&Result<Sample, Failure>) -> RereadSchedule + Send + 'static,
+        recheck_after: impl FnMut(&Result<Sample, Failure>) -> RereadSchedule + Send + 'static,
     ) -> impl Stream<Item = Result<Sample, Failure>> + Send
     where
         State: Send + 'static,
@@ -166,7 +182,7 @@ impl<TriggerStream, TriggerFailure, Failure, State, Sample, RecheckFn, ReadFn, R
 where
     TriggerStream: Stream<Item = Result<(), TriggerFailure>>,
     TriggerFailure: Into<Failure>,
-    RecheckFn: Fn(&Result<Sample, Failure>) -> RereadSchedule,
+    RecheckFn: FnMut(&Result<Sample, Failure>) -> RereadSchedule,
     ReadFn: FnMut(State) -> ReadFuture,
     ReadFuture: Future<Output = CarriedRead<State, Result<Sample, Failure>>>,
 {
@@ -233,7 +249,7 @@ where
         };
         let CarriedRead {
             carried_state,
-            snapshot_fetch: produced,
+            read_outcome: produced,
         } = ready_poll!(sample.poll(context));
         projected.sample.set(None);
         *projected.carried_state = Some(carried_state);
@@ -247,59 +263,114 @@ where
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct PeriodicPolling {
-    pub poll_period: Duration,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum DeliveryCadence {
-    PeriodicPolling(PeriodicPolling),
-    LivePushWithRecheck(PeriodicPolling),
-    LivePush,
-    SingleRead,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SamplingNeed {
     KeepSampling,
     Settled,
 }
 
-impl SamplingNeed {
-    #[must_use]
-    pub const fn cadence(self, recheck: PeriodicPolling) -> DeliveryCadence {
-        match self {
-            SamplingNeed::KeepSampling => DeliveryCadence::LivePushWithRecheck(recheck),
-            SamplingNeed::Settled => DeliveryCadence::LivePush,
-        }
-    }
+fn gated<Gated, Inner>(
+    inputs: Gated::SourceInputs,
+    mut start: impl FnMut(Gated::SourceInputs) -> Inner + Send + 'static,
+) -> impl Stream<Item = Result<Gated, Gated::SourceError>> + Send + 'static
+where
+    Gated: Source,
+    Inner: Stream<Item = Result<Gated, Gated::SourceError>> + Send + 'static,
+{
+    Gated::gate(&inputs).switch_map(move |gate_state| match gate_state {
+        Ok(()) => Either::Left(start(inputs.clone())),
+        Err(closed_reason) => Either::Right(stream::once(ready(Err(closed_reason)))),
+    })
 }
 
-pub fn triggered_deliveries_with_recheck<Source, State, TriggerFailure, ReadFuture>(
-    triggers: impl Stream<Item = Result<(), TriggerFailure>> + Send + 'static,
-    minimum_trigger_gap: Duration,
-    recheck: PeriodicPolling,
-    carried_state: State,
-    read: impl FnMut(State) -> ReadFuture + Send + 'static,
-    sampling_need: fn(&Result<Source, Source::Error>) -> SamplingNeed,
-) -> impl Stream<Item = SnapshotFetch<Source>> + Send
+pub fn nested_gate<Failure, InnerGate>(
+    outer_gate: impl Stream<Item = Result<(), Failure>> + Send + 'static,
+    mut inner_gate: impl FnMut() -> InnerGate + Send + 'static,
+) -> impl Stream<Item = Result<(), Failure>> + Send + 'static
 where
-    Source: SnapshotSource,
-    State: Send + 'static,
-    TriggerFailure: Into<Source::Error>,
-    ReadFuture: Future<Output = CarriedRead<State, Result<Source, Source::Error>>> + Send + 'static,
+    Failure: Send + 'static,
+    InnerGate: Stream<Item = Result<(), Failure>> + Send + 'static,
 {
-    triggers.paced_rereads_carrying(
-        minimum_trigger_gap,
-        carried_state,
-        read,
-        move |snapshot_fetch| match sampling_need(snapshot_fetch) {
-            SamplingNeed::KeepSampling => {
-                RereadSchedule::RecheckAt(TokioClockInstant::now().into_std() + recheck.poll_period)
+    outer_gate.switch_map(move |outer_state| match outer_state {
+        Ok(()) => Either::Left(inner_gate()),
+        Err(closed_reason) => Either::Right(stream::once(ready(Err(closed_reason)))),
+    })
+}
+
+pub fn restarted_after_end<StartInputs, Inner>(
+    inputs: StartInputs,
+    retry_delay: Duration,
+    mut start: impl FnMut(StartInputs) -> Inner + Send + 'static,
+) -> impl Stream<Item = Inner::Item> + Send + 'static
+where
+    StartInputs: Clone + Send + 'static,
+    Inner: Stream + Send + 'static,
+    Inner::Item: Send,
+{
+    stream::iter(0_u64..)
+        .then(move |finished_runs| async move {
+            if finished_runs > 0 {
+                yield_now().await;
+                sleep(retry_delay).await;
             }
-            SamplingNeed::Settled => RereadSchedule::WaitForTrigger,
+        })
+        .flat_map(move |()| start(inputs.clone()))
+}
+
+pub fn debounced<TriggerFailure: Send + 'static>(
+    triggers: impl Stream<Item = Result<(), TriggerFailure>> + Send + 'static,
+    burst_gap: Duration,
+) -> impl Stream<Item = Result<(), TriggerFailure>> + Send + 'static {
+    stream::unfold(
+        (
+            Box::pin(triggers),
+            VecDeque::new(),
+            TokioClockInstant::now(),
+        ),
+        move |(mut triggers, mut held_failures, quiet_until)| async move {
+            if let Some(held_failure) = held_failures.pop_front() {
+                return Some((Err(held_failure), (triggers, held_failures, quiet_until)));
+            }
+            sleep_until(quiet_until).await;
+            let first_trigger = triggers.next().await?;
+            while let Some(Some(burst_trigger)) = triggers.next().now_or_never() {
+                if let Err(burst_failure) = burst_trigger {
+                    held_failures.push_back(burst_failure);
+                }
+            }
+            Some((
+                first_trigger,
+                (
+                    triggers,
+                    held_failures,
+                    TokioClockInstant::now() + burst_gap,
+                ),
+            ))
         },
     )
+}
+
+pub fn push_loop<Pushed: PushedSource>(
+    inputs: Pushed::SourceInputs,
+) -> impl Stream<Item = Result<Pushed, Pushed::SourceError>> + Send + 'static {
+    restarted_after_end(inputs, Duration::ZERO, |inputs| {
+        gated::<Pushed, _>(inputs, Pushed::pushed_values)
+    })
+}
+
+pub fn backoff_push_loop<Pushed: PushedSource + BackoffSource>(
+    inputs: Pushed::SourceInputs,
+) -> impl Stream<Item = Result<Pushed, Pushed::SourceError>> + Send + 'static {
+    restarted_after_end(inputs, Pushed::RETRY_DELAY, |inputs| {
+        gated::<Pushed, _>(inputs, Pushed::pushed_values)
+    })
+}
+
+pub fn read_once_loop<ReadOnce: ReadOnceSource>(
+    inputs: ReadOnce::SourceInputs,
+) -> impl Stream<Item = Result<ReadOnce, ReadOnce::SourceError>> + Send + 'static {
+    gated::<ReadOnce, _>(inputs, |inputs| {
+        stream::once(async move { ReadOnce::read_once(&inputs).await })
+    })
 }
 
 impl From<ChangeWatchFailure> for SourcePresence {

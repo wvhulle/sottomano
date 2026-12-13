@@ -1,17 +1,18 @@
-use std::borrow::Cow;
+use std::{borrow::Cow, sync::Arc};
 
 use iced::{Subscription, Task};
 use sottomano_surfaces::{
-    background_runtime::{background_work::snapshot_subscription, clock::Clock},
+    background_runtime::{background_work::pushed_subscription, clock::Clock},
     glyph_icons::phosphor::Phosphor,
     hover_cards::{
         hover_card_body::{Section, SectionBody, dictionary_table},
+        latest_source_value::{CommandOutcome, LatestSourceValue},
         value_cells::LabeledValue,
     },
     shell_theme::status_look::{Activity, StatusLook},
 };
 use sottomano_system_readings::{
-    SnapshotFetch,
+    Source,
     container_run_state::RunChange,
     system_protocol_clients::dbus_desktop_buses::{OnBus, ScopeBus},
     systemd_units_journal::{
@@ -22,7 +23,6 @@ use sottomano_system_readings::{
 
 use crate::group_indicators::{
     node_tree::{BusLink, NodeStateMessage},
-    subscribed_snapshot::{CommandOutcome, SubscribedSnapshot},
     toggle_control::{SwitchPosition, SwitchPresses},
 };
 
@@ -90,7 +90,7 @@ impl UnitSwitchIndicator {
 pub struct UnitSwitch {
     unit: ScopedSystemdUnit,
     pub face: UnitSwitchFace,
-    active_state: SubscribedSnapshot<UnitActiveState>,
+    active_state: LatestSourceValue<UnitActiveState>,
     scope_bus: BusLink<ScopeBus>,
 }
 
@@ -102,7 +102,7 @@ pub enum RecordedActivity {
 
 #[derive(Debug, Clone)]
 pub enum UnitSwitchMessage {
-    ActiveState(SnapshotFetch<UnitActiveState>),
+    ActiveState(Result<Arc<UnitActiveState>, <UnitActiveState as Source>::SourceError>),
     Requested {
         change: RunChange,
         before: RecordedActivity,
@@ -114,7 +114,7 @@ impl UnitSwitch {
     pub fn adopt_unit(&mut self, unit: ScopedSystemdUnit) {
         if self.unit != unit {
             self.unit = unit;
-            self.active_state = SubscribedSnapshot::default();
+            self.active_state = LatestSourceValue::default();
         }
     }
 
@@ -128,7 +128,7 @@ impl UnitSwitch {
             scope_bus,
             unit,
             face,
-            active_state: SubscribedSnapshot::default(),
+            active_state: LatestSourceValue::default(),
         }
     }
 
@@ -150,7 +150,7 @@ impl UnitSwitch {
 
     pub fn subscription(&self) -> Subscription<UnitSwitchMessage> {
         match &self.scope_bus {
-            BusLink::Connected(scope_bus) => snapshot_subscription::<UnitActiveState>(OnBus {
+            BusLink::Connected(scope_bus) => pushed_subscription::<UnitActiveState>(OnBus {
                 bus: scope_bus.clone(),
                 inputs: self.unit.clone(),
             })
@@ -159,10 +159,10 @@ impl UnitSwitch {
         }
     }
 
-    pub fn update(&mut self, message: UnitSwitchMessage, clock: Clock) -> Task<UnitSwitchMessage> {
+    pub fn update(&mut self, message: UnitSwitchMessage, _clock: Clock) -> Task<UnitSwitchMessage> {
         match message {
             UnitSwitchMessage::ActiveState(delivery) => {
-                self.active_state.receive(delivery, clock);
+                self.active_state.receive_pushed(delivery);
                 Task::none()
             }
             UnitSwitchMessage::Requested {
@@ -182,7 +182,7 @@ impl UnitSwitch {
                 };
                 if let RecordedActivity::Recorded(activity) = activity {
                     self.active_state.apply_command(CommandOutcome::Applied {
-                        expected_snapshot: UnitActiveState { activity },
+                        expected_value: Arc::new(UnitActiveState { activity }),
                     });
                 }
                 Task::none()
@@ -200,9 +200,9 @@ impl UnitSwitch {
     pub fn request(&mut self, change: RunChange) -> Task<UnitSwitchMessage> {
         let before = self.recorded_activity();
         self.active_state.apply_command(CommandOutcome::Applied {
-            expected_snapshot: UnitActiveState {
+            expected_value: Arc::new(UnitActiveState {
                 activity: change.pending_activity(),
-            },
+            }),
         });
         let control = UnitControl {
             unit_scope: self.unit.scope,

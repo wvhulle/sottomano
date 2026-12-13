@@ -1,3 +1,6 @@
+use std::sync::Arc;
+
+use sottomano_system_readings::Source;
 mod game_processes;
 mod install_size;
 pub mod library_groups;
@@ -11,12 +14,9 @@ mod steam_tools;
 
 use std::{cmp::Reverse, collections::BTreeMap};
 
-use sottomano_panel_nodes::group_indicators::{
-    node_tree::{NodeStateMessage, RestoredStates},
-    subscribed_snapshot::SubscribedSnapshot,
-};
+use sottomano_panel_nodes::group_indicators::node_tree::{NodeStateMessage, RestoredStates};
+use sottomano_surfaces::hover_cards::latest_source_value::LatestSourceValue;
 use sottomano_system_readings::{
-    SnapshotFetch,
     steam_client_files::{
         running_steam_games::{RunningSteamGame, RunningSteamGames},
         steam_app_kinds::SteamLibraryRole,
@@ -39,8 +39,8 @@ pub(super) fn steam_game_icon_request(app_id: SteamAppId) -> IconRequest {
 
 #[derive(Debug, Clone)]
 pub enum SteamGamesMessage {
-    RunningGames(SnapshotFetch<RunningSteamGames>),
-    LibraryUsage(SnapshotFetch<SteamLibraryUsage>),
+    RunningGames(Result<Arc<RunningSteamGames>, <RunningSteamGames as Source>::SourceError>),
+    LibraryUsage(Result<Arc<SteamLibraryUsage>, <SteamLibraryUsage as Source>::SourceError>),
     Game(SteamAppId, SteamGameMessage),
     Tools(SteamToolsMessage),
     Shared(NodeStateMessage),
@@ -61,6 +61,7 @@ pub struct InstalledGame<'library> {
     installed_app: &'library InstalledSteamApp,
     folder_usage: &'library SteamLibraryFolderUsage,
     library_share: Ratio,
+    library: &'library LatestSourceValue<SteamLibraryUsage>,
 }
 
 #[derive(Clone, Copy)]
@@ -69,6 +70,7 @@ pub enum GameActivity<'library> {
     Running {
         installed_game: InstalledGame<'library>,
         running_game: &'library RunningSteamGame,
+        running_games: &'library LatestSourceValue<RunningSteamGames>,
     },
 }
 
@@ -118,8 +120,8 @@ fn library_share(installed_app: &InstalledSteamApp, library_bytes: u64) -> Ratio
 }
 
 pub struct SteamGamesGroup {
-    pub running_games: SubscribedSnapshot<RunningSteamGames>,
-    pub library_usage: SubscribedSnapshot<SteamLibraryUsage>,
+    pub running_games: LatestSourceValue<RunningSteamGames>,
+    pub library_usage: LatestSourceValue<SteamLibraryUsage>,
     pub games: BTreeMap<SteamAppId, SteamGame>,
     pub tools: SteamTools,
     pub stored: RestoredStates,
@@ -128,8 +130,8 @@ pub struct SteamGamesGroup {
 impl Default for SteamGamesGroup {
     fn default() -> Self {
         Self {
-            running_games: SubscribedSnapshot::default(),
-            library_usage: SubscribedSnapshot::default(),
+            running_games: LatestSourceValue::default(),
+            library_usage: LatestSourceValue::default(),
             games: BTreeMap::new(),
             tools: SteamTools::default(),
             stored: RestoredStates::Unrestored,
@@ -156,13 +158,14 @@ impl SteamGamesGroup {
 }
 
 fn game_activities<'library>(
-    running_games: &'library SubscribedSnapshot<RunningSteamGames>,
+    running_games_source: &'library LatestSourceValue<RunningSteamGames>,
+    library: &'library LatestSourceValue<SteamLibraryUsage>,
     library_usage: &'library SteamLibraryUsage,
 ) -> Vec<GameActivity<'library>> {
     let library_bytes: u64 = library_entries(library_usage)
         .map(|entry| entry.installed_app.size_on_disk_bytes)
         .sum();
-    let running_games: &[RunningSteamGame] = running_games
+    let running_games: &[RunningSteamGame] = running_games_source
         .get()
         .map_or(&[], |running| running.games.as_slice());
     let mut activities: Vec<GameActivity<'library>> =
@@ -172,6 +175,7 @@ fn game_activities<'library>(
                     installed_app: entry.installed_app,
                     folder_usage: entry.folder_usage,
                     library_share: library_share(entry.installed_app, library_bytes),
+                    library,
                 };
                 match running_games
                     .iter()
@@ -180,6 +184,7 @@ fn game_activities<'library>(
                     Some(running_game) => GameActivity::Running {
                         installed_game,
                         running_game,
+                        running_games: running_games_source,
                     },
                     None => GameActivity::Installed(installed_game),
                 }

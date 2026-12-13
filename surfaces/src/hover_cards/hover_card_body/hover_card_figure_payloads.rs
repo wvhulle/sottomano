@@ -75,6 +75,8 @@ pub struct WorkspacePreview {
     pub app_window_layout: AppWindowLayout,
 }
 
+impl sottomano_system_readings::ShellSource for WorkspacePreview {}
+
 #[derive(Debug, Clone, PartialEq)]
 pub enum WorkspaceArrangement {
     ScrollingColumns {

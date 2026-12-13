@@ -14,7 +14,7 @@ use sottomano_panel_nodes::group_indicators::node_tree::{
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
     glyph_icons::phosphor::{Phosphor, Weight},
-    hover_cards::hover_card_body::hover_card_source_delivery::HoverCard,
+    hover_cards::hover_card_body::shown_hover_card::HoverCard,
     indicator_group_identity::{IndicatorGroupFamily, IndicatorGroupIdentity, NodeName},
     shell_theme::{
         engaged_looks::status_glyph,
@@ -195,15 +195,12 @@ impl WindowMenuBarSwitch {
                 self.menu_bar_layout
                     .hover_card(config, clock, (), &self.state),
             ),
-            name if *name == NodeName::fixed(MENU_LOOKUP_NAME) => match lookup_failure {
-                Some(lookup_failure) => {
-                    Some(
-                        self.lookup_failure
-                            .hover_card(config, clock, lookup_failure, &self.state),
-                    )
-                }
-                None => None,
-            },
+            name if *name == NodeName::fixed(MENU_LOOKUP_NAME) => {
+                lookup_failure.map(|lookup_failure| {
+                    self.lookup_failure
+                        .hover_card(config, clock, lookup_failure, &self.state)
+                })
+            }
             _ => None,
         }
     }

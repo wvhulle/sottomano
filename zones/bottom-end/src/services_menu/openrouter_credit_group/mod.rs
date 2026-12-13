@@ -1,7 +1,8 @@
-use std::marker::PhantomData;
+use std::{marker::PhantomData, sync::Arc};
 
 use corredo::engagement::Engagement;
 use sottomano_panel_nodes::group_indicators::node_tree::{BusLink, CardedNode};
+use sottomano_surfaces::background_runtime::background_work::polled_subscription;
 use sottomano_system_readings::system_protocol_clients::dbus_desktop_buses::SystemBus;
 mod best_models;
 mod credit_spend;
@@ -17,21 +18,19 @@ use iced::{
     Alignment, Element, Subscription,
     widget::{Row, row},
 };
-use sottomano_panel_nodes::group_indicators::{
-    node_tree::{
-        AlertDeclaration, DrawPlacement, GroupState, IndicatorState, Liveness, NodeAction,
-        NodeStateMessage, PanelItem, PanelNode, PinState,
-    },
-    subscribed_snapshot::SubscribedSnapshot,
+use sottomano_panel_nodes::group_indicators::node_tree::{
+    AlertDeclaration, DrawPlacement, GroupState, IndicatorState, Liveness, NodeAction,
+    NodeStateMessage, PanelItem, PanelNode, PinState,
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
     glyph_icons::{icon_glyph::IconGlyph, simple_icons::SimpleIcon},
+    hover_cards::latest_source_value::LatestSourceValue,
     indicator_group_identity::{IndicatorGroupFamily, IndicatorGroupIdentity, NodeName},
     shell_theme::menu_row_metrics::menu_metrics,
 };
 use sottomano_system_readings::{
-    SnapshotFetch, SnapshotSource,
+    Source,
     ai_usage_spend::{
         calendar_spend_forecast::SpendBudget,
         openrouter_credits::{OpenRouterAccount, OpenRouterSpend, OpenRouterStrictBudget},
@@ -51,7 +50,7 @@ use crate::services_menu::most_used_model::{
 };
 
 pub struct OpenRouterCreditGroup {
-    pub spend: SubscribedSnapshot<OpenRouterSpend>,
+    pub spend: LatestSourceValue<OpenRouterSpend>,
     pub management_key: StoredSecret,
     pub credit_spend: CreditSpend,
     pub strict_budget: StrictBudget,
@@ -64,7 +63,7 @@ pub struct OpenRouterCreditGroup {
 
 #[derive(Debug, Clone)]
 pub enum OpenRouterCreditMessage {
-    Spend(SnapshotFetch<OpenRouterSpend>),
+    Spend(Result<Arc<OpenRouterSpend>, <OpenRouterSpend as Source>::SourceError>),
     CreditSpend(NodeStateMessage),
     StrictBudget(StrictBudgetMessage),
     BestModels(BestModelsMessage),
@@ -91,7 +90,7 @@ impl OpenRouterCreditGroup {
         let row_state = |name| IndicatorState::from(state.row_key(NodeName::fixed(name)));
         Self {
             system_bus: BusLink::Disconnected,
-            spend: SubscribedSnapshot::default(),
+            spend: LatestSourceValue::default(),
             credit_spend: CreditSpend {
                 state: IndicatorState {
                     alerting: AlertDeclaration::Declared,
@@ -100,13 +99,13 @@ impl OpenRouterCreditGroup {
             },
             strict_budget: StrictBudget {
                 system_bus: BusLink::Disconnected,
-                budget: SubscribedSnapshot::default(),
+                budget: LatestSourceValue::default(),
                 management_key: management_key.clone(),
                 state: row_state(OpenRouterStrictBudget::NAME),
             },
             best_models: BestModels {
                 system_bus: BusLink::Disconnected,
-                rankings: SubscribedSnapshot::default(),
+                rankings: LatestSourceValue::default(),
                 management_key: management_key.clone(),
                 state: row_state(OpenRouterModelRankings::NAME),
             },
@@ -240,7 +239,7 @@ impl PanelNode for OpenRouterCreditGroup {
     ) -> NodeAction<OpenRouterCreditMessage> {
         match message {
             OpenRouterCreditMessage::Spend(delivery) => {
-                self.spend.receive(delivery, clock);
+                self.spend.receive_polled(delivery, clock);
                 let Some(spend) = self.spend.get() else {
                     return NodeAction::None;
                 };
@@ -314,16 +313,18 @@ impl PanelNode for OpenRouterCreditGroup {
             (true, StoredSecret::Present(management_key)) => {
                 let budget = &config.panel_menus.services.openrouter_credit;
                 self.system_bus
-                    .keyed_snapshot_subscription::<OpenRouterSpend, OpenRouterAccount>(
-                        OpenRouterAccount {
+                    .subscription(|bus| {
+                        let subscription_key = OpenRouterAccount {
                             management_key: management_key.clone(),
                             budget: SpendBudget {
                                 monthly_limit_usd: budget.monthly_budget_usd,
                             },
                             daily_warning_usd: budget.daily_warning_usd,
-                        },
-                        |bus, inputs| OnBus { bus, inputs },
-                    )
+                        };
+                        let inputs = subscription_key.clone();
+                        polled_subscription::<OpenRouterSpend>(OnBus { bus, inputs })
+                            .with(subscription_key)
+                    })
                     .map(|(_account, delivery)| OpenRouterCreditMessage::Spend(delivery))
             }
             (false, _) | (true, StoredSecret::Absent) => Subscription::none(),

@@ -1,22 +1,23 @@
-use std::{collections::BTreeMap, mem::take, path::PathBuf};
+use std::{collections::BTreeMap, mem::take, path::PathBuf, sync::Arc};
 
 use corredo::popovers::{MenuItem, MenuRow, MenuRowContent, MenuRowEmphasis, MenuRowLayout};
 use iced::{
     Alignment, Element, Subscription,
     widget::{Row, Space, row},
 };
-use sottomano_panel_nodes::group_indicators::{
-    node_tree::{
-        CardedNode, DrawPlacement, GroupState, Liveness, NodeAction, NodeStateMessage, PanelItem,
-        PanelNode, PinState, RestoredStates,
-    },
-    snapshot_absence::AbsenceCause,
-    subscribed_snapshot::SubscribedSnapshot,
+use sottomano_panel_nodes::group_indicators::node_tree::{
+    CardedNode, DrawPlacement, GroupState, Liveness, NodeAction, NodeStateMessage, PanelItem,
+    PanelNode, PinState, RestoredStates,
 };
 use sottomano_surfaces::{
-    background_runtime::{background_work::snapshot_subscription, clock::Clock},
+    background_runtime::{
+        background_work::{backoff_push_polled_subscription, pushed_subscription},
+        clock::Clock,
+    },
     glyph_icons::{icon_glyph::IconGlyph, simple_icons::SimpleIcon},
-    hover_cards::hover_card_body::hover_card_source_delivery::HoverCard,
+    hover_cards::{
+        hover_card_body::shown_hover_card::HoverCard, latest_source_value::LatestSourceValue,
+    },
     indicator_group_identity::{IndicatorGroupFamily, IndicatorGroupIdentity, NodeName},
     shell_theme::{
         engaged_looks::{glyph_looks, status_glyph},
@@ -26,7 +27,7 @@ use sottomano_surfaces::{
 };
 use sottomano_system_commands::container_power::ContainerEngineApi;
 use sottomano_system_readings::{
-    SnapshotFetch,
+    Source,
     backing_service_availability::Availability,
     docker_container_engine::{
         DockerEngineListing, DockerEngineProbe, DockerEngineReadout, DockerEngineSocket,
@@ -42,12 +43,13 @@ use super::{
     },
     reconciled_rows::reconciled_rows,
 };
+use crate::virtualization_menu::engine_containers::EngineSourceValue;
 
 pub struct DockerEnginesGroup {
     pub engines: Vec<DockerEngineSocket>,
-    pub probes: BTreeMap<PathBuf, SubscribedSnapshot<DockerEngineProbe>>,
-    pub listings: BTreeMap<PathBuf, SubscribedSnapshot<DockerEngineListing>>,
-    pub readouts: BTreeMap<PathBuf, SubscribedSnapshot<DockerEngineReadout>>,
+    pub probes: BTreeMap<PathBuf, LatestSourceValue<DockerEngineProbe>>,
+    pub listings: BTreeMap<PathBuf, LatestSourceValue<DockerEngineListing>>,
+    pub readouts: BTreeMap<PathBuf, LatestSourceValue<DockerEngineReadout>>,
     pub containers: BTreeMap<String, EngineContainerRow>,
     pub restored: RestoredStates,
     pub state: GroupState,
@@ -55,9 +57,18 @@ pub struct DockerEnginesGroup {
 
 #[derive(Debug, Clone)]
 pub enum DockerEnginesMessage {
-    Probe(PathBuf, SnapshotFetch<DockerEngineProbe>),
-    Listing(PathBuf, SnapshotFetch<DockerEngineListing>),
-    Readout(PathBuf, SnapshotFetch<DockerEngineReadout>),
+    Probe(
+        PathBuf,
+        Result<Arc<DockerEngineProbe>, <DockerEngineProbe as Source>::SourceError>,
+    ),
+    Listing(
+        PathBuf,
+        Result<Arc<DockerEngineListing>, <DockerEngineListing as Source>::SourceError>,
+    ),
+    Readout(
+        PathBuf,
+        Result<Arc<DockerEngineReadout>, <DockerEngineReadout as Source>::SourceError>,
+    ),
     Container(String, EngineContainerMessage),
     State(NodeStateMessage),
 }
@@ -121,52 +132,49 @@ impl DockerEnginesGroup {
     }
 
     fn engine_records(&self, engine: &DockerEngineSocket) -> Vec<EngineRowRecord> {
-        match self.readouts.get(&engine.socket_path) {
-            Some(SubscribedSnapshot::Available {
-                snapshot: DockerEngineReadout { engine_listing },
-                ..
-            }) => listing_records(
+        let readout = self.readouts.get(&engine.socket_path);
+        match readout {
+            Some(
+                readout_value @ (LatestSourceValue::Current { value, .. }
+                | LatestSourceValue::Stale { value, .. }),
+            ) => listing_records(
                 ContainerEngineApi::Docker,
                 &engine.socket_path,
                 &engine.owner,
-                engine_listing,
+                &value.engine_listing,
+                &EngineSourceValue::DockerReadout(readout_value.clone()),
             ),
-            Some(SubscribedSnapshot::Unavailable {
-                cause: AbsenceCause::FetchFailed(read_failure),
-            }) => vec![EngineRowRecord::Unreadable {
-                socket_path: engine.socket_path.clone(),
-                owner: engine.owner.clone(),
-                unit: UnreadableUnit::Unnamed,
-                failure_label: engine_failure_label(read_failure),
-                failure_text: read_failure.to_string(),
-            }],
-            Some(SubscribedSnapshot::Unavailable {
-                cause: AbsenceCause::SourceAbsent(_),
-            }) => Vec::new(),
-            Some(SubscribedSnapshot::Unavailable {
-                cause: AbsenceCause::Awaiting,
-            })
-            | None => match self
-                .listings
-                .get(&engine.socket_path)
-                .and_then(SubscribedSnapshot::get)
-            {
-                _ if self.probe_availability(engine) == Some(Availability::Unavailable) => {
-                    Vec::new()
+            Some(readout_value @ LatestSourceValue::Failed(read_failure)) => {
+                vec![EngineRowRecord::Unreadable {
+                    source: EngineSourceValue::DockerReadout(readout_value.clone()),
+                    socket_path: engine.socket_path.clone(),
+                    owner: engine.owner.clone(),
+                    unit: UnreadableUnit::Unnamed,
+                    failure_label: engine_failure_label(read_failure),
+                    failure_text: read_failure.to_string(),
+                }]
+            }
+            Some(LatestSourceValue::Absent(_)) => Vec::new(),
+            Some(LatestSourceValue::Awaiting) | None => {
+                match self.listings.get(&engine.socket_path) {
+                    _ if self.probe_availability(engine) == Some(Availability::Unavailable) => {
+                        Vec::new()
+                    }
+                    Some(listing_value) => listing_value
+                        .get()
+                        .into_iter()
+                        .flat_map(|listing| listing.listings.iter().cloned())
+                        .map(|listed| EngineRowRecord::Container {
+                            engine_api: ContainerEngineApi::Docker,
+                            socket_path: engine.socket_path.clone(),
+                            owner: engine.owner.clone(),
+                            container: EngineContainer::Listed(listed),
+                            source: EngineSourceValue::DockerListing(listing_value.clone()),
+                        })
+                        .collect(),
+                    None => Vec::new(),
                 }
-                Some(listing) => listing
-                    .listings
-                    .iter()
-                    .cloned()
-                    .map(|listed| EngineRowRecord::Container {
-                        engine_api: ContainerEngineApi::Docker,
-                        socket_path: engine.socket_path.clone(),
-                        owner: engine.owner.clone(),
-                        container: EngineContainer::Listed(listed),
-                    })
-                    .collect(),
-                None => Vec::new(),
-            },
+            }
         }
     }
 
@@ -318,21 +326,21 @@ impl PanelNode for DockerEnginesGroup {
                 self.probes
                     .entry(socket_path)
                     .or_default()
-                    .receive(delivery, clock);
+                    .receive_pushed(delivery);
                 self.reconcile_containers()
             }
             DockerEnginesMessage::Listing(socket_path, delivery) => {
                 self.listings
                     .entry(socket_path)
                     .or_default()
-                    .receive(delivery, clock);
+                    .receive_pushed(delivery);
                 self.reconcile_containers()
             }
             DockerEnginesMessage::Readout(socket_path, delivery) => {
                 self.readouts
                     .entry(socket_path)
                     .or_default()
-                    .receive(delivery, clock);
+                    .receive_push_polled(delivery, clock);
                 self.reconcile_containers()
             }
             DockerEnginesMessage::Container(name, message) => {
@@ -380,18 +388,18 @@ impl PanelNode for DockerEnginesGroup {
         Subscription::batch(self.engines.iter().flat_map(|engine| {
             let socket_path = engine.socket_path.clone();
             [
-                snapshot_subscription::<DockerEngineProbe>(socket_path.clone())
+                pushed_subscription::<DockerEngineProbe>(socket_path.clone())
                     .with(socket_path.clone())
                     .map(|(key, fetch)| DockerEnginesMessage::Probe(key, fetch)),
                 if listed {
-                    snapshot_subscription::<DockerEngineListing>(socket_path.clone())
+                    pushed_subscription::<DockerEngineListing>(socket_path.clone())
                         .with(socket_path.clone())
                         .map(|(key, fetch)| DockerEnginesMessage::Listing(key, fetch))
                 } else {
                     Subscription::none()
                 },
                 if detailed {
-                    snapshot_subscription::<DockerEngineReadout>(socket_path.clone())
+                    backoff_push_polled_subscription::<DockerEngineReadout>(socket_path.clone())
                         .with(socket_path)
                         .map(|(key, fetch)| DockerEnginesMessage::Readout(key, fetch))
                 } else {
@@ -410,9 +418,8 @@ impl DockerEnginesGroup {
 
     #[must_use]
     pub fn card(&self, config: &Config, clock: Clock, row: &NodeName) -> Option<HoverCard> {
-        match self.containers.get(&row.to_string()) {
-            Some(container) => Some(container.hover_card(config, clock, (), &self.state)),
-            None => None,
-        }
+        self.containers
+            .get(&row.to_string())
+            .map(|container| container.hover_card(config, clock, (), &self.state))
     }
 }

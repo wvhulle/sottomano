@@ -1,0 +1,272 @@
+use std::{mem::take, sync::Arc, time::Duration};
+
+use sottomano_system_readings::{
+    PolledSource, PushPolledSource, PushedSource, ReadOnceSource, Source, SourcePresence,
+    source_loops::SamplingNeed,
+};
+
+use crate::{
+    background_runtime::clock::Clock,
+    hover_cards::hover_card_body::{Section, SectionBadge, SectionBody},
+};
+
+pub enum CommandOutcome<S: Source> {
+    Applied {
+        expected_value: Arc<S>,
+    },
+    Refused {
+        refusal: S::SourceError,
+    },
+    Reread {
+        reread_outcome: Result<Arc<S>, S::SourceError>,
+    },
+}
+
+#[derive(Default, Debug, Clone)]
+pub enum LatestSourceValue<S: Source> {
+    #[default]
+    Awaiting,
+    Absent(S::SourceError),
+    Failed(S::SourceError),
+    #[non_exhaustive]
+    Current {
+        value: Arc<S>,
+        badge: SectionBadge,
+    },
+    #[non_exhaustive]
+    Stale {
+        value: Arc<S>,
+        badge: SectionBadge,
+        error: S::SourceError,
+    },
+}
+
+impl<S: PolledSource> LatestSourceValue<S> {
+    pub fn receive_polled(&mut self, outcome: Result<Arc<S>, S::SourceError>, clock: Clock) {
+        *self = take(self).received(outcome, |_| SectionBadge::Poll {
+            period: S::POLL_PERIOD,
+            received_at: clock.instant,
+        });
+    }
+}
+
+impl<S: PushedSource> LatestSourceValue<S> {
+    pub fn receive_pushed(&mut self, outcome: Result<Arc<S>, S::SourceError>) {
+        *self = take(self).received(outcome, |_| SectionBadge::Push);
+    }
+}
+
+impl<S: PushPolledSource> LatestSourceValue<S> {
+    pub fn receive_push_polled(&mut self, outcome: Result<Arc<S>, S::SourceError>, clock: Clock) {
+        *self = take(self).received(outcome, |value| match value.sampling_need() {
+            SamplingNeed::Settled => SectionBadge::Push,
+            SamplingNeed::KeepSampling => SectionBadge::PushPoll {
+                period: value.poll_period(),
+                received_at: clock.instant,
+            },
+        });
+    }
+}
+
+impl<S: ReadOnceSource> LatestSourceValue<S> {
+    pub fn receive_read_once(&mut self, outcome: Result<Arc<S>, S::SourceError>) {
+        *self = take(self).received(outcome, |_| SectionBadge::ReadOnce);
+    }
+}
+
+struct HeldValue<'held, S> {
+    value: &'held S,
+    badge: SectionBadge,
+}
+
+enum HeldOrMissing<'held, S> {
+    Held(HeldValue<'held, S>),
+    Missing(Section),
+}
+
+impl<S: Source> LatestSourceValue<S> {
+    pub fn get(&self) -> Option<&S> {
+        match self {
+            LatestSourceValue::Current { value, .. } | LatestSourceValue::Stale { value, .. } => {
+                Some(value)
+            }
+            LatestSourceValue::Awaiting
+            | LatestSourceValue::Absent(_)
+            | LatestSourceValue::Failed(_) => None,
+        }
+    }
+
+    #[must_use]
+    pub fn awaits_first_value(&self) -> bool {
+        matches!(
+            self,
+            LatestSourceValue::Awaiting | LatestSourceValue::Absent(_)
+        )
+    }
+
+    pub fn failure(&self) -> Option<&S::SourceError> {
+        match self {
+            LatestSourceValue::Failed(read_failure) => Some(read_failure),
+            LatestSourceValue::Awaiting
+            | LatestSourceValue::Absent(_)
+            | LatestSourceValue::Current { .. }
+            | LatestSourceValue::Stale { .. } => None,
+        }
+    }
+
+    fn received(
+        self,
+        outcome: Result<Arc<S>, S::SourceError>,
+        badge_of: impl FnOnce(&S) -> SectionBadge,
+    ) -> Self {
+        let read_failure = match outcome {
+            Ok(value) => {
+                return LatestSourceValue::Current {
+                    badge: badge_of(&value),
+                    value,
+                };
+            }
+            Err(read_failure) => read_failure,
+        };
+        let presence: SourcePresence = read_failure.clone().into();
+        if presence == SourcePresence::Absent {
+            return LatestSourceValue::Absent(read_failure);
+        }
+        tracing::warn!(source = S::NAME, error = %read_failure, "source read failed");
+        match self {
+            LatestSourceValue::Current { value, badge }
+            | LatestSourceValue::Stale { value, badge, .. } => LatestSourceValue::Stale {
+                value,
+                badge,
+                error: read_failure,
+            },
+            LatestSourceValue::Awaiting
+            | LatestSourceValue::Absent(_)
+            | LatestSourceValue::Failed(_) => LatestSourceValue::Failed(read_failure),
+        }
+    }
+
+    pub fn apply_command(&mut self, command_outcome: CommandOutcome<S>) {
+        *self = match (take(self), command_outcome) {
+            (
+                LatestSourceValue::Current { .. } | LatestSourceValue::Stale { .. },
+                CommandOutcome::Applied { expected_value },
+            ) => LatestSourceValue::Current {
+                value: expected_value,
+                badge: SectionBadge::Expected,
+            },
+            (
+                LatestSourceValue::Current { badge, .. } | LatestSourceValue::Stale { badge, .. },
+                CommandOutcome::Reread {
+                    reread_outcome: Ok(reread_value),
+                },
+            ) => LatestSourceValue::Current {
+                value: reread_value,
+                badge,
+            },
+            (
+                LatestSourceValue::Current { .. } | LatestSourceValue::Stale { .. },
+                CommandOutcome::Refused { refusal }
+                | CommandOutcome::Reread {
+                    reread_outcome: Err(refusal),
+                },
+            ) => LatestSourceValue::Failed(refusal),
+            (
+                unheld @ (LatestSourceValue::Awaiting
+                | LatestSourceValue::Absent(_)
+                | LatestSourceValue::Failed(_)),
+                _,
+            ) => unheld,
+        };
+    }
+
+    fn held(&self, title: &'static str) -> HeldOrMissing<'_, S> {
+        match self {
+            LatestSourceValue::Current { value, badge } => HeldOrMissing::Held(HeldValue {
+                value,
+                badge: *badge,
+            }),
+            LatestSourceValue::Stale { value, .. } => HeldOrMissing::Held(HeldValue {
+                value,
+                badge: SectionBadge::Failed,
+            }),
+            LatestSourceValue::Awaiting => HeldOrMissing::Missing(Section::loading_source(title)),
+            LatestSourceValue::Absent(read_failure) | LatestSourceValue::Failed(read_failure) => {
+                HeldOrMissing::Missing(Section::failed_source(title, read_failure.to_string()))
+            }
+        }
+    }
+
+    pub fn section(&self, describe: impl FnOnce(&S) -> SectionBody) -> Section {
+        self.titled_section(S::NAME, describe)
+    }
+
+    pub fn titled_section(
+        &self,
+        title: &'static str,
+        describe: impl FnOnce(&S) -> SectionBody,
+    ) -> Section {
+        match self.held(title) {
+            HeldOrMissing::Held(held) => Section::sourced(title, held.badge, describe(held.value)),
+            HeldOrMissing::Missing(missing_section) => missing_section,
+        }
+    }
+}
+
+fn badge_strength_rank(badge: SectionBadge) -> u8 {
+    match badge {
+        SectionBadge::Failed => 0,
+        SectionBadge::Loading => 1,
+        SectionBadge::Expected => 2,
+        SectionBadge::ReadOnce => 3,
+        SectionBadge::Poll { .. } => 4,
+        SectionBadge::PushPoll { .. } => 5,
+        SectionBadge::Push => 6,
+        SectionBadge::Shell => 7,
+    }
+}
+
+fn polled_every(badge: SectionBadge) -> Duration {
+    match badge {
+        SectionBadge::Poll { period, .. } | SectionBadge::PushPoll { period, .. } => period,
+        SectionBadge::Failed
+        | SectionBadge::Loading
+        | SectionBadge::Expected
+        | SectionBadge::ReadOnce
+        | SectionBadge::Push
+        | SectionBadge::Shell => Duration::ZERO,
+    }
+}
+
+fn weaker_badge(first: SectionBadge, second: SectionBadge) -> SectionBadge {
+    let first_rank = badge_strength_rank(first);
+    let second_rank = badge_strength_rank(second);
+    if second_rank < first_rank
+        || (second_rank == first_rank && polled_every(second) > polled_every(first))
+    {
+        second
+    } else {
+        first
+    }
+}
+
+pub fn combined_section<First: Source, Second: Source>(
+    title: &'static str,
+    first: &LatestSourceValue<First>,
+    second: &LatestSourceValue<Second>,
+    describe: impl FnOnce(&First, &Second) -> SectionBody,
+) -> Section {
+    let first_held = match first.held(title) {
+        HeldOrMissing::Held(held) => held,
+        HeldOrMissing::Missing(missing_section) => return missing_section,
+    };
+    let second_held = match second.held(title) {
+        HeldOrMissing::Held(held) => held,
+        HeldOrMissing::Missing(missing_section) => return missing_section,
+    };
+    Section::sourced(
+        title,
+        weaker_badge(first_held.badge, second_held.badge),
+        describe(first_held.value, second_held.value),
+    )
+}

@@ -7,16 +7,15 @@ use sottomano_panel_nodes::group_indicators::{
         CardedNode, DrawPlacement, GroupState, IndicatorState, NodeAction, NodeStateMessage,
         NodeValue, PanelItem, PanelNode, Presence,
     },
-    subscribed_snapshot::SubscribedSnapshot,
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
     glyph_icons::phosphor::{Phosphor, Weight},
     hover_cards::{
         hover_card_body::{
-            Caption, SectionBody, SectionContent, dictionary_table,
-            hover_card_source_delivery::HoverCard,
+            Caption, SectionBody, SectionContent, dictionary_table, shown_hover_card::HoverCard,
         },
+        latest_source_value::LatestSourceValue,
         value_cells::LabeledValue,
     },
     indicator_group_identity::NodeName,
@@ -27,7 +26,7 @@ use sottomano_surfaces::{
     },
 };
 use sottomano_system_readings::{
-    SnapshotSource,
+    Source,
     ai_usage_spend::{
         ccusage_cli_reports::UsageActivity, copilot_usage::CopilotCcusage, spend_money::usd,
         usage_quota::Quota,
@@ -90,7 +89,7 @@ pub struct CopilotCliSpend {
 
 impl PanelNode for CopilotCliSpend {
     type Message = NodeStateMessage;
-    type FromParent<'parent> = &'parent SubscribedSnapshot<CopilotCcusage>;
+    type FromParent<'parent> = &'parent LatestSourceValue<CopilotCcusage>;
     type ParentState<'parent> = &'parent GroupState;
 
     fn view<'node>(
@@ -103,7 +102,7 @@ impl PanelNode for CopilotCliSpend {
     ) -> Element<'node, NodeStateMessage> {
         fn value_view<'node>(
             config: &'node Config,
-            cli: &'node SubscribedSnapshot<CopilotCcusage>,
+            cli: &'node LatestSourceValue<CopilotCcusage>,
             look: StatusLook,
         ) -> Element<'node, NodeStateMessage> {
             NodeValue::from(cli).view(config, |ccusage| {

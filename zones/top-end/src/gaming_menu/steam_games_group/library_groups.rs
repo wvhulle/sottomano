@@ -9,10 +9,10 @@ use sottomano_panel_nodes::group_indicators::{
         PanelNode, PinState,
     },
     row_selection::RowSelection,
-    subscribed_snapshot::SubscribedSnapshot,
 };
 use sottomano_surfaces::{
     background_runtime::{background_work::logged_failure_task, clock::Clock},
+    hover_cards::latest_source_value::LatestSourceValue,
     icon_catalog::drawable_icon_catalog::IconCatalog,
     indicator_group_identity::{IndicatorGroupFamily, IndicatorGroupIdentity, NodeName},
     shell_theme::{menu_row_metrics::menu_metrics, status_look::StatusLook},
@@ -103,7 +103,7 @@ impl SteamGame {
             launch: link_row(SteamPageLink::launch(app_id)),
             protondb: ProtonDbRow {
                 app_id,
-                compatibility: SubscribedSnapshot::default(),
+                compatibility: LatestSourceValue::default(),
                 state: row_state(PROTONDB_NAME),
             },
             controller_config: link_row(SteamPageLink::controller_config(app_id)),

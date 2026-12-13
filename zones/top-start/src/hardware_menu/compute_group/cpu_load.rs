@@ -1,3 +1,5 @@
+use std::sync::Arc;
+
 use corredo::popovers::{MenuRow, MenuRowContent};
 use iced::{Element, Subscription};
 use sottomano_panel_nodes::group_indicators::{
@@ -7,25 +9,23 @@ use sottomano_panel_nodes::group_indicators::{
         CardedNode, DrawPlacement, GroupState, IndicatorState, Liveness, NodeAction,
         NodeStateMessage, NodeValue, PanelItem, PanelNode,
     },
-    subscribed_snapshot::SubscribedSnapshot,
 };
 use sottomano_surfaces::{
-    background_runtime::{background_work::snapshot_subscription, clock::Clock},
+    background_runtime::{background_work::polled_subscription, clock::Clock},
     glyph_icons::{
         icon_glyph::IconGlyph,
         phosphor::{Phosphor, Weight},
     },
     hover_cards::{
-        hover_card_body::{SectionBody, dictionary_table, hover_card_source_delivery::HoverCard},
+        hover_card_body::{SectionBody, dictionary_table, shown_hover_card::HoverCard},
+        latest_source_value::LatestSourceValue,
         value_cells::LabeledValue,
     },
     indicator_group_identity::NodeName,
     localized_text::localized_quantities::Quantity,
     shell_theme::{menu_row_metrics::menu_metrics, status_look::StatusLook},
 };
-use sottomano_system_readings::{
-    SnapshotFetch, SnapshotSource, cpu_memory_compute::cpu_core_loads::CpuUsage,
-};
+use sottomano_system_readings::{Source, cpu_memory_compute::cpu_core_loads::CpuUsage};
 use sottomano_toml_config::{Config, severity::Severity};
 use uom::si::{f64::Ratio, ratio::percent};
 
@@ -42,13 +42,13 @@ pub(super) fn busy_level(busy: Ratio) -> Severity {
 }
 
 pub struct CpuLoad {
-    pub usage: SubscribedSnapshot<CpuUsage>,
+    pub usage: LatestSourceValue<CpuUsage>,
     pub state: IndicatorState,
 }
 
 #[derive(Debug, Clone)]
 pub enum CpuLoadMessage {
-    Usage(SnapshotFetch<CpuUsage>),
+    Usage(Result<Arc<CpuUsage>, <CpuUsage as Source>::SourceError>),
     State(NodeStateMessage),
 }
 
@@ -124,7 +124,7 @@ impl PanelNode for CpuLoad {
     ) -> NodeAction<CpuLoadMessage> {
         match message {
             CpuLoadMessage::Usage(delivery) => {
-                self.usage.receive(delivery, clock);
+                self.usage.receive_polled(delivery, clock);
                 let Some(usage) = self.usage.get() else {
                     return NodeAction::None;
                 };
@@ -148,7 +148,7 @@ impl PanelNode for CpuLoad {
         match self.state.liveness(parent_state) {
             Liveness::Closed => Subscription::none(),
             Liveness::Shown | Liveness::Open => {
-                snapshot_subscription::<CpuUsage>(()).map(CpuLoadMessage::Usage)
+                polled_subscription::<CpuUsage>(()).map(CpuLoadMessage::Usage)
             }
         }
     }

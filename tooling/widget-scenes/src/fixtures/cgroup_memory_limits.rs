@@ -1,3 +1,5 @@
+use std::sync::Arc;
+
 use bytesize::ByteSize;
 use sottomano_bottom_end_zone::{
     BottomEndMessage,
@@ -81,13 +83,15 @@ pub fn seed(_clock: Clock) -> MenuSeed {
         topic: GroupMenuTopic::Virtualization,
         position: Position::Top,
         families: vec![IndicatorGroupFamily::CgroupMemoryLimits],
-        messages: [CgroupMemoryLimitsMessage::Cgroups(Ok(LimitedCgroups {
-            cgroups: vec![
-                ci_runners_near_their_throttle_mark(),
-                nix_daemon_building(),
-                guest_machines(),
-            ],
-        }))]
+        messages: [CgroupMemoryLimitsMessage::Cgroups(Ok(Arc::new(
+            LimitedCgroups {
+                cgroups: vec![
+                    ci_runners_near_their_throttle_mark(),
+                    nix_daemon_building(),
+                    guest_machines(),
+                ],
+            },
+        )))]
         .into_iter()
         .map(|message| {
             PanelMenusMessage::BottomEnd(BottomEndMessage::Virtualization(

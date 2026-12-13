@@ -19,10 +19,8 @@ use sottomano_surfaces::{
         phosphor::{Phosphor, Weight},
     },
     hover_cards::{
-        hover_card_body::{
-            Section, SectionBadge, SectionBody, dictionary_table,
-            hover_card_source_delivery::HoverCard,
-        },
+        hover_card_body::{SectionBody, dictionary_table, shown_hover_card::HoverCard},
+        latest_source_value::combined_section,
         value_cells::LabeledValue,
     },
     indicator_group_identity::NodeName,
@@ -42,7 +40,7 @@ use sottomano_system_readings::waydroid_container::{
 };
 use sottomano_toml_config::Config;
 
-use super::{WaydroidReadings, waydroid_rows::SESSION_ROW_NAME};
+use super::{WaydroidRowFromParent, waydroid_rows::SESSION_ROW_NAME};
 use crate::virtualization_menu::row_power::{power_change_task, power_switched};
 
 fn session_glyph() -> IconGlyph {
@@ -87,7 +85,7 @@ impl WaydroidSessionRow {
     pub fn value_view<'node>(
         &'node self,
         config: &'node Config,
-        input: &'node WaydroidReadings,
+        input: WaydroidRowFromParent<'node>,
         state: &WaydroidState,
     ) -> Element<'node, WaydroidSessionMessage> {
         let label = match state {
@@ -104,7 +102,7 @@ impl WaydroidSessionRow {
 
 impl PanelNode for WaydroidSessionRow {
     type Message = WaydroidSessionMessage;
-    type FromParent<'parent> = &'parent WaydroidReadings;
+    type FromParent<'parent> = WaydroidRowFromParent<'parent>;
     type ParentState<'parent> = &'parent GroupState;
 
     fn view<'node>(
@@ -127,7 +125,7 @@ impl PanelNode for WaydroidSessionRow {
         }
 
         let Some(state) = from_parent.shown_state() else {
-            return NodeValue::from(&from_parent.listing)
+            return NodeValue::from(from_parent.listing)
                 .view(config, |_listing| Space::new().into());
         };
         match placement {
@@ -215,21 +213,22 @@ impl CardedNode for WaydroidSessionRow {
         from_parent: Self::FromParent<'node>,
         _parent_state: Self::ParentState<'node>,
     ) -> HoverCard {
-        let readings = from_parent;
+        let row_input = from_parent;
         let sections = 'sections: {
             let Some(WaydroidState::Session {
                 session_state,
                 user_name,
                 lcd_density,
-            }) = readings.shown_state()
+            }) = row_input.shown_state()
             else {
-                break 'sections vec![Section {
-                    title: "Status",
-                    badge: SectionBadge::ShellBuilt,
-                    body: SectionBody::from(dictionary_table([LabeledValue::new(
-                        "Session", "none",
-                    )])),
-                }];
+                break 'sections vec![combined_section(
+                    "Status",
+                    row_input.listing,
+                    row_input.detail,
+                    |_listing, _detail| {
+                        SectionBody::from(dictionary_table([LabeledValue::new("Session", "none")]))
+                    },
+                )];
             };
             let mut detail_entries = vec![LabeledValue::new("Session", session_state.clone())];
             if let SessionUserName::Reported(user_name) = user_name {
@@ -238,11 +237,12 @@ impl CardedNode for WaydroidSessionRow {
             if let SessionLcdDensity::Reported(lcd_density) = lcd_density {
                 detail_entries.push(LabeledValue::new("Screen density", lcd_density.clone()));
             }
-            vec![Section {
-                title: "Status",
-                badge: SectionBadge::ShellBuilt,
-                body: SectionBody::from(dictionary_table(detail_entries)),
-            }]
+            vec![combined_section(
+                "Status",
+                row_input.listing,
+                row_input.detail,
+                |_listing, _detail| SectionBody::from(dictionary_table(detail_entries)),
+            )]
         };
         self.gestures(config, from_parent).hover_card(sections)
     }

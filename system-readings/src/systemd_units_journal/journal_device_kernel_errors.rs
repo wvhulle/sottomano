@@ -1,5 +1,4 @@
 use std::{
-    future::ready,
     io,
     time::{Duration, SystemTime},
 };
@@ -9,7 +8,8 @@ use serde::Deserialize;
 use systemd::journal::Journal;
 
 use crate::{
-    system_protocol_clients::journal_follow::{JournalEvent, journal_windows},
+    PushedSource, Source,
+    system_protocol_clients::journal_follow::{JournalEvent, JournalFollowError, journal_windows},
     systemd_units_journal::journal_record_fields::{JournalPriority, JournalTransport},
 };
 
@@ -66,12 +66,23 @@ impl JournalEvent for DeviceKernelError {
     }
 }
 
-pub fn device_kernel_error_windows() -> impl Stream<Item = Vec<DeviceKernelError>> + Send {
-    journal_windows::<DeviceKernelError>().filter_map(|window| {
-        ready(
-            window
-                .inspect_err(|error| tracing::warn!("device kernel errors: {error}"))
-                .ok(),
-        )
-    })
+#[derive(Debug, Clone, Default)]
+pub struct DeviceKernelErrors {
+    pub errors: Vec<DeviceKernelError>,
+}
+
+impl Source for DeviceKernelErrors {
+    type SourceError = JournalFollowError;
+    type SourceInputs = ();
+
+    const NAME: &'static str = "Kernel messages";
+}
+
+impl PushedSource for DeviceKernelErrors {
+    fn pushed_values(
+        (): Self::SourceInputs,
+    ) -> impl Stream<Item = Result<Self, Self::SourceError>> + Send + 'static {
+        journal_windows::<DeviceKernelError>()
+            .map(|window| window.map(|errors| DeviceKernelErrors { errors }))
+    }
 }

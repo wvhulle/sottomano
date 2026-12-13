@@ -1,5 +1,8 @@
+use std::sync::Arc;
+
 use sottomano_panel_nodes::group_indicators::node_tree::BusLink;
-use sottomano_system_readings::system_protocol_clients::dbus_desktop_buses::SessionBus;
+use sottomano_surfaces::background_runtime::background_work::pushed_subscription;
+use sottomano_system_readings::{Source, system_protocol_clients::dbus_desktop_buses::SessionBus};
 mod color_temperature_card;
 mod color_temperature_rows;
 mod gamma_slider;
@@ -24,7 +27,6 @@ use sottomano_panel_nodes::group_indicators::{
         Presence,
     },
     slider_control::{ControlMessage, SliderControl, as_percent, percent_f},
-    subscribed_snapshot::SubscribedSnapshot,
     unit_switch::UnitSwitch,
 };
 use sottomano_surfaces::{
@@ -33,12 +35,11 @@ use sottomano_surfaces::{
         icon_glyph::IconGlyph,
         phosphor::{Phosphor, Weight},
     },
+    hover_cards::latest_source_value::LatestSourceValue,
     indicator_group_identity::{IndicatorGroupFamily, IndicatorGroupIdentity, NodeName},
     shell_theme::menu_row_metrics::menu_metrics,
 };
-use sottomano_system_readings::{
-    SnapshotFetch, screen_brightness_color::gammarelay_color_temperature::ColorTemperature,
-};
+use sottomano_system_readings::screen_brightness_color::gammarelay_color_temperature::ColorTemperature;
 use sottomano_toml_config::Config;
 use uom::si::thermodynamic_temperature::kelvin;
 
@@ -53,7 +54,7 @@ const WARMTH_RANGE: RangeInclusive<f32> = 3000.0..=6500.0;
 const WARMTH_STEP: f32 = 100.0;
 
 pub struct ColorTemperatureGroup {
-    pub gamma: SubscribedSnapshot<ColorTemperature>,
+    pub gamma: LatestSourceValue<ColorTemperature>,
     pub warmth: GammaSlider,
     pub dimming: GammaSlider,
     pub sun_follow: SunFollow,
@@ -63,7 +64,7 @@ pub struct ColorTemperatureGroup {
 
 #[derive(Debug, Clone)]
 pub enum ColorTemperatureMessage {
-    Gamma(SnapshotFetch<ColorTemperature>),
+    Gamma(Result<Arc<ColorTemperature>, <ColorTemperature as Source>::SourceError>),
     Warmth(GammaSliderMessage),
     Dimming(GammaSliderMessage),
     SunFollow(SunFollowMessage),
@@ -106,7 +107,7 @@ impl ColorTemperatureGroup {
         let service_unit = user_service(config.launched_programs.color_temperature_service.clone());
         Self {
             session_bus: BusLink::Disconnected,
-            gamma: SubscribedSnapshot::default(),
+            gamma: LatestSourceValue::default(),
             warmth: GammaSlider {
                 setting_label: "Temperature",
                 state: IndicatorState::from(
@@ -294,7 +295,7 @@ impl PanelNode for ColorTemperatureGroup {
     ) -> NodeAction<ColorTemperatureMessage> {
         match message {
             ColorTemperatureMessage::Gamma(delivery) => {
-                self.gamma.receive(delivery, clock);
+                self.gamma.receive_pushed(delivery);
                 if let Some(gamma) = self.gamma.get() {
                     self.dimming
                         .slider
@@ -361,7 +362,7 @@ impl PanelNode for ColorTemperatureGroup {
         .any(|liveness| *liveness != Liveness::Closed);
         let gamma_feed = if readers_live {
             self.session_bus
-                .snapshot_subscription::<ColorTemperature>(|bus| bus)
+                .subscription(pushed_subscription::<ColorTemperature>)
                 .map(ColorTemperatureMessage::Gamma)
         } else {
             Subscription::none()

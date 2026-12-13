@@ -10,13 +10,13 @@ use futures_rx::RxExt;
 use notulist_client::{DICTATION_BUS_NAME, DICTATION_INTERFACE, DICTATION_OBJECT_PATH};
 
 use crate::{
-    SnapshotFetch, SnapshotSource,
+    Source,
     backing_service_availability::{Availability, AvailabilityStreams},
     system_protocol_clients::{
         dbus_desktop_buses::{
             BusReadError, InterfaceOffer, SessionBus, introspected_interface_offer, name_owned,
         },
-        protocol_peer_reconnects::subscribed,
+        peer_subscription::subscribed,
     },
 };
 
@@ -46,9 +46,9 @@ fn notulist_followed_deliveries<S, Value, Followed, FollowedValues>(
     session_bus: SessionBus,
     follow: impl Fn(zbus::Connection) -> Followed + Clone + Send + 'static,
     snapshot_of: fn(Value) -> S,
-) -> impl Stream<Item = SnapshotFetch<S>> + Send
+) -> impl Stream<Item = Result<S, S::SourceError>> + Send
 where
-    S: SnapshotSource<Error = BusReadError> + PartialEq,
+    S: Source<SourceError = BusReadError> + PartialEq,
     Followed: Future<Output = zbus::Result<FollowedValues>> + Send,
     FollowedValues: Stream<Item = zbus::Result<Value>> + Send,
     Value: 'static,

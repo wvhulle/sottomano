@@ -1,5 +1,7 @@
+use std::sync::Arc;
+
 use sottomano_system_readings::{
-    SnapshotFetch,
+    Source,
     network_connectivity::{
         ethernet_connection::Ethernet,
         network_manager_proxies::NetworkName,
@@ -9,7 +11,7 @@ use sottomano_system_readings::{
 use uom::si::f64::Frequency;
 
 use crate::gaming_menu::gamepad_group::{
-    GamepadReadings, WiredFallback,
+    GamepadState, WiredFallback,
     controller_link::{WifiBand, wifi_band},
 };
 
@@ -48,15 +50,21 @@ impl From<&Wifi> for WifiBandUse {
     }
 }
 
-impl GamepadReadings {
-    pub(super) fn receive_wifi_delivery(&mut self, delivery: SnapshotFetch<Wifi>) {
+impl GamepadState {
+    pub(super) fn receive_wifi_delivery(
+        &mut self,
+        delivery: Result<Arc<Wifi>, <Wifi as Source>::SourceError>,
+    ) {
         match delivery {
-            Ok(wifi) => self.wifi_band_use = WifiBandUse::from(&wifi),
+            Ok(wifi) => self.wifi_band_use = WifiBandUse::from(wifi.as_ref()),
             Err(_) => self.wifi_band_use = WifiBandUse::ClearOfBluetooth,
         }
     }
 
-    pub(super) fn receive_ethernet_delivery(&mut self, delivery: SnapshotFetch<Ethernet>) {
+    pub(super) fn receive_ethernet_delivery(
+        &mut self,
+        delivery: Result<Arc<Ethernet>, <Ethernet as Source>::SourceError>,
+    ) {
         match delivery {
             Ok(ethernet) => {
                 self.wired_fallback = if ethernet.connected_count() > 0 {

@@ -7,8 +7,8 @@ use std::{
 use uom::si::{f64::Frequency, frequency::kilohertz};
 
 use crate::{
-    SourcePresence, blocking_background_work::Panicked,
-    delivery_cadence_drivers::ChangeWatchFailure, system_protocol_clients::shell_command_output,
+    SourcePresence, blocking_background_work::Panicked, source_loops::ChangeWatchFailure,
+    system_protocol_clients::shell_command_output,
 };
 
 #[derive(Debug, Clone, thiserror::Error)]

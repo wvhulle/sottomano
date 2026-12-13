@@ -15,10 +15,8 @@ use sottomano_surfaces::{
     glyph_icons::icon_glyph::IconGlyph,
     hover_cards::{
         MouseGesture,
-        hover_card_body::{
-            Section, SectionBadge, SectionBody, dictionary_table,
-            hover_card_source_delivery::HoverCard,
-        },
+        hover_card_body::{SectionBody, dictionary_table, shown_hover_card::HoverCard},
+        latest_source_value::LatestSourceValue,
         value_cells::LabeledValue,
     },
     indicator_group_identity::NodeName,
@@ -31,7 +29,7 @@ use sottomano_surfaces::{
 };
 use sottomano_system_commands::home_assistant_services::EntityServiceCall;
 use sottomano_system_readings::home_assistant_entities::{
-    HomeEntity,
+    HomeEntity, LabelledHome,
     entity_controls::{
         EntityControl, EntityPower, LevelPower, ReadingUnit, TriggerKind, entity_domain,
     },
@@ -177,7 +175,7 @@ impl EntityRow {
 
 impl PanelNode for EntityRow {
     type Message = EntityRowMessage;
-    type FromParent<'parent> = ();
+    type FromParent<'parent> = &'parent LatestSourceValue<LabelledHome>;
     type ParentState<'parent> = &'parent GroupState;
 
     fn view<'node>(
@@ -185,12 +183,12 @@ impl PanelNode for EntityRow {
         config: &'node Config,
         _clock: Clock,
         placement: DrawPlacement,
-        _from_parent: Self::FromParent<'node>,
+        home: Self::FromParent<'node>,
         parent_state: Self::ParentState<'node>,
     ) -> Element<'node, EntityRowMessage> {
         match placement {
             DrawPlacement::MenuRow(layout) | DrawPlacement::MenuHeader(layout) => self
-                .gestures(config, ())
+                .gestures(config, home)
                 .menu_row(MenuRow::new(
                     MenuRowContent::new(self.entity.friendly_name.clone())
                         .icon(glyph_looks(
@@ -208,7 +206,7 @@ impl PanelNode for EntityRow {
                 }
                 EntitySlider::Levelless => PanelItem::new(self.icon_view(config))
                     .value(panel_text(&config.theme.font, self.value_text()).into())
-                    .pressed_by(self.gestures(config, ()))
+                    .pressed_by(self.gestures(config, home))
                     .view(&self.state, parent_state, config),
             },
             DrawPlacement::Handle(_) => self.panel_view(config),
@@ -298,25 +296,24 @@ impl CardedNode for EntityRow {
         &'node self,
         config: &'node Config,
         _clock: Clock,
-        from_parent: Self::FromParent<'node>,
+        home: Self::FromParent<'node>,
         _parent_state: Self::ParentState<'node>,
     ) -> HoverCard {
         let level_entry = match &self.slider {
             EntitySlider::Level(slider) => vec![LabeledValue::new("Level", slider.readout_cell())],
             EntitySlider::Levelless => Vec::new(),
         };
-        self.gestures(config, from_parent).hover_card([Section {
-            title: "Entity",
-            badge: SectionBadge::ShellBuilt,
-            body: SectionBody::from(dictionary_table(
-                [
-                    LabeledValue::new("Name", self.entity.friendly_name.as_str()),
-                    LabeledValue::new("State", self.entity.state_text.as_str()),
-                ]
-                .into_iter()
-                .chain(level_entry)
-                .chain([LabeledValue::new("Entity", self.entity.entity_id.as_str())]),
-            )),
-        }])
+        self.gestures(config, home)
+            .hover_card([home.titled_section("Entity", |_labelled_home| {
+                SectionBody::from(dictionary_table(
+                    [
+                        LabeledValue::new("Name", self.entity.friendly_name.as_str()),
+                        LabeledValue::new("State", self.entity.state_text.as_str()),
+                    ]
+                    .into_iter()
+                    .chain(level_entry)
+                    .chain([LabeledValue::new("Entity", self.entity.entity_id.as_str())]),
+                ))
+            })])
     }
 }

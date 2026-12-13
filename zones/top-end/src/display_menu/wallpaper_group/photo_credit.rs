@@ -3,18 +3,16 @@ use corredo::{
     theming::text_color,
 };
 use iced::{Element, widget::Space};
-use sottomano_panel_nodes::group_indicators::{
-    node_tree::{
-        CardedNode, DrawPlacement, GroupState, IndicatorState, NodeAction, NodeStateMessage,
-        NodeValue, PanelItem, PanelNode,
-    },
-    subscribed_snapshot::SubscribedSnapshot,
+use sottomano_panel_nodes::group_indicators::node_tree::{
+    CardedNode, DrawPlacement, GroupState, IndicatorState, NodeAction, NodeStateMessage, NodeValue,
+    PanelItem, PanelNode,
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
     glyph_icons::{icon_glyph::IconGlyph, simple_icons::SimpleIcon},
     hover_cards::{
-        hover_card_body::{SectionBody, dictionary_table, hover_card_source_delivery::HoverCard},
+        hover_card_body::{SectionBody, dictionary_table, shown_hover_card::HoverCard},
+        latest_source_value::LatestSourceValue,
         value_cells::{LabeledValue, ValueCell},
     },
     indicator_group_identity::NodeName,
@@ -87,7 +85,7 @@ pub struct WallpaperPhoto {
 
 impl PanelNode for WallpaperPhoto {
     type Message = NodeStateMessage;
-    type FromParent<'parent> = &'parent SubscribedSnapshot<Lookup>;
+    type FromParent<'parent> = &'parent LatestSourceValue<Lookup>;
     type ParentState<'parent> = &'parent GroupState;
 
     fn view<'node>(
@@ -100,7 +98,7 @@ impl PanelNode for WallpaperPhoto {
     ) -> Element<'node, NodeStateMessage> {
         fn value_view<'node>(
             config: &'node Config,
-            lookup: &'node SubscribedSnapshot<Lookup>,
+            lookup: &'node LatestSourceValue<Lookup>,
         ) -> Element<'node, NodeStateMessage> {
             NodeValue::from(lookup)
                 .unlisted_while_missing()

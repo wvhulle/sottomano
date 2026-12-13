@@ -1,23 +1,22 @@
-use std::{collections::BTreeMap, mem::take};
+use std::{collections::BTreeMap, mem::take, sync::Arc};
 
 use iced::{
     Alignment, Element, Subscription,
     widget::{Column, Row},
 };
-use sottomano_panel_nodes::group_indicators::{
-    node_tree::{
-        BusLink, DrawPlacement, GroupState, IndicatorState, Liveness, NodeAction, NodeStateMessage,
-        PanelNode, RestoredStates,
-    },
-    subscribed_snapshot::SubscribedSnapshot,
+use sottomano_panel_nodes::group_indicators::node_tree::{
+    BusLink, DrawPlacement, GroupState, IndicatorState, Liveness, NodeAction, NodeStateMessage,
+    PanelNode, RestoredStates,
 };
 use sottomano_surfaces::{
-    background_runtime::clock::Clock,
-    hover_cards::hover_card_body::hover_card_source_delivery::HoverCard,
+    background_runtime::{background_work::pushed_subscription, clock::Clock},
+    hover_cards::{
+        hover_card_body::shown_hover_card::HoverCard, latest_source_value::LatestSourceValue,
+    },
     indicator_group_identity::{IndicatorGroupIdentity, NodeName},
 };
 use sottomano_system_readings::{
-    SnapshotFetch,
+    Source,
     ai_usage_spend::llama_server_slots::LlamaServerUnit,
     system_protocol_clients::dbus_desktop_buses::{OnBus, ScopeBus},
     systemd_units_journal::{SystemdUnitScope, service_commands::ServiceCommands},
@@ -32,7 +31,7 @@ use super::{
 pub struct ScopedLlamaServers {
     pub scope: SystemdUnitScope,
     pub identity: IndicatorGroupIdentity,
-    pub services: SubscribedSnapshot<ServiceCommands>,
+    pub services: LatestSourceValue<ServiceCommands>,
     pub servers: BTreeMap<String, LlamaServerInstance>,
     pub restored: RestoredStates,
     pub scope_bus: BusLink<ScopeBus>,
@@ -40,7 +39,7 @@ pub struct ScopedLlamaServers {
 
 #[derive(Debug, Clone)]
 pub enum ScopedServersMessage {
-    Services(SnapshotFetch<ServiceCommands>),
+    Services(Result<Arc<ServiceCommands>, <ServiceCommands as Source>::SourceError>),
     Instance(String, LlamaInstanceMessage),
     State(NodeStateMessage),
 }
@@ -52,7 +51,7 @@ impl ScopedLlamaServers {
             scope_bus: BusLink::Disconnected,
             scope,
             identity,
-            services: SubscribedSnapshot::default(),
+            services: LatestSourceValue::default(),
             servers: BTreeMap::new(),
             restored: RestoredStates::Unrestored,
         }
@@ -199,7 +198,7 @@ impl PanelNode for ScopedLlamaServers {
     ) -> NodeAction<ScopedServersMessage> {
         match message {
             ScopedServersMessage::Services(delivery) => {
-                self.services.receive(delivery, clock);
+                self.services.receive_pushed(delivery);
                 self.adopt_discovered();
                 NodeAction::None
             }
@@ -240,10 +239,12 @@ impl PanelNode for ScopedLlamaServers {
         Subscription::batch(
             [self
                 .scope_bus
-                .keyed_snapshot_subscription::<ServiceCommands, SystemdUnitScope>(
-                    self.scope,
-                    |bus, inputs| OnBus { bus, inputs },
-                )
+                .subscription(|bus| {
+                    let subscription_key = self.scope;
+                    let inputs = subscription_key;
+                    pushed_subscription::<ServiceCommands>(OnBus { bus, inputs })
+                        .with(subscription_key)
+                })
                 .map(|(_scope, delivery)| ScopedServersMessage::Services(delivery))]
             .into_iter()
             .chain(self.servers.iter().map(|(unit_name, instance)| {

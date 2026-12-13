@@ -15,8 +15,7 @@ use sottomano_surfaces::{
     },
     hover_cards::{
         hover_card_body::{
-            Caption, Section, SectionBadge, SectionBody, SectionContent, dictionary_table,
-            hover_card_source_delivery::HoverCard,
+            Caption, SectionBody, SectionContent, dictionary_table, shown_hover_card::HoverCard,
         },
         value_cells::LabeledValue,
     },
@@ -227,10 +226,11 @@ impl CardedNode for UsbCableRow {
         _parent_state: Self::ParentState<'node>,
     ) -> HoverCard {
         let sections = {
-            usb_cable_role(from_parent.link.transport).map(|role| Section {
-                title: "Connection",
-                badge: SectionBadge::ShellBuilt,
-                body: SectionBody::from(&UsbCable { role }),
+            usb_cable_role(from_parent.link.transport).map(|role| {
+                from_parent
+                    .gamepad_state
+                    .roster
+                    .titled_section("Connection", |_| SectionBody::from(&UsbCable { role }))
             })
         };
         self.gestures(config, from_parent).hover_card(sections)

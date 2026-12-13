@@ -4,12 +4,9 @@ use corredo::{
 };
 use iced::{Element, widget::Space};
 use situo_client::{FixOrigin, GeoCoordinates, LocationUpdate, NearestPlace};
-use sottomano_panel_nodes::group_indicators::{
-    node_tree::{
-        CardedNode, DrawPlacement, GroupState, IndicatorState, NodeAction, NodeStateMessage,
-        NodeValue, PanelItem, PanelNode,
-    },
-    subscribed_snapshot::SubscribedSnapshot,
+use sottomano_panel_nodes::group_indicators::node_tree::{
+    CardedNode, DrawPlacement, GroupState, IndicatorState, NodeAction, NodeStateMessage, NodeValue,
+    PanelItem, PanelNode,
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
@@ -19,7 +16,8 @@ use sottomano_surfaces::{
         simple_icons::SimpleIcon,
     },
     hover_cards::{
-        hover_card_body::{SectionBody, dictionary_table, hover_card_source_delivery::HoverCard},
+        hover_card_body::{SectionBody, dictionary_table, shown_hover_card::HoverCard},
+        latest_source_value::LatestSourceValue,
         value_cells::{LabeledValue, ValueCell},
     },
     indicator_group_identity::NodeName,
@@ -133,7 +131,7 @@ pub struct PlaceFix {
 
 impl PanelNode for PlaceFix {
     type Message = NodeStateMessage;
-    type FromParent<'parent> = &'parent SubscribedSnapshot<LocationUpdate>;
+    type FromParent<'parent> = &'parent LatestSourceValue<LocationUpdate>;
     type ParentState<'parent> = &'parent GroupState;
 
     fn view<'node>(
@@ -146,7 +144,7 @@ impl PanelNode for PlaceFix {
     ) -> Element<'node, NodeStateMessage> {
         fn value_view<'node>(
             config: &'node Config,
-            location: &'node SubscribedSnapshot<LocationUpdate>,
+            location: &'node LatestSourceValue<LocationUpdate>,
         ) -> Element<'node, NodeStateMessage> {
             NodeValue::from(location)
                 .unlisted_while_missing()
@@ -160,7 +158,7 @@ impl PanelNode for PlaceFix {
 
         fn icon_view<'node>(
             config: &Config,
-            location: &SubscribedSnapshot<LocationUpdate>,
+            location: &LatestSourceValue<LocationUpdate>,
         ) -> Element<'node, NodeStateMessage> {
             let glyph = match location.get().map(|fix| &fix.fix.origin) {
                 Some(FixOrigin::Manual) => Phosphor::MapPinLine(Weight::Regular),

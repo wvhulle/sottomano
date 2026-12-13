@@ -1,7 +1,10 @@
 use sottomano_panel_nodes::gamepad_roster::GamepadRoster;
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
-    hover_cards::{IndicatorKey, hover_card_body::hover_card_source_delivery::HoverCard},
+    hover_cards::{
+        IndicatorKey, hover_card_body::shown_hover_card::HoverCard,
+        latest_source_value::LatestSourceValue,
+    },
     indicator_group_identity::{IndicatorGroupFamily, NodeName},
 };
 use sottomano_toml_config::{Config, secrets::StoredSecret};
@@ -59,7 +62,7 @@ impl NetworkMenu {
         key: &IndicatorKey,
         config: &Config,
         clock: Clock,
-        gamepad_roster: &GamepadRoster,
+        gamepad_roster: &LatestSourceValue<GamepadRoster>,
     ) -> Option<HoverCard> {
         let identity = &key.group;
         let row = NodeName::Named(key.name.clone());

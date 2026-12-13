@@ -21,7 +21,9 @@ use sottomano_surfaces::{
         icon_glyph::IconGlyph,
         phosphor::{Phosphor, Weight},
     },
-    hover_cards::hover_card_body::hover_card_source_delivery::HoverCard,
+    hover_cards::{
+        hover_card_body::shown_hover_card::HoverCard, latest_source_value::LatestSourceValue,
+    },
     indicator_group_identity::NodeName,
     shell_theme::{
         engaged_looks::{glyph_looks, status_glyph},
@@ -38,7 +40,8 @@ use sottomano_system_commands::{
 use sottomano_system_readings::{
     desktop_windows_apps::window_edge_placement::WindowOwner,
     qemu_virtual_machines::{
-        qemu_command_line_arguments::GuestDisplay, running_virtual_machines::GuestPowerControl,
+        qemu_command_line_arguments::GuestDisplay,
+        running_virtual_machines::{GuestPowerControl, VirtualMachinesReadout},
     },
 };
 use sottomano_toml_config::Config;
@@ -50,6 +53,7 @@ use crate::virtualization_menu::row_power::{
 
 pub struct VirtualMachineRow {
     pub record: MachineRecord,
+    pub readout: LatestSourceValue<VirtualMachinesReadout>,
     pub state: IndicatorState,
 }
 
@@ -216,7 +220,7 @@ impl CardedNode for VirtualMachineRow {
         _parent_state: Self::ParentState<'node>,
     ) -> HoverCard {
         self.gestures(config, from_parent)
-            .hover_card(self.record.sections(clock))
+            .hover_card(self.record.sections(&self.readout, clock))
     }
 }
 

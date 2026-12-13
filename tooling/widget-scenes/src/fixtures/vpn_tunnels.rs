@@ -1,4 +1,4 @@
-use std::time::Duration;
+use std::{sync::Arc, time::Duration};
 
 use bytesize::ByteSize;
 use sottomano_panel_menus::panel_menus::menu_routing::PanelMenusMessage;
@@ -53,9 +53,9 @@ enum LabTunnelLink {
 }
 
 fn tunnels_delivered(lab_link: LabTunnelLink) -> VpnTunnelsMessage {
-    VpnTunnelsMessage::Wireguard(Ok(Wireguard {
+    VpnTunnelsMessage::Wireguard(Ok(Arc::new(Wireguard {
         tunnels: vec![home_wireguard_server(), lab_wireguard_tunnel(lab_link)],
-    }))
+    })))
 }
 
 pub fn on_press(pressed_switch: &NmConnectionSwitch) -> Vec<PanelMenusMessage> {
@@ -148,7 +148,9 @@ pub fn on_hover() -> Vec<PanelMenusMessage> {
     .map(|(interface, tunnel_ip)| {
         network_message(VpnTunnelsMessage::Tunnel(
             interface.to_owned(),
-            WireguardTunnelMessage::Address(Ok(TunnelAddress::Assigned(tunnel_ip.to_owned()))),
+            WireguardTunnelMessage::Address(Ok(Arc::new(TunnelAddress::Assigned(
+                tunnel_ip.to_owned(),
+            )))),
         ))
     })
     .collect()

@@ -12,13 +12,10 @@ use futures::{Stream, StreamExt};
 use serde::Deserialize;
 
 use crate::{
-    SnapshotFetch, SnapshotSource,
-    backing_service_availability::{Availability, AvailabilityStreams},
+    BackoffSource, PushPolledSource, PushedSource, Source,
+    backing_service_availability::Availability,
+    blocking_background_work::PreparedOnce,
     container_run_state::ContainerRunState,
-    delivery_cadence_drivers::{
-        CarriedRead, ChangeTriggerStreams, DeliveryCadence, PeriodicPolling, RereadSchedule,
-        SamplingNeed, triggered_deliveries_with_recheck,
-    },
     podman_container_engine::{
         libpod_running_containers::{
             ContainerPhase, EngineListing, EngineReadError, StoppedContainer,
@@ -26,9 +23,10 @@ use crate::{
         },
         systemd_service_engine_discovery::EngineOwner,
     },
+    source_loops::{ChangeTriggerStreams, RereadSchedule, SamplingNeed, debounced},
     system_protocol_clients::{
         http_json_client::UnixSocketJsonClient, inotify_file_presence::path_present,
-        protocol_peer_reconnects::subscribed,
+        peer_subscription::subscribed,
     },
 };
 
@@ -139,13 +137,17 @@ pub struct DockerEngineProbe {
     pub engine_availability: Availability,
 }
 
-impl SnapshotSource for DockerEngineProbe {
-    type Error = Infallible;
-    type StreamInputs = PathBuf;
+impl Source for DockerEngineProbe {
+    type SourceError = Infallible;
+    type SourceInputs = PathBuf;
 
     const NAME: &'static str = "Docker engine presence";
+}
 
-    fn snapshot_stream(socket_path: PathBuf) -> impl Stream<Item = SnapshotFetch<Self>> + Send {
+impl PushedSource for DockerEngineProbe {
+    fn pushed_values(
+        socket_path: PathBuf,
+    ) -> impl Stream<Item = Result<Self, Self::SourceError>> + Send + 'static {
         subscribed(socket_path, |socket_path| {
             ready(Ok(path_present(socket_path).map(|presence| {
                 Ok(DockerEngineProbe {
@@ -153,10 +155,6 @@ impl SnapshotSource for DockerEngineProbe {
                 })
             })))
         })
-    }
-
-    fn delivery_cadence(&self) -> DeliveryCadence {
-        DeliveryCadence::LivePush
     }
 }
 
@@ -182,37 +180,43 @@ impl DockerEngineListing {
     }
 }
 
-impl SnapshotSource for DockerEngineListing {
-    type Error = EngineReadError;
-    type StreamInputs = PathBuf;
+impl Source for DockerEngineListing {
+    type SourceError = EngineReadError;
+    type SourceInputs = PathBuf;
 
     const NAME: &'static str = "Docker container names";
 
-    fn snapshot_stream(socket_path: PathBuf) -> impl Stream<Item = SnapshotFetch<Self>> + Send {
-        let listed_socket = socket_path.clone();
-        path_present(socket_path).while_available(
-            move || {
-                let listed_socket = listed_socket.clone();
-                subscribed(listed_socket.clone(), |listed_socket| {
-                    ready(Ok(docker_events::docker_container_event_triggers(
-                        listed_socket.clone(),
-                    )
-                    .paced_rereads(
-                        docker_events::TRIGGER_BURST_GAP,
-                        move || {
-                            let listed_socket = listed_socket.clone();
-                            async move { listed_docker_names(&listed_socket).await }
-                        },
-                        |_: &Result<Self, EngineReadError>| RereadSchedule::WaitForTrigger,
-                    )))
-                })
-            },
-            || Err(EngineReadError::SocketMissing),
-        )
+    fn gate(
+        inputs: &Self::SourceInputs,
+    ) -> impl Stream<Item = Result<(), Self::SourceError>> + Send + 'static + use<> {
+        let socket_path: PathBuf = inputs.clone();
+        path_present(socket_path).map(|availability| match availability {
+            Availability::Available => Ok(()),
+            Availability::Unavailable => Err(EngineReadError::SocketMissing),
+        })
     }
+}
 
-    fn delivery_cadence(&self) -> DeliveryCadence {
-        DeliveryCadence::LivePush
+impl PushedSource for DockerEngineListing {
+    fn pushed_values(
+        inputs: Self::SourceInputs,
+    ) -> impl Stream<Item = Result<Self, Self::SourceError>> + Send + 'static {
+        let socket_path: PathBuf = inputs;
+        let listed_socket = socket_path.clone();
+        let listed_socket = listed_socket.clone();
+        subscribed(listed_socket.clone(), |listed_socket| {
+            ready(Ok(docker_events::docker_container_event_triggers(
+                listed_socket.clone(),
+            )
+            .paced_rereads(
+                docker_events::TRIGGER_BURST_GAP,
+                move || {
+                    let listed_socket = listed_socket.clone();
+                    async move { listed_docker_names(&listed_socket).await }
+                },
+                |_: &Result<Self, EngineReadError>| RereadSchedule::WaitForTrigger,
+            )))
+        })
     }
 }
 
@@ -247,49 +251,55 @@ pub struct DockerEngineReadout {
     pub engine_listing: EngineListing,
 }
 
-impl SnapshotSource for DockerEngineReadout {
-    type Error = EngineReadError;
-    type StreamInputs = PathBuf;
+impl Source for DockerEngineReadout {
+    type SourceError = EngineReadError;
+    type SourceInputs = PathBuf;
 
     const NAME: &'static str = "Docker containers";
 
-    fn snapshot_stream(socket_path: PathBuf) -> impl Stream<Item = SnapshotFetch<Self>> + Send {
-        let sampled_socket = socket_path.clone();
-        path_present(socket_path).while_available(
-            move || {
-                let sampled_socket = sampled_socket.clone();
-                triggered_deliveries_with_recheck(
-                    docker_events::docker_container_event_triggers(sampled_socket.clone()),
-                    docker_events::TRIGGER_BURST_GAP,
-                    PeriodicPolling::every(DOCKER_POLL_PERIOD),
-                    DockerEngineSampler::new(sampled_socket),
-                    |mut sampler| async move {
-                        let snapshot_fetch = sampler
-                            .sample()
-                            .await
-                            .map(|engine_listing| DockerEngineReadout { engine_listing });
-                        CarriedRead {
-                            carried_state: sampler,
-                            snapshot_fetch,
-                        }
-                    },
-                    |delivered: &Result<Self, EngineReadError>| {
-                        delivered.as_ref().map_or(
-                            SamplingNeed::KeepSampling,
-                            |DockerEngineReadout {
-                                 engine_listing: listing,
-                             }| listing.sampling_need(),
-                        )
-                    },
-                )
-            },
-            || Err(EngineReadError::SocketMissing),
+    fn gate(
+        socket_path: &Self::SourceInputs,
+    ) -> impl Stream<Item = Result<(), Self::SourceError>> + Send + 'static + use<> {
+        path_present(socket_path.clone()).map(|availability| match availability {
+            Availability::Available => Ok(()),
+            Availability::Unavailable => Err(EngineReadError::SocketMissing),
+        })
+    }
+}
+
+impl PushPolledSource for DockerEngineReadout {
+    type PollState = PreparedOnce<DockerEngineSampler>;
+
+    fn change_triggers(
+        socket_path: &Self::SourceInputs,
+    ) -> impl Stream<Item = Result<(), Self::SourceError>> + Send + 'static + use<> {
+        debounced(
+            docker_events::docker_container_event_triggers(socket_path.clone()),
+            docker_events::TRIGGER_BURST_GAP,
         )
+        .map(|trigger| trigger.map_err(EngineReadError::from))
     }
 
-    fn delivery_cadence(&self) -> DeliveryCadence {
-        self.engine_listing
-            .sampling_need()
-            .cadence(PeriodicPolling::every(DOCKER_POLL_PERIOD))
+    async fn poll(
+        socket_path: &Self::SourceInputs,
+        sampler: &mut PreparedOnce<DockerEngineSampler>,
+    ) -> Result<Self, Self::SourceError> {
+        sampler
+            .prepared_with(|| DockerEngineSampler::new(socket_path.clone()))
+            .sample()
+            .await
+            .map(|engine_listing| DockerEngineReadout { engine_listing })
     }
+
+    fn poll_period(&self) -> Duration {
+        DOCKER_POLL_PERIOD
+    }
+
+    fn sampling_need(&self) -> SamplingNeed {
+        self.engine_listing.sampling_need()
+    }
+}
+
+impl BackoffSource for DockerEngineReadout {
+    const RETRY_DELAY: Duration = DOCKER_POLL_PERIOD;
 }

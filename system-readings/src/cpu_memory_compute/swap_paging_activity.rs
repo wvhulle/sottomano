@@ -4,20 +4,19 @@ use std::{
 };
 
 use bytesize::ByteSize;
-use futures::Stream;
 use procfs::{Current, Meminfo, page_size, process::all_processes, vmstat};
 
 use crate::{
-    SnapshotFetch, SnapshotSource,
+    PolledSource, Source,
+    blocking_background_work::{blocking_poll, blocking_poll_carrying},
     cpu_memory_compute::memory_usage::{MEMINFO, PROC},
-    delivery_cadence_drivers::{DeliveryCadence, PeriodicPolling},
     desktop_windows_apps::process_tree_inspection::binary_name,
     system_protocol_clients::sysfs_attribute_reads::FileReadError,
 };
 
-const SWAPPED_PROCESSES_POLLING: PeriodicPolling = PeriodicPolling::every(Duration::from_secs(3));
+const SWAPPED_PROCESSES_POLLING: Duration = Duration::from_secs(3);
 
-const SWAP_ACTIVITY_POLLING: PeriodicPolling = PeriodicPolling::every(Duration::from_secs(2));
+const SWAP_ACTIVITY_POLLING: Duration = Duration::from_secs(2);
 
 const VMSTAT: &str = "/proc/vmstat";
 
@@ -35,27 +34,32 @@ pub struct SwapActivity {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-struct SwappedPageCounters {
+pub struct SwappedPageCounters {
     sampled_at: Instant,
     pages_in: u64,
     pages_out: u64,
 }
 
-impl SnapshotSource for SwapActivity {
-    type Error = FileReadError;
-    type StreamInputs = ();
+impl Source for SwapActivity {
+    type SourceError = FileReadError;
+    type SourceInputs = ();
 
     const NAME: &'static str = "Swap";
+}
 
-    fn snapshot_stream((): Self::StreamInputs) -> impl Stream<Item = SnapshotFetch<Self>> + Send {
-        SWAP_ACTIVITY_POLLING.blocking_poll_deliveries_carrying(
-            || None,
-            |previous_counters| read_swap_activity(previous_counters, Instant::now()),
-        )
-    }
+impl PolledSource for SwapActivity {
+    const POLL_PERIOD: Duration = SWAP_ACTIVITY_POLLING;
 
-    fn delivery_cadence(&self) -> DeliveryCadence {
-        DeliveryCadence::PeriodicPolling(SWAP_ACTIVITY_POLLING)
+    type PollState = Option<SwappedPageCounters>;
+
+    async fn poll(
+        (): &Self::SourceInputs,
+        previous_counters: &mut Option<SwappedPageCounters>,
+    ) -> Result<Self, Self::SourceError> {
+        blocking_poll_carrying(previous_counters, |previous_counters| {
+            read_swap_activity(previous_counters, Instant::now())
+        })
+        .await
     }
 }
 
@@ -140,18 +144,23 @@ pub struct SwappedProcesses {
     pub processes: Vec<SwappedProcess>,
 }
 
-impl SnapshotSource for SwappedProcesses {
-    type Error = FileReadError;
-    type StreamInputs = ();
+impl Source for SwappedProcesses {
+    type SourceError = FileReadError;
+    type SourceInputs = ();
 
     const NAME: &'static str = "Swapped processes";
+}
 
-    fn snapshot_stream((): Self::StreamInputs) -> impl Stream<Item = SnapshotFetch<Self>> + Send {
-        SWAPPED_PROCESSES_POLLING.blocking_poll_deliveries(read_swapped_processes)
-    }
+impl PolledSource for SwappedProcesses {
+    const POLL_PERIOD: Duration = SWAPPED_PROCESSES_POLLING;
 
-    fn delivery_cadence(&self) -> DeliveryCadence {
-        DeliveryCadence::PeriodicPolling(SWAPPED_PROCESSES_POLLING)
+    type PollState = ();
+
+    async fn poll(
+        (): &Self::SourceInputs,
+        _poll_state: &mut (),
+    ) -> Result<Self, Self::SourceError> {
+        blocking_poll(read_swapped_processes).await
     }
 }
 

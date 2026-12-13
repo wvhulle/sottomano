@@ -7,17 +7,16 @@ use sottomano_panel_nodes::group_indicators::node_tree::{
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
     hover_cards::{
-        hover_card_body::{
-            Section, SectionBadge, SectionBody, dictionary_table,
-            hover_card_source_delivery::HoverCard,
-        },
+        hover_card_body::{SectionBody, dictionary_table, shown_hover_card::HoverCard},
+        latest_source_value::LatestSourceValue,
         value_cells::LabeledValue,
     },
     indicator_group_identity::NodeName,
     shell_theme::{menu_row_metrics::menu_metrics, themed_text::panel_text},
 };
 use sottomano_system_readings::steam_client_files::{
-    steam_app_manifests::InstalledSteamApp, steam_library_usage::SteamLibraryFolderUsage,
+    steam_app_manifests::InstalledSteamApp,
+    steam_library_usage::{SteamLibraryFolderUsage, SteamLibraryUsage},
 };
 use sottomano_toml_config::Config;
 
@@ -51,6 +50,7 @@ pub struct SteamToolRow {
 pub struct ToolRowFromParent<'parent> {
     pub installed_app: &'parent InstalledSteamApp,
     pub folder_usage: &'parent SteamLibraryFolderUsage,
+    pub library: &'parent LatestSourceValue<SteamLibraryUsage>,
 }
 
 impl PanelNode for SteamToolRow {
@@ -115,10 +115,10 @@ impl CardedNode for SteamToolRow {
         from_parent: Self::FromParent<'node>,
         _parent_state: Self::ParentState<'node>,
     ) -> HoverCard {
-        self.gestures(config, from_parent).hover_card([Section {
-            title: "Installed",
-            badge: SectionBadge::ShellBuilt,
-            body: tool_section(from_parent.installed_app, from_parent.folder_usage, config),
-        }])
+        self.gestures(config, from_parent).hover_card([from_parent
+            .library
+            .titled_section("Installed", |_| {
+                tool_section(from_parent.installed_app, from_parent.folder_usage, config)
+            })])
     }
 }

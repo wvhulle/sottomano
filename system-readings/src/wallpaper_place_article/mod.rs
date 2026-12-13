@@ -14,7 +14,7 @@ use inotify::{Event, EventMask, Inotify, WatchDescriptor, WatchMask, Watches};
 
 use crate::{
     backing_service_availability::Availability,
-    system_protocol_clients::{protocol_peer_reconnects::subscribed, shell_command_output},
+    system_protocol_clients::{peer_subscription::subscribed, shell_command_output},
 };
 
 const EVENT_BUFFER_BYTES: usize = 1024;

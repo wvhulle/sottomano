@@ -2,6 +2,7 @@ use std::{
     iter,
     net::{IpAddr, Ipv4Addr, Ipv6Addr},
     path::PathBuf,
+    sync::Arc,
     time::Duration,
 };
 
@@ -80,9 +81,9 @@ fn stopped_backup_container() -> NspawnContainer {
 fn switch_activity(machine_name: &str, activity: UnitActivity) -> NspawnContainersMessage {
     NspawnContainersMessage::Container(
         machine_name.to_owned(),
-        NspawnContainerMessage::Switch(UnitSwitchMessage::ActiveState(Ok(UnitActiveState {
-            activity,
-        }))),
+        NspawnContainerMessage::Switch(UnitSwitchMessage::ActiveState(Ok(Arc::new(
+            UnitActiveState { activity },
+        )))),
     )
 }
 
@@ -101,9 +102,9 @@ pub fn seed(clock: Clock) -> MenuSeed {
         topic: GroupMenuTopic::Virtualization,
         position: Position::Top,
         families: vec![IndicatorGroupFamily::NspawnContainers],
-        messages: iter::once(NspawnContainersMessage::Containers(Ok(
+        messages: iter::once(NspawnContainersMessage::Containers(Ok(Arc::new(
             NspawnContainersReadout { containers },
-        )))
+        ))))
         .chain(switch_messages)
         .map(|message| {
             PanelMenusMessage::BottomEnd(BottomEndMessage::Virtualization(

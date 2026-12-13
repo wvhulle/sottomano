@@ -1,4 +1,4 @@
-use std::time::Duration;
+use std::{collections::BTreeMap, sync::Arc, time::Duration};
 
 use sottomano_panel_menus::panel_menus::menu_routing::PanelMenusMessage;
 use sottomano_panel_nodes::group_menus::group_menu_state::GroupMenuTopic;
@@ -13,6 +13,7 @@ use sottomano_system_readings::{
             InputRoute, PhysicalGamepadLink, UsbCableState,
         },
         gamepad_input_machine::GamepadInput,
+        gamepad_roster::GamepadRoster,
         player_indicator_leds::{LitPlayer, PlayerIndicator},
         steam_dongle_hidraw::{STEAM_VIRTUAL_PAD_PRODUCT, VALVE_USB_VENDOR},
         steam_input_facts::{FirmwareStatus, PairingEvidence, RadioReading, SteamInputFacts},
@@ -104,59 +105,64 @@ fn steam_controller_through_steam_input() -> ConnectedGamepad {
 
 #[must_use]
 pub fn seed(_clock: Clock) -> MenuSeed {
-    let messages = [
-        GamepadMessage::Input(GamepadInput::Roster(vec![
-            dualsense(
-                DUALSENSE_SLOT,
-                "d4:2f:4b:69:6b:2f",
-                "Blue DualSense Wireless Controller",
-                1,
-                GamepadPower::Discharging(72),
-            ),
-            dualsense(
-                SECOND_DUALSENSE_SLOT,
-                "d4:2f:4b:ae:2f:50",
-                "Red DualSense Wireless Controller",
-                2,
-                GamepadPower::Charging(40),
-            ),
-            steam_controller_through_steam_input(),
-            ConnectedGamepad {
-                slot: STEAM_VIRTUAL_SLOT,
-                name: "Microsoft X-Box 360 pad 1".to_owned(),
-                vendor_id: VALVE_USB_VENDOR,
-                product_id: STEAM_VIRTUAL_PAD_PRODUCT,
-                power: GamepadPower::NoBattery,
-                origin: GamepadOrigin::Virtual,
-            },
-        ])),
-        GamepadMessage::Input(GamepadInput::ReportTiming {
-            slot: DUALSENSE_SLOT,
-            timing: ReportTiming {
-                arrival_rate: Frequency::new::<hertz>(250.0),
-                stalls: 0,
-                longest_gap: Duration::from_millis(4),
-                device_clock: DeviceClock::Present(SentReports {
-                    sent_rate: Frequency::new::<hertz>(250.0),
-                    lost_share: Ratio::new::<percent>(0.0),
-                    most_delayed: Duration::from_millis(1),
-                }),
-            },
-        }),
-        GamepadMessage::Input(GamepadInput::ReportTiming {
-            slot: SECOND_DUALSENSE_SLOT,
-            timing: ReportTiming {
-                arrival_rate: Frequency::new::<hertz>(465.0),
-                stalls: 22,
-                longest_gap: Duration::from_millis(27),
-                device_clock: DeviceClock::Present(SentReports {
-                    sent_rate: Frequency::new::<hertz>(790.0),
-                    lost_share: Ratio::new::<percent>(41.0),
-                    most_delayed: Duration::from_millis(24),
-                }),
-            },
-        }),
+    let controllers = vec![
+        dualsense(
+            DUALSENSE_SLOT,
+            "d4:2f:4b:69:6b:2f",
+            "Blue DualSense Wireless Controller",
+            1,
+            GamepadPower::Discharging(72),
+        ),
+        dualsense(
+            SECOND_DUALSENSE_SLOT,
+            "d4:2f:4b:ae:2f:50",
+            "Red DualSense Wireless Controller",
+            2,
+            GamepadPower::Charging(40),
+        ),
+        steam_controller_through_steam_input(),
+        ConnectedGamepad {
+            slot: STEAM_VIRTUAL_SLOT,
+            name: "Microsoft X-Box 360 pad 1".to_owned(),
+            vendor_id: VALVE_USB_VENDOR,
+            product_id: STEAM_VIRTUAL_PAD_PRODUCT,
+            power: GamepadPower::NoBattery,
+            origin: GamepadOrigin::Virtual,
+        },
     ];
+    let roster = GamepadRoster {
+        controllers: controllers.clone(),
+        report_timings: BTreeMap::from([
+            (
+                DUALSENSE_SLOT,
+                ReportTiming {
+                    arrival_rate: Frequency::new::<hertz>(250.0),
+                    stalls: 0,
+                    longest_gap: Duration::from_millis(4),
+                    device_clock: DeviceClock::Present(SentReports {
+                        sent_rate: Frequency::new::<hertz>(250.0),
+                        lost_share: Ratio::new::<percent>(0.0),
+                        most_delayed: Duration::from_millis(1),
+                    }),
+                },
+            ),
+            (
+                SECOND_DUALSENSE_SLOT,
+                ReportTiming {
+                    arrival_rate: Frequency::new::<hertz>(465.0),
+                    stalls: 22,
+                    longest_gap: Duration::from_millis(27),
+                    device_clock: DeviceClock::Present(SentReports {
+                        sent_rate: Frequency::new::<hertz>(790.0),
+                        lost_share: Ratio::new::<percent>(41.0),
+                        most_delayed: Duration::from_millis(24),
+                    }),
+                },
+            ),
+        ]),
+        latest_input: GamepadInput::Roster(controllers),
+    };
+    let messages = [GamepadMessage::Roster(Box::new(Ok(Arc::new(roster))))];
     MenuSeed {
         topic: GroupMenuTopic::Gaming,
         position: Position::Top,

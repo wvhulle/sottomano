@@ -1,3 +1,5 @@
+use std::sync::Arc;
+
 use iced::{Element, Task};
 use sottomano_panel_nodes::{
     group_indicators::{
@@ -15,7 +17,7 @@ use sottomano_surfaces::{
     shell_theme::{engaged_looks::status_glyph, status_look::StatusLook},
 };
 use sottomano_system_readings::{
-    SnapshotFetch,
+    Source,
     login_session_presence::{
         focus_time_ledger::ScreenEdge, idle_session_actions::IdleAction,
         kernel_sleep_obstacles::SleepObstacles,
@@ -28,7 +30,7 @@ use sottomano_system_readings::{
 use sottomano_toml_config::Config;
 
 use super::{
-    IdleReadings, Timeouts,
+    IdleChainState, Timeouts,
     external_power_standby::{
         ExternalPowerStandby, STANDBY_ON_MAINS_NAME, StandbyMessage, StandbyRow,
     },
@@ -45,7 +47,7 @@ use super::{
 };
 
 pub struct IdlePauseGroups {
-    pub readings: IdleReadings,
+    pub chain_state: IdleChainState,
     pub timeline: IdleTimelineRow,
     pub lock_timer: StageTimerRow,
     pub screen_off_timer: StageTimerRow,
@@ -71,9 +73,11 @@ pub enum IdlePauseMessage {
     ExternalPowerStandbyLoaded(ExternalPowerStandby),
     ScreenPowerChangedByIdleAction(ScreenEdge),
     ScreenOffOverridden(ScreenOffOverride),
-    SleepObstacles(Box<SnapshotFetch<SleepObstacles>>),
-    IdleInhibitors(Box<SnapshotFetch<ScreenSaverInhibitors>>),
-    HibernateDelay(Box<SnapshotFetch<HibernateDelay>>),
+    SleepObstacles(Box<Result<Arc<SleepObstacles>, <SleepObstacles as Source>::SourceError>>),
+    IdleInhibitors(
+        Box<Result<Arc<ScreenSaverInhibitors>, <ScreenSaverInhibitors as Source>::SourceError>>,
+    ),
+    HibernateDelay(Box<Result<Arc<HibernateDelay>, <HibernateDelay as Source>::SourceError>>),
     HibernateDelayApplied(Result<(), UnitChangeFailure>),
     TimeoutPersisted(IdleAction, ControlMessage),
     Timeline(NodeStateMessage),
@@ -106,7 +110,7 @@ impl Default for IdlePauseGroups {
             session_bus: BusLink::Disconnected,
             system_bus: BusLink::Disconnected,
             compositor_window_pids: Vec::new(),
-            readings: IdleReadings::default(),
+            chain_state: IdleChainState::default(),
             timeline: IdleTimelineRow {
                 state: row_state(TIMELINE_NAME),
             },
@@ -135,7 +139,7 @@ impl Default for IdlePauseGroups {
 
 impl IdlePauseGroups {
     pub fn load() -> Task<IdlePauseMessage> {
-        IdleReadings::load()
+        IdleChainState::load()
     }
 
     #[must_use]

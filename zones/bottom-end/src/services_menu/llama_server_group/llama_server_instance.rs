@@ -1,4 +1,4 @@
-use std::borrow::Cow;
+use std::{borrow::Cow, sync::Arc};
 
 use corredo::popovers::{MenuItem, MenuRowLayout};
 use iced::{Element, Subscription};
@@ -7,16 +7,18 @@ use sottomano_panel_nodes::group_indicators::{
         BusLink, CardedNode, DrawPlacement, GroupState, IndicatorState, Liveness, NodeAction,
         NodeStateMessage, PanelNode, Presence, RestoredStates,
     },
-    subscribed_snapshot::SubscribedSnapshot,
     unit_switch::{ServiceReadiness, UnitSwitch, UnitSwitchFace},
 };
 use sottomano_surfaces::{
-    background_runtime::clock::Clock,
-    hover_cards::{IndicatorKey, hover_card_body::hover_card_source_delivery::HoverCard},
+    background_runtime::{background_work::polled_subscription, clock::Clock},
+    hover_cards::{
+        IndicatorKey, hover_card_body::shown_hover_card::HoverCard,
+        latest_source_value::LatestSourceValue,
+    },
     indicator_group_identity::{IndicatorGroupIdentity, NodeName},
 };
 use sottomano_system_readings::{
-    SnapshotFetch,
+    Source,
     ai_usage_spend::llama_server_slots::{DecodeRate, LlamaServer, LlamaServerUnit},
     system_protocol_clients::dbus_desktop_buses::{OnBus, ScopeBus},
     systemd_units_journal::{SystemdUnitScope, unit_active_state::UnitActivity},
@@ -35,7 +37,7 @@ use crate::services_menu::row_shown;
 
 pub struct LlamaServerInstance {
     pub discovered: LlamaServerUnit,
-    pub server: SubscribedSnapshot<LlamaServer>,
+    pub server: LatestSourceValue<LlamaServer>,
     pub served_model: ServedModelRow,
     pub generation_rate: GenerationRateRow,
     pub slot_occupancy: SlotOccupancyRow,
@@ -46,7 +48,7 @@ pub struct LlamaServerInstance {
 
 #[derive(Debug, Clone)]
 pub enum LlamaInstanceMessage {
-    Server(SnapshotFetch<LlamaServer>),
+    Server(Result<Arc<LlamaServer>, <LlamaServer as Source>::SourceError>),
     ServedModel(NodeStateMessage),
     GenerationRate(NodeStateMessage),
     SlotOccupancy(NodeStateMessage),
@@ -112,7 +114,7 @@ impl LlamaServerInstance {
                 ),
             },
             discovered,
-            server: SubscribedSnapshot::default(),
+            server: LatestSourceValue::default(),
         }
     }
 
@@ -180,7 +182,7 @@ impl LlamaServerInstance {
     ) -> Vec<Placed> {
         let shown = |pin| row_shown(place, Presence::Listed, pin);
         let server_rows = self.running_server().into_iter().flat_map(|server| {
-            let input = server;
+            let input = &self.server;
             let server_busy = server.busy_slots().next().is_some();
             let measured_rate = matches!(server.generation_rate, DecodeRate::Measured(_));
             let generation_rate = (server_busy
@@ -272,8 +274,7 @@ impl LlamaServerInstance {
         clock: Clock,
         group_state: &GroupState,
     ) -> Option<HoverCard> {
-        let server_input = |server| server;
-        let card = match row {
+        match row {
             name if *name == self.served_model.name() => self.server.get().map(|server| {
                 self.served_model.hover_card(
                     config,
@@ -287,18 +288,24 @@ impl LlamaServerInstance {
                     group_state,
                 )
             }),
-            name if *name == self.generation_rate.name() => self.server.get().map(|server| {
-                self.generation_rate
-                    .hover_card(config, clock, server_input(server), group_state)
-            }),
-            name if *name == self.slot_occupancy.name() => self.server.get().map(|server| {
-                self.slot_occupancy
-                    .hover_card(config, clock, server_input(server), group_state)
-            }),
-            name if *name == self.context_fill.name() => self.server.get().map(|server| {
-                self.context_fill
-                    .hover_card(config, clock, server_input(server), group_state)
-            }),
+            name if *name == self.generation_rate.name() => {
+                Some(
+                    self.generation_rate
+                        .hover_card(config, clock, &self.server, group_state),
+                )
+            }
+            name if *name == self.slot_occupancy.name() => {
+                Some(
+                    self.slot_occupancy
+                        .hover_card(config, clock, &self.server, group_state),
+                )
+            }
+            name if *name == self.context_fill.name() => {
+                Some(
+                    self.context_fill
+                        .hover_card(config, clock, &self.server, group_state),
+                )
+            }
             name if *name == self.server_switch.name() => {
                 let readiness = self.readiness();
                 Some(self.server_switch.hover_card(
@@ -309,8 +316,7 @@ impl LlamaServerInstance {
                 ))
             }
             _ => None,
-        };
-        card
+        }
     }
 
     pub fn forward_to_rows(
@@ -355,7 +361,7 @@ impl LlamaServerInstance {
     ) -> NodeAction<LlamaInstanceMessage> {
         match message {
             LlamaInstanceMessage::Server(delivery) => {
-                self.server.receive(delivery, clock);
+                self.server.receive_polled(delivery, clock);
                 NodeAction::None
             }
             LlamaInstanceMessage::ServedModel(message) => self
@@ -391,10 +397,11 @@ impl LlamaServerInstance {
                 .subscription(config, group_state)
                 .map(LlamaInstanceMessage::ServerSwitch),
             self.scope_bus
-                .keyed_snapshot_subscription::<LlamaServer, LlamaServerUnit>(
-                    self.discovered.clone(),
-                    |bus, inputs| OnBus { bus, inputs },
-                )
+                .subscription(|bus| {
+                    let subscription_key = self.discovered.clone();
+                    let inputs = subscription_key.clone();
+                    polled_subscription::<LlamaServer>(OnBus { bus, inputs }).with(subscription_key)
+                })
                 .map(|(_discovered, delivery)| LlamaInstanceMessage::Server(delivery)),
         ])
     }

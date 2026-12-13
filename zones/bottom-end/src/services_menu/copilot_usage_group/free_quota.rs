@@ -1,4 +1,4 @@
-use std::path::PathBuf;
+use std::sync::Arc;
 
 use corredo::popovers::{MenuRow, MenuRowContent};
 use iced::{Element, Subscription};
@@ -8,16 +8,15 @@ use sottomano_panel_nodes::group_indicators::{
         BusLink, CardedNode, DrawPlacement, GroupState, IndicatorState, Liveness, NodeAction,
         NodeStateMessage, NodeValue, PanelItem, PanelNode, Presence,
     },
-    subscribed_snapshot::SubscribedSnapshot,
 };
 use sottomano_surfaces::{
-    background_runtime::clock::Clock,
+    background_runtime::{background_work::polled_subscription, clock::Clock},
     glyph_icons::phosphor::{Phosphor, Weight},
     hover_cards::{
         hover_card_body::{
-            Caption, SectionBody, SectionContent, dictionary_table,
-            hover_card_source_delivery::HoverCard,
+            Caption, SectionBody, SectionContent, dictionary_table, shown_hover_card::HoverCard,
         },
+        latest_source_value::LatestSourceValue,
         value_cells::{LabeledValue, ValueCell},
     },
     indicator_group_identity::NodeName,
@@ -28,7 +27,7 @@ use sottomano_surfaces::{
     },
 };
 use sottomano_system_readings::{
-    SnapshotFetch, SnapshotSource,
+    Source,
     ai_usage_spend::{
         copilot_usage::{CopilotFree, QuotaReset, USER_ENDPOINT},
         subscription_plan::SubscriptionPlan,
@@ -79,7 +78,7 @@ fn free_severity(free: &CopilotFree) -> Severity {
 }
 
 pub struct CopilotFreeQuota {
-    pub free: SubscribedSnapshot<CopilotFree>,
+    pub free: LatestSourceValue<CopilotFree>,
     pub gh_auth_token: StoredSecret,
     pub state: IndicatorState,
     pub system_bus: BusLink<SystemBus>,
@@ -87,7 +86,7 @@ pub struct CopilotFreeQuota {
 
 #[derive(Debug, Clone)]
 pub enum CopilotFreeMessage {
-    Free(SnapshotFetch<CopilotFree>),
+    Free(Result<Arc<CopilotFree>, <CopilotFree as Source>::SourceError>),
     State(NodeStateMessage),
 }
 
@@ -171,7 +170,7 @@ impl PanelNode for CopilotFreeQuota {
     ) -> NodeAction<CopilotFreeMessage> {
         match message {
             CopilotFreeMessage::Free(delivery) => {
-                self.free.receive(delivery, clock);
+                self.free.receive_polled(delivery, clock);
                 let Some(free) = self.free.get() else {
                     return NodeAction::None;
                 };
@@ -202,10 +201,11 @@ impl PanelNode for CopilotFreeQuota {
             Liveness::Closed => Subscription::none(),
             Liveness::Open | Liveness::Shown => self
                 .system_bus
-                .keyed_snapshot_subscription::<CopilotFree, PathBuf>(
-                    gh_auth_token.clone(),
-                    |bus, inputs| OnBus { bus, inputs },
-                )
+                .subscription(|bus| {
+                    let subscription_key = gh_auth_token.clone();
+                    let inputs = subscription_key.clone();
+                    polled_subscription::<CopilotFree>(OnBus { bus, inputs }).with(subscription_key)
+                })
                 .map(|(_gh_auth_token, delivery)| CopilotFreeMessage::Free(delivery)),
         }
     }

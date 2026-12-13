@@ -13,8 +13,8 @@ use sottomano_surfaces::{
     glyph_icons::phosphor::{Phosphor, Weight},
     hover_cards::{
         hover_card_body::{
-            Caption, Section, SectionBadge, SectionBody, SectionContent, dictionary_table,
-            hover_card_source_delivery::HoverCard,
+            Caption, Section, SectionBody, SectionContent, dictionary_table,
+            shown_hover_card::HoverCard,
         },
         value_cells::{LabeledValue, ValueCell},
     },
@@ -25,21 +25,24 @@ use sottomano_surfaces::{
         themed_text::panel_figures,
     },
 };
-use sottomano_system_readings::login_session_presence::focus_time_ledger::{
-    Accounting, LAST_DAY, LAST_HOUR,
+use sottomano_system_readings::{
+    ShellSource,
+    login_session_presence::focus_time_ledger::{Accounting, LAST_DAY, LAST_HOUR},
 };
 use sottomano_toml_config::{
     Config,
     severity::{Crossing, SeverityLimits},
 };
 
-use super::SessionFocusReadings;
+use super::SessionFocusState;
 
 pub(super) const CONTEXT_SWITCHES_NAME: &str = "Context switches";
 
 pub struct ContextSwitchRate<'view> {
     pub accounting: Accounting<'view>,
 }
+
+impl ShellSource for ContextSwitchRate<'_> {}
 
 impl ContextSwitchRate<'_> {
     fn per_hour(&self, now: DateTime<Utc>) -> usize {
@@ -57,7 +60,17 @@ impl ContextSwitchRate<'_> {
         }
     }
 
-    pub fn sections(&self, now: DateTime<Utc>) -> [Section; 1] {
+    pub fn sections(&self, config: &Config, clock: Clock) -> [Section; 1] {
+        [Section::shell(
+            "Window switches",
+            self,
+            config,
+            clock,
+            |switch_rate, _config, clock| switch_rate.switches_body(clock.utc()),
+        )]
+    }
+
+    fn switches_body(&self, now: DateTime<Utc>) -> SectionBody {
         let last_day = LAST_DAY.ending_at(now);
         let switches_last_day = self.accounting.switches_within(last_day, now);
         let active_last_day = self.accounting.screen_spent(last_day, now);
@@ -66,7 +79,8 @@ impl ContextSwitchRate<'_> {
                 / i32::try_from(switches_last_day)
                     .expect("a day holds fewer than i32::MAX focus switches")
         });
-        let samples = SectionBody {
+
+        SectionBody {
             caption: Caption::Captioned(
                 "A switch is focusing another window, or the same window in another app or \
                  project; refocusing the same one doesn't count."
@@ -100,16 +114,11 @@ impl ContextSwitchRate<'_> {
                 .into_iter()
                 .flatten(),
             )),
-        };
-        [Section {
-            title: "Window switches",
-            badge: SectionBadge::ShellBuilt,
-            body: samples,
-        }]
+        }
     }
 }
 
-impl SessionFocusReadings {
+impl SessionFocusState {
     pub(super) fn context_switch_rate<'view>(
         &'view self,
         config: &'view Config,
@@ -130,11 +139,11 @@ pub struct ContextSwitches {
 impl ContextSwitches {
     pub fn alert(
         &self,
-        readings: &SessionFocusReadings,
+        focus_state: &SessionFocusState,
         config: &Config,
         clock: Clock,
     ) -> NodeAlert<NodeStateMessage> {
-        let rate = readings.context_switch_rate(config);
+        let rate = focus_state.context_switch_rate(config);
         NodeAlert::crossing(
             Crossing::Above,
             &rate.per_hour(clock.utc()),
@@ -146,7 +155,7 @@ impl ContextSwitches {
 
 impl PanelNode for ContextSwitches {
     type Message = NodeStateMessage;
-    type FromParent<'parent> = &'parent SessionFocusReadings;
+    type FromParent<'parent> = &'parent SessionFocusState;
     type ParentState<'parent> = &'parent GroupState;
 
     fn view<'node>(
@@ -159,14 +168,16 @@ impl PanelNode for ContextSwitches {
     ) -> Element<'node, NodeStateMessage> {
         fn value_view<'node>(
             config: &Config,
-            readings: &SessionFocusReadings,
+            focus_state: &SessionFocusState,
             clock: Clock,
         ) -> Element<'node, NodeStateMessage> {
             panel_figures(
                 &config.theme.font,
                 format!(
                     "{}/h",
-                    readings.context_switch_rate(config).per_hour(clock.utc())
+                    focus_state
+                        .context_switch_rate(config)
+                        .per_hour(clock.utc())
                 ),
             )
             .into()
@@ -174,10 +185,10 @@ impl PanelNode for ContextSwitches {
 
         fn icon_view<'node>(
             config: &Config,
-            readings: &SessionFocusReadings,
+            focus_state: &SessionFocusState,
             clock: Clock,
         ) -> Element<'node, NodeStateMessage> {
-            let rate = readings.context_switch_rate(config);
+            let rate = focus_state.context_switch_rate(config);
             status_glyph(
                 Phosphor::Shuffle(Weight::Regular).into(),
                 StatusLook {
@@ -227,11 +238,11 @@ impl CardedNode for ContextSwitches {
         from_parent: Self::FromParent<'node>,
         _parent_state: Self::ParentState<'node>,
     ) -> HoverCard {
-        let readings = from_parent;
+        let focus_state = from_parent;
         let sections: Vec<Section> = {
-            readings
+            focus_state
                 .context_switch_rate(config)
-                .sections(clock.utc())
+                .sections(config, clock)
                 .into_iter()
                 .collect()
         };

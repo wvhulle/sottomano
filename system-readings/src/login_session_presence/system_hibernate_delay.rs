@@ -9,11 +9,11 @@ use std::{
 use futures::{Stream, future::ready};
 
 use crate::{
-    SnapshotFetch, SnapshotSource, SourcePresence,
-    delivery_cadence_drivers::{ChangeTriggerStreams, ChangeWatchFailure, DeliveryCadence},
+    PushedSource, Source, SourcePresence,
+    source_loops::{ChangeTriggerStreams, ChangeWatchFailure},
     system_protocol_clients::{
         inotify_directory_changes::{WatchTarget, changes},
-        protocol_peer_reconnects::subscribed,
+        peer_subscription::subscribed,
     },
 };
 
@@ -47,13 +47,17 @@ impl From<io::Error> for HibernateDelayReadError {
     }
 }
 
-impl SnapshotSource for HibernateDelay {
-    type Error = HibernateDelayReadError;
-    type StreamInputs = ();
+impl Source for HibernateDelay {
+    type SourceError = HibernateDelayReadError;
+    type SourceInputs = ();
 
     const NAME: &'static str = "Hibernate delay";
+}
 
-    fn snapshot_stream((): Self::StreamInputs) -> impl Stream<Item = SnapshotFetch<Self>> + Send {
+impl PushedSource for HibernateDelay {
+    fn pushed_values(
+        (): Self::SourceInputs,
+    ) -> impl Stream<Item = Result<Self, Self::SourceError>> + Send + 'static {
         subscribed((), |()| {
             let watched_paths = DROP_IN_DIRECTORIES_BY_PRECEDENCE
                 .into_iter()
@@ -64,10 +68,6 @@ impl SnapshotSource for HibernateDelay {
                 changes(watched_paths).triggered_rereads(|| ready(read_hibernate_delay()))
             ))
         })
-    }
-
-    fn delivery_cadence(&self) -> DeliveryCadence {
-        DeliveryCadence::LivePush
     }
 }
 

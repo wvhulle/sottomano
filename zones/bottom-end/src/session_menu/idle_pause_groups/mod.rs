@@ -1,3 +1,6 @@
+use std::sync::Arc;
+
+use sottomano_system_readings::Source;
 mod chain_settings;
 mod external_power_standby;
 mod hibernate_delay;
@@ -19,7 +22,7 @@ use iced::{
     task,
 };
 use sottomano_panel_nodes::{
-    group_indicators::{slider_control::ControlMessage, subscribed_snapshot::SubscribedSnapshot},
+    group_indicators::slider_control::ControlMessage,
     idle_chain::{
         idle_notify_ladder::{
             ArmedIdleChain, IdleTimeout, performed_idle_action_edges,
@@ -29,9 +32,10 @@ use sottomano_panel_nodes::{
     },
     menu_update::ScreenOffOverride,
 };
-use sottomano_surfaces::background_runtime::{clock::Clock, sqlite_singleton_flag};
+use sottomano_surfaces::{
+    background_runtime::sqlite_singleton_flag, hover_cards::latest_source_value::LatestSourceValue,
+};
 use sottomano_system_readings::{
-    SnapshotFetch,
     login_session_presence::{
         focus_time_ledger::ScreenEdge,
         idle_session_actions::IdleAction,
@@ -81,7 +85,7 @@ pub enum IdleWatch {
     },
 }
 
-pub struct IdleReadings {
+pub struct IdleChainState {
     pub lock: IdlePause,
     pub screen_off: IdlePause,
     pub sleep: IdlePause,
@@ -90,14 +94,14 @@ pub struct IdleReadings {
     pub screen_off_override: ScreenOffOverride,
     pub external_power_standby: ExternalPowerStandby,
     pub idle_watch: IdleWatch,
-    pub sleep_obstacles: SubscribedSnapshot<SleepObstacles>,
-    pub idle_inhibitors: SubscribedSnapshot<ScreenSaverInhibitors>,
-    pub hibernate_delay: SubscribedSnapshot<HibernateDelay>,
+    pub sleep_obstacles: LatestSourceValue<SleepObstacles>,
+    pub idle_inhibitors: LatestSourceValue<ScreenSaverInhibitors>,
+    pub hibernate_delay: LatestSourceValue<HibernateDelay>,
     pub hibernate_delay_apply: HibernateDelayApply,
     pub pause_blockers: Vec<PauseBlocker>,
 }
 
-impl Default for IdleReadings {
+impl Default for IdleChainState {
     fn default() -> Self {
         Self {
             lock: IdlePause::new(IdleAction::Lock),
@@ -108,16 +112,16 @@ impl Default for IdleReadings {
             screen_off_override: ScreenOffOverride::FollowsSlider,
             external_power_standby: ExternalPowerStandby::Skipped,
             idle_watch: IdleWatch::Disarmed,
-            sleep_obstacles: SubscribedSnapshot::default(),
-            idle_inhibitors: SubscribedSnapshot::default(),
-            hibernate_delay: SubscribedSnapshot::default(),
+            sleep_obstacles: LatestSourceValue::default(),
+            idle_inhibitors: LatestSourceValue::default(),
+            hibernate_delay: LatestSourceValue::default(),
             hibernate_delay_apply: HibernateDelayApply::Settled,
             pause_blockers: Vec::new(),
         }
     }
 }
 
-impl IdleReadings {
+impl IdleChainState {
     pub fn load() -> Task<IdlePauseMessage> {
         Task::batch([
             Task::perform(sqlite_idle_delays::load(), IdlePauseMessage::Loaded),
@@ -181,10 +185,9 @@ impl IdleReadings {
 
     pub fn receive_sleep_obstacles(
         &mut self,
-        delivery: SnapshotFetch<SleepObstacles>,
-        clock: Clock,
+        delivery: Result<Arc<SleepObstacles>, <SleepObstacles as Source>::SourceError>,
     ) -> Task<IdlePauseMessage> {
-        self.sleep_obstacles.receive(delivery, clock);
+        self.sleep_obstacles.receive_pushed(delivery);
         let hibernate_capability = self
             .sleep_obstacles
             .get()
@@ -197,10 +200,12 @@ impl IdleReadings {
 
     pub fn receive_idle_inhibitors(
         &mut self,
-        delivery: SnapshotFetch<ScreenSaverInhibitors>,
-        clock: Clock,
+        delivery: Result<
+            Arc<ScreenSaverInhibitors>,
+            <ScreenSaverInhibitors as Source>::SourceError,
+        >,
     ) {
-        self.idle_inhibitors.receive(delivery, clock);
+        self.idle_inhibitors.receive_pushed(delivery);
         self.refresh_pause_blockers();
     }
 

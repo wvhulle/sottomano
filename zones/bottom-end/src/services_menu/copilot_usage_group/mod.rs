@@ -1,10 +1,10 @@
-use std::marker::PhantomData;
+use std::{marker::PhantomData, sync::Arc};
 
 use corredo::engagement::Engagement;
 use sottomano_panel_nodes::group_indicators::node_tree::{BusLink, CardedNode, NodeValue};
 use sottomano_surfaces::{
-    background_runtime::background_work::snapshot_subscription,
-    hover_cards::hover_card_body::hover_card_source_delivery::HoverCard,
+    background_runtime::background_work::pushed_subscription,
+    hover_cards::hover_card_body::shown_hover_card::HoverCard,
 };
 
 use self::cli_spend::copilot_ccusage_panel_visibility;
@@ -21,21 +21,19 @@ use iced::{
     Alignment, Element, Subscription,
     widget::{Row, row},
 };
-use sottomano_panel_nodes::group_indicators::{
-    node_tree::{
-        AlertDeclaration, DrawPlacement, GroupState, IndicatorState, Liveness, NodeAction,
-        NodeStateMessage, PanelItem, PanelNode, PinState, Presence,
-    },
-    subscribed_snapshot::SubscribedSnapshot,
+use sottomano_panel_nodes::group_indicators::node_tree::{
+    AlertDeclaration, DrawPlacement, GroupState, IndicatorState, Liveness, NodeAction,
+    NodeStateMessage, PanelItem, PanelNode, PinState, Presence,
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
     glyph_icons::{icon_glyph::IconGlyph, simple_icons::SimpleIcon},
+    hover_cards::latest_source_value::LatestSourceValue,
     indicator_group_identity::{IndicatorGroupFamily, IndicatorGroupIdentity, NodeName},
     shell_theme::menu_row_metrics::menu_metrics,
 };
 use sottomano_system_readings::{
-    SnapshotFetch, SnapshotSource,
+    Source,
     ai_usage_spend::{
         calendar_spend_forecast::SpendBudget,
         copilot_usage::{CopilotCcusage, CopilotFree, CopilotMetered},
@@ -57,7 +55,7 @@ use crate::services_menu::{
 };
 
 pub struct CopilotUsageGroup {
-    pub cli: SubscribedSnapshot<CopilotCcusage>,
+    pub cli: LatestSourceValue<CopilotCcusage>,
     pub metered_quota: CopilotMeteredQuota,
     pub free_quota: CopilotFreeQuota,
     pub cli_spend: CopilotCliSpend,
@@ -68,7 +66,7 @@ pub struct CopilotUsageGroup {
 
 #[derive(Debug, Clone)]
 pub enum CopilotUsageMessage {
-    Cli(SnapshotFetch<CopilotCcusage>),
+    Cli(Result<Arc<CopilotCcusage>, <CopilotCcusage as Source>::SourceError>),
     MeteredQuota(CopilotMeteredMessage),
     FreeQuota(CopilotFreeMessage),
     CliSpend(NodeStateMessage),
@@ -100,10 +98,10 @@ impl CopilotUsageGroup {
         };
         let row_state = |name| IndicatorState::from(state.row_key(NodeName::fixed(name)));
         Self {
-            cli: SubscribedSnapshot::default(),
+            cli: LatestSourceValue::default(),
             metered_quota: CopilotMeteredQuota {
                 system_bus: BusLink::Disconnected,
-                metered: SubscribedSnapshot::default(),
+                metered: LatestSourceValue::default(),
                 gh_auth_token: gh_auth_token.clone(),
                 state: IndicatorState {
                     alerting: AlertDeclaration::Declared,
@@ -112,7 +110,7 @@ impl CopilotUsageGroup {
             },
             free_quota: CopilotFreeQuota {
                 system_bus: BusLink::Disconnected,
-                free: SubscribedSnapshot::default(),
+                free: LatestSourceValue::default(),
                 gh_auth_token,
                 state: row_state(CopilotFree::NAME),
             },
@@ -367,7 +365,7 @@ impl PanelNode for CopilotUsageGroup {
     ) -> NodeAction<CopilotUsageMessage> {
         match message {
             CopilotUsageMessage::Cli(delivery) => {
-                self.cli.receive(delivery, clock);
+                self.cli.receive_pushed(delivery);
                 let Some(ccusage) = self.cli.get() else {
                     return NodeAction::None;
                 };
@@ -434,8 +432,7 @@ impl PanelNode for CopilotUsageGroup {
         .iter()
         .any(|liveness| *liveness != Liveness::Closed);
         let shared_readings = if readers_live {
-            snapshot_subscription::<CopilotCcusage>(cli_budget(config))
-                .map(CopilotUsageMessage::Cli)
+            pushed_subscription::<CopilotCcusage>(cli_budget(config)).map(CopilotUsageMessage::Cli)
         } else {
             Subscription::none()
         };

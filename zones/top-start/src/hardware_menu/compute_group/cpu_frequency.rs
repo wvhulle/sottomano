@@ -16,17 +16,16 @@ use sottomano_surfaces::{
     hover_cards::{
         hover_card_body::{
             Caption, Section, SectionBody, SectionContent, dictionary_table,
-            hover_card_source_delivery::HoverCard,
+            shown_hover_card::HoverCard,
         },
+        latest_source_value::LatestSourceValue,
         value_cells::LabeledValue,
     },
     indicator_group_identity::NodeName,
     localized_text::localized_quantities::Quantity,
     shell_theme::{menu_row_metrics::menu_metrics, themed_text::panel_figures},
 };
-use sottomano_system_readings::{
-    DerivedSource, SnapshotSource, cpu_memory_compute::cpu_clock_frequency::CpuClock,
-};
+use sottomano_system_readings::{Source, cpu_memory_compute::cpu_clock_frequency::CpuClock};
 use sottomano_toml_config::Config;
 use uom::{
     fmt::DisplayStyle::Abbreviation,
@@ -34,7 +33,8 @@ use uom::{
 };
 
 use super::{
-    ComputeReadings, chiplet_clock_table::per_core_clock_table, cpu_clock_limits::causes_text,
+    chiplet_clock_table::per_core_clock_table, chiplet_live_state::CoreLoadsFromParent,
+    cpu_clock_limits::causes_text,
 };
 
 const CPU_CLOCK_GLYPH: Phosphor = Phosphor::WaveSine(Weight::Regular);
@@ -43,12 +43,8 @@ pub struct PerCoreClocks {
     pub clock: CpuClock,
 }
 
-impl DerivedSource for PerCoreClocks {
-    type Base = CpuClock;
-
-    const NAME: &'static str = "Per-core clocks";
-
-    fn derive(clock: &CpuClock) -> Self {
+impl From<&CpuClock> for PerCoreClocks {
+    fn from(clock: &CpuClock) -> Self {
         PerCoreClocks {
             clock: clock.clone(),
         }
@@ -61,7 +57,7 @@ pub struct CpuFrequency {
 
 impl PanelNode for CpuFrequency {
     type Message = NodeStateMessage;
-    type FromParent<'parent> = &'parent ComputeReadings;
+    type FromParent<'parent> = CoreLoadsFromParent<'parent>;
     type ParentState<'parent> = &'parent GroupState;
 
     fn view<'node>(
@@ -74,17 +70,15 @@ impl PanelNode for CpuFrequency {
     ) -> Element<'node, NodeStateMessage> {
         fn value_view<'node>(
             config: &'node Config,
-            readings: &'node ComputeReadings,
+            cpu_clock: &'node LatestSourceValue<CpuClock>,
         ) -> Element<'node, NodeStateMessage> {
-            NodeValue::from(&readings.cpu_clock).view(config, |cpu_clock| {
-                match cpu_clock.average() {
-                    Some(average) => panel_figures(
-                        &config.theme.font,
-                        format!("{:.2}", average.into_format_args(gigahertz, Abbreviation)),
-                    )
-                    .into(),
-                    None => Space::new().into(),
-                }
+            NodeValue::from(cpu_clock).view(config, |cpu_clock| match cpu_clock.average() {
+                Some(average) => panel_figures(
+                    &config.theme.font,
+                    format!("{:.2}", average.into_format_args(gigahertz, Abbreviation)),
+                )
+                .into(),
+                None => Space::new().into(),
             })
         }
 
@@ -96,14 +90,14 @@ impl PanelNode for CpuFrequency {
             DrawPlacement::MenuRow(layout) | DrawPlacement::MenuHeader(layout) => MenuRow::new(
                 MenuRowContent::new(self.name().to_string())
                     .icon(move |_engagement| icon_view(config))
-                    .value(value_view(config, from_parent))
+                    .value(value_view(config, from_parent.live.clock))
                     .toggles(self.state.toggles(config, parent_state)),
             )
             .view(layout, menu_metrics(config)),
             DrawPlacement::PanelItem => PanelItem::new(icon_view(config))
-                .value(value_view(config, from_parent))
+                .value(value_view(config, from_parent.live.clock))
                 .view(&self.state, parent_state, config),
-            DrawPlacement::Handle(_) => value_view(config, from_parent),
+            DrawPlacement::Handle(_) => value_view(config, from_parent.live.clock),
         }
     }
 
@@ -130,10 +124,9 @@ impl CardedNode for CpuFrequency {
         from_parent: Self::FromParent<'node>,
         _parent_state: Self::ParentState<'node>,
     ) -> HoverCard {
-        let readings = from_parent;
+        let live = from_parent.live;
         let sections: Vec<Section> = {
-            let live = readings.live();
-            let summary = readings.cpu_clock.section(|cpu_clock| {
+            let summary = live.clock.section(|cpu_clock| {
                 let frequency = |key, frequency: Option<Frequency>| {
                     frequency.map(|frequency| {
                         LabeledValue::new(key, Quantity::clock_gigahertz(frequency))
@@ -155,19 +148,22 @@ impl CardedNode for CpuFrequency {
                     .flatten(),
                 ))
             });
-            let per_core = readings
-                .cpu_clock
-                .derived_section(|per_core: &PerCoreClocks| SectionBody {
-                    caption: Caption::Captioned(
-                        "Cap shows only where a core's ceiling differs from the shared cap; limit \
-                         lists causes published for that core alone."
-                            .into(),
-                    ),
-                    content: SectionContent::Table(per_core_clock_table(
-                        &per_core.clock,
-                        readings.core_loads.get(),
-                        |group| live.title(group),
-                    )),
+            let per_core = live
+                .clock
+                .titled_section("Per-core clocks", |cpu_clock_value| {
+                    let per_core = &PerCoreClocks::from(cpu_clock_value);
+                    SectionBody {
+                        caption: Caption::Captioned(
+                            "Cap shows only where a core's ceiling differs from the shared cap; \
+                             limit lists causes published for that core alone."
+                                .into(),
+                        ),
+                        content: SectionContent::Table(per_core_clock_table(
+                            &per_core.clock,
+                            from_parent.core_loads.get(),
+                            |group| live.title(group),
+                        )),
+                    }
                 });
             vec![summary, per_core]
         };

@@ -1,4 +1,4 @@
-use std::{iter::once, time::Duration};
+use std::{iter::once, sync::Arc, time::Duration};
 
 use chrono::{DateTime, Utc};
 use corredo::popovers::{MenuRow, MenuRowContent};
@@ -9,10 +9,9 @@ use sottomano_panel_nodes::group_indicators::{
         CardedNode, DrawPlacement, GroupState, IndicatorState, Liveness, NodeAction,
         NodeStateMessage, NodeValue, PanelItem, PanelNode,
     },
-    subscribed_snapshot::SubscribedSnapshot,
 };
 use sottomano_surfaces::{
-    background_runtime::{background_work::snapshot_subscription, clock::Clock},
+    background_runtime::{background_work::polled_subscription, clock::Clock},
     glyph_icons::{
         icon_glyph::IconGlyph,
         phosphor::{Phosphor, Weight},
@@ -20,9 +19,10 @@ use sottomano_surfaces::{
     hover_cards::{
         hover_card_body::{
             Caption, Section, SectionBody, SectionContent, dictionary_table, headed_table,
-            hover_card_figure_payloads::ThreadCell, hover_card_source_delivery::HoverCard,
+            hover_card_figure_payloads::ThreadCell, shown_hover_card::HoverCard,
         },
         keyed_record_table::{ColumnHeading, TableRecord},
+        latest_source_value::LatestSourceValue,
         value_cells::{LabeledValue, ValueCell},
     },
     indicator_group_identity::NodeName,
@@ -36,7 +36,7 @@ use sottomano_surfaces::{
     },
 };
 use sottomano_system_readings::{
-    DerivedSource, SnapshotFetch, SnapshotSource,
+    Source,
     cpu_memory_compute::{
         cpu_temperature::{
             CoreTemperature, CpuCoreTemperatures, CriticalOnset, Temperature, ThrottleLimit,
@@ -57,8 +57,7 @@ use uom::si::{
 };
 
 use super::{
-    ComputeReadings,
-    chiplet_live_state::ChipletLiveState,
+    chiplet_live_state::{ChipletLiveState, CpuTemperatureFromParent},
     core_grid_sections::{CoreGridSection, PerCoreSample, cpu_ranges},
 };
 use crate::hardware_menu::compute_group::CpuClock;
@@ -187,12 +186,8 @@ pub struct ThermalThrottling {
     pub activity: ThermalThrottleActivity,
 }
 
-impl DerivedSource for ThermalThrottling {
-    type Base = CpuClock;
-
-    const NAME: &'static str = "Thermal throttling";
-
-    fn derive(cpu_clock: &CpuClock) -> Self {
+impl From<&CpuClock> for ThermalThrottling {
+    fn from(cpu_clock: &CpuClock) -> Self {
         ThermalThrottling {
             activity: cpu_clock.thermal_throttle_activity.clone(),
         }
@@ -200,13 +195,15 @@ impl DerivedSource for ThermalThrottling {
 }
 
 pub struct CpuTemperature {
-    pub core_temperatures: SubscribedSnapshot<CpuCoreTemperatures>,
+    pub core_temperatures: LatestSourceValue<CpuCoreTemperatures>,
     pub state: IndicatorState,
 }
 
 #[derive(Debug, Clone)]
 pub enum CpuTemperatureMessage {
-    CoreTemperatures(SnapshotFetch<CpuCoreTemperatures>),
+    CoreTemperatures(
+        Result<Arc<CpuCoreTemperatures>, <CpuCoreTemperatures as Source>::SourceError>,
+    ),
     State(NodeStateMessage),
 }
 
@@ -279,7 +276,7 @@ impl CpuTemperature {
 
 impl PanelNode for CpuTemperature {
     type Message = CpuTemperatureMessage;
-    type FromParent<'parent> = &'parent ComputeReadings;
+    type FromParent<'parent> = CpuTemperatureFromParent<'parent>;
     type ParentState<'parent> = &'parent GroupState;
 
     fn view<'node>(
@@ -292,18 +289,18 @@ impl PanelNode for CpuTemperature {
     ) -> Element<'node, CpuTemperatureMessage> {
         fn value_view<'node>(
             config: &'node Config,
-            readings: &'node ComputeReadings,
+            temperature: &'node LatestSourceValue<Temperature>,
         ) -> Element<'node, CpuTemperatureMessage> {
-            NodeValue::from(&readings.cpu_temperature).view(config, |temperature| {
+            NodeValue::from(temperature).view(config, |temperature| {
                 panel_figures(&config.theme.font, celsius_text(temperature.hottest())).into()
             })
         }
 
         fn icon_view<'node>(
             config: &Config,
-            readings: &ComputeReadings,
+            temperature: &LatestSourceValue<Temperature>,
         ) -> Element<'node, CpuTemperatureMessage> {
-            let look = match readings.cpu_temperature.get() {
+            let look = match temperature.get() {
                 Some(temperature) => StatusLook {
                     severity: temperature.thresholds().level(temperature.hottest()),
                     ..StatusLook::default()
@@ -318,15 +315,15 @@ impl PanelNode for CpuTemperature {
         match placement {
             DrawPlacement::MenuRow(layout) | DrawPlacement::MenuHeader(layout) => MenuRow::new(
                 MenuRowContent::new(self.name().to_string())
-                    .icon(move |_engagement| icon_view(config, from_parent))
-                    .value(value_view(config, from_parent))
+                    .icon(move |_engagement| icon_view(config, from_parent.temperature))
+                    .value(value_view(config, from_parent.temperature))
                     .toggles(self.state.toggles(config, parent_state)),
             )
             .view(layout, menu_metrics(config)),
-            DrawPlacement::PanelItem => PanelItem::new(icon_view(config, from_parent))
-                .value(value_view(config, from_parent))
+            DrawPlacement::PanelItem => PanelItem::new(icon_view(config, from_parent.temperature))
+                .value(value_view(config, from_parent.temperature))
                 .view(&self.state, parent_state, config),
-            DrawPlacement::Handle(_) => value_view(config, from_parent),
+            DrawPlacement::Handle(_) => value_view(config, from_parent.temperature),
         }
     }
 
@@ -339,7 +336,7 @@ impl PanelNode for CpuTemperature {
     ) -> NodeAction<CpuTemperatureMessage> {
         match message {
             CpuTemperatureMessage::CoreTemperatures(delivery) => {
-                self.core_temperatures.receive(delivery, clock);
+                self.core_temperatures.receive_polled(delivery, clock);
                 NodeAction::None
             }
             CpuTemperatureMessage::State(message) => self.state.update(message, parent_state),
@@ -352,7 +349,7 @@ impl PanelNode for CpuTemperature {
         parent_state: Self::ParentState<'_>,
     ) -> Subscription<CpuTemperatureMessage> {
         match self.state.liveness(parent_state) {
-            Liveness::Open => snapshot_subscription::<CpuCoreTemperatures>(
+            Liveness::Open => polled_subscription::<CpuCoreTemperatures>(
                 config
                     .panel_menus
                     .hardware
@@ -378,13 +375,13 @@ impl CardedNode for CpuTemperature {
         from_parent: Self::FromParent<'node>,
         _parent_state: Self::ParentState<'node>,
     ) -> HoverCard {
-        let readings = from_parent;
+        let live = from_parent.live;
         let sections: Vec<Section> = {
-            let live = readings.live();
-            let throttling =
-                readings
-                    .cpu_clock
-                    .derived_section(|throttling: &ThermalThrottling| {
+            let throttling = live
+                .clock
+                .titled_section("Thermal throttling", |cpu_clock_value| {
+                    let throttling = &ThermalThrottling::from(cpu_clock_value);
+                    {
                         let activity = &throttling.activity;
                         let ThermalThrottleActivity::Throttling {
                             package,
@@ -427,9 +424,10 @@ impl CardedNode for CpuTemperature {
                                 once(package_row).chain(core_row),
                             )),
                         }
-                    });
+                    }
+                });
             vec![
-                readings.cpu_temperature.section(temperature_section),
+                from_parent.temperature.section(temperature_section),
                 throttling,
                 self.core_temperatures
                     .section(|temperatures| live.core_temperature_section(temperatures)),

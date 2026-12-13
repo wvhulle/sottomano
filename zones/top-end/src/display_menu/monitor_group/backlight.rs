@@ -14,7 +14,6 @@ use sottomano_panel_nodes::group_indicators::{
         NodeGesture, NodeGestures, NodeStateMessage, PanelItem, PanelNode,
     },
     slider_control::{ControlMessage, SliderControl, SliderShownIndicator},
-    subscribed_snapshot::SubscribedSnapshot,
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
@@ -23,8 +22,9 @@ use sottomano_surfaces::{
         hardware_identity_sections::HardwareIdentity,
         hover_card_body::{
             Caption, Section, SectionBody, SectionContent, dictionary_table,
-            hover_card_source_delivery::HoverCard,
+            shown_hover_card::HoverCard,
         },
+        latest_source_value::LatestSourceValue,
         value_cells::{LabeledValue, ValueCell},
     },
     indicator_group_identity::NodeName,
@@ -84,14 +84,14 @@ impl From<NodeStateMessage> for BacklightMessage {
 
 #[derive(Clone, Copy)]
 pub struct BacklightFromParent<'parent> {
-    pub backlights: &'parent SubscribedSnapshot<Vec<Backlight>>,
+    pub backlights: &'parent LatestSourceValue<Vec<Backlight>>,
     pub outputs: &'parent HashMap<String, OutputInfo>,
 }
 
 impl BacklightSlider {
     pub fn section(
         &self,
-        backlights: &SubscribedSnapshot<Vec<Backlight>>,
+        backlights: &LatestSourceValue<Vec<Backlight>>,
         outputs: &HashMap<String, OutputInfo>,
     ) -> Section {
         backlights.section(|known_backlights| {
@@ -116,7 +116,7 @@ impl BacklightSlider {
 
     fn output_identity(
         &self,
-        backlights: &SubscribedSnapshot<Vec<Backlight>>,
+        backlights: &LatestSourceValue<Vec<Backlight>>,
         outputs: &HashMap<String, OutputInfo>,
     ) -> HardwareIdentity {
         let output = backlights.get().and_then(|known_backlights| {
@@ -267,8 +267,15 @@ impl CardedNode for BacklightSlider {
         _parent_state: Self::ParentState<'node>,
     ) -> HoverCard {
         self.gestures(config, from_parent).hover_card(
-            once(self.section(from_parent.backlights, from_parent.outputs))
-                .chain(self.output_identity(from_parent.backlights, from_parent.outputs)),
+            once(self.section(from_parent.backlights, from_parent.outputs)).chain(
+                self.output_identity(from_parent.backlights, from_parent.outputs)
+                    .into_iter()
+                    .map(|identity_body| {
+                        from_parent
+                            .backlights
+                            .titled_section("Hardware", |_| identity_body)
+                    }),
+            ),
         )
     }
 }

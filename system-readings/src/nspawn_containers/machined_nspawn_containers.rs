@@ -5,15 +5,12 @@ use std::{
     time::{Duration, SystemTime, UNIX_EPOCH},
 };
 
-use futures::Stream;
+use futures::{Stream, StreamExt};
 
 use crate::{
-    SnapshotFetch, SnapshotSource,
+    BackoffSource, PushPolledSource, Source,
     container_runtime_facts::{ContainerMemoryUse, ContainerStartTime},
-    delivery_cadence_drivers::{
-        CarriedRead, ChangeWatchFailure, DeliveryCadence, PeriodicPolling, SamplingNeed,
-        triggered_deliveries_with_recheck,
-    },
+    source_loops::{ChangeWatchFailure, debounced},
     system_protocol_clients::{
         dbus_desktop_buses::SystemBus, sysfs_cgroup_memory::unit_memory_of_process,
     },
@@ -244,31 +241,38 @@ async fn read_container_listing(system_bus: &zbus::Connection) -> NspawnContaine
     }
 }
 
-impl SnapshotSource for NspawnContainersReadout {
-    type Error = ChangeWatchFailure;
-    type StreamInputs = SystemBus;
+impl Source for NspawnContainersReadout {
+    type SourceError = ChangeWatchFailure;
+    type SourceInputs = SystemBus;
 
     const NAME: &'static str = "Nspawn containers";
+}
 
-    fn snapshot_stream(system_bus: SystemBus) -> impl Stream<Item = SnapshotFetch<Self>> + Send {
-        let system_bus = system_bus.connection;
-        triggered_deliveries_with_recheck(
-            machine_set_changes(system_bus.clone()),
+impl PushPolledSource for NspawnContainersReadout {
+    type PollState = ();
+
+    fn change_triggers(
+        system_bus: &Self::SourceInputs,
+    ) -> impl Stream<Item = Result<(), Self::SourceError>> + Send + 'static + use<> {
+        debounced(
+            machine_set_changes(system_bus.connection.clone()),
             TRIGGER_BURST_GAP,
-            PeriodicPolling::every(CONTAINER_POLL_PERIOD),
-            system_bus,
-            |system_bus| async move {
-                let container_listing = read_container_listing(&system_bus).await;
-                CarriedRead {
-                    carried_state: system_bus,
-                    snapshot_fetch: Ok(container_listing),
-                }
-            },
-            |_| SamplingNeed::KeepSampling,
         )
+        .map(|trigger| trigger.map_err(ChangeWatchFailure::from))
     }
 
-    fn delivery_cadence(&self) -> DeliveryCadence {
-        DeliveryCadence::LivePushWithRecheck(PeriodicPolling::every(CONTAINER_POLL_PERIOD))
+    async fn poll(
+        system_bus: &Self::SourceInputs,
+        _poll_state: &mut (),
+    ) -> Result<Self, Self::SourceError> {
+        Ok(read_container_listing(&system_bus.connection).await)
     }
+
+    fn poll_period(&self) -> Duration {
+        CONTAINER_POLL_PERIOD
+    }
+}
+
+impl BackoffSource for NspawnContainersReadout {
+    const RETRY_DELAY: Duration = CONTAINER_POLL_PERIOD;
 }

@@ -1,17 +1,17 @@
 use std::ops::RangeInclusive;
 
-use futures::Stream;
+use futures::{Stream, StreamExt};
 use uom::si::{f64::ThermodynamicTemperature, thermodynamic_temperature};
 use zbus::{Connection, proxy, proxy::CacheProperties};
 
 use crate::{
-    SnapshotFetch, SnapshotSource,
-    backing_service_availability::AvailabilityStreams,
-    delivery_cadence_drivers::{ChangeTriggerStreams, DeliveryCadence},
+    PushedSource, Source,
+    backing_service_availability::Availability,
+    source_loops::ChangeTriggerStreams,
     system_protocol_clients::{
         dbus_change_signals::{change_triggers, properties_changed_rule},
         dbus_desktop_buses::{BusReadError, SessionBus, name_owned},
-        protocol_peer_reconnects::subscribed,
+        peer_subscription::subscribed,
     },
 };
 
@@ -43,24 +43,32 @@ pub struct ColorTemperature {
     pub temperature: ThermodynamicTemperature,
 }
 
-impl SnapshotSource for ColorTemperature {
-    type Error = BusReadError;
-    type StreamInputs = SessionBus;
+impl Source for ColorTemperature {
+    type SourceError = BusReadError;
+    type SourceInputs = SessionBus;
 
     const NAME: &'static str = "Screen dimming";
 
-    fn snapshot_stream(session_bus: SessionBus) -> impl Stream<Item = SnapshotFetch<Self>> + Send {
-        name_owned(session_bus.connection.clone(), RELAY_SERVICE).while_available(
-            move || {
-                let session_bus = session_bus.clone();
-                subscribed(session_bus, relay_changes)
-            },
-            || Err(BusReadError::Absent),
-        )
+    fn gate(
+        inputs: &Self::SourceInputs,
+    ) -> impl Stream<Item = Result<(), Self::SourceError>> + Send + 'static + use<> {
+        let session_bus: SessionBus = inputs.clone();
+        name_owned(session_bus.connection.clone(), RELAY_SERVICE).map(|availability| {
+            match availability {
+                Availability::Available => Ok(()),
+                Availability::Unavailable => Err(BusReadError::Absent),
+            }
+        })
     }
+}
 
-    fn delivery_cadence(&self) -> DeliveryCadence {
-        DeliveryCadence::LivePush
+impl PushedSource for ColorTemperature {
+    fn pushed_values(
+        inputs: Self::SourceInputs,
+    ) -> impl Stream<Item = Result<Self, Self::SourceError>> + Send + 'static {
+        let session_bus: SessionBus = inputs;
+        let session_bus = session_bus.clone();
+        subscribed(session_bus, relay_changes)
     }
 }
 

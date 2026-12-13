@@ -12,12 +12,13 @@ use sottomano_panel_nodes::group_indicators::{
         CardedNode, DrawPlacement, GroupState, IndicatorState, NodeAction, NodeStateMessage,
         NodeValue, PanelItem, PanelNode, Presence,
     },
-    subscribed_snapshot::SubscribedSnapshot,
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
     glyph_icons::phosphor::{Phosphor, Weight},
-    hover_cards::hover_card_body::hover_card_source_delivery::HoverCard,
+    hover_cards::{
+        hover_card_body::shown_hover_card::HoverCard, latest_source_value::LatestSourceValue,
+    },
     indicator_group_identity::NodeName,
     localized_text::{localized_durations::duration_text, localized_quantities::Quantity},
     shell_theme::{
@@ -26,8 +27,10 @@ use sottomano_surfaces::{
     },
 };
 use sottomano_system_readings::{
-    SnapshotSource,
-    systemd_units_journal::boot_timeline::{BootTimeline, PreviousBootComparison},
+    Source,
+    systemd_units_journal::boot_timeline::{
+        BootTimeline, LoginStartup, PreviousBootComparison, SlowSystemUnits, SlowUserUnits,
+    },
 };
 use sottomano_toml_config::{Config, severity::Severity};
 
@@ -61,14 +64,14 @@ pub struct BootDuration {
 }
 
 impl BootDuration {
-    pub fn presence(&self, boot: &SubscribedSnapshot<BootTimeline>) -> Presence {
+    pub fn presence(&self, boot: &LatestSourceValue<BootTimeline>) -> Presence {
         snapshot_presence(boot, |_timeline| Presence::Listed)
     }
 }
 
 impl PanelNode for BootDuration {
     type Message = NodeStateMessage;
-    type FromParent<'parent> = &'parent SubscribedSnapshot<BootTimeline>;
+    type FromParent<'parent> = &'parent LatestSourceValue<BootTimeline>;
     type ParentState<'parent> = &'parent GroupState;
 
     fn view<'node>(
@@ -81,7 +84,7 @@ impl PanelNode for BootDuration {
     ) -> Element<'node, NodeStateMessage> {
         fn value_view<'node>(
             config: &'node Config,
-            boot: &'node SubscribedSnapshot<BootTimeline>,
+            boot: &'node LatestSourceValue<BootTimeline>,
             look: StatusLook,
         ) -> Element<'node, NodeStateMessage> {
             let locale = config.calendar.locale;
@@ -159,7 +162,9 @@ impl CardedNode for BootDuration {
         let boot = from_parent;
         self.gestures(config, from_parent).hover_card([
             boot.section(boot_timeline_section),
-            boot.derived_section(login_startup_section),
+            boot.titled_section("After boot", |boot_timeline| {
+                login_startup_section(&LoginStartup::from(boot_timeline))
+            }),
         ])
     }
 }
@@ -169,14 +174,14 @@ pub struct StartupUnits {
 }
 
 impl StartupUnits {
-    pub fn presence(&self, boot: &SubscribedSnapshot<BootTimeline>) -> Presence {
+    pub fn presence(&self, boot: &LatestSourceValue<BootTimeline>) -> Presence {
         match NodeValue::from(boot).unlisted_while_missing() {
             NodeValue::Missing(cause) => cause.presence(),
             NodeValue::Fresh(_) | NodeValue::Stale(_) | NodeValue::Valueless => Presence::Listed,
         }
     }
 
-    fn badge(&self, boot: &SubscribedSnapshot<BootTimeline>) -> ReadoutBadge {
+    fn badge(&self, boot: &LatestSourceValue<BootTimeline>) -> ReadoutBadge {
         match boot.get().map_or(0, |timeline| {
             StartupUnitsTimeline { timeline }.slow_unit_count()
         }) {
@@ -188,7 +193,7 @@ impl StartupUnits {
 
 impl PanelNode for StartupUnits {
     type Message = NodeStateMessage;
-    type FromParent<'parent> = &'parent SubscribedSnapshot<BootTimeline>;
+    type FromParent<'parent> = &'parent LatestSourceValue<BootTimeline>;
     type ParentState<'parent> = &'parent GroupState;
 
     fn view<'node>(
@@ -201,7 +206,7 @@ impl PanelNode for StartupUnits {
     ) -> Element<'node, NodeStateMessage> {
         fn value_view<'node>(
             config: &'node Config,
-            boot: &'node SubscribedSnapshot<BootTimeline>,
+            boot: &'node LatestSourceValue<BootTimeline>,
         ) -> Element<'node, NodeStateMessage> {
             NodeValue::from(boot)
                 .unlisted_while_missing()
@@ -268,8 +273,12 @@ impl CardedNode for StartupUnits {
     ) -> HoverCard {
         let boot = from_parent;
         self.gestures(config, from_parent).hover_card([
-            boot.derived_section(slow_system_units_section),
-            boot.derived_section(slow_user_units_section),
+            boot.titled_section("Slowest system units at boot", |boot_timeline| {
+                slow_system_units_section(&SlowSystemUnits::from(boot_timeline))
+            }),
+            boot.titled_section("Slowest user units at login", |boot_timeline| {
+                slow_user_units_section(&SlowUserUnits::from(boot_timeline))
+            }),
         ])
     }
 }

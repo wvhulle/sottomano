@@ -1,6 +1,6 @@
 use sottomano_surfaces::glyph_icons::phosphor::{Phosphor, Weight};
 use sottomano_system_readings::home_assistant_entities::{
-    HomeEntity,
+    EntityIcon, HomeEntity,
     entity_controls::{EntityControl, LevelKind, TriggerKind, entity_domain},
 };
 
@@ -129,29 +129,30 @@ pub fn entity_glyph(entity: &HomeEntity) -> Phosphor {
     if entity.control == EntityControl::Unavailable {
         return kind_glyph(entity);
     }
-    entity
-        .icon_name
-        .as_deref()
-        .and_then(material_icon_glyph)
-        .unwrap_or_else(|| kind_glyph(entity))
+    match &entity.icon {
+        EntityIcon::Named(icon_name) => {
+            material_icon_glyph(icon_name).unwrap_or_else(|| kind_glyph(entity))
+        }
+        EntityIcon::DomainDefault => kind_glyph(entity),
+    }
 }
 
 #[cfg(test)]
 mod entity_glyph_tests {
     use sottomano_surfaces::glyph_icons::phosphor::{Phosphor, Weight};
     use sottomano_system_readings::home_assistant_entities::{
-        HomeEntity,
+        EntityIcon, HomeEntity,
         entity_controls::{EntityControl, EntityPower},
     };
 
     use super::{entity_glyph, material_icon_glyph};
 
-    fn porch_light(icon_name: Option<&str>, control: EntityControl) -> HomeEntity {
+    fn porch_light(icon: EntityIcon, control: EntityControl) -> HomeEntity {
         HomeEntity {
             entity_id: "light.porch".to_owned(),
             friendly_name: "Porch".to_owned(),
             state_text: "on".to_owned(),
-            icon_name: icon_name.map(str::to_owned),
+            icon,
             control,
         }
     }
@@ -182,12 +183,12 @@ mod entity_glyph_tests {
 
     #[test]
     fn lights_without_a_resolved_icon_keep_the_bulb() {
-        for icon_name in [None, Some("mdi:zodiac-leo")] {
+        for icon in [
+            EntityIcon::DomainDefault,
+            EntityIcon::Named("mdi:zodiac-leo".to_owned()),
+        ] {
             assert_eq!(
-                entity_glyph(&porch_light(
-                    icon_name,
-                    EntityControl::Switch(EntityPower::On)
-                )),
+                entity_glyph(&porch_light(icon, EntityControl::Switch(EntityPower::On))),
                 Phosphor::Lightbulb(Weight::Regular)
             );
         }
@@ -197,7 +198,7 @@ mod entity_glyph_tests {
     fn unavailable_entity_keeps_the_warning_over_its_icon() {
         assert_eq!(
             entity_glyph(&porch_light(
-                Some("mdi:desk-lamp"),
+                EntityIcon::Named("mdi:desk-lamp".to_owned()),
                 EntityControl::Unavailable
             )),
             Phosphor::WarningCircle(Weight::Regular)

@@ -1,4 +1,4 @@
-use std::path::PathBuf;
+use std::sync::Arc;
 
 use corredo::{
     data_tables::ColumnHeading,
@@ -11,17 +11,17 @@ use sottomano_panel_nodes::group_indicators::{
         BusLink, CardedNode, DrawPlacement, GroupState, IndicatorState, Liveness, NodeAction,
         NodeStateMessage, NodeValue, PanelItem, PanelNode, Presence,
     },
-    subscribed_snapshot::SubscribedSnapshot,
 };
 use sottomano_surfaces::{
-    background_runtime::clock::Clock,
+    background_runtime::{background_work::polled_subscription, clock::Clock},
     glyph_icons::phosphor::{Phosphor, Weight},
     hover_cards::{
         hover_card_body::{
             Caption, SectionBody, SectionContent, dictionary_table, headed_table,
-            hover_card_source_delivery::HoverCard,
+            shown_hover_card::HoverCard,
         },
         keyed_record_table::TableRecord,
+        latest_source_value::LatestSourceValue,
         value_cells::LabeledValue,
     },
     indicator_group_identity::NodeName,
@@ -32,7 +32,7 @@ use sottomano_surfaces::{
     },
 };
 use sottomano_system_readings::{
-    SnapshotFetch, SnapshotSource,
+    Source,
     ai_usage_spend::{
         openrouter_credits::{
             CreditStanding, LimitReset, OpenRouterKeyLimits, OpenRouterStrictBudget,
@@ -113,7 +113,7 @@ fn budget_severity(budget: &OpenRouterStrictBudget) -> Severity {
 }
 
 pub struct StrictBudget {
-    pub budget: SubscribedSnapshot<OpenRouterStrictBudget>,
+    pub budget: LatestSourceValue<OpenRouterStrictBudget>,
     pub management_key: StoredSecret,
     pub state: IndicatorState,
     pub system_bus: BusLink<SystemBus>,
@@ -121,7 +121,7 @@ pub struct StrictBudget {
 
 #[derive(Debug, Clone)]
 pub enum StrictBudgetMessage {
-    Budget(SnapshotFetch<OpenRouterStrictBudget>),
+    Budget(Result<Arc<OpenRouterStrictBudget>, <OpenRouterStrictBudget as Source>::SourceError>),
     State(NodeStateMessage),
 }
 
@@ -214,7 +214,7 @@ impl PanelNode for StrictBudget {
     ) -> NodeAction<StrictBudgetMessage> {
         match message {
             StrictBudgetMessage::Budget(delivery) => {
-                self.budget.receive(delivery, clock);
+                self.budget.receive_polled(delivery, clock);
                 let Some(budget) = self.budget.get() else {
                     return NodeAction::None;
                 };
@@ -241,10 +241,12 @@ impl PanelNode for StrictBudget {
             Liveness::Closed => Subscription::none(),
             Liveness::Open | Liveness::Shown => self
                 .system_bus
-                .keyed_snapshot_subscription::<OpenRouterStrictBudget, PathBuf>(
-                    management_key.clone(),
-                    |bus, inputs| OnBus { bus, inputs },
-                )
+                .subscription(|bus| {
+                    let subscription_key = management_key.clone();
+                    let inputs = subscription_key.clone();
+                    polled_subscription::<OpenRouterStrictBudget>(OnBus { bus, inputs })
+                        .with(subscription_key)
+                })
                 .map(|(_management_key, delivery)| StrictBudgetMessage::Budget(delivery)),
         }
     }
@@ -264,7 +266,10 @@ impl CardedNode for StrictBudget {
     ) -> HoverCard {
         self.gestures(config, from_parent).hover_card([
             self.budget.section(strict_budget_section),
-            self.budget.derived_section(key_limits_section),
+            self.budget
+                .titled_section("API key limits", |budget_value| {
+                    key_limits_section(&OpenRouterKeyLimits::from(budget_value))
+                }),
         ])
     }
 }

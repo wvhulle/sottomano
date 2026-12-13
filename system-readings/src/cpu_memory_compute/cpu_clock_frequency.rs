@@ -11,13 +11,12 @@ use super::{
     kernel_frequency_limit_causes::{CoreLimitCauses, FrequencyLimitCause, core_limit_causes},
 };
 use crate::{
-    SnapshotFetch, SnapshotSource,
-    backing_service_availability::{Availability, AvailabilityStreams},
-    delivery_cadence_drivers::{DeliveryCadence, PeriodicPolling},
+    PolledSource, Source,
+    blocking_background_work::{PreparedOnce, blocking_poll_carrying},
     system_protocol_clients::sysfs_attribute_reads::FileReadError,
 };
 
-const CPU_CLOCK_POLLING: PeriodicPolling = PeriodicPolling::every(CLOCK_POLLING_PERIOD);
+const CPU_CLOCK_POLLING: Duration = CLOCK_POLLING_PERIOD;
 
 const CLOCK_POLLING_PERIOD: Duration = Duration::from_secs(3);
 
@@ -74,7 +73,7 @@ pub struct CpuClock {
 }
 
 #[derive(Debug)]
-struct ClockProbe {
+pub struct ClockProbe {
     topology: CpuTopology,
     throttle_baseline: ThrottleBaseline,
 }
@@ -157,35 +156,40 @@ impl CpuClock {
     }
 }
 
-impl SnapshotSource for CpuClock {
-    type Error = FileReadError;
-    type StreamInputs = ();
+impl Source for CpuClock {
+    type SourceError = FileReadError;
+    type SourceInputs = ();
 
     const NAME: &'static str = "CPU clock";
 
-    fn snapshot_stream((): ()) -> impl Stream<Item = SnapshotFetch<Self>> + Send {
-        let exposed = async {
+    fn gate(
+        (): &Self::SourceInputs,
+    ) -> impl Stream<Item = Result<(), Self::SourceError>> + Send + 'static + use<> {
+        stream::once(async {
             match spawn_blocking(core_freqs).await {
-                Ok(cores) if !cores.is_empty() => Availability::Available,
-                Ok(_) | Err(_) => Availability::Unavailable,
+                Ok(cores) if !cores.is_empty() => Ok(()),
+                Ok(_) | Err(_) => Err(FileReadError::Missing("CPU frequency scaling")),
             }
-        };
-        stream::once(exposed).while_available(
-            move || {
-                CPU_CLOCK_POLLING.blocking_poll_deliveries_carrying(
-                    || ClockProbe {
-                        topology: CpuTopology::detect(),
-                        throttle_baseline: ThrottleBaseline::default(),
-                    },
-                    read_cpu_clock,
-                )
-            },
-            || Err(FileReadError::Missing("CPU frequency scaling")),
-        )
+        })
     }
+}
 
-    fn delivery_cadence(&self) -> DeliveryCadence {
-        DeliveryCadence::PeriodicPolling(CPU_CLOCK_POLLING)
+impl PolledSource for CpuClock {
+    const POLL_PERIOD: Duration = CPU_CLOCK_POLLING;
+
+    type PollState = PreparedOnce<ClockProbe>;
+
+    async fn poll(
+        (): &Self::SourceInputs,
+        clock_probe: &mut PreparedOnce<ClockProbe>,
+    ) -> Result<Self, Self::SourceError> {
+        blocking_poll_carrying(clock_probe, |clock_probe| {
+            read_cpu_clock(clock_probe.prepared_with(|| ClockProbe {
+                topology: CpuTopology::detect(),
+                throttle_baseline: ThrottleBaseline::default(),
+            }))
+        })
+        .await
     }
 }
 

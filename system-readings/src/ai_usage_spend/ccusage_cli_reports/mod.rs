@@ -20,7 +20,7 @@ use crate::{
         usage_quota::Quota,
     },
     backing_service_availability::Availability,
-    delivery_cadence_drivers::{ChangeWatchFailure, RereadSchedule},
+    source_loops::{ChangeWatchFailure, RereadSchedule},
     system_protocol_clients::{
         inotify_directory_changes::{WatchTarget, changes},
         json_decode_failures::JsonDecodeFailure,

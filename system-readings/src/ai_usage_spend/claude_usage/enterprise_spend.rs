@@ -8,25 +8,24 @@ use serde::Deserialize;
 use uom::si::{f64::Ratio, ratio::percent};
 
 use super::{
-    Error, ExtraStatus, LoginKind, login_polls,
+    Error, ExtraStatus, LoginKind, login_online_gate,
     oauth_usage_api::{self, PlanReply},
     title_case,
 };
 use crate::{
-    SnapshotFetch, SnapshotSource,
+    PolledSource, Source,
     ai_usage_spend::{
         calendar_spend_forecast::CalendarSpan,
         spend_money::{Money, minor_units_money},
         usage_quota::Quota,
     },
-    delivery_cadence_drivers::{DeliveryCadence, PeriodicPolling},
     system_protocol_clients::{
         dbus_desktop_buses::{OnBus, SystemBus},
         http_json_client::HttpJsonClient,
     },
 };
 
-const CLAUDE_ENTERPRISE_POLLING: PeriodicPolling = PeriodicPolling::every(Duration::from_mins(5));
+const CLAUDE_ENTERPRISE_POLLING: Duration = Duration::from_mins(5);
 
 #[derive(Deserialize)]
 struct Usage {
@@ -107,25 +106,29 @@ impl From<Organization> for ClaudeOrganization {
     }
 }
 
-impl SnapshotSource for ClaudeOrganization {
-    type Error = Error;
-    type StreamInputs = OnBus<SystemBus, PathBuf>;
+impl Source for ClaudeOrganization {
+    type SourceError = Error;
+    type SourceInputs = OnBus<SystemBus, PathBuf>;
 
     const NAME: &'static str = "Claude organization";
 
-    fn snapshot_stream(
-        inputs: Self::StreamInputs,
-    ) -> impl Stream<Item = SnapshotFetch<Self>> + Send {
-        login_polls(
-            CLAUDE_ENTERPRISE_POLLING,
-            inputs,
-            LoginKind::Enterprise,
-            Self::poll,
-        )
+    fn gate(
+        account: &Self::SourceInputs,
+    ) -> impl Stream<Item = Result<(), Self::SourceError>> + Send + 'static + use<> {
+        login_online_gate(account, LoginKind::Enterprise)
     }
+}
 
-    fn delivery_cadence(&self) -> DeliveryCadence {
-        DeliveryCadence::PeriodicPolling(CLAUDE_ENTERPRISE_POLLING)
+impl PolledSource for ClaudeOrganization {
+    const POLL_PERIOD: Duration = CLAUDE_ENTERPRISE_POLLING;
+
+    type PollState = HttpJsonClient;
+
+    async fn poll(
+        account: &Self::SourceInputs,
+        http_client: &mut HttpJsonClient,
+    ) -> Result<Self, Self::SourceError> {
+        Self::poll(http_client.clone(), account.inputs.clone()).await
     }
 }
 
@@ -138,25 +141,29 @@ impl ClaudeOrganization {
     }
 }
 
-impl SnapshotSource for ClaudeEnterpriseSpend {
-    type Error = Error;
-    type StreamInputs = OnBus<SystemBus, PathBuf>;
+impl Source for ClaudeEnterpriseSpend {
+    type SourceError = Error;
+    type SourceInputs = OnBus<SystemBus, PathBuf>;
 
     const NAME: &'static str = "Enterprise credit spend";
 
-    fn snapshot_stream(
-        inputs: Self::StreamInputs,
-    ) -> impl Stream<Item = SnapshotFetch<Self>> + Send {
-        login_polls(
-            CLAUDE_ENTERPRISE_POLLING,
-            inputs,
-            LoginKind::Enterprise,
-            Self::poll,
-        )
+    fn gate(
+        account: &Self::SourceInputs,
+    ) -> impl Stream<Item = Result<(), Self::SourceError>> + Send + 'static + use<> {
+        login_online_gate(account, LoginKind::Enterprise)
     }
+}
 
-    fn delivery_cadence(&self) -> DeliveryCadence {
-        DeliveryCadence::PeriodicPolling(CLAUDE_ENTERPRISE_POLLING)
+impl PolledSource for ClaudeEnterpriseSpend {
+    const POLL_PERIOD: Duration = CLAUDE_ENTERPRISE_POLLING;
+
+    type PollState = HttpJsonClient;
+
+    async fn poll(
+        account: &Self::SourceInputs,
+        http_client: &mut HttpJsonClient,
+    ) -> Result<Self, Self::SourceError> {
+        Self::poll(http_client.clone(), account.inputs.clone()).await
     }
 }
 

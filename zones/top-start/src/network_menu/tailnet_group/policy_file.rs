@@ -1,3 +1,5 @@
+use std::sync::Arc;
+
 use corredo::{
     popovers::{MenuRow, MenuRowContent},
     theming::text_color,
@@ -8,7 +10,7 @@ use sottomano_panel_nodes::group_indicators::node_tree::{
     NodeStateMessage, PanelItem, PanelNode, Presence,
 };
 use sottomano_surfaces::{
-    background_runtime::clock::Clock,
+    background_runtime::{background_work::polled_subscription, clock::Clock},
     glyph_icons::{
         icon_glyph::IconGlyph,
         phosphor::{Phosphor, Weight},
@@ -16,25 +18,29 @@ use sottomano_surfaces::{
     },
     hover_cards::{
         hover_card_body::{
-            Caption, Section, SectionBadge, SectionBody, SectionContent, dictionary_table,
-            headed_table, hover_card_source_delivery::HoverCard,
+            Caption, Section, SectionBody, SectionContent, dictionary_table, headed_table,
+            shown_hover_card::HoverCard,
         },
         keyed_record_table::{ColumnHeading, TableRecord},
+        latest_source_value::LatestSourceValue,
         value_cells::{LabeledValue, ValueCell},
     },
     indicator_group_identity::NodeName,
     shell_theme::menu_row_metrics::menu_metrics,
 };
 use sottomano_system_readings::{
-    DerivedSource, SnapshotFetch,
-    network_connectivity::tailscale_policy_file::{
-        ACCESS_CONTROLS_URL, PolicyRule, PolicySshAction, PolicySshRule, TailscalePolicyFile,
+    Source,
+    network_connectivity::{
+        tailscale_policy_file::{
+            ACCESS_CONTROLS_URL, PolicyRule, PolicySshAction, PolicySshRule, TailscalePolicyFile,
+        },
+        tailscale_status::Tailscale,
     },
     system_protocol_clients::dbus_desktop_buses::{OnBus, SystemBus},
 };
 use sottomano_toml_config::Config;
 
-use super::{TailnetReadings, policy_file_access::PolicyFileAccess, running_presence};
+use super::{policy_file_access::PolicyFileAccess, running_presence};
 
 pub const ADMINISTRATION_TITLE: &str = "Administration";
 
@@ -69,12 +75,8 @@ pub struct PolicyGrants {
     pub rules: Vec<PolicyRule>,
 }
 
-impl DerivedSource for PolicyGrants {
-    type Base = TailscalePolicyFile;
-
-    const NAME: &'static str = "Grants";
-
-    fn derive(policy_file: &TailscalePolicyFile) -> Self {
+impl From<&TailscalePolicyFile> for PolicyGrants {
+    fn from(policy_file: &TailscalePolicyFile) -> Self {
         PolicyGrants {
             rules: policy_file.grant_rules.clone(),
         }
@@ -85,12 +87,8 @@ pub struct PolicyAcls {
     pub rules: Vec<PolicyRule>,
 }
 
-impl DerivedSource for PolicyAcls {
-    type Base = TailscalePolicyFile;
-
-    const NAME: &'static str = "ACLs";
-
-    fn derive(policy_file: &TailscalePolicyFile) -> Self {
+impl From<&TailscalePolicyFile> for PolicyAcls {
+    fn from(policy_file: &TailscalePolicyFile) -> Self {
         PolicyAcls {
             rules: policy_file.acl_rules.clone(),
         }
@@ -101,12 +99,8 @@ pub struct PolicySshRules {
     pub rules: Vec<PolicySshRule>,
 }
 
-impl DerivedSource for PolicySshRules {
-    type Base = TailscalePolicyFile;
-
-    const NAME: &'static str = "SSH rules";
-
-    fn derive(policy_file: &TailscalePolicyFile) -> Self {
+impl From<&TailscalePolicyFile> for PolicySshRules {
+    fn from(policy_file: &TailscalePolicyFile) -> Self {
         PolicySshRules {
             rules: policy_file.ssh_rules.clone(),
         }
@@ -180,7 +174,7 @@ pub struct PolicyFile {
 
 #[derive(Debug, Clone)]
 pub enum PolicyFileMessage {
-    Fetched(SnapshotFetch<TailscalePolicyFile>),
+    Fetched(Result<Arc<TailscalePolicyFile>, <TailscalePolicyFile as Source>::SourceError>),
     State(NodeStateMessage),
 }
 
@@ -193,9 +187,9 @@ impl From<NodeStateMessage> for PolicyFileMessage {
 impl PolicyFile {
     pub const NAME: &str = "Policy file";
 
-    pub fn presence(&self, readings: &TailnetReadings) -> Presence {
+    pub fn presence(&self, tailscale: &LatestSourceValue<Tailscale>) -> Presence {
         match &self.access {
-            PolicyFileAccess::ApiToken { .. } => running_presence(&readings.tailscale),
+            PolicyFileAccess::ApiToken { .. } => running_presence(tailscale),
             PolicyFileAccess::NoApiToken => Presence::Unlisted,
         }
     }
@@ -203,7 +197,7 @@ impl PolicyFile {
 
 impl PanelNode for PolicyFile {
     type Message = PolicyFileMessage;
-    type FromParent<'parent> = &'parent TailnetReadings;
+    type FromParent<'parent> = &'parent LatestSourceValue<Tailscale>;
     type ParentState<'parent> = &'parent GroupState;
 
     fn view<'node>(
@@ -243,7 +237,7 @@ impl PanelNode for PolicyFile {
         match message {
             PolicyFileMessage::Fetched(delivery) => {
                 if let PolicyFileAccess::ApiToken { policy_file, .. } = &mut self.access {
-                    policy_file.receive(delivery, clock);
+                    policy_file.receive_polled(delivery, clock);
                 }
                 NodeAction::None
             }
@@ -262,10 +256,12 @@ impl PanelNode for PolicyFile {
         match (self.state.liveness(parent_state), &self.access) {
             (Liveness::Open, PolicyFileAccess::ApiToken { token_path, .. }) => self
                 .system_bus
-                .keyed_snapshot_subscription::<TailscalePolicyFile, _>(
-                    token_path.clone(),
-                    |bus, inputs| OnBus { bus, inputs },
-                )
+                .subscription(|bus| {
+                    let subscription_key = token_path.clone();
+                    let inputs = subscription_key.clone();
+                    polled_subscription::<TailscalePolicyFile>(OnBus { bus, inputs })
+                        .with(subscription_key)
+                })
                 .map(|(_, delivery)| PolicyFileMessage::Fetched(delivery)),
             (Liveness::Shown | Liveness::Closed, _)
             | (Liveness::Open, PolicyFileAccess::NoApiToken) => Subscription::none(),
@@ -286,22 +282,24 @@ impl CardedNode for PolicyFile {
         _parent_state: Self::ParentState<'node>,
     ) -> HoverCard {
         let sections = match &self.access {
-            PolicyFileAccess::NoApiToken => vec![Section {
-                title: ADMINISTRATION_TITLE,
-                badge: SectionBadge::ShellBuilt,
-                body: SectionBody {
-                    caption: Caption::Uncaptioned,
-                    content: SectionContent::Paragraph(
-                        "set a Tailscale API token to read the policy file".into(),
-                    ),
-                },
-            }],
+            PolicyFileAccess::NoApiToken => vec![Section::note(
+                ADMINISTRATION_TITLE,
+                "set a Tailscale API token to read the policy file",
+            )],
             PolicyFileAccess::ApiToken { policy_file, .. } => vec![
                 policy_file.section(tailscale_policy_file_section),
-                policy_file
-                    .derived_section(|grants: &PolicyGrants| policy_rule_section(&grants.rules)),
-                policy_file.derived_section(|acls: &PolicyAcls| policy_rule_section(&acls.rules)),
-                policy_file.derived_section(|ssh: &PolicySshRules| policy_ssh_section(&ssh.rules)),
+                policy_file.titled_section("Grants", |policy_file_value| {
+                    let grants = &PolicyGrants::from(policy_file_value);
+                    policy_rule_section(&grants.rules)
+                }),
+                policy_file.titled_section("ACLs", |policy_file_value| {
+                    let acls = &PolicyAcls::from(policy_file_value);
+                    policy_rule_section(&acls.rules)
+                }),
+                policy_file.titled_section("SSH rules", |policy_file_value| {
+                    let ssh = &PolicySshRules::from(policy_file_value);
+                    policy_ssh_section(&ssh.rules)
+                }),
             ],
         };
         self.gestures(config, from_parent).hover_card(sections)

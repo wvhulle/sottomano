@@ -24,7 +24,7 @@ use sottomano_surfaces::{
     },
     hover_cards::{
         MouseGesture,
-        hover_card_body::{SectionBody, dictionary_table, hover_card_source_delivery::HoverCard},
+        hover_card_body::{SectionBody, dictionary_table, shown_hover_card::HoverCard},
         value_cells::LabeledValue,
     },
     indicator_group_identity::NodeName,
@@ -37,11 +37,11 @@ use sottomano_surfaces::{
 };
 use sottomano_system_commands::voice_dictation_input::notulist_dictation_commands::send_dictation_command;
 use sottomano_system_readings::{
-    SnapshotSource, voice_dictation_input::notulist_dbus_dictation::NotulistDictation,
+    Source, voice_dictation_input::notulist_dbus_dictation::NotulistDictation,
 };
 use sottomano_toml_config::{Config, severity::Severity};
 
-use super::{DICTATION_GLYPH, VoiceReadings, speech_model::model_load_error_rows};
+use super::{DICTATION_GLYPH, VoiceRowFromParent, speech_model::model_load_error_rows};
 
 const fn phase_text(phase: &DictationPhase) -> &'static str {
     match phase {
@@ -190,9 +190,9 @@ impl DictationPhaseSwitch {
     fn value_view<'node>(
         &'node self,
         config: &'node Config,
-        input: &'node VoiceReadings,
+        input: VoiceRowFromParent<'node>,
     ) -> Element<'node, DictationPhaseMessage> {
-        NodeValue::from(&input.dictation).view(config, |_| {
+        NodeValue::from(input.dictation).view(config, |_| {
             self.gestures(config, input).power_glyph().view(config)
         })
     }
@@ -200,7 +200,7 @@ impl DictationPhaseSwitch {
 
 impl PanelNode for DictationPhaseSwitch {
     type Message = DictationPhaseMessage;
-    type FromParent<'parent> = &'parent VoiceReadings;
+    type FromParent<'parent> = VoiceRowFromParent<'parent>;
     type ParentState<'parent> = &'parent GroupState;
 
     fn view<'node>(
@@ -213,10 +213,10 @@ impl PanelNode for DictationPhaseSwitch {
     ) -> Element<'node, DictationPhaseMessage> {
         fn icon_view<'node>(
             config: &Config,
-            readings: &VoiceReadings,
+            row_input: VoiceRowFromParent<'_>,
         ) -> Element<'node, DictationPhaseMessage> {
             let size = config.theme.font.icon_size_px;
-            match readings.dictation.get() {
+            match row_input.dictation.get() {
                 Some(dictation) => status_glyph(
                     IconGlyph::from(phase_glyph(&dictation.phase)),
                     phase_look(&dictation.phase),
@@ -294,8 +294,8 @@ impl CardedNode for DictationPhaseSwitch {
         from_parent: Self::FromParent<'node>,
         _parent_state: Self::ParentState<'node>,
     ) -> HoverCard {
-        let readings = from_parent;
-        let sections = { readings.dictation.section(notulist_dictation_section) };
+        let row_input = from_parent;
+        let sections = { row_input.dictation.section(notulist_dictation_section) };
         self.gestures(config, from_parent).hover_card([sections])
     }
 }

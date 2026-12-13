@@ -1,13 +1,12 @@
 use std::time::Duration;
 
-use futures::Stream;
+use futures::{Stream, StreamExt};
 use serde::Deserialize;
 use situo_client::GeoCoordinates;
 
 use super::Error;
 use crate::{
-    SnapshotFetch, SnapshotSource,
-    delivery_cadence_drivers::{DeliveryCadence, PeriodicPolling},
+    PolledSource, Source,
     network_connectivity::internet_connectivity_gate,
     system_protocol_clients::{
         dbus_desktop_buses::{OnBus, SystemBus},
@@ -15,7 +14,7 @@ use crate::{
     },
 };
 
-const POLLEN_POLLING: PeriodicPolling = PeriodicPolling::every(Duration::from_mins(30));
+const POLLEN_POLLING: Duration = Duration::from_mins(30);
 
 #[derive(Deserialize)]
 struct AirQuality {
@@ -126,30 +125,30 @@ impl Pollen {
     }
 }
 
-impl SnapshotSource for Pollen {
-    type Error = Error;
-    type StreamInputs = OnBus<SystemBus, GeoCoordinates>;
+impl Source for Pollen {
+    type SourceError = Error;
+    type SourceInputs = OnBus<SystemBus, GeoCoordinates>;
 
     const NAME: &'static str = "Pollen";
 
-    fn snapshot_stream(
-        OnBus {
-            bus: system_bus,
-            inputs,
-        }: Self::StreamInputs,
-    ) -> impl Stream<Item = SnapshotFetch<Self>> + Send {
-        let http_client = HttpJsonClient::default();
-        internet_connectivity_gate::while_online(system_bus, move || {
-            let http_client = http_client.clone();
-            POLLEN_POLLING.poll_deliveries(move || {
-                let http_client = http_client.clone();
-                async move { Self::poll(&http_client, inputs).await }
-            })
-        })
+    fn gate(
+        inputs: &Self::SourceInputs,
+    ) -> impl Stream<Item = Result<(), Self::SourceError>> + Send + 'static + use<> {
+        internet_connectivity_gate::online_gate(inputs.bus.clone())
+            .map(|access| access.map_err(Self::SourceError::from))
     }
+}
 
-    fn delivery_cadence(&self) -> DeliveryCadence {
-        DeliveryCadence::PeriodicPolling(POLLEN_POLLING)
+impl PolledSource for Pollen {
+    const POLL_PERIOD: Duration = POLLEN_POLLING;
+
+    type PollState = HttpJsonClient;
+
+    async fn poll(
+        inputs: &Self::SourceInputs,
+        http_client: &mut HttpJsonClient,
+    ) -> Result<Self, Self::SourceError> {
+        Self::poll(http_client, inputs.inputs).await
     }
 }
 

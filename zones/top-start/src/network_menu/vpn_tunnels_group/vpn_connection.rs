@@ -12,7 +12,8 @@ use sottomano_surfaces::{
     glyph_icons::phosphor::{Phosphor, Weight},
     hover_cards::{
         MouseGesture,
-        hover_card_body::{SectionBody, dictionary_table, hover_card_source_delivery::HoverCard},
+        hover_card_body::{SectionBody, dictionary_table, shown_hover_card::HoverCard},
+        latest_source_value::LatestSourceValue,
         value_cells::LabeledValue,
     },
     indicator_group_identity::NodeName,
@@ -26,12 +27,10 @@ use sottomano_system_commands::network_connectivity::network_manager_activations
 use sottomano_system_readings::network_connectivity::{
     network_manager_proxies::{AddressAssignment, NmConnectionSwitch},
     network_manager_vpn_connections::{
-        ServerBanner, VpnActivity, VpnConnection, VpnRemoteGateway, VpnState,
+        NetworkManagerVpns, ServerBanner, VpnActivity, VpnConnection, VpnRemoteGateway, VpnState,
     },
 };
 use sottomano_toml_config::{Config, severity::Severity};
-
-use super::VpnReadings;
 
 fn vpn_connection_state(connection: &VpnConnection) -> StatusLook {
     match &connection.activity {
@@ -142,7 +141,7 @@ impl VpnConnectionRow {
 
 impl PanelNode for VpnConnectionRow {
     type Message = VpnConnectionMessage;
-    type FromParent<'parent> = &'parent VpnReadings;
+    type FromParent<'parent> = &'parent LatestSourceValue<NetworkManagerVpns>;
     type ParentState<'parent> = &'parent GroupState;
 
     fn gestures<'node>(
@@ -183,10 +182,10 @@ impl PanelNode for VpnConnectionRow {
     ) -> Element<'node, VpnConnectionMessage> {
         fn value_view<'node>(
             config: &'node Config,
-            readings: &'node VpnReadings,
+            network_manager_vpns: &'node LatestSourceValue<NetworkManagerVpns>,
             gestures: &NodeGestures<'node, VpnConnectionMessage>,
         ) -> Element<'node, VpnConnectionMessage> {
-            NodeValue::from(&readings.network_manager_vpns)
+            NodeValue::from(network_manager_vpns)
                 .view(config, |_| gestures.power_glyph().view(config))
         }
 
@@ -245,10 +244,8 @@ impl CardedNode for VpnConnectionRow {
         from_parent: Self::FromParent<'node>,
         _parent_state: Self::ParentState<'node>,
     ) -> HoverCard {
-        let readings = from_parent;
-        let sections = [readings
-            .network_manager_vpns
-            .section(|_| vpn_connection_section(&self.connection))];
+        let network_manager_vpns = from_parent;
+        let sections = [network_manager_vpns.section(|_| vpn_connection_section(&self.connection))];
         self.gestures(config, from_parent).hover_card(sections)
     }
 }

@@ -1,13 +1,12 @@
-use std::path::PathBuf;
+use std::{path::PathBuf, time::Duration};
 
 use chrono::DateTime;
 use futures::Stream;
 
-use super::{CopilotPlan, Error, QuotaReset, USER_POLLING, plan_polls, user_info};
+use super::{CopilotPlan, Error, QuotaReset, USER_POLLING, plan_online_gate, user_info};
 use crate::{
-    SnapshotFetch, SnapshotSource,
+    PolledSource, Source,
     ai_usage_spend::subscription_plan::SubscriptionPlan,
-    delivery_cadence_drivers::DeliveryCadence,
     system_protocol_clients::{
         dbus_desktop_buses::{OnBus, SystemBus},
         http_json_client::HttpJsonClient,
@@ -22,20 +21,29 @@ pub struct CopilotFree {
     pub reset: QuotaReset,
 }
 
-impl SnapshotSource for CopilotFree {
-    type Error = Error;
-    type StreamInputs = OnBus<SystemBus, PathBuf>;
+impl Source for CopilotFree {
+    type SourceError = Error;
+    type SourceInputs = OnBus<SystemBus, PathBuf>;
 
     const NAME: &'static str = "Copilot free quota";
 
-    fn snapshot_stream(
-        inputs: OnBus<SystemBus, PathBuf>,
-    ) -> impl Stream<Item = SnapshotFetch<Self>> + Send {
-        plan_polls(inputs, CopilotPlan::Free, Self::poll)
+    fn gate(
+        account: &Self::SourceInputs,
+    ) -> impl Stream<Item = Result<(), Self::SourceError>> + Send + 'static + use<> {
+        plan_online_gate(account, CopilotPlan::Free)
     }
+}
 
-    fn delivery_cadence(&self) -> DeliveryCadence {
-        DeliveryCadence::PeriodicPolling(USER_POLLING)
+impl PolledSource for CopilotFree {
+    const POLL_PERIOD: Duration = USER_POLLING;
+
+    type PollState = HttpJsonClient;
+
+    async fn poll(
+        account: &Self::SourceInputs,
+        http_client: &mut HttpJsonClient,
+    ) -> Result<Self, Self::SourceError> {
+        Self::poll(http_client.clone(), account.clone()).await
     }
 }
 

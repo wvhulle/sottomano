@@ -1,14 +1,16 @@
-use sottomano_panel_nodes::group_indicators::{
-    process_usage_cells::approximate_memory_text, subscribed_snapshot::SubscribedSnapshot,
-};
+use std::sync::Arc;
+
+use iced::Subscription;
+use sottomano_panel_nodes::group_indicators::process_usage_cells::approximate_memory_text;
 use sottomano_surfaces::{
-    background_runtime::clock::Clock,
+    background_runtime::{background_work::pushed_subscription, clock::Clock},
     glyph_icons::{
         icon_glyph::IconGlyph,
         phosphor::{Phosphor, Weight},
     },
     hover_cards::{
-        hover_card_body::{Section, SectionBadge, SectionBody, dictionary_table},
+        hover_card_body::{Section, SectionBody, dictionary_table},
+        latest_source_value::LatestSourceValue,
         value_cells::LabeledValue,
     },
     indicator_group_identity::IndicatorGroupFamily,
@@ -18,6 +20,7 @@ use sottomano_system_commands::{
     lxc_containers::change_lxc_container, sink_write_errors::GuestPowerError,
 };
 use sottomano_system_readings::{
+    Source,
     container_family_snapshots::{FamilyDetails, FamilyListings},
     container_run_state::{ContainerRunState, RunChange},
     container_runtime_facts::ContainerMemoryUse,
@@ -52,7 +55,10 @@ impl LxcMember {
     }
 }
 
-fn detailed_sections(container: &LxcContainer) -> Vec<Section> {
+fn detailed_sections<Detail: Source>(
+    detail: &LatestSourceValue<Detail>,
+    container: &LxcContainer,
+) -> Vec<Section> {
     let memory_entry = match container.memory_in_use {
         ContainerMemoryUse::Measured(memory_in_use) => vec![LabeledValue::new(
             "Memory use",
@@ -80,11 +86,9 @@ fn detailed_sections(container: &LxcContainer) -> Vec<Section> {
             .map(|configured_address| LabeledValue::new("Address", configured_address.clone())),
     )
     .chain(config_entry);
-    vec![Section {
-        title: "Container",
-        badge: SectionBadge::ShellBuilt,
-        body: SectionBody::from(dictionary_table(detail_entries)),
-    }]
+    vec![detail.titled_section("Container", |_| {
+        SectionBody::from(dictionary_table(detail_entries))
+    })]
 }
 
 impl ContainerFamily for LxcFamily {
@@ -104,13 +108,25 @@ impl ContainerFamily for LxcFamily {
         Phosphor::Package(Weight::Regular).into()
     }
 
+    fn probe_subscription() -> Subscription<ContainerFamilyMessage<Self>> {
+        pushed_subscription::<Self::Probe>(()).map(ContainerFamilyMessage::Probe)
+    }
+
+    fn receive_probe(
+        probe: &mut LatestSourceValue<Self::Probe>,
+        outcome: Result<Arc<Self::Probe>, <Self::Probe as Source>::SourceError>,
+        _clock: Clock,
+    ) {
+        probe.receive_pushed(outcome);
+    }
+
     fn running_count(probe: &LxcProbe) -> usize {
         probe.running_count
     }
 
     fn members(
         listings: &FamilyListings<LxcContainerListing>,
-        detail: &SubscribedSnapshot<FamilyDetails<LxcContainer>>,
+        detail: &LatestSourceValue<FamilyDetails<LxcContainer>>,
     ) -> Vec<LxcMember> {
         match detail.get() {
             Some(detail) if !detail.details.is_empty() => detail
@@ -153,17 +169,20 @@ impl ContainerFamily for LxcFamily {
         })
     }
 
-    fn member_sections(member: &LxcMember, _clock: Clock) -> Vec<Section> {
+    fn member_sections(
+        member: &LxcMember,
+        listings: &LatestSourceValue<Self::Listings>,
+        detail: &LatestSourceValue<Self::Detail>,
+        _clock: Clock,
+    ) -> Vec<Section> {
         match member {
-            LxcMember::Listed(listing) => vec![Section {
-                title: "Status",
-                badge: SectionBadge::ShellBuilt,
-                body: SectionBody::from(dictionary_table([LabeledValue::new(
+            LxcMember::Listed(listing) => vec![listings.titled_section("Status", |_| {
+                SectionBody::from(dictionary_table([LabeledValue::new(
                     "State",
                     listing.run_state.label(),
-                )])),
-            }],
-            LxcMember::Detailed(container) => detailed_sections(container),
+                )]))
+            })],
+            LxcMember::Detailed(container) => detailed_sections(detail, container),
         }
     }
 

@@ -13,9 +13,7 @@ use sottomano_panel_nodes::{
         group_menu_view::{MenuHandleBadge, TopicMenuNode},
     },
 };
-use sottomano_surfaces::hover_cards::{
-    IndicatorKey, hover_card_body::hover_card_source_delivery::HoverCard,
-};
+use sottomano_surfaces::hover_cards::{IndicatorKey, hover_card_body::shown_hover_card::HoverCard};
 use sottomano_top_center_zone::agenda_menu::notification_group::pending_notifications::NotificationStatus;
 
 use crate::desktop_shell::DesktopShell;
@@ -126,7 +124,7 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
                     config,
                     clock,
                     layout,
-                    &menus.top_end.gaming.gamepad_group.readings.roster,
+                    &menus.top_end.gaming.gamepad_group.gamepad_state.roster,
                 ),
                 PanelMenusMessage::from,
             ),
@@ -235,7 +233,7 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
                 key,
                 config,
                 clock,
-                &menus.top_end.gaming.gamepad_group.readings.roster,
+                &menus.top_end.gaming.gamepad_group.gamepad_state.roster,
             ),
             GroupMenuTopic::Agenda => menus.top_center.agenda.card(
                 key,

@@ -4,7 +4,6 @@ use std::{
 };
 
 use bytesize::ByteSize;
-use futures::Stream;
 use procfs::{
     Current, Meminfo, WithCurrentSystemInfo,
     process::{Process, all_processes},
@@ -21,17 +20,17 @@ use uom::si::{
 };
 
 use crate::{
-    DerivedSource, SnapshotFetch, SnapshotSource,
+    PolledSource, Source,
+    blocking_background_work::{PreparedOnce, blocking_poll_carrying},
     cpu_memory_compute::{
         cpu_busy_processes::ProcessIncarnation,
         memory_usage::{MEMINFO, PROC},
     },
-    delivery_cadence_drivers::{DeliveryCadence, PeriodicPolling},
     desktop_windows_apps::process_tree_inspection::binary_name,
     system_protocol_clients::sysfs_attribute_reads::FileReadError,
 };
 
-const MEMORY_GROWTH_POLLING: PeriodicPolling = PeriodicPolling::every(GROWTH_POLL_PERIOD);
+const MEMORY_GROWTH_POLLING: Duration = GROWTH_POLL_PERIOD;
 
 const SHOWN_GROWING_PROCESSES: usize = 3;
 const GROWTH_POLL_PERIOD: Duration = Duration::from_secs(2);
@@ -84,36 +83,40 @@ pub struct GrowingProcesses {
     pub processes: Vec<GrowingMemoryProcess>,
 }
 
-impl DerivedSource for GrowingProcesses {
-    type Base = MemoryGrowth;
-
-    const NAME: &'static str = "Growing fastest";
-
-    fn derive(growth: &MemoryGrowth) -> Self {
+impl From<&MemoryGrowth> for GrowingProcesses {
+    fn from(growth: &MemoryGrowth) -> Self {
         GrowingProcesses {
             processes: growth.growing_processes.clone(),
         }
     }
 }
 
-impl SnapshotSource for MemoryGrowth {
-    type Error = FileReadError;
-    type StreamInputs = MemoryGrowthTrendConfig;
+impl Source for MemoryGrowth {
+    type SourceError = FileReadError;
+    type SourceInputs = MemoryGrowthTrendConfig;
 
     const NAME: &'static str = "RAM growth";
+}
 
-    fn snapshot_stream(
-        trend_config: Self::StreamInputs,
-    ) -> impl Stream<Item = SnapshotFetch<Self>> + Send {
-        let window_length = trend_config.trend_window;
-        MEMORY_GROWTH_POLLING.blocking_poll_deliveries_carrying(
-            move || MemoryTrendWindow::spanning(window_length),
-            move |trend_window| read_memory_growth(trend_window, &trend_config, Instant::now()),
-        )
-    }
+impl PolledSource for MemoryGrowth {
+    const POLL_PERIOD: Duration = MEMORY_GROWTH_POLLING;
 
-    fn delivery_cadence(&self) -> DeliveryCadence {
-        DeliveryCadence::PeriodicPolling(MEMORY_GROWTH_POLLING)
+    type PollState = PreparedOnce<MemoryTrendWindow>;
+
+    async fn poll(
+        trend_config: &Self::SourceInputs,
+        trend_window: &mut PreparedOnce<MemoryTrendWindow>,
+    ) -> Result<Self, Self::SourceError> {
+        let trend_config = trend_config.clone();
+        blocking_poll_carrying(trend_window, move |trend_window| {
+            read_memory_growth(
+                trend_window
+                    .prepared_with(|| MemoryTrendWindow::spanning(trend_config.trend_window)),
+                &trend_config,
+                Instant::now(),
+            )
+        })
+        .await
     }
 }
 
@@ -195,7 +198,7 @@ struct ProcessResident {
 }
 
 #[derive(Debug)]
-struct MemoryTrendWindow {
+pub struct MemoryTrendWindow {
     window_length: Duration,
     used_samples: VecDeque<(Instant, ByteSize)>,
     resident_snapshots: VecDeque<(Instant, HashMap<ProcessIncarnation, ByteSize>)>,

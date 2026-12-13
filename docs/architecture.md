@@ -68,7 +68,7 @@ flowchart TB
     notification_server["freedesktop<br>notification server"]
     wayland_outputs["Wayland outputs"]
     file_watches["inotify<br>config file, desktop entries"]
-    snapshot_sources["snapshot sources"]
+    readings_sources["sources<br>polled, pushed, push and poll, read once"]
   end
 
   subgraph compositors_crate [compositors]
@@ -76,12 +76,12 @@ flowchart TB
   end
 
   message_subscriptions["message subscriptions"]
-  snapshot_subscription["snapshot subscription"]
+  source_subscriptions["source subscriptions"]
   shell_message["shell messages"]
 
   desktop_bus & notification_server & compositor_events & wayland_outputs & file_watches --> message_subscriptions
-  snapshot_sources -->|snapshots| snapshot_subscription
-  snapshot_subscription --> shell_message
+  readings_sources -->|source values| source_subscriptions
+  source_subscriptions --> shell_message
   shell_message --> message_subscriptions
 ```
 

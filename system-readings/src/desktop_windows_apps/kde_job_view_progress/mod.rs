@@ -25,7 +25,7 @@ use zbus::{
 
 use self::kde_job_view_objects::open_view;
 use crate::system_protocol_clients::{
-    dbus_desktop_buses::served_while_connected, protocol_peer_reconnects::subscribed,
+    dbus_desktop_buses::served_while_connected, peer_subscription::subscribed,
 };
 
 const PATH: &str = "/JobViewServer";

@@ -1,7 +1,12 @@
+use std::sync::Arc;
+
 use corredo::engagement::Engagement;
 use sottomano_panel_nodes::group_indicators::node_tree::{BusLink, CardedNode, NodeValue};
-use sottomano_surfaces::hover_cards::hover_card_body::hover_card_source_delivery::HoverCard;
-use sottomano_system_readings::system_protocol_clients::dbus_desktop_buses::SystemBus;
+use sottomano_surfaces::{
+    background_runtime::background_work::pushed_subscription,
+    hover_cards::hover_card_body::shown_hover_card::HoverCard,
+};
+use sottomano_system_readings::{Source, system_protocol_clients::dbus_desktop_buses::SystemBus};
 
 use crate::display_menu::wallpaper_group::{article::WallpaperArticle, place::WallpaperPlace};
 mod article;
@@ -9,19 +14,14 @@ mod photo_credit;
 mod place;
 pub mod wallpaper_lookup;
 
-use std::path::PathBuf;
-
 use corredo::{
     popovers::{MenuItem, MenuRow, MenuRowContent, MenuRowEmphasis, MenuRowLayout},
     theming::text_color,
 };
 use iced::{Alignment, Element, Subscription, widget::row};
-use sottomano_panel_nodes::group_indicators::{
-    node_tree::{
-        DrawPlacement, GroupState, IndicatorState, Liveness, NodeAction, NodeStateMessage,
-        PanelItem, PanelNode, PinState, Presence,
-    },
-    subscribed_snapshot::SubscribedSnapshot,
+use sottomano_panel_nodes::group_indicators::node_tree::{
+    DrawPlacement, GroupState, IndicatorState, Liveness, NodeAction, NodeStateMessage, PanelItem,
+    PanelNode, PinState, Presence,
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
@@ -29,12 +29,11 @@ use sottomano_surfaces::{
         icon_glyph::IconGlyph,
         phosphor::{Phosphor, Weight},
     },
+    hover_cards::latest_source_value::LatestSourceValue,
     indicator_group_identity::{IndicatorGroupFamily, IndicatorGroupIdentity, NodeName},
     shell_theme::menu_row_metrics::menu_metrics,
 };
-use sottomano_system_readings::{
-    SnapshotFetch, system_protocol_clients::dbus_desktop_buses::OnBus,
-};
+use sottomano_system_readings::system_protocol_clients::dbus_desktop_buses::OnBus;
 use sottomano_toml_config::{Config, SecretPaths, secrets::StoredSecret};
 
 use self::{
@@ -45,7 +44,7 @@ use self::{
 };
 
 pub struct WallpaperGroup {
-    pub lookup: SubscribedSnapshot<Lookup>,
+    pub lookup: LatestSourceValue<Lookup>,
     pub unsplash_key: StoredSecret,
     pub wallpaper_lookup: WallpaperLookup,
     pub wallpaper_place: WallpaperPlaceName,
@@ -57,7 +56,7 @@ pub struct WallpaperGroup {
 
 #[derive(Debug, Clone)]
 pub enum WallpaperMessage {
-    Lookup(Box<SnapshotFetch<Lookup>>),
+    Lookup(Box<Result<Arc<Lookup>, <Lookup as Source>::SourceError>>),
     WallpaperLookup(NodeStateMessage),
     WallpaperPlace(NodeStateMessage),
     WallpaperArticle(NodeStateMessage),
@@ -80,7 +79,7 @@ impl WallpaperGroup {
         let row_state = |name| IndicatorState::from(state.row_key(NodeName::fixed(name)));
         Self {
             system_bus: BusLink::Disconnected,
-            lookup: SubscribedSnapshot::default(),
+            lookup: LatestSourceValue::default(),
             unsplash_key: secrets.unsplash_access_key.clone(),
             wallpaper_lookup: WallpaperLookup {
                 state: row_state(wallpaper_lookup::WALLPAPER_LOOKUP_NAME),
@@ -341,7 +340,7 @@ impl PanelNode for WallpaperGroup {
     ) -> NodeAction<WallpaperMessage> {
         match message {
             WallpaperMessage::Lookup(delivery) => {
-                self.lookup.receive(*delivery, clock);
+                self.lookup.receive_pushed(*delivery);
                 NodeAction::None
             }
             WallpaperMessage::WallpaperLookup(message) => self
@@ -401,13 +400,15 @@ impl PanelNode for WallpaperGroup {
         .any(|liveness| *liveness != Liveness::Closed);
         if readers_live {
             self.system_bus
-                .keyed_snapshot_subscription::<Lookup, PathBuf>(
-                    unsplash_key.clone(),
-                    |bus, unsplash_key| OnBus {
+                .subscription(|bus| {
+                    let subscription_key = unsplash_key.clone();
+                    let unsplash_key = subscription_key.clone();
+                    pushed_subscription::<Lookup>(OnBus {
                         bus,
                         inputs: unsplash_key,
-                    },
-                )
+                    })
+                    .with(subscription_key)
+                })
                 .map(|(_unsplash_key, delivery)| WallpaperMessage::Lookup(Box::new(delivery)))
         } else {
             Subscription::none()

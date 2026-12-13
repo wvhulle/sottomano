@@ -10,16 +10,17 @@ use sottomano_panel_nodes::group_indicators::node_tree::{
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
-    hover_cards::hover_card_body::hover_card_source_delivery::HoverCard,
+    hover_cards::{
+        hover_card_body::shown_hover_card::HoverCard, latest_source_value::LatestSourceValue,
+    },
     indicator_group_identity::NodeName,
 };
 use sottomano_system_readings::{
-    SnapshotSource, network_connectivity::tailscale_exit_nodes::TailscaleExitNodes,
+    Source, network_connectivity::tailscale_exit_nodes::TailscaleExitNodes,
 };
 use sottomano_toml_config::Config;
 
 use super::{
-    TailnetReadings,
     exit_lan_access::{ExitLanAccess, running_exit_node_choices},
     exit_node_choice::ExitNodeChoice,
     exit_nodes_problem::ExitNodesProblem,
@@ -78,8 +79,12 @@ impl ExitNodeRows {
             ])
     }
 
-    pub fn reconcile(&mut self, readings: &TailnetReadings, group_state: &GroupState) {
-        let options = running_exit_node_choices(readings)
+    pub fn reconcile(
+        &mut self,
+        exit_nodes: &LatestSourceValue<TailscaleExitNodes>,
+        group_state: &GroupState,
+    ) {
+        let options = running_exit_node_choices(exit_nodes)
             .map(|exit_node_choices| exit_node_choices.options.as_slice())
             .unwrap_or_default();
         let mut previous = take(&mut self.choices);
@@ -108,11 +113,11 @@ impl ExitNodeRows {
         &self,
         config: &Config,
         row: &NodeName,
-        readings: &TailnetReadings,
+        exit_nodes: &LatestSourceValue<TailscaleExitNodes>,
         clock: Clock,
         group_state: &GroupState,
     ) -> Option<HoverCard> {
-        let input = readings;
+        let input = exit_nodes;
         match row {
             name if *name == self.lan_access.name() => {
                 Some(
@@ -132,16 +137,22 @@ impl ExitNodeRows {
     }
 
     #[must_use]
-    pub fn presence_of_problem(&self, readings: &TailnetReadings) -> Presence {
-        match readings.exit_nodes.failure() {
+    pub fn presence_of_problem(
+        &self,
+        exit_nodes: &LatestSourceValue<TailscaleExitNodes>,
+    ) -> Presence {
+        match exit_nodes.failure() {
             Some(_) => Presence::Listed,
             None => Presence::Unlisted,
         }
     }
 
     #[must_use]
-    pub fn presence_of_lan_access(&self, readings: &TailnetReadings) -> Presence {
-        match running_exit_node_choices(readings) {
+    pub fn presence_of_lan_access(
+        &self,
+        exit_nodes: &LatestSourceValue<TailscaleExitNodes>,
+    ) -> Presence {
+        match running_exit_node_choices(exit_nodes) {
             Some(exit_node_choices) if !exit_node_choices.options.is_empty() => Presence::Listed,
             Some(_) | None => Presence::Unlisted,
         }
@@ -153,7 +164,7 @@ impl ExitNodeRows {
         &'node self,
         config: &'node Config,
         clock: Clock,
-        input: &'node TailnetReadings,
+        input: &'node LatestSourceValue<TailscaleExitNodes>,
         placement: DrawPlacement,
         placed: impl Fn(&IndicatorState, Element<'node, ExitNodeRowsMessage>) -> Placed,
         group_state: &'node GroupState,
@@ -205,7 +216,7 @@ impl ExitNodeRows {
 
 impl PanelNode for ExitNodeRows {
     type Message = ExitNodeRowsMessage;
-    type FromParent<'parent> = &'parent TailnetReadings;
+    type FromParent<'parent> = &'parent LatestSourceValue<TailscaleExitNodes>;
     type ParentState<'parent> = &'parent GroupState;
 
     fn view<'node>(

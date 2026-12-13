@@ -1,6 +1,11 @@
+use std::sync::Arc;
+
 use situo_client::{FixOrigin, LocationUpdate};
 use sottomano_panel_nodes::group_indicators::node_tree::{CardedNode, NodeValue};
-use sottomano_surfaces::hover_cards::hover_card_body::hover_card_source_delivery::HoverCard;
+use sottomano_surfaces::{
+    background_runtime::background_work::pushed_subscription,
+    hover_cards::hover_card_body::shown_hover_card::HoverCard,
+};
 mod estimate_accuracy;
 mod location_source;
 mod location_updates;
@@ -18,7 +23,6 @@ use sottomano_panel_nodes::group_indicators::{
         AlertDeclaration, BusLink, DrawPlacement, GroupState, IndicatorState, Liveness, NodeAction,
         NodeStateMessage, PanelItem, PanelNode, PinState, Presence,
     },
-    subscribed_snapshot::SubscribedSnapshot,
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
@@ -26,12 +30,11 @@ use sottomano_surfaces::{
         icon_glyph::IconGlyph,
         phosphor::{Phosphor, Weight},
     },
+    hover_cards::latest_source_value::LatestSourceValue,
     indicator_group_identity::{IndicatorGroupFamily, IndicatorGroupIdentity, NodeName},
     shell_theme::menu_row_metrics::menu_metrics,
 };
-use sottomano_system_readings::{
-    SnapshotFetch, SnapshotSource, system_protocol_clients::dbus_desktop_buses::SystemBus,
-};
+use sottomano_system_readings::{Source, system_protocol_clients::dbus_desktop_buses::SystemBus};
 use sottomano_toml_config::Config;
 
 use self::{
@@ -45,7 +48,7 @@ use self::{
 const LOCATION_GLYPH: IconGlyph = IconGlyph::Phosphor(Phosphor::MapPin(Weight::Regular));
 
 pub struct LocationGroup {
-    pub location: SubscribedSnapshot<LocationUpdate>,
+    pub location: LatestSourceValue<LocationUpdate>,
     pub location_source: LocationSource,
     pub place_fix: PlaceFix,
     pub estimate_accuracy: EstimateAccuracy,
@@ -57,7 +60,7 @@ pub struct LocationGroup {
 
 #[derive(Debug, Clone)]
 pub enum LocationMessage {
-    Location(SnapshotFetch<LocationUpdate>),
+    Location(Result<Arc<LocationUpdate>, <LocationUpdate as Source>::SourceError>),
     LocationSource(NodeStateMessage),
     PlaceFix(NodeStateMessage),
     EstimateAccuracy(NodeStateMessage),
@@ -81,7 +84,7 @@ impl Default for LocationGroup {
         let row_state = |name| IndicatorState::from(state.row_key(NodeName::fixed(name)));
         Self {
             system_bus: BusLink::Disconnected,
-            location: SubscribedSnapshot::default(),
+            location: LatestSourceValue::default(),
             location_source: LocationSource {
                 state: row_state(LocationUpdate::NAME),
             },
@@ -385,7 +388,7 @@ impl PanelNode for LocationGroup {
     ) -> NodeAction<LocationMessage> {
         match message {
             LocationMessage::Location(delivery) => {
-                self.location.receive(delivery, clock);
+                self.location.receive_pushed(delivery);
                 match self.location.get() {
                     Some(fix) => self
                         .location_updates
@@ -457,7 +460,7 @@ impl PanelNode for LocationGroup {
         .any(|liveness| *liveness != Liveness::Closed);
         if readers_live {
             self.system_bus
-                .snapshot_subscription::<LocationUpdate>(|bus| bus)
+                .subscription(pushed_subscription::<LocationUpdate>)
                 .map(LocationMessage::Location)
         } else {
             Subscription::none()

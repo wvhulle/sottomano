@@ -14,9 +14,8 @@ use zbus::{
 };
 
 use crate::{
-    SourcePresence, backing_service_availability::Availability,
-    delivery_cadence_drivers::ChangeWatchFailure, non_empty_text::non_empty,
-    system_protocol_clients::protocol_peer_reconnects::subscribed,
+    SourcePresence, backing_service_availability::Availability, non_empty_text::non_empty,
+    source_loops::ChangeWatchFailure, system_protocol_clients::peer_subscription::subscribed,
 };
 
 pub type Properties = HashMap<String, OwnedValue>;

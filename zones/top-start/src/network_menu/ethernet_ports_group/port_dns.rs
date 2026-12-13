@@ -11,7 +11,7 @@ use sottomano_surfaces::{
     background_runtime::clock::Clock,
     glyph_icons::icon_glyph::IconGlyph,
     hover_cards::hover_card_body::{
-        Caption, SectionBody, SectionContent, hover_card_source_delivery::HoverCard,
+        Caption, SectionBody, SectionContent, shown_hover_card::HoverCard,
     },
     indicator_group_identity::NodeName,
     shell_theme::menu_row_metrics::menu_metrics,
@@ -19,7 +19,7 @@ use sottomano_surfaces::{
 use sottomano_system_readings::network_connectivity::ethernet_connection::PortLink;
 use sottomano_toml_config::Config;
 
-use super::ethernet_port::EthernetPortReadings;
+use super::ethernet_port::EthernetPortRowFromParent;
 use crate::network_menu::interface_address_sections::{InterfaceDnsIndicator, dns_server_section};
 
 pub struct PortDns {
@@ -28,7 +28,7 @@ pub struct PortDns {
 
 impl PanelNode for PortDns {
     type Message = NodeStateMessage;
-    type FromParent<'parent> = &'parent EthernetPortReadings;
+    type FromParent<'parent> = EthernetPortRowFromParent<'parent>;
     type ParentState<'parent> = &'parent GroupState;
 
     fn view<'node>(
@@ -81,9 +81,9 @@ impl CardedNode for PortDns {
         from_parent: Self::FromParent<'node>,
         _parent_state: Self::ParentState<'node>,
     ) -> HoverCard {
-        let readings = from_parent;
+        let row_input = from_parent;
         let sections = {
-            readings.port_detail_section(|port| {
+            row_input.port_detail_section(|port| {
                 let PortLink::Up(link) = &port.link else {
                     return SectionBody {
                         caption: Caption::Uncaptioned,

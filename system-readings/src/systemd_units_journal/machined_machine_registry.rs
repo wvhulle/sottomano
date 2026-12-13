@@ -1,7 +1,7 @@
 use futures::{Stream, StreamExt, stream};
 use zbus::{proxy, proxy::CacheProperties, zvariant::OwnedObjectPath};
 
-use crate::system_protocol_clients::protocol_peer_reconnects::subscribed;
+use crate::system_protocol_clients::peer_subscription::subscribed;
 
 #[derive(Debug, Clone, PartialEq, Eq, serde::Deserialize, zbus::zvariant::Type)]
 pub(crate) struct RegisteredMachineListing {

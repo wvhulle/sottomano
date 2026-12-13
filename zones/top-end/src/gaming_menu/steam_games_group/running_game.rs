@@ -14,10 +14,7 @@ use sottomano_surfaces::{
         phosphor::{Phosphor, Weight},
     },
     hover_cards::{
-        hover_card_body::{
-            Section, SectionBadge, SectionBody, dictionary_table,
-            hover_card_source_delivery::HoverCard,
-        },
+        hover_card_body::{SectionBody, dictionary_table, shown_hover_card::HoverCard},
         value_cells::LabeledValue,
     },
     indicator_group_identity::NodeName,
@@ -112,18 +109,21 @@ impl CardedNode for RunningGameRow {
     ) -> HoverCard {
         let activity = from_parent.activity;
         let sections = 'sections: {
-            let GameActivity::Running { running_game, .. } = activity else {
+            let GameActivity::Running {
+                running_game,
+                running_games,
+                ..
+            } = activity
+            else {
                 break 'sections Vec::new();
             };
-            vec![Section {
-                title: "Game",
-                badge: SectionBadge::ShellBuilt,
-                body: SectionBody::from(dictionary_table([
+            vec![running_games.titled_section("Game", |_| {
+                SectionBody::from(dictionary_table([
                     LabeledValue::new("Name", running_game.installed_app.name.clone()),
                     LabeledValue::new("App id", running_game.app_id.number.to_string()),
                     LabeledValue::new("Launched", launched_at(running_game)),
-                ])),
-            }]
+                ]))
+            })]
         };
         self.gestures(config, from_parent).hover_card(sections)
     }

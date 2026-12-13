@@ -1,6 +1,6 @@
 use corredo::engagement::Engagement;
 use sottomano_panel_nodes::group_indicators::node_tree::CardedNode;
-use sottomano_surfaces::hover_cards::hover_card_body::hover_card_source_delivery::HoverCard;
+use sottomano_surfaces::hover_cards::hover_card_body::shown_hover_card::HoverCard;
 mod calendar_date;
 pub mod time_of_day;
 mod zone_clock;
@@ -13,12 +13,9 @@ use corredo::{
     theming::text_color,
 };
 use iced::{Alignment, Element, Subscription, widget::row};
-use sottomano_panel_nodes::group_indicators::{
-    node_tree::{
-        DrawPlacement, GroupState, IndicatorState, NodeAction, NodeStateMessage, PanelItem,
-        PanelNode, PinState,
-    },
-    subscribed_snapshot::SubscribedSnapshot,
+use sottomano_panel_nodes::group_indicators::node_tree::{
+    DrawPlacement, GroupState, IndicatorState, NodeAction, NodeStateMessage, PanelItem, PanelNode,
+    PinState,
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
@@ -26,10 +23,11 @@ use sottomano_surfaces::{
         icon_glyph::IconGlyph,
         phosphor::{Phosphor, Weight},
     },
+    hover_cards::latest_source_value::LatestSourceValue,
     indicator_group_identity::{IndicatorGroupFamily, IndicatorGroupIdentity, NodeName},
     shell_theme::menu_row_metrics::menu_metrics,
 };
-use sottomano_system_readings::SnapshotSource;
+use sottomano_system_readings::Source;
 use sottomano_toml_config::Config;
 
 use self::{
@@ -67,14 +65,14 @@ impl ClockGroup {
         let state = GroupState::from(IndicatorGroupIdentity::sole(IndicatorGroupFamily::Clock));
         Self {
             time_of_day: TimeOfDay {
-                time: SubscribedSnapshot::default(),
+                time: LatestSourceValue::default(),
                 state: IndicatorState {
                     pinning: local_time_pinning(config),
                     ..IndicatorState::from(state.row_key(NodeName::fixed(LocalTime::NAME)))
                 },
             },
             calendar_date: CalendarDate {
-                date: SubscribedSnapshot::default(),
+                date: LatestSourceValue::default(),
                 state: IndicatorState::from(state.row_key(NodeName::fixed(LocalDate::NAME))),
             },
             zone_clocks: ZoneClocks::new(state.identity.clone(), config),
@@ -318,15 +316,12 @@ impl ClockGroup {
                         .hover_card(config, clock, (), &self.state),
                 )
             }
-            name => match self
+            name => self
                 .zone_clocks
                 .clocks
                 .iter()
                 .find(|zone_clock| zone_clock.name() == *name)
-            {
-                Some(zone_clock) => Some(zone_clock.hover_card(config, clock, (), &self.state)),
-                None => None,
-            },
+                .map(|zone_clock| zone_clock.hover_card(config, clock, (), &self.state)),
         }
     }
 }

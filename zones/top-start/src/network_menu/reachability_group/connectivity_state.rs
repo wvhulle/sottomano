@@ -1,3 +1,5 @@
+use std::sync::Arc;
+
 use corredo::popovers::{MenuRow, MenuRowContent};
 use iced::{Element, Subscription, widget::Space};
 use sottomano_panel_nodes::group_indicators::{
@@ -6,16 +8,15 @@ use sottomano_panel_nodes::group_indicators::{
         BusLink, CardedNode, DrawPlacement, GroupState, IndicatorState, Liveness, NodeAction,
         NodeStateMessage, NodeValue, PanelItem, PanelNode,
     },
-    subscribed_snapshot::SubscribedSnapshot,
 };
 use sottomano_surfaces::{
-    background_runtime::clock::Clock,
+    background_runtime::{background_work::pushed_subscription, clock::Clock},
     glyph_icons::phosphor::{Phosphor, Weight},
     hover_cards::{
         hover_card_body::{
-            Caption, SectionBody, SectionContent, dictionary_table,
-            hover_card_source_delivery::HoverCard,
+            Caption, SectionBody, SectionContent, dictionary_table, shown_hover_card::HoverCard,
         },
+        latest_source_value::LatestSourceValue,
         value_cells::LabeledValue,
     },
     indicator_group_identity::NodeName,
@@ -24,7 +25,7 @@ use sottomano_surfaces::{
     },
 };
 use sottomano_system_readings::{
-    SnapshotFetch, SnapshotSource,
+    Source,
     network_connectivity::{
         network_manager_proxies::Connectivity, nm_uplink_connectivity::UplinkConnectivity,
     },
@@ -45,14 +46,14 @@ fn severity(connectivity: Connectivity) -> Severity {
 }
 
 pub struct UplinkState {
-    pub connectivity: SubscribedSnapshot<UplinkConnectivity>,
+    pub connectivity: LatestSourceValue<UplinkConnectivity>,
     pub state: IndicatorState,
     pub system_bus: BusLink<SystemBus>,
 }
 
 #[derive(Debug, Clone)]
 pub enum UplinkStateMessage {
-    Connectivity(SnapshotFetch<UplinkConnectivity>),
+    Connectivity(Result<Arc<UplinkConnectivity>, <UplinkConnectivity as Source>::SourceError>),
     State(NodeStateMessage),
 }
 
@@ -125,7 +126,7 @@ impl PanelNode for UplinkState {
     ) -> NodeAction<UplinkStateMessage> {
         match message {
             UplinkStateMessage::Connectivity(delivery) => {
-                self.connectivity.receive(delivery, clock);
+                self.connectivity.receive_pushed(delivery);
                 let Some(uplink) = self.connectivity.get() else {
                     return NodeAction::None;
                 };
@@ -154,7 +155,7 @@ impl PanelNode for UplinkState {
             Liveness::Closed => Subscription::none(),
             Liveness::Open | Liveness::Shown => self
                 .system_bus
-                .snapshot_subscription::<UplinkConnectivity>(|bus| bus)
+                .subscription(pushed_subscription::<UplinkConnectivity>)
                 .map(UplinkStateMessage::Connectivity),
         }
     }

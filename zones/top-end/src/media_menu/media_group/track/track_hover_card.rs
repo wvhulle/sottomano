@@ -1,17 +1,16 @@
 use std::time::{Duration, Instant};
 
 use reqwest::Url;
-use sottomano_panel_nodes::group_indicators::subscribed_snapshot::SubscribedSnapshot;
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
     glyph_icons::{icon_glyph::IconGlyph, simple_icons::SimpleIcon},
     hover_cards::{
         hover_card_body::{Caption, Section, SectionBody, SectionContent, dictionary_table},
+        latest_source_value::LatestSourceValue,
         value_cells::{LabeledValue, ValueCell},
     },
 };
 use sottomano_system_readings::{
-    DerivedSource,
     desktop_windows_apps::desktop_entries::{DesktopEntries, SchemeHandling},
     media_playback_audio::mpris_players::{Media, TrackAlbum, TrackSource, TrackTitle},
 };
@@ -157,12 +156,8 @@ pub struct TrackSearch {
     pub media: Media,
 }
 
-impl DerivedSource for TrackSearch {
-    type Base = Media;
-
-    const NAME: &'static str = "Search";
-
-    fn derive(media: &Media) -> Self {
+impl From<&Media> for TrackSearch {
+    fn from(media: &Media) -> Self {
         TrackSearch {
             media: media.clone(),
         }
@@ -205,13 +200,15 @@ fn search_section(title: &str, media: &Media, desktop_entries: &DesktopEntries) 
 }
 
 pub(in crate::media_menu::media_group) fn track_hover_card(
-    player_snapshot: &SubscribedSnapshot<Media>,
+    player_snapshot: &LatestSourceValue<Media>,
     desktop_entries: &DesktopEntries,
     clock: Clock,
 ) -> [Section; 2] {
     [
         player_snapshot.section(|media| track_section(media, desktop_entries, clock.instant)),
-        player_snapshot
-            .derived_section(|search: &TrackSearch| track_search_section(search, desktop_entries)),
+        player_snapshot.titled_section("Search", |player_snapshot_value| {
+            let search = &TrackSearch::from(player_snapshot_value);
+            track_search_section(search, desktop_entries)
+        }),
     ]
 }

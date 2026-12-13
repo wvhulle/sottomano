@@ -14,7 +14,7 @@ use sottomano_panel_nodes::group_indicators::{
     toggle_control::{ToggleControl, ToggleMessage, ToggleableSource},
 };
 use sottomano_surfaces::{
-    background_runtime::{background_work::snapshot_subscription, clock::Clock},
+    background_runtime::{background_work::read_once_subscription, clock::Clock},
     glyph_icons::{
         icon_glyph::IconGlyph,
         phosphor::{Phosphor, Weight},
@@ -22,15 +22,16 @@ use sottomano_surfaces::{
     hover_cards::{
         hover_card_body::{
             Caption, Section, SectionBody, SectionContent, dictionary_table,
-            hover_card_source_delivery::HoverCard,
+            shown_hover_card::HoverCard,
         },
+        latest_source_value::LatestSourceValue,
         value_cells::LabeledValue,
     },
     indicator_group_identity::NodeName,
     shell_theme::{menu_row_metrics::menu_metrics, themed_text::panel_text},
 };
 use sottomano_system_readings::{
-    DerivedSource, SnapshotSource,
+    Source,
     cpu_memory_compute::{
         amd_x3d_cache_preference::X3dCachePreference,
         cpu_topology::{CoreRole, CpuTopology},
@@ -38,7 +39,7 @@ use sottomano_system_readings::{
 };
 use sottomano_toml_config::Config;
 
-use super::{ComputeReadings, core_grid_sections::cpu_ranges};
+use super::core_grid_sections::cpu_ranges;
 use crate::hardware_menu::compute_group::CpuClock;
 
 const X3D_CACHE_PREFERENCE_GLYPH: Phosphor = Phosphor::Warehouse(Weight::Regular);
@@ -65,12 +66,8 @@ pub struct ChipletRoles {
     pub topology: CpuTopology,
 }
 
-impl DerivedSource for ChipletRoles {
-    type Base = CpuClock;
-
-    const NAME: &'static str = "Chiplet roles";
-
-    fn derive(cpu_clock: &CpuClock) -> Self {
+impl From<&CpuClock> for ChipletRoles {
+    fn from(cpu_clock: &CpuClock) -> Self {
         ChipletRoles {
             topology: cpu_clock.topology.clone(),
         }
@@ -139,7 +136,7 @@ impl X3dCacheMode {
     fn value_view<'node>(
         &'node self,
         config: &'node Config,
-        input: &'node ComputeReadings,
+        input: &'node LatestSourceValue<CpuClock>,
     ) -> Element<'node, X3dCacheModeMessage> {
         NodeValue::from(&self.preference.sample).view(config, |preference| {
             row![
@@ -161,7 +158,7 @@ impl X3dCacheMode {
 
 impl PanelNode for X3dCacheMode {
     type Message = X3dCacheModeMessage;
-    type FromParent<'parent> = &'parent ComputeReadings;
+    type FromParent<'parent> = &'parent LatestSourceValue<CpuClock>;
     type ParentState<'parent> = &'parent GroupState;
 
     fn view<'node>(
@@ -214,13 +211,13 @@ impl PanelNode for X3dCacheMode {
         &mut self,
         message: X3dCacheModeMessage,
         _config: &Config,
-        clock: Clock,
+        _clock: Clock,
         parent_state: Self::ParentState<'_>,
     ) -> NodeAction<X3dCacheModeMessage> {
         match message {
             X3dCacheModeMessage::Toggle(toggle_message) => self
                 .preference
-                .update(toggle_message, clock)
+                .update_read_once(toggle_message)
                 .map(X3dCacheModeMessage::Toggle)
                 .into(),
             X3dCacheModeMessage::Pressed => self
@@ -239,7 +236,7 @@ impl PanelNode for X3dCacheMode {
     ) -> Subscription<X3dCacheModeMessage> {
         match self.state.liveness(parent_state) {
             Liveness::Closed => Subscription::none(),
-            Liveness::Open | Liveness::Shown => snapshot_subscription::<X3dCachePreference>(())
+            Liveness::Open | Liveness::Shown => read_once_subscription::<X3dCachePreference>(())
                 .map(|delivery| X3dCacheModeMessage::Toggle(ToggleMessage::Sample(delivery))),
         }
     }
@@ -257,11 +254,13 @@ impl CardedNode for X3dCacheMode {
         from_parent: Self::FromParent<'node>,
         _parent_state: Self::ParentState<'node>,
     ) -> HoverCard {
-        let readings = from_parent;
+        let cpu_clock = from_parent;
         let sections: Vec<Section> = {
             vec![
                 Section::from(&self.preference),
-                readings.cpu_clock.derived_section(chiplet_roles_section),
+                cpu_clock.titled_section("Chiplet roles", |cpu_clock_value| {
+                    chiplet_roles_section(&ChipletRoles::from(cpu_clock_value))
+                }),
             ]
         };
         self.gestures(config, from_parent).hover_card(sections)

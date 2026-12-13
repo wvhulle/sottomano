@@ -5,7 +5,7 @@ use std::{
 };
 
 use bytesize::ByteSize;
-use futures::{Stream, StreamExt, future::join, stream};
+use futures::future::join;
 use uom::si::{
     f64::{Power, Ratio},
     ratio::ratio,
@@ -21,13 +21,12 @@ use super::{
     qmlib_gpu_sampler::{self, DrmGpuWorker},
 };
 use crate::{
-    SnapshotFetch, SnapshotSource, SourcePresence,
-    blocking_background_work::Panicked,
-    delivery_cadence_drivers::{DeliveryCadence, PeriodicPolling},
+    PolledSource, ReadOnceSource, Source, SourcePresence,
+    blocking_background_work::{Panicked, blocking_poll},
     system_protocol_clients::sysfs_attribute_reads::{self, read_trimmed},
 };
 
-const GPU_RUNTIME_POWER_POLLING: PeriodicPolling = PeriodicPolling::every(Duration::from_secs(3));
+const GPU_RUNTIME_POWER_POLLING: Duration = Duration::from_secs(3);
 
 const PCI_DEVICES: &str = "/sys/bus/pci/devices";
 
@@ -112,18 +111,16 @@ pub struct GpuDiscovery {
     pub gpus: Vec<DiscoveredGpu>,
 }
 
-impl SnapshotSource for GpuDiscovery {
-    type Error = Error;
-    type StreamInputs = ();
+impl Source for GpuDiscovery {
+    type SourceError = Error;
+    type SourceInputs = ();
 
     const NAME: &'static str = "GPU discovery";
+}
 
-    fn snapshot_stream((): ()) -> impl Stream<Item = SnapshotFetch<Self>> + Send {
-        stream::once(Self::bound_to_known_drivers()).map(Ok)
-    }
-
-    fn delivery_cadence(&self) -> DeliveryCadence {
-        DeliveryCadence::SingleRead
+impl ReadOnceSource for GpuDiscovery {
+    async fn read_once((): &Self::SourceInputs) -> Result<Self, Self::SourceError> {
+        Ok(Self::bound_to_known_drivers().await)
     }
 }
 
@@ -148,16 +145,24 @@ pub enum GpuRuntimePower {
     Unreported,
 }
 
-impl SnapshotSource for GpuRuntimePower {
-    type Error = sysfs_attribute_reads::FileReadError;
-    type StreamInputs = PciBusId;
+impl Source for GpuRuntimePower {
+    type SourceError = sysfs_attribute_reads::FileReadError;
+    type SourceInputs = PciBusId;
 
     const NAME: &'static str = "GPU runtime power";
+}
 
-    fn snapshot_stream(
-        inputs: Self::StreamInputs,
-    ) -> impl Stream<Item = SnapshotFetch<Self>> + Send {
-        GPU_RUNTIME_POWER_POLLING.blocking_poll_deliveries(move || {
+impl PolledSource for GpuRuntimePower {
+    const POLL_PERIOD: Duration = GPU_RUNTIME_POWER_POLLING;
+
+    type PollState = ();
+
+    async fn poll(
+        inputs: &Self::SourceInputs,
+        _poll_state: &mut (),
+    ) -> Result<Self, Self::SourceError> {
+        let inputs: Self::SourceInputs = inputs.clone();
+        blocking_poll(move || {
             let status = Path::new(PCI_DEVICES)
                 .join(&inputs.bus_address)
                 .join("power/runtime_status");
@@ -166,10 +171,7 @@ impl SnapshotSource for GpuRuntimePower {
                 _ => GpuRuntimePower::Awake,
             })
         })
-    }
-
-    fn delivery_cadence(&self) -> DeliveryCadence {
-        DeliveryCadence::PeriodicPolling(GPU_RUNTIME_POWER_POLLING)
+        .await
     }
 }
 
@@ -290,20 +292,23 @@ pub struct GpuProcesses {
     pub processes: Vec<GpuProcess>,
 }
 
-impl SnapshotSource for GpuSnapshot {
-    type Error = Error;
-    type StreamInputs = GpuHandle;
+impl Source for GpuSnapshot {
+    type SourceError = Error;
+    type SourceInputs = GpuHandle;
 
     const NAME: &'static str = "GPU load";
+}
 
-    fn snapshot_stream(
-        inputs: Self::StreamInputs,
-    ) -> impl Stream<Item = SnapshotFetch<Self>> + Send {
-        GPU_RUNTIME_POWER_POLLING.poll_deliveries(move || Self::poll(inputs.clone()))
-    }
+impl PolledSource for GpuSnapshot {
+    const POLL_PERIOD: Duration = GPU_RUNTIME_POWER_POLLING;
 
-    fn delivery_cadence(&self) -> DeliveryCadence {
-        DeliveryCadence::PeriodicPolling(GPU_RUNTIME_POWER_POLLING)
+    type PollState = ();
+
+    async fn poll(
+        inputs: &Self::SourceInputs,
+        _poll_state: &mut (),
+    ) -> Result<Self, Self::SourceError> {
+        Self::poll(inputs.clone()).await
     }
 }
 
@@ -316,20 +321,23 @@ impl GpuSnapshot {
     }
 }
 
-impl SnapshotSource for GpuClocks {
-    type Error = Error;
-    type StreamInputs = GpuHandle;
+impl Source for GpuClocks {
+    type SourceError = Error;
+    type SourceInputs = GpuHandle;
 
     const NAME: &'static str = "Clocks";
+}
 
-    fn snapshot_stream(
-        inputs: Self::StreamInputs,
-    ) -> impl Stream<Item = SnapshotFetch<Self>> + Send {
-        GPU_RUNTIME_POWER_POLLING.poll_deliveries(move || Self::poll(inputs.clone()))
-    }
+impl PolledSource for GpuClocks {
+    const POLL_PERIOD: Duration = GPU_RUNTIME_POWER_POLLING;
 
-    fn delivery_cadence(&self) -> DeliveryCadence {
-        DeliveryCadence::PeriodicPolling(GPU_RUNTIME_POWER_POLLING)
+    type PollState = ();
+
+    async fn poll(
+        inputs: &Self::SourceInputs,
+        _poll_state: &mut (),
+    ) -> Result<Self, Self::SourceError> {
+        Self::poll(inputs.clone()).await
     }
 }
 
@@ -342,20 +350,23 @@ impl GpuClocks {
     }
 }
 
-impl SnapshotSource for GpuProcesses {
-    type Error = Error;
-    type StreamInputs = GpuHandle;
+impl Source for GpuProcesses {
+    type SourceError = Error;
+    type SourceInputs = GpuHandle;
 
     const NAME: &'static str = "Processes";
+}
 
-    fn snapshot_stream(
-        inputs: Self::StreamInputs,
-    ) -> impl Stream<Item = SnapshotFetch<Self>> + Send {
-        GPU_RUNTIME_POWER_POLLING.poll_deliveries(move || Self::poll(inputs.clone()))
-    }
+impl PolledSource for GpuProcesses {
+    const POLL_PERIOD: Duration = GPU_RUNTIME_POWER_POLLING;
 
-    fn delivery_cadence(&self) -> DeliveryCadence {
-        DeliveryCadence::PeriodicPolling(GPU_RUNTIME_POWER_POLLING)
+    type PollState = ();
+
+    async fn poll(
+        inputs: &Self::SourceInputs,
+        _poll_state: &mut (),
+    ) -> Result<Self, Self::SourceError> {
+        Self::poll(inputs.clone()).await
     }
 }
 

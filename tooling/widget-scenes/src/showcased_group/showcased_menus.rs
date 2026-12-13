@@ -33,9 +33,7 @@ use sottomano_panel_nodes::{
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
-    hover_cards::{
-        IndicatorKey, PopupMessage, hover_card_body::hover_card_source_delivery::HoverCard,
-    },
+    hover_cards::{IndicatorKey, PopupMessage, hover_card_body::shown_hover_card::HoverCard},
     icon_catalog::drawable_icon_catalog::IconCatalog,
     indicator_group_identity::{IndicatorGroupFamily, IndicatorGroupIdentity},
     notification_toasts::toast_preferences::{AlertSound, QuietPhase, ToastArrangement},
@@ -252,7 +250,7 @@ impl ShowcasedMenus {
                     config,
                     clock,
                     place,
-                    &menus.top_end.gaming.gamepad_group.readings.roster,
+                    &menus.top_end.gaming.gamepad_group.gamepad_state.roster,
                     (),
                 )
                 .map(|message| {
@@ -386,7 +384,7 @@ impl ShowcasedMenus {
                     config,
                     clock,
                     layout,
-                    &menus.top_end.gaming.gamepad_group.readings.roster,
+                    &menus.top_end.gaming.gamepad_group.gamepad_state.roster,
                 ),
                 PanelMenusMessage::from,
             ),
@@ -497,7 +495,7 @@ impl ShowcasedMenus {
                 key,
                 config,
                 clock,
-                &menus.top_end.gaming.gamepad_group.readings.roster,
+                &menus.top_end.gaming.gamepad_group.gamepad_state.roster,
             ),
             GroupMenuTopic::Agenda => menus.top_center.agenda.card(
                 key,

@@ -5,16 +5,16 @@ use futures::Stream;
 use zbus::{proxy, proxy::CacheProperties};
 
 use crate::{
-    SnapshotFetch, SnapshotSource,
-    delivery_cadence_drivers::{ChangeTriggerStreams, DeliveryCadence},
+    PushedSource, Source,
     host_machine_identity::{
         fwupd_firmware_upgrades::FirmwareReleaseDate,
         udev_hardware_identity::{HardwareText, reported},
     },
+    source_loops::ChangeTriggerStreams,
     system_protocol_clients::{
         dbus_change_signals::{change_triggers, properties_changed_rule},
         dbus_desktop_buses::{BusReadError, SystemBus},
-        protocol_peer_reconnects::subscribed,
+        peer_subscription::subscribed,
     },
 };
 
@@ -91,18 +91,18 @@ fn current_distribution_ids() -> Vec<String> {
         .unwrap_or_default()
 }
 
-impl SnapshotSource for OperatingSystemIdentity {
-    type Error = BusReadError;
-    type StreamInputs = SystemBus;
+impl Source for OperatingSystemIdentity {
+    type SourceError = BusReadError;
+    type SourceInputs = SystemBus;
 
     const NAME: &'static str = "Operating system";
+}
 
-    fn snapshot_stream(system_bus: SystemBus) -> impl Stream<Item = SnapshotFetch<Self>> + Send {
+impl PushedSource for OperatingSystemIdentity {
+    fn pushed_values(
+        system_bus: SystemBus,
+    ) -> impl Stream<Item = Result<Self, Self::SourceError>> + Send + 'static {
         subscribed(system_bus, identity_changes)
-    }
-
-    fn delivery_cadence(&self) -> DeliveryCadence {
-        DeliveryCadence::LivePush
     }
 }
 

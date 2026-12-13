@@ -25,7 +25,7 @@ use sottomano_panel_nodes::{
 use sottomano_surfaces::{
     hover_cards::{
         HoverTarget, PopupKind,
-        hover_card_body::{Section, hover_card_source_delivery::HoverCard},
+        hover_card_body::{Section, shown_hover_card::HoverCard},
         hover_card_surfaces::CascadingMenu,
     },
     icon_catalog::window_icons::WindowAssets,
@@ -220,6 +220,7 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
                     &contents.app_launcher_menu,
                     icon_catalog,
                     config,
+                    self.clock,
                     self.menu_output(),
                     &app_card_view,
                 ))
@@ -237,7 +238,7 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
                             .bottom_end
                             .session
                             .idle_pause_groups
-                            .readings
+                            .chain_state
                             .idle_chain(),
                     )
                     .into_iter()

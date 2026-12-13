@@ -10,12 +10,8 @@ use futures::{Stream, StreamExt, stream};
 use rustix::process::getuid;
 
 use crate::{
-    SnapshotFetch, SnapshotSource,
-    blocking_background_work::blocking,
-    delivery_cadence_drivers::{
-        CarriedRead, ChangeWatchFailure, DeliveryCadence, PeriodicPolling, SamplingNeed,
-        triggered_deliveries_with_recheck,
-    },
+    BackoffSource, PushPolledSource, Source,
+    blocking_background_work::{PreparedOnce, blocking},
     qemu_virtual_machines::{
         libvirt_domain_control::{
             LIBVIRT_DOMAIN_CONTROL_BUILT, inactive_libvirt_domains, libvirt_run_states,
@@ -29,6 +25,7 @@ use crate::{
         qemu_command_line_arguments::{QemuLaunchArguments, QmpSocketAccess},
         qmp_monitor_events::{GuestRunState, query_qmp_run_state},
     },
+    source_loops::{ChangeWatchFailure, debounced},
     system_protocol_clients::{
         dbus_desktop_buses::SystemBus,
         procfs_process_tree::{CpuTickCheckpoints, ProcessTreeCpuLoad},
@@ -198,7 +195,7 @@ fn guest_power_control(
     }
 }
 
-pub(crate) struct VirtualMachineSampler {
+pub struct VirtualMachineSampler {
     system_bus: zbus::Connection,
     session_uid: u32,
     checkpoints_by_pid: CpuTickCheckpoints<i32>,
@@ -315,31 +312,41 @@ impl VirtualMachineSampler {
     }
 }
 
-impl SnapshotSource for VirtualMachinesReadout {
-    type Error = ChangeWatchFailure;
-    type StreamInputs = SystemBus;
+impl Source for VirtualMachinesReadout {
+    type SourceError = ChangeWatchFailure;
+    type SourceInputs = SystemBus;
 
     const NAME: &'static str = "Virtual machines";
+}
 
-    fn snapshot_stream(system_bus: SystemBus) -> impl Stream<Item = SnapshotFetch<Self>> + Send {
-        let system_bus = system_bus.connection;
-        triggered_deliveries_with_recheck(
-            machine_set_changes(system_bus.clone()),
+impl PushPolledSource for VirtualMachinesReadout {
+    type PollState = PreparedOnce<VirtualMachineSampler>;
+
+    fn change_triggers(
+        system_bus: &Self::SourceInputs,
+    ) -> impl Stream<Item = Result<(), Self::SourceError>> + Send + 'static + use<> {
+        debounced(
+            machine_set_changes(system_bus.connection.clone()),
             TRIGGER_BURST_GAP,
-            PeriodicPolling::every(VIRTUAL_MACHINE_POLL_PERIOD),
-            VirtualMachineSampler::new(system_bus),
-            |mut sampler| async move {
-                let machines = sampler.sample().await;
-                CarriedRead {
-                    carried_state: sampler,
-                    snapshot_fetch: Ok(machines),
-                }
-            },
-            |_| SamplingNeed::KeepSampling,
         )
+        .map(|trigger| trigger.map_err(ChangeWatchFailure::from))
     }
 
-    fn delivery_cadence(&self) -> DeliveryCadence {
-        DeliveryCadence::LivePushWithRecheck(PeriodicPolling::every(VIRTUAL_MACHINE_POLL_PERIOD))
+    async fn poll(
+        system_bus: &Self::SourceInputs,
+        sampler: &mut PreparedOnce<VirtualMachineSampler>,
+    ) -> Result<Self, Self::SourceError> {
+        Ok(sampler
+            .prepared_with(|| VirtualMachineSampler::new(system_bus.connection.clone()))
+            .sample()
+            .await)
     }
+
+    fn poll_period(&self) -> Duration {
+        VIRTUAL_MACHINE_POLL_PERIOD
+    }
+}
+
+impl BackoffSource for VirtualMachinesReadout {
+    const RETRY_DELAY: Duration = VIRTUAL_MACHINE_POLL_PERIOD;
 }

@@ -1,8 +1,11 @@
+use std::sync::Arc;
+
 use corredo::engagement::Engagement;
 use sottomano_surfaces::{
-    background_runtime::background_work::snapshot_subscription,
-    hover_cards::hover_card_body::hover_card_source_delivery::HoverCard,
+    background_runtime::background_work::read_once_subscription,
+    hover_cards::hover_card_body::shown_hover_card::HoverCard,
 };
+use sottomano_system_readings::Source;
 
 mod context_fill;
 mod generation_rate;
@@ -41,7 +44,6 @@ use sottomano_surfaces::{
     shell_theme::menu_row_metrics::menu_metrics,
 };
 use sottomano_system_readings::{
-    SnapshotFetch,
     ai_usage_spend::{
         gguf_header_model_card::GgufModelCard,
         llama_server_slots::{ChildInstance, LlamaModelProps, LlamaServer, ModelFileArgument},
@@ -77,9 +79,9 @@ pub struct LlamaServerGroup {
 pub enum LlamaServerMessage {
     User(ScopedServersMessage),
     System(ScopedServersMessage),
-    ModelProps(SnapshotFetch<LlamaModelProps>),
-    GgufCard(SnapshotFetch<GgufModelCard>),
-    BaseModelCard(SnapshotFetch<HuggingFaceModelCard>),
+    ModelProps(Result<Arc<LlamaModelProps>, <LlamaModelProps as Source>::SourceError>),
+    GgufCard(Result<Arc<GgufModelCard>, <GgufModelCard as Source>::SourceError>),
+    BaseModelCard(Result<Arc<HuggingFaceModelCard>, <HuggingFaceModelCard as Source>::SourceError>),
     State(NodeStateMessage),
 }
 
@@ -185,14 +187,14 @@ impl LlamaServerGroup {
         };
         let props = match &resident_model.instance {
             ChildInstance::Listening(listening) => {
-                snapshot_subscription::<LlamaModelProps>(listening.clone())
+                read_once_subscription::<LlamaModelProps>(listening.clone())
                     .map(LlamaServerMessage::ModelProps)
             }
             ChildInstance::NotListening => Subscription::none(),
         };
         let gguf = match &resident_model.model_file {
             ModelFileArgument::Given(model_file) => {
-                snapshot_subscription::<GgufModelCard>(model_file.clone())
+                read_once_subscription::<GgufModelCard>(model_file.clone())
                     .map(LlamaServerMessage::GgufCard)
             }
             ModelFileArgument::NotGiven => Subscription::none(),
@@ -204,7 +206,7 @@ impl LlamaServerGroup {
             .and_then(GgufModelCard::base_model_repository)
         {
             Some(repository) => {
-                snapshot_subscription::<HuggingFaceModelCard>(repository.to_owned())
+                read_once_subscription::<HuggingFaceModelCard>(repository.to_owned())
                     .map(LlamaServerMessage::BaseModelCard)
             }
             None => Subscription::none(),
@@ -282,15 +284,15 @@ impl PanelNode for LlamaServerGroup {
                 .update(message, config, clock, &self.state)
                 .map(LlamaServerMessage::System),
             LlamaServerMessage::ModelProps(delivery) => {
-                self.model_cards.model_props.receive(delivery, clock);
+                self.model_cards.model_props.receive_read_once(delivery);
                 NodeAction::None
             }
             LlamaServerMessage::GgufCard(delivery) => {
-                self.model_cards.gguf_card.receive(delivery, clock);
+                self.model_cards.gguf_card.receive_read_once(delivery);
                 NodeAction::None
             }
             LlamaServerMessage::BaseModelCard(delivery) => {
-                self.model_cards.base_model_card.receive(delivery, clock);
+                self.model_cards.base_model_card.receive_read_once(delivery);
                 NodeAction::None
             }
             LlamaServerMessage::State(

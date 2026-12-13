@@ -11,7 +11,9 @@ use sottomano_panel_nodes::{
         CascadeGroup, DrawPlacement, NodeAction, NodeStateMessage, PanelNode,
     },
 };
-use sottomano_surfaces::background_runtime::clock::Clock;
+use sottomano_surfaces::{
+    background_runtime::clock::Clock, hover_cards::latest_source_value::LatestSourceValue,
+};
 use sottomano_toml_config::Config;
 
 use super::{
@@ -35,7 +37,7 @@ pub enum NetworkMenuMessage {
 
 impl PanelNode for NetworkMenu {
     type Message = NetworkMenuMessage;
-    type FromParent<'parent> = &'parent GamepadRoster;
+    type FromParent<'parent> = &'parent LatestSourceValue<GamepadRoster>;
     type ParentState<'parent> = ();
 
     fn view<'node>(
@@ -209,7 +211,7 @@ impl NetworkMenu {
         config: &'node Config,
         clock: Clock,
         layout: MenuRowLayout,
-        gamepad_roster: &'node GamepadRoster,
+        gamepad_roster: &'node LatestSourceValue<GamepadRoster>,
     ) -> Vec<CascadeGroup<'node, NetworkMenuMessage>> {
         self.wifi_adapters
             .cascade_groups(config, clock, layout)

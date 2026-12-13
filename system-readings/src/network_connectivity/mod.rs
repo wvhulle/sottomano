@@ -22,7 +22,7 @@ pub mod wireguard_tunnels;
 
 use std::{collections::HashMap, future::Future, sync::Arc};
 
-use futures::{Stream, StreamExt};
+use futures::Stream;
 use zbus::{
     Connection,
     fdo::{ManagedObjects, ObjectManagerProxy},
@@ -30,30 +30,13 @@ use zbus::{
 };
 
 use crate::{
-    SnapshotFetch, SnapshotSource,
-    backing_service_availability::AvailabilityStreams,
-    delivery_cadence_drivers::ChangeTriggerStreams,
+    source_loops::ChangeTriggerStreams,
     system_protocol_clients::{
         dbus_change_signals::object_manager_changes,
-        dbus_desktop_buses::{BusReadError, Properties, name_owned},
-        protocol_peer_reconnects::subscribed,
+        dbus_desktop_buses::{BusReadError, Properties},
+        peer_subscription::subscribed,
     },
 };
-
-pub fn device_or_absent<S, R>(
-    system: zbus::Connection,
-    service: &'static str,
-    mut samples: impl FnMut() -> R + Send,
-) -> impl Stream<Item = SnapshotFetch<S>> + Send
-where
-    S: SnapshotSource<Error = BusReadError>,
-    R: Stream<Item = Result<S, BusReadError>> + Send,
-{
-    name_owned(system, service).while_available(
-        move || samples().map(|device| device),
-        || Err(BusReadError::Absent),
-    )
-}
 
 pub fn nm_samples<T, F>(
     system: Connection,

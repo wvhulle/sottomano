@@ -12,9 +12,8 @@ use sottomano_toml_config::severity::Severity;
 use systemd::{id128::Id128, journal::OpenOptions};
 
 use crate::{
-    SnapshotFetch, SnapshotSource, SourcePresence,
+    PushedSource, Source, SourcePresence,
     blocking_background_work::{Panicked, blocking_poll},
-    delivery_cadence_drivers::DeliveryCadence,
     system_protocol_clients::journal_follow::decode_record,
     systemd_units_journal::journal_record_fields::{
         MessageId, OwningUnit, SubjectUnit, disjunctive_journal_matches,
@@ -304,18 +303,18 @@ impl From<Panicked> for ShutdownReadError {
     }
 }
 
-impl SnapshotSource for LastShutdown {
-    type Error = ShutdownReadError;
-    type StreamInputs = Duration;
+impl Source for LastShutdown {
+    type SourceError = ShutdownReadError;
+    type SourceInputs = Duration;
 
     const NAME: &'static str = "Last shutdown";
+}
 
-    fn snapshot_stream(slow_stop: Duration) -> impl Stream<Item = SnapshotFetch<Self>> + Send {
+impl PushedSource for LastShutdown {
+    fn pushed_values(
+        slow_stop: Duration,
+    ) -> impl Stream<Item = Result<Self, Self::SourceError>> + Send + 'static {
         stream::once(blocking_poll(move || read_last_shutdown(slow_stop)))
-    }
-
-    fn delivery_cadence(&self) -> DeliveryCadence {
-        DeliveryCadence::LivePush
     }
 }
 

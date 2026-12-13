@@ -1,3 +1,5 @@
+use std::sync::Arc;
+
 use corredo::engagement::Engagement;
 use situo_client::LocationUpdate;
 use sottomano_panel_nodes::group_indicators::node_tree::{BusLink, NodeValue};
@@ -16,12 +18,9 @@ use corredo::{
     theming::text_color,
 };
 use iced::{Alignment, Element, Subscription, widget::row};
-use sottomano_panel_nodes::group_indicators::{
-    node_tree::{
-        AlertDeclaration, DrawPlacement, GroupState, IndicatorState, NodeAction, NodeStateMessage,
-        PanelItem, PanelNode, PinState, Presence,
-    },
-    subscribed_snapshot::SubscribedSnapshot,
+use sottomano_panel_nodes::group_indicators::node_tree::{
+    AlertDeclaration, DrawPlacement, GroupState, IndicatorState, NodeAction, NodeStateMessage,
+    PanelItem, PanelNode, PinState, Presence,
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
@@ -29,11 +28,12 @@ use sottomano_surfaces::{
         icon_glyph::IconGlyph,
         phosphor::{Phosphor, Weight},
     },
+    hover_cards::latest_source_value::LatestSourceValue,
     indicator_group_identity::{IndicatorGroupFamily, IndicatorGroupIdentity, NodeName},
     shell_theme::menu_row_metrics::menu_metrics,
 };
 use sottomano_system_readings::{
-    SnapshotFetch, SnapshotSource,
+    Source,
     weather::{
         open_meteo_pollen::Pollen, open_meteo_temperature::Temperature, open_meteo_wind::Wind,
     },
@@ -50,8 +50,8 @@ use self::{
 };
 
 pub struct WeatherGroup {
-    pub location: SubscribedSnapshot<LocationUpdate>,
-    pub pollen: SubscribedSnapshot<Pollen>,
+    pub location: LatestSourceValue<LocationUpdate>,
+    pub pollen: LatestSourceValue<Pollen>,
     pub weather_location: WeatherLocation,
     pub outside_temperature: OutsideTemperature,
     pub rain_outlook: RainOutlook,
@@ -64,8 +64,8 @@ pub struct WeatherGroup {
 
 #[derive(Debug, Clone)]
 pub enum WeatherMessage {
-    Location(SnapshotFetch<LocationUpdate>),
-    Pollen(SnapshotFetch<Pollen>),
+    Location(Result<Arc<LocationUpdate>, <LocationUpdate as Source>::SourceError>),
+    Pollen(Result<Arc<Pollen>, <Pollen as Source>::SourceError>),
     WeatherLocation(NodeStateMessage),
     OutsideTemperature(OutsideTemperatureMessage),
     RainOutlook(RainOutlookMessage),
@@ -94,22 +94,22 @@ impl Default for WeatherGroup {
         };
         Self {
             system_bus: BusLink::Disconnected,
-            location: SubscribedSnapshot::default(),
-            pollen: SubscribedSnapshot::default(),
+            location: LatestSourceValue::default(),
+            pollen: LatestSourceValue::default(),
             weather_location: WeatherLocation {
                 state: row_state(LocationUpdate::NAME),
             },
             outside_temperature: OutsideTemperature {
-                temperature: SubscribedSnapshot::default(),
+                temperature: LatestSourceValue::default(),
                 state: row_state(Temperature::NAME),
             },
             rain_outlook: RainOutlook {
-                rain: SubscribedSnapshot::default(),
-                precipitation_model: SubscribedSnapshot::default(),
+                rain: LatestSourceValue::default(),
+                precipitation_model: LatestSourceValue::default(),
                 state: alerting_state("Rain"),
             },
             wind_force: WindForce {
-                wind: SubscribedSnapshot::default(),
+                wind: LatestSourceValue::default(),
                 state: alerting_state(Wind::NAME),
             },
             allergen_levels: AllergenLevels::new(state.identity.clone()),
@@ -331,11 +331,11 @@ impl PanelNode for WeatherGroup {
     ) -> NodeAction<WeatherMessage> {
         match message {
             WeatherMessage::Location(delivery) => {
-                self.location.receive(delivery, clock);
+                self.location.receive_pushed(delivery);
                 NodeAction::None
             }
             WeatherMessage::Pollen(delivery) => {
-                self.pollen.receive(delivery, clock);
+                self.pollen.receive_polled(delivery, clock);
                 let airborne = self
                     .pollen
                     .get()

@@ -1,22 +1,29 @@
 use std::{iter::once, path::Path};
 
+use sottomano_panel_nodes::gamepad_roster::GamepadRoster;
 use sottomano_surfaces::{
+    background_runtime::clock::Clock,
     hover_cards::{
         hover_card_body::{
-            Caption, Section, SectionBadge, SectionBody, SectionContent, dictionary_table,
+            Caption, Section, SectionBody, SectionContent, dictionary_table,
             hover_card_figure_payloads::{DiagramCallout, controller_diagram_widget},
         },
+        latest_source_value::LatestSourceValue,
         value_cells::LabeledValue,
     },
     shell_theme::status_look::{Activity, StatusLook},
 };
-use sottomano_system_readings::gamepad_controller_input::{
-    evdev_gamepad_devices::{
-        ConnectedGamepad, ControllerIdentity, GamepadOrigin, PhysicalGamepadLink,
+use sottomano_system_readings::{
+    ShellSource,
+    gamepad_controller_input::{
+        evdev_gamepad_devices::{
+            ConnectedGamepad, ControllerIdentity, GamepadOrigin, PhysicalGamepadLink,
+        },
+        player_indicator_leds::LitPlayer,
     },
-    player_indicator_leds::LitPlayer,
 };
 use sottomano_toml_config::{
+    Config,
     panel_menus::gaming_menu::gamepad_bindings::{
         ButtonRole, ClaimedButton, CompositorAction, GamepadBindingsConfig, StickDirection,
         StickSharing,
@@ -74,19 +81,12 @@ impl ControllerMarking<'_> {
 
     fn numbering_note(self) -> Option<Section> {
         match self {
-            ControllerMarking::PlayerLights(_) => Some(Section {
-                title: "Player numbered by the kernel",
-                badge: SectionBadge::ShellBuilt,
-                body: SectionBody {
-                    caption: Caption::Uncaptioned,
-                    content: SectionContent::Paragraph(
-                        "Assigned in the order the controllers connected, and shown on the \
-                         controller's lights. Games may number players differently, for example \
-                         by who presses a button first."
-                            .to_owned(),
-                    ),
-                },
-            }),
+            ControllerMarking::PlayerLights(_) => Some(Section::note(
+                "Player numbered by the kernel",
+                "Assigned in the order the controllers connected, and shown on the controller's \
+                 lights. Games may number players differently, for example by who presses a \
+                 button first.",
+            )),
             ControllerMarking::PairedAlias(_) | ControllerMarking::IconOnly => None,
         }
     }
@@ -100,7 +100,10 @@ impl ControllerMarking<'_> {
     }
 }
 
+impl ShellSource for ConnectedController<'_> {}
+
 pub struct ConnectedController<'view> {
+    pub roster: &'view LatestSourceValue<GamepadRoster>,
     pub gamepad: &'view ConnectedGamepad,
     pub bindings: &'view GamepadBindingsConfig,
     pub custody: ControllerCustody,
@@ -306,31 +309,36 @@ impl ConnectedController<'_> {
             .filter(|alias| !alias.is_empty())
     }
 
-    pub fn sections(&self) -> Vec<Section> {
-        once(Section {
-            title: "Identity",
-            badge: SectionBadge::ShellBuilt,
-            body: self.identity_section(),
-        })
+    pub fn sections(&self, config: &Config, clock: Clock) -> Vec<Section> {
+        once(
+            self.roster
+                .titled_section("Identity", |_| self.identity_section()),
+        )
         .chain(self.marking.numbering_note())
         .chain(self.physical_link().and_then(steam_input_note))
         .chain([
-            Section {
-                title: "Bindings",
-                badge: SectionBadge::ShellBuilt,
-                body: self.bindings_section(),
-            },
-            Section {
-                title: "Layout",
-                badge: SectionBadge::ShellBuilt,
-                body: SectionBody {
+            Section::shell(
+                "Bindings",
+                self,
+                config,
+                clock,
+                |controller, _config, _clock| controller.bindings_section(),
+            ),
+            Section::shell(
+                "Layout",
+                self,
+                config,
+                clock,
+                |controller, _config, _clock| SectionBody {
                     caption: Caption::Uncaptioned,
                     content: SectionContent::Drawn(controller_diagram_widget(
-                        self.family().controller_model(),
-                        self.stick_callouts().chain(self.button_callouts()),
+                        controller.family().controller_model(),
+                        controller
+                            .stick_callouts()
+                            .chain(controller.button_callouts()),
                     )),
                 },
-            },
+            ),
         ])
         .collect()
     }

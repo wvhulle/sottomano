@@ -11,9 +11,8 @@ use sottomano_surfaces::{
     background_runtime::clock::Clock,
     glyph_icons::phosphor::{Phosphor, Weight},
     hover_cards::{
-        hover_card_body::{
-            Caption, Section, SectionBadge, SectionBody, SectionContent, dictionary_table,
-        },
+        hover_card_body::{Caption, Section, SectionBody, SectionContent, dictionary_table},
+        latest_source_value::LatestSourceValue,
         value_cells::LabeledValue,
     },
     shell_theme::{
@@ -25,7 +24,7 @@ use sottomano_surfaces::{
 use sottomano_system_commands::container_power::ContainerEngineApi;
 use sottomano_system_readings::{
     container_run_state::{ContainerRunState, RunChange},
-    docker_container_engine::DockerContainerListing,
+    docker_container_engine::{DockerContainerListing, DockerEngineListing, DockerEngineReadout},
     podman_container_engine::{
         libpod_running_containers::{
             EngineListing, EngineReadError, RunningContainer, StoppedContainer,
@@ -54,14 +53,43 @@ pub enum UnreadableUnit {
 }
 
 #[derive(Debug, Clone)]
+pub enum EngineSourceValue {
+    DockerReadout(LatestSourceValue<DockerEngineReadout>),
+    DockerListing(LatestSourceValue<DockerEngineListing>),
+    PodmanListing(LatestSourceValue<EngineListing>),
+}
+
+impl EngineSourceValue {
+    fn titled_section(
+        &self,
+        title: &'static str,
+        describe: impl FnOnce() -> SectionBody,
+    ) -> Section {
+        match self {
+            EngineSourceValue::DockerReadout(readout) => {
+                readout.titled_section(title, |_| describe())
+            }
+            EngineSourceValue::DockerListing(listing) => {
+                listing.titled_section(title, |_| describe())
+            }
+            EngineSourceValue::PodmanListing(listing) => {
+                listing.titled_section(title, |_| describe())
+            }
+        }
+    }
+}
+
+#[derive(Debug, Clone)]
 pub enum EngineRowRecord {
     Container {
         engine_api: ContainerEngineApi,
         socket_path: PathBuf,
         owner: EngineOwner,
         container: EngineContainer,
+        source: EngineSourceValue,
     },
     Unreadable {
+        source: EngineSourceValue,
         socket_path: PathBuf,
         owner: EngineOwner,
         unit: UnreadableUnit,
@@ -92,12 +120,14 @@ pub fn listing_records(
     socket_path: &Path,
     owner: &EngineOwner,
     listing: &EngineListing,
+    source: &EngineSourceValue,
 ) -> Vec<EngineRowRecord> {
     let record = |container| EngineRowRecord::Container {
         engine_api,
         socket_path: socket_path.to_path_buf(),
         owner: owner.clone(),
         container,
+        source: source.clone(),
     };
     listing
         .running
@@ -184,6 +214,7 @@ impl EngineRowRecord {
             EngineRowRecord::Container {
                 owner,
                 container: EngineContainer::Running(running),
+                source,
                 ..
             } => {
                 let mut detail_entries = vec![
@@ -202,42 +233,39 @@ impl EngineRowRecord {
                     LabeledValue::new("Name", running.container_name.clone()),
                     LabeledValue::new("Engine", owner.to_string()),
                 ]);
-                vec![Section {
-                    title: "Container",
-                    badge: SectionBadge::ShellBuilt,
-                    body: SectionBody::from(dictionary_table(detail_entries)),
-                }]
+                vec![source.titled_section("Container", || {
+                    SectionBody::from(dictionary_table(detail_entries))
+                })]
             }
             EngineRowRecord::Container {
                 owner,
                 container: EngineContainer::Stopped(stopped),
+                source,
                 ..
-            } => vec![Section {
-                title: "Container",
-                badge: SectionBadge::ShellBuilt,
-                body: SectionBody::from(dictionary_table([
+            } => vec![source.titled_section("Container", || {
+                SectionBody::from(dictionary_table([
                     LabeledValue::new("State", ContainerRunState::Stopped.label()),
                     LabeledValue::new("Image", stopped.image.clone()),
                     LabeledValue::new("Name", stopped.container_name.clone()),
                     LabeledValue::new("Engine", owner.to_string()),
-                ])),
-            }],
+                ]))
+            })],
             EngineRowRecord::Container {
                 owner,
                 container: EngineContainer::Listed(listed),
+                source,
                 ..
-            } => vec![Section {
-                title: "Status",
-                badge: SectionBadge::ShellBuilt,
-                body: SectionBody::from(dictionary_table([
+            } => vec![source.titled_section("Status", || {
+                SectionBody::from(dictionary_table([
                     LabeledValue::new("State", listed.run_state.label()),
                     LabeledValue::new("Engine", owner.to_string()),
-                ])),
-            }],
+                ]))
+            })],
             EngineRowRecord::Unreadable {
                 socket_path,
                 unit,
                 failure_text,
+                source,
                 ..
             } => {
                 let unit_entry = match unit {
@@ -247,21 +275,15 @@ impl EngineRowRecord {
                     UnreadableUnit::Unnamed => Vec::new(),
                 };
                 vec![
-                    Section {
-                        title: "Error",
-                        badge: SectionBadge::ShellBuilt,
-                        body: SectionBody {
-                            caption: Caption::Uncaptioned,
-                            content: SectionContent::Paragraph(failure_text.clone()),
-                        },
-                    },
-                    Section {
-                        title: "Engine",
-                        badge: SectionBadge::ShellBuilt,
-                        body: SectionBody::from(dictionary_table(unit_entry.into_iter().chain([
+                    source.titled_section("Error", || SectionBody {
+                        caption: Caption::Uncaptioned,
+                        content: SectionContent::Paragraph(failure_text.clone()),
+                    }),
+                    source.titled_section("Engine", || {
+                        SectionBody::from(dictionary_table(unit_entry.into_iter().chain([
                             LabeledValue::new("Socket", socket_path.display().to_string()),
-                        ]))),
-                    },
+                        ])))
+                    }),
                 ]
             }
         }

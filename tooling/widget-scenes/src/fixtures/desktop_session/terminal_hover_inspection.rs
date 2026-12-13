@@ -1,4 +1,4 @@
-use std::{path::PathBuf, time::Duration};
+use std::{path::PathBuf, sync::Arc, time::Duration};
 
 use bytesize::ByteSize;
 use sottomano_surfaces::{
@@ -11,8 +11,8 @@ use sottomano_system_readings::desktop_windows_apps::{
         ClosureFacts, Definition, Generation, NixPackageFacts, NixpkgsEntry, NixpkgsListing,
         Origin, PackageHomepage, PackageLicense, Upstream, UpstreamState,
     },
-    nix_store_provenance::{
-        LaunchPackaging, PackageRuntime, PackageVersion, ProfileProvider, Provenance, StorePackage,
+    nix_store_packages::{
+        LaunchPackaging, PackageRuntime, PackageVersion, ProfileProvider, StorePackage,
     },
     process_tree_inspection::{CgroupScope, Inspection, Launch, LaunchBinary, Process},
 };
@@ -26,14 +26,14 @@ use crate::fixtures::{
 pub fn on_hover(target: &HoverTarget) -> Vec<OutputWindowsMessage> {
     match target {
         HoverTarget::Window(TERMINAL_WINDOW) => vec![
-            OutputWindowsMessage::WindowList(WindowListMessage::ProcessTreeScanned(Ok(
+            OutputWindowsMessage::WindowList(WindowListMessage::ProcessTreeScanned(Ok(Arc::new(
                 terminal_processes(),
-            ))),
+            )))),
             OutputWindowsMessage::WindowList(WindowListMessage::ProcessInspected(Box::new(Ok(
-                terminal_inspection(),
+                Arc::new(terminal_inspection()),
             )))),
             OutputWindowsMessage::WindowList(WindowListMessage::PackageFactsRead(Box::new(Ok(
-                terminal_package_facts(),
+                Arc::new(terminal_package_facts()),
             )))),
         ],
         _ => Vec::new(),
@@ -92,14 +92,12 @@ fn terminal_inspection() -> Inspection {
             arguments: Vec::new(),
             scope: CgroupScope::Unit("niri.service".to_owned()),
         },
-        provenance: Provenance {
-            packaging: LaunchPackaging::Packaged {
-                package: foot,
-                runtime: PackageRuntime::WithinPackage,
-            },
-            referenced: Vec::new(),
-            profile: ProfileProvider::Provided("home-manager-path".to_owned()),
+        packaging: LaunchPackaging::Packaged {
+            package: foot,
+            runtime: PackageRuntime::WithinPackage,
         },
+        referenced: Vec::new(),
+        profile: ProfileProvider::Provided("home-manager-path".to_owned()),
     }
 }
 

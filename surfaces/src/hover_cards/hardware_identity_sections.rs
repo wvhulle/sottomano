@@ -1,3 +1,5 @@
+use std::option;
+
 use sottomano_system_readings::{
     battery_power_profiles::upower_battery_state::Battery,
     cpu_memory_compute::pci_gpu_samples::{GpuModel, GpuNames},
@@ -14,7 +16,7 @@ use sottomano_system_readings::{
 use crate::{
     glyph_icons::simple_icons::SimpleIcon,
     hover_cards::{
-        hover_card_body::{Section, SectionBadge, SectionBody, dictionary_table},
+        hover_card_body::{SectionBody, dictionary_table},
         value_cells::{LabeledValue, ValueCell},
         vendor_logo::{PciVendorId, VendorLogo},
     },
@@ -26,16 +28,12 @@ pub struct HardwareIdentity {
 }
 
 impl IntoIterator for HardwareIdentity {
-    type Item = Section;
-    type IntoIter = std::option::IntoIter<Section>;
+    type Item = SectionBody;
+    type IntoIter = option::IntoIter<SectionBody>;
 
     fn into_iter(self) -> Self::IntoIter {
         (!self.identity_rows.is_empty())
-            .then(|| Section {
-                title: "Hardware",
-                badge: SectionBadge::ShellBuilt,
-                body: SectionBody::from(dictionary_table(self.identity_rows)),
-            })
+            .then(|| SectionBody::from(dictionary_table(self.identity_rows)))
             .into_iter()
     }
 }

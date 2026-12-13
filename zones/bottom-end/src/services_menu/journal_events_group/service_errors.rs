@@ -1,4 +1,4 @@
-use std::{borrow::Cow, time::SystemTime};
+use std::{borrow::Cow, sync::Arc, time::SystemTime};
 
 use corredo::{
     popovers::{MenuRow, MenuRowContent},
@@ -17,19 +17,19 @@ use sottomano_panel_nodes::group_indicators::{
         NodeAction, NodeGesture, NodeGestures, NodeStateMessage, NodeValue, PanelItem, PanelNode,
         Presence,
     },
-    subscribed_snapshot::SubscribedSnapshot,
 };
 use sottomano_surfaces::{
     background_runtime::{
-        background_work::snapshot_subscription, clock::Clock, terminal_command::TerminalCommand,
+        background_work::pushed_subscription, clock::Clock, terminal_command::TerminalCommand,
     },
     glyph_icons::phosphor::{Phosphor, Weight},
     hover_cards::{
         hover_card_body::{
             Caption, Section, SectionBody, SectionContent, headed_table,
-            hover_card_source_delivery::HoverCard,
+            shown_hover_card::HoverCard,
         },
         keyed_record_table::{ColumnHeading, TableRecord},
+        latest_source_value::LatestSourceValue,
         value_cells::ValueCell,
     },
     indicator_group_identity::NodeName,
@@ -39,7 +39,7 @@ use sottomano_surfaces::{
     },
 };
 use sottomano_system_readings::{
-    SnapshotFetch, SnapshotSource,
+    Source,
     system_protocol_clients::journal_follow::unexpired_events,
     systemd_units_journal::{
         SystemdUnitScope,
@@ -49,9 +49,7 @@ use sottomano_system_readings::{
 use sottomano_toml_config::Config;
 
 use crate::services_menu::{
-    journal_events_group::{
-        MESSAGE_CAP, scoped_delivery, service_errors_in_scope, shown_while_alerting,
-    },
+    journal_events_group::{MESSAGE_CAP, service_errors_in_scope, shown_while_alerting},
     snapshot_presence,
 };
 
@@ -77,8 +75,12 @@ fn unit_errors_table_row(unit_errors: &UnitErrors) -> TableRecord<3> {
     .level(unit_errors.severity)
 }
 
-pub(super) fn live_service_errors(entries: &[ServiceErrorEntry], now: SystemTime) -> ServiceErrors {
-    unexpired_events(entries, now).collect()
+pub(super) fn live_service_errors(
+    entries: &[ServiceErrorEntry],
+    unit_scope: SystemdUnitScope,
+    now: SystemTime,
+) -> ServiceErrors {
+    unexpired_events(&service_errors_in_scope(entries, unit_scope), now).collect()
 }
 
 pub(super) fn service_errors_state(errors: &ServiceErrors) -> StatusLook {
@@ -136,13 +138,13 @@ pub struct ServiceErrorsFromParent {
 
 pub struct ServiceErrorLog {
     pub unit_scope: SystemdUnitScope,
-    pub entries: SubscribedSnapshot<Vec<ServiceErrorEntry>>,
+    pub entries: LatestSourceValue<Vec<ServiceErrorEntry>>,
     pub state: IndicatorState,
 }
 
 #[derive(Debug, Clone)]
 pub enum ServiceErrorLogMessage {
-    Entries(SnapshotFetch<Vec<ServiceErrorEntry>>),
+    Entries(Result<Arc<Vec<ServiceErrorEntry>>, <Vec<ServiceErrorEntry> as Source>::SourceError>),
     OpenLog(TerminalCommand),
     State(NodeStateMessage),
 }
@@ -156,20 +158,21 @@ impl From<NodeStateMessage> for ServiceErrorLogMessage {
 impl ServiceErrorLog {
     pub fn presence(&self, now: SystemTime) -> Presence {
         snapshot_presence(&self.entries, |entries| {
-            service_errors_panel_visibility(&live_service_errors(entries, now))
+            service_errors_panel_visibility(&live_service_errors(entries, self.unit_scope, now))
         })
     }
 
     pub fn section(&self, now: SystemTime) -> Section {
-        self.entries
-            .section(|entries| service_errors_section(&live_service_errors(entries, now)))
+        self.entries.section(|entries| {
+            service_errors_section(&live_service_errors(entries, self.unit_scope, now))
+        })
     }
 
     fn status_look(&self, now: SystemTime) -> StatusLook {
         self.entries
             .get()
             .map_or_else(StatusLook::default, |entries| {
-                service_errors_state(&live_service_errors(entries, now))
+                service_errors_state(&live_service_errors(entries, self.unit_scope, now))
             })
     }
 
@@ -177,7 +180,7 @@ impl ServiceErrorLog {
         let Some(entries) = self.entries.get() else {
             return ReadoutBadge::Unbadged;
         };
-        let live = live_service_errors(entries, now);
+        let live = live_service_errors(entries, self.unit_scope, now);
         match live.by_unit_oldest_first.len() {
             0 => ReadoutBadge::Unbadged,
             count => ReadoutBadge::Counted(count),
@@ -258,7 +261,8 @@ impl PanelNode for ServiceErrorLog {
                     response: GestureResponse::Sends(ServiceErrorLogMessage::OpenLog(
                         TerminalCommand::journal(
                             config,
-                            live_service_errors(entries, from_parent.now).follow_log_args(),
+                            live_service_errors(entries, self.unit_scope, from_parent.now)
+                                .follow_log_args(),
                         ),
                     )),
                 })
@@ -275,18 +279,16 @@ impl PanelNode for ServiceErrorLog {
     ) -> NodeAction<ServiceErrorLogMessage> {
         match message {
             ServiceErrorLogMessage::Entries(delivery) => {
-                self.entries.receive(
-                    scoped_delivery(&delivery, self.unit_scope, |entries, unit_scope| {
-                        service_errors_in_scope(entries, unit_scope)
-                    }),
-                    clock,
-                );
+                self.entries.receive_pushed(delivery);
                 let Some(entries) = self.entries.get() else {
                     return NodeAction::None;
                 };
                 let now = clock.wall;
-                let alert =
-                    NodeAlert::from(service_errors_state(&live_service_errors(entries, now)));
+                let alert = NodeAlert::from(service_errors_state(&live_service_errors(
+                    entries,
+                    self.unit_scope,
+                    now,
+                )));
                 self.state
                     .raised(alert, &self.name(), config, clock, parent_state)
             }
@@ -302,7 +304,7 @@ impl PanelNode for ServiceErrorLog {
     ) -> Subscription<ServiceErrorLogMessage> {
         match self.state.liveness(parent_state) {
             Liveness::Closed => Subscription::none(),
-            Liveness::Open | Liveness::Shown => snapshot_subscription::<Vec<ServiceErrorEntry>>(())
+            Liveness::Open | Liveness::Shown => pushed_subscription::<Vec<ServiceErrorEntry>>(())
                 .map(ServiceErrorLogMessage::Entries),
         }
     }

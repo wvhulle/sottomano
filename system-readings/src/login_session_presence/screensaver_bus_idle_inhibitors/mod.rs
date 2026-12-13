@@ -12,14 +12,13 @@ use zbus::{
 };
 
 use crate::{
-    SnapshotFetch, SnapshotSource, StateChange,
-    delivery_cadence_drivers::DeliveryCadence,
+    PushedSource, Source, StateChange,
     login_session_presence::{
         cgroup_inhibitor_app_names::InhibitorAppNames, inhibit_reason_text::InhibitReason,
     },
     system_protocol_clients::{
         dbus_desktop_buses::{BusReadError, SessionBus},
-        protocol_peer_reconnects::subscribed,
+        peer_subscription::subscribed,
     },
 };
 
@@ -40,18 +39,18 @@ pub struct ScreenSaverInhibitors {
     pub inhibitors: Vec<IdleInhibitor>,
 }
 
-impl SnapshotSource for ScreenSaverInhibitors {
-    type Error = BusReadError;
-    type StreamInputs = SessionBus;
+impl Source for ScreenSaverInhibitors {
+    type SourceError = BusReadError;
+    type SourceInputs = SessionBus;
 
     const NAME: &'static str = "Idle inhibitors";
+}
 
-    fn snapshot_stream(session_bus: SessionBus) -> impl Stream<Item = SnapshotFetch<Self>> + Send {
+impl PushedSource for ScreenSaverInhibitors {
+    fn pushed_values(
+        session_bus: SessionBus,
+    ) -> impl Stream<Item = Result<Self, Self::SourceError>> + Send + 'static {
         subscribed(session_bus, inhibitor_changes)
-    }
-
-    fn delivery_cadence(&self) -> DeliveryCadence {
-        DeliveryCadence::LivePush
     }
 }
 

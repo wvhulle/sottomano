@@ -49,7 +49,7 @@ impl SessionFocusGroup {
         compositor: &CompositorWindowState,
         processes: &WindowProcesses,
     ) -> Task<SessionFocusMessage> {
-        self.readings
+        self.focus_state
             .tracker
             .refocus(compositor, processes)
             .map_or_else(Task::none, |probe| {
@@ -59,7 +59,7 @@ impl SessionFocusGroup {
 
     #[must_use]
     pub fn heat_level_borders(&self, config: &Config) -> Vec<HeatLevelBorder> {
-        self.readings
+        self.focus_state
             .tracker
             .ledger
             .accounted(&config.panel_menus.agenda.session_focus)
@@ -74,7 +74,7 @@ impl SessionFocusGroup {
 
     #[must_use]
     pub fn window_heat(&self, window: u64, config: &Config, clock: Clock) -> WindowHeat {
-        self.readings
+        self.focus_state
             .tracker
             .ledger
             .accounted(&config.panel_menus.agenda.session_focus)

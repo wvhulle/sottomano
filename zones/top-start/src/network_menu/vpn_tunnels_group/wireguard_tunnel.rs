@@ -1,4 +1,4 @@
-use std::iter::once;
+use std::{iter::once, sync::Arc};
 
 use corredo::popovers::{MenuRow, MenuRowContent};
 use iced::{Alignment, Element, Subscription, widget::row};
@@ -8,40 +8,40 @@ use sottomano_panel_nodes::group_indicators::{
         BusLink, CardedNode, DrawPlacement, GestureResponse, GroupState, IndicatorState, Liveness,
         NodeAction, NodeGesture, NodeGestures, NodeStateMessage, NodeValue, PanelItem, PanelNode,
     },
-    subscribed_snapshot::SubscribedSnapshot,
     toggle_control::SwitchPosition,
 };
 use sottomano_surfaces::{
-    background_runtime::{background_work::logged_failure_task, clock::Clock},
+    background_runtime::{
+        background_work::{logged_failure_task, pushed_subscription},
+        clock::Clock,
+    },
     hover_cards::{
         MouseGesture,
-        hover_card_body::{Section, hover_card_source_delivery::HoverCard},
+        hover_card_body::{Section, shown_hover_card::HoverCard},
+        latest_source_value::LatestSourceValue,
     },
     indicator_group_identity::NodeName,
     shell_theme::{engaged_looks::status_glyph, menu_row_metrics::menu_metrics},
 };
 use sottomano_system_commands::network_connectivity::network_manager_activations::switch_nm_connection;
 use sottomano_system_readings::{
-    SnapshotFetch,
+    Source,
     network_connectivity::{
         network_manager_proxies::NmConnectionSwitch,
-        wireguard_tunnels::{Tunnel, TunnelAddress},
+        wireguard_tunnels::{Tunnel, TunnelAddress, Wireguard},
     },
     system_protocol_clients::dbus_desktop_buses::{OnBus, SystemBus},
 };
 use sottomano_toml_config::Config;
 
-use super::{
-    VpnReadings,
-    tunnel_cards::{
-        server_clients_section, tunnel_address_section, tunnel_badge, tunnel_glyph, tunnel_section,
-        tunnel_state,
-    },
+use super::tunnel_cards::{
+    server_clients_section, tunnel_address_section, tunnel_badge, tunnel_glyph, tunnel_section,
+    tunnel_state,
 };
 
 pub struct WireguardTunnel {
     pub tunnel: Tunnel,
-    pub tunnel_address: SubscribedSnapshot<TunnelAddress>,
+    pub tunnel_address: LatestSourceValue<TunnelAddress>,
     pub state: IndicatorState,
     pub system_bus: BusLink<SystemBus>,
 }
@@ -49,7 +49,7 @@ pub struct WireguardTunnel {
 #[derive(Debug, Clone)]
 pub enum WireguardTunnelMessage {
     Switch(NmConnectionSwitch),
-    Address(SnapshotFetch<TunnelAddress>),
+    Address(Result<Arc<TunnelAddress>, <TunnelAddress as Source>::SourceError>),
     State(NodeStateMessage),
 }
 
@@ -76,10 +76,10 @@ impl WireguardTunnel {
     fn value_view<'node>(
         &'node self,
         config: &'node Config,
-        readings: &'node VpnReadings,
+        wireguard: &'node LatestSourceValue<Wireguard>,
         gestures: &NodeGestures<'node, WireguardTunnelMessage>,
     ) -> Element<'node, WireguardTunnelMessage> {
-        NodeValue::from(&readings.wireguard).view(config, |_| {
+        NodeValue::from(wireguard).view(config, |_| {
             badged(
                 config,
                 gestures.power_glyph().view(config),
@@ -92,7 +92,7 @@ impl WireguardTunnel {
 
 impl PanelNode for WireguardTunnel {
     type Message = WireguardTunnelMessage;
-    type FromParent<'parent> = &'parent VpnReadings;
+    type FromParent<'parent> = &'parent LatestSourceValue<Wireguard>;
     type ParentState<'parent> = &'parent GroupState;
 
     fn gestures<'node>(
@@ -160,7 +160,7 @@ impl PanelNode for WireguardTunnel {
         &mut self,
         message: WireguardTunnelMessage,
         _config: &Config,
-        clock: Clock,
+        _clock: Clock,
         parent_state: Self::ParentState<'_>,
     ) -> NodeAction<WireguardTunnelMessage> {
         match message {
@@ -170,7 +170,7 @@ impl PanelNode for WireguardTunnel {
             )
             .into(),
             WireguardTunnelMessage::Address(delivery) => {
-                self.tunnel_address.receive(delivery, clock);
+                self.tunnel_address.receive_pushed(delivery);
                 NodeAction::None
             }
             WireguardTunnelMessage::State(message) => {
@@ -188,10 +188,12 @@ impl PanelNode for WireguardTunnel {
         match self.state.liveness(parent_state) {
             Liveness::Open => self
                 .system_bus
-                .keyed_snapshot_subscription::<TunnelAddress, _>(
-                    self.tunnel.interface.clone(),
-                    |bus, inputs| OnBus { bus, inputs },
-                )
+                .subscription(|bus| {
+                    let subscription_key = self.tunnel.interface.clone();
+                    let inputs = subscription_key.clone();
+                    pushed_subscription::<TunnelAddress>(OnBus { bus, inputs })
+                        .with(subscription_key)
+                })
                 .map(|(_, delivery)| WireguardTunnelMessage::Address(delivery)),
             Liveness::Shown | Liveness::Closed => Subscription::none(),
         }
@@ -210,11 +212,11 @@ impl CardedNode for WireguardTunnel {
         from_parent: Self::FromParent<'node>,
         _parent_state: Self::ParentState<'node>,
     ) -> HoverCard {
-        let readings = from_parent;
+        let wireguard = from_parent;
         let sections: Vec<Section> = {
-            once(readings.wireguard.section(|_| tunnel_section(&self.tunnel)))
+            once(wireguard.section(|_| tunnel_section(&self.tunnel)))
                 .chain(once(self.tunnel_address.section(tunnel_address_section)))
-                .chain(server_clients_section(&self.tunnel))
+                .chain(server_clients_section(wireguard, &self.tunnel))
                 .collect()
         };
         self.gestures(config, from_parent).hover_card(sections)

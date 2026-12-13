@@ -114,14 +114,14 @@ impl OutputWindows {
         compositor: &CompositorWindowState,
         inspection: WindowInspection,
         config: &Config,
-        clock: Clock,
+        _clock: Clock,
     ) -> Task<OutputWindowsMessage> {
         let watched = match inspection {
             WindowInspection::Inspecting(window) => watched(compositor, window),
             WindowInspection::Idle => None,
         };
         self.window_list
-            .hover_process(watched, config, clock)
+            .hover_process(watched, config)
             .map(OutputWindowsMessage::WindowList)
     }
 

@@ -1,18 +1,15 @@
 use std::time::Duration;
 
-use futures::Stream;
 use uom::si::f64::ThermodynamicTemperature;
 
 use super::hwmon_temperature_sensors::{HwmonChip, TemperatureSensor};
 use crate::{
-    SnapshotFetch, SnapshotSource,
-    blocking_background_work::blocking_poll,
-    delivery_cadence_drivers::{DeliveryCadence, PeriodicPolling},
+    PolledSource, Source,
+    blocking_background_work::{PreparedOnce, blocking_poll_carrying},
     system_protocol_clients::sysfs_attribute_reads::FileReadError,
 };
 
-const MEMORY_MODULE_TEMPERATURES_POLLING: PeriodicPolling =
-    PeriodicPolling::every(Duration::from_secs(3));
+const MEMORY_MODULE_TEMPERATURES_POLLING: Duration = Duration::from_secs(3);
 
 const MEMORY_MODULE_SENSOR_CHIPS: [&str; 2] = ["spd5118", "jc42"];
 
@@ -27,28 +24,32 @@ pub struct MemoryModuleTemperature {
     pub temperature: ThermodynamicTemperature,
 }
 
-impl SnapshotSource for MemoryModuleTemperatures {
-    type Error = FileReadError;
-    type StreamInputs = ();
+impl Source for MemoryModuleTemperatures {
+    type SourceError = FileReadError;
+    type SourceInputs = ();
 
     const NAME: &'static str = "Module temperatures";
+}
 
-    fn snapshot_stream((): ()) -> impl Stream<Item = SnapshotFetch<Self>> + Send {
-        MEMORY_MODULE_TEMPERATURES_POLLING.blocking_poll_deliveries_after_setup(
-            blocking_poll(|| Ok(MemoryModuleSensor::discover())),
-            |sensors: Vec<MemoryModuleSensor>| {
-                Ok(MemoryModuleTemperatures {
-                    modules: sensors
-                        .iter()
-                        .filter_map(MemoryModuleSensor::read)
-                        .collect(),
-                })
-            },
-        )
-    }
+impl PolledSource for MemoryModuleTemperatures {
+    const POLL_PERIOD: Duration = MEMORY_MODULE_TEMPERATURES_POLLING;
 
-    fn delivery_cadence(&self) -> DeliveryCadence {
-        DeliveryCadence::PeriodicPolling(MEMORY_MODULE_TEMPERATURES_POLLING)
+    type PollState = PreparedOnce<Vec<MemoryModuleSensor>>;
+
+    async fn poll(
+        (): &Self::SourceInputs,
+        sensors: &mut PreparedOnce<Vec<MemoryModuleSensor>>,
+    ) -> Result<Self, Self::SourceError> {
+        blocking_poll_carrying(sensors, |sensors| {
+            Ok(MemoryModuleTemperatures {
+                modules: sensors
+                    .prepared_with(MemoryModuleSensor::discover)
+                    .iter()
+                    .filter_map(MemoryModuleSensor::read)
+                    .collect(),
+            })
+        })
+        .await
     }
 }
 

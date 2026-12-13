@@ -51,14 +51,14 @@ pub struct Uplink {
     pub metering: Metering,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
 pub enum Metering {
     Metered,
     #[default]
     Unmetered,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub struct DeviceGateway {
     pub interface: String,
     pub gateway: IpAddr,

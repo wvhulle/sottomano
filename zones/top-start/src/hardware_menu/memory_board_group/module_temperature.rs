@@ -15,9 +15,9 @@ use sottomano_surfaces::{
     },
     hover_cards::{
         hover_card_body::{
-            Caption, SectionBody, SectionContent, dictionary_table,
-            hover_card_source_delivery::HoverCard,
+            Caption, SectionBody, SectionContent, dictionary_table, shown_hover_card::HoverCard,
         },
+        latest_source_value::LatestSourceValue,
         value_cells::LabeledValue,
     },
     indicator_group_identity::NodeName,
@@ -29,8 +29,6 @@ use sottomano_system_readings::cpu_memory_compute::{
     temperature_thresholds::celsius_text,
 };
 use sottomano_toml_config::Config;
-
-use super::MemoryBoardReadings;
 
 pub fn module_row_name(bus_address: &str) -> NodeName {
     NodeName::Named(format!("Module {bus_address}").into())
@@ -55,9 +53,9 @@ impl ModuleTemperature {
     fn value_view<'node>(
         &'node self,
         config: &'node Config,
-        readings: &'node MemoryBoardReadings,
+        module_temperatures: &'node LatestSourceValue<MemoryModuleTemperatures>,
     ) -> Element<'node, NodeStateMessage> {
-        NodeValue::from(&readings.module_temperatures).view(config, |temperatures| {
+        NodeValue::from(module_temperatures).view(config, |temperatures| {
             match self.reading(temperatures) {
                 Some(module) => {
                     panel_figures(&config.theme.font, celsius_text(module.temperature)).into()
@@ -70,7 +68,7 @@ impl ModuleTemperature {
 
 impl PanelNode for ModuleTemperature {
     type Message = NodeStateMessage;
-    type FromParent<'parent> = &'parent MemoryBoardReadings;
+    type FromParent<'parent> = &'parent LatestSourceValue<MemoryModuleTemperatures>;
     type ParentState<'parent> = &'parent GroupState;
 
     fn view<'node>(
@@ -124,19 +122,22 @@ impl CardedNode for ModuleTemperature {
         from_parent: Self::FromParent<'node>,
         _parent_state: Self::ParentState<'node>,
     ) -> HoverCard {
-        let readings = from_parent;
-        let sections = [readings.module_temperatures.section(|temperatures| {
-            match self.reading(temperatures) {
-                Some(module) => SectionBody::from(dictionary_table([LabeledValue::new(
-                    self.bus_address.clone(),
-                    Quantity::temperature(module.temperature),
-                )])),
-                None => SectionBody {
-                    caption: Caption::Uncaptioned,
-                    content: SectionContent::Paragraph("this module reports no temperature".into()),
-                },
-            }
-        })];
+        let module_temperatures = from_parent;
+        let sections =
+            [
+                module_temperatures.section(|temperatures| match self.reading(temperatures) {
+                    Some(module) => SectionBody::from(dictionary_table([LabeledValue::new(
+                        self.bus_address.clone(),
+                        Quantity::temperature(module.temperature),
+                    )])),
+                    None => SectionBody {
+                        caption: Caption::Uncaptioned,
+                        content: SectionContent::Paragraph(
+                            "this module reports no temperature".into(),
+                        ),
+                    },
+                }),
+            ];
         self.gestures(config, from_parent).hover_card(sections)
     }
 }

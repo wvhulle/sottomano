@@ -1,10 +1,8 @@
 use chrono::{DateTime, Utc};
-use futures::{Stream, stream};
 use serde::Deserialize;
 
 use crate::{
-    SnapshotFetch, SnapshotSource,
-    delivery_cadence_drivers::DeliveryCadence,
+    ReadOnceSource, Source,
     system_protocol_clients::http_json_client::{self, HttpJsonClient},
 };
 
@@ -35,21 +33,21 @@ pub fn model_card_url(repository: &str) -> String {
     format!("{HUGGING_FACE_MODELS_API}/{repository}")
 }
 
-impl SnapshotSource for HuggingFaceModelCard {
-    type Error = http_json_client::Error;
-    type StreamInputs = String;
+impl Source for HuggingFaceModelCard {
+    type SourceError = http_json_client::Error;
+    type SourceInputs = String;
 
     const NAME: &'static str = "On Hugging Face";
+}
 
-    fn snapshot_stream(repository: String) -> impl Stream<Item = SnapshotFetch<Self>> + Send {
-        stream::once(async move {
+impl ReadOnceSource for HuggingFaceModelCard {
+    async fn read_once(inputs: &Self::SourceInputs) -> Result<Self, Self::SourceError> {
+        let repository: String = inputs.clone();
+        (async move {
             HttpJsonClient::default()
                 .get_json(&model_card_url(&repository), &[])
                 .await
         })
-    }
-
-    fn delivery_cadence(&self) -> DeliveryCadence {
-        DeliveryCadence::SingleRead
+        .await
     }
 }

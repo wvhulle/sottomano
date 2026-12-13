@@ -16,7 +16,8 @@ use sottomano_surfaces::{
         phosphor::{Phosphor, Weight},
     },
     hover_cards::{
-        hover_card_body::{SectionBody, dictionary_table, hover_card_source_delivery::HoverCard},
+        hover_card_body::{SectionBody, dictionary_table, shown_hover_card::HoverCard},
+        latest_source_value::LatestSourceValue,
         value_cells::LabeledValue,
     },
     indicator_group_identity::NodeName,
@@ -24,15 +25,11 @@ use sottomano_surfaces::{
     notification_toasts::ongoing_toast::{NotificationProgress, SeverityToast},
     shell_theme::{menu_row_metrics::menu_metrics, status_look::StatusLook},
 };
-use sottomano_system_readings::{
-    SnapshotSource, disk_storage::mounted_filesystem_usage::FilesystemUsage,
-};
+use sottomano_system_readings::{Source, disk_storage::mounted_filesystem_usage::FilesystemUsage};
 use sottomano_toml_config::{
     Config,
     severity::{Crossing, Severity, SeverityLimits},
 };
-
-use super::mounted_filesystem_group::FilesystemReadings;
 
 const FREE_WARN: ByteSize = ByteSize::gb(100);
 const FREE_CRITICAL: ByteSize = ByteSize::gb(2);
@@ -81,9 +78,9 @@ pub struct FilesystemSpace {
 impl FilesystemSpace {
     pub fn value_view<'node, Message: 'node>(
         config: &'node Config,
-        readings: &'node FilesystemReadings,
+        usage: &'node LatestSourceValue<FilesystemUsage>,
     ) -> Element<'node, Message> {
-        NodeValue::from(&readings.usage).view(config, |usage| {
+        NodeValue::from(usage).view(config, |usage| {
             Gauge::new(
                 percent_fill(usage.used_pct()),
                 StatusLook {
@@ -100,7 +97,7 @@ impl FilesystemSpace {
 
 impl PanelNode for FilesystemSpace {
     type Message = NodeStateMessage;
-    type FromParent<'parent> = &'parent FilesystemReadings;
+    type FromParent<'parent> = &'parent LatestSourceValue<FilesystemUsage>;
     type ParentState<'parent> = &'parent GroupState;
 
     fn view<'node>(
@@ -113,9 +110,9 @@ impl PanelNode for FilesystemSpace {
     ) -> Element<'node, NodeStateMessage> {
         fn icon_view<'node>(
             config: &Config,
-            readings: &FilesystemReadings,
+            usage: &LatestSourceValue<FilesystemUsage>,
         ) -> Element<'node, NodeStateMessage> {
-            let look = match readings.usage.get() {
+            let look = match usage.get() {
                 Some(usage) => StatusLook {
                     severity: Crossing::Below.severity(&usage.free, &free_space_limits(usage)),
                     ..StatusLook::default()
@@ -165,8 +162,8 @@ impl CardedNode for FilesystemSpace {
         from_parent: Self::FromParent<'node>,
         _parent_state: Self::ParentState<'node>,
     ) -> HoverCard {
-        let readings = from_parent;
-        let sections = { readings.usage.section(filesystem_usage_section) };
+        let usage = from_parent;
+        let sections = { usage.section(filesystem_usage_section) };
         self.gestures(config, from_parent).hover_card([sections])
     }
 }

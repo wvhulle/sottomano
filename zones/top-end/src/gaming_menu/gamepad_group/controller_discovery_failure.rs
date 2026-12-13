@@ -6,11 +6,14 @@ use iced::{
     Alignment, Element,
     widget::{Row, row},
 };
-use sottomano_panel_nodes::group_indicators::{
-    indicator_drawing::failure_marker,
-    node_tree::{
-        CardedNode, DrawPlacement, GroupState, IndicatorState, NodeAction, NodeStateMessage,
-        PanelItem, PanelNode, PinState,
+use sottomano_panel_nodes::{
+    gamepad_roster::GamepadRoster,
+    group_indicators::{
+        indicator_drawing::failure_marker,
+        node_tree::{
+            CardedNode, DrawPlacement, GroupState, IndicatorState, NodeAction, NodeStateMessage,
+            PanelItem, PanelNode, PinState,
+        },
     },
 };
 use sottomano_surfaces::{
@@ -19,9 +22,11 @@ use sottomano_surfaces::{
         icon_glyph::IconGlyph,
         phosphor::{Phosphor, Weight},
     },
-    hover_cards::hover_card_body::{
-        Caption, Section, SectionBadge, SectionBody, SectionContent,
-        hover_card_source_delivery::HoverCard,
+    hover_cards::{
+        hover_card_body::{
+            Caption, Section, SectionBody, SectionContent, shown_hover_card::HoverCard,
+        },
+        latest_source_value::LatestSourceValue,
     },
     indicator_group_identity::{IndicatorGroupFamily, IndicatorGroupIdentity, NodeName},
     shell_theme::{
@@ -30,7 +35,7 @@ use sottomano_surfaces::{
         status_look::{Activity, StatusLook},
     },
 };
-use sottomano_system_readings::delivery_cadence_drivers::ChangeWatchFailure;
+use sottomano_system_readings::source_loops::ChangeWatchFailure;
 use sottomano_toml_config::{Config, severity::Severity};
 
 pub(super) const CONTROLLER_DISCOVERY_GROUP: &str = "controller_discovery";
@@ -53,34 +58,25 @@ pub struct DiscoveryFailureRow {
 }
 
 impl DiscoveryFailureRow {
-    pub fn sections(&self, failure: &ChangeWatchFailure) -> Vec<Section> {
+    pub fn sections(&self, roster: &LatestSourceValue<GamepadRoster>) -> Vec<Section> {
         vec![
-            Section {
-                title: "Error",
-                badge: SectionBadge::ShellBuilt,
-                body: SectionBody {
-                    caption: Caption::Uncaptioned,
-                    content: SectionContent::Paragraph(failure.to_string()),
-                },
-            },
-            Section {
-                title: "Hotplug",
-                badge: SectionBadge::ShellBuilt,
-                body: SectionBody {
-                    caption: Caption::Uncaptioned,
-                    content: SectionContent::Paragraph(
-                        "New or removed controllers are not noticed until the panel restarts."
-                            .into(),
-                    ),
-                },
-            },
+            roster.titled_section("Error", |_| SectionBody {
+                caption: Caption::Uncaptioned,
+                content: SectionContent::Paragraph(
+                    "controller discovery stopped after the last roster".to_owned(),
+                ),
+            }),
+            Section::note(
+                "Hotplug",
+                "New or removed controllers are not noticed until the panel restarts.",
+            ),
         ]
     }
 }
 
 impl PanelNode for DiscoveryFailureRow {
     type Message = NodeStateMessage;
-    type FromParent<'parent> = &'parent ChangeWatchFailure;
+    type FromParent<'parent> = &'parent LatestSourceValue<GamepadRoster>;
     type ParentState<'parent> = &'parent GroupState;
 
     fn view<'node>(
@@ -188,7 +184,7 @@ impl DiscoveryGroup {
         &'node self,
         config: &'node Config,
         clock: Clock,
-        failure: &'node ChangeWatchFailure,
+        roster: &'node LatestSourceValue<GamepadRoster>,
         layout: MenuRowLayout,
     ) -> Vec<MenuItem<'node, DiscoveryMessage>> {
         vec![
@@ -198,7 +194,7 @@ impl DiscoveryGroup {
                         config,
                         clock,
                         DrawPlacement::MenuRow(layout),
-                        failure,
+                        roster,
                         &self.state,
                     )
                     .map(DiscoveryMessage::FailureRow),
@@ -210,7 +206,7 @@ impl DiscoveryGroup {
 
 impl PanelNode for DiscoveryGroup {
     type Message = DiscoveryMessage;
-    type FromParent<'parent> = &'parent ChangeWatchFailure;
+    type FromParent<'parent> = &'parent LatestSourceValue<GamepadRoster>;
     type ParentState<'parent> = ();
 
     fn view<'node>(
@@ -221,11 +217,11 @@ impl PanelNode for DiscoveryGroup {
         from_parent: Self::FromParent<'node>,
         _parent_state: Self::ParentState<'node>,
     ) -> Element<'node, DiscoveryMessage> {
-        let place = placement;
         fn icon_view<'node>(config: &Config) -> Element<'node, DiscoveryMessage> {
             IconGlyph::from(Phosphor::Joystick(Weight::Regular))
                 .view(config.theme.font.icon_size_px, text_color)
         }
+        let place = placement;
 
         match place {
             DrawPlacement::MenuHeader(layout) | DrawPlacement::MenuRow(layout) => MenuRow::new(

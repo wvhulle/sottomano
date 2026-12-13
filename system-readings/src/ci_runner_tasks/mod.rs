@@ -13,8 +13,8 @@ use std::{
 use bytesize::ByteSize;
 
 use crate::{
-    delivery_cadence_drivers::SamplingNeed,
     podman_container_engine::libpod_running_containers::{EngineReadError, RunningContainer},
+    source_loops::SamplingNeed,
     system_protocol_clients::{
         http_json_client,
         procfs_process_tree::{ProcessTreeCpuLoad, total_cpu_load},

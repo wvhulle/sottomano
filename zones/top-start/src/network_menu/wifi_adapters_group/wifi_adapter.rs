@@ -1,3 +1,5 @@
+use std::sync::Arc;
+
 use corredo::{
     engagement::Engagement,
     popovers::{MenuRow, MenuRowContent, MenuRowEmphasis},
@@ -7,29 +9,32 @@ use iced::{
     Alignment, Element, Subscription,
     widget::{Row, row},
 };
-use sottomano_panel_nodes::group_indicators::{
-    node_tree::{
-        BusLink, DrawPlacement, GroupState, IndicatorState, Liveness, NodeAction, NodeStateMessage,
-        PanelItem, PanelNode, PinState,
-    },
-    subscribed_snapshot::SubscribedSnapshot,
+use sottomano_panel_nodes::group_indicators::node_tree::{
+    BusLink, DrawPlacement, GroupState, IndicatorState, Liveness, NodeAction, NodeStateMessage,
+    PanelItem, PanelNode, PinState,
 };
 use sottomano_surfaces::{
-    background_runtime::clock::Clock,
+    background_runtime::{
+        background_work::{polled_subscription, pushed_subscription},
+        clock::Clock,
+    },
     glyph_icons::{
         icon_glyph::IconGlyph,
         phosphor::{Phosphor, Weight},
     },
-    hover_cards::hover_card_body::{Caption, Section, SectionBody, SectionContent},
+    hover_cards::{
+        hover_card_body::{Caption, Section, SectionBody, SectionContent},
+        latest_source_value::LatestSourceValue,
+    },
     indicator_group_identity::{IndicatorGroupFamily, IndicatorGroupIdentity, NodeName},
     shell_theme::menu_row_metrics::menu_metrics,
 };
 use sottomano_system_readings::{
-    SnapshotFetch,
+    Source,
     network_connectivity::{
-        icmp_gateway_latency::GatewayLatencies,
+        icmp_gateway_latency::{GatewayLatencies, RoutedGateways},
         network_manager_proxies::RadioPower,
-        wifi_connection::{WifiAdapter, WifiAdapterDetails, WifiDetails},
+        wifi_connection::{Wifi, WifiAdapter, WifiAdapterDetails, WifiDetails},
     },
     system_protocol_clients::dbus_desktop_buses::SystemBus,
 };
@@ -42,20 +47,19 @@ use super::{
     adapter_signal::{AdapterSignal, SIGNAL_NAME},
     all_radios::{ALL_WIFI_RADIOS_NAME, AllWifiRadios, AllWifiRadiosMessage},
 };
-use crate::network_menu::{
-    discovery_freshness::DiscoveryFreshness,
-    interface_address_sections::{AddressFamily, InterfaceDnsIndicator},
-};
+use crate::network_menu::interface_address_sections::{AddressFamily, InterfaceDnsIndicator};
 
-pub struct WifiAdapterReadings {
-    pub adapter: WifiAdapter,
-    pub radio_power: RadioPower,
-    pub freshness: DiscoveryFreshness,
-    pub details: SubscribedSnapshot<WifiDetails>,
-    pub gateway_latencies: SubscribedSnapshot<GatewayLatencies>,
+#[derive(Clone, Copy)]
+pub struct WifiAdapterRowFromParent<'parent> {
+    pub adapter: &'parent WifiAdapter,
+    pub radio_power: &'parent RadioPower,
+    pub discovery: &'parent LatestSourceValue<Wifi>,
+    pub details: &'parent LatestSourceValue<WifiDetails>,
+    pub gateway_latencies: &'parent LatestSourceValue<GatewayLatencies>,
+    pub routed_gateways: &'parent LatestSourceValue<RoutedGateways>,
 }
 
-impl WifiAdapterReadings {
+impl WifiAdapterRowFromParent<'_> {
     pub fn adapter_detail_section(
         &self,
         describe_adapter: impl Fn(&WifiAdapterDetails) -> SectionBody,
@@ -80,7 +84,12 @@ impl WifiAdapterReadings {
 
 pub struct WifiAdapterGroup {
     pub name: NodeName,
-    pub readings: WifiAdapterReadings,
+    pub adapter: WifiAdapter,
+    pub radio_power: RadioPower,
+    pub discovery: LatestSourceValue<Wifi>,
+    pub details: LatestSourceValue<WifiDetails>,
+    pub gateway_latencies: LatestSourceValue<GatewayLatencies>,
+    pub routed_gateways: LatestSourceValue<RoutedGateways>,
     pub signal: AdapterSignal,
     pub connection: AdapterConnection,
     pub ipv4_address: AdapterAddress,
@@ -93,8 +102,9 @@ pub struct WifiAdapterGroup {
 
 #[derive(Debug, Clone)]
 pub enum WifiAdapterMessage {
-    Details(Box<SnapshotFetch<WifiDetails>>),
-    GatewayLatencies(SnapshotFetch<GatewayLatencies>),
+    RoutedGateways(Result<Arc<RoutedGateways>, <RoutedGateways as Source>::SourceError>),
+    Details(Box<Result<Arc<WifiDetails>, <WifiDetails as Source>::SourceError>>),
+    GatewayLatencies(Result<Arc<GatewayLatencies>, <GatewayLatencies as Source>::SourceError>),
     Signal(NodeStateMessage),
     Connection(AdapterConnectionMessage),
     Ipv4Address(NodeStateMessage),
@@ -111,12 +121,23 @@ impl From<NodeStateMessage> for WifiAdapterMessage {
 }
 
 impl WifiAdapterGroup {
+    pub(super) fn row_input(&self) -> WifiAdapterRowFromParent<'_> {
+        WifiAdapterRowFromParent {
+            adapter: &self.adapter,
+            radio_power: &self.radio_power,
+            discovery: &self.discovery,
+            details: &self.details,
+            gateway_latencies: &self.gateway_latencies,
+            routed_gateways: &self.routed_gateways,
+        }
+    }
+
     #[must_use]
     pub fn new(
         name: NodeName,
         adapter: WifiAdapter,
         radio_power: RadioPower,
-        freshness: DiscoveryFreshness,
+        discovery: LatestSourceValue<Wifi>,
         system_bus: BusLink<SystemBus>,
     ) -> Self {
         let state = GroupState::from(IndicatorGroupIdentity::durable(
@@ -127,13 +148,12 @@ impl WifiAdapterGroup {
         Self {
             system_bus,
             name,
-            readings: WifiAdapterReadings {
-                adapter,
-                radio_power,
-                freshness,
-                details: SubscribedSnapshot::default(),
-                gateway_latencies: SubscribedSnapshot::default(),
-            },
+            adapter,
+            radio_power,
+            discovery,
+            details: LatestSourceValue::default(),
+            gateway_latencies: LatestSourceValue::default(),
+            routed_gateways: LatestSourceValue::default(),
             signal: AdapterSignal {
                 state: row_state(SIGNAL_NAME),
             },
@@ -165,7 +185,7 @@ impl WifiAdapterGroup {
         place: DrawPlacement,
     ) -> Element<'node, WifiAdapterMessage> {
         self.signal
-            .view(config, clock, place, &self.readings, &self.state)
+            .view(config, clock, place, self.row_input(), &self.state)
             .map(WifiAdapterMessage::Signal)
     }
 
@@ -242,11 +262,11 @@ impl PanelNode for WifiAdapterGroup {
                 (self.state.pin == PinState::Pinned)
                     .then(|| {
                         PanelItem::new(
-                            AdapterSignal::icon_view(config, &self.readings)
+                            AdapterSignal::icon_view(config, self.row_input())
                                 .map(WifiAdapterMessage::Signal),
                         )
                         .value(
-                            AdapterSignal::value_view(config, &self.readings)
+                            AdapterSignal::value_view(config, self.row_input())
                                 .map(WifiAdapterMessage::Signal),
                         )
                         .group_view(&self.state, config)
@@ -281,11 +301,15 @@ impl PanelNode for WifiAdapterGroup {
     ) -> NodeAction<WifiAdapterMessage> {
         match message {
             WifiAdapterMessage::Details(delivery) => {
-                self.readings.details.receive(*delivery, clock);
+                self.details.receive_pushed(*delivery);
+                NodeAction::None
+            }
+            WifiAdapterMessage::RoutedGateways(delivery) => {
+                self.routed_gateways.receive_pushed(delivery);
                 NodeAction::None
             }
             WifiAdapterMessage::GatewayLatencies(delivery) => {
-                self.readings.gateway_latencies.receive(delivery, clock);
+                self.gateway_latencies.receive_polled(delivery, clock);
                 NodeAction::None
             }
             WifiAdapterMessage::Signal(message) => self
@@ -351,10 +375,16 @@ impl PanelNode for WifiAdapterGroup {
         if card_open {
             Subscription::batch([
                 self.system_bus
-                    .snapshot_subscription::<WifiDetails>(|bus| bus)
+                    .subscription(pushed_subscription::<WifiDetails>)
                     .map(|delivery| WifiAdapterMessage::Details(Box::new(delivery))),
                 self.system_bus
-                    .snapshot_subscription::<GatewayLatencies>(|bus| bus)
+                    .subscription(pushed_subscription::<RoutedGateways>)
+                    .map(WifiAdapterMessage::RoutedGateways),
+                self.routed_gateways
+                    .get()
+                    .map_or_else(Subscription::none, |routed_gateways| {
+                        polled_subscription::<GatewayLatencies>(routed_gateways.clone())
+                    })
                     .map(WifiAdapterMessage::GatewayLatencies),
             ])
         } else {

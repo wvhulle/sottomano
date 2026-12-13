@@ -2,7 +2,7 @@ use iced::advanced::text::LineHeight;
 mod attached_panel;
 mod card_figure_views;
 mod pinned_breadcrumb;
-mod source_delivery_rows;
+mod section_badge_rows;
 
 use std::iter::once;
 
@@ -28,8 +28,7 @@ use crate::{
     hover_cards::{
         PinnedBreadcrumb, PopupMessage, PressAction,
         hover_card_body::{
-            Caption, Section, SectionBadge, SectionContent,
-            hover_card_source_delivery::{HoverCard, SourceDelivery},
+            Caption, Section, SectionBadge, SectionContent, shown_hover_card::HoverCard,
         },
         value_cells::wrapped_text,
     },
@@ -91,10 +90,16 @@ impl<'card> HoverCardContent<'card> {
         }
     }
 
-    fn in_delivery_state(self, delivery: SourceDelivery) -> Self {
-        let presence = match delivery {
-            SourceDelivery::Delivered(_) | SourceDelivery::Failed => TextPresence::Shown,
-            SourceDelivery::Loading => TextPresence::Placeholder,
+    fn in_badge_state(self, badge: SectionBadge) -> Self {
+        let presence = match badge {
+            SectionBadge::Loading => TextPresence::Placeholder,
+            SectionBadge::Poll { .. }
+            | SectionBadge::Push
+            | SectionBadge::PushPoll { .. }
+            | SectionBadge::ReadOnce
+            | SectionBadge::Expected
+            | SectionBadge::Failed => TextPresence::Shown,
+            SectionBadge::Shell => return self,
         };
         Self { presence, ..self }
     }
@@ -268,10 +273,7 @@ impl<'card> HoverCardContent<'card> {
     }
 
     fn section(&self, section: &Section, frame: FrameStyle) -> Element<'static, PopupMessage> {
-        let delivered = match section.badge {
-            SectionBadge::Delivery(delivery) => self.in_delivery_state(delivery),
-            SectionBadge::ShellBuilt => *self,
-        };
+        let delivered = self.in_badge_state(section.badge);
         let section_view = match &section.body.content {
             SectionContent::Table(table) => table.view(&delivered.record_table_style()),
             SectionContent::WideTable(table) => configured_scroll(

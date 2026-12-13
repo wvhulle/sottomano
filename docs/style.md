@@ -26,7 +26,7 @@ Panels declare what they contain: a menu or group never says where it sits.
   domain reads and carries two or more keywords; each file is named after its
   subject and the mechanism behind it. One directory holds the D-Bus, HTTP,
   shell, inotify, sysfs and journal access that names no daemon and implements
-  no snapshot source. Consumers spell out the full module path rather than
+  no source trait. Consumers spell out the full module path rather than
   aliasing it back to a short name.
 - A source that only works with one vendor's driver carries that vendor in its
   file name. Generic sources read the kernel's shared frameworks (cpufreq,

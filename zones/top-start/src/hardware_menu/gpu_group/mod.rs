@@ -1,25 +1,25 @@
-use std::{collections::BTreeMap, iter::once};
+use std::{collections::BTreeMap, iter::once, sync::Arc};
 
 use corredo::popovers::MenuRowLayout;
 use iced::{
     Element, Subscription,
     widget::{Column, Row, Space},
 };
-use sottomano_panel_nodes::group_indicators::{
-    node_tree::{
-        CascadeGroup, DrawPlacement, Liveness, NodeAction, NodeStateMessage, PanelNode,
-        RestoredStates,
-    },
-    snapshot_absence::AbsenceCause,
-    subscribed_snapshot::SubscribedSnapshot,
+use sottomano_panel_nodes::group_indicators::node_tree::{
+    CascadeGroup, DrawPlacement, Liveness, NodeAction, NodeStateMessage, PanelNode, RestoredStates,
 };
 use sottomano_surfaces::{
-    background_runtime::{background_work::snapshot_subscription, clock::Clock},
-    hover_cards::hover_card_body::hover_card_source_delivery::HoverCard,
+    background_runtime::{
+        background_work::{polled_subscription, read_once_subscription},
+        clock::Clock,
+    },
+    hover_cards::{
+        hover_card_body::shown_hover_card::HoverCard, latest_source_value::LatestSourceValue,
+    },
     indicator_group_identity::{IndicatorGroupFamily, IndicatorGroupIdentity, NodeName},
 };
 use sottomano_system_readings::{
-    SnapshotFetch,
+    Source,
     cpu_memory_compute::pci_gpu_samples::{
         GpuClocks, GpuDiscovery, GpuProcesses, GpuRuntimePower, GpuSnapshot, PciBusId,
     },
@@ -43,14 +43,14 @@ mod gpu_power;
 mod gpu_temperature;
 
 pub struct GpuGroup {
-    pub discovery: SubscribedSnapshot<GpuDiscovery>,
+    pub discovery: LatestSourceValue<GpuDiscovery>,
     pub cards: BTreeMap<PciBusId, GpuCard>,
     pub stored: RestoredStates,
 }
 
 #[derive(Debug, Clone)]
 pub enum GpuMessage {
-    Discovered(SnapshotFetch<GpuDiscovery>),
+    Discovered(Result<Arc<GpuDiscovery>, <GpuDiscovery as Source>::SourceError>),
     Instance(PciBusId, GpuCardMessage),
     Shared(NodeStateMessage),
 }
@@ -61,7 +61,7 @@ fn instance_action(bus: &PciBusId, action: NodeAction<GpuCardMessage>) -> NodeAc
 }
 
 fn card_feeds(card: &GpuCard) -> Subscription<GpuMessage> {
-    let runtime_power = snapshot_subscription::<GpuRuntimePower>(card.bus.clone())
+    let runtime_power = polled_subscription::<GpuRuntimePower>(card.bus.clone())
         .with(card.bus.clone())
         .map(|(bus, delivery)| GpuMessage::Instance(bus, GpuCardMessage::RuntimePower(delivery)));
     let (GpuRuntimePower::Awake, GpuDeviceAccess::Readable { handle, .. }) =
@@ -70,14 +70,14 @@ fn card_feeds(card: &GpuCard) -> Subscription<GpuMessage> {
         return runtime_power;
     };
     let snapshot = if card.snapshot_readers_live() {
-        snapshot_subscription::<GpuSnapshot>(handle.clone())
+        polled_subscription::<GpuSnapshot>(handle.clone())
             .with(card.bus.clone())
             .map(|(bus, delivery)| GpuMessage::Instance(bus, GpuCardMessage::Snapshot(delivery)))
     } else {
         Subscription::none()
     };
     let clocks = match card.gpu_core_clock.state.liveness(&card.state) {
-        Liveness::Open => snapshot_subscription::<GpuClocks>(handle.clone())
+        Liveness::Open => polled_subscription::<GpuClocks>(handle.clone())
             .with(card.bus.clone())
             .map(|(bus, delivery)| {
                 GpuMessage::Instance(
@@ -88,7 +88,7 @@ fn card_feeds(card: &GpuCard) -> Subscription<GpuMessage> {
         Liveness::Shown | Liveness::Closed => Subscription::none(),
     };
     let processes = match card.gpu_memory_use.state.liveness(&card.state) {
-        Liveness::Open => snapshot_subscription::<GpuProcesses>(handle.clone())
+        Liveness::Open => polled_subscription::<GpuProcesses>(handle.clone())
             .with(card.bus.clone())
             .map(|(bus, delivery)| {
                 GpuMessage::Instance(
@@ -105,7 +105,7 @@ impl GpuGroup {
     #[must_use]
     pub fn new() -> Self {
         Self {
-            discovery: SubscribedSnapshot::default(),
+            discovery: LatestSourceValue::default(),
             cards: BTreeMap::new(),
             stored: RestoredStates::Unrestored,
         }
@@ -129,14 +129,15 @@ impl GpuGroup {
                         gpu.bus.bus_address.clone(),
                     ),
                     GpuDevice {
+                        discovery: self.discovery.clone(),
                         model: gpu.model.clone(),
                         access: match &gpu.handle {
                             Ok(handle) => GpuDeviceAccess::Readable {
                                 handle: handle.clone(),
-                                snapshot: SubscribedSnapshot::default(),
+                                snapshot: LatestSourceValue::default(),
                             },
                             Err(failure) => GpuDeviceAccess::Unreadable {
-                                handle_failure: AbsenceCause::FetchFailed(failure.clone()),
+                                handle_failure: failure.clone(),
                             },
                         },
                         runtime_power: GpuRuntimePower::Unreported,
@@ -265,7 +266,7 @@ impl PanelNode for GpuGroup {
     ) -> NodeAction<GpuMessage> {
         match message {
             GpuMessage::Discovered(delivery) => {
-                self.discovery.receive(delivery, clock);
+                self.discovery.receive_read_once(delivery);
                 self.reconcile_cards(config, clock)
             }
             GpuMessage::Instance(bus, message) => match self.cards.get_mut(&bus) {
@@ -301,7 +302,7 @@ impl PanelNode for GpuGroup {
         _parent_state: Self::ParentState<'_>,
     ) -> Subscription<GpuMessage> {
         Subscription::batch(
-            once(snapshot_subscription::<GpuDiscovery>(()).map(GpuMessage::Discovered))
+            once(read_once_subscription::<GpuDiscovery>(()).map(GpuMessage::Discovered))
                 .chain(self.cards.values().map(card_feeds)),
         )
     }

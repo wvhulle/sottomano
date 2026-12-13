@@ -1,4 +1,4 @@
-use std::borrow::Cow;
+use std::{borrow::Cow, sync::Arc};
 
 use corredo::{
     popovers::{MenuRow, MenuRowContent},
@@ -12,19 +12,18 @@ use sottomano_panel_nodes::group_indicators::{
         NodeAction, NodeGesture, NodeGestures, NodeStateMessage, NodeValue, PanelItem, PanelNode,
         Presence,
     },
-    subscribed_snapshot::SubscribedSnapshot,
 };
 use sottomano_surfaces::{
     background_runtime::{
-        background_work::snapshot_subscription, clock::Clock, terminal_command::TerminalCommand,
+        background_work::pushed_subscription, clock::Clock, terminal_command::TerminalCommand,
     },
     glyph_icons::phosphor::{Phosphor, Weight},
     hover_cards::{
         hover_card_body::{
-            Caption, SectionBody, SectionContent, headed_table,
-            hover_card_source_delivery::HoverCard,
+            Caption, SectionBody, SectionContent, headed_table, shown_hover_card::HoverCard,
         },
         keyed_record_table::{ColumnHeading, TableRecord},
+        latest_source_value::LatestSourceValue,
         value_cells::ValueCell,
     },
     indicator_group_identity::NodeName,
@@ -35,7 +34,7 @@ use sottomano_surfaces::{
     },
 };
 use sottomano_system_readings::{
-    SnapshotFetch, SnapshotSource,
+    Source,
     systemd_units_journal::journal_previous_shutdown::{
         JobResult, LastShutdown, StopOutcome, UnitStop,
     },
@@ -98,13 +97,13 @@ fn shutdown_severity(shutdown: &LastShutdown) -> Severity {
 }
 
 pub struct LastShutdownRow {
-    pub shutdown: SubscribedSnapshot<LastShutdown>,
+    pub shutdown: LatestSourceValue<LastShutdown>,
     pub state: IndicatorState,
 }
 
 #[derive(Debug, Clone)]
 pub enum LastShutdownMessage {
-    Shutdown(SnapshotFetch<LastShutdown>),
+    Shutdown(Result<Arc<LastShutdown>, <LastShutdown as Source>::SourceError>),
     OpenLog(TerminalCommand),
     State(NodeStateMessage),
 }
@@ -219,7 +218,7 @@ impl PanelNode for LastShutdownRow {
     ) -> NodeAction<LastShutdownMessage> {
         match message {
             LastShutdownMessage::Shutdown(delivery) => {
-                self.shutdown.receive(delivery, clock);
+                self.shutdown.receive_pushed(delivery);
                 let Some(shutdown) = self.shutdown.get() else {
                     return NodeAction::None;
                 };
@@ -239,7 +238,7 @@ impl PanelNode for LastShutdownRow {
     ) -> Subscription<LastShutdownMessage> {
         match self.state.liveness(parent_state) {
             Liveness::Closed => Subscription::none(),
-            Liveness::Open | Liveness::Shown => snapshot_subscription::<LastShutdown>(
+            Liveness::Open | Liveness::Shown => pushed_subscription::<LastShutdown>(
                 config
                     .panel_menus
                     .services

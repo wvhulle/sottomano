@@ -1,3 +1,4 @@
+use crate::{PolledSource, blocking_background_work::blocking_poll};
 pub mod hypervisor_command_lines;
 
 use std::{
@@ -7,16 +8,15 @@ use std::{
 };
 
 use bytesize::ByteSize;
-use futures::Stream;
 
 use crate::{
-    SnapshotFetch, SnapshotSource,
+    Source,
     container_family_snapshots::{FamilyDetails, FamilyListings},
-    delivery_cadence_drivers::{ChangeWatchFailure, DeliveryCadence, PeriodicPolling},
     microvm_guests::hypervisor_command_lines::{
         HypervisorApiSocket, HypervisorLaunch, HypervisorMachineName, LaunchConfigFile,
         MicrovmHypervisor, launched_hypervisor, parsed_launch, with_firecracker_config,
     },
+    source_loops::ChangeWatchFailure,
     system_protocol_clients::{
         dbus_desktop_buses::SystemBus,
         procfs_process_scan::scan_processes,
@@ -29,9 +29,9 @@ use crate::{
     systemd_units_journal::template_instance_units::listed_template_instances,
 };
 
-const MICROVM_UNITS_POLLING: PeriodicPolling = PeriodicPolling::every(MACHINE_POLL_PERIOD);
+const MICROVM_UNITS_POLLING: Duration = MACHINE_POLL_PERIOD;
 
-const MICROVM_PROBE_POLLING: PeriodicPolling = PeriodicPolling::every(PRESENCE_POLL_PERIOD);
+const MICROVM_PROBE_POLLING: Duration = PRESENCE_POLL_PERIOD;
 const MACHINE_POLL_PERIOD: Duration = Duration::from_secs(5);
 const PRESENCE_POLL_PERIOD: Duration = Duration::from_secs(30);
 pub const MICROVM_UNIT_PREFIX: &str = "microvm@";
@@ -47,22 +47,28 @@ pub struct MicrovmProbe {
     pub running_count: usize,
 }
 
-impl SnapshotSource for MicrovmProbe {
-    type Error = FileReadError;
-    type StreamInputs = ();
+impl Source for MicrovmProbe {
+    type SourceError = FileReadError;
+    type SourceInputs = ();
 
     const NAME: &'static str = "MicroVM presence";
+}
 
-    fn snapshot_stream((): Self::StreamInputs) -> impl Stream<Item = SnapshotFetch<Self>> + Send {
-        MICROVM_PROBE_POLLING.blocking_poll_deliveries(|| {
+impl PolledSource for MicrovmProbe {
+    const POLL_PERIOD: Duration = MICROVM_PROBE_POLLING;
+
+    type PollState = ();
+
+    async fn poll(
+        (): &Self::SourceInputs,
+        _poll_state: &mut (),
+    ) -> Result<Self, Self::SourceError> {
+        blocking_poll(move || {
             Ok(MicrovmProbe {
                 running_count: counted_hypervisor_processes(Path::new(PROC_ROOT)),
             })
         })
-    }
-
-    fn delivery_cadence(&self) -> DeliveryCadence {
-        DeliveryCadence::PeriodicPolling(MICROVM_PROBE_POLLING)
+        .await
     }
 }
 
@@ -120,18 +126,23 @@ pub struct MicrovmGuestListing {
     pub machine_name: String,
 }
 
-impl SnapshotSource for FamilyListings<MicrovmGuestListing> {
-    type Error = FileReadError;
-    type StreamInputs = ();
+impl Source for FamilyListings<MicrovmGuestListing> {
+    type SourceError = FileReadError;
+    type SourceInputs = ();
 
     const NAME: &'static str = "MicroVM machine names";
+}
 
-    fn snapshot_stream((): Self::StreamInputs) -> impl Stream<Item = SnapshotFetch<Self>> + Send {
-        MICROVM_UNITS_POLLING.blocking_poll_deliveries(listed_machines)
-    }
+impl PolledSource for FamilyListings<MicrovmGuestListing> {
+    const POLL_PERIOD: Duration = MICROVM_UNITS_POLLING;
 
-    fn delivery_cadence(&self) -> DeliveryCadence {
-        DeliveryCadence::PeriodicPolling(PeriodicPolling::every(MACHINE_POLL_PERIOD))
+    type PollState = ();
+
+    async fn poll(
+        (): &Self::SourceInputs,
+        _poll_state: &mut (),
+    ) -> Result<Self, Self::SourceError> {
+        blocking_poll(listed_machines).await
     }
 }
 
@@ -185,18 +196,23 @@ pub struct MicrovmGuest {
     pub memory_in_use: ByteSize,
 }
 
-impl SnapshotSource for FamilyDetails<MicrovmGuest> {
-    type Error = FileReadError;
-    type StreamInputs = ();
+impl Source for FamilyDetails<MicrovmGuest> {
+    type SourceError = FileReadError;
+    type SourceInputs = ();
 
     const NAME: &'static str = "MicroVMs";
+}
 
-    fn snapshot_stream((): Self::StreamInputs) -> impl Stream<Item = SnapshotFetch<Self>> + Send {
-        MICROVM_UNITS_POLLING.blocking_poll_deliveries(scanned_machines)
-    }
+impl PolledSource for FamilyDetails<MicrovmGuest> {
+    const POLL_PERIOD: Duration = MICROVM_UNITS_POLLING;
 
-    fn delivery_cadence(&self) -> DeliveryCadence {
-        DeliveryCadence::PeriodicPolling(PeriodicPolling::every(MACHINE_POLL_PERIOD))
+    type PollState = ();
+
+    async fn poll(
+        (): &Self::SourceInputs,
+        _poll_state: &mut (),
+    ) -> Result<Self, Self::SourceError> {
+        blocking_poll(scanned_machines).await
     }
 }
 
@@ -318,15 +334,25 @@ pub struct MicrovmUnits {
     pub units: Vec<MicrovmUnit>,
 }
 
-impl SnapshotSource for MicrovmUnits {
-    type Error = ChangeWatchFailure;
-    type StreamInputs = SystemBus;
+impl Source for MicrovmUnits {
+    type SourceError = ChangeWatchFailure;
+    type SourceInputs = SystemBus;
 
     const NAME: &'static str = "MicroVM units";
+}
 
-    fn snapshot_stream(system_bus: SystemBus) -> impl Stream<Item = SnapshotFetch<Self>> + Send {
+impl PolledSource for MicrovmUnits {
+    const POLL_PERIOD: Duration = MICROVM_UNITS_POLLING;
+
+    type PollState = ();
+
+    async fn poll(
+        inputs: &Self::SourceInputs,
+        _poll_state: &mut (),
+    ) -> Result<Self, Self::SourceError> {
+        let system_bus: SystemBus = inputs.clone();
         let system_bus = system_bus.connection;
-        MICROVM_UNITS_POLLING.poll_deliveries(move || {
+        {
             let system_bus = system_bus.clone();
             async move {
                 let units = listed_template_instances(&system_bus, &MICROVM_UNIT_TEMPLATES)
@@ -339,11 +365,8 @@ impl SnapshotSource for MicrovmUnits {
                     .collect();
                 Ok(MicrovmUnits { units })
             }
-        })
-    }
-
-    fn delivery_cadence(&self) -> DeliveryCadence {
-        DeliveryCadence::PeriodicPolling(MICROVM_UNITS_POLLING)
+        }
+        .await
     }
 }
 

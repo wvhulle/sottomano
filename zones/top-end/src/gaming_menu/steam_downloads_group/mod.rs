@@ -1,8 +1,11 @@
+use std::sync::Arc;
+
 use sottomano_panel_nodes::group_indicators::node_tree::CardedNode;
 use sottomano_surfaces::{
-    background_runtime::background_work::snapshot_subscription,
-    hover_cards::hover_card_body::hover_card_source_delivery::HoverCard,
+    background_runtime::background_work::pushed_subscription,
+    hover_cards::hover_card_body::shown_hover_card::HoverCard,
 };
+use sottomano_system_readings::Source;
 mod download_entry;
 mod download_rate;
 mod downloads_rows;
@@ -23,7 +26,6 @@ use sottomano_panel_nodes::group_indicators::{
         NodeGestures, NodeStateMessage, PanelItem, PanelNode, PinState, Presence, RestoredStates,
     },
     row_selection::RowSelection,
-    subscribed_snapshot::SubscribedSnapshot,
 };
 use sottomano_surfaces::{
     background_runtime::{background_work::logged_failure_task, clock::Clock},
@@ -31,13 +33,13 @@ use sottomano_surfaces::{
         icon_glyph::IconGlyph,
         phosphor::{Phosphor, Weight},
     },
+    hover_cards::latest_source_value::LatestSourceValue,
     indicator_group_identity::{IndicatorGroupFamily, IndicatorGroupIdentity, NodeName},
     shell_theme::menu_row_metrics::menu_metrics,
 };
 use sottomano_system_commands::steam_client_pages::{SteamClientPage, open_steam_client_page};
-use sottomano_system_readings::{
-    SnapshotFetch,
-    steam_client_files::steam_content_activity::{SteamContentActivity, SteamContentEntry},
+use sottomano_system_readings::steam_client_files::steam_content_activity::{
+    SteamContentActivity, SteamContentEntry,
 };
 use sottomano_toml_config::Config;
 
@@ -84,7 +86,7 @@ impl From<NodeStateMessage> for DownloadRowMessage {
 }
 
 pub struct SteamDownloadsGroup {
-    pub content_activity: SubscribedSnapshot<SteamContentActivity>,
+    pub content_activity: LatestSourceValue<SteamContentActivity>,
     pub rate: DownloadRateRow,
     pub entry_rows: Vec<DownloadEntryRow>,
     pub hidden_entries: HiddenEntriesRow,
@@ -94,7 +96,9 @@ pub struct SteamDownloadsGroup {
 
 #[derive(Debug, Clone)]
 pub enum SteamDownloadsMessage {
-    ContentActivity(SnapshotFetch<SteamContentActivity>),
+    ContentActivity(
+        Result<Arc<SteamContentActivity>, <SteamContentActivity as Source>::SourceError>,
+    ),
     Rate(DownloadRowMessage),
     Entry(String, DownloadRowMessage),
     HiddenEntries(DownloadRowMessage),
@@ -114,7 +118,7 @@ impl Default for SteamDownloadsGroup {
         ));
         let row_state = |name| IndicatorState::from(state.row_key(NodeName::fixed(name)));
         Self {
-            content_activity: SubscribedSnapshot::default(),
+            content_activity: LatestSourceValue::default(),
             rate: DownloadRateRow {
                 state: row_state(DOWNLOAD_RATE_NAME),
             },
@@ -260,7 +264,7 @@ impl PanelNode for SteamDownloadsGroup {
     ) -> NodeAction<SteamDownloadsMessage> {
         match message {
             SteamDownloadsMessage::ContentActivity(delivery) => {
-                self.content_activity.receive(delivery, clock);
+                self.content_activity.receive_pushed(delivery);
                 self.reconcile_rows();
                 NodeAction::None
             }
@@ -314,8 +318,7 @@ impl PanelNode for SteamDownloadsGroup {
         _config: &Config,
         _parent_state: Self::ParentState<'_>,
     ) -> Subscription<SteamDownloadsMessage> {
-        snapshot_subscription::<SteamContentActivity>(())
-            .map(SteamDownloadsMessage::ContentActivity)
+        pushed_subscription::<SteamContentActivity>(()).map(SteamDownloadsMessage::ContentActivity)
     }
 }
 

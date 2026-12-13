@@ -4,8 +4,8 @@ use corredo::{
 };
 use iced::{Element, widget::Space};
 use sottomano_panel_nodes::group_indicators::node_tree::{
-    CardedNode, DrawPlacement, GroupState, IndicatorState, NodeAction, NodeStateMessage, NodeValue,
-    PanelItem, PanelNode,
+    CardedNode, DrawPlacement, GroupState, IndicatorState, MissingCause, NodeAction,
+    NodeStateMessage, NodeValue, PanelItem, PanelNode,
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
@@ -15,9 +15,9 @@ use sottomano_surfaces::{
     },
     hover_cards::{
         hover_card_body::{
-            Caption, SectionBody, SectionContent, dictionary_table,
-            hover_card_source_delivery::HoverCard,
+            Caption, SectionBody, SectionContent, dictionary_table, shown_hover_card::HoverCard,
         },
+        latest_source_value::LatestSourceValue,
         value_cells::LabeledValue,
     },
     indicator_group_identity::NodeName,
@@ -25,11 +25,9 @@ use sottomano_surfaces::{
     shell_theme::menu_row_metrics::menu_metrics,
 };
 use sottomano_system_readings::{
-    SnapshotSource, network_connectivity::tailscale_exit_nodes::TailscaleExitNodes,
+    Source, network_connectivity::tailscale_exit_nodes::TailscaleExitNodes,
 };
 use sottomano_toml_config::Config;
-
-use super::TailnetReadings;
 
 pub struct ExitNodesProblem {
     pub state: IndicatorState,
@@ -37,7 +35,7 @@ pub struct ExitNodesProblem {
 
 impl PanelNode for ExitNodesProblem {
     type Message = NodeStateMessage;
-    type FromParent<'parent> = &'parent TailnetReadings;
+    type FromParent<'parent> = &'parent LatestSourceValue<TailscaleExitNodes>;
     type ParentState<'parent> = &'parent GroupState;
 
     fn view<'node>(
@@ -50,10 +48,11 @@ impl PanelNode for ExitNodesProblem {
     ) -> Element<'node, NodeStateMessage> {
         fn value_view<'node>(
             config: &'node Config,
-            readings: &'node TailnetReadings,
+            exit_nodes: &'node LatestSourceValue<TailscaleExitNodes>,
         ) -> Element<'node, NodeStateMessage> {
-            match readings.exit_nodes.failure() {
-                Some(failure) => NodeValue::from(failure).view(config, |_| Space::new().into()),
+            match exit_nodes.failure() {
+                Some(_read_failure) => NodeValue::<()>::Missing(MissingCause::Failed)
+                    .view(config, |()| Space::new().into()),
                 None => Space::new().into(),
             }
         }
@@ -101,9 +100,9 @@ impl CardedNode for ExitNodesProblem {
         from_parent: Self::FromParent<'node>,
         _parent_state: Self::ParentState<'node>,
     ) -> HoverCard {
-        let readings = from_parent;
+        let exit_nodes = from_parent;
         self.gestures(config, from_parent)
-            .hover_card([readings.exit_nodes.section(|exit_nodes| match exit_nodes {
+            .hover_card([exit_nodes.section(|exit_nodes| match exit_nodes {
                 TailscaleExitNodes::Running(exit_node_choices) => {
                     SectionBody::from(dictionary_table([LabeledValue::new(
                         "Exit nodes offered",

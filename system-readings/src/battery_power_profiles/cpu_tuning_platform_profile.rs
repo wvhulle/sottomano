@@ -3,11 +3,11 @@ use std::path::Path;
 use futures::{Stream, TryStreamExt};
 
 use crate::{
-    SnapshotFetch, SnapshotSource,
+    PushedSource, Source,
     battery_power_profiles::power_profiles_daemon::active_profile_changes,
     blocking_background_work::blocking_poll,
     cpu_memory_compute::CPU_FREQ,
-    delivery_cadence_drivers::{ChangeTriggerStreams, ChangeWatchFailure, DeliveryCadence},
+    source_loops::{ChangeTriggerStreams, ChangeWatchFailure},
     system_protocol_clients::{
         dbus_desktop_buses::SystemBus,
         sysfs_attribute_reads::{FileReadError, read_field, read_trimmed},
@@ -81,19 +81,19 @@ fn read_cpu_tuning() -> Result<CpuTuning, FileReadError> {
     })
 }
 
-impl SnapshotSource for CpuTuning {
-    type Error = FileReadError;
-    type StreamInputs = SystemBus;
+impl Source for CpuTuning {
+    type SourceError = FileReadError;
+    type SourceInputs = SystemBus;
 
     const NAME: &'static str = "CPU tuning";
+}
 
-    fn snapshot_stream(system_bus: SystemBus) -> impl Stream<Item = SnapshotFetch<Self>> + Send {
+impl PushedSource for CpuTuning {
+    fn pushed_values(
+        system_bus: SystemBus,
+    ) -> impl Stream<Item = Result<Self, Self::SourceError>> + Send + 'static {
         active_profile_changes(system_bus.connection)
             .map_err(ChangeWatchFailure::from)
             .triggered_rereads(|| blocking_poll(read_cpu_tuning))
-    }
-
-    fn delivery_cadence(&self) -> DeliveryCadence {
-        DeliveryCadence::LivePush
     }
 }

@@ -4,21 +4,22 @@ use futures::{Stream, StreamExt};
 use zbus::{Connection, proxy, proxy::CacheProperties};
 
 use crate::{
-    SnapshotFetch, SnapshotSource,
-    backing_service_availability::AvailabilityStreams,
+    PolledSource, PushedSource, Source,
+    backing_service_availability::Availability,
+    blocking_background_work::blocking_poll,
     cpu_memory_compute::cpu_core_loads,
-    delivery_cadence_drivers::{ChangeTriggerStreams, DeliveryCadence, PeriodicPolling},
     non_empty_text::non_empty,
     screen_brightness_color::clightd_backlight,
+    source_loops::ChangeTriggerStreams,
     system_protocol_clients::{
         dbus_change_signals::{change_triggers, properties_changed_rule},
         dbus_desktop_buses::{BusReadError, Properties, SystemBus, name_owned, prop, text_prop},
-        protocol_peer_reconnects::subscribed,
+        peer_subscription::subscribed,
         sysfs_attribute_reads,
     },
 };
 
-const CONDITIONS_POLLING: PeriodicPolling = PeriodicPolling::every(Duration::from_secs(5));
+const CONDITIONS_POLLING: Duration = Duration::from_secs(5);
 
 const DAEMON_SERVICE: &str = "net.hadess.PowerProfiles";
 
@@ -147,28 +148,42 @@ impl Conditions {
     }
 }
 
-impl SnapshotSource for Conditions {
-    type Error = sysfs_attribute_reads::FileReadError;
-    type StreamInputs = SystemBus;
+impl Source for Conditions {
+    type SourceError = sysfs_attribute_reads::FileReadError;
+    type SourceInputs = SystemBus;
 
     const NAME: &'static str = "Power conditions";
 
-    fn snapshot_stream(system_bus: SystemBus) -> impl Stream<Item = SnapshotFetch<Self>> + Send {
-        name_owned(system_bus.connection.clone(), DAEMON_SERVICE).while_available(
-            move || {
-                let _buses = system_bus.clone();
-                CONDITIONS_POLLING.blocking_poll_deliveries(|| Ok(Conditions::current()))
-            },
-            || {
-                Err(sysfs_attribute_reads::FileReadError::Missing(
-                    "power-profiles-daemon",
-                ))
-            },
-        )
+    fn gate(
+        inputs: &Self::SourceInputs,
+    ) -> impl Stream<Item = Result<(), Self::SourceError>> + Send + 'static + use<> {
+        let system_bus: SystemBus = inputs.clone();
+        name_owned(system_bus.connection.clone(), DAEMON_SERVICE).map(|availability| {
+            match availability {
+                Availability::Available => Ok(()),
+                Availability::Unavailable => {
+                    Err(sysfs_attribute_reads::FileReadError::Missing(
+                        "power-profiles-daemon",
+                    ))
+                }
+                .map(|_: Self| ()),
+            }
+        })
     }
+}
 
-    fn delivery_cadence(&self) -> DeliveryCadence {
-        DeliveryCadence::PeriodicPolling(CONDITIONS_POLLING)
+impl PolledSource for Conditions {
+    const POLL_PERIOD: Duration = CONDITIONS_POLLING;
+
+    type PollState = ();
+
+    async fn poll(
+        inputs: &Self::SourceInputs,
+        _poll_state: &mut (),
+    ) -> Result<Self, Self::SourceError> {
+        let system_bus: SystemBus = inputs.clone();
+        let _buses = system_bus.clone();
+        blocking_poll(move || Ok(Conditions::current())).await
     }
 }
 
@@ -218,25 +233,32 @@ pub struct ProfileStatus {
     pub degraded: PerformanceDegradation,
 }
 
-impl SnapshotSource for ProfileStatus {
-    type Error = BusReadError;
-    type StreamInputs = SystemBus;
+impl Source for ProfileStatus {
+    type SourceError = BusReadError;
+    type SourceInputs = SystemBus;
 
     const NAME: &'static str = "Power profile";
 
-    fn snapshot_stream(system_bus: SystemBus) -> impl Stream<Item = SnapshotFetch<Self>> + Send {
+    fn gate(
+        inputs: &Self::SourceInputs,
+    ) -> impl Stream<Item = Result<(), Self::SourceError>> + Send + 'static + use<> {
+        let system_bus: SystemBus = inputs.clone();
         let system = system_bus.connection;
-        name_owned(system.clone(), DAEMON_SERVICE).while_available(
-            move || {
-                let system = system.clone();
-                subscribed(system, status_changes).map(|status| status)
-            },
-            || Err(BusReadError::Absent),
-        )
+        name_owned(system.clone(), DAEMON_SERVICE).map(|availability| match availability {
+            Availability::Available => Ok(()),
+            Availability::Unavailable => Err(BusReadError::Absent),
+        })
     }
+}
 
-    fn delivery_cadence(&self) -> DeliveryCadence {
-        DeliveryCadence::LivePush
+impl PushedSource for ProfileStatus {
+    fn pushed_values(
+        inputs: Self::SourceInputs,
+    ) -> impl Stream<Item = Result<Self, Self::SourceError>> + Send + 'static {
+        let system_bus: SystemBus = inputs;
+        let system = system_bus.connection;
+        let system = system.clone();
+        subscribed(system, status_changes).map(|status| status)
     }
 }
 

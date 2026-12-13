@@ -11,18 +11,17 @@ use futures::{Stream, StreamExt};
 use serde::Deserialize;
 
 use crate::{
-    SnapshotFetch, SnapshotSource,
-    backing_service_availability::{Availability, AvailabilityStreams},
+    PolledSource, PushedSource, Source,
+    backing_service_availability::Availability,
     container_family_snapshots::{FamilyDetails, FamilyListings},
     container_run_state::ContainerRunState,
     container_runtime_facts::ContainerMemoryUse,
-    delivery_cadence_drivers::{DeliveryCadence, PeriodicPolling},
     podman_container_engine::libpod_running_containers::{
         EngineReadError, classified_engine_failure,
     },
     system_protocol_clients::{
         http_json_client::UnixSocketJsonClient, inotify_file_presence::path_present,
-        protocol_peer_reconnects::subscribed,
+        peer_subscription::subscribed,
     },
 };
 
@@ -37,15 +36,17 @@ pub struct InstanceDaemonProbe {
     pub daemon_availability: Availability,
 }
 
-impl SnapshotSource for InstanceDaemonProbe {
-    type Error = Infallible;
-    type StreamInputs = InstanceDaemon;
+impl Source for InstanceDaemonProbe {
+    type SourceError = Infallible;
+    type SourceInputs = InstanceDaemon;
 
     const NAME: &'static str = "Incus daemon presence";
+}
 
-    fn snapshot_stream(
+impl PushedSource for InstanceDaemonProbe {
+    fn pushed_values(
         instance_daemon: InstanceDaemon,
-    ) -> impl Stream<Item = SnapshotFetch<Self>> + Send {
+    ) -> impl Stream<Item = Result<Self, Self::SourceError>> + Send + 'static {
         subscribed(instance_daemon, |instance_daemon| {
             ready(Ok(path_present(instance_daemon.socket_path()).map(
                 |presence| {
@@ -55,10 +56,6 @@ impl SnapshotSource for InstanceDaemonProbe {
                 },
             )))
         })
-    }
-
-    fn delivery_cadence(&self) -> DeliveryCadence {
-        DeliveryCadence::LivePush
     }
 }
 
@@ -93,29 +90,33 @@ async fn read_daemon_instance_listings(
     }
 }
 
-impl SnapshotSource for FamilyListings<DaemonInstanceListing> {
-    type Error = EngineReadError;
-    type StreamInputs = InstanceDaemon;
+impl Source for FamilyListings<DaemonInstanceListing> {
+    type SourceError = EngineReadError;
+    type SourceInputs = InstanceDaemon;
 
     const NAME: &'static str = "Incus instance names";
 
-    fn snapshot_stream(
-        instance_daemon: InstanceDaemon,
-    ) -> impl Stream<Item = SnapshotFetch<Self>> + Send {
-        let watched_daemon = instance_daemon;
-        path_present(instance_daemon.socket_path()).while_available(
-            move || {
-                let watched_daemon = watched_daemon;
-                PeriodicPolling::every(INSTANCE_POLL_PERIOD).poll_deliveries(move || async move {
-                    read_daemon_instance_listings(&watched_daemon.socket_path()).await
-                })
-            },
-            || Err(EngineReadError::SocketMissing),
-        )
+    fn gate(
+        inputs: &Self::SourceInputs,
+    ) -> impl Stream<Item = Result<(), Self::SourceError>> + Send + 'static + use<> {
+        let instance_daemon: InstanceDaemon = *inputs;
+        path_present(instance_daemon.socket_path()).map(|availability| match availability {
+            Availability::Available => Ok(()),
+            Availability::Unavailable => Err(EngineReadError::SocketMissing),
+        })
     }
+}
 
-    fn delivery_cadence(&self) -> DeliveryCadence {
-        DeliveryCadence::PeriodicPolling(PeriodicPolling::every(INSTANCE_POLL_PERIOD))
+impl PolledSource for FamilyListings<DaemonInstanceListing> {
+    const POLL_PERIOD: Duration = INSTANCE_POLL_PERIOD;
+
+    type PollState = ();
+
+    async fn poll(
+        inputs: &Self::SourceInputs,
+        _poll_state: &mut (),
+    ) -> Result<Self, Self::SourceError> {
+        read_daemon_instance_listings(&inputs.socket_path()).await
     }
 }
 
@@ -291,28 +292,32 @@ async fn read_daemon_instances(
     }
 }
 
-impl SnapshotSource for FamilyDetails<DaemonInstance> {
-    type Error = EngineReadError;
-    type StreamInputs = InstanceDaemon;
+impl Source for FamilyDetails<DaemonInstance> {
+    type SourceError = EngineReadError;
+    type SourceInputs = InstanceDaemon;
 
     const NAME: &'static str = "Incus instances";
 
-    fn snapshot_stream(
-        instance_daemon: InstanceDaemon,
-    ) -> impl Stream<Item = SnapshotFetch<Self>> + Send {
-        let watched_daemon = instance_daemon;
-        path_present(instance_daemon.socket_path()).while_available(
-            move || {
-                let watched_daemon = watched_daemon;
-                PeriodicPolling::every(INSTANCE_POLL_PERIOD).poll_deliveries(move || async move {
-                    read_daemon_instances(&watched_daemon.socket_path()).await
-                })
-            },
-            || Err(EngineReadError::SocketMissing),
-        )
+    fn gate(
+        inputs: &Self::SourceInputs,
+    ) -> impl Stream<Item = Result<(), Self::SourceError>> + Send + 'static + use<> {
+        let instance_daemon: InstanceDaemon = *inputs;
+        path_present(instance_daemon.socket_path()).map(|availability| match availability {
+            Availability::Available => Ok(()),
+            Availability::Unavailable => Err(EngineReadError::SocketMissing),
+        })
     }
+}
 
-    fn delivery_cadence(&self) -> DeliveryCadence {
-        DeliveryCadence::PeriodicPolling(PeriodicPolling::every(INSTANCE_POLL_PERIOD))
+impl PolledSource for FamilyDetails<DaemonInstance> {
+    const POLL_PERIOD: Duration = INSTANCE_POLL_PERIOD;
+
+    type PollState = ();
+
+    async fn poll(
+        inputs: &Self::SourceInputs,
+        _poll_state: &mut (),
+    ) -> Result<Self, Self::SourceError> {
+        read_daemon_instances(&inputs.socket_path()).await
     }
 }

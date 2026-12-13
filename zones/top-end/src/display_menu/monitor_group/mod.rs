@@ -1,6 +1,11 @@
+use std::sync::Arc;
+
 use backlight::BacklightFromParent;
 use sottomano_panel_nodes::group_indicators::node_tree::{BusLink, CardedNode};
-use sottomano_surfaces::hover_cards::hover_card_body::hover_card_source_delivery::HoverCard;
+use sottomano_surfaces::{
+    background_runtime::background_work::backoff_push_polled_subscription,
+    hover_cards::hover_card_body::shown_hover_card::HoverCard,
+};
 use sottomano_system_readings::system_protocol_clients::dbus_desktop_buses::SystemBus;
 mod auto_brightness;
 mod backlight;
@@ -24,7 +29,6 @@ use sottomano_panel_nodes::group_indicators::{
         AlertDeclaration, DrawPlacement, GestureResponse, GroupState, IndicatorState, NodeAction,
         NodeGesture, NodeGestures, NodeOpening, NodeStateMessage, PanelItem, PanelNode, PinState,
     },
-    subscribed_snapshot::{CommandOutcome, SubscribedSnapshot},
     toggle_control::ToggleControl,
 };
 use sottomano_surfaces::{
@@ -33,11 +37,12 @@ use sottomano_surfaces::{
         icon_glyph::IconGlyph,
         phosphor::{Phosphor, Weight},
     },
+    hover_cards::latest_source_value::{CommandOutcome, LatestSourceValue},
     indicator_group_identity::{IndicatorGroupFamily, IndicatorGroupIdentity, NodeName},
     shell_theme::menu_row_metrics::menu_metrics,
 };
 use sottomano_system_readings::{
-    SnapshotFetch, SnapshotSource,
+    Source,
     screen_brightness_color::{
         clight_auto_brightness::AutoBrightness, clightd_backlight::Backlight,
     },
@@ -50,7 +55,7 @@ use self::{
 };
 
 pub struct MonitorGroup {
-    pub backlights: SubscribedSnapshot<Vec<Backlight>>,
+    pub backlights: LatestSourceValue<Vec<Backlight>>,
     pub backlight_sliders: BacklightSliders,
     pub auto_brightness: AutoBrightnessSwitch,
     pub state: GroupState,
@@ -59,7 +64,7 @@ pub struct MonitorGroup {
 
 #[derive(Debug, Clone)]
 pub enum MonitorMessage {
-    Backlights(SnapshotFetch<Vec<Backlight>>),
+    Backlights(Result<Arc<Vec<Backlight>>, <Vec<Backlight> as Source>::SourceError>),
     BacklightSliders(BacklightSlidersMessage),
     AutoBrightness(AutoBrightnessMessage),
     State(NodeStateMessage),
@@ -79,7 +84,7 @@ impl Default for MonitorGroup {
         };
         Self {
             system_bus: BusLink::Disconnected,
-            backlights: SubscribedSnapshot::default(),
+            backlights: LatestSourceValue::default(),
             backlight_sliders: BacklightSliders::new(state.identity.clone()),
             auto_brightness: AutoBrightnessSwitch {
                 session_bus: BusLink::Disconnected,
@@ -335,14 +340,14 @@ impl PanelNode for MonitorGroup {
     ) -> NodeAction<MonitorMessage> {
         match message {
             MonitorMessage::Backlights(delivery) => {
-                self.backlights.receive(delivery, clock);
+                self.backlights.receive_push_polled(delivery, clock);
                 self.synced(config, clock)
             }
             MonitorMessage::BacklightSliders(BacklightSlidersMessage::Reread(
                 reread_backlights,
             )) => {
                 self.backlights.apply_command(CommandOutcome::Reread {
-                    reread_fetch: Ok(reread_backlights),
+                    reread_outcome: Ok(Arc::new(reread_backlights)),
                 });
                 self.synced(config, clock)
             }
@@ -393,7 +398,7 @@ impl PanelNode for MonitorGroup {
     ) -> Subscription<MonitorMessage> {
         Subscription::batch([
             self.system_bus
-                .snapshot_subscription::<Vec<Backlight>>(|bus| bus)
+                .subscription(backoff_push_polled_subscription::<Vec<Backlight>>)
                 .map(MonitorMessage::Backlights),
             self.backlight_sliders
                 .subscription(config, &self.state)

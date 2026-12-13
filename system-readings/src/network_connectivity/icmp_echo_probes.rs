@@ -11,9 +11,9 @@ use rustix::net::{AddressFamily, SocketFlags, SocketType, ipproto, socket_with};
 use tokio::{net::UdpSocket, time::timeout};
 use uom::si::{f64::Ratio, ratio::ratio};
 
-use crate::{SourcePresence, delivery_cadence_drivers::PeriodicPolling};
+use crate::SourcePresence;
 
-pub const PROBE_POLLING: PeriodicPolling = PeriodicPolling::every(Duration::from_secs(5));
+pub const PROBE_POLLING: Duration = Duration::from_secs(5);
 const PROBE_TIMEOUT: Duration = Duration::from_secs(2);
 const WINDOW_PROBES: usize = 20;
 const ICMPV4_ECHO_REQUEST: u8 = 8;

@@ -1,19 +1,19 @@
-use std::collections::{BTreeMap, BTreeSet};
+use std::{
+    collections::{BTreeMap, BTreeSet},
+    sync::Arc,
+};
 
 use corredo::{
     popovers::{MenuRow, MenuRowContent},
     theming::text_color,
 };
 use iced::{Element, Subscription, alignment::Horizontal, widget::Space};
-use sottomano_panel_nodes::group_indicators::{
-    node_tree::{
-        CardedNode, DrawPlacement, GroupState, IndicatorState, Liveness, NodeAction,
-        NodeStateMessage, PanelItem, PanelNode, Presence,
-    },
-    subscribed_snapshot::SubscribedSnapshot,
+use sottomano_panel_nodes::group_indicators::node_tree::{
+    CardedNode, DrawPlacement, GroupState, IndicatorState, Liveness, NodeAction, NodeStateMessage,
+    PanelItem, PanelNode, Presence,
 };
 use sottomano_surfaces::{
-    background_runtime::{background_work::snapshot_subscription, clock::Clock},
+    background_runtime::{background_work::polled_subscription, clock::Clock},
     glyph_icons::{
         icon_glyph::IconGlyph,
         phosphor::{Phosphor, Weight},
@@ -21,22 +21,26 @@ use sottomano_surfaces::{
     hover_cards::{
         hover_card_body::{
             Caption, Section, SectionBody, SectionContent, headed_table,
-            hover_card_source_delivery::HoverCard,
+            shown_hover_card::HoverCard,
         },
         keyed_record_table::{ColumnHeading, TableRecord},
+        latest_source_value::LatestSourceValue,
     },
     indicator_group_identity::NodeName,
     shell_theme::menu_row_metrics::menu_metrics,
 };
 use sottomano_system_readings::{
-    DerivedSource, SnapshotFetch,
-    network_connectivity::tailscale_inbound_access::{
-        InboundAccessRule, InboundDestination, InboundPorts, TailscaleInboundAccess,
+    Source,
+    network_connectivity::{
+        tailscale_inbound_access::{
+            InboundAccessRule, InboundDestination, InboundPorts, TailscaleInboundAccess,
+        },
+        tailscale_status::Tailscale,
     },
 };
 use sottomano_toml_config::Config;
 
-use super::{TailnetReadings, running_presence};
+use super::running_presence;
 
 fn inbound_ports_text(ports: &InboundPorts) -> String {
     match ports {
@@ -122,12 +126,8 @@ pub struct ThisMachineAccess {
     pub rules: Vec<InboundAccessRule>,
 }
 
-impl DerivedSource for ThisMachineAccess {
-    type Base = TailscaleInboundAccess;
-
-    const NAME: &'static str = "This machine";
-
-    fn derive(inbound_access: &TailscaleInboundAccess) -> Self {
+impl From<&TailscaleInboundAccess> for ThisMachineAccess {
+    fn from(inbound_access: &TailscaleInboundAccess) -> Self {
         ThisMachineAccess {
             rules: inbound_access.rules.clone(),
         }
@@ -138,12 +138,8 @@ pub struct HostedServiceAccess {
     pub rules: Vec<InboundAccessRule>,
 }
 
-impl DerivedSource for HostedServiceAccess {
-    type Base = TailscaleInboundAccess;
-
-    const NAME: &'static str = "Services hosted here";
-
-    fn derive(inbound_access: &TailscaleInboundAccess) -> Self {
+impl From<&TailscaleInboundAccess> for HostedServiceAccess {
+    fn from(inbound_access: &TailscaleInboundAccess) -> Self {
         HostedServiceAccess {
             rules: inbound_access.rules.clone(),
         }
@@ -154,12 +150,8 @@ pub struct SubnetRouteAccess {
     pub rules: Vec<InboundAccessRule>,
 }
 
-impl DerivedSource for SubnetRouteAccess {
-    type Base = TailscaleInboundAccess;
-
-    const NAME: &'static str = "Subnet routes";
-
-    fn derive(inbound_access: &TailscaleInboundAccess) -> Self {
+impl From<&TailscaleInboundAccess> for SubnetRouteAccess {
+    fn from(inbound_access: &TailscaleInboundAccess) -> Self {
         SubnetRouteAccess {
             rules: inbound_access.rules.clone(),
         }
@@ -170,12 +162,8 @@ pub struct ExitNodeUsers {
     pub rules: Vec<InboundAccessRule>,
 }
 
-impl DerivedSource for ExitNodeUsers {
-    type Base = TailscaleInboundAccess;
-
-    const NAME: &'static str = "Exit node used by";
-
-    fn derive(inbound_access: &TailscaleInboundAccess) -> Self {
+impl From<&TailscaleInboundAccess> for ExitNodeUsers {
+    fn from(inbound_access: &TailscaleInboundAccess) -> Self {
         ExitNodeUsers {
             rules: inbound_access.rules.clone(),
         }
@@ -243,39 +231,50 @@ fn exit_node_section(rules: &[InboundAccessRule]) -> SectionBody {
 }
 
 fn inbound_access_sections(
-    inbound_access: &SubscribedSnapshot<TailscaleInboundAccess>,
+    inbound_access: &LatestSourceValue<TailscaleInboundAccess>,
 ) -> [Section; 4] {
     [
-        inbound_access
-            .derived_section(|access: &ThisMachineAccess| this_machine_section(&access.rules)),
-        inbound_access.derived_section(|access: &HostedServiceAccess| {
-            destination_section(&access.rules, |destination| match destination {
-                InboundDestination::HostedService { service_name } => Some(service_name),
-                InboundDestination::ThisMachine
-                | InboundDestination::SubnetRoute { .. }
-                | InboundDestination::ExitNodeInternet => None,
-            })
+        inbound_access.titled_section("This machine", |inbound_access_value| {
+            let access = &ThisMachineAccess::from(inbound_access_value);
+            this_machine_section(&access.rules)
         }),
-        inbound_access.derived_section(|access: &SubnetRouteAccess| {
-            destination_section(&access.rules, |destination| match destination {
-                InboundDestination::SubnetRoute { network } => Some(network),
-                InboundDestination::ThisMachine
-                | InboundDestination::HostedService { .. }
-                | InboundDestination::ExitNodeInternet => None,
-            })
+        inbound_access.titled_section("Services hosted here", |inbound_access_value| {
+            let access = &HostedServiceAccess::from(inbound_access_value);
+            {
+                destination_section(&access.rules, |destination| match destination {
+                    InboundDestination::HostedService { service_name } => Some(service_name),
+                    InboundDestination::ThisMachine
+                    | InboundDestination::SubnetRoute { .. }
+                    | InboundDestination::ExitNodeInternet => None,
+                })
+            }
         }),
-        inbound_access.derived_section(|access: &ExitNodeUsers| exit_node_section(&access.rules)),
+        inbound_access.titled_section("Subnet routes", |inbound_access_value| {
+            let access = &SubnetRouteAccess::from(inbound_access_value);
+            {
+                destination_section(&access.rules, |destination| match destination {
+                    InboundDestination::SubnetRoute { network } => Some(network),
+                    InboundDestination::ThisMachine
+                    | InboundDestination::HostedService { .. }
+                    | InboundDestination::ExitNodeInternet => None,
+                })
+            }
+        }),
+        inbound_access.titled_section("Exit node used by", |inbound_access_value| {
+            let access = &ExitNodeUsers::from(inbound_access_value);
+            exit_node_section(&access.rules)
+        }),
     ]
 }
 
 pub struct InboundAccess {
-    pub inbound_access: SubscribedSnapshot<TailscaleInboundAccess>,
+    pub inbound_access: LatestSourceValue<TailscaleInboundAccess>,
     pub state: IndicatorState,
 }
 
 #[derive(Debug, Clone)]
 pub enum InboundAccessMessage {
-    Fetched(SnapshotFetch<TailscaleInboundAccess>),
+    Fetched(Result<Arc<TailscaleInboundAccess>, <TailscaleInboundAccess as Source>::SourceError>),
     State(NodeStateMessage),
 }
 
@@ -289,14 +288,14 @@ impl InboundAccess {
     pub const NAME: &str = "Reachable from";
 
     #[must_use]
-    pub fn presence(&self, readings: &TailnetReadings) -> Presence {
-        running_presence(&readings.tailscale)
+    pub fn presence(&self, tailscale: &LatestSourceValue<Tailscale>) -> Presence {
+        running_presence(tailscale)
     }
 }
 
 impl PanelNode for InboundAccess {
     type Message = InboundAccessMessage;
-    type FromParent<'parent> = &'parent TailnetReadings;
+    type FromParent<'parent> = &'parent LatestSourceValue<Tailscale>;
     type ParentState<'parent> = &'parent GroupState;
 
     fn view<'node>(
@@ -335,7 +334,7 @@ impl PanelNode for InboundAccess {
     ) -> NodeAction<InboundAccessMessage> {
         match message {
             InboundAccessMessage::Fetched(delivery) => {
-                self.inbound_access.receive(delivery, clock);
+                self.inbound_access.receive_polled(delivery, clock);
                 NodeAction::None
             }
             InboundAccessMessage::State(message) => self.state.update(message, parent_state),
@@ -348,8 +347,9 @@ impl PanelNode for InboundAccess {
         parent_state: Self::ParentState<'_>,
     ) -> Subscription<InboundAccessMessage> {
         match self.state.liveness(parent_state) {
-            Liveness::Open => snapshot_subscription::<TailscaleInboundAccess>(())
-                .map(InboundAccessMessage::Fetched),
+            Liveness::Open => {
+                polled_subscription::<TailscaleInboundAccess>(()).map(InboundAccessMessage::Fetched)
+            }
             Liveness::Shown | Liveness::Closed => Subscription::none(),
         }
     }

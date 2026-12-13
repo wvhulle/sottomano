@@ -6,7 +6,8 @@ use sottomano_panel_nodes::group_indicators::process_usage_cells::{
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
     hover_cards::{
-        hover_card_body::{Section, SectionBadge, SectionBody, dictionary_table},
+        hover_card_body::{Section, SectionBody, dictionary_table},
+        latest_source_value::LatestSourceValue,
         value_cells::LabeledValue,
     },
     shell_theme::status_look::{Activity, StatusLook},
@@ -16,6 +17,7 @@ use sottomano_system_readings::qemu_virtual_machines::{
     qmp_monitor_events::GuestRunState,
     running_virtual_machines::{
         GuestPowerControl, LaunchContext, RunningVirtualMachine, VirtualMachineOrigin,
+        VirtualMachinesReadout,
     },
 };
 
@@ -174,24 +176,24 @@ impl MachineRecord {
         }
     }
 
-    pub(super) fn sections(&self, clock: Clock) -> Vec<Section> {
+    pub(super) fn sections(
+        &self,
+        readout: &LatestSourceValue<VirtualMachinesReadout>,
+        clock: Clock,
+    ) -> Vec<Section> {
         match self {
-            MachineRecord::Running(machine) => vec![Section {
-                title: "Machine",
-                badge: SectionBadge::ShellBuilt,
-                body: SectionBody::from(dictionary_table(configuration_entries(machine, clock))),
-            }],
-            MachineRecord::Inactive(_) => vec![Section {
-                title: "Machine",
-                badge: SectionBadge::ShellBuilt,
-                body: SectionBody::from(dictionary_table([
+            MachineRecord::Running(machine) => vec![readout.titled_section("Machine", |_| {
+                SectionBody::from(dictionary_table(configuration_entries(machine, clock)))
+            })],
+            MachineRecord::Inactive(_) => vec![readout.titled_section("Machine", |_| {
+                SectionBody::from(dictionary_table([
                     LabeledValue::new(
                         "Origin",
                         origin_text(&VirtualMachineOrigin::LibvirtDomain).into_owned(),
                     ),
                     LabeledValue::new("State", "shut off"),
-                ])),
-            }],
+                ]))
+            })],
         }
     }
 }

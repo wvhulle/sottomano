@@ -1,6 +1,11 @@
+use std::sync::Arc;
+
 use situo_client::LocationUpdate;
 use sottomano_panel_nodes::group_indicators::node_tree::CardedNode;
-use sottomano_surfaces::hover_cards::hover_card_body::hover_card_source_delivery::HoverCard;
+use sottomano_surfaces::{
+    background_runtime::background_work::pushed_subscription,
+    hover_cards::hover_card_body::shown_hover_card::HoverCard,
+};
 
 mod appearance_requests;
 mod auto_switch;
@@ -39,7 +44,7 @@ use sottomano_surfaces::{
     shell_theme::menu_row_metrics::menu_metrics,
 };
 use sottomano_system_readings::{
-    SnapshotFetch, SnapshotSource,
+    Source,
     desktop_notifications::appearance_requests::{AppearanceRequest, AppearanceStatus},
     login_session_presence::logind_manager,
     screen_brightness_color::{solar_switch_schedule::ColorMode, umbra_dark_mode::DarkMode},
@@ -74,7 +79,7 @@ pub struct DarkModeGroup {
 #[derive(Debug, Clone)]
 pub enum DarkModeMessage {
     ScheduleLoaded(DarkModeSchedule),
-    LocationFix(SnapshotFetch<LocationUpdate>),
+    LocationFix(Result<Arc<LocationUpdate>, <LocationUpdate as Source>::SourceError>),
     SwitchDue,
     SwitchScheme(ColorMode),
     Requested(AppearanceRequest),
@@ -406,7 +411,7 @@ impl PanelNode for DarkModeGroup {
     ) -> Subscription<DarkModeMessage> {
         Subscription::batch([
             self.system_bus
-                .snapshot_subscription::<LocationUpdate>(|bus| bus)
+                .subscription(pushed_subscription::<LocationUpdate>)
                 .map(DarkModeMessage::LocationFix),
             self.color_mode
                 .subscription(config, &self.state)

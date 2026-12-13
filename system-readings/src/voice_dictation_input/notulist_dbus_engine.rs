@@ -2,8 +2,7 @@ use futures::Stream;
 use notulist_client::{EngineState, followed_engine_state};
 
 use crate::{
-    SnapshotFetch, SnapshotSource,
-    delivery_cadence_drivers::DeliveryCadence,
+    PushedSource, Source,
     system_protocol_clients::dbus_desktop_buses::{BusReadError, SessionBus},
     voice_dictation_input::notulist_followed_deliveries,
 };
@@ -13,21 +12,21 @@ pub struct NotulistEngine {
     pub engine: EngineState,
 }
 
-impl SnapshotSource for NotulistEngine {
-    type Error = BusReadError;
-    type StreamInputs = SessionBus;
+impl Source for NotulistEngine {
+    type SourceError = BusReadError;
+    type SourceInputs = SessionBus;
 
     const NAME: &'static str = "Speech model";
+}
 
-    fn snapshot_stream(session_bus: SessionBus) -> impl Stream<Item = SnapshotFetch<Self>> + Send {
+impl PushedSource for NotulistEngine {
+    fn pushed_values(
+        session_bus: SessionBus,
+    ) -> impl Stream<Item = Result<Self, Self::SourceError>> + Send + 'static {
         notulist_followed_deliveries(
             session_bus,
             |session| async move { followed_engine_state(&session).await },
             |engine| NotulistEngine { engine },
         )
-    }
-
-    fn delivery_cadence(&self) -> DeliveryCadence {
-        DeliveryCadence::LivePush
     }
 }

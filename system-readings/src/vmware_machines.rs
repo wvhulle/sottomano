@@ -5,12 +5,11 @@ use std::{
 };
 
 use bytesize::ByteSize;
-use futures::Stream;
 
 use crate::{
-    SnapshotFetch, SnapshotSource,
+    PolledSource, Source,
+    blocking_background_work::blocking_poll,
     container_family_snapshots::{FamilyDetails, FamilyListings},
-    delivery_cadence_drivers::{DeliveryCadence, PeriodicPolling},
     guest_machine_sizing::{GuestCoreCount, GuestMemorySize},
     system_protocol_clients::{
         procfs_process_scan::{program_stem, readable_text, scan_processes},
@@ -18,7 +17,7 @@ use crate::{
     },
 };
 
-const VMWARE_MACHINE_PROBE_POLLING: PeriodicPolling = PeriodicPolling::every(PROBE_POLL_PERIOD);
+const VMWARE_MACHINE_PROBE_POLLING: Duration = PROBE_POLL_PERIOD;
 
 const MACHINE_POLL_PERIOD: Duration = Duration::from_secs(5);
 const PROBE_POLL_PERIOD: Duration = Duration::from_secs(30);
@@ -30,18 +29,23 @@ pub struct VmwareMachineProbe {
     pub running_count: usize,
 }
 
-impl SnapshotSource for VmwareMachineProbe {
-    type Error = FileReadError;
-    type StreamInputs = ();
+impl Source for VmwareMachineProbe {
+    type SourceError = FileReadError;
+    type SourceInputs = ();
 
     const NAME: &'static str = "VMware presence";
+}
 
-    fn snapshot_stream((): Self::StreamInputs) -> impl Stream<Item = SnapshotFetch<Self>> + Send {
-        VMWARE_MACHINE_PROBE_POLLING.blocking_poll_deliveries(probed_machines)
-    }
+impl PolledSource for VmwareMachineProbe {
+    const POLL_PERIOD: Duration = VMWARE_MACHINE_PROBE_POLLING;
 
-    fn delivery_cadence(&self) -> DeliveryCadence {
-        DeliveryCadence::PeriodicPolling(VMWARE_MACHINE_PROBE_POLLING)
+    type PollState = ();
+
+    async fn poll(
+        (): &Self::SourceInputs,
+        _poll_state: &mut (),
+    ) -> Result<Self, Self::SourceError> {
+        blocking_poll(probed_machines).await
     }
 }
 
@@ -61,18 +65,23 @@ pub struct VmwareMachineListing {
     pub configuration_file: PathBuf,
 }
 
-impl SnapshotSource for FamilyListings<VmwareMachineListing> {
-    type Error = FileReadError;
-    type StreamInputs = ();
+impl Source for FamilyListings<VmwareMachineListing> {
+    type SourceError = FileReadError;
+    type SourceInputs = ();
 
     const NAME: &'static str = "VMware machine names";
+}
 
-    fn snapshot_stream((): Self::StreamInputs) -> impl Stream<Item = SnapshotFetch<Self>> + Send {
-        PeriodicPolling::every(MACHINE_POLL_PERIOD).blocking_poll_deliveries(named_machines)
-    }
+impl PolledSource for FamilyListings<VmwareMachineListing> {
+    const POLL_PERIOD: Duration = MACHINE_POLL_PERIOD;
 
-    fn delivery_cadence(&self) -> DeliveryCadence {
-        DeliveryCadence::PeriodicPolling(PeriodicPolling::every(MACHINE_POLL_PERIOD))
+    type PollState = ();
+
+    async fn poll(
+        (): &Self::SourceInputs,
+        _poll_state: &mut (),
+    ) -> Result<Self, Self::SourceError> {
+        blocking_poll(named_machines).await
     }
 }
 
@@ -112,18 +121,23 @@ pub struct VmwareMachine {
     pub memory_in_use: ByteSize,
 }
 
-impl SnapshotSource for FamilyDetails<VmwareMachine> {
-    type Error = FileReadError;
-    type StreamInputs = ();
+impl Source for FamilyDetails<VmwareMachine> {
+    type SourceError = FileReadError;
+    type SourceInputs = ();
 
     const NAME: &'static str = "VMware machines";
+}
 
-    fn snapshot_stream((): Self::StreamInputs) -> impl Stream<Item = SnapshotFetch<Self>> + Send {
-        PeriodicPolling::every(MACHINE_POLL_PERIOD).blocking_poll_deliveries(scanned_machines)
-    }
+impl PolledSource for FamilyDetails<VmwareMachine> {
+    const POLL_PERIOD: Duration = MACHINE_POLL_PERIOD;
 
-    fn delivery_cadence(&self) -> DeliveryCadence {
-        DeliveryCadence::PeriodicPolling(PeriodicPolling::every(MACHINE_POLL_PERIOD))
+    type PollState = ();
+
+    async fn poll(
+        (): &Self::SourceInputs,
+        _poll_state: &mut (),
+    ) -> Result<Self, Self::SourceError> {
+        blocking_poll(scanned_machines).await
     }
 }
 

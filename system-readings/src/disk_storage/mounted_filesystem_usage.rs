@@ -1,7 +1,6 @@
 use std::time::Duration;
 
 use bytesize::ByteSize;
-use futures::Stream;
 use rustix::fs::{StatVfs, StatVfsMountFlags, statvfs};
 
 use super::{
@@ -12,12 +11,11 @@ use super::{
     udev_volume_identity::VolumeIdentity,
 };
 use crate::{
-    SnapshotFetch, SnapshotSource,
-    delivery_cadence_drivers::{DeliveryCadence, PeriodicPolling},
+    PolledSource, Source, blocking_background_work::blocking_poll,
     system_protocol_clients::sysfs_attribute_reads::FileReadError,
 };
 
-const FILESYSTEM_USAGE_POLLING: PeriodicPolling = PeriodicPolling::every(Duration::from_secs(60));
+const FILESYSTEM_USAGE_POLLING: Duration = Duration::from_secs(60);
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct FilesystemUsage {
@@ -88,21 +86,24 @@ impl FilesystemUsage {
     }
 }
 
-impl SnapshotSource for FilesystemUsage {
-    type Error = FileReadError;
-    type StreamInputs = FilesystemMount;
+impl Source for FilesystemUsage {
+    type SourceError = FileReadError;
+    type SourceInputs = FilesystemMount;
 
     const NAME: &'static str = "Disk usage";
+}
 
-    fn snapshot_stream(
-        mount: Self::StreamInputs,
-    ) -> impl Stream<Item = SnapshotFetch<Self>> + Send {
-        FILESYSTEM_USAGE_POLLING
-            .blocking_poll_deliveries(move || read_filesystem_usage(mount.clone()))
-    }
+impl PolledSource for FilesystemUsage {
+    const POLL_PERIOD: Duration = FILESYSTEM_USAGE_POLLING;
 
-    fn delivery_cadence(&self) -> DeliveryCadence {
-        DeliveryCadence::PeriodicPolling(FILESYSTEM_USAGE_POLLING)
+    type PollState = ();
+
+    async fn poll(
+        inputs: &Self::SourceInputs,
+        _poll_state: &mut (),
+    ) -> Result<Self, Self::SourceError> {
+        let mount: Self::SourceInputs = inputs.clone();
+        blocking_poll(move || read_filesystem_usage(mount.clone())).await
     }
 }
 

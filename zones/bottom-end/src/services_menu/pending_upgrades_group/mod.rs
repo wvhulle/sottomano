@@ -1,7 +1,12 @@
+use std::sync::Arc;
+
 use corredo::engagement::Engagement;
 use sottomano_panel_nodes::group_indicators::node_tree::{BusLink, CardedNode, NodeValue};
-use sottomano_surfaces::hover_cards::hover_card_body::hover_card_source_delivery::HoverCard;
-use sottomano_system_readings::system_protocol_clients::dbus_desktop_buses::SystemBus;
+use sottomano_surfaces::{
+    background_runtime::background_work::pushed_subscription,
+    hover_cards::hover_card_body::shown_hover_card::HoverCard,
+};
+use sottomano_system_readings::{Source, system_protocol_clients::dbus_desktop_buses::SystemBus};
 mod available_upgrades;
 mod firmware_upgrades;
 
@@ -19,7 +24,6 @@ use sottomano_panel_nodes::group_indicators::{
         AlertDeclaration, DrawPlacement, GroupState, IndicatorState, Liveness, NodeAction,
         NodeStateMessage, PanelItem, PanelNode, PinState, Presence,
     },
-    subscribed_snapshot::SubscribedSnapshot,
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
@@ -27,12 +31,11 @@ use sottomano_surfaces::{
         icon_glyph::IconGlyph,
         phosphor::{Phosphor, Weight},
     },
+    hover_cards::latest_source_value::LatestSourceValue,
     indicator_group_identity::{IndicatorGroupFamily, IndicatorGroupIdentity, NodeName},
     shell_theme::{menu_row_metrics::menu_metrics, status_look::StatusLook},
 };
-use sottomano_system_readings::{
-    SnapshotFetch, host_machine_identity::fwupd_firmware_upgrades::FirmwareUpgrade,
-};
+use sottomano_system_readings::host_machine_identity::fwupd_firmware_upgrades::FirmwareUpgrade;
 use sottomano_toml_config::Config;
 
 use self::{
@@ -42,7 +45,7 @@ use self::{
 use crate::services_menu::row_shown;
 
 pub struct PendingUpgradesGroup {
-    pub firmware: SubscribedSnapshot<Vec<FirmwareUpgrade>>,
+    pub firmware: LatestSourceValue<Vec<FirmwareUpgrade>>,
     pub available_upgrades: AvailableUpgrades,
     pub firmware_upgrades: FirmwareUpgrades,
     pub state: GroupState,
@@ -51,7 +54,7 @@ pub struct PendingUpgradesGroup {
 
 #[derive(Debug, Clone)]
 pub enum PendingUpgradesMessage {
-    Firmware(SnapshotFetch<Vec<FirmwareUpgrade>>),
+    Firmware(Result<Arc<Vec<FirmwareUpgrade>>, <Vec<FirmwareUpgrade> as Source>::SourceError>),
     AvailableUpgrades(NodeStateMessage),
     FirmwareUpgrades(FirmwareUpgradesMessage),
     State(NodeStateMessage),
@@ -74,7 +77,7 @@ impl Default for PendingUpgradesGroup {
         let row_state = |name| IndicatorState::from(state.row_key(NodeName::fixed(name)));
         Self {
             system_bus: BusLink::Disconnected,
-            firmware: SubscribedSnapshot::default(),
+            firmware: LatestSourceValue::default(),
             available_upgrades: AvailableUpgrades {
                 state: row_state(available_upgrades::AVAILABLE_UPGRADES_NAME),
             },
@@ -264,7 +267,7 @@ impl PanelNode for PendingUpgradesGroup {
     ) -> NodeAction<PendingUpgradesMessage> {
         match message {
             PendingUpgradesMessage::Firmware(delivery) => {
-                self.firmware.receive(delivery, clock);
+                self.firmware.receive_pushed(delivery);
                 let Some(upgrades) = self.firmware.get() else {
                     return NodeAction::None;
                 };
@@ -324,7 +327,7 @@ impl PanelNode for PendingUpgradesGroup {
         .any(|liveness| *liveness != Liveness::Closed);
         if readers_live {
             self.system_bus
-                .snapshot_subscription::<Vec<FirmwareUpgrade>>(|buses| buses)
+                .subscription(pushed_subscription::<Vec<FirmwareUpgrade>>)
                 .map(PendingUpgradesMessage::Firmware)
         } else {
             Subscription::none()

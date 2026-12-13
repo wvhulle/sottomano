@@ -1,3 +1,5 @@
+use std::sync::Arc;
+
 use corredo::{
     engagement::Engagement,
     popovers::{MenuItem, MenuRow, MenuRowContent, MenuRowEmphasis, MenuRowLayout},
@@ -7,28 +9,31 @@ use iced::{
     Alignment, Element, Subscription, Task,
     widget::{Row, row},
 };
-use sottomano_panel_nodes::group_indicators::{
-    node_tree::{
-        AlertDeclaration, BusLink, CardedNode, DrawPlacement, GroupState, IndicatorState,
-        NodeAction, NodeStateMessage, PanelItem, PanelNode, PinState, Presence,
-    },
-    subscribed_snapshot::SubscribedSnapshot,
+use sottomano_panel_nodes::group_indicators::node_tree::{
+    AlertDeclaration, BusLink, CardedNode, DrawPlacement, GroupState, IndicatorState, NodeAction,
+    NodeStateMessage, PanelItem, PanelNode, PinState, Presence,
 };
 use sottomano_surfaces::{
-    background_runtime::clock::Clock,
+    background_runtime::{
+        background_work::{polled_subscription, pushed_subscription},
+        clock::Clock,
+    },
     glyph_icons::{
         icon_glyph::IconGlyph,
         phosphor::{Phosphor, Weight},
     },
-    hover_cards::hover_card_body::hover_card_source_delivery::{AlertWatch, HoverCard},
+    hover_cards::{
+        hover_card_body::shown_hover_card::{AlertWatch, HoverCard},
+        latest_source_value::LatestSourceValue,
+    },
     indicator_group_identity::{IndicatorGroupFamily, IndicatorGroupIdentity, NodeName},
     shell_theme::menu_row_metrics::menu_metrics,
 };
 use sottomano_system_readings::{
-    SnapshotFetch, SnapshotSource,
+    Source,
     network_connectivity::{
         icmp_internet_latency::InternetLatency,
-        interface_throughput::{InterfaceThroughput, NetworkTrafficDirection},
+        interface_throughput::{InterfaceThroughput, NetworkTrafficDirection, ThroughputUplink},
         nm_uplink_connectivity::UplinkConnectivity,
     },
     system_protocol_clients::dbus_desktop_buses::SystemBus,
@@ -39,7 +44,7 @@ use self::{
     connectivity_state::{UplinkState, UplinkStateMessage},
     internet_latency::{InternetRoundTrip, InternetRoundTripMessage},
     metered_volume_tally::{MeteredVolumeTally, TallyFollowUp},
-    network_throughput::DirectionThroughput,
+    network_throughput::{DirectionThroughput, ThroughputFromParent},
     sqlite_daily_metered_traffic::MeteredVolumeTotals,
 };
 
@@ -49,13 +54,10 @@ mod metered_volume_tally;
 mod network_throughput;
 mod sqlite_daily_metered_traffic;
 
-pub struct ReachabilityReadings {
-    pub throughput: SubscribedSnapshot<InterfaceThroughput>,
-    pub metered_volume: MeteredVolumeTally,
-}
-
 pub struct ReachabilityGroup {
-    pub readings: ReachabilityReadings,
+    pub throughput: LatestSourceValue<InterfaceThroughput>,
+    pub uplink: LatestSourceValue<ThroughputUplink>,
+    pub metered_volume: MeteredVolumeTally,
     pub uplink_state: UplinkState,
     pub download: DirectionThroughput,
     pub upload: DirectionThroughput,
@@ -66,7 +68,8 @@ pub struct ReachabilityGroup {
 
 #[derive(Debug, Clone)]
 pub enum ReachabilityMessage {
-    Throughput(SnapshotFetch<InterfaceThroughput>),
+    Uplink(Result<Arc<ThroughputUplink>, <ThroughputUplink as Source>::SourceError>),
+    Throughput(Result<Arc<InterfaceThroughput>, <InterfaceThroughput as Source>::SourceError>),
     MeteredTotalsLoaded(MeteredVolumeTotals),
     UplinkState(UplinkStateMessage),
     Download(NodeStateMessage),
@@ -92,13 +95,12 @@ impl Default for ReachabilityGroup {
         let row_state = |name| IndicatorState::from(state.row_key(NodeName::fixed(name)));
         Self {
             system_bus: BusLink::Disconnected,
-            readings: ReachabilityReadings {
-                throughput: SubscribedSnapshot::default(),
-                metered_volume: MeteredVolumeTally::default(),
-            },
+            throughput: LatestSourceValue::default(),
+            uplink: LatestSourceValue::default(),
+            metered_volume: MeteredVolumeTally::default(),
             uplink_state: UplinkState {
                 system_bus: BusLink::Disconnected,
-                connectivity: SubscribedSnapshot::default(),
+                connectivity: LatestSourceValue::default(),
                 state: IndicatorState {
                     alerting: AlertDeclaration::Declared,
                     default_watch: AlertWatch::Watched,
@@ -114,7 +116,7 @@ impl Default for ReachabilityGroup {
                 state: row_state("Upload"),
             },
             internet_round_trip: InternetRoundTrip {
-                latency: SubscribedSnapshot::default(),
+                latency: LatestSourceValue::default(),
                 state: IndicatorState {
                     alerting: AlertDeclaration::Declared,
                     ..row_state(InternetLatency::NAME)
@@ -145,7 +147,7 @@ impl ReachabilityGroup {
         shown: impl Fn(&IndicatorState) -> bool,
         placed: impl Fn(&IndicatorState, Element<'node, ReachabilityMessage>) -> Placed,
     ) -> Vec<Placed> {
-        let input = &self.readings;
+        let input = self.throughput_input();
         let uplink_row = shown(&self.uplink_state.state).then(|| {
             placed(
                 &self.uplink_state.state,
@@ -157,7 +159,7 @@ impl ReachabilityGroup {
         let throughput_rows = [&self.download, &self.upload]
             .into_iter()
             .filter(|direction| {
-                direction.presence(&self.readings) == Presence::Listed && shown(&direction.state)
+                direction.presence(&self.throughput) == Presence::Listed && shown(&direction.state)
             })
             .map(|direction| match direction.direction {
                 NetworkTrafficDirection::Download => placed(
@@ -205,16 +207,12 @@ impl ReachabilityGroup {
     }
 
     fn tally_metered_volume(&mut self, config: &Config, clock: Clock) -> Task<ReachabilityMessage> {
-        let Some(throughput) = self.readings.throughput.get() else {
+        let Some(throughput) = self.throughput.get() else {
             return Task::none();
         };
         let today = clock.local().date_naive();
         let cycle_start_day = config.panel_menus.network.reachability.cycle_start_day();
-        match self
-            .readings
-            .metered_volume
-            .observe(throughput, clock.instant)
-        {
+        match self.metered_volume.observe(throughput, clock.instant) {
             TallyFollowUp::Nothing => Task::none(),
             TallyFollowUp::LoadTotals => {
                 Task::future(sqlite_daily_metered_traffic::load(today, cycle_start_day))
@@ -334,14 +332,16 @@ impl PanelNode for ReachabilityGroup {
         _parent_state: Self::ParentState<'_>,
     ) -> NodeAction<ReachabilityMessage> {
         match message {
+            ReachabilityMessage::Uplink(delivery) => {
+                self.uplink.receive_pushed(delivery);
+                NodeAction::None
+            }
             ReachabilityMessage::Throughput(delivery) => {
-                self.readings.throughput.receive(delivery, clock);
+                self.throughput.receive_polled(delivery, clock);
                 self.tally_metered_volume(config, clock).into()
             }
             ReachabilityMessage::MeteredTotalsLoaded(loaded) => {
-                self.readings
-                    .metered_volume
-                    .totals_loaded(loaded, clock.instant);
+                self.metered_volume.totals_loaded(loaded, clock.instant);
                 NodeAction::None
             }
             ReachabilityMessage::UplinkState(message) => self
@@ -390,7 +390,13 @@ impl PanelNode for ReachabilityGroup {
     ) -> Subscription<ReachabilityMessage> {
         Subscription::batch([
             self.system_bus
-                .snapshot_subscription::<InterfaceThroughput>(|bus| bus)
+                .subscription(pushed_subscription::<ThroughputUplink>)
+                .map(ReachabilityMessage::Uplink),
+            self.uplink
+                .get()
+                .map_or_else(Subscription::none, |uplink| {
+                    polled_subscription::<InterfaceThroughput>(uplink.clone())
+                })
                 .map(ReachabilityMessage::Throughput),
             self.uplink_state
                 .subscription(config, &self.state)
@@ -403,6 +409,13 @@ impl PanelNode for ReachabilityGroup {
 }
 
 impl ReachabilityGroup {
+    fn throughput_input(&self) -> ThroughputFromParent<'_> {
+        ThroughputFromParent {
+            throughput: &self.throughput,
+            metered_volume: &self.metered_volume,
+        }
+    }
+
     #[must_use]
     pub fn name(&self) -> NodeName {
         NodeName::fixed(IndicatorGroupFamily::Reachability.title())
@@ -412,7 +425,7 @@ impl ReachabilityGroup {
     pub fn card(&self, config: &Config, clock: Clock, row: &NodeName) -> Option<HoverCard> {
         let headline_name = self.uplink_state.name();
         let row = self.state.headline_row(row, &headline_name);
-        let input = &self.readings;
+        let input = self.throughput_input();
         match row {
             name if *name == self.uplink_state.name() => {
                 Some(self.uplink_state.hover_card(config, clock, (), &self.state))

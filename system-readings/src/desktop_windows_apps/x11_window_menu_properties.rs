@@ -19,14 +19,14 @@ use zbus::{names::OwnedBusName, zvariant::OwnedObjectPath};
 
 use crate::{
     blocking_background_work::{Panicked, blocking_poll},
-    delivery_cadence_drivers::ChangeTriggerStreams,
     desktop_windows_apps::{
         dbusmenu_menu_bar_layout::DbusMenuLocation,
         gtk_menus_menu_bar::{
             ApplicationActionPath, GtkActionGroups, GtkMenuBarSource, WindowActionPath,
         },
     },
-    system_protocol_clients::protocol_peer_reconnects::subscribed,
+    source_loops::ChangeTriggerStreams,
+    system_protocol_clients::peer_subscription::subscribed,
 };
 
 const ACTIVE_WINDOW_PROPERTY: &str = "_NET_ACTIVE_WINDOW";
@@ -262,3 +262,5 @@ pub async fn x11_window_menu(window_id: u32) -> Result<X11WindowMenu, X11MenuLoo
         .await
         .map(|property_values| window_menu_of_properties(&property_values))
 }
+
+impl crate::ShellSource for X11MenuLookupError {}

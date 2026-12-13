@@ -1,5 +1,5 @@
 use crate::{
-    SourcePresence, delivery_cadence_drivers::DeliveryCadence,
+    PolledSource, ReadOnceSource, SourcePresence, backing_service_availability::Availability,
     system_protocol_clients::dbus_desktop_buses::ScopeBus,
 };
 mod llama_server_listings;
@@ -9,15 +9,13 @@ use std::{
     time::{Duration, Instant},
 };
 
-use futures::{Stream, StreamExt, stream};
+use futures::{Stream, StreamExt};
 use serde::Deserialize;
 
 use self::llama_server_listings::fetch_server;
 use crate::{
-    DerivedSource, SnapshotFetch, SnapshotSource,
+    Source,
     ai_usage_spend::token_quantities::{TokenCount, TokenRate},
-    backing_service_availability::AvailabilityStreams,
-    delivery_cadence_drivers::PeriodicPolling,
     system_protocol_clients::{
         dbus_desktop_buses::OnBus,
         http_json_client::{self, HttpJsonClient},
@@ -28,7 +26,7 @@ use crate::{
     },
 };
 
-const LLAMA_SERVER_POLLING: PeriodicPolling = PeriodicPolling::every(POLL_INTERVAL);
+const LLAMA_SERVER_POLLING: Duration = POLL_INTERVAL;
 
 const POLL_INTERVAL: Duration = Duration::from_secs(2);
 pub(crate) const LLAMA_SERVER_PROGRAM: &str = "llama-server";
@@ -233,12 +231,8 @@ pub struct AvailableLlamaModels {
     pub models: Vec<LlamaModel>,
 }
 
-impl DerivedSource for AvailableLlamaModels {
-    type Base = LlamaServer;
-
-    const NAME: &'static str = "Available models";
-
-    fn derive(server: &LlamaServer) -> Self {
+impl From<&LlamaServer> for AvailableLlamaModels {
+    fn from(server: &LlamaServer) -> Self {
         let resident = server.resident_model();
         AvailableLlamaModels {
             models: server
@@ -251,49 +245,55 @@ impl DerivedSource for AvailableLlamaModels {
     }
 }
 
-impl SnapshotSource for LlamaServer {
-    type Error = LlamaServerError;
-    type StreamInputs = OnBus<ScopeBus, LlamaServerUnit>;
+impl Source for LlamaServer {
+    type SourceError = LlamaServerError;
+    type SourceInputs = OnBus<ScopeBus, LlamaServerUnit>;
 
     const NAME: &'static str = "Llama server";
 
-    fn snapshot_stream(
-        watch: OnBus<ScopeBus, LlamaServerUnit>,
-    ) -> impl Stream<Item = SnapshotFetch<Self>> + Send {
-        let OnBus {
-            bus: scope_bus,
-            inputs: server,
-        } = watch;
-        let running = unit_running(OnBus {
-            bus: scope_bus,
-            inputs: server.unit.clone(),
-        });
-        running.while_available(
-            move || {
-                let endpoint = server.endpoint.clone();
-                let http_client = HttpJsonClient::default();
-                let mut previous = None;
-                LLAMA_SERVER_POLLING
-                    .poll_deliveries(move || {
-                        let endpoint = endpoint.clone();
-                        let http_client = http_client.clone();
-                        async move { Ok(fetch_server(&http_client, &endpoint).await?) }
-                    })
-                    .map(move |delivery| match delivery {
-                        Ok(server) => {
-                            let rated_server = server.rated_since(previous.as_ref());
-                            previous = Some(rated_server.clone());
-                            Ok(rated_server)
-                        }
-                        Err(failure) => Err(failure),
-                    })
-            },
-            || Err(LlamaServerError::UnitStopped),
-        )
+    fn gate(
+        watch: &Self::SourceInputs,
+    ) -> impl Stream<Item = Result<(), Self::SourceError>> + Send + 'static + use<> {
+        unit_running(OnBus {
+            bus: watch.bus.clone(),
+            inputs: watch.inputs.unit.clone(),
+        })
+        .map(|availability| match availability {
+            Availability::Available => Ok(()),
+            Availability::Unavailable => Err(LlamaServerError::UnitStopped),
+        })
     }
+}
 
-    fn delivery_cadence(&self) -> DeliveryCadence {
-        DeliveryCadence::PeriodicPolling(LLAMA_SERVER_POLLING)
+#[derive(Default)]
+pub enum ServerSampleHistory {
+    #[default]
+    Unsampled,
+    Sampled(LlamaServer),
+}
+
+#[derive(Default)]
+pub struct LlamaServerSampler {
+    http_client: HttpJsonClient,
+    previous: ServerSampleHistory,
+}
+
+impl PolledSource for LlamaServer {
+    const POLL_PERIOD: Duration = LLAMA_SERVER_POLLING;
+
+    type PollState = LlamaServerSampler;
+
+    async fn poll(
+        watch: &Self::SourceInputs,
+        sampler: &mut LlamaServerSampler,
+    ) -> Result<Self, Self::SourceError> {
+        let fetched = fetch_server(&sampler.http_client, &watch.inputs.endpoint).await?;
+        let rated_server = match &sampler.previous {
+            ServerSampleHistory::Unsampled => fetched.rated_since(None),
+            ServerSampleHistory::Sampled(previous) => fetched.rated_since(Some(previous)),
+        };
+        sampler.previous = ServerSampleHistory::Sampled(rated_server.clone());
+        Ok(rated_server)
     }
 }
 
@@ -315,21 +315,21 @@ pub struct LlamaModelProps {
     pub modalities: Modalities,
 }
 
-impl SnapshotSource for LlamaModelProps {
-    type Error = http_json_client::Error;
-    type StreamInputs = ModelInstance;
+impl Source for LlamaModelProps {
+    type SourceError = http_json_client::Error;
+    type SourceInputs = ModelInstance;
 
     const NAME: &'static str = "Model";
+}
 
-    fn snapshot_stream(instance: ModelInstance) -> impl Stream<Item = SnapshotFetch<Self>> + Send {
-        stream::once(async move {
+impl ReadOnceSource for LlamaModelProps {
+    async fn read_once(inputs: &Self::SourceInputs) -> Result<Self, Self::SourceError> {
+        let instance: ModelInstance = inputs.clone();
+        async move {
             HttpJsonClient::default()
                 .get_json(&instance.url("props"), &[])
                 .await
-        })
-    }
-
-    fn delivery_cadence(&self) -> DeliveryCadence {
-        DeliveryCadence::SingleRead
+        }
+        .await
     }
 }

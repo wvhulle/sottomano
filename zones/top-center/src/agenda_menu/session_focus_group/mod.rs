@@ -1,5 +1,6 @@
 use sottomano_panel_nodes::group_indicators::node_tree::CardedNode;
-use sottomano_surfaces::hover_cards::hover_card_body::hover_card_source_delivery::HoverCard;
+use sottomano_surfaces::hover_cards::hover_card_body::shown_hover_card::HoverCard;
+use sottomano_system_readings::ShellSource;
 mod context_switches;
 mod daily_totals;
 mod focus_alerts;
@@ -40,7 +41,9 @@ pub enum WarningSnooze {
     SnoozedUntil(DateTime<Utc>),
 }
 
-pub struct SessionFocusReadings {
+impl ShellSource for SessionFocusState {}
+
+pub struct SessionFocusState {
     pub tracker: FocusTracker,
     pub snooze: WarningSnooze,
     pub daily_totals: DailyTotalsGauge,
@@ -60,7 +63,7 @@ impl From<NodeStateMessage> for FocusAlertMessage {
 }
 
 pub struct SessionFocusGroup {
-    pub readings: SessionFocusReadings,
+    pub focus_state: SessionFocusState,
     pub focus_session_run: FocusSessionRun,
     pub focus_timeline: FocusTimelineChart,
     pub daily_totals: DailyTotals,
@@ -100,7 +103,7 @@ impl SessionFocusGroup {
             ..IndicatorState::from(state.row_key(NodeName::fixed(name)))
         };
         Self {
-            readings: SessionFocusReadings {
+            focus_state: SessionFocusState {
                 tracker,
                 snooze: WarningSnooze::NotSnoozed,
                 daily_totals,
@@ -127,7 +130,7 @@ impl SessionFocusGroup {
         clock: Clock,
         layout: MenuRowLayout,
     ) -> Vec<MenuItem<'node, SessionFocusMessage>> {
-        let input = &self.readings;
+        let input = &self.focus_state;
         vec![
             self.focus_timeline.state.menu_item(
                 self.focus_timeline
@@ -214,26 +217,26 @@ impl PanelNode for SessionFocusGroup {
         _from_parent: Self::FromParent<'node>,
         _parent_state: Self::ParentState<'node>,
     ) -> Element<'node, SessionFocusMessage> {
-        let readings = &self.readings;
+        let focus_state = &self.focus_state;
         match placement {
             DrawPlacement::MenuHeader(layout) | DrawPlacement::MenuRow(layout) => MenuRow::new(
                 MenuRowContent::new(self.name().to_string())
-                    .icon(move |_engagement| FocusSessionRun::icon_view(config, readings, clock))
-                    .value(FocusSessionRun::value_view(config, readings, clock))
+                    .icon(move |_engagement| FocusSessionRun::icon_view(config, focus_state, clock))
+                    .value(FocusSessionRun::value_view(config, focus_state, clock))
                     .toggles(self.state.toggles(config, MenuRowEmphasis::Plain)),
             )
             .view(layout, menu_metrics(config)),
             DrawPlacement::Handle(_) => row![
-                FocusSessionRun::icon_view(config, readings, clock),
-                FocusSessionRun::value_view(config, readings, clock)
+                FocusSessionRun::icon_view(config, focus_state, clock),
+                FocusSessionRun::value_view(config, focus_state, clock)
             ]
             .spacing(config.theme.spacing.item_gap)
             .align_y(Alignment::Center)
             .into(),
             DrawPlacement::PanelItem => row((self.state.pin == PinState::Pinned)
                 .then(|| {
-                    PanelItem::new(FocusSessionRun::icon_view(config, readings, clock))
-                        .value(FocusSessionRun::value_view(config, readings, clock))
+                    PanelItem::new(FocusSessionRun::icon_view(config, focus_state, clock))
+                        .value(FocusSessionRun::value_view(config, focus_state, clock))
                         .group_view(&self.state, config)
                 })
                 .into_iter()
@@ -247,7 +250,7 @@ impl PanelNode for SessionFocusGroup {
                                         config,
                                         clock,
                                         DrawPlacement::PanelItem,
-                                        &self.readings,
+                                        &self.focus_state,
                                         &self.state,
                                     )
                                     .map(SessionFocusMessage::FocusSessionRun)
@@ -259,7 +262,7 @@ impl PanelNode for SessionFocusGroup {
                                         config,
                                         clock,
                                         DrawPlacement::PanelItem,
-                                        &self.readings,
+                                        &self.focus_state,
                                         &self.state,
                                     )
                                     .map(SessionFocusMessage::FocusTimeline)
@@ -271,7 +274,7 @@ impl PanelNode for SessionFocusGroup {
                                         config,
                                         clock,
                                         DrawPlacement::PanelItem,
-                                        &self.readings,
+                                        &self.focus_state,
                                         &self.state,
                                     )
                                     .map(SessionFocusMessage::DailyTotals)
@@ -284,7 +287,7 @@ impl PanelNode for SessionFocusGroup {
                                         config,
                                         clock,
                                         DrawPlacement::PanelItem,
-                                        &self.readings,
+                                        &self.focus_state,
                                         &self.state,
                                     )
                                     .map(SessionFocusMessage::ContextSwitches)
@@ -308,12 +311,12 @@ impl PanelNode for SessionFocusGroup {
         let focus_config = &config.panel_menus.agenda.session_focus;
         match message {
             SessionFocusMessage::Tracker(message) => {
-                let span_writes = self
-                    .readings
-                    .tracker
-                    .update(message, focus_config, clock.utc());
-                self.readings.daily_totals = DailyTotalsGauge::new(
-                    &self.readings.tracker.ledger.accounted(focus_config),
+                let span_writes =
+                    self.focus_state
+                        .tracker
+                        .update(message, focus_config, clock.utc());
+                self.focus_state.daily_totals = DailyTotalsGauge::new(
+                    &self.focus_state.tracker.ledger.accounted(focus_config),
                     clock.utc(),
                 );
                 NodeAction::Batch(vec![
@@ -396,23 +399,23 @@ impl SessionFocusGroup {
         match row {
             name if *name == self.focus_session_run.name() => Some(
                 self.focus_session_run
-                    .hover_card(config, clock, &self.readings, &self.state),
+                    .hover_card(config, clock, &self.focus_state, &self.state),
             ),
             name if *name == self.focus_timeline.name() => {
                 Some(
                     self.focus_timeline
-                        .hover_card(config, clock, &self.readings, &self.state),
+                        .hover_card(config, clock, &self.focus_state, &self.state),
                 )
             }
             name if *name == self.daily_totals.name() => {
                 Some(
                     self.daily_totals
-                        .hover_card(config, clock, &self.readings, &self.state),
+                        .hover_card(config, clock, &self.focus_state, &self.state),
                 )
             }
             name if *name == self.context_switches.name() => Some(
                 self.context_switches
-                    .hover_card(config, clock, &self.readings, &self.state),
+                    .hover_card(config, clock, &self.focus_state, &self.state),
             ),
             _ => None,
         }

@@ -30,12 +30,12 @@ use sottomano_surfaces::{
     workspace_switcher::{WorkspacesMessage, switcher_state::WorkspaceSwitcherMessage},
 };
 use sottomano_system_readings::{
-    delivery_cadence_drivers::ChangeWatchFailure,
     desktop_notifications::{
         appearance_requests::{AppearanceRequest, AppearanceStatusPublisher},
         quiet_requests::{QuietRequest, QuietStatusPublisher},
     },
     desktop_windows_apps::{app_launch_history::Launch, desktop_entries::DesktopEntries},
+    source_loops::ChangeWatchFailure,
     system_protocol_clients::dbus_desktop_buses::DesktopBusEvent,
 };
 use sottomano_toml_config::{Config, LoadError, screen_edges::Position};

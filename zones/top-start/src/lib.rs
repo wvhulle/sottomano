@@ -1,3 +1,4 @@
+use sottomano_surfaces::hover_cards::latest_source_value::LatestSourceValue;
 pub mod hardware_menu;
 pub mod network_menu;
 pub mod storage_menu;
@@ -36,7 +37,7 @@ pub enum TopStartMessage {
 #[derive(Clone, Copy)]
 pub struct TopStartFromParent<'parent> {
     pub handles: ZoneHandles<'parent>,
-    pub gamepad_roster: &'parent GamepadRoster,
+    pub gamepad_roster: &'parent LatestSourceValue<GamepadRoster>,
 }
 
 impl PanelNode for TopStartZone {

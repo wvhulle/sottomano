@@ -1,4 +1,4 @@
-use std::path::PathBuf;
+use std::sync::Arc;
 
 use corredo::popovers::{MenuRow, MenuRowContent};
 use iced::{Element, Subscription};
@@ -9,16 +9,15 @@ use sottomano_panel_nodes::group_indicators::{
         BusLink, CardedNode, DrawPlacement, GroupState, IndicatorState, Liveness, NodeAction,
         NodeStateMessage, NodeValue, PanelItem, PanelNode, Presence,
     },
-    subscribed_snapshot::SubscribedSnapshot,
 };
 use sottomano_surfaces::{
-    background_runtime::clock::Clock,
+    background_runtime::{background_work::polled_subscription, clock::Clock},
     glyph_icons::phosphor::{Phosphor, Weight},
     hover_cards::{
         hover_card_body::{
-            Caption, SectionBody, SectionContent, dictionary_table,
-            hover_card_source_delivery::HoverCard,
+            Caption, SectionBody, SectionContent, dictionary_table, shown_hover_card::HoverCard,
         },
+        latest_source_value::LatestSourceValue,
         value_cells::{LabeledValue, ValueCell},
     },
     indicator_group_identity::NodeName,
@@ -31,7 +30,7 @@ use sottomano_surfaces::{
     },
 };
 use sottomano_system_readings::{
-    SnapshotFetch, SnapshotSource,
+    Source,
     ai_usage_spend::{
         copilot_usage::{CopilotMetered, QuotaReset, USER_ENDPOINT},
         subscription_plan::SubscriptionPlan,
@@ -89,7 +88,7 @@ pub fn copilot_metered_section(metered: &CopilotMetered) -> SectionBody {
 }
 
 pub struct CopilotMeteredQuota {
-    pub metered: SubscribedSnapshot<CopilotMetered>,
+    pub metered: LatestSourceValue<CopilotMetered>,
     pub gh_auth_token: StoredSecret,
     pub state: IndicatorState,
     pub system_bus: BusLink<SystemBus>,
@@ -97,7 +96,7 @@ pub struct CopilotMeteredQuota {
 
 #[derive(Debug, Clone)]
 pub enum CopilotMeteredMessage {
-    Metered(SnapshotFetch<CopilotMetered>),
+    Metered(Result<Arc<CopilotMetered>, <CopilotMetered as Source>::SourceError>),
     State(NodeStateMessage),
 }
 
@@ -188,7 +187,7 @@ impl PanelNode for CopilotMeteredQuota {
     ) -> NodeAction<CopilotMeteredMessage> {
         match message {
             CopilotMeteredMessage::Metered(delivery) => {
-                self.metered.receive(delivery, clock);
+                self.metered.receive_polled(delivery, clock);
                 let Some(metered) = self.metered.get() else {
                     return NodeAction::None;
                 };
@@ -216,10 +215,12 @@ impl PanelNode for CopilotMeteredQuota {
             Liveness::Closed => Subscription::none(),
             Liveness::Open | Liveness::Shown => self
                 .system_bus
-                .keyed_snapshot_subscription::<CopilotMetered, PathBuf>(
-                    gh_auth_token.clone(),
-                    |bus, inputs| OnBus { bus, inputs },
-                )
+                .subscription(|bus| {
+                    let subscription_key = gh_auth_token.clone();
+                    let inputs = subscription_key.clone();
+                    polled_subscription::<CopilotMetered>(OnBus { bus, inputs })
+                        .with(subscription_key)
+                })
                 .map(|(_gh_auth_token, delivery)| CopilotMeteredMessage::Metered(delivery)),
         }
     }

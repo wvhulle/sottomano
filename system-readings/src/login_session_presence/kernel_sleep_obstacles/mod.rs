@@ -5,8 +5,7 @@ use futures::{Stream, StreamExt, future::ready, stream};
 use zbus::proxy::CacheProperties;
 
 use crate::{
-    SnapshotFetch, SnapshotSource,
-    delivery_cadence_drivers::{ChangeTriggerStreams, DeliveryCadence},
+    PushedSource, Source,
     host_machine_identity::hostname1_os_identity::at_micros,
     login_session_presence::{
         cgroup_inhibitor_app_names::InhibitorAppNames,
@@ -15,10 +14,11 @@ use crate::{
         wayland_idle_notify::{IdleEdge, input_idle_edges},
     },
     non_empty_text::non_empty,
+    source_loops::ChangeTriggerStreams,
     system_protocol_clients::{
         dbus_change_signals::{change_triggers, properties_changed_rule, signal_rule},
         dbus_desktop_buses::{BusReadError, OnBus, SystemBus},
-        protocol_peer_reconnects::subscribed,
+        peer_subscription::subscribed,
     },
 };
 
@@ -222,20 +222,18 @@ struct ObstacleReaders {
     window_pids: Arc<[u32]>,
 }
 
-impl SnapshotSource for SleepObstacles {
-    type Error = BusReadError;
-    type StreamInputs = OnBus<SystemBus, SleepObstacleWatch>;
+impl Source for SleepObstacles {
+    type SourceError = BusReadError;
+    type SourceInputs = OnBus<SystemBus, SleepObstacleWatch>;
 
     const NAME: &'static str = "Sleep obstacles";
+}
 
-    fn snapshot_stream(
+impl PushedSource for SleepObstacles {
+    fn pushed_values(
         watch: OnBus<SystemBus, SleepObstacleWatch>,
-    ) -> impl Stream<Item = SnapshotFetch<Self>> + Send {
+    ) -> impl Stream<Item = Result<Self, Self::SourceError>> + Send + 'static {
         subscribed(watch, obstacle_changes)
-    }
-
-    fn delivery_cadence(&self) -> DeliveryCadence {
-        DeliveryCadence::LivePush
     }
 }
 

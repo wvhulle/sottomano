@@ -1,4 +1,4 @@
-use std::{iter::once, path::PathBuf};
+use std::{iter::once, sync::Arc};
 
 use corredo::popovers::{MenuRow, MenuRowContent};
 use iced::{Element, Subscription};
@@ -9,15 +9,13 @@ use sottomano_panel_nodes::group_indicators::{
         BusLink, CardedNode, DrawPlacement, GroupState, IndicatorState, Liveness, NodeAction,
         NodeStateMessage, NodeValue, PanelItem, PanelNode, Presence,
     },
-    subscribed_snapshot::SubscribedSnapshot,
 };
 use sottomano_surfaces::{
-    background_runtime::clock::Clock,
+    background_runtime::{background_work::polled_subscription, clock::Clock},
     glyph_icons::phosphor::{Phosphor, Weight},
     hover_cards::{
-        hover_card_body::{
-            Section, SectionBody, dictionary_table, hover_card_source_delivery::HoverCard,
-        },
+        hover_card_body::{Section, SectionBody, dictionary_table, shown_hover_card::HoverCard},
+        latest_source_value::LatestSourceValue,
         value_cells::LabeledValue,
     },
     indicator_group_identity::NodeName,
@@ -28,7 +26,7 @@ use sottomano_surfaces::{
     },
 };
 use sottomano_system_readings::{
-    SnapshotFetch, SnapshotSource,
+    Source,
     ai_usage_spend::{
         claude_usage::{ClaudeEnterpriseSpend, ClaudeOrganization, ExtraStatus, SpendLimit},
         usage_quota::Quota,
@@ -91,8 +89,8 @@ pub fn claude_organization_section(claude_organization: &ClaudeOrganization) -> 
 }
 
 pub struct EnterpriseSpendRow {
-    pub spend: SubscribedSnapshot<ClaudeEnterpriseSpend>,
-    pub organization: SubscribedSnapshot<ClaudeOrganization>,
+    pub spend: LatestSourceValue<ClaudeEnterpriseSpend>,
+    pub organization: LatestSourceValue<ClaudeOrganization>,
     pub credentials: StoredSecret,
     pub state: IndicatorState,
     pub system_bus: BusLink<SystemBus>,
@@ -100,8 +98,8 @@ pub struct EnterpriseSpendRow {
 
 #[derive(Debug, Clone)]
 pub enum EnterpriseSpendMessage {
-    Spend(SnapshotFetch<ClaudeEnterpriseSpend>),
-    Organization(SnapshotFetch<ClaudeOrganization>),
+    Spend(Result<Arc<ClaudeEnterpriseSpend>, <ClaudeEnterpriseSpend as Source>::SourceError>),
+    Organization(Result<Arc<ClaudeOrganization>, <ClaudeOrganization as Source>::SourceError>),
     State(NodeStateMessage),
 }
 
@@ -201,7 +199,7 @@ impl PanelNode for EnterpriseSpendRow {
     ) -> NodeAction<EnterpriseSpendMessage> {
         match message {
             EnterpriseSpendMessage::Spend(delivery) => {
-                self.spend.receive(delivery, clock);
+                self.spend.receive_polled(delivery, clock);
                 let Some(spend) = self.spend.get() else {
                     return NodeAction::None;
                 };
@@ -211,7 +209,7 @@ impl PanelNode for EnterpriseSpendRow {
                     .raised(alert, &self.name(), config, clock, parent_state)
             }
             EnterpriseSpendMessage::Organization(delivery) => {
-                self.organization.receive(delivery, clock);
+                self.organization.receive_polled(delivery, clock);
                 NodeAction::None
             }
             EnterpriseSpendMessage::State(message) => {
@@ -231,10 +229,12 @@ impl PanelNode for EnterpriseSpendRow {
         };
         let spend_feed = || {
             self.system_bus
-                .keyed_snapshot_subscription::<ClaudeEnterpriseSpend, PathBuf>(
-                    credentials.clone(),
-                    |bus, inputs| OnBus { bus, inputs },
-                )
+                .subscription(|bus| {
+                    let subscription_key = credentials.clone();
+                    let inputs = subscription_key.clone();
+                    polled_subscription::<ClaudeEnterpriseSpend>(OnBus { bus, inputs })
+                        .with(subscription_key)
+                })
                 .map(|(_credentials, delivery)| EnterpriseSpendMessage::Spend(delivery))
         };
         match self.state.liveness(parent_state) {
@@ -243,10 +243,12 @@ impl PanelNode for EnterpriseSpendRow {
             Liveness::Open => Subscription::batch([
                 spend_feed(),
                 self.system_bus
-                    .keyed_snapshot_subscription::<ClaudeOrganization, PathBuf>(
-                        credentials.clone(),
-                        |bus, inputs| OnBus { bus, inputs },
-                    )
+                    .subscription(|bus| {
+                        let subscription_key = credentials.clone();
+                        let inputs = subscription_key.clone();
+                        polled_subscription::<ClaudeOrganization>(OnBus { bus, inputs })
+                            .with(subscription_key)
+                    })
                     .map(|(_credentials, delivery)| EnterpriseSpendMessage::Organization(delivery)),
             ]),
         }

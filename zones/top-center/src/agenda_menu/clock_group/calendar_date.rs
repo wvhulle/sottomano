@@ -1,40 +1,37 @@
-use std::{convert::Infallible, time::Duration};
+use std::{
+    convert::Infallible,
+    future::{Future, ready},
+    sync::Arc,
+    time::Duration,
+};
 
-use chrono::{DateTime, Datelike, Local, LocalResult, NaiveTime, Offset, TimeZone, Utc};
+use chrono::{DateTime, Datelike, Local, Utc};
 use corredo::{
     popovers::{MenuRow, MenuRowContent},
     theming::text_color,
 };
-use iced::{
-    Element, Subscription,
-    futures::{Stream, StreamExt, stream},
-};
-use sottomano_panel_nodes::group_indicators::{
-    node_tree::{
-        CardedNode, DrawPlacement, GroupState, IndicatorState, Liveness, NodeAction,
-        NodeStateMessage, NodeValue, PanelItem, PanelNode,
-    },
-    subscribed_snapshot::SubscribedSnapshot,
+use iced::{Element, Subscription};
+use sottomano_panel_nodes::group_indicators::node_tree::{
+    CardedNode, DrawPlacement, GroupState, IndicatorState, Liveness, NodeAction, NodeStateMessage,
+    NodeValue, PanelItem, PanelNode,
 };
 use sottomano_surfaces::{
-    background_runtime::{background_work::snapshot_subscription, clock::Clock},
+    background_runtime::{background_work::polled_subscription, clock::Clock},
     glyph_icons::{
         icon_glyph::IconGlyph,
         phosphor::{Phosphor, Weight},
     },
     hover_cards::{
-        hover_card_body::{SectionBody, dictionary_table, hover_card_source_delivery::HoverCard},
+        hover_card_body::{SectionBody, dictionary_table, shown_hover_card::HoverCard},
+        latest_source_value::LatestSourceValue,
         value_cells::{LabeledValue, ValueCell},
     },
     indicator_group_identity::NodeName,
     localized_text::localized_time::LocalizedTimeFormat,
     shell_theme::{menu_row_metrics::menu_metrics, themed_text::panel_figures},
 };
-use sottomano_system_readings::{
-    SnapshotFetch, SnapshotSource, delivery_cadence_drivers::DeliveryCadence,
-};
+use sottomano_system_readings::{PollAlignment, PolledSource, Source};
 use sottomano_toml_config::Config;
-use tokio::time::sleep;
 
 const LOCAL_DATE_GLYPH: Phosphor = Phosphor::CalendarBlank(Weight::Regular);
 
@@ -43,55 +40,29 @@ pub struct LocalDate {
     pub at: DateTime<Local>,
 }
 
-impl SnapshotSource for LocalDate {
-    type Error = Infallible;
-    type StreamInputs = ();
+impl Source for LocalDate {
+    type SourceError = Infallible;
+    type SourceInputs = ();
 
     const NAME: &'static str = "Local date";
-
-    fn snapshot_stream((): ()) -> impl Stream<Item = SnapshotFetch<Self>> + Send {
-        stream::once(async {
-            Ok(LocalDate {
-                at: Clock::real().local(),
-            })
-        })
-        .chain(stream::unfold((), |()| async {
-            sleep(until_next_midnight(&Clock::real().local())).await;
-            Some((
-                Ok(LocalDate {
-                    at: Clock::real().local(),
-                }),
-                (),
-            ))
-        }))
-    }
-
-    fn delivery_cadence(&self) -> DeliveryCadence {
-        DeliveryCadence::LivePush
-    }
 }
 
-fn until_next_midnight<Zone: TimeZone>(now: &DateTime<Zone>) -> Duration {
-    let next_day_start = now
-        .date_naive()
-        .succ_opt()
-        .expect("the calendar has a day after today")
-        .and_time(NaiveTime::MIN);
-    let next_midnight = match now.timezone().from_local_datetime(&next_day_start) {
-        LocalResult::Single(midnight) | LocalResult::Ambiguous(midnight, _) => {
-            midnight.with_timezone(&Utc)
-        }
-        LocalResult::None => now
-            .offset()
-            .fix()
-            .from_local_datetime(&next_day_start)
-            .single()
-            .expect("a fixed offset maps every local time to one instant")
-            .with_timezone(&Utc),
-    };
-    (next_midnight - now.with_timezone(&Utc))
-        .to_std()
-        .expect("the next midnight lies after now")
+const DATE_CHECK_PERIOD: Duration = Duration::from_mins(1);
+
+impl PolledSource for LocalDate {
+    const POLL_PERIOD: Duration = DATE_CHECK_PERIOD;
+    const POLL_ALIGNMENT: PollAlignment = PollAlignment::WallClock;
+
+    type PollState = ();
+
+    fn poll(
+        (): &Self::SourceInputs,
+        _poll_state: &mut (),
+    ) -> impl Future<Output = Result<Self, Self::SourceError>> + Send {
+        ready(Ok(LocalDate {
+            at: Clock::real().local(),
+        }))
+    }
 }
 
 impl From<&LocalDate> for SectionBody {
@@ -112,13 +83,13 @@ impl From<&LocalDate> for SectionBody {
 }
 
 pub struct CalendarDate {
-    pub date: SubscribedSnapshot<LocalDate>,
+    pub date: LatestSourceValue<LocalDate>,
     pub state: IndicatorState,
 }
 
 #[derive(Debug, Clone)]
 pub enum CalendarDateMessage {
-    Date(SnapshotFetch<LocalDate>),
+    Date(Result<Arc<LocalDate>, <LocalDate as Source>::SourceError>),
     State(NodeStateMessage),
 }
 
@@ -184,7 +155,7 @@ impl PanelNode for CalendarDate {
     ) -> NodeAction<CalendarDateMessage> {
         match message {
             CalendarDateMessage::Date(delivery) => {
-                self.date.receive(delivery, clock);
+                self.date.receive_polled(delivery, clock);
                 NodeAction::None
             }
             CalendarDateMessage::State(message) => self.state.update(message, parent_state),
@@ -199,7 +170,7 @@ impl PanelNode for CalendarDate {
         match self.state.liveness(parent_state) {
             Liveness::Closed => Subscription::none(),
             Liveness::Open | Liveness::Shown => {
-                snapshot_subscription::<LocalDate>(()).map(CalendarDateMessage::Date)
+                polled_subscription::<LocalDate>(()).map(CalendarDateMessage::Date)
             }
         }
     }

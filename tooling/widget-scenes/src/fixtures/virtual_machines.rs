@@ -1,4 +1,4 @@
-use std::{path::PathBuf, time::Duration};
+use std::{path::PathBuf, sync::Arc, time::Duration};
 
 use bytesize::ByteSize;
 use sottomano_bottom_end_zone::{
@@ -115,7 +115,7 @@ pub fn seed(clock: Clock) -> MenuSeed {
         topic: GroupMenuTopic::Virtualization,
         position: Position::Top,
         families: vec![IndicatorGroupFamily::VirtualMachines],
-        messages: [VirtualMachinesMessage::Machines(Ok(
+        messages: [VirtualMachinesMessage::Machines(Ok(Arc::new(
             VirtualMachinesReadout {
                 machines: vec![
                     paused_libvirt_domain(clock),
@@ -124,7 +124,7 @@ pub fn seed(clock: Clock) -> MenuSeed {
                 ],
                 inactive_domains: vec!["windows-11".to_owned()],
             },
-        ))]
+        )))]
         .into_iter()
         .map(|message| {
             PanelMenusMessage::BottomEnd(BottomEndMessage::Virtualization(

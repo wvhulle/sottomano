@@ -16,7 +16,7 @@ use sottomano_panel_nodes::group_indicators::{
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
     glyph_icons::weather_icons::WeatherIcon,
-    hover_cards::hover_card_body::hover_card_source_delivery::HoverCard,
+    hover_cards::hover_card_body::shown_hover_card::HoverCard,
     indicator_group_identity::NodeName,
     localized_text::localized_durations::signed_duration_text,
     shell_theme::{engaged_looks::status_glyph, menu_row_metrics::menu_metrics},
@@ -158,11 +158,11 @@ impl CardedNode for OffsetSlider {
     fn hover_card<'node>(
         &'node self,
         config: &'node Config,
-        _clock: Clock,
+        clock: Clock,
         from_parent: Self::FromParent<'node>,
         _parent_state: Self::ParentState<'node>,
     ) -> HoverCard {
         self.gestures(config, from_parent)
-            .hover_card(self.slider.readout_hover_card())
+            .hover_card(self.slider.readout_hover_card(config, clock))
     }
 }

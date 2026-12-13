@@ -1,4 +1,10 @@
-use std::{cmp::Ordering, convert::Infallible};
+use std::{
+    cmp::Ordering,
+    convert::Infallible,
+    future::{Future, ready},
+    sync::Arc,
+    time::Duration,
+};
 
 use chrono::{DateTime, Local, Offset, TimeDelta, Utc};
 use chrono_tz::Tz;
@@ -6,13 +12,10 @@ use corredo::{
     popovers::{MenuRow, MenuRowContent},
     theming::text_color,
 };
-use iced::{Element, futures::Stream};
-use sottomano_panel_nodes::group_indicators::{
-    node_tree::{
-        CardedNode, DrawPlacement, GroupState, IndicatorState, NodeAction, NodeStateMessage,
-        NodeValue, PanelItem, PanelNode,
-    },
-    subscribed_snapshot::SubscribedSnapshot,
+use iced::Element;
+use sottomano_panel_nodes::group_indicators::node_tree::{
+    CardedNode, DrawPlacement, GroupState, IndicatorState, NodeAction, NodeStateMessage, NodeValue,
+    PanelItem, PanelNode,
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
@@ -21,17 +24,15 @@ use sottomano_surfaces::{
         phosphor::{Phosphor, Weight},
     },
     hover_cards::{
-        hover_card_body::{SectionBody, dictionary_table, hover_card_source_delivery::HoverCard},
+        hover_card_body::{SectionBody, dictionary_table, shown_hover_card::HoverCard},
+        latest_source_value::LatestSourceValue,
         value_cells::{LabeledValue, ValueCell},
     },
     indicator_group_identity::NodeName,
     localized_text::localized_time::LocalizedTimeFormat,
     shell_theme::{menu_row_metrics::menu_metrics, themed_text::panel_figures},
 };
-use sottomano_system_readings::{
-    SnapshotFetch, SnapshotSource,
-    delivery_cadence_drivers::{DeliveryCadence, PeriodicPolling},
-};
+use sottomano_system_readings::{PollAlignment, PolledSource, Source};
 use sottomano_toml_config::Config;
 
 use super::TICK;
@@ -44,21 +45,27 @@ pub struct ZoneTime {
     pub at: DateTime<Utc>,
 }
 
-impl SnapshotSource for ZoneTime {
-    type Error = Infallible;
-    type StreamInputs = Tz;
+impl Source for ZoneTime {
+    type SourceError = Infallible;
+    type SourceInputs = Tz;
 
     const NAME: &'static str = "Zone time";
+}
 
-    fn snapshot_stream(zone: Tz) -> impl Stream<Item = SnapshotFetch<Self>> + Send {
-        PeriodicPolling::every(TICK).boundary_aligned_deliveries(move || ZoneTime {
-            time_zone: zone,
+impl PolledSource for ZoneTime {
+    const POLL_PERIOD: Duration = TICK;
+    const POLL_ALIGNMENT: PollAlignment = PollAlignment::WallClock;
+
+    type PollState = ();
+
+    fn poll(
+        zone: &Self::SourceInputs,
+        _poll_state: &mut (),
+    ) -> impl Future<Output = Result<Self, Self::SourceError>> + Send {
+        ready(Ok(ZoneTime {
+            time_zone: *zone,
             at: Clock::real().utc(),
-        })
-    }
-
-    fn delivery_cadence(&self) -> DeliveryCadence {
-        DeliveryCadence::PeriodicPolling(PeriodicPolling::every(TICK))
+        }))
     }
 }
 
@@ -116,13 +123,13 @@ pub(super) fn zone_clock_name(zone: Tz) -> NodeName {
 
 pub struct ZoneClock {
     pub zone: Tz,
-    pub time: SubscribedSnapshot<ZoneTime>,
+    pub time: LatestSourceValue<ZoneTime>,
     pub state: IndicatorState,
 }
 
 #[derive(Debug, Clone)]
 pub enum ZoneClockMessage {
-    Time(SnapshotFetch<ZoneTime>),
+    Time(Result<Arc<ZoneTime>, <ZoneTime as Source>::SourceError>),
     State(NodeStateMessage),
 }
 
@@ -186,7 +193,7 @@ impl PanelNode for ZoneClock {
     ) -> NodeAction<ZoneClockMessage> {
         match message {
             ZoneClockMessage::Time(delivery) => {
-                self.time.receive(delivery, clock);
+                self.time.receive_polled(delivery, clock);
                 NodeAction::None
             }
             ZoneClockMessage::State(message) => self.state.update(message, parent_state),

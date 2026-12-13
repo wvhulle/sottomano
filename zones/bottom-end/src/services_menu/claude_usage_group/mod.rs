@@ -1,8 +1,8 @@
-use std::marker::PhantomData;
+use std::{marker::PhantomData, sync::Arc};
 
 use corredo::engagement::Engagement;
 use sottomano_panel_nodes::group_indicators::node_tree::BusLink;
-use sottomano_surfaces::background_runtime::background_work::snapshot_subscription;
+use sottomano_surfaces::background_runtime::background_work::pushed_subscription;
 pub mod ccusage_block;
 pub mod ccusage_periods;
 mod enterprise_spend;
@@ -18,21 +18,19 @@ use iced::{
     Alignment, Element, Subscription,
     widget::{Row, row},
 };
-use sottomano_panel_nodes::group_indicators::{
-    node_tree::{
-        AlertDeclaration, DrawPlacement, GroupState, IndicatorState, Liveness, NodeAction,
-        NodeStateMessage, PanelItem, PanelNode, PinState,
-    },
-    subscribed_snapshot::SubscribedSnapshot,
+use sottomano_panel_nodes::group_indicators::node_tree::{
+    AlertDeclaration, DrawPlacement, GroupState, IndicatorState, Liveness, NodeAction,
+    NodeStateMessage, PanelItem, PanelNode, PinState,
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
     glyph_icons::{icon_glyph::IconGlyph, simple_icons::SimpleIcon},
+    hover_cards::latest_source_value::LatestSourceValue,
     indicator_group_identity::{IndicatorGroupFamily, IndicatorGroupIdentity, NodeName},
     shell_theme::menu_row_metrics::menu_metrics,
 };
 use sottomano_system_readings::{
-    SnapshotFetch, SnapshotSource,
+    Source,
     ai_usage_spend::claude_usage::{
         ClaudeCcusageBlock, ClaudeCcusageModels, ClaudeCcusagePeriods, ClaudeEnterpriseSpend,
         ClaudeUsageWindows,
@@ -51,7 +49,7 @@ use crate::services_menu::most_used_model::{
 };
 
 pub struct ClaudeUsageGroup {
-    pub models: SubscribedSnapshot<ClaudeCcusageModels>,
+    pub models: LatestSourceValue<ClaudeCcusageModels>,
     pub credentials: StoredSecret,
     pub usage_windows: UsageWindowsRow,
     pub enterprise_spend: EnterpriseSpendRow,
@@ -64,7 +62,7 @@ pub struct ClaudeUsageGroup {
 
 #[derive(Debug, Clone)]
 pub enum ClaudeUsageMessage {
-    Models(SnapshotFetch<ClaudeCcusageModels>),
+    Models(Result<Arc<ClaudeCcusageModels>, <ClaudeCcusageModels as Source>::SourceError>),
     UsageWindows(UsageWindowsMessage),
     EnterpriseSpend(EnterpriseSpendMessage),
     CcusagePeriods(CcusagePeriodsMessage),
@@ -95,27 +93,27 @@ impl ClaudeUsageGroup {
             ..row_state(name)
         };
         Self {
-            models: SubscribedSnapshot::default(),
+            models: LatestSourceValue::default(),
             usage_windows: UsageWindowsRow {
                 system_bus: BusLink::Disconnected,
-                windows: SubscribedSnapshot::default(),
+                windows: LatestSourceValue::default(),
                 credentials: credentials.clone(),
                 state: alerting_state(ClaudeUsageWindows::NAME),
             },
             enterprise_spend: EnterpriseSpendRow {
                 system_bus: BusLink::Disconnected,
-                spend: SubscribedSnapshot::default(),
-                organization: SubscribedSnapshot::default(),
+                spend: LatestSourceValue::default(),
+                organization: LatestSourceValue::default(),
                 credentials: credentials.clone(),
                 state: alerting_state(ClaudeEnterpriseSpend::NAME),
             },
             ccusage_periods: CcusagePeriodsRow {
-                periods: SubscribedSnapshot::default(),
+                periods: LatestSourceValue::default(),
                 credentials: credentials.clone(),
                 state: alerting_state(ClaudeCcusagePeriods::NAME),
             },
             ccusage_block: CcusageBlockRow {
-                block: SubscribedSnapshot::default(),
+                block: LatestSourceValue::default(),
                 credentials: credentials.clone(),
                 state: row_state(ClaudeCcusageBlock::NAME),
             },
@@ -262,7 +260,7 @@ impl PanelNode for ClaudeUsageGroup {
     ) -> NodeAction<ClaudeUsageMessage> {
         match message {
             ClaudeUsageMessage::Models(delivery) => {
-                self.models.receive(delivery, clock);
+                self.models.receive_pushed(delivery);
                 NodeAction::None
             }
             ClaudeUsageMessage::UsageWindows(message) => self
@@ -320,7 +318,7 @@ impl PanelNode for ClaudeUsageGroup {
         .iter()
         .any(|liveness| *liveness != Liveness::Closed);
         let shared_readings = if readers_live {
-            snapshot_subscription::<ClaudeCcusageModels>(self.credentials.clone())
+            pushed_subscription::<ClaudeCcusageModels>(self.credentials.clone())
                 .map(ClaudeUsageMessage::Models)
         } else {
             Subscription::none()

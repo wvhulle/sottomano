@@ -1,4 +1,8 @@
-use sottomano_surfaces::hover_cards::hover_card_body::{SectionBadge, SectionBody};
+use sottomano_surfaces::{
+    background_runtime::clock::Clock, hover_cards::hover_card_body::SectionBody,
+};
+use sottomano_system_readings::ShellSource;
+use sottomano_toml_config::Config;
 pub mod slider_control_indicator;
 mod slider_control_updates;
 mod slider_control_views;
@@ -141,6 +145,15 @@ pub enum Action {
     Right,
 }
 
+impl ShellSource for SliderControl {}
+
+fn slider_value_body(slider: &SliderControl, _config: &Config, _clock: Clock) -> SectionBody {
+    SectionBody::from(dictionary_table([LabeledValue::new(
+        slider.name.clone().into_owned(),
+        slider.readout_cell(),
+    )]))
+}
+
 impl SliderControl {
     pub fn new(
         name: impl Into<Cow<'static, str>>,
@@ -276,15 +289,14 @@ impl SliderControl {
     }
 
     #[must_use]
-    pub fn readout_hover_card(&self) -> Vec<Section> {
-        vec![Section {
-            title: "Value",
-            badge: SectionBadge::ShellBuilt,
-            body: SectionBody::from(dictionary_table([LabeledValue::new(
-                self.name.clone().into_owned(),
-                self.readout_cell(),
-            )])),
-        }]
+    pub fn readout_hover_card(&self, config: &Config, clock: Clock) -> Vec<Section> {
+        vec![Section::shell(
+            "Value",
+            self,
+            config,
+            clock,
+            slider_value_body,
+        )]
     }
 }
 

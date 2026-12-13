@@ -14,7 +14,7 @@ use crate::{
     hover_cards::{
         HoverCardMessage, HoverTarget, PopupKind, PopupMessage,
         anchored_popup::{PopupMorph, PopupSurface, PressCatcher, anchored_popup},
-        hover_card_body::hover_card_source_delivery::ShownHoverCard,
+        hover_card_body::shown_hover_card::ShownHoverCard,
         hover_card_content::HoverCardContent,
         hover_card_transition::{CardRetention, ShownTarget},
     },

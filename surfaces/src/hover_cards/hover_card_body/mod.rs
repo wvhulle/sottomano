@@ -1,23 +1,27 @@
 pub mod hover_card_figure_payloads;
-pub mod hover_card_source_delivery;
+pub mod shown_hover_card;
 
 use std::{
     fmt::{Debug, Formatter, Result as FmtResult},
     rc::Rc,
+    time::{Duration, Instant},
 };
 
 use corredo::data_tables::GroupedTable;
 use iced::{Element, alignment::Horizontal};
-use sottomano_toml_config::severity::Severity;
+use sottomano_system_readings::ShellSource;
+use sottomano_toml_config::{Config, severity::Severity};
 
-use self::hover_card_source_delivery::SourceDelivery;
-use crate::hover_cards::{
-    PopupMessage,
-    hover_card_content::HoverCardContent,
-    keyed_record_table::{
-        ColumnHeading, TableColumns, TableRecord, column_record_table, grouped_record_table,
+use crate::{
+    background_runtime::clock::Clock,
+    hover_cards::{
+        PopupMessage,
+        hover_card_content::HoverCardContent,
+        keyed_record_table::{
+            ColumnHeading, TableColumns, TableRecord, column_record_table, grouped_record_table,
+        },
+        value_cells::{LabeledValue, ValueCell},
     },
-    value_cells::{LabeledValue, ValueCell},
 };
 
 pub type SectionTable = GroupedTable<'static, ValueCell, Severity>;
@@ -78,40 +82,89 @@ impl From<SectionTable> for SectionBody {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SectionBadge {
-    Delivery(SourceDelivery),
-    ShellBuilt,
+    #[non_exhaustive]
+    Poll {
+        period: Duration,
+        received_at: Instant,
+    },
+    #[non_exhaustive]
+    Push,
+    #[non_exhaustive]
+    PushPoll {
+        period: Duration,
+        received_at: Instant,
+    },
+    #[non_exhaustive]
+    ReadOnce,
+    #[non_exhaustive]
+    Expected,
+    #[non_exhaustive]
+    Loading,
+    #[non_exhaustive]
+    Failed,
+    #[non_exhaustive]
+    Shell,
 }
 
 #[derive(Debug, Clone)]
 pub struct Section {
-    pub title: &'static str,
-    pub badge: SectionBadge,
-    pub body: SectionBody,
+    pub(crate) title: &'static str,
+    pub(crate) badge: SectionBadge,
+    pub(crate) body: SectionBody,
 }
 
 impl Section {
-    #[must_use]
-    pub fn source_state(
-        source_name: &'static str,
-        delivery: SourceDelivery,
-        detail: impl Into<String>,
-    ) -> Self {
-        let content = match delivery {
-            SourceDelivery::Loading => {
-                SectionContent::Drawn(SectionWidget::drawn(|card: &HoverCardContent<'_>| {
-                    card.loading_placeholder()
-                }))
-            }
-            SourceDelivery::Delivered(_) | SourceDelivery::Failed => {
-                SectionContent::Paragraph(detail.into())
-            }
-        };
+    pub(crate) fn sourced(title: &'static str, badge: SectionBadge, body: SectionBody) -> Self {
+        Section { title, badge, body }
+    }
+
+    pub(crate) fn loading_source(source_name: &'static str) -> Self {
         Section {
             title: source_name,
-            badge: SectionBadge::Delivery(delivery),
+            badge: SectionBadge::Loading,
             body: SectionBody {
                 caption: Caption::Uncaptioned,
-                content,
+                content: SectionContent::Drawn(SectionWidget::drawn(
+                    |card: &HoverCardContent<'_>| card.loading_placeholder(),
+                )),
+            },
+        }
+    }
+
+    pub(crate) fn failed_source(source_name: &'static str, failure_text: String) -> Self {
+        Section {
+            title: source_name,
+            badge: SectionBadge::Failed,
+            body: SectionBody {
+                caption: Caption::Uncaptioned,
+                content: SectionContent::Paragraph(failure_text),
+            },
+        }
+    }
+
+    #[must_use]
+    pub fn shell<Origin: ShellSource>(
+        title: &'static str,
+        origin: &Origin,
+        config: &Config,
+        clock: Clock,
+        describe: fn(&Origin, &Config, Clock) -> SectionBody,
+    ) -> Self {
+        Section {
+            title,
+            badge: SectionBadge::Shell,
+            body: describe(origin, config, clock),
+        }
+    }
+
+    #[must_use]
+    pub fn note(title: &'static str, text: &'static str) -> Self {
+        Section {
+            title,
+            badge: SectionBadge::Shell,
+            body: SectionBody {
+                caption: Caption::Uncaptioned,
+                content: SectionContent::Paragraph(text.to_owned()),
             },
         }
     }

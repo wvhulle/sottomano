@@ -1,6 +1,8 @@
+use futures::StreamExt;
+
 use crate::{
-    SourcePresence,
-    delivery_cadence_drivers::{DeliveryCadence, PeriodicPolling},
+    BackoffSource, PushPolledSource, SourcePresence, blocking_background_work::PreparedOnce,
+    podman_container_engine::running_set_changes::running_set_triggers,
 };
 pub(crate) mod libpod_engine_sampler;
 mod libpod_listed_containers;
@@ -22,14 +24,11 @@ use libpod_engine_sampler::EngineSampler;
 use tokio::net::UnixStream;
 
 use crate::{
-    SnapshotFetch, SnapshotSource,
+    Source,
     blocking_background_work::Panicked,
     ci_runner_tasks::forgejo_runner_container_names::parse_forgejo_container_name,
-    delivery_cadence_drivers::{CarriedRead, SamplingNeed},
-    podman_container_engine::{
-        libpod_inspect_ci_identity::WoodpeckerStepIdentity,
-        running_set_changes::deliveries_on_running_set_changes,
-    },
+    podman_container_engine::libpod_inspect_ci_identity::WoodpeckerStepIdentity,
+    source_loops::SamplingNeed,
     system_protocol_clients::{
         http_json_client,
         journal_follow::JournalFollowError,
@@ -247,34 +246,43 @@ impl EngineListing {
     }
 }
 
-impl SnapshotSource for EngineListing {
-    type Error = EngineReadError;
-    type StreamInputs = PathBuf;
+impl Source for EngineListing {
+    type SourceError = EngineReadError;
+    type SourceInputs = PathBuf;
 
     const NAME: &'static str = "Podman containers";
+}
 
-    fn snapshot_stream(socket_path: PathBuf) -> impl Stream<Item = SnapshotFetch<Self>> + Send {
-        deliveries_on_running_set_changes(
-            EngineSampler::new(socket_path),
-            |mut sampler| async move {
-                let snapshot_fetch = sampler.sample_listing().await;
-                CarriedRead {
-                    carried_state: sampler,
-                    snapshot_fetch,
-                }
-            },
-            |delivered| {
-                delivered
-                    .as_ref()
-                    .map_or(SamplingNeed::KeepSampling, EngineListing::sampling_need)
-            },
-        )
+impl PushPolledSource for EngineListing {
+    type PollState = PreparedOnce<EngineSampler>;
+
+    fn change_triggers(
+        _socket_path: &Self::SourceInputs,
+    ) -> impl Stream<Item = Result<(), Self::SourceError>> + Send + 'static + use<> {
+        running_set_triggers().map(|trigger| trigger.map_err(EngineReadError::from))
     }
 
-    fn delivery_cadence(&self) -> DeliveryCadence {
-        self.sampling_need()
-            .cadence(PeriodicPolling::every(ENGINE_POLL_PERIOD))
+    async fn poll(
+        socket_path: &Self::SourceInputs,
+        sampler: &mut PreparedOnce<EngineSampler>,
+    ) -> Result<Self, Self::SourceError> {
+        sampler
+            .prepared_with(|| EngineSampler::new(socket_path.clone()))
+            .sample_listing()
+            .await
     }
+
+    fn poll_period(&self) -> Duration {
+        ENGINE_POLL_PERIOD
+    }
+
+    fn sampling_need(&self) -> SamplingNeed {
+        EngineListing::sampling_need(self)
+    }
+}
+
+impl BackoffSource for EngineListing {
+    const RETRY_DELAY: Duration = ENGINE_POLL_PERIOD;
 }
 
 impl From<EngineReadError> for SourcePresence {

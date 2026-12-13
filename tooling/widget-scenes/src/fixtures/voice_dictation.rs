@@ -1,3 +1,5 @@
+use std::sync::Arc;
+
 use chrono::{TimeZone, Utc};
 use notulist_client::{
     BufferStageReport, CleanupStageReport, DecodeStageReport, DictationEngine, DictationPhase,
@@ -61,29 +63,29 @@ pub fn group(config: &Config, clock: Clock) -> ShowcasedGroup {
 fn dictation_indicators() -> [VoiceDictationMessage; 5] {
     [
         VoiceDictationMessage::SpeechRuntime(SpeechRuntimeMessage::Unit(
-            UnitSwitchMessage::ActiveState(Ok(UnitActiveState {
+            UnitSwitchMessage::ActiveState(Ok(Arc::new(UnitActiveState {
                 activity: UnitActivity::Running,
-            })),
+            }))),
         )),
-        VoiceDictationMessage::Dictation(Ok(NotulistDictation {
+        VoiceDictationMessage::Dictation(Ok(Arc::new(NotulistDictation {
             phase: DictationPhase::Listening,
-        })),
-        VoiceDictationMessage::Engine(Ok(NotulistEngine {
+        }))),
+        VoiceDictationMessage::Engine(Ok(Arc::new(NotulistEngine {
             engine: EngineState::SpeechModelReady(loaded_whisper_engine()),
-        })),
-        VoiceDictationMessage::PipelineStage(PipelineStageMessage::Pipeline(Ok(
+        }))),
+        VoiceDictationMessage::PipelineStage(PipelineStageMessage::Pipeline(Ok(Arc::new(
             NotulistPipeline {
                 activity: PipelineActivity {
                     stage: PipelineStage::Decoding,
                     last_tick: Some(latest_decoded_pass()),
                 },
             },
-        ))),
-        VoiceDictationMessage::OutputProblems(OutputProblemsMessage::Problems(Ok(
+        )))),
+        VoiceDictationMessage::OutputProblems(OutputProblemsMessage::Problems(Ok(Arc::new(
             NotulistOutputProblems {
                 problems: vec![OutputProblem::TranscriptDiscardedWithoutTarget],
             },
-        ))),
+        )))),
     ]
 }
 
@@ -151,7 +153,7 @@ fn loaded_whisper_engine() -> DictationEngine {
 
 pub fn on_hover() -> Vec<PanelMenusMessage> {
     vec![media_message(VoiceDictationMessage::ModelCard(Ok(
-        whisper_model_card(),
+        Arc::new(whisper_model_card()),
     )))]
 }
 

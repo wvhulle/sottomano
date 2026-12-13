@@ -1,8 +1,11 @@
+use std::sync::Arc;
+
 use sottomano_panel_nodes::group_indicators::node_tree::CardedNode;
 use sottomano_surfaces::{
-    background_runtime::background_work::snapshot_subscription,
-    hover_cards::hover_card_body::hover_card_source_delivery::HoverCard,
+    background_runtime::background_work::polled_subscription,
+    hover_cards::hover_card_body::shown_hover_card::HoverCard,
 };
+use sottomano_system_readings::Source;
 mod limited_cgroup_row;
 
 use std::{collections::BTreeMap, mem::take};
@@ -15,12 +18,9 @@ use iced::{
     Alignment, Element, Subscription,
     widget::{Row, Space, row},
 };
-use sottomano_panel_nodes::group_indicators::{
-    node_tree::{
-        DrawPlacement, GroupState, Liveness, NodeAction, NodeStateMessage, NodeValue, PanelItem,
-        PanelNode, PinState, RestoredStates,
-    },
-    subscribed_snapshot::SubscribedSnapshot,
+use sottomano_panel_nodes::group_indicators::node_tree::{
+    DrawPlacement, GroupState, Liveness, NodeAction, NodeStateMessage, NodeValue, PanelItem,
+    PanelNode, PinState, RestoredStates,
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
@@ -28,20 +28,18 @@ use sottomano_surfaces::{
         icon_glyph::IconGlyph,
         phosphor::{Phosphor, Weight},
     },
+    hover_cards::latest_source_value::LatestSourceValue,
     indicator_group_identity::{IndicatorGroupFamily, IndicatorGroupIdentity, NodeName},
     shell_theme::menu_row_metrics::menu_metrics,
 };
-use sottomano_system_readings::{
-    SnapshotFetch,
-    cgroup_memory_limits::{LimitedCgroup, LimitedCgroups},
-};
+use sottomano_system_readings::cgroup_memory_limits::{LimitedCgroup, LimitedCgroups};
 use sottomano_toml_config::Config;
 
 pub use self::limited_cgroup_row::{LimitedCgroupMessage, LimitedCgroupRow};
 use super::reconciled_rows::reconciled_rows;
 
 pub struct CgroupMemoryLimitsGroup {
-    pub readout: SubscribedSnapshot<LimitedCgroups>,
+    pub readout: LatestSourceValue<LimitedCgroups>,
     pub cgroups: BTreeMap<String, LimitedCgroupRow>,
     pub restored: RestoredStates,
     pub state: GroupState,
@@ -49,7 +47,7 @@ pub struct CgroupMemoryLimitsGroup {
 
 #[derive(Debug, Clone)]
 pub enum CgroupMemoryLimitsMessage {
-    Cgroups(SnapshotFetch<LimitedCgroups>),
+    Cgroups(Result<Arc<LimitedCgroups>, <LimitedCgroups as Source>::SourceError>),
     Cgroup(String, LimitedCgroupMessage),
     State(NodeStateMessage),
 }
@@ -67,7 +65,7 @@ fn cgroups_glyph() -> IconGlyph {
 impl Default for CgroupMemoryLimitsGroup {
     fn default() -> Self {
         Self {
-            readout: SubscribedSnapshot::default(),
+            readout: LatestSourceValue::default(),
             cgroups: BTreeMap::new(),
             restored: RestoredStates::default(),
             state: GroupState::from(IndicatorGroupIdentity::sole(
@@ -100,9 +98,13 @@ impl CgroupMemoryLimitsGroup {
             |cgroup: LimitedCgroup, state| LimitedCgroupRow {
                 first_seen_oom_kills: cgroup.memory.event_counts.oom_kills,
                 cgroup,
+                readout: LatestSourceValue::default(),
                 state,
             },
         );
+        self.cgroups
+            .values_mut()
+            .for_each(|row| row.readout = self.readout.clone());
         NodeAction::None
     }
 
@@ -233,7 +235,7 @@ impl PanelNode for CgroupMemoryLimitsGroup {
     ) -> NodeAction<CgroupMemoryLimitsMessage> {
         match message {
             CgroupMemoryLimitsMessage::Cgroups(delivery) => {
-                self.readout.receive(delivery, clock);
+                self.readout.receive_polled(delivery, clock);
                 self.reconcile_cgroups()
             }
             CgroupMemoryLimitsMessage::Cgroup(name, message) => {
@@ -275,7 +277,7 @@ impl PanelNode for CgroupMemoryLimitsGroup {
                 .values()
                 .any(|cgroup| cgroup.state.liveness(&self.state) != Liveness::Closed);
         if listed {
-            snapshot_subscription::<LimitedCgroups>(()).map(CgroupMemoryLimitsMessage::Cgroups)
+            polled_subscription::<LimitedCgroups>(()).map(CgroupMemoryLimitsMessage::Cgroups)
         } else {
             Subscription::none()
         }
@@ -290,9 +292,8 @@ impl CgroupMemoryLimitsGroup {
 
     #[must_use]
     pub fn card(&self, config: &Config, clock: Clock, row: &NodeName) -> Option<HoverCard> {
-        match self.cgroups.get(&row.to_string()) {
-            Some(cgroup) => Some(cgroup.hover_card(config, clock, (), &self.state)),
-            None => None,
-        }
+        self.cgroups
+            .get(&row.to_string())
+            .map(|cgroup| cgroup.hover_card(config, clock, (), &self.state))
     }
 }

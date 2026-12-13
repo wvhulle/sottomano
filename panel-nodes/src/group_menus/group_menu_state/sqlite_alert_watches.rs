@@ -1,7 +1,7 @@
 use std::collections::BTreeMap;
 
 use diesel::{ExpressionMethods, QueryDsl, RunQueryDsl, SqliteConnection};
-use sottomano_surfaces::hover_cards::hover_card_body::hover_card_source_delivery::AlertWatch;
+use sottomano_surfaces::hover_cards::hover_card_body::shown_hover_card::AlertWatch;
 use sottomano_system_readings::sqlite_state_store::{
     StoreError, in_state_store, table_schema::alert_watches, with_state_store,
 };

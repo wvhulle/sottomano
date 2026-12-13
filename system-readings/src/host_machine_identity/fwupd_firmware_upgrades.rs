@@ -6,12 +6,12 @@ use sottomano_toml_config::severity::{Crossing, Severity, SeverityLimits};
 use zbus::{proxy, proxy::CacheProperties};
 
 use crate::{
-    SnapshotFetch, SnapshotSource,
-    delivery_cadence_drivers::{ChangeTriggerStreams, DeliveryCadence},
+    PushedSource, Source,
     host_machine_identity::udev_hardware_identity::{HardwareText, reported},
+    source_loops::ChangeTriggerStreams,
     system_protocol_clients::{
         dbus_desktop_buses::{BusReadError, Properties, SystemBus, prop},
-        protocol_peer_reconnects::subscribed,
+        peer_subscription::subscribed,
     },
 };
 
@@ -128,18 +128,18 @@ impl FirmwareUpgrade {
     }
 }
 
-impl SnapshotSource for Vec<FirmwareUpgrade> {
-    type Error = BusReadError;
-    type StreamInputs = SystemBus;
+impl Source for Vec<FirmwareUpgrade> {
+    type SourceError = BusReadError;
+    type SourceInputs = SystemBus;
 
     const NAME: &'static str = "Firmware upgrades";
+}
 
-    fn snapshot_stream(system_bus: SystemBus) -> impl Stream<Item = SnapshotFetch<Self>> + Send {
+impl PushedSource for Vec<FirmwareUpgrade> {
+    fn pushed_values(
+        system_bus: SystemBus,
+    ) -> impl Stream<Item = Result<Self, Self::SourceError>> + Send + 'static {
         signalled_upgrades(system_bus.connection)
-    }
-
-    fn delivery_cadence(&self) -> DeliveryCadence {
-        DeliveryCadence::LivePush
     }
 }
 

@@ -1,23 +1,23 @@
+use std::sync::Arc;
+
 use corredo::{
     popovers::{MenuRow, MenuRowContent},
     theming::text_color,
 };
 use iced::{Element, Subscription, widget::Space};
-use sottomano_panel_nodes::group_indicators::{
-    node_tree::{
-        CardedNode, DrawPlacement, GroupState, IndicatorState, Liveness, NodeAction,
-        NodeStateMessage, PanelItem, PanelNode,
-    },
-    subscribed_snapshot::SubscribedSnapshot,
+use sottomano_panel_nodes::group_indicators::node_tree::{
+    CardedNode, DrawPlacement, GroupState, IndicatorState, Liveness, NodeAction, NodeStateMessage,
+    PanelItem, PanelNode,
 };
 use sottomano_surfaces::{
-    background_runtime::{background_work::snapshot_subscription, clock::Clock},
+    background_runtime::{background_work::read_once_subscription, clock::Clock},
     glyph_icons::{
         icon_glyph::IconGlyph,
         phosphor::{Phosphor, Weight},
     },
     hover_cards::{
-        hover_card_body::{SectionBody, dictionary_table, hover_card_source_delivery::HoverCard},
+        hover_card_body::{SectionBody, dictionary_table, shown_hover_card::HoverCard},
+        latest_source_value::LatestSourceValue,
         value_cells::{LabeledValue, ValueCell},
     },
     indicator_group_identity::NodeName,
@@ -25,7 +25,7 @@ use sottomano_surfaces::{
     shell_theme::menu_row_metrics::menu_metrics,
 };
 use sottomano_system_readings::{
-    SnapshotFetch,
+    Source,
     steam_client_files::{
         protondb_compatibility_summary::{
             ProtonDbCompatibility, ProtonDbSummary, ProtonDbTier, ReportConfidence,
@@ -96,13 +96,15 @@ fn compatibility_section(app_id: SteamAppId, compatibility: &ProtonDbCompatibili
 
 pub struct ProtonDbRow {
     pub app_id: SteamAppId,
-    pub compatibility: SubscribedSnapshot<ProtonDbCompatibility>,
+    pub compatibility: LatestSourceValue<ProtonDbCompatibility>,
     pub state: IndicatorState,
 }
 
 #[derive(Debug, Clone)]
 pub enum ProtonDbMessage {
-    Compatibility(SnapshotFetch<ProtonDbCompatibility>),
+    Compatibility(
+        Result<Arc<ProtonDbCompatibility>, <ProtonDbCompatibility as Source>::SourceError>,
+    ),
     State(NodeStateMessage),
 }
 
@@ -148,12 +150,12 @@ impl PanelNode for ProtonDbRow {
         &mut self,
         message: ProtonDbMessage,
         _config: &Config,
-        clock: Clock,
+        _clock: Clock,
         parent_state: Self::ParentState<'_>,
     ) -> NodeAction<ProtonDbMessage> {
         match message {
             ProtonDbMessage::Compatibility(delivery) => {
-                self.compatibility.receive(delivery, clock);
+                self.compatibility.receive_read_once(delivery);
                 NodeAction::None
             }
             ProtonDbMessage::State(message) => self.state.update(message, parent_state),
@@ -166,7 +168,7 @@ impl PanelNode for ProtonDbRow {
         parent_state: Self::ParentState<'_>,
     ) -> Subscription<ProtonDbMessage> {
         match self.state.liveness(parent_state) {
-            Liveness::Open => snapshot_subscription::<ProtonDbCompatibility>(self.app_id)
+            Liveness::Open => read_once_subscription::<ProtonDbCompatibility>(self.app_id)
                 .map(ProtonDbMessage::Compatibility),
             Liveness::Shown | Liveness::Closed => Subscription::none(),
         }

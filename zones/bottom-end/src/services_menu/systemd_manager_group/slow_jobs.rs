@@ -1,4 +1,4 @@
-use std::{borrow::Cow, time::Duration};
+use std::{borrow::Cow, sync::Arc, time::Duration};
 
 use chrono::{DateTime, Utc};
 use corredo::{
@@ -18,17 +18,18 @@ use sottomano_panel_nodes::group_indicators::{
         NodeAction, NodeGesture, NodeGestures, NodeStateMessage, NodeValue, PanelItem, PanelNode,
         Presence,
     },
-    subscribed_snapshot::SubscribedSnapshot,
 };
 use sottomano_surfaces::{
-    background_runtime::{clock::Clock, terminal_command::TerminalCommand},
+    background_runtime::{
+        background_work::pushed_subscription, clock::Clock, terminal_command::TerminalCommand,
+    },
     glyph_icons::phosphor::{Phosphor, Weight},
     hover_cards::{
         hover_card_body::{
-            Caption, SectionBody, SectionContent, headed_table,
-            hover_card_source_delivery::HoverCard,
+            Caption, SectionBody, SectionContent, headed_table, shown_hover_card::HoverCard,
         },
         keyed_record_table::{ColumnHeading, TableRecord},
+        latest_source_value::LatestSourceValue,
         value_cells::ValueCell,
     },
     indicator_group_identity::NodeName,
@@ -42,7 +43,7 @@ use sottomano_surfaces::{
     },
 };
 use sottomano_system_readings::{
-    SnapshotFetch,
+    Source,
     system_protocol_clients::dbus_desktop_buses::{OnBus, ScopeBus},
     systemd_units_journal::{
         SystemdUnitScope,
@@ -153,14 +154,14 @@ pub(super) fn slow_jobs_section(jobs: &SlowJobs) -> SectionBody {
 
 pub struct SlowJobsRow {
     pub scope: SystemdUnitScope,
-    pub jobs: SubscribedSnapshot<SlowJobs>,
+    pub jobs: LatestSourceValue<SlowJobs>,
     pub state: IndicatorState,
     pub scope_bus: BusLink<ScopeBus>,
 }
 
 #[derive(Debug, Clone)]
 pub enum SlowJobsMessage {
-    Jobs(SnapshotFetch<SlowJobs>),
+    Jobs(Result<Arc<SlowJobs>, <SlowJobs as Source>::SourceError>),
     OpenLog(TerminalCommand),
     State(NodeStateMessage),
 }
@@ -277,7 +278,7 @@ impl PanelNode for SlowJobsRow {
     ) -> NodeAction<SlowJobsMessage> {
         match message {
             SlowJobsMessage::Jobs(delivery) => {
-                self.jobs.receive(delivery, clock);
+                self.jobs.receive_pushed(delivery);
                 let Some(jobs) = self.jobs.get() else {
                     return NodeAction::None;
                 };
@@ -306,19 +307,21 @@ impl PanelNode for SlowJobsRow {
             Liveness::Closed => Subscription::none(),
             Liveness::Open | Liveness::Shown => self
                 .scope_bus
-                .keyed_snapshot_subscription::<SlowJobs, SlowJobsSettings>(
-                    SlowJobsSettings {
+                .subscription(|bus| {
+                    let subscription_key = SlowJobsSettings {
                         scope: self.scope,
                         slow_after: config.panel_menus.services.systemd_manager.slow_job,
-                    },
-                    |bus, settings| SlowJobsWatch {
+                    };
+                    let settings = subscription_key.clone();
+                    pushed_subscription::<SlowJobs>(SlowJobsWatch {
                         systemd: OnBus {
                             bus,
                             inputs: settings.scope,
                         },
                         slow_after: settings.slow_after,
-                    },
-                )
+                    })
+                    .with(subscription_key)
+                })
                 .map(|(_settings, delivery)| SlowJobsMessage::Jobs(delivery)),
         }
     }

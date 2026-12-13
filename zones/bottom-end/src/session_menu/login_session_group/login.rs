@@ -1,19 +1,16 @@
-use std::iter::once;
+use std::{iter::once, sync::Arc};
 
 use corredo::{
     popovers::{MenuRow, MenuRowContent},
     theming::text_color,
 };
 use iced::{Element, Subscription, widget::Space};
-use sottomano_panel_nodes::group_indicators::{
-    node_tree::{
-        BusLink, CardedNode, DrawPlacement, GroupState, IndicatorState, Liveness, NodeAction,
-        NodeStateMessage, NodeValue, PanelItem, PanelNode,
-    },
-    subscribed_snapshot::SubscribedSnapshot,
+use sottomano_panel_nodes::group_indicators::node_tree::{
+    BusLink, CardedNode, DrawPlacement, GroupState, IndicatorState, Liveness, NodeAction,
+    NodeStateMessage, NodeValue, PanelItem, PanelNode,
 };
 use sottomano_surfaces::{
-    background_runtime::clock::Clock,
+    background_runtime::{background_work::pushed_subscription, clock::Clock},
     glyph_icons::{
         icon_glyph::IconGlyph,
         phosphor::{Phosphor, Weight},
@@ -21,9 +18,9 @@ use sottomano_surfaces::{
     },
     hover_cards::{
         hover_card_body::{
-            Caption, SectionBody, SectionContent, dictionary_table,
-            hover_card_source_delivery::HoverCard,
+            Caption, SectionBody, SectionContent, dictionary_table, shown_hover_card::HoverCard,
         },
+        latest_source_value::LatestSourceValue,
         value_cells::{LabeledValue, ValueCell},
     },
     indicator_group_identity::NodeName,
@@ -31,7 +28,7 @@ use sottomano_surfaces::{
     shell_theme::{menu_row_metrics::menu_metrics, themed_text::panel_text},
 };
 use sottomano_system_readings::{
-    SnapshotFetch,
+    Source,
     login_session_presence::logind_session_facts::{
         GreeterProgram, LeaderName, SessionGreeter, SessionIdentity, SessionIdleness, SessionInfo,
         SessionProcesses,
@@ -39,8 +36,6 @@ use sottomano_system_readings::{
     system_protocol_clients::dbus_desktop_buses::SystemBus,
 };
 use sottomano_toml_config::Config;
-
-use super::LoginSessionReadings;
 
 pub(super) const LOGIN_NAME: &str = "Login";
 
@@ -133,14 +128,14 @@ fn session_processes_section(session_processes: &SessionProcesses) -> SectionBod
 }
 
 pub struct LoginRow {
-    pub session: SubscribedSnapshot<SessionInfo>,
+    pub session: LatestSourceValue<SessionInfo>,
     pub state: IndicatorState,
     pub system_bus: BusLink<SystemBus>,
 }
 
 #[derive(Debug, Clone)]
 pub enum LoginMessage {
-    Session(Box<SnapshotFetch<SessionInfo>>),
+    Session(Box<Result<Arc<SessionInfo>, <SessionInfo as Source>::SourceError>>),
     State(NodeStateMessage),
 }
 
@@ -152,7 +147,7 @@ impl From<NodeStateMessage> for LoginMessage {
 
 impl PanelNode for LoginRow {
     type Message = LoginMessage;
-    type FromParent<'parent> = &'parent LoginSessionReadings;
+    type FromParent<'parent> = &'parent LatestSourceValue<SessionIdentity>;
     type ParentState<'parent> = &'parent GroupState;
 
     fn view<'node>(
@@ -165,9 +160,9 @@ impl PanelNode for LoginRow {
     ) -> Element<'node, LoginMessage> {
         fn value_view<'node>(
             config: &'node Config,
-            readings: &'node LoginSessionReadings,
+            session_identity: &'node LatestSourceValue<SessionIdentity>,
         ) -> Element<'node, LoginMessage> {
-            NodeValue::from(&readings.identity).view(config, |identity| {
+            NodeValue::from(session_identity).view(config, |identity| {
                 if identity.login_manager.is_empty() {
                     Space::new().into()
                 } else {
@@ -200,12 +195,12 @@ impl PanelNode for LoginRow {
         &mut self,
         message: LoginMessage,
         _config: &Config,
-        clock: Clock,
+        _clock: Clock,
         parent_state: Self::ParentState<'_>,
     ) -> NodeAction<LoginMessage> {
         match message {
             LoginMessage::Session(delivery) => {
-                self.session.receive(*delivery, clock);
+                self.session.receive_pushed(*delivery);
                 NodeAction::None
             }
             LoginMessage::State(message) => {
@@ -223,7 +218,7 @@ impl PanelNode for LoginRow {
         match self.state.liveness(parent_state) {
             Liveness::Open => self
                 .system_bus
-                .snapshot_subscription::<SessionInfo>(|bus| bus)
+                .subscription(pushed_subscription::<SessionInfo>)
                 .map(|delivery| LoginMessage::Session(Box::new(delivery))),
             Liveness::Shown | Liveness::Closed => Subscription::none(),
         }
@@ -242,14 +237,22 @@ impl CardedNode for LoginRow {
         from_parent: Self::FromParent<'node>,
         _parent_state: Self::ParentState<'node>,
     ) -> HoverCard {
-        let readings = from_parent;
+        let session_identity = from_parent;
         self.gestures(config, from_parent).hover_card(
-            once(readings.identity.section(login_manager_section))
-                .chain(once(self.session.derived_section(session_greeter_section)))
-                .chain(once(self.session.section(session_info_section)))
+            once(session_identity.section(login_manager_section))
                 .chain(once(
-                    self.session.derived_section(session_processes_section),
-                )),
+                    self.session
+                        .titled_section("Login screen", |session_value| {
+                            session_greeter_section(&SessionGreeter::from(session_value))
+                        }),
+                ))
+                .chain(once(self.session.section(session_info_section)))
+                .chain(once(self.session.titled_section(
+                    "Session processes",
+                    |session_value| {
+                        session_processes_section(&SessionProcesses::from(session_value))
+                    },
+                ))),
         )
     }
 }

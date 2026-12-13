@@ -1,19 +1,19 @@
-use std::fmt::{Display, Formatter, Result as FmtResult};
+use std::{
+    error::Error,
+    fmt::{Display, Formatter, Result as FmtResult},
+};
 
 use futures::{Stream, StreamExt, stream};
 use futures_rx::RxExt;
 use zbus::Connection;
 
 use crate::{
-    SnapshotFetch, SnapshotSource,
-    delivery_cadence_drivers::ChangeTriggerStreams,
     login_session_presence::logind_manager::resumes,
     network_connectivity::network_manager_proxies::{
         self, ActiveConnectionUplink, ConnectedScope, Connectivity, ManagerState, UplinkIdentity,
     },
-    system_protocol_clients::{
-        dbus_desktop_buses::SystemBus, protocol_peer_reconnects::subscribed,
-    },
+    source_loops::ChangeTriggerStreams,
+    system_protocol_clients::{dbus_desktop_buses::SystemBus, peer_subscription::subscribed},
 };
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -26,6 +26,8 @@ pub enum InternetUnreachable {
     CaptivePortal(UplinkIdentity),
     NoInternetRoute(UplinkIdentity),
 }
+
+impl Error for InternetUnreachable {}
 
 impl Display for InternetUnreachable {
     fn fmt(&self, formatter: &mut Formatter<'_>) -> FmtResult {
@@ -148,34 +150,10 @@ async fn read_internet_access(system: Connection) -> zbus::Result<Result<(), Int
     }
 }
 
-pub fn while_online<S, R>(
+pub fn online_gate(
     system_bus: SystemBus,
-    start: impl FnMut() -> R + Send,
-) -> impl Stream<Item = SnapshotFetch<S>> + Send
-where
-    S: SnapshotSource,
-    R: Stream<Item = SnapshotFetch<S>> + Send,
-{
-    held_while_reachable(internet_access_states(system_bus), start)
-}
-
-fn held_while_reachable<S, R>(
-    access_states: impl Stream<Item = Result<(), InternetUnreachable>> + Send,
-    mut start: impl FnMut() -> R + Send,
-) -> impl Stream<Item = SnapshotFetch<S>> + Send
-where
-    S: SnapshotSource,
-    R: Stream<Item = SnapshotFetch<S>> + Send,
-{
-    access_states
-        .distinct_until_changed()
-        .switch_map(move |access| {
-            let started = match access {
-                Ok(()) => Some(start()),
-                Err(_offline_reason) => None,
-            };
-            stream::iter(started).flatten()
-        })
+) -> impl Stream<Item = Result<(), InternetUnreachable>> + Send + 'static {
+    internet_access_states(system_bus).distinct_until_changed()
 }
 
 fn internet_access_states(
