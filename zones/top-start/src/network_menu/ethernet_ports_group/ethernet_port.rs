@@ -14,10 +14,7 @@ use sottomano_panel_nodes::group_indicators::node_tree::{
     NodeStateMessage, PanelItem, PanelNode, PinState, Presence,
 };
 use sottomano_surfaces::{
-    background_runtime::{
-        background_work::{polled_subscription, pushed_subscription},
-        clock::Clock,
-    },
+    background_runtime::{background_work::pushed_subscription, clock::Clock},
     glyph_icons::{
         icon_glyph::IconGlyph,
         phosphor::{Phosphor, Weight},
@@ -48,7 +45,9 @@ use super::{
     port_dns::PortDns,
     port_link::{LINK_NAME, PortLink, PortMarking},
 };
-use crate::network_menu::interface_address_sections::{AddressFamily, InterfaceDnsIndicator};
+use crate::network_menu::interface_address_sections::{
+    AddressFamily, GatewayReadings, InterfaceDnsIndicator,
+};
 
 #[derive(Clone, Copy)]
 pub struct EthernetPortRowFromParent<'parent> {
@@ -83,8 +82,6 @@ pub struct EthernetPortGroup {
     pub port: PortState,
     pub marking: PortMarking,
     pub details: LatestSourceValue<EthernetDetails>,
-    pub gateway_latencies: LatestSourceValue<GatewayLatencies>,
-    pub routed_gateways: LatestSourceValue<RoutedGateways>,
     pub link: PortLink,
     pub connection: PortConnection,
     pub ipv4_address: PortAddress,
@@ -96,9 +93,7 @@ pub struct EthernetPortGroup {
 
 #[derive(Debug, Clone)]
 pub enum EthernetPortMessage {
-    RoutedGateways(Result<Arc<RoutedGateways>, <RoutedGateways as Source>::SourceError>),
     Details(Result<Arc<EthernetDetails>, <EthernetDetails as Source>::SourceError>),
-    GatewayLatencies(Result<Arc<GatewayLatencies>, <GatewayLatencies as Source>::SourceError>),
     Link(NodeStateMessage),
     Connection(PortConnectionMessage),
     Ipv4Address(NodeStateMessage),
@@ -114,17 +109,28 @@ impl From<NodeStateMessage> for EthernetPortMessage {
 }
 
 impl EthernetPortGroup {
+    #[must_use]
+    pub fn row_livenesses(&self) -> [Liveness; 5] {
+        [
+            self.link.state.liveness(&self.state),
+            self.connection.state.liveness(&self.state),
+            self.ipv4_address.state.liveness(&self.state),
+            self.ipv6_address.state.liveness(&self.state),
+            self.dns.state.liveness(&self.state),
+        ]
+    }
+
     pub(super) fn row_input<'node>(
         &'node self,
-        discovery: &'node LatestSourceValue<Ethernet>,
+        readings: EthernetPortReadings<'node>,
     ) -> EthernetPortRowFromParent<'node> {
         EthernetPortRowFromParent {
             port: &self.port,
             marking: &self.marking,
-            discovery,
+            discovery: readings.discovery,
             details: &self.details,
-            gateway_latencies: &self.gateway_latencies,
-            routed_gateways: &self.routed_gateways,
+            gateway_latencies: readings.gateways.gateway_latencies,
+            routed_gateways: readings.gateways.routed_gateways,
         }
     }
 
@@ -146,8 +152,6 @@ impl EthernetPortGroup {
             port,
             marking,
             details: LatestSourceValue::default(),
-            gateway_latencies: LatestSourceValue::default(),
-            routed_gateways: LatestSourceValue::default(),
             link: PortLink {
                 state: row_state(LINK_NAME),
             },
@@ -171,27 +175,27 @@ impl EthernetPortGroup {
 
     fn headline_view<'node>(
         &'node self,
-        discovery: &'node LatestSourceValue<Ethernet>,
+        readings: EthernetPortReadings<'node>,
         config: &'node Config,
         clock: Clock,
         place: DrawPlacement,
     ) -> Element<'node, EthernetPortMessage> {
         self.link
-            .view(config, clock, place, self.row_input(discovery), &self.state)
+            .view(config, clock, place, self.row_input(readings), &self.state)
             .map(EthernetPortMessage::Link)
     }
 
     fn placed_rows<'node, Placed>(
         &'node self,
-        discovery: &'node LatestSourceValue<Ethernet>,
+        readings: EthernetPortReadings<'node>,
         config: &'node Config,
         clock: Clock,
         place: DrawPlacement,
         shown: impl Fn(&IndicatorState) -> bool,
         placed: impl Fn(&IndicatorState, Element<'node, EthernetPortMessage>) -> Placed,
     ) -> Vec<Placed> {
-        let row_input = self.row_input(discovery);
-        let input = self.row_input(discovery);
+        let row_input = self.row_input(readings);
+        let input = self.row_input(readings);
         let link_row = (shown(&self.link.state)).then(|| {
             placed(
                 &self.link.state,
@@ -227,7 +231,7 @@ impl EthernetPortGroup {
                         .map(EthernetPortMessage::Ipv6Address),
                 ),
             });
-        let dns_row = (self.presence_of_dns(discovery) == Presence::Listed
+        let dns_row = (self.presence_of_dns(readings) == Presence::Listed
             && shown(&self.dns.state))
         .then(|| {
             placed(
@@ -248,13 +252,13 @@ impl EthernetPortGroup {
     #[must_use]
     pub fn rows_view<'node>(
         &'node self,
-        discovery: &'node LatestSourceValue<Ethernet>,
+        readings: EthernetPortReadings<'node>,
         config: &'node Config,
         clock: Clock,
         layout: MenuRowLayout,
     ) -> Vec<MenuItem<'node, EthernetPortMessage>> {
         self.placed_rows(
-            discovery,
+            readings,
             config,
             clock,
             DrawPlacement::MenuRow(layout),
@@ -266,14 +270,14 @@ impl EthernetPortGroup {
     #[must_use]
     pub fn card(
         &self,
-        discovery: &LatestSourceValue<Ethernet>,
+        readings: EthernetPortReadings<'_>,
         config: &Config,
         row: &NodeName,
         clock: Clock,
     ) -> Option<HoverCard> {
         let headline_name = self.link.name();
         let row = self.state.headline_row(row, &headline_name);
-        let input = self.row_input(discovery);
+        let input = self.row_input(readings);
         match row {
             name if *name == self.link.name() => {
                 Some(self.link.hover_card(config, clock, input, &self.state))
@@ -334,8 +338,8 @@ impl EthernetPortGroup {
     }
 
     #[must_use]
-    pub fn presence_of_dns(&self, discovery: &LatestSourceValue<Ethernet>) -> Presence {
-        let row_input = self.row_input(discovery);
+    pub fn presence_of_dns(&self, readings: EthernetPortReadings<'_>) -> Presence {
+        let row_input = self.row_input(readings);
         match row_input.port.link_state {
             LinkPhase::Up => Presence::Listed,
             LinkPhase::Switching | LinkPhase::Down => Presence::Unlisted,
@@ -343,9 +347,15 @@ impl EthernetPortGroup {
     }
 }
 
+#[derive(Clone, Copy)]
+pub struct EthernetPortReadings<'parent> {
+    pub discovery: &'parent LatestSourceValue<Ethernet>,
+    pub gateways: GatewayReadings<'parent>,
+}
+
 impl PanelNode for EthernetPortGroup {
     type Message = EthernetPortMessage;
-    type FromParent<'parent> = &'parent LatestSourceValue<Ethernet>;
+    type FromParent<'parent> = EthernetPortReadings<'parent>;
     type ParentState<'parent> = ();
 
     fn view<'node>(
@@ -353,7 +363,7 @@ impl PanelNode for EthernetPortGroup {
         config: &'node Config,
         clock: Clock,
         placement: DrawPlacement,
-        discovery: Self::FromParent<'node>,
+        readings: Self::FromParent<'node>,
         _parent_state: Self::ParentState<'node>,
     ) -> Element<'node, EthernetPortMessage> {
         fn icon_view<'node>(config: &Config) -> Element<'node, EthernetPortMessage> {
@@ -366,7 +376,7 @@ impl PanelNode for EthernetPortGroup {
                 MenuRowContent::new(self.name.to_string())
                     .icon(move |_engagement| icon_view(config))
                     .value(self.headline_view(
-                        discovery,
+                        readings,
                         config,
                         clock,
                         DrawPlacement::Handle(Engagement::default()),
@@ -378,14 +388,14 @@ impl PanelNode for EthernetPortGroup {
                 (self.state.pin == PinState::Pinned)
                     .then(|| {
                         PanelItem::new(
-                            PortLink::icon_view(config, self.row_input(discovery))
+                            PortLink::icon_view(config, self.row_input(readings))
                                 .map(EthernetPortMessage::Link),
                         )
                         .group_view(&self.state, config)
                     })
                     .into_iter()
                     .chain(self.placed_rows(
-                        discovery,
+                        readings,
                         config,
                         clock,
                         DrawPlacement::PanelItem,
@@ -397,7 +407,7 @@ impl PanelNode for EthernetPortGroup {
             .into(),
             DrawPlacement::Handle(_) => row![
                 icon_view(config),
-                self.headline_view(discovery, config, clock, placement)
+                self.headline_view(readings, config, clock, placement)
             ]
             .spacing(config.theme.spacing.item_gap)
             .align_y(Alignment::Center)
@@ -415,18 +425,6 @@ impl PanelNode for EthernetPortGroup {
         match message {
             EthernetPortMessage::Details(delivery) => {
                 self.details.receive_pushed(delivery);
-                NodeAction::None
-            }
-            EthernetPortMessage::RoutedGateways(delivery) => {
-                self.routed_gateways.receive_pushed(delivery);
-                match self.routed_gateways.get() {
-                    Some(_) => self.gateway_latencies.inputs_found(),
-                    None => self.gateway_latencies.inputs_missing(),
-                }
-                NodeAction::None
-            }
-            EthernetPortMessage::GatewayLatencies(delivery) => {
-                self.gateway_latencies.receive_polled(delivery, clock);
                 NodeAction::None
             }
             EthernetPortMessage::Link(message) => self
@@ -477,29 +475,12 @@ impl PanelNode for EthernetPortGroup {
         _config: &Config,
         _parent_state: Self::ParentState<'_>,
     ) -> Subscription<EthernetPortMessage> {
-        let card_open = [
-            self.link.state.liveness(&self.state),
-            self.connection.state.liveness(&self.state),
-            self.ipv4_address.state.liveness(&self.state),
-            self.ipv6_address.state.liveness(&self.state),
-            self.dns.state.liveness(&self.state),
-        ]
-        .contains(&Liveness::Open);
+        let card_open = self.row_livenesses().contains(&Liveness::Open);
         if card_open {
-            Subscription::batch([
-                self.system_bus
-                    .subscription(pushed_subscription::<EthernetDetails>)
-                    .map(EthernetPortMessage::Details),
-                self.system_bus
-                    .subscription(pushed_subscription::<RoutedGateways>)
-                    .map(EthernetPortMessage::RoutedGateways),
-                self.routed_gateways
-                    .get()
-                    .map_or_else(Subscription::none, |routed_gateways| {
-                        polled_subscription::<GatewayLatencies>(routed_gateways.clone())
-                    })
-                    .map(EthernetPortMessage::GatewayLatencies),
-            ])
+            Subscription::batch([self
+                .system_bus
+                .subscription(pushed_subscription::<EthernetDetails>)
+                .map(EthernetPortMessage::Details)])
         } else {
             Subscription::none()
         }

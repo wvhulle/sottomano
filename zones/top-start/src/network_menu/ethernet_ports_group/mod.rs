@@ -27,10 +27,12 @@ use sottomano_system_readings::{
 use sottomano_toml_config::Config;
 
 use self::{
-    ethernet_port::{EthernetPortGroup, EthernetPortMessage},
+    ethernet_port::{EthernetPortGroup, EthernetPortMessage, EthernetPortReadings},
     port_link::port_marking,
 };
-use super::interface_group_titles::AttachmentTitles;
+use super::{
+    interface_address_sections::GatewayReadings, interface_group_titles::AttachmentTitles,
+};
 
 pub mod ethernet_port;
 mod port_address;
@@ -150,9 +152,20 @@ impl EthernetPorts {
             .collect();
     }
 
+    fn adapter_readings<'node>(
+        &'node self,
+        gateways: GatewayReadings<'node>,
+    ) -> EthernetPortReadings<'node> {
+        EthernetPortReadings {
+            discovery: &self.discovery,
+            gateways,
+        }
+    }
+
     #[must_use]
     pub fn cascade_groups<'node>(
         &'node self,
+        gateways: GatewayReadings<'node>,
         config: &'node Config,
         clock: Clock,
         layout: MenuRowLayout,
@@ -167,10 +180,15 @@ impl EthernetPorts {
                         config,
                         clock,
                         DrawPlacement::MenuHeader(layout),
-                        &self.discovery,
+                        self.adapter_readings(gateways),
                         (),
                     ),
-                    rows: instance.rows_view(&self.discovery, config, clock, layout),
+                    rows: instance.rows_view(
+                        self.adapter_readings(gateways),
+                        config,
+                        clock,
+                        layout,
+                    ),
                 }
                 .map(move |message| EthernetPortsMessage::Instance(instance_key.clone(), message))
             })
@@ -180,6 +198,7 @@ impl EthernetPorts {
     #[must_use]
     pub fn card(
         &self,
+        gateways: GatewayReadings<'_>,
         config: &Config,
         identity: &IndicatorGroupIdentity,
         row: &NodeName,
@@ -188,14 +207,14 @@ impl EthernetPorts {
         self.ports
             .values()
             .find(|port| port.state.identity == *identity)
-            .and_then(|port| port.card(&self.discovery, config, row, clock))
+            .and_then(|port| port.card(self.adapter_readings(gateways), config, row, clock))
     }
 }
 
 impl PanelNode for EthernetPorts {
     type Message = EthernetPortsMessage;
     type FromParent<'parent> = ();
-    type ParentState<'parent> = ();
+    type ParentState<'parent> = GatewayReadings<'parent>;
 
     fn view<'node>(
         &'node self,
@@ -203,7 +222,7 @@ impl PanelNode for EthernetPorts {
         clock: Clock,
         placement: DrawPlacement,
         _from_parent: Self::FromParent<'node>,
-        _parent_state: Self::ParentState<'node>,
+        gateways: Self::ParentState<'node>,
     ) -> Element<'node, EthernetPortsMessage> {
         let instance_views = self.ports.iter().map(|(port_name, instance)| {
             instance
@@ -216,7 +235,7 @@ impl PanelNode for EthernetPorts {
                         | DrawPlacement::PanelItem
                         | DrawPlacement::Handle(_) => placement,
                     },
-                    &self.discovery,
+                    self.adapter_readings(gateways),
                     (),
                 )
                 .map(move |message| EthernetPortsMessage::Instance(port_name.clone(), message))

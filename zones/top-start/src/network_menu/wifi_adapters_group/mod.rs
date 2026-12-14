@@ -26,8 +26,10 @@ use sottomano_system_readings::{
 };
 use sottomano_toml_config::Config;
 
-use self::wifi_adapter::{WifiAdapterGroup, WifiAdapterMessage};
-use super::interface_group_titles::AttachmentTitles;
+use self::wifi_adapter::{WifiAdapterGroup, WifiAdapterMessage, WifiAdapterReadings};
+use super::{
+    interface_address_sections::GatewayReadings, interface_group_titles::AttachmentTitles,
+};
 
 mod adapter_address;
 mod adapter_connection;
@@ -147,9 +149,20 @@ impl WifiAdapters {
             .collect();
     }
 
+    fn adapter_readings<'node>(
+        &'node self,
+        gateways: GatewayReadings<'node>,
+    ) -> WifiAdapterReadings<'node> {
+        WifiAdapterReadings {
+            discovery: &self.discovery,
+            gateways,
+        }
+    }
+
     #[must_use]
     pub fn cascade_groups<'node>(
         &'node self,
+        gateways: GatewayReadings<'node>,
         config: &'node Config,
         clock: Clock,
         layout: MenuRowLayout,
@@ -164,10 +177,15 @@ impl WifiAdapters {
                         config,
                         clock,
                         DrawPlacement::MenuHeader(layout),
-                        &self.discovery,
+                        self.adapter_readings(gateways),
                         (),
                     ),
-                    rows: instance.rows_view(&self.discovery, config, clock, layout),
+                    rows: instance.rows_view(
+                        self.adapter_readings(gateways),
+                        config,
+                        clock,
+                        layout,
+                    ),
                 }
                 .map(move |message| WifiAdaptersMessage::Instance(instance_key.clone(), message))
             })
@@ -177,6 +195,7 @@ impl WifiAdapters {
     #[must_use]
     pub fn card(
         &self,
+        gateways: GatewayReadings<'_>,
         config: &Config,
         identity: &IndicatorGroupIdentity,
         row: &NodeName,
@@ -185,14 +204,14 @@ impl WifiAdapters {
         self.adapters
             .values()
             .find(|adapter| adapter.state.identity == *identity)
-            .and_then(|adapter| adapter.card(&self.discovery, config, row, clock))
+            .and_then(|adapter| adapter.card(self.adapter_readings(gateways), config, row, clock))
     }
 }
 
 impl PanelNode for WifiAdapters {
     type Message = WifiAdaptersMessage;
     type FromParent<'parent> = ();
-    type ParentState<'parent> = ();
+    type ParentState<'parent> = GatewayReadings<'parent>;
 
     fn view<'node>(
         &'node self,
@@ -200,7 +219,7 @@ impl PanelNode for WifiAdapters {
         clock: Clock,
         placement: DrawPlacement,
         _from_parent: Self::FromParent<'node>,
-        _parent_state: Self::ParentState<'node>,
+        gateways: Self::ParentState<'node>,
     ) -> Element<'node, WifiAdaptersMessage> {
         let instance_views = self.adapters.iter().map(|(device, instance)| {
             instance
@@ -213,7 +232,7 @@ impl PanelNode for WifiAdapters {
                         | DrawPlacement::PanelItem
                         | DrawPlacement::Handle(_) => placement,
                     },
-                    &self.discovery,
+                    self.adapter_readings(gateways),
                     (),
                 )
                 .map(move |message| WifiAdaptersMessage::Instance(device.clone(), message))

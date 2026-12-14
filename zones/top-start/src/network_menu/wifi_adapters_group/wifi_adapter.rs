@@ -14,10 +14,7 @@ use sottomano_panel_nodes::group_indicators::node_tree::{
     PanelItem, PanelNode, PinState,
 };
 use sottomano_surfaces::{
-    background_runtime::{
-        background_work::{polled_subscription, pushed_subscription},
-        clock::Clock,
-    },
+    background_runtime::{background_work::pushed_subscription, clock::Clock},
     glyph_icons::{
         icon_glyph::IconGlyph,
         phosphor::{Phosphor, Weight},
@@ -47,7 +44,9 @@ use super::{
     adapter_signal::{AdapterSignal, SIGNAL_NAME},
     all_radios::{ALL_WIFI_RADIOS_NAME, AllWifiRadios, AllWifiRadiosMessage},
 };
-use crate::network_menu::interface_address_sections::{AddressFamily, InterfaceDnsIndicator};
+use crate::network_menu::interface_address_sections::{
+    AddressFamily, GatewayReadings, InterfaceDnsIndicator,
+};
 
 #[derive(Clone, Copy)]
 pub struct WifiAdapterRowFromParent<'parent> {
@@ -87,8 +86,6 @@ pub struct WifiAdapterGroup {
     pub adapter: WifiAdapter,
     pub radio_power: RadioPower,
     pub details: LatestSourceValue<WifiDetails>,
-    pub gateway_latencies: LatestSourceValue<GatewayLatencies>,
-    pub routed_gateways: LatestSourceValue<RoutedGateways>,
     pub signal: AdapterSignal,
     pub connection: AdapterConnection,
     pub ipv4_address: AdapterAddress,
@@ -101,9 +98,7 @@ pub struct WifiAdapterGroup {
 
 #[derive(Debug, Clone)]
 pub enum WifiAdapterMessage {
-    RoutedGateways(Result<Arc<RoutedGateways>, <RoutedGateways as Source>::SourceError>),
     Details(Box<Result<Arc<WifiDetails>, <WifiDetails as Source>::SourceError>>),
-    GatewayLatencies(Result<Arc<GatewayLatencies>, <GatewayLatencies as Source>::SourceError>),
     Signal(NodeStateMessage),
     Connection(AdapterConnectionMessage),
     Ipv4Address(NodeStateMessage),
@@ -120,17 +115,28 @@ impl From<NodeStateMessage> for WifiAdapterMessage {
 }
 
 impl WifiAdapterGroup {
+    #[must_use]
+    pub fn row_livenesses(&self) -> [Liveness; 5] {
+        [
+            self.signal.state.liveness(&self.state),
+            self.connection.state.liveness(&self.state),
+            self.ipv4_address.state.liveness(&self.state),
+            self.ipv6_address.state.liveness(&self.state),
+            self.dns.state.liveness(&self.state),
+        ]
+    }
+
     pub(super) fn row_input<'node>(
         &'node self,
-        discovery: &'node LatestSourceValue<Wifi>,
+        readings: WifiAdapterReadings<'node>,
     ) -> WifiAdapterRowFromParent<'node> {
         WifiAdapterRowFromParent {
             adapter: &self.adapter,
             radio_power: &self.radio_power,
-            discovery,
+            discovery: readings.discovery,
             details: &self.details,
-            gateway_latencies: &self.gateway_latencies,
-            routed_gateways: &self.routed_gateways,
+            gateway_latencies: readings.gateways.gateway_latencies,
+            routed_gateways: readings.gateways.routed_gateways,
         }
     }
 
@@ -152,8 +158,6 @@ impl WifiAdapterGroup {
             adapter,
             radio_power,
             details: LatestSourceValue::default(),
-            gateway_latencies: LatestSourceValue::default(),
-            routed_gateways: LatestSourceValue::default(),
             signal: AdapterSignal {
                 state: row_state(SIGNAL_NAME),
             },
@@ -180,13 +184,13 @@ impl WifiAdapterGroup {
 
     fn headline_view<'node>(
         &'node self,
-        discovery: &'node LatestSourceValue<Wifi>,
+        readings: WifiAdapterReadings<'node>,
         config: &'node Config,
         clock: Clock,
         place: DrawPlacement,
     ) -> Element<'node, WifiAdapterMessage> {
         self.signal
-            .view(config, clock, place, self.row_input(discovery), &self.state)
+            .view(config, clock, place, self.row_input(readings), &self.state)
             .map(WifiAdapterMessage::Signal)
     }
 
@@ -229,9 +233,15 @@ impl WifiAdapterGroup {
     }
 }
 
+#[derive(Clone, Copy)]
+pub struct WifiAdapterReadings<'parent> {
+    pub discovery: &'parent LatestSourceValue<Wifi>,
+    pub gateways: GatewayReadings<'parent>,
+}
+
 impl PanelNode for WifiAdapterGroup {
     type Message = WifiAdapterMessage;
-    type FromParent<'parent> = &'parent LatestSourceValue<Wifi>;
+    type FromParent<'parent> = WifiAdapterReadings<'parent>;
     type ParentState<'parent> = ();
 
     fn view<'node>(
@@ -239,7 +249,7 @@ impl PanelNode for WifiAdapterGroup {
         config: &'node Config,
         clock: Clock,
         placement: DrawPlacement,
-        discovery: Self::FromParent<'node>,
+        readings: Self::FromParent<'node>,
         _parent_state: Self::ParentState<'node>,
     ) -> Element<'node, WifiAdapterMessage> {
         fn icon_view<'node>(config: &Config) -> Element<'node, WifiAdapterMessage> {
@@ -252,7 +262,7 @@ impl PanelNode for WifiAdapterGroup {
                 MenuRowContent::new(self.name.to_string())
                     .icon(move |_engagement| icon_view(config))
                     .value(self.headline_view(
-                        discovery,
+                        readings,
                         config,
                         clock,
                         DrawPlacement::Handle(Engagement::default()),
@@ -264,18 +274,18 @@ impl PanelNode for WifiAdapterGroup {
                 (self.state.pin == PinState::Pinned)
                     .then(|| {
                         PanelItem::new(
-                            AdapterSignal::icon_view(config, self.row_input(discovery))
+                            AdapterSignal::icon_view(config, self.row_input(readings))
                                 .map(WifiAdapterMessage::Signal),
                         )
                         .value(
-                            AdapterSignal::value_view(config, self.row_input(discovery))
+                            AdapterSignal::value_view(config, self.row_input(readings))
                                 .map(WifiAdapterMessage::Signal),
                         )
                         .group_view(&self.state, config)
                     })
                     .into_iter()
                     .chain(self.placed_rows(
-                        discovery,
+                        readings,
                         config,
                         clock,
                         DrawPlacement::PanelItem,
@@ -287,7 +297,7 @@ impl PanelNode for WifiAdapterGroup {
             .into(),
             DrawPlacement::Handle(_) => row![
                 icon_view(config),
-                self.headline_view(discovery, config, clock, placement)
+                self.headline_view(readings, config, clock, placement)
             ]
             .spacing(config.theme.spacing.item_gap)
             .align_y(Alignment::Center)
@@ -305,18 +315,6 @@ impl PanelNode for WifiAdapterGroup {
         match message {
             WifiAdapterMessage::Details(delivery) => {
                 self.details.receive_pushed(*delivery);
-                NodeAction::None
-            }
-            WifiAdapterMessage::RoutedGateways(delivery) => {
-                self.routed_gateways.receive_pushed(delivery);
-                match self.routed_gateways.get() {
-                    Some(_) => self.gateway_latencies.inputs_found(),
-                    None => self.gateway_latencies.inputs_missing(),
-                }
-                NodeAction::None
-            }
-            WifiAdapterMessage::GatewayLatencies(delivery) => {
-                self.gateway_latencies.receive_polled(delivery, clock);
                 NodeAction::None
             }
             WifiAdapterMessage::Signal(message) => self
@@ -371,29 +369,12 @@ impl PanelNode for WifiAdapterGroup {
         _config: &Config,
         _parent_state: Self::ParentState<'_>,
     ) -> Subscription<WifiAdapterMessage> {
-        let card_open = [
-            self.signal.state.liveness(&self.state),
-            self.connection.state.liveness(&self.state),
-            self.ipv4_address.state.liveness(&self.state),
-            self.ipv6_address.state.liveness(&self.state),
-            self.dns.state.liveness(&self.state),
-        ]
-        .contains(&Liveness::Open);
+        let card_open = self.row_livenesses().contains(&Liveness::Open);
         if card_open {
-            Subscription::batch([
-                self.system_bus
-                    .subscription(pushed_subscription::<WifiDetails>)
-                    .map(|delivery| WifiAdapterMessage::Details(Box::new(delivery))),
-                self.system_bus
-                    .subscription(pushed_subscription::<RoutedGateways>)
-                    .map(WifiAdapterMessage::RoutedGateways),
-                self.routed_gateways
-                    .get()
-                    .map_or_else(Subscription::none, |routed_gateways| {
-                        polled_subscription::<GatewayLatencies>(routed_gateways.clone())
-                    })
-                    .map(WifiAdapterMessage::GatewayLatencies),
-            ])
+            Subscription::batch([self
+                .system_bus
+                .subscription(pushed_subscription::<WifiDetails>)
+                .map(|delivery| WifiAdapterMessage::Details(Box::new(delivery)))])
         } else {
             Subscription::none()
         }

@@ -1,4 +1,4 @@
-use sottomano_panel_nodes::gamepad_roster::GamepadRoster;
+use sottomano_panel_nodes::{gamepad_roster::GamepadRoster, group_indicators::node_tree::BusLink};
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
     hover_cards::{
@@ -7,13 +7,17 @@ use sottomano_surfaces::{
     },
     indicator_group_identity::{IndicatorGroupFamily, NodeName},
 };
+use sottomano_system_readings::{
+    network_connectivity::icmp_gateway_latency::{GatewayLatencies, RoutedGateways},
+    system_protocol_clients::dbus_desktop_buses::SystemBus,
+};
 use sottomano_toml_config::{Config, secrets::StoredSecret};
 
 use self::{
     bluetooth_adapters_group::BluetoothAdapters, ethernet_ports_group::EthernetPorts,
-    mobile_modems_group::MobileModems, reachability_group::ReachabilityGroup,
-    tailnet_group::TailnetGroup, vpn_tunnels_group::VpnTunnelsGroup,
-    wifi_adapters_group::WifiAdapters,
+    interface_address_sections::GatewayReadings, mobile_modems_group::MobileModems,
+    reachability_group::ReachabilityGroup, tailnet_group::TailnetGroup,
+    vpn_tunnels_group::VpnTunnelsGroup, wifi_adapters_group::WifiAdapters,
 };
 
 pub mod bluetooth_adapters_group;
@@ -30,6 +34,9 @@ pub mod vpn_tunnels_group;
 pub mod wifi_adapters_group;
 
 pub struct NetworkMenu {
+    pub system_bus: BusLink<SystemBus>,
+    pub routed_gateways: LatestSourceValue<RoutedGateways>,
+    pub gateway_latencies: LatestSourceValue<GatewayLatencies>,
     pub wifi_adapters: WifiAdapters,
     pub mobile_modems: MobileModems,
     pub ethernet_ports: EthernetPorts,
@@ -43,6 +50,9 @@ impl NetworkMenu {
     #[must_use]
     pub fn new(tailscale_api_token: StoredSecret) -> Self {
         Self {
+            system_bus: BusLink::Disconnected,
+            routed_gateways: LatestSourceValue::default(),
+            gateway_latencies: LatestSourceValue::default(),
             wifi_adapters: WifiAdapters::default(),
             mobile_modems: MobileModems::default(),
             ethernet_ports: EthernetPorts::default(),
@@ -53,6 +63,13 @@ impl NetworkMenu {
                 StoredSecret::Absent => TailnetGroup::without_policy_file(),
             },
             vpn_tunnels: VpnTunnelsGroup::default(),
+        }
+    }
+
+    fn gateway_readings(&self) -> GatewayReadings<'_> {
+        GatewayReadings {
+            routed_gateways: &self.routed_gateways,
+            gateway_latencies: &self.gateway_latencies,
         }
     }
 
@@ -68,13 +85,15 @@ impl NetworkMenu {
         let row = NodeName::Named(key.name.clone());
         match identity.family {
             IndicatorGroupFamily::WifiAdapters => {
-                self.wifi_adapters.card(config, identity, &row, clock)
+                self.wifi_adapters
+                    .card(self.gateway_readings(), config, identity, &row, clock)
             }
             IndicatorGroupFamily::MobileModems => {
                 self.mobile_modems.card(config, identity, &row, clock)
             }
             IndicatorGroupFamily::EthernetPorts => {
-                self.ethernet_ports.card(config, identity, &row, clock)
+                self.ethernet_ports
+                    .card(self.gateway_readings(), config, identity, &row, clock)
             }
             IndicatorGroupFamily::BluetoothAdapters => {
                 self.bluetooth_adapters

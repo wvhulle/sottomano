@@ -4,12 +4,13 @@ use sottomano_surfaces::{
     glyph_icons::phosphor::{Phosphor, Weight},
     hover_cards::{
         hover_card_body::{Caption, SectionBody, SectionContent, dictionary_table},
+        latest_source_value::LatestSourceValue,
         value_cells::LabeledValue,
     },
     localized_text::localized_quantities::Quantity,
 };
 use sottomano_system_readings::network_connectivity::{
-    icmp_gateway_latency::GatewayLatencies,
+    icmp_gateway_latency::{GatewayLatencies, RoutedGateways},
     network_manager_proxies::{AddressAssignment, AddressBlock, RouterGateway},
     sysfs_interface_faults::InterfaceFaultCounters,
 };
@@ -17,6 +18,12 @@ use sottomano_toml_config::severity::Severity;
 use uom::si::f64::InformationRate;
 
 use crate::network_menu::echo_probe_window_rows::probe_window_section;
+
+#[derive(Clone, Copy)]
+pub struct GatewayReadings<'parent> {
+    pub routed_gateways: &'parent LatestSourceValue<RoutedGateways>,
+    pub gateway_latencies: &'parent LatestSourceValue<GatewayLatencies>,
+}
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum AddressFamily {

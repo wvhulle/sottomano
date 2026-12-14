@@ -1,4 +1,4 @@
-use std::iter;
+use std::{iter, sync::Arc};
 
 use corredo::popovers::MenuRowLayout;
 use iced::{
@@ -8,23 +8,38 @@ use iced::{
 use sottomano_panel_nodes::{
     gamepad_roster::GamepadRoster,
     group_indicators::node_tree::{
-        CascadeGroup, DrawPlacement, NodeAction, NodeStateMessage, PanelNode,
+        CascadeGroup, DrawPlacement, Liveness, NodeAction, NodeStateMessage, PanelNode,
     },
 };
 use sottomano_surfaces::{
-    background_runtime::clock::Clock, hover_cards::latest_source_value::LatestSourceValue,
+    background_runtime::{
+        background_work::{polled_subscription, pushed_subscription},
+        clock::Clock,
+    },
+    hover_cards::latest_source_value::LatestSourceValue,
+};
+use sottomano_system_readings::{
+    Source,
+    network_connectivity::icmp_gateway_latency::{GatewayLatencies, RoutedGateways},
 };
 use sottomano_toml_config::Config;
 
 use super::{
-    NetworkMenu, bluetooth_adapters_group::BluetoothAdaptersMessage,
-    ethernet_ports_group::EthernetPortsMessage, mobile_modems_group::MobileModemsMessage,
-    reachability_group::ReachabilityMessage, tailnet_group::TailnetMessage,
-    vpn_tunnels_group::VpnTunnelsMessage, wifi_adapters_group::WifiAdaptersMessage,
+    NetworkMenu,
+    bluetooth_adapters_group::BluetoothAdaptersMessage,
+    ethernet_ports_group::{EthernetPortsMessage, ethernet_port::EthernetPortGroup},
+    interface_address_sections::GatewayReadings,
+    mobile_modems_group::MobileModemsMessage,
+    reachability_group::ReachabilityMessage,
+    tailnet_group::TailnetMessage,
+    vpn_tunnels_group::VpnTunnelsMessage,
+    wifi_adapters_group::{WifiAdaptersMessage, wifi_adapter::WifiAdapterGroup},
 };
 
 #[derive(Debug, Clone)]
 pub enum NetworkMenuMessage {
+    RoutedGateways(Result<Arc<RoutedGateways>, <RoutedGateways as Source>::SourceError>),
+    GatewayLatencies(Result<Arc<GatewayLatencies>, <GatewayLatencies as Source>::SourceError>),
     WifiAdapters(WifiAdaptersMessage),
     MobileModems(MobileModemsMessage),
     EthernetPorts(EthernetPortsMessage),
@@ -56,13 +71,13 @@ impl PanelNode for NetworkMenu {
         };
         let group_views = [
             self.wifi_adapters
-                .view(config, clock, placement, (), ())
+                .view(config, clock, placement, (), self.gateway_readings())
                 .map(NetworkMenuMessage::WifiAdapters),
             self.mobile_modems
                 .view(config, clock, placement, (), ())
                 .map(NetworkMenuMessage::MobileModems),
             self.ethernet_ports
-                .view(config, clock, placement, (), ())
+                .view(config, clock, placement, (), self.gateway_readings())
                 .map(NetworkMenuMessage::EthernetPorts),
             self.bluetooth_adapters
                 .view(config, clock, placement, from_parent, ())
@@ -97,7 +112,15 @@ impl PanelNode for NetworkMenu {
         match message {
             NetworkMenuMessage::WifiAdapters(message) => self
                 .wifi_adapters
-                .update(message, config, clock, ())
+                .update(
+                    message,
+                    config,
+                    clock,
+                    GatewayReadings {
+                        routed_gateways: &self.routed_gateways,
+                        gateway_latencies: &self.gateway_latencies,
+                    },
+                )
                 .map(NetworkMenuMessage::WifiAdapters),
             NetworkMenuMessage::MobileModems(message) => self
                 .mobile_modems
@@ -105,7 +128,15 @@ impl PanelNode for NetworkMenu {
                 .map(NetworkMenuMessage::MobileModems),
             NetworkMenuMessage::EthernetPorts(message) => self
                 .ethernet_ports
-                .update(message, config, clock, ())
+                .update(
+                    message,
+                    config,
+                    clock,
+                    GatewayReadings {
+                        routed_gateways: &self.routed_gateways,
+                        gateway_latencies: &self.gateway_latencies,
+                    },
+                )
                 .map(NetworkMenuMessage::EthernetPorts),
             NetworkMenuMessage::BluetoothAdapters(message) => self
                 .bluetooth_adapters
@@ -123,54 +154,75 @@ impl PanelNode for NetworkMenu {
                 .vpn_tunnels
                 .update(message, config, clock, ())
                 .map(NetworkMenuMessage::VpnTunnels),
-            NetworkMenuMessage::Shared(shared) => NodeAction::Batch(vec![
-                self.wifi_adapters
-                    .update(
-                        WifiAdaptersMessage::Shared(shared.clone()),
-                        config,
-                        clock,
-                        (),
-                    )
-                    .map(NetworkMenuMessage::WifiAdapters),
-                self.mobile_modems
-                    .update(
-                        MobileModemsMessage::Shared(shared.clone()),
-                        config,
-                        clock,
-                        (),
-                    )
-                    .map(NetworkMenuMessage::MobileModems),
-                self.ethernet_ports
-                    .update(
-                        EthernetPortsMessage::Shared(shared.clone()),
-                        config,
-                        clock,
-                        (),
-                    )
-                    .map(NetworkMenuMessage::EthernetPorts),
-                self.bluetooth_adapters
-                    .update(
-                        BluetoothAdaptersMessage::Shared(shared.clone()),
-                        config,
-                        clock,
-                        (),
-                    )
-                    .map(NetworkMenuMessage::BluetoothAdapters),
-                self.reachability
-                    .update(
-                        ReachabilityMessage::State(shared.clone()),
-                        config,
-                        clock,
-                        (),
-                    )
-                    .map(NetworkMenuMessage::Reachability),
-                self.tailnet
-                    .update(TailnetMessage::State(shared.clone()), config, clock, ())
-                    .map(NetworkMenuMessage::Tailnet),
-                self.vpn_tunnels
-                    .update(VpnTunnelsMessage::State(shared), config, clock, ())
-                    .map(NetworkMenuMessage::VpnTunnels),
-            ]),
+            NetworkMenuMessage::RoutedGateways(delivery) => {
+                self.routed_gateways.receive_pushed(delivery);
+                match self.routed_gateways.get() {
+                    Some(_) => self.gateway_latencies.inputs_found(),
+                    None => self.gateway_latencies.inputs_missing(),
+                }
+                NodeAction::None
+            }
+            NetworkMenuMessage::GatewayLatencies(delivery) => {
+                self.gateway_latencies.receive_polled(delivery, clock);
+                NodeAction::None
+            }
+            NetworkMenuMessage::Shared(shared) => {
+                self.system_bus.adopt(&shared);
+                NodeAction::Batch(vec![
+                    self.wifi_adapters
+                        .update(
+                            WifiAdaptersMessage::Shared(shared.clone()),
+                            config,
+                            clock,
+                            GatewayReadings {
+                                routed_gateways: &self.routed_gateways,
+                                gateway_latencies: &self.gateway_latencies,
+                            },
+                        )
+                        .map(NetworkMenuMessage::WifiAdapters),
+                    self.mobile_modems
+                        .update(
+                            MobileModemsMessage::Shared(shared.clone()),
+                            config,
+                            clock,
+                            (),
+                        )
+                        .map(NetworkMenuMessage::MobileModems),
+                    self.ethernet_ports
+                        .update(
+                            EthernetPortsMessage::Shared(shared.clone()),
+                            config,
+                            clock,
+                            GatewayReadings {
+                                routed_gateways: &self.routed_gateways,
+                                gateway_latencies: &self.gateway_latencies,
+                            },
+                        )
+                        .map(NetworkMenuMessage::EthernetPorts),
+                    self.bluetooth_adapters
+                        .update(
+                            BluetoothAdaptersMessage::Shared(shared.clone()),
+                            config,
+                            clock,
+                            (),
+                        )
+                        .map(NetworkMenuMessage::BluetoothAdapters),
+                    self.reachability
+                        .update(
+                            ReachabilityMessage::State(shared.clone()),
+                            config,
+                            clock,
+                            (),
+                        )
+                        .map(NetworkMenuMessage::Reachability),
+                    self.tailnet
+                        .update(TailnetMessage::State(shared.clone()), config, clock, ())
+                        .map(NetworkMenuMessage::Tailnet),
+                    self.vpn_tunnels
+                        .update(VpnTunnelsMessage::State(shared), config, clock, ())
+                        .map(NetworkMenuMessage::VpnTunnels),
+                ])
+            }
         }
     }
 
@@ -179,15 +231,43 @@ impl PanelNode for NetworkMenu {
         config: &Config,
         _parent_state: Self::ParentState<'_>,
     ) -> Subscription<NetworkMenuMessage> {
+        let adapter_card_open = self
+            .wifi_adapters
+            .adapters
+            .values()
+            .flat_map(WifiAdapterGroup::row_livenesses)
+            .chain(
+                self.ethernet_ports
+                    .ports
+                    .values()
+                    .flat_map(EthernetPortGroup::row_livenesses),
+            )
+            .any(|liveness| liveness == Liveness::Open);
+        let gateways = if adapter_card_open {
+            Subscription::batch([
+                self.system_bus
+                    .subscription(pushed_subscription::<RoutedGateways>)
+                    .map(NetworkMenuMessage::RoutedGateways),
+                self.routed_gateways
+                    .get()
+                    .map_or_else(Subscription::none, |routed_gateways| {
+                        polled_subscription::<GatewayLatencies>(routed_gateways.clone())
+                    })
+                    .map(NetworkMenuMessage::GatewayLatencies),
+            ])
+        } else {
+            Subscription::none()
+        };
         Subscription::batch([
+            gateways,
             self.wifi_adapters
-                .subscription(config, ())
+                .subscription(config, self.gateway_readings())
                 .map(NetworkMenuMessage::WifiAdapters),
             self.mobile_modems
                 .subscription(config, ())
                 .map(NetworkMenuMessage::MobileModems),
             self.ethernet_ports
-                .subscription(config, ())
+                .subscription(config, self.gateway_readings())
                 .map(NetworkMenuMessage::EthernetPorts),
             self.bluetooth_adapters
                 .subscription(config, ())
@@ -214,7 +294,7 @@ impl NetworkMenu {
         gamepad_roster: &'node LatestSourceValue<GamepadRoster>,
     ) -> Vec<CascadeGroup<'node, NetworkMenuMessage>> {
         self.wifi_adapters
-            .cascade_groups(config, clock, layout)
+            .cascade_groups(self.gateway_readings(), config, clock, layout)
             .into_iter()
             .map(|group| group.map(NetworkMenuMessage::WifiAdapters))
             .chain(
@@ -225,7 +305,7 @@ impl NetworkMenu {
             )
             .chain(
                 self.ethernet_ports
-                    .cascade_groups(config, clock, layout)
+                    .cascade_groups(self.gateway_readings(), config, clock, layout)
                     .into_iter()
                     .map(|group| group.map(NetworkMenuMessage::EthernetPorts)),
             )

@@ -4,30 +4,26 @@ use sottomano_panel_nodes::group_indicators::node_tree::{
     CardedNode, DrawPlacement, IndicatorState, PanelNode, Presence,
 };
 use sottomano_surfaces::{
-    background_runtime::clock::Clock,
-    hover_cards::{
-        hover_card_body::shown_hover_card::HoverCard, latest_source_value::LatestSourceValue,
-    },
+    background_runtime::clock::Clock, hover_cards::hover_card_body::shown_hover_card::HoverCard,
     indicator_group_identity::NodeName,
 };
-use sottomano_system_readings::network_connectivity::wifi_connection::Wifi;
 use sottomano_toml_config::Config;
 
-use super::wifi_adapter::{WifiAdapterGroup, WifiAdapterMessage};
+use super::wifi_adapter::{WifiAdapterGroup, WifiAdapterMessage, WifiAdapterReadings};
 use crate::network_menu::interface_address_sections::AddressFamily;
 
 impl WifiAdapterGroup {
     pub(super) fn placed_rows<'node, Placed>(
         &'node self,
-        discovery: &'node LatestSourceValue<Wifi>,
+        readings: WifiAdapterReadings<'node>,
         config: &'node Config,
         clock: Clock,
         place: DrawPlacement,
         shown: impl Fn(&IndicatorState) -> bool,
         placed: impl Fn(&IndicatorState, Element<'node, WifiAdapterMessage>) -> Placed,
     ) -> Vec<Placed> {
-        let row_input = self.row_input(discovery);
-        let input = self.row_input(discovery);
+        let row_input = self.row_input(readings);
+        let input = self.row_input(readings);
         let signal_row = shown(&self.signal.state).then(|| {
             placed(
                 &self.signal.state,
@@ -94,13 +90,13 @@ impl WifiAdapterGroup {
     #[must_use]
     pub fn rows_view<'node>(
         &'node self,
-        discovery: &'node LatestSourceValue<Wifi>,
+        readings: WifiAdapterReadings<'node>,
         config: &'node Config,
         clock: Clock,
         layout: MenuRowLayout,
     ) -> Vec<MenuItem<'node, WifiAdapterMessage>> {
         self.placed_rows(
-            discovery,
+            readings,
             config,
             clock,
             DrawPlacement::MenuRow(layout),
@@ -112,14 +108,14 @@ impl WifiAdapterGroup {
     #[must_use]
     pub fn card(
         &self,
-        discovery: &LatestSourceValue<Wifi>,
+        readings: WifiAdapterReadings<'_>,
         config: &Config,
         row: &NodeName,
         clock: Clock,
     ) -> Option<HoverCard> {
         let headline_name = self.signal.name();
         let row = self.state.headline_row(row, &headline_name);
-        let input = self.row_input(discovery);
+        let input = self.row_input(readings);
         match row {
             name if *name == self.signal.name() => {
                 Some(self.signal.hover_card(config, clock, input, &self.state))
