@@ -1,4 +1,4 @@
-use std::{collections::BTreeMap, iter::once, sync::Arc};
+use std::{collections::BTreeMap, iter::once};
 
 use corredo::{
     popovers::{MenuRow, MenuRowContent, MenuRowEmphasis, MenuRowLayout},
@@ -25,14 +25,11 @@ use sottomano_surfaces::{
     notification_toasts::membership_changes::MemberBaseline,
     shell_theme::menu_row_metrics::menu_metrics,
 };
-use sottomano_system_readings::{
-    Source,
-    disk_storage::{
-        block_filesystem_mounts::{BlockFilesystemDiscovery, KernelDevice},
-        disk_io_activity::DiskActivity,
-        drive_temperature_health::{DriveHealth, DriveHealthInputs},
-        whole_disk_space_occupancy::{DiskOccupancyInputs, DiskSpaceOccupancy},
-    },
+use sottomano_system_readings::disk_storage::{
+    block_filesystem_mounts::{BlockFilesystemDiscovery, KernelDevice},
+    disk_io_activity::DiskActivity,
+    drive_temperature_health::{DriveHealth, DriveHealthInputs},
+    whole_disk_space_occupancy::{DiskOccupancyInputs, DiskSpaceOccupancy},
 };
 use sottomano_toml_config::Config;
 
@@ -90,8 +87,13 @@ fn live(liveness: Liveness) -> bool {
     liveness != Liveness::Closed
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum DiscoveryHistory {
+    FirstDelivery,
+    LaterDelivery,
+}
+
 pub struct PhysicalDriveGroup {
-    pub discovery: LatestSourceValue<BlockFilesystemDiscovery>,
     pub cards: BTreeMap<KernelDevice, DiskDriveCard>,
     pub stored: RestoredStates,
     pub discovery_state: GroupState,
@@ -99,9 +101,7 @@ pub struct PhysicalDriveGroup {
 
 #[derive(Debug, Clone)]
 pub enum PhysicalDriveMessage {
-    Discovered(
-        Result<Arc<BlockFilesystemDiscovery>, <BlockFilesystemDiscovery as Source>::SourceError>,
-    ),
+    DiscoveryRenewed(DiscoveryHistory),
     Instance(KernelDevice, DiskDriveMessage),
     DiscoveryState(NodeStateMessage),
     Shared(NodeStateMessage),
@@ -111,7 +111,6 @@ impl PhysicalDriveGroup {
     #[must_use]
     pub fn new() -> Self {
         Self {
-            discovery: LatestSourceValue::default(),
             cards: BTreeMap::new(),
             stored: RestoredStates::Unrestored,
             discovery_state: GroupState::from(IndicatorGroupIdentity::sole(
@@ -122,10 +121,11 @@ impl PhysicalDriveGroup {
 
     fn receive_discovery(
         &mut self,
+        discovery: &LatestSourceValue<BlockFilesystemDiscovery>,
         config: &Config,
         clock: Clock,
     ) -> NodeAction<PhysicalDriveMessage> {
-        let Some(discovery) = self.discovery.get() else {
+        let Some(discovery) = discovery.get() else {
             return NodeAction::None;
         };
         let whole_disks = discovery.whole_disks();
@@ -182,6 +182,7 @@ impl PhysicalDriveGroup {
     #[must_use]
     pub fn cascade_groups<'node>(
         &'node self,
+        discovery: &'node LatestSourceValue<BlockFilesystemDiscovery>,
         config: &'node Config,
         clock: Clock,
         layout: MenuRowLayout,
@@ -189,7 +190,13 @@ impl PhysicalDriveGroup {
         if self.cards.is_empty() {
             return vec![CascadeGroup {
                 identity: self.discovery_state.identity.clone(),
-                header: self.view(config, clock, DrawPlacement::MenuHeader(layout), (), ()),
+                header: self.view(
+                    config,
+                    clock,
+                    DrawPlacement::MenuHeader(layout),
+                    (),
+                    discovery,
+                ),
                 rows: Vec::new(),
             }];
         }
@@ -229,7 +236,7 @@ impl PhysicalDriveGroup {
 impl PanelNode for PhysicalDriveGroup {
     type Message = PhysicalDriveMessage;
     type FromParent<'parent> = ();
-    type ParentState<'parent> = ();
+    type ParentState<'parent> = &'parent LatestSourceValue<BlockFilesystemDiscovery>;
 
     fn view<'node>(
         &'node self,
@@ -237,7 +244,7 @@ impl PanelNode for PhysicalDriveGroup {
         clock: Clock,
         placement: DrawPlacement,
         _from_parent: Self::FromParent<'node>,
-        _parent_state: Self::ParentState<'node>,
+        discovery: Self::ParentState<'node>,
     ) -> Element<'node, PhysicalDriveMessage> {
         let layout = match placement {
             DrawPlacement::MenuRow(layout) | DrawPlacement::MenuHeader(layout) => layout,
@@ -261,8 +268,7 @@ impl PanelNode for PhysicalDriveGroup {
                             .view(config.theme.font.icon_size_px, text_color)
                     })
                     .value(
-                        NodeValue::from(&self.discovery)
-                            .view(config, |_discovery| Space::new().into()),
+                        NodeValue::from(discovery).view(config, |_discovery| Space::new().into()),
                     )
                     .toggles(self.discovery_state.toggles(config, MenuRowEmphasis::Plain)),
             )
@@ -283,17 +289,18 @@ impl PanelNode for PhysicalDriveGroup {
         message: PhysicalDriveMessage,
         config: &Config,
         clock: Clock,
-        _parent_state: Self::ParentState<'_>,
+        discovery: Self::ParentState<'_>,
     ) -> NodeAction<PhysicalDriveMessage> {
         match message {
-            PhysicalDriveMessage::Discovered(delivery) => {
-                let baseline = match self.discovery.get() {
-                    Some(_) => MemberBaseline::Delivered(self.cards.keys().cloned().collect()),
-                    None => MemberBaseline::Awaiting,
+            PhysicalDriveMessage::DiscoveryRenewed(history) => {
+                let baseline = match history {
+                    DiscoveryHistory::LaterDelivery => {
+                        MemberBaseline::Delivered(self.cards.keys().cloned().collect())
+                    }
+                    DiscoveryHistory::FirstDelivery => MemberBaseline::Awaiting,
                 };
-                self.discovery.receive_polled(delivery, clock);
-                let reconciled = self.receive_discovery(config, clock);
-                let notices = self.membership_notices(&baseline, config);
+                let reconciled = self.receive_discovery(discovery, config, clock);
+                let notices = self.membership_notices(discovery, &baseline, config);
                 NodeAction::Batch(
                     once(reconciled)
                         .chain(notices.into_iter().map(NodeAction::Notify))
@@ -328,7 +335,7 @@ impl PanelNode for PhysicalDriveGroup {
     fn subscription(
         &self,
         config: &Config,
-        _parent_state: Self::ParentState<'_>,
+        _discovery: Self::ParentState<'_>,
     ) -> Subscription<PhysicalDriveMessage> {
         let sensor = &config
             .panel_menus
@@ -383,12 +390,6 @@ impl PanelNode for PhysicalDriveGroup {
             };
             Subscription::batch([space, activity, health])
         });
-        Subscription::batch(
-            once(
-                polled_subscription::<BlockFilesystemDiscovery>(())
-                    .map(PhysicalDriveMessage::Discovered),
-            )
-            .chain(card_feeds),
-        )
+        Subscription::batch(card_feeds)
     }
 }

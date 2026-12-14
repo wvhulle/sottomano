@@ -1,3 +1,5 @@
+use std::sync::Arc;
+
 use corredo::popovers::MenuRowLayout;
 use iced::{
     Element, Subscription,
@@ -6,16 +8,24 @@ use iced::{
 use sottomano_panel_nodes::group_indicators::node_tree::{
     CascadeGroup, DrawPlacement, NodeAction, NodeStateMessage, PanelNode,
 };
-use sottomano_surfaces::background_runtime::clock::Clock;
+use sottomano_surfaces::background_runtime::{background_work::polled_subscription, clock::Clock};
+use sottomano_system_readings::{
+    Source, disk_storage::block_filesystem_mounts::BlockFilesystemDiscovery,
+};
 use sottomano_toml_config::Config;
 
 use super::{
-    StorageMenu, mtp_device_group::MtpDeviceMessage, physical_drive_group::PhysicalDriveMessage,
+    StorageMenu,
+    mtp_device_group::MtpDeviceMessage,
+    physical_drive_group::{DiscoveryHistory, PhysicalDriveMessage},
     storage_space_group::StorageSpaceMessage,
 };
 
 #[derive(Debug, Clone)]
 pub enum StorageMenuMessage {
+    BlockDiscovery(
+        Result<Arc<BlockFilesystemDiscovery>, <BlockFilesystemDiscovery as Source>::SourceError>,
+    ),
     StorageSpace(StorageSpaceMessage),
     PhysicalDrive(PhysicalDriveMessage),
     MtpDevice(MtpDeviceMessage),
@@ -44,10 +54,10 @@ impl PanelNode for StorageMenu {
         };
         let children = [
             self.storage_space_group
-                .view(config, clock, child_place, (), ())
+                .view(config, clock, child_place, (), &self.block_discovery)
                 .map(StorageMenuMessage::StorageSpace),
             self.physical_drive_group
-                .view(config, clock, child_place, (), ())
+                .view(config, clock, child_place, (), &self.block_discovery)
                 .map(StorageMenuMessage::PhysicalDrive),
             self.mtp_device_group
                 .view(config, clock, child_place, (), ())
@@ -68,13 +78,38 @@ impl PanelNode for StorageMenu {
         _parent_state: Self::ParentState<'_>,
     ) -> NodeAction<StorageMenuMessage> {
         match message {
+            StorageMenuMessage::BlockDiscovery(delivery) => {
+                let history = match self.block_discovery.get() {
+                    Some(_) => DiscoveryHistory::LaterDelivery,
+                    None => DiscoveryHistory::FirstDelivery,
+                };
+                self.block_discovery.receive_polled(delivery, clock);
+                NodeAction::Batch(vec![
+                    self.storage_space_group
+                        .update(
+                            StorageSpaceMessage::DiscoveryRenewed,
+                            config,
+                            clock,
+                            &self.block_discovery,
+                        )
+                        .map(StorageMenuMessage::StorageSpace),
+                    self.physical_drive_group
+                        .update(
+                            PhysicalDriveMessage::DiscoveryRenewed(history),
+                            config,
+                            clock,
+                            &self.block_discovery,
+                        )
+                        .map(StorageMenuMessage::PhysicalDrive),
+                ])
+            }
             StorageMenuMessage::StorageSpace(message) => self
                 .storage_space_group
-                .update(message, config, clock, ())
+                .update(message, config, clock, &self.block_discovery)
                 .map(StorageMenuMessage::StorageSpace),
             StorageMenuMessage::PhysicalDrive(message) => self
                 .physical_drive_group
-                .update(message, config, clock, ())
+                .update(message, config, clock, &self.block_discovery)
                 .map(StorageMenuMessage::PhysicalDrive),
             StorageMenuMessage::MtpDevice(message) => self
                 .mtp_device_group
@@ -86,7 +121,7 @@ impl PanelNode for StorageMenu {
                         StorageSpaceMessage::Shared(shared.clone()),
                         config,
                         clock,
-                        (),
+                        &self.block_discovery,
                     )
                     .map(StorageMenuMessage::StorageSpace),
                 self.physical_drive_group
@@ -94,7 +129,7 @@ impl PanelNode for StorageMenu {
                         PhysicalDriveMessage::Shared(shared.clone()),
                         config,
                         clock,
-                        (),
+                        &self.block_discovery,
                     )
                     .map(StorageMenuMessage::PhysicalDrive),
                 self.mtp_device_group
@@ -110,11 +145,13 @@ impl PanelNode for StorageMenu {
         _parent_state: Self::ParentState<'_>,
     ) -> Subscription<StorageMenuMessage> {
         Subscription::batch([
+            polled_subscription::<BlockFilesystemDiscovery>(())
+                .map(StorageMenuMessage::BlockDiscovery),
             self.storage_space_group
-                .subscription(config, ())
+                .subscription(config, &self.block_discovery)
                 .map(StorageMenuMessage::StorageSpace),
             self.physical_drive_group
-                .subscription(config, ())
+                .subscription(config, &self.block_discovery)
                 .map(StorageMenuMessage::PhysicalDrive),
             self.mtp_device_group
                 .subscription(config, ())
@@ -132,12 +169,12 @@ impl StorageMenu {
         layout: MenuRowLayout,
     ) -> Vec<CascadeGroup<'node, StorageMenuMessage>> {
         self.storage_space_group
-            .cascade_groups(config, clock, layout)
+            .cascade_groups(&self.block_discovery, config, clock, layout)
             .into_iter()
             .map(|group| group.map(StorageMenuMessage::StorageSpace))
             .chain(
                 self.physical_drive_group
-                    .cascade_groups(config, clock, layout)
+                    .cascade_groups(&self.block_discovery, config, clock, layout)
                     .into_iter()
                     .map(|group| group.map(StorageMenuMessage::PhysicalDrive)),
             )

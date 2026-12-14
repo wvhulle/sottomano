@@ -3,10 +3,13 @@ use sottomano_panel_nodes::{
     group_indicators::group_notices::ShellNotice, group_menus::group_menu_state::GroupMenuMessage,
 };
 use sottomano_surfaces::{
+    hover_cards::latest_source_value::LatestSourceValue,
     indicator_group_identity::IndicatorGroupFamily,
     notification_toasts::membership_changes::{MemberBaseline, membership_changes},
 };
-use sottomano_system_readings::disk_storage::block_filesystem_mounts::KernelDevice;
+use sottomano_system_readings::disk_storage::block_filesystem_mounts::{
+    BlockFilesystemDiscovery, KernelDevice,
+};
 use sottomano_toml_config::{Config, notification_categories::NotificationCategory};
 
 use super::{HARD_DRIVES_GLYPH, PhysicalDriveGroup, disk_group_identity};
@@ -14,10 +17,11 @@ use super::{HARD_DRIVES_GLYPH, PhysicalDriveGroup, disk_group_identity};
 impl PhysicalDriveGroup {
     pub(super) fn membership_notices(
         &self,
+        discovery: &LatestSourceValue<BlockFilesystemDiscovery>,
         baseline: &MemberBaseline<KernelDevice>,
         config: &Config,
     ) -> Vec<ShellNotice> {
-        let Some(discovery) = self.discovery.get() else {
+        let Some(discovery) = discovery.get() else {
             return Vec::new();
         };
         let sounds = &config.panel_menus.storage.physical_drive.sounds;
