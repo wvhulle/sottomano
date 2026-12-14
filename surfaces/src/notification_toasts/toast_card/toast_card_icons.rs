@@ -1,9 +1,6 @@
 use std::path::{Path, PathBuf};
 
-use iced::{
-    Color, Element,
-    widget::{Space, container},
-};
+use iced::{Color, Element, widget::container};
 use sottomano_system_readings::{
     desktop_notifications::{
         notification_data::{DesktopEntryHint, NotificationData},
@@ -15,10 +12,14 @@ use sottomano_system_readings::{
         notification_image_icon_request,
     },
 };
+use sottomano_toml_config::Config;
 
 use crate::{
     glyph_icons::icon_glyph::IconGlyph,
-    icon_catalog::{drawable_icon_catalog::IconCatalog, icon_handle::IconHandle},
+    icon_catalog::{
+        drawable_icon_catalog::{IconCatalog, IconLookup},
+        icon_handle::IconHandle,
+    },
     notification_toasts::toast_messages::NotificationMessage,
 };
 
@@ -133,6 +134,7 @@ pub fn resolve_icons(data: &NotificationData) -> CardIcons {
 pub(super) fn icon_slot<'view>(
     icons: &CardIcons,
     icon_catalog: &IconCatalog,
+    config: &Config,
     reveal: f32,
     text: Color,
 ) -> Option<Element<'view, NotificationMessage>> {
@@ -141,6 +143,7 @@ pub(super) fn icon_slot<'view>(
             CardBadge::Badged(badge) => Some(icon_widget(
                 badge,
                 icon_catalog,
+                config,
                 TOAST_ICON_SIZE_PX,
                 reveal,
                 text,
@@ -148,13 +151,21 @@ pub(super) fn icon_slot<'view>(
             CardBadge::Unbadged => None,
         };
     };
-    let main = icon_widget(image, icon_catalog, TOAST_ICON_SIZE_PX, reveal, text);
+    let main = icon_widget(
+        image,
+        icon_catalog,
+        config,
+        TOAST_ICON_SIZE_PX,
+        reveal,
+        text,
+    );
     let CardBadge::Badged(badge) = &icons.badge else {
         return Some(main);
     };
     let overlay = container(icon_widget(
         badge,
         icon_catalog,
+        config,
         TOAST_APP_BADGE_SIZE_PX,
         reveal,
         text,
@@ -167,16 +178,17 @@ pub(super) fn icon_slot<'view>(
 pub(super) fn preview_widget<'view>(
     icon: &CardIcon,
     icon_catalog: &IconCatalog,
+    config: &Config,
     max_height: f32,
     reveal: f32,
     text: Color,
 ) -> Element<'view, NotificationMessage> {
     let preview: Element<'view, NotificationMessage> = match icon {
-        CardIcon::Handle(handle) => handle.scaled_down(reveal),
+        CardIcon::Handle(handle) => handle.scaled_down(),
         CardIcon::IconGlyph(glyph) => glyph.view(max_height, move |_| text.scale_alpha(reveal)),
         CardIcon::Themed(request) => match icon_catalog.drawable_icon(request) {
-            Some(drawable_icon) => drawable_icon.scaled_down(reveal),
-            None => Space::new().into(),
+            IconLookup::Drawable(drawable_icon) => drawable_icon.handle.scaled_down(),
+            missing_or_pending => missing_or_pending.view(max_height, config),
         },
     };
     container(preview).max_height(max_height).into()
@@ -185,16 +197,14 @@ pub(super) fn preview_widget<'view>(
 fn icon_widget<'view>(
     icon: &CardIcon,
     icon_catalog: &IconCatalog,
+    config: &Config,
     size: f32,
     reveal: f32,
     text: Color,
 ) -> Element<'view, NotificationMessage> {
     match icon {
         CardIcon::IconGlyph(glyph) => glyph.view(size, move |_| text.scale_alpha(reveal)),
-        CardIcon::Handle(handle) => handle.view(size, reveal),
-        CardIcon::Themed(request) => match icon_catalog.drawable_icon(request) {
-            Some(drawable_icon) => drawable_icon.view(size, reveal),
-            None => Space::new().width(size).height(size).into(),
-        },
+        CardIcon::Handle(handle) => handle.view(size),
+        CardIcon::Themed(request) => icon_catalog.drawable_icon(request).view(size, config),
     }
 }

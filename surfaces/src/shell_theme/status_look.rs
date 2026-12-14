@@ -21,8 +21,6 @@ pub enum Activity {
     Engaged,
 }
 
-const RESTING_IMAGE_OPACITY: f32 = 0.6;
-
 impl Activity {
     #[must_use]
     pub const fn weight(self) -> Weight {
@@ -31,14 +29,6 @@ impl Activity {
             Activity::Pending => Weight::Duotone,
             Activity::On => Weight::Regular,
             Activity::Engaged => Weight::Fill,
-        }
-    }
-
-    #[must_use]
-    pub const fn image_opacity(self) -> f32 {
-        match self {
-            Activity::Engaged => 1.0,
-            Activity::Off | Activity::Pending | Activity::On => RESTING_IMAGE_OPACITY,
         }
     }
 }

@@ -1,7 +1,7 @@
 use corredo::popovers::{MenuItem, MenuRow, MenuRowContent, MenuRowEmphasis, MenuRowLayout};
 use iced::{
     Alignment, Element, Subscription,
-    widget::{Row, Space, row},
+    widget::{Row, row},
 };
 use sottomano_panel_nodes::group_indicators::{
     node_tree::{
@@ -15,7 +15,7 @@ use sottomano_surfaces::{
     hover_cards::latest_source_value::LatestSourceValue,
     icon_catalog::drawable_icon_catalog::IconCatalog,
     indicator_group_identity::{IndicatorGroupFamily, IndicatorGroupIdentity, NodeName},
-    shell_theme::{menu_row_metrics::menu_metrics, status_look::StatusLook},
+    shell_theme::menu_row_metrics::menu_metrics,
 };
 use sottomano_system_commands::steam_client_pages::{SteamClientPage, open_steam_client_page};
 use sottomano_system_readings::steam_client_files::steam_log_lines::SteamAppId;
@@ -118,13 +118,9 @@ impl SteamGame {
         config: &Config,
         icon_catalog: &IconCatalog,
     ) -> Element<'node, SteamGameMessage> {
-        match icon_catalog.drawable_icon(&steam_game_icon_request(self.app_id)) {
-            Some(drawable_icon) => drawable_icon.handle.view(
-                config.theme.font.icon_size_px,
-                StatusLook::default().activity.image_opacity(),
-            ),
-            None => Space::new().into(),
-        }
+        icon_catalog
+            .drawable_icon(&steam_game_icon_request(self.app_id))
+            .view(config.theme.font.icon_size_px, config)
     }
 
     fn headline_view<'node>(

@@ -124,7 +124,13 @@ impl<Routed> From<ToastCard<'_, Routed>> for Element<'_, NotificationMessage> {
         let mut body_row = Row::new()
             .spacing(card.config.theme.spacing.group_gap)
             .align_y(Alignment::Center);
-        if let Some(icon) = icon_slot(&card.notif.icons, card.icon_catalog, card.reveal, text) {
+        if let Some(icon) = icon_slot(
+            &card.notif.icons,
+            card.icon_catalog,
+            card.config,
+            card.reveal,
+            text,
+        ) {
             body_row = body_row.push(icon);
         }
         body_row = body_row.push(card.column(text));
@@ -282,6 +288,7 @@ impl<Routed> ToastCard<'_, Routed> {
             column = column.push(preview_widget(
                 icon,
                 self.icon_catalog,
+                self.config,
                 TOAST_PREVIEW_MAX_HEIGHT_PX,
                 self.reveal,
                 text,

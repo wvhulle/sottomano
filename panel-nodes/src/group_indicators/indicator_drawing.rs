@@ -38,10 +38,7 @@ impl NodeIcon {
             NodeIcon::Glyph(glyph) => {
                 Some(status_glyph(*glyph, look, config.theme.font.icon_size_px))
             }
-            NodeIcon::Image(handle) => Some(handle.view(
-                config.theme.font.icon_size_px,
-                look.activity.image_opacity(),
-            )),
+            NodeIcon::Image(handle) => Some(handle.view(config.theme.font.icon_size_px)),
             NodeIcon::Absent => None,
         }
     }

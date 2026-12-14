@@ -19,7 +19,7 @@ use sottomano_surfaces::{
     icon_catalog::drawable_icon_catalog::IconCatalog,
     menu_handles::node_key::NodeKey,
     shell_theme::{
-        engaged_looks::{drawable_looks, glyph_looks},
+        engaged_looks::{glyph_looks, shown_icon_looks},
         menu_row_metrics::menu_metrics,
         status_look::StatusLook,
     },
@@ -76,10 +76,12 @@ fn app_entry<'view>(
 ) -> MenuEntry<'view, NodeKey, GroupEvent> {
     let icon_size_px = config.theme.font.icon_size_px;
     let content = MenuRowContent::new(app.name.clone());
-    let content = match icon_catalog.drawable_icon(&app_icon_request(&app.app_id)) {
-        Some(drawable_icon) => content.icon(drawable_looks(drawable_icon.clone(), icon_size_px)),
-        None => content,
-    };
+    let content = content.icon(shown_icon_looks(
+        icon_catalog
+            .drawable_icon(&app_icon_request(&app.app_id))
+            .shown(config),
+        icon_size_px,
+    ));
     let content = match jump_button(launcher_menu, app, config) {
         Some(jump_button) => content.value(jump_button),
         None => content,
@@ -128,19 +130,6 @@ fn submenu_header<'view>(
     .view(header_layout, menu_metrics(config))
 }
 
-fn app_rows_layout<'app>(
-    apps: impl IntoIterator<Item = &'app LaunchableApp>,
-    icon_catalog: &IconCatalog,
-) -> MenuRowLayout {
-    let icon_column = IconColumn::shared_by(apps.into_iter().map(|app| {
-        match icon_catalog.drawable_icon(&app_icon_request(&app.app_id)) {
-            Some(_) => IconColumn::Reserved,
-            None => IconColumn::Omitted,
-        }
-    }));
-    MenuRowLayout::in_panel(icon_column)
-}
-
 #[must_use]
 pub fn app_launcher_entries<'view>(
     launcher_menu: &AppLauncherMenu,
@@ -150,7 +139,7 @@ pub fn app_launcher_entries<'view>(
     output: &str,
     card_view: &dyn Fn(Vec<Section>) -> Option<Element<'view, GroupEvent>>,
 ) -> Vec<MenuEntry<'view, NodeKey, GroupEvent>> {
-    let frequent_layout = app_rows_layout(launcher_menu.frequent_apps_on(output), icon_catalog);
+    let frequent_layout = MenuRowLayout::in_panel(IconColumn::Reserved);
     let frequent_entries: Vec<_> = launcher_menu
         .frequent_apps_on(output)
         .map(|app| {
@@ -182,7 +171,7 @@ pub fn app_launcher_entries<'view>(
         .iter()
         .filter(|group| !group.shown_apps.is_empty())
         .map(|group| {
-            let category_layout = app_rows_layout(&group.shown_apps, icon_catalog);
+            let category_layout = MenuRowLayout::in_panel(IconColumn::Reserved);
             MenuSubmenu::new(
                 NodeKey::LauncherSubmenu(AppLauncherSubmenu::Category(group.category)),
                 submenu_header(

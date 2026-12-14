@@ -5,9 +5,10 @@ use sottomano_system_readings::{
     desktop_windows_apps::{desktop_entries::DesktopEntries, workspace_window_snapshot},
     theme_icons::icon_requests::{app_icon_request, window_theme_icon_request},
 };
+use sottomano_toml_config::Config;
 
 use crate::icon_catalog::{
-    drawable_icon_catalog::{DrawableIcon, IconCatalog},
+    drawable_icon_catalog::{IconCatalog, IconLookup},
     favicons::Favicons,
 };
 
@@ -24,7 +25,7 @@ impl<'assets> WindowAssets<'assets> {
     pub fn icon_for(
         &self,
         window_entry: &workspace_window_snapshot::WinEntry,
-    ) -> Option<&'assets DrawableIcon> {
+    ) -> IconLookup<'assets> {
         resolved_window_icon(self.icon_catalog, window_entry)
     }
 }
@@ -33,29 +34,38 @@ impl<'assets> WindowAssets<'assets> {
 pub fn window_icon<'view, Message: 'view>(
     favicons: &Favicons,
     favicon_key: Option<&str>,
-    icon: Option<&DrawableIcon>,
+    icon: IconLookup<'_>,
     side: f32,
-    opacity: f32,
-) -> Option<Element<'view, Message>> {
+    config: &Config,
+) -> Element<'view, Message> {
     if let Some(favicon) = favicon_key.and_then(|key| favicons.cached.get(key)) {
-        return Some(favicon.view(side, opacity));
+        return favicon.view(side);
     }
-    Some(icon?.view(side, opacity))
+    icon.view(side, config)
 }
 
 #[must_use]
 pub fn resolved_window_icon<'assets>(
     icon_catalog: &'assets IconCatalog,
     window_entry: &workspace_window_snapshot::WinEntry,
-) -> Option<&'assets DrawableIcon> {
+) -> IconLookup<'assets> {
     window_entry
         .icon_candidates()
         .into_iter()
-        .find_map(|candidate| {
+        .map(|candidate| {
             let request = match candidate {
                 IconCandidate::Theme(icon_name) => window_theme_icon_request(&icon_name),
                 IconCandidate::AppId(app_id) => app_icon_request(&app_id),
             };
             icon_catalog.drawable_icon(&request)
+        })
+        .fold(IconLookup::Missing, |found, candidate| {
+            match (found, candidate) {
+                (IconLookup::Drawable(icon), _) | (_, IconLookup::Drawable(icon)) => {
+                    IconLookup::Drawable(icon)
+                }
+                (IconLookup::Pending, _) | (_, IconLookup::Pending) => IconLookup::Pending,
+                (IconLookup::Missing, IconLookup::Missing) => IconLookup::Missing,
+            }
         })
 }

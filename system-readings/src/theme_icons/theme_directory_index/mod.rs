@@ -11,7 +11,7 @@ use futures::{StreamExt, stream};
 use index_theme_metadata::{ThemeMetadata, parsed_theme_metadata};
 use tokio::fs;
 
-pub const FALLBACK_THEME_NAME: &str = "hicolor";
+const SPECIFICATION_BASE_THEME: &str = "hicolor";
 const DEFAULT_DATA_DIRECTORIES: &str = "/usr/local/share:/usr/share";
 const ICON_FILE_EXTENSIONS: [&str; 3] = ["png", "svg", "xpm"];
 const DIRECTORY_LISTINGS_IN_FLIGHT: usize = 16;
@@ -38,6 +38,7 @@ pub struct IndexedTheme {
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct ThemeDirectoryIndex {
     pub searched_themes: Vec<IndexedTheme>,
+    pub missing_themes: Vec<String>,
     pub unthemed_pixmaps: HashMap<String, PathBuf>,
 }
 
@@ -49,6 +50,8 @@ pub struct IconSearchRoots {
 
 #[derive(Debug, thiserror::Error)]
 pub enum ThemeIndexError {
+    #[error("the icon theme {theme_name} is not installed")]
+    NotInstalled { theme_name: String },
     #[error("cannot read icon theme file {file}: {read_failure}")]
     UnreadableThemeFile {
         file: PathBuf,
@@ -122,7 +125,10 @@ pub async fn indexed_icon_theme(
     theme_name: String,
     search_roots: IconSearchRoots,
 ) -> Result<ThemeDirectoryIndex, ThemeIndexError> {
-    let declared_themes = declared_theme_chain(theme_name, &search_roots.theme_roots).await?;
+    let DeclaredChain {
+        declared_themes,
+        missing_themes,
+    } = declared_theme_chain(theme_name, &search_roots.theme_roots).await?;
     let mut planned_listings = Vec::new();
     for (theme_position, declared_theme) in declared_themes.iter().enumerate() {
         let theme_directories =
@@ -197,6 +203,7 @@ pub async fn indexed_icon_theme(
     )?;
     Ok(ThemeDirectoryIndex {
         searched_themes,
+        missing_themes,
         unthemed_pixmaps,
     })
 }
@@ -223,13 +230,22 @@ async fn installed_theme_directories(
     Ok(theme_directories)
 }
 
+struct DeclaredChain {
+    declared_themes: Vec<DeclaredTheme>,
+    missing_themes: Vec<String>,
+}
+
 async fn declared_theme_chain(
     theme_name: String,
     theme_roots: &[PathBuf],
-) -> Result<Vec<DeclaredTheme>, ThemeIndexError> {
-    let mut queued_themes = VecDeque::from([theme_name, FALLBACK_THEME_NAME.to_owned()]);
+) -> Result<DeclaredChain, ThemeIndexError> {
+    if theme_metadata(&theme_name, theme_roots).await? == ThemeMetadataLookup::NotInstalled {
+        return Err(ThemeIndexError::NotInstalled { theme_name });
+    }
+    let mut queued_themes = VecDeque::from([theme_name, SPECIFICATION_BASE_THEME.to_owned()]);
     let mut visited_themes = HashSet::new();
     let mut declared_themes = Vec::new();
+    let mut missing_themes = Vec::new();
     while let Some(next_theme) = queued_themes.pop_front() {
         if !visited_themes.insert(next_theme.clone()) {
             continue;
@@ -246,12 +262,13 @@ async fn declared_theme_chain(
                     metadata,
                 });
             }
-            ThemeMetadataLookup::NotInstalled => {
-                tracing::debug!(theme_name = %next_theme, "icon theme: not installed");
-            }
+            ThemeMetadataLookup::NotInstalled => missing_themes.push(next_theme),
         }
     }
-    Ok(declared_themes)
+    Ok(DeclaredChain {
+        declared_themes,
+        missing_themes,
+    })
 }
 
 async fn theme_metadata(

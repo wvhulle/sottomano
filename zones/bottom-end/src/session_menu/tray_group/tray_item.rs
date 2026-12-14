@@ -1,5 +1,4 @@
 use corredo::{
-    engagement::Engagement,
     popovers::{MenuRow, MenuRowContent},
     press_actions::MouseGesture,
 };
@@ -10,34 +9,26 @@ use sottomano_panel_nodes::group_indicators::node_tree::{
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
-    glyph_icons::{
-        icon_glyph::IconGlyph,
-        phosphor::{Phosphor, Weight},
-    },
     hover_cards::{
         hover_card_body::{Caption, SectionBody, SectionContent, shown_hover_card::HoverCard},
         latest_source_value::LatestSourceValue,
     },
-    icon_catalog::drawable_icon_catalog::{DrawableIcon, DrawableIconSources, IconFreshness},
+    icon_catalog::drawable_icon_catalog::{DrawableIcon, DrawableIconSources, ShownIcon},
     indicator_group_identity::NodeName,
-    shell_theme::{
-        engaged_looks::status_glyph, menu_row_metrics::menu_metrics, status_look::StatusLook,
-    },
+    shell_theme::menu_row_metrics::menu_metrics,
 };
 use sottomano_system_readings::{
     desktop_windows_apps::{
-        status_notifier_tray::{Status, TrayItem, TrayItemIcon, TrayTooltip},
+        status_notifier_tray::{TrayItem, TrayItemIcon, TrayTooltip},
         window_edge_placement::{Placement, WindowOwner},
     },
     system_protocol_clients::dbus_desktop_buses::OwnerProcess,
-    theme_icons::icon_requests::{IconRequest, ItemThemePath, tray_item_icon_request},
+    theme_icons::icon_requests::tray_item_icon_request,
 };
 use sottomano_toml_config::{
     Config,
     panel_menus::session_menu::tray::{ClickAction, TrayRule},
 };
-
-const UNIDENTIFIED_APP_ICON: &str = "application-x-executable";
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 enum TrayItemWindow {
@@ -95,29 +86,24 @@ fn tray_gesture<'node>(
     })
 }
 
-pub(super) fn unidentified_tray_icon_request() -> IconRequest {
-    tray_item_icon_request(UNIDENTIFIED_APP_ICON, &ItemThemePath::Unset)
-}
-
-fn tray_item_drawable(
+fn tray_item_icon(
     icon_sources: DrawableIconSources<'_>,
     tray_item_icon: &TrayItemIcon,
-) -> Option<DrawableIcon> {
-    let catalog_drawable =
-        |request: &IconRequest| icon_sources.icon_catalog.drawable_icon(request).cloned();
-    let unidentified_drawable = || catalog_drawable(&unidentified_tray_icon_request());
+    config: &Config,
+) -> ShownIcon {
     match tray_item_icon {
-        TrayItemIcon::Pixmap(pixels) => Some(DrawableIcon {
+        TrayItemIcon::Pixmap(pixels) => ShownIcon::Drawable(DrawableIcon {
             handle: icon_sources.pixmap_handles.pixmap_handle(pixels),
             design_side_px: pixels.width().max(pixels.height()) as f32,
-            freshness: IconFreshness::Current,
         }),
         TrayItemIcon::Named {
             icon_name,
             item_theme_path,
-        } => catalog_drawable(&tray_item_icon_request(icon_name, item_theme_path))
-            .or_else(unidentified_drawable),
-        TrayItemIcon::NoIcon => unidentified_drawable(),
+        } => icon_sources
+            .icon_catalog
+            .drawable_icon(&tray_item_icon_request(icon_name, item_theme_path))
+            .shown(config),
+        TrayItemIcon::NoIcon => ShownIcon::Missing,
     }
 }
 
@@ -176,13 +162,6 @@ impl TrayItemRow {
     pub fn item_row_name(item: &TrayItem) -> NodeName {
         NodeName::Named(item.name.clone().into())
     }
-
-    fn status_look(item: &TrayItem) -> StatusLook {
-        StatusLook::default().engaged_as(match item.status {
-            Status::NeedsAttention => Engagement::Engaged,
-            _ => Engagement::AtRest,
-        })
-    }
 }
 
 impl PanelNode for TrayItemRow {
@@ -201,39 +180,24 @@ impl PanelNode for TrayItemRow {
         fn icon_view<'node>(
             config: &Config,
             from_parent: TrayRowFromParent<'_>,
-            look: StatusLook,
         ) -> Element<'node, TrayItemMessage> {
-            match tray_item_drawable(from_parent.icon_sources, &from_parent.item.icon) {
-                Some(drawable_icon) => drawable_icon.handle.view(
-                    config.theme.font.icon_size_px,
-                    look.activity.image_opacity(),
-                ),
-                None => status_glyph(
-                    IconGlyph::from(Phosphor::Question(Weight::Regular)),
-                    look,
-                    config.theme.font.icon_size_px,
-                ),
-            }
+            tray_item_icon(from_parent.icon_sources, &from_parent.item.icon, config)
+                .view(config.theme.font.icon_size_px)
         }
 
-        let look = Self::status_look(from_parent.item);
         match placement {
             DrawPlacement::MenuRow(layout) | DrawPlacement::MenuHeader(layout) => self
                 .gestures(config, from_parent)
                 .menu_row(MenuRow::new(
                     MenuRowContent::new(Self::item_row_name(from_parent.item).to_string())
-                        .icon(move |engagement| {
-                            icon_view(config, from_parent, look.engaged_as(engagement))
-                        })
+                        .icon(move |_engagement| icon_view(config, from_parent))
                         .toggles(self.state.toggles(config, parent_state)),
                 ))
                 .view(layout, menu_metrics(config)),
-            DrawPlacement::PanelItem => PanelItem::new(icon_view(config, from_parent, look))
+            DrawPlacement::PanelItem => PanelItem::new(icon_view(config, from_parent))
                 .pressed_by(self.gestures(config, from_parent))
                 .view(&self.state, parent_state, config),
-            DrawPlacement::Handle(engagement) => {
-                icon_view(config, from_parent, look.engaged_as(engagement))
-            }
+            DrawPlacement::Handle(_) => icon_view(config, from_parent),
         }
     }
 

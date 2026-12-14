@@ -6,7 +6,8 @@ use sottomano_panel_menus::panel_menus::menu_routing::PanelMenusMessage;
 use sottomano_panel_nodes::group_indicators::node_tree::NodeStateMessage;
 use sottomano_surfaces::{
     hover_cards::hover_card_transition::CardRetention,
-    notification_toasts::toast_updates::StoppedChangeWatch,
+    icon_catalog::drawable_icon_catalog::{CatalogUpdate, ThemeReport},
+    notification_toasts::{ongoing_toast::OngoingKey, toast_updates::StoppedChangeWatch},
 };
 use sottomano_system_readings::{
     desktop_windows_apps::desktop_entry_changes,
@@ -30,14 +31,23 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
             Message::ReloadDesktopEntries => {
                 Task::perform(desktop_entry_changes::load(), Message::DesktopEntriesLoaded)
             }
-            Message::IconThemeChanged(theme_name) => self
+            Message::IconThemeChanged(Ok(theme_name)) => self
                 .icon_catalog
                 .reindex(theme_name)
                 .map(Message::IconCatalog),
-            Message::IconCatalog(catalog_message) => self
-                .icon_catalog
-                .update(catalog_message, &self.desktop_entries)
-                .map(Message::IconCatalog),
+            Message::IconThemeChanged(Err(setting_failure)) => {
+                let theme_report = self.icon_catalog.fail_setting(setting_failure);
+                self.report_icon_theme(theme_report)
+            }
+            Message::IconCatalog(catalog_message) => {
+                let CatalogUpdate { task, theme_report } = self
+                    .icon_catalog
+                    .update(catalog_message, &self.desktop_entries);
+                Task::batch([
+                    task.map(Message::IconCatalog),
+                    self.report_icon_theme(theme_report),
+                ])
+            }
             Message::FaviconsResolved(raw) => {
                 self.favicons.merge(raw).map(Message::FaviconsResolved)
             }
@@ -169,4 +179,23 @@ enum BusLoss {
 fn stop_on_bus_loss(loss: &BusLoss) -> ! {
     tracing::error!(cause = %loss, "desktop D-Bus lost, the shell stops");
     process::exit(i32::from(BUS_LOST_EXIT_CODE))
+}
+
+impl<Backend: CompositorBackend> DesktopShell<Backend> {
+    fn report_icon_theme(&mut self, theme_report: ThemeReport) -> Task<Message> {
+        match theme_report {
+            ThemeReport::Unchanged => Task::none(),
+            ThemeReport::Healthy => self
+                .notifications
+                .withdraw_ongoing(&OngoingKey::IconTheme, &self.config, self.clock.instant)
+                .map(Message::from),
+            ThemeReport::Problem(problem) => {
+                tracing::error!(cause = %problem, "icon theme problem");
+                let problem_toast = self
+                    .notifications
+                    .icon_theme_problem_toast(&problem, self.clock.wall);
+                self.admit_toast(problem_toast)
+            }
+        }
+    }
 }

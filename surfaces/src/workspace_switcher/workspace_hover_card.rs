@@ -16,7 +16,10 @@ use crate::{
             WorkspacePreview,
         },
     },
-    icon_catalog::{drawable_icon_catalog::IconCatalog, window_icons::resolved_window_icon},
+    icon_catalog::{
+        drawable_icon_catalog::{IconCatalog, IconLookup},
+        window_icons::resolved_window_icon,
+    },
     workspace_switcher::captured_window_images::CapturedWindowImages,
 };
 
@@ -142,8 +145,9 @@ fn preview_tile(
         window: window.id,
         caption: window.caption.clone(),
         icon: match resolved_window_icon(icon_catalog, window) {
-            Some(icon) => TileIcon::Resolved(icon.clone()),
-            None => TileIcon::Unresolved,
+            IconLookup::Drawable(icon) => TileIcon::Resolved(icon.clone()),
+            IconLookup::Pending => TileIcon::Pending,
+            IconLookup::Missing => TileIcon::Missing,
         },
         tile_size: Size::new(
             window.layout.tile_size.0 as f32,

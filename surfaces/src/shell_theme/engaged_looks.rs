@@ -4,7 +4,7 @@ use sottomano_toml_config::theme::font::ResolvedFont;
 
 use crate::{
     glyph_icons::icon_glyph::IconGlyph,
-    icon_catalog::drawable_icon_catalog::DrawableIcon,
+    icon_catalog::drawable_icon_catalog::ShownIcon,
     shell_theme::{
         status_look::{Activity, StatusLook},
         themed_text::{panel_text, resolved_font_faces},
@@ -30,11 +30,11 @@ pub fn glyph_looks<'view, Message: 'view>(
     move |engagement| status_glyph(glyph, look.engaged_as(engagement), side_px)
 }
 
-pub fn drawable_looks<'view, Message: 'view>(
-    icon: DrawableIcon,
+pub fn shown_icon_looks<'view, Message: 'view>(
+    icon: ShownIcon,
     side_px: f32,
 ) -> impl Fn(Engagement) -> Element<'view, Message> + 'view {
-    move |engagement| icon.view(side_px, image_opacity(engagement))
+    move |_engagement| icon.view(side_px)
 }
 
 pub fn label_looks<'view, Message: 'view>(
@@ -50,12 +50,4 @@ pub fn label_looks<'view, Message: 'view>(
             Activity::Off | Activity::Pending | Activity::On => label_text.into(),
         }
     }
-}
-
-#[must_use]
-pub fn image_opacity(engagement: Engagement) -> f32 {
-    StatusLook::default()
-        .engaged_as(engagement)
-        .activity
-        .image_opacity()
 }

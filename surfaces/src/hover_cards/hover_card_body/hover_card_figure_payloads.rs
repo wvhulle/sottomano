@@ -65,7 +65,8 @@ pub enum TileThumbnail {
 
 #[derive(Debug, Clone, PartialEq)]
 pub enum TileIcon {
-    Unresolved,
+    Pending,
+    Missing,
     Resolved(DrawableIcon),
 }
 

@@ -3,7 +3,7 @@ use std::{mem, sync::Arc};
 use iced::{Task, font};
 use sottomano_compositor_model::compositor_backend::CompositorBackend;
 use sottomano_surfaces::{
-    notification_toasts::toast_updates::StoppedChangeWatch,
+    notification_toasts::{ongoing_toast::OngoingKey, toast_updates::StoppedChangeWatch},
     shell_theme::{
         configured_theme::configured_theme, themed_text::point_generic_font_families_at,
     },
@@ -53,7 +53,7 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
         self.retheme_for_scheme(current_scheme);
         Task::batch([
             self.notifications
-                .withdraw_config_error(&self.config, self.clock.instant)
+                .withdraw_ongoing(&OngoingKey::ConfigFile, &self.config, self.clock.instant)
                 .map(Message::from),
             self.adopt_fonts(&previous.theme),
             self.adopt_panel_geometry(&previous),

@@ -11,6 +11,7 @@ use sottomano_toml_config::Config;
 use super::window_row_presentation::WindowSlotPresentation;
 use crate::{
     icon_catalog::{
+        drawable_icon_catalog::IconLookup,
         icon_handle::IconHandle,
         window_icons::{WindowAssets, window_icon},
     },
@@ -43,8 +44,8 @@ fn window_group_identity<'window>(
     let heading_icon = match window_entry.caption.favicon_key() {
         Some(favicon_key) => HeadingIcon::Favicon(favicon_key),
         None => match icons.icon_for(window_entry) {
-            Some(drawable_icon) => HeadingIcon::AppIcon(&drawable_icon.handle),
-            None => HeadingIcon::Bare,
+            IconLookup::Drawable(drawable_icon) => HeadingIcon::AppIcon(&drawable_icon.handle),
+            IconLookup::Pending | IconLookup::Missing => HeadingIcon::Bare,
         },
     };
     WindowGroupIdentity::Keyed {
@@ -187,13 +188,13 @@ pub(super) fn keyed_group_heading<'view>(
     let icon = window_entry
         .group_key()
         .filter(|group_key| GroupIconPlacement::from(*group_key) == GroupIconPlacement::OnHeading)
-        .and_then(|_| {
+        .map(|_| {
             window_icon(
                 icons.favicons,
                 window_entry.caption.favicon_key(),
                 icons.icon_for(window_entry),
                 config.theme.font.icon_size_px,
-                1.0,
+                config,
             )
         });
     Some(

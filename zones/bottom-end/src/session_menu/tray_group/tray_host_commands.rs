@@ -19,9 +19,7 @@ use sottomano_system_readings::{
 };
 use sottomano_toml_config::Config;
 
-use super::{
-    TrayGroup, TrayHostConnection, TrayMessage, tray_item::unidentified_tray_icon_request,
-};
+use super::{TrayGroup, TrayHostConnection, TrayMessage};
 
 impl TrayGroup {
     #[must_use]
@@ -43,7 +41,6 @@ impl TrayGroup {
                     .into_iter()
                     .chain(menu_node_icon_requests(&item.menu, menu_icon_side_px))
             })
-            .chain([unidentified_tray_icon_request()])
             .collect()
     }
 

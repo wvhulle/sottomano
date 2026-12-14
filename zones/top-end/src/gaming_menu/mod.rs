@@ -6,7 +6,7 @@ pub mod steam_games_group;
 use sottomano_panel_nodes::group_menus::group_menu_view::MenuHandleBadge;
 use sottomano_surfaces::{
     glyph_icons::phosphor::{Phosphor, Weight},
-    icon_catalog::drawable_icon_catalog::IconCatalog,
+    icon_catalog::drawable_icon_catalog::{IconCatalog, IconLookup},
 };
 
 use self::{
@@ -26,11 +26,12 @@ impl GamingMenu {
     #[must_use]
     pub fn handle_badge(&self, icon_catalog: &IconCatalog) -> MenuHandleBadge {
         if let Some(running_game_icon) = self.steam_games_group.running_game_icon_request() {
-            return icon_catalog
-                .drawable_icon(&running_game_icon)
-                .map_or(MenuHandleBadge::Unbadged, |drawable_icon| {
+            return match icon_catalog.drawable_icon(&running_game_icon) {
+                IconLookup::Drawable(drawable_icon) => {
                     MenuHandleBadge::ImageBadged(drawable_icon.handle.clone())
-                });
+                }
+                IconLookup::Pending | IconLookup::Missing => MenuHandleBadge::Unbadged,
+            };
         }
         match self.steam_downloads_group.download_activity() {
             SteamDownloadActivity::Downloading => {

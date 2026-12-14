@@ -16,8 +16,7 @@ use sottomano_surfaces::{
     icon_catalog::{icon_handle::IconHandle, window_icons::WindowAssets},
     menu_handles::node_key::NodeKey,
     shell_theme::{
-        engaged_looks::{image_opacity, status_glyph},
-        shell_layer_appearance::LayerAppearance,
+        engaged_looks::status_glyph, shell_layer_appearance::LayerAppearance,
         status_look::StatusLook,
     },
 };
@@ -107,13 +106,12 @@ impl<'model> TopicMenuNode<'model> {
             let topic_glyph = status_glyph(IconGlyph::from(topic.glyph()), state, icon_size);
             match &handle_badge {
                 MenuHandleBadge::Unbadged => topic_glyph,
-                MenuHandleBadge::ImageBadged(badge_image) => row![
-                    topic_glyph,
-                    badge_image.view(icon_size, image_opacity(engagement))
-                ]
-                .spacing(icon_size * 0.25)
-                .align_y(Alignment::Center)
-                .into(),
+                MenuHandleBadge::ImageBadged(badge_image) => {
+                    row![topic_glyph, badge_image.view(icon_size)]
+                        .spacing(icon_size * 0.25)
+                        .align_y(Alignment::Center)
+                        .into()
+                }
                 MenuHandleBadge::Badged(badge_glyph) => row![
                     topic_glyph,
                     status_glyph(

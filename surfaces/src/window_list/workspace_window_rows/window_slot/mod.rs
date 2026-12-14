@@ -355,12 +355,12 @@ impl WindowSlot<'_> {
         &self,
         icons: WindowAssets<'view>,
     ) -> Option<Element<'view, WindowListInteraction>> {
-        window_icon(
+        Some(window_icon(
             icons.favicons,
             self.window_entry.caption.favicon_key(),
             icons.icon_for(self.window_entry),
             self.slot_context.config.theme.font.icon_size_px,
-            self.opacity,
-        )
+            self.slot_context.config,
+        ))
     }
 }

@@ -171,9 +171,7 @@ impl PanelNode for PlayingTrack {
                 None => StatusLook::default(),
             };
             match &row_input.cover_art {
-                SessionCoverArt::Loaded(art) => {
-                    art.handle.view(size, look.activity.image_opacity())
-                }
+                SessionCoverArt::Loaded(art) => art.handle.view(size),
                 SessionCoverArt::NotLoaded => status_glyph(
                     IconGlyph::from(Phosphor::VinylRecord(Weight::Regular)),
                     look,

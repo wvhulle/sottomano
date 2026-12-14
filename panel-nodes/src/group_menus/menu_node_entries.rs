@@ -10,10 +10,10 @@ use iced::Element;
 use sottomano_surfaces::{
     icon_catalog::{
         crisp_icon_size::crisp_icon_side_px,
-        drawable_icon_catalog::{DrawableIcon, DrawableIconSources, IconFreshness},
+        drawable_icon_catalog::{DrawableIcon, DrawableIconSources, ShownIcon},
     },
     menu_handles::node_key::NodeKey,
-    shell_theme::{engaged_looks::drawable_looks, menu_row_metrics::menu_metrics},
+    shell_theme::{engaged_looks::shown_icon_looks, menu_row_metrics::menu_metrics},
 };
 use sottomano_system_readings::{
     desktop_windows_apps::application_menu_nodes::{
@@ -28,21 +28,25 @@ fn menu_row_icon<Message: 'static>(
     menu_item_icon: &MenuItemIcon,
     config: &Config,
 ) -> Option<impl Fn(Engagement) -> Element<'static, Message> + 'static> {
-    let drawable_icon = match menu_item_icon {
+    let shown_icon = match menu_item_icon {
         MenuItemIcon::NoIcon => return None,
         MenuItemIcon::Named(icon_name) => icon_sources
             .icon_catalog
-            .drawable_icon(&menu_row_icon_request(icon_name, menu_icon_side_px(config)))?
-            .clone(),
-        MenuItemIcon::Embedded(pixels) => DrawableIcon {
+            .drawable_icon(&menu_row_icon_request(icon_name, menu_icon_side_px(config)))
+            .shown(config),
+        MenuItemIcon::Embedded(pixels) => ShownIcon::Drawable(DrawableIcon {
             handle: icon_sources.pixmap_handles.pixmap_handle(pixels),
             design_side_px: pixels.width().max(pixels.height()) as f32,
-            freshness: IconFreshness::Current,
-        },
+        }),
     };
-    let shown_side_px =
-        crisp_icon_side_px(drawable_icon.design_side_px, config.theme.font.icon_size_px);
-    Some(drawable_looks(drawable_icon, shown_side_px))
+    let icon_size_px = config.theme.font.icon_size_px;
+    let shown_side_px = match &shown_icon {
+        ShownIcon::Drawable(drawable_icon) => {
+            crisp_icon_side_px(drawable_icon.design_side_px, icon_size_px)
+        }
+        ShownIcon::Pending { .. } | ShownIcon::Missing => icon_size_px,
+    };
+    Some(shown_icon_looks(shown_icon, shown_side_px))
 }
 
 #[must_use]

@@ -15,6 +15,7 @@ use super::{
 };
 use crate::{
     hover_cards::PopupMessage,
+    icon_catalog::drawable_icon_catalog::IconThemeProblem,
     notification_toasts::{
         ToastLayerHost,
         ongoing_toast::{OngoingKey, OngoingToast, ToastBody},
@@ -91,10 +92,34 @@ impl<Routed: ToastLayerHost> NotificationLayer<Routed> {
         )
     }
 
-    pub fn withdraw_config_error(&mut self, config: &Config, now: Instant) -> Task<Routed> {
+    #[must_use]
+    pub fn icon_theme_problem_toast(
+        &self,
+        problem: &IconThemeProblem,
+        raised_at: SystemTime,
+    ) -> ToastContent<Routed> {
+        self.ongoing_content(
+            OngoingToast::new(
+                "Icon theme".into(),
+                OngoingKey::IconTheme,
+                Severity::Critical,
+                Cow::Owned(problem.to_string()),
+                raised_at,
+                Routed::from(PopupMessage::CopyText(problem.to_string())),
+            )
+            .with_body(html! { (problem) }),
+        )
+    }
+
+    pub fn withdraw_ongoing(
+        &mut self,
+        key: &OngoingKey,
+        config: &Config,
+        now: Instant,
+    ) -> Task<Routed> {
         let shown: Vec<u32> = self
             .showing()
-            .filter(|notif| notif.ongoing_key() == Some(&OngoingKey::ConfigFile))
+            .filter(|notif| notif.ongoing_key() == Some(key))
             .map(|toast| toast.data.id)
             .collect();
         self.close_all(shown, close_reason::CLOSED_BY_CALL, config, now)

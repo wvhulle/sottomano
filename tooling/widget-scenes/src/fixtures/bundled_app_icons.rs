@@ -1,7 +1,7 @@
 use std::path::Path;
 
 use sottomano_surfaces::icon_catalog::{
-    drawable_icon_catalog::{DrawableIcon, IconFreshness, SeededIcon},
+    drawable_icon_catalog::{DrawableIcon, SeededIcon},
     icon_handle::IconHandle,
 };
 use sottomano_system_readings::theme_icons::icon_requests::{APP_ICON_SIDE_PX, app_icon_request};
@@ -14,7 +14,6 @@ pub fn bundled_app_icon(app_id: &str) -> SeededIcon {
         drawable_icon: DrawableIcon {
             handle: IconHandle::at(&Path::new(SHOWCASE_APP_ICONS).join(format!("{app_id}.svg"))),
             design_side_px: f32::from(APP_ICON_SIDE_PX),
-            freshness: IconFreshness::Current,
         },
     }
 }

@@ -1,3 +1,5 @@
+use std::iter;
+
 use corredo::theming::{
     background_color, background_strong_color, background_weak_color, danger_color, primary_color,
     secondary_text_color, text_color, thin_outline,
@@ -24,6 +26,7 @@ use crate::{
         },
     },
     icon_catalog::{
+        drawable_icon_catalog::IconLookup,
         favicons::Favicons,
         window_icons::{WindowAssets, window_icon},
     },
@@ -117,15 +120,16 @@ impl<'view> WorkspaceSchematic<'view> {
         let height = (tile.tile_size.height * scale).max(side);
 
         let resolved_icon = match &tile.icon {
-            TileIcon::Resolved(icon) => Some(icon),
-            TileIcon::Unresolved => None,
+            TileIcon::Resolved(icon) => IconLookup::Drawable(icon),
+            TileIcon::Pending => IconLookup::Pending,
+            TileIcon::Missing => IconLookup::Missing,
         };
         let icon = window_icon(
             self.favicons,
             tile.caption.favicon_key(),
             resolved_icon,
             side,
-            1.0,
+            self.config,
         );
         let label = match &tile.caption {
             WindowCaption::Labelled(label) if width >= side * TILE_LABEL_WIDTH_RATIO => {
@@ -134,7 +138,7 @@ impl<'view> WorkspaceSchematic<'view> {
             WindowCaption::Labelled(_) | WindowCaption::Unlabelled => None,
         };
         let caption_row = container(
-            RowWidget::with_children(icon.into_iter().chain(label).collect::<Vec<_>>())
+            RowWidget::with_children(iter::once(icon).chain(label).collect::<Vec<_>>())
                 .spacing(self.config.theme.spacing.item_gap)
                 .align_y(Vertical::Center),
         )

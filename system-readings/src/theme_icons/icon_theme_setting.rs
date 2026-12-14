@@ -7,8 +7,6 @@ use zbus::{
     zvariant::{OwnedValue, Value},
 };
 
-use crate::theme_icons::theme_directory_index::FALLBACK_THEME_NAME;
-
 const INTERFACE_SETTINGS_NAMESPACE: &str = "org.gnome.desktop.interface";
 const ICON_THEME_KEY: &str = "icon-theme";
 
@@ -24,31 +22,37 @@ trait PortalSettings {
     fn setting_changed(&self, namespace: &str, key: &str, value: Value<'_>) -> zbus::Result<()>;
 }
 
-pub fn fallback_icon_theme() -> impl Stream<Item = String> + Send {
-    stream::iter([FALLBACK_THEME_NAME.to_owned()])
+#[derive(Debug, Clone, thiserror::Error)]
+pub enum IconThemeSettingError {
+    #[error("cannot follow the icon theme in the settings portal: {0}")]
+    PortalUnavailable(zbus::Error),
+    #[error("the icon theme setting changed, but the change cannot be read: {0}")]
+    UnreadableChange(zbus::Error),
+    #[error(
+        "the desktop names no icon theme ({INTERFACE_SETTINGS_NAMESPACE} {ICON_THEME_KEY} is \
+         empty)"
+    )]
+    Unnamed,
 }
 
 pub fn icon_theme_changes(
     session_bus: &zbus::Connection,
-) -> impl Stream<Item = String> + Send + use<> {
+) -> impl Stream<Item = Result<String, IconThemeSettingError>> + Send + use<> {
     let session_bus = session_bus.clone();
     stream::once(async move { followed_icon_themes(session_bus).await }).flat_map(
         |followed_themes| match followed_themes {
             Ok(icon_themes) => icon_themes.boxed(),
-            Err(portal_failure) => {
-                tracing::warn!(
-                    %portal_failure,
-                    "icon theme: cannot follow the settings portal, using the fallback theme"
-                );
-                stream::iter([FALLBACK_THEME_NAME.to_owned()]).boxed()
-            }
+            Err(portal_failure) => stream::iter([Err(IconThemeSettingError::PortalUnavailable(
+                portal_failure,
+            ))])
+            .boxed(),
         },
     )
 }
 
 async fn followed_icon_themes(
     session_bus: zbus::Connection,
-) -> zbus::Result<impl Stream<Item = String> + Send> {
+) -> zbus::Result<impl Stream<Item = Result<String, IconThemeSettingError>> + Send> {
     let portal_settings = PortalSettingsProxy::builder(&session_bus)
         .cache_properties(CacheProperties::No)
         .build()
@@ -58,29 +62,26 @@ async fn followed_icon_themes(
         .read_one(INTERFACE_SETTINGS_NAMESPACE, ICON_THEME_KEY)
         .await?;
     let changed_themes = setting_changes.filter_map(|setting_change| {
-        ready(
-            setting_change
-                .args()
-                .inspect_err(|signal_failure| {
-                    tracing::warn!("icon theme: unreadable setting change: {signal_failure}");
-                })
-                .ok()
-                .filter(|changed| {
-                    changed.namespace == INTERFACE_SETTINGS_NAMESPACE
-                        && changed.key == ICON_THEME_KEY
-                })
-                .and_then(|changed| named_icon_theme(&changed.value)),
-        )
+        ready(match setting_change.args() {
+            Err(signal_failure) => {
+                Some(Err(IconThemeSettingError::UnreadableChange(signal_failure)))
+            }
+            Ok(changed)
+                if changed.namespace == INTERFACE_SETTINGS_NAMESPACE
+                    && changed.key == ICON_THEME_KEY =>
+            {
+                Some(named_icon_theme(&changed.value))
+            }
+            Ok(_) => None,
+        })
     });
-    let current_theme_name =
-        named_icon_theme(&current_theme).unwrap_or_else(|| FALLBACK_THEME_NAME.to_owned());
-    Ok(stream::iter([current_theme_name]).chain(changed_themes))
+    Ok(stream::iter([named_icon_theme(&current_theme)]).chain(changed_themes))
 }
 
-fn named_icon_theme(setting_value: &Value<'_>) -> Option<String> {
+fn named_icon_theme(setting_value: &Value<'_>) -> Result<String, IconThemeSettingError> {
     match setting_value {
-        Value::Str(theme_name) if !theme_name.is_empty() => Some(theme_name.to_string()),
+        Value::Str(theme_name) if !theme_name.is_empty() => Ok(theme_name.to_string()),
         Value::Value(boxed_value) => named_icon_theme(boxed_value),
-        _ => None,
+        _ => Err(IconThemeSettingError::Unnamed),
     }
 }

@@ -24,7 +24,7 @@ use sottomano_system_readings::{
         inotify_directory_changes::{WatchTarget, changes},
         peer_subscription::subscribed,
     },
-    theme_icons::icon_theme_setting::{fallback_icon_theme, icon_theme_changes},
+    theme_icons::icon_theme_setting::icon_theme_changes,
 };
 
 use crate::{
@@ -89,9 +89,10 @@ pub fn subscription<Backend: CompositorBackend>(
             .subscription(&state.config)
             .map(Message::PanelMenus),
         Subscription::run(desktop_bus_events).map(Message::DesktopBus),
-        state.desktop_buses.connected_buses().map_or_else(
-            || Subscription::run(fallback_icon_theme).map(Message::IconThemeChanged),
-            |buses| {
+        state
+            .desktop_buses
+            .connected_buses()
+            .map_or_else(Subscription::none, |buses| {
                 Subscription::batch([
                     state
                         .panel_contents
@@ -101,8 +102,7 @@ pub fn subscription<Backend: CompositorBackend>(
                     })
                     .map(Message::IconThemeChanged),
                 ])
-            },
-        ),
+            }),
         close_events().map(Message::WindowClosed),
         listen_with(|event, _status, window| match event {
             iced::Event::Mouse(Event::CursorLeft) => Some(Message::PointerLeft),

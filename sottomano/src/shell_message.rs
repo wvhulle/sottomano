@@ -37,6 +37,7 @@ use sottomano_system_readings::{
     desktop_windows_apps::{app_launch_history::Launch, desktop_entries::DesktopEntries},
     source_loops::ChangeWatchFailure,
     system_protocol_clients::dbus_desktop_buses::DesktopBusEvent,
+    theme_icons::icon_theme_setting::IconThemeSettingError,
 };
 use sottomano_toml_config::{Config, LoadError, screen_edges::Position};
 
@@ -84,7 +85,7 @@ pub enum Message {
     OutputsResolved(HashMap<String, compositor_output_facts::OutputInfo>),
     Output(OutputChange),
     ReloadDesktopEntries,
-    IconThemeChanged(String),
+    IconThemeChanged(Result<String, IconThemeSettingError>),
     PointerDrag(DragMessage),
     CompositorRequestFailed(CompositorRequestFailure),
     WorkspaceSwitcher(WorkspaceSwitcherMessage),

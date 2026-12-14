@@ -111,6 +111,7 @@ pub enum OngoingKey {
         detail: Cow<'static, str>,
     },
     ConfigFile,
+    IconTheme,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
