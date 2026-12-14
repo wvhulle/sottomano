@@ -11,7 +11,9 @@ use sottomano_surfaces::{
 use sottomano_toml_config::Config;
 
 use super::{OpenRouterCreditGroup, OpenRouterCreditMessage};
-use crate::services_menu::{most_used_model::RankingRowFromParent, row_shown};
+use crate::services_menu::{
+    most_used_model::RankingRowFromParent, openrouter_credit_group::CreditSpend, row_shown,
+};
 
 impl OpenRouterCreditGroup {
     #[must_use]
@@ -73,7 +75,7 @@ impl OpenRouterCreditGroup {
         [
             row_shown(
                 place,
-                self.credit_spend.presence(&self.spend),
+                CreditSpend::presence(&self.spend),
                 self.credit_spend.state.effective_pin(&self.state),
             )
             .then(|| {

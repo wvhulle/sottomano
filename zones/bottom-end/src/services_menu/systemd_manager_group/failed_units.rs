@@ -263,7 +263,7 @@ impl PanelNode for FailedUnitsRow {
                     return NodeAction::None;
                 };
                 self.state.raised(
-                    failed_units_alert(failed, config, clock),
+                    &failed_units_alert(failed, config, clock),
                     &self.name(),
                     config,
                     clock,

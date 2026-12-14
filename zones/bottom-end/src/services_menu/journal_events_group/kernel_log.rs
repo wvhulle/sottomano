@@ -284,7 +284,7 @@ impl PanelNode for KernelLog {
                 let alert =
                     NodeAlert::from(kernel_log_state(&live_kernel_occurrences(entries, now)));
                 self.state
-                    .raised(alert, &self.name(), config, clock, parent_state)
+                    .raised(&alert, &self.name(), config, clock, parent_state)
             }
             KernelLogMessage::OpenLog(terminal) => terminal.into(),
             KernelLogMessage::State(message) => self.state.update(message, parent_state),

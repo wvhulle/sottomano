@@ -61,7 +61,7 @@ impl Default for WindowMenuBarSwitch {
         let state = GroupState::from(IndicatorGroupIdentity::sole(
             IndicatorGroupFamily::WindowMenuBarSwitch,
         ));
-        let row_state = |name| IndicatorState::from(state.row_key(NodeName::fixed(name)));
+        let row_state = |name| IndicatorState::from(state.row_key(&NodeName::fixed(name)));
         Self {
             menu_bar_use: MenuBarUseRow {
                 menu_bar_use: WindowMenuBarUse::default(),

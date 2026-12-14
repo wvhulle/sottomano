@@ -58,7 +58,7 @@ pub struct DiscoveryFailureRow {
 }
 
 impl DiscoveryFailureRow {
-    pub fn sections(&self, roster: &LatestSourceValue<GamepadRoster>) -> Vec<Section> {
+    pub fn sections(roster: &LatestSourceValue<GamepadRoster>) -> Vec<Section> {
         vec![
             roster.titled_section("Error", |_| SectionBody {
                 caption: Caption::Uncaptioned,
@@ -134,7 +134,7 @@ impl CardedNode for DiscoveryFailureRow {
         _parent_state: Self::ParentState<'node>,
     ) -> HoverCard {
         self.gestures(config, from_parent)
-            .hover_card(self.sections(from_parent))
+            .hover_card(DiscoveryFailureRow::sections(from_parent))
     }
 }
 
@@ -164,7 +164,7 @@ impl Default for DiscoveryGroup {
         Self {
             failure_row: DiscoveryFailureRow {
                 state: IndicatorState::from(
-                    state.row_key(NodeName::fixed(CONTROLLER_DISCOVERY_NAME)),
+                    state.row_key(&NodeName::fixed(CONTROLLER_DISCOVERY_NAME)),
                 ),
             },
             state,

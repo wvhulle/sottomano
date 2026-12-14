@@ -10,7 +10,13 @@ use sottomano_surfaces::{
 use sottomano_toml_config::Config;
 
 use super::wifi_adapter::{WifiAdapterGroup, WifiAdapterMessage, WifiAdapterReadings};
-use crate::network_menu::interface_address_sections::AddressFamily;
+use crate::network_menu::{
+    interface_address_sections::AddressFamily,
+    wifi_adapters_group::{
+        adapter_address::AdapterAddress, adapter_connection::AdapterConnection,
+        adapter_dns::AdapterDns,
+    },
+};
 
 impl WifiAdapterGroup {
     pub(super) fn placed_rows<'node, Placed>(
@@ -32,7 +38,7 @@ impl WifiAdapterGroup {
                     .map(WifiAdapterMessage::Signal),
             )
         });
-        let connection_row = (self.connection.presence(row_input) == Presence::Listed
+        let connection_row = (AdapterConnection::presence(row_input) == Presence::Listed
             && shown(&self.connection.state))
         .then(|| {
             placed(
@@ -45,7 +51,7 @@ impl WifiAdapterGroup {
         let address_rows = [&self.ipv4_address, &self.ipv6_address]
             .into_iter()
             .filter(|address| {
-                address.presence(row_input) == Presence::Listed && shown(&address.state)
+                AdapterAddress::presence(row_input) == Presence::Listed && shown(&address.state)
             })
             .map(|address| match address.family {
                 AddressFamily::Ipv4 => placed(
@@ -61,15 +67,16 @@ impl WifiAdapterGroup {
                         .map(WifiAdapterMessage::Ipv6Address),
                 ),
             });
-        let dns_row = (self.dns.presence(row_input) == Presence::Listed && shown(&self.dns.state))
-            .then(|| {
-                placed(
-                    &self.dns.state,
-                    self.dns
-                        .view(config, clock, place, input, &self.state)
-                        .map(WifiAdapterMessage::Dns),
-                )
-            });
+        let dns_row = (AdapterDns::presence(row_input) == Presence::Listed
+            && shown(&self.dns.state))
+        .then(|| {
+            placed(
+                &self.dns.state,
+                self.dns
+                    .view(config, clock, place, input, &self.state)
+                    .map(WifiAdapterMessage::Dns),
+            )
+        });
         let all_radios_row = shown(&self.all_radios.state).then(|| {
             placed(
                 &self.all_radios.state,

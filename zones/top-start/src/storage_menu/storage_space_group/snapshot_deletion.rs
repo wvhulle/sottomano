@@ -46,7 +46,6 @@ pub struct SnapshotDeletionState {
 
 impl SnapshotDeletionState {
     fn value_view<'node>(
-        &self,
         config: &'node Config,
         usage: &'node LatestSourceValue<FilesystemUsage>,
     ) -> Element<'node, NodeStateMessage> {
@@ -92,14 +91,14 @@ impl PanelNode for SnapshotDeletionState {
             DrawPlacement::MenuRow(layout) | DrawPlacement::MenuHeader(layout) => MenuRow::new(
                 MenuRowContent::new(self.name().to_string())
                     .icon(move |_engagement| icon_view(config))
-                    .value(self.value_view(config, from_parent))
+                    .value(SnapshotDeletionState::value_view(config, from_parent))
                     .toggles(self.state.toggles(config, parent_state)),
             )
             .view(layout, menu_metrics(config)),
             DrawPlacement::PanelItem => PanelItem::new(icon_view(config))
-                .value(self.value_view(config, from_parent))
+                .value(SnapshotDeletionState::value_view(config, from_parent))
                 .view(&self.state, parent_state, config),
-            DrawPlacement::Handle(_) => self.value_view(config, from_parent),
+            DrawPlacement::Handle(_) => SnapshotDeletionState::value_view(config, from_parent),
         }
     }
 

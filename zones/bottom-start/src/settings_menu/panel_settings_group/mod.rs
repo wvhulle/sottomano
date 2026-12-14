@@ -63,7 +63,7 @@ impl Default for PanelSettingsGroup {
         let state = GroupState::from(IndicatorGroupIdentity::sole(
             IndicatorGroupFamily::PanelSettings,
         ));
-        let row_state = |name| IndicatorState::from(state.row_key(NodeName::fixed(name)));
+        let row_state = |name| IndicatorState::from(state.row_key(&NodeName::fixed(name)));
         let float_offset = SliderControl::new(
             "Float offset",
             0.0..=24.0,
@@ -76,7 +76,7 @@ impl Default for PanelSettingsGroup {
             group_collapsing: defaults.group_collapsing,
             float_offset: SettingSliderRow {
                 state: IndicatorState::from(
-                    state.row_key(NodeName::Named(float_offset.name.clone())),
+                    state.row_key(&NodeName::Named(float_offset.name.clone())),
                 ),
                 slider: float_offset,
             },

@@ -35,10 +35,12 @@ pub fn consumed_compiled_in_compositor<Consumer: CompositorBackendConsumer>(
     display_name: &str,
     consumer: Consumer,
 ) -> Option<Consumer::Outcome> {
-    consumed_backend_where(consumer, |identity| {
+    let Ok(outcome) = consumed_backend_where(consumer, |identity| {
         identity.display_name.eq_ignore_ascii_case(display_name)
-    })
-    .ok()
+    }) else {
+        return None;
+    };
+    Some(outcome)
 }
 
 #[derive(Debug, Clone, Copy)]

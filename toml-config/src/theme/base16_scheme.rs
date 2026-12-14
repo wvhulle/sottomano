@@ -32,7 +32,10 @@ impl Base16Schemes {
 #[derive(Debug, Clone)]
 pub enum PaletteVariants {
     Fixed,
-    FollowColorScheme { dark: Palette, light: Palette },
+    FollowColorScheme {
+        dark: Box<Palette>,
+        light: Box<Palette>,
+    },
 }
 
 #[derive(Debug)]
@@ -162,8 +165,8 @@ impl TryFrom<&Base16Schemes> for PaletteVariants {
         match schemes {
             Base16Schemes::Unused => Ok(PaletteVariants::Fixed),
             Base16Schemes::Paired { dark, light } => Ok(PaletteVariants::FollowColorScheme {
-                dark: scheme_palette(dark)?,
-                light: scheme_palette(light)?,
+                dark: Box::new(scheme_palette(dark)?),
+                light: Box::new(scheme_palette(light)?),
             }),
         }
     }
@@ -171,7 +174,7 @@ impl TryFrom<&Base16Schemes> for PaletteVariants {
 
 #[cfg(test)]
 mod tests {
-    use std::{env, fs, process};
+    use std::{env, fmt::Write, fs, process};
 
     use super::{Base16Schemes, PaletteVariants};
 
@@ -192,8 +195,10 @@ mod tests {
                 ("base0C", "0000cc"),
             ]
             .iter()
-            .map(|(slot_name, digits)| format!("  {slot_name}: \"#{digits}\" # role\n"))
-            .collect::<String>()
+            .fold(String::new(), |mut lines, (slot_name, digits)| {
+                writeln!(lines, "  {slot_name}: \"#{digits}\" # role").unwrap();
+                lines
+            })
         };
         let dark_file = scheme_dir.join("dark.yaml");
         let light_file = scheme_dir.join("light.yaml");

@@ -59,8 +59,8 @@ impl PanelMenus {
         Self {
             location: LatestSourceValue::default(),
             top_start: TopStartZone {
-                hardware: HardwareMenu::new(),
-                storage: StorageMenu::new(),
+                hardware: HardwareMenu::default(),
+                storage: StorageMenu::default(),
                 network: NetworkMenu::new(secrets.tailscale_api_token),
             },
             top_center: TopCenterZone { agenda },

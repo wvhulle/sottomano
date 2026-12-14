@@ -64,7 +64,6 @@ impl<'view, Message: Clone + 'view> MenuRow<'view, Message> {
     }
 
     #[must_use]
-
     pub fn pressed_by(self, gestures: &[Gesture<Message>]) -> Self {
         gestures
             .iter()
@@ -76,6 +75,7 @@ impl<'view, Message: Clone + 'view> MenuRow<'view, Message> {
             })
     }
 
+    #[must_use]
     pub fn on_right_press(self, message: Message) -> Self {
         Self {
             right_pressed: RowGesture::Publishes(message),

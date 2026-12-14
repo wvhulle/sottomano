@@ -97,7 +97,7 @@ impl AllergenLevels {
                         allergen_level
                             .state
                             .raised(
-                                allergen_alert(concentration),
+                                &allergen_alert(concentration),
                                 &allergen_level.name(),
                                 config,
                                 clock,

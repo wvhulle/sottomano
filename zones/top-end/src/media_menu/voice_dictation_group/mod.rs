@@ -153,7 +153,7 @@ impl Default for VoiceDictationGroup {
                 IndicatorGroupFamily::VoiceDictation,
             ))
         };
-        let row_state = |name| IndicatorState::from(state.row_key(NodeName::fixed(name)));
+        let row_state = |name| IndicatorState::from(state.row_key(&NodeName::fixed(name)));
         let alerting_state = |name| IndicatorState {
             alerting: AlertDeclaration::Declared,
             ..row_state(name)
@@ -223,10 +223,7 @@ impl VoiceDictationGroup {
         }
     }
 
-    pub(super) fn icon_view<'node>(
-        &self,
-        config: &Config,
-    ) -> Element<'node, VoiceDictationMessage> {
+    pub(super) fn icon_view<'node>(config: &Config) -> Element<'node, VoiceDictationMessage> {
         IconGlyph::from(Phosphor::ChatTeardropText(Weight::Regular))
             .view(config.theme.font.icon_size_px, text_color)
     }

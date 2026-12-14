@@ -220,7 +220,7 @@ impl PanelNode for StrictBudget {
                 };
                 let alert = NodeAlert::from(budget_severity(budget));
                 self.state
-                    .raised(alert, &self.name(), config, clock, parent_state)
+                    .raised(&alert, &self.name(), config, clock, parent_state)
             }
             StrictBudgetMessage::State(message) => {
                 self.system_bus.adopt(&message);

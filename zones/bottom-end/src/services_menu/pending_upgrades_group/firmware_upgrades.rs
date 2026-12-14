@@ -151,7 +151,7 @@ impl From<NodeStateMessage> for FirmwareUpgradesMessage {
 }
 
 impl FirmwareUpgrades {
-    fn badge(&self, firmware: &LatestSourceValue<Vec<FirmwareUpgrade>>) -> ReadoutBadge {
+    fn badge(firmware: &LatestSourceValue<Vec<FirmwareUpgrade>>) -> ReadoutBadge {
         match firmware
             .get()
             .map_or(0, |upgrades| firmware_upgrades_badge(upgrades))
@@ -214,7 +214,7 @@ impl PanelNode for FirmwareUpgrades {
                     .spacing(config.theme.spacing.item_gap)
                     .align_y(Alignment::Center)
                     .into(),
-                self.badge(from_parent),
+                FirmwareUpgrades::badge(from_parent),
                 look,
             ))
             .pressed_by(self.gestures(config, from_parent))

@@ -6,7 +6,7 @@ use iced::{
 use sottomano_panel_nodes::group_indicators::{
     node_tree::{
         CardedNode, DrawPlacement, GestureResponse, GroupState, IndicatorState, NodeAction,
-        NodeGesture, NodeGestures, NodeValue, PanelItem, PanelNode, Presence,
+        NodeGesture, NodeGestures, NodeValue, PanelItem, PanelNode,
     },
     toggle_control::SwitchPosition,
 };
@@ -32,10 +32,7 @@ use sottomano_system_readings::network_connectivity::tailscale_status::{
 };
 use sottomano_toml_config::{Config, severity::Severity};
 
-use super::{
-    running_presence,
-    tailnet_presses::{TailnetPress, TailnetRowMessage},
-};
+use super::tailnet_presses::{TailnetPress, TailnetRowMessage};
 
 const USE_BLOCKS_OFFERING_TEXT: &str = "stop using the exit node first";
 
@@ -60,10 +57,6 @@ pub struct ExitOffer {
 
 impl ExitOffer {
     pub const NAME: &str = "Offer as exit node";
-
-    pub fn presence(&self, tailscale: &LatestSourceValue<Tailscale>) -> Presence {
-        running_presence(tailscale)
-    }
 }
 
 impl PanelNode for ExitOffer {

@@ -71,7 +71,7 @@ impl MemoryBoardGroup {
                 let state = if let Some(slot) = previous_slots.remove(&key) {
                     slot.state
                 } else {
-                    let mut fresh_state = IndicatorState::from(group_state.row_key(name.clone()));
+                    let mut fresh_state = IndicatorState::from(group_state.row_key(&name.clone()));
                     stored.prepare(&mut fresh_state);
                     fresh_state
                 };
@@ -102,7 +102,7 @@ impl MemoryBoardGroup {
                         .remove(&module.bus_address)
                         .unwrap_or_else(|| {
                             let mut fresh_state = IndicatorState::from(
-                                group_state.row_key(module_row_name(&module.bus_address)),
+                                group_state.row_key(&module_row_name(&module.bus_address)),
                             );
                             stored.prepare(&mut fresh_state);
                             ModuleTemperature {

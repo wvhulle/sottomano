@@ -112,13 +112,13 @@ impl Default for QuietScheduleGroup {
             IndicatorGroupFamily::QuietSchedule,
         ));
         let slider_row = |slider: SliderControl| ScheduleSlider {
-            state: IndicatorState::from(state.row_key(NodeName::Named(slider.name.clone()))),
+            state: IndicatorState::from(state.row_key(&NodeName::Named(slider.name.clone()))),
             slider,
         };
         let mut quiet_schedule_group = Self {
             follow_schedule: FollowSchedule {
                 schedule_adherence: defaults.schedule_adherence,
-                state: IndicatorState::from(state.row_key(NodeName::fixed(FOLLOW_SCHEDULE_NAME))),
+                state: IndicatorState::from(state.row_key(&NodeName::fixed(FOLLOW_SCHEDULE_NAME))),
             },
             quiet_from: slider_row(new_clock_slider("Quiet from", WeatherIcon::Sunset)),
             quiet_until: slider_row(new_clock_slider("Quiet until", WeatherIcon::Sunrise)),

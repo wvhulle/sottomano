@@ -142,7 +142,7 @@ impl PanelNode for InterfaceMismatch {
                 self.mismatch.receive_pushed(delivery);
                 match self.mismatch.get() {
                     Some(_) => self.state.raised(
-                        NodeAlert::from(MISMATCH_LOOK),
+                        &NodeAlert::from(MISMATCH_LOOK),
                         &self.name(),
                         config,
                         clock,

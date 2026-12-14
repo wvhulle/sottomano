@@ -128,7 +128,7 @@ fn toggle_row_view<'node, Message: Clone + From<NodeStateMessage> + 'static>(
 fn switch_gestures<'node, Message>(
     position: SwitchPosition,
     presses: SwitchPresses,
-    pressed: Message,
+    switch_message: Message,
 ) -> NodeGestures<'node, Message> {
     NodeGestures {
         gestures: vec![NodeGesture {
@@ -139,7 +139,7 @@ fn switch_gestures<'node, Message>(
             }),
             response: GestureResponse::Switches {
                 position,
-                message: pressed,
+                message: switch_message,
             },
         }],
     }

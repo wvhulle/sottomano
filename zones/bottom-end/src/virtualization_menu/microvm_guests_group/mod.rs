@@ -159,7 +159,7 @@ impl MicrovmGuestsGroup {
                     .iter()
                     .find(|machine| managed_by(machine, unit))
             }) {
-                Some(machine) => ManagedGuest::Running(machine.clone()),
+                Some(machine) => ManagedGuest::Running(Box::new(machine.clone())),
                 None => ManagedGuest::NotRunning,
             },
         });
@@ -169,6 +169,7 @@ impl MicrovmGuestsGroup {
                 .iter()
                 .filter(|machine| !managed_by_unit(machine))
                 .cloned()
+                .map(Box::new)
                 .map(MicrovmRecord::Guest)
                 .collect(),
             None => match self.listings.get() {

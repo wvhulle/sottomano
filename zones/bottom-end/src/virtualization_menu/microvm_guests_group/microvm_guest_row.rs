@@ -69,7 +69,7 @@ fn guest_glyph() -> IconGlyph {
 
 #[derive(Debug, Clone)]
 pub enum ManagedGuest {
-    Running(MicrovmGuest),
+    Running(Box<MicrovmGuest>),
     NotRunning,
 }
 
@@ -79,7 +79,7 @@ pub enum MicrovmRecord {
         unit: MicrovmUnit,
         managed_guest: ManagedGuest,
     },
-    Guest(MicrovmGuest),
+    Guest(Box<MicrovmGuest>),
     Listed(MicrovmGuestListing),
 }
 
@@ -95,21 +95,21 @@ impl MicrovmRecord {
 }
 
 pub enum GuestSwitch {
-    Unit(UnitSwitch),
+    Unit(Box<UnitSwitch>),
     Unswitched,
 }
 
 impl GuestSwitch {
     pub(super) fn new(record: &MicrovmRecord, system_bus: &BusLink<SystemBus>) -> Self {
         match record {
-            MicrovmRecord::Unit { unit, .. } => GuestSwitch::Unit(UnitSwitch::new(
+            MicrovmRecord::Unit { unit, .. } => GuestSwitch::Unit(Box::new(UnitSwitch::new(
                 ScopedSystemdUnit {
                     scope: SystemdUnitScope::SystemWide,
                     unit_name: unit.unit_name.clone(),
                 },
                 MICROVM_SWITCH_FACE,
                 system_bus.map(ScopeBus::SystemWide),
-            )),
+            ))),
             MicrovmRecord::Guest(_) | MicrovmRecord::Listed(_) => GuestSwitch::Unswitched,
         }
     }

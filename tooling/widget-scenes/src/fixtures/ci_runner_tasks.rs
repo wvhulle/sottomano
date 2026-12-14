@@ -11,7 +11,7 @@ use sottomano_surfaces::{
     background_runtime::clock::Clock, indicator_group_identity::IndicatorGroupFamily,
 };
 use sottomano_system_readings::{
-    self, Source,
+    self,
     ci_runner_tasks::{
         CiRunnerTasks, CiTask, RunnerAccess, TaskDeadline, TaskRepository, TaskStopControl,
         TaskUsage, TaskWebLog, forgejo_runner_tasks::ForgejoRunnerTasks,
@@ -67,9 +67,7 @@ fn nix_task(
     }
 }
 
-fn woodpecker_delivery(
-    clock: Clock,
-) -> Result<WoodpeckerAgentTasks, <WoodpeckerAgentTasks as Source>::SourceError> {
+fn woodpecker_delivery(clock: Clock) -> WoodpeckerAgentTasks {
     let build_site = nix_task(
         "demo/website",
         HOVERED_RUN,
@@ -92,7 +90,7 @@ fn woodpecker_delivery(
         Duration::from_mins(2),
         clock,
     );
-    Ok(WoodpeckerAgentTasks {
+    WoodpeckerAgentTasks {
         runner: CiRunnerTasks {
             tasks: vec![
                 CiTask {
@@ -109,13 +107,11 @@ fn woodpecker_delivery(
             ],
             access: RunnerAccess::Complete,
         },
-    })
+    }
 }
 
-fn forgejo_delivery(
-    clock: Clock,
-) -> Result<ForgejoRunnerTasks, <ForgejoRunnerTasks as Source>::SourceError> {
-    Ok(ForgejoRunnerTasks {
+fn forgejo_delivery(clock: Clock) -> ForgejoRunnerTasks {
+    ForgejoRunnerTasks {
         runner: CiRunnerTasks {
             tasks: vec![CiTask {
                 web_log: TaskWebLog::Linked(
@@ -135,7 +131,7 @@ fn forgejo_delivery(
             }],
             access: RunnerAccess::Complete,
         },
-    })
+    }
 }
 
 #[must_use]
@@ -171,11 +167,11 @@ pub fn seed(clock: Clock) -> MenuSeed {
             services,
             CiRunsMessage::WoodpeckerRunner(
                 SHOWN_RUNNER.to_owned(),
-                woodpecker_delivery(clock).map(Arc::new),
+                Ok(Arc::new(woodpecker_delivery(clock))),
             ),
             CiRunsMessage::ForgejoRunner(
                 SHOWN_RUNNER.to_owned(),
-                forgejo_delivery(clock).map(Arc::new),
+                Ok(Arc::new(forgejo_delivery(clock))),
             ),
         ]
         .into_iter()

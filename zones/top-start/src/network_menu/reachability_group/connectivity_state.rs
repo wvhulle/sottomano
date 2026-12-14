@@ -137,7 +137,7 @@ impl PanelNode for UplinkState {
                     |connectivity| format!("connectivity {connectivity}"),
                 );
                 self.state
-                    .raised(alert, &self.name(), config, clock, parent_state)
+                    .raised(&alert, &self.name(), config, clock, parent_state)
             }
             UplinkStateMessage::State(message) => {
                 self.system_bus.adopt(&message);

@@ -129,7 +129,7 @@ impl PanelNode for CpuLoad {
                     return NodeAction::None;
                 };
                 self.state.raised(
-                    NodeAlert::from(busy_level(usage.busy)),
+                    &NodeAlert::from(busy_level(usage.busy)),
                     &self.name(),
                     config,
                     clock,

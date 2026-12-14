@@ -249,7 +249,7 @@ impl PanelNode for UsageWindowsRow {
                 let alert = NodeAlert::from(usage_windows_severity(windows, clock))
                     .with_quota_windows(windows.quotas(clock.utc()));
                 self.state
-                    .raised(alert, &self.name(), config, clock, parent_state)
+                    .raised(&alert, &self.name(), config, clock, parent_state)
             }
             UsageWindowsMessage::State(message) => {
                 self.system_bus.adopt(&message);

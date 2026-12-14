@@ -171,7 +171,7 @@ impl PanelNode for StallPressure {
                     return NodeAction::None;
                 };
                 self.state.raised(
-                    NodeAlert::from(stall_level(pressure)),
+                    &NodeAlert::from(stall_level(pressure)),
                     &self.name(),
                     config,
                     clock,

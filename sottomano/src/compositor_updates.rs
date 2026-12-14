@@ -88,12 +88,13 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
             self.compositor_backend
                 .configured_workspace_names(&self.config_home),
         )
-        .and_then(|configured_names| {
-            Task::done(Message::WorkspaceSwitcher(
+        .then(|configured_order| match configured_order {
+            Some(configured_names) => Task::done(Message::WorkspaceSwitcher(
                 WorkspaceSwitcherMessage::ConfiguredOrderRead(
                     configured_names.map(ConfiguredWorkspaces::from_iter),
                 ),
-            ))
+            )),
+            None => Task::none(),
         })
     }
 
@@ -227,12 +228,13 @@ pub(crate) fn followed_compositor_events(compositor: &impl CompositorBackend) ->
 }
 
 pub(crate) fn reported_compositor_version(compositor: &impl CompositorBackend) -> Task<Message> {
-    Task::future(compositor.compositor_version()).and_then(|version| {
-        Task::done(Message::PanelMenus(PanelMenusMessage::BottomEnd(
+    Task::future(compositor.compositor_version()).then(|reported_version| match reported_version {
+        Some(version) => Task::done(Message::PanelMenus(PanelMenusMessage::BottomEnd(
             BottomEndMessage::Session(SessionMenuMessage::LoginSession(
                 LoginSessionMessage::Compositor(CompositorMessage::VersionReported(version)),
             )),
-        )))
+        ))),
+        None => Task::none(),
     })
 }
 

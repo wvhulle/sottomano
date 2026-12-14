@@ -96,7 +96,7 @@ impl CopilotUsageGroup {
                 IndicatorGroupFamily::CopilotUsage,
             ))
         };
-        let row_state = |name| IndicatorState::from(state.row_key(NodeName::fixed(name)));
+        let row_state = |name| IndicatorState::from(state.row_key(&NodeName::fixed(name)));
         Self {
             cli: LatestSourceValue::default(),
             metered_quota: CopilotMeteredQuota {
@@ -372,7 +372,7 @@ impl PanelNode for CopilotUsageGroup {
                 self.cli_spend
                     .state
                     .raised(
-                        copilot_ccusage_alert(ccusage, clock),
+                        &copilot_ccusage_alert(ccusage, clock),
                         &self.cli_spend.name(),
                         config,
                         clock,

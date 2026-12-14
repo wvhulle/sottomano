@@ -64,7 +64,7 @@ impl Default for NotificationGroup {
         let state = GroupState::from(IndicatorGroupIdentity::sole(
             IndicatorGroupFamily::Notification,
         ));
-        let row_state = |name| IndicatorState::from(state.row_key(NodeName::fixed(name)));
+        let row_state = |name| IndicatorState::from(state.row_key(&NodeName::fixed(name)));
         Self {
             pending_notifications: PendingNotifications {
                 state: row_state(PENDING_NOTIFICATIONS_NAME),

@@ -148,7 +148,7 @@ impl GamepadGroup {
                                     .battery
                                     .state
                                     .raised(
-                                        battery.alert(),
+                                        &battery.alert(),
                                         &group.battery.name(),
                                         config,
                                         clock,

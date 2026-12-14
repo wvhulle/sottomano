@@ -28,8 +28,10 @@ impl SteamDownloadsGroup {
             {
                 return;
             }
-            let mut state =
-                IndicatorState::from(self.state.row_key(NodeName::Named(app_name.clone().into())));
+            let mut state = IndicatorState::from(
+                self.state
+                    .row_key(&NodeName::Named(app_name.clone().into())),
+            );
             self.stored.prepare(&mut state);
             self.entry_rows.push(DownloadEntryRow { app_name, state });
         });

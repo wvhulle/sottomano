@@ -20,6 +20,7 @@ pub mod mtp_device_group;
 pub mod physical_drive_group;
 pub mod storage_space_group;
 
+#[derive(Default)]
 pub struct StorageMenu {
     pub block_discovery: LatestSourceValue<BlockFilesystemDiscovery>,
     pub storage_space_group: StorageSpaceGroup,
@@ -28,16 +29,6 @@ pub struct StorageMenu {
 }
 
 impl StorageMenu {
-    #[must_use]
-    pub fn new() -> Self {
-        Self {
-            block_discovery: LatestSourceValue::default(),
-            storage_space_group: StorageSpaceGroup::new(),
-            physical_drive_group: PhysicalDriveGroup::new(),
-            mtp_device_group: MtpDeviceGroup::new(),
-        }
-    }
-
     #[must_use]
     pub fn card(&self, key: &IndicatorKey, config: &Config, clock: Clock) -> Option<HoverCard> {
         let identity = &key.group;

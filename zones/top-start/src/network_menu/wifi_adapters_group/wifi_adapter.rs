@@ -151,7 +151,7 @@ impl WifiAdapterGroup {
             IndicatorGroupFamily::WifiAdapters,
             adapter.device.clone(),
         ));
-        let row_state = |name| IndicatorState::from(state.row_key(NodeName::fixed(name)));
+        let row_state = |name| IndicatorState::from(state.row_key(&NodeName::fixed(name)));
         Self {
             system_bus,
             name,

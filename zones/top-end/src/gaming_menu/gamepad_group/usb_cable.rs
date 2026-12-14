@@ -47,7 +47,7 @@ pub struct UsbCable {
 }
 
 impl UsbCable {
-    fn glyph(&self) -> Phosphor {
+    fn glyph() -> Phosphor {
         Phosphor::Usb(Weight::Regular)
     }
 
@@ -142,7 +142,7 @@ impl PanelNode for UsbCableRow {
         else {
             return Space::new().into();
         };
-        let glyph = shown.glyph();
+        let glyph = UsbCable::glyph();
         let look = shown.status_look();
         let label = shown.label();
         let icon_size_px = config.theme.font.icon_size_px;

@@ -81,9 +81,8 @@ pub enum MtpDeviceMessage {
     Shared(NodeStateMessage),
 }
 
-impl MtpDeviceGroup {
-    #[must_use]
-    pub fn new() -> Self {
+impl Default for MtpDeviceGroup {
+    fn default() -> Self {
         Self {
             session_bus: BusLink::Disconnected,
             portable_devices: LatestSourceValue::default(),
@@ -91,7 +90,9 @@ impl MtpDeviceGroup {
             stored: RestoredStates::Unrestored,
         }
     }
+}
 
+impl MtpDeviceGroup {
     fn reconcile_cards(&mut self, config: &Config, clock: Clock) -> NodeAction<MtpDeviceMessage> {
         let Some(portable_devices) = self.portable_devices.get() else {
             return NodeAction::None;

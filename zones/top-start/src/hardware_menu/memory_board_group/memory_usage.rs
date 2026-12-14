@@ -194,7 +194,7 @@ impl PanelNode for MemoryUsage {
                     return NodeAction::None;
                 };
                 self.state.raised(
-                    memory_alert(memory, config.calendar.locale),
+                    &memory_alert(memory, config.calendar.locale),
                     &self.name(),
                     config,
                     clock,

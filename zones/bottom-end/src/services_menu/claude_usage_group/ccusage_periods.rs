@@ -236,7 +236,7 @@ impl PanelNode for CcusagePeriodsRow {
                         .with_quota_windows(reading.quotas(clock.utc()))
                 };
                 self.state
-                    .raised(alert, &self.name(), config, clock, parent_state)
+                    .raised(&alert, &self.name(), config, clock, parent_state)
             }
             CcusagePeriodsMessage::State(message) => self.state.update(message, parent_state),
         }

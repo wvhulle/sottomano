@@ -74,7 +74,7 @@ impl Default for PendingUpgradesGroup {
                 IndicatorGroupFamily::PendingUpgrades,
             ))
         };
-        let row_state = |name| IndicatorState::from(state.row_key(NodeName::fixed(name)));
+        let row_state = |name| IndicatorState::from(state.row_key(&NodeName::fixed(name)));
         Self {
             system_bus: BusLink::Disconnected,
             firmware: LatestSourceValue::default(),
@@ -252,7 +252,7 @@ impl PanelNode for PendingUpgradesGroup {
                 .spacing(config.theme.spacing.item_gap)
                 .align_y(Alignment::Center)
                 .into(),
-                self.available_upgrades.badge(&self.firmware),
+                AvailableUpgrades::badge(&self.firmware),
                 StatusLook::default(),
             ),
         }
@@ -274,7 +274,7 @@ impl PanelNode for PendingUpgradesGroup {
                 self.firmware_upgrades
                     .state
                     .raised(
-                        firmware_upgrades_alert(upgrades, config),
+                        &firmware_upgrades_alert(upgrades, config),
                         &self.firmware_upgrades.name(),
                         config,
                         clock,

@@ -91,16 +91,15 @@ impl From<NodeStateMessage> for PowerMessage {
     }
 }
 
-impl PowerGroup {
-    #[must_use]
-    pub fn new() -> Self {
+impl Default for PowerGroup {
+    fn default() -> Self {
         let state = GroupState {
             alerting: AlertDeclaration::Declared,
             ..GroupState::from(IndicatorGroupIdentity::sole(IndicatorGroupFamily::Power))
         };
         let alerting_state = |name| IndicatorState {
             alerting: AlertDeclaration::Declared,
-            ..IndicatorState::from(state.row_key(NodeName::fixed(name)))
+            ..IndicatorState::from(state.row_key(&NodeName::fixed(name)))
         };
         Self {
             system_bus: BusLink::Disconnected,
@@ -128,7 +127,9 @@ impl PowerGroup {
             state,
         }
     }
+}
 
+impl PowerGroup {
     fn row_input(&self) -> PowerRowFromParent<'_> {
         PowerRowFromParent {
             battery: &self.battery,
@@ -229,7 +230,7 @@ impl PowerGroup {
                             .map(PowerMessage::PowerFlow),
                     )
                 }),
-            (self.battery_time_left.presence(
+            (BatteryTimeLeft::presence(
                 &self.battery,
                 &self.charge_curve,
                 &self.power_profile.profile,

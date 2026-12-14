@@ -50,7 +50,7 @@ fn hardware_seat_section(hardware_seat: &HardwareSeat) -> SectionBody {
     }
 }
 
-fn session_console_section(session_console: &SessionConsole) -> SectionBody {
+fn session_console_section(session_console: SessionConsole) -> SectionBody {
     let VirtualTerminal::Console(console) = session_console.virtual_terminal else {
         return SectionBody {
             caption: Caption::Uncaptioned,
@@ -162,7 +162,7 @@ impl CardedNode for SeatRow {
             )
             .chain(once(
                 session_identity.titled_section("Virtual console", |identity_value| {
-                    session_console_section(&SessionConsole::from(identity_value))
+                    session_console_section(SessionConsole::from(identity_value))
                 }),
             )),
         )

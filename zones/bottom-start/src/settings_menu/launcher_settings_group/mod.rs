@@ -61,7 +61,7 @@ impl Default for LauncherSettingsGroup {
         let state = GroupState::from(IndicatorGroupIdentity::sole(
             IndicatorGroupFamily::LauncherSettings,
         ));
-        let row_state = |name| IndicatorState::from(state.row_key(NodeName::fixed(name)));
+        let row_state = |name| IndicatorState::from(state.row_key(&NodeName::fixed(name)));
         Self {
             hide_open_apps: SettingSwitchRow {
                 name: HIDE_OPEN_APPS_NAME,

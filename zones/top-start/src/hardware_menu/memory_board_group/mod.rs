@@ -96,9 +96,8 @@ fn any_live(livenesses: impl IntoIterator<Item = Liveness>) -> bool {
         .any(|liveness| liveness != Liveness::Closed)
 }
 
-impl MemoryBoardGroup {
-    #[must_use]
-    pub fn new() -> Self {
+impl Default for MemoryBoardGroup {
+    fn default() -> Self {
         let state = GroupState {
             alerting: AlertDeclaration::Declared,
             ..GroupState::from(IndicatorGroupIdentity::sole(
@@ -107,7 +106,7 @@ impl MemoryBoardGroup {
         };
         let alerting_state = |name| IndicatorState {
             alerting: AlertDeclaration::Declared,
-            ..IndicatorState::from(state.row_key(NodeName::fixed(name)))
+            ..IndicatorState::from(state.row_key(&NodeName::fixed(name)))
         };
         Self {
             system_bus: BusLink::Disconnected,
@@ -139,7 +138,9 @@ impl MemoryBoardGroup {
             state,
         }
     }
+}
 
+impl MemoryBoardGroup {
     #[must_use]
     pub fn rows_view<'node>(
         &'node self,

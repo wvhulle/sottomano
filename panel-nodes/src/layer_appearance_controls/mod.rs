@@ -98,10 +98,10 @@ impl LayerAppearanceControls {
     pub fn new(layer: ShellLayer, group: &GroupState) -> Self {
         let defaults = layer.default_appearance();
         let slider_row = |slider: SliderControl| SettingSliderRow {
-            state: IndicatorState::from(group.row_key(NodeName::Named(slider.name.clone()))),
+            state: IndicatorState::from(group.row_key(&NodeName::Named(slider.name.clone()))),
             slider,
         };
-        let row_state = |name| IndicatorState::from(group.row_key(NodeName::fixed(name)));
+        let row_state = |name| IndicatorState::from(group.row_key(&NodeName::fixed(name)));
         let mut appearance_controls = Self {
             layer,
             backdrop_blur: defaults.backdrop_blur,

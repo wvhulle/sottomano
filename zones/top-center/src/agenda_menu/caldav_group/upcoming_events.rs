@@ -1,4 +1,4 @@
-use std::{num::NonZeroUsize, sync::Arc};
+use std::{fmt::Write, num::NonZeroUsize, sync::Arc};
 
 use chrono::{DateTime, Local, Locale, NaiveDate};
 use corredo::popovers::{MenuRow, MenuRowContent};
@@ -203,11 +203,13 @@ fn upcoming_events_section(upcoming_events: &UpcomingEventList, clock: Clock) ->
             provider: &upcoming_events.provider,
         })
         .collect();
-    let failed_note: String = upcoming_events
-        .failed_subscription_names
-        .iter()
-        .map(|calendar_name| format!(" Calendar {calendar_name} could not be downloaded."))
-        .collect();
+    let failed_note = upcoming_events.failed_subscription_names.iter().fold(
+        String::new(),
+        |mut note, calendar_name| {
+            write!(note, " Calendar {calendar_name} could not be downloaded.").unwrap();
+            note
+        },
+    );
     let caption = format!(
         "{}{failed_note}",
         calendar_count_caption(upcoming_events.calendar_count)
@@ -277,7 +279,7 @@ impl UpcomingEvents {
         }
     }
 
-    fn alert(&self, events: &UpcomingEventList, clock: Clock) -> NodeAlert<UpcomingEventsMessage> {
+    fn alert(events: &UpcomingEventList, clock: Clock) -> NodeAlert<UpcomingEventsMessage> {
         NodeAlert::from(upcoming_events_state(events, clock))
     }
 
@@ -352,7 +354,7 @@ impl PanelNode for UpcomingEvents {
                 self.events.receive_push_polled(*delivery, clock);
                 match self.events.get() {
                     Some(found) => self.state.raised(
-                        self.alert(found, clock),
+                        &UpcomingEvents::alert(found, clock),
                         &self.name(),
                         config,
                         clock,

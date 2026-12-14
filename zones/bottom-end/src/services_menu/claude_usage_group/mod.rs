@@ -87,7 +87,7 @@ impl ClaudeUsageGroup {
                 IndicatorGroupFamily::ClaudeUsage,
             ))
         };
-        let row_state = |name| IndicatorState::from(state.row_key(NodeName::fixed(name)));
+        let row_state = |name| IndicatorState::from(state.row_key(&NodeName::fixed(name)));
         let alerting_state = |name| IndicatorState {
             alerting: AlertDeclaration::Declared,
             ..row_state(name)

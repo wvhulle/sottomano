@@ -166,12 +166,9 @@ impl SteamTools {
         row: &NodeName,
     ) -> Option<HoverCard> {
         let tools = sorted_tools(library.get()?);
-        let Some(entry) = tools
+        let entry = tools
             .iter()
-            .find(|entry| NodeName::Named(entry.installed_app.name.clone().into()) == *row)
-        else {
-            return None;
-        };
+            .find(|entry| NodeName::Named(entry.installed_app.name.clone().into()) == *row)?;
         let tool_row = self
             .tool_rows
             .iter()
@@ -203,8 +200,10 @@ impl SteamTools {
             {
                 return;
             }
-            let mut state =
-                IndicatorState::from(self.state.row_key(NodeName::Named(app_name.clone().into())));
+            let mut state = IndicatorState::from(
+                self.state
+                    .row_key(&NodeName::Named(app_name.clone().into())),
+            );
             self.stored.prepare(&mut state);
             self.tool_rows.push(SteamToolRow { app_name, state });
         });

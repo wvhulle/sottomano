@@ -99,7 +99,7 @@ pub struct CompositorRulesFile {
 
 impl CompositorRulesFile {
     #[must_use]
-    pub fn for_compositor(config_home: &Path, facts: CompositorStylingFacts) -> Self {
+    pub fn new(config_home: &Path, facts: CompositorStylingFacts) -> Self {
         Self {
             config_home: config_home.to_path_buf(),
             facts,

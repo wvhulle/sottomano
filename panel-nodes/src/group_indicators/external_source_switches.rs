@@ -80,7 +80,11 @@ impl ToggleableSource for DarkMode {
     fn apply_toggle(
         &self,
     ) -> impl Future<Output = Result<(), WatchedCommandError>> + Send + 'static {
-        async { Ok(umbra_mode_writes::toggle_mode().await?) }
+        async fn toggled_color_mode() -> Result<(), WatchedCommandError> {
+            Ok(umbra_mode_writes::toggle_mode().await?)
+        }
+
+        toggled_color_mode()
     }
 
     fn switch_position(&self) -> SwitchPosition {

@@ -92,7 +92,7 @@ impl Default for ReachabilityGroup {
                 IndicatorGroupFamily::Reachability,
             ))
         };
-        let row_state = |name| IndicatorState::from(state.row_key(NodeName::fixed(name)));
+        let row_state = |name| IndicatorState::from(state.row_key(&NodeName::fixed(name)));
         Self {
             system_bus: BusLink::Disconnected,
             throughput: LatestSourceValue::default(),

@@ -135,7 +135,7 @@ impl RainOutlook {
     ) -> NodeAction<RainOutlookMessage> {
         match self.rain_forecast(config) {
             Some(forecast) => self.state.raised(
-                forecast.alert(clock, config.calendar.locale),
+                &forecast.alert(clock, config.calendar.locale),
                 &self.name(),
                 config,
                 clock,

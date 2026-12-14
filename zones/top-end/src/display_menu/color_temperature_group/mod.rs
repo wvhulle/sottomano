@@ -111,27 +111,27 @@ impl ColorTemperatureGroup {
             warmth: GammaSlider {
                 setting_label: "Temperature",
                 state: IndicatorState::from(
-                    state.row_key(NodeName::Named(warmth_slider.name.clone())),
+                    state.row_key(&NodeName::Named(warmth_slider.name.clone())),
                 ),
                 slider: warmth_slider,
             },
             dimming: GammaSlider {
                 setting_label: "Dim",
                 state: IndicatorState::from(
-                    state.row_key(NodeName::Named(dimming_slider.name.clone())),
+                    state.row_key(&NodeName::Named(dimming_slider.name.clone())),
                 ),
                 slider: dimming_slider,
             },
             sun_follow: SunFollow {
                 switch: UnitSwitch::new(service_unit, SUN_FOLLOW, BusLink::Disconnected),
-                state: IndicatorState::from(state.row_key(NodeName::Named(SUN_FOLLOW.name))),
+                state: IndicatorState::from(state.row_key(&NodeName::Named(SUN_FOLLOW.name))),
             },
             state,
         }
     }
 
     fn headline_view<'node>(&self, config: &Config) -> Element<'node, ColorTemperatureMessage> {
-        match self.warmth.presence(&self.gamma) {
+        match GammaSlider::presence(&self.gamma) {
             Presence::Listed => self.warmth.readout_view(config),
             Presence::Unlisted => Space::new().into(),
         }
@@ -224,7 +224,7 @@ impl PanelNode for ColorTemperatureGroup {
                 .chain(
                     [
                         (self.warmth.state.effective_pin(&self.state) == PinState::Pinned
-                            && self.warmth.presence(&self.gamma) == Presence::Listed)
+                            && GammaSlider::presence(&self.gamma) == Presence::Listed)
                             .then(|| {
                                 self.warmth
                                     .view(
@@ -237,7 +237,7 @@ impl PanelNode for ColorTemperatureGroup {
                                     .map(ColorTemperatureMessage::Warmth)
                             }),
                         (self.dimming.state.effective_pin(&self.state) == PinState::Pinned
-                            && self.dimming.presence(&self.gamma) == Presence::Listed)
+                            && GammaSlider::presence(&self.gamma) == Presence::Listed)
                             .then(|| {
                                 self.dimming
                                     .view(
@@ -270,7 +270,7 @@ impl PanelNode for ColorTemperatureGroup {
         _config: &'node Config,
         _from_parent: Self::FromParent<'node>,
     ) -> NodeGestures<'node, ColorTemperatureMessage> {
-        match self.warmth.presence(&self.gamma) {
+        match GammaSlider::presence(&self.gamma) {
             Presence::Listed => NodeGestures {
                 gestures: vec![NodeGesture {
                     gesture: MouseGesture::Scroll,

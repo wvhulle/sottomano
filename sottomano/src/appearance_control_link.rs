@@ -63,8 +63,8 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
             return;
         };
         self.config.theme.palette = match scheme {
-            ColorScheme::Dark => dark.clone(),
-            ColorScheme::Light => light.clone(),
+            ColorScheme::Dark => dark.as_ref().clone(),
+            ColorScheme::Light => light.as_ref().clone(),
         };
         self.theme = configured_theme(&self.config.theme.palette);
     }

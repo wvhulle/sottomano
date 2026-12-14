@@ -33,19 +33,20 @@ pub struct HardwareMenu {
     pub gpu_group: GpuGroup,
 }
 
-impl HardwareMenu {
-    #[must_use]
-    pub fn new() -> Self {
+impl Default for HardwareMenu {
+    fn default() -> Self {
         Self {
             system_bus: BusLink::Disconnected,
             host_hardware: LatestSourceValue::default(),
-            power_group: PowerGroup::new(),
-            compute_group: ComputeGroup::new(),
-            memory_board_group: MemoryBoardGroup::new(),
-            gpu_group: GpuGroup::new(),
+            power_group: PowerGroup::default(),
+            compute_group: ComputeGroup::default(),
+            memory_board_group: MemoryBoardGroup::default(),
+            gpu_group: GpuGroup::default(),
         }
     }
+}
 
+impl HardwareMenu {
     #[must_use]
     pub fn card(&self, key: &IndicatorKey, config: &Config, clock: Clock) -> Option<HoverCard> {
         let identity = &key.group;

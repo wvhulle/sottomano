@@ -194,7 +194,7 @@ impl PanelNode for CopilotMeteredQuota {
                 let alert = NodeAlert::from(metered_severity(metered, clock))
                     .with_quota_windows(metered.quotas(clock.utc()));
                 self.state
-                    .raised(alert, &self.name(), config, clock, parent_state)
+                    .raised(&alert, &self.name(), config, clock, parent_state)
             }
             CopilotMeteredMessage::State(message) => {
                 self.system_bus.adopt(&message);

@@ -22,7 +22,7 @@ pub fn reconciled_rows<Row, Record>(
                 kept(kept_row, record)
             } else {
                 let mut state =
-                    IndicatorState::from(group.row_key(NodeName::Named(Cow::Owned(name.clone()))));
+                    IndicatorState::from(group.row_key(&NodeName::Named(Cow::Owned(name.clone()))));
                 restored.prepare(&mut state);
                 created(record, state)
             };

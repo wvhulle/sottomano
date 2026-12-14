@@ -165,14 +165,6 @@ impl PowerProfileControl {
         })
     }
 
-    pub fn observe_battery(
-        &mut self,
-        battery: &Battery,
-        now: Instant,
-    ) -> Task<ProfileControlMessage> {
-        self.learn(battery, now)
-    }
-
     fn drain_sample(&self, battery: &Battery) -> Option<DrainSample> {
         let measurable = battery.status == ChargeStatus::Discharging
             && battery.power > Power::new::<watt>(MIN_SAMPLE_W);
@@ -184,7 +176,11 @@ impl PowerProfileControl {
         })
     }
 
-    fn learn(&mut self, battery: &Battery, now: Instant) -> Task<ProfileControlMessage> {
+    pub fn observe_battery(
+        &mut self,
+        battery: &Battery,
+        now: Instant,
+    ) -> Task<ProfileControlMessage> {
         let sample = self.drain_sample(battery);
         let DrainModelLearning::Learning { models, spacing } = &mut self.profile_models else {
             return self.start_loading(&battery.serial);

@@ -102,7 +102,7 @@ impl DiskDriveCard {
             alerting: AlertDeclaration::Declared,
             ..GroupState::from(identity)
         };
-        let row_state = |name: NodeName| IndicatorState::from(state.row_key(name));
+        let row_state = |name: NodeName| IndicatorState::from(state.row_key(&name));
         Self {
             disk,
             ordinal: DiskOrdinal::OnlyDisk,
@@ -306,7 +306,7 @@ impl DiskDriveCard {
                     let mut fresh_state = IndicatorState {
                         alerting: AlertDeclaration::Declared,
                         ..IndicatorState::from(
-                            group_state.row_key(NodeName::Named(partition.clone().into())),
+                            group_state.row_key(&NodeName::Named(partition.clone().into())),
                         )
                     };
                     stored.prepare(&mut fresh_state);
@@ -327,7 +327,7 @@ impl DiskDriveCard {
                         member
                             .state
                             .raised(
-                                member.member_alert(device),
+                                &BcachefsMember::member_alert(device),
                                 &member.name(),
                                 config,
                                 clock,

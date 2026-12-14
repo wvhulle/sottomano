@@ -83,7 +83,7 @@ impl SteamGame {
             IndicatorGroupFamily::SteamGame,
             app_id.number.to_string(),
         ));
-        let row_state = |row_name| IndicatorState::from(state.row_key(NodeName::fixed(row_name)));
+        let row_state = |row_name| IndicatorState::from(state.row_key(&NodeName::fixed(row_name)));
         let link_row = |link: SteamPageLink| SteamPageLinkRow {
             state: row_state(link.name),
             link,
@@ -124,7 +124,6 @@ impl SteamGame {
     }
 
     fn headline_view<'node>(
-        &self,
         config: &Config,
         activity: GameActivity<'_>,
     ) -> Element<'node, SteamGameMessage> {
@@ -325,14 +324,14 @@ impl PanelNode for SteamGame {
             DrawPlacement::MenuHeader(layout) | DrawPlacement::MenuRow(layout) => MenuRow::new(
                 MenuRowContent::new(self.name.to_string())
                     .icon(move |_engagement| self.icon_view(config, from_parent.icon_catalog))
-                    .value(self.headline_view(config, from_parent.activity))
+                    .value(Self::headline_view(config, from_parent.activity))
                     .toggles(self.state.toggles(config, MenuRowEmphasis::Plain)),
             )
             .view(layout, menu_metrics(config)),
             DrawPlacement::PanelItem => {
                 let headline = (self.state.pin == PinState::Pinned).then(|| {
                     PanelItem::new(self.icon_view(config, from_parent.icon_catalog))
-                        .value(self.headline_view(config, from_parent.activity))
+                        .value(Self::headline_view(config, from_parent.activity))
                         .group_view(&self.state, config)
                 });
                 Row::with_children(headline.into_iter().chain(self.placed_rows(
@@ -350,7 +349,7 @@ impl PanelNode for SteamGame {
             }
             DrawPlacement::Handle(_) => row![
                 self.icon_view(config, from_parent.icon_catalog),
-                self.headline_view(config, from_parent.activity)
+                Self::headline_view(config, from_parent.activity)
             ]
             .spacing(config.theme.spacing.item_gap)
             .align_y(Alignment::Center)

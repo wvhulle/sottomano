@@ -75,7 +75,7 @@ impl Default for LocationGroup {
             alerting: AlertDeclaration::Declared,
             ..GroupState::from(IndicatorGroupIdentity::sole(IndicatorGroupFamily::Location))
         };
-        let row_state = |name| IndicatorState::from(state.row_key(NodeName::fixed(name)));
+        let row_state = |name| IndicatorState::from(state.row_key(&NodeName::fixed(name)));
         Self {
             system_bus: BusLink::Disconnected,
             location_source: LocationSource {
@@ -218,7 +218,6 @@ impl LocationGroup {
         &self,
         location: &LatestSourceValue<LocationUpdate>,
     ) -> Presence {
-        let location = location;
         match NodeValue::from(location).unlisted_while_missing() {
             NodeValue::Fresh(fix) | NodeValue::Stale(fix) => match fix.fix.origin {
                 FixOrigin::Estimated(_) => Presence::Listed,
@@ -234,7 +233,6 @@ impl LocationGroup {
         &self,
         location: &LatestSourceValue<LocationUpdate>,
     ) -> Presence {
-        let location = location;
         match NodeValue::from(location) {
             NodeValue::Missing(cause) => cause.presence(),
             NodeValue::Fresh(_) | NodeValue::Stale(_) | NodeValue::Valueless => Presence::Unlisted,
@@ -246,7 +244,6 @@ impl LocationGroup {
         &self,
         location: &LatestSourceValue<LocationUpdate>,
     ) -> Presence {
-        let location = location;
         match NodeValue::from(location).unlisted_while_missing() {
             NodeValue::Fresh(fix) | NodeValue::Stale(fix) => match fix.fix.origin {
                 FixOrigin::Estimated(_) => Presence::Listed,
@@ -262,7 +259,6 @@ impl LocationGroup {
         &self,
         location: &LatestSourceValue<LocationUpdate>,
     ) -> Presence {
-        let location = location;
         match NodeValue::from(location).unlisted_while_missing() {
             NodeValue::Missing(cause) => cause.presence(),
             NodeValue::Fresh(_) | NodeValue::Stale(_) | NodeValue::Valueless => Presence::Listed,
@@ -271,7 +267,6 @@ impl LocationGroup {
 
     #[must_use]
     pub fn presence_of_place_fix(&self, location: &LatestSourceValue<LocationUpdate>) -> Presence {
-        let location = location;
         match NodeValue::from(location).unlisted_while_missing() {
             NodeValue::Missing(cause) => cause.presence(),
             NodeValue::Fresh(_) | NodeValue::Stale(_) | NodeValue::Valueless => Presence::Listed,
@@ -398,7 +393,7 @@ impl PanelNode for LocationGroup {
                     .location_updates
                     .state
                     .raised(
-                        NodeAlert::from(update_status_look(fix.update_status)),
+                        &NodeAlert::from(update_status_look(fix.update_status)),
                         &self.location_updates.name(),
                         config,
                         clock,

@@ -516,7 +516,7 @@ impl IndicatorState {
     #[must_use]
     pub fn raised<Message: From<NodeStateMessage> + Clone + Send + 'static>(
         &self,
-        alert: NodeAlert<Message>,
+        alert: &NodeAlert<Message>,
         name: &NodeName,
         config: &Config,
         clock: Clock,
@@ -689,10 +689,10 @@ impl GroupState {
     }
 
     #[must_use]
-    pub fn row_key(&self, name: NodeName) -> IndicatorKey {
+    pub fn row_key(&self, name: &NodeName) -> IndicatorKey {
         IndicatorKey {
             group: self.identity.clone(),
-            name: (&name).into(),
+            name: name.into(),
         }
     }
 }

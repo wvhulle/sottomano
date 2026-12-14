@@ -69,6 +69,65 @@ pub mod cpu_process_load;
 pub mod cpu_temperature;
 pub mod x3d_cache_mode;
 
+impl Default for ComputeGroup {
+    fn default() -> Self {
+        let state = GroupState {
+            alerting: AlertDeclaration::Declared,
+            ..GroupState::from(IndicatorGroupIdentity::sole(IndicatorGroupFamily::Compute))
+        };
+        let row_state = |name| IndicatorState::from(state.row_key(&NodeName::fixed(name)));
+        Self {
+            cpu_clock: LatestSourceValue::default(),
+            temperature: LatestSourceValue::default(),
+            core_loads: LatestSourceValue::default(),
+            cache_traffic: LatestSourceValue::default(),
+            cpu_load: CpuLoad {
+                usage: LatestSourceValue::default(),
+                state: IndicatorState {
+                    alerting: AlertDeclaration::Declared,
+                    ..row_state(CpuUsage::NAME)
+                },
+            },
+            cpu_process_load: CpuProcessLoad {
+                busy_processes: LatestSourceValue::default(),
+                state: row_state(CpuBusyProcesses::NAME),
+            },
+            cpu_chiplet_load: CpuChipletLoad {
+                state: row_state(CpuCoreLoads::NAME),
+            },
+            cpu_frequency: CpuFrequency {
+                state: row_state(CpuClock::NAME),
+            },
+            cpu_clock_limits: CpuClockLimits {
+                state: IndicatorState {
+                    alerting: AlertDeclaration::Declared,
+                    ..row_state(cpu_clock_limits::CPU_CLOCK_LIMITS_NAME)
+                },
+            },
+            cpu_temperature: CpuTemperature {
+                core_temperatures: LatestSourceValue::default(),
+                state: IndicatorState {
+                    alerting: AlertDeclaration::Declared,
+                    default_watch: AlertWatch::Watched,
+                    ..row_state(Temperature::NAME)
+                },
+            },
+            cpu_power_draw: CpuPowerDraw {
+                power: LatestSourceValue::default(),
+                state: row_state(cpu_power_draw::CPU_POWER_DRAW_NAME),
+            },
+            cpu_identity: CpuIdentity {
+                state: row_state(cpu_identity::CPU_IDENTITY_NAME),
+            },
+            x3d_cache_mode: X3dCacheMode {
+                preference: ToggleControl::default(),
+                state: row_state(X3dCachePreference::NAME),
+            },
+            state,
+        }
+    }
+}
+
 impl ComputeGroup {
     fn live(&self) -> ChipletLiveState<'_> {
         ChipletLiveState {
@@ -134,64 +193,6 @@ impl From<NodeStateMessage> for ComputeMessage {
 }
 
 impl ComputeGroup {
-    #[must_use]
-    pub fn new() -> Self {
-        let state = GroupState {
-            alerting: AlertDeclaration::Declared,
-            ..GroupState::from(IndicatorGroupIdentity::sole(IndicatorGroupFamily::Compute))
-        };
-        let row_state = |name| IndicatorState::from(state.row_key(NodeName::fixed(name)));
-        Self {
-            cpu_clock: LatestSourceValue::default(),
-            temperature: LatestSourceValue::default(),
-            core_loads: LatestSourceValue::default(),
-            cache_traffic: LatestSourceValue::default(),
-            cpu_load: CpuLoad {
-                usage: LatestSourceValue::default(),
-                state: IndicatorState {
-                    alerting: AlertDeclaration::Declared,
-                    ..row_state(CpuUsage::NAME)
-                },
-            },
-            cpu_process_load: CpuProcessLoad {
-                busy_processes: LatestSourceValue::default(),
-                state: row_state(CpuBusyProcesses::NAME),
-            },
-            cpu_chiplet_load: CpuChipletLoad {
-                state: row_state(CpuCoreLoads::NAME),
-            },
-            cpu_frequency: CpuFrequency {
-                state: row_state(CpuClock::NAME),
-            },
-            cpu_clock_limits: CpuClockLimits {
-                state: IndicatorState {
-                    alerting: AlertDeclaration::Declared,
-                    ..row_state(cpu_clock_limits::CPU_CLOCK_LIMITS_NAME)
-                },
-            },
-            cpu_temperature: CpuTemperature {
-                core_temperatures: LatestSourceValue::default(),
-                state: IndicatorState {
-                    alerting: AlertDeclaration::Declared,
-                    default_watch: AlertWatch::Watched,
-                    ..row_state(Temperature::NAME)
-                },
-            },
-            cpu_power_draw: CpuPowerDraw {
-                power: LatestSourceValue::default(),
-                state: row_state(cpu_power_draw::CPU_POWER_DRAW_NAME),
-            },
-            cpu_identity: CpuIdentity {
-                state: row_state(cpu_identity::CPU_IDENTITY_NAME),
-            },
-            x3d_cache_mode: X3dCacheMode {
-                preference: ToggleControl::default(),
-                state: row_state(X3dCachePreference::NAME),
-            },
-            state,
-        }
-    }
-
     fn headline_view<'node>(
         &'node self,
         config: &'node Config,
@@ -470,7 +471,7 @@ impl PanelNode for ComputeGroup {
                         .cpu_clock_limits
                         .state
                         .raised(
-                            self.cpu_clock_limits.limits_alert(cpu_clock),
+                            &CpuClockLimits::limits_alert(cpu_clock),
                             &self.cpu_clock_limits.name(),
                             config,
                             clock,
@@ -487,7 +488,8 @@ impl PanelNode for ComputeGroup {
                         .cpu_temperature
                         .state
                         .raised(
-                            self.cpu_temperature
+                            &self
+                                .cpu_temperature
                                 .temperature_alert(temperature, config, clock),
                             &self.cpu_temperature.name(),
                             config,

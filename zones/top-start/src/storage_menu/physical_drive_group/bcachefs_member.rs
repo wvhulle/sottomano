@@ -116,7 +116,7 @@ impl BcachefsMember {
         member_devices(space.get()?).find(|device| device.partition == self.partition)
     }
 
-    pub fn member_alert<Message>(&self, device: &BcachefsDeviceSpace) -> NodeAlert<Message> {
+    pub fn member_alert<Message>(device: &BcachefsDeviceSpace) -> NodeAlert<Message> {
         NodeAlert::from(BcachefsMemberIndicator { device }.writable_severity())
     }
 

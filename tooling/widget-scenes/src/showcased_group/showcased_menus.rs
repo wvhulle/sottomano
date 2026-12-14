@@ -168,7 +168,7 @@ impl ShowcasedMenus {
         let showcased_facts = consumed_compiled_in_compositor("niri", StylingFactsOfBackend)
             .expect("widget scenes build with the niri compositor feature");
         let compositor_rules =
-            CompositorRulesFile::for_compositor(Path::new(UNREAD_CONFIG_HOME), showcased_facts);
+            CompositorRulesFile::new(Path::new(UNREAD_CONFIG_HOME), showcased_facts);
         let mut menus = PanelMenus::new(config, SecretPaths::default(), compositor_rules, clock);
         seed.messages.into_iter().for_each(|message| {
             let _fixture_action = menus.update(message, config, clock);
@@ -197,7 +197,7 @@ impl ShowcasedMenus {
         node_action_task(self.menus.update(message, config, clock))
     }
 
-    fn notification_status(&self) -> NotificationStatus {
+    fn notification_status() -> NotificationStatus {
         NotificationStatus {
             quiet_phase: QuietPhase::Inactive,
             live: 0,
@@ -269,7 +269,7 @@ impl ShowcasedMenus {
                     clock,
                     place,
                     AgendaMenuFromParent {
-                        status: self.notification_status(),
+                        status: Self::notification_status(),
                         alert_sound: AlertSound::Silent,
                     },
                     &menus.location,
@@ -406,7 +406,7 @@ impl ShowcasedMenus {
                     config,
                     clock,
                     layout,
-                    self.notification_status(),
+                    Self::notification_status(),
                     AlertSound::Silent,
                 ),
                 PanelMenusMessage::from,
@@ -520,7 +520,7 @@ impl ShowcasedMenus {
                 key,
                 config,
                 clock,
-                self.notification_status(),
+                Self::notification_status(),
                 AlertSound::Silent,
             ),
             GroupMenuTopic::Media => {

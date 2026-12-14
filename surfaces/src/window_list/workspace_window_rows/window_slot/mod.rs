@@ -316,7 +316,7 @@ impl WindowSlot<'_> {
         if self.group_icon_placement() == Some(GroupIconPlacement::OnHeading) && badge.is_none() {
             return None;
         }
-        let icon = self.slot_icon(icons)?;
+        let icon = self.slot_icon(icons);
         Some(match badge {
             Some(badge) => stack([icon, badge]).into(),
             None => icon,
@@ -335,7 +335,7 @@ impl WindowSlot<'_> {
     pub(super) fn slot_icon<'view>(
         &self,
         icons: WindowAssets<'view>,
-    ) -> Option<Element<'view, WindowListInteraction>> {
+    ) -> Element<'view, WindowListInteraction> {
         let Some(ProgramIcon::Brand(brand)) = self
             .window_entry
             .caption
@@ -344,23 +344,23 @@ impl WindowSlot<'_> {
         else {
             return self.resolved_icon(icons);
         };
-        Some(view_simple_icon(
+        view_simple_icon(
             brand,
             self.slot_context.config.theme.font.icon_size_px,
             glyph_color(StatusLook::default(), self.opacity, self.slot_backdrop()),
-        ))
+        )
     }
 
     fn resolved_icon<'view>(
         &self,
         icons: WindowAssets<'view>,
-    ) -> Option<Element<'view, WindowListInteraction>> {
-        Some(window_icon(
+    ) -> Element<'view, WindowListInteraction> {
+        window_icon(
             icons.favicons,
             self.window_entry.caption.favicon_key(),
             icons.icon_for(self.window_entry),
             self.slot_context.config.theme.font.icon_size_px,
             self.slot_context.config,
-        ))
+        )
     }
 }

@@ -6,10 +6,15 @@ use sottomano_system_readings::{Source, battery_power_profiles::upower_battery_s
 use sottomano_toml_config::Config;
 
 use super::{
-    PowerGroup, PowerMessage, battery_time::battery_time_left::battery_time,
-    charger_connection::ChargerConnection, charger_notices::charger_notices,
-    power_flow::power_draw, power_profile::PowerProfileMessage,
+    PowerGroup, PowerMessage,
+    battery_charge::BatteryCharge,
+    battery_time::battery_time_left::battery_time,
+    charger_connection::ChargerConnection,
+    charger_notices::charger_notices,
+    power_flow::{PowerFlow, power_draw},
+    power_profile::PowerProfileMessage,
 };
+use crate::hardware_menu::power_group::BatteryTimeLeft;
 
 impl PowerGroup {
     pub(super) fn receive_battery(
@@ -46,7 +51,7 @@ impl PowerGroup {
             .battery_charge
             .state
             .raised(
-                self.battery_charge.charge_alert(battery),
+                &BatteryCharge::charge_alert(battery),
                 &self.battery_charge.name(),
                 config,
                 clock,
@@ -59,7 +64,7 @@ impl PowerGroup {
                 .power_flow
                 .state
                 .raised(
-                    self.power_flow.flow_alert(&draw),
+                    &PowerFlow::flow_alert(&draw),
                     &self.power_flow.name(),
                     config,
                     clock,
@@ -73,7 +78,7 @@ impl PowerGroup {
                 .battery_time_left
                 .state
                 .raised(
-                    self.battery_time_left.time_alert(time, profile, config),
+                    &BatteryTimeLeft::time_alert(time, profile, config),
                     &self.battery_time_left.name(),
                     config,
                     clock,

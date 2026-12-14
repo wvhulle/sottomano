@@ -130,7 +130,7 @@ impl PanelNode for WindForce {
                 self.wind.receive_polled(delivery, clock);
                 match self.wind.get() {
                     Some(wind) => self.state.raised(
-                        NodeAlert::from(wind_severity(wind)),
+                        &NodeAlert::from(wind_severity(wind)),
                         &self.name(),
                         config,
                         clock,

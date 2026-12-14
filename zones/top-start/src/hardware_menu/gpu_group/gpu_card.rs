@@ -77,7 +77,7 @@ impl GpuCard {
             alerting: AlertDeclaration::Declared,
             ..GroupState::from(identity)
         };
-        let row_state = |name| IndicatorState::from(state.row_key(NodeName::fixed(name)));
+        let row_state = |name| IndicatorState::from(state.row_key(&NodeName::fixed(name)));
         Self {
             bus,
             name: NodeName::Named(device.model.names.preferred_name().to_owned().into()),
@@ -349,7 +349,7 @@ impl PanelNode for GpuCard {
                 self.gpu_temperature
                     .state
                     .raised(
-                        temperature_label.alert(),
+                        &temperature_label.alert(),
                         &self.gpu_temperature.name(),
                         config,
                         clock,

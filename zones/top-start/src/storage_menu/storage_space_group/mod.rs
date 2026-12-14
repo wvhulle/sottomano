@@ -108,9 +108,8 @@ pub enum StorageSpaceMessage {
     Shared(NodeStateMessage),
 }
 
-impl StorageSpaceGroup {
-    #[must_use]
-    pub fn new() -> Self {
+impl Default for StorageSpaceGroup {
+    fn default() -> Self {
         Self {
             cards: BTreeMap::new(),
             stored: RestoredStates::Unrestored,
@@ -119,7 +118,9 @@ impl StorageSpaceGroup {
             )),
         }
     }
+}
 
+impl StorageSpaceGroup {
     fn reconcile_cards(
         &mut self,
         discovery: &LatestSourceValue<BlockFilesystemDiscovery>,

@@ -109,7 +109,7 @@ impl Default for IdlePauseGroups {
             IndicatorGroupFamily::IdleTimeouts,
             IDLE_CHAIN_INSTANCE,
         ));
-        let row_state = |name| IndicatorState::from(state.row_key(NodeName::fixed(name)));
+        let row_state = |name| IndicatorState::from(state.row_key(&NodeName::fixed(name)));
         let timer_row = |stage| StageTimerRow {
             stage,
             state: row_state(pause_title(stage)),

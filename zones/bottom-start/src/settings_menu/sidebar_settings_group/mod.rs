@@ -65,7 +65,7 @@ impl Default for SidebarSettingsGroup {
         let state = GroupState::from(IndicatorGroupIdentity::sole(
             IndicatorGroupFamily::SidebarSettings,
         ));
-        let row_state = |name| IndicatorState::from(state.row_key(NodeName::fixed(name)));
+        let row_state = |name| IndicatorState::from(state.row_key(&NodeName::fixed(name)));
         Self {
             layer: LayerAppearanceControls::new(ShellLayer::Sidebar, &state),
             workspaces_sidebar: SettingSwitchRow {

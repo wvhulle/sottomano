@@ -138,7 +138,6 @@ pub struct ContextSwitches {
 
 impl ContextSwitches {
     pub fn alert(
-        &self,
         focus_state: &SessionFocusState,
         config: &Config,
         clock: Clock,

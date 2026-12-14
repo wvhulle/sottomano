@@ -190,7 +190,7 @@ impl PanelNode for PowerProfile {
                 NodeAction::Batch(vec![
                     task.into(),
                     self.state.raised(
-                        self.profile_alert(config),
+                        &self.profile_alert(config),
                         &self.name(),
                         config,
                         clock,

@@ -61,7 +61,7 @@ impl Default for WindowListSettingsGroup {
         let state = GroupState::from(IndicatorGroupIdentity::sole(
             IndicatorGroupFamily::WindowListSettings,
         ));
-        let row_state = |name| IndicatorState::from(state.row_key(NodeName::fixed(name)));
+        let row_state = |name| IndicatorState::from(state.row_key(&NodeName::fixed(name)));
         Self {
             window_row_layout: SettingSwitchRow {
                 name: WINDOW_ROW_LAYOUT_NAME,

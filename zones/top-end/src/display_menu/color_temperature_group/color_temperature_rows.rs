@@ -4,6 +4,7 @@ use sottomano_surfaces::background_runtime::clock::Clock;
 use sottomano_toml_config::Config;
 
 use super::{ColorTemperatureGroup, ColorTemperatureMessage};
+use crate::display_menu::color_temperature_group::GammaSlider;
 
 impl ColorTemperatureGroup {
     #[must_use]
@@ -15,7 +16,7 @@ impl ColorTemperatureGroup {
     ) -> Vec<MenuItem<'node, ColorTemperatureMessage>> {
         let place = DrawPlacement::MenuRow(layout);
         [
-            (self.warmth.presence(&self.gamma) == Presence::Listed).then(|| {
+            (GammaSlider::presence(&self.gamma) == Presence::Listed).then(|| {
                 self.warmth.state.menu_item(
                     self.warmth
                         .view(config, clock, place, &self.gamma, &self.state)
@@ -23,7 +24,7 @@ impl ColorTemperatureGroup {
                     &self.state,
                 )
             }),
-            (self.dimming.presence(&self.gamma) == Presence::Listed).then(|| {
+            (GammaSlider::presence(&self.gamma) == Presence::Listed).then(|| {
                 self.dimming.state.menu_item(
                     self.dimming
                         .view(config, clock, place, &self.gamma, &self.state)

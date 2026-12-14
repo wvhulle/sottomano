@@ -192,7 +192,7 @@ impl Default for AppearancePresetsGroup {
                     preset,
                     state: IndicatorState {
                         pinning: IndicatorPinning::Unpinnable,
-                        ..IndicatorState::from(state.row_key(NodeName::fixed(preset.name())))
+                        ..IndicatorState::from(state.row_key(&NodeName::fixed(preset.name())))
                     },
                 })
                 .collect(),

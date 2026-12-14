@@ -107,7 +107,7 @@ impl Default for AudioGroup {
             alerting: AlertDeclaration::Declared,
             ..GroupState::from(IndicatorGroupIdentity::sole(IndicatorGroupFamily::Audio))
         };
-        let row_state = |name| IndicatorState::from(state.row_key(NodeName::fixed(name)));
+        let row_state = |name| IndicatorState::from(state.row_key(&NodeName::fixed(name)));
         Self {
             audio: LatestSourceValue::default(),
             window_spectra: Arc::default(),
@@ -273,7 +273,7 @@ impl AudioGroup {
             self.speaker
                 .state
                 .raised(
-                    self.speaker.alert(config),
+                    &self.speaker.alert(config),
                     &self.speaker.name(),
                     config,
                     clock,
@@ -283,7 +283,7 @@ impl AudioGroup {
             self.microphone
                 .state
                 .raised(
-                    self.microphone.alert(config),
+                    &self.microphone.alert(config),
                     &self.microphone.name(),
                     config,
                     clock,

@@ -114,10 +114,7 @@ impl FilesystemProperty {
         }
     }
 
-    fn row<'view>(
-        &self,
-        usage: &'view FilesystemUsage,
-    ) -> Option<FilesystemPropertyIndicator<'view>> {
+    fn row(self, usage: &FilesystemUsage) -> Option<FilesystemPropertyIndicator<'_>> {
         match (self, &usage.filesystem) {
             (FilesystemProperty::Mount, _) => {
                 Some(FilesystemPropertyIndicator::Mount(MountAccessIndicator {

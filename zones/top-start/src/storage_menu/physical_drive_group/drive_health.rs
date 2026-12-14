@@ -212,7 +212,7 @@ impl PanelNode for DriveHealthState {
                     return NodeAction::None;
                 };
                 self.state.raised(
-                    drive_health_alert(health),
+                    &drive_health_alert(health),
                     &self.name(),
                     config,
                     clock,

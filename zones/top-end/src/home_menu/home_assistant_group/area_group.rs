@@ -86,7 +86,7 @@ impl AreaGroup {
                 } else {
                     let mut row_state = IndicatorState::from(
                         self.state
-                            .row_key(NodeName::Named(Cow::Owned(entity_id.clone()))),
+                            .row_key(&NodeName::Named(Cow::Owned(entity_id.clone()))),
                     );
                     restored.prepare(&mut row_state);
                     EntityRow::created(entity, row_state)

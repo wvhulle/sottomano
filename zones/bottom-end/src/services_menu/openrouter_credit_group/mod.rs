@@ -87,7 +87,7 @@ impl OpenRouterCreditGroup {
                 IndicatorGroupFamily::OpenRouterCredit,
             ))
         };
-        let row_state = |name| IndicatorState::from(state.row_key(NodeName::fixed(name)));
+        let row_state = |name| IndicatorState::from(state.row_key(&NodeName::fixed(name)));
         Self {
             system_bus: BusLink::Disconnected,
             spend: LatestSourceValue::keyed_by_secret(&management_key),
@@ -246,7 +246,7 @@ impl PanelNode for OpenRouterCreditGroup {
                 self.credit_spend
                     .state
                     .raised(
-                        spend_alert(spend, clock),
+                        &spend_alert(spend, clock),
                         &self.credit_spend.name(),
                         config,
                         clock,

@@ -142,7 +142,7 @@ pub struct CreditSpend {
 }
 
 impl CreditSpend {
-    pub fn presence(&self, spend: &LatestSourceValue<OpenRouterSpend>) -> Presence {
+    pub fn presence(spend: &LatestSourceValue<OpenRouterSpend>) -> Presence {
         snapshot_presence(spend, |_spend| Presence::Listed)
     }
 }

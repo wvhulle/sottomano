@@ -36,7 +36,6 @@ pub struct FocusTimelineChart {
 
 impl FocusTimelineChart {
     pub fn alert(
-        &self,
         focus_state: &SessionFocusState,
         config: &Config,
         clock: Clock,

@@ -62,7 +62,7 @@ fn container_glyph() -> IconGlyph {
 pub enum ServiceSwitch {
     Controlled {
         service_name: String,
-        unit_switch: UnitSwitch,
+        unit_switch: Box<UnitSwitch>,
     },
     Uncontrolled,
 }
@@ -72,14 +72,14 @@ impl ServiceSwitch {
         match container.controllable_service() {
             Some(service_name) => ServiceSwitch::Controlled {
                 service_name: service_name.to_owned(),
-                unit_switch: UnitSwitch::new(
+                unit_switch: Box::new(UnitSwitch::new(
                     ScopedSystemdUnit {
                         scope: SystemdUnitScope::SystemWide,
                         unit_name: service_name.to_owned(),
                     },
                     CONTAINER_SWITCH_FACE,
                     system_bus.map(ScopeBus::SystemWide),
-                ),
+                )),
             },
             None => ServiceSwitch::Uncontrolled,
         }

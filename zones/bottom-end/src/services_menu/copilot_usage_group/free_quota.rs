@@ -175,7 +175,7 @@ impl PanelNode for CopilotFreeQuota {
                     return NodeAction::None;
                 };
                 self.state.raised(
-                    NodeAlert::from(free_severity(free)),
+                    &NodeAlert::from(free_severity(free)),
                     &self.name(),
                     config,
                     clock,

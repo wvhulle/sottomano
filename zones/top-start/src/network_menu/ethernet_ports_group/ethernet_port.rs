@@ -145,7 +145,7 @@ impl EthernetPortGroup {
             IndicatorGroupFamily::EthernetPorts,
             port.name.clone(),
         ));
-        let row_state = |name| IndicatorState::from(state.row_key(NodeName::fixed(name)));
+        let row_state = |name| IndicatorState::from(state.row_key(&NodeName::fixed(name)));
         Self {
             system_bus,
             name,
@@ -215,7 +215,7 @@ impl EthernetPortGroup {
         let address_rows = [&self.ipv4_address, &self.ipv6_address]
             .into_iter()
             .filter(|address| {
-                address.presence(row_input) == Presence::Listed && shown(&address.state)
+                PortAddress::presence(row_input) == Presence::Listed && shown(&address.state)
             })
             .map(|address| match address.family {
                 AddressFamily::Ipv4 => placed(

@@ -57,12 +57,12 @@ impl ExitNodeRows {
             choices: BTreeMap::new(),
             lan_access: ExitLanAccess {
                 state: IndicatorState::from(
-                    group_state.row_key(NodeName::fixed(ExitLanAccess::NAME)),
+                    group_state.row_key(&NodeName::fixed(ExitLanAccess::NAME)),
                 ),
             },
             problem: ExitNodesProblem {
                 state: IndicatorState::from(
-                    group_state.row_key(NodeName::fixed(TailscaleExitNodes::NAME)),
+                    group_state.row_key(&NodeName::fixed(TailscaleExitNodes::NAME)),
                 ),
             },
             restored: RestoredStates::Unrestored,
@@ -95,8 +95,9 @@ impl ExitNodeRows {
                     kept.option = option.clone();
                     kept
                 } else {
-                    let mut state =
-                        IndicatorState::from(group_state.row_key(ExitNodeChoice::row_name(option)));
+                    let mut state = IndicatorState::from(
+                        group_state.row_key(&ExitNodeChoice::row_name(option)),
+                    );
                     self.restored.prepare(&mut state);
                     ExitNodeChoice {
                         state,

@@ -45,19 +45,19 @@ impl SteamFirmware {
             || facts.dongle_firmware == FirmwareStatus::UpdatePending
     }
 
-    fn glyph(&self) -> Phosphor {
+    fn glyph() -> Phosphor {
         Phosphor::ArrowCircleUp(Weight::Regular)
     }
 
-    fn status_look(&self) -> StatusLook {
+    fn status_look() -> StatusLook {
         StatusLook {
             activity: Activity::On,
             severity: Severity::Warning,
         }
     }
 
-    fn label(&self) -> Option<String> {
-        Some("firmware update".to_owned())
+    fn label() -> String {
+        "firmware update".to_owned()
     }
 
     fn pending_hardware(&self) -> Vec<LabeledValue> {
@@ -109,20 +109,17 @@ impl PanelNode for SteamFirmwareRow {
         from_parent: Self::FromParent<'node>,
         parent_state: Self::ParentState<'node>,
     ) -> Element<'node, NodeStateMessage> {
-        let Some(shown) = SteamFirmware::pending(from_parent.link) else {
+        let Some(_) = SteamFirmware::pending(from_parent.link) else {
             return Space::new().into();
         };
-        let glyph = shown.glyph();
-        let look = shown.status_look();
-        let label = shown.label();
+        let glyph = SteamFirmware::glyph();
+        let look = SteamFirmware::status_look();
+        let label = SteamFirmware::label();
         let icon_size_px = config.theme.font.icon_size_px;
         let value = move || -> Element<'node, NodeStateMessage> {
-            match label.clone() {
-                Some(label) => panel_text(&config.theme.font, label)
-                    .style(look.text_style())
-                    .into(),
-                None => Space::new().into(),
-            }
+            panel_text(&config.theme.font, label.clone())
+                .style(look.text_style())
+                .into()
         };
         match placement {
             DrawPlacement::MenuRow(layout) | DrawPlacement::MenuHeader(layout) => {

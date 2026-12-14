@@ -82,7 +82,7 @@ fn battery_look(battery: &Battery) -> StatusLook {
 }
 
 impl BatteryCharge {
-    pub fn charge_alert<Message>(&self, battery: &Battery) -> NodeAlert<Message> {
+    pub fn charge_alert<Message>(battery: &Battery) -> NodeAlert<Message> {
         NodeAlert::from(battery_look(battery))
     }
 

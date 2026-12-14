@@ -93,7 +93,7 @@ impl MobileModemGroup {
             IndicatorGroupFamily::MobileModems,
             modem.modem_path.clone(),
         ));
-        let row_state = |name| IndicatorState::from(state.row_key(NodeName::fixed(name)));
+        let row_state = |name| IndicatorState::from(state.row_key(&NodeName::fixed(name)));
         Self {
             name,
             modem,

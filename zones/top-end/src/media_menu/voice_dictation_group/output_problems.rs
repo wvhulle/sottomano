@@ -174,7 +174,7 @@ impl PanelNode for OutputProblems {
                     return NodeAction::None;
                 };
                 self.state.raised(
-                    NodeAlert::from(problems_look(output)),
+                    &NodeAlert::from(problems_look(output)),
                     &self.name(),
                     config,
                     clock,

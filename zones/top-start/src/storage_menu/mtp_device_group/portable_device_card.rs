@@ -80,7 +80,7 @@ impl PortableDeviceCard {
                     previous_rows.swap_remove(position)
                 } else {
                     let mut fresh_state =
-                        IndicatorState::from(group_state.row_key(kind.row_name()));
+                        IndicatorState::from(group_state.row_key(&kind.row_name()));
                     stored.prepare(&mut fresh_state);
                     DeviceAccessRow {
                         state: fresh_state,

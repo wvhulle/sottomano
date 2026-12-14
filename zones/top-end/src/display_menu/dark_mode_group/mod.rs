@@ -97,7 +97,7 @@ impl DarkModeGroup {
     #[must_use]
     pub fn new(clock: Clock) -> Self {
         let state = GroupState::from(IndicatorGroupIdentity::sole(IndicatorGroupFamily::DarkMode));
-        let row_state = |name: NodeName| IndicatorState::from(state.row_key(name));
+        let row_state = |name: NodeName| IndicatorState::from(state.row_key(&name));
         let sunrise_slider = new_offset_slider("Sunrise offset", WeatherIcon::Sunrise);
         let sunset_slider = new_offset_slider("Sunset offset", WeatherIcon::Sunset);
         Self {

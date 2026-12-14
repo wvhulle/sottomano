@@ -85,7 +85,7 @@ pub fn power_change_task<Message: Send + 'static>(
 
 pub fn unit_switch_gestures<'node, Message: 'node>(
     unit_switch: &UnitSwitch,
-    pressed: Message,
+    switch_message: Message,
 ) -> NodeGestures<'node, Message> {
     let Some(activity) = unit_switch.activity() else {
         return NodeGestures::default();
@@ -101,7 +101,7 @@ pub fn unit_switch_gestures<'node, Message: 'node>(
             }),
             response: GestureResponse::Switches {
                 position,
-                message: pressed,
+                message: switch_message,
             },
         }],
     }

@@ -53,12 +53,12 @@ impl SteamRadio {
         }
     }
 
-    fn status_look(&self) -> StatusLook {
+    fn status_look() -> StatusLook {
         StatusLook::default()
     }
 
-    fn label(&self) -> Option<String> {
-        Some(format!("{} dBm", self.signal.rssi_dbm))
+    fn label(&self) -> String {
+        format!("{} dBm", self.signal.rssi_dbm)
     }
 }
 
@@ -113,16 +113,13 @@ impl PanelNode for SteamRadioRow {
             return Space::new().into();
         };
         let glyph = shown.glyph();
-        let look = shown.status_look();
+        let look = SteamRadio::status_look();
         let label = shown.label();
         let icon_size_px = config.theme.font.icon_size_px;
         let value = move || -> Element<'node, NodeStateMessage> {
-            match label.clone() {
-                Some(label) => panel_text(&config.theme.font, label)
-                    .style(look.text_style())
-                    .into(),
-                None => Space::new().into(),
-            }
+            panel_text(&config.theme.font, label.clone())
+                .style(look.text_style())
+                .into()
         };
         match placement {
             DrawPlacement::MenuRow(layout) | DrawPlacement::MenuHeader(layout) => {

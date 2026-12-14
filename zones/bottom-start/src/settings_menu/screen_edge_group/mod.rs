@@ -61,7 +61,7 @@ impl Default for ScreenEdgeGroup {
             IndicatorGroupFamily::ScreenEdge,
         ));
         let slider_row = |slider: SliderControl| SettingSliderRow {
-            state: IndicatorState::from(state.row_key(NodeName::Named(slider.name.clone()))),
+            state: IndicatorState::from(state.row_key(&NodeName::Named(slider.name.clone()))),
             slider,
         };
         let opacity_percent_range = EdgeShadowShape::OPACITY_RANGE.start() * PERCENT_PER_UNIT
@@ -75,7 +75,7 @@ impl Default for ScreenEdgeGroup {
                     turning_on: "show a shadow along the screen edge behind the panels",
                     turning_off: "hide the screen edge shadow",
                 },
-                state: IndicatorState::from(state.row_key(NodeName::fixed(EDGE_SHADOW_NAME))),
+                state: IndicatorState::from(state.row_key(&NodeName::fixed(EDGE_SHADOW_NAME))),
             },
             edge_shadow_opacity: slider_row(
                 SliderControl::new(

@@ -101,16 +101,17 @@ fn card_feeds(card: &GpuCard) -> Subscription<GpuMessage> {
     Subscription::batch([runtime_power, snapshot, clocks, processes])
 }
 
-impl GpuGroup {
-    #[must_use]
-    pub fn new() -> Self {
+impl Default for GpuGroup {
+    fn default() -> Self {
         Self {
             discovery: LatestSourceValue::default(),
             cards: BTreeMap::new(),
             stored: RestoredStates::Unrestored,
         }
     }
+}
 
+impl GpuGroup {
     fn reconcile_cards(&mut self, config: &Config, clock: Clock) -> NodeAction<GpuMessage> {
         let Some(discovery) = self.discovery.get() else {
             return NodeAction::None;

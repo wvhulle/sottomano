@@ -119,7 +119,7 @@ impl TailnetGroup {
 
     fn with_access(policy_file_access: PolicyFileAccess) -> Self {
         let state = GroupState::from(IndicatorGroupIdentity::sole(IndicatorGroupFamily::Tailnet));
-        let row_state = |name| IndicatorState::from(state.row_key(NodeName::fixed(name)));
+        let row_state = |name| IndicatorState::from(state.row_key(&NodeName::fixed(name)));
         Self {
             tailscale: LatestSourceValue::default(),
             exit_nodes: LatestSourceValue::default(),

@@ -206,7 +206,7 @@ impl PanelNode for EnterpriseSpendRow {
                 let alert = NodeAlert::from(enterprise_severity(spend, clock))
                     .with_quota_windows(spend.quotas(clock.utc()));
                 self.state
-                    .raised(alert, &self.name(), config, clock, parent_state)
+                    .raised(&alert, &self.name(), config, clock, parent_state)
             }
             EnterpriseSpendMessage::Organization(delivery) => {
                 self.organization.receive_polled(delivery, clock);

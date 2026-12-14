@@ -227,7 +227,7 @@ impl PanelNode for SwapPaging {
                     return NodeAction::None;
                 };
                 self.state.raised(
-                    NodeAlert::from(match swap_share(activity) {
+                    &NodeAlert::from(match swap_share(activity) {
                         Some(share) if share.get::<ratio>() > SWAP_WARNING_SHARE => {
                             Severity::Warning
                         }

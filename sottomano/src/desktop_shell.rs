@@ -128,7 +128,7 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
         let _span = tracing::debug_span!("desktop shell init").entered();
         point_generic_font_families_at(&config.theme);
         let clock = Clock::real();
-        let compositor_rules = CompositorRulesFile::for_compositor(
+        let compositor_rules = CompositorRulesFile::new(
             &config_home,
             CompositorStylingFacts::from(&compositor_backend),
         );

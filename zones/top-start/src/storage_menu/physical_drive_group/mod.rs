@@ -107,9 +107,8 @@ pub enum PhysicalDriveMessage {
     Shared(NodeStateMessage),
 }
 
-impl PhysicalDriveGroup {
-    #[must_use]
-    pub fn new() -> Self {
+impl Default for PhysicalDriveGroup {
+    fn default() -> Self {
         Self {
             cards: BTreeMap::new(),
             stored: RestoredStates::Unrestored,
@@ -118,7 +117,9 @@ impl PhysicalDriveGroup {
             )),
         }
     }
+}
 
+impl PhysicalDriveGroup {
     fn receive_discovery(
         &mut self,
         discovery: &LatestSourceValue<BlockFilesystemDiscovery>,

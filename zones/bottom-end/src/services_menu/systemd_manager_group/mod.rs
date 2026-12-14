@@ -113,7 +113,7 @@ impl Default for SystemdManagerGroup {
                 IndicatorGroupFamily::SystemdManager,
             ))
         };
-        let row_state = |name| IndicatorState::from(state.row_key(NodeName::fixed(name)));
+        let row_state = |name| IndicatorState::from(state.row_key(&NodeName::fixed(name)));
         let failed_units = |scope, name| FailedUnitsRow {
             scope_bus: BusLink::Disconnected,
             scope,
@@ -303,7 +303,7 @@ impl PanelNode for SystemdManagerGroup {
                     self.boot_duration
                         .state
                         .raised(
-                            boot_duration_alert(timeline),
+                            &boot_duration_alert(timeline),
                             &self.boot_duration.name(),
                             config,
                             clock,
@@ -313,7 +313,7 @@ impl PanelNode for SystemdManagerGroup {
                     self.startup_units
                         .state
                         .raised(
-                            startup_units_alert(timeline),
+                            &startup_units_alert(timeline),
                             &self.startup_units.name(),
                             config,
                             clock,

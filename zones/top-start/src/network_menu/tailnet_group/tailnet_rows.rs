@@ -11,6 +11,7 @@ use sottomano_surfaces::{
 use sottomano_toml_config::Config;
 
 use super::{TailnetGroup, TailnetMessage};
+use crate::network_menu::tailnet_group::running_presence;
 
 impl TailnetGroup {
     pub(super) fn placed_rows<'node, Placed>(
@@ -30,7 +31,7 @@ impl TailnetGroup {
                     .map(TailnetMessage::Membership),
             )
         });
-        let own_node_row = (self.own_node.presence(tailscale) == Presence::Listed
+        let own_node_row = (running_presence(tailscale) == Presence::Listed
             && shown(&self.own_node.state))
         .then(|| {
             placed(
@@ -60,7 +61,7 @@ impl TailnetGroup {
                     .map(TailnetMessage::PolicyFile),
             )
         });
-        let exit_offer_row = (self.exit_offer.presence(tailscale) == Presence::Listed
+        let exit_offer_row = (running_presence(tailscale) == Presence::Listed
             && shown(&self.exit_offer.state))
         .then(|| {
             placed(

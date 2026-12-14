@@ -93,7 +93,7 @@ impl FilesystemCard {
             ..GroupState::from(mount_group_identity(mount.primary_mount_point()))
         };
         let row_state =
-            |name: &'static str| IndicatorState::from(state.row_key(NodeName::fixed(name)));
+            |name: &'static str| IndicatorState::from(state.row_key(&NodeName::fixed(name)));
         Self {
             usage: LatestSourceValue::default(),
             subvolume_usage: LatestSourceValue::default(),

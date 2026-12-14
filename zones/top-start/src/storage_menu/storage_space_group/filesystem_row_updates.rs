@@ -26,7 +26,7 @@ impl FilesystemCard {
             .filesystem_space
             .state
             .raised(
-                filesystem_usage_alert(usage),
+                &filesystem_usage_alert(usage),
                 &self.filesystem_space.name(),
                 config,
                 clock,
@@ -39,7 +39,7 @@ impl FilesystemCard {
             Some(
                 mounted_property
                     .state
-                    .raised(alert, &mounted_property.name(), config, clock, &self.state)
+                    .raised(&alert, &mounted_property.name(), config, clock, &self.state)
                     .map(move |message| FilesystemMessage::Property(property, message)),
             )
         });
@@ -60,7 +60,7 @@ impl FilesystemCard {
                 let path = subvolume_reading.path.clone();
                 let subvolume = previous_subvolumes.remove(&path).unwrap_or_else(|| {
                     let mut fresh_state =
-                        IndicatorState::from(group_state.row_key(subvolume_row_name(&path)));
+                        IndicatorState::from(group_state.row_key(&subvolume_row_name(&path)));
                     stored.prepare(&mut fresh_state);
                     SubvolumeSpace {
                         path: path.clone(),

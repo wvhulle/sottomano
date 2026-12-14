@@ -224,7 +224,7 @@ impl PanelNode for LastShutdownRow {
                 };
                 let alert = NodeAlert::from(shutdown_severity(shutdown));
                 self.state
-                    .raised(alert, &self.name(), config, clock, parent_state)
+                    .raised(&alert, &self.name(), config, clock, parent_state)
             }
             LastShutdownMessage::OpenLog(command) => command.into(),
             LastShutdownMessage::State(message) => self.state.update(message, parent_state),

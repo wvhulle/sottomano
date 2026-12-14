@@ -106,7 +106,7 @@ impl Default for VpnTunnelsGroup {
 }
 
 impl VpnTunnelsGroup {
-    fn new_row_state(&self, name: NodeName) -> IndicatorState {
+    fn new_row_state(&self, name: &NodeName) -> IndicatorState {
         let mut state = IndicatorState::from(self.state.row_key(name));
         self.restored.prepare(&mut state);
         state
@@ -129,7 +129,7 @@ impl VpnTunnelsGroup {
                     }
                     None => WireguardTunnel {
                         system_bus: self.system_bus.clone(),
-                        state: self.new_row_state(WireguardTunnel::row_name(&tunnel)),
+                        state: self.new_row_state(&WireguardTunnel::row_name(&tunnel)),
                         tunnel_address: LatestSourceValue::default(),
                         tunnel: tunnel.clone(),
                     },
@@ -155,7 +155,7 @@ impl VpnTunnelsGroup {
                         kept
                     }
                     None => VpnConnectionRow {
-                        state: self.new_row_state(VpnConnectionRow::row_name(&connection)),
+                        state: self.new_row_state(&VpnConnectionRow::row_name(&connection)),
                         connection: connection.clone(),
                     },
                 };

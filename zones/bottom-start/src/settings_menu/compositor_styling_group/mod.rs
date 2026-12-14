@@ -141,10 +141,10 @@ impl CompositorStylingGroup {
             IndicatorGroupFamily::CompositorStyling,
         ));
         let slider_row = |slider: SliderControl| SettingSliderRow {
-            state: IndicatorState::from(state.row_key(NodeName::Named(slider.name.clone()))),
+            state: IndicatorState::from(state.row_key(&NodeName::Named(slider.name.clone()))),
             slider,
         };
-        let row_state = |name| IndicatorState::from(state.row_key(NodeName::fixed(name)));
+        let row_state = |name| IndicatorState::from(state.row_key(&NodeName::fixed(name)));
         let mut compositor_styling_group = Self {
             rules_file,
             blur_depth: defaults.blur_depth,

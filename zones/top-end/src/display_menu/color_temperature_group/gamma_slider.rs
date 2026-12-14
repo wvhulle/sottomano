@@ -45,7 +45,7 @@ impl From<NodeStateMessage> for GammaSliderMessage {
 }
 
 impl GammaSlider {
-    pub fn presence(&self, gamma: &LatestSourceValue<ColorTemperature>) -> Presence {
+    pub fn presence(gamma: &LatestSourceValue<ColorTemperature>) -> Presence {
         match NodeValue::from(gamma) {
             NodeValue::Fresh(_) | NodeValue::Stale(_) => Presence::Listed,
             NodeValue::Missing(_) | NodeValue::Valueless => Presence::Unlisted,

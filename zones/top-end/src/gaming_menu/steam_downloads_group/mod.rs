@@ -116,7 +116,7 @@ impl Default for SteamDownloadsGroup {
         let state = GroupState::from(IndicatorGroupIdentity::sole(
             IndicatorGroupFamily::SteamDownloads,
         ));
-        let row_state = |name| IndicatorState::from(state.row_key(NodeName::fixed(name)));
+        let row_state = |name| IndicatorState::from(state.row_key(&NodeName::fixed(name)));
         Self {
             content_activity: LatestSourceValue::default(),
             rate: DownloadRateRow {

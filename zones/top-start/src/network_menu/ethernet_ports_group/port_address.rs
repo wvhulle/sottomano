@@ -32,7 +32,7 @@ pub struct PortAddress {
 }
 
 impl PortAddress {
-    pub fn presence(&self, row_input: EthernetPortRowFromParent<'_>) -> Presence {
+    pub fn presence(row_input: EthernetPortRowFromParent<'_>) -> Presence {
         match row_input.port.link_state {
             LinkPhase::Up => Presence::Listed,
             LinkPhase::Switching | LinkPhase::Down => Presence::Unlisted,

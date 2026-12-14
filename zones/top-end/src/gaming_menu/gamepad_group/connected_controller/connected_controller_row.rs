@@ -34,7 +34,6 @@ pub struct ConnectedControllerRow {
 
 impl ConnectedControllerRow {
     pub fn sections(
-        &self,
         connected: &ConnectedController<'_>,
         config: &Config,
         clock: Clock,
@@ -136,10 +135,11 @@ impl CardedNode for ConnectedControllerRow {
         from_parent: Self::FromParent<'node>,
         _parent_state: Self::ParentState<'node>,
     ) -> HoverCard {
-        self.gestures(config, from_parent).hover_card(self.sections(
-            &from_parent.connected_controller(config),
-            config,
-            clock,
-        ))
+        self.gestures(config, from_parent)
+            .hover_card(ConnectedControllerRow::sections(
+                &from_parent.connected_controller(config),
+                config,
+                clock,
+            ))
     }
 }

@@ -11,7 +11,10 @@ use sottomano_surfaces::{
 use sottomano_toml_config::Config;
 
 use super::{SystemdManagerGroup, SystemdManagerMessage};
-use crate::services_menu::row_shown;
+use crate::services_menu::{
+    row_shown,
+    systemd_manager_group::{BootDuration, StartupUnits},
+};
 
 impl SystemdManagerGroup {
     #[must_use]
@@ -39,7 +42,7 @@ impl SystemdManagerGroup {
         [
             row_shown(
                 place,
-                self.boot_duration.presence(&self.boot),
+                BootDuration::presence(&self.boot),
                 self.boot_duration.state.effective_pin(&self.state),
             )
             .then(|| {
@@ -52,7 +55,7 @@ impl SystemdManagerGroup {
             }),
             row_shown(
                 place,
-                self.startup_units.presence(&self.boot),
+                StartupUnits::presence(&self.boot),
                 self.startup_units.state.effective_pin(&self.state),
             )
             .then(|| {

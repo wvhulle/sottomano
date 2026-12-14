@@ -111,7 +111,7 @@ impl PanelNode for VoiceDictationGroup {
         match placement {
             DrawPlacement::MenuHeader(layout) | DrawPlacement::MenuRow(layout) => MenuRow::new(
                 MenuRowContent::new(self.name().to_string())
-                    .icon(move |_engagement| self.icon_view(config))
+                    .icon(move |_engagement| VoiceDictationGroup::icon_view(config))
                     .value(self.headline_view(
                         config,
                         clock,
@@ -127,7 +127,7 @@ impl PanelNode for VoiceDictationGroup {
                     pin == PinState::Pinned && presence == Presence::Listed
                 };
                 let headline = (self.state.pin == PinState::Pinned).then(|| {
-                    PanelItem::new(self.icon_view(config))
+                    PanelItem::new(VoiceDictationGroup::icon_view(config))
                         .value(self.headline_view(config, clock, placement))
                         .group_view(&self.state, config)
                 });
@@ -210,7 +210,7 @@ impl PanelNode for VoiceDictationGroup {
                     .into()
             }
             DrawPlacement::Handle(_) => row![
-                self.icon_view(config),
+                VoiceDictationGroup::icon_view(config),
                 self.headline_view(config, clock, placement)
             ]
             .spacing(config.theme.spacing.item_gap)
@@ -240,7 +240,7 @@ impl PanelNode for VoiceDictationGroup {
                     .dictation_phase
                     .state
                     .raised(
-                        DictationPhaseSwitch::alert(current),
+                        &DictationPhaseSwitch::alert(current),
                         &self.dictation_phase.name(),
                         config,
                         clock,
@@ -274,7 +274,7 @@ impl PanelNode for VoiceDictationGroup {
                 self.speech_model
                     .state
                     .raised(
-                        SpeechModel::alert(speech),
+                        &SpeechModel::alert(speech),
                         &self.speech_model.name(),
                         config,
                         clock,

@@ -283,7 +283,7 @@ impl PanelNode for SlowJobsRow {
                     return NodeAction::None;
                 };
                 self.state.raised(
-                    slow_jobs_alert(jobs, config, clock),
+                    &slow_jobs_alert(jobs, config, clock),
                     &self.name(),
                     config,
                     clock,

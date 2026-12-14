@@ -187,7 +187,7 @@ impl From<NodeStateMessage> for PowerFlowMessage {
 }
 
 impl PowerFlow {
-    pub fn flow_alert<Message>(&self, draw: &PowerDraw) -> NodeAlert<Message> {
+    pub fn flow_alert<Message>(draw: &PowerDraw) -> NodeAlert<Message> {
         NodeAlert::from(draw.connection().status_look(draw.unplugged_state()))
     }
 }

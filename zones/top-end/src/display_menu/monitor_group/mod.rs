@@ -89,7 +89,7 @@ impl Default for MonitorGroup {
             auto_brightness: AutoBrightnessSwitch {
                 session_bus: BusLink::Disconnected,
                 toggle: ToggleControl::default(),
-                state: IndicatorState::from(state.row_key(NodeName::fixed(AutoBrightness::NAME))),
+                state: IndicatorState::from(state.row_key(&NodeName::fixed(AutoBrightness::NAME))),
             },
             state,
         }

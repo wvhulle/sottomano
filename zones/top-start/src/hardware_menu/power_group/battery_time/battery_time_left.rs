@@ -59,7 +59,6 @@ pub struct BatteryTimeLeft {
 
 impl BatteryTimeLeft {
     pub fn presence(
-        &self,
         battery: &LatestSourceValue<Battery>,
         charge_curve: &BatteryTimeIndicator,
         profile: &PowerProfileControl,
@@ -71,7 +70,6 @@ impl BatteryTimeLeft {
     }
 
     pub fn time_alert(
-        &self,
         time: BatteryTime,
         profile: &PowerProfileControl,
         config: &Config,

@@ -83,7 +83,7 @@ impl ControllerGroup {
                 custody_key,
             ))
         };
-        let row_state = |row_name| IndicatorState::from(state.row_key(NodeName::fixed(row_name)));
+        let row_state = |row_name| IndicatorState::from(state.row_key(&NodeName::fixed(row_name)));
         Self {
             name,
             connected: ConnectedControllerRow {

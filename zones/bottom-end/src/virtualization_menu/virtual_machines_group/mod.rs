@@ -97,6 +97,7 @@ impl VirtualMachinesGroup {
             .machines
             .iter()
             .cloned()
+            .map(Box::new)
             .map(MachineRecord::Running)
             .chain(
                 readout

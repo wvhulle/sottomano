@@ -215,21 +215,21 @@ impl OpenTasks {
         }
     }
 
-    fn overdue_severity(&self, open_tasks: &OpenTaskList, clock: Clock) -> Severity {
+    fn overdue_severity(open_tasks: &OpenTaskList, clock: Clock) -> Severity {
         match open_tasks.overdue_task_count(clock.local()) {
             0 => Severity::Normal,
             _ => Severity::Warning,
         }
     }
 
-    fn alert(&self, open_tasks: &OpenTaskList, clock: Clock) -> NodeAlert<OpenTasksMessage> {
-        NodeAlert::from(self.overdue_severity(open_tasks, clock))
+    fn alert(open_tasks: &OpenTaskList, clock: Clock) -> NodeAlert<OpenTasksMessage> {
+        NodeAlert::from(OpenTasks::overdue_severity(open_tasks, clock))
     }
 
     fn icon_view<'node>(&self, config: &Config, clock: Clock) -> Element<'node, OpenTasksMessage> {
         let look = StatusLook {
             severity: match self.tasks.get() {
-                Some(open_tasks) => self.overdue_severity(open_tasks, clock),
+                Some(open_tasks) => OpenTasks::overdue_severity(open_tasks, clock),
                 None => Severity::Normal,
             },
             ..StatusLook::default()
@@ -297,7 +297,7 @@ impl PanelNode for OpenTasks {
                 self.tasks.receive_push_polled(*delivery, clock);
                 match self.tasks.get() {
                     Some(found) => self.state.raised(
-                        self.alert(found, clock),
+                        &OpenTasks::alert(found, clock),
                         &self.name(),
                         config,
                         clock,

@@ -124,7 +124,7 @@ impl BluetoothAdapterGroup {
             IndicatorGroupFamily::BluetoothAdapters,
             adapter.controller_name.clone(),
         ));
-        let row_state = |name| IndicatorState::from(state.row_key(NodeName::fixed(name)));
+        let row_state = |name| IndicatorState::from(state.row_key(&NodeName::fixed(name)));
         Self {
             name: adapter_group_title(&naming),
             adapter,
@@ -155,7 +155,7 @@ impl BluetoothAdapterGroup {
                     kept
                 } else {
                     let mut state = IndicatorState::from(
-                        self.state.row_key(ConnectedPeripheral::row_name(device)),
+                        self.state.row_key(&ConnectedPeripheral::row_name(device)),
                     );
                     self.restored.prepare(&mut state);
                     ConnectedPeripheral {

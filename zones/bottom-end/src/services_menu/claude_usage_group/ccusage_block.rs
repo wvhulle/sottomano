@@ -209,7 +209,7 @@ impl PanelNode for CcusageBlockRow {
                 };
                 let alert = NodeAlert::from(block_severity(reading));
                 self.state
-                    .raised(alert, &self.name(), config, clock, parent_state)
+                    .raised(&alert, &self.name(), config, clock, parent_state)
             }
             CcusageBlockMessage::State(message) => self.state.update(message, parent_state),
         }

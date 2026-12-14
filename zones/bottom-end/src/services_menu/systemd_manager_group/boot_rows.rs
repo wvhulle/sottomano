@@ -64,7 +64,7 @@ pub struct BootDuration {
 }
 
 impl BootDuration {
-    pub fn presence(&self, boot: &LatestSourceValue<BootTimeline>) -> Presence {
+    pub fn presence(boot: &LatestSourceValue<BootTimeline>) -> Presence {
         snapshot_presence(boot, |_timeline| Presence::Listed)
     }
 }
@@ -174,14 +174,14 @@ pub struct StartupUnits {
 }
 
 impl StartupUnits {
-    pub fn presence(&self, boot: &LatestSourceValue<BootTimeline>) -> Presence {
+    pub fn presence(boot: &LatestSourceValue<BootTimeline>) -> Presence {
         match NodeValue::from(boot).unlisted_while_missing() {
             NodeValue::Missing(cause) => cause.presence(),
             NodeValue::Fresh(_) | NodeValue::Stale(_) | NodeValue::Valueless => Presence::Listed,
         }
     }
 
-    fn badge(&self, boot: &LatestSourceValue<BootTimeline>) -> ReadoutBadge {
+    fn badge(boot: &LatestSourceValue<BootTimeline>) -> ReadoutBadge {
         match boot.get().map_or(0, |timeline| {
             StartupUnitsTimeline { timeline }.slow_unit_count()
         }) {
@@ -240,7 +240,7 @@ impl PanelNode for StartupUnits {
                     .spacing(config.theme.spacing.item_gap)
                     .align_y(Alignment::Center)
                     .into(),
-                self.badge(from_parent),
+                StartupUnits::badge(from_parent),
                 look,
             ))
             .view(&self.state, parent_state, config),

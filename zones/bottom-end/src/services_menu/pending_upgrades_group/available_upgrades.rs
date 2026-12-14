@@ -39,7 +39,7 @@ pub struct AvailableUpgrades {
 }
 
 impl AvailableUpgrades {
-    pub fn badge(&self, firmware: &LatestSourceValue<Vec<FirmwareUpgrade>>) -> ReadoutBadge {
+    pub fn badge(firmware: &LatestSourceValue<Vec<FirmwareUpgrade>>) -> ReadoutBadge {
         match firmware.get().map_or(0, Vec::len) {
             0 => ReadoutBadge::Unbadged,
             total => ReadoutBadge::Counted(total),
@@ -76,7 +76,7 @@ impl PanelNode for AvailableUpgrades {
             DrawPlacement::PanelItem => PanelItem::new(badged(
                 config,
                 icon_view(config),
-                self.badge(from_parent),
+                AvailableUpgrades::badge(from_parent),
                 StatusLook::default(),
             ))
             .view(&self.state, parent_state, config),

@@ -76,7 +76,7 @@ impl WallpaperGroup {
         let state = GroupState::from(IndicatorGroupIdentity::sole(
             IndicatorGroupFamily::Wallpaper,
         ));
-        let row_state = |name| IndicatorState::from(state.row_key(NodeName::fixed(name)));
+        let row_state = |name| IndicatorState::from(state.row_key(&NodeName::fixed(name)));
         Self {
             system_bus: BusLink::Disconnected,
             lookup: LatestSourceValue::keyed_by_secret(&secrets.unsplash_access_key),

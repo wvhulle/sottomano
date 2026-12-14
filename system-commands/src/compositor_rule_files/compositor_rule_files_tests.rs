@@ -44,8 +44,7 @@ fn rendered_by_shell(
 }
 
 fn rules_file_after_first_write() -> CompositorRulesFile {
-    let mut rules =
-        CompositorRulesFile::for_compositor(Path::new("/nonexistent"), styled_compositor_facts());
+    let mut rules = CompositorRulesFile::new(Path::new("/nonexistent"), styled_compositor_facts());
     let loaded = rules.styling_loaded(CompositorStyling::default());
     rendered_by_shell(&mut rules, loaded);
     rules.finish_write(Ok(()));

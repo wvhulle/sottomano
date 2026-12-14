@@ -221,7 +221,7 @@ impl TrayGroup {
         added_items.into_iter().for_each(|item| {
             let mut state = IndicatorState {
                 pinning: IndicatorPinning::Unpinnable,
-                ..IndicatorState::from(self.state.row_key(TrayItemRow::item_row_name(item)))
+                ..IndicatorState::from(self.state.row_key(&TrayItemRow::item_row_name(item)))
             };
             self.stored.prepare(&mut state);
             self.rows
@@ -252,7 +252,7 @@ impl TrayGroup {
         )
     }
 
-    fn item_request(&self, address: &str, message: &TrayItemMessage) -> NodeAction<TrayMessage> {
+    fn item_request(address: &str, message: &TrayItemMessage) -> NodeAction<TrayMessage> {
         match message {
             TrayItemMessage::Activate => NodeAction::Shell(ShellRequest::SendTrayCommand(
                 TrayCommand::Activate(address.to_owned()),
@@ -368,7 +368,7 @@ impl PanelNode for TrayGroup {
                 NodeAction::None
             }
             TrayMessage::Item(address, message) => {
-                let request = self.item_request(&address, &message);
+                let request = TrayGroup::item_request(&address, &message);
                 let Some(row) = self.rows.get_mut(&address) else {
                     return request;
                 };

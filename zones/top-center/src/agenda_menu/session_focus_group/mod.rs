@@ -100,7 +100,7 @@ impl SessionFocusGroup {
         };
         let row_state = |name| IndicatorState {
             alerting: AlertDeclaration::Declared,
-            ..IndicatorState::from(state.row_key(NodeName::fixed(name)))
+            ..IndicatorState::from(state.row_key(&NodeName::fixed(name)))
         };
         Self {
             focus_state: SessionFocusState {

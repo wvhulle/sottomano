@@ -121,7 +121,6 @@ impl From<NodeStateMessage> for PlayingTrackMessage {
 
 impl PlayingTrack {
     pub fn sections(
-        &self,
         row_input: PlayerRowFromParent<'_>,
         desktop_entries: &DesktopEntries,
         clock: Clock,
@@ -246,10 +245,11 @@ impl CardedNode for PlayingTrack {
         from_parent: Self::FromParent<'node>,
         _parent_state: Self::ParentState<'node>,
     ) -> HoverCard {
-        self.gestures(config, from_parent).hover_card(self.sections(
-            from_parent.row_input,
-            from_parent.desktop_entries,
-            clock,
-        ))
+        self.gestures(config, from_parent)
+            .hover_card(PlayingTrack::sections(
+                from_parent.row_input,
+                from_parent.desktop_entries,
+                clock,
+            ))
     }
 }

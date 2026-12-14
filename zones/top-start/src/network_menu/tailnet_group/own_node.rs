@@ -7,7 +7,7 @@ use corredo::{
 use iced::{Element, widget::Space};
 use sottomano_panel_nodes::group_indicators::node_tree::{
     CardedNode, DrawPlacement, GroupState, IndicatorState, NodeAction, NodeStateMessage, NodeValue,
-    PanelItem, PanelNode, Presence,
+    PanelItem, PanelNode,
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
@@ -29,8 +29,6 @@ use sottomano_system_readings::network_connectivity::tailscale_status::{
     NodeCapabilities, OwnCapabilities, Tailnet, Tailscale,
 };
 use sottomano_toml_config::Config;
-
-use super::running_presence;
 
 const NO_TAGS_TEXT: &str = "none";
 const BARE_WORD_TEXT: &str = "enabled";
@@ -123,10 +121,6 @@ pub struct OwnNode {
 
 impl OwnNode {
     pub const NAME: &str = "This machine";
-
-    pub fn presence(&self, tailscale: &LatestSourceValue<Tailscale>) -> Presence {
-        running_presence(tailscale)
-    }
 }
 
 impl PanelNode for OwnNode {

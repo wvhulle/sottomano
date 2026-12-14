@@ -29,7 +29,7 @@ pub struct AdapterDns {
 }
 
 impl AdapterDns {
-    pub fn presence(&self, row_input: WifiAdapterRowFromParent<'_>) -> Presence {
+    pub fn presence(row_input: WifiAdapterRowFromParent<'_>) -> Presence {
         match row_input.adapter.link_state {
             LinkPhase::Up => Presence::Listed,
             LinkPhase::Switching | LinkPhase::Down => Presence::Unlisted,

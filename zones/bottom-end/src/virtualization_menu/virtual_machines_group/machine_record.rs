@@ -118,7 +118,7 @@ fn configuration_entries(machine: &RunningVirtualMachine, clock: Clock) -> Vec<L
 
 #[derive(Debug, Clone)]
 pub enum MachineRecord {
-    Running(RunningVirtualMachine),
+    Running(Box<RunningVirtualMachine>),
     Inactive(String),
 }
 

@@ -243,12 +243,7 @@ pub struct DailyTotals {
 }
 
 impl DailyTotals {
-    pub fn sections(
-        &self,
-        totals: &DailyTotalsGauge,
-        config: &Config,
-        clock: Clock,
-    ) -> Vec<Section> {
+    pub fn sections(totals: &DailyTotalsGauge, config: &Config, clock: Clock) -> Vec<Section> {
         totals.sections(config, clock)
     }
 }
@@ -344,10 +339,11 @@ impl CardedNode for DailyTotals {
         from_parent: Self::FromParent<'node>,
         _parent_state: Self::ParentState<'node>,
     ) -> HoverCard {
-        self.gestures(config, from_parent).hover_card(self.sections(
-            &from_parent.daily_totals,
-            config,
-            clock,
-        ))
+        self.gestures(config, from_parent)
+            .hover_card(DailyTotals::sections(
+                &from_parent.daily_totals,
+                config,
+                clock,
+            ))
     }
 }

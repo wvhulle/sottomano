@@ -68,12 +68,12 @@ impl ClockGroup {
                 time: LatestSourceValue::default(),
                 state: IndicatorState {
                     pinning: local_time_pinning(config),
-                    ..IndicatorState::from(state.row_key(NodeName::fixed(LocalTime::NAME)))
+                    ..IndicatorState::from(state.row_key(&NodeName::fixed(LocalTime::NAME)))
                 },
             },
             calendar_date: CalendarDate {
                 date: LatestSourceValue::default(),
-                state: IndicatorState::from(state.row_key(NodeName::fixed(LocalDate::NAME))),
+                state: IndicatorState::from(state.row_key(&NodeName::fixed(LocalDate::NAME))),
             },
             zone_clocks: ZoneClocks::new(state.identity.clone(), config),
             state,

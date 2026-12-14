@@ -1,12 +1,9 @@
 mod capture_stages;
 mod frame_memory;
 
-use std::{io, time::Duration};
+use std::{io, thread::available_parallelism, time::Duration};
 
-use futures::{
-    Stream, TryStreamExt,
-    stream::{self, FuturesUnordered},
-};
+use futures::{Stream, StreamExt, TryStreamExt, stream};
 use image::RgbaImage;
 use tokio::{
     task::{JoinError, spawn_blocking},
@@ -49,6 +46,8 @@ pub enum ThumbnailCaptureError {
     TimedOut(#[from] Elapsed),
     #[error("thumbnail shared memory: {0}")]
     SharedMemory(#[from] io::Error),
+    #[error("thumbnail downscaling worker count: {0}")]
+    WorkerCount(io::Error),
     #[error("thumbnail downscaling stopped: {0}")]
     Downscaling(#[from] JoinError),
 }
@@ -57,14 +56,17 @@ pub fn captured_window_thumbnails(
     windows: Vec<u64>,
     preview_scale: f32,
 ) -> impl Stream<Item = Result<WindowThumbnail, ThumbnailCaptureError>> + Send {
-    stream::once(async move { timeout(CAPTURE_DEADLINE, captured_frames(windows)).await? })
-        .map_ok(move |captured_frames| {
-            captured_frames
-                .into_iter()
-                .map(|captured_frame| downscaled_thumbnail(captured_frame, preview_scale))
-                .collect::<FuturesUnordered<_>>()
-        })
-        .try_flatten()
+    stream::once(async move {
+        let downscaling_workers =
+            available_parallelism().map_err(ThumbnailCaptureError::WorkerCount)?;
+        let captured_frames = timeout(CAPTURE_DEADLINE, captured_frames(windows)).await??;
+        Ok::<_, ThumbnailCaptureError>(
+            stream::iter(captured_frames)
+                .map(move |captured_frame| downscaled_thumbnail(captured_frame, preview_scale))
+                .buffer_unordered(downscaling_workers.get()),
+        )
+    })
+    .try_flatten()
 }
 
 async fn downscaled_thumbnail(

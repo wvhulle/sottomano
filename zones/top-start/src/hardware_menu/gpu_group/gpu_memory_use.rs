@@ -119,7 +119,7 @@ impl From<NodeStateMessage> for GpuMemoryUseMessage {
 }
 
 impl GpuMemoryUse {
-    fn title(&self, device: &GpuDevice) -> &'static str {
+    fn title(device: &GpuDevice) -> &'static str {
         match device.memory() {
             Some(GpuMemory::SharedWithSystem { .. }) => GPU_MEMORY_NAME,
             Some(GpuMemory::Dedicated(_)) | None => "VRAM",
@@ -170,7 +170,7 @@ impl PanelNode for GpuMemoryUse {
 
         match placement {
             DrawPlacement::MenuRow(layout) | DrawPlacement::MenuHeader(layout) => MenuRow::new(
-                MenuRowContent::new(self.title(from_parent))
+                MenuRowContent::new(GpuMemoryUse::title(from_parent))
                     .icon(move |_engagement| icon_view(config))
                     .value(value_view(config, from_parent))
                     .toggles(self.state.toggles(config, parent_state)),

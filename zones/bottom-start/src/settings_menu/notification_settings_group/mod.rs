@@ -81,7 +81,7 @@ impl Default for NotificationSettingsGroup {
                     turning_on: "show notifications beside the window that sent them",
                     turning_off: "show notifications in the screen corner",
                 },
-                state: IndicatorState::from(state.row_key(NodeName::fixed(TOAST_LAYOUT_NAME))),
+                state: IndicatorState::from(state.row_key(&NodeName::fixed(TOAST_LAYOUT_NAME))),
             },
             state,
         }

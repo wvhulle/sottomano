@@ -86,7 +86,7 @@ impl Default for WeatherGroup {
             alerting: AlertDeclaration::Declared,
             ..GroupState::from(IndicatorGroupIdentity::sole(IndicatorGroupFamily::Weather))
         };
-        let row_state = |name| IndicatorState::from(state.row_key(NodeName::fixed(name)));
+        let row_state = |name| IndicatorState::from(state.row_key(&NodeName::fixed(name)));
         let alerting_state = |name| IndicatorState {
             alerting: AlertDeclaration::Declared,
             ..row_state(name)
@@ -198,7 +198,6 @@ impl WeatherGroup {
         &self,
         location: &LatestSourceValue<LocationUpdate>,
     ) -> Presence {
-        let location = location;
         match NodeValue::from(location) {
             NodeValue::Missing(cause) => cause.presence(),
             NodeValue::Fresh(_) | NodeValue::Stale(_) | NodeValue::Valueless => Presence::Unlisted,

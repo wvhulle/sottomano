@@ -150,7 +150,7 @@ impl PlayerGroup {
     ) -> Self {
         let state = GroupState::from(identity);
         let row_state =
-            |name: &'static str| IndicatorState::from(state.row_key(NodeName::fixed(name)));
+            |name: &'static str| IndicatorState::from(state.row_key(&NodeName::fixed(name)));
         let unpinnable_state = |name: &'static str| IndicatorState {
             pinning: IndicatorPinning::Unpinnable,
             ..row_state(name)

@@ -113,6 +113,7 @@ impl IconLookup<'_> {
         }
     }
 
+    #[must_use]
     pub fn view<'view, Message: 'view>(
         self,
         side_px: f32,

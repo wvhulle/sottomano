@@ -110,7 +110,7 @@ impl CiRunsGroup {
         let fresh_state = |title: &str| {
             let mut state = IndicatorState::from(
                 self.state
-                    .row_key(NodeName::Named(Cow::Owned(title.to_owned()))),
+                    .row_key(&NodeName::Named(Cow::Owned(title.to_owned()))),
             );
             self.restored.prepare(&mut state);
             state

@@ -140,7 +140,7 @@ impl BacklightSlider {
         parent_state: &GroupState,
     ) -> NodeAction<BacklightMessage> {
         self.state.raised(
-            NodeAlert::from(self.slider.shown_status_look())
+            &NodeAlert::from(self.slider.shown_status_look())
                 .with_change_notice(self.slider.change_notice(config.calendar.locale)),
             &self.name(),
             config,

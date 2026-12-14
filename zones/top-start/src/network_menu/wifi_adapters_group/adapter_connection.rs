@@ -65,7 +65,7 @@ impl From<NodeStateMessage> for AdapterConnectionMessage {
 impl AdapterConnection {
     pub const NAME: &str = "Connection";
 
-    pub fn presence(&self, row_input: WifiAdapterRowFromParent<'_>) -> Presence {
+    pub fn presence(row_input: WifiAdapterRowFromParent<'_>) -> Presence {
         match row_input.radio_power {
             RadioPower::On => Presence::Listed,
             RadioPower::Off => Presence::Unlisted,

@@ -242,7 +242,7 @@ impl PanelNode for MemoryGrowthTrend {
                     return NodeAction::None;
                 };
                 self.state.raised(
-                    memory_growth_alert(growth, config.calendar.locale),
+                    &memory_growth_alert(growth, config.calendar.locale),
                     &self.name(),
                     config,
                     clock,
