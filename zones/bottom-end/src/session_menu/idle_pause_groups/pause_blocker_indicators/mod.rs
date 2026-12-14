@@ -3,7 +3,8 @@ use sottomano_surfaces::hover_cards::{
     latest_source_value::LatestSourceValue,
 };
 use sottomano_system_readings::login_session_presence::{
-    kernel_sleep_obstacles::SleepObstacles, screensaver_bus_idle_inhibitors::ScreenSaverInhibitors,
+    compositor_idle_inhibition::CompositorIdleInhibition, kernel_sleep_obstacles::SleepObstacles,
+    screensaver_bus_idle_inhibitors::ScreenSaverInhibitors,
 };
 pub(super) mod scheduled_shutdown;
 pub(super) mod sleep_obstacle_blockers;
@@ -34,6 +35,7 @@ pub enum BlockerCause {
     ShutdownLock,
     LogindIdleLock,
     ScreenSaverHold,
+    UnnamedIdleHold,
 }
 
 impl BlockerCause {
@@ -75,6 +77,12 @@ impl BlockerCause {
                 "Idle timers",
                 "These apps asked the compositor to hold idle timers, as seen since sottomano \
                  started. Apps using Wayland's idle-inhibit protocol can't be listed.",
+            ),
+            BlockerCause::UnnamedIdleHold => (
+                "Idle timers",
+                "The compositor held idle timers the last time you were idle, but no app asked \
+                 for that over the ScreenSaver bus since sottomano started. The holder uses \
+                 Wayland's idle-inhibit protocol or asked before sottomano started.",
             ),
         }
     }
@@ -128,7 +136,9 @@ impl PauseBlocker {
             },
             (
                 IdleActionBlocking::LeavesActionRunning,
-                BlockerCause::LogindIdleLock | BlockerCause::ScreenSaverHold,
+                BlockerCause::LogindIdleLock
+                | BlockerCause::ScreenSaverHold
+                | BlockerCause::UnnamedIdleHold,
             ) => StatusLook::default(),
             (IdleActionBlocking::LeavesActionRunning, _) => StatusLook {
                 severity: Severity::Warning,
@@ -170,6 +180,7 @@ impl From<&PauseBlocker> for TableRecord<2> {
 pub(super) fn blocker_sections<'view>(
     sleep_obstacles: &LatestSourceValue<SleepObstacles>,
     idle_inhibitors: &LatestSourceValue<ScreenSaverInhibitors>,
+    idle_inhibition: &LatestSourceValue<CompositorIdleInhibition>,
     blockers: impl IntoIterator<Item = &'view PauseBlocker>,
 ) -> Vec<Section> {
     let blockers: Vec<&PauseBlocker> = blockers.into_iter().collect();
@@ -208,6 +219,9 @@ pub(super) fn blocker_sections<'view>(
             match cause {
                 BlockerCause::ScreenSaverHold => {
                     idle_inhibitors.titled_section(heading, |_| blocker_body)
+                }
+                BlockerCause::UnnamedIdleHold => {
+                    idle_inhibition.titled_section(heading, |_| blocker_body)
                 }
                 BlockerCause::KernelSecretMemory
                 | BlockerCause::KernelBootFlag

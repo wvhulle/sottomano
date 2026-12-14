@@ -19,8 +19,8 @@ use sottomano_surfaces::{
 use sottomano_system_readings::{
     Source,
     login_session_presence::{
-        focus_time_ledger::ScreenEdge, idle_session_actions::IdleAction,
-        kernel_sleep_obstacles::SleepObstacles,
+        compositor_idle_inhibition::CompositorIdleInhibition, focus_time_ledger::ScreenEdge,
+        idle_session_actions::IdleAction, kernel_sleep_obstacles::SleepObstacles,
         screensaver_bus_idle_inhibitors::ScreenSaverInhibitors,
         session_power_actions::SessionAction, system_hibernate_delay::HibernateDelay,
     },
@@ -76,6 +76,14 @@ pub enum IdlePauseMessage {
     SleepObstacles(Box<Result<Arc<SleepObstacles>, <SleepObstacles as Source>::SourceError>>),
     IdleInhibitors(
         Box<Result<Arc<ScreenSaverInhibitors>, <ScreenSaverInhibitors as Source>::SourceError>>,
+    ),
+    IdleInhibition(
+        Box<
+            Result<
+                Arc<CompositorIdleInhibition>,
+                <CompositorIdleInhibition as Source>::SourceError,
+            >,
+        >,
     ),
     HibernateDelay(Box<Result<Arc<HibernateDelay>, <HibernateDelay as Source>::SourceError>>),
     HibernateDelayApplied(Result<(), UnitChangeFailure>),

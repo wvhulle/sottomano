@@ -37,6 +37,7 @@ use sottomano_surfaces::{
 };
 use sottomano_system_readings::{
     login_session_presence::{
+        compositor_idle_inhibition::CompositorIdleInhibition,
         focus_time_ledger::ScreenEdge,
         idle_session_actions::IdleAction,
         kernel_sleep_obstacles::{SleepObstacles, SleepState},
@@ -96,6 +97,7 @@ pub struct IdleChainState {
     pub idle_watch: IdleWatch,
     pub sleep_obstacles: LatestSourceValue<SleepObstacles>,
     pub idle_inhibitors: LatestSourceValue<ScreenSaverInhibitors>,
+    pub idle_inhibition: LatestSourceValue<CompositorIdleInhibition>,
     pub hibernate_delay: LatestSourceValue<HibernateDelay>,
     pub hibernate_delay_apply: HibernateDelayApply,
     pub pause_blockers: Vec<PauseBlocker>,
@@ -114,6 +116,7 @@ impl Default for IdleChainState {
             idle_watch: IdleWatch::Disarmed,
             sleep_obstacles: LatestSourceValue::default(),
             idle_inhibitors: LatestSourceValue::default(),
+            idle_inhibition: LatestSourceValue::default(),
             hibernate_delay: LatestSourceValue::default(),
             hibernate_delay_apply: HibernateDelayApply::Settled,
             pause_blockers: Vec::new(),
@@ -209,6 +212,17 @@ impl IdleChainState {
         self.refresh_pause_blockers();
     }
 
+    pub fn receive_idle_inhibition(
+        &mut self,
+        delivery: Result<
+            Arc<CompositorIdleInhibition>,
+            <CompositorIdleInhibition as Source>::SourceError,
+        >,
+    ) {
+        self.idle_inhibition.receive_pushed(delivery);
+        self.refresh_pause_blockers();
+    }
+
     pub fn receive_hibernate_delay_outcome(&mut self, outcome: Result<(), UnitChangeFailure>) {
         self.hibernate_delay_apply = match outcome {
             Ok(()) => HibernateDelayApply::Settled,
@@ -249,6 +263,7 @@ impl IdleChainState {
                 .get()
                 .map_or(&[], |held| held.inhibitors.as_slice()),
             armed_triggers: &armed_chain.triggers,
+            idle_inhibition: &self.idle_inhibition,
         };
         self.pause_blockers = match self.sleep_obstacles.get() {
             Some(obstacles) => pause_blockers_with_sleep_obstacles(
@@ -284,6 +299,7 @@ impl IdleChainState {
         &mut self,
         screen_off_override: ScreenOffOverride,
     ) -> Task<IdlePauseMessage> {
+        tracing::debug!(screen_off_override = ?screen_off_override, "screen off override received");
         self.screen_off_override = screen_off_override;
         self.rearm()
     }
@@ -307,15 +323,19 @@ impl IdleChainState {
         } = &self.idle_watch
             && *watched_chain == armed_chain
         {
+            tracing::debug!(triggers = ?armed_chain.triggers, "idle watcher kept");
             return Task::none();
         }
         if armed_chain.triggers.is_empty() {
+            tracing::debug!("idle watcher disarmed");
             self.idle_watch = IdleWatch::Disarmed;
             return Task::none();
         }
+        tracing::debug!(triggers = ?armed_chain.triggers, "idle watcher replaced");
         let performing_chain = armed_chain.clone();
         let idle_action_messages =
             performed_idle_action_edges(armed_chain.clone()).flat_map(move |tagged| {
+                tracing::debug!(stage = ?tagged.tag, edge = ?tagged.edge, "idle edge");
                 let due_action = (tagged.edge == IdleEdge::Idled).then(|| {
                     IdlePauseMessage::IdleActionDue(performing_chain.performed_action(tagged.tag))
                 });

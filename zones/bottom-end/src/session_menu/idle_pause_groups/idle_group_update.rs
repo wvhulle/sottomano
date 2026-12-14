@@ -12,6 +12,7 @@ use sottomano_surfaces::{
 };
 use sottomano_system_readings::{
     login_session_presence::{
+        compositor_idle_inhibition::CompositorIdleInhibition,
         idle_session_actions::IdleAction,
         kernel_sleep_obstacles::{SleepObstacleWatch, SleepObstacles},
         screensaver_bus_idle_inhibitors::ScreenSaverInhibitors,
@@ -137,7 +138,10 @@ impl PanelNode for IdlePauseGroups {
                 self.compositor_window_pids = window_pids;
                 NodeAction::None
             }
-            IdlePauseMessage::IdleActionDue(session_action) => session_action.into(),
+            IdlePauseMessage::IdleActionDue(session_action) => {
+                tracing::debug!(session_action = ?session_action, "idle action due");
+                session_action.into()
+            }
             IdlePauseMessage::ScreenOffOverridden(screen_off_override) => {
                 let rearmed = self.chain_state.override_screen_off(screen_off_override);
                 rearmed.into()
@@ -148,6 +152,10 @@ impl PanelNode for IdlePauseGroups {
             }
             IdlePauseMessage::IdleInhibitors(delivery) => {
                 self.chain_state.receive_idle_inhibitors(*delivery);
+                NodeAction::None
+            }
+            IdlePauseMessage::IdleInhibition(delivery) => {
+                self.chain_state.receive_idle_inhibition(*delivery);
                 NodeAction::None
             }
             IdlePauseMessage::HibernateDelay(delivery) => {
@@ -248,6 +256,10 @@ impl PanelNode for IdlePauseGroups {
                 .map(|delivery| IdlePauseMessage::IdleInhibitors(Box::new(delivery))),
             pushed_subscription::<HibernateDelay>(())
                 .map(|delivery| IdlePauseMessage::HibernateDelay(Box::new(delivery))),
+            pushed_subscription::<CompositorIdleInhibition>(
+                config.panel_menus.agenda.session_focus.idle_detection_delay,
+            )
+            .map(|delivery| IdlePauseMessage::IdleInhibition(Box::new(delivery))),
         ])
     }
 }

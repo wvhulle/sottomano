@@ -56,21 +56,23 @@ impl PanelNode for StageTimerRow {
     ) -> Element<'node, StageTimerMessage> {
         let control = &from_parent.pause(self.stage).timer.control;
         match placement {
-            DrawPlacement::MenuRow(layout) | DrawPlacement::MenuHeader(layout) => self
-                .gestures(config, from_parent)
-                .menu_row(MenuRow::new(
-                    MenuRowContent::new(self.name().to_string())
-                        .icon(move |engagement| {
-                            status_glyph(
-                                control.effective_icon(),
-                                control.shown_status_look().engaged_as(engagement),
-                                config.theme.font.icon_size_px,
-                            )
-                        })
-                        .value(control.menu_view(config).map(StageTimerMessage::Control))
-                        .toggles(self.state.toggles(config, parent_state)),
-                ))
-                .view(layout, menu_metrics(config)),
+            DrawPlacement::MenuRow(layout) | DrawPlacement::MenuHeader(layout) => {
+                let stage_look = from_parent.stage_look(self.stage, control.shown_status_look());
+                self.gestures(config, from_parent)
+                    .menu_row(MenuRow::new(
+                        MenuRowContent::new(self.name().to_string())
+                            .icon(move |engagement| {
+                                status_glyph(
+                                    control.effective_icon(),
+                                    stage_look.engaged_as(engagement),
+                                    config.theme.font.icon_size_px,
+                                )
+                            })
+                            .value(control.menu_view(config).map(StageTimerMessage::Control))
+                            .toggles(self.state.toggles(config, parent_state)),
+                    ))
+                    .view(layout, menu_metrics(config))
+            }
             DrawPlacement::PanelItem => PanelItem::new(
                 control
                     .view(

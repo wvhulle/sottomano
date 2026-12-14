@@ -1,4 +1,5 @@
 pub mod cgroup_inhibitor_app_names;
+pub mod compositor_idle_inhibition;
 pub mod focus_time_ledger;
 pub mod greetd_greeter_program;
 pub mod idle_session_actions;

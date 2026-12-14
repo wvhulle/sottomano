@@ -1,5 +1,7 @@
 use sottomano_panel_nodes::idle_chain::idle_notify_ladder::ActionTrigger;
+use sottomano_surfaces::hover_cards::latest_source_value::LatestSourceValue;
 use sottomano_system_readings::login_session_presence::{
+    compositor_idle_inhibition::CompositorIdleInhibition,
     idle_session_actions::IdleAction,
     inhibit_reason_text::InhibitReason,
     kernel_sleep_obstacles::{
@@ -18,12 +20,14 @@ use super::{
 pub(in crate::session_menu::idle_pause_groups) struct ScreensaverFacts<'group> {
     pub idle_inhibitors: &'group [IdleInhibitor],
     pub armed_triggers: &'group [ActionTrigger],
+    pub idle_inhibition: &'group LatestSourceValue<CompositorIdleInhibition>,
 }
 
 pub(in crate::session_menu::idle_pause_groups) fn screensaver_pause_blockers(
     facts: &ScreensaverFacts<'_>,
 ) -> Vec<PauseBlocker> {
     screensaver_blockers(facts.idle_inhibitors, facts.armed_triggers)
+        .chain(unnamed_hold_blockers(facts))
         .fold(Vec::new(), merge_blocker_of_same_holder)
 }
 
@@ -40,6 +44,7 @@ pub(in crate::session_menu::idle_pause_groups) fn pause_blockers_with_sleep_obst
             facts.idle_inhibitors,
             facts.armed_triggers,
         ))
+        .chain(unnamed_hold_blockers(facts))
         .fold(Vec::new(), merge_blocker_of_same_holder)
 }
 
@@ -215,14 +220,44 @@ fn no_sleep_state_blocker(obstacles: &SleepObstacles) -> Option<PauseBlocker> {
     })
 }
 
+fn first_trigger_blocking(
+    trigger: &ActionTrigger,
+    armed_triggers: &[ActionTrigger],
+) -> IdleActionBlocking {
+    let first_to_fire = armed_triggers
+        .iter()
+        .min_by_key(|armed| armed.after)
+        .map(|armed| armed.tag);
+    if Some(trigger.tag) == first_to_fire {
+        IdleActionBlocking::StopsArmedAction
+    } else {
+        IdleActionBlocking::LeavesActionRunning
+    }
+}
+
+fn unnamed_hold_blockers<'group>(
+    facts: &ScreensaverFacts<'group>,
+) -> impl Iterator<Item = PauseBlocker> + 'group {
+    let armed_triggers = facts.armed_triggers;
+    let unexplained_hold = facts.idle_inhibitors.is_empty()
+        && facts.idle_inhibition.get() == Some(&CompositorIdleInhibition::Inhibited);
+    armed_triggers
+        .iter()
+        .filter(move |_| unexplained_hold)
+        .map(move |trigger| PauseBlocker {
+            pause: trigger.tag,
+            holder: "Unknown app".to_owned(),
+            why: "held idle timers the last time you were idle".to_owned(),
+            cause: BlockerCause::UnnamedIdleHold,
+            action_blocking: first_trigger_blocking(trigger, armed_triggers),
+            holder_process: HolderProcessIdentity::NotIdentified,
+        })
+}
+
 fn screensaver_blockers<'group>(
     idle_inhibitors: &'group [IdleInhibitor],
     armed_triggers: &'group [ActionTrigger],
 ) -> impl Iterator<Item = PauseBlocker> + 'group {
-    let first_to_fire = armed_triggers
-        .iter()
-        .min_by_key(|trigger| trigger.after)
-        .map(|trigger| trigger.tag);
     idle_inhibitors.iter().flat_map(move |inhibitor| {
         armed_triggers.iter().map(move |trigger| PauseBlocker {
             pause: trigger.tag,
@@ -232,11 +267,7 @@ fn screensaver_blockers<'group>(
                 InhibitReason::Unstated => "asked the compositor to hold idle timers".to_owned(),
             },
             cause: BlockerCause::ScreenSaverHold,
-            action_blocking: if Some(trigger.tag) == first_to_fire {
-                IdleActionBlocking::StopsArmedAction
-            } else {
-                IdleActionBlocking::LeavesActionRunning
-            },
+            action_blocking: first_trigger_blocking(trigger, armed_triggers),
             holder_process: HolderProcessIdentity::NotIdentified,
         })
     })

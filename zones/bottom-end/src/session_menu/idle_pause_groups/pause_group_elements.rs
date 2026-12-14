@@ -132,6 +132,7 @@ impl IdleChainState {
             .chain(blocker_sections(
                 &self.sleep_obstacles,
                 &self.idle_inhibitors,
+                &self.idle_inhibition,
                 self.pause_blockers_for(kind),
             ))
             .collect()
@@ -159,6 +160,19 @@ impl IdleChainState {
                 )),
             },
         )]
+    }
+
+    #[must_use]
+    pub fn stage_look(&self, stage: IdleAction, slider_look: StatusLook) -> StatusLook {
+        self.pause_blockers_for(stage)
+            .map(PauseBlocker::status_look)
+            .fold(slider_look, |shown_look, blocker_look| {
+                if headline_rank(blocker_look) > headline_rank(shown_look) {
+                    blocker_look
+                } else {
+                    shown_look
+                }
+            })
     }
 
     pub fn headline_state(&self) -> StatusLook {

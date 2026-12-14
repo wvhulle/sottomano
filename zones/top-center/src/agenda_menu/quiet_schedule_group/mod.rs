@@ -395,6 +395,7 @@ impl PanelNode for QuietScheduleGroup {
             | (QuietPhase::Inactive, _) => ScreenOffOverride::FollowsSlider,
         };
         let announcement = || {
+            tracing::debug!(phase = ?self.phase, screen_off_override = ?screen_off_override, "quiet phase announced");
             NodeAction::Batch(vec![
                 NodeAction::Shell(ShellRequest::Notification(
                     NotificationMessage::QuietPhaseChanged(self.phase),
