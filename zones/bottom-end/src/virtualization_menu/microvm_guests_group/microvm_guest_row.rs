@@ -143,11 +143,15 @@ fn guest_entries(machine: &MicrovmGuest, clock: Clock) -> Vec<LabeledValue> {
     detail_entries
 }
 
+#[derive(Clone, Copy)]
+pub struct MicrovmGroupReadings<'parent> {
+    pub units: &'parent LatestSourceValue<MicrovmUnits>,
+    pub detail: &'parent LatestSourceValue<FamilyDetails<MicrovmGuest>>,
+    pub listings: &'parent LatestSourceValue<FamilyListings<MicrovmGuestListing>>,
+}
+
 pub struct MicrovmGuestRow {
     pub record: MicrovmRecord,
-    pub units: LatestSourceValue<MicrovmUnits>,
-    pub detail: LatestSourceValue<FamilyDetails<MicrovmGuest>>,
-    pub listings: LatestSourceValue<FamilyListings<MicrovmGuestListing>>,
     pub guest_switch: GuestSwitch,
     pub state: IndicatorState,
 }
@@ -231,18 +235,22 @@ impl MicrovmGuestRow {
     }
 
     #[must_use]
-    pub fn value_view<'node>(&self, config: &Config) -> Element<'node, MicrovmGuestMessage> {
+    pub fn value_view<'node>(
+        &self,
+        config: &Config,
+        group_readings: MicrovmGroupReadings<'_>,
+    ) -> Element<'node, MicrovmGuestMessage> {
         power_switched(
             config,
             panel_text(&config.theme.font, self.label()).into(),
-            self.gestures(config, ()).power_glyph(),
+            self.gestures(config, group_readings).power_glyph(),
         )
     }
 }
 
 impl PanelNode for MicrovmGuestRow {
     type Message = MicrovmGuestMessage;
-    type FromParent<'parent> = ();
+    type FromParent<'parent> = MicrovmGroupReadings<'parent>;
     type ParentState<'parent> = &'parent GroupState;
 
     fn view<'node>(
@@ -250,12 +258,12 @@ impl PanelNode for MicrovmGuestRow {
         config: &'node Config,
         _clock: Clock,
         placement: DrawPlacement,
-        _from_parent: Self::FromParent<'node>,
+        from_parent: Self::FromParent<'node>,
         parent_state: Self::ParentState<'node>,
     ) -> Element<'node, MicrovmGuestMessage> {
         match placement {
             DrawPlacement::MenuRow(layout) | DrawPlacement::MenuHeader(layout) => self
-                .gestures(config, ())
+                .gestures(config, from_parent)
                 .menu_row(MenuRow::new(
                     MenuRowContent::new(self.name().to_string())
                         .icon(glyph_looks(
@@ -263,15 +271,15 @@ impl PanelNode for MicrovmGuestRow {
                             self.look(),
                             config.theme.font.icon_size_px,
                         ))
-                        .value(self.value_view(config))
+                        .value(self.value_view(config, from_parent))
                         .toggles(self.state.toggles(config, parent_state)),
                 ))
                 .view(layout, menu_metrics(config)),
             DrawPlacement::PanelItem => PanelItem::new(self.icon_view(config))
-                .value(self.value_view(config))
-                .pressed_by(self.gestures(config, ()))
+                .value(self.value_view(config, from_parent))
+                .pressed_by(self.gestures(config, from_parent))
                 .view(&self.state, parent_state, config),
-            DrawPlacement::Handle(_) => self.value_view(config),
+            DrawPlacement::Handle(_) => self.value_view(config, from_parent),
         }
     }
 
@@ -376,25 +384,27 @@ impl CardedNode for MicrovmGuestRow {
                     ..
                 }
                 | MicrovmRecord::Guest(machine) => {
-                    vec![self.detail.titled_section("Machine", |_| {
+                    vec![from_parent.detail.titled_section("Machine", |_| {
                         SectionBody::from(dictionary_table(guest_entries(machine, clock)))
                     })]
                 }
                 MicrovmRecord::Unit {
                     unit,
                     managed_guest: ManagedGuest::NotRunning,
-                } => vec![self.units.titled_section("Status", |_| {
+                } => vec![from_parent.units.titled_section("Status", |_| {
                     SectionBody::from(dictionary_table([
                         LabeledValue::new("State", activity_text(self.unit_activity())),
                         LabeledValue::new("Unit", unit.unit_name.clone()),
                     ]))
                 })],
-                MicrovmRecord::Listed(_) => vec![self.listings.titled_section("Status", |_| {
-                    SectionBody::from(dictionary_table([LabeledValue::new(
-                        "State",
-                        ContainerRunState::Running.label(),
-                    )]))
-                })],
+                MicrovmRecord::Listed(_) => {
+                    vec![from_parent.listings.titled_section("Status", |_| {
+                        SectionBody::from(dictionary_table([LabeledValue::new(
+                            "State",
+                            ContainerRunState::Running.label(),
+                        )]))
+                    })]
+                }
             }
         };
         self.gestures(config, from_parent).hover_card(sections)

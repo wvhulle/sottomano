@@ -42,7 +42,8 @@ use sottomano_system_readings::{
 use sottomano_toml_config::Config;
 
 pub use self::microvm_guest_row::{
-    GuestSwitch, ManagedGuest, MicrovmGuestMessage, MicrovmGuestRow, MicrovmRecord,
+    GuestSwitch, ManagedGuest, MicrovmGroupReadings, MicrovmGuestMessage, MicrovmGuestRow,
+    MicrovmRecord,
 };
 use super::reconciled_rows::reconciled_rows;
 
@@ -109,6 +110,14 @@ impl Default for MicrovmGuestsGroup {
 }
 
 impl MicrovmGuestsGroup {
+    fn group_readings(&self) -> MicrovmGroupReadings<'_> {
+        MicrovmGroupReadings {
+            units: &self.units,
+            detail: &self.detail,
+            listings: &self.listings,
+        }
+    }
+
     fn status_look(&self) -> StatusLook {
         match self.probe.get() {
             Some(probe) if probe.running_count > 0 => StatusLook::default(),
@@ -189,17 +198,9 @@ impl MicrovmGuestsGroup {
             |record: MicrovmRecord, state| MicrovmGuestRow {
                 guest_switch: GuestSwitch::new(&record, &system_bus),
                 record,
-                units: LatestSourceValue::default(),
-                detail: LatestSourceValue::default(),
-                listings: LatestSourceValue::default(),
                 state,
             },
         );
-        self.guests.values_mut().for_each(|guest| {
-            guest.units = self.units.clone();
-            guest.detail = self.detail.clone();
-            guest.listings = self.listings.clone();
-        });
         NodeAction::None
     }
 
@@ -219,7 +220,7 @@ impl MicrovmGuestsGroup {
                             config,
                             clock,
                             DrawPlacement::MenuRow(layout),
-                            (),
+                            self.group_readings(),
                             &self.state,
                         )
                         .map(move |message| MicrovmGuestsMessage::Guest(name.clone(), message)),
@@ -300,10 +301,16 @@ impl PanelNode for MicrovmGuestsGroup {
                                 row.state.effective_pin(&self.state) == PinState::Pinned
                             })
                             .map(|(name, row)| {
-                                row.view(config, clock, DrawPlacement::PanelItem, (), &self.state)
-                                    .map(move |message| {
-                                        MicrovmGuestsMessage::Guest(name.clone(), message)
-                                    })
+                                row.view(
+                                    config,
+                                    clock,
+                                    DrawPlacement::PanelItem,
+                                    self.group_readings(),
+                                    &self.state,
+                                )
+                                .map(move |message| {
+                                    MicrovmGuestsMessage::Guest(name.clone(), message)
+                                })
                             }),
                     ),
                 )
@@ -431,6 +438,6 @@ impl MicrovmGuestsGroup {
     pub fn card(&self, config: &Config, clock: Clock, row: &NodeName) -> Option<HoverCard> {
         self.guests
             .get(&row.to_string())
-            .map(|guest| guest.hover_card(config, clock, (), &self.state))
+            .map(|guest| guest.hover_card(config, clock, self.group_readings(), &self.state))
     }
 }

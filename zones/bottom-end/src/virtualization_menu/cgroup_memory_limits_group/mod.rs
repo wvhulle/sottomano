@@ -98,13 +98,9 @@ impl CgroupMemoryLimitsGroup {
             |cgroup: LimitedCgroup, state| LimitedCgroupRow {
                 first_seen_oom_kills: cgroup.memory.event_counts.oom_kills,
                 cgroup,
-                readout: LatestSourceValue::default(),
                 state,
             },
         );
-        self.cgroups
-            .values_mut()
-            .for_each(|row| row.readout = self.readout.clone());
         NodeAction::None
     }
 
@@ -124,7 +120,7 @@ impl CgroupMemoryLimitsGroup {
                             config,
                             clock,
                             DrawPlacement::MenuRow(layout),
-                            (),
+                            &self.readout,
                             &self.state,
                         )
                         .map(move |message| {
@@ -209,10 +205,16 @@ impl PanelNode for CgroupMemoryLimitsGroup {
                                 row.state.effective_pin(&self.state) == PinState::Pinned
                             })
                             .map(|(name, row)| {
-                                row.view(config, clock, DrawPlacement::PanelItem, (), &self.state)
-                                    .map(move |message| {
-                                        CgroupMemoryLimitsMessage::Cgroup(name.clone(), message)
-                                    })
+                                row.view(
+                                    config,
+                                    clock,
+                                    DrawPlacement::PanelItem,
+                                    &self.readout,
+                                    &self.state,
+                                )
+                                .map(move |message| {
+                                    CgroupMemoryLimitsMessage::Cgroup(name.clone(), message)
+                                })
                             }),
                     ),
                 )
@@ -294,6 +296,6 @@ impl CgroupMemoryLimitsGroup {
     pub fn card(&self, config: &Config, clock: Clock, row: &NodeName) -> Option<HoverCard> {
         self.cgroups
             .get(&row.to_string())
-            .map(|cgroup| cgroup.hover_card(config, clock, (), &self.state))
+            .map(|cgroup| cgroup.hover_card(config, clock, &self.readout, &self.state))
     }
 }

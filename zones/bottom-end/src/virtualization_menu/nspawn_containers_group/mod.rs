@@ -105,13 +105,9 @@ impl NspawnContainersGroup {
             |container: NspawnContainer, state| NspawnContainerRow {
                 service_switch: ServiceSwitch::new(&container, &system_bus),
                 container,
-                readout: LatestSourceValue::default(),
                 state,
             },
         );
-        self.containers
-            .values_mut()
-            .for_each(|row| row.readout = self.readout.clone());
         NodeAction::None
     }
 
@@ -131,7 +127,7 @@ impl NspawnContainersGroup {
                             config,
                             clock,
                             DrawPlacement::MenuRow(layout),
-                            (),
+                            &self.readout,
                             &self.state,
                         )
                         .map(move |message| {
@@ -216,10 +212,16 @@ impl PanelNode for NspawnContainersGroup {
                                 row.state.effective_pin(&self.state) == PinState::Pinned
                             })
                             .map(|(name, row)| {
-                                row.view(config, clock, DrawPlacement::PanelItem, (), &self.state)
-                                    .map(move |message| {
-                                        NspawnContainersMessage::Container(name.clone(), message)
-                                    })
+                                row.view(
+                                    config,
+                                    clock,
+                                    DrawPlacement::PanelItem,
+                                    &self.readout,
+                                    &self.state,
+                                )
+                                .map(move |message| {
+                                    NspawnContainersMessage::Container(name.clone(), message)
+                                })
                             }),
                     ),
                 )
@@ -318,6 +320,6 @@ impl NspawnContainersGroup {
     pub fn card(&self, config: &Config, clock: Clock, row: &NodeName) -> Option<HoverCard> {
         self.containers
             .get(&row.to_string())
-            .map(|container| container.hover_card(config, clock, (), &self.state))
+            .map(|container| container.hover_card(config, clock, &self.readout, &self.state))
     }
 }

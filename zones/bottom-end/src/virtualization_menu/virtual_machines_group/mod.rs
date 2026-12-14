@@ -113,15 +113,8 @@ impl VirtualMachinesGroup {
             &self.restored,
             MachineRecord::name,
             |kept: VirtualMachineRow, record| VirtualMachineRow { record, ..kept },
-            |record, state| VirtualMachineRow {
-                record,
-                readout: LatestSourceValue::default(),
-                state,
-            },
+            |record, state| VirtualMachineRow { record, state },
         );
-        self.machines
-            .values_mut()
-            .for_each(|row| row.readout = self.readout.clone());
         NodeAction::None
     }
 
@@ -141,7 +134,7 @@ impl VirtualMachinesGroup {
                             config,
                             clock,
                             DrawPlacement::MenuRow(layout),
-                            (),
+                            &self.readout,
                             &self.state,
                         )
                         .map(move |message| VirtualMachinesMessage::Machine(name.clone(), message)),
@@ -222,10 +215,16 @@ impl PanelNode for VirtualMachinesGroup {
                                 row.state.effective_pin(&self.state) == PinState::Pinned
                             })
                             .map(|(name, row)| {
-                                row.view(config, clock, DrawPlacement::PanelItem, (), &self.state)
-                                    .map(move |message| {
-                                        VirtualMachinesMessage::Machine(name.clone(), message)
-                                    })
+                                row.view(
+                                    config,
+                                    clock,
+                                    DrawPlacement::PanelItem,
+                                    &self.readout,
+                                    &self.state,
+                                )
+                                .map(move |message| {
+                                    VirtualMachinesMessage::Machine(name.clone(), message)
+                                })
                             }),
                     ),
                 )
@@ -313,6 +312,6 @@ impl VirtualMachinesGroup {
     pub fn card(&self, config: &Config, clock: Clock, row: &NodeName) -> Option<HoverCard> {
         self.machines
             .get(&row.to_string())
-            .map(|machine| machine.hover_card(config, clock, (), &self.state))
+            .map(|machine| machine.hover_card(config, clock, &self.readout, &self.state))
     }
 }

@@ -49,7 +49,6 @@ fn cgroup_glyph() -> IconGlyph {
 
 pub struct LimitedCgroupRow {
     pub cgroup: LimitedCgroup,
-    pub readout: LatestSourceValue<LimitedCgroups>,
     pub first_seen_oom_kills: u64,
     pub state: IndicatorState,
 }
@@ -156,7 +155,7 @@ impl LimitedCgroupRow {
 
 impl PanelNode for LimitedCgroupRow {
     type Message = LimitedCgroupMessage;
-    type FromParent<'parent> = ();
+    type FromParent<'parent> = &'parent LatestSourceValue<LimitedCgroups>;
     type ParentState<'parent> = &'parent GroupState;
 
     fn view<'node>(
@@ -164,12 +163,12 @@ impl PanelNode for LimitedCgroupRow {
         config: &'node Config,
         _clock: Clock,
         placement: DrawPlacement,
-        _from_parent: Self::FromParent<'node>,
+        from_parent: Self::FromParent<'node>,
         parent_state: Self::ParentState<'node>,
     ) -> Element<'node, LimitedCgroupMessage> {
         match placement {
             DrawPlacement::MenuRow(layout) | DrawPlacement::MenuHeader(layout) => self
-                .gestures(config, ())
+                .gestures(config, from_parent)
                 .menu_row(MenuRow::new(
                     MenuRowContent::new(self.name().to_string())
                         .icon(glyph_looks(
@@ -183,7 +182,7 @@ impl PanelNode for LimitedCgroupRow {
                 .view(layout, menu_metrics(config)),
             DrawPlacement::PanelItem => PanelItem::new(self.icon_view(config))
                 .value(self.value_view(config, placement))
-                .pressed_by(self.gestures(config, ()))
+                .pressed_by(self.gestures(config, from_parent))
                 .view(&self.state, parent_state, config),
             DrawPlacement::Handle(_) => self.value_view(config, placement),
         }
@@ -238,7 +237,7 @@ impl CardedNode for LimitedCgroupRow {
         _parent_state: Self::ParentState<'node>,
     ) -> HoverCard {
         let sections = {
-            vec![self.readout.titled_section("Memory", |_| {
+            vec![from_parent.titled_section("Memory", |_| {
                 SectionBody::from(dictionary_table(self.detail_entries()))
             })]
         };

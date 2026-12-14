@@ -88,7 +88,6 @@ impl ServiceSwitch {
 
 pub struct NspawnContainerRow {
     pub container: NspawnContainer,
-    pub readout: LatestSourceValue<NspawnContainersReadout>,
     pub service_switch: ServiceSwitch,
     pub state: IndicatorState,
 }
@@ -169,18 +168,22 @@ impl NspawnContainerRow {
     }
 
     #[must_use]
-    pub fn value_view<'node>(&self, config: &Config) -> Element<'node, NspawnContainerMessage> {
+    pub fn value_view<'node>(
+        &self,
+        config: &Config,
+        readout: &LatestSourceValue<NspawnContainersReadout>,
+    ) -> Element<'node, NspawnContainerMessage> {
         let label: Element<'node, NspawnContainerMessage> = match self.label() {
             Some(text) if !text.is_empty() => panel_text(&config.theme.font, text).into(),
             Some(_) | None => Space::new().into(),
         };
-        power_switched(config, label, self.gestures(config, ()).power_glyph())
+        power_switched(config, label, self.gestures(config, readout).power_glyph())
     }
 }
 
 impl PanelNode for NspawnContainerRow {
     type Message = NspawnContainerMessage;
-    type FromParent<'parent> = ();
+    type FromParent<'parent> = &'parent LatestSourceValue<NspawnContainersReadout>;
     type ParentState<'parent> = &'parent GroupState;
 
     fn view<'node>(
@@ -188,12 +191,12 @@ impl PanelNode for NspawnContainerRow {
         config: &'node Config,
         _clock: Clock,
         placement: DrawPlacement,
-        _from_parent: Self::FromParent<'node>,
+        from_parent: Self::FromParent<'node>,
         parent_state: Self::ParentState<'node>,
     ) -> Element<'node, NspawnContainerMessage> {
         match placement {
             DrawPlacement::MenuRow(layout) | DrawPlacement::MenuHeader(layout) => self
-                .gestures(config, ())
+                .gestures(config, from_parent)
                 .menu_row(MenuRow::new(
                     MenuRowContent::new(self.name().to_string())
                         .icon(glyph_looks(
@@ -201,15 +204,15 @@ impl PanelNode for NspawnContainerRow {
                             self.look(),
                             config.theme.font.icon_size_px,
                         ))
-                        .value(self.value_view(config))
+                        .value(self.value_view(config, from_parent))
                         .toggles(self.state.toggles(config, parent_state)),
                 ))
                 .view(layout, menu_metrics(config)),
             DrawPlacement::PanelItem => PanelItem::new(self.icon_view(config))
-                .value(self.value_view(config))
-                .pressed_by(self.gestures(config, ()))
+                .value(self.value_view(config, from_parent))
+                .pressed_by(self.gestures(config, from_parent))
                 .view(&self.state, parent_state, config),
-            DrawPlacement::Handle(_) => self.value_view(config),
+            DrawPlacement::Handle(_) => self.value_view(config, from_parent),
         }
     }
 
@@ -330,7 +333,7 @@ impl CardedNode for NspawnContainerRow {
                     ));
                 }
             }
-            vec![self.readout.titled_section("Container", |_| {
+            vec![from_parent.titled_section("Container", |_| {
                 SectionBody::from(dictionary_table(detail_entries))
             })]
         };
