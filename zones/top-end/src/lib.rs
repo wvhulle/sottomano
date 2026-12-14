@@ -5,11 +5,12 @@ pub mod media_menu;
 pub mod session_power_menu;
 use std::collections::HashMap;
 
-use iced::{Element, Subscription, widget::Space};
+use iced::{Element, Subscription};
 use sottomano_compositor_model::compositor_output_facts::OutputInfo;
 use sottomano_panel_nodes::{
     group_indicators::node_tree::{DrawPlacement, NodeAction, NodeStateMessage, PanelNode},
     group_menus::{group_menu_state::GroupMenuTopic, group_menu_view::MenuHandleBadge},
+    idle_chain::relative_idle_chain::ResolvedIdleChain,
     menu_update::ShellRequest,
     panel_zones::ZoneHandles,
 };
@@ -30,8 +31,7 @@ use crate::{
     home_menu::{HomeMenu, menu_routing::HomeMenuMessage},
     media_menu::{MediaMenu, menu_routing::MediaMenuMessage},
     session_power_menu::{
-        SessionPowerMenu, menu_routing::SessionPowerMenuMessage,
-        session_power_group::PowerMenuPresence,
+        PowerMenuPresence, SessionPowerMenu, menu_routing::SessionPowerMenuMessage,
     },
 };
 
@@ -60,6 +60,7 @@ pub struct TopEndFromParent<'parent> {
     pub network_links: NetworkLinkReadings<'parent>,
     pub outputs: &'parent HashMap<String, OutputInfo>,
     pub desktop_entries: &'parent DesktopEntries,
+    pub idle_chain: ResolvedIdleChain,
 }
 
 impl PanelNode for TopEndZone {
@@ -76,14 +77,24 @@ impl PanelNode for TopEndZone {
         _parent_state: Self::ParentState<'node>,
     ) -> Element<'node, TopEndMessage> {
         let handles = from_parent.handles;
-        let session_power_pill = match self.session_power.session_power_group.menu_presence() {
-            PowerMenuPresence::Shown => vec![handles.menu_pill(
-                config,
-                GroupMenuTopic::SessionPower,
-                MenuHandleBadge::Unbadged,
-                TopEndMessage::Handle,
-                Space::new().into(),
-            )],
+        let session_power_pill = match self.session_power.menu_presence() {
+            PowerMenuPresence::Shown => vec![
+                handles.menu_pill(
+                    config,
+                    GroupMenuTopic::SessionPower,
+                    MenuHandleBadge::Unbadged,
+                    TopEndMessage::Handle,
+                    self.session_power
+                        .view(
+                            config,
+                            clock,
+                            DrawPlacement::PanelItem,
+                            from_parent.idle_chain,
+                            (),
+                        )
+                        .map(TopEndMessage::SessionPower),
+                ),
+            ],
             PowerMenuPresence::Hidden => Vec::new(),
         };
         handles.strip(
@@ -180,7 +191,7 @@ impl PanelNode for TopEndZone {
                 .map(TopEndMessage::Home),
             TopEndMessage::SessionPower(message) => self
                 .session_power
-                .update(message)
+                .update(message, config, clock, ())
                 .map(TopEndMessage::SessionPower),
             TopEndMessage::Handle(hover) => NodeAction::Shell(ShellRequest::HoverCard(hover)),
             TopEndMessage::Shared(shared) => NodeAction::Batch(vec![
@@ -202,7 +213,7 @@ impl PanelNode for TopEndZone {
                     .update(HomeMenuMessage::Shared(shared.clone()), config, clock, ())
                     .map(TopEndMessage::Home),
                 self.session_power
-                    .update(SessionPowerMenuMessage::Shared(shared))
+                    .update(SessionPowerMenuMessage::Shared(shared), config, clock, ())
                     .map(TopEndMessage::SessionPower),
             ]),
         }

@@ -225,9 +225,21 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
                     GroupEvent::from(IndicatorGroupInteraction::WindowMenuBar(interaction))
                 })])
             .collect(),
-            GroupMenuTopic::Applications
-            | GroupMenuTopic::WindowMenuBar
-            | GroupMenuTopic::SessionPower => Vec::new(),
+            GroupMenuTopic::SessionPower => lifted_groups(
+                menus.top_end.session_power.cascade_groups(
+                    config,
+                    clock,
+                    layout,
+                    menus
+                        .bottom_end
+                        .session
+                        .idle_pause_groups
+                        .chain_state
+                        .idle_chain(),
+                ),
+                PanelMenusMessage::from,
+            ),
+            GroupMenuTopic::Applications | GroupMenuTopic::WindowMenuBar => Vec::new(),
         }
     }
 
@@ -293,9 +305,18 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
                     .settings
                     .card(key, config, clock, self.settings_input())
             }
-            GroupMenuTopic::Applications
-            | GroupMenuTopic::WindowMenuBar
-            | GroupMenuTopic::SessionPower => None,
+            GroupMenuTopic::SessionPower => menus.top_end.session_power.card(
+                key,
+                config,
+                clock,
+                menus
+                    .bottom_end
+                    .session
+                    .idle_pause_groups
+                    .chain_state
+                    .idle_chain(),
+            ),
+            GroupMenuTopic::Applications | GroupMenuTopic::WindowMenuBar => None,
         }
     }
 }

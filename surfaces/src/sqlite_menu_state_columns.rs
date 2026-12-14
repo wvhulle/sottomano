@@ -32,7 +32,7 @@ fn stored_variant<Variant: Copy>(
         .ok_or_else(|| UnknownStoredName { column, stored }.into())
 }
 
-pub const ALL_FAMILIES: [IndicatorGroupFamily; 71] = [
+pub const ALL_FAMILIES: [IndicatorGroupFamily; 72] = [
     IndicatorGroupFamily::AppearancePresets,
     IndicatorGroupFamily::ApptainerContainers,
     IndicatorGroupFamily::Audio,
@@ -88,6 +88,7 @@ pub const ALL_FAMILIES: [IndicatorGroupFamily; 71] = [
     IndicatorGroupFamily::QuietSchedule,
     IndicatorGroupFamily::Reachability,
     IndicatorGroupFamily::SessionFocus,
+    IndicatorGroupFamily::SessionPower,
     IndicatorGroupFamily::SidebarSettings,
     IndicatorGroupFamily::StorageSpace,
     IndicatorGroupFamily::SystemJournal,
@@ -165,6 +166,7 @@ impl IndicatorGroupFamily {
             IndicatorGroupFamily::QuietSchedule => "quiet_schedule",
             IndicatorGroupFamily::Reachability => "reachability",
             IndicatorGroupFamily::SessionFocus => "session_focus",
+            IndicatorGroupFamily::SessionPower => "session_power",
             IndicatorGroupFamily::SidebarSettings => "sidebar_settings",
             IndicatorGroupFamily::StorageSpace => "storage_space",
             IndicatorGroupFamily::SystemJournal => "system_journal",

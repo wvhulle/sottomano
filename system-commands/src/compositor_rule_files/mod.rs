@@ -99,16 +99,11 @@ pub struct CompositorRulesFile {
     edge_shadow_look: EdgeShadowLook,
     modifier_bind_support: ModifierBindSupport,
     hint_trigger: MenuHintTrigger,
-    control_program: PathBuf,
 }
 
 impl CompositorRulesFile {
     #[must_use]
-    pub fn new(
-        config_home: &Path,
-        facts: CompositorStylingFacts,
-        control_program: PathBuf,
-    ) -> Self {
+    pub fn new(config_home: &Path, facts: CompositorStylingFacts) -> Self {
         Self {
             config_home: config_home.to_path_buf(),
             facts,
@@ -121,7 +116,6 @@ impl CompositorRulesFile {
             edge_shadow_look: EdgeShadowLook::default(),
             modifier_bind_support: ModifierBindSupport::default(),
             hint_trigger: MenuHintTrigger::default(),
-            control_program,
         }
     }
 
@@ -192,7 +186,6 @@ impl CompositorRulesFile {
             edge_shadow_look: self.edge_shadow_look,
             modifier_bind_support: self.modifier_bind_support,
             hint_trigger: self.hint_trigger,
-            control_program: self.control_program.clone(),
         }))
     }
 

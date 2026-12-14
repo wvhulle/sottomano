@@ -2,7 +2,7 @@ use corredo::{
     changing_text::{
         IntroEffect, PlaceholderEffect, ReplaceEffect, TextEffects, measured_label_width,
     },
-    theming::{FontFaces, TextFace},
+    theming::{FontFaces, TextFace, primary_weak_text_color},
 };
 use iced::{
     Length,
@@ -20,6 +20,8 @@ use sottomano_toml_config::{
         font::{FontRole, ResolvedFont},
     },
 };
+
+use super::status_look::StatusLook;
 
 pub fn column_heading<'view>(
     font: &ResolvedFont,
@@ -68,6 +70,32 @@ pub fn panel_figures<'view>(
     panel_text(font, label)
         .width(Length::Fixed(figure_width))
         .wrapping(Wrapping::None)
+}
+
+#[must_use]
+pub fn superscript_figures<'view>(
+    font: &ResolvedFont,
+    digits: String,
+    look: StatusLook,
+) -> Text<'view, iced::Theme, iced::Renderer> {
+    text(digits)
+        .size(font.small_text_size_px)
+        .font(resolved_font_faces(font).regular)
+        .style(look.text_style())
+}
+
+pub const BADGE_SCALE: f32 = 0.6;
+
+#[must_use]
+pub fn hint_letter_text<'view>(
+    font: &ResolvedFont,
+    letter: char,
+) -> Text<'view, iced::Theme, iced::Renderer> {
+    text(letter.to_string())
+        .size(font.small_text_size_px * BADGE_SCALE)
+        .style(|theme| text::Style {
+            color: Some(primary_weak_text_color(theme)),
+        })
 }
 
 #[must_use]

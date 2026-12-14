@@ -1,0 +1,14 @@
+id: themed-text-single-source
+valid:
+  - "fn value(font: &ResolvedFont) -> Element { panel_text(font, \"on\").into() }"
+  - "fn value(font: &ResolvedFont, look: StatusLook) -> Element { panel_figures(font, label).style(look.text_style()).into() }"
+  - "fn value(font: &ResolvedFont) -> Element { panel_figures(font, label).width(Length::Fill).into() }"
+  - "fn badge() -> Element { container(text(\"x\")).style(|theme| container::Style::default()).into() }"
+  - "fn badge() -> Element { container(text(\"x\")).padding(4).into() }"
+invalid:
+  - "fn note(config: &Config) -> Element { resolved_text_face(&config.theme.font).text(note).size(config.theme.font.small_text_size_px).into() }"
+  - "fn note() -> Element { text(note).size(10.0).into() }"
+  - "fn note() -> Element { text(note).font(Font::MONOSPACE).into() }"
+  - "fn note(font: &ResolvedFont) -> Element { panel_text(font, note).style(text::secondary).into() }"
+  - "fn note(font: &ResolvedFont) -> Element { panel_text(font, note).wrapping(Wrapping::None).size(9.0).into() }"
+  - "fn note() -> text::Style { text::Style { color: None } }"

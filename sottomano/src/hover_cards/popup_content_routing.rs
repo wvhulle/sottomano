@@ -32,9 +32,6 @@ use sottomano_surfaces::{
     indicator_group_identity::{IndicatorGroupFamily, IndicatorGroupIdentity},
     menu_handles::node_key::NodeKey,
 };
-use sottomano_top_end_zone::{
-    TopEndMessage, session_power_menu::menu_routing::SessionPowerMenuMessage,
-};
 
 use crate::{desktop_shell::DesktopShell, shell_message::ShellInteraction};
 
@@ -225,34 +222,6 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
                     &app_card_view,
                 ))
             }
-            GroupMenuTopic::SessionPower => MenuContents::Entries(
-                contents
-                    .panel_menus
-                    .top_end
-                    .session_power
-                    .session_power_group
-                    .menu_entries(
-                        config,
-                        contents
-                            .panel_menus
-                            .bottom_end
-                            .session
-                            .idle_pause_groups
-                            .chain_state
-                            .idle_chain(),
-                    )
-                    .into_iter()
-                    .map(|entry| {
-                        entry.map(|message| {
-                            GroupEvent::from(IndicatorGroupInteraction::PanelMenus(
-                                PanelMenusMessage::TopEnd(TopEndMessage::SessionPower(
-                                    SessionPowerMenuMessage::SessionPower(message),
-                                )),
-                            ))
-                        })
-                    })
-                    .collect(),
-            ),
             GroupMenuTopic::Hardware
             | GroupMenuTopic::Storage
             | GroupMenuTopic::Network
@@ -264,7 +233,8 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
             | GroupMenuTopic::Session
             | GroupMenuTopic::Settings
             | GroupMenuTopic::Gaming
-            | GroupMenuTopic::Home => MenuContents::Groups {
+            | GroupMenuTopic::Home
+            | GroupMenuTopic::SessionPower => MenuContents::Groups {
                 groups: self
                     .topic_cascade_groups(topic, MenuRowLayout::in_panel(IconColumn::Reserved)),
                 side_card: self.inspected_side_card(),

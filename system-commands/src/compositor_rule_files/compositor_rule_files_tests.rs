@@ -1,7 +1,4 @@
-use std::{
-    io,
-    path::{Path, PathBuf},
-};
+use std::{io, path::Path};
 
 use sottomano_compositor_model::{
     compositor_backend::CompositorFeatureSupport,
@@ -47,11 +44,7 @@ fn rendered_by_shell(
 }
 
 fn rules_file_after_first_write() -> CompositorRulesFile {
-    let mut rules = CompositorRulesFile::new(
-        Path::new("/nonexistent"),
-        styled_compositor_facts(),
-        PathBuf::from("/nonexistent/sottomanoctl"),
-    );
+    let mut rules = CompositorRulesFile::new(Path::new("/nonexistent"), styled_compositor_facts());
     let loaded = rules.styling_loaded(CompositorStyling::default());
     rendered_by_shell(&mut rules, loaded);
     rules.finish_write(Ok(()));

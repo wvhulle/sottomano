@@ -1,5 +1,6 @@
-use std::{collections::BTreeSet, ops::RangeInclusive, path::PathBuf};
+use std::{collections::BTreeSet, ops::RangeInclusive};
 
+use sottomano_ctl::bus_contract::{BUS_NAME, SHELL_INTERFACE, SHELL_OBJECT_PATH};
 pub use sottomano_toml_config::group_menus::MenuHintTrigger;
 use sottomano_toml_config::screen_edges::Position;
 
@@ -218,7 +219,6 @@ pub struct CompositorRulesRendering {
     pub edge_shadow_look: EdgeShadowLook,
     pub modifier_bind_support: ModifierBindSupport,
     pub hint_trigger: MenuHintTrigger,
-    pub control_program: PathBuf,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -228,8 +228,24 @@ pub enum ModifierBindSupport {
     PressAndRelease,
 }
 
-pub const MENU_HINTS_SHOW: [&str; 3] = ["menus", "hints", "show"];
-pub const MENU_HINTS_HIDE: [&str; 3] = ["menus", "hints", "hide"];
+pub const MENU_HINTS_SHOW: [&str; 7] = [
+    "busctl",
+    "--user",
+    "call",
+    BUS_NAME,
+    SHELL_OBJECT_PATH,
+    SHELL_INTERFACE,
+    "ShowMenuHints",
+];
+pub const MENU_HINTS_HIDE: [&str; 7] = [
+    "busctl",
+    "--user",
+    "call",
+    BUS_NAME,
+    SHELL_OBJECT_PATH,
+    SHELL_INTERFACE,
+    "HideMenuHints",
+];
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct StylingControlSupport {

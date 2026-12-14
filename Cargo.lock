@@ -6216,6 +6216,7 @@ version = "0.1.0"
 dependencies = [
  "futures",
  "rustix 1.1.5",
+ "sottomano-ctl",
  "sottomano-toml-config",
  "tokio",
  "tracing",

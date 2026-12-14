@@ -77,5 +77,6 @@ pub const fn family_topic(family: IndicatorGroupFamily) -> GroupMenuTopic {
         | IndicatorGroupFamily::VmwareMachines
         | IndicatorGroupFamily::WaydroidContainer => GroupMenuTopic::Virtualization,
         IndicatorGroupFamily::WindowMenuBarSwitch => GroupMenuTopic::WindowMenuBar,
+        IndicatorGroupFamily::SessionPower => GroupMenuTopic::SessionPower,
     }
 }

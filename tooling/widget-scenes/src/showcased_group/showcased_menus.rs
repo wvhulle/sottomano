@@ -167,11 +167,8 @@ impl ShowcasedMenus {
     pub fn seeded(seed: MenuSeed, config: &Config, clock: Clock) -> Self {
         let showcased_facts = consumed_compiled_in_compositor("niri", StylingFactsOfBackend)
             .expect("widget scenes build with the niri compositor feature");
-        let compositor_rules = CompositorRulesFile::new(
-            Path::new(UNREAD_CONFIG_HOME),
-            showcased_facts,
-            Path::new(UNREAD_CONFIG_HOME).join("sottomanoctl"),
-        );
+        let compositor_rules =
+            CompositorRulesFile::new(Path::new(UNREAD_CONFIG_HOME), showcased_facts);
         let mut menus = PanelMenus::new(config, SecretPaths::default(), compositor_rules, clock);
         seed.messages.into_iter().for_each(|message| {
             let _fixture_action = menus.update(message, config, clock);
@@ -364,9 +361,27 @@ impl ShowcasedMenus {
                         BottomStartMessage::Settings(message),
                     ))
                 }),
-            GroupMenuTopic::Applications
-            | GroupMenuTopic::WindowMenuBar
-            | GroupMenuTopic::SessionPower => Row::new().into(),
+            GroupMenuTopic::SessionPower => menus
+                .top_end
+                .session_power
+                .view(
+                    config,
+                    clock,
+                    place,
+                    menus
+                        .bottom_end
+                        .session
+                        .idle_pause_groups
+                        .chain_state
+                        .idle_chain(),
+                    (),
+                )
+                .map(|message| {
+                    lifted(PanelMenusMessage::TopEnd(TopEndMessage::SessionPower(
+                        message,
+                    )))
+                }),
+            GroupMenuTopic::Applications | GroupMenuTopic::WindowMenuBar => Row::new().into(),
         }
     }
 
@@ -490,9 +505,21 @@ impl ShowcasedMenus {
                 }),
             )
             .collect(),
-            GroupMenuTopic::Applications
-            | GroupMenuTopic::WindowMenuBar
-            | GroupMenuTopic::SessionPower => Vec::new(),
+            GroupMenuTopic::SessionPower => lifted_groups(
+                menus.top_end.session_power.cascade_groups(
+                    config,
+                    clock,
+                    layout,
+                    menus
+                        .bottom_end
+                        .session
+                        .idle_pause_groups
+                        .chain_state
+                        .idle_chain(),
+                ),
+                PanelMenusMessage::from,
+            ),
+            GroupMenuTopic::Applications | GroupMenuTopic::WindowMenuBar => Vec::new(),
         };
         groups
             .into_iter()
@@ -566,9 +593,18 @@ impl ShowcasedMenus {
                 clock,
                 self.settings_input(group_menus),
             ),
-            GroupMenuTopic::Applications
-            | GroupMenuTopic::WindowMenuBar
-            | GroupMenuTopic::SessionPower => None,
+            GroupMenuTopic::SessionPower => menus.top_end.session_power.card(
+                key,
+                config,
+                clock,
+                menus
+                    .bottom_end
+                    .session
+                    .idle_pause_groups
+                    .chain_state
+                    .idle_chain(),
+            ),
+            GroupMenuTopic::Applications | GroupMenuTopic::WindowMenuBar => None,
         }
     }
 }

@@ -2,7 +2,7 @@ use std::borrow::Cow;
 
 use iced::{
     Alignment, Element,
-    widget::{Row, row, text},
+    widget::{Row, row},
 };
 use sottomano_surfaces::{
     glyph_icons::{
@@ -13,7 +13,7 @@ use sottomano_surfaces::{
     shell_theme::{
         engaged_looks::status_glyph,
         status_look::{Activity, StatusLook},
-        themed_text::{panel_figures, resolved_font_faces},
+        themed_text::{panel_figures, superscript_figures},
     },
 };
 use sottomano_toml_config::{Config, severity::Severity};
@@ -243,11 +243,10 @@ pub fn superscripted<'view, Message: 'view>(
     digits: String,
     look: StatusLook,
 ) -> Element<'view, Message> {
-    let superscript = text(digits)
-        .size(config.theme.font.small_text_size_px)
-        .font(resolved_font_faces(&config.theme.font).regular)
-        .style(look.text_style());
-    Row::with_children([marked, superscript.into()])
-        .align_y(Alignment::Start)
-        .into()
+    Row::with_children([
+        marked,
+        superscript_figures(&config.theme.font, digits, look).into(),
+    ])
+    .align_y(Alignment::Start)
+    .into()
 }

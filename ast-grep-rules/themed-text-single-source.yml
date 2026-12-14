@@ -1,0 +1,32 @@
+id: themed-text-single-source
+language: rust
+severity: error
+message: "Text is sized, coloured or given a font outside `shell_theme::themed_text`."
+note: Every menu, panel and card value shares one text look. Build text with `panel_text` or `panel_figures`, colour it only by severity with `.style(look.text_style())`, and add any other text look as a builder in `surfaces/src/shell_theme/themed_text.rs`.
+files:
+  - zones/**/src/**/*.rs
+  - panel-nodes/src/**/*.rs
+  - panel-menus/src/**/*.rs
+  - sottomano/src/**/*.rs
+rule:
+  any:
+    - pattern: text::Style { $$$ }
+    - all:
+        - kind: call_expression
+        - any:
+            - pattern: $TEXT.size($$$)
+            - pattern: $TEXT.font($$$)
+            - all:
+                - pattern: $TEXT.style($STYLE)
+                - not:
+                    pattern: $TEXT.style($LOOK.text_style())
+        - has:
+            field: function
+            has:
+              any:
+                - pattern: text($$$)
+                - pattern: panel_text($$$)
+                - pattern: panel_figures($$$)
+                - pattern: $FACE.text($$$)
+              stopBy:
+                kind: arguments

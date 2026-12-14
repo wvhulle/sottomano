@@ -131,9 +131,6 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
         let compositor_rules = CompositorRulesFile::new(
             &config_home,
             CompositorStylingFacts::from(&compositor_backend),
-            env::current_exe()
-                .expect("the running shell reads its own executable path from /proc/self/exe")
-                .with_file_name("sottomanoctl"),
         );
         let shell = Self {
             panel_contents: PanelContents::new(&config, secrets, compositor_rules, clock),

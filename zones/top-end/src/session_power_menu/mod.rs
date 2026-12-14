@@ -1,9 +1,47 @@
+pub mod action_family_group;
 pub mod menu_routing;
-pub mod session_power_group;
 
-use self::session_power_group::SessionPowerGroup;
+use sottomano_panel_nodes::group_indicators::node_tree::BusLink;
+use sottomano_system_readings::{
+    login_session_presence::{
+        logind_action_permissions::Permissions, session_power_actions::ActionFamily,
+    },
+    system_protocol_clients::dbus_desktop_buses::SystemBus,
+};
 
-#[derive(Default)]
+use self::action_family_group::ActionFamilyGroup;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum PowerMenuPresence {
+    Shown,
+    Hidden,
+}
+
 pub struct SessionPowerMenu {
-    pub session_power_group: SessionPowerGroup,
+    pub permissions: Permissions,
+    pub system_bus: BusLink<SystemBus>,
+    pub family_groups: Vec<ActionFamilyGroup>,
+}
+
+impl Default for SessionPowerMenu {
+    fn default() -> Self {
+        Self {
+            permissions: Permissions::default(),
+            system_bus: BusLink::Disconnected,
+            family_groups: ActionFamily::ALL
+                .into_iter()
+                .map(ActionFamilyGroup::from)
+                .collect(),
+        }
+    }
+}
+
+impl SessionPowerMenu {
+    #[must_use]
+    pub fn menu_presence(&self) -> PowerMenuPresence {
+        if self.permissions.allowed.is_empty() {
+            return PowerMenuPresence::Hidden;
+        }
+        PowerMenuPresence::Shown
+    }
 }

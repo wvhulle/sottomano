@@ -1,15 +1,12 @@
 use std::borrow::Cow;
 
 use corredo::{
-    engagement::Engagement,
-    panel_button::panel_button,
-    popovers::NestedMenuOpenTrigger,
-    theming::{primary_weak_color, primary_weak_text_color},
-    transitions::ExpansionState,
+    engagement::Engagement, panel_button::panel_button, popovers::NestedMenuOpenTrigger,
+    theming::primary_weak_color, transitions::ExpansionState,
 };
 use iced::{
     Alignment, Background, Border, Element, Length,
-    widget::{container, row, stack, text},
+    widget::{container, row, stack},
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
@@ -25,8 +22,10 @@ use sottomano_surfaces::{
     icon_catalog::{icon_handle::IconHandle, window_icons::WindowAssets},
     menu_handles::node_key::NodeKey,
     shell_theme::{
-        engaged_looks::status_glyph, shell_layer_appearance::LayerAppearance,
+        engaged_looks::status_glyph,
+        shell_layer_appearance::LayerAppearance,
         status_look::StatusLook,
+        themed_text::{BADGE_SCALE, hint_letter_text},
     },
 };
 use sottomano_toml_config::{
@@ -34,8 +33,6 @@ use sottomano_toml_config::{
 };
 
 use crate::group_menus::group_menu_state::{GroupMenuTopic, NodeStates};
-
-const BADGE_SCALE: f32 = 0.6;
 
 pub struct TopicAlerts {
     pub severity: Severity,
@@ -201,19 +198,13 @@ fn hint_letter_badge<'model, Message: 'model>(
     config: &Config,
 ) -> Element<'model, Message> {
     let diameter_px = config.theme.font.small_text_size_px;
-    container(
-        text(letter.to_string())
-            .size(diameter_px * BADGE_SCALE)
-            .style(|theme| text::Style {
-                color: Some(primary_weak_text_color(theme)),
-            }),
-    )
-    .center_x(diameter_px)
-    .center_y(diameter_px)
-    .style(move |theme| container::Style {
-        background: Some(Background::Color(primary_weak_color(theme))),
-        border: Border::default().rounded(diameter_px / 2.0),
-        ..container::Style::default()
-    })
-    .into()
+    container(hint_letter_text(&config.theme.font, letter))
+        .center_x(diameter_px)
+        .center_y(diameter_px)
+        .style(move |theme| container::Style {
+            background: Some(Background::Color(primary_weak_color(theme))),
+            border: Border::default().rounded(diameter_px / 2.0),
+            ..container::Style::default()
+        })
+        .into()
 }

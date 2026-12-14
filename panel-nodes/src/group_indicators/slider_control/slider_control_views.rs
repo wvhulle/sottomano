@@ -5,9 +5,12 @@ use corredo::{
 use iced::{
     Alignment, Element, Length,
     alignment::Horizontal,
-    widget::{Row, text, text::Wrapping},
+    widget::{Row, text::Wrapping},
 };
-use sottomano_surfaces::shell_theme::themed_text::{panel_text, resolved_text_face, row_key_label};
+use sottomano_surfaces::shell_theme::{
+    status_look::StatusLook,
+    themed_text::{panel_text, resolved_text_face, row_key_label},
+};
 use sottomano_toml_config::Config;
 
 use super::{
@@ -96,7 +99,7 @@ impl SliderControl {
             .wrapping(Wrapping::None)
             .width(Length::Fill)
             .align_x(Horizontal::Center)
-            .style(text::base),
+            .style(StatusLook::default().text_style()),
         )
         .into()
     }

@@ -27,6 +27,21 @@ pub enum ActionFamily {
     Session,
 }
 
+impl ActionFamily {
+    pub const ALL: [ActionFamily; 4] =
+        [Self::Locking, Self::Sleeping, Self::Shutdown, Self::Session];
+
+    #[must_use]
+    pub const fn title(self) -> &'static str {
+        match self {
+            ActionFamily::Locking => "Lock",
+            ActionFamily::Sleeping => "Sleep",
+            ActionFamily::Shutdown => "Shut down",
+            ActionFamily::Session => "Leave session",
+        }
+    }
+}
+
 impl SessionAction {
     pub const ALL: [SessionAction; 17] = [
         Self::Lock,

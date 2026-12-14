@@ -156,6 +156,12 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
                         network_links: menus.network_links(),
                         outputs: &self.outputs,
                         desktop_entries: &self.desktop_entries,
+                        idle_chain: menus
+                            .bottom_end
+                            .session
+                            .idle_pause_groups
+                            .chain_state
+                            .idle_chain(),
                     },
                     (),
                 )
