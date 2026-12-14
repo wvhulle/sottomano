@@ -48,11 +48,17 @@ pub(super) enum BesideRow<'view, Message> {
     Card(Element<'view, Message>),
 }
 
+pub(super) enum KeyboardReach<Message> {
+    Unreachable,
+    Selectable(Message),
+}
+
 pub struct MenuItem<'view, Message> {
     pub(super) body: Element<'view, Message>,
     pub(super) emphasis: MenuRowEmphasis,
     pub(super) beside: BesideRow<'view, Message>,
     pub(super) wrapping: RowWrapping<'view, Message>,
+    pub(super) reach: KeyboardReach<Message>,
 }
 
 impl<'view, Message> MenuItem<'view, Message> {
@@ -63,6 +69,15 @@ impl<'view, Message> MenuItem<'view, Message> {
             emphasis,
             beside: BesideRow::Nothing,
             wrapping: RowWrapping::Bare,
+            reach: KeyboardReach::Unreachable,
+        }
+    }
+
+    #[must_use]
+    pub fn selected_by(self, selection: Message) -> Self {
+        Self {
+            reach: KeyboardReach::Selectable(selection),
+            ..self
         }
     }
 
@@ -87,9 +102,13 @@ impl<'view, Message> MenuItem<'view, Message> {
             emphasis: self.emphasis,
             beside: match self.beside {
                 BesideRow::Nothing => BesideRow::Nothing,
-                BesideRow::Card(card) => BesideRow::Card(card.map(lift)),
+                BesideRow::Card(card) => BesideRow::Card(card.map(lift.clone())),
             },
             wrapping: RowWrapping::Bare,
+            reach: match self.reach {
+                KeyboardReach::Unreachable => KeyboardReach::Unreachable,
+                KeyboardReach::Selectable(selection) => KeyboardReach::Selectable(lift(selection)),
+            },
         }
     }
 

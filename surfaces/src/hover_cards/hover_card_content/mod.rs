@@ -126,15 +126,18 @@ impl<'card> HoverCardContent<'card> {
     ) -> Element<'static, PopupMessage> {
         let card = self.hover_card;
         let square_corners = Radius::from(0.0);
-        let title_corners =
-            if card.sections.is_empty() && card.gestures.is_empty() && card.alerts.is_empty() {
-                frame.corner_radius()
-            } else {
-                match self.block_order {
-                    CardBlockOrder::TitleOnTop => square_corners.top(frame.corner_radius_px),
-                    CardBlockOrder::GesturesOnTop => square_corners.bottom(frame.corner_radius_px),
-                }
-            };
+        let title_corners = if card.sections.is_empty()
+            && card.gestures.is_empty()
+            && card.keybinds.is_empty()
+            && card.alerts.is_empty()
+        {
+            frame.corner_radius()
+        } else {
+            match self.block_order {
+                CardBlockOrder::TitleOnTop => square_corners.top(frame.corner_radius_px),
+                CardBlockOrder::GesturesOnTop => square_corners.bottom(frame.corner_radius_px),
+            }
+        };
         self.stacked_blocks(
             vec![self.breadcrumb_block(breadcrumb, frame, title_corners)],
             frame,
@@ -165,7 +168,7 @@ impl<'card> HoverCardContent<'card> {
                     .chain(once(block))
             })
             .collect();
-        if card.gestures.is_empty() && card.alerts.is_empty() {
+        if card.gestures.is_empty() && card.keybinds.is_empty() && card.alerts.is_empty() {
             return equal_width_column(framed_blocks).into();
         }
         if framed_blocks.is_empty() {

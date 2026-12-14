@@ -33,4 +33,8 @@ pub trait ShellIntegration {
     ) -> zbus::Result<()>;
 
     fn open_terminal(&self) -> zbus::Result<()>;
+
+    fn show_menu_hints(&self) -> zbus::Result<()>;
+
+    fn hide_menu_hints(&self) -> zbus::Result<()>;
 }

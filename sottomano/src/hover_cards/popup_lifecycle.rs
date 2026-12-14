@@ -97,7 +97,11 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
                     return Task::none();
                 };
                 self.hover_card
-                    .remember_anchor(&output, widget_anchor, self.clock.instant)
+                    .remember_anchor(
+                        &PanelEdge { output, position },
+                        widget_anchor,
+                        self.clock.instant,
+                    )
                     .map_or_else(Task::none, hide_popup_at)
             }
             AnchorEvent::Entered { target } => {
@@ -216,6 +220,18 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
         {
             self.open_menu_until_dismissed(&parent, target);
         }
+        Task::none()
+    }
+
+    pub(crate) fn toggle_menu_at_edge(
+        &mut self,
+        parent: &PanelEdge,
+        target: HoverTarget,
+    ) -> Task<Message> {
+        if self.hover_card.menu.target() == Some(&target) {
+            return self.dismiss_menu();
+        }
+        self.open_menu_until_dismissed(parent, target);
         Task::none()
     }
 

@@ -28,6 +28,13 @@ pub enum ShellIntegrationEvent {
         finished: FinishedCommand,
     },
     TerminalRequested,
+    MenuHints(MenuHintRequest),
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum MenuHintRequest {
+    Show,
+    Hide,
 }
 
 impl ShellReport {

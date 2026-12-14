@@ -5,7 +5,8 @@ use std::{
 };
 
 use sottomano_compositor_model::compositor_styling_model::{
-    CompositorRulesRendering, CompositorStyling, CompositorStylingFacts, EdgeShadowLook, SwitchHeat,
+    CompositorRulesRendering, CompositorStyling, CompositorStylingFacts, EdgeShadowLook,
+    MenuHintBind, SwitchHeat,
 };
 use tokio::fs;
 
@@ -95,6 +96,7 @@ pub struct CompositorRulesFile {
     write_slot: WriteSlot,
     switch_heat: SwitchHeat,
     edge_shadow_look: EdgeShadowLook,
+    menu_hint_bind: MenuHintBind,
 }
 
 impl CompositorRulesFile {
@@ -110,6 +112,7 @@ impl CompositorRulesFile {
             write_slot: WriteSlot::Idle,
             switch_heat: SwitchHeat::default(),
             edge_shadow_look: EdgeShadowLook::default(),
+            menu_hint_bind: MenuHintBind::default(),
         }
     }
 
@@ -146,6 +149,18 @@ impl CompositorRulesFile {
         self.save(styling)
     }
 
+    pub fn adopt_menu_hint_bind(
+        &mut self,
+        styling: CompositorStyling,
+        menu_hint_bind: MenuHintBind,
+    ) -> Result<SaveStep, RulesSaveError> {
+        if menu_hint_bind == self.menu_hint_bind {
+            return Ok(self.current_step());
+        }
+        self.menu_hint_bind = menu_hint_bind;
+        self.save(styling)
+    }
+
     pub fn save(&mut self, styling: CompositorStyling) -> Result<SaveStep, RulesSaveError> {
         if self.readiness == StylingReadiness::AwaitingStyling {
             return Err(RulesSaveError::StylingNotLoaded);
@@ -154,6 +169,7 @@ impl CompositorRulesFile {
             styling,
             switch_heat: self.switch_heat.clone(),
             edge_shadow_look: self.edge_shadow_look,
+            menu_hint_bind: self.menu_hint_bind,
         }))
     }
 

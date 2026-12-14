@@ -67,6 +67,7 @@ impl ShowcaseState {
             handle_expansion: self
                 .hover_card
                 .menu_expansion(&HoverTarget::Node(NodeKey::Menu(kind)), SHOWCASE_OUTPUT),
+            hint_letters: self.hover_card.menu_hints.letters_on(SHOWCASE_OUTPUT),
         }
     }
 

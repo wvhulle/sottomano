@@ -11,7 +11,7 @@ use crate::{
     compositor_output_facts::OutputInfo,
     compositor_requests::{CompositorRequest, CompositorRequestFailure},
     compositor_styling_model::{
-        CompositorStyling, EdgeShadowLook, EdgeShadowRendering, StylingControl, SwitchHeat,
+        CompositorRulesRendering, EdgeShadowRendering, MenuHintBind, StylingControl,
     },
     compositor_window_state::CompositorUpdate,
 };
@@ -67,12 +67,9 @@ pub trait CompositorBackend: Clone + Debug + Send + Sync + 'static {
         request: CompositorRequest,
     ) -> impl Future<Output = Result<(), CompositorRequestFailure>> + Send + use<Self>;
 
-    fn rendered_rules(
-        &self,
-        styling: CompositorStyling,
-        switch_heat: &SwitchHeat,
-        edge_shadow_look: EdgeShadowLook,
-    ) -> Result<String, String>;
+    fn menu_hint_bind(&self) -> impl Future<Output = MenuHintBind> + Send + use<Self>;
+
+    fn rendered_rules(&self, rendering: &CompositorRulesRendering) -> Result<String, String>;
 
     fn configured_workspace_names(
         &self,

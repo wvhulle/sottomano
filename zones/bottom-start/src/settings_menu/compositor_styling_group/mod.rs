@@ -9,8 +9,8 @@ use sottomano_compositor_model::{
     compositor_backend::CompositorFeatureSupport,
     compositor_requests::CompositorRequest,
     compositor_styling_model::{
-        AppWindowLayout, CompositorStyling, EdgeShadowLook, HeatLevelBorder, ShellBlurDepth,
-        StylingControl, WindowHeat,
+        AppWindowLayout, CompositorStyling, EdgeShadowLook, HeatLevelBorder, MenuHintBind,
+        ShellBlurDepth, StylingControl, WindowHeat,
     },
     compositor_window_state::CompositorWindowState,
 };
@@ -51,6 +51,7 @@ pub enum CompositorStylingMessage {
     SwitchHeat(SwitchRowMessage),
     SwitchHeatLoaded(SwitchHeatVisibility),
     WindowTaggingProbed(CompositorFeatureSupport),
+    MenuHintBindProbed(MenuHintBind),
     StylingLoaded(CompositorStyling),
     RulesRendered(Result<String, String>),
     RulesWritten(Result<(), io::ErrorKind>),
@@ -302,6 +303,16 @@ impl CompositorStylingGroup {
     ) -> NodeAction<CompositorStylingMessage> {
         self.adopt_styling(styling);
         let saved = self.rules_file.styling_loaded(styling);
+        followed_rules_save(saved)
+    }
+
+    pub(super) fn adopt_menu_hint_bind(
+        &mut self,
+        menu_hint_bind: MenuHintBind,
+    ) -> NodeAction<CompositorStylingMessage> {
+        let saved = self
+            .rules_file
+            .adopt_menu_hint_bind(self.requested_styling(), menu_hint_bind);
         followed_rules_save(saved)
     }
 

@@ -11,7 +11,10 @@ use iced::{
 use iced_wayland_subscriber::output::{self, OutputEvent};
 use sottomano_compositor_model::compositor_backend::CompositorBackend;
 use sottomano_surfaces::{
-    hover_cards::HoverCardMessage,
+    hover_cards::{
+        HoverCardMessage,
+        menu_key_hints::{HintModifiers, hinted_topic},
+    },
     notification_toasts::{
         toast_messages::NotificationMessage, typing_under_cards::CardVisibility,
     },
@@ -111,6 +114,15 @@ pub fn subscription<Backend: CompositorBackend>(
                 key: Key::Named(Named::Escape),
                 ..
             }) => Some(Message::from(HoverCardMessage::DismissHeldOpen)),
+            iced::Event::Keyboard(KeyboardEvent::KeyPressed {
+                key,
+                physical_key,
+                modifiers,
+                ..
+            }) => hinted_topic(&key, physical_key, modifiers).map(Message::HintedTopicPressed),
+            iced::Event::Keyboard(KeyboardEvent::ModifiersChanged(modifiers)) => {
+                Some(Message::MenuHintModifiers(HintModifiers::from(modifiers)))
+            }
             _ => None,
         }),
         Subscription::run(desktop_entry_changes::catalog_file_changes)

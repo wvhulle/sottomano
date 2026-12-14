@@ -47,6 +47,7 @@ impl<'parent> ZoneHandles<'parent> {
                 handle_expansion: self
                     .hover_card
                     .menu_expansion(&HoverTarget::Node(NodeKey::Menu(topic)), self.output),
+                hint_letters: self.hover_card.menu_hints.letters_on(self.output),
             }
             .panel_view(self.position, pinned_items, on_handle_hover),
         );

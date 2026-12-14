@@ -12,7 +12,8 @@ use sottomano_compositor_model::{
     compositor_output_facts::OutputInfo,
     compositor_requests::{CompositorRequest, CompositorRequestFailure},
     compositor_styling_model::{
-        CompositorStyling, EdgeShadowLook, EdgeShadowRendering, StylingControl, SwitchHeat,
+        CompositorRulesRendering, EdgeShadowRendering, MENU_HINTS_SHOW, MenuHintBind,
+        StylingControl,
     },
     compositor_window_state::CompositorUpdate,
     systemd_run_launches::launch_in_user_service,
@@ -131,13 +132,16 @@ impl CompositorBackend for SwayBackend {
         }
     }
 
-    fn rendered_rules(
-        &self,
-        styling: CompositorStyling,
-        _switch_heat: &SwitchHeat,
-        _edge_shadow_look: EdgeShadowLook,
-    ) -> Result<String, String> {
-        Ok(format!("gaps inner {}\n", styling.layout.gaps_px.round()))
+    fn menu_hint_bind(&self) -> impl Future<Output = MenuHintBind> + Send + use<> {
+        ready(MenuHintBind::ChordPress)
+    }
+
+    fn rendered_rules(&self, rendering: &CompositorRulesRendering) -> Result<String, String> {
+        Ok(format!(
+            "gaps inner {}\nbindsym Mod4+Ctrl+space exec {}\n",
+            rendering.styling.layout.gaps_px.round(),
+            MENU_HINTS_SHOW.join(" ")
+        ))
     }
 
     fn configured_workspace_names(

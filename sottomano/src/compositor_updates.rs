@@ -246,6 +246,12 @@ pub(crate) fn probed_window_tagging(compositor: &impl CompositorBackend) -> Task
     })
 }
 
+pub(crate) fn probed_menu_hint_bind(compositor: &impl CompositorBackend) -> Task<Message> {
+    Task::perform(compositor.menu_hint_bind(), |menu_hint_bind| {
+        compositor_styling_message(CompositorStylingMessage::MenuHintBindProbed(menu_hint_bind))
+    })
+}
+
 fn compositor_styling_message(styling_message: CompositorStylingMessage) -> Message {
     Message::PanelMenus(PanelMenusMessage::from(
         SettingsMenuMessage::CompositorStyling(styling_message),
@@ -257,11 +263,7 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
         &self,
         rendering: &CompositorRulesRendering,
     ) -> Task<Message> {
-        let rendered_rules = self.compositor_backend.rendered_rules(
-            rendering.styling,
-            &rendering.switch_heat,
-            rendering.edge_shadow_look,
-        );
+        let rendered_rules = self.compositor_backend.rendered_rules(rendering);
         Task::done(compositor_styling_message(
             CompositorStylingMessage::RulesRendered(rendered_rules),
         ))

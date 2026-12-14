@@ -27,6 +27,21 @@ The recordings use fixtures, so the numbers are made up.
 | Press | pin on a group row or indicator | Puts it on the panel next to its menu icon. |
 | Press | unpin in a pinned popup | Returns it to the menu. |
 
+## Menus from the keyboard
+
+| Keys | Effect |
+|---|---|
+| Hold Super+Ctrl | Shows a letter on each menu icon of the focused output. |
+| Super+Ctrl+letter | Opens that menu; pressing it again closes it. |
+| Up, Down | Moves to the previous or next group or indicator. |
+| Right | Enters the open group. |
+| Left | Returns to the group. |
+| Enter, Space | Presses the selected indicator. |
+| Escape | Closes the menu. |
+
+Each menu icon's popup names its letter. How the hold starts depends on the
+[compositor](../compositors/README.md).
+
 Pins are remembered across restarts. The Menus group in the [Settings](settings.md) menu switches to accordion menus and to opening menus on hover.
 
 <img src="https://sottomano.work/recordings/group_menu_pin.webp" srcset="https://sottomano.work/recordings/group_menu_pin.webp 2x" alt="Pinning the CPU temperature from the Hardware menu and hovering it on the panel">

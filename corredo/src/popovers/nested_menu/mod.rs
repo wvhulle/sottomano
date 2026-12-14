@@ -18,10 +18,14 @@ const DEFAULT_WHEEL_LINE_PX: f32 = 40.0;
 
 mod accordion_rows;
 mod cascading_panels;
+mod keyboard_handler;
+mod keyboard_moves;
 mod menu_builder;
 mod menu_entries;
 mod submenu_header;
 
+use keyboard_handler::moved_by_keyboard;
+use keyboard_moves::menu_key_moves;
 use menu_builder::MenuBuilder;
 pub use menu_entries::{MenuEntry, MenuItem, MenuSubmenu};
 use submenu_header::text_caret;
@@ -223,6 +227,7 @@ where
         if entries.is_empty() {
             return None;
         }
+        let key_moves = menu_key_moves(&entries, &state.open_submenus, &on_action);
         let builder = MenuBuilder {
             state,
             presentation,
@@ -231,9 +236,16 @@ where
             chrome,
             publish,
         };
-        Some(match presentation.layout {
+        let NestedMenuSurfaces {
+            primary,
+            satellites,
+        } = match presentation.layout {
             NestedMenuLayout::Cascading => builder.cascading_surfaces(entries),
             NestedMenuLayout::Accordion => builder.accordion_surfaces(entries),
+        };
+        Some(NestedMenuSurfaces {
+            primary: moved_by_keyboard(primary, key_moves),
+            satellites,
         })
     }
 }

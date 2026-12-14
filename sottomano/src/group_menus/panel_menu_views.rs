@@ -13,7 +13,9 @@ use sottomano_panel_nodes::{
         group_menu_view::{MenuHandleBadge, TopicMenuNode},
     },
 };
-use sottomano_surfaces::hover_cards::{IndicatorKey, hover_card_body::shown_hover_card::HoverCard};
+use sottomano_surfaces::hover_cards::{
+    IndicatorKey, hover_card_body::shown_hover_card::HoverCard, menu_key_hints::HintLetters,
+};
 use sottomano_top_center_zone::agenda_menu::notification_group::pending_notifications::NotificationStatus;
 use sottomano_top_end_zone::gaming_menu::menu_routing::GamingMenuFromParent;
 
@@ -80,6 +82,7 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
             handle_badge,
             alerts: self.panel_alerts.summaries.topic(topic),
             handle_expansion: ExpansionState::Collapsed,
+            hint_letters: HintLetters::Hidden,
         }
     }
 

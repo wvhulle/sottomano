@@ -33,6 +33,9 @@ sottomano include-snippet sway >> ~/.config/sway/config
 The home-manager module does this when `wayland.windowManager.sway.enable` is
 set.
 
+The same file binds Super+Ctrl+Space to the menu letters, which stay up while
+Super+Ctrl is held.
+
 ## What sway does not offer
 
 - Stock sway has no rounded window corners, blur or per-window border colours,

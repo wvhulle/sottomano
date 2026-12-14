@@ -2,6 +2,7 @@ mod niri_action_requests;
 mod niri_event_stream;
 mod niri_kdl_config;
 mod niri_kdl_rules;
+mod niri_menu_hint_binds;
 mod niri_output_facts;
 
 use std::{collections::HashMap, future::ready, path::Path};
@@ -13,7 +14,7 @@ use sottomano_compositor_model::{
     compositor_output_facts::OutputInfo,
     compositor_requests::{CompositorRequest, CompositorRequestFailure},
     compositor_styling_model::{
-        CompositorStyling, EdgeShadowLook, EdgeShadowRendering, StylingControl, SwitchHeat,
+        CompositorRulesRendering, EdgeShadowRendering, MenuHintBind, StylingControl,
     },
     compositor_window_state::CompositorUpdate,
 };
@@ -24,6 +25,7 @@ use crate::{
     niri_event_stream::{LARGEST_EVENT_BATCH, NiriStreamProgress, niri_events},
     niri_kdl_config::configured_niri_workspace_names,
     niri_kdl_rules::SottomanoRules,
+    niri_menu_hint_binds::{menu_hint_binds, niri_menu_hint_bind},
     niri_output_facts::{niri_outputs, niri_version},
 };
 
@@ -130,15 +132,19 @@ impl CompositorBackend for NiriBackend {
         }
     }
 
-    fn rendered_rules(
-        &self,
-        styling: CompositorStyling,
-        switch_heat: &SwitchHeat,
-        edge_shadow_look: EdgeShadowLook,
-    ) -> Result<String, String> {
-        SottomanoRules::styled(styling, switch_heat, edge_shadow_look)
-            .to_kdl_v1()
-            .map_err(|render_error| render_error.to_string())
+    fn menu_hint_bind(&self) -> impl Future<Output = MenuHintBind> + Send + use<> {
+        niri_menu_hint_bind()
+    }
+
+    fn rendered_rules(&self, rendering: &CompositorRulesRendering) -> Result<String, String> {
+        let styling_rules = SottomanoRules::styled(
+            rendering.styling,
+            &rendering.switch_heat,
+            rendering.edge_shadow_look,
+        )
+        .to_kdl_v1()
+        .map_err(|render_error| render_error.to_string())?;
+        Ok(styling_rules + &menu_hint_binds(rendering.menu_hint_bind))
     }
 
     fn configured_workspace_names(

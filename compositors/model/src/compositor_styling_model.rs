@@ -215,7 +215,18 @@ pub struct CompositorRulesRendering {
     pub styling: CompositorStyling,
     pub switch_heat: SwitchHeat,
     pub edge_shadow_look: EdgeShadowLook,
+    pub menu_hint_bind: MenuHintBind,
 }
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum MenuHintBind {
+    #[default]
+    ChordPress,
+    ModifierHold,
+}
+
+pub const MENU_HINTS_SHOW: [&str; 4] = ["sottomanoctl", "menus", "hints", "show"];
+pub const MENU_HINTS_HIDE: [&str; 4] = ["sottomanoctl", "menus", "hints", "hide"];
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct StylingControlSupport {

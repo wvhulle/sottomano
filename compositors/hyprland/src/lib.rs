@@ -15,7 +15,7 @@ use sottomano_compositor_model::{
     compositor_output_facts::OutputInfo,
     compositor_requests::{CompositorRequest, CompositorRequestFailure},
     compositor_styling_model::{
-        CompositorStyling, EdgeShadowLook, EdgeShadowRendering, StylingControl, SwitchHeat,
+        CompositorRulesRendering, EdgeShadowRendering, MenuHintBind, StylingControl,
     },
     compositor_window_state::CompositorUpdate,
     systemd_run_launches::launch_in_user_service,
@@ -142,16 +142,17 @@ end
         }
     }
 
-    fn rendered_rules(
-        &self,
-        styling: CompositorStyling,
-        switch_heat: &SwitchHeat,
-        _edge_shadow_look: EdgeShadowLook,
-    ) -> Result<String, String> {
-        Ok(hyprland_rule_calls(styling, switch_heat)
-            .iter()
-            .map(|rule_call| rule_call.to_string() + "\n")
-            .collect())
+    fn menu_hint_bind(&self) -> impl Future<Output = MenuHintBind> + Send + use<> {
+        ready(MenuHintBind::ChordPress)
+    }
+
+    fn rendered_rules(&self, rendering: &CompositorRulesRendering) -> Result<String, String> {
+        Ok(
+            hyprland_rule_calls(rendering.styling, &rendering.switch_heat)
+                .iter()
+                .map(|rule_call| rule_call.to_string() + "\n")
+                .collect(),
+        )
     }
 
     fn configured_workspace_names(

@@ -99,19 +99,19 @@ fn app_entry<'view>(
         )),
         None => row,
     };
-    let item = MenuItem::new(
-        row.view(row_layout, menu_metrics(config)),
-        MenuRowEmphasis::Plain,
-    );
-    let inspected_card = match &launcher_menu.inspected_app {
+    let inspect_app = GroupEvent::from(AppLauncherMessage::InspectApp(app.app_id.clone()));
+    let row_view = row.view(row_layout, menu_metrics(config));
+    match &launcher_menu.inspected_app {
         InspectedApp::App(app_id) if *app_id == app.app_id => {
-            card_view(launcher_menu.app_hover_card(app_id, config, clock))
+            let item = MenuItem::new(row_view, MenuRowEmphasis::Selected).selected_by(inspect_app);
+            match card_view(launcher_menu.app_hover_card(app_id, config, clock)) {
+                Some(card) => item.beside(card),
+                None => item,
+            }
         }
-        InspectedApp::App(_) | InspectedApp::Nothing => None,
-    };
-    match inspected_card {
-        Some(card) => item.beside(card),
-        None => item,
+        InspectedApp::App(_) | InspectedApp::Nothing => {
+            MenuItem::new(row_view, MenuRowEmphasis::Plain).selected_by(inspect_app)
+        }
     }
     .into()
 }

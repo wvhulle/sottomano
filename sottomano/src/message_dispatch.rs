@@ -108,6 +108,11 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
                 }
             }
             Message::PointerDrag(msg) => self.update_pointer_drag(msg),
+            Message::MenuHintModifiers(hint_modifiers) => {
+                self.follow_hint_modifiers(hint_modifiers);
+                Task::none()
+            }
+            Message::HintedTopicPressed(topic) => self.toggle_hinted_topic(topic),
             Message::CompositorRequestFailed(failure) => self.show_compositor_failure(&failure),
             Message::DesktopBus(Ok(DesktopBusEvent::Connected(buses))) => {
                 self.desktop_buses = DesktopBusLink::Connected(buses);

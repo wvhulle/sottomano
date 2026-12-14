@@ -479,11 +479,13 @@ impl IndicatorState {
     ) -> MenuItem<'node, Message> {
         let anchor_key = self.key.clone();
         let inspected = Message::from(NodeStateMessage::Inspected(self.key.clone()));
-        MenuItem::new(element, self.emphasis(group)).wrapped(move |row| {
-            mouse_area(anchor_marker(row, anchor_key))
-                .on_enter(inspected)
-                .into()
-        })
+        MenuItem::new(element, self.emphasis(group))
+            .selected_by(inspected.clone())
+            .wrapped(move |row| {
+                mouse_area(anchor_marker(row, anchor_key))
+                    .on_enter(inspected)
+                    .into()
+            })
     }
 
     #[must_use]

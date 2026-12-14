@@ -21,7 +21,7 @@ use crate::{
     },
     hover_cards::{
         IconGlyph, PopupMessage, PressAction,
-        hover_card_body::shown_hover_card::{AlertLine, AlertWatch},
+        hover_card_body::shown_hover_card::{AlertLine, AlertWatch, KeyChordAction},
         hover_card_content::secondary_text_color,
     },
 };
@@ -29,13 +29,20 @@ use crate::{
 impl HoverCardContent<'_> {
     pub(super) fn attached_content(&self) -> Element<'static, PopupMessage> {
         let gestures = &self.hover_card.gestures;
+        let keybinds = &self.hover_card.keybinds;
         let alerts = &self.hover_card.alerts;
         let gestures_view = (!gestures.is_empty()).then(|| self.gestures_block(gestures));
+        let keybinds_view = (!keybinds.is_empty()).then(|| self.keybinds_block(keybinds));
         let alerts_view = (!alerts.is_empty()).then(|| self.alerts_block(alerts));
-        Column::with_children(gestures_view.into_iter().chain(alerts_view))
-            .spacing(self.config.theme.spacing.group_gap)
-            .padding(self.shell_padding())
-            .into()
+        Column::with_children(
+            gestures_view
+                .into_iter()
+                .chain(keybinds_view)
+                .chain(alerts_view),
+        )
+        .spacing(self.config.theme.spacing.group_gap)
+        .padding(self.shell_padding())
+        .into()
     }
 
     pub(super) fn alerts_block(&self, alerts: &[AlertLine]) -> Element<'static, PopupMessage> {
@@ -106,6 +113,31 @@ impl HoverCardContent<'_> {
                 .into()
         });
         self.inset(Column::with_children(alert_views).spacing(item_gap).into())
+    }
+
+    pub(super) fn keybinds_block(
+        &self,
+        keybinds: &[KeyChordAction],
+    ) -> Element<'static, PopupMessage> {
+        let font = &self.config.theme.font;
+        let item_gap = self.config.theme.spacing.item_gap;
+        let keybind_rows = keybinds.iter().map(|keybind| {
+            row([
+                container(
+                    IconGlyph::from(Phosphor::Keyboard(Weight::Regular))
+                        .view(font.small_text_size_px, secondary_text_color),
+                )
+                .width(font.icon_size_px)
+                .into(),
+                self.small_text(keybind.chord.clone()).into(),
+                self.small_dim_text(keybind.does.clone().into_owned())
+                    .into(),
+            ])
+            .spacing(item_gap)
+            .align_y(Vertical::Center)
+            .into()
+        });
+        self.inset(Column::with_children(keybind_rows).spacing(item_gap).into())
     }
 
     pub(super) fn gestures_block(

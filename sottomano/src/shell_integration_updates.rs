@@ -46,6 +46,7 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
                 ])
             }
             ShellIntegrationEvent::TerminalRequested => self.open_terminal_beside_focus(),
+            ShellIntegrationEvent::MenuHints(request) => self.follow_menu_hint_request(request),
         }
     }
 

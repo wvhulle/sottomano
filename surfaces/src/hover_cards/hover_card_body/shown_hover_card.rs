@@ -14,7 +14,14 @@ use crate::{
 pub struct HoverCard {
     pub sections: Vec<Section>,
     pub gestures: Vec<PressAction>,
+    pub keybinds: Vec<KeyChordAction>,
     pub alerts: Vec<AlertLine>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct KeyChordAction {
+    pub chord: String,
+    pub does: Cow<'static, str>,
 }
 
 #[derive(Debug, Clone)]
@@ -36,6 +43,7 @@ impl HoverCard {
         Self {
             sections: sections.into_iter().collect(),
             gestures,
+            keybinds: Vec::new(),
             alerts,
         }
     }
@@ -68,7 +76,10 @@ impl HoverCard {
         }
         ShownHoverCard::Pinned {
             breadcrumb,
-            card: Self::new(self.sections, gestures, alerts),
+            card: Self {
+                keybinds: self.keybinds,
+                ..Self::new(self.sections, gestures, alerts)
+            },
         }
     }
 }

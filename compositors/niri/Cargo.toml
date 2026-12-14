@@ -16,7 +16,7 @@ kdl = { version = "6.7.1", default-features = false, features = ["v1"] }
 niri-ipc = { git = "https://github.com/wvhulle/niri", branch = "main" }
 serde_json.workspace = true
 thiserror.workspace = true
-tokio = { workspace = true, features = ["fs", "net", "rt"] }
+tokio = { workspace = true, features = ["fs", "net", "process", "rt"] }
 tokio-util = { version = "0.7.20", features = ["codec"] }
 tracing.workspace = true
 

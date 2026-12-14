@@ -21,6 +21,10 @@ sottomano include-snippet niri >> ~/.config/niri/config.kdl
 
 The home-manager module does this when `services.niri.enable` is set.
 
+The same file binds the menu letters. On a niri that accepts modifier-only
+press and release binds (the main branch after 26.04), holding Super+Ctrl shows
+them. On niri 26.04 Super+Ctrl+Space shows them while Super+Ctrl stays held.
+
 Switch-heat borders match windows by tag, which only the
 [wvhulle/niri fork](https://github.com/wvhulle/niri) supports. On upstream niri
 the Switch heat row is absent.

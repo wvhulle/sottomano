@@ -15,6 +15,7 @@ use crate::{
         hover_card_body::shown_hover_card::ShownHoverCard,
         hover_card_transition::{CardRetention, Departed},
         laid_out_anchors::{AnchorVisibility, LaidOutAnchors, WidgetLiveness},
+        menu_key_hints::MenuHints,
     },
 };
 
@@ -61,8 +62,9 @@ enum KeyboardGrab {
 pub struct HoverCardHost {
     pub tooltip: PopupSlot<ShownHoverCard>,
     pub menu: PopupSlot<()>,
+    pub menu_hints: MenuHints,
     keyboard_grab: KeyboardGrab,
-    laid_out_anchors: LaidOutAnchors,
+    pub laid_out_anchors: LaidOutAnchors,
     toast_cards_by_output: BTreeMap<String, Vec<Rectangle>>,
 }
 
@@ -140,14 +142,15 @@ impl HoverCardHost {
 
     pub fn remember_anchor(
         &mut self,
-        output: &str,
+        edge: &PanelEdge,
         widget_anchor: WidgetAnchor,
         now: Instant,
     ) -> Option<HideDue> {
+        let output = edge.output.as_str();
         let hidden = widget_anchor.visibility == AnchorVisibility::Hidden;
         let hid_the_tooltip = hidden && self.tooltip.shows_target_on(output, &widget_anchor.target);
         let hid_the_menu = hidden && self.menu.shows_target_on(output, &widget_anchor.target);
-        self.laid_out_anchors.remember(output, widget_anchor);
+        self.laid_out_anchors.remember(edge, widget_anchor);
         if hid_the_menu {
             return Some(HideDue {
                 kind: PopupKind::Menu,
@@ -257,12 +260,18 @@ impl HoverCardHost {
         &mut self,
         panel_surfaces: &BTreeMap<String, Id>,
     ) -> Task<SurfaceRequest> {
-        let wanted_grab = self
+        let held_menu_output = self
             .menu
             .transition
             .current()
             .filter(|current| current.retention == CardRetention::UntilDismissed)
-            .and_then(|current| panel_surfaces.get(&current.placement.output).copied())
+            .map(|current| current.placement.output.as_str());
+        let grabbing_output = match &self.menu_hints {
+            MenuHints::Shown { output } => Some(output.as_str()),
+            MenuHints::Hidden => held_menu_output,
+        };
+        let wanted_grab = grabbing_output
+            .and_then(|output| panel_surfaces.get(output).copied())
             .map_or(KeyboardGrab::Released, KeyboardGrab::Held);
         if wanted_grab == self.keyboard_grab {
             return Task::none();

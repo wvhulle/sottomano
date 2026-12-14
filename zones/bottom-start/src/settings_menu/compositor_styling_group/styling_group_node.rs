@@ -315,6 +315,9 @@ impl PanelNode for CompositorStylingGroup {
                 self.window_tagging = window_tagging;
                 NodeAction::None
             }
+            CompositorStylingMessage::MenuHintBindProbed(menu_hint_bind) => {
+                self.adopt_menu_hint_bind(menu_hint_bind)
+            }
             CompositorStylingMessage::StylingLoaded(styling) => self.adopt_loaded_styling(styling),
             CompositorStylingMessage::RulesRendered(rendered) => {
                 self.adopt_rendered_rules(rendered)

@@ -36,6 +36,9 @@ sottomano include-snippet hyprland >> ~/.config/hypr/hyprland.lua
 The home-manager module does this when
 `wayland.windowManager.hyprland.configType` is `"lua"`.
 
+The same file binds Super+Ctrl+Space to the menu letters, which stay up while
+Super+Ctrl is held.
+
 ## What Hyprland does not offer
 
 - The overview comes from the [hyprexpo](https://github.com/sandwichfarm/hyprexpo)

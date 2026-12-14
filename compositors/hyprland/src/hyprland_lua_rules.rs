@@ -1,5 +1,5 @@
 use sottomano_compositor_model::compositor_styling_model::{
-    CompositorStyling, HeatLevelBorder, ShellBlurDepth, StyledSurface, SwitchHeat,
+    CompositorStyling, HeatLevelBorder, MENU_HINTS_SHOW, ShellBlurDepth, StyledSurface, SwitchHeat,
 };
 
 use crate::hyprland_lua_syntax::{LuaCall, LuaField, LuaValue};
@@ -74,6 +74,19 @@ fn layer_rule_call(surface: StyledSurface, styling: CompositorStyling) -> Option
     ))
 }
 
+fn menu_hint_bind_call() -> LuaCall {
+    LuaCall::new(
+        ["hl", "bind"],
+        [
+            LuaValue::from("SUPER + CTRL + space"),
+            LuaValue::from(LuaCall::new(
+                ["hl", "dsp", "exec_cmd"],
+                [LuaValue::from(MENU_HINTS_SHOW.join(" "))],
+            )),
+        ],
+    )
+}
+
 fn heat_level_rule_call(level_border: &HeatLevelBorder, focus_ring_color: &str) -> LuaCall {
     let window_tag = level_border.window_tag();
     LuaCall::new(
@@ -108,7 +121,7 @@ pub(crate) fn hyprland_rule_calls(
             .map(|level_border| heat_level_rule_call(level_border, focus_ring_color))
             .collect(),
     };
-    [config_call(styling, switch_heat)]
+    [config_call(styling, switch_heat), menu_hint_bind_call()]
         .into_iter()
         .chain(
             StyledSurface::ALL
@@ -124,8 +137,8 @@ mod tests {
     use sottomano_compositor_model::{
         compositor_backend::CompositorBackend,
         compositor_styling_model::{
-            AppWindowLayout, CompositorStyling, EdgeShadowLook, HeatLevelBorder, ShellBlurDepth,
-            SwitchHeat,
+            AppWindowLayout, CompositorRulesRendering, CompositorStyling, EdgeShadowLook,
+            HeatLevelBorder, MenuHintBind, ShellBlurDepth, SwitchHeat,
         },
     };
 
@@ -152,12 +165,20 @@ mod tests {
             }],
         };
         let rendered = HyprlandBackend
-            .rendered_rules(styled(), &switch_heat, EdgeShadowLook::default())
+            .rendered_rules(&CompositorRulesRendering {
+                styling: styled(),
+                switch_heat,
+                edge_shadow_look: EdgeShadowLook::default(),
+                menu_hint_bind: MenuHintBind::ChordPress,
+            })
             .unwrap();
         assert!(rendered.contains("active_border = \"rgb(95e6cb)\""));
         assert!(rendered.contains(
             "hl.window_rule({ name = \"sottomano-heat-3\", match = { tag = \"sottomano-heat-3\" \
              }, border_color = \"rgb(95e6cb) rgb(ffb454)\" })"
+        ));
+        assert!(rendered.contains(
+            "hl.bind(\"SUPER + CTRL + space\", hl.dsp.exec_cmd(\"sottomanoctl menus hints show\"))"
         ));
     }
 }

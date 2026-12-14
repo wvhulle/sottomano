@@ -3,7 +3,7 @@ use std::sync::Weak;
 use corredo::popovers::NestedMenuOpenTrigger;
 use iced::Rectangle;
 
-use crate::hover_cards::HoverTarget;
+use crate::{background_runtime::layer_surfaces::PanelEdge, hover_cards::HoverTarget};
 
 #[derive(Debug, Clone)]
 pub struct WidgetAnchor {
@@ -32,7 +32,7 @@ impl WidgetAnchor {
 }
 
 struct AnchorOnOutput {
-    output: String,
+    edge: PanelEdge,
     widget_anchor: WidgetAnchor,
 }
 
@@ -42,14 +42,26 @@ pub struct LaidOutAnchors {
 }
 
 impl LaidOutAnchors {
-    pub fn remember(&mut self, output: &str, widget_anchor: WidgetAnchor) {
+    pub fn remember(&mut self, edge: &PanelEdge, widget_anchor: WidgetAnchor) {
         self.anchors.retain(|known| {
-            known.output != output || known.widget_anchor.target != widget_anchor.target
+            known.edge.output != edge.output || known.widget_anchor.target != widget_anchor.target
         });
         self.anchors.push(AnchorOnOutput {
-            output: output.to_owned(),
+            edge: edge.clone(),
             widget_anchor,
         });
+    }
+
+    #[must_use]
+    pub fn live_anchor_edge(&self, output: &str, target: &HoverTarget) -> Option<&PanelEdge> {
+        self.anchors
+            .iter()
+            .find(|known| {
+                known.edge.output == output
+                    && known.widget_anchor.target == *target
+                    && known.widget_anchor.widget_liveness() == WidgetLiveness::Alive
+            })
+            .map(|known| &known.edge)
     }
 
     fn remembered_widget_anchor(
@@ -59,7 +71,7 @@ impl LaidOutAnchors {
     ) -> Option<&WidgetAnchor> {
         self.anchors
             .iter()
-            .find(|known| known.output == output && known.widget_anchor.target == *target)
+            .find(|known| known.edge.output == output && known.widget_anchor.target == *target)
             .map(|known| &known.widget_anchor)
     }
 
@@ -86,7 +98,7 @@ impl LaidOutAnchors {
         self.anchors
             .iter()
             .filter(|known| {
-                known.output == output
+                known.edge.output == output
                     && known.widget_anchor.opening == NestedMenuOpenTrigger::Press
                     && known.widget_anchor.widget_liveness() == WidgetLiveness::Alive
             })
@@ -95,7 +107,7 @@ impl LaidOutAnchors {
     }
 
     pub fn forget_output(&mut self, output: &str) {
-        self.anchors.retain(|known| known.output != output);
+        self.anchors.retain(|known| known.edge.output != output);
     }
 }
 

@@ -1,7 +1,7 @@
 use std::sync::Arc;
 
 use sottomano_app_integration::terminal::shell_reports::{
-    ShellActivity, ShellIntegrationEvent, ShellReport,
+    MenuHintRequest, ShellActivity, ShellIntegrationEvent, ShellReport,
 };
 use sottomano_ctl::shell_integration::{FinishedCommand, ShellPlace};
 use tokio::sync::{OnceCell, mpsc};
@@ -111,5 +111,15 @@ impl ShellIntegrationObject {
 
     async fn open_terminal(&self) -> fdo::Result<()> {
         self.deliver(ShellIntegrationEvent::TerminalRequested).await
+    }
+
+    async fn show_menu_hints(&self) -> fdo::Result<()> {
+        self.deliver(ShellIntegrationEvent::MenuHints(MenuHintRequest::Show))
+            .await
+    }
+
+    async fn hide_menu_hints(&self) -> fdo::Result<()> {
+        self.deliver(ShellIntegrationEvent::MenuHints(MenuHintRequest::Hide))
+            .await
     }
 }

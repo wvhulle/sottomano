@@ -60,6 +60,27 @@ impl GroupMenuTopic {
     }
 
     #[must_use]
+    pub const fn hint_letter(self) -> char {
+        match self {
+            GroupMenuTopic::Applications => 'A',
+            GroupMenuTopic::WindowMenuBar => 'B',
+            GroupMenuTopic::Display => 'D',
+            GroupMenuTopic::Session => 'E',
+            GroupMenuTopic::Gaming => 'G',
+            GroupMenuTopic::Media => 'M',
+            GroupMenuTopic::Network => 'N',
+            GroupMenuTopic::Home => 'O',
+            GroupMenuTopic::SessionPower => 'P',
+            GroupMenuTopic::Storage => 'S',
+            GroupMenuTopic::Agenda => 'T',
+            GroupMenuTopic::Virtualization => 'V',
+            GroupMenuTopic::Hardware => 'W',
+            GroupMenuTopic::Settings => 'X',
+            GroupMenuTopic::Services => 'Y',
+        }
+    }
+
+    #[must_use]
     pub const fn glyph(self) -> Phosphor {
         match self {
             GroupMenuTopic::Hardware => Phosphor::Cpu(Weight::Regular),

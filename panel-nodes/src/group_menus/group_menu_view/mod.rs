@@ -1,17 +1,26 @@
+use std::borrow::Cow;
+
 use corredo::{
-    engagement::Engagement, panel_button::panel_button, popovers::NestedMenuOpenTrigger,
+    engagement::Engagement,
+    panel_button::panel_button,
+    popovers::NestedMenuOpenTrigger,
+    theming::{primary_weak_color, primary_weak_text_color},
     transitions::ExpansionState,
 };
-use iced::{Alignment, Element, widget::row};
+use iced::{
+    Alignment, Background, Border, Element, Length, Padding,
+    widget::{container, row, stack, text},
+};
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
     desktop_panels::panel_screen_edge::panel_edge,
     glyph_icons::{icon_glyph::IconGlyph, phosphor::Phosphor},
     hover_cards::{
         Gesture, HoverCardMessage, HoverTarget, MouseGesture, PopupMessage, PressAction,
-        hover_card_body::shown_hover_card::{AlertLine, HoverCard},
+        hover_card_body::shown_hover_card::{AlertLine, HoverCard, KeyChordAction},
         hover_card_content::HoverCardContent,
         hoverable,
+        menu_key_hints::HintLetters,
     },
     icon_catalog::{icon_handle::IconHandle, window_icons::WindowAssets},
     menu_handles::node_key::NodeKey,
@@ -39,6 +48,7 @@ pub struct TopicMenuNode<'model> {
     pub handle_badge: MenuHandleBadge,
     pub alerts: TopicAlerts,
     pub handle_expansion: ExpansionState,
+    pub hint_letters: HintLetters,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -67,16 +77,23 @@ impl<'model> TopicMenuNode<'model> {
     #[must_use]
     pub fn handle_gestures(&self) -> Vec<Gesture<NestedMenuOpenTrigger>> {
         let open_trigger = self.group_menus.presentation.open_trigger;
-        let topic_name = self.topic.title().to_lowercase();
         match open_trigger {
             NestedMenuOpenTrigger::Press => {
-                let does = match self.handle_expansion {
-                    ExpansionState::Collapsed => format!("open the {topic_name} menu"),
-                    ExpansionState::Expanded => format!("close the {topic_name} menu"),
-                };
-                vec![Gesture::new(MouseGesture::LeftClick, does, open_trigger)]
+                vec![Gesture::new(
+                    MouseGesture::LeftClick,
+                    self.toggle_description(),
+                    open_trigger,
+                )]
             }
             NestedMenuOpenTrigger::Hover => Vec::new(),
+        }
+    }
+
+    fn toggle_description(&self) -> String {
+        let topic_name = self.topic.title().to_lowercase();
+        match self.handle_expansion {
+            ExpansionState::Collapsed => format!("open the {topic_name} menu"),
+            ExpansionState::Expanded => format!("close the {topic_name} menu"),
         }
     }
 
@@ -140,17 +157,55 @@ impl<'model> TopicMenuNode<'model> {
         pinned_items: Element<'model, Message>,
         on_hover: impl Fn(HoverCardMessage) -> Message + 'model,
     ) -> Element<'model, Message> {
-        row![self.handle_view(panel_position, on_hover), pinned_items]
+        let handle = self.handle_view(panel_position, on_hover);
+        let hinted_handle = match self.hint_letters {
+            HintLetters::Hidden => handle,
+            HintLetters::Shown => stack![
+                handle,
+                container(hint_letter_badge(self.topic.hint_letter(), self.config))
+                    .align_right(Length::Fill)
+                    .align_bottom(Length::Fill)
+            ]
+            .into(),
+        };
+        row![hinted_handle, pinned_items]
             .align_y(Alignment::Center)
             .into()
     }
 
     #[must_use]
     pub fn handle_card(&self) -> HoverCard {
-        HoverCard::new(
-            Vec::new(),
-            self.handle_press_actions(),
-            self.alerts.lines.clone(),
-        )
+        HoverCard {
+            keybinds: vec![KeyChordAction {
+                chord: format!("Super+Ctrl+{}", self.topic.hint_letter()),
+                does: Cow::Owned(self.toggle_description()),
+            }],
+            ..HoverCard::new(
+                Vec::new(),
+                self.handle_press_actions(),
+                self.alerts.lines.clone(),
+            )
+        }
     }
+}
+
+fn hint_letter_badge<'model, Message: 'model>(
+    letter: char,
+    config: &Config,
+) -> Element<'model, Message> {
+    let letter_size_px = config.theme.font.small_text_size_px;
+    container(
+        text(letter.to_string())
+            .size(letter_size_px)
+            .style(|theme| text::Style {
+                color: Some(primary_weak_text_color(theme)),
+            }),
+    )
+    .padding(Padding::ZERO.horizontal(config.theme.spacing.item_gap * 0.5))
+    .style(move |theme| container::Style {
+        background: Some(Background::Color(primary_weak_color(theme))),
+        border: Border::default().rounded(letter_size_px),
+        ..container::Style::default()
+    })
+    .into()
 }

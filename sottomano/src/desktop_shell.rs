@@ -54,7 +54,7 @@ use sottomano_toml_config::{Config, ConfigFile, LoadError, SecretPaths, screen_e
 use crate::{
     appearance_control_link::AppearanceStatusLink,
     compositor_updates::{
-        SwitchHeatEffect, followed_compositor_events, probed_window_tagging,
+        SwitchHeatEffect, followed_compositor_events, probed_menu_hint_bind, probed_window_tagging,
         reported_compositor_version, switch_heat_effect,
     },
     desktop_panels::panel_slot_drag::ShellDrag,
@@ -180,6 +180,7 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
             shell.read_configured_workspace_order(),
             followed_compositor_events(&shell.compositor_backend),
             probed_window_tagging(&shell.compositor_backend),
+            probed_menu_hint_bind(&shell.compositor_backend),
             reported_compositor_version(&shell.compositor_backend),
             query_outputs(&shell.compositor_backend),
         ]);

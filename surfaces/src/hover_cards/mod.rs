@@ -12,6 +12,7 @@ pub mod input_report_sections;
 pub mod keyed_record_table;
 pub mod laid_out_anchors;
 pub mod latest_source_value;
+pub mod menu_key_hints;
 pub mod value_cells;
 pub mod vendor_logo;
 use std::borrow::Cow;

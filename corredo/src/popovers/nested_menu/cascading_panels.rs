@@ -2,6 +2,7 @@ use iced::Element;
 
 use super::{
     MenuBuilder, MenuEntry, MenuItem, MenuSubmenu, NestedMenuSurfaces,
+    keyboard_handler::activated_by_keyboard,
     menu_builder::TrackedRow,
     menu_entries::{BesideRow, without_redundant_dividers},
     submenu_header::SubmenuContents,
@@ -103,6 +104,7 @@ where
                         emphasis,
                         beside,
                         wrapping,
+                        ..
                     }) => {
                         if let BesideRow::Card(card) = beside {
                             panel.side_card = SideCard::Card {
@@ -116,7 +118,7 @@ where
                         };
                         wrapping.applied(self.tracked_row(
                             TrackedRow {
-                                body,
+                                body: activated_by_keyboard(body, emphasis),
                                 emphasis,
                                 leading,
                                 trailing: Vec::new(),

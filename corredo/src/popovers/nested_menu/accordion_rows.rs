@@ -7,6 +7,7 @@ use iced::{
 use super::{
     MenuBuilder, MenuEntry, MenuItem, MenuSubmenu, NestedMenuSurfaces,
     cascading_panels::SideCard,
+    keyboard_handler::activated_by_keyboard,
     menu_builder::TrackedRow,
     menu_entries::{BesideRow, without_redundant_dividers},
     submenu_header::SubmenuContents,
@@ -147,6 +148,7 @@ where
                                 emphasis,
                                 beside,
                                 wrapping,
+                                ..
                             },
                         depth,
                     } => {
@@ -159,7 +161,7 @@ where
                         section_row(
                             wrapping.applied(self.tracked_row(
                                 TrackedRow {
-                                    body,
+                                    body: activated_by_keyboard(body, emphasis),
                                     emphasis,
                                     leading: self.indent(depth),
                                     trailing: Vec::new(),

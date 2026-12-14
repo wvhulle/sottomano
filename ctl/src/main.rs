@@ -9,6 +9,7 @@ use self::{
     commands::{
         appearance::AppearanceArguments,
         close::CloseArguments,
+        menu_hints::MenuHintsArguments,
         notify::{NotifyArguments, NotifyFailure},
         quiet::{QuietArguments, QuietFailure},
         shell_report::{ShellReportArguments, ShellReportFailure},
@@ -53,6 +54,8 @@ enum ControlArea {
                  print the status."
     )]
     Appearance(AppearanceArguments),
+    #[command(about = "Panel menus: show or hide the letters that open them from the keyboard.")]
+    Menus(MenuHintsArguments),
 }
 
 #[derive(Debug, Subcommand)]
@@ -100,6 +103,7 @@ async fn main() -> Result<ExitCode, ControlFailure> {
         ControlArea::Close(close) => close.send(&connection).await?,
         ControlArea::Quiet(quiet) => return Ok(quiet.send(&connection).await?),
         ControlArea::Appearance(appearance) => appearance.send(&connection).await?,
+        ControlArea::Menus(menus) => menus.send(&connection).await?,
     }
     Ok(ExitCode::SUCCESS)
 }

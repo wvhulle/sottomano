@@ -23,7 +23,7 @@ impl ShowcaseState {
         match hover_card {
             HoverCardMessage::Anchor(AnchorEvent::LaidOut(widget_anchor)) => {
                 let _hide_due = self.hover_card.remember_anchor(
-                    SHOWCASE_OUTPUT,
+                    &self.panel_edge(),
                     widget_anchor,
                     self.clock.instant,
                 );
