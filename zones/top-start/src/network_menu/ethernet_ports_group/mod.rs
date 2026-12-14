@@ -125,7 +125,6 @@ impl EthernetPorts {
             return;
         };
         let names = PORT_TITLES.group_titles(ethernet.ports.iter().map(|port| port.attachment));
-        let discovery = &self.discovery;
         let mut previous = take(&mut self.ports);
         self.ports = ethernet
             .ports
@@ -137,14 +136,12 @@ impl EthernetPorts {
                         kept.name = name;
                         kept.port = port.clone();
                         kept.marking = port_marking(&ethernet.ports, port);
-                        kept.discovery = discovery.clone();
                         kept
                     }
                     None => EthernetPortGroup::new(
                         name,
                         port.clone(),
                         port_marking(&ethernet.ports, port),
-                        discovery.clone(),
                         self.system_bus.clone(),
                     ),
                 };
@@ -166,8 +163,14 @@ impl EthernetPorts {
                 let instance_key = port_name.clone();
                 CascadeGroup {
                     identity: instance.state.identity.clone(),
-                    header: instance.view(config, clock, DrawPlacement::MenuHeader(layout), (), ()),
-                    rows: instance.rows_view(config, clock, layout),
+                    header: instance.view(
+                        config,
+                        clock,
+                        DrawPlacement::MenuHeader(layout),
+                        &self.discovery,
+                        (),
+                    ),
+                    rows: instance.rows_view(&self.discovery, config, clock, layout),
                 }
                 .map(move |message| EthernetPortsMessage::Instance(instance_key.clone(), message))
             })
@@ -185,7 +188,7 @@ impl EthernetPorts {
         self.ports
             .values()
             .find(|port| port.state.identity == *identity)
-            .and_then(|port| port.card(config, row, clock))
+            .and_then(|port| port.card(&self.discovery, config, row, clock))
     }
 }
 
@@ -213,7 +216,7 @@ impl PanelNode for EthernetPorts {
                         | DrawPlacement::PanelItem
                         | DrawPlacement::Handle(_) => placement,
                     },
-                    (),
+                    &self.discovery,
                     (),
                 )
                 .map(move |message| EthernetPortsMessage::Instance(port_name.clone(), message))

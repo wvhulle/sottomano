@@ -86,7 +86,6 @@ pub struct WifiAdapterGroup {
     pub name: NodeName,
     pub adapter: WifiAdapter,
     pub radio_power: RadioPower,
-    pub discovery: LatestSourceValue<Wifi>,
     pub details: LatestSourceValue<WifiDetails>,
     pub gateway_latencies: LatestSourceValue<GatewayLatencies>,
     pub routed_gateways: LatestSourceValue<RoutedGateways>,
@@ -121,11 +120,14 @@ impl From<NodeStateMessage> for WifiAdapterMessage {
 }
 
 impl WifiAdapterGroup {
-    pub(super) fn row_input(&self) -> WifiAdapterRowFromParent<'_> {
+    pub(super) fn row_input<'node>(
+        &'node self,
+        discovery: &'node LatestSourceValue<Wifi>,
+    ) -> WifiAdapterRowFromParent<'node> {
         WifiAdapterRowFromParent {
             adapter: &self.adapter,
             radio_power: &self.radio_power,
-            discovery: &self.discovery,
+            discovery,
             details: &self.details,
             gateway_latencies: &self.gateway_latencies,
             routed_gateways: &self.routed_gateways,
@@ -137,7 +139,6 @@ impl WifiAdapterGroup {
         name: NodeName,
         adapter: WifiAdapter,
         radio_power: RadioPower,
-        discovery: LatestSourceValue<Wifi>,
         system_bus: BusLink<SystemBus>,
     ) -> Self {
         let state = GroupState::from(IndicatorGroupIdentity::durable(
@@ -150,7 +151,6 @@ impl WifiAdapterGroup {
             name,
             adapter,
             radio_power,
-            discovery,
             details: LatestSourceValue::default(),
             gateway_latencies: LatestSourceValue::default(),
             routed_gateways: LatestSourceValue::default(),
@@ -180,12 +180,13 @@ impl WifiAdapterGroup {
 
     fn headline_view<'node>(
         &'node self,
+        discovery: &'node LatestSourceValue<Wifi>,
         config: &'node Config,
         clock: Clock,
         place: DrawPlacement,
     ) -> Element<'node, WifiAdapterMessage> {
         self.signal
-            .view(config, clock, place, self.row_input(), &self.state)
+            .view(config, clock, place, self.row_input(discovery), &self.state)
             .map(WifiAdapterMessage::Signal)
     }
 
@@ -230,7 +231,7 @@ impl WifiAdapterGroup {
 
 impl PanelNode for WifiAdapterGroup {
     type Message = WifiAdapterMessage;
-    type FromParent<'parent> = ();
+    type FromParent<'parent> = &'parent LatestSourceValue<Wifi>;
     type ParentState<'parent> = ();
 
     fn view<'node>(
@@ -238,7 +239,7 @@ impl PanelNode for WifiAdapterGroup {
         config: &'node Config,
         clock: Clock,
         placement: DrawPlacement,
-        _from_parent: Self::FromParent<'node>,
+        discovery: Self::FromParent<'node>,
         _parent_state: Self::ParentState<'node>,
     ) -> Element<'node, WifiAdapterMessage> {
         fn icon_view<'node>(config: &Config) -> Element<'node, WifiAdapterMessage> {
@@ -251,6 +252,7 @@ impl PanelNode for WifiAdapterGroup {
                 MenuRowContent::new(self.name.to_string())
                     .icon(move |_engagement| icon_view(config))
                     .value(self.headline_view(
+                        discovery,
                         config,
                         clock,
                         DrawPlacement::Handle(Engagement::default()),
@@ -262,17 +264,18 @@ impl PanelNode for WifiAdapterGroup {
                 (self.state.pin == PinState::Pinned)
                     .then(|| {
                         PanelItem::new(
-                            AdapterSignal::icon_view(config, self.row_input())
+                            AdapterSignal::icon_view(config, self.row_input(discovery))
                                 .map(WifiAdapterMessage::Signal),
                         )
                         .value(
-                            AdapterSignal::value_view(config, self.row_input())
+                            AdapterSignal::value_view(config, self.row_input(discovery))
                                 .map(WifiAdapterMessage::Signal),
                         )
                         .group_view(&self.state, config)
                     })
                     .into_iter()
                     .chain(self.placed_rows(
+                        discovery,
                         config,
                         clock,
                         DrawPlacement::PanelItem,
@@ -284,7 +287,7 @@ impl PanelNode for WifiAdapterGroup {
             .into(),
             DrawPlacement::Handle(_) => row![
                 icon_view(config),
-                self.headline_view(config, clock, placement)
+                self.headline_view(discovery, config, clock, placement)
             ]
             .spacing(config.theme.spacing.item_gap)
             .align_y(Alignment::Center)

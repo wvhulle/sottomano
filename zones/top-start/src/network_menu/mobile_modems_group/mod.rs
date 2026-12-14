@@ -132,7 +132,6 @@ impl MobileModems {
         } else {
             RadioPower::Off
         };
-        let discovery = &self.discovery;
         let mut previous = take(&mut self.modems);
         self.modems = mobile_modems
             .modems
@@ -148,15 +147,9 @@ impl MobileModems {
                         kept.name = name;
                         kept.modem = modem.clone();
                         kept.any_radio_power = any_radio_power;
-                        kept.discovery = discovery.clone();
                         kept
                     }
-                    None => MobileModemGroup::new(
-                        name,
-                        modem.clone(),
-                        any_radio_power,
-                        discovery.clone(),
-                    ),
+                    None => MobileModemGroup::new(name, modem.clone(), any_radio_power),
                 };
                 (modem.modem_path.clone(), group)
             })
@@ -176,8 +169,14 @@ impl MobileModems {
                 let instance_key = modem_path.clone();
                 CascadeGroup {
                     identity: instance.state.identity.clone(),
-                    header: instance.view(config, clock, DrawPlacement::MenuHeader(layout), (), ()),
-                    rows: instance.rows_view(config, clock, layout),
+                    header: instance.view(
+                        config,
+                        clock,
+                        DrawPlacement::MenuHeader(layout),
+                        &self.discovery,
+                        (),
+                    ),
+                    rows: instance.rows_view(&self.discovery, config, clock, layout),
                 }
                 .map(move |message| MobileModemsMessage::Instance(instance_key.clone(), message))
             })
@@ -195,7 +194,7 @@ impl MobileModems {
         self.modems
             .values()
             .find(|modem| modem.state.identity == *identity)
-            .and_then(|modem| modem.card(config, row, clock))
+            .and_then(|modem| modem.card(&self.discovery, config, row, clock))
     }
 }
 
@@ -223,7 +222,7 @@ impl PanelNode for MobileModems {
                         | DrawPlacement::PanelItem
                         | DrawPlacement::Handle(_) => placement,
                     },
-                    (),
+                    &self.discovery,
                     (),
                 )
                 .map(move |message| MobileModemsMessage::Instance(modem_path.clone(), message))

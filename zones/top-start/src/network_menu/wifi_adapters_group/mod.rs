@@ -122,7 +122,6 @@ impl WifiAdapters {
         };
         let names =
             ADAPTER_TITLES.group_titles(wifi.adapters.iter().map(|adapter| adapter.attachment));
-        let discovery = &self.discovery;
         let mut previous = take(&mut self.adapters);
         self.adapters = wifi
             .adapters
@@ -134,14 +133,12 @@ impl WifiAdapters {
                         kept.name = name;
                         kept.adapter = adapter.clone();
                         kept.radio_power = wifi.radio_power;
-                        kept.discovery = discovery.clone();
                         kept
                     }
                     None => WifiAdapterGroup::new(
                         name,
                         adapter.clone(),
                         wifi.radio_power,
-                        discovery.clone(),
                         self.system_bus.clone(),
                     ),
                 };
@@ -163,8 +160,14 @@ impl WifiAdapters {
                 let instance_key = device.clone();
                 CascadeGroup {
                     identity: instance.state.identity.clone(),
-                    header: instance.view(config, clock, DrawPlacement::MenuHeader(layout), (), ()),
-                    rows: instance.rows_view(config, clock, layout),
+                    header: instance.view(
+                        config,
+                        clock,
+                        DrawPlacement::MenuHeader(layout),
+                        &self.discovery,
+                        (),
+                    ),
+                    rows: instance.rows_view(&self.discovery, config, clock, layout),
                 }
                 .map(move |message| WifiAdaptersMessage::Instance(instance_key.clone(), message))
             })
@@ -182,7 +185,7 @@ impl WifiAdapters {
         self.adapters
             .values()
             .find(|adapter| adapter.state.identity == *identity)
-            .and_then(|adapter| adapter.card(config, row, clock))
+            .and_then(|adapter| adapter.card(&self.discovery, config, row, clock))
     }
 }
 
@@ -210,7 +213,7 @@ impl PanelNode for WifiAdapters {
                         | DrawPlacement::PanelItem
                         | DrawPlacement::Handle(_) => placement,
                     },
-                    (),
+                    &self.discovery,
                     (),
                 )
                 .map(move |message| WifiAdaptersMessage::Instance(device.clone(), message))

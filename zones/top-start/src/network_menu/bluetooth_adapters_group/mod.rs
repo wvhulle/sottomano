@@ -179,15 +179,22 @@ impl BluetoothAdapters {
                             adapter_naming(bluetooth, adapter),
                         )
                     });
-                group.renew(
-                    adapter.clone(),
-                    adapter_naming(bluetooth, adapter),
-                    &self.kernel_errors,
-                    &self.discovery,
-                );
+                group.renew(adapter.clone(), adapter_naming(bluetooth, adapter));
                 (adapter.controller_name.clone(), group)
             })
             .collect();
+    }
+
+    fn adapter_input<'node>(
+        &'node self,
+        gamepad_roster: &'node LatestSourceValue<GamepadRoster>,
+    ) -> BluetoothAdapterFromParent<'node> {
+        BluetoothAdapterFromParent {
+            gamepad_roster,
+            reconnects: &self.reconnects,
+            kernel_errors: &self.kernel_errors,
+            discovery: &self.discovery,
+        }
     }
 
     #[must_use]
@@ -208,18 +215,14 @@ impl BluetoothAdapters {
                         config,
                         clock,
                         DrawPlacement::MenuHeader(layout),
-                        BluetoothAdapterFromParent {
-                            gamepad_roster,
-                            reconnects: &self.reconnects,
-                        },
+                        self.adapter_input(gamepad_roster),
                         (),
                     ),
                     rows: instance.rows_view(
                         config,
                         clock,
                         layout,
-                        gamepad_roster,
-                        &self.reconnects,
+                        self.adapter_input(gamepad_roster),
                     ),
                 }
                 .map(move |message| {
@@ -241,7 +244,9 @@ impl BluetoothAdapters {
         self.adapters
             .values()
             .find(|adapter| adapter.state.identity == *identity)
-            .and_then(|adapter| adapter.card(config, clock, row, gamepad_roster, &self.reconnects))
+            .and_then(|adapter| {
+                adapter.card(config, clock, row, self.adapter_input(gamepad_roster))
+            })
     }
 }
 
@@ -258,10 +263,7 @@ impl PanelNode for BluetoothAdapters {
         from_parent: Self::FromParent<'node>,
         _parent_state: Self::ParentState<'node>,
     ) -> Element<'node, BluetoothAdaptersMessage> {
-        let adapter_input = BluetoothAdapterFromParent {
-            gamepad_roster: from_parent,
-            reconnects: &self.reconnects,
-        };
+        let adapter_input = self.adapter_input(from_parent);
         let instance_views = self.adapters.iter().map(|(controller_name, adapter)| {
             adapter
                 .view(

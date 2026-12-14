@@ -53,14 +53,14 @@ pub struct BluetoothAdapterRowFromParent<'parent> {
 pub struct BluetoothAdapterFromParent<'parent> {
     pub gamepad_roster: &'parent LatestSourceValue<GamepadRoster>,
     pub reconnects: &'parent ReconnectHistory,
+    pub kernel_errors: &'parent LatestSourceValue<DeviceKernelErrors>,
+    pub discovery: &'parent LatestSourceValue<Bluetooth>,
 }
 
 pub struct BluetoothAdapterGroup {
     pub name: NodeName,
     pub adapter: BluetoothAdapter,
     pub naming: AdapterNaming,
-    pub kernel_errors: LatestSourceValue<DeviceKernelErrors>,
-    pub discovery: LatestSourceValue<Bluetooth>,
     pub radio: AdapterRadio,
     pub power: AdapterPowerControl,
     pub peripherals: BTreeMap<String, ConnectedPeripheral>,
@@ -106,12 +106,15 @@ fn peripheral_action(
 }
 
 impl BluetoothAdapterGroup {
-    pub(super) fn row_input(&self) -> BluetoothAdapterRowFromParent<'_> {
+    pub(super) fn row_input<'node>(
+        &'node self,
+        from_parent: BluetoothAdapterFromParent<'node>,
+    ) -> BluetoothAdapterRowFromParent<'node> {
         BluetoothAdapterRowFromParent {
             adapter: &self.adapter,
             naming: &self.naming,
-            kernel_errors: &self.kernel_errors,
-            discovery: &self.discovery,
+            kernel_errors: from_parent.kernel_errors,
+            discovery: from_parent.discovery,
         }
     }
 
@@ -126,8 +129,6 @@ impl BluetoothAdapterGroup {
             name: adapter_group_title(&naming),
             adapter,
             naming,
-            kernel_errors: LatestSourceValue::default(),
-            discovery: LatestSourceValue::default(),
             radio: AdapterRadio {
                 state: row_state(BLUETOOTH_ADAPTER_NAME),
             },
@@ -140,18 +141,10 @@ impl BluetoothAdapterGroup {
         }
     }
 
-    pub fn renew(
-        &mut self,
-        adapter: BluetoothAdapter,
-        naming: AdapterNaming,
-        kernel_errors: &LatestSourceValue<DeviceKernelErrors>,
-        discovery: &LatestSourceValue<Bluetooth>,
-    ) {
+    pub fn renew(&mut self, adapter: BluetoothAdapter, naming: AdapterNaming) {
         self.name = adapter_group_title(&naming);
         self.adapter = adapter;
         self.naming = naming;
-        self.kernel_errors = kernel_errors.clone();
-        self.discovery = discovery.clone();
         let mut previous = take(&mut self.peripherals);
         let connected = self.adapter.power.connected_devices();
         self.peripherals = connected
@@ -180,9 +173,16 @@ impl BluetoothAdapterGroup {
         config: &'node Config,
         clock: Clock,
         place: DrawPlacement,
+        from_parent: BluetoothAdapterFromParent<'node>,
     ) -> Element<'node, BluetoothAdapterMessage> {
         self.radio
-            .view(config, clock, place, self.row_input(), &self.state)
+            .view(
+                config,
+                clock,
+                place,
+                self.row_input(from_parent),
+                &self.state,
+            )
             .map(BluetoothAdapterMessage::Radio)
     }
 
@@ -195,9 +195,9 @@ impl BluetoothAdapterGroup {
         shown: impl Fn(&IndicatorState) -> bool,
         placed: impl Fn(&IndicatorState, Element<'node, BluetoothAdapterMessage>) -> Placed,
     ) -> Vec<Placed> {
-        let row_input = self.row_input();
+        let row_input = self.row_input(input);
         let peripheral_input = PeripheralRowFromParent {
-            row_input: self.row_input(),
+            row_input,
             gamepad_roster: input.gamepad_roster,
             reconnects: input.reconnects,
         };
@@ -244,16 +244,12 @@ impl BluetoothAdapterGroup {
         config: &'node Config,
         clock: Clock,
         layout: MenuRowLayout,
-        gamepad_roster: &'node LatestSourceValue<GamepadRoster>,
-        reconnects: &'node ReconnectHistory,
+        from_parent: BluetoothAdapterFromParent<'node>,
     ) -> Vec<MenuItem<'node, BluetoothAdapterMessage>> {
         self.placed_rows(
             config,
             clock,
-            BluetoothAdapterFromParent {
-                gamepad_roster,
-                reconnects,
-            },
+            from_parent,
             DrawPlacement::MenuRow(layout),
             |_| true,
             |row_state: &IndicatorState, element| row_state.menu_item(element, &self.state),
@@ -266,13 +262,11 @@ impl BluetoothAdapterGroup {
         config: &Config,
         clock: Clock,
         row: &NodeName,
-        gamepad_roster: &LatestSourceValue<GamepadRoster>,
-        reconnects: &ReconnectHistory,
+        from_parent: BluetoothAdapterFromParent<'_>,
     ) -> Option<HoverCard> {
         let headline_name = self.radio.name();
         let row = self.state.headline_row(row, &headline_name);
-        let row_input = self.row_input();
-        let input = self.row_input();
+        let input = self.row_input(from_parent);
         match row {
             name if *name == self.radio.name() => {
                 Some(self.radio.hover_card(config, clock, input, &self.state))
@@ -286,9 +280,9 @@ impl BluetoothAdapterGroup {
                 .find(|peripheral| peripheral.name() == *name)
                 .map(|peripheral| {
                     let peripheral_input = PeripheralRowFromParent {
-                        row_input,
-                        gamepad_roster,
-                        reconnects,
+                        row_input: input,
+                        gamepad_roster: from_parent.gamepad_roster,
+                        reconnects: from_parent.reconnects,
                     };
                     peripheral.hover_card(config, clock, peripheral_input, &self.state)
                 }),
@@ -358,6 +352,7 @@ impl PanelNode for BluetoothAdapterGroup {
                         config,
                         clock,
                         DrawPlacement::Handle(Engagement::default()),
+                        from_parent,
                     ))
                     .toggles(self.state.toggles(config, MenuRowEmphasis::Plain)),
             )
@@ -366,11 +361,11 @@ impl PanelNode for BluetoothAdapterGroup {
                 (self.state.pin == PinState::Pinned)
                     .then(|| {
                         PanelItem::new(
-                            AdapterRadio::icon_view(config, self.row_input(), clock)
+                            AdapterRadio::icon_view(config, self.row_input(from_parent), clock)
                                 .map(BluetoothAdapterMessage::Radio),
                         )
                         .value(
-                            AdapterRadio::value_view(config, self.row_input(), clock)
+                            AdapterRadio::value_view(config, self.row_input(from_parent), clock)
                                 .map(BluetoothAdapterMessage::Radio),
                         )
                         .group_view(&self.state, config)
@@ -389,7 +384,7 @@ impl PanelNode for BluetoothAdapterGroup {
             .into(),
             DrawPlacement::Handle(_) => row![
                 icon_view(config),
-                self.headline_view(config, clock, placement)
+                self.headline_view(config, clock, placement, from_parent)
             ]
             .spacing(config.theme.spacing.item_gap)
             .align_y(Alignment::Center)
