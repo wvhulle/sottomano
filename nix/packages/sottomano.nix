@@ -41,6 +41,7 @@ in
             postInstall = ''
               mkdir -p $out/libexec
               mv $out/bin/sottomano $out/libexec/sottomano
+              ln -s ${lib.getExe config.packages.sottomanoctl} $out/libexec/sottomanoctl
               makeWrapper $out/libexec/sottomano $out/bin/sottomano \
                 ${allocatorWrapperFlags} \
                 --prefix PATH : ${gsettingsRuntime.binPath} \

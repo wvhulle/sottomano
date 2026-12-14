@@ -147,12 +147,14 @@ end
     }
 
     fn rendered_rules(&self, rendering: &CompositorRulesRendering) -> Result<String, String> {
-        Ok(
-            hyprland_rule_calls(rendering.styling, &rendering.switch_heat)
-                .iter()
-                .map(|rule_call| rule_call.to_string() + "\n")
-                .collect(),
+        Ok(hyprland_rule_calls(
+            rendering.styling,
+            &rendering.switch_heat,
+            &rendering.control_program,
         )
+        .iter()
+        .map(|rule_call| rule_call.to_string() + "\n")
+        .collect())
     }
 
     fn configured_workspace_names(

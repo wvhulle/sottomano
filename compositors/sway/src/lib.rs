@@ -138,8 +138,9 @@ impl CompositorBackend for SwayBackend {
 
     fn rendered_rules(&self, rendering: &CompositorRulesRendering) -> Result<String, String> {
         Ok(format!(
-            "gaps inner {}\nbindsym Mod4+Ctrl+space exec {}\n",
+            "gaps inner {}\nbindsym Mod4+Ctrl+space exec {} {}\n",
             rendering.styling.layout.gaps_px.round(),
+            rendering.control_program.display(),
             MENU_HINTS_SHOW.join(" ")
         ))
     }

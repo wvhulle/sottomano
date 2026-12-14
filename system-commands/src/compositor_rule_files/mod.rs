@@ -97,11 +97,16 @@ pub struct CompositorRulesFile {
     switch_heat: SwitchHeat,
     edge_shadow_look: EdgeShadowLook,
     menu_hint_bind: MenuHintBind,
+    control_program: PathBuf,
 }
 
 impl CompositorRulesFile {
     #[must_use]
-    pub fn new(config_home: &Path, facts: CompositorStylingFacts) -> Self {
+    pub fn new(
+        config_home: &Path,
+        facts: CompositorStylingFacts,
+        control_program: PathBuf,
+    ) -> Self {
         Self {
             config_home: config_home.to_path_buf(),
             facts,
@@ -113,6 +118,7 @@ impl CompositorRulesFile {
             switch_heat: SwitchHeat::default(),
             edge_shadow_look: EdgeShadowLook::default(),
             menu_hint_bind: MenuHintBind::default(),
+            control_program,
         }
     }
 
@@ -170,6 +176,7 @@ impl CompositorRulesFile {
             switch_heat: self.switch_heat.clone(),
             edge_shadow_look: self.edge_shadow_look,
             menu_hint_bind: self.menu_hint_bind,
+            control_program: self.control_program.clone(),
         }))
     }
 

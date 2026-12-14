@@ -1,3 +1,5 @@
+use std::path::Path;
+
 use sottomano_compositor_model::compositor_styling_model::{
     CompositorStyling, HeatLevelBorder, MENU_HINTS_SHOW, ShellBlurDepth, StyledSurface, SwitchHeat,
 };
@@ -74,14 +76,18 @@ fn layer_rule_call(surface: StyledSurface, styling: CompositorStyling) -> Option
     ))
 }
 
-fn menu_hint_bind_call() -> LuaCall {
+fn menu_hint_bind_call(control_program: &Path) -> LuaCall {
     LuaCall::new(
         ["hl", "bind"],
         [
             LuaValue::from("SUPER + CTRL + space"),
             LuaValue::from(LuaCall::new(
                 ["hl", "dsp", "exec_cmd"],
-                [LuaValue::from(MENU_HINTS_SHOW.join(" "))],
+                [LuaValue::from(format!(
+                    "{} {}",
+                    control_program.display(),
+                    MENU_HINTS_SHOW.join(" ")
+                ))],
             )),
         ],
     )
@@ -109,6 +115,7 @@ fn heat_level_rule_call(level_border: &HeatLevelBorder, focus_ring_color: &str) 
 pub(crate) fn hyprland_rule_calls(
     styling: CompositorStyling,
     switch_heat: &SwitchHeat,
+    control_program: &Path,
 ) -> Vec<LuaCall> {
     let heat_level_rules = match switch_heat {
         SwitchHeat::Hidden => Vec::new(),
@@ -121,19 +128,24 @@ pub(crate) fn hyprland_rule_calls(
             .map(|level_border| heat_level_rule_call(level_border, focus_ring_color))
             .collect(),
     };
-    [config_call(styling, switch_heat), menu_hint_bind_call()]
-        .into_iter()
-        .chain(
-            StyledSurface::ALL
-                .into_iter()
-                .filter_map(|surface| layer_rule_call(surface, styling)),
-        )
-        .chain(heat_level_rules)
-        .collect()
+    [
+        config_call(styling, switch_heat),
+        menu_hint_bind_call(control_program),
+    ]
+    .into_iter()
+    .chain(
+        StyledSurface::ALL
+            .into_iter()
+            .filter_map(|surface| layer_rule_call(surface, styling)),
+    )
+    .chain(heat_level_rules)
+    .collect()
 }
 
 #[cfg(test)]
 mod tests {
+    use std::path::PathBuf;
+
     use sottomano_compositor_model::{
         compositor_backend::CompositorBackend,
         compositor_styling_model::{
@@ -170,6 +182,7 @@ mod tests {
                 switch_heat,
                 edge_shadow_look: EdgeShadowLook::default(),
                 menu_hint_bind: MenuHintBind::ChordPress,
+                control_program: PathBuf::from("/run/sottomanoctl"),
             })
             .unwrap();
         assert!(rendered.contains("active_border = \"rgb(95e6cb)\""));
@@ -178,7 +191,8 @@ mod tests {
              }, border_color = \"rgb(95e6cb) rgb(ffb454)\" })"
         ));
         assert!(rendered.contains(
-            "hl.bind(\"SUPER + CTRL + space\", hl.dsp.exec_cmd(\"sottomanoctl menus hints show\"))"
+            "hl.bind(\"SUPER + CTRL + space\", hl.dsp.exec_cmd(\"/run/sottomanoctl menus hints \
+             show\"))"
         ));
     }
 }

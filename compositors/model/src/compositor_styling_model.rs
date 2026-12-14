@@ -1,4 +1,4 @@
-use std::{collections::BTreeSet, ops::RangeInclusive};
+use std::{collections::BTreeSet, ops::RangeInclusive, path::PathBuf};
 
 use sottomano_toml_config::screen_edges::Position;
 
@@ -216,6 +216,7 @@ pub struct CompositorRulesRendering {
     pub switch_heat: SwitchHeat,
     pub edge_shadow_look: EdgeShadowLook,
     pub menu_hint_bind: MenuHintBind,
+    pub control_program: PathBuf,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -225,8 +226,8 @@ pub enum MenuHintBind {
     ModifierHold,
 }
 
-pub const MENU_HINTS_SHOW: [&str; 4] = ["sottomanoctl", "menus", "hints", "show"];
-pub const MENU_HINTS_HIDE: [&str; 4] = ["sottomanoctl", "menus", "hints", "hide"];
+pub const MENU_HINTS_SHOW: [&str; 3] = ["menus", "hints", "show"];
+pub const MENU_HINTS_HIDE: [&str; 3] = ["menus", "hints", "hide"];
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct StylingControlSupport {

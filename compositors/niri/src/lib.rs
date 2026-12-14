@@ -144,7 +144,7 @@ impl CompositorBackend for NiriBackend {
         )
         .to_kdl_v1()
         .map_err(|render_error| render_error.to_string())?;
-        Ok(styling_rules + &menu_hint_binds(rendering.menu_hint_bind))
+        Ok(styling_rules + &menu_hint_binds(rendering.menu_hint_bind, &rendering.control_program))
     }
 
     fn configured_workspace_names(

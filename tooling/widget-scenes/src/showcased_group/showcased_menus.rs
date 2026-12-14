@@ -167,8 +167,11 @@ impl ShowcasedMenus {
     pub fn seeded(seed: MenuSeed, config: &Config, clock: Clock) -> Self {
         let showcased_facts = consumed_compiled_in_compositor("niri", StylingFactsOfBackend)
             .expect("widget scenes build with the niri compositor feature");
-        let compositor_rules =
-            CompositorRulesFile::new(Path::new(UNREAD_CONFIG_HOME), showcased_facts);
+        let compositor_rules = CompositorRulesFile::new(
+            Path::new(UNREAD_CONFIG_HOME),
+            showcased_facts,
+            Path::new(UNREAD_CONFIG_HOME).join("sottomanoctl"),
+        );
         let mut menus = PanelMenus::new(config, SecretPaths::default(), compositor_rules, clock);
         seed.messages.into_iter().for_each(|message| {
             let _fixture_action = menus.update(message, config, clock);
