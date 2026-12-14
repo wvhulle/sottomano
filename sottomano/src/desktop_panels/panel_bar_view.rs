@@ -142,7 +142,7 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
                         status: self.notification_status(),
                         alert_sound: self.notifications.settings.alert_sound,
                     },
-                    (),
+                    &menus.location,
                 )
                 .map(PanelMenusMessage::TopCenter),
             (Position::Top, PanelZone::End) => menus

@@ -1,8 +1,9 @@
 use iced::Subscription;
 use situo_client::LocationUpdate;
 use sottomano_panel_nodes::group_indicators::node_tree::Liveness;
-use sottomano_surfaces::background_runtime::background_work::{
-    polled_subscription, pushed_subscription,
+use sottomano_surfaces::{
+    background_runtime::background_work::polled_subscription,
+    hover_cards::latest_source_value::LatestSourceValue,
 };
 use sottomano_system_readings::{
     system_protocol_clients::dbus_desktop_buses::OnBus,
@@ -29,13 +30,12 @@ fn while_live(
 }
 
 impl WeatherGroup {
-    pub(super) fn feeds(&self) -> Subscription<WeatherMessage> {
-        let location_feed = self
-            .system_bus
-            .subscription(pushed_subscription::<LocationUpdate>)
-            .map(WeatherMessage::Location);
-        let Some(here) = self.location.get() else {
-            return location_feed;
+    pub(super) fn feeds(
+        &self,
+        location: &LatestSourceValue<LocationUpdate>,
+    ) -> Subscription<WeatherMessage> {
+        let Some(here) = location.get() else {
+            return Subscription::none();
         };
         let open_meteo = ForecastGrid::OpenMeteo.snapped(here.fix.position);
         let buienradar = ForecastGrid::Buienradar.snapped(here.fix.position);
@@ -51,7 +51,6 @@ impl WeatherGroup {
             .find(|liveness| *liveness != Liveness::Closed)
             .unwrap_or(Liveness::Closed);
         Subscription::batch([
-            location_feed,
             while_live(self.outside_temperature.state.liveness(&self.state), || {
                 self.system_bus
                     .subscription(|bus| {

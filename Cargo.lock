@@ -6281,6 +6281,7 @@ version = "0.1.0"
 dependencies = [
  "corredo",
  "iced",
+ "situo-client",
  "sottomano-bottom-end-zone",
  "sottomano-bottom-start-zone",
  "sottomano-panel-nodes",

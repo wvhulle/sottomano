@@ -2,10 +2,7 @@ use std::sync::Arc;
 
 use situo_client::LocationUpdate;
 use sottomano_panel_nodes::group_indicators::node_tree::CardedNode;
-use sottomano_surfaces::{
-    background_runtime::background_work::pushed_subscription,
-    hover_cards::hover_card_body::shown_hover_card::HoverCard,
-};
+use sottomano_surfaces::hover_cards::hover_card_body::shown_hover_card::HoverCard;
 
 mod appearance_requests;
 mod auto_switch;
@@ -409,14 +406,10 @@ impl PanelNode for DarkModeGroup {
         config: &Config,
         _parent_state: Self::ParentState<'_>,
     ) -> Subscription<DarkModeMessage> {
-        Subscription::batch([
-            self.system_bus
-                .subscription(pushed_subscription::<LocationUpdate>)
-                .map(DarkModeMessage::LocationFix),
-            self.color_mode
-                .subscription(config, &self.state)
-                .map(DarkModeMessage::ColorMode),
-        ])
+        Subscription::batch([self
+            .color_mode
+            .subscription(config, &self.state)
+            .map(DarkModeMessage::ColorMode)])
     }
 }
 

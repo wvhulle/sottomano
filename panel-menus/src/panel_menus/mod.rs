@@ -4,12 +4,15 @@ pub mod menu_routing;
 pub mod panel_alerts;
 pub mod window_menu_bar;
 
+use situo_client::LocationUpdate;
 use sottomano_bottom_end_zone::{
     BottomEndZone, services_menu::ServicesMenu, session_menu::SessionMenu,
     virtualization_menu::VirtualizationMenu,
 };
 use sottomano_bottom_start_zone::{BottomStartZone, settings_menu::SettingsMenu};
-use sottomano_surfaces::background_runtime::clock::Clock;
+use sottomano_surfaces::{
+    background_runtime::clock::Clock, hover_cards::latest_source_value::LatestSourceValue,
+};
 use sottomano_system_commands::compositor_rule_files::CompositorRulesFile;
 use sottomano_toml_config::{Config, SecretPaths};
 use sottomano_top_center_zone::{TopCenterZone, agenda_menu::AgendaMenu};
@@ -22,6 +25,7 @@ use sottomano_top_start_zone::{
 };
 
 pub struct PanelMenus {
+    pub location: LatestSourceValue<LocationUpdate>,
     pub top_start: TopStartZone,
     pub top_center: TopCenterZone,
     pub top_end: TopEndZone,
@@ -40,6 +44,7 @@ impl PanelMenus {
         let agenda = AgendaMenu::new(config, &secrets, clock);
         let display = DisplayMenu::new(config, &secrets, clock);
         Self {
+            location: LatestSourceValue::default(),
             top_start: TopStartZone {
                 hardware: HardwareMenu::new(),
                 storage: StorageMenu::new(),

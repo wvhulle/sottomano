@@ -50,7 +50,6 @@ use self::{
 };
 
 pub struct WeatherGroup {
-    pub location: LatestSourceValue<LocationUpdate>,
     pub pollen: LatestSourceValue<Pollen>,
     pub weather_location: WeatherLocation,
     pub outside_temperature: OutsideTemperature,
@@ -64,7 +63,7 @@ pub struct WeatherGroup {
 
 #[derive(Debug, Clone)]
 pub enum WeatherMessage {
-    Location(Result<Arc<LocationUpdate>, <LocationUpdate as Source>::SourceError>),
+    LocationRenewed,
     Pollen(Result<Arc<Pollen>, <Pollen as Source>::SourceError>),
     WeatherLocation(NodeStateMessage),
     OutsideTemperature(OutsideTemperatureMessage),
@@ -94,7 +93,6 @@ impl Default for WeatherGroup {
         };
         Self {
             system_bus: BusLink::Disconnected,
-            location: LatestSourceValue::default(),
             pollen: LatestSourceValue::default(),
             weather_location: WeatherLocation {
                 state: row_state(LocationUpdate::NAME),
@@ -196,8 +194,11 @@ impl WeatherGroup {
     }
 
     #[must_use]
-    pub fn presence_of_weather_location(&self) -> Presence {
-        let location = &self.location;
+    pub fn presence_of_weather_location(
+        &self,
+        location: &LatestSourceValue<LocationUpdate>,
+    ) -> Presence {
+        let location = location;
         match NodeValue::from(location) {
             NodeValue::Missing(cause) => cause.presence(),
             NodeValue::Fresh(_) | NodeValue::Stale(_) | NodeValue::Valueless => Presence::Unlisted,
@@ -208,7 +209,7 @@ impl WeatherGroup {
 impl PanelNode for WeatherGroup {
     type Message = WeatherMessage;
     type FromParent<'parent> = ();
-    type ParentState<'parent> = ();
+    type ParentState<'parent> = &'parent LatestSourceValue<LocationUpdate>;
 
     fn view<'node>(
         &'node self,
@@ -216,7 +217,7 @@ impl PanelNode for WeatherGroup {
         clock: Clock,
         placement: DrawPlacement,
         _from_parent: Self::FromParent<'node>,
-        _parent_state: Self::ParentState<'node>,
+        location: Self::ParentState<'node>,
     ) -> Element<'node, WeatherMessage> {
         fn icon_view<'node>(config: &Config) -> Element<'node, WeatherMessage> {
             IconGlyph::from(Phosphor::Umbrella(Weight::Regular))
@@ -257,14 +258,14 @@ impl PanelNode for WeatherGroup {
                     [
                         (self.weather_location.state.effective_pin(&self.state)
                             == PinState::Pinned
-                            && self.presence_of_weather_location() == Presence::Listed)
+                            && self.presence_of_weather_location(location) == Presence::Listed)
                             .then(|| {
                                 self.weather_location
                                     .view(
                                         config,
                                         clock,
                                         DrawPlacement::PanelItem,
-                                        &self.location,
+                                        location,
                                         &self.state,
                                     )
                                     .map(WeatherMessage::WeatherLocation)
@@ -327,13 +328,10 @@ impl PanelNode for WeatherGroup {
         message: WeatherMessage,
         config: &Config,
         clock: Clock,
-        _parent_state: Self::ParentState<'_>,
+        _location: Self::ParentState<'_>,
     ) -> NodeAction<WeatherMessage> {
         match message {
-            WeatherMessage::Location(delivery) => {
-                self.location.receive_pushed(delivery);
-                NodeAction::None
-            }
+            WeatherMessage::LocationRenewed => NodeAction::None,
             WeatherMessage::Pollen(delivery) => {
                 self.pollen.receive_polled(delivery, clock);
                 let airborne = self
@@ -401,8 +399,8 @@ impl PanelNode for WeatherGroup {
     fn subscription(
         &self,
         _config: &Config,
-        _parent_state: Self::ParentState<'_>,
+        location: Self::ParentState<'_>,
     ) -> Subscription<WeatherMessage> {
-        self.feeds()
+        self.feeds(location)
     }
 }

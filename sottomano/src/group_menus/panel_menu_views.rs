@@ -130,6 +130,7 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
             ),
             GroupMenuTopic::Agenda => lifted_groups(
                 menus.top_center.agenda.cascade_groups(
+                    &menus.location,
                     config,
                     clock,
                     layout,
@@ -236,6 +237,7 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
                 &menus.top_end.gaming.gamepad_group.gamepad_state.roster,
             ),
             GroupMenuTopic::Agenda => menus.top_center.agenda.card(
+                &menus.location,
                 key,
                 config,
                 clock,

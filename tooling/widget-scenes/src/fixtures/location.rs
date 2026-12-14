@@ -12,10 +12,6 @@ use sottomano_surfaces::{
     background_runtime::clock::Clock, indicator_group_identity::IndicatorGroupFamily,
 };
 use sottomano_toml_config::{Config, screen_edges::Position};
-use sottomano_top_center_zone::{
-    TopCenterMessage,
-    agenda_menu::{location_group::LocationMessage, menu_routing::AgendaMenuMessage},
-};
 use uom::si::{
     angle::degree,
     f64::{Angle, Length},
@@ -30,11 +26,9 @@ pub fn seed(clock: Clock) -> MenuSeed {
         topic: GroupMenuTopic::Agenda,
         position: Position::Top,
         families: vec![IndicatorGroupFamily::Location],
-        messages: vec![PanelMenusMessage::TopCenter(TopCenterMessage::Agenda(
-            AgendaMenuMessage::Location(LocationMessage::Location(Ok(Arc::new(porto_location(
-                clock,
-            ))))),
-        ))],
+        messages: vec![PanelMenusMessage::Location(Ok(Arc::new(porto_location(
+            clock,
+        ))))],
     }
 }
 

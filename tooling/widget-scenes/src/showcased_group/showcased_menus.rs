@@ -269,7 +269,7 @@ impl ShowcasedMenus {
                         status: self.notification_status(),
                         alert_sound: AlertSound::Silent,
                     },
-                    (),
+                    &menus.location,
                 )
                 .map(|message| {
                     lifted(PanelMenusMessage::TopCenter(TopCenterMessage::Agenda(
@@ -390,6 +390,7 @@ impl ShowcasedMenus {
             ),
             GroupMenuTopic::Agenda => lifted_groups(
                 menus.top_center.agenda.cascade_groups(
+                    &menus.location,
                     config,
                     clock,
                     layout,
@@ -498,6 +499,7 @@ impl ShowcasedMenus {
                 &menus.top_end.gaming.gamepad_group.gamepad_state.roster,
             ),
             GroupMenuTopic::Agenda => menus.top_center.agenda.card(
+                &menus.location,
                 key,
                 config,
                 clock,

@@ -1,4 +1,4 @@
-use std::sync::Arc;
+use std::{iter, sync::Arc};
 
 use chrono::{DurationRound, TimeDelta};
 use sottomano_panel_menus::panel_menus::menu_routing::PanelMenusMessage;
@@ -65,14 +65,15 @@ pub fn seed(clock: Clock) -> MenuSeed {
         topic: GroupMenuTopic::Agenda,
         position: Position::Top,
         families: vec![IndicatorGroupFamily::Weather],
-        messages: fixture_messages(clock)
-            .into_iter()
-            .map(|message| {
-                PanelMenusMessage::TopCenter(TopCenterMessage::Agenda(AgendaMenuMessage::Weather(
-                    message,
-                )))
-            })
-            .collect(),
+        messages: iter::once(PanelMenusMessage::Location(Ok(Arc::new(porto_location(
+            clock,
+        )))))
+        .chain(fixture_messages(clock).into_iter().map(|message| {
+            PanelMenusMessage::TopCenter(TopCenterMessage::Agenda(AgendaMenuMessage::Weather(
+                message,
+            )))
+        }))
+        .collect(),
     }
 }
 
@@ -143,9 +144,8 @@ fn pollen_counts() -> Pollen {
     }
 }
 
-fn fixture_messages(clock: Clock) -> [WeatherMessage; 5] {
+fn fixture_messages(clock: Clock) -> [WeatherMessage; 4] {
     [
-        WeatherMessage::Location(Ok(Arc::new(porto_location(clock)))),
         WeatherMessage::WindForce(WindForceMessage::Wind(Ok(Arc::new(Wind {
             speed: Velocity::new::<kilometer_per_hour>(18.0),
             gusts: Velocity::new::<kilometer_per_hour>(31.0),

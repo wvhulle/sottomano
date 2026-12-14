@@ -1,11 +1,6 @@
-use std::sync::Arc;
-
 use situo_client::{FixOrigin, LocationUpdate};
 use sottomano_panel_nodes::group_indicators::node_tree::{CardedNode, NodeValue};
-use sottomano_surfaces::{
-    background_runtime::background_work::pushed_subscription,
-    hover_cards::hover_card_body::shown_hover_card::HoverCard,
-};
+use sottomano_surfaces::hover_cards::hover_card_body::shown_hover_card::HoverCard;
 mod estimate_accuracy;
 mod location_source;
 mod location_updates;
@@ -16,11 +11,11 @@ use corredo::{
     popovers::{MenuItem, MenuRow, MenuRowContent, MenuRowEmphasis, MenuRowLayout},
     theming::text_color,
 };
-use iced::{Alignment, Element, Subscription, widget::row};
+use iced::{Alignment, Element, widget::row};
 use sottomano_panel_nodes::group_indicators::{
     indicator_alert::NodeAlert,
     node_tree::{
-        AlertDeclaration, BusLink, DrawPlacement, GroupState, IndicatorState, Liveness, NodeAction,
+        AlertDeclaration, BusLink, DrawPlacement, GroupState, IndicatorState, NodeAction,
         NodeStateMessage, PanelItem, PanelNode, PinState, Presence,
     },
 };
@@ -48,7 +43,6 @@ use self::{
 const LOCATION_GLYPH: IconGlyph = IconGlyph::Phosphor(Phosphor::MapPin(Weight::Regular));
 
 pub struct LocationGroup {
-    pub location: LatestSourceValue<LocationUpdate>,
     pub location_source: LocationSource,
     pub place_fix: PlaceFix,
     pub estimate_accuracy: EstimateAccuracy,
@@ -60,7 +54,7 @@ pub struct LocationGroup {
 
 #[derive(Debug, Clone)]
 pub enum LocationMessage {
-    Location(Result<Arc<LocationUpdate>, <LocationUpdate as Source>::SourceError>),
+    LocationRenewed,
     LocationSource(NodeStateMessage),
     PlaceFix(NodeStateMessage),
     EstimateAccuracy(NodeStateMessage),
@@ -84,7 +78,6 @@ impl Default for LocationGroup {
         let row_state = |name| IndicatorState::from(state.row_key(NodeName::fixed(name)));
         Self {
             system_bus: BusLink::Disconnected,
-            location: LatestSourceValue::default(),
             location_source: LocationSource {
                 state: row_state(LocationUpdate::NAME),
             },
@@ -112,13 +105,14 @@ impl LocationGroup {
     #[must_use]
     pub fn rows_view<'node>(
         &'node self,
+        location: &'node LatestSourceValue<LocationUpdate>,
         config: &'node Config,
         clock: Clock,
         layout: MenuRowLayout,
     ) -> Vec<MenuItem<'node, LocationMessage>> {
-        let input = &self.location;
+        let input = location;
         [
-            (self.presence_of_location_source() == Presence::Listed).then(|| {
+            (self.presence_of_location_source(location) == Presence::Listed).then(|| {
                 self.location_source.state.menu_item(
                     self.location_source
                         .view(
@@ -132,7 +126,7 @@ impl LocationGroup {
                     &self.state,
                 )
             }),
-            (self.presence_of_place_fix() == Presence::Listed).then(|| {
+            (self.presence_of_place_fix(location) == Presence::Listed).then(|| {
                 self.place_fix.state.menu_item(
                     self.place_fix
                         .view(
@@ -146,7 +140,7 @@ impl LocationGroup {
                     &self.state,
                 )
             }),
-            (self.presence_of_estimate_accuracy() == Presence::Listed).then(|| {
+            (self.presence_of_estimate_accuracy(location) == Presence::Listed).then(|| {
                 self.estimate_accuracy.state.menu_item(
                     self.estimate_accuracy
                         .view(
@@ -160,7 +154,7 @@ impl LocationGroup {
                     &self.state,
                 )
             }),
-            (self.presence_of_radio_estimate() == Presence::Listed).then(|| {
+            (self.presence_of_radio_estimate(location) == Presence::Listed).then(|| {
                 self.radio_estimate.state.menu_item(
                     self.radio_estimate
                         .view(
@@ -174,7 +168,7 @@ impl LocationGroup {
                     &self.state,
                 )
             }),
-            (self.presence_of_location_updates() == Presence::Listed).then(|| {
+            (self.presence_of_location_updates(location) == Presence::Listed).then(|| {
                 self.location_updates.state.menu_item(
                     self.location_updates
                         .view(
@@ -220,8 +214,11 @@ impl LocationGroup {
     }
 
     #[must_use]
-    pub fn presence_of_radio_estimate(&self) -> Presence {
-        let location = &self.location;
+    pub fn presence_of_radio_estimate(
+        &self,
+        location: &LatestSourceValue<LocationUpdate>,
+    ) -> Presence {
+        let location = location;
         match NodeValue::from(location).unlisted_while_missing() {
             NodeValue::Fresh(fix) | NodeValue::Stale(fix) => match fix.fix.origin {
                 FixOrigin::Estimated(_) => Presence::Listed,
@@ -233,8 +230,11 @@ impl LocationGroup {
     }
 
     #[must_use]
-    pub fn presence_of_location_source(&self) -> Presence {
-        let location = &self.location;
+    pub fn presence_of_location_source(
+        &self,
+        location: &LatestSourceValue<LocationUpdate>,
+    ) -> Presence {
+        let location = location;
         match NodeValue::from(location) {
             NodeValue::Missing(cause) => cause.presence(),
             NodeValue::Fresh(_) | NodeValue::Stale(_) | NodeValue::Valueless => Presence::Unlisted,
@@ -242,8 +242,11 @@ impl LocationGroup {
     }
 
     #[must_use]
-    pub fn presence_of_estimate_accuracy(&self) -> Presence {
-        let location = &self.location;
+    pub fn presence_of_estimate_accuracy(
+        &self,
+        location: &LatestSourceValue<LocationUpdate>,
+    ) -> Presence {
+        let location = location;
         match NodeValue::from(location).unlisted_while_missing() {
             NodeValue::Fresh(fix) | NodeValue::Stale(fix) => match fix.fix.origin {
                 FixOrigin::Estimated(_) => Presence::Listed,
@@ -255,8 +258,11 @@ impl LocationGroup {
     }
 
     #[must_use]
-    pub fn presence_of_location_updates(&self) -> Presence {
-        let location = &self.location;
+    pub fn presence_of_location_updates(
+        &self,
+        location: &LatestSourceValue<LocationUpdate>,
+    ) -> Presence {
+        let location = location;
         match NodeValue::from(location).unlisted_while_missing() {
             NodeValue::Missing(cause) => cause.presence(),
             NodeValue::Fresh(_) | NodeValue::Stale(_) | NodeValue::Valueless => Presence::Listed,
@@ -264,8 +270,8 @@ impl LocationGroup {
     }
 
     #[must_use]
-    pub fn presence_of_place_fix(&self) -> Presence {
-        let location = &self.location;
+    pub fn presence_of_place_fix(&self, location: &LatestSourceValue<LocationUpdate>) -> Presence {
+        let location = location;
         match NodeValue::from(location).unlisted_while_missing() {
             NodeValue::Missing(cause) => cause.presence(),
             NodeValue::Fresh(_) | NodeValue::Stale(_) | NodeValue::Valueless => Presence::Listed,
@@ -276,7 +282,7 @@ impl LocationGroup {
 impl PanelNode for LocationGroup {
     type Message = LocationMessage;
     type FromParent<'parent> = ();
-    type ParentState<'parent> = ();
+    type ParentState<'parent> = &'parent LatestSourceValue<LocationUpdate>;
 
     fn view<'node>(
         &'node self,
@@ -284,7 +290,7 @@ impl PanelNode for LocationGroup {
         clock: Clock,
         placement: DrawPlacement,
         _from_parent: Self::FromParent<'node>,
-        _parent_state: Self::ParentState<'node>,
+        location: Self::ParentState<'node>,
     ) -> Element<'node, LocationMessage> {
         fn icon_view<'node>(config: &Config) -> Element<'node, LocationMessage> {
             LOCATION_GLYPH.view(config.theme.font.icon_size_px, text_color)
@@ -304,68 +310,68 @@ impl PanelNode for LocationGroup {
                 .chain(
                     [
                         (self.location_source.state.effective_pin(&self.state) == PinState::Pinned
-                            && self.presence_of_location_source() == Presence::Listed)
+                            && self.presence_of_location_source(location) == Presence::Listed)
                             .then(|| {
                                 self.location_source
                                     .view(
                                         config,
                                         clock,
                                         DrawPlacement::PanelItem,
-                                        &self.location,
+                                        location,
                                         &self.state,
                                     )
                                     .map(LocationMessage::LocationSource)
                             }),
                         (self.place_fix.state.effective_pin(&self.state) == PinState::Pinned
-                            && self.presence_of_place_fix() == Presence::Listed)
+                            && self.presence_of_place_fix(location) == Presence::Listed)
                             .then(|| {
                                 self.place_fix
                                     .view(
                                         config,
                                         clock,
                                         DrawPlacement::PanelItem,
-                                        &self.location,
+                                        location,
                                         &self.state,
                                     )
                                     .map(LocationMessage::PlaceFix)
                             }),
                         (self.estimate_accuracy.state.effective_pin(&self.state)
                             == PinState::Pinned
-                            && self.presence_of_estimate_accuracy() == Presence::Listed)
+                            && self.presence_of_estimate_accuracy(location) == Presence::Listed)
                             .then(|| {
                                 self.estimate_accuracy
                                     .view(
                                         config,
                                         clock,
                                         DrawPlacement::PanelItem,
-                                        &self.location,
+                                        location,
                                         &self.state,
                                     )
                                     .map(LocationMessage::EstimateAccuracy)
                             }),
                         (self.radio_estimate.state.effective_pin(&self.state) == PinState::Pinned
-                            && self.presence_of_radio_estimate() == Presence::Listed)
+                            && self.presence_of_radio_estimate(location) == Presence::Listed)
                             .then(|| {
                                 self.radio_estimate
                                     .view(
                                         config,
                                         clock,
                                         DrawPlacement::PanelItem,
-                                        &self.location,
+                                        location,
                                         &self.state,
                                     )
                                     .map(LocationMessage::RadioEstimate)
                             }),
                         (self.location_updates.state.effective_pin(&self.state)
                             == PinState::Pinned
-                            && self.presence_of_location_updates() == Presence::Listed)
+                            && self.presence_of_location_updates(location) == Presence::Listed)
                             .then(|| {
                                 self.location_updates
                                     .view(
                                         config,
                                         clock,
                                         DrawPlacement::PanelItem,
-                                        &self.location,
+                                        location,
                                         &self.state,
                                     )
                                     .map(LocationMessage::LocationUpdates)
@@ -384,26 +390,23 @@ impl PanelNode for LocationGroup {
         message: LocationMessage,
         config: &Config,
         clock: Clock,
-        _parent_state: Self::ParentState<'_>,
+        location: Self::ParentState<'_>,
     ) -> NodeAction<LocationMessage> {
         match message {
-            LocationMessage::Location(delivery) => {
-                self.location.receive_pushed(delivery);
-                match self.location.get() {
-                    Some(fix) => self
-                        .location_updates
-                        .state
-                        .raised(
-                            NodeAlert::from(update_status_look(fix.update_status)),
-                            &self.location_updates.name(),
-                            config,
-                            clock,
-                            &self.state,
-                        )
-                        .map(LocationMessage::LocationUpdates),
-                    None => NodeAction::None,
-                }
-            }
+            LocationMessage::LocationRenewed => match location.get() {
+                Some(fix) => self
+                    .location_updates
+                    .state
+                    .raised(
+                        NodeAlert::from(update_status_look(fix.update_status)),
+                        &self.location_updates.name(),
+                        config,
+                        clock,
+                        &self.state,
+                    )
+                    .map(LocationMessage::LocationUpdates),
+                None => NodeAction::None,
+            },
             LocationMessage::LocationSource(message) => self
                 .location_source
                 .update(message, config, clock, &self.state)
@@ -443,29 +446,6 @@ impl PanelNode for LocationGroup {
             }
         }
     }
-
-    fn subscription(
-        &self,
-        _config: &Config,
-        _parent_state: Self::ParentState<'_>,
-    ) -> Subscription<LocationMessage> {
-        let readers_live = [
-            self.location_source.state.liveness(&self.state),
-            self.place_fix.state.liveness(&self.state),
-            self.estimate_accuracy.state.liveness(&self.state),
-            self.radio_estimate.state.liveness(&self.state),
-            self.location_updates.state.liveness(&self.state),
-        ]
-        .iter()
-        .any(|liveness| *liveness != Liveness::Closed);
-        if readers_live {
-            self.system_bus
-                .subscription(pushed_subscription::<LocationUpdate>)
-                .map(LocationMessage::Location)
-        } else {
-            Subscription::none()
-        }
-    }
 }
 
 impl LocationGroup {
@@ -475,33 +455,39 @@ impl LocationGroup {
     }
 
     #[must_use]
-    pub fn card(&self, config: &Config, clock: Clock, row: &NodeName) -> Option<HoverCard> {
+    pub fn card(
+        &self,
+        location: &LatestSourceValue<LocationUpdate>,
+        config: &Config,
+        clock: Clock,
+        row: &NodeName,
+    ) -> Option<HoverCard> {
         match row {
             name if *name == self.location_source.name() => {
                 Some(
                     self.location_source
-                        .hover_card(config, clock, &self.location, &self.state),
+                        .hover_card(config, clock, location, &self.state),
                 )
             }
             name if *name == self.place_fix.name() => {
                 Some(
                     self.place_fix
-                        .hover_card(config, clock, &self.location, &self.state),
+                        .hover_card(config, clock, location, &self.state),
                 )
             }
             name if *name == self.estimate_accuracy.name() => Some(
                 self.estimate_accuracy
-                    .hover_card(config, clock, &self.location, &self.state),
+                    .hover_card(config, clock, location, &self.state),
             ),
             name if *name == self.radio_estimate.name() => {
                 Some(
                     self.radio_estimate
-                        .hover_card(config, clock, &self.location, &self.state),
+                        .hover_card(config, clock, location, &self.state),
                 )
             }
             name if *name == self.location_updates.name() => Some(
                 self.location_updates
-                    .hover_card(config, clock, &self.location, &self.state),
+                    .hover_card(config, clock, location, &self.state),
             ),
             _ => None,
         }

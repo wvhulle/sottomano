@@ -5,12 +5,16 @@ use iced::{
     Alignment, Element, Subscription, Task,
     widget::{Column, Space, row},
 };
+use situo_client::LocationUpdate;
 use sottomano_panel_nodes::group_indicators::node_tree::{
     CascadeGroup, DrawPlacement, NodeAction, NodeStateMessage, PanelNode,
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
-    hover_cards::{IndicatorKey, hover_card_body::shown_hover_card::HoverCard},
+    hover_cards::{
+        IndicatorKey, hover_card_body::shown_hover_card::HoverCard,
+        latest_source_value::LatestSourceValue,
+    },
     indicator_group_identity::{IndicatorGroupFamily, NodeName},
 };
 use sottomano_system_readings::system_protocol_clients::dbus_desktop_buses::DesktopBuses;
@@ -66,6 +70,7 @@ impl AgendaMenu {
     #[must_use]
     pub fn card(
         &self,
+        location: &LatestSourceValue<LocationUpdate>,
         key: &IndicatorKey,
         config: &Config,
         clock: Clock,
@@ -76,8 +81,10 @@ impl AgendaMenu {
         match key.group.family {
             IndicatorGroupFamily::Clock => self.clock_group.card(config, clock, &row),
             IndicatorGroupFamily::Caldav => self.caldav_group.card(config, clock, &row),
-            IndicatorGroupFamily::Weather => self.weather_group.card(config, clock, &row),
-            IndicatorGroupFamily::Location => self.location_group.card(config, clock, &row),
+            IndicatorGroupFamily::Weather => self.weather_group.card(location, config, clock, &row),
+            IndicatorGroupFamily::Location => {
+                self.location_group.card(location, config, clock, &row)
+            }
             IndicatorGroupFamily::QuietSchedule => {
                 self.quiet_schedule_group.card(config, clock, &row)
             }
@@ -100,7 +107,7 @@ impl AgendaMenu {
 impl PanelNode for AgendaMenu {
     type Message = AgendaMenuMessage;
     type FromParent<'parent> = AgendaMenuFromParent;
-    type ParentState<'parent> = ();
+    type ParentState<'parent> = &'parent LatestSourceValue<LocationUpdate>;
 
     fn view<'node>(
         &'node self,
@@ -108,7 +115,7 @@ impl PanelNode for AgendaMenu {
         clock: Clock,
         placement: DrawPlacement,
         from_parent: Self::FromParent<'node>,
-        _parent_state: Self::ParentState<'node>,
+        location: Self::ParentState<'node>,
     ) -> Element<'node, AgendaMenuMessage> {
         let groups_at = |place| {
             [
@@ -119,10 +126,10 @@ impl PanelNode for AgendaMenu {
                     .view(config, clock, place, (), ())
                     .map(AgendaMenuMessage::Caldav),
                 self.weather_group
-                    .view(config, clock, place, (), ())
+                    .view(config, clock, place, (), location)
                     .map(AgendaMenuMessage::Weather),
                 self.location_group
-                    .view(config, clock, place, (), ())
+                    .view(config, clock, place, (), location)
                     .map(AgendaMenuMessage::Location),
                 self.quiet_schedule_group
                     .view(config, clock, place, (), ())
@@ -161,7 +168,7 @@ impl PanelNode for AgendaMenu {
         message: AgendaMenuMessage,
         config: &Config,
         clock: Clock,
-        _parent_state: Self::ParentState<'_>,
+        location: Self::ParentState<'_>,
     ) -> NodeAction<AgendaMenuMessage> {
         match message {
             AgendaMenuMessage::Clock(message) => self
@@ -174,11 +181,11 @@ impl PanelNode for AgendaMenu {
                 .map(AgendaMenuMessage::Caldav),
             AgendaMenuMessage::Weather(message) => self
                 .weather_group
-                .update(message, config, clock, ())
+                .update(message, config, clock, location)
                 .map(AgendaMenuMessage::Weather),
             AgendaMenuMessage::Location(message) => self
                 .location_group
-                .update(message, config, clock, ())
+                .update(message, config, clock, location)
                 .map(AgendaMenuMessage::Location),
             AgendaMenuMessage::QuietSchedule(message) => self
                 .quiet_schedule_group
@@ -205,25 +212,25 @@ impl PanelNode for AgendaMenu {
                         AgendaMenuMessage::Clock(ClockMessage::State(restore.clone())),
                         config,
                         clock,
-                        (),
+                        location,
                     ),
                     self.update(
                         AgendaMenuMessage::Caldav(CaldavMessage::State(restore.clone())),
                         config,
                         clock,
-                        (),
+                        location,
                     ),
                     self.update(
                         AgendaMenuMessage::Weather(WeatherMessage::State(restore.clone())),
                         config,
                         clock,
-                        (),
+                        location,
                     ),
                     self.update(
                         AgendaMenuMessage::Location(LocationMessage::State(restore.clone())),
                         config,
                         clock,
-                        (),
+                        location,
                     ),
                     self.update(
                         AgendaMenuMessage::QuietSchedule(QuietScheduleMessage::State(
@@ -231,7 +238,7 @@ impl PanelNode for AgendaMenu {
                         )),
                         config,
                         clock,
-                        (),
+                        location,
                     ),
                     self.update(
                         AgendaMenuMessage::Notification(NotificationGroupMessage::State(
@@ -239,13 +246,13 @@ impl PanelNode for AgendaMenu {
                         )),
                         config,
                         clock,
-                        (),
+                        location,
                     ),
                     self.update(
                         AgendaMenuMessage::SessionFocus(SessionFocusMessage::State(restore)),
                         config,
                         clock,
-                        (),
+                        location,
                     ),
                 ])
             }
@@ -255,7 +262,7 @@ impl PanelNode for AgendaMenu {
     fn subscription(
         &self,
         config: &Config,
-        _parent_state: Self::ParentState<'_>,
+        location: Self::ParentState<'_>,
     ) -> Subscription<AgendaMenuMessage> {
         Subscription::batch([
             self.clock_group
@@ -265,10 +272,10 @@ impl PanelNode for AgendaMenu {
                 .subscription(config, ())
                 .map(AgendaMenuMessage::Caldav),
             self.weather_group
-                .subscription(config, ())
+                .subscription(config, location)
                 .map(AgendaMenuMessage::Weather),
             self.location_group
-                .subscription(config, ())
+                .subscription(config, location)
                 .map(AgendaMenuMessage::Location),
             self.quiet_schedule_group
                 .subscription(config, ())
@@ -286,6 +293,7 @@ impl PanelNode for AgendaMenu {
 impl AgendaMenu {
     pub fn cascade_groups<'node>(
         &'node self,
+        location: &'node LatestSourceValue<LocationUpdate>,
         config: &'node Config,
         clock: Clock,
         layout: MenuRowLayout,
@@ -328,9 +336,11 @@ impl AgendaMenu {
                     clock,
                     DrawPlacement::MenuHeader(layout),
                     (),
-                    (),
+                    location,
                 ),
-                rows: self.weather_group.rows_view(config, clock, layout),
+                rows: self
+                    .weather_group
+                    .rows_view(location, config, clock, layout),
             }
             .map(AgendaMenuMessage::Weather),
         ))
@@ -342,9 +352,11 @@ impl AgendaMenu {
                     clock,
                     DrawPlacement::MenuHeader(layout),
                     (),
-                    (),
+                    location,
                 ),
-                rows: self.location_group.rows_view(config, clock, layout),
+                rows: self
+                    .location_group
+                    .rows_view(location, config, clock, layout),
             }
             .map(AgendaMenuMessage::Location),
         ))

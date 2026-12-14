@@ -1,6 +1,7 @@
 use std::sync::Arc;
 
 use iced::{Subscription, Task};
+use situo_client::LocationUpdate;
 use sottomano_bottom_end_zone::{
     BottomEndMessage,
     services_menu::menu_routing::ServicesMenuMessage,
@@ -14,19 +15,26 @@ use sottomano_panel_nodes::{
     group_indicators::node_tree::{NodeAction, NodeStateMessage, PanelNode},
     group_menus::group_menu_state::StoredNodeStates,
 };
-use sottomano_surfaces::background_runtime::clock::Clock;
-use sottomano_system_readings::system_protocol_clients::dbus_desktop_buses::DesktopBuses;
+use sottomano_surfaces::background_runtime::{background_work::pushed_subscription, clock::Clock};
+use sottomano_system_readings::{
+    Source,
+    system_protocol_clients::dbus_desktop_buses::{DesktopBuses, SystemBus},
+};
 use sottomano_toml_config::Config;
 use sottomano_top_center_zone::{
     TopCenterMessage,
     agenda_menu::{
+        location_group::LocationMessage,
         menu_routing::AgendaMenuMessage,
         session_focus_group::{FocusSignal, SessionFocusMessage, TrackerMessage},
+        weather_group::WeatherMessage,
     },
 };
 use sottomano_top_end_zone::{
-    TopEndMessage, display_menu::menu_routing::DisplayMenuMessage,
-    gaming_menu::menu_routing::GamingMenuMessage, home_menu::menu_routing::HomeMenuMessage,
+    TopEndMessage,
+    display_menu::{dark_mode_group::DarkModeMessage, menu_routing::DisplayMenuMessage},
+    gaming_menu::menu_routing::GamingMenuMessage,
+    home_menu::menu_routing::HomeMenuMessage,
     media_menu::menu_routing::MediaMenuMessage,
     session_power_menu::menu_routing::SessionPowerMenuMessage,
 };
@@ -39,6 +47,7 @@ use super::PanelMenus;
 
 #[derive(Debug, Clone)]
 pub enum PanelMenusMessage {
+    Location(Result<Arc<LocationUpdate>, <LocationUpdate as Source>::SourceError>),
     TopStart(TopStartMessage),
     TopCenter(TopCenterMessage),
     TopEnd(TopEndMessage),
@@ -133,6 +142,43 @@ impl PanelMenus {
         clock: Clock,
     ) -> NodeAction<PanelMenusMessage> {
         match message {
+            PanelMenusMessage::Location(delivery) => {
+                let dark_mode_fix = self
+                    .top_end
+                    .update(
+                        TopEndMessage::Display(DisplayMenuMessage::DarkMode(
+                            DarkModeMessage::LocationFix(delivery.clone()),
+                        )),
+                        config,
+                        clock,
+                        (),
+                    )
+                    .map(PanelMenusMessage::TopEnd);
+                self.location.receive_pushed(delivery);
+                NodeAction::Batch(vec![
+                    dark_mode_fix,
+                    self.top_center
+                        .update(
+                            TopCenterMessage::Agenda(AgendaMenuMessage::Location(
+                                LocationMessage::LocationRenewed,
+                            )),
+                            config,
+                            clock,
+                            &self.location,
+                        )
+                        .map(PanelMenusMessage::TopCenter),
+                    self.top_center
+                        .update(
+                            TopCenterMessage::Agenda(AgendaMenuMessage::Weather(
+                                WeatherMessage::LocationRenewed,
+                            )),
+                            config,
+                            clock,
+                            &self.location,
+                        )
+                        .map(PanelMenusMessage::TopCenter),
+                ])
+            }
             PanelMenusMessage::BottomEnd(BottomEndMessage::Session(
                 SessionMenuMessage::IdlePause(IdlePauseMessage::ScreenPowerChangedByIdleAction(
                     edge,
@@ -147,7 +193,7 @@ impl PanelMenus {
                     )),
                     config,
                     clock,
-                    (),
+                    &self.location,
                 )
                 .map(PanelMenusMessage::TopCenter),
             PanelMenusMessage::TopStart(message) => self
@@ -156,7 +202,7 @@ impl PanelMenus {
                 .map(PanelMenusMessage::TopStart),
             PanelMenusMessage::TopCenter(message) => self
                 .top_center
-                .update(message, config, clock, ())
+                .update(message, config, clock, &self.location)
                 .map(PanelMenusMessage::TopCenter),
             PanelMenusMessage::TopEnd(message) => self
                 .top_end
@@ -175,7 +221,12 @@ impl PanelMenus {
                     .update(TopStartMessage::Shared(shared.clone()), config, clock, ())
                     .map(PanelMenusMessage::TopStart),
                 self.top_center
-                    .update(TopCenterMessage::Shared(shared.clone()), config, clock, ())
+                    .update(
+                        TopCenterMessage::Shared(shared.clone()),
+                        config,
+                        clock,
+                        &self.location,
+                    )
                     .map(PanelMenusMessage::TopCenter),
                 self.top_end
                     .update(TopEndMessage::Shared(shared.clone()), config, clock, ())
@@ -201,7 +252,7 @@ impl PanelMenus {
                 .subscription(config, ())
                 .map(PanelMenusMessage::TopStart),
             self.top_center
-                .subscription(config, ())
+                .subscription(config, &self.location)
                 .map(PanelMenusMessage::TopCenter),
             self.top_end
                 .subscription(config, ())
@@ -217,6 +268,8 @@ impl PanelMenus {
 
     pub fn bus_subscription(&self, buses: &DesktopBuses) -> Subscription<PanelMenusMessage> {
         Subscription::batch([
+            pushed_subscription::<LocationUpdate>(SystemBus::from(buses))
+                .map(PanelMenusMessage::Location),
             self.top_end
                 .display
                 .bus_subscription(buses)
