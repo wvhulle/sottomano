@@ -100,6 +100,7 @@ fn install_tracing_subscriber() -> io::Result<()> {
 }
 
 pub(crate) const MIGRATION_FAILED_EXIT_CODE: u8 = 78;
+pub(crate) const BUS_LOST_EXIT_CODE: u8 = 79;
 
 #[derive(Debug, thiserror::Error)]
 pub enum ShellFailure {

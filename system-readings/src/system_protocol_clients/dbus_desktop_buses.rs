@@ -1,12 +1,16 @@
 use std::{
     collections::HashMap,
-    fmt::Display,
+    fmt::{Display, Formatter, Result as FmtResult},
     future::ready,
     hash::{Hash, Hasher},
     pin::pin,
 };
 
-use futures::{Stream, StreamExt, future::select, stream};
+use futures::{
+    Stream, StreamExt,
+    future::{Either, select},
+    stream,
+};
 use zbus::{
     fdo::{self, DBusProxy, IntrospectableProxy},
     names::BusName,
@@ -79,8 +83,9 @@ impl From<fdo::Error> for BusReadError {
     }
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub enum DesktopBusLink {
+    #[default]
     Disconnected,
     Connected(DesktopBuses),
 }
@@ -116,10 +121,13 @@ impl DesktopBuses {
         }
     }
 
-    async fn closed(&self) {
+    async fn closed(&self) -> Bus {
         let session = pin!(self.session.closed());
         let system = pin!(self.system.closed());
-        select(session, system).await;
+        match select(session, system).await {
+            Either::Left(_) => Bus::Session,
+            Either::Right(_) => Bus::System,
+        }
     }
 
     fn unique_names(&self) -> [Option<&str>; 2] {
@@ -232,7 +240,15 @@ pub struct OnBus<Bus, BusInputs> {
 #[derive(Debug, Clone)]
 pub enum DesktopBusEvent {
     Connected(DesktopBuses),
-    Disconnected,
+    Closed(ClosedBus),
+}
+
+#[derive(Debug, Clone, thiserror::Error)]
+#[error("the {bus} D-Bus connection closed (session {session_name}, system {system_name})")]
+pub struct ClosedBus {
+    pub bus: Bus,
+    pub session_name: String,
+    pub system_name: String,
 }
 
 pub fn desktop_bus_events() -> impl Stream<Item = Result<DesktopBusEvent, zbus::Error>> + Send {
@@ -242,10 +258,18 @@ pub fn desktop_bus_events() -> impl Stream<Item = Result<DesktopBusEvent, zbus::
 async fn connected_until_closed()
 -> zbus::Result<impl Stream<Item = zbus::Result<DesktopBusEvent>> + Send> {
     let buses = DesktopBuses::connect().await?;
+    let [session_name, system_name] = buses
+        .unique_names()
+        .map(|name| name.unwrap_or_default().to_owned());
+    tracing::info!(session = %session_name, system = %system_name, "desktop buses connected");
     let connected = DesktopBusEvent::Connected(buses.clone());
     let disconnected = async move {
-        buses.closed().await;
-        DesktopBusEvent::Disconnected
+        let bus = buses.closed().await;
+        DesktopBusEvent::Closed(ClosedBus {
+            bus,
+            session_name,
+            system_name,
+        })
     };
     Ok(stream::iter([connected])
         .chain(stream::once(disconnected))
@@ -276,6 +300,15 @@ impl OwnerProcess {
 pub enum Bus {
     Session,
     System,
+}
+
+impl Display for Bus {
+    fn fmt(&self, formatter: &mut Formatter<'_>) -> FmtResult {
+        formatter.write_str(match self {
+            Bus::Session => "session",
+            Bus::System => "system",
+        })
+    }
 }
 
 pub fn name_owned(

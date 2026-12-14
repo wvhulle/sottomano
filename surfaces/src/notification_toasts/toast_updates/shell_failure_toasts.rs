@@ -69,28 +69,6 @@ impl<Routed: ToastLayerHost> NotificationLayer<Routed> {
     }
 
     #[must_use]
-    pub fn bus_failure_toast(
-        &self,
-        failure: &zbus::Error,
-        raised_at: SystemTime,
-    ) -> ToastContent<Routed> {
-        let toast_id = self.fresh_shell_toast_id();
-        let data = NotificationData {
-            severity: Severity::Critical,
-            body: NotificationBody::from(ToastBody::from(html! {
-                "Widgets that read D-Bus stay empty."
-                pre { (failure.to_string()) }
-            })),
-            ..NotificationData::shell_notification(toast_id, "Could not connect to the D-Bus buses")
-        };
-        ToastContent::shell_failure(
-            data,
-            Routed::from(PopupMessage::CopyText(failure.to_string())),
-            raised_at,
-        )
-    }
-
-    #[must_use]
     pub fn change_watch_failure_toast(
         &self,
         stopped_watch: StoppedChangeWatch,

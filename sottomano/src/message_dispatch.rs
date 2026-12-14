@@ -1,3 +1,5 @@
+use std::process;
+
 use iced::Task;
 use sottomano_compositor_model::compositor_backend::CompositorBackend;
 use sottomano_panel_menus::panel_menus::menu_routing::PanelMenusMessage;
@@ -8,11 +10,11 @@ use sottomano_surfaces::{
 };
 use sottomano_system_readings::{
     desktop_windows_apps::desktop_entry_changes,
-    system_protocol_clients::dbus_desktop_buses::{DesktopBusEvent, DesktopBusLink},
+    system_protocol_clients::dbus_desktop_buses::{ClosedBus, DesktopBusEvent, DesktopBusLink},
 };
 
 use crate::{
-    desktop_panels::panel_slot_drag::ShellDrag, desktop_shell::DesktopShell,
+    BUS_LOST_EXIT_CODE, desktop_panels::panel_slot_drag::ShellDrag, desktop_shell::DesktopShell,
     screen_outputs::monitor_surfaces::SurfaceRole, shell_message::Message,
 };
 
@@ -103,20 +105,10 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
                     self.desktop_buses.clone(),
                 )))
             }
-            Message::DesktopBus(Ok(DesktopBusEvent::Disconnected)) => {
-                tracing::warn!("desktop buses: connection closed, reconnecting");
-                self.desktop_buses = DesktopBusLink::Disconnected;
-                self.update_panel_menus(PanelMenusMessage::Shared(NodeStateMessage::Buses(
-                    DesktopBusLink::Disconnected,
-                )))
+            Message::DesktopBus(Ok(DesktopBusEvent::Closed(closed))) => {
+                stop_on_bus_loss(&BusLoss::Closed(closed))
             }
-            Message::DesktopBus(Err(failure)) => {
-                tracing::error!("desktop buses: {failure}");
-                let failure_toast = self
-                    .notifications
-                    .bus_failure_toast(&failure, self.clock.wall);
-                self.admit_toast(failure_toast)
-            }
+            Message::DesktopBus(Err(failure)) => stop_on_bus_loss(&BusLoss::ConnectFailed(failure)),
             Message::WorkspaceSwitcher(switcher_message) => {
                 self.update_workspace_switcher(switcher_message)
             }
@@ -164,4 +156,17 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
             | Message::ForgetLastOutput => Task::none(),
         }
     }
+}
+
+#[derive(Debug, thiserror::Error)]
+enum BusLoss {
+    #[error("could not connect to the desktop D-Bus: {0}")]
+    ConnectFailed(zbus::Error),
+    #[error(transparent)]
+    Closed(ClosedBus),
+}
+
+fn stop_on_bus_loss(loss: &BusLoss) -> ! {
+    tracing::error!(cause = %loss, "desktop D-Bus lost, the shell stops");
+    process::exit(i32::from(BUS_LOST_EXIT_CODE))
 }

@@ -309,6 +309,7 @@ where
     stream::iter(0_u64..)
         .then(move |finished_runs| async move {
             if finished_runs > 0 {
+                tracing::debug!(finished_runs, "source restarted after its stream ended");
                 yield_now().await;
                 sleep(retry_delay).await;
             }
