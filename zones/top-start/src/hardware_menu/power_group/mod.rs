@@ -143,6 +143,7 @@ impl PowerGroup {
                 BatteryCharge::icon_view(config, &self.battery)
             }
             LatestSourceValue::Awaiting
+            | LatestSourceValue::InputsMissing
             | LatestSourceValue::Absent(_)
             | LatestSourceValue::Failed(_) => IconGlyph::from(Phosphor::Plug(Weight::Regular))
                 .view(config.theme.font.icon_size_px, text_color),
@@ -160,6 +161,7 @@ impl PowerGroup {
             }
             (
                 LatestSourceValue::Awaiting
+                | LatestSourceValue::InputsMissing
                 | LatestSourceValue::Absent(_)
                 | LatestSourceValue::Failed(_),
                 DrawPlacement::PanelItem,
@@ -169,6 +171,7 @@ impl PowerGroup {
                 .map(PowerMessage::PowerProfile),
             (
                 LatestSourceValue::Awaiting
+                | LatestSourceValue::InputsMissing
                 | LatestSourceValue::Absent(_)
                 | LatestSourceValue::Failed(_),
                 _,

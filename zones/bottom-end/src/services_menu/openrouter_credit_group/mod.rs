@@ -90,7 +90,7 @@ impl OpenRouterCreditGroup {
         let row_state = |name| IndicatorState::from(state.row_key(NodeName::fixed(name)));
         Self {
             system_bus: BusLink::Disconnected,
-            spend: LatestSourceValue::default(),
+            spend: LatestSourceValue::keyed_by_secret(&management_key),
             credit_spend: CreditSpend {
                 state: IndicatorState {
                     alerting: AlertDeclaration::Declared,
@@ -99,13 +99,13 @@ impl OpenRouterCreditGroup {
             },
             strict_budget: StrictBudget {
                 system_bus: BusLink::Disconnected,
-                budget: LatestSourceValue::default(),
+                budget: LatestSourceValue::keyed_by_secret(&management_key),
                 management_key: management_key.clone(),
                 state: row_state(OpenRouterStrictBudget::NAME),
             },
             best_models: BestModels {
                 system_bus: BusLink::Disconnected,
-                rankings: LatestSourceValue::default(),
+                rankings: LatestSourceValue::keyed_by_secret(&management_key),
                 management_key: management_key.clone(),
                 state: row_state(OpenRouterModelRankings::NAME),
             },

@@ -96,14 +96,14 @@ impl ClaudeUsageGroup {
             models: LatestSourceValue::default(),
             usage_windows: UsageWindowsRow {
                 system_bus: BusLink::Disconnected,
-                windows: LatestSourceValue::default(),
+                windows: LatestSourceValue::keyed_by_secret(&credentials),
                 credentials: credentials.clone(),
                 state: alerting_state(ClaudeUsageWindows::NAME),
             },
             enterprise_spend: EnterpriseSpendRow {
                 system_bus: BusLink::Disconnected,
-                spend: LatestSourceValue::default(),
-                organization: LatestSourceValue::default(),
+                spend: LatestSourceValue::keyed_by_secret(&credentials),
+                organization: LatestSourceValue::keyed_by_secret(&credentials),
                 credentials: credentials.clone(),
                 state: alerting_state(ClaudeEnterpriseSpend::NAME),
             },

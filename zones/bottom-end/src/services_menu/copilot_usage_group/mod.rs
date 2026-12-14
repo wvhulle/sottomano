@@ -101,7 +101,7 @@ impl CopilotUsageGroup {
             cli: LatestSourceValue::default(),
             metered_quota: CopilotMeteredQuota {
                 system_bus: BusLink::Disconnected,
-                metered: LatestSourceValue::default(),
+                metered: LatestSourceValue::keyed_by_secret(&gh_auth_token),
                 gh_auth_token: gh_auth_token.clone(),
                 state: IndicatorState {
                     alerting: AlertDeclaration::Declared,
@@ -110,7 +110,7 @@ impl CopilotUsageGroup {
             },
             free_quota: CopilotFreeQuota {
                 system_bus: BusLink::Disconnected,
-                free: LatestSourceValue::default(),
+                free: LatestSourceValue::keyed_by_secret(&gh_auth_token),
                 gh_auth_token,
                 state: row_state(CopilotFree::NAME),
             },

@@ -64,7 +64,9 @@ impl<'node, Value: Source> From<&'node LatestSourceValue<Value>> for NodeValue<'
             LatestSourceValue::Current { value, .. } => NodeValue::Fresh(value),
             LatestSourceValue::Stale { value, .. } => NodeValue::Stale(value),
             LatestSourceValue::Awaiting => NodeValue::Missing(MissingCause::Awaiting),
-            LatestSourceValue::Absent(_) => NodeValue::Missing(MissingCause::Absent),
+            LatestSourceValue::InputsMissing | LatestSourceValue::Absent(_) => {
+                NodeValue::Missing(MissingCause::Absent)
+            }
             LatestSourceValue::Failed(_) => NodeValue::Missing(MissingCause::Failed),
         }
     }

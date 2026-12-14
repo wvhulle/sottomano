@@ -81,11 +81,11 @@ impl CaldavGroup {
             system_bus: BusLink::Disconnected,
             password: secrets.caldav_password.clone(),
             upcoming_events: UpcomingEvents {
-                events: LatestSourceValue::default(),
+                events: LatestSourceValue::keyed_by_secret(&secrets.caldav_password),
                 state: row_state(UpcomingEventList::NAME),
             },
             open_tasks: OpenTasks {
-                tasks: LatestSourceValue::default(),
+                tasks: LatestSourceValue::keyed_by_secret(&secrets.caldav_password),
                 state: row_state(OpenTaskList::NAME),
             },
             state,

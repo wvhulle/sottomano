@@ -98,6 +98,7 @@ impl<'card> HoverCardContent<'card> {
             | SectionBadge::PushPoll { .. }
             | SectionBadge::ReadOnce
             | SectionBadge::Expected
+            | SectionBadge::Unread
             | SectionBadge::Failed => TextPresence::Shown,
             SectionBadge::Shell => return self,
         };

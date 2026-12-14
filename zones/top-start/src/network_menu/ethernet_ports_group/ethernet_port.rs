@@ -406,6 +406,10 @@ impl PanelNode for EthernetPortGroup {
             }
             EthernetPortMessage::RoutedGateways(delivery) => {
                 self.routed_gateways.receive_pushed(delivery);
+                match self.routed_gateways.get() {
+                    Some(_) => self.gateway_latencies.inputs_found(),
+                    None => self.gateway_latencies.inputs_missing(),
+                }
                 NodeAction::None
             }
             EthernetPortMessage::GatewayLatencies(delivery) => {

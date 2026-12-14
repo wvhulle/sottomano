@@ -289,6 +289,15 @@ impl PanelNode for LlamaServerGroup {
             }
             LlamaServerMessage::GgufCard(delivery) => {
                 self.model_cards.gguf_card.receive_read_once(delivery);
+                match self
+                    .model_cards
+                    .gguf_card
+                    .get()
+                    .and_then(GgufModelCard::base_model_repository)
+                {
+                    Some(_) => self.model_cards.base_model_card.inputs_found(),
+                    None => self.model_cards.base_model_card.inputs_missing(),
+                }
                 NodeAction::None
             }
             LlamaServerMessage::BaseModelCard(delivery) => {

@@ -334,6 +334,10 @@ impl PanelNode for ReachabilityGroup {
         match message {
             ReachabilityMessage::Uplink(delivery) => {
                 self.uplink.receive_pushed(delivery);
+                match self.uplink.get() {
+                    Some(_) => self.throughput.inputs_found(),
+                    None => self.throughput.inputs_missing(),
+                }
                 NodeAction::None
             }
             ReachabilityMessage::Throughput(delivery) => {

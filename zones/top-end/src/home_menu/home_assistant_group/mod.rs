@@ -79,8 +79,8 @@ impl HomeAssistantGroup {
     #[must_use]
     pub fn new(access_token: StoredSecret) -> Self {
         Self {
+            home: LatestSourceValue::keyed_by_secret(&access_token),
             access_token,
-            home: LatestSourceValue::default(),
             area_groups: BTreeMap::new(),
             restored: RestoredStates::default(),
             state: GroupState::from(IndicatorGroupIdentity::sole(

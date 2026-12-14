@@ -175,7 +175,12 @@ impl IncusInstancesGroup {
                     listings: listings.clone(),
                 })
                 .collect(),
-            Some(LatestSourceValue::Awaiting | LatestSourceValue::Absent(_)) | None => Vec::new(),
+            Some(
+                LatestSourceValue::Awaiting
+                | LatestSourceValue::InputsMissing
+                | LatestSourceValue::Absent(_),
+            )
+            | None => Vec::new(),
         }
     }
 

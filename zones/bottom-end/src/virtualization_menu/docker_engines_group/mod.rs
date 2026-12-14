@@ -155,7 +155,7 @@ impl DockerEnginesGroup {
                 }]
             }
             Some(LatestSourceValue::Absent(_)) => Vec::new(),
-            Some(LatestSourceValue::Awaiting) | None => {
+            Some(LatestSourceValue::Awaiting | LatestSourceValue::InputsMissing) | None => {
                 match self.listings.get(&engine.socket_path) {
                     _ if self.probe_availability(engine) == Some(Availability::Unavailable) => {
                         Vec::new()

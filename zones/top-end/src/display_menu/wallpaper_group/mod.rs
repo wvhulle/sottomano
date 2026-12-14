@@ -79,7 +79,7 @@ impl WallpaperGroup {
         let row_state = |name| IndicatorState::from(state.row_key(NodeName::fixed(name)));
         Self {
             system_bus: BusLink::Disconnected,
-            lookup: LatestSourceValue::default(),
+            lookup: LatestSourceValue::keyed_by_secret(&secrets.unsplash_access_key),
             unsplash_key: secrets.unsplash_access_key.clone(),
             wallpaper_lookup: WallpaperLookup {
                 state: row_state(wallpaper_lookup::WALLPAPER_LOOKUP_NAME),

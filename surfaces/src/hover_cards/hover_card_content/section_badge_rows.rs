@@ -69,6 +69,7 @@ impl HoverCardContent<'_> {
             SectionBadge::Loading => {
                 dim_labelled("loading", Phosphor::HourglassMedium(Weight::Regular))
             }
+            SectionBadge::Unread => dim_labelled("unread", Phosphor::Prohibit(Weight::Regular)),
             SectionBadge::Shell => dim_labelled("shell", Phosphor::Desktop(Weight::Regular)),
             SectionBadge::Failed => labelled(
                 self.small_text("failed".to_owned())

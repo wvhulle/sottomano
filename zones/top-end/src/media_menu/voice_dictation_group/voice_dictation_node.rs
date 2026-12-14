@@ -264,6 +264,10 @@ impl PanelNode for VoiceDictationGroup {
             }
             VoiceDictationMessage::Engine(delivery) => {
                 self.engine.receive_pushed(delivery);
+                match self.row_input().model_repository() {
+                    Some(_) => self.model_card.inputs_found(),
+                    None => self.model_card.inputs_missing(),
+                }
                 let Some(speech) = self.engine.get() else {
                     return NodeAction::None;
                 };

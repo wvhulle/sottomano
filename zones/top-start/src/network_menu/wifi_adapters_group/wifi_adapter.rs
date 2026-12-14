@@ -306,6 +306,10 @@ impl PanelNode for WifiAdapterGroup {
             }
             WifiAdapterMessage::RoutedGateways(delivery) => {
                 self.routed_gateways.receive_pushed(delivery);
+                match self.routed_gateways.get() {
+                    Some(_) => self.gateway_latencies.inputs_found(),
+                    None => self.gateway_latencies.inputs_missing(),
+                }
                 NodeAction::None
             }
             WifiAdapterMessage::GatewayLatencies(delivery) => {

@@ -14,6 +14,7 @@ impl<SourceValue: Source> From<&LatestSourceValue<SourceValue>> for DiscoveryFre
             LatestSourceValue::Stale { .. } => DiscoveryFreshness::Stale,
             LatestSourceValue::Current { .. }
             | LatestSourceValue::Awaiting
+            | LatestSourceValue::InputsMissing
             | LatestSourceValue::Absent(_)
             | LatestSourceValue::Failed(_) => DiscoveryFreshness::Current,
         }

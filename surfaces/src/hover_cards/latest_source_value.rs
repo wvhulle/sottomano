@@ -4,6 +4,7 @@ use sottomano_system_readings::{
     PolledSource, PushPolledSource, PushedSource, ReadOnceSource, Source, SourcePresence,
     source_loops::SamplingNeed,
 };
+use sottomano_toml_config::secrets::StoredSecret;
 
 use crate::{
     background_runtime::clock::Clock,
@@ -26,6 +27,7 @@ pub enum CommandOutcome<S: Source> {
 pub enum LatestSourceValue<S: Source> {
     #[default]
     Awaiting,
+    InputsMissing,
     Absent(S::SourceError),
     Failed(S::SourceError),
     #[non_exhaustive]
@@ -85,12 +87,31 @@ enum HeldOrMissing<'held, S> {
 }
 
 impl<S: Source> LatestSourceValue<S> {
+    #[must_use]
+    pub fn keyed_by_secret(secret: &StoredSecret) -> Self {
+        match secret {
+            StoredSecret::Present(_) => LatestSourceValue::Awaiting,
+            StoredSecret::Absent => LatestSourceValue::InputsMissing,
+        }
+    }
+
+    pub fn inputs_missing(&mut self) {
+        *self = LatestSourceValue::InputsMissing;
+    }
+
+    pub fn inputs_found(&mut self) {
+        if let LatestSourceValue::InputsMissing = self {
+            *self = LatestSourceValue::Awaiting;
+        }
+    }
+
     pub fn get(&self) -> Option<&S> {
         match self {
             LatestSourceValue::Current { value, .. } | LatestSourceValue::Stale { value, .. } => {
                 Some(value)
             }
             LatestSourceValue::Awaiting
+            | LatestSourceValue::InputsMissing
             | LatestSourceValue::Absent(_)
             | LatestSourceValue::Failed(_) => None,
         }
@@ -108,6 +129,7 @@ impl<S: Source> LatestSourceValue<S> {
         match self {
             LatestSourceValue::Failed(read_failure) => Some(read_failure),
             LatestSourceValue::Awaiting
+            | LatestSourceValue::InputsMissing
             | LatestSourceValue::Absent(_)
             | LatestSourceValue::Current { .. }
             | LatestSourceValue::Stale { .. } => None,
@@ -141,6 +163,7 @@ impl<S: Source> LatestSourceValue<S> {
                 error: read_failure,
             },
             LatestSourceValue::Awaiting
+            | LatestSourceValue::InputsMissing
             | LatestSourceValue::Absent(_)
             | LatestSourceValue::Failed(_) => LatestSourceValue::Failed(read_failure),
         }
@@ -173,6 +196,7 @@ impl<S: Source> LatestSourceValue<S> {
             ) => LatestSourceValue::Failed(refusal),
             (
                 unheld @ (LatestSourceValue::Awaiting
+                | LatestSourceValue::InputsMissing
                 | LatestSourceValue::Absent(_)
                 | LatestSourceValue::Failed(_)),
                 _,
@@ -191,6 +215,9 @@ impl<S: Source> LatestSourceValue<S> {
                 badge: SectionBadge::Failed,
             }),
             LatestSourceValue::Awaiting => HeldOrMissing::Missing(Section::loading_source(title)),
+            LatestSourceValue::InputsMissing => {
+                HeldOrMissing::Missing(Section::unread_source(title))
+            }
             LatestSourceValue::Absent(read_failure) | LatestSourceValue::Failed(read_failure) => {
                 HeldOrMissing::Missing(Section::failed_source(title, read_failure.to_string()))
             }
@@ -216,7 +243,7 @@ impl<S: Source> LatestSourceValue<S> {
 fn badge_strength_rank(badge: SectionBadge) -> u8 {
     match badge {
         SectionBadge::Failed => 0,
-        SectionBadge::Loading => 1,
+        SectionBadge::Loading | SectionBadge::Unread => 1,
         SectionBadge::Expected => 2,
         SectionBadge::ReadOnce => 3,
         SectionBadge::Poll { .. } => 4,
@@ -231,6 +258,7 @@ fn polled_every(badge: SectionBadge) -> Duration {
         SectionBadge::Poll { period, .. } | SectionBadge::PushPoll { period, .. } => period,
         SectionBadge::Failed
         | SectionBadge::Loading
+        | SectionBadge::Unread
         | SectionBadge::Expected
         | SectionBadge::ReadOnce
         | SectionBadge::Push

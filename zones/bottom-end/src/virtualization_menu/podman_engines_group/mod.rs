@@ -132,7 +132,12 @@ impl PodmanEnginesGroup {
                     failure_text: read_failure.to_string(),
                 }]
             }
-            Some(LatestSourceValue::Awaiting | LatestSourceValue::Absent(_)) | None => Vec::new(),
+            Some(
+                LatestSourceValue::Awaiting
+                | LatestSourceValue::InputsMissing
+                | LatestSourceValue::Absent(_),
+            )
+            | None => Vec::new(),
         }
     }
 

@@ -101,6 +101,8 @@ pub enum SectionBadge {
     #[non_exhaustive]
     Loading,
     #[non_exhaustive]
+    Unread,
+    #[non_exhaustive]
     Failed,
     #[non_exhaustive]
     Shell,
@@ -127,6 +129,17 @@ impl Section {
                 content: SectionContent::Drawn(SectionWidget::drawn(
                     |card: &HoverCardContent<'_>| card.loading_placeholder(),
                 )),
+            },
+        }
+    }
+
+    pub(crate) fn unread_source(source_name: &'static str) -> Self {
+        Section {
+            title: source_name,
+            badge: SectionBadge::Unread,
+            body: SectionBody {
+                caption: Caption::Uncaptioned,
+                content: SectionContent::Table(dictionary_table([])),
             },
         }
     }
