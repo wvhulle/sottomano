@@ -15,8 +15,17 @@ use iced::{
 use super::keyboard_moves::MenuKeyMoves;
 use crate::popovers::MenuRowEmphasis;
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum DeeperArrow {
+    Right,
+    Left,
+}
+
 enum KeyResponse<Message> {
-    MovesCursor(MenuKeyMoves<Message>),
+    MovesCursor {
+        moves: MenuKeyMoves<Message>,
+        deeper_arrow: DeeperArrow,
+    },
     ClicksRow,
 }
 
@@ -28,10 +37,14 @@ struct MenuKeyHandler<'view, Message> {
 pub(super) fn moved_by_keyboard<'view, Message: Clone + 'view>(
     content: Element<'view, Message>,
     moves: MenuKeyMoves<Message>,
+    deeper_arrow: DeeperArrow,
 ) -> Element<'view, Message> {
     Element::new(MenuKeyHandler {
         content,
-        response: KeyResponse::MovesCursor(moves),
+        response: KeyResponse::MovesCursor {
+            moves,
+            deeper_arrow,
+        },
     })
 }
 
@@ -182,7 +195,11 @@ impl<Message: Clone> Widget<Message, Theme, iced::Renderer> for MenuKeyHandler<'
             shell,
             viewport,
         );
-        let KeyResponse::MovesCursor(moves) = &self.response else {
+        let KeyResponse::MovesCursor {
+            moves,
+            deeper_arrow,
+        } = &self.response
+        else {
             return;
         };
         let Some(named) = pressed_key else {
@@ -194,8 +211,15 @@ impl<Message: Clone> Widget<Message, Theme, iced::Renderer> for MenuKeyHandler<'
         let messages = match named {
             Named::ArrowUp => &moves.up,
             Named::ArrowDown => &moves.down,
-            Named::ArrowRight | Named::Enter | Named::Space => &moves.into,
-            Named::ArrowLeft => &moves.out,
+            Named::Enter | Named::Space => &moves.into,
+            Named::ArrowRight => match deeper_arrow {
+                DeeperArrow::Right => &moves.into,
+                DeeperArrow::Left => &moves.out,
+            },
+            Named::ArrowLeft => match deeper_arrow {
+                DeeperArrow::Right => &moves.out,
+                DeeperArrow::Left => &moves.into,
+            },
             _ => return,
         };
         if messages.is_empty() {

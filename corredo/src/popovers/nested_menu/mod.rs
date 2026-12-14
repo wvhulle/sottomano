@@ -24,7 +24,7 @@ mod menu_builder;
 mod menu_entries;
 mod submenu_header;
 
-use keyboard_handler::moved_by_keyboard;
+use keyboard_handler::{DeeperArrow, moved_by_keyboard};
 use keyboard_moves::menu_key_moves;
 use menu_builder::MenuBuilder;
 pub use menu_entries::{MenuEntry, MenuItem, MenuSubmenu};
@@ -228,6 +228,11 @@ where
             return None;
         }
         let key_moves = menu_key_moves(&entries, &state.open_submenus, &on_action);
+        let deeper_arrow = match (presentation.layout, chrome.orientation.direction) {
+            (NestedMenuLayout::Cascading, CascadeDirection::Leftward) => DeeperArrow::Left,
+            (NestedMenuLayout::Cascading, CascadeDirection::Rightward)
+            | (NestedMenuLayout::Accordion, _) => DeeperArrow::Right,
+        };
         let builder = MenuBuilder {
             state,
             presentation,
@@ -244,7 +249,7 @@ where
             NestedMenuLayout::Accordion => builder.accordion_surfaces(entries),
         };
         Some(NestedMenuSurfaces {
-            primary: moved_by_keyboard(primary, key_moves),
+            primary: moved_by_keyboard(primary, key_moves, deeper_arrow),
             satellites,
         })
     }

@@ -34,8 +34,8 @@ The recordings use fixtures, so the numbers are made up.
 | Hold Super+Ctrl | Shows a letter on each menu icon of the focused output. |
 | Super+Ctrl+letter | Opens that menu; pressing it again closes it. |
 | Up, Down | Moves to the previous or next group or indicator. |
-| Right | Enters the open group. |
-| Left | Returns to the group. |
+| Arrow toward the submenus | Enters the open group. |
+| Arrow away from them | Returns to the group. |
 | Enter, Space | Presses the selected indicator. |
 | Escape | Closes the menu. |
 
