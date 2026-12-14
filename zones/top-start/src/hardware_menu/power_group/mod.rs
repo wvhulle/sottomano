@@ -208,7 +208,7 @@ impl PowerGroup {
                 placed(
                     &self.power_profile.state,
                     self.power_profile
-                        .view(config, clock, place, (), &self.state)
+                        .view(config, clock, place, &self.battery, &self.state)
                         .map(PowerMessage::PowerProfile),
                 )
             }),
@@ -465,7 +465,7 @@ impl PowerGroup {
             name if *name == self.power_profile.name() => {
                 Some(
                     self.power_profile
-                        .hover_card(config, clock, (), &self.state),
+                        .hover_card(config, clock, &self.battery, &self.state),
                 )
             }
             name if *name == self.battery_charge.name() => {

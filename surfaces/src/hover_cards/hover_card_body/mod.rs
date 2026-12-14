@@ -144,7 +144,8 @@ impl Section {
         }
     }
 
-    pub(crate) fn failed_source(source_name: &'static str, failure_text: String) -> Self {
+    #[must_use]
+    pub fn failed_source(source_name: &'static str, failure_text: String) -> Self {
         Section {
             title: source_name,
             badge: SectionBadge::Failed,

@@ -61,7 +61,6 @@ pub enum PowerProfileMessage {
     Control(ProfileControlMessage),
     Slider(ControlMessage),
     SwitchToProfile(Profile),
-    BatteryObserved(Box<LatestSourceValue<Battery>>),
     CpuTuning(Result<Arc<CpuTuning>, <CpuTuning as Source>::SourceError>),
     State(NodeStateMessage),
 }
@@ -124,7 +123,7 @@ impl PowerProfile {
 
 impl PanelNode for PowerProfile {
     type Message = PowerProfileMessage;
-    type FromParent<'parent> = ();
+    type FromParent<'parent> = &'parent LatestSourceValue<Battery>;
     type ParentState<'parent> = &'parent GroupState;
 
     fn view<'node>(
@@ -132,12 +131,12 @@ impl PanelNode for PowerProfile {
         config: &'node Config,
         _clock: Clock,
         placement: DrawPlacement,
-        _from_parent: Self::FromParent<'node>,
+        from_parent: Self::FromParent<'node>,
         parent_state: Self::ParentState<'node>,
     ) -> Element<'node, PowerProfileMessage> {
         match placement {
             DrawPlacement::MenuRow(layout) | DrawPlacement::MenuHeader(layout) => self
-                .gestures(config, ())
+                .gestures(config, from_parent)
                 .menu_row(MenuRow::new(
                     MenuRowContent::new(self.name().to_string())
                         .icon(move |_engagement| self.icon_view(config))
@@ -207,11 +206,6 @@ impl PanelNode for PowerProfile {
             PowerProfileMessage::SwitchToProfile(profile) => commit_profile_switch(profile)
                 .map(PowerProfileMessage::Control)
                 .into(),
-            PowerProfileMessage::BatteryObserved(battery) => self
-                .profile
-                .observe_battery(*battery, clock.instant)
-                .map(PowerProfileMessage::Control)
-                .into(),
             PowerProfileMessage::CpuTuning(delivery) => {
                 self.cpu_tuning.receive_pushed(delivery);
                 NodeAction::None
@@ -261,7 +255,7 @@ impl CardedNode for PowerProfile {
     ) -> HoverCard {
         let sections: Vec<Section> = {
             self.profile
-                .sections()
+                .sections(from_parent)
                 .into_iter()
                 .chain(once(self.cpu_tuning.section(cpu_tuning_section)))
                 .collect()

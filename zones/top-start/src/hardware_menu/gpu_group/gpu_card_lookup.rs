@@ -1,23 +1,36 @@
 use sottomano_panel_nodes::group_indicators::node_tree::CardedNode;
 use sottomano_surfaces::{
-    background_runtime::clock::Clock, hover_cards::hover_card_body::shown_hover_card::HoverCard,
+    background_runtime::clock::Clock,
+    hover_cards::{
+        hover_card_body::shown_hover_card::HoverCard, latest_source_value::LatestSourceValue,
+    },
     indicator_group_identity::NodeName,
 };
+use sottomano_system_readings::cpu_memory_compute::pci_gpu_samples::GpuDiscovery;
 use sottomano_toml_config::Config;
 
-use super::gpu_card::GpuCard;
+use super::{gpu_card::GpuCard, gpu_load::GpuLoadFromParent};
 
 impl GpuCard {
-    pub fn card(&self, row: &NodeName, config: &Config, clock: Clock) -> Option<HoverCard> {
+    pub fn card(
+        &self,
+        discovery: &LatestSourceValue<GpuDiscovery>,
+        row: &NodeName,
+        config: &Config,
+        clock: Clock,
+    ) -> Option<HoverCard> {
         let headline_name = self.gpu_load.name();
         let row = self.state.headline_row(row, &headline_name);
         match row {
-            name if *name == self.gpu_load.name() => {
-                Some(
-                    self.gpu_load
-                        .hover_card(config, clock, &self.device, &self.state),
-                )
-            }
+            name if *name == self.gpu_load.name() => Some(self.gpu_load.hover_card(
+                config,
+                clock,
+                GpuLoadFromParent {
+                    device: &self.device,
+                    discovery,
+                },
+                &self.state,
+            )),
             name if *name == self.gpu_core_clock.name() => {
                 Some(
                     self.gpu_core_clock

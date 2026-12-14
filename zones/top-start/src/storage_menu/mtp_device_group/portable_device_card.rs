@@ -31,11 +31,11 @@ use sottomano_system_readings::portable_media_devices::{
 use sottomano_toml_config::Config;
 
 use super::device_storage::{
-    AccessKind, DeviceAccessRow, access_kinds, used_gauge, whole_device_used_percent,
+    AccessKind, DeviceAccessFromParent, DeviceAccessRow, access_kinds, used_gauge,
+    whole_device_used_percent,
 };
 
 pub struct PortableDeviceCard {
-    pub devices: LatestSourceValue<PortableMediaDevices>,
     pub device: PortableMediaDevice,
     pub access_rows: Vec<DeviceAccessRow>,
     pub stored: RestoredStates,
@@ -56,13 +56,8 @@ impl From<NodeStateMessage> for PortableDeviceMessage {
 
 impl PortableDeviceCard {
     #[must_use]
-    pub fn new(
-        devices: LatestSourceValue<PortableMediaDevices>,
-        device: PortableMediaDevice,
-        identity: IndicatorGroupIdentity,
-    ) -> Self {
+    pub fn new(device: PortableMediaDevice, identity: IndicatorGroupIdentity) -> Self {
         Self {
-            devices,
             device,
             access_rows: Vec::new(),
             stored: RestoredStates::Unrestored,
@@ -70,12 +65,7 @@ impl PortableDeviceCard {
         }
     }
 
-    pub fn reconcile_rows(
-        &mut self,
-        devices: LatestSourceValue<PortableMediaDevices>,
-        device: PortableMediaDevice,
-    ) {
-        self.devices = devices;
+    pub fn reconcile_rows(&mut self, device: PortableMediaDevice) {
         self.device = device;
         let mut previous_rows = mem::take(&mut self.access_rows);
         let group_state = &self.state;
@@ -135,11 +125,13 @@ impl PortableDeviceCard {
 
     pub fn rows_view<'node>(
         &'node self,
+        devices: &'node LatestSourceValue<PortableMediaDevices>,
         config: &'node Config,
         clock: Clock,
         layout: MenuRowLayout,
     ) -> Vec<MenuItem<'node, PortableDeviceMessage>> {
         self.placed_rows(
+            devices,
             config,
             clock,
             DrawPlacement::MenuRow(layout),
@@ -150,6 +142,7 @@ impl PortableDeviceCard {
 
     fn placed_rows<'node, Placed>(
         &'node self,
+        devices: &'node LatestSourceValue<PortableMediaDevices>,
         config: &'node Config,
         clock: Clock,
         place: DrawPlacement,
@@ -164,7 +157,16 @@ impl PortableDeviceCard {
                 placed(
                     &access_row.state,
                     access_row
-                        .view(config, clock, place, self, &self.state)
+                        .view(
+                            config,
+                            clock,
+                            place,
+                            DeviceAccessFromParent {
+                                device: &self.device,
+                                devices,
+                            },
+                            &self.state,
+                        )
                         .map(move |message| PortableDeviceMessage::Access(kind.clone(), message)),
                 )
             })
@@ -174,7 +176,7 @@ impl PortableDeviceCard {
 
 impl PanelNode for PortableDeviceCard {
     type Message = PortableDeviceMessage;
-    type FromParent<'parent> = ();
+    type FromParent<'parent> = &'parent LatestSourceValue<PortableMediaDevices>;
     type ParentState<'parent> = ();
 
     fn view<'node>(
@@ -182,7 +184,7 @@ impl PanelNode for PortableDeviceCard {
         config: &'node Config,
         clock: Clock,
         placement: DrawPlacement,
-        _from_parent: Self::FromParent<'node>,
+        devices: Self::FromParent<'node>,
         _parent_state: Self::ParentState<'node>,
     ) -> Element<'node, PortableDeviceMessage> {
         fn icon_view<'node>(config: &Config) -> Element<'node, PortableDeviceMessage> {
@@ -205,13 +207,14 @@ impl PanelNode for PortableDeviceCard {
                             config,
                             clock,
                             DrawPlacement::Handle(Engagement::default()),
-                            (),
+                            devices,
                             (),
                         ))
                         .group_view(&self.state, config)
                     })
                     .into_iter()
                     .chain(self.placed_rows(
+                        devices,
                         config,
                         clock,
                         DrawPlacement::PanelItem,
@@ -266,10 +269,26 @@ impl PortableDeviceCard {
         NodeName::Named(self.device.name.clone().into())
     }
 
-    pub fn card(&self, config: &Config, clock: Clock, row: &NodeName) -> Option<HoverCard> {
+    pub fn card(
+        &self,
+        devices: &LatestSourceValue<PortableMediaDevices>,
+        config: &Config,
+        clock: Clock,
+        row: &NodeName,
+    ) -> Option<HoverCard> {
         self.access_rows
             .iter()
             .find(|access_row| access_row.kind.row_name() == *row)
-            .map(|access_row| access_row.hover_card(config, clock, self, &self.state))
+            .map(|access_row| {
+                access_row.hover_card(
+                    config,
+                    clock,
+                    DeviceAccessFromParent {
+                        device: &self.device,
+                        devices,
+                    },
+                    &self.state,
+                )
+            })
     }
 }

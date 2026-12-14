@@ -27,14 +27,14 @@ use sottomano_surfaces::{
 };
 use sottomano_system_readings::{
     Source,
-    cpu_memory_compute::pci_gpu_samples::{GpuRuntimePower, GpuSnapshot, PciBusId},
+    cpu_memory_compute::pci_gpu_samples::{GpuDiscovery, GpuRuntimePower, GpuSnapshot, PciBusId},
 };
 use sottomano_toml_config::Config;
 
 use super::{
     gpu_clock_speed::{GpuCoreClock, GpuCoreClockMessage},
     gpu_device_access::{GpuDevice, GpuDeviceAccess},
-    gpu_load::GpuLoad,
+    gpu_load::{GpuLoad, GpuLoadFromParent},
     gpu_memory_use::{GPU_MEMORY_NAME, GpuMemoryUse, GpuMemoryUseMessage},
     gpu_power::GpuPower,
     gpu_temperature::{GPU_TEMPERATURE_NAME, GpuTemperature},
@@ -121,11 +121,13 @@ impl GpuCard {
 
     pub fn rows_view<'node>(
         &'node self,
+        discovery: &'node LatestSourceValue<GpuDiscovery>,
         config: &'node Config,
         clock: Clock,
         layout: MenuRowLayout,
     ) -> Vec<MenuItem<'node, GpuCardMessage>> {
         self.placed_rows(
+            discovery,
             config,
             clock,
             DrawPlacement::MenuRow(layout),
@@ -136,6 +138,7 @@ impl GpuCard {
 
     fn placed_rows<'node, Placed>(
         &'node self,
+        discovery: &'node LatestSourceValue<GpuDiscovery>,
         config: &'node Config,
         clock: Clock,
         place: DrawPlacement,
@@ -147,7 +150,16 @@ impl GpuCard {
                 placed(
                     &self.gpu_load.state,
                     self.gpu_load
-                        .view(config, clock, place, &self.device, &self.state)
+                        .view(
+                            config,
+                            clock,
+                            place,
+                            GpuLoadFromParent {
+                                device: &self.device,
+                                discovery,
+                            },
+                            &self.state,
+                        )
                         .map(GpuCardMessage::GpuLoad),
                 )
             }),
@@ -256,7 +268,7 @@ impl GpuCard {
 
 impl PanelNode for GpuCard {
     type Message = GpuCardMessage;
-    type FromParent<'parent> = ();
+    type FromParent<'parent> = &'parent LatestSourceValue<GpuDiscovery>;
     type ParentState<'parent> = ();
 
     fn view<'node>(
@@ -264,7 +276,7 @@ impl PanelNode for GpuCard {
         config: &'node Config,
         clock: Clock,
         placement: DrawPlacement,
-        _from_parent: Self::FromParent<'node>,
+        discovery: Self::FromParent<'node>,
         _parent_state: Self::ParentState<'node>,
     ) -> Element<'node, GpuCardMessage> {
         fn icon_view<'node>(config: &Config) -> Element<'node, GpuCardMessage> {
@@ -287,13 +299,14 @@ impl PanelNode for GpuCard {
                             config,
                             clock,
                             DrawPlacement::Handle(Engagement::default()),
-                            (),
+                            discovery,
                             (),
                         ))
                         .group_view(&self.state, config)
                     })
                     .into_iter()
                     .chain(self.placed_rows(
+                        discovery,
                         config,
                         clock,
                         DrawPlacement::PanelItem,

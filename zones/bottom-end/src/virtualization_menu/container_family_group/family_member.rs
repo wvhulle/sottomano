@@ -31,10 +31,21 @@ pub enum MemberLabel {
 
 pub struct FamilyMemberRow<Family: ContainerFamily> {
     pub member: Family::Member,
-    pub listings: LatestSourceValue<Family::Listings>,
-    pub detail: LatestSourceValue<Family::Detail>,
     pub state: IndicatorState,
 }
+
+pub struct FamilyReadings<'parent, Family: ContainerFamily> {
+    pub listings: &'parent LatestSourceValue<Family::Listings>,
+    pub detail: &'parent LatestSourceValue<Family::Detail>,
+}
+
+impl<Family: ContainerFamily> Clone for FamilyReadings<'_, Family> {
+    fn clone(&self) -> Self {
+        *self
+    }
+}
+
+impl<Family: ContainerFamily> Copy for FamilyReadings<'_, Family> {}
 
 #[derive(Debug, Clone)]
 pub enum FamilyMemberMessage {
@@ -58,8 +69,12 @@ impl<Family: ContainerFamily> FamilyMemberRow<Family> {
         )
     }
 
-    pub fn value_view<'node>(&self, config: &Config) -> Element<'node, FamilyMemberMessage> {
-        let power_glyph = self.gestures(config, ()).power_glyph();
+    pub fn value_view<'node>(
+        &self,
+        config: &Config,
+        family_readings: FamilyReadings<'_, Family>,
+    ) -> Element<'node, FamilyMemberMessage> {
+        let power_glyph = self.gestures(config, family_readings).power_glyph();
         match Family::member_label(&self.member) {
             MemberLabel::Labeled(label) => power_switched(
                 config,
@@ -73,7 +88,7 @@ impl<Family: ContainerFamily> FamilyMemberRow<Family> {
 
 impl<Family: ContainerFamily> PanelNode for FamilyMemberRow<Family> {
     type Message = FamilyMemberMessage;
-    type FromParent<'parent> = ();
+    type FromParent<'parent> = FamilyReadings<'parent, Family>;
     type ParentState<'parent> = &'parent GroupState;
 
     fn view<'node>(
@@ -81,12 +96,12 @@ impl<Family: ContainerFamily> PanelNode for FamilyMemberRow<Family> {
         config: &'node Config,
         _clock: Clock,
         placement: DrawPlacement,
-        _from_parent: Self::FromParent<'node>,
+        from_parent: Self::FromParent<'node>,
         parent_state: Self::ParentState<'node>,
     ) -> Element<'node, FamilyMemberMessage> {
         match placement {
             DrawPlacement::MenuRow(layout) | DrawPlacement::MenuHeader(layout) => self
-                .gestures(config, ())
+                .gestures(config, from_parent)
                 .menu_row(MenuRow::new(
                     MenuRowContent::new(self.name().to_string())
                         .icon(glyph_looks(
@@ -94,15 +109,15 @@ impl<Family: ContainerFamily> PanelNode for FamilyMemberRow<Family> {
                             Family::member_look(&self.member),
                             config.theme.font.icon_size_px,
                         ))
-                        .value(self.value_view(config))
+                        .value(self.value_view(config, from_parent))
                         .toggles(self.state.toggles(config, parent_state)),
                 ))
                 .view(layout, menu_metrics(config)),
             DrawPlacement::PanelItem => PanelItem::new(self.icon_view(config))
-                .value(self.value_view(config))
-                .pressed_by(self.gestures(config, ()))
+                .value(self.value_view(config, from_parent))
+                .pressed_by(self.gestures(config, from_parent))
                 .view(&self.state, parent_state, config),
-            DrawPlacement::Handle(_) => self.value_view(config),
+            DrawPlacement::Handle(_) => self.value_view(config, from_parent),
         }
     }
 
@@ -154,8 +169,14 @@ impl<Family: ContainerFamily> CardedNode for FamilyMemberRow<Family> {
         from_parent: Self::FromParent<'node>,
         _parent_state: Self::ParentState<'node>,
     ) -> HoverCard {
-        let sections =
-            { Family::member_sections(&self.member, &self.listings, &self.detail, clock) };
+        let sections = {
+            Family::member_sections(
+                &self.member,
+                from_parent.listings,
+                from_parent.detail,
+                clock,
+            )
+        };
         self.gestures(config, from_parent).hover_card(sections)
     }
 }

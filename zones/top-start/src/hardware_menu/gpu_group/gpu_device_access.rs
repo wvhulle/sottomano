@@ -1,13 +1,13 @@
 use sottomano_panel_nodes::group_indicators::node_tree::{MissingCause, NodeValue};
 use sottomano_surfaces::hover_cards::{
-    hover_card_body::{Caption, Section, SectionBody, SectionContent},
+    hover_card_body::{Section, SectionBody},
     latest_source_value::LatestSourceValue,
 };
 use sottomano_system_readings::{
     Source,
     cpu_memory_compute::pci_gpu_samples::{
-        Error as GpuHandleError, GpuClockSpeed, GpuDiscovery, GpuHandle, GpuMemory, GpuModel,
-        GpuPowerDraw, GpuPowerReading, GpuRuntimePower, GpuSnapshot, GpuTemperatureReading,
+        Error as GpuHandleError, GpuClockSpeed, GpuHandle, GpuMemory, GpuModel, GpuPowerDraw,
+        GpuPowerReading, GpuRuntimePower, GpuSnapshot, GpuTemperatureReading,
     },
 };
 
@@ -24,7 +24,6 @@ pub enum GpuDeviceAccess {
 }
 
 pub struct GpuDevice {
-    pub discovery: LatestSourceValue<GpuDiscovery>,
     pub model: GpuModel,
     pub access: GpuDeviceAccess,
     pub runtime_power: GpuRuntimePower,
@@ -56,11 +55,7 @@ impl GpuDevice {
         match &self.access {
             GpuDeviceAccess::Readable { snapshot, .. } => snapshot.section(describe),
             GpuDeviceAccess::Unreadable { handle_failure } => {
-                self.discovery
-                    .titled_section(GpuSnapshot::NAME, |_| SectionBody {
-                        caption: Caption::Uncaptioned,
-                        content: SectionContent::Paragraph(handle_failure.to_string()),
-                    })
+                Section::failed_source(GpuSnapshot::NAME, handle_failure.to_string())
             }
         }
     }

@@ -51,9 +51,7 @@ pub struct PowerProfileControl {
     pub control: SliderControl,
     pub status: LatestSourceValue<ProfileStatus>,
     conditions: LatestSourceValue<Conditions>,
-    battery: LatestSourceValue<Battery>,
     profile_models: DrainModelLearning,
-    estimates: HashMap<Profile, Option<Estimate>>,
 }
 
 enum DrainModelLearning {
@@ -82,9 +80,7 @@ impl Default for PowerProfileControl {
                 .glyph(|value, _| profile_face(Profile::nearest_position_profile(value))),
             status: LatestSourceValue::default(),
             conditions: LatestSourceValue::default(),
-            battery: LatestSourceValue::default(),
             profile_models: DrainModelLearning::NotLoaded,
-            estimates: HashMap::new(),
         }
     }
 }
@@ -129,7 +125,6 @@ impl PowerProfileControl {
                     self.control
                         .update(ControlMessage::Sample(profile.position()));
                 }
-                self.recompute();
             }
             ProfileControlMessage::Conditions(delivery) => {
                 self.conditions.receive_polled(delivery, clock);
@@ -139,7 +134,6 @@ impl PowerProfileControl {
                     models,
                     spacing: SampleSpacing::Interrupted,
                 };
-                self.recompute();
             }
             ProfileControlMessage::ControlCommitted(control_message) => {
                 return self.update_control(control_message);
@@ -173,16 +167,10 @@ impl PowerProfileControl {
 
     pub fn observe_battery(
         &mut self,
-        battery: LatestSourceValue<Battery>,
+        battery: &Battery,
         now: Instant,
     ) -> Task<ProfileControlMessage> {
-        let task = match battery.get() {
-            Some(value) => self.learn(value, now),
-            None => Task::none(),
-        };
-        self.battery = battery;
-        self.recompute();
-        task
+        self.learn(battery, now)
     }
 
     fn drain_sample(&self, battery: &Battery) -> Option<DrainSample> {
@@ -227,8 +215,11 @@ impl PowerProfileControl {
         Task::future(load_power_regressions(serial.to_string())).map(ProfileControlMessage::Loaded)
     }
 
-    fn drain_estimates(&self) -> Option<HashMap<Profile, Option<Estimate>>> {
-        let battery = self.battery.get()?;
+    fn drain_estimates(
+        &self,
+        battery: &LatestSourceValue<Battery>,
+    ) -> Option<HashMap<Profile, Option<Estimate>>> {
+        let battery = battery.get()?;
         let &conditions = self.conditions.get()?;
         let DrainModelLearning::Learning { models, .. } = &self.profile_models else {
             return None;
@@ -242,10 +233,6 @@ impl PowerProfileControl {
             conditions,
             models,
         ))
-    }
-
-    fn recompute(&mut self) {
-        self.estimates = self.drain_estimates().unwrap_or_default();
     }
 
     pub fn expected_draw(&self) -> LaptopDrawEstimate {
@@ -269,21 +256,21 @@ impl PowerProfileControl {
         }
     }
 
-    pub fn active_estimate(&self) -> Option<Estimate> {
-        self.estimates
+    pub fn active_estimate(&self, battery: &LatestSourceValue<Battery>) -> Option<Estimate> {
+        self.drain_estimates(battery)?
             .get(&self.active_profile()?)
             .copied()
             .flatten()
     }
 
-    pub fn sections(&self) -> Vec<Section> {
+    pub fn sections(&self, battery: &LatestSourceValue<Battery>) -> Vec<Section> {
         let active = LabeledValue::new("Active", self.control.readout_cell());
-        let battery_life = (!self.estimates.is_empty()).then(|| {
+        let battery_life = self.drain_estimates(battery).map(|estimates| {
             combined_section(
                 "Battery life",
-                &self.battery,
+                battery,
                 &self.conditions,
-                |_battery, _conditions| self.battery_life_section(),
+                |_battery, _conditions| self.battery_life_section(&estimates),
             )
         });
         once(
@@ -294,7 +281,7 @@ impl PowerProfileControl {
         .collect()
     }
 
-    fn battery_life_section(&self) -> SectionBody {
+    fn battery_life_section(&self, estimates: &HashMap<Profile, Option<Estimate>>) -> SectionBody {
         let active_profile = Profile::nearest_position_profile(
             self.control.expanding_slider.synced_value.shown_value(),
         );
@@ -306,7 +293,7 @@ impl PowerProfileControl {
                 ProfileActivity::Inactive
             },
             forecast: Forecast::estimated_or(
-                self.estimates.get(&profile).copied().flatten(),
+                estimates.get(&profile).copied().flatten(),
                 Unforecastable::NoDrainHistory,
             ),
         });

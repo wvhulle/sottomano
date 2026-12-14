@@ -30,8 +30,6 @@ use sottomano_system_readings::portable_media_devices::{
 };
 use sottomano_toml_config::{Config, severity::Severity};
 
-use super::portable_device_card::PortableDeviceCard;
-
 const LOCKED_INDICATOR_NAME: &str = "Device lock";
 const HELD_INDICATOR_NAME: &str = "Device access";
 
@@ -205,9 +203,15 @@ impl DeviceAccessRow {
     }
 }
 
+#[derive(Clone, Copy)]
+pub struct DeviceAccessFromParent<'parent> {
+    pub device: &'parent PortableMediaDevice,
+    pub devices: &'parent LatestSourceValue<PortableMediaDevices>,
+}
+
 impl PanelNode for DeviceAccessRow {
     type Message = NodeStateMessage;
-    type FromParent<'parent> = &'parent PortableDeviceCard;
+    type FromParent<'parent> = DeviceAccessFromParent<'parent>;
     type ParentState<'parent> = &'parent GroupState;
 
     fn view<'node>(
@@ -222,14 +226,14 @@ impl PanelNode for DeviceAccessRow {
             DrawPlacement::MenuRow(layout) | DrawPlacement::MenuHeader(layout) => MenuRow::new(
                 MenuRowContent::new(self.kind.row_name().to_string())
                     .icon(move |_engagement| self.icon_view(config))
-                    .value(self.value_view(config, &from_parent.device))
+                    .value(self.value_view(config, from_parent.device))
                     .toggles(self.state.toggles(config, parent_state)),
             )
             .view(layout, menu_metrics(config)),
             DrawPlacement::PanelItem => PanelItem::new(self.icon_view(config))
-                .value(self.value_view(config, &from_parent.device))
+                .value(self.value_view(config, from_parent.device))
                 .view(&self.state, parent_state, config),
-            DrawPlacement::Handle(_) => self.value_view(config, &from_parent.device),
+            DrawPlacement::Handle(_) => self.value_view(config, from_parent.device),
         }
     }
 
@@ -257,6 +261,6 @@ impl CardedNode for DeviceAccessRow {
         _parent_state: Self::ParentState<'node>,
     ) -> HoverCard {
         self.gestures(config, from_parent)
-            .hover_card(self.sections(&from_parent.devices, &from_parent.device))
+            .hover_card(self.sections(from_parent.devices, from_parent.device))
     }
 }

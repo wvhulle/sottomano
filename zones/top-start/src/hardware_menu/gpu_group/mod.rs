@@ -129,7 +129,6 @@ impl GpuGroup {
                         gpu.bus.bus_address.clone(),
                     ),
                     GpuDevice {
-                        discovery: self.discovery.clone(),
                         model: gpu.model.clone(),
                         access: match &gpu.handle {
                             Ok(handle) => GpuDeviceAccess::Readable {
@@ -197,8 +196,14 @@ impl GpuGroup {
                 let instance_key = card.bus.clone();
                 CascadeGroup {
                     identity: card.state.identity.clone(),
-                    header: card.view(config, clock, DrawPlacement::MenuHeader(layout), (), ()),
-                    rows: card.rows_view(config, clock, layout),
+                    header: card.view(
+                        config,
+                        clock,
+                        DrawPlacement::MenuHeader(layout),
+                        &self.discovery,
+                        (),
+                    ),
+                    rows: card.rows_view(&self.discovery, config, clock, layout),
                 }
                 .map(move |message| GpuMessage::Instance(instance_key.clone(), message))
             })
@@ -218,7 +223,7 @@ impl GpuGroup {
             .values()
             .find(|card| card.state.identity == *identity)
         {
-            Some(card) => card.card(row, config, clock),
+            Some(card) => card.card(&self.discovery, row, config, clock),
             None => None,
         }
     }
@@ -242,7 +247,7 @@ impl PanelNode for GpuGroup {
             DrawPlacement::PanelItem => {
                 return Row::with_children(self.awake_cards().map(|card| {
                     let instance_key = card.bus.clone();
-                    card.view(config, clock, DrawPlacement::PanelItem, (), ())
+                    card.view(config, clock, DrawPlacement::PanelItem, &self.discovery, ())
                         .map(move |message| GpuMessage::Instance(instance_key.clone(), message))
                 }))
                 .into();
@@ -251,8 +256,14 @@ impl PanelNode for GpuGroup {
         };
         Column::with_children(self.awake_cards().map(|card| {
             let bus = card.bus.clone();
-            card.view(config, clock, DrawPlacement::MenuHeader(layout), (), ())
-                .map(move |message| GpuMessage::Instance(bus.clone(), message))
+            card.view(
+                config,
+                clock,
+                DrawPlacement::MenuHeader(layout),
+                &self.discovery,
+                (),
+            )
+            .map(move |message| GpuMessage::Instance(bus.clone(), message))
         }))
         .into()
     }

@@ -1,6 +1,6 @@
 use std::sync::Arc;
 
-use sottomano_panel_nodes::group_indicators::node_tree::{CardedNode, NodeAction, PanelNode};
+use sottomano_panel_nodes::group_indicators::node_tree::{CardedNode, NodeAction};
 use sottomano_surfaces::background_runtime::clock::Clock;
 use sottomano_system_readings::{Source, battery_power_profiles::upower_battery_state::Battery};
 use sottomano_toml_config::Config;
@@ -29,13 +29,11 @@ impl PowerGroup {
             .map(PowerMessage::ChargeCurveLoaded);
         let observed = self
             .power_profile
-            .update(
-                PowerProfileMessage::BatteryObserved(Box::new(self.battery.clone())),
-                config,
-                clock,
-                &self.state,
-            )
-            .map(PowerMessage::PowerProfile);
+            .profile
+            .observe_battery(battery, clock.instant)
+            .map(|control_message| {
+                PowerMessage::PowerProfile(PowerProfileMessage::Control(control_message))
+            });
         let notices = match previous_connection {
             Some(previous) => charger_notices(
                 previous,
@@ -87,7 +85,7 @@ impl PowerGroup {
         NodeAction::Batch(
             [
                 learned.into(),
-                observed,
+                observed.into(),
                 charge_alert,
                 flow_alert,
                 time_alert,

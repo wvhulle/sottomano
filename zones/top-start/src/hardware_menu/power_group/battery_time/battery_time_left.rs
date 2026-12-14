@@ -38,7 +38,7 @@ pub fn battery_time(
     charge_curve: &BatteryTimeIndicator,
     profile: &PowerProfileControl,
 ) -> Option<BatteryTime> {
-    charge_curve.time_for(battery.get()?, profile.active_estimate())
+    charge_curve.time_for(battery.get()?, profile.active_estimate(battery))
 }
 
 #[derive(Debug, Clone)]

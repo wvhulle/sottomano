@@ -39,7 +39,7 @@ use sottomano_system_commands::sink_write_errors::GuestPowerError;
 use sottomano_system_readings::Source;
 use sottomano_toml_config::Config;
 
-pub use self::family_member::{FamilyMemberMessage, FamilyMemberRow, MemberLabel};
+pub use self::family_member::{FamilyMemberMessage, FamilyMemberRow, FamilyReadings, MemberLabel};
 use super::{
     reconciled_rows::reconciled_rows,
     row_power::{PowerHints, RowPower},
@@ -188,7 +188,7 @@ impl<Family: ContainerFamily> ContainerFamilyGroup<Family> {
                             config,
                             clock,
                             DrawPlacement::MenuRow(layout),
-                            (),
+                            self.family_readings(),
                             &self.state,
                         )
                         .map(move |message| ContainerFamilyMessage::Member(name.clone(), message)),
@@ -196,6 +196,13 @@ impl<Family: ContainerFamily> ContainerFamilyGroup<Family> {
                 )
             })
             .collect()
+    }
+
+    fn family_readings(&self) -> FamilyReadings<'_, Family> {
+        FamilyReadings {
+            listings: &self.listings,
+            detail: &self.detail,
+        }
     }
 
     fn reconcile_members(&mut self) -> NodeAction<ContainerFamilyMessage<Family>> {
@@ -208,18 +215,8 @@ impl<Family: ContainerFamily> ContainerFamilyGroup<Family> {
             &self.state,
             &self.restored,
             Family::member_name,
-            |kept: FamilyMemberRow<Family>, member| FamilyMemberRow {
-                member,
-                listings: self.listings.clone(),
-                detail: self.detail.clone(),
-                ..kept
-            },
-            |member, state| FamilyMemberRow {
-                member,
-                listings: self.listings.clone(),
-                detail: self.detail.clone(),
-                state,
-            },
+            |kept: FamilyMemberRow<Family>, member| FamilyMemberRow { member, ..kept },
+            |member, state| FamilyMemberRow { member, state },
         );
         NodeAction::None
     }
@@ -301,10 +298,16 @@ impl<Family: ContainerFamily> PanelNode for ContainerFamilyGroup<Family> {
                                 row.state.effective_pin(&self.state) == PinState::Pinned
                             })
                             .map(|(name, row)| {
-                                row.view(config, clock, DrawPlacement::PanelItem, (), &self.state)
-                                    .map(move |message| {
-                                        ContainerFamilyMessage::Member(name.clone(), message)
-                                    })
+                                row.view(
+                                    config,
+                                    clock,
+                                    DrawPlacement::PanelItem,
+                                    self.family_readings(),
+                                    &self.state,
+                                )
+                                .map(move |message| {
+                                    ContainerFamilyMessage::Member(name.clone(), message)
+                                })
                             }),
                     ),
                 )
@@ -403,6 +406,6 @@ impl<Family: ContainerFamily> ContainerFamilyGroup<Family> {
     pub fn card(&self, config: &Config, clock: Clock, row: &NodeName) -> Option<HoverCard> {
         self.members
             .get(&row.to_string())
-            .map(|member| member.hover_card(config, clock, (), &self.state))
+            .map(|member| member.hover_card(config, clock, self.family_readings(), &self.state))
     }
 }

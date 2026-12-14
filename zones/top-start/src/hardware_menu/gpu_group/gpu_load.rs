@@ -18,6 +18,7 @@ use sottomano_surfaces::{
     },
     hover_cards::{
         hover_card_body::{SectionBody, dictionary_table, shown_hover_card::HoverCard},
+        latest_source_value::LatestSourceValue,
         value_cells::LabeledValue,
         vendor_logo::VendorLogo,
     },
@@ -25,7 +26,10 @@ use sottomano_surfaces::{
     localized_text::localized_quantities::Quantity,
     shell_theme::{menu_row_metrics::menu_metrics, status_look::StatusLook},
 };
-use sottomano_system_readings::{Source, cpu_memory_compute::pci_gpu_samples::GpuSnapshot};
+use sottomano_system_readings::{
+    Source,
+    cpu_memory_compute::pci_gpu_samples::{GpuDiscovery, GpuSnapshot},
+};
 use sottomano_toml_config::Config;
 
 use super::gpu_device_access::GpuDevice;
@@ -72,9 +76,15 @@ impl GpuLoad {
     }
 }
 
+#[derive(Clone, Copy)]
+pub struct GpuLoadFromParent<'parent> {
+    pub device: &'parent GpuDevice,
+    pub discovery: &'parent LatestSourceValue<GpuDiscovery>,
+}
+
 impl PanelNode for GpuLoad {
     type Message = NodeStateMessage;
-    type FromParent<'parent> = &'parent GpuDevice;
+    type FromParent<'parent> = GpuLoadFromParent<'parent>;
     type ParentState<'parent> = &'parent GroupState;
 
     fn view<'node>(
@@ -85,18 +95,19 @@ impl PanelNode for GpuLoad {
         from_parent: Self::FromParent<'node>,
         parent_state: Self::ParentState<'node>,
     ) -> Element<'node, NodeStateMessage> {
+        let device = from_parent.device;
         match placement {
             DrawPlacement::MenuRow(layout) | DrawPlacement::MenuHeader(layout) => MenuRow::new(
                 MenuRowContent::new(self.name().to_string())
-                    .icon(move |_engagement| gpu_icon_view(from_parent, config))
-                    .value(Self::value_view(config, from_parent))
+                    .icon(move |_engagement| gpu_icon_view(device, config))
+                    .value(Self::value_view(config, device))
                     .toggles(self.state.toggles(config, parent_state)),
             )
             .view(layout, menu_metrics(config)),
-            DrawPlacement::PanelItem => PanelItem::new(gpu_icon_view(from_parent, config))
-                .value(Self::value_view(config, from_parent))
+            DrawPlacement::PanelItem => PanelItem::new(gpu_icon_view(device, config))
+                .value(Self::value_view(config, device))
                 .view(&self.state, parent_state, config),
-            DrawPlacement::Handle(_) => Self::value_view(config, from_parent),
+            DrawPlacement::Handle(_) => Self::value_view(config, device),
         }
     }
 
@@ -123,11 +134,11 @@ impl CardedNode for GpuLoad {
         from_parent: Self::FromParent<'node>,
         _parent_state: Self::ParentState<'node>,
     ) -> HoverCard {
-        let device = from_parent;
+        let device = from_parent.device;
         let load_section = device.snapshot_section(gpu_load_section);
         let sections = [
             load_section,
-            device
+            from_parent
                 .discovery
                 .titled_section("Hardware", |_| SectionBody::from(&device.model)),
         ];

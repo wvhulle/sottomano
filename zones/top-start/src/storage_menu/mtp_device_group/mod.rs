@@ -109,15 +109,10 @@ impl MtpDeviceGroup {
             .map(|device| device.instance_key.clone())
             .collect();
         let stored = &self.stored;
-        let discovered = &self.portable_devices;
         let cards = &mut self.cards;
         let reconciled = portable_devices.devices.iter().map(|device| {
             let card = cards.entry(device.instance_key.clone()).or_insert_with(|| {
-                PortableDeviceCard::new(
-                    discovered.clone(),
-                    device.clone(),
-                    device_group_identity(device),
-                )
+                PortableDeviceCard::new(device.clone(), device_group_identity(device))
             });
             let restored = match (stored, fresh_keys.contains(&device.instance_key)) {
                 (RestoredStates::Restored(stored), true) => card.update(
@@ -128,7 +123,7 @@ impl MtpDeviceGroup {
                 ),
                 (RestoredStates::Restored(_) | RestoredStates::Unrestored, _) => NodeAction::None,
             };
-            card.reconcile_rows(discovered.clone(), device.clone());
+            card.reconcile_rows(device.clone());
             instance_action(&device.instance_key, restored)
         });
         NodeAction::Batch(reconciled.collect())
@@ -178,8 +173,14 @@ impl MtpDeviceGroup {
                 let instance_key = card.device.instance_key.clone();
                 CascadeGroup {
                     identity: card.state.identity.clone(),
-                    header: card.view(config, clock, DrawPlacement::MenuHeader(layout), (), ()),
-                    rows: card.rows_view(config, clock, layout),
+                    header: card.view(
+                        config,
+                        clock,
+                        DrawPlacement::MenuHeader(layout),
+                        &self.portable_devices,
+                        (),
+                    ),
+                    rows: card.rows_view(&self.portable_devices, config, clock, layout),
                 }
                 .map(move |message| MtpDeviceMessage::Instance(instance_key.clone(), message))
             })
@@ -199,7 +200,7 @@ impl MtpDeviceGroup {
             .values()
             .find(|card| card.state.identity == *identity)
         {
-            Some(card) => card.card(config, clock, row),
+            Some(card) => card.card(&self.portable_devices, config, clock, row),
             None => None,
         }
     }
@@ -223,10 +224,14 @@ impl PanelNode for MtpDeviceGroup {
             DrawPlacement::PanelItem => {
                 return Row::with_children(self.cards.values().map(|card| {
                     let instance_key = card.device.instance_key.clone();
-                    card.view(config, clock, DrawPlacement::PanelItem, (), ())
-                        .map(move |message| {
-                            MtpDeviceMessage::Instance(instance_key.clone(), message)
-                        })
+                    card.view(
+                        config,
+                        clock,
+                        DrawPlacement::PanelItem,
+                        &self.portable_devices,
+                        (),
+                    )
+                    .map(move |message| MtpDeviceMessage::Instance(instance_key.clone(), message))
                 }))
                 .into();
             }
@@ -234,8 +239,14 @@ impl PanelNode for MtpDeviceGroup {
         };
         Column::with_children(self.cards.values().map(|card| {
             let instance_key = card.device.instance_key.clone();
-            card.view(config, clock, DrawPlacement::MenuHeader(layout), (), ())
-                .map(move |message| MtpDeviceMessage::Instance(instance_key.clone(), message))
+            card.view(
+                config,
+                clock,
+                DrawPlacement::MenuHeader(layout),
+                &self.portable_devices,
+                (),
+            )
+            .map(move |message| MtpDeviceMessage::Instance(instance_key.clone(), message))
         }))
         .into()
     }
