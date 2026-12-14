@@ -9,7 +9,7 @@ use sottomano_compositor_model::{
     compositor_backend::CompositorFeatureSupport,
     compositor_requests::CompositorRequest,
     compositor_styling_model::{
-        AppWindowLayout, CompositorStyling, EdgeShadowLook, HeatLevelBorder, MenuHintBind,
+        AppWindowLayout, CompositorStyling, EdgeShadowLook, HeatLevelBorder, ModifierBindSupport,
         ShellBlurDepth, StylingControl, WindowHeat,
     },
     compositor_window_state::CompositorWindowState,
@@ -51,7 +51,7 @@ pub enum CompositorStylingMessage {
     SwitchHeat(SwitchRowMessage),
     SwitchHeatLoaded(SwitchHeatVisibility),
     WindowTaggingProbed(CompositorFeatureSupport),
-    MenuHintBindProbed(MenuHintBind),
+    ModifierBindSupportProbed(ModifierBindSupport),
     StylingLoaded(CompositorStyling),
     RulesRendered(Result<String, String>),
     RulesWritten(Result<(), io::ErrorKind>),
@@ -270,6 +270,9 @@ impl CompositorStylingGroup {
         window_heat: impl Fn(u64) -> WindowHeat,
     ) -> NodeAction<CompositorStylingMessage> {
         let styling = self.requested_styling();
+        let trigger_saved = self
+            .rules_file
+            .adopt_hint_trigger(styling, config.group_menus.hint_trigger);
         let saved = self.switch_heat.reheat(
             self.control_support(StylingControl::SwitchHeatBorders),
             &mut self.rules_file,
@@ -284,7 +287,11 @@ impl CompositorStylingGroup {
             }
             CompositorFeatureSupport::Missing => NodeAction::None,
         };
-        NodeAction::Batch(vec![followed_rules_save(saved), retagged])
+        NodeAction::Batch(vec![
+            followed_rules_save(trigger_saved),
+            followed_rules_save(saved),
+            retagged,
+        ])
     }
 
     fn adopt_styling(&mut self, styling: CompositorStyling) {
@@ -306,13 +313,13 @@ impl CompositorStylingGroup {
         followed_rules_save(saved)
     }
 
-    pub(super) fn adopt_menu_hint_bind(
+    pub(super) fn adopt_modifier_bind_support(
         &mut self,
-        menu_hint_bind: MenuHintBind,
+        modifier_bind_support: ModifierBindSupport,
     ) -> NodeAction<CompositorStylingMessage> {
         let saved = self
             .rules_file
-            .adopt_menu_hint_bind(self.requested_styling(), menu_hint_bind);
+            .adopt_modifier_bind_support(self.requested_styling(), modifier_bind_support);
         followed_rules_save(saved)
     }
 

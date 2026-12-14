@@ -112,7 +112,7 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
                 self.follow_hint_modifiers(hint_modifiers);
                 Task::none()
             }
-            Message::HintedTopicPressed(topic) => self.toggle_hinted_topic(topic),
+            Message::HintLetterPressed(letter_press) => self.toggle_hinted_topic(letter_press),
             Message::CompositorRequestFailed(failure) => self.show_compositor_failure(&failure),
             Message::DesktopBus(Ok(DesktopBusEvent::Connected(buses))) => {
                 self.desktop_buses = DesktopBusLink::Connected(buses);

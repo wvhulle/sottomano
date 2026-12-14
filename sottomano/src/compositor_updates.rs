@@ -246,10 +246,15 @@ pub(crate) fn probed_window_tagging(compositor: &impl CompositorBackend) -> Task
     })
 }
 
-pub(crate) fn probed_menu_hint_bind(compositor: &impl CompositorBackend) -> Task<Message> {
-    Task::perform(compositor.menu_hint_bind(), |menu_hint_bind| {
-        compositor_styling_message(CompositorStylingMessage::MenuHintBindProbed(menu_hint_bind))
-    })
+pub(crate) fn probed_modifier_bind_support(compositor: &impl CompositorBackend) -> Task<Message> {
+    Task::perform(
+        compositor.modifier_bind_support(),
+        |modifier_bind_support| {
+            compositor_styling_message(CompositorStylingMessage::ModifierBindSupportProbed(
+                modifier_bind_support,
+            ))
+        },
+    )
 }
 
 fn compositor_styling_message(styling_message: CompositorStylingMessage) -> Message {

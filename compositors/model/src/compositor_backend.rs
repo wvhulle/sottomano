@@ -11,7 +11,7 @@ use crate::{
     compositor_output_facts::OutputInfo,
     compositor_requests::{CompositorRequest, CompositorRequestFailure},
     compositor_styling_model::{
-        CompositorRulesRendering, EdgeShadowRendering, MenuHintBind, StylingControl,
+        CompositorRulesRendering, EdgeShadowRendering, ModifierBindSupport, StylingControl,
     },
     compositor_window_state::CompositorUpdate,
 };
@@ -67,7 +67,8 @@ pub trait CompositorBackend: Clone + Debug + Send + Sync + 'static {
         request: CompositorRequest,
     ) -> impl Future<Output = Result<(), CompositorRequestFailure>> + Send + use<Self>;
 
-    fn menu_hint_bind(&self) -> impl Future<Output = MenuHintBind> + Send + use<Self>;
+    fn modifier_bind_support(&self)
+    -> impl Future<Output = ModifierBindSupport> + Send + use<Self>;
 
     fn rendered_rules(&self, rendering: &CompositorRulesRendering) -> Result<String, String>;
 

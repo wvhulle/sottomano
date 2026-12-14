@@ -1,5 +1,6 @@
 use std::{collections::BTreeSet, ops::RangeInclusive, path::PathBuf};
 
+pub use sottomano_toml_config::group_menus::MenuHintTrigger;
 use sottomano_toml_config::screen_edges::Position;
 
 use crate::compositor_backend::{CompositorBackend, CompositorFeatureSupport};
@@ -215,15 +216,16 @@ pub struct CompositorRulesRendering {
     pub styling: CompositorStyling,
     pub switch_heat: SwitchHeat,
     pub edge_shadow_look: EdgeShadowLook,
-    pub menu_hint_bind: MenuHintBind,
+    pub modifier_bind_support: ModifierBindSupport,
+    pub hint_trigger: MenuHintTrigger,
     pub control_program: PathBuf,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
-pub enum MenuHintBind {
+pub enum ModifierBindSupport {
+    ChordOnly,
     #[default]
-    ChordPress,
-    ModifierHold,
+    PressAndRelease,
 }
 
 pub const MENU_HINTS_SHOW: [&str; 3] = ["menus", "hints", "show"];

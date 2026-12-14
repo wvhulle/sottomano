@@ -6,8 +6,8 @@ use std::{
 use sottomano_compositor_model::{
     compositor_backend::CompositorFeatureSupport,
     compositor_styling_model::{
-        AppWindowLayout, CompositorStyling, CompositorStylingFacts, ShellBlurDepth,
-        StylingControlSupport,
+        AppWindowLayout, CompositorStyling, CompositorStylingFacts, MenuHintTrigger,
+        ShellBlurDepth, StylingControlSupport,
     },
 };
 
@@ -78,5 +78,24 @@ fn a_failed_write_is_reported_and_retried_by_an_identical_save() {
     assert!(matches!(
         rendered_by_shell(&mut rules, retried_save),
         SaveStep::StartWrite(_)
+    ));
+}
+
+#[test]
+fn a_changed_hint_trigger_renders_the_rules_again() {
+    let mut rules = rules_file_after_first_write();
+    let Ok(SaveStep::Render(rendering)) = rules.adopt_hint_trigger(styled(), MenuHintTrigger::Tap)
+    else {
+        panic!("a new hint trigger asks the shell to render the rules");
+    };
+    assert_eq!(rendering.hint_trigger, MenuHintTrigger::Tap);
+}
+
+#[test]
+fn an_unchanged_hint_trigger_renders_nothing() {
+    let mut rules = rules_file_after_first_write();
+    assert!(matches!(
+        rules.adopt_hint_trigger(styled(), MenuHintTrigger::Hold),
+        Ok(SaveStep::NothingInFlight)
     ));
 }

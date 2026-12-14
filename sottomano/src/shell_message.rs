@@ -23,9 +23,11 @@ use sottomano_panel_nodes::{
 use sottomano_surfaces::{
     background_runtime::layer_surfaces::SurfaceRequest,
     desktop_panels::panel_slot_drag::DragMessage,
-    hover_cards::{HoverCardMessage, PopupKind, PopupMessage, menu_key_hints::HintModifiers},
+    hover_cards::{
+        HoverCardMessage, PopupKind, PopupMessage,
+        menu_key_hints::{HintLetterPress, HintModifiers},
+    },
     icon_catalog::drawable_icon_catalog::CatalogMessage,
-    menu_handles::group_menu_topic::GroupMenuTopic,
     notification_toasts::{toast_messages::NotificationMessage, typing_under_cards::TypingSignal},
     window_list::{OutputWindowsMessage, window_preferences::WindowPreferenceMessage},
     workspace_switcher::{WorkspacesMessage, switcher_state::WorkspaceSwitcherMessage},
@@ -73,7 +75,7 @@ pub enum Message {
     PointerLeft,
     SurfacePressed(Id),
     MenuHintModifiers(HintModifiers),
-    HintedTopicPressed(GroupMenuTopic),
+    HintLetterPressed(HintLetterPress),
     HoverCardHideElapsed(PopupKind),
     HoverCardFadeElapsed,
     TypingUnderCards(TypingSignal),

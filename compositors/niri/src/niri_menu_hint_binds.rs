@@ -5,7 +5,7 @@ use std::{
 };
 
 use sottomano_compositor_model::compositor_styling_model::{
-    MENU_HINTS_HIDE, MENU_HINTS_SHOW, MenuHintBind,
+    MENU_HINTS_HIDE, MENU_HINTS_SHOW, MenuHintTrigger, ModifierBindSupport,
 };
 use tokio::{fs, process::Command};
 
@@ -22,36 +22,44 @@ fn spawn_action(control_program: &Path, arguments: [&str; 3]) -> String {
 }
 
 #[must_use]
-pub(crate) fn menu_hint_binds(menu_hint_bind: MenuHintBind, control_program: &Path) -> String {
-    let bind = match menu_hint_bind {
-        MenuHintBind::ModifierHold => format!(
-            "    Mod+Ctrl {{\n        press {{ {} }}\n        release {{ {} }}\n    }}\n",
-            spawn_action(control_program, MENU_HINTS_SHOW),
+pub(crate) fn menu_hint_binds(
+    modifier_bind_support: ModifierBindSupport,
+    hint_trigger: MenuHintTrigger,
+    control_program: &Path,
+) -> String {
+    let show = spawn_action(control_program, MENU_HINTS_SHOW);
+    let bind = match (modifier_bind_support, hint_trigger) {
+        (ModifierBindSupport::PressAndRelease, MenuHintTrigger::Hold) => format!(
+            "    Mod+Ctrl {{\n        press {{ {show} }}\n        release {{ {} }}\n    }}\n",
             spawn_action(control_program, MENU_HINTS_HIDE)
         ),
-        MenuHintBind::ChordPress => {
-            format!(
-                "    Mod+Ctrl+Space {{ {} }}\n",
-                spawn_action(control_program, MENU_HINTS_SHOW)
-            )
+        (ModifierBindSupport::PressAndRelease, MenuHintTrigger::Tap) => {
+            format!("    Mod+Ctrl {{\n        release {{ {show} }}\n    }}\n")
+        }
+        (ModifierBindSupport::ChordOnly, MenuHintTrigger::Hold | MenuHintTrigger::Tap) => {
+            format!("    Mod+Ctrl+Space {{ {show} }}\n")
         }
     };
     format!("binds {{\n{bind}}}\n")
 }
 
-pub(crate) async fn niri_menu_hint_bind() -> MenuHintBind {
+pub(crate) async fn niri_modifier_bind_support() -> ModifierBindSupport {
     let probe_path = temp_dir().join(format!(
         "sottomano-modifier-hold-probe-{}.kdl",
         process::id()
     ));
     if let Err(write_error) = fs::write(
         &probe_path,
-        menu_hint_binds(MenuHintBind::ModifierHold, &PathBuf::from("true")),
+        menu_hint_binds(
+            ModifierBindSupport::PressAndRelease,
+            MenuHintTrigger::Hold,
+            &PathBuf::from("true"),
+        ),
     )
     .await
     {
         tracing::warn!(error = %write_error, path = %probe_path.display(), "could not write the niri bind probe");
-        return MenuHintBind::ChordPress;
+        return ModifierBindSupport::ChordOnly;
     }
     let validation = Command::new("niri")
         .arg("validate")
@@ -63,17 +71,17 @@ pub(crate) async fn niri_menu_hint_bind() -> MenuHintBind {
         tracing::warn!(error = %remove_error, path = %probe_path.display(), "could not remove the niri bind probe");
     }
     match validation {
-        Ok(output) if output.status.success() => MenuHintBind::ModifierHold,
+        Ok(output) if output.status.success() => ModifierBindSupport::PressAndRelease,
         Ok(_) => {
             tracing::info!(
                 "niri has no modifier-only press and release binds; menu hints open with \
                  Super+Ctrl+Space"
             );
-            MenuHintBind::ChordPress
+            ModifierBindSupport::ChordOnly
         }
         Err(spawn_error) => {
             tracing::warn!(error = %spawn_error, "could not run niri validate");
-            MenuHintBind::ChordPress
+            ModifierBindSupport::ChordOnly
         }
     }
 }
@@ -84,10 +92,14 @@ mod tests {
 
     const CONTROL_PROGRAM: &str = "/run/sottomanoctl";
 
+    fn rendered(support: ModifierBindSupport, trigger: MenuHintTrigger) -> String {
+        menu_hint_binds(support, trigger, Path::new(CONTROL_PROGRAM))
+    }
+
     #[test]
-    fn modifier_hold_shows_on_press_and_hides_on_release() {
+    fn hold_shows_on_press_and_hides_on_release() {
         assert_eq!(
-            menu_hint_binds(MenuHintBind::ModifierHold, Path::new(CONTROL_PROGRAM)),
+            rendered(ModifierBindSupport::PressAndRelease, MenuHintTrigger::Hold),
             "binds {\n    Mod+Ctrl {\n        press { spawn \"/run/sottomanoctl\" \"menus\" \
              \"hints\" \"show\"; }\n        release { spawn \"/run/sottomanoctl\" \"menus\" \
              \"hints\" \"hide\"; }\n    }\n}\n"
@@ -95,11 +107,25 @@ mod tests {
     }
 
     #[test]
-    fn chord_press_shows_on_super_ctrl_space() {
+    fn tap_shows_on_a_clean_release() {
         assert_eq!(
-            menu_hint_binds(MenuHintBind::ChordPress, Path::new(CONTROL_PROGRAM)),
-            "binds {\n    Mod+Ctrl+Space { spawn \"/run/sottomanoctl\" \"menus\" \"hints\" \
-             \"show\"; }\n}\n"
+            rendered(ModifierBindSupport::PressAndRelease, MenuHintTrigger::Tap),
+            "binds {\n    Mod+Ctrl {\n        release { spawn \"/run/sottomanoctl\" \"menus\" \
+             \"hints\" \"show\"; }\n    }\n}\n"
+        );
+    }
+
+    #[test]
+    fn chord_only_shows_on_super_ctrl_space_for_either_trigger() {
+        let chord = "binds {\n    Mod+Ctrl+Space { spawn \"/run/sottomanoctl\" \"menus\" \
+                     \"hints\" \"show\"; }\n}\n";
+        assert_eq!(
+            rendered(ModifierBindSupport::ChordOnly, MenuHintTrigger::Hold),
+            chord
+        );
+        assert_eq!(
+            rendered(ModifierBindSupport::ChordOnly, MenuHintTrigger::Tap),
+            chord
         );
     }
 }

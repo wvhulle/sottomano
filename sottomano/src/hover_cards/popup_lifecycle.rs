@@ -13,6 +13,7 @@ use sottomano_surfaces::{
         hover_card_surfaces::{HideDue, HoverEffect},
         hover_card_transition::CardRetention,
         laid_out_anchors::WidgetLiveness,
+        menu_key_hints::MenuHints,
     },
     menu_handles::node_key::NodeKey,
     window_list::WindowInspection,
@@ -57,6 +58,7 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
                 }
             }
             HoverCardMessage::DismissHeldOpen => {
+                self.hover_card.menu_hints = MenuHints::Hidden;
                 if self.hover_card.menu.transition.shown_retention()
                     == CardRetention::UntilDismissed
                 {

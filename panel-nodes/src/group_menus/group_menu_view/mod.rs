@@ -8,7 +8,7 @@ use corredo::{
     transitions::ExpansionState,
 };
 use iced::{
-    Alignment, Background, Border, Element, Length, Padding,
+    Alignment, Background, Border, Element, Length,
     widget::{container, row, stack, text},
 };
 use sottomano_surfaces::{
@@ -29,7 +29,9 @@ use sottomano_surfaces::{
         status_look::StatusLook,
     },
 };
-use sottomano_toml_config::{Config, screen_edges::Position, severity::Severity};
+use sottomano_toml_config::{
+    Config, group_menus::MenuHintTrigger, screen_edges::Position, severity::Severity,
+};
 
 use crate::group_menus::group_menu_state::{GroupMenuTopic, NodeStates};
 
@@ -177,7 +179,12 @@ impl<'model> TopicMenuNode<'model> {
     pub fn handle_card(&self) -> HoverCard {
         HoverCard {
             keybinds: vec![KeyChordAction {
-                chord: format!("Super+Ctrl+{}", self.topic.hint_letter()),
+                chord: match self.config.group_menus.hint_trigger {
+                    MenuHintTrigger::Hold => format!("Super+Ctrl+{}", self.topic.hint_letter()),
+                    MenuHintTrigger::Tap => {
+                        format!("Super+Ctrl, then {}", self.topic.hint_letter())
+                    }
+                },
                 does: Cow::Owned(self.toggle_description()),
             }],
             ..HoverCard::new(
@@ -193,18 +200,19 @@ fn hint_letter_badge<'model, Message: 'model>(
     letter: char,
     config: &Config,
 ) -> Element<'model, Message> {
-    let letter_size_px = config.theme.font.small_text_size_px;
+    let diameter_px = config.theme.font.small_text_size_px;
     container(
         text(letter.to_string())
-            .size(letter_size_px)
+            .size(diameter_px * BADGE_SCALE)
             .style(|theme| text::Style {
                 color: Some(primary_weak_text_color(theme)),
             }),
     )
-    .padding(Padding::ZERO.horizontal(config.theme.spacing.item_gap * 0.5))
+    .center_x(diameter_px)
+    .center_y(diameter_px)
     .style(move |theme| container::Style {
         background: Some(Background::Color(primary_weak_color(theme))),
-        border: Border::default().rounded(letter_size_px),
+        border: Border::default().rounded(diameter_px / 2.0),
         ..container::Style::default()
     })
     .into()

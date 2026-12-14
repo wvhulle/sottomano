@@ -14,7 +14,7 @@ use sottomano_compositor_model::{
     compositor_output_facts::OutputInfo,
     compositor_requests::{CompositorRequest, CompositorRequestFailure},
     compositor_styling_model::{
-        CompositorRulesRendering, EdgeShadowRendering, MenuHintBind, StylingControl,
+        CompositorRulesRendering, EdgeShadowRendering, ModifierBindSupport, StylingControl,
     },
     compositor_window_state::CompositorUpdate,
 };
@@ -25,7 +25,7 @@ use crate::{
     niri_event_stream::{LARGEST_EVENT_BATCH, NiriStreamProgress, niri_events},
     niri_kdl_config::configured_niri_workspace_names,
     niri_kdl_rules::SottomanoRules,
-    niri_menu_hint_binds::{menu_hint_binds, niri_menu_hint_bind},
+    niri_menu_hint_binds::{menu_hint_binds, niri_modifier_bind_support},
     niri_output_facts::{niri_outputs, niri_version},
 };
 
@@ -132,8 +132,8 @@ impl CompositorBackend for NiriBackend {
         }
     }
 
-    fn menu_hint_bind(&self) -> impl Future<Output = MenuHintBind> + Send + use<> {
-        niri_menu_hint_bind()
+    fn modifier_bind_support(&self) -> impl Future<Output = ModifierBindSupport> + Send + use<> {
+        niri_modifier_bind_support()
     }
 
     fn rendered_rules(&self, rendering: &CompositorRulesRendering) -> Result<String, String> {
@@ -144,7 +144,12 @@ impl CompositorBackend for NiriBackend {
         )
         .to_kdl_v1()
         .map_err(|render_error| render_error.to_string())?;
-        Ok(styling_rules + &menu_hint_binds(rendering.menu_hint_bind, &rendering.control_program))
+        Ok(styling_rules
+            + &menu_hint_binds(
+                rendering.modifier_bind_support,
+                rendering.hint_trigger,
+                &rendering.control_program,
+            ))
     }
 
     fn configured_workspace_names(

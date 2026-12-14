@@ -6,8 +6,9 @@ use std::{
 
 use sottomano_compositor_model::compositor_styling_model::{
     CompositorRulesRendering, CompositorStyling, CompositorStylingFacts, EdgeShadowLook,
-    MenuHintBind, SwitchHeat,
+    ModifierBindSupport, SwitchHeat,
 };
+use sottomano_toml_config::group_menus::MenuHintTrigger;
 use tokio::fs;
 
 #[cfg(test)]
@@ -96,7 +97,8 @@ pub struct CompositorRulesFile {
     write_slot: WriteSlot,
     switch_heat: SwitchHeat,
     edge_shadow_look: EdgeShadowLook,
-    menu_hint_bind: MenuHintBind,
+    modifier_bind_support: ModifierBindSupport,
+    hint_trigger: MenuHintTrigger,
     control_program: PathBuf,
 }
 
@@ -117,7 +119,8 @@ impl CompositorRulesFile {
             write_slot: WriteSlot::Idle,
             switch_heat: SwitchHeat::default(),
             edge_shadow_look: EdgeShadowLook::default(),
-            menu_hint_bind: MenuHintBind::default(),
+            modifier_bind_support: ModifierBindSupport::default(),
+            hint_trigger: MenuHintTrigger::default(),
             control_program,
         }
     }
@@ -155,15 +158,27 @@ impl CompositorRulesFile {
         self.save(styling)
     }
 
-    pub fn adopt_menu_hint_bind(
+    pub fn adopt_hint_trigger(
         &mut self,
         styling: CompositorStyling,
-        menu_hint_bind: MenuHintBind,
+        hint_trigger: MenuHintTrigger,
     ) -> Result<SaveStep, RulesSaveError> {
-        if menu_hint_bind == self.menu_hint_bind {
+        if hint_trigger == self.hint_trigger {
             return Ok(self.current_step());
         }
-        self.menu_hint_bind = menu_hint_bind;
+        self.hint_trigger = hint_trigger;
+        self.save(styling)
+    }
+
+    pub fn adopt_modifier_bind_support(
+        &mut self,
+        styling: CompositorStyling,
+        modifier_bind_support: ModifierBindSupport,
+    ) -> Result<SaveStep, RulesSaveError> {
+        if modifier_bind_support == self.modifier_bind_support {
+            return Ok(self.current_step());
+        }
+        self.modifier_bind_support = modifier_bind_support;
         self.save(styling)
     }
 
@@ -175,7 +190,8 @@ impl CompositorRulesFile {
             styling,
             switch_heat: self.switch_heat.clone(),
             edge_shadow_look: self.edge_shadow_look,
-            menu_hint_bind: self.menu_hint_bind,
+            modifier_bind_support: self.modifier_bind_support,
+            hint_trigger: self.hint_trigger,
             control_program: self.control_program.clone(),
         }))
     }

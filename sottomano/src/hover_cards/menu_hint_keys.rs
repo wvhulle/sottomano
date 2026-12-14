@@ -7,10 +7,11 @@ use sottomano_surfaces::{
     hover_cards::{
         HoverTarget,
         hover_card_transition::CardRetention,
-        menu_key_hints::{HintModifiers, MenuHints},
+        menu_key_hints::{HintLetterPress, HintModifiers, MenuHints},
     },
-    menu_handles::{group_menu_topic::GroupMenuTopic, node_key::NodeKey},
+    menu_handles::node_key::NodeKey,
 };
+use sottomano_toml_config::group_menus::MenuHintTrigger;
 
 use crate::{desktop_shell::DesktopShell, shell_message::Message};
 
@@ -18,6 +19,12 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
     pub(crate) fn follow_menu_hint_request(&mut self, request: MenuHintRequest) -> Task<Message> {
         self.hover_card.menu_hints = match request {
             MenuHintRequest::Show => {
+                if self.config.group_menus.hint_trigger == MenuHintTrigger::Tap
+                    && self.hover_card.menu_hints != MenuHints::Hidden
+                {
+                    self.hover_card.menu_hints = MenuHints::Hidden;
+                    return Task::none();
+                }
                 let Some(WorkspaceOutput::Assigned(output)) = self
                     .compositor
                     .focused_workspace()
@@ -33,6 +40,9 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
     }
 
     pub(crate) fn follow_hint_modifiers(&mut self, hint_modifiers: HintModifiers) {
+        if self.config.group_menus.hint_trigger == MenuHintTrigger::Tap {
+            return;
+        }
         self.hover_card.menu_hints =
             match hint_modifiers {
                 HintModifiers::Released => MenuHints::Hidden,
@@ -56,11 +66,17 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
             };
     }
 
-    pub(crate) fn toggle_hinted_topic(&mut self, topic: GroupMenuTopic) -> Task<Message> {
+    pub(crate) fn toggle_hinted_topic(&mut self, letter_press: HintLetterPress) -> Task<Message> {
+        let hint_trigger = self.config.group_menus.hint_trigger;
+        if hint_trigger == MenuHintTrigger::Hold
+            && letter_press.modifiers == HintModifiers::Released
+        {
+            return Task::none();
+        }
         let MenuHints::Shown { output } = &self.hover_card.menu_hints else {
             return Task::none();
         };
-        let target = HoverTarget::Node(NodeKey::Menu(topic));
+        let target = HoverTarget::Node(NodeKey::Menu(letter_press.topic));
         let Some(parent) = self
             .hover_card
             .laid_out_anchors
@@ -69,6 +85,9 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
         else {
             return Task::none();
         };
+        if hint_trigger == MenuHintTrigger::Tap {
+            self.hover_card.menu_hints = MenuHints::Hidden;
+        }
         self.toggle_menu_at_edge(&parent, target)
     }
 }

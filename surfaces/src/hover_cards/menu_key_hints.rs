@@ -43,15 +43,14 @@ impl From<Modifiers> for HintModifiers {
     }
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct HintLetterPress {
+    pub topic: GroupMenuTopic,
+    pub modifiers: HintModifiers,
+}
+
 #[must_use]
-pub fn hinted_topic(
-    key: &Key,
-    physical_key: Physical,
-    modifiers: Modifiers,
-) -> Option<GroupMenuTopic> {
-    if HintModifiers::from(modifiers) == HintModifiers::Released {
-        return None;
-    }
+pub fn hinted_topic(key: &Key, physical_key: Physical) -> Option<GroupMenuTopic> {
     let letter = key.to_latin(physical_key)?.to_ascii_uppercase();
     GroupMenuTopic::ALL
         .into_iter()
@@ -66,12 +65,8 @@ mod tests {
 
     const COMPOSITOR_CTRL_SUPER_LETTERS: [char; 9] = ['C', 'F', 'H', 'I', 'J', 'K', 'L', 'R', 'U'];
 
-    fn pressed(letter: &str, code: Code, modifiers: Modifiers) -> Option<GroupMenuTopic> {
-        hinted_topic(
-            &Key::Character(letter.into()),
-            Physical::Code(code),
-            modifiers,
-        )
+    fn pressed(letter: &str, code: Code) -> Option<GroupMenuTopic> {
+        hinted_topic(&Key::Character(letter.into()), Physical::Code(code))
     }
 
     #[test]
@@ -96,17 +91,28 @@ mod tests {
     }
 
     #[test]
-    fn letter_with_super_and_ctrl_picks_its_topic() {
-        assert_eq!(
-            pressed("n", Code::KeyN, Modifiers::CTRL | Modifiers::LOGO),
-            Some(GroupMenuTopic::Network)
-        );
+    fn letter_picks_its_topic() {
+        assert_eq!(pressed("n", Code::KeyN), Some(GroupMenuTopic::Network));
     }
 
     #[test]
-    fn letter_without_both_modifiers_picks_nothing() {
-        assert_eq!(pressed("n", Code::KeyN, Modifiers::CTRL), None);
-        assert_eq!(pressed("n", Code::KeyN, Modifiers::LOGO), None);
-        assert_eq!(pressed("n", Code::KeyN, Modifiers::empty()), None);
+    fn unhinted_letter_picks_nothing() {
+        assert_eq!(pressed("q", Code::KeyQ), None);
+    }
+
+    #[test]
+    fn held_needs_both_super_and_ctrl() {
+        assert_eq!(
+            HintModifiers::from(Modifiers::CTRL | Modifiers::LOGO),
+            HintModifiers::Held
+        );
+        assert_eq!(
+            HintModifiers::from(Modifiers::CTRL),
+            HintModifiers::Released
+        );
+        assert_eq!(
+            HintModifiers::from(Modifiers::LOGO),
+            HintModifiers::Released
+        );
     }
 }

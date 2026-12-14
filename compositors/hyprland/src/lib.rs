@@ -15,7 +15,7 @@ use sottomano_compositor_model::{
     compositor_output_facts::OutputInfo,
     compositor_requests::{CompositorRequest, CompositorRequestFailure},
     compositor_styling_model::{
-        CompositorRulesRendering, EdgeShadowRendering, MenuHintBind, StylingControl,
+        CompositorRulesRendering, EdgeShadowRendering, ModifierBindSupport, StylingControl,
     },
     compositor_window_state::CompositorUpdate,
     systemd_run_launches::launch_in_user_service,
@@ -142,8 +142,8 @@ end
         }
     }
 
-    fn menu_hint_bind(&self) -> impl Future<Output = MenuHintBind> + Send + use<> {
-        ready(MenuHintBind::ChordPress)
+    fn modifier_bind_support(&self) -> impl Future<Output = ModifierBindSupport> + Send + use<> {
+        ready(ModifierBindSupport::ChordOnly)
     }
 
     fn rendered_rules(&self, rendering: &CompositorRulesRendering) -> Result<String, String> {

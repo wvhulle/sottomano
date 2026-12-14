@@ -150,7 +150,7 @@ mod tests {
         compositor_backend::CompositorBackend,
         compositor_styling_model::{
             AppWindowLayout, CompositorRulesRendering, CompositorStyling, EdgeShadowLook,
-            HeatLevelBorder, MenuHintBind, ShellBlurDepth, SwitchHeat,
+            HeatLevelBorder, MenuHintTrigger, ModifierBindSupport, ShellBlurDepth, SwitchHeat,
         },
     };
 
@@ -181,7 +181,8 @@ mod tests {
                 styling: styled(),
                 switch_heat,
                 edge_shadow_look: EdgeShadowLook::default(),
-                menu_hint_bind: MenuHintBind::ChordPress,
+                modifier_bind_support: ModifierBindSupport::ChordOnly,
+                hint_trigger: MenuHintTrigger::Hold,
                 control_program: PathBuf::from("/run/sottomanoctl"),
             })
             .unwrap();

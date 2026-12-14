@@ -13,7 +13,7 @@ use sottomano_compositor_model::compositor_backend::CompositorBackend;
 use sottomano_surfaces::{
     hover_cards::{
         HoverCardMessage,
-        menu_key_hints::{HintModifiers, hinted_topic},
+        menu_key_hints::{HintLetterPress, HintModifiers, hinted_topic},
     },
     notification_toasts::{
         toast_messages::NotificationMessage, typing_under_cards::CardVisibility,
@@ -119,7 +119,12 @@ pub fn subscription<Backend: CompositorBackend>(
                 physical_key,
                 modifiers,
                 ..
-            }) => hinted_topic(&key, physical_key, modifiers).map(Message::HintedTopicPressed),
+            }) => hinted_topic(&key, physical_key).map(|topic| {
+                Message::HintLetterPressed(HintLetterPress {
+                    topic,
+                    modifiers: HintModifiers::from(modifiers),
+                })
+            }),
             iced::Event::Keyboard(KeyboardEvent::ModifiersChanged(modifiers)) => {
                 Some(Message::MenuHintModifiers(HintModifiers::from(modifiers)))
             }
