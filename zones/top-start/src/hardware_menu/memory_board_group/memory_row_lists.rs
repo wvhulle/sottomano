@@ -3,7 +3,11 @@ use std::{collections::BTreeMap, mem};
 use sottomano_panel_nodes::group_indicators::node_tree::{
     GroupState, IndicatorState, NodeAction, NodeStateMessage, PanelNode,
 };
-use sottomano_surfaces::{background_runtime::clock::Clock, indicator_group_identity::NodeName};
+use sottomano_surfaces::{
+    background_runtime::clock::Clock, hover_cards::latest_source_value::LatestSourceValue,
+    indicator_group_identity::NodeName,
+};
+use sottomano_system_readings::host_machine_identity::udev_hardware_identity::HostHardware;
 use sottomano_toml_config::Config;
 
 use super::{
@@ -44,8 +48,8 @@ where
 }
 
 impl MemoryBoardGroup {
-    pub(super) fn reconcile_slots(&mut self) {
-        let Some(hardware) = self.hardware.get() else {
+    pub(super) fn reconcile_slots(&mut self, hardware: &LatestSourceValue<HostHardware>) {
+        let Some(hardware) = hardware.get() else {
             return;
         };
         let banks = matching_module_banks(&hardware.memory);

@@ -1,7 +1,15 @@
+use sottomano_panel_nodes::group_indicators::node_tree::BusLink;
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
-    hover_cards::{IndicatorKey, hover_card_body::shown_hover_card::HoverCard},
+    hover_cards::{
+        IndicatorKey, hover_card_body::shown_hover_card::HoverCard,
+        latest_source_value::LatestSourceValue,
+    },
     indicator_group_identity::{IndicatorGroupFamily, NodeName},
+};
+use sottomano_system_readings::{
+    host_machine_identity::udev_hardware_identity::HostHardware,
+    system_protocol_clients::dbus_desktop_buses::SystemBus,
 };
 use sottomano_toml_config::Config;
 
@@ -17,6 +25,8 @@ pub mod menu_routing;
 pub mod power_group;
 
 pub struct HardwareMenu {
+    pub system_bus: BusLink<SystemBus>,
+    pub host_hardware: LatestSourceValue<HostHardware>,
     pub power_group: PowerGroup,
     pub compute_group: ComputeGroup,
     pub memory_board_group: MemoryBoardGroup,
@@ -27,6 +37,8 @@ impl HardwareMenu {
     #[must_use]
     pub fn new() -> Self {
         Self {
+            system_bus: BusLink::Disconnected,
+            host_hardware: LatestSourceValue::default(),
             power_group: PowerGroup::new(),
             compute_group: ComputeGroup::new(),
             memory_board_group: MemoryBoardGroup::new(),
@@ -40,8 +52,14 @@ impl HardwareMenu {
         let row = &NodeName::Named(key.name.clone());
         match identity.family {
             IndicatorGroupFamily::Power => self.power_group.card(config, clock, row),
-            IndicatorGroupFamily::Compute => self.compute_group.card(config, clock, row),
-            IndicatorGroupFamily::MemoryBoard => self.memory_board_group.card(config, clock, row),
+            IndicatorGroupFamily::Compute => {
+                self.compute_group
+                    .card(&self.host_hardware, config, clock, row)
+            }
+            IndicatorGroupFamily::MemoryBoard => {
+                self.memory_board_group
+                    .card(&self.host_hardware, config, clock, row)
+            }
             IndicatorGroupFamily::Gpu => self.gpu_group.card(identity, row, config, clock),
             _ => None,
         }

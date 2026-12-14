@@ -66,10 +66,12 @@ pub fn seed(_clock: Clock) -> MenuSeed {
         families: vec![IndicatorGroupFamily::MemoryBoard],
         messages: memory_indicators(0, memory_growth(0))
             .into_iter()
-            .chain([MemoryBoardMessage::Hardware(Box::new(Ok(Arc::new(
-                host_hardware::ryzen_workstation(),
-            ))))])
             .map(hardware_message)
+            .chain([PanelMenusMessage::TopStart(TopStartMessage::Hardware(
+                HardwareMenuMessage::HostHardware(Box::new(Ok(Arc::new(
+                    host_hardware::ryzen_workstation(),
+                )))),
+            ))])
             .collect(),
     }
 }

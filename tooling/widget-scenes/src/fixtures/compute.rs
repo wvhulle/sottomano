@@ -34,9 +34,9 @@ use sottomano_top_start_zone::{
     TopStartMessage,
     hardware_menu::{
         compute_group::{
-            ComputeMessage, cpu_identity::CpuIdentityMessage, cpu_load::CpuLoadMessage,
-            cpu_power_draw::CpuPowerDrawMessage, cpu_process_load::CpuProcessLoadMessage,
-            cpu_temperature::CpuTemperatureMessage, x3d_cache_mode::X3dCacheModeMessage,
+            ComputeMessage, cpu_load::CpuLoadMessage, cpu_power_draw::CpuPowerDrawMessage,
+            cpu_process_load::CpuProcessLoadMessage, cpu_temperature::CpuTemperatureMessage,
+            x3d_cache_mode::X3dCacheModeMessage,
         },
         menu_routing::HardwareMenuMessage,
     },
@@ -80,9 +80,11 @@ fn hardware_message(message: ComputeMessage) -> PanelMenusMessage {
 
 #[must_use]
 pub fn seed(_clock: Clock) -> MenuSeed {
-    let hardware_identity = ComputeMessage::CpuIdentity(CpuIdentityMessage::Hardware(Box::new(
-        Ok(Arc::new(host_hardware::ryzen_workstation())),
-    )));
+    let hardware_identity = PanelMenusMessage::TopStart(TopStartMessage::Hardware(
+        HardwareMenuMessage::HostHardware(Box::new(Ok(Arc::new(
+            host_hardware::ryzen_workstation(),
+        )))),
+    ));
     let cache_preference = ComputeMessage::X3dCacheMode(X3dCacheModeMessage::Toggle(
         ToggleMessage::Sample(Ok(Arc::new(X3dCachePreference::Cache))),
     ));
@@ -92,8 +94,9 @@ pub fn seed(_clock: Clock) -> MenuSeed {
         families: vec![IndicatorGroupFamily::Compute],
         messages: latest_snapshot_messages(0)
             .into_iter()
-            .chain([hardware_identity, cache_preference])
+            .chain([cache_preference])
             .map(hardware_message)
+            .chain([hardware_identity])
             .collect(),
     }
 }

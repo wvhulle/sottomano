@@ -11,7 +11,7 @@ use iced::{
 };
 use sottomano_panel_nodes::group_indicators::{
     node_tree::{
-        AlertDeclaration, BusLink, CardedNode, DrawPlacement, GroupState, IndicatorState, Liveness,
+        AlertDeclaration, CardedNode, DrawPlacement, GroupState, IndicatorState, Liveness,
         NodeAction, NodeStateMessage, PanelItem, PanelNode, PinState, Presence,
     },
     toggle_control::ToggleControl,
@@ -39,6 +39,7 @@ use sottomano_system_readings::{
         cpu_core_loads::{CpuCoreLoads, CpuUsage},
         cpu_temperature::Temperature,
     },
+    host_machine_identity::udev_hardware_identity::HostHardware,
 };
 use sottomano_toml_config::Config;
 
@@ -181,8 +182,6 @@ impl ComputeGroup {
                 state: row_state(cpu_power_draw::CPU_POWER_DRAW_NAME),
             },
             cpu_identity: CpuIdentity {
-                system_bus: BusLink::Disconnected,
-                hardware: LatestSourceValue::default(),
                 state: row_state(cpu_identity::CPU_IDENTITY_NAME),
             },
             x3d_cache_mode: X3dCacheMode {
@@ -207,11 +206,13 @@ impl ComputeGroup {
     #[must_use]
     pub fn rows_view<'node>(
         &'node self,
+        hardware: &'node LatestSourceValue<HostHardware>,
         config: &'node Config,
         clock: Clock,
         layout: MenuRowLayout,
     ) -> Vec<MenuItem<'node, ComputeMessage>> {
         self.placed_rows(
+            hardware,
             config,
             clock,
             DrawPlacement::MenuRow(layout),
@@ -222,6 +223,7 @@ impl ComputeGroup {
 
     fn placed_rows<'node, Placed>(
         &'node self,
+        hardware: &'node LatestSourceValue<HostHardware>,
         config: &'node Config,
         clock: Clock,
         place: DrawPlacement,
@@ -289,15 +291,16 @@ impl ComputeGroup {
                         .map(ComputeMessage::CpuPowerDraw),
                 )
             }),
-            (self.cpu_identity.presence() == Presence::Listed && shown(&self.cpu_identity.state))
-                .then(|| {
-                    placed(
-                        &self.cpu_identity.state,
-                        self.cpu_identity
-                            .view(config, clock, place, (), &self.state)
-                            .map(ComputeMessage::CpuIdentity),
-                    )
-                }),
+            (CpuIdentity::presence(hardware) == Presence::Listed
+                && shown(&self.cpu_identity.state))
+            .then(|| {
+                placed(
+                    &self.cpu_identity.state,
+                    self.cpu_identity
+                        .view(config, clock, place, hardware, &self.state)
+                        .map(ComputeMessage::CpuIdentity),
+                )
+            }),
             shown(&self.x3d_cache_mode.state).then(|| {
                 placed(
                     &self.x3d_cache_mode.state,
@@ -391,7 +394,7 @@ impl ComputeGroup {
 impl PanelNode for ComputeGroup {
     type Message = ComputeMessage;
     type FromParent<'parent> = ();
-    type ParentState<'parent> = ();
+    type ParentState<'parent> = &'parent LatestSourceValue<HostHardware>;
 
     fn view<'node>(
         &'node self,
@@ -399,7 +402,7 @@ impl PanelNode for ComputeGroup {
         clock: Clock,
         placement: DrawPlacement,
         _from_parent: Self::FromParent<'node>,
-        _parent_state: Self::ParentState<'node>,
+        hardware: Self::ParentState<'node>,
     ) -> Element<'node, ComputeMessage> {
         fn icon_view<'node>(config: &Config) -> Element<'node, ComputeMessage> {
             IconGlyph::from(Phosphor::Circuitry(Weight::Regular))
@@ -426,12 +429,13 @@ impl PanelNode for ComputeGroup {
                             clock,
                             DrawPlacement::Handle(Engagement::default()),
                             (),
-                            (),
+                            hardware,
                         ))
                         .group_view(&self.state, config)
                     })
                     .into_iter()
                     .chain(self.placed_rows(
+                        hardware,
                         config,
                         clock,
                         DrawPlacement::PanelItem,
@@ -603,9 +607,6 @@ impl PanelNode for ComputeGroup {
             self.cpu_power_draw
                 .subscription(config, &self.state)
                 .map(ComputeMessage::CpuPowerDraw),
-            self.cpu_identity
-                .subscription(config, &self.state)
-                .map(ComputeMessage::CpuIdentity),
             self.x3d_cache_mode
                 .subscription(config, &self.state)
                 .map(ComputeMessage::X3dCacheMode),
@@ -620,7 +621,13 @@ impl ComputeGroup {
     }
 
     #[must_use]
-    pub fn card(&self, config: &Config, clock: Clock, row: &NodeName) -> Option<HoverCard> {
+    pub fn card(
+        &self,
+        hardware: &LatestSourceValue<HostHardware>,
+        config: &Config,
+        clock: Clock,
+        row: &NodeName,
+    ) -> Option<HoverCard> {
         let headline_name = self.cpu_load.name();
         let row = self.state.headline_row(row, &headline_name);
         match row {
@@ -662,7 +669,10 @@ impl ComputeGroup {
                 )
             }
             name if *name == self.cpu_identity.name() => {
-                Some(self.cpu_identity.hover_card(config, clock, (), &self.state))
+                Some(
+                    self.cpu_identity
+                        .hover_card(config, clock, hardware, &self.state),
+                )
             }
             name if *name == self.x3d_cache_mode.name() => {
                 Some(

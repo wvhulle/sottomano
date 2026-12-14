@@ -14,10 +14,7 @@ use sottomano_panel_nodes::group_indicators::node_tree::{
     NodeAction, NodeStateMessage, PanelItem, PanelNode, PinState, Presence, RestoredStates,
 };
 use sottomano_surfaces::{
-    background_runtime::{
-        background_work::{polled_subscription, read_once_subscription},
-        clock::Clock,
-    },
+    background_runtime::{background_work::polled_subscription, clock::Clock},
     glyph_icons::{
         icon_glyph::IconGlyph,
         phosphor::{Phosphor, Weight},
@@ -60,7 +57,6 @@ pub mod stall_pressure;
 pub mod swap_activity;
 
 pub struct MemoryBoardGroup {
-    pub hardware: LatestSourceValue<HostHardware>,
     pub temperature_readout: LatestSourceValue<MemoryModuleTemperatures>,
     pub memory_usage: MemoryUsage,
     pub memory_growth: MemoryGrowthTrend,
@@ -75,7 +71,7 @@ pub struct MemoryBoardGroup {
 
 #[derive(Debug, Clone)]
 pub enum MemoryBoardMessage {
-    Hardware(Box<Result<Arc<HostHardware>, <HostHardware as Source>::SourceError>>),
+    HardwareRenewed,
     ModuleTemperatures(
         Result<Arc<MemoryModuleTemperatures>, <MemoryModuleTemperatures as Source>::SourceError>,
     ),
@@ -115,7 +111,6 @@ impl MemoryBoardGroup {
         };
         Self {
             system_bus: BusLink::Disconnected,
-            hardware: LatestSourceValue::default(),
             temperature_readout: LatestSourceValue::default(),
             memory_usage: MemoryUsage {
                 memory: LatestSourceValue::default(),
@@ -148,11 +143,13 @@ impl MemoryBoardGroup {
     #[must_use]
     pub fn rows_view<'node>(
         &'node self,
+        hardware: &'node LatestSourceValue<HostHardware>,
         config: &'node Config,
         clock: Clock,
         layout: MenuRowLayout,
     ) -> Vec<MenuItem<'node, MemoryBoardMessage>> {
         self.placed_rows(
+            hardware,
             config,
             clock,
             DrawPlacement::MenuRow(layout),
@@ -163,6 +160,7 @@ impl MemoryBoardGroup {
 
     fn placed_rows<'node, Placed>(
         &'node self,
+        hardware: &'node LatestSourceValue<HostHardware>,
         config: &'node Config,
         clock: Clock,
         place: DrawPlacement,
@@ -214,7 +212,7 @@ impl MemoryBoardGroup {
                 let slot_key = key.clone();
                 placed(
                     &slot.state,
-                    slot.view(config, clock, place, &self.hardware, &self.state)
+                    slot.view(config, clock, place, hardware, &self.state)
                         .map(move |message| {
                             MemoryBoardMessage::MemorySlot(slot_key.clone(), message)
                         }),
@@ -304,7 +302,7 @@ impl MemoryBoardGroup {
 impl PanelNode for MemoryBoardGroup {
     type Message = MemoryBoardMessage;
     type FromParent<'parent> = ();
-    type ParentState<'parent> = ();
+    type ParentState<'parent> = &'parent LatestSourceValue<HostHardware>;
 
     fn view<'node>(
         &'node self,
@@ -312,7 +310,7 @@ impl PanelNode for MemoryBoardGroup {
         clock: Clock,
         placement: DrawPlacement,
         _from_parent: Self::FromParent<'node>,
-        _parent_state: Self::ParentState<'node>,
+        hardware: Self::ParentState<'node>,
     ) -> Element<'node, MemoryBoardMessage> {
         fn icon_view<'node>(config: &Config) -> Element<'node, MemoryBoardMessage> {
             IconGlyph::from(Phosphor::Database(Weight::Regular))
@@ -335,12 +333,13 @@ impl PanelNode for MemoryBoardGroup {
                             clock,
                             DrawPlacement::Handle(Engagement::default()),
                             (),
-                            (),
+                            hardware,
                         ))
                         .group_view(&self.state, config)
                     })
                     .into_iter()
                     .chain(self.placed_rows(
+                        hardware,
                         config,
                         clock,
                         DrawPlacement::PanelItem,
@@ -364,12 +363,11 @@ impl PanelNode for MemoryBoardGroup {
         message: MemoryBoardMessage,
         config: &Config,
         clock: Clock,
-        _parent_state: Self::ParentState<'_>,
+        hardware: Self::ParentState<'_>,
     ) -> NodeAction<MemoryBoardMessage> {
         match message {
-            MemoryBoardMessage::Hardware(delivery) => {
-                self.hardware.receive_read_once(*delivery);
-                self.reconcile_slots();
+            MemoryBoardMessage::HardwareRenewed => {
+                self.reconcile_slots(hardware);
                 NodeAction::None
             }
             MemoryBoardMessage::ModuleTemperatures(delivery) => {
@@ -438,19 +436,6 @@ impl PanelNode for MemoryBoardGroup {
         _parent_state: Self::ParentState<'_>,
     ) -> Subscription<MemoryBoardMessage> {
         let group_liveness = self.state.liveness();
-        let hardware = if any_live(
-            iter::once(group_liveness).chain(
-                self.memory_slots
-                    .values()
-                    .map(|slot| slot.state.liveness(&self.state)),
-            ),
-        ) {
-            self.system_bus
-                .subscription(read_once_subscription::<HostHardware>)
-                .map(|delivery| MemoryBoardMessage::Hardware(Box::new(delivery)))
-        } else {
-            Subscription::none()
-        };
         let module_temperatures = if any_live(
             iter::once(group_liveness).chain(
                 self.module_temperatures
@@ -464,7 +449,6 @@ impl PanelNode for MemoryBoardGroup {
             Subscription::none()
         };
         Subscription::batch([
-            hardware,
             module_temperatures,
             self.memory_usage
                 .subscription(config, &self.state)
@@ -488,8 +472,22 @@ impl MemoryBoardGroup {
         NodeName::fixed(IndicatorGroupFamily::MemoryBoard.title())
     }
 
+    pub fn hardware_readers(&self) -> impl Iterator<Item = Liveness> {
+        iter::once(self.state.liveness()).chain(
+            self.memory_slots
+                .values()
+                .map(|slot| slot.state.liveness(&self.state)),
+        )
+    }
+
     #[must_use]
-    pub fn card(&self, config: &Config, clock: Clock, row: &NodeName) -> Option<HoverCard> {
+    pub fn card(
+        &self,
+        hardware: &LatestSourceValue<HostHardware>,
+        config: &Config,
+        clock: Clock,
+        row: &NodeName,
+    ) -> Option<HoverCard> {
         let headline_name = self.memory_usage.name();
         let row = self.state.headline_row(row, &headline_name);
         match row {
@@ -515,7 +513,7 @@ impl MemoryBoardGroup {
                 .memory_slots
                 .values()
                 .find(|slot| slot.name == *name)
-                .map(|slot| slot.hover_card(config, clock, &self.hardware, &self.state))
+                .map(|slot| slot.hover_card(config, clock, hardware, &self.state))
                 .or_else(|| {
                     self.module_temperatures
                         .values()
