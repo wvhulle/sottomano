@@ -52,7 +52,10 @@ use sottomano_top_center_zone::{
         notification_group::pending_notifications::NotificationStatus,
     },
 };
-use sottomano_top_end_zone::{TopEndMessage, display_menu::menu_routing::DisplayMenuFromParent};
+use sottomano_top_end_zone::{
+    TopEndMessage, display_menu::menu_routing::DisplayMenuFromParent,
+    gaming_menu::menu_routing::GamingMenuFromParent,
+};
 use sottomano_top_start_zone::TopStartMessage;
 
 use crate::showcase_message::{ShowcaseInteraction, ShowcaseMessage};
@@ -284,7 +287,16 @@ impl ShowcasedMenus {
             GroupMenuTopic::Gaming => menus
                 .top_end
                 .gaming
-                .view(config, clock, place, &self.icon_catalog, ())
+                .view(
+                    config,
+                    clock,
+                    place,
+                    GamingMenuFromParent {
+                        icon_catalog: &self.icon_catalog,
+                        network_links: menus.network_links(),
+                    },
+                    (),
+                )
                 .map(|message| lifted(PanelMenusMessage::TopEnd(TopEndMessage::Gaming(message)))),
             GroupMenuTopic::Home => menus
                 .top_end
@@ -407,10 +419,15 @@ impl ShowcasedMenus {
                 PanelMenusMessage::from,
             ),
             GroupMenuTopic::Gaming => lifted_groups(
-                menus
-                    .top_end
-                    .gaming
-                    .cascade_groups(config, clock, layout, &self.icon_catalog),
+                menus.top_end.gaming.cascade_groups(
+                    config,
+                    clock,
+                    layout,
+                    GamingMenuFromParent {
+                        icon_catalog: &self.icon_catalog,
+                        network_links: menus.network_links(),
+                    },
+                ),
                 PanelMenusMessage::from,
             ),
             GroupMenuTopic::Home => lifted_groups(
@@ -512,7 +529,12 @@ impl ShowcasedMenus {
                     .media
                     .card(key, config, clock, &self.desktop_entries)
             }
-            GroupMenuTopic::Gaming => menus.top_end.gaming.card(key, config, clock),
+            GroupMenuTopic::Gaming => {
+                menus
+                    .top_end
+                    .gaming
+                    .card(menus.network_links(), key, config, clock)
+            }
             GroupMenuTopic::Home => menus
                 .top_end
                 .home

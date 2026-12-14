@@ -22,7 +22,11 @@ use crate::{
         DisplayMenu,
         menu_routing::{DisplayMenuFromParent, DisplayMenuMessage},
     },
-    gaming_menu::{GamingMenu, menu_routing::GamingMenuMessage},
+    gaming_menu::{
+        GamingMenu,
+        gamepad_group::NetworkLinkReadings,
+        menu_routing::{GamingMenuFromParent, GamingMenuMessage},
+    },
     home_menu::{HomeMenu, menu_routing::HomeMenuMessage},
     media_menu::{MediaMenu, menu_routing::MediaMenuMessage},
     session_power_menu::{
@@ -53,6 +57,7 @@ pub enum TopEndMessage {
 #[derive(Clone, Copy)]
 pub struct TopEndFromParent<'parent> {
     pub handles: ZoneHandles<'parent>,
+    pub network_links: NetworkLinkReadings<'parent>,
     pub outputs: &'parent HashMap<String, OutputInfo>,
     pub desktop_entries: &'parent DesktopEntries,
 }
@@ -126,7 +131,10 @@ impl PanelNode for TopEndZone {
                             config,
                             clock,
                             DrawPlacement::PanelItem,
-                            handles.assets.icon_catalog,
+                            GamingMenuFromParent {
+                                icon_catalog: handles.assets.icon_catalog,
+                                network_links: from_parent.network_links,
+                            },
                             (),
                         )
                         .map(TopEndMessage::Gaming),

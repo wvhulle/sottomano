@@ -15,6 +15,7 @@ use sottomano_panel_nodes::{
 };
 use sottomano_surfaces::hover_cards::{IndicatorKey, hover_card_body::shown_hover_card::HoverCard};
 use sottomano_top_center_zone::agenda_menu::notification_group::pending_notifications::NotificationStatus;
+use sottomano_top_end_zone::gaming_menu::menu_routing::GamingMenuFromParent;
 
 use crate::desktop_shell::DesktopShell;
 
@@ -147,10 +148,15 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
                 PanelMenusMessage::from,
             ),
             GroupMenuTopic::Gaming => lifted_groups(
-                menus
-                    .top_end
-                    .gaming
-                    .cascade_groups(config, clock, layout, &self.icon_catalog),
+                menus.top_end.gaming.cascade_groups(
+                    config,
+                    clock,
+                    layout,
+                    GamingMenuFromParent {
+                        icon_catalog: &self.icon_catalog,
+                        network_links: menus.network_links(),
+                    },
+                ),
                 PanelMenusMessage::from,
             ),
             GroupMenuTopic::Home => lifted_groups(
@@ -250,7 +256,12 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
                     .media
                     .card(key, config, clock, &self.desktop_entries)
             }
-            GroupMenuTopic::Gaming => menus.top_end.gaming.card(key, config, clock),
+            GroupMenuTopic::Gaming => {
+                menus
+                    .top_end
+                    .gaming
+                    .card(menus.network_links(), key, config, clock)
+            }
             GroupMenuTopic::Home => menus
                 .top_end
                 .home

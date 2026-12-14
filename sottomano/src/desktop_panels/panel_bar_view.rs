@@ -153,6 +153,7 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
                     DrawPlacement::PanelItem,
                     TopEndFromParent {
                         handles,
+                        network_links: menus.network_links(),
                         outputs: &self.outputs,
                         desktop_entries: &self.desktop_entries,
                     },

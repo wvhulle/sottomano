@@ -1,32 +1,22 @@
-use std::sync::Arc;
-
-use sottomano_system_readings::{
-    Source,
-    network_connectivity::{
-        ethernet_connection::Ethernet,
-        network_manager_proxies::NetworkName,
-        wifi_connection::{AccessPointAssociation, Wifi},
-    },
+use sottomano_system_readings::network_connectivity::{
+    network_manager_proxies::NetworkName,
+    wifi_connection::{AccessPointAssociation, Wifi},
 };
 use uom::si::f64::Frequency;
 
-use crate::gaming_menu::gamepad_group::{
-    GamepadState, WiredFallback,
-    controller_link::{WifiBand, wifi_band},
-};
+use crate::gaming_menu::gamepad_group::controller_link::{WifiBand, wifi_band};
 
-#[derive(Debug, Clone, Default, PartialEq)]
-pub enum WifiBandUse {
-    #[default]
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum WifiBandUse<'wifi> {
     ClearOfBluetooth,
     SharingBluetoothBand {
-        network_name: String,
+        network_name: &'wifi str,
         frequency: Frequency,
     },
 }
 
-impl From<&Wifi> for WifiBandUse {
-    fn from(wifi: &Wifi) -> Self {
+impl<'wifi> From<&'wifi Wifi> for WifiBandUse<'wifi> {
+    fn from(wifi: &'wifi Wifi) -> Self {
         wifi.adapters
             .iter()
             .filter_map(|adapter| match &adapter.link {
@@ -38,8 +28,8 @@ impl From<&Wifi> for WifiBandUse {
                     (WifiBandUse::ClearOfBluetooth, WifiBand::SharedWithBluetooth) => {
                         WifiBandUse::SharingBluetoothBand {
                             network_name: match &link.ssid {
-                                NetworkName::Broadcast(ssid) => ssid.clone(),
-                                NetworkName::Hidden => "hidden network".to_owned(),
+                                NetworkName::Broadcast(ssid) => ssid.as_str(),
+                                NetworkName::Hidden => "hidden network",
                             },
                             frequency: link.frequency,
                         }
@@ -47,33 +37,5 @@ impl From<&Wifi> for WifiBandUse {
                     (band_use, _) => band_use,
                 }
             })
-    }
-}
-
-impl GamepadState {
-    pub(super) fn receive_wifi_delivery(
-        &mut self,
-        delivery: Result<Arc<Wifi>, <Wifi as Source>::SourceError>,
-    ) {
-        match delivery {
-            Ok(wifi) => self.wifi_band_use = WifiBandUse::from(wifi.as_ref()),
-            Err(_) => self.wifi_band_use = WifiBandUse::ClearOfBluetooth,
-        }
-    }
-
-    pub(super) fn receive_ethernet_delivery(
-        &mut self,
-        delivery: Result<Arc<Ethernet>, <Ethernet as Source>::SourceError>,
-    ) {
-        match delivery {
-            Ok(ethernet) => {
-                self.wired_fallback = if ethernet.connected_count() > 0 {
-                    WiredFallback::Connected
-                } else {
-                    WiredFallback::Absent
-                };
-            }
-            Err(_) => self.wired_fallback = WiredFallback::Absent,
-        }
     }
 }

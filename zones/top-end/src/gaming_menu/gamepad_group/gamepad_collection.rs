@@ -6,8 +6,8 @@ use iced::{
 use sottomano_panel_nodes::{
     gamepad_roster::GamepadRoster,
     group_indicators::node_tree::{
-        BusLink, CardedNode, CascadeGroup, DrawPlacement, Liveness, NodeAction, NodeStateMessage,
-        PanelNode, RestoredStates,
+        BusLink, CardedNode, CascadeGroup, DrawPlacement, NodeAction, NodeStateMessage, PanelNode,
+        RestoredStates,
     },
     menu_update::ShellRequest,
 };
@@ -23,13 +23,9 @@ use sottomano_system_commands::{
     network_connectivity::bluez_bluetooth_commands::disconnect_bluetooth_address,
     voice_dictation_input::notulist_dictation_commands::send_dictation_command,
 };
-use sottomano_system_readings::{
-    gamepad_controller_input::{
-        evdev_gamepad_devices::gamepad_node_discovery::BluetoothAliasBus,
-        gamepad_input_machine::GamepadInput,
-    },
-    network_connectivity::{ethernet_connection::Ethernet, wifi_connection::Wifi},
-    systemd_units_journal::journal_device_kernel_errors::DeviceKernelErrors,
+use sottomano_system_readings::gamepad_controller_input::{
+    evdev_gamepad_devices::gamepad_node_discovery::BluetoothAliasBus,
+    gamepad_input_machine::GamepadInput,
 };
 use sottomano_toml_config::{
     Config, panel_menus::gaming_menu::gamepad_bindings::GamepadBindingsConfig,
@@ -37,15 +33,16 @@ use sottomano_toml_config::{
 
 use super::{
     Action, ControllerGroup, ControllerMessage, ControllerRowFromParent, DiscoveryMessage,
-    GamepadGroup, GamepadMessage, compositor_driving::CompositorDrivingMessage,
-    controller_battery::ControllerBattery, controller_custody_key,
-    controller_discovery_failure::ControllerDiscovery, sqlite_desktop_driving_controllers,
-    usb_cable::UsbCableMessage,
+    GamepadGroup, GamepadMessage, NetworkLinkReadings,
+    compositor_driving::CompositorDrivingMessage, controller_battery::ControllerBattery,
+    controller_custody_key, controller_discovery_failure::ControllerDiscovery,
+    sqlite_desktop_driving_controllers, usb_cable::UsbCableMessage,
 };
 
 impl GamepadGroup {
     pub fn cascade_groups<'node>(
         &'node self,
+        network_links: NetworkLinkReadings<'node>,
         config: &'node Config,
         clock: Clock,
         layout: MenuRowLayout,
@@ -79,6 +76,7 @@ impl GamepadGroup {
                 let custody_key = controller_custody_key(link).to_owned();
                 let group = self.controller_groups.get(&custody_key)?;
                 let input = ControllerRowFromParent {
+                    network_links,
                     gamepad_state: &self.gamepad_state,
                     gamepad,
                     link,
@@ -169,7 +167,13 @@ impl GamepadGroup {
     }
 
     #[must_use]
-    pub fn card(&self, key: &IndicatorKey, config: &Config, clock: Clock) -> Option<HoverCard> {
+    pub fn card(
+        &self,
+        network_links: NetworkLinkReadings<'_>,
+        key: &IndicatorKey,
+        config: &Config,
+        clock: Clock,
+    ) -> Option<HoverCard> {
         let row = NodeName::Named(key.name.clone());
         if let ControllerDiscovery::Failed(_) = &self.gamepad_state.controller_discovery
             && key.group == self.discovery.state.identity
@@ -191,6 +195,7 @@ impl GamepadGroup {
                         config,
                         clock,
                         ControllerRowFromParent {
+                            network_links,
                             gamepad_state: &self.gamepad_state,
                             gamepad,
                             link,
@@ -223,7 +228,7 @@ impl GamepadGroup {
 
 impl PanelNode for GamepadGroup {
     type Message = GamepadMessage;
-    type FromParent<'parent> = ();
+    type FromParent<'parent> = NetworkLinkReadings<'parent>;
     type ParentState<'parent> = ();
 
     fn view<'node>(
@@ -231,7 +236,7 @@ impl PanelNode for GamepadGroup {
         config: &'node Config,
         clock: Clock,
         placement: DrawPlacement,
-        _from_parent: Self::FromParent<'node>,
+        network_links: Self::FromParent<'node>,
         _parent_state: Self::ParentState<'node>,
     ) -> Element<'node, GamepadMessage> {
         let discovery = match &self.gamepad_state.controller_discovery {
@@ -256,6 +261,7 @@ impl PanelNode for GamepadGroup {
                             clock,
                             placement,
                             ControllerRowFromParent {
+                                network_links,
                                 gamepad_state: &self.gamepad_state,
                                 gamepad,
                                 link,
@@ -314,22 +320,6 @@ impl PanelNode for GamepadGroup {
             }
             GamepadMessage::DrivingControllersLoaded(driving_controllers) => {
                 self.gamepad_state.compositor_driving_controllers = driving_controllers;
-                NodeAction::None
-            }
-            GamepadMessage::KernelErrors(outcome) => {
-                self.gamepad_state.kernel_errors.receive_pushed(outcome);
-                NodeAction::None
-            }
-            GamepadMessage::Wifi(delivery) => {
-                self.gamepad_state.wifi.receive_pushed((*delivery).clone());
-                self.gamepad_state.receive_wifi_delivery(*delivery);
-                NodeAction::None
-            }
-            GamepadMessage::Ethernet(delivery) => {
-                self.gamepad_state
-                    .ethernet
-                    .receive_pushed((*delivery).clone());
-                self.gamepad_state.receive_ethernet_delivery(*delivery);
                 NodeAction::None
             }
             GamepadMessage::Controller(
@@ -411,24 +401,8 @@ impl PanelNode for GamepadGroup {
         config: &Config,
         _parent_state: Self::ParentState<'_>,
     ) -> Subscription<GamepadMessage> {
-        let link_cards_open = self
-            .controller_groups
-            .values()
-            .any(|group| group.state.liveness() == Liveness::Open);
-        let link_sources = if link_cards_open {
-            Subscription::batch([
-                self.system_bus
-                    .subscription(pushed_subscription::<Wifi>)
-                    .map(|delivery| GamepadMessage::Wifi(Box::new(delivery))),
-                self.system_bus
-                    .subscription(pushed_subscription::<Ethernet>)
-                    .map(|delivery| GamepadMessage::Ethernet(Box::new(delivery))),
-            ])
-        } else {
-            Subscription::none()
-        };
-        Subscription::batch([
-            pushed_subscription::<GamepadRoster>(self.gamepad_state.stream_settings(
+        Subscription::batch([pushed_subscription::<GamepadRoster>(
+            self.gamepad_state.stream_settings(
                 &config.panel_menus.gaming.gamepad,
                 match &self.system_bus {
                     BusLink::Connected(system_bus) => {
@@ -436,10 +410,8 @@ impl PanelNode for GamepadGroup {
                     }
                     BusLink::Disconnected => BluetoothAliasBus::Disconnected,
                 },
-            ))
-            .map(|outcome| GamepadMessage::Roster(Box::new(outcome))),
-            pushed_subscription::<DeviceKernelErrors>(()).map(GamepadMessage::KernelErrors),
-            link_sources,
-        ])
+            ),
+        )
+        .map(|outcome| GamepadMessage::Roster(Box::new(outcome)))])
     }
 }

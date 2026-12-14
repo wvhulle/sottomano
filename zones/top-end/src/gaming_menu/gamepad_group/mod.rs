@@ -56,8 +56,7 @@ use sottomano_toml_config::{
 
 use self::{
     button_role_actions::role_request, connected_controller::ConnectedController,
-    controller_discovery_failure::ControllerDiscovery, controller_link::WiredFallback,
-    wifi_band_use::WifiBandUse,
+    controller_discovery_failure::ControllerDiscovery,
 };
 pub use self::{
     controller_discovery_failure::{DiscoveryGroup, DiscoveryMessage},
@@ -68,9 +67,6 @@ pub use self::{
 pub enum GamepadMessage {
     Roster(Box<Result<Arc<GamepadRoster>, <GamepadRoster as Source>::SourceError>>),
     DrivingControllersLoaded(BTreeSet<String>),
-    KernelErrors(Result<Arc<DeviceKernelErrors>, <DeviceKernelErrors as Source>::SourceError>),
-    Wifi(Box<Result<Arc<Wifi>, <Wifi as Source>::SourceError>>),
-    Ethernet(Box<Result<Arc<Ethernet>, <Ethernet as Source>::SourceError>>),
     Controller(String, ControllerMessage),
     Discovery(DiscoveryMessage),
     Shared(NodeStateMessage),
@@ -84,7 +80,15 @@ pub enum Action {
 }
 
 #[derive(Clone, Copy)]
+pub struct NetworkLinkReadings<'parent> {
+    pub wifi: &'parent LatestSourceValue<Wifi>,
+    pub ethernet: &'parent LatestSourceValue<Ethernet>,
+    pub kernel_errors: &'parent LatestSourceValue<DeviceKernelErrors>,
+}
+
+#[derive(Clone, Copy)]
 pub struct ControllerRowFromParent<'parent> {
+    pub network_links: NetworkLinkReadings<'parent>,
     pub gamepad_state: &'parent GamepadState,
     pub gamepad: &'parent ConnectedGamepad,
     pub link: &'parent PhysicalGamepadLink,
@@ -108,11 +112,6 @@ impl<'parent> ControllerRowFromParent<'parent> {
 #[derive(Default)]
 pub struct GamepadState {
     pub roster: LatestSourceValue<GamepadRoster>,
-    pub kernel_errors: LatestSourceValue<DeviceKernelErrors>,
-    pub wifi: LatestSourceValue<Wifi>,
-    pub ethernet: LatestSourceValue<Ethernet>,
-    pub wifi_band_use: WifiBandUse,
-    pub wired_fallback: WiredFallback,
     pub compositor_driving_controllers: BTreeSet<String>,
     pub controller_discovery: ControllerDiscovery,
 }
