@@ -11,6 +11,7 @@ use tokio_tungstenite::{
 
 use super::HomeAssistantLogin;
 use crate::{
+    network_connectivity::internet_connectivity_gate::InternetUnreachable,
     secret_file_reads::{SecretUnreadable, read_secret},
     system_protocol_clients::{
         json_decode_failures::JsonDecodeFailure, websocket_link_failures::WebSocketFailure,
@@ -42,6 +43,8 @@ pub enum HomeAssistantFailure {
     Decode(JsonDecodeFailure),
     #[error("no label named {0} in Home Assistant")]
     LabelUnknown(String),
+    #[error("{0}")]
+    Offline(#[from] InternetUnreachable),
 }
 
 impl From<WebSocketError> for HomeAssistantFailure {

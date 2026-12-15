@@ -9,7 +9,11 @@ mod labelled_home_tests;
 
 use std::path::PathBuf;
 
-use futures::{Stream, StreamExt, stream};
+use futures::{
+    Stream, StreamExt,
+    future::{Either, ready},
+    stream,
+};
 
 pub use self::websocket_session::HomeAssistantFailure;
 use self::{
@@ -18,7 +22,11 @@ use self::{
     labelled_registry::LabelledRegistry,
     websocket_session::{HomeAssistantSession, ServerMessage},
 };
-use crate::{Source, SourcePresence, system_protocol_clients::peer_subscription::subscribed};
+use crate::{
+    Source, SourcePresence,
+    network_connectivity::internet_connectivity_gate,
+    system_protocol_clients::dbus_desktop_buses::{OnBus, SystemBus},
+};
 
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub struct HomeAssistantLogin {
@@ -155,15 +163,27 @@ async fn next_watched_home(
 
 impl Source for LabelledHome {
     type SourceError = HomeAssistantFailure;
-    type SourceInputs = HomeAssistantLogin;
+    type SourceInputs = OnBus<SystemBus, HomeAssistantLogin>;
 
     const NAME: &'static str = "Home Assistant";
+
+    fn gate(
+        inputs: &Self::SourceInputs,
+    ) -> impl Stream<Item = Result<(), Self::SourceError>> + Send + 'static + use<> {
+        internet_connectivity_gate::online_gate(inputs.bus.clone())
+            .map(|access| access.map_err(Self::SourceError::from))
+    }
 }
 
 impl PushedSource for LabelledHome {
     fn pushed_values(
-        login: HomeAssistantLogin,
+        server: OnBus<SystemBus, HomeAssistantLogin>,
     ) -> impl Stream<Item = Result<Self, Self::SourceError>> + Send + 'static {
-        subscribed(login, watched_home)
+        stream::once(watched_home(server.inputs)).flat_map(|connected| match connected {
+            Ok(session_updates) => Either::Left(session_updates),
+            Err(connect_failure) => {
+                Either::Right(stream::once(ready(Err(connect_failure))).chain(stream::pending()))
+            }
+        })
     }
 }

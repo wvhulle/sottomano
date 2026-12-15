@@ -1,8 +1,11 @@
 use std::sync::Arc;
 
-use sottomano_panel_nodes::group_indicators::node_tree::NodeValue;
+use sottomano_panel_nodes::group_indicators::node_tree::{BusLink, NodeValue};
 use sottomano_surfaces::background_runtime::background_work::pushed_subscription;
-use sottomano_system_readings::Source;
+use sottomano_system_readings::{
+    Source,
+    system_protocol_clients::dbus_desktop_buses::{OnBus, SystemBus},
+};
 mod area_group;
 mod entity_glyphs;
 mod entity_level_slider;
@@ -56,6 +59,7 @@ pub struct HomeAssistantGroup {
     pub area_groups: BTreeMap<AreaPlacement, AreaGroup>,
     pub restored: RestoredStates,
     pub state: GroupState,
+    pub system_bus: BusLink<SystemBus>,
 }
 
 #[derive(Debug, Clone)]
@@ -83,6 +87,7 @@ impl HomeAssistantGroup {
             access_token,
             area_groups: BTreeMap::new(),
             restored: RestoredStates::default(),
+            system_bus: BusLink::default(),
             state: GroupState::from(IndicatorGroupIdentity::sole(
                 IndicatorGroupFamily::HomeAssistant,
             )),
@@ -364,6 +369,7 @@ impl PanelNode for HomeAssistantGroup {
                     .map(move |message| HomeAssistantMessage::Area(placement.clone(), message))
             }
             HomeAssistantMessage::State(message) => {
+                self.system_bus.adopt(&message);
                 self.restored.update(&message);
                 let changed = self.state.update(message.clone());
                 NodeAction::Batch(vec![
@@ -380,9 +386,10 @@ impl PanelNode for HomeAssistantGroup {
         _parent_state: Self::ParentState<'_>,
     ) -> Subscription<HomeAssistantMessage> {
         match self.login(config) {
-            Ok(login) if self.subscribed_while_shown() => {
-                pushed_subscription::<LabelledHome>(login).map(HomeAssistantMessage::Home)
-            }
+            Ok(login) if self.subscribed_while_shown() => self.system_bus.subscription(|bus| {
+                pushed_subscription::<LabelledHome>(OnBus { bus, inputs: login })
+                    .map(HomeAssistantMessage::Home)
+            }),
             Ok(_) | Err(_) => Subscription::none(),
         }
     }
