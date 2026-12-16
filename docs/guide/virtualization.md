@@ -39,6 +39,3 @@ Bottom panel, right. One row per machine or container; groups for kinds this com
 
 A press the guest's manager refuses is written to the shell's log, and the row keeps its state.
 
-<img src="https://sottomano.work/recordings/waydroid_container_session.webp" srcset="https://sottomano.work/recordings/waydroid_container_session.webp 2x" alt="Opening the Waydroid group from the Virtualization menu and hovering its session">
-
-<img src="https://sottomano.work/recordings/memory_limits_slice.webp" srcset="https://sottomano.work/recordings/memory_limits_slice.webp 2x" alt="Opening the memory limits group from the Virtualization menu and hovering the CI runners slice">

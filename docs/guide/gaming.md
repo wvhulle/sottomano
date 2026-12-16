@@ -18,8 +18,6 @@ One group per controller, read from [gamepad-steer](../installation/companion-pr
 | Firmware update | | firmware |
 | Compositor control | switch: hand the controller to the focused window or back to the compositor | |
 
-<img src="https://sottomano.work/recordings/gamepad_bindings.webp" srcset="https://sottomano.work/recordings/gamepad_bindings.webp 2x" alt="Hovering the game controller to see its bindings drawn on the controller">
-
 ## Steam downloads
 
 Pressing the group opens Steam's downloads page.

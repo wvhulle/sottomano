@@ -39,24 +39,8 @@ a panel can read and explain: the list above.
 
 ## Tour
 
-### Weather: Conditions
-
-<img src="https://sottomano.work/recordings/weather_conditions.webp" srcset="https://sottomano.work/recordings/weather_conditions.webp 2x" alt="Hovering the temperature in the weather group">
-
-### Tailscale: Exit node
-
-<img src="https://sottomano.work/recordings/tailnet_exit_node.webp" srcset="https://sottomano.work/recordings/tailnet_exit_node.webp 2x" alt="Opening the Tailscale group from the Network menu and hovering an exit node">
-
-### Dictation: Speech model
-
-<img src="https://sottomano.work/recordings/voice_dictation_model.webp" srcset="https://sottomano.work/recordings/voice_dictation_model.webp 2x" alt="Opening the dictation group from the Media menu and hovering the speech model">
-
-### Toast: Next to its window
-
-<img src="https://sottomano.work/recordings/toast_window_anchored.webp" srcset="https://sottomano.work/recordings/toast_window_anchored.webp 2x" alt="A build toast placed in the corner of the terminal that sent it">
-
-Every menu is in the [guide](https://sottomano.work/guide/). The recordings use
-fixtures, so the numbers are made up.
+Every menu is in the [guide](https://sottomano.work/guide/), with recordings
+that use fixtures, so the numbers are made up.
 
 ## Built on
 

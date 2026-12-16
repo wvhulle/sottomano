@@ -23,8 +23,6 @@ Events and tasks over CalDAV, configured under `[panel_menus.agenda.caldav]`.
 | Upcoming events | | agenda and links |
 | Open tasks | | deadlines and other tasks |
 
-<img src="https://sottomano.work/recordings/calendar_events.webp" srcset="https://sottomano.work/recordings/calendar_events.webp 2x" alt="Opening the Agenda menu and hovering its events and tasks">
-
 ## Weather
 
 At the position the Location group reports.
@@ -46,8 +44,6 @@ Where [situo](https://codeberg.org/wvhulle/situo) places you.
 | Estimate | | which source decided the fix |
 | Radio | | Wi-Fi scan, held-back access points, serving cells |
 | Updates | | status and schedule |
-
-<img src="https://sottomano.work/recordings/location_estimate.webp" srcset="https://sottomano.work/recordings/location_estimate.webp 2x" alt="Opening the location group from the Agenda menu and hovering the estimate">
 
 ## Quiet schedule
 
@@ -76,4 +72,3 @@ Thresholds are under `[panel_menus.agenda.session_focus]`.
 | Context switches | | window switches and alerts |
 | Daily focus budget | | screen, applications and projects |
 
-<img src="https://sottomano.work/recordings/session_focus_timeline.webp" srcset="https://sottomano.work/recordings/session_focus_timeline.webp 2x" alt="Pressing the focus session in the panel and hovering its timeline">

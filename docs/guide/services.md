@@ -20,8 +20,6 @@ Runs of the Woodpecker and Forgejo runners on this computer.
 |---|---|---|
 | One row per run | right press: cancel the run | running step, image, CPU, memory, log link |
 
-<img src="https://sottomano.work/recordings/ci_runs_task.webp" srcset="https://sottomano.work/recordings/ci_runs_task.webp 2x" alt="Opening the CI runs group from the Services menu and hovering a Woodpecker run">
-
 ## Claude usage
 
 Budget under `[panel_menus.services.claude_usage]`.
@@ -32,8 +30,6 @@ Budget under `[panel_menus.services.claude_usage]`.
 | 5-hour block spend | | cost estimate of the active block |
 | API-priced spend | | spend against the monthly budget |
 | Enterprise credit spend | | usage credits |
-
-<img src="https://sottomano.work/recordings/claude_usage_windows.webp" srcset="https://sottomano.work/recordings/claude_usage_windows.webp 2x" alt="Opening the AI usage group from the Services menu and hovering the Claude usage windows">
 
 ## Copilot usage
 

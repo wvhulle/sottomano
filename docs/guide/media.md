@@ -25,8 +25,6 @@ Scrolling on the group changes the output volume.
 | Speaker volume | slider | |
 | Microphone volume | slider | live level meter |
 
-<img src="https://sottomano.work/recordings/audio_speaker_volume.webp" srcset="https://sottomano.work/recordings/audio_speaker_volume.webp 2x" alt="Opening the volume slider and dragging it">
-
 ## Voice dictation
 
 | Indicator | Press | Popup |

@@ -37,4 +37,3 @@ This recording is drawn over a photo by Anastase Maragos on Unsplash.
 | Wallpaper article | | Wikipedia summary |
 | Wallpaper place | | location |
 
-<img src="https://sottomano.work/recordings/wallpaper_article.webp" srcset="https://sottomano.work/recordings/wallpaper_article.webp 2x" alt="Hovering the Wikipedia article in the wallpaper group">

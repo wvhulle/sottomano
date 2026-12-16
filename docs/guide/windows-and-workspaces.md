@@ -11,6 +11,3 @@ Neighbouring terminals in one directory share a heading unless Group windows by 
 
 <img src="https://sottomano.work/recordings/bottom_workspaces.webp" srcset="https://sottomano.work/recordings/bottom_workspaces.webp 2x" alt="Hovering a workspace in the bottom panel">
 
-<img src="https://sottomano.work/recordings/bottom_window_directory_groups.webp" srcset="https://sottomano.work/recordings/bottom_window_directory_groups.webp 2x" alt="Terminals grouped under their working directory in the bottom panel">
-
-<img src="https://sottomano.work/recordings/bottom_process_inspector.webp" srcset="https://sottomano.work/recordings/bottom_process_inspector.webp 2x" alt="Hovering the process inspector of a window">

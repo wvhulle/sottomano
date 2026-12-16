@@ -124,20 +124,6 @@ pub(super) const TOUR_SESSION: Demo = Demo {
     ],
 };
 
-pub(super) const SESSION_FOCUS_TIMELINE: Demo = Demo {
-    name: "session_focus_timeline",
-    scene: &menu_tour_scenes::FOCUS_TIMELINE,
-    script: &[
-        Step::PressFace(IndicatorGroupIdentity::sole(
-            IndicatorGroupFamily::SessionFocus,
-        )),
-        Step::Hover(indicator_row(
-            IndicatorGroupFamily::SessionFocus,
-            "Timeline",
-        )),
-    ],
-};
-
 pub(super) const TOUR_MEDIA: Demo = Demo {
     name: "tour_media",
     scene: &menu_tour_scenes::MEDIA_MENU,

@@ -27,8 +27,6 @@ Top panel, left.
 | CPU temperature | | sensors, thresholds and throttling |
 | X3D scheduling preference | switch: favour the other chiplet | |
 
-<img src="https://sottomano.work/recordings/compute_cpu_pinned.webp" srcset="https://sottomano.work/recordings/compute_cpu_pinned.webp 2x" alt="The compute group pinned in the panel, then expanded">
-
 ## Memory
 
 | Indicator | Press | Popup |

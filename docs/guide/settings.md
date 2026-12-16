@@ -20,8 +20,6 @@ This recording is drawn over a photo by Anastase Maragos on Unsplash; the showca
 | Blur background, Drop shadow, Outline | switch | |
 | Opacity, Corner radius, Drop shadow softness, Drop shadow opacity, Outline opacity, Float offset | slider | |
 
-<img src="https://sottomano.work/recordings/group_menu_settings.webp" srcset="https://sottomano.work/recordings/group_menu_settings.webp 2x" alt="Opening the Settings menu and the panel settings">
-
 ## Window list
 
 | Indicator | Press | Popup |

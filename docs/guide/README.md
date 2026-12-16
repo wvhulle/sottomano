@@ -41,13 +41,9 @@ The recordings use fixtures, so the numbers are made up.
 | Escape | Closes the menu. |
 
 Each menu icon's popup names its letter. How the hold starts depends on the
-[compositor](../compositors/README.md).
+[compositor](../compositors/).
 
 Pins are remembered across restarts. The Menus group in the [Settings](settings.md) menu switches to accordion menus and to opening menus on hover.
-
-<img src="https://sottomano.work/recordings/group_menu_pin.webp" srcset="https://sottomano.work/recordings/group_menu_pin.webp 2x" alt="Pinning the CPU temperature from the Hardware menu and hovering it on the panel">
-
-<img src="https://sottomano.work/recordings/group_menu_accordion_several.webp" srcset="https://sottomano.work/recordings/group_menu_accordion_several.webp 2x" alt="Opening two groups of the Hardware menu as an accordion">
 
 ## Menus
 
