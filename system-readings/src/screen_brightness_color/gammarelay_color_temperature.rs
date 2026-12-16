@@ -1,6 +1,6 @@
 use std::ops::RangeInclusive;
 
-use futures::{Stream, StreamExt};
+use futures::{Stream, StreamExt, TryFutureExt};
 use uom::si::{f64::ThermodynamicTemperature, thermodynamic_temperature};
 use zbus::{proxy, proxy::CacheProperties};
 
@@ -11,7 +11,6 @@ use crate::{
     system_protocol_clients::{
         dbus_change_signals::{change_triggers, properties_changed_rule},
         dbus_desktop_buses::{BusReadError, SessionBus, name_owned},
-        peer_subscription::subscribed,
     },
 };
 
@@ -67,7 +66,7 @@ impl PushedSource for ColorTemperature {
     ) -> impl Stream<Item = Result<Self, Self::SourceError>> + Send + 'static {
         let session_bus: SessionBus = inputs;
         let session_bus = session_bus.clone();
-        subscribed(session_bus, relay_changes)
+        relay_changes(session_bus).try_flatten_stream()
     }
 }
 

@@ -11,7 +11,7 @@ use std::{
     time::Duration,
 };
 
-use futures::Stream;
+use futures::{Stream, TryFutureExt};
 use pipewire::{
     channel::{Receiver as CommandReceiver, Sender as CommandSender, channel as command_channel},
     context::ContextRc,
@@ -32,7 +32,7 @@ use self::{
 use crate::{
     PushedSource, Source,
     backing_service_availability::{Availability, AvailabilityStreams},
-    system_protocol_clients::{inotify_file_presence::path_present, peer_subscription::subscribed},
+    system_protocol_clients::inotify_file_presence::path_present,
 };
 
 mod audio_connect_failures;
@@ -183,7 +183,7 @@ pub fn connection_events(
 ) -> impl Stream<Item = Option<Result<AudioEvent, AudioConnectError>>> + Send + use<> {
     let spectrum_capture = *spectrum_capture;
     socket_present().while_available(
-        move || subscribed(spectrum_capture, connect).map(Some),
+        move || connect(spectrum_capture).try_flatten_stream().map(Some),
         || None,
     )
 }
@@ -216,13 +216,15 @@ impl PushedSource for AudioState {
     fn pushed_values(
         (): Self::SourceInputs,
     ) -> impl Stream<Item = Result<Self, Self::SourceError>> + Send + 'static {
-        subscribed(WindowSpectrumCapture::Uncaptured, connect).filter_map(|event| match event {
-            Ok(AudioEvent::State(state)) => Some(Ok(state)),
-            Ok(AudioEvent::Connected(_) | AudioEvent::Peaks(_) | AudioEvent::WindowSpectra(_)) => {
-                None
-            }
-            Err(e) => Some(Err(e)),
-        })
+        connect(WindowSpectrumCapture::Uncaptured)
+            .try_flatten_stream()
+            .filter_map(|event| match event {
+                Ok(AudioEvent::State(state)) => Some(Ok(state)),
+                Ok(
+                    AudioEvent::Connected(_) | AudioEvent::Peaks(_) | AudioEvent::WindowSpectra(_),
+                ) => None,
+                Err(e) => Some(Err(e)),
+            })
     }
 }
 

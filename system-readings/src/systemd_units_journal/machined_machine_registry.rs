@@ -1,7 +1,5 @@
-use futures::{Stream, StreamExt, stream};
+use futures::{Stream, StreamExt, TryFutureExt, stream};
 use zbus::{OwnedObjectPath, proxy, proxy::CacheProperties};
-
-use crate::system_protocol_clients::peer_subscription::subscribed;
 
 #[derive(Debug, Clone, PartialEq, Eq, serde::Deserialize, zbus::Type)]
 pub(crate) struct RegisteredMachineListing {
@@ -108,5 +106,5 @@ async fn subscribed_machine_set_changes(
 pub(crate) fn machine_set_changes(
     system_bus: zbus::Connection,
 ) -> impl Stream<Item = zbus::Result<()>> + Send {
-    subscribed(system_bus, subscribed_machine_set_changes)
+    subscribed_machine_set_changes(system_bus).try_flatten_stream()
 }

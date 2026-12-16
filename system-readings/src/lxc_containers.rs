@@ -17,7 +17,6 @@ use crate::{
     source_loops::ChangeTriggerStreams,
     system_protocol_clients::{
         inotify_directory_changes::{WatchTarget, changes},
-        peer_subscription::subscribed,
         sysfs_attribute_reads::FileReadError,
         sysfs_cgroup_memory::{CGROUP_ROOT, read_cgroup_memory},
     },
@@ -61,17 +60,15 @@ impl PushedSource for LxcProbe {
     fn pushed_values(
         (): Self::SourceInputs,
     ) -> impl Stream<Item = Result<Self, Self::SourceError>> + Send + 'static {
-        subscribed((), |()| {
-            ready(Ok(changes(vec![
-                WatchTarget::EntriesOf(Path::new(DEFAULT_LXC_PATH).to_path_buf()),
-                WatchTarget::EntriesOf(Path::new(CGROUP_ROOT).to_path_buf()),
-            ])
-            .triggered_rereads(|| {
-                ready(Ok(counted_lxc_containers(
-                    Path::new(DEFAULT_LXC_PATH),
-                    Path::new(CGROUP_ROOT),
-                )))
-            })))
+        changes(vec![
+            WatchTarget::EntriesOf(Path::new(DEFAULT_LXC_PATH).to_path_buf()),
+            WatchTarget::EntriesOf(Path::new(CGROUP_ROOT).to_path_buf()),
+        ])
+        .triggered_rereads(|| {
+            ready(Ok(counted_lxc_containers(
+                Path::new(DEFAULT_LXC_PATH),
+                Path::new(CGROUP_ROOT),
+            )))
         })
     }
 }

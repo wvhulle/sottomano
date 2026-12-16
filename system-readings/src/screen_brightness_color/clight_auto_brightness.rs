@@ -1,6 +1,6 @@
 use std::{env, path::PathBuf};
 
-use futures::{Stream, StreamExt};
+use futures::{Stream, StreamExt, TryFutureExt};
 use zbus::{proxy, proxy::CacheProperties};
 
 use crate::{
@@ -10,7 +10,6 @@ use crate::{
     system_protocol_clients::{
         dbus_desktop_buses::{BusReadError, SessionBus, name_owned},
         inotify_directory_changes::{WatchTarget, changes},
-        peer_subscription::subscribed,
     },
 };
 
@@ -83,7 +82,7 @@ impl PushedSource for AutoBrightness {
     ) -> impl Stream<Item = Result<Self, Self::SourceError>> + Send + 'static {
         let session_bus: SessionBus = inputs;
         let session_bus = session_bus.clone();
-        subscribed(session_bus, calibration_changes)
+        calibration_changes(session_bus).try_flatten_stream()
     }
 }
 

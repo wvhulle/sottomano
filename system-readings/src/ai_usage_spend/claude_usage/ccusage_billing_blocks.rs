@@ -1,7 +1,7 @@
 use std::future::ready;
 
 use chrono::{DateTime, Local, Utc};
-use futures::Stream;
+use futures::{Stream, TryFutureExt};
 use sottomano_toml_config::secrets::StoredSecret;
 
 use super::{Error, local_log_samples};
@@ -17,7 +17,6 @@ use crate::{
         usage_quota::Quota,
     },
     source_loops::{ChangeTriggerStreams, RereadSchedule},
-    system_protocol_clients::peer_subscription::subscribed,
 };
 
 #[derive(Debug, Clone, PartialEq)]
@@ -55,16 +54,15 @@ impl PushedSource for ClaudeCcusagePeriods {
         logs: ClaudeLocalLogs,
     ) -> impl Stream<Item = Result<Self, Self::SourceError>> + Send + 'static {
         local_log_samples(logs, SubscriptionCoverage::Uncovered, |logs| {
-            subscribed(logs, |logs| {
-                ready(Ok(ccusage_cli_reports::transcript_changes(
-                    Agent::ClaudeCode,
-                )
-                .paced_rereads(
-                    TRANSCRIPT_REREAD_MINIMUM_GAP,
-                    move || Self::read(logs.clone()),
-                    |_| ccusage_cli_reports::next_local_midnight(),
-                )))
-            })
+            ready(Ok(ccusage_cli_reports::transcript_changes(
+                Agent::ClaudeCode,
+            )
+            .paced_rereads(
+                TRANSCRIPT_REREAD_MINIMUM_GAP,
+                move || Self::read(logs.clone()),
+                |_| ccusage_cli_reports::next_local_midnight(),
+            )))
+            .try_flatten_stream()
         })
     }
 }
@@ -96,23 +94,18 @@ impl PushedSource for ClaudeCcusageBlock {
         logs: ClaudeLocalLogs,
     ) -> impl Stream<Item = Result<Self, Self::SourceError>> + Send + 'static {
         local_log_samples(logs, SubscriptionCoverage::Uncovered, |_| {
-            subscribed((), |()| {
-                ready(Ok(ccusage_cli_reports::transcript_changes(
-                    Agent::ClaudeCode,
-                )
-                .paced_rereads(
-                    TRANSCRIPT_REREAD_MINIMUM_GAP,
-                    Self::read,
-                    |block| match block {
-                        Ok(ClaudeCcusageBlock::Active(active)) => RereadSchedule::RecheckAt(
-                            ccusage_cli_reports::monotonic_instant(active.ends_at),
-                        ),
-                        Ok(ClaudeCcusageBlock::NoActiveBlock) | Err(_) => {
-                            RereadSchedule::WaitForTrigger
-                        }
-                    },
-                )))
-            })
+            ccusage_cli_reports::transcript_changes(Agent::ClaudeCode).paced_rereads(
+                TRANSCRIPT_REREAD_MINIMUM_GAP,
+                Self::read,
+                |block| match block {
+                    Ok(ClaudeCcusageBlock::Active(active)) => RereadSchedule::RecheckAt(
+                        ccusage_cli_reports::monotonic_instant(active.ends_at),
+                    ),
+                    Ok(ClaudeCcusageBlock::NoActiveBlock) | Err(_) => {
+                        RereadSchedule::WaitForTrigger
+                    }
+                },
+            )
         })
     }
 }

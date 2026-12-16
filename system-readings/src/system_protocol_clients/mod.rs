@@ -6,7 +6,6 @@ pub mod inotify_directory_changes;
 pub mod inotify_file_presence;
 pub mod journal_follow;
 pub mod json_decode_failures;
-pub mod peer_subscription;
 pub mod procfs_process_ancestry;
 pub mod procfs_process_scan;
 pub mod procfs_process_tree;

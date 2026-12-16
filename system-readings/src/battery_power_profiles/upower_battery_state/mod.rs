@@ -1,3 +1,5 @@
+use futures::TryFutureExt;
+
 use crate::{PolledSource, PushPolledSource};
 #[cfg(test)]
 mod upower_battery_reading_tests;
@@ -34,7 +36,6 @@ use crate::{
     system_protocol_clients::{
         dbus_change_signals::{change_triggers, properties_changed_rule},
         dbus_desktop_buses::SystemBus,
-        peer_subscription::subscribed,
         sysfs_attribute_reads::{
             FileReadError, list_dir, parse_field, read_field, read_i64, read_trimmed,
         },
@@ -281,7 +282,7 @@ trait UPower {
 }
 
 fn present(system: Connection) -> impl Stream<Item = Availability> + Send {
-    subscribed(system, device_changes).map(|present| {
+    device_changes(system).try_flatten_stream().map(|present| {
         present.unwrap_or_else(|error| {
             tracing::warn!("upower device watch: {error}");
             battery_availability()
@@ -313,13 +314,14 @@ async fn device_changes(
 }
 
 fn supply_state_changes(system: Connection) -> impl Stream<Item = zbus::Result<()>> + Send {
-    subscribed(system, |system| async move {
+    async move {
         let rules = [properties_changed_rule(
             UPOWER_SERVICE,
             UPOWER_DEVICE_INTERFACE,
         )?];
         change_triggers(&system, rules).await
-    })
+    }
+    .try_flatten_stream()
 }
 
 fn read_battery() -> Result<Battery, FileReadError> {

@@ -1,7 +1,7 @@
 use std::{sync::Arc, time::Duration};
 
 use chrono::{DateTime, Utc};
-use futures::{Stream, StreamExt, future::ready, stream};
+use futures::{Stream, StreamExt, TryFutureExt, future::ready, stream};
 use zbus::proxy::CacheProperties;
 
 use crate::{
@@ -18,7 +18,6 @@ use crate::{
     system_protocol_clients::{
         dbus_change_signals::{change_triggers, properties_changed_rule, signal_rule},
         dbus_desktop_buses::{BusReadError, OnBus, SystemBus},
-        peer_subscription::subscribed,
     },
 };
 
@@ -233,7 +232,7 @@ impl PushedSource for SleepObstacles {
     fn pushed_values(
         watch: OnBus<SystemBus, SleepObstacleWatch>,
     ) -> impl Stream<Item = Result<Self, Self::SourceError>> + Send + 'static {
-        subscribed(watch, obstacle_changes)
+        obstacle_changes(watch).try_flatten_stream()
     }
 }
 

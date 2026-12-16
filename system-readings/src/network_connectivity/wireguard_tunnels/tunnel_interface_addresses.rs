@@ -1,4 +1,4 @@
-use futures::{Stream, TryStreamExt};
+use futures::{Stream, TryFutureExt, TryStreamExt};
 use serde_json::Value as Json;
 
 use super::TunnelAddress;
@@ -8,7 +8,6 @@ use crate::{
     source_loops::{ChangeTriggerStreams, ChangeWatchFailure},
     system_protocol_clients::{
         dbus_desktop_buses::{OnBus, SystemBus},
-        peer_subscription::subscribed,
         shell_command_output::{self, WatchedCommandError},
     },
 };
@@ -24,7 +23,7 @@ impl PushedSource for TunnelAddress {
     fn pushed_values(
         watched: OnBus<SystemBus, String>,
     ) -> impl Stream<Item = Result<Self, Self::SourceError>> + Send + 'static {
-        subscribed(watched, address_changes)
+        address_changes(watched).try_flatten_stream()
     }
 }
 

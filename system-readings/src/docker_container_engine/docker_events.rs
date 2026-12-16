@@ -1,14 +1,11 @@
 use std::{future::ready, path::PathBuf, time::Duration};
 
-use futures::{Stream, StreamExt, stream};
+use futures::{Stream, StreamExt, TryFutureExt, stream};
 use reqwest::ClientBuilder;
 use serde::Deserialize;
 
 use super::DOCKER_API_ROOT;
-use crate::system_protocol_clients::{
-    http_json_client::{CONNECT_TIMEOUT, Error, ResponseBody},
-    peer_subscription::subscribed,
-};
+use crate::system_protocol_clients::http_json_client::{CONNECT_TIMEOUT, Error, ResponseBody};
 
 pub(crate) const TRIGGER_BURST_GAP: Duration = Duration::from_secs(1);
 
@@ -25,7 +22,9 @@ struct DockerEventRecord {
 pub(crate) fn docker_container_event_triggers(
     socket_path: PathBuf,
 ) -> impl Stream<Item = Result<(), Error>> + Send {
-    subscribed(socket_path, opened_event_records).map(|delivered| delivered.map(drop))
+    opened_event_records(socket_path)
+        .try_flatten_stream()
+        .map(|delivered| delivered.map(drop))
 }
 
 async fn opened_event_records(

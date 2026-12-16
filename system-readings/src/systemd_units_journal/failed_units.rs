@@ -1,4 +1,4 @@
-use futures::{Stream, StreamExt, stream};
+use futures::{Stream, StreamExt, TryFutureExt, stream};
 use tokio::task::spawn_blocking;
 use zbus::{OwnedObjectPath, proxy::CacheProperties};
 
@@ -12,7 +12,6 @@ use crate::{
     system_protocol_clients::{
         dbus_change_signals::change_triggers,
         dbus_desktop_buses::{OnBus, ScopeBus},
-        peer_subscription::subscribed,
     },
     systemd_units_journal::{
         journal_coredumps::CoredumpEntry, journal_record_fields::JournalPriority,
@@ -79,10 +78,9 @@ impl PushedSource for FailedUnits {
         systemd: OnBus<ScopeBus, SystemdUnitScope>,
     ) -> impl Stream<Item = Result<Self, Self::SourceError>> + Send + 'static {
         let scope = systemd.inputs;
-        subscribed(systemd.connection(), move |connection| {
-            watch_failed(connection, scope)
-        })
-        .map(move |listed| listed.map(|units| FailedUnits { units, scope }))
+        watch_failed(systemd.connection(), scope)
+            .try_flatten_stream()
+            .map(move |listed| listed.map(|units| FailedUnits { units, scope }))
     }
 }
 

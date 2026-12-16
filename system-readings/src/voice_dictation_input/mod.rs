@@ -5,18 +5,15 @@ pub mod notulist_dbus_interface_mismatch;
 pub mod notulist_dbus_output_problems;
 pub mod notulist_dbus_pipeline_activity;
 
-use futures::{Stream, StreamExt, stream};
+use futures::{Stream, StreamExt, TryFutureExt, stream};
 use futures_rx::RxExt;
 use notulist_client::{DICTATION_BUS_NAME, DICTATION_INTERFACE, DICTATION_OBJECT_PATH};
 
 use crate::{
     Source,
     backing_service_availability::{Availability, AvailabilityStreams},
-    system_protocol_clients::{
-        dbus_desktop_buses::{
-            BusReadError, InterfaceOffer, SessionBus, introspected_interface_offer, name_owned,
-        },
-        peer_subscription::subscribed,
+    system_protocol_clients::dbus_desktop_buses::{
+        BusReadError, InterfaceOffer, SessionBus, introspected_interface_offer, name_owned,
     },
 };
 
@@ -63,11 +60,12 @@ where
         })
         .while_available(
             move || {
-                let follow = follow.clone();
-                subscribed(session.clone(), move |session| {
-                    let followed = follow(session);
-                    async move { Ok(followed.await?.map(move |value| Ok(snapshot_of(value?)))) }
-                })
+                follow(session.clone())
+                    .err_into::<BusReadError>()
+                    .map_ok(move |values| {
+                        values.map(move |value| value.map(snapshot_of).map_err(BusReadError::from))
+                    })
+                    .try_flatten_stream()
             },
             || Err(BusReadError::Absent),
         )

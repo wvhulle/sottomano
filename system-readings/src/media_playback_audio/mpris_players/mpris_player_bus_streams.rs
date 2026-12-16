@@ -1,4 +1,4 @@
-use futures::{Stream, StreamExt, future::ready, stream::select};
+use futures::{Stream, StreamExt, TryFutureExt, future::ready, stream::select};
 use zbus::{
     Connection, MatchRule, MessageStream,
     fdo::{DBusProxy, PropertiesProxy},
@@ -18,7 +18,6 @@ use crate::{
     system_protocol_clients::{
         dbus_change_signals::signal_messages,
         dbus_desktop_buses::{OnBus, OwnerProcess, Properties, SessionBus, prop, text_prop},
-        peer_subscription::subscribed,
     },
 };
 
@@ -122,7 +121,7 @@ impl PushedSource for PlayerBusOwners {
     fn pushed_values(
         session_bus: SessionBus,
     ) -> impl Stream<Item = Result<Self, Self::SourceError>> + Send + 'static {
-        subscribed(session_bus.connection, connect_player_owners)
+        connect_player_owners(session_bus.connection).try_flatten_stream()
     }
 }
 
@@ -161,9 +160,7 @@ impl PushedSource for Media {
             inputs: player,
         }: Self::SourceInputs,
     ) -> impl Stream<Item = Result<Self, Self::SourceError>> + Send + 'static {
-        subscribed(session_bus.connection, move |connection| {
-            connect_player(connection, player.clone())
-        })
+        connect_player(session_bus.connection, player.clone()).try_flatten_stream()
     }
 }
 

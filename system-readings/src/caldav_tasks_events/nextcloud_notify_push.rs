@@ -1,7 +1,7 @@
 use std::{future::ready, path::PathBuf, time::Duration};
 
 use base64::{Engine, engine::general_purpose::STANDARD};
-use futures::{SinkExt, Stream, StreamExt, stream};
+use futures::{SinkExt, Stream, StreamExt, TryFutureExt, stream};
 use serde::Deserialize;
 use tokio::{net::TcpStream, time::timeout};
 use tokio_tungstenite::{
@@ -13,7 +13,6 @@ use crate::{
     secret_file_reads::{SecretUnreadable, read_secret},
     system_protocol_clients::{
         http_json_client::{self, HttpJsonClient},
-        peer_subscription::subscribed,
         websocket_link_failures::WebSocketFailure,
     },
 };
@@ -95,7 +94,7 @@ struct NotifyPushEndpoints {
 pub fn activity_pings(
     login: PushLogin,
 ) -> impl Stream<Item = Result<(), NotifyPushFailure>> + Send {
-    subscribed(login, |login| async move {
+    async move {
         let socket = match listen_for_activity(&login).await {
             Ok(socket) => socket,
             Err(NotifyPushFailure::Unsupported) => {
@@ -114,7 +113,8 @@ pub fn activity_pings(
                 })
             })
             .boxed())
-    })
+    }
+    .try_flatten_stream()
 }
 
 async fn listen_for_activity(login: &PushLogin) -> Result<PushSocket, NotifyPushFailure> {

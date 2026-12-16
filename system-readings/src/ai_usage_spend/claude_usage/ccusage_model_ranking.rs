@@ -1,6 +1,6 @@
 use std::future::ready;
 
-use futures::{Stream, StreamExt, stream};
+use futures::{Stream, StreamExt, TryFutureExt, stream};
 use futures_rx::RxExt;
 use sottomano_toml_config::secrets::StoredSecret;
 
@@ -14,7 +14,7 @@ use crate::{
     },
     backing_service_availability::Availability,
     source_loops::ChangeTriggerStreams,
-    system_protocol_clients::{peer_subscription::subscribed, shell_command_output},
+    system_protocol_clients::shell_command_output,
 };
 
 #[derive(Debug, Clone, PartialEq)]
@@ -61,16 +61,15 @@ impl PushedSource for ClaudeCcusageModels {
         subscription_logins
             .distinct_until_changed()
             .switch_map(|subscription_coverage| {
-                subscribed(subscription_coverage, |subscription_coverage| {
-                    ready(Ok(ccusage_cli_reports::transcript_changes(
-                        Agent::ClaudeCode,
-                    )
-                    .paced_rereads(
-                        TRANSCRIPT_REREAD_MINIMUM_GAP,
-                        move || Self::read(subscription_coverage),
-                        |_| ccusage_cli_reports::next_local_midnight(),
-                    )))
-                })
+                ready(Ok(ccusage_cli_reports::transcript_changes(
+                    Agent::ClaudeCode,
+                )
+                .paced_rereads(
+                    TRANSCRIPT_REREAD_MINIMUM_GAP,
+                    move || Self::read(subscription_coverage),
+                    |_| ccusage_cli_reports::next_local_midnight(),
+                )))
+                .try_flatten_stream()
             })
     }
 }

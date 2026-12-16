@@ -1,7 +1,7 @@
 use std::fmt::{Display, Formatter, Result as FormatResult};
 
 use chrono::{DateTime, Utc};
-use futures::{Stream, StreamExt, stream};
+use futures::{Stream, StreamExt, TryFutureExt, stream};
 use sottomano_toml_config::severity::{Crossing, Severity, SeverityLimits};
 use zbus::{proxy, proxy::CacheProperties};
 
@@ -9,10 +9,7 @@ use crate::{
     PushedSource, Source,
     host_machine_identity::udev_hardware_identity::{HardwareText, reported},
     source_loops::ChangeTriggerStreams,
-    system_protocol_clients::{
-        dbus_desktop_buses::{BusReadError, Properties, SystemBus, prop},
-        peer_subscription::subscribed,
-    },
+    system_protocol_clients::dbus_desktop_buses::{BusReadError, Properties, SystemBus, prop},
 };
 
 const UPDATABLE_DEVICE_FLAG: u64 = 1 << 1;
@@ -145,7 +142,7 @@ impl PushedSource for Vec<FirmwareUpgrade> {
 fn signalled_upgrades(
     system: zbus::Connection,
 ) -> impl Stream<Item = Result<Vec<FirmwareUpgrade>, BusReadError>> + Send {
-    subscribed(system, upgrades_on_daemon_changes)
+    upgrades_on_daemon_changes(system).try_flatten_stream()
 }
 
 async fn upgrades_on_daemon_changes(

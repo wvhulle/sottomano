@@ -1,13 +1,11 @@
 use std::env;
 
-use futures::{Stream, StreamExt, future::ready, stream};
+use futures::{Stream, StreamExt, TryFutureExt, future::ready, stream};
 use futures_rx::RxExt;
 use serde::Deserialize;
 use zbus::{OwnedObjectPath, Type, proxy, proxy::CacheProperties};
 
-use crate::system_protocol_clients::{
-    dbus_desktop_buses::SystemBus, peer_subscription::subscribed,
-};
+use crate::system_protocol_clients::dbus_desktop_buses::SystemBus;
 
 #[derive(Debug, Deserialize, Type)]
 #[allow(dead_code)]
@@ -80,7 +78,8 @@ pub enum SleepEdge {
 }
 
 pub fn sleep_edges(system_bus: &SystemBus) -> impl Stream<Item = SleepEdge> + Send + use<> {
-    subscribed(system_bus.connection.clone(), sleep_signals)
+    sleep_signals(system_bus.connection.clone())
+        .try_flatten_stream()
         .filter_map(|edge| {
             ready(
                 edge.inspect_err(|sleep_failure| {

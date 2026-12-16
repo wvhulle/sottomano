@@ -5,7 +5,7 @@ use std::{
     hash::{Hash, Hasher},
 };
 
-use futures::{Stream, StreamExt, stream};
+use futures::{Stream, StreamExt, TryFutureExt, stream};
 use zbus::{
     ObjectPath, OwnedVariant,
     fdo::{self, DBusProxy, IntrospectableProxy},
@@ -15,7 +15,7 @@ use zbus::{
 
 use crate::{
     SourcePresence, backing_service_availability::Availability, non_empty_text::non_empty,
-    source_loops::ChangeWatchFailure, system_protocol_clients::peer_subscription::subscribed,
+    source_loops::ChangeWatchFailure,
 };
 
 pub type Properties = HashMap<String, OwnedVariant>;
@@ -167,15 +167,14 @@ pub fn name_owned(
     connection: zbus::Connection,
     name: &'static str,
 ) -> impl Stream<Item = Availability> + Send {
-    subscribed(connection, move |connection| {
-        owner_changes(connection, name)
-    })
-    .map(move |owned| {
-        owned.unwrap_or_else(|failure| {
-            tracing::warn!("{name}: owner watch: {failure}");
-            Availability::Unavailable
+    owner_changes(connection, name)
+        .try_flatten_stream()
+        .map(move |owned| {
+            owned.unwrap_or_else(|failure| {
+                tracing::warn!("{name}: owner watch: {failure}");
+                Availability::Unavailable
+            })
         })
-    })
 }
 
 async fn owner_changes(

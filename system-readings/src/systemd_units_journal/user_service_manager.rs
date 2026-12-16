@@ -1,4 +1,4 @@
-use futures::Stream;
+use futures::{Stream, TryFutureExt};
 use zbus::proxy::CacheProperties;
 
 use crate::{
@@ -7,7 +7,6 @@ use crate::{
     system_protocol_clients::{
         dbus_change_signals::change_triggers,
         dbus_desktop_buses::{BusReadError, SessionBus},
-        peer_subscription::subscribed,
     },
     systemd_units_journal::{
         ManagerProxy, SystemdTimestamp, UNIT_INTERFACE, manager_signal, realtime_usec_timestamp,
@@ -33,7 +32,7 @@ impl PushedSource for UserServiceManager {
     fn pushed_values(
         session_bus: SessionBus,
     ) -> impl Stream<Item = Result<Self, Self::SourceError>> + Send + 'static {
-        subscribed(session_bus, manager_state_changes)
+        manager_state_changes(session_bus).try_flatten_stream()
     }
 }
 

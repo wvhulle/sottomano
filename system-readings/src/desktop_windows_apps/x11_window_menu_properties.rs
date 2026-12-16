@@ -4,7 +4,7 @@ use std::{
     os::fd::{AsRawFd, RawFd},
 };
 
-use futures::{Stream, future::ready, stream};
+use futures::{Stream, TryFutureExt, future::ready, stream};
 use tokio::io::unix::AsyncFd;
 use x11rb::{
     connection::Connection as _,
@@ -26,7 +26,6 @@ use crate::{
         },
     },
     source_loops::ChangeTriggerStreams,
-    system_protocol_clients::peer_subscription::subscribed,
 };
 
 const ACTIVE_WINDOW_PROPERTY: &str = "_NET_ACTIVE_WINDOW";
@@ -214,7 +213,8 @@ pub async fn active_x11_window() -> Result<ActiveX11Window, X11MenuLookupError> 
 
 pub fn active_x11_window_changes()
 -> impl Stream<Item = Result<ActiveX11Window, X11MenuLookupError>> + Send {
-    subscribed((), |()| ready(active_window_property_notifications()))
+    (ready(active_window_property_notifications()))
+        .try_flatten_stream()
         .triggered_rereads(active_x11_window)
 }
 

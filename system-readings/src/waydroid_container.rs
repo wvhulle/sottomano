@@ -1,7 +1,6 @@
 use std::{
     collections::HashMap,
     convert::Infallible,
-    future::ready,
     path::{Path, PathBuf},
     time::Duration,
 };
@@ -18,7 +17,6 @@ use crate::{
     system_protocol_clients::{
         dbus_desktop_buses::SystemBus,
         inotify_file_presence::path_present,
-        peer_subscription::subscribed,
         sysfs_cgroup_memory::{CGROUP_ROOT, read_cgroup_memory},
     },
 };
@@ -90,14 +88,10 @@ impl PushedSource for WaydroidProbe {
     fn pushed_values(
         (): Self::SourceInputs,
     ) -> impl Stream<Item = Result<Self, Self::SourceError>> + Send + 'static {
-        subscribed((), |()| {
-            ready(Ok(path_present(waydroid_payload_cgroup()).map(
-                |presence| {
-                    Ok(WaydroidProbe {
-                        container_availability: presence,
-                    })
-                },
-            )))
+        path_present(waydroid_payload_cgroup()).map(|presence| {
+            Ok(WaydroidProbe {
+                container_availability: presence,
+            })
         })
     }
 }

@@ -1,6 +1,6 @@
 use std::{collections::BTreeMap, future::ready, path::PathBuf};
 
-use futures::{Stream, StreamExt, stream};
+use futures::{Stream, StreamExt, TryFutureExt, stream};
 use futures_rx::RxExt;
 use zbus::{OwnedObjectPath, proxy::CacheProperties};
 
@@ -13,10 +13,7 @@ use crate::{
     },
     podman_container_engine::systemd_service_engine_discovery::PODMAN_PROGRAM,
     source_loops::ChangeTriggerStreams,
-    system_protocol_clients::{
-        dbus_desktop_buses::{OnBus, ScopeBus},
-        peer_subscription::subscribed,
-    },
+    system_protocol_clients::dbus_desktop_buses::{OnBus, ScopeBus},
 };
 
 const SERVICE_SUFFIX: &str = ".service";
@@ -126,7 +123,8 @@ impl PushedSource for ServiceCommands {
     fn pushed_values(
         systemd: OnBus<ScopeBus, SystemdUnitScope>,
     ) -> impl Stream<Item = Result<Self, Self::SourceError>> + Send + 'static {
-        subscribed(systemd.connection(), watch_service_commands)
+        watch_service_commands(systemd.connection())
+            .try_flatten_stream()
             .map(|listed| listed.map(|services| Self { services }))
     }
 }

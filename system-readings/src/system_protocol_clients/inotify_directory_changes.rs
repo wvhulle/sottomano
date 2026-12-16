@@ -6,12 +6,10 @@ use std::{
     path::{Path, PathBuf},
 };
 
-use futures::{Stream, StreamExt};
+use futures::{Stream, StreamExt, TryFutureExt};
 use inotify::{EventMask, Inotify, WatchDescriptor, WatchMask};
 
-use crate::{
-    source_loops::ChangeWatchFailure, system_protocol_clients::peer_subscription::subscribed,
-};
+use crate::source_loops::ChangeWatchFailure;
 
 const EVENT_BUFFER_BYTES: usize = 4096;
 
@@ -80,11 +78,12 @@ impl WatchTarget {
 pub fn changes(
     targets: Vec<WatchTarget>,
 ) -> impl Stream<Item = Result<(), ChangeWatchFailure>> + Send {
-    subscribed(targets, |targets| async move {
+    async move {
         armed_watch(&targets)
             .map(|events| events.map(Ok))
             .map_err(ChangeWatchFailure::from)
-    })
+    }
+    .try_flatten_stream()
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]

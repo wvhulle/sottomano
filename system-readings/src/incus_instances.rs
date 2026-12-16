@@ -1,7 +1,6 @@
 use std::{
     collections::BTreeMap,
     convert::Infallible,
-    future::ready,
     path::{Path, PathBuf},
     time::Duration,
 };
@@ -21,7 +20,6 @@ use crate::{
     },
     system_protocol_clients::{
         http_json_client::UnixSocketJsonClient, inotify_file_presence::path_present,
-        peer_subscription::subscribed,
     },
 };
 
@@ -47,14 +45,10 @@ impl PushedSource for InstanceDaemonProbe {
     fn pushed_values(
         instance_daemon: InstanceDaemon,
     ) -> impl Stream<Item = Result<Self, Self::SourceError>> + Send + 'static {
-        subscribed(instance_daemon, |instance_daemon| {
-            ready(Ok(path_present(instance_daemon.socket_path()).map(
-                |presence| {
-                    Ok(InstanceDaemonProbe {
-                        daemon_availability: presence,
-                    })
-                },
-            )))
+        path_present(instance_daemon.socket_path()).map(|presence| {
+            Ok(InstanceDaemonProbe {
+                daemon_availability: presence,
+            })
         })
     }
 }

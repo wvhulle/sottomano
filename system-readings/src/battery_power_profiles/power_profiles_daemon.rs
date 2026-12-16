@@ -1,6 +1,6 @@
 use std::{str::FromStr, time::Duration};
 
-use futures::{Stream, StreamExt};
+use futures::{Stream, StreamExt, TryFutureExt};
 use zbus::{proxy, proxy::CacheProperties};
 
 use crate::{
@@ -14,7 +14,6 @@ use crate::{
     system_protocol_clients::{
         dbus_change_signals::{change_triggers, properties_changed_rule},
         dbus_desktop_buses::{BusReadError, Properties, SystemBus, name_owned, prop, text_prop},
-        peer_subscription::subscribed,
         sysfs_attribute_reads,
     },
 };
@@ -259,17 +258,20 @@ impl PushedSource for ProfileStatus {
         let system_bus: SystemBus = inputs;
         let system = system_bus.connection;
         let system = system.clone();
-        subscribed(system, status_changes).map(|status| status)
+        status_changes(system)
+            .try_flatten_stream()
+            .map(|status| status)
     }
 }
 
 pub fn active_profile_changes(
     system: zbus::Connection,
 ) -> impl Stream<Item = zbus::Result<()>> + Send {
-    subscribed(system, |system| async move {
+    async move {
         let rules = [properties_changed_rule(DAEMON_SERVICE, DAEMON_SERVICE)?];
         change_triggers(&system, rules).await
-    })
+    }
+    .try_flatten_stream()
 }
 
 async fn status_changes(

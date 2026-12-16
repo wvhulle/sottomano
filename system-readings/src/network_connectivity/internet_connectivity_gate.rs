@@ -3,7 +3,7 @@ use std::{
     fmt::{Display, Formatter, Result as FmtResult},
 };
 
-use futures::{Stream, StreamExt, stream};
+use futures::{Stream, StreamExt, TryFutureExt, stream};
 use futures_rx::RxExt;
 use zbus::Connection;
 
@@ -13,7 +13,7 @@ use crate::{
         self, ActiveConnectionUplink, ConnectedScope, Connectivity, ManagerState, UplinkIdentity,
     },
     source_loops::ChangeTriggerStreams,
-    system_protocol_clients::{dbus_desktop_buses::SystemBus, peer_subscription::subscribed},
+    system_protocol_clients::dbus_desktop_buses::SystemBus,
 };
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -165,12 +165,14 @@ pub fn online_gate(
 fn internet_access_states(
     system_bus: SystemBus,
 ) -> impl Stream<Item = Result<(), InternetUnreachable>> + Send {
-    subscribed(system_bus, watched_internet_access).map(|access| {
-        access.unwrap_or_else(|failure| {
-            tracing::warn!("network connectivity watch, assuming online: {failure}");
-            Ok(())
+    watched_internet_access(system_bus)
+        .try_flatten_stream()
+        .map(|access| {
+            access.unwrap_or_else(|failure| {
+                tracing::warn!("network connectivity watch, assuming online: {failure}");
+                Ok(())
+            })
         })
-    })
 }
 
 async fn watched_internet_access(

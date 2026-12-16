@@ -8,13 +8,12 @@ use std::{
     path::{Path, PathBuf},
 };
 
-use futures::{Stream, StreamExt, future::ready, stream};
+use futures::{Stream, StreamExt, TryFutureExt, future::ready, stream};
 use futures_rx::RxExt;
 use inotify::{Event, EventMask, Inotify, WatchDescriptor, WatchMask, Watches};
 
 use crate::{
-    backing_service_availability::Availability,
-    system_protocol_clients::{peer_subscription::subscribed, shell_command_output},
+    backing_service_availability::Availability, system_protocol_clients::shell_command_output,
 };
 
 const EVENT_BUFFER_BYTES: usize = 1024;
@@ -38,18 +37,11 @@ pub enum DisplayedWallpaper {
 
 pub fn displayed()
 -> impl Stream<Item = Result<DisplayedWallpaper, shell_command_output::Error>> + Send {
-    subscribed((), |()| {
-        let watched = watch();
-        async move {
-            match watched {
-                Ok(events) => Ok(events),
-                Err(failure) => Err(shell_command_output::Error::Spawn {
-                    program: "wallpaper watch".to_owned(),
-                    detail: failure.to_string(),
-                }),
-            }
-        }
-    })
+    let watched = watch().map_err(|failure| shell_command_output::Error::Spawn {
+        program: "wallpaper watch".to_owned(),
+        detail: failure.to_string(),
+    });
+    ready(watched).try_flatten_stream()
 }
 
 fn watch()

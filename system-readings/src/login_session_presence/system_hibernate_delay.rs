@@ -11,10 +11,7 @@ use futures::{Stream, future::ready};
 use crate::{
     PushedSource, Source, SourcePresence,
     source_loops::{ChangeTriggerStreams, ChangeWatchFailure},
-    system_protocol_clients::{
-        inotify_directory_changes::{WatchTarget, changes},
-        peer_subscription::subscribed,
-    },
+    system_protocol_clients::inotify_directory_changes::{WatchTarget, changes},
 };
 
 const MAIN_SLEEP_CONFIG: &str = "/etc/systemd/sleep.conf";
@@ -58,16 +55,14 @@ impl PushedSource for HibernateDelay {
     fn pushed_values(
         (): Self::SourceInputs,
     ) -> impl Stream<Item = Result<Self, Self::SourceError>> + Send + 'static {
-        subscribed((), |()| {
-            let watched_paths = DROP_IN_DIRECTORIES_BY_PRECEDENCE
+        changes(
+            DROP_IN_DIRECTORIES_BY_PRECEDENCE
                 .into_iter()
                 .map(|directory| WatchTarget::EntriesOf(PathBuf::from(directory)))
                 .chain([WatchTarget::File(PathBuf::from(MAIN_SLEEP_CONFIG))])
-                .collect();
-            ready(Ok(
-                changes(watched_paths).triggered_rereads(|| ready(read_hibernate_delay()))
-            ))
-        })
+                .collect(),
+        )
+        .triggered_rereads(|| ready(read_hibernate_delay()))
     }
 }
 

@@ -1,6 +1,6 @@
 use std::{future::ready, sync::Arc, time::Duration};
 
-use futures::{Stream, StreamExt, TryStreamExt, stream};
+use futures::{Stream, StreamExt, TryFutureExt, TryStreamExt, stream};
 
 use crate::{
     PushedSource, Source, SourcePresence,
@@ -8,9 +8,7 @@ use crate::{
         CountedActivity, IdleEdge, IdleNotifier, IdleTrigger, InputOnly, InputOrInhibitors,
         TaggedEdge,
     },
-    system_protocol_clients::{
-        peer_subscription::subscribed, wayland_protocol_errors::WaylandProtocolError,
-    },
+    system_protocol_clients::wayland_protocol_errors::WaylandProtocolError,
 };
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -56,7 +54,7 @@ impl PushedSource for CompositorIdleInhibition {
     fn pushed_values(
         observed_after: Duration,
     ) -> impl Stream<Item = Result<Self, Self::SourceError>> + Send + 'static {
-        subscribed(observed_after, inhibition_changes)
+        inhibition_changes(observed_after).try_flatten_stream()
     }
 }
 

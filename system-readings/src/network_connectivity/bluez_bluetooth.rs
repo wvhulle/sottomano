@@ -1,6 +1,6 @@
 use std::{collections::HashMap, path::Path, time::Duration};
 
-use futures::{Stream, StreamExt};
+use futures::{Stream, StreamExt, TryFutureExt};
 use zbus::{
     Connection, OwnedObjectPath,
     fdo::{ManagedObjects, ObjectManagerProxy},
@@ -19,7 +19,6 @@ use crate::{
     system_protocol_clients::{
         dbus_change_signals::object_manager_changes,
         dbus_desktop_buses::{BusReadError, Properties, SystemBus, name_owned, prop},
-        peer_subscription::subscribed,
         sysfs_attribute_reads::read_trimmed,
     },
 };
@@ -308,10 +307,9 @@ impl PushPolledSource for Bluetooth {
         let system_bus: SystemBus = inputs.clone();
         let system = system_bus.connection;
         let signal_connection = system.clone();
-        subscribed(signal_connection, |signal_connection| async move {
-            bluez_object_signals(signal_connection).await
-        })
-        .map(|trigger| trigger.map_err(Self::SourceError::from))
+        async move { bluez_object_signals(signal_connection).await }
+            .try_flatten_stream()
+            .map(|trigger| trigger.map_err(Self::SourceError::from))
     }
 
     async fn poll(

@@ -1,7 +1,7 @@
 use std::future::ready;
 
 use chrono::{DateTime, Local, Utc};
-use futures::{Stream, StreamExt, stream};
+use futures::{Stream, StreamExt, TryFutureExt, stream};
 
 use super::Error;
 use crate::{
@@ -13,7 +13,7 @@ use crate::{
     },
     backing_service_availability::Availability,
     source_loops::ChangeTriggerStreams,
-    system_protocol_clients::{peer_subscription::subscribed, shell_command_output},
+    system_protocol_clients::shell_command_output,
 };
 
 #[derive(Debug, Clone, PartialEq)]
@@ -63,16 +63,15 @@ impl PushedSource for CopilotCcusage {
         inputs: Self::SourceInputs,
     ) -> impl Stream<Item = Result<Self, Self::SourceError>> + Send + 'static {
         let budget: SpendBudget = inputs;
-        subscribed(budget.clone(), |budget| {
-            ready(Ok(ccusage_cli_reports::transcript_changes(
-                Agent::CopilotCli,
-            )
-            .paced_rereads(
-                TRANSCRIPT_REREAD_MINIMUM_GAP,
-                move || Self::read(budget.clone()),
-                |_| ccusage_cli_reports::next_local_midnight(),
-            )))
-        })
+        ready(Ok(ccusage_cli_reports::transcript_changes(
+            Agent::CopilotCli,
+        )
+        .paced_rereads(
+            TRANSCRIPT_REREAD_MINIMUM_GAP,
+            move || Self::read(budget.clone().clone()),
+            |_| ccusage_cli_reports::next_local_midnight(),
+        )))
+        .try_flatten_stream()
     }
 }
 

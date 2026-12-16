@@ -22,7 +22,7 @@ pub mod wireguard_tunnels;
 
 use std::{collections::HashMap, future::Future, sync::Arc};
 
-use futures::Stream;
+use futures::{Stream, TryFutureExt};
 use zbus::{
     Connection,
     fdo::{ManagedObjects, ObjectManagerProxy},
@@ -34,7 +34,6 @@ use crate::{
     system_protocol_clients::{
         dbus_change_signals::object_manager_changes,
         dbus_desktop_buses::{BusReadError, Properties},
-        peer_subscription::subscribed,
     },
 };
 
@@ -47,9 +46,7 @@ where
     T: Send + 'static,
     F: Future<Output = Result<T, BusReadError>> + Send + 'static,
 {
-    subscribed(system, move |system| {
-        subscribe_nm(system, watched_properties, read)
-    })
+    subscribe_nm(system, watched_properties, read).try_flatten_stream()
 }
 
 async fn subscribe_nm<T, F>(
@@ -71,9 +68,7 @@ pub fn managed_objects_samples<T: Send + 'static>(
     path: &'static str,
     sample: fn(&ManagedObjects) -> Option<T>,
 ) -> impl Stream<Item = Result<T, BusReadError>> {
-    subscribed(system, move |system| {
-        subscribe_managed_objects(system, service, path, sample)
-    })
+    subscribe_managed_objects(system, service, path, sample).try_flatten_stream()
 }
 
 async fn subscribe_managed_objects<T: Send + 'static>(

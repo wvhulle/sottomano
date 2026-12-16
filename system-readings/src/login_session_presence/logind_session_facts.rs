@@ -1,7 +1,7 @@
 use std::num::NonZeroU32;
 
 use chrono::{DateTime, Utc};
-use futures::Stream;
+use futures::{Stream, TryFutureExt};
 use procfs::process::Process as Proc;
 use zbus::{OwnedObjectPath, proxy, proxy::CacheProperties};
 
@@ -17,7 +17,6 @@ use crate::{
     system_protocol_clients::{
         dbus_change_signals::{change_triggers, properties_changed_rule},
         dbus_desktop_buses::{BusReadError, SystemBus},
-        peer_subscription::subscribed,
     },
     systemd_units_journal::graphical_session_target::DesktopName,
 };
@@ -136,7 +135,7 @@ impl PushedSource for SessionIdentity {
     fn pushed_values(
         system_bus: SystemBus,
     ) -> impl Stream<Item = Result<Self, Self::SourceError>> + Send + 'static {
-        subscribed(system_bus, identity_changes)
+        identity_changes(system_bus).try_flatten_stream()
     }
 }
 
@@ -250,7 +249,7 @@ impl PushedSource for SessionInfo {
     fn pushed_values(
         system_bus: SystemBus,
     ) -> impl Stream<Item = Result<Self, Self::SourceError>> + Send + 'static {
-        subscribed(system_bus, session_changes)
+        session_changes(system_bus).try_flatten_stream()
     }
 }
 

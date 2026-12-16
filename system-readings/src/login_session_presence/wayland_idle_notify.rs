@@ -1,15 +1,13 @@
 use std::{future::ready, marker::PhantomData, mem::take, time::Duration};
 
-use futures::{Stream, StreamExt, stream};
+use futures::{Stream, StreamExt, TryFutureExt, stream};
 use sottomano_toml_config::friendly_duration::friendly_duration_text;
 use wayrs_client::{Connection, EventCtx, global::GlobalExt, protocol::WlSeat};
 use wayrs_protocols::ext_idle_notify_v1::{
     ExtIdleNotificationV1, ExtIdleNotifierV1, ext_idle_notification_v1,
 };
 
-use crate::system_protocol_clients::{
-    peer_subscription::subscribed, wayland_protocol_errors::WaylandProtocolError,
-};
+use crate::system_protocol_clients::wayland_protocol_errors::WaylandProtocolError;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum IdleEdge {
@@ -198,17 +196,16 @@ fn notification_cb<Tag: Copy>(
 }
 
 pub fn input_idle_edges(after: Duration) -> impl Stream<Item = IdleEdge> + Send {
-    subscribed(after, |after| async move {
-        Ok::<_, WaylandProtocolError>(connected_input_idle_edges(after).await?.map(Ok))
-    })
-    .filter_map(|edge| {
-        ready(
-            edge.inspect_err(|connect_failure| {
-                tracing::warn!("input idle edges: {connect_failure}");
-            })
-            .ok(),
-        )
-    })
+    async move { Ok::<_, WaylandProtocolError>(connected_input_idle_edges(after).await?.map(Ok)) }
+        .try_flatten_stream()
+        .filter_map(|edge| {
+            ready(
+                edge.inspect_err(|connect_failure| {
+                    tracing::warn!("input idle edges: {connect_failure}");
+                })
+                .ok(),
+            )
+        })
 }
 
 async fn connected_input_idle_edges(

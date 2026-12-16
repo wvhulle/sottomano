@@ -2,7 +2,6 @@ use std::{
     collections::HashMap,
     convert::Infallible,
     env,
-    future::ready,
     path::{Path, PathBuf},
     time::{Duration, UNIX_EPOCH},
 };
@@ -26,7 +25,6 @@ use crate::{
     source_loops::{ChangeTriggerStreams, RereadSchedule, SamplingNeed, debounced},
     system_protocol_clients::{
         http_json_client::UnixSocketJsonClient, inotify_file_presence::path_present,
-        peer_subscription::subscribed,
     },
 };
 
@@ -148,12 +146,10 @@ impl PushedSource for DockerEngineProbe {
     fn pushed_values(
         socket_path: PathBuf,
     ) -> impl Stream<Item = Result<Self, Self::SourceError>> + Send + 'static {
-        subscribed(socket_path, |socket_path| {
-            ready(Ok(path_present(socket_path).map(|presence| {
-                Ok(DockerEngineProbe {
-                    engine_availability: presence,
-                })
-            })))
+        path_present(socket_path).map(|presence| {
+            Ok(DockerEngineProbe {
+                engine_availability: presence,
+            })
         })
     }
 }
@@ -203,20 +199,14 @@ impl PushedSource for DockerEngineListing {
     ) -> impl Stream<Item = Result<Self, Self::SourceError>> + Send + 'static {
         let socket_path: PathBuf = inputs;
         let listed_socket = socket_path.clone();
-        let listed_socket = listed_socket.clone();
-        subscribed(listed_socket.clone(), |listed_socket| {
-            ready(Ok(docker_events::docker_container_event_triggers(
-                listed_socket.clone(),
-            )
-            .paced_rereads(
-                docker_events::TRIGGER_BURST_GAP,
-                move || {
-                    let listed_socket = listed_socket.clone();
-                    async move { listed_docker_names(&listed_socket).await }
-                },
-                |_: &Result<Self, EngineReadError>| RereadSchedule::WaitForTrigger,
-            )))
-        })
+        docker_events::docker_container_event_triggers(socket_path).paced_rereads(
+            docker_events::TRIGGER_BURST_GAP,
+            move || {
+                let listed_socket = listed_socket.clone();
+                async move { listed_docker_names(&listed_socket).await }
+            },
+            |_: &Result<Self, EngineReadError>| RereadSchedule::WaitForTrigger,
+        )
     }
 }
 

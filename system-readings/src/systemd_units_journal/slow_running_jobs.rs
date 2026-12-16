@@ -1,6 +1,6 @@
 use std::time::{Duration, Instant, SystemTime};
 
-use futures::{Stream, StreamExt, stream};
+use futures::{Stream, StreamExt, TryFutureExt, stream};
 use zbus::{OwnedObjectPath, proxy::CacheProperties};
 
 use super::{
@@ -13,7 +13,6 @@ use crate::{
     system_protocol_clients::{
         dbus_change_signals::change_triggers,
         dbus_desktop_buses::{OnBus, ScopeBus},
-        peer_subscription::subscribed,
     },
 };
 
@@ -61,10 +60,9 @@ impl PushedSource for SlowJobs {
     ) -> impl Stream<Item = Result<Self, Self::SourceError>> + Send + 'static {
         let scope = watch.systemd.inputs;
         let slow_after = watch.slow_after;
-        subscribed(watch.systemd.connection(), move |connection| {
-            watch_running_jobs(connection, slow_after)
-        })
-        .map(move |listed| listed.map(|jobs| SlowJobs { jobs, scope }))
+        watch_running_jobs(watch.systemd.connection(), slow_after)
+            .try_flatten_stream()
+            .map(move |listed| listed.map(|jobs| SlowJobs { jobs, scope }))
     }
 }
 

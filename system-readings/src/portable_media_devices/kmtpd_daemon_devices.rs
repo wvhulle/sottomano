@@ -1,7 +1,7 @@
 use std::{path::Path, time::Duration};
 
 use bytesize::ByteSize;
-use futures::{Stream, StreamExt, TryStreamExt, stream};
+use futures::{Stream, StreamExt, TryFutureExt, TryStreamExt, stream};
 use zbus::{Connection, OwnedObjectPath, proxy, proxy::CacheProperties};
 
 use super::{
@@ -10,9 +10,8 @@ use super::{
 };
 use crate::{
     host_machine_identity::udev_hardware_identity::{HardwareText, sysfs_attribute},
-    system_protocol_clients::{
-        dbus_change_signals::{change_triggers, properties_changed_rule, signal_rule},
-        peer_subscription::subscribed,
+    system_protocol_clients::dbus_change_signals::{
+        change_triggers, properties_changed_rule, signal_rule,
     },
 };
 
@@ -59,9 +58,11 @@ trait KmtpStorage {
 pub(super) fn daemon_triggers(
     session: Connection,
 ) -> impl Stream<Item = Result<(), PortableDeviceReadError>> + Send + 'static {
-    subscribed(session, |signal_connection| async move {
+    async move {
+        let signal_connection = session;
         daemon_change_triggers(signal_connection).await
-    })
+    }
+    .try_flatten_stream()
     .map(|trigger| trigger.map_err(PortableDeviceReadError::from))
 }
 

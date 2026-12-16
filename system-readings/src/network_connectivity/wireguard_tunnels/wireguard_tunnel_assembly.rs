@@ -1,6 +1,6 @@
 use std::{collections::HashMap, time::Duration};
 
-use futures::{Stream, StreamExt, stream, try_join};
+use futures::{Stream, StreamExt, TryFutureExt, stream, try_join};
 use zbus::{Connection, fdo};
 
 use super::{
@@ -12,7 +12,7 @@ use crate::{
     network_connectivity::network_manager_proxies::{
         self, ActivationState, ActiveWireguard, WireguardProfile,
     },
-    system_protocol_clients::{dbus_desktop_buses::SystemBus, peer_subscription::subscribed},
+    system_protocol_clients::dbus_desktop_buses::SystemBus,
 };
 
 const WIREGUARD_POLLING: Duration = STATISTICS_RECHECK;
@@ -105,9 +105,10 @@ impl PushPolledSource for Wireguard {
     ) -> impl Stream<Item = Result<(), Self::SourceError>> + Send + 'static + use<> {
         let system_bus: SystemBus = inputs.clone();
         let signal_connection = system_bus.connection.clone();
-        subscribed(signal_connection, |signal_connection| async move {
+        async move {
             network_manager_proxies::changes(&signal_connection, WATCHED_WIREGUARD_PROPERTIES).await
-        })
+        }
+        .try_flatten_stream()
     }
 
     async fn poll(

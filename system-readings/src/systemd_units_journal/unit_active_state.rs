@@ -1,6 +1,6 @@
 use std::pin::pin;
 
-use futures::{Stream, StreamExt, TryStreamExt, stream};
+use futures::{Stream, StreamExt, TryFutureExt, TryStreamExt, stream};
 use tokio::select;
 use zbus::{OwnedObjectPath, proxy::CacheProperties};
 
@@ -16,7 +16,6 @@ use crate::{
     system_protocol_clients::{
         dbus_change_signals::change_triggers,
         dbus_desktop_buses::{OnBus, ScopeBus},
-        peer_subscription::subscribed,
     },
 };
 
@@ -105,9 +104,7 @@ pub fn unit_running(
 pub fn unit_or_trigger_running(
     unit: OnBus<ScopeBus, ScopedSystemdUnit>,
 ) -> impl Stream<Item = zbus::Result<Availability>> + Send {
-    subscribed(unit, |unit| {
-        reachability_changes(unit.connection(), unit.inputs.unit_name)
-    })
+    reachability_changes(unit.connection(), unit.inputs.unit_name).try_flatten_stream()
 }
 
 async fn reachability_changes(
@@ -186,9 +183,7 @@ async fn path_active_state(
 fn unit_activity(
     unit: OnBus<ScopeBus, ScopedSystemdUnit>,
 ) -> impl Stream<Item = zbus::Result<UnitActivity>> + Send {
-    subscribed(unit, |unit| {
-        activity_changes(unit.connection(), unit.inputs.unit_name)
-    })
+    activity_changes(unit.connection(), unit.inputs.unit_name).try_flatten_stream()
 }
 
 async fn activity_changes(

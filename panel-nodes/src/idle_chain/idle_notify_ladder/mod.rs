@@ -2,16 +2,14 @@ pub mod timer;
 
 use std::{future::ready, time::Duration};
 
-use iced::futures::{Stream, StreamExt, stream};
+use iced::futures::{Stream, StreamExt, TryFutureExt, stream};
 use sottomano_system_readings::{
     login_session_presence::{
         idle_session_actions::IdleAction,
         session_power_actions::SessionAction,
         wayland_idle_notify::{IdleNotifier, IdleTrigger, InputOrInhibitors, TaggedEdge},
     },
-    system_protocol_clients::{
-        peer_subscription::subscribed, wayland_protocol_errors::WaylandProtocolError,
-    },
+    system_protocol_clients::wayland_protocol_errors::WaylandProtocolError,
 };
 
 const LADDER: [Duration; 16] = [
@@ -88,7 +86,7 @@ impl ArmedIdleChain {
 pub fn performed_idle_action_edges(
     armed_chain: ArmedIdleChain,
 ) -> impl Stream<Item = IdleActionEdge> + Send {
-    subscribed(armed_chain, |armed_chain| async move {
+    async move {
         let mut notifier = IdleNotifier::<IdleAction, InputOrInhibitors>::connect().await?;
         notifier.arm(&armed_chain.triggers);
         Ok::<_, WaylandProtocolError>(stream::unfold(
@@ -103,7 +101,8 @@ pub fn performed_idle_action_edges(
                 }
             },
         ))
-    })
+    }
+    .try_flatten_stream()
     .filter_map(|edges| {
         ready(
             edges

@@ -1,6 +1,6 @@
 use std::{future::ready, num::NonZeroU32, sync::Arc};
 
-use futures::{Stream, StreamExt, stream};
+use futures::{Stream, StreamExt, TryFutureExt, stream};
 use futures_rx::RxExt;
 use zbus::{
     Connection, MatchRule, Message, MessageStream,
@@ -16,10 +16,7 @@ use crate::{
     login_session_presence::{
         cgroup_inhibitor_app_names::InhibitorAppNames, inhibit_reason_text::InhibitReason,
     },
-    system_protocol_clients::{
-        dbus_desktop_buses::{BusReadError, OwnerProcess, SessionBus},
-        peer_subscription::subscribed,
-    },
+    system_protocol_clients::dbus_desktop_buses::{BusReadError, OwnerProcess, SessionBus},
 };
 
 const SCREENSAVER_SERVICE: &str = "org.freedesktop.ScreenSaver";
@@ -50,7 +47,7 @@ impl PushedSource for ScreenSaverInhibitors {
     fn pushed_values(
         session_bus: SessionBus,
     ) -> impl Stream<Item = Result<Self, Self::SourceError>> + Send + 'static {
-        subscribed(session_bus, inhibitor_changes)
+        inhibitor_changes(session_bus).try_flatten_stream()
     }
 }
 
