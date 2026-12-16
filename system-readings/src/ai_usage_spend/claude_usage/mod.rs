@@ -7,7 +7,7 @@ use crate::{
 mod ccusage_billing_blocks;
 mod ccusage_model_ranking;
 mod enterprise_spend;
-mod oauth_retry_backoff;
+mod oauth_rate_limit_wait;
 mod oauth_usage_api;
 mod usage_windows;
 
@@ -57,7 +57,7 @@ pub enum Error {
     Credentials,
     NoToken,
     RateLimited(http_json_client::Error),
-    Backoff {
+    RateLimitWaiting {
         remaining: Duration,
         cause: http_json_client::Error,
     },
@@ -77,7 +77,7 @@ impl Display for Error {
             Error::Credentials => write!(formatter, "credentials file unreadable"),
             Error::NoToken => write!(formatter, "no OAuth token in credentials"),
             Error::RateLimited(cause) => write!(formatter, "rate limited: {cause}"),
-            Error::Backoff { remaining, cause } => write!(
+            Error::RateLimitWaiting { remaining, cause } => write!(
                 formatter,
                 "rate limited: {cause}, retrying in {} s",
                 remaining.as_secs()

@@ -9,7 +9,7 @@ use futures::{Stream, future::join_all};
 
 use super::caldav_agenda::{AgendaSnapshotPolling, account_change_triggers, online_account_gate};
 use crate::{
-    BackoffSource, PushPolledSource, Source,
+    PushPolledSource, Source,
     blocking_background_work::PreparedOnce,
     caldav_tasks_events::{
         caldav_agenda::{
@@ -21,6 +21,7 @@ use crate::{
         caldav_server_provider::CaldavProvider,
         webcal_feed_expansion::download_feed_events,
     },
+    source_loops::FailureReread,
     system_protocol_clients::dbus_desktop_buses::{OnBus, SystemBus},
 };
 
@@ -271,10 +272,10 @@ impl PushPolledSource for UpcomingEventList {
     fn poll_period(&self) -> Duration {
         self.push_recheck
     }
-}
 
-impl BackoffSource for UpcomingEventList {
-    const RETRY_DELAY: Duration = Duration::from_mins(1);
+    fn failure_reread(account: &Self::SourceInputs) -> FailureReread {
+        FailureReread::AfterPeriod(account.inputs.push_safety_recheck_interval)
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]

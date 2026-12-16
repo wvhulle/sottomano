@@ -154,7 +154,6 @@ impl<S: Source> LatestSourceValue<S> {
         if presence == SourcePresence::Absent {
             return LatestSourceValue::Absent(read_failure);
         }
-        tracing::warn!(source = S::NAME, error = %read_failure, "source read failed");
         match self {
             LatestSourceValue::Current { value, badge }
             | LatestSourceValue::Stale { value, badge, .. } => LatestSourceValue::Stale {

@@ -10,7 +10,7 @@ use futures::{Stream, StreamExt, stream};
 use rustix::process::getuid;
 
 use crate::{
-    BackoffSource, PushPolledSource, Source,
+    PushPolledSource, Source,
     blocking_background_work::{PreparedOnce, blocking},
     qemu_virtual_machines::{
         libvirt_domain_control::{
@@ -345,8 +345,4 @@ impl PushPolledSource for VirtualMachinesReadout {
     fn poll_period(&self) -> Duration {
         VIRTUAL_MACHINE_POLL_PERIOD
     }
-}
-
-impl BackoffSource for VirtualMachinesReadout {
-    const RETRY_DELAY: Duration = VIRTUAL_MACHINE_POLL_PERIOD;
 }

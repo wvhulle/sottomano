@@ -1,8 +1,16 @@
 use futures::StreamExt;
+use futures_rx::RxExt;
 
 use crate::{
-    BackoffSource, PushPolledSource, SourcePresence, blocking_background_work::PreparedOnce,
-    podman_container_engine::running_set_changes::running_set_triggers,
+    PushPolledSource, SourcePresence,
+    backing_service_availability::Availability,
+    blocking_background_work::PreparedOnce,
+    podman_container_engine::{
+        running_set_changes::running_set_triggers,
+        systemd_service_engine_discovery::DiscoveredPodmanEngine,
+    },
+    system_protocol_clients::dbus_desktop_buses::{OnBus, ScopeBus},
+    systemd_units_journal::unit_active_state::unit_or_trigger_running,
 };
 pub(crate) mod libpod_engine_sampler;
 mod libpod_listed_containers;
@@ -13,7 +21,7 @@ use std::{
     cmp::Reverse,
     fmt::{Display, Formatter, Result as FmtResult},
     io::ErrorKind,
-    path::{Path, PathBuf},
+    path::Path,
     time::{Duration, SystemTime, UNIX_EPOCH},
 };
 
@@ -44,6 +52,8 @@ const WOODPECKER_LABELS: [&str; 2] = ["wp_uuid", WOODPECKER_STEP_LABEL];
 #[derive(Debug, Clone, PartialEq)]
 pub enum EngineReadError {
     SocketMissing,
+    EngineStopped,
+    UnitUnwatched(zbus::Error),
     SocketDenied,
     Fetch(http_json_client::Error),
     ProcessTableUnreadable,
@@ -68,6 +78,12 @@ impl Display for EngineReadError {
         match self {
             EngineReadError::SocketMissing => {
                 formatter.write_str("the engine socket does not exist")
+            }
+            EngineReadError::EngineStopped => {
+                formatter.write_str("neither the engine service nor its socket is active")
+            }
+            EngineReadError::UnitUnwatched(watch_failure) => {
+                write!(formatter, "engine unit watch: {watch_failure}")
             }
             EngineReadError::SocketDenied => {
                 formatter.write_str("this user may not open the engine socket")
@@ -248,26 +264,41 @@ impl EngineListing {
 
 impl Source for EngineListing {
     type SourceError = EngineReadError;
-    type SourceInputs = PathBuf;
+    type SourceInputs = OnBus<ScopeBus, DiscoveredPodmanEngine>;
 
     const NAME: &'static str = "Podman containers";
+
+    fn gate(
+        engine: &Self::SourceInputs,
+    ) -> impl Stream<Item = Result<(), Self::SourceError>> + Send + 'static + use<> {
+        unit_or_trigger_running(OnBus {
+            bus: engine.bus.clone(),
+            inputs: engine.inputs.unit.clone(),
+        })
+        .map(|reachability| match reachability {
+            Ok(Availability::Available) => Ok(()),
+            Ok(Availability::Unavailable) => Err(EngineReadError::EngineStopped),
+            Err(watch_failure) => Err(EngineReadError::UnitUnwatched(watch_failure)),
+        })
+        .distinct_until_changed()
+    }
 }
 
 impl PushPolledSource for EngineListing {
     type PollState = PreparedOnce<EngineSampler>;
 
     fn change_triggers(
-        _socket_path: &Self::SourceInputs,
+        _engine: &Self::SourceInputs,
     ) -> impl Stream<Item = Result<(), Self::SourceError>> + Send + 'static + use<> {
         running_set_triggers().map(|trigger| trigger.map_err(EngineReadError::from))
     }
 
     async fn poll(
-        socket_path: &Self::SourceInputs,
+        engine: &Self::SourceInputs,
         sampler: &mut PreparedOnce<EngineSampler>,
     ) -> Result<Self, Self::SourceError> {
         sampler
-            .prepared_with(|| EngineSampler::new(socket_path.clone()))
+            .prepared_with(|| EngineSampler::new(engine.inputs.socket_path.clone()))
             .sample_listing()
             .await
     }
@@ -281,14 +312,12 @@ impl PushPolledSource for EngineListing {
     }
 }
 
-impl BackoffSource for EngineListing {
-    const RETRY_DELAY: Duration = ENGINE_POLL_PERIOD;
-}
-
 impl From<EngineReadError> for SourcePresence {
     fn from(failure: EngineReadError) -> Self {
         match failure {
-            EngineReadError::SocketMissing => SourcePresence::Absent,
+            EngineReadError::SocketMissing | EngineReadError::EngineStopped => {
+                SourcePresence::Absent
+            }
             _ => SourcePresence::Present,
         }
     }

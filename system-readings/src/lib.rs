@@ -57,7 +57,7 @@ use std::{
 use futures::{Stream, stream};
 use sottomano_toml_config::{Config, secrets::StoredSecret};
 
-use crate::source_loops::SamplingNeed;
+use crate::source_loops::{FailureReread, SamplingNeed};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum StateChange {
@@ -119,16 +119,16 @@ pub trait PushPolledSource: Source {
     fn sampling_need(&self) -> SamplingNeed {
         SamplingNeed::KeepSampling
     }
+
+    fn failure_reread(_inputs: &Self::SourceInputs) -> FailureReread {
+        FailureReread::OnTrigger
+    }
 }
 
 pub trait ReadOnceSource: Source {
     fn read_once(
         inputs: &Self::SourceInputs,
     ) -> impl Future<Output = Result<Self, Self::SourceError>> + Send;
-}
-
-pub trait BackoffSource: Source {
-    const RETRY_DELAY: Duration;
 }
 
 pub trait ShellSource {}

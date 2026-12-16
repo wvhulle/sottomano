@@ -8,7 +8,7 @@ use std::{
 use futures::{Stream, StreamExt};
 
 use crate::{
-    BackoffSource, PushPolledSource, Source,
+    PushPolledSource, Source,
     container_runtime_facts::{ContainerMemoryUse, ContainerStartTime},
     source_loops::{ChangeWatchFailure, debounced},
     system_protocol_clients::{
@@ -271,8 +271,4 @@ impl PushPolledSource for NspawnContainersReadout {
     fn poll_period(&self) -> Duration {
         CONTAINER_POLL_PERIOD
     }
-}
-
-impl BackoffSource for NspawnContainersReadout {
-    const RETRY_DELAY: Duration = CONTAINER_POLL_PERIOD;
 }

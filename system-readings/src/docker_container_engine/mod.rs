@@ -12,7 +12,7 @@ use futures::{Stream, StreamExt};
 use serde::Deserialize;
 
 use crate::{
-    BackoffSource, PushPolledSource, PushedSource, Source,
+    PushPolledSource, PushedSource, Source,
     backing_service_availability::Availability,
     blocking_background_work::PreparedOnce,
     container_run_state::ContainerRunState,
@@ -298,8 +298,4 @@ impl PushPolledSource for DockerEngineReadout {
     fn sampling_need(&self) -> SamplingNeed {
         self.engine_listing.sampling_need()
     }
-}
-
-impl BackoffSource for DockerEngineReadout {
-    const RETRY_DELAY: Duration = DOCKER_POLL_PERIOD;
 }

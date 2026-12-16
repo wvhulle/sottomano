@@ -5,7 +5,7 @@ use futures::Stream;
 
 use super::caldav_agenda::{AgendaSnapshotPolling, account_change_triggers, online_account_gate};
 use crate::{
-    BackoffSource, PushPolledSource, Source,
+    PushPolledSource, Source,
     blocking_background_work::PreparedOnce,
     caldav_tasks_events::{
         caldav_agenda::{
@@ -16,6 +16,7 @@ use crate::{
         caldav_server_provider::CaldavProvider,
         caldav_task_query::{OpenTask, TaskDueStatus, query_open_tasks},
     },
+    source_loops::FailureReread,
     system_protocol_clients::dbus_desktop_buses::{OnBus, SystemBus},
 };
 
@@ -108,10 +109,10 @@ impl PushPolledSource for OpenTaskList {
     fn poll_period(&self) -> Duration {
         self.push_recheck
     }
-}
 
-impl BackoffSource for OpenTaskList {
-    const RETRY_DELAY: Duration = Duration::from_mins(1);
+    fn failure_reread(account: &Self::SourceInputs) -> FailureReread {
+        FailureReread::AfterPeriod(account.inputs.push_safety_recheck_interval)
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]

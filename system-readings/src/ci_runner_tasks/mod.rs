@@ -124,9 +124,10 @@ pub struct CiRunnerTasks {
 
 impl CiRunnerTasks {
     pub(crate) fn sampling_need(&self) -> SamplingNeed {
-        match (self.tasks.is_empty(), &self.access) {
-            (true, RunnerAccess::Complete) => SamplingNeed::Settled,
-            _ => SamplingNeed::KeepSampling,
+        if self.tasks.is_empty() {
+            SamplingNeed::Settled
+        } else {
+            SamplingNeed::KeepSampling
         }
     }
 }

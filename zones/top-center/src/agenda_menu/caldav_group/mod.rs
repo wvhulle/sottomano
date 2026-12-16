@@ -1,6 +1,6 @@
 use sottomano_panel_nodes::group_indicators::node_tree::{BusLink, CardedNode};
 use sottomano_surfaces::{
-    background_runtime::background_work::backoff_push_polled_subscription,
+    background_runtime::background_work::push_polled_subscription,
     hover_cards::hover_card_body::shown_hover_card::HoverCard,
 };
 use sottomano_system_readings::system_protocol_clients::dbus_desktop_buses::SystemBus;
@@ -301,7 +301,7 @@ impl PanelNode for CaldavGroup {
                 .subscription(|bus| {
                     let subscription_key = account.clone();
                     let account = subscription_key.clone();
-                    backoff_push_polled_subscription::<UpcomingEventList>(OnBus {
+                    push_polled_subscription::<UpcomingEventList>(OnBus {
                         bus,
                         inputs: account,
                     })
@@ -318,7 +318,7 @@ impl PanelNode for CaldavGroup {
                 .subscription(|bus| {
                     let subscription_key = account;
                     let account = subscription_key.clone();
-                    backoff_push_polled_subscription::<OpenTaskList>(OnBus {
+                    push_polled_subscription::<OpenTaskList>(OnBus {
                         bus,
                         inputs: account,
                     })

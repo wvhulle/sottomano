@@ -93,10 +93,16 @@ async fn ensure_internet_access(system: &Connection) -> Result<(), InternetAcces
     ensure_networking_enabled(system).await?;
     match network_manager_proxies::manager_state(system).await? {
         ManagerState::Asleep => Err(InternetUnreachable::Asleep.into()),
-        ManagerState::Connecting => Err(InternetUnreachable::Connecting(
-            network_manager_proxies::activating_uplink(system).await?,
-        )
-        .into()),
+        ManagerState::Connecting => {
+            match network_manager_proxies::checked_connectivity(system).await? {
+                Ok(Connectivity::Full) => Ok(()),
+                Ok(Connectivity::Portal | Connectivity::Limited | Connectivity::Offline)
+                | Err(_) => Err(InternetUnreachable::Connecting(
+                    network_manager_proxies::activating_uplink(system).await?,
+                )
+                .into()),
+            }
+        }
         ManagerState::Connected(scope) => ensure_full_connectivity(system, scope).await,
         ManagerState::Disconnected | ManagerState::Disconnecting | ManagerState::Unknown => {
             ensure_wireless_radio_on(system).await?;

@@ -7,20 +7,19 @@ use diesel::{
 
 use crate::{
     sqlite_state_store::{
-        StoreError, in_state_store, table_schema::rate_limit_backoffs, with_state_store,
+        StoreError, in_state_store, table_schema::rate_limit_waits, with_state_store,
     },
     system_protocol_clients::http_json_client::StatusExplanation,
 };
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Backoff {
+pub struct RateLimitWait {
     pub retry_after_unix: i64,
-    pub attempts: u32,
     pub status: u16,
     pub message: StatusExplanation,
 }
 
-impl Backoff {
+impl RateLimitWait {
     #[must_use]
     pub fn remaining(&self) -> Option<Duration> {
         let seconds = self.retry_after_unix.checked_sub(now_unix())?;
@@ -29,22 +28,20 @@ impl Backoff {
 }
 
 #[derive(Queryable, Insertable)]
-#[diesel(table_name = rate_limit_backoffs)]
-struct StoredBackoff {
+#[diesel(table_name = rate_limit_waits)]
+struct StoredRateLimitWait {
     api_source: String,
     retry_at_unix_seconds: i64,
-    failed_attempts: i32,
     http_status: i32,
     status_message: String,
 }
 
-impl TryFrom<StoredBackoff> for Backoff {
+impl TryFrom<StoredRateLimitWait> for RateLimitWait {
     type Error = StoreError;
 
-    fn try_from(stored: StoredBackoff) -> Result<Self, StoreError> {
+    fn try_from(stored: StoredRateLimitWait) -> Result<Self, StoreError> {
         Ok(Self {
             retry_after_unix: stored.retry_at_unix_seconds,
-            attempts: stored.failed_attempts.try_into()?,
             status: stored.http_status.try_into()?,
             message: match stored.status_message.as_str() {
                 "" => StatusExplanation::Unexplained,
@@ -54,56 +51,55 @@ impl TryFrom<StoredBackoff> for Backoff {
     }
 }
 
-pub async fn load(source: &'static str) -> Option<Backoff> {
-    in_state_store(move |connection| read_backoff(connection, source))
+pub async fn load(source: &'static str) -> Option<RateLimitWait> {
+    in_state_store(move |connection| read_rate_limit_wait(connection, source))
         .await
         .unwrap_or_else(|error| {
-            tracing::warn!("rate limit backoff: load failed for {source}: {error}");
+            tracing::warn!("rate limit wait: load failed for {source}: {error}");
             None
         })
 }
 
-pub async fn save(source: &'static str, backoff: &Backoff) {
-    let backoff = backoff.clone();
+pub async fn save(source: &'static str, wait: &RateLimitWait) {
+    let wait = wait.clone();
     with_state_store(
-        &format!("rate limit backoff: save failed for {source}"),
-        move |connection| write_backoff(connection, source, &backoff),
+        &format!("rate limit wait: save failed for {source}"),
+        move |connection| write_rate_limit_wait(connection, source, &wait),
     )
     .await;
 }
 
 pub async fn clear(source: &'static str) {
     with_state_store(
-        &format!("rate limit backoff: clear failed for {source}"),
-        move |connection| clear_backoff(connection, source),
+        &format!("rate limit wait: clear failed for {source}"),
+        move |connection| clear_rate_limit_wait(connection, source),
     )
     .await;
 }
 
-fn read_backoff(
+fn read_rate_limit_wait(
     connection: &mut SqliteConnection,
     source: &str,
-) -> Result<Option<Backoff>, StoreError> {
-    rate_limit_backoffs::table
+) -> Result<Option<RateLimitWait>, StoreError> {
+    rate_limit_waits::table
         .find(source)
-        .first::<StoredBackoff>(connection)
+        .first::<StoredRateLimitWait>(connection)
         .optional()?
-        .map(Backoff::try_from)
+        .map(RateLimitWait::try_from)
         .transpose()
 }
 
-fn write_backoff(
+fn write_rate_limit_wait(
     connection: &mut SqliteConnection,
     source: &str,
-    backoff: &Backoff,
+    wait: &RateLimitWait,
 ) -> Result<(), StoreError> {
-    diesel::replace_into(rate_limit_backoffs::table)
-        .values(StoredBackoff {
+    diesel::replace_into(rate_limit_waits::table)
+        .values(StoredRateLimitWait {
             api_source: source.to_owned(),
-            retry_at_unix_seconds: backoff.retry_after_unix,
-            failed_attempts: backoff.attempts.try_into()?,
-            http_status: i32::from(backoff.status),
-            status_message: match &backoff.message {
+            retry_at_unix_seconds: wait.retry_after_unix,
+            http_status: i32::from(wait.status),
+            status_message: match &wait.message {
                 StatusExplanation::Stated(stated) => stated.clone(),
                 StatusExplanation::Unexplained => String::new(),
             },
@@ -112,9 +108,12 @@ fn write_backoff(
     Ok(())
 }
 
-fn clear_backoff(connection: &mut SqliteConnection, source: &str) -> Result<(), StoreError> {
-    diesel::delete(rate_limit_backoffs::table)
-        .filter(rate_limit_backoffs::api_source.eq(source))
+fn clear_rate_limit_wait(
+    connection: &mut SqliteConnection,
+    source: &str,
+) -> Result<(), StoreError> {
+    diesel::delete(rate_limit_waits::table)
+        .filter(rate_limit_waits::api_source.eq(source))
         .execute(connection)?;
     Ok(())
 }

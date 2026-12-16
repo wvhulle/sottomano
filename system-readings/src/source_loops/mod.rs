@@ -28,11 +28,8 @@ use tokio::{
     time::{Instant as TokioClockInstant, Sleep, sleep, sleep_until},
 };
 
-pub use self::{
-    poll_loop::{backoff_poll_loop, poll_loop},
-    push_poll_loop::{backoff_push_poll_loop, push_poll_loop},
-};
-use crate::{BackoffSource, PushedSource, ReadOnceSource, Source, SourcePresence};
+pub use self::{poll_loop::poll_loop, push_poll_loop::push_poll_loop};
+use crate::{PushedSource, ReadOnceSource, Source, SourcePresence};
 
 #[derive(Debug, Clone, PartialEq, thiserror::Error)]
 pub enum ChangeWatchFailure {
@@ -263,6 +260,12 @@ where
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum FailureReread {
+    OnTrigger,
+    AfterPeriod(Duration),
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SamplingNeed {
     KeepSampling,
     Settled,
@@ -276,9 +279,23 @@ where
     Gated: Source,
     Inner: Stream<Item = Result<Gated, Gated::SourceError>> + Send + 'static,
 {
-    Gated::gate(&inputs).switch_map(move |gate_state| match gate_state {
-        Ok(()) => Either::Left(start(inputs.clone())),
-        Err(closed_reason) => Either::Right(stream::once(ready(Err(closed_reason)))),
+    Gated::gate(&inputs).enumerate().switch_map(move |(earlier_gate_states, gate_state)| match gate_state {
+        Ok(()) => {
+            if earlier_gate_states > 0 {
+                tracing::debug!(source = Gated::NAME, "gate opened");
+            }
+            Either::Left(start(inputs.clone()).inspect(|read_outcome| {
+                if let Err(read_failure) = read_outcome
+                    && SourcePresence::Present == read_failure.clone().into()
+                {
+                    tracing::warn!(source = Gated::NAME, error = %read_failure, "source read failed");
+                }
+            }))
+        }
+        Err(closed_reason) => {
+            tracing::debug!(source = Gated::NAME, error = %closed_reason, "gate closed");
+            Either::Right(stream::once(ready(Err(closed_reason))))
+        }
     })
 }
 
@@ -298,7 +315,6 @@ where
 
 pub fn restarted_after_end<StartInputs, Inner>(
     inputs: StartInputs,
-    retry_delay: Duration,
     mut start: impl FnMut(StartInputs) -> Inner + Send + 'static,
 ) -> impl Stream<Item = Inner::Item> + Send + 'static
 where
@@ -311,7 +327,6 @@ where
             if finished_runs > 0 {
                 tracing::debug!(finished_runs, "source restarted after its stream ended");
                 yield_now().await;
-                sleep(retry_delay).await;
             }
         })
         .flat_map(move |()| start(inputs.clone()))
@@ -353,15 +368,7 @@ pub fn debounced<TriggerFailure: Send + 'static>(
 pub fn push_loop<Pushed: PushedSource>(
     inputs: Pushed::SourceInputs,
 ) -> impl Stream<Item = Result<Pushed, Pushed::SourceError>> + Send + 'static {
-    restarted_after_end(inputs, Duration::ZERO, |inputs| {
-        gated::<Pushed, _>(inputs, Pushed::pushed_values)
-    })
-}
-
-pub fn backoff_push_loop<Pushed: PushedSource + BackoffSource>(
-    inputs: Pushed::SourceInputs,
-) -> impl Stream<Item = Result<Pushed, Pushed::SourceError>> + Send + 'static {
-    restarted_after_end(inputs, Pushed::RETRY_DELAY, |inputs| {
+    restarted_after_end(inputs, |inputs| {
         gated::<Pushed, _>(inputs, Pushed::pushed_values)
     })
 }

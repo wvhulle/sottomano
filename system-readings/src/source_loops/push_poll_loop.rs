@@ -4,21 +4,22 @@ use futures::Stream;
 use tokio::time::Instant as TokioClockInstant;
 
 use super::{
-    CarriedRead, ChangeTriggerStreams, RereadSchedule, SamplingNeed, gated, restarted_after_end,
+    CarriedRead, ChangeTriggerStreams, FailureReread, RereadSchedule, SamplingNeed, gated,
+    restarted_after_end,
 };
-use crate::{BackoffSource, PushPolledSource};
+use crate::PushPolledSource;
 
 struct PollCarry<Inputs, State> {
     inputs: Inputs,
     poll_state: State,
 }
 
-fn push_poll_loop_waiting<PushPolled: PushPolledSource>(
+pub fn push_poll_loop<PushPolled: PushPolledSource>(
     inputs: PushPolled::SourceInputs,
-    retry_delay: Duration,
 ) -> impl Stream<Item = Result<PushPolled, PushPolled::SourceError>> + Send + 'static {
-    restarted_after_end(inputs, retry_delay, move |inputs| {
-        gated::<PushPolled, _>(inputs, move |inputs| {
+    restarted_after_end(inputs, |inputs| {
+        gated::<PushPolled, _>(inputs, |inputs| {
+            let failure_reread = PushPolled::failure_reread(&inputs);
             PushPolled::change_triggers(&inputs).paced_rereads_carrying::<PollCarry<
                 PushPolled::SourceInputs,
                 PushPolled::PollState,
@@ -36,28 +37,19 @@ fn push_poll_loop_waiting<PushPolled: PushPolledSource>(
                     }
                 },
                 move |outcome: &Result<PushPolled, PushPolled::SourceError>| {
-                    let wait = match outcome {
-                        Ok(value) => match value.sampling_need() {
+                    let wait = match (outcome, failure_reread) {
+                        (Ok(value), _) => match value.sampling_need() {
                             SamplingNeed::Settled => return RereadSchedule::WaitForTrigger,
                             SamplingNeed::KeepSampling => value.poll_period(),
                         },
-                        Err(_) => retry_delay,
+                        (Err(_), FailureReread::OnTrigger) => {
+                            return RereadSchedule::WaitForTrigger;
+                        }
+                        (Err(_), FailureReread::AfterPeriod(period)) => period,
                     };
                     RereadSchedule::RecheckAt(TokioClockInstant::now().into_std() + wait)
                 },
             )
         })
     })
-}
-
-pub fn push_poll_loop<PushPolled: PushPolledSource>(
-    inputs: PushPolled::SourceInputs,
-) -> impl Stream<Item = Result<PushPolled, PushPolled::SourceError>> + Send + 'static {
-    push_poll_loop_waiting::<PushPolled>(inputs, Duration::ZERO)
-}
-
-pub fn backoff_push_poll_loop<PushPolled: PushPolledSource + BackoffSource>(
-    inputs: PushPolled::SourceInputs,
-) -> impl Stream<Item = Result<PushPolled, PushPolled::SourceError>> + Send + 'static {
-    push_poll_loop_waiting::<PushPolled>(inputs, PushPolled::RETRY_DELAY)
 }

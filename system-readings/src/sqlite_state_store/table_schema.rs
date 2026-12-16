@@ -113,10 +113,9 @@ diesel::table! {
 }
 
 diesel::table! {
-    rate_limit_backoffs (api_source) {
+    rate_limit_waits (api_source) {
         api_source -> Text,
         retry_at_unix_seconds -> BigInt,
-        failed_attempts -> Integer,
         http_status -> Integer,
         status_message -> Text,
     }

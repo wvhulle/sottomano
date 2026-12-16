@@ -2,7 +2,7 @@ use std::sync::Arc;
 
 use sottomano_panel_nodes::group_indicators::node_tree::{BusLink, CardedNode};
 use sottomano_surfaces::{
-    background_runtime::background_work::backoff_push_polled_subscription,
+    background_runtime::background_work::push_polled_subscription,
     hover_cards::hover_card_body::shown_hover_card::HoverCard,
 };
 use sottomano_system_readings::{Source, system_protocol_clients::dbus_desktop_buses::SystemBus};
@@ -295,7 +295,7 @@ impl PanelNode for VirtualMachinesGroup {
                 .any(|machine| machine.state.liveness(&self.state) != Liveness::Closed);
         if listed {
             self.system_bus
-                .subscription(backoff_push_polled_subscription::<VirtualMachinesReadout>)
+                .subscription(push_polled_subscription::<VirtualMachinesReadout>)
                 .map(VirtualMachinesMessage::Machines)
         } else {
             Subscription::none()

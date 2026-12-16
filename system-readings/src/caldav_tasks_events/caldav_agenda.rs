@@ -1,10 +1,4 @@
-use std::{
-    collections::HashMap,
-    mem,
-    path::PathBuf,
-    sync::{Arc, atomic::AtomicBool},
-    time::Duration,
-};
+use std::{collections::HashMap, mem, path::PathBuf, time::Duration};
 
 use calcard::icalendar::ICalendar;
 use chrono::Local;
@@ -156,14 +150,11 @@ pub(super) fn account_change_triggers(
     account: &CaldavAccount,
 ) -> impl Stream<Item = Result<(), Error>> + Send + 'static + use<> {
     debounced(
-        activity_pings(
-            PushLogin {
-                server_url: account.server_url.clone(),
-                user: account.user.clone(),
-                password: account.password.clone(),
-            },
-            Arc::new(AtomicBool::new(false)),
-        ),
+        activity_pings(PushLogin {
+            server_url: account.server_url.clone(),
+            user: account.user.clone(),
+            password: account.password.clone(),
+        }),
         account.change_poll_interval,
     )
     .map(|ping| ping.map_err(Error::from))

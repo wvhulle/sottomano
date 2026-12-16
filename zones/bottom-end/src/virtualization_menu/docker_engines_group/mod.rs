@@ -11,7 +11,7 @@ use sottomano_panel_nodes::group_indicators::node_tree::{
 };
 use sottomano_surfaces::{
     background_runtime::{
-        background_work::{backoff_push_polled_subscription, pushed_subscription},
+        background_work::{push_polled_subscription, pushed_subscription},
         clock::Clock,
     },
     glyph_icons::{icon_glyph::IconGlyph, simple_icons::SimpleIcon},
@@ -399,7 +399,7 @@ impl PanelNode for DockerEnginesGroup {
                     Subscription::none()
                 },
                 if detailed {
-                    backoff_push_polled_subscription::<DockerEngineReadout>(socket_path.clone())
+                    push_polled_subscription::<DockerEngineReadout>(socket_path.clone())
                         .with(socket_path)
                         .map(|(key, fetch)| DockerEnginesMessage::Readout(key, fetch))
                 } else {

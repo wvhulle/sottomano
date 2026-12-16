@@ -10,12 +10,9 @@ use sottomano_compositor_model::{
 };
 use sottomano_system_commands::desktop_windows_apps::clipboard_copy;
 use sottomano_system_readings::{
-    BackoffSource, PolledSource, PushPolledSource, PushedSource, ReadOnceSource,
+    PolledSource, PushPolledSource, PushedSource, ReadOnceSource,
     blocking_background_work::blocking,
-    source_loops::{
-        backoff_poll_loop, backoff_push_loop, backoff_push_poll_loop, poll_loop, push_loop,
-        push_poll_loop, read_once_loop,
-    },
+    source_loops::{poll_loop, push_loop, push_poll_loop, read_once_loop},
 };
 
 pub fn compositor_request<Routed: From<CompositorRequestFailure> + Send + 'static>(
@@ -60,23 +57,6 @@ pub fn polled_subscription<S: PolledSource>(
     )
 }
 
-pub fn backoff_polled_subscription<S: PolledSource + BackoffSource>(
-    inputs: S::SourceInputs,
-) -> Subscription<Result<Arc<S>, S::SourceError>> {
-    Subscription::run_with(
-        SubscribedSource {
-            name: S::NAME,
-            inputs,
-        },
-        |subscribed| {
-            source_spanned_stream(
-                S::NAME,
-                backoff_poll_loop::<S>(subscribed.inputs.clone()).map_ok(Arc::new),
-            )
-        },
-    )
-}
-
 pub fn pushed_subscription<S: PushedSource>(
     inputs: S::SourceInputs,
 ) -> Subscription<Result<Arc<S>, S::SourceError>> {
@@ -94,23 +74,6 @@ pub fn pushed_subscription<S: PushedSource>(
     )
 }
 
-pub fn backoff_pushed_subscription<S: PushedSource + BackoffSource>(
-    inputs: S::SourceInputs,
-) -> Subscription<Result<Arc<S>, S::SourceError>> {
-    Subscription::run_with(
-        SubscribedSource {
-            name: S::NAME,
-            inputs,
-        },
-        |subscribed| {
-            source_spanned_stream(
-                S::NAME,
-                backoff_push_loop::<S>(subscribed.inputs.clone()).map_ok(Arc::new),
-            )
-        },
-    )
-}
-
 pub fn push_polled_subscription<S: PushPolledSource>(
     inputs: S::SourceInputs,
 ) -> Subscription<Result<Arc<S>, S::SourceError>> {
@@ -123,23 +86,6 @@ pub fn push_polled_subscription<S: PushPolledSource>(
             source_spanned_stream(
                 S::NAME,
                 push_poll_loop::<S>(subscribed.inputs.clone()).map_ok(Arc::new),
-            )
-        },
-    )
-}
-
-pub fn backoff_push_polled_subscription<S: PushPolledSource + BackoffSource>(
-    inputs: S::SourceInputs,
-) -> Subscription<Result<Arc<S>, S::SourceError>> {
-    Subscription::run_with(
-        SubscribedSource {
-            name: S::NAME,
-            inputs,
-        },
-        |subscribed| {
-            source_spanned_stream(
-                S::NAME,
-                backoff_push_poll_loop::<S>(subscribed.inputs.clone()).map_ok(Arc::new),
             )
         },
     )

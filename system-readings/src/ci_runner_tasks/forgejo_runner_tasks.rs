@@ -8,7 +8,7 @@ use std::{
 use futures::{FutureExt, Stream, StreamExt};
 
 use crate::{
-    BackoffSource, PushPolledSource, Source,
+    PushPolledSource, Source,
     blocking_background_work::PreparedOnce,
     ci_runner_tasks::{
         CiRunnerTasks, CiTask, RunnerAccess, TaskDeadline, TaskRepository, TaskStopControl,
@@ -164,8 +164,4 @@ impl PushPolledSource for ForgejoRunnerTasks {
     fn sampling_need(&self) -> SamplingNeed {
         self.runner.sampling_need()
     }
-}
-
-impl BackoffSource for ForgejoRunnerTasks {
-    const RETRY_DELAY: Duration = ENGINE_POLL_PERIOD;
 }

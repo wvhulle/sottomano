@@ -2,7 +2,7 @@ use std::time::Duration;
 
 use futures::future::Either;
 
-use crate::{BackoffSource, PushPolledSource, SourcePresence};
+use crate::{PushPolledSource, SourcePresence};
 mod direct_usb_devices;
 mod kmtpd_daemon_devices;
 mod mtp_device_failures;
@@ -144,10 +144,6 @@ impl PushPolledSource for PortableMediaDevices {
     fn poll_period(&self) -> Duration {
         self.unlock_recheck
     }
-}
-
-impl BackoffSource for PortableMediaDevices {
-    const RETRY_DELAY: Duration = Duration::from_secs(10);
 }
 
 impl From<PortableDeviceReadError> for SourcePresence {

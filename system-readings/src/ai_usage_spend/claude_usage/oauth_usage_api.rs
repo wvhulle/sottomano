@@ -2,7 +2,7 @@ use std::path::Path;
 
 use serde::de::DeserializeOwned;
 
-use super::{Error, oauth_retry_backoff, plan, read_credentials};
+use super::{Error, oauth_rate_limit_wait, plan, read_credentials};
 use crate::{
     ai_usage_spend::subscription_plan::SubscriptionPlan,
     system_protocol_clients::http_json_client::{self, HttpJsonClient},
@@ -24,7 +24,7 @@ pub async fn fetch<Reply: DeserializeOwned>(
     url: &str,
 ) -> Result<PlanReply<Reply>, Error> {
     let credentials = read_credentials(credentials_path)?;
-    if let Some(waiting) = oauth_retry_backoff::still_waiting().await {
+    if let Some(waiting) = oauth_rate_limit_wait::still_waiting().await {
         return Err(waiting);
     }
     let oauth = credentials.oauth.as_ref().ok_or(Error::NoToken)?;
@@ -42,14 +42,14 @@ pub async fn fetch<Reply: DeserializeOwned>(
         )
         .await?;
     if resp.status == 429 {
-        return Err(oauth_retry_backoff::schedule_retry(resp).await);
+        return Err(oauth_rate_limit_wait::record_rate_limit(resp).await);
     }
     if resp.status != 200 {
         let failure = http_json_client::Error::status(resp.status, resp.body);
         tracing::warn!("claude usage: {failure}");
         return Err(failure.into());
     }
-    oauth_retry_backoff::reset().await;
+    oauth_rate_limit_wait::reset().await;
 
     Ok(PlanReply {
         plan: plan(oauth),

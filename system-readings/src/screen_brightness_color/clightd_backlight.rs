@@ -5,7 +5,7 @@ use serde::{Deserialize, Serialize};
 use zbus::{proxy, proxy::CacheProperties, zvariant::Type};
 
 use crate::{
-    BackoffSource, PushPolledSource, Source,
+    PushPolledSource, Source,
     backing_service_availability::Availability,
     blocking_background_work::PreparedOnce,
     system_protocol_clients::{
@@ -108,10 +108,6 @@ impl PushPolledSource for Vec<Backlight> {
     fn poll_period(&self) -> Duration {
         BACKLIGHT_RECHECK
     }
-}
-
-impl BackoffSource for Vec<Backlight> {
-    const RETRY_DELAY: Duration = BACKLIGHT_RECHECK;
 }
 
 async fn watched_backlight_changes(

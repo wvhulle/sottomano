@@ -1,11 +1,12 @@
 use std::pin::pin;
 
-use futures::{Stream, StreamExt, stream};
+use futures::{Stream, StreamExt, TryStreamExt, stream};
 use tokio::select;
-use zbus::proxy::CacheProperties;
+use zbus::{proxy::CacheProperties, zvariant::OwnedObjectPath};
 
 use super::{
-    ManagerProxy, ScopedSystemdUnit, UNIT_INTERFACE, UnitProxy, connect_systemd_bus, systemd_signal,
+    ManagerProxy, ScopedSystemdUnit, UNIT_INTERFACE, UNIT_PROPERTY_READS_IN_FLIGHT, UnitProxy,
+    connect_systemd_bus, systemd_signal, unit_proxy,
 };
 use crate::{
     PushedSource, Source,
@@ -100,6 +101,87 @@ pub fn unit_running(
             Availability::Unavailable
         }
     })
+}
+
+pub fn unit_or_trigger_running(
+    unit: OnBus<ScopeBus, ScopedSystemdUnit>,
+) -> impl Stream<Item = zbus::Result<Availability>> + Send {
+    subscribed(unit, |unit| {
+        reachability_changes(unit.connection(), unit.inputs.unit_name)
+    })
+}
+
+async fn reachability_changes(
+    connection: zbus::Connection,
+    unit: String,
+) -> zbus::Result<impl Stream<Item = zbus::Result<Availability>> + Send> {
+    let manager = ManagerProxy::builder(&connection)
+        .cache_properties(CacheProperties::No)
+        .build()
+        .await?;
+    manager.ensure_subscribed().await?;
+    let service_path = manager.load_unit(&unit).await?;
+    let trigger_names = unit_proxy(&connection, service_path.clone())
+        .await?
+        .triggered_by()
+        .await?;
+    let trigger_paths: Vec<_> = stream::iter(trigger_names)
+        .map(|trigger_name| loaded_unit_path(manager.clone(), trigger_name))
+        .buffered(UNIT_PROPERTY_READS_IN_FLIGHT)
+        .try_collect()
+        .await?;
+    let watched_paths: Vec<_> = [service_path].into_iter().chain(trigger_paths).collect();
+    let property_rules: zbus::Result<Vec<_>> = watched_paths
+        .iter()
+        .map(|unit_path| {
+            Ok(systemd_signal()?
+                .path(unit_path.clone())?
+                .interface("org.freedesktop.DBus.Properties")?
+                .member("PropertiesChanged")?
+                .arg(0, UNIT_INTERFACE)?
+                .build())
+        })
+        .collect();
+    let changes = change_triggers(&connection, property_rules?).await?;
+    Ok(changes.triggered_rereads(move || reachability(connection.clone(), watched_paths.clone())))
+}
+
+async fn loaded_unit_path(
+    manager: ManagerProxy<'static>,
+    unit_name: String,
+) -> zbus::Result<OwnedObjectPath> {
+    manager.load_unit(&unit_name).await
+}
+
+async fn reachability(
+    connection: zbus::Connection,
+    watched_paths: Vec<OwnedObjectPath>,
+) -> zbus::Result<Availability> {
+    let active_states: Vec<String> = stream::iter(watched_paths)
+        .map(|unit_path| path_active_state(connection.clone(), unit_path))
+        .buffered(UNIT_PROPERTY_READS_IN_FLIGHT)
+        .try_collect()
+        .await?;
+    Ok(
+        if active_states
+            .iter()
+            .any(|active_state| UnitActivity::from(active_state.as_str()) == UnitActivity::Running)
+        {
+            Availability::Available
+        } else {
+            Availability::Unavailable
+        },
+    )
+}
+
+async fn path_active_state(
+    connection: zbus::Connection,
+    unit_path: OwnedObjectPath,
+) -> zbus::Result<String> {
+    unit_proxy(&connection, unit_path)
+        .await?
+        .active_state()
+        .await
 }
 
 fn unit_activity(

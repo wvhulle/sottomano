@@ -17,7 +17,7 @@ use sottomano_panel_nodes::{
     group_menus::group_menu_state::GroupMenuMessage,
 };
 use sottomano_surfaces::{
-    background_runtime::{background_work::backoff_push_polled_subscription, clock::Clock},
+    background_runtime::{background_work::push_polled_subscription, clock::Clock},
     glyph_icons::phosphor::{Phosphor, Weight},
     hover_cards::{
         hover_card_body::shown_hover_card::HoverCard, latest_source_value::LatestSourceValue,
@@ -311,7 +311,7 @@ impl PanelNode for MtpDeviceGroup {
         _parent_state: Self::ParentState<'_>,
     ) -> Subscription<MtpDeviceMessage> {
         self.session_bus
-            .subscription(backoff_push_polled_subscription::<PortableMediaDevices>)
+            .subscription(push_polled_subscription::<PortableMediaDevices>)
             .map(MtpDeviceMessage::Discovered)
     }
 }

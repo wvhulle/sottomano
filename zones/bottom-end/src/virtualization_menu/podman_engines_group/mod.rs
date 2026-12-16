@@ -13,7 +13,7 @@ use sottomano_panel_nodes::group_indicators::node_tree::{
     PanelItem, PanelNode, PinState, RestoredStates,
 };
 use sottomano_surfaces::{
-    background_runtime::{background_work::backoff_push_polled_subscription, clock::Clock},
+    background_runtime::{background_work::push_polled_subscription, clock::Clock},
     glyph_icons::{icon_glyph::IconGlyph, simple_icons::SimpleIcon},
     hover_cards::{
         hover_card_body::shown_hover_card::HoverCard, latest_source_value::LatestSourceValue,
@@ -30,7 +30,7 @@ use sottomano_system_readings::{
         libpod_running_containers::EngineListing,
         systemd_service_engine_discovery::DiscoveredPodmanEngine,
     },
-    system_protocol_clients::dbus_desktop_buses::DesktopBuses,
+    system_protocol_clients::dbus_desktop_buses::{DesktopBuses, OnBus},
 };
 use sottomano_toml_config::Config;
 
@@ -337,11 +337,16 @@ impl PanelNode for PodmanEnginesGroup {
                 .values()
                 .any(|container| container.state.liveness(&self.state) != Liveness::Closed);
         let engine_feeds = if listed {
-            Subscription::batch(self.engines.iter().map(|engine| {
-                backoff_push_polled_subscription::<EngineListing>(engine.socket_path.clone())
+            self.desktop_buses.subscription(|buses| {
+                Subscription::batch(self.engines.iter().map(|engine| {
+                    push_polled_subscription::<EngineListing>(OnBus {
+                        bus: engine.unit.scope.scope_bus(&buses),
+                        inputs: engine.clone(),
+                    })
                     .with(engine.socket_path.clone())
                     .map(|(key, fetch)| PodmanEnginesMessage::Engine(key, fetch))
-            }))
+                }))
+            })
         } else {
             Subscription::none()
         };

@@ -5,17 +5,10 @@ use futures::{Stream, stream};
 use tokio::time::sleep;
 
 use super::gated;
-use crate::{BackoffSource, PollAlignment, PolledSource};
+use crate::{PollAlignment, PolledSource};
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum WaitAfterFailure {
-    UntilNextTick,
-    RetryDelay(Duration),
-}
-
-fn poll_loop_waiting<Polled: PolledSource>(
+pub fn poll_loop<Polled: PolledSource>(
     inputs: Polled::SourceInputs,
-    wait_after_failure: WaitAfterFailure,
 ) -> impl Stream<Item = Result<Polled, Polled::SourceError>> + Send + 'static {
     gated::<Polled, _>(inputs, move |inputs| {
         stream::unfold(
@@ -29,26 +22,10 @@ fn poll_loop_waiting<Polled: PolledSource>(
                         until_next_boundary(Local::now(), Polled::POLL_PERIOD)
                     }
                 };
-                let next_wait = match (&outcome, wait_after_failure) {
-                    (Err(_), WaitAfterFailure::RetryDelay(retry_delay)) => retry_delay,
-                    (Ok(_), _) | (Err(_), WaitAfterFailure::UntilNextTick) => next_tick_wait,
-                };
-                Some((outcome, (inputs, poll_state, next_wait)))
+                Some((outcome, (inputs, poll_state, next_tick_wait)))
             },
         )
     })
-}
-
-pub fn poll_loop<Polled: PolledSource>(
-    inputs: Polled::SourceInputs,
-) -> impl Stream<Item = Result<Polled, Polled::SourceError>> + Send + 'static {
-    poll_loop_waiting::<Polled>(inputs, WaitAfterFailure::UntilNextTick)
-}
-
-pub fn backoff_poll_loop<Polled: PolledSource + BackoffSource>(
-    inputs: Polled::SourceInputs,
-) -> impl Stream<Item = Result<Polled, Polled::SourceError>> + Send + 'static {
-    poll_loop_waiting::<Polled>(inputs, WaitAfterFailure::RetryDelay(Polled::RETRY_DELAY))
 }
 
 fn until_next_boundary(now: DateTime<Local>, period: Duration) -> Duration {

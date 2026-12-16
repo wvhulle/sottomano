@@ -1,12 +1,4 @@
-use std::{
-    future::ready,
-    path::PathBuf,
-    sync::{
-        Arc,
-        atomic::{AtomicBool, Ordering},
-    },
-    time::Duration,
-};
+use std::{future::ready, path::PathBuf, time::Duration};
 
 use base64::{Engine, engine::general_purpose::STANDARD};
 use futures::{SinkExt, Stream, StreamExt, stream};
@@ -36,12 +28,6 @@ pub struct PushLogin {
     pub server_url: String,
     pub user: String,
     pub password: PathBuf,
-}
-
-#[derive(Clone)]
-struct PushSubscription {
-    login: PushLogin,
-    push_live: Arc<AtomicBool>,
 }
 
 #[derive(Debug, Clone, thiserror::Error)]
@@ -108,39 +94,27 @@ struct NotifyPushEndpoints {
 
 pub fn activity_pings(
     login: PushLogin,
-    push_live: Arc<AtomicBool>,
 ) -> impl Stream<Item = Result<(), NotifyPushFailure>> + Send {
-    subscribed(
-        PushSubscription { login, push_live },
-        |push_subscription| async move {
-            let socket = match listen_for_activity(&push_subscription.login).await {
-                Ok(socket) => socket,
-                Err(NotifyPushFailure::Unsupported) => {
-                    return Ok(stream::pending().boxed());
-                }
-                Err(connect_failure) => return Err(connect_failure),
-            };
-            push_subscription.push_live.store(true, Ordering::Relaxed);
-            let lost_link = push_subscription.push_live.clone();
-            Ok(socket
-                .filter_map(|message| {
-                    ready(match message {
-                        Ok(Message::Text(text)) if text.as_str().starts_with("notify_activity") => {
-                            Some(Ok(()))
-                        }
-                        Ok(_) => None,
-                        Err(socket_failure) => Some(Err(NotifyPushFailure::from(socket_failure))),
-                    })
+    subscribed(login, |login| async move {
+        let socket = match listen_for_activity(&login).await {
+            Ok(socket) => socket,
+            Err(NotifyPushFailure::Unsupported) => {
+                return Ok(stream::pending().boxed());
+            }
+            Err(connect_failure) => return Err(connect_failure),
+        };
+        Ok(socket
+            .filter_map(|message| {
+                ready(match message {
+                    Ok(Message::Text(text)) if text.as_str().starts_with("notify_activity") => {
+                        Some(Ok(()))
+                    }
+                    Ok(_) => None,
+                    Err(socket_failure) => Some(Err(NotifyPushFailure::from(socket_failure))),
                 })
-                .chain(
-                    stream::once(async move {
-                        lost_link.store(false, Ordering::Relaxed);
-                    })
-                    .filter_map(|()| ready(None)),
-                )
-                .boxed())
-        },
-    )
+            })
+            .boxed())
+    })
 }
 
 async fn listen_for_activity(login: &PushLogin) -> Result<PushSocket, NotifyPushFailure> {

@@ -215,6 +215,8 @@ trait Unit {
     #[zbus(property)]
     fn active_state(&self) -> zbus::Result<String>;
     #[zbus(property)]
+    fn triggered_by(&self) -> zbus::Result<Vec<String>>;
+    #[zbus(property)]
     fn active_enter_timestamp(&self) -> zbus::Result<u64>;
     #[zbus(property)]
     fn state_change_timestamp(&self) -> zbus::Result<u64>;
