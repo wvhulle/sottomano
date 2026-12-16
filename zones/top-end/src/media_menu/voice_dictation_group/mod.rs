@@ -164,6 +164,7 @@ impl Default for VoiceDictationGroup {
             engine: LatestSourceValue::default(),
             model_card: LatestSourceValue::default(),
             dictation_phase: DictationPhaseSwitch {
+                session_bus: BusLink::Connecting,
                 state: alerting_state(NotulistDictation::NAME),
             },
             interface_mismatch: InterfaceMismatch {

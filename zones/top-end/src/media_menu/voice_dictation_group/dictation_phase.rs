@@ -11,8 +11,8 @@ use notulist_client::{
 use sottomano_panel_nodes::group_indicators::{
     indicator_alert::NodeAlert,
     node_tree::{
-        CardedNode, DrawPlacement, GestureResponse, GroupState, IndicatorState, NodeAction,
-        NodeGesture, NodeGestures, NodeStateMessage, NodeValue, PanelItem, PanelNode,
+        BusLink, CardedNode, DrawPlacement, GestureResponse, GroupState, IndicatorState,
+        NodeAction, NodeGesture, NodeGestures, NodeStateMessage, NodeValue, PanelItem, PanelNode,
     },
     toggle_control::SwitchPosition,
 };
@@ -37,7 +37,8 @@ use sottomano_surfaces::{
 };
 use sottomano_system_commands::voice_dictation_input::notulist_dictation_commands::send_dictation_command;
 use sottomano_system_readings::{
-    Source, voice_dictation_input::notulist_dbus_dictation::NotulistDictation,
+    Source, system_protocol_clients::dbus_desktop_buses::SessionBus,
+    voice_dictation_input::notulist_dbus_dictation::NotulistDictation,
 };
 use sottomano_toml_config::{Config, severity::Severity};
 
@@ -136,6 +137,7 @@ fn microphone_open_error_rows(open_error: &MicrophoneOpenError) -> Vec<LabeledVa
 }
 
 pub struct DictationPhaseSwitch {
+    pub session_bus: BusLink<SessionBus>,
     pub state: IndicatorState,
 }
 
@@ -272,12 +274,20 @@ impl PanelNode for DictationPhaseSwitch {
         parent_state: Self::ParentState<'_>,
     ) -> NodeAction<DictationPhaseMessage> {
         match message {
-            DictationPhaseMessage::ToggleRecording => logged_failure_task(
-                "notulist toggle recording".to_owned(),
-                send_dictation_command(DictationCommand::Toggle),
-            )
-            .into(),
-            DictationPhaseMessage::State(message) => self.state.update(message, parent_state),
+            DictationPhaseMessage::ToggleRecording => {
+                let BusLink::Connected(session_bus) = &self.session_bus else {
+                    return NodeAction::None;
+                };
+                let session_bus = session_bus.connection.clone();
+                logged_failure_task("notulist toggle recording".to_owned(), async move {
+                    send_dictation_command(&session_bus, DictationCommand::Toggle).await
+                })
+                .into()
+            }
+            DictationPhaseMessage::State(message) => {
+                self.session_bus.adopt(&message);
+                self.state.update(message, parent_state)
+            }
         }
     }
 }
