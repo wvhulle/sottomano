@@ -1,5 +1,6 @@
 use iced::Task;
 use sottomano_compositor_model::compositor_backend::CompositorBackend;
+use sottomano_ctl::browser_page_reports::{BrowserProcessId, BrowserTabId, TabMuting};
 use sottomano_panel_menus::panel_menus::menu_routing::PanelMenusMessage;
 use sottomano_panel_nodes::group_indicators::node_tree::BusLink;
 use sottomano_surfaces::{
@@ -58,9 +59,9 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
                 AudioToggleTarget::BrowserTab {
                     browser_pid,
                     tab_id,
-                    muted_after,
+                    muting,
                 },
-            )) => self.request_browser_tab_mute(browser_pid, tab_id, muted_after),
+            )) => self.request_browser_tab_mute(browser_pid, tab_id, muting),
             window_list::Action::WindowList(workspace_window_rows::Action::ToggleAudio(
                 AudioToggleTarget::WindowProcess(pid),
             )) => self
@@ -83,21 +84,16 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
 
     fn request_browser_tab_mute(
         &self,
-        browser_pid: i32,
-        tab_id: i32,
-        muted_after: bool,
+        browser_pid: BrowserProcessId,
+        tab_id: BrowserTabId,
+        muting: TabMuting,
     ) -> Task<Message> {
         let BusLink::Connected(session_bus) = &self.session_bus else {
             return Task::none();
         };
         logged_failure_task(
-            format!("browser tab {tab_id} mute"),
-            request_browser_tab_mute(
-                session_bus.connection.clone(),
-                browser_pid,
-                tab_id,
-                muted_after,
-            ),
+            "browser tab mute".to_owned(),
+            request_browser_tab_mute(session_bus.connection.clone(), browser_pid, tab_id, muting),
         )
     }
 

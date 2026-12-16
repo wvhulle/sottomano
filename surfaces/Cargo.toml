@@ -11,6 +11,7 @@ workspace = true
 [dependencies]
 gamepad-steer-client.workspace = true
 sottomano-app-integration = { path = "../app-integration" }
+sottomano-ctl = { path = "../ctl" }
 corredo = { path = "../corredo", features = ["chrono", "karaoke", "markup"] }
 sottomano-toml-config = { path = "../toml-config" }
 sottomano-phosphor-icons = { path = "../icons/phosphor" }

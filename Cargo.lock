@@ -608,6 +608,9 @@ name = "bytesize"
 version = "2.7.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "7354288c522e7e980fafd2075d63d1285794c3a6a16cdd492f189ea406e5f18b"
+dependencies = [
+ "serde_core",
+]
 
 [[package]]
 name = "c-enum"
@@ -6123,6 +6126,7 @@ dependencies = [
 name = "sottomano-app-integration"
 version = "0.1.0"
 dependencies = [
+ "bytesize",
  "procfs",
  "rustix 1.1.5",
  "serde",
@@ -6198,6 +6202,7 @@ dependencies = [
 name = "sottomano-ctl"
 version = "0.1.0"
 dependencies = [
+ "bytesize",
  "clap",
  "futures",
  "jiff",
@@ -6315,6 +6320,7 @@ dependencies = [
  "rusty-money",
  "sottomano-app-integration",
  "sottomano-compositor-model",
+ "sottomano-ctl",
  "sottomano-phosphor-icons",
  "sottomano-simple-icons",
  "sottomano-system-commands",

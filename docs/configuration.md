@@ -416,13 +416,14 @@ shows no toasts and can read status but not change it.
 
 ## Firefox extension
 
-The Sottomano Browser Pages extension reports each Firefox window's site,
-favicon, sound, container and private state, and its downloads, to the bar
-through the native host `sottomano-browser-host` from the `sottomanoctl`
-package. With it the window list groups Firefox windows by site and shows
-their favicons, a middle click mutes only that window's tab, the hover card
-names the container, and downloads show as toasts. Windows without a report
-keep the title-based label.
+The Sottomano Browser Pages extension reports each Firefox window's page,
+favicon, sound, camera, microphone and screen use, container, private state and
+downloads to the bar through the native host `sottomano-browser-host` from the
+`sottomanoctl` package. With it the window list groups Firefox windows by site
+and shows their favicons, a middle click mutes only that window's tab, a window
+that captures shows the device, a window that downloads shows the progress, the
+hover card links the page and names the container, and downloads show as
+toasts. Firefox windows without a report stay in the plain Firefox group.
 
 The home-manager option `services.sottomano.firefoxIntegration.enable`
 installs the native host and the extension. Elsewhere, copy

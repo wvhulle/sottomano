@@ -14,10 +14,11 @@ use corredo::transitions::{DepartingPane, SwapPane, sliding_pane_swap};
 use iced::{Element, Subscription, widget::container};
 use slot_extras::{Extras, WaveformSpectrum, WindowSound, slot_press_actions};
 use sottomano_app_integration::{
-    browser::firefox::page_reports::TabSound,
+    browser::firefox::{page_details::PageDownloads, page_reports::TabSound},
     window_caption::{WindowCaption, WindowLabel},
 };
 use sottomano_compositor_model::compositor_window_facts::{Urgency, WindowAppId, WindowPid};
+use sottomano_ctl::browser_page_reports::{BrowserProcessId, BrowserTabId, TabMuting};
 use sottomano_system_readings::{
     desktop_windows_apps::{
         kde_job_view_progress::{self, JobProgress},
@@ -111,9 +112,9 @@ pub enum WindowListMessage {
 pub enum AudioToggleTarget {
     WindowProcess(i32),
     BrowserTab {
-        browser_pid: i32,
-        tab_id: i32,
-        muted_after: bool,
+        browser_pid: BrowserProcessId,
+        tab_id: BrowserTabId,
+        muting: TabMuting,
     },
 }
 
@@ -319,6 +320,13 @@ impl WindowList {
         };
         let progress = if window_config.progress == ElementVisibility::Hidden {
             LauncherProgress::Hidden
+        } else if let WindowCaption::Labelled(WindowLabel::FirefoxTab {
+            page: reported_page,
+            ..
+        }) = &window_entry.caption
+            && let PageDownloads::Sized(sized_downloads) = reported_page.downloads
+        {
+            LauncherProgress::Shown(f32::from(sized_downloads.received_per_mille()) / 1000.0)
         } else if let Some(percent) = job_percent {
             LauncherProgress::Shown(f32::from(percent) / 100.0)
         } else {

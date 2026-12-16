@@ -1,4 +1,5 @@
 mod audible_waveform_strip;
+mod browser_page_glyphs;
 
 use corredo::{
     drag_reorder::{HoverReorder, draggable_slot},
@@ -14,9 +15,8 @@ use iced::{
     widget::{Row, container, progress_bar, right, stack, text, text::Wrapping},
 };
 use sottomano_app_integration::{
-    browser::firefox::page_reports::BrowsingPrivacy,
     program_icons::{ProgramIcon, program_icon},
-    window_caption::{GroupIconPlacement, WindowCaption, WindowLabel},
+    window_caption::{GroupIconPlacement, WindowCaption},
 };
 use sottomano_compositor_model::compositor_window_facts::{Urgency, WindowFocus, WindowTiling};
 use sottomano_system_readings::{
@@ -209,27 +209,11 @@ impl WindowSlot<'_> {
         };
         title_row
             .extend(self.private_window_glyph())
+            .extend(self.capture_glyphs())
             .extend(self.audio_glyph())
             .spacing(config.theme.spacing.item_gap)
             .align_y(Alignment::Center)
             .into()
-    }
-
-    fn private_window_glyph<'view>(&self) -> Option<Element<'view, WindowListInteraction>> {
-        let WindowCaption::Labelled(WindowLabel::FirefoxTab {
-            page: reported_page,
-            ..
-        }) = &self.window_entry.caption
-        else {
-            return None;
-        };
-        if reported_page.privacy != BrowsingPrivacy::Private {
-            return None;
-        }
-        Some(IconGlyph::from(Phosphor::Detective(Weight::Regular)).view(
-            self.slot_context.config.theme.font.icon_size_px,
-            glyph_color(StatusLook::default(), self.opacity, self.slot_backdrop()),
-        ))
     }
 
     fn audio_glyph<'view>(&self) -> Option<Element<'view, WindowListInteraction>> {

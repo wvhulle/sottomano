@@ -3,6 +3,7 @@ use sottomano_app_integration::{
     terminal::WindowProcesses,
     window_caption::{WindowCaption, WindowLabel},
 };
+use sottomano_ctl::browser_page_reports::BROWSER_HOST_BINARY;
 use sottomano_system_readings::desktop_windows_apps::{
     nix_package_facts::PackageWatch, process_tree_inspection::Watched,
     workspace_window_snapshot::WinEntry,
@@ -89,7 +90,8 @@ impl WindowList {
             self.process_tree.section(|tree| {
                 let kept = window_processes
                     .window_terminal_pids(window)
-                    .map_or_else(|| tree.clone(), |kept| tree.pruned_to(kept));
+                    .map_or_else(|| tree.clone(), |kept| tree.pruned_to(kept))
+                    .without_named(BROWSER_HOST_BINARY);
                 SectionBody {
                     caption: Caption::Uncaptioned,
                     content: SectionContent::Drawn(process_tree_widget(&kept, &self.folding)),

@@ -15,6 +15,7 @@ use sottomano_compositor_model::{
     },
     compositor_window_state::{CompositorWindow, CompositorWindowLayout},
 };
+use sottomano_ctl::browser_page_reports::BrowserProcessId;
 
 #[derive(Debug, Clone, Copy, Default, PartialEq)]
 pub enum WorkspacePlacement {
@@ -146,7 +147,7 @@ fn reported_firefox_caption(
         return None;
     };
     let reported_page: &ReportedBrowserPage =
-        page_reports.shown_in_window(browser_pid, title_brands, window_title)?;
+        page_reports.shown_in_window(BrowserProcessId(browser_pid), title_brands, window_title)?;
     Some(WindowCaption::reported_firefox_page(
         app_id,
         reported_page.clone(),

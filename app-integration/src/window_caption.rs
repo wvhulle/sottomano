@@ -263,22 +263,35 @@ impl WindowLabel {
 
 #[cfg(test)]
 mod tests {
+    use sottomano_ctl::browser_page_reports::{BrowserProcessId, BrowserTabId};
+
     use super::*;
     use crate::{
-        browser::firefox::page_reports::{BrowsingPrivacy, PageContainer, PageFavicon, TabSound},
+        browser::firefox::{
+            page_details::{CaptureActivity, PageAddress, PageDownloads, PageLoad, TabCaptures},
+            page_reports::{BrowsingPrivacy, PageContainer, PageFavicon, TabSound},
+        },
         terminal::shell_label::ForegroundActivity,
     };
 
     fn reported_page_on(host: &str) -> ReportedBrowserPage {
         ReportedBrowserPage {
-            browser_pid: 40,
-            tab_id: 1,
+            browser_pid: BrowserProcessId(40),
+            tab_id: BrowserTabId(1),
             window_title: "Issues".to_owned(),
             site: PageSite::Hosted(host.to_owned()),
             favicon: PageFavicon::Missing,
             sound: TabSound::Silent,
             container: PageContainer::Default,
             privacy: BrowsingPrivacy::Regular,
+            address: PageAddress::Linked(format!("https://{host}/")),
+            captures: TabCaptures {
+                camera: CaptureActivity::Idle,
+                microphone: CaptureActivity::Idle,
+                screen: CaptureActivity::Idle,
+            },
+            load_state: PageLoad::Loaded,
+            downloads: PageDownloads::Idle,
         }
     }
 

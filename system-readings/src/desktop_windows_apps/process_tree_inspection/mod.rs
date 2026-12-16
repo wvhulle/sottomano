@@ -22,6 +22,8 @@ use crate::{
 const PROCESS_POLLING: Duration = SCAN_INTERVAL;
 
 mod launched_process_facts;
+#[cfg(test)]
+mod process_tree_pruning_tests;
 
 pub use launched_process_facts::{CgroupScope, Inspection, Launch, LaunchBinary, Watched, launch};
 
@@ -81,6 +83,25 @@ impl Process {
                         child.pruned_to(kept)
                     }
                 })
+                .collect(),
+        }
+    }
+
+    #[must_use]
+    pub fn without_named(&self, hidden_name: &str) -> Self {
+        Self {
+            pid: self.pid,
+            parent: self.parent,
+            name: self.name.clone(),
+            memory: self.memory,
+            cpu: self.cpu,
+            threads: self.threads,
+            uptime: self.uptime,
+            children: self
+                .children
+                .iter()
+                .filter(|child| child.name != hidden_name)
+                .map(|child| child.without_named(hidden_name))
                 .collect(),
         }
     }

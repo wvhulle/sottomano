@@ -2,7 +2,7 @@ use std::sync::Arc;
 
 use sottomano_app_integration::terminal::shell_reports::ShellIntegrationEvent;
 use sottomano_ctl::{
-    browser_page_reports::OpenBrowserPage,
+    browser_page_reports::{BrowserProcessId, BrowserTabId, OpenBrowserPage, TabMuting},
     bus_contract::{BROWSER_PAGE_REPORTS_PATH, ControlCallRefusal},
 };
 use tokio::sync::{OnceCell, mpsc};
@@ -43,7 +43,7 @@ impl BrowserPageReports {
         };
         self.events
             .send(ShellIntegrationEvent::BrowserPagesReported {
-                browser_pid: browser_pid.cast_signed(),
+                browser_pid: BrowserProcessId(browser_pid.cast_signed()),
                 pages,
             })
             .await
@@ -53,18 +53,18 @@ impl BrowserPageReports {
     #[zbus(signal)]
     async fn tab_mute_requested(
         emitter: &SignalEmitter<'_>,
-        browser_pid: i32,
-        tab_id: i32,
-        muted: bool,
+        browser_pid: BrowserProcessId,
+        tab_id: BrowserTabId,
+        muting: TabMuting,
     ) -> zbus::Result<()>;
 }
 
 pub async fn request_browser_tab_mute(
     connection: Connection,
-    browser_pid: i32,
-    tab_id: i32,
-    muted: bool,
+    browser_pid: BrowserProcessId,
+    tab_id: BrowserTabId,
+    muting: TabMuting,
 ) -> zbus::Result<()> {
     let emitter = SignalEmitter::new(&connection, BROWSER_PAGE_REPORTS_PATH)?;
-    BrowserPageReports::tab_mute_requested(&emitter, browser_pid, tab_id, muted).await
+    BrowserPageReports::tab_mute_requested(&emitter, browser_pid, tab_id, muting).await
 }

@@ -7,7 +7,8 @@ use std::{
 use futures::StreamExt;
 use sottomano_ctl::{
     browser_page_reports::{
-        BrowserPageReportsProxy, DownloadStage, ExtensionFrame, HostFrame, TabMuteRequestedStream,
+        BrowserDownloadId, BrowserPageReportsProxy, BrowserProcessId, DownloadStage,
+        ExtensionFrame, HostFrame, TabMuteRequestedStream,
     },
     window_notifications::{
         BodyFormat, FocusedWindowPolicy, NotificationSeverity, NotifyRequest, SenderBinding,
@@ -67,7 +68,11 @@ async fn write_host_frame(
     Ok(())
 }
 
-fn download_toast(download_id: u32, file_name: &str, stage: &DownloadStage) -> NotifyRequest {
+fn download_toast(
+    download_id: BrowserDownloadId,
+    file_name: &str,
+    stage: &DownloadStage,
+) -> NotifyRequest {
     let (summary, body, severity, category) = match stage {
         DownloadStage::Started => (
             "Downloading",
@@ -157,7 +162,7 @@ async fn forward_extension_frames(
 
 async fn relay_mute_requests(
     mute_requests: TabMuteRequestedStream,
-    browser_pid: i32,
+    browser_pid: BrowserProcessId,
 ) -> Result<(), BrowserHostFailure> {
     let mut output = stdout();
     let mut mute_requests = pin!(mute_requests);
@@ -170,7 +175,7 @@ async fn relay_mute_requests(
             &mut output,
             &HostFrame::SetTabMuted {
                 tab_id: arguments.tab_id,
-                muted: arguments.muted,
+                muting: arguments.muting,
             },
         )
         .await?;
@@ -189,7 +194,7 @@ async fn main() -> Result<(), BrowserHostFailure> {
         .cache_properties(CacheProperties::No)
         .build()
         .await?;
-    let browser_pid = parent_id().cast_signed();
+    let browser_pid = BrowserProcessId(parent_id().cast_signed());
     let mute_requests = page_reports.receive_tab_mute_requested().await?;
     tokio::select! {
         forwarded = forward_extension_frames(&page_reports, &notifications) => forwarded,
@@ -199,7 +204,11 @@ async fn main() -> Result<(), BrowserHostFailure> {
 
 #[cfg(test)]
 mod tests {
-    use sottomano_ctl::browser_page_reports::OpenBrowserPage;
+    use bytesize::ByteSize;
+    use sottomano_ctl::browser_page_reports::{
+        BrowserTabId, BrowsingPrivacy, DownloadCount, OpenBrowserPage, PageLoad, ReportedCaptures,
+        ReportedDownloads, TabMuting, TabSound,
+    };
 
     use super::*;
 
@@ -214,7 +223,7 @@ mod tests {
 
     #[tokio::test]
     async fn open_pages_frame_decodes_into_pages() {
-        let json_text = r#"{"kind":"open-pages","pages":[{"tab_id":7,"window_title":"Issues","host":"github.com","favicon_url":"","audible":true,"muted":false,"container_name":"Work","private":false}]}"#;
+        let json_text = r#"{"kind":"open-pages","pages":[{"tab_id":7,"window_title":"Issues","host":"github.com","url":"https://github.com/issues","favicon_url":"","sound":"audible","container_name":"Work","privacy":"regular","captures":{"camera":true,"microphone":false,"screen":false},"load":"loading","downloads":{"active":1,"received":5,"total":10}}]}"#;
         let frame_bytes = framed(json_text);
         let ExtensionInput::Frame(frame) = read_extension_input(&mut frame_bytes.as_slice())
             .await
@@ -226,14 +235,24 @@ mod tests {
             frame,
             ExtensionFrame::OpenPages {
                 pages: vec![OpenBrowserPage {
-                    tab_id: 7,
+                    tab_id: BrowserTabId(7),
                     window_title: "Issues".to_owned(),
                     host: "github.com".to_owned(),
-                    favicon_url: String::new(),
-                    audible: true,
-                    muted: false,
+                    url: "https://github.com/issues".to_owned(),
+                    sound: TabSound::Audible,
                     container_name: "Work".to_owned(),
-                    private: false,
+                    captures: ReportedCaptures {
+                        camera: true,
+                        ..ReportedCaptures::default()
+                    },
+                    load: PageLoad::Loading,
+                    downloads: ReportedDownloads {
+                        active: DownloadCount(1),
+                        received: ByteSize::b(5),
+                        total: ByteSize::b(10),
+                    },
+                    favicon_url: String::new(),
+                    privacy: BrowsingPrivacy::Regular,
                 }],
             }
         );
@@ -252,7 +271,7 @@ mod tests {
         assert_eq!(
             frame,
             ExtensionFrame::Download {
-                download_id: 3,
+                download_id: BrowserDownloadId(3),
                 file_name: "a.iso".to_owned(),
                 stage: DownloadStage::Failed {
                     failure_reason: "NETWORK_FAILED".to_owned(),
@@ -276,22 +295,37 @@ mod tests {
         write_host_frame(
             &mut written,
             &HostFrame::SetTabMuted {
-                tab_id: 4,
-                muted: true,
+                tab_id: BrowserTabId(4),
+                muting: TabMuting::Mute,
             },
         )
         .await
         .unwrap();
         assert_eq!(
             written,
-            framed(r#"{"kind":"set-tab-muted","tab_id":4,"muted":true}"#)
+            framed(r#"{"kind":"set-tab-muted","tab_id":4,"muting":"mute"}"#)
         );
+    }
+
+    #[tokio::test]
+    async fn page_from_an_older_extension_decodes_with_defaults() {
+        let json_text = r#"{"kind":"open-pages","pages":[{"tab_id":7,"window_title":"Issues","host":"github.com","favicon_url":"","sound":"silent","container_name":"","privacy":"private"}]}"#;
+        let frame_bytes = framed(json_text);
+        let ExtensionInput::Frame(ExtensionFrame::OpenPages { pages }) =
+            read_extension_input(&mut frame_bytes.as_slice())
+                .await
+                .unwrap()
+        else {
+            panic!("expected an open-pages frame");
+        };
+        assert_eq!(pages[0].load, PageLoad::Loaded);
+        assert_eq!(pages[0].downloads, ReportedDownloads::default());
     }
 
     #[test]
     fn download_toasts_share_one_tag_per_download() {
-        let started = download_toast(9, "a.iso", &DownloadStage::Started);
-        let finished = download_toast(9, "a.iso", &DownloadStage::Finished);
+        let started = download_toast(BrowserDownloadId(9), "a.iso", &DownloadStage::Started);
+        let finished = download_toast(BrowserDownloadId(9), "a.iso", &DownloadStage::Finished);
         assert_eq!(started.tag, finished.tag);
     }
 }

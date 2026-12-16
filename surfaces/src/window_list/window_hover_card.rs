@@ -1,5 +1,6 @@
-use sottomano_app_integration::browser::firefox::page_reports::{
-    BrowsingPrivacy, PageContainer, PageSite, ReportedBrowserPage,
+use sottomano_app_integration::browser::firefox::{
+    page_details::{PageAddress, PageDownloads, PageLoad},
+    page_reports::{BrowsingPrivacy, PageContainer, PageSite, ReportedBrowserPage},
 };
 use sottomano_system_readings::desktop_windows_apps::{
     nix_flake_pin::FlakePin,
@@ -31,8 +32,37 @@ pub fn browser_page_section(reported_page: &ReportedBrowserPage) -> SectionBody 
     if let PageContainer::Named(container_name) = &reported_page.container {
         page_rows.push(LabeledValue::new("Container", container_name.as_str()));
     }
+    if let PageAddress::Linked(page_url) = &reported_page.address {
+        page_rows.push(LabeledValue::new("Page", homepage_link(page_url.clone())));
+    }
     if reported_page.privacy == BrowsingPrivacy::Private {
         page_rows.push(LabeledValue::new("Window", "private"));
+    }
+    let capturing_devices = reported_page.captures.capturing_devices();
+    if !capturing_devices.is_empty() {
+        page_rows.push(LabeledValue::new(
+            "Capturing",
+            capturing_devices
+                .iter()
+                .map(ToString::to_string)
+                .collect::<Vec<_>>()
+                .join(", "),
+        ));
+    }
+    if reported_page.load_state == PageLoad::Loading {
+        page_rows.push(LabeledValue::new("Loading", "in progress"));
+    }
+    match reported_page.downloads {
+        PageDownloads::Idle => {}
+        PageDownloads::Unsized { received } => {
+            page_rows.push(LabeledValue::new("Downloading", received.to_string()));
+        }
+        PageDownloads::Sized(sized_downloads) => {
+            page_rows.push(LabeledValue::new(
+                "Downloading",
+                format!("{} of {}", sized_downloads.received, sized_downloads.total),
+            ));
+        }
     }
     SectionBody::from(dictionary_table(page_rows))
 }

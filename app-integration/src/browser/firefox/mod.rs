@@ -1,5 +1,6 @@
 pub mod developer_edition;
 pub mod favicons;
+pub mod page_details;
 pub mod page_reports;
 pub mod release;
 

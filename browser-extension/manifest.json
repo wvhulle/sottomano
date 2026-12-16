@@ -2,8 +2,14 @@
   "manifest_version": 2,
   "name": "Sottomano Browser Pages",
   "version": "0.1.0",
-  "description": "Tells the sottomano desktop shell which site, favicon, sound, container and downloads each Firefox window has. Needs sottomano and its native host sottomano-browser-host.",
+  "description": "Shows each Firefox window's site, favicon, sound, camera use and downloads in the sottomano desktop shell.",
+  "author": "Willem Vanhulle",
   "homepage_url": "https://codeberg.org/wvhulle/sottomano",
+  "icons": {
+    "48": "icons/sottomano.svg",
+    "96": "icons/sottomano.svg",
+    "128": "icons/sottomano-128.png"
+  },
   "permissions": ["tabs", "nativeMessaging", "downloads", "contextualIdentities", "cookies"],
   "background": {
     "scripts": ["background.js"]

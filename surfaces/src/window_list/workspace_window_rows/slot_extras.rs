@@ -7,6 +7,7 @@ use sottomano_app_integration::{
 use sottomano_compositor_model::compositor_window_facts::{
     Urgency, WindowFocus, WindowPid, WindowTiling,
 };
+use sottomano_ctl::browser_page_reports::TabMuting;
 use sottomano_system_readings::{
     desktop_windows_apps::{
         unity_launcher_badges::{LauncherCount, LauncherProgress},
@@ -66,7 +67,10 @@ pub(super) fn audio_toggle_target(
         return Some(AudioToggleTarget::BrowserTab {
             browser_pid: reported_page.browser_pid,
             tab_id: reported_page.tab_id,
-            muted_after: reported_page.sound != TabSound::Muted,
+            muting: match reported_page.sound {
+                TabSound::Muted => TabMuting::Unmute,
+                TabSound::Silent | TabSound::Audible => TabMuting::Mute,
+            },
         });
     }
     match window_entry.pid {

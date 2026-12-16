@@ -1,14 +1,24 @@
 {
   "categories": {
-    "firefox": ["tabs"]
+    "firefox": ["tabs", "other"]
   },
   "summary": {
-    "en-US": "Tells the sottomano desktop shell which site, favicon, sound, container and downloads each Firefox window has."
+    "en-US": "Shows each Firefox window's site, favicon, sound, camera and microphone use, and downloads in the sottomano desktop shell on Linux."
+  },
+  "description": {
+    "en-US": "Sottomano is a desktop shell for the niri, sway and Hyprland compositors on Linux. This extension tells its window list what each Firefox window shows.\n\nWith the extension, the sottomano window list:\n- groups Firefox windows by site and shows the site's favicon\n- shows which window plays sound, and mutes only that tab on a middle click\n- marks windows that use the camera, microphone or screen, and private windows\n- names the page, its container and its download progress in the window's hover card\n- shows a toast when a download starts, finishes or fails\n\nRequirements: the sottomano shell and its native messaging host sottomano-browser-host, both from the sottomanoctl package. Without them the extension does nothing.\n\nPrivacy: the extension sends page details only to the native host on your own machine, which passes them to the local shell over D-Bus. Nothing is sent over the network or collected.\n\nPermissions:\n- tabs: read each window's page title, address, favicon and sound\n- nativeMessaging: talk to the local sottomano-browser-host\n- downloads: follow download progress and results\n- contextualIdentities and cookies: read container names"
   },
   "homepage": {
     "en-US": "https://codeberg.org/wvhulle/sottomano"
   },
+  "support_url": {
+    "en-US": "https://codeberg.org/wvhulle/sottomano/issues"
+  },
+  "is_experimental": true,
   "version": {
-    "license": "GPL-3.0-or-later"
+    "license": "GPL-3.0-or-later",
+    "release_notes": {
+      "en-US": "First release: site, favicon, sound, capture, container, private window and download reports for the sottomano window list."
+    }
   }
 }

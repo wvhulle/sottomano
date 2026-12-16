@@ -1,13 +1,25 @@
 const NATIVE_HOST_NAME = "work.sottomano.browser_pages";
-const REPORTED_TAB_PROPERTIES = ["title", "url", "favIconUrl", "audible", "mutedInfo", "status"];
+const DOWNLOAD_PROGRESS_INTERVAL_MILLISECONDS = 1000;
+const REPORTED_TAB_PROPERTIES = [
+  "title",
+  "url",
+  "favIconUrl",
+  "audible",
+  "mutedInfo",
+  "status",
+  "sharingState",
+];
 
 let nativePort = null;
+let lastReportedPages = null;
+let downloadProgressTimer = null;
+const downloadWindows = new Map();
 let reportRunning = false;
 let reportRequested = false;
 
 function followHostFrame(hostFrame) {
   if (hostFrame.kind === "set-tab-muted") {
-    browser.tabs.update(hostFrame.tab_id, { muted: hostFrame.muted });
+    browser.tabs.update(hostFrame.tab_id, { muted: hostFrame.muting === "mute" });
   }
 }
 
@@ -23,6 +35,7 @@ function connectedNativePort() {
     }
     if (nativePort === disconnectedPort) {
       nativePort = null;
+      lastReportedPages = null;
     }
   });
   nativePort = connectingPort;
@@ -56,24 +69,83 @@ async function containerNamesByStore() {
   }
 }
 
+function tabSound(reportedTab) {
+  if (reportedTab.mutedInfo?.muted) {
+    return "muted";
+  }
+  return reportedTab.audible ? "audible" : "silent";
+}
+
+function emptyWindowDownloads() {
+  return { active: 0, receivedBytes: 0, totalBytes: 0 };
+}
+
+function downloadsByWindow(runningDownloads) {
+  const windowDownloads = new Map();
+  runningDownloads.forEach((runningDownload) => {
+    const windowId = downloadWindows.get(runningDownload.id);
+    if (windowId === undefined) {
+      return;
+    }
+    const tally = windowDownloads.get(windowId) ?? emptyWindowDownloads();
+    tally.active += 1;
+    tally.receivedBytes += runningDownload.bytesReceived;
+    tally.totalBytes += runningDownload.totalBytes > 0 ? runningDownload.totalBytes : 0;
+    windowDownloads.set(windowId, tally);
+  });
+  return windowDownloads;
+}
+
+function followDownloadProgress(runningDownloads) {
+  if (runningDownloads.length > 0 && downloadProgressTimer === null) {
+    downloadProgressTimer = setInterval(requestPageReport, DOWNLOAD_PROGRESS_INTERVAL_MILLISECONDS);
+  } else if (runningDownloads.length === 0 && downloadProgressTimer !== null) {
+    clearInterval(downloadProgressTimer);
+    downloadProgressTimer = null;
+  }
+}
+
 async function reportOpenPages() {
-  const [activeTabs, containerNames] = await Promise.all([
+  const [activeTabs, containerNames, runningDownloads] = await Promise.all([
     browser.tabs.query({ active: true }),
     containerNamesByStore(),
+    browser.downloads.search({ state: "in_progress" }),
   ]);
-  sendFrame({
+  followDownloadProgress(runningDownloads);
+  const windowDownloads = downloadsByWindow(runningDownloads);
+  const openPagesFrame = {
     kind: "open-pages",
-    pages: activeTabs.map((activeTab) => ({
-      tab_id: activeTab.id,
-      window_title: activeTab.title ?? "",
-      host: pageHost(activeTab.url ?? ""),
-      favicon_url: activeTab.favIconUrl ?? "",
-      audible: activeTab.audible ?? false,
-      muted: activeTab.mutedInfo?.muted ?? false,
-      container_name: containerNames.get(activeTab.cookieStoreId) ?? "",
-      private: activeTab.incognito,
-    })),
-  });
+    pages: activeTabs.map((activeTab) => {
+      const pageDownloads = windowDownloads.get(activeTab.windowId) ?? emptyWindowDownloads();
+      return {
+        tab_id: activeTab.id,
+        window_title: activeTab.title ?? "",
+        host: pageHost(activeTab.url ?? ""),
+        url: activeTab.url ?? "",
+        favicon_url: activeTab.favIconUrl ?? "",
+        sound: tabSound(activeTab),
+        container_name: containerNames.get(activeTab.cookieStoreId) ?? "",
+        privacy: activeTab.incognito ? "private" : "regular",
+        captures: {
+          camera: activeTab.sharingState?.camera ?? false,
+          microphone: activeTab.sharingState?.microphone ?? false,
+          screen: activeTab.sharingState?.screen !== undefined,
+        },
+        load: activeTab.status === "loading" ? "loading" : "loaded",
+        downloads: {
+          active: pageDownloads.active,
+          received: pageDownloads.receivedBytes,
+          total: pageDownloads.totalBytes,
+        },
+      };
+    }),
+  };
+  const reportedPages = JSON.stringify(openPagesFrame);
+  if (reportedPages === lastReportedPages) {
+    return;
+  }
+  lastReportedPages = reportedPages;
+  sendFrame(openPagesFrame);
 }
 
 async function requestPageReport() {
@@ -106,6 +178,8 @@ async function reportDownloadChange(downloadDelta) {
     download_id: changedDownload.id,
     file_name: downloadFileName(changedDownload.filename),
   };
+  downloadWindows.delete(changedDownload.id);
+  requestPageReport();
   if (downloadDelta.state.current === "complete") {
     sendFrame({ ...downloadFrame, stage: "finished" });
   } else if (downloadDelta.state.current === "interrupted") {
@@ -122,14 +196,28 @@ browser.tabs.onRemoved.addListener(requestPageReport);
 browser.tabs.onAttached.addListener(requestPageReport);
 browser.windows.onCreated.addListener(requestPageReport);
 browser.windows.onRemoved.addListener(requestPageReport);
-browser.downloads.onCreated.addListener((createdDownload) =>
+async function downloadingWindowId(createdDownload) {
+  const allTabs = await browser.tabs.query({});
+  const referringTab = allTabs.find((openTab) => openTab.url === createdDownload.referrer);
+  if (referringTab !== undefined) {
+    return referringTab.windowId;
+  }
+  const focusedWindow = await browser.windows.getLastFocused();
+  return focusedWindow.id;
+}
+
+async function reportDownloadStart(createdDownload) {
+  downloadWindows.set(createdDownload.id, await downloadingWindowId(createdDownload));
   sendFrame({
     kind: "download",
     download_id: createdDownload.id,
     file_name: downloadFileName(createdDownload.filename),
     stage: "started",
-  }),
-);
+  });
+  requestPageReport();
+}
+
+browser.downloads.onCreated.addListener(reportDownloadStart);
 browser.downloads.onChanged.addListener(reportDownloadChange);
 
 requestPageReport();
