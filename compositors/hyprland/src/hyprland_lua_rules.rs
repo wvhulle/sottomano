@@ -181,7 +181,7 @@ mod tests {
         ));
         assert!(rendered.contains(
             "hl.bind(\"SUPER + CTRL + space\", hl.dsp.exec_cmd(\"busctl --user call \
-             work.sottomano /work/sottomano/Shell1 work.sottomano.Shell1 ShowMenuHints\"))"
+             work.sottomano /work/sottomano/PanelMenuHints work.sottomano.PanelMenuHints1 Show\"))"
         ));
     }
 }

@@ -1,48 +1,50 @@
+use std::fmt::{Display, Formatter, Result as FmtResult};
+
 use serde::{Deserialize, Serialize};
 use zbus::Type;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Type)]
 #[zbus(signature = "s")]
-#[serde(rename_all = "kebab-case")]
 pub enum QuietState {
     Quiet,
     Audible,
 }
 
-impl QuietState {
-    #[must_use]
-    pub const fn wire_name(self) -> &'static str {
-        match self {
+impl Display for QuietState {
+    fn fmt(&self, formatter: &mut Formatter<'_>) -> FmtResult {
+        formatter.write_str(match self {
             QuietState::Quiet => "quiet",
             QuietState::Audible => "audible",
-        }
+        })
     }
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Type)]
+#[zbus(signature = "s")]
 pub enum QuietControlSource {
     Schedule,
     Manual,
     Held,
 }
 
-impl QuietControlSource {
-    #[must_use]
-    pub const fn wire_name(self) -> &'static str {
-        match self {
+impl Display for QuietControlSource {
+    fn fmt(&self, formatter: &mut Formatter<'_>) -> FmtResult {
+        formatter.write_str(match self {
             QuietControlSource::Schedule => "schedule",
             QuietControlSource::Manual => "manual",
             QuietControlSource::Held => "held",
-        }
+        })
     }
 }
 
+pub const UNBOUNDED_END: i64 = 0;
+
 #[zbus::proxy(
-    interface = "work.sottomano.Quiet1",
+    interface = "work.sottomano.NotificationQuietMode1",
     default_service = "work.sottomano",
-    default_path = "/work/sottomano/Quiet1"
+    default_path = "/work/sottomano/NotificationQuietMode"
 )]
-pub trait QuietControl {
+pub trait NotificationQuietMode {
     fn set_until_schedule_edge(&self, state: QuietState) -> zbus::Result<()>;
 
     fn set_until(&self, state: QuietState, until_unix_seconds: i64) -> zbus::Result<()>;
@@ -52,11 +54,11 @@ pub trait QuietControl {
     fn hold(&self) -> zbus::Result<()>;
 
     #[zbus(property)]
-    fn state(&self) -> zbus::Result<String>;
+    fn quiet_state(&self) -> zbus::Result<QuietState>;
 
     #[zbus(property)]
-    fn control(&self) -> zbus::Result<String>;
+    fn control_source(&self) -> zbus::Result<QuietControlSource>;
 
     #[zbus(property)]
-    fn ends_at(&self) -> zbus::Result<String>;
+    fn ends_at_unix_seconds(&self) -> zbus::Result<i64>;
 }

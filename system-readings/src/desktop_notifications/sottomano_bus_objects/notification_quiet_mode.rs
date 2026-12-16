@@ -1,9 +1,12 @@
 use std::sync::Arc;
 
 use chrono::{Local, TimeZone};
-use sottomano_ctl::quiet_control::QuietState;
+use sottomano_ctl::{
+    bus_contract::ControlCallRefusal,
+    notification_quiet_mode::{QuietControlSource, QuietState, UNBOUNDED_END},
+};
 use tokio::sync::{OnceCell, mpsc};
-use zbus::{Connection, fdo, fdo::DBusProxy, message::Header};
+use zbus::{Connection, fdo::DBusProxy, message::Header};
 
 use crate::{
     desktop_notifications::{
@@ -13,43 +16,41 @@ use crate::{
     login_session_presence::sender_login_origin::{LoginSessionLookup, SenderLoginOrigin},
 };
 
-pub(crate) struct QuietControlObject {
+pub(crate) struct NotificationQuietMode {
     pub(crate) requests: mpsc::Sender<QuietRequest>,
     pub(crate) bus_proxy: Arc<OnceCell<DBusProxy<'static>>>,
     pub(crate) login_sessions: Arc<LoginSessionLookup>,
     pub(crate) status: QuietStatus,
 }
 
-impl QuietControlObject {
+impl NotificationQuietMode {
     async fn deliver_from_local_login(
         &self,
         connection: &Connection,
         header: &Header<'_>,
         request: QuietRequest,
-    ) -> fdo::Result<()> {
+    ) -> Result<(), ControlCallRefusal> {
         let requester = sender_process(&self.bus_proxy, connection, header).await;
         if self.login_sessions.sender_login_origin(requester).await
             == SenderLoginOrigin::RemoteLogin
         {
-            return Err(fdo::Error::AccessDenied(
-                "quiet mode is set from the desk, not from a remote login".to_owned(),
-            ));
+            return Err(ControlCallRefusal::CallerOnRemoteLogin);
         }
         self.requests
             .send(request)
             .await
-            .map_err(|closed| fdo::Error::Failed(closed.to_string()))
+            .map_err(|_| ControlCallRefusal::ShellStopped)
     }
 }
 
-#[zbus::interface(name = "work.sottomano.Quiet1")]
-impl QuietControlObject {
+#[zbus::interface(name = "work.sottomano.NotificationQuietMode1")]
+impl NotificationQuietMode {
     async fn set_until_schedule_edge(
         &self,
         state: QuietState,
         #[zbus(header)] header: Header<'_>,
         #[zbus(connection)] connection: &Connection,
-    ) -> fdo::Result<()> {
+    ) -> Result<(), ControlCallRefusal> {
         let request = QuietRequest::Set {
             state,
             end: QuietRequestEnd::NextScheduleEdge,
@@ -64,11 +65,9 @@ impl QuietControlObject {
         until_unix_seconds: i64,
         #[zbus(header)] header: Header<'_>,
         #[zbus(connection)] connection: &Connection,
-    ) -> fdo::Result<()> {
+    ) -> Result<(), ControlCallRefusal> {
         let Some(until) = Local.timestamp_opt(until_unix_seconds, 0).single() else {
-            return Err(fdo::Error::InvalidArgs(format!(
-                "{until_unix_seconds} is not a local time"
-            )));
+            return Err(ControlCallRefusal::QuietEndNotLocalTime);
         };
         let request = QuietRequest::Set {
             state,
@@ -82,7 +81,7 @@ impl QuietControlObject {
         &self,
         #[zbus(header)] header: Header<'_>,
         #[zbus(connection)] connection: &Connection,
-    ) -> fdo::Result<()> {
+    ) -> Result<(), ControlCallRefusal> {
         self.deliver_from_local_login(connection, &header, QuietRequest::FollowSchedule)
             .await
     }
@@ -91,11 +90,9 @@ impl QuietControlObject {
         &self,
         #[zbus(header)] header: Header<'_>,
         #[zbus(connection)] connection: &Connection,
-    ) -> fdo::Result<()> {
+    ) -> Result<(), ControlCallRefusal> {
         let Some(holder) = header.sender() else {
-            return Err(fdo::Error::AccessDenied(
-                "a hold needs a caller on the bus".to_owned(),
-            ));
+            return Err(ControlCallRefusal::CallerHasNoBusName);
         };
         let request = QuietRequest::Hold {
             holder: holder.to_string(),
@@ -105,20 +102,20 @@ impl QuietControlObject {
     }
 
     #[zbus(property)]
-    fn state(&self) -> String {
-        self.status.state.wire_name().to_owned()
+    fn quiet_state(&self) -> QuietState {
+        self.status.state
     }
 
     #[zbus(property)]
-    fn control(&self) -> String {
-        self.status.control.wire_name().to_owned()
+    fn control_source(&self) -> QuietControlSource {
+        self.status.control
     }
 
     #[zbus(property)]
-    fn ends_at(&self) -> String {
+    fn ends_at_unix_seconds(&self) -> i64 {
         match self.status.end {
-            QuietStatusEnd::Unbounded => String::new(),
-            QuietStatusEnd::At(ends_at) => ends_at.to_rfc3339(),
+            QuietStatusEnd::Unbounded => UNBOUNDED_END,
+            QuietStatusEnd::At(ends_at) => ends_at.timestamp(),
         }
     }
 }

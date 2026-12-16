@@ -15,6 +15,8 @@ pub mod toast_hint_names {
     pub const SOUND_NAME: &str = "sound-name";
     pub const SOUND_FILE: &str = "sound-file";
     pub const SUPPRESS_SOUND: &str = "suppress-sound";
+    pub const URGENCY: &str = "urgency";
+    pub const FOCUSED_WINDOW: &str = "x-sottomano-focused-window";
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize, clap::ValueEnum)]
@@ -50,8 +52,7 @@ impl BodyFormat {
     }
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize, Type)]
-#[zbus(signature = "s")]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
 pub enum NotificationSeverity {
     Quiet,
@@ -60,8 +61,7 @@ pub enum NotificationSeverity {
     Critical,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize, Type)]
-#[zbus(signature = "s")]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
 pub enum FocusedWindowPolicy {
     #[default]
@@ -75,7 +75,7 @@ pub struct NotificationActionChoice {
     pub label: String,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Type)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct WindowNotification {
     pub summary: String,
     #[serde(default)]
@@ -89,7 +89,7 @@ pub struct WindowNotification {
     pub focused_window: FocusedWindowPolicy,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Type)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct TitledWindow {
     pub app_id: String,
     pub title_part: String,
@@ -177,6 +177,21 @@ pub struct NotifyRequest {
 impl NotifyRequest {
     #[must_use]
     pub fn bus_hints(&self, sender_binding: SenderBinding) -> HashMap<&'static str, Variant<'_>> {
+        let urgency_hint = (
+            toast_hint_names::URGENCY,
+            Variant::from(match self.notification.severity {
+                NotificationSeverity::Quiet => 0_u8,
+                NotificationSeverity::Normal => 1_u8,
+                NotificationSeverity::Critical => 2_u8,
+            }),
+        );
+        let focused_window_hint = (
+            toast_hint_names::FOCUSED_WINDOW,
+            Variant::from(match self.notification.focused_window {
+                FocusedWindowPolicy::Show => "show",
+                FocusedWindowPolicy::Skip => "skip",
+            }),
+        );
         let window_hints = match &self.window {
             ToastWindowTarget::SenderWindow => Vec::new(),
             ToastWindowTarget::TitledWindow(window) => vec![
@@ -236,6 +251,7 @@ impl NotifyRequest {
         };
         window_hints
             .into_iter()
+            .chain([urgency_hint, focused_window_hint])
             .chain(tag_hint)
             .chain(progress_hint)
             .chain(reply_hint)
@@ -255,22 +271,17 @@ impl FromStr for NotifyRequest {
 }
 
 #[zbus::proxy(
-    interface = "work.sottomano.Notify1",
+    interface = "work.sottomano.WindowNotifications1",
     default_service = "work.sottomano",
-    default_path = "/work/sottomano/Notify1"
+    default_path = "/work/sottomano/WindowNotifications"
 )]
-pub trait WindowNotifier {
-    fn notify(&self, notification: WindowNotification) -> zbus::Result<u32>;
-
-    fn notify_titled_window(
+pub trait WindowNotifications {
+    fn notify(
         &self,
-        notification: WindowNotification,
-        window: TitledWindow,
-    ) -> zbus::Result<u32>;
-
-    fn notify_with_hints(
-        &self,
-        notification: WindowNotification,
+        program: &str,
+        summary: &str,
+        body: &str,
+        actions: &[NotificationActionChoice],
         hints: HashMap<&str, Variant<'_>>,
     ) -> zbus::Result<u32>;
 

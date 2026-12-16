@@ -1,7 +1,7 @@
 use std::path::PathBuf;
 
-pub use sottomano_ctl::shell_integration::FinishedCommand;
-use sottomano_ctl::shell_integration::ShellPlace;
+pub use sottomano_ctl::terminal_command_reports::FinishedCommand;
+use sottomano_ctl::terminal_command_reports::ShellPlace;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum ShellActivity {

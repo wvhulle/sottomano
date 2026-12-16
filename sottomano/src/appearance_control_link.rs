@@ -1,6 +1,6 @@
 use iced::Task;
 use sottomano_compositor_model::compositor_backend::CompositorBackend;
-use sottomano_ctl::appearance_control::ColorScheme;
+use sottomano_ctl::color_scheme_switch::ColorScheme;
 use sottomano_panel_menus::panel_menus::menu_routing::PanelMenusMessage;
 use sottomano_surfaces::shell_theme::configured_theme::configured_theme;
 use sottomano_system_readings::desktop_notifications::appearance_requests::{

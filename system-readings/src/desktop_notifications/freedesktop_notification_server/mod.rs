@@ -10,7 +10,8 @@ use std::{
 
 use futures::{Stream, StreamExt, future, stream};
 use sottomano_ctl::bus_contract::{
-    APPEARANCE_OBJECT_PATH, BUS_NAME, NOTIFY_OBJECT_PATH, QUIET_OBJECT_PATH, SHELL_OBJECT_PATH,
+    BUS_NAME, COLOR_SCHEME_SWITCH_PATH, NOTIFICATION_QUIET_MODE_PATH, PANEL_MENU_HINTS_PATH,
+    TERMINAL_COMMAND_REPORTS_PATH, TERMINAL_LAUNCHER_PATH, WINDOW_NOTIFICATIONS_PATH,
 };
 use tokio::sync::{OnceCell, mpsc};
 use tokio_stream::wrappers::ReceiverStream;
@@ -45,8 +46,8 @@ use crate::{
         notification_data::{FocusedWindowPolicy, Residency, ServedBusEvent},
         quiet_requests::{QuietStatus, QuietStatusPublisher},
         sottomano_bus_objects::{
-            AppearanceControlObject, QuietControlObject, ShellIntegrationObject,
-            WindowNotifierObject,
+            ColorSchemeSwitch, NotificationQuietMode, PanelMenuHints, TerminalCommandReports,
+            TerminalLauncher, WindowNotifications,
         },
     },
     login_session_presence::sender_login_origin::LoginSessionLookup,
@@ -232,7 +233,8 @@ pub async fn serve(
     let bus_proxy = Arc::new(OnceCell::new());
     let login_sessions = Arc::new(LoginSessionLookup::default());
     let next_id = Arc::new(AtomicU32::new(1));
-    let window_notifier = WindowNotifierObject {
+    let window_notifications = WindowNotifications {
+        connection: connection.clone(),
         next_id: Arc::clone(&next_id),
         events: event_sender.clone(),
         bus_proxy: Arc::clone(&bus_proxy),
@@ -245,29 +247,38 @@ pub async fn serve(
         login_sessions: Arc::clone(&login_sessions),
     };
     let (quiet_request_sender, quiet_request_receiver) = mpsc::channel(64);
-    let quiet_control = QuietControlObject {
+    let quiet_mode = NotificationQuietMode {
         requests: quiet_request_sender,
         bus_proxy: Arc::clone(&bus_proxy),
         login_sessions: Arc::clone(&login_sessions),
         status: QuietStatus::default(),
     };
     let (appearance_request_sender, appearance_request_receiver) = mpsc::channel(64);
-    let appearance_control = AppearanceControlObject {
+    let color_scheme_switch = ColorSchemeSwitch {
         requests: appearance_request_sender,
         bus_proxy: Arc::clone(&bus_proxy),
         login_sessions: Arc::clone(&login_sessions),
         status: AppearanceStatus::default(),
     };
-    let shell_integration = ShellIntegrationObject {
-        events: shell_event_sender,
+    let command_reports = TerminalCommandReports {
+        connection: connection.clone(),
+        events: shell_event_sender.clone(),
         bus_proxy,
         login_sessions,
     };
+    let panel_menu_hints = PanelMenuHints {
+        events: shell_event_sender.clone(),
+    };
+    let terminal_launcher = TerminalLauncher {
+        events: shell_event_sender,
+    };
     serve_object(&connection, PATH, server).await?;
-    serve_object(&connection, SHELL_OBJECT_PATH, shell_integration).await?;
-    serve_object(&connection, NOTIFY_OBJECT_PATH, window_notifier).await?;
-    serve_object(&connection, QUIET_OBJECT_PATH, quiet_control).await?;
-    serve_object(&connection, APPEARANCE_OBJECT_PATH, appearance_control).await?;
+    serve_object(&connection, TERMINAL_COMMAND_REPORTS_PATH, command_reports).await?;
+    serve_object(&connection, PANEL_MENU_HINTS_PATH, panel_menu_hints).await?;
+    serve_object(&connection, TERMINAL_LAUNCHER_PATH, terminal_launcher).await?;
+    serve_object(&connection, WINDOW_NOTIFICATIONS_PATH, window_notifications).await?;
+    serve_object(&connection, NOTIFICATION_QUIET_MODE_PATH, quiet_mode).await?;
+    serve_object(&connection, COLOR_SCHEME_SWITCH_PATH, color_scheme_switch).await?;
 
     match connection
         .request_name_with_flags(

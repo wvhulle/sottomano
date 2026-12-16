@@ -1,5 +1,5 @@
 use clap::Args;
-use sottomano_ctl::window_notifications::WindowNotifierProxy;
+use sottomano_ctl::window_notifications::WindowNotificationsProxy;
 use zbus::{Connection, proxy::CacheProperties};
 
 use crate::session_bus_reach::panel_delivery;
@@ -20,7 +20,7 @@ pub struct CloseArguments {
 
 impl CloseArguments {
     pub async fn send(self, connection: &Connection) -> zbus::Result<()> {
-        let notifier = WindowNotifierProxy::builder(connection)
+        let notifier = WindowNotificationsProxy::builder(connection)
             .cache_properties(CacheProperties::No)
             .build()
             .await?;

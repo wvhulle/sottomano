@@ -17,7 +17,7 @@ use crate::{
         cgroup_inhibitor_app_names::InhibitorAppNames, inhibit_reason_text::InhibitReason,
     },
     system_protocol_clients::{
-        dbus_desktop_buses::{BusReadError, SessionBus},
+        dbus_desktop_buses::{BusReadError, OwnerProcess, SessionBus},
         peer_subscription::subscribed,
     },
 };
@@ -146,30 +146,23 @@ async fn named_inhibitor(
     bus_driver: DBusProxy<'static>,
     app_names: Arc<InhibitorAppNames>,
 ) -> IdleInhibitor {
-    let caller_pid = match BusName::try_from(inhibit.caller.as_str()) {
-        Ok(caller) => bus_driver
-            .get_connection_unix_process_id(caller)
-            .await
-            .inspect_err(|lookup_failure| {
-                tracing::debug!(
-                    "screensaver inhibitors: no process for {}: {lookup_failure}",
-                    inhibit.caller
-                );
-            })
-            .ok(),
+    let caller = match BusName::try_from(inhibit.caller.as_str()) {
+        Ok(caller) => OwnerProcess::query_bus_owner(&bus_driver, caller).await,
         Err(name_failure) => {
             tracing::warn!(
                 "screensaver inhibitors: invalid caller bus name {}: {name_failure}",
                 inhibit.caller
             );
-            None
+            OwnerProcess::Unidentified
         }
     };
     IdleInhibitor {
-        holder: caller_pid.map_or_else(
-            || inhibit.stated_name.clone(),
-            |pid| app_names.lock_holder_app_name(&inhibit.stated_name, pid),
-        ),
+        holder: match caller {
+            OwnerProcess::Identified(pid) => {
+                app_names.lock_holder_app_name(&inhibit.stated_name, pid)
+            }
+            OwnerProcess::Unidentified => inhibit.stated_name.clone(),
+        },
         reason: InhibitReason::from(inhibit.reason),
     }
 }

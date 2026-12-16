@@ -1,5 +1,5 @@
 use clap::{Args, Subcommand};
-use sottomano_ctl::shell_integration::ShellIntegrationProxy;
+use sottomano_ctl::panel_menu_hints::PanelMenuHintsProxy;
 use zbus::{Connection, proxy::CacheProperties};
 
 use crate::session_bus_reach::panel_delivery;
@@ -29,14 +29,14 @@ enum HintAction {
 
 impl MenuHintsArguments {
     pub async fn send(self, connection: &Connection) -> zbus::Result<()> {
-        let shell_integration = ShellIntegrationProxy::builder(connection)
+        let panel_menu_hints = PanelMenuHintsProxy::builder(connection)
             .cache_properties(CacheProperties::No)
             .build()
             .await?;
         let MenusAction::Hints { hint_action } = self.menus_action;
         panel_delivery(match hint_action {
-            HintAction::Show => shell_integration.show_menu_hints().await,
-            HintAction::Hide => shell_integration.hide_menu_hints().await,
+            HintAction::Show => panel_menu_hints.show().await,
+            HintAction::Hide => panel_menu_hints.hide().await,
         })?;
         Ok(())
     }

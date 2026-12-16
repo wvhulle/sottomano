@@ -3,8 +3,10 @@ use std::{io, process::ExitCode};
 use clap::{Args, Subcommand};
 use jiff::{SignedDuration, ToSpan, Zoned, civil::Time};
 use sottomano_ctl::{
-    bus_contract::QUIET_OBJECT_PATH,
-    quiet_control::{QuietControlProxy, QuietState},
+    bus_contract::NOTIFICATION_QUIET_MODE_PATH,
+    notification_quiet_mode::{
+        NotificationQuietModeProxy, QuietControlSource, QuietState, UNBOUNDED_END,
+    },
 };
 use tokio::{process::Command, signal::ctrl_c};
 use zbus::{Connection, proxy::CacheProperties};
@@ -105,23 +107,23 @@ impl QuietSpan {
 }
 
 async fn set_quiet(
-    quiet_control: &QuietControlProxy<'_>,
+    quiet_mode: &NotificationQuietModeProxy<'_>,
     state: QuietState,
     span: &QuietSpan,
 ) -> Result<(), QuietFailure> {
     let requested = match span.requested_end()? {
-        RequestedEnd::NextScheduleEdge => quiet_control.set_until_schedule_edge(state).await,
-        RequestedEnd::UnixSeconds(until) => quiet_control.set_until(state, until).await,
+        RequestedEnd::NextScheduleEdge => quiet_mode.set_until_schedule_edge(state).await,
+        RequestedEnd::UnixSeconds(until) => quiet_mode.set_until(state, until).await,
     };
     panel_delivery(requested)?;
     Ok(())
 }
 
 async fn hold_quiet(
-    quiet_control: &QuietControlProxy<'_>,
+    quiet_mode: &NotificationQuietModeProxy<'_>,
     command: &[String],
 ) -> Result<ExitCode, QuietFailure> {
-    if let Err(hold_failure) = panel_delivery(quiet_control.hold().await) {
+    if let Err(hold_failure) = panel_delivery(quiet_mode.hold().await) {
         eprintln!("sottomanoctl: quiet hold refused: {hold_failure}");
     }
     let Some((program, program_arguments)) = command.split_first() else {
@@ -145,28 +147,28 @@ async fn hold_quiet(
 }
 
 struct PrintedStatus {
-    state: String,
-    control: String,
-    ends_at: String,
+    state: QuietState,
+    control: QuietControlSource,
+    ends_at_unix_seconds: i64,
 }
 
 impl PrintedStatus {
-    async fn read(quiet_control: &QuietControlProxy<'_>) -> zbus::Result<Self> {
+    async fn read(quiet_mode: &NotificationQuietModeProxy<'_>) -> zbus::Result<Self> {
         Ok(Self {
-            state: quiet_control.state().await?,
-            control: quiet_control.control().await?,
-            ends_at: quiet_control.ends_at().await?,
+            state: quiet_mode.quiet_state().await?,
+            control: quiet_mode.control_source().await?,
+            ends_at_unix_seconds: quiet_mode.ends_at_unix_seconds().await?,
         })
     }
 }
 
 impl RenderedStatus for PrintedStatus {
     fn rendered(&self, format: StatusFormat) -> String {
-        let local_end = local_time(&self.ends_at);
+        let local_end = local_time(self.ends_at_unix_seconds, UNBOUNDED_END);
         if format == StatusFormat::Json {
             return serde_json::json!({
-                "state": self.state,
-                "control": self.control,
+                "state": self.state.to_string(),
+                "control": self.control.to_string(),
                 "ends_at": local_end.map(|end| end.timestamp().to_string()),
             })
             .to_string();
@@ -185,25 +187,28 @@ impl RenderedStatus for PrintedStatus {
 
 impl QuietArguments {
     pub async fn send(self, connection: &Connection) -> Result<ExitCode, QuietFailure> {
-        let quiet_control = QuietControlProxy::builder(connection)
+        let quiet_mode = NotificationQuietModeProxy::builder(connection)
             .cache_properties(CacheProperties::No)
             .build()
             .await?;
         match self.action {
-            QuietAction::On(span) => set_quiet(&quiet_control, QuietState::Quiet, &span).await?,
+            QuietAction::On(span) => set_quiet(&quiet_mode, QuietState::Quiet, &span).await?,
             QuietAction::Off(span) => {
-                set_quiet(&quiet_control, QuietState::Audible, &span).await?;
+                set_quiet(&quiet_mode, QuietState::Audible, &span).await?;
             }
-            QuietAction::Hold { command } => return hold_quiet(&quiet_control, &command).await,
+            QuietAction::Hold { command } => return hold_quiet(&quiet_mode, &command).await,
             QuietAction::Schedule => {
-                panel_delivery(quiet_control.follow_schedule().await)?;
+                panel_delivery(quiet_mode.follow_schedule().await)?;
             }
             QuietAction::Status(status_flags) => {
-                let destination = quiet_control.inner().destination().to_owned();
+                let destination = quiet_mode.inner().destination().to_owned();
                 status_flags
-                    .print(connection, destination, QUIET_OBJECT_PATH, || {
-                        PrintedStatus::read(&quiet_control)
-                    })
+                    .print(
+                        connection,
+                        destination,
+                        NOTIFICATION_QUIET_MODE_PATH,
+                        || PrintedStatus::read(&quiet_mode),
+                    )
                     .await?;
             }
         }

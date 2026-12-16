@@ -1,11 +1,11 @@
 use chrono::{DateTime, Local};
 use sottomano_ctl::{
-    appearance_control::{AutoSwitchState, ColorScheme},
-    bus_contract::APPEARANCE_OBJECT_PATH,
+    bus_contract::COLOR_SCHEME_SWITCH_PATH,
+    color_scheme_switch::{AutoSwitchState, ColorScheme},
 };
 use zbus::Connection;
 
-use super::sottomano_bus_objects::AppearanceControlObject;
+use super::sottomano_bus_objects::ColorSchemeSwitch;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum AppearanceRequest {
@@ -57,7 +57,7 @@ impl AppearanceStatusPublisher {
         let appearance_object = self
             .connection
             .object_server()
-            .interface::<_, AppearanceControlObject>(APPEARANCE_OBJECT_PATH)
+            .interface::<_, ColorSchemeSwitch>(COLOR_SCHEME_SWITCH_PATH)
             .await?;
         let mut published = appearance_object.get_mut().await;
         if published.status == status {
@@ -67,6 +67,6 @@ impl AppearanceStatusPublisher {
         let emitter = appearance_object.signal_emitter();
         published.scheme_changed(emitter).await?;
         published.auto_switch_changed(emitter).await?;
-        published.next_switch_at_changed(emitter).await
+        published.next_switch_at_unix_seconds_changed(emitter).await
     }
 }

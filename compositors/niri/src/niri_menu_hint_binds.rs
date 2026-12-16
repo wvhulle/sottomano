@@ -78,11 +78,11 @@ mod tests {
     use super::*;
 
     const SHOW_CALL: &str = "spawn \"busctl\" \"--user\" \"call\" \"work.sottomano\" \
-                             \"/work/sottomano/Shell1\" \"work.sottomano.Shell1\" \
-                             \"ShowMenuHints\";";
+                             \"/work/sottomano/PanelMenuHints\" \
+                             \"work.sottomano.PanelMenuHints1\" \"Show\";";
     const HIDE_CALL: &str = "spawn \"busctl\" \"--user\" \"call\" \"work.sottomano\" \
-                             \"/work/sottomano/Shell1\" \"work.sottomano.Shell1\" \
-                             \"HideMenuHints\";";
+                             \"/work/sottomano/PanelMenuHints\" \
+                             \"work.sottomano.PanelMenuHints1\" \"Hide\";";
 
     #[test]
     fn hold_shows_on_press_and_hides_on_release() {

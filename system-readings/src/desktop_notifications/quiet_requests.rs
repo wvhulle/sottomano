@@ -1,11 +1,11 @@
 use chrono::{DateTime, Local};
 use sottomano_ctl::{
-    bus_contract::QUIET_OBJECT_PATH,
-    quiet_control::{QuietControlSource, QuietState},
+    bus_contract::NOTIFICATION_QUIET_MODE_PATH,
+    notification_quiet_mode::{QuietControlSource, QuietState},
 };
 use zbus::Connection;
 
-use super::sottomano_bus_objects::QuietControlObject;
+use super::sottomano_bus_objects::NotificationQuietMode;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum QuietRequestEnd {
@@ -63,7 +63,7 @@ impl QuietStatusPublisher {
         let quiet_object = self
             .connection
             .object_server()
-            .interface::<_, QuietControlObject>(QUIET_OBJECT_PATH)
+            .interface::<_, NotificationQuietMode>(NOTIFICATION_QUIET_MODE_PATH)
             .await?;
         let mut published = quiet_object.get_mut().await;
         if published.status == status {
@@ -71,8 +71,8 @@ impl QuietStatusPublisher {
         }
         published.status = status;
         let emitter = quiet_object.signal_emitter();
-        published.state_changed(emitter).await?;
-        published.control_changed(emitter).await?;
-        published.ends_at_changed(emitter).await
+        published.quiet_state_changed(emitter).await?;
+        published.control_source_changed(emitter).await?;
+        published.ends_at_unix_seconds_changed(emitter).await
     }
 }

@@ -21,14 +21,14 @@ pub trait RenderedStatus {
     fn rendered(&self, format: StatusFormat) -> String;
 }
 
-pub fn local_time(wire_time: &str) -> Option<Zoned> {
-    if wire_time.is_empty() {
+pub fn local_time(unix_seconds: i64, unset_marker: i64) -> Option<Zoned> {
+    if unix_seconds == unset_marker {
         return None;
     }
-    match wire_time.parse::<Timestamp>() {
+    match Timestamp::from_second(unix_seconds) {
         Ok(timestamp) => Some(timestamp.to_zoned(TimeZone::system())),
         Err(unreadable_time) => {
-            eprintln!("sottomanoctl: time {wire_time}: {unreadable_time}");
+            eprintln!("sottomanoctl: time {unix_seconds}: {unreadable_time}");
             None
         }
     }

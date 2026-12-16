@@ -1,8 +1,11 @@
 use std::sync::Arc;
 
-use sottomano_ctl::appearance_control::{AutoSwitchState, ColorScheme};
+use sottomano_ctl::{
+    bus_contract::ControlCallRefusal,
+    color_scheme_switch::{AutoSwitchState, ColorScheme, ColorSchemeReading, UNSCHEDULED_SWITCH},
+};
 use tokio::sync::{OnceCell, mpsc};
-use zbus::{Connection, fdo, fdo::DBusProxy, message::Header};
+use zbus::{Connection, fdo::DBusProxy, message::Header};
 
 use crate::{
     desktop_notifications::{
@@ -14,43 +17,41 @@ use crate::{
     login_session_presence::sender_login_origin::{LoginSessionLookup, SenderLoginOrigin},
 };
 
-pub(crate) struct AppearanceControlObject {
+pub(crate) struct ColorSchemeSwitch {
     pub(crate) requests: mpsc::Sender<AppearanceRequest>,
     pub(crate) bus_proxy: Arc<OnceCell<DBusProxy<'static>>>,
     pub(crate) login_sessions: Arc<LoginSessionLookup>,
     pub(crate) status: AppearanceStatus,
 }
 
-impl AppearanceControlObject {
+impl ColorSchemeSwitch {
     async fn deliver_from_local_login(
         &self,
         connection: &Connection,
         header: &Header<'_>,
         request: AppearanceRequest,
-    ) -> fdo::Result<()> {
+    ) -> Result<(), ControlCallRefusal> {
         let requester = sender_process(&self.bus_proxy, connection, header).await;
         if self.login_sessions.sender_login_origin(requester).await
             == SenderLoginOrigin::RemoteLogin
         {
-            return Err(fdo::Error::AccessDenied(
-                "the color scheme is set from the desk, not from a remote login".to_owned(),
-            ));
+            return Err(ControlCallRefusal::CallerOnRemoteLogin);
         }
         self.requests
             .send(request)
             .await
-            .map_err(|closed| fdo::Error::Failed(closed.to_string()))
+            .map_err(|_| ControlCallRefusal::ShellStopped)
     }
 }
 
-#[zbus::interface(name = "work.sottomano.Appearance1")]
-impl AppearanceControlObject {
+#[zbus::interface(name = "work.sottomano.ColorSchemeSwitch1")]
+impl ColorSchemeSwitch {
     async fn set_scheme(
         &self,
         scheme: ColorScheme,
         #[zbus(header)] header: Header<'_>,
         #[zbus(connection)] connection: &Connection,
-    ) -> fdo::Result<()> {
+    ) -> Result<(), ControlCallRefusal> {
         self.deliver_from_local_login(connection, &header, AppearanceRequest::SetScheme(scheme))
             .await
     }
@@ -59,7 +60,7 @@ impl AppearanceControlObject {
         &self,
         #[zbus(header)] header: Header<'_>,
         #[zbus(connection)] connection: &Connection,
-    ) -> fdo::Result<()> {
+    ) -> Result<(), ControlCallRefusal> {
         self.deliver_from_local_login(connection, &header, AppearanceRequest::ToggleScheme)
             .await
     }
@@ -69,29 +70,29 @@ impl AppearanceControlObject {
         state: AutoSwitchState,
         #[zbus(header)] header: Header<'_>,
         #[zbus(connection)] connection: &Connection,
-    ) -> fdo::Result<()> {
+    ) -> Result<(), ControlCallRefusal> {
         self.deliver_from_local_login(connection, &header, AppearanceRequest::AutoSwitch(state))
             .await
     }
 
     #[zbus(property)]
-    fn scheme(&self) -> String {
+    fn scheme(&self) -> ColorSchemeReading {
         match self.status.scheme {
-            SchemeReading::Unread => String::new(),
-            SchemeReading::Read(scheme) => scheme.wire_name().to_owned(),
+            SchemeReading::Unread => ColorSchemeReading::Unread,
+            SchemeReading::Read(scheme) => ColorSchemeReading::from(scheme),
         }
     }
 
     #[zbus(property)]
-    fn auto_switch(&self) -> String {
-        self.status.auto_switch.wire_name().to_owned()
+    fn auto_switch(&self) -> AutoSwitchState {
+        self.status.auto_switch
     }
 
     #[zbus(property)]
-    fn next_switch_at(&self) -> String {
+    fn next_switch_at_unix_seconds(&self) -> i64 {
         match self.status.next_switch {
-            NextSchemeSwitch::Unscheduled => String::new(),
-            NextSchemeSwitch::At(switch_at) => switch_at.to_rfc3339(),
+            NextSchemeSwitch::Unscheduled => UNSCHEDULED_SWITCH,
+            NextSchemeSwitch::At(switch_at) => switch_at.timestamp(),
         }
     }
 }

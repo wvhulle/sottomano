@@ -2,7 +2,7 @@ use std::{path::PathBuf, time::Duration};
 
 use clap::{Args, Subcommand};
 use jiff::SignedDuration;
-use sottomano_ctl::shell_integration::{FinishedCommand, ShellIntegrationProxy, ShellPlace};
+use sottomano_ctl::terminal_command_reports::TerminalCommandReportsProxy;
 use zbus::{Connection, proxy::CacheProperties};
 
 use crate::session_bus_reach::panel_delivery;
@@ -46,22 +46,19 @@ pub enum ShellReportFailure {
 
 impl ShellReportArguments {
     pub async fn send(self, connection: &Connection) -> Result<(), ShellReportFailure> {
-        let shell_integration = ShellIntegrationProxy::builder(connection)
+        let command_reports = TerminalCommandReportsProxy::builder(connection)
             .cache_properties(CacheProperties::No)
             .build()
             .await?;
-        let place = ShellPlace {
-            shell: self.shell,
-            cwd: self.cwd.display().to_string(),
-        };
+        let cwd = self.cwd.display().to_string();
         match self.phase {
             ShellPhase::Prompt => {
-                panel_delivery(shell_integration.report_prompt(place).await)?;
+                panel_delivery(command_reports.report_prompt(&self.shell, &cwd).await)?;
             }
             ShellPhase::Started { command_line } => {
                 panel_delivery(
-                    shell_integration
-                        .report_command_started(place, &command_line)
+                    command_reports
+                        .report_command_started(&self.shell, &cwd, &command_line)
                         .await,
                 )?;
             }
@@ -70,14 +67,15 @@ impl ShellReportArguments {
                 duration,
                 command_line,
             } => {
-                let finished = FinishedCommand {
-                    command_line,
-                    exit_code,
-                    duration: Duration::try_from(duration.abs())?,
-                };
                 panel_delivery(
-                    shell_integration
-                        .report_command_finished(place, finished)
+                    command_reports
+                        .report_command_finished(
+                            &self.shell,
+                            &cwd,
+                            &command_line,
+                            exit_code,
+                            Duration::try_from(duration.abs())?,
+                        )
                         .await,
                 )?;
             }

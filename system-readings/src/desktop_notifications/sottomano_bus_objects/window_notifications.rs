@@ -7,17 +7,19 @@ use std::{
 };
 
 use sottomano_app_integration::program_icons::theme_icon_name;
-use sottomano_ctl::window_notifications::{
-    NotificationSeverity, TitledWindow, WindowNotification, toast_hint_names,
+use sottomano_ctl::{
+    bus_contract::ControlCallRefusal,
+    window_notifications::{FocusedWindowPolicy, NotificationActionChoice, toast_hint_names},
 };
 use sottomano_toml_config::{notification_categories::NotificationCategory, severity::Severity};
 use tokio::sync::{OnceCell, mpsc};
-use zbus::{Connection, OwnedVariant, fdo, fdo::DBusProxy, message::Header};
+use zbus::{Connection, OwnedVariant, fdo::DBusProxy, message::Header};
 
 use crate::{
     desktop_notifications::{
         freedesktop_notification_server::{
-            notification_hint_parsing::hint_progress, sender_process,
+            notification_hint_parsing::{hint_progress, parse_urgency},
+            sender_process,
         },
         notification_data::{
             NotifAction, NotificationBody, NotificationData, NotificationProgress,
@@ -37,7 +39,8 @@ use crate::{
     },
 };
 
-pub(crate) struct WindowNotifierObject {
+pub(crate) struct WindowNotifications {
+    pub(crate) connection: Connection,
     pub(crate) next_id: Arc<AtomicU32>,
     pub(crate) events: mpsc::Sender<ServerEvent>,
     pub(crate) bus_proxy: Arc<OnceCell<DBusProxy<'static>>>,
@@ -53,6 +56,8 @@ fn notification_body(body_markup: String) -> NotificationBody {
 }
 
 struct ToastDetails {
+    severity: Severity,
+    focused_window: FocusedWindowPolicy,
     window_id_hint: SenderWindowHint,
     stack_tag: StackTag,
     progress: NotificationProgress,
@@ -60,20 +65,6 @@ struct ToastDetails {
     sender_binding: SenderBusBinding,
     sound_request: SoundRequest,
     category: NotificationCategory,
-}
-
-impl ToastDetails {
-    fn at_window(window_id_hint: SenderWindowHint) -> Self {
-        Self {
-            window_id_hint,
-            stack_tag: StackTag::Untagged,
-            progress: NotificationProgress::Unmeasured,
-            reply: ReplyPrompt::NotOffered,
-            sender_binding: SenderBusBinding::Unbound,
-            sound_request: SoundRequest::Unspecified,
-            category: NotificationCategory::Unspecified,
-        }
-    }
 }
 
 fn hinted_window(hints: &HashMap<String, OwnedVariant>) -> SenderWindowHint {
@@ -84,6 +75,17 @@ fn hinted_window(hints: &HashMap<String, OwnedVariant>) -> SenderWindowHint {
         return SenderWindowHint::Unhinted;
     };
     SenderWindowHint::TitledWindow { app_id, title_part }
+}
+
+fn hinted_focused_window(hints: &HashMap<String, OwnedVariant>) -> FocusedWindowPolicy {
+    match hint_str(hints, toast_hint_names::FOCUSED_WINDOW).as_deref() {
+        None | Some("show") => FocusedWindowPolicy::Show,
+        Some("skip") => FocusedWindowPolicy::Skip,
+        Some(unknown_policy) => {
+            tracing::warn!(policy = unknown_policy, "unknown focused-window hint");
+            FocusedWindowPolicy::Show
+        }
+    }
 }
 
 fn hinted_sender_binding(
@@ -111,6 +113,8 @@ fn hinted_toast_details(
         },
     );
     ToastDetails {
+        severity: parse_urgency(hints),
+        focused_window: hinted_focused_window(hints),
         window_id_hint: hinted_window(hints),
         stack_tag: stack_tag(hints),
         progress: hint_progress(hints),
@@ -121,15 +125,21 @@ fn hinted_toast_details(
     }
 }
 
-impl WindowNotifierObject {
+struct SentNotification {
+    program: String,
+    summary: String,
+    body: String,
+    actions: Vec<NotificationActionChoice>,
+}
+
+impl WindowNotifications {
     async fn issue(
         &self,
-        notification: WindowNotification,
+        notification: SentNotification,
         details: ToastDetails,
-        connection: &Connection,
         header: &Header<'_>,
-    ) -> fdo::Result<u32> {
-        let sender = sender_process(&self.bus_proxy, connection, header).await;
+    ) -> Result<u32, ControlCallRefusal> {
+        let sender = sender_process(&self.bus_proxy, &self.connection, header).await;
         let sender_login = self.login_sessions.sender_login_origin(sender).await;
         let id = self.next_id.fetch_add(1, Ordering::Relaxed);
         let icon_name = theme_icon_name(&notification.program).unwrap_or(&notification.program);
@@ -148,11 +158,7 @@ impl WindowNotifierObject {
                     label: choice.label,
                 })
                 .collect(),
-            severity: match notification.severity {
-                NotificationSeverity::Quiet => Severity::Quiet,
-                NotificationSeverity::Normal => Severity::Normal,
-                NotificationSeverity::Critical => Severity::Critical,
-            },
+            severity: details.severity,
             window_id_hint: details.window_id_hint,
             stack_tag: details.stack_tag,
             progress: details.progress,
@@ -160,7 +166,7 @@ impl WindowNotifierObject {
             sender_binding: details.sender_binding,
             sound_request: details.sound_request,
             category: details.category,
-            focused_window: notification.focused_window,
+            focused_window: details.focused_window,
             sender_ancestry: match sender {
                 OwnerProcess::Identified(pid) => process_ancestry(pid),
                 OwnerProcess::Unidentified => Vec::new(),
@@ -172,64 +178,37 @@ impl WindowNotifierObject {
         self.events
             .send(ServerEvent::Notify(Box::new(data)))
             .await
-            .map_err(|closed| fdo::Error::Failed(closed.to_string()))?;
+            .map_err(|_| ControlCallRefusal::ShellStopped)?;
         Ok(id)
     }
 }
 
-#[zbus::interface(name = "work.sottomano.Notify1")]
-impl WindowNotifierObject {
+#[zbus::interface(name = "work.sottomano.WindowNotifications1")]
+impl WindowNotifications {
     async fn notify(
         &self,
-        notification: WindowNotification,
-        #[zbus(header)] header: Header<'_>,
-        #[zbus(connection)] connection: &Connection,
-    ) -> fdo::Result<u32> {
-        self.issue(
-            notification,
-            ToastDetails::at_window(SenderWindowHint::Unhinted),
-            connection,
-            &header,
-        )
-        .await
-    }
-
-    async fn notify_titled_window(
-        &self,
-        notification: WindowNotification,
-        window: TitledWindow,
-        #[zbus(header)] header: Header<'_>,
-        #[zbus(connection)] connection: &Connection,
-    ) -> fdo::Result<u32> {
-        let window_id_hint = SenderWindowHint::TitledWindow {
-            app_id: window.app_id,
-            title_part: window.title_part,
-        };
-        self.issue(
-            notification,
-            ToastDetails::at_window(window_id_hint),
-            connection,
-            &header,
-        )
-        .await
-    }
-
-    async fn notify_with_hints(
-        &self,
-        notification: WindowNotification,
+        program: String,
+        summary: String,
+        body: String,
+        actions: Vec<NotificationActionChoice>,
         hints: HashMap<String, OwnedVariant>,
         #[zbus(header)] header: Header<'_>,
-        #[zbus(connection)] connection: &Connection,
-    ) -> fdo::Result<u32> {
+    ) -> Result<u32, ControlCallRefusal> {
         let details = hinted_toast_details(&hints, &header);
-        self.issue(notification, details, connection, &header).await
+        let notification = SentNotification {
+            program,
+            summary,
+            body,
+            actions,
+        };
+        self.issue(notification, details, &header).await
     }
 
-    async fn close_tagged(&self, program: String, tag: String) -> fdo::Result<()> {
+    async fn close_tagged(&self, program: String, tag: String) -> Result<(), ControlCallRefusal> {
         self.events
             .send(ServerEvent::CloseTagged { program, tag })
             .await
-            .map_err(|closed| fdo::Error::Failed(closed.to_string()))
+            .map_err(|_| ControlCallRefusal::ShellStopped)
     }
 }
 

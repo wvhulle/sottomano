@@ -1,0 +1,17 @@
+use sottomano_app_integration::terminal::shell_reports::ShellIntegrationEvent;
+use sottomano_ctl::bus_contract::ControlCallRefusal;
+use tokio::sync::mpsc;
+
+pub(crate) struct TerminalLauncher {
+    pub(crate) events: mpsc::Sender<ShellIntegrationEvent>,
+}
+
+#[zbus::interface(name = "work.sottomano.TerminalLauncher1")]
+impl TerminalLauncher {
+    async fn open(&self) -> Result<(), ControlCallRefusal> {
+        self.events
+            .send(ShellIntegrationEvent::TerminalRequested)
+            .await
+            .map_err(|_| ControlCallRefusal::ShellStopped)
+    }
+}

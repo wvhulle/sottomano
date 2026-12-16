@@ -6,10 +6,10 @@ use clap::{Args, ValueEnum};
 use futures::TryStreamExt;
 use sottomano_ctl::{
     notification_outcome_signals::{ActionInvoked, NotificationClosed, NotificationReplied},
-    window_notifications::{NotifyRequest, SenderBinding, ToastWindowTarget, WindowNotifierProxy},
+    window_notifications::{NotifyRequest, SenderBinding, WindowNotificationsProxy},
 };
 use zbus::{
-    Connection, MatchRule, Message, MessageStream, fdo, message::Type as MessageKind,
+    Connection, MatchRule, Message, MessageStream, message::Type as MessageKind,
     proxy::CacheProperties,
 };
 
@@ -109,38 +109,20 @@ async fn ordered_notification_outcomes(connection: &Connection) -> zbus::Result<
 }
 
 async fn show_request(
-    notifier: &WindowNotifierProxy<'_>,
-    request: NotifyRequest,
+    notifications: &WindowNotificationsProxy<'_>,
+    request: &NotifyRequest,
     sender_binding: SenderBinding,
 ) -> zbus::Result<u32> {
-    let hinted = notifier
-        .notify_with_hints(
-            request.notification.clone(),
+    let notification = &request.notification;
+    notifications
+        .notify(
+            &notification.program,
+            &notification.summary,
+            &notification.body,
+            &notification.actions,
             request.bus_hints(sender_binding),
         )
-        .await;
-    match hinted {
-        Err(zbus::Error::FDO(standard_error))
-            if matches!(*standard_error, fdo::Error::UnknownMethod(_)) =>
-        {
-            show_without_hints(notifier, request).await
-        }
-        hinted => hinted,
-    }
-}
-
-async fn show_without_hints(
-    notifier: &WindowNotifierProxy<'_>,
-    request: NotifyRequest,
-) -> zbus::Result<u32> {
-    match request.window {
-        ToastWindowTarget::SenderWindow => notifier.notify(request.notification).await,
-        ToastWindowTarget::TitledWindow(window) => {
-            notifier
-                .notify_titled_window(request.notification, window)
-                .await
-        }
-    }
+        .await
 }
 
 impl NotifyArguments {
@@ -151,7 +133,7 @@ impl NotifyArguments {
         };
         request.notification.body = request.format.markup(&request.notification.body);
         let outcome_signals = ordered_notification_outcomes(connection).await?;
-        let notifier = WindowNotifierProxy::builder(connection)
+        let notifications = WindowNotificationsProxy::builder(connection)
             .cache_properties(CacheProperties::No)
             .build()
             .await?;
@@ -159,7 +141,7 @@ impl NotifyArguments {
             ChoiceReporting::Print => SenderBinding::ClosesWithSender,
             ChoiceReporting::Ignore => SenderBinding::Independent,
         };
-        let shown = show_request(&notifier, request, sender_binding).await;
+        let shown = show_request(&notifications, &request, sender_binding).await;
         let id = match panel_delivery(shown)? {
             PanelDelivery::Delivered(id) => id,
             PanelDelivery::PanelAbsent => return Ok(()),

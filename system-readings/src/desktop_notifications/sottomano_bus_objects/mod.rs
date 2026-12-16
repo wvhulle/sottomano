@@ -1,9 +1,12 @@
-mod appearance_control_object;
-mod quiet_control_object;
-mod shell_integration_object;
-mod window_notifier_object;
+mod color_scheme_switch;
+mod notification_quiet_mode;
+mod panel_menu_hints;
+mod terminal_command_reports;
+mod terminal_launcher;
+mod window_notifications;
 
 pub(crate) use self::{
-    appearance_control_object::AppearanceControlObject, quiet_control_object::QuietControlObject,
-    shell_integration_object::ShellIntegrationObject, window_notifier_object::WindowNotifierObject,
+    color_scheme_switch::ColorSchemeSwitch, notification_quiet_mode::NotificationQuietMode,
+    panel_menu_hints::PanelMenuHints, terminal_command_reports::TerminalCommandReports,
+    terminal_launcher::TerminalLauncher, window_notifications::WindowNotifications,
 };

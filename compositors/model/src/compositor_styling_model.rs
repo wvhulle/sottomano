@@ -1,6 +1,6 @@
 use std::{collections::BTreeSet, ops::RangeInclusive};
 
-use sottomano_ctl::bus_contract::{BUS_NAME, SHELL_INTERFACE, SHELL_OBJECT_PATH};
+use sottomano_ctl::bus_contract::{BUS_NAME, PANEL_MENU_HINTS_INTERFACE, PANEL_MENU_HINTS_PATH};
 pub use sottomano_toml_config::group_menus::MenuHintTrigger;
 use sottomano_toml_config::screen_edges::Position;
 
@@ -233,18 +233,18 @@ pub const MENU_HINTS_SHOW: [&str; 7] = [
     "--user",
     "call",
     BUS_NAME,
-    SHELL_OBJECT_PATH,
-    SHELL_INTERFACE,
-    "ShowMenuHints",
+    PANEL_MENU_HINTS_PATH,
+    PANEL_MENU_HINTS_INTERFACE,
+    "Show",
 ];
 pub const MENU_HINTS_HIDE: [&str; 7] = [
     "busctl",
     "--user",
     "call",
     BUS_NAME,
-    SHELL_OBJECT_PATH,
-    SHELL_INTERFACE,
-    "HideMenuHints",
+    PANEL_MENU_HINTS_PATH,
+    PANEL_MENU_HINTS_INTERFACE,
+    "Hide",
 ];
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
