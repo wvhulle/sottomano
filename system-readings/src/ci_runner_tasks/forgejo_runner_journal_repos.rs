@@ -68,11 +68,12 @@ fn parse_task_start_message(message: &str) -> Option<ParsedTaskStart<'_>> {
 
 impl JournalEvent for ForgejoTaskStart {
     type Record = ForgejoTaskStartRecord;
+    type MatchInputs = ();
 
     const NAME: &'static str = "forgejo task start";
     const OPENS_USER_JOURNALS: bool = false;
 
-    fn add_matches(journal: &mut Journal) -> io::Result<()> {
+    fn add_matches(journal: &mut Journal, (): &()) -> io::Result<()> {
         journal.match_add(SYSLOG_IDENTIFIER_FIELD, RUNNER_SYSLOG_IDENTIFIER)?;
         Ok(())
     }

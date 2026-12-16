@@ -30,11 +30,12 @@ pub(crate) struct RunningSetChange {
 
 impl JournalEvent for RunningSetChange {
     type Record = PodmanEventRecord;
+    type MatchInputs = ();
 
     const NAME: &'static str = "podman container event";
     const OPENS_USER_JOURNALS: bool = true;
 
-    fn add_matches(journal: &mut Journal) -> io::Result<()> {
+    fn add_matches(journal: &mut Journal, (): &()) -> io::Result<()> {
         journal.match_add(PODMAN_TYPE_FIELD, CONTAINER_PODMAN_TYPE)?;
         Ok(())
     }
@@ -56,7 +57,7 @@ impl JournalEvent for RunningSetChange {
 
 pub(crate) fn running_set_triggers() -> impl Stream<Item = Result<(), JournalFollowError>> + Send {
     debounced(
-        journal_windows::<RunningSetChange>().map(|window| window.map(drop)),
+        journal_windows::<RunningSetChange>(()).map(|window| window.map(drop)),
         TRIGGER_BURST_GAP,
     )
 }

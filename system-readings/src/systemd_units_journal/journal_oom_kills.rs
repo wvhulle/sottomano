@@ -29,7 +29,7 @@ impl PushedSource for Vec<OomKillEntry> {
     fn pushed_values(
         _key: (),
     ) -> impl Stream<Item = Result<Self, Self::SourceError>> + Send + 'static {
-        journal_windows::<OomKillEntry>().map(|entries| entries.map(OomKillEntry::innermost))
+        journal_windows::<OomKillEntry>(()).map(|entries| entries.map(OomKillEntry::innermost))
     }
 }
 
@@ -100,11 +100,12 @@ pub struct OomKillEntry {
 
 impl JournalEvent for OomKillEntry {
     type Record = OomKillRecord;
+    type MatchInputs = ();
 
     const NAME: &'static str = "oom kill";
     const OPENS_USER_JOURNALS: bool = true;
 
-    fn add_matches(journal: &mut Journal) -> io::Result<()> {
+    fn add_matches(journal: &mut Journal, (): &()) -> io::Result<()> {
         OomKiller::ALL
             .into_iter()
             .try_for_each(|killer| killer.message_id().add_match(journal))

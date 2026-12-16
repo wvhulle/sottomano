@@ -84,3 +84,4 @@ A system and a user group. Pressing a group opens the journal in a terminal.
 | Indicator | Press | Popup |
 |---|---|---|
 | Session bus, System bus | after a lost connection: connect again | state, unique name, cause of a lost connection |
+| Bus daemon warnings | | warnings from the session and system bus daemons in the last hour |

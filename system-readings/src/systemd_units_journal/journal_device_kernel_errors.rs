@@ -40,11 +40,12 @@ fn message_without_device_prefix(message: &str, kernel_device: &str) -> String {
 
 impl JournalEvent for DeviceKernelError {
     type Record = DeviceKernelRecord;
+    type MatchInputs = ();
 
     const NAME: &'static str = "device kernel errors";
     const OPENS_USER_JOURNALS: bool = false;
 
-    fn add_matches(journal: &mut Journal) -> io::Result<()> {
+    fn add_matches(journal: &mut Journal, (): &()) -> io::Result<()> {
         JournalTransport::Kernel.add_match(journal)?;
         JournalPriority::Warning.match_this_urgent_or_more(journal)
     }
@@ -82,7 +83,7 @@ impl PushedSource for DeviceKernelErrors {
     fn pushed_values(
         (): Self::SourceInputs,
     ) -> impl Stream<Item = Result<Self, Self::SourceError>> + Send + 'static {
-        journal_windows::<DeviceKernelError>()
+        journal_windows::<DeviceKernelError>(())
             .map(|window| window.map(|errors| DeviceKernelErrors { errors }))
     }
 }

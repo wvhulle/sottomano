@@ -33,7 +33,7 @@ impl PushedSource for Vec<CoredumpEntry> {
     fn pushed_values(
         _key: (),
     ) -> impl Stream<Item = Result<Self, Self::SourceError>> + Send + 'static {
-        journal_windows::<CoredumpEntry>()
+        journal_windows::<CoredumpEntry>(())
     }
 }
 
@@ -240,11 +240,12 @@ impl CoredumpEntry {
 
 impl JournalEvent for CoredumpEntry {
     type Record = CoredumpRecord;
+    type MatchInputs = ();
 
     const NAME: &'static str = "coredump";
     const OPENS_USER_JOURNALS: bool = true;
 
-    fn add_matches(journal: &mut Journal) -> io::Result<()> {
+    fn add_matches(journal: &mut Journal, (): &()) -> io::Result<()> {
         MessageId::COREDUMP.add_match(journal)
     }
 

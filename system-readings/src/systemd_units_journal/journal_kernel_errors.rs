@@ -24,7 +24,7 @@ impl PushedSource for Vec<RepeatedKernelMessage> {
     fn pushed_values(
         _key: (),
     ) -> impl Stream<Item = Result<Self, Self::SourceError>> + Send + 'static {
-        journal_windows::<KernelEntry>().map_ok(repeated_kernel_messages)
+        journal_windows::<KernelEntry>(()).map_ok(repeated_kernel_messages)
     }
 }
 
@@ -45,11 +45,12 @@ pub struct KernelRecord {
 
 impl JournalEvent for KernelEntry {
     type Record = KernelRecord;
+    type MatchInputs = ();
 
     const NAME: &'static str = "kernel";
     const OPENS_USER_JOURNALS: bool = false;
 
-    fn add_matches(journal: &mut Journal) -> io::Result<()> {
+    fn add_matches(journal: &mut Journal, (): &()) -> io::Result<()> {
         JournalTransport::Kernel.add_match(journal)?;
         JournalPriority::Warning.match_this_urgent_or_more(journal)
     }

@@ -25,7 +25,7 @@ impl PushedSource for Vec<ServiceErrorEntry> {
     fn pushed_values(
         _key: (),
     ) -> impl Stream<Item = Result<Self, Self::SourceError>> + Send + 'static {
-        journal_windows::<ServiceErrorEntry>()
+        journal_windows::<ServiceErrorEntry>(())
     }
 }
 
@@ -55,11 +55,12 @@ pub struct ServiceErrorEntry {
 
 impl JournalEvent for ServiceErrorEntry {
     type Record = ServiceErrorRecord;
+    type MatchInputs = ();
 
     const NAME: &'static str = "service error";
     const OPENS_USER_JOURNALS: bool = true;
 
-    fn add_matches(journal: &mut Journal) -> io::Result<()> {
+    fn add_matches(journal: &mut Journal, (): &()) -> io::Result<()> {
         JournalPriority::Error.match_this_urgent_or_more(journal)
     }
 

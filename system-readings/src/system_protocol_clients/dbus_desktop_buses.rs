@@ -78,11 +78,13 @@ impl From<fdo::Error> for BusReadError {
 #[derive(Debug, Clone)]
 pub struct SessionBus {
     pub connection: zbus::Connection,
+    pub daemon_unit: String,
 }
 
 #[derive(Debug, Clone)]
 pub struct SystemBus {
     pub connection: zbus::Connection,
+    pub daemon_unit: String,
 }
 
 impl PartialEq for SessionBus {

@@ -122,7 +122,7 @@ impl PushPolledSource for ForgejoRunnerTasks {
     ) -> Result<Self, Self::SourceError> {
         let task_watch = task_watch.prepared_with(|| ForgejoTaskWatch {
             sampler: EngineSampler::new(watch.engine_socket.clone()),
-            task_starts: Box::pin(journal_windows::<ForgejoTaskStart>()),
+            task_starts: Box::pin(journal_windows::<ForgejoTaskStart>(())),
             origins_by_task: HashMap::new(),
         });
         while let Some(Some(started_window)) = task_watch.task_starts.next().now_or_never() {

@@ -30,11 +30,12 @@ pub const EVENT_HORIZON: Duration = Duration::from_secs(3600);
 
 pub trait JournalEvent: Clone + Send + 'static {
     type Record: DeserializeOwned;
+    type MatchInputs: Send + 'static;
 
     const NAME: &'static str;
     const OPENS_USER_JOURNALS: bool;
 
-    fn add_matches(journal: &mut Journal) -> io::Result<()>;
+    fn add_matches(journal: &mut Journal, match_inputs: &Self::MatchInputs) -> io::Result<()>;
 
     fn admit(record: Self::Record, at: SystemTime) -> Option<Self>;
 
@@ -55,21 +56,24 @@ pub enum JournalFollowError {
 
 type WindowDelivery<E> = Result<Vec<E>, JournalFollowError>;
 
-pub fn journal_windows<E: JournalEvent>() -> impl Stream<Item = WindowDelivery<E>> + Send {
-    stream::once(ready(spawn_journal_follower::<E>()))
+pub fn journal_windows<E: JournalEvent>(
+    match_inputs: E::MatchInputs,
+) -> impl Stream<Item = WindowDelivery<E>> + Send {
+    stream::once(ready(spawn_journal_follower::<E>(match_inputs)))
         .map_ok(ReceiverStream::new)
         .try_flatten()
 }
 
-fn spawn_journal_follower<E: JournalEvent>()
--> Result<mpsc::Receiver<WindowDelivery<E>>, JournalFollowError> {
+fn spawn_journal_follower<E: JournalEvent>(
+    match_inputs: E::MatchInputs,
+) -> Result<mpsc::Receiver<WindowDelivery<E>>, JournalFollowError> {
     let (window_sender, window_receiver) = mpsc::channel(16);
     thread::Builder::new()
         .name(format!("journal:{}", E::NAME))
         .spawn(move || {
             let follower_span = tracing::debug_span!("journal_follower", event = E::NAME);
             let _entered_follower = follower_span.enter();
-            let Err(follow_failure) = follow_journal::<E>(&window_sender) else {
+            let Err(follow_failure) = follow_journal::<E>(&window_sender, &match_inputs) else {
                 return;
             };
             if let Err(SendError(_undelivered_failure)) =
@@ -87,19 +91,24 @@ fn spawn_journal_follower<E: JournalEvent>()
 
 fn follow_journal<E: JournalEvent>(
     window_sender: &mpsc::Sender<WindowDelivery<E>>,
+    match_inputs: &E::MatchInputs,
 ) -> Result<(), JournalFollowError> {
     let follower_runtime = runtime::Builder::new_current_thread()
         .enable_io()
         .build()
         .map_err(|runtime_failure| JournalFollowError::OpenFailed(runtime_failure.kind()))?;
-    follower_runtime.block_on(follow_until_consumer_leaves::<E>(window_sender))
+    follower_runtime.block_on(follow_until_consumer_leaves::<E>(
+        window_sender,
+        match_inputs,
+    ))
 }
 
 async fn follow_until_consumer_leaves<E: JournalEvent>(
     window_sender: &mpsc::Sender<WindowDelivery<E>>,
+    match_inputs: &E::MatchInputs,
 ) -> Result<(), JournalFollowError> {
     let mut journal = tracing::debug_span!("journal_open")
-        .in_scope(WindowedJournal::<E>::open)
+        .in_scope(|| WindowedJournal::<E>::open(match_inputs))
         .map_err(|open_failure| JournalFollowError::OpenFailed(open_failure.kind()))?;
     loop {
         if let Err(SendError(_undelivered_window)) = window_sender.send(Ok(journal.events())).await
@@ -122,12 +131,12 @@ struct WindowedJournal<E> {
 }
 
 impl<E: JournalEvent> WindowedJournal<E> {
-    fn open() -> io::Result<Self> {
+    fn open(match_inputs: &E::MatchInputs) -> io::Result<Self> {
         let mut journal = OpenOptions::default()
             .system(true)
             .current_user(E::OPENS_USER_JOURNALS)
             .open()?;
-        E::add_matches(&mut journal)?;
+        E::add_matches(&mut journal, match_inputs)?;
         let journal_readiness =
             unsafe { AsyncFd::register_with_interest(journal.fd()?, Interest::READABLE) }?;
         let mut windowed = Self {

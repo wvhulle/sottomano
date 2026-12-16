@@ -1,4 +1,7 @@
 mod bus_connection;
+mod bus_daemon_warnings;
+
+use std::sync::Arc;
 
 use corredo::{
     engagement::Engagement,
@@ -10,26 +13,38 @@ use iced::{
     widget::{Row, row},
 };
 use sottomano_panel_nodes::group_indicators::node_tree::{
-    BusLink, CardedNode, DrawPlacement, GroupState, IndicatorState, NodeAction, NodeStateMessage,
-    PanelItem, PanelNode, PinState, Presence,
+    BusLink, CardedNode, DrawPlacement, GroupState, IndicatorState, Liveness, NodeAction,
+    NodeStateMessage, PanelItem, PanelNode, PinState, Presence,
 };
 use sottomano_surfaces::{
-    background_runtime::clock::Clock,
+    background_runtime::{background_work::pushed_subscription, clock::Clock},
     glyph_icons::{
         icon_glyph::IconGlyph,
         phosphor::{Phosphor, Weight},
     },
-    hover_cards::hover_card_body::shown_hover_card::HoverCard,
+    hover_cards::{
+        hover_card_body::shown_hover_card::HoverCard, latest_source_value::LatestSourceValue,
+    },
     indicator_group_identity::{IndicatorGroupFamily, IndicatorGroupIdentity, NodeName},
     shell_theme::{menu_row_metrics::menu_metrics, themed_text::panel_text},
 };
-use sottomano_system_readings::system_protocol_clients::{
-    bus_connection_lifecycle::MessageBus,
-    dbus_desktop_buses::{SessionBus, SystemBus},
+use sottomano_system_readings::{
+    Source,
+    system_protocol_clients::{
+        bus_connection_lifecycle::MessageBus,
+        dbus_desktop_buses::{SessionBus, SystemBus},
+    },
+    systemd_units_journal::{
+        SystemdUnitScope,
+        journal_bus_daemon_warnings::{BusDaemonJournal, BusDaemonWarning},
+    },
 };
 use sottomano_toml_config::Config;
 
-use self::bus_connection::{BusConnection, BusConnectionMessage, BusConnectionReading};
+use self::{
+    bus_connection::{BusConnection, BusConnectionMessage, BusConnectionReading},
+    bus_daemon_warnings::{BUS_DAEMON_WARNINGS_NAME, BusDaemonWarnings, DaemonWarningsFromParent},
+};
 use crate::services_menu::row_shown;
 
 pub struct MessageBusesGroup {
@@ -37,13 +52,22 @@ pub struct MessageBusesGroup {
     pub system_bus: BusLink<SystemBus>,
     pub session_connection: BusConnection,
     pub system_connection: BusConnection,
+    pub session_daemon_warnings: LatestSourceValue<Vec<BusDaemonWarning>>,
+    pub system_daemon_warnings: LatestSourceValue<Vec<BusDaemonWarning>>,
+    pub daemon_warnings: BusDaemonWarnings,
     pub state: GroupState,
 }
+
+type DaemonWarningsDelivery =
+    Result<Arc<Vec<BusDaemonWarning>>, <Vec<BusDaemonWarning> as Source>::SourceError>;
 
 #[derive(Debug, Clone)]
 pub enum MessageBusesMessage {
     SessionConnection(BusConnectionMessage),
     SystemConnection(BusConnectionMessage),
+    SessionDaemonWarnings(DaemonWarningsDelivery),
+    SystemDaemonWarnings(DaemonWarningsDelivery),
+    DaemonWarnings(NodeStateMessage),
     State(NodeStateMessage),
 }
 
@@ -69,12 +93,26 @@ impl Default for MessageBusesGroup {
             system_bus: BusLink::Connecting,
             session_connection: connection(MessageBus::Session),
             system_connection: connection(MessageBus::System),
+            session_daemon_warnings: LatestSourceValue::default(),
+            system_daemon_warnings: LatestSourceValue::default(),
+            daemon_warnings: BusDaemonWarnings {
+                state: IndicatorState::from(
+                    state.row_key(&NodeName::fixed(BUS_DAEMON_WARNINGS_NAME)),
+                ),
+            },
             state,
         }
     }
 }
 
 impl MessageBusesGroup {
+    fn daemon_warnings_input(&self) -> DaemonWarningsFromParent<'_> {
+        DaemonWarningsFromParent {
+            session_daemon: &self.session_daemon_warnings,
+            system_daemon: &self.system_daemon_warnings,
+        }
+    }
+
     fn headline_text(&self) -> &'static str {
         match (
             BusConnectionReading::from(&self.session_bus),
@@ -152,6 +190,25 @@ impl MessageBusesGroup {
                         .map(MessageBusesMessage::SystemConnection),
                 )
             }),
+            row_shown(
+                place,
+                Presence::Listed,
+                self.daemon_warnings.state.effective_pin(&self.state),
+            )
+            .then(|| {
+                placed(
+                    &self.daemon_warnings.state,
+                    self.daemon_warnings
+                        .view(
+                            config,
+                            clock,
+                            place,
+                            self.daemon_warnings_input(),
+                            &self.state,
+                        )
+                        .map(MessageBusesMessage::DaemonWarnings),
+                )
+            }),
         ]
         .into_iter()
         .flatten()
@@ -181,6 +238,9 @@ impl MessageBusesGroup {
                     &self.state,
                 )
                 .map(MessageBusesMessage::SystemConnection),
+            self.daemon_warnings
+                .update(message.clone(), config, clock, &self.state)
+                .map(MessageBusesMessage::DaemonWarnings),
         ])
     }
 
@@ -201,6 +261,12 @@ impl MessageBusesGroup {
                     &self.state,
                 ))
             }
+            name if *name == self.daemon_warnings.name() => Some(self.daemon_warnings.hover_card(
+                config,
+                clock,
+                self.daemon_warnings_input(),
+                &self.state,
+            )),
             name if *name == self.system_connection.name() => {
                 Some(self.system_connection.hover_card(
                     config,
@@ -288,6 +354,18 @@ impl PanelNode for MessageBusesGroup {
                 .system_connection
                 .update(message, config, clock, &self.state)
                 .map(MessageBusesMessage::SystemConnection),
+            MessageBusesMessage::SessionDaemonWarnings(delivery) => {
+                self.session_daemon_warnings.receive_pushed(delivery);
+                NodeAction::None
+            }
+            MessageBusesMessage::SystemDaemonWarnings(delivery) => {
+                self.system_daemon_warnings.receive_pushed(delivery);
+                NodeAction::None
+            }
+            MessageBusesMessage::DaemonWarnings(message) => self
+                .daemon_warnings
+                .update(message, config, clock, &self.state)
+                .map(MessageBusesMessage::DaemonWarnings),
             MessageBusesMessage::State(
                 message
                 @ (NodeStateMessage::Restore(_) | NodeStateMessage::BusConnectionChanged(_)),
@@ -315,6 +393,24 @@ impl PanelNode for MessageBusesGroup {
         _config: &Config,
         _parent_state: Self::ParentState<'_>,
     ) -> Subscription<MessageBusesMessage> {
-        Subscription::none()
+        if self.daemon_warnings.state.liveness(&self.state) == Liveness::Closed {
+            return Subscription::none();
+        }
+        Subscription::batch([
+            self.session_bus.subscription(|session_bus| {
+                pushed_subscription::<Vec<BusDaemonWarning>>(BusDaemonJournal {
+                    daemon_unit: session_bus.daemon_unit,
+                    unit_scope: SystemdUnitScope::UserSession,
+                })
+                .map(MessageBusesMessage::SessionDaemonWarnings)
+            }),
+            self.system_bus.subscription(|system_bus| {
+                pushed_subscription::<Vec<BusDaemonWarning>>(BusDaemonJournal {
+                    daemon_unit: system_bus.daemon_unit,
+                    unit_scope: SystemdUnitScope::SystemWide,
+                })
+                .map(MessageBusesMessage::SystemDaemonWarnings)
+            }),
+        ])
     }
 }

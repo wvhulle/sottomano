@@ -51,16 +51,22 @@ pub enum BusConnectionLoss {
 }
 
 pub fn session_bus_connection() -> impl Stream<Item = BusEvent<SessionBus>> + Send {
-    connection_events(MessageBus::Session, |connection| SessionBus { connection })
+    connection_events(MessageBus::Session, |connection, daemon_unit| SessionBus {
+        connection,
+        daemon_unit,
+    })
 }
 
 pub fn system_bus_connection() -> impl Stream<Item = BusEvent<SystemBus>> + Send {
-    connection_events(MessageBus::System, |connection| SystemBus { connection })
+    connection_events(MessageBus::System, |connection, daemon_unit| SystemBus {
+        connection,
+        daemon_unit,
+    })
 }
 
 fn connection_events<Bus: Send + 'static>(
     bus: MessageBus,
-    wrap_connection: fn(Connection) -> Bus,
+    wrap_connection: fn(Connection, String) -> Bus,
 ) -> impl Stream<Item = BusEvent<Bus>> + Send {
     stream::once(connected_with_daemon_unit(bus))
         .map_ok(move |daemon_connection| {
@@ -81,7 +87,7 @@ fn connected_until_dropped<Bus>(
         connection,
         daemon_unit,
     }: DaemonConnection,
-    wrap_connection: fn(Connection) -> Bus,
+    wrap_connection: fn(Connection, String) -> Bus,
 ) -> impl Stream<Item = BusEvent<Bus>> {
     let unique_name = connection
         .unique_name()
@@ -93,7 +99,8 @@ fn connected_until_dropped<Bus>(
         daemon_unit = %daemon_unit,
         "message bus connected"
     );
-    let watched_connection = connection.clone();
+    let connected = BusEvent::Connected(wrap_connection(connection.clone(), daemon_unit.clone()));
+    let watched_connection = connection;
     let dropped = async move {
         watched_connection.closed().await;
         BusEvent::ConnectionLost(BusConnectionLoss::DroppedByDaemon {
@@ -101,8 +108,7 @@ fn connected_until_dropped<Bus>(
             daemon_unit,
         })
     };
-    stream::once(ready(BusEvent::Connected(wrap_connection(connection))))
-        .chain(stream::once(dropped))
+    stream::once(ready(connected)).chain(stream::once(dropped))
 }
 
 struct DaemonConnection {
