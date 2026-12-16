@@ -6,7 +6,7 @@ use zbus::{OwnedObjectPath, proxy::CacheProperties};
 
 use super::{
     ManagerProxy, ScopedSystemdUnit, UNIT_INTERFACE, UNIT_PROPERTY_READS_IN_FLIGHT, UnitProxy,
-    connect_systemd_bus, systemd_signal, unit_proxy,
+    systemd_signal, unit_proxy,
 };
 use crate::{
     PushedSource, Source,
@@ -18,7 +18,6 @@ use crate::{
         dbus_desktop_buses::{OnBus, ScopeBus},
         peer_subscription::subscribed,
     },
-    systemd_units_journal::SystemdUnitScope,
 };
 
 const JOB_DONE: &str = "done";
@@ -229,7 +228,7 @@ async fn activity_changes(
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct UnitControl {
-    pub unit_scope: SystemdUnitScope,
+    pub scope_bus: ScopeBus,
     pub unit: String,
 }
 
@@ -252,8 +251,7 @@ impl UnitControl {
     }
 
     async fn job_result(&self, change: RunChange) -> zbus::Result<String> {
-        let connection = connect_systemd_bus(self.unit_scope).await?;
-        let manager = ManagerProxy::builder(&connection)
+        let manager = ManagerProxy::builder(self.scope_bus.connection())
             .cache_properties(CacheProperties::No)
             .build()
             .await?;

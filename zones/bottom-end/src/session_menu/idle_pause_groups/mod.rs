@@ -1,6 +1,7 @@
 use std::sync::Arc;
 
-use sottomano_system_readings::Source;
+use sottomano_panel_nodes::group_indicators::node_tree::BusLink;
+use sottomano_system_readings::{Source, system_protocol_clients::dbus_desktop_buses::SystemBus};
 mod chain_settings;
 mod external_power_standby;
 mod hibernate_delay;
@@ -232,6 +233,7 @@ impl IdleChainState {
 
     pub fn update_timer(
         &mut self,
+        system_bus: &BusLink<SystemBus>,
         kind: IdleAction,
         control_message: ControlMessage,
     ) -> Task<IdlePauseMessage> {
@@ -250,7 +252,11 @@ impl IdleChainState {
                         )
                     },
                 );
-                Task::batch([persist, self.rearm(), self.apply_wanted_hibernate_delay()])
+                Task::batch([
+                    persist,
+                    self.rearm(),
+                    self.apply_wanted_hibernate_delay(system_bus),
+                ])
             }
         }
     }

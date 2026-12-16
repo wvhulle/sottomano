@@ -15,7 +15,7 @@ use sottomano_ctl::bus_contract::{
 use tokio::sync::{OnceCell, mpsc};
 use tokio_stream::wrappers::ReceiverStream;
 use zbus::{
-    Connection, OwnedVariant, connection,
+    Connection, OwnedVariant,
     fdo::{DBusProxy, RequestNameFlags, RequestNameReply},
     message::Header,
     names::BusName,
@@ -52,7 +52,8 @@ use crate::{
     login_session_presence::sender_login_origin::LoginSessionLookup,
     non_empty_text::non_empty,
     system_protocol_clients::{
-        dbus_desktop_buses::OwnerProcess, procfs_process_ancestry::process_ancestry,
+        dbus_desktop_buses::{OwnerProcess, serve_object},
+        procfs_process_ancestry::process_ancestry,
     },
 };
 
@@ -220,7 +221,9 @@ impl NotificationServer {
     ) -> zbus::Result<()>;
 }
 
-pub async fn serve() -> zbus::Result<(
+pub async fn serve(
+    connection: Connection,
+) -> zbus::Result<(
     impl Stream<Item = ServedBusEvent> + Send,
     NotificationSignals,
 )> {
@@ -260,14 +263,11 @@ pub async fn serve() -> zbus::Result<(
         bus_proxy,
         login_sessions,
     };
-    let connection = connection::Builder::session()
-        .serve_at(PATH, server)
-        .serve_at(SHELL_OBJECT_PATH, shell_integration)
-        .serve_at(NOTIFY_OBJECT_PATH, window_notifier)
-        .serve_at(QUIET_OBJECT_PATH, quiet_control)
-        .serve_at(APPEARANCE_OBJECT_PATH, appearance_control)
-        .build()
-        .await?;
+    serve_object(&connection, PATH, server).await?;
+    serve_object(&connection, SHELL_OBJECT_PATH, shell_integration).await?;
+    serve_object(&connection, NOTIFY_OBJECT_PATH, window_notifier).await?;
+    serve_object(&connection, QUIET_OBJECT_PATH, quiet_control).await?;
+    serve_object(&connection, APPEARANCE_OBJECT_PATH, appearance_control).await?;
 
     match connection
         .request_name_with_flags(

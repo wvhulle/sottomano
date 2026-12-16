@@ -5,7 +5,7 @@ use serde::Serialize;
 use tokio::sync::watch;
 use tokio_stream::wrappers::WatchStream;
 use zbus::{
-    Connection, OwnedObjectPath, Type, connection,
+    Connection, OwnedObjectPath, Type,
     fdo::{self, DBusProxy, RequestNameFlags, RequestNameReply},
     message::Header,
     names::{BusName, OwnedBusName, OwnedUniqueName},
@@ -14,10 +14,7 @@ use zbus::{
 
 use crate::{
     desktop_windows_apps::dbusmenu_menu_bar_layout::DbusMenuLocation,
-    system_protocol_clients::{
-        dbus_desktop_buses::{OwnerProcess, served_while_connected},
-        peer_subscription::subscribed,
-    },
+    system_protocol_clients::dbus_desktop_buses::{OwnerProcess, SessionBus, serve_object},
 };
 
 const REGISTRAR_PATH: &str = "/com/canonical/AppMenu/Registrar";
@@ -147,31 +144,36 @@ impl AppMenuRegistrar {
     async fn window_unregistered(emitter: &SignalEmitter<'_>, window_id: u32) -> zbus::Result<()>;
 }
 
-pub fn registrations() -> impl Stream<Item = Vec<RegisteredMenuBar>> + Send {
-    use futures::StreamExt;
-    subscribed((), |()| async {
-        Ok::<_, zbus::Error>(serve().await?.map(Ok::<_, zbus::Error>))
-    })
-    .filter_map(|delivery| {
-        ready(
-            delivery
-                .inspect_err(|serve_failure| tracing::warn!("appmenu registrar: {serve_failure}"))
-                .ok(),
-        )
-    })
+pub fn registrations(
+    session_bus: &SessionBus,
+) -> impl Stream<Item = Vec<RegisteredMenuBar>> + Send + use<> {
+    use futures::{StreamExt, TryFutureExt};
+    serve(session_bus.connection.clone())
+        .map_ok(|registered| registered.map(Ok::<_, zbus::Error>))
+        .try_flatten_stream()
+        .filter_map(|delivery| {
+            ready(
+                delivery
+                    .inspect_err(|serve_failure| {
+                        tracing::warn!("appmenu registrar: {serve_failure}");
+                    })
+                    .ok(),
+            )
+        })
 }
 
-async fn serve() -> zbus::Result<impl Stream<Item = Vec<RegisteredMenuBar>> + Send> {
+async fn serve(
+    connection: Connection,
+) -> zbus::Result<impl Stream<Item = Vec<RegisteredMenuBar>> + Send> {
     let (registered_menu_bars, registration_changes) = watch::channel(Vec::new());
-    let connection = connection::Builder::session()
-        .serve_at(
-            REGISTRAR_PATH,
-            AppMenuRegistrar {
-                registered_menu_bars: registered_menu_bars.clone(),
-            },
-        )
-        .build()
-        .await?;
+    serve_object(
+        &connection,
+        REGISTRAR_PATH,
+        AppMenuRegistrar {
+            registered_menu_bars: registered_menu_bars.clone(),
+        },
+    )
+    .await?;
     claim_registrar_name(&connection).await?;
     let vanished_owners = DBusProxy::new(&connection)
         .await?
@@ -199,9 +201,9 @@ async fn serve() -> zbus::Result<impl Stream<Item = Vec<RegisteredMenuBar>> + Se
         }
         ready(None)
     });
-    Ok(served_while_connected(
-        stream::select(WatchStream::new(registration_changes), pruned_on_vanish),
-        connection,
+    Ok(stream::select(
+        WatchStream::new(registration_changes),
+        pruned_on_vanish,
     ))
 }
 

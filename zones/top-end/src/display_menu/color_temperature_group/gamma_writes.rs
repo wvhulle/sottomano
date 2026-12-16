@@ -1,5 +1,5 @@
 use sottomano_panel_nodes::group_indicators::{
-    node_tree::NodeAction,
+    node_tree::{BusLink, NodeAction},
     slider_control::{Action, ControlMessage, as_percent},
 };
 use sottomano_system_commands::screen_brightness_color::gammarelay_color_writes;
@@ -20,13 +20,20 @@ impl ColorTemperatureGroup {
                 self.warmth.slider.close();
                 NodeAction::None
             }
-            Action::Commit(value) => ControlMessage::commit(
-                "gamma dim",
-                value,
-                gammarelay_color_writes::set_brightness(as_percent(value)),
-            )
-            .map(|control| ColorTemperatureMessage::Dimming(GammaSliderMessage::Control(control)))
-            .into(),
+            Action::Commit(value) => {
+                let BusLink::Connected(session_bus) = &self.session_bus else {
+                    return NodeAction::None;
+                };
+                ControlMessage::commit(
+                    "gamma dim",
+                    value,
+                    gammarelay_color_writes::set_brightness(session_bus.clone(), as_percent(value)),
+                )
+                .map(|control| {
+                    ColorTemperatureMessage::Dimming(GammaSliderMessage::Control(control))
+                })
+                .into()
+            }
             Action::None | Action::Right | Action::Adjust(_) => NodeAction::None,
         }
     }
@@ -40,24 +47,29 @@ impl ColorTemperatureGroup {
                 self.dimming.slider.close();
                 NodeAction::None
             }
-            Action::Commit(value) => self
-                .sun_follow
-                .switch
-                .request(RunChange::Stop)
-                .map(|switch_message| {
-                    ColorTemperatureMessage::SunFollow(SunFollowMessage::Switch(switch_message))
-                })
-                .chain(
-                    ControlMessage::commit(
-                        "gamma temperature",
-                        value,
-                        gammarelay_color_writes::set_temperature(as_kelvin(value)),
+            Action::Commit(value) => {
+                let BusLink::Connected(session_bus) = &self.session_bus else {
+                    return NodeAction::None;
+                };
+                let temperature_write =
+                    gammarelay_color_writes::set_temperature(session_bus.clone(), as_kelvin(value));
+                self.sun_follow
+                    .switch
+                    .request(RunChange::Stop)
+                    .map(|switch_message| {
+                        ColorTemperatureMessage::SunFollow(SunFollowMessage::Switch(switch_message))
+                    })
+                    .chain(
+                        ControlMessage::commit("gamma temperature", value, temperature_write).map(
+                            |control| {
+                                ColorTemperatureMessage::Warmth(GammaSliderMessage::Control(
+                                    control,
+                                ))
+                            },
+                        ),
                     )
-                    .map(|control| {
-                        ColorTemperatureMessage::Warmth(GammaSliderMessage::Control(control))
-                    }),
-                )
-                .into(),
+                    .into()
+            }
             Action::None | Action::Right | Action::Adjust(_) => NodeAction::None,
         }
     }

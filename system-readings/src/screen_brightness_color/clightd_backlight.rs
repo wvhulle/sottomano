@@ -119,9 +119,10 @@ async fn watched_backlight_changes(
     Ok(proxy.receive_changed().await?.map(|_| Ok(())))
 }
 
-pub async fn system_backlight_proxy() -> zbus::Result<ClightdBacklightProxy<'static>> {
-    let system = zbus::Connection::system().await?;
-    proxy::Builder::new(&system)
+pub async fn system_backlight_proxy(
+    system_bus: &SystemBus,
+) -> zbus::Result<ClightdBacklightProxy<'static>> {
+    proxy::Builder::new(&system_bus.connection)
         .cache_properties(CacheProperties::No)
         .build()
         .await

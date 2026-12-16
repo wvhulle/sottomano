@@ -130,7 +130,7 @@ impl PanelNode for ColorModeSwitch {
                 .into(),
             ColorModeSwitchMessage::Pressed => self
                 .mode_toggle
-                .press()
+                .press(())
                 .map(ColorModeSwitchMessage::Toggle)
                 .into(),
             ColorModeSwitchMessage::State(message) => self.state.update(message, parent_state),

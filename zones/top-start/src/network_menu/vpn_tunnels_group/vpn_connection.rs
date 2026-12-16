@@ -2,8 +2,8 @@ use corredo::popovers::{MenuRow, MenuRowContent};
 use iced::{Alignment, Element, widget::row};
 use sottomano_panel_nodes::group_indicators::{
     node_tree::{
-        CardedNode, DrawPlacement, GestureResponse, GroupState, IndicatorState, NodeAction,
-        NodeGesture, NodeGestures, NodeStateMessage, NodeValue, PanelItem, PanelNode,
+        BusLink, CardedNode, DrawPlacement, GestureResponse, GroupState, IndicatorState,
+        NodeAction, NodeGesture, NodeGestures, NodeStateMessage, NodeValue, PanelItem, PanelNode,
     },
     toggle_control::SwitchPosition,
 };
@@ -24,11 +24,15 @@ use sottomano_surfaces::{
     },
 };
 use sottomano_system_commands::network_connectivity::network_manager_activations::switch_nm_connection;
-use sottomano_system_readings::network_connectivity::{
-    network_manager_proxies::{AddressAssignment, NmConnectionSwitch},
-    network_manager_vpn_connections::{
-        NetworkManagerVpns, ServerBanner, VpnActivity, VpnConnection, VpnRemoteGateway, VpnState,
+use sottomano_system_readings::{
+    network_connectivity::{
+        network_manager_proxies::{AddressAssignment, NmConnectionSwitch},
+        network_manager_vpn_connections::{
+            NetworkManagerVpns, ServerBanner, VpnActivity, VpnConnection, VpnRemoteGateway,
+            VpnState,
+        },
     },
+    system_protocol_clients::dbus_desktop_buses::SystemBus,
 };
 use sottomano_toml_config::{Config, severity::Severity};
 
@@ -108,6 +112,7 @@ fn vpn_connection_section(connection: &VpnConnection) -> SectionBody {
 }
 
 pub struct VpnConnectionRow {
+    pub system_bus: BusLink<SystemBus>,
     pub connection: VpnConnection,
     pub state: IndicatorState,
 }
@@ -222,12 +227,20 @@ impl PanelNode for VpnConnectionRow {
         parent_state: Self::ParentState<'_>,
     ) -> NodeAction<VpnConnectionMessage> {
         match message {
-            VpnConnectionMessage::Switch(connection_switch) => logged_failure_task(
-                format!("NetworkManager VPN {connection_switch:?}"),
-                switch_nm_connection(connection_switch),
-            )
-            .into(),
-            VpnConnectionMessage::State(message) => self.state.update(message, parent_state),
+            VpnConnectionMessage::Switch(connection_switch) => {
+                let BusLink::Connected(system_bus) = &self.system_bus else {
+                    return NodeAction::None;
+                };
+                logged_failure_task(
+                    format!("NetworkManager VPN {connection_switch:?}"),
+                    switch_nm_connection(system_bus.clone(), connection_switch),
+                )
+                .into()
+            }
+            VpnConnectionMessage::State(message) => {
+                self.system_bus.adopt(&message);
+                self.state.update(message, parent_state)
+            }
         }
     }
 }

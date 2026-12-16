@@ -242,13 +242,6 @@ impl ManagerProxy<'_> {
     }
 }
 
-pub async fn connect_systemd_bus(unit_scope: SystemdUnitScope) -> zbus::Result<zbus::Connection> {
-    match unit_scope {
-        SystemdUnitScope::UserSession => zbus::Connection::session().await,
-        SystemdUnitScope::SystemWide => zbus::Connection::system().await,
-    }
-}
-
 fn systemd_signal() -> Builder<'static> {
     MatchRule::builder()
         .msg_type(message::Type::Signal)

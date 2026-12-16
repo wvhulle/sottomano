@@ -144,7 +144,7 @@ impl EthernetPorts {
                         name,
                         port.clone(),
                         port_marking(&ethernet.ports, port),
-                        self.system_bus.clone(),
+                        &self.system_bus,
                     ),
                 };
                 (port.name.clone(), group)

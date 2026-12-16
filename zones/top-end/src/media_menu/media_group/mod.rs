@@ -113,6 +113,7 @@ impl MediaPlayers {
         let mut player = PlayerGroup::new(
             bus.clone(),
             player_identity(&bus, durable),
+            self.session_bus.clone(),
             self.system_bus.clone(),
         );
         let restored = match &self.stored {

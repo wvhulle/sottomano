@@ -309,9 +309,13 @@ impl PanelNode for GamepadGroup {
                 else {
                     return NodeAction::None;
                 };
-                logged_failure_task("disconnect Bluetooth controller".to_owned(), async move {
-                    disconnect_bluetooth_address(hardware_address).await
-                })
+                let BusLink::Connected(system_bus) = &self.system_bus else {
+                    return NodeAction::None;
+                };
+                logged_failure_task(
+                    "disconnect Bluetooth controller".to_owned(),
+                    disconnect_bluetooth_address(system_bus.clone(), hardware_address),
+                )
                 .into()
             }
             GamepadMessage::Controller(custody_key, message) => {
@@ -328,6 +332,7 @@ impl PanelNode for GamepadGroup {
                 .map(GamepadMessage::Discovery),
             GamepadMessage::Shared(shared) => {
                 self.session_bus.adopt(&shared);
+                self.system_bus.adopt(&shared);
 
                 self.stored.update(&shared);
                 let discovery = self

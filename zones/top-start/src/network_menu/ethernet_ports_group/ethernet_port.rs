@@ -139,7 +139,7 @@ impl EthernetPortGroup {
         name: NodeName,
         port: PortState,
         marking: PortMarking,
-        system_bus: BusLink<SystemBus>,
+        system_bus: &BusLink<SystemBus>,
     ) -> Self {
         let state = GroupState::from(IndicatorGroupIdentity::durable(
             IndicatorGroupFamily::EthernetPorts,
@@ -147,7 +147,7 @@ impl EthernetPortGroup {
         ));
         let row_state = |name| IndicatorState::from(state.row_key(&NodeName::fixed(name)));
         Self {
-            system_bus,
+            system_bus: system_bus.clone(),
             name,
             port,
             marking,
@@ -156,6 +156,7 @@ impl EthernetPortGroup {
                 state: row_state(LINK_NAME),
             },
             connection: PortConnection {
+                system_bus: system_bus.clone(),
                 state: row_state(PortConnection::NAME),
             },
             ipv4_address: PortAddress {

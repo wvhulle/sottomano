@@ -6,7 +6,7 @@ use sottomano_surfaces::{
     notification_toasts::{ongoing_toast::ToastPanelPin, toast_requests::ToastRequests},
 };
 use sottomano_system_commands::login_session_presence::logind_session_commands::{
-    SessionActionRoute, routed_session_action,
+    SessionActionRoute, restart_shell, routed_session_action,
 };
 use sottomano_system_readings::login_session_presence::session_power_actions::SessionAction;
 use sottomano_toml_config::severity::Severity;
@@ -85,11 +85,12 @@ impl<Message: Send + 'static> From<SessionAction> for NodeAction<Message> {
             SessionActionRoute::Compositor(request) => {
                 NodeAction::Shell(ShellRequest::CompositorLogged(request))
             }
+            SessionActionRoute::ShellRestart => NodeAction::Run(logged_failure_task(
+                "restart the shell".to_owned(),
+                restart_shell(),
+            )),
             SessionActionRoute::SystemServices(service_action) => {
-                NodeAction::Run(logged_failure_task(
-                    format!("session action {session_action:?}"),
-                    service_action.perform(),
-                ))
+                NodeAction::Shell(ShellRequest::SystemServiceAction(service_action))
             }
         }
     }

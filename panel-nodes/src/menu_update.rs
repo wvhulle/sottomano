@@ -9,7 +9,10 @@ use sottomano_surfaces::{
     window_list::window_preferences::WindowPreferenceMessage,
     workspace_switcher::switcher_state::WorkspaceSwitcherMessage,
 };
-use sottomano_system_commands::desktop_windows_apps::status_notifier_tray_activation::TrayCommand;
+use sottomano_system_commands::{
+    desktop_windows_apps::status_notifier_tray_activation::TrayCommand,
+    login_session_presence::logind_session_commands::SystemServiceAction,
+};
 use sottomano_system_readings::desktop_notifications::{
     appearance_requests::AppearanceStatus, quiet_requests::QuietStatus,
 };
@@ -29,6 +32,7 @@ pub enum ShellRequest<Message> {
     FocusAppWindow(AppWindowFocus<Message>),
     Compositor(CompositorRequest),
     CompositorLogged(CompositorRequest),
+    SystemServiceAction(SystemServiceAction),
     RenderCompositorRules(CompositorRulesRendering),
     RequestIcons,
     ReservePanelSpace,
@@ -59,6 +63,9 @@ impl<Message> ShellRequest<Message> {
             }),
             ShellRequest::Compositor(request) => ShellRequest::Compositor(request),
             ShellRequest::CompositorLogged(request) => ShellRequest::CompositorLogged(request),
+            ShellRequest::SystemServiceAction(service_action) => {
+                ShellRequest::SystemServiceAction(service_action)
+            }
             ShellRequest::RenderCompositorRules(rendering) => {
                 ShellRequest::RenderCompositorRules(rendering)
             }

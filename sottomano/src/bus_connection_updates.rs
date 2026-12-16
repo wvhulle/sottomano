@@ -4,7 +4,11 @@ use sottomano_panel_menus::panel_menus::menu_routing::PanelMenusMessage;
 use sottomano_panel_nodes::group_indicators::node_tree::{
     BusConnectionChange, BusLink, NodeStateMessage,
 };
-use sottomano_surfaces::notification_toasts::ongoing_toast::OngoingKey;
+use sottomano_surfaces::{
+    background_runtime::background_work::logged_failure_task,
+    notification_toasts::ongoing_toast::OngoingKey,
+};
+use sottomano_system_commands::login_session_presence::logind_session_commands::SystemServiceAction;
 use sottomano_system_readings::system_protocol_clients::{
     bus_connection_lifecycle::{BusConnectionLoss, BusEvent, MessageBus},
     dbus_desktop_buses::{SessionBus, SystemBus},
@@ -90,5 +94,21 @@ fn log_connection_loss(bus: MessageBus, loss: &BusConnectionLoss) {
                 "message bus connection dropped by the bus daemon"
             );
         }
+    }
+}
+
+impl<Backend: CompositorBackend> DesktopShell<Backend> {
+    pub(crate) fn perform_system_service_action(
+        &self,
+        service_action: SystemServiceAction,
+    ) -> Task<Message> {
+        let BusLink::Connected(system_bus) = &self.system_bus else {
+            tracing::warn!(action = ?service_action, "system bus not connected, action skipped");
+            return Task::none();
+        };
+        logged_failure_task(
+            format!("session action {service_action:?}"),
+            service_action.perform(system_bus.clone()),
+        )
     }
 }

@@ -21,7 +21,8 @@ use sottomano_system_readings::{
         umbra_dark_mode::DarkMode,
     },
     system_protocol_clients::{
-        dbus_desktop_buses::BusReadError, shell_command_output::WatchedCommandError,
+        dbus_desktop_buses::{BusReadError, SessionBus, SystemBus},
+        shell_command_output::WatchedCommandError,
         sysfs_attribute_reads::FileReadError,
     },
     voice_dictation_input::notulist_dbus_dictation::NotulistDictation,
@@ -71,6 +72,8 @@ impl From<&NotulistDictation> for SwitchPosition {
 }
 
 impl ToggleableSource for DarkMode {
+    type ToggleInputs = ();
+
     fn toggled_value(&self) -> Self {
         DarkMode {
             color_mode: self.color_mode.opposite_mode(),
@@ -79,6 +82,7 @@ impl ToggleableSource for DarkMode {
 
     fn apply_toggle(
         &self,
+        (): (),
     ) -> impl Future<Output = Result<(), WatchedCommandError>> + Send + 'static {
         async fn toggled_color_mode() -> Result<(), WatchedCommandError> {
             Ok(umbra_mode_writes::toggle_mode().await?)
@@ -102,15 +106,29 @@ impl ToggleableSource for DarkMode {
     }
 }
 
+#[derive(Debug, Clone)]
+pub struct BrightnessCalibrationBuses {
+    pub session_bus: SessionBus,
+    pub system_bus: SystemBus,
+}
+
 impl ToggleableSource for AutoBrightness {
+    type ToggleInputs = BrightnessCalibrationBuses;
+
     fn toggled_value(&self) -> Self {
         AutoBrightness {
             calibration: self.calibration.flipped(),
         }
     }
 
-    fn apply_toggle(&self) -> impl Future<Output = Result<(), BusReadError>> + Send + 'static {
-        clight_calibration_writes::flip()
+    fn apply_toggle(
+        &self,
+        BrightnessCalibrationBuses {
+            session_bus,
+            system_bus,
+        }: BrightnessCalibrationBuses,
+    ) -> impl Future<Output = Result<(), BusReadError>> + Send + 'static {
+        clight_calibration_writes::flip(session_bus, system_bus)
     }
 
     fn switch_position(&self) -> SwitchPosition {
@@ -140,11 +158,16 @@ impl From<&AdapterPower> for SwitchPosition {
 }
 
 impl ToggleableSource for X3dCachePreference {
+    type ToggleInputs = ();
+
     fn toggled_value(&self) -> Self {
         self.other()
     }
 
-    fn apply_toggle(&self) -> impl Future<Output = Result<(), FileReadError>> + Send + 'static {
+    fn apply_toggle(
+        &self,
+        (): (),
+    ) -> impl Future<Output = Result<(), FileReadError>> + Send + 'static {
         let wanted_preference = self.other();
         async move { write_x3d_cache_preference(wanted_preference) }
     }

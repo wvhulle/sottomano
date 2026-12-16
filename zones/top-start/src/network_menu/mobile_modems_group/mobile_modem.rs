@@ -8,8 +8,8 @@ use iced::{
     widget::{Row, row},
 };
 use sottomano_panel_nodes::group_indicators::node_tree::{
-    CardedNode, DrawPlacement, GroupState, IndicatorState, NodeAction, NodeStateMessage, PanelItem,
-    PanelNode, PinState, Presence,
+    BusLink, CardedNode, DrawPlacement, GroupState, IndicatorState, NodeAction, NodeStateMessage,
+    PanelItem, PanelNode, PinState, Presence,
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
@@ -23,9 +23,12 @@ use sottomano_surfaces::{
     indicator_group_identity::{IndicatorGroupFamily, IndicatorGroupIdentity, NodeName},
     shell_theme::menu_row_metrics::menu_metrics,
 };
-use sottomano_system_readings::network_connectivity::{
-    modem_manager_mobile::{BearerTraffic, Mobile, MobileModems},
-    network_manager_proxies::RadioPower,
+use sottomano_system_readings::{
+    network_connectivity::{
+        modem_manager_mobile::{BearerTraffic, Mobile, MobileModems},
+        network_manager_proxies::RadioPower,
+    },
+    system_protocol_clients::dbus_desktop_buses::SystemBus,
 };
 use sottomano_toml_config::Config;
 
@@ -88,7 +91,12 @@ impl MobileModemGroup {
     }
 
     #[must_use]
-    pub fn new(name: NodeName, modem: Mobile, any_radio_power: RadioPower) -> Self {
+    pub fn new(
+        name: NodeName,
+        modem: Mobile,
+        any_radio_power: RadioPower,
+        system_bus: &BusLink<SystemBus>,
+    ) -> Self {
         let state = GroupState::from(IndicatorGroupIdentity::durable(
             IndicatorGroupFamily::MobileModems,
             modem.modem_path.clone(),
@@ -102,6 +110,7 @@ impl MobileModemGroup {
                 state: row_state(MODEM_SIGNAL_NAME),
             },
             connection: ModemConnection {
+                system_bus: system_bus.clone(),
                 state: row_state(ModemConnection::NAME),
             },
             ipv4_address: ModemAddress {
@@ -116,6 +125,7 @@ impl MobileModemGroup {
                 state: row_state(MOBILE_DATA_NAME),
             },
             all_radios: AllMobileRadios {
+                system_bus: system_bus.clone(),
                 state: row_state(ALL_MOBILE_RADIOS_NAME),
             },
             state,

@@ -9,8 +9,8 @@ use corredo::{
 };
 use iced::{Element, Task, widget::Space};
 use sottomano_panel_nodes::group_indicators::node_tree::{
-    CardedNode, DrawPlacement, GroupState, IndicatorState, NodeAction, NodeStateMessage, NodeValue,
-    PanelItem, PanelNode,
+    BusLink, CardedNode, DrawPlacement, GroupState, IndicatorState, NodeAction, NodeStateMessage,
+    NodeValue, PanelItem, PanelNode,
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
@@ -23,8 +23,9 @@ use sottomano_surfaces::{
     shell_theme::menu_row_metrics::menu_metrics,
 };
 use sottomano_system_commands::media_playback_audio::mpris_player_commands;
-use sottomano_system_readings::media_playback_audio::mpris_players::{
-    Command, CommandOffer, Media, SeekMode, micros,
+use sottomano_system_readings::{
+    media_playback_audio::mpris_players::{Command, CommandOffer, Media, SeekMode, micros},
+    system_protocol_clients::dbus_desktop_buses::SessionBus,
 };
 use sottomano_toml_config::Config;
 
@@ -120,6 +121,7 @@ pub enum SeekAvailability {
 }
 
 pub(super) fn seek_by(
+    session_bus: &BusLink<SessionBus>,
     seek_bar: &mut SeekBar,
     media: &Media,
     message: SeekMessage,
@@ -128,16 +130,22 @@ pub(super) fn seek_by(
     let Some(command) = seek_bar.update(message, media, now) else {
         return Task::none();
     };
+    let BusLink::Connected(session_bus) = session_bus else {
+        return Task::none();
+    };
     let bus = media.bus.clone();
-    Task::future(mpris_player_commands::control(bus.clone(), command)).then(move |dispatched| {
-        match dispatched {
-            Ok(()) => Task::none(),
-            Err(bus_failure) => {
-                tracing::warn!(bus = %bus, error = %bus_failure, "mpris seek refused");
-                Task::done(PlayerMessage::SeekPosition(SeekPositionMessage::Seek(
-                    SeekMessage::Rejected,
-                )))
-            }
+    Task::future(mpris_player_commands::control(
+        session_bus.clone(),
+        bus.clone(),
+        command,
+    ))
+    .then(move |dispatched| match dispatched {
+        Ok(()) => Task::none(),
+        Err(bus_failure) => {
+            tracing::warn!(bus = %bus, error = %bus_failure, "mpris seek refused");
+            Task::done(PlayerMessage::SeekPosition(SeekPositionMessage::Seek(
+                SeekMessage::Rejected,
+            )))
         }
     })
 }

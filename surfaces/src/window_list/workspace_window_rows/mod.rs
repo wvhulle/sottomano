@@ -115,15 +115,13 @@ pub enum Action {
 }
 
 impl WindowList {
-    pub fn subscription() -> Subscription<WindowListMessage> {
-        Subscription::run(kde_job_view_progress::job_progress).map(WindowListMessage::JobsChanged)
-    }
-
-    pub fn launcher_entry_subscription(
-        session_bus: &SessionBus,
-    ) -> Subscription<WindowListMessage> {
-        Subscription::run_with(session_bus.clone(), unity_launcher_badges::entry_updates)
-            .map(WindowListMessage::LauncherEntriesChanged)
+    pub fn session_bus_subscription(session_bus: &SessionBus) -> Subscription<WindowListMessage> {
+        Subscription::batch([
+            Subscription::run_with(session_bus.clone(), kde_job_view_progress::job_progress)
+                .map(WindowListMessage::JobsChanged),
+            Subscription::run_with(session_bus.clone(), unity_launcher_badges::entry_updates)
+                .map(WindowListMessage::LauncherEntriesChanged),
+        ])
     }
 
     pub fn update(&mut self, msg: WindowListMessage, clock: Clock) -> Action {

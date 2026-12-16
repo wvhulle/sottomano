@@ -1,7 +1,7 @@
 use std::{str::FromStr, time::Duration};
 
 use futures::{Stream, StreamExt};
-use zbus::{Connection, proxy, proxy::CacheProperties};
+use zbus::{proxy, proxy::CacheProperties};
 
 use crate::{
     PolledSource, PushedSource, Source,
@@ -116,8 +116,10 @@ pub trait PowerProfiles {
     fn performance_degraded(&self) -> zbus::Result<String>;
 }
 
-pub async fn system_power_profiles() -> zbus::Result<PowerProfilesProxy<'static>> {
-    PowerProfilesProxy::builder(&Connection::system().await?)
+pub async fn system_power_profiles(
+    system_bus: &SystemBus,
+) -> zbus::Result<PowerProfilesProxy<'static>> {
+    PowerProfilesProxy::builder(&system_bus.connection)
         .cache_properties(CacheProperties::No)
         .build()
         .await

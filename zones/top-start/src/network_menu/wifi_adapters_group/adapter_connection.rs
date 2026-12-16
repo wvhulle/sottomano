@@ -1,7 +1,7 @@
 use corredo::popovers::{MenuRow, MenuRowContent};
 use iced::{Alignment, Element, widget::row};
 use sottomano_panel_nodes::group_indicators::node_tree::{
-    CardedNode, DrawPlacement, GestureResponse, GroupState, IndicatorState, NodeAction,
+    BusLink, CardedNode, DrawPlacement, GestureResponse, GroupState, IndicatorState, NodeAction,
     NodeGesture, NodeGestures, NodeStateMessage, PanelItem, PanelNode, Presence,
 };
 use sottomano_surfaces::{
@@ -20,9 +20,12 @@ use sottomano_surfaces::{
     },
 };
 use sottomano_system_commands::network_connectivity::network_manager_activations::toggle_wifi_adapter;
-use sottomano_system_readings::network_connectivity::{
-    network_manager_proxies::{LinkPhase, RadioPower},
-    wifi_connection::{AdapterAddressing, WifiAdapterDetails},
+use sottomano_system_readings::{
+    network_connectivity::{
+        network_manager_proxies::{LinkPhase, RadioPower},
+        wifi_connection::{AdapterAddressing, WifiAdapterDetails},
+    },
+    system_protocol_clients::dbus_desktop_buses::SystemBus,
 };
 use sottomano_toml_config::Config;
 
@@ -47,6 +50,7 @@ fn adapter_radio_stats_section(details: &WifiAdapterDetails) -> SectionBody {
 }
 
 pub struct AdapterConnection {
+    pub system_bus: BusLink<SystemBus>,
     pub state: IndicatorState,
 }
 
@@ -167,12 +171,20 @@ impl PanelNode for AdapterConnection {
         parent_state: Self::ParentState<'_>,
     ) -> NodeAction<AdapterConnectionMessage> {
         match message {
-            AdapterConnectionMessage::Toggle(adapter_device) => logged_failure_task(
-                format!("toggle Wi-Fi adapter {adapter_device}"),
-                async move { toggle_wifi_adapter(&adapter_device).await },
-            )
-            .into(),
-            AdapterConnectionMessage::State(message) => self.state.update(message, parent_state),
+            AdapterConnectionMessage::Toggle(adapter_device) => {
+                let BusLink::Connected(system_bus) = &self.system_bus else {
+                    return NodeAction::None;
+                };
+                logged_failure_task(
+                    format!("toggle Wi-Fi adapter {adapter_device}"),
+                    toggle_wifi_adapter(system_bus.clone(), adapter_device),
+                )
+                .into()
+            }
+            AdapterConnectionMessage::State(message) => {
+                self.system_bus.adopt(&message);
+                self.state.update(message, parent_state)
+            }
         }
     }
 }

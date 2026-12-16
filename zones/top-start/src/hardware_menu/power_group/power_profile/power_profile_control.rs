@@ -1,8 +1,9 @@
 use std::{collections::HashMap, iter::once, ops::RangeInclusive, sync::Arc, time::Instant};
 
 use iced::Task;
-use sottomano_panel_nodes::group_indicators::slider_control::{
-    Action, ControlMessage, SliderControl,
+use sottomano_panel_nodes::group_indicators::{
+    node_tree::BusLink,
+    slider_control::{Action, ControlMessage, SliderControl},
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
@@ -25,6 +26,7 @@ use sottomano_system_readings::{
         power_profiles_daemon::{Conditions, Profile, ProfileStatus},
         upower_battery_state::{Battery, ChargeStatus},
     },
+    system_protocol_clients::dbus_desktop_buses::SystemBus,
 };
 use uom::si::{f64::Power, power::watt};
 
@@ -93,11 +95,17 @@ pub enum ProfileControlMessage {
     ControlCommitted(ControlMessage),
 }
 
-pub fn commit_profile_switch(profile: Profile) -> Task<ProfileControlMessage> {
+pub fn commit_profile_switch(
+    system_bus: &BusLink<SystemBus>,
+    profile: Profile,
+) -> Task<ProfileControlMessage> {
+    let BusLink::Connected(system_bus) = system_bus else {
+        return Task::none();
+    };
     ControlMessage::commit(
         "power profile set",
         profile.position(),
-        power_profile_selection::set(profile),
+        power_profile_selection::set(system_bus.clone(), profile),
     )
     .map(ProfileControlMessage::ControlCommitted)
 }
@@ -115,6 +123,7 @@ impl PowerProfileControl {
 
     pub fn update(
         &mut self,
+        system_bus: &BusLink<SystemBus>,
         profile_message: ProfileControlMessage,
         clock: Clock,
     ) -> Task<ProfileControlMessage> {
@@ -136,7 +145,7 @@ impl PowerProfileControl {
                 };
             }
             ProfileControlMessage::ControlCommitted(control_message) => {
-                return self.update_control(control_message);
+                return self.update_control(system_bus, control_message);
             }
         }
         Task::none()
@@ -144,11 +153,12 @@ impl PowerProfileControl {
 
     pub fn update_control(
         &mut self,
+        system_bus: &BusLink<SystemBus>,
         control_message: ControlMessage,
     ) -> Task<ProfileControlMessage> {
         match self.control.update(control_message) {
             Action::Commit(value) => {
-                commit_profile_switch(Profile::nearest_position_profile(value))
+                commit_profile_switch(system_bus, Profile::nearest_position_profile(value))
             }
             Action::Opened | Action::None | Action::Right | Action::Adjust(_) => Task::none(),
         }

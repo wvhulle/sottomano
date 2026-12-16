@@ -2,8 +2,8 @@ use corredo::popovers::{MenuRow, MenuRowContent};
 use iced::{Alignment, Element, widget::row};
 use sottomano_panel_nodes::group_indicators::{
     node_tree::{
-        CardedNode, DrawPlacement, GestureResponse, GroupState, IndicatorState, NodeAction,
-        NodeGesture, NodeGestures, NodeStateMessage, PanelItem, PanelNode,
+        BusLink, CardedNode, DrawPlacement, GestureResponse, GroupState, IndicatorState,
+        NodeAction, NodeGesture, NodeGestures, NodeStateMessage, PanelItem, PanelNode,
     },
     toggle_control::SwitchPosition,
 };
@@ -24,7 +24,10 @@ use sottomano_surfaces::{
     },
 };
 use sottomano_system_commands::network_connectivity::bluez_bluetooth_commands::toggle_adapter_power;
-use sottomano_system_readings::network_connectivity::bluez_bluetooth::AdapterPower;
+use sottomano_system_readings::{
+    network_connectivity::bluez_bluetooth::AdapterPower,
+    system_protocol_clients::dbus_desktop_buses::SystemBus,
+};
 use sottomano_toml_config::Config;
 use zbus::OwnedObjectPath;
 
@@ -48,6 +51,7 @@ fn power_status_look(power: &AdapterPower) -> StatusLook {
 }
 
 pub struct AdapterPowerControl {
+    pub system_bus: BusLink<SystemBus>,
     pub state: IndicatorState,
 }
 
@@ -165,12 +169,20 @@ impl PanelNode for AdapterPowerControl {
         parent_state: Self::ParentState<'_>,
     ) -> NodeAction<AdapterPowerMessage> {
         match message {
-            AdapterPowerMessage::Toggle(adapter) => logged_failure_task(
-                "toggle Bluetooth adapter".to_owned(),
-                toggle_adapter_power(adapter),
-            )
-            .into(),
-            AdapterPowerMessage::State(message) => self.state.update(message, parent_state),
+            AdapterPowerMessage::Toggle(adapter) => {
+                let BusLink::Connected(system_bus) = &self.system_bus else {
+                    return NodeAction::None;
+                };
+                logged_failure_task(
+                    "toggle Bluetooth adapter".to_owned(),
+                    toggle_adapter_power(system_bus.clone(), adapter),
+                )
+                .into()
+            }
+            AdapterPowerMessage::State(message) => {
+                self.system_bus.adopt(&message);
+                self.state.update(message, parent_state)
+            }
         }
     }
 }

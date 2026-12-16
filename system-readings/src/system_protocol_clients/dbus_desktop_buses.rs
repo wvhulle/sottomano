@@ -7,9 +7,10 @@ use std::{
 
 use futures::{Stream, StreamExt, stream};
 use zbus::{
-    OwnedVariant,
+    ObjectPath, OwnedVariant,
     fdo::{self, DBusProxy, IntrospectableProxy},
     names::BusName,
+    object_server::Interface,
 };
 
 use crate::{
@@ -270,14 +271,18 @@ pub async fn introspected_interface_offer(
     ))
 }
 
-pub fn served_while_connected<ServedStream: Stream + Send>(
-    served: ServedStream,
-    serving_connection: zbus::Connection,
-) -> impl Stream<Item = ServedStream::Item> + Send {
-    served.map(move |served_item| {
-        let _ = &serving_connection;
-        served_item
-    })
+pub async fn serve_object<Object: Interface>(
+    connection: &zbus::Connection,
+    path: &'static str,
+    object: Object,
+) -> zbus::Result<()> {
+    match connection.object_server().at(path, object).await? {
+        None => Ok(()),
+        Some(_) => Err(zbus::Error::InterfaceExists(
+            Object::name(),
+            ObjectPath::from_static_str(path)?,
+        )),
+    }
 }
 
 impl From<BusReadError> for SourcePresence {

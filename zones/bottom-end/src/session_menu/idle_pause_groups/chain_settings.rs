@@ -1,5 +1,6 @@
 use iced::Task;
 use sottomano_panel_nodes::{
+    group_indicators::node_tree::BusLink,
     idle_chain::{
         idle_notify_ladder::timer::{ActionAvailability, IdleTimer},
         relative_idle_chain::{
@@ -9,10 +10,13 @@ use sottomano_panel_nodes::{
     menu_update::ScreenOffOverride,
 };
 use sottomano_system_commands::login_session_presence::hibernate_delay_writes::apply_hibernate_delay;
-use sottomano_system_readings::login_session_presence::{
-    idle_session_actions::IdleAction,
-    kernel_sleep_obstacles::{LogindCapability, SleepState},
-    system_hibernate_delay::HibernateDelay,
+use sottomano_system_readings::{
+    login_session_presence::{
+        idle_session_actions::IdleAction,
+        kernel_sleep_obstacles::{LogindCapability, SleepState},
+        system_hibernate_delay::HibernateDelay,
+    },
+    system_protocol_clients::dbus_desktop_buses::SystemBus,
 };
 
 use super::{IdleChainState, IdlePauseMessage};
@@ -30,7 +34,13 @@ pub(super) fn capability_availability(capability: Option<LogindCapability>) -> A
 }
 
 impl IdleChainState {
-    pub(super) fn apply_wanted_hibernate_delay(&mut self) -> Task<IdlePauseMessage> {
+    pub(super) fn apply_wanted_hibernate_delay(
+        &mut self,
+        system_bus: &BusLink<SystemBus>,
+    ) -> Task<IdlePauseMessage> {
+        let BusLink::Connected(system_bus) = system_bus else {
+            return Task::none();
+        };
         let HibernateDelayDemand::Wanted(wanted_delay) = self.idle_chain().hibernate_delay_demand()
         else {
             return Task::none();
@@ -41,7 +51,7 @@ impl IdleChainState {
         }
         self.hibernate_delay_apply = HibernateDelayApply::Applying;
         Task::perform(
-            apply_hibernate_delay(wanted_delay),
+            apply_hibernate_delay(system_bus.clone(), wanted_delay),
             IdlePauseMessage::HibernateDelayApplied,
         )
     }

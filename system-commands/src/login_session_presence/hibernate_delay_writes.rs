@@ -2,10 +2,8 @@ use std::{ops::RangeInclusive, time::Duration};
 
 use sottomano_system_readings::{
     container_run_state::RunChange,
-    systemd_units_journal::{
-        SystemdUnitScope,
-        unit_active_state::{UnitChangeFailure, UnitControl},
-    },
+    system_protocol_clients::dbus_desktop_buses::{ScopeBus, SystemBus},
+    systemd_units_journal::unit_active_state::{UnitChangeFailure, UnitControl},
 };
 
 pub const HIBERNATE_DELAY_UNIT_PREFIX: &str = "sottomano-hibernate-delay@";
@@ -20,9 +18,12 @@ fn hibernate_delay_unit(asleep_for: Duration) -> String {
     format!("{HIBERNATE_DELAY_UNIT_PREFIX}{delay_seconds}.service")
 }
 
-pub async fn apply_hibernate_delay(asleep_for: Duration) -> Result<(), UnitChangeFailure> {
+pub async fn apply_hibernate_delay(
+    system_bus: SystemBus,
+    asleep_for: Duration,
+) -> Result<(), UnitChangeFailure> {
     UnitControl {
-        unit_scope: SystemdUnitScope::SystemWide,
+        scope_bus: ScopeBus::SystemWide(system_bus),
         unit: hibernate_delay_unit(asleep_for),
     }
     .apply(RunChange::Start)

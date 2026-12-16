@@ -185,7 +185,7 @@ impl PanelNode for PowerProfile {
             PowerProfileMessage::Control(control_message) => {
                 let task = self
                     .profile
-                    .update(control_message, clock)
+                    .update(&self.system_bus, control_message, clock)
                     .map(PowerProfileMessage::Control);
                 NodeAction::Batch(vec![
                     task.into(),
@@ -200,12 +200,14 @@ impl PanelNode for PowerProfile {
             }
             PowerProfileMessage::Slider(slider_message) => self
                 .profile
-                .update_control(slider_message)
+                .update_control(&self.system_bus, slider_message)
                 .map(PowerProfileMessage::Control)
                 .into(),
-            PowerProfileMessage::SwitchToProfile(profile) => commit_profile_switch(profile)
-                .map(PowerProfileMessage::Control)
-                .into(),
+            PowerProfileMessage::SwitchToProfile(profile) => {
+                commit_profile_switch(&self.system_bus, profile)
+                    .map(PowerProfileMessage::Control)
+                    .into()
+            }
             PowerProfileMessage::CpuTuning(delivery) => {
                 self.cpu_tuning.receive_pushed(delivery);
                 NodeAction::None

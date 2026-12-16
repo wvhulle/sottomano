@@ -3,7 +3,7 @@ use std::{
     future::ready,
 };
 
-use futures::{Stream, StreamExt, stream::select};
+use futures::{Stream, StreamExt, TryFutureExt, TryStreamExt, stream};
 use sottomano_compositor_model::compositor_window_facts::Urgency;
 use zbus::{Connection, MatchRule, OwnedVariant, Variant, fdo::DBusProxy, message::Type};
 
@@ -13,7 +13,6 @@ use crate::{
     system_protocol_clients::{
         dbus_change_signals::signal_messages,
         dbus_desktop_buses::{SessionBus, prop},
-        peer_subscription::subscribed,
     },
 };
 
@@ -167,7 +166,7 @@ pub fn entry_updates(
     session_bus: &SessionBus,
 ) -> impl Stream<Item = LauncherEntries> + Send + use<> {
     let session = session_bus.connection.clone();
-    subscribed(session, connect).filter_map(|entries| {
+    connect(session).try_flatten_stream().filter_map(|entries| {
         ready(
             entries
                 .inspect_err(|error| tracing::warn!("launcher entry: {error}"))
@@ -189,29 +188,48 @@ async fn connect(
     let updates = signal_messages(&connection, update_rule)
         .await?
         .map(|message| message.and_then(|message| update_signal(&message)));
-    let owners = dbus
-        .receive_name_owner_changed()
-        .await?
-        .filter_map(|signal| {
-            ready(
-                signal
-                    .args()
-                    .map(|args| {
-                        args.new_owner()
-                            .is_none()
-                            .then(|| Signal::OwnerLost(args.name().to_string()))
-                    })
-                    .transpose(),
-            )
-        });
+    let tracked_peers = with_peer_departures(updates, dbus);
 
     connection.request_name(LAUNCHER_NAME).await?;
 
-    Ok(select(updates, owners)
+    Ok(tracked_peers
         .scan(Registry::default(), |registry, signal| {
             ready(Some(signal.map(|signal| registry.apply(signal))))
         })
         .filter_map(|applied| ready(applied.transpose())))
+}
+
+fn with_peer_departures(
+    updates: impl Stream<Item = zbus::Result<Signal>> + Send + 'static,
+    dbus: DBusProxy<'static>,
+) -> impl Stream<Item = zbus::Result<Signal>> + Send + 'static {
+    updates
+        .scan(
+            HashSet::new(),
+            move |watched_peers: &mut HashSet<String>, update| {
+                let departures = match &update {
+                    Ok(Signal::Update {
+                        sender: SignalSender::Peer(peer),
+                        ..
+                    }) if watched_peers.insert(peer.clone()) => {
+                        stream::once(peer_departure(dbus.clone(), peer.clone())).boxed()
+                    }
+                    Ok(_) | Err(_) => stream::empty().boxed(),
+                };
+                ready(Some(stream::once(ready(update)).chain(departures)))
+            },
+        )
+        .flatten_unordered(None)
+}
+
+async fn peer_departure(dbus: DBusProxy<'static>, peer: String) -> zbus::Result<Signal> {
+    dbus.receive_name_owner_changed_with_args(&[(0, peer.as_str())])
+        .await?
+        .map(|owner_change| Ok::<_, zbus::Error>(owner_change.args()?.new_owner().is_none()))
+        .try_filter(|departed| ready(*departed))
+        .try_next()
+        .await?;
+    Ok(Signal::OwnerLost(peer))
 }
 
 fn update_signal(message: &zbus::Message) -> zbus::Result<Signal> {

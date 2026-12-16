@@ -2,7 +2,7 @@ use std::ops::RangeInclusive;
 
 use futures::{Stream, StreamExt};
 use uom::si::{f64::ThermodynamicTemperature, thermodynamic_temperature};
-use zbus::{Connection, proxy, proxy::CacheProperties};
+use zbus::{proxy, proxy::CacheProperties};
 
 use crate::{
     PushedSource, Source,
@@ -103,8 +103,10 @@ impl ColorTemperature {
     }
 }
 
-pub async fn session_gamma_relay() -> zbus::Result<GammaRelayProxy<'static>> {
-    GammaRelayProxy::builder(&Connection::session().await?)
+pub async fn session_gamma_relay(
+    session_bus: &SessionBus,
+) -> zbus::Result<GammaRelayProxy<'static>> {
+    GammaRelayProxy::builder(&session_bus.connection)
         .cache_properties(CacheProperties::No)
         .build()
         .await

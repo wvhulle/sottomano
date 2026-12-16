@@ -8,10 +8,6 @@ use sottomano_system_readings::system_protocol_clients::dbus_desktop_buses::{
 use crate::{panel_contents::PanelContents, shell_message::Message};
 
 impl PanelContents {
-    pub fn subscription() -> Subscription<Message> {
-        OutputWindows::subscription().map(Message::OutputWindows)
-    }
-
     pub fn session_bus_subscription(
         &self,
         session_bus: &SessionBus,
@@ -21,7 +17,7 @@ impl PanelContents {
             self.window_menu_bar
                 .subscription(session_bus, window_menu_bar_presence)
                 .map(Message::WindowMenuBar),
-            OutputWindows::launcher_entry_subscription(session_bus).map(Message::OutputWindows),
+            OutputWindows::session_bus_subscription(session_bus).map(Message::OutputWindows),
         ])
     }
 

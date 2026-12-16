@@ -1,12 +1,19 @@
-use sottomano_system_readings::media_playback_audio::mpris_players::{
-    Command, MediaPlayer2Proxy, PlayerProxy, QueueOrder, micros,
+use sottomano_system_readings::{
+    media_playback_audio::mpris_players::{
+        Command, MediaPlayer2Proxy, PlayerProxy, QueueOrder, micros,
+    },
+    system_protocol_clients::dbus_desktop_buses::SessionBus,
 };
-use zbus::{Connection, proxy::CacheProperties};
+use zbus::proxy::CacheProperties;
 
 use crate::sink_write_errors::BusWriteError;
 
-pub async fn control(bus: String, command: Command) -> Result<(), BusWriteError> {
-    let session = Connection::session().await?;
+pub async fn control(
+    session_bus: SessionBus,
+    bus: String,
+    command: Command,
+) -> Result<(), BusWriteError> {
+    let session = session_bus.connection;
     let player = || async {
         PlayerProxy::builder(&session)
             .destination(bus.clone())

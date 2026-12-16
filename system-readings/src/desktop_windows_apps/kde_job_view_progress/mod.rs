@@ -13,19 +13,17 @@ use std::{
     },
 };
 
-use futures::{Stream, StreamExt};
+use futures::{Stream, StreamExt, TryFutureExt};
 use tokio::sync::watch;
 use tokio_stream::wrappers::WatchStream;
 use zbus::{
-    Connection, OwnedObjectPath, OwnedVariant, Variant, connection,
+    Connection, OwnedObjectPath, OwnedVariant, Variant,
     fdo::{self, RequestNameFlags, RequestNameReply},
     object_server::ObjectServer,
 };
 
 use self::kde_job_view_objects::open_view;
-use crate::system_protocol_clients::{
-    dbus_desktop_buses::served_while_connected, peer_subscription::subscribed,
-};
+use crate::system_protocol_clients::dbus_desktop_buses::{SessionBus, serve_object};
 
 const PATH: &str = "/JobViewServer";
 const SERVER_NAME: &str = "org.kde.JobViewServer";
@@ -214,20 +212,20 @@ impl JobViewServerV1 {
     }
 }
 
-pub fn job_progress() -> impl Stream<Item = JobProgress> + Send {
-    subscribed((), |()| async {
-        Ok::<_, zbus::Error>(serve().await?.map(Ok::<_, zbus::Error>))
-    })
-    .filter_map(|delivery| {
-        ready(
-            delivery
-                .inspect_err(|serve_failure| tracing::warn!("job view: {serve_failure}"))
-                .ok(),
-        )
-    })
+pub fn job_progress(session_bus: &SessionBus) -> impl Stream<Item = JobProgress> + Send + use<> {
+    serve(session_bus.connection.clone())
+        .map_ok(|progress| progress.map(Ok::<_, zbus::Error>))
+        .try_flatten_stream()
+        .filter_map(|delivery| {
+            ready(
+                delivery
+                    .inspect_err(|serve_failure| tracing::warn!("job view: {serve_failure}"))
+                    .ok(),
+            )
+        })
 }
 
-async fn serve() -> zbus::Result<impl Stream<Item = JobProgress>> {
+async fn serve(connection: Connection) -> zbus::Result<impl Stream<Item = JobProgress>> {
     let (states, updates) = watch::channel(JobProgress::default());
     #[expect(
         clippy::disallowed_types,
@@ -239,29 +237,27 @@ async fn serve() -> zbus::Result<impl Stream<Item = JobProgress>> {
         states,
         next_id: AtomicU64::new(1),
     });
-    let connection = connection::Builder::session()
-        .serve_at(
-            PATH,
-            JobViewServerV2 {
-                tracker: tracker.clone(),
-            },
-        )
-        .serve_at(
-            PATH,
-            JobViewServerV1 {
-                tracker: tracker.clone(),
-            },
-        )
-        .build()
-        .await?;
+    serve_object(
+        &connection,
+        PATH,
+        JobViewServerV2 {
+            tracker: tracker.clone(),
+        },
+    )
+    .await?;
+    serve_object(
+        &connection,
+        PATH,
+        JobViewServerV1 {
+            tracker: tracker.clone(),
+        },
+    )
+    .await?;
 
     claim(&connection, SERVER_NAME).await?;
     claim(&connection, KUISERVER_NAME).await?;
 
-    Ok(served_while_connected(
-        WatchStream::from_changes(updates),
-        connection,
-    ))
+    Ok(WatchStream::from_changes(updates))
 }
 
 async fn claim(connection: &Connection, name: &str) -> zbus::Result<()> {

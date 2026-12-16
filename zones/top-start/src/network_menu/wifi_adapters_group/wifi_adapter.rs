@@ -145,7 +145,7 @@ impl WifiAdapterGroup {
         name: NodeName,
         adapter: WifiAdapter,
         radio_power: RadioPower,
-        system_bus: BusLink<SystemBus>,
+        system_bus: &BusLink<SystemBus>,
     ) -> Self {
         let state = GroupState::from(IndicatorGroupIdentity::durable(
             IndicatorGroupFamily::WifiAdapters,
@@ -153,7 +153,7 @@ impl WifiAdapterGroup {
         ));
         let row_state = |name| IndicatorState::from(state.row_key(&NodeName::fixed(name)));
         Self {
-            system_bus,
+            system_bus: system_bus.clone(),
             name,
             adapter,
             radio_power,
@@ -162,6 +162,7 @@ impl WifiAdapterGroup {
                 state: row_state(SIGNAL_NAME),
             },
             connection: AdapterConnection {
+                system_bus: system_bus.clone(),
                 state: row_state(AdapterConnection::NAME),
             },
             ipv4_address: AdapterAddress {
@@ -176,6 +177,7 @@ impl WifiAdapterGroup {
                 state: row_state(InterfaceDnsIndicator::NAME),
             },
             all_radios: AllWifiRadios {
+                system_bus: system_bus.clone(),
                 state: row_state(ALL_WIFI_RADIOS_NAME),
             },
             state,

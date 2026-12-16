@@ -141,7 +141,7 @@ impl WifiAdapters {
                         name,
                         adapter.clone(),
                         wifi.radio_power,
-                        self.system_bus.clone(),
+                        &self.system_bus,
                     ),
                 };
                 (adapter.device.clone(), group)

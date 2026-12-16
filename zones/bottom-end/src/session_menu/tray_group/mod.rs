@@ -1,4 +1,7 @@
 use std::sync::Arc;
+
+use sottomano_panel_nodes::group_indicators::node_tree::BusLink;
+use sottomano_system_readings::system_protocol_clients::dbus_desktop_buses::SessionBus;
 mod tray_host_commands;
 mod tray_item;
 
@@ -64,6 +67,7 @@ pub struct TrayGroup {
     pub host: TrayHostConnection,
     pub rows: BTreeMap<String, TrayItemRow>,
     pub stored: RestoredStates,
+    pub session_bus: BusLink<SessionBus>,
     pub state: GroupState,
 }
 
@@ -97,6 +101,7 @@ impl Default for TrayGroup {
             host: TrayHostConnection::Disconnected,
             rows: BTreeMap::new(),
             stored: RestoredStates::Unrestored,
+            session_bus: BusLink::Connecting,
             state: GroupState::from(IndicatorGroupIdentity::sole(IndicatorGroupFamily::Tray)),
         }
     }
@@ -387,6 +392,7 @@ impl PanelNode for TrayGroup {
                 message
                 @ (NodeStateMessage::Restore(_) | NodeStateMessage::BusConnectionChanged(_)),
             ) => {
+                self.session_bus.adopt(&message);
                 self.stored.update(&message);
                 let restored = self.state.update(message.clone());
                 NodeAction::Batch(vec![
@@ -409,6 +415,9 @@ impl PanelNode for TrayGroup {
         _config: &Config,
         _parent_state: Self::ParentState<'_>,
     ) -> Subscription<TrayMessage> {
-        Subscription::run(status_notifier_tray::updates).map(TrayMessage::Update)
+        self.session_bus.subscription(|session_bus| {
+            Subscription::run_with(session_bus, status_notifier_tray::updates)
+                .map(TrayMessage::Update)
+        })
     }
 }

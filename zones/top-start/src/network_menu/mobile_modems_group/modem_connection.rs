@@ -1,7 +1,7 @@
 use corredo::popovers::{MenuRow, MenuRowContent};
 use iced::{Alignment, Element, widget::row};
 use sottomano_panel_nodes::group_indicators::node_tree::{
-    CardedNode, DrawPlacement, GestureResponse, GroupState, IndicatorState, NodeAction,
+    BusLink, CardedNode, DrawPlacement, GestureResponse, GroupState, IndicatorState, NodeAction,
     NodeGesture, NodeGestures, NodeStateMessage, PanelItem, PanelNode,
 };
 use sottomano_surfaces::{
@@ -18,9 +18,12 @@ use sottomano_surfaces::{
     },
 };
 use sottomano_system_commands::network_connectivity::network_manager_activations::toggle_mobile_modem;
-use sottomano_system_readings::network_connectivity::{
-    modem_manager_mobile::{ModemFailure, ModemState},
-    network_manager_proxies::LinkPhase,
+use sottomano_system_readings::{
+    network_connectivity::{
+        modem_manager_mobile::{ModemFailure, ModemState},
+        network_manager_proxies::LinkPhase,
+    },
+    system_protocol_clients::dbus_desktop_buses::SystemBus,
 };
 use sottomano_toml_config::Config;
 
@@ -28,6 +31,7 @@ use super::mobile_modem::MobileModemRowFromParent;
 use crate::network_menu::discovery_freshness::DiscoveryFreshness;
 
 pub struct ModemConnection {
+    pub system_bus: BusLink<SystemBus>,
     pub state: IndicatorState,
 }
 
@@ -143,12 +147,19 @@ impl PanelNode for ModemConnection {
     ) -> NodeAction<ModemConnectionMessage> {
         match message {
             ModemConnectionMessage::Toggle(modem_path) => {
-                logged_failure_task(format!("toggle modem {modem_path}"), async move {
-                    toggle_mobile_modem(&modem_path).await
-                })
+                let BusLink::Connected(system_bus) = &self.system_bus else {
+                    return NodeAction::None;
+                };
+                logged_failure_task(
+                    format!("toggle modem {modem_path}"),
+                    toggle_mobile_modem(system_bus.clone(), modem_path),
+                )
                 .into()
             }
-            ModemConnectionMessage::State(message) => self.state.update(message, parent_state),
+            ModemConnectionMessage::State(message) => {
+                self.system_bus.adopt(&message);
+                self.state.update(message, parent_state)
+            }
         }
     }
 }

@@ -177,6 +177,7 @@ impl BluetoothAdapters {
                         BluetoothAdapterGroup::new(
                             adapter.clone(),
                             adapter_naming(bluetooth, adapter),
+                            &self.system_bus,
                         )
                     });
                 group.renew(adapter.clone(), adapter_naming(bluetooth, adapter));

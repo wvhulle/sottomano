@@ -19,7 +19,7 @@ use crate::{
     PushedSource, Source,
     desktop_windows_apps::application_menu_nodes::{MenuNode, tray_menu_nodes},
     non_empty_text::non_empty,
-    system_protocol_clients::dbus_desktop_buses::OwnerProcess,
+    system_protocol_clients::dbus_desktop_buses::{OwnerProcess, SessionBus},
     theme_icons::icon_requests::ItemThemePath,
 };
 
@@ -148,10 +148,9 @@ struct TrayOwnerLookup {
 }
 
 impl TrayOwnerLookup {
-    async fn connect() -> zbus::Result<Self> {
-        let session_bus = zbus::Connection::session().await?;
+    async fn connect(session_bus: &zbus::Connection) -> zbus::Result<Self> {
         Ok(Self {
-            dbus_proxy: DBusProxy::new(&session_bus).await?,
+            dbus_proxy: DBusProxy::new(session_bus).await?,
         })
     }
 
@@ -190,10 +189,10 @@ struct ConnectedTrayHost {
     listed: Vec<TrayItem>,
 }
 
-async fn connect_tray_host() -> Result<ConnectedTrayHost, TrayHostFailure> {
-    let client = Arc::new(Client::new().await?);
+async fn connect_tray_host(session_bus: SessionBus) -> Result<ConnectedTrayHost, TrayHostFailure> {
+    let client = Arc::new(Client::with_connection(session_bus.connection.clone()).await?);
     let item_events = BroadcastStream::new(client.subscribe());
-    let owner_lookup = TrayOwnerLookup::connect().await?;
+    let owner_lookup = TrayOwnerLookup::connect(&session_bus.connection).await?;
     let listed_owners = owner_lookup.owners_of_listed(&client).await;
     let listed = listed_items(&client, &|address| {
         listed_owners
@@ -209,8 +208,8 @@ async fn connect_tray_host() -> Result<ConnectedTrayHost, TrayHostFailure> {
     })
 }
 
-pub fn updates() -> impl Stream<Item = TrayUpdate> + Send {
-    stream::once(connect_tray_host())
+pub fn updates(session_bus: &SessionBus) -> impl Stream<Item = TrayUpdate> + Send + use<> {
+    stream::once(connect_tray_host(session_bus.clone()))
         .map_ok(|connected_host| hosted_updates(connected_host).map(Ok))
         .try_flatten()
         .map(|update| update.unwrap_or_else(TrayUpdate::HostFailed))
@@ -259,16 +258,16 @@ fn hosted_updates(connected_host: ConnectedTrayHost) -> impl Stream<Item = TrayU
 
 impl Source for Vec<TrayItem> {
     type SourceError = TrayHostFailure;
-    type SourceInputs = ();
+    type SourceInputs = SessionBus;
 
     const NAME: &'static str = "Tray";
 }
 
 impl PushedSource for Vec<TrayItem> {
     fn pushed_values(
-        _key: (),
+        session_bus: SessionBus,
     ) -> impl Stream<Item = Result<Self, Self::SourceError>> + Send + 'static {
-        updates().filter_map(|update| {
+        updates(&session_bus).filter_map(|update| {
             ready(match update {
                 TrayUpdate::Items(items) => Some(Ok(items)),
                 TrayUpdate::HostFailed(failure) => Some(Err(failure)),

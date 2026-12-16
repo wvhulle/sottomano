@@ -273,11 +273,16 @@ impl PanelNode for FailedUnitsRow {
             FailedUnitsMessage::OpenLog(command) | FailedUnitsMessage::InspectCoredump(command) => {
                 command.into()
             }
-            FailedUnitsMessage::RestartFailedUnit(restart) => logged_failure_task(
-                format!("systemd: restarting {}", restart.unit),
-                restart_failed_unit(restart),
-            )
-            .into(),
+            FailedUnitsMessage::RestartFailedUnit(restart) => {
+                let BusLink::Connected(scope_bus) = &self.scope_bus else {
+                    return NodeAction::None;
+                };
+                logged_failure_task(
+                    format!("systemd: restarting {}", restart.unit),
+                    restart_failed_unit(scope_bus.clone(), restart),
+                )
+                .into()
+            }
             FailedUnitsMessage::CopyToClipboard(copied) => copy_to_clipboard(copied).into(),
             FailedUnitsMessage::State(message) => {
                 self.scope_bus.adopt_for_scope(self.scope, &message);

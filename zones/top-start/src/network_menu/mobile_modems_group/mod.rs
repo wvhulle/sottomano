@@ -149,7 +149,12 @@ impl MobileModems {
                         kept.any_radio_power = any_radio_power;
                         kept
                     }
-                    None => MobileModemGroup::new(name, modem.clone(), any_radio_power),
+                    None => MobileModemGroup::new(
+                        name,
+                        modem.clone(),
+                        any_radio_power,
+                        &self.system_bus,
+                    ),
                 };
                 (modem.modem_path.clone(), group)
             })

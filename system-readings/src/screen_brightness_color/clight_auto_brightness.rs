@@ -1,7 +1,7 @@
 use std::{env, path::PathBuf};
 
 use futures::{Stream, StreamExt};
-use zbus::{Connection, proxy, proxy::CacheProperties};
+use zbus::{proxy, proxy::CacheProperties};
 
 use crate::{
     PushedSource, Source,
@@ -117,9 +117,10 @@ pub fn config_file() -> Option<PathBuf> {
     Some(config_home.join("clight.conf"))
 }
 
-pub async fn current_calibration() -> Result<BrightnessCalibration, BusReadError> {
-    let session = Connection::session().await?;
-    let conf_backlight = ConfBacklightProxy::builder(&session)
+pub async fn current_calibration(
+    session_bus: &SessionBus,
+) -> Result<BrightnessCalibration, BusReadError> {
+    let conf_backlight = ConfBacklightProxy::builder(&session_bus.connection)
         .cache_properties(CacheProperties::No)
         .build()
         .await?;

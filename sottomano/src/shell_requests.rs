@@ -93,6 +93,9 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
             ShellRequest::CompositorLogged(request) => {
                 logged_compositor_request(&self.compositor_backend, request)
             }
+            ShellRequest::SystemServiceAction(service_action) => {
+                self.perform_system_service_action(service_action)
+            }
             ShellRequest::RenderCompositorRules(rendering) => {
                 self.render_compositor_rules(&rendering)
             }

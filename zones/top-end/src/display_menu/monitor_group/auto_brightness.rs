@@ -6,6 +6,7 @@ use corredo::{
 };
 use iced::{Alignment, Element, Subscription, widget::row};
 use sottomano_panel_nodes::group_indicators::{
+    external_source_switches::BrightnessCalibrationBuses,
     node_tree::{
         BusLink, CardedNode, DrawPlacement, GestureResponse, GroupState, IndicatorState, Liveness,
         NodeAction, NodeGesture, NodeGestures, NodeStateMessage, NodeValue, PanelItem, PanelNode,
@@ -26,7 +27,7 @@ use sottomano_surfaces::{
 use sottomano_system_readings::{
     Source,
     screen_brightness_color::clight_auto_brightness::{AutoBrightness, BrightnessCalibration},
-    system_protocol_clients::dbus_desktop_buses::SessionBus,
+    system_protocol_clients::dbus_desktop_buses::{SessionBus, SystemBus},
 };
 use sottomano_toml_config::Config;
 
@@ -34,6 +35,7 @@ pub struct AutoBrightnessSwitch {
     pub toggle: ToggleControl<AutoBrightness>,
     pub state: IndicatorState,
     pub session_bus: BusLink<SessionBus>,
+    pub system_bus: BusLink<SystemBus>,
 }
 
 #[derive(Debug, Clone)]
@@ -141,13 +143,24 @@ impl PanelNode for AutoBrightnessSwitch {
                 .update_pushed(toggle_message)
                 .map(AutoBrightnessMessage::Toggle)
                 .into(),
-            AutoBrightnessMessage::Pressed => self
-                .toggle
-                .press()
-                .map(AutoBrightnessMessage::Toggle)
-                .into(),
+            AutoBrightnessMessage::Pressed => {
+                let BusLink::Connected(session_bus) = &self.session_bus else {
+                    return NodeAction::None;
+                };
+                let BusLink::Connected(system_bus) = &self.system_bus else {
+                    return NodeAction::None;
+                };
+                self.toggle
+                    .press(BrightnessCalibrationBuses {
+                        session_bus: session_bus.clone(),
+                        system_bus: system_bus.clone(),
+                    })
+                    .map(AutoBrightnessMessage::Toggle)
+                    .into()
+            }
             AutoBrightnessMessage::State(message) => {
                 self.session_bus.adopt(&message);
+                self.system_bus.adopt(&message);
                 self.state.update(message, parent_state)
             }
         }

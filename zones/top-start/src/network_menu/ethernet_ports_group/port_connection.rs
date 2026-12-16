@@ -1,7 +1,7 @@
 use corredo::popovers::{MenuRow, MenuRowContent};
 use iced::{Alignment, Element, widget::row};
 use sottomano_panel_nodes::group_indicators::node_tree::{
-    CardedNode, DrawPlacement, GestureResponse, GroupState, IndicatorState, NodeAction,
+    BusLink, CardedNode, DrawPlacement, GestureResponse, GroupState, IndicatorState, NodeAction,
     NodeGesture, NodeGestures, NodeStateMessage, PanelItem, PanelNode,
 };
 use sottomano_surfaces::{
@@ -20,9 +20,12 @@ use sottomano_surfaces::{
     },
 };
 use sottomano_system_commands::network_connectivity::network_manager_activations::toggle_ethernet_port;
-use sottomano_system_readings::network_connectivity::{
-    ethernet_connection::{ConnectionProfile, Port, PortLink},
-    network_manager_proxies::LinkPhase,
+use sottomano_system_readings::{
+    network_connectivity::{
+        ethernet_connection::{ConnectionProfile, Port, PortLink},
+        network_manager_proxies::LinkPhase,
+    },
+    system_protocol_clients::dbus_desktop_buses::SystemBus,
 };
 use sottomano_toml_config::Config;
 
@@ -50,6 +53,7 @@ fn link_detail_section(port: &Port) -> SectionBody {
 }
 
 pub struct PortConnection {
+    pub system_bus: BusLink<SystemBus>,
     pub state: IndicatorState,
 }
 
@@ -164,12 +168,19 @@ impl PanelNode for PortConnection {
     ) -> NodeAction<PortConnectionMessage> {
         match message {
             PortConnectionMessage::Toggle(port_name) => {
-                logged_failure_task(format!("toggle Ethernet port {port_name}"), async move {
-                    toggle_ethernet_port(&port_name).await
-                })
+                let BusLink::Connected(system_bus) = &self.system_bus else {
+                    return NodeAction::None;
+                };
+                logged_failure_task(
+                    format!("toggle Ethernet port {port_name}"),
+                    toggle_ethernet_port(system_bus.clone(), port_name),
+                )
                 .into()
             }
-            PortConnectionMessage::State(message) => self.state.update(message, parent_state),
+            PortConnectionMessage::State(message) => {
+                self.system_bus.adopt(&message);
+                self.state.update(message, parent_state)
+            }
         }
     }
 }

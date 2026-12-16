@@ -89,7 +89,7 @@ impl PlayerGroup {
                     unmatched: PlayerMessage::RaiseByMpris,
                 }))
             }
-            OwnerProcess::Unidentified => raise_by_mpris(media).into(),
+            OwnerProcess::Unidentified => raise_by_mpris(&self.session_bus, media).into(),
         }
     }
 
@@ -337,7 +337,7 @@ impl PanelNode for PlayerGroup {
                 NodeAction::None
             }
             PlayerMessage::RaiseByMpris => match self.media.get() {
-                Some(media) => raise_by_mpris(media).into(),
+                Some(media) => raise_by_mpris(&self.session_bus, media).into(),
                 None => NodeAction::None,
             },
             PlayerMessage::Track(PlayingTrackMessage::Raise) => self.raised_window(),
@@ -353,14 +353,21 @@ impl PanelNode for PlayerGroup {
                 let Some(media) = self.media.get() else {
                     return NodeAction::None;
                 };
-                seek_by(&mut self.seek_bar, media, seek, clock.instant).into()
+                seek_by(
+                    &self.session_bus,
+                    &mut self.seek_bar,
+                    media,
+                    seek,
+                    clock.instant,
+                )
+                .into()
             }
             PlayerMessage::SeekPosition(message) => self
                 .seek_position
                 .update(message, config, clock, &self.state)
                 .map(PlayerMessage::SeekPosition),
             PlayerMessage::Transport(_, TransportMessage::Pressed(command)) => {
-                send(&self.bus, command).into()
+                send(&self.session_bus, &self.bus, command).into()
             }
             PlayerMessage::Transport(kind, message) => {
                 let Some(control) = self
@@ -374,14 +381,16 @@ impl PanelNode for PlayerGroup {
                     .update(message, config, clock, &self.state)
                     .map(move |message| PlayerMessage::Transport(kind, message))
             }
-            PlayerMessage::Stop(StopMessage::Pressed) => send(&self.bus, Command::Stop).into(),
+            PlayerMessage::Stop(StopMessage::Pressed) => {
+                send(&self.session_bus, &self.bus, Command::Stop).into()
+            }
             PlayerMessage::Stop(message) => self
                 .stop
                 .update(message, config, clock, &self.state)
                 .map(PlayerMessage::Stop),
             PlayerMessage::Quit(QuitMessage::Quit) => match self.quit.quit_button.press() {
                 ConfirmPress::Armed => NodeAction::None,
-                ConfirmPress::Fire => send(&self.bus, Command::Quit).into(),
+                ConfirmPress::Fire => send(&self.session_bus, &self.bus, Command::Quit).into(),
             },
             PlayerMessage::Quit(message) => self
                 .quit
@@ -391,6 +400,7 @@ impl PanelNode for PlayerGroup {
                 message
                 @ (NodeStateMessage::Restore(_) | NodeStateMessage::BusConnectionChanged(_)),
             ) => {
+                self.session_bus.adopt(&message);
                 self.system_bus.adopt(&message);
 
                 let restored = self.state.update(message.clone());
@@ -400,6 +410,7 @@ impl PanelNode for PlayerGroup {
                 ])
             }
             PlayerMessage::State(message) => {
+                self.session_bus.adopt(&message);
                 self.system_bus.adopt(&message);
 
                 let changed = self.state.update(message);

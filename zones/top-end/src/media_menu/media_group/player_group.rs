@@ -36,7 +36,7 @@ use sottomano_system_readings::{
         lrclib_synced_lyrics::{LyricsQuery, TrackLyrics},
         mpris_players::{Media, TrackTitle, mpris_player_name},
     },
-    system_protocol_clients::dbus_desktop_buses::SystemBus,
+    system_protocol_clients::dbus_desktop_buses::{SessionBus, SystemBus},
 };
 use sottomano_toml_config::Config;
 
@@ -91,6 +91,7 @@ pub struct PlayerGroup {
     pub stop: StopButton,
     pub quit: QuitButton,
     pub state: GroupState,
+    pub session_bus: BusLink<SessionBus>,
     pub system_bus: BusLink<SystemBus>,
 }
 
@@ -146,6 +147,7 @@ impl PlayerGroup {
     pub fn new(
         bus: String,
         identity: IndicatorGroupIdentity,
+        session_bus: BusLink<SessionBus>,
         system_bus: BusLink<SystemBus>,
     ) -> Self {
         let state = GroupState::from(identity);
@@ -156,6 +158,7 @@ impl PlayerGroup {
             ..row_state(name)
         };
         Self {
+            session_bus,
             system_bus,
             name: NodeName::Named(mpris_player_name(&bus).to_owned().into()),
             bus,

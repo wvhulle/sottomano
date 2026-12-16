@@ -155,6 +155,7 @@ impl VpnTunnelsGroup {
                         kept
                     }
                     None => VpnConnectionRow {
+                        system_bus: self.system_bus.clone(),
                         state: self.new_row_state(&VpnConnectionRow::row_name(&connection)),
                         connection: connection.clone(),
                     },

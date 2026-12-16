@@ -4,7 +4,7 @@ use sottomano_system_readings::{
         logind_manager::{self, ManagerProxy},
         session_power_actions::SessionAction,
     },
-    system_protocol_clients::shell_command_output,
+    system_protocol_clients::{dbus_desktop_buses::SystemBus, shell_command_output},
 };
 use zbus::proxy::CacheProperties;
 
@@ -14,6 +14,7 @@ const BOOT_LOADER_MENU_DEFAULT_TIMEOUT: u64 = 0;
 
 pub enum SessionActionRoute {
     Compositor(CompositorRequest),
+    ShellRestart,
     SystemServices(SystemServiceAction),
 }
 
@@ -29,34 +30,32 @@ pub fn routed_session_action(session_action: SessionAction) -> SessionActionRout
             SessionActionRoute::Compositor(CompositorRequest::PowerOffMonitors)
         }
         SessionAction::LogOut => SessionActionRoute::Compositor(CompositorRequest::Quit),
+        SessionAction::RestartShell => SessionActionRoute::ShellRestart,
         service_action => SessionActionRoute::SystemServices(SystemServiceAction {
             session_action: service_action,
         }),
     }
 }
 
+pub async fn restart_shell() -> Result<(), SessionActionError> {
+    shell_command_output::output("systemctl", &["--user", "restart", "sottomano.service"]).await?;
+    Ok(())
+}
+
 impl SystemServiceAction {
-    pub async fn perform(self) -> Result<(), SessionActionError> {
-        match self.session_action {
-            SessionAction::RestartShell => {
-                shell_command_output::output(
-                    "systemctl",
-                    &["--user", "restart", "sottomano.service"],
-                )
-                .await?;
-            }
-            logind_action => {
-                perform_logind_action(logind_action)
-                    .await
-                    .map_err(BusWriteError::from)?;
-            }
-        }
+    pub async fn perform(self, system_bus: SystemBus) -> Result<(), SessionActionError> {
+        perform_logind_action(&system_bus, self.session_action)
+            .await
+            .map_err(BusWriteError::from)?;
         Ok(())
     }
 }
 
-async fn perform_logind_action(session_action: SessionAction) -> zbus::Result<()> {
-    let manager = ManagerProxy::builder(&zbus::Connection::system().await?)
+async fn perform_logind_action(
+    system_bus: &SystemBus,
+    session_action: SessionAction,
+) -> zbus::Result<()> {
+    let manager = ManagerProxy::builder(&system_bus.connection)
         .cache_properties(CacheProperties::No)
         .build()
         .await?;

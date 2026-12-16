@@ -88,6 +88,7 @@ impl Default for MonitorGroup {
             backlight_sliders: BacklightSliders::new(state.identity.clone()),
             auto_brightness: AutoBrightnessSwitch {
                 session_bus: BusLink::Connecting,
+                system_bus: BusLink::Connecting,
                 toggle: ToggleControl::default(),
                 state: IndicatorState::from(state.row_key(&NodeName::fixed(AutoBrightness::NAME))),
             },

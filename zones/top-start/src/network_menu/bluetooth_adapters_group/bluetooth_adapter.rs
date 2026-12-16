@@ -12,8 +12,8 @@ use iced::{
 use sottomano_panel_nodes::{
     gamepad_roster::GamepadRoster,
     group_indicators::node_tree::{
-        CardedNode, DrawPlacement, GroupState, IndicatorState, NodeAction, NodeStateMessage,
-        PanelItem, PanelNode, PinState, RestoredStates,
+        BusLink, CardedNode, DrawPlacement, GroupState, IndicatorState, NodeAction,
+        NodeStateMessage, PanelItem, PanelNode, PinState, RestoredStates,
     },
 };
 use sottomano_surfaces::{
@@ -30,6 +30,7 @@ use sottomano_surfaces::{
 };
 use sottomano_system_readings::{
     network_connectivity::bluez_bluetooth::{Bluetooth, BluetoothAdapter},
+    system_protocol_clients::dbus_desktop_buses::SystemBus,
     systemd_units_journal::journal_device_kernel_errors::DeviceKernelErrors,
 };
 use sottomano_toml_config::Config;
@@ -65,6 +66,7 @@ pub struct BluetoothAdapterGroup {
     pub power: AdapterPowerControl,
     pub peripherals: BTreeMap<String, ConnectedPeripheral>,
     pub restored: RestoredStates,
+    pub system_bus: BusLink<SystemBus>,
     pub state: GroupState,
 }
 
@@ -119,7 +121,11 @@ impl BluetoothAdapterGroup {
     }
 
     #[must_use]
-    pub fn new(adapter: BluetoothAdapter, naming: AdapterNaming) -> Self {
+    pub fn new(
+        adapter: BluetoothAdapter,
+        naming: AdapterNaming,
+        system_bus: &BusLink<SystemBus>,
+    ) -> Self {
         let state = GroupState::from(IndicatorGroupIdentity::durable(
             IndicatorGroupFamily::BluetoothAdapters,
             adapter.controller_name.clone(),
@@ -133,10 +139,12 @@ impl BluetoothAdapterGroup {
                 state: row_state(BLUETOOTH_ADAPTER_NAME),
             },
             power: AdapterPowerControl {
+                system_bus: system_bus.clone(),
                 state: row_state(BLUETOOTH_POWER_NAME),
             },
             peripherals: BTreeMap::new(),
             restored: RestoredStates::Unrestored,
+            system_bus: system_bus.clone(),
             state,
         }
     }
@@ -159,6 +167,7 @@ impl BluetoothAdapterGroup {
                     );
                     self.restored.prepare(&mut state);
                     ConnectedPeripheral {
+                        system_bus: self.system_bus.clone(),
                         state,
                         device: device.clone(),
                     }
@@ -425,6 +434,10 @@ impl PanelNode for BluetoothAdapterGroup {
                     restored,
                     self.forward_to_rows(&message, config, clock),
                 ])
+            }
+            BluetoothAdapterMessage::State(message @ NodeStateMessage::BusConnectionChanged(_)) => {
+                self.system_bus.adopt(&message);
+                self.forward_to_rows(&message, config, clock)
             }
             BluetoothAdapterMessage::State(message) => {
                 let changed = self.state.update(message);

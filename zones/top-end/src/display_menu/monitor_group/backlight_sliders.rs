@@ -21,7 +21,7 @@ use sottomano_surfaces::{
 use sottomano_system_commands::screen_brightness_color::clightd_backlight_writes;
 use sottomano_system_readings::{
     screen_brightness_color::{clightd_backlight, clightd_backlight::Backlight},
-    system_protocol_clients::dbus_desktop_buses::SystemBus,
+    system_protocol_clients::dbus_desktop_buses::{SessionBus, SystemBus},
 };
 use sottomano_toml_config::Config;
 
@@ -34,6 +34,7 @@ pub struct BacklightSliders {
     pub group: IndicatorGroupIdentity,
     pub sliders: BTreeMap<String, BacklightSlider>,
     pub restored: RestoredStates,
+    pub session_bus: BusLink<SessionBus>,
     pub system_bus: BusLink<SystemBus>,
 }
 
@@ -65,6 +66,7 @@ impl BacklightSliders {
             group,
             sliders: BTreeMap::new(),
             restored: RestoredStates::default(),
+            session_bus: BusLink::Connecting,
             system_bus: BusLink::Connecting,
         }
     }
@@ -148,18 +150,31 @@ impl BacklightSliders {
                     .for_each(|(_, other)| other.slider.close());
                 NodeAction::None
             }
-            Action::Commit(value) => ControlMessage::commit(
-                "backlight set",
-                value,
-                clightd_backlight_writes::set(serial.clone(), as_percent(value)),
-            )
-            .map(move |control| {
-                BacklightSlidersMessage::Instance(
-                    serial.clone(),
-                    BacklightMessage::Control(control),
+            Action::Commit(value) => {
+                let BusLink::Connected(session_bus) = &self.session_bus else {
+                    return NodeAction::None;
+                };
+                let BusLink::Connected(system_bus) = &self.system_bus else {
+                    return NodeAction::None;
+                };
+                ControlMessage::commit(
+                    "backlight set",
+                    value,
+                    clightd_backlight_writes::set(
+                        session_bus.clone(),
+                        system_bus.clone(),
+                        serial.clone(),
+                        as_percent(value),
+                    ),
                 )
-            })
-            .into(),
+                .map(move |control| {
+                    BacklightSlidersMessage::Instance(
+                        serial.clone(),
+                        BacklightMessage::Control(control),
+                    )
+                })
+                .into()
+            }
             Action::None | Action::Right | Action::Adjust(_) if write_settled => {
                 match &self.system_bus {
                     BusLink::Connected(system_bus) => Task::perform(
@@ -288,6 +303,7 @@ impl PanelNode for BacklightSliders {
                 )
             }
             BacklightSlidersMessage::State(message) => {
+                self.session_bus.adopt(&message);
                 self.system_bus.adopt(&message);
                 self.restored.update(&message);
                 NodeAction::Batch(

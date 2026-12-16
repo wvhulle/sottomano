@@ -164,11 +164,16 @@ impl PanelNode for WireguardTunnel {
         parent_state: Self::ParentState<'_>,
     ) -> NodeAction<WireguardTunnelMessage> {
         match message {
-            WireguardTunnelMessage::Switch(tunnel_switch) => logged_failure_task(
-                format!("NetworkManager VPN {tunnel_switch:?}"),
-                switch_nm_connection(tunnel_switch),
-            )
-            .into(),
+            WireguardTunnelMessage::Switch(tunnel_switch) => {
+                let BusLink::Connected(system_bus) = &self.system_bus else {
+                    return NodeAction::None;
+                };
+                logged_failure_task(
+                    format!("NetworkManager VPN {tunnel_switch:?}"),
+                    switch_nm_connection(system_bus.clone(), tunnel_switch),
+                )
+                .into()
+            }
             WireguardTunnelMessage::Address(delivery) => {
                 self.tunnel_address.receive_pushed(delivery);
                 NodeAction::None

@@ -16,7 +16,7 @@ use sottomano_surfaces::hover_cards::latest_source_value::LatestSourceValue;
 use sottomano_system_readings::{
     Source,
     network_connectivity::{ethernet_connection::Ethernet, wifi_connection::Wifi},
-    system_protocol_clients::dbus_desktop_buses::SessionBus,
+    system_protocol_clients::dbus_desktop_buses::{SessionBus, SystemBus},
     systemd_units_journal::journal_device_kernel_errors::DeviceKernelErrors,
 };
 
@@ -140,12 +140,14 @@ pub struct GamepadGroup {
     pub discovery: DiscoveryGroup,
     pub stored: RestoredStates,
     pub session_bus: BusLink<SessionBus>,
+    pub system_bus: BusLink<SystemBus>,
 }
 
 impl Default for GamepadGroup {
     fn default() -> Self {
         Self {
             session_bus: BusLink::Connecting,
+            system_bus: BusLink::Connecting,
             gamepad_state: GamepadState::default(),
             controller_groups: BTreeMap::new(),
             discovery: DiscoveryGroup::default(),

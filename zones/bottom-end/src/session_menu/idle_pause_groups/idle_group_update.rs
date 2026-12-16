@@ -168,7 +168,9 @@ impl PanelNode for IdlePauseGroups {
             }
             IdlePauseMessage::TimeoutPersisted(stage, control_message)
             | IdlePauseMessage::StageTimer(stage, StageTimerMessage::Control(control_message)) => {
-                let changed = self.chain_state.update_timer(stage, control_message);
+                let changed =
+                    self.chain_state
+                        .update_timer(&self.system_bus, stage, control_message);
                 changed.into()
             }
             IdlePauseMessage::StageTimer(stage, row_message) => {

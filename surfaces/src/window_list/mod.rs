@@ -101,14 +101,10 @@ impl From<Option<&HoverTarget>> for WindowInspection {
 }
 
 impl OutputWindows {
-    pub fn subscription() -> Subscription<OutputWindowsMessage> {
-        WindowList::subscription().map(OutputWindowsMessage::WindowList)
-    }
-
-    pub fn launcher_entry_subscription(
+    pub fn session_bus_subscription(
         session_bus: &SessionBus,
     ) -> Subscription<OutputWindowsMessage> {
-        WindowList::launcher_entry_subscription(session_bus).map(OutputWindowsMessage::WindowList)
+        WindowList::session_bus_subscription(session_bus).map(OutputWindowsMessage::WindowList)
     }
 
     pub fn follow_window_inspection(

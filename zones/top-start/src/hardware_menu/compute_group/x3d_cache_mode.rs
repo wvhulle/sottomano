@@ -222,7 +222,7 @@ impl PanelNode for X3dCacheMode {
                 .into(),
             X3dCacheModeMessage::Pressed => self
                 .preference
-                .press()
+                .press(())
                 .map(X3dCacheModeMessage::Toggle)
                 .into(),
             X3dCacheModeMessage::State(message) => self.state.update(message, parent_state),

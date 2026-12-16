@@ -208,8 +208,10 @@ impl WindowMenuBar {
         if self.switch.menu_bar_use.menu_bar_use == WindowMenuBarUse::Disabled {
             return Subscription::none();
         }
-        let registrar = Subscription::run(appmenu_registrar_server::registrations)
-            .map(WindowMenuBarMessage::RegistrationsChanged);
+        let registrar = Subscription::run_with(session_bus.clone(), |session_bus| {
+            appmenu_registrar_server::registrations(session_bus)
+        })
+        .map(WindowMenuBarMessage::RegistrationsChanged);
         let menu_bar_query = MenuBarQuery {
             session_bus: session_bus.clone(),
             focused_window: self.focused_window.clone(),

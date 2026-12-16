@@ -126,9 +126,14 @@ impl IconToggle {
 }
 
 pub trait ToggleableSource: Source {
+    type ToggleInputs;
+
     #[must_use]
     fn toggled_value(&self) -> Self;
-    fn apply_toggle(&self) -> impl Future<Output = Result<(), Self::SourceError>> + Send + 'static;
+    fn apply_toggle(
+        &self,
+        toggle_inputs: Self::ToggleInputs,
+    ) -> impl Future<Output = Result<(), Self::SourceError>> + Send + 'static;
     fn press_action_text(&self) -> &'static str;
     fn switch_position(&self) -> SwitchPosition;
 }
@@ -205,12 +210,12 @@ impl<S: ToggleableSource> ToggleControl<S> {
         Task::none()
     }
 
-    pub fn press(&mut self) -> Task<ToggleMessage<S>> {
+    pub fn press(&mut self, toggle_inputs: S::ToggleInputs) -> Task<ToggleMessage<S>> {
         let Some(current) = self.sample.get() else {
             return Task::none();
         };
         let expected_value = Arc::new(current.toggled_value());
-        let toggle_applied = current.apply_toggle();
+        let toggle_applied = current.apply_toggle(toggle_inputs);
         self.sample
             .apply_command(CommandOutcome::Applied { expected_value });
         Task::future(toggle_applied).map(|applied| match applied {

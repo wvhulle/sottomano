@@ -10,8 +10,8 @@ use sottomano_panel_nodes::{
     group_indicators::{
         gauge::{Gauge, percent_fill},
         node_tree::{
-            CardedNode, DrawPlacement, GestureResponse, GroupState, IndicatorState, NodeAction,
-            NodeGesture, NodeGestures, NodeStateMessage, PanelItem, PanelNode,
+            BusLink, CardedNode, DrawPlacement, GestureResponse, GroupState, IndicatorState,
+            NodeAction, NodeGesture, NodeGestures, NodeStateMessage, PanelItem, PanelNode,
         },
     },
 };
@@ -42,7 +42,7 @@ use sottomano_system_commands::network_connectivity::bluez_bluetooth_commands::d
 use sottomano_system_readings::{
     battery_power_profiles::upower_battery_state::ChargeStatus,
     network_connectivity::bluez_bluetooth::{ConnectedDevice, DeviceBattery, DeviceKind},
-    system_protocol_clients::journal_follow::unexpired_events,
+    system_protocol_clients::{dbus_desktop_buses::SystemBus, journal_follow::unexpired_events},
     systemd_units_journal::journal_device_kernel_errors::DeviceKernelError,
 };
 use sottomano_toml_config::{Config, severity::Severity};
@@ -130,6 +130,7 @@ pub struct PeripheralRowFromParent<'parent> {
 }
 
 pub struct ConnectedPeripheral {
+    pub system_bus: BusLink<SystemBus>,
     pub device: ConnectedDevice,
     pub state: IndicatorState,
 }
@@ -338,12 +339,23 @@ impl PanelNode for ConnectedPeripheral {
         parent_state: Self::ParentState<'_>,
     ) -> NodeAction<ConnectedPeripheralMessage> {
         match message {
-            ConnectedPeripheralMessage::Disconnect => logged_failure_task(
-                "disconnect Bluetooth device".to_owned(),
-                disconnect_bluetooth_device(self.device.object_path.clone()),
-            )
-            .into(),
-            ConnectedPeripheralMessage::State(message) => self.state.update(message, parent_state),
+            ConnectedPeripheralMessage::Disconnect => {
+                let BusLink::Connected(system_bus) = &self.system_bus else {
+                    return NodeAction::None;
+                };
+                logged_failure_task(
+                    "disconnect Bluetooth device".to_owned(),
+                    disconnect_bluetooth_device(
+                        system_bus.clone(),
+                        self.device.object_path.clone(),
+                    ),
+                )
+                .into()
+            }
+            ConnectedPeripheralMessage::State(message) => {
+                self.system_bus.adopt(&message);
+                self.state.update(message, parent_state)
+            }
         }
     }
 }

@@ -204,8 +204,11 @@ impl UnitSwitch {
                 activity: change.pending_activity(),
             }),
         });
+        let BusLink::Connected(scope_bus) = &self.scope_bus else {
+            return Task::none();
+        };
         let control = UnitControl {
-            unit_scope: self.unit.scope,
+            scope_bus: scope_bus.clone(),
             unit: self.unit.unit_name.clone(),
         };
         Task::perform(control.apply(change), move |change_outcome| {
