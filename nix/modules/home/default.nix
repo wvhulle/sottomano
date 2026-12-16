@@ -143,7 +143,7 @@ in
                   nativeMessagingHosts = [ cfg.shellIntegration.package ];
                   policies.ExtensionSettings."browser-pages@sottomano.work" = {
                     installation_mode = "force_installed";
-                    install_url = "https://addons.mozilla.org/firefox/downloads/latest/sottomano-browser-pages/latest.xpi";
+                    install_url = "https://addons.mozilla.org/firefox/downloads/latest/browser-pages@sottomano.work/latest.xpi";
                     private_browsing = true;
                   };
                 };
