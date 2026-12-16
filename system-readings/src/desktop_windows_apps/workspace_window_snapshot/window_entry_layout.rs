@@ -1,7 +1,10 @@
 use std::cmp::Ordering;
 
 use sottomano_app_integration::{
-    browser::firefox::page_reports::{BrowserPageReports, ReportedBrowserPage},
+    browser::firefox::{
+        firefox_title_brands,
+        page_reports::{BrowserPageReports, ReportedBrowserPage},
+    },
     terminal::{WindowProcesses, shell_label::ShellReports},
     window_caption::{IconCandidate, WindowCaption, WindowGroupKey},
 };
@@ -128,17 +131,26 @@ impl WinEntry {
     }
 }
 
-fn reported_browser_page<'reports>(
+fn reported_firefox_caption(
     window: &CompositorWindow,
-    page_reports: &'reports BrowserPageReports,
-) -> Option<&'reports ReportedBrowserPage> {
+    page_reports: &BrowserPageReports,
+) -> Option<WindowCaption> {
+    let WindowAppId::Reported(app_id) = &window.app_id else {
+        return None;
+    };
+    let title_brands = firefox_title_brands(app_id)?;
     let WindowPid::Reported(browser_pid) = window.pid else {
         return None;
     };
     let WindowTitle::Titled(window_title) = &window.title else {
         return None;
     };
-    page_reports.shown_in_window(browser_pid, window_title)
+    let reported_page: &ReportedBrowserPage =
+        page_reports.shown_in_window(browser_pid, title_brands, window_title)?;
+    Some(WindowCaption::reported_firefox_page(
+        app_id,
+        reported_page.clone(),
+    ))
 }
 
 pub(super) fn win_entry(
@@ -152,8 +164,8 @@ pub(super) fn win_entry(
         .and_then(|shell_pid| shell_reports.terminal_label(shell_pid));
     let caption = match terminal_label {
         Some(terminal_label) => WindowCaption::from(terminal_label),
-        None => match reported_browser_page(window, page_reports) {
-            Some(reported_page) => WindowCaption::from(reported_page.clone()),
+        None => match reported_firefox_caption(window, page_reports) {
+            Some(firefox_caption) => firefox_caption,
             None => WindowCaption::titled_window(&window.app_id, &window.title),
         },
     };

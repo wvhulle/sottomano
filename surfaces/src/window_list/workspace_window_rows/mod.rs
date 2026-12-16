@@ -18,13 +18,15 @@ use sottomano_app_integration::{
     window_caption::{WindowCaption, WindowLabel},
 };
 use sottomano_compositor_model::compositor_window_facts::{Urgency, WindowAppId, WindowPid};
-use sottomano_system_readings::media_playback_audio::pipewire_audio::WindowAudio;
-use sottomano_system_readings::desktop_windows_apps::{
-    kde_job_view_progress::{self, JobProgress},
-    nix_package_facts::{Error as NixFactsError, NixPackageFacts},
-    process_tree_inspection::{Error as ProcessError, Inspection, Process},
-    unity_launcher_badges::{self, LauncherCount, LauncherEntries, LauncherProgress},
-    workspace_window_snapshot,
+use sottomano_system_readings::{
+    desktop_windows_apps::{
+        kde_job_view_progress::{self, JobProgress},
+        nix_package_facts::{Error as NixFactsError, NixPackageFacts},
+        process_tree_inspection::{Error as ProcessError, Inspection, Process},
+        unity_launcher_badges::{self, LauncherCount, LauncherEntries, LauncherProgress},
+        workspace_window_snapshot,
+    },
+    media_playback_audio::pipewire_audio::WindowAudio,
 };
 use sottomano_toml_config::{Config, element_visibility::ElementVisibility};
 use window_process_hover::ProcessHover;
@@ -294,24 +296,24 @@ impl WindowList {
         let audio = match window_config.audio_indicator {
             ElementVisibility::Hidden => WindowSound::Untracked,
             ElementVisibility::Shown => match &window_entry.caption {
-                WindowCaption::Labelled(WindowLabel::FirefoxTab(reported_page)) => {
-                    WindowSound::Tracked(match reported_page.sound {
-                        TabSound::Silent => WindowAudio::Silent,
-                        TabSound::Audible => WindowAudio::Audible,
-                        TabSound::Muted => WindowAudio::Muted,
-                    })
-                }
+                WindowCaption::Labelled(WindowLabel::FirefoxTab {
+                    page: reported_page,
+                    ..
+                }) => WindowSound::Tracked(match reported_page.sound {
+                    TabSound::Silent => WindowAudio::Silent,
+                    TabSound::Audible => WindowAudio::Audible,
+                    TabSound::Muted => WindowAudio::Muted,
+                }),
                 WindowCaption::Labelled(_) | WindowCaption::Unlabelled => process_audio,
             },
         };
         let spectrum = match window_config.audio_waveform {
             ElementVisibility::Hidden => WaveformSpectrum::Uncaptured,
             ElementVisibility::Shown => match &window_entry.caption {
-                WindowCaption::Labelled(WindowLabel::FirefoxTab(reported_page))
-                    if reported_page.sound != TabSound::Audible =>
-                {
-                    WaveformSpectrum::Uncaptured
-                }
+                WindowCaption::Labelled(WindowLabel::FirefoxTab {
+                    page: reported_page,
+                    ..
+                }) if reported_page.sound != TabSound::Audible => WaveformSpectrum::Uncaptured,
                 WindowCaption::Labelled(_) | WindowCaption::Unlabelled => process_spectrum,
             },
         };

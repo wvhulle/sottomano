@@ -194,7 +194,9 @@ impl TryFrom<String> for IndicatorGroupFamily {
 
 impl FromSql<Text, Sqlite> for IndicatorGroupFamily {
     fn from_sql(value: SqliteValue<'_, '_, '_>) -> deserialize::Result<Self> {
-        Ok(Self::try_from(<String as FromSql<Text, Sqlite>>::from_sql(value)?)?)
+        Ok(Self::try_from(
+            <String as FromSql<Text, Sqlite>>::from_sql(value)?,
+        )?)
     }
 }
 
@@ -232,6 +234,8 @@ impl TryFrom<String> for AlertWatch {
 
 impl FromSql<Text, Sqlite> for AlertWatch {
     fn from_sql(value: SqliteValue<'_, '_, '_>) -> deserialize::Result<Self> {
-        Ok(Self::try_from(<String as FromSql<Text, Sqlite>>::from_sql(value)?)?)
+        Ok(Self::try_from(
+            <String as FromSql<Text, Sqlite>>::from_sql(value)?,
+        )?)
     }
 }

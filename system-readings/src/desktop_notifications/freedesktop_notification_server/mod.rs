@@ -10,8 +10,9 @@ use std::{
 
 use futures::{Stream, StreamExt, future, stream};
 use sottomano_ctl::bus_contract::{
-    BROWSER_LAUNCHER_PATH, BROWSER_PAGE_REPORTS_PATH, BUS_NAME, COLOR_SCHEME_SWITCH_PATH, NOTIFICATION_QUIET_MODE_PATH, PANEL_MENU_HINTS_PATH,
-    TERMINAL_COMMAND_REPORTS_PATH, TERMINAL_LAUNCHER_PATH, WINDOW_NOTIFICATIONS_PATH,
+    BROWSER_LAUNCHER_PATH, BROWSER_PAGE_REPORTS_PATH, BUS_NAME, COLOR_SCHEME_SWITCH_PATH,
+    NOTIFICATION_QUIET_MODE_PATH, PANEL_MENU_HINTS_PATH, TERMINAL_COMMAND_REPORTS_PATH,
+    TERMINAL_LAUNCHER_PATH, WINDOW_NOTIFICATIONS_PATH,
 };
 use tokio::sync::{OnceCell, mpsc};
 use tokio_stream::wrappers::ReceiverStream;
@@ -46,8 +47,8 @@ use crate::{
         notification_data::{FocusedWindowPolicy, Residency, ServedBusEvent},
         quiet_requests::{QuietStatus, QuietStatusPublisher},
         sottomano_bus_objects::{
-            BrowserLauncher, BrowserPageReports, ColorSchemeSwitch, NotificationQuietMode, PanelMenuHints, TerminalCommandReports,
-            TerminalLauncher, WindowNotifications,
+            BrowserLauncher, BrowserPageReports, ColorSchemeSwitch, NotificationQuietMode,
+            PanelMenuHints, TerminalCommandReports, TerminalLauncher, WindowNotifications,
         },
     },
     login_session_presence::sender_login_origin::LoginSessionLookup,

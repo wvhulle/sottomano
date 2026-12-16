@@ -1,5 +1,9 @@
 use std::iter::once;
 
+use sottomano_app_integration::{
+    browser::firefox::page_reports::TabSound,
+    window_caption::{WindowCaption, WindowLabel},
+};
 use sottomano_compositor_model::compositor_window_facts::{
     Urgency, WindowFocus, WindowPid, WindowTiling,
 };
@@ -9,11 +13,6 @@ use sottomano_system_readings::{
         workspace_window_snapshot,
     },
     media_playback_audio::pipewire_audio::{WindowAudio, WindowSpectrum},
-};
-
-use sottomano_app_integration::{
-    browser::firefox::page_reports::TabSound,
-    window_caption::{WindowCaption, WindowLabel},
 };
 
 use super::{AudioToggleTarget, WindowListInteraction};
@@ -59,7 +58,10 @@ pub(super) fn audio_toggle_target(
     if extras.audio == WindowSound::Untracked {
         return None;
     }
-    if let WindowCaption::Labelled(WindowLabel::FirefoxTab(reported_page)) = &window_entry.caption
+    if let WindowCaption::Labelled(WindowLabel::FirefoxTab {
+        page: reported_page,
+        ..
+    }) = &window_entry.caption
     {
         return Some(AudioToggleTarget::BrowserTab {
             browser_pid: reported_page.browser_pid,

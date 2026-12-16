@@ -20,7 +20,10 @@ use crate::{
 
 #[must_use]
 pub fn browser_page_sections(window_entry: &WinEntry) -> Vec<Section> {
-    let WindowCaption::Labelled(WindowLabel::FirefoxTab(reported_page)) = &window_entry.caption
+    let WindowCaption::Labelled(WindowLabel::FirefoxTab {
+        page: reported_page,
+        ..
+    }) = &window_entry.caption
     else {
         return Vec::new();
     };

@@ -3,7 +3,6 @@ use std::collections::HashMap;
 use procfs::{ProcError, process::Process};
 use sottomano_ctl::browser_page_reports::OpenBrowserPage;
 
-use super::FIREFOX_BRANDS;
 use crate::split_app_title::title_without_brand;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -123,10 +122,20 @@ impl BrowserPageReports {
     }
 
     #[must_use]
-    pub fn shown_in_window(&self, browser_pid: i32, window_title: &str) -> Option<&ReportedBrowserPage> {
+    pub fn shown_in_window(
+        &self,
+        browser_pid: i32,
+        title_brands: &[&str],
+        window_title: &str,
+    ) -> Option<&ReportedBrowserPage> {
         let reported_pages = self.by_browser.get(&browser_pid)?;
-        let Some(page_title) = title_without_brand(window_title, &FIREFOX_BRANDS) else {
-            tracing::debug!(browser_pid, window_title, "browser window title carries no Firefox brand");
+        let Some(page_title) = title_without_brand(window_title, title_brands) else {
+            tracing::debug!(
+                browser_pid,
+                window_title,
+                ?title_brands,
+                "browser window title carries none of its edition's brands"
+            );
             return None;
         };
         let matching_pages: Vec<&ReportedBrowserPage> = reported_pages
@@ -154,6 +163,9 @@ impl BrowserPageReports {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::browser::firefox::{
+        developer_edition::DEVELOPER_EDITION_TITLE_BRANDS, release::RELEASE_TITLE_BRANDS,
+    };
 
     fn open_page(tab_id: i32, window_title: &str, host: &str) -> OpenBrowserPage {
         OpenBrowserPage {
@@ -173,10 +185,13 @@ mod tests {
         let mut page_reports = BrowserPageReports::default();
         page_reports.record(
             40,
-            vec![open_page(1, "Issues", "github.com"), open_page(2, "Inbox", "mail.example.com")],
+            vec![
+                open_page(1, "Issues", "github.com"),
+                open_page(2, "Inbox", "mail.example.com"),
+            ],
         );
         let matched_page = page_reports
-            .shown_in_window(40, "Issues — Mozilla Firefox")
+            .shown_in_window(40, &RELEASE_TITLE_BRANDS, "Issues — Mozilla Firefox")
             .unwrap();
         assert_eq!(matched_page.site, PageSite::Hosted("github.com".to_owned()));
     }
@@ -185,14 +200,20 @@ mod tests {
     fn window_of_another_browser_matches_nothing() {
         let mut page_reports = BrowserPageReports::default();
         page_reports.record(40, vec![open_page(1, "Issues", "github.com")]);
-        assert_eq!(page_reports.shown_in_window(41, "Issues — Mozilla Firefox"), None);
+        assert_eq!(
+            page_reports.shown_in_window(41, &RELEASE_TITLE_BRANDS, "Issues — Mozilla Firefox"),
+            None
+        );
     }
 
     #[test]
     fn unreported_title_matches_nothing() {
         let mut page_reports = BrowserPageReports::default();
         page_reports.record(40, vec![open_page(1, "Issues", "github.com")]);
-        assert_eq!(page_reports.shown_in_window(40, "Pulls — Mozilla Firefox"), None);
+        assert_eq!(
+            page_reports.shown_in_window(40, &RELEASE_TITLE_BRANDS, "Pulls — Mozilla Firefox"),
+            None
+        );
     }
 
     #[test]
@@ -200,9 +221,15 @@ mod tests {
         let mut page_reports = BrowserPageReports::default();
         page_reports.record(
             40,
-            vec![open_page(1, "Home", "github.com"), open_page(2, "Home", "gitlab.com")],
+            vec![
+                open_page(1, "Home", "github.com"),
+                open_page(2, "Home", "gitlab.com"),
+            ],
         );
-        assert_eq!(page_reports.shown_in_window(40, "Home — Mozilla Firefox"), None);
+        assert_eq!(
+            page_reports.shown_in_window(40, &RELEASE_TITLE_BRANDS, "Home — Mozilla Firefox"),
+            None
+        );
     }
 
     #[test]
@@ -211,7 +238,11 @@ mod tests {
         page_reports.record(40, vec![open_page(1, "Issues", "github.com")]);
         assert!(
             page_reports
-                .shown_in_window(40, "Issues — Mozilla Firefox Private Browsing")
+                .shown_in_window(
+                    40,
+                    &RELEASE_TITLE_BRANDS,
+                    "Issues — Mozilla Firefox Private Browsing"
+                )
                 .is_some()
         );
     }
@@ -222,8 +253,26 @@ mod tests {
         page_reports.record(40, vec![open_page(1, "Issues", "github.com")]);
         assert!(
             page_reports
-                .shown_in_window(40, "Issues — Firefox Developer Edition")
+                .shown_in_window(
+                    40,
+                    &DEVELOPER_EDITION_TITLE_BRANDS,
+                    "Issues — Firefox Developer Edition"
+                )
                 .is_some()
+        );
+    }
+
+    #[test]
+    fn developer_edition_title_matches_nothing_under_release_brands() {
+        let mut page_reports = BrowserPageReports::default();
+        page_reports.record(40, vec![open_page(1, "Issues", "github.com")]);
+        assert_eq!(
+            page_reports.shown_in_window(
+                40,
+                &RELEASE_TITLE_BRANDS,
+                "Issues — Firefox Developer Edition"
+            ),
+            None
         );
     }
 
