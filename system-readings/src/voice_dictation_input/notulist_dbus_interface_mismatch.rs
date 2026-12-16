@@ -1,9 +1,10 @@
 use futures::{Stream, StreamExt};
+use notulist_client::{DICTATION_INTERFACE, DictationInterfaceOffer};
 
 use crate::{
     PushedSource, Source,
-    system_protocol_clients::dbus_desktop_buses::{BusReadError, InterfaceOffer, SessionBus},
-    voice_dictation_input::notulist_interface_offers,
+    system_protocol_clients::dbus_desktop_buses::{BusReadError, SessionBus},
+    voice_dictation_input::{NotulistInterfaces, notulist_interface_offers},
 };
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -24,16 +25,15 @@ impl PushedSource for NotulistInterfaceMismatch {
         session_bus: SessionBus,
     ) -> impl Stream<Item = Result<Self, Self::SourceError>> + Send + 'static {
         notulist_interface_offers(session_bus.connection).map(|offer| match offer {
-            Some(Ok(InterfaceOffer::OtherVersionsOffered {
-                expected_interface,
+            NotulistInterfaces::Offered(DictationInterfaceOffer::OtherVersionsOffered {
                 offered_versions,
-            })) => Ok(NotulistInterfaceMismatch {
-                expected_interface,
+            }) => Ok(NotulistInterfaceMismatch {
+                expected_interface: DICTATION_INTERFACE.to_owned(),
                 offered_versions,
             }),
-            Some(Ok(InterfaceOffer::ExpectedInterfaceOffered) | Err(_)) | None => {
-                Err(BusReadError::Absent)
-            }
+            NotulistInterfaces::Offered(DictationInterfaceOffer::ExpectedVersionOffered)
+            | NotulistInterfaces::Unreadable
+            | NotulistInterfaces::NotRunning => Err(BusReadError::Absent),
         })
     }
 }

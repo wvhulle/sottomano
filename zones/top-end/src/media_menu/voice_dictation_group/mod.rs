@@ -21,7 +21,7 @@ use corredo::{
     theming::text_color,
 };
 use iced::Element;
-use notulist_client::{DictationEngine, EngineState};
+use notulist_client::{DictationEngine, EngineState, ModelOrigin};
 use sottomano_panel_nodes::group_indicators::{
     node_tree::{
         AlertDeclaration, DrawPlacement, GroupState, IndicatorState, NodeStateMessage, PanelNode,
@@ -101,9 +101,10 @@ impl VoiceRowFromParent<'_> {
     }
 
     pub(super) fn model_repository(&self) -> Option<String> {
-        self.loaded_engine()
-            .map(|engine| engine.model_repository.clone())
-            .filter(|repository| !repository.is_empty())
+        match ModelOrigin::from(self.loaded_engine()?) {
+            ModelOrigin::HuggingFaceRepository(repository) => Some(repository),
+            ModelOrigin::LocalFile => None,
+        }
     }
 }
 

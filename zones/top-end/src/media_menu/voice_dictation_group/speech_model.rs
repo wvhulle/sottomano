@@ -5,7 +5,7 @@ use corredo::{
     theming::text_color,
 };
 use iced::{Element, widget::Space};
-use notulist_client::{DictationEngine, EngineState, ModelLoadError};
+use notulist_client::{DictationEngine, EngineState, ModelLoadError, ModelOrigin, SpokenLanguages};
 use sottomano_panel_nodes::{
     group_indicators::{
         indicator_alert::NodeAlert,
@@ -79,20 +79,24 @@ fn model_rows(engine: &DictationEngine) -> impl Iterator<Item = LabeledValue> {
     [
         non_empty(&engine.model).map(|speech_model| LabeledValue::new("Model", speech_model)),
         non_empty(&engine.model_size).map(|model_size| LabeledValue::new("Size", model_size)),
-        Some(LabeledValue::new("Languages", spoken_languages(engine))),
+        Some(LabeledValue::new(
+            "Languages",
+            SpokenLanguages::from(engine).to_string(),
+        )),
         non_empty(&engine.speech_detection_model)
             .map(|detection_model| LabeledValue::new("Speech detection", detection_model)),
         non_empty(&engine.model_path).map(|model_file| LabeledValue::new("File", model_file)),
-        non_empty(&engine.model_repository).map(|repository| {
-            LabeledValue::new(
+        match ModelOrigin::from(engine) {
+            ModelOrigin::HuggingFaceRepository(repository) => Some(LabeledValue::new(
                 "Repository",
                 ValueCell::BrandedLink {
-                    label: repository.to_owned(),
                     url: format!("{HUGGING_FACE_SITE}/{repository}"),
+                    label: repository,
                     glyph: SimpleIcon::HuggingFace.into(),
                 },
-            )
-        }),
+            )),
+            ModelOrigin::LocalFile => None,
+        },
         non_empty(&engine.model_license)
             .map(|model_license| LabeledValue::new("License", model_license)),
         non_empty(&engine.model_quantization)
@@ -174,14 +178,6 @@ pub fn model_load_error_rows(load_error: &ModelLoadError) -> Vec<LabeledValue> {
 
 pub fn non_empty(text: &str) -> Option<&str> {
     Some(text).filter(|text| !text.is_empty())
-}
-
-fn spoken_languages(engine: &DictationEngine) -> String {
-    match (engine.languages.is_empty(), engine.multilingual) {
-        (false, _) => engine.languages.join(", "),
-        (true, true) => "any".to_owned(),
-        (true, false) => "en".to_owned(),
-    }
 }
 
 pub struct SpeechModel {

@@ -8,7 +8,7 @@ use std::{
 use futures::{Stream, StreamExt, TryFutureExt, stream};
 use zbus::{
     ObjectPath, OwnedVariant,
-    fdo::{self, DBusProxy, IntrospectableProxy},
+    fdo::{self, DBusProxy},
     names::BusName,
     object_server::Interface,
 };
@@ -208,72 +208,6 @@ async fn owner_changes(
             )
         });
     Ok(stream::iter([owned]).chain(changes).map(Ok))
-}
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub enum InterfaceOffer {
-    ExpectedInterfaceOffered,
-    OtherVersionsOffered {
-        expected_interface: String,
-        offered_versions: Vec<String>,
-    },
-}
-
-#[must_use]
-pub fn interface_offer_among<'names>(
-    expected_interface: &str,
-    offered_interface_names: impl IntoIterator<Item = &'names str>,
-) -> InterfaceOffer {
-    let interface_family =
-        expected_interface.trim_end_matches(|character: char| character.is_ascii_digit());
-    let mut offered_versions = Vec::new();
-    for offered_name in offered_interface_names {
-        if offered_name == expected_interface {
-            return InterfaceOffer::ExpectedInterfaceOffered;
-        }
-        let same_family =
-            offered_name
-                .strip_prefix(interface_family)
-                .is_some_and(|version_suffix| {
-                    version_suffix
-                        .chars()
-                        .all(|character| character.is_ascii_digit())
-                });
-        if same_family {
-            offered_versions.push(offered_name.to_owned());
-        }
-    }
-    InterfaceOffer::OtherVersionsOffered {
-        expected_interface: expected_interface.to_owned(),
-        offered_versions,
-    }
-}
-
-pub async fn introspected_interface_offer(
-    connection: &zbus::Connection,
-    bus_name: &'static str,
-    object_path: &'static str,
-    expected_interface: &str,
-) -> Result<InterfaceOffer, BusReadError> {
-    let introspection = IntrospectableProxy::builder(connection)
-        .destination(bus_name)
-        .path(object_path)
-        .build()
-        .await?;
-    let introspection_xml = introspection.introspect().await?;
-    let object_node =
-        zbus_xml::Node::from_reader(introspection_xml.as_bytes()).map_err(|parse_error| {
-            BusReadError::UnexpectedReply(format!("{bus_name}: introspection: {parse_error}"))
-        })?;
-    let offered_names: Vec<String> = object_node
-        .interfaces()
-        .iter()
-        .map(|interface| interface.name().to_string())
-        .collect();
-    Ok(interface_offer_among(
-        expected_interface,
-        offered_names.iter().map(String::as_str),
-    ))
 }
 
 pub async fn serve_object<Object: Interface>(

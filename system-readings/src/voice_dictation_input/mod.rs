@@ -7,33 +7,53 @@ pub mod notulist_dbus_pipeline_activity;
 
 use futures::{Stream, StreamExt, TryFutureExt, stream};
 use futures_rx::RxExt;
-use notulist_client::{DICTATION_BUS_NAME, DICTATION_INTERFACE, DICTATION_OBJECT_PATH};
+use notulist_client::{
+    DICTATION_BUS_NAME, DictationInterfaceOffer, DictationIntrospectionError,
+    dictation_interface_offer,
+};
 
 use crate::{
     Source,
     backing_service_availability::{Availability, AvailabilityStreams},
-    system_protocol_clients::dbus_desktop_buses::{
-        BusReadError, InterfaceOffer, SessionBus, introspected_interface_offer, name_owned,
-    },
+    system_protocol_clients::dbus_desktop_buses::{BusReadError, SessionBus, name_owned},
 };
+
+impl From<DictationIntrospectionError> for BusReadError {
+    fn from(introspection_error: DictationIntrospectionError) -> Self {
+        match introspection_error {
+            DictationIntrospectionError::Bus(bus_error) => Self::from(bus_error),
+            DictationIntrospectionError::IntrospectionRefused(refusal) => Self::from(refusal),
+            DictationIntrospectionError::MalformedXml(parse_error) => Self::UnexpectedReply(
+                format!("{DICTATION_BUS_NAME}: introspection: {parse_error}"),
+            ),
+        }
+    }
+}
+
+enum NotulistInterfaces {
+    NotRunning,
+    Offered(DictationInterfaceOffer),
+    Unreadable,
+}
 
 fn notulist_interface_offers(
     session: zbus::Connection,
-) -> impl Stream<Item = Option<Result<InterfaceOffer, BusReadError>>> + Send {
+) -> impl Stream<Item = NotulistInterfaces> + Send {
     name_owned(session.clone(), DICTATION_BUS_NAME).switch_map(move |owner_availability| {
         let session = session.clone();
         stream::once(async move {
             match owner_availability {
-                Availability::Available => Some(
-                    introspected_interface_offer(
-                        &session,
-                        DICTATION_BUS_NAME,
-                        DICTATION_OBJECT_PATH,
-                        DICTATION_INTERFACE,
-                    )
-                    .await,
-                ),
-                Availability::Unavailable => None,
+                Availability::Available => match dictation_interface_offer(&session).await {
+                    Ok(offer) => NotulistInterfaces::Offered(offer),
+                    Err(introspection_error) => {
+                        tracing::warn!(
+                            error = %BusReadError::from(introspection_error),
+                            "could not introspect notulist"
+                        );
+                        NotulistInterfaces::Unreadable
+                    }
+                },
+                Availability::Unavailable => NotulistInterfaces::NotRunning,
             }
         })
     })
@@ -53,10 +73,12 @@ where
     let session = session_bus.connection;
     notulist_interface_offers(session.clone())
         .map(|offer| match offer {
-            Some(Ok(InterfaceOffer::ExpectedInterfaceOffered) | Err(_)) => Availability::Available,
-            Some(Ok(InterfaceOffer::OtherVersionsOffered { .. })) | None => {
-                Availability::Unavailable
-            }
+            NotulistInterfaces::Offered(DictationInterfaceOffer::ExpectedVersionOffered)
+            | NotulistInterfaces::Unreadable => Availability::Available,
+            NotulistInterfaces::Offered(DictationInterfaceOffer::OtherVersionsOffered {
+                ..
+            })
+            | NotulistInterfaces::NotRunning => Availability::Unavailable,
         })
         .while_available(
             move || {

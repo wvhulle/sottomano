@@ -22,5 +22,4 @@ pub mod steam_client_pages;
 pub mod systemd_units_journal;
 pub mod virtualbox_machines;
 pub mod vmware_machines;
-pub mod voice_dictation_input;
 pub mod waydroid_container;

@@ -3,7 +3,7 @@ use corredo::{
     theming::text_color,
 };
 use iced::{Element, widget::Space};
-use notulist_client::DictationEngine;
+use notulist_client::{DictationEngine, InferenceDevice};
 use sottomano_panel_nodes::group_indicators::node_tree::{
     CardedNode, DrawPlacement, GroupState, IndicatorState, NodeAction, NodeStateMessage, NodeValue,
     PanelItem, PanelNode,
@@ -30,31 +30,6 @@ use super::{
     INFERENCE_HARDWARE_NAME, VoiceRowFromParent,
     speech_model::{NOTULIST_ENGINE_GLYPH, non_empty},
 };
-
-impl From<&DictationEngine> for InferenceDevice {
-    fn from(engine: &DictationEngine) -> Self {
-        let backend = engine.compute_device.as_str();
-        let device_name = engine.compute_device_name.as_str();
-        let mentions = |vendor_words: &[&str]| {
-            vendor_words
-                .iter()
-                .any(|vendor_word| device_name.contains(vendor_word))
-        };
-        if backend.starts_with("CUDA") || mentions(&["NVIDIA", "GeForce"]) {
-            InferenceDevice::NvidiaGpu
-        } else if backend.starts_with("Metal") {
-            InferenceDevice::AppleGpu
-        } else if mentions(&["AMD", "Radeon"]) {
-            InferenceDevice::AmdGpu
-        } else if mentions(&["Intel"]) {
-            InferenceDevice::IntelGpu
-        } else if device_name.is_empty() {
-            InferenceDevice::Processor
-        } else {
-            InferenceDevice::OtherGpu
-        }
-    }
-}
 
 fn inference_hardware_rows(engine: &DictationEngine) -> impl Iterator<Item = LabeledValue> {
     [
@@ -89,16 +64,6 @@ fn inference_device_glyph(engine: &DictationEngine) -> IconGlyph {
         InferenceDevice::OtherGpu => Phosphor::GraphicsCard(Weight::Regular).into(),
         InferenceDevice::Processor => Phosphor::Cpu(Weight::Regular).into(),
     }
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum InferenceDevice {
-    NvidiaGpu,
-    AppleGpu,
-    AmdGpu,
-    IntelGpu,
-    OtherGpu,
-    Processor,
 }
 
 pub struct InferenceHardware {

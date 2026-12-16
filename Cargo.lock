@@ -4121,12 +4121,13 @@ dependencies = [
 [[package]]
 name = "notulist-client"
 version = "0.0.1"
-source = "git+https://codeberg.org/wvhulle/notulist?branch=main#f7f5f2f5ad9046a794bad19b1278a817ad96100c"
+source = "git+https://codeberg.org/wvhulle/notulist?branch=main#848a5bcab178a2770c2e6f19aa66d34fd9d413c1"
 dependencies = [
  "futures-util",
  "serde",
  "thiserror 1.0.69",
  "zbus 6.6.0",
+ "zbus_xml",
 ]
 
 [[package]]
@@ -5877,12 +5878,11 @@ checksum = "33f4fe9184a62d842c9ef383018f3306d8ba224fd9d836f56d7288308847c256"
 [[package]]
 name = "situo-client"
 version = "0.1.0"
-source = "git+https://codeberg.org/wvhulle/situo?branch=main#2bf0b5172c8b2b277534c823c4782db072206b5a"
+source = "git+https://codeberg.org/wvhulle/situo?branch=main#db0332b72501498d9937aa144c651afc984b4d33"
 dependencies = [
  "futures",
  "geographiclib-rs",
  "jiff",
- "pin-project-lite",
  "serde",
  "uom",
  "zbus 6.6.0",

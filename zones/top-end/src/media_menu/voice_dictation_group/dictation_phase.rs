@@ -6,7 +6,7 @@ use corredo::{
 };
 use iced::Element;
 use notulist_client::{
-    DictationCommand, DictationError, DictationPhase, MicrophoneOpenError, MicrophoneSilence,
+    DictationError, DictationPhase, DictationProxy, MicrophoneOpenError, MicrophoneSilence,
 };
 use sottomano_panel_nodes::group_indicators::{
     indicator_alert::NodeAlert,
@@ -35,7 +35,6 @@ use sottomano_surfaces::{
         status_look::{Activity, StatusLook},
     },
 };
-use sottomano_system_commands::voice_dictation_input::notulist_dictation_commands::send_dictation_command;
 use sottomano_system_readings::{
     Source, system_protocol_clients::dbus_desktop_buses::SessionBus,
     voice_dictation_input::notulist_dbus_dictation::NotulistDictation,
@@ -280,7 +279,7 @@ impl PanelNode for DictationPhaseSwitch {
                 };
                 let session_bus = session_bus.connection.clone();
                 logged_failure_task("notulist toggle recording".to_owned(), async move {
-                    send_dictation_command(&session_bus, DictationCommand::Toggle).await
+                    DictationProxy::new(&session_bus).await?.toggle().await
                 })
                 .into()
             }
