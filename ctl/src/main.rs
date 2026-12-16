@@ -68,7 +68,7 @@ enum ShellAction {
 enum TerminalAction {
     #[command(
         about = "Open a terminal window in the working directory of the focused or last focused \
-                 terminal."
+                 terminal. Exits with status 1 when no sottomano shell is running."
     )]
     Open,
 }
@@ -90,7 +90,17 @@ async fn main() -> Result<ExitCode, ControlFailure> {
     let command_line = ControlCommandLine::parse();
     let connection = match reach_session_bus().await? {
         SessionBusReach::Reached(connection) => connection,
-        SessionBusReach::Absent => return Ok(ExitCode::SUCCESS),
+        SessionBusReach::Absent => {
+            return Ok(match command_line.area {
+                ControlArea::Terminal { .. } => ExitCode::FAILURE,
+                ControlArea::Shell { .. }
+                | ControlArea::Notify(_)
+                | ControlArea::Close(_)
+                | ControlArea::Quiet(_)
+                | ControlArea::Appearance(_)
+                | ControlArea::Menus(_) => ExitCode::SUCCESS,
+            });
+        }
     };
     match command_line.area {
         ControlArea::Shell {
@@ -98,7 +108,7 @@ async fn main() -> Result<ExitCode, ControlFailure> {
         } => report.send(&connection).await?,
         ControlArea::Terminal {
             terminal_action: TerminalAction::Open,
-        } => open_terminal_beside_focus(&connection).await?,
+        } => return Ok(open_terminal_beside_focus(&connection).await?),
         ControlArea::Notify(notify) => notify.send(&connection).await?,
         ControlArea::Close(close) => close.send(&connection).await?,
         ControlArea::Quiet(quiet) => return Ok(quiet.send(&connection).await?),
