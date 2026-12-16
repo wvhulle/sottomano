@@ -384,7 +384,8 @@ impl PanelNode for TrayGroup {
                 id,
             } => self.menu_item_clicked(address, menu_path, id),
             TrayMessage::State(
-                message @ (NodeStateMessage::Restore(_) | NodeStateMessage::Buses(_)),
+                message
+                @ (NodeStateMessage::Restore(_) | NodeStateMessage::BusConnectionChanged(_)),
             ) => {
                 self.stored.update(&message);
                 let restored = self.state.update(message.clone());

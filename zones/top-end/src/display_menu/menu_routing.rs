@@ -14,7 +14,7 @@ use sottomano_surfaces::{
     hover_cards::{IndicatorKey, hover_card_body::shown_hover_card::HoverCard},
     indicator_group_identity::{IndicatorGroupFamily, NodeName},
 };
-use sottomano_system_readings::system_protocol_clients::dbus_desktop_buses::DesktopBuses;
+use sottomano_system_readings::system_protocol_clients::dbus_desktop_buses::SystemBus;
 use sottomano_toml_config::Config;
 
 use super::{
@@ -44,8 +44,8 @@ impl DisplayMenu {
         DarkModeGroup::load().map(DisplayMenuMessage::DarkMode)
     }
 
-    pub fn bus_subscription(&self, buses: &DesktopBuses) -> Subscription<DisplayMenuMessage> {
-        DarkModeGroup::resume_subscription(buses).map(DisplayMenuMessage::DarkMode)
+    pub fn bus_subscription(&self, system_bus: &SystemBus) -> Subscription<DisplayMenuMessage> {
+        DarkModeGroup::resume_subscription(system_bus).map(DisplayMenuMessage::DarkMode)
     }
 
     #[must_use]

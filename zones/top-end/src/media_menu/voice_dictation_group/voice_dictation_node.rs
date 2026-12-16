@@ -319,7 +319,8 @@ impl PanelNode for VoiceDictationGroup {
                 .update(message, config, clock, &self.state)
                 .map(VoiceDictationMessage::OutputProblems),
             VoiceDictationMessage::State(
-                message @ (NodeStateMessage::Restore(_) | NodeStateMessage::Buses(_)),
+                message
+                @ (NodeStateMessage::Restore(_) | NodeStateMessage::BusConnectionChanged(_)),
             ) => {
                 self.session_bus.adopt(&message);
 

@@ -58,7 +58,7 @@ pub enum MobileModemsMessage {
 impl Default for MobileModems {
     fn default() -> Self {
         Self {
-            system_bus: BusLink::Disconnected,
+            system_bus: BusLink::Connecting,
             discovery: LatestSourceValue::default(),
             modems: BTreeMap::new(),
             restored: RestoredStates::Unrestored,

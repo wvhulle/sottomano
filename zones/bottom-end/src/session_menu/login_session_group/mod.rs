@@ -86,10 +86,10 @@ impl Default for LoginSessionGroup {
         ));
         let row_state = |name| IndicatorState::from(state.row_key(&NodeName::fixed(name)));
         Self {
-            system_bus: BusLink::Disconnected,
+            system_bus: BusLink::Connecting,
             identity: LatestSourceValue::default(),
             kernel: KernelRow {
-                system_bus: BusLink::Disconnected,
+                system_bus: BusLink::Connecting,
                 system: LatestSourceValue::default(),
                 state: row_state(KERNEL_NAME),
             },
@@ -97,7 +97,7 @@ impl Default for LoginSessionGroup {
                 state: row_state(SEAT_NAME),
             },
             login: LoginRow {
-                system_bus: BusLink::Disconnected,
+                system_bus: BusLink::Connecting,
                 session: LatestSourceValue::default(),
                 state: row_state(LOGIN_NAME),
             },
@@ -105,7 +105,7 @@ impl Default for LoginSessionGroup {
                 state: row_state(ACCOUNT_NAME),
             },
             service_manager: ServiceManagerRow {
-                session_bus: BusLink::Disconnected,
+                session_bus: BusLink::Connecting,
                 service_manager: LatestSourceValue::default(),
                 state: row_state(SERVICE_MANAGER_NAME),
             },
@@ -115,7 +115,7 @@ impl Default for LoginSessionGroup {
                 state: row_state(COMPOSITOR_NAME),
             },
             desktop_services: DesktopServicesRow {
-                session_bus: BusLink::Disconnected,
+                session_bus: BusLink::Connecting,
                 graphical_target: LatestSourceValue::default(),
                 state: row_state(DESKTOP_SERVICES_NAME),
             },
@@ -379,7 +379,8 @@ impl PanelNode for LoginSessionGroup {
                 .update(message, config, clock, &self.state)
                 .map(LoginSessionMessage::DesktopServices),
             LoginSessionMessage::State(
-                message @ (NodeStateMessage::Restore(_) | NodeStateMessage::Buses(_)),
+                message
+                @ (NodeStateMessage::Restore(_) | NodeStateMessage::BusConnectionChanged(_)),
             ) => {
                 self.system_bus.adopt(&message);
 

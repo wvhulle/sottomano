@@ -76,7 +76,7 @@ impl Default for PendingUpgradesGroup {
         };
         let row_state = |name| IndicatorState::from(state.row_key(&NodeName::fixed(name)));
         Self {
-            system_bus: BusLink::Disconnected,
+            system_bus: BusLink::Connecting,
             firmware: LatestSourceValue::default(),
             available_upgrades: AvailableUpgrades {
                 state: row_state(available_upgrades::AVAILABLE_UPGRADES_NAME),
@@ -291,7 +291,8 @@ impl PanelNode for PendingUpgradesGroup {
                 .update(message, config, clock, &self.state)
                 .map(PendingUpgradesMessage::FirmwareUpgrades),
             PendingUpgradesMessage::State(
-                message @ (NodeStateMessage::Restore(_) | NodeStateMessage::Buses(_)),
+                message
+                @ (NodeStateMessage::Restore(_) | NodeStateMessage::BusConnectionChanged(_)),
             ) => {
                 self.system_bus.adopt(&message);
 

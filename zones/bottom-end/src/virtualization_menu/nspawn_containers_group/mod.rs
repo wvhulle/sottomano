@@ -70,7 +70,7 @@ fn nspawn_glyph() -> IconGlyph {
 impl Default for NspawnContainersGroup {
     fn default() -> Self {
         Self {
-            system_bus: BusLink::Disconnected,
+            system_bus: BusLink::Connecting,
             readout: LatestSourceValue::default(),
             containers: BTreeMap::new(),
             restored: RestoredStates::default(),
@@ -256,7 +256,8 @@ impl PanelNode for NspawnContainersGroup {
                     .map(move |message| NspawnContainersMessage::Container(name.clone(), message))
             }
             NspawnContainersMessage::State(
-                message @ (NodeStateMessage::Restore(_) | NodeStateMessage::Buses(_)),
+                message
+                @ (NodeStateMessage::Restore(_) | NodeStateMessage::BusConnectionChanged(_)),
             ) => {
                 self.system_bus.adopt(&message);
 

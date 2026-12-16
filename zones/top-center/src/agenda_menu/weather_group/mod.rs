@@ -92,7 +92,7 @@ impl Default for WeatherGroup {
             ..row_state(name)
         };
         Self {
-            system_bus: BusLink::Disconnected,
+            system_bus: BusLink::Connecting,
             pollen: LatestSourceValue::default(),
             weather_location: WeatherLocation {
                 state: row_state(LocationUpdate::NAME),
@@ -373,7 +373,8 @@ impl PanelNode for WeatherGroup {
                 .update(message, config, clock, &self.state)
                 .map(WeatherMessage::PollenSource),
             WeatherMessage::State(
-                message @ (NodeStateMessage::Restore(_) | NodeStateMessage::Buses(_)),
+                message
+                @ (NodeStateMessage::Restore(_) | NodeStateMessage::BusConnectionChanged(_)),
             ) => {
                 self.system_bus.adopt(&message);
 

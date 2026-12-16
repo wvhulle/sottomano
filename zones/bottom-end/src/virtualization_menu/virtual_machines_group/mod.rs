@@ -70,7 +70,7 @@ fn machines_glyph() -> IconGlyph {
 impl Default for VirtualMachinesGroup {
     fn default() -> Self {
         Self {
-            system_bus: BusLink::Disconnected,
+            system_bus: BusLink::Connecting,
             readout: LatestSourceValue::default(),
             machines: BTreeMap::new(),
             restored: RestoredStates::default(),
@@ -260,7 +260,8 @@ impl PanelNode for VirtualMachinesGroup {
                     .map(move |message| VirtualMachinesMessage::Machine(name.clone(), message))
             }
             VirtualMachinesMessage::State(
-                message @ (NodeStateMessage::Restore(_) | NodeStateMessage::Buses(_)),
+                message
+                @ (NodeStateMessage::Restore(_) | NodeStateMessage::BusConnectionChanged(_)),
             ) => {
                 self.system_bus.adopt(&message);
 

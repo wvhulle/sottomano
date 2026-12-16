@@ -78,7 +78,7 @@ impl WallpaperGroup {
         ));
         let row_state = |name| IndicatorState::from(state.row_key(&NodeName::fixed(name)));
         Self {
-            system_bus: BusLink::Disconnected,
+            system_bus: BusLink::Connecting,
             lookup: LatestSourceValue::keyed_by_secret(&secrets.unsplash_access_key),
             unsplash_key: secrets.unsplash_access_key.clone(),
             wallpaper_lookup: WallpaperLookup {
@@ -360,7 +360,8 @@ impl PanelNode for WallpaperGroup {
                 .update(message, config, clock, &self.state)
                 .map(WallpaperMessage::WallpaperPhoto),
             WallpaperMessage::State(
-                message @ (NodeStateMessage::Restore(_) | NodeStateMessage::Buses(_)),
+                message
+                @ (NodeStateMessage::Restore(_) | NodeStateMessage::BusConnectionChanged(_)),
             ) => {
                 self.system_bus.adopt(&message);
 

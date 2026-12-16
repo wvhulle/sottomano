@@ -401,7 +401,8 @@ impl PanelNode for SteamGame {
                 .update(message, config, clock, &self.state)
                 .map(SteamGameMessage::StorePage),
             SteamGameMessage::State(
-                message @ (NodeStateMessage::Restore(_) | NodeStateMessage::Buses(_)),
+                message
+                @ (NodeStateMessage::Restore(_) | NodeStateMessage::BusConnectionChanged(_)),
             ) => {
                 let restored = self.state.update(message.clone());
                 NodeAction::Batch(vec![

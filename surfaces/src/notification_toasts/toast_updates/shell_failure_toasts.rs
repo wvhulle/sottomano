@@ -6,6 +6,7 @@ use sottomano_compositor_model::compositor_requests::CompositorRequestFailure;
 use sottomano_system_readings::{
     desktop_notifications::notification_data::{NotificationBody, NotificationData, close_reason},
     source_loops::ChangeWatchFailure,
+    system_protocol_clients::bus_connection_lifecycle::{BusConnectionLoss, MessageBus},
 };
 use sottomano_toml_config::{Config, LoadError, severity::Severity};
 
@@ -108,6 +109,27 @@ impl<Routed: ToastLayerHost> NotificationLayer<Routed> {
                 Routed::from(PopupMessage::CopyText(problem.to_string())),
             )
             .with_body(html! { (problem) }),
+        )
+    }
+
+    #[must_use]
+    pub fn bus_connection_lost_toast(
+        &self,
+        bus: MessageBus,
+        loss: &BusConnectionLoss,
+        raised_at: SystemTime,
+    ) -> ToastContent<Routed> {
+        let summary = format!("{bus} connection lost");
+        self.ongoing_content(
+            OngoingToast::new(
+                Cow::Owned(summary),
+                OngoingKey::BusConnection(bus),
+                Severity::Critical,
+                Cow::Owned(loss.to_string()),
+                raised_at,
+                Routed::from(PopupMessage::CopyText(loss.to_string())),
+            )
+            .with_body(html! { (loss) br; "Services → Message buses reconnects it." }),
         )
     }
 

@@ -11,6 +11,7 @@ use sottomano_system_readings::{
         },
         spec_hints::SoundRequest,
     },
+    system_protocol_clients::bus_connection_lifecycle::MessageBus,
 };
 use sottomano_toml_config::severity::Severity;
 
@@ -112,6 +113,7 @@ pub enum OngoingKey {
     },
     ConfigFile,
     IconTheme,
+    BusConnection(MessageBus),
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

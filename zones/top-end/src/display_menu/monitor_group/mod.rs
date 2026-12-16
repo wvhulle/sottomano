@@ -83,11 +83,11 @@ impl Default for MonitorGroup {
             ..GroupState::from(IndicatorGroupIdentity::sole(IndicatorGroupFamily::Monitor))
         };
         Self {
-            system_bus: BusLink::Disconnected,
+            system_bus: BusLink::Connecting,
             backlights: LatestSourceValue::default(),
             backlight_sliders: BacklightSliders::new(state.identity.clone()),
             auto_brightness: AutoBrightnessSwitch {
-                session_bus: BusLink::Disconnected,
+                session_bus: BusLink::Connecting,
                 toggle: ToggleControl::default(),
                 state: IndicatorState::from(state.row_key(&NodeName::fixed(AutoBrightness::NAME))),
             },
@@ -360,7 +360,8 @@ impl PanelNode for MonitorGroup {
                 .update(message, config, clock, &self.state)
                 .map(MonitorMessage::AutoBrightness),
             MonitorMessage::State(
-                message @ (NodeStateMessage::Restore(_) | NodeStateMessage::Buses(_)),
+                message
+                @ (NodeStateMessage::Restore(_) | NodeStateMessage::BusConnectionChanged(_)),
             ) => {
                 self.system_bus.adopt(&message);
 

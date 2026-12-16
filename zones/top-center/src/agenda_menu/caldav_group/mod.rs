@@ -78,7 +78,7 @@ impl CaldavGroup {
             ..IndicatorState::from(state.row_key(&NodeName::fixed(name)))
         };
         Self {
-            system_bus: BusLink::Disconnected,
+            system_bus: BusLink::Connecting,
             password: secrets.caldav_password.clone(),
             upcoming_events: UpcomingEvents {
                 events: LatestSourceValue::keyed_by_secret(&secrets.caldav_password),
@@ -264,7 +264,8 @@ impl PanelNode for CaldavGroup {
                 .update(message, config, clock, &self.state)
                 .map(CaldavMessage::OpenTasks),
             CaldavMessage::State(
-                message @ (NodeStateMessage::Restore(_) | NodeStateMessage::Buses(_)),
+                message
+                @ (NodeStateMessage::Restore(_) | NodeStateMessage::BusConnectionChanged(_)),
             ) => {
                 self.system_bus.adopt(&message);
 

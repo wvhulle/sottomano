@@ -93,7 +93,7 @@ async fn inhibitor_changes(
 }
 
 async fn screensaver_service_owner(bus_driver: &DBusProxy<'static>) -> zbus::Result<String> {
-    let service_name = BusName::try_from(SCREENSAVER_SERVICE).map_err(zbus::Error::from)?;
+    let service_name = BusName::try_from(SCREENSAVER_SERVICE)?;
     let owner = bus_driver.get_name_owner(service_name).await?;
     Ok(owner.to_string())
 }

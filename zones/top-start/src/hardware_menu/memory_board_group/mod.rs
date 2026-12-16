@@ -109,7 +109,7 @@ impl Default for MemoryBoardGroup {
             ..IndicatorState::from(state.row_key(&NodeName::fixed(name)))
         };
         Self {
-            system_bus: BusLink::Disconnected,
+            system_bus: BusLink::Connecting,
             temperature_readout: LatestSourceValue::default(),
             memory_usage: MemoryUsage {
                 memory: LatestSourceValue::default(),

@@ -185,7 +185,8 @@ impl PanelNode for AudioGroup {
                 .update(message, config, clock, &self.state)
                 .map(AudioMessage::Microphone),
             AudioMessage::State(
-                message @ (NodeStateMessage::Restore(_) | NodeStateMessage::Buses(_)),
+                message
+                @ (NodeStateMessage::Restore(_) | NodeStateMessage::BusConnectionChanged(_)),
             ) => {
                 let restored = self.state.update(message.clone());
                 NodeAction::Batch(vec![

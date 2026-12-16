@@ -16,7 +16,7 @@ use sottomano_compositor_model::{
 };
 use sottomano_system_readings::{
     desktop_windows_apps::{process_tree_inspection::Watched, workspace_window_snapshot},
-    system_protocol_clients::dbus_desktop_buses::DesktopBuses,
+    system_protocol_clients::dbus_desktop_buses::SessionBus,
 };
 use sottomano_toml_config::Config;
 
@@ -105,8 +105,10 @@ impl OutputWindows {
         WindowList::subscription().map(OutputWindowsMessage::WindowList)
     }
 
-    pub fn launcher_entry_subscription(buses: &DesktopBuses) -> Subscription<OutputWindowsMessage> {
-        WindowList::launcher_entry_subscription(buses).map(OutputWindowsMessage::WindowList)
+    pub fn launcher_entry_subscription(
+        session_bus: &SessionBus,
+    ) -> Subscription<OutputWindowsMessage> {
+        WindowList::launcher_entry_subscription(session_bus).map(OutputWindowsMessage::WindowList)
     }
 
     pub fn follow_window_inspection(

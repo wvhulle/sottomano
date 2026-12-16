@@ -3,7 +3,9 @@ use std::sync::Arc;
 use corredo::engagement::Engagement;
 use sottomano_panel_nodes::group_indicators::node_tree::{BusLink, CardedNode};
 use sottomano_surfaces::background_runtime::background_work::pushed_subscription;
-use sottomano_system_readings::system_protocol_clients::dbus_desktop_buses::DesktopBuses;
+use sottomano_system_readings::system_protocol_clients::dbus_desktop_buses::{
+    SessionBus, SystemBus,
+};
 mod boot_rows;
 mod boot_timeline;
 mod failed_unit_toasts;
@@ -83,7 +85,8 @@ pub struct SystemdManagerGroup {
     pub failed_user: FailedUnitsRow,
     pub last_shutdown: LastShutdownRow,
     pub state: GroupState,
-    pub desktop_buses: BusLink<DesktopBuses>,
+    pub session_bus: BusLink<SessionBus>,
+    pub system_bus: BusLink<SystemBus>,
 }
 
 #[derive(Debug, Clone)]
@@ -115,7 +118,7 @@ impl Default for SystemdManagerGroup {
         };
         let row_state = |name| IndicatorState::from(state.row_key(&NodeName::fixed(name)));
         let failed_units = |scope, name| FailedUnitsRow {
-            scope_bus: BusLink::Disconnected,
+            scope_bus: BusLink::Connecting,
             scope,
             failed: LatestSourceValue::default(),
             state: IndicatorState {
@@ -125,7 +128,7 @@ impl Default for SystemdManagerGroup {
             },
         };
         let slow_jobs = |scope, name| SlowJobsRow {
-            scope_bus: BusLink::Disconnected,
+            scope_bus: BusLink::Connecting,
             scope,
             jobs: LatestSourceValue::default(),
             state: IndicatorState {
@@ -134,7 +137,8 @@ impl Default for SystemdManagerGroup {
             },
         };
         Self {
-            desktop_buses: BusLink::Disconnected,
+            session_bus: BusLink::Connecting,
+            system_bus: BusLink::Connecting,
             boot: LatestSourceValue::default(),
             boot_duration: BootDuration {
                 state: IndicatorState {
@@ -351,9 +355,11 @@ impl PanelNode for SystemdManagerGroup {
                 .update(message, config, clock, &self.state)
                 .map(SystemdManagerMessage::LastShutdown),
             SystemdManagerMessage::State(
-                message @ (NodeStateMessage::Restore(_) | NodeStateMessage::Buses(_)),
+                message
+                @ (NodeStateMessage::Restore(_) | NodeStateMessage::BusConnectionChanged(_)),
             ) => {
-                self.desktop_buses.adopt(&message);
+                self.session_bus.adopt(&message);
+                self.system_bus.adopt(&message);
 
                 let restored = self.state.update(message.clone());
                 NodeAction::Batch(vec![
@@ -362,7 +368,8 @@ impl PanelNode for SystemdManagerGroup {
                 ])
             }
             SystemdManagerMessage::State(message) => {
-                self.desktop_buses.adopt(&message);
+                self.session_bus.adopt(&message);
+                self.system_bus.adopt(&message);
 
                 let changed = self.state.update(message);
                 NodeAction::Batch(vec![
@@ -387,22 +394,25 @@ impl PanelNode for SystemdManagerGroup {
         .any(|liveness| *liveness != Liveness::Closed);
         let systemd_manager = &config.panel_menus.services.systemd_manager;
         let shared_readings = if readers_live {
-            self.desktop_buses
-                .subscription(|buses| {
-                    let subscription_key = BootWatchSettings {
-                        slow_unit: systemd_manager.slow_boot_unit,
-                        slowdown_thresholds: StartupSlowdownThresholds {
-                            warning_percent: systemd_manager.slower_boot_warning_percent,
-                            critical_percent: systemd_manager.slower_boot_critical_percent,
-                        },
-                    };
-                    let settings = subscription_key.clone();
-                    pushed_subscription::<BootTimeline>(BootTimelineWatch {
-                        buses,
-                        slow_unit: settings.slow_unit,
-                        slowdown_thresholds: settings.slowdown_thresholds,
+            self.session_bus
+                .subscription(|session_bus| {
+                    self.system_bus.subscription(|system_bus| {
+                        let subscription_key = BootWatchSettings {
+                            slow_unit: systemd_manager.slow_boot_unit,
+                            slowdown_thresholds: StartupSlowdownThresholds {
+                                warning_percent: systemd_manager.slower_boot_warning_percent,
+                                critical_percent: systemd_manager.slower_boot_critical_percent,
+                            },
+                        };
+                        let settings = subscription_key.clone();
+                        pushed_subscription::<BootTimeline>(BootTimelineWatch {
+                            session_bus,
+                            system_bus,
+                            slow_unit: settings.slow_unit,
+                            slowdown_thresholds: settings.slowdown_thresholds,
+                        })
+                        .with(subscription_key)
                     })
-                    .with(subscription_key)
                 })
                 .map(|(_settings, delivery)| SystemdManagerMessage::Boot(delivery))
         } else {

@@ -36,7 +36,7 @@ pub struct HardwareMenu {
 impl Default for HardwareMenu {
     fn default() -> Self {
         Self {
-            system_bus: BusLink::Disconnected,
+            system_bus: BusLink::Connecting,
             host_hardware: LatestSourceValue::default(),
             power_group: PowerGroup::default(),
             compute_group: ComputeGroup::default(),

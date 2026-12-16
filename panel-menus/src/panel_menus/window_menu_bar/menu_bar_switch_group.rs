@@ -306,7 +306,8 @@ impl PanelNode for WindowMenuBarSwitch {
                 .update(message, config, clock, &self.state)
                 .map(WindowMenuBarSwitchMessage::LookupFailure),
             WindowMenuBarSwitchMessage::State(
-                message @ (NodeStateMessage::Restore(_) | NodeStateMessage::Buses(_)),
+                message
+                @ (NodeStateMessage::Restore(_) | NodeStateMessage::BusConnectionChanged(_)),
             ) => {
                 let restored = self.state.update(message.clone());
                 NodeAction::Batch(vec![

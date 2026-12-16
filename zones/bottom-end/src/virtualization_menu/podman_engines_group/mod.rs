@@ -30,7 +30,7 @@ use sottomano_system_readings::{
         libpod_running_containers::EngineListing,
         systemd_service_engine_discovery::DiscoveredPodmanEngine,
     },
-    system_protocol_clients::dbus_desktop_buses::{DesktopBuses, OnBus},
+    system_protocol_clients::dbus_desktop_buses::{OnBus, ScopeBus, SessionBus, SystemBus},
 };
 use sottomano_toml_config::Config;
 
@@ -55,7 +55,8 @@ pub struct PodmanEnginesGroup {
     pub containers: BTreeMap<String, EngineContainerRow>,
     pub restored: RestoredStates,
     pub state: GroupState,
-    pub desktop_buses: BusLink<DesktopBuses>,
+    pub session_bus: BusLink<SessionBus>,
+    pub system_bus: BusLink<SystemBus>,
 }
 
 #[derive(Debug, Clone)]
@@ -82,7 +83,8 @@ fn podman_glyph() -> IconGlyph {
 impl Default for PodmanEnginesGroup {
     fn default() -> Self {
         Self {
-            desktop_buses: BusLink::Disconnected,
+            session_bus: BusLink::Connecting,
+            system_bus: BusLink::Connecting,
             services: DiscoveredSystemdServices::default(),
             engines: Vec::new(),
             readouts: BTreeMap::new(),
@@ -303,9 +305,11 @@ impl PanelNode for PodmanEnginesGroup {
                     .map(move |message| PodmanEnginesMessage::Container(name.clone(), message))
             }
             PodmanEnginesMessage::State(
-                message @ (NodeStateMessage::Restore(_) | NodeStateMessage::Buses(_)),
+                message
+                @ (NodeStateMessage::Restore(_) | NodeStateMessage::BusConnectionChanged(_)),
             ) => {
-                self.desktop_buses.adopt(&message);
+                self.session_bus.adopt(&message);
+                self.system_bus.adopt(&message);
 
                 self.restored.update(&message);
                 let restored = self.state.update(message.clone());
@@ -315,7 +319,8 @@ impl PanelNode for PodmanEnginesGroup {
                 ])
             }
             PodmanEnginesMessage::State(message) => {
-                self.desktop_buses.adopt(&message);
+                self.session_bus.adopt(&message);
+                self.system_bus.adopt(&message);
 
                 let changed = self.state.update(message);
                 NodeAction::Batch(vec![
@@ -337,21 +342,26 @@ impl PanelNode for PodmanEnginesGroup {
                 .values()
                 .any(|container| container.state.liveness(&self.state) != Liveness::Closed);
         let engine_feeds = if listed {
-            self.desktop_buses.subscription(|buses| {
-                Subscription::batch(self.engines.iter().map(|engine| {
+            Subscription::batch(self.engines.iter().map(|engine| {
+                BusLink::<ScopeBus>::for_scope(
+                    engine.unit.scope,
+                    &self.session_bus,
+                    &self.system_bus,
+                )
+                .subscription(|scope_bus| {
                     push_polled_subscription::<EngineListing>(OnBus {
-                        bus: engine.unit.scope.scope_bus(&buses),
+                        bus: scope_bus,
                         inputs: engine.clone(),
                     })
                     .with(engine.socket_path.clone())
                     .map(|(key, fetch)| PodmanEnginesMessage::Engine(key, fetch))
-                }))
-            })
+                })
+            }))
         } else {
             Subscription::none()
         };
         Subscription::batch([
-            DiscoveredSystemdServices::subscription(&self.desktop_buses)
+            DiscoveredSystemdServices::subscription(&self.session_bus, &self.system_bus)
                 .map(PodmanEnginesMessage::Services),
             engine_feeds,
         ])

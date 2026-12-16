@@ -9,7 +9,7 @@ use sottomano_ctl::{
     window_notifications::{NotifyRequest, SenderBinding, ToastWindowTarget, WindowNotifierProxy},
 };
 use zbus::{
-    Connection, MatchRule, Message, MessageStream, message::Type as MessageKind,
+    Connection, MatchRule, Message, MessageStream, fdo, message::Type as MessageKind,
     proxy::CacheProperties,
 };
 
@@ -121,7 +121,7 @@ async fn show_request(
         .await;
     match hinted {
         Err(zbus::Error::FDO(standard_error))
-            if matches!(*standard_error, zbus::fdo::Error::UnknownMethod(_)) =>
+            if matches!(*standard_error, fdo::Error::UnknownMethod(_)) =>
         {
             show_without_hints(notifier, request).await
         }

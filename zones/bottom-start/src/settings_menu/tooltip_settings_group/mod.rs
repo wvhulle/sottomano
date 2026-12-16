@@ -135,7 +135,8 @@ impl PanelNode for TooltipSettingsGroup {
                 .update(appearance, config, clock, &self.state)
                 .map(TooltipSettingsMessage::Appearance),
             TooltipSettingsMessage::State(
-                message @ (NodeStateMessage::Restore(_) | NodeStateMessage::Buses(_)),
+                message
+                @ (NodeStateMessage::Restore(_) | NodeStateMessage::BusConnectionChanged(_)),
             ) => {
                 let restored = self.state.update(message.clone());
                 NodeAction::Batch(vec![

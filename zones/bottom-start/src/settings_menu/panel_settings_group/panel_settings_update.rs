@@ -197,7 +197,8 @@ impl PanelNode for PanelSettingsGroup {
                 ))
             }
             PanelSettingsMessage::State(
-                message @ (NodeStateMessage::Restore(_) | NodeStateMessage::Buses(_)),
+                message
+                @ (NodeStateMessage::Restore(_) | NodeStateMessage::BusConnectionChanged(_)),
             ) => {
                 let restored = self.state.update(message.clone());
                 NodeAction::Batch(vec![

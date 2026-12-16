@@ -13,15 +13,12 @@ use corredo::transitions::{DepartingPane, SwapPane, sliding_pane_swap};
 use iced::{Element, Subscription, widget::container};
 use slot_extras::{Extras, WaveformSpectrum, WindowSound, slot_press_actions};
 use sottomano_compositor_model::compositor_window_facts::{Urgency, WindowAppId, WindowPid};
-use sottomano_system_readings::{
-    desktop_windows_apps::{
-        kde_job_view_progress::{self, JobProgress},
-        nix_package_facts::{Error as NixFactsError, NixPackageFacts},
-        process_tree_inspection::{Error as ProcessError, Inspection, Process},
-        unity_launcher_badges::{self, LauncherCount, LauncherEntries, LauncherProgress},
-        workspace_window_snapshot,
-    },
-    system_protocol_clients::dbus_desktop_buses::DesktopBuses,
+use sottomano_system_readings::desktop_windows_apps::{
+    kde_job_view_progress::{self, JobProgress},
+    nix_package_facts::{Error as NixFactsError, NixPackageFacts},
+    process_tree_inspection::{Error as ProcessError, Inspection, Process},
+    unity_launcher_badges::{self, LauncherCount, LauncherEntries, LauncherProgress},
+    workspace_window_snapshot,
 };
 use sottomano_toml_config::{Config, element_visibility::ElementVisibility};
 use window_process_hover::ProcessHover;
@@ -122,12 +119,11 @@ impl WindowList {
         Subscription::run(kde_job_view_progress::job_progress).map(WindowListMessage::JobsChanged)
     }
 
-    pub fn launcher_entry_subscription(buses: &DesktopBuses) -> Subscription<WindowListMessage> {
-        Subscription::run_with(
-            SessionBus::from(buses),
-            unity_launcher_badges::entry_updates,
-        )
-        .map(WindowListMessage::LauncherEntriesChanged)
+    pub fn launcher_entry_subscription(
+        session_bus: &SessionBus,
+    ) -> Subscription<WindowListMessage> {
+        Subscription::run_with(session_bus.clone(), unity_launcher_badges::entry_updates)
+            .map(WindowListMessage::LauncherEntriesChanged)
     }
 
     pub fn update(&mut self, msg: WindowListMessage, clock: Clock) -> Action {

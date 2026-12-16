@@ -350,7 +350,8 @@ impl<Family: ContainerFamily> PanelNode for ContainerFamilyGroup<Family> {
                     .map(move |message| ContainerFamilyMessage::Member(name.clone(), message))
             }
             ContainerFamilyMessage::State(
-                message @ (NodeStateMessage::Restore(_) | NodeStateMessage::Buses(_)),
+                message
+                @ (NodeStateMessage::Restore(_) | NodeStateMessage::BusConnectionChanged(_)),
             ) => {
                 self.restored.update(&message);
                 let restored = self.state.update(message.clone());

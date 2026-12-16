@@ -324,7 +324,8 @@ impl PanelNode for CompositorStylingGroup {
             }
             CompositorStylingMessage::RulesWritten(written) => self.finish_rules_write(written),
             CompositorStylingMessage::State(
-                message @ (NodeStateMessage::Restore(_) | NodeStateMessage::Buses(_)),
+                message
+                @ (NodeStateMessage::Restore(_) | NodeStateMessage::BusConnectionChanged(_)),
             ) => {
                 let restored = self.state.update(message.clone());
                 NodeAction::Batch(vec![

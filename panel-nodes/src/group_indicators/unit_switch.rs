@@ -155,7 +155,7 @@ impl UnitSwitch {
                 inputs: self.unit.clone(),
             })
             .map(UnitSwitchMessage::ActiveState),
-            BusLink::Disconnected => Subscription::none(),
+            BusLink::Connecting | BusLink::ConnectionLost(_) => Subscription::none(),
         }
     }
 

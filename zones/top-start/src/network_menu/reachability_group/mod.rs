@@ -94,12 +94,12 @@ impl Default for ReachabilityGroup {
         };
         let row_state = |name| IndicatorState::from(state.row_key(&NodeName::fixed(name)));
         Self {
-            system_bus: BusLink::Disconnected,
+            system_bus: BusLink::Connecting,
             throughput: LatestSourceValue::default(),
             uplink: LatestSourceValue::default(),
             metered_volume: MeteredVolumeTally::default(),
             uplink_state: UplinkState {
-                system_bus: BusLink::Disconnected,
+                system_bus: BusLink::Connecting,
                 connectivity: LatestSourceValue::default(),
                 state: IndicatorState {
                     alerting: AlertDeclaration::Declared,
@@ -365,7 +365,8 @@ impl PanelNode for ReachabilityGroup {
                 .update(message, config, clock, &self.state)
                 .map(ReachabilityMessage::InternetRoundTrip),
             ReachabilityMessage::State(
-                message @ (NodeStateMessage::Restore(_) | NodeStateMessage::Buses(_)),
+                message
+                @ (NodeStateMessage::Restore(_) | NodeStateMessage::BusConnectionChanged(_)),
             ) => {
                 self.system_bus.adopt(&message);
 

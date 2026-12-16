@@ -89,7 +89,7 @@ impl OpenRouterCreditGroup {
         };
         let row_state = |name| IndicatorState::from(state.row_key(&NodeName::fixed(name)));
         Self {
-            system_bus: BusLink::Disconnected,
+            system_bus: BusLink::Connecting,
             spend: LatestSourceValue::keyed_by_secret(&management_key),
             credit_spend: CreditSpend {
                 state: IndicatorState {
@@ -98,13 +98,13 @@ impl OpenRouterCreditGroup {
                 },
             },
             strict_budget: StrictBudget {
-                system_bus: BusLink::Disconnected,
+                system_bus: BusLink::Connecting,
                 budget: LatestSourceValue::keyed_by_secret(&management_key),
                 management_key: management_key.clone(),
                 state: row_state(OpenRouterStrictBudget::NAME),
             },
             best_models: BestModels {
-                system_bus: BusLink::Disconnected,
+                system_bus: BusLink::Connecting,
                 rankings: LatestSourceValue::keyed_by_secret(&management_key),
                 management_key: management_key.clone(),
                 state: row_state(OpenRouterModelRankings::NAME),
@@ -275,7 +275,8 @@ impl PanelNode for OpenRouterCreditGroup {
                 .update(message, config, clock, &self.state)
                 .map(OpenRouterCreditMessage::MostUsedSpend),
             OpenRouterCreditMessage::State(
-                message @ (NodeStateMessage::Restore(_) | NodeStateMessage::Buses(_)),
+                message
+                @ (NodeStateMessage::Restore(_) | NodeStateMessage::BusConnectionChanged(_)),
             ) => {
                 self.system_bus.adopt(&message);
 

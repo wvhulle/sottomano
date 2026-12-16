@@ -287,7 +287,8 @@ impl PanelNode for LauncherSettingsGroup {
                 .update(message, config, clock, &self.state)
                 .map(LauncherSettingsMessage::SortByUsage),
             LauncherSettingsMessage::State(
-                message @ (NodeStateMessage::Restore(_) | NodeStateMessage::Buses(_)),
+                message
+                @ (NodeStateMessage::Restore(_) | NodeStateMessage::BusConnectionChanged(_)),
             ) => {
                 let restored = self.state.update(message.clone());
                 NodeAction::Batch(vec![

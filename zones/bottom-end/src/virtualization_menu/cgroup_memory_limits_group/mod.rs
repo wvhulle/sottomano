@@ -249,7 +249,8 @@ impl PanelNode for CgroupMemoryLimitsGroup {
                     .map(move |message| CgroupMemoryLimitsMessage::Cgroup(name.clone(), message))
             }
             CgroupMemoryLimitsMessage::State(
-                message @ (NodeStateMessage::Restore(_) | NodeStateMessage::Buses(_)),
+                message
+                @ (NodeStateMessage::Restore(_) | NodeStateMessage::BusConnectionChanged(_)),
             ) => {
                 self.restored.update(&message);
                 let restored = self.state.update(message.clone());

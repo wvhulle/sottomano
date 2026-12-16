@@ -65,7 +65,7 @@ impl BacklightSliders {
             group,
             sliders: BTreeMap::new(),
             restored: RestoredStates::default(),
-            system_bus: BusLink::Disconnected,
+            system_bus: BusLink::Connecting,
         }
     }
 
@@ -167,7 +167,7 @@ impl BacklightSliders {
                         BacklightSlidersMessage::Reread,
                     )
                     .into(),
-                    BusLink::Disconnected => NodeAction::None,
+                    BusLink::Connecting | BusLink::ConnectionLost(_) => NodeAction::None,
                 }
             }
             Action::None | Action::Right | Action::Adjust(_) => NodeAction::None,

@@ -48,7 +48,6 @@ use sottomano_system_readings::{
         },
         gtk_menus_menu_bar::{GtkActionGroups, GtkMenuActivation},
     },
-    system_protocol_clients::dbus_desktop_buses::DesktopBuses,
     theme_icons::icon_requests::IconRequest,
 };
 use sottomano_toml_config::Config;
@@ -134,7 +133,7 @@ pub enum Action {
 
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 struct SubmenuPreparation {
-    buses: DesktopBuses,
+    session_bus: SessionBus,
     location: DbusMenuLocation,
     top_menu_ids: Vec<i32>,
 }
@@ -145,7 +144,7 @@ fn prepared_submenus(
     let preparation = preparation.clone();
     stream::once(async move {
         prepare_dbusmenu_submenus(
-            preparation.buses.session.clone(),
+            preparation.session_bus.connection.clone(),
             preparation.location,
             preparation.top_menu_ids,
         )
@@ -203,7 +202,7 @@ impl WindowMenuBar {
 
     pub fn subscription(
         &self,
-        buses: &DesktopBuses,
+        session_bus: &SessionBus,
         window_menu_bar_presence: MenuTopicPresence,
     ) -> Subscription<WindowMenuBarMessage> {
         if self.switch.menu_bar_use.menu_bar_use == WindowMenuBarUse::Disabled {
@@ -212,7 +211,7 @@ impl WindowMenuBar {
         let registrar = Subscription::run(appmenu_registrar_server::registrations)
             .map(WindowMenuBarMessage::RegistrationsChanged);
         let menu_bar_query = MenuBarQuery {
-            session_bus: SessionBus::from(buses),
+            session_bus: session_bus.clone(),
             focused_window: self.focused_window.clone(),
             registered_menu_bars: self.registered_menu_bars.clone(),
         };
@@ -221,7 +220,7 @@ impl WindowMenuBar {
                 MenuActivationRoute::DbusMenu(location) => match window_menu_bar_presence {
                     MenuTopicPresence::RecentlyOpen => Subscription::run_with(
                         SubmenuPreparation {
-                            buses: buses.clone(),
+                            session_bus: session_bus.clone(),
                             location: location.clone(),
                             top_menu_ids: shown_menu_bar
                                 .top_menus

@@ -77,7 +77,7 @@ impl Default for LocationGroup {
         };
         let row_state = |name| IndicatorState::from(state.row_key(&NodeName::fixed(name)));
         Self {
-            system_bus: BusLink::Disconnected,
+            system_bus: BusLink::Connecting,
             location_source: LocationSource {
                 state: row_state(LocationUpdate::NAME),
             },
@@ -423,7 +423,8 @@ impl PanelNode for LocationGroup {
                 .update(message, config, clock, &self.state)
                 .map(LocationMessage::LocationUpdates),
             LocationMessage::State(
-                message @ (NodeStateMessage::Restore(_) | NodeStateMessage::Buses(_)),
+                message
+                @ (NodeStateMessage::Restore(_) | NodeStateMessage::BusConnectionChanged(_)),
             ) => {
                 self.system_bus.adopt(&message);
                 let restored = self.state.update(message.clone());

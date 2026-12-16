@@ -27,7 +27,7 @@ impl Default for SessionPowerMenu {
     fn default() -> Self {
         Self {
             permissions: Permissions::default(),
-            system_bus: BusLink::Disconnected,
+            system_bus: BusLink::Connecting,
             family_groups: ActionFamily::ALL
                 .into_iter()
                 .map(ActionFamilyGroup::from)

@@ -1,52 +1,89 @@
 use iced::Subscription;
 use sottomano_system_readings::{
-    system_protocol_clients::dbus_desktop_buses::{DesktopBusLink, DesktopBuses, ScopeBus},
+    system_protocol_clients::{
+        bus_connection_lifecycle::{BusConnectionLoss, BusEvent},
+        dbus_desktop_buses::{ScopeBus, SessionBus, SystemBus},
+    },
     systemd_units_journal::SystemdUnitScope,
 };
 
 use super::NodeStateMessage;
 
-#[derive(Debug, Clone, PartialEq, Eq, Default)]
+#[derive(Debug, Clone, Default)]
 pub enum BusLink<Bus> {
     #[default]
-    Disconnected,
+    Connecting,
     Connected(Bus),
+    ConnectionLost(BusConnectionLoss),
 }
 
-impl<Bus: for<'buses> From<&'buses DesktopBuses>> From<&DesktopBusLink> for BusLink<Bus> {
-    fn from(link: &DesktopBusLink) -> Self {
-        match link {
-            DesktopBusLink::Connected(buses) => BusLink::Connected(Bus::from(buses)),
-            DesktopBusLink::Disconnected => BusLink::Disconnected,
+impl<Bus> From<BusEvent<Bus>> for BusLink<Bus> {
+    fn from(event: BusEvent<Bus>) -> Self {
+        match event {
+            BusEvent::Connected(bus) => BusLink::Connected(bus),
+            BusEvent::ConnectionLost(loss) => BusLink::ConnectionLost(loss),
         }
     }
 }
 
-impl<Bus: for<'buses> From<&'buses DesktopBuses>> BusLink<Bus> {
+#[derive(Debug, Clone)]
+pub enum BusConnectionChange {
+    Session(BusLink<SessionBus>),
+    System(BusLink<SystemBus>),
+}
+
+impl BusLink<SessionBus> {
     pub fn adopt(&mut self, message: &NodeStateMessage) {
-        if let NodeStateMessage::Buses(link) = message {
-            *self = BusLink::from(link);
+        if let NodeStateMessage::BusConnectionChanged(BusConnectionChange::Session(link)) = message
+        {
+            *self = link.clone();
+        }
+    }
+}
+
+impl BusLink<SystemBus> {
+    pub fn adopt(&mut self, message: &NodeStateMessage) {
+        if let NodeStateMessage::BusConnectionChanged(BusConnectionChange::System(link)) = message {
+            *self = link.clone();
         }
     }
 }
 
 impl BusLink<ScopeBus> {
     pub fn adopt_for_scope(&mut self, scope: SystemdUnitScope, message: &NodeStateMessage) {
-        if let NodeStateMessage::Buses(link) = message {
-            *self = match link {
-                DesktopBusLink::Connected(buses) => BusLink::Connected(scope.scope_bus(buses)),
-                DesktopBusLink::Disconnected => BusLink::Disconnected,
-            };
+        let NodeStateMessage::BusConnectionChanged(change) = message else {
+            return;
+        };
+        match change {
+            BusConnectionChange::Session(link) if scope == SystemdUnitScope::UserSession => {
+                *self = link.clone().into_scope(ScopeBus::UserSession);
+            }
+            BusConnectionChange::System(link) if scope == SystemdUnitScope::SystemWide => {
+                *self = link.clone().into_scope(ScopeBus::SystemWide);
+            }
+            BusConnectionChange::Session(_) | BusConnectionChange::System(_) => {}
+        }
+    }
+
+    #[must_use]
+    pub fn for_scope(
+        scope: SystemdUnitScope,
+        session_bus: &BusLink<SessionBus>,
+        system_bus: &BusLink<SystemBus>,
+    ) -> Self {
+        match scope {
+            SystemdUnitScope::UserSession => session_bus.clone().into_scope(ScopeBus::UserSession),
+            SystemdUnitScope::SystemWide => system_bus.clone().into_scope(ScopeBus::SystemWide),
         }
     }
 }
 
-impl<Bus: Clone> BusLink<Bus> {
-    #[must_use]
-    pub fn map<Mapped>(&self, convert: impl FnOnce(Bus) -> Mapped) -> BusLink<Mapped> {
+impl<Bus> BusLink<Bus> {
+    pub fn into_scope(self, scoped: fn(Bus) -> ScopeBus) -> BusLink<ScopeBus> {
         match self {
-            BusLink::Connected(bus) => BusLink::Connected(convert(bus.clone())),
-            BusLink::Disconnected => BusLink::Disconnected,
+            BusLink::Connecting => BusLink::Connecting,
+            BusLink::Connected(bus) => BusLink::Connected(scoped(bus)),
+            BusLink::ConnectionLost(loss) => BusLink::ConnectionLost(loss),
         }
     }
 }
@@ -58,7 +95,7 @@ impl<Bus: Clone> BusLink<Bus> {
     ) -> Subscription<Message> {
         match self {
             BusLink::Connected(bus) => subscribe(bus.clone()),
-            BusLink::Disconnected => Subscription::none(),
+            BusLink::Connecting | BusLink::ConnectionLost(_) => Subscription::none(),
         }
     }
 }

@@ -1,3 +1,4 @@
+pub mod bus_connection_lifecycle;
 pub mod dbus_change_signals;
 pub mod dbus_desktop_buses;
 pub mod http_json_client;

@@ -17,7 +17,7 @@ pub mod panel_item;
 pub mod restored_states;
 
 pub use self::{
-    bus_link::BusLink,
+    bus_link::{BusConnectionChange, BusLink},
     cascade_entries::CascadeGroup,
     hovered_card_key::hovered_card_key,
     node_action::{NodeAction, NodeAlerts},

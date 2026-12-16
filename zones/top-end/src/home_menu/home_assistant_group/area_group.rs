@@ -238,7 +238,8 @@ impl PanelNode for AreaGroup {
                     .map(move |message| AreaMessage::Entity(entity_id.clone(), message))
             }
             AreaMessage::State(
-                message @ (NodeStateMessage::Restore(_) | NodeStateMessage::Buses(_)),
+                message
+                @ (NodeStateMessage::Restore(_) | NodeStateMessage::BusConnectionChanged(_)),
             ) => {
                 let restored = self.state.update(message.clone());
                 NodeAction::Batch(vec![

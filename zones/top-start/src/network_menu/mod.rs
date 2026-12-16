@@ -50,7 +50,7 @@ impl NetworkMenu {
     #[must_use]
     pub fn new(tailscale_api_token: StoredSecret) -> Self {
         Self {
-            system_bus: BusLink::Disconnected,
+            system_bus: BusLink::Connecting,
             routed_gateways: LatestSourceValue::default(),
             gateway_latencies: LatestSourceValue::default(),
             wifi_adapters: WifiAdapters::default(),

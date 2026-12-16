@@ -20,7 +20,8 @@ use crate::{
     Source,
     blocking_background_work::blocking,
     system_protocol_clients::{
-        dbus_change_signals::change_triggers, dbus_desktop_buses::DesktopBuses,
+        dbus_change_signals::change_triggers,
+        dbus_desktop_buses::{SessionBus, SystemBus},
     },
     systemd_units_journal::{
         boot_timeline::unit_activation_ranking::slowest_activations,
@@ -104,7 +105,8 @@ pub enum PreviousBootComparison {
 
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub struct BootTimelineWatch {
-    pub buses: DesktopBuses,
+    pub session_bus: SessionBus,
+    pub system_bus: SystemBus,
     pub slow_unit: Duration,
     pub slowdown_thresholds: StartupSlowdownThresholds,
 }
@@ -121,18 +123,19 @@ impl PushedSource for BootTimeline {
         watch: BootTimelineWatch,
     ) -> impl Stream<Item = Result<Self, Self::SourceError>> + Send + 'static {
         let BootTimelineWatch {
-            buses,
+            session_bus,
+            system_bus,
             slow_unit,
             slowdown_thresholds,
         } = watch;
         stream::once(system_boot(
-            buses.system.clone(),
+            system_bus.connection.clone(),
             slow_unit,
             slowdown_thresholds,
         ))
         .map_ok(move |boot| {
             let with_user_startup =
-                stream::once(finished_startup(buses.session.clone(), slow_unit))
+                stream::once(finished_startup(session_bus.connection.clone(), slow_unit))
                     .filter_map(|startup| {
                         ready(
                             startup

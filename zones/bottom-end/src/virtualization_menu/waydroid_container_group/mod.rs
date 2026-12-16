@@ -103,7 +103,7 @@ impl Default for WaydroidContainerGroup {
         ));
         let row_state = |name| IndicatorState::from(state.row_key(&NodeName::fixed(name)));
         Self {
-            system_bus: BusLink::Disconnected,
+            system_bus: BusLink::Connecting,
             probe: LatestSourceValue::default(),
             listing: LatestSourceValue::default(),
             detail: LatestSourceValue::default(),
@@ -114,7 +114,7 @@ impl Default for WaydroidContainerGroup {
                         unit_name: WAYDROID_CONTAINER_UNIT.to_owned(),
                     },
                     CONTAINER_SWITCH_FACE,
-                    BusLink::Disconnected,
+                    BusLink::Connecting,
                 ),
                 state: row_state(CONTAINER_ROW_NAME),
             },
@@ -301,7 +301,8 @@ impl PanelNode for WaydroidContainerGroup {
                 .update(message, config, clock, &self.state)
                 .map(WaydroidGroupMessage::Session),
             WaydroidGroupMessage::State(
-                message @ (NodeStateMessage::Restore(_) | NodeStateMessage::Buses(_)),
+                message
+                @ (NodeStateMessage::Restore(_) | NodeStateMessage::BusConnectionChanged(_)),
             ) => {
                 self.system_bus.adopt(&message);
 

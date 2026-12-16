@@ -8,7 +8,7 @@ use sottomano_panel_nodes::group_indicators::node_tree::{NodeAction, PanelNode};
 use sottomano_surfaces::background_runtime::clock::Clock;
 use sottomano_system_readings::{
     login_session_presence::focus_time_ledger::FocusSignal,
-    system_protocol_clients::dbus_desktop_buses::DesktopBuses,
+    system_protocol_clients::dbus_desktop_buses::SystemBus,
 };
 use sottomano_toml_config::Config;
 
@@ -25,8 +25,8 @@ impl SessionFocusGroup {
         )
     }
 
-    pub fn sleep_subscription(buses: &DesktopBuses) -> Subscription<SessionFocusMessage> {
-        Subscription::run_with(buses.clone(), FocusTracker::sleep_messages)
+    pub fn sleep_subscription(system_bus: &SystemBus) -> Subscription<SessionFocusMessage> {
+        Subscription::run_with(system_bus.clone(), FocusTracker::sleep_messages)
             .map(SessionFocusMessage::Tracker)
     }
 

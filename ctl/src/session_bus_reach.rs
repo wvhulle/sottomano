@@ -1,6 +1,6 @@
 use std::io;
 
-use zbus::Connection;
+use zbus::{Connection, fdo};
 
 pub enum SessionBusReach {
     Reached(Connection),
@@ -31,7 +31,7 @@ pub enum PanelDelivery<Reply> {
 pub fn panel_delivery<Reply>(call: zbus::Result<Reply>) -> zbus::Result<PanelDelivery<Reply>> {
     match call {
         Err(zbus::Error::FDO(standard_error))
-            if matches!(*standard_error, zbus::fdo::Error::ServiceUnknown(_)) =>
+            if matches!(*standard_error, fdo::Error::ServiceUnknown(_)) =>
         {
             Ok(PanelDelivery::PanelAbsent)
         }

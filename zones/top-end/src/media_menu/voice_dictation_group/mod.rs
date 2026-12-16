@@ -159,7 +159,7 @@ impl Default for VoiceDictationGroup {
             ..row_state(name)
         };
         Self {
-            session_bus: BusLink::Disconnected,
+            session_bus: BusLink::Connecting,
             dictation: LatestSourceValue::default(),
             engine: LatestSourceValue::default(),
             model_card: LatestSourceValue::default(),
@@ -167,12 +167,12 @@ impl Default for VoiceDictationGroup {
                 state: alerting_state(NotulistDictation::NAME),
             },
             interface_mismatch: InterfaceMismatch {
-                session_bus: BusLink::Disconnected,
+                session_bus: BusLink::Connecting,
                 mismatch: LatestSourceValue::default(),
                 state: alerting_state(NotulistInterfaceMismatch::NAME),
             },
             pipeline_stage: PipelineStageNow {
-                session_bus: BusLink::Disconnected,
+                session_bus: BusLink::Connecting,
                 pipeline: LatestSourceValue::default(),
                 state: row_state(NotulistPipeline::NAME),
             },
@@ -191,7 +191,7 @@ impl Default for VoiceDictationGroup {
                             turning_off: "stop dictation, unload the speech model and free the GPU",
                         },
                     },
-                    BusLink::Disconnected,
+                    BusLink::Connecting,
                 ),
                 state: row_state(SPEECH_RUNTIME_NAME),
             },
@@ -205,7 +205,7 @@ impl Default for VoiceDictationGroup {
                 state: row_state(INFERENCE_HARDWARE_NAME),
             },
             output_problems: OutputProblems {
-                session_bus: BusLink::Disconnected,
+                session_bus: BusLink::Connecting,
                 problems: LatestSourceValue::default(),
                 state: alerting_state(NotulistOutputProblems::NAME),
             },

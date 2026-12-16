@@ -202,7 +202,8 @@ impl PanelNode for IdlePauseGroups {
                 .update(row_message, config, clock, &self.state)
                 .map(IdlePauseMessage::ScheduledShutdown),
             IdlePauseMessage::State(
-                message @ (NodeStateMessage::Restore(_) | NodeStateMessage::Buses(_)),
+                message
+                @ (NodeStateMessage::Restore(_) | NodeStateMessage::BusConnectionChanged(_)),
             ) => {
                 self.system_bus.adopt(&message);
                 self.session_bus.adopt(&message);

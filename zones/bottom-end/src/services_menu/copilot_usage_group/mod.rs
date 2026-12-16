@@ -100,7 +100,7 @@ impl CopilotUsageGroup {
         Self {
             cli: LatestSourceValue::default(),
             metered_quota: CopilotMeteredQuota {
-                system_bus: BusLink::Disconnected,
+                system_bus: BusLink::Connecting,
                 metered: LatestSourceValue::keyed_by_secret(&gh_auth_token),
                 gh_auth_token: gh_auth_token.clone(),
                 state: IndicatorState {
@@ -109,7 +109,7 @@ impl CopilotUsageGroup {
                 },
             },
             free_quota: CopilotFreeQuota {
-                system_bus: BusLink::Disconnected,
+                system_bus: BusLink::Connecting,
                 free: LatestSourceValue::keyed_by_secret(&gh_auth_token),
                 gh_auth_token,
                 state: row_state(CopilotFree::NAME),
@@ -401,7 +401,8 @@ impl PanelNode for CopilotUsageGroup {
                 .update(message, config, clock, &self.state)
                 .map(CopilotUsageMessage::MostUsedSpend),
             CopilotUsageMessage::State(
-                message @ (NodeStateMessage::Restore(_) | NodeStateMessage::Buses(_)),
+                message
+                @ (NodeStateMessage::Restore(_) | NodeStateMessage::BusConnectionChanged(_)),
             ) => {
                 let restored = self.state.update(message.clone());
                 NodeAction::Batch(vec![

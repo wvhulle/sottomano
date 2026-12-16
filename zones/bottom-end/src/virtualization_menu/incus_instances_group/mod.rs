@@ -344,7 +344,8 @@ impl PanelNode for IncusInstancesGroup {
                     .map(move |message| IncusInstancesMessage::Instance(name.clone(), message))
             }
             IncusInstancesMessage::State(
-                message @ (NodeStateMessage::Restore(_) | NodeStateMessage::Buses(_)),
+                message
+                @ (NodeStateMessage::Restore(_) | NodeStateMessage::BusConnectionChanged(_)),
             ) => {
                 self.restored.update(&message);
                 let restored = self.state.update(message.clone());

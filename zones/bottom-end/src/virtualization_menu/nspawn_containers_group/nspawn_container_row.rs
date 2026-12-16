@@ -78,7 +78,7 @@ impl ServiceSwitch {
                         unit_name: service_name.to_owned(),
                     },
                     CONTAINER_SWITCH_FACE,
-                    system_bus.map(ScopeBus::SystemWide),
+                    system_bus.clone().into_scope(ScopeBus::SystemWide),
                 )),
             },
             None => ServiceSwitch::Uncontrolled,

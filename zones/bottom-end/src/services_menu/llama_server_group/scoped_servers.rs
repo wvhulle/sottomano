@@ -48,7 +48,7 @@ impl ScopedLlamaServers {
     #[must_use]
     pub fn new(scope: SystemdUnitScope, identity: IndicatorGroupIdentity) -> Self {
         Self {
-            scope_bus: BusLink::Disconnected,
+            scope_bus: BusLink::Connecting,
             scope,
             identity,
             services: LatestSourceValue::default(),

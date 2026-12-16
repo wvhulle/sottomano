@@ -43,7 +43,6 @@ use sottomano_surfaces::{
 use sottomano_system_readings::{
     desktop_notifications::quiet_requests::{QuietRequest, QuietStatus},
     login_session_presence::logind_manager,
-    system_protocol_clients::dbus_desktop_buses::DesktopBuses,
 };
 use sottomano_toml_config::Config;
 
@@ -158,8 +157,8 @@ impl QuietScheduleGroup {
         )
     }
 
-    pub fn resume_subscription(buses: &DesktopBuses) -> Subscription<QuietScheduleMessage> {
-        Subscription::run_with(SystemBus::from(buses), logind_manager::resumes)
+    pub fn resume_subscription(system_bus: &SystemBus) -> Subscription<QuietScheduleMessage> {
+        Subscription::run_with(system_bus.clone(), logind_manager::resumes)
             .map(|()| QuietScheduleMessage::EdgeDue)
     }
 
@@ -224,7 +223,8 @@ impl QuietScheduleGroup {
                 .update(message, config, clock, &self.state)
                 .map(QuietScheduleMessage::ScreenOff),
             QuietScheduleMessage::State(
-                message @ (NodeStateMessage::Restore(_) | NodeStateMessage::Buses(_)),
+                message
+                @ (NodeStateMessage::Restore(_) | NodeStateMessage::BusConnectionChanged(_)),
             ) => {
                 let restored = self.state.update(message.clone());
                 NodeAction::Batch(vec![

@@ -8,10 +8,10 @@ use sottomano_panel_menus::panel_menus::{
     },
 };
 use sottomano_panel_nodes::{
-    group_indicators::node_tree::NodeAction, group_menus::menu_node_entries::PressDismissal,
+    group_indicators::node_tree::{BusLink, NodeAction},
+    group_menus::menu_node_entries::PressDismissal,
 };
 use sottomano_surfaces::background_runtime::background_work::logged_failure_task;
-use sottomano_system_readings::system_protocol_clients::dbus_desktop_buses::DesktopBusLink;
 
 use crate::{desktop_shell::DesktopShell, shell_message::Message};
 
@@ -52,12 +52,12 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
     }
 
     fn send_window_menu_bar_request(&self, request: WindowMenuBarRequest) -> Task<Message> {
-        let DesktopBusLink::Connected(buses) = &self.desktop_buses else {
+        let BusLink::Connected(session_bus) = &self.session_bus else {
             return Task::none();
         };
         logged_failure_task(
             format!("window menu bar: {request:?}"),
-            request.send(buses.session.clone()),
+            request.send(session_bus.connection.clone()),
         )
     }
 }

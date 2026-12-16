@@ -61,7 +61,7 @@ pub enum WifiAdaptersMessage {
 impl Default for WifiAdapters {
     fn default() -> Self {
         Self {
-            system_bus: BusLink::Disconnected,
+            system_bus: BusLink::Connecting,
             discovery: LatestSourceValue::default(),
             adapters: BTreeMap::new(),
             restored: RestoredStates::Unrestored,

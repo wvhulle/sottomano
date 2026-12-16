@@ -134,7 +134,7 @@ impl TailnetGroup {
                 state: row_state(InboundAccess::NAME),
             },
             policy_file: PolicyFile {
-                system_bus: BusLink::Disconnected,
+                system_bus: BusLink::Connecting,
                 access: policy_file_access,
                 state: row_state(PolicyFile::NAME),
             },
@@ -291,7 +291,8 @@ impl PanelNode for TailnetGroup {
                 .update(message, config, clock, &self.state)
                 .map(TailnetMessage::ExitNodeRows),
             TailnetMessage::State(
-                message @ (NodeStateMessage::Restore(_) | NodeStateMessage::Buses(_)),
+                message
+                @ (NodeStateMessage::Restore(_) | NodeStateMessage::BusConnectionChanged(_)),
             ) => {
                 let restored = self.state.update(message.clone());
                 NodeAction::Batch(vec![

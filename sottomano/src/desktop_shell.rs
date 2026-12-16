@@ -25,7 +25,7 @@ use sottomano_panel_menus::panel_menus::{
 };
 use sottomano_panel_nodes::{
     app_launcher_menu::AppLauncherMenu,
-    group_indicators::node_tree::NodeStateMessage,
+    group_indicators::node_tree::{BusLink, NodeStateMessage},
     group_menus::group_menu_state::{GroupMenuMessage, OpenGroupMenu},
 };
 use sottomano_surfaces::{
@@ -47,7 +47,7 @@ use sottomano_system_readings::{
         desktop_entries::DesktopEntries, desktop_entry_changes, window_edge_placement::Placement,
         workspace_window_snapshot,
     },
-    system_protocol_clients::dbus_desktop_buses::DesktopBusLink,
+    system_protocol_clients::dbus_desktop_buses::{SessionBus, SystemBus},
 };
 use sottomano_toml_config::{Config, ConfigFile, LoadError, SecretPaths, screen_edges::Position};
 
@@ -82,7 +82,8 @@ pub enum SpringLoad {
 pub struct DesktopShell<Backend> {
     pub compositor_backend: Backend,
     pub wayland: WaylandLink,
-    pub desktop_buses: DesktopBusLink,
+    pub session_bus: BusLink<SessionBus>,
+    pub system_bus: BusLink<SystemBus>,
     pub(crate) quiet_status_link: QuietStatusLink,
     pub(crate) appearance_status_link: AppearanceStatusLink,
     pub config_file: ConfigFile,
@@ -162,7 +163,8 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
             workspace_switcher: WorkspaceSwitcher::default(),
             theme: configured_theme(&config.theme.palette),
             wayland,
-            desktop_buses: DesktopBusLink::Disconnected,
+            session_bus: BusLink::Connecting,
+            system_bus: BusLink::Connecting,
             quiet_status_link: QuietStatusLink::Unpublished,
             appearance_status_link: AppearanceStatusLink::Unpublished,
             config,

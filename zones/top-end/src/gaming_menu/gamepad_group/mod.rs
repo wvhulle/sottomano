@@ -145,7 +145,7 @@ pub struct GamepadGroup {
 impl Default for GamepadGroup {
     fn default() -> Self {
         Self {
-            session_bus: BusLink::Disconnected,
+            session_bus: BusLink::Connecting,
             gamepad_state: GamepadState::default(),
             controller_groups: BTreeMap::new(),
             discovery: DiscoveryGroup::default(),

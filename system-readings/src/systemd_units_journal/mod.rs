@@ -29,9 +29,7 @@ use zbus::{
 
 use crate::{
     host_machine_identity::hostname1_os_identity::at_micros,
-    system_protocol_clients::dbus_desktop_buses::{
-        Bus, DesktopBuses, OnBus, ScopeBus, SessionBus, SystemBus,
-    },
+    system_protocol_clients::dbus_desktop_buses::{OnBus, ScopeBus},
     systemd_units_journal::journal_record_fields::disjunctive_journal_matches,
 };
 
@@ -59,22 +57,6 @@ pub enum SystemdUnitScope {
 }
 
 impl SystemdUnitScope {
-    #[must_use]
-    pub const fn bus(self) -> Bus {
-        match self {
-            SystemdUnitScope::UserSession => Bus::Session,
-            SystemdUnitScope::SystemWide => Bus::System,
-        }
-    }
-
-    #[must_use]
-    pub fn scope_bus(self, buses: &DesktopBuses) -> ScopeBus {
-        match self {
-            SystemdUnitScope::UserSession => ScopeBus::UserSession(SessionBus::from(buses)),
-            SystemdUnitScope::SystemWide => ScopeBus::SystemWide(SystemBus::from(buses)),
-        }
-    }
-
     #[must_use]
     pub const fn journal_logged_by_field(self) -> &'static str {
         match self {
@@ -147,6 +129,8 @@ pub trait Manager {
     fn stop_unit(&self, name: &str, mode: &str) -> zbus::Result<OwnedObjectPath>;
     fn get_unit(&self, name: &str) -> zbus::Result<OwnedObjectPath>;
     fn load_unit(&self, name: &str) -> zbus::Result<OwnedObjectPath>;
+    #[zbus(name = "GetUnitByPID")]
+    fn get_unit_by_pid(&self, pid: u32) -> zbus::Result<OwnedObjectPath>;
     #[zbus(signal)]
     fn unit_new(&self, id: String, unit: OwnedObjectPath) -> zbus::Result<()>;
     #[zbus(signal)]
@@ -204,7 +188,9 @@ trait Service {
     interface = "org.freedesktop.systemd1.Unit",
     default_service = "org.freedesktop.systemd1"
 )]
-trait Unit {
+pub(crate) trait Unit {
+    #[zbus(property)]
+    fn id(&self) -> zbus::Result<String>;
     #[zbus(property)]
     fn active_state(&self) -> zbus::Result<String>;
     #[zbus(property)]

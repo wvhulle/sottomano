@@ -108,7 +108,7 @@ impl GuestSwitch {
                     unit_name: unit.unit_name.clone(),
                 },
                 MICROVM_SWITCH_FACE,
-                system_bus.map(ScopeBus::SystemWide),
+                system_bus.clone().into_scope(ScopeBus::SystemWide),
             ))),
             MicrovmRecord::Guest(_) | MicrovmRecord::Listed(_) => GuestSwitch::Unswitched,
         }

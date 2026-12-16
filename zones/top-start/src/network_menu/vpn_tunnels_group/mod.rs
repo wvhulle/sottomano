@@ -92,7 +92,7 @@ fn connection_action(
 impl Default for VpnTunnelsGroup {
     fn default() -> Self {
         Self {
-            system_bus: BusLink::Disconnected,
+            system_bus: BusLink::Connecting,
             wireguard: LatestSourceValue::default(),
             network_manager_vpns: LatestSourceValue::default(),
             tunnels: BTreeMap::new(),
@@ -346,7 +346,8 @@ impl PanelNode for VpnTunnelsGroup {
                 )
             }
             VpnTunnelsMessage::State(
-                message @ (NodeStateMessage::Restore(_) | NodeStateMessage::Buses(_)),
+                message
+                @ (NodeStateMessage::Restore(_) | NodeStateMessage::BusConnectionChanged(_)),
             ) => {
                 self.system_bus.adopt(&message);
 

@@ -294,7 +294,8 @@ impl PanelNode for SteamDownloadsGroup {
                     .map(move |message| SteamDownloadsMessage::Entry(app_name.clone(), message))
             }
             SteamDownloadsMessage::State(
-                message @ (NodeStateMessage::Restore(_) | NodeStateMessage::Buses(_)),
+                message
+                @ (NodeStateMessage::Restore(_) | NodeStateMessage::BusConnectionChanged(_)),
             ) => {
                 self.stored.update(&message);
                 let restored = self.state.update(message.clone());

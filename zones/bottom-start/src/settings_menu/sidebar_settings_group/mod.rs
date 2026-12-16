@@ -330,7 +330,8 @@ impl PanelNode for SidebarSettingsGroup {
                 .update(appearance, config, clock, &self.state)
                 .map(SidebarSettingsMessage::Appearance),
             SidebarSettingsMessage::State(
-                message @ (NodeStateMessage::Restore(_) | NodeStateMessage::Buses(_)),
+                message
+                @ (NodeStateMessage::Restore(_) | NodeStateMessage::BusConnectionChanged(_)),
             ) => {
                 let restored = self.state.update(message.clone());
                 NodeAction::Batch(vec![

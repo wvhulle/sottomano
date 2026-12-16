@@ -16,10 +16,7 @@ use sottomano_panel_nodes::{
     group_menus::group_menu_state::StoredNodeStates,
 };
 use sottomano_surfaces::background_runtime::{background_work::pushed_subscription, clock::Clock};
-use sottomano_system_readings::{
-    Source,
-    system_protocol_clients::dbus_desktop_buses::{DesktopBuses, SystemBus},
-};
+use sottomano_system_readings::{Source, system_protocol_clients::dbus_desktop_buses::SystemBus};
 use sottomano_toml_config::Config;
 use sottomano_top_center_zone::{
     TopCenterMessage,
@@ -266,17 +263,20 @@ impl PanelMenus {
         ])
     }
 
-    pub fn bus_subscription(&self, buses: &DesktopBuses) -> Subscription<PanelMenusMessage> {
+    pub fn system_bus_subscription(
+        &self,
+        system_bus: &SystemBus,
+    ) -> Subscription<PanelMenusMessage> {
         Subscription::batch([
-            pushed_subscription::<LocationUpdate>(SystemBus::from(buses))
+            pushed_subscription::<LocationUpdate>(system_bus.clone())
                 .map(PanelMenusMessage::Location),
             self.top_end
                 .display
-                .bus_subscription(buses)
+                .bus_subscription(system_bus)
                 .map(PanelMenusMessage::from),
             self.top_center
                 .agenda
-                .bus_subscription(buses)
+                .bus_subscription(system_bus)
                 .map(PanelMenusMessage::from),
         ])
     }

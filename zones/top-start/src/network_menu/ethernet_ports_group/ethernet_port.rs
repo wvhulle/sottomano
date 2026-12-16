@@ -448,7 +448,8 @@ impl PanelNode for EthernetPortGroup {
                 .update(message, config, clock, &self.state)
                 .map(EthernetPortMessage::Dns),
             EthernetPortMessage::State(
-                message @ (NodeStateMessage::Restore(_) | NodeStateMessage::Buses(_)),
+                message
+                @ (NodeStateMessage::Restore(_) | NodeStateMessage::BusConnectionChanged(_)),
             ) => {
                 self.system_bus.adopt(&message);
 

@@ -4,7 +4,8 @@ use corredo::engagement::Engagement;
 use sottomano_panel_nodes::group_indicators::node_tree::{BusLink, CardedNode};
 use sottomano_surfaces::hover_cards::hover_card_body::shown_hover_card::HoverCard;
 use sottomano_system_readings::{
-    Source, system_protocol_clients::dbus_desktop_buses::DesktopBuses,
+    Source,
+    system_protocol_clients::dbus_desktop_buses::{SessionBus, SystemBus},
 };
 mod ci_runner_watches;
 mod ci_task;
@@ -57,7 +58,8 @@ pub struct CiRunsGroup {
     pub failure_rows: BTreeMap<String, CiRunnerFailureRow>,
     pub restored: RestoredStates,
     pub state: GroupState,
-    pub desktop_buses: BusLink<DesktopBuses>,
+    pub session_bus: BusLink<SessionBus>,
+    pub system_bus: BusLink<SystemBus>,
 }
 
 #[derive(Debug, Clone)]
@@ -85,7 +87,8 @@ impl From<NodeStateMessage> for CiRunsMessage {
 impl Default for CiRunsGroup {
     fn default() -> Self {
         Self {
-            desktop_buses: BusLink::Disconnected,
+            session_bus: BusLink::Connecting,
+            system_bus: BusLink::Connecting,
             services: DiscoveredSystemdServices::default(),
             woodpecker_watches: CiRunnerWatches::default(),
             forgejo_watches: CiRunnerWatches::default(),
@@ -352,9 +355,11 @@ impl PanelNode for CiRunsGroup {
                     .map(move |message| CiRunsMessage::RunnerFailure(runner_label.clone(), message))
             }
             CiRunsMessage::State(
-                message @ (NodeStateMessage::Restore(_) | NodeStateMessage::Buses(_)),
+                message
+                @ (NodeStateMessage::Restore(_) | NodeStateMessage::BusConnectionChanged(_)),
             ) => {
-                self.desktop_buses.adopt(&message);
+                self.session_bus.adopt(&message);
+                self.system_bus.adopt(&message);
 
                 self.restored.update(&message);
                 let restored = self.state.update(message.clone());
@@ -364,7 +369,8 @@ impl PanelNode for CiRunsGroup {
                 ])
             }
             CiRunsMessage::State(message) => {
-                self.desktop_buses.adopt(&message);
+                self.session_bus.adopt(&message);
+                self.system_bus.adopt(&message);
 
                 let changed = self.state.update(message);
                 NodeAction::Batch(vec![
@@ -395,7 +401,7 @@ impl PanelNode for CiRunsGroup {
             return Subscription::none();
         }
         Subscription::batch([
-            DiscoveredSystemdServices::subscription(&self.desktop_buses)
+            DiscoveredSystemdServices::subscription(&self.session_bus, &self.system_bus)
                 .map(CiRunsMessage::Services),
             self.woodpecker_watches
                 .subscription(CiRunsMessage::WoodpeckerRunner),

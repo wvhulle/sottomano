@@ -115,8 +115,8 @@ impl Default for IdlePauseGroups {
             state: row_state(pause_title(stage)),
         };
         Self {
-            session_bus: BusLink::Disconnected,
-            system_bus: BusLink::Disconnected,
+            session_bus: BusLink::Connecting,
+            system_bus: BusLink::Connecting,
             compositor_window_pids: Vec::new(),
             chain_state: IdleChainState::default(),
             timeline: IdleTimelineRow {

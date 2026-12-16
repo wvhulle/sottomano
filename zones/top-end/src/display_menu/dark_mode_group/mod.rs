@@ -45,7 +45,7 @@ use sottomano_system_readings::{
     desktop_notifications::appearance_requests::{AppearanceRequest, AppearanceStatus},
     login_session_presence::logind_manager,
     screen_brightness_color::{solar_switch_schedule::ColorMode, umbra_dark_mode::DarkMode},
-    system_protocol_clients::dbus_desktop_buses::{DesktopBuses, SystemBus},
+    system_protocol_clients::dbus_desktop_buses::SystemBus,
 };
 use sottomano_toml_config::Config;
 
@@ -118,7 +118,7 @@ impl DarkModeGroup {
                 slider: sunset_slider,
             },
             switch_timer: SwitchTimer::Unarmed,
-            system_bus: BusLink::Disconnected,
+            system_bus: BusLink::Connecting,
             state,
             published_status: AppearanceStatus::default(),
         }
@@ -131,8 +131,8 @@ impl DarkModeGroup {
         )
     }
 
-    pub fn resume_subscription(buses: &DesktopBuses) -> Subscription<DarkModeMessage> {
-        Subscription::run_with(SystemBus::from(buses), logind_manager::resumes)
+    pub fn resume_subscription(system_bus: &SystemBus) -> Subscription<DarkModeMessage> {
+        Subscription::run_with(system_bus.clone(), logind_manager::resumes)
             .map(|()| DarkModeMessage::SwitchDue)
     }
 
@@ -246,7 +246,8 @@ impl DarkModeGroup {
                 .update(message, config, clock, &self.state)
                 .map(DarkModeMessage::SunsetOffset),
             DarkModeMessage::State(
-                message @ (NodeStateMessage::Restore(_) | NodeStateMessage::Buses(_)),
+                message
+                @ (NodeStateMessage::Restore(_) | NodeStateMessage::BusConnectionChanged(_)),
             ) => {
                 self.system_bus.adopt(&message);
                 let restored = self.state.update(message.clone());

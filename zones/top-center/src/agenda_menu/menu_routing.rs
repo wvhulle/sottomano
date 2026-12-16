@@ -17,7 +17,7 @@ use sottomano_surfaces::{
     },
     indicator_group_identity::{IndicatorGroupFamily, NodeName},
 };
-use sottomano_system_readings::system_protocol_clients::dbus_desktop_buses::DesktopBuses;
+use sottomano_system_readings::system_protocol_clients::dbus_desktop_buses::SystemBus;
 use sottomano_toml_config::Config;
 
 use super::{
@@ -60,10 +60,11 @@ impl AgendaMenu {
         ])
     }
 
-    pub fn bus_subscription(&self, buses: &DesktopBuses) -> Subscription<AgendaMenuMessage> {
+    pub fn bus_subscription(&self, system_bus: &SystemBus) -> Subscription<AgendaMenuMessage> {
         Subscription::batch([
-            QuietScheduleGroup::resume_subscription(buses).map(AgendaMenuMessage::QuietSchedule),
-            SessionFocusGroup::sleep_subscription(buses).map(AgendaMenuMessage::SessionFocus),
+            QuietScheduleGroup::resume_subscription(system_bus)
+                .map(AgendaMenuMessage::QuietSchedule),
+            SessionFocusGroup::sleep_subscription(system_bus).map(AgendaMenuMessage::SessionFocus),
         ])
     }
 

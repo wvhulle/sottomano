@@ -342,7 +342,8 @@ impl PanelNode for WifiAdapterGroup {
                 .update(message, config, clock, &self.state)
                 .map(WifiAdapterMessage::AllRadios),
             WifiAdapterMessage::State(
-                message @ (NodeStateMessage::Restore(_) | NodeStateMessage::Buses(_)),
+                message
+                @ (NodeStateMessage::Restore(_) | NodeStateMessage::BusConnectionChanged(_)),
             ) => {
                 self.system_bus.adopt(&message);
 

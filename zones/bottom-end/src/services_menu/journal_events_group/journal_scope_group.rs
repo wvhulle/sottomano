@@ -320,7 +320,8 @@ impl PanelNode for JournalScopeGroup {
                 .update(message, config, clock, &self.state)
                 .map(JournalScopeMessage::OomKills),
             JournalScopeMessage::State(
-                message @ (NodeStateMessage::Restore(_) | NodeStateMessage::Buses(_)),
+                message
+                @ (NodeStateMessage::Restore(_) | NodeStateMessage::BusConnectionChanged(_)),
             ) => {
                 let restored = self.state.update(message.clone());
                 NodeAction::Batch(vec![

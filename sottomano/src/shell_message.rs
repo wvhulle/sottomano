@@ -39,7 +39,10 @@ use sottomano_system_readings::{
     },
     desktop_windows_apps::{app_launch_history::Launch, desktop_entries::DesktopEntries},
     source_loops::ChangeWatchFailure,
-    system_protocol_clients::dbus_desktop_buses::DesktopBusEvent,
+    system_protocol_clients::{
+        bus_connection_lifecycle::{BusEvent, MessageBus},
+        dbus_desktop_buses::{SessionBus, SystemBus},
+    },
     theme_icons::icon_theme_setting::IconThemeSettingError,
 };
 use sottomano_toml_config::{Config, LoadError, screen_edges::Position};
@@ -95,7 +98,9 @@ pub enum Message {
     CompositorRequestFailed(CompositorRequestFailure),
     WorkspaceSwitcher(WorkspaceSwitcherMessage),
     WindowPreference(WindowPreferenceMessage),
-    DesktopBus(Result<DesktopBusEvent, zbus::Error>),
+    SessionBusConnection(BusEvent<SessionBus>),
+    SystemBusConnection(BusEvent<SystemBus>),
+    ReconnectBus(MessageBus),
     Interaction(ShellInteraction),
 }
 

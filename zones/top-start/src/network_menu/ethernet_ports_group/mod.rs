@@ -62,7 +62,7 @@ pub enum EthernetPortsMessage {
 impl Default for EthernetPorts {
     fn default() -> Self {
         Self {
-            system_bus: BusLink::Disconnected,
+            system_bus: BusLink::Connecting,
             discovery: LatestSourceValue::default(),
             ports: BTreeMap::new(),
             restored: RestoredStates::Unrestored,

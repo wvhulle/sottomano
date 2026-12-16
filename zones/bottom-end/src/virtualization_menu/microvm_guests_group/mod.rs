@@ -95,7 +95,7 @@ fn microvm_glyph() -> IconGlyph {
 impl Default for MicrovmGuestsGroup {
     fn default() -> Self {
         Self {
-            system_bus: BusLink::Disconnected,
+            system_bus: BusLink::Connecting,
             probe: LatestSourceValue::default(),
             listings: LatestSourceValue::default(),
             detail: LatestSourceValue::default(),
@@ -358,7 +358,8 @@ impl PanelNode for MicrovmGuestsGroup {
                     .map(move |message| MicrovmGuestsMessage::Guest(name.clone(), message))
             }
             MicrovmGuestsMessage::State(
-                message @ (NodeStateMessage::Restore(_) | NodeStateMessage::Buses(_)),
+                message
+                @ (NodeStateMessage::Restore(_) | NodeStateMessage::BusConnectionChanged(_)),
             ) => {
                 self.system_bus.adopt(&message);
 

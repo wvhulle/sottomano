@@ -8,7 +8,7 @@ use sottomano_surfaces::{
 };
 use sottomano_system_readings::{
     Source,
-    system_protocol_clients::dbus_desktop_buses::{DesktopBuses, OnBus},
+    system_protocol_clients::dbus_desktop_buses::{OnBus, ScopeBus, SessionBus, SystemBus},
     systemd_units_journal::{
         SystemdUnitScope,
         service_commands::{ServiceCommand, ServiceCommands},
@@ -32,13 +32,14 @@ pub struct DiscoveredSystemdServices {
 
 impl DiscoveredSystemdServices {
     pub fn subscription(
-        desktop_buses: &BusLink<DesktopBuses>,
+        session_bus: &BusLink<SessionBus>,
+        system_bus: &BusLink<SystemBus>,
     ) -> Subscription<ScopedServiceCommands> {
         Subscription::batch(DISCOVERED_SCOPES.map(|scope| {
-            desktop_buses
-                .subscription(|buses| {
+            BusLink::<ScopeBus>::for_scope(scope, session_bus, system_bus)
+                .subscription(|scope_bus| {
                     pushed_subscription::<ServiceCommands>(OnBus {
-                        bus: scope.scope_bus(&buses),
+                        bus: scope_bus,
                         inputs: scope,
                     })
                     .with(scope)

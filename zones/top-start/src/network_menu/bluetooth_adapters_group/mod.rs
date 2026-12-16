@@ -71,7 +71,7 @@ pub enum BluetoothAdaptersMessage {
 impl Default for BluetoothAdapters {
     fn default() -> Self {
         Self {
-            system_bus: BusLink::Disconnected,
+            system_bus: BusLink::Connecting,
             discovery: LatestSourceValue::default(),
             reconnects: ReconnectHistory::default(),
             kernel_errors: LatestSourceValue::default(),

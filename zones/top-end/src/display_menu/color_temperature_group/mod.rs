@@ -106,7 +106,7 @@ impl ColorTemperatureGroup {
         .readout(|value, _| format!("{}%", as_percent(value)));
         let service_unit = user_service(config.launched_programs.color_temperature_service.clone());
         Self {
-            session_bus: BusLink::Disconnected,
+            session_bus: BusLink::Connecting,
             gamma: LatestSourceValue::default(),
             warmth: GammaSlider {
                 setting_label: "Temperature",
@@ -123,7 +123,7 @@ impl ColorTemperatureGroup {
                 slider: dimming_slider,
             },
             sun_follow: SunFollow {
-                switch: UnitSwitch::new(service_unit, SUN_FOLLOW, BusLink::Disconnected),
+                switch: UnitSwitch::new(service_unit, SUN_FOLLOW, BusLink::Connecting),
                 state: IndicatorState::from(state.row_key(&NodeName::Named(SUN_FOLLOW.name))),
             },
             state,
@@ -325,7 +325,8 @@ impl PanelNode for ColorTemperatureGroup {
                 .update(message, config, clock, &self.state)
                 .map(ColorTemperatureMessage::SunFollow),
             ColorTemperatureMessage::State(
-                message @ (NodeStateMessage::Restore(_) | NodeStateMessage::Buses(_)),
+                message
+                @ (NodeStateMessage::Restore(_) | NodeStateMessage::BusConnectionChanged(_)),
             ) => {
                 self.session_bus.adopt(&message);
 

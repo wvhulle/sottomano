@@ -102,11 +102,11 @@ impl Default for PowerGroup {
             ..IndicatorState::from(state.row_key(&NodeName::fixed(name)))
         };
         Self {
-            system_bus: BusLink::Disconnected,
+            system_bus: BusLink::Connecting,
             battery: LatestSourceValue::default(),
             charge_curve: BatteryTimeIndicator::default(),
             power_profile: PowerProfile {
-                system_bus: BusLink::Disconnected,
+                system_bus: BusLink::Connecting,
                 profile: PowerProfileControl::default(),
                 cpu_tuning: LatestSourceValue::default(),
                 state: alerting_state(POWER_PROFILE_NAME),
@@ -389,7 +389,8 @@ impl PanelNode for PowerGroup {
                 .update(message, config, clock, &self.state)
                 .map(PowerMessage::BatteryTimeLeft),
             PowerMessage::State(
-                message @ (NodeStateMessage::Restore(_) | NodeStateMessage::Buses(_)),
+                message
+                @ (NodeStateMessage::Restore(_) | NodeStateMessage::BusConnectionChanged(_)),
             ) => {
                 self.system_bus.adopt(&message);
 

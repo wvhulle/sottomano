@@ -95,13 +95,13 @@ impl ClaudeUsageGroup {
         Self {
             models: LatestSourceValue::default(),
             usage_windows: UsageWindowsRow {
-                system_bus: BusLink::Disconnected,
+                system_bus: BusLink::Connecting,
                 windows: LatestSourceValue::keyed_by_secret(&credentials),
                 credentials: credentials.clone(),
                 state: alerting_state(ClaudeUsageWindows::NAME),
             },
             enterprise_spend: EnterpriseSpendRow {
-                system_bus: BusLink::Disconnected,
+                system_bus: BusLink::Connecting,
                 spend: LatestSourceValue::keyed_by_secret(&credentials),
                 organization: LatestSourceValue::keyed_by_secret(&credentials),
                 credentials: credentials.clone(),
@@ -288,7 +288,8 @@ impl PanelNode for ClaudeUsageGroup {
                 .update(message, config, clock, &self.state)
                 .map(ClaudeUsageMessage::MostUsedSpend),
             ClaudeUsageMessage::State(
-                message @ (NodeStateMessage::Restore(_) | NodeStateMessage::Buses(_)),
+                message
+                @ (NodeStateMessage::Restore(_) | NodeStateMessage::BusConnectionChanged(_)),
             ) => {
                 let restored = self.state.update(message.clone());
                 NodeAction::Batch(vec![

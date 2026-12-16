@@ -10,6 +10,7 @@ use iced::{
 };
 use iced_wayland_subscriber::output::{self, OutputEvent};
 use sottomano_compositor_model::compositor_backend::CompositorBackend;
+use sottomano_panel_nodes::group_indicators::node_tree::BusLink;
 use sottomano_surfaces::{
     hover_cards::{
         HoverCardMessage,
@@ -23,7 +24,7 @@ use sottomano_system_readings::{
     desktop_notifications::{freedesktop_notification_server, notification_data::ServedBusEvent},
     desktop_windows_apps::{desktop_entry_changes, firefox_favicon_lookup},
     system_protocol_clients::{
-        dbus_desktop_buses::desktop_bus_events,
+        bus_connection_lifecycle::{session_bus_connection, system_bus_connection},
         inotify_directory_changes::{WatchTarget, changes},
         peer_subscription::subscribed,
     },
@@ -91,21 +92,7 @@ pub fn subscription<Backend: CompositorBackend>(
             .panel_menus
             .subscription(&state.config)
             .map(Message::PanelMenus),
-        Subscription::run(desktop_bus_events).map(Message::DesktopBus),
-        state
-            .desktop_buses
-            .connected_buses()
-            .map_or_else(Subscription::none, |buses| {
-                Subscription::batch([
-                    state
-                        .panel_contents
-                        .desktop_bus_subscription(buses, state.window_menu_bar_presence()),
-                    Subscription::run_with(buses.clone(), |buses| {
-                        icon_theme_changes(&buses.session)
-                    })
-                    .map(Message::IconThemeChanged),
-                ])
-            }),
+        bus_subscriptions(state),
         close_events().map(Message::WindowClosed),
         listen_with(|event, _status, window| match event {
             iced::Event::Mouse(Event::CursorLeft) => Some(Message::PointerLeft),
@@ -153,6 +140,39 @@ pub fn subscription<Backend: CompositorBackend>(
             .notifications
             .expiry_subscription()
             .map(Message::Notification),
+    ])
+}
+
+fn bus_subscriptions<Backend: CompositorBackend>(
+    state: &DesktopShell<Backend>,
+) -> Subscription<Message> {
+    Subscription::batch([
+        match state.session_bus {
+            BusLink::ConnectionLost(_) => Subscription::none(),
+            BusLink::Connecting | BusLink::Connected(_) => {
+                Subscription::run(session_bus_connection).map(Message::SessionBusConnection)
+            }
+        },
+        match state.system_bus {
+            BusLink::ConnectionLost(_) => Subscription::none(),
+            BusLink::Connecting | BusLink::Connected(_) => {
+                Subscription::run(system_bus_connection).map(Message::SystemBusConnection)
+            }
+        },
+        state.session_bus.subscription(|session_bus| {
+            Subscription::batch([
+                state
+                    .panel_contents
+                    .session_bus_subscription(&session_bus, state.window_menu_bar_presence()),
+                Subscription::run_with(session_bus, |session_bus| {
+                    icon_theme_changes(&session_bus.connection)
+                })
+                .map(Message::IconThemeChanged),
+            ])
+        }),
+        state
+            .system_bus
+            .subscription(|system_bus| state.panel_contents.system_bus_subscription(&system_bus)),
     ])
 }
 

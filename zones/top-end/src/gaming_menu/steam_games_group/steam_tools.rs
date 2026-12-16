@@ -299,7 +299,8 @@ impl PanelNode for SteamTools {
                     .map(move |message| SteamToolsMessage::Tool(app_name.clone(), message))
             }
             SteamToolsMessage::State(
-                message @ (NodeStateMessage::Restore(_) | NodeStateMessage::Buses(_)),
+                message
+                @ (NodeStateMessage::Restore(_) | NodeStateMessage::BusConnectionChanged(_)),
             ) => {
                 self.stored.update(&message);
                 let restored = self.state.update(message.clone());

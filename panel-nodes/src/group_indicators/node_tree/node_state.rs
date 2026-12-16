@@ -26,10 +26,12 @@ use sottomano_surfaces::{
     },
     notification_toasts::ongoing_toast::ToastPanelPin,
 };
-use sottomano_system_readings::system_protocol_clients::dbus_desktop_buses::DesktopBusLink;
 use sottomano_toml_config::Config;
 
-use super::{Liveness, NodeAction, NodeAlerts, NodeOpening, node_value::AlertDeclaration};
+use super::{
+    BusConnectionChange, Liveness, NodeAction, NodeAlerts, NodeOpening,
+    node_value::AlertDeclaration,
+};
 use crate::{
     group_indicators::{indicator_alert::NodeAlert, indicator_controls::IndicatorPinning},
     group_menus::group_menu_state::{
@@ -78,7 +80,7 @@ pub enum NodeStateMessage {
     GroupChanged,
     Focus(MenuFocus),
     CollapsePanelGroups,
-    Buses(DesktopBusLink),
+    BusConnectionChanged(BusConnectionChange),
     Addressed(NodeTarget, NodeStateChange),
     Hovered(HoverCardMessage),
     Inspected(IndicatorKey),
@@ -369,7 +371,7 @@ impl IndicatorState {
             }
             NodeStateMessage::Change(NodeStateChange::TogglePanelExpansion)
             | NodeStateMessage::CollapsePanelGroups
-            | NodeStateMessage::Buses(_)
+            | NodeStateMessage::BusConnectionChanged(_)
             | NodeStateMessage::Addressed(..)
             | NodeStateMessage::Hovered(_)
             | NodeStateMessage::Inspected(_)
@@ -577,7 +579,7 @@ impl GroupState {
                 Task::none()
             }
             NodeStateMessage::Addressed(..)
-            | NodeStateMessage::Buses(_)
+            | NodeStateMessage::BusConnectionChanged(_)
             | NodeStateMessage::Hovered(_)
             | NodeStateMessage::Inspected(_)
             | NodeStateMessage::GroupChanged => Task::none(),

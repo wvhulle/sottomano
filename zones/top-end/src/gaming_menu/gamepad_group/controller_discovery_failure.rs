@@ -263,7 +263,8 @@ impl PanelNode for DiscoveryGroup {
                 .update(message, config, clock, &self.state)
                 .map(DiscoveryMessage::FailureRow),
             DiscoveryMessage::State(
-                message @ (NodeStateMessage::Restore(_) | NodeStateMessage::Buses(_)),
+                message
+                @ (NodeStateMessage::Restore(_) | NodeStateMessage::BusConnectionChanged(_)),
             ) => {
                 let restored = self.state.update(message.clone());
                 NodeAction::Batch(vec![

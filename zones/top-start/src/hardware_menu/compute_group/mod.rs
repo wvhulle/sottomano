@@ -545,7 +545,8 @@ impl PanelNode for ComputeGroup {
                 .update(message, config, clock, &self.state)
                 .map(ComputeMessage::X3dCacheMode),
             ComputeMessage::State(
-                message @ (NodeStateMessage::Restore(_) | NodeStateMessage::Buses(_)),
+                message
+                @ (NodeStateMessage::Restore(_) | NodeStateMessage::BusConnectionChanged(_)),
             ) => {
                 let restored = self.state.update(message.clone());
                 NodeAction::Batch(vec![

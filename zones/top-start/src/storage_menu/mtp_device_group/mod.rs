@@ -84,7 +84,7 @@ pub enum MtpDeviceMessage {
 impl Default for MtpDeviceGroup {
     fn default() -> Self {
         Self {
-            session_bus: BusLink::Disconnected,
+            session_bus: BusLink::Connecting,
             portable_devices: LatestSourceValue::default(),
             cards: BTreeMap::new(),
             stored: RestoredStates::Unrestored,

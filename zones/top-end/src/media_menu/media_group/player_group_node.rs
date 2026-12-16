@@ -388,7 +388,8 @@ impl PanelNode for PlayerGroup {
                 .update(message, config, clock, &self.state)
                 .map(PlayerMessage::Quit),
             PlayerMessage::State(
-                message @ (NodeStateMessage::Restore(_) | NodeStateMessage::Buses(_)),
+                message
+                @ (NodeStateMessage::Restore(_) | NodeStateMessage::BusConnectionChanged(_)),
             ) => {
                 self.system_bus.adopt(&message);
 
