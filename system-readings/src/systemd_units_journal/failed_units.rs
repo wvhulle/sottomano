@@ -4,7 +4,7 @@ use zbus::{OwnedObjectPath, proxy::CacheProperties};
 
 use super::{
     ManagerProxy, ServiceProxy, SystemdUnitScope, UNIT_INTERFACE, UNIT_PROPERTY_READS_IN_FLIGHT,
-    UnitRow, UnitStateChange, manager_signal, state_changed_at, systemd_signal,
+    UnitRow, UnitStateChange, state_changed_at, systemd_signal,
 };
 use crate::{
     PushedSource, Source,
@@ -88,24 +88,26 @@ async fn watch_failed(
     connection: zbus::Connection,
     unit_scope: SystemdUnitScope,
 ) -> zbus::Result<impl Stream<Item = zbus::Result<Vec<FailedUnitInfo>>>> {
-    let manager = ManagerProxy::builder(&connection)
-        .cache_properties(CacheProperties::No)
-        .build()
-        .await?;
+    let manager = ManagerProxy::new(&connection).await?;
     manager.ensure_subscribed().await?;
     let unit_signals = change_triggers(
         &connection,
-        [
-            systemd_signal()
-                .interface("org.freedesktop.DBus.Properties")
-                .member("PropertiesChanged")
-                .arg(0, UNIT_INTERFACE)
-                .build()?,
-            manager_signal("UnitRemoved")?,
-            manager_signal("Reloading")?,
-        ],
+        [systemd_signal()
+            .interface("org.freedesktop.DBus.Properties")
+            .member("PropertiesChanged")
+            .arg(0, UNIT_INTERFACE)
+            .build()?],
     )
     .await?;
+    let unit_signals = stream::select_all([
+        unit_signals.boxed(),
+        manager
+            .receive_unit_removed()
+            .await?
+            .map(|_| Ok(()))
+            .boxed(),
+        manager.receive_reloading().await?.map(|_| Ok(())).boxed(),
+    ]);
     Ok(unit_signals.triggered_rereads(move || {
         let manager = manager.clone();
         async move { failed_units(&manager, unit_scope).await }

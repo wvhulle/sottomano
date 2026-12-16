@@ -34,7 +34,6 @@ use crate::{
 };
 
 const SYSTEMD_SERVICE: &str = "org.freedesktop.systemd1";
-const MANAGER_INTERFACE: &str = "org.freedesktop.systemd1.Manager";
 const UNIT_INTERFACE: &str = "org.freedesktop.systemd1.Unit";
 const UNIT_PROPERTY_READS_IN_FLIGHT: usize = 16;
 
@@ -138,6 +137,18 @@ pub trait Manager {
     #[zbus(signal)]
     fn reloading(&self, active: bool) -> zbus::Result<()>;
     #[zbus(signal)]
+    fn job_new(&self, id: u32, job: OwnedObjectPath, unit: String) -> zbus::Result<()>;
+    #[zbus(signal)]
+    fn startup_finished(
+        &self,
+        firmware: u64,
+        loader: u64,
+        kernel: u64,
+        initrd: u64,
+        userspace: u64,
+        total: u64,
+    ) -> zbus::Result<()>;
+    #[zbus(signal)]
     fn job_removed(
         &self,
         id: u32,
@@ -153,11 +164,11 @@ pub trait Manager {
     fn initrd_timestamp_monotonic(&self) -> zbus::Result<u64>;
     #[zbus(property)]
     fn userspace_timestamp_monotonic(&self) -> zbus::Result<u64>;
-    #[zbus(property)]
+    #[zbus(property(emits_changed_signal = "false"))]
     fn finish_timestamp_monotonic(&self) -> zbus::Result<u64>;
     #[zbus(property)]
     fn version(&self) -> zbus::Result<String>;
-    #[zbus(property)]
+    #[zbus(property(emits_changed_signal = "false"))]
     fn system_state(&self) -> zbus::Result<String>;
     #[zbus(property)]
     fn userspace_timestamp(&self) -> zbus::Result<u64>;
@@ -246,13 +257,6 @@ fn systemd_signal() -> Builder<'static> {
     MatchRule::builder()
         .msg_type(message::Type::Signal)
         .sender(SYSTEMD_SERVICE)
-}
-
-fn manager_signal(member: &'static str) -> zbus::Result<MatchRule<'static>> {
-    systemd_signal()
-        .interface(MANAGER_INTERFACE)
-        .member(member)
-        .build()
 }
 
 async fn unit_proxy(

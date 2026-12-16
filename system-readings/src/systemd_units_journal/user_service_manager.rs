@@ -1,5 +1,4 @@
-use futures::{Stream, TryFutureExt};
-use zbus::proxy::CacheProperties;
+use futures::{Stream, StreamExt, TryFutureExt, stream};
 
 use crate::{
     PushedSource, Source,
@@ -9,8 +8,7 @@ use crate::{
         dbus_desktop_buses::{BusReadError, SessionBus},
     },
     systemd_units_journal::{
-        ManagerProxy, SystemdTimestamp, UNIT_INTERFACE, manager_signal, realtime_usec_timestamp,
-        systemd_signal,
+        ManagerProxy, SystemdTimestamp, UNIT_INTERFACE, realtime_usec_timestamp, systemd_signal,
     },
 };
 
@@ -39,10 +37,7 @@ impl PushedSource for UserServiceManager {
 async fn manager_state_changes(
     session_bus: SessionBus,
 ) -> Result<impl Stream<Item = Result<UserServiceManager, BusReadError>> + Send, BusReadError> {
-    let manager = ManagerProxy::builder(&session_bus.connection)
-        .cache_properties(CacheProperties::No)
-        .build()
-        .await?;
+    let manager = ManagerProxy::new(&session_bus.connection).await?;
     manager.ensure_subscribed().await?;
     let launched = UserServiceManager {
         version: manager.version().await?,
@@ -51,17 +46,22 @@ async fn manager_state_changes(
     };
     let state_triggers = change_triggers(
         &session_bus.connection,
-        [
-            manager_signal("StartupFinished")?,
-            manager_signal("JobRemoved")?,
-            systemd_signal()
-                .interface("org.freedesktop.DBus.Properties")
-                .member("PropertiesChanged")
-                .arg(0, UNIT_INTERFACE)
-                .build()?,
-        ],
+        [systemd_signal()
+            .interface("org.freedesktop.DBus.Properties")
+            .member("PropertiesChanged")
+            .arg(0, UNIT_INTERFACE)
+            .build()?],
     )
     .await?;
+    let state_triggers = stream::select_all([
+        state_triggers.boxed(),
+        manager
+            .receive_startup_finished()
+            .await?
+            .map(|_| Ok(()))
+            .boxed(),
+        manager.receive_job_removed().await?.map(|_| Ok(())).boxed(),
+    ]);
     Ok(state_triggers.triggered_rereads(move || {
         let manager = manager.clone();
         let launched = launched.clone();

@@ -31,19 +31,6 @@ pub fn any_properties_changed_rule(sender: &'static str) -> zbus::Result<MatchRu
         .build()
 }
 
-pub fn signal_rule(
-    sender: &'static str,
-    interface: &'static str,
-    member: &'static str,
-) -> zbus::Result<MatchRule<'static>> {
-    MatchRule::builder()
-        .msg_type(Type::Signal)
-        .sender(sender)
-        .interface(interface)
-        .member(member)
-        .build()
-}
-
 pub async fn signal_messages(
     connection: &Connection,
     rule: MatchRule<'static>,

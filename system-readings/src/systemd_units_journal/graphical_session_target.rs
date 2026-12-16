@@ -1,20 +1,13 @@
 use std::{env, future::ready};
 
-use futures::{Stream, TryFutureExt};
-use zbus::proxy::CacheProperties;
+use futures::{Stream, StreamExt, TryFutureExt, stream};
 
 use crate::{
     PushedSource, ReadOnceSource, Source,
     non_empty_text::non_empty,
     source_loops::ChangeTriggerStreams,
-    system_protocol_clients::{
-        dbus_change_signals::change_triggers,
-        dbus_desktop_buses::{BusReadError, SessionBus},
-    },
-    systemd_units_journal::{
-        ManagerProxy, SystemdTimestamp, UNIT_INTERFACE, UnitProxy, realtime_usec_timestamp,
-        systemd_signal,
-    },
+    system_protocol_clients::dbus_desktop_buses::{BusReadError, SessionBus},
+    systemd_units_journal::{ManagerProxy, SystemdTimestamp, UnitProxy, realtime_usec_timestamp},
 };
 
 const GRAPHICAL_TARGET: &str = "graphical-session.target";
@@ -104,25 +97,19 @@ impl PushedSource for GraphicalSessionTarget {
 async fn target_changes(
     session_bus: SessionBus,
 ) -> Result<impl Stream<Item = Result<GraphicalSessionTarget, BusReadError>> + Send, BusReadError> {
-    let manager = ManagerProxy::builder(&session_bus.connection)
-        .cache_properties(CacheProperties::No)
-        .build()
-        .await?;
+    let manager = ManagerProxy::new(&session_bus.connection).await?;
     manager.ensure_subscribed().await?;
     let unit = UnitProxy::builder(&session_bus.connection)
         .path(manager.load_unit(GRAPHICAL_TARGET).await?)
-        .cache_properties(CacheProperties::No)
         .build()
         .await?;
-    let changes = change_triggers(
-        &session_bus.connection,
-        [systemd_signal()
-            .interface("org.freedesktop.DBus.Properties")
-            .member("PropertiesChanged")
-            .arg(0, UNIT_INTERFACE)
-            .build()?],
+    let changes = stream::select(
+        unit.receive_active_state_changed().await.map(drop),
+        unit.receive_active_enter_timestamp_changed()
+            .await
+            .map(drop),
     )
-    .await?;
+    .map(Ok::<_, BusReadError>);
     Ok(changes.triggered_rereads(move || {
         let unit = unit.clone();
         async move {

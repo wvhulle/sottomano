@@ -10,12 +10,9 @@ use super::{
 };
 use crate::{
     host_machine_identity::udev_hardware_identity::{HardwareText, sysfs_attribute},
-    system_protocol_clients::dbus_change_signals::{
-        change_triggers, properties_changed_rule, signal_rule,
-    },
+    system_protocol_clients::dbus_change_signals::{change_triggers, properties_changed_rule},
 };
 
-const KMTP_DAEMON_INTERFACE: &str = "org.kde.kmtp.Daemon";
 const KMTP_STORAGE_INTERFACE: &str = "org.kde.kmtp.Storage";
 const SOLID_UDEV_PREFIX: &str = "/org/kde/solid/udev";
 const BUS_READS_IN_FLIGHT: usize = 4;
@@ -29,6 +26,9 @@ const UNLOCK_RECHECK: Duration = Duration::from_secs(10);
 trait KmtpDaemon {
     #[zbus(name = "listDevices")]
     fn list_devices(&self) -> zbus::Result<Vec<OwnedObjectPath>>;
+
+    #[zbus(signal, name = "devicesChanged")]
+    fn devices_changed(&self) -> zbus::Result<()>;
 }
 
 #[proxy(interface = "org.kde.kmtp.Device", default_service = "org.kde.kiod6")]
@@ -69,14 +69,20 @@ pub(super) fn daemon_triggers(
 async fn daemon_change_triggers(
     session: Connection,
 ) -> zbus::Result<impl Stream<Item = zbus::Result<()>> + Send> {
-    change_triggers(
+    let storage_changes = change_triggers(
         &session,
-        [
-            signal_rule(KIO_DAEMON_SERVICE, KMTP_DAEMON_INTERFACE, "devicesChanged")?,
-            properties_changed_rule(KIO_DAEMON_SERVICE, KMTP_STORAGE_INTERFACE)?,
-        ],
+        [properties_changed_rule(
+            KIO_DAEMON_SERVICE,
+            KMTP_STORAGE_INTERFACE,
+        )?],
     )
-    .await
+    .await?;
+    let device_changes = KmtpDaemonProxy::new(&session)
+        .await?
+        .receive_devices_changed()
+        .await?
+        .map(|_| Ok(()));
+    Ok(stream::select(storage_changes, device_changes))
 }
 
 pub(super) async fn read_daemon_devices(

@@ -6,7 +6,6 @@ mod unit_activation_ranking;
 use std::time::Duration;
 
 use futures::{Stream, StreamExt, TryStreamExt, future::ready, stream};
-use zbus::proxy::CacheProperties;
 
 pub use self::{
     boot_stage_phases::{BootPhase, BootPhases, BootStage, InitrdPhase, OsStartupPhases},
@@ -15,14 +14,11 @@ pub use self::{
     },
     unit_activation_ranking::{RankedActivations, UnitActivation},
 };
-use super::{ManagerProxy, manager_signal};
+use super::ManagerProxy;
 use crate::{
     Source,
     blocking_background_work::blocking,
-    system_protocol_clients::{
-        dbus_change_signals::change_triggers,
-        dbus_desktop_buses::{SessionBus, SystemBus},
-    },
+    system_protocol_clients::dbus_desktop_buses::{SessionBus, SystemBus},
     systemd_units_journal::{
         boot_timeline::unit_activation_ranking::slowest_activations,
         journal_startup_history::read_previous_os_startup,
@@ -256,12 +252,11 @@ async fn finished_startup(
     connection: zbus::Connection,
     slow_unit: Duration,
 ) -> zbus::Result<ManagerStartup> {
-    let manager = ManagerProxy::builder(&connection)
-        .cache_properties(CacheProperties::No)
-        .build()
-        .await?;
-    let mut startup_finished =
-        change_triggers(&connection, [manager_signal("StartupFinished")?]).await?;
+    let manager = ManagerProxy::new(&connection).await?;
+    let mut startup_finished = manager
+        .receive_startup_finished()
+        .await?
+        .map(|_| Ok::<_, zbus::Error>(()));
     manager.ensure_subscribed().await?;
     let mut timestamps = ManagerTimestamps::read(&manager).await?;
     let finish = loop {

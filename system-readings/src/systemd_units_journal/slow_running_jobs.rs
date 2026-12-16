@@ -5,15 +5,12 @@ use zbus::{OwnedObjectPath, proxy::CacheProperties};
 
 use super::{
     JobRow, ManagerProxy, ServiceProxy, SystemdUnitScope, UNIT_PROPERTY_READS_IN_FLIGHT,
-    UnitStateChange, manager_signal, state_changed_at,
+    UnitStateChange, state_changed_at,
 };
 use crate::{
     PushedSource, Source,
     source_loops::{ChangeTriggerStreams, RereadSchedule},
-    system_protocol_clients::{
-        dbus_change_signals::change_triggers,
-        dbus_desktop_buses::{OnBus, ScopeBus},
-    },
+    system_protocol_clients::dbus_desktop_buses::{OnBus, ScopeBus},
 };
 
 const RUNNING_JOB_STATE: &str = "running";
@@ -97,16 +94,13 @@ async fn watch_running_jobs(
     connection: zbus::Connection,
     slow_after: Duration,
 ) -> zbus::Result<impl Stream<Item = zbus::Result<Vec<SlowJob>>>> {
-    let manager = ManagerProxy::builder(&connection)
-        .cache_properties(CacheProperties::No)
-        .build()
-        .await?;
+    let manager = ManagerProxy::new(&connection).await?;
     manager.ensure_subscribed().await?;
-    let job_signals = change_triggers(
-        &connection,
-        [manager_signal("JobNew")?, manager_signal("JobRemoved")?],
+    let job_signals = stream::select(
+        manager.receive_job_new().await?.map(drop),
+        manager.receive_job_removed().await?.map(drop),
     )
-    .await?;
+    .map(Ok::<_, zbus::Error>);
     let listings = job_signals.paced_rereads(
         Duration::ZERO,
         move || {
