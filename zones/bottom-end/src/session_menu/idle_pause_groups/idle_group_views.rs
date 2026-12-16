@@ -8,13 +8,16 @@ use sottomano_surfaces::{
     background_runtime::clock::Clock, hover_cards::hover_card_body::shown_hover_card::HoverCard,
     indicator_group_identity::NodeName,
 };
-use sottomano_system_readings::login_session_presence::idle_session_actions::IdleAction;
+use sottomano_system_readings::login_session_presence::idle_session_actions::{
+    IdleAction, StagedValue,
+};
 use sottomano_toml_config::Config;
 
 use super::{
     IdlePauseGroups, IdlePauseMessage,
     hibernate_delay::{DelayFailureShown, SystemDelayShown},
     pause_group_elements::IDLE_CHAIN_TITLE,
+    stage_timer_row::StageTimerRow,
 };
 
 impl IdlePauseGroups {
@@ -22,7 +25,10 @@ impl IdlePauseGroups {
         &'node self,
         config: &'node Config,
         clock: Clock,
-        stage: IdleAction,
+        StagedValue {
+            stage,
+            value: timer_row,
+        }: StagedValue<&'node StageTimerRow>,
         place: DrawPlacement,
         selection: RowSelection,
         placed: &impl Fn(&IndicatorState, Element<'node, IdlePauseMessage>) -> Placed,
@@ -44,7 +50,6 @@ impl IdlePauseGroups {
             | IdleAction::Hibernate
             | IdleAction::PowerOff => Vec::new(),
         };
-        let timer_row = self.timer_row(stage);
         let timer = selection
             .admits(timer_row.state.effective_pin(&self.state))
             .then(|| {
@@ -172,8 +177,8 @@ impl IdlePauseGroups {
             });
         timeline
             .into_iter()
-            .chain(IdleAction::ALL.into_iter().flat_map(|stage| {
-                self.stage_rows_view(config, clock, stage, place, selection, &placed)
+            .chain(self.timer_rows.iter().flat_map(|staged_timer_row| {
+                self.stage_rows_view(config, clock, staged_timer_row, place, selection, &placed)
             }))
             .collect()
     }
@@ -188,14 +193,14 @@ impl IdlePauseGroups {
     #[must_use]
     pub fn card(&self, config: &Config, clock: Clock, row: &NodeName) -> Option<HoverCard> {
         let row_input = &self.chain_state;
-        if let Some(stage) = IdleAction::ALL
-            .into_iter()
-            .find(|stage| *row == self.timer_row(*stage).name())
+        if let Some(StagedValue {
+            value: timer_row, ..
+        }) = self
+            .timer_rows
+            .iter()
+            .find(|StagedValue { value: timer_row, .. }| *row == timer_row.name())
         {
-            return Some(
-                self.timer_row(stage)
-                    .hover_card(config, clock, row_input, &self.state),
-            );
+            return Some(timer_row.hover_card(config, clock, row_input, &self.state));
         }
         match row {
             name if *name == self.timeline.name() => {

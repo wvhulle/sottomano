@@ -71,8 +71,8 @@ impl IdleChainState {
         &self,
         setting_of: impl Fn(&IdleTimer) -> StageSetting,
     ) -> ResolvedIdleChain {
-        let settings = IdleAction::ALL.map(|stage| {
-            let stage_setting = setting_of(&self.pause(stage).timer);
+        let settings = self.pauses.as_ref().map(|stage, pause| {
+            let stage_setting = setting_of(&pause.timer);
             let ScreenOffOverride::QuietHours(quiet_offset) = self.screen_off_override else {
                 return stage_setting;
             };

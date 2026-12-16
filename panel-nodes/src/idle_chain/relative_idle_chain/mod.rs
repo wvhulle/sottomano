@@ -1,7 +1,8 @@
 use std::time::Duration;
 
 use sottomano_system_readings::login_session_presence::{
-    idle_session_actions::IdleAction, session_power_actions::SessionAction,
+    idle_session_actions::{IdleAction, IdleStages, StagedValue},
+    session_power_actions::SessionAction,
 };
 
 use crate::idle_chain::idle_notify_ladder::{ActionTrigger, ArmedIdleChain};
@@ -68,7 +69,7 @@ pub struct ResolvedStage {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct ResolvedIdleChain {
-    stages: [ResolvedStage; 5],
+    pub stages: IdleStages<ResolvedStage>,
     standby_performs: SessionAction,
 }
 
@@ -76,16 +77,6 @@ pub struct ResolvedIdleChain {
 enum MachineWakefulness {
     Awake,
     Asleep,
-}
-
-fn stage_index(stage: IdleAction) -> usize {
-    match stage {
-        IdleAction::Lock => 0,
-        IdleAction::ScreenOff => 1,
-        IdleAction::Sleep => 2,
-        IdleAction::Hibernate => 3,
-        IdleAction::PowerOff => 4,
-    }
 }
 
 fn standby_verb(
@@ -105,18 +96,18 @@ fn standby_verb(
 impl ResolvedIdleChain {
     #[must_use]
     pub fn resolve(
-        settings: [StageSetting; 5],
+        settings: IdleStages<StageSetting>,
         suspend_then_hibernate: SuspendThenHibernateSupport,
         standby_arming: StandbyArming,
     ) -> Self {
-        let hibernate_setting = settings[stage_index(IdleAction::Hibernate)];
+        let hibernate_setting = settings.hibernate;
         let standby_performs = standby_verb(hibernate_setting, suspend_then_hibernate);
         let mut idle_so_far = Duration::ZERO;
         let mut counted_from = ChainBase::LastInput;
         let mut wakefulness = MachineWakefulness::Awake;
-        let stages = IdleAction::ALL.map(|stage| {
+        let stages = settings.map(|stage, setting| {
             let stage_base = counted_from;
-            let schedule = match (settings[stage_index(stage)], wakefulness, stage) {
+            let schedule = match (setting, wakefulness, stage) {
                 (StageSetting::Off, _, _) => StageSchedule::Off,
                 (StageSetting::Unavailable, _, _) => StageSchedule::Unavailable,
                 (
@@ -174,16 +165,12 @@ impl ResolvedIdleChain {
     }
 
     #[must_use]
-    pub fn stage(&self, stage: IdleAction) -> ResolvedStage {
-        self.stages[stage_index(stage)]
-    }
-
-    #[must_use]
     pub fn armed(&self) -> ArmedIdleChain {
         ArmedIdleChain {
-            triggers: IdleAction::ALL
-                .into_iter()
-                .filter_map(|stage| match self.stage(stage).schedule {
+            triggers: self
+                .stages
+                .iter()
+                .filter_map(|StagedValue { stage, value }| match value.schedule {
                     StageSchedule::AfterIdle { idle_for, .. } => Some(ActionTrigger {
                         after: idle_for,
                         tag: stage,
@@ -202,7 +189,7 @@ impl ResolvedIdleChain {
 
     #[must_use]
     pub fn hibernate_delay_demand(&self) -> HibernateDelayDemand {
-        match self.stage(IdleAction::Hibernate).schedule {
+        match self.stages.hibernate.schedule {
             StageSchedule::AsleepAfterStandby { asleep_for } if !asleep_for.is_zero() => {
                 HibernateDelayDemand::Wanted(asleep_for)
             }
@@ -212,17 +199,16 @@ impl ResolvedIdleChain {
 
     #[must_use]
     pub fn scheduled(&self, action: SessionAction) -> ScheduledAfterIdle {
-        let performing_stage =
-            IdleAction::ALL
-                .into_iter()
-                .find(|stage| match self.stage(*stage).schedule {
-                    StageSchedule::AfterIdle { performs, .. } => performs == action,
-                    _ => *stage != IdleAction::Sleep && stage.session_action() == action,
-                });
-        let Some(stage) = performing_stage else {
+        let performing_stage = self.stages.iter().find(|StagedValue { stage, value }| {
+            match value.schedule {
+                StageSchedule::AfterIdle { performs, .. } => performs == action,
+                _ => *stage != IdleAction::Sleep && stage.session_action() == action,
+            }
+        });
+        let Some(StagedValue { value, .. }) = performing_stage else {
             return ScheduledAfterIdle::Never;
         };
-        match self.stage(stage).schedule {
+        match value.schedule {
             StageSchedule::AfterIdle { idle_for, .. } => ScheduledAfterIdle::After(idle_for),
             StageSchedule::Off
             | StageSchedule::Unavailable

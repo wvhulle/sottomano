@@ -16,7 +16,9 @@ use sottomano_surfaces::{
         localized_durations::duration_text, localized_timeline_text::LocalizedTimelineText,
     },
 };
-use sottomano_system_readings::login_session_presence::idle_session_actions::IdleAction;
+use sottomano_system_readings::login_session_presence::idle_session_actions::{
+    IdleAction, StagedValue,
+};
 
 use super::{pause_blocker_indicators::pause_title, pause_group_elements::pause_glyph};
 
@@ -40,9 +42,10 @@ struct TimedStage {
 
 fn timed_stages(chain: &ResolvedIdleChain) -> Vec<TimedStage> {
     let mut previous_idle_for = Duration::ZERO;
-    IdleAction::ALL
-        .into_iter()
-        .filter_map(|stage| match chain.stage(stage).schedule {
+    chain
+        .stages
+        .iter()
+        .filter_map(|StagedValue { stage, value }| match value.schedule {
             StageSchedule::AfterIdle { idle_for, .. } => {
                 let counted_from = previous_idle_for;
                 let offset = idle_for
@@ -58,7 +61,7 @@ fn timed_stages(chain: &ResolvedIdleChain) -> Vec<TimedStage> {
                 })
             }
             StageSchedule::AsleepAfterStandby { .. }
-                if chain.stage(IdleAction::Sleep).schedule
+                if chain.stages.sleep.schedule
                     == StageSchedule::SkippedOnExternalPower =>
             {
                 None

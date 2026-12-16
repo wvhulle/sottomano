@@ -20,7 +20,8 @@ use sottomano_system_readings::{
     Source,
     login_session_presence::{
         compositor_idle_inhibition::CompositorIdleInhibition, focus_time_ledger::ScreenEdge,
-        idle_session_actions::IdleAction, kernel_sleep_obstacles::SleepObstacles,
+        idle_session_actions::{IdleAction, IdleStages},
+        kernel_sleep_obstacles::SleepObstacles,
         screensaver_bus_idle_inhibitors::ScreenSaverInhibitors,
         session_power_actions::SessionAction, system_hibernate_delay::HibernateDelay,
     },
@@ -49,11 +50,7 @@ use super::{
 pub struct IdlePauseGroups {
     pub chain_state: IdleChainState,
     pub timeline: IdleTimelineRow,
-    pub lock_timer: StageTimerRow,
-    pub screen_off_timer: StageTimerRow,
-    pub sleep_timer: StageTimerRow,
-    pub hibernate_timer: StageTimerRow,
-    pub power_off_timer: StageTimerRow,
+    pub timer_rows: IdleStages<StageTimerRow>,
     pub standby: StandbyRow,
     pub system_hibernate_delay: SystemHibernateDelayRow,
     pub hibernate_delay_failure: HibernateDelayFailureRow,
@@ -110,10 +107,6 @@ impl Default for IdlePauseGroups {
             IDLE_CHAIN_INSTANCE,
         ));
         let row_state = |name| IndicatorState::from(state.row_key(&NodeName::fixed(name)));
-        let timer_row = |stage| StageTimerRow {
-            stage,
-            state: row_state(pause_title(stage)),
-        };
         Self {
             session_bus: BusLink::Connecting,
             system_bus: BusLink::Connecting,
@@ -122,11 +115,10 @@ impl Default for IdlePauseGroups {
             timeline: IdleTimelineRow {
                 state: row_state(TIMELINE_NAME),
             },
-            lock_timer: timer_row(IdleAction::Lock),
-            screen_off_timer: timer_row(IdleAction::ScreenOff),
-            sleep_timer: timer_row(IdleAction::Sleep),
-            hibernate_timer: timer_row(IdleAction::Hibernate),
-            power_off_timer: timer_row(IdleAction::PowerOff),
+            timer_rows: IdleStages::from_fn(|stage| StageTimerRow {
+                stage,
+                state: row_state(pause_title(stage)),
+            }),
             standby: StandbyRow {
                 state: row_state(STANDBY_ON_MAINS_NAME),
             },
@@ -161,25 +153,5 @@ impl IdlePauseGroups {
             look,
             config.theme.font.icon_size_px,
         )
-    }
-
-    pub(super) fn timer_row(&self, stage: IdleAction) -> &StageTimerRow {
-        match stage {
-            IdleAction::Lock => &self.lock_timer,
-            IdleAction::ScreenOff => &self.screen_off_timer,
-            IdleAction::Sleep => &self.sleep_timer,
-            IdleAction::Hibernate => &self.hibernate_timer,
-            IdleAction::PowerOff => &self.power_off_timer,
-        }
-    }
-
-    pub(super) fn timer_row_mut(&mut self, stage: IdleAction) -> &mut StageTimerRow {
-        match stage {
-            IdleAction::Lock => &mut self.lock_timer,
-            IdleAction::ScreenOff => &mut self.screen_off_timer,
-            IdleAction::Sleep => &mut self.sleep_timer,
-            IdleAction::Hibernate => &mut self.hibernate_timer,
-            IdleAction::PowerOff => &mut self.power_off_timer,
-        }
     }
 }

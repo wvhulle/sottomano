@@ -13,7 +13,7 @@ use sottomano_surfaces::{
 use sottomano_system_readings::{
     login_session_presence::{
         compositor_idle_inhibition::CompositorIdleInhibition,
-        idle_session_actions::IdleAction,
+        idle_session_actions::StagedValue,
         kernel_sleep_obstacles::{SleepObstacleWatch, SleepObstacles},
         screensaver_bus_idle_inhibitors::ScreenSaverInhibitors,
         system_hibernate_delay::HibernateDelay,
@@ -34,18 +34,20 @@ impl IdlePauseGroups {
         config: &Config,
         clock: Clock,
     ) -> NodeAction<IdlePauseMessage> {
-        let group_state = self.state.clone();
-        let timers = IdleAction::ALL.into_iter().map(|stage| {
-            self.timer_row_mut(stage)
-                .update(
-                    StageTimerMessage::State(message.clone()),
-                    config,
-                    clock,
-                    &group_state,
-                )
-                .map(move |row_message| IdlePauseMessage::StageTimer(stage, row_message))
-        });
-        let timer_actions: Vec<NodeAction<IdlePauseMessage>> = timers.collect();
+        let timer_actions: Vec<NodeAction<IdlePauseMessage>> = self
+            .timer_rows
+            .iter_mut()
+            .map(|StagedValue { stage, value: timer_row }| {
+                timer_row
+                    .update(
+                        StageTimerMessage::State(message.clone()),
+                        config,
+                        clock,
+                        &self.state,
+                    )
+                    .map(move |row_message| IdlePauseMessage::StageTimer(stage, row_message))
+            })
+            .collect();
         NodeAction::Batch(
             [
                 self.timeline
@@ -174,9 +176,8 @@ impl PanelNode for IdlePauseGroups {
                 changed.into()
             }
             IdlePauseMessage::StageTimer(stage, row_message) => {
-                let group_state = self.state.clone();
-                self.timer_row_mut(stage)
-                    .update(row_message, config, clock, &group_state)
+                self.timer_rows[stage]
+                    .update(row_message, config, clock, &self.state)
                     .map(move |row_message| IdlePauseMessage::StageTimer(stage, row_message))
             }
             IdlePauseMessage::Standby(StandbyMessage::Toggle) => {

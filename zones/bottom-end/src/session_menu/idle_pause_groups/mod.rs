@@ -40,7 +40,7 @@ use sottomano_system_readings::{
     login_session_presence::{
         compositor_idle_inhibition::CompositorIdleInhibition,
         focus_time_ledger::ScreenEdge,
-        idle_session_actions::IdleAction,
+        idle_session_actions::{IdleAction, IdleStages, StagedValue},
         kernel_sleep_obstacles::{SleepObstacles, SleepState},
         screensaver_bus_idle_inhibitors::ScreenSaverInhibitors,
         system_hibernate_delay::HibernateDelay,
@@ -88,11 +88,7 @@ pub enum IdleWatch {
 }
 
 pub struct IdleChainState {
-    pub lock: IdlePause,
-    pub screen_off: IdlePause,
-    pub sleep: IdlePause,
-    pub hibernate: IdlePause,
-    pub power_down: IdlePause,
+    pub pauses: IdleStages<IdlePause>,
     pub screen_off_override: ScreenOffOverride,
     pub external_power_standby: ExternalPowerStandby,
     pub idle_watch: IdleWatch,
@@ -107,11 +103,7 @@ pub struct IdleChainState {
 impl Default for IdleChainState {
     fn default() -> Self {
         Self {
-            lock: IdlePause::new(IdleAction::Lock),
-            screen_off: IdlePause::new(IdleAction::ScreenOff),
-            sleep: IdlePause::new(IdleAction::Sleep),
-            hibernate: IdlePause::new(IdleAction::Hibernate),
-            power_down: IdlePause::new(IdleAction::PowerOff),
+            pauses: IdleStages::from_fn(IdlePause::new),
             screen_off_override: ScreenOffOverride::FollowsSlider,
             external_power_standby: ExternalPowerStandby::Skipped,
             idle_watch: IdleWatch::Disarmed,
@@ -136,46 +128,25 @@ impl IdleChainState {
         ])
     }
 
-    fn pause_mut(&mut self, kind: IdleAction) -> &mut IdlePause {
-        match kind {
-            IdleAction::Lock => &mut self.lock,
-            IdleAction::ScreenOff => &mut self.screen_off,
-            IdleAction::Sleep => &mut self.sleep,
-            IdleAction::Hibernate => &mut self.hibernate,
-            IdleAction::PowerOff => &mut self.power_down,
-        }
-    }
-
-    #[must_use]
-    pub fn pause(&self, kind: IdleAction) -> &IdlePause {
-        match kind {
-            IdleAction::Lock => &self.lock,
-            IdleAction::ScreenOff => &self.screen_off,
-            IdleAction::Sleep => &self.sleep,
-            IdleAction::Hibernate => &self.hibernate,
-            IdleAction::PowerOff => &self.power_down,
-        }
-    }
-
     pub fn close_all_timers(&mut self) {
-        IdleAction::ALL
-            .into_iter()
-            .for_each(|kind| self.pause_mut(kind).timer.close());
+        self.pauses
+            .iter_mut()
+            .for_each(|StagedValue { value: pause, .. }| pause.timer.close());
     }
 
     fn close_others(&mut self, kept: IdleAction) {
-        IdleAction::ALL
-            .into_iter()
-            .filter(|kind| *kind != kept)
-            .for_each(|kind| self.pause_mut(kind).timer.close());
+        self.pauses
+            .iter_mut()
+            .filter(|StagedValue { stage, .. }| *stage != kept)
+            .for_each(|StagedValue { value: pause, .. }| pause.timer.close());
     }
 
     pub fn receive_timeouts(&mut self, timeouts: &Timeouts) -> Task<IdlePauseMessage> {
-        IdleAction::ALL.into_iter().for_each(|kind| {
-            self.pause_mut(kind)
-                .timer
-                .set_timeout(timeouts.timeout_for(kind));
-        });
+        self.pauses
+            .iter_mut()
+            .for_each(|StagedValue { stage, value: pause }| {
+                pause.timer.set_timeout(timeouts.timeout_for(stage));
+            });
         self.rearm()
     }
 
@@ -196,7 +167,8 @@ impl IdleChainState {
             .sleep_obstacles
             .get()
             .map(|obstacles| obstacles.sleep_state_capability(SleepState::Hibernate));
-        self.hibernate
+        self.pauses
+            .hibernate
             .timer
             .set_availability(capability_availability(hibernate_capability));
         self.rearm()
@@ -237,7 +209,7 @@ impl IdleChainState {
         kind: IdleAction,
         control_message: ControlMessage,
     ) -> Task<IdlePauseMessage> {
-        match self.pause_mut(kind).timer.update(control_message) {
+        match self.pauses[kind].timer.update(control_message) {
             TimerChange::None => Task::none(),
             TimerChange::Opened => {
                 self.close_others(kind);
@@ -274,7 +246,7 @@ impl IdleChainState {
         self.pause_blockers = match self.sleep_obstacles.get() {
             Some(obstacles) => pause_blockers_with_sleep_obstacles(
                 obstacles,
-                match self.hibernate.timer.setting() {
+                match self.pauses.hibernate.timer.setting() {
                     StageSetting::After(_) => TimerArming::Armed,
                     StageSetting::Off | StageSetting::Unavailable => TimerArming::Unarmed,
                 },
@@ -286,10 +258,10 @@ impl IdleChainState {
 
     #[must_use]
     pub fn timeouts(&self) -> Timeouts {
-        IdleAction::ALL
-            .into_iter()
-            .filter_map(|action| match self.pause(action).timer.timeout {
-                IdleTimeout::After(timeout) => Some((action, timeout)),
+        self.pauses
+            .iter()
+            .filter_map(|StagedValue { stage, value: pause }| match pause.timer.timeout {
+                IdleTimeout::After(timeout) => Some((stage, timeout)),
                 IdleTimeout::Never => None,
             })
             .collect()
@@ -312,11 +284,13 @@ impl IdleChainState {
 
     fn caption_sliders(&mut self) {
         let chain = self.idle_chain();
-        IdleAction::ALL.into_iter().for_each(|stage| {
-            self.pause_mut(stage)
-                .timer
-                .caption_after(stage_caption(stage, chain.stage(stage)));
-        });
+        self.pauses
+            .iter_mut()
+            .for_each(|StagedValue { stage, value: pause }| {
+                pause
+                    .timer
+                    .caption_after(stage_caption(stage, chain.stages[stage]));
+            });
     }
 
     fn rearm(&mut self) -> Task<IdlePauseMessage> {

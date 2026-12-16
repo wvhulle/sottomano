@@ -103,7 +103,7 @@ impl IdleChainState {
     #[must_use]
     pub fn system_delay_shown(&self) -> SystemDelayShown {
         let StageSchedule::AsleepAfterStandby { asleep_for } =
-            self.idle_chain().stage(IdleAction::Hibernate).schedule
+            self.idle_chain().stages.hibernate.schedule
         else {
             return SystemDelayShown::Hidden;
         };
@@ -126,7 +126,7 @@ impl IdleChainState {
     #[must_use]
     pub fn delay_failure_shown(&self) -> DelayFailureShown<'_> {
         let StageSchedule::AsleepAfterStandby { .. } =
-            self.idle_chain().stage(IdleAction::Hibernate).schedule
+            self.idle_chain().stages.hibernate.schedule
         else {
             return DelayFailureShown::Hidden;
         };

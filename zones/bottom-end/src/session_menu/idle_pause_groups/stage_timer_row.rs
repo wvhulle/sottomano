@@ -54,7 +54,7 @@ impl PanelNode for StageTimerRow {
         from_parent: Self::FromParent<'node>,
         parent_state: Self::ParentState<'node>,
     ) -> Element<'node, StageTimerMessage> {
-        let control = &from_parent.pause(self.stage).timer.control;
+        let control = &from_parent.pauses[self.stage].timer.control;
         match placement {
             DrawPlacement::MenuRow(layout) | DrawPlacement::MenuHeader(layout) => {
                 let stage_look = from_parent.stage_look(self.stage, control.shown_status_look());
@@ -95,7 +95,7 @@ impl PanelNode for StageTimerRow {
         from_parent: Self::FromParent<'node>,
     ) -> NodeGestures<'node, StageTimerMessage> {
         let does = from_parent
-            .pause(self.stage)
+            .pauses[self.stage]
             .timer
             .control
             .expanding_slider
