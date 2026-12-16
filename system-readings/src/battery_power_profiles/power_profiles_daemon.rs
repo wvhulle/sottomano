@@ -1,6 +1,6 @@
 use std::{str::FromStr, time::Duration};
 
-use futures::{Stream, StreamExt, TryFutureExt};
+use futures::{Stream, StreamExt, TryFutureExt, stream};
 use zbus::{proxy, proxy::CacheProperties};
 
 use crate::{
@@ -12,7 +12,6 @@ use crate::{
     screen_brightness_color::clightd_backlight,
     source_loops::ChangeTriggerStreams,
     system_protocol_clients::{
-        dbus_change_signals::{change_triggers, properties_changed_rule},
         dbus_desktop_buses::{BusReadError, Properties, SystemBus, name_owned, prop, text_prop},
         sysfs_attribute_reads,
     },
@@ -268,8 +267,9 @@ pub fn active_profile_changes(
     system: zbus::Connection,
 ) -> impl Stream<Item = zbus::Result<()>> + Send {
     async move {
-        let rules = [properties_changed_rule(DAEMON_SERVICE, DAEMON_SERVICE)?];
-        change_triggers(&system, rules).await
+        let daemon = PowerProfilesProxy::new(&system).await?;
+        let profile_changes = daemon.receive_active_profile_changed().await;
+        Ok::<_, zbus::Error>(profile_changes.map(|_| Ok(())))
     }
     .try_flatten_stream()
 }
@@ -277,15 +277,25 @@ pub fn active_profile_changes(
 async fn status_changes(
     system: zbus::Connection,
 ) -> Result<impl Stream<Item = Result<ProfileStatus, BusReadError>>, BusReadError> {
-    let daemon = PowerProfilesProxy::builder(&system)
-        .cache_properties(CacheProperties::No)
-        .build()
-        .await?;
-    let changes = change_triggers(
-        &system,
-        [properties_changed_rule(DAEMON_SERVICE, DAEMON_SERVICE)?],
-    )
-    .await?;
+    let daemon = PowerProfilesProxy::new(&system).await?;
+    let changes = stream::select_all([
+        daemon
+            .receive_active_profile_changed()
+            .await
+            .map(drop)
+            .boxed(),
+        daemon
+            .receive_active_profile_holds_changed()
+            .await
+            .map(drop)
+            .boxed(),
+        daemon
+            .receive_performance_degraded_changed()
+            .await
+            .map(drop)
+            .boxed(),
+    ])
+    .map(Ok::<_, BusReadError>);
     Ok(changes.triggered_rereads(move || {
         let daemon = daemon.clone();
         async move { read_status(&daemon).await }

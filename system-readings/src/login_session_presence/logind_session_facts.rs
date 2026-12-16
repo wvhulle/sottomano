@@ -1,7 +1,7 @@
 use std::num::NonZeroU32;
 
 use chrono::{DateTime, Utc};
-use futures::{Stream, TryFutureExt};
+use futures::{Stream, StreamExt, TryFutureExt, stream};
 use procfs::process::Process as Proc;
 use zbus::{OwnedObjectPath, proxy, proxy::CacheProperties};
 
@@ -14,15 +14,9 @@ use crate::{
     },
     non_empty_text::non_empty,
     source_loops::ChangeTriggerStreams,
-    system_protocol_clients::{
-        dbus_change_signals::{change_triggers, properties_changed_rule},
-        dbus_desktop_buses::{BusReadError, SystemBus},
-    },
+    system_protocol_clients::dbus_desktop_buses::{BusReadError, SystemBus},
     systemd_units_journal::graphical_session_target::DesktopName,
 };
-
-const LOGIN_SERVICE: &str = "org.freedesktop.login1";
-const SESSION_INTERFACE: &str = "org.freedesktop.login1.Session";
 
 #[proxy(
     interface = "org.freedesktop.login1.Session",
@@ -166,11 +160,10 @@ async fn identity_changes(
         },
         session_type: String::new(),
     };
-    let changes = change_triggers(
-        &system_bus.connection,
-        [properties_changed_rule(LOGIN_SERVICE, SESSION_INTERFACE)?],
-    )
-    .await?;
+    let changes = session
+        .receive_session_type_changed()
+        .await
+        .map(|_| Ok::<_, BusReadError>(()));
     Ok(changes.triggered_rereads(move || {
         let session = session.clone();
         let identity = identity.clone();
@@ -189,11 +182,7 @@ async fn own_session(system: &zbus::Connection) -> Result<SessionProxy<'static>,
         .build()
         .await?;
     let path = manager.get_session(&session_id()).await?;
-    Ok(SessionProxy::builder(system)
-        .cache_properties(CacheProperties::No)
-        .path(path)
-        .build()
-        .await?)
+    Ok(SessionProxy::builder(system).path(path).build().await?)
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -271,11 +260,16 @@ async fn session_changes(
         })?,
         idleness: SessionIdleness::Active,
     };
-    let changes = change_triggers(
-        &system_bus.connection,
-        [properties_changed_rule(LOGIN_SERVICE, SESSION_INTERFACE)?],
-    )
-    .await?;
+    let changes = stream::select_all([
+        session.receive_state_changed().await.map(drop).boxed(),
+        session.receive_idle_hint_changed().await.map(drop).boxed(),
+        session
+            .receive_idle_since_hint_changed()
+            .await
+            .map(drop)
+            .boxed(),
+    ])
+    .map(Ok::<_, BusReadError>);
     Ok(changes.triggered_rereads(move || {
         let session = session.clone();
         let info = info.clone();

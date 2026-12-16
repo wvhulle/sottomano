@@ -1,6 +1,6 @@
 use std::ops::RangeInclusive;
 
-use futures::{Stream, StreamExt, TryFutureExt};
+use futures::{Stream, StreamExt, TryFutureExt, stream};
 use uom::si::{f64::ThermodynamicTemperature, thermodynamic_temperature};
 use zbus::{proxy, proxy::CacheProperties};
 
@@ -8,14 +8,10 @@ use crate::{
     PushedSource, Source,
     backing_service_availability::Availability,
     source_loops::ChangeTriggerStreams,
-    system_protocol_clients::{
-        dbus_change_signals::{change_triggers, properties_changed_rule},
-        dbus_desktop_buses::{BusReadError, SessionBus, name_owned},
-    },
+    system_protocol_clients::dbus_desktop_buses::{BusReadError, SessionBus, name_owned},
 };
 
 const RELAY_SERVICE: &str = "rs.wl-gammarelay";
-const RELAY_INTERFACE: &str = "rs.wl.gammarelay";
 
 #[proxy(
     interface = "rs.wl.gammarelay",
@@ -73,15 +69,12 @@ impl PushedSource for ColorTemperature {
 async fn relay_changes(
     session_bus: SessionBus,
 ) -> Result<impl Stream<Item = Result<ColorTemperature, BusReadError>> + Send, BusReadError> {
-    let relay = GammaRelayProxy::builder(&session_bus.connection)
-        .cache_properties(CacheProperties::No)
-        .build()
-        .await?;
-    let changes = change_triggers(
-        &session_bus.connection,
-        [properties_changed_rule(RELAY_SERVICE, RELAY_INTERFACE)?],
+    let relay = GammaRelayProxy::new(&session_bus.connection).await?;
+    let changes = stream::select(
+        relay.receive_brightness_changed().await.map(drop),
+        relay.receive_temperature_changed().await.map(drop),
     )
-    .await?;
+    .map(Ok::<_, BusReadError>);
     Ok(changes.triggered_rereads(move || {
         let relay = relay.clone();
         async move { ColorTemperature::read(&relay).await }

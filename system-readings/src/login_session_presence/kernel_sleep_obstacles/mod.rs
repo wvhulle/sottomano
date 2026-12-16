@@ -2,7 +2,7 @@ use std::{sync::Arc, time::Duration};
 
 use chrono::{DateTime, Utc};
 use futures::{Stream, StreamExt, TryFutureExt, future::ready, stream};
-use zbus::proxy::CacheProperties;
+use zbus::fdo::PropertiesProxy;
 
 use crate::{
     PushedSource, Source,
@@ -15,10 +15,7 @@ use crate::{
     },
     non_empty_text::non_empty,
     source_loops::ChangeTriggerStreams,
-    system_protocol_clients::{
-        dbus_change_signals::{change_triggers, properties_changed_rule, signal_rule},
-        dbus_desktop_buses::{BusReadError, OnBus, SystemBus},
-    },
+    system_protocol_clients::dbus_desktop_buses::{BusReadError, OnBus, SystemBus},
 };
 
 mod kernel_hibernation_checks;
@@ -26,10 +23,9 @@ mod kernel_hibernation_checks;
 use kernel_hibernation_checks::{read_kernel_hibernation, read_kernel_text};
 
 const LOGIND_SERVICE: &str = "org.freedesktop.login1";
-const LOGIND_MANAGER_INTERFACE: &str = "org.freedesktop.login1.Manager";
+const LOGIND_PATH: &str = "/org/freedesktop/login1";
 const UPOWER_SERVICE: &str = "org.freedesktop.UPower";
-const UPOWER_INTERFACE: &str = "org.freedesktop.UPower";
-const PREPARE_FOR_SLEEP_MEMBER: &str = "PrepareForSleep";
+const UPOWER_PATH: &str = "/org/freedesktop/UPower";
 const RESUME_DEVICE_PATH: &str = "/sys/power/resume";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -253,39 +249,45 @@ async fn obstacle_changes(
                 window_pids,
             },
     } = watch;
-    let logind_changes = change_triggers(
-        &system_bus.connection,
-        [
-            properties_changed_rule(LOGIND_SERVICE, LOGIND_MANAGER_INTERFACE)?,
-            properties_changed_rule(UPOWER_SERVICE, UPOWER_INTERFACE)?,
-            signal_rule(
-                LOGIND_SERVICE,
-                LOGIND_MANAGER_INTERFACE,
-                PREPARE_FOR_SLEEP_MEMBER,
-            )?,
-        ],
-    )
-    .await?;
+    let manager = ManagerProxy::new(&system_bus.connection).await?;
+    let logind_properties = PropertiesProxy::builder(&system_bus.connection)
+        .destination(LOGIND_SERVICE)
+        .path(LOGIND_PATH)
+        .build()
+        .await?;
+    let upower_properties = PropertiesProxy::builder(&system_bus.connection)
+        .destination(UPOWER_SERVICE)
+        .path(UPOWER_PATH)
+        .build()
+        .await?;
+    let logind_changes = stream::select_all([
+        logind_properties
+            .receive_properties_changed()
+            .await?
+            .map(drop)
+            .boxed(),
+        upower_properties
+            .receive_properties_changed()
+            .await?
+            .map(drop)
+            .boxed(),
+        manager.receive_prepare_for_sleep().await?.map(drop).boxed(),
+    ])
+    .map(Ok::<_, BusReadError>);
     let idle_onsets = input_idle_edges(idle_onset_after)
         .filter(|edge| ready(*edge == IdleEdge::Idled))
         .map(|_| Ok(()));
-    let readers = prepare_readers(system_bus, window_pids).await?;
+    let readers = prepare_readers(manager, window_pids).await;
     Ok(stream::select(logind_changes, idle_onsets)
         .triggered_rereads(move || read_obstacles(readers.clone())))
 }
 
-async fn prepare_readers(
-    system_bus: SystemBus,
-    window_pids: Vec<u32>,
-) -> Result<ObstacleReaders, BusReadError> {
-    Ok(ObstacleReaders {
+async fn prepare_readers(manager: ManagerProxy<'static>, window_pids: Vec<u32>) -> ObstacleReaders {
+    ObstacleReaders {
         window_pids: Arc::from(window_pids),
-        manager: ManagerProxy::builder(&system_bus.connection)
-            .cache_properties(CacheProperties::No)
-            .build()
-            .await?,
+        manager,
         app_names: Arc::new(InhibitorAppNames::load().await),
-    })
+    }
 }
 
 async fn read_obstacles(readers: ObstacleReaders) -> Result<SleepObstacles, BusReadError> {

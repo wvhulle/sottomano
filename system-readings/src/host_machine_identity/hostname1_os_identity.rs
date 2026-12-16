@@ -1,7 +1,7 @@
 use std::{fs, str::FromStr};
 
 use chrono::{DateTime, Utc};
-use futures::{Stream, TryFutureExt};
+use futures::{Stream, StreamExt, TryFutureExt, stream};
 use zbus::{proxy, proxy::CacheProperties};
 
 use crate::{
@@ -11,14 +11,10 @@ use crate::{
         udev_hardware_identity::{HardwareText, reported},
     },
     source_loops::ChangeTriggerStreams,
-    system_protocol_clients::{
-        dbus_change_signals::{change_triggers, properties_changed_rule},
-        dbus_desktop_buses::{BusReadError, SystemBus},
-    },
+    system_protocol_clients::dbus_desktop_buses::{BusReadError, SystemBus},
 };
 
 const OS_RELEASE_PATHS: [&str; 2] = ["/etc/os-release", "/usr/lib/os-release"];
-const HOSTNAME_SERVICE: &str = "org.freedesktop.hostname1";
 
 #[proxy(
     interface = "org.freedesktop.hostname1",
@@ -108,18 +104,15 @@ async fn identity_changes(
     system_bus: SystemBus,
 ) -> Result<impl Stream<Item = Result<OperatingSystemIdentity, BusReadError>> + Send, BusReadError>
 {
-    let hostname = HostnameProxy::builder(&system_bus.connection)
-        .cache_properties(CacheProperties::No)
-        .build()
-        .await?;
+    let hostname = HostnameProxy::new(&system_bus.connection).await?;
     let kernel = hostname.kernel_release().await?;
     let operating_system = hostname.operating_system_pretty_name().await?;
     let distribution_ids = current_distribution_ids();
-    let changes = change_triggers(
-        &system_bus.connection,
-        [properties_changed_rule(HOSTNAME_SERVICE, HOSTNAME_SERVICE)?],
+    let changes = stream::select(
+        hostname.receive_hostname_changed().await.map(drop),
+        hostname.receive_chassis_changed().await.map(drop),
     )
-    .await?;
+    .map(Ok::<_, BusReadError>);
     Ok(changes.triggered_rereads(move || {
         let hostname = hostname.clone();
         let kernel = kernel.clone();
