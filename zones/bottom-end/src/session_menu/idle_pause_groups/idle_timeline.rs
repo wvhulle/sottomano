@@ -61,8 +61,7 @@ fn timed_stages(chain: &ResolvedIdleChain) -> Vec<TimedStage> {
                 })
             }
             StageSchedule::AsleepAfterStandby { .. }
-                if chain.stages.sleep.schedule
-                    == StageSchedule::SkippedOnExternalPower =>
+                if chain.stages.sleep.schedule == StageSchedule::SkippedOnExternalPower =>
             {
                 None
             }

@@ -199,12 +199,13 @@ impl ResolvedIdleChain {
 
     #[must_use]
     pub fn scheduled(&self, action: SessionAction) -> ScheduledAfterIdle {
-        let performing_stage = self.stages.iter().find(|StagedValue { stage, value }| {
-            match value.schedule {
+        let performing_stage = self
+            .stages
+            .iter()
+            .find(|StagedValue { stage, value }| match value.schedule {
                 StageSchedule::AfterIdle { performs, .. } => performs == action,
                 _ => *stage != IdleAction::Sleep && stage.session_action() == action,
-            }
-        });
+            });
         let Some(StagedValue { value, .. }) = performing_stage else {
             return ScheduledAfterIdle::Never;
         };

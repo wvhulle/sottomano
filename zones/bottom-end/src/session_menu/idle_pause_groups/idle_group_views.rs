@@ -195,11 +195,11 @@ impl IdlePauseGroups {
         let row_input = &self.chain_state;
         if let Some(StagedValue {
             value: timer_row, ..
-        }) = self
-            .timer_rows
-            .iter()
-            .find(|StagedValue { value: timer_row, .. }| *row == timer_row.name())
-        {
+        }) = self.timer_rows.iter().find(
+            |StagedValue {
+                 value: timer_row, ..
+             }| *row == timer_row.name(),
+        ) {
             return Some(timer_row.hover_card(config, clock, row_input, &self.state));
         }
         match row {

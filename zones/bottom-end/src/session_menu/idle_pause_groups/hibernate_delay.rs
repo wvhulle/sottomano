@@ -125,8 +125,7 @@ impl IdleChainState {
 
     #[must_use]
     pub fn delay_failure_shown(&self) -> DelayFailureShown<'_> {
-        let StageSchedule::AsleepAfterStandby { .. } =
-            self.idle_chain().stages.hibernate.schedule
+        let StageSchedule::AsleepAfterStandby { .. } = self.idle_chain().stages.hibernate.schedule
         else {
             return DelayFailureShown::Hidden;
         };

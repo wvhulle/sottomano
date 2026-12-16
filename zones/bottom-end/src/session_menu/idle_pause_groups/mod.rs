@@ -142,11 +142,14 @@ impl IdleChainState {
     }
 
     pub fn receive_timeouts(&mut self, timeouts: &Timeouts) -> Task<IdlePauseMessage> {
-        self.pauses
-            .iter_mut()
-            .for_each(|StagedValue { stage, value: pause }| {
+        self.pauses.iter_mut().for_each(
+            |StagedValue {
+                 stage,
+                 value: pause,
+             }| {
                 pause.timer.set_timeout(timeouts.timeout_for(stage));
-            });
+            },
+        );
         self.rearm()
     }
 
@@ -260,10 +263,15 @@ impl IdleChainState {
     pub fn timeouts(&self) -> Timeouts {
         self.pauses
             .iter()
-            .filter_map(|StagedValue { stage, value: pause }| match pause.timer.timeout {
-                IdleTimeout::After(timeout) => Some((stage, timeout)),
-                IdleTimeout::Never => None,
-            })
+            .filter_map(
+                |StagedValue {
+                     stage,
+                     value: pause,
+                 }| match pause.timer.timeout {
+                    IdleTimeout::After(timeout) => Some((stage, timeout)),
+                    IdleTimeout::Never => None,
+                },
+            )
             .collect()
     }
 
@@ -284,13 +292,16 @@ impl IdleChainState {
 
     fn caption_sliders(&mut self) {
         let chain = self.idle_chain();
-        self.pauses
-            .iter_mut()
-            .for_each(|StagedValue { stage, value: pause }| {
+        self.pauses.iter_mut().for_each(
+            |StagedValue {
+                 stage,
+                 value: pause,
+             }| {
                 pause
                     .timer
                     .caption_after(stage_caption(stage, chain.stages[stage]));
-            });
+            },
+        );
     }
 
     fn rearm(&mut self) -> Task<IdlePauseMessage> {

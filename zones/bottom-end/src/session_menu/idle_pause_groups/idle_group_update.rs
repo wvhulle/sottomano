@@ -37,16 +37,21 @@ impl IdlePauseGroups {
         let timer_actions: Vec<NodeAction<IdlePauseMessage>> = self
             .timer_rows
             .iter_mut()
-            .map(|StagedValue { stage, value: timer_row }| {
-                timer_row
-                    .update(
-                        StageTimerMessage::State(message.clone()),
-                        config,
-                        clock,
-                        &self.state,
-                    )
-                    .map(move |row_message| IdlePauseMessage::StageTimer(stage, row_message))
-            })
+            .map(
+                |StagedValue {
+                     stage,
+                     value: timer_row,
+                 }| {
+                    timer_row
+                        .update(
+                            StageTimerMessage::State(message.clone()),
+                            config,
+                            clock,
+                            &self.state,
+                        )
+                        .map(move |row_message| IdlePauseMessage::StageTimer(stage, row_message))
+                },
+            )
             .collect();
         NodeAction::Batch(
             [
@@ -175,11 +180,9 @@ impl PanelNode for IdlePauseGroups {
                         .update_timer(&self.system_bus, stage, control_message);
                 changed.into()
             }
-            IdlePauseMessage::StageTimer(stage, row_message) => {
-                self.timer_rows[stage]
-                    .update(row_message, config, clock, &self.state)
-                    .map(move |row_message| IdlePauseMessage::StageTimer(stage, row_message))
-            }
+            IdlePauseMessage::StageTimer(stage, row_message) => self.timer_rows[stage]
+                .update(row_message, config, clock, &self.state)
+                .map(move |row_message| IdlePauseMessage::StageTimer(stage, row_message)),
             IdlePauseMessage::Standby(StandbyMessage::Toggle) => {
                 let toggled = self.chain_state.toggle_external_power_standby();
                 toggled.into()

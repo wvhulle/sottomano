@@ -94,8 +94,7 @@ impl PanelNode for StageTimerRow {
         _config: &'node Config,
         from_parent: Self::FromParent<'node>,
     ) -> NodeGestures<'node, StageTimerMessage> {
-        let does = from_parent
-            .pauses[self.stage]
+        let does = from_parent.pauses[self.stage]
             .timer
             .control
             .expanding_slider

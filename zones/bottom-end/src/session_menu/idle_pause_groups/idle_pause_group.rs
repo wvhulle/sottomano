@@ -19,11 +19,13 @@ use sottomano_surfaces::{
 use sottomano_system_readings::{
     Source,
     login_session_presence::{
-        compositor_idle_inhibition::CompositorIdleInhibition, focus_time_ledger::ScreenEdge,
+        compositor_idle_inhibition::CompositorIdleInhibition,
+        focus_time_ledger::ScreenEdge,
         idle_session_actions::{IdleAction, IdleStages},
         kernel_sleep_obstacles::SleepObstacles,
         screensaver_bus_idle_inhibitors::ScreenSaverInhibitors,
-        session_power_actions::SessionAction, system_hibernate_delay::HibernateDelay,
+        session_power_actions::SessionAction,
+        system_hibernate_delay::HibernateDelay,
     },
     system_protocol_clients::dbus_desktop_buses::{SessionBus, SystemBus},
     systemd_units_journal::unit_active_state::UnitChangeFailure,
