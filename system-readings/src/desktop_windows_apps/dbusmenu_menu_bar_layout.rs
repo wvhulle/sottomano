@@ -4,11 +4,11 @@ use futures::{Stream, StreamExt, future, stream};
 use serde::{Deserialize, Serialize};
 use system_tray::menu::MenuItem;
 use zbus::{
+    OwnedObjectPath, OwnedVariant, Type, Variant,
     fdo::{DBusProxy, IntrospectableProxy},
     names::{BusName, OwnedBusName, OwnedUniqueName},
     proxy,
     proxy::CacheProperties,
-    zvariant::{OwnedObjectPath, OwnedValue, Type, Value},
 };
 
 use crate::{
@@ -43,8 +43,8 @@ pub struct MenuLayoutReply {
 #[derive(Debug, Deserialize, Serialize, Type)]
 struct MenuLayoutRoot {
     id: i32,
-    properties: HashMap<String, OwnedValue>,
-    children: Vec<OwnedValue>,
+    properties: HashMap<String, OwnedVariant>,
+    children: Vec<OwnedVariant>,
 }
 
 #[proxy(interface = "com.canonical.dbusmenu", assume_defaults = false)]
@@ -56,7 +56,13 @@ pub trait DbusMenu {
         property_names: &[&str],
     ) -> zbus::Result<MenuLayoutReply>;
 
-    fn event(&self, id: i32, event_id: &str, data: &Value<'_>, timestamp: u32) -> zbus::Result<()>;
+    fn event(
+        &self,
+        id: i32,
+        event_id: &str,
+        data: &Variant<'_>,
+        timestamp: u32,
+    ) -> zbus::Result<()>;
 
     fn about_to_show(&self, id: i32) -> zbus::Result<bool>;
 
@@ -66,8 +72,8 @@ pub trait DbusMenu {
     #[zbus(signal)]
     fn items_properties_updated(
         &self,
-        updated_props: Vec<OwnedValue>,
-        removed_props: Vec<OwnedValue>,
+        updated_props: Vec<OwnedVariant>,
+        removed_props: Vec<OwnedVariant>,
     ) -> zbus::Result<()>;
 }
 
@@ -76,8 +82,8 @@ pub async fn dbusmenu_proxy<'proxy>(
     location: &DbusMenuLocation,
 ) -> zbus::Result<DbusMenuProxy<'proxy>> {
     DbusMenuProxy::builder(connection)
-        .destination(location.bus_name.clone())?
-        .path(location.menu_path.clone())?
+        .destination(location.bus_name.clone())
+        .path(location.menu_path.clone())
         .cache_properties(CacheProperties::No)
         .build()
         .await
@@ -244,8 +250,8 @@ pub(crate) async fn introspected_node(
     object_path: &str,
 ) -> zbus::Result<zbus_xml::Node<'static>> {
     let introspection = IntrospectableProxy::builder(connection)
-        .destination(bus_name.to_owned())?
-        .path(object_path.to_owned())?
+        .destination(bus_name.to_owned())
+        .path(object_path.to_owned())
         .cache_properties(CacheProperties::No)
         .build()
         .await?;

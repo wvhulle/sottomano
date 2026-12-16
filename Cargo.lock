@@ -222,7 +222,7 @@ dependencies = [
  "wayland-backend",
  "wayland-client",
  "wayland-protocols",
- "zbus",
+ "zbus 5.19.0",
 ]
 
 [[package]]
@@ -1945,14 +1945,14 @@ dependencies = [
 [[package]]
 name = "gamepad-steer-client"
 version = "0.1.0"
-source = "git+https://codeberg.org/wvhulle/gamepad-steer?branch=main#28038956661685fe3358d90a5f2fe606a9e07f1f"
+source = "git+https://codeberg.org/wvhulle/gamepad-steer?branch=main#b8ef2c18ebe75d2e71b1a49d8bd496db028e856f"
 dependencies = [
  "futures",
  "serde",
  "serde_json",
  "thiserror 2.0.21",
  "uom",
- "zbus",
+ "zbus 6.6.0",
 ]
 
 [[package]]
@@ -3965,7 +3965,7 @@ dependencies = [
  "wasm-bindgen-futures",
  "web-sys",
  "windows 0.62.2",
- "zbus",
+ "zbus 5.19.0",
 ]
 
 [[package]]
@@ -4121,12 +4121,12 @@ dependencies = [
 [[package]]
 name = "notulist-client"
 version = "0.0.1"
-source = "git+https://codeberg.org/wvhulle/notulist?branch=main#b29406e42b61bc2cccd9e90066341a5b19af28f5"
+source = "git+https://codeberg.org/wvhulle/notulist?branch=main#542f385b3769df2a1fbf3af94ada302e0b315a98"
 dependencies = [
  "futures-util",
  "serde",
  "thiserror 1.0.69",
- "zbus",
+ "zbus 6.6.0",
 ]
 
 [[package]]
@@ -5877,7 +5877,7 @@ checksum = "33f4fe9184a62d842c9ef383018f3306d8ba224fd9d836f56d7288308847c256"
 [[package]]
 name = "situo-client"
 version = "0.1.0"
-source = "git+https://codeberg.org/wvhulle/situo?branch=main#9d50c34bedee51809e81a1b4fe8dd057ea052488"
+source = "git+https://codeberg.org/wvhulle/situo?branch=main#8df7d8410bf667088e1cdea82802daacd112835b"
 dependencies = [
  "futures",
  "geographiclib-rs",
@@ -5885,7 +5885,7 @@ dependencies = [
  "pin-project-lite",
  "serde",
  "uom",
- "zbus",
+ "zbus 6.6.0",
 ]
 
 [[package]]
@@ -6116,7 +6116,7 @@ dependencies = [
  "tracing-chrome",
  "tracing-subscriber",
  "wayland-client",
- "zbus",
+ "zbus 6.6.0",
 ]
 
 [[package]]
@@ -6207,7 +6207,7 @@ dependencies = [
  "serde_json",
  "thiserror 2.0.21",
  "tokio",
- "zbus",
+ "zbus 6.6.0",
 ]
 
 [[package]]
@@ -6256,7 +6256,7 @@ dependencies = [
  "sottomano-top-center-zone",
  "sottomano-top-end-zone",
  "sottomano-top-start-zone",
- "zbus",
+ "zbus 6.6.0",
 ]
 
 [[package]]
@@ -6326,7 +6326,7 @@ dependencies = [
  "tokio",
  "tracing",
  "uom",
- "zbus",
+ "zbus 6.6.0",
 ]
 
 [[package]]
@@ -6358,7 +6358,7 @@ dependencies = [
  "tokio",
  "tracing",
  "virt",
- "zbus",
+ "zbus 6.6.0",
 ]
 
 [[package]]
@@ -6428,7 +6428,7 @@ dependencies = [
  "wayrs-protocols",
  "winnow 1.0.4",
  "x11rb",
- "zbus",
+ "zbus 6.6.0",
  "zbus_xml",
 ]
 
@@ -6496,7 +6496,7 @@ dependencies = [
  "tokio",
  "tracing",
  "uom",
- "zbus",
+ "zbus 6.6.0",
 ]
 
 [[package]]
@@ -6516,7 +6516,7 @@ dependencies = [
  "sottomano-toml-config",
  "tracing",
  "uom",
- "zbus",
+ "zbus 6.6.0",
 ]
 
 [[package]]
@@ -6576,7 +6576,7 @@ dependencies = [
  "sottomano-top-start-zone",
  "thiserror 2.0.21",
  "uom",
- "zbus",
+ "zbus 6.6.0",
 ]
 
 [[package]]
@@ -6766,7 +6766,7 @@ dependencies = [
 [[package]]
 name = "system-tray"
 version = "0.8.9"
-source = "git+https://github.com/wvhulle/system-tray.git?branch=master#a485cb484d10374b40e523a87fd9a5464b4a246f"
+source = "git+https://github.com/wvhulle/system-tray.git?branch=master#3fda374dc37d43b537378ef288413da08916f03c"
 dependencies = [
  "cfg-if",
  "futures-lite",
@@ -6774,7 +6774,7 @@ dependencies = [
  "thiserror 2.0.21",
  "tokio",
  "tracing",
- "zbus",
+ "zbus 6.6.0",
 ]
 
 [[package]]
@@ -8083,7 +8083,7 @@ version = "0.1.11"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "c2a7b1c03c876122aa43f3020e6c3c3ee5c05081c9a00739faf7503aeba10d22"
 dependencies = [
- "windows-sys 0.61.2",
+ "windows-sys 0.48.0",
 ]
 
 [[package]]
@@ -8796,15 +8796,43 @@ dependencies = [
  "rustix 1.1.5",
  "serde",
  "serde_repr",
+ "tracing",
+ "uds_windows",
+ "uuid",
+ "windows-sys 0.61.2",
+ "winnow 1.0.4",
+ "zbus_macros 5.19.0",
+ "zbus_names",
+ "zvariant",
+]
+
+[[package]]
+name = "zbus"
+version = "6.6.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "1e0ea2f1a9da0558d47969ca08a4bb5397aa0a2d1e700e599c72f2064b2c0abe"
+dependencies = [
+ "async-trait",
+ "bitflags 2.13.2",
+ "endi",
+ "futures-core",
+ "hex",
+ "libc",
+ "ordered-stream",
+ "rustix 1.1.5",
+ "serde",
+ "serde_repr",
+ "socket2",
  "tokio",
  "tracing",
  "uds_windows",
  "uuid",
  "windows-sys 0.61.2",
  "winnow 1.0.4",
- "zbus_macros",
- "zbus_names",
- "zvariant",
+ "zbus_macros 6.6.0",
+ "zbus_utils",
+ "zcheapstr",
+ "zruntime",
 ]
 
 [[package]]
@@ -8823,6 +8851,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "zbus_macros"
+version = "6.6.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "f6101224e3a5ff01f23f19510837e30aae926060869781b79f7b230203420c26"
+dependencies = [
+ "proc-macro2",
+ "quote",
+ "syn 3.0.9",
+ "zbus_utils",
+]
+
+[[package]]
 name = "zbus_names"
 version = "4.3.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -8834,22 +8874,33 @@ dependencies = [
 ]
 
 [[package]]
-name = "zbus_xml"
-version = "5.2.1"
+name = "zbus_utils"
+version = "6.2.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "d1586c021a01ca0a9216dcd874e546382e156a5cbab5fab6cb5f10087e22682a"
+checksum = "7b180774785a9d3ae6695dbf0d0baac91eb4facef62f7be0007d3e3965d86fc6"
 dependencies = [
+ "proc-macro2",
+ "quote",
  "serde",
+ "syn 3.0.9",
  "winnow 1.0.4",
- "zbus_names",
- "zvariant",
+]
+
+[[package]]
+name = "zbus_xml"
+version = "6.1.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "c8599bfc7bac4950ed381837e6116769590609fdc6941f2a80ff6a1111e04170"
+dependencies = [
+ "winnow 1.0.4",
+ "zbus 6.6.0",
 ]
 
 [[package]]
 name = "zcheapstr"
-version = "1.1.0"
+version = "1.4.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "d1afec51604565183aeb5c54c20aeab286120d4e4460f7f76e3e8bb8c0d99473"
+checksum = "2da34e7164b75d803c3197b86e6cf61b874106fbd472c5082575a8bc5fbd0907"
 dependencies = [
  "serde",
 ]
@@ -8953,6 +9004,17 @@ name = "zmij"
 version = "1.0.23"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "29666d0abbfad1e3dc4dcf6144730dd3a3ab225bbbdac83319345b1b44ccfc1b"
+
+[[package]]
+name = "zruntime"
+version = "0.2.5"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "48c0667dd8e1db295f4b839a567215743351653ab1668026f47bf8ebc848eb23"
+dependencies = [
+ "futures-core",
+ "futures-io",
+ "tracing",
+]
 
 [[package]]
 name = "zune-core"

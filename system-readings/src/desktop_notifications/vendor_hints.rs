@@ -1,6 +1,6 @@
 use std::collections::HashMap;
 
-use zbus::zvariant::OwnedValue;
+use zbus::OwnedVariant;
 
 use crate::desktop_notifications::spec_hints::hint_str;
 
@@ -14,7 +14,7 @@ pub enum StackTag {
 }
 
 #[must_use]
-pub fn stack_tag(hints: &HashMap<String, OwnedValue>) -> StackTag {
+pub fn stack_tag(hints: &HashMap<String, OwnedVariant>) -> StackTag {
     STACK_TAG_HINTS
         .iter()
         .find_map(|hint_name| hint_str(hints, hint_name))

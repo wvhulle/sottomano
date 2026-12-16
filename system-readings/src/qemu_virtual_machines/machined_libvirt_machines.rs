@@ -1,6 +1,6 @@
 use std::collections::HashSet;
 
-use zbus::zvariant::OwnedObjectPath;
+use zbus::OwnedObjectPath;
 
 use crate::systemd_units_journal::machined_machine_registry::{
     MachineClass, RegisteredMachineListing, registered_machine_at, registered_machine_listings,

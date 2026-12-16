@@ -11,11 +11,7 @@ use std::collections::HashMap;
 use bytesize::ByteSize;
 use futures::Stream;
 pub use modem_state_codes::{ModemFailure, ModemState, NetworkRegistration};
-use zbus::{
-    fdo::ManagedObjects,
-    names::OwnedInterfaceName,
-    zvariant::{OwnedObjectPath, OwnedValue},
-};
+use zbus::{OwnedObjectPath, OwnedVariant, fdo::ManagedObjects, names::OwnedInterfaceName};
 
 use crate::{
     Source,
@@ -150,13 +146,13 @@ struct BearerInfo {
 }
 
 fn bearer_address(bearer: &Properties, config_key: &str) -> BearerAddress {
-    prop::<HashMap<String, OwnedValue>>(bearer, config_key)
+    prop::<HashMap<String, OwnedVariant>>(bearer, config_key)
         .and_then(|config| prop::<String>(&config, "address"))
         .map_or(BearerAddress::Unassigned, BearerAddress::Assigned)
 }
 
 fn bearer_traffic(bearer: &Properties) -> BearerTraffic {
-    let Some(stats) = prop::<HashMap<String, OwnedValue>>(bearer, "Stats") else {
+    let Some(stats) = prop::<HashMap<String, OwnedVariant>>(bearer, "Stats") else {
         return BearerTraffic::Uncounted;
     };
     let Some(received) = prop::<u64>(&stats, "rx-bytes") else {

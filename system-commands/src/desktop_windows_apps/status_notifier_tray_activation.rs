@@ -77,9 +77,6 @@ impl From<TrayClientError> for TrayActivationError {
             TrayClientError::ZBusFdo(standard_error) => {
                 TrayActivationError::Bus(zbus::Error::from(standard_error))
             }
-            TrayClientError::ZBusVariant(variant_error) => {
-                TrayActivationError::Bus(zbus::Error::from(variant_error))
-            }
             TrayClientError::InvalidData(data_description) => {
                 TrayActivationError::InvalidData(data_description)
             }

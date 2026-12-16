@@ -2,7 +2,7 @@ use std::pin::pin;
 
 use futures::{Stream, StreamExt, TryStreamExt, stream};
 use tokio::select;
-use zbus::{proxy::CacheProperties, zvariant::OwnedObjectPath};
+use zbus::{OwnedObjectPath, proxy::CacheProperties};
 
 use super::{
     ManagerProxy, ScopedSystemdUnit, UNIT_INTERFACE, UNIT_PROPERTY_READS_IN_FLIGHT, UnitProxy,
@@ -134,12 +134,12 @@ async fn reachability_changes(
     let property_rules: zbus::Result<Vec<_>> = watched_paths
         .iter()
         .map(|unit_path| {
-            Ok(systemd_signal()?
-                .path(unit_path.clone())?
-                .interface("org.freedesktop.DBus.Properties")?
-                .member("PropertiesChanged")?
-                .arg(0, UNIT_INTERFACE)?
-                .build())
+            systemd_signal()
+                .path(unit_path.clone())
+                .interface("org.freedesktop.DBus.Properties")
+                .member("PropertiesChanged")
+                .arg(0, UNIT_INTERFACE)
+                .build()
         })
         .collect();
     let changes = change_triggers(&connection, property_rules?).await?;
@@ -203,18 +203,18 @@ async fn activity_changes(
     manager.ensure_subscribed().await?;
     let unit_path = manager.load_unit(&unit).await?;
     let unit = UnitProxy::builder(&connection)
-        .path(unit_path.clone())?
+        .path(unit_path.clone())
         .cache_properties(CacheProperties::No)
         .build()
         .await?;
     let changes = change_triggers(
         &connection,
-        [systemd_signal()?
-            .path(unit_path)?
-            .interface("org.freedesktop.DBus.Properties")?
-            .member("PropertiesChanged")?
-            .arg(0, UNIT_INTERFACE)?
-            .build()],
+        [systemd_signal()
+            .path(unit_path)
+            .interface("org.freedesktop.DBus.Properties")
+            .member("PropertiesChanged")
+            .arg(0, UNIT_INTERFACE)
+            .build()?],
     )
     .await?;
     Ok(changes.triggered_rereads(move || {

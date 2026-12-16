@@ -7,10 +7,7 @@ use std::{
 use image::{DynamicImage, RgbaImage};
 use tokio::time::Duration;
 use uom::si::{f64::Ratio, ratio::ratio};
-use zbus::{
-    proxy,
-    zvariant::{ObjectPath, OwnedObjectPath},
-};
+use zbus::{ObjectPath, OwnedObjectPath, proxy};
 
 pub use super::{
     mpris_player_capabilities::{Capabilities, CommandOffer},
@@ -257,8 +254,7 @@ impl Media {
 
 #[proxy(
     interface = "org.mpris.MediaPlayer2.Player",
-    default_path = "/org/mpris/MediaPlayer2",
-    gen_blocking = false
+    default_path = "/org/mpris/MediaPlayer2"
 )]
 pub trait Player {
     fn next(&self) -> zbus::Result<()>;
@@ -276,8 +272,7 @@ pub trait Player {
 
 #[proxy(
     interface = "org.mpris.MediaPlayer2",
-    default_path = "/org/mpris/MediaPlayer2",
-    gen_blocking = false
+    default_path = "/org/mpris/MediaPlayer2"
 )]
 pub trait MediaPlayer2 {
     fn raise(&self) -> zbus::Result<()>;

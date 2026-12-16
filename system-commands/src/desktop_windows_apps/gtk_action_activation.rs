@@ -4,7 +4,7 @@ use sottomano_system_readings::desktop_windows_apps::gtk_menus_menu_bar::{
     ApplicationActionPath, GtkActionGroups, GtkActionScope, GtkActionTarget, GtkMenuActivation,
     WindowActionPath, gtk_actions_proxy::gtk_actions_proxy,
 };
-use zbus::zvariant::{OwnedObjectPath, Value};
+use zbus::{OwnedObjectPath, Variant};
 
 use crate::sink_write_errors::BusWriteError;
 
@@ -38,10 +38,10 @@ pub async fn activate_gtk_action(
         );
         return Ok(());
     };
-    let parameter: Vec<Value<'_>> = match &activation.action_target {
+    let parameter: Vec<Variant<'_>> = match &activation.action_target {
         GtkActionTarget::Untargeted => Vec::new(),
         GtkActionTarget::Targeted(target_value) => {
-            let target_value: &Value<'_> = target_value;
+            let target_value: &Variant<'_> = target_value;
             vec![target_value.clone()]
         }
     };

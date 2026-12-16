@@ -1,7 +1,7 @@
 use std::{fmt::Display, str::FromStr, time::Instant};
 
 use tokio::time::Duration;
-use zbus::zvariant::{ObjectPath, OwnedObjectPath, Value};
+use zbus::{ObjectPath, OwnedObjectPath, Variant};
 
 use super::{PlayerSetting, Progress, QueueOrder, SeekMode};
 use crate::system_protocol_clients::dbus_desktop_buses::{Properties, prop, text_prop};
@@ -22,8 +22,8 @@ impl SeekMode {
 
 fn declared_track_path(metadata: &Properties) -> Option<OwnedObjectPath> {
     match &**metadata.get("mpris:trackid")? {
-        Value::ObjectPath(track_path) => Some(track_path.clone().into()),
-        Value::Str(track_text) => ObjectPath::try_from(track_text.as_str())
+        Variant::ObjectPath(track_path) => Some(track_path.clone().into()),
+        Variant::Str(track_text) => ObjectPath::try_from(track_text.as_str())
             .map(OwnedObjectPath::from)
             .inspect_err(|path_failure| {
                 tracing::warn!(

@@ -94,17 +94,16 @@ impl TryFrom<Message> for NotificationOutcome {
     }
 }
 
-const UNKNOWN_METHOD: &str = "org.freedesktop.DBus.Error.UnknownMethod";
 const NOTIFICATIONS_SERVICE: &str = "org.freedesktop.Notifications";
 const NOTIFICATIONS_PATH: &str = "/org/freedesktop/Notifications";
 
 async fn ordered_notification_outcomes(connection: &Connection) -> zbus::Result<MessageStream> {
     let outcome_signals = MatchRule::builder()
         .msg_type(MessageKind::Signal)
-        .sender(NOTIFICATIONS_SERVICE)?
-        .path(NOTIFICATIONS_PATH)?
-        .interface(NOTIFICATIONS_SERVICE)?
-        .build()
+        .sender(NOTIFICATIONS_SERVICE)
+        .path(NOTIFICATIONS_PATH)
+        .interface(NOTIFICATIONS_SERVICE)
+        .build()?
         .into_owned();
     MessageStream::for_match_rule(outcome_signals, connection, None).await
 }
@@ -121,8 +120,8 @@ async fn show_request(
         )
         .await;
     match hinted {
-        Err(zbus::Error::MethodError(error_name, _, _))
-            if error_name.as_str() == UNKNOWN_METHOD =>
+        Err(zbus::Error::FDO(standard_error))
+            if matches!(*standard_error, zbus::fdo::Error::UnknownMethod(_)) =>
         {
             show_without_hints(notifier, request).await
         }

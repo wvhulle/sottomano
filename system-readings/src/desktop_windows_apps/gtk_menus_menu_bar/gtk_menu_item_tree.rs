@@ -3,7 +3,7 @@ use std::{
     sync::Arc,
 };
 
-use zbus::zvariant::{self, OwnedValue, Structure, Value};
+use zbus::{self, OwnedVariant, Structure, Variant};
 
 use super::{
     GtkActionGroups, GtkActionScope, GtkActionTarget, GtkMenuActivation, GtkMenuBar, GtkMenusProxy,
@@ -52,22 +52,22 @@ pub(super) struct GtkMenuKey {
     pub(super) menu_id: u32,
 }
 
-impl TryFrom<&OwnedValue> for GtkMenuKey {
-    type Error = zvariant::Error;
+impl TryFrom<&OwnedVariant> for GtkMenuKey {
+    type Error = zbus::Error;
 
-    fn try_from(link_value: &OwnedValue) -> Result<Self, Self::Error> {
+    fn try_from(link_value: &OwnedVariant) -> Result<Self, Self::Error> {
         let link_structure = link_value.downcast_ref::<Structure<'_>>()?;
         match link_structure.fields() {
-            [Value::U32(group_id), Value::U32(menu_id)] => Ok(Self {
+            [Variant::U32(group_id), Variant::U32(menu_id)] => Ok(Self {
                 group_id: *group_id,
                 menu_id: *menu_id,
             }),
-            _ => Err(zvariant::Error::IncorrectType),
+            _ => Err(zbus::Error::IncorrectType),
         }
     }
 }
 
-pub(super) type GtkMenuItems = HashMap<GtkMenuKey, Vec<HashMap<String, OwnedValue>>>;
+pub(super) type GtkMenuItems = HashMap<GtkMenuKey, Vec<HashMap<String, OwnedVariant>>>;
 pub(super) type GtkActionDescriptions = HashMap<String, GtkActionDescription>;
 
 pub(super) async fn loaded_menu_items(
@@ -104,14 +104,14 @@ pub(super) async fn loaded_menu_items(
     Ok(menu_items)
 }
 
-fn linked_menu(menu_item: &HashMap<String, OwnedValue>) -> Option<GtkMenuKey> {
+fn linked_menu(menu_item: &HashMap<String, OwnedVariant>) -> Option<GtkMenuKey> {
     [SECTION_LINK, SUBMENU_LINK]
         .into_iter()
         .find_map(|link_key| menu_item.get(link_key))
         .and_then(linked_menu_key)
 }
 
-fn linked_menu_key(link_value: &OwnedValue) -> Option<GtkMenuKey> {
+fn linked_menu_key(link_value: &OwnedVariant) -> Option<GtkMenuKey> {
     GtkMenuKey::try_from(link_value)
         .inspect_err(|link_failure| {
             tracing::warn!("gtk menus: invalid menu link {link_value:?}: {link_failure}");
@@ -119,7 +119,7 @@ fn linked_menu_key(link_value: &OwnedValue) -> Option<GtkMenuKey> {
         .ok()
 }
 
-fn text_property(menu_item: &HashMap<String, OwnedValue>, property_name: &str) -> Option<String> {
+fn text_property(menu_item: &HashMap<String, OwnedVariant>, property_name: &str) -> Option<String> {
     menu_item
         .get(property_name)
         .and_then(|property_value| {
@@ -185,7 +185,7 @@ impl GtkMenuTreeBuilder<'_> {
 
     fn item_node(
         &mut self,
-        menu_item: &HashMap<String, OwnedValue>,
+        menu_item: &HashMap<String, OwnedVariant>,
         depth_left: u8,
     ) -> Option<MenuNode> {
         let label = text_property(menu_item, "label").map_or(MenuLabel::Unlabelled, |raw_label| {
@@ -262,14 +262,14 @@ impl GtkMenuTreeBuilder<'_> {
     }
 }
 
-fn toggle_kind(action_state: &OwnedValue, action_target: &GtkActionTarget) -> MenuKind {
-    let action_state: &Value<'_> = action_state;
+fn toggle_kind(action_state: &OwnedVariant, action_target: &GtkActionTarget) -> MenuKind {
+    let action_state: &Variant<'_> = action_state;
     let action_state = match action_state {
-        Value::Value(boxed_state) => boxed_state.as_ref(),
+        Variant::Variant(boxed_state) => boxed_state.as_ref(),
         unboxed_state => unboxed_state,
     };
     match (action_state, action_target) {
-        (Value::Bool(checked), GtkActionTarget::Untargeted) => MenuKind::Toggle {
+        (Variant::Bool(checked), GtkActionTarget::Untargeted) => MenuKind::Toggle {
             mark: ToggleMark::Checkbox,
             check: if *checked {
                 ToggleCheck::Checked
@@ -278,7 +278,7 @@ fn toggle_kind(action_state: &OwnedValue, action_target: &GtkActionTarget) -> Me
             },
         },
         (current_state, GtkActionTarget::Targeted(target_value)) => {
-            let target_value: &Value<'_> = target_value;
+            let target_value: &Variant<'_> = target_value;
             MenuKind::Toggle {
                 mark: ToggleMark::Radio,
                 check: if current_state == target_value {

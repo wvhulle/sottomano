@@ -1,7 +1,7 @@
 use std::time::{Duration, Instant, SystemTime};
 
 use futures::{Stream, StreamExt, stream};
-use zbus::{proxy::CacheProperties, zvariant::OwnedObjectPath};
+use zbus::{OwnedObjectPath, proxy::CacheProperties};
 
 use super::{
     JobRow, ManagerProxy, ServiceProxy, SystemdUnitScope, UNIT_PROPERTY_READS_IN_FLIGHT,
@@ -193,13 +193,12 @@ async fn unit_startup_kind(
     connection: &zbus::Connection,
     unit_path: OwnedObjectPath,
 ) -> UnitStartupKind {
-    let Ok(builder) = ServiceProxy::builder(connection)
+    let Ok(service) = ServiceProxy::builder(connection)
         .cache_properties(CacheProperties::No)
         .path(unit_path)
+        .build()
+        .await
     else {
-        return UnitStartupKind::NotOneshotService;
-    };
-    let Ok(service) = builder.build().await else {
         return UnitStartupKind::NotOneshotService;
     };
     match service.service_startup_kind().await {

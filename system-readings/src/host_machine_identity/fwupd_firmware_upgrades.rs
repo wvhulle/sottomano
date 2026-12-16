@@ -20,8 +20,7 @@ const UPDATABLE_DEVICE_FLAG: u64 = 1 << 1;
 #[proxy(
     interface = "org.freedesktop.fwupd",
     default_service = "org.freedesktop.fwupd",
-    default_path = "/",
-    gen_blocking = false
+    default_path = "/"
 )]
 trait Fwupd {
     fn get_devices(&self) -> zbus::Result<Vec<Properties>>;

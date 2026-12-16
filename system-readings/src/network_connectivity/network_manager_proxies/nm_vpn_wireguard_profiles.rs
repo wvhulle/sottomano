@@ -2,9 +2,8 @@ use std::collections::HashMap;
 
 use futures::{StreamExt, stream, try_join};
 use zbus::{
-    Connection,
+    Connection, OwnedObjectPath, OwnedVariant,
     proxy::{Builder, CacheProperties},
-    zvariant::{OwnedObjectPath, OwnedValue},
 };
 
 use super::{
@@ -178,7 +177,7 @@ async fn wireguard_profile(
     let name = settings_text(connection_section, "id").unwrap_or_default();
     let interface = settings_text(connection_section, "interface-name").unwrap_or(name.clone());
     let listen_port = prop::<u32>(wireguard_section, "listen-port").unwrap_or_default();
-    let peers = prop::<Vec<HashMap<String, OwnedValue>>>(wireguard_section, "peers")
+    let peers = prop::<Vec<HashMap<String, OwnedVariant>>>(wireguard_section, "peers")
         .unwrap_or_default()
         .iter()
         .map(|peer_section| WireguardPeerSettings {

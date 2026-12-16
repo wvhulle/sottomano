@@ -21,8 +21,7 @@ const RELAY_INTERFACE: &str = "rs.wl.gammarelay";
 #[proxy(
     interface = "rs.wl.gammarelay",
     default_service = "rs.wl-gammarelay",
-    default_path = "/",
-    gen_blocking = false
+    default_path = "/"
 )]
 pub trait GammaRelay {
     #[zbus(property)]

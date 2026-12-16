@@ -83,7 +83,7 @@ wayrs-protocols = { version = "0.14.11", features = [
   "ext-image-copy-capture-v1",
 ] }
 zbus.workspace = true
-zbus_xml = "5.2.1"
+zbus_xml = "6"
 
 [features]
 libvirt-domains = ["dep:virt"]

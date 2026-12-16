@@ -5,12 +5,7 @@ use std::{
 
 use futures::{Stream, StreamExt, stream::select};
 use sottomano_compositor_model::compositor_window_facts::Urgency;
-use zbus::{
-    Connection, MatchRule,
-    fdo::DBusProxy,
-    message::Type,
-    zvariant::{OwnedValue, Value},
-};
+use zbus::{Connection, MatchRule, OwnedVariant, Variant, fdo::DBusProxy, message::Type};
 
 use crate::{
     StateChange,
@@ -54,7 +49,7 @@ impl LauncherEntry {
         urgency: Urgency::NotUrgent,
     };
 
-    fn parse(props: &HashMap<String, OwnedValue>) -> Self {
+    fn parse(props: &HashMap<String, OwnedVariant>) -> Self {
         let shown_number = |visibility_key: &str, value_key: &str| {
             prop(props, visibility_key)
                 .unwrap_or(false)
@@ -89,13 +84,13 @@ pub struct LauncherEntries {
 }
 
 #[allow(clippy::cast_precision_loss)]
-fn number(props: &HashMap<String, OwnedValue>, key: &str) -> Option<f64> {
+fn number(props: &HashMap<String, OwnedVariant>, key: &str) -> Option<f64> {
     let value = props.get(key)?;
     let converted_number = match &**value {
-        Value::F64(float_number) => Some(*float_number),
-        Value::I64(signed_number) => Some(*signed_number as f64),
-        Value::I32(signed_number) => Some(f64::from(*signed_number)),
-        Value::U32(unsigned_number) => Some(f64::from(*unsigned_number)),
+        Variant::F64(float_number) => Some(*float_number),
+        Variant::I64(signed_number) => Some(*signed_number as f64),
+        Variant::I32(signed_number) => Some(f64::from(*signed_number)),
+        Variant::U32(unsigned_number) => Some(f64::from(*unsigned_number)),
         _ => None,
     };
     if converted_number.is_none() {
@@ -188,9 +183,9 @@ async fn connect(
 
     let update_rule = MatchRule::builder()
         .msg_type(Type::Signal)
-        .interface(INTERFACE)?
-        .member(UPDATE)?
-        .build();
+        .interface(INTERFACE)
+        .member(UPDATE)
+        .build()?;
     let updates = signal_messages(&connection, update_rule)
         .await?
         .map(|message| message.and_then(|message| update_signal(&message)));
@@ -221,7 +216,7 @@ async fn connect(
 
 fn update_signal(message: &zbus::Message) -> zbus::Result<Signal> {
     let body = message.body();
-    let (uri, props) = body.deserialize::<(String, HashMap<String, OwnedValue>)>()?;
+    let (uri, props) = body.deserialize::<(String, HashMap<String, OwnedVariant>)>()?;
     Ok(Signal::Update {
         sender: match message.header().sender() {
             Some(sender) => SignalSender::Peer(sender.to_string()),

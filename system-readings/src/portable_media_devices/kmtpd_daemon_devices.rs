@@ -2,7 +2,7 @@ use std::{path::Path, time::Duration};
 
 use bytesize::ByteSize;
 use futures::{Stream, StreamExt, TryStreamExt, stream};
-use zbus::{Connection, proxy, proxy::CacheProperties, zvariant::OwnedObjectPath};
+use zbus::{Connection, OwnedObjectPath, proxy, proxy::CacheProperties};
 
 use super::{
     DeviceStorage, KIO_DAEMON_SERVICE, MtpReadPath, PortableDeviceReadError, PortableMediaDevice,
@@ -25,19 +25,14 @@ const UNLOCK_RECHECK: Duration = Duration::from_secs(10);
 #[proxy(
     interface = "org.kde.kmtp.Daemon",
     default_service = "org.kde.kiod6",
-    default_path = "/modules/kmtpd",
-    gen_blocking = false
+    default_path = "/modules/kmtpd"
 )]
 trait KmtpDaemon {
     #[zbus(name = "listDevices")]
     fn list_devices(&self) -> zbus::Result<Vec<OwnedObjectPath>>;
 }
 
-#[proxy(
-    interface = "org.kde.kmtp.Device",
-    default_service = "org.kde.kiod6",
-    gen_blocking = false
-)]
+#[proxy(interface = "org.kde.kmtp.Device", default_service = "org.kde.kiod6")]
 trait KmtpDevice {
     #[zbus(name = "listStorages")]
     fn list_storages(&self) -> zbus::Result<Vec<OwnedObjectPath>>;
@@ -49,11 +44,7 @@ trait KmtpDevice {
     fn udi(&self) -> zbus::Result<String>;
 }
 
-#[proxy(
-    interface = "org.kde.kmtp.Storage",
-    default_service = "org.kde.kiod6",
-    gen_blocking = false
-)]
+#[proxy(interface = "org.kde.kmtp.Storage", default_service = "org.kde.kiod6")]
 trait KmtpStorage {
     #[zbus(property, name = "description")]
     fn description(&self) -> zbus::Result<String>;
@@ -110,7 +101,7 @@ async fn read_daemon_device(
     device_path: OwnedObjectPath,
 ) -> zbus::Result<PortableMediaDevice> {
     let device = KmtpDeviceProxy::builder(session)
-        .path(device_path)?
+        .path(device_path)
         .cache_properties(CacheProperties::No)
         .build()
         .await?;
@@ -141,7 +132,7 @@ async fn read_daemon_storage(
     storage_path: OwnedObjectPath,
 ) -> zbus::Result<DeviceStorage> {
     let storage = KmtpStorageProxy::builder(session)
-        .path(storage_path)?
+        .path(storage_path)
         .cache_properties(CacheProperties::No)
         .build()
         .await?;

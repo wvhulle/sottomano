@@ -3,7 +3,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 use sottomano_system_readings::desktop_windows_apps::dbusmenu_menu_bar_layout::{
     DbusMenuLocation, dbusmenu_proxy,
 };
-use zbus::zvariant::Value;
+use zbus::Variant;
 
 use crate::sink_write_errors::BusWriteError;
 
@@ -29,7 +29,7 @@ async fn send_menu_event(
 ) -> zbus::Result<()> {
     dbusmenu_proxy(connection, location)
         .await?
-        .event(item_id, event_id, &Value::I32(0), event_timestamp())
+        .event(item_id, event_id, &Variant::I32(0), event_timestamp())
         .await
 }
 

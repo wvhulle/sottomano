@@ -111,17 +111,17 @@ async fn target_changes(
         .await?;
     manager.ensure_subscribed().await?;
     let unit = UnitProxy::builder(&session_bus.connection)
-        .path(manager.load_unit(GRAPHICAL_TARGET).await?)?
+        .path(manager.load_unit(GRAPHICAL_TARGET).await?)
         .cache_properties(CacheProperties::No)
         .build()
         .await?;
     let changes = change_triggers(
         &session_bus.connection,
-        [systemd_signal()?
-            .interface("org.freedesktop.DBus.Properties")?
-            .member("PropertiesChanged")?
-            .arg(0, UNIT_INTERFACE)?
-            .build()],
+        [systemd_signal()
+            .interface("org.freedesktop.DBus.Properties")
+            .member("PropertiesChanged")
+            .arg(0, UNIT_INTERFACE)
+            .build()?],
     )
     .await?;
     Ok(changes.triggered_rereads(move || {

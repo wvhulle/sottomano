@@ -8,7 +8,7 @@ use sottomano_system_readings::desktop_windows_apps::{
     focused_window_menu_bar::{FocusedMenuBar, MenuActivationRoute, MenuBarMatch, ShownMenuBar},
 };
 use sottomano_toml_config::Config;
-use zbus::{names::OwnedBusName, zvariant::OwnedObjectPath};
+use zbus::{OwnedObjectPath, names::OwnedBusName};
 
 use crate::{
     showcase_program::booting_clock,

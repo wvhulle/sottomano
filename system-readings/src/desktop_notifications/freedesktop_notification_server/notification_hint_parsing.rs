@@ -2,7 +2,7 @@ use std::collections::HashMap;
 
 use sottomano_toml_config::severity::Severity;
 use uom::si::{f64::Ratio, ratio::percent};
-use zbus::zvariant::OwnedValue;
+use zbus::OwnedVariant;
 
 use super::{NIRI_WINDOW_ID_HINT, TERMINAL_SHELL_PID_HINT, WINDOW_ID_HINT};
 use crate::{
@@ -29,7 +29,7 @@ pub(super) fn parse_actions(actions: &[String]) -> Vec<NotifAction> {
         .collect()
 }
 
-pub(super) fn parse_urgency(hints: &HashMap<String, OwnedValue>) -> Severity {
+pub(super) fn parse_urgency(hints: &HashMap<String, OwnedVariant>) -> Severity {
     match prop::<u8>(hints, "urgency") {
         Some(0) => Severity::Quiet,
         Some(2) => Severity::Critical,
@@ -37,18 +37,18 @@ pub(super) fn parse_urgency(hints: &HashMap<String, OwnedValue>) -> Severity {
     }
 }
 
-pub(super) fn hinted_window_text(hints: &HashMap<String, OwnedValue>) -> CompositorWindowText {
+pub(super) fn hinted_window_text(hints: &HashMap<String, OwnedVariant>) -> CompositorWindowText {
     match hint_str(hints, WINDOW_ID_HINT) {
         Some(window_text) => CompositorWindowText::Sent(window_text),
         None => CompositorWindowText::Unsent,
     }
 }
 
-pub(super) fn hinted_window_id(hints: &HashMap<String, OwnedValue>) -> Option<u64> {
+pub(super) fn hinted_window_id(hints: &HashMap<String, OwnedVariant>) -> Option<u64> {
     hint_window_id(hints, WINDOW_ID_HINT).or_else(|| hint_window_id(hints, NIRI_WINDOW_ID_HINT))
 }
 
-fn hint_window_id(hints: &HashMap<String, OwnedValue>, key: &str) -> Option<u64> {
+fn hint_window_id(hints: &HashMap<String, OwnedVariant>, key: &str) -> Option<u64> {
     let signed_window_id = prop::<i32>(hints, key)?;
     u64::try_from(signed_window_id)
         .inspect_err(|_| {
@@ -57,14 +57,14 @@ fn hint_window_id(hints: &HashMap<String, OwnedValue>, key: &str) -> Option<u64>
         .ok()
 }
 
-pub(super) fn hinted_terminal_shell(hints: &HashMap<String, OwnedValue>) -> SenderWindowHint {
+pub(super) fn hinted_terminal_shell(hints: &HashMap<String, OwnedVariant>) -> SenderWindowHint {
     match prop::<i32>(hints, TERMINAL_SHELL_PID_HINT) {
         Some(shell_pid) if shell_pid > 0 => SenderWindowHint::TerminalShell(shell_pid),
         _ => SenderWindowHint::Unhinted,
     }
 }
 
-pub(crate) fn hint_progress(hints: &HashMap<String, OwnedValue>) -> NotificationProgress {
+pub(crate) fn hint_progress(hints: &HashMap<String, OwnedVariant>) -> NotificationProgress {
     match prop::<i32>(hints, "value") {
         Some(percent_value) => NotificationProgress::Measured(clamped_progress(percent_value)),
         None => NotificationProgress::Unmeasured,
@@ -77,7 +77,7 @@ fn clamped_progress(percent_value: i32) -> Ratio {
 
 pub(super) fn reply_prompt(
     action: Option<&NotifAction>,
-    hints: &HashMap<String, OwnedValue>,
+    hints: &HashMap<String, OwnedVariant>,
 ) -> ReplyPrompt {
     let Some(action) = action else {
         return ReplyPrompt::NotOffered;

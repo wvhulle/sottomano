@@ -21,7 +21,7 @@ use uom::si::{
     power::{microwatt, watt},
     ratio::{percent, ratio},
 };
-use zbus::{Connection, proxy, proxy::CacheProperties, zvariant::OwnedObjectPath};
+use zbus::{Connection, OwnedObjectPath, proxy, proxy::CacheProperties};
 
 use crate::{
     Source,
@@ -271,8 +271,7 @@ const UPOWER_DEVICE_INTERFACE: &str = "org.freedesktop.UPower.Device";
 #[proxy(
     interface = "org.freedesktop.UPower",
     default_service = "org.freedesktop.UPower",
-    default_path = "/org/freedesktop/UPower",
-    gen_blocking = false
+    default_path = "/org/freedesktop/UPower"
 )]
 trait UPower {
     #[zbus(signal)]

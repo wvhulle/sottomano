@@ -103,8 +103,7 @@ impl FromStr for Profile {
 #[proxy(
     interface = "net.hadess.PowerProfiles",
     default_service = "net.hadess.PowerProfiles",
-    default_path = "/net/hadess/PowerProfiles",
-    gen_blocking = false
+    default_path = "/net/hadess/PowerProfiles"
 )]
 pub trait PowerProfiles {
     #[zbus(property)]

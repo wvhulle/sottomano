@@ -36,8 +36,8 @@ async fn properties(
     interface: &'static str,
 ) -> zbus::Result<Properties> {
     let proxy = PropertiesProxy::builder(connection)
-        .destination(bus.to_owned())?
-        .path(PATH)?
+        .destination(bus.to_owned())
+        .path(PATH)
         .cache_properties(CacheProperties::No)
         .build()
         .await?;
@@ -199,11 +199,11 @@ async fn player_signals(
 ) -> zbus::Result<MessageStream> {
     let rule = MatchRule::builder()
         .msg_type(Type::Signal)
-        .sender(owner)?
-        .path(PATH)?
-        .interface(interface)?
-        .member(member)?
-        .build()
+        .sender(owner)
+        .path(PATH)
+        .interface(interface)
+        .member(member)
+        .build()?
         .into_owned();
     signal_messages(connection, rule).await
 }

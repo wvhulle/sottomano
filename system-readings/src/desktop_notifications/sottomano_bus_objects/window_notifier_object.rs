@@ -12,7 +12,7 @@ use sottomano_ctl::window_notifications::{
 };
 use sottomano_toml_config::{notification_categories::NotificationCategory, severity::Severity};
 use tokio::sync::{OnceCell, mpsc};
-use zbus::{Connection, fdo, fdo::DBusProxy, message::Header, zvariant::OwnedValue};
+use zbus::{Connection, OwnedVariant, fdo, fdo::DBusProxy, message::Header};
 
 use crate::{
     desktop_notifications::{
@@ -76,7 +76,7 @@ impl ToastDetails {
     }
 }
 
-fn hinted_window(hints: &HashMap<String, OwnedValue>) -> SenderWindowHint {
+fn hinted_window(hints: &HashMap<String, OwnedVariant>) -> SenderWindowHint {
     let Some(app_id) = hint_str(hints, toast_hint_names::WINDOW_APP_ID) else {
         return SenderWindowHint::Unhinted;
     };
@@ -87,7 +87,7 @@ fn hinted_window(hints: &HashMap<String, OwnedValue>) -> SenderWindowHint {
 }
 
 fn hinted_sender_binding(
-    hints: &HashMap<String, OwnedValue>,
+    hints: &HashMap<String, OwnedVariant>,
     header: &Header<'_>,
 ) -> SenderBusBinding {
     if prop::<bool>(hints, toast_hint_names::CLOSES_WITH_SENDER) != Some(true) {
@@ -99,7 +99,10 @@ fn hinted_sender_binding(
     SenderBusBinding::ClosesWithSender(sender.to_string())
 }
 
-fn hinted_toast_details(hints: &HashMap<String, OwnedValue>, header: &Header<'_>) -> ToastDetails {
+fn hinted_toast_details(
+    hints: &HashMap<String, OwnedVariant>,
+    header: &Header<'_>,
+) -> ToastDetails {
     let reply = hint_str(hints, toast_hint_names::REPLY_PLACEHOLDER).map_or(
         ReplyPrompt::NotOffered,
         |placeholder| ReplyPrompt::Offered {
@@ -214,7 +217,7 @@ impl WindowNotifierObject {
     async fn notify_with_hints(
         &self,
         notification: WindowNotification,
-        hints: HashMap<String, OwnedValue>,
+        hints: HashMap<String, OwnedVariant>,
         #[zbus(header)] header: Header<'_>,
         #[zbus(connection)] connection: &Connection,
     ) -> fdo::Result<u32> {

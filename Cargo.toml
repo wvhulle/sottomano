@@ -136,9 +136,12 @@ uom = { version = "0.38.0", default-features = false, features = [
 ] }
 virt = "0.4.3"
 usvg = "0.48.1"
-zbus = { version = "5.19.0", default-features = false, features = [
+zbus = { version = "6.6.0", default-features = false, features = [
   "tokio",
-  "blocking-api",
+  "proxy",
+  "service",
+  "object-manager",
+  "tracing",
 ] }
 
 [patch.crates-io]

@@ -1,7 +1,7 @@
 use image::RgbaImage;
-use zbus::zvariant::Value;
+use zbus::Variant;
 
-pub fn image_data_pixels(value: &Value) -> Option<RgbaImage> {
+pub fn image_data_pixels(value: &Variant) -> Option<RgbaImage> {
     let (width, height, rowstride, has_alpha, _bits, channels, data): (
         i32,
         i32,

@@ -15,13 +15,12 @@ use sottomano_ctl::bus_contract::{
 use tokio::sync::{OnceCell, mpsc};
 use tokio_stream::wrappers::ReceiverStream;
 use zbus::{
-    Connection, connection,
+    Connection, OwnedVariant, connection,
     fdo::{DBusProxy, RequestNameFlags, RequestNameReply},
     message::Header,
     names::BusName,
     object_server::SignalEmitter,
     proxy::CacheProperties,
-    zvariant::OwnedValue,
 };
 
 use self::notification_hint_parsing::{
@@ -95,7 +94,7 @@ impl NotificationServer {
         summary: String,
         body: String,
         actions: Vec<String>,
-        hints: HashMap<String, OwnedValue>,
+        hints: HashMap<String, OwnedVariant>,
         expire_timeout: i32,
         #[zbus(header)] header: Header<'_>,
         #[zbus(connection)] connection: &Connection,
@@ -261,19 +260,19 @@ pub async fn serve() -> zbus::Result<(
         bus_proxy,
         login_sessions,
     };
-    let connection = connection::Builder::session()?
-        .serve_at(PATH, server)?
-        .serve_at(SHELL_OBJECT_PATH, shell_integration)?
-        .serve_at(NOTIFY_OBJECT_PATH, window_notifier)?
-        .serve_at(QUIET_OBJECT_PATH, quiet_control)?
-        .serve_at(APPEARANCE_OBJECT_PATH, appearance_control)?
+    let connection = connection::Builder::session()
+        .serve_at(PATH, server)
+        .serve_at(SHELL_OBJECT_PATH, shell_integration)
+        .serve_at(NOTIFY_OBJECT_PATH, window_notifier)
+        .serve_at(QUIET_OBJECT_PATH, quiet_control)
+        .serve_at(APPEARANCE_OBJECT_PATH, appearance_control)
         .build()
         .await?;
 
     match connection
         .request_name_with_flags(
             NAME,
-            RequestNameFlags::ReplaceExisting | RequestNameFlags::AllowReplacement,
+            RequestNameFlags::REPLACE_EXISTING | RequestNameFlags::ALLOW_REPLACEMENT,
         )
         .await?
     {
@@ -287,7 +286,7 @@ pub async fn serve() -> zbus::Result<(
     }
 
     match connection
-        .request_name_with_flags(BUS_NAME, RequestNameFlags::DoNotQueue.into())
+        .request_name_with_flags(BUS_NAME, RequestNameFlags::DO_NOT_QUEUE)
         .await?
     {
         RequestNameReply::PrimaryOwner | RequestNameReply::AlreadyOwner => {}

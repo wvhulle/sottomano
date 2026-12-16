@@ -17,10 +17,9 @@ use futures::{Stream, StreamExt};
 use tokio::sync::watch;
 use tokio_stream::wrappers::WatchStream;
 use zbus::{
-    Connection, connection,
+    Connection, OwnedObjectPath, OwnedVariant, Variant, connection,
     fdo::{self, RequestNameFlags, RequestNameReply},
     object_server::ObjectServer,
-    zvariant::{OwnedObjectPath, OwnedValue, Value},
 };
 
 use self::kde_job_view_objects::open_view;
@@ -59,7 +58,7 @@ struct Job {
 }
 
 impl Job {
-    fn apply(&mut self, properties: &HashMap<String, OwnedValue>) {
+    fn apply(&mut self, properties: &HashMap<String, OwnedVariant>) {
         if let Some(percent) = number(properties, "percent") {
             self.percent = JobPercent::Reported(
                 u8::try_from(percent.min(100)).expect("percent is capped at one hundred"),
@@ -85,13 +84,13 @@ impl Job {
     }
 }
 
-fn number(properties: &HashMap<String, OwnedValue>, key: &str) -> Option<u64> {
+fn number(properties: &HashMap<String, OwnedVariant>, key: &str) -> Option<u64> {
     let value = properties.get(key)?;
     let converted_number = match &**value {
-        Value::U64(unsigned_number) => Some(*unsigned_number),
-        Value::U32(unsigned_number) => Some(u64::from(*unsigned_number)),
-        Value::I64(signed_number) if *signed_number >= 0 => Some(signed_number.unsigned_abs()),
-        Value::I32(signed_number) if *signed_number >= 0 => {
+        Variant::U64(unsigned_number) => Some(*unsigned_number),
+        Variant::U32(unsigned_number) => Some(u64::from(*unsigned_number)),
+        Variant::I64(signed_number) if *signed_number >= 0 => Some(signed_number.unsigned_abs()),
+        Variant::I32(signed_number) if *signed_number >= 0 => {
             Some(u64::from(signed_number.unsigned_abs()))
         }
         _ => None,
@@ -188,7 +187,7 @@ impl JobViewServerV2 {
         #[zbus(object_server)] object_server: &ObjectServer,
         desktop_entry: String,
         capabilities: i32,
-        hints: HashMap<String, OwnedValue>,
+        hints: HashMap<String, OwnedVariant>,
     ) -> fdo::Result<OwnedObjectPath> {
         let _ = (capabilities, hints);
         open_view(&self.tracker, object_server, desktop_entry).await
@@ -240,19 +239,19 @@ async fn serve() -> zbus::Result<impl Stream<Item = JobProgress>> {
         states,
         next_id: AtomicU64::new(1),
     });
-    let connection = connection::Builder::session()?
+    let connection = connection::Builder::session()
         .serve_at(
             PATH,
             JobViewServerV2 {
                 tracker: tracker.clone(),
             },
-        )?
+        )
         .serve_at(
             PATH,
             JobViewServerV1 {
                 tracker: tracker.clone(),
             },
-        )?
+        )
         .build()
         .await?;
 
@@ -269,7 +268,7 @@ async fn claim(connection: &Connection, name: &str) -> zbus::Result<()> {
     let reply = connection
         .request_name_with_flags(
             name,
-            RequestNameFlags::ReplaceExisting | RequestNameFlags::AllowReplacement,
+            RequestNameFlags::REPLACE_EXISTING | RequestNameFlags::ALLOW_REPLACEMENT,
         )
         .await?;
     match reply {

@@ -1,14 +1,14 @@
 use sottomano_system_readings::network_connectivity::bluez_bluetooth::{
     BluezAdapterProxy, BluezDeviceProxy, read_bluetooth,
 };
-use zbus::{Connection, proxy::CacheProperties, zvariant::OwnedObjectPath};
+use zbus::{Connection, OwnedObjectPath, proxy::CacheProperties};
 
 use crate::sink_write_errors::BusWriteError;
 
 pub async fn toggle_adapter_power(adapter: OwnedObjectPath) -> Result<(), BusWriteError> {
     let connection = Connection::system().await?;
     let proxy = BluezAdapterProxy::builder(&connection)
-        .path(adapter)?
+        .path(adapter)
         .cache_properties(CacheProperties::No)
         .build()
         .await?;
@@ -18,7 +18,7 @@ pub async fn toggle_adapter_power(adapter: OwnedObjectPath) -> Result<(), BusWri
 
 async fn disconnect_on(connection: &Connection, device: OwnedObjectPath) -> zbus::Result<()> {
     BluezDeviceProxy::builder(connection)
-        .path(device)?
+        .path(device)
         .cache_properties(CacheProperties::No)
         .build()
         .await?

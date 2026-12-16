@@ -44,7 +44,7 @@ impl LoginSessionLookup {
         let session_path = manager.get_session_by_pid(sender_pid).await?;
         let session = SessionProxy::builder(system_bus)
             .cache_properties(CacheProperties::No)
-            .path(session_path)?
+            .path(session_path)
             .build()
             .await?;
         Ok(if session.remote().await? {

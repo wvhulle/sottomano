@@ -1,7 +1,7 @@
 use std::collections::HashMap;
 
 use futures::{Stream, StreamExt, TryStreamExt, stream, try_join};
-use zbus::{Connection, zvariant::OwnedObjectPath};
+use zbus::{Connection, OwnedObjectPath};
 
 use crate::{
     PushedSource, Source,

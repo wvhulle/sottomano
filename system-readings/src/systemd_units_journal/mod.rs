@@ -24,11 +24,7 @@ use std::{
 use chrono::{DateTime, Utc};
 use serde::Deserialize;
 use zbus::{
-    MatchRule,
-    match_rule::Builder,
-    message, proxy,
-    proxy::CacheProperties,
-    zvariant::{OwnedObjectPath, Type},
+    MatchRule, OwnedObjectPath, Type, match_rule::Builder, message, proxy, proxy::CacheProperties,
 };
 
 use crate::{
@@ -129,8 +125,7 @@ impl SystemdUnitScope {
 #[proxy(
     interface = "org.freedesktop.systemd1.Manager",
     default_service = "org.freedesktop.systemd1",
-    default_path = "/org/freedesktop/systemd1",
-    gen_blocking = false
+    default_path = "/org/freedesktop/systemd1"
 )]
 pub trait Manager {
     fn list_units(&self) -> zbus::Result<Vec<UnitRow>>;
@@ -188,8 +183,7 @@ type ExecCommandRow = (String, Vec<String>, bool, u64, u64, u64, u64, u32, i32, 
 
 #[proxy(
     interface = "org.freedesktop.systemd1.Service",
-    default_service = "org.freedesktop.systemd1",
-    gen_blocking = false
+    default_service = "org.freedesktop.systemd1"
 )]
 trait Service {
     #[zbus(property)]
@@ -208,8 +202,7 @@ trait Service {
 
 #[proxy(
     interface = "org.freedesktop.systemd1.Unit",
-    default_service = "org.freedesktop.systemd1",
-    gen_blocking = false
+    default_service = "org.freedesktop.systemd1"
 )]
 trait Unit {
     #[zbus(property)]
@@ -270,17 +263,17 @@ pub async fn connect_systemd_bus(unit_scope: SystemdUnitScope) -> zbus::Result<z
     }
 }
 
-fn systemd_signal() -> zbus::Result<Builder<'static>> {
+fn systemd_signal() -> Builder<'static> {
     MatchRule::builder()
         .msg_type(message::Type::Signal)
         .sender(SYSTEMD_SERVICE)
 }
 
 fn manager_signal(member: &'static str) -> zbus::Result<MatchRule<'static>> {
-    Ok(systemd_signal()?
-        .interface(MANAGER_INTERFACE)?
-        .member(member)?
-        .build())
+    systemd_signal()
+        .interface(MANAGER_INTERFACE)
+        .member(member)
+        .build()
 }
 
 async fn unit_proxy(
@@ -288,7 +281,7 @@ async fn unit_proxy(
     path: OwnedObjectPath,
 ) -> zbus::Result<UnitProxy<'static>> {
     UnitProxy::builder(connection)
-        .path(path)?
+        .path(path)
         .cache_properties(CacheProperties::No)
         .build()
         .await

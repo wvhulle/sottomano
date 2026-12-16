@@ -2,7 +2,7 @@ use std::{collections::BTreeMap, future::ready, path::PathBuf};
 
 use futures::{Stream, StreamExt, stream};
 use futures_rx::RxExt;
-use zbus::{proxy::CacheProperties, zvariant::OwnedObjectPath};
+use zbus::{OwnedObjectPath, proxy::CacheProperties};
 
 use super::{ManagerProxy, ServiceProxy, SystemdUnitScope, UNIT_PROPERTY_READS_IN_FLIGHT};
 use crate::{
@@ -197,10 +197,6 @@ async fn service_command(
 ) -> Option<ServiceCommand> {
     let service = ServiceProxy::builder(manager.inner().connection())
         .path(path)
-        .inspect_err(|path_failure| {
-            tracing::warn!("service command of {unit}: invalid object path: {path_failure}");
-        })
-        .ok()?
         .cache_properties(CacheProperties::No)
         .build()
         .await

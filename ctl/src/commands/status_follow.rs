@@ -57,8 +57,8 @@ impl StatusFlags {
             return Ok(());
         }
         let properties = PropertiesProxy::builder(connection)
-            .destination(destination.to_owned())?
-            .path(object_path)?
+            .destination(destination.to_owned())
+            .path(object_path)
             .build()
             .await?;
         let mut changes = properties.receive_properties_changed().await?;

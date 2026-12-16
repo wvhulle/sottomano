@@ -3,11 +3,7 @@ use std::env;
 use futures::{Stream, StreamExt, future::ready, stream};
 use futures_rx::RxExt;
 use serde::Deserialize;
-use zbus::{
-    proxy,
-    proxy::CacheProperties,
-    zvariant::{OwnedObjectPath, Type},
-};
+use zbus::{OwnedObjectPath, Type, proxy, proxy::CacheProperties};
 
 use crate::system_protocol_clients::{
     dbus_desktop_buses::SystemBus, peer_subscription::subscribed,
@@ -27,8 +23,7 @@ pub struct InhibitorRow {
 #[proxy(
     interface = "org.freedesktop.login1.Manager",
     default_service = "org.freedesktop.login1",
-    default_path = "/org/freedesktop/login1",
-    gen_blocking = false
+    default_path = "/org/freedesktop/login1"
 )]
 pub trait Manager {
     fn suspend(&self, interactive: bool) -> zbus::Result<()>;

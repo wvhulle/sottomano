@@ -8,7 +8,7 @@ use zbus::{
     message::Type as MessageType,
     names::BusName,
     proxy::CacheProperties,
-    zvariant::DynamicDeserialize,
+    wire::DynamicDeserialize,
 };
 
 use crate::{
@@ -59,7 +59,7 @@ async fn inhibitor_changes(
 ) -> Result<impl Stream<Item = Result<ScreenSaverInhibitors, BusReadError>> + Send, BusReadError> {
     let bus_driver = DBusProxy::new(&session_bus.connection).await?;
     let service_owner = screensaver_service_owner(&bus_driver).await?;
-    let monitor = zbus::connection::Builder::session()?.build().await?;
+    let monitor = zbus::connection::Builder::session().build().await?;
     let messages = MessageStream::from(&monitor);
     become_monitor(&monitor, &service_owner).await?;
     let app_names = Arc::new(InhibitorAppNames::load().await);
@@ -101,18 +101,18 @@ async fn screensaver_service_owner(bus_driver: &DBusProxy<'static>) -> zbus::Res
 async fn become_monitor(monitor: &Connection, service_owner: &str) -> zbus::Result<()> {
     let screensaver_calls = MatchRule::builder()
         .msg_type(MessageType::MethodCall)
-        .interface(SCREENSAVER_INTERFACE)?
-        .build();
+        .interface(SCREENSAVER_INTERFACE)
+        .build()?;
     let service_replies = MatchRule::builder()
         .msg_type(MessageType::MethodReturn)
-        .sender(service_owner)?
-        .build();
+        .sender(service_owner)
+        .build()?;
     let connection_closures = MatchRule::builder()
         .msg_type(MessageType::Signal)
-        .sender(BUS_DRIVER_SERVICE)?
-        .interface(BUS_DRIVER_INTERFACE)?
-        .member("NameOwnerChanged")?
-        .build();
+        .sender(BUS_DRIVER_SERVICE)
+        .interface(BUS_DRIVER_INTERFACE)
+        .member("NameOwnerChanged")
+        .build()?;
     MonitoringProxy::builder(monitor)
         .cache_properties(CacheProperties::No)
         .build()

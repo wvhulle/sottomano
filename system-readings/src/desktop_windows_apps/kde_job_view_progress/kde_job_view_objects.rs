@@ -1,10 +1,6 @@
 use std::{collections::HashMap, sync::Arc};
 
-use zbus::{
-    fdo,
-    object_server::ObjectServer,
-    zvariant::{OwnedObjectPath, OwnedValue},
-};
+use zbus::{OwnedObjectPath, OwnedVariant, fdo, object_server::ObjectServer};
 
 use super::{JobPercent, PATH, Tracker};
 
@@ -41,7 +37,7 @@ struct JobViewV3 {
 #[allow(clippy::needless_pass_by_value)]
 impl JobViewV3 {
     #[zbus(name = "update")]
-    fn update(&self, properties: HashMap<String, OwnedValue>) {
+    fn update(&self, properties: HashMap<String, OwnedVariant>) {
         self.tracker.amend(self.id, |job| job.apply(&properties));
     }
 
@@ -51,7 +47,7 @@ impl JobViewV3 {
         #[zbus(object_server)] object_server: &ObjectServer,
         error_code: u32,
         error_message: String,
-        hints: HashMap<String, OwnedValue>,
+        hints: HashMap<String, OwnedVariant>,
     ) {
         let _ = (error_code, error_message, hints);
         self.tracker.close(self.id);
@@ -131,7 +127,7 @@ impl JobView {
     }
 
     #[zbus(name = "setDestUrl")]
-    fn set_dest_url(&self, dest_url: OwnedValue) {
+    fn set_dest_url(&self, dest_url: OwnedVariant) {
         let _ = dest_url;
     }
 

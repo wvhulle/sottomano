@@ -23,8 +23,6 @@ pub async fn reach_session_bus() -> zbus::Result<SessionBusReach> {
     }
 }
 
-const SERVICE_UNKNOWN: &str = "org.freedesktop.DBus.Error.ServiceUnknown";
-
 pub enum PanelDelivery<Reply> {
     Delivered(Reply),
     PanelAbsent,
@@ -32,8 +30,8 @@ pub enum PanelDelivery<Reply> {
 
 pub fn panel_delivery<Reply>(call: zbus::Result<Reply>) -> zbus::Result<PanelDelivery<Reply>> {
     match call {
-        Err(zbus::Error::MethodError(error_name, _, _))
-            if error_name.as_str() == SERVICE_UNKNOWN =>
+        Err(zbus::Error::FDO(standard_error))
+            if matches!(*standard_error, zbus::fdo::Error::ServiceUnknown(_)) =>
         {
             Ok(PanelDelivery::PanelAbsent)
         }

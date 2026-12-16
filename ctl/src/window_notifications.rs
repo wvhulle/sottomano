@@ -2,7 +2,7 @@ use std::{collections::HashMap, iter::once, str::FromStr};
 
 use pulldown_cmark::{Event, Parser, html::push_html};
 use serde::{Deserialize, Serialize};
-use zbus::zvariant::{Type, Value};
+use zbus::{Type, Variant};
 
 pub mod toast_hint_names {
     pub const STACK_TAG: &str = "x-dunst-stack-tag";
@@ -51,7 +51,7 @@ impl BodyFormat {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize, Type)]
-#[zvariant(signature = "s")]
+#[zbus(signature = "s")]
 #[serde(rename_all = "kebab-case")]
 pub enum NotificationSeverity {
     Quiet,
@@ -61,7 +61,7 @@ pub enum NotificationSeverity {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize, Type)]
-#[zvariant(signature = "s")]
+#[zbus(signature = "s")]
 #[serde(rename_all = "kebab-case")]
 pub enum FocusedWindowPolicy {
     #[default]
@@ -176,60 +176,62 @@ pub struct NotifyRequest {
 
 impl NotifyRequest {
     #[must_use]
-    pub fn bus_hints(&self, sender_binding: SenderBinding) -> HashMap<&'static str, Value<'_>> {
+    pub fn bus_hints(&self, sender_binding: SenderBinding) -> HashMap<&'static str, Variant<'_>> {
         let window_hints = match &self.window {
             ToastWindowTarget::SenderWindow => Vec::new(),
             ToastWindowTarget::TitledWindow(window) => vec![
                 (
                     toast_hint_names::WINDOW_APP_ID,
-                    Value::from(window.app_id.as_str()),
+                    Variant::from(window.app_id.as_str()),
                 ),
                 (
                     toast_hint_names::WINDOW_TITLE_PART,
-                    Value::from(window.title_part.as_str()),
+                    Variant::from(window.title_part.as_str()),
                 ),
             ],
         };
         let tag_hint = match &self.tag {
-            ToastTag::Tagged(tag) => Some((toast_hint_names::STACK_TAG, Value::from(tag.as_str()))),
+            ToastTag::Tagged(tag) => {
+                Some((toast_hint_names::STACK_TAG, Variant::from(tag.as_str())))
+            }
             ToastTag::Untagged => None,
         };
         let progress_hint = match self.progress {
             ToastProgress::Percent(percent) => Some((
                 toast_hint_names::PROGRESS_PERCENT,
-                Value::from(i32::from(percent.min(100))),
+                Variant::from(i32::from(percent.min(100))),
             )),
             ToastProgress::Unmeasured => None,
         };
         let reply_hint = match &self.reply {
             ToastReply::Offered { placeholder } => Some((
                 toast_hint_names::REPLY_PLACEHOLDER,
-                Value::from(placeholder.as_str()),
+                Variant::from(placeholder.as_str()),
             )),
             ToastReply::NotOffered => None,
         };
         let binding_hint = match sender_binding {
             SenderBinding::ClosesWithSender => {
-                Some((toast_hint_names::CLOSES_WITH_SENDER, Value::from(true)))
+                Some((toast_hint_names::CLOSES_WITH_SENDER, Variant::from(true)))
             }
             SenderBinding::Independent => None,
         };
         let category_hint = match &self.category {
             ToastCategory::Named(category) => {
-                Some((toast_hint_names::CATEGORY, Value::from(category.as_str())))
+                Some((toast_hint_names::CATEGORY, Variant::from(category.as_str())))
             }
             ToastCategory::Unspecified => None,
         };
         let sound_hint = match &self.sound {
             ToastSound::Named(sound_name) => Some((
                 toast_hint_names::SOUND_NAME,
-                Value::from(sound_name.as_str()),
+                Variant::from(sound_name.as_str()),
             )),
             ToastSound::File(sound_file) => Some((
                 toast_hint_names::SOUND_FILE,
-                Value::from(sound_file.as_str()),
+                Variant::from(sound_file.as_str()),
             )),
-            ToastSound::Suppressed => Some((toast_hint_names::SUPPRESS_SOUND, Value::from(true))),
+            ToastSound::Suppressed => Some((toast_hint_names::SUPPRESS_SOUND, Variant::from(true))),
             ToastSound::ThemeDefault => None,
         };
         window_hints
@@ -269,7 +271,7 @@ pub trait WindowNotifier {
     fn notify_with_hints(
         &self,
         notification: WindowNotification,
-        hints: HashMap<&str, Value<'_>>,
+        hints: HashMap<&str, Variant<'_>>,
     ) -> zbus::Result<u32>;
 
     fn close_tagged(&self, program: &str, tag: &str) -> zbus::Result<()>;

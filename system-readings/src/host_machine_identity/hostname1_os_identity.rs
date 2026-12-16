@@ -24,8 +24,7 @@ const HOSTNAME_SERVICE: &str = "org.freedesktop.hostname1";
 #[proxy(
     interface = "org.freedesktop.hostname1",
     default_service = "org.freedesktop.hostname1",
-    default_path = "/org/freedesktop/hostname1",
-    gen_blocking = false
+    default_path = "/org/freedesktop/hostname1"
 )]
 trait Hostname {
     #[zbus(property)]

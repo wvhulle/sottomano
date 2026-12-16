@@ -1,6 +1,6 @@
 use futures::{Stream, StreamExt, stream};
 use tokio::task::spawn_blocking;
-use zbus::{proxy::CacheProperties, zvariant::OwnedObjectPath};
+use zbus::{OwnedObjectPath, proxy::CacheProperties};
 
 use super::{
     ManagerProxy, ServiceProxy, SystemdUnitScope, UNIT_INTERFACE, UNIT_PROPERTY_READS_IN_FLIGHT,
@@ -98,11 +98,11 @@ async fn watch_failed(
     let unit_signals = change_triggers(
         &connection,
         [
-            systemd_signal()?
-                .interface("org.freedesktop.DBus.Properties")?
-                .member("PropertiesChanged")?
-                .arg(0, UNIT_INTERFACE)?
-                .build(),
+            systemd_signal()
+                .interface("org.freedesktop.DBus.Properties")
+                .member("PropertiesChanged")
+                .arg(0, UNIT_INTERFACE)
+                .build()?,
             manager_signal("UnitRemoved")?,
             manager_signal("Reloading")?,
         ],
@@ -174,10 +174,6 @@ async fn service_outcome(
 ) -> Option<ServiceOutcome> {
     let service = ServiceProxy::builder(connection)
         .path(path.clone())
-        .inspect_err(|path_failure| {
-            tracing::warn!("failed unit {path}: invalid object path: {path_failure}");
-        })
-        .ok()?
         .cache_properties(CacheProperties::No)
         .build()
         .await

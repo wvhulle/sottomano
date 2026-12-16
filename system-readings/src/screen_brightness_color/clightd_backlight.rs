@@ -2,7 +2,7 @@ use std::{collections::HashSet, fs, path::PathBuf, time::Duration};
 
 use futures::{Stream, StreamExt, TryStreamExt, stream};
 use serde::{Deserialize, Serialize};
-use zbus::{proxy, proxy::CacheProperties, zvariant::Type};
+use zbus::{Type, proxy, proxy::CacheProperties};
 
 use crate::{
     PushPolledSource, Source,
@@ -19,8 +19,7 @@ const CLIGHTD_SERVICE: &str = "org.clightd.clightd";
 #[proxy(
     interface = "org.clightd.clightd.Backlight",
     default_service = "org.clightd.clightd",
-    default_path = "/org/clightd/clightd/Backlight",
-    gen_blocking = false
+    default_path = "/org/clightd/clightd/Backlight"
 )]
 pub trait ClightdBacklight {
     fn get_all(&self, serial: &str) -> zbus::Result<Vec<BacklightSample>>;

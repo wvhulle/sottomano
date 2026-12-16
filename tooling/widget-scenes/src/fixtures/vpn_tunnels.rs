@@ -21,7 +21,7 @@ use sottomano_top_start_zone::{
         vpn_tunnels_group::{VpnTunnelsMessage, wireguard_tunnel::WireguardTunnelMessage},
     },
 };
-use zbus::zvariant::OwnedObjectPath;
+use zbus::OwnedObjectPath;
 
 use crate::showcased_group::MenuSeed;
 

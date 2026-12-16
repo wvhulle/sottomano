@@ -6,10 +6,7 @@ use std::{collections::HashMap, sync::Arc};
 use futures::{Stream, StreamExt, stream};
 use serde::{Deserialize, Serialize};
 use zbus::{
-    names::OwnedBusName,
-    proxy,
-    proxy::CacheProperties,
-    zvariant::{OwnedObjectPath, OwnedValue, Type},
+    OwnedObjectPath, OwnedVariant, Type, names::OwnedBusName, proxy, proxy::CacheProperties,
 };
 
 use self::{
@@ -30,7 +27,7 @@ const WINDOW_ACTIONS_SUFFIX: &str = "/window";
 pub struct GtkMenuGroupReply {
     group_id: u32,
     menu_id: u32,
-    items: Vec<HashMap<String, OwnedValue>>,
+    items: Vec<HashMap<String, OwnedVariant>>,
 }
 
 #[proxy(interface = "org.gtk.Menus", assume_defaults = false)]
@@ -40,7 +37,7 @@ pub trait GtkMenus {
     fn end(&self, groups: &[u32]) -> zbus::Result<()>;
 
     #[zbus(signal)]
-    fn changed(&self, changes: Vec<OwnedValue>) -> zbus::Result<()>;
+    fn changed(&self, changes: Vec<OwnedVariant>) -> zbus::Result<()>;
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
@@ -77,7 +74,7 @@ pub enum GtkActionScope {
 #[derive(Debug, Clone, PartialEq)]
 pub enum GtkActionTarget {
     Untargeted,
-    Targeted(Arc<OwnedValue>),
+    Targeted(Arc<OwnedVariant>),
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -213,8 +210,8 @@ pub async fn gtk_menu_bar_updates(
         action_groups,
     } = source;
     let menus_proxy = GtkMenusProxy::builder(&connection)
-        .destination(action_groups.bus_name.clone())?
-        .path(menubar_path)?
+        .destination(action_groups.bus_name.clone())
+        .path(menubar_path)
         .cache_properties(CacheProperties::No)
         .build()
         .await?;

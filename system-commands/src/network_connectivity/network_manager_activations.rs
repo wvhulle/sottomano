@@ -1,10 +1,7 @@
 use sottomano_system_readings::network_connectivity::network_manager_proxies::{
     self, DeviceInfo, NmConnectionSwitch,
 };
-use zbus::{
-    Connection,
-    zvariant::{ObjectPath, OwnedObjectPath},
-};
+use zbus::{Connection, ObjectPath, OwnedObjectPath};
 
 use crate::sink_write_errors::BusWriteError;
 

@@ -4,7 +4,7 @@ use std::{
 };
 
 use futures::{StreamExt, TryStreamExt, stream, try_join};
-use zbus::{Connection, zvariant::OwnedObjectPath};
+use zbus::{Connection, OwnedObjectPath};
 
 use super::{
     ActiveConnectionProxy, AddressAssignment, AddressBlock, BUS_OBJECT_READS_IN_FLIGHT, DeviceKind,

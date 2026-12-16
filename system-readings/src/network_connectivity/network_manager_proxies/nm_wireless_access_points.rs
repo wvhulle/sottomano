@@ -6,7 +6,7 @@ use uom::si::{
     frequency::megahertz,
     information_rate::kilobit_per_second,
 };
-use zbus::{Connection, zvariant::OwnedObjectPath};
+use zbus::{Connection, OwnedObjectPath};
 
 use super::{
     AccessPointProxy, BUS_OBJECT_READS_IN_FLIGHT, DeviceInfo, SettingsConnectionProxy,

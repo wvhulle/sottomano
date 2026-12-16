@@ -3,7 +3,7 @@ use std::num::NonZeroU32;
 use chrono::{DateTime, Utc};
 use futures::Stream;
 use procfs::process::Process as Proc;
-use zbus::{proxy, proxy::CacheProperties, zvariant::OwnedObjectPath};
+use zbus::{OwnedObjectPath, proxy, proxy::CacheProperties};
 
 use crate::{
     PushedSource, Source,
@@ -27,8 +27,7 @@ const SESSION_INTERFACE: &str = "org.freedesktop.login1.Session";
 
 #[proxy(
     interface = "org.freedesktop.login1.Session",
-    default_service = "org.freedesktop.login1",
-    gen_blocking = false
+    default_service = "org.freedesktop.login1"
 )]
 pub(crate) trait Session {
     #[zbus(property)]
@@ -191,10 +190,11 @@ async fn own_session(system: &zbus::Connection) -> Result<SessionProxy<'static>,
         .build()
         .await?;
     let path = manager.get_session(&session_id()).await?;
-    let session_builder = SessionProxy::builder(system)
+    Ok(SessionProxy::builder(system)
         .cache_properties(CacheProperties::No)
-        .path(path)?;
-    Ok(session_builder.build().await?)
+        .path(path)
+        .build()
+        .await?)
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]

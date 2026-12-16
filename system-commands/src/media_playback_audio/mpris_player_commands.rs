@@ -9,14 +9,14 @@ pub async fn control(bus: String, command: Command) -> Result<(), BusWriteError>
     let session = Connection::session().await?;
     let player = || async {
         PlayerProxy::builder(&session)
-            .destination(bus.clone())?
+            .destination(bus.clone())
             .cache_properties(CacheProperties::No)
             .build()
             .await
     };
     let root = || async {
         MediaPlayer2Proxy::builder(&session)
-            .destination(bus.clone())?
+            .destination(bus.clone())
             .cache_properties(CacheProperties::No)
             .build()
             .await

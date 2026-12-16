@@ -1,7 +1,7 @@
 use std::{collections::HashMap, time::Duration};
 
 use futures::{Stream, StreamExt, stream, try_join};
-use zbus::Connection;
+use zbus::{Connection, fdo};
 
 use super::{
     Peer, StatisticsAccess, Tunnel, TunnelActivity, TunnelOrigin, TunnelRole, Wireguard,
@@ -12,10 +12,7 @@ use crate::{
     network_connectivity::network_manager_proxies::{
         self, ActivationState, ActiveWireguard, WireguardProfile,
     },
-    system_protocol_clients::{
-        dbus_desktop_buses::{SERVICE_ABSENT_ERRORS, SystemBus},
-        peer_subscription::subscribed,
-    },
+    system_protocol_clients::{dbus_desktop_buses::SystemBus, peer_subscription::subscribed},
 };
 
 const WIREGUARD_POLLING: Duration = STATISTICS_RECHECK;
@@ -133,8 +130,13 @@ async fn read_wireguard(system: Connection) -> zbus::Result<Wireguard> {
         network_manager_proxies::active_wireguards(&system)
     ) {
         Ok(network_manager_tunnels) => network_manager_tunnels,
-        Err(zbus::Error::MethodError(name, _, _))
-            if SERVICE_ABSENT_ERRORS.contains(&name.as_str()) =>
+        Err(zbus::Error::FDO(standard_error))
+            if matches!(
+                *standard_error,
+                fdo::Error::ServiceUnknown(_)
+                    | fdo::Error::NameHasNoOwner(_)
+                    | fdo::Error::NoReply(_)
+            ) =>
         {
             (Vec::new(), Vec::new())
         }

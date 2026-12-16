@@ -4,10 +4,7 @@ use std::{
 };
 
 use futures::try_join;
-use zbus::{
-    Connection,
-    zvariant::{OwnedObjectPath, OwnedValue},
-};
+use zbus::{Connection, OwnedObjectPath, OwnedVariant};
 
 use super::{DeviceInfo, Ip4ConfigProxy, Ip6ConfigProxy, assigned_object_path, uncached};
 use crate::system_protocol_clients::dbus_desktop_buses::prop;
@@ -75,7 +72,7 @@ pub async fn ip(connection: &Connection, device: &DeviceInfo) -> zbus::Result<Ip
     })
 }
 
-fn first_address(entries: &[HashMap<String, OwnedValue>]) -> Option<(String, u32)> {
+fn first_address(entries: &[HashMap<String, OwnedVariant>]) -> Option<(String, u32)> {
     let global = entries.iter().find(|entry| {
         prop::<String>(entry, "address").is_some_and(|address| !address.starts_with("fe80"))
     });

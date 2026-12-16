@@ -1,3 +1,5 @@
+use std::num::NonZeroUsize;
+
 use futures::{FutureExt, Stream, StreamExt, TryStreamExt, stream};
 use zbus::{Connection, MatchRule, MessageStream, fdo::ObjectManagerProxy, message::Type};
 
@@ -5,28 +7,28 @@ const SIGNAL_SUBSCRIPTIONS_IN_FLIGHT: usize = 8;
 
 const PROPERTIES_INTERFACE: &str = "org.freedesktop.DBus.Properties";
 const PROPERTIES_CHANGED_MEMBER: &str = "PropertiesChanged";
-const QUEUED_SIGNALS: usize = 64;
+const QUEUED_SIGNALS: NonZeroUsize = NonZeroUsize::new(64).unwrap();
 
 pub fn properties_changed_rule(
     sender: &'static str,
     changed_interface: &'static str,
 ) -> zbus::Result<MatchRule<'static>> {
-    Ok(MatchRule::builder()
+    MatchRule::builder()
         .msg_type(Type::Signal)
-        .sender(sender)?
-        .interface(PROPERTIES_INTERFACE)?
-        .member(PROPERTIES_CHANGED_MEMBER)?
-        .add_arg(changed_interface)?
-        .build())
+        .sender(sender)
+        .interface(PROPERTIES_INTERFACE)
+        .member(PROPERTIES_CHANGED_MEMBER)
+        .add_arg(changed_interface)
+        .build()
 }
 
 pub fn any_properties_changed_rule(sender: &'static str) -> zbus::Result<MatchRule<'static>> {
-    Ok(MatchRule::builder()
+    MatchRule::builder()
         .msg_type(Type::Signal)
-        .sender(sender)?
-        .interface(PROPERTIES_INTERFACE)?
-        .member(PROPERTIES_CHANGED_MEMBER)?
-        .build())
+        .sender(sender)
+        .interface(PROPERTIES_INTERFACE)
+        .member(PROPERTIES_CHANGED_MEMBER)
+        .build()
 }
 
 pub fn signal_rule(
@@ -34,12 +36,12 @@ pub fn signal_rule(
     interface: &'static str,
     member: &'static str,
 ) -> zbus::Result<MatchRule<'static>> {
-    Ok(MatchRule::builder()
+    MatchRule::builder()
         .msg_type(Type::Signal)
-        .sender(sender)?
-        .interface(interface)?
-        .member(member)?
-        .build())
+        .sender(sender)
+        .interface(interface)
+        .member(member)
+        .build()
 }
 
 pub async fn signal_messages(

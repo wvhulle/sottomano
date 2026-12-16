@@ -7,7 +7,7 @@ mod wireguard_tunnels_tests;
 use std::time::Duration;
 
 use bytesize::ByteSize;
-use zbus::zvariant::OwnedObjectPath;
+use zbus::OwnedObjectPath;
 
 use crate::network_connectivity::network_manager_proxies::{
     LinkPhase, NmConnectionSwitch, WireguardPeerSettings,

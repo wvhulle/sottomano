@@ -26,7 +26,7 @@ use sottomano_surfaces::{
 use sottomano_system_commands::network_connectivity::bluez_bluetooth_commands::toggle_adapter_power;
 use sottomano_system_readings::network_connectivity::bluez_bluetooth::AdapterPower;
 use sottomano_toml_config::Config;
-use zbus::zvariant::OwnedObjectPath;
+use zbus::OwnedObjectPath;
 
 use super::{adapter_radio::power_description, bluetooth_adapter::BluetoothAdapterRowFromParent};
 use crate::network_menu::discovery_freshness::DiscoveryFreshness;

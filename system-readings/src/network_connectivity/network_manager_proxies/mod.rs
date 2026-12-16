@@ -27,9 +27,8 @@ pub use nm_wireless_access_points::{
     available_wireless_profiles, request_wireless_scan, visible_access_points, wireless_rate,
 };
 use zbus::{
-    Connection, proxy,
+    Connection, ObjectPath, OwnedObjectPath, OwnedVariant, proxy,
     proxy::{Builder, CacheProperties, Defaults},
-    zvariant::{ObjectPath, OwnedObjectPath, OwnedValue},
 };
 
 use crate::{
@@ -53,8 +52,7 @@ pub enum NmConnectionSwitch {
 #[proxy(
     interface = "org.freedesktop.NetworkManager",
     default_service = "org.freedesktop.NetworkManager",
-    default_path = "/org/freedesktop/NetworkManager",
-    gen_blocking = false
+    default_path = "/org/freedesktop/NetworkManager"
 )]
 pub trait Manager {
     fn get_devices(&self) -> zbus::Result<Vec<OwnedObjectPath>>;
@@ -91,8 +89,7 @@ pub trait Manager {
 
 #[proxy(
     interface = "org.freedesktop.NetworkManager.Device",
-    default_service = "org.freedesktop.NetworkManager",
-    gen_blocking = false
+    default_service = "org.freedesktop.NetworkManager"
 )]
 pub trait Device {
     fn disconnect(&self) -> zbus::Result<()>;
@@ -122,8 +119,7 @@ pub trait Device {
 
 #[proxy(
     interface = "org.freedesktop.NetworkManager.Device.Wired",
-    default_service = "org.freedesktop.NetworkManager",
-    gen_blocking = false
+    default_service = "org.freedesktop.NetworkManager"
 )]
 trait Wired {
     #[zbus(property)]
@@ -132,12 +128,11 @@ trait Wired {
 
 #[proxy(
     interface = "org.freedesktop.NetworkManager.Device.Wireless",
-    default_service = "org.freedesktop.NetworkManager",
-    gen_blocking = false
+    default_service = "org.freedesktop.NetworkManager"
 )]
 trait Wireless {
     fn get_all_access_points(&self) -> zbus::Result<Vec<OwnedObjectPath>>;
-    fn request_scan(&self, options: HashMap<&str, OwnedValue>) -> zbus::Result<()>;
+    fn request_scan(&self, options: HashMap<&str, OwnedVariant>) -> zbus::Result<()>;
     #[zbus(property)]
     fn active_access_point(&self) -> zbus::Result<OwnedObjectPath>;
     #[zbus(property)]
@@ -146,8 +141,7 @@ trait Wireless {
 
 #[proxy(
     interface = "org.freedesktop.NetworkManager.AccessPoint",
-    default_service = "org.freedesktop.NetworkManager",
-    gen_blocking = false
+    default_service = "org.freedesktop.NetworkManager"
 )]
 trait AccessPoint {
     #[zbus(property)]
@@ -166,8 +160,7 @@ trait AccessPoint {
 
 #[proxy(
     interface = "org.freedesktop.NetworkManager.Connection.Active",
-    default_service = "org.freedesktop.NetworkManager",
-    gen_blocking = false
+    default_service = "org.freedesktop.NetworkManager"
 )]
 trait ActiveConnection {
     #[zbus(property)]
@@ -190,8 +183,7 @@ trait ActiveConnection {
 
 #[proxy(
     interface = "org.freedesktop.NetworkManager.VPN.Connection",
-    default_service = "org.freedesktop.NetworkManager",
-    gen_blocking = false
+    default_service = "org.freedesktop.NetworkManager"
 )]
 trait VpnConnection {
     #[zbus(property)]
@@ -202,18 +194,16 @@ trait VpnConnection {
 
 #[proxy(
     interface = "org.freedesktop.NetworkManager.Settings.Connection",
-    default_service = "org.freedesktop.NetworkManager",
-    gen_blocking = false
+    default_service = "org.freedesktop.NetworkManager"
 )]
 trait SettingsConnection {
-    fn get_settings(&self) -> zbus::Result<HashMap<String, HashMap<String, OwnedValue>>>;
+    fn get_settings(&self) -> zbus::Result<HashMap<String, HashMap<String, OwnedVariant>>>;
 }
 
 #[proxy(
     interface = "org.freedesktop.NetworkManager.Settings",
     default_service = "org.freedesktop.NetworkManager",
-    default_path = "/org/freedesktop/NetworkManager/Settings",
-    gen_blocking = false
+    default_path = "/org/freedesktop/NetworkManager/Settings"
 )]
 trait Settings {
     fn list_connections(&self) -> zbus::Result<Vec<OwnedObjectPath>>;
@@ -221,26 +211,24 @@ trait Settings {
 
 #[proxy(
     interface = "org.freedesktop.NetworkManager.IP4Config",
-    default_service = "org.freedesktop.NetworkManager",
-    gen_blocking = false
+    default_service = "org.freedesktop.NetworkManager"
 )]
 trait Ip4Config {
     #[zbus(property)]
-    fn address_data(&self) -> zbus::Result<Vec<HashMap<String, OwnedValue>>>;
+    fn address_data(&self) -> zbus::Result<Vec<HashMap<String, OwnedVariant>>>;
     #[zbus(property)]
     fn gateway(&self) -> zbus::Result<String>;
     #[zbus(property)]
-    fn nameserver_data(&self) -> zbus::Result<Vec<HashMap<String, OwnedValue>>>;
+    fn nameserver_data(&self) -> zbus::Result<Vec<HashMap<String, OwnedVariant>>>;
 }
 
 #[proxy(
     interface = "org.freedesktop.NetworkManager.IP6Config",
-    default_service = "org.freedesktop.NetworkManager",
-    gen_blocking = false
+    default_service = "org.freedesktop.NetworkManager"
 )]
 trait Ip6Config {
     #[zbus(property)]
-    fn address_data(&self) -> zbus::Result<Vec<HashMap<String, OwnedValue>>>;
+    fn address_data(&self) -> zbus::Result<Vec<HashMap<String, OwnedVariant>>>;
     #[zbus(property)]
     fn gateway(&self) -> zbus::Result<String>;
     #[zbus(property)]
@@ -252,7 +240,7 @@ where
     T: From<zbus::Proxy<'static>> + Defaults,
 {
     Builder::new(connection)
-        .path(path)?
+        .path(path)
         .cache_properties(CacheProperties::No)
         .build()
         .await
@@ -285,7 +273,7 @@ fn readable_objects<ObjectSample>(
     })
 }
 
-fn settings_text(section: &HashMap<String, OwnedValue>, key: &str) -> Option<String> {
+fn settings_text(section: &HashMap<String, OwnedVariant>, key: &str) -> Option<String> {
     prop::<String>(section, key).and_then(non_empty)
 }
 

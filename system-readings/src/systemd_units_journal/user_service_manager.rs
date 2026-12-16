@@ -55,11 +55,11 @@ async fn manager_state_changes(
         [
             manager_signal("StartupFinished")?,
             manager_signal("JobRemoved")?,
-            systemd_signal()?
-                .interface("org.freedesktop.DBus.Properties")?
-                .member("PropertiesChanged")?
-                .arg(0, UNIT_INTERFACE)?
-                .build(),
+            systemd_signal()
+                .interface("org.freedesktop.DBus.Properties")
+                .member("PropertiesChanged")
+                .arg(0, UNIT_INTERFACE)
+                .build()?,
         ],
     )
     .await?;

@@ -5,12 +5,11 @@ use serde::Serialize;
 use tokio::sync::watch;
 use tokio_stream::wrappers::WatchStream;
 use zbus::{
-    Connection, connection,
+    Connection, OwnedObjectPath, Type, connection,
     fdo::{self, DBusProxy, RequestNameFlags, RequestNameReply},
     message::Header,
     names::{BusName, OwnedBusName, OwnedUniqueName},
     object_server::SignalEmitter,
-    zvariant::{OwnedObjectPath, Type},
 };
 
 use crate::{
@@ -164,13 +163,13 @@ pub fn registrations() -> impl Stream<Item = Vec<RegisteredMenuBar>> + Send {
 
 async fn serve() -> zbus::Result<impl Stream<Item = Vec<RegisteredMenuBar>> + Send> {
     let (registered_menu_bars, registration_changes) = watch::channel(Vec::new());
-    let connection = connection::Builder::session()?
+    let connection = connection::Builder::session()
         .serve_at(
             REGISTRAR_PATH,
             AppMenuRegistrar {
                 registered_menu_bars: registered_menu_bars.clone(),
             },
-        )?
+        )
         .build()
         .await?;
     claim_registrar_name(&connection).await?;
@@ -208,7 +207,7 @@ async fn serve() -> zbus::Result<impl Stream<Item = Vec<RegisteredMenuBar>> + Se
 
 async fn claim_registrar_name(connection: &Connection) -> zbus::Result<()> {
     let reply = connection
-        .request_name_with_flags(REGISTRAR_NAME, RequestNameFlags::DoNotQueue.into())
+        .request_name_with_flags(REGISTRAR_NAME, RequestNameFlags::DO_NOT_QUEUE)
         .await?;
     match reply {
         RequestNameReply::PrimaryOwner | RequestNameReply::AlreadyOwner => Ok(()),

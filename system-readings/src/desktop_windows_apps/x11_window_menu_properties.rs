@@ -15,7 +15,7 @@ use x11rb::{
     },
     rust_connection::RustConnection,
 };
-use zbus::{names::OwnedBusName, zvariant::OwnedObjectPath};
+use zbus::{OwnedObjectPath, names::OwnedBusName};
 
 use crate::{
     blocking_background_work::{Panicked, blocking_poll},

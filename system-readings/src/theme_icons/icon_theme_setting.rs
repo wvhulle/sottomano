@@ -1,11 +1,7 @@
 use std::future::ready;
 
 use futures::{Stream, StreamExt, stream};
-use zbus::{
-    proxy,
-    proxy::CacheProperties,
-    zvariant::{OwnedValue, Value},
-};
+use zbus::{OwnedVariant, Variant, proxy, proxy::CacheProperties};
 
 const INTERFACE_SETTINGS_NAMESPACE: &str = "org.gnome.desktop.interface";
 const ICON_THEME_KEY: &str = "icon-theme";
@@ -16,10 +12,10 @@ const ICON_THEME_KEY: &str = "icon-theme";
     default_path = "/org/freedesktop/portal/desktop"
 )]
 trait PortalSettings {
-    fn read_one(&self, namespace: &str, key: &str) -> zbus::Result<OwnedValue>;
+    fn read_one(&self, namespace: &str, key: &str) -> zbus::Result<OwnedVariant>;
 
     #[zbus(signal)]
-    fn setting_changed(&self, namespace: &str, key: &str, value: Value<'_>) -> zbus::Result<()>;
+    fn setting_changed(&self, namespace: &str, key: &str, value: Variant<'_>) -> zbus::Result<()>;
 }
 
 #[derive(Debug, Clone, thiserror::Error)]
@@ -78,10 +74,10 @@ async fn followed_icon_themes(
     Ok(stream::iter([named_icon_theme(&current_theme)]).chain(changed_themes))
 }
 
-fn named_icon_theme(setting_value: &Value<'_>) -> Result<String, IconThemeSettingError> {
+fn named_icon_theme(setting_value: &Variant<'_>) -> Result<String, IconThemeSettingError> {
     match setting_value {
-        Value::Str(theme_name) if !theme_name.is_empty() => Ok(theme_name.to_string()),
-        Value::Value(boxed_value) => named_icon_theme(boxed_value),
+        Variant::Str(theme_name) if !theme_name.is_empty() => Ok(theme_name.to_string()),
+        Variant::Variant(boxed_value) => named_icon_theme(boxed_value),
         _ => Err(IconThemeSettingError::Unnamed),
     }
 }

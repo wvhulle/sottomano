@@ -12,9 +12,9 @@ use futures::{
     stream,
 };
 use zbus::{
+    OwnedVariant,
     fdo::{self, DBusProxy, IntrospectableProxy},
     names::BusName,
-    zvariant::OwnedValue,
 };
 
 use crate::{
@@ -22,10 +22,10 @@ use crate::{
     source_loops::ChangeWatchFailure, system_protocol_clients::peer_subscription::subscribed,
 };
 
-pub type Properties = HashMap<String, OwnedValue>;
+pub type Properties = HashMap<String, OwnedVariant>;
 
 #[must_use]
-pub fn prop<T: TryFrom<OwnedValue>>(properties: &Properties, key: &str) -> Option<T>
+pub fn prop<T: TryFrom<OwnedVariant>>(properties: &Properties, key: &str) -> Option<T>
 where
     T::Error: Display,
 {
@@ -61,13 +61,9 @@ pub enum BusReadError {
 
 impl From<zbus::Error> for BusReadError {
     fn from(error: zbus::Error) -> Self {
-        match &error {
-            zbus::Error::MethodError(name, _, _)
-                if SERVICE_ABSENT_ERRORS.contains(&name.as_str()) =>
-            {
-                BusReadError::Absent
-            }
-            _ => BusReadError::Bus(error),
+        match error {
+            zbus::Error::FDO(standard_error) => BusReadError::from(*standard_error),
+            other => BusReadError::Bus(other),
         }
     }
 }
@@ -78,7 +74,7 @@ impl From<fdo::Error> for BusReadError {
             fdo::Error::ServiceUnknown(_)
             | fdo::Error::NameHasNoOwner(_)
             | fdo::Error::NoReply(_) => BusReadError::Absent,
-            other => BusReadError::from(zbus::Error::from(other)),
+            other => BusReadError::Bus(zbus::Error::from(other)),
         }
     }
 }
@@ -402,8 +398,8 @@ pub async fn introspected_interface_offer(
     expected_interface: &str,
 ) -> Result<InterfaceOffer, BusReadError> {
     let introspection = IntrospectableProxy::builder(connection)
-        .destination(bus_name)?
-        .path(object_path)?
+        .destination(bus_name)
+        .path(object_path)
         .build()
         .await?;
     let introspection_xml = introspection.introspect().await?;
@@ -421,12 +417,6 @@ pub async fn introspected_interface_offer(
         offered_names.iter().map(String::as_str),
     ))
 }
-
-pub const SERVICE_ABSENT_ERRORS: [&str; 3] = [
-    "org.freedesktop.DBus.Error.ServiceUnknown",
-    "org.freedesktop.DBus.Error.NameHasNoOwner",
-    "org.freedesktop.DBus.Error.NoReply",
-];
 
 pub fn served_while_connected<ServedStream: Stream + Send>(
     served: ServedStream,

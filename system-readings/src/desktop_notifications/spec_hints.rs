@@ -5,7 +5,7 @@ use sottomano_toml_config::{
     event_sounds::EventSound, notification_categories::NotificationCategory,
 };
 use url::Url;
-use zbus::zvariant::OwnedValue;
+use zbus::OwnedVariant;
 
 use crate::{
     desktop_notifications::spec_image_data::image_data_pixels, non_empty_text::non_empty,
@@ -109,11 +109,11 @@ pub(super) enum HintFlag {
     Unset,
 }
 
-pub(super) fn hint_str(hints: &HashMap<String, OwnedValue>, key: &str) -> Option<String> {
+pub(super) fn hint_str(hints: &HashMap<String, OwnedVariant>, key: &str) -> Option<String> {
     non_empty(prop::<String>(hints, key)?)
 }
 
-pub(super) fn hint_flag(hints: &HashMap<String, OwnedValue>, key: &str) -> HintFlag {
+pub(super) fn hint_flag(hints: &HashMap<String, OwnedVariant>, key: &str) -> HintFlag {
     match prop::<bool>(hints, key) {
         Some(true) => HintFlag::Set,
         Some(false) | None => HintFlag::Unset,
@@ -133,7 +133,7 @@ fn icon_reference_hint(reference_text: &str, hint_name: &str) -> Option<IconRefe
         .ok()
 }
 
-fn pixels_hint(hints: &HashMap<String, OwnedValue>, keys: &[&str]) -> Option<Arc<RgbaImage>> {
+fn pixels_hint(hints: &HashMap<String, OwnedVariant>, keys: &[&str]) -> Option<Arc<RgbaImage>> {
     keys.iter()
         .find_map(|key| hints.get(*key))
         .and_then(|value| image_data_pixels(value))
@@ -151,7 +151,7 @@ pub fn spec_app_icon(app_icon_text: &str) -> SpecAppIcon {
 }
 
 #[must_use]
-pub fn spec_image(hints: &HashMap<String, OwnedValue>, app_icon: &SpecAppIcon) -> SpecImage {
+pub fn spec_image(hints: &HashMap<String, OwnedVariant>, app_icon: &SpecAppIcon) -> SpecImage {
     if let Some(pixels) = pixels_hint(hints, &["image-data", "image_data"]) {
         return SpecImage::ImageData(pixels);
     }
@@ -171,7 +171,7 @@ pub fn spec_image(hints: &HashMap<String, OwnedValue>, app_icon: &SpecAppIcon) -
 }
 
 #[must_use]
-pub fn sound_request(hints: &HashMap<String, OwnedValue>) -> SoundRequest {
+pub fn sound_request(hints: &HashMap<String, OwnedVariant>) -> SoundRequest {
     if hint_flag(hints, "suppress-sound") == HintFlag::Set {
         return SoundRequest::Suppressed;
     }
@@ -185,14 +185,14 @@ pub fn sound_request(hints: &HashMap<String, OwnedValue>) -> SoundRequest {
 }
 
 #[must_use]
-pub fn notification_category(hints: &HashMap<String, OwnedValue>) -> NotificationCategory {
+pub fn notification_category(hints: &HashMap<String, OwnedVariant>) -> NotificationCategory {
     hint_str(hints, "category").map_or(NotificationCategory::Unspecified, |category_name| {
         NotificationCategory::hinted(&category_name)
     })
 }
 
 #[must_use]
-pub fn persistence(hints: &HashMap<String, OwnedValue>) -> Persistence {
+pub fn persistence(hints: &HashMap<String, OwnedVariant>) -> Persistence {
     match hint_flag(hints, "transient") {
         HintFlag::Set => Persistence::Transient,
         HintFlag::Unset => Persistence::Retained,

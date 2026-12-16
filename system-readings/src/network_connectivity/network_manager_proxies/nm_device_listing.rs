@@ -2,7 +2,7 @@ use std::ops::RangeInclusive;
 
 use futures::{StreamExt, TryStreamExt, stream, try_join};
 use uom::si::{f64::InformationRate, information_rate::megabit_per_second};
-use zbus::{Connection, zvariant::OwnedObjectPath};
+use zbus::{Connection, OwnedObjectPath};
 
 use super::{BUS_OBJECT_READS_IN_FLIGHT, DeviceProxy, WiredProxy, network_manager_proxy, uncached};
 use crate::system_protocol_clients::dbus_desktop_buses::BusReadError;

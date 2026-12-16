@@ -1,9 +1,9 @@
 use futures::{Stream, StreamExt, stream};
-use zbus::{proxy, proxy::CacheProperties, zvariant::OwnedObjectPath};
+use zbus::{OwnedObjectPath, proxy, proxy::CacheProperties};
 
 use crate::system_protocol_clients::peer_subscription::subscribed;
 
-#[derive(Debug, Clone, PartialEq, Eq, serde::Deserialize, zbus::zvariant::Type)]
+#[derive(Debug, Clone, PartialEq, Eq, serde::Deserialize, zbus::Type)]
 pub(crate) struct RegisteredMachineListing {
     pub(crate) machine_name: String,
     pub(crate) machine_class: String,
@@ -39,8 +39,7 @@ impl RegisteredMachineListing {
 #[proxy(
     interface = "org.freedesktop.machine1.Manager",
     default_service = "org.freedesktop.machine1",
-    default_path = "/org/freedesktop/machine1",
-    gen_blocking = false
+    default_path = "/org/freedesktop/machine1"
 )]
 pub(crate) trait MachineManager {
     fn list_machines(&self) -> zbus::Result<Vec<RegisteredMachineListing>>;
@@ -54,8 +53,7 @@ pub(crate) trait MachineManager {
 
 #[proxy(
     interface = "org.freedesktop.machine1.Machine",
-    default_service = "org.freedesktop.machine1",
-    gen_blocking = false
+    default_service = "org.freedesktop.machine1"
 )]
 pub(crate) trait RegisteredMachine {
     fn get_addresses(&self) -> zbus::Result<Vec<(i32, Vec<u8>)>>;
@@ -78,7 +76,7 @@ pub(crate) async fn registered_machine_at(
     machine_path: OwnedObjectPath,
 ) -> zbus::Result<RegisteredMachineProxy<'static>> {
     RegisteredMachineProxy::builder(system_bus)
-        .path(machine_path)?
+        .path(machine_path)
         .cache_properties(CacheProperties::No)
         .build()
         .await

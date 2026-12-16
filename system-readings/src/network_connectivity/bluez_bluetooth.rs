@@ -2,11 +2,10 @@ use std::{collections::HashMap, path::Path, time::Duration};
 
 use futures::{Stream, StreamExt};
 use zbus::{
-    Connection,
+    Connection, OwnedObjectPath,
     fdo::{ManagedObjects, ObjectManagerProxy},
     names::OwnedInterfaceName,
     proxy,
-    zvariant::OwnedObjectPath,
 };
 
 pub use crate::network_connectivity::hid_sysfs_bluetooth_peripherals::DeviceBattery;
@@ -35,11 +34,7 @@ const BATTERY: &str = "org.bluez.Battery1";
 const BLUETOOTH_CLASS_DIRECTORY: &str = "/sys/class/bluetooth";
 const PERIPHERAL_BATTERY_RECHECK: Duration = Duration::from_secs(60);
 
-#[proxy(
-    interface = "org.bluez.Adapter1",
-    default_service = "org.bluez",
-    gen_blocking = false
-)]
+#[proxy(interface = "org.bluez.Adapter1", default_service = "org.bluez")]
 pub trait BluezAdapter {
     #[zbus(property)]
     fn powered(&self) -> zbus::Result<bool>;
@@ -48,11 +43,7 @@ pub trait BluezAdapter {
     fn set_powered(&self, powered: bool) -> zbus::Result<()>;
 }
 
-#[proxy(
-    interface = "org.bluez.Device1",
-    default_service = "org.bluez",
-    gen_blocking = false
-)]
+#[proxy(interface = "org.bluez.Device1", default_service = "org.bluez")]
 pub trait BluezDevice {
     fn disconnect(&self) -> zbus::Result<()>;
 }
