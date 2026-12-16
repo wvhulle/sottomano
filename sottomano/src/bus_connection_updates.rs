@@ -10,7 +10,7 @@ use sottomano_surfaces::{
 };
 use sottomano_system_commands::login_session_presence::logind_session_commands::SystemServiceAction;
 use sottomano_system_readings::system_protocol_clients::{
-    bus_connection_lifecycle::{BusConnectionLoss, BusEvent, MessageBus},
+    bus_connection_lifecycle::{BusConnectionLoss, BusDaemonUnit, BusEvent, MessageBus},
     dbus_desktop_buses::{SessionBus, SystemBus},
 };
 
@@ -84,13 +84,23 @@ fn log_connection_loss(bus: MessageBus, loss: &BusConnectionLoss) {
         }
         BusConnectionLoss::DroppedByDaemon {
             unique_name,
-            daemon_unit,
+            daemon_unit: BusDaemonUnit::Systemd(daemon_unit),
         } => {
             tracing::error!(
                 bus = %bus,
                 unique_name = %unique_name,
                 daemon_unit = %daemon_unit,
                 inspect = %format!("journalctl -b -u {daemon_unit}"),
+                "message bus connection dropped by the bus daemon"
+            );
+        }
+        BusConnectionLoss::DroppedByDaemon {
+            unique_name,
+            daemon_unit: BusDaemonUnit::Unmanaged,
+        } => {
+            tracing::error!(
+                bus = %bus,
+                unique_name = %unique_name,
                 "message bus connection dropped by the bus daemon"
             );
         }

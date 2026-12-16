@@ -14,6 +14,7 @@ use crate::{
 };
 
 const BUS_DRIVER_NAME: &str = "org.freedesktop.DBus";
+const SYSTEMD_MANAGER_NAME: &str = "org.freedesktop.systemd1";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum MessageBus {
@@ -30,6 +31,21 @@ impl Display for MessageBus {
     }
 }
 
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+pub enum BusDaemonUnit {
+    Systemd(String),
+    Unmanaged,
+}
+
+impl Display for BusDaemonUnit {
+    fn fmt(&self, formatter: &mut Formatter<'_>) -> FmtResult {
+        match self {
+            BusDaemonUnit::Systemd(unit) => formatter.write_str(unit),
+            BusDaemonUnit::Unmanaged => formatter.write_str("the bus daemon"),
+        }
+    }
+}
+
 #[derive(Debug, Clone)]
 pub enum BusEvent<Bus> {
     Connected(Bus),
@@ -40,13 +56,10 @@ pub enum BusEvent<Bus> {
 pub enum BusConnectionLoss {
     #[error("connecting failed: {0}")]
     ConnectFailed(zbus::Error),
-    #[error(
-        "{daemon_unit} closed the connection {unique_name}; `journalctl -b -u {daemon_unit}` says \
-         why"
-    )]
+    #[error("{daemon_unit} closed the connection {unique_name}")]
     DroppedByDaemon {
         unique_name: OwnedUniqueName,
-        daemon_unit: String,
+        daemon_unit: BusDaemonUnit,
     },
 }
 
@@ -66,7 +79,7 @@ pub fn system_bus_connection() -> impl Stream<Item = BusEvent<SystemBus>> + Send
 
 fn connection_events<Bus: Send + 'static>(
     bus: MessageBus,
-    wrap_connection: fn(Connection, String) -> Bus,
+    wrap_connection: fn(Connection, BusDaemonUnit) -> Bus,
 ) -> impl Stream<Item = BusEvent<Bus>> + Send {
     stream::once(connected_with_daemon_unit(bus))
         .map_ok(move |daemon_connection| {
@@ -87,7 +100,7 @@ fn connected_until_dropped<Bus>(
         connection,
         daemon_unit,
     }: DaemonConnection,
-    wrap_connection: fn(Connection, String) -> Bus,
+    wrap_connection: fn(Connection, BusDaemonUnit) -> Bus,
 ) -> impl Stream<Item = BusEvent<Bus>> {
     let unique_name = connection
         .unique_name()
@@ -113,7 +126,7 @@ fn connected_until_dropped<Bus>(
 
 struct DaemonConnection {
     connection: Connection,
-    daemon_unit: String,
+    daemon_unit: BusDaemonUnit,
 }
 
 async fn connected_with_daemon_unit(bus: MessageBus) -> zbus::Result<DaemonConnection> {
@@ -121,25 +134,36 @@ async fn connected_with_daemon_unit(bus: MessageBus) -> zbus::Result<DaemonConne
         MessageBus::Session => Connection::session().await?,
         MessageBus::System => Connection::system().await?,
     };
-    let daemon_process = DBusProxy::new(&connection)
+    let daemon_unit = daemon_unit(&connection).await?;
+    Ok(DaemonConnection {
+        connection,
+        daemon_unit,
+    })
+}
+
+async fn daemon_unit(connection: &Connection) -> zbus::Result<BusDaemonUnit> {
+    let bus_driver = DBusProxy::new(connection).await?;
+    if !bus_driver
+        .name_has_owner(BusName::from_static_str(SYSTEMD_MANAGER_NAME)?)
         .await?
+    {
+        return Ok(BusDaemonUnit::Unmanaged);
+    }
+    let daemon_process = bus_driver
         .get_connection_unix_process_id(BusName::from_static_str(BUS_DRIVER_NAME)?)
         .await?;
-    let daemon_unit_path = ManagerProxy::builder(&connection)
+    let daemon_unit_path = ManagerProxy::builder(connection)
         .cache_properties(CacheProperties::No)
         .build()
         .await?
         .get_unit_by_pid(daemon_process)
         .await?;
-    let daemon_unit = UnitProxy::builder(&connection)
+    let unit_id = UnitProxy::builder(connection)
         .path(daemon_unit_path)
         .cache_properties(CacheProperties::No)
         .build()
         .await?
         .id()
         .await?;
-    Ok(DaemonConnection {
-        connection,
-        daemon_unit,
-    })
+    Ok(BusDaemonUnit::Systemd(unit_id))
 }

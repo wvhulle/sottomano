@@ -6,7 +6,9 @@ use sottomano_compositor_model::compositor_requests::CompositorRequestFailure;
 use sottomano_system_readings::{
     desktop_notifications::notification_data::{NotificationBody, NotificationData, close_reason},
     source_loops::ChangeWatchFailure,
-    system_protocol_clients::bus_connection_lifecycle::{BusConnectionLoss, MessageBus},
+    system_protocol_clients::bus_connection_lifecycle::{
+        BusConnectionLoss, BusDaemonUnit, MessageBus,
+    },
 };
 use sottomano_toml_config::{Config, LoadError, severity::Severity};
 
@@ -129,7 +131,18 @@ impl<Routed: ToastLayerHost> NotificationLayer<Routed> {
                 raised_at,
                 Routed::from(PopupMessage::CopyText(loss.to_string())),
             )
-            .with_body(html! { (loss) br; "Services → Message buses reconnects it." }),
+            .with_body(match loss {
+                BusConnectionLoss::DroppedByDaemon {
+                    daemon_unit: BusDaemonUnit::Systemd(daemon_unit),
+                    ..
+                } => html! {
+                    (loss) br; "`journalctl -b -u " (daemon_unit) "` says why." br;
+                    "Services → Message buses reconnects it."
+                },
+                BusConnectionLoss::DroppedByDaemon { .. } | BusConnectionLoss::ConnectFailed(_) => {
+                    html! { (loss) br; "Services → Message buses reconnects it." }
+                }
+            }),
         )
     }
 

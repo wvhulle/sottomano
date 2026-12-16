@@ -31,7 +31,7 @@ use sottomano_surfaces::{
 use sottomano_system_readings::{
     Source,
     system_protocol_clients::{
-        bus_connection_lifecycle::MessageBus,
+        bus_connection_lifecycle::{BusDaemonUnit, MessageBus},
         dbus_desktop_buses::{SessionBus, SystemBus},
     },
     systemd_units_journal::{
@@ -280,6 +280,21 @@ impl MessageBusesGroup {
     }
 }
 
+fn daemon_warnings_subscription(
+    daemon_unit: BusDaemonUnit,
+    unit_scope: SystemdUnitScope,
+) -> Subscription<DaemonWarningsDelivery> {
+    match daemon_unit {
+        BusDaemonUnit::Systemd(daemon_unit) => {
+            pushed_subscription::<Vec<BusDaemonWarning>>(BusDaemonJournal {
+                daemon_unit,
+                unit_scope,
+            })
+        }
+        BusDaemonUnit::Unmanaged => Subscription::none(),
+    }
+}
+
 impl PanelNode for MessageBusesGroup {
     type Message = MessageBusesMessage;
     type FromParent<'parent> = ();
@@ -398,18 +413,12 @@ impl PanelNode for MessageBusesGroup {
         }
         Subscription::batch([
             self.session_bus.subscription(|session_bus| {
-                pushed_subscription::<Vec<BusDaemonWarning>>(BusDaemonJournal {
-                    daemon_unit: session_bus.daemon_unit,
-                    unit_scope: SystemdUnitScope::UserSession,
-                })
-                .map(MessageBusesMessage::SessionDaemonWarnings)
+                daemon_warnings_subscription(session_bus.daemon_unit, SystemdUnitScope::UserSession)
+                    .map(MessageBusesMessage::SessionDaemonWarnings)
             }),
             self.system_bus.subscription(|system_bus| {
-                pushed_subscription::<Vec<BusDaemonWarning>>(BusDaemonJournal {
-                    daemon_unit: system_bus.daemon_unit,
-                    unit_scope: SystemdUnitScope::SystemWide,
-                })
-                .map(MessageBusesMessage::SystemDaemonWarnings)
+                daemon_warnings_subscription(system_bus.daemon_unit, SystemdUnitScope::SystemWide)
+                    .map(MessageBusesMessage::SystemDaemonWarnings)
             }),
         ])
     }

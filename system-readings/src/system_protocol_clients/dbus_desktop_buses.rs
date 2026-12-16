@@ -16,6 +16,7 @@ use zbus::{
 use crate::{
     SourcePresence, backing_service_availability::Availability, non_empty_text::non_empty,
     source_loops::ChangeWatchFailure,
+    system_protocol_clients::bus_connection_lifecycle::BusDaemonUnit,
 };
 
 pub type Properties = HashMap<String, OwnedVariant>;
@@ -78,13 +79,13 @@ impl From<fdo::Error> for BusReadError {
 #[derive(Debug, Clone)]
 pub struct SessionBus {
     pub connection: zbus::Connection,
-    pub daemon_unit: String,
+    pub daemon_unit: BusDaemonUnit,
 }
 
 #[derive(Debug, Clone)]
 pub struct SystemBus {
     pub connection: zbus::Connection,
-    pub daemon_unit: String,
+    pub daemon_unit: BusDaemonUnit,
 }
 
 impl PartialEq for SessionBus {
