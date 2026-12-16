@@ -1,11 +1,13 @@
 use std::path::PathBuf;
 
 use iced_controller_diagram::ControllerArtwork;
-use sottomano_app_integration::browser::firefox::page_reports::BrowserPageReports;
-use sottomano_app_integration::terminal::{
-    WindowProcesses,
-    shell_label::{
-        ForegroundActivity, ReportedShell, ShellReports, TerminalShellLabel, WorkingLocation,
+use sottomano_app_integration::{
+    browser::firefox::page_reports::BrowserPageReports,
+    terminal::{
+        WindowProcesses,
+        shell_label::{
+            ForegroundActivity, ReportedShell, ShellReports, TerminalShellLabel, WorkingLocation,
+        },
     },
 };
 use sottomano_compositor_model::{

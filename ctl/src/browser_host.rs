@@ -282,7 +282,10 @@ mod tests {
         )
         .await
         .unwrap();
-        assert_eq!(written, framed(r#"{"kind":"set-tab-muted","tab_id":4,"muted":true}"#));
+        assert_eq!(
+            written,
+            framed(r#"{"kind":"set-tab-muted","tab_id":4,"muted":true}"#)
+        );
     }
 
     #[test]

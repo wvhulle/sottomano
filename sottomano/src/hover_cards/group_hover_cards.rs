@@ -1,12 +1,12 @@
 use sottomano_compositor_model::compositor_backend::CompositorBackend;
 use sottomano_panel_nodes::group_indicators::node_tree::hovered_card_key;
 use sottomano_surfaces::{
-    window_list::workspace_window_rows::browser_page_sections,
     hover_cards::{
         HoverTarget, PressAction,
         hover_card_body::shown_hover_card::{HoverCard, ShownHoverCard},
     },
     menu_handles::node_key::NodeKey,
+    window_list::workspace_window_rows::browser_page_sections,
     workspace_switcher::{workspace_hover_card, workspace_order_press_actions},
 };
 

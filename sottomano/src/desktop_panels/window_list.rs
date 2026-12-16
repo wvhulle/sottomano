@@ -1,7 +1,7 @@
 use iced::Task;
-use sottomano_panel_nodes::group_indicators::node_tree::BusLink;
 use sottomano_compositor_model::compositor_backend::CompositorBackend;
 use sottomano_panel_menus::panel_menus::menu_routing::PanelMenusMessage;
+use sottomano_panel_nodes::group_indicators::node_tree::BusLink;
 use sottomano_surfaces::{
     background_runtime::background_work::logged_failure_task,
     window_list,
@@ -11,8 +11,8 @@ use sottomano_surfaces::{
         workspace_window_rows::{self, AudioToggleTarget},
     },
 };
-use sottomano_top_center_zone::agenda_menu::menu_routing::AgendaMenuMessage;
 use sottomano_system_readings::desktop_notifications::request_browser_tab_mute;
+use sottomano_top_center_zone::agenda_menu::menu_routing::AgendaMenuMessage;
 use sottomano_top_end_zone::media_menu::menu_routing::MediaMenuMessage;
 
 use crate::{desktop_shell::DesktopShell, shell_message::Message};
@@ -63,17 +63,16 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
             )) => self.request_browser_tab_mute(browser_pid, tab_id, muted_after),
             window_list::Action::WindowList(workspace_window_rows::Action::ToggleAudio(
                 AudioToggleTarget::WindowProcess(pid),
-            )) => {
-                self.panel_contents
-                    .panel_menus
-                    .top_end
-                    .media
-                    .audio_group
-                    .toggle_window_mute(pid)
-                    .map(MediaMenuMessage::Audio)
-                    .map(PanelMenusMessage::from)
-                    .map(Message::PanelMenus)
-            }
+            )) => self
+                .panel_contents
+                .panel_menus
+                .top_end
+                .media
+                .audio_group
+                .toggle_window_mute(pid)
+                .map(MediaMenuMessage::Audio)
+                .map(PanelMenusMessage::from)
+                .map(Message::PanelMenus),
             window_list::Action::WindowList(workspace_window_rows::Action::None) => Task::none(),
             window_list::Action::WindowList(workspace_window_rows::Action::Drag(drag)) => {
                 self.update_pointer_drag(drag)
