@@ -32,16 +32,6 @@ impl Timeouts {
     }
 }
 
-fn idle_action_store_key(action: IdleAction) -> &'static str {
-    match action {
-        IdleAction::Lock => "lock_user",
-        IdleAction::ScreenOff => "screen_off",
-        IdleAction::Sleep => "sleep",
-        IdleAction::Hibernate => "hibernate",
-        IdleAction::PowerOff => "power_down",
-    }
-}
-
 #[derive(Queryable)]
 struct StoredDelay {
     idle_action: String,
@@ -69,17 +59,12 @@ fn read_timeouts(connection: &mut SqliteConnection) -> Result<Timeouts, StoreErr
     idle_action_delays::table
         .load::<StoredDelay>(connection)?
         .into_iter()
-        .filter_map(|stored| {
-            let action = IdleAction::ALL
-                .into_iter()
-                .find(|action| idle_action_store_key(*action) == stored.idle_action)?;
-            Some(
-                u64::try_from(stored.delay_seconds)
-                    .map(|seconds| (action, Duration::from_secs(seconds))),
-            )
+        .map(|stored| {
+            let action = IdleAction::try_from(stored.idle_action.as_str())?;
+            let seconds = u64::try_from(stored.delay_seconds)?;
+            Ok((action, Duration::from_secs(seconds)))
         })
-        .collect::<Result<Timeouts, _>>()
-        .map_err(StoreError::from)
+        .collect()
 }
 
 fn write_timeouts(
@@ -91,7 +76,7 @@ fn write_timeouts(
         .iter()
         .map(|(action, delay)| {
             Ok(NewDelay {
-                idle_action: idle_action_store_key(*action),
+                idle_action: action.stored_name(),
                 delay_seconds: i32::try_from(delay.as_secs())?,
             })
         })

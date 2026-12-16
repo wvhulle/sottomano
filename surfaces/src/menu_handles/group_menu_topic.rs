@@ -101,3 +101,33 @@ impl GroupMenuTopic {
         }
     }
 }
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct UnhintedLetter {
+    pub letter: char,
+}
+
+impl TryFrom<char> for GroupMenuTopic {
+    type Error = UnhintedLetter;
+
+    fn try_from(letter: char) -> Result<Self, Self::Error> {
+        match letter {
+            'A' => Ok(GroupMenuTopic::Applications),
+            'B' => Ok(GroupMenuTopic::WindowMenuBar),
+            'D' => Ok(GroupMenuTopic::Display),
+            'E' => Ok(GroupMenuTopic::Session),
+            'G' => Ok(GroupMenuTopic::Gaming),
+            'M' => Ok(GroupMenuTopic::Media),
+            'N' => Ok(GroupMenuTopic::Network),
+            'O' => Ok(GroupMenuTopic::Home),
+            'P' => Ok(GroupMenuTopic::SessionPower),
+            'S' => Ok(GroupMenuTopic::Storage),
+            'T' => Ok(GroupMenuTopic::Agenda),
+            'V' => Ok(GroupMenuTopic::Virtualization),
+            'W' => Ok(GroupMenuTopic::Hardware),
+            'X' => Ok(GroupMenuTopic::Settings),
+            'Y' => Ok(GroupMenuTopic::Services),
+            _ => Err(UnhintedLetter { letter }),
+        }
+    }
+}

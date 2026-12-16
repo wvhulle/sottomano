@@ -70,10 +70,11 @@ impl TryFrom<MessageId> for OomKiller {
     type Error = NotAnOomKill;
 
     fn try_from(message_id: MessageId) -> Result<Self, Self::Error> {
-        Self::ALL
-            .into_iter()
-            .find(|killer| killer.message_id() == message_id)
-            .ok_or(NotAnOomKill { message_id })
+        match message_id {
+            MessageId::KERNEL_OOM_KILL => Ok(OomKiller::Kernel),
+            MessageId::OOMD_KILL => Ok(OomKiller::Oomd),
+            _ => Err(NotAnOomKill { message_id }),
+        }
     }
 }
 

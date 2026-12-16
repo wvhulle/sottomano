@@ -1,4 +1,3 @@
-#![cfg_attr(test, feature(variant_count))]
 
 pub mod background_runtime;
 pub mod desktop_panels;

@@ -78,7 +78,8 @@ impl Profile {
     }
 }
 
-#[derive(Debug)]
+#[derive(Debug, thiserror::Error)]
+#[error("power profile {profile_name:?} is unknown")]
 pub struct UnknownProfile {
     pub profile_name: String,
 }

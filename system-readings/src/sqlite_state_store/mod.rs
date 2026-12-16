@@ -10,7 +10,11 @@ use diesel::{
 };
 use diesel_migrations::{EmbeddedMigrations, MigrationError, MigrationHarness, embed_migrations};
 
-use crate::blocking_background_work::{Panicked, blocking_poll};
+use crate::{
+    battery_power_profiles::power_profiles_daemon::UnknownProfile,
+    blocking_background_work::{Panicked, blocking_poll},
+    login_session_presence::idle_session_actions::UnknownIdleAction,
+};
 
 #[derive(Debug, thiserror::Error)]
 pub enum StoreError {
@@ -30,6 +34,10 @@ pub enum StoreError {
     OutOfRange(#[from] TryFromIntError),
     #[error("stored date or time is malformed: {0}")]
     MalformedTime(#[from] ParseError),
+    #[error("stored {0}")]
+    UnknownProfile(#[from] UnknownProfile),
+    #[error("{0}")]
+    UnknownIdleAction(#[from] UnknownIdleAction),
     #[error("state store path {} is not unicode", .0.display())]
     NonUnicodePath(PathBuf),
     #[error("{0}")]

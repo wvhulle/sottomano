@@ -18,96 +18,6 @@ pub struct UnknownStoredName {
     pub stored: String,
 }
 
-fn stored_variant<Variant: Copy>(
-    all_variants: &[Variant],
-    stored_name_of: fn(Variant) -> &'static str,
-    column: &'static str,
-    value: SqliteValue<'_, '_, '_>,
-) -> deserialize::Result<Variant> {
-    let stored = <String as FromSql<Text, Sqlite>>::from_sql(value)?;
-    all_variants
-        .iter()
-        .copied()
-        .find(|variant| stored_name_of(*variant) == stored)
-        .ok_or_else(|| UnknownStoredName { column, stored }.into())
-}
-
-pub const ALL_FAMILIES: [IndicatorGroupFamily; 73] = [
-    IndicatorGroupFamily::AppearancePresets,
-    IndicatorGroupFamily::ApptainerContainers,
-    IndicatorGroupFamily::Audio,
-    IndicatorGroupFamily::BluetoothAdapters,
-    IndicatorGroupFamily::Caldav,
-    IndicatorGroupFamily::CgroupMemoryLimits,
-    IndicatorGroupFamily::CiRuns,
-    IndicatorGroupFamily::ClaudeUsage,
-    IndicatorGroupFamily::Clock,
-    IndicatorGroupFamily::ColorTemperature,
-    IndicatorGroupFamily::Compute,
-    IndicatorGroupFamily::CopilotUsage,
-    IndicatorGroupFamily::DarkMode,
-    IndicatorGroupFamily::DockerEngines,
-    IndicatorGroupFamily::EthernetPorts,
-    IndicatorGroupFamily::FlatpakSandboxes,
-    IndicatorGroupFamily::Gamepad,
-    IndicatorGroupFamily::WindowMenuBarSwitch,
-    IndicatorGroupFamily::Gpu,
-    IndicatorGroupFamily::GroupMenuSettings,
-    IndicatorGroupFamily::GroupMenuBehaviour,
-    IndicatorGroupFamily::HomeArea,
-    IndicatorGroupFamily::HomeAssistant,
-    IndicatorGroupFamily::IdleTimeouts,
-    IndicatorGroupFamily::IncusInstances,
-    IndicatorGroupFamily::LauncherSettings,
-    IndicatorGroupFamily::MicrovmGuests,
-    IndicatorGroupFamily::LlamaServer,
-    IndicatorGroupFamily::Location,
-    IndicatorGroupFamily::LoginSession,
-    IndicatorGroupFamily::LxcContainers,
-    IndicatorGroupFamily::Media,
-    IndicatorGroupFamily::MemoryBoard,
-    IndicatorGroupFamily::MobileModems,
-    IndicatorGroupFamily::Monitor,
-    IndicatorGroupFamily::SteamDownloads,
-    IndicatorGroupFamily::SteamGame,
-    IndicatorGroupFamily::SteamTools,
-    IndicatorGroupFamily::CompositorStyling,
-    IndicatorGroupFamily::Notification,
-    IndicatorGroupFamily::NspawnContainers,
-    IndicatorGroupFamily::OpenRouterCredit,
-    IndicatorGroupFamily::NotificationSettings,
-    IndicatorGroupFamily::PanelSettings,
-    IndicatorGroupFamily::ScreenEdge,
-    IndicatorGroupFamily::TooltipSettings,
-    IndicatorGroupFamily::WindowListSettings,
-    IndicatorGroupFamily::MessageBuses,
-    IndicatorGroupFamily::PendingUpgrades,
-    IndicatorGroupFamily::PhysicalDrive,
-    IndicatorGroupFamily::PortableDevice,
-    IndicatorGroupFamily::PodmanEngines,
-    IndicatorGroupFamily::Power,
-    IndicatorGroupFamily::QuietSchedule,
-    IndicatorGroupFamily::Reachability,
-    IndicatorGroupFamily::SessionFocus,
-    IndicatorGroupFamily::SessionPower,
-    IndicatorGroupFamily::SidebarSettings,
-    IndicatorGroupFamily::StorageSpace,
-    IndicatorGroupFamily::SystemJournal,
-    IndicatorGroupFamily::SystemdManager,
-    IndicatorGroupFamily::Tailnet,
-    IndicatorGroupFamily::Tray,
-    IndicatorGroupFamily::UserJournal,
-    IndicatorGroupFamily::VirtualBoxMachines,
-    IndicatorGroupFamily::VirtualMachines,
-    IndicatorGroupFamily::VmwareMachines,
-    IndicatorGroupFamily::VoiceDictation,
-    IndicatorGroupFamily::VpnTunnels,
-    IndicatorGroupFamily::Wallpaper,
-    IndicatorGroupFamily::WaydroidContainer,
-    IndicatorGroupFamily::Weather,
-    IndicatorGroupFamily::WifiAdapters,
-];
-
 impl IndicatorGroupFamily {
     #[must_use]
     pub const fn stored_name(self) -> &'static str {
@@ -196,18 +106,97 @@ impl ToSql<Text, Sqlite> for IndicatorGroupFamily {
     }
 }
 
-impl FromSql<Text, Sqlite> for IndicatorGroupFamily {
-    fn from_sql(value: SqliteValue<'_, '_, '_>) -> deserialize::Result<Self> {
-        stored_variant(
-            &ALL_FAMILIES,
-            IndicatorGroupFamily::stored_name,
-            "group family",
-            value,
-        )
+impl TryFrom<String> for IndicatorGroupFamily {
+    type Error = UnknownStoredName;
+
+    fn try_from(stored: String) -> Result<Self, Self::Error> {
+        match stored.as_str() {
+            "appearance_presets" => Ok(IndicatorGroupFamily::AppearancePresets),
+            "apptainer_containers" => Ok(IndicatorGroupFamily::ApptainerContainers),
+            "audio" => Ok(IndicatorGroupFamily::Audio),
+            "bluetooth_adapters" => Ok(IndicatorGroupFamily::BluetoothAdapters),
+            "caldav" => Ok(IndicatorGroupFamily::Caldav),
+            "cgroup_memory_limits" => Ok(IndicatorGroupFamily::CgroupMemoryLimits),
+            "ci_runs" => Ok(IndicatorGroupFamily::CiRuns),
+            "claude_usage" => Ok(IndicatorGroupFamily::ClaudeUsage),
+            "clock" => Ok(IndicatorGroupFamily::Clock),
+            "color_temperature" => Ok(IndicatorGroupFamily::ColorTemperature),
+            "compute" => Ok(IndicatorGroupFamily::Compute),
+            "copilot_usage" => Ok(IndicatorGroupFamily::CopilotUsage),
+            "dark_mode" => Ok(IndicatorGroupFamily::DarkMode),
+            "docker_engines" => Ok(IndicatorGroupFamily::DockerEngines),
+            "ethernet_ports" => Ok(IndicatorGroupFamily::EthernetPorts),
+            "flatpak_sandboxes" => Ok(IndicatorGroupFamily::FlatpakSandboxes),
+            "gamepad" => Ok(IndicatorGroupFamily::Gamepad),
+            "global_menu_switch" => Ok(IndicatorGroupFamily::WindowMenuBarSwitch),
+            "gpu" => Ok(IndicatorGroupFamily::Gpu),
+            "group_menu_settings" => Ok(IndicatorGroupFamily::GroupMenuSettings),
+            "group_menu_behaviour" => Ok(IndicatorGroupFamily::GroupMenuBehaviour),
+            "home_area" => Ok(IndicatorGroupFamily::HomeArea),
+            "home_assistant" => Ok(IndicatorGroupFamily::HomeAssistant),
+            "idle_timeouts" => Ok(IndicatorGroupFamily::IdleTimeouts),
+            "incus_instances" => Ok(IndicatorGroupFamily::IncusInstances),
+            "launcher_settings" => Ok(IndicatorGroupFamily::LauncherSettings),
+            "microvm_guests" => Ok(IndicatorGroupFamily::MicrovmGuests),
+            "llama_server" => Ok(IndicatorGroupFamily::LlamaServer),
+            "location" => Ok(IndicatorGroupFamily::Location),
+            "login_session" => Ok(IndicatorGroupFamily::LoginSession),
+            "lxc_containers" => Ok(IndicatorGroupFamily::LxcContainers),
+            "media" => Ok(IndicatorGroupFamily::Media),
+            "memory_board" => Ok(IndicatorGroupFamily::MemoryBoard),
+            "mobile_modems" => Ok(IndicatorGroupFamily::MobileModems),
+            "monitor" => Ok(IndicatorGroupFamily::Monitor),
+            "steam_downloads" => Ok(IndicatorGroupFamily::SteamDownloads),
+            "steam_game" => Ok(IndicatorGroupFamily::SteamGame),
+            "steam_tools" => Ok(IndicatorGroupFamily::SteamTools),
+            "compositor_styling" => Ok(IndicatorGroupFamily::CompositorStyling),
+            "notification" => Ok(IndicatorGroupFamily::Notification),
+            "nspawn_containers" => Ok(IndicatorGroupFamily::NspawnContainers),
+            "open_router_credit" => Ok(IndicatorGroupFamily::OpenRouterCredit),
+            "notification_settings" => Ok(IndicatorGroupFamily::NotificationSettings),
+            "panel_settings" => Ok(IndicatorGroupFamily::PanelSettings),
+            "screen_edge" => Ok(IndicatorGroupFamily::ScreenEdge),
+            "tooltip_settings" => Ok(IndicatorGroupFamily::TooltipSettings),
+            "window_list_settings" => Ok(IndicatorGroupFamily::WindowListSettings),
+            "message_buses" => Ok(IndicatorGroupFamily::MessageBuses),
+            "pending_upgrades" => Ok(IndicatorGroupFamily::PendingUpgrades),
+            "physical_drive" => Ok(IndicatorGroupFamily::PhysicalDrive),
+            "portable_device" => Ok(IndicatorGroupFamily::PortableDevice),
+            "podman_engines" => Ok(IndicatorGroupFamily::PodmanEngines),
+            "power" => Ok(IndicatorGroupFamily::Power),
+            "quiet_schedule" => Ok(IndicatorGroupFamily::QuietSchedule),
+            "reachability" => Ok(IndicatorGroupFamily::Reachability),
+            "session_focus" => Ok(IndicatorGroupFamily::SessionFocus),
+            "session_power" => Ok(IndicatorGroupFamily::SessionPower),
+            "sidebar_settings" => Ok(IndicatorGroupFamily::SidebarSettings),
+            "storage_space" => Ok(IndicatorGroupFamily::StorageSpace),
+            "system_journal" => Ok(IndicatorGroupFamily::SystemJournal),
+            "systemd_manager" => Ok(IndicatorGroupFamily::SystemdManager),
+            "tailnet" => Ok(IndicatorGroupFamily::Tailnet),
+            "tray" => Ok(IndicatorGroupFamily::Tray),
+            "user_journal" => Ok(IndicatorGroupFamily::UserJournal),
+            "virtual_box_machines" => Ok(IndicatorGroupFamily::VirtualBoxMachines),
+            "virtual_machines" => Ok(IndicatorGroupFamily::VirtualMachines),
+            "vmware_machines" => Ok(IndicatorGroupFamily::VmwareMachines),
+            "voice_dictation" => Ok(IndicatorGroupFamily::VoiceDictation),
+            "vpn_tunnels" => Ok(IndicatorGroupFamily::VpnTunnels),
+            "wallpaper" => Ok(IndicatorGroupFamily::Wallpaper),
+            "waydroid_container" => Ok(IndicatorGroupFamily::WaydroidContainer),
+            "weather" => Ok(IndicatorGroupFamily::Weather),
+            "wifi_adapters" => Ok(IndicatorGroupFamily::WifiAdapters),
+            _ => Err(UnknownStoredName {
+                column: "group family",
+                stored,
+            }),
+        }
     }
 }
 
-pub const ALL_ALERT_WATCHES: [AlertWatch; 2] = [AlertWatch::Watched, AlertWatch::Unwatched];
+impl FromSql<Text, Sqlite> for IndicatorGroupFamily {
+    fn from_sql(value: SqliteValue<'_, '_, '_>) -> deserialize::Result<Self> {
+        Ok(Self::try_from(<String as FromSql<Text, Sqlite>>::from_sql(value)?)?)
+    }
+}
 
 impl AlertWatch {
     #[must_use]
@@ -226,44 +215,23 @@ impl ToSql<Text, Sqlite> for AlertWatch {
     }
 }
 
-impl FromSql<Text, Sqlite> for AlertWatch {
-    fn from_sql(value: SqliteValue<'_, '_, '_>) -> deserialize::Result<Self> {
-        stored_variant(
-            &ALL_ALERT_WATCHES,
-            AlertWatch::stored_name,
-            "alert watch",
-            value,
-        )
+impl TryFrom<String> for AlertWatch {
+    type Error = UnknownStoredName;
+
+    fn try_from(stored: String) -> Result<Self, Self::Error> {
+        match stored.as_str() {
+            "watched" => Ok(AlertWatch::Watched),
+            "unwatched" => Ok(AlertWatch::Unwatched),
+            _ => Err(UnknownStoredName {
+                column: "alert watch",
+                stored,
+            }),
+        }
     }
 }
 
-#[cfg(test)]
-mod variant_list_tests {
-    use std::{collections::BTreeSet, mem::variant_count};
-
-    use super::{ALL_ALERT_WATCHES, ALL_FAMILIES};
-    use crate::{
-        hover_cards::hover_card_body::shown_hover_card::AlertWatch,
-        indicator_group_identity::IndicatorGroupFamily,
-    };
-
-    #[test]
-    fn every_family_is_listed_once_under_a_distinct_stored_name() {
-        assert_eq!(ALL_FAMILIES.len(), variant_count::<IndicatorGroupFamily>());
-        let stored_names: BTreeSet<&str> = ALL_FAMILIES
-            .iter()
-            .map(|family| family.stored_name())
-            .collect();
-        assert_eq!(stored_names.len(), ALL_FAMILIES.len());
-    }
-
-    #[test]
-    fn every_alert_watch_is_listed_once_under_a_distinct_stored_name() {
-        assert_eq!(ALL_ALERT_WATCHES.len(), variant_count::<AlertWatch>());
-        let stored_names: BTreeSet<&str> = ALL_ALERT_WATCHES
-            .iter()
-            .map(|watch| watch.stored_name())
-            .collect();
-        assert_eq!(stored_names.len(), ALL_ALERT_WATCHES.len());
+impl FromSql<Text, Sqlite> for AlertWatch {
+    fn from_sql(value: SqliteValue<'_, '_, '_>) -> deserialize::Result<Self> {
+        Ok(Self::try_from(<String as FromSql<Text, Sqlite>>::from_sql(value)?)?)
     }
 }

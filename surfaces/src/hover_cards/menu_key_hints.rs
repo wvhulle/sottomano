@@ -52,9 +52,10 @@ pub struct HintLetterPress {
 #[must_use]
 pub fn hinted_topic(key: &Key, physical_key: Physical) -> Option<GroupMenuTopic> {
     let letter = key.to_latin(physical_key)?.to_ascii_uppercase();
-    GroupMenuTopic::ALL
-        .into_iter()
-        .find(|topic| topic.hint_letter() == letter)
+    let Ok(topic) = GroupMenuTopic::try_from(letter) else {
+        return None;
+    };
+    Some(topic)
 }
 
 #[cfg(test)]

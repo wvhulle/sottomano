@@ -86,17 +86,15 @@ fn read_models(
     connection: &mut SqliteConnection,
     battery: &str,
 ) -> Result<HashMap<Profile, RegressionState>, StoreError> {
-    Ok(battery_power_models::table
+    battery_power_models::table
         .filter(battery_power_models::battery_serial.eq(battery))
         .load::<StoredPowerModel>(connection)?
         .into_iter()
-        .filter_map(|stored| {
-            let profile = Profile::ALL
-                .into_iter()
-                .find(|profile| profile.name() == stored.power_profile)?;
-            Some((profile, RegressionState::from(stored)))
+        .map(|stored| {
+            let profile = stored.power_profile.parse::<Profile>()?;
+            Ok((profile, RegressionState::from(stored)))
         })
-        .collect())
+        .collect()
 }
 
 fn write_model(

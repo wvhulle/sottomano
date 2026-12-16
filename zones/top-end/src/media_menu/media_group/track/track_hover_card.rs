@@ -50,10 +50,12 @@ impl SearchPlatform {
     }
 
     fn hosting(url: &Url) -> Option<Self> {
-        let host = url.host_str()?;
-        Self::ALL
-            .into_iter()
-            .find(|platform| platform.host() == host)
+        match url.host_str()? {
+            "music.youtube.com" => Some(Self::YouTubeMusic),
+            "open.spotify.com" => Some(Self::Spotify),
+            "bandcamp.com" => Some(Self::Bandcamp),
+            _ => None,
+        }
     }
 
     fn url(self, query: &str, desktop_entries: &DesktopEntries) -> String {
