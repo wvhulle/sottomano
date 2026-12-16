@@ -1,7 +1,7 @@
 use sottomano_compositor_model::compositor_window_facts::{WindowAppId, WindowTitle};
 
 use crate::{
-    browser::firefox::firefox_favicon_key,
+    browser::firefox::page_reports::{PageSite, ReportedBrowserPage},
     program_icons::theme_icon_name,
     recognised_apps::{RecognisedApp, RecognisedAppKind},
     split_app_title::SplitAppTitle,
@@ -69,6 +69,12 @@ pub enum WindowCaption {
 impl From<TerminalShellLabel> for WindowCaption {
     fn from(terminal_label: TerminalShellLabel) -> Self {
         WindowCaption::Labelled(WindowLabel::TerminalShell(terminal_label))
+    }
+}
+
+impl From<ReportedBrowserPage> for WindowCaption {
+    fn from(reported_page: ReportedBrowserPage) -> Self {
+        WindowCaption::Labelled(WindowLabel::FirefoxTab(reported_page))
     }
 }
 
@@ -148,10 +154,7 @@ impl WindowCaption {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum WindowLabel {
     TerminalShell(TerminalShellLabel),
-    FirefoxTab {
-        page: SplitAppTitle,
-        favicon_key: String,
-    },
+    FirefoxTab(ReportedBrowserPage),
     BrowserTab(SplitAppTitle),
     EditorFile(SplitAppTitle),
     MailFolder(SplitAppTitle),
@@ -169,13 +172,7 @@ impl WindowLabel {
             return titled();
         };
         match app.kind() {
-            RecognisedAppKind::Browser => match firefox_favicon_key(title) {
-                Some(favicon_key) if app == RecognisedApp::Firefox => WindowLabel::FirefoxTab {
-                    page: split_title,
-                    favicon_key,
-                },
-                _ => WindowLabel::BrowserTab(split_title),
-            },
+            RecognisedAppKind::Browser => WindowLabel::BrowserTab(split_title),
             RecognisedAppKind::Editor => WindowLabel::EditorFile(split_title),
             RecognisedAppKind::Mail => WindowLabel::MailFolder(split_title),
         }
@@ -199,10 +196,10 @@ impl WindowLabel {
 
     #[must_use]
     pub fn favicon_key(&self) -> Option<&str> {
-        let WindowLabel::FirefoxTab { favicon_key, .. } = self else {
+        let WindowLabel::FirefoxTab(reported_page) = self else {
             return None;
         };
-        Some(favicon_key)
+        reported_page.favicon_url()
     }
 
     #[must_use]
@@ -214,9 +211,11 @@ impl WindowLabel {
                 }
                 WorkingLocation::RemoteHost(host) => WindowGroupKey::RemoteHost(host),
             }),
-            WindowLabel::FirefoxTab { page, .. } | WindowLabel::BrowserTab(page) => {
-                page.context().map(WindowGroupKey::WebSite)
-            }
+            WindowLabel::FirefoxTab(reported_page) => match &reported_page.site {
+                PageSite::Hosted(host) => Some(WindowGroupKey::WebSite(host)),
+                PageSite::Hostless => None,
+            },
+            WindowLabel::BrowserTab(page) => page.context().map(WindowGroupKey::WebSite),
             WindowLabel::EditorFile(file) => file.context().map(WindowGroupKey::EditorProject),
             WindowLabel::MailFolder(folder) => folder.context().map(WindowGroupKey::MailAccount),
             WindowLabel::Titled(_) => None,
@@ -227,8 +226,8 @@ impl WindowLabel {
     pub fn subject_text(&self) -> &str {
         match self {
             WindowLabel::TerminalShell(label) => label.foreground_activity.display_text(),
-            WindowLabel::FirefoxTab { page, .. }
-            | WindowLabel::BrowserTab(page)
+            WindowLabel::FirefoxTab(reported_page) => &reported_page.window_title,
+            WindowLabel::BrowserTab(page)
             | WindowLabel::EditorFile(page)
             | WindowLabel::MailFolder(page) => page.subject(),
             WindowLabel::Titled(title) => title,

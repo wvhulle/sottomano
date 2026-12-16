@@ -22,6 +22,30 @@ def "main open-or-update-release-pr" []: nothing -> nothing {
   run-release-plz release-pr
 }
 
+const BROWSER_EXTENSION_DIR = "browser-extension"
+const BROWSER_EXTENSION_LISTING = "ci/amo-listing.json"
+
+def "main publish-browser-extension" []: nothing -> nothing {
+  let extension_version = open $"($BROWSER_EXTENSION_DIR)/manifest.json" | get version
+  let release_tag = $"browser-extension-v($extension_version)"
+  main authenticate-git-origin
+  if (^git ls-remote --tags origin $"refs/tags/($release_tag)" | str trim | is-not-empty) {
+    print $"($release_tag) is already on addons.mozilla.org"
+    return
+  }
+  (^web-ext sign
+    --no-config-discovery
+    --source-dir $BROWSER_EXTENSION_DIR
+    --artifacts-dir $"($env.TMPDIR? | default "/tmp")/browser-extension-artifacts"
+    --channel listed
+    --amo-metadata $BROWSER_EXTENSION_LISTING
+    --approval-timeout 0
+    --api-key $env.AMO_JWT_ISSUER
+    --api-secret $env.AMO_JWT_SECRET)
+  ^git tag $release_tag $env.CI_COMMIT_SHA
+  ^git push origin $"refs/tags/($release_tag)"
+}
+
 def "main check-commit-messages" [
   --fetch-target-branch
   ...revision_ranges: string

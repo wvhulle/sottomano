@@ -1,4 +1,7 @@
-use sottomano_app_integration::terminal::{WindowProcesses, shell_label::ShellReports};
+use sottomano_app_integration::{
+    browser::firefox::page_reports::BrowserPageReports,
+    terminal::{WindowProcesses, shell_label::ShellReports},
+};
 use sottomano_compositor_model::{
     compositor_test_windows::unplaced_compositor_window,
     compositor_window_facts::{WindowAppId, WindowPid},
@@ -31,6 +34,7 @@ fn listed_window_ids(agents: &WindowAgentsConfig) -> Vec<u64> {
         &compositor,
         &WindowProcesses::default(),
         &ShellReports::default(),
+        &BrowserPageReports::default(),
         agents,
     );
     snapshot

@@ -11,8 +11,9 @@ use corredo::{
 };
 use iced::{Color, Element, Length, Task, task::Handle, theme::Style, widget::Space, window::Id};
 use iced_controller_diagram::ControllerArtwork;
-use sottomano_app_integration::terminal::{
-    WindowProcesses, pairing_worker_runs::WindowPairing, shell_label::ShellReports,
+use sottomano_app_integration::{
+    browser::firefox::page_reports::BrowserPageReports,
+    terminal::{WindowProcesses, pairing_worker_runs::WindowPairing, shell_label::ShellReports},
 };
 use sottomano_compositor_model::{
     compositor_backend::CompositorBackend,
@@ -97,6 +98,7 @@ pub struct DesktopShell<Backend> {
     pub window_processes: WindowProcesses,
     pub window_pairing: WindowPairing,
     pub shell_reports: ShellReports,
+    pub page_reports: BrowserPageReports,
     pub outputs: HashMap<String, compositor_output_facts::OutputInfo>,
     pub surfaces: BTreeMap<Id, Surface>,
     pub backdrops: BTreeMap<Id, Position>,
@@ -144,6 +146,7 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
                 home: env::home_dir().unwrap_or_default(),
                 ..ShellReports::default()
             },
+            page_reports: BrowserPageReports::default(),
             panel_alerts: PanelAlerts::default(),
             outputs: HashMap::new(),
             surfaces: BTreeMap::new(),

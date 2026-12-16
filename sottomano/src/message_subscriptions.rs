@@ -22,7 +22,7 @@ use sottomano_surfaces::{
 };
 use sottomano_system_readings::{
     desktop_notifications::{freedesktop_notification_server, notification_data::ServedBusEvent},
-    desktop_windows_apps::{desktop_entry_changes, firefox_favicon_lookup},
+    desktop_windows_apps::desktop_entry_changes,
     system_protocol_clients::{
         bus_connection_lifecycle::{session_bus_connection, system_bus_connection},
         dbus_desktop_buses::SessionBus,
@@ -117,8 +117,6 @@ pub fn subscription<Backend: CompositorBackend>(
         }),
         Subscription::run(desktop_entry_changes::catalog_file_changes)
             .map(|()| Message::ReloadDesktopEntries),
-        Subscription::run(firefox_favicon_lookup::profile_changes)
-            .map(Message::FirefoxProfileChanged),
         state.session_bus.subscription(notifications_subscription),
         state
             .typing_under_cards

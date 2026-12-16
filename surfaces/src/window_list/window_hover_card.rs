@@ -1,3 +1,6 @@
+use sottomano_app_integration::browser::firefox::page_reports::{
+    BrowsingPrivacy, PageContainer, PageSite, ReportedBrowserPage,
+};
 use sottomano_system_readings::desktop_windows_apps::{
     nix_flake_pin::FlakePin,
     nix_package_facts::{
@@ -19,6 +22,20 @@ use crate::{
     },
     localized_text::localized_quantities::Quantity,
 };
+
+pub fn browser_page_section(reported_page: &ReportedBrowserPage) -> SectionBody {
+    let mut page_rows = Vec::new();
+    if let PageSite::Hosted(host) = &reported_page.site {
+        page_rows.push(LabeledValue::new("Site", host.as_str()));
+    }
+    if let PageContainer::Named(container_name) = &reported_page.container {
+        page_rows.push(LabeledValue::new("Container", container_name.as_str()));
+    }
+    if reported_page.privacy == BrowsingPrivacy::Private {
+        page_rows.push(LabeledValue::new("Window", "private"));
+    }
+    SectionBody::from(dictionary_table(page_rows))
+}
 
 pub fn inspection_section(inspection: &Inspection) -> SectionBody {
     let mut package_rows = Vec::new();

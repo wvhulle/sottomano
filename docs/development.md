@@ -106,6 +106,14 @@ flowchart LR
   open_config_docs_pull_request -->|config docs PR| main_branch
 ```
 
+A third pipeline submits the Firefox extension in `browser-extension/` to
+addons.mozilla.org as a listed version when a push to `main` changes it and
+checks pass. It submits only when no `browser-extension-v<version>` tag exists
+for the version in `browser-extension/manifest.json`, then pushes that tag, so
+bump the manifest version to publish. `ci/amo-listing.json` holds the listing
+metadata, and the Woodpecker secrets `amo_jwt_issuer` and `amo_jwt_secret`
+hold the addons.mozilla.org API credentials.
+
 ## VM tests
 
 `vm-tests/` boots a NixOS VM per compositor and scenario, runs sottomano in a

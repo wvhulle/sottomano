@@ -35,6 +35,10 @@
           ];
           env.EXPORT_HOOK_PROGRAM = exportBuiltPathsHook;
         };
+        ci-browser-extension = pkgs.mkShellNoCC {
+          inputsFrom = [ ciScriptShell ];
+          packages = [ pkgs.web-ext ];
+        };
       };
     };
 }

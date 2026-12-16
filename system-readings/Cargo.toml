@@ -25,6 +25,7 @@ diesel.workspace = true
 diesel_migrations.workspace = true
 color.workspace = true
 freedesktop-desktop-entry = "0.8.3"
+data-url.workspace = true
 futures.workspace = true
 futures-rx.workspace = true
 http = "1.4.0"

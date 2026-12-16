@@ -1,6 +1,7 @@
 use sottomano_compositor_model::compositor_backend::CompositorBackend;
 use sottomano_panel_nodes::group_indicators::node_tree::hovered_card_key;
 use sottomano_surfaces::{
+    window_list::workspace_window_rows::browser_page_sections,
     hover_cards::{
         HoverTarget, PressAction,
         hover_card_body::shown_hover_card::{HoverCard, ShownHoverCard},
@@ -60,9 +61,16 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
         let output_windows = &self.panel_contents.output_windows;
         match target {
             HoverTarget::Window(window) => Some(HoverCard::new(
-                output_windows
-                    .window_list
-                    .process_sections(&self.window_processes),
+                self.window_snapshot
+                    .all_windows()
+                    .filter(|window_entry| window_entry.id == *window)
+                    .flat_map(browser_page_sections)
+                    .chain(
+                        output_windows
+                            .window_list
+                            .process_sections(&self.window_processes),
+                    )
+                    .collect::<Vec<_>>(),
                 self.window_press_actions(*window),
                 Vec::new(),
             )),

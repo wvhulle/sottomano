@@ -1,0 +1,14 @@
+{
+  "categories": {
+    "firefox": ["tabs"]
+  },
+  "summary": {
+    "en-US": "Tells the sottomano desktop shell which site, favicon, sound, container and downloads each Firefox window has."
+  },
+  "homepage": {
+    "en-US": "https://codeberg.org/wvhulle/sottomano"
+  },
+  "version": {
+    "license": "GPL-3.0-or-later"
+  }
+}

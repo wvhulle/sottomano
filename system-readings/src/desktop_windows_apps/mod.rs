@@ -6,7 +6,7 @@ pub mod dbusmenu_menu_bar_layout;
 pub mod desktop_entries;
 pub mod desktop_entry_app_catalog;
 pub mod desktop_entry_changes;
-pub mod firefox_favicon_lookup;
+pub mod tab_favicon_fetch;
 pub mod focused_window_menu_bar;
 pub mod gtk_menus_menu_bar;
 pub mod kde_job_view_progress;

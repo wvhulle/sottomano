@@ -1,0 +1,70 @@
+use std::sync::Arc;
+
+use sottomano_app_integration::terminal::shell_reports::ShellIntegrationEvent;
+use sottomano_ctl::{
+    browser_page_reports::OpenBrowserPage,
+    bus_contract::{BROWSER_PAGE_REPORTS_PATH, ControlCallRefusal},
+};
+use tokio::sync::{OnceCell, mpsc};
+use zbus::{Connection, fdo::DBusProxy, message::Header, object_server::SignalEmitter};
+
+use crate::{
+    desktop_notifications::freedesktop_notification_server::sender_process,
+    login_session_presence::sender_login_origin::{LoginSessionLookup, SenderLoginOrigin},
+    system_protocol_clients::{
+        dbus_desktop_buses::OwnerProcess, procfs_process_ancestry::process_ancestry,
+    },
+};
+
+pub(crate) struct BrowserPageReports {
+    pub(crate) connection: Connection,
+    pub(crate) events: mpsc::Sender<ShellIntegrationEvent>,
+    pub(crate) bus_proxy: Arc<OnceCell<DBusProxy<'static>>>,
+    pub(crate) login_sessions: Arc<LoginSessionLookup>,
+}
+
+#[zbus::interface(name = "work.sottomano.BrowserPageReports1")]
+impl BrowserPageReports {
+    async fn report_open_pages(
+        &self,
+        pages: Vec<OpenBrowserPage>,
+        #[zbus(header)] header: Header<'_>,
+    ) -> Result<(), ControlCallRefusal> {
+        let reporter = sender_process(&self.bus_proxy, &self.connection, &header).await;
+        if self.login_sessions.sender_login_origin(reporter).await == SenderLoginOrigin::RemoteLogin
+        {
+            return Ok(());
+        }
+        let OwnerProcess::Identified(reporter_pid) = reporter else {
+            return Err(ControlCallRefusal::CallerProcessUnknown);
+        };
+        let Some(&browser_pid) = process_ancestry(reporter_pid).get(1) else {
+            return Err(ControlCallRefusal::CallerHasNoParentBrowser);
+        };
+        self.events
+            .send(ShellIntegrationEvent::BrowserPagesReported {
+                browser_pid: browser_pid.cast_signed(),
+                pages,
+            })
+            .await
+            .map_err(|_| ControlCallRefusal::ShellStopped)
+    }
+
+    #[zbus(signal)]
+    async fn tab_mute_requested(
+        emitter: &SignalEmitter<'_>,
+        browser_pid: i32,
+        tab_id: i32,
+        muted: bool,
+    ) -> zbus::Result<()>;
+}
+
+pub async fn request_browser_tab_mute(
+    connection: Connection,
+    browser_pid: i32,
+    tab_id: i32,
+    muted: bool,
+) -> zbus::Result<()> {
+    let emitter = SignalEmitter::new(&connection, BROWSER_PAGE_REPORTS_PATH)?;
+    BrowserPageReports::tab_mute_requested(&emitter, browser_pid, tab_id, muted).await
+}

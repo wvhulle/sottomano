@@ -1,6 +1,7 @@
 use std::path::PathBuf;
 
 use iced_controller_diagram::ControllerArtwork;
+use sottomano_app_integration::browser::firefox::page_reports::BrowserPageReports;
 use sottomano_app_integration::terminal::{
     WindowProcesses,
     shell_label::{
@@ -369,6 +370,7 @@ fn session(
         &compositor,
         window_processes,
         shell_reports,
+        &BrowserPageReports::default(),
         &unpaired_terminals_shown,
     );
     let mut output_windows = OutputWindows::default();

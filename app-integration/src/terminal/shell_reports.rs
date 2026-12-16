@@ -1,7 +1,7 @@
 use std::path::PathBuf;
 
 pub use sottomano_ctl::terminal_command_reports::FinishedCommand;
-use sottomano_ctl::terminal_command_reports::ShellPlace;
+use sottomano_ctl::{browser_page_reports::OpenBrowserPage, terminal_command_reports::ShellPlace};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum ShellActivity {
@@ -28,6 +28,11 @@ pub enum ShellIntegrationEvent {
         finished: FinishedCommand,
     },
     TerminalRequested,
+    BrowserRequested,
+    BrowserPagesReported {
+        browser_pid: i32,
+        pages: Vec<OpenBrowserPage>,
+    },
     MenuHints(MenuHintRequest),
 }
 

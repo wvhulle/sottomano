@@ -1,94 +1,69 @@
 use std::collections::HashMap;
 
 use iced::{Task, task::Handle};
-use sottomano_app_integration::browser::firefox::favicons::{RawFavicon, firefox_keys};
-use sottomano_compositor_model::compositor_window_state::CompositorWindowState;
-use sottomano_system_readings::desktop_windows_apps::firefox_favicon_lookup;
+use sottomano_app_integration::browser::firefox::favicons::RawFavicon;
+use sottomano_system_readings::desktop_windows_apps::{
+    tab_favicon_fetch::fetch_favicons, workspace_window_snapshot::Snapshot,
+};
 
 use crate::icon_catalog::icon_handle::IconHandle;
 
 #[derive(Default)]
 pub struct Favicons {
     pub cached: HashMap<String, IconHandle>,
-    titles: Vec<String>,
-    lookup: Lookup,
-}
-
-#[derive(Clone, Copy, PartialEq, Eq)]
-enum ProfileChanges {
-    Unchanged,
-    ChangedMeanwhile,
+    favicon_urls: Vec<String>,
+    fetch: FaviconFetch,
 }
 
 #[derive(Default)]
-enum Lookup {
+enum FaviconFetch {
     #[default]
     Idle,
     Running {
         _aborts_on_drop: Handle,
-        profile_changes: ProfileChanges,
     },
 }
 
 impl Favicons {
-    pub fn merge(&mut self, raw: HashMap<String, RawFavicon>) -> Task<HashMap<String, RawFavicon>> {
+    pub fn merge(&mut self, fetched: HashMap<String, RawFavicon>) {
         self.cached.extend(
-            raw.into_iter()
-                .filter(|(title, _)| self.titles.binary_search(title).is_ok())
-                .map(|(title, raw)| (title, IconHandle::from(raw))),
+            fetched
+                .into_iter()
+                .filter(|(favicon_url, _)| self.favicon_urls.binary_search(favicon_url).is_ok())
+                .map(|(favicon_url, raw_favicon)| (favicon_url, IconHandle::from(raw_favicon))),
         );
-        let rerun = matches!(
-            self.lookup,
-            Lookup::Running {
-                profile_changes: ProfileChanges::ChangedMeanwhile,
-                ..
-            }
-        );
-        self.lookup = Lookup::Idle;
-        if rerun {
-            self.retry_unresolved()
-        } else {
-            Task::none()
-        }
+        self.fetch = FaviconFetch::Idle;
     }
 
-    pub fn track_titles(
+    pub fn track_shown_favicons(
         &mut self,
-        compositor: &CompositorWindowState,
+        window_snapshot: &Snapshot,
     ) -> Task<HashMap<String, RawFavicon>> {
-        let titles = firefox_keys(compositor);
-        if titles == self.titles {
+        let mut favicon_urls: Vec<String> = window_snapshot
+            .all_windows()
+            .filter_map(|window_entry| window_entry.caption.favicon_key())
+            .map(str::to_owned)
+            .collect();
+        favicon_urls.sort_unstable();
+        favicon_urls.dedup();
+        if favicon_urls == self.favicon_urls {
             return Task::none();
         }
         self.cached
-            .retain(|title, _| titles.binary_search(title).is_ok());
-        self.titles = titles;
-        self.lookup = Lookup::Idle;
-        self.retry_unresolved()
-    }
-
-    pub fn retry_unresolved(&mut self) -> Task<HashMap<String, RawFavicon>> {
-        if let Lookup::Running {
-            profile_changes, ..
-        } = &mut self.lookup
-        {
-            *profile_changes = ProfileChanges::ChangedMeanwhile;
-            return Task::none();
-        }
-        let unresolved: Vec<String> = self
-            .titles
+            .retain(|favicon_url, _| favicon_urls.binary_search(favicon_url).is_ok());
+        let unfetched: Vec<String> = favicon_urls
             .iter()
-            .filter(|title| !self.cached.contains_key(*title))
+            .filter(|favicon_url| !self.cached.contains_key(*favicon_url))
             .cloned()
             .collect();
-        if unresolved.is_empty() {
+        self.favicon_urls = favicon_urls;
+        if unfetched.is_empty() {
             return Task::none();
         }
-        let (task, handle) = Task::future(firefox_favicon_lookup::resolve(unresolved)).abortable();
-        self.lookup = Lookup::Running {
-            _aborts_on_drop: handle.abort_on_drop(),
-            profile_changes: ProfileChanges::Unchanged,
+        let (fetch_task, fetch_handle) = Task::future(fetch_favicons(unfetched)).abortable();
+        self.fetch = FaviconFetch::Running {
+            _aborts_on_drop: fetch_handle.abort_on_drop(),
         };
-        task
+        fetch_task
     }
 }

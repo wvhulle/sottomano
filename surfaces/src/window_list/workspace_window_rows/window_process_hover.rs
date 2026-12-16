@@ -1,18 +1,35 @@
 use iced::Task;
-use sottomano_app_integration::terminal::WindowProcesses;
+use sottomano_app_integration::{
+    terminal::WindowProcesses,
+    window_caption::{WindowCaption, WindowLabel},
+};
 use sottomano_system_readings::desktop_windows_apps::{
     nix_package_facts::PackageWatch, process_tree_inspection::Watched,
+    workspace_window_snapshot::WinEntry,
 };
 use sottomano_toml_config::Config;
 
 use super::{WindowList, WindowListMessage};
 use crate::{
-    hover_cards::hover_card_body::{Caption, Section, SectionBody, SectionContent},
+    hover_cards::hover_card_body::{Caption, Section, SectionBadge, SectionBody, SectionContent},
     window_list::{
         process_tree::process_tree_widget,
-        window_hover_card::{inspection_section, nix_package_facts_section},
+        window_hover_card::{browser_page_section, inspection_section, nix_package_facts_section},
     },
 };
+
+#[must_use]
+pub fn browser_page_sections(window_entry: &WinEntry) -> Vec<Section> {
+    let WindowCaption::Labelled(WindowLabel::FirefoxTab(reported_page)) = &window_entry.caption
+    else {
+        return Vec::new();
+    };
+    vec![Section::sourced(
+        "Browser page",
+        SectionBadge::Push,
+        browser_page_section(reported_page),
+    )]
+}
 
 #[derive(Debug, Clone, Copy, Default)]
 pub(super) enum ProcessHover {

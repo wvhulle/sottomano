@@ -5,4 +5,5 @@ pub mod notify;
 pub mod quiet;
 pub mod shell_report;
 pub mod status_follow;
+pub mod browser_open;
 pub mod terminal_open;

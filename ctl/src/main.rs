@@ -8,6 +8,7 @@ use clap::{Parser, Subcommand};
 use self::{
     commands::{
         appearance::AppearanceArguments,
+        browser_open::open_browser_beside_focus,
         close::CloseArguments,
         menu_hints::MenuHintsArguments,
         notify::{NotifyArguments, NotifyFailure},
@@ -41,6 +42,11 @@ enum ControlArea {
         #[command(subcommand)]
         terminal_action: TerminalAction,
     },
+    #[command(about = "Browser windows.")]
+    Browser {
+        #[command(subcommand)]
+        browser_action: BrowserAction,
+    },
     #[command(about = "Show a toast anchored to the window that runs this command.")]
     Notify(Box<NotifyArguments>),
     #[command(about = "Close the toasts a program sent with a tag.")]
@@ -73,6 +79,15 @@ enum TerminalAction {
     Open,
 }
 
+#[derive(Debug, Subcommand)]
+enum BrowserAction {
+    #[command(
+        about = "Open a browser window beside the focused window. Exits with status 1 when no \
+                 sottomano shell is running."
+    )]
+    Open,
+}
+
 #[derive(Debug, thiserror::Error)]
 enum ControlFailure {
     #[error("session bus: {0}")]
@@ -92,7 +107,7 @@ async fn main() -> Result<ExitCode, ControlFailure> {
         SessionBusReach::Reached(connection) => connection,
         SessionBusReach::Absent => {
             return Ok(match command_line.area {
-                ControlArea::Terminal { .. } => ExitCode::FAILURE,
+                ControlArea::Terminal { .. } | ControlArea::Browser { .. } => ExitCode::FAILURE,
                 ControlArea::Shell { .. }
                 | ControlArea::Notify(_)
                 | ControlArea::Close(_)
@@ -109,6 +124,9 @@ async fn main() -> Result<ExitCode, ControlFailure> {
         ControlArea::Terminal {
             terminal_action: TerminalAction::Open,
         } => return Ok(open_terminal_beside_focus(&connection).await?),
+        ControlArea::Browser {
+            browser_action: BrowserAction::Open,
+        } => return Ok(open_browser_beside_focus(&connection).await?),
         ControlArea::Notify(notify) => notify.send(&connection).await?,
         ControlArea::Close(close) => close.send(&connection).await?,
         ControlArea::Quiet(quiet) => return Ok(quiet.send(&connection).await?),

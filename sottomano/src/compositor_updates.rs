@@ -55,6 +55,7 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
             &self.compositor,
             &self.window_processes,
             &self.shell_reports,
+            &self.page_reports,
             &self.config.output_windows.agents,
         );
     }
@@ -66,6 +67,7 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
     ) -> Task<Message> {
         self.window_processes = window_processes;
         self.shell_reports.forget_exited_shells();
+        self.page_reports.forget_exited_browsers();
         self.derive_window_snapshot();
         Task::batch([self.request_icons(), self.refocus_session()])
     }
@@ -143,7 +145,7 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
         if windows_changed {
             tasks.push(
                 self.favicons
-                    .track_titles(&self.compositor)
+                    .track_shown_favicons(&self.window_snapshot)
                     .map(Message::FaviconsResolved),
             );
             tasks.push(self.refresh_window_pairing());

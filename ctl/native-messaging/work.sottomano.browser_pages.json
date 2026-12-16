@@ -1,0 +1,7 @@
+{
+  "name": "work.sottomano.browser_pages",
+  "description": "Reports Firefox windows' sites, favicons, sound, containers and downloads to the sottomano desktop shell",
+  "path": "sottomano-browser-host",
+  "type": "stdio",
+  "allowed_extensions": ["browser-pages@sottomano.work"]
+}

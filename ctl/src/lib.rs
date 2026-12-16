@@ -1,3 +1,5 @@
+pub mod browser_launcher;
+pub mod browser_page_reports;
 pub mod bus_contract;
 pub mod color_scheme_switch;
 pub mod notification_outcome_signals;

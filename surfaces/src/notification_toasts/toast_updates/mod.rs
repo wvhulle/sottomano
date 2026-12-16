@@ -52,7 +52,6 @@ use crate::{
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum StoppedChangeWatch {
     ConfigFile,
-    FirefoxProfile,
 }
 
 impl StoppedChangeWatch {
@@ -60,9 +59,6 @@ impl StoppedChangeWatch {
         match self {
             StoppedChangeWatch::ConfigFile => {
                 "Edits to the config file are not picked up until the shell restarts."
-            }
-            StoppedChangeWatch::FirefoxProfile => {
-                "Firefox favicons stop refreshing until the shell restarts."
             }
         }
     }

@@ -3,6 +3,7 @@ use std::sync::Arc;
 use sottomano_system_readings::system_protocol_clients::dbus_desktop_buses::SessionBus;
 mod slot_extras;
 mod window_process_hover;
+pub use window_process_hover::browser_page_sections;
 mod window_slot;
 mod workspace_row_view;
 mod workspace_slide_tracking;
@@ -12,7 +13,12 @@ use std::collections::HashMap;
 use corredo::transitions::{DepartingPane, SwapPane, sliding_pane_swap};
 use iced::{Element, Subscription, widget::container};
 use slot_extras::{Extras, WaveformSpectrum, WindowSound, slot_press_actions};
+use sottomano_app_integration::{
+    browser::firefox::page_reports::TabSound,
+    window_caption::{WindowCaption, WindowLabel},
+};
 use sottomano_compositor_model::compositor_window_facts::{Urgency, WindowAppId, WindowPid};
+use sottomano_system_readings::media_playback_audio::pipewire_audio::WindowAudio;
 use sottomano_system_readings::desktop_windows_apps::{
     kde_job_view_progress::{self, JobProgress},
     nix_package_facts::{Error as NixFactsError, NixPackageFacts},
@@ -99,9 +105,19 @@ pub enum WindowListMessage {
     PackageFactsRead(Box<Result<Arc<NixPackageFacts>, NixFactsError>>),
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum AudioToggleTarget {
+    WindowProcess(i32),
+    BrowserTab {
+        browser_pid: i32,
+        tab_id: i32,
+        muted_after: bool,
+    },
+}
+
 #[derive(Debug, Clone)]
 pub enum WindowListInteraction {
-    ToggleAudio(i32),
+    ToggleAudio(AudioToggleTarget),
     HoverCard(HoverCardMessage),
     ProcessFoldToggled(i32),
     Drag(DragMessage),
@@ -110,7 +126,7 @@ pub enum WindowListInteraction {
 #[derive(Debug, Clone, Copy)]
 pub enum Action {
     None,
-    ToggleAudio(i32),
+    ToggleAudio(AudioToggleTarget),
     Drag(DragMessage),
 }
 
@@ -151,7 +167,7 @@ impl WindowList {
 
     pub fn interact(&mut self, interaction: &WindowListInteraction) -> Action {
         match interaction {
-            WindowListInteraction::ToggleAudio(pid) => Action::ToggleAudio(*pid),
+            WindowListInteraction::ToggleAudio(target) => Action::ToggleAudio(*target),
             WindowListInteraction::HoverCard(_) => Action::None,
             WindowListInteraction::ProcessFoldToggled(pid) => {
                 self.folding.toggle(*pid);
@@ -259,25 +275,45 @@ impl WindowList {
         };
         let launcher = app_id.and_then(|app_id| self.launcher.by_app.get(app_id));
         let job_percent = app_id.and_then(|app_id| self.jobs.get(app_id));
-        let audio = match (window_config.audio_indicator, window_entry.pid) {
-            (ElementVisibility::Shown, WindowPid::Reported(pid)) => sounds
+        let process_audio = match window_entry.pid {
+            WindowPid::Reported(pid) => sounds
                 .and_then(|sounds| sounds.states.get(&pid))
                 .map_or(WindowSound::Untracked, |window_audio| {
                     WindowSound::Tracked(*window_audio)
                 }),
-            (ElementVisibility::Shown, WindowPid::Unreported) | (ElementVisibility::Hidden, _) => {
-                WindowSound::Untracked
-            }
+            WindowPid::Unreported => WindowSound::Untracked,
         };
-        let spectrum = match (window_config.audio_waveform, window_entry.pid) {
-            (ElementVisibility::Shown, WindowPid::Reported(pid)) => sounds
+        let process_spectrum = match window_entry.pid {
+            WindowPid::Reported(pid) => sounds
                 .and_then(|sounds| sounds.spectra.get(&pid))
                 .map_or(WaveformSpectrum::Uncaptured, |window_spectrum| {
                     WaveformSpectrum::Captured(*window_spectrum)
                 }),
-            (ElementVisibility::Shown, WindowPid::Unreported) | (ElementVisibility::Hidden, _) => {
-                WaveformSpectrum::Uncaptured
-            }
+            WindowPid::Unreported => WaveformSpectrum::Uncaptured,
+        };
+        let audio = match window_config.audio_indicator {
+            ElementVisibility::Hidden => WindowSound::Untracked,
+            ElementVisibility::Shown => match &window_entry.caption {
+                WindowCaption::Labelled(WindowLabel::FirefoxTab(reported_page)) => {
+                    WindowSound::Tracked(match reported_page.sound {
+                        TabSound::Silent => WindowAudio::Silent,
+                        TabSound::Audible => WindowAudio::Audible,
+                        TabSound::Muted => WindowAudio::Muted,
+                    })
+                }
+                WindowCaption::Labelled(_) | WindowCaption::Unlabelled => process_audio,
+            },
+        };
+        let spectrum = match window_config.audio_waveform {
+            ElementVisibility::Hidden => WaveformSpectrum::Uncaptured,
+            ElementVisibility::Shown => match &window_entry.caption {
+                WindowCaption::Labelled(WindowLabel::FirefoxTab(reported_page))
+                    if reported_page.sound != TabSound::Audible =>
+                {
+                    WaveformSpectrum::Uncaptured
+                }
+                WindowCaption::Labelled(_) | WindowCaption::Unlabelled => process_spectrum,
+            },
         };
         let progress = if window_config.progress == ElementVisibility::Hidden {
             LauncherProgress::Hidden

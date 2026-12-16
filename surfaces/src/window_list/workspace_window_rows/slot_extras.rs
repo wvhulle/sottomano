@@ -11,7 +11,12 @@ use sottomano_system_readings::{
     media_playback_audio::pipewire_audio::{WindowAudio, WindowSpectrum},
 };
 
-use super::WindowListInteraction;
+use sottomano_app_integration::{
+    browser::firefox::page_reports::TabSound,
+    window_caption::{WindowCaption, WindowLabel},
+};
+
+use super::{AudioToggleTarget, WindowListInteraction};
 use crate::{
     desktop_panels::panel_slot_drag::SlotClick,
     hover_cards::{Gesture, MouseGesture, PressAction},
@@ -47,13 +52,24 @@ pub(super) fn entry_tile_press(window_entry: &workspace_window_snapshot::WinEntr
     }
 }
 
-pub(super) fn audible_pid(
+pub(super) fn audio_toggle_target(
     window_entry: &workspace_window_snapshot::WinEntry,
     extras: &Extras,
-) -> Option<i32> {
+) -> Option<AudioToggleTarget> {
+    if extras.audio == WindowSound::Untracked {
+        return None;
+    }
+    if let WindowCaption::Labelled(WindowLabel::FirefoxTab(reported_page)) = &window_entry.caption
+    {
+        return Some(AudioToggleTarget::BrowserTab {
+            browser_pid: reported_page.browser_pid,
+            tab_id: reported_page.tab_id,
+            muted_after: reported_page.sound != TabSound::Muted,
+        });
+    }
     match window_entry.pid {
-        WindowPid::Reported(pid) if extras.audio != WindowSound::Untracked => Some(pid),
-        WindowPid::Reported(_) | WindowPid::Unreported => None,
+        WindowPid::Reported(pid) => Some(AudioToggleTarget::WindowProcess(pid)),
+        WindowPid::Unreported => None,
     }
 }
 
@@ -78,12 +94,12 @@ pub(super) fn audio_gestures(
     window_entry: &workspace_window_snapshot::WinEntry,
     extras: &Extras,
 ) -> Vec<Gesture<WindowListInteraction>> {
-    audible_pid(window_entry, extras)
-        .map(|pid| {
+    audio_toggle_target(window_entry, extras)
+        .map(|toggle_target| {
             Gesture::new(
                 MouseGesture::MiddleClick,
                 "mute or unmute its audio",
-                WindowListInteraction::ToggleAudio(pid),
+                WindowListInteraction::ToggleAudio(toggle_target),
             )
         })
         .into_iter()

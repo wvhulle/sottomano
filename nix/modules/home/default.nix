@@ -110,6 +110,14 @@ in
               };
             };
 
+            firefoxIntegration.enable = lib.mkEnableOption ''
+              the Sottomano Browser Pages Firefox extension and its native host
+              sottomano-browser-host from {option}`services.sottomano.shellIntegration.package`.
+              The extension reports each Firefox window's site, favicon, sound,
+              container and downloads, so the window list groups Firefox windows by
+              site and mutes single tabs
+            '';
+
           };
 
           config = lib.mkIf cfg.enable {
@@ -131,6 +139,14 @@ in
                 fish.interactiveShellInit = lib.mkIf (hookedShell "fish") (
                   lib.mkAfter "source ${shellHook "fish"}"
                 );
+                firefox = lib.mkIf cfg.firefoxIntegration.enable {
+                  nativeMessagingHosts = [ cfg.shellIntegration.package ];
+                  policies.ExtensionSettings."browser-pages@sottomano.work" = {
+                    installation_mode = "force_installed";
+                    install_url = "https://addons.mozilla.org/firefox/downloads/latest/sottomano-browser-pages/latest.xpi";
+                    private_browsing = true;
+                  };
+                };
               };
 
             xdg.dataFile = lib.mkIf cfg.systemdUnit (
@@ -154,11 +170,9 @@ in
               "systemd/user/sottomano.service" = lib.mkIf cfg.systemdUnit {
                 source = "${cfg.package}/share/systemd/user/sottomano.service";
               };
-              "systemd/user/${config.wayland.systemd.target}.wants/sottomano.service" =
-                lib.mkIf cfg.systemdUnit
-                  {
-                    source = "${cfg.package}/share/systemd/user/sottomano.service";
-                  };
+              "systemd/user/${config.wayland.systemd.target}.wants/sottomano.service" = lib.mkIf cfg.systemdUnit {
+                source = "${cfg.package}/share/systemd/user/sottomano.service";
+              };
             };
 
             services.niri.settings.includes = lib.mkIf config.services.niri.enable [

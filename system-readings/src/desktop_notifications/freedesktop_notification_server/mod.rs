@@ -10,7 +10,7 @@ use std::{
 
 use futures::{Stream, StreamExt, future, stream};
 use sottomano_ctl::bus_contract::{
-    BUS_NAME, COLOR_SCHEME_SWITCH_PATH, NOTIFICATION_QUIET_MODE_PATH, PANEL_MENU_HINTS_PATH,
+    BROWSER_LAUNCHER_PATH, BROWSER_PAGE_REPORTS_PATH, BUS_NAME, COLOR_SCHEME_SWITCH_PATH, NOTIFICATION_QUIET_MODE_PATH, PANEL_MENU_HINTS_PATH,
     TERMINAL_COMMAND_REPORTS_PATH, TERMINAL_LAUNCHER_PATH, WINDOW_NOTIFICATIONS_PATH,
 };
 use tokio::sync::{OnceCell, mpsc};
@@ -46,7 +46,7 @@ use crate::{
         notification_data::{FocusedWindowPolicy, Residency, ServedBusEvent},
         quiet_requests::{QuietStatus, QuietStatusPublisher},
         sottomano_bus_objects::{
-            ColorSchemeSwitch, NotificationQuietMode, PanelMenuHints, TerminalCommandReports,
+            BrowserLauncher, BrowserPageReports, ColorSchemeSwitch, NotificationQuietMode, PanelMenuHints, TerminalCommandReports,
             TerminalLauncher, WindowNotifications,
         },
     },
@@ -263,6 +263,12 @@ pub async fn serve(
     let command_reports = TerminalCommandReports {
         connection: connection.clone(),
         events: shell_event_sender.clone(),
+        bus_proxy: Arc::clone(&bus_proxy),
+        login_sessions: Arc::clone(&login_sessions),
+    };
+    let browser_page_reports = BrowserPageReports {
+        connection: connection.clone(),
+        events: shell_event_sender.clone(),
         bus_proxy,
         login_sessions,
     };
@@ -270,12 +276,17 @@ pub async fn serve(
         events: shell_event_sender.clone(),
     };
     let terminal_launcher = TerminalLauncher {
+        events: shell_event_sender.clone(),
+    };
+    let browser_launcher = BrowserLauncher {
         events: shell_event_sender,
     };
     serve_object(&connection, PATH, server).await?;
     serve_object(&connection, TERMINAL_COMMAND_REPORTS_PATH, command_reports).await?;
     serve_object(&connection, PANEL_MENU_HINTS_PATH, panel_menu_hints).await?;
     serve_object(&connection, TERMINAL_LAUNCHER_PATH, terminal_launcher).await?;
+    serve_object(&connection, BROWSER_LAUNCHER_PATH, browser_launcher).await?;
+    serve_object(&connection, BROWSER_PAGE_REPORTS_PATH, browser_page_reports).await?;
     serve_object(&connection, WINDOW_NOTIFICATIONS_PATH, window_notifications).await?;
     serve_object(&connection, NOTIFICATION_QUIET_MODE_PATH, quiet_mode).await?;
     serve_object(&connection, COLOR_SCHEME_SWITCH_PATH, color_scheme_switch).await?;

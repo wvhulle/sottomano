@@ -21,6 +21,10 @@
               substitute "$hook" "$out/share/sottomanoctl/hooks/$(basename "$hook")" \
                 --replace-fail "sottomanoctl shell" "$out/bin/sottomanoctl shell"
             done
+            mkdir -p $out/lib/mozilla/native-messaging-hosts
+            substitute ${../../ctl/native-messaging}/work.sottomano.browser_pages.json \
+              $out/lib/mozilla/native-messaging-hosts/work.sottomano.browser_pages.json \
+              --replace-fail '"sottomano-browser-host"' "\"$out/bin/sottomano-browser-host\""
           '';
           meta = {
             mainProgram = "sottomanoctl";
@@ -33,6 +37,14 @@
     in
     {
       packages = { inherit sottomanoctl; };
-      checks = { inherit sottomanoctl; };
+      checks = {
+        inherit sottomanoctl;
+        browser-extension-lint =
+          pkgs.runCommand "browser-extension-lint" { nativeBuildInputs = [ pkgs.web-ext ]; }
+            ''
+              HOME=$TMPDIR web-ext lint --no-config-discovery --source-dir ${../../browser-extension}
+              touch $out
+            '';
+      };
     };
 }

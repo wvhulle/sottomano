@@ -69,7 +69,6 @@ pub enum Message {
     DesktopEntriesLoaded(Arc<DesktopEntries>),
     IconCatalog(CatalogMessage),
     FaviconsResolved(HashMap<String, RawFavicon>),
-    FirefoxProfileChanged(Result<(), ChangeWatchFailure>),
     Compositor(CompositorUpdate),
     WindowPairingRefreshed(PairingRefresh),
     ShellIntegration(ShellIntegrationEvent),

@@ -265,6 +265,7 @@ other_time_zones = ["Asia/Shanghai"]
 
 [launched_programs]
 terminal_command_prefix = ["kitty", "-e"]
+browser_new_window_command = ["firefox", "--new-window"]
 color_temperature_service = "screen-temperature.service"
 
 [shell_integration]
@@ -388,6 +389,7 @@ shell from `share/sottomanoctl/hooks` in the `sottomanoctl` package.
 
 ```sh
 sottomanoctl terminal open
+sottomanoctl browser open
 sottomanoctl notify --summary "Backup done" --program restic --body "42 GiB copied"
 sottomanoctl notify --summary "Claude is waiting" --program claude --body "**Done**, see `README.md`" --format markdown
 sottomanoctl notify --summary "Approve?" --program claude --action allow Allow --action deny Deny --choice print
@@ -403,6 +405,7 @@ sottomanoctl appearance status --json
 | Command | Does |
 |---|---|
 | `terminal open` | opens a terminal in the directory of the last focused terminal; exits 1 when the bar is not running, so a binding can fall back with `sottomanoctl terminal open \|\| kitty` |
+| `browser open` | runs `[launched_programs] browser_new_window_command`; exits 1 when the bar is not running, so a binding can fall back with `sottomanoctl browser open \|\| firefox --new-window` |
 | `notify` | shows a toast on the window that runs it; `--tag` replaces the earlier toast with that tag, `--choice print` waits for the pressed action |
 | `close` | withdraws a tagged toast |
 | `quiet` | sets do not disturb: `on`, `off`, `hold -- <command>`, `schedule`, `status` |
@@ -410,6 +413,22 @@ sottomanoctl appearance status --json
 
 `--help` on each command lists its flags. A remote login such as an SSH session
 shows no toasts and can read status but not change it.
+
+## Firefox extension
+
+The Sottomano Browser Pages extension reports each Firefox window's site,
+favicon, sound, container and private state, and its downloads, to the bar
+through the native host `sottomano-browser-host` from the `sottomanoctl`
+package. With it the window list groups Firefox windows by site and shows
+their favicons, a middle click mutes only that window's tab, the hover card
+names the container, and downloads show as toasts. Windows without a report
+keep the title-based label.
+
+The home-manager option `services.sottomano.firefoxIntegration.enable`
+installs the native host and the extension. Elsewhere, copy
+`lib/mozilla/native-messaging-hosts/work.sottomano.browser_pages.json` from the
+`sottomanoctl` package to `~/.mozilla/native-messaging-hosts/` and install the
+extension from addons.mozilla.org.
 
 ## Secrets
 

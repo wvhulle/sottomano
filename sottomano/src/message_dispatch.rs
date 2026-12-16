@@ -41,15 +41,9 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
                     self.report_icon_theme(theme_report),
                 ])
             }
-            Message::FaviconsResolved(raw) => {
-                self.favicons.merge(raw).map(Message::FaviconsResolved)
-            }
-            Message::FirefoxProfileChanged(Ok(())) => self
-                .favicons
-                .retry_unresolved()
-                .map(Message::FaviconsResolved),
-            Message::FirefoxProfileChanged(Err(watch_failure)) => {
-                self.show_change_watch_failure(StoppedChangeWatch::FirefoxProfile, &watch_failure)
+            Message::FaviconsResolved(fetched) => {
+                self.favicons.merge(fetched);
+                Task::none()
             }
             Message::Notification(msg) => self.update_notification(msg),
             Message::ShellNotices(notices) => self.show_shell_notices(notices),

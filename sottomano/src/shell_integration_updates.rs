@@ -46,6 +46,22 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
                 ])
             }
             ShellIntegrationEvent::TerminalRequested => self.open_terminal_beside_focus(),
+            ShellIntegrationEvent::BrowserRequested => compositor_request(
+                &self.compositor_backend,
+                CompositorRequest::Spawn(
+                    self.config
+                        .launched_programs
+                        .browser_new_window_command
+                        .clone(),
+                ),
+            ),
+            ShellIntegrationEvent::BrowserPagesReported { browser_pid, pages } => {
+                self.page_reports.record(browser_pid, pages);
+                self.derive_window_snapshot();
+                self.favicons
+                    .track_shown_favicons(&self.window_snapshot)
+                    .map(Message::FaviconsResolved)
+            }
             ShellIntegrationEvent::MenuHints(request) => self.follow_menu_hint_request(request),
         }
     }

@@ -64,6 +64,13 @@ steps:
     commands:
       - nix build --quiet --no-link --print-build-logs .#checks.x86_64-linux.pre-commit
 
+  - name: lint-browser-extension
+    image: nixos/nix:latest
+    depends_on: []
+    environment: *nix_config
+    commands:
+      - nix build --quiet --no-link --print-build-logs .#checks.x86_64-linux.browser-extension-lint
+
   - name: check-commit-messages
     image: nixos/nix:latest
     depends_on: []

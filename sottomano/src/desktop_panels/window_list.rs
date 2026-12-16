@@ -1,14 +1,18 @@
 use iced::Task;
+use sottomano_panel_nodes::group_indicators::node_tree::BusLink;
 use sottomano_compositor_model::compositor_backend::CompositorBackend;
 use sottomano_panel_menus::panel_menus::menu_routing::PanelMenusMessage;
 use sottomano_surfaces::{
+    background_runtime::background_work::logged_failure_task,
     window_list,
     window_list::{
         OutputWindowsInteraction, OutputWindowsMessage,
-        window_preferences::WindowPreferenceMessage, workspace_window_rows,
+        window_preferences::WindowPreferenceMessage,
+        workspace_window_rows::{self, AudioToggleTarget},
     },
 };
 use sottomano_top_center_zone::agenda_menu::menu_routing::AgendaMenuMessage;
+use sottomano_system_readings::desktop_notifications::request_browser_tab_mute;
 use sottomano_top_end_zone::media_menu::menu_routing::MediaMenuMessage;
 
 use crate::{desktop_shell::DesktopShell, shell_message::Message};
@@ -50,7 +54,16 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
 
     fn run_output_windows_action(&mut self, action: window_list::Action) -> Task<Message> {
         let handled = match action {
-            window_list::Action::WindowList(workspace_window_rows::Action::ToggleAudio(pid)) => {
+            window_list::Action::WindowList(workspace_window_rows::Action::ToggleAudio(
+                AudioToggleTarget::BrowserTab {
+                    browser_pid,
+                    tab_id,
+                    muted_after,
+                },
+            )) => self.request_browser_tab_mute(browser_pid, tab_id, muted_after),
+            window_list::Action::WindowList(workspace_window_rows::Action::ToggleAudio(
+                AudioToggleTarget::WindowProcess(pid),
+            )) => {
                 self.panel_contents
                     .panel_menus
                     .top_end
@@ -67,6 +80,26 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
             }
         };
         Task::batch([handled, self.refocus_session()])
+    }
+
+    fn request_browser_tab_mute(
+        &self,
+        browser_pid: i32,
+        tab_id: i32,
+        muted_after: bool,
+    ) -> Task<Message> {
+        let BusLink::Connected(session_bus) = &self.session_bus else {
+            return Task::none();
+        };
+        logged_failure_task(
+            format!("browser tab {tab_id} mute"),
+            request_browser_tab_mute(
+                session_bus.connection.clone(),
+                browser_pid,
+                tab_id,
+                muted_after,
+            ),
+        )
     }
 
     pub(crate) fn refocus_session(&mut self) -> Task<Message> {
