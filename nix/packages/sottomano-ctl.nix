@@ -36,7 +36,17 @@
       );
     in
     {
-      packages = { inherit sottomanoctl; };
+      packages = {
+        inherit sottomanoctl;
+        browser-extension =
+          pkgs.runCommand "sottomano-browser-pages.xpi" { nativeBuildInputs = [ pkgs.web-ext ]; }
+            ''
+              HOME=$TMPDIR web-ext build --no-config-discovery \
+                --source-dir ${../../browser-extension} --artifacts-dir $TMPDIR/artifacts \
+                --filename sottomano-browser-pages.xpi
+              cp $TMPDIR/artifacts/sottomano-browser-pages.xpi $out
+            '';
+      };
       checks = {
         inherit sottomanoctl;
         browser-extension-lint =

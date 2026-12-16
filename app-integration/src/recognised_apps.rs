@@ -1,8 +1,5 @@
 use crate::{
-    browser::{
-        branded_browsers::BrandedBrowser,
-        firefox::{FIREFOX_APP_IDS, split_firefox_title},
-    },
+    browser::branded_browsers::BrandedBrowser,
     editor::{
         visual_studio_code::{VISUAL_STUDIO_CODE_APP_IDS, split_visual_studio_code_title},
         zed::{ZED_APP_IDS, split_zed_title},
@@ -13,7 +10,6 @@ use crate::{
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum RecognisedApp {
-    Firefox,
     BrandedBrowser(BrandedBrowser),
     VisualStudioCode,
     Zed,
@@ -34,9 +30,6 @@ impl TryFrom<&str> for RecognisedApp {
     type Error = UnrecognisedApp;
 
     fn try_from(app_id: &str) -> Result<Self, Self::Error> {
-        if FIREFOX_APP_IDS.contains(&app_id) {
-            return Ok(RecognisedApp::Firefox);
-        }
         if VISUAL_STUDIO_CODE_APP_IDS.contains(&app_id) {
             return Ok(RecognisedApp::VisualStudioCode);
         }
@@ -56,7 +49,7 @@ impl RecognisedApp {
     #[must_use]
     pub fn kind(self) -> RecognisedAppKind {
         match self {
-            RecognisedApp::Firefox | RecognisedApp::BrandedBrowser(_) => RecognisedAppKind::Browser,
+            RecognisedApp::BrandedBrowser(_) => RecognisedAppKind::Browser,
             RecognisedApp::VisualStudioCode | RecognisedApp::Zed => RecognisedAppKind::Editor,
             RecognisedApp::Thunderbird => RecognisedAppKind::Mail,
         }
@@ -65,7 +58,6 @@ impl RecognisedApp {
     #[must_use]
     pub fn split_title(self, title: &str) -> Option<SplitAppTitle> {
         match self {
-            RecognisedApp::Firefox => split_firefox_title(title),
             RecognisedApp::BrandedBrowser(browser) => browser.split_title(title),
             RecognisedApp::VisualStudioCode => split_visual_studio_code_title(title),
             RecognisedApp::Zed => split_zed_title(title),

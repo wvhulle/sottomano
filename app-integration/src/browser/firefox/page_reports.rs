@@ -124,14 +124,30 @@ impl BrowserPageReports {
 
     #[must_use]
     pub fn shown_in_window(&self, browser_pid: i32, window_title: &str) -> Option<&ReportedBrowserPage> {
-        let page_title = title_without_brand(window_title, &FIREFOX_BRANDS)?;
-        let mut matching_pages = self
-            .by_browser
-            .get(&browser_pid)?
+        let reported_pages = self.by_browser.get(&browser_pid)?;
+        let Some(page_title) = title_without_brand(window_title, &FIREFOX_BRANDS) else {
+            tracing::debug!(browser_pid, window_title, "browser window title carries no Firefox brand");
+            return None;
+        };
+        let matching_pages: Vec<&ReportedBrowserPage> = reported_pages
             .iter()
-            .filter(|page| page.window_title == page_title);
-        let matched_page = matching_pages.next()?;
-        matching_pages.next().is_none().then_some(matched_page)
+            .filter(|page| page.window_title == page_title)
+            .collect();
+        let [matched_page] = matching_pages.as_slice() else {
+            let reported_titles: Vec<&str> = reported_pages
+                .iter()
+                .map(|page| page.window_title.as_str())
+                .collect();
+            tracing::debug!(
+                browser_pid,
+                page_title,
+                matching_pages = matching_pages.len(),
+                ?reported_titles,
+                "browser window matches no single reported page"
+            );
+            return None;
+        };
+        Some(matched_page)
     }
 }
 
@@ -196,6 +212,17 @@ mod tests {
         assert!(
             page_reports
                 .shown_in_window(40, "Issues — Mozilla Firefox Private Browsing")
+                .is_some()
+        );
+    }
+
+    #[test]
+    fn developer_edition_window_title_matches_its_page() {
+        let mut page_reports = BrowserPageReports::default();
+        page_reports.record(40, vec![open_page(1, "Issues", "github.com")]);
+        assert!(
+            page_reports
+                .shown_in_window(40, "Issues — Firefox Developer Edition")
                 .is_some()
         );
     }

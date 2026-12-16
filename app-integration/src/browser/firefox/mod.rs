@@ -1,11 +1,13 @@
 pub mod favicons;
 pub mod page_reports;
 
-use crate::split_app_title::SplitAppTitle;
+use crate::split_app_title::title_without_brand;
 
-pub const FIREFOX_APP_IDS: [&str; 2] = ["firefox", "org.mozilla.firefox"];
+pub const FIREFOX_APP_IDS: [&str; 3] = ["firefox", "org.mozilla.firefox", "firefox-devedition"];
 
-const FIREFOX_BRANDS: [&str; 4] = [
+const FIREFOX_BRANDS: [&str; 6] = [
+    "Firefox Developer Edition Private Browsing",
+    "Firefox Developer Edition",
     "Mozilla Firefox Private Browsing",
     "Firefox Private Browsing",
     "Mozilla Firefox",
@@ -13,21 +15,24 @@ const FIREFOX_BRANDS: [&str; 4] = [
 ];
 
 #[must_use]
-pub fn split_firefox_title(title: &str) -> Option<SplitAppTitle> {
-    SplitAppTitle::before_brand(title, &FIREFOX_BRANDS)
+pub fn firefox_page_title(title: &str) -> &str {
+    title_without_brand(title, &FIREFOX_BRANDS).unwrap_or(title)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::split_app_title::in_context;
 
     #[test]
-    fn firefox_titles_split_into_page_and_site() {
+    fn firefox_page_title_keeps_every_part_before_the_brand() {
         assert_eq!(
-            split_firefox_title("Inbox — user@example.com — Mozilla Firefox"),
-            Some(in_context("Inbox", "user@example.com"))
+            firefox_page_title("Inbox — user@example.com — Mozilla Firefox"),
+            "Inbox — user@example.com"
         );
-        assert_eq!(split_firefox_title("about:blank"), None);
+        assert_eq!(
+            firefox_page_title("Issues — Firefox Developer Edition"),
+            "Issues"
+        );
+        assert_eq!(firefox_page_title("about:blank"), "about:blank");
     }
 }

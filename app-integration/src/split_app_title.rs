@@ -63,11 +63,3 @@ fn last_separator(text: &str) -> Option<SeparatorMatch> {
         })
         .max_by_key(|found| found.at)
 }
-
-#[cfg(test)]
-pub(crate) fn in_context(subject: &str, context: &str) -> SplitAppTitle {
-    SplitAppTitle::InContext {
-        subject: subject.to_owned(),
-        context: context.to_owned(),
-    }
-}

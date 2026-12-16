@@ -1,7 +1,10 @@
 use sottomano_compositor_model::compositor_window_facts::{WindowAppId, WindowTitle};
 
 use crate::{
-    browser::firefox::page_reports::{PageSite, ReportedBrowserPage},
+    browser::firefox::{
+        FIREFOX_APP_IDS, firefox_page_title,
+        page_reports::{PageSite, ReportedBrowserPage},
+    },
     program_icons::theme_icon_name,
     recognised_apps::{RecognisedApp, RecognisedAppKind},
     split_app_title::SplitAppTitle,
@@ -165,6 +168,9 @@ impl WindowLabel {
     #[must_use]
     pub fn classify(app_id: &str, title: &str) -> Self {
         let titled = || WindowLabel::Titled(title.to_owned());
+        if FIREFOX_APP_IDS.contains(&app_id) {
+            return WindowLabel::Titled(firefox_page_title(title).to_owned());
+        }
         let Ok(app) = RecognisedApp::try_from(app_id) else {
             return titled();
         };
