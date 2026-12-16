@@ -3,12 +3,9 @@ use corredo::{
     press_actions::MouseGesture,
 };
 use iced::{Element, widget::Space};
-use sottomano_panel_nodes::group_indicators::{
-    node_tree::{
-        CardedNode, DrawPlacement, GestureResponse, GroupState, IndicatorState, NodeAction,
-        NodeGesture, NodeGestures, NodeStateMessage, PanelItem, PanelNode,
-    },
-    toggle_control::SwitchPosition,
+use sottomano_panel_nodes::group_indicators::node_tree::{
+    CardedNode, DrawPlacement, GestureResponse, GroupState, IndicatorState, NodeAction,
+    NodeGesture, NodeGestures, NodeStateMessage, PanelItem, PanelNode,
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
@@ -24,7 +21,7 @@ use sottomano_surfaces::{
 };
 use sottomano_toml_config::Config;
 
-use super::{ControllerCustody, ControllerRowFromParent, GamepadState};
+use super::{ControllerCustody, ControllerRowFromParent, GamepadState, custody_switch_position};
 
 pub(super) const COMPOSITOR_DRIVING_NAME: &str = "Compositor control";
 
@@ -91,7 +88,7 @@ impl PanelNode for CompositorDrivingRow {
         let custody = from_parent
             .gamepad_state
             .controller_custody(from_parent.gamepad.slot);
-        let look = StatusLook::from(SwitchPosition::from(custody));
+        let look = StatusLook::from(custody_switch_position(custody));
         let gestures = self.gestures(config, from_parent);
         match placement {
             DrawPlacement::MenuRow(layout) | DrawPlacement::MenuHeader(layout) => {
@@ -120,7 +117,7 @@ impl PanelNode for CompositorDrivingRow {
         let custody = from_parent
             .gamepad_state
             .controller_custody(from_parent.gamepad.slot);
-        let position = SwitchPosition::from(custody);
+        let position = custody_switch_position(custody);
         NodeGestures {
             gestures: vec![NodeGesture {
                 gesture: MouseGesture::LeftClick,

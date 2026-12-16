@@ -1,1 +1,1 @@
-pub use sottomano_system_readings::gamepad_controller_input::gamepad_roster::GamepadRoster;
+pub use gamepad_steer_client::gamepad_roster::GamepadRoster;

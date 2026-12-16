@@ -56,6 +56,18 @@ xdg.configFile."systemd/user/niri.service.d/priority.conf".text = ''
 '';
 ```
 
+## gamepad-steer
+
+Fills the game controller groups of the gaming menu and switches compositor
+control. It runs as a systemd user service, holds the button mappings in
+`~/.config/gamepad-steer/config.toml`, and needs write access to `/dev/uinput`.
+
+home-manager, with the `gamepad-steer` flake's module imported:
+
+```nix
+services.gamepad-steer.enable = true;
+```
+
 ## Firmware, power and power profiles
 
 fwupd, UPower and a power-profiles daemon. On Ubuntu and Fedora

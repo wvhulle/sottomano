@@ -1,11 +1,10 @@
+use gamepad_steer_client::{connected_gamepads::VALVE_USB_VENDOR, gamepad_bindings::GamepadButton};
 use iced_controller_diagram::ControllerModel;
 use sottomano_surfaces::glyph_icons::{
     icon_glyph::IconGlyph,
     phosphor::{Phosphor, Weight},
     simple_icons::SimpleIcon,
 };
-use sottomano_system_readings::gamepad_controller_input::steam_dongle_hidraw::VALVE_USB_VENDOR;
-use sottomano_toml_config::panel_menus::gaming_menu::gamepad_bindings::GamepadButton;
 
 const SONY_USB_VENDOR: u16 = 0x054c;
 const NINTENDO_USB_VENDOR: u16 = 0x057e;

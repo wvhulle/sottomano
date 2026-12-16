@@ -1,6 +1,10 @@
 use std::time::{Duration, SystemTime};
 
 use corredo::popovers::{MenuRow, MenuRowContent};
+use gamepad_steer_client::{
+    connected_gamepads::{GamepadTransport, PhysicalGamepadLink},
+    report_timing::DeviceClock,
+};
 use iced::{Element, widget::Space};
 use sottomano_panel_nodes::group_indicators::node_tree::{
     CardedNode, DrawPlacement, GroupState, IndicatorState, NodeAction, NodeStateMessage, PanelItem,
@@ -28,10 +32,6 @@ use sottomano_surfaces::{
     },
 };
 use sottomano_system_readings::{
-    gamepad_controller_input::{
-        accelerometer_report_timing::DeviceClock,
-        evdev_gamepad_devices::{GamepadTransport, PhysicalGamepadLink},
-    },
     network_connectivity::ethernet_connection::Ethernet,
     system_protocol_clients::journal_follow::unexpired_events,
     systemd_units_journal::journal_device_kernel_errors::DeviceKernelError,

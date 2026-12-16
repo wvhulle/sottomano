@@ -1,4 +1,8 @@
 use corredo::popovers::{MenuRow, MenuRowContent};
+use gamepad_steer_client::{
+    connected_gamepads::{InputRoute, PhysicalGamepadLink},
+    steam_input_facts::{FirmwareStatus, SteamInputFacts},
+};
 use iced::{Element, widget::Space};
 use sottomano_panel_nodes::group_indicators::node_tree::{
     CardedNode, DrawPlacement, GroupState, IndicatorState, NodeAction, NodeStateMessage, PanelItem,
@@ -23,10 +27,6 @@ use sottomano_surfaces::{
         status_look::{Activity, StatusLook},
         themed_text::panel_text,
     },
-};
-use sottomano_system_readings::gamepad_controller_input::{
-    evdev_gamepad_devices::{InputRoute, PhysicalGamepadLink},
-    steam_input_facts::{FirmwareStatus, SteamInputFacts},
 };
 use sottomano_toml_config::{Config, severity::Severity};
 

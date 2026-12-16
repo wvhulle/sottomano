@@ -35,7 +35,6 @@ use sottomano_surfaces::{
         status_look::{Activity, StatusLook},
     },
 };
-use sottomano_system_readings::source_loops::ChangeWatchFailure;
 use sottomano_toml_config::{Config, severity::Severity};
 
 pub(super) const CONTROLLER_DISCOVERY_GROUP: &str = "controller_discovery";
@@ -45,13 +44,6 @@ const FAILED_LOOK: StatusLook = StatusLook {
     activity: Activity::Off,
     severity: Severity::Critical,
 };
-
-#[derive(Debug, Default)]
-pub enum ControllerDiscovery {
-    #[default]
-    Watching,
-    Failed(ChangeWatchFailure),
-}
 
 pub struct DiscoveryFailureRow {
     pub state: IndicatorState,
@@ -63,12 +55,13 @@ impl DiscoveryFailureRow {
             roster.titled_section("Error", |_| SectionBody {
                 caption: Caption::Uncaptioned,
                 content: SectionContent::Paragraph(
-                    "controller discovery stopped after the last roster".to_owned(),
+                    "gamepad-steer stopped watching for controllers after the last roster"
+                        .to_owned(),
                 ),
             }),
             Section::note(
                 "Hotplug",
-                "New or removed controllers are not noticed until the panel restarts.",
+                "New or removed controllers are not noticed until gamepad-steer restarts.",
             ),
         ]
     }

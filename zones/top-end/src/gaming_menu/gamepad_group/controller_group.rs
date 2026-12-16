@@ -2,6 +2,7 @@ use corredo::{
     popovers::{MenuItem, MenuRow, MenuRowContent, MenuRowEmphasis, MenuRowLayout},
     theming::text_color,
 };
+use gamepad_steer_client::connected_gamepads::{GamepadTransport, InputRoute};
 use iced::{
     Alignment, Element,
     widget::{Row, row},
@@ -21,9 +22,6 @@ use sottomano_surfaces::{
     },
     indicator_group_identity::{IndicatorGroupFamily, IndicatorGroupIdentity, NodeName},
     shell_theme::menu_row_metrics::menu_metrics,
-};
-use sottomano_system_readings::gamepad_controller_input::evdev_gamepad_devices::{
-    GamepadTransport, InputRoute,
 };
 use sottomano_toml_config::Config;
 
@@ -282,7 +280,7 @@ impl PanelNode for ControllerGroup {
                 .view(config.theme.font.icon_size_px, text_color)
         }
 
-        let connected = from_parent.connected_controller(config);
+        let connected = from_parent.connected_controller();
         let headline: Element<'node, ControllerMessage> = row![
             ConnectedControllerRow::icon_view(config, &connected, connected.status_look())
                 .map(ControllerMessage::Connected),

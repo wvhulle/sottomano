@@ -9,6 +9,7 @@ license.workspace = true
 workspace = true
 
 [dependencies]
+gamepad-steer-client.workspace = true
 thiserror.workspace = true
 sottomano-surfaces = { path = "../surfaces" }
 corredo = { path = "../corredo", features = ["chrono", "karaoke", "markup"] }

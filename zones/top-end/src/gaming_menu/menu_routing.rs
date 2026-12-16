@@ -1,6 +1,6 @@
 use corredo::popovers::MenuRowLayout;
 use iced::{
-    Alignment, Element, Subscription, Task,
+    Alignment, Element, Subscription,
     widget::{Column, Row},
 };
 use sottomano_panel_nodes::group_indicators::node_tree::{
@@ -16,7 +16,7 @@ use sottomano_toml_config::Config;
 
 use super::{
     GamingMenu,
-    gamepad_group::{GamepadGroup, GamepadMessage, NetworkLinkReadings},
+    gamepad_group::{GamepadMessage, NetworkLinkReadings},
     steam_downloads_group::SteamDownloadsMessage,
     steam_games_group::SteamGamesMessage,
 };
@@ -36,10 +36,6 @@ pub enum GamingMenuMessage {
 }
 
 impl GamingMenu {
-    pub fn load(&self) -> Task<GamingMenuMessage> {
-        GamepadGroup::load().map(GamingMenuMessage::Gamepad)
-    }
-
     #[must_use]
     pub fn card(
         &self,

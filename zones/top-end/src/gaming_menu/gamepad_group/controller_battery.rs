@@ -1,4 +1,7 @@
 use corredo::popovers::{MenuRow, MenuRowContent};
+use gamepad_steer_client::connected_gamepads::{
+    ConnectedGamepad, GamepadPower, GamepadTransport, PhysicalGamepadLink,
+};
 use iced::{Element, widget::Space};
 use sottomano_panel_nodes::group_indicators::{
     indicator_alert::NodeAlert,
@@ -22,9 +25,6 @@ use sottomano_surfaces::{
         engaged_looks::status_glyph, menu_row_metrics::menu_metrics, status_look::StatusLook,
         themed_text::panel_figures,
     },
-};
-use sottomano_system_readings::gamepad_controller_input::evdev_gamepad_devices::{
-    ConnectedGamepad, GamepadPower, GamepadTransport, PhysicalGamepadLink,
 };
 use sottomano_toml_config::{Config, severity::Severity};
 

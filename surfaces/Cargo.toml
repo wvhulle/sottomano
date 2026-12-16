@@ -9,6 +9,7 @@ license.workspace = true
 workspace = true
 
 [dependencies]
+gamepad-steer-client.workspace = true
 sottomano-app-integration = { path = "../app-integration" }
 corredo = { path = "../corredo", features = ["chrono", "karaoke", "markup"] }
 sottomano-toml-config = { path = "../toml-config" }

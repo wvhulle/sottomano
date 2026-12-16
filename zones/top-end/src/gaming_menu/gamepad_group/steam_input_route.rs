@@ -1,8 +1,8 @@
-use sottomano_surfaces::hover_cards::{hover_card_body::Section, value_cells::LabeledValue};
-use sottomano_system_readings::gamepad_controller_input::{
-    evdev_gamepad_devices::{GamepadTransport, InputRoute, PhysicalGamepadLink},
+use gamepad_steer_client::{
+    connected_gamepads::{GamepadTransport, InputRoute, PhysicalGamepadLink},
     steam_input_facts::PairingEvidence,
 };
+use sottomano_surfaces::hover_cards::{hover_card_body::Section, value_cells::LabeledValue};
 
 const fn pairing_description(evidence: PairingEvidence) -> &'static str {
     match evidence {

@@ -1,27 +1,33 @@
-use sottomano_panel_nodes::gamepad_roster::GamepadRoster;
-use sottomano_system_readings::gamepad_controller_input::{
-    evdev_gamepad_devices::{ConnectedGamepad, ControllerIdentity, PhysicalGamepadLink},
-    player_indicator_leds::PlayerIndicator,
+use gamepad_steer_client::{
+    connected_gamepads::{ConnectedGamepad, ControllerIdentity, PhysicalGamepadLink},
+    gamepad_roster::GamepadRoster,
+    player_indicators::PlayerIndicator,
 };
 
-use crate::gaming_menu::gamepad_group::{GamepadState, connected_controller::ControllerMarking};
+use crate::gaming_menu::gamepad_group::{
+    GamepadState, RosterController, connected_controller::ControllerMarking,
+};
 
 impl GamepadState {
-    pub(super) fn controllers_in_player_order(
-        &self,
-    ) -> Vec<(&ConnectedGamepad, &PhysicalGamepadLink)> {
-        let mut ordered: Vec<_> = self
+    pub(super) fn controllers_in_player_order(&self) -> Vec<RosterController<'_>> {
+        let mut ordered: Vec<RosterController<'_>> = self
             .roster
             .get()
             .into_iter()
-            .flat_map(GamepadRoster::physical_controllers)
+            .flat_map(|roster| {
+                roster
+                    .physical_controllers()
+                    .map(|(gamepad, link)| RosterController {
+                        bindings: &roster.bindings,
+                        gamepad,
+                        link,
+                    })
+            })
             .collect();
-        ordered.sort_by(
-            |(left_controller, left_link), (right_controller, right_link)| {
-                (&left_link.player_indicator, left_controller.slot)
-                    .cmp(&(&right_link.player_indicator, right_controller.slot))
-            },
-        );
+        ordered.sort_by(|left, right| {
+            (&left.link.player_indicator, left.gamepad.slot)
+                .cmp(&(&right.link.player_indicator, right.gamepad.slot))
+        });
         ordered
     }
 

@@ -9,6 +9,7 @@ publish = false
 workspace = true
 
 [dependencies]
+gamepad-steer-client.workspace = true
 thiserror.workspace = true
 sottomano-app-integration = { path = "../../app-integration" }
 sottomano-surfaces = { path = "../../surfaces" }

@@ -179,42 +179,6 @@ theme = "service-logout"
 [panel_menus.media.voice_dictation.sounds.failed]
 theme = "dialog-error"
 
-[panel_menus.gaming.gamepad.navigation]
-stick = "left"
-up = "focus_workspace_up"
-down = "focus_workspace_down"
-left = "focus_left"
-right = "focus_right"
-
-[panel_menus.gaming.gamepad.pointer]
-stick = "right"
-pixels_per_second = 1600
-left_button = "right_trigger"
-right_button = "right_stick"
-
-[panel_menus.gaming.gamepad.typed_keys]
-south = "Return"
-east = "BackSpace"
-north = "shift+Tab"
-west = "Escape"
-dpad_up = "Up"
-dpad_down = "Down"
-dpad_left = "Left"
-dpad_right = "Right"
-back = "Tab"
-
-[panel_menus.gaming.gamepad.compositor_actions]
-left_shoulder = "move_left"
-right_shoulder = "move_right"
-start = "maximize"
-guide = "toggle_overview"
-left_stick = "focus_previous_window"
-
-[panel_menus.gaming.gamepad.commands]
-
-[panel_menus.gaming.gamepad.push_to_talk]
-button = "left_trigger"
-
 [panel_menus.home.home_assistant]
 server_url = ""
 label = "sottomano"

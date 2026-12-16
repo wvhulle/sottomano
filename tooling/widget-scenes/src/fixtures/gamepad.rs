@@ -1,25 +1,22 @@
 use std::{collections::BTreeMap, sync::Arc, time::Duration};
 
+use gamepad_steer_client::{
+    connected_gamepads::{
+        ConnectedGamepad, ControllerIdentity, GamepadOrigin, GamepadPower, GamepadTransport,
+        InputRoute, PhysicalGamepadLink, STEAM_CONTROLLER_NAME, STEAM_VIRTUAL_PAD_PRODUCT,
+        UsbCableState, VALVE_USB_VENDOR,
+    },
+    gamepad_roster::GamepadRoster,
+    player_indicators::{LitPlayer, PlayerIndicator},
+    report_timing::{DeviceClock, ReportTiming, SentReports},
+    steam_input_facts::{
+        FirmwareStatus, PairingEvidence, RadioReading, RadioSignalSample, SteamInputFacts,
+    },
+};
 use sottomano_panel_menus::panel_menus::menu_routing::PanelMenusMessage;
 use sottomano_panel_nodes::group_menus::group_menu_state::GroupMenuTopic;
 use sottomano_surfaces::{
     background_runtime::clock::Clock, indicator_group_identity::IndicatorGroupFamily,
-};
-use sottomano_system_readings::{
-    gamepad_controller_input::{
-        accelerometer_report_timing::{DeviceClock, ReportTiming, SentReports},
-        evdev_gamepad_devices::{
-            ConnectedGamepad, ControllerIdentity, GamepadOrigin, GamepadPower, GamepadTransport,
-            InputRoute, PhysicalGamepadLink, UsbCableState,
-        },
-        gamepad_input_machine::GamepadInput,
-        gamepad_roster::GamepadRoster,
-        player_indicator_leds::{LitPlayer, PlayerIndicator},
-        steam_dongle_hidraw::{STEAM_VIRTUAL_PAD_PRODUCT, VALVE_USB_VENDOR},
-        steam_input_facts::{FirmwareStatus, PairingEvidence, RadioReading, SteamInputFacts},
-        steam_input_pairing::STEAM_CONTROLLER_NAME,
-    },
-    steam_client_files::steam_log_lines::controller_log_lines::RadioSignalSample,
 };
 use sottomano_toml_config::{Config, screen_edges::Position};
 use sottomano_top_end_zone::{
@@ -131,7 +128,7 @@ pub fn seed(_clock: Clock) -> MenuSeed {
         },
     ];
     let roster = GamepadRoster {
-        controllers: controllers.clone(),
+        controllers,
         report_timings: BTreeMap::from([
             (
                 DUALSENSE_SLOT,
@@ -160,7 +157,7 @@ pub fn seed(_clock: Clock) -> MenuSeed {
                 },
             ),
         ]),
-        latest_input: GamepadInput::Roster(controllers),
+        ..GamepadRoster::default()
     };
     let messages = [GamepadMessage::Roster(Box::new(Ok(Arc::new(roster))))];
     MenuSeed {

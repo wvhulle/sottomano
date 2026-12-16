@@ -1,10 +1,8 @@
 use std::num::NonZeroUsize;
 
 use chrono::{DateTime, Utc};
-use sottomano_system_readings::{
-    gamepad_controller_input::accelerometer_report_timing::{DeviceClock, ReportTiming},
-    systemd_units_journal::journal_device_kernel_errors::DeviceKernelError,
-};
+use gamepad_steer_client::report_timing::{DeviceClock, ReportTiming};
+use sottomano_system_readings::systemd_units_journal::journal_device_kernel_errors::DeviceKernelError;
 use sottomano_toml_config::severity::Severity;
 use uom::si::{f64::Ratio, ratio::percent};
 

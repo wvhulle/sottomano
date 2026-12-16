@@ -6,7 +6,7 @@ Top panel, right. The menu icon shows the running game, or an arrow while Steam 
 
 ## Game controller
 
-One group per controller. Button mappings are under `[panel_menus.gaming.gamepad]`.
+One group per controller, read from [gamepad-steer](../installation/companion-programs.md), which also holds the button mappings.
 
 | Indicator | Press | Popup |
 |---|---|---|

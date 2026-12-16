@@ -286,7 +286,6 @@ impl PanelMenus {
             Task::perform(StoredNodeStates::load(), |stored| {
                 PanelMenusMessage::Shared(NodeStateMessage::Restore(Arc::new(stored)))
             }),
-            self.top_end.gaming.load().map(PanelMenusMessage::from),
             self.top_end.display.load().map(PanelMenusMessage::from),
             self.bottom_start
                 .settings

@@ -1,7 +1,5 @@
 use std::{collections::BTreeSet, error::Error, fmt};
 
-use sottomano_toml_config::panel_menus::gaming_menu::gamepad_bindings::CompositorAction;
-
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum CompositorRequest {
     FocusWindow(u64),
@@ -44,28 +42,6 @@ pub enum CompositorRequest {
         window: u64,
         tags: BTreeSet<String>,
     },
-}
-
-impl From<CompositorAction> for CompositorRequest {
-    fn from(action: CompositorAction) -> Self {
-        match action {
-            CompositorAction::FocusLeft => Self::FocusLeft,
-            CompositorAction::FocusRight => Self::FocusRight,
-            CompositorAction::FocusUp => Self::FocusUp,
-            CompositorAction::FocusDown => Self::FocusDown,
-            CompositorAction::FocusWorkspaceUp => Self::FocusWorkspaceUp,
-            CompositorAction::FocusWorkspaceDown => Self::FocusWorkspaceDown,
-            CompositorAction::FocusPreviousWindow => Self::FocusPreviousWindow,
-            CompositorAction::MoveLeft => Self::MoveLeft,
-            CompositorAction::MoveRight => Self::MoveRight,
-            CompositorAction::MoveWindowToWorkspaceUp => Self::MoveFocusedWindowToWorkspaceUp,
-            CompositorAction::MoveWindowToWorkspaceDown => Self::MoveFocusedWindowToWorkspaceDown,
-            CompositorAction::ToggleOverview => Self::ToggleOverview,
-            CompositorAction::Maximize => Self::MaximizeFocused,
-            CompositorAction::Center => Self::CenterFocused,
-            CompositorAction::CloseWindow => Self::CloseFocusedWindow,
-        }
-    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

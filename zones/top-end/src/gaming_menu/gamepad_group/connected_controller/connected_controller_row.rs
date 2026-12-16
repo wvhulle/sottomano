@@ -89,7 +89,7 @@ impl PanelNode for ConnectedControllerRow {
         from_parent: Self::FromParent<'node>,
         parent_state: Self::ParentState<'node>,
     ) -> Element<'node, NodeStateMessage> {
-        let connected = from_parent.connected_controller(config);
+        let connected = from_parent.connected_controller();
         let look = connected.status_look();
         match placement {
             DrawPlacement::MenuRow(layout) | DrawPlacement::MenuHeader(layout) => MenuRow::new(
@@ -97,7 +97,7 @@ impl PanelNode for ConnectedControllerRow {
                     .icon(move |engagement| {
                         Self::icon_view(
                             config,
-                            &from_parent.connected_controller(config),
+                            &from_parent.connected_controller(),
                             look.engaged_as(engagement),
                         )
                     })
@@ -137,7 +137,7 @@ impl CardedNode for ConnectedControllerRow {
     ) -> HoverCard {
         self.gestures(config, from_parent)
             .hover_card(ConnectedControllerRow::sections(
-                &from_parent.connected_controller(config),
+                &from_parent.connected_controller(),
                 config,
                 clock,
             ))

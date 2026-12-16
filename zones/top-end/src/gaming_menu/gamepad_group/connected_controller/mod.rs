@@ -1,5 +1,15 @@
 use std::{iter::once, path::Path};
 
+use gamepad_steer_client::{
+    connected_gamepads::{
+        ConnectedGamepad, ControllerIdentity, GamepadOrigin, PhysicalGamepadLink,
+    },
+    gamepad_bindings::{
+        ButtonRole, ClaimedButton, CompositorAction, GamepadBindingsConfig, StickDirection,
+        StickSharing,
+    },
+    player_indicators::LitPlayer,
+};
 use sottomano_panel_nodes::gamepad_roster::GamepadRoster;
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
@@ -13,23 +23,8 @@ use sottomano_surfaces::{
     },
     shell_theme::status_look::{Activity, StatusLook},
 };
-use sottomano_system_readings::{
-    ShellSource,
-    gamepad_controller_input::{
-        evdev_gamepad_devices::{
-            ConnectedGamepad, ControllerIdentity, GamepadOrigin, PhysicalGamepadLink,
-        },
-        player_indicator_leds::LitPlayer,
-    },
-};
-use sottomano_toml_config::{
-    Config,
-    panel_menus::gaming_menu::gamepad_bindings::{
-        ButtonRole, ClaimedButton, CompositorAction, GamepadBindingsConfig, StickDirection,
-        StickSharing,
-    },
-    severity::Severity,
-};
+use sottomano_system_readings::ShellSource;
+use sottomano_toml_config::{Config, severity::Severity};
 
 use super::{
     ControllerCustody,
