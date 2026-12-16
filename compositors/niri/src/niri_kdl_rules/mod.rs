@@ -124,7 +124,7 @@ struct LayoutSection {
 #[kdl(name = "window-rule")]
 struct WindowRule {
     #[kdl(child)]
-    matches: Option<WindowTagMatch>,
+    matches: Option<WindowLabelMatch>,
     #[kdl(child(name = "geometry-corner-radius"), unwrap_arg)]
     geometry_corner_radius: Option<f32>,
     #[kdl(child(name = "clip-to-geometry"), unwrap_arg)]
@@ -146,9 +146,9 @@ struct FocusRing {
 
 #[derive(Debug, PartialEq, KdlDeserialize, KdlSerialize)]
 #[kdl(name = "match")]
-struct WindowTagMatch {
-    #[kdl(property)]
-    tag: String,
+struct WindowLabelMatch {
+    #[kdl(property(rename = "window-label"))]
+    window_label: String,
 }
 
 #[derive(Debug, PartialEq, KdlDeserialize, KdlSerialize)]
@@ -223,8 +223,8 @@ impl LayerRule {
 impl From<&HeatLevelBorder> for WindowRule {
     fn from(level_border: &HeatLevelBorder) -> Self {
         Self {
-            matches: Some(WindowTagMatch {
-                tag: format!("^{}$", level_border.window_tag()),
+            matches: Some(WindowLabelMatch {
+                window_label: format!("^{}$", level_border.window_tag()),
             }),
             geometry_corner_radius: None,
             clip_to_geometry: None,

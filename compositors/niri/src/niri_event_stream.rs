@@ -238,7 +238,12 @@ pub fn compositor_window(window: &Window) -> CompositorWindow {
         } else {
             Urgency::NotUrgent
         },
-        tags: window.tags.iter().cloned().collect(),
+        tags: window
+            .labels
+            .iter()
+            .flatten()
+            .map(|(label_name, _)| label_name.clone())
+            .collect(),
         layout: compositor_layout(&window.layout),
         focused_at_monotonic: window
             .focus_timestamp

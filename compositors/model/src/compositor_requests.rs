@@ -38,9 +38,10 @@ pub enum CompositorRequest {
     PowerOffMonitors,
     Quit,
     ReloadConfig,
-    SetWindowTags {
+    RetagWindow {
         window: u64,
-        tags: BTreeSet<String>,
+        untagged_names: BTreeSet<String>,
+        tagged_names: BTreeSet<String>,
     },
 }
 

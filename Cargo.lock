@@ -4084,7 +4084,7 @@ dependencies = [
 [[package]]
 name = "niri-ipc"
 version = "26.4.0"
-source = "git+https://github.com/wvhulle/niri?branch=main#9393fe0ad644783a0c2a01d207db9f07c54a5485"
+source = "git+https://github.com/wvhulle/niri?branch=main#efc59737c098ced3bafef8e2d632cf50af571443"
 dependencies = [
  "serde",
  "serde_json",

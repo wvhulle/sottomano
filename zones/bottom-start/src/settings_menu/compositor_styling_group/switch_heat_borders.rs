@@ -119,9 +119,14 @@ impl SwitchHeatBorders {
                     let heat_tags = heat.retagged(&window.tags);
                     (heat_tags != window.tags).then(|| {
                         NodeAction::Shell(ShellRequest::CompositorLogged(
-                            CompositorRequest::SetWindowTags {
+                            CompositorRequest::RetagWindow {
                                 window: window.id,
-                                tags: heat_tags,
+                                untagged_names: window
+                                    .tags
+                                    .difference(&heat_tags)
+                                    .cloned()
+                                    .collect(),
+                                tagged_names: heat_tags.difference(&window.tags).cloned().collect(),
                             },
                         ))
                     })

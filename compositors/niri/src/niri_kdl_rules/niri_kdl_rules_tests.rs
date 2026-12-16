@@ -62,19 +62,27 @@ fn styled() -> CompositorStyling {
 }
 
 #[test]
-fn each_heat_level_is_matched_by_its_anchored_tag() {
+fn each_heat_level_is_matched_by_its_anchored_label() {
     let rules = SottomanoRules::styled(styled(), &two_heat_levels(), EdgeShadowLook::default());
-    let level_tags: Vec<_> = rules.window_rules[1..]
+    let level_labels: Vec<_> = rules.window_rules[1..]
         .iter()
-        .map(|rule| rule.matches.as_ref().unwrap().tag.as_str())
+        .map(|rule| rule.matches.as_ref().unwrap().window_label.as_str())
         .collect();
-    assert_eq!(level_tags, ["^sottomano-heat-2$", "^sottomano-heat-3$"]);
+    assert_eq!(level_labels, ["^sottomano-heat-2$", "^sottomano-heat-3$"]);
 }
 
 #[test]
-fn hidden_heat_writes_no_tag_matcher_for_upstream_niri() {
+fn heat_level_rule_renders_window_label_matcher() {
+    let rendered = SottomanoRules::styled(styled(), &two_heat_levels(), EdgeShadowLook::default())
+        .to_kdl_v1()
+        .unwrap();
+    assert!(rendered.contains("window-label=\"^sottomano-heat-2$\""));
+}
+
+#[test]
+fn hidden_heat_writes_no_label_matcher_for_upstream_niri() {
     let rendered = SottomanoRules::styled(styled(), &SwitchHeat::Hidden, EdgeShadowLook::default())
         .to_kdl_v1()
         .unwrap();
-    assert!(!rendered.contains("tag="));
+    assert!(!rendered.contains("window-label="));
 }

@@ -50,25 +50,26 @@ fn dispatched(dispatcher_path: &[&'static str], options: Vec<LuaField>) -> Hyprl
     HyprlandDispatch::Dispatcher(dispatcher_call(dispatcher_path, [LuaValue::from(options)]))
 }
 
-fn window_retagging(window: u64, tags: &BTreeSet<String>) -> HyprlandDispatch {
-    let window_option = || LuaField::new("window", window_selector(window));
-    let cleared = dispatcher_call(
-        &["window", "clear_tags"],
-        [LuaValue::from(vec![window_option()])],
-    );
-    let tagged = tags.iter().map(|tag| {
-        dispatcher_call(
-            &["window", "tag"],
-            [LuaValue::from(vec![
-                LuaField::new("tag", format!("+{tag}")),
-                window_option(),
-            ])],
-        )
-    });
+fn window_retagging(
+    window: u64,
+    untagged_names: &BTreeSet<String>,
+    tagged_names: &BTreeSet<String>,
+) -> HyprlandDispatch {
+    let signed_tags = untagged_names
+        .iter()
+        .map(|tag| format!("-{tag}"))
+        .chain(tagged_names.iter().map(|tag| format!("+{tag}")));
     HyprlandDispatch::Evaluation(
-        [cleared]
-            .into_iter()
-            .chain(tagged)
+        signed_tags
+            .map(|signed_tag| {
+                dispatcher_call(
+                    &["window", "tag"],
+                    [LuaValue::from(vec![
+                        LuaField::new("tag", signed_tag),
+                        LuaField::new("window", window_selector(window)),
+                    ])],
+                )
+            })
             .map(|dispatcher| LuaCall::new(["hl", "dispatch"], [LuaValue::from(dispatcher)]))
             .collect(),
     )
@@ -169,7 +170,11 @@ impl HyprlandDispatch {
                 ["hl", "plugin", "hyprexpo", "expo"],
                 [LuaValue::from("toggle")],
             )]),
-            CompositorRequest::SetWindowTags { window, tags } => window_retagging(*window, tags),
+            CompositorRequest::RetagWindow {
+                window,
+                untagged_names,
+                tagged_names,
+            } => window_retagging(*window, untagged_names, tagged_names),
             CompositorRequest::MoveWorkspaceToIndex { .. }
             | CompositorRequest::MoveNamedWorkspaceToIndex { .. }
             | CompositorRequest::MoveFocusedColumnToIndex(_) => HyprlandDispatch::Unsupported,
