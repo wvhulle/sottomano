@@ -67,7 +67,7 @@ Pins are remembered across restarts. The Menus group in the [Settings](settings.
 | [Settings](settings.md) | bottom | left | looks, panels, sidebar, overlays, windows, menus, menu bar, launcher |
 | [Windows and workspaces](windows-and-workspaces.md) | bottom | left, middle | workspaces, window list |
 | [Virtualization](virtualization.md) | bottom | right | virtual machines, containers, sandboxes, memory limits |
-| [Services](services.md) | bottom | right | local models, CI runs, AI usage, systemd, journal, upgrades |
+| [Services](services.md) | bottom | right | local models, CI runs, AI usage, systemd, journal, upgrades, message buses |
 | [Session](session.md) | bottom | right | idle, login session, tray |
 
 [Notification toasts](toasts.md) appear outside the panels.

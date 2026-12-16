@@ -32,7 +32,7 @@ fn stored_variant<Variant: Copy>(
         .ok_or_else(|| UnknownStoredName { column, stored }.into())
 }
 
-pub const ALL_FAMILIES: [IndicatorGroupFamily; 72] = [
+pub const ALL_FAMILIES: [IndicatorGroupFamily; 73] = [
     IndicatorGroupFamily::AppearancePresets,
     IndicatorGroupFamily::ApptainerContainers,
     IndicatorGroupFamily::Audio,
@@ -80,6 +80,7 @@ pub const ALL_FAMILIES: [IndicatorGroupFamily; 72] = [
     IndicatorGroupFamily::ScreenEdge,
     IndicatorGroupFamily::TooltipSettings,
     IndicatorGroupFamily::WindowListSettings,
+    IndicatorGroupFamily::MessageBuses,
     IndicatorGroupFamily::PendingUpgrades,
     IndicatorGroupFamily::PhysicalDrive,
     IndicatorGroupFamily::PortableDevice,
@@ -158,6 +159,7 @@ impl IndicatorGroupFamily {
             IndicatorGroupFamily::ScreenEdge => "screen_edge",
             IndicatorGroupFamily::TooltipSettings => "tooltip_settings",
             IndicatorGroupFamily::WindowListSettings => "window_list_settings",
+            IndicatorGroupFamily::MessageBuses => "message_buses",
             IndicatorGroupFamily::PendingUpgrades => "pending_upgrades",
             IndicatorGroupFamily::PhysicalDrive => "physical_drive",
             IndicatorGroupFamily::PortableDevice => "portable_device",

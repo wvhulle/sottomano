@@ -18,7 +18,8 @@ use sottomano_toml_config::Config;
 use super::{
     ServicesMenu, ci_runs_group::CiRunsMessage, claude_usage_group::ClaudeUsageMessage,
     copilot_usage_group::CopilotUsageMessage, journal_events_group::JournalScopeMessage,
-    llama_server_group::LlamaServerMessage, openrouter_credit_group::OpenRouterCreditMessage,
+    llama_server_group::LlamaServerMessage, message_buses_group::MessageBusesMessage,
+    openrouter_credit_group::OpenRouterCreditMessage,
     pending_upgrades_group::PendingUpgradesMessage, systemd_manager_group::SystemdManagerMessage,
 };
 
@@ -33,6 +34,7 @@ pub enum ServicesMenuMessage {
     SystemJournal(JournalScopeMessage),
     UserJournal(JournalScopeMessage),
     PendingUpgrades(PendingUpgradesMessage),
+    MessageBuses(MessageBusesMessage),
     Shared(NodeStateMessage),
 }
 
@@ -79,6 +81,9 @@ impl PanelNode for ServicesMenu {
                     self.pending_upgrades
                         .view(config, clock, DrawPlacement::MenuHeader(layout), (), ())
                         .map(ServicesMenuMessage::PendingUpgrades),
+                    self.message_buses
+                        .view(config, clock, DrawPlacement::MenuHeader(layout), (), ())
+                        .map(ServicesMenuMessage::MessageBuses),
                 ])
                 .into()
             }
@@ -110,6 +115,9 @@ impl PanelNode for ServicesMenu {
                 self.pending_upgrades
                     .view(config, clock, DrawPlacement::PanelItem, (), ())
                     .map(ServicesMenuMessage::PendingUpgrades),
+                self.message_buses
+                    .view(config, clock, DrawPlacement::PanelItem, (), ())
+                    .map(ServicesMenuMessage::MessageBuses),
             ])
             .align_y(Alignment::Center)
             .into(),
@@ -161,6 +169,10 @@ impl PanelNode for ServicesMenu {
                 .pending_upgrades
                 .update(message, config, clock, ())
                 .map(ServicesMenuMessage::PendingUpgrades),
+            ServicesMenuMessage::MessageBuses(message) => self
+                .message_buses
+                .update(message, config, clock, ())
+                .map(ServicesMenuMessage::MessageBuses),
             ServicesMenuMessage::Shared(shared) => {
                 let restore = || shared.clone();
                 NodeAction::Batch(vec![
@@ -191,6 +203,9 @@ impl PanelNode for ServicesMenu {
                     self.pending_upgrades
                         .update(PendingUpgradesMessage::State(restore()), config, clock, ())
                         .map(ServicesMenuMessage::PendingUpgrades),
+                    self.message_buses
+                        .update(MessageBusesMessage::State(restore()), config, clock, ())
+                        .map(ServicesMenuMessage::MessageBuses),
                 ])
             }
         }
@@ -229,6 +244,9 @@ impl PanelNode for ServicesMenu {
             self.pending_upgrades
                 .subscription(config, ())
                 .map(ServicesMenuMessage::PendingUpgrades),
+            self.message_buses
+                .subscription(config, ())
+                .map(ServicesMenuMessage::MessageBuses),
         ])
     }
 }
@@ -251,6 +269,7 @@ impl ServicesMenu {
             IndicatorGroupFamily::PendingUpgrades => {
                 self.pending_upgrades.card(config, clock, &row)
             }
+            IndicatorGroupFamily::MessageBuses => self.message_buses.card(config, clock, &row),
             _ => None,
         }
     }
@@ -384,6 +403,20 @@ impl ServicesMenu {
                 rows: self.pending_upgrades.rows_view(config, clock, layout),
             }
             .map(ServicesMenuMessage::PendingUpgrades),
+        ))
+        .chain(iter::once(
+            CascadeGroup {
+                identity: self.message_buses.state.identity.clone(),
+                header: self.message_buses.view(
+                    config,
+                    clock,
+                    DrawPlacement::MenuHeader(layout),
+                    (),
+                    (),
+                ),
+                rows: self.message_buses.rows_view(config, clock, layout),
+            }
+            .map(ServicesMenuMessage::MessageBuses),
         ))
         .collect()
     }

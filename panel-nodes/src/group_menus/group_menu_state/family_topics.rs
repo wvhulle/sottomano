@@ -42,6 +42,7 @@ pub const fn family_topic(family: IndicatorGroupFamily) -> GroupMenuTopic {
         | IndicatorGroupFamily::CopilotUsage
         | IndicatorGroupFamily::LlamaServer
         | IndicatorGroupFamily::OpenRouterCredit
+        | IndicatorGroupFamily::MessageBuses
         | IndicatorGroupFamily::PendingUpgrades
         | IndicatorGroupFamily::SystemJournal
         | IndicatorGroupFamily::SystemdManager

@@ -13,8 +13,9 @@ use sottomano_system_commands::{
     desktop_windows_apps::status_notifier_tray_activation::TrayCommand,
     login_session_presence::logind_session_commands::SystemServiceAction,
 };
-use sottomano_system_readings::desktop_notifications::{
-    appearance_requests::AppearanceStatus, quiet_requests::QuietStatus,
+use sottomano_system_readings::{
+    desktop_notifications::{appearance_requests::AppearanceStatus, quiet_requests::QuietStatus},
+    system_protocol_clients::bus_connection_lifecycle::MessageBus,
 };
 
 use crate::{
@@ -33,6 +34,7 @@ pub enum ShellRequest<Message> {
     Compositor(CompositorRequest),
     CompositorLogged(CompositorRequest),
     SystemServiceAction(SystemServiceAction),
+    ReconnectBus(MessageBus),
     RenderCompositorRules(CompositorRulesRendering),
     RequestIcons,
     ReservePanelSpace,
@@ -66,6 +68,7 @@ impl<Message> ShellRequest<Message> {
             ShellRequest::SystemServiceAction(service_action) => {
                 ShellRequest::SystemServiceAction(service_action)
             }
+            ShellRequest::ReconnectBus(bus) => ShellRequest::ReconnectBus(bus),
             ShellRequest::RenderCompositorRules(rendering) => {
                 ShellRequest::RenderCompositorRules(rendering)
             }

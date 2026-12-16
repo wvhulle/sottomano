@@ -4,6 +4,7 @@ pub mod copilot_usage_group;
 pub mod journal_events_group;
 pub mod llama_server_group;
 pub mod menu_routing;
+pub mod message_buses_group;
 pub mod most_used_model;
 pub mod openrouter_credit_group;
 pub mod pending_upgrades_group;
@@ -22,8 +23,9 @@ use sottomano_toml_config::secrets::StoredSecret;
 use self::{
     ci_runs_group::CiRunsGroup, claude_usage_group::ClaudeUsageGroup,
     copilot_usage_group::CopilotUsageGroup, journal_events_group::JournalScopeGroup,
-    llama_server_group::LlamaServerGroup, openrouter_credit_group::OpenRouterCreditGroup,
-    pending_upgrades_group::PendingUpgradesGroup, systemd_manager_group::SystemdManagerGroup,
+    llama_server_group::LlamaServerGroup, message_buses_group::MessageBusesGroup,
+    openrouter_credit_group::OpenRouterCreditGroup, pending_upgrades_group::PendingUpgradesGroup,
+    systemd_manager_group::SystemdManagerGroup,
 };
 
 pub fn snapshot_presence<Value: Source>(
@@ -59,6 +61,7 @@ pub struct ServicesMenu {
     pub system_journal: JournalScopeGroup,
     pub user_journal: JournalScopeGroup,
     pub pending_upgrades: PendingUpgradesGroup,
+    pub message_buses: MessageBusesGroup,
 }
 
 impl ServicesMenu {
@@ -78,6 +81,7 @@ impl ServicesMenu {
             system_journal: JournalScopeGroup::from(SystemdUnitScope::SystemWide),
             user_journal: JournalScopeGroup::from(SystemdUnitScope::UserSession),
             pending_upgrades: PendingUpgradesGroup::default(),
+            message_buses: MessageBusesGroup::default(),
         }
     }
 }

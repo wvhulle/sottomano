@@ -78,3 +78,9 @@ A system and a user group. Pressing a group opens the journal in a terminal.
 |---|---|---|
 | Available upgrades | | count |
 | Firmware upgrades | run `fwupdmgr update` in a terminal | |
+
+## Message buses
+
+| Indicator | Press | Popup |
+|---|---|---|
+| Session bus, System bus | after a lost connection: connect again | state, unique name, cause of a lost connection |

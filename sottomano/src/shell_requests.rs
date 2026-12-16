@@ -96,6 +96,7 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
             ShellRequest::SystemServiceAction(service_action) => {
                 self.perform_system_service_action(service_action)
             }
+            ShellRequest::ReconnectBus(bus) => self.reconnect_bus(bus),
             ShellRequest::RenderCompositorRules(rendering) => {
                 self.render_compositor_rules(&rendering)
             }
