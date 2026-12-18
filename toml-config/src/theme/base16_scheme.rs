@@ -5,7 +5,7 @@ use std::{
     str::FromStr,
 };
 
-use color::{AlphaColor, DynamicColor, Srgb};
+use color::{DynamicColor, OpaqueColor, Srgb};
 use serde::{Deserialize, Serialize};
 
 use super::palette::Palette;
@@ -29,15 +29,6 @@ impl Base16Schemes {
     }
 }
 
-#[derive(Debug, Clone)]
-pub enum PaletteVariants {
-    Fixed,
-    FollowColorScheme {
-        dark: Box<Palette>,
-        light: Box<Palette>,
-    },
-}
-
 #[derive(Debug)]
 pub enum Base16SchemeError {
     Unreadable {
@@ -52,6 +43,10 @@ pub enum Base16SchemeError {
         scheme_file: PathBuf,
         slot_name: &'static str,
         color_text: String,
+    },
+    TranslucentColor {
+        scheme_file: PathBuf,
+        slot_name: &'static str,
     },
 }
 
@@ -83,6 +78,14 @@ impl fmt::Display for Base16SchemeError {
                 "theme.base16: {slot_name} in {} is not a color: {color_text:?}",
                 scheme_file.display()
             ),
+            Self::TranslucentColor {
+                scheme_file,
+                slot_name,
+            } => write!(
+                formatter,
+                "theme.base16: {slot_name} in {} is not opaque",
+                scheme_file.display()
+            ),
         }
     }
 }
@@ -111,7 +114,7 @@ struct SchemeFile {
 }
 
 impl SchemeFile {
-    fn color(&self, slot_name: &'static str) -> Result<AlphaColor<Srgb>, Base16SchemeError> {
+    fn color(&self, slot_name: &'static str) -> Result<OpaqueColor<Srgb>, Base16SchemeError> {
         let Some(color_digits) = self.slots.get(slot_name) else {
             return Err(Base16SchemeError::MissingSlot {
                 scheme_file: self.scheme_file.clone(),
@@ -125,22 +128,33 @@ impl SchemeFile {
                 color_text: color_digits.clone(),
             }
         })?;
-        Ok(parsed
+        let (opaque, alpha) = parsed
             .convert(color::ColorSpaceTag::Srgb)
-            .to_alpha_color::<Srgb>())
+            .to_alpha_color::<Srgb>()
+            .split();
+        if alpha < 1.0 {
+            return Err(Base16SchemeError::TranslucentColor {
+                scheme_file: self.scheme_file.clone(),
+                slot_name,
+            });
+        }
+        Ok(opaque)
     }
 
     fn palette(&self) -> Result<Palette, Base16SchemeError> {
         Ok(Palette {
             background: self.color("base00")?,
-            background_weak: self.color("base02")?,
-            background_strong: self.color("base03")?,
+            background_weak: self.color("base01")?,
+            background_strong: self.color("base02")?,
+            outline: self.color("base03")?,
             secondary: self.color("base04")?,
             text: self.color("base05")?,
             danger: self.color("base08")?,
             warning: self.color("base0A")?,
             success: self.color("base0B")?,
             primary: self.color("base0C")?,
+            link: self.color("base0D")?,
+            highlight: self.color("base0E")?,
         })
     }
 }
@@ -158,16 +172,18 @@ fn scheme_palette(scheme_file: &Path) -> Result<Palette, Base16SchemeError> {
     .palette()
 }
 
-impl TryFrom<&Base16Schemes> for PaletteVariants {
-    type Error = Base16SchemeError;
+impl Base16Schemes {
+    pub fn dark_palette(&self, fixed: &Palette) -> Result<Palette, Base16SchemeError> {
+        match self {
+            Base16Schemes::Unused => Ok(fixed.clone()),
+            Base16Schemes::Paired { dark, .. } => scheme_palette(dark),
+        }
+    }
 
-    fn try_from(schemes: &Base16Schemes) -> Result<Self, Self::Error> {
-        match schemes {
-            Base16Schemes::Unused => Ok(PaletteVariants::Fixed),
-            Base16Schemes::Paired { dark, light } => Ok(PaletteVariants::FollowColorScheme {
-                dark: Box::new(scheme_palette(dark)?),
-                light: Box::new(scheme_palette(light)?),
-            }),
+    pub fn light_palette(&self, fixed: &Palette) -> Result<Palette, Base16SchemeError> {
+        match self {
+            Base16Schemes::Unused => Ok(fixed.clone()),
+            Base16Schemes::Paired { light, .. } => scheme_palette(light),
         }
     }
 }
@@ -176,7 +192,8 @@ impl TryFrom<&Base16Schemes> for PaletteVariants {
 mod tests {
     use std::{env, fmt::Write, fs, process};
 
-    use super::{Base16Schemes, PaletteVariants};
+    use super::Base16Schemes;
+    use crate::theme::palette::Palette;
 
     #[test]
     fn a_base16_scheme_pair_gives_a_dark_and_a_light_palette() {
@@ -185,6 +202,7 @@ mod tests {
         let slot_lines = |background: &str| {
             [
                 ("base00", background),
+                ("base01", "111111"),
                 ("base02", "222222"),
                 ("base03", "333333"),
                 ("base04", "444444"),
@@ -193,6 +211,8 @@ mod tests {
                 ("base0A", "aa0000"),
                 ("base0B", "00bb00"),
                 ("base0C", "0000cc"),
+                ("base0D", "0000dd"),
+                ("base0E", "ee0000"),
             ]
             .iter()
             .fold(String::new(), |mut lines, (slot_name, digits)| {
@@ -204,19 +224,22 @@ mod tests {
         let light_file = scheme_dir.join("light.yaml");
         fs::write(&dark_file, format!("palette:\n{}", slot_lines("000000"))).unwrap();
         fs::write(&light_file, format!("palette:\n{}", slot_lines("ffffff"))).unwrap();
-        let variants = PaletteVariants::try_from(&Base16Schemes::Paired {
+        let schemes = Base16Schemes::Paired {
             dark: dark_file,
             light: light_file,
-        })
-        .unwrap();
-        let PaletteVariants::FollowColorScheme { dark, light } = variants else {
-            panic!("a scheme pair follows the color scheme");
         };
+        let dark = schemes.dark_palette(&Palette::default()).unwrap();
+        let light = schemes.light_palette(&Palette::default()).unwrap();
         assert_eq!(dark.background.to_rgba8().to_u8_array(), [0, 0, 0, 255]);
         assert_eq!(
             light.background.to_rgba8().to_u8_array(),
             [255, 255, 255, 255]
         );
         assert_eq!(dark.primary.to_rgba8().to_u8_array(), [0, 0, 204, 255]);
+        assert_eq!(
+            dark.background_strong.to_rgba8().to_u8_array(),
+            [34, 34, 34, 255]
+        );
+        assert_eq!(dark.outline.to_rgba8().to_u8_array(), [51, 51, 51, 255]);
     }
 }

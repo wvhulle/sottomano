@@ -191,20 +191,16 @@ impl PanelNode for TrackLyricLine {
                 },
                 &config.theme.font,
                 KaraokeColors {
-                    sung: Box::new(
-                        StatusLook {
-                            severity: Severity::Good,
-                            ..StatusLook::default()
-                        }
-                        .glyph_color(),
-                    ),
-                    unsung: Box::new(
-                        StatusLook {
-                            activity: Activity::Off,
-                            ..StatusLook::default()
-                        }
-                        .glyph_color(),
-                    ),
+                    sung: StatusLook {
+                        severity: Severity::Good,
+                        ..StatusLook::default()
+                    }
+                    .glyph_color(),
+                    unsung: StatusLook {
+                        activity: Activity::Off,
+                        ..StatusLook::default()
+                    }
+                    .glyph_color(),
                 },
             )
             .into()

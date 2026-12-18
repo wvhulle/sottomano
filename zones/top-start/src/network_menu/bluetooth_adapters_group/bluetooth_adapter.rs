@@ -2,7 +2,7 @@ use std::{collections::BTreeMap, mem::take};
 
 use corredo::{
     engagement::Engagement,
-    popovers::{MenuItem, MenuRow, MenuRowContent, MenuRowEmphasis, MenuRowLayout},
+    popovers::{MenuItem, MenuRow, MenuRowContent, MenuRowLayout},
     theming::text_color,
 };
 use iced::{
@@ -363,7 +363,7 @@ impl PanelNode for BluetoothAdapterGroup {
                         DrawPlacement::Handle(Engagement::default()),
                         from_parent,
                     ))
-                    .toggles(self.state.toggles(config, MenuRowEmphasis::Plain)),
+                    .toggles(self.state.toggles(config)),
             )
             .view(layout, menu_metrics(config)),
             DrawPlacement::PanelItem => Row::with_children(

@@ -10,7 +10,7 @@ mod microvm_guest_row;
 
 use std::{collections::BTreeMap, mem::take};
 
-use corredo::popovers::{MenuItem, MenuRow, MenuRowContent, MenuRowEmphasis, MenuRowLayout};
+use corredo::popovers::{MenuItem, MenuRow, MenuRowContent, MenuRowLayout};
 use iced::{
     Alignment, Element, Subscription,
     widget::{Row, Space, row},
@@ -278,7 +278,7 @@ impl PanelNode for MicrovmGuestsGroup {
                         config.theme.font.icon_size_px,
                     ))
                     .value(self.headline_view(config))
-                    .toggles(self.state.toggles(config, MenuRowEmphasis::Plain)),
+                    .toggles(self.state.toggles(config)),
             )
             .view(layout, menu_metrics(config)),
             DrawPlacement::PanelItem => {

@@ -44,7 +44,7 @@ use sottomano_surfaces::{
 use sottomano_system_readings::desktop_windows_apps::window_edge_placement::Placement;
 use sottomano_toml_config::{screen_edges::Position, severity::Severity};
 
-use super::{SHOWCASE_FLOAT_OFFSET_PX, ShowcaseState};
+use super::{SHOWCASE_FLOAT_OFFSET_PX, ShowcaseState, configured_theme};
 use crate::{
     fixtures::sample,
     scenes::GroupShown,
@@ -271,7 +271,7 @@ impl ShowcaseState {
             SHOWCASE_OUTPUT,
             &self.icon_catalog,
             &self.config,
-            &self.theme,
+            *configured_theme(&self.config.theme.palette).extended_palette(),
             ToastSurfaceStyle {
                 notification_appearance: self.appearance.notifications,
                 panel_appearance: self.appearance.panels,

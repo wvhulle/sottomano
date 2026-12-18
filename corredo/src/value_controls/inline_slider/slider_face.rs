@@ -15,7 +15,7 @@ use super::SliderAccents;
 use crate::{
     pointer_hover::{PointerHover, hover_over_bounds},
     quad_shapes::{CircleQuad, HorizontalCapsuleQuad, QuadOutline},
-    theming::{background_color, background_strong_color},
+    theming::{background_color, outline_color},
     value_controls::SourceLag,
 };
 
@@ -87,16 +87,16 @@ impl PointerEngagement {
     }
 }
 
-pub(super) struct SliderFace<'view> {
+pub(super) struct SliderFace {
     pub(super) range: RangeInclusive<f32>,
     pub(super) value: f32,
     pub(super) source_lag: SourceLag,
-    pub(super) accents: SliderAccents<'view>,
+    pub(super) accents: SliderAccents,
     pub(super) geometry: FaceGeometry,
     pub(super) face_size: Size,
 }
 
-impl<Message> Widget<Message, Theme, iced::Renderer> for SliderFace<'_> {
+impl<Message> Widget<Message, Theme, iced::Renderer> for SliderFace {
     fn tag(&self) -> tree::Tag {
         tree::Tag::of::<PointerEngagement>()
     }
@@ -191,7 +191,7 @@ impl<Message> Widget<Message, Theme, iced::Renderer> for SliderFace<'_> {
             (
                 bounds.x + edge_inset,
                 bounds.x + bounds.width - edge_inset,
-                background_strong_color(theme),
+                outline_color(theme),
             ),
             (bounds.x + edge_inset, handle_x, accent),
         ]

@@ -7,10 +7,7 @@ use std::{
 };
 
 use chrono::{DateTime, Locale, TimeDelta, Utc};
-use corredo::{
-    changing_text::{TextPresence, TransitionStyle, TransitioningText},
-    theming::AccentShades,
-};
+use corredo::changing_text::{TextPresence, TransitionStyle, TransitioningText};
 use iced::{
     Color, Element, Font, Theme,
     alignment::Vertical,
@@ -156,8 +153,8 @@ pub struct ValueCellView<Message> {
     pub wrapping: Wrapping,
     pub locale: Locale,
     pub now: DateTime<Utc>,
-    pub flash: fn(&Theme) -> AccentShades,
-    pub link: fn(&Theme) -> AccentShades,
+    pub flash: Color,
+    pub link: Color,
     pub hint: fn(&Theme) -> Color,
     pub transition: TransitionStyle,
     pub copy_flash: Duration,
@@ -250,11 +247,13 @@ impl<Message: 'static> ValueCellView<Message> {
                 self.copyable_figures(quantity.localized_text(self.locale), color, row)
             }
             ValueCell::Link { label, url } => {
-                let underlined = self.underlined_label(label, color, row);
+                let link = self.link;
+                let underlined = self.underlined_label(label, move |_| link, row);
                 self.openable(underlined, url)
             }
             ValueCell::BrandedLink { label, url, glyph } => {
-                let underlined = self.underlined_label(label, color, row);
+                let link = self.link;
+                let underlined = self.underlined_label(label, move |_| link, row);
                 let branded = Row::with_children([self.glyph(glyph, color), underlined])
                     .spacing(self.glyph_gap)
                     .align_y(Vertical::Center);

@@ -1,6 +1,6 @@
 use std::{collections::BTreeMap, mem::take, path::PathBuf, sync::Arc};
 
-use corredo::popovers::{MenuItem, MenuRow, MenuRowContent, MenuRowEmphasis, MenuRowLayout};
+use corredo::popovers::{MenuItem, MenuRow, MenuRowContent, MenuRowLayout};
 use iced::{
     Alignment, Element, Subscription,
     widget::{Row, Space, row},
@@ -275,7 +275,7 @@ impl PanelNode for DockerEnginesGroup {
                         config.theme.font.icon_size_px,
                     ))
                     .value(Space::new())
-                    .toggles(self.state.toggles(config, MenuRowEmphasis::Plain)),
+                    .toggles(self.state.toggles(config)),
             )
             .view(layout, menu_metrics(config)),
             DrawPlacement::PanelItem => {

@@ -5,7 +5,7 @@ use std::{
 };
 
 use corredo::{
-    popovers::{MenuRow, MenuRowContent, MenuRowEmphasis, MenuRowLayout},
+    popovers::{MenuRow, MenuRowContent, MenuRowLayout},
     theming::text_color,
 };
 use iced::{
@@ -266,7 +266,7 @@ impl PanelNode for StorageSpaceGroup {
                     .value(
                         NodeValue::from(discovery).view(config, |_discovery| Space::new().into()),
                     )
-                    .toggles(self.discovery_state.toggles(config, MenuRowEmphasis::Plain)),
+                    .toggles(self.discovery_state.toggles(config)),
             )
             .view(layout, menu_metrics(config))
             .map(StorageSpaceMessage::DiscoveryState)])

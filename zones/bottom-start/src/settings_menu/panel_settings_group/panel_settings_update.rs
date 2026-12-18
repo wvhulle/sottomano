@@ -1,4 +1,4 @@
-use corredo::{popovers::MenuRowEmphasis, theming::text_color};
+use corredo::theming::text_color;
 use iced::{Element, Task};
 use sottomano_panel_nodes::{
     group_indicators::{
@@ -140,7 +140,7 @@ impl PanelNode for PanelSettingsGroup {
                     layout,
                     &self.name(),
                     Phosphor::Rows(Weight::Regular).into(),
-                    self.state.toggles(config, MenuRowEmphasis::Plain),
+                    self.state.toggles(config),
                 )
             }
             DrawPlacement::PanelItem => settings_panel_strip(

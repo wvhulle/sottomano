@@ -85,7 +85,7 @@ impl<Message> Widget<Message, Theme, iced::Renderer> for RadioMark {
             }
             .draw(
                 renderer,
-                knob_color(theme, self.response),
+                knob_color(theme, self.toggle_position, self.response),
                 QuadOutline::NONE,
             );
         }

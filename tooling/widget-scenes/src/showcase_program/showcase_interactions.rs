@@ -13,9 +13,7 @@ use sottomano_surfaces::{
     menu_handles::node_key::NodeKey,
 };
 
-use super::{
-    PRESS_REPLY_LATENCY, PendingFixtureReply, ShowcaseState, configured_theme, scheme_palette,
-};
+use super::{PRESS_REPLY_LATENCY, PendingFixtureReply, ShowcaseState, scheme_palette};
 use crate::{
     fixtures::press_replies,
     showcase_message::{ShowcaseInteraction, ShowcaseMessage},
@@ -41,7 +39,7 @@ impl ShowcaseState {
                     && scheme != self.appearance.scheme
                 {
                     self.appearance.scheme = scheme;
-                    self.theme = configured_theme(&scheme_palette(&self.config, scheme));
+                    self.config.theme.palette = scheme_palette(&self.config, scheme);
                 }
                 interaction_task
             }
@@ -134,7 +132,7 @@ impl ShowcaseState {
         preset: AppearancePreset,
     ) -> Task<ShowcaseMessage> {
         self.appearance = preset.applied_to(self.appearance);
-        self.theme = configured_theme(&scheme_palette(&self.config, self.appearance.scheme));
+        self.config.theme.palette = scheme_palette(&self.config, self.appearance.scheme);
         Task::none()
     }
 }

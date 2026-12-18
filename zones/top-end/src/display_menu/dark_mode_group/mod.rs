@@ -15,7 +15,7 @@ mod sqlite_dark_mode_schedule;
 use std::{ops::RangeInclusive, time::Duration};
 
 use corredo::{
-    popovers::{MenuItem, MenuRow, MenuRowContent, MenuRowEmphasis, MenuRowLayout},
+    popovers::{MenuItem, MenuRow, MenuRowContent, MenuRowLayout},
     theming::text_color,
 };
 use iced::{Alignment, Element, Subscription, Task, widget::row};
@@ -338,7 +338,7 @@ impl PanelNode for DarkModeGroup {
             DrawPlacement::MenuHeader(layout) | DrawPlacement::MenuRow(layout) => MenuRow::new(
                 MenuRowContent::new(self.name().to_string())
                     .icon(move |_engagement| icon_view(config))
-                    .toggles(self.state.toggles(config, MenuRowEmphasis::Plain)),
+                    .toggles(self.state.toggles(config)),
             )
             .view(layout, menu_metrics(config)),
             DrawPlacement::Handle(_) => icon_view(config),

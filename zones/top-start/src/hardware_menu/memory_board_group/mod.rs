@@ -2,7 +2,7 @@ use std::{collections::BTreeMap, iter, sync::Arc};
 
 use corredo::{
     engagement::Engagement,
-    popovers::{MenuItem, MenuRow, MenuRowContent, MenuRowEmphasis, MenuRowLayout},
+    popovers::{MenuItem, MenuRow, MenuRowContent, MenuRowLayout},
     theming::text_color,
 };
 use iced::{
@@ -323,7 +323,7 @@ impl PanelNode for MemoryBoardGroup {
                 MenuRowContent::new(self.name().to_string())
                     .icon(move |_engagement| icon_view(config))
                     .value(self.memory_usage.value_view(config))
-                    .toggles(self.state.toggles(config, MenuRowEmphasis::Plain)),
+                    .toggles(self.state.toggles(config)),
             )
             .view(layout, menu_metrics(config)),
             DrawPlacement::PanelItem => Row::with_children(

@@ -14,7 +14,7 @@ mod weather_rows;
 pub mod wind;
 
 use corredo::{
-    popovers::{MenuRow, MenuRowContent, MenuRowEmphasis},
+    popovers::{MenuRow, MenuRowContent},
     theming::text_color,
 };
 use iced::{Alignment, Element, Subscription, widget::row};
@@ -232,7 +232,7 @@ impl PanelNode for WeatherGroup {
                         clock,
                         DrawPlacement::Handle(Engagement::default()),
                     ))
-                    .toggles(self.state.toggles(config, MenuRowEmphasis::Plain)),
+                    .toggles(self.state.toggles(config)),
             )
             .view(layout, menu_metrics(config)),
             DrawPlacement::Handle(_) => row![

@@ -20,7 +20,7 @@ pub struct KaraokeLyricLine<'view> {
     line: &'view TimedLyricLine,
     playback: PlaybackPosition,
     font: &'view ResolvedFont,
-    colors: KaraokeColors<'view>,
+    colors: KaraokeColors,
 }
 
 impl<'view> KaraokeLyricLine<'view> {
@@ -29,7 +29,7 @@ impl<'view> KaraokeLyricLine<'view> {
         line: &'view TimedLyricLine,
         playback: PlaybackPosition,
         font: &'view ResolvedFont,
-        colors: KaraokeColors<'view>,
+        colors: KaraokeColors,
     ) -> Self {
         Self {
             line,

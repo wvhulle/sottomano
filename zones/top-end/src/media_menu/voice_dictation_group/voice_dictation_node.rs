@@ -1,6 +1,6 @@
 use corredo::{
     engagement::Engagement,
-    popovers::{MenuRow, MenuRowContent, MenuRowEmphasis},
+    popovers::{MenuRow, MenuRowContent},
 };
 use iced::{
     Alignment, Element, Subscription,
@@ -117,7 +117,7 @@ impl PanelNode for VoiceDictationGroup {
                         clock,
                         DrawPlacement::Handle(Engagement::default()),
                     ))
-                    .toggles(self.state.toggles(config, MenuRowEmphasis::Plain)),
+                    .toggles(self.state.toggles(config)),
             )
             .view(layout, menu_metrics(config)),
             DrawPlacement::PanelItem => {

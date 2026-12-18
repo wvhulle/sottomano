@@ -20,7 +20,7 @@ use self::{
     timeline_layout::{PixelRun, center_inside, glyphs_merged_by_time, marks_in_time_order},
     vertical_scale::{VerticalMetrics, VerticalScale},
 };
-use crate::theming::{TextFace, background_strong_color, text_color};
+use crate::theming::{TextFace, outline_color, text_color};
 
 const COMPACT_TEXT_ROWS: f32 = 1.2;
 const THIN_STROKE_PX: f32 = 2.5;
@@ -182,7 +182,7 @@ impl DurationTimeline {
         rail.stroke_gapped(
             frame,
             rail.whole_run,
-            rail_stroke(background_strong_color(theme), THIN_STROKE_PX),
+            rail_stroke(outline_color(theme), THIN_STROKE_PX),
         );
         for span in &self.spans {
             let stroke_width = match span.weight {

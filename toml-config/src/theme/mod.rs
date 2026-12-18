@@ -9,7 +9,7 @@ use serde::{Deserialize, Serialize};
 use crate::{
     spacing::Spacing,
     theme::{
-        base16_scheme::{Base16Schemes, PaletteVariants},
+        base16_scheme::Base16Schemes,
         font::{FontChoice, ResolvedFont},
         line_widths::LineWidths,
         palette::Palette,
@@ -31,7 +31,8 @@ pub struct ThemeChoice {
 #[derive(Debug, Clone)]
 pub struct Theme {
     pub palette: Palette,
-    pub palette_variants: PaletteVariants,
+    pub dark_palette: Palette,
+    pub light_palette: Palette,
     pub font: ResolvedFont,
     pub monospace_font: ResolvedFont,
     pub spacing: SpacingTokens,

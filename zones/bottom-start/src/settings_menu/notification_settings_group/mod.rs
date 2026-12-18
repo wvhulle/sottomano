@@ -1,5 +1,5 @@
 use corredo::{
-    popovers::{MenuItem, MenuRowEmphasis, MenuRowLayout},
+    popovers::{MenuItem, MenuRowLayout},
     theming::text_color,
 };
 use iced::{Element, Task};
@@ -223,7 +223,7 @@ impl PanelNode for NotificationSettingsGroup {
                     layout,
                     &self.name(),
                     Phosphor::Stack(Weight::Regular).into(),
-                    self.state.toggles(config, MenuRowEmphasis::Plain),
+                    self.state.toggles(config),
                 )
             }
             DrawPlacement::PanelItem => settings_panel_strip(

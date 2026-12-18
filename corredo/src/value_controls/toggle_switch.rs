@@ -6,8 +6,8 @@ use iced::{
 use crate::{
     quad_shapes::QuadOutline,
     theming::{
-        background_strong_color, background_weak_color, primary_color, primary_weak_color,
-        secondary_text_color, text_color, unlit_track_outline,
+        background_strong_color, background_weak_color, secondary_text_color, success_color,
+        text_color, unlit_track_outline,
     },
 };
 
@@ -87,7 +87,7 @@ fn switch_style(
     opacity: f32,
     outline_width: f32,
 ) -> toggler::Style {
-    let knob_color = knob_color(theme, response);
+    let knob_color = knob_color(theme, toggle_position, response);
     let track_outline = track_outline(theme, toggle_position, outline_width);
     toggler::Style {
         background: track_color(theme, toggle_position, response)
@@ -105,10 +105,18 @@ fn switch_style(
     }
 }
 
-pub(super) fn knob_color(theme: &Theme, response: SwitchResponse) -> Color {
-    match response {
-        SwitchResponse::Pressable => text_color(theme),
-        SwitchResponse::Inert => secondary_text_color(theme),
+pub(super) fn knob_color(
+    theme: &Theme,
+    toggle_position: TogglePosition,
+    response: SwitchResponse,
+) -> Color {
+    match (toggle_position, response) {
+        (TogglePosition::On, SwitchResponse::Pressable) => {
+            theme.extended_palette().success.base.text
+        }
+        (TogglePosition::On, SwitchResponse::Inert) => theme.extended_palette().success.weak.text,
+        (TogglePosition::Off, SwitchResponse::Pressable) => text_color(theme),
+        (TogglePosition::Off, SwitchResponse::Inert) => secondary_text_color(theme),
     }
 }
 
@@ -119,11 +127,11 @@ pub(super) fn track_color(
 ) -> Color {
     match response {
         SwitchResponse::Pressable => match toggle_position {
-            TogglePosition::On => primary_color(theme),
+            TogglePosition::On => success_color(theme),
             TogglePosition::Off => background_strong_color(theme),
         },
         SwitchResponse::Inert => match toggle_position {
-            TogglePosition::On => primary_weak_color(theme),
+            TogglePosition::On => theme.extended_palette().success.weak.color,
             TogglePosition::Off => background_weak_color(theme),
         },
     }

@@ -4,7 +4,6 @@ mod transition_effect_drawing;
 
 use std::{
     hash::{DefaultHasher, Hash, Hasher},
-    rc::Rc,
     slice,
 };
 
@@ -27,7 +26,7 @@ use self::{
 };
 use crate::{
     changing_text::TextEffects,
-    theming::{TextFace, ThemedColor, primary_color, text_color},
+    theming::{TextFace, text_color},
     transitions::MotionState,
 };
 
@@ -41,26 +40,26 @@ pub enum TextPresence {
 pub struct TransitionStyle {
     pub effects: TextEffects,
     pub presence: TextPresence,
-    pub highlight: fn(&iced::Theme) -> Color,
+    pub highlight: Color,
 }
 
-pub struct TransitioningText<'view, Message> {
+pub struct TransitioningText<'view, Message, Ink> {
     settled: Element<'view, Message>,
     text: String,
     identity: u64,
     style: TransitionStyle,
     font: Font,
     size: f32,
-    color: ThemedColor<'view>,
+    color: Ink,
 }
 
-impl<'view, Message> TransitioningText<'view, Message> {
+impl<'view, Message, Ink: Fn(&iced::Theme) -> Color> TransitioningText<'view, Message, Ink> {
     pub fn new(
         settled: impl Into<Element<'view, Message>>,
         text: String,
         style: TransitionStyle,
         face: TextFace,
-        color: impl Fn(&iced::Theme) -> Color + 'view,
+        color: Ink,
     ) -> Self {
         Self {
             settled: settled.into(),
@@ -69,7 +68,7 @@ impl<'view, Message> TransitioningText<'view, Message> {
             style,
             font: face.font,
             size: face.size_px,
-            color: Box::new(color),
+            color,
         }
     }
 
@@ -84,38 +83,32 @@ impl<'view, Message> TransitioningText<'view, Message> {
     }
 }
 
-pub struct AnimatedText<'view> {
+pub struct AnimatedText {
     text: String,
     identity: u64,
     style: TransitionStyle,
     face: TextFace,
-    color: Rc<dyn Fn(&iced::Theme) -> Color + 'view>,
+    color: fn(&iced::Theme) -> Color,
 }
 
-pub fn animated_text<'view>(text: impl Into<String>) -> AnimatedText<'view> {
+pub fn animated_text(text: impl Into<String>, highlight: Color) -> AnimatedText {
     AnimatedText {
         text: text.into(),
         identity: 0,
         style: TransitionStyle {
             effects: TextEffects::default(),
             presence: TextPresence::Shown,
-            highlight: primary_color,
+            highlight,
         },
         face: TextFace::default(),
-        color: Rc::new(text_color),
+        color: text_color,
     }
 }
 
-impl<'view> AnimatedText<'view> {
+impl AnimatedText {
     #[must_use]
     pub fn effects(mut self, effects: TextEffects) -> Self {
         self.style.effects = effects;
-        self
-    }
-
-    #[must_use]
-    pub fn highlight(mut self, highlight: fn(&iced::Theme) -> Color) -> Self {
-        self.style.highlight = highlight;
         self
     }
 
@@ -125,11 +118,8 @@ impl<'view> AnimatedText<'view> {
     }
 
     #[must_use]
-    pub fn color(self, color: impl Fn(&iced::Theme) -> Color + 'view) -> Self {
-        Self {
-            color: Rc::new(color),
-            ..self
-        }
+    pub fn color(self, color: fn(&iced::Theme) -> Color) -> Self {
+        Self { color, ..self }
     }
 
     #[must_use]
@@ -143,35 +133,32 @@ impl<'view> AnimatedText<'view> {
     }
 }
 
-impl<'view, Message: 'view> From<AnimatedText<'view>> for Element<'view, Message> {
-    fn from(animated: AnimatedText<'view>) -> Self {
-        let settled_color = Rc::clone(&animated.color);
+impl<'view, Message: 'view> From<AnimatedText> for Element<'view, Message> {
+    fn from(animated: AnimatedText) -> Self {
+        let color = animated.color;
         let settled = animated
             .face
             .text(animated.text.clone())
             .style(move |theme| text::Style {
-                color: Some(settled_color(theme)),
+                color: Some(color(theme)),
             });
-        let transition_color = animated.color;
-        TransitioningText::new(
-            settled,
-            animated.text,
-            animated.style,
-            animated.face,
-            move |theme| transition_color(theme),
-        )
-        .identified_by(&animated.identity)
-        .into()
+        TransitioningText::new(settled, animated.text, animated.style, animated.face, color)
+            .identified_by(&animated.identity)
+            .into()
     }
 }
 
-impl<'view, Message: 'view> From<TransitioningText<'view, Message>> for Element<'view, Message> {
-    fn from(text: TransitioningText<'view, Message>) -> Self {
+impl<'view, Message: 'view, Ink: Fn(&iced::Theme) -> Color + 'view>
+    From<TransitioningText<'view, Message, Ink>> for Element<'view, Message>
+{
+    fn from(text: TransitioningText<'view, Message, Ink>) -> Self {
         Element::new(text)
     }
 }
 
-impl<Message> Widget<Message, iced::Theme, iced::Renderer> for TransitioningText<'_, Message> {
+impl<Message, Ink: Fn(&iced::Theme) -> Color> Widget<Message, iced::Theme, iced::Renderer>
+    for TransitioningText<'_, Message, Ink>
+{
     fn tag(&self) -> tree::Tag {
         tree::Tag::of::<State>()
     }
@@ -216,7 +203,7 @@ impl<Message> Widget<Message, iced::Theme, iced::Renderer> for TransitioningText
         let area = settled.bounds();
         let text_colors = TextColors {
             text: (self.color)(theme),
-            highlight: (self.style.highlight)(theme),
+            highlight: self.style.highlight,
         };
         match &state.shown {
             ShownText::Placeholder => {

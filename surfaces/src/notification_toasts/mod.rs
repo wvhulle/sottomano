@@ -26,8 +26,9 @@ use corredo::{
     transitions::{MotionState, reveal},
 };
 use iced::{
-    Padding, Subscription, Theme,
+    Padding, Subscription,
     futures::{StreamExt, stream},
+    theme::palette::Extended,
     time::Instant,
 };
 use sottomano_compositor_model::compositor_requests::{
@@ -202,7 +203,7 @@ impl<Routed: Clone> NotificationLayer<Routed> {
         output: &str,
         icon_catalog: &'view IconCatalog,
         config: &'view Config,
-        theme: &'view Theme,
+        extended_palette: Extended,
         ToastSurfaceStyle {
             notification_appearance,
             panel_appearance,
@@ -233,7 +234,7 @@ impl<Routed: Clone> NotificationLayer<Routed> {
                         notif,
                         icon_catalog,
                         config,
-                        theme,
+                        extended_palette,
                         notification_appearance,
                         panel_appearance,
                         clock.wall,

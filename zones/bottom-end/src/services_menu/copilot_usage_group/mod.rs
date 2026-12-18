@@ -14,7 +14,7 @@ mod metered_quota;
 mod most_used_model;
 
 use corredo::{
-    popovers::{MenuItem, MenuRow, MenuRowContent, MenuRowEmphasis, MenuRowLayout},
+    popovers::{MenuItem, MenuRow, MenuRowContent, MenuRowLayout},
     theming::text_color,
 };
 use iced::{
@@ -321,7 +321,7 @@ impl PanelNode for CopilotUsageGroup {
                         clock,
                         DrawPlacement::Handle(Engagement::default()),
                     ))
-                    .toggles(self.state.toggles(config, MenuRowEmphasis::Plain)),
+                    .toggles(self.state.toggles(config)),
             )
             .view(layout, menu_metrics(config)),
             DrawPlacement::PanelItem => Row::with_children(

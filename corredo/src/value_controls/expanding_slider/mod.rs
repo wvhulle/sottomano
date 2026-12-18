@@ -59,10 +59,11 @@ pub enum SliderEffect {
     Write(ValueWrite),
 }
 
-pub struct SliderLook<'view> {
+#[derive(Clone, Copy)]
+pub struct SliderLook {
     pub icon_size_px: f32,
     pub stroke_width_px: f32,
-    pub accents: SliderAccents<'view>,
+    pub accents: SliderAccents,
 }
 
 type ElementPart<'view, Message> = Box<dyn Fn() -> Element<'view, Message> + 'view>;
@@ -71,7 +72,7 @@ pub struct ExpandingSliderParts<'view, Message> {
     pub collapsed: ElementPart<'view, Message>,
     pub face: ElementPart<'view, Message>,
     pub readout: ElementPart<'view, Message>,
-    pub look: Box<dyn Fn() -> SliderLook<'view> + 'view>,
+    pub look: Box<dyn Fn() -> SliderLook + 'view>,
     pub decorate:
         Box<dyn Fn(Element<'view, Message>, ExpansionState) -> Element<'view, Message> + 'view>,
     pub gap_px: f32,

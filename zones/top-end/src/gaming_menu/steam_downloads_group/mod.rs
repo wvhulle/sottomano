@@ -12,7 +12,7 @@ mod downloads_rows;
 mod entry_row_reconciling;
 
 use corredo::{
-    popovers::{MenuRow, MenuRowContent, MenuRowEmphasis},
+    popovers::{MenuRow, MenuRowContent},
     press_actions::MouseGesture,
     theming::text_color,
 };
@@ -210,7 +210,7 @@ impl PanelNode for SteamDownloadsGroup {
                 MenuRowContent::new(self.name().to_string())
                     .icon(move |_engagement| self.icon_view(config))
                     .value(headline)
-                    .toggles(self.state.toggles(config, MenuRowEmphasis::Plain)),
+                    .toggles(self.state.toggles(config)),
             )
             .view(layout, menu_metrics(config)),
             DrawPlacement::PanelItem => {

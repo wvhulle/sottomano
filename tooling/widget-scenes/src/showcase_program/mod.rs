@@ -97,6 +97,9 @@ impl ShowcaseProgram {
     }
 
     fn with_pacing(config: &Config, pacing: Pacing, start: Clock) -> Self {
+        let mut config = config.clone();
+        config.theme.light_palette = Palette::light();
+        let config = &config;
         let backdrop_photos = BackdropPhotos::decoded();
         let presets = SCENES
             .iter()
@@ -133,7 +136,6 @@ pub struct ShowcaseState {
     desktop_entries: DesktopEntries,
     favicons: Favicons,
     controller_artwork: ControllerArtwork,
-    theme: Theme,
     group: ShowcasedGroup,
     group_menus: NodeStates,
     hover_card: HoverCardHost,
@@ -160,6 +162,9 @@ impl ShowcaseState {
         clock: Clock,
     ) -> (Self, Task<ShowcaseMessage>) {
         let appearance = recorded_look();
+        let mut config = config.clone();
+        config.theme.palette = scheme_palette(&config, appearance.scheme);
+        let config = &config;
         point_generic_font_families_at(&config.theme);
         let hover_card = HoverCardHost::default();
         let mut group = (scene.group)(config, clock);
@@ -206,7 +211,6 @@ impl ShowcaseState {
             desktop_entries: DesktopEntries::default(),
             favicons: Favicons::default(),
             controller_artwork: ControllerArtwork::decoded(),
-            theme: configured_theme(&scheme_palette(config, appearance.scheme)),
             group,
             group_menus,
             hover_card,
@@ -338,7 +342,7 @@ impl Program for ShowcaseProgram {
     }
 
     fn theme(&self, state: &ShowcaseState, _window: window::Id) -> Option<Theme> {
-        Some(state.theme.clone())
+        Some(configured_theme(&state.config.theme.palette))
     }
 
     fn style(&self, _state: &ShowcaseState, theme: &Theme) -> Style {
@@ -349,9 +353,9 @@ impl Program for ShowcaseProgram {
     }
 }
 
-fn scheme_palette(config: &Config, scheme: ColorMode) -> Palette {
+pub(super) fn scheme_palette(config: &Config, scheme: ColorMode) -> Palette {
     match scheme {
-        ColorMode::Dark => config.theme.palette.clone(),
-        ColorMode::Light => Palette::light(),
+        ColorMode::Dark => config.theme.dark_palette.clone(),
+        ColorMode::Light => config.theme.light_palette.clone(),
     }
 }

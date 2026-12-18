@@ -11,7 +11,7 @@ mod focus_tracking;
 mod sqlite_focus_spans;
 
 use chrono::{DateTime, Utc};
-use corredo::popovers::{MenuItem, MenuRow, MenuRowContent, MenuRowEmphasis, MenuRowLayout};
+use corredo::popovers::{MenuItem, MenuRow, MenuRowContent, MenuRowLayout};
 use iced::{Alignment, Element, Subscription, Task, widget::row};
 use sottomano_panel_nodes::group_indicators::node_tree::{
     AlertDeclaration, DrawPlacement, GroupState, IndicatorState, NodeAction, NodeStateMessage,
@@ -223,7 +223,7 @@ impl PanelNode for SessionFocusGroup {
                 MenuRowContent::new(self.name().to_string())
                     .icon(move |_engagement| FocusSessionRun::icon_view(config, focus_state, clock))
                     .value(FocusSessionRun::value_view(config, focus_state, clock))
-                    .toggles(self.state.toggles(config, MenuRowEmphasis::Plain)),
+                    .toggles(self.state.toggles(config)),
             )
             .view(layout, menu_metrics(config)),
             DrawPlacement::Handle(_) => row![

@@ -1,7 +1,7 @@
 use std::borrow::Cow;
 
 use corredo::{
-    popovers::{MenuItem, MenuRow, MenuRowContent, MenuRowEmphasis, MenuRowLayout},
+    popovers::{MenuItem, MenuRow, MenuRowContent, MenuRowLayout},
     press_actions::MouseGesture,
     theming::text_color,
 };
@@ -325,7 +325,7 @@ impl PanelNode for AppearancePresetsGroup {
                     layout,
                     &self.name(),
                     Phosphor::Palette(Weight::Regular).into(),
-                    self.state.toggles(config, MenuRowEmphasis::Plain),
+                    self.state.toggles(config),
                 )
             }
             DrawPlacement::PanelItem => settings_panel_strip(

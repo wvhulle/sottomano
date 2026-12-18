@@ -13,7 +13,7 @@ use super::{
     timeline_layout::{PixelRun, runs_around_gaps},
 };
 use crate::theming::{
-    background_strong_color, danger_color, primary_color, secondary_text_color, warning_color,
+    danger_color, outline_color, secondary_text_color, success_color, warning_color,
 };
 
 #[derive(Debug, Clone, Copy)]
@@ -93,9 +93,9 @@ pub(super) fn rail_stroke(color: Color, width: f32) -> Stroke<'static> {
 
 pub(super) fn ink_color(ink: SpanInk, theme: &Theme) -> Color {
     match ink {
-        SpanInk::Faint => background_strong_color(theme),
+        SpanInk::Faint => outline_color(theme),
         SpanInk::Strong => secondary_text_color(theme),
-        SpanInk::Accent => primary_color(theme),
+        SpanInk::Accent => success_color(theme),
         SpanInk::Warning => warning_color(theme),
         SpanInk::Critical => danger_color(theme),
     }

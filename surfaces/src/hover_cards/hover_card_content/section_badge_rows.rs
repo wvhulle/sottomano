@@ -3,10 +3,10 @@ use std::time::{Duration, Instant};
 use corredo::{
     gauges::CountdownDial,
     press_actions::flash_on_press_text,
-    theming::{danger_color, secondary_text_color, success_shades},
+    theming::{danger_color, secondary_text_color},
 };
 use iced::{
-    Element,
+    Color, Element,
     alignment::Vertical,
     mouse::Interaction,
     widget::{Text, row, text},
@@ -109,8 +109,8 @@ impl HoverCardContent<'_> {
                 (),
                 |()| PopupMessage::RefreshHoveredIndicator,
                 self.config.theme.line_widths.outlines_and_dividers,
+                Color::from(self.config.theme.palette.highlight.components),
             )
-            .accent(success_shades)
             .hold(self.config.hover_cards.copy_flash_duration)
             .interaction(Interaction::Pointer),
         )

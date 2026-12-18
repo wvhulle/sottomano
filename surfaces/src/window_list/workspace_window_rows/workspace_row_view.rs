@@ -247,7 +247,7 @@ fn pill_view<'view>(
         .filter(|(_, window_slot)| window_slot.urgency_marking() == UrgencyMarking::Tile)
         .map(|(position_in_pill, _)| SlotAlarm {
             position: position_in_pill,
-            color: Box::new(danger_color),
+            color: danger_color,
         })
         .collect();
     let ungrouped_slot_look = match row_layout {

@@ -6,7 +6,9 @@ is in [Architecture](architecture.md); the rules are in [Style](style.md).
 
 ## Building and checking
 
-- `cargo r` for a debug run.
+- `systemctl --user stop sottomano && cargo r` for a debug run in place of the
+  installed bar. Stop the service first so the debug build takes over its D-Bus
+  names.
 - `cargo clippy --workspace --all-targets` before committing.
 - `nix fmt`, or `treefmt` in the devshell, formats Rust and Nix.
 - The devshell installs a pre-commit hook that runs treefmt and the ast-grep

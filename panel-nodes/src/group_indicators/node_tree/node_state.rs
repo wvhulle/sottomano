@@ -2,6 +2,7 @@ use std::{borrow::Cow, sync::Arc};
 
 use corredo::{
     popovers::{MenuItem, MenuRowEmphasis, NestedMenuOpenTrigger, anchor_marker},
+    theming::{secondary_text_color, text_color},
     transitions::ExpansionState,
 };
 use iced::{
@@ -235,7 +236,6 @@ impl PinState {
 
 fn toggle_slots<'node, Message: From<NodeStateMessage> + Clone + 'node>(
     config: &Config,
-    emphasis: MenuRowEmphasis,
     alerting: AlertDeclaration,
     watch: AlertWatch,
     pinning: IndicatorPinning,
@@ -247,34 +247,35 @@ fn toggle_slots<'node, Message: From<NodeStateMessage> + Clone + 'node>(
     let bell_slot = match alerting {
         AlertDeclaration::Undeclared => empty_slot(),
         AlertDeclaration::Declared => {
-            let (bell_glyph, bell_color) = match watch {
-                AlertWatch::Watched => (Phosphor::BellRinging(Weight::Fill), emphasis.text_color()),
-                AlertWatch::Unwatched => (
-                    Phosphor::Bell(Weight::Regular),
-                    emphasis.secondary_glyph_color(),
+            let toggle_watch = Message::from(NodeStateMessage::Change(NodeStateChange::SetWatch(
+                watch.toggled(),
+            )));
+            match watch {
+                AlertWatch::Watched => glyph_button(
+                    Phosphor::BellRinging(Weight::Fill),
+                    icon_size_px,
+                    text_color,
+                    toggle_watch,
                 ),
-            };
-            glyph_button(
-                bell_glyph,
-                icon_size_px,
-                bell_color,
-                Message::from(NodeStateMessage::Change(NodeStateChange::SetWatch(
-                    watch.toggled(),
-                ))),
-            )
+                AlertWatch::Unwatched => glyph_button(
+                    Phosphor::Bell(Weight::Regular),
+                    icon_size_px,
+                    secondary_text_color,
+                    toggle_watch,
+                ),
+            }
         }
     };
     let pin_slot = match (pinning, pin) {
         (IndicatorPinning::Unpinnable, _) => empty_slot(),
         (IndicatorPinning::ForcedByConfig { .. }, _) => {
-            IconGlyph::from(Phosphor::LockSimple(Weight::Fill))
-                .view(icon_size_px, emphasis.text_color())
+            IconGlyph::from(Phosphor::LockSimple(Weight::Fill)).view(icon_size_px, text_color)
         }
         (IndicatorPinning::Pinnable, PinState::Pinned) => anchor_marker(
             glyph_button(
                 Phosphor::PushPin(Weight::Fill),
                 icon_size_px,
-                emphasis.text_color(),
+                text_color,
                 Message::from(NodeStateMessage::Change(NodeStateChange::TogglePin)),
             ),
             pin_entry,
@@ -283,7 +284,7 @@ fn toggle_slots<'node, Message: From<NodeStateMessage> + Clone + 'node>(
             glyph_button(
                 Phosphor::PushPin(Weight::Regular),
                 icon_size_px,
-                emphasis.secondary_glyph_color(),
+                secondary_text_color,
                 Message::from(NodeStateMessage::Change(NodeStateChange::TogglePin)),
             ),
             pin_entry,
@@ -508,7 +509,6 @@ impl IndicatorState {
     ) -> [Element<'node, Message>; 2] {
         toggle_slots(
             config,
-            self.emphasis(group),
             self.alerting,
             self.effective_watch(group),
             self.pinning,
@@ -662,7 +662,6 @@ impl GroupState {
     pub fn toggles<'node, Message: From<NodeStateMessage> + Clone + 'node>(
         &self,
         config: &Config,
-        emphasis: MenuRowEmphasis,
     ) -> [Element<'node, Message>; 2] {
         let watch = match self.watch {
             WatchSetting::Set(watch) => watch,
@@ -670,7 +669,6 @@ impl GroupState {
         };
         toggle_slots(
             config,
-            emphasis,
             self.alerting,
             watch,
             IndicatorPinning::Pinnable,

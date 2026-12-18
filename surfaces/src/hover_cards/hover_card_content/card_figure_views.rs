@@ -2,13 +2,10 @@ use std::rc::Rc;
 
 use corredo::{
     data_tables::GroupedTableStyle,
-    theming::{
-        background_strong_color, primary_color, primary_shades, secondary_text_color,
-        success_shades,
-    },
+    theming::{primary_color, secondary_text_color},
 };
 use iced::{
-    Element,
+    Color, Element,
     advanced::text::LineHeight,
     alignment::Vertical,
     font::Style as FontStyle,
@@ -66,8 +63,8 @@ impl HoverCardContent<'_> {
             wrapping: Wrapping::WordOrGlyph,
             locale: self.config.calendar.locale,
             now: self.clock.utc(),
-            flash: success_shades,
-            link: primary_shades,
+            flash: Color::from(self.config.theme.palette.highlight.components),
+            link: Color::from(self.config.theme.palette.link.components),
             hint: secondary_text_color,
             transition: self.transition(self.presence),
             copy_flash: self.config.hover_cards.copy_flash_duration,
@@ -106,7 +103,7 @@ impl HoverCardContent<'_> {
             omitted_count: Rc::new(move |omitted_count| {
                 omitted_key_view.key(
                     ValueCell::from(format!("{omitted_count} more")),
-                    background_strong_color,
+                    secondary_text_color,
                 )
             }),
             heading: Rc::new(move |label| column_heading(&heading_font, label.to_owned()).into()),
@@ -114,6 +111,7 @@ impl HoverCardContent<'_> {
             column_gap_px: self.config.theme.spacing.group_gap,
             row_spacing_px: self.config.theme.spacing.item_gap,
             separator_width_px: self.config.theme.line_widths.outlines_and_dividers,
+            continuation_dot_color: Color::from(self.config.theme.palette.outline.components),
         }
     }
 

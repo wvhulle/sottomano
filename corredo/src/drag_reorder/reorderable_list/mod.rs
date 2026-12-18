@@ -26,30 +26,27 @@ use slot_marking::{GroupedSlots, SlotMarking};
 use travelling_highlight::{HighlightMark, HighlightTarget, HighlightedSlot, TravellingHighlight};
 use ungrouped_tiles::UngroupedTiles;
 
-use crate::{
-    drag_reorder::{
-        DragActivity, DragEvent, DragView,
-        slot_group::{SlotGroup, SlotTileInset},
-        wheel_stepper::{WheelStep, WheelStepper},
-    },
-    theming::ThemedColor,
+use crate::drag_reorder::{
+    DragActivity, DragEvent, DragView,
+    slot_group::{SlotGroup, SlotTileInset},
+    wheel_stepper::{WheelStep, WheelStepper},
 };
 
 const DEFAULT_INDICATOR_MOTION: Duration = Duration::from_millis(160);
 const DEFAULT_GROUP_GAP_PX: f32 = 4.0;
 
-pub enum UngroupedSlotLook<'view> {
+pub enum UngroupedSlotLook {
     EdgeBand,
     RestingTile {
         tile_inset: SlotTileInset,
-        resting_color: ThemedColor<'view>,
+        resting_color: fn(&Theme) -> Color,
     },
     BareTile {
         tile_inset: SlotTileInset,
     },
 }
 
-impl UngroupedSlotLook<'_> {
+impl UngroupedSlotLook {
     pub(super) fn tile_inset(&self) -> Option<SlotTileInset> {
         match self {
             UngroupedSlotLook::EdgeBand => None,
@@ -83,25 +80,21 @@ pub fn reorderable_list<'view, Message: 'view, SlotKey: Copy + Eq + Hash + 'stat
     }
 }
 
-pub struct SlotAlarm<'view> {
+pub struct SlotAlarm {
     pub position: usize,
-    pub color: ThemedColor<'view>,
+    pub color: fn(&Theme) -> Color,
 }
 
-enum SlotHighlighting<'view, SlotKey> {
+enum SlotHighlighting<SlotKey> {
     Unhighlighted,
     Highlighted {
         key: SlotKey,
-        color: ThemedColor<'view>,
+        color: fn(&Theme) -> Color,
     },
 }
 
-impl<'view, SlotKey: PartialEq> SlotHighlighting<'view, SlotKey> {
-    fn target_among(
-        self,
-        keys: &[SlotKey],
-        slot_marks: &[HighlightMark],
-    ) -> HighlightTarget<'view> {
+impl<SlotKey: PartialEq> SlotHighlighting<SlotKey> {
+    fn target_among(self, keys: &[SlotKey], slot_marks: &[HighlightMark]) -> HighlightTarget {
         let SlotHighlighting::Highlighted { key, color } = self else {
             return HighlightTarget::Unhighlighted;
         };
@@ -128,9 +121,9 @@ pub struct ReorderableList<'view, Message, SlotKey> {
     spacing: f32,
     motion: Duration,
     indicator_thickness: f32,
-    highlighting: SlotHighlighting<'view, SlotKey>,
-    ungrouped_slot_look: UngroupedSlotLook<'view>,
-    alarms: Vec<SlotAlarm<'view>>,
+    highlighting: SlotHighlighting<SlotKey>,
+    ungrouped_slot_look: UngroupedSlotLook,
+    alarms: Vec<SlotAlarm>,
     groups: Vec<SlotGroup<'view, Message>>,
     group_gap: f32,
     frame_corners: Radius,
@@ -161,26 +154,22 @@ impl<'view, Message, SlotKey> ReorderableList<'view, Message, SlotKey> {
     }
 
     #[must_use]
-    pub fn highlight(
-        mut self,
-        highlighted_key: SlotKey,
-        color: impl Fn(&Theme) -> Color + 'view,
-    ) -> Self {
+    pub fn highlight(mut self, highlighted_key: SlotKey, color: fn(&Theme) -> Color) -> Self {
         self.highlighting = SlotHighlighting::Highlighted {
             key: highlighted_key,
-            color: Box::new(color),
+            color,
         };
         self
     }
 
     #[must_use]
-    pub fn ungrouped_slot_look(mut self, look: UngroupedSlotLook<'view>) -> Self {
+    pub fn ungrouped_slot_look(mut self, look: UngroupedSlotLook) -> Self {
         self.ungrouped_slot_look = look;
         self
     }
 
     #[must_use]
-    pub fn alarms(mut self, alarms: Vec<SlotAlarm<'view>>) -> Self {
+    pub fn alarms(mut self, alarms: Vec<SlotAlarm>) -> Self {
         self.alarms = alarms;
         self
     }

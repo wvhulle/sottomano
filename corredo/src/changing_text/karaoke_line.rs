@@ -16,7 +16,7 @@ use iced::{
 use unicode_segmentation::UnicodeSegmentation;
 
 use crate::{
-    theming::{TextFace, ThemedColor},
+    theming::TextFace,
     transitions::{MotionState, RedrawClock},
 };
 
@@ -35,9 +35,10 @@ pub enum SweepMotion {
     Held,
 }
 
-pub struct KaraokeColors<'view> {
-    pub sung: ThemedColor<'view>,
-    pub unsung: ThemedColor<'view>,
+#[derive(Clone, Copy)]
+pub struct KaraokeColors {
+    pub sung: fn(&iced::Theme) -> Color,
+    pub unsung: fn(&iced::Theme) -> Color,
 }
 
 pub struct KaraokeLine<'view> {
@@ -47,7 +48,7 @@ pub struct KaraokeLine<'view> {
     sampled_at: Instant,
     font: Font,
     size: f32,
-    colors: KaraokeColors<'view>,
+    colors: KaraokeColors,
 }
 
 #[derive(Clone, PartialEq)]
@@ -71,7 +72,7 @@ impl<'view> KaraokeLine<'view> {
         motion: SweepMotion,
         sampled_at: Instant,
         face: TextFace,
-        colors: KaraokeColors<'view>,
+        colors: KaraokeColors,
     ) -> Self {
         Self {
             text,

@@ -1,19 +1,19 @@
 use std::ops::Range;
 
 use iced::{
-    Element, Rectangle,
+    Color, Element, Rectangle, Theme,
     advanced::renderer,
     border::{Border, Radius},
 };
 
-use crate::{orientation::Axis, theming::ThemedColor};
+use crate::orientation::Axis;
 
 pub struct SlotGroup<'view, Message> {
     pub positions: Range<usize>,
     pub heading: Element<'view, Message>,
-    pub enclosure_color: ThemedColor<'view>,
-    pub inner_color: ThemedColor<'view>,
-    pub highlight_color: ThemedColor<'view>,
+    pub enclosure_color: fn(&Theme) -> Color,
+    pub inner_color: fn(&Theme) -> Color,
+    pub highlight_color: fn(&Theme) -> Color,
     pub enclosure_thickness: f32,
     pub enclosure_radius: f32,
 }

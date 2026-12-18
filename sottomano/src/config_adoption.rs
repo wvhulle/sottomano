@@ -4,9 +4,7 @@ use iced::{Task, font};
 use sottomano_compositor_model::compositor_backend::CompositorBackend;
 use sottomano_surfaces::{
     notification_toasts::{ongoing_toast::OngoingKey, toast_updates::StoppedChangeWatch},
-    shell_theme::{
-        configured_theme::configured_theme, themed_text::point_generic_font_families_at,
-    },
+    shell_theme::themed_text::point_generic_font_families_at,
 };
 use sottomano_system_readings::{
     blocking_background_work::blocking, source_loops::ChangeWatchFailure,
@@ -31,6 +29,15 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
         self.typing_under_cards
             .adopt_config(&config.overlay_surfaces);
         let previous = mem::replace(&mut self.config, config);
+        let current_scheme = self
+            .panel_contents
+            .panel_menus
+            .top_end
+            .display
+            .dark_mode_group
+            .published_status
+            .scheme;
+        self.retheme_for_scheme(current_scheme);
         let pairing_restarted =
             if previous.output_windows.agents == self.config.output_windows.agents {
                 Task::none()
@@ -41,16 +48,6 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
             self.panel_contents
                 .reheat_switch_heat(&self.config, &self.compositor, self.clock);
         let reheated = self.apply_node_action(reheat_action);
-        self.theme = configured_theme(&self.config.theme.palette);
-        let current_scheme = self
-            .panel_contents
-            .panel_menus
-            .top_end
-            .display
-            .dark_mode_group
-            .published_status
-            .scheme;
-        self.retheme_for_scheme(current_scheme);
         Task::batch([
             self.notifications
                 .withdraw_ongoing(&OngoingKey::ConfigFile, &self.config, self.clock.instant)

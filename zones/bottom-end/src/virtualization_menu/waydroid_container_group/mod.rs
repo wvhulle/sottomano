@@ -9,7 +9,7 @@ use sottomano_system_readings::{Source, system_protocol_clients::dbus_desktop_bu
 mod waydroid_rows;
 mod waydroid_session_row;
 
-use corredo::popovers::{MenuItem, MenuRow, MenuRowContent, MenuRowEmphasis, MenuRowLayout};
+use corredo::popovers::{MenuItem, MenuRow, MenuRowContent, MenuRowLayout};
 use iced::{
     Alignment, Element, Subscription,
     widget::{Row, Space},
@@ -232,7 +232,7 @@ impl PanelNode for WaydroidContainerGroup {
                         config.theme.font.icon_size_px,
                     ))
                     .value(Space::new())
-                    .toggles(self.state.toggles(config, MenuRowEmphasis::Plain)),
+                    .toggles(self.state.toggles(config)),
             )
             .view(layout, menu_metrics(config)),
             DrawPlacement::PanelItem => {

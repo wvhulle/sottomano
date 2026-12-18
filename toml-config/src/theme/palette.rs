@@ -1,27 +1,36 @@
-use color::{AlphaColor, Srgb};
-use serde::{Deserialize, Serialize};
+use color::{AlphaColor, DynamicColor, OpaqueColor, Srgb};
+use serde::{
+    Deserialize, Serialize,
+    de::{Error as DeserializeError, Unexpected},
+};
 
 #[derive(Debug, Clone, Deserialize, Serialize)]
 #[serde(default, deny_unknown_fields, rename_all = "snake_case")]
 pub struct Palette {
     #[serde(with = "css_color")]
-    pub background: AlphaColor<Srgb>,
+    pub background: OpaqueColor<Srgb>,
     #[serde(with = "css_color")]
-    pub text: AlphaColor<Srgb>,
+    pub text: OpaqueColor<Srgb>,
     #[serde(with = "css_color")]
-    pub primary: AlphaColor<Srgb>,
+    pub primary: OpaqueColor<Srgb>,
     #[serde(with = "css_color")]
-    pub success: AlphaColor<Srgb>,
+    pub success: OpaqueColor<Srgb>,
     #[serde(with = "css_color")]
-    pub warning: AlphaColor<Srgb>,
+    pub warning: OpaqueColor<Srgb>,
     #[serde(with = "css_color")]
-    pub danger: AlphaColor<Srgb>,
+    pub danger: OpaqueColor<Srgb>,
     #[serde(with = "css_color")]
-    pub background_weak: AlphaColor<Srgb>,
+    pub background_weak: OpaqueColor<Srgb>,
     #[serde(with = "css_color")]
-    pub background_strong: AlphaColor<Srgb>,
+    pub background_strong: OpaqueColor<Srgb>,
     #[serde(with = "css_color")]
-    pub secondary: AlphaColor<Srgb>,
+    pub secondary: OpaqueColor<Srgb>,
+    #[serde(with = "css_color")]
+    pub outline: OpaqueColor<Srgb>,
+    #[serde(with = "css_color")]
+    pub link: OpaqueColor<Srgb>,
+    #[serde(with = "css_color")]
+    pub highlight: OpaqueColor<Srgb>,
 }
 
 impl Default for Palette {
@@ -36,6 +45,9 @@ impl Default for Palette {
             background_weak: css("#202229"),
             background_strong: css("#3e4b59"),
             secondary: css("#bfbdb6"),
+            outline: css("#565b66"),
+            link: css("#59c2ff"),
+            highlight: css("#d2a6ff"),
         }
     }
 }
@@ -53,31 +65,48 @@ impl Palette {
             background_weak: css("#eceff1"),
             background_strong: css("#d3d7db"),
             secondary: css("#8a9199"),
+            outline: css("#adaeb1"),
+            link: css("#399ee6"),
+            highlight: css("#a37acc"),
         }
     }
 }
 
-fn css(css_color_text: &str) -> AlphaColor<Srgb> {
-    in_srgb(color::parse_color(css_color_text).expect("invalid default color"))
+fn css(css_color_text: &str) -> OpaqueColor<Srgb> {
+    let parsed = color::parse_color(css_color_text).expect("invalid default color");
+    in_srgb(parsed).discard_alpha()
 }
 
-fn in_srgb(dynamic: color::DynamicColor) -> AlphaColor<Srgb> {
+fn in_srgb(dynamic: DynamicColor) -> AlphaColor<Srgb> {
     dynamic
         .convert(color::ColorSpaceTag::Srgb)
         .to_alpha_color::<Srgb>()
 }
 
+fn parsed_css_color<Failure: DeserializeError>(
+    css_color_text: &str,
+) -> Result<OpaqueColor<Srgb>, Failure> {
+    let parsed = css_color_text
+        .parse::<DynamicColor>()
+        .map_err(Failure::custom)?;
+    let (opaque, alpha) = in_srgb(parsed).split();
+    if alpha < 1.0 {
+        return Err(Failure::invalid_value(
+            Unexpected::Str(css_color_text),
+            &"an opaque color",
+        ));
+    }
+    Ok(opaque)
+}
+
 mod css_color {
-    use std::str::FromStr;
+    use color::{OpaqueColor, Srgb};
+    use serde::{Deserialize, Deserializer, Serializer};
 
-    use color::{AlphaColor, Srgb};
-    use serde::{Deserialize, Deserializer, Serializer, de::Error as _};
+    use super::parsed_css_color;
 
-    use super::in_srgb;
-
-    #[allow(clippy::trivially_copy_pass_by_ref)]
     pub fn serialize<S: Serializer>(
-        srgb: &AlphaColor<Srgb>,
+        srgb: &OpaqueColor<Srgb>,
         serializer: S,
     ) -> Result<S::Ok, S::Error> {
         serializer.collect_str(&format_args!("{:x}", srgb.to_rgba8()))
@@ -85,10 +114,27 @@ mod css_color {
 
     pub fn deserialize<'de, D: Deserializer<'de>>(
         deserializer: D,
-    ) -> Result<AlphaColor<Srgb>, D::Error> {
-        let css_color_text = String::deserialize(deserializer)?;
-        color::DynamicColor::from_str(&css_color_text)
-            .map(in_srgb)
-            .map_err(D::Error::custom)
+    ) -> Result<OpaqueColor<Srgb>, D::Error> {
+        parsed_css_color(&String::deserialize(deserializer)?)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::Palette;
+
+    #[test]
+    fn a_translucent_palette_color_is_rejected() {
+        toml::from_str::<Palette>("background = \"#0b0e1480\"").unwrap_err();
+    }
+
+    #[test]
+    fn an_opaque_palette_color_round_trips_without_alpha() {
+        let palette = toml::from_str::<Palette>("background = \"#0b0e14ff\"").unwrap();
+        let serialized = toml::to_string(&palette).unwrap();
+        assert!(
+            serialized.contains("background = \"#0b0e14\""),
+            "{serialized}"
+        );
     }
 }

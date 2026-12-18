@@ -42,13 +42,10 @@ enum SlotTone {
 }
 
 impl SlotTone {
-    fn tint(
-        self,
-        regular: impl Fn(&Theme) -> Color + Copy + 'static,
-    ) -> impl Fn(&Theme) -> Color + Copy + 'static {
-        move |theme| match self {
-            SlotTone::Regular => regular(theme),
-            SlotTone::Dragged => background_strong_color(theme),
+    fn tint(self, regular: fn(&Theme) -> Color) -> fn(&Theme) -> Color {
+        match self {
+            SlotTone::Regular => regular,
+            SlotTone::Dragged => background_strong_color,
         }
     }
 }
@@ -251,7 +248,7 @@ impl<'snapshot> WorkspaceSlot<'snapshot> {
                 .all_windows()
                 .find(|window_entry| window_entry.id == window)
                 .map(|window_entry| SegmentMarker {
-                    color: Box::new(primary_color),
+                    color: primary_color,
                     length: window_marker_length(window_entry),
                 }),
             WindowArrival::NotAwaited => None,
@@ -262,7 +259,7 @@ impl<'snapshot> WorkspaceSlot<'snapshot> {
             .windows_on_workspace(self.workspace.id)
             .iter()
             .map(|window_entry| SegmentMarker {
-                color: Box::new(tone.tint(window_marker_color(window_entry, secondary_text_color))),
+                color: tone.tint(window_marker_color(window_entry, secondary_text_color)),
                 length: window_marker_length(window_entry),
             })
             .chain(incoming)

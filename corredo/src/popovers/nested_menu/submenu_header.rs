@@ -10,6 +10,7 @@ use crate::{
         PublishedRegions,
         menu_row::{RowHoverReaction, SatelliteReach},
     },
+    theming::secondary_text_color,
     transitions::ExpansionState,
 };
 
@@ -84,13 +85,12 @@ where
             SubmenuContents::Entries => submenu_header_emphasis(layout, expansion_state),
             SubmenuContents::Nothing => MenuRowEmphasis::Unavailable,
         };
-        let caret_color = emphasis.secondary_glyph_color();
         let caret = |pointing| {
             let shown_pointing = match submenu_contents {
                 SubmenuContents::Entries => pointing,
                 SubmenuContents::Nothing => CaretPointing::Nowhere,
             };
-            (self.caret)(shown_pointing, caret_color)
+            (self.caret)(shown_pointing, secondary_text_color)
         };
         let (leading, trailing) = match (layout, self.chrome.orientation.direction, expansion_state)
         {

@@ -1,20 +1,20 @@
-use iced::{Theme, advanced::Renderer as _};
+use iced::{Color, Theme, advanced::Renderer as _};
 
 use super::slot_underlay::{PaintedRow, SlotPainter};
-use crate::{drag_reorder::slot_group::SlotTileInset, orientation::Axis, theming::ThemedColor};
+use crate::{drag_reorder::slot_group::SlotTileInset, orientation::Axis};
 
-pub(super) struct AlarmTile<'view> {
+pub(super) struct AlarmTile {
     pub(super) slot_position: usize,
     pub(super) tile_inset: SlotTileInset,
-    pub(super) color: ThemedColor<'view>,
+    pub(super) color: fn(&Theme) -> Color,
 }
 
-pub(super) struct AlarmTiles<'view> {
+pub(super) struct AlarmTiles {
     pub(super) pager_axis: Axis,
-    pub(super) alarm_tiles: Vec<AlarmTile<'view>>,
+    pub(super) alarm_tiles: Vec<AlarmTile>,
 }
 
-impl SlotPainter for AlarmTiles<'_> {
+impl SlotPainter for AlarmTiles {
     type PainterState = ();
 
     fn draw_under(

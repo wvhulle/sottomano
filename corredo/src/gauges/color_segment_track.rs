@@ -1,5 +1,5 @@
 use iced::{
-    Border, Element, Length, Point, Rectangle, Size, Theme,
+    Border, Color, Element, Length, Point, Rectangle, Size, Theme,
     advanced::{
         Layout, Renderer as _, Widget,
         layout::{Limits, Node},
@@ -10,10 +10,10 @@ use iced::{
     mouse::Cursor,
 };
 
-use crate::{orientation::Axis, theming::ThemedColor};
+use crate::orientation::Axis;
 
 pub struct SegmentMarker {
-    pub color: ThemedColor<'static>,
+    pub color: fn(&Theme) -> Color,
     pub length: f32,
 }
 

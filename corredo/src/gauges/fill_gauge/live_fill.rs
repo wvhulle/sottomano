@@ -1,16 +1,16 @@
 use iced::{Color, Element, Theme, widget::progress_bar};
 
-use crate::theming::{ThemedColor, pill_corners};
+use crate::theming::pill_corners;
 
-pub(super) struct LiveFill<'view> {
+pub(super) struct LiveFill {
     pub(super) reach: f32,
     pub(super) height: f32,
     pub(super) girth: f32,
-    pub(super) color: ThemedColor<'view>,
+    pub(super) color: fn(&Theme) -> Color,
 }
 
-impl<'view, Message: 'view> From<LiveFill<'view>> for Element<'view, Message> {
-    fn from(live: LiveFill<'view>) -> Self {
+impl<'view, Message: 'view> From<LiveFill> for Element<'view, Message> {
+    fn from(live: LiveFill) -> Self {
         let girth = live.girth;
         let color = live.color;
         progress_bar(0.0..=1.0, live.reach)

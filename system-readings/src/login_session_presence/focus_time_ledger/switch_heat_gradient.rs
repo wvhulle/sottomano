@@ -1,5 +1,5 @@
 use chrono::{DateTime, Utc};
-use color::{AlphaColor, Oklab, Srgb};
+use color::{Oklab, OpaqueColor, Srgb};
 use sottomano_compositor_model::compositor_styling_model::WindowHeat;
 use sottomano_toml_config::theme::palette::Palette;
 
@@ -10,7 +10,7 @@ const FIRST_HEATED_SWITCH: usize = 2;
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct HeatGradientStep {
     pub recent_switches: usize,
-    pub color: AlphaColor<Srgb>,
+    pub color: OpaqueColor<Srgb>,
 }
 
 impl Accounting<'_> {
@@ -52,7 +52,7 @@ impl Accounting<'_> {
     }
 
     #[allow(clippy::cast_precision_loss)]
-    fn heat_gradient_at(&self, switches: usize, palette: &Palette) -> AlphaColor<Srgb> {
+    fn heat_gradient_at(&self, switches: usize, palette: &Palette) -> OpaqueColor<Srgb> {
         let warning = self.warning_switches();
         let critical = self.critical_switches();
         let progress_between = |from: usize, until: usize| {
@@ -75,10 +75,10 @@ impl Accounting<'_> {
 }
 
 fn blended_in_oklab(
-    cold: AlphaColor<Srgb>,
-    hot: AlphaColor<Srgb>,
+    cold: OpaqueColor<Srgb>,
+    hot: OpaqueColor<Srgb>,
     progress: f32,
-) -> AlphaColor<Srgb> {
+) -> OpaqueColor<Srgb> {
     cold.convert::<Oklab>()
         .lerp_rect(hot.convert::<Oklab>(), progress)
         .convert::<Srgb>()

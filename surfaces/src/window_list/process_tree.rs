@@ -5,7 +5,7 @@ use corredo::{
     changing_text::{TransitionStyle, TransitioningText},
     data_tables::{AutoWidthColumn, auto_width_column, auto_width_table},
     press_actions::flash_on_press_text,
-    theming::{secondary_text_color, success_color, success_shades, text_color},
+    theming::{secondary_text_color, success_color, text_color},
 };
 use iced::{
     Alignment, Color, Element, Padding, Theme,
@@ -173,6 +173,7 @@ impl<'view> ProcessTree<'view> {
         let transition = self.transition;
         let copy_flash = self.copy_flash();
         let outline_width = self.config.theme.line_widths.outlines_and_dividers;
+        let highlight = Color::from(self.config.theme.palette.highlight.components);
         let locale = self.config.calendar.locale;
         let item_gap = self.config.theme.spacing.item_gap;
 
@@ -209,8 +210,8 @@ impl<'view> ProcessTree<'view> {
                                         listing.name,
                                         PopupMessage::CopyText,
                                         outline_width,
+                                        highlight,
                                     )
-                                    .accent(success_shades)
                                     .hold(copy_flash)
                                     .interaction(Interaction::Copy),
                                 ))
@@ -252,6 +253,7 @@ impl<'view> ProcessTree<'view> {
         let transition = self.transition;
         let copy_flash = self.copy_flash();
         let outline_width = self.config.theme.line_widths.outlines_and_dividers;
+        let highlight = Color::from(self.config.theme.palette.highlight.components);
         auto_width_column(self.heading(title), move |branch: Branch| {
             let Entry::Listed(listing) = branch.entry else {
                 return blank(0.0);
@@ -267,8 +269,7 @@ impl<'view> ProcessTree<'view> {
             )
             .identified_by(&listing.pid);
             Element::from(
-                flash_on_press_text(cell, text, PopupMessage::CopyText, outline_width)
-                    .accent(success_shades)
+                flash_on_press_text(cell, text, PopupMessage::CopyText, outline_width, highlight)
                     .hold(copy_flash)
                     .interaction(Interaction::Copy),
             )

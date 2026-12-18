@@ -6,13 +6,13 @@ use super::{
 };
 use crate::orientation::Axis;
 
-pub(super) struct UngroupedTiles<'view> {
+pub(super) struct UngroupedTiles {
     pub(super) pager_axis: Axis,
-    pub(super) ungrouped_look: UngroupedSlotLook<'view>,
+    pub(super) ungrouped_look: UngroupedSlotLook,
     pub(super) slot_positions: Vec<usize>,
 }
 
-impl SlotPainter for UngroupedTiles<'_> {
+impl SlotPainter for UngroupedTiles {
     type PainterState = ();
 
     fn draw_under(

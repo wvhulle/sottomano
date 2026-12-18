@@ -1,7 +1,7 @@
 use std::{iter::once, num::NonZeroUsize, rc::Rc};
 
 use iced::{
-    Element, Pixels,
+    Color, Element, Pixels,
     advanced::text::LineHeight,
     alignment::{Horizontal, Vertical},
     widget::{Space, rule},
@@ -10,7 +10,7 @@ use iced::{
 use super::{ColumnHeading, GroupedTable, RecordCells, TableColumns, TableRow};
 use crate::{
     data_tables::{AutoWidthColumn, SpannableRow, auto_width_column, auto_width_spanning_table},
-    theming::{TextFace, background_strong_color, dotted_rule},
+    theming::{TextFace, dotted_rule},
 };
 
 const DEFAULT_COLUMN_GAP_PX: f32 = 12.0;
@@ -33,12 +33,12 @@ pub struct GroupedTableStyle<CellValue, RowLevel, Message> {
     pub column_gap_px: f32,
     pub row_spacing_px: f32,
     pub separator_width_px: f32,
+    pub continuation_dot_color: Color,
 }
 
-impl<RowLevel: 'static, Message: 'static> From<TextFace>
-    for GroupedTableStyle<String, RowLevel, Message>
-{
-    fn from(face: TextFace) -> Self {
+impl<RowLevel: 'static, Message: 'static> GroupedTableStyle<String, RowLevel, Message> {
+    #[must_use]
+    pub fn plain_text(face: TextFace, continuation_dot_color: Color) -> Self {
         Self {
             key_cell: Rc::new(move |record| face.text(record.key.clone()).into()),
             value_cell: Rc::new(move |record, position| {
@@ -53,6 +53,7 @@ impl<RowLevel: 'static, Message: 'static> From<TextFace>
             column_gap_px: DEFAULT_COLUMN_GAP_PX,
             row_spacing_px: DEFAULT_ROW_SPACING_PX,
             separator_width_px: 1.0,
+            continuation_dot_color,
         }
     }
 }
@@ -120,11 +121,12 @@ fn key_column<CellValue: 'static, RowLevel: 'static, Message: 'static>(
 ) -> AutoWidthColumn<'static, ColumnedRow<CellValue, RowLevel>, Message> {
     let key_cell = Rc::clone(&style.key_cell);
     let omitted_count = Rc::clone(&style.omitted_count);
+    let continuation_dot_color = style.continuation_dot_color;
     auto_width_column(Space::new(), move |content| match content {
         ColumnedRow::Record(record) => key_cell(&record),
         ColumnedRow::OmittedRecordCount(omitted) => omitted_count(omitted),
         ColumnedRow::ContinuationMarker => {
-            dotted_rule(background_strong_color, line_height_px).into()
+            dotted_rule(continuation_dot_color, line_height_px).into()
         }
     })
     .align_x(key_alignment)
@@ -142,10 +144,11 @@ fn value_column<CellValue: 'static, RowLevel: 'static, Message: 'static>(
         ColumnHeading::Untitled { .. } => Space::new().into(),
     };
     let value_cell = Rc::clone(&style.value_cell);
+    let continuation_dot_color = style.continuation_dot_color;
     auto_width_column(heading_view, move |content| match content {
         ColumnedRow::Record(record) => value_cell(&record, position),
         ColumnedRow::OmittedRecordCount(_) | ColumnedRow::ContinuationMarker => {
-            dotted_rule(background_strong_color, line_height_px).into()
+            dotted_rule(continuation_dot_color, line_height_px).into()
         }
     })
     .align_x(heading.alignment())
@@ -181,6 +184,7 @@ fn spannable_rows<CellValue: Clone + 'static, RowLevel: Clone + 'static, Message
 pub fn text_grouped_table<'label, Message: 'static>(
     headings: impl IntoIterator<Item = &'label str>,
     rows: impl IntoIterator<Item = (String, Vec<String>)>,
+    continuation_dot_color: Color,
 ) -> Element<'static, Message> {
     let columns = TableColumns::Headed(headings.into_iter().map(ColumnHeading::titled).collect());
     GroupedTable::new(
@@ -188,5 +192,8 @@ pub fn text_grouped_table<'label, Message: 'static>(
         rows.into_iter()
             .map(|(key, cells)| RecordCells::new(key, cells, ())),
     )
-    .view(&GroupedTableStyle::from(TextFace::default()))
+    .view(&GroupedTableStyle::plain_text(
+        TextFace::default(),
+        continuation_dot_color,
+    ))
 }

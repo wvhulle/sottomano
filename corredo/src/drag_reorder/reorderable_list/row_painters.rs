@@ -15,12 +15,12 @@ use crate::{
     transitions::MotionState,
 };
 
-pub(super) struct RowPainters<'view> {
-    pub(super) alarm_tiles: AlarmTiles<'view>,
+pub(super) struct RowPainters {
+    pub(super) alarm_tiles: AlarmTiles,
     pub(super) hover_glow: HoverGlow,
-    pub(super) travelling_highlight: TravellingHighlight<'view>,
-    pub(super) group_enclosures: GroupEnclosures<'view>,
-    pub(super) ungrouped_tiles: UngroupedTiles<'view>,
+    pub(super) travelling_highlight: TravellingHighlight,
+    pub(super) group_enclosures: GroupEnclosures,
+    pub(super) ungrouped_tiles: UngroupedTiles,
 }
 
 #[derive(Default)]
@@ -40,7 +40,7 @@ fn painted_with<'state, PainterState>(
     }
 }
 
-impl<'view> RowPainters<'view> {
+impl<'view> RowPainters {
     pub(super) fn painted_under<Message: 'view>(
         self,
         sliding_row: impl Into<Element<'view, Message>>,
@@ -49,7 +49,7 @@ impl<'view> RowPainters<'view> {
     }
 }
 
-impl SlotPainter for RowPainters<'_> {
+impl SlotPainter for RowPainters {
     type PainterState = RowPainterStates;
 
     fn advance(
@@ -142,10 +142,10 @@ impl<Message> From<&SlotGroup<'_, Message>> for GroupedSlots {
     }
 }
 
-pub(super) fn marked_alarm_tiles<'view>(
-    alarms: Vec<SlotAlarm<'view>>,
+pub(super) fn marked_alarm_tiles(
+    alarms: Vec<SlotAlarm>,
     slot_marking: &SlotMarking<'_>,
-) -> Vec<AlarmTile<'view>> {
+) -> Vec<AlarmTile> {
     alarms
         .into_iter()
         .filter_map(|alarm| {

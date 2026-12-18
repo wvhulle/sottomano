@@ -3,7 +3,7 @@ mod do_not_disturb;
 pub mod pending_notifications;
 
 use corredo::{
-    popovers::{MenuItem, MenuRow, MenuRowContent, MenuRowEmphasis, MenuRowLayout},
+    popovers::{MenuItem, MenuRow, MenuRowContent, MenuRowLayout},
     theming::text_color,
 };
 use iced::{Alignment, Element, widget::row};
@@ -224,7 +224,7 @@ impl PanelNode for NotificationGroup {
                 MenuRowContent::new(self.name().to_string())
                     .icon(move |_engagement| icon_view(config))
                     .value(PendingNotifications::value_view(config, from_parent.status))
-                    .toggles(self.state.toggles(config, MenuRowEmphasis::Plain)),
+                    .toggles(self.state.toggles(config)),
             )
             .view(layout, menu_metrics(config)),
             DrawPlacement::Handle(_) => row![

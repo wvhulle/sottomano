@@ -1,6 +1,6 @@
 use std::{borrow::Cow, rc::Rc, sync::Arc};
 
-use corredo::popovers::{MenuRow, MenuRowContent, MenuRowEmphasis};
+use corredo::popovers::{MenuRow, MenuRowContent};
 use iced::{
     Alignment, Element, Subscription,
     widget::{Row, row},
@@ -48,7 +48,7 @@ impl PanelNode for AudioGroup {
                     MenuRowContent::new(self.name().to_string())
                         .icon(move |_engagement| self.icon_view(config))
                         .value(self.headline_view(config))
-                        .toggles(self.state.toggles(config, MenuRowEmphasis::Plain)),
+                        .toggles(self.state.toggles(config)),
                 ))
                 .view(layout, menu_metrics(config)),
             DrawPlacement::PanelItem => {

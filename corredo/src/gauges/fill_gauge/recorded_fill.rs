@@ -1,6 +1,6 @@
 use iced::{Element, Theme, widget::progress_bar};
 
-use crate::theming::{background_strong_color, pill_corners, secondary_text_color};
+use crate::theming::{outline_color, pill_corners, secondary_text_color};
 
 pub(super) struct RecordedFill {
     pub(super) reach: f32,
@@ -16,7 +16,7 @@ impl<'view, Message: 'view> From<RecordedFill> for Element<'view, Message> {
             .length(recorded.height)
             .girth(girth)
             .style(move |theme: &Theme| progress_bar::Style {
-                background: background_strong_color(theme).into(),
+                background: outline_color(theme).into(),
                 bar: secondary_text_color(theme).into(),
                 border: pill_corners(girth),
             })

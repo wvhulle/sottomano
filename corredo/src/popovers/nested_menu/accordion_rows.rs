@@ -18,7 +18,7 @@ use crate::{
         NotchedPanelRegions, PublishedRegions,
         menu_row::{RowHoverReaction, SatelliteReach},
     },
-    theming::{background_strong_color, background_weak_color},
+    theming::{background_weak_color, outline_color},
     transitions::ExpansionState,
 };
 
@@ -289,7 +289,7 @@ fn section_row<'view, Message: 'view>(
             backed,
             container(
                 rule::horizontal(divider_width).style(|theme: &Theme| rule::Style {
-                    color: background_strong_color(theme),
+                    color: outline_color(theme),
                     radius: Radius::default(),
                     fill_mode: rule::FillMode::Full,
                     snap: true,

@@ -1,4 +1,4 @@
-use corredo::popovers::{MenuRow, MenuRowContent, MenuRowEmphasis};
+use corredo::popovers::{MenuRow, MenuRowContent};
 use iced::{Alignment, Element, Subscription, widget::Row};
 use sottomano_panel_nodes::group_indicators::{
     node_tree::{
@@ -101,7 +101,7 @@ impl PanelNode for IdlePauseGroups {
             DrawPlacement::MenuHeader(layout) | DrawPlacement::MenuRow(layout) => MenuRow::new(
                 MenuRowContent::new(self.name().to_string())
                     .icon(move |engagement| self.icon_view(config, look.engaged_as(engagement)))
-                    .toggles(self.state.toggles(config, MenuRowEmphasis::Plain)),
+                    .toggles(self.state.toggles(config)),
             )
             .view(layout, menu_metrics(config)),
             DrawPlacement::PanelItem => {

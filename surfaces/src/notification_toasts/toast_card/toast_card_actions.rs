@@ -80,8 +80,8 @@ impl<Routed> ToastCard<'_, Routed> {
         let reply = move |message| {
             NotificationMessage::Lifecycle(ToastLifecycleMessage::Reply { id, message })
         };
-        let background = self.theme.extended_palette().background;
-        let secondary_text = self.theme.extended_palette().secondary.base.color;
+        let background = self.extended_palette.background;
+        let secondary_text = self.extended_palette.secondary.base.color;
         let field = text_input(placeholder, &self.notif.reply_draft)
             .font(resolved_font_faces(font).regular)
             .size(font.text_size_px)
@@ -155,9 +155,7 @@ impl<Routed> ToastCard<'_, Routed> {
         let font = &self.config.theme.font;
         let frame = self.panel_appearance.frame;
         let outline_width = self.config.theme.line_widths.outlines_and_dividers;
-        let label_color = family_shades(self.theme.extended_palette(), severity)
-            .base
-            .color;
+        let label_color = family_shades(&self.extended_palette, severity).base.color;
         button(
             panel_text(font, label)
                 .color(label_color)

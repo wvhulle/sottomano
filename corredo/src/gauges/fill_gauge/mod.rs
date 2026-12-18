@@ -4,21 +4,19 @@ mod recorded_fill;
 use iced::{Color, Element, Theme, widget::stack};
 
 use self::{live_fill::LiveFill, recorded_fill::RecordedFill};
-use crate::theming::ThemedColor;
-
-pub struct FillGauge<'view> {
+pub struct FillGauge {
     fill_fraction: f32,
     live_fraction: f32,
     height: f32,
     girth: f32,
-    live_color: ThemedColor<'view>,
+    live_color: fn(&Theme) -> Color,
 }
 
-impl<'view> FillGauge<'view> {
+impl FillGauge {
     #[must_use]
     pub fn new(
         fill_fraction: f32,
-        live_color: impl Fn(&Theme) -> Color + 'view,
+        live_color: fn(&Theme) -> Color,
         height: f32,
         girth: f32,
     ) -> Self {
@@ -27,7 +25,7 @@ impl<'view> FillGauge<'view> {
             live_fraction: fill_fraction,
             height,
             girth,
-            live_color: Box::new(live_color),
+            live_color,
         }
     }
 
@@ -38,8 +36,8 @@ impl<'view> FillGauge<'view> {
     }
 }
 
-impl<'view, Message: 'view> From<FillGauge<'view>> for Element<'view, Message> {
-    fn from(gauge: FillGauge<'view>) -> Self {
+impl<'view, Message: 'view> From<FillGauge> for Element<'view, Message> {
+    fn from(gauge: FillGauge) -> Self {
         let recorded = RecordedFill {
             reach: gauge.fill_fraction,
             height: gauge.height,

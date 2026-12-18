@@ -3,8 +3,7 @@ use iced::{
 };
 
 use crate::theming::{
-    background_color, background_strong_color, background_weak_color, style_metrics::thin_outline,
-    text_color,
+    background_color, background_weak_color, outline_color, style_metrics::thin_outline, text_color,
 };
 
 const SHADOW_DROP_PER_SOFTNESS: f32 = 0.25;
@@ -111,7 +110,7 @@ impl FrameStyle {
     pub fn outline_border(self, theme: &Theme, outline_width: f32) -> Border {
         match self.outline_tracing {
             OutlineTracing::Drawn => thin_outline(
-                background_strong_color(theme).scale_alpha(self.outline_opacity),
+                outline_color(theme).scale_alpha(self.outline_opacity),
                 outline_width,
             ),
             OutlineTracing::Omitted => Border::default(),

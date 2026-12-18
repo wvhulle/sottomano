@@ -10,11 +10,11 @@ use corredo::{
     changing_text::{TextPresence, TransitionStyle, TransitioningText},
     orientation::Axis,
     selection_scroll::{ScrollEdgeFade, WheelAxes},
-    theming::{FrameStyle, secondary_text_color, success_color},
+    theming::{FrameStyle, secondary_text_color},
     width_layout::equal_width_column,
 };
 use iced::{
-    Element, Length, Padding, Pixels,
+    Color, Element, Length, Padding, Pixels,
     alignment::Vertical,
     border::Radius,
     widget::{Column, Space, Text, column, container, row, text, text::Wrapping},
@@ -109,7 +109,7 @@ impl<'card> HoverCardContent<'card> {
         TransitionStyle {
             effects: hover_card_text_effects(self.config.hover_cards.loading),
             presence,
-            highlight: success_color,
+            highlight: Color::from(self.config.theme.palette.highlight.components),
         }
     }
 

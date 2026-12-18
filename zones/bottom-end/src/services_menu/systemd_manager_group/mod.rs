@@ -16,7 +16,7 @@ mod slow_jobs;
 
 use std::{borrow::Cow, time::Duration};
 
-use corredo::popovers::{MenuRow, MenuRowContent, MenuRowEmphasis};
+use corredo::popovers::{MenuRow, MenuRowContent};
 use iced::{
     Alignment, Element, Subscription,
     widget::{Row, row},
@@ -259,7 +259,7 @@ impl PanelNode for SystemdManagerGroup {
                 MenuRowContent::new(self.name().to_string())
                     .icon(move |_engagement| self.icon_view(config))
                     .value(Row::new())
-                    .toggles(self.state.toggles(config, MenuRowEmphasis::Plain)),
+                    .toggles(self.state.toggles(config)),
             )
             .view(layout, menu_metrics(config)),
             DrawPlacement::PanelItem => Row::with_children(

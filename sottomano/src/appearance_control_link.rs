@@ -2,11 +2,9 @@ use iced::Task;
 use sottomano_compositor_model::compositor_backend::CompositorBackend;
 use sottomano_ctl::color_scheme_switch::ColorScheme;
 use sottomano_panel_menus::panel_menus::menu_routing::PanelMenusMessage;
-use sottomano_surfaces::shell_theme::configured_theme::configured_theme;
 use sottomano_system_readings::desktop_notifications::appearance_requests::{
     AppearanceRequest, AppearanceStatus, AppearanceStatusPublisher, SchemeReading,
 };
-use sottomano_toml_config::theme::base16_scheme::PaletteVariants;
 use sottomano_top_end_zone::{
     TopEndMessage,
     display_menu::{dark_mode_group::DarkModeMessage, menu_routing::DisplayMenuMessage},
@@ -57,16 +55,10 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
         let SchemeReading::Read(scheme) = scheme else {
             return;
         };
-        let PaletteVariants::FollowColorScheme { dark, light } =
-            &self.config.theme.palette_variants
-        else {
-            return;
-        };
         self.config.theme.palette = match scheme {
-            ColorScheme::Dark => dark.as_ref().clone(),
-            ColorScheme::Light => light.as_ref().clone(),
+            ColorScheme::Dark => self.config.theme.dark_palette.clone(),
+            ColorScheme::Light => self.config.theme.light_palette.clone(),
         };
-        self.theme = configured_theme(&self.config.theme.palette);
     }
 
     pub(crate) fn follow_appearance_request(

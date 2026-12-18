@@ -11,7 +11,7 @@ mod most_used_model;
 pub mod usage_windows;
 
 use corredo::{
-    popovers::{MenuRow, MenuRowContent, MenuRowEmphasis},
+    popovers::{MenuRow, MenuRowContent},
     theming::text_color,
 };
 use iced::{
@@ -216,7 +216,7 @@ impl PanelNode for ClaudeUsageGroup {
                         clock,
                         DrawPlacement::Handle(Engagement::default()),
                     ))
-                    .toggles(self.state.toggles(config, MenuRowEmphasis::Plain)),
+                    .toggles(self.state.toggles(config)),
             )
             .view(layout, menu_metrics(config)),
             DrawPlacement::PanelItem => Row::with_children(

@@ -14,7 +14,7 @@ use iced::{
     window,
 };
 
-use crate::theming::{background_strong_color, secondary_text_color};
+use crate::theming::{outline_color, secondary_text_color};
 
 const RING_THICKNESS_FRACTION: f32 = 0.12;
 
@@ -45,7 +45,7 @@ impl CountdownDial {
                 .width(Length::Fixed(diameter))
                 .height(Length::Fixed(diameter))
                 .style(move |theme| container::Style::default().border(Border {
-                    color: background_strong_color(theme),
+                    color: outline_color(theme),
                     width: ring_width,
                     radius: (diameter / 2.0).into(),
                 })),

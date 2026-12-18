@@ -10,43 +10,38 @@ use iced::{
         widget::{Operation, Tree, tree},
     },
     mouse::{Cursor, Interaction},
+    theme::palette::mix,
     widget::container,
     window,
 };
 
 use crate::{
     pointer_hover::{PointerHover, hover_over_bounds},
-    theming::{
-        AccentShades, primary_shades,
-        style_metrics::{PRESSABLE_OUTLINE_PADDING, SMALL_CORNER_RADIUS_PX, thin_outline},
-    },
+    theming::style_metrics::{PRESSABLE_OUTLINE_PADDING, SMALL_CORNER_RADIUS_PX, thin_outline},
 };
 
 const DEFAULT_HOLD: Duration = Duration::from_millis(700);
+const WEAK_ACCENT_BACKGROUND_SHARE: f32 = 0.4;
 
 pub fn flash_on_press_text<'view, PressPayload: Clone + 'view, Message: 'view>(
     content: impl Into<Element<'view, Message>>,
     payload: PressPayload,
     on_press: impl Fn(PressPayload) -> Message + 'view,
     outline_width: f32,
+    accent: Color,
 ) -> FlashOnPressText<'view, PressPayload, Message> {
     FlashOnPressText {
         content: container(content).padding(PRESSABLE_OUTLINE_PADDING).into(),
         payload,
         outline_width,
         on_press: Box::new(on_press),
-        accent: primary_shades,
+        accent,
         hold: DEFAULT_HOLD,
         interaction: Interaction::Pointer,
     }
 }
 
 impl<PressPayload, Message> FlashOnPressText<'_, PressPayload, Message> {
-    #[must_use]
-    pub fn accent(self, accent: fn(&Theme) -> AccentShades) -> Self {
-        Self { accent, ..self }
-    }
-
     #[must_use]
     pub fn hold(self, hold: Duration) -> Self {
         Self { hold, ..self }
@@ -74,7 +69,7 @@ pub struct FlashOnPressText<'view, PressPayload, Message> {
     payload: PressPayload,
     outline_width: f32,
     on_press: Box<dyn Fn(PressPayload) -> Message + 'view>,
-    accent: fn(&Theme) -> AccentShades,
+    accent: Color,
     hold: Duration,
     interaction: Interaction,
 }
@@ -215,10 +210,14 @@ impl<PressPayload: Clone, Message> Widget<Message, iced::Theme, iced::Renderer>
         let state = tree.state.downcast_ref::<CellState>();
         let hold_phase = state.hold_phase(self.hold);
         if hold_phase == HoldPhase::Holding || state.pointer_hover == PointerHover::Over {
-            let accent = (self.accent)(theme);
+            let weak_accent = mix(
+                self.accent,
+                theme.palette().background,
+                WEAK_ACCENT_BACKGROUND_SHARE,
+            );
             let (outline_color, fill_color) = match hold_phase {
-                HoldPhase::Holding => (accent.base, accent.weak),
-                HoldPhase::Released => (accent.weak, Color::TRANSPARENT),
+                HoldPhase::Holding => (self.accent, weak_accent),
+                HoldPhase::Released => (weak_accent, Color::TRANSPARENT),
             };
             renderer.fill_quad(
                 renderer::Quad {

@@ -8,7 +8,7 @@ use std::time::SystemTime;
 use chrono::{DateTime, Utc};
 use corredo::changing_text::MarkupText;
 use iced::{
-    Alignment, Color, Element, Length, Shadow, Theme,
+    Alignment, Color, Element, Length, Shadow,
     theme::palette::{Extended, Pair},
     widget::{Column, Row, container, mouse_area, progress_bar, space},
 };
@@ -72,7 +72,7 @@ pub struct ToastCard<'toast, Routed> {
     notif: &'toast Notification<Routed>,
     icon_catalog: &'toast IconCatalog,
     config: &'toast Config,
-    theme: &'toast Theme,
+    extended_palette: Extended,
     notification_appearance: LayerAppearance,
     panel_appearance: LayerAppearance,
     now: SystemTime,
@@ -85,7 +85,7 @@ impl<'toast, Routed> ToastCard<'toast, Routed> {
         notif: &'toast Notification<Routed>,
         icon_catalog: &'toast IconCatalog,
         config: &'toast Config,
-        theme: &'toast Theme,
+        extended_palette: Extended,
         notification_appearance: LayerAppearance,
         panel_appearance: LayerAppearance,
         now: SystemTime,
@@ -94,7 +94,7 @@ impl<'toast, Routed> ToastCard<'toast, Routed> {
             notif,
             icon_catalog,
             config,
-            theme,
+            extended_palette,
             notification_appearance,
             panel_appearance,
             now,
@@ -174,7 +174,7 @@ impl<Routed> From<ToastCard<'_, Routed>> for Element<'_, NotificationMessage> {
 
 impl<Routed> ToastCard<'_, Routed> {
     fn card_surface(&self, pointer_presence: PointerPresence) -> Pair {
-        let background = self.theme.extended_palette().background;
+        let background = self.extended_palette.background;
         match pointer_presence {
             PointerPresence::PointedAt => background.strong,
             PointerPresence::NotPointedAt => background.weak,
@@ -183,7 +183,7 @@ impl<Routed> ToastCard<'_, Routed> {
 
     fn style(&self, pointer_presence: PointerPresence) -> container::Style {
         let surface = self.card_surface(pointer_presence);
-        let severity = family_shades(self.theme.extended_palette(), self.notif.data.severity);
+        let severity = family_shades(&self.extended_palette, self.notif.data.severity);
         let opacity = match pointer_presence {
             PointerPresence::PointedAt => 1.0,
             PointerPresence::NotPointedAt => self.notification_appearance.frame.opacity,
@@ -297,10 +297,10 @@ impl<Routed> ToastCard<'_, Routed> {
         if let NotificationProgress::Measured(progress) = data.progress {
             column = column.push(progress_widget(
                 progress,
-                family_shades(self.theme.extended_palette(), self.notif.data.severity)
+                family_shades(&self.extended_palette, self.notif.data.severity)
                     .base
                     .color,
-                self.theme.extended_palette().background.strong.color,
+                self.extended_palette.background.strong.color,
                 self.config.theme.line_widths.sliders_progress_and_markers,
             ));
         }

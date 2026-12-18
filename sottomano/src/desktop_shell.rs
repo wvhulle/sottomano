@@ -90,7 +90,6 @@ pub struct DesktopShell<Backend> {
     pub config_file: ConfigFile,
     pub clock: Clock,
     pub config: Config,
-    pub theme: iced::Theme,
     pub panel_contents: PanelContents,
     pub compositor: CompositorWindowState,
     pub window_snapshot: workspace_window_snapshot::Snapshot,
@@ -164,7 +163,6 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
             spring_load: SpringLoad::Idle,
             config_home,
             workspace_switcher: WorkspaceSwitcher::default(),
-            theme: configured_theme(&config.theme.palette),
             wayland,
             session_bus: BusLink::Connecting,
             system_bus: BusLink::Connecting,
@@ -326,7 +324,7 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
                     output,
                     &self.icon_catalog,
                     &self.config,
-                    &self.theme,
+                    *configured_theme(&self.config.theme.palette).extended_palette(),
                     ToastSurfaceStyle {
                         notification_appearance: self
                             .panel_contents
@@ -357,7 +355,7 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
 
     #[must_use]
     pub fn theme(&self, _window: Id) -> iced::Theme {
-        self.theme.clone()
+        configured_theme(&self.config.theme.palette)
     }
 
     #[must_use]

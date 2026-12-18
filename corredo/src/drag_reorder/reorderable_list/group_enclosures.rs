@@ -1,7 +1,7 @@
 use std::ops::Range;
 
 use iced::{
-    Rectangle, Theme,
+    Color, Rectangle, Theme,
     advanced::{Renderer as _, renderer},
     border,
 };
@@ -10,20 +10,19 @@ use super::slot_underlay::{PaintedRow, SlotPainter};
 use crate::{
     drag_reorder::slot_group::{SlotTileInset, tile_quad},
     orientation::Axis,
-    theming::ThemedColor,
 };
 
-pub(super) struct EnclosedGroup<'view> {
+pub(super) struct EnclosedGroup {
     pub(super) heading_index: usize,
     pub(super) slot_positions: Range<usize>,
     pub(super) tile_inset: SlotTileInset,
-    pub(super) enclosure_color: ThemedColor<'view>,
-    pub(super) inner_color: ThemedColor<'view>,
+    pub(super) enclosure_color: fn(&Theme) -> Color,
+    pub(super) inner_color: fn(&Theme) -> Color,
 }
 
-pub(super) struct GroupEnclosures<'view> {
+pub(super) struct GroupEnclosures {
     pub(super) pager_axis: Axis,
-    pub(super) enclosed_groups: Vec<EnclosedGroup<'view>>,
+    pub(super) enclosed_groups: Vec<EnclosedGroup>,
 }
 
 fn enclosure_around(
@@ -52,10 +51,10 @@ fn enclosure_around(
     Some(around_slot_cells.union(&heading_along_row))
 }
 
-impl GroupEnclosures<'_> {
+impl GroupEnclosures {
     fn slot_cells(
         &self,
-        enclosed_group: &EnclosedGroup<'_>,
+        enclosed_group: &EnclosedGroup,
         child_bounds: &[Rectangle],
     ) -> Vec<Rectangle> {
         enclosed_group
@@ -71,7 +70,7 @@ impl GroupEnclosures<'_> {
     }
 }
 
-impl SlotPainter for GroupEnclosures<'_> {
+impl SlotPainter for GroupEnclosures {
     type PainterState = ();
 
     fn draw_under(

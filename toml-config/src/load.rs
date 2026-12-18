@@ -27,7 +27,7 @@ use super::{
     spacing::Spacing,
     theme::{
         Theme, ThemeChoice,
-        base16_scheme::{Base16SchemeError, PaletteVariants},
+        base16_scheme::Base16SchemeError,
         font::{self, FontError, FontRole},
     },
     toast_sound_palette::{ToastSoundPalette, resolve_event_sound},
@@ -135,8 +135,16 @@ impl UserConfig {
 
     fn resolve(self) -> Result<Config, LoadError> {
         let toast_sounds = self.resolve_toast_sounds().map_err(LoadError::SoundTheme)?;
-        let palette_variants =
-            PaletteVariants::try_from(&self.theme.base16).map_err(LoadError::Base16Scheme)?;
+        let dark_palette = self
+            .theme
+            .base16
+            .dark_palette(&self.theme.palette)
+            .map_err(LoadError::Base16Scheme)?;
+        let light_palette = self
+            .theme
+            .base16
+            .light_palette(&self.theme.palette)
+            .map_err(LoadError::Base16Scheme)?;
         let locale = match self.calendar.locale {
             None => calendar::locale_from_environment(),
             Some(configured) => configured
@@ -150,8 +158,9 @@ impl UserConfig {
                 font,
                 monospace_font: font::resolve(&self.theme.font, FontRole::Monospace)
                     .map_err(LoadError::Font)?,
-                palette: self.theme.palette,
-                palette_variants,
+                palette: dark_palette.clone(),
+                dark_palette,
+                light_palette,
                 spacing: self.theme.spacing.resolve(em_px),
                 line_widths: self.theme.line_widths.resolve(em_px),
             },

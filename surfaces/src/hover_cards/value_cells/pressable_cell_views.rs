@@ -41,8 +41,8 @@ impl<Message: 'static> ValueCellView<Message> {
                 text,
                 self.press_messages.copy_text,
                 self.flash_outline_width,
+                self.flash,
             )
-            .accent(self.flash)
             .hold(self.copy_flash)
             .interaction(Interaction::Copy),
         )
@@ -88,8 +88,8 @@ impl<Message: 'static> ValueCellView<Message> {
                 url,
                 self.press_messages.open_url,
                 self.flash_outline_width,
+                self.link,
             )
-            .accent(self.link)
             .hold(self.copy_flash)
             .interaction(Interaction::Pointer),
         )
@@ -121,8 +121,8 @@ impl<Message: 'static> ValueCellView<Message> {
                 text,
                 self.press_messages.copy_text,
                 self.flash_outline_width,
+                self.flash,
             )
-            .accent(self.flash)
             .hold(self.copy_flash)
             .interaction(Interaction::Copy),
         )

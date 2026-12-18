@@ -1,5 +1,5 @@
 use corredo::{
-    popovers::{MenuItem, MenuRowEmphasis, MenuRowLayout},
+    popovers::{MenuItem, MenuRowLayout},
     theming::text_color,
 };
 use iced::Element;
@@ -244,7 +244,7 @@ impl PanelNode for CompositorStylingGroup {
                     layout,
                     &self.name(),
                     compositor_face(self.rules_file.facts),
-                    self.state.toggles(config, MenuRowEmphasis::Plain),
+                    self.state.toggles(config),
                 )
             }
             DrawPlacement::PanelItem => settings_panel_strip(

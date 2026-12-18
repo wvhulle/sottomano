@@ -3,14 +3,14 @@ mod slider_face;
 use std::ops::RangeInclusive;
 
 use iced::{
-    Color, Element, Size,
+    Color, Element, Size, Theme,
     mouse::ScrollDelta,
     widget::{Slider, mouse_area, slider, stack},
 };
 
 use self::slider_face::{FaceGeometry, SliderFace};
 use crate::{
-    theming::{ThemedColor, primary_color, text_color},
+    theming::{success_color, text_color},
     value_controls::SourceLag,
 };
 
@@ -27,7 +27,7 @@ pub struct InlineSlider<'view, Message> {
     stroke_width_px: f32,
     source_lag: SourceLag,
     step: f32,
-    accents: SliderAccents<'view>,
+    accents: SliderAccents,
     release_report: ReleaseReport<Message>,
     scroll_report: ScrollReport<'view, Message>,
 }
@@ -82,7 +82,7 @@ impl<'view, Message> InlineSlider<'view, Message> {
     }
 
     #[must_use]
-    pub fn accents(self, accents: SliderAccents<'view>) -> Self {
+    pub fn accents(self, accents: SliderAccents) -> Self {
         Self { accents, ..self }
     }
 
@@ -162,16 +162,17 @@ fn interaction_slider<'view, Message: Clone + 'view>(
     }
 }
 
-pub struct SliderAccents<'view> {
-    pub resting: ThemedColor<'view>,
-    pub engaged: ThemedColor<'view>,
+#[derive(Clone, Copy)]
+pub struct SliderAccents {
+    pub resting: fn(&Theme) -> Color,
+    pub engaged: fn(&Theme) -> Color,
 }
 
-impl Default for SliderAccents<'_> {
+impl Default for SliderAccents {
     fn default() -> Self {
         Self {
-            resting: Box::new(text_color),
-            engaged: Box::new(primary_color),
+            resting: text_color,
+            engaged: success_color,
         }
     }
 }

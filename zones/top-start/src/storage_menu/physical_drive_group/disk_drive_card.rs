@@ -2,7 +2,7 @@ use std::{collections::BTreeMap, mem, sync::Arc};
 
 use corredo::{
     engagement::Engagement,
-    popovers::{MenuItem, MenuRow, MenuRowContent, MenuRowEmphasis, MenuRowLayout},
+    popovers::{MenuItem, MenuRow, MenuRowContent, MenuRowLayout},
     theming::text_color,
 };
 use iced::{
@@ -390,7 +390,7 @@ impl PanelNode for DiskDriveCard {
                 MenuRowContent::new(self.name.to_string())
                     .icon(move |_engagement| self.icon_view(config))
                     .value(DiskSpace::value_view(config, &self.space))
-                    .toggles(self.state.toggles(config, MenuRowEmphasis::Plain)),
+                    .toggles(self.state.toggles(config)),
             )
             .view(layout, menu_metrics(config)),
             DrawPlacement::PanelItem => Row::with_children(

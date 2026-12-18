@@ -15,7 +15,7 @@ pub(super) struct GroupedSlots {
 
 pub(super) struct SlotMarking<'groups> {
     pub(super) grouped_slots: &'groups [GroupedSlots],
-    pub(super) ungrouped_look: &'groups UngroupedSlotLook<'groups>,
+    pub(super) ungrouped_look: &'groups UngroupedSlotLook,
 }
 
 impl SlotMarking<'_> {

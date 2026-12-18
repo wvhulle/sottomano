@@ -76,7 +76,7 @@ impl StatusLook {
             Severity::Normal => match self.activity {
                 Activity::Off => text::secondary,
                 Activity::Pending => text::warning,
-                Activity::On | Activity::Engaged => text::base,
+                Activity::On | Activity::Engaged => text::default,
             },
         }
     }

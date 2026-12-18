@@ -1,7 +1,7 @@
 use std::{borrow::Cow, rc::Rc, time::Instant};
 
 use corredo::{
-    popovers::{MenuRow, MenuRowContent, MenuRowEmphasis},
+    popovers::{MenuRow, MenuRowContent},
     press_actions::ConfirmPress,
     value_controls::SeekMessage,
 };
@@ -179,7 +179,7 @@ impl PanelNode for PlayerGroup {
                     MenuRowContent::new(self.name.to_string())
                         .icon(move |_engagement| self.icon_view(config))
                         .value(self.headline_view(config, clock))
-                        .toggles(self.state.toggles(config, MenuRowEmphasis::Plain)),
+                        .toggles(self.state.toggles(config)),
                 ))
                 .view(layout, menu_metrics(config)),
             DrawPlacement::PanelItem => {

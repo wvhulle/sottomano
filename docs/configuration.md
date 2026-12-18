@@ -32,6 +32,9 @@ danger = "#f07178"
 background_weak = "#202229"
 background_strong = "#3e4b59"
 secondary = "#bfbdb6"
+outline = "#565b66"
+link = "#59c2ff"
+highlight = "#d2a6ff"
 
 [theme.font]
 text_size = "14px"
@@ -56,6 +59,7 @@ focus_indicator_duration = "160ms"
 
 [group_menus]
 scroll_fade_rows = 1.5
+hint_trigger = "hold"
 
 [indicator_group_layout]
 expansion_duration = "180ms"
@@ -289,10 +293,10 @@ dark = "/path/to/gruvbox-dark-hard.yaml"
 light = "/path/to/atelier-dune-light.yaml"
 ```
 
-The roles map from the scheme's slots: `base00` background, `base02` weak
-background, `base03` strong background, `base04` secondary text, `base05` text,
-`base0C` primary, `base0B` success, `base0A` warning and `base08` danger. A
-scheme file that cannot be read, lacks one of those slots or holds something
+The roles map from the scheme's slots: `base00` background, `base01` weak
+background, `base02` strong background, `base03` outline, `base04` secondary
+text, `base05` text, `base0C` primary, `base0B` success, `base0A` warning,
+`base08` danger, `base0D` link and `base0E` highlight. A scheme file that cannot be read, lacks one of those slots or holds something
 that is not a color rejects the config.
 
 ## Sounds

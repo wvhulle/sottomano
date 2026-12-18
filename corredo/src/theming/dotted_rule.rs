@@ -10,28 +10,23 @@ use iced::{
     mouse::Cursor,
 };
 
-use crate::theming::ThemedColor;
-
 const DOT_DIAMETER_PER_LINE: f32 = 0.16;
 const DOT_PITCH_PER_LINE: f32 = 0.5;
 
-pub struct DottedRule<'view> {
-    dot_color: ThemedColor<'view>,
+pub struct DottedRule {
+    dot_color: Color,
     line_height_px: f32,
 }
 
 #[must_use]
-pub fn dotted_rule<'view>(
-    dot_color: impl Fn(&Theme) -> Color + 'view,
-    line_height_px: f32,
-) -> DottedRule<'view> {
+pub fn dotted_rule(dot_color: Color, line_height_px: f32) -> DottedRule {
     DottedRule {
-        dot_color: Box::new(dot_color),
+        dot_color,
         line_height_px,
     }
 }
 
-impl<Message> Widget<Message, Theme, iced::Renderer> for DottedRule<'_> {
+impl<Message> Widget<Message, Theme, iced::Renderer> for DottedRule {
     fn size(&self) -> Size<Length> {
         Size::new(Length::Fill, Length::Fixed(self.line_height_px))
     }
@@ -44,14 +39,14 @@ impl<Message> Widget<Message, Theme, iced::Renderer> for DottedRule<'_> {
         &self,
         _tree: &Tree,
         renderer: &mut iced::Renderer,
-        theme: &Theme,
+        _theme: &Theme,
         _style: &renderer::Style,
         layout: Layout<'_>,
         _cursor: Cursor,
         _viewport: &Rectangle,
     ) {
         let bounds = layout.bounds();
-        let dot_color = (self.dot_color)(theme);
+        let dot_color = self.dot_color;
         let dot_diameter = self.line_height_px * DOT_DIAMETER_PER_LINE;
         let dot_pitch = self.line_height_px * DOT_PITCH_PER_LINE;
         let dot_count = ((bounds.width - dot_diameter) / dot_pitch).floor().max(0.0) as usize + 1;
@@ -76,8 +71,8 @@ impl<Message> Widget<Message, Theme, iced::Renderer> for DottedRule<'_> {
     }
 }
 
-impl<'view, Message: 'view> From<DottedRule<'view>> for Element<'view, Message> {
-    fn from(rule: DottedRule<'view>) -> Self {
+impl<'view, Message: 'view> From<DottedRule> for Element<'view, Message> {
+    fn from(rule: DottedRule) -> Self {
         Element::new(rule)
     }
 }

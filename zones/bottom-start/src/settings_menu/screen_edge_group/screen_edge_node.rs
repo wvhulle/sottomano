@@ -1,4 +1,4 @@
-use corredo::{popovers::MenuRowEmphasis, theming::text_color};
+use corredo::theming::text_color;
 use iced::Element;
 use sottomano_panel_nodes::{
     group_indicators::{
@@ -84,7 +84,7 @@ impl PanelNode for ScreenEdgeGroup {
                     layout,
                     &self.name(),
                     Phosphor::SquareHalfBottom(Weight::Regular).into(),
-                    self.state.toggles(config, MenuRowEmphasis::Plain),
+                    self.state.toggles(config),
                 )
             }
             DrawPlacement::PanelItem => settings_panel_strip(

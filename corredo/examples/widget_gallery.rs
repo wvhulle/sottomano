@@ -14,6 +14,7 @@ use corredo::{
 };
 use iced::{
     Element,
+    theme::Palette,
     widget::{button, column, mouse_area, text},
 };
 
@@ -94,6 +95,7 @@ impl WidgetGallery {
                 ("Earth".to_owned(), vec!["1".to_owned()]),
                 ("Mars".to_owned(), vec!["2".to_owned()]),
             ],
+            Palette::DARK.text,
         );
         let submenu_header = |planet: &'static str| {
             MenuRow::new(MenuRowContent::new(planet))
@@ -141,8 +143,11 @@ impl WidgetGallery {
             GalleryMessage::MenuChanged,
         );
         column![
-            animated_text(format!("Slider at {:.0}", self.slider_value))
-                .identified_by(&"slider label"),
+            animated_text(
+                format!("Slider at {:.0}", self.slider_value),
+                Palette::DARK.success,
+            )
+            .identified_by(&"slider label"),
             inline_slider(0.0..=10.0, self.slider_value, GalleryMessage::Slid, 2.0),
             mouse_area(toggle_switch(self.toggle_position, 1.0))
                 .on_press(GalleryMessage::SwitchToggled),
@@ -153,6 +158,7 @@ impl WidgetGallery {
                 (),
                 |()| GalleryMessage::TextPressed,
                 1.0,
+                Palette::DARK.success,
             ),
             Element::from(menu),
             table,

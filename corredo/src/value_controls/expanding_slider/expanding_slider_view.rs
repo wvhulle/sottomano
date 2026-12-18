@@ -32,7 +32,7 @@ impl ExpandingSlider {
 
     pub fn slider<'view, Message: Clone + 'view>(
         &self,
-        look: SliderLook<'view>,
+        look: SliderLook,
         on_message: impl Fn(SliderGesture) -> Message + 'view,
     ) -> Element<'view, Message> {
         slider_element(
@@ -45,7 +45,7 @@ impl ExpandingSlider {
 
     pub fn open_row<'view, Message: Clone + 'view>(
         &self,
-        look: SliderLook<'view>,
+        look: SliderLook,
         readout: Element<'view, Message>,
         gap_px: f32,
         on_message: impl Fn(SliderGesture) -> Message + 'view,
@@ -139,7 +139,7 @@ impl ExpandingSlider {
 fn slider_element<'view, Message: Clone + 'view>(
     range: RangeInclusive<f32>,
     position: SliderPosition,
-    look: SliderLook<'view>,
+    look: SliderLook,
     on_message: Rc<dyn Fn(SliderGesture) -> Message + 'view>,
 ) -> Element<'view, Message> {
     let released = on_message(SliderGesture::Release);

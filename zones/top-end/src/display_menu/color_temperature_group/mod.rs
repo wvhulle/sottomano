@@ -12,7 +12,7 @@ mod sun_follow;
 use std::{borrow::Cow, ops::RangeInclusive, rc::Rc};
 
 use corredo::{
-    popovers::{MenuRow, MenuRowContent, MenuRowEmphasis},
+    popovers::{MenuRow, MenuRowContent},
     press_actions::MouseGesture,
     theming::text_color,
 };
@@ -204,7 +204,7 @@ impl PanelNode for ColorTemperatureGroup {
                     MenuRowContent::new(self.name().to_string())
                         .icon(move |_engagement| icon_view(config))
                         .value(self.headline_view(config))
-                        .toggles(self.state.toggles(config, MenuRowEmphasis::Plain)),
+                        .toggles(self.state.toggles(config)),
                 ))
                 .view(layout, menu_metrics(config)),
             DrawPlacement::Handle(_) => self.gestures(config, ()).panel_item(

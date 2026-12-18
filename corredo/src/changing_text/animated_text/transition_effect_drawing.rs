@@ -32,7 +32,7 @@ const NOISE_ALPHA: f32 = 0.5;
 const NOISE_GLYPH_ADVANCE_PER_SIZE: f32 = 0.6;
 const BAR_HEIGHT_FRACTION: f32 = 0.7;
 
-impl<Message> TransitioningText<'_, Message> {
+impl<Message, Ink> TransitioningText<'_, Message, Ink> {
     pub(super) fn shown_text(&self) -> ShownText {
         match self.style.presence {
             TextPresence::Placeholder => ShownText::Placeholder,

@@ -87,7 +87,7 @@ impl RowUnit {
 fn row_units(
     slot_count: usize,
     grouped_slots: &[GroupedSlots],
-    ungrouped_look: &UngroupedSlotLook<'_>,
+    ungrouped_look: &UngroupedSlotLook,
     spacing: f32,
 ) -> Vec<RowUnit> {
     let mut row_units: Vec<RowUnit> = Vec::new();
@@ -132,7 +132,7 @@ impl RowArrangement {
     pub(super) fn interleave_group_headings(
         slot_count: usize,
         grouped_slots: &[GroupedSlots],
-        ungrouped_look: &UngroupedSlotLook<'_>,
+        ungrouped_look: &UngroupedSlotLook,
         spacing: f32,
         group_gap: f32,
     ) -> Self {

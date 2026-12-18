@@ -5,9 +5,9 @@ use std::{
 
 use corredo::{
     changing_text::{TextEffects, TextPresence, TransitionStyle, TransitioningText},
-    theming::{TextFace, secondary_text_color, success_color, text_color},
+    theming::{TextFace, secondary_text_color, text_color},
 };
-use iced::{Element, Task, widget::Space};
+use iced::{Color, Element, Task, widget::Space};
 use sottomano_system_readings::{
     desktop_windows_apps::desktop_entries::DesktopEntries,
     theme_icons::{
@@ -108,6 +108,7 @@ impl IconLookup<'_> {
             IconLookup::Pending => ShownIcon::Pending {
                 effects: hover_card_text_effects(config.hover_cards.loading),
                 face: resolved_text_face(&config.theme.font),
+                highlight: Color::from(config.theme.palette.highlight.components),
             },
             IconLookup::Missing => ShownIcon::Missing,
         }
@@ -129,6 +130,7 @@ pub enum ShownIcon {
     Pending {
         effects: TextEffects,
         face: TextFace,
+        highlight: Color,
     },
     Missing,
 }
@@ -137,13 +139,17 @@ impl ShownIcon {
     pub fn view<'view, Message: 'view>(&self, side_px: f32) -> Element<'view, Message> {
         match self {
             ShownIcon::Drawable(drawable_icon) => drawable_icon.handle.view(side_px),
-            ShownIcon::Pending { effects, face } => TransitioningText::new(
+            ShownIcon::Pending {
+                effects,
+                face,
+                highlight,
+            } => TransitioningText::new(
                 Space::new().width(side_px).height(side_px),
                 String::new(),
                 TransitionStyle {
                     effects: *effects,
                     presence: TextPresence::Placeholder,
-                    highlight: success_color,
+                    highlight: *highlight,
                 },
                 *face,
                 secondary_text_color,

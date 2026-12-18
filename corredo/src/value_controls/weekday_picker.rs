@@ -1,5 +1,3 @@
-use std::rc::Rc;
-
 use chrono::{Locale, NaiveDate, TimeDelta, Weekday, WeekdaySet};
 use iced::{
     Alignment, Color, Element, Theme,
@@ -9,7 +7,7 @@ use iced::{
 
 use crate::{
     press_actions::flat_button,
-    theming::{FontFaces, TextFace, primary_color, secondary_text_color},
+    theming::{FontFaces, TextFace, secondary_text_color, success_color},
 };
 
 const A_MONDAY: NaiveDate = NaiveDate::from_ymd_opt(2024, 1, 1).expect("valid date");
@@ -22,7 +20,6 @@ pub enum DaySelection {
     Unchosen,
 }
 
-type DayColor<'view> = Rc<dyn Fn(DaySelection, &Theme) -> Color + 'view>;
 type DayWrapper<'view, Message> =
     Box<dyn Fn(Weekday, DaySelection, Element<'view, Message>) -> Element<'view, Message> + 'view>;
 
@@ -33,8 +30,15 @@ pub struct WeekdayPicker<'view, Message> {
     faces: FontFaces,
     spacing_px: f32,
     locale: Locale,
-    day_color: DayColor<'view>,
+    day_color: fn(DaySelection, &Theme) -> Color,
     wrap_day: DayWrapper<'view, Message>,
+}
+
+fn selection_day_color(day_selection: DaySelection, theme: &Theme) -> Color {
+    match day_selection {
+        DaySelection::Chosen => success_color(theme),
+        DaySelection::Unchosen => secondary_text_color(theme),
+    }
 }
 
 pub fn weekday_picker<'view, Message: Clone + 'view>(
@@ -48,10 +52,7 @@ pub fn weekday_picker<'view, Message: Clone + 'view>(
         faces: FontFaces::from(Family::SansSerif),
         spacing_px: DEFAULT_SPACING_PX,
         locale: Locale::POSIX,
-        day_color: Rc::new(|day_selection, theme| match day_selection {
-            DaySelection::Chosen => primary_color(theme),
-            DaySelection::Unchosen => secondary_text_color(theme),
-        }),
+        day_color: selection_day_color,
         wrap_day: Box::new(|_, _, day_button| day_button),
     }
 }
@@ -77,11 +78,8 @@ impl<'view, Message> WeekdayPicker<'view, Message> {
     }
 
     #[must_use]
-    pub fn day_color(self, day_color: impl Fn(DaySelection, &Theme) -> Color + 'view) -> Self {
-        Self {
-            day_color: Rc::new(day_color),
-            ..self
-        }
+    pub fn day_color(self, day_color: fn(DaySelection, &Theme) -> Color) -> Self {
+        Self { day_color, ..self }
     }
 
     #[must_use]
@@ -107,8 +105,7 @@ impl<'view, Message: Clone + 'view> From<WeekdayPicker<'view, Message>>
             } else {
                 DaySelection::Unchosen
             };
-            let text_color = Rc::clone(&picker.day_color);
-            let button_color = Rc::clone(&picker.day_color);
+            let day_color = picker.day_color;
             let initial = picker
                 .face
                 .text(weekday_initial(day, picker.locale))
@@ -117,14 +114,14 @@ impl<'view, Message: Clone + 'view> From<WeekdayPicker<'view, Message>>
                     DaySelection::Unchosen => picker.faces.regular,
                 })
                 .style(move |theme| text::Style {
-                    color: Some(text_color(day_selection, theme)),
+                    color: Some(day_color(day_selection, theme)),
                 });
             (picker.wrap_day)(
                 day,
                 day_selection,
                 button(initial)
                     .padding(0)
-                    .style(flat_button(move |theme| button_color(day_selection, theme)))
+                    .style(flat_button(move |theme| day_color(day_selection, theme)))
                     .on_press((picker.on_toggle)(day))
                     .into(),
             )

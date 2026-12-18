@@ -16,7 +16,7 @@ use super::{
 use crate::{
     drag_reorder::slot_group::SlotTileInset,
     orientation::{Axis, Edge},
-    theming::{ThemedColor, pill_corners},
+    theming::pill_corners,
     transitions::{MotionState, combined_motion, eased_animation},
 };
 
@@ -34,22 +34,22 @@ pub(super) enum HighlightMark {
     },
 }
 
-pub(super) struct HighlightedSlot<'view> {
+pub(super) struct HighlightedSlot {
     pub(super) slot_position: usize,
     pub(super) mark: HighlightMark,
-    pub(super) color: ThemedColor<'view>,
+    pub(super) color: fn(&Theme) -> Color,
 }
 
-pub(super) struct TravellingHighlight<'view> {
+pub(super) struct TravellingHighlight {
     pub(super) pager_axis: Axis,
     pub(super) row_arrangement: RowArrangement,
     pub(super) travel_duration: Duration,
-    pub(super) highlight_target: HighlightTarget<'view>,
+    pub(super) highlight_target: HighlightTarget,
 }
 
-pub(super) enum HighlightTarget<'view> {
+pub(super) enum HighlightTarget {
     Unhighlighted,
-    Slot(HighlightedSlot<'view>),
+    Slot(HighlightedSlot),
 }
 
 #[derive(Clone, Copy)]
@@ -98,7 +98,7 @@ pub(super) enum HighlightTravelState {
     },
 }
 
-impl TravellingHighlight<'_> {
+impl TravellingHighlight {
     fn extent_along(&self, bounds: Rectangle) -> f32 {
         match self.pager_axis {
             Axis::Vertical => bounds.height,
@@ -149,7 +149,7 @@ impl TravellingHighlight<'_> {
     fn travelled_slot(
         &self,
         painted_row: &PaintedRow<'_, HighlightTravelState>,
-    ) -> Option<(&HighlightedSlot<'_>, Rectangle)> {
+    ) -> Option<(&HighlightedSlot, Rectangle)> {
         let HighlightTarget::Slot(highlighted_slot) = &self.highlight_target else {
             return None;
         };
@@ -204,7 +204,7 @@ pub(super) fn fill_slot_mark(
     }
 }
 
-impl SlotPainter for TravellingHighlight<'_> {
+impl SlotPainter for TravellingHighlight {
     type PainterState = HighlightTravelState;
 
     fn advance(
