@@ -1577,7 +1577,7 @@ dependencies = [
 [[package]]
 name = "exwlshellev"
 version = "0.21.4"
-source = "git+https://github.com/wvhulle/exwlshelleventloop.git?branch=master#a695538cd440bb945f3a32ce21300fecaf5148d3"
+source = "git+https://github.com/wvhulle/exwlshelleventloop.git?branch=master#e0e53179b3c47ebebe8b12787b927efde848566a"
 dependencies = [
  "calloop 0.14.5",
  "calloop-wayland-source 0.4.1",
@@ -2528,7 +2528,7 @@ dependencies = [
 [[package]]
 name = "iced_exdevtools"
 version = "0.21.4"
-source = "git+https://github.com/wvhulle/exwlshelleventloop.git?branch=master#a695538cd440bb945f3a32ce21300fecaf5148d3"
+source = "git+https://github.com/wvhulle/exwlshelleventloop.git?branch=master#e0e53179b3c47ebebe8b12787b927efde848566a"
 dependencies = [
  "iced_debug",
  "iced_devtools",
@@ -2541,7 +2541,7 @@ dependencies = [
 [[package]]
 name = "iced_exwlshell"
 version = "0.21.4"
-source = "git+https://github.com/wvhulle/exwlshelleventloop.git?branch=master#a695538cd440bb945f3a32ce21300fecaf5148d3"
+source = "git+https://github.com/wvhulle/exwlshelleventloop.git?branch=master#e0e53179b3c47ebebe8b12787b927efde848566a"
 dependencies = [
  "enumflags2",
  "exwlshellev",
@@ -2567,7 +2567,7 @@ dependencies = [
 [[package]]
 name = "iced_exwlshell_macros"
 version = "0.21.4"
-source = "git+https://github.com/wvhulle/exwlshelleventloop.git?branch=master#a695538cd440bb945f3a32ce21300fecaf5148d3"
+source = "git+https://github.com/wvhulle/exwlshelleventloop.git?branch=master#e0e53179b3c47ebebe8b12787b927efde848566a"
 dependencies = [
  "darling 0.24.1",
  "manyhow",
@@ -2699,7 +2699,7 @@ dependencies = [
 [[package]]
 name = "iced_wayland_subscriber"
 version = "0.21.4"
-source = "git+https://github.com/wvhulle/exwlshelleventloop.git?branch=master#a695538cd440bb945f3a32ce21300fecaf5148d3"
+source = "git+https://github.com/wvhulle/exwlshelleventloop.git?branch=master#e0e53179b3c47ebebe8b12787b927efde848566a"
 dependencies = [
  "exwlshellev",
  "futures",
@@ -7661,7 +7661,7 @@ dependencies = [
 [[package]]
 name = "waycrate_xkbkeycode"
 version = "0.21.4"
-source = "git+https://github.com/wvhulle/exwlshelleventloop.git?branch=master#a695538cd440bb945f3a32ce21300fecaf5148d3"
+source = "git+https://github.com/wvhulle/exwlshelleventloop.git?branch=master#e0e53179b3c47ebebe8b12787b927efde848566a"
 dependencies = [
  "calloop 0.14.5",
  "log",
