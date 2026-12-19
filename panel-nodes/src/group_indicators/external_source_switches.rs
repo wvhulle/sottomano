@@ -63,7 +63,9 @@ impl From<MuteState> for SliderActivity {
 impl From<&NotulistDictation> for SwitchPosition {
     fn from(dictation: &NotulistDictation) -> Self {
         match dictation.phase {
-            DictationPhase::Listening | DictationPhase::LoadingModel => SwitchPosition::On,
+            DictationPhase::OpeningMicrophone
+            | DictationPhase::Listening
+            | DictationPhase::LoadingModel => SwitchPosition::On,
             DictationPhase::Idle
             | DictationPhase::Finishing
             | DictationPhase::StoppedByError(_) => SwitchPosition::Off,

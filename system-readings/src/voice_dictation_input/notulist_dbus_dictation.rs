@@ -1,5 +1,10 @@
-use futures::Stream;
-use notulist_client::{DictationPhase, followed_dictation_phases};
+use std::{convert::identity, future::ready};
+
+use futures::{Stream, StreamExt, TryStreamExt, stream};
+use notulist_client::{
+    BoundShortcuts, DictationPhase, DictationProxy, ShortcutHint, followed_bound_shortcuts,
+    followed_dictation_phases, followed_shortcut_hints,
+};
 
 use crate::{
     PushedSource, Source,
@@ -10,6 +15,57 @@ use crate::{
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct NotulistDictation {
     pub phase: DictationPhase,
+    pub shortcut_hints: Vec<ShortcutHint>,
+    pub bound_shortcuts: BoundShortcuts,
+}
+
+enum DictationUpdate {
+    Phase(DictationPhase),
+    ShortcutHints(Vec<ShortcutHint>),
+    BoundShortcuts(BoundShortcuts),
+}
+
+impl NotulistDictation {
+    fn with_update(mut self, update: DictationUpdate) -> Self {
+        match update {
+            DictationUpdate::Phase(phase) => self.phase = phase,
+            DictationUpdate::ShortcutHints(shortcut_hints) => self.shortcut_hints = shortcut_hints,
+            DictationUpdate::BoundShortcuts(bound_shortcuts) => {
+                self.bound_shortcuts = bound_shortcuts;
+            }
+        }
+        self
+    }
+}
+
+async fn followed_dictation(
+    proxy: DictationProxy<'static>,
+) -> zbus::Result<impl Stream<Item = zbus::Result<NotulistDictation>> + Send> {
+    let current = NotulistDictation {
+        phase: proxy.phase().await?,
+        shortcut_hints: proxy.shortcut_hints().await?,
+        bound_shortcuts: proxy.bound_shortcuts().await?,
+    };
+    let phases = followed_dictation_phases(&proxy)
+        .await
+        .map_ok(DictationUpdate::Phase);
+    let shortcut_hints = followed_shortcut_hints(&proxy)
+        .await
+        .map_ok(DictationUpdate::ShortcutHints);
+    let bound_shortcuts = followed_bound_shortcuts(&proxy)
+        .await
+        .map_ok(DictationUpdate::BoundShortcuts);
+    Ok(
+        stream::select(phases, stream::select(shortcut_hints, bound_shortcuts)).scan(
+            current,
+            |latest, update| {
+                ready(Some(update.map(|update| {
+                    *latest = latest.clone().with_update(update);
+                    latest.clone()
+                })))
+            },
+        ),
+    )
 }
 
 impl Source for NotulistDictation {
@@ -23,10 +79,6 @@ impl PushedSource for NotulistDictation {
     fn pushed_values(
         session_bus: SessionBus,
     ) -> impl Stream<Item = Result<Self, Self::SourceError>> + Send + 'static {
-        notulist_followed_deliveries(
-            session_bus,
-            |session| async move { followed_dictation_phases(&session).await },
-            |phase| NotulistDictation { phase },
-        )
+        notulist_followed_deliveries(session_bus, followed_dictation, identity)
     }
 }

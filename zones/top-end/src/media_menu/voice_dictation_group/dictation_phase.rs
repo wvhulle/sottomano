@@ -6,7 +6,8 @@ use corredo::{
 };
 use iced::Element;
 use notulist_client::{
-    DictationError, DictationPhase, DictationProxy, MicrophoneOpenError, MicrophoneSilence,
+    BoundKey, DictationError, DictationPhase, DictationProxy, KeyGesture, MicrophoneOpenError,
+    MicrophoneSilence,
 };
 use sottomano_panel_nodes::group_indicators::{
     indicator_alert::NodeAlert,
@@ -47,6 +48,7 @@ const fn phase_text(phase: &DictationPhase) -> &'static str {
     match phase {
         DictationPhase::LoadingModel => "loading the speech model",
         DictationPhase::Idle => "ready",
+        DictationPhase::OpeningMicrophone => "opening the microphone",
         DictationPhase::Listening => "listening and typing as you speak",
         DictationPhase::Finishing => "finishing the transcript",
         DictationPhase::StoppedByError(_) => "stopped by an error",
@@ -57,6 +59,7 @@ const fn phase_text(phase: &DictationPhase) -> &'static str {
 pub fn press_does(dictation: &NotulistDictation) -> &'static str {
     match dictation.phase {
         DictationPhase::Listening => "stop listening and finish the transcript",
+        DictationPhase::OpeningMicrophone => "cancel before the microphone opens",
         DictationPhase::LoadingModel => "wait for the speech model to load",
         DictationPhase::Idle | DictationPhase::Finishing | DictationPhase::StoppedByError(_) => {
             "start dictating at the cursor"
@@ -70,12 +73,60 @@ pub fn notulist_dictation_section(dictation: &NotulistDictation) -> SectionBody 
         DictationPhase::StoppedByError(dictation_error) => dictation_error_rows(dictation_error),
         DictationPhase::LoadingModel
         | DictationPhase::Idle
+        | DictationPhase::OpeningMicrophone
         | DictationPhase::Listening
         | DictationPhase::Finishing => Vec::new(),
     };
     SectionBody::from(dictionary_table(
-        [phase_indicator].into_iter().chain(error_rows),
+        [phase_indicator]
+            .into_iter()
+            .chain(error_rows)
+            .chain(shortcut_hint_rows(dictation)),
     ))
+}
+
+fn bound_key_text(bound_key: &BoundKey) -> String {
+    match bound_key {
+        BoundKey::Combination(key_combination) => key_combination
+            .modifiers
+            .iter()
+            .map(|modifier| format!("{modifier:?}"))
+            .chain([key_combination.key.to_uppercase()])
+            .collect::<Vec<_>>()
+            .join("+"),
+        BoundKey::DescribedByPortal {
+            trigger_description,
+        } => trigger_description.clone(),
+    }
+}
+
+const fn gesture_text(gesture: KeyGesture) -> &'static str {
+    match gesture {
+        KeyGesture::Tap => "tap",
+        KeyGesture::Hold => "hold",
+        KeyGesture::Release => "release",
+    }
+}
+
+fn shortcut_hint_rows(dictation: &NotulistDictation) -> Vec<LabeledValue> {
+    dictation
+        .shortcut_hints
+        .iter()
+        .filter_map(|hint| {
+            let binding = dictation
+                .bound_shortcuts
+                .iter()
+                .find(|binding| binding.shortcut == hint.shortcut)?;
+            Some(LabeledValue::new(
+                format!(
+                    "{} {}",
+                    gesture_text(hint.gesture),
+                    bound_key_text(&binding.bound_key)
+                ),
+                hint.action.to_string(),
+            ))
+        })
+        .collect()
 }
 
 fn dictation_error_rows(dictation_error: &DictationError) -> Vec<LabeledValue> {
@@ -162,7 +213,9 @@ const fn phase_look(phase: &DictationPhase) -> StatusLook {
             activity: Activity::On,
             severity: Severity::Good,
         },
-        DictationPhase::LoadingModel | DictationPhase::Finishing => StatusLook {
+        DictationPhase::LoadingModel
+        | DictationPhase::OpeningMicrophone
+        | DictationPhase::Finishing => StatusLook {
             activity: Activity::Pending,
             severity: Severity::Normal,
         },
@@ -175,7 +228,9 @@ const fn phase_look(phase: &DictationPhase) -> StatusLook {
 
 const fn phase_glyph(phase: &DictationPhase) -> Phosphor {
     match phase {
-        DictationPhase::LoadingModel => Phosphor::HourglassMedium(Weight::Regular),
+        DictationPhase::LoadingModel | DictationPhase::OpeningMicrophone => {
+            Phosphor::HourglassMedium(Weight::Regular)
+        }
         DictationPhase::Idle => Phosphor::Microphone(Weight::Regular),
         DictationPhase::Listening => Phosphor::Record(Weight::Regular),
         DictationPhase::Finishing => Phosphor::CursorText(Weight::Regular),

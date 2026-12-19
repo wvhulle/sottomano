@@ -2,9 +2,11 @@ use std::sync::Arc;
 
 use chrono::{TimeZone, Utc};
 use notulist_client::{
-    BufferStageReport, CleanupStageReport, DecodeStageReport, DictationEngine, DictationPhase,
-    EngineState, FilterStageReport, GateStageReport, InferenceTickReport, LanguageStageReport,
-    OutputProblem, PipelineActivity, PipelineStage, ReconcileStageReport,
+    BoundKey, BufferStageReport, CleanupStageReport, DecodeStageReport, DictationEngine,
+    DictationPhase, DictationShortcut, EngineState, FilterStageReport, GateStageReport,
+    InferenceTickReport, KeyCombination, KeyGesture, KeyModifier, LanguageStageReport,
+    OutputProblem, PipelineActivity, PipelineStage, ReconcileStageReport, ShortcutAction,
+    ShortcutBinding, ShortcutHint,
 };
 use sottomano_panel_menus::panel_menus::menu_routing::PanelMenusMessage;
 use sottomano_panel_nodes::{
@@ -69,6 +71,34 @@ fn dictation_indicators() -> [VoiceDictationMessage; 5] {
         )),
         VoiceDictationMessage::Dictation(Ok(Arc::new(NotulistDictation {
             phase: DictationPhase::Listening,
+            shortcut_hints: vec![
+                ShortcutHint {
+                    shortcut: DictationShortcut::DictationKey,
+                    gesture: KeyGesture::Tap,
+                    action: ShortcutAction::StopDictation,
+                },
+                ShortcutHint {
+                    shortcut: DictationShortcut::DiscardKey,
+                    gesture: KeyGesture::Tap,
+                    action: ShortcutAction::DiscardDictation,
+                },
+            ],
+            bound_shortcuts: vec![
+                ShortcutBinding {
+                    shortcut: DictationShortcut::DictationKey,
+                    bound_key: BoundKey::Combination(KeyCombination {
+                        modifiers: vec![KeyModifier::Super],
+                        key: "v".to_owned(),
+                    }),
+                },
+                ShortcutBinding {
+                    shortcut: DictationShortcut::DiscardKey,
+                    bound_key: BoundKey::Combination(KeyCombination {
+                        modifiers: vec![KeyModifier::Super, KeyModifier::Shift],
+                        key: "v".to_owned(),
+                    }),
+                },
+            ],
         }))),
         VoiceDictationMessage::Engine(Ok(Arc::new(NotulistEngine {
             engine: EngineState::SpeechModelReady(loaded_whisper_engine()),

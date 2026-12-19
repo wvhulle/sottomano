@@ -25,7 +25,7 @@ impl PushedSource for NotulistOutputProblems {
     ) -> impl Stream<Item = Result<Self, Self::SourceError>> + Send + 'static {
         notulist_followed_deliveries(
             session_bus,
-            |session| async move { followed_output_problems(&session).await },
+            |proxy| async move { Ok(followed_output_problems(&proxy).await) },
             |problems| NotulistOutputProblems { problems },
         )
     }

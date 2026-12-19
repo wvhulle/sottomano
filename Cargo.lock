@@ -4124,7 +4124,6 @@ dependencies = [
 [[package]]
 name = "notulist-client"
 version = "0.0.1"
-source = "git+https://codeberg.org/wvhulle/notulist?branch=main#848a5bcab178a2770c2e6f19aa66d34fd9d413c1"
 dependencies = [
  "futures-util",
  "serde",

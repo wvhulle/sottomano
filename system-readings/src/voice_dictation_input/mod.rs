@@ -8,7 +8,7 @@ pub mod notulist_dbus_pipeline_activity;
 use futures::{Stream, StreamExt, TryFutureExt, stream};
 use futures_rx::RxExt;
 use notulist_client::{
-    DICTATION_BUS_NAME, DictationInterfaceOffer, DictationIntrospectionError,
+    DICTATION_BUS_NAME, DictationInterfaceOffer, DictationIntrospectionError, DictationProxy,
     dictation_interface_offer,
 };
 
@@ -61,7 +61,7 @@ fn notulist_interface_offers(
 
 fn notulist_followed_deliveries<S, Value, Followed, FollowedValues>(
     session_bus: SessionBus,
-    follow: impl Fn(zbus::Connection) -> Followed + Clone + Send + 'static,
+    follow: impl Fn(DictationProxy<'static>) -> Followed + Clone + Send + Sync + 'static,
     snapshot_of: fn(Value) -> S,
 ) -> impl Stream<Item = Result<S, S::SourceError>> + Send
 where
@@ -82,12 +82,17 @@ where
         })
         .while_available(
             move || {
-                follow(session.clone())
-                    .err_into::<BusReadError>()
-                    .map_ok(move |values| {
-                        values.map(move |value| value.map(snapshot_of).map_err(BusReadError::from))
-                    })
-                    .try_flatten_stream()
+                let session = session.clone();
+                let follow = follow.clone();
+                async move {
+                    let proxy = DictationProxy::new(&session).await?;
+                    follow(proxy).await
+                }
+                .err_into::<BusReadError>()
+                .map_ok(move |values| {
+                    values.map(move |value| value.map(snapshot_of).map_err(BusReadError::from))
+                })
+                .try_flatten_stream()
             },
             || Err(BusReadError::Absent),
         )

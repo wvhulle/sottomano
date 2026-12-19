@@ -25,7 +25,7 @@ impl PushedSource for NotulistEngine {
     ) -> impl Stream<Item = Result<Self, Self::SourceError>> + Send + 'static {
         notulist_followed_deliveries(
             session_bus,
-            |session| async move { followed_engine_state(&session).await },
+            |proxy| async move { Ok(followed_engine_state(&proxy).await) },
             |engine| NotulistEngine { engine },
         )
     }

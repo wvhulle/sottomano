@@ -22,9 +22,10 @@ impl From<&DictationPhase> for DictationActivity {
         match phase {
             DictationPhase::Listening => DictationActivity::Listening,
             DictationPhase::StoppedByError(_) => DictationActivity::Failed,
-            DictationPhase::LoadingModel | DictationPhase::Idle | DictationPhase::Finishing => {
-                DictationActivity::Quiet
-            }
+            DictationPhase::LoadingModel
+            | DictationPhase::Idle
+            | DictationPhase::OpeningMicrophone
+            | DictationPhase::Finishing => DictationActivity::Quiet,
         }
     }
 }
