@@ -1,0 +1,38 @@
+id: minted-integer-id
+language: rust
+severity: error
+message: "`$COUNTER` counts up to invent identities, so items are told apart by arrival number instead of by what they are."
+labels:
+  COUNTER:
+    style: primary
+    message: an invented number
+note: |
+  Key the item by what it is: its source, its protocol id, or the value it shows. Remove generation counters by comparing the result with the state it was computed for.
+  Where a protocol makes sottomano issue ids (freedesktop notifications, Home Assistant commands, KDE job view paths), the counter lives in the one type that hands out typed ids.
+ignores:
+  - system-readings/src/desktop_notifications/notification_data.rs
+  - system-readings/src/home_assistant_entities/websocket_session.rs
+  - system-readings/src/desktop_windows_apps/kde_job_view_progress/mod.rs
+rule:
+  any:
+    - kind: compound_assignment_expr
+      all:
+        - has:
+            field: right
+            regex: "^1$"
+        - has:
+            field: left
+            pattern: $COUNTER
+            regex: "(^|[._])(next_(\\w+_)?(id|seq|serial|number)|\\w*_seq|seq|generation|\\w*_counter|issued\\w*|minted\\w*)$"
+    - kind: call_expression
+      has:
+        field: function
+        kind: field_expression
+        all:
+          - has:
+              field: field
+              regex: "^fetch_add$"
+          - has:
+              field: value
+              pattern: $COUNTER
+              regex: "(^|[._])(next_(\\w+_)?(id|seq|serial|number)|\\w*_seq|seq|generation|\\w*_counter|issued\\w*|minted\\w*)$"

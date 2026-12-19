@@ -26,8 +26,8 @@ use self::notification_hint_parsing::{
 use super::{
     notification_data::{
         CloseReason, DesktopEntryHint, ExpireTimeout, IssuedNotificationIds, NotifAction,
-        NotificationBody, NotificationData, NotificationId, NotifyingAppName, Outbound,
-        SenderBusBinding, SenderWindowHint, ServerEvent,
+        NotificationBody, NotificationData, NotificationId, NotificationReplacement,
+        NotifyingAppName, Outbound, SenderBusBinding, SenderWindowHint, ServerEvent,
     },
     notification_image_policy::image_role,
     spec_hints::{
@@ -89,7 +89,9 @@ impl NotificationServer {
     ) -> u32 {
         let sender = sender_process(&self.bus_proxy, connection, &header).await;
         let sender_login = self.login_sessions.sender_login_origin(sender).await;
-        let id = self.issued_ids.replaced_or_fresh(replaces_id);
+        let id = self
+            .issued_ids
+            .replaced_or_fresh(NotificationReplacement::from(replaces_id));
         let app_icon = spec_app_icon(&app_icon);
         let image = spec_image(&hints, &app_icon);
         let image_role = image_role(&image).await;

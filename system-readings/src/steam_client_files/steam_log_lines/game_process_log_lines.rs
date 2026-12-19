@@ -28,7 +28,7 @@ pub enum GameProcessLogLine {
 fn tracking_started(input: &mut &str) -> Result<GameProcessLogLine> {
     (
         delimited("AppID ", app_id, " adding PID "),
-        dec_uint.try_map(|raw_pid: u32| ProcessId::try_from(raw_pid)),
+        dec_uint.try_map(<ProcessId as TryFrom<u32>>::try_from),
         " as a tracked process",
     )
         .map(|(app_id, process_id, _)| GameProcessLogLine::TrackingStarted { app_id, process_id })
@@ -39,7 +39,7 @@ fn tracking_stopped(input: &mut &str) -> Result<GameProcessLogLine> {
     separated_pair(
         preceded("AppID ", app_id),
         " no longer tracking PID ",
-        dec_uint.try_map(|raw_pid: u32| ProcessId::try_from(raw_pid)),
+        dec_uint.try_map(<ProcessId as TryFrom<u32>>::try_from),
     )
     .map(|(app_id, process_id)| GameProcessLogLine::TrackingStopped { app_id, process_id })
     .parse_next(input)

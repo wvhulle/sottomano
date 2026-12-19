@@ -1,0 +1,18 @@
+id: raw-integer-id
+valid:
+  - "struct Window { id: WindowId }"
+  - "fn focus(window: WindowId) {}"
+  - "struct Extent { width: u32 }"
+  - "#[derive(Deserialize)]\nstruct Reply { pid: u32 }"
+  - "#[derive(Queryable, Insertable)]\nstruct StoredSpan { window_id: i64 }"
+  - "#[proxy(interface = \"org.freedesktop.login1.Manager\")]\ntrait Manager { fn get_session_by_pid(&self, pid: u32) -> zbus::Result<()>; }"
+  - "impl From<u32> for NotificationId { fn from(issued_id: u32) -> Self { NotificationId(issued_id) } }"
+  - "impl ProcessId { pub const fn known(kernel_pid: i32) -> Self { todo!() } }"
+invalid:
+  - "struct Window { id: u64 }"
+  - "fn focus(window_id: u64) {}"
+  - "struct Owners { pids: Vec<u32> }"
+  - "fn shown(shell_pid: Option<i32>) {}"
+  - "const EDITOR_PID: i32 = 5100;"
+  - "mod tests { fn tab(tab_id: i32) {} }"
+  - "fn tabs() { let pick = |browser_pid: i32| browser_pid; }"

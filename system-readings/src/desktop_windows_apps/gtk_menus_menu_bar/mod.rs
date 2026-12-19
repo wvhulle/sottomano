@@ -24,18 +24,50 @@ use crate::{
 const MENU_BAR_SUFFIX: &str = "/menus/menubar";
 const WINDOW_ACTIONS_SUFFIX: &str = "/window";
 
+#[derive(
+    Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Deserialize, Serialize, Type,
+)]
+#[serde(transparent)]
+pub struct GtkMenuGroup(u32);
+
+impl GtkMenuGroup {
+    pub const ROOT: Self = GtkMenuGroup(0);
+}
+
+#[derive(
+    Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Deserialize, Serialize, Type,
+)]
+#[serde(transparent)]
+pub struct GtkMenuNumber(u32);
+
+impl GtkMenuNumber {
+    pub const FIRST: Self = GtkMenuNumber(0);
+}
+
+impl From<u32> for GtkMenuGroup {
+    fn from(gmenu_group: u32) -> Self {
+        GtkMenuGroup(gmenu_group)
+    }
+}
+
+impl From<u32> for GtkMenuNumber {
+    fn from(gmenu_menu: u32) -> Self {
+        GtkMenuNumber(gmenu_menu)
+    }
+}
+
 #[derive(Debug, Deserialize, Serialize, Type)]
 pub struct GtkMenuGroupReply {
-    group_id: u32,
-    menu_id: u32,
+    group: GtkMenuGroup,
+    menu: GtkMenuNumber,
     items: Vec<HashMap<String, OwnedVariant>>,
 }
 
 #[proxy(interface = "org.gtk.Menus", assume_defaults = false)]
 pub trait GtkMenus {
-    fn start(&self, groups: &[u32]) -> zbus::Result<Vec<GtkMenuGroupReply>>;
+    fn start(&self, groups: &[GtkMenuGroup]) -> zbus::Result<Vec<GtkMenuGroupReply>>;
 
-    fn end(&self, groups: &[u32]) -> zbus::Result<()>;
+    fn end(&self, groups: &[GtkMenuGroup]) -> zbus::Result<()>;
 
     #[zbus(signal)]
     fn changed(&self, changes: Vec<OwnedVariant>) -> zbus::Result<()>;

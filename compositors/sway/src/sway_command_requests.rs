@@ -4,7 +4,7 @@ use sottomano_compositor_model::{
 };
 use swayipc_types::{CommandType, Fallible, Workspace};
 
-use crate::{sway_ipc_connection::SwayIpcConnection, sway_ipc_events::sway_id};
+use crate::{sway_ipc_connection::SwayIpcConnection, sway_ipc_events::SwayNodeId};
 
 pub(crate) enum SwayCommand {
     Text(String),
@@ -89,6 +89,6 @@ pub(crate) async fn sway_workspace_name(
     let workspaces: Vec<Workspace> = connection.request(CommandType::GetWorkspaces, "").await?;
     Ok(workspaces
         .into_iter()
-        .find(|listed| sway_id::<WorkspaceId>(listed.id) == workspace)
+        .find(|listed| WorkspaceId::from(SwayNodeId::from(listed.id)) == workspace)
         .map(|listed| listed.name))
 }

@@ -1,0 +1,30 @@
+id: id-sentinel-comparison
+language: rust
+severity: error
+message: "`$ID` is compared with a literal, so a magic number stands for a state."
+labels:
+  ID:
+    style: primary
+    message: decode this sentinel where the value is read
+note: "Turn the protocol's sentinel into an enum variant or a failing TryFrom where the value enters (ProcessParent::Kernel, ContainerInitProcess::Absent, NotificationReplacement::Fresh), then match on it."
+rule:
+  kind: binary_expression
+  all:
+    - has:
+        field: operator
+        regex: "^(==|!=|<|<=|>|>=)$"
+    - any:
+        - has:
+            field: left
+            pattern: $ID
+            regex: "(^|[._])(id|pid|uid|gid|serial|\\w+_id|\\w+_pid|\\w+_uid)$"
+        - has:
+            field: right
+            pattern: $ID
+            regex: "(^|[._])(id|pid|uid|gid|serial|\\w+_id|\\w+_pid|\\w+_uid)$"
+    - has:
+        kind: integer_literal
+  not:
+    inside:
+      matches: rust-trait-implementation
+      stopBy: end

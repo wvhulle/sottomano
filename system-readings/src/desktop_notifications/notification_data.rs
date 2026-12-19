@@ -234,10 +234,29 @@ impl IssuedNotificationIds {
         }
     }
 
-    pub(crate) fn replaced_or_fresh(&self, replaces_id: u32) -> NotificationId {
+    pub(crate) fn replaced_or_fresh(&self, replacement: NotificationReplacement) -> NotificationId {
+        match replacement {
+            NotificationReplacement::Replacing(replaced)
+                if u32::from(replaced) < self.next_issued.load(Ordering::Relaxed) =>
+            {
+                replaced
+            }
+            NotificationReplacement::Replacing(_) | NotificationReplacement::Fresh => self.issue(),
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum NotificationReplacement {
+    Fresh,
+    Replacing(NotificationId),
+}
+
+impl From<u32> for NotificationReplacement {
+    fn from(replaces_id: u32) -> Self {
         match NotificationId::try_from(replaces_id) {
-            Ok(replaced) if replaces_id < self.next_issued.load(Ordering::Relaxed) => replaced,
-            Ok(_) | Err(NotANotificationId) => self.issue(),
+            Ok(replaced) => NotificationReplacement::Replacing(replaced),
+            Err(NotANotificationId) => NotificationReplacement::Fresh,
         }
     }
 }

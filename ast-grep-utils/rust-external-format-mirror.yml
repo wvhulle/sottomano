@@ -18,6 +18,10 @@ rule:
         - pattern: Args
         - pattern: Subcommand
         - pattern: Type
+        - pattern: Queryable
+        - pattern: Insertable
+        - pattern: Selectable
+        - pattern: QueryableByName
         - pattern: serde
         - pattern: zvariant
     stopBy:

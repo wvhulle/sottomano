@@ -30,9 +30,32 @@ pub struct HyprlandWorkspaceReference {
     kind: HyprlandWorkspaceKind,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub struct HyprlandWorkspaceNumber(u64);
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct SpecialHyprlandWorkspace;
+
+impl TryFrom<i64> for HyprlandWorkspaceNumber {
+    type Error = SpecialHyprlandWorkspace;
+
+    fn try_from(listed_number: i64) -> Result<Self, SpecialHyprlandWorkspace> {
+        match u64::try_from(listed_number) {
+            Ok(0) | Err(_) => Err(SpecialHyprlandWorkspace),
+            Ok(regular_number) => Ok(HyprlandWorkspaceNumber(regular_number)),
+        }
+    }
+}
+
+impl From<HyprlandWorkspaceNumber> for u64 {
+    fn from(number: HyprlandWorkspaceNumber) -> Self {
+        number.0
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum RegularHyprlandWorkspace {
-    Numbered { id: u64 },
+    Numbered { number: HyprlandWorkspaceNumber },
     Addressed { address: String },
 }
 
@@ -48,14 +71,14 @@ impl From<&HyprlandWorkspaceReference> for HyprlandWorkspaceIdentity {
         if reference.kind == HyprlandWorkspaceKind::Special {
             return HyprlandWorkspaceIdentity::Special;
         }
-        if let Some(id) = reference.id {
-            return match u64::try_from(id) {
-                Ok(positive_id) if positive_id > 0 => {
+        if let Some(listed_number) = reference.id {
+            return match HyprlandWorkspaceNumber::try_from(listed_number) {
+                Ok(number) => {
                     HyprlandWorkspaceIdentity::Regular(RegularHyprlandWorkspace::Numbered {
-                        id: positive_id,
+                        number,
                     })
                 }
-                Ok(_) | Err(_) => HyprlandWorkspaceIdentity::Special,
+                Err(SpecialHyprlandWorkspace) => HyprlandWorkspaceIdentity::Special,
             };
         }
         match reference.address.as_deref() {
@@ -79,7 +102,7 @@ impl RegularHyprlandWorkspace {
     #[must_use]
     pub fn workspace_key(&self) -> WorkspaceId {
         WorkspaceId::from(match self {
-            RegularHyprlandWorkspace::Numbered { id } => *id,
+            RegularHyprlandWorkspace::Numbered { number } => u64::from(*number),
             RegularHyprlandWorkspace::Addressed { address } => {
                 ADDRESSED_WORKSPACE_KEY_BIT | hashed_workspace_address(address)
             }

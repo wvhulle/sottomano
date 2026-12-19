@@ -1,0 +1,7 @@
+id: raw-id-comparison
+valid:
+  - "fn same(left: WindowId, right: WindowId) -> bool { left == right }"
+  - "fn wide(width: u16) -> bool { u32::from(width) == limit }"
+invalid:
+  - "fn same(listed: i64, workspace: WorkspaceId) -> bool { u64::try_from(listed) == Ok(u64::from(workspace)) }"
+  - "fn same(window: WindowId, process: ProcessId) -> bool { u64::from(window) == u64::from(process) }"

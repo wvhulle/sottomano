@@ -1,0 +1,58 @@
+id: raw-integer-id
+language: rust
+severity: error
+message: "`$NAME` holds an id as a bare integer, so any other number can be passed in its place."
+labels:
+  NAME:
+    style: primary
+    message: give this id its own type
+note: |
+  Wrap a protocol's id in a private newtype (ProcessId, WindowId, NotificationId) and convert at the boundary with From or TryFrom; declare fixed values with const known().
+  When sottomano invents the number itself, key the item by what it is instead of counting.
+  Structs that mirror an external format (serde, zvariant, clap, KDL), D-Bus proxies and interfaces, trait method parameters and known() constructors are exempt.
+rule:
+  any:
+    - kind: field_declaration
+    - kind: parameter
+    - kind: const_item
+  all:
+    - any:
+        - has:
+            field: name
+            pattern: $NAME
+        - has:
+            field: pattern
+            pattern: $NAME
+    - any:
+        - has:
+            field: name
+            regex: "^(id|pid|uid|gid|serial)s?$|_(id|pid|uid|gid|serial)s?$|^(ID|PID|UID|SERIAL)$|_(ID|PID|UID|SERIAL)$"
+        - has:
+            field: pattern
+            regex: "^(id|pid|uid|gid|serial)s?$|_(id|pid|uid|gid|serial)s?$"
+    - has:
+        field: type
+        any:
+          - kind: primitive_type
+            regex: "^[iu](8|16|32|64|128|size)$"
+          - has:
+              kind: primitive_type
+              regex: "^[iu](8|16|32|64|128|size)$"
+              stopBy: end
+  not:
+    any:
+      - inside:
+          matches: rust-external-format-mirror
+          stopBy: end
+      - inside:
+          matches: rust-dbus-protocol-mirror
+          stopBy: end
+      - inside:
+          matches: rust-trait-fixed-parameters
+      - inside:
+          kind: parameters
+          inside:
+            kind: function_item
+            has:
+              field: name
+              regex: "^known$"

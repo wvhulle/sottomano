@@ -1,0 +1,20 @@
+id: rust-raw-integer-conversion
+language: rust
+rule:
+  any:
+    - kind: call_expression
+      has:
+        field: function
+        regex: "^(u8|u16|u32|u64|u128|usize|i8|i16|i32|i64|i128|isize)::(try_)?from$"
+    - kind: call_expression
+      all:
+        - has:
+            field: function
+            regex: "^(Ok|Some)$"
+        - has:
+            field: arguments
+            has:
+              kind: call_expression
+              has:
+                field: function
+                regex: "^(u8|u16|u32|u64|u128|usize|i8|i16|i32|i64|i128|isize)::(try_)?from$"

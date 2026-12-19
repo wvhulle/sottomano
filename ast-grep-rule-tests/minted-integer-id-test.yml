@@ -1,0 +1,11 @@
+id: minted-integer-id
+valid:
+  - "fn count(&mut self) { self.retries += 1; }"
+  - "fn grow(&mut self) { self.total += amount; }"
+  - "fn tally(&mut self, count: u64) { self.generation += count; }"
+  - "fn claim(&self) -> usize { self.next_demo_position.fetch_add(1, Ordering::Relaxed) }"
+invalid:
+  - "fn issue(&mut self) -> u64 { self.next_id += 1; self.next_id }"
+  - "fn appear(&mut self) { self.next_seq += 1; }"
+  - "fn reindex(&mut self) { self.generation += 1; }"
+  - "fn open(&self) -> u64 { self.next_id.fetch_add(1, Ordering::Relaxed) }"

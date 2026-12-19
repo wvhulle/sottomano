@@ -6,15 +6,14 @@ use std::{
 use zbus::{self, OwnedVariant, Structure, Variant};
 
 use super::{
-    GtkActionGroups, GtkActionScope, GtkActionTarget, GtkMenuActivation, GtkMenuBar, GtkMenusProxy,
-    gtk_actions_proxy::GtkActionDescription,
+    GtkActionGroups, GtkActionScope, GtkActionTarget, GtkMenuActivation, GtkMenuBar, GtkMenuGroup,
+    GtkMenuNumber, GtkMenusProxy, gtk_actions_proxy::GtkActionDescription,
 };
 use crate::desktop_windows_apps::application_menu_nodes::{
     MenuActivation, MenuItemIcon, MenuItemId, MenuItemSensitivity, MenuKind, MenuLabel, MenuNode,
     ToggleCheck, ToggleMark, label_without_mnemonics,
 };
 
-const ROOT_MENU_GROUP: u32 = 0;
 pub(super) const SECTION_LINK: &str = ":section";
 pub(super) const SUBMENU_LINK: &str = ":submenu";
 
@@ -48,8 +47,8 @@ impl TryFrom<&str> for ScopedActionName {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub struct GtkMenuKey {
-    pub(super) group_id: u32,
-    pub(super) menu_id: u32,
+    pub(super) group: GtkMenuGroup,
+    pub(super) menu: GtkMenuNumber,
 }
 
 impl TryFrom<&OwnedVariant> for GtkMenuKey {
@@ -58,9 +57,9 @@ impl TryFrom<&OwnedVariant> for GtkMenuKey {
     fn try_from(link_value: &OwnedVariant) -> Result<Self, Self::Error> {
         let link_structure = link_value.downcast_ref::<Structure<'_>>()?;
         match link_structure.fields() {
-            [Variant::U32(group_id), Variant::U32(menu_id)] => Ok(Self {
-                group_id: *group_id,
-                menu_id: *menu_id,
+            [Variant::U32(group), Variant::U32(menu)] => Ok(Self {
+                group: GtkMenuGroup::from(*group),
+                menu: GtkMenuNumber::from(*menu),
             }),
             _ => Err(zbus::Error::IncorrectType),
         }
@@ -75,14 +74,14 @@ pub(super) async fn loaded_menu_items(
 ) -> zbus::Result<GtkMenuItems> {
     let mut menu_items = GtkMenuItems::new();
     let mut requested_groups = BTreeSet::new();
-    let mut pending_groups = vec![ROOT_MENU_GROUP];
+    let mut pending_groups = vec![GtkMenuGroup::ROOT];
     while !pending_groups.is_empty() {
         requested_groups.extend(pending_groups.iter().copied());
         for group_reply in menus_proxy.start(&pending_groups).await? {
             menu_items.insert(
                 GtkMenuKey {
-                    group_id: group_reply.group_id,
-                    menu_id: group_reply.menu_id,
+                    group: group_reply.group,
+                    menu: group_reply.menu,
                 },
                 group_reply.items,
             );
@@ -91,13 +90,13 @@ pub(super) async fn loaded_menu_items(
             .values()
             .flatten()
             .filter_map(linked_menu)
-            .map(|linked_key| linked_key.group_id)
-            .filter(|group_id| !requested_groups.contains(group_id))
+            .map(|linked_key| linked_key.group)
+            .filter(|group| !requested_groups.contains(group))
             .collect::<BTreeSet<_>>()
             .into_iter()
             .collect();
     }
-    let started_groups: Vec<u32> = requested_groups.into_iter().collect();
+    let started_groups: Vec<GtkMenuGroup> = requested_groups.into_iter().collect();
     if let Err(end_failure) = menus_proxy.end(&started_groups).await {
         tracing::debug!("gtk menus: end subscription: {end_failure}");
     }
@@ -306,8 +305,8 @@ pub(super) fn gtk_menu_bar(
     };
     let top_menus = tree_builder.menu_nodes(
         GtkMenuKey {
-            group_id: ROOT_MENU_GROUP,
-            menu_id: 0,
+            group: GtkMenuGroup::ROOT,
+            menu: GtkMenuNumber::FIRST,
         },
         MAXIMUM_MENU_DEPTH,
     );

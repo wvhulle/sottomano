@@ -1,0 +1,17 @@
+id: raw-id-comparison
+language: rust
+severity: error
+message: "Typed ids are converted to raw numbers only to compare them."
+note: "Convert the raw side into the newtype where it is read and compare the typed values; the newtypes derive PartialEq."
+rule:
+  kind: binary_expression
+  all:
+    - has:
+        field: operator
+        regex: "^(==|!=)$"
+    - has:
+        field: left
+        matches: rust-raw-integer-conversion
+    - has:
+        field: right
+        matches: rust-raw-integer-conversion

@@ -1,0 +1,9 @@
+id: id-sentinel-comparison
+valid:
+  - "fn tall(height: u32) -> bool { height > 0 }"
+  - "impl TryFrom<i32> for ProcessId { type Error = NotAProcessId; fn try_from(raw_pid: i32) -> Result<Self, NotAProcessId> { if raw_pid < 0 { todo!() } todo!() } }"
+invalid:
+  - "fn reported(pid: i32) -> bool { pid > 0 }"
+  - "fn running(state: &State) -> bool { state.pid > 0 }"
+  - "fn absent(window_id: u64) -> bool { window_id == 0 }"
+  - "fn above_init(parent_pid: u32) -> bool { 1 < parent_pid }"

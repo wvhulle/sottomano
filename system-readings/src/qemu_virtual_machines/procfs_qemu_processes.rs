@@ -162,14 +162,15 @@ pub(crate) fn account_names_by_uid() -> HashMap<UserId, String> {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct SubordinateUidRange {
     pub owner_name: String,
-    pub first_uid: u32,
-    pub uid_count: u32,
+    pub first: UserId,
+    pub count: u32,
 }
 
 impl SubordinateUidRange {
     pub(crate) fn contains(&self, user: UserId) -> bool {
-        let uid = u32::from(user);
-        uid >= self.first_uid && uid - self.first_uid < self.uid_count
+        u32::from(user)
+            .checked_sub(u32::from(self.first))
+            .is_some_and(|offset| offset < self.count)
     }
 }
 
@@ -179,21 +180,24 @@ fn subordinate_ranges_in(subordinate_database: &str) -> Vec<SubordinateUidRange>
         .filter_map(|range_line| {
             let mut range_fields = range_line.split(':');
             let owner_name = range_fields.next()?.to_owned();
-            let parse_uid_field = |uid_text: &str| {
-                uid_text
-                    .parse()
-                    .inspect_err(|parse_failure| {
-                        tracing::warn!(
-                            "qemu processes: invalid uid field {uid_text:?} of {owner_name} in \
-                             {SUBORDINATE_UID_DATABASE_PATH}: {parse_failure}"
-                        );
-                    })
-                    .ok()
-            };
+            let first_text = range_fields.next()?;
+            let count_text = range_fields.next()?;
+            let first = first_text
+                .parse()
+                .inspect_err(|parse_failure| {
+                    tracing::warn!(owner = owner_name, field = first_text, error = %parse_failure, "qemu processes: invalid first subordinate uid");
+                })
+                .ok()?;
+            let count = count_text
+                .parse()
+                .inspect_err(|parse_failure| {
+                    tracing::warn!(owner = owner_name, field = count_text, error = %parse_failure, "qemu processes: invalid subordinate uid count");
+                })
+                .ok()?;
             Some(SubordinateUidRange {
-                first_uid: parse_uid_field(range_fields.next()?)?,
-                uid_count: parse_uid_field(range_fields.next()?)?,
                 owner_name,
+                first,
+                count,
             })
         })
         .collect()

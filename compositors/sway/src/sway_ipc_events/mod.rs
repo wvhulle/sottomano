@@ -34,8 +34,25 @@ const FOLLOWED_SWAY_EVENTS: [EventType; 4] = [
     EventType::Shutdown,
 ];
 
-pub(crate) fn sway_id<CompositorId: From<u64>>(id: i64) -> CompositorId {
-    CompositorId::from(u64::try_from(id).expect("sway numbers its nodes from 1"))
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub(crate) struct SwayNodeId(i64);
+
+impl From<i64> for SwayNodeId {
+    fn from(sway_number: i64) -> Self {
+        SwayNodeId(sway_number)
+    }
+}
+
+impl From<SwayNodeId> for WindowId {
+    fn from(node: SwayNodeId) -> Self {
+        WindowId::from(u64::try_from(node.0).expect("sway numbers its nodes from 1"))
+    }
+}
+
+impl From<SwayNodeId> for WorkspaceId {
+    fn from(node: SwayNodeId) -> Self {
+        WorkspaceId::from(u64::try_from(node.0).expect("sway numbers its nodes from 1"))
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -58,7 +75,7 @@ fn node_role(node: &Node) -> SwayNodeRole {
 
 fn focused_window(node: &Node) -> Option<WindowId> {
     if node_role(node) == SwayNodeRole::Window {
-        return Some(sway_id(node.id));
+        return Some(WindowId::from(SwayNodeId::from(node.id)));
     }
     let focused_child_id = node.focus.first()?;
     focused_window(
@@ -82,7 +99,7 @@ struct PlacedSwayWorkspace<'tree> {
     output_rect: Rect,
 }
 
-fn placed_workspaces(tree: &Node) -> HashMap<i64, PlacedSwayWorkspace<'_>> {
+fn placed_workspaces(tree: &Node) -> HashMap<SwayNodeId, PlacedSwayWorkspace<'_>> {
     tree.nodes
         .iter()
         .filter(|output| output.name.as_deref() != Some(SCRATCHPAD_OUTPUT))
@@ -93,7 +110,7 @@ fn placed_workspaces(tree: &Node) -> HashMap<i64, PlacedSwayWorkspace<'_>> {
                 .filter(|workspace| workspace.node_type == NodeType::Workspace)
                 .map(|workspace| {
                     (
-                        workspace.id,
+                        SwayNodeId::from(workspace.id),
                         PlacedSwayWorkspace {
                             node: workspace,
                             output_rect: output.rect,
@@ -136,7 +153,7 @@ fn compositor_window(
     tiling: WindowTiling,
 ) -> CompositorWindow {
     CompositorWindow {
-        id: sway_id(node.id),
+        id: WindowId::from(SwayNodeId::from(node.id)),
         title: WindowTitle::from(node.name.clone()),
         app_id: window_app_id(node),
         pid: match node.pid {
@@ -190,7 +207,7 @@ fn compositor_state(workspaces: &[Workspace], tree: &Node) -> CompositorWindowSt
     let compositor_workspaces: Vec<CompositorWorkspace> = workspaces
         .iter()
         .filter_map(|workspace| {
-            let placed_workspace = placed.get(&workspace.id)?;
+            let placed_workspace = placed.get(&SwayNodeId::from(workspace.id))?;
             let index = next_index_by_output
                 .entry(workspace.output.as_str())
                 .and_modify(|index| {
@@ -200,7 +217,7 @@ fn compositor_state(workspaces: &[Workspace], tree: &Node) -> CompositorWindowSt
                 })
                 .or_insert(1);
             Some(CompositorWorkspace {
-                id: sway_id(workspace.id),
+                id: WorkspaceId::from(SwayNodeId::from(workspace.id)),
                 index: *index,
                 name: given_workspace_name(workspace),
                 output: WorkspaceOutput::Assigned(workspace.output.clone()),
@@ -225,7 +242,7 @@ fn compositor_state(workspaces: &[Workspace], tree: &Node) -> CompositorWindowSt
     placed.iter().for_each(|(workspace_id, placed_workspace)| {
         collect_windows(
             placed_workspace.node,
-            sway_id(*workspace_id),
+            WorkspaceId::from(*workspace_id),
             placed_workspace.output_rect,
             WindowTiling::Tiled,
             &mut windows,

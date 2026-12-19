@@ -23,7 +23,8 @@ use sottomano_compositor_model::{
 use crate::{
     hyprland_socket_connection::{HyprlandEventSubscription, hyprland_request},
     hyprland_workspace_identity::{
-        HyprlandWorkspaceIdentity, HyprlandWorkspaceReference, RegularHyprlandWorkspace,
+        HyprlandWorkspaceIdentity, HyprlandWorkspaceNumber, HyprlandWorkspaceReference,
+        RegularHyprlandWorkspace,
     },
 };
 
@@ -101,13 +102,14 @@ pub(crate) fn parsed_window_id(address: &str) -> Option<WindowId> {
     if hex_digits.is_empty() {
         return None;
     }
-    u64::from_str_radix(hex_digits, 16)
-        .inspect_err(|parse_failure| {
-            tracing::warn!("hyprland: invalid window address {address:?}: {parse_failure}");
-        })
-        .ok()
-        .filter(|window_id| *window_id != 0)
-        .map(WindowId::from)
+    match u64::from_str_radix(hex_digits, 16) {
+        Ok(0) => None,
+        Ok(window_address) => Some(WindowId::from(window_address)),
+        Err(parse_failure) => {
+            tracing::warn!(address, error = %parse_failure, "hyprland: invalid window address");
+            None
+        }
+    }
 }
 
 fn regular_workspace_key(reference: &HyprlandWorkspaceReference) -> Option<WorkspaceId> {
@@ -124,15 +126,15 @@ struct RegularHyprlandEntry<'listing> {
 
 #[derive(PartialEq, Eq, PartialOrd, Ord)]
 enum WorkspaceListingOrder {
-    ByNumber { id: u64 },
+    ByNumber { number: HyprlandWorkspaceNumber },
     AsListed,
 }
 
 impl From<&RegularHyprlandWorkspace> for WorkspaceListingOrder {
     fn from(regular: &RegularHyprlandWorkspace) -> Self {
         match regular {
-            RegularHyprlandWorkspace::Numbered { id } => {
-                WorkspaceListingOrder::ByNumber { id: *id }
+            RegularHyprlandWorkspace::Numbered { number } => {
+                WorkspaceListingOrder::ByNumber { number: *number }
             }
             RegularHyprlandWorkspace::Addressed { .. } => WorkspaceListingOrder::AsListed,
         }
@@ -219,10 +221,9 @@ fn compositor_state(
                 },
                 workspace: regular_workspace_key(&client.workspace)
                     .map_or(WindowWorkspace::Unplaced, WindowWorkspace::OnWorkspace),
-                focus: if client.focus_history_id == 0 {
-                    WindowFocus::Focused
-                } else {
-                    WindowFocus::Unfocused
+                focus: match client.focus_history_id {
+                    0 => WindowFocus::Focused,
+                    _ => WindowFocus::Unfocused,
                 },
                 tiling: if client.floating {
                     WindowTiling::Floating

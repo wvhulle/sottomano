@@ -28,7 +28,7 @@ fn window_selector(window: WindowId) -> LuaValue {
 
 fn workspace_selector(workspace: &RegularHyprlandWorkspace) -> LuaValue {
     match workspace {
-        RegularHyprlandWorkspace::Numbered { id } => LuaValue::from(*id),
+        RegularHyprlandWorkspace::Numbered { number } => LuaValue::from(u64::from(*number)),
         RegularHyprlandWorkspace::Addressed { address } => {
             LuaValue::from(format!("name:{address}"))
         }
