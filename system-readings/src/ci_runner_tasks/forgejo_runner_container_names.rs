@@ -1,3 +1,5 @@
+use std::{fmt, num::ParseIntError, str::FromStr};
+
 const TASK_PREFIX: &str = "FORGEJO-ACTIONS-TASK-";
 const JOB_PREFIX: &str = "JOB-";
 
@@ -7,9 +9,26 @@ pub(crate) enum ForgejoJobName {
     NotInContainerName,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+pub(crate) struct ForgejoTaskId(u64);
+
+impl FromStr for ForgejoTaskId {
+    type Err = ParseIntError;
+
+    fn from_str(task_text: &str) -> Result<Self, ParseIntError> {
+        task_text.parse().map(ForgejoTaskId)
+    }
+}
+
+impl fmt::Display for ForgejoTaskId {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(formatter, "{}", self.0)
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct ForgejoContainerName {
-    pub task_id: u64,
+    pub task_id: ForgejoTaskId,
     pub job_name: ForgejoJobName,
 }
 

@@ -6,6 +6,7 @@ use std::{
     fs, io,
     num::ParseIntError,
     path::Path,
+    str::FromStr,
     thread,
     time::{Duration, Instant},
 };
@@ -85,9 +86,20 @@ impl From<io::Error> for ThreadReadError {
     }
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+struct KernelThreadId(u64);
+
+impl FromStr for KernelThreadId {
+    type Err = ParseIntError;
+
+    fn from_str(thread_text: &str) -> Result<Self, ParseIntError> {
+        thread_text.parse().map(KernelThreadId)
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 struct ThreadCpuTicks {
-    thread_id: u64,
+    thread_id: KernelThreadId,
     thread_name: String,
     cpu_ticks: u64,
 }
@@ -159,7 +171,7 @@ fn read_thread(thread_directory: &Path) -> Result<Option<ThreadCpuTicks>, Thread
     }))
 }
 
-fn read_thread_cpu_ticks() -> Result<HashMap<u64, ThreadCpuTicks>, ThreadReadError> {
+fn read_thread_cpu_ticks() -> Result<HashMap<KernelThreadId, ThreadCpuTicks>, ThreadReadError> {
     fs::read_dir("/proc/self/task")?
         .map(|thread_entry| read_thread(&thread_entry?.path()))
         .filter_map(Result::transpose)
@@ -178,8 +190,8 @@ fn spent_ticks(current: &ThreadCpuTicks, earlier: Option<&ThreadCpuTicks>) -> u6
 }
 
 fn busiest_threads(
-    previous: &HashMap<u64, ThreadCpuTicks>,
-    current: &HashMap<u64, ThreadCpuTicks>,
+    previous: &HashMap<KernelThreadId, ThreadCpuTicks>,
+    current: &HashMap<KernelThreadId, ThreadCpuTicks>,
 ) -> Vec<ThreadCpuShare> {
     let ticks_by_name = current.iter().fold(
         HashMap::<&str, u64>::new(),
@@ -234,7 +246,7 @@ fn report_load(threads: &[ThreadCpuShare], window: Duration) {
 
 struct LoadWindow {
     started: Instant,
-    threads: HashMap<u64, ThreadCpuTicks>,
+    threads: HashMap<KernelThreadId, ThreadCpuTicks>,
 }
 
 impl LoadWindow {

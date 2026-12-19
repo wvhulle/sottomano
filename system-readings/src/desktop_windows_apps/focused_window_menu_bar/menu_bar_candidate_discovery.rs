@@ -7,7 +7,9 @@ use crate::{
         appmenu_registrar_server::RegisteredMenuBar,
         dbusmenu_menu_bar_layout::{DbusMenuLocation, exported_menu_bars_of_process},
         gtk_menus_menu_bar::GtkMenuBarSource,
-        x11_window_menu_properties::{ActiveX11Window, X11WindowMenu, x11_window_menu},
+        x11_window_menu_properties::{
+            ActiveX11Window, X11WindowId, X11WindowMenu, x11_window_menu,
+        },
     },
     system_protocol_clients::dbus_desktop_buses::OwnerProcess,
 };
@@ -123,7 +125,7 @@ async fn window_protocol_of_process(process_id: ProcessId) -> WindowProtocol {
 
 pub(super) fn registered_for_x11_window(
     registered_menu_bars: &[RegisteredMenuBar],
-    x11_window_id: u32,
+    x11_window_id: X11WindowId,
 ) -> Option<DbusMenuLocation> {
     registered_menu_bars
         .iter()
@@ -156,7 +158,7 @@ pub(super) async fn x11_menu_bar_candidate(
         },
         Ok(X11WindowMenu::Unpublished) => MenuBarCandidate::Absent,
         Err(lookup_failure) => {
-            tracing::debug!("global menu: x11 window {x11_window_id:#x}: {lookup_failure}");
+            tracing::debug!(window = %x11_window_id, error = %lookup_failure, "global menu: x11 window menu unreadable");
             MenuBarCandidate::Absent
         }
     }

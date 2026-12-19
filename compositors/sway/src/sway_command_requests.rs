@@ -89,6 +89,6 @@ pub(crate) async fn sway_workspace_name(
     let workspaces: Vec<Workspace> = connection.request(CommandType::GetWorkspaces, "").await?;
     Ok(workspaces
         .into_iter()
-        .find(|listed| sway_id::<WorkspaceId>(listed.id) == Some(workspace))
+        .find(|listed| sway_id::<WorkspaceId>(listed.id) == workspace)
         .map(|listed| listed.name))
 }

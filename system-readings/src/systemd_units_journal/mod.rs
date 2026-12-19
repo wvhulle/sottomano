@@ -18,12 +18,15 @@ pub mod unit_active_state;
 pub mod user_service_manager;
 
 use std::{
+    fmt,
     hash::Hash,
+    num::ParseIntError,
+    str::FromStr,
     time::{Duration, SystemTime, UNIX_EPOCH},
 };
 
 use chrono::{DateTime, Utc};
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 use zbus::{
     MatchRule, OwnedObjectPath, Type, match_rule::Builder, message, proxy, proxy::CacheProperties,
 };
@@ -37,6 +40,26 @@ use crate::{
 const SYSTEMD_SERVICE: &str = "org.freedesktop.systemd1";
 const UNIT_INTERFACE: &str = "org.freedesktop.systemd1.Unit";
 const UNIT_PROPERTY_READS_IN_FLIGHT: usize = 16;
+
+#[derive(
+    Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize, Type,
+)]
+#[serde(transparent)]
+pub struct SystemdJobId(u32);
+
+impl FromStr for SystemdJobId {
+    type Err = ParseIntError;
+
+    fn from_str(job_text: &str) -> Result<Self, ParseIntError> {
+        job_text.parse().map(SystemdJobId)
+    }
+}
+
+impl fmt::Display for SystemdJobId {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(formatter, "{}", self.0)
+    }
+}
 
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub struct ScopedSystemdUnit {
@@ -138,7 +161,7 @@ pub trait Manager {
     #[zbus(signal)]
     fn reloading(&self, active: bool) -> zbus::Result<()>;
     #[zbus(signal)]
-    fn job_new(&self, id: u32, job: OwnedObjectPath, unit: String) -> zbus::Result<()>;
+    fn job_new(&self, id: SystemdJobId, job: OwnedObjectPath, unit: String) -> zbus::Result<()>;
     #[zbus(signal)]
     fn startup_finished(
         &self,
@@ -152,7 +175,7 @@ pub trait Manager {
     #[zbus(signal)]
     fn job_removed(
         &self,
-        id: u32,
+        id: SystemdJobId,
         job: OwnedObjectPath,
         unit: String,
         result: String,
@@ -227,7 +250,7 @@ struct UnitRow {
     sub_state: String,
     following: String,
     unit_path: OwnedObjectPath,
-    job_id: u32,
+    job_id: SystemdJobId,
     job_type: String,
     job_path: OwnedObjectPath,
 }
@@ -235,7 +258,7 @@ struct UnitRow {
 #[derive(Debug, Deserialize, Type)]
 #[allow(dead_code)]
 struct JobRow {
-    id: u32,
+    id: SystemdJobId,
     unit: String,
     job_type: String,
     state: String,

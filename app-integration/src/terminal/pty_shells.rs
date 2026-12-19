@@ -1,10 +1,10 @@
-use std::{ops::RangeInclusive, path::PathBuf};
+use std::{fmt, ops::RangeInclusive, path::PathBuf};
 
 use procfs::process::Process as Proc;
 use rustix::{fs::stat as file_status, process::getuid};
 use sottomano_ctl::system_ids::{ProcessId, ProcessParent, UserId};
 
-use super::{ListedTitle, TerminalWindow, TerminalWindowKey};
+use super::{ListedTitle, TerminalWindow, TerminalWindowHandle, TerminalWindowKey};
 
 const PTY_MAJOR_NUMBERS: RangeInclusive<i32> = 136..=143;
 const PTY_MINOR_COUNT: i32 = 256;
@@ -13,17 +13,26 @@ const PTY_MINOR_COUNT: i32 = 256;
 pub struct ShellSession {
     pub shell_pid: ProcessId,
     pub pty_path: PathBuf,
-    pub pty_number: u32,
+    pub pty_number: PseudoTerminalNumber,
 }
 
-fn pseudo_terminal_number(tty_major: i32, tty_minor: i32) -> Option<u32> {
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct PseudoTerminalNumber(u32);
+
+impl fmt::Display for PseudoTerminalNumber {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(formatter, "{}", self.0)
+    }
+}
+
+fn pseudo_terminal_number(tty_major: i32, tty_minor: i32) -> Option<PseudoTerminalNumber> {
     if !PTY_MAJOR_NUMBERS.contains(&tty_major) {
         return None;
     }
-    Some(
+    Some(PseudoTerminalNumber(
         u32::try_from((tty_major - PTY_MAJOR_NUMBERS.start()) * PTY_MINOR_COUNT + tty_minor)
             .expect("pty major is in range and tty minor is non-negative"),
-    )
+    ))
 }
 
 pub fn child_pids(process: ProcessId) -> Vec<ProcessId> {
@@ -121,7 +130,7 @@ pub fn terminal_windows(
         .map(|session| TerminalWindow {
             key: TerminalWindowKey {
                 process: terminal_pid,
-                terminal_window: u64::from(session.pty_number),
+                terminal_window: TerminalWindowHandle::PseudoTerminal(session.pty_number),
             },
             listed_title: ListedTitle::Unknown,
             shown_pid: session.shell_pid,

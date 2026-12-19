@@ -90,7 +90,7 @@ impl PipewireDriver {
     }
 
     fn track_node(&mut self, global: &GlobalObject<PropertiesBox>, props: &DictRef) {
-        let id = GlobalId(global.id);
+        let id = GlobalId::from(global.id);
         let Some(node_props) = decoded_props::<NodeProps>(props, "node") else {
             return;
         };
@@ -132,7 +132,7 @@ impl PipewireDriver {
         node_props: &NodeProps,
         direction: Direction,
     ) {
-        let id = GlobalId(global.id);
+        let id = GlobalId::from(global.id);
         let Some(name) = node_props.node_name.clone() else {
             return;
         };
@@ -146,7 +146,7 @@ impl PipewireDriver {
             device: node_props
                 .device_id
                 .map_or(NodeDevice::Deviceless, |device_id| {
-                    NodeDevice::Device(GlobalId(device_id))
+                    NodeDevice::Device(device_id)
                 }),
             props_kind: KindHint::Unhinted,
             serial: object_serial,
@@ -166,7 +166,7 @@ impl PipewireDriver {
                     && let Some(route_device) = info_props.card_profile_device
                 {
                     let placement = RoutePlacement {
-                        device: GlobalId(device_id),
+                        device: device_id,
                         route_device,
                     };
                     publish_change(&events, Change::NodePlaced { id, placement });
@@ -186,7 +186,7 @@ impl PipewireDriver {
         props: &DictRef,
         flow: StreamFlow,
     ) {
-        let id = GlobalId(global.id);
+        let id = GlobalId::from(global.id);
         let Some(GlobalSerial { object_serial }) = decoded_props(props, "stream serial") else {
             return;
         };
@@ -201,7 +201,7 @@ impl PipewireDriver {
                     let owner = if let Some(process) = info_props.process_id {
                         StreamOwner::Process(process)
                     } else if let Some(client) = info_props.client_id {
-                        StreamOwner::Client(GlobalId(client))
+                        StreamOwner::Client(client)
                     } else {
                         return;
                     };
@@ -237,7 +237,7 @@ impl PipewireDriver {
             return;
         };
         proxy.subscribe_params(&[ParamType::Props]);
-        let id = GlobalId(global.id);
+        let id = GlobalId::from(global.id);
         let listener = proxy
             .add_listener_local()
             .info(on_info)
@@ -263,7 +263,7 @@ impl PipewireDriver {
         let Some(proxy) = self.bind::<Client>(global, "client") else {
             return;
         };
-        let id = GlobalId(global.id);
+        let id = GlobalId::from(global.id);
         let listener = proxy
             .add_listener_local()
             .info({
@@ -296,15 +296,15 @@ impl PipewireDriver {
         let Some(proxy) = self.bind::<Link>(global, "link") else {
             return;
         };
-        let id = GlobalId(global.id);
+        let id = GlobalId::from(global.id);
         let listener = proxy
             .add_listener_local()
             .info({
                 let events = self.events.clone();
                 move |info: &LinkInfoRef| {
                     let link_ends = LinkEnds {
-                        output_node: GlobalId(info.output_node_id()),
-                        input_node: GlobalId(info.input_node_id()),
+                        output_node: GlobalId::from(info.output_node_id()),
+                        input_node: GlobalId::from(info.input_node_id()),
                     };
                     publish_change(&events, Change::LinkAdded { id, link_ends });
                 }
@@ -331,7 +331,7 @@ impl PipewireDriver {
             return;
         };
         proxy.subscribe_params(&[ParamType::Route]);
-        let id = GlobalId(global.id);
+        let id = GlobalId::from(global.id);
         let listener = proxy
             .add_listener_local()
             .info({

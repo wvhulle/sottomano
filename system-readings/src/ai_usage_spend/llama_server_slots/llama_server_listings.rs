@@ -3,8 +3,8 @@ use std::{path::PathBuf, time::Instant};
 use serde::Deserialize;
 
 use super::{
-    ChildInstance, DecodeRate, LlamaModel, LlamaModelStatus, LlamaServer, LlamaSlot,
-    ModelFileArgument, ModelInstance, SlotAssignment, SlotTask, SlotWork,
+    ChildInstance, DecodeRate, LlamaModel, LlamaModelStatus, LlamaServer, LlamaSlot, LlamaSlotId,
+    LlamaTaskId, ModelFileArgument, ModelInstance, SlotAssignment, SlotTask, SlotWork,
 };
 use crate::{
     ai_usage_spend::token_quantities::TokenCount,
@@ -83,10 +83,10 @@ impl From<ListedModel> for LlamaModel {
 
 #[derive(Deserialize)]
 pub(super) struct ListedSlot {
-    id: u32,
+    id: LlamaSlotId,
     n_ctx: u32,
     is_processing: bool,
-    id_task: Option<i64>,
+    id_task: Option<LlamaTaskId>,
     n_prompt_tokens: Option<u32>,
     #[serde(default)]
     next_token: Vec<NextToken>,

@@ -110,34 +110,36 @@ struct Tracker {
         reason = "zbus serves the interface through &self, so the job table it updates needs a \
                   lock"
     )]
-    jobs: Mutex<HashMap<u64, Job>>,
+    jobs: Mutex<HashMap<OwnedObjectPath, Job>>,
     states: watch::Sender<JobProgress>,
-    next_id: AtomicU64,
+    minted_views: AtomicU64,
 }
 
 impl Tracker {
-    fn open(&self, app: String) -> u64 {
-        let id = self.next_id.fetch_add(1, Ordering::Relaxed);
+    fn open(&self, app: String) -> fdo::Result<OwnedObjectPath> {
+        let minted = self.minted_views.fetch_add(1, Ordering::Relaxed);
+        let path = OwnedObjectPath::try_from(format!("{PATH}/JobView_{minted}"))
+            .map_err(|error| fdo::Error::Failed(error.to_string()))?;
         self.jobs.lock().expect("job registry").insert(
-            id,
+            path.clone(),
             Job {
                 app,
                 ..Job::default()
             },
         );
         self.publish();
-        id
+        Ok(path)
     }
 
-    fn amend(&self, id: u64, change: impl FnOnce(&mut Job)) {
-        if let Some(job) = self.jobs.lock().expect("job registry").get_mut(&id) {
+    fn amend(&self, path: &OwnedObjectPath, change: impl FnOnce(&mut Job)) {
+        if let Some(job) = self.jobs.lock().expect("job registry").get_mut(path) {
             change(job);
         }
         self.publish();
     }
 
-    fn close(&self, id: u64) {
-        self.jobs.lock().expect("job registry").remove(&id);
+    fn close(&self, path: &OwnedObjectPath) {
+        self.jobs.lock().expect("job registry").remove(path);
         self.publish();
     }
 
@@ -235,7 +237,7 @@ async fn serve(connection: Connection) -> zbus::Result<impl Stream<Item = JobPro
     let tracker = Arc::new(Tracker {
         jobs: Mutex::default(),
         states,
-        next_id: AtomicU64::new(1),
+        minted_views: AtomicU64::new(1),
     });
     serve_object(
         &connection,

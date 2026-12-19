@@ -12,7 +12,7 @@ use super::{
     ChannelLevels, DefaultChannel, DeviceDescription, Direction, MuteState, OutputKind,
     WindowAudio,
     level_resolution::LevelChange,
-    object_props::{ApplicationName, GlobalId, ProcessId},
+    object_props::{ApplicationName, GlobalId, ObjectSerial, ProcessId},
     peak_meters::Peaks,
     spectrum_taps::StreamSpectrum,
 };
@@ -92,7 +92,7 @@ pub(crate) struct AudioNode {
     pub(crate) description: DeviceDescription,
     pub(crate) device: NodeDevice,
     pub(crate) props_kind: KindHint,
-    pub(crate) serial: u64,
+    pub(crate) serial: ObjectSerial,
     pub(crate) placement: NodePlacement,
     pub(crate) levels: Levels,
 }
@@ -113,7 +113,7 @@ pub(crate) struct KnownClient {
 #[derive(Debug, Clone)]
 pub(crate) struct AppStream {
     pub(crate) owner: StreamOwner,
-    pub(crate) serial: u64,
+    pub(crate) serial: ObjectSerial,
     pub(crate) flow: StreamFlow,
     pub(crate) application: ApplicationName,
     pub(crate) stream_activity: StreamActivity,

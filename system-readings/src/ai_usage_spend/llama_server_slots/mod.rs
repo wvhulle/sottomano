@@ -5,6 +5,7 @@ use crate::{
 mod llama_server_listings;
 
 use std::{
+    fmt,
     path::PathBuf,
     time::{Duration, Instant},
 };
@@ -99,9 +100,29 @@ pub struct LlamaModel {
     pub model_file: ModelFileArgument,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[serde(transparent)]
+pub struct LlamaSlotId(u32);
+
+impl fmt::Display for LlamaSlotId {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(formatter, "{}", self.0)
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[serde(transparent)]
+pub struct LlamaTaskId(i64);
+
+impl fmt::Display for LlamaTaskId {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(formatter, "{}", self.0)
+    }
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct SlotTask {
-    id: i64,
+    id: LlamaTaskId,
     pub prompt_tokens: TokenCount,
     pub decoded_tokens: TokenCount,
 }
@@ -127,7 +148,7 @@ pub enum SlotAssignment {
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct LlamaSlot {
-    pub id: u32,
+    pub id: LlamaSlotId,
     pub context: TokenCount,
     pub work: SlotWork,
     pub task: SlotAssignment,
@@ -190,9 +211,9 @@ impl LlamaServer {
                         task.decoded_tokens.checked_sub(before.decoded_tokens)
                     else {
                         tracing::debug!(
-                            "llama slots: task {} in slot {} decoded fewer tokens than before",
-                            task.id,
-                            slot.id
+                            task = %task.id,
+                            slot = %slot.id,
+                            "llama slots: task decoded fewer tokens than before"
                         );
                         return None;
                     };

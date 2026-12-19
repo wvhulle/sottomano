@@ -9,7 +9,10 @@ use procfs::process::Process as Proc;
 use serde::{Deserialize, Serialize};
 use sottomano_ctl::system_ids::ProcessId;
 
-use super::{ListedTitle, TerminalWindow, TerminalWindowKey, pty_shells::child_pids};
+use super::{
+    KittyWindowId, ListedTitle, TerminalWindow, TerminalWindowHandle, TerminalWindowKey,
+    pty_shells::child_pids,
+};
 
 const FRAME_START: &[u8] = b"\x1bP@kitty-cmd";
 const FRAME_END: &[u8] = b"\x1b\\";
@@ -141,7 +144,7 @@ fn exchange(socket: &Path, cmd: &str, payload: impl Serialize) -> io::Result<Rep
 
 #[derive(Deserialize)]
 struct OsWindow {
-    id: u64,
+    id: KittyWindowId,
     tabs: Vec<Tab>,
 }
 
@@ -170,7 +173,7 @@ impl OsWindow {
         Some(TerminalWindow {
             key: TerminalWindowKey {
                 process: kitty_pid,
-                terminal_window: self.id,
+                terminal_window: TerminalWindowHandle::Kitty(self.id),
             },
             listed_title: ListedTitle::Known(shown.title.clone()),
             shown_pid: shown.pid,

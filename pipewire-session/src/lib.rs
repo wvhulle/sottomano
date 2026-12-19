@@ -321,7 +321,12 @@ fn run(
         })
         .global_remove({
             let loop_messages = loop_messages.clone();
-            move |id| forward(&loop_messages, LoopMessage::GlobalRemoved(GlobalId(id)))
+            move |id| {
+                forward(
+                    &loop_messages,
+                    LoopMessage::GlobalRemoved(GlobalId::from(id)),
+                );
+            }
         })
         .register();
     let mut driver = PipewireDriver {

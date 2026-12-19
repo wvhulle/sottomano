@@ -13,7 +13,9 @@ use zbus::{
 };
 
 use crate::{
-    desktop_windows_apps::dbusmenu_menu_bar_layout::DbusMenuLocation,
+    desktop_windows_apps::{
+        dbusmenu_menu_bar_layout::DbusMenuLocation, x11_window_menu_properties::X11WindowId,
+    },
     system_protocol_clients::dbus_desktop_buses::{OwnerProcess, SessionBus, serve_object},
 };
 
@@ -22,7 +24,7 @@ const REGISTRAR_NAME: &str = "com.canonical.AppMenu.Registrar";
 
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub struct RegisteredMenuBar {
-    pub window_id: u32,
+    pub window_id: X11WindowId,
     pub owner_bus_name: OwnedUniqueName,
     pub owner_process: OwnerProcess,
     pub menu_path: OwnedObjectPath,
@@ -45,7 +47,7 @@ struct RegisteredMenuLocation {
 
 #[derive(Debug, Serialize, Type)]
 struct RegisteredWindowMenu {
-    window_id: u32,
+    window_id: X11WindowId,
     bus_name: String,
     object_path: OwnedObjectPath,
 }
@@ -58,7 +60,7 @@ struct AppMenuRegistrar {
 impl AppMenuRegistrar {
     async fn register_window(
         &self,
-        window_id: u32,
+        window_id: X11WindowId,
         menu_object_path: OwnedObjectPath,
         #[zbus(header)] header: Header<'_>,
         #[zbus(connection)] connection: &Connection,
@@ -97,7 +99,7 @@ impl AppMenuRegistrar {
 
     async fn unregister_window(
         &self,
-        window_id: u32,
+        window_id: X11WindowId,
         #[zbus(signal_emitter)] emitter: SignalEmitter<'_>,
     ) -> fdo::Result<()> {
         self.registered_menu_bars
@@ -108,7 +110,7 @@ impl AppMenuRegistrar {
         Ok(())
     }
 
-    fn get_menu_for_window(&self, window_id: u32) -> fdo::Result<RegisteredMenuLocation> {
+    fn get_menu_for_window(&self, window_id: X11WindowId) -> fdo::Result<RegisteredMenuLocation> {
         self.registered_menu_bars
             .borrow()
             .iter()
@@ -135,13 +137,16 @@ impl AppMenuRegistrar {
     #[zbus(signal)]
     async fn window_registered(
         emitter: &SignalEmitter<'_>,
-        window_id: u32,
+        window_id: X11WindowId,
         service: &str,
         menu_object_path: &OwnedObjectPath,
     ) -> zbus::Result<()>;
 
     #[zbus(signal)]
-    async fn window_unregistered(emitter: &SignalEmitter<'_>, window_id: u32) -> zbus::Result<()>;
+    async fn window_unregistered(
+        emitter: &SignalEmitter<'_>,
+        window_id: X11WindowId,
+    ) -> zbus::Result<()>;
 }
 
 pub fn registrations(

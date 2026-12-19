@@ -9,7 +9,7 @@ use self::tap_stream::{SpectrumStream, open_spectrum_stream};
 use crate::{
     MuteState, SessionEvents,
     audio_graph::{AudioGraph, StreamActivity, StreamFlow},
-    object_props::{GlobalId, ProcessId},
+    object_props::{GlobalId, ObjectSerial, ProcessId},
 };
 
 pub const SPECTRUM_BANDS: usize = 12;
@@ -40,7 +40,7 @@ pub(crate) struct StreamSpectrum {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) struct CapturedStream {
-    pub(crate) serial: u64,
+    pub(crate) serial: ObjectSerial,
     pub(crate) process: ProcessId,
     pub(crate) direction: SpectrumDirection,
 }
@@ -152,7 +152,7 @@ impl SpectrumTaps {
                         },
                         Err(open_failure) => {
                             tracing::debug!(
-                                stream = stream_id.0,
+                                stream = %stream_id,
                                 process = %target.process,
                                 error = %open_failure,
                                 "audio: no spectrum capture"

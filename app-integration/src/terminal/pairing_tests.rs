@@ -10,8 +10,8 @@ use sottomano_ctl::system_ids::ProcessId;
 use sottomano_toml_config::output_windows::WindowAgentsConfig;
 
 use super::{
-    ListedTitle, TerminalAgent, TerminalAgentAccess, TerminalPairing, TerminalWindow,
-    TerminalWindowKey, window_pairing::Pairing,
+    KittyWindowId, ListedTitle, TerminalAgent, TerminalAgentAccess, TerminalPairing,
+    TerminalWindow, TerminalWindowHandle, TerminalWindowKey, window_pairing::Pairing,
 };
 
 const GHOSTTY_PID: i32 = 700;
@@ -40,7 +40,7 @@ fn terminal_window(number: u64, listed_title: ListedTitle) -> TerminalWindow {
     TerminalWindow {
         key: TerminalWindowKey {
             process: ProcessId::try_from(GHOSTTY_PID).unwrap(),
-            terminal_window: number,
+            terminal_window: TerminalWindowHandle::Kitty(KittyWindowId(number)),
         },
         listed_title,
         shown_pid: shell_pid,

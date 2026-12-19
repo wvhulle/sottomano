@@ -1,4 +1,4 @@
-use std::path::PathBuf;
+use std::{fmt, num::ParseIntError, path::PathBuf, str::FromStr};
 
 use pipewire::spa::utils::dict::DictRef;
 use serde::{Deserialize, de::DeserializeOwned};
@@ -8,7 +8,50 @@ pub use sottomano_ctl::system_ids::ProcessId;
 use super::{DeviceDescription, OutputKind, audio_graph::CameraDevice};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
-pub(crate) struct GlobalId(pub(crate) u32);
+pub(crate) struct GlobalId(u32);
+
+impl From<u32> for GlobalId {
+    fn from(registry_id: u32) -> Self {
+        GlobalId(registry_id)
+    }
+}
+
+impl FromStr for GlobalId {
+    type Err = ParseIntError;
+
+    fn from_str(registry_text: &str) -> Result<Self, ParseIntError> {
+        registry_text.parse().map(GlobalId)
+    }
+}
+
+impl fmt::Display for GlobalId {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(formatter, "{}", self.0)
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+pub(crate) struct ObjectSerial(u64);
+
+impl From<u32> for ObjectSerial {
+    fn from(fixture_serial: u32) -> Self {
+        ObjectSerial(u64::from(fixture_serial))
+    }
+}
+
+impl FromStr for ObjectSerial {
+    type Err = ParseIntError;
+
+    fn from_str(serial_text: &str) -> Result<Self, ParseIntError> {
+        serial_text.parse().map(ObjectSerial)
+    }
+}
+
+impl fmt::Display for ObjectSerial {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(formatter, "{}", self.0)
+    }
+}
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Deserialize)]
 pub(crate) enum MediaClass {
@@ -67,7 +110,7 @@ pub(crate) enum MetadataName {
 pub(crate) struct GlobalSerial {
     #[serde(rename = "object.serial")]
     #[serde_as(as = "DisplayFromStr")]
-    pub(crate) object_serial: u64,
+    pub(crate) object_serial: ObjectSerial,
 }
 
 #[serde_as]
@@ -85,7 +128,7 @@ pub(crate) struct NodeProps {
     pub(crate) passivity: NodePassivity,
     #[serde(rename = "device.id")]
     #[serde_as(as = "Option<DisplayFromStr>")]
-    pub(crate) device_id: Option<u32>,
+    pub(crate) device_id: Option<GlobalId>,
     #[serde(rename = "device.api", default)]
     pub(crate) device_api: DeviceApi,
     #[serde(rename = "card.profile.device")]
@@ -100,7 +143,7 @@ pub(crate) struct NodeProps {
     pub(crate) process_id: Option<ProcessId>,
     #[serde(rename = "client.id")]
     #[serde_as(as = "Option<DisplayFromStr>")]
-    pub(crate) client_id: Option<u32>,
+    pub(crate) client_id: Option<GlobalId>,
     #[serde(rename = "application.name")]
     application_name: Option<String>,
     #[serde(rename = "api.v4l2.path")]

@@ -20,7 +20,7 @@ use self::{
     entity_controls::EntityControl,
     entity_state_diffs::EntityStates,
     labelled_registry::LabelledRegistry,
-    websocket_session::{HomeAssistantSession, ServerMessage},
+    websocket_session::{CommandId, HomeAssistantSession, ServerMessage},
 };
 use crate::{
     Source, SourcePresence,
@@ -73,12 +73,18 @@ impl From<HomeAssistantFailure> for SourcePresence {
     }
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum EntitiesSubscription {
+    Subscribed(CommandId),
+    Unsubscribed,
+}
+
 struct EntityWatch {
     session: HomeAssistantSession,
     registry: LabelledRegistry,
     states: EntityStates,
-    entities_subscription: u64,
-    registry_subscriptions: Vec<u64>,
+    entities_subscription: EntitiesSubscription,
+    registry_subscriptions: Vec<CommandId>,
 }
 
 enum WatchStep {
@@ -114,15 +120,18 @@ async fn watched_home(
     }
     let labelled_entity_ids = registry.labelled_entity_ids();
     let (entities_subscription, unwatched_home) = if labelled_entity_ids.is_empty() {
-        (0, vec![Ok(LabelledHome::default())])
+        (
+            EntitiesSubscription::Unsubscribed,
+            vec![Ok(LabelledHome::default())],
+        )
     } else {
-        let subscription_id = session
+        let subscription = session
             .subscription(serde_json::json!({
                 "type": "subscribe_entities",
                 "entity_ids": labelled_entity_ids,
             }))
             .await?;
-        (subscription_id, Vec::new())
+        (EntitiesSubscription::Subscribed(subscription), Vec::new())
     };
     let watch = EntityWatch {
         session,
@@ -146,7 +155,9 @@ async fn next_watched_home(
     loop {
         match watch.session.next_message().await {
             Err(failure) => return Some((Err(failure), WatchStep::Ended)),
-            Ok(ServerMessage::Event { id, event }) if id == watch.entities_subscription => {
+            Ok(ServerMessage::Event { id, event })
+                if watch.entities_subscription == EntitiesSubscription::Subscribed(id) =>
+            {
                 if let Err(failure) = watch.states.apply_event(event) {
                     return Some((Err(failure), WatchStep::Ended));
                 }

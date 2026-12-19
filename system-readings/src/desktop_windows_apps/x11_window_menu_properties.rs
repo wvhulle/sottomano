@@ -1,10 +1,11 @@
 use std::{
     collections::HashMap,
-    io,
+    fmt, io,
     os::fd::{AsRawFd, RawFd},
 };
 
 use futures::{Stream, TryFutureExt, future::ready, stream};
+use serde::{Deserialize, Serialize};
 use tokio::io::unix::AsyncFd;
 use x11rb::{
     connection::Connection as _,
@@ -15,7 +16,7 @@ use x11rb::{
     },
     rust_connection::RustConnection,
 };
-use zbus::{OwnedObjectPath, names::OwnedBusName};
+use zbus::{OwnedObjectPath, names::OwnedBusName, zvariant::Type};
 
 use crate::{
     blocking_background_work::{Panicked, blocking_poll},
@@ -27,6 +28,28 @@ use crate::{
     },
     source_loops::ChangeTriggerStreams,
 };
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, Type)]
+#[serde(transparent)]
+pub struct X11WindowId(u32);
+
+impl From<u32> for X11WindowId {
+    fn from(x11_window: u32) -> Self {
+        X11WindowId(x11_window)
+    }
+}
+
+impl From<X11WindowId> for u32 {
+    fn from(window: X11WindowId) -> Self {
+        window.0
+    }
+}
+
+impl fmt::Display for X11WindowId {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(formatter, "{:#x}", self.0)
+    }
+}
 
 const ACTIVE_WINDOW_PROPERTY: &str = "_NET_ACTIVE_WINDOW";
 const KDE_SERVICE_PROPERTY: &str = "_KDE_NET_WM_APPMENU_SERVICE_NAME";
@@ -79,7 +102,7 @@ impl AsRawFd for X11EventSocket {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ActiveX11Window {
-    Window(u32),
+    Window(X11WindowId),
     NoneActive,
 }
 
@@ -110,12 +133,12 @@ fn read_active_window() -> Result<ActiveX11Window, X11MenuLookupError> {
         .unwrap_or(0);
     Ok(match active_window {
         0 => ActiveX11Window::NoneActive,
-        window_id => ActiveX11Window::Window(window_id),
+        window_id => ActiveX11Window::Window(X11WindowId::from(window_id)),
     })
 }
 
 fn read_menu_properties(
-    window_id: u32,
+    window_id: X11WindowId,
 ) -> Result<HashMap<&'static str, String>, X11MenuLookupError> {
     let (connection, _) = x11rb::connect(None)?;
     let mut property_values = HashMap::new();
@@ -124,7 +147,7 @@ fn read_menu_properties(
         let property_reply = connection
             .get_property(
                 false,
-                window_id,
+                u32::from(window_id),
                 property_atom,
                 AtomEnum::ANY,
                 0,
@@ -257,7 +280,7 @@ fn active_window_property_notifications()
     ))
 }
 
-pub async fn x11_window_menu(window_id: u32) -> Result<X11WindowMenu, X11MenuLookupError> {
+pub async fn x11_window_menu(window_id: X11WindowId) -> Result<X11WindowMenu, X11MenuLookupError> {
     blocking_poll(move || read_menu_properties(window_id))
         .await
         .map(|property_values| window_menu_of_properties(&property_values))

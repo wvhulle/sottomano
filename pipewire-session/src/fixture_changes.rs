@@ -9,7 +9,7 @@ use crate::{
     },
     channel_values::{DeviceDescription, MuteState},
     level_resolution::cubic,
-    object_props::{ApplicationName, GlobalId, ProcessId},
+    object_props::{ApplicationName, GlobalId, ObjectSerial, ProcessId},
     peak_meters::PeakLevel,
 };
 
@@ -46,7 +46,7 @@ pub fn default_device(fixture_device: &FixtureDevice<'_>) -> Vec<GraphChange> {
         description: DeviceDescription::Described(fixture_device.description.to_owned()),
         device: NodeDevice::Deviceless,
         props_kind: KindHint::Hinted(fixture_device.output_kind),
-        serial: u64::from(fixture_device.node_id),
+        serial: ObjectSerial::from(fixture_device.node_id),
         placement: NodePlacement::Unrouted,
         levels: Levels {
             channel_volumes: vec![cubic(fixture_device.percent); 2],
@@ -55,7 +55,7 @@ pub fn default_device(fixture_device: &FixtureDevice<'_>) -> Vec<GraphChange> {
     };
     vec![
         GraphChange::from(Change::NodeAdded {
-            id: GlobalId(fixture_device.node_id),
+            id: GlobalId::from(fixture_device.node_id),
             node,
         }),
         GraphChange::from(Change::DefaultChanged(DefaultNodeChange::Named {
@@ -100,12 +100,12 @@ pub struct FixtureCapture<'fixture> {
 
 #[must_use]
 pub fn running_capture(fixture_capture: &FixtureCapture<'_>) -> Vec<GraphChange> {
-    let stream_id = GlobalId(fixture_capture.stream_node_id);
+    let stream_id = GlobalId::from(fixture_capture.stream_node_id);
     let producer = match &fixture_capture.source {
-        FixtureCaptureSource::Microphone { source_node_id } => GlobalId(*source_node_id),
+        FixtureCaptureSource::Microphone { source_node_id } => GlobalId::from(*source_node_id),
         FixtureCaptureSource::Screen {
             producer_node_id, ..
-        } => GlobalId(*producer_node_id),
+        } => GlobalId::from(*producer_node_id),
     };
     let flow = match &fixture_capture.source {
         FixtureCaptureSource::Microphone { .. } => StreamFlow::AudioRecording,
@@ -117,7 +117,7 @@ pub fn running_capture(fixture_capture: &FixtureCapture<'_>) -> Vec<GraphChange>
             producer_node_id,
             producer_description,
         } => Some(Change::VideoSourceAdded {
-            id: GlobalId(*producer_node_id),
+            id: GlobalId::from(*producer_node_id),
             video_source: VideoSourceNode {
                 producer: VideoProducer::Screen,
                 description: DeviceDescription::Described((*producer_description).to_owned()),
@@ -131,7 +131,7 @@ pub fn running_capture(fixture_capture: &FixtureCapture<'_>) -> Vec<GraphChange>
                 id: stream_id,
                 stream: AppStream {
                     owner: StreamOwner::Process(fixture_capture.process),
-                    serial: u64::from(fixture_capture.stream_node_id),
+                    serial: ObjectSerial::from(fixture_capture.stream_node_id),
                     flow,
                     application: ApplicationName::Named(fixture_capture.application.to_owned()),
                     stream_activity: StreamActivity::Idle,
@@ -139,7 +139,7 @@ pub fn running_capture(fixture_capture: &FixtureCapture<'_>) -> Vec<GraphChange>
                 },
             },
             Change::LinkAdded {
-                id: GlobalId(fixture_capture.link_id),
+                id: GlobalId::from(fixture_capture.link_id),
                 link_ends: LinkEnds {
                     output_node: producer,
                     input_node: stream_id,

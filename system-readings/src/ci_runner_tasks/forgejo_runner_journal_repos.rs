@@ -3,6 +3,7 @@ use std::{io, time::SystemTime};
 use serde::Deserialize;
 use systemd::journal::Journal;
 
+use super::forgejo_runner_container_names::ForgejoTaskId;
 use crate::{
     ci_runner_tasks::TaskWebLog, system_protocol_clients::journal_follow::JournalEvent,
     systemd_units_journal::journal_record_fields::LoggingUnit,
@@ -23,13 +24,13 @@ pub struct ForgejoTaskStartRecord {
 pub struct ForgejoTaskStart {
     at: SystemTime,
     pub(super) unit_name: String,
-    pub(super) task_id: u64,
+    pub(super) task_id: ForgejoTaskId,
     pub(super) repository: String,
     pub(super) actions_page: TaskWebLog,
 }
 
 struct ParsedTaskStart<'message> {
-    task_id: u64,
+    task_id: ForgejoTaskId,
     repository: &'message str,
     actions_page: TaskWebLog,
 }

@@ -75,23 +75,41 @@ pub enum ServerMessage {
         message: String,
     },
     Result {
-        id: u64,
+        id: CommandId,
         success: bool,
         #[serde(default)]
         result: Value,
         error: Option<CommandRefusal>,
     },
     Event {
-        id: u64,
+        id: CommandId,
         event: Value,
     },
     #[serde(other)]
     Unhandled,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Deserialize)]
+#[serde(transparent)]
+pub struct CommandId(u64);
+
+impl CommandId {
+    const FIRST: CommandId = CommandId(1);
+
+    fn following(self) -> Self {
+        CommandId(self.0 + 1)
+    }
+}
+
+impl From<CommandId> for Value {
+    fn from(command: CommandId) -> Self {
+        Value::from(command.0)
+    }
+}
+
 pub struct HomeAssistantSession {
     socket: HomeSocket,
-    last_command_id: u64,
+    next_command: CommandId,
 }
 
 fn websocket_url(server_url: &str) -> Result<String, HomeAssistantFailure> {
@@ -146,7 +164,7 @@ impl HomeAssistantSession {
         match handshake_message(&mut socket).await? {
             ServerMessage::AuthOk => Ok(Self {
                 socket,
-                last_command_id: 0,
+                next_command: CommandId::FIRST,
             }),
             ServerMessage::AuthInvalid { message } => {
                 Err(HomeAssistantFailure::AuthenticationRefused(message))
@@ -189,17 +207,24 @@ impl HomeAssistantSession {
         }
     }
 
-    pub async fn subscription(&mut self, command: Value) -> Result<u64, HomeAssistantFailure> {
-        let subscription_id = self.last_command_id + 1;
+    pub async fn subscription(
+        &mut self,
+        command: Value,
+    ) -> Result<CommandId, HomeAssistantFailure> {
+        let subscription = self.next_command;
         self.command_reply::<Value>(command).await?;
-        Ok(subscription_id)
+        Ok(subscription)
     }
 
-    async fn sent_command(&mut self, mut command: Value) -> Result<u64, HomeAssistantFailure> {
-        self.last_command_id += 1;
-        command["id"] = Value::from(self.last_command_id);
+    async fn sent_command(
+        &mut self,
+        mut command: Value,
+    ) -> Result<CommandId, HomeAssistantFailure> {
+        let issued = self.next_command;
+        self.next_command = issued.following();
+        command["id"] = Value::from(issued);
         self.socket.send(Message::text(command.to_string())).await?;
-        Ok(self.last_command_id)
+        Ok(issued)
     }
 }
 

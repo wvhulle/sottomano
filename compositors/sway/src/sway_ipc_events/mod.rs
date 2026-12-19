@@ -34,11 +34,8 @@ const FOLLOWED_SWAY_EVENTS: [EventType; 4] = [
     EventType::Shutdown,
 ];
 
-pub(crate) fn sway_id<CompositorId: From<u64>>(id: i64) -> Option<CompositorId> {
-    u64::try_from(id)
-        .inspect_err(|range_failure| tracing::warn!("sway: negative node id {id}: {range_failure}"))
-        .ok()
-        .map(CompositorId::from)
+pub(crate) fn sway_id<CompositorId: From<u64>>(id: i64) -> CompositorId {
+    CompositorId::from(u64::try_from(id).expect("sway numbers its nodes from 1"))
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -61,7 +58,7 @@ fn node_role(node: &Node) -> SwayNodeRole {
 
 fn focused_window(node: &Node) -> Option<WindowId> {
     if node_role(node) == SwayNodeRole::Window {
-        return sway_id(node.id);
+        return Some(sway_id(node.id));
     }
     let focused_child_id = node.focus.first()?;
     focused_window(
@@ -115,7 +112,7 @@ fn collect_windows(
     windows: &mut Vec<CompositorWindow>,
 ) {
     if node_role(node) == SwayNodeRole::Window {
-        windows.extend(compositor_window(node, workspace_id, output_rect, tiling));
+        windows.push(compositor_window(node, workspace_id, output_rect, tiling));
         return;
     }
     for child in &node.nodes {
@@ -137,9 +134,9 @@ fn compositor_window(
     workspace_id: WorkspaceId,
     output_rect: Rect,
     tiling: WindowTiling,
-) -> Option<CompositorWindow> {
-    Some(CompositorWindow {
-        id: sway_id(node.id)?,
+) -> CompositorWindow {
+    CompositorWindow {
+        id: sway_id(node.id),
         title: WindowTitle::from(node.name.clone()),
         app_id: window_app_id(node),
         pid: match node.pid {
@@ -176,7 +173,7 @@ fn compositor_window(
             window_offset_in_tile: (f64::from(node.window_rect.x), f64::from(node.window_rect.y)),
         },
         focused_at_monotonic: FocusTimestamp::NeverFocused,
-    })
+    }
 }
 
 fn given_workspace_name(workspace: &Workspace) -> WorkspaceName {
@@ -203,7 +200,7 @@ fn compositor_state(workspaces: &[Workspace], tree: &Node) -> CompositorWindowSt
                 })
                 .or_insert(1);
             Some(CompositorWorkspace {
-                id: sway_id(workspace.id)?,
+                id: sway_id(workspace.id),
                 index: *index,
                 name: given_workspace_name(workspace),
                 output: WorkspaceOutput::Assigned(workspace.output.clone()),
@@ -225,17 +222,15 @@ fn compositor_state(workspaces: &[Workspace], tree: &Node) -> CompositorWindowSt
         })
         .collect();
     let mut windows = Vec::new();
-    for (workspace_id, placed_workspace) in &placed {
-        if let Some(workspace_id) = sway_id(*workspace_id) {
-            collect_windows(
-                placed_workspace.node,
-                workspace_id,
-                placed_workspace.output_rect,
-                WindowTiling::Tiled,
-                &mut windows,
-            );
-        }
-    }
+    placed.iter().for_each(|(workspace_id, placed_workspace)| {
+        collect_windows(
+            placed_workspace.node,
+            sway_id(*workspace_id),
+            placed_workspace.output_rect,
+            WindowTiling::Tiled,
+            &mut windows,
+        );
+    });
     CompositorWindowState::indexed_by_id(compositor_workspaces, windows)
 }
 

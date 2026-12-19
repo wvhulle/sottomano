@@ -7,6 +7,7 @@ use std::{
 
 use futures::{FutureExt, Stream, StreamExt};
 
+use super::forgejo_runner_container_names::ForgejoTaskId;
 use crate::{
     PushPolledSource, Source,
     blocking_background_work::PreparedOnce,
@@ -36,11 +37,11 @@ struct ForgejoTaskOrigin {
 
 fn forgejo_tasks(
     engine: &EngineContainers,
-    origins_by_task: &HashMap<u64, ForgejoTaskOrigin>,
+    origins_by_task: &HashMap<ForgejoTaskId, ForgejoTaskOrigin>,
     engine_socket: &Path,
 ) -> Vec<CiTask> {
     let containers_by_task = engine.containers.iter().fold(
-        BTreeMap::<u64, Vec<&RunningContainer>>::new(),
+        BTreeMap::<ForgejoTaskId, Vec<&RunningContainer>>::new(),
         |mut containers_by_task, container| {
             if let Some(parsed) = parse_forgejo_container_name(&container.container_name) {
                 containers_by_task
@@ -97,7 +98,7 @@ pub struct ForgejoTaskWatch {
     sampler: EngineSampler,
     task_starts:
         Pin<Box<dyn Stream<Item = Result<Vec<ForgejoTaskStart>, JournalFollowError>> + Send>>,
-    origins_by_task: HashMap<u64, ForgejoTaskOrigin>,
+    origins_by_task: HashMap<ForgejoTaskId, ForgejoTaskOrigin>,
 }
 
 impl Source for ForgejoRunnerTasks {

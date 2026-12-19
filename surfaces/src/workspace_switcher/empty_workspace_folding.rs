@@ -118,10 +118,14 @@ impl EmptyWorkspaceFolding {
             .filter(|(output, workspace_id)| {
                 self.active_workspace_by_output.get(*output) != Some(workspace_id)
             })
-            .map(|(output, workspace_id)| {
-                let previous_workspace_id = self.active_workspace_by_output.get(output).copied();
-                classify_switch(compositor, output, previous_workspace_id, *workspace_id)
-            })
+            .map(
+                |(output, workspace_id)| match self.active_workspace_by_output.get(output) {
+                    Some(&previous_workspace_id) => {
+                        classify_switch(compositor, output, previous_workspace_id, *workspace_id)
+                    }
+                    None => WorkspaceSwitch::Jump,
+                },
+            )
             .fold(WorkspaceSwitch::Unchanged, |combined, switch| {
                 match (combined, switch) {
                     (WorkspaceSwitch::Jump, _) | (_, WorkspaceSwitch::Jump) => {
@@ -186,7 +190,7 @@ impl EmptyWorkspaceFolding {
 fn classify_switch(
     compositor: &workspace_window_snapshot::Snapshot,
     output: &str,
-    previous_workspace_id: Option<WorkspaceId>,
+    previous_workspace_id: WorkspaceId,
     workspace_id: WorkspaceId,
 ) -> WorkspaceSwitch {
     let workspaces = compositor.workspaces_for_output(output);
@@ -194,9 +198,6 @@ fn classify_switch(
         workspaces
             .iter()
             .position(|workspace| workspace.id == searched_id)
-    };
-    let Some(previous_workspace_id) = previous_workspace_id else {
-        return WorkspaceSwitch::Jump;
     };
     let Some(position) = position_of(workspace_id) else {
         return WorkspaceSwitch::Jump;

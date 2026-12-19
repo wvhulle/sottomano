@@ -7,7 +7,7 @@ use serde::Deserialize;
 use sottomano_ctl::system_ids::ProcessId;
 
 use super::{
-    ListedTitle, TerminalWindow, TerminalWindowKey,
+    ListedTitle, TerminalWindow, TerminalWindowHandle, TerminalWindowKey, WeztermWindowId,
     pty_shells::{child_pids, shell_sessions},
 };
 
@@ -17,7 +17,7 @@ const CLI_BINARY: &str = "wezterm";
 #[derive(Debug, Deserialize)]
 struct WeztermPane {
     pane_id: u64,
-    window_id: u64,
+    window_id: WeztermWindowId,
     title: String,
     window_title: String,
     is_active: bool,
@@ -26,7 +26,7 @@ struct WeztermPane {
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 struct ShownWeztermPane {
-    wezterm_window: u64,
+    wezterm_window: WeztermWindowId,
     pty_path: PathBuf,
     title: String,
     window_ptys: Vec<PathBuf>,
@@ -34,7 +34,7 @@ struct ShownWeztermPane {
 
 fn shown_panes(panes: Vec<WeztermPane>) -> Vec<ShownWeztermPane> {
     let by_window = panes.into_iter().fold(
-        BTreeMap::<u64, Vec<WeztermPane>>::new(),
+        BTreeMap::<WeztermWindowId, Vec<WeztermPane>>::new(),
         |mut by_window, pane| {
             by_window.entry(pane.window_id).or_default().push(pane);
             by_window
@@ -136,7 +136,7 @@ pub fn terminal_windows(wezterm_pid: ProcessId) -> io::Result<Vec<TerminalWindow
             Some(TerminalWindow {
                 key: TerminalWindowKey {
                     process: wezterm_pid,
-                    terminal_window: shown_pane.wezterm_window,
+                    terminal_window: TerminalWindowHandle::Wezterm(shown_pane.wezterm_window),
                 },
                 listed_title: ListedTitle::Known(shown_pane.title),
                 shown_pid: session.shell_pid,

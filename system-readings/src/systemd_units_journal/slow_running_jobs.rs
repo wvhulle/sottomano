@@ -11,6 +11,7 @@ use crate::{
     PushedSource, Source,
     source_loops::{ChangeTriggerStreams, RereadSchedule},
     system_protocol_clients::dbus_desktop_buses::{OnBus, ScopeBus},
+    systemd_units_journal::SystemdJobId,
 };
 
 const RUNNING_JOB_STATE: &str = "running";
@@ -65,7 +66,7 @@ impl PushedSource for SlowJobs {
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 struct RunningJob {
-    id: u32,
+    id: SystemdJobId,
     unit: String,
     job_type: String,
     started_at: UnitStateChange,

@@ -7,7 +7,7 @@ use std::{
 use super::{AppStream, AudioGraph, ProcessStream, StreamActivity, StreamFlow};
 use crate::{
     DeviceDescription, Direction,
-    object_props::{ApplicationName, GlobalId, ProcessId},
+    object_props::{ApplicationName, GlobalId, ObjectSerial, ProcessId},
 };
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -66,7 +66,7 @@ pub(crate) struct VideoSourceNode {
 
 pub(crate) struct MicrophoneRecording<'graph> {
     pub(crate) process: ProcessId,
-    pub(crate) source_serial: u64,
+    pub(crate) source_serial: ObjectSerial,
     pub(crate) stream: &'graph AppStream,
 }
 

@@ -163,15 +163,15 @@ impl ShownIcon {
 #[derive(Debug, Clone)]
 pub enum CatalogMessage {
     ThemeIndexed {
-        generation: u64,
+        theme_name: String,
         theme_index: Arc<ThemeDirectoryIndex>,
     },
     IconsResolved {
-        generation: u64,
+        resolved_by: Arc<ThemeDirectoryIndex>,
         requested_icons: Vec<RequestedIcon>,
     },
     ThemeIndexFailed {
-        generation: u64,
+        theme_name: String,
         index_failure: Arc<ThemeIndexError>,
     },
 }
@@ -180,7 +180,6 @@ pub enum CatalogMessage {
 pub struct IconCatalog {
     theme_index: ThemeIndexing,
     catalog_icons: HashMap<IconRequest, CatalogIcon>,
-    generation: u64,
 }
 
 impl Default for IconCatalog {
@@ -188,7 +187,6 @@ impl Default for IconCatalog {
         Self {
             theme_index: ThemeIndexing::Unnamed,
             catalog_icons: HashMap::new(),
-            generation: 0,
         }
     }
 }
@@ -260,7 +258,6 @@ impl IconCatalog {
     }
 
     pub fn fail_setting(&mut self, setting_failure: IconThemeSettingError) -> ThemeReport {
-        self.generation += 1;
         self.theme_index = ThemeIndexing::SettingFailed;
         self.mark_all_missing();
         ThemeReport::Problem(IconThemeProblem::Setting(setting_failure))
@@ -273,7 +270,6 @@ impl IconCatalog {
     }
 
     pub fn reindex(&mut self, theme_name: String) -> Task<CatalogMessage> {
-        self.generation += 1;
         self.theme_index = ThemeIndexing::Indexing {
             theme_name: theme_name.clone(),
         };
@@ -282,16 +278,15 @@ impl IconCatalog {
             .drain()
             .map(|(request, catalog_icon)| (request, catalog_icon.outdated()))
             .collect();
-        let generation = self.generation;
         Task::perform(
-            indexed_icon_theme(theme_name, xdg_icon_search_roots()),
+            indexed_icon_theme(theme_name.clone(), xdg_icon_search_roots()),
             move |indexing| match indexing {
                 Ok(theme_index) => CatalogMessage::ThemeIndexed {
-                    generation,
+                    theme_name: theme_name.clone(),
                     theme_index: Arc::new(theme_index),
                 },
                 Err(index_failure) => CatalogMessage::ThemeIndexFailed {
-                    generation,
+                    theme_name: theme_name.clone(),
                     index_failure: Arc::new(index_failure),
                 },
             },
@@ -330,16 +325,10 @@ impl IconCatalog {
     ) -> CatalogUpdate {
         match message {
             CatalogMessage::ThemeIndexed {
-                generation,
+                theme_name,
                 theme_index,
-            } if generation == self.generation => {
-                let ThemeIndexing::Indexing { theme_name } = &self.theme_index else {
-                    return CatalogUpdate {
-                        task: Task::none(),
-                        theme_report: ThemeReport::Unchanged,
-                    };
-                };
-                let theme_name = theme_name.clone();
+            } if matches!(&self.theme_index, ThemeIndexing::Indexing { theme_name: indexing } if *indexing == theme_name) =>
+            {
                 let theme_report = match theme_index.missing_themes.as_slice() {
                     [] => ThemeReport::Healthy,
                     missing_themes => ThemeReport::Problem(IconThemeProblem::MissingInherited {
@@ -358,9 +347,10 @@ impl IconCatalog {
                 }
             }
             CatalogMessage::IconsResolved {
-                generation,
+                resolved_by,
                 requested_icons,
-            } if generation == self.generation => {
+            } if matches!(&self.theme_index, ThemeIndexing::Indexed { theme_index, .. } if Arc::ptr_eq(theme_index, &resolved_by)) =>
+            {
                 requested_icons.into_iter().for_each(|requested_icon| {
                     self.catalog_icons.insert(
                         requested_icon.request,
@@ -373,16 +363,10 @@ impl IconCatalog {
                 }
             }
             CatalogMessage::ThemeIndexFailed {
-                generation,
+                theme_name,
                 index_failure,
-            } if generation == self.generation => {
-                let ThemeIndexing::Indexing { theme_name } = &self.theme_index else {
-                    return CatalogUpdate {
-                        task: Task::none(),
-                        theme_report: ThemeReport::Unchanged,
-                    };
-                };
-                let theme_name = theme_name.clone();
+            } if matches!(&self.theme_index, ThemeIndexing::Indexing { theme_name: indexing } if *indexing == theme_name) =>
+            {
                 self.theme_index = ThemeIndexing::IndexFailed {
                     theme_name: theme_name.clone(),
                 };
@@ -415,7 +399,7 @@ impl IconCatalog {
         if requests.is_empty() {
             return Task::none();
         }
-        let generation = self.generation;
+        let resolved_by = Arc::clone(theme_index);
         Task::perform(
             resolved_icons(
                 Arc::clone(theme_index),
@@ -423,7 +407,7 @@ impl IconCatalog {
                 requests,
             ),
             move |requested_icons| CatalogMessage::IconsResolved {
-                generation,
+                resolved_by: Arc::clone(&resolved_by),
                 requested_icons,
             },
         )

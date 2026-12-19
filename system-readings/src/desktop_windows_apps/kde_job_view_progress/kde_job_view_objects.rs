@@ -2,23 +2,19 @@ use std::{collections::HashMap, sync::Arc};
 
 use zbus::{OwnedObjectPath, OwnedVariant, fdo, object_server::ObjectServer};
 
-use super::{JobPercent, PATH, Tracker};
+use super::{JobPercent, Tracker};
 
 pub(super) async fn open_view(
     tracker: &Arc<Tracker>,
     object_server: &ObjectServer,
     app: String,
 ) -> fdo::Result<OwnedObjectPath> {
-    let id = tracker.open(app);
-    let path = OwnedObjectPath::try_from(format!("{PATH}/JobView_{id}"))
-        .map_err(|error| fdo::Error::Failed(error.to_string()))?;
+    let path = tracker.open(app)?;
     let view = JobView {
-        id,
         path: path.clone(),
         tracker: tracker.clone(),
     };
     let modern = JobViewV3 {
-        id,
         path: path.clone(),
         tracker: tracker.clone(),
     };
@@ -28,7 +24,6 @@ pub(super) async fn open_view(
 }
 
 struct JobViewV3 {
-    id: u64,
     path: OwnedObjectPath,
     tracker: Arc<Tracker>,
 }
@@ -38,7 +33,7 @@ struct JobViewV3 {
 impl JobViewV3 {
     #[zbus(name = "update")]
     fn update(&self, properties: HashMap<String, OwnedVariant>) {
-        self.tracker.amend(self.id, |job| job.apply(&properties));
+        self.tracker.amend(&self.path, |job| job.apply(&properties));
     }
 
     #[zbus(name = "terminate")]
@@ -50,14 +45,13 @@ impl JobViewV3 {
         hints: HashMap<String, OwnedVariant>,
     ) {
         let _ = (error_code, error_message, hints);
-        self.tracker.close(self.id);
+        self.tracker.close(&self.path);
         let _ = object_server.remove::<Self, _>(&self.path).await;
         let _ = object_server.remove::<JobView, _>(&self.path).await;
     }
 }
 
 struct JobView {
-    id: u64,
     path: OwnedObjectPath,
     tracker: Arc<Tracker>,
 }
@@ -72,7 +66,7 @@ impl JobView {
         error_message: String,
     ) {
         let _ = error_message;
-        self.tracker.close(self.id);
+        self.tracker.close(&self.path);
         let _ = object_server.remove::<Self, _>(&self.path).await;
     }
 
@@ -80,8 +74,9 @@ impl JobView {
     fn set_percent(&self, percent: u32) {
         let percent =
             u8::try_from(percent.min(100)).expect("a percentage capped at 100 fits a byte");
-        self.tracker
-            .amend(self.id, |job| job.percent = JobPercent::Reported(percent));
+        self.tracker.amend(&self.path, |job| {
+            job.percent = JobPercent::Reported(percent);
+        });
     }
 
     #[zbus(name = "setTotalAmount")]
@@ -89,7 +84,7 @@ impl JobView {
         if unit != "bytes" && unit != "files" && unit != "dirs" && unit != "items" {
             return;
         }
-        self.tracker.amend(self.id, |job| job.total = amount);
+        self.tracker.amend(&self.path, |job| job.total = amount);
     }
 
     #[zbus(name = "setProcessedAmount")]
@@ -97,7 +92,7 @@ impl JobView {
         if unit != "bytes" && unit != "files" && unit != "dirs" && unit != "items" {
             return;
         }
-        self.tracker.amend(self.id, |job| job.processed = amount);
+        self.tracker.amend(&self.path, |job| job.processed = amount);
     }
 
     #[zbus(name = "setInfoMessage")]

@@ -14,6 +14,7 @@ use std::{
     path::Path,
 };
 
+use serde::Deserialize;
 use sottomano_compositor_model::{
     compositor_ids::WindowId,
     compositor_window_facts::WindowAppId,
@@ -23,6 +24,8 @@ use sottomano_ctl::system_ids::ProcessId;
 use sottomano_toml_config::output_windows::{TerminalAgentUse, WindowAgentsConfig};
 use tokio::task::spawn_blocking;
 use window_pairing::Pairing;
+
+use self::pty_shells::PseudoTerminalNumber;
 
 pub const KITTY_APP_ID: &str = "kitty";
 
@@ -118,10 +121,25 @@ impl WindowProcesses {
     }
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Deserialize)]
+#[serde(transparent)]
+struct KittyWindowId(u64);
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Deserialize)]
+#[serde(transparent)]
+struct WeztermWindowId(u64);
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+enum TerminalWindowHandle {
+    Kitty(KittyWindowId),
+    Wezterm(WeztermWindowId),
+    PseudoTerminal(PseudoTerminalNumber),
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 struct TerminalWindowKey {
     process: ProcessId,
-    terminal_window: u64,
+    terminal_window: TerminalWindowHandle,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]

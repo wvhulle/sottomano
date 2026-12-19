@@ -16,8 +16,9 @@ use crate::{
     PushedSource, Source, SourcePresence,
     blocking_background_work::{Panicked, blocking_poll},
     system_protocol_clients::text_field_records::decode_text_fields,
-    systemd_units_journal::journal_record_fields::{
-        MessageId, OwningUnit, SubjectUnit, disjunctive_journal_matches,
+    systemd_units_journal::{
+        SystemdJobId,
+        journal_record_fields::{MessageId, OwningUnit, SubjectUnit, disjunctive_journal_matches},
     },
 };
 
@@ -196,7 +197,7 @@ impl Display for JobResult {
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 struct StopJob {
     unit: OwningUnit,
-    job_id: u32,
+    job_id: SystemdJobId,
 }
 
 #[serde_as]
@@ -208,7 +209,7 @@ struct ShutdownRecord {
     unit: SubjectUnit,
     #[serde(rename = "JOB_ID")]
     #[serde_as(as = "Option<DisplayFromStr>")]
-    job_id: Option<u32>,
+    job_id: Option<SystemdJobId>,
     #[serde(rename = "JOB_RESULT")]
     job_result: Option<JobResult>,
 }
