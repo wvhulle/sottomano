@@ -25,10 +25,7 @@ impl SharedCache {
     pub(super) fn read_last_level(cpu_directory: &Path) -> LastLevelCache {
         let Ok(cache_entries) =
             fs::read_dir(cpu_directory.join("cache")).inspect_err(|listing_failure| {
-                tracing::debug!(
-                    "cpu topology: cannot list caches of {}: {listing_failure}",
-                    cpu_directory.display()
-                );
+                tracing::debug!(cpu_directory = %cpu_directory.display(), error = %listing_failure, "cpu topology: cannot list caches");
             })
         else {
             return LastLevelCache::NotExposed;
@@ -37,10 +34,7 @@ impl SharedCache {
             .filter_map(|cache_entry| {
                 cache_entry
                     .inspect_err(|entry_failure| {
-                        tracing::debug!(
-                            "cpu topology: skipping unreadable cache entry of {}: {entry_failure}",
-                            cpu_directory.display()
-                        );
+                        tracing::debug!(cpu_directory = %cpu_directory.display(), error = %entry_failure, "cpu topology: skipping unreadable cache entry");
                     })
                     .ok()
             })
@@ -54,10 +48,7 @@ impl SharedCache {
             level: read_trimmed(index_directory.join("level"))?
                 .parse()
                 .inspect_err(|parse_failure| {
-                    tracing::warn!(
-                        "cpu topology: invalid cache level in {}: {parse_failure}",
-                        index_directory.display()
-                    );
+                    tracing::warn!(index_directory = %index_directory.display(), error = %parse_failure, "cpu topology: invalid cache level");
                 })
                 .ok()?,
             size: parse_cache_size(&read_trimmed(index_directory.join("size"))?)?,
@@ -73,12 +64,12 @@ pub(super) fn parse_cache_size(text: &str) -> Option<Information> {
     } else if let Some(mebibytes) = text.strip_suffix('M') {
         mebibytes.parse().map(Information::new::<mebibyte>)
     } else {
-        tracing::warn!("cpu topology: cache size {text:?} lacks a K or M unit");
+        tracing::warn!(?text, "cpu topology: cache size lacks a K or M unit");
         return None;
     };
     parsed_size
         .inspect_err(|parse_failure| {
-            tracing::warn!("cpu topology: invalid cache size {text:?}: {parse_failure}");
+            tracing::warn!(?text, error = %parse_failure, "cpu topology: invalid cache size");
         })
         .ok()
 }

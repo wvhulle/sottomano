@@ -169,7 +169,7 @@ fn internet_access_states(
         .try_flatten_stream()
         .map(|access| {
             access.unwrap_or_else(|failure| {
-                tracing::warn!("network connectivity watch, assuming online: {failure}");
+                tracing::warn!(error = %failure, "network connectivity watch, assuming online");
                 Ok(())
             })
         })

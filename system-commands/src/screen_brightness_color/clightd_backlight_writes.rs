@@ -26,7 +26,7 @@ pub async fn halt_ramp(system_bus: &SystemBus) {
                 let current_fraction = percent as f64 / 100.0;
                 if let Err(halt_failure) = clightd_set(system_bus, &serial, current_fraction).await
                 {
-                    tracing::warn!("backlight {serial}: halting the ramp: {halt_failure}");
+                    tracing::warn!(%serial, error = %halt_failure, "backlight: halting the ramp");
                 }
             },
         )

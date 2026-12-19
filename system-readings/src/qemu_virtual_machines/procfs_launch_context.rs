@@ -59,7 +59,7 @@ pub(crate) fn context_in_mountinfo(mountinfo_text: &str) -> Option<String> {
 fn parent_process_pid(pid: ProcessId) -> Option<ProcessId> {
     let stat_text = fs::read_to_string(format!("/proc/{pid}/stat"))
         .inspect_err(|read_failure| {
-            tracing::debug!("launch context: cannot read stat of process {pid}: {read_failure}");
+            tracing::debug!(%pid, error = %read_failure, "launch context: cannot read stat of process");
         })
         .ok()?;
     let after_command = &stat_text[stat_text.rfind(')')? + 2..];
@@ -67,10 +67,7 @@ fn parent_process_pid(pid: ProcessId) -> Option<ProcessId> {
     parent_text
         .parse()
         .inspect_err(|parse_failure| {
-            tracing::warn!(
-                "launch context: invalid parent pid {parent_text:?} of process {pid}: \
-                 {parse_failure}"
-            );
+            tracing::warn!(?parent_text, %pid, error = %parse_failure, "launch context: invalid parent pid of process");
         })
         .ok()
 }
@@ -100,10 +97,7 @@ fn daemon_client_pid(command_line: &[String]) -> Option<ProcessId> {
             client_text
                 .parse()
                 .inspect_err(|parse_failure| {
-                    tracing::debug!(
-                        "launch context: nix daemon argument {client_text:?} is no client pid: \
-                         {parse_failure}"
-                    );
+                    tracing::debug!(?client_text, error = %parse_failure, "launch context: nix daemon argument is no client pid");
                 })
                 .ok()
         })
@@ -127,9 +121,7 @@ fn installable_attribute(command_line: &[String]) -> Option<String> {
 fn process_command_line(pid: ProcessId) -> Vec<String> {
     fs::read(format!("/proc/{pid}/cmdline")).map_or_else(
         |read_failure| {
-            tracing::debug!(
-                "launch context: cannot read command line of process {pid}: {read_failure}"
-            );
+            tracing::debug!(%pid, error = %read_failure, "launch context: cannot read command line of process");
             Vec::new()
         },
         |command_line_bytes| {
@@ -139,10 +131,7 @@ fn process_command_line(pid: ProcessId) -> Vec<String> {
                 .map(|argument| String::from_utf8(argument.to_vec()))
                 .collect::<Result<Vec<String>, _>>()
                 .unwrap_or_else(|non_utf8_argument| {
-                    tracing::debug!(
-                        "launch context: command line of process {pid} is not utf-8: \
-                         {non_utf8_argument}"
-                    );
+                    tracing::debug!(%pid, %non_utf8_argument, "launch context: command line of process is not utf-8");
                     Vec::new()
                 })
         },
@@ -158,10 +147,7 @@ fn ancestor_context(pid: ProcessId) -> Option<String> {
         }
         let working_directory: Option<PathBuf> = fs::read_link(format!("/proc/{current_pid}/cwd"))
             .inspect_err(|link_failure| {
-                tracing::debug!(
-                    "launch context: cannot read working directory of process {current_pid}: \
-                     {link_failure}"
-                );
+                tracing::debug!(%current_pid, error = %link_failure, "launch context: cannot read working directory of process");
             })
             .ok();
         if let Some(directory_name) = working_directory
@@ -179,9 +165,7 @@ fn ancestor_context(pid: ProcessId) -> Option<String> {
 pub(crate) fn traced_launch_context(pid: ProcessId) -> LaunchContext {
     fs::read_to_string(format!("/proc/{pid}/mountinfo"))
         .inspect_err(|read_failure| {
-            tracing::debug!(
-                "launch context: cannot read mountinfo of process {pid}: {read_failure}"
-            );
+            tracing::debug!(%pid, error = %read_failure, "launch context: cannot read mountinfo of process");
         })
         .ok()
         .and_then(|mountinfo_text| context_in_mountinfo(&mountinfo_text))

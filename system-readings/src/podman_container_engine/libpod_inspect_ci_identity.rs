@@ -65,9 +65,7 @@ pub(super) async fn fetch_woodpecker_step_identity(
         .get_json(&url)
         .await
         .inspect_err(|inspect_failure| {
-            tracing::debug!(
-                "podman: inspecting container {container_id} failed: {inspect_failure}"
-            );
+            tracing::debug!(%container_id, error = %inspect_failure, "podman: inspecting container failed");
         })
         .ok()?;
     inspected.woodpecker_step_identity()

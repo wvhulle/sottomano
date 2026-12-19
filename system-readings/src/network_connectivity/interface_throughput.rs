@@ -242,10 +242,7 @@ impl Sample {
                     .zip(per_second(now.sent, was.sent, elapsed))
                     .map(|(rx, tx)| Rates { rx, tx });
                 if interface_rates.is_none() {
-                    tracing::debug!(
-                        "interface throughput: {interface} byte counters went back after a reset, \
-                         skipping this sample"
-                    );
+                    tracing::debug!(%interface, "interface throughput: byte counters went back after a reset, skipping this sample");
                 }
                 interface_rates
             })
@@ -287,13 +284,11 @@ fn read_counters(interface: &str) -> InterfaceByteCounters {
         {
             Ok(Ok(byte_count)) => ByteSize::b(byte_count),
             Ok(Err(parse_failure)) => {
-                tracing::warn!(
-                    "interface throughput: invalid counter in {counter_path}: {parse_failure}"
-                );
+                tracing::warn!(%counter_path, error = %parse_failure, "interface throughput: invalid counter");
                 ByteSize::default()
             }
             Err(read_failure) => {
-                tracing::debug!("interface throughput: cannot read {counter_path}: {read_failure}");
+                tracing::debug!(%counter_path, error = %read_failure, "interface throughput: cannot read");
                 ByteSize::default()
             }
         }

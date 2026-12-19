@@ -155,10 +155,7 @@ async fn service_ending(
     let coredump = spawn_blocking(move || CoredumpEntry::latest_of_unit(unit_scope, &name))
         .await
         .inspect_err(|join_failure| {
-            tracing::warn!(
-                "failed unit {}: coredump lookup did not finish: {join_failure}",
-                row.name
-            );
+            tracing::warn!(name = %row.name, error = %join_failure, "failed unit: coredump lookup did not finish");
         })
         .ok()
         .flatten();
@@ -178,7 +175,7 @@ async fn service_outcome(
         .build()
         .await
         .inspect_err(|proxy_failure| {
-            tracing::warn!("failed unit {path}: service proxy: {proxy_failure}");
+            tracing::warn!(%path, error = %proxy_failure, "failed unit: service proxy");
         })
         .ok()?;
     let service_read = async {
@@ -190,7 +187,7 @@ async fn service_outcome(
     service_read
         .await
         .inspect_err(|property_failure| {
-            tracing::debug!("failed unit {path}: no service outcome: {property_failure}");
+            tracing::debug!(%path, error = %property_failure, "failed unit: no service outcome");
         })
         .ok()
 }

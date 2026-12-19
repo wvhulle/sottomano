@@ -162,7 +162,7 @@ async fn probe_qmp_status(qmp_socket: QmpSocketAccess) -> QmpStatus {
             run_state,
         },
         Err(failure) => {
-            tracing::debug!("qmp {}: {failure}", socket_path.display());
+            tracing::debug!(socket_path = %socket_path.display(), error = %failure, "qmp");
             QmpStatus::Unreachable
         }
     }

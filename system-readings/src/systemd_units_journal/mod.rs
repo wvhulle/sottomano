@@ -323,9 +323,7 @@ async fn state_changed_at(connection: &zbus::Connection, path: OwnedObjectPath) 
             UnitStateChange::At(UNIX_EPOCH + Duration::from_micros(state_change_usec))
         }
         Err(timestamp_failure) => {
-            tracing::debug!(
-                "systemd unit {path}: state change timestamp unreadable: {timestamp_failure}"
-            );
+            tracing::debug!(%path, error = %timestamp_failure, "systemd unit: state change timestamp unreadable");
             UnitStateChange::Unrecorded
         }
     }

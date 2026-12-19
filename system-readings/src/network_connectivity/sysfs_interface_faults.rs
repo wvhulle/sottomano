@@ -18,9 +18,7 @@ impl From<&str> for InterfaceFaultCounters {
         let counter_named = |counter_file: &str| {
             parse_field(&statistics_directory.join(counter_file)).unwrap_or_else(
                 |counter_failure| {
-                    tracing::debug!(
-                        "interface faults: {interface} {counter_file}: {counter_failure}"
-                    );
+                    tracing::debug!(%interface, %counter_file, error = %counter_failure, "interface faults");
                     0
                 },
             )

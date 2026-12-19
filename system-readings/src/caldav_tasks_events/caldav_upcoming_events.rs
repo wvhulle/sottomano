@@ -131,7 +131,7 @@ async fn downloaded_feed_events(
     match download_feed_events(http_client, subscription, window).await {
         Ok(events) => FeedEvents::Downloaded(events),
         Err(error) => {
-            tracing::warn!("calendar subscription {}: {error}", subscription.name);
+            tracing::warn!(name = %subscription.name, %error, "calendar subscription");
             FeedEvents::KeptAfterFailedDownload(kept_events)
         }
     }
@@ -218,9 +218,9 @@ impl AgendaSnapshotPolling for UpcomingEventPoller {
             .collect();
         failed_subscription_names.sort();
         tracing::debug!(
-            "upcoming events: {} kept from {} calendars",
-            events.len(),
-            self.calendar_home.fetched_calendars.len(),
+            events = events.len(),
+            calendars = self.calendar_home.fetched_calendars.len(),
+            "upcoming events kept"
         );
         Ok(UpcomingEventList {
             push_recheck: self.calendar_home.account.push_safety_recheck_interval,

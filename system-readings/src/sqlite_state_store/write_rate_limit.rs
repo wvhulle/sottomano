@@ -55,7 +55,7 @@ pub async fn load(source: &'static str) -> Option<RateLimitWait> {
     in_state_store(move |connection| read_rate_limit_wait(connection, source))
         .await
         .unwrap_or_else(|error| {
-            tracing::warn!("rate limit wait: load failed for {source}: {error}");
+            tracing::warn!(%source, %error, "rate limit wait: load failed");
             None
         })
 }

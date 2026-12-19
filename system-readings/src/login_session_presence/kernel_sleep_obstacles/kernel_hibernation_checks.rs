@@ -23,7 +23,7 @@ pub(super) fn read_kernel_text(path: &str) -> String {
         Ok(kernel_text) => kernel_text,
         Err(read_failure) if read_failure.kind() == io::ErrorKind::NotFound => String::new(),
         Err(read_failure) => {
-            tracing::warn!("sleep obstacles: {path} is unreadable: {read_failure}");
+            tracing::warn!(%path, error = %read_failure, "sleep obstacles: kernel file is unreadable");
             String::new()
         }
     }
@@ -65,20 +65,15 @@ async fn secret_memory_scan() -> SecretMemoryScan {
         Ok(output) if output.status.success() => match String::from_utf8(output.stdout) {
             Ok(helper_output) => SecretMemoryScan::Scanned(pids_in_helper_output(&helper_output)),
             Err(encoding_failure) => {
-                tracing::warn!(
-                    "sleep obstacles: secret memory helper output is not utf-8: {encoding_failure}"
-                );
+                tracing::warn!(error = %encoding_failure, "sleep obstacles: secret memory helper output is not utf-8");
                 SecretMemoryScan::Unavailable
             }
         },
         Ok(failed_output) => {
             tracing::warn!(
-                "sleep obstacles: secret memory helper failed with {}: {}",
-                failed_output.status,
-                OsStr::from_bytes(&failed_output.stderr)
-                    .display()
-                    .to_string()
-                    .trim()
+                status = %failed_output.status,
+                stderr = OsStr::from_bytes(&failed_output.stderr).display().to_string().trim(),
+                "sleep obstacles: secret memory helper failed"
             );
             SecretMemoryScan::Unavailable
         }
@@ -87,7 +82,7 @@ async fn secret_memory_scan() -> SecretMemoryScan {
             SecretMemoryScan::Unavailable
         }
         Err(launch_failure) => {
-            tracing::warn!("sleep obstacles: secret memory helper did not start: {launch_failure}");
+            tracing::warn!(error = %launch_failure, "sleep obstacles: secret memory helper did not start");
             SecretMemoryScan::Unavailable
         }
     }
@@ -155,7 +150,7 @@ async fn window_owners(window_pids: Vec<ProcessId>) -> CompositorWindows {
     spawn_blocking(move || listed_window_owners(window_pids))
         .await
         .unwrap_or_else(|join_failure| {
-            tracing::warn!("sleep obstacles: window owner lookup did not finish: {join_failure}");
+            tracing::warn!(error = %join_failure, "sleep obstacles: window owner lookup did not finish");
             CompositorWindows::Unavailable
         })
 }
@@ -214,10 +209,7 @@ fn pids_in_helper_output(helper_output: &str) -> Vec<ProcessId> {
         .filter_map(|line| {
             line.parse()
                 .inspect_err(|parse_failure| {
-                    tracing::warn!(
-                        "sleep obstacles: secret memory helper printed invalid pid {line:?}: \
-                         {parse_failure}"
-                    );
+                    tracing::warn!(?line, error = %parse_failure, "sleep obstacles: secret memory helper printed invalid pid");
                 })
                 .ok()
         })

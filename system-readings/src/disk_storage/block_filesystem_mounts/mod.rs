@@ -172,7 +172,7 @@ fn unescape_mountinfo_octal(escaped: &Path) -> PathBuf {
                 .iter()
                 .fold(0u32, |value, digit| value * 8 + u32::from(digit - b'0'));
             unescaped.push(u8::try_from(byte).unwrap_or_else(|oversized_escape| {
-                tracing::warn!("mounts: octal escape {byte:o} is not a byte: {oversized_escape}");
+                tracing::warn!(escape = format!("{byte:o}"), error = %oversized_escape, "mounts: octal escape is not a byte");
                 b'?'
             }));
             position += 4;
@@ -284,7 +284,7 @@ impl KernelDevice {
         }
         let node = fs::canonicalize(mount_source)
             .inspect_err(|resolve_failure| {
-                tracing::debug!("mounts: resolving {mount_source} failed: {resolve_failure}");
+                tracing::debug!(%mount_source, error = %resolve_failure, "mounts: resolving failed");
             })
             .ok()?;
         let device = KernelDevice {
@@ -334,10 +334,7 @@ impl KernelDevice {
         }
         let resolved = fs::canonicalize(&dir)
             .inspect_err(|resolve_failure| {
-                tracing::debug!(
-                    "mounts: resolving {} failed: {resolve_failure}",
-                    dir.display()
-                );
+                tracing::debug!(dir = %dir.display(), error = %resolve_failure, "mounts: resolving failed");
             })
             .ok()?;
         Some(KernelDevice {

@@ -66,17 +66,18 @@ pub async fn download_feed_events(
         let expanded_events =
             expanded_feed_events(&feed_text, &calendar_name, window, viewer_zone());
         tracing::debug!(
-            "subscription {calendar_name}: expanded {} bytes in {:?}",
-            feed_text.len(),
-            Instant::now()
+            %calendar_name,
+            bytes = feed_text.len(),
+            took = ?Instant::now()
                 .checked_duration_since(expansion_started)
                 .expect("the expansion started before it finished"),
+            "subscription: expanded feed"
         );
         expanded_events
     })
     .await
     .unwrap_or_else(|join_failure| {
-        tracing::warn!("calendar feed: expansion did not finish: {join_failure}");
+        tracing::warn!(error = %join_failure, "calendar feed: expansion did not finish");
         Err(FeedExpansionError::ExpansionInterrupted)
     })
 }

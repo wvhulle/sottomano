@@ -107,7 +107,7 @@ impl<Tag: Copy + Send + 'static, Counting: CountedActivity> IdleNotifier<Tag, Co
                 seat_global
                     .bind(&mut conn, 1..=8)
                     .inspect_err(|bind_failure| {
-                        tracing::warn!("wayland idle notify: cannot bind seat: {bind_failure}");
+                        tracing::warn!(error = %bind_failure, "wayland idle notify: cannot bind seat");
                     })
                     .ok()
             })
@@ -140,10 +140,7 @@ impl<Tag: Copy + Send + 'static, Counting: CountedActivity> IdleNotifier<Tag, Co
         }
         for trigger in triggers {
             let Ok(after_ms) = u32::try_from(trigger.after.as_millis()) else {
-                tracing::warn!(
-                    "idle notify: {} is longer than the protocol's u32 milliseconds, not arming it",
-                    friendly_duration_text(trigger.after)
-                );
+                tracing::warn!(after = %friendly_duration_text(trigger.after), "idle notify: timeout is longer than the protocol's u32 milliseconds, not arming it");
                 continue;
             };
             for seat in self.state.seats.clone() {
@@ -201,7 +198,7 @@ pub fn input_idle_edges(after: Duration) -> impl Stream<Item = IdleEdge> + Send 
         .filter_map(|edge| {
             ready(
                 edge.inspect_err(|connect_failure| {
-                    tracing::warn!("input idle edges: {connect_failure}");
+                    tracing::warn!(error = %connect_failure, "input idle edges");
                 })
                 .ok(),
             )
@@ -218,7 +215,7 @@ async fn connected_input_idle_edges(
         let edges = notifier
             .edges()
             .await
-            .inspect_err(|error| tracing::warn!("input idle edges: {error}"))
+            .inspect_err(|error| tracing::warn!(%error, "input idle edges"))
             .ok()?;
         let edges = stream::iter(edges.into_iter().map(|tagged| {
             tracing::debug!(edge = ?tagged.edge, "compositor sent input idle edge");

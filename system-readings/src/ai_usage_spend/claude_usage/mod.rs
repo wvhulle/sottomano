@@ -138,10 +138,7 @@ fn read_credentials(path: &Path) -> Result<Credentials, Error> {
 fn subscription_login(path: &Path) -> Option<Oauth> {
     read_credentials(path)
         .inspect_err(|credentials_failure| {
-            tracing::debug!(
-                "claude usage: no login from {}: {credentials_failure}",
-                path.display()
-            );
+            tracing::debug!(path = %path.display(), error = %credentials_failure, "claude usage: no login");
         })
         .ok()?
         .oauth

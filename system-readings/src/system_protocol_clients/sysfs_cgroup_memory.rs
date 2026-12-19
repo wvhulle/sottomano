@@ -48,9 +48,7 @@ impl MemoryEventCounts {
             let event_count = match event_count.trim().parse() {
                 Ok(event_count) => event_count,
                 Err(parse_failure) => {
-                    tracing::warn!(
-                        "cgroup memory: invalid event line {event_line:?}: {parse_failure}"
-                    );
+                    tracing::warn!(?event_line, error = %parse_failure, "cgroup memory: invalid event line");
                     continue;
                 }
             };
@@ -113,10 +111,7 @@ fn read_text(cgroup_directory: &Path, file_name: &str) -> Option<String> {
         Ok(file_text) => Some(file_text),
         Err(read_failure) if read_failure.kind() == io::ErrorKind::NotFound => None,
         Err(read_failure) => {
-            tracing::warn!(
-                "cgroup memory: cannot read {}: {read_failure}",
-                file_path.display()
-            );
+            tracing::warn!(file_path = %file_path.display(), error = %read_failure, "cgroup memory: cannot read");
             None
         }
     }
@@ -127,9 +122,7 @@ fn parsed_byte_count(byte_count_text: &str, file_role: &str) -> Option<ByteSize>
         .trim()
         .parse()
         .inspect_err(|parse_failure| {
-            tracing::warn!(
-                "cgroup memory: invalid {file_role} {byte_count_text:?}: {parse_failure}"
-            );
+            tracing::warn!(%file_role, ?byte_count_text, error = %parse_failure, "cgroup memory: invalid");
         })
         .ok()
         .map(ByteSize::b)
@@ -152,9 +145,7 @@ fn parsed_some_average_ten_seconds(pressure_text: &str) -> Option<f64> {
             average_text
                 .parse()
                 .inspect_err(|parse_failure| {
-                    tracing::warn!(
-                        "cgroup memory: invalid pressure average {average_text:?}: {parse_failure}"
-                    );
+                    tracing::warn!(?average_text, error = %parse_failure, "cgroup memory: invalid pressure average");
                 })
                 .ok()
         })
@@ -203,7 +194,7 @@ fn unified_cgroup_path(proc_cgroup_text: &str) -> Option<&str> {
 pub fn cgroup_directory_of_process(pid: ProcessId) -> Option<PathBuf> {
     let proc_cgroup_text = fs::read_to_string(format!("/proc/{pid}/cgroup"))
         .inspect_err(|read_failure| {
-            tracing::debug!("cgroup of process {pid} unreadable: {read_failure}");
+            tracing::debug!(%pid, error = %read_failure, "cgroup of process unreadable");
         })
         .ok()?;
     let cgroup_path = unified_cgroup_path(&proc_cgroup_text)?;

@@ -45,10 +45,7 @@ impl MemorySlot {
                 bytes
                     .parse()
                     .inspect_err(|parse_failure| {
-                        tracing::warn!(
-                            "memory modules: invalid size {bytes:?} of slot {slot}: \
-                             {parse_failure}"
-                        );
+                        tracing::warn!(?bytes, %slot, error = %parse_failure, "memory modules: invalid size of slot");
                     })
                     .ok()
             })
@@ -88,9 +85,7 @@ fn slot_transfer_rate(properties: &UdevProperties, slot: usize) -> MemoryTransfe
             megatransfers_per_second,
         },
         Err(parse_failure) => {
-            tracing::warn!(
-                "memory modules: invalid speed {speed:?} of slot {slot}: {parse_failure}"
-            );
+            tracing::warn!(?speed, %slot, error = %parse_failure, "memory modules: invalid speed of slot");
             MemoryTransferRate::Unreported
         }
     }

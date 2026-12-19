@@ -169,10 +169,7 @@ impl BcachefsMember {
     fn at(dir: PathBuf) -> Option<Self> {
         let block = fs::read_link(dir.join("block"))
             .inspect_err(|read_failure| {
-                tracing::debug!(
-                    "bcachefs: block link of {} unreadable: {read_failure}",
-                    dir.display()
-                );
+                tracing::debug!(dir = %dir.display(), error = %read_failure, "bcachefs: block link unreadable");
             })
             .ok()?;
         let partition = block.file_name()?.to_str()?.to_owned();
@@ -233,10 +230,7 @@ impl BucketCounts {
                         count_text
                             .parse()
                             .inspect_err(|parse_failure| {
-                                tracing::warn!(
-                                    "bcachefs: alloc_debug {name} count {count_text} is \
-                                     malformed: {parse_failure}"
-                                );
+                                tracing::warn!(%name, %count_text, error = %parse_failure, "bcachefs: alloc_debug count is malformed");
                             })
                             .ok()
                     })?
@@ -298,10 +292,7 @@ fn parse_errors_since_reset(io_errors: &str) -> Vec<ErrorCount> {
                     .trim()
                     .parse()
                     .inspect_err(|parse_failure| {
-                        tracing::warn!(
-                            "bcachefs: io_errors {kind} count {count} is malformed: \
-                             {parse_failure}"
-                        );
+                        tracing::warn!(%kind, %count, error = %parse_failure, "bcachefs: io_errors count is malformed");
                     })
                     .ok()
             })
@@ -333,7 +324,7 @@ fn parse_human_size(text: &str) -> Option<u64> {
     let value: f64 = number
         .parse()
         .inspect_err(|parse_failure| {
-            tracing::warn!("bcachefs: size {text} is malformed: {parse_failure}");
+            tracing::warn!(%text, error = %parse_failure, "bcachefs: size is malformed");
         })
         .ok()?;
     Some((value * multiplier as f64).round() as u64)

@@ -36,10 +36,7 @@ impl VolumeIdentity {
                 let device_number_path = device.sysfs_dir().join("dev");
                 fs::read_to_string(&device_number_path)
                     .inspect_err(|read_failure| {
-                        tracing::debug!(
-                            "volume identity: reading {} failed: {read_failure}",
-                            device_number_path.display()
-                        );
+                        tracing::debug!(device_number_path = %device_number_path.display(), error = %read_failure, "volume identity: reading failed");
                     })
                     .ok()
             })

@@ -284,7 +284,7 @@ trait UPower {
 fn present(system: Connection) -> impl Stream<Item = Availability> + Send {
     device_changes(system).try_flatten_stream().map(|present| {
         present.unwrap_or_else(|error| {
-            tracing::warn!("upower device watch: {error}");
+            tracing::warn!(%error, "upower device watch");
             battery_availability()
         })
     })

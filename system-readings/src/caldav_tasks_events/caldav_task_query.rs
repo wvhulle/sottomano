@@ -192,9 +192,7 @@ fn open_task(object_href: &str, todo: &ICalendarComponent, calendar_name: &str) 
             .and_then(|priority| {
                 u32::try_from(priority)
                     .inspect_err(|error| {
-                        tracing::warn!(
-                            "calendar object {object_href}: priority {priority}: {error}"
-                        );
+                        tracing::warn!(%object_href, %priority, %error, "calendar object: priority");
                     })
                     .ok()
             })
@@ -211,7 +209,7 @@ fn task_progress(todo: &ICalendarComponent) -> TaskProgress {
     let percent_complete =
         integer_property(todo, &ICalendarProperty::PercentComplete).and_then(|percent| {
             u8::try_from(percent)
-                .inspect_err(|error| tracing::warn!("task progress {percent}%: {error}"))
+                .inspect_err(|error| tracing::warn!(%percent, %error, "task progress %"))
                 .ok()
         });
     match percent_complete {

@@ -69,7 +69,7 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
         point_generic_font_families_at(theme);
         font::load(self.config.theme.font.data.to_vec()).map(|loaded| {
             if let Err(e) = loaded {
-                tracing::warn!("config reload: font not loaded: {e:?}");
+                tracing::warn!(error = ?e, "config reload: font not loaded");
             }
             Message::Redraw
         })
@@ -95,7 +95,7 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
         stopped_watch: StoppedChangeWatch,
         watch_failure: &ChangeWatchFailure,
     ) -> Task<Message> {
-        tracing::warn!("change watch: {watch_failure}");
+        tracing::warn!(error = %watch_failure, "change watch");
         let failure_toast = self.notifications.change_watch_failure_toast(
             stopped_watch,
             watch_failure,
@@ -107,7 +107,7 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
     #[tracing::instrument(level = "trace", skip_all)]
     pub(crate) fn reject_config(&mut self, error: &LoadError) -> Task<Message> {
         let path = &self.config_file.path;
-        tracing::warn!("invalid configuration {}: {error}", path.display());
+        tracing::warn!(path = %path.display(), %error, "invalid configuration");
         let config_error_toast =
             self.notifications
                 .config_error_toast(path, error, self.clock.wall);

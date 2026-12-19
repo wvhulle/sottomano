@@ -109,7 +109,7 @@ async fn menu_bar_top_menus(menu_proxy: &DbusMenuProxy<'_>) -> zbus::Result<Vec<
         .filter_map(|child_value| {
             MenuItem::try_from(child_value)
                 .inspect_err(|item_failure| {
-                    tracing::warn!("global menu: dbusmenu invalid top menu item: {item_failure}");
+                    tracing::warn!(error = %item_failure, "global menu: dbusmenu invalid top menu item");
                 })
                 .ok()
         })
@@ -186,7 +186,7 @@ async fn qt_menu_bars_on(
     {
         Ok(menu_bar_root) => menu_bar_root,
         Err(introspect_failure) => {
-            tracing::debug!("global menu: no qt menu bars on {bus_name}: {introspect_failure}");
+            tracing::debug!(%bus_name, error = %introspect_failure, "global menu: no qt menu bars");
             return Vec::new();
         }
     };
@@ -198,10 +198,7 @@ async fn qt_menu_bars_on(
             child_name
                 .parse::<u32>()
                 .inspect_err(|number_failure| {
-                    tracing::debug!(
-                        "global menu: unnumbered qt menu bar {child_name} on {bus_name}: \
-                         {number_failure}"
-                    );
+                    tracing::debug!(%child_name, %bus_name, error = %number_failure, "global menu: unnumbered qt menu bar");
                 })
                 .ok()
                 .map(|bar_number| NumberedMenuBar {
@@ -222,9 +219,7 @@ async fn qt_menu_bars_on(
         {
             Ok(child_node) => child_node,
             Err(introspect_failure) => {
-                tracing::debug!(
-                    "global menu: qt menu bar {object_path} on {bus_name}: {introspect_failure}"
-                );
+                tracing::debug!(%object_path, %bus_name, error = %introspect_failure, "global menu: qt menu bar");
                 continue;
             }
         };

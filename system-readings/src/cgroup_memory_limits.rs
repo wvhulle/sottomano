@@ -66,10 +66,7 @@ fn child_directories(cgroup_directory: &Path) -> Vec<PathBuf> {
         .filter_map(|listed_entry| {
             listed_entry
                 .inspect_err(|list_failure| {
-                    tracing::debug!(
-                        "memory limits: listing {} failed: {list_failure}",
-                        cgroup_directory.display()
-                    );
+                    tracing::debug!(cgroup_directory = %cgroup_directory.display(), error = %list_failure, "memory limits: listing failed");
                 })
                 .ok()
         })

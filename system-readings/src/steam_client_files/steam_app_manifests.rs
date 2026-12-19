@@ -124,7 +124,7 @@ pub fn installed_app_in_libraries(
         manifest_path
             .exists()
             .then(|| installed_app(library_folder, &manifest_path))?
-            .inspect_err(|manifest_failure| tracing::debug!("{manifest_failure}"))
+            .inspect_err(|manifest_failure| tracing::debug!(error = %manifest_failure, "steam: manifest unreadable"))
             .ok()
     })
 }
@@ -134,10 +134,7 @@ pub fn library_folder_contents(library_folder: &Path) -> SteamLibraryFolder {
     let manifests_directory = library_folder.join("steamapps");
     let mut installed_apps: Vec<InstalledSteamApp> = fs::read_dir(&manifests_directory)
         .inspect_err(|read_failure| {
-            tracing::debug!(
-                "Steam library {} unreadable: {read_failure}",
-                manifests_directory.display()
-            );
+            tracing::debug!(manifests_directory = %manifests_directory.display(), error = %read_failure, "Steam library unreadable");
         })
         .into_iter()
         .flatten()
@@ -153,7 +150,7 @@ pub fn library_folder_contents(library_folder: &Path) -> SteamLibraryFolder {
         })
         .filter_map(|manifest_path| {
             installed_app(library_folder, &manifest_path)
-                .inspect_err(|manifest_failure| tracing::debug!("{manifest_failure}"))
+                .inspect_err(|manifest_failure| tracing::debug!(error = %manifest_failure, "steam: manifest unreadable"))
                 .ok()
         })
         .collect();

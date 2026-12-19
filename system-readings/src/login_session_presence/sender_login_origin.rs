@@ -27,7 +27,7 @@ impl LoginSessionLookup {
         match self.session_origin(sender_pid).await {
             Ok(origin) => origin,
             Err(lookup_failure) => {
-                tracing::debug!("process {sender_pid}: no login session: {lookup_failure}");
+                tracing::debug!(%sender_pid, error = %lookup_failure, "process: no login session");
                 SenderLoginOrigin::LocalLogin
             }
         }

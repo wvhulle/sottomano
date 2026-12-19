@@ -176,9 +176,7 @@ fn wikipedia_language() -> String {
         Ok(locale) if !locale.id.language.is_unknown() => locale.id.language.as_str().to_owned(),
         Ok(_) => FALLBACK_LANGUAGE.to_owned(),
         Err(parse_failure) => {
-            tracing::debug!(
-                "wallpaper article: system locale {locale_name} is unparsable: {parse_failure}"
-            );
+            tracing::debug!(%locale_name, error = %parse_failure, "wallpaper article: system locale is unparsable");
             FALLBACK_LANGUAGE.to_owned()
         }
     }

@@ -96,7 +96,7 @@ async fn dbusmenu_candidate_of_process(
     let exported_locations = exported_menu_bars_of_process(connection, process_id)
         .await
         .unwrap_or_else(|probe_failure| {
-            tracing::debug!("global menu: probing process {process_id}: {probe_failure}");
+            tracing::debug!(%process_id, error = %probe_failure, "global menu: probing process");
             Vec::new()
         });
     newest_dbusmenu_candidate(registered_locations, exported_locations)

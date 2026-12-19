@@ -83,10 +83,7 @@ fn idle_state_index(state: &Path) -> Option<u32> {
     index_digits
         .parse()
         .inspect_err(|parse_failure| {
-            tracing::warn!(
-                "cpu idle: invalid idle state index in {}: {parse_failure}",
-                state.display()
-            );
+            tracing::warn!(state = %state.display(), error = %parse_failure, "cpu idle: invalid idle state index");
         })
         .ok()
 }

@@ -182,11 +182,7 @@ fn projected_exhaustion(headroom: ByteSize, used_rate: InformationRate) -> Exhau
     match Duration::try_from_secs_f64(until_full.get::<second>()) {
         Ok(remaining) => ExhaustionProjection::FullWithin(remaining),
         Err(conversion_failure) => {
-            tracing::debug!(
-                "memory growth: no exhaustion projection for {headroom} headroom at {} bytes per \
-                 second: {conversion_failure}",
-                used_rate.get::<byte_per_second>()
-            );
+            tracing::debug!(%headroom, bytes_per_second = used_rate.get::<byte_per_second>(), error = %conversion_failure, "memory growth: no exhaustion projection");
             ExhaustionProjection::BeyondProjection
         }
     }
@@ -339,10 +335,7 @@ fn fastest_growing_processes(
 fn with_binary_name(process: GrowingMemoryProcess) -> GrowingMemoryProcess {
     let name = Process::try_from(process.pid)
         .inspect_err(|open_failure| {
-            tracing::debug!(
-                "memory growth: cannot open process {}: {open_failure}",
-                process.pid
-            );
+            tracing::debug!(pid = %process.pid, error = %open_failure, "memory growth: cannot open process");
         })
         .ok()
         .and_then(|handle| binary_name(&handle))
@@ -356,9 +349,7 @@ fn resident_by_process() -> Result<Vec<ProcessResident>, FileReadError> {
         .filter_map(|process_entry| {
             process_entry
                 .inspect_err(|listing_failure| {
-                    tracing::debug!(
-                        "memory growth: skipping unlistable process: {listing_failure}"
-                    );
+                    tracing::debug!(error = %listing_failure, "memory growth: skipping unlistable process");
                 })
                 .ok()
         })
@@ -366,10 +357,7 @@ fn resident_by_process() -> Result<Vec<ProcessResident>, FileReadError> {
             let stat = process
                 .stat()
                 .inspect_err(|stat_failure| {
-                    tracing::debug!(
-                        "memory growth: cannot read stat of process {}: {stat_failure}",
-                        process.pid()
-                    );
+                    tracing::debug!(process = process.pid(), error = %stat_failure, "memory growth: cannot read stat of process");
                 })
                 .ok()?;
             Some(ProcessResident {

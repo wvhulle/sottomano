@@ -26,16 +26,11 @@ fn declared_track_path(metadata: &Properties) -> Option<OwnedObjectPath> {
         Variant::Str(track_text) => ObjectPath::try_from(track_text.as_str())
             .map(OwnedObjectPath::from)
             .inspect_err(|path_failure| {
-                tracing::warn!(
-                    "mpris: mpris:trackid {track_text} is not an object path: {path_failure}"
-                );
+                tracing::warn!(%track_text, error = %path_failure, "mpris: mpris:trackid is not an object path");
             })
             .ok(),
         other_value => {
-            tracing::warn!(
-                "mpris: mpris:trackid has an unexpected type {}",
-                other_value.value_signature()
-            );
+            tracing::warn!(signature = %other_value.value_signature(), "mpris: mpris:trackid has an unexpected type");
             None
         }
     }
@@ -51,7 +46,7 @@ impl Progress {
         let signed_position = prop::<i64>(player, "Position")?;
         let position = u64::try_from(signed_position)
             .inspect_err(|_| {
-                tracing::warn!("mpris: player reports negative position {signed_position}");
+                tracing::warn!(%signed_position, "mpris: player reports negative position");
             })
             .ok()?;
         let rate = prop::<f64>(player, "Rate")?;
@@ -100,7 +95,7 @@ where
     raw_text
         .parse()
         .inspect_err(|parse_failure| {
-            tracing::warn!("mpris: property {key} has invalid value {raw_text:?}: {parse_failure}");
+            tracing::warn!(%key, ?raw_text, error = %parse_failure, "mpris: property has invalid value");
         })
         .ok()
 }
@@ -112,12 +107,12 @@ fn length(metadata: &Properties) -> Option<Duration> {
     }
     let signed_micros = i64::try_from(value)
         .inspect_err(|type_mismatch| {
-            tracing::warn!("mpris: mpris:length has an unexpected type: {type_mismatch}");
+            tracing::warn!(%type_mismatch, "mpris: mpris:length has an unexpected type");
         })
         .ok()?;
     let micros = u64::try_from(signed_micros)
         .inspect_err(|_| {
-            tracing::warn!("mpris: mpris:length is negative: {signed_micros}");
+            tracing::warn!(%signed_micros, "mpris: mpris:length is negative");
         })
         .ok()?;
     Some(Duration::from_micros(micros))

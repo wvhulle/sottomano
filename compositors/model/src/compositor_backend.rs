@@ -40,7 +40,7 @@ pub trait CompositorBackend: Clone + Debug + Send + Sync + 'static {
             .trim()
             .parse()
             .inspect_err(|parse_failure| {
-                tracing::debug!("notification window hint {hint_text:?}: {parse_failure}");
+                tracing::debug!(?hint_text, error = %parse_failure, "notification window hint");
             })
             .ok()
     }
@@ -84,12 +84,12 @@ pub fn logged_query<Reply, Failure: Display>(
     reply: Result<Reply, Failure>,
 ) -> Option<Reply> {
     reply
-        .inspect_err(|query_failure| tracing::warn!("compositor {query}: {query_failure}"))
+        .inspect_err(|query_failure| tracing::warn!(%query, error = %query_failure, "compositor"))
         .ok()
 }
 
 fn exit_without_compositor_events(compositor: &str, reason: &dyn Display) -> ! {
-    tracing::error!("{compositor}: {reason}; the bar cannot run without compositor events");
+    tracing::error!(%compositor, %reason, "the bar cannot run without compositor events");
     process::exit(1)
 }
 

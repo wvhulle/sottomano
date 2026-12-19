@@ -48,13 +48,13 @@ pub(crate) fn libvirt_run_states(domain_names: &[String]) -> HashMap<String, Gue
             .filter_map(|domain_name| {
                 let domain = Domain::lookup_by_name(connection, domain_name)
                     .inspect_err(|lookup_failure| {
-                        tracing::debug!("libvirt domain {domain_name}: {lookup_failure}");
+                        tracing::debug!(%domain_name, error = %lookup_failure, "libvirt domain");
                     })
                     .ok()?;
                 let (domain_state, _reason) = domain
                     .get_state()
                     .inspect_err(|state_failure| {
-                        tracing::debug!("libvirt state of {domain_name}: {state_failure}");
+                        tracing::debug!(%domain_name, error = %state_failure, "libvirt state");
                     })
                     .ok()?;
                 Some((domain_name.clone(), run_state_of_domain_state(domain_state)))
@@ -62,7 +62,7 @@ pub(crate) fn libvirt_run_states(domain_names: &[String]) -> HashMap<String, Gue
             .collect()
     })
     .unwrap_or_else(|failure| {
-        tracing::debug!("libvirt states: {failure}");
+        tracing::debug!(error = %failure, "libvirt states");
         HashMap::new()
     })
 }

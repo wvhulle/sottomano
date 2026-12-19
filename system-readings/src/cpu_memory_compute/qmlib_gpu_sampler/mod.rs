@@ -298,7 +298,7 @@ impl GpuSampleWorker {
             system: match read_meminfo() {
                 Ok(system_memory) => SystemMemoryReading::Read(system_memory),
                 Err(meminfo_failure) => {
-                    tracing::warn!("gpu memory: cannot read system memory: {meminfo_failure}");
+                    tracing::warn!(error = %meminfo_failure, "gpu memory: cannot read system memory");
                     SystemMemoryReading::Unreadable
                 }
             },

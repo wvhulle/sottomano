@@ -94,7 +94,7 @@ fn number(properties: &HashMap<String, OwnedVariant>, key: &str) -> Option<u64> 
         _ => None,
     };
     if converted_number.is_none() {
-        tracing::warn!("job view: {key} is not a non-negative number: {value:?}");
+        tracing::warn!(%key, ?value, "job view: property is not a non-negative number");
     }
     converted_number
 }
@@ -221,7 +221,7 @@ pub fn job_progress(session_bus: &SessionBus) -> impl Stream<Item = JobProgress>
         .filter_map(|delivery| {
             ready(
                 delivery
-                    .inspect_err(|serve_failure| tracing::warn!("job view: {serve_failure}"))
+                    .inspect_err(|serve_failure| tracing::warn!(error = %serve_failure, "job view"))
                     .ok(),
             )
         })

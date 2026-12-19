@@ -155,7 +155,7 @@ impl NotificationServer {
             })
             .await
         {
-            tracing::error!("notifications: dropping Notify: {e}");
+            tracing::error!(error = %e, "notifications: dropping Notify");
         }
         u32::from(id)
     }
@@ -165,7 +165,7 @@ impl NotificationServer {
             return;
         };
         if let Err(e) = self.events.send(ServerEvent::CloseRequested(id)).await {
-            tracing::error!("notifications: dropping CloseNotification: {e}");
+            tracing::error!(error = %e, "notifications: dropping CloseNotification");
         }
     }
 
@@ -303,10 +303,7 @@ pub async fn serve(
     {
         RequestNameReply::PrimaryOwner | RequestNameReply::AlreadyOwner => {}
         RequestNameReply::InQueue | RequestNameReply::Exists => {
-            tracing::error!(
-                "notifications: another daemon owns {NAME} and disallowed replacement; toasts \
-                 stay dormant until it exits"
-            );
+            tracing::error!(%NAME, "notifications: another daemon owns and disallowed replacement; toasts stay dormant until it exits");
         }
     }
 
@@ -367,7 +364,7 @@ async fn departed_bus_peers(
                 (unique_peer && owner_gone).then(|| change.name().to_string())
             }
             Err(unreadable_change) => {
-                tracing::debug!("notifications: unreadable NameOwnerChanged: {unreadable_change}");
+                tracing::debug!(%unreadable_change, "notifications: unreadable NameOwnerChanged");
                 None
             }
         };
@@ -398,7 +395,7 @@ impl NotificationSignals {
             }
         };
         if let Err(emit_failure) = emitted {
-            tracing::warn!("notifications: emit signal: {emit_failure}");
+            tracing::warn!(error = %emit_failure, "notifications: emit signal");
         }
     }
 }

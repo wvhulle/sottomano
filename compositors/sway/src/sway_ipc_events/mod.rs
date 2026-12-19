@@ -324,12 +324,7 @@ fn sway_current_mode(output: &Output) -> OutputModeReport {
         return OutputModeReport::Unreported;
     };
     let log_range_failure = |range_failure: &TryFromIntError| {
-        tracing::warn!(
-            "sway: output {} mode {}x{} out of range: {range_failure}",
-            output.name,
-            mode.width,
-            mode.height
-        );
+        tracing::warn!(name = %output.name, width = %mode.width, height = %mode.height, error = %range_failure, "sway: output mode out of range");
     };
     let width = u16::try_from(mode.width).inspect_err(&log_range_failure);
     let height = u16::try_from(mode.height).inspect_err(&log_range_failure);
@@ -378,7 +373,7 @@ pub async fn sway_version() -> Fallible<String> {
 
 fn output_side(output_name: &str, reported_side: i32) -> u32 {
     u32::try_from(reported_side).unwrap_or_else(|negative_side| {
-        tracing::warn!("sway: output {output_name} reports side {reported_side}: {negative_side}");
+        tracing::warn!(%output_name, %reported_side, %negative_side, "sway: output reports side");
         0
     })
 }

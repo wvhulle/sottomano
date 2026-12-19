@@ -135,7 +135,7 @@ impl PushedSource for RunningSteamGames {
         let followed = SteamRoot::located().map(|steam_root| {
             let library_folders =
                 library_folder_paths(&steam_root).unwrap_or_else(|manifest_failure| {
-                    tracing::debug!("{manifest_failure}");
+                    tracing::debug!(error = %manifest_failure, "steam: manifest unreadable");
                     Vec::new()
                 });
             appended_log_lines(steam_root.log_file(GAME_PROCESS_LOG_FILE)).scan(

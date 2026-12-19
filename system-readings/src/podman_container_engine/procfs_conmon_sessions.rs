@@ -54,10 +54,7 @@ impl ConmonSessions {
                 let arguments = Process::try_from(conmon_pid)
                     .and_then(|conmon_process| conmon_process.cmdline())
                     .inspect_err(|read_failure| {
-                        tracing::debug!(
-                            "podman: command line of conmon {conmon_pid} unreadable: \
-                             {read_failure}"
-                        );
+                        tracing::debug!(%conmon_pid, error = %read_failure, "podman: command line of conmon unreadable");
                     })
                     .ok()?;
                 Some((conmon_pid, arguments))

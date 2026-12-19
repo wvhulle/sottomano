@@ -44,7 +44,7 @@ impl From<&zbus::Result<String>> for Answer {
             Ok("challenge") => Answer::AfterChallenge,
             Ok(_) => Answer::Denied,
             Err(e) => {
-                tracing::debug!("logind capability query: {e}");
+                tracing::debug!(error = %e, "logind capability query");
                 Answer::Denied
             }
         }

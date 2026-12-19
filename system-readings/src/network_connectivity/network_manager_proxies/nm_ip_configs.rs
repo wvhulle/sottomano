@@ -148,8 +148,8 @@ pub(super) async fn ip6_config(
                 <[u8; 16]>::try_from(bytes.as_slice())
                     .inspect_err(|_| {
                         tracing::warn!(
-                            "network manager: ipv6 name server has {} bytes instead of 16",
-                            bytes.len()
+                            bytes = bytes.len(),
+                            "network manager: ipv6 name server is not 16 bytes"
                         );
                     })
                     .ok()

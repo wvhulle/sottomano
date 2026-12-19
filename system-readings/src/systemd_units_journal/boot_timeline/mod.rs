@@ -136,7 +136,7 @@ impl PushedSource for BootTimeline {
                         ready(
                             startup
                                 .inspect_err(|error| {
-                                    tracing::warn!("systemd user startup: {error}");
+                                    tracing::warn!(%error, "systemd user startup");
                                 })
                                 .ok()
                                 .and_then(UserStartup::measured_startup),
@@ -167,7 +167,7 @@ async fn system_boot(
         .ok_or_else(|| zbus::Error::Failure("systemd reports no userspace start".to_owned()))?;
     let previous_os_startup = blocking("systemd startup history", || {
         read_previous_os_startup().unwrap_or_else(|history_failure| {
-            tracing::warn!("systemd startup history: {history_failure}");
+            tracing::warn!(error = %history_failure, "systemd startup history");
             None
         })
     })

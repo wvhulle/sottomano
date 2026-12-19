@@ -94,7 +94,7 @@ pub fn unit_running(
         Ok(UnitActivity::Running) => Availability::Available,
         Ok(_) => Availability::Unavailable,
         Err(activity_error) => {
-            tracing::warn!("systemd unit activity: {activity_error}");
+            tracing::warn!(error = %activity_error, "systemd unit activity");
             Availability::Unavailable
         }
     })

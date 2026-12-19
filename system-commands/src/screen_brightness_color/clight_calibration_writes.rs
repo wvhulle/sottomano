@@ -21,16 +21,13 @@ fn persist(calibration: BrightnessCalibration) {
     };
     let contents = format!("backlight:\n{{\n    no_auto_calibration = {value};\n}};\n");
     if let Err(write_failure) = fs::write::<&Path, String>(&file, contents) {
-        tracing::warn!(
-            "clight: persisting the calibration to {}: {write_failure}",
-            file.display()
-        );
+        tracing::warn!(file = %file.display(), error = %write_failure, "clight: persisting the calibration");
     }
 }
 
 pub async fn pause_auto_calib(session_bus: &SessionBus) {
     if let Err(pause_failure) = set_calibration(session_bus, BrightnessCalibration::Fixed).await {
-        tracing::debug!("clight: pausing webcam calibration: {pause_failure}");
+        tracing::debug!(error = %pause_failure, "clight: pausing webcam calibration");
     }
     persist(BrightnessCalibration::Fixed);
 }
@@ -40,9 +37,7 @@ pub async fn flip(session_bus: SessionBus, system_bus: SystemBus) -> Result<(), 
         Ok(BrightnessCalibration::FromWebcam) => BrightnessCalibration::Fixed,
         Ok(BrightnessCalibration::Fixed) => BrightnessCalibration::FromWebcam,
         Err(read_failure) => {
-            tracing::warn!(
-                "clight: calibration unknown, enabling webcam calibration: {read_failure}"
-            );
+            tracing::warn!(error = %read_failure, "clight: calibration unknown, enabling webcam calibration");
             BrightnessCalibration::FromWebcam
         }
     };
@@ -78,6 +73,6 @@ async fn capture(session_bus: &SessionBus) {
             .await
     };
     if let Err(capture_failure) = captured.await {
-        tracing::warn!("clight: capturing webcam light: {capture_failure}");
+        tracing::warn!(error = %capture_failure, "clight: capturing webcam light");
     }
 }

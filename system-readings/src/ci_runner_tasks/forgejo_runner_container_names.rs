@@ -38,10 +38,7 @@ pub(crate) fn parse_forgejo_container_name(container_name: &str) -> Option<Forge
     let task_id = task_id_text
         .parse()
         .inspect_err(|parse_failure| {
-            tracing::debug!(
-                "forgejo runner: container {container_name} has no numeric task id: \
-                 {parse_failure}"
-            );
+            tracing::debug!(%container_name, error = %parse_failure, "forgejo runner: container has no numeric task id");
         })
         .ok()?;
     let job_name = parts

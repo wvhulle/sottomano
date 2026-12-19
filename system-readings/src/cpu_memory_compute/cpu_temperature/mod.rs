@@ -340,10 +340,7 @@ fn core_temperatures(overrides: ThresholdOverrides) -> Vec<CoreTemperature> {
             let physical_core: u32 = read_trimmed(dir.join("topology/core_id"))?
                 .parse()
                 .inspect_err(|parse_failure| {
-                    tracing::warn!(
-                        "cpu temperature: invalid core id of {}: {parse_failure}",
-                        dir.display()
-                    );
+                    tracing::warn!(dir = %dir.display(), error = %parse_failure, "cpu temperature: invalid core id");
                 })
                 .ok()?;
             let sample = by_physical_core.get(&physical_core)?;
@@ -378,11 +375,7 @@ fn physical_core_temperatures() -> HashMap<u32, SensorSample> {
                         .strip_prefix("Core ")?
                         .parse()
                         .inspect_err(|parse_failure| {
-                            tracing::warn!(
-                                "cpu temperature: invalid core number in sensor label {:?}: \
-                                 {parse_failure}",
-                                sensor.label
-                            );
+                            tracing::warn!(label = ?sensor.label, error = %parse_failure, "cpu temperature: invalid core number in sensor label");
                         })
                         .ok()?;
                     let sample = SensorSample {

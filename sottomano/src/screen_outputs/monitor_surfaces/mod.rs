@@ -149,7 +149,7 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
             ]),
             OutputChange::Rearranged => query_outputs(&self.compositor_backend),
             OutputChange::Unavailable(reason) => {
-                tracing::error!("wayland: output tracking stopped: {reason}");
+                tracing::error!(%reason, "wayland: output tracking stopped");
                 Task::none()
             }
         }

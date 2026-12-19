@@ -84,20 +84,14 @@ fn hypervisor_comm_name_matches(comm_name: &str) -> bool {
 fn counted_hypervisor_processes(proc_root: &Path) -> usize {
     fs::read_dir(proc_root)
         .inspect_err(|listing_failure| {
-            tracing::warn!(
-                "microvm guests: cannot list {}: {listing_failure}",
-                proc_root.display()
-            );
+            tracing::warn!(proc_root = %proc_root.display(), error = %listing_failure, "microvm guests: cannot list");
         })
         .into_iter()
         .flatten()
         .filter_map(|process_entry| {
             process_entry
                 .inspect_err(|entry_failure| {
-                    tracing::debug!(
-                        "microvm guests: skipping unreadable entry of {}: {entry_failure}",
-                        proc_root.display()
-                    );
+                    tracing::debug!(proc_root = %proc_root.display(), error = %entry_failure, "microvm guests: skipping unreadable entry");
                 })
                 .ok()
         })
@@ -111,10 +105,7 @@ fn counted_hypervisor_processes(proc_root: &Path) -> usize {
             let comm_path = entry.path().join(COMM_FILE_NAME);
             fs::read_to_string(&comm_path)
                 .inspect_err(|read_failure| {
-                    tracing::debug!(
-                        "microvm guests: cannot read {}: {read_failure}",
-                        comm_path.display()
-                    );
+                    tracing::debug!(comm_path = %comm_path.display(), error = %read_failure, "microvm guests: cannot read");
                 })
                 .ok()
         })

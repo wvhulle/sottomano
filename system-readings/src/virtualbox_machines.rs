@@ -258,9 +258,7 @@ fn parsed_machine_settings(settings_text: &str) -> MachineSettings {
                 ram_mebibytes
                     .parse()
                     .inspect_err(|parse_failure| {
-                        tracing::warn!(
-                            "virtualbox: RAMSize {ram_mebibytes} is malformed: {parse_failure}"
-                        );
+                        tracing::warn!(%ram_mebibytes, error = %parse_failure, "virtualbox: RAMSize is malformed");
                     })
                     .ok()
             })
@@ -272,9 +270,7 @@ fn parsed_machine_settings(settings_text: &str) -> MachineSettings {
                 cpu_count
                     .parse()
                     .inspect_err(|parse_failure| {
-                        tracing::warn!(
-                            "virtualbox: CPU count {cpu_count} is malformed: {parse_failure}"
-                        );
+                        tracing::warn!(%cpu_count, error = %parse_failure, "virtualbox: CPU count is malformed");
                     })
                     .ok()
             })

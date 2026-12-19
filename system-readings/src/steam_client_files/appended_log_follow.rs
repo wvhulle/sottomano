@@ -57,10 +57,7 @@ impl AppendedLogFollow {
             .filter_map(|line| {
                 str::from_utf8(line)
                     .inspect_err(|decode_failure| {
-                        tracing::debug!(
-                            "steam log {}: skipped a line that is not UTF-8: {decode_failure}",
-                            self.log_path.display()
-                        );
+                        tracing::debug!(log_path = %self.log_path.display(), error = %decode_failure, "steam log: skipped a line that is not UTF-8");
                     })
                     .ok()
             })

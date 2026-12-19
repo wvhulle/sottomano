@@ -146,7 +146,7 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
             self.dismiss_popups(),
             Task::future(blocking("open url", move || {
                 if let Err(open_failure) = run("xdg-open", &[&url]) {
-                    tracing::warn!("opening {url}: {open_failure}");
+                    tracing::warn!(%url, error = %open_failure, "cannot open url");
                 }
             }))
             .discard(),
@@ -178,7 +178,7 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
         lift: fn(M) -> Message,
     ) -> Task<Message> {
         let Some(window) = self.window_placement.window_owned_by(&focus.owner) else {
-            tracing::debug!("no single window owned by {:?}", focus.owner);
+            tracing::debug!(owner = ?focus.owner, "no single window owned by the app");
             return Task::done(lift(focus.unmatched));
         };
         compositor_request(

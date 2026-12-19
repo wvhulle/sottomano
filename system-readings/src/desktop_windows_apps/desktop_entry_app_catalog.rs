@@ -157,10 +157,7 @@ impl LaunchableApp {
             launch_command: entry
                 .parse_exec()
                 .inspect_err(|exec_failure| {
-                    tracing::warn!(
-                        "app catalog: invalid Exec in {}: {exec_failure}",
-                        entry.id()
-                    );
+                    tracing::warn!(entry = %entry.id(), error = %exec_failure, "app catalog: invalid Exec");
                 })
                 .ok()
                 .filter(|command| !command.is_empty())?,

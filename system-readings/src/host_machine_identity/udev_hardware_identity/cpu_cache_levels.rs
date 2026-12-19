@@ -63,10 +63,7 @@ impl CacheInstance {
             let attribute_path = index.join(name);
             let raw = fs::read_to_string(&attribute_path)
                 .inspect_err(|read_failure| {
-                    tracing::debug!(
-                        "cpu caches: cannot read {}: {read_failure}",
-                        attribute_path.display()
-                    );
+                    tracing::debug!(attribute_path = %attribute_path.display(), error = %read_failure, "cpu caches: cannot read");
                 })
                 .ok()?;
             Some(raw.trim().to_owned())
@@ -76,10 +73,7 @@ impl CacheInstance {
             number_text
                 .parse::<u64>()
                 .inspect_err(|parse_failure| {
-                    tracing::warn!(
-                        "cpu caches: invalid {name} {number_text:?} in {}: {parse_failure}",
-                        index.display()
-                    );
+                    tracing::warn!(%name, ?number_text, index = %index.display(), error = %parse_failure, "cpu caches: invalid");
                 })
                 .ok()
         };
@@ -87,10 +81,7 @@ impl CacheInstance {
             position: CachePosition {
                 level: u8::try_from(number("level")?)
                     .inspect_err(|conversion_failure| {
-                        tracing::warn!(
-                            "cpu caches: cache level out of range in {}: {conversion_failure}",
-                            index.display()
-                        );
+                        tracing::warn!(index = %index.display(), error = %conversion_failure, "cpu caches: cache level out of range");
                     })
                     .ok()?,
                 kind: text("type")?
@@ -143,16 +134,14 @@ impl From<&[CacheInstance]> for CacheLevel {
 pub(super) fn cache_levels() -> Vec<CacheLevel> {
     let instances = fs::read_dir(CPU_DEVICES)
         .inspect_err(|listing_failure| {
-            tracing::warn!("cpu caches: cannot list {CPU_DEVICES}: {listing_failure}");
+            tracing::warn!(%CPU_DEVICES, error = %listing_failure, "cpu caches: cannot list");
         })
         .into_iter()
         .flatten()
         .filter_map(|cpu_entry| {
             cpu_entry
                 .inspect_err(|entry_failure| {
-                    tracing::debug!(
-                        "cpu caches: skipping unreadable entry of {CPU_DEVICES}: {entry_failure}"
-                    );
+                    tracing::debug!(%CPU_DEVICES, error = %entry_failure, "cpu caches: skipping unreadable entry");
                 })
                 .ok()
         })
@@ -160,10 +149,7 @@ pub(super) fn cache_levels() -> Vec<CacheLevel> {
             let cache_directory = cpu.path().join("cache");
             fs::read_dir(&cache_directory)
                 .inspect_err(|listing_failure| {
-                    tracing::debug!(
-                        "cpu caches: cannot list {}: {listing_failure}",
-                        cache_directory.display()
-                    );
+                    tracing::debug!(cache_directory = %cache_directory.display(), error = %listing_failure, "cpu caches: cannot list");
                 })
                 .ok()
         })
@@ -171,7 +157,7 @@ pub(super) fn cache_levels() -> Vec<CacheLevel> {
         .filter_map(|index_entry| {
             index_entry
                 .inspect_err(|entry_failure| {
-                    tracing::debug!("cpu caches: skipping unreadable cache entry: {entry_failure}");
+                    tracing::debug!(error = %entry_failure, "cpu caches: skipping unreadable cache entry");
                 })
                 .ok()
         })

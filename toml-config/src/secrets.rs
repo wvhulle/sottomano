@@ -116,11 +116,7 @@ impl SecretFile {
         if resolved_path.is_file() {
             StoredSecret::Present(resolved_path)
         } else {
-            tracing::warn!(
-                "secrets.{} points at {}, which is not a readable file",
-                self.config_key(),
-                resolved_path.display()
-            );
+            tracing::warn!(secret = %self.config_key(), path = %resolved_path.display(), "secrets: configured path is not a readable file");
             StoredSecret::Absent
         }
     }

@@ -77,7 +77,7 @@ fn current_distribution_ids() -> Vec<String> {
         .find_map(|path| {
             fs::read_to_string(path)
                 .inspect_err(|read_failure| {
-                    tracing::debug!("os identity: cannot read {path}: {read_failure}");
+                    tracing::debug!(%path, error = %read_failure, "os identity: cannot read");
                 })
                 .ok()
         })
@@ -126,7 +126,7 @@ async fn identity_changes(
                 distribution_ids,
                 chassis: hostname.chassis().await?.parse().unwrap_or_else(
                     |UnknownChassis { chassis_name }| {
-                        tracing::warn!("os identity: unknown chassis {chassis_name:?}");
+                        tracing::warn!(?chassis_name, "os identity: unknown chassis");
                         Chassis::Undetermined
                     },
                 ),
@@ -147,9 +147,7 @@ pub struct MachineInfo {
 fn present_property<Value>(reply: zbus::Result<Value>, property_name: &str) -> Option<Value> {
     reply
         .inspect_err(|property_failure| {
-            tracing::debug!(
-                "machine info: cannot read hostname1 {property_name}: {property_failure}"
-            );
+            tracing::debug!(%property_name, error = %property_failure, "machine info: cannot read hostname1");
         })
         .ok()
 }
@@ -163,9 +161,7 @@ pub fn at_micros(usec: u64) -> Option<DateTime<Utc>> {
         .then(|| {
             i64::try_from(usec)
                 .inspect_err(|conversion_failure| {
-                    tracing::warn!(
-                        "timestamp {usec} microseconds out of range: {conversion_failure}"
-                    );
+                    tracing::warn!(%usec, error = %conversion_failure, "timestamp microseconds out of range");
                 })
                 .ok()
         })

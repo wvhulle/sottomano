@@ -83,7 +83,7 @@ pub fn sleep_edges(system_bus: &SystemBus) -> impl Stream<Item = SleepEdge> + Se
         .filter_map(|edge| {
             ready(
                 edge.inspect_err(|sleep_failure| {
-                    tracing::warn!("logind sleep signal: {sleep_failure}");
+                    tracing::warn!(error = %sleep_failure, "logind sleep signal");
                 })
                 .ok(),
             )

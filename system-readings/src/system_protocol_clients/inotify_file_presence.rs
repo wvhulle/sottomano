@@ -16,7 +16,7 @@ pub fn path_present(path: PathBuf) -> impl Stream<Item = Availability> + Send {
             .chain(event_stream.map(move |()| path_availability(&watched_path)))
             .boxed(),
         Err(failure) => {
-            tracing::warn!("path presence: {failure}");
+            tracing::warn!(error = %failure, "path presence");
             stream::iter([initial])
                 .chain(stream::pending::<Availability>())
                 .boxed()

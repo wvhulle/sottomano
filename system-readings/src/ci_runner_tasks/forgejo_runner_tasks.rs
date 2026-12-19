@@ -142,7 +142,9 @@ impl PushPolledSource for ForgejoRunnerTasks {
                             )
                         }),
                 ),
-                Err(journal_failure) => tracing::warn!("{journal_failure}"),
+                Err(journal_failure) => {
+                    tracing::warn!(error = %journal_failure, "forgejo runner: journal read failed");
+                }
             }
         }
         let runner = match task_watch.sampler.sample().await {

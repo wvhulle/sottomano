@@ -105,7 +105,7 @@ fn read_core_loads(topology: CpuTopology) -> Result<CpuCoreLoads, FileReadError>
 #[must_use]
 pub fn cpu_busy_frac() -> Option<f64> {
     let sample = CpuStatSample::take()
-        .inspect_err(|sample_failure| tracing::warn!("cpu load: {sample_failure}"))
+        .inspect_err(|sample_failure| tracing::warn!(error = %sample_failure, "cpu load"))
         .ok()?;
     Some(sample.busy_fraction()?.get::<ratio>())
 }
@@ -136,7 +136,7 @@ impl Jiffies {
             .map(str::parse)
             .collect::<Result<_, _>>()
             .inspect_err(|parse_failure| {
-                tracing::warn!("cpu load: invalid jiffies counter in {CPU_STAT}: {parse_failure}");
+                tracing::warn!(%CPU_STAT, error = %parse_failure, "cpu load: invalid jiffies counter");
             })
             .ok()?;
         let counter = |position: usize| counters.get(position).copied();

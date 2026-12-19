@@ -139,7 +139,7 @@ pub async fn poll_all(system_bus: SystemBus) -> Vec<Backlight> {
             Err(proxy_failure) => Err(proxy_failure),
         };
     listed_backlights.unwrap_or_else(|backlight_failure| {
-        tracing::warn!("backlight: clightd listing failed: {backlight_failure}");
+        tracing::warn!(error = %backlight_failure, "backlight: clightd listing failed");
         Vec::new()
     })
 }
@@ -174,9 +174,7 @@ fn internal_names() -> HashSet<String> {
         .filter_map(|listed_entry| {
             listed_entry
                 .inspect_err(|list_failure| {
-                    tracing::debug!(
-                        "backlight: listing /sys/class/backlight failed: {list_failure}"
-                    );
+                    tracing::debug!(error = %list_failure, "backlight: listing /sys/class/backlight failed");
                 })
                 .ok()
         })
@@ -185,7 +183,7 @@ fn internal_names() -> HashSet<String> {
                 .file_name()
                 .into_string()
                 .inspect_err(|unicode_failure| {
-                    tracing::warn!("backlight: device name {unicode_failure:?} is not utf-8");
+                    tracing::warn!(error = ?unicode_failure, "backlight: device name is not utf-8");
                 })
                 .ok()
         })

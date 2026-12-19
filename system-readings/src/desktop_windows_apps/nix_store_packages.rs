@@ -188,10 +188,7 @@ pub fn profile_provider(exe: &Path) -> ProfileProvider {
         .filter_map(|root| {
             canonicalize(&root)
                 .inspect_err(|resolve_failure| {
-                    tracing::debug!(
-                        "nix packages: cannot resolve profile {}: {resolve_failure}",
-                        root.display()
-                    );
+                    tracing::debug!(root = %root.display(), error = %resolve_failure, "nix packages: cannot resolve profile");
                 })
                 .ok()
         })
@@ -201,10 +198,10 @@ pub fn profile_provider(exe: &Path) -> ProfileProvider {
 
 fn profile_roots() -> impl Iterator<Item = PathBuf> {
     let user = var("USER")
-        .inspect_err(|user_failure| tracing::debug!("nix packages: USER: {user_failure}"))
+        .inspect_err(|user_failure| tracing::debug!(error = %user_failure, "nix packages: USER"))
         .ok();
     let home = var("HOME")
-        .inspect_err(|home_failure| tracing::debug!("nix packages: HOME: {home_failure}"))
+        .inspect_err(|home_failure| tracing::debug!(error = %home_failure, "nix packages: HOME"))
         .ok();
     [
         user.map(|user| PathBuf::from(format!("/etc/profiles/per-user/{user}"))),
@@ -239,10 +236,7 @@ fn hops(start: PathBuf) -> impl Iterator<Item = PathBuf> {
             Ok(target) => target,
             Err(link_failure) if link_failure.kind() == ErrorKind::InvalidInput => return None,
             Err(link_failure) => {
-                tracing::debug!(
-                    "nix packages: cannot follow {}: {link_failure}",
-                    current.display()
-                );
+                tracing::debug!(current = %current.display(), error = %link_failure, "nix packages: cannot follow");
                 return None;
             }
         };

@@ -27,7 +27,7 @@ pub async fn blocking<T: Default + Send + 'static>(
     blocking_poll(move || Ok::<T, Panicked>(span.in_scope(work)))
         .await
         .unwrap_or_else(|Panicked| {
-            tracing::error!("{context}: task panicked");
+            tracing::error!(%context, "blocking work panicked");
             T::default()
         })
 }

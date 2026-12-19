@@ -42,7 +42,7 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
         let publisher = publisher.clone();
         Task::future(async move {
             if let Err(publish_failure) = publisher.publish(status).await {
-                tracing::warn!("quiet control: publish status: {publish_failure}");
+                tracing::warn!(error = %publish_failure, "quiet control: publish status");
             }
         })
         .discard()

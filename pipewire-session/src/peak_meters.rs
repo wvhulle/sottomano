@@ -88,7 +88,7 @@ pub(crate) fn attach(core: &CoreRc, events: &SessionEvents) -> Vec<Meter> {
         .filter_map(|direction| {
             capture(core, direction, events)
                 .inspect_err(|error| {
-                    tracing::debug!("audio: no {} level meter: {error}", stream_name(direction));
+                    tracing::debug!(stream = stream_name(direction), %error, "audio: no level meter");
                 })
                 .ok()
         })
@@ -158,11 +158,7 @@ impl Capture {
         match state {
             StreamState::Error(message) if self.error_report == StreamErrorReport::Pending => {
                 self.error_report = StreamErrorReport::Logged;
-                tracing::debug!(
-                    "audio: {} stopped: {message}{}",
-                    stream_name(self.direction),
-                    remedy(self.direction)
-                );
+                tracing::debug!(stream = stream_name(self.direction), %message, remedy = remedy(self.direction), "audio: level meter stopped");
             }
             StreamState::Streaming => self.error_report = StreamErrorReport::Pending,
             _ => {}

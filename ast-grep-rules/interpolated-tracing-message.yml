@@ -1,0 +1,28 @@
+id: interpolated-tracing-message
+language: rust
+severity: error
+message: "This tracing event interpolates values into its message, so the logs cannot be filtered by field."
+note: "Use a constant message and pass the variable parts as fields with stable names: warn!(unit = %unit, error = %error, \"could not fetch unit\") (rs-structured-logging)."
+rule:
+  kind: macro_invocation
+  all:
+    - has:
+        field: macro
+        any:
+          - pattern: tracing::trace
+          - pattern: tracing::debug
+          - pattern: tracing::info
+          - pattern: tracing::warn
+          - pattern: tracing::error
+          - pattern: trace
+          - pattern: debug
+          - pattern: info
+          - pattern: warn
+          - pattern: error
+    - has:
+        kind: token_tree
+        has:
+          kind: string_literal
+          has:
+            kind: string_content
+            regex: "\\{[^{}]*\\}"

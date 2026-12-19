@@ -114,9 +114,7 @@ pub fn input_across_except(surface: Rectangle, holes: &[Rectangle]) -> InputRegi
         .filter_map(|region_action| {
             region_action
                 .inspect_err(|cast_failure| {
-                    tracing::debug!(
-                        "input region: skipping rectangle of {surface:?}: {cast_failure}"
-                    );
+                    tracing::debug!(?surface, error = %cast_failure, "input region: skipping rectangle");
                 })
                 .ok()
         })

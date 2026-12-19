@@ -32,10 +32,7 @@ pub async fn activate_gtk_action(
     activation: GtkMenuActivation,
 ) -> Result<(), BusWriteError> {
     let Some(object_path) = action_group_path(&action_groups, activation.scope) else {
-        tracing::debug!(
-            "window menu bar: {} needs an action group the application does not export",
-            activation.action_name
-        );
+        tracing::debug!(action_name = %activation.action_name, "window menu bar: needs an action group the application does not export");
         return Ok(());
     };
     let parameter: Vec<Variant<'_>> = match &activation.action_target {

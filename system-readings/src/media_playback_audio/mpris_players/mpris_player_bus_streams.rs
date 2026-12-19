@@ -104,9 +104,7 @@ async fn listed_player_owners(dbus: &DBusProxy<'_>) -> zbus::Result<PlayerBusOwn
                 owner: owner.to_string(),
             }),
             Err(owner_lookup_failure) => {
-                tracing::debug!(
-                    "mpris {bus}: left before its owner was looked up: {owner_lookup_failure}"
-                );
+                tracing::debug!(%bus, error = %owner_lookup_failure, "mpris: left before its owner was looked up");
             }
         }
     }

@@ -136,7 +136,7 @@ impl WorkspaceSwitcher {
                 Task::none()
             }
             WorkspaceSwitcherMessage::ConfiguredOrderRead(Err(reason)) => {
-                tracing::warn!("compositor config: {reason}");
+                tracing::warn!(%reason, "compositor config");
                 Task::none()
             }
             WorkspaceSwitcherMessage::TogglePlacement => {

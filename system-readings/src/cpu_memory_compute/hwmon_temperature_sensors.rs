@@ -94,10 +94,7 @@ impl HwmonChip {
                 .join("device")
                 .canonicalize()
                 .inspect_err(|resolve_failure| {
-                    tracing::debug!(
-                        "hwmon: cannot resolve device of {}: {resolve_failure}",
-                        self.dir.display()
-                    );
+                    tracing::debug!(dir = %self.dir.display(), error = %resolve_failure, "hwmon: cannot resolve device");
                 })
                 .ok()?
                 .file_name()?
@@ -119,10 +116,7 @@ impl HwmonChip {
                 let index = index_digits
                     .parse()
                     .inspect_err(|parse_failure| {
-                        tracing::warn!(
-                            "hwmon: invalid temperature sensor index in {}: {parse_failure}",
-                            path.display()
-                        );
+                        tracing::warn!(path = %path.display(), error = %parse_failure, "hwmon: invalid temperature sensor index");
                     })
                     .ok()?;
                 Some(TemperatureSensor {
@@ -187,10 +181,7 @@ fn numbered_suffix(entry: &Path, prefix: &str) -> Option<u32> {
             digits
                 .parse()
                 .inspect_err(|parse_failure| {
-                    tracing::warn!(
-                        "hwmon: invalid {prefix} number in {}: {parse_failure}",
-                        entry.display()
-                    );
+                    tracing::warn!(%prefix, entry = %entry.display(), error = %parse_failure, "hwmon: invalid number");
                 })
                 .ok()
         })

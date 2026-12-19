@@ -152,7 +152,7 @@ pub fn logged_failure_task<M: Send + 'static, Failure: Display>(
 ) -> Task<M> {
     Task::future(async move {
         if let Err(failure) = work.await {
-            tracing::warn!("{action}: {failure}");
+            tracing::warn!(%action, error = %failure, "background action failed");
         }
     })
     .discard()
@@ -161,7 +161,7 @@ pub fn logged_failure_task<M: Send + 'static, Failure: Display>(
 pub fn copy_to_clipboard<M: Send + 'static>(text: String) -> Task<M> {
     Task::future(blocking("clipboard", move || {
         if let Err(copy_failure) = clipboard_copy::write(&text) {
-            tracing::warn!("clipboard: copying {} bytes: {copy_failure}", text.len());
+            tracing::warn!(bytes = text.len(), error = %copy_failure, "clipboard: copying failed");
         }
     }))
     .discard()

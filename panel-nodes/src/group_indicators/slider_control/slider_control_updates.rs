@@ -16,7 +16,7 @@ impl ControlMessage {
     ) -> Task<ControlMessage> {
         let device_write = async move {
             write.await.map_err(|write_error| {
-                tracing::warn!("{label}: {write_error}");
+                tracing::warn!(%label, error = %write_error, "slider write failed");
                 ControlWriteFailure::Rejected
             })
         };
@@ -35,7 +35,7 @@ impl ControlMessage {
         ControlMessage::Persisted {
             value,
             write_outcome: store_outcome.map_err(|store_failure| {
-                tracing::warn!("slider setting not saved: {store_failure}");
+                tracing::warn!(error = %store_failure, "slider setting not saved");
                 ControlWriteFailure::Rejected
             }),
         }

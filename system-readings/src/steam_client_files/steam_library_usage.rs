@@ -98,7 +98,7 @@ impl PushedSource for SteamLibraryUsage {
         let watched = SteamRoot::located().map(|steam_root| {
             let library_watches = library_folder_paths(&steam_root)
                 .unwrap_or_else(|manifest_failure| {
-                    tracing::debug!("{manifest_failure}");
+                    tracing::debug!(error = %manifest_failure, "steam: manifest unreadable");
                     Vec::new()
                 })
                 .into_iter()

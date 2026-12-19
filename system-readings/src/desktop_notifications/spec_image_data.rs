@@ -13,9 +13,7 @@ pub fn image_data_pixels(value: &Variant) -> Option<RgbaImage> {
     ) = value
         .try_into()
         .inspect_err(|type_mismatch| {
-            tracing::warn!(
-                "notifications: image data hint has an unexpected type: {type_mismatch}"
-            );
+            tracing::warn!(%type_mismatch, "notifications: image data hint has an unexpected type");
         })
         .ok()?;
     let (Ok(width), Ok(height), Ok(rowstride), Ok(channels)) = (
@@ -24,26 +22,16 @@ pub fn image_data_pixels(value: &Variant) -> Option<RgbaImage> {
         usize::try_from(rowstride),
         usize::try_from(channels),
     ) else {
-        tracing::warn!(
-            "notifications: image data hint has negative layout {width}x{height}, rowstride \
-             {rowstride}, {channels} channels"
-        );
+        tracing::warn!(%width, %height, %rowstride, %channels, "notifications: image data hint has a negative layout");
         return None;
     };
     if width == 0 || height == 0 || channels < 3 {
-        tracing::warn!(
-            "notifications: image data hint has an empty layout {width}x{height} with {channels} \
-             channels"
-        );
+        tracing::warn!(%width, %height, %channels, "notifications: image data hint has an empty layout");
         return None;
     }
     let required_bytes = (height - 1) * rowstride + width * channels;
     if data.len() < required_bytes {
-        tracing::warn!(
-            "notifications: image data hint holds {} bytes, its {width}x{height} layout needs \
-             {required_bytes}",
-            data.len()
-        );
+        tracing::warn!(bytes = data.len(), %width, %height, %required_bytes, "notifications: image data hint is shorter than its layout needs");
         return None;
     }
     let alpha_channel = if has_alpha && channels >= 4 {

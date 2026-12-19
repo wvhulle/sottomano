@@ -29,20 +29,14 @@ async fn machine_leader_pid(
     let machine = registered_machine_at(system_bus, machine_path.clone())
         .await
         .inspect_err(|machine_failure| {
-            tracing::debug!(
-                "machined machine {}: {machine_failure}",
-                machine_path.as_str()
-            );
+            tracing::debug!(machine_path = %machine_path.as_str(), error = %machine_failure, "machined machine");
         })
         .ok()?;
     let leader_pid = machine
         .leader()
         .await
         .inspect_err(|leader_failure| {
-            tracing::debug!(
-                "machined leader of {}: {leader_failure}",
-                machine_path.as_str()
-            );
+            tracing::debug!(machine_path = %machine_path.as_str(), error = %leader_failure, "machined leader");
         })
         .ok()?;
     ProcessId::try_from(leader_pid)
@@ -56,7 +50,7 @@ pub(crate) async fn libvirt_leader_pids(system_bus: &zbus::Connection) -> HashSe
     let listings = match registered_machine_listings(system_bus).await {
         Ok(listings) => listings,
         Err(listing_error) => {
-            tracing::debug!("machined listing: {listing_error}");
+            tracing::debug!(error = %listing_error, "machined listing");
             return HashSet::new();
         }
     };

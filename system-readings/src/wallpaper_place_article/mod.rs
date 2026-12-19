@@ -118,14 +118,16 @@ impl CacheLayout {
             Ok(descriptor) => {
                 self.roots.insert(descriptor);
             }
-            Err(e) => tracing::warn!("wallpaper watch {}: {e}", root.display()),
+            Err(e) => tracing::warn!(root = %root.display(), error = %e, "wallpaper watch"),
         }
         version_directories(root).into_iter().for_each(|version| {
             match watches.add(&version, WatchMask::CLOSE_WRITE) {
                 Ok(descriptor) => {
                     self.versions.insert(descriptor, version);
                 }
-                Err(e) => tracing::warn!("wallpaper watch {}: {e}", version.display()),
+                Err(e) => {
+                    tracing::warn!(version = %version.display(), error = %e, "wallpaper watch");
+                }
             }
         });
     }
@@ -194,10 +196,7 @@ fn version_directories(root: &Path) -> Vec<PathBuf> {
         .filter_map(|listed_entry| {
             listed_entry
                 .inspect_err(|list_failure| {
-                    tracing::debug!(
-                        "wallpaper watch: listing {} failed: {list_failure}",
-                        root.display()
-                    );
+                    tracing::debug!(root = %root.display(), error = %list_failure, "wallpaper watch: listing failed");
                 })
                 .ok()
         })

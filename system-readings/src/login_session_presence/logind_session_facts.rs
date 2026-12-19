@@ -155,7 +155,7 @@ async fn identity_changes(
             Ok(desktop_name) if !desktop_name.is_empty() => DesktopName::Named(desktop_name),
             Ok(_) => DesktopName::Unnamed,
             Err(desktop_failure) => {
-                tracing::warn!("logind session desktop: {desktop_failure}");
+                tracing::warn!(error = %desktop_failure, "logind session desktop");
                 DesktopName::Unnamed
             }
         },
@@ -293,13 +293,13 @@ async fn session_changes(
 fn process_name(pid: ProcessId) -> Option<String> {
     let process = Proc::try_from(pid)
         .inspect_err(|proc_failure| {
-            tracing::debug!("logind session leader {pid} unreadable: {proc_failure}");
+            tracing::debug!(%pid, error = %proc_failure, "logind session leader unreadable");
         })
         .ok()?;
     let process_stat = process
         .stat()
         .inspect_err(|stat_failure| {
-            tracing::debug!("logind session leader {pid} stat unreadable: {stat_failure}");
+            tracing::debug!(%pid, error = %stat_failure, "logind session leader stat unreadable");
         })
         .ok()?;
     non_empty(process_stat.comm)

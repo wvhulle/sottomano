@@ -54,14 +54,14 @@ async fn interface_ip(iface: &str) -> TunnelAddress {
         shell_command_output::output("ip", &["-j", "-4", "addr", "show", iface])
             .await
             .inspect_err(|listing_error| {
-                tracing::debug!("wireguard: cannot list addresses of {iface}: {listing_error}");
+                tracing::debug!(%iface, error = %listing_error, "wireguard: cannot list addresses");
             })
     else {
         return TunnelAddress::Unassigned;
     };
     serde_json::from_str::<Json>(&address_listing)
         .inspect_err(|parse_failure| {
-            tracing::warn!("wireguard: invalid address listing for {iface}: {parse_failure}");
+            tracing::warn!(%iface, error = %parse_failure, "wireguard: invalid address listing");
         })
         .ok()
         .and_then(|json| {

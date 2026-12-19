@@ -16,7 +16,7 @@ fn event_timestamp() -> u32 {
         Ok(since_epoch) => u32::try_from(since_epoch.as_secs())
             .expect("dbusmenu event timestamps are u32 seconds, which last until 2106"),
         Err(before_epoch) => {
-            tracing::warn!("dbusmenu: the wall clock is before 1970: {before_epoch}");
+            tracing::warn!(%before_epoch, "dbusmenu: the wall clock is before 1970");
             0
         }
     }
@@ -53,7 +53,7 @@ pub async fn open_dbusmenu_submenu(
         send_menu_event(&connection, &location, item_id, OPENED_EVENT).await
     };
     if let Err(open_failure) = opened.await {
-        tracing::debug!("window menu bar: open submenu {item_id}: {open_failure}");
+        tracing::debug!(%item_id, error = %open_failure, "window menu bar: open submenu");
     }
 }
 
@@ -65,13 +65,13 @@ pub async fn prepare_dbusmenu_submenus(
     let menu_proxy = match dbusmenu_proxy(&connection, &location).await {
         Ok(menu_proxy) => menu_proxy,
         Err(proxy_failure) => {
-            tracing::debug!("window menu bar: prepare submenus: {proxy_failure}");
+            tracing::debug!(error = %proxy_failure, "window menu bar: prepare submenus");
             return;
         }
     };
     for submenu_id in submenu_ids {
         if let Err(prepare_failure) = menu_proxy.about_to_show(submenu_id).await {
-            tracing::debug!("window menu bar: prepare submenu {submenu_id}: {prepare_failure}");
+            tracing::debug!(%submenu_id, error = %prepare_failure, "window menu bar: prepare submenu");
         }
     }
 }

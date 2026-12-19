@@ -102,7 +102,7 @@ fn read_memory_processes() -> Result<MemoryProcesses, FileReadError> {
         .filter_map(|process_entry| {
             process_entry
                 .inspect_err(|listing_failure| {
-                    tracing::debug!("memory usage: skipping unlistable process: {listing_failure}");
+                    tracing::debug!(error = %listing_failure, "memory usage: skipping unlistable process");
                 })
                 .ok()
         })
@@ -110,10 +110,7 @@ fn read_memory_processes() -> Result<MemoryProcesses, FileReadError> {
             let stat = process
                 .stat()
                 .inspect_err(|stat_failure| {
-                    tracing::debug!(
-                        "memory usage: cannot read stat of process {}: {stat_failure}",
-                        process.pid()
-                    );
+                    tracing::debug!(process = process.pid(), error = %stat_failure, "memory usage: cannot read stat of process");
                 })
                 .ok()?;
             let resident = ByteSize::b(stat.rss_bytes().get());

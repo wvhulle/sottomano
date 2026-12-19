@@ -57,10 +57,7 @@ pub fn sysfs_attribute(path: impl AsRef<Path>) -> HardwareText {
     let path = path.as_ref();
     fs::read_to_string(path).map_or_else(
         |read_failure| {
-            tracing::debug!(
-                "hardware identity: cannot read {}: {read_failure}",
-                path.display()
-            );
+            tracing::debug!(path = %path.display(), error = %read_failure, "hardware identity: cannot read");
             HardwareText::Unreported
         },
         |raw| reported(&raw),
@@ -86,9 +83,7 @@ impl UdevProperties {
     fn read(entry: &str) -> Self {
         fs::read_to_string(Path::new(UDEV_DATA).join(entry)).map_or_else(
             |read_failure| {
-                tracing::debug!(
-                    "udev properties: cannot read {UDEV_DATA} entry {entry}: {read_failure}"
-                );
+                tracing::debug!(%UDEV_DATA, %entry, error = %read_failure, "udev properties: cannot read entry");
                 Self::default()
             },
             |database_entry| Self::parse(&database_entry),
@@ -134,10 +129,7 @@ impl From<&Path> for UdevProperties {
 fn link_target_name(link: &Path) -> Option<String> {
     let target = fs::read_link(link)
         .inspect_err(|link_failure| {
-            tracing::debug!(
-                "hardware identity: cannot read link {}: {link_failure}",
-                link.display()
-            );
+            tracing::debug!(link = %link.display(), error = %link_failure, "hardware identity: cannot read link");
         })
         .ok()?;
     Some(target.file_name()?.to_str()?.to_owned())
@@ -213,19 +205,13 @@ pub(crate) fn pci_parent_vendor(device: &Path) -> ParentPciVendor {
 fn hex_attribute(path: &Path) -> Option<u16> {
     let raw = fs::read_to_string(path)
         .inspect_err(|read_failure| {
-            tracing::debug!(
-                "hardware identity: cannot read {}: {read_failure}",
-                path.display()
-            );
+            tracing::debug!(path = %path.display(), error = %read_failure, "hardware identity: cannot read");
         })
         .ok()?;
     let digits = raw.trim();
     u16::from_str_radix(digits.strip_prefix("0x").unwrap_or(digits), 16)
         .inspect_err(|parse_failure| {
-            tracing::warn!(
-                "hardware identity: invalid hexadecimal id {digits:?} in {}: {parse_failure}",
-                path.display()
-            );
+            tracing::warn!(?digits, path = %path.display(), error = %parse_failure, "hardware identity: invalid hexadecimal id");
         })
         .ok()
 }
@@ -285,10 +271,7 @@ impl Adapter {
         let device = device.as_ref();
         let function = fs::canonicalize(device)
             .inspect_err(|resolve_failure| {
-                tracing::debug!(
-                    "hardware identity: cannot resolve device {}: {resolve_failure}",
-                    device.display()
-                );
+                tracing::debug!(device = %device.display(), error = %resolve_failure, "hardware identity: cannot resolve device");
             })
             .ok()?;
         let (bus_device, bus_id) = function

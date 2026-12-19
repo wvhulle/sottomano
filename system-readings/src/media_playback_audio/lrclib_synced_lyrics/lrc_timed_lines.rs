@@ -178,17 +178,17 @@ fn parse_lrc_timestamp(tag_body: &str) -> Option<Duration> {
     ) {
         (Ok(minutes), Ok(seconds)) => (minutes, seconds),
         (Err(parse_failure), _) => {
-            tracing::debug!("lyrics: tag {tag_body:?} has no timestamp minutes: {parse_failure}");
+            tracing::debug!(?tag_body, error = %parse_failure, "lyrics: tag has no timestamp minutes");
             return None;
         }
         (_, Err(parse_failure)) => {
-            tracing::debug!("lyrics: tag {tag_body:?} has no timestamp seconds: {parse_failure}");
+            tracing::debug!(?tag_body, error = %parse_failure, "lyrics: tag has no timestamp seconds");
             return None;
         }
     };
     Duration::try_from_secs_f64(seconds)
         .inspect_err(|range_failure| {
-            tracing::warn!("lyrics: timestamp tag {tag_body:?} is out of range: {range_failure}");
+            tracing::warn!(?tag_body, error = %range_failure, "lyrics: timestamp tag is out of range");
         })
         .ok()
         .map(|seconds_part| Duration::from_secs(minutes * 60) + seconds_part)

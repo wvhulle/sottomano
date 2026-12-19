@@ -199,14 +199,14 @@ async fn service_command(
         .build()
         .await
         .inspect_err(|proxy_failure| {
-            tracing::warn!("service command of {unit}: service proxy: {proxy_failure}");
+            tracing::warn!(%unit, error = %proxy_failure, "service command: service proxy");
         })
         .ok()?;
     let exec_start = service
         .exec_start()
         .await
         .inspect_err(|exec_failure| {
-            tracing::debug!("service command of {unit}: ExecStart unreadable: {exec_failure}");
+            tracing::debug!(%unit, error = %exec_failure, "service command: ExecStart unreadable");
         })
         .ok()?;
     let (program, argv, ..) = exec_start.into_iter().next()?;
@@ -219,13 +219,11 @@ async fn service_command(
         .environment()
         .await
         .unwrap_or_else(|environment_failure| {
-            tracing::debug!(
-                "service command of {unit}: Environment unreadable: {environment_failure}"
-            );
+            tracing::debug!(%unit, error = %environment_failure, "service command: Environment unreadable");
             Vec::new()
         });
     let account = service.user().await.unwrap_or_else(|user_failure| {
-        tracing::debug!("service command of {unit}: User unreadable: {user_failure}");
+        tracing::debug!(%unit, error = %user_failure, "service command: User unreadable");
         String::new()
     });
     Some(ServiceCommand {

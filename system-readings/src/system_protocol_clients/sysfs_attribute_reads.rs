@@ -71,7 +71,7 @@ pub fn list_dir(dir: impl AsRef<Path>) -> Vec<PathBuf> {
         Ok(entries) => entries,
         Err(list_failure) if list_failure.kind() == io::ErrorKind::NotFound => return Vec::new(),
         Err(list_failure) => {
-            tracing::warn!("sysfs: cannot list {}: {list_failure}", directory.display());
+            tracing::warn!(directory = %directory.display(), error = %list_failure, "sysfs: cannot list");
             return Vec::new();
         }
     };
@@ -79,10 +79,7 @@ pub fn list_dir(dir: impl AsRef<Path>) -> Vec<PathBuf> {
         .filter_map(|entry| {
             entry
                 .inspect_err(|entry_failure| {
-                    tracing::warn!(
-                        "sysfs: unreadable entry in {}: {entry_failure}",
-                        directory.display()
-                    );
+                    tracing::warn!(directory = %directory.display(), error = %entry_failure, "sysfs: unreadable entry");
                 })
                 .ok()
                 .map(|entry| entry.path())
@@ -97,10 +94,7 @@ pub fn read_trimmed(path: impl AsRef<Path>) -> Option<String> {
         Ok(attribute_text) => Some(attribute_text.trim().to_string()),
         Err(read_failure) if read_failure.kind() == io::ErrorKind::NotFound => None,
         Err(read_failure) => {
-            tracing::debug!(
-                "sysfs: cannot read {}: {read_failure}",
-                attribute_path.display()
-            );
+            tracing::debug!(attribute_path = %attribute_path.display(), error = %read_failure, "sysfs: cannot read");
             None
         }
     }
@@ -113,10 +107,7 @@ pub fn read_i64(path: impl AsRef<Path>) -> Option<i64> {
     attribute_text
         .parse()
         .inspect_err(|parse_failure| {
-            tracing::warn!(
-                "sysfs: {} holds {attribute_text:?}, not an integer: {parse_failure}",
-                attribute_path.display()
-            );
+            tracing::warn!(attribute_path = %attribute_path.display(), ?attribute_text, error = %parse_failure, "sysfs: holds, not an integer");
         })
         .ok()
 }

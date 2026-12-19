@@ -107,11 +107,7 @@ impl LastShutdown {
                     let stop_duration = stopping_since.remove(&job).and_then(|since| {
                         at.duration_since(since)
                             .inspect_err(|clock_failure| {
-                                tracing::warn!(
-                                    "systemd last shutdown: {:?} stopped before it started \
-                                     stopping: {clock_failure}",
-                                    job.unit
-                                );
+                                tracing::warn!(unit = ?job.unit, error = %clock_failure, "systemd last shutdown: stopped before it started stopping");
                             })
                             .ok()
                     });
@@ -142,7 +138,7 @@ impl LastShutdown {
             duration: ended_at
                 .duration_since(began_at)
                 .inspect_err(|clock_failure| {
-                    tracing::warn!("systemd last shutdown: ended before it began: {clock_failure}");
+                    tracing::warn!(error = %clock_failure, "systemd last shutdown: ended before it began");
                 })
                 .ok()?,
             slowest_stops: stops,
@@ -349,7 +345,7 @@ fn read_last_shutdown(slow_stop: Duration) -> Result<LastShutdown, ShutdownReadE
         let at = journal.timestamp()?;
         let decoded = decode_text_fields(record)
             .inspect_err(|error| {
-                tracing::debug!("systemd last shutdown: malformed record: {error}");
+                tracing::debug!(%error, "systemd last shutdown: malformed record");
             })
             .ok();
         events.extend(decoded.and_then(|record| ShutdownEvent::recorded_at(record, at)));

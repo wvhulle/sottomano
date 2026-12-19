@@ -8,7 +8,7 @@ const CPU_INFO: &str = "/proc/cpuinfo";
 pub(super) fn read() -> Option<HashMap<u32, CoreDesign>> {
     let cpuinfo = fs::read_to_string(CPU_INFO)
         .inspect_err(|read_failure| {
-            tracing::warn!("arm core parts: cannot read {CPU_INFO}: {read_failure}");
+            tracing::warn!(%CPU_INFO, error = %read_failure, "arm core parts: cannot read");
         })
         .ok()?;
     Some(
@@ -34,9 +34,7 @@ impl CorePart {
             core: cpuinfo_field(block, "processor")?
                 .parse()
                 .inspect_err(|parse_failure| {
-                    tracing::warn!(
-                        "arm core parts: invalid processor number in {CPU_INFO}: {parse_failure}"
-                    );
+                    tracing::warn!(%CPU_INFO, error = %parse_failure, "arm core parts: invalid processor number");
                 })
                 .ok()?,
             part: cpuinfo_field(block, "CPU part")?.to_owned(),
@@ -50,10 +48,7 @@ impl CorePart {
             capacity: capacity
                 .parse()
                 .inspect_err(|parse_failure| {
-                    tracing::warn!(
-                        "arm core parts: invalid capacity {capacity:?} of cpu{}: {parse_failure}",
-                        self.core
-                    );
+                    tracing::warn!(?capacity, core = %self.core, error = %parse_failure, "arm core parts: invalid capacity of cpu");
                 })
                 .ok()?,
         })

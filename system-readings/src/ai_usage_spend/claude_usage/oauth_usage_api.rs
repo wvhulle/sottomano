@@ -46,7 +46,7 @@ pub async fn fetch<Reply: DeserializeOwned>(
     }
     if resp.status != 200 {
         let failure = http_json_client::Error::status(resp.status, resp.body);
-        tracing::warn!("claude usage: {failure}");
+        tracing::warn!(error = %failure, "claude usage");
         return Err(failure.into());
     }
     oauth_rate_limit_wait::reset().await;

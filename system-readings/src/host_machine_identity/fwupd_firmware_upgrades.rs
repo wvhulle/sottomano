@@ -219,10 +219,7 @@ impl FirmwareUpgrade {
                 .and_then(|seconds| {
                     i64::try_from(seconds)
                         .inspect_err(|conversion_failure| {
-                            tracing::warn!(
-                                "firmware upgrades: release time {seconds} out of range: \
-                                 {conversion_failure}"
-                            );
+                            tracing::warn!(%seconds, error = %conversion_failure, "firmware upgrades: release time out of range");
                         })
                         .ok()
                 })

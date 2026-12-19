@@ -76,10 +76,7 @@ async fn activation_stamps(
     stamps_read
         .await
         .inspect_err(|stamps_failure| {
-            tracing::debug!(
-                "systemd startup: activation stamps of {}: {stamps_failure}",
-                row.name
-            );
+            tracing::debug!(name = %row.name, error = %stamps_failure, "systemd startup: activation stamps");
         })
         .ok()
 }

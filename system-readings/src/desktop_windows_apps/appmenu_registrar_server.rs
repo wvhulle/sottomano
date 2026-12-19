@@ -73,9 +73,7 @@ impl AppMenuRegistrar {
         let dbus = DBusProxy::new(connection).await?;
         let owner_process =
             OwnerProcess::query_bus_owner(&dbus, BusName::from(sender.clone())).await;
-        tracing::debug!(
-            "appmenu registrar: window {window_id} of {owner_bus_name} exports {menu_object_path}"
-        );
+        tracing::debug!(%window_id, %owner_bus_name, %menu_object_path, "appmenu registrar: window exports");
         let registered_menu_bar = RegisteredMenuBar {
             window_id,
             owner_bus_name: owner_bus_name.clone(),
@@ -160,7 +158,7 @@ pub fn registrations(
             ready(
                 delivery
                     .inspect_err(|serve_failure| {
-                        tracing::warn!("appmenu registrar: {serve_failure}");
+                        tracing::warn!(error = %serve_failure, "appmenu registrar");
                     })
                     .ok(),
             )
@@ -188,7 +186,7 @@ async fn serve(
         let vanished_name = owner_change
             .args()
             .inspect_err(|args_failure| {
-                tracing::warn!("appmenu registrar: invalid owner change: {args_failure}");
+                tracing::warn!(error = %args_failure, "appmenu registrar: invalid owner change");
             })
             .ok()
             .and_then(|change_args| match change_args.name() {

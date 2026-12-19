@@ -24,7 +24,7 @@ use tokio_util::codec::{Framed, LinesCodec, LinesCodecError};
 pub(crate) const LARGEST_EVENT_BATCH: usize = 256;
 
 fn exit_without_niri(reason: &dyn fmt::Display) -> ! {
-    tracing::error!("niri: {reason}; the bar cannot run without niri events");
+    tracing::error!(%reason, "niri: the bar cannot run without niri events");
     process::exit(1)
 }
 

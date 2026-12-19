@@ -39,7 +39,10 @@ fn phase_between(phase_start: Duration, phase_end: Duration, stage: BootStage) -
     let phase_length = phase_end.checked_sub(phase_start);
     if phase_length.is_none() {
         tracing::debug!(
-            "boot timeline: {stage:?} ends at {phase_end:?}, before it starts at {phase_start:?}"
+            ?stage,
+            ?phase_end,
+            ?phase_start,
+            "boot timeline: ends at, before it starts"
         );
     }
     phase_length

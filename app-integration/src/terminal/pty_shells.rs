@@ -39,7 +39,7 @@ pub fn child_pids(process: ProcessId) -> Vec<ProcessId> {
     let tasks = match Proc::try_from(process).and_then(|parent| parent.tasks()) {
         Ok(tasks) => tasks,
         Err(tasks_failure) => {
-            tracing::debug!("terminal {process}: cannot list threads: {tasks_failure}");
+            tracing::debug!(%process, error = %tasks_failure, "terminal: cannot list threads");
             return Vec::new();
         }
     };
@@ -47,17 +47,14 @@ pub fn child_pids(process: ProcessId) -> Vec<ProcessId> {
         .filter_map(|task_entry| {
             task_entry
                 .inspect_err(|task_failure| {
-                    tracing::debug!("terminal {process}: thread vanished: {task_failure}");
+                    tracing::debug!(%process, error = %task_failure, "terminal: thread vanished");
                 })
                 .ok()
         })
         .filter_map(|task| {
             task.children()
                 .inspect_err(|children_failure| {
-                    tracing::debug!(
-                        "terminal {process}: children of thread {}: {children_failure}",
-                        task.tid
-                    );
+                    tracing::debug!(%process, tid = %task.tid, error = %children_failure, "terminal: children of thread");
                 })
                 .ok()
         })
@@ -80,11 +77,13 @@ fn read_shell_session(
     our_uid: UserId,
 ) -> Option<ShellSession> {
     let process = Proc::try_from(pid)
-        .inspect_err(|open_failure| tracing::debug!("shell session {pid}: {open_failure}"))
+        .inspect_err(|open_failure| tracing::debug!(%pid, error = %open_failure, "shell session"))
         .ok()?;
     let stat = process
         .stat()
-        .inspect_err(|stat_failure| tracing::debug!("shell session {pid}: stat: {stat_failure}"))
+        .inspect_err(
+            |stat_failure| tracing::debug!(%pid, error = %stat_failure, "shell session: stat"),
+        )
         .ok()?;
     if ProcessParent::from(&stat) != ProcessParent::Spawned(terminal_pid)
         || ProcessId::try_from(stat.session) != Ok(pid)
@@ -96,10 +95,7 @@ fn read_shell_session(
     let pty_path = PathBuf::from(format!("/dev/pts/{pty_number}"));
     let pty_status = file_status(&pty_path)
         .inspect_err(|status_failure| {
-            tracing::debug!(
-                "shell session {pid}: {}: {status_failure}",
-                pty_path.display()
-            );
+            tracing::debug!(%pid, pty_path = %pty_path.display(), error = %status_failure, "shell session");
         })
         .ok()?;
     if UserId::try_from(pty_status.st_uid) != Ok(our_uid) {
@@ -118,11 +114,7 @@ pub fn terminal_windows(
 ) -> Vec<TerminalWindow> {
     let sessions = shell_sessions(terminal_pid);
     if sessions.len() != compositor_window_count {
-        tracing::debug!(
-            "terminal {terminal_pid} runs {} shells in {compositor_window_count} windows, so tabs \
-             hide some",
-            sessions.len()
-        );
+        tracing::debug!(%terminal_pid, shells = sessions.len(), %compositor_window_count, "terminal runs more shells than windows, so tabs hide some");
         return Vec::new();
     }
     sessions

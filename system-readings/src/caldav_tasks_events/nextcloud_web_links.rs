@@ -22,7 +22,7 @@ impl NextcloudWebRoot {
         let (install_path, _) = calendar_href.split_once(NEXTCLOUD_DAV_PATH)?;
         let origin = Url::parse(server_url)
             .inspect_err(|parse_failure| {
-                tracing::debug!("caldav: server url {server_url} is malformed: {parse_failure}");
+                tracing::debug!(%server_url, error = %parse_failure, "caldav: server url is malformed");
             })
             .ok()?
             .origin()

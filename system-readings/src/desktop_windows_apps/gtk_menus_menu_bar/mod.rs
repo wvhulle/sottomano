@@ -138,7 +138,7 @@ async fn described_actions(
         Err(proxy_failure) => Err(proxy_failure),
     };
     described.unwrap_or_else(|describe_failure| {
-        tracing::debug!("gtk actions {object_path}: {describe_failure}");
+        tracing::debug!(%object_path, error = %describe_failure, "gtk actions");
         GtkActionDescriptions::new()
     })
 }
@@ -153,7 +153,7 @@ async fn single_window_action_path(
     {
         Ok(windows_node) => windows_node,
         Err(introspect_failure) => {
-            tracing::debug!("gtk menus: no window actions at {windows_path}: {introspect_failure}");
+            tracing::debug!(%windows_path, error = %introspect_failure, "gtk menus: no window actions");
             return WindowActionPath::Unresolved;
         }
     };
@@ -163,10 +163,7 @@ async fn single_window_action_path(
             .and_then(|window_name| {
                 OwnedObjectPath::try_from(format!("{windows_path}/{window_name}"))
                     .inspect_err(|path_failure| {
-                        tracing::warn!(
-                            "gtk menus: invalid window {window_name} under {windows_path}: \
-                             {path_failure}"
-                        );
+                        tracing::warn!(%window_name, %windows_path, error = %path_failure, "gtk menus: invalid window");
                     })
                     .ok()
             })

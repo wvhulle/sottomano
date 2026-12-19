@@ -10,10 +10,7 @@ pub async fn activate_tray_item(
     tray_host: TrayHost,
     command: TrayCommand,
 ) -> Result<(), TrayActivationError> {
-    tracing::debug!(
-        "tray {}: activating without xdg activation token",
-        command.address()
-    );
+    tracing::debug!(address = %command.address(), "tray: activating without xdg activation token");
     send_tray_command(&tray_host, command).await
 }
 
@@ -49,9 +46,9 @@ async fn provide_activation_token(tray_host: &TrayHost, address: &str, activatio
         )
         .await
     {
-        Ok(_) => tracing::debug!("tray {address}: provided xdg activation token"),
+        Ok(_) => tracing::debug!(%address, "tray: provided xdg activation token"),
         Err(provide_failure) => {
-            tracing::debug!("tray {address}: item ignores xdg activation token: {provide_failure}");
+            tracing::debug!(%address, error = %provide_failure, "tray: item ignores xdg activation token");
         }
     }
 }

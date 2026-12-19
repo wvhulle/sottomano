@@ -77,7 +77,7 @@ impl KeyValuesBlock {
         self.text(key)?
             .parse()
             .inspect_err(|parse_failure| {
-                tracing::debug!("Valve KeyValues entry {key} unreadable: {parse_failure}");
+                tracing::debug!(%key, error = %parse_failure, "Valve KeyValues entry unreadable");
             })
             .ok()
     }

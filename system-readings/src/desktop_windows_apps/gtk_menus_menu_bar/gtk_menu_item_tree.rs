@@ -98,7 +98,7 @@ pub(super) async fn loaded_menu_items(
     }
     let started_groups: Vec<GtkMenuGroup> = requested_groups.into_iter().collect();
     if let Err(end_failure) = menus_proxy.end(&started_groups).await {
-        tracing::debug!("gtk menus: end subscription: {end_failure}");
+        tracing::debug!(error = %end_failure, "gtk menus: end subscription");
     }
     Ok(menu_items)
 }
@@ -113,7 +113,7 @@ fn linked_menu(menu_item: &HashMap<String, OwnedVariant>) -> Option<GtkMenuKey> 
 fn linked_menu_key(link_value: &OwnedVariant) -> Option<GtkMenuKey> {
     GtkMenuKey::try_from(link_value)
         .inspect_err(|link_failure| {
-            tracing::warn!("gtk menus: invalid menu link {link_value:?}: {link_failure}");
+            tracing::warn!(?link_value, error = %link_failure, "gtk menus: invalid menu link");
         })
         .ok()
 }
@@ -125,10 +125,7 @@ fn text_property(menu_item: &HashMap<String, OwnedVariant>, property_name: &str)
             property_value
                 .downcast_ref::<&str>()
                 .inspect_err(|downcast_failure| {
-                    tracing::warn!(
-                        "gtk menus: {property_name} is not text {property_value:?}: \
-                         {downcast_failure}"
-                    );
+                    tracing::warn!(%property_name, ?property_value, error = %downcast_failure, "gtk menus: menu item property is not text");
                 })
                 .ok()
         })
@@ -209,21 +206,20 @@ impl GtkMenuTreeBuilder<'_> {
             });
         }
         let detailed_action = text_property(menu_item, "action")?;
-        let ScopedActionName { scope, action_name } =
-            ScopedActionName::try_from(detailed_action.as_str())
-                .inspect_err(|action_failure| {
-                    tracing::warn!("gtk menus: invalid action {detailed_action}: {action_failure}");
-                })
-                .ok()?;
+        let ScopedActionName { scope, action_name } = ScopedActionName::try_from(
+            detailed_action.as_str(),
+        )
+        .inspect_err(|action_failure| {
+            tracing::warn!(%detailed_action, error = %action_failure, "gtk menus: invalid action");
+        })
+        .ok()?;
         let action_target = menu_item
             .get("target")
             .and_then(|target_value| {
                 target_value
                     .try_clone()
                     .inspect_err(|clone_failure| {
-                        tracing::warn!(
-                            "gtk menus: cannot copy target of {detailed_action}: {clone_failure}"
-                        );
+                        tracing::warn!(%detailed_action, error = %clone_failure, "gtk menus: cannot copy target");
                     })
                     .ok()
             })

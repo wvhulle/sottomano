@@ -115,7 +115,7 @@ pub async fn toggle_mobile_modem(
     let system = system_bus.connection;
     let Some(modem_device) = network_manager_proxies::modem_device_at(&system, &modem_path).await?
     else {
-        tracing::warn!("no NetworkManager device manages the modem at {modem_path}");
+        tracing::warn!(%modem_path, "no NetworkManager device manages the modem");
         return Ok(());
     };
     Ok(toggle_device_connection(&system, &modem_device).await?)

@@ -146,7 +146,7 @@ fn dbusmenu_menu_bar_stream(
                         menu_bar_match,
                     }),
                     Err(layout_failure) => {
-                        tracing::debug!("global menu: dbusmenu layout: {layout_failure}");
+                        tracing::debug!(error = %layout_failure, "global menu: dbusmenu layout");
                         FocusedMenuBar::NotExported
                     }
                 })
@@ -155,7 +155,7 @@ fn dbusmenu_menu_bar_stream(
         .try_flatten()
         .map(move |menu_bar| {
             menu_bar.unwrap_or_else(|connect_failure| {
-                tracing::debug!("global menu: dbusmenu {logged_location:?}: {connect_failure}");
+                tracing::debug!(?logged_location, error = %connect_failure, "global menu: dbusmenu");
                 FocusedMenuBar::NotExported
             })
         })
@@ -174,7 +174,7 @@ fn gtk_menu_bar_stream(
                         shown_or_not_exported(shown_gtk_menu_bar(gtk_menu_bar, menu_bar_match))
                     }
                     Err(menus_failure) => {
-                        tracing::debug!("global menu: gtk menus: {menus_failure}");
+                        tracing::debug!(error = %menus_failure, "global menu: gtk menus");
                         FocusedMenuBar::NotExported
                     }
                 })
@@ -183,7 +183,7 @@ fn gtk_menu_bar_stream(
         .try_flatten()
         .map(|menu_bar| {
             menu_bar.unwrap_or_else(|connect_failure| {
-                tracing::debug!("global menu: no gtk menu bar: {connect_failure}");
+                tracing::debug!(error = %connect_failure, "global menu: no gtk menu bar");
                 FocusedMenuBar::NotExported
             })
         })
@@ -205,9 +205,7 @@ fn gtk_application_stream(
     .try_flatten()
     .map(move |menu_bar| {
         menu_bar.unwrap_or_else(|source_failure| {
-            tracing::debug!(
-                "global menu: {logged_app_id} is no gtk application name: {source_failure}"
-            );
+            tracing::debug!(%logged_app_id, error = %source_failure, "global menu: app id is no gtk application name");
             FocusedMenuBar::NotExported
         })
     })
@@ -223,21 +221,21 @@ fn candidate_menu_bars(
             location,
             menu_bar_match,
         } => {
-            tracing::debug!("global menu: {owner:?} exports {location:?} ({menu_bar_match:?})");
+            tracing::debug!(?owner, ?location, ?menu_bar_match, "global menu: exports");
             dbusmenu_menu_bar_stream(connection, location, menu_bar_match).boxed()
         }
         MenuBarCandidate::GtkMenus {
             source,
             menu_bar_match,
         } => {
-            tracing::debug!("global menu: {owner:?} exports {source:?} ({menu_bar_match:?})");
+            tracing::debug!(?owner, ?source, ?menu_bar_match, "global menu: exports");
             gtk_menu_bar_stream(connection, source, menu_bar_match).boxed()
         }
         MenuBarCandidate::GtkApplication { app_id } => {
             gtk_application_stream(connection, app_id).boxed()
         }
         MenuBarCandidate::Absent => {
-            tracing::debug!("global menu: {owner:?} exports no menu bar");
+            tracing::debug!(?owner, "global menu: exports no menu bar");
             stream::iter([FocusedMenuBar::NotExported]).boxed()
         }
     }

@@ -177,9 +177,7 @@ fn quota_reset_instant(info: &UserInfo) -> Option<DateTime<Utc>> {
         reset_text
             .parse()
             .inspect_err(|parse_failure| {
-                tracing::warn!(
-                    "copilot usage: invalid quota reset instant {reset_text:?}: {parse_failure}"
-                );
+                tracing::warn!(?reset_text, error = %parse_failure, "copilot usage: invalid quota reset instant");
             })
             .ok()
     });
@@ -188,9 +186,7 @@ fn quota_reset_instant(info: &UserInfo) -> Option<DateTime<Utc>> {
         let date: NaiveDate = reset_text
             .parse()
             .inspect_err(|parse_failure| {
-                tracing::warn!(
-                    "copilot usage: invalid quota reset date {reset_text:?}: {parse_failure}"
-                );
+                tracing::warn!(?reset_text, error = %parse_failure, "copilot usage: invalid quota reset date");
             })
             .ok()?;
         Some(date.and_time(NaiveTime::MIN).and_utc())

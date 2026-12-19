@@ -47,7 +47,7 @@ impl CpuModel {
     #[must_use]
     pub fn current() -> Self {
         let cpuinfo = fs::read_to_string(CPU_INFO).unwrap_or_else(|read_failure| {
-            tracing::warn!("cpu model: cannot read {CPU_INFO}: {read_failure}");
+            tracing::warn!(%CPU_INFO, error = %read_failure, "cpu model: cannot read");
             String::new()
         });
         let first_core = cpuinfo.split("\n\n").next().unwrap_or_default();
@@ -123,9 +123,7 @@ impl CpuCoreCounts {
             count_text
                 .parse()
                 .inspect_err(|parse_failure| {
-                    tracing::warn!(
-                        "cpu model: invalid {name} count {count_text:?}: {parse_failure}"
-                    );
+                    tracing::warn!(%name, ?count_text, error = %parse_failure, "cpu model: invalid count");
                 })
                 .ok()
         };
@@ -151,15 +149,13 @@ impl CpuArchitecture {
     fn current() -> Self {
         shell_command_output::blocking::output(INXI_PROGRAM, &INXI_CPU_REPORT_ARGS)
             .inspect_err(|command_failure| {
-                tracing::debug!("cpu architecture: cannot run {INXI_PROGRAM}: {command_failure}");
+                tracing::debug!(%INXI_PROGRAM, error = %command_failure, "cpu architecture: cannot run");
             })
             .ok()
             .and_then(|report| {
                 serde_json::from_str(&report)
                     .inspect_err(|json_failure| {
-                        tracing::warn!(
-                            "cpu architecture: invalid {INXI_PROGRAM} json report: {json_failure}"
-                        );
+                        tracing::warn!(%INXI_PROGRAM, error = %json_failure, "cpu architecture: invalid json report");
                     })
                     .ok()
             })

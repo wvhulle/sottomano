@@ -39,18 +39,20 @@ pub struct Launch {
 #[must_use]
 pub fn launch(pid: ProcessId) -> Option<Launch> {
     let process = Proc::try_from(pid)
-        .inspect_err(|open_failure| tracing::debug!("process launch: open {pid}: {open_failure}"))
+        .inspect_err(
+            |open_failure| tracing::debug!(%pid, error = %open_failure, "process launch: open"),
+        )
         .ok()?;
     Some(Launch {
         binary: match process.exe() {
             Ok(binary) => LaunchBinary::Resolved(binary),
             Err(exe_failure) => {
-                tracing::debug!("process launch: exe of {pid}: {exe_failure}");
+                tracing::debug!(%pid, error = %exe_failure, "process launch: exe");
                 LaunchBinary::Unreadable
             }
         },
         arguments: process.cmdline().unwrap_or_else(|cmdline_failure| {
-            tracing::debug!("process launch: cmdline of {pid}: {cmdline_failure}");
+            tracing::debug!(%pid, error = %cmdline_failure, "process launch: cmdline");
             Vec::new()
         }),
         scope: scope(&process),
@@ -128,10 +130,7 @@ fn cgroup_unit(process: &Proc) -> Option<String> {
     let groups = process
         .cgroups()
         .inspect_err(|cgroup_failure| {
-            tracing::debug!(
-                "process launch: cgroups of {}: {cgroup_failure}",
-                process.pid
-            );
+            tracing::debug!(pid = %process.pid, error = %cgroup_failure, "process launch: cgroups");
         })
         .ok()?;
     let unified = groups.0.iter().find(|group| group.hierarchy == 0)?;

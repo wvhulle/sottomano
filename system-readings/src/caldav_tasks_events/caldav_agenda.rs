@@ -95,7 +95,7 @@ pub(super) fn parsed_calendar_data(objects: Vec<CalendarObjectData>) -> Vec<Cale
         .into_iter()
         .filter_map(|object| {
             let Ok(calendar) = ICalendar::parse(&object.calendar_data) else {
-                tracing::warn!("calendar object {}: data is not iCalendar", object.href);
+                tracing::warn!(href = %object.href, "calendar object: data is not iCalendar");
                 return None;
             };
             Some(CalendarResource {

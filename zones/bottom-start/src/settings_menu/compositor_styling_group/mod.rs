@@ -92,14 +92,16 @@ impl CommittedSlider {
 
 fn report_unsaved_rules(save_error: &RulesSaveError) {
     match save_error {
-        RulesSaveError::Rendering(_) => tracing::warn!("compositor rules: {save_error}"),
-        RulesSaveError::StylingNotLoaded => tracing::debug!("compositor rules: {save_error}"),
+        RulesSaveError::Rendering(_) => tracing::warn!(error = %save_error, "compositor rules"),
+        RulesSaveError::StylingNotLoaded => {
+            tracing::debug!(error = %save_error, "compositor rules");
+        }
     }
 }
 
 fn written_outcome(written: Result<(), StoreError>) -> Result<(), ControlWriteFailure> {
     written.map_err(|store_error| {
-        tracing::warn!("compositor styling not saved: {store_error}");
+        tracing::warn!(error = %store_error, "compositor styling not saved");
         ControlWriteFailure::Rejected
     })
 }

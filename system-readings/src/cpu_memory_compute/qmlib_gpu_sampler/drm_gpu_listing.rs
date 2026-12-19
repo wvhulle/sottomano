@@ -15,7 +15,7 @@ pub(super) fn listed_gpus() -> Vec<ListedGpu> {
     let devices = match DrmDevices::find_devices(&Vec::new(), &HashMap::new()) {
         Ok(devices) => devices,
         Err(failure) => {
-            tracing::warn!("gpu discovery: {failure:#}");
+            tracing::warn!(error = format!("{failure:#}"), "gpu discovery failed");
             return Vec::new();
         }
     };
@@ -44,7 +44,7 @@ pub(super) fn listed_gpus() -> Vec<ListedGpu> {
 pub(super) fn gpu_vendor_of_pci_id(vendor_id: &str) -> Option<GpuVendor> {
     let vendor_number = u16::from_str_radix(vendor_id, 16)
         .inspect_err(|parse_failure| {
-            tracing::warn!("gpu discovery: invalid pci vendor id {vendor_id:?}: {parse_failure}");
+            tracing::warn!(?vendor_id, error = %parse_failure, "gpu discovery: invalid pci vendor id");
         })
         .ok()?;
     match vendor_number {

@@ -48,7 +48,7 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
             Message::Notification(msg) => self.update_notification(msg),
             Message::ShellNotices(notices) => self.show_shell_notices(notices),
             Message::NotificationServerFailed(server_failure) => {
-                tracing::error!("notifications: server stopped, restarting: {server_failure}");
+                tracing::error!(error = %server_failure, "notifications: server stopped, restarting");
                 Task::none()
             }
             Message::WindowMenuBar(msg) => self.update_window_menu_bar(msg),

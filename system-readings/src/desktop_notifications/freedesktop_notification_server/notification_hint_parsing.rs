@@ -54,7 +54,7 @@ fn hint_window_id(hints: &HashMap<String, OwnedVariant>, key: &str) -> Option<Wi
     let signed_window_id = prop::<i32>(hints, key)?;
     u64::try_from(signed_window_id)
         .inspect_err(|_| {
-            tracing::warn!("notifications: hint {key} has negative window id {signed_window_id}");
+            tracing::warn!(%key, %signed_window_id, "notifications: hint has negative window id");
         })
         .ok()
         .map(WindowId::from)

@@ -93,7 +93,7 @@ fn number(props: &HashMap<String, OwnedVariant>, key: &str) -> Option<f64> {
         _ => None,
     };
     if converted_number.is_none() {
-        tracing::warn!("launcher entry: {key} is not a number: {value:?}");
+        tracing::warn!(%key, ?value, "launcher entry: property is not a number");
     }
     converted_number
 }
@@ -169,7 +169,7 @@ pub fn entry_updates(
     connect(session).try_flatten_stream().filter_map(|entries| {
         ready(
             entries
-                .inspect_err(|error| tracing::warn!("launcher entry: {error}"))
+                .inspect_err(|error| tracing::warn!(%error, "launcher entry"))
                 .ok(),
         )
     })

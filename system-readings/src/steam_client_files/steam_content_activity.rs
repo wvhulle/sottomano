@@ -75,7 +75,7 @@ impl LoggedAppState {
                 match TimeDelta::from_std(delay) {
                     Ok(delay) => ContentStage::Delayed(self.logged_at + delay),
                     Err(out_of_range) => {
-                        tracing::debug!("Steam update delay {delay:?} unusable: {out_of_range}");
+                        tracing::debug!(?delay, %out_of_range, "Steam update delay unusable");
                         ContentStage::Settled
                     }
                 }
@@ -188,7 +188,7 @@ impl PushedSource for SteamContentActivity {
         let followed = SteamRoot::located().map(|steam_root| {
             let library_folders =
                 library_folder_paths(&steam_root).unwrap_or_else(|manifest_failure| {
-                    tracing::debug!("{manifest_failure}");
+                    tracing::debug!(error = %manifest_failure, "steam: manifest unreadable");
                     Vec::new()
                 });
             let manifest_watches = library_folders

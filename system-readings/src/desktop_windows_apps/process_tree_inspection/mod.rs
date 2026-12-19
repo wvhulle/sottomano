@@ -113,10 +113,7 @@ impl Process {
     fn born(stat: &Stat, booted: f64) -> Duration {
         let started = started_seconds(stat);
         Duration::try_from_secs_f64(booted - started).unwrap_or_else(|negative_age| {
-            tracing::debug!(
-                "process tree: process {} started after boot time {booted}: {negative_age}",
-                stat.pid
-            );
+            tracing::debug!(pid = %stat.pid, %booted, %negative_age, "process tree: process started after boot time");
             Duration::ZERO
         })
     }
@@ -247,7 +244,7 @@ fn forest(window: &CpuWindow, samples: &mut CpuSamples) -> Forest {
     let processes = match all_processes() {
         Ok(processes) => processes,
         Err(listing_failure) => {
-            tracing::warn!("process tree: cannot list /proc: {listing_failure}");
+            tracing::warn!(error = %listing_failure, "process tree: cannot list /proc");
             return Forest::default();
         }
     };
@@ -255,7 +252,7 @@ fn forest(window: &CpuWindow, samples: &mut CpuSamples) -> Forest {
         .filter_map(|process_entry| {
             process_entry
                 .inspect_err(|entry_failure| {
-                    tracing::debug!("process tree: /proc entry vanished: {entry_failure}");
+                    tracing::debug!(error = %entry_failure, "process tree: /proc entry vanished");
                 })
                 .ok()
         })
@@ -263,7 +260,7 @@ fn forest(window: &CpuWindow, samples: &mut CpuSamples) -> Forest {
             let stat = process
                 .stat()
                 .inspect_err(|stat_failure| {
-                    tracing::debug!("process tree: stat of {}: {stat_failure}", process.pid);
+                    tracing::debug!(pid = %process.pid, error = %stat_failure, "process tree: stat");
                 })
                 .ok()?;
             let incarnation = Incarnation::from(&stat);
@@ -372,7 +369,7 @@ pub fn binary_name(process: &Proc) -> Option<String> {
     let exe = process
         .exe()
         .inspect_err(|exe_failure| {
-            tracing::debug!("process name: exe of {}: {exe_failure}", process.pid);
+            tracing::debug!(pid = %process.pid, error = %exe_failure, "process name: exe");
         })
         .ok()?;
     non_empty(exe.file_name()?.to_str()?.to_owned())
@@ -381,7 +378,7 @@ pub fn binary_name(process: &Proc) -> Option<String> {
 fn booted() -> Option<f64> {
     Uptime::current()
         .inspect_err(|uptime_failure| {
-            tracing::warn!("process tree: cannot read uptime: {uptime_failure}");
+            tracing::warn!(error = %uptime_failure, "process tree: cannot read uptime");
         })
         .ok()
         .map(|uptime| uptime.uptime)

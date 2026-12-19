@@ -196,7 +196,7 @@ impl<E: JournalEvent> WindowedJournal<E> {
 
 fn admitted_event<E: JournalEvent>(record: JournalRecord, at: SystemTime) -> Option<E> {
     decode_text_fields(record)
-        .inspect_err(|error| tracing::debug!("journal: malformed {} record: {error}", E::NAME))
+        .inspect_err(|error| tracing::debug!(record = E::NAME, %error, "journal: malformed record"))
         .ok()
         .and_then(|record| E::admit(record, at))
 }
@@ -231,12 +231,12 @@ fn horizon_cutoff_usec() -> Option<u64> {
     let since_epoch = cutoff
         .duration_since(UNIX_EPOCH)
         .inspect_err(|clock_failure| {
-            tracing::warn!("journal: horizon before the unix epoch: {clock_failure}");
+            tracing::warn!(error = %clock_failure, "journal: horizon before the unix epoch");
         })
         .ok()?;
     u64::try_from(since_epoch.as_micros())
         .inspect_err(|range_failure| {
-            tracing::warn!("journal: horizon {since_epoch:?} out of range: {range_failure}");
+            tracing::warn!(?since_epoch, error = %range_failure, "journal: horizon out of range");
         })
         .ok()
 }

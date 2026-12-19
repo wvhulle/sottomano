@@ -55,12 +55,12 @@ async fn nixpkgs_entry(
     let raw = shell_command_output::output("nixos-version", &["--json"])
         .await
         .inspect_err(|command_failure| {
-            tracing::warn!("nix facts: nixos-version: {command_failure}");
+            tracing::warn!(error = %command_failure, "nix facts: nixos-version");
         })
         .ok()?;
     let system: NixosVersion = serde_json::from_str(&raw)
         .inspect_err(|parse_failure| {
-            tracing::warn!("nix facts: nixos-version output: {parse_failure}");
+            tracing::warn!(error = %parse_failure, "nix facts: nixos-version output");
         })
         .ok()?;
     let revision = system.nixpkgs_revision;
@@ -71,12 +71,12 @@ async fn nixpkgs_entry(
     )
     .await
     .inspect_err(|command_failure| {
-        tracing::warn!("nix facts: eval {installable}: {command_failure}");
+        tracing::warn!(%installable, error = %command_failure, "nix facts: eval");
     })
     .ok()?;
     let meta: EvaluatedMeta = serde_json::from_str(&raw)
         .inspect_err(|parse_failure| {
-            tracing::warn!("nix facts: meta of {installable}: {parse_failure}");
+            tracing::warn!(%installable, error = %parse_failure, "nix facts: meta");
         })
         .ok()?;
     let pin = flake_pin(&package.name, nixos_flake, &revision, &meta.version).await;

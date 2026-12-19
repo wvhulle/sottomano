@@ -384,10 +384,7 @@ impl Tailscale {
             .filter_map(|peer| {
                 Peer::try_from(peer)
                     .inspect_err(|malformed_peer| {
-                        tracing::warn!(
-                            "tailscale: skipping online peer {}: {malformed_peer}",
-                            peer.short_name()
-                        );
+                        tracing::warn!(peer = %peer.short_name(), error = %malformed_peer, "tailscale: skipping online peer");
                     })
                     .ok()
             })

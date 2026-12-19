@@ -199,17 +199,13 @@ fn loop_mounted_image(container_pid: ProcessId) -> ApptainerImage {
 fn loop_backing_file(container_pid: ProcessId) -> Option<PathBuf> {
     let mountinfo_text = fs::read_to_string(format!("/proc/{container_pid}/mountinfo"))
         .inspect_err(|read_failure| {
-            tracing::debug!(
-                "apptainer: reading mounts of pid {container_pid} failed: {read_failure}"
-            );
+            tracing::debug!(%container_pid, error = %read_failure, "apptainer: reading mounts of pid failed");
         })
         .ok()?;
     loop_device_backing_files(&mountinfo_text).find_map(|loop_number| {
         fs::read_to_string(format!("/sys/block/loop{loop_number}/loop/backing_file"))
             .inspect_err(|read_failure| {
-                tracing::debug!(
-                    "apptainer: backing file of loop{loop_number} unreadable: {read_failure}"
-                );
+                tracing::debug!(%loop_number, error = %read_failure, "apptainer: backing file of loop unreadable");
             })
             .ok()
             .map(|backing_file| PathBuf::from(backing_file.trim()))

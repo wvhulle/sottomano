@@ -263,7 +263,7 @@ impl LoadWindow {
         match ProcessMemoryStatus::read_current() {
             Ok(status) => status.report(),
             Err(read_failure) => {
-                tracing::warn!("memory reports: reading /proc/self/status failed: {read_failure}");
+                tracing::warn!(error = %read_failure, "memory reports: reading /proc/self/status failed");
             }
         }
         let reopened = LoadWindow::opened()?;
@@ -285,7 +285,7 @@ pub fn spawn_load_reports(mut after_each_report: impl FnMut() + Send + 'static) 
         .spawn(move || {
             signals.forever().for_each(|signal| {
                 if let Err(read_failure) = window.report_and_reopen() {
-                    tracing::warn!("load reports: reading /proc/self/task failed: {read_failure}");
+                    tracing::warn!(error = %read_failure, "load reports: reading /proc/self/task failed");
                 }
                 after_each_report();
                 if signal != SIGUSR1 {

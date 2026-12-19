@@ -47,10 +47,7 @@ impl ListedStatus {
                 .argument("--port")?
                 .parse()
                 .inspect_err(|parse_failure| {
-                    tracing::warn!(
-                        "llama server: invalid --port argument in {:?}: {parse_failure}",
-                        self.args
-                    );
+                    tracing::warn!(args = ?self.args, error = %parse_failure, "llama server: invalid --port argument");
                 })
                 .ok()?,
         })

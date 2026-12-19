@@ -97,10 +97,7 @@ fn leaf_repository(pid: ProcessId) -> Option<PathBuf> {
     let leaf_directory = leaf
         .cwd()
         .inspect_err(|cwd_failure| {
-            tracing::debug!(
-                "focus project: working directory of {} unreadable: {cwd_failure}",
-                leaf.pid
-            );
+            tracing::debug!(pid = %leaf.pid, error = %cwd_failure, "focus project: working directory unreadable");
         })
         .ok()?;
     repository_root(&leaf_directory)
@@ -109,7 +106,7 @@ fn leaf_repository(pid: ProcessId) -> Option<PathBuf> {
 fn readable_process(pid: ProcessId) -> Option<Proc> {
     Proc::try_from(pid)
         .inspect_err(|proc_failure| {
-            tracing::debug!("focus project: process {pid} unreadable: {proc_failure}");
+            tracing::debug!(%pid, error = %proc_failure, "focus project: process unreadable");
         })
         .ok()
 }
@@ -119,10 +116,7 @@ fn only_child(process: &Proc) -> Option<ProcessId> {
         .task_main_thread()
         .and_then(|main_thread| main_thread.children())
         .inspect_err(|children_failure| {
-            tracing::debug!(
-                "focus project: children of {} unreadable: {children_failure}",
-                process.pid
-            );
+            tracing::debug!(pid = %process.pid, error = %children_failure, "focus project: children unreadable");
         })
         .ok()?;
     match children.as_slice() {

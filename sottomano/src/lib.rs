@@ -137,9 +137,7 @@ pub fn run_shell() -> Result<ExitCode, ShellFailure> {
     let wayland = match wayland_client::Connection::connect_to_env() {
         Ok(connection) => WaylandLink::Connected(connection),
         Err(connection_error) => {
-            tracing::error!(
-                "wayland: no connection, outputs will not be tracked: {connection_error}"
-            );
+            tracing::error!(error = %connection_error, "wayland: no connection, outputs will not be tracked");
             WaylandLink::Unconnected
         }
     };

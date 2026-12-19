@@ -40,7 +40,7 @@ pub(crate) struct QemuProcessScan {
 fn boot_time() -> SystemTime {
     KernelStats::current().map_or_else(
         |stats_failure| {
-            tracing::warn!("qemu processes: cannot read boot time: {stats_failure}");
+            tracing::warn!(error = %stats_failure, "qemu processes: cannot read boot time");
             UNIX_EPOCH
         },
         |kernel_stats| UNIX_EPOCH + Duration::from_secs(kernel_stats.btime),
@@ -57,7 +57,7 @@ pub(crate) fn scanned_qemu_processes() -> QemuProcessScan {
     let processes = match all_processes() {
         Ok(processes) => processes,
         Err(listing_failure) => {
-            tracing::warn!("qemu processes: cannot list processes: {listing_failure}");
+            tracing::warn!(error = %listing_failure, "qemu processes: cannot list processes");
             return QemuProcessScan::default();
         }
     };
@@ -68,17 +68,14 @@ pub(crate) fn scanned_qemu_processes() -> QemuProcessScan {
         let process = match process_entry {
             Ok(process) => process,
             Err(listing_failure) => {
-                tracing::debug!("qemu processes: skipping unlistable process: {listing_failure}");
+                tracing::debug!(error = %listing_failure, "qemu processes: skipping unlistable process");
                 continue;
             }
         };
         let stat = match process.stat() {
             Ok(stat) => stat,
             Err(stat_failure) => {
-                tracing::debug!(
-                    "qemu processes: cannot read stat of process {}: {stat_failure}",
-                    process.pid()
-                );
+                tracing::debug!(process = process.pid(), error = %stat_failure, "qemu processes: cannot read stat of process");
                 continue;
             }
         };
@@ -86,10 +83,7 @@ pub(crate) fn scanned_qemu_processes() -> QemuProcessScan {
         let command_line = match process.cmdline() {
             Ok(command_line) => command_line,
             Err(cmdline_failure) => {
-                tracing::debug!(
-                    "qemu processes: cannot read command line of process {}: {cmdline_failure}",
-                    stat.pid
-                );
+                tracing::debug!(pid = %stat.pid, error = %cmdline_failure, "qemu processes: cannot read command line of process");
                 continue;
             }
         };
@@ -103,10 +97,7 @@ pub(crate) fn scanned_qemu_processes() -> QemuProcessScan {
                 continue;
             }
             Err(uid_failure) => {
-                tracing::debug!(
-                    "qemu processes: cannot read owner of process {}: {uid_failure}",
-                    stat.pid
-                );
+                tracing::debug!(pid = %stat.pid, error = %uid_failure, "qemu processes: cannot read owner of process");
                 continue;
             }
         };
@@ -137,10 +128,7 @@ fn account_names_in(account_database: &str) -> HashMap<UserId, String> {
             let account_uid = uid_text
                 .parse()
                 .inspect_err(|parse_failure| {
-                    tracing::warn!(
-                        "qemu processes: invalid uid {uid_text:?} of {account_name} in \
-                         {ACCOUNT_DATABASE_PATH}: {parse_failure}"
-                    );
+                    tracing::warn!(?uid_text, %account_name, %ACCOUNT_DATABASE_PATH, error = %parse_failure, "qemu processes: invalid uid in the account database");
                 })
                 .ok()?;
             Some((account_uid, account_name.to_owned()))
@@ -152,7 +140,7 @@ fn account_names_in(account_database: &str) -> HashMap<UserId, String> {
 pub(crate) fn account_names_by_uid() -> HashMap<UserId, String> {
     fs::read_to_string(ACCOUNT_DATABASE_PATH).map_or_else(
         |read_failure| {
-            tracing::warn!("qemu processes: cannot read {ACCOUNT_DATABASE_PATH}: {read_failure}");
+            tracing::warn!(%ACCOUNT_DATABASE_PATH, error = %read_failure, "qemu processes: cannot read");
             HashMap::new()
         },
         |account_database| account_names_in(&account_database),
@@ -207,9 +195,7 @@ fn subordinate_ranges_in(subordinate_database: &str) -> Vec<SubordinateUidRange>
 pub(crate) fn subordinate_uid_ranges() -> Vec<SubordinateUidRange> {
     fs::read_to_string(SUBORDINATE_UID_DATABASE_PATH).map_or_else(
         |read_failure| {
-            tracing::debug!(
-                "qemu processes: cannot read {SUBORDINATE_UID_DATABASE_PATH}: {read_failure}"
-            );
+            tracing::debug!(%SUBORDINATE_UID_DATABASE_PATH, error = %read_failure, "qemu processes: cannot read");
             Vec::new()
         },
         |subordinate_database| subordinate_ranges_in(&subordinate_database),

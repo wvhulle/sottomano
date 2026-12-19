@@ -73,7 +73,7 @@ fn session_environment_variable(variable_name: &str) -> Option<String> {
         Ok(value) => non_empty(value),
         Err(env::VarError::NotPresent) => None,
         Err(unicode_failure @ env::VarError::NotUnicode(_)) => {
-            tracing::warn!("graphical session: {variable_name}: {unicode_failure}");
+            tracing::warn!(%variable_name, error = %unicode_failure, "graphical session");
             None
         }
     }

@@ -47,7 +47,7 @@ impl CaldavProvider {
 fn hosted_provider(server_url: &str) -> Option<CaldavProvider> {
     let url = Url::parse(server_url)
         .inspect_err(|parse_failure| {
-            tracing::warn!("caldav: server url {server_url} is malformed: {parse_failure}");
+            tracing::warn!(%server_url, error = %parse_failure, "caldav: server url is malformed");
         })
         .ok()?;
     let host = url.host_str()?;

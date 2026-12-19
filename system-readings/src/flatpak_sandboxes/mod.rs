@@ -121,10 +121,7 @@ fn listed_sandboxes_in(
         .filter_map(|listed_entry| {
             listed_entry
                 .inspect_err(|list_failure| {
-                    tracing::debug!(
-                        "flatpak sandboxes: listing {} failed: {list_failure}",
-                        instances_directory.display()
-                    );
+                    tracing::debug!(instances_directory = %instances_directory.display(), error = %list_failure, "flatpak sandboxes: listing failed");
                 })
                 .ok()
         })
@@ -241,10 +238,7 @@ fn instance_info_text(instance_directory: &Path) -> Option<String> {
     let info_path = instance_directory.join(INFO_FILE_NAME);
     fs::read_to_string(&info_path)
         .inspect_err(|read_failure| {
-            tracing::debug!(
-                "flatpak sandboxes: reading {} failed: {read_failure}",
-                info_path.display()
-            );
+            tracing::debug!(info_path = %info_path.display(), error = %read_failure, "flatpak sandboxes: reading failed");
         })
         .ok()
 }
@@ -257,36 +251,24 @@ fn sandbox_pid_in(instance_directory: &Path) -> Option<ProcessId> {
             .trim()
             .parse()
             .inspect_err(|parse_failure| {
-                tracing::warn!(
-                    "flatpak sandboxes: {} holds no pid: {parse_failure}",
-                    pid_path.display()
-                );
+                tracing::warn!(pid_path = %pid_path.display(), error = %parse_failure, "flatpak sandboxes: holds no pid");
             })
             .ok(),
         Err(read_failure) if read_failure.kind() == io::ErrorKind::NotFound => None,
         Err(read_failure) => {
-            tracing::debug!(
-                "flatpak sandboxes: reading {} failed: {read_failure}",
-                pid_path.display()
-            );
+            tracing::debug!(pid_path = %pid_path.display(), error = %read_failure, "flatpak sandboxes: reading failed");
             None
         }
     };
     recorded_pid.or_else(|| {
         let bwrap_info_text = fs::read_to_string(&bwrap_info_path)
             .inspect_err(|read_failure| {
-                tracing::debug!(
-                    "flatpak sandboxes: reading {} failed: {read_failure}",
-                    bwrap_info_path.display()
-                );
+                tracing::debug!(bwrap_info_path = %bwrap_info_path.display(), error = %read_failure, "flatpak sandboxes: reading failed");
             })
             .ok()?;
         serde_json::from_str::<BubblewrapInfo>(&bwrap_info_text)
             .inspect_err(|parse_failure| {
-                tracing::warn!(
-                    "flatpak sandboxes: {} is malformed: {parse_failure}",
-                    bwrap_info_path.display()
-                );
+                tracing::warn!(bwrap_info_path = %bwrap_info_path.display(), error = %parse_failure, "flatpak sandboxes: bwrapinfo is malformed");
             })
             .ok()
             .map(|bwrap_info| bwrap_info.child_pid)
@@ -303,10 +285,7 @@ fn running_sandboxes_in(
         .filter_map(|listed_entry| {
             listed_entry
                 .inspect_err(|list_failure| {
-                    tracing::debug!(
-                        "flatpak sandboxes: listing {} failed: {list_failure}",
-                        instances_directory.display()
-                    );
+                    tracing::debug!(instances_directory = %instances_directory.display(), error = %list_failure, "flatpak sandboxes: listing failed");
                 })
                 .ok()
         })
@@ -330,10 +309,7 @@ fn running_sandboxes_in(
                 started_at: fs::metadata(&sandbox_directory)
                     .and_then(|metadata| metadata.modified())
                     .inspect_err(|stat_failure| {
-                        tracing::debug!(
-                            "flatpak sandboxes: start time of {} unknown: {stat_failure}",
-                            sandbox_directory.display()
-                        );
+                        tracing::debug!(sandbox_directory = %sandbox_directory.display(), error = %stat_failure, "flatpak sandboxes: start time unknown");
                     })
                     .ok()
                     .map_or(
@@ -356,10 +332,7 @@ fn instance_directory_name(entry: &DirEntry) -> Option<String> {
         .file_name()
         .into_string()
         .inspect_err(|non_utf8_name| {
-            tracing::warn!(
-                "flatpak: skipping instance directory with a non-utf-8 name {}",
-                non_utf8_name.display()
-            );
+            tracing::warn!(non_utf8_name = %non_utf8_name.display(), "flatpak: skipping instance directory with a non-utf-8 name");
         })
         .ok()
 }

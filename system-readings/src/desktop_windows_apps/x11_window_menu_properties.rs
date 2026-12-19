@@ -157,7 +157,7 @@ fn read_menu_properties(
         let property_text = match String::from_utf8(property_reply.value) {
             Ok(property_text) => property_text.trim_end_matches('\0').to_owned(),
             Err(encoding_failure) => {
-                tracing::warn!("global menu: x11 {property_name} is not utf-8: {encoding_failure}");
+                tracing::warn!(%property_name, error = %encoding_failure, "global menu: x11 is not utf-8");
                 continue;
             }
         };
@@ -175,7 +175,7 @@ fn property_bus_name(
     let property_text = property_values.get(property_name)?;
     OwnedBusName::try_from(property_text.as_str())
         .inspect_err(|name_failure| {
-            tracing::warn!("global menu: x11 {property_name} {property_text:?}: {name_failure}");
+            tracing::warn!(%property_name, ?property_text, error = %name_failure, "global menu: x11");
         })
         .ok()
 }
@@ -187,7 +187,7 @@ fn property_object_path(
     let property_text = property_values.get(property_name)?;
     OwnedObjectPath::try_from(property_text.as_str())
         .inspect_err(|path_failure| {
-            tracing::warn!("global menu: x11 {property_name} {property_text:?}: {path_failure}");
+            tracing::warn!(%property_name, ?property_text, error = %path_failure, "global menu: x11");
         })
         .ok()
 }
@@ -267,7 +267,7 @@ fn active_window_property_notifications()
                     Ok(Some(_)) => continue,
                     Ok(None) => {}
                     Err(connection_failure) => {
-                        tracing::debug!("global menu: x11 event connection: {connection_failure}");
+                        tracing::debug!(error = %connection_failure, "global menu: x11 event connection");
                         return None;
                     }
                 }

@@ -43,7 +43,7 @@ fn route_number(object: &Object, key: u32, field_name: &str) -> Option<u32> {
     let signed_number = pod_integer_property(object, key)?;
     u32::try_from(signed_number)
         .inspect_err(|_| {
-            tracing::warn!("audio: route {field_name} is negative: {signed_number}");
+            tracing::warn!(%field_name, %signed_number, "audio: route is negative");
         })
         .ok()
 }
@@ -66,7 +66,7 @@ fn route_info_value<'object>(object: &'object Object, key: &str) -> Option<&'obj
 fn parse_object(pod: &Pod, type_: u32) -> Option<Object> {
     let (_, value) = PodDeserializer::deserialize_any_from(pod.as_bytes())
         .inspect_err(|deserialize_failure| {
-            tracing::warn!("audio: cannot deserialize pipewire pod: {deserialize_failure:?}");
+            tracing::warn!(error = ?deserialize_failure, "audio: cannot deserialize pipewire pod");
         })
         .ok()?;
     match value {
@@ -173,7 +173,7 @@ pub(crate) fn route_object(index: u32, route_device: u32, change: &LevelChange) 
 pub(crate) fn pod_bytes(value: &Value) -> Option<Vec<u8>> {
     let (cursor, _) = PodSerializer::serialize(io::Cursor::new(Vec::new()), value)
         .inspect_err(|serialize_failure| {
-            tracing::warn!("audio: cannot serialize pipewire pod: {serialize_failure:?}");
+            tracing::warn!(error = ?serialize_failure, "audio: cannot serialize pipewire pod");
         })
         .ok()?;
     Some(cursor.into_inner())

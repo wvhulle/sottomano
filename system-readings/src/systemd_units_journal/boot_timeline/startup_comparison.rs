@@ -45,18 +45,12 @@ impl DurationComparison {
     ) -> Option<Self> {
         let previous_time = Time::try_from(previous)
             .inspect_err(|conversion_failure| {
-                tracing::warn!(
-                    "startup slowdown: previous duration {previous:?} not convertible: \
-                     {conversion_failure:?}"
-                );
+                tracing::warn!(?previous, error = ?conversion_failure, "startup slowdown: previous duration not convertible");
             })
             .ok()?;
         let current_time = Time::try_from(current)
             .inspect_err(|conversion_failure| {
-                tracing::warn!(
-                    "startup slowdown: current duration {current:?} not convertible: \
-                     {conversion_failure:?}"
-                );
+                tracing::warn!(?current, error = ?conversion_failure, "startup slowdown: current duration not convertible");
             })
             .ok()?;
         let change: Ratio = current_time / previous_time;

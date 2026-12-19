@@ -62,9 +62,7 @@ fn spent_ticks_by_process() -> Result<HashMap<ProcessIncarnation, u64>, FileRead
         .filter_map(|process_entry| {
             process_entry
                 .inspect_err(|listing_failure| {
-                    tracing::debug!(
-                        "busy processes: skipping unlistable process: {listing_failure}"
-                    );
+                    tracing::debug!(error = %listing_failure, "busy processes: skipping unlistable process");
                 })
                 .ok()
         })
@@ -72,10 +70,7 @@ fn spent_ticks_by_process() -> Result<HashMap<ProcessIncarnation, u64>, FileRead
             process
                 .stat()
                 .inspect_err(|stat_failure| {
-                    tracing::debug!(
-                        "busy processes: cannot read stat of process {}: {stat_failure}",
-                        process.pid()
-                    );
+                    tracing::debug!(process = process.pid(), error = %stat_failure, "busy processes: cannot read stat of process");
                 })
                 .ok()
         })
@@ -105,9 +100,7 @@ fn read_cpu_busy_processes() -> Result<CpuBusyProcesses, FileReadError> {
         .filter_map(|process_entry| {
             process_entry
                 .inspect_err(|listing_failure| {
-                    tracing::debug!(
-                        "busy processes: skipping unlistable process: {listing_failure}"
-                    );
+                    tracing::debug!(error = %listing_failure, "busy processes: skipping unlistable process");
                 })
                 .ok()
         })
@@ -115,10 +108,7 @@ fn read_cpu_busy_processes() -> Result<CpuBusyProcesses, FileReadError> {
             let stat = process
                 .stat()
                 .inspect_err(|stat_failure| {
-                    tracing::debug!(
-                        "busy processes: cannot read stat of process {}: {stat_failure}",
-                        process.pid()
-                    );
+                    tracing::debug!(process = process.pid(), error = %stat_failure, "busy processes: cannot read stat of process");
                 })
                 .ok()?;
             let incarnation = ProcessIncarnation {

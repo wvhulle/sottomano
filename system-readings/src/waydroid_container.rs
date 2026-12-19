@@ -140,7 +140,7 @@ async fn waydroid_session(system_bus: &zbus::Connection) -> HashMap<String, Stri
         Err(proxy_failure) => Err(proxy_failure),
     };
     session.unwrap_or_else(|session_failure| {
-        tracing::debug!("waydroid: no session: {session_failure}");
+        tracing::debug!(error = %session_failure, "waydroid: no session");
         HashMap::new()
     })
 }

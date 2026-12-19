@@ -302,7 +302,7 @@ pub async fn load_art(url: &str) -> Option<RgbaImage> {
         return blocking("cover art file", move || {
             image::open(&path)
                 .inspect_err(|open_failure| {
-                    tracing::warn!("mpris: cannot open cover art {path}: {open_failure}");
+                    tracing::warn!(%path, error = %open_failure, "mpris: cannot open cover art");
                 })
                 .ok()
                 .map(DynamicImage::into_rgba8)
@@ -314,14 +314,14 @@ pub async fn load_art(url: &str) -> Option<RgbaImage> {
         let bytes = download
             .await
             .inspect_err(|download_failure| {
-                tracing::warn!("mpris: cannot download cover art {url}: {download_failure}");
+                tracing::warn!(%url, error = %download_failure, "mpris: cannot download cover art");
             })
             .ok()?;
         let art_url = url.to_owned();
         return blocking("cover art download", move || {
             image::load_from_memory(&bytes)
                 .inspect_err(|decode_failure| {
-                    tracing::warn!("mpris: cannot decode cover art {art_url}: {decode_failure}");
+                    tracing::warn!(%art_url, error = %decode_failure, "mpris: cannot decode cover art");
                 })
                 .ok()
                 .map(DynamicImage::into_rgba8)

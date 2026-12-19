@@ -356,10 +356,7 @@ fn cpu_range(range: &str) -> Option<RangeInclusive<u32>> {
         core_text
             .parse::<u32>()
             .inspect_err(|parse_failure| {
-                tracing::warn!(
-                    "cpu topology: invalid core {core_text:?} in cpu list range {range:?}: \
-                     {parse_failure}"
-                );
+                tracing::warn!(?core_text, ?range, error = %parse_failure, "cpu topology: invalid core in cpu list range");
             })
             .ok()
     };

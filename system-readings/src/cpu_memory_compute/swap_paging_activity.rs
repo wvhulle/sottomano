@@ -176,9 +176,7 @@ fn read_swapped_processes() -> Result<SwappedProcesses, FileReadError> {
         .filter_map(|process_entry| {
             process_entry
                 .inspect_err(|listing_failure| {
-                    tracing::debug!(
-                        "swapped processes: skipping unlistable process: {listing_failure}"
-                    );
+                    tracing::debug!(error = %listing_failure, "swapped processes: skipping unlistable process");
                 })
                 .ok()
         })
@@ -186,10 +184,7 @@ fn read_swapped_processes() -> Result<SwappedProcesses, FileReadError> {
             let status = process
                 .status()
                 .inspect_err(|status_failure| {
-                    tracing::debug!(
-                        "swapped processes: cannot read status of process {}: {status_failure}",
-                        process.pid()
-                    );
+                    tracing::debug!(process = process.pid(), error = %status_failure, "swapped processes: cannot read status of process");
                 })
                 .ok()?;
             let swapped = ByteSize::kib(status.vmswap.filter(|kibibytes| *kibibytes > 0)?);

@@ -306,9 +306,7 @@ fn menu_from_map(client: &Client, address: &str) -> Vec<MenuNode> {
         .items()
         .lock()
         .inspect_err(|lock_failure| {
-            tracing::warn!(
-                "tray: item map lock poisoned reading menu of {address}: {lock_failure}"
-            );
+            tracing::warn!(%address, error = %lock_failure, "tray: item map lock poisoned reading menu");
         })
         .ok()
         .and_then(|map| {

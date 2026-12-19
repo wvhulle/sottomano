@@ -79,7 +79,7 @@ pub async fn with_state_store<T: Send + 'static>(
 ) -> Option<T> {
     in_state_store(work)
         .await
-        .inspect_err(|error| tracing::warn!("{label}: {error}"))
+        .inspect_err(|error| tracing::warn!(%label, %error, "state store write failed"))
         .ok()
 }
 

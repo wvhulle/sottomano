@@ -42,12 +42,12 @@ pub async fn evaluate_version(installable: &str) -> Option<EvaluatedVersion> {
     )
     .await
     .inspect_err(|command_failure| {
-        tracing::warn!("nix facts: eval {installable}: {command_failure}");
+        tracing::warn!(%installable, error = %command_failure, "nix facts: eval");
     })
     .ok()?;
     serde_json::from_str(&raw)
         .inspect_err(|parse_failure| {
-            tracing::warn!("nix facts: version of {installable}: {parse_failure}");
+            tracing::warn!(%installable, error = %parse_failure, "nix facts: version");
         })
         .ok()
 }
@@ -62,12 +62,12 @@ pub async fn flake_pin(
     let raw_lock = match read_to_string(&lock_path).await {
         Ok(raw_lock) => raw_lock,
         Err(read_failure) => {
-            tracing::warn!("nix facts: read {}: {read_failure}", lock_path.display());
+            tracing::warn!(lock_path = %lock_path.display(), error = %read_failure, "nix facts: read");
             return FlakePin::Unreadable;
         }
     };
     let Some(locked_revision) = locked_nixpkgs_revision(&raw_lock) else {
-        tracing::warn!("nix facts: no nixpkgs revision in {}", lock_path.display());
+        tracing::warn!(lock_path = %lock_path.display(), "nix facts: no nixpkgs revision");
         return FlakePin::Unreadable;
     };
     if locked_revision == generation_revision {
@@ -89,7 +89,7 @@ pub async fn flake_pin(
 fn locked_nixpkgs_revision(raw_lock: &str) -> Option<String> {
     let lock: FlakeLock = serde_json::from_str(raw_lock)
         .inspect_err(|parse_failure| {
-            tracing::warn!("nix facts: flake.lock: {parse_failure}");
+            tracing::warn!(error = %parse_failure, "nix facts: flake.lock");
         })
         .ok()?;
     let root_node = lock.nodes.get(&lock.root)?;

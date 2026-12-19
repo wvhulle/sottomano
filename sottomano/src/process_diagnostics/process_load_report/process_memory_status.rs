@@ -28,10 +28,7 @@ impl FromStr for ProcessMemoryStatus {
                 let number = number_text
                     .parse()
                     .inspect_err(|parse_failure| {
-                        tracing::warn!(
-                            "memory reports: {field_name} value {number_text} is not a number: \
-                             {parse_failure}"
-                        );
+                        tracing::warn!(%field_name, %number_text, error = %parse_failure, "memory reports: value is not a number");
                     })
                     .ok()?;
                 Some((field_name, number))

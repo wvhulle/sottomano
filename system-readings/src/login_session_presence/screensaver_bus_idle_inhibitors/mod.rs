@@ -146,10 +146,7 @@ async fn named_inhibitor(
     let caller = match BusName::try_from(inhibit.caller.as_str()) {
         Ok(caller) => OwnerProcess::query_bus_owner(&bus_driver, caller).await,
         Err(name_failure) => {
-            tracing::warn!(
-                "screensaver inhibitors: invalid caller bus name {}: {name_failure}",
-                inhibit.caller
-            );
+            tracing::warn!(caller = %inhibit.caller, error = %name_failure, "screensaver inhibitors: invalid caller bus name");
             OwnerProcess::Unidentified
         }
     };
@@ -219,7 +216,7 @@ where
         .body()
         .deserialize()
         .inspect_err(|body_failure| {
-            tracing::warn!("screensaver inhibitors: malformed {message_kind}: {body_failure}");
+            tracing::warn!(%message_kind, error = %body_failure, "screensaver inhibitors: malformed");
         })
         .ok()
 }

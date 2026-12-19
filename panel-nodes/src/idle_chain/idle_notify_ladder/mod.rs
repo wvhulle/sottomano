@@ -95,7 +95,7 @@ pub fn performed_idle_action_edges(
                 match notifier.edges().await {
                     Ok(edges) => Some((Ok(edges), (notifier, armed_chain))),
                     Err(failure) => {
-                        tracing::warn!("idle daemon: {failure}");
+                        tracing::warn!(error = %failure, "idle daemon");
                         None
                     }
                 }
@@ -106,7 +106,7 @@ pub fn performed_idle_action_edges(
     .filter_map(|edges| {
         ready(
             edges
-                .inspect_err(|failure| tracing::warn!("idle daemon: {failure}"))
+                .inspect_err(|failure| tracing::warn!(error = %failure, "idle daemon"))
                 .ok(),
         )
     })

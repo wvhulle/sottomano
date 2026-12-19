@@ -43,17 +43,14 @@ pub(super) async fn discover_nvidia_gpus() -> Vec<DiscoveredGpu> {
     spawn_blocking(|| {
         let mut buses: Vec<PciBusId> = fs::read_dir(NVIDIA_PCI_DRIVER)
             .inspect_err(|listing_failure| {
-                tracing::debug!("nvml: cannot list {NVIDIA_PCI_DRIVER}: {listing_failure}");
+                tracing::debug!(%NVIDIA_PCI_DRIVER, error = %listing_failure, "nvml: cannot list");
             })
             .into_iter()
             .flatten()
             .filter_map(|driver_entry| {
                 driver_entry
                     .inspect_err(|entry_failure| {
-                        tracing::debug!(
-                            "nvml: skipping unreadable entry of {NVIDIA_PCI_DRIVER}: \
-                             {entry_failure}"
-                        );
+                        tracing::debug!(%NVIDIA_PCI_DRIVER, error = %entry_failure, "nvml: skipping unreadable entry");
                     })
                     .ok()
             })
@@ -63,7 +60,7 @@ pub(super) async fn discover_nvidia_gpus() -> Vec<DiscoveredGpu> {
                     .file_name()
                     .into_string()
                     .inspect_err(|non_unicode_name| {
-                        tracing::warn!("nvml: non-unicode pci bus id {non_unicode_name:?}");
+                        tracing::warn!(?non_unicode_name, "nvml: non-unicode pci bus id");
                     })
                     .ok()
             })
@@ -81,10 +78,7 @@ pub(super) async fn discover_nvidia_gpus() -> Vec<DiscoveredGpu> {
                     |_init_failure| unmanaged_model(&bus),
                     |nvml| {
                         read_model(nvml, &bus).unwrap_or_else(|model_failure| {
-                            tracing::warn!(
-                                "nvml: cannot read model of {}: {model_failure}",
-                                bus.bus_address
-                            );
+                            tracing::warn!(bus_address = %bus.bus_address, error = %model_failure, "nvml: cannot read model");
                             unmanaged_model(&bus)
                         })
                     },
@@ -99,7 +93,7 @@ pub(super) async fn discover_nvidia_gpus() -> Vec<DiscoveredGpu> {
     })
     .await
     .unwrap_or_else(|join_failure| {
-        tracing::warn!("nvml: gpu discovery panicked: {join_failure}");
+        tracing::warn!(error = %join_failure, "nvml: gpu discovery panicked");
         Vec::new()
     })
 }
@@ -208,9 +202,9 @@ fn optional_sample<Sample>(sample: Result<Sample, NvmlError>, quantity: &str) ->
     sample
         .inspect_err(|nvml_failure| {
             if let NvmlError::NotSupported = nvml_failure {
-                tracing::debug!("nvml: {quantity} not supported");
+                tracing::debug!(%quantity, "nvml: not supported");
             } else {
-                tracing::warn!("nvml: cannot read {quantity}: {nvml_failure}");
+                tracing::warn!(%quantity, error = %nvml_failure, "nvml: cannot read");
             }
         })
         .ok()

@@ -139,18 +139,12 @@ fn interface_index(interface: &str) -> u32 {
     let index_text = match fs::read_to_string(&index_path) {
         Ok(index_text) => index_text,
         Err(read_failure) => {
-            tracing::debug!(
-                "latency probe: cannot read {}: {read_failure}",
-                index_path.display()
-            );
+            tracing::debug!(index_path = %index_path.display(), error = %read_failure, "latency probe: cannot read");
             return 0;
         }
     };
     index_text.trim().parse().unwrap_or_else(|parse_failure| {
-        tracing::warn!(
-            "latency probe: invalid interface index {index_text:?} for {interface}: \
-             {parse_failure}"
-        );
+        tracing::warn!(?index_text, %interface, error = %parse_failure, "latency probe: invalid interface index");
         0
     })
 }

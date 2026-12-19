@@ -265,9 +265,7 @@ fn readable_objects<ObjectSample>(
     object_reads.into_iter().filter_map(move |object_read| {
         object_read
             .inspect_err(|read_failure| {
-                tracing::debug!(
-                    "network manager: skipping unreadable {object_kind}: {read_failure}"
-                );
+                tracing::debug!(%object_kind, error = %read_failure, "network manager: skipping unreadable");
             })
             .ok()
     })

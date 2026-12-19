@@ -38,11 +38,7 @@ impl ProcessorCoolingDevices {
                         read_i64(device.join(name)).and_then(|value| {
                             u64::try_from(value)
                                 .inspect_err(|conversion_failure| {
-                                    tracing::warn!(
-                                        "processor cooling: negative {name} {value} in {}: \
-                                         {conversion_failure}",
-                                        device.display()
-                                    );
+                                    tracing::warn!(%name, %value, device = %device.display(), error = %conversion_failure, "processor cooling: negative");
                                 })
                                 .ok()
                         })
@@ -50,11 +46,7 @@ impl ProcessorCoolingDevices {
                     Some((
                         fs::canonicalize(device.join("device"))
                             .inspect_err(|resolve_failure| {
-                                tracing::debug!(
-                                    "processor cooling: cannot resolve device of {}: \
-                                     {resolve_failure}",
-                                    device.display()
-                                );
+                                tracing::debug!(device = %device.display(), error = %resolve_failure, "processor cooling: cannot resolve device");
                             })
                             .ok()?,
                         CoolingLevel {
@@ -70,10 +62,7 @@ impl ProcessorCoolingDevices {
     pub(super) fn engaged_on(&self, cpu_dir: &Path) -> Option<CoolingLevel> {
         fs::canonicalize(cpu_dir.join("firmware_node"))
             .inspect_err(|resolve_failure| {
-                tracing::debug!(
-                    "processor cooling: cannot resolve firmware node of {}: {resolve_failure}",
-                    cpu_dir.display()
-                );
+                tracing::debug!(cpu_dir = %cpu_dir.display(), error = %resolve_failure, "processor cooling: cannot resolve firmware node");
             })
             .ok()
             .and_then(|node| self.by_firmware_node.get(&node).copied())

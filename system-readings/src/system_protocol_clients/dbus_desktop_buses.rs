@@ -30,11 +30,11 @@ where
     match properties.get(key)?.try_clone().map(T::try_from) {
         Ok(Ok(converted)) => Some(converted),
         Ok(Err(type_mismatch)) => {
-            tracing::warn!("d-bus property {key} has an unexpected type: {type_mismatch}");
+            tracing::warn!(%key, %type_mismatch, "d-bus property has an unexpected type");
             None
         }
         Err(clone_failure) => {
-            tracing::warn!("d-bus property {key} could not be copied: {clone_failure}");
+            tracing::warn!(%key, error = %clone_failure, "d-bus property could not be copied");
             None
         }
     }
@@ -170,7 +170,7 @@ impl OwnerProcess {
                 None => Self::Unidentified,
             },
             Err(query_failure) => {
-                tracing::debug!("{described}: no owner process: {query_failure}");
+                tracing::debug!(%described, error = %query_failure, "no owner process");
                 Self::Unidentified
             }
         }
@@ -185,7 +185,7 @@ pub fn name_owned(
         .try_flatten_stream()
         .map(move |owned| {
             owned.unwrap_or_else(|failure| {
-                tracing::warn!("{name}: owner watch: {failure}");
+                tracing::warn!(%name, error = %failure, "owner watch");
                 Availability::Unavailable
             })
         })
@@ -209,7 +209,7 @@ async fn owner_changes(
                 signal
                     .args()
                     .inspect_err(|args_failure| {
-                        tracing::warn!("{name}: malformed NameOwnerChanged signal: {args_failure}");
+                        tracing::warn!(%name, error = %args_failure, "malformed NameOwnerChanged signal");
                     })
                     .ok()
                     .map(|args| match args.new_owner().as_ref() {

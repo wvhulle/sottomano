@@ -200,11 +200,7 @@ fn scanned_machines() -> Result<FamilyDetails<VmwareMachine>, FileReadError> {
                         memory_mebibytes
                             .parse()
                             .inspect_err(|parse_failure| {
-                                tracing::warn!(
-                                    "vmware: memsize {memory_mebibytes} in {} is malformed: \
-                                     {parse_failure}",
-                                    configuration_file.display()
-                                );
+                                tracing::warn!(%memory_mebibytes, configuration_file = %configuration_file.display(), error = %parse_failure, "vmware: memsize is malformed");
                             })
                             .ok()
                     })
@@ -217,11 +213,7 @@ fn scanned_machines() -> Result<FamilyDetails<VmwareMachine>, FileReadError> {
                         cpu_count
                             .parse()
                             .inspect_err(|parse_failure| {
-                                tracing::warn!(
-                                    "vmware: numvcpus {cpu_count} in {} is malformed: \
-                                     {parse_failure}",
-                                    configuration_file.display()
-                                );
+                                tracing::warn!(%cpu_count, configuration_file = %configuration_file.display(), error = %parse_failure, "vmware: numvcpus is malformed");
                             })
                             .ok()
                     })

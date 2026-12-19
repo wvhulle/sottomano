@@ -57,9 +57,7 @@ fn parse_task_start_message(message: &str) -> Option<ParsedTaskStart<'_>> {
         task_id: task_id
             .parse()
             .inspect_err(|parse_failure| {
-                tracing::warn!(
-                    "forgejo runner: task id {task_id} in {message} is malformed: {parse_failure}"
-                );
+                tracing::warn!(%task_id, %message, error = %parse_failure, "forgejo runner: task id is malformed");
             })
             .ok()?,
         repository,

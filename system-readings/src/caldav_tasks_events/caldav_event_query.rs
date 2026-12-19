@@ -135,12 +135,7 @@ pub async fn query_upcoming_events(
     let object_count = objects.len();
     let calendar_resources = parsed_calendar_data(objects);
     let events = upcoming_events(&calendar_resources, &calendar.name);
-    tracing::debug!(
-        "calendar {}: {object_count} objects, {} parsed, {} events",
-        calendar.name,
-        calendar_resources.len(),
-        events.len(),
-    );
+    tracing::debug!(calendar = %calendar.name, %object_count, parsed = calendar_resources.len(), events = events.len(), "calendar: objects parsed");
     Ok(events)
 }
 
@@ -166,7 +161,7 @@ fn calendar_object_event(
     calendar_name: &str,
 ) -> Option<UpcomingEvent> {
     let Some(start) = written_moment(event, &ICalendarProperty::Dtstart) else {
-        tracing::warn!("calendar object {object_href}: event has no readable start");
+        tracing::warn!(%object_href, "calendar object: event has no readable start");
         return None;
     };
     Some(UpcomingEvent {
@@ -194,7 +189,7 @@ pub(super) fn written_moment(
 ) -> Option<AgendaMoment> {
     let entry = component.property(property)?;
     AgendaMoment::try_from(entry)
-        .inspect_err(|error| tracing::warn!("calendar property {property:?}: {error}"))
+        .inspect_err(|error| tracing::warn!(?property, %error, "calendar property"))
         .ok()
 }
 

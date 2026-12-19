@@ -85,17 +85,13 @@ fn ip_address_from(address_family: i32, address_bytes: &[u8]) -> Option<IpAddr> 
     match address_family {
         IPV4_ADDRESS_FAMILY => <[u8; 4]>::try_from(address_bytes)
             .inspect_err(|length_failure| {
-                tracing::warn!(
-                    "machined: ipv4 address {address_bytes:?} has wrong length: {length_failure}"
-                );
+                tracing::warn!(?address_bytes, error = %length_failure, "machined: ipv4 address has wrong length");
             })
             .ok()
             .map(|octets| IpAddr::V4(Ipv4Addr::from(octets))),
         IPV6_ADDRESS_FAMILY => <[u8; 16]>::try_from(address_bytes)
             .inspect_err(|length_failure| {
-                tracing::warn!(
-                    "machined: ipv6 address {address_bytes:?} has wrong length: {length_failure}"
-                );
+                tracing::warn!(?address_bytes, error = %length_failure, "machined: ipv6 address has wrong length");
             })
             .ok()
             .map(|octets| IpAddr::V6(Ipv6Addr::from(octets))),
@@ -153,17 +149,14 @@ async fn registered_container_status(
     let machine_proxy = registered_machine_at(system_bus, listing.machine_path)
         .await
         .inspect_err(|proxy_error| {
-            tracing::debug!("machined {}: {proxy_error}", listing.machine_name);
+            tracing::debug!(machine_name = %listing.machine_name, error = %proxy_error, "machined");
         })
         .ok()?;
     let ip_addresses = machine_proxy
         .get_addresses()
         .await
         .unwrap_or_else(|address_error| {
-            tracing::debug!(
-                "machined {} addresses: {address_error}",
-                listing.machine_name
-            );
+            tracing::debug!(machine_name = %listing.machine_name, error = %address_error, "machined addresses");
             Vec::new()
         })
         .into_iter()
@@ -184,7 +177,7 @@ async fn registered_container_status(
     };
     Some(RegisteredContainerStatus {
         unit_name: machine_proxy.unit().await.unwrap_or_else(|unit_error| {
-            tracing::debug!("machined {} unit: {unit_error}", listing.machine_name);
+            tracing::debug!(machine_name = %listing.machine_name, error = %unit_error, "machined unit");
             String::new()
         }),
         registered_machine: RegisteredContainerMachine {
@@ -197,10 +190,7 @@ async fn registered_container_status(
                 .timestamp()
                 .await
                 .inspect_err(|timestamp_error| {
-                    tracing::debug!(
-                        "machined {} timestamp: {timestamp_error}",
-                        listing.machine_name
-                    );
+                    tracing::debug!(machine_name = %listing.machine_name, error = %timestamp_error, "machined timestamp");
                 })
                 .ok()
                 .and_then(wall_time_from_realtime_micros)
@@ -211,7 +201,7 @@ async fn registered_container_status(
             ip_addresses,
             root_directory: PathBuf::from(machine_proxy.root_directory().await.unwrap_or_else(
                 |root_error| {
-                    tracing::debug!("machined {} root: {root_error}", listing.machine_name);
+                    tracing::debug!(machine_name = %listing.machine_name, error = %root_error, "machined root");
                     String::new()
                 },
             )),
@@ -226,7 +216,7 @@ async fn registered_container_statuses(
     let listings = match registered_machine_listings(system_bus).await {
         Ok(listings) => listings,
         Err(listing_error) => {
-            tracing::debug!("machined listing: {listing_error}");
+            tracing::debug!(error = %listing_error, "machined listing");
             return Vec::new();
         }
     };
@@ -247,7 +237,7 @@ async fn read_container_listing(system_bus: &zbus::Connection) -> NspawnContaine
     let discovered_units = listed_template_instances(system_bus, &CONTAINER_UNIT_TEMPLATES)
         .await
         .unwrap_or_else(|unit_listing_error| {
-            tracing::debug!("container units: {unit_listing_error}");
+            tracing::debug!(error = %unit_listing_error, "container units");
             Vec::new()
         });
     NspawnContainersReadout {

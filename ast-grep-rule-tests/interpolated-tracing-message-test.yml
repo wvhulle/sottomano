@@ -1,0 +1,9 @@
+id: interpolated-tracing-message
+valid:
+  - "fn report(unit: &str) { tracing::warn!(unit, \"could not fetch unit\"); }"
+  - "fn report(error: Error) { warn!(error = %error, \"could not fetch unit\"); }"
+  - "fn render(unit: &str) -> String { format!(\"unit {unit}\") }"
+invalid:
+  - "fn report(unit: &str) { tracing::warn!(\"could not fetch {unit}\"); }"
+  - "fn report(error: Error) { tracing::debug!(\"lookup failed: {}\", error); }"
+  - "fn report(unit: &str) { warn!(\"could not fetch {unit}\"); }"

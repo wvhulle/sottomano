@@ -78,7 +78,7 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
         &mut self,
         failure: &CompositorRequestFailure,
     ) -> Task<Message> {
-        tracing::warn!("{failure}");
+        tracing::warn!(error = %failure, "compositor events failed");
         self.derive_window_snapshot();
         let failure_toast = self
             .notifications

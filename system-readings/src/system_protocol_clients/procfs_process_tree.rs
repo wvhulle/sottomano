@@ -78,14 +78,14 @@ impl ProcessTable {
     pub fn read_current() -> Option<Self> {
         let stats: Vec<Stat> = all_processes()
             .inspect_err(|listing_failure| {
-                tracing::warn!("process tree: cannot list /proc: {listing_failure}");
+                tracing::warn!(error = %listing_failure, "process tree: cannot list /proc");
             })
             .ok()?
             .filter_map(|listed_process| {
                 listed_process
                     .and_then(|process| process.stat())
                     .inspect_err(|stat_failure| {
-                        tracing::debug!("process tree: process vanished: {stat_failure}");
+                        tracing::debug!(error = %stat_failure, "process tree: process vanished");
                     })
                     .ok()
             })

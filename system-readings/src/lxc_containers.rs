@@ -185,10 +185,7 @@ fn running_payload_cgroups(cgroup_root: &Path) -> BTreeMap<String, PathBuf> {
         .filter_map(|listed_entry| {
             listed_entry
                 .inspect_err(|list_failure| {
-                    tracing::debug!(
-                        "lxc: listing {} failed: {list_failure}",
-                        cgroup_root.display()
-                    );
+                    tracing::debug!(cgroup_root = %cgroup_root.display(), error = %list_failure, "lxc: listing failed");
                 })
                 .ok()
         })
@@ -207,7 +204,7 @@ fn configured_container_directories(lxc_path: &Path) -> BTreeMap<String, PathBuf
         .filter_map(|listed_entry| {
             listed_entry
                 .inspect_err(|list_failure| {
-                    tracing::debug!("lxc: listing {} failed: {list_failure}", lxc_path.display());
+                    tracing::debug!(lxc_path = %lxc_path.display(), error = %list_failure, "lxc: listing failed");
                 })
                 .ok()
         })
@@ -258,10 +255,7 @@ fn listed_containers(lxc_path: &Path, cgroup_root: &Path) -> FamilyDetails<LxcCo
                     .and_then(|config_path| {
                         fs::read_to_string(config_path)
                             .inspect_err(|read_failure| {
-                                tracing::debug!(
-                                    "lxc: reading {} failed: {read_failure}",
-                                    config_path.display()
-                                );
+                                tracing::debug!(config_path = %config_path.display(), error = %read_failure, "lxc: reading failed");
                             })
                             .ok()
                     })
@@ -280,10 +274,7 @@ fn utf8_directory_name(entry: &DirEntry) -> Option<String> {
         .file_name()
         .into_string()
         .inspect_err(|non_utf8_name| {
-            tracing::warn!(
-                "lxc: skipping directory with a non-utf-8 name {}",
-                non_utf8_name.display()
-            );
+            tracing::warn!(non_utf8_name = %non_utf8_name.display(), "lxc: skipping directory with a non-utf-8 name");
         })
         .ok()
 }

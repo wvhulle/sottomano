@@ -69,9 +69,7 @@ fn wezterm_socket_path(wezterm_pid: ProcessId) -> Option<PathBuf> {
         let environment = Proc::try_from(child)
             .and_then(|child_process| child_process.environ())
             .inspect_err(|environ_failure| {
-                tracing::debug!(
-                    "wezterm {wezterm_pid}: environment of child {child}: {environ_failure}"
-                );
+                tracing::debug!(%wezterm_pid, %child, error = %environ_failure, "wezterm: environment of child");
             })
             .ok()?;
         let socket = environment.get(OsStr::new(SOCKET_VARIABLE))?;

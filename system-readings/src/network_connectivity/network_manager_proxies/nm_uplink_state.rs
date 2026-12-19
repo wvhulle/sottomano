@@ -226,11 +226,7 @@ pub async fn device_gateways(connection: Connection) -> Result<Vec<DeviceGateway
                             gateway
                                 .parse()
                                 .inspect_err(|parse_failure| {
-                                    tracing::warn!(
-                                        "network manager: invalid gateway {gateway:?} on {}: \
-                                         {parse_failure}",
-                                        device.interface
-                                    );
+                                    tracing::warn!(?gateway, interface = %device.interface, error = %parse_failure, "network manager: invalid gateway");
                                 })
                                 .ok()
                         })

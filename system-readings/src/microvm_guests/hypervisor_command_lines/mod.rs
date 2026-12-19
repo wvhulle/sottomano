@@ -136,9 +136,7 @@ fn parsed_size_with_suffix(size_text: &str) -> Option<ByteSize> {
     digits
         .parse::<u64>()
         .inspect_err(|parse_failure| {
-            tracing::warn!(
-                "microvm command line: invalid memory size {size_text:?}: {parse_failure}"
-            );
+            tracing::warn!(?size_text, error = %parse_failure, "microvm command line: invalid memory size");
         })
         .ok()
         .map(|amount| ByteSize::b(amount * unit_multiplier))
@@ -149,9 +147,7 @@ fn mebibytes(size_text: &str) -> Option<ByteSize> {
         .trim()
         .parse::<u64>()
         .inspect_err(|parse_failure| {
-            tracing::warn!(
-                "microvm command line: invalid memory mebibytes {size_text:?}: {parse_failure}"
-            );
+            tracing::warn!(?size_text, error = %parse_failure, "microvm command line: invalid memory mebibytes");
         })
         .ok()
         .map(ByteSize::mib)
@@ -161,9 +157,7 @@ fn parsed_guest_cores(cores_text: &str) -> Option<u32> {
     cores_text
         .parse()
         .inspect_err(|parse_failure| {
-            tracing::warn!(
-                "microvm command line: invalid core count {cores_text:?}: {parse_failure}"
-            );
+            tracing::warn!(?cores_text, error = %parse_failure, "microvm command line: invalid core count");
         })
         .ok()
 }

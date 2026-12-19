@@ -53,7 +53,7 @@ pub fn read_previous_os_startup() -> io::Result<Option<OsStartupPhases>> {
     while let Some(entry) = journal.previous_entry()? {
         let decoded = decode_text_fields::<StartupFinishedRecord, _, _>(entry)
             .inspect_err(|error| {
-                tracing::debug!("systemd startup history: malformed record: {error}");
+                tracing::debug!(%error, "systemd startup history: malformed record");
             })
             .ok()
             .filter(|record| record.boot_id != current_boot_id);

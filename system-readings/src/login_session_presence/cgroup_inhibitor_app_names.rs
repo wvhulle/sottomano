@@ -19,9 +19,7 @@ impl InhibitorAppNames {
         Self {
             desktop_entries: spawn_blocking(DesktopEntries::load).await.unwrap_or_else(
                 |load_failure| {
-                    tracing::warn!(
-                        "inhibitor app names: desktop entries failed to load: {load_failure}"
-                    );
+                    tracing::warn!(error = %load_failure, "inhibitor app names: desktop entries failed to load");
                     DesktopEntries::default()
                 },
             ),
@@ -77,7 +75,7 @@ fn own_process_name(process: &Proc) -> Option<String> {
 fn readable_process(pid: ProcessId) -> Option<Proc> {
     Proc::try_from(pid)
         .inspect_err(|proc_failure| {
-            tracing::debug!("inhibitor app names: process {pid} unreadable: {proc_failure}");
+            tracing::debug!(%pid, error = %proc_failure, "inhibitor app names: process unreadable");
         })
         .ok()
 }
@@ -86,10 +84,7 @@ fn logged_process_stat(process: &Proc) -> Option<Stat> {
     process
         .stat()
         .inspect_err(|stat_failure| {
-            tracing::debug!(
-                "inhibitor app names: process {} stat unreadable: {stat_failure}",
-                process.pid
-            );
+            tracing::debug!(pid = %process.pid, error = %stat_failure, "inhibitor app names: process stat unreadable");
         })
         .ok()
 }

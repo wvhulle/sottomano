@@ -174,7 +174,7 @@ fn login_user() -> Option<String> {
         Ok(user) => Some(user).filter(|user| user != "root"),
         Err(env::VarError::NotPresent) => None,
         Err(unreadable_variable) => {
-            tracing::warn!("setup: login user variable is unreadable: {unreadable_variable}");
+            tracing::warn!(%unreadable_variable, "setup: login user variable is unreadable");
             None
         }
     }

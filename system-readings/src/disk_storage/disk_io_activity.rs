@@ -109,7 +109,7 @@ impl BlockCounters {
             .map(str::parse)
             .collect::<Result<_, _>>()
             .inspect_err(|parse_failure| {
-                tracing::warn!("disk activity: stat line {line} is malformed: {parse_failure}");
+                tracing::warn!(%line, error = %parse_failure, "disk activity: stat line is malformed");
             })
             .ok()?;
         Some(BlockCounters {

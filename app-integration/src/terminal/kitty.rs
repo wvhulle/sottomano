@@ -28,9 +28,7 @@ pub fn kitty_socket_path(kitty_pid: ProcessId) -> Option<PathBuf> {
             Proc::try_from(child)
                 .and_then(|child_process| child_process.environ())
                 .inspect_err(|environ_failure| {
-                    tracing::debug!(
-                        "kitty {kitty_pid}: environment of child {child}: {environ_failure}"
-                    );
+                    tracing::debug!(%kitty_pid, %child, error = %environ_failure, "kitty: environment of child");
                 })
                 .ok()
         })

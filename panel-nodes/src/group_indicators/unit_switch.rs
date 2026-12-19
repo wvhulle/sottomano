@@ -173,10 +173,7 @@ impl UnitSwitch {
                 let activity = match change_outcome {
                     Ok(()) => RecordedActivity::Recorded(change.settled_activity()),
                     Err(change_failure) => {
-                        tracing::warn!(
-                            "systemd: {change:?} {}: {change_failure}",
-                            self.unit.unit_name
-                        );
+                        tracing::warn!(?change, unit_name = %self.unit.unit_name, error = %change_failure, "systemd: unit change failed");
                         before
                     }
                 };

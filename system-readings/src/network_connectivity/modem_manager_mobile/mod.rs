@@ -205,9 +205,7 @@ fn modem_sample(
         .and_then(|code| {
             ModemState::try_from(code)
                 .inspect_err(|unknown_code| {
-                    tracing::warn!(
-                        "modem manager: modem {modem_path} reports unknown state {unknown_code}"
-                    );
+                    tracing::warn!(%modem_path, %unknown_code, "modem manager: modem reports unknown state");
                 })
                 .ok()
         })

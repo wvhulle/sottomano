@@ -24,7 +24,7 @@ pub(super) async fn kernel_wireguard_interfaces() -> Vec<String> {
     match shell_command_output::output("ip", &["-j", "link", "show", "type", "wireguard"]).await {
         Ok(listing) => wireguard_interface_names(&listing),
         Err(listing_error) => {
-            tracing::debug!("wireguard: cannot list kernel interfaces: {listing_error}");
+            tracing::debug!(error = %listing_error, "wireguard: cannot list kernel interfaces");
             Vec::new()
         }
     }
@@ -33,7 +33,7 @@ pub(super) async fn kernel_wireguard_interfaces() -> Vec<String> {
 pub(super) fn wireguard_interface_names(listing: &str) -> Vec<String> {
     serde_json::from_str::<Json>(listing)
         .inspect_err(|parse_failure| {
-            tracing::warn!("wireguard: invalid kernel interface listing: {parse_failure}");
+            tracing::warn!(error = %parse_failure, "wireguard: invalid kernel interface listing");
         })
         .ok()
         .and_then(|json| {
@@ -68,7 +68,7 @@ pub(super) async fn read_kernel_tunnel(interface: &str) -> KernelTunnelStatus {
             KernelTunnelStatus::Unreadable(StatisticsAccess::NeedsNetAdmin)
         }
         Err(dump_error) => {
-            tracing::debug!("wireguard: cannot dump {interface}: {dump_error}");
+            tracing::debug!(%interface, error = %dump_error, "wireguard: cannot dump");
             KernelTunnelStatus::Unreadable(StatisticsAccess::Unreadable(dump_error.to_string()))
         }
     }
@@ -83,9 +83,7 @@ pub(super) fn parse_kernel_dump(dump: &str, now: u64) -> Option<KernelTunnel> {
         .and_then(|port| {
             port.parse()
                 .inspect_err(|parse_failure| {
-                    tracing::warn!(
-                        "wireguard: invalid listen port {port:?} in dump: {parse_failure}"
-                    );
+                    tracing::warn!(?port, error = %parse_failure, "wireguard: invalid listen port in dump");
                 })
                 .ok()
         })
@@ -135,10 +133,7 @@ fn dump_counter(fields: &[&str], position: usize) -> Option<u64> {
     field
         .parse()
         .inspect_err(|parse_failure| {
-            tracing::warn!(
-                "wireguard: invalid peer counter {field:?} in dump column {position}: \
-                 {parse_failure}"
-            );
+            tracing::warn!(?field, %position, error = %parse_failure, "wireguard: invalid peer counter in dump column");
         })
         .ok()
 }

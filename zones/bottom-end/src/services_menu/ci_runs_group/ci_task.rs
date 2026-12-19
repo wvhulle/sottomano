@@ -159,7 +159,7 @@ pub(super) fn task_elapsed_time(task: &CiTask, clock: Clock) -> Duration {
         .wall
         .duration_since(task.started_at)
         .unwrap_or_else(|clock_step| {
-            tracing::debug!("ci runs: task started after the wall clock: {clock_step}");
+            tracing::debug!(%clock_step, "ci runs: task started after the wall clock");
             Duration::ZERO
         })
 }

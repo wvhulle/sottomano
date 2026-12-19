@@ -186,10 +186,7 @@ fn smp_guest_cores(command_line: &[String]) -> u32 {
                 count_text
                     .parse::<u32>()
                     .inspect_err(|parse_failure| {
-                        tracing::warn!(
-                            "qemu command line: invalid count {count_text:?} in -smp \
-                             {smp_value:?}: {parse_failure}"
-                        );
+                        tracing::warn!(?count_text, ?smp_value, error = %parse_failure, "qemu command line: invalid count in -smp");
                     })
                     .ok()
             };
@@ -215,7 +212,7 @@ fn parsed_memory_size(size_text: &str) -> Option<ByteSize> {
     let amount: u64 = size_text[..digits_end]
         .parse()
         .inspect_err(|parse_failure| {
-            tracing::warn!("qemu command line: invalid memory size {size_text:?}: {parse_failure}");
+            tracing::warn!(?size_text, error = %parse_failure, "qemu command line: invalid memory size");
         })
         .ok()?;
     let multiplier = match size_text[digits_end..].to_ascii_lowercase().as_str() {
@@ -226,7 +223,9 @@ fn parsed_memory_size(size_text: &str) -> Option<ByteSize> {
         "b" => 1,
         unknown_unit => {
             tracing::warn!(
-                "qemu command line: unknown memory unit {unknown_unit:?} in {size_text:?}"
+                ?unknown_unit,
+                ?size_text,
+                "qemu command line: unknown memory unit"
             );
             return None;
         }
@@ -256,10 +255,7 @@ fn attached_disk_images(command_line: &[String]) -> Vec<PathBuf> {
         if blockdev_value.starts_with('{') {
             serde_json::from_str::<BlockdevFileNode>(blockdev_value)
                 .inspect_err(|json_failure| {
-                    tracing::warn!(
-                        "qemu command line: invalid -blockdev json {blockdev_value:?}: \
-                         {json_failure}"
-                    );
+                    tracing::warn!(?blockdev_value, error = %json_failure, "qemu command line: invalid -blockdev json");
                 })
                 .ok()?
                 .innermost_filename()
@@ -280,10 +276,7 @@ fn port_after_last_colon(address_with_port: &str) -> Option<u16> {
     port_text
         .parse()
         .inspect_err(|parse_failure| {
-            tracing::warn!(
-                "qemu command line: invalid port {port_text:?} in {address_with_port:?}: \
-                 {parse_failure}"
-            );
+            tracing::warn!(?port_text, ?address_with_port, error = %parse_failure, "qemu command line: invalid port");
         })
         .ok()
 }

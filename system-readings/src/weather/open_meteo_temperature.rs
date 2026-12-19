@@ -110,9 +110,7 @@ impl HourlyTemperatures {
             .map(|(((time, temp), code), daylight)| {
                 let condition = SkyCondition::from(code);
                 if let SkyCondition::UnrecognizedCode(unknown_code) = condition {
-                    tracing::warn!(
-                        "weather: hourly weather code {unknown_code} at {time} is unknown"
-                    );
+                    tracing::warn!(%unknown_code, %time, "weather: hourly weather code is unknown");
                 }
                 HourlyTemperature {
                     time,
@@ -199,7 +197,7 @@ impl Temperature {
         let forecast: TemperatureForecast = http_client.get_json(&url, &[]).await?;
         let current_condition = SkyCondition::from(forecast.current.weather_code);
         if let SkyCondition::UnrecognizedCode(unknown_code) = current_condition {
-            tracing::warn!("weather: current weather code {unknown_code} is unknown");
+            tracing::warn!(%unknown_code, "weather: current weather code is unknown");
         }
         Ok(Temperature {
             condition: current_condition,

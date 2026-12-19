@@ -225,7 +225,7 @@ impl CoredumpEntry {
             .current_user(unit_scope == SystemdUnitScope::UserSession)
             .open()
             .inspect_err(|error| {
-                tracing::warn!("coredump of {unit_name}: journal open failed: {error}");
+                tracing::warn!(%unit_name, %error, "coredump: journal open failed");
             })
             .ok()?;
         let mut latest_entry = || -> io::Result<_> {
@@ -239,12 +239,12 @@ impl CoredumpEntry {
         };
         let (record, at) = latest_entry()
             .inspect_err(|error| {
-                tracing::warn!("coredump of {unit_name}: journal read failed: {error}");
+                tracing::warn!(%unit_name, %error, "coredump: journal read failed");
             })
             .ok()??;
         let record = decode_text_fields(record)
             .inspect_err(|error| {
-                tracing::warn!("coredump of {unit_name}: malformed record: {error}");
+                tracing::warn!(%unit_name, %error, "coredump: malformed record");
             })
             .ok()?;
         Some(Self::stamped(record, at))

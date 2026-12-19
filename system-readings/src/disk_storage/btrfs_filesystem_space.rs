@@ -101,7 +101,7 @@ impl BtrfsFilesystem {
             metadata_chunk: self
                 .allocation_bytes("metadata", "chunk_size")
                 .unwrap_or_else(|chunk_failure| {
-                    tracing::debug!("btrfs: metadata chunk size: {chunk_failure}");
+                    tracing::debug!(error = %chunk_failure, "btrfs: metadata chunk size");
                     FALLBACK_METADATA_CHUNK
                 }),
         })
@@ -167,9 +167,7 @@ impl ErrorStats {
                     .trim()
                     .parse()
                     .inspect_err(|parse_failure| {
-                        tracing::warn!(
-                            "btrfs: error stat {name} count {count} is malformed: {parse_failure}"
-                        );
+                        tracing::warn!(%name, %count, error = %parse_failure, "btrfs: error stat count is malformed");
                     })
                     .ok()?;
                 Some((name, parsed_count))

@@ -35,7 +35,7 @@ pub(crate) struct ProcessScan {
 fn boot_time() -> SystemTime {
     KernelStats::current().map_or_else(
         |stats_failure| {
-            tracing::warn!("process scan: boot time unreadable: {stats_failure}");
+            tracing::warn!(error = %stats_failure, "process scan: boot time unreadable");
             UNIX_EPOCH
         },
         |kernel_stats| UNIX_EPOCH + Duration::from_secs(kernel_stats.btime),
@@ -62,7 +62,7 @@ pub fn program_stem(command_line: &[String]) -> Option<&str> {
 pub(crate) fn scan_processes(matches: impl Fn(&ScannedProcess) -> bool) -> Option<ProcessScan> {
     let processes = all_processes()
         .inspect_err(|listing_failure| {
-            tracing::warn!("process scan: cannot list /proc: {listing_failure}");
+            tracing::warn!(error = %listing_failure, "process scan: cannot list /proc");
         })
         .ok()?;
     let boot_time = boot_time();
@@ -73,17 +73,14 @@ pub(crate) fn scan_processes(matches: impl Fn(&ScannedProcess) -> bool) -> Optio
         let process = match listed_process {
             Ok(process) => process,
             Err(entry_failure) => {
-                tracing::debug!("process scan: unreadable /proc entry: {entry_failure}");
+                tracing::debug!(error = %entry_failure, "process scan: unreadable /proc entry");
                 continue;
             }
         };
         let stat = match process.stat() {
             Ok(stat) => stat,
             Err(stat_failure) => {
-                tracing::debug!(
-                    "process scan: stat of {} unreadable: {stat_failure}",
-                    process.pid
-                );
+                tracing::debug!(pid = %process.pid, error = %stat_failure, "process scan: stat unreadable");
                 continue;
             }
         };
@@ -104,10 +101,7 @@ pub(crate) fn scan_processes(matches: impl Fn(&ScannedProcess) -> bool) -> Optio
             },
             command_name: stat.comm.clone(),
             command_line: process.cmdline().unwrap_or_else(|cmdline_failure| {
-                tracing::debug!(
-                    "process scan: command line of {} unreadable: {cmdline_failure}",
-                    stat.pid
-                );
+                tracing::debug!(pid = %stat.pid, error = %cmdline_failure, "process scan: command line unreadable");
                 Vec::new()
             }),
             started_at: started_after_boot(boot_time, stat.starttime),
@@ -128,7 +122,7 @@ pub(crate) fn scan_processes(matches: impl Fn(&ScannedProcess) -> bool) -> Optio
 pub fn readable_text(path: &Path) -> Option<String> {
     fs::read_to_string(path)
         .inspect_err(|read_failure| {
-            tracing::warn!("cannot read {}: {read_failure}", path.display());
+            tracing::warn!(path = %path.display(), error = %read_failure, "procfs: cannot read");
         })
         .ok()
 }

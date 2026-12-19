@@ -53,11 +53,7 @@ pub(super) fn core_freqs() -> Vec<CoreFreq> {
                     .and_then(|rank| {
                         rank.parse()
                             .inspect_err(|parse_failure| {
-                                tracing::warn!(
-                                    "cpu frequency: invalid preferred core rank {rank:?} for {}: \
-                                     {parse_failure}",
-                                    dir.display()
-                                );
+                                tracing::warn!(?rank, dir = %dir.display(), error = %parse_failure, "cpu frequency: invalid preferred core rank");
                             })
                             .ok()
                     })
@@ -84,7 +80,7 @@ pub(super) fn cpu_core_index(name: &str) -> Option<u32> {
             digits
                 .parse()
                 .inspect_err(|parse_failure| {
-                    tracing::warn!("cpu topology: invalid core index in {name:?}: {parse_failure}");
+                    tracing::warn!(?name, error = %parse_failure, "cpu topology: invalid core index");
                 })
                 .ok()
         })

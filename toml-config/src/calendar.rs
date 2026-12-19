@@ -34,7 +34,7 @@ pub fn environment_locale_name(variables: &[&str]) -> Option<String> {
             Ok(value) => Some(value),
             Err(env::VarError::NotPresent) => None,
             Err(env::VarError::NotUnicode(raw_value)) => {
-                tracing::warn!("locale: {variable} is not unicode: {raw_value:?}");
+                tracing::warn!(%variable, ?raw_value, "locale: variable is not unicode");
                 None
             }
         })
@@ -50,7 +50,7 @@ pub fn locale_from_environment() -> Locale {
     match locale_name.as_str() {
         "C" | "POSIX" => Locale::default(),
         language_tag => language_tag.parse().unwrap_or_else(|unknown_locale| {
-            tracing::warn!("calendar: locale {locale_name} is not supported: {unknown_locale:?}");
+            tracing::warn!(%locale_name, ?unknown_locale, "calendar: locale is not supported");
             Locale::default()
         }),
     }
