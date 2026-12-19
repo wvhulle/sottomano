@@ -6,7 +6,7 @@ use iced::{
         text::{LineHeight, Wrapping},
     },
 };
-use sottomano_app_integration::window_caption::WindowLabel;
+use sottomano_app_integration::window_caption::WindowCaption;
 use sottomano_toml_config::Config;
 
 use crate::shell_theme::themed_text::resolved_font_faces;
@@ -19,7 +19,7 @@ enum GroupKeyPlacement {
 }
 
 pub struct WindowTitle<'label> {
-    label: &'label WindowLabel,
+    caption: &'label WindowCaption,
     config: &'label Config,
     size: f32,
     opacity: f32,
@@ -30,9 +30,9 @@ pub struct WindowTitle<'label> {
 
 impl<'label> WindowTitle<'label> {
     #[must_use]
-    pub fn new(label: &'label WindowLabel, config: &'label Config) -> Self {
+    pub fn new(caption: &'label WindowCaption, config: &'label Config) -> Self {
         Self {
-            label,
+            caption,
             config,
             size: config.theme.font.text_size_px,
             opacity: 1.0,
@@ -93,8 +93,8 @@ impl<'label> WindowTitle<'label> {
 
 impl<'view, Message: 'view> From<WindowTitle<'_>> for Element<'view, Message> {
     fn from(title: WindowTitle<'_>) -> Self {
-        let subject_text = title.styled_text(title.label.subject_text(), title.color);
-        let Some(group_key) = title.label.group_key() else {
+        let subject_text = title.styled_text(title.caption.subject_text(), title.color);
+        let Some(group_key) = title.caption.group_key() else {
             return subject_text.into();
         };
         let group_key_text = title.styled_text(group_key.heading_text(), secondary_text_color);

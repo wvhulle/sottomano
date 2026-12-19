@@ -13,7 +13,7 @@ mod snapshot_pairing_tests;
 mod window_entry_layout;
 
 use sottomano_app_integration::{
-    browser::firefox::page_reports::BrowserPageReports,
+    browser::firefox::firefox_tabs::FirefoxTabs,
     terminal::{TerminalPairing, WindowProcesses, shell_label::ShellReports},
 };
 use sottomano_toml_config::output_windows::WindowAgentsConfig;
@@ -47,7 +47,7 @@ impl Snapshot {
         state: &CompositorWindowState,
         processes: &WindowProcesses,
         shell_reports: &ShellReports,
-        page_reports: &BrowserPageReports,
+        firefox_tabs: &FirefoxTabs,
         agents: &WindowAgentsConfig,
     ) -> Self {
         let mut workspaces: HashMap<String, Vec<WorkspaceIndicator>> = HashMap::new();
@@ -86,7 +86,7 @@ impl Snapshot {
                 compositor_window,
                 processes,
                 shell_reports,
-                page_reports,
+                firefox_tabs,
             ));
         }
         for entries in windows.values_mut() {

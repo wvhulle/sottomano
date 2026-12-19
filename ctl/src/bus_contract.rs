@@ -18,6 +18,7 @@ pub enum ControlCallRefusal {
     CallerProcessUnknown,
     CallerHasNoParentShell,
     CallerHasNoParentBrowser,
+    TabsUndecodable,
     CallerHasNoBusName,
     ShellStopped,
     QuietEndNotLocalTime,

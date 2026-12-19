@@ -1,10 +1,9 @@
 use std::path::PathBuf;
 
 pub use sottomano_ctl::terminal_command_reports::FinishedCommand;
-use sottomano_ctl::{
-    browser_page_reports::{BrowserProcessId, OpenBrowserPage},
-    terminal_command_reports::ShellPlace,
-};
+use sottomano_ctl::{browser_page_reports::BrowserProcessId, terminal_command_reports::ShellPlace};
+
+use crate::browser::firefox::firefox_tabs::FirefoxTab;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum ShellActivity {
@@ -32,9 +31,9 @@ pub enum ShellIntegrationEvent {
     },
     TerminalRequested,
     BrowserRequested,
-    BrowserPagesReported {
+    FirefoxTabsReported {
         browser_pid: BrowserProcessId,
-        pages: Vec<OpenBrowserPage>,
+        tabs: Vec<FirefoxTab>,
     },
     MenuHints(MenuHintRequest),
 }

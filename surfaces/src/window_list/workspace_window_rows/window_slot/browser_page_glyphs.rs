@@ -1,10 +1,10 @@
 use iced::Element;
 use sottomano_app_integration::{
     browser::firefox::{
-        page_details::CaptureDevice,
-        page_reports::{BrowsingPrivacy, ReportedBrowserPage},
+        firefox_tabs::{BrowsingPrivacy, FirefoxTab},
+        tab_details::CaptureDevice,
     },
-    window_caption::{WindowCaption, WindowLabel},
+    window_caption::WindowCaption,
 };
 use sottomano_toml_config::severity::Severity;
 
@@ -27,10 +27,8 @@ fn capture_icon(device: CaptureDevice) -> Phosphor {
 }
 
 impl WindowSlot<'_> {
-    fn reported_browser_page(&self) -> Option<&ReportedBrowserPage> {
-        let WindowCaption::Labelled(WindowLabel::FirefoxTab { page, .. }) =
-            &self.window_entry.caption
-        else {
+    fn shown_firefox_tab(&self) -> Option<&FirefoxTab> {
+        let WindowCaption::FirefoxTab { tab: page, .. } = &self.window_entry.caption else {
             return None;
         };
         Some(page)
@@ -39,8 +37,8 @@ impl WindowSlot<'_> {
     pub(super) fn private_window_glyph<'view>(
         &self,
     ) -> Option<Element<'view, WindowListInteraction>> {
-        let reported_page = self.reported_browser_page()?;
-        if reported_page.privacy != BrowsingPrivacy::Private {
+        let firefox_tab = self.shown_firefox_tab()?;
+        if firefox_tab.privacy != BrowsingPrivacy::Private {
             return None;
         }
         Some(IconGlyph::from(Phosphor::Detective(Weight::Regular)).view(

@@ -196,9 +196,10 @@ impl WindowSlot<'_> {
         let config = self.slot_context.config;
         let title_row = Row::new().extend(self.badged_icon(icons));
         let title_row = match &self.window_entry.caption {
-            WindowCaption::Labelled(label) => title_row.push(capped_window_title(
+            WindowCaption::Untitled => title_row,
+            caption => title_row.push(capped_window_title(
                 self.presentation.styled_title(
-                    WindowTitle::new(label, config)
+                    WindowTitle::new(caption, config)
                         .opacity(self.opacity)
                         .wrapping(Wrapping::None),
                     self.tile_marking(),
@@ -206,7 +207,6 @@ impl WindowSlot<'_> {
                 config,
                 self.title_length,
             )),
-            WindowCaption::Unlabelled => title_row,
         };
         title_row
             .extend(self.private_window_glyph())

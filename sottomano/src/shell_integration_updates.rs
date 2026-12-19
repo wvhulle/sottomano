@@ -55,8 +55,8 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
                         .clone(),
                 ),
             ),
-            ShellIntegrationEvent::BrowserPagesReported { browser_pid, pages } => {
-                self.page_reports.record(browser_pid, pages);
+            ShellIntegrationEvent::FirefoxTabsReported { browser_pid, tabs } => {
+                self.firefox_tabs.record(browser_pid, tabs);
                 self.derive_window_snapshot();
                 self.favicons
                     .track_shown_favicons(&self.window_snapshot)

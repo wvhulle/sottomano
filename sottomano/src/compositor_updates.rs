@@ -55,7 +55,7 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
             &self.compositor,
             &self.window_processes,
             &self.shell_reports,
-            &self.page_reports,
+            &self.firefox_tabs,
             &self.config.output_windows.agents,
         );
     }
@@ -67,7 +67,7 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
     ) -> Task<Message> {
         self.window_processes = window_processes;
         self.shell_reports.forget_exited_shells();
-        self.page_reports.forget_exited_browsers();
+        self.firefox_tabs.forget_exited_browsers();
         self.derive_window_snapshot();
         Task::batch([self.request_icons(), self.refocus_session()])
     }

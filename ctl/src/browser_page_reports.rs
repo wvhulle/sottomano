@@ -91,27 +91,6 @@ pub struct ReportedDownloads {
     pub total: ByteSize,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Type)]
-pub struct OpenBrowserPage {
-    pub tab_id: BrowserTabId,
-    #[serde(default)]
-    pub window_id: BrowserWindowId,
-    pub window_title: String,
-    pub host: String,
-    #[serde(default)]
-    pub url: String,
-    pub favicon_url: String,
-    pub sound: TabSound,
-    pub container_name: String,
-    pub privacy: BrowsingPrivacy,
-    #[serde(default)]
-    pub captures: ReportedCaptures,
-    #[serde(default)]
-    pub load: PageLoad,
-    #[serde(default)]
-    pub downloads: ReportedDownloads,
-}
-
 pub const BROWSER_HOST_BINARY: &str = "sottomano-browser-host";
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -122,11 +101,11 @@ pub enum DownloadStage {
     Failed { failure_reason: String },
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "kebab-case")]
 pub enum ExtensionFrame {
     OpenPages {
-        pages: Vec<OpenBrowserPage>,
+        pages: serde_json::Value,
     },
     Download {
         download_id: BrowserDownloadId,
@@ -150,7 +129,7 @@ pub enum HostFrame {
     default_path = "/work/sottomano/BrowserPageReports"
 )]
 pub trait BrowserPageReports {
-    fn report_open_pages(&self, pages: &[OpenBrowserPage]) -> zbus::Result<()>;
+    fn report_open_tabs(&self, tabs_json: &str) -> zbus::Result<()>;
 
     #[zbus(signal)]
     fn tab_mute_requested(

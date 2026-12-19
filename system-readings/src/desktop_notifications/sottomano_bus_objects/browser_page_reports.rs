@@ -1,8 +1,10 @@
 use std::sync::Arc;
 
-use sottomano_app_integration::terminal::shell_reports::ShellIntegrationEvent;
+use sottomano_app_integration::{
+    browser::firefox::firefox_tabs::FirefoxTab, terminal::shell_reports::ShellIntegrationEvent,
+};
 use sottomano_ctl::{
-    browser_page_reports::{BrowserProcessId, BrowserTabId, OpenBrowserPage, TabMuting},
+    browser_page_reports::{BrowserProcessId, BrowserTabId, TabMuting},
     bus_contract::{BROWSER_PAGE_REPORTS_PATH, ControlCallRefusal},
 };
 use tokio::sync::{OnceCell, mpsc};
@@ -25,11 +27,15 @@ pub(crate) struct BrowserPageReports {
 
 #[zbus::interface(name = "work.sottomano.BrowserPageReports1")]
 impl BrowserPageReports {
-    async fn report_open_pages(
+    async fn report_open_tabs(
         &self,
-        pages: Vec<OpenBrowserPage>,
+        tabs_json: String,
         #[zbus(header)] header: Header<'_>,
     ) -> Result<(), ControlCallRefusal> {
+        let tabs: Vec<FirefoxTab> = serde_json::from_str(&tabs_json).map_err(|error| {
+            tracing::warn!(error = %error, "firefox: undecodable tab report");
+            ControlCallRefusal::TabsUndecodable
+        })?;
         let reporter = sender_process(&self.bus_proxy, &self.connection, &header).await;
         if self.login_sessions.sender_login_origin(reporter).await == SenderLoginOrigin::RemoteLogin
         {
@@ -42,9 +48,9 @@ impl BrowserPageReports {
             return Err(ControlCallRefusal::CallerHasNoParentBrowser);
         };
         self.events
-            .send(ShellIntegrationEvent::BrowserPagesReported {
+            .send(ShellIntegrationEvent::FirefoxTabsReported {
                 browser_pid: BrowserProcessId(browser_pid.cast_signed()),
-                pages,
+                tabs,
             })
             .await
             .map_err(|_| ControlCallRefusal::ShellStopped)

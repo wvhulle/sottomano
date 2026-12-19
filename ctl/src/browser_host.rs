@@ -121,7 +121,9 @@ async fn deliver_extension_frame(
     notifications: &WindowNotificationsProxy<'_>,
 ) -> zbus::Result<()> {
     match frame {
-        ExtensionFrame::OpenPages { pages } => page_reports.report_open_pages(&pages).await,
+        ExtensionFrame::OpenPages { pages } => {
+            page_reports.report_open_tabs(&pages.to_string()).await
+        }
         ExtensionFrame::Download {
             download_id,
             file_name,
@@ -204,11 +206,7 @@ async fn main() -> Result<(), BrowserHostFailure> {
 
 #[cfg(test)]
 mod tests {
-    use bytesize::ByteSize;
-    use sottomano_ctl::browser_page_reports::{
-        BrowserTabId, BrowserWindowId, BrowsingPrivacy, DownloadCount, OpenBrowserPage, PageLoad,
-        ReportedCaptures, ReportedDownloads, TabMuting, TabSound,
-    };
+    use sottomano_ctl::browser_page_reports::{BrowserTabId, TabMuting};
 
     use super::*;
 
@@ -222,40 +220,19 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn open_pages_frame_decodes_into_pages() {
-        let json_text = r#"{"kind":"open-pages","pages":[{"tab_id":7,"window_id":3,"window_title":"Issues","host":"github.com","url":"https://github.com/issues","favicon_url":"","sound":"audible","container_name":"Work","privacy":"regular","captures":{"camera":true,"microphone":false,"screen":false},"load":"loading","downloads":{"active":1,"received":5,"total":10}}]}"#;
+    async fn open_pages_frame_forwards_its_tabs_unparsed() {
+        let json_text = r#"{"kind":"open-pages","pages":[{"tab_id":7,"window_title":"Issues"}]}"#;
         let frame_bytes = framed(json_text);
-        let ExtensionInput::Frame(frame) = read_extension_input(&mut frame_bytes.as_slice())
-            .await
-            .unwrap()
+        let ExtensionInput::Frame(ExtensionFrame::OpenPages { pages }) =
+            read_extension_input(&mut frame_bytes.as_slice())
+                .await
+                .unwrap()
         else {
-            panic!("expected a frame");
+            panic!("expected an open-pages frame");
         };
         assert_eq!(
-            frame,
-            ExtensionFrame::OpenPages {
-                pages: vec![OpenBrowserPage {
-                    tab_id: BrowserTabId(7),
-                    window_id: BrowserWindowId(3),
-                    window_title: "Issues".to_owned(),
-                    host: "github.com".to_owned(),
-                    url: "https://github.com/issues".to_owned(),
-                    sound: TabSound::Audible,
-                    container_name: "Work".to_owned(),
-                    captures: ReportedCaptures {
-                        camera: true,
-                        ..ReportedCaptures::default()
-                    },
-                    load: PageLoad::Loading,
-                    downloads: ReportedDownloads {
-                        active: DownloadCount(1),
-                        received: ByteSize::b(5),
-                        total: ByteSize::b(10),
-                    },
-                    favicon_url: String::new(),
-                    privacy: BrowsingPrivacy::Regular,
-                }],
-            }
+            pages.to_string(),
+            r#"[{"tab_id":7,"window_title":"Issues"}]"#
         );
     }
 
@@ -306,22 +283,6 @@ mod tests {
             written,
             framed(r#"{"kind":"set-tab-muted","tab_id":4,"muting":"mute"}"#)
         );
-    }
-
-    #[tokio::test]
-    async fn page_from_an_older_extension_decodes_with_defaults() {
-        let json_text = r#"{"kind":"open-pages","pages":[{"tab_id":7,"window_title":"Issues","host":"github.com","favicon_url":"","sound":"silent","container_name":"","privacy":"private"}]}"#;
-        let frame_bytes = framed(json_text);
-        let ExtensionInput::Frame(ExtensionFrame::OpenPages { pages }) =
-            read_extension_input(&mut frame_bytes.as_slice())
-                .await
-                .unwrap()
-        else {
-            panic!("expected an open-pages frame");
-        };
-        assert_eq!(pages[0].load, PageLoad::Loaded);
-        assert_eq!(pages[0].downloads, ReportedDownloads::default());
-        assert_eq!(pages[0].window_id, BrowserWindowId::WINDOW_ID_NONE);
     }
 
     #[test]

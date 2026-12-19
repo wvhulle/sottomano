@@ -13,7 +13,7 @@ use iced::{
         text::Wrapping,
     },
 };
-use sottomano_app_integration::window_caption::{WindowCaption, WindowLabel};
+use sottomano_app_integration::window_caption::WindowCaption;
 use sottomano_compositor_model::compositor_window_facts::{Urgency, WindowFocus, WindowTiling};
 use sottomano_toml_config::Config;
 
@@ -132,10 +132,9 @@ impl<'view> WorkspaceSchematic<'view> {
             self.config,
         );
         let label = match &tile.caption {
-            WindowCaption::Labelled(label) if width >= side * TILE_LABEL_WIDTH_RATIO => {
-                Some(self.label(label))
-            }
-            WindowCaption::Labelled(_) | WindowCaption::Unlabelled => None,
+            WindowCaption::Untitled => None,
+            caption if width >= side * TILE_LABEL_WIDTH_RATIO => Some(self.label(caption)),
+            _ => None,
         };
         let caption_row = container(
             RowWidget::with_children(iter::once(icon).chain(label).collect::<Vec<_>>())
@@ -198,8 +197,8 @@ impl<'view> WorkspaceSchematic<'view> {
             .into()
     }
 
-    fn label(&self, label: &WindowLabel) -> Element<'static, PopupMessage> {
-        WindowTitle::new(label, self.config)
+    fn label(&self, caption: &WindowCaption) -> Element<'static, PopupMessage> {
+        WindowTitle::new(caption, self.config)
             .size(self.config.theme.font.small_text_size_px)
             .wrapping(Wrapping::None)
             .into()

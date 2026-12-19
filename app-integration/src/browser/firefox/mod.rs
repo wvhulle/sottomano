@@ -1,9 +1,8 @@
 pub mod developer_edition;
 pub mod favicons;
-pub mod firefox_window;
-pub mod page_details;
-pub mod page_reports;
+pub mod firefox_tabs;
 pub mod release;
+pub mod tab_details;
 
 use self::{
     developer_edition::{DEVELOPER_EDITION_APP_IDS, DEVELOPER_EDITION_TITLE_BRANDS},

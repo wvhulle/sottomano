@@ -1,8 +1,5 @@
 use iced::Task;
-use sottomano_app_integration::{
-    terminal::WindowProcesses,
-    window_caption::{WindowCaption, WindowLabel},
-};
+use sottomano_app_integration::{terminal::WindowProcesses, window_caption::WindowCaption};
 use sottomano_ctl::browser_page_reports::BROWSER_HOST_BINARY;
 use sottomano_system_readings::desktop_windows_apps::{
     nix_package_facts::PackageWatch, process_tree_inspection::Watched,
@@ -21,17 +18,16 @@ use crate::{
 
 #[must_use]
 pub fn browser_page_sections(window_entry: &WinEntry) -> Vec<Section> {
-    let WindowCaption::Labelled(WindowLabel::FirefoxTab {
-        page: reported_page,
-        ..
-    }) = &window_entry.caption
+    let WindowCaption::FirefoxTab {
+        tab: firefox_tab, ..
+    } = &window_entry.caption
     else {
         return Vec::new();
     };
     vec![Section::sourced(
         "Browser page",
         SectionBadge::Push,
-        browser_page_section(reported_page),
+        browser_page_section(firefox_tab),
     )]
 }
 

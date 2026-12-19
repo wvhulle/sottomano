@@ -1,13 +1,13 @@
 use std::iter::once;
 
 use sottomano_app_integration::{
-    browser::firefox::{page_details::DeviceCaptures, page_reports::TabSound},
-    window_caption::{WindowCaption, WindowLabel},
+    browser::firefox::{firefox_tabs::TabSound, tab_details::DeviceCaptures},
+    window_caption::WindowCaption,
 };
 use sottomano_compositor_model::compositor_window_facts::{
     Urgency, WindowFocus, WindowPid, WindowTiling,
 };
-use sottomano_ctl::browser_page_reports::TabMuting;
+use sottomano_ctl::browser_page_reports::{BrowserProcessId, TabMuting};
 use sottomano_system_readings::{
     desktop_windows_apps::{
         unity_launcher_badges::{LauncherCount, LauncherProgress},
@@ -61,24 +61,23 @@ pub(super) fn audio_toggle_target(
     if extras.audio == WindowSound::Untracked {
         return None;
     }
-    if let WindowCaption::Labelled(WindowLabel::FirefoxTab {
-        page: reported_page,
-        ..
-    }) = &window_entry.caption
+    let WindowPid::Reported(pid) = window_entry.pid else {
+        return None;
+    };
+    if let WindowCaption::FirefoxTab {
+        tab: firefox_tab, ..
+    } = &window_entry.caption
     {
         return Some(AudioToggleTarget::BrowserTab {
-            browser_pid: reported_page.browser_pid,
-            tab_id: reported_page.tab_id,
-            muting: match reported_page.sound {
+            browser_pid: BrowserProcessId(pid),
+            tab_id: firefox_tab.tab_id,
+            muting: match firefox_tab.sound {
                 TabSound::Muted => TabMuting::Unmute,
                 TabSound::Silent | TabSound::Audible => TabMuting::Mute,
             },
         });
     }
-    match window_entry.pid {
-        WindowPid::Reported(pid) => Some(AudioToggleTarget::WindowProcess(pid)),
-        WindowPid::Unreported => None,
-    }
+    Some(AudioToggleTarget::WindowProcess(pid))
 }
 
 pub(super) fn slot_click_gesture(

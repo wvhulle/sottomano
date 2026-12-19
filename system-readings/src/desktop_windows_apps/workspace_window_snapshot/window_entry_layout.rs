@@ -1,17 +1,14 @@
 use std::cmp::Ordering;
 
 use sottomano_app_integration::{
-    browser::firefox::{
-        firefox_window::{FirefoxWindow, NotFirefoxWindow},
-        page_reports::BrowserPageReports,
-    },
+    browser::firefox::firefox_tabs::FirefoxTabs,
     terminal::{WindowProcesses, shell_label::ShellReports},
     window_caption::{IconCandidate, WindowCaption, WindowGroupKey},
 };
 use sottomano_compositor_model::{
     compositor_window_facts::{
         ScrollingPosition, TileViewPosition, Urgency, WindowAppId, WindowFocus, WindowPid,
-        WindowTiling, WindowTitle,
+        WindowTiling,
     },
     compositor_window_state::{CompositorWindow, CompositorWindowLayout},
 };
@@ -131,42 +128,29 @@ impl WinEntry {
     }
 }
 
-fn firefox_caption(
-    firefox_window: &FirefoxWindow<'_>,
-    page_reports: &BrowserPageReports,
-) -> WindowCaption {
-    match page_reports.shown_in_window(
-        firefox_window.browser_pid,
-        firefox_window.title_brands,
-        firefox_window.title,
-    ) {
-        Some(reported_page) => {
-            WindowCaption::reported_firefox_page(firefox_window.app_id, reported_page.clone())
-        }
-        None => WindowCaption::titled_window(
-            &firefox_window.as_ref().app_id,
-            &WindowTitle::Titled(firefox_window.title.title().to_owned()),
-        ),
-    }
-}
-
 pub(super) fn win_entry(
     window: &CompositorWindow,
     processes: &WindowProcesses,
     shell_reports: &ShellReports,
-    page_reports: &BrowserPageReports,
+    firefox_tabs: &FirefoxTabs,
 ) -> WinEntry {
     let terminal_label = processes
         .shown_in(window.id)
         .and_then(|shell_pid| shell_reports.terminal_label(shell_pid));
     let caption = match terminal_label {
         Some(terminal_label) => WindowCaption::from(terminal_label),
-        None => match FirefoxWindow::try_from(window) {
-            Ok(firefox_window) => firefox_caption(&firefox_window, page_reports),
-            Err(
-                NotFirefoxWindow::OtherApp | NotFirefoxWindow::Pidless | NotFirefoxWindow::Untitled,
-            ) => WindowCaption::titled_window(&window.app_id, &window.title),
-        },
+        None => {
+            if let WindowAppId::Reported(app_id) = &window.app_id
+                && let Some(tab) = firefox_tabs.shown_in(window)
+            {
+                WindowCaption::FirefoxTab {
+                    app_id: app_id.clone(),
+                    tab: tab.clone(),
+                }
+            } else {
+                WindowCaption::titled_window(&window.app_id, &window.title)
+            }
+        }
     };
     WinEntry {
         id: window.id,

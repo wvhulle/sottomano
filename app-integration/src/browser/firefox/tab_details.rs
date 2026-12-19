@@ -1,13 +1,26 @@
 use std::fmt;
 
 use bytesize::ByteSize;
+use serde::Deserialize;
 pub use sottomano_ctl::browser_page_reports::PageLoad;
 use sottomano_ctl::browser_page_reports::{DownloadCount, ReportedCaptures, ReportedDownloads};
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Deserialize)]
+#[serde(from = "String")]
 pub enum PageAddress {
     Linked(String),
+    #[default]
     Missing,
+}
+
+impl From<String> for PageAddress {
+    fn from(url: String) -> Self {
+        if url.is_empty() {
+            PageAddress::Missing
+        } else {
+            PageAddress::Linked(url)
+        }
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -17,7 +30,8 @@ pub enum CaptureActivity {
     Capturing,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Deserialize)]
+#[serde(from = "ReportedCaptures")]
 pub struct DeviceCaptures {
     pub camera: CaptureActivity,
     pub microphone: CaptureActivity,
@@ -30,10 +44,14 @@ pub struct SizedDownloads {
     pub total: ByteSize,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Deserialize)]
+#[serde(from = "ReportedDownloads")]
 pub enum PageDownloads {
+    #[default]
     Idle,
-    Unsized { received: ByteSize },
+    Unsized {
+        received: ByteSize,
+    },
     Sized(SizedDownloads),
 }
 
