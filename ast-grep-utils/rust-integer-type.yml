@@ -1,0 +1,21 @@
+id: rust-integer-type
+language: rust
+rule:
+  kind: primitive_type
+  not:
+    any:
+      - pattern:
+          context: "fn probe(value: bool) {}"
+          selector: primitive_type
+      - pattern:
+          context: "fn probe(value: char) {}"
+          selector: primitive_type
+      - pattern:
+          context: "fn probe(value: str) {}"
+          selector: primitive_type
+      - pattern:
+          context: "fn probe(value: f32) {}"
+          selector: primitive_type
+      - pattern:
+          context: "fn probe(value: f64) {}"
+          selector: primitive_type

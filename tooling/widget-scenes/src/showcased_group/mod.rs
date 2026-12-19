@@ -186,7 +186,7 @@ impl ShowcasedGroup {
         {
             let _watched_window = session.output_windows.follow_window_inspection(
                 &session.compositor,
-                WindowInspection::from(Some(target)),
+                WindowInspection::from(target),
                 config,
                 clock,
             );

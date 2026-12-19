@@ -1,0 +1,7 @@
+id: from-option-impl
+valid:
+  - "impl From<String> for WindowTitle { fn from(title: String) -> Self { todo!() } }"
+  - "impl From<&HoverTarget> for WindowInspection { fn from(target: &HoverTarget) -> Self { todo!() } }"
+invalid:
+  - "impl From<Option<String>> for WindowTitle { fn from(title: Option<String>) -> Self { todo!() } }"
+  - "impl From<Option<&CompositorWindow>> for FocusedWindowIdentity { fn from(window: Option<&CompositorWindow>) -> Self { todo!() } }"

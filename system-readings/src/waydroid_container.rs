@@ -207,7 +207,10 @@ async fn read_waydroid(system_bus: &zbus::Connection) -> WaydroidReadout {
     let session = waydroid_session(system_bus).await;
     WaydroidReadout {
         state: state_of_session(&session, container),
-        memory_in_use: container_memory.map(|sample| sample.current).into(),
+        memory_in_use: container_memory.map(|sample| sample.current).map_or(
+            ContainerMemoryUse::Unaccounted,
+            ContainerMemoryUse::Measured,
+        ),
     }
 }
 

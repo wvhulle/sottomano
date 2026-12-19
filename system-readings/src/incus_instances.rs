@@ -249,7 +249,10 @@ impl From<ListedInstance> for DaemonInstance {
                 .and_then(|runtime_state| runtime_state.memory)
                 .map(|memory_state| ByteSize::b(memory_state.usage))
                 .filter(|usage| usage.as_u64() > 0)
-                .into(),
+                .map_or(
+                    ContainerMemoryUse::Unaccounted,
+                    ContainerMemoryUse::Measured,
+                ),
             global_addresses,
             image_description: listed.config.get("image.description").cloned().map_or(
                 InstanceImageDescription::Undescribed,

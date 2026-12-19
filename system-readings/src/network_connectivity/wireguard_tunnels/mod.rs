@@ -21,12 +21,6 @@ pub enum PeerEndpoint {
     At(String),
 }
 
-impl From<Option<String>> for PeerEndpoint {
-    fn from(reported: Option<String>) -> Self {
-        reported.map_or(Self::Roaming, Self::At)
-    }
-}
-
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct PeerStatistics {
     pub handshake_ago: Duration,

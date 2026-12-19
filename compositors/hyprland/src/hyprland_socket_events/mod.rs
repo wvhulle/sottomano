@@ -210,8 +210,8 @@ fn compositor_state(
                 .map_or((0, 0), |monitor| (monitor.x, monitor.y));
             Some(CompositorWindow {
                 id: parsed_window_id(&client.address)?,
-                title: WindowTitle::from(Some(client.title.clone())),
-                app_id: WindowAppId::from(Some(client.class.clone())),
+                title: WindowTitle::from(client.title.clone()),
+                app_id: WindowAppId::from(client.class.clone()),
                 pid: match ProcessId::try_from(client.pid) {
                     Ok(pid) => WindowPid::Reported(pid),
                     Err(not_a_process) => {

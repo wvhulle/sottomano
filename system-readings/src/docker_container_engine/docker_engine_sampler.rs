@@ -90,7 +90,10 @@ impl DockerEngineSampler {
                     container_id,
                     ContainerProcessStart {
                         pid: init_pid,
-                        started_at: parsed_engine_timestamp(&inspected.state.started_at).into(),
+                        started_at: parsed_engine_timestamp(&inspected.state.started_at).map_or(
+                            ContainerStartTime::Unrecorded,
+                            ContainerStartTime::StartedAt,
+                        ),
                     },
                 );
             }

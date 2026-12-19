@@ -224,8 +224,14 @@ pub fn compositor_workspace(workspace: &Workspace) -> CompositorWorkspace {
 pub fn compositor_window(window: &Window) -> CompositorWindow {
     CompositorWindow {
         id: WindowId::from(window.id),
-        title: WindowTitle::from(window.title.clone()),
-        app_id: WindowAppId::from(window.app_id.clone()),
+        title: window
+            .title
+            .clone()
+            .map_or(WindowTitle::Untitled, WindowTitle::from),
+        app_id: window
+            .app_id
+            .clone()
+            .map_or(WindowAppId::Unreported, WindowAppId::from),
         pid: match window.pid {
             Some(raw_pid) => match ProcessId::try_from(raw_pid) {
                 Ok(pid) => WindowPid::Reported(pid),

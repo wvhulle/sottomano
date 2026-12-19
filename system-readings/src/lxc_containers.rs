@@ -242,7 +242,10 @@ fn listed_containers(lxc_path: &Path, cgroup_root: &Path) -> FamilyDetails<LxcCo
                     .as_deref()
                     .and_then(read_cgroup_memory)
                     .map(|sample| sample.current)
-                    .into(),
+                    .map_or(
+                        ContainerMemoryUse::Unaccounted,
+                        ContainerMemoryUse::Measured,
+                    ),
                 configured_addresses: config_path
                     .as_deref()
                     .and_then(|config_path| {

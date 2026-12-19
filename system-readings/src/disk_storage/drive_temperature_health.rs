@@ -66,12 +66,6 @@ pub enum DriveSensorLimit {
     Unreported,
 }
 
-impl From<Option<ThermodynamicTemperature>> for DriveSensorLimit {
-    fn from(hwmon_limit: Option<ThermodynamicTemperature>) -> Self {
-        hwmon_limit.map_or(DriveSensorLimit::Unreported, DriveSensorLimit::Reported)
-    }
-}
-
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum MissingSensor {
     DrivetempNotLoaded,
@@ -224,8 +218,14 @@ impl DriveTemperature {
             .or_else(|| chosen.sensors.first())?;
         Some(DriveTemperature::Reported {
             current: chosen.chip.temperature(sensor)?,
-            warning: chosen.chip.limit(sensor, LimitKind::Max).into(),
-            critical: chosen.chip.limit(sensor, LimitKind::Crit).into(),
+            warning: chosen
+                .chip
+                .limit(sensor, LimitKind::Max)
+                .map_or(DriveSensorLimit::Unreported, DriveSensorLimit::Reported),
+            critical: chosen
+                .chip
+                .limit(sensor, LimitKind::Crit)
+                .map_or(DriveSensorLimit::Unreported, DriveSensorLimit::Reported),
         })
     }
 }

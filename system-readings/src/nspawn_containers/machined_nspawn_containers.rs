@@ -188,7 +188,10 @@ async fn registered_container_status(
             String::new()
         }),
         registered_machine: RegisteredContainerMachine {
-            memory_in_use: unit_memory_of_process(leader_pid).into(),
+            memory_in_use: unit_memory_of_process(leader_pid).map_or(
+                ContainerMemoryUse::Unaccounted,
+                ContainerMemoryUse::Measured,
+            ),
             leader_pid,
             started_at: machine_proxy
                 .timestamp()
@@ -201,7 +204,10 @@ async fn registered_container_status(
                 })
                 .ok()
                 .and_then(wall_time_from_realtime_micros)
-                .into(),
+                .map_or(
+                    ContainerStartTime::Unrecorded,
+                    ContainerStartTime::StartedAt,
+                ),
             ip_addresses,
             root_directory: PathBuf::from(machine_proxy.root_directory().await.unwrap_or_else(
                 |root_error| {

@@ -172,19 +172,19 @@ where
     Ok(Option::<Collection>::deserialize(deserializer)?.unwrap_or_default())
 }
 
-#[derive(Debug, Clone, Copy, Default, Deserialize)]
-#[serde(from = "Option<DateTime<Utc>>")]
+#[derive(Debug, Clone, Copy, Default)]
 pub(super) enum NodeLastSeen {
     #[default]
     Never,
     At(DateTime<Utc>),
 }
 
-impl From<Option<DateTime<Utc>>> for NodeLastSeen {
-    fn from(last_seen: Option<DateTime<Utc>>) -> Self {
-        last_seen
-            .filter(|moment| moment.year() >= FIRST_REAL_LAST_SEEN_YEAR)
-            .map_or(NodeLastSeen::Never, NodeLastSeen::At)
+impl<'de> Deserialize<'de> for NodeLastSeen {
+    fn deserialize<Wire: Deserializer<'de>>(deserializer: Wire) -> Result<Self, Wire::Error> {
+        Ok(match Option::<DateTime<Utc>>::deserialize(deserializer)? {
+            Some(moment) if moment.year() >= FIRST_REAL_LAST_SEEN_YEAR => NodeLastSeen::At(moment),
+            Some(_) | None => NodeLastSeen::Never,
+        })
     }
 }
 

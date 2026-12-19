@@ -87,11 +87,10 @@ fn focused_window(node: &Node) -> Option<WindowId> {
 }
 
 fn window_app_id(node: &Node) -> WindowAppId {
-    WindowAppId::from(
-        node.app_id
-            .clone()
-            .or_else(|| node.window_properties.as_ref()?.class.clone()),
-    )
+    node.app_id
+        .clone()
+        .or_else(|| node.window_properties.as_ref()?.class.clone())
+        .map_or(WindowAppId::Unreported, WindowAppId::from)
 }
 
 struct PlacedSwayWorkspace<'tree> {
@@ -154,7 +153,10 @@ fn compositor_window(
 ) -> CompositorWindow {
     CompositorWindow {
         id: WindowId::from(SwayNodeId::from(node.id)),
-        title: WindowTitle::from(node.name.clone()),
+        title: node
+            .name
+            .clone()
+            .map_or(WindowTitle::Untitled, WindowTitle::from),
         app_id: window_app_id(node),
         pid: match node.pid {
             Some(raw_pid) => match ProcessId::try_from(raw_pid) {

@@ -21,10 +21,6 @@ rule:
     has:
       field: body
       kind: ordered_field_declaration_list
-      all:
-        - not:
-            has:
-              regex: "^,$"
-        - not:
-            has:
-              kind: visibility_modifier
+      not:
+        has:
+          nthChild: 2

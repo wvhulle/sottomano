@@ -15,24 +15,8 @@ ignores:
   - system-readings/src/desktop_windows_apps/kde_job_view_progress/mod.rs
 rule:
   any:
-    - kind: compound_assignment_expr
-      all:
-        - has:
-            field: right
-            regex: "^1$"
-        - has:
-            field: left
-            pattern: $COUNTER
-            regex: "(^|[._])(next_(\\w+_)?(id|seq|serial|number)|\\w*_seq|seq|generation|\\w*_counter|issued\\w*|minted\\w*)$"
-    - kind: call_expression
-      has:
-        field: function
-        kind: field_expression
-        all:
-          - has:
-              field: field
-              regex: "^fetch_add$"
-          - has:
-              field: value
-              pattern: $COUNTER
-              regex: "(^|[._])(next_(\\w+_)?(id|seq|serial|number)|\\w*_seq|seq|generation|\\w*_counter|issued\\w*|minted\\w*)$"
+    - pattern: self.$COUNTER += 1
+    - pattern: self.$COUNTER.fetch_add(1, $$$ORDERING)
+constraints:
+  COUNTER:
+    regex: "^(next_(\\w+_)?(id|seq|serial|number)|\\w*_seq|seq|generation|\\w*_counter|issued\\w*|minted\\w*)$"

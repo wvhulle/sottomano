@@ -10,11 +10,12 @@ pub enum WindowTitle {
     Titled(String),
 }
 
-impl From<Option<String>> for WindowTitle {
-    fn from(reported_title: Option<String>) -> Self {
-        match reported_title {
-            Some(title) if !title.is_empty() => WindowTitle::Titled(title),
-            _ => WindowTitle::Untitled,
+impl From<String> for WindowTitle {
+    fn from(reported_title: String) -> Self {
+        if reported_title.is_empty() {
+            WindowTitle::Untitled
+        } else {
+            WindowTitle::Titled(reported_title)
         }
     }
 }
@@ -25,11 +26,12 @@ pub enum WindowAppId {
     Reported(String),
 }
 
-impl From<Option<String>> for WindowAppId {
-    fn from(reported_app_id: Option<String>) -> Self {
-        match reported_app_id {
-            Some(app_id) if !app_id.is_empty() => WindowAppId::Reported(app_id),
-            _ => WindowAppId::Unreported,
+impl From<String> for WindowAppId {
+    fn from(reported_app_id: String) -> Self {
+        if reported_app_id.is_empty() {
+            WindowAppId::Unreported
+        } else {
+            WindowAppId::Reported(reported_app_id)
         }
     }
 }

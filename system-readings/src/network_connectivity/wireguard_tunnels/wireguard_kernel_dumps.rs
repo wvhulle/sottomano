@@ -114,7 +114,7 @@ fn kernel_peer(dump_line: &str, now: u64) -> Option<Peer> {
     let sent = ByteSize::b(dump_counter(&fields, 6)?);
     Some(Peer {
         public_key: reported(0)?,
-        endpoint: PeerEndpoint::from(reported(2)),
+        endpoint: reported(2).map_or(PeerEndpoint::Roaming, PeerEndpoint::At),
         allowed_ips: reported(3)
             .map(|allowed_ips| allowed_ips.split(',').map(ToOwned::to_owned).collect())
             .unwrap_or_default(),

@@ -2,19 +2,63 @@ id: rust-raw-integer-conversion
 language: rust
 rule:
   any:
-    - kind: call_expression
-      has:
-        field: function
-        regex: "^(u8|u16|u32|u64|u128|usize|i8|i16|i32|i64|i128|isize)::(try_)?from$"
-    - kind: call_expression
-      all:
-        - has:
-            field: function
-            regex: "^(Ok|Some)$"
-        - has:
-            field: arguments
-            has:
-              kind: call_expression
-              has:
-                field: function
-                regex: "^(u8|u16|u32|u64|u128|usize|i8|i16|i32|i64|i128|isize)::(try_)?from$"
+    - pattern: u8::from($VALUE)
+    - pattern: u8::try_from($VALUE)
+    - pattern: Ok(u8::from($VALUE))
+    - pattern: Ok(u8::try_from($VALUE))
+    - pattern: Some(u8::from($VALUE))
+    - pattern: u16::from($VALUE)
+    - pattern: u16::try_from($VALUE)
+    - pattern: Ok(u16::from($VALUE))
+    - pattern: Ok(u16::try_from($VALUE))
+    - pattern: Some(u16::from($VALUE))
+    - pattern: u32::from($VALUE)
+    - pattern: u32::try_from($VALUE)
+    - pattern: Ok(u32::from($VALUE))
+    - pattern: Ok(u32::try_from($VALUE))
+    - pattern: Some(u32::from($VALUE))
+    - pattern: u64::from($VALUE)
+    - pattern: u64::try_from($VALUE)
+    - pattern: Ok(u64::from($VALUE))
+    - pattern: Ok(u64::try_from($VALUE))
+    - pattern: Some(u64::from($VALUE))
+    - pattern: u128::from($VALUE)
+    - pattern: u128::try_from($VALUE)
+    - pattern: Ok(u128::from($VALUE))
+    - pattern: Ok(u128::try_from($VALUE))
+    - pattern: Some(u128::from($VALUE))
+    - pattern: usize::from($VALUE)
+    - pattern: usize::try_from($VALUE)
+    - pattern: Ok(usize::from($VALUE))
+    - pattern: Ok(usize::try_from($VALUE))
+    - pattern: Some(usize::from($VALUE))
+    - pattern: i8::from($VALUE)
+    - pattern: i8::try_from($VALUE)
+    - pattern: Ok(i8::from($VALUE))
+    - pattern: Ok(i8::try_from($VALUE))
+    - pattern: Some(i8::from($VALUE))
+    - pattern: i16::from($VALUE)
+    - pattern: i16::try_from($VALUE)
+    - pattern: Ok(i16::from($VALUE))
+    - pattern: Ok(i16::try_from($VALUE))
+    - pattern: Some(i16::from($VALUE))
+    - pattern: i32::from($VALUE)
+    - pattern: i32::try_from($VALUE)
+    - pattern: Ok(i32::from($VALUE))
+    - pattern: Ok(i32::try_from($VALUE))
+    - pattern: Some(i32::from($VALUE))
+    - pattern: i64::from($VALUE)
+    - pattern: i64::try_from($VALUE)
+    - pattern: Ok(i64::from($VALUE))
+    - pattern: Ok(i64::try_from($VALUE))
+    - pattern: Some(i64::from($VALUE))
+    - pattern: i128::from($VALUE)
+    - pattern: i128::try_from($VALUE)
+    - pattern: Ok(i128::from($VALUE))
+    - pattern: Ok(i128::try_from($VALUE))
+    - pattern: Some(i128::from($VALUE))
+    - pattern: isize::from($VALUE)
+    - pattern: isize::try_from($VALUE)
+    - pattern: Ok(isize::from($VALUE))
+    - pattern: Ok(isize::try_from($VALUE))
+    - pattern: Some(isize::from($VALUE))

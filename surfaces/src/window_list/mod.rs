@@ -93,11 +93,11 @@ pub enum WindowInspection {
     Idle,
 }
 
-impl From<Option<&HoverTarget>> for WindowInspection {
-    fn from(hovered_target: Option<&HoverTarget>) -> Self {
+impl From<&HoverTarget> for WindowInspection {
+    fn from(hovered_target: &HoverTarget) -> Self {
         match hovered_target {
-            Some(HoverTarget::Window(window)) => WindowInspection::Inspecting(*window),
-            Some(_) | None => WindowInspection::Idle,
+            HoverTarget::Window(window) => WindowInspection::Inspecting(*window),
+            _ => WindowInspection::Idle,
         }
     }
 }

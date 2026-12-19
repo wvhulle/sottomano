@@ -51,6 +51,15 @@ pub enum FocusedWindowIdentity {
     NoFocusedWindow,
 }
 
+impl From<&CompositorWindow> for FocusedWindowIdentity {
+    fn from(focused_window: &CompositorWindow) -> Self {
+        FocusedWindowIdentity::Window {
+            window_id: focused_window.id,
+            owner: FocusedWindowOwner::from(focused_window),
+        }
+    }
+}
+
 impl From<&CompositorWindow> for FocusedWindowOwner {
     fn from(compositor_window: &CompositorWindow) -> Self {
         let window_app_id = compositor_window.app_id.clone();
@@ -63,18 +72,6 @@ impl From<&CompositorWindow> for FocusedWindowOwner {
                 WindowAppId::Reported(app_id) => Self::AppOnly { app_id },
                 WindowAppId::Unreported => Self::Unidentified,
             },
-        }
-    }
-}
-
-impl From<Option<&CompositorWindow>> for FocusedWindowIdentity {
-    fn from(focused_window: Option<&CompositorWindow>) -> Self {
-        match focused_window {
-            Some(focused_window) => Self::Window {
-                window_id: focused_window.id,
-                owner: FocusedWindowOwner::from(focused_window),
-            },
-            None => Self::NoFocusedWindow,
         }
     }
 }

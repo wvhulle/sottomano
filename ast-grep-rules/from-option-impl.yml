@@ -1,0 +1,13 @@
+id: from-option-impl
+language: rust
+severity: error
+message: "`From<Option<_>>` for `$TARGET` turns an absence into a variant after the fact, away from where its meaning is known."
+labels:
+  TARGET:
+    style: primary
+    message: build this variant where the value is read
+note: "Let the producer return the enum, or decide at the read site with map_or(Target::Absent, Target::from) next to a From for the present value. For serde, implement Deserialize on the enum instead of serde(from = \"Option<_>\")."
+rule:
+  any:
+    - pattern: "impl From<Option<$INNER>> for $TARGET { $$$BODY }"
+    - pattern: "impl<$$$GENERICS> From<Option<$INNER>> for $TARGET { $$$BODY }"

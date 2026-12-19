@@ -377,7 +377,9 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
             .output_windows
             .follow_window_inspection(
                 &self.compositor,
-                WindowInspection::from(hovered_target.as_ref()),
+                hovered_target
+                    .as_ref()
+                    .map_or(WindowInspection::Idle, WindowInspection::from),
                 &self.config,
                 self.clock,
             )

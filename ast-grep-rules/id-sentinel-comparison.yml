@@ -6,24 +6,33 @@ labels:
   ID:
     style: primary
     message: decode this sentinel where the value is read
-note: "Turn the protocol's sentinel into an enum variant or a failing TryFrom where the value enters (ProcessParent::Kernel, ContainerInitProcess::Absent, NotificationReplacement::Fresh), then match on it."
+note: "Turn the protocol's sentinel into an enum variant or a failing TryFrom where the value enters (ProcessParent::Kernel, ContainerInitProcess::Absent, NotificationReplacement::Fresh), or match the literal as a pattern where the value is decoded."
 rule:
-  kind: binary_expression
   all:
-    - has:
-        field: operator
-        regex: "^(==|!=|<|<=|>|>=)$"
     - any:
-        - has:
-            field: left
-            pattern: $ID
-            regex: "(^|[._])(id|pid|uid|gid|serial|\\w+_id|\\w+_pid|\\w+_uid)$"
-        - has:
-            field: right
-            pattern: $ID
-            regex: "(^|[._])(id|pid|uid|gid|serial|\\w+_id|\\w+_pid|\\w+_uid)$"
-    - has:
-        kind: integer_literal
+        - pattern: $FIRST == $SECOND
+        - pattern: $FIRST != $SECOND
+        - pattern: $FIRST > $SECOND
+        - pattern: $FIRST >= $SECOND
+        - pattern: $FIRST < $SECOND
+        - pattern: $FIRST <= $SECOND
+    - any:
+        - all:
+            - has:
+                field: right
+                kind: integer_literal
+            - has:
+                field: left
+                pattern: $ID
+                regex: "(^|[._*])(id|pid|uid|gid|serial|\\w+_id|\\w+_pid|\\w+_uid)$"
+        - all:
+            - has:
+                field: left
+                kind: integer_literal
+            - has:
+                field: right
+                pattern: $ID
+                regex: "(^|[._*])(id|pid|uid|gid|serial|\\w+_id|\\w+_pid|\\w+_uid)$"
   not:
     inside:
       matches: rust-trait-implementation

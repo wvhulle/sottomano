@@ -182,7 +182,8 @@ async fn wireguard_profile(
         .iter()
         .map(|peer_section| WireguardPeerSettings {
             public_key: settings_text(peer_section, "public-key").unwrap_or_default(),
-            endpoint: PeerEndpoint::from(settings_text(peer_section, "endpoint")),
+            endpoint: settings_text(peer_section, "endpoint")
+                .map_or(PeerEndpoint::Roaming, PeerEndpoint::At),
             allowed_ips: prop::<Vec<String>>(peer_section, "allowed-ips").unwrap_or_default(),
         })
         .collect();

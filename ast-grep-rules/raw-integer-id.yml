@@ -16,29 +16,22 @@ rule:
     - kind: parameter
     - kind: const_item
   all:
-    - any:
-        - has:
-            field: name
-            pattern: $NAME
-        - has:
-            field: pattern
-            pattern: $NAME
-    - any:
-        - has:
-            field: name
-            regex: "^(id|pid|uid|gid|serial)s?$|_(id|pid|uid|gid|serial)s?$|^(ID|PID|UID|SERIAL)$|_(ID|PID|UID|SERIAL)$"
-        - has:
-            field: pattern
-            regex: "^(id|pid|uid|gid|serial)s?$|_(id|pid|uid|gid|serial)s?$"
     - has:
         field: type
         any:
-          - kind: primitive_type
-            regex: "^[iu](8|16|32|64|128|size)$"
+          - matches: rust-integer-type
           - has:
-              kind: primitive_type
-              regex: "^[iu](8|16|32|64|128|size)$"
+              matches: rust-integer-type
               stopBy: end
+    - any:
+        - has:
+            field: name
+            pattern: $NAME
+            regex: "^(id|pid|uid|gid|serial)s?$|_(id|pid|uid|gid|serial)s?$|^(ID|PID|UID|SERIAL)$|_(ID|PID|UID|SERIAL)$"
+        - has:
+            field: pattern
+            pattern: $NAME
+            regex: "^(id|pid|uid|gid|serial)s?$|_(id|pid|uid|gid|serial)s?$"
   not:
     any:
       - inside:

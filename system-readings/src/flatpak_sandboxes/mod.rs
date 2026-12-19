@@ -336,8 +336,14 @@ fn running_sandboxes_in(
                         );
                     })
                     .ok()
-                    .into(),
-                memory_in_use: unit_memory_of_process(sandbox_pid).into(),
+                    .map_or(
+                        ContainerStartTime::Unrecorded,
+                        ContainerStartTime::StartedAt,
+                    ),
+                memory_in_use: unit_memory_of_process(sandbox_pid).map_or(
+                    ContainerMemoryUse::Unaccounted,
+                    ContainerMemoryUse::Measured,
+                ),
             })
         })
         .collect();
