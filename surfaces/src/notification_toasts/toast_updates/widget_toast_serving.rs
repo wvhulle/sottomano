@@ -1,16 +1,16 @@
-use std::{iter, mem, time::SystemTime};
+use std::{iter, mem};
 
 use iced::Task;
 use sottomano_app_integration::terminal::WindowProcesses;
 use sottomano_system_readings::{
-    desktop_notifications::notification_data::{NotificationBody, close_reason},
+    desktop_notifications::notification_data::{CloseReason, NotificationBody},
     desktop_windows_apps::window_edge_placement::Placement,
 };
 use sottomano_toml_config::Config;
 
 use super::super::{
     NotificationLayer, SnoozedOngoingToast, ToastAdmission,
-    toast_lifecycle::{ToastContent, ToastKind},
+    toast_lifecycle::{Notification, ToastContent, ToastKind},
 };
 use crate::{
     background_runtime::clock::Clock,
@@ -18,6 +18,7 @@ use crate::{
         ToastLayerHost,
         announced_change::{ChangeSinceScan, ChangeToastRequest},
         ongoing_toast::{OngoingKey, OngoingToast},
+        toast_identity::ToastId,
         toast_requests::ToastRequests,
     },
 };
@@ -55,7 +56,7 @@ impl<Routed: ToastLayerHost> NotificationLayer<Routed> {
             .into_iter()
             .filter(|sample| sample.change_since(&previous_changes) == ChangeSinceScan::Changed)
             .map(|sample| {
-                let announcement = self.change_announcement_content(sample, clock.wall);
+                let announcement = ToastContent::change_announcement(sample, clock.wall);
                 self.admit(announcement, placement, window_processes, config, clock)
             })
             .collect();
@@ -78,16 +79,16 @@ impl<Routed: ToastLayerHost> NotificationLayer<Routed> {
                 .iter()
                 .any(|toast| toast.key == snoozed.key && toast.severity <= snoozed.snoozed_at)
         });
-        let cleared: Vec<u32> = self
+        let cleared: Vec<ToastId> = self
             .showing()
             .filter(|toast| {
                 matches!(&toast.kind, ToastKind::Ongoing { key: shown, .. }
                     if matches!(shown, OngoingKey::Sample(_) | OngoingKey::SampleDetail { .. })
                         && !active.iter().any(|toast| toast.key == *shown))
             })
-            .map(|toast| toast.data.id)
+            .map(|toast| toast.id.clone())
             .collect();
-        let closed = self.close_all(cleared, close_reason::CLOSED_BY_CALL, config, clock.instant);
+        let closed = self.close_all(cleared, CloseReason::ClosedByCall, config, clock.instant);
         self.live.iter_mut().for_each(|notif| {
             if let ToastKind::Ongoing {
                 key,
@@ -122,36 +123,20 @@ impl<Routed: ToastLayerHost> NotificationLayer<Routed> {
     }
 
     pub(super) fn ongoing_content(&self, mut toast: OngoingToast<Routed>) -> ToastContent<Routed> {
-        let shown = self
+        if let Some(since) = self
             .showing()
             .find(|notif| notif.ongoing_key() == Some(&toast.key))
-            .map(|toast| (toast.data.id, toast.ongoing_since()));
-        let toast_id = match shown {
-            Some((id, since)) => {
-                toast.since = since.unwrap_or(toast.since);
-                id
-            }
-            None => self.fresh_shell_toast_id(),
-        };
-        ToastContent::ongoing(toast, toast_id)
+            .and_then(Notification::ongoing_since)
+        {
+            toast.since = since;
+        }
+        ToastContent::ongoing(toast)
     }
 
-    fn change_announcement_content(
-        &self,
-        sample: ChangeToastRequest<Routed>,
-        announced_at: SystemTime,
-    ) -> ToastContent<Routed> {
-        let toast_id = self
-            .showing()
-            .find(|notif| notif.announced_indicator() == Some(&sample.indicator))
-            .map_or_else(|| self.fresh_shell_toast_id(), |toast| toast.data.id);
-        ToastContent::change_announcement(sample, toast_id, announced_at)
-    }
-
-    pub(super) fn snooze_ongoing_toast(&mut self, toast_id: u32) {
+    pub(super) fn snooze_ongoing_toast(&mut self, toast_id: &ToastId) {
         let snoozed = self
             .showing()
-            .find(|toast| toast.data.id == toast_id)
+            .find(|toast| toast.id == *toast_id)
             .and_then(|toast| match &toast.kind {
                 ToastKind::Ongoing { key, .. } => Some(SnoozedOngoingToast {
                     key: key.clone(),

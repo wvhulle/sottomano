@@ -7,6 +7,7 @@ pub mod toast_body;
 pub mod toast_card;
 pub mod toast_card_backdrop;
 pub mod toast_chimes;
+pub mod toast_identity;
 pub mod toast_lifecycle;
 pub mod toast_messages;
 pub mod toast_notice;
@@ -37,7 +38,8 @@ use sottomano_compositor_model::{
 };
 use sottomano_system_readings::{
     desktop_notifications::{
-        freedesktop_notification_server::NotificationSignals, notification_data::NotificationData,
+        freedesktop_notification_server::NotificationSignals,
+        notification_data::{NotificationData, NotificationId},
     },
     desktop_windows_apps::window_edge_placement::Placement,
     theme_icons::icon_requests::IconRequest,
@@ -62,7 +64,7 @@ use crate::{
     notification_toasts::{
         announced_change::ChangeToastRequest,
         ongoing_toast::OngoingKey,
-        toast_lifecycle::ToastSender,
+        toast_identity::ToastId,
         toast_messages::{NotificationMessage, ToastLifecycleMessage},
         typing_under_cards::CardBackgroundFade,
     },
@@ -128,15 +130,20 @@ enum SignalConnection {
     Connected(NotificationSignals),
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 enum HoveredToast {
     Unhovered,
-    Hovered(u32),
+    Hovered(ToastId),
+}
+
+struct HeldNotification {
+    id: NotificationId,
+    data: NotificationData,
 }
 
 enum ToastAdmission {
     Showing,
-    HoldingForQuietHours { held: Vec<NotificationData> },
+    HoldingForQuietHours { held: Vec<HeldNotification> },
 }
 
 pub struct NotificationLayer<Routed> {
@@ -144,7 +151,6 @@ pub struct NotificationLayer<Routed> {
     pub settings: NotificationSettings,
     admission: ToastAdmission,
     pub live: Vec<Notification<Routed>>,
-    next_seq: u64,
     hovered: HoveredToast,
     reply_focus: ReplyFocus,
     snoozed: Vec<SnoozedOngoingToast>,
@@ -158,7 +164,6 @@ impl<Routed> Default for NotificationLayer<Routed> {
             settings: NotificationSettings::default(),
             admission: ToastAdmission::Showing,
             live: Vec::new(),
-            next_seq: 0,
             hovered: HoveredToast::Unhovered,
             reply_focus: ReplyFocus::default(),
             snoozed: Vec::new(),
@@ -217,18 +222,15 @@ impl<Routed: Clone> NotificationLayer<Routed> {
         let mut ordered: Vec<&Notification<Routed>> = self
             .live
             .iter()
+            .rev()
             .filter(|toast| toast.place.assigned_output() == Some(output))
             .collect();
-        ordered.sort_by_key(|notif| {
-            Reverse((
-                matches!(notif.place.anchor, ToastAnchor::Window { .. }),
-                notif.seq,
-            ))
-        });
+        ordered
+            .sort_by_key(|notif| Reverse(matches!(notif.place.anchor, ToastAnchor::Window { .. })));
         let toasts = ordered
             .into_iter()
             .map(|notif| AnchoredToast {
-                id: notif.data.id,
+                id: notif.id.clone(),
                 anchor: notif.place.anchor,
                 card: reveal(
                     ToastCard::new(
@@ -295,20 +297,13 @@ impl<Routed: Clone> NotificationLayer<Routed> {
             .filter(|notif| notif.presence() == ToastPresence::Shown)
     }
 
-    fn toast_sender_by_id(&self, id: u32) -> Option<ToastSender> {
-        self.live
-            .iter()
-            .find(|notif| notif.data.id == id)
-            .map(Notification::toast_sender)
-    }
-
-    fn anchored_window_id(&self, id: u32, placement: &Placement) -> Option<WindowId> {
-        let notif = self.showing().find(|toast| toast.data.id == id)?;
+    fn anchored_window_id(&self, id: &ToastId, placement: &Placement) -> Option<WindowId> {
+        let notif = self.showing().find(|toast| toast.id == *id)?;
         notif.place.window.open_in(placement)
     }
 
-    fn routed_message_for(&self, toast_id: u32, action_key: &str) -> Option<Routed> {
-        let notif = self.showing().find(|toast| toast.data.id == toast_id)?;
+    fn routed_message_for(&self, toast_id: &ToastId, action_key: &str) -> Option<Routed> {
+        let notif = self.showing().find(|toast| toast.id == *toast_id)?;
         if action_key == DEFAULT_ACTION {
             return match &notif.body_click {
                 BodyClick::Shell(message) => Some(message.as_ref().clone()),
@@ -322,8 +317,10 @@ impl<Routed: Clone> NotificationLayer<Routed> {
                 .parse::<usize>()
                 .inspect_err(|parse_failure| {
                     tracing::warn!(
-                        "notification toasts: action key {action_key} of toast {toast_id} is not \
-                         an index: {parse_failure}"
+                        action_key,
+                        toast = ?toast_id,
+                        error = %parse_failure,
+                        "notification toasts: action key is not an index"
                     );
                 })
                 .ok()
@@ -331,9 +328,5 @@ impl<Routed: Clone> NotificationLayer<Routed> {
                 .cloned(),
             ToastKind::Event { .. } => None,
         }
-    }
-
-    fn fresh_shell_toast_id(&self) -> u32 {
-        u32::MAX - u32::try_from(self.next_seq).expect("a session shows fewer than u32::MAX toasts")
     }
 }

@@ -14,7 +14,9 @@ use sottomano_system_readings::desktop_notifications::{
 use sottomano_toml_config::{friendly_duration::friendly_duration_text, severity::Severity};
 
 use super::super::{NotificationLayer, toast_lifecycle::ToastContent};
-use crate::notification_toasts::{ToastLayerHost, ongoing_toast::ToastBody};
+use crate::notification_toasts::{
+    ToastLayerHost, ongoing_toast::ToastBody, toast_identity::ToastId,
+};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum CommandOutcome {
@@ -73,8 +75,15 @@ impl<Routed: ToastLayerHost> NotificationLayer<Routed> {
                 window_action("quit", "Quit"),
             ],
             window_id_hint: SenderWindowHint::TerminalShell(shell_pid),
-            ..NotificationData::shell_notification(self.fresh_shell_toast_id(), summary)
+            ..NotificationData::shell_notification(summary)
         };
-        ToastContent::finished_command(data, raised_at)
+        ToastContent::finished_command(
+            ToastId::FinishedCommand {
+                shell: shell_pid,
+                command_line: finished.command_line.clone(),
+            },
+            data,
+            raised_at,
+        )
     }
 }

@@ -4,6 +4,8 @@ use pulldown_cmark::{Event, Parser, html::push_html};
 use serde::{Deserialize, Serialize};
 use zbus::{Type, Variant};
 
+use crate::notification_ids::NotificationId;
+
 pub mod toast_hint_names {
     pub const STACK_TAG: &str = "x-dunst-stack-tag";
     pub const PROGRESS_PERCENT: &str = "value";
@@ -283,7 +285,7 @@ pub trait WindowNotifications {
         body: &str,
         actions: &[NotificationActionChoice],
         hints: HashMap<&str, Variant<'_>>,
-    ) -> zbus::Result<u32>;
+    ) -> zbus::Result<NotificationId>;
 
     fn close_tagged(&self, program: &str, tag: &str) -> zbus::Result<()>;
 }

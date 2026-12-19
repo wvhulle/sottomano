@@ -14,7 +14,7 @@ use super::super::{
 };
 use crate::{
     background_runtime::clock::Clock,
-    notification_toasts::{ToastLayerHost, toast_notice::ToastNotice},
+    notification_toasts::{ToastLayerHost, toast_identity::ToastId, toast_notice::ToastNotice},
 };
 
 impl<Routed: ToastLayerHost> NotificationLayer<Routed> {
@@ -32,37 +32,36 @@ impl<Routed: ToastLayerHost> NotificationLayer<Routed> {
         let shown: Vec<Task<Routed>> = notices
             .into_iter()
             .map(|notice| {
-                let notice_toast = self.shell_notice_content(notice, clock.wall);
+                let notice_toast = shell_notice_content(notice, clock.wall);
                 self.admit(notice_toast, placement, window_processes, config, clock)
             })
             .collect();
         Task::batch(shown)
     }
+}
 
-    fn shell_notice_content<Interaction>(
-        &self,
-        notice: ToastNotice<Interaction>,
-        noticed_at: SystemTime,
-    ) -> ToastContent<Routed>
-    where
-        Routed: From<Interaction>,
-    {
-        let toast_id = self.fresh_shell_toast_id();
-        let data = NotificationData {
-            body: NotificationBody::from(&notice.body),
-            category: notice.category,
-            sound_request: notice.sound,
-            ..NotificationData::shell_notification(toast_id, notice.summary_text)
-        };
-        ToastContent {
-            data,
-            kind: ToastKind::Event {
-                at: noticed_at,
-                source: EventSource::ShellNotice {
-                    glyph: notice.glyph,
-                },
+fn shell_notice_content<Routed, Interaction>(
+    notice: ToastNotice<Interaction>,
+    noticed_at: SystemTime,
+) -> ToastContent<Routed>
+where
+    Routed: From<Interaction>,
+{
+    let data = NotificationData {
+        body: NotificationBody::from(&notice.body),
+        category: notice.category,
+        sound_request: notice.sound,
+        ..NotificationData::shell_notification(notice.summary_text)
+    };
+    ToastContent {
+        id: ToastId::ShellNotice(notice.summary_text.to_owned()),
+        data,
+        kind: ToastKind::Event {
+            at: noticed_at,
+            source: EventSource::ShellNotice {
+                glyph: notice.glyph,
             },
-            body_click: BodyClick::Shell(Box::new(Routed::from(notice.on_body_clicked))),
-        }
+        },
+        body_click: BodyClick::Shell(Box::new(Routed::from(notice.on_body_clicked))),
     }
 }

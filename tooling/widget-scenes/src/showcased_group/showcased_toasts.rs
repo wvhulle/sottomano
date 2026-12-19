@@ -7,7 +7,9 @@ use sottomano_compositor_model::{
     compositor_window_facts::{TileViewPosition, WindowFocus},
     compositor_window_state::CompositorWindowState,
 };
-use sottomano_system_readings::desktop_notifications::notification_data::NotificationData;
+use sottomano_system_readings::desktop_notifications::notification_data::{
+    NotificationData, NotificationId,
+};
 
 use crate::showcase_message::ShowcaseInteraction;
 
@@ -15,9 +17,15 @@ const TERMINAL_PADDING_PX: f32 = 10.0;
 const WINDOW_CORNER_RADIUS_PX: f32 = 8.0;
 const FOCUS_RING_WIDTH_PX: f32 = 3.0;
 
+#[derive(Debug, Clone)]
+pub struct OpeningToast {
+    pub id: NotificationId,
+    pub data: NotificationData,
+}
+
 pub struct ShowcasedToasts {
     pub compositor: CompositorWindowState,
-    pub opening: Vec<NotificationData>,
+    pub opening: Vec<OpeningToast>,
     pub terminal_scrollback: &'static [TerminalLine],
 }
 

@@ -1,13 +1,16 @@
 use iced::Rectangle;
 use sottomano_system_readings::desktop_notifications::{
     freedesktop_notification_server::NotificationSignals,
-    notification_data::{NotificationData, ServerEvent},
+    notification_data::{NotificationData, NotificationId, ServerEvent},
 };
 
 use crate::{
     background_runtime::layer_surfaces::ActivationTokenOutcome,
     hover_cards::{IndicatorKey, PointerPresence},
-    notification_toasts::toast_preferences::{AlertSound, QuietPhase, ToastArrangement},
+    notification_toasts::{
+        toast_identity::ToastId,
+        toast_preferences::{AlertSound, QuietPhase, ToastArrangement},
+    },
 };
 
 #[derive(Debug, Clone)]
@@ -21,7 +24,10 @@ pub enum ReplyMessage {
 #[derive(Debug, Clone)]
 pub enum NotificationMessage {
     Connected(NotificationSignals),
-    Served(Box<NotificationData>),
+    Served {
+        id: NotificationId,
+        data: Box<NotificationData>,
+    },
     Activation(ToastActivationMessage),
     Lifecycle(ToastLifecycleMessage),
     Preference(ToastPreferenceMessage),
@@ -38,45 +44,45 @@ pub enum ToastPreferenceMessage {
 
 #[derive(Debug, Clone)]
 pub enum ToastActivationMessage {
-    BodyClicked(u32),
+    BodyClicked(ToastId),
     ActionClicked {
-        id: u32,
+        id: ToastId,
         key: String,
     },
     DefaultActivated {
-        id: u32,
+        id: ToastId,
         token: ActivationTokenOutcome,
     },
 }
 
 #[derive(Debug, Clone)]
 pub enum ToastLifecycleMessage {
-    CloseRequested(u32),
+    CloseRequested(ToastId),
     CloseTagged {
         program: String,
         tag: String,
     },
     SenderLeft(String),
     HoverChanged {
-        id: u32,
+        id: ToastId,
         pointer_presence: PointerPresence,
     },
-    Dismiss(u32),
+    Dismiss(ToastId),
     MuteIndicator(IndicatorKey),
     TogglePanelPin(IndicatorKey),
     Reply {
-        id: u32,
+        id: ToastId,
         message: ReplyMessage,
     },
-    OpenFile(u32),
-    CopyFilePath(u32),
+    OpenFile(ToastId),
+    CopyFilePath(ToastId),
     ExpiryDue,
     CardsLaidOut {
         output: String,
         toast_cards: Vec<Rectangle>,
     },
     CardsSettled {
-        toast_ids: Vec<u32>,
+        toast_ids: Vec<ToastId>,
     },
 }
 
@@ -95,9 +101,9 @@ impl From<ToastLifecycleMessage> for NotificationMessage {
 impl From<ServerEvent> for NotificationMessage {
     fn from(event: ServerEvent) -> Self {
         match event {
-            ServerEvent::Notify(data) => Self::Served(data),
+            ServerEvent::Notify { id, data } => Self::Served { id, data },
             ServerEvent::CloseRequested(id) => {
-                Self::Lifecycle(ToastLifecycleMessage::CloseRequested(id))
+                Self::Lifecycle(ToastLifecycleMessage::CloseRequested(ToastId::Bus(id)))
             }
             ServerEvent::CloseTagged { program, tag } => {
                 Self::Lifecycle(ToastLifecycleMessage::CloseTagged { program, tag })

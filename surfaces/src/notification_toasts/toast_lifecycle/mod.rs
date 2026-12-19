@@ -10,7 +10,7 @@ use iced::{
     time::{Duration, Instant},
 };
 use sottomano_system_readings::desktop_notifications::notification_data::{
-    NotificationData, close_reason,
+    CloseReason, NotificationData,
 };
 use sottomano_toml_config::{Config, notification_toasts::ToastCardConfig};
 
@@ -24,6 +24,7 @@ use crate::{
     notification_toasts::{
         announced_change::ChangeToastRequest,
         ongoing_toast::{OngoingKey, OngoingToast},
+        toast_identity::ToastId,
     },
 };
 
@@ -44,12 +45,13 @@ impl ExitPace {
     }
 }
 
-impl From<u32> for ExitPace {
-    fn from(close_reason: u32) -> Self {
-        if close_reason == close_reason::DISMISSED {
-            Self::Dismissed
-        } else {
-            Self::Faded
+impl From<CloseReason> for ExitPace {
+    fn from(close_reason: CloseReason) -> Self {
+        match close_reason {
+            CloseReason::Dismissed => Self::Dismissed,
+            CloseReason::Expired | CloseReason::ClosedByCall | CloseReason::Undefined => {
+                Self::Faded
+            }
         }
     }
 }
@@ -76,12 +78,6 @@ pub enum EventSource {
 pub enum ToastPresence {
     Shown,
     Withdrawing,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum ToastSender {
-    DbusClient,
-    Shell,
 }
 
 pub enum ToastKind<Routed> {
@@ -116,6 +112,7 @@ impl<Routed> ToastKind<Routed> {
 }
 
 pub struct ToastContent<Routed> {
+    pub id: ToastId,
     pub data: NotificationData,
     pub kind: ToastKind<Routed>,
     pub body_click: BodyClick<Routed>,
@@ -123,11 +120,13 @@ pub struct ToastContent<Routed> {
 
 impl<Routed> ToastContent<Routed> {
     pub(super) fn shell_failure(
+        id: ToastId,
         data: NotificationData,
         on_body_clicked: Routed,
         at: SystemTime,
     ) -> Self {
         Self {
+            id,
             data,
             kind: ToastKind::Event {
                 at,
@@ -137,8 +136,9 @@ impl<Routed> ToastContent<Routed> {
         }
     }
 
-    pub(super) fn finished_command(data: NotificationData, at: SystemTime) -> Self {
+    pub(super) fn finished_command(id: ToastId, data: NotificationData, at: SystemTime) -> Self {
         Self {
+            id,
             data,
             kind: ToastKind::Event {
                 at,
@@ -148,13 +148,10 @@ impl<Routed> ToastContent<Routed> {
         }
     }
 
-    pub(super) fn change_announcement(
-        sample: ChangeToastRequest<Routed>,
-        toast_id: u32,
-        at: SystemTime,
-    ) -> Self {
+    pub(super) fn change_announcement(sample: ChangeToastRequest<Routed>, at: SystemTime) -> Self {
         Self {
-            data: sample.toast_notification_data(toast_id),
+            id: ToastId::ChangeAnnouncement(sample.indicator.clone()),
+            data: sample.toast_notification_data(),
             kind: ToastKind::Event {
                 at,
                 source: EventSource::ChangeAnnouncement {
@@ -166,9 +163,10 @@ impl<Routed> ToastContent<Routed> {
         }
     }
 
-    pub(super) fn ongoing(toast: OngoingToast<Routed>, toast_id: u32) -> Self {
+    pub(super) fn ongoing(toast: OngoingToast<Routed>) -> Self {
         Self {
-            data: toast.toast_notification_data(toast_id),
+            id: ToastId::Ongoing(toast.key.clone()),
+            data: toast.toast_notification_data(),
             kind: ToastKind::Ongoing {
                 key: toast.key,
                 since: toast.since,
@@ -191,13 +189,13 @@ pub(super) struct CardStart {
 }
 
 pub struct Notification<Routed> {
+    pub id: ToastId,
     pub data: NotificationData,
     pub kind: ToastKind<Routed>,
     pub body_click: BodyClick<Routed>,
     pub icons: CardIcons,
     pub(super) place: ToastPlacement,
     pub(super) countdown: Countdown,
-    pub(super) seq: u64,
     pub(super) reply_draft: String,
     pub(super) chime: Chime,
     visibility: Animation<bool>,
@@ -207,6 +205,7 @@ pub struct Notification<Routed> {
 impl<Routed> Notification<Routed> {
     pub(super) fn appearing(
         ToastContent {
+            id,
             data,
             kind,
             body_click,
@@ -216,19 +215,18 @@ impl<Routed> Notification<Routed> {
             countdown,
             chime,
         }: CardStart,
-        seq: u64,
         place: ToastPlacement,
         config: &Config,
         now: Instant,
     ) -> Self {
         Self {
+            id,
             data,
             kind,
             body_click,
             icons,
             place,
             countdown,
-            seq,
             reply_draft: String::new(),
             chime,
             visibility: appearing(now, config),
@@ -242,6 +240,7 @@ impl<Routed> Notification<Routed> {
             data,
             kind,
             body_click,
+            ..
         }: ToastContent<Routed>,
         icons: CardIcons,
         countdown: Countdown,
@@ -266,26 +265,6 @@ impl<Routed> Notification<Routed> {
         match &self.kind {
             ToastKind::Ongoing { since, .. } => Some(*since),
             ToastKind::Event { .. } => None,
-        }
-    }
-
-    pub(super) fn announced_indicator(&self) -> Option<&IndicatorKey> {
-        match &self.kind {
-            ToastKind::Event {
-                source: EventSource::ChangeAnnouncement { indicator, .. },
-                ..
-            } => Some(indicator),
-            ToastKind::Event { .. } | ToastKind::Ongoing { .. } => None,
-        }
-    }
-
-    pub(super) fn toast_sender(&self) -> ToastSender {
-        match self.kind {
-            ToastKind::Event {
-                source: EventSource::DbusClient,
-                ..
-            } => ToastSender::DbusClient,
-            ToastKind::Event { .. } | ToastKind::Ongoing { .. } => ToastSender::Shell,
         }
     }
 

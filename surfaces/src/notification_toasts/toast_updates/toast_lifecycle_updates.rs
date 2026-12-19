@@ -1,5 +1,5 @@
 use iced::{Task, time::Instant, window::Id};
-use sottomano_system_readings::desktop_notifications::notification_data::close_reason;
+use sottomano_system_readings::desktop_notifications::notification_data::CloseReason;
 use sottomano_toml_config::Config;
 
 use super::super::{HoveredToast, NotificationLayer};
@@ -9,7 +9,9 @@ use crate::{
         HoverCardMessage, PointerPresence, PopupMessage,
         hover_card_body::shown_hover_card::AlertWatch,
     },
-    notification_toasts::{ToastLayerHost, toast_messages::ToastLifecycleMessage},
+    notification_toasts::{
+        ToastLayerHost, toast_identity::ToastId, toast_messages::ToastLifecycleMessage,
+    },
 };
 
 impl<Routed: ToastLayerHost> NotificationLayer<Routed> {
@@ -45,8 +47,8 @@ impl<Routed: ToastLayerHost> NotificationLayer<Routed> {
                 Task::done(Routed::from(PopupMessage::TogglePanelPin(indicator)))
             }
             ToastLifecycleMessage::Dismiss(id) => {
-                self.snooze_ongoing_toast(id);
-                self.close_all([id], close_reason::DISMISSED, config, clock.instant)
+                self.snooze_ongoing_toast(&id);
+                self.close_all([id], CloseReason::Dismissed, config, clock.instant)
             }
             ToastLifecycleMessage::CloseRequested(id) => {
                 self.close_by_call(vec![id], config, clock.instant)
@@ -66,7 +68,7 @@ impl<Routed: ToastLayerHost> NotificationLayer<Routed> {
             ToastLifecycleMessage::OpenFile(id) => {
                 self.open_previewed_file(id, config, clock.instant)
             }
-            ToastLifecycleMessage::CopyFilePath(id) => self.copy_previewed_file_path(id),
+            ToastLifecycleMessage::CopyFilePath(id) => self.copy_previewed_file_path(&id),
             ToastLifecycleMessage::CardsSettled { toast_ids } => {
                 self.ring_settled_chimes(&toast_ids)
             }
@@ -84,15 +86,15 @@ impl<Routed: ToastLayerHost> NotificationLayer<Routed> {
 
     fn close_by_call(
         &mut self,
-        toast_ids: Vec<u32>,
+        toast_ids: Vec<ToastId>,
         config: &Config,
         now: Instant,
     ) -> Task<Routed> {
         let held_drops: Vec<Task<Routed>> = toast_ids
             .iter()
-            .map(|&toast_id| self.drop_held(toast_id))
+            .map(|toast_id| self.drop_held(toast_id))
             .collect();
-        let shown_closes = self.close_all(toast_ids, close_reason::CLOSED_BY_CALL, config, now);
+        let shown_closes = self.close_all(toast_ids, CloseReason::ClosedByCall, config, now);
         Task::batch(held_drops.into_iter().chain([shown_closes]))
     }
 }

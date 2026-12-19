@@ -29,6 +29,7 @@ use super::{
 use crate::{
     desktop_panels::region_reporter::{PointerInput, RegionRoles},
     notification_toasts::{
+        toast_identity::ToastId,
         toast_messages::{NotificationMessage, ToastLifecycleMessage},
         typing_under_cards::CardBackgroundFade,
     },
@@ -65,7 +66,7 @@ impl<'view> WindowAnchoredToasts<'view> {
                 reveal_motion: MotionState::Settled,
             },
             |mut toasts, toast| {
-                toasts.ids.push(toast.id);
+                toasts.ids.push(toast.id.clone());
                 toasts.anchors.push(toast.anchor);
                 toasts.cards.push(toast.card);
                 match toast.motion {
@@ -88,8 +89,8 @@ pub struct WindowAnchoredToasts<'view> {
     output: String,
     panel_clearance: Padding,
     card_roles: RegionRoles,
-    ids: Vec<u32>,
-    settled_ids: Vec<u32>,
+    ids: Vec<ToastId>,
+    settled_ids: Vec<ToastId>,
     anchors: Vec<ToastAnchor>,
     cards: Vec<Element<'view, NotificationMessage>>,
     background_fade: CardBackgroundFade,
@@ -104,7 +105,7 @@ struct FieldState {
     drift: Drifts,
     last_redraw: LastRedraw,
     published_cards: Vec<Rectangle>,
-    reported_settled_ids: Vec<u32>,
+    reported_settled_ids: Vec<ToastId>,
 }
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
@@ -314,11 +315,11 @@ impl Widget<NotificationMessage, iced::Theme, iced::Renderer> for WindowAnchored
         state
             .reported_settled_ids
             .retain(|toast_id| self.settled_ids.contains(toast_id));
-        let newly_settled_ids: Vec<u32> = self
+        let newly_settled_ids: Vec<ToastId> = self
             .settled_ids
             .iter()
             .filter(|toast_id| !state.reported_settled_ids.contains(toast_id))
-            .copied()
+            .cloned()
             .collect();
         state
             .reported_settled_ids

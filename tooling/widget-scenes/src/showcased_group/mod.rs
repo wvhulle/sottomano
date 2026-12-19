@@ -20,10 +20,7 @@ use sottomano_surfaces::{
     shell_theme::shell_layer_appearance::LayerAppearance,
     window_list::WindowInspection,
 };
-use sottomano_system_readings::{
-    desktop_notifications::notification_data::NotificationData,
-    screen_brightness_color::solar_switch_schedule::ColorMode,
-};
+use sottomano_system_readings::screen_brightness_color::solar_switch_schedule::ColorMode;
 use sottomano_toml_config::{Config, screen_edges::Position};
 
 pub use self::showcased_menus::{MenuSeed, ShowcasedMenus};
@@ -31,7 +28,8 @@ use crate::{
     fixtures::{desktop_session::terminal_hover_inspection, hover_fetch_replies},
     showcase_message::{ShowcaseInteraction, ShowcaseMessage},
     showcased_group::{
-        showcased_desktop_session::ShowcasedDesktopSession, showcased_toasts::ShowcasedToasts,
+        showcased_desktop_session::ShowcasedDesktopSession,
+        showcased_toasts::{OpeningToast, ShowcasedToasts},
     },
 };
 
@@ -261,7 +259,7 @@ impl ShowcasedGroup {
         }
     }
 
-    pub fn opening_toasts(&self) -> &[NotificationData] {
+    pub fn opening_toasts(&self) -> &[OpeningToast] {
         match self {
             ShowcasedGroup::Toasts(toasts) => &toasts.opening,
             _ => &[],

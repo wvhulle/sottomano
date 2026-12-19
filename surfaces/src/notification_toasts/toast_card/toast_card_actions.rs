@@ -19,7 +19,7 @@ use crate::{
 
 impl<Routed> ToastCard<'_, Routed> {
     pub(super) fn action_buttons<'view>(&self) -> Vec<Element<'view, NotificationMessage>> {
-        let id = self.notif.data.id;
+        let id = &self.notif.id;
         let app_buttons = self
             .notif
             .data
@@ -36,7 +36,7 @@ impl<Routed> ToastCard<'_, Routed> {
                 self.action_button(
                     action.label.clone(),
                     NotificationMessage::Activation(ToastActivationMessage::ActionClicked {
-                        id,
+                        id: id.clone(),
                         key: action.key.clone(),
                     }),
                     action.severity,
@@ -50,12 +50,14 @@ impl<Routed> ToastCard<'_, Routed> {
                 [
                     self.action_button(
                         "Open".to_owned(),
-                        NotificationMessage::Lifecycle(ToastLifecycleMessage::OpenFile(id)),
+                        NotificationMessage::Lifecycle(ToastLifecycleMessage::OpenFile(id.clone())),
                         Severity::Good,
                     ),
                     self.action_button(
                         "Copy path".to_owned(),
-                        NotificationMessage::Lifecycle(ToastLifecycleMessage::CopyFilePath(id)),
+                        NotificationMessage::Lifecycle(ToastLifecycleMessage::CopyFilePath(
+                            id.clone(),
+                        )),
                         Severity::Good,
                     ),
                 ]
@@ -73,13 +75,17 @@ impl<Routed> ToastCard<'_, Routed> {
         placeholder: &str,
         submit: String,
     ) -> Element<'view, NotificationMessage> {
-        let id = self.notif.data.id;
+        let id = self.notif.id.clone();
         let font = &self.config.theme.font;
         let radius = self.panel_appearance.frame.corner_radius();
         let outline_width = self.config.theme.line_widths.outlines_and_dividers;
         let reply = move |message| {
-            NotificationMessage::Lifecycle(ToastLifecycleMessage::Reply { id, message })
+            NotificationMessage::Lifecycle(ToastLifecycleMessage::Reply {
+                id: id.clone(),
+                message,
+            })
         };
+        let edited = reply.clone();
         let background = self.extended_palette.background;
         let secondary_text = self.extended_palette.secondary.base.color;
         let field = text_input(placeholder, &self.notif.reply_draft)
@@ -89,7 +95,7 @@ impl<Routed> ToastCard<'_, Routed> {
                 self.config.theme.spacing.item_gap,
                 self.config.theme.spacing.group_gap,
             ])
-            .on_input(move |draft| reply(ReplyMessage::Edited(draft)))
+            .on_input(move |draft| edited(ReplyMessage::Edited(draft)))
             .on_submit(reply(ReplyMessage::Submitted))
             .style(move |_, _| text_input::Style {
                 background: background.base.color.into(),

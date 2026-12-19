@@ -5,6 +5,7 @@ use std::{future::ready, pin::pin};
 use clap::{Args, ValueEnum};
 use futures::TryStreamExt;
 use sottomano_ctl::{
+    notification_ids::NotificationId,
     notification_outcome_signals::{ActionInvoked, NotificationClosed, NotificationReplied},
     window_notifications::{NotifyRequest, SenderBinding, WindowNotificationsProxy},
 };
@@ -49,13 +50,21 @@ pub enum NotifyFailure {
 }
 
 enum NotificationOutcome {
-    Invoked { id: u32, action_key: String },
-    Replied { id: u32, reply_text: String },
-    Closed { id: u32 },
+    Invoked {
+        id: NotificationId,
+        action_key: String,
+    },
+    Replied {
+        id: NotificationId,
+        reply_text: String,
+    },
+    Closed {
+        id: NotificationId,
+    },
 }
 
 impl NotificationOutcome {
-    fn id(&self) -> u32 {
+    fn id(&self) -> NotificationId {
         match self {
             NotificationOutcome::Invoked { id, .. }
             | NotificationOutcome::Replied { id, .. }
@@ -112,7 +121,7 @@ async fn show_request(
     notifications: &WindowNotificationsProxy<'_>,
     request: &NotifyRequest,
     sender_binding: SenderBinding,
-) -> zbus::Result<u32> {
+) -> zbus::Result<NotificationId> {
     let notification = &request.notification;
     notifications
         .notify(

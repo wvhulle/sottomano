@@ -4,7 +4,7 @@ use iced::{Task, time::Instant};
 use maud::html;
 use sottomano_compositor_model::compositor_requests::CompositorRequestFailure;
 use sottomano_system_readings::{
-    desktop_notifications::notification_data::{NotificationBody, NotificationData, close_reason},
+    desktop_notifications::notification_data::{CloseReason, NotificationBody, NotificationData},
     source_loops::ChangeWatchFailure,
     system_protocol_clients::bus_connection_lifecycle::{
         BusConnectionLoss, BusDaemonUnit, MessageBus,
@@ -22,6 +22,7 @@ use crate::{
     notification_toasts::{
         ToastLayerHost,
         ongoing_toast::{OngoingKey, OngoingToast, ToastBody},
+        toast_identity::ToastId,
     },
 };
 
@@ -56,16 +57,16 @@ impl<Routed: ToastLayerHost> NotificationLayer<Routed> {
         failure: &CompositorRequestFailure,
         raised_at: SystemTime,
     ) -> ToastContent<Routed> {
-        let toast_id = self.fresh_shell_toast_id();
         let data = NotificationData {
             severity: Severity::Warning,
             body: NotificationBody::from(ToastBody::from(html! {
                 (failure.reason())
                 pre { (failure.request()) }
             })),
-            ..NotificationData::shell_notification(toast_id, failure.summary())
+            ..NotificationData::shell_notification(failure.summary())
         };
         ToastContent::shell_failure(
+            ToastId::CompositorFailure(failure.request().to_string()),
             data,
             Routed::from(PopupMessage::CopyText(failure.to_string())),
             raised_at,
@@ -79,16 +80,16 @@ impl<Routed: ToastLayerHost> NotificationLayer<Routed> {
         failure: &ChangeWatchFailure,
         raised_at: SystemTime,
     ) -> ToastContent<Routed> {
-        let toast_id = self.fresh_shell_toast_id();
         let data = NotificationData {
             severity: Severity::Warning,
             body: NotificationBody::from(ToastBody::from(html! {
                 (stopped_watch.stale_consequence())
                 pre { (failure.to_string()) }
             })),
-            ..NotificationData::shell_notification(toast_id, "A change watch stopped")
+            ..NotificationData::shell_notification("A change watch stopped")
         };
         ToastContent::shell_failure(
+            ToastId::ChangeWatchFailure(stopped_watch),
             data,
             Routed::from(PopupMessage::CopyText(failure.to_string())),
             raised_at,
@@ -152,11 +153,12 @@ impl<Routed: ToastLayerHost> NotificationLayer<Routed> {
         config: &Config,
         now: Instant,
     ) -> Task<Routed> {
-        let shown: Vec<u32> = self
+        let ongoing = ToastId::Ongoing(key.clone());
+        let shown: Vec<ToastId> = self
             .showing()
-            .filter(|notif| notif.ongoing_key() == Some(key))
-            .map(|toast| toast.data.id)
+            .filter(|notif| notif.id == ongoing)
+            .map(|toast| toast.id.clone())
             .collect();
-        self.close_all(shown, close_reason::CLOSED_BY_CALL, config, now)
+        self.close_all(shown, CloseReason::ClosedByCall, config, now)
     }
 }

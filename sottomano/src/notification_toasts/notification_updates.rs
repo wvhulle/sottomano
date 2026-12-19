@@ -106,19 +106,19 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
             .map(|(id, output)| (output.to_owned(), id))
             .collect();
         let notification_message = match notification_message {
-            NotificationMessage::Served(mut served_data) => {
-                if let CompositorWindowText::Sent(window_text) = &served_data.compositor_window_text
+            NotificationMessage::Served { id, mut data } => {
+                if let CompositorWindowText::Sent(window_text) = &data.compositor_window_text
                     && let Some(window) =
                         self.compositor_backend.notification_window_id(window_text)
                 {
-                    served_data.window_id_hint = SenderWindowHint::Window(window);
+                    data.window_id_hint = SenderWindowHint::Window(window);
                 }
-                NotificationMessage::Served(served_data)
+                NotificationMessage::Served { id, data }
             }
             other_message => other_message,
         };
         let toast_icon_need = match &notification_message {
-            NotificationMessage::Served(_) | NotificationMessage::QuietPhaseChanged(_) => {
+            NotificationMessage::Served { .. } | NotificationMessage::QuietPhaseChanged(_) => {
                 ToastIconNeed::Requests
             }
             NotificationMessage::Connected(_)

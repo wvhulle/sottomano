@@ -8,6 +8,8 @@ use iced::{
     time::{Duration, Instant},
 };
 
+use crate::notification_toasts::toast_identity::ToastId;
+
 struct Drift {
     x: Animation<f32>,
     y: Animation<f32>,
@@ -43,11 +45,11 @@ fn motion(value: f32, duration: Duration) -> Animation<f32> {
 
 #[derive(Default)]
 pub(super) struct ChildOrder {
-    keys: Vec<u32>,
+    keys: Vec<ToastId>,
 }
 
 impl ChildOrder {
-    pub(super) fn rekey(&mut self, ids: &[u32], children: &mut Vec<Tree>) {
+    pub(super) fn rekey(&mut self, ids: &[ToastId], children: &mut Vec<Tree>) {
         if self.keys == ids {
             return;
         }
@@ -69,18 +71,23 @@ impl ChildOrder {
 
 #[derive(Default)]
 pub(super) struct Drifts {
-    by_id: HashMap<u32, Drift>,
+    by_id: HashMap<ToastId, Drift>,
 }
 
 impl Drifts {
-    pub(super) fn aim(&mut self, ids: &[u32], targets: &[Point], motion: Duration) -> Vec<Point> {
+    pub(super) fn aim(
+        &mut self,
+        ids: &[ToastId],
+        targets: &[Point],
+        motion: Duration,
+    ) -> Vec<Point> {
         self.by_id.retain(|id, _| ids.contains(id));
         ids.iter()
             .zip(targets)
             .map(|(id, target)| {
                 let drift = self
                     .by_id
-                    .entry(*id)
+                    .entry(id.clone())
                     .or_insert_with(|| Drift::resting_at(*target, motion));
                 drift.target = *target;
                 drift.at

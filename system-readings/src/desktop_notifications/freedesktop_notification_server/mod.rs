@@ -1,12 +1,6 @@
 pub(crate) mod notification_hint_parsing;
 
-use std::{
-    collections::HashMap,
-    sync::{
-        Arc,
-        atomic::{AtomicU32, Ordering},
-    },
-};
+use std::{collections::HashMap, sync::Arc};
 
 use futures::{Stream, StreamExt, future, stream};
 use sottomano_ctl::bus_contract::{
@@ -31,8 +25,9 @@ use self::notification_hint_parsing::{
 };
 use super::{
     notification_data::{
-        DesktopEntryHint, ExpireTimeout, NotifAction, NotificationBody, NotificationData,
-        NotifyingAppName, Outbound, SenderBusBinding, SenderWindowHint, ServerEvent,
+        CloseReason, DesktopEntryHint, ExpireTimeout, IssuedNotificationIds, NotifAction,
+        NotificationBody, NotificationData, NotificationId, NotifyingAppName, Outbound,
+        SenderBusBinding, SenderWindowHint, ServerEvent,
     },
     notification_image_policy::image_role,
     spec_hints::{
@@ -67,23 +62,13 @@ const NIRI_WINDOW_ID_HINT: &str = "x-niri-window-id";
 const TERMINAL_SHELL_PID_HINT: &str = "x-terminal-shell-pid";
 
 struct NotificationServer {
-    next_id: Arc<AtomicU32>,
+    issued_ids: Arc<IssuedNotificationIds>,
     events: mpsc::Sender<ServerEvent>,
     bus_proxy: Arc<OnceCell<DBusProxy<'static>>>,
     login_sessions: Arc<LoginSessionLookup>,
 }
 
-impl NotificationServer {
-    fn replaced_or_fresh_id(&self, replaces_id: u32) -> u32 {
-        let issued_by_this_server =
-            replaces_id != 0 && replaces_id < self.next_id.load(Ordering::Relaxed);
-        if issued_by_this_server {
-            replaces_id
-        } else {
-            self.next_id.fetch_add(1, Ordering::Relaxed)
-        }
-    }
-}
+impl NotificationServer {}
 
 #[zbus::interface(name = "org.freedesktop.Notifications")]
 #[allow(clippy::unused_async_trait_impl, clippy::unused_self)]
@@ -104,7 +89,7 @@ impl NotificationServer {
     ) -> u32 {
         let sender = sender_process(&self.bus_proxy, connection, &header).await;
         let sender_login = self.login_sessions.sender_login_origin(sender).await;
-        let id = self.replaced_or_fresh_id(replaces_id);
+        let id = self.issued_ids.replaced_or_fresh(replaces_id);
         let app_icon = spec_app_icon(&app_icon);
         let image = spec_image(&hints, &app_icon);
         let image_role = image_role(&image).await;
@@ -113,7 +98,6 @@ impl NotificationServer {
                 .into_iter()
                 .partition(|action| action.key == INLINE_REPLY);
         let data = NotificationData {
-            id,
             app_name: match non_empty(app_name) {
                 Some(named) => NotifyingAppName::Named(named),
                 None => NotifyingAppName::Unnamed,
@@ -157,13 +141,23 @@ impl NotificationServer {
             stack_tag: stack_tag(&hints),
             progress: hint_progress(&hints),
         };
-        if let Err(e) = self.events.send(ServerEvent::Notify(Box::new(data))).await {
+        if let Err(e) = self
+            .events
+            .send(ServerEvent::Notify {
+                id,
+                data: Box::new(data),
+            })
+            .await
+        {
             tracing::error!("notifications: dropping Notify: {e}");
         }
-        id
+        u32::from(id)
     }
 
     async fn close_notification(&self, id: u32) {
+        let Ok(id) = NotificationId::try_from(id) else {
+            return;
+        };
         if let Err(e) = self.events.send(ServerEvent::CloseRequested(id)).await {
             tracing::error!("notifications: dropping CloseNotification: {e}");
         }
@@ -197,28 +191,28 @@ impl NotificationServer {
     #[zbus(signal)]
     async fn notification_replied(
         emitter: &SignalEmitter<'_>,
-        id: u32,
+        id: NotificationId,
         text: &str,
     ) -> zbus::Result<()>;
 
     #[zbus(signal)]
     async fn notification_closed(
         emitter: &SignalEmitter<'_>,
-        id: u32,
-        reason: u32,
+        id: NotificationId,
+        reason: CloseReason,
     ) -> zbus::Result<()>;
 
     #[zbus(signal)]
     async fn activation_token(
         emitter: &SignalEmitter<'_>,
-        id: u32,
+        id: NotificationId,
         activation_token: &str,
     ) -> zbus::Result<()>;
 
     #[zbus(signal)]
     async fn action_invoked(
         emitter: &SignalEmitter<'_>,
-        id: u32,
+        id: NotificationId,
         action_key: &str,
     ) -> zbus::Result<()>;
 }
@@ -233,16 +227,16 @@ pub async fn serve(
     let (shell_event_sender, shell_event_receiver) = mpsc::channel(256);
     let bus_proxy = Arc::new(OnceCell::new());
     let login_sessions = Arc::new(LoginSessionLookup::default());
-    let next_id = Arc::new(AtomicU32::new(1));
+    let issued_ids = Arc::new(IssuedNotificationIds::default());
     let window_notifications = WindowNotifications {
         connection: connection.clone(),
-        next_id: Arc::clone(&next_id),
+        issued_ids: Arc::clone(&issued_ids),
         events: event_sender.clone(),
         bus_proxy: Arc::clone(&bus_proxy),
         login_sessions: Arc::clone(&login_sessions),
     };
     let server = NotificationServer {
-        next_id,
+        issued_ids,
         events: event_sender,
         bus_proxy: Arc::clone(&bus_proxy),
         login_sessions: Arc::clone(&login_sessions),

@@ -18,8 +18,8 @@ use sottomano_surfaces::{
 };
 use sottomano_system_readings::desktop_notifications::{
     notification_data::{
-        ExpireTimeout, NotifAction, NotificationBody, NotificationData, NotificationProgress,
-        NotifyingAppName, SenderWindowHint, action_key_severity,
+        ExpireTimeout, NotifAction, NotificationBody, NotificationData, NotificationId,
+        NotificationProgress, NotifyingAppName, SenderWindowHint, action_key_severity,
     },
     spec_hints::SoundRequest,
 };
@@ -31,7 +31,7 @@ use crate::{
     showcase_message::ShowcaseMessage,
     showcased_group::{
         SHOWCASE_OUTPUT, ShowcasedGroup,
-        showcased_toasts::{ShowcasedToasts, TerminalLine},
+        showcased_toasts::{OpeningToast, ShowcasedToasts, TerminalLine},
     },
 };
 
@@ -85,59 +85,65 @@ pub const ACTIONS_SUMMARY: &str = "Meeting invitation";
 pub const WINDOW_SUMMARY: &str = "Build finished";
 
 pub fn arrival() -> ShowcasedGroup {
-    desk(NotificationData {
-        id: ARRIVAL_TOAST,
-        app_name: NotifyingAppName::Named("Calendar".to_owned()),
-        summary: ARRIVAL_SUMMARY.to_owned(),
-        body: NotificationBody::Text("Room 2 with the platform team".to_owned()),
-        expire_timeout: ExpireTimeout::After(Duration::from_secs(3)),
-        ..quiet_toast()
-    })
+    desk(
+        ARRIVAL_TOAST,
+        NotificationData {
+            app_name: NotifyingAppName::Named("Calendar".to_owned()),
+            summary: ARRIVAL_SUMMARY.to_owned(),
+            body: NotificationBody::Text("Room 2 with the platform team".to_owned()),
+            expire_timeout: ExpireTimeout::After(Duration::from_secs(3)),
+            ..quiet_toast()
+        },
+    )
 }
 
 pub fn progress() -> ShowcasedGroup {
-    desk(download(0))
+    desk(PROGRESS_TOAST, download(0))
 }
 
 pub fn actions() -> ShowcasedGroup {
-    desk(NotificationData {
-        id: ACTIONS_TOAST,
-        app_name: NotifyingAppName::Named("Calendar".to_owned()),
-        summary: ACTIONS_SUMMARY.to_owned(),
-        body: NotificationBody::Text("Design review, Thursday 14:00".to_owned()),
-        actions: vec![
-            action("accept", "Accept"),
-            action("later", "Later"),
-            action("deny", "Decline"),
-        ],
-        expire_timeout: ExpireTimeout::Never,
-        ..quiet_toast()
-    })
+    desk(
+        ACTIONS_TOAST,
+        NotificationData {
+            app_name: NotifyingAppName::Named("Calendar".to_owned()),
+            summary: ACTIONS_SUMMARY.to_owned(),
+            body: NotificationBody::Text("Design review, Thursday 14:00".to_owned()),
+            actions: vec![
+                action("accept", "Accept"),
+                action("later", "Later"),
+                action("deny", "Decline"),
+            ],
+            expire_timeout: ExpireTimeout::Never,
+            ..quiet_toast()
+        },
+    )
 }
 
 pub fn next_to_window() -> ShowcasedGroup {
-    desk(NotificationData {
-        id: WINDOW_TOAST,
-        app_name: NotifyingAppName::Named("foot".to_owned()),
-        summary: WINDOW_SUMMARY.to_owned(),
-        body: NotificationBody::Text("cargo build finished in 42 s".to_owned()),
-        window_id_hint: SenderWindowHint::Window(WindowId::from(EDITOR_WINDOW)),
-        expire_timeout: ExpireTimeout::Never,
-        ..quiet_toast()
-    })
+    desk(
+        WINDOW_TOAST,
+        NotificationData {
+            app_name: NotifyingAppName::Named("foot".to_owned()),
+            summary: WINDOW_SUMMARY.to_owned(),
+            body: NotificationBody::Text("cargo build finished in 42 s".to_owned()),
+            window_id_hint: SenderWindowHint::Window(WindowId::from(EDITOR_WINDOW)),
+            expire_timeout: ExpireTimeout::Never,
+            ..quiet_toast()
+        },
+    )
 }
 
 pub fn downloading(clock: Clock) -> Vec<ShowcaseMessage> {
     let tick = sample(clock);
-    vec![ShowcaseMessage::Notification(NotificationMessage::Served(
-        Box::new(download(tick)),
-    ))]
+    vec![ShowcaseMessage::Notification(NotificationMessage::Served {
+        id: NotificationId::try_from(PROGRESS_TOAST).unwrap(),
+        data: Box::new(download(tick)),
+    })]
 }
 
 fn download(tick: u32) -> NotificationData {
     let done = (f64::from(tick) * PROGRESS_STEP_PERCENT).min(100.0);
     NotificationData {
-        id: PROGRESS_TOAST,
         app_name: NotifyingAppName::Named("Downloads".to_owned()),
         summary: "nixos-25.11.iso".to_owned(),
         body: NotificationBody::Text("Downloading".to_owned()),
@@ -163,7 +169,7 @@ fn action(key: &str, label: &str) -> NotifAction {
     }
 }
 
-fn desk(opening: NotificationData) -> ShowcasedGroup {
+fn desk(id: u32, opening: NotificationData) -> ShowcasedGroup {
     let editor_view = match opening.window_id_hint {
         SenderWindowHint::Window(_) => EDITOR_POSITION_IN_VIEW,
         SenderWindowHint::TerminalShell(_)
@@ -174,7 +180,10 @@ fn desk(opening: NotificationData) -> ShowcasedGroup {
         CompositorWindowState::indexed_by_id([desk_workspace()], [editor_window(editor_view)]);
     ShowcasedGroup::Toasts(Box::new(ShowcasedToasts {
         compositor,
-        opening: vec![opening],
+        opening: vec![OpeningToast {
+            id: NotificationId::try_from(id).unwrap(),
+            data: opening,
+        }],
         terminal_scrollback: BUILD_SCROLLBACK,
     }))
 }

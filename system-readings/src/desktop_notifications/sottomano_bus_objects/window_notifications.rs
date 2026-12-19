@@ -1,10 +1,4 @@
-use std::{
-    collections::HashMap,
-    sync::{
-        Arc,
-        atomic::{AtomicU32, Ordering},
-    },
-};
+use std::{collections::HashMap, sync::Arc};
 
 use sottomano_app_integration::program_icons::theme_icon_name;
 use sottomano_ctl::{
@@ -22,9 +16,9 @@ use crate::{
             sender_process,
         },
         notification_data::{
-            NotifAction, NotificationBody, NotificationData, NotificationProgress,
-            NotifyingAppName, ReplyPrompt, SenderBusBinding, SenderWindowHint, ServerEvent,
-            action_key_severity,
+            IssuedNotificationIds, NotifAction, NotificationBody, NotificationData, NotificationId,
+            NotificationProgress, NotifyingAppName, ReplyPrompt, SenderBusBinding,
+            SenderWindowHint, ServerEvent, action_key_severity,
         },
         spec_hints::{
             IconReference, SoundRequest, SpecAppIcon, hint_str, notification_category,
@@ -41,7 +35,7 @@ use crate::{
 
 pub(crate) struct WindowNotifications {
     pub(crate) connection: Connection,
-    pub(crate) next_id: Arc<AtomicU32>,
+    pub(crate) issued_ids: Arc<IssuedNotificationIds>,
     pub(crate) events: mpsc::Sender<ServerEvent>,
     pub(crate) bus_proxy: Arc<OnceCell<DBusProxy<'static>>>,
     pub(crate) login_sessions: Arc<LoginSessionLookup>,
@@ -138,13 +132,12 @@ impl WindowNotifications {
         notification: SentNotification,
         details: ToastDetails,
         header: &Header<'_>,
-    ) -> Result<u32, ControlCallRefusal> {
+    ) -> Result<NotificationId, ControlCallRefusal> {
         let sender = sender_process(&self.bus_proxy, &self.connection, header).await;
         let sender_login = self.login_sessions.sender_login_origin(sender).await;
-        let id = self.next_id.fetch_add(1, Ordering::Relaxed);
+        let id = self.issued_ids.issue();
         let icon_name = theme_icon_name(&notification.program).unwrap_or(&notification.program);
         let data = NotificationData {
-            id,
             app_name: NotifyingAppName::Named(notification.program.clone()),
             app_icon: SpecAppIcon::Given(IconReference::ThemeName(icon_name.to_owned())),
             summary: notification.summary,
@@ -176,7 +169,10 @@ impl WindowNotifications {
             ..NotificationData::default()
         };
         self.events
-            .send(ServerEvent::Notify(Box::new(data)))
+            .send(ServerEvent::Notify {
+                id,
+                data: Box::new(data),
+            })
             .await
             .map_err(|_| ControlCallRefusal::ShellStopped)?;
         Ok(id)
@@ -193,7 +189,7 @@ impl WindowNotifications {
         actions: Vec<NotificationActionChoice>,
         hints: HashMap<String, OwnedVariant>,
         #[zbus(header)] header: Header<'_>,
-    ) -> Result<u32, ControlCallRefusal> {
+    ) -> Result<NotificationId, ControlCallRefusal> {
         let details = hinted_toast_details(&hints, &header);
         let notification = SentNotification {
             program,

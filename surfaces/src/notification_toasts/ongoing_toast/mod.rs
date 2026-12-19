@@ -104,7 +104,7 @@ impl<Message> OngoingToastActionButton<Message> {
     }
 }
 
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub enum OngoingKey {
     Sample(IndicatorKey),
     SampleDetail {
@@ -292,7 +292,7 @@ impl<Message> OngoingToast<Message> {
         }
     }
 
-    pub fn toast_notification_data(&self, toast_id: u32) -> NotificationData {
+    pub fn toast_notification_data(&self) -> NotificationData {
         NotificationData {
             body: NotificationBody::from(&self.body),
             progress: self.progress,
@@ -310,7 +310,7 @@ impl<Message> OngoingToast<Message> {
             sound_request: self.sound.clone(),
             expire_timeout: ExpireTimeout::Never,
             app_name: NotifyingAppName::Named(self.widget_name.to_string()),
-            ..NotificationData::shell_notification(toast_id, self.summary_text.clone())
+            ..NotificationData::shell_notification(self.summary_text.clone())
         }
     }
 }

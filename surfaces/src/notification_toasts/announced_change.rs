@@ -64,7 +64,7 @@ impl<Message> ChangeToastRequest<Message> {
         }
     }
 
-    pub fn toast_notification_data(&self, toast_id: u32) -> NotificationData {
+    pub fn toast_notification_data(&self) -> NotificationData {
         NotificationData {
             app_name: NotifyingAppName::Unnamed,
             body: NotificationBody::from(&self.change.body),
@@ -72,7 +72,7 @@ impl<Message> ChangeToastRequest<Message> {
             severity: Severity::Quiet,
             sound_request: SoundRequest::Suppressed,
             expire_timeout: ExpireTimeout::After(LEVEL_TOAST_LIFETIME),
-            ..NotificationData::shell_notification(toast_id, self.change.summary_text)
+            ..NotificationData::shell_notification(self.change.summary_text)
         }
     }
 }

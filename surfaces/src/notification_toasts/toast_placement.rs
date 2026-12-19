@@ -19,8 +19,8 @@ use sottomano_toml_config::{
 };
 
 use crate::notification_toasts::{
-    NotificationSettings, toast_messages::NotificationMessage, toast_preferences::ToastArrangement,
-    typing_under_cards::viewed_window_bounds,
+    NotificationSettings, toast_identity::ToastId, toast_messages::NotificationMessage,
+    toast_preferences::ToastArrangement, typing_under_cards::viewed_window_bounds,
 };
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -62,7 +62,7 @@ impl AnchoredWindowFocus {
 }
 
 pub struct AnchoredToast<'view> {
-    pub id: u32,
+    pub id: ToastId,
     pub anchor: ToastAnchor,
     pub card: Element<'view, NotificationMessage>,
     pub motion: MotionState,
@@ -101,7 +101,7 @@ impl ToastWindow {
                     })
             }
         };
-        tracing::debug!("toast {}: window {resolved:?}", data.id);
+        tracing::debug!(window = ?resolved, "toast window resolved");
         resolved.map_or(Self::Unanchored, Self::Anchored)
     }
 

@@ -118,7 +118,7 @@ impl<'toast, Routed> ToastCard<'toast, Routed> {
 
 impl<Routed> From<ToastCard<'_, Routed>> for Element<'_, NotificationMessage> {
     fn from(card: ToastCard<'_, Routed>) -> Self {
-        let id = card.notif.data.id;
+        let id = &card.notif.id;
         let style = card.style(PointerPresence::NotPointedAt);
         let text = style.text_color.unwrap_or_default();
         let mut body_row = Row::new()
@@ -152,21 +152,21 @@ impl<Routed> From<ToastCard<'_, Routed>> for Element<'_, NotificationMessage> {
         mouse_area(backdropped_card)
             .on_enter(NotificationMessage::Lifecycle(
                 ToastLifecycleMessage::HoverChanged {
-                    id,
+                    id: id.clone(),
                     pointer_presence: PointerPresence::PointedAt,
                 },
             ))
             .on_exit(NotificationMessage::Lifecycle(
                 ToastLifecycleMessage::HoverChanged {
-                    id,
+                    id: id.clone(),
                     pointer_presence: PointerPresence::NotPointedAt,
                 },
             ))
             .on_press(NotificationMessage::Activation(
-                ToastActivationMessage::BodyClicked(id),
+                ToastActivationMessage::BodyClicked(id.clone()),
             ))
             .on_right_press(NotificationMessage::Lifecycle(
-                ToastLifecycleMessage::Dismiss(id),
+                ToastLifecycleMessage::Dismiss(id.clone()),
             ))
             .into()
     }

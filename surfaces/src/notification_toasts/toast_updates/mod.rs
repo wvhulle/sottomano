@@ -21,7 +21,7 @@ use sottomano_system_commands::desktop_notifications::{
 };
 use sottomano_system_readings::{
     desktop_notifications::notification_data::{
-        FocusedWindowPolicy, Outbound, Residency, SenderBusBinding, close_reason,
+        CloseReason, FocusedWindowPolicy, Outbound, Residency, SenderBusBinding,
     },
     desktop_windows_apps::window_edge_placement::Placement,
     login_session_presence::sender_login_origin::SenderLoginOrigin,
@@ -44,12 +44,13 @@ use crate::{
     background_runtime::clock::Clock,
     notification_toasts::{
         ToastLayerHost,
-        toast_lifecycle::{FadeState, ToastSender, toast_countdown::CountdownExpiry},
+        toast_identity::{ToastId, closed_signals},
+        toast_lifecycle::{FadeState, toast_countdown::CountdownExpiry},
         toast_messages::{NotificationMessage, ToastActivationMessage},
     },
 };
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum StoppedChangeWatch {
     ConfigFile,
 }
@@ -79,8 +80,9 @@ impl<Routed: ToastLayerHost> NotificationLayer<Routed> {
                 self.signal_connection = SignalConnection::Connected(signals);
                 Task::none()
             }
-            NotificationMessage::Served(data) => self.admit(
+            NotificationMessage::Served { id, data } => self.admit(
                 ToastContent {
+                    id: ToastId::Bus(id),
                     data: *data,
                     kind: ToastKind::Event {
                         at: clock.wall,
@@ -159,10 +161,7 @@ impl<Routed: ToastLayerHost> NotificationLayer<Routed> {
         clock: Clock,
     ) -> Task<Routed> {
         if toast.data.sender_login == SenderLoginOrigin::RemoteLogin {
-            return self.emit_in_order(vec![Outbound::Closed {
-                id: toast.data.id,
-                reason: close_reason::DISMISSED,
-            }]);
+            return self.emit_in_order(closed_signals([toast.id], CloseReason::Dismissed));
         }
         match (&mut self.admission, &toast.data.sender_binding) {
             (ToastAdmission::Showing, _) => {
@@ -171,10 +170,7 @@ impl<Routed: ToastLayerHost> NotificationLayer<Routed> {
             (
                 ToastAdmission::HoldingForQuietHours { .. },
                 SenderBusBinding::ClosesWithSender(_),
-            ) => self.emit_in_order(vec![Outbound::Closed {
-                id: toast.data.id,
-                reason: close_reason::DISMISSED,
-            }]),
+            ) => self.emit_in_order(closed_signals([toast.id], CloseReason::Dismissed)),
             (ToastAdmission::HoldingForQuietHours { held }, SenderBusBinding::Unbound) => {
                 hold_while_quiet(held, &self.signal_connection, toast)
             }
@@ -191,26 +187,23 @@ impl<Routed: ToastLayerHost> NotificationLayer<Routed> {
     ) -> Task<Routed> {
         let settings = self.settings;
         let data = &toast.data;
-        let id = data.id;
+        let id = toast.id.clone();
         let window = ToastWindow::resolve(data, placement, window_processes);
         if data.focused_window == FocusedWindowPolicy::Skip
             && window.focus_within(placement) == AnchoredWindowFocus::Focused
         {
-            return self.emit_in_order(vec![Outbound::Closed {
-                id,
-                reason: close_reason::DISMISSED,
-            }]);
+            return self.emit_in_order(closed_signals([id], CloseReason::Dismissed));
         }
         let mut tasks = Vec::new();
         if let Some(window) = delegated_sender_window(data, placement, window_processes) {
-            let superseded: Vec<u32> = self
+            let superseded: Vec<ToastId> = self
                 .showing()
-                .filter(|shown| shown.data.id != id)
+                .filter(|shown| shown.id != id)
                 .filter(|shown| shown.place.window == ToastWindow::Anchored(window))
                 .filter(|shown| shown.data.app_name == data.app_name)
-                .map(|shown| shown.data.id)
+                .map(|shown| shown.id.clone())
                 .collect();
-            tasks.push(self.close_all(superseded, close_reason::UNDEFINED, config, clock.instant));
+            tasks.push(self.close_all(superseded, CloseReason::Undefined, config, clock.instant));
         }
         let icons = toast
             .kind
@@ -226,10 +219,10 @@ impl<Routed: ToastLayerHost> NotificationLayer<Routed> {
             now,
         );
         let place = placement_for(window, placement, settings, config);
-        let stacked_predecessors = self.stacked_predecessors(data);
+        let stacked_predecessors = self.stacked_predecessors(&id, data);
         let toast_slot = self
             .showing()
-            .filter(|shown| shown.data.id == id || stacked_predecessors.contains(&shown.data.id))
+            .filter(|shown| shown.id == id || stacked_predecessors.contains(&shown.id))
             .map(|shown| shown.data.severity)
             .max()
             .map_or(ToastSlot::Vacant, |shown_severity| ToastSlot::Occupied {
@@ -238,12 +231,12 @@ impl<Routed: ToastLayerHost> NotificationLayer<Routed> {
         let chime = arrival_chime(data, toast_slot, settings.alert_sound, &config.toast_sounds);
         tasks.push(self.close_all(
             stacked_predecessors,
-            close_reason::UNDEFINED,
+            CloseReason::Undefined,
             config,
             clock.instant,
         ));
         let shown = self.live.iter_mut().find(|live_notification| {
-            live_notification.data.id == id && live_notification.presence() == ToastPresence::Shown
+            live_notification.id == id && live_notification.presence() == ToastPresence::Shown
         });
         if let Some(shown) = shown {
             shown.replace_content(toast, icons, countdown, place);
@@ -259,9 +252,7 @@ impl<Routed: ToastLayerHost> NotificationLayer<Routed> {
             }
         } else {
             self.live
-                .retain(|live_notification| live_notification.data.id != id);
-            let seq = self.next_seq;
-            self.next_seq += 1;
+                .retain(|live_notification| live_notification.id != id);
             self.live.push(Notification::appearing(
                 toast,
                 CardStart {
@@ -269,7 +260,6 @@ impl<Routed: ToastLayerHost> NotificationLayer<Routed> {
                     countdown,
                     chime,
                 },
-                seq,
                 place,
                 config,
                 now,
@@ -285,7 +275,7 @@ impl<Routed: ToastLayerHost> NotificationLayer<Routed> {
         config: &Config,
         now: Instant,
     ) -> Task<Routed> {
-        let stale: Vec<u32> = self
+        let stale: Vec<ToastId> = self
             .showing()
             .filter(|notif| {
                 let window = notif.place.window;
@@ -298,19 +288,19 @@ impl<Routed: ToastLayerHost> NotificationLayer<Routed> {
                     && window_owned
                     && window.open_in(placement).is_none()
             })
-            .map(|notif| notif.data.id)
+            .map(|notif| notif.id.clone())
             .collect();
-        let returned_to: Vec<u32> = self
+        let returned_to: Vec<ToastId> = self
             .showing()
             .filter(|notif| notif.data.residency == Residency::Transient)
             .filter(|notif| notif.place.window_focus != AnchoredWindowFocus::Focused)
             .filter(|notif| {
                 notif.place.window.focus_within(placement) == AnchoredWindowFocus::Focused
             })
-            .map(|notif| notif.data.id)
+            .map(|notif| notif.id.clone())
             .collect();
-        let closed = self.close_all(stale, close_reason::UNDEFINED, config, now);
-        let dismissed = self.close_all(returned_to, close_reason::DISMISSED, config, now);
+        let closed = self.close_all(stale, CloseReason::Undefined, config, now);
+        let dismissed = self.close_all(returned_to, CloseReason::Dismissed, config, now);
         self.reposition(placement, config);
         Task::batch([closed, dismissed, self.release_orphaned_keyboard()])
     }
@@ -321,22 +311,22 @@ impl<Routed: ToastLayerHost> NotificationLayer<Routed> {
     }
 
     pub(super) fn expire(&mut self, config: &Config, now: Instant) -> Task<Routed> {
-        let expired: Vec<u32> = self
+        let expired: Vec<ToastId> = self
             .showing()
             .filter(|notification| {
                 notification.countdown.expiry_at(now) == CountdownExpiry::Elapsed
             })
-            .map(|notification| notification.data.id)
+            .map(|notification| notification.id.clone())
             .collect();
-        let closed = self.close_all(expired, close_reason::EXPIRED, config, now);
+        let closed = self.close_all(expired, CloseReason::Expired, config, now);
         self.prune(now);
         closed
     }
 
     pub(super) fn sync_countdowns(&mut self, now: Instant) {
-        let hovered = self.hovered;
+        let hovered = self.hovered.clone();
         self.live.iter_mut().for_each(|notification| {
-            let held = hovered == HoveredToast::Hovered(notification.data.id)
+            let held = hovered == HoveredToast::Hovered(notification.id.clone())
                 || !notification.reply_draft.is_empty();
             notification.countdown = if held {
                 notification.countdown.paused(now)
@@ -348,18 +338,18 @@ impl<Routed: ToastLayerHost> NotificationLayer<Routed> {
 
     pub(super) fn withdraw_showing(
         &mut self,
-        candidates: impl IntoIterator<Item = u32>,
+        candidates: impl IntoIterator<Item = ToastId>,
         pace: ExitPace,
         config: &Config,
         now: Instant,
-    ) -> Vec<u32> {
-        let closing: Vec<u32> = candidates
+    ) -> Vec<ToastId> {
+        let closing: Vec<ToastId> = candidates
             .into_iter()
-            .filter(|id| self.showing().any(|toast| toast.data.id == *id))
+            .filter(|id| self.showing().any(|toast| toast.id == *id))
             .collect();
         self.live
             .iter_mut()
-            .filter(|toast| closing.contains(&toast.data.id))
+            .filter(|toast| closing.contains(&toast.id))
             .for_each(|toast| toast.withdraw(now, pace, config));
         self.prune_hover();
         closing
@@ -367,23 +357,18 @@ impl<Routed: ToastLayerHost> NotificationLayer<Routed> {
 
     pub(super) fn close_all(
         &mut self,
-        candidates: impl IntoIterator<Item = u32>,
-        reason: u32,
+        candidates: impl IntoIterator<Item = ToastId>,
+        reason: CloseReason,
         config: &Config,
         now: Instant,
     ) -> Task<Routed> {
-        let closed = self
-            .withdraw_showing(candidates, reason.into(), config, now)
-            .into_iter()
-            .filter(|id| self.toast_sender_by_id(*id) == Some(ToastSender::DbusClient))
-            .map(|id| Outbound::Closed { id, reason })
-            .collect();
-        self.emit_in_order(closed)
+        let closed = self.withdraw_showing(candidates, reason.into(), config, now);
+        self.emit_in_order(closed_signals(closed, reason))
     }
 
     fn prune_hover(&mut self) {
-        if let HoveredToast::Hovered(id) = self.hovered
-            && !self.showing().any(|toast| toast.data.id == id)
+        if let HoveredToast::Hovered(id) = &self.hovered
+            && !self.showing().any(|toast| toast.id == *id)
         {
             self.hovered = HoveredToast::Unhovered;
         }

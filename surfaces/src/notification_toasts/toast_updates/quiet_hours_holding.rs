@@ -4,7 +4,7 @@ use iced::Task;
 use sottomano_app_integration::terminal::WindowProcesses;
 use sottomano_system_readings::{
     desktop_notifications::{
-        notification_data::{NotificationData, Outbound, close_reason},
+        notification_data::{CloseReason, Outbound},
         spec_hints::Persistence,
     },
     desktop_windows_apps::window_edge_placement::Placement,
@@ -13,14 +13,18 @@ use sottomano_toml_config::Config;
 
 use super::{
     super::{
-        NotificationLayer, SignalConnection, ToastAdmission,
+        HeldNotification, NotificationLayer, SignalConnection, ToastAdmission,
         toast_lifecycle::{BodyClick, EventSource, ToastContent, ToastKind},
     },
     emit_signals_in_order,
 };
 use crate::{
     background_runtime::clock::Clock,
-    notification_toasts::{ToastLayerHost, toast_preferences::QuietPhase},
+    notification_toasts::{
+        ToastLayerHost,
+        toast_identity::{ToastId, closed_signals},
+        toast_preferences::QuietPhase,
+    },
 };
 
 impl<Routed: ToastLayerHost> NotificationLayer<Routed> {
@@ -43,9 +47,10 @@ impl<Routed: ToastLayerHost> NotificationLayer<Routed> {
                 match mem::replace(&mut self.admission, ToastAdmission::Showing) {
                     ToastAdmission::Showing => Task::none(),
                     ToastAdmission::HoldingForQuietHours { held } => {
-                        Task::batch(held.into_iter().map(|data| {
+                        Task::batch(held.into_iter().map(|HeldNotification { id, data }| {
                             self.show(
                                 ToastContent {
+                                    id: ToastId::Bus(id),
                                     data,
                                     kind: ToastKind::Event {
                                         at: clock.wall,
@@ -65,47 +70,41 @@ impl<Routed: ToastLayerHost> NotificationLayer<Routed> {
         }
     }
 
-    pub(super) fn drop_held(&mut self, id: u32) -> Task<Routed> {
+    pub(super) fn drop_held(&mut self, id: &ToastId) -> Task<Routed> {
         let ToastAdmission::HoldingForQuietHours { held } = &mut self.admission else {
             return Task::none();
         };
         let held_before = held.len();
-        held.retain(|held_data| held_data.id != id);
+        held.retain(|held_notification| ToastId::Bus(held_notification.id) != *id);
         if held.len() == held_before {
             return Task::none();
         }
-        self.emit_in_order(vec![Outbound::Closed {
-            id,
-            reason: close_reason::CLOSED_BY_CALL,
-        }])
+        self.emit_in_order(closed_signals([id.clone()], CloseReason::ClosedByCall))
     }
 }
 
 pub(super) fn hold_while_quiet<Routed: Send + 'static>(
-    held: &mut Vec<NotificationData>,
+    held: &mut Vec<HeldNotification>,
     signal_connection: &SignalConnection,
     toast: ToastContent<Routed>,
 ) -> Task<Routed> {
-    if !matches!(
-        toast.kind,
-        ToastKind::Event {
-            source: EventSource::DbusClient,
-            ..
-        }
-    ) {
+    let ToastId::Bus(id) = toast.id else {
         return Task::none();
-    }
+    };
     match toast.data.persistence {
         Persistence::Transient => emit_signals_in_order(
             signal_connection,
             vec![Outbound::Closed {
-                id: toast.data.id,
-                reason: close_reason::EXPIRED,
+                id,
+                reason: CloseReason::Expired,
             }],
         ),
         Persistence::Retained => {
-            held.retain(|held_data| held_data.id != toast.data.id);
-            held.push(toast.data);
+            held.retain(|held_notification| held_notification.id != id);
+            held.push(HeldNotification {
+                id,
+                data: toast.data,
+            });
             Task::none()
         }
     }

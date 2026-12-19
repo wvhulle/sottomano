@@ -190,9 +190,10 @@ impl ShowcaseState {
         ));
         let opening_toasts = Task::batch(iter::once(silenced_alerts).chain(
             group.opening_toasts().iter().map(|toast| {
-                Task::done(ShowcaseMessage::Notification(NotificationMessage::Served(
-                    Box::new(toast.clone()),
-                )))
+                Task::done(ShowcaseMessage::Notification(NotificationMessage::Served {
+                    id: toast.id,
+                    data: Box::new(toast.data.clone()),
+                }))
             }),
         ));
         let mut group_menus = NodeStates::default();

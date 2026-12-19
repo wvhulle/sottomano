@@ -1,9 +1,15 @@
-use std::time::Duration;
+use std::{
+    sync::atomic::{AtomicU32, Ordering},
+    time::Duration,
+};
 
 use sottomano_app_integration::terminal::shell_reports::ShellIntegrationEvent;
 use sottomano_compositor_model::compositor_ids::WindowId;
 use sottomano_ctl::system_ids::ProcessId;
-pub use sottomano_ctl::window_notifications::FocusedWindowPolicy;
+pub use sottomano_ctl::{
+    notification_ids::{CloseReason, NotANotificationId, NotificationId},
+    window_notifications::FocusedWindowPolicy,
+};
 use sottomano_toml_config::{notification_categories::NotificationCategory, severity::Severity};
 use uom::si::f64::Ratio;
 
@@ -117,7 +123,6 @@ pub enum CompositorWindowText {
 
 #[derive(Debug, Clone, Default)]
 pub struct NotificationData {
-    pub id: u32,
     pub app_name: NotifyingAppName,
     pub app_icon: SpecAppIcon,
     pub summary: String,
@@ -145,9 +150,8 @@ pub struct NotificationData {
 }
 
 impl NotificationData {
-    pub fn shell_notification(id: u32, summary: impl Into<String>) -> Self {
+    pub fn shell_notification(summary: impl Into<String>) -> Self {
         Self {
-            id,
             app_name: NotifyingAppName::Named("sottomano".to_owned()),
             summary: summary.into(),
             ..Self::default()
@@ -167,9 +171,15 @@ pub enum ReplyPrompt {
 
 #[derive(Debug)]
 pub enum ServerEvent {
-    Notify(Box<NotificationData>),
-    CloseRequested(u32),
-    CloseTagged { program: String, tag: String },
+    Notify {
+        id: NotificationId,
+        data: Box<NotificationData>,
+    },
+    CloseRequested(NotificationId),
+    CloseTagged {
+        program: String,
+        tag: String,
+    },
 }
 
 #[derive(Debug)]
@@ -183,17 +193,51 @@ pub enum ServedBusEvent {
     PeerLeft(String),
 }
 
-pub mod close_reason {
-    pub const EXPIRED: u32 = 1;
-    pub const DISMISSED: u32 = 2;
-    pub const CLOSED_BY_CALL: u32 = 3;
-    pub const UNDEFINED: u32 = 4;
-}
-
 #[derive(Debug, Clone)]
 pub enum Outbound {
-    ActivationToken { id: u32, token: String },
-    ActionInvoked { id: u32, key: String },
-    Replied { id: u32, text: String },
-    Closed { id: u32, reason: u32 },
+    ActivationToken {
+        id: NotificationId,
+        token: String,
+    },
+    ActionInvoked {
+        id: NotificationId,
+        key: String,
+    },
+    Replied {
+        id: NotificationId,
+        text: String,
+    },
+    Closed {
+        id: NotificationId,
+        reason: CloseReason,
+    },
+}
+
+#[derive(Debug)]
+pub(crate) struct IssuedNotificationIds {
+    next_issued: AtomicU32,
+}
+
+impl Default for IssuedNotificationIds {
+    fn default() -> Self {
+        Self {
+            next_issued: AtomicU32::new(u32::from(NotificationId::first())),
+        }
+    }
+}
+
+impl IssuedNotificationIds {
+    pub(crate) fn issue(&self) -> NotificationId {
+        match NotificationId::try_from(self.next_issued.fetch_add(1, Ordering::Relaxed)) {
+            Ok(issued) => issued,
+            Err(NotANotificationId) => self.issue(),
+        }
+    }
+
+    pub(crate) fn replaced_or_fresh(&self, replaces_id: u32) -> NotificationId {
+        match NotificationId::try_from(replaces_id) {
+            Ok(replaced) if replaces_id < self.next_issued.load(Ordering::Relaxed) => replaced,
+            Ok(_) | Err(NotANotificationId) => self.issue(),
+        }
+    }
 }

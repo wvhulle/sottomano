@@ -6,7 +6,7 @@ use sottomano_compositor_model::{
 };
 use sottomano_system_readings::{
     blocking_background_work::blocking,
-    desktop_notifications::notification_data::{Outbound, Residency, close_reason},
+    desktop_notifications::notification_data::{CloseReason, Outbound, Residency},
     desktop_windows_apps::window_edge_placement::Placement,
 };
 use sottomano_toml_config::Config;
@@ -17,23 +17,24 @@ use crate::{
     hover_cards::PopupMessage,
     notification_toasts::{
         ToastLayerHost,
+        toast_identity::{ToastId, closed_signals},
         toast_messages::{NotificationMessage, ToastActivationMessage},
     },
 };
 
 impl<Routed: ToastLayerHost> NotificationLayer<Routed> {
-    fn previewed_file(&self, id: u32) -> Option<String> {
+    fn previewed_file(&self, id: &ToastId) -> Option<String> {
         self.showing()
-            .find(|toast| toast.data.id == id)?
+            .find(|toast| toast.id == *id)?
             .icons
             .previewed_file()
             .and_then(|file| {
                 let file_text = file.to_str().map(str::to_owned);
                 if file_text.is_none() {
                     tracing::warn!(
-                        "toast {id}: previewed file {} is not unicode, so it cannot be opened or \
-                         copied",
-                        file.display()
+                        toast = ?id,
+                        file = %file.display(),
+                        "previewed file is not unicode, so it cannot be opened or copied"
                     );
                 }
                 file_text
@@ -42,20 +43,20 @@ impl<Routed: ToastLayerHost> NotificationLayer<Routed> {
 
     pub(super) fn open_previewed_file(
         &mut self,
-        id: u32,
+        id: ToastId,
         config: &Config,
         now: Instant,
     ) -> Task<Routed> {
-        let Some(file) = self.previewed_file(id) else {
+        let Some(file) = self.previewed_file(&id) else {
             return Task::none();
         };
         Task::batch([
             Task::done(Routed::from(PopupMessage::OpenUrl(file))),
-            self.close_all([id], close_reason::DISMISSED, config, now),
+            self.close_all([id], CloseReason::Dismissed, config, now),
         ])
     }
 
-    pub(super) fn copy_previewed_file_path(&self, id: u32) -> Task<Routed> {
+    pub(super) fn copy_previewed_file_path(&self, id: &ToastId) -> Task<Routed> {
         self.previewed_file(id).map_or_else(Task::none, |file| {
             Task::done(Routed::from(PopupMessage::CopyText(file)))
         })
@@ -63,22 +64,22 @@ impl<Routed: ToastLayerHost> NotificationLayer<Routed> {
 
     pub(super) fn activate_action(
         &mut self,
-        id: u32,
+        id: ToastId,
         key: &str,
         desktop_windows: DesktopWindows<'_>,
         config: &Config,
         now: Instant,
         toast_surface_on: &dyn Fn(&str) -> Option<Id>,
     ) -> Task<Routed> {
-        if let Some(routed_message) = self.routed_message_for(id, key) {
-            self.snooze_ongoing_toast(id);
+        if let Some(routed_message) = self.routed_message_for(&id, key) {
+            self.snooze_ongoing_toast(&id);
             return Task::batch([
                 Task::done(routed_message),
-                self.close_all([id], close_reason::DISMISSED, config, now),
+                self.close_all([id], CloseReason::Dismissed, config, now),
             ]);
         }
         let declares_default_action = self.showing().any(|notif| {
-            notif.data.id == id
+            notif.id == id
                 && notif
                     .data
                     .actions
@@ -86,18 +87,18 @@ impl<Routed: ToastLayerHost> NotificationLayer<Routed> {
                     .any(|action| action.key == DEFAULT_ACTION)
         });
         if key == DEFAULT_ACTION && declares_default_action {
-            return self.hand_default_action_back_to_sender(id, toast_surface_on);
+            return self.hand_default_action_back_to_sender(&id, toast_surface_on);
         }
 
         let survives_action_invocation = self
             .showing()
-            .any(|toast| toast.data.id == id && toast.data.residency == Residency::Resident);
+            .any(|toast| toast.id == id && toast.data.residency == Residency::Resident);
         let placement = desktop_windows.placement;
-        let window_action = self.anchored_window_id(id, placement).and_then(|window| {
+        let window_action = self.anchored_window_id(&id, placement).and_then(|window| {
             let window_task = action_on_window(key, window, placement)?;
             Some(match key {
                 DEFAULT_ACTION | "move" => {
-                    window_task.chain(self.focus_sender_pane(id, window, desktop_windows))
+                    window_task.chain(self.focus_sender_pane(&id, window, desktop_windows))
                 }
                 _ => window_task,
             })
@@ -105,26 +106,34 @@ impl<Routed: ToastLayerHost> NotificationLayer<Routed> {
         let activation = match window_action {
             Some(task) => task,
             None if key == DEFAULT_ACTION => Task::none(),
-            None => self.emit_in_order(vec![Outbound::ActionInvoked {
-                id,
-                key: key.to_owned(),
-            }]),
+            None => match &id {
+                ToastId::Bus(notification) => self.emit_in_order(vec![Outbound::ActionInvoked {
+                    id: *notification,
+                    key: key.to_owned(),
+                }]),
+                ToastId::Ongoing(_)
+                | ToastId::ChangeAnnouncement(_)
+                | ToastId::CompositorFailure(_)
+                | ToastId::ChangeWatchFailure(_)
+                | ToastId::ShellNotice(_)
+                | ToastId::FinishedCommand { .. } => Task::none(),
+            },
         };
 
         if survives_action_invocation {
             activation
         } else {
-            activation.chain(self.close_all([id], close_reason::DISMISSED, config, now))
+            activation.chain(self.close_all([id], CloseReason::Dismissed, config, now))
         }
     }
 
     fn focus_sender_pane(
         &self,
-        id: u32,
+        id: &ToastId,
         window: WindowId,
         desktop_windows: DesktopWindows<'_>,
     ) -> Task<Routed> {
-        let Some(toast) = self.showing().find(|toast| toast.data.id == id) else {
+        let Some(toast) = self.showing().find(|toast| toast.id == *id) else {
             return Task::none();
         };
         let Some(shell_pid) = toast
@@ -146,7 +155,9 @@ impl<Routed: ToastLayerHost> NotificationLayer<Routed> {
             if let Err(focus_failure) = focus_terminal_pane(&program.app_id, program.pid, shell_pid)
             {
                 tracing::debug!(
-                    "toast {id}: focus terminal pane of shell {shell_pid}: {focus_failure}"
+                    shell = %shell_pid,
+                    error = %focus_failure,
+                    "toast could not focus its terminal pane"
                 );
             }
         }))
@@ -155,29 +166,33 @@ impl<Routed: ToastLayerHost> NotificationLayer<Routed> {
 
     fn hand_default_action_back_to_sender(
         &self,
-        id: u32,
+        id: &ToastId,
         toast_surface_on: &dyn Fn(&str) -> Option<Id>,
     ) -> Task<Routed> {
         let toast_surface = self
             .showing()
-            .find(|toast| toast.data.id == id)
+            .find(|toast| toast.id == *id)
             .and_then(|toast| toast.place.assigned_output())
             .and_then(toast_surface_on);
         let Some(toast_surface) = toast_surface else {
             return Task::done(Routed::from(NotificationMessage::Activation(
                 ToastActivationMessage::DefaultActivated {
-                    id,
+                    id: id.clone(),
                     token: ActivationTokenOutcome::Unavailable,
                 },
             )));
         };
 
         let token_request = activation_token_request(toast_surface);
+        let id = id.clone();
         Task::batch([
             Task::done(Routed::from(token_request.surface_request)),
             Task::future(token_request.token_arrival).map(move |token| {
                 Routed::from(NotificationMessage::Activation(
-                    ToastActivationMessage::DefaultActivated { id, token },
+                    ToastActivationMessage::DefaultActivated {
+                        id: id.clone(),
+                        token,
+                    },
                 ))
             }),
         ])
@@ -185,22 +200,29 @@ impl<Routed: ToastLayerHost> NotificationLayer<Routed> {
 
     pub(super) fn invoke_default(
         &mut self,
-        id: u32,
+        id: ToastId,
         token: ActivationTokenOutcome,
         config: &Config,
         now: Instant,
     ) -> Task<Routed> {
+        let ToastId::Bus(notification) = id else {
+            return Task::none();
+        };
         let survives_action_invocation = self
             .showing()
-            .any(|toast| toast.data.id == id && toast.data.residency == Residency::Resident);
+            .any(|toast| toast.id == id && toast.data.residency == Residency::Resident);
         let action_invoked = Outbound::ActionInvoked {
-            id,
+            id: notification,
             key: DEFAULT_ACTION.to_owned(),
         };
         let mut outbound = match token {
-            ActivationTokenOutcome::Issued(token) => {
-                vec![Outbound::ActivationToken { id, token }, action_invoked]
-            }
+            ActivationTokenOutcome::Issued(token) => vec![
+                Outbound::ActivationToken {
+                    id: notification,
+                    token,
+                },
+                action_invoked,
+            ],
             ActivationTokenOutcome::Unavailable => vec![action_invoked],
         };
 
@@ -208,14 +230,10 @@ impl<Routed: ToastLayerHost> NotificationLayer<Routed> {
             return self.emit_in_order(outbound);
         }
 
-        outbound.extend(
-            self.withdraw_showing([id], ExitPace::Dismissed, config, now)
-                .into_iter()
-                .map(|id| Outbound::Closed {
-                    id,
-                    reason: close_reason::DISMISSED,
-                }),
-        );
+        outbound.extend(closed_signals(
+            self.withdraw_showing([id], ExitPace::Dismissed, config, now),
+            CloseReason::Dismissed,
+        ));
         self.emit_in_order(outbound)
     }
 }
