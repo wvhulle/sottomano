@@ -23,8 +23,19 @@ let reportRunning = false;
 let reportRequested = false;
 
 function followHostFrame(hostFrame) {
-  if (hostFrame.kind === "set-tab-muted") {
-    browser.tabs.update(hostFrame.tab_id, { muted: hostFrame.muting === "mute" });
+  if (hostFrame.kind !== "tab-command") {
+    return;
+  }
+  switch (hostFrame.command) {
+    case "mute":
+      browser.tabs.update(hostFrame.tab_id, { muted: true });
+      break;
+    case "unmute":
+      browser.tabs.update(hostFrame.tab_id, { muted: false });
+      break;
+    case "reload":
+      browser.tabs.reload(hostFrame.tab_id);
+      break;
   }
 }
 

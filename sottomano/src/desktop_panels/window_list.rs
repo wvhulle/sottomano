@@ -1,6 +1,5 @@
 use iced::Task;
 use sottomano_compositor_model::compositor_backend::CompositorBackend;
-use sottomano_ctl::browser_page_reports::{BrowserProcessId, BrowserTabId, TabMuting};
 use sottomano_panel_menus::panel_menus::menu_routing::PanelMenusMessage;
 use sottomano_panel_nodes::group_indicators::node_tree::BusLink;
 use sottomano_surfaces::{
@@ -9,10 +8,10 @@ use sottomano_surfaces::{
     window_list::{
         OutputWindowsInteraction, OutputWindowsMessage,
         window_preferences::WindowPreferenceMessage,
-        workspace_window_rows::{self, AudioToggleTarget},
+        workspace_window_rows::{self, AudioToggleTarget, TabCommandTarget},
     },
 };
-use sottomano_system_readings::desktop_notifications::request_browser_tab_mute;
+use sottomano_system_readings::desktop_notifications::request_browser_tab_command;
 use sottomano_top_center_zone::agenda_menu::menu_routing::AgendaMenuMessage;
 
 use crate::{desktop_shell::DesktopShell, shell_message::Message};
@@ -54,13 +53,10 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
 
     fn run_output_windows_action(&mut self, action: window_list::Action) -> Task<Message> {
         let handled = match action {
-            window_list::Action::WindowList(workspace_window_rows::Action::ToggleAudio(
-                AudioToggleTarget::BrowserTab {
-                    browser_pid,
-                    tab_id,
-                    muting,
-                },
-            )) => self.request_browser_tab_mute(browser_pid, tab_id, muting),
+            window_list::Action::WindowList(
+                workspace_window_rows::Action::ToggleAudio(AudioToggleTarget::BrowserTab(target))
+                | workspace_window_rows::Action::CommandTab(target),
+            ) => self.request_browser_tab_command(target),
             window_list::Action::WindowList(workspace_window_rows::Action::ToggleAudio(
                 AudioToggleTarget::WindowProcess(pid),
             )) => {
@@ -80,18 +76,18 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
         Task::batch([handled, self.refocus_session()])
     }
 
-    fn request_browser_tab_mute(
-        &self,
-        browser_pid: BrowserProcessId,
-        tab_id: BrowserTabId,
-        muting: TabMuting,
-    ) -> Task<Message> {
+    fn request_browser_tab_command(&self, target: TabCommandTarget) -> Task<Message> {
         let BusLink::Connected(session_bus) = &self.session_bus else {
             return Task::none();
         };
         logged_failure_task(
-            "browser tab mute".to_owned(),
-            request_browser_tab_mute(session_bus.connection.clone(), browser_pid, tab_id, muting),
+            "browser tab command".to_owned(),
+            request_browser_tab_command(
+                session_bus.connection.clone(),
+                target.browser_pid,
+                target.tab_id,
+                target.command,
+            ),
         )
     }
 

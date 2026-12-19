@@ -7,7 +7,7 @@ use sottomano_app_integration::{
 use sottomano_compositor_model::compositor_window_facts::{
     Urgency, WindowFocus, WindowPid, WindowTiling,
 };
-use sottomano_ctl::browser_page_reports::{BrowserProcessId, TabMuting};
+use sottomano_ctl::browser_page_reports::{BrowserProcessId, TabCommand};
 use sottomano_system_readings::{
     desktop_windows_apps::{
         unity_launcher_badges::{LauncherCount, LauncherProgress},
@@ -16,7 +16,7 @@ use sottomano_system_readings::{
     media_playback_audio::pipewire_audio::{WindowAudio, WindowSpectrum},
 };
 
-use super::{AudioToggleTarget, WindowListInteraction};
+use super::{AudioToggleTarget, TabCommandTarget, WindowListInteraction};
 use crate::{
     desktop_panels::panel_slot_drag::SlotClick,
     hover_cards::{Gesture, MouseGesture, PressAction},
@@ -68,14 +68,14 @@ pub(super) fn audio_toggle_target(
         tab: firefox_tab, ..
     } = &window_entry.caption
     {
-        return Some(AudioToggleTarget::BrowserTab {
+        return Some(AudioToggleTarget::BrowserTab(TabCommandTarget {
             browser_pid: BrowserProcessId(pid),
             tab_id: firefox_tab.tab_id,
-            muting: match firefox_tab.sound {
-                TabSound::Muted => TabMuting::Unmute,
-                TabSound::Silent | TabSound::Audible => TabMuting::Mute,
+            command: match firefox_tab.sound {
+                TabSound::Muted => TabCommand::Unmute,
+                TabSound::Silent | TabSound::Audible => TabCommand::Mute,
             },
-        });
+        }));
     }
     Some(AudioToggleTarget::WindowProcess(pid))
 }
@@ -113,6 +113,29 @@ pub(super) fn audio_gestures(
         .collect()
 }
 
+pub(super) fn tab_gestures(
+    window_entry: &workspace_window_snapshot::WinEntry,
+) -> Vec<Gesture<WindowListInteraction>> {
+    let WindowPid::Reported(pid) = window_entry.pid else {
+        return Vec::new();
+    };
+    let WindowCaption::FirefoxTab {
+        tab: firefox_tab, ..
+    } = &window_entry.caption
+    else {
+        return Vec::new();
+    };
+    vec![Gesture::new(
+        MouseGesture::RightClick,
+        "reload the tab",
+        WindowListInteraction::CommandTab(TabCommandTarget {
+            browser_pid: BrowserProcessId(pid),
+            tab_id: firefox_tab.tab_id,
+            command: TabCommand::Reload,
+        }),
+    )]
+}
+
 pub(super) fn slot_press_actions(
     window_entry: &workspace_window_snapshot::WinEntry,
     extras: &Extras,
@@ -121,6 +144,7 @@ pub(super) fn slot_press_actions(
         .chain(
             audio_gestures(window_entry, extras)
                 .iter()
+                .chain(tab_gestures(window_entry).iter())
                 .map(PressAction::from),
         )
         .collect()

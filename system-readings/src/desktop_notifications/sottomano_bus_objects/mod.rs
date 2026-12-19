@@ -7,7 +7,7 @@ mod terminal_command_reports;
 mod terminal_launcher;
 mod window_notifications;
 
-pub use self::browser_page_reports::request_browser_tab_mute;
+pub use self::browser_page_reports::request_browser_tab_command;
 pub(crate) use self::{
     browser_launcher::BrowserLauncher, browser_page_reports::BrowserPageReports,
     color_scheme_switch::ColorSchemeSwitch, notification_quiet_mode::NotificationQuietMode,

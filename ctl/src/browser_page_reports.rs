@@ -43,9 +43,10 @@ impl fmt::Display for BrowserDownloadId {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Type)]
 #[serde(rename_all = "kebab-case")]
 #[zvariant(signature = "s")]
-pub enum TabMuting {
+pub enum TabCommand {
     Mute,
     Unmute,
+    Reload,
 }
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, Type)]
@@ -117,9 +118,9 @@ pub enum ExtensionFrame {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "kebab-case")]
 pub enum HostFrame {
-    SetTabMuted {
+    TabCommand {
         tab_id: BrowserTabId,
-        muting: TabMuting,
+        command: TabCommand,
     },
 }
 
@@ -132,10 +133,10 @@ pub trait BrowserPageReports {
     fn report_open_tabs(&self, tabs_json: &str) -> zbus::Result<()>;
 
     #[zbus(signal)]
-    fn tab_mute_requested(
+    fn tab_command_requested(
         &self,
         browser_pid: BrowserProcessId,
         tab_id: BrowserTabId,
-        muting: TabMuting,
+        command: TabCommand,
     ) -> zbus::Result<()>;
 }

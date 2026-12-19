@@ -31,7 +31,7 @@ use sottomano_system_readings::{
 
 use super::{
     WindowListInteraction, capped_window_title,
-    slot_extras::{Extras, WindowSound, audio_gestures, slot_click_gesture},
+    slot_extras::{Extras, WindowSound, audio_gestures, slot_click_gesture, tab_gestures},
     workspace_row_view::dragged,
 };
 use crate::{
@@ -163,10 +163,15 @@ impl WindowSlot<'_> {
             &self.slot_context.drag,
             dragged,
         );
-        audio_gestures(self.window_entry, &self.extras)
+        let pressable = audio_gestures(self.window_entry, &self.extras)
             .into_iter()
             .fold(pressable, |pressable, gesture| {
                 pressable.on_middle_press(gesture.handler)
+            });
+        tab_gestures(self.window_entry)
+            .into_iter()
+            .fold(pressable, |pressable, gesture| {
+                pressable.on_right_press(gesture.handler)
             })
             .into()
     }

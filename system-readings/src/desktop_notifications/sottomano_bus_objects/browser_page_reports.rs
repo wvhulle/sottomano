@@ -4,7 +4,7 @@ use sottomano_app_integration::{
     browser::firefox::firefox_tabs::FirefoxTab, terminal::shell_reports::ShellIntegrationEvent,
 };
 use sottomano_ctl::{
-    browser_page_reports::{BrowserProcessId, BrowserTabId, TabMuting},
+    browser_page_reports::{BrowserProcessId, BrowserTabId, TabCommand},
     bus_contract::{BROWSER_PAGE_REPORTS_PATH, ControlCallRefusal},
 };
 use tokio::sync::{OnceCell, mpsc};
@@ -57,20 +57,20 @@ impl BrowserPageReports {
     }
 
     #[zbus(signal)]
-    async fn tab_mute_requested(
+    async fn tab_command_requested(
         emitter: &SignalEmitter<'_>,
         browser_pid: BrowserProcessId,
         tab_id: BrowserTabId,
-        muting: TabMuting,
+        command: TabCommand,
     ) -> zbus::Result<()>;
 }
 
-pub async fn request_browser_tab_mute(
+pub async fn request_browser_tab_command(
     connection: Connection,
     browser_pid: BrowserProcessId,
     tab_id: BrowserTabId,
-    muting: TabMuting,
+    command: TabCommand,
 ) -> zbus::Result<()> {
     let emitter = SignalEmitter::new(&connection, BROWSER_PAGE_REPORTS_PATH)?;
-    BrowserPageReports::tab_mute_requested(&emitter, browser_pid, tab_id, muting).await
+    BrowserPageReports::tab_command_requested(&emitter, browser_pid, tab_id, command).await
 }

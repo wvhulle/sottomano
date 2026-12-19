@@ -8,7 +8,7 @@ use futures::StreamExt;
 use sottomano_ctl::{
     browser_page_reports::{
         BrowserDownloadId, BrowserPageReportsProxy, BrowserProcessId, DownloadStage,
-        ExtensionFrame, HostFrame, TabMuteRequestedStream,
+        ExtensionFrame, HostFrame, TabCommandRequestedStream,
     },
     window_notifications::{
         BodyFormat, FocusedWindowPolicy, NotificationSeverity, NotifyRequest, SenderBinding,
@@ -162,22 +162,22 @@ async fn forward_extension_frames(
     }
 }
 
-async fn relay_mute_requests(
-    mute_requests: TabMuteRequestedStream,
+async fn relay_tab_commands(
+    tab_commands: TabCommandRequestedStream,
     browser_pid: BrowserProcessId,
 ) -> Result<(), BrowserHostFailure> {
     let mut output = stdout();
-    let mut mute_requests = pin!(mute_requests);
-    while let Some(mute_request) = mute_requests.next().await {
-        let arguments = mute_request.args()?;
+    let mut tab_commands = pin!(tab_commands);
+    while let Some(tab_command) = tab_commands.next().await {
+        let arguments = tab_command.args()?;
         if arguments.browser_pid != browser_pid {
             continue;
         }
         write_host_frame(
             &mut output,
-            &HostFrame::SetTabMuted {
+            &HostFrame::TabCommand {
                 tab_id: arguments.tab_id,
-                muting: arguments.muting,
+                command: arguments.command,
             },
         )
         .await?;
@@ -197,16 +197,16 @@ async fn main() -> Result<(), BrowserHostFailure> {
         .build()
         .await?;
     let browser_pid = BrowserProcessId(parent_id().cast_signed());
-    let mute_requests = page_reports.receive_tab_mute_requested().await?;
+    let tab_commands = page_reports.receive_tab_command_requested().await?;
     tokio::select! {
         forwarded = forward_extension_frames(&page_reports, &notifications) => forwarded,
-        relayed = relay_mute_requests(mute_requests, browser_pid) => relayed,
+        relayed = relay_tab_commands(tab_commands, browser_pid) => relayed,
     }
 }
 
 #[cfg(test)]
 mod tests {
-    use sottomano_ctl::browser_page_reports::{BrowserTabId, TabMuting};
+    use sottomano_ctl::browser_page_reports::{BrowserTabId, TabCommand};
 
     use super::*;
 
@@ -272,16 +272,16 @@ mod tests {
         let mut written = Vec::new();
         write_host_frame(
             &mut written,
-            &HostFrame::SetTabMuted {
+            &HostFrame::TabCommand {
                 tab_id: BrowserTabId(4),
-                muting: TabMuting::Mute,
+                command: TabCommand::Mute,
             },
         )
         .await
         .unwrap();
         assert_eq!(
             written,
-            framed(r#"{"kind":"set-tab-muted","tab_id":4,"muting":"mute"}"#)
+            framed(r#"{"kind":"tab-command","tab_id":4,"command":"mute"}"#)
         );
     }
 

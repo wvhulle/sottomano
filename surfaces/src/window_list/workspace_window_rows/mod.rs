@@ -21,7 +21,7 @@ use sottomano_app_integration::{
     window_caption::WindowCaption,
 };
 use sottomano_compositor_model::compositor_window_facts::{Urgency, WindowAppId, WindowPid};
-use sottomano_ctl::browser_page_reports::{BrowserProcessId, BrowserTabId, TabMuting};
+use sottomano_ctl::browser_page_reports::{BrowserProcessId, BrowserTabId, TabCommand};
 use sottomano_system_readings::{
     desktop_windows_apps::{
         kde_job_view_progress::{self, JobProgress},
@@ -115,16 +115,20 @@ pub enum WindowListMessage {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum AudioToggleTarget {
     WindowProcess(i32),
-    BrowserTab {
-        browser_pid: BrowserProcessId,
-        tab_id: BrowserTabId,
-        muting: TabMuting,
-    },
+    BrowserTab(TabCommandTarget),
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct TabCommandTarget {
+    pub browser_pid: BrowserProcessId,
+    pub tab_id: BrowserTabId,
+    pub command: TabCommand,
 }
 
 #[derive(Debug, Clone)]
 pub enum WindowListInteraction {
     ToggleAudio(AudioToggleTarget),
+    CommandTab(TabCommandTarget),
     HoverCard(HoverCardMessage),
     ProcessFoldToggled(i32),
     Drag(DragMessage),
@@ -134,6 +138,7 @@ pub enum WindowListInteraction {
 pub enum Action {
     None,
     ToggleAudio(AudioToggleTarget),
+    CommandTab(TabCommandTarget),
     Drag(DragMessage),
 }
 
@@ -175,6 +180,7 @@ impl WindowList {
     pub fn interact(&mut self, interaction: &WindowListInteraction) -> Action {
         match interaction {
             WindowListInteraction::ToggleAudio(target) => Action::ToggleAudio(*target),
+            WindowListInteraction::CommandTab(target) => Action::CommandTab(*target),
             WindowListInteraction::HoverCard(_) => Action::None,
             WindowListInteraction::ProcessFoldToggled(pid) => {
                 self.folding.toggle(*pid);
