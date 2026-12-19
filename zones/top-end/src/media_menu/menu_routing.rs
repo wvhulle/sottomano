@@ -6,16 +6,20 @@ use iced::{
     widget::{Column, Row},
 };
 use sottomano_panel_nodes::group_indicators::node_tree::{
-    CascadeGroup, DrawPlacement, NodeAction, NodeStateMessage, PanelNode,
+    CascadeGroup, DrawPlacement, NodeAction, NodeStateMessage, PanelNode, Presence,
 };
 use sottomano_surfaces::background_runtime::clock::Clock;
-use sottomano_system_readings::desktop_windows_apps::desktop_entries::DesktopEntries;
+use sottomano_system_readings::{
+    desktop_windows_apps::desktop_entries::DesktopEntries,
+    media_playback_audio::pipewire_audio::AudioGraph,
+};
 use sottomano_toml_config::Config;
 
 use super::{
     MediaMenu,
     audio_group::AudioMessage,
     audio_session::{AudioSession, AudioSessionMessage},
+    capture_group::CaptureMessage,
     media_group::MediaPlayersMessage,
     voice_dictation_group::VoiceDictationMessage,
 };
@@ -25,6 +29,7 @@ pub enum MediaMenuMessage {
     MediaPlayers(MediaPlayersMessage),
     AudioSession(AudioSessionMessage),
     Audio(AudioMessage),
+    Capture(CaptureMessage),
     VoiceDictation(VoiceDictationMessage),
     Shared(NodeStateMessage),
 }
@@ -61,6 +66,15 @@ impl PanelNode for MediaMenu {
                     &self.audio_session,
                 )
                 .map(MediaMenuMessage::Audio),
+            self.capture_group
+                .view(
+                    config,
+                    clock,
+                    group_place,
+                    &self.audio_session.graph,
+                    &self.audio_session,
+                )
+                .map(MediaMenuMessage::Capture),
             self.voice_dictation_group
                 .view(config, clock, group_place, (), ())
                 .map(MediaMenuMessage::VoiceDictation),
@@ -88,17 +102,30 @@ impl PanelNode for MediaMenu {
                 .update(message, config, clock, ())
                 .map(MediaMenuMessage::MediaPlayers),
             MediaMenuMessage::AudioSession(message) => {
+                let captures_before = self
+                    .audio_session
+                    .graph
+                    .get()
+                    .map(AudioGraph::capturing_processes)
+                    .unwrap_or_default();
                 let applied_change = self.audio_session.update(message, config);
                 NodeAction::Batch(vec![
                     self.audio_group
                         .follow_graph(applied_change, &self.audio_session.graph, config, clock)
                         .map(MediaMenuMessage::Audio),
+                    self.capture_group
+                        .follow_graph(applied_change, &captures_before, &self.audio_session.graph)
+                        .map(MediaMenuMessage::Capture),
                 ])
             }
             MediaMenuMessage::Audio(message) => self
                 .audio_group
                 .update(message, config, clock, &self.audio_session)
                 .map(MediaMenuMessage::Audio),
+            MediaMenuMessage::Capture(message) => self
+                .capture_group
+                .update(message, config, clock, &self.audio_session)
+                .map(MediaMenuMessage::Capture),
             MediaMenuMessage::VoiceDictation(message) => self
                 .voice_dictation_group
                 .update(message, config, clock, ())
@@ -120,6 +147,14 @@ impl PanelNode for MediaMenu {
                         &self.audio_session,
                     )
                     .map(MediaMenuMessage::Audio),
+                self.capture_group
+                    .update(
+                        CaptureMessage::State(shared.clone()),
+                        config,
+                        clock,
+                        &self.audio_session,
+                    )
+                    .map(MediaMenuMessage::Capture),
                 self.voice_dictation_group
                     .update(VoiceDictationMessage::State(shared), config, clock, ())
                     .map(MediaMenuMessage::VoiceDictation),
@@ -175,6 +210,27 @@ impl MediaMenu {
                 }
                 .map(MediaMenuMessage::Audio),
             ))
+            .chain(
+                (self.capture_group.presence() == Presence::Listed).then(|| {
+                    CascadeGroup {
+                        identity: self.capture_group.state.identity.clone(),
+                        header: self.capture_group.view(
+                            config,
+                            clock,
+                            DrawPlacement::MenuHeader(layout),
+                            &self.audio_session.graph,
+                            &self.audio_session,
+                        ),
+                        rows: self.capture_group.rows_view(
+                            config,
+                            clock,
+                            layout,
+                            &self.audio_session.graph,
+                        ),
+                    }
+                    .map(MediaMenuMessage::Capture)
+                }),
+            )
             .chain(iter::once(
                 CascadeGroup {
                     identity: self.voice_dictation_group.state.identity.clone(),

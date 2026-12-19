@@ -1,5 +1,6 @@
 pub mod audio_group;
 pub mod audio_session;
+pub mod capture_group;
 pub mod media_group;
 pub mod menu_routing;
 pub mod voice_dictation_group;
@@ -13,8 +14,8 @@ use sottomano_system_readings::desktop_windows_apps::desktop_entries::DesktopEnt
 use sottomano_toml_config::Config;
 
 use self::{
-    audio_group::AudioGroup, audio_session::AudioSession, media_group::MediaPlayers,
-    voice_dictation_group::VoiceDictationGroup,
+    audio_group::AudioGroup, audio_session::AudioSession, capture_group::CaptureGroup,
+    media_group::MediaPlayers, voice_dictation_group::VoiceDictationGroup,
 };
 
 #[derive(Default)]
@@ -22,6 +23,7 @@ pub struct MediaMenu {
     pub media_players: MediaPlayers,
     pub audio_session: AudioSession,
     pub audio_group: AudioGroup,
+    pub capture_group: CaptureGroup,
     pub voice_dictation_group: VoiceDictationGroup,
 }
 
@@ -38,6 +40,10 @@ impl MediaMenu {
         match &key.group {
             group if *group == self.audio_group.state.identity => {
                 self.audio_group
+                    .card(config, clock, &row, &self.audio_session.graph)
+            }
+            group if *group == self.capture_group.state.identity => {
+                self.capture_group
                     .card(config, clock, &row, &self.audio_session.graph)
             }
             group if *group == self.voice_dictation_group.state.identity => {

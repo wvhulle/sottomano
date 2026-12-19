@@ -88,6 +88,7 @@ pub const SCENES: &[&Scene] = &[
     &indicator_group_scenes::APPEARANCE_LOOKS,
     &indicator_group_scenes::GAMEPAD_CONTROLLER,
     &indicator_group_scenes::AUDIO_VOLUME,
+    &indicator_group_scenes::CAPTURE_APPS,
     &indicator_group_scenes::VOICE_DICTATION_MODEL,
     &indicator_group_scenes::LOGIN_SESSION_KERNEL,
     &indicator_group_scenes::WALLPAPER_ARTICLE,

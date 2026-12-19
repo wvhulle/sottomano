@@ -12,6 +12,7 @@ pub enum IndicatorGroupFamily {
     AppearancePresets,
     ApptainerContainers,
     Audio,
+    Capture,
     BluetoothAdapters,
     Caldav,
     CgroupMemoryLimits,
@@ -90,6 +91,7 @@ impl IndicatorGroupFamily {
         match self {
             IndicatorGroupFamily::AppearancePresets => "Appearance presets",
             IndicatorGroupFamily::Audio => "Audio",
+            IndicatorGroupFamily::Capture => "Capture",
             IndicatorGroupFamily::BluetoothAdapters => "Bluetooth",
             IndicatorGroupFamily::Caldav => "Calendar",
             IndicatorGroupFamily::CgroupMemoryLimits => "Memory limits",

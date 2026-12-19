@@ -64,6 +64,7 @@ pub mod apptainer_containers;
 pub mod audio;
 pub mod bundled_app_icons;
 pub mod caldav;
+pub mod capture;
 pub mod cgroup_memory_limits;
 pub mod ci_runner_tasks;
 pub mod claude_usage;

@@ -2,7 +2,7 @@ use sottomano_panel_nodes::group_menus::group_menu_state::GroupMenuTopic;
 
 use crate::{
     fixtures::{
-        app_launcher, appearance_presets, audio, caldav, claude_usage, gamepad, idle_lock,
+        app_launcher, appearance_presets, audio, caldav, capture, claude_usage, gamepad, idle_lock,
         location, login_session, tailnet, unchanging, voice_dictation, wallpaper,
     },
     scenes::{GroupShown, Scene, SceneBackdrop},
@@ -86,6 +86,14 @@ pub static AUDIO_VOLUME: Scene = Scene {
     live: audio::live,
     backdrop: SceneBackdrop::Transparent,
     shown: GroupShown::OnPanel,
+};
+
+pub static CAPTURE_APPS: Scene = Scene {
+    name: "capture_apps",
+    group: capture::group,
+    live: |_| unchanging(),
+    backdrop: SceneBackdrop::Transparent,
+    shown: GroupShown::InMenu(GroupMenuTopic::Media),
 };
 
 pub static VOICE_DICTATION_MODEL: Scene = Scene {

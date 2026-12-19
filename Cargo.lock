@@ -6526,6 +6526,7 @@ dependencies = [
  "gamepad-steer-client",
  "iced",
  "iced_controller_diagram",
+ "maud",
  "notulist-client",
  "reqwest",
  "situo-client",

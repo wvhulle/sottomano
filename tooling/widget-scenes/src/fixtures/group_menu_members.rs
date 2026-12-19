@@ -3,7 +3,7 @@ use sottomano_toml_config::Config;
 
 use crate::{
     fixtures::{
-        audio, caldav, ci_runner_tasks, claude_usage, compute, dark_mode, docker_engines,
+        audio, caldav, capture, ci_runner_tasks, claude_usage, compute, dark_mode, docker_engines,
         idle_lock, incus_instances, location, login_session, media, memory_board,
         nspawn_containers, podman_engines, tailnet, virtual_machines, voice_dictation, vpn_tunnels,
         weather,
@@ -17,6 +17,7 @@ pub fn media_group_menu(config: &Config, clock: Clock) -> ShowcasedGroup {
         MenuSeed::merged([
             media::seed(clock),
             audio::seed(clock),
+            capture::seed(clock),
             voice_dictation::seed(clock),
         ]),
         config,

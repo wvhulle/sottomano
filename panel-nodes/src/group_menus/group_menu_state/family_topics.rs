@@ -28,6 +28,7 @@ pub const fn family_topic(family: IndicatorGroupFamily) -> GroupMenuTopic {
         | IndicatorGroupFamily::MemoryBoard
         | IndicatorGroupFamily::Power => GroupMenuTopic::Hardware,
         IndicatorGroupFamily::Audio
+        | IndicatorGroupFamily::Capture
         | IndicatorGroupFamily::Media
         | IndicatorGroupFamily::VoiceDictation => GroupMenuTopic::Media,
         IndicatorGroupFamily::BluetoothAdapters

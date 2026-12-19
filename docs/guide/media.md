@@ -25,6 +25,14 @@ Scrolling on the group changes the output volume.
 | Speaker volume | slider | |
 | Microphone volume | slider | live level meter |
 
+## Capture
+
+One indicator per app that records the microphone, the screen or a PipeWire camera. Cameras opened outside PipeWire are not seen. A recording also marks the window of the app that owns it; a recorder started from a terminal is listed here but marks no window. A toast appears when an app starts sharing the screen or using the camera.
+
+| Indicator | Press | Popup |
+|---|---|---|
+| App name | left: bring its window forward; right: mute or unmute its recording | what it captures, from which device, since when |
+
 ## Voice dictation
 
 | Indicator | Press | Popup |
