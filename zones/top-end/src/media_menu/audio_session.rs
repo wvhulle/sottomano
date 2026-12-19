@@ -1,7 +1,5 @@
 use iced::Subscription;
-use sottomano_surfaces::{
-    hover_cards::latest_source_value::LatestSourceValue, window_list::window_sounds::WindowSounds,
-};
+use sottomano_surfaces::hover_cards::latest_source_value::LatestSourceValue;
 use sottomano_system_readings::media_playback_audio::pipewire_audio::{
     self, AppliedChange, AudioConnectError, AudioEvent, AudioGraph, Commands, GraphChange,
     LevelChangeFailure, LevelRequest, LevelTarget, ProcessId,
@@ -122,10 +120,5 @@ impl AudioSession {
 
     pub fn toggle_window_mute(&self, pid: i32) {
         self.toggle_mute(LevelTarget::AppStreams(ProcessId(pid)));
-    }
-
-    #[must_use]
-    pub fn window_sounds(&self) -> Option<WindowSounds<'_>> {
-        self.graph.get().map(|graph| WindowSounds { graph })
     }
 }

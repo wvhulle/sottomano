@@ -7,15 +7,24 @@ pub mod voice_dictation_group;
 
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
-    hover_cards::{IndicatorKey, hover_card_body::shown_hover_card::HoverCard},
+    hover_cards::{
+        IndicatorKey, hover_card_body::shown_hover_card::HoverCard,
+        latest_source_value::LatestSourceValue,
+    },
     indicator_group_identity::NodeName,
+    window_list::window_sounds::WindowSounds,
 };
-use sottomano_system_readings::desktop_windows_apps::desktop_entries::DesktopEntries;
+use sottomano_system_readings::{
+    desktop_windows_apps::desktop_entries::DesktopEntries, v4l2_camera_holders::CameraHolders,
+};
 use sottomano_toml_config::Config;
 
 use self::{
-    audio_group::AudioGroup, audio_session::AudioSession, capture_group::CaptureGroup,
-    media_group::MediaPlayers, voice_dictation_group::VoiceDictationGroup,
+    audio_group::AudioGroup,
+    audio_session::AudioSession,
+    capture_group::{CaptureGroup, CaptureReadings},
+    media_group::MediaPlayers,
+    voice_dictation_group::VoiceDictationGroup,
 };
 
 #[derive(Default)]
@@ -23,11 +32,28 @@ pub struct MediaMenu {
     pub media_players: MediaPlayers,
     pub audio_session: AudioSession,
     pub audio_group: AudioGroup,
+    pub camera_holders: LatestSourceValue<CameraHolders>,
     pub capture_group: CaptureGroup,
     pub voice_dictation_group: VoiceDictationGroup,
 }
 
 impl MediaMenu {
+    #[must_use]
+    pub fn capture_readings(&self) -> CaptureReadings<'_> {
+        CaptureReadings {
+            graph: &self.audio_session.graph,
+            camera_holders: &self.camera_holders,
+        }
+    }
+
+    #[must_use]
+    pub fn window_sounds(&self) -> Option<WindowSounds<'_>> {
+        self.audio_session.graph.get().map(|graph| WindowSounds {
+            graph,
+            camera_holders: &self.camera_holders,
+        })
+    }
+
     #[must_use]
     pub fn card(
         &self,
@@ -44,7 +70,7 @@ impl MediaMenu {
             }
             group if *group == self.capture_group.state.identity => {
                 self.capture_group
-                    .card(config, clock, &row, &self.audio_session.graph)
+                    .card(config, clock, &row, self.capture_readings())
             }
             group if *group == self.voice_dictation_group.state.identity => {
                 self.voice_dictation_group.card(config, clock, &row)

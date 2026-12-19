@@ -17,7 +17,6 @@ use sottomano_surfaces::{
     },
     hover_cards::{
         hover_card_body::{SectionBody, dictionary_table, shown_hover_card::HoverCard},
-        latest_source_value::LatestSourceValue,
         value_cells::LabeledValue,
     },
     indicator_group_identity::NodeName,
@@ -25,9 +24,11 @@ use sottomano_surfaces::{
     shell_theme::{menu_row_metrics::menu_metrics, status_look::StatusLook},
 };
 use sottomano_system_readings::media_playback_audio::pipewire_audio::{
-    AppCapture, AudioGraph, CapturedMedium, DeviceDescription, ProcessId, WindowCapture,
+    AppCapture, CapturedMedium, DeviceDescription, ProcessId, WindowCapture,
 };
 use sottomano_toml_config::{Config, severity::Severity};
+
+use super::CaptureReadings;
 
 pub struct CapturingApp {
     pub process: ProcessId,
@@ -103,17 +104,14 @@ fn capture_cell(app_capture: &AppCapture, clock: Clock, config: &Config) -> Labe
 }
 
 impl CapturingApp {
-    fn window_capture(&self, audio: &LatestSourceValue<AudioGraph>) -> WindowCapture {
-        audio
-            .get()
-            .map(|graph| graph.process_captures(self.process))
-            .unwrap_or_default()
+    fn window_capture(&self, readings: CaptureReadings<'_>) -> WindowCapture {
+        readings.process_captures(self.process)
     }
 }
 
 impl PanelNode for CapturingApp {
     type Message = CapturingAppMessage;
-    type FromParent<'parent> = &'parent LatestSourceValue<AudioGraph>;
+    type FromParent<'parent> = CaptureReadings<'parent>;
     type ParentState<'parent> = &'parent GroupState;
 
     fn view<'node>(
@@ -121,13 +119,13 @@ impl PanelNode for CapturingApp {
         config: &'node Config,
         _clock: Clock,
         placement: DrawPlacement,
-        audio: Self::FromParent<'node>,
+        readings: Self::FromParent<'node>,
         parent_state: Self::ParentState<'node>,
     ) -> Element<'node, CapturingAppMessage> {
-        let window_capture = self.window_capture(audio);
+        let window_capture = self.window_capture(readings);
         match placement {
             DrawPlacement::MenuRow(layout) | DrawPlacement::MenuHeader(layout) => self
-                .gestures(config, audio)
+                .gestures(config, readings)
                 .menu_row(MenuRow::new(
                     MenuRowContent::new(self.name.to_string())
                         .icon(move |_engagement| media_glyphs(config, &window_capture))
@@ -135,7 +133,7 @@ impl PanelNode for CapturingApp {
                 ))
                 .view(layout, menu_metrics(config)),
             DrawPlacement::PanelItem => PanelItem::new(media_glyphs(config, &window_capture))
-                .pressed_by(self.gestures(config, audio))
+                .pressed_by(self.gestures(config, readings))
                 .view(&self.state, parent_state, config),
             DrawPlacement::Handle(_) => media_glyphs(config, &window_capture),
         }
@@ -144,7 +142,7 @@ impl PanelNode for CapturingApp {
     fn gestures<'node>(
         &'node self,
         _config: &'node Config,
-        audio: Self::FromParent<'node>,
+        readings: Self::FromParent<'node>,
     ) -> NodeGestures<'node, CapturingAppMessage> {
         let focus = NodeGesture {
             gesture: MouseGesture::LeftClick,
@@ -152,7 +150,7 @@ impl PanelNode for CapturingApp {
             response: GestureResponse::Sends(CapturingAppMessage::FocusWindow),
         };
         let mute = self
-            .window_capture(audio)
+            .window_capture(readings)
             .captures
             .iter()
             .any(|app_capture| app_capture.medium == CapturedMedium::Microphone)
@@ -191,13 +189,13 @@ impl CardedNode for CapturingApp {
         &'node self,
         config: &'node Config,
         clock: Clock,
-        audio: Self::FromParent<'node>,
+        readings: Self::FromParent<'node>,
         _parent_state: Self::ParentState<'node>,
     ) -> HoverCard {
-        self.gestures(config, audio)
-            .hover_card([audio.section(|graph| {
+        self.gestures(config, readings)
+            .hover_card([readings.graph.section(|_graph| {
                 SectionBody::from(dictionary_table(
-                    graph
+                    readings
                         .process_captures(self.process)
                         .captures
                         .iter()

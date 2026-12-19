@@ -50,7 +50,6 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
                 .panel_menus
                 .top_end
                 .media
-                .audio_session
                 .window_sounds(),
             window,
             &self.config,

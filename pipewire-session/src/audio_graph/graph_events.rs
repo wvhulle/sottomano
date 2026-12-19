@@ -1,10 +1,12 @@
 use super::{
-    AppStream, AudioGraph, AudioNode, DefaultNodeChange, KindHint, KnownClient, Levels,
-    LevelsUpdate, LinkEnds, NodePlacement, Route, RouteLevels, RoutePlacement, StreamActivity,
-    VideoSourceNode,
+    AppStream, AudioGraph, AudioNode, DaemonProcess, DefaultNodeChange, KindHint, KnownClient,
+    Levels, LevelsUpdate, LinkEnds, NodePlacement, Route, RouteLevels, RoutePlacement,
+    StreamActivity, VideoSourceNode,
 };
 use crate::{
-    Direction, OutputKind, object_props::GlobalId, peak_meters::PeakLevel,
+    Direction, OutputKind,
+    object_props::{GlobalId, ProcessId},
+    peak_meters::PeakLevel,
     spectrum_taps::StreamSpectrum,
 };
 
@@ -60,6 +62,7 @@ pub(crate) enum Change {
     DefaultChanged(DefaultNodeChange),
     ObjectRemoved(GlobalId),
     EnumerationSettled,
+    DaemonKnown(ProcessId),
     SpectrumMeasured {
         stream: GlobalId,
         spectrum: StreamSpectrum,
@@ -133,6 +136,7 @@ impl AudioGraph {
             }
             Change::ObjectRemoved(id) => self.remove_object(id),
             Change::EnumerationSettled => self.report_missing_defaults(),
+            Change::DaemonKnown(process) => self.daemon_process = DaemonProcess::Known(process),
             Change::SpectrumMeasured { stream, spectrum } => {
                 self.stream_spectra.insert(stream, spectrum);
             }

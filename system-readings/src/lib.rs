@@ -39,6 +39,7 @@ pub mod steam_client_files;
 pub mod system_protocol_clients;
 pub mod systemd_units_journal;
 pub mod theme_icons;
+pub mod v4l2_camera_holders;
 pub mod virtualbox_machines;
 pub mod vmware_machines;
 pub mod voice_dictation_input;

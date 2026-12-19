@@ -1,4 +1,8 @@
-use std::{collections::BTreeMap, time::SystemTime};
+use std::{
+    collections::BTreeMap,
+    path::{Path, PathBuf},
+    time::SystemTime,
+};
 
 use super::{AppStream, AudioGraph, ProcessStream, StreamActivity, StreamFlow};
 use crate::{
@@ -42,9 +46,15 @@ impl WindowCapture {
     }
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) enum CameraDevice {
+    Path(PathBuf),
+    Unpathed,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) enum VideoProducer {
-    Camera,
+    Camera(CameraDevice),
     Screen,
 }
 
@@ -87,7 +97,7 @@ impl AudioGraph {
                 let video_source = self.video_sources.get(&producer)?;
                 Some(AppCapture {
                     medium: match video_source.producer {
-                        VideoProducer::Camera => CapturedMedium::Camera,
+                        VideoProducer::Camera(_) => CapturedMedium::Camera,
                         VideoProducer::Screen => CapturedMedium::Screen,
                     },
                     source: video_source.description.clone(),
@@ -134,6 +144,21 @@ impl AudioGraph {
                     window_capture
                 },
             )
+    }
+
+    #[must_use]
+    pub fn camera_description(&self, device: &Path) -> DeviceDescription {
+        self.video_sources
+            .values()
+            .find(|video_source| {
+                matches!(
+                    &video_source.producer,
+                    VideoProducer::Camera(CameraDevice::Path(path)) if path == device
+                )
+            })
+            .map_or(DeviceDescription::Undescribed, |video_source| {
+                video_source.description.clone()
+            })
     }
 
     pub(crate) fn microphone_recordings(

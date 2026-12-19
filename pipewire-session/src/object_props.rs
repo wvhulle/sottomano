@@ -1,10 +1,10 @@
-use std::{num::ParseIntError, str::FromStr};
+use std::{num::ParseIntError, path::PathBuf, str::FromStr};
 
 use pipewire::spa::utils::dict::DictRef;
 use serde::{Deserialize, de::DeserializeOwned};
 use serde_with::{DisplayFromStr, serde_as};
 
-use super::{DeviceDescription, OutputKind};
+use super::{DeviceDescription, OutputKind, audio_graph::CameraDevice};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub(crate) struct GlobalId(pub(crate) u32);
@@ -108,6 +108,8 @@ pub(crate) struct NodeProps {
     pub(crate) client_id: Option<u32>,
     #[serde(rename = "application.name")]
     application_name: Option<String>,
+    #[serde(rename = "api.v4l2.path")]
+    v4l2_path: Option<PathBuf>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -162,6 +164,12 @@ pub(crate) struct DefaultNodeTarget {
 }
 
 impl NodeProps {
+    pub(crate) fn camera_device(&self) -> CameraDevice {
+        self.v4l2_path
+            .clone()
+            .map_or(CameraDevice::Unpathed, CameraDevice::Path)
+    }
+
     pub(crate) fn application(&self) -> ApplicationName {
         application_name(self.application_name.as_deref())
     }

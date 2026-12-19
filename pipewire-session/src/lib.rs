@@ -17,7 +17,7 @@ use futures::{Stream, StreamExt};
 use pipewire::{
     channel::{Receiver as CommandReceiver, Sender as CommandSender, channel as command_channel},
     context::ContextRc,
-    core::CoreRc,
+    core::{CoreRc, Info as CoreInfo},
     loop_::Timeout,
     main_loop::MainLoopRc,
     registry::RegistryRc,
@@ -32,7 +32,7 @@ use self::{
     audio_graph::Change,
     level_resolution::ResolvedLevelChange,
     object_listeners::Proxies,
-    object_props::GlobalId,
+    object_props::{ClientProps, GlobalId, decoded_props},
     session_driver::{GraphEnumeration, LoopFlow, LoopMessage, PipewireDriver, forward},
     spectrum_taps::{SpectrumTaps, SpectrumTargets},
 };
@@ -286,6 +286,20 @@ fn run(
     });
     let _core_listener = core
         .add_listener_local()
+        .info({
+            let events = events.clone();
+            move |info: &CoreInfo| {
+                if let Some(ClientProps {
+                    process_id: Some(process),
+                    ..
+                }) = info
+                    .props()
+                    .and_then(|props| decoded_props::<ClientProps>(props, "core info"))
+                {
+                    publish_change(&events, Change::DaemonKnown(process));
+                }
+            }
+        })
         .error(|id, _, result_code, message| {
             tracing::debug!(
                 id,

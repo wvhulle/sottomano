@@ -1,3 +1,4 @@
+mod capture_readings;
 mod capturing_app;
 
 use std::{collections::BTreeMap, mem::take};
@@ -27,23 +28,23 @@ use sottomano_surfaces::{
         icon_glyph::IconGlyph,
         phosphor::{Phosphor, Weight},
     },
-    hover_cards::{
-        hover_card_body::shown_hover_card::HoverCard, latest_source_value::LatestSourceValue,
-    },
+    hover_cards::hover_card_body::shown_hover_card::HoverCard,
     indicator_group_identity::{IndicatorGroupFamily, IndicatorGroupIdentity, NodeName},
     shell_theme::menu_row_metrics::menu_metrics,
 };
 use sottomano_system_readings::{
     desktop_windows_apps::window_edge_placement::WindowOwner,
     media_playback_audio::pipewire_audio::{
-        ApplicationName, AppliedChange, AudioGraph, CapturedMedium, LevelTarget, ProcessId,
-        WindowCapture,
+        ApplicationName, AppliedChange, CapturedMedium, LevelTarget, ProcessId, WindowCapture,
     },
 };
 use sottomano_toml_config::{Config, notification_categories::NotificationCategory};
 
-pub use self::capturing_app::{CapturingApp, CapturingAppMessage};
 use self::capturing_app::{media_glyphs, medium_glyph};
+pub use self::{
+    capture_readings::CaptureReadings,
+    capturing_app::{CapturingApp, CapturingAppMessage},
+};
 use super::audio_session::AudioSession;
 
 pub struct CaptureGroup {
@@ -122,19 +123,16 @@ impl CaptureGroup {
         }
     }
 
-    pub fn follow_graph(
+    pub fn follow_captures(
         &mut self,
         applied_change: AppliedChange,
         captures_before: &BTreeMap<ProcessId, WindowCapture>,
-        audio: &LatestSourceValue<AudioGraph>,
+        readings: CaptureReadings<'_>,
     ) -> NodeAction<CaptureMessage> {
         if applied_change == AppliedChange::Measured {
             return NodeAction::None;
         }
-        let capturing = audio
-            .get()
-            .map(AudioGraph::capturing_processes)
-            .unwrap_or_default();
+        let capturing = readings.capturing_processes();
         let notices: Vec<NodeAction<CaptureMessage>> = capturing
             .iter()
             .flat_map(|(process, window_capture)| {
@@ -198,7 +196,7 @@ impl CaptureGroup {
         clock: Clock,
         place: DrawPlacement,
         selection: RowSelection,
-        audio: &'node LatestSourceValue<AudioGraph>,
+        readings: CaptureReadings<'node>,
         placed: impl Fn(&IndicatorState, Element<'node, CaptureMessage>) -> Placed,
     ) -> Vec<Placed> {
         self.apps
@@ -207,7 +205,7 @@ impl CaptureGroup {
             .map(|app| {
                 placed(
                     &app.state,
-                    app.view(config, clock, place, audio, &self.state)
+                    app.view(config, clock, place, readings, &self.state)
                         .map(app_message(app.process)),
                 )
             })
@@ -220,14 +218,14 @@ impl CaptureGroup {
         config: &'node Config,
         clock: Clock,
         layout: MenuRowLayout,
-        audio: &'node LatestSourceValue<AudioGraph>,
+        readings: CaptureReadings<'node>,
     ) -> Vec<MenuItem<'node, CaptureMessage>> {
         self.placed_apps(
             config,
             clock,
             DrawPlacement::MenuRow(layout),
             RowSelection::Listed,
-            audio,
+            readings,
             |app_state: &IndicatorState, element| app_state.menu_item(element, &self.state),
         )
     }
@@ -265,10 +263,10 @@ impl CaptureGroup {
         config: &Config,
         clock: Clock,
         row: &NodeName,
-        audio: &LatestSourceValue<AudioGraph>,
+        readings: CaptureReadings<'_>,
     ) -> Option<HoverCard> {
         match self.apps.iter().find(|app| app.name == *row) {
-            Some(app) => Some(app.hover_card(config, clock, audio, &self.state)),
+            Some(app) => Some(app.hover_card(config, clock, readings, &self.state)),
             None => Some(NodeGestures::<CaptureMessage>::default().hover_card(Vec::new())),
         }
     }
@@ -276,7 +274,7 @@ impl CaptureGroup {
 
 impl PanelNode for CaptureGroup {
     type Message = CaptureMessage;
-    type FromParent<'parent> = &'parent LatestSourceValue<AudioGraph>;
+    type FromParent<'parent> = CaptureReadings<'parent>;
     type ParentState<'parent> = &'parent AudioSession;
 
     fn view<'node>(
@@ -284,7 +282,7 @@ impl PanelNode for CaptureGroup {
         config: &'node Config,
         clock: Clock,
         placement: DrawPlacement,
-        audio: Self::FromParent<'node>,
+        readings: Self::FromParent<'node>,
         _audio_session: Self::ParentState<'node>,
     ) -> Element<'node, CaptureMessage> {
         match placement {
@@ -300,10 +298,8 @@ impl PanelNode for CaptureGroup {
                     .then(|| {
                         PanelItem::new(capture_icon(config))
                             .value(
-                                Row::with_children(audio.get().into_iter().flat_map(|graph| {
-                                    self.apps.iter().map(|app| {
-                                        media_glyphs(config, &graph.process_captures(app.process))
-                                    })
+                                Row::with_children(self.apps.iter().map(|app| {
+                                    media_glyphs(config, &readings.process_captures(app.process))
                                 }))
                                 .spacing(config.theme.spacing.item_gap)
                                 .align_y(Alignment::Center)
@@ -316,7 +312,7 @@ impl PanelNode for CaptureGroup {
                     clock,
                     placement,
                     RowSelection::Pinned,
-                    audio,
+                    readings,
                     |_app_state, element| element,
                 )))
                 .align_y(Alignment::Center)
@@ -329,7 +325,7 @@ impl PanelNode for CaptureGroup {
     fn gestures<'node>(
         &'node self,
         _config: &'node Config,
-        _audio: Self::FromParent<'node>,
+        _readings: Self::FromParent<'node>,
     ) -> NodeGestures<'node, CaptureMessage> {
         NodeGestures::default()
     }

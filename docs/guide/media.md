@@ -27,7 +27,7 @@ Scrolling on the group changes the output volume.
 
 ## Capture
 
-One indicator per app that records the microphone, the screen or a PipeWire camera. Cameras opened outside PipeWire are not seen. A recording also marks the window of the app that owns it; a recorder started from a terminal is listed here but marks no window. A toast appears when an app starts sharing the screen or using the camera.
+One indicator per app that records the microphone, the screen or a camera, whether it opens the camera through PipeWire or directly. A recording also marks the window of the app that owns it; a recorder started from a terminal is listed here but marks no window. A toast appears when an app starts sharing the screen or using the camera.
 
 | Indicator | Press | Popup |
 |---|---|---|

@@ -5,7 +5,7 @@ pub use self::{
     graph_events::{AppliedChange, GraphChange},
 };
 pub(crate) use self::{
-    capture_streams::{VideoProducer, VideoSourceNode},
+    capture_streams::{CameraDevice, VideoProducer, VideoSourceNode},
     graph_events::Change,
 };
 use super::{
@@ -138,6 +138,14 @@ pub struct AudioGraph {
     video_sources: HashMap<GlobalId, VideoSourceNode>,
     pub(crate) stream_spectra: HashMap<GlobalId, StreamSpectrum>,
     peaks: Peaks,
+    daemon_process: DaemonProcess,
+}
+
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub(crate) enum DaemonProcess {
+    Known(ProcessId),
+    #[default]
+    Unknown,
 }
 
 pub(crate) struct DefaultNode<'graph> {
@@ -248,6 +256,14 @@ impl AudioGraph {
             return *device_kind;
         }
         OutputKind::from(node.name.as_str())
+    }
+
+    #[must_use]
+    pub fn pipewire_daemon(&self) -> Option<ProcessId> {
+        match self.daemon_process {
+            DaemonProcess::Known(process) => Some(process),
+            DaemonProcess::Unknown => None,
+        }
     }
 
     #[must_use]

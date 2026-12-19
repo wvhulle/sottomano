@@ -265,7 +265,7 @@ fn video_producers_decide_between_camera_and_screen() {
     graph.apply(GraphChange::from(Change::VideoSourceAdded {
         id: GlobalId(400),
         video_source: VideoSourceNode {
-            producer: VideoProducer::Camera,
+            producer: VideoProducer::Camera(CameraDevice::Path("/dev/video0".into())),
             description: DeviceDescription::Described("webcam".to_owned()),
         },
     }));

@@ -1,4 +1,4 @@
-use std::iter;
+use std::{iter, sync::Arc};
 
 use corredo::popovers::MenuRowLayout;
 use iced::{
@@ -8,10 +8,10 @@ use iced::{
 use sottomano_panel_nodes::group_indicators::node_tree::{
     CascadeGroup, DrawPlacement, NodeAction, NodeStateMessage, PanelNode, Presence,
 };
-use sottomano_surfaces::background_runtime::clock::Clock;
+use sottomano_surfaces::background_runtime::{background_work::pushed_subscription, clock::Clock};
 use sottomano_system_readings::{
-    desktop_windows_apps::desktop_entries::DesktopEntries,
-    media_playback_audio::pipewire_audio::AudioGraph,
+    Source, desktop_windows_apps::desktop_entries::DesktopEntries,
+    media_playback_audio::pipewire_audio::AppliedChange, v4l2_camera_holders::CameraHolders,
 };
 use sottomano_toml_config::Config;
 
@@ -19,7 +19,7 @@ use super::{
     MediaMenu,
     audio_group::AudioMessage,
     audio_session::{AudioSession, AudioSessionMessage},
-    capture_group::CaptureMessage,
+    capture_group::{CaptureMessage, CaptureReadings},
     media_group::MediaPlayersMessage,
     voice_dictation_group::VoiceDictationMessage,
 };
@@ -30,6 +30,7 @@ pub enum MediaMenuMessage {
     AudioSession(AudioSessionMessage),
     Audio(AudioMessage),
     Capture(CaptureMessage),
+    CameraHolders(Result<Arc<CameraHolders>, <CameraHolders as Source>::SourceError>),
     VoiceDictation(VoiceDictationMessage),
     Shared(NodeStateMessage),
 }
@@ -71,7 +72,7 @@ impl PanelNode for MediaMenu {
                     config,
                     clock,
                     group_place,
-                    &self.audio_session.graph,
+                    self.capture_readings(),
                     &self.audio_session,
                 )
                 .map(MediaMenuMessage::Capture),
@@ -102,21 +103,37 @@ impl PanelNode for MediaMenu {
                 .update(message, config, clock, ())
                 .map(MediaMenuMessage::MediaPlayers),
             MediaMenuMessage::AudioSession(message) => {
-                let captures_before = self
-                    .audio_session
-                    .graph
-                    .get()
-                    .map(AudioGraph::capturing_processes)
-                    .unwrap_or_default();
+                let captures_before = self.capture_readings().capturing_processes();
                 let applied_change = self.audio_session.update(message, config);
                 NodeAction::Batch(vec![
                     self.audio_group
                         .follow_graph(applied_change, &self.audio_session.graph, config, clock)
                         .map(MediaMenuMessage::Audio),
                     self.capture_group
-                        .follow_graph(applied_change, &captures_before, &self.audio_session.graph)
+                        .follow_captures(
+                            applied_change,
+                            &captures_before,
+                            CaptureReadings {
+                                graph: &self.audio_session.graph,
+                                camera_holders: &self.camera_holders,
+                            },
+                        )
                         .map(MediaMenuMessage::Capture),
                 ])
+            }
+            MediaMenuMessage::CameraHolders(delivery) => {
+                let captures_before = self.capture_readings().capturing_processes();
+                self.camera_holders.receive_pushed(delivery);
+                self.capture_group
+                    .follow_captures(
+                        AppliedChange::Restructured,
+                        &captures_before,
+                        CaptureReadings {
+                            graph: &self.audio_session.graph,
+                            camera_holders: &self.camera_holders,
+                        },
+                    )
+                    .map(MediaMenuMessage::Capture)
             }
             MediaMenuMessage::Audio(message) => self
                 .audio_group
@@ -172,6 +189,7 @@ impl PanelNode for MediaMenu {
                 .subscription(config, ())
                 .map(MediaMenuMessage::MediaPlayers),
             AudioSession::subscription().map(MediaMenuMessage::AudioSession),
+            pushed_subscription::<CameraHolders>(()).map(MediaMenuMessage::CameraHolders),
             self.voice_dictation_group
                 .subscription(config, ())
                 .map(MediaMenuMessage::VoiceDictation),
@@ -218,14 +236,14 @@ impl MediaMenu {
                             config,
                             clock,
                             DrawPlacement::MenuHeader(layout),
-                            &self.audio_session.graph,
+                            self.capture_readings(),
                             &self.audio_session,
                         ),
                         rows: self.capture_group.rows_view(
                             config,
                             clock,
                             layout,
-                            &self.audio_session.graph,
+                            self.capture_readings(),
                         ),
                     }
                     .map(MediaMenuMessage::Capture)

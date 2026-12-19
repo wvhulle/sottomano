@@ -31,6 +31,7 @@ use sottomano_system_readings::{
         workspace_window_snapshot,
     },
     media_playback_audio::pipewire_audio::{CapturedMedium, ProcessId, WindowAudio, WindowCapture},
+    v4l2_camera_holders,
 };
 use sottomano_toml_config::{Config, element_visibility::ElementVisibility};
 use window_process_hover::ProcessHover;
@@ -303,7 +304,14 @@ impl WindowList {
             }) => reported_page.captures,
             WindowCaption::Labelled(_) | WindowCaption::Unlabelled => match window_entry.pid {
                 WindowPid::Reported(pid) => sounds.map_or_else(DeviceCaptures::default, |sounds| {
-                    device_captures(&sounds.graph.process_captures(ProcessId(pid)))
+                    device_captures(&match sounds.camera_holders.get() {
+                        Some(camera_holders) => v4l2_camera_holders::process_captures(
+                            sounds.graph,
+                            camera_holders,
+                            ProcessId(pid),
+                        ),
+                        None => sounds.graph.process_captures(ProcessId(pid)),
+                    })
                 }),
                 WindowPid::Unreported => DeviceCaptures::default(),
             },

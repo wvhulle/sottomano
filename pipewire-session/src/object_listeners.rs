@@ -102,7 +102,9 @@ impl PipewireDriver {
             MediaClass::StreamInputVideo => self.track_stream(global, StreamFlow::VideoRecording),
             MediaClass::VideoSource | MediaClass::StreamOutputVideo => {
                 let producer = match node_props.device_api {
-                    DeviceApi::V4l2 | DeviceApi::Libcamera => VideoProducer::Camera,
+                    DeviceApi::V4l2 | DeviceApi::Libcamera => {
+                        VideoProducer::Camera(node_props.camera_device())
+                    }
                     DeviceApi::Other => VideoProducer::Screen,
                 };
                 let video_source = VideoSourceNode {
