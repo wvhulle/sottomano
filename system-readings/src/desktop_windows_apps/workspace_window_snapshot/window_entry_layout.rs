@@ -2,8 +2,8 @@ use std::cmp::Ordering;
 
 use sottomano_app_integration::{
     browser::firefox::{
-        firefox_title_brands,
-        page_reports::{BrowserPageReports, ReportedBrowserPage},
+        firefox_window::{FirefoxWindow, NotFirefoxWindow},
+        page_reports::BrowserPageReports,
     },
     terminal::{WindowProcesses, shell_label::ShellReports},
     window_caption::{IconCandidate, WindowCaption, WindowGroupKey},
@@ -15,7 +15,6 @@ use sottomano_compositor_model::{
     },
     compositor_window_state::{CompositorWindow, CompositorWindowLayout},
 };
-use sottomano_ctl::browser_page_reports::BrowserProcessId;
 
 #[derive(Debug, Clone, Copy, Default, PartialEq)]
 pub enum WorkspacePlacement {
@@ -132,26 +131,23 @@ impl WinEntry {
     }
 }
 
-fn reported_firefox_caption(
-    window: &CompositorWindow,
+fn firefox_caption(
+    firefox_window: &FirefoxWindow<'_>,
     page_reports: &BrowserPageReports,
-) -> Option<WindowCaption> {
-    let WindowAppId::Reported(app_id) = &window.app_id else {
-        return None;
-    };
-    let title_brands = firefox_title_brands(app_id)?;
-    let WindowPid::Reported(browser_pid) = window.pid else {
-        return None;
-    };
-    let WindowTitle::Titled(window_title) = &window.title else {
-        return None;
-    };
-    let reported_page: &ReportedBrowserPage =
-        page_reports.shown_in_window(BrowserProcessId(browser_pid), title_brands, window_title)?;
-    Some(WindowCaption::reported_firefox_page(
-        app_id,
-        reported_page.clone(),
-    ))
+) -> WindowCaption {
+    match page_reports.shown_in_window(
+        firefox_window.browser_pid,
+        firefox_window.title_brands,
+        firefox_window.title,
+    ) {
+        Some(reported_page) => {
+            WindowCaption::reported_firefox_page(firefox_window.app_id, reported_page.clone())
+        }
+        None => WindowCaption::titled_window(
+            &firefox_window.as_ref().app_id,
+            &WindowTitle::Titled(firefox_window.title.title().to_owned()),
+        ),
+    }
 }
 
 pub(super) fn win_entry(
@@ -165,9 +161,11 @@ pub(super) fn win_entry(
         .and_then(|shell_pid| shell_reports.terminal_label(shell_pid));
     let caption = match terminal_label {
         Some(terminal_label) => WindowCaption::from(terminal_label),
-        None => match reported_firefox_caption(window, page_reports) {
-            Some(firefox_caption) => firefox_caption,
-            None => WindowCaption::titled_window(&window.app_id, &window.title),
+        None => match FirefoxWindow::try_from(window) {
+            Ok(firefox_window) => firefox_caption(&firefox_window, page_reports),
+            Err(
+                NotFirefoxWindow::OtherApp | NotFirefoxWindow::Pidless | NotFirefoxWindow::Untitled,
+            ) => WindowCaption::titled_window(&window.app_id, &window.title),
         },
     };
     WinEntry {

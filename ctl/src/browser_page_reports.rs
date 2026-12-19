@@ -14,6 +14,20 @@ pub struct BrowserTabId(pub i32);
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, Type)]
 #[serde(transparent)]
+pub struct BrowserWindowId(pub i32);
+
+impl BrowserWindowId {
+    pub const WINDOW_ID_NONE: Self = BrowserWindowId(-1);
+}
+
+impl Default for BrowserWindowId {
+    fn default() -> Self {
+        Self::WINDOW_ID_NONE
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, Type)]
+#[serde(transparent)]
 pub struct BrowserDownloadId(pub u32);
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, Type)]
@@ -80,6 +94,8 @@ pub struct ReportedDownloads {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Type)]
 pub struct OpenBrowserPage {
     pub tab_id: BrowserTabId,
+    #[serde(default)]
+    pub window_id: BrowserWindowId,
     pub window_title: String,
     pub host: String,
     #[serde(default)]

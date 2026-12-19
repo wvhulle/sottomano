@@ -206,8 +206,8 @@ async fn main() -> Result<(), BrowserHostFailure> {
 mod tests {
     use bytesize::ByteSize;
     use sottomano_ctl::browser_page_reports::{
-        BrowserTabId, BrowsingPrivacy, DownloadCount, OpenBrowserPage, PageLoad, ReportedCaptures,
-        ReportedDownloads, TabMuting, TabSound,
+        BrowserTabId, BrowserWindowId, BrowsingPrivacy, DownloadCount, OpenBrowserPage, PageLoad,
+        ReportedCaptures, ReportedDownloads, TabMuting, TabSound,
     };
 
     use super::*;
@@ -223,7 +223,7 @@ mod tests {
 
     #[tokio::test]
     async fn open_pages_frame_decodes_into_pages() {
-        let json_text = r#"{"kind":"open-pages","pages":[{"tab_id":7,"window_title":"Issues","host":"github.com","url":"https://github.com/issues","favicon_url":"","sound":"audible","container_name":"Work","privacy":"regular","captures":{"camera":true,"microphone":false,"screen":false},"load":"loading","downloads":{"active":1,"received":5,"total":10}}]}"#;
+        let json_text = r#"{"kind":"open-pages","pages":[{"tab_id":7,"window_id":3,"window_title":"Issues","host":"github.com","url":"https://github.com/issues","favicon_url":"","sound":"audible","container_name":"Work","privacy":"regular","captures":{"camera":true,"microphone":false,"screen":false},"load":"loading","downloads":{"active":1,"received":5,"total":10}}]}"#;
         let frame_bytes = framed(json_text);
         let ExtensionInput::Frame(frame) = read_extension_input(&mut frame_bytes.as_slice())
             .await
@@ -236,6 +236,7 @@ mod tests {
             ExtensionFrame::OpenPages {
                 pages: vec![OpenBrowserPage {
                     tab_id: BrowserTabId(7),
+                    window_id: BrowserWindowId(3),
                     window_title: "Issues".to_owned(),
                     host: "github.com".to_owned(),
                     url: "https://github.com/issues".to_owned(),
@@ -320,6 +321,7 @@ mod tests {
         };
         assert_eq!(pages[0].load, PageLoad::Loaded);
         assert_eq!(pages[0].downloads, ReportedDownloads::default());
+        assert_eq!(pages[0].window_id, BrowserWindowId::WINDOW_ID_NONE);
     }
 
     #[test]

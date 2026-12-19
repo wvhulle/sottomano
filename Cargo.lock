@@ -6157,6 +6157,7 @@ dependencies = [
  "sottomano-ctl",
  "sottomano-simple-icons",
  "sottomano-toml-config",
+ "thiserror 2.0.21",
  "tokio",
  "tracing",
  "url",

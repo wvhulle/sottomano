@@ -263,7 +263,7 @@ impl WindowLabel {
 
 #[cfg(test)]
 mod tests {
-    use sottomano_ctl::browser_page_reports::{BrowserProcessId, BrowserTabId};
+    use sottomano_ctl::browser_page_reports::{BrowserProcessId, BrowserTabId, BrowserWindowId};
 
     use super::*;
     use crate::{
@@ -278,6 +278,7 @@ mod tests {
         ReportedBrowserPage {
             browser_pid: BrowserProcessId(40),
             tab_id: BrowserTabId(1),
+            window_id: BrowserWindowId(1),
             window_title: "Issues".to_owned(),
             site: PageSite::Hosted(host.to_owned()),
             favicon: PageFavicon::Missing,

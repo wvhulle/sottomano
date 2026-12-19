@@ -1,8 +1,11 @@
 use std::collections::HashMap;
 
 use procfs::{ProcError, process::Process};
-use sottomano_ctl::browser_page_reports::{BrowserProcessId, BrowserTabId, OpenBrowserPage};
 pub use sottomano_ctl::browser_page_reports::{BrowsingPrivacy, TabSound};
+use sottomano_ctl::{
+    browser_page_reports::{BrowserProcessId, BrowserTabId, BrowserWindowId, OpenBrowserPage},
+    browser_window_marker::MarkedTitle,
+};
 
 use super::page_details::{DeviceCaptures, PageAddress, PageDownloads, PageLoad};
 use crate::split_app_title::title_without_brand;
@@ -29,6 +32,7 @@ pub enum PageContainer {
 pub struct ReportedBrowserPage {
     pub browser_pid: BrowserProcessId,
     pub tab_id: BrowserTabId,
+    pub window_id: BrowserWindowId,
     pub window_title: String,
     pub site: PageSite,
     pub favicon: PageFavicon,
@@ -56,6 +60,7 @@ impl ReportedBrowserPage {
             load_state: open_page.load,
             browser_pid,
             tab_id: open_page.tab_id,
+            window_id: open_page.window_id,
             window_title: open_page.window_title,
             site: if open_page.host.is_empty() {
                 PageSite::Hostless
@@ -119,9 +124,17 @@ impl BrowserPageReports {
         &self,
         browser_pid: BrowserProcessId,
         title_brands: &[&str],
-        window_title: &str,
+        marked_title: MarkedTitle<'_>,
     ) -> Option<&ReportedBrowserPage> {
         let reported_pages = self.by_browser.get(&browser_pid)?;
+        let window_title = match marked_title {
+            MarkedTitle::Marked { browser_window, .. } => {
+                return reported_pages
+                    .iter()
+                    .find(|page| page.window_id == browser_window);
+            }
+            MarkedTitle::Unmarked { title } => title,
+        };
         let Some(page_title) = title_without_brand(window_title, title_brands) else {
             tracing::debug!(
                 browser_pid = browser_pid.0,
@@ -155,7 +168,10 @@ impl BrowserPageReports {
 
 #[cfg(test)]
 mod tests {
-    use sottomano_ctl::browser_page_reports::{PageLoad, ReportedCaptures, ReportedDownloads};
+    use sottomano_ctl::{
+        browser_page_reports::{PageLoad, ReportedCaptures, ReportedDownloads},
+        browser_window_marker::window_marker,
+    };
 
     use super::*;
     use crate::browser::firefox::{
@@ -165,6 +181,7 @@ mod tests {
     fn open_page(tab_id: i32, window_title: &str, host: &str) -> OpenBrowserPage {
         OpenBrowserPage {
             tab_id: BrowserTabId(tab_id),
+            window_id: BrowserWindowId(tab_id),
             window_title: window_title.to_owned(),
             host: host.to_owned(),
             url: format!("https://{host}/"),
@@ -192,10 +209,36 @@ mod tests {
             .shown_in_window(
                 BrowserProcessId(40),
                 &RELEASE_TITLE_BRANDS,
-                "Issues — Mozilla Firefox",
+                MarkedTitle::from("Issues — Mozilla Firefox"),
             )
             .unwrap();
         assert_eq!(matched_page.site, PageSite::Hosted("github.com".to_owned()));
+    }
+
+    #[test]
+    fn a_marked_window_matches_its_page_even_when_titles_repeat() {
+        let mut page_reports = BrowserPageReports::default();
+        page_reports.record(
+            BrowserProcessId(40),
+            vec![
+                open_page(1, "New Tab", "github.com"),
+                open_page(2, "New Tab", "mail.example.com"),
+            ],
+        );
+        let matched_page = page_reports
+            .shown_in_window(
+                BrowserProcessId(40),
+                &RELEASE_TITLE_BRANDS,
+                MarkedTitle::from(
+                    format!(
+                        "{}New Tab — Mozilla Firefox",
+                        window_marker(BrowserWindowId(2))
+                    )
+                    .as_str(),
+                ),
+            )
+            .unwrap();
+        assert_eq!(matched_page.tab_id, BrowserTabId(2));
     }
 
     #[test]
@@ -209,7 +252,7 @@ mod tests {
             page_reports.shown_in_window(
                 BrowserProcessId(41),
                 &RELEASE_TITLE_BRANDS,
-                "Issues — Mozilla Firefox"
+                MarkedTitle::from("Issues — Mozilla Firefox"),
             ),
             None
         );
@@ -226,7 +269,7 @@ mod tests {
             page_reports.shown_in_window(
                 BrowserProcessId(40),
                 &RELEASE_TITLE_BRANDS,
-                "Pulls — Mozilla Firefox"
+                MarkedTitle::from("Pulls — Mozilla Firefox"),
             ),
             None
         );
@@ -246,7 +289,7 @@ mod tests {
             page_reports.shown_in_window(
                 BrowserProcessId(40),
                 &RELEASE_TITLE_BRANDS,
-                "Home — Mozilla Firefox"
+                MarkedTitle::from("Home — Mozilla Firefox"),
             ),
             None
         );
@@ -264,7 +307,7 @@ mod tests {
                 .shown_in_window(
                     BrowserProcessId(40),
                     &RELEASE_TITLE_BRANDS,
-                    "Issues — Mozilla Firefox Private Browsing"
+                    MarkedTitle::from("Issues — Mozilla Firefox Private Browsing"),
                 )
                 .is_some()
         );
@@ -282,7 +325,7 @@ mod tests {
                 .shown_in_window(
                     BrowserProcessId(40),
                     &DEVELOPER_EDITION_TITLE_BRANDS,
-                    "Issues — Firefox Developer Edition"
+                    MarkedTitle::from("Issues — Firefox Developer Edition"),
                 )
                 .is_some()
         );
@@ -299,7 +342,7 @@ mod tests {
             page_reports.shown_in_window(
                 BrowserProcessId(40),
                 &RELEASE_TITLE_BRANDS,
-                "Issues — Firefox Developer Edition"
+                MarkedTitle::from("Issues — Firefox Developer Edition"),
             ),
             None
         );

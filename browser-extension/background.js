@@ -1,5 +1,7 @@
 const NATIVE_HOST_NAME = "work.sottomano.browser_pages";
 const DOWNLOAD_PROGRESS_INTERVAL_MILLISECONDS = 1000;
+const WINDOW_MARKER_FRAME = "\u2063";
+const WINDOW_MARKER_DIGITS = ["\u200B", "\u200C", "\u200D", "\u2060"];
 const REPORTED_TAB_PROPERTIES = [
   "title",
   "url",
@@ -40,6 +42,29 @@ function connectedNativePort() {
   });
   nativePort = connectingPort;
   return connectingPort;
+}
+
+function windowMarker(windowId) {
+  let digits = "";
+  let remaining = windowId;
+  do {
+    digits = WINDOW_MARKER_DIGITS[remaining % WINDOW_MARKER_DIGITS.length] + digits;
+    remaining = Math.floor(remaining / WINDOW_MARKER_DIGITS.length);
+  } while (remaining > 0);
+  return WINDOW_MARKER_FRAME + digits + WINDOW_MARKER_FRAME;
+}
+
+async function markWindow(windowId) {
+  try {
+    await browser.windows.update(windowId, { titlePreface: windowMarker(windowId) });
+  } catch (markFailure) {
+    console.warn("sottomano could not mark window", windowId, markFailure);
+  }
+}
+
+async function markOpenWindows() {
+  const openWindows = await browser.windows.getAll();
+  await Promise.all(openWindows.map((openWindow) => markWindow(openWindow.id)));
 }
 
 function sendFrame(extensionFrame) {
@@ -119,6 +144,7 @@ async function reportOpenPages() {
       const pageDownloads = windowDownloads.get(activeTab.windowId) ?? emptyWindowDownloads();
       return {
         tab_id: activeTab.id,
+        window_id: activeTab.windowId,
         window_title: activeTab.title ?? "",
         host: pageHost(activeTab.url ?? ""),
         url: activeTab.url ?? "",
@@ -194,7 +220,10 @@ browser.tabs.onUpdated.addListener(requestPageReport, { properties: REPORTED_TAB
 browser.tabs.onActivated.addListener(requestPageReport);
 browser.tabs.onRemoved.addListener(requestPageReport);
 browser.tabs.onAttached.addListener(requestPageReport);
-browser.windows.onCreated.addListener(requestPageReport);
+browser.windows.onCreated.addListener((createdWindow) => {
+  markWindow(createdWindow.id);
+  requestPageReport();
+});
 browser.windows.onRemoved.addListener(requestPageReport);
 async function downloadingWindowId(createdDownload) {
   const allTabs = await browser.tabs.query({});
@@ -220,4 +249,5 @@ async function reportDownloadStart(createdDownload) {
 browser.downloads.onCreated.addListener(reportDownloadStart);
 browser.downloads.onChanged.addListener(reportDownloadChange);
 
+markOpenWindows();
 requestPageReport();
