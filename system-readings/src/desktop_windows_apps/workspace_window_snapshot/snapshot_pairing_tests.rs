@@ -3,6 +3,7 @@ use sottomano_app_integration::{
     terminal::{WindowProcesses, shell_label::ShellReports},
 };
 use sottomano_compositor_model::{
+    compositor_ids::{WindowId, WorkspaceId},
     compositor_test_windows::unplaced_compositor_window,
     compositor_window_facts::{WindowAppId, WindowPid},
     compositor_window_state::{CompositorWindow, CompositorWindowState},
@@ -23,7 +24,7 @@ fn app_window(id: u64, app_id: &str) -> CompositorWindow {
     }
 }
 
-fn listed_window_ids(agents: &WindowAgentsConfig) -> Vec<u64> {
+fn listed_window_ids(agents: &WindowAgentsConfig) -> Vec<WindowId> {
     let compositor = CompositorWindowState::indexed_by_id(
         [],
         [
@@ -39,7 +40,7 @@ fn listed_window_ids(agents: &WindowAgentsConfig) -> Vec<u64> {
         agents,
     );
     snapshot
-        .windows_on_workspace(1)
+        .windows_on_workspace(WorkspaceId::from(1))
         .iter()
         .map(|window_entry| window_entry.id)
         .collect()
@@ -49,7 +50,7 @@ fn listed_window_ids(agents: &WindowAgentsConfig) -> Vec<u64> {
 fn a_terminal_waits_for_pairing_while_other_windows_are_listed() {
     assert_eq!(
         listed_window_ids(&WindowAgentsConfig::default()),
-        [FIREFOX_WINDOW]
+        [WindowId::from(FIREFOX_WINDOW)]
     );
 }
 
@@ -61,5 +62,5 @@ fn a_terminal_without_an_agent_is_listed_at_once() {
     };
     let mut listed = listed_window_ids(&kitty_unserved);
     listed.sort_unstable();
-    assert_eq!(listed, [KITTY_WINDOW, FIREFOX_WINDOW]);
+    assert_eq!(listed, [KITTY_WINDOW, FIREFOX_WINDOW].map(WindowId::from));
 }

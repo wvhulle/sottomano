@@ -1,6 +1,9 @@
 use iced::{Task, time::Instant, window::Id};
 use sottomano_app_integration::terminal::{ShellHosting, WindowProcesses, focus_terminal_pane};
-use sottomano_compositor_model::compositor_requests::{CompositorRequest, FocusFollow};
+use sottomano_compositor_model::{
+    compositor_ids::WindowId,
+    compositor_requests::{CompositorRequest, FocusFollow},
+};
 use sottomano_system_readings::{
     blocking_background_work::blocking,
     desktop_notifications::notification_data::{Outbound, Residency, close_reason},
@@ -118,7 +121,7 @@ impl<Routed: ToastLayerHost> NotificationLayer<Routed> {
     fn focus_sender_pane(
         &self,
         id: u32,
-        window: u64,
+        window: WindowId,
         desktop_windows: DesktopWindows<'_>,
     ) -> Task<Routed> {
         let Some(toast) = self.showing().find(|toast| toast.data.id == id) else {
@@ -225,7 +228,7 @@ pub(super) struct DesktopWindows<'windows> {
 
 fn action_on_window<Routed: ToastLayerHost>(
     key: &str,
-    window: u64,
+    window: WindowId,
     placement: &Placement,
 ) -> Option<Task<Routed>> {
     match key {

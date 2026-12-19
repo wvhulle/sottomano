@@ -1,7 +1,7 @@
 use std::path::PathBuf;
 
 use procfs::process::Process as Proc;
-use sottomano_compositor_model::compositor_window_facts::WindowAppId;
+use sottomano_compositor_model::{compositor_ids::WindowId, compositor_window_facts::WindowAppId};
 use sottomano_ctl::system_ids::ProcessId;
 use tokio::task::spawn_blocking;
 
@@ -59,7 +59,7 @@ pub fn launch(pid: ProcessId) -> Option<Launch> {
 
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub struct Watched {
-    pub window: u64,
+    pub window: WindowId,
     pub pid: ProcessId,
     pub app_id: WindowAppId,
 }

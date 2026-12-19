@@ -1,5 +1,6 @@
 use std::time::Duration;
 
+use sottomano_compositor_model::compositor_ids::WindowId;
 use sottomano_panel_menus::panel_menus::menu_routing::PanelMenusMessage;
 use sottomano_panel_nodes::group_menus::group_menu_state::GroupMenuTopic;
 use sottomano_surfaces::{
@@ -23,7 +24,7 @@ use crate::showcased_group::{MenuSeed, ShowcasedGroup, ShowcasedMenus};
 
 fn focused(window: u64, app_id: &str) -> FocusSignal {
     FocusSignal::WindowFocused(Focused {
-        window,
+        window: WindowId::from(window),
         app_id: app_id.to_owned(),
         project: FocusProject::OutsideRepository,
     })

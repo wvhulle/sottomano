@@ -2,6 +2,8 @@ use std::time::Duration;
 
 pub use sottomano_ctl::system_ids::ProcessId;
 
+use crate::compositor_ids::{WindowId, WorkspaceId};
+
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub enum WindowTitle {
     Untitled,
@@ -41,7 +43,7 @@ pub enum WindowPid {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum WindowWorkspace {
     Unplaced,
-    OnWorkspace(u64),
+    OnWorkspace(WorkspaceId),
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -110,7 +112,7 @@ pub enum WorkspaceActivity {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum WorkspaceActiveWindow {
     NoWindow,
-    Window(u64),
+    Window(WindowId),
 }
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]

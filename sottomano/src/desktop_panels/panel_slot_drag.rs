@@ -4,6 +4,7 @@ use corredo::drag_reorder::{MoveTracking, drag_pointer_events};
 use iced::{Subscription, Task, window::frames};
 use sottomano_compositor_model::{
     compositor_backend::{CompositorBackend, CompositorFeatureSupport},
+    compositor_ids::{WindowId, WorkspaceId},
     compositor_requests::{CompositorRequest, FocusFollow},
     compositor_window_facts::{WindowWorkspace, WorkspaceActivity},
 };
@@ -232,7 +233,11 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
             .fold(Task::none(), Task::chain)
     }
 
-    fn move_window_to_workspace(&mut self, window: u64, workspace: u64) -> Task<Message> {
+    fn move_window_to_workspace(
+        &mut self,
+        window: WindowId,
+        workspace: WorkspaceId,
+    ) -> Task<Message> {
         if self
             .compositor
             .windows

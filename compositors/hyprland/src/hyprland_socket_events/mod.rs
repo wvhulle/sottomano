@@ -6,6 +6,7 @@ use std::{
 use futures::{Stream, TryStreamExt, stream};
 use serde::{Deserialize, de::DeserializeOwned};
 use sottomano_compositor_model::{
+    compositor_ids::{WindowId, WorkspaceId},
     compositor_output_facts::{OutputInfo, OutputMode, OutputModeReport, product_field},
     compositor_window_facts::{
         FocusTimestamp, ProcessId, ScrollingPosition, TileViewPosition, Urgency, WindowAppId,
@@ -95,7 +96,7 @@ async fn queried<Reply: DeserializeOwned>(command: &str) -> io::Result<Reply> {
     Ok(serde_json::from_str(&hyprland_request(command).await?)?)
 }
 
-pub(crate) fn parsed_window_id(address: &str) -> Option<u64> {
+pub(crate) fn parsed_window_id(address: &str) -> Option<WindowId> {
     let hex_digits = address.trim_start_matches("0x");
     if hex_digits.is_empty() {
         return None;
@@ -106,9 +107,10 @@ pub(crate) fn parsed_window_id(address: &str) -> Option<u64> {
         })
         .ok()
         .filter(|window_id| *window_id != 0)
+        .map(WindowId::from)
 }
 
-fn regular_workspace_key(reference: &HyprlandWorkspaceReference) -> Option<u64> {
+fn regular_workspace_key(reference: &HyprlandWorkspaceReference) -> Option<WorkspaceId> {
     match HyprlandWorkspaceIdentity::from(reference) {
         HyprlandWorkspaceIdentity::Regular(regular) => Some(regular.workspace_key()),
         HyprlandWorkspaceIdentity::Special | HyprlandWorkspaceIdentity::Unassigned => None,

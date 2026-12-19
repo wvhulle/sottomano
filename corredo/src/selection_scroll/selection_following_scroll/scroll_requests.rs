@@ -18,7 +18,7 @@ pub(super) enum ScrollRequest {
     ByDistance(AbsoluteOffset),
 }
 
-impl Scrollable for ScrollerState {
+impl<Shown> Scrollable for ScrollerState<Shown> {
     fn snap_to(&mut self, offset: RelativeOffset<Option<f32>>) {
         self.scroll_request = ScrollRequest::ToRelative(offset);
     }
@@ -46,10 +46,10 @@ impl Axis {
     }
 }
 
-impl<Message> SelectionFollowingScroll<'_, Message> {
+impl<Message, Shown> SelectionFollowingScroll<'_, Message, Shown> {
     pub(super) fn fulfil_scroll_request(
         &self,
-        state: &mut ScrollerState,
+        state: &mut ScrollerState<Shown>,
         layout: Layout<'_>,
         shell: &mut Shell<'_, Message>,
     ) {

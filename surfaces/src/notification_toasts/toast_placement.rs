@@ -1,7 +1,9 @@
 use corredo::transitions::MotionState;
 use iced::{Element, Rectangle};
 use sottomano_app_integration::terminal::{ShellHosting, WindowProcesses};
-use sottomano_compositor_model::compositor_window_facts::WorkspaceOutput;
+use sottomano_compositor_model::{
+    compositor_ids::WindowId, compositor_window_facts::WorkspaceOutput,
+};
 use sottomano_ctl::system_ids::ProcessId;
 use sottomano_system_readings::{
     desktop_notifications::notification_data::{
@@ -24,7 +26,7 @@ use crate::notification_toasts::{
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum ToastAnchor {
     Edge { vertical: VEdge, horizontal: HEdge },
-    Window { id: u64, bounds: Rectangle },
+    Window { id: WindowId, bounds: Rectangle },
 }
 
 pub struct ToastPlacement {
@@ -68,7 +70,7 @@ pub struct AnchoredToast<'view> {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ToastWindow {
-    Anchored(u64),
+    Anchored(WindowId),
     Unanchored,
 }
 
@@ -118,7 +120,7 @@ impl ToastWindow {
     }
 
     #[must_use]
-    pub fn open_in(self, placement: &Placement) -> Option<u64> {
+    pub fn open_in(self, placement: &Placement) -> Option<WindowId> {
         match self {
             Self::Anchored(id) => placement.workspace_of_window(id).map(|_| id),
             Self::Unanchored => None,
@@ -131,7 +133,7 @@ pub fn delegated_sender_window(
     data: &NotificationData,
     placement: &Placement,
     window_processes: &WindowProcesses,
-) -> Option<u64> {
+) -> Option<WindowId> {
     match &data.window_id_hint {
         SenderWindowHint::Window(window) => return Some(*window),
         SenderWindowHint::TerminalShell(shell_pid) => {
@@ -153,12 +155,12 @@ pub fn delegated_sender_window(
 }
 
 enum AncestorAnchor {
-    Anchors(u64),
+    Anchors(WindowId),
     Blocks,
     PassesThrough,
 }
 
-fn hosting_window(shell_hosting: ShellHosting) -> Option<u64> {
+fn hosting_window(shell_hosting: ShellHosting) -> Option<WindowId> {
     match shell_hosting {
         ShellHosting::HostedIn(window) => Some(window),
         ShellHosting::Unhosted | ShellHosting::AmbiguouslyHosted => None,
@@ -185,7 +187,7 @@ fn window_of_sender_ancestry(
     ancestry: &[ProcessId],
     placement: &Placement,
     window_processes: &WindowProcesses,
-) -> Option<u64> {
+) -> Option<WindowId> {
     for &ancestor_pid in ancestry {
         match ancestor_anchor(ancestor_pid, placement, window_processes) {
             AncestorAnchor::Anchors(window) => return Some(window),

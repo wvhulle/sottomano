@@ -6,6 +6,7 @@ use std::{
 
 use futures::{Stream, TryStreamExt, stream};
 use sottomano_compositor_model::{
+    compositor_ids::{WindowId, WorkspaceId},
     compositor_output_facts::{OutputInfo, OutputMode, OutputModeReport, product_field},
     compositor_window_facts::{
         FocusTimestamp, ProcessId, ScrollingPosition, TileViewPosition, Urgency, WindowAppId,
@@ -33,10 +34,11 @@ const FOLLOWED_SWAY_EVENTS: [EventType; 4] = [
     EventType::Shutdown,
 ];
 
-fn sway_id(id: i64) -> Option<u64> {
+pub(crate) fn sway_id<CompositorId: From<u64>>(id: i64) -> Option<CompositorId> {
     u64::try_from(id)
         .inspect_err(|range_failure| tracing::warn!("sway: negative node id {id}: {range_failure}"))
         .ok()
+        .map(CompositorId::from)
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -57,7 +59,7 @@ fn node_role(node: &Node) -> SwayNodeRole {
     }
 }
 
-fn focused_window(node: &Node) -> Option<u64> {
+fn focused_window(node: &Node) -> Option<WindowId> {
     if node_role(node) == SwayNodeRole::Window {
         return sway_id(node.id);
     }
@@ -107,7 +109,7 @@ fn placed_workspaces(tree: &Node) -> HashMap<i64, PlacedSwayWorkspace<'_>> {
 
 fn collect_windows(
     node: &Node,
-    workspace_id: u64,
+    workspace_id: WorkspaceId,
     output_rect: Rect,
     tiling: WindowTiling,
     windows: &mut Vec<CompositorWindow>,
@@ -132,7 +134,7 @@ fn collect_windows(
 
 fn compositor_window(
     node: &Node,
-    workspace_id: u64,
+    workspace_id: WorkspaceId,
     output_rect: Rect,
     tiling: WindowTiling,
 ) -> Option<CompositorWindow> {

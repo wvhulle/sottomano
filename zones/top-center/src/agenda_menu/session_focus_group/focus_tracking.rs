@@ -1,6 +1,7 @@
 use iced::{Subscription, Task};
 use sottomano_app_integration::terminal::WindowProcesses;
 use sottomano_compositor_model::{
+    compositor_ids::WindowId,
     compositor_styling_model::{HeatLevelBorder, WindowHeat},
     compositor_window_state::CompositorWindowState,
 };
@@ -73,7 +74,7 @@ impl SessionFocusGroup {
     }
 
     #[must_use]
-    pub fn window_heat(&self, window: u64, config: &Config, clock: Clock) -> WindowHeat {
+    pub fn window_heat(&self, window: WindowId, config: &Config, clock: Clock) -> WindowHeat {
         self.focus_state
             .tracker
             .ledger

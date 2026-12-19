@@ -1,7 +1,8 @@
 use std::collections::BTreeSet;
 
-use sottomano_compositor_model::compositor_requests::{
-    CompositorRequest, CompositorRequestFailure, FocusFollow,
+use sottomano_compositor_model::{
+    compositor_ids::{WindowId, WorkspaceId},
+    compositor_requests::{CompositorRequest, CompositorRequestFailure, FocusFollow},
 };
 
 use crate::{
@@ -21,8 +22,8 @@ pub(crate) enum HyprlandDispatch {
     Unsupported,
 }
 
-fn window_selector(window: u64) -> LuaValue {
-    LuaValue::from(format!("address:0x{window:x}"))
+fn window_selector(window: WindowId) -> LuaValue {
+    LuaValue::from(format!("address:0x{:x}", u64::from(window)))
 }
 
 fn workspace_selector(workspace: &RegularHyprlandWorkspace) -> LuaValue {
@@ -51,7 +52,7 @@ fn dispatched(dispatcher_path: &[&'static str], options: Vec<LuaField>) -> Hyprl
 }
 
 fn window_retagging(
-    window: u64,
+    window: WindowId,
     untagged_names: &BTreeSet<String>,
     tagged_names: &BTreeSet<String>,
 ) -> HyprlandDispatch {
@@ -78,7 +79,7 @@ fn window_retagging(
 impl HyprlandDispatch {
     pub(crate) fn new(
         request: &CompositorRequest,
-        mut listed_workspace: impl FnMut(u64) -> Option<RegularHyprlandWorkspace>,
+        mut listed_workspace: impl FnMut(WorkspaceId) -> Option<RegularHyprlandWorkspace>,
     ) -> Self {
         match request {
             CompositorRequest::FocusWindow(window) => dispatched(
@@ -201,7 +202,7 @@ pub(crate) async fn hyprland_command_accepted(
     }
 }
 
-pub(crate) fn referenced_workspace_key(request: &CompositorRequest) -> Option<u64> {
+pub(crate) fn referenced_workspace_key(request: &CompositorRequest) -> Option<WorkspaceId> {
     match request {
         CompositorRequest::FocusWorkspace(workspace_key)
         | CompositorRequest::MoveWindowToWorkspace {

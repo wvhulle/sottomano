@@ -1,6 +1,7 @@
 use std::{cmp::Ordering, collections::HashMap};
 
 use sottomano_compositor_model::{
+    compositor_ids::{WindowId, WorkspaceId},
     compositor_window_facts::{
         OverviewVisibility, ScrollingPosition, WindowAppId, WindowFocus, WindowPid, WindowTitle,
         WindowWorkspace, WorkspaceActiveWindow, WorkspaceActivity, WorkspaceOutput,
@@ -19,22 +20,22 @@ pub struct WindowEdge {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum FocusedWindow {
-    Window(u64),
+    Window(WindowId),
     NoFocusedWindow,
 }
 
 pub struct Placement {
-    workspace_by_window: HashMap<u64, u64>,
+    workspace_by_window: HashMap<WindowId, WorkspaceId>,
     pub focused_window: FocusedWindow,
     pub focused_output: WorkspaceOutput,
-    output_by_workspace: HashMap<u64, String>,
-    edges: HashMap<u64, WindowEdge>,
-    viewed_layouts: HashMap<u64, CompositorWindowLayout>,
+    output_by_workspace: HashMap<WorkspaceId, String>,
+    edges: HashMap<WindowId, WindowEdge>,
+    viewed_layouts: HashMap<WindowId, CompositorWindowLayout>,
     windows: Vec<WindowIdentity>,
 }
 
 struct WindowIdentity {
-    id: u64,
+    id: WindowId,
     app_id: WindowAppId,
     title: WindowTitle,
     pid: WindowPid,
@@ -48,7 +49,7 @@ pub struct WindowProgram {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ProcessWindows {
-    Owns(u64),
+    Owns(WindowId),
     OwnsNone,
     OwnsSeveral,
 }
@@ -169,12 +170,12 @@ impl Placement {
     }
 
     #[must_use]
-    pub fn viewed_window_layout(&self, id: u64) -> Option<&CompositorWindowLayout> {
+    pub fn viewed_window_layout(&self, id: WindowId) -> Option<&CompositorWindowLayout> {
         self.viewed_layouts.get(&id)
     }
 
     #[must_use]
-    pub fn window_edge(&self, id: u64) -> WindowEdge {
+    pub fn window_edge(&self, id: WindowId) -> WindowEdge {
         self.edges.get(&id).cloned().unwrap_or(WindowEdge {
             vertical: VEdge::Center,
             horizontal: HEdge::Center,
@@ -183,16 +184,16 @@ impl Placement {
     }
 
     #[must_use]
-    pub fn workspace_of_window(&self, id: u64) -> Option<u64> {
+    pub fn workspace_of_window(&self, id: WindowId) -> Option<WorkspaceId> {
         self.workspace_by_window.get(&id).copied()
     }
 
-    pub fn output_of_workspace(&self, ws: u64) -> Option<&str> {
+    pub fn output_of_workspace(&self, ws: WorkspaceId) -> Option<&str> {
         self.output_by_workspace.get(&ws).map(String::as_str)
     }
 
     #[must_use]
-    pub fn active_workspace_for_move(&self) -> Option<u64> {
+    pub fn active_workspace_for_move(&self) -> Option<WorkspaceId> {
         let FocusedWindow::Window(window_id) = self.focused_window else {
             return None;
         };
@@ -200,7 +201,7 @@ impl Placement {
     }
 
     #[must_use]
-    pub fn window_owned_by(&self, owner: &WindowOwner) -> Option<u64> {
+    pub fn window_owned_by(&self, owner: &WindowOwner) -> Option<WindowId> {
         let mut matching = self.windows.iter().filter(|window| match owner {
             WindowOwner::App(app_id) => {
                 matches!(&window.app_id, WindowAppId::Reported(window_app_id) if window_app_id == app_id)
@@ -218,7 +219,7 @@ impl Placement {
     }
 
     #[must_use]
-    pub fn window_program(&self, id: u64) -> Option<WindowProgram> {
+    pub fn window_program(&self, id: WindowId) -> Option<WindowProgram> {
         let window = self.windows.iter().find(|window| window.id == id)?;
         let WindowAppId::Reported(app_id) = &window.app_id else {
             return None;
@@ -241,7 +242,7 @@ impl Placement {
 
     #[must_use]
     pub fn process_windows(&self, pid: ProcessId) -> ProcessWindows {
-        let owned: Vec<u64> = self
+        let owned: Vec<WindowId> = self
             .windows
             .iter()
             .filter(|window| window_pid_matches(window.pid, pid))
@@ -255,7 +256,7 @@ impl Placement {
     }
 
     #[must_use]
-    pub fn window_of_process_ancestry(&self, ancestry: &[ProcessId]) -> Option<u64> {
+    pub fn window_of_process_ancestry(&self, ancestry: &[ProcessId]) -> Option<WindowId> {
         ancestry
             .iter()
             .find_map(|&ancestor_pid| match self.process_windows(ancestor_pid) {
@@ -267,7 +268,7 @@ impl Placement {
     }
 
     #[must_use]
-    pub fn window_on_focused_workspace(&self, id: u64) -> bool {
+    pub fn window_on_focused_workspace(&self, id: WindowId) -> bool {
         self.active_workspace_for_move()
             .is_some_and(|focused_workspace| {
                 self.workspace_of_window(id) == Some(focused_workspace)
@@ -283,7 +284,7 @@ fn window_pid_matches(window_pid: WindowPid, process_id: ProcessId) -> bool {
 }
 
 struct OutputActiveWorkspace {
-    id: u64,
+    id: WorkspaceId,
     idx: u8,
 }
 
@@ -295,7 +296,7 @@ enum WorkspaceViewing {
 
 fn workspace_viewing(
     window: &CompositorWindow,
-    output_by_workspace: &HashMap<u64, String>,
+    output_by_workspace: &HashMap<WorkspaceId, String>,
     active_ws_by_output: &HashMap<String, OutputActiveWorkspace>,
 ) -> WorkspaceViewing {
     let WindowWorkspace::OnWorkspace(workspace) = window.workspace else {

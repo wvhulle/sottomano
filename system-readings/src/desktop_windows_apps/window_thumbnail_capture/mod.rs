@@ -5,6 +5,7 @@ use std::{io, thread::available_parallelism, time::Duration};
 
 use futures::{Stream, StreamExt, TryStreamExt, stream};
 use image::RgbaImage;
+use sottomano_compositor_model::compositor_ids::WindowId;
 use tokio::{
     task::{JoinError, spawn_blocking},
     time::{error::Elapsed, timeout},
@@ -29,12 +30,12 @@ const CAPTURE_DEADLINE: Duration = Duration::from_secs(2);
 
 #[derive(Debug, Clone)]
 pub struct WindowThumbnail {
-    pub window: u64,
+    pub window: WindowId,
     pub pixels: RgbaImage,
 }
 
 struct CapturedFrame {
-    window: u64,
+    window: WindowId,
     frame_memory: FrameMemory,
 }
 
@@ -53,7 +54,7 @@ pub enum ThumbnailCaptureError {
 }
 
 pub fn captured_window_thumbnails(
-    windows: Vec<u64>,
+    windows: Vec<WindowId>,
     preview_scale: f32,
 ) -> impl Stream<Item = Result<WindowThumbnail, ThumbnailCaptureError>> + Send {
     stream::once(async move {
@@ -81,7 +82,9 @@ async fn downscaled_thumbnail(
     Ok(WindowThumbnail { window, pixels })
 }
 
-async fn captured_frames(windows: Vec<u64>) -> Result<Vec<CapturedFrame>, ThumbnailCaptureError> {
+async fn captured_frames(
+    windows: Vec<WindowId>,
+) -> Result<Vec<CapturedFrame>, ThumbnailCaptureError> {
     let mut connection =
         Connection::<ThumbnailCaptures>::connect().map_err(WaylandProtocolError::Connect)?;
     connection

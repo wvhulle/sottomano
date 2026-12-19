@@ -1,5 +1,6 @@
 use std::time::Duration;
 
+use sottomano_compositor_model::compositor_ids::WorkspaceId;
 use sottomano_surfaces::hover_cards::HoverTarget;
 use sottomano_widget_scenes::{scenes::desktop_session_scenes, script_steps::Step};
 
@@ -8,7 +9,9 @@ use crate::demo_script::Demo;
 pub(super) const BOTTOM_WORKSPACES: Demo = Demo {
     name: "bottom_workspaces",
     scene: &desktop_session_scenes::BOTTOM_BAR,
-    script: &[Step::Hover(HoverTarget::Workspace(2))],
+    script: &[Step::Hover(HoverTarget::Workspace(WorkspaceId::reported(
+        2,
+    )))],
 };
 
 pub(super) const TOAST_ARRIVAL: Demo = Demo {

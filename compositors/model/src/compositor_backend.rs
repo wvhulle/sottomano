@@ -8,6 +8,7 @@ use std::{
 use futures::{Stream, StreamExt, stream};
 
 use crate::{
+    compositor_ids::WindowId,
     compositor_output_facts::OutputInfo,
     compositor_requests::{CompositorRequest, CompositorRequestFailure},
     compositor_styling_model::{
@@ -34,7 +35,7 @@ pub trait CompositorBackend: Clone + Debug + Send + Sync + 'static {
     fn edge_shadow_rendering(&self) -> EdgeShadowRendering;
 
     #[must_use]
-    fn notification_window_id(&self, hint_text: &str) -> Option<u64> {
+    fn notification_window_id(&self, hint_text: &str) -> Option<WindowId> {
         hint_text
             .trim()
             .parse()

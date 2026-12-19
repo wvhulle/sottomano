@@ -1,4 +1,5 @@
 use corredo::{engagement::Engagement, popovers::NestedMenuOpenTrigger};
+use sottomano_compositor_model::compositor_ids::WorkspaceId;
 use sottomano_toml_config::severity::Severity;
 
 use crate::shell_theme::engaged_looks::{glyph_looks, label_looks};
@@ -45,7 +46,7 @@ pub enum WorkspacesMessage {
     Drag(DragMessage),
     RestoreOrder { output: String },
     ToggleEmptyWorkspaces,
-    Focus(u64),
+    Focus(WorkspaceId),
 }
 
 fn focused_by_wheel(slot: DraggedPanelSlot) -> WorkspacesMessage {
@@ -117,7 +118,7 @@ fn glyph_slot<'view>(
 pub fn drag_ghost<'view>(
     compositor: &workspace_window_snapshot::Snapshot,
     output: &str,
-    workspace_id: u64,
+    workspace_id: WorkspaceId,
     slot_context: PanelSlotContext<'_>,
 ) -> Option<Element<'view, WorkspacesMessage>> {
     let PanelSlotContext { config, drag, .. } = slot_context;

@@ -8,7 +8,8 @@ use iced::{
     time::{Duration, Instant},
 };
 use sottomano_compositor_model::{
-    compositor_window_facts::TileViewPosition, compositor_window_state::CompositorWindowState,
+    compositor_ids::WindowId, compositor_window_facts::TileViewPosition,
+    compositor_window_state::CompositorWindowState,
 };
 use sottomano_system_readings::{
     desktop_windows_apps::window_edge_placement::{FocusedWindow, Placement},
@@ -87,7 +88,7 @@ fn input_edge_signals(idle_delay: &Duration) -> impl Stream<Item = TypingSignal>
 }
 
 #[must_use]
-pub fn viewed_window_bounds(placement: &Placement, window_id: u64) -> Option<Rectangle> {
+pub fn viewed_window_bounds(placement: &Placement, window_id: WindowId) -> Option<Rectangle> {
     let layout = placement.viewed_window_layout(window_id)?;
     let TileViewPosition::InView {
         horizontal,

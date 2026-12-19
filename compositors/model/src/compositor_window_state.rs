@@ -3,10 +3,13 @@ use std::{
     time::Duration,
 };
 
-use crate::compositor_window_facts::{
-    FocusTimestamp, OverviewVisibility, ScrollingPosition, TileViewPosition, Urgency, WindowAppId,
-    WindowFocus, WindowPid, WindowTiling, WindowTitle, WindowWorkspace, WorkspaceActiveWindow,
-    WorkspaceActivity, WorkspaceName, WorkspaceOutput,
+use crate::{
+    compositor_ids::{WindowId, WorkspaceId},
+    compositor_window_facts::{
+        FocusTimestamp, OverviewVisibility, ScrollingPosition, TileViewPosition, Urgency,
+        WindowAppId, WindowFocus, WindowPid, WindowTiling, WindowTitle, WindowWorkspace,
+        WorkspaceActiveWindow, WorkspaceActivity, WorkspaceName, WorkspaceOutput,
+    },
 };
 
 #[derive(Debug, Clone, Default, PartialEq)]
@@ -20,7 +23,7 @@ pub struct CompositorWindowLayout {
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct CompositorWindow {
-    pub id: u64,
+    pub id: WindowId,
     pub title: WindowTitle,
     pub app_id: WindowAppId,
     pub pid: WindowPid,
@@ -35,7 +38,7 @@ pub struct CompositorWindow {
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct CompositorWorkspace {
-    pub id: u64,
+    pub id: WorkspaceId,
     pub index: u8,
     pub name: WorkspaceName,
     pub output: WorkspaceOutput,
@@ -46,8 +49,8 @@ pub struct CompositorWorkspace {
 
 #[derive(Debug, Clone, Default)]
 pub struct CompositorWindowState {
-    pub workspaces: HashMap<u64, CompositorWorkspace>,
-    pub windows: HashMap<u64, CompositorWindow>,
+    pub workspaces: HashMap<WorkspaceId, CompositorWorkspace>,
+    pub windows: HashMap<WindowId, CompositorWindow>,
     pub overview: OverviewVisibility,
 }
 

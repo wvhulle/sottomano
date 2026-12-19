@@ -14,6 +14,7 @@ mod window_focus_timeline;
 use std::{mem::take, path::Path};
 
 use chrono::{DateTime, Utc};
+use sottomano_compositor_model::compositor_ids::WindowId;
 use sottomano_toml_config::panel_menus::agenda_menu::session_focus::SessionFocusConfig;
 
 use self::{away_reasons::LatestAwayReasons, window_focus_timeline::OngoingWindowFocus};
@@ -135,7 +136,7 @@ impl FocusLedger {
     }
 
     #[must_use]
-    pub fn project_shown_in(&self, window: u64) -> Option<&Path> {
+    pub fn project_shown_in(&self, window: WindowId) -> Option<&Path> {
         self.focused_window_span()
             .filter(|span| span.window == window)?
             .units
@@ -201,7 +202,7 @@ mod tests {
                 .iter()
                 .map(|span| span.window)
                 .collect::<Vec<_>>(),
-            [2, 1]
+            [2, 1].map(WindowId::from)
         );
     }
 }

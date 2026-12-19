@@ -7,6 +7,7 @@ use niri_ipc::{
     state::{EventStreamState, EventStreamStatePart},
 };
 use sottomano_compositor_model::{
+    compositor_ids::{WindowId, WorkspaceId},
     compositor_window_facts::{
         FocusTimestamp, OverviewVisibility, ProcessId, ScrollingPosition, TileViewPosition,
         Urgency, WindowAppId, WindowFocus, WindowPid, WindowTiling, WindowTitle, WindowWorkspace,
@@ -167,13 +168,18 @@ pub fn compositor_state(niri_state: &EventStreamState) -> CompositorWindowState 
             .workspaces
             .workspaces
             .values()
-            .map(|workspace| (workspace.id, compositor_workspace(workspace)))
+            .map(|workspace| {
+                (
+                    WorkspaceId::from(workspace.id),
+                    compositor_workspace(workspace),
+                )
+            })
             .collect(),
         windows: niri_state
             .windows
             .windows
             .values()
-            .map(|window| (window.id, compositor_window(window)))
+            .map(|window| (WindowId::from(window.id), compositor_window(window)))
             .collect(),
         overview: if niri_state.overview.is_open {
             OverviewVisibility::Open
@@ -186,7 +192,7 @@ pub fn compositor_state(niri_state: &EventStreamState) -> CompositorWindowState 
 #[must_use]
 pub fn compositor_workspace(workspace: &Workspace) -> CompositorWorkspace {
     CompositorWorkspace {
-        id: workspace.id,
+        id: WorkspaceId::from(workspace.id),
         index: workspace.idx,
         name: workspace
             .name
@@ -206,17 +212,18 @@ pub fn compositor_workspace(workspace: &Workspace) -> CompositorWorkspace {
             (false, true) => WorkspaceActivity::Active,
             (false, false) => WorkspaceActivity::Inactive,
         },
-        active_window: workspace.active_window_id.map_or(
-            WorkspaceActiveWindow::NoWindow,
-            WorkspaceActiveWindow::Window,
-        ),
+        active_window: workspace
+            .active_window_id
+            .map_or(WorkspaceActiveWindow::NoWindow, |active_window| {
+                WorkspaceActiveWindow::Window(WindowId::from(active_window))
+            }),
     }
 }
 
 #[must_use]
 pub fn compositor_window(window: &Window) -> CompositorWindow {
     CompositorWindow {
-        id: window.id,
+        id: WindowId::from(window.id),
         title: WindowTitle::from(window.title.clone()),
         app_id: WindowAppId::from(window.app_id.clone()),
         pid: match window.pid {
@@ -231,7 +238,9 @@ pub fn compositor_window(window: &Window) -> CompositorWindow {
         },
         workspace: window
             .workspace_id
-            .map_or(WindowWorkspace::Unplaced, WindowWorkspace::OnWorkspace),
+            .map_or(WindowWorkspace::Unplaced, |workspace| {
+                WindowWorkspace::OnWorkspace(WorkspaceId::from(workspace))
+            }),
         focus: if window.is_focused {
             WindowFocus::Focused
         } else {

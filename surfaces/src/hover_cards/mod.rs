@@ -1,3 +1,5 @@
+use sottomano_compositor_model::compositor_ids::{WindowId, WorkspaceId};
+
 use crate::hover_cards::hover_card_body::shown_hover_card::AlertWatch;
 pub mod anchored_popup;
 pub mod core_grid;
@@ -48,8 +50,8 @@ pub struct IndicatorKey {
 pub enum HoverTarget {
     Node(NodeKey),
     PinnedOnPanel(Box<PanelPin>),
-    Window(u64),
-    Workspace(u64),
+    Window(WindowId),
+    Workspace(WorkspaceId),
     WorkspaceOrder,
     WorkspaceFolding,
 }
@@ -209,7 +211,7 @@ pub enum PopupMessage {
     HoverCard(HoverCardMessage),
     CopyText(String),
     OpenUrl(String),
-    FocusWindow(u64),
+    FocusWindow(WindowId),
     RefreshHoveredIndicator,
     OutputWindows(OutputWindowsInteraction),
     ReleaseFromPanel(PanelPin),

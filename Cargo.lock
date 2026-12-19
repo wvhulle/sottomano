@@ -6578,6 +6578,7 @@ dependencies = [
  "clap",
  "iced",
  "image",
+ "sottomano-compositor-model",
  "sottomano-panel-nodes",
  "sottomano-surfaces",
  "sottomano-toml-config",

@@ -1,5 +1,6 @@
 use std::sync::Arc;
 
+use sottomano_compositor_model::compositor_ids::{WindowId, WorkspaceId};
 use sottomano_system_readings::system_protocol_clients::dbus_desktop_buses::SessionBus;
 mod slot_extras;
 mod window_process_hover;
@@ -92,7 +93,7 @@ fn shown_workspace(
     compositor: &workspace_window_snapshot::Snapshot,
     output: &str,
     drag: &DragView,
-) -> Option<u64> {
+) -> Option<WorkspaceId> {
     window_source_workspace(drag)
         .filter(|source| {
             compositor
@@ -263,7 +264,7 @@ impl WindowList {
         &self,
         compositor: &workspace_window_snapshot::Snapshot,
         sounds: Option<WindowSounds<'_>>,
-        window: u64,
+        window: WindowId,
         config: &Config,
     ) -> Vec<PressAction> {
         let Some(window_entry) = compositor

@@ -8,7 +8,10 @@ use iced::{
     Alignment, Element, Padding, border,
     widget::{Row, container},
 };
-use sottomano_compositor_model::compositor_window_facts::WindowFocus;
+use sottomano_compositor_model::{
+    compositor_ids::{WindowId, WorkspaceId},
+    compositor_window_facts::WindowFocus,
+};
 use sottomano_system_readings::desktop_windows_apps::workspace_window_snapshot;
 
 use super::{
@@ -45,7 +48,7 @@ impl WindowList {
         compositor: &workspace_window_snapshot::Snapshot,
         icons: WindowAssets<'view>,
         sounds: Option<WindowSounds<'_>>,
-        workspace: u64,
+        workspace: WorkspaceId,
         slot_context: PanelSlotContext<'_>,
     ) -> Element<'view, WindowListInteraction> {
         let config = slot_context.config;
@@ -95,7 +98,7 @@ impl WindowList {
         order: &[&'snapshot workspace_window_snapshot::WinEntry],
         presentations: &[WindowSlotPresentation],
         sounds: Option<WindowSounds<'_>>,
-        workspace: u64,
+        workspace: WorkspaceId,
         slot_context: PanelSlotContext<'snapshot>,
     ) -> Vec<WindowSlot<'snapshot>> {
         order
@@ -131,7 +134,7 @@ impl WindowList {
         compositor: &workspace_window_snapshot::Snapshot,
         icons: WindowAssets<'view>,
         sounds: Option<WindowSounds<'_>>,
-        workspace: u64,
+        workspace: WorkspaceId,
         slot_context: PanelSlotContext<'_>,
     ) -> PanelGroupViews<'view, WindowListInteraction> {
         let windows = compositor.windows_on_workspace(workspace);
@@ -184,7 +187,7 @@ impl WindowList {
         compositor: &workspace_window_snapshot::Snapshot,
         icons: WindowAssets<'view>,
         sounds: Option<WindowSounds<'_>>,
-        window: u64,
+        window: WindowId,
         slot_context: PanelSlotContext<'_>,
     ) -> Option<Element<'view, WindowListInteraction>> {
         let PanelSlotContext { config, drag, .. } = slot_context;
@@ -216,7 +219,7 @@ impl WindowList {
 
 fn window_slot_key(
     window_entry: &workspace_window_snapshot::WinEntry,
-    workspace: u64,
+    workspace: WorkspaceId,
 ) -> DraggedPanelSlot {
     DraggedPanelSlot::Window {
         window: window_entry.id,

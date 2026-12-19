@@ -54,9 +54,9 @@ impl SelectedSpan {
     }
 }
 
-pub(super) struct ScrollerState {
+pub(super) struct ScrollerState<Shown> {
     pub(super) scroll_motion: ScrollMotion,
-    pub(super) content_identity: u64,
+    pub(super) shown: Shown,
     pub(super) followed_selection: FollowedSelection,
     pub(super) pointer_button: PointerButton,
     pub(super) scroll_request: ScrollRequest,
@@ -74,7 +74,7 @@ pub(super) enum PointerButton {
     Held,
 }
 
-impl ScrollerState {
+impl<Shown> ScrollerState<Shown> {
     pub(super) fn content_cursor(&self, axis: Axis, visible_cursor: Cursor) -> Cursor {
         match visible_cursor {
             Cursor::Available(position) if self.pointer_button == PointerButton::Released => {
@@ -89,7 +89,7 @@ pub(super) fn content_layout(layout: Layout<'_>) -> Layout<'_> {
     layout.children().next().unwrap()
 }
 
-impl<Message> SelectionFollowingScroll<'_, Message> {
+impl<Message, Shown> SelectionFollowingScroll<'_, Message, Shown> {
     pub(super) fn max_offset(&self, layout: Layout<'_>) -> f32 {
         let content_span = self.axis.size_span(content_layout(layout).bounds().size());
         (content_span - self.axis.size_span(layout.bounds().size())).max(0.0)
@@ -97,7 +97,7 @@ impl<Message> SelectionFollowingScroll<'_, Message> {
 
     pub(super) fn scroll_to(
         &self,
-        state: &mut ScrollerState,
+        state: &mut ScrollerState<Shown>,
         offset: f32,
         shell: &mut Shell<'_, Message>,
     ) {
@@ -110,7 +110,7 @@ impl<Message> SelectionFollowingScroll<'_, Message> {
 
     pub(super) fn advance_scroll(
         &self,
-        state: &mut ScrollerState,
+        state: &mut ScrollerState<Shown>,
         layout: Layout<'_>,
         cursor: Cursor,
         now: Instant,
@@ -131,7 +131,7 @@ impl<Message> SelectionFollowingScroll<'_, Message> {
 
     pub(super) fn keep_selection_clear_of_fades(
         &self,
-        state: &mut ScrollerState,
+        state: &mut ScrollerState<Shown>,
         layout: Layout<'_>,
         shell: &mut Shell<'_, Message>,
     ) {
@@ -178,7 +178,7 @@ impl<Message> SelectionFollowingScroll<'_, Message> {
 
     pub(super) fn scroll_by_wheel(
         &self,
-        state: &mut ScrollerState,
+        state: &mut ScrollerState<Shown>,
         layout: Layout<'_>,
         delta: mouse::ScrollDelta,
         shell: &mut Shell<'_, Message>,

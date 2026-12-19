@@ -4,11 +4,15 @@ use std::{fmt::Debug, hash::Hash};
 
 use corredo::drag_reorder as generic_drag;
 use iced::time::Instant;
+use sottomano_compositor_model::compositor_ids::{WindowId, WorkspaceId};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum DraggedPanelSlot {
-    Workspace(u64),
-    Window { window: u64, workspace: u64 },
+    Workspace(WorkspaceId),
+    Window {
+        window: WindowId,
+        workspace: WorkspaceId,
+    },
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

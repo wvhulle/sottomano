@@ -50,7 +50,7 @@ enum ScrollOwnership<'view, Message> {
     },
 }
 
-pub struct SelectionFollowingScroll<'view, Message> {
+pub struct SelectionFollowingScroll<'view, Message, Shown = ()> {
     content: Element<'view, Message>,
     axis: Axis,
     edge_fade: ScrollEdgeFade,
@@ -59,7 +59,7 @@ pub struct SelectionFollowingScroll<'view, Message> {
     wheel_axes: WheelAxes,
     ownership: ScrollOwnership<'view, Message>,
     selection: ScrollSelection,
-    content_identity: u64,
+    shown: Shown,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -81,11 +81,11 @@ pub fn selection_following_scroll<'view, Message: 'view>(
         wheel_axes: WheelAxes::default(),
         ownership: ScrollOwnership::SelfOwned,
         selection: ScrollSelection::Unselected,
-        content_identity: 0,
+        shown: (),
     }
 }
 
-impl<'view, Message: 'view> SelectionFollowingScroll<'view, Message> {
+impl<'view, Message: 'view, Shown> SelectionFollowingScroll<'view, Message, Shown> {
     #[must_use]
     pub fn edge_fade(self, edge_fade: ScrollEdgeFade) -> Self {
         Self { edge_fade, ..self }
@@ -118,10 +118,20 @@ impl<'view, Message: 'view> SelectionFollowingScroll<'view, Message> {
     }
 
     #[must_use]
-    pub fn showing(self, content_identity: u64) -> Self {
-        Self {
-            content_identity,
-            ..self
+    pub fn showing<Identity>(
+        self,
+        shown: Identity,
+    ) -> SelectionFollowingScroll<'view, Message, Identity> {
+        SelectionFollowingScroll {
+            content: self.content,
+            axis: self.axis,
+            edge_fade: self.edge_fade,
+            pacing: self.pacing,
+            wheel_line_travel_px: self.wheel_line_travel_px,
+            wheel_axes: self.wheel_axes,
+            ownership: self.ownership,
+            selection: self.selection,
+            shown,
         }
     }
 
@@ -137,19 +147,19 @@ impl<'view, Message: 'view> SelectionFollowingScroll<'view, Message> {
     }
 }
 
-impl<'view, Message: 'view> From<SelectionFollowingScroll<'view, Message>>
-    for Element<'view, Message>
+impl<'view, Message: 'view, Shown: Clone + PartialEq + 'static>
+    From<SelectionFollowingScroll<'view, Message, Shown>> for Element<'view, Message>
 {
-    fn from(scroller: SelectionFollowingScroll<'view, Message>) -> Self {
+    fn from(scroller: SelectionFollowingScroll<'view, Message, Shown>) -> Self {
         Self::new(scroller)
     }
 }
 
-impl<Message> Widget<Message, iced::Theme, iced::Renderer>
-    for SelectionFollowingScroll<'_, Message>
+impl<Message, Shown: Clone + PartialEq + 'static> Widget<Message, iced::Theme, iced::Renderer>
+    for SelectionFollowingScroll<'_, Message, Shown>
 {
     fn tag(&self) -> tree::Tag {
-        tree::Tag::of::<ScrollerState>()
+        tree::Tag::of::<ScrollerState<Shown>>()
     }
 
     fn state(&self) -> tree::State {
@@ -159,7 +169,7 @@ impl<Message> Widget<Message, iced::Theme, iced::Renderer>
         };
         tree::State::new(ScrollerState {
             scroll_motion: ScrollMotion::resting_at(initial_offset, self.pacing),
-            content_identity: self.content_identity,
+            shown: self.shown.clone(),
             followed_selection: FollowedSelection::AwaitingJump,
             pointer_button: PointerButton::Released,
             scroll_request: ScrollRequest::Settled,
@@ -172,10 +182,10 @@ impl<Message> Widget<Message, iced::Theme, iced::Renderer>
 
     fn diff(&self, tree: &mut Tree) {
         tree.diff_children(from_ref(&self.content));
-        let state = tree.state.downcast_mut::<ScrollerState>();
+        let state = tree.state.downcast_mut::<ScrollerState<Shown>>();
         state.scroll_motion.apply_pacing(self.pacing);
-        if state.content_identity != self.content_identity {
-            state.content_identity = self.content_identity;
+        if state.shown != self.shown {
+            state.shown = self.shown.clone();
             state.scroll_motion.jump_to(0.0);
             state.followed_selection = FollowedSelection::AwaitingJump;
         }
@@ -194,7 +204,10 @@ impl<Message> Widget<Message, iced::Theme, iced::Renderer>
         let natural = content_node.size();
         let visible = self.axis.visible_size(natural, limits.max());
         let max_offset = (self.axis.size_span(natural) - self.axis.size_span(visible)).max(0.0);
-        let scroll_motion = &mut tree.state.downcast_mut::<ScrollerState>().scroll_motion;
+        let scroll_motion = &mut tree
+            .state
+            .downcast_mut::<ScrollerState<Shown>>()
+            .scroll_motion;
         if let ScrollOwnership::Controlled { offset, .. } = &self.ownership {
             scroll_motion.set_target(*offset);
         }
@@ -224,7 +237,7 @@ impl<Message> Widget<Message, iced::Theme, iced::Renderer>
         else {
             return;
         };
-        let state = tree.state.downcast_ref::<ScrollerState>();
+        let state = tree.state.downcast_ref::<ScrollerState<Shown>>();
         let hidden_edges = HiddenScrollEdges::clamped_scroll_overflow(
             state.scroll_motion.drawn_offset,
             self.axis.size_span(content_layout(layout).bounds().size()),
@@ -270,7 +283,7 @@ impl<Message> Widget<Message, iced::Theme, iced::Renderer>
     ) {
         let bounds = layout.bounds();
         {
-            let state = tree.state.downcast_mut::<ScrollerState>();
+            let state = tree.state.downcast_mut::<ScrollerState<Shown>>();
             match event {
                 Event::Window(window::Event::RedrawRequested(now)) => {
                     self.fulfil_scroll_request(state, layout, shell);
@@ -284,7 +297,7 @@ impl<Message> Widget<Message, iced::Theme, iced::Renderer>
         }
         let content_cursor = tree
             .state
-            .downcast_ref::<ScrollerState>()
+            .downcast_ref::<ScrollerState<Shown>>()
             .content_cursor(self.axis, clip_cursor(cursor, bounds));
         self.content.as_widget_mut().update(
             &mut tree.children[0],
@@ -296,7 +309,7 @@ impl<Message> Widget<Message, iced::Theme, iced::Renderer>
             shell,
             &self.axis.visible_strip(bounds, viewport),
         );
-        let state = tree.state.downcast_mut::<ScrollerState>();
+        let state = tree.state.downcast_mut::<ScrollerState<Shown>>();
         match event {
             Event::Window(window::Event::RedrawRequested(_)) => {
                 self.keep_selection_clear_of_fades(state, layout, shell);
@@ -326,7 +339,7 @@ impl<Message> Widget<Message, iced::Theme, iced::Renderer>
             &tree.children[0],
             content_layout(layout),
             tree.state
-                .downcast_ref::<ScrollerState>()
+                .downcast_ref::<ScrollerState<Shown>>()
                 .content_cursor(self.axis, clip_cursor(cursor, bounds)),
             &self.axis.visible_strip(bounds, viewport),
             renderer,
@@ -345,7 +358,7 @@ impl<Message> Widget<Message, iced::Theme, iced::Renderer>
             layout.bounds(),
             content_layout(layout).bounds(),
             Vector::ZERO,
-            tree.state.downcast_mut::<ScrollerState>(),
+            tree.state.downcast_mut::<ScrollerState<Shown>>(),
         );
         operation.traverse(&mut |operation| {
             self.content.as_widget_mut().operate(

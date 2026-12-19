@@ -1,7 +1,10 @@
-use sottomano_compositor_model::compositor_requests::{CompositorRequest, FocusFollow};
+use sottomano_compositor_model::{
+    compositor_ids::WorkspaceId,
+    compositor_requests::{CompositorRequest, FocusFollow},
+};
 use swayipc_types::{CommandType, Fallible, Workspace};
 
-use crate::sway_ipc_connection::SwayIpcConnection;
+use crate::{sway_ipc_connection::SwayIpcConnection, sway_ipc_events::sway_id};
 
 pub(crate) enum SwayCommand {
     Text(String),
@@ -16,7 +19,7 @@ fn quoted_workspace(name: &str) -> String {
 impl SwayCommand {
     pub(crate) fn new(
         request: &CompositorRequest,
-        mut workspace_name: impl FnMut(u64) -> Option<String>,
+        mut workspace_name: impl FnMut(WorkspaceId) -> Option<String>,
     ) -> Self {
         let text = |command: String| SwayCommand::Text(command);
         match request {
@@ -71,7 +74,7 @@ impl SwayCommand {
     }
 }
 
-pub(crate) fn referenced_workspace(request: &CompositorRequest) -> Option<u64> {
+pub(crate) fn referenced_workspace(request: &CompositorRequest) -> Option<WorkspaceId> {
     match request {
         CompositorRequest::FocusWorkspace(workspace)
         | CompositorRequest::MoveWindowToWorkspace { workspace, .. } => Some(*workspace),
@@ -81,11 +84,11 @@ pub(crate) fn referenced_workspace(request: &CompositorRequest) -> Option<u64> {
 
 pub(crate) async fn sway_workspace_name(
     connection: &mut SwayIpcConnection,
-    workspace: u64,
+    workspace: WorkspaceId,
 ) -> Fallible<Option<String>> {
     let workspaces: Vec<Workspace> = connection.request(CommandType::GetWorkspaces, "").await?;
     Ok(workspaces
         .into_iter()
-        .find(|listed| u64::try_from(listed.id) == Ok(workspace))
+        .find(|listed| sway_id::<WorkspaceId>(listed.id) == Some(workspace))
         .map(|listed| listed.name))
 }

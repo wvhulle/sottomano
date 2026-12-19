@@ -31,8 +31,9 @@ use iced::{
     theme::palette::Extended,
     time::Instant,
 };
-use sottomano_compositor_model::compositor_requests::{
-    CompositorRequest, CompositorRequestFailure,
+use sottomano_compositor_model::{
+    compositor_ids::WindowId,
+    compositor_requests::{CompositorRequest, CompositorRequestFailure},
 };
 use sottomano_system_readings::{
     desktop_notifications::{
@@ -301,7 +302,7 @@ impl<Routed: Clone> NotificationLayer<Routed> {
             .map(Notification::toast_sender)
     }
 
-    fn anchored_window_id(&self, id: u32, placement: &Placement) -> Option<u64> {
+    fn anchored_window_id(&self, id: u32, placement: &Placement) -> Option<WindowId> {
         let notif = self.showing().find(|toast| toast.data.id == id)?;
         notif.place.window.open_in(placement)
     }

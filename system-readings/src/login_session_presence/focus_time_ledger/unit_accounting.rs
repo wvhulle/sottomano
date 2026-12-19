@@ -1,6 +1,7 @@
 use std::{borrow::Cow, collections::HashMap};
 
 use chrono::{DateTime, TimeDelta, Utc};
+use sottomano_compositor_model::compositor_ids::WindowId;
 use sottomano_toml_config::severity::Severity;
 use uom::si::{f64::Ratio, ratio::ratio};
 
@@ -29,7 +30,7 @@ impl Accounting<'_> {
     }
 
     #[must_use]
-    pub fn switches_to(&self, window_id: u64, period: Interval, now: DateTime<Utc>) -> usize {
+    pub fn switches_to(&self, window_id: WindowId, period: Interval, now: DateTime<Utc>) -> usize {
         self.ledger
             .focus_pieces_within(period, now)
             .scan(None::<FocusPiece>, |previous, piece| {
@@ -48,7 +49,7 @@ impl Accounting<'_> {
 
     fn active_parts_on(
         &self,
-        window_id: u64,
+        window_id: WindowId,
         period: Interval,
         now: DateTime<Utc>,
     ) -> Vec<Interval> {
@@ -98,7 +99,7 @@ impl Accounting<'_> {
         totals
     }
 
-    pub fn spent_on(&self, window_id: u64, period: Interval, now: DateTime<Utc>) -> TimeDelta {
+    pub fn spent_on(&self, window_id: WindowId, period: Interval, now: DateTime<Utc>) -> TimeDelta {
         self.active_parts_on(window_id, period, now)
             .into_iter()
             .map(Interval::length)
@@ -108,7 +109,7 @@ impl Accounting<'_> {
     #[must_use]
     pub fn longest_stay_on(
         &self,
-        window_id: u64,
+        window_id: WindowId,
         period: Interval,
         now: DateTime<Utc>,
     ) -> Option<Interval> {
@@ -125,7 +126,7 @@ impl Accounting<'_> {
     #[must_use]
     pub fn unit_totals_on(
         &self,
-        window_id: u64,
+        window_id: WindowId,
         period: Interval,
         now: DateTime<Utc>,
     ) -> Vec<UnitTotal> {

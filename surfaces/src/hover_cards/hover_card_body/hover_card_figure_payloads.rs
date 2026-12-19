@@ -3,6 +3,7 @@ use iced::{Size, Vector, widget::image};
 use iced_controller_diagram::{ControllerModel, DiagramAnchor};
 use sottomano_app_integration::window_caption::WindowCaption;
 use sottomano_compositor_model::{
+    compositor_ids::WindowId,
     compositor_styling_model::AppWindowLayout,
     compositor_window_facts::{Urgency, WindowFocus, WindowTiling},
 };
@@ -47,7 +48,7 @@ pub struct ThreadCell {
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct PreviewTile {
-    pub window: u64,
+    pub window: WindowId,
     pub caption: WindowCaption,
     pub icon: TileIcon,
     pub tile_size: Size,

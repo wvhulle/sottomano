@@ -2,6 +2,7 @@ use std::time::{Duration, Instant};
 
 use corredo::transitions::{MotionState, SlideBand};
 use iced::{Animation, animation::Easing};
+use sottomano_compositor_model::compositor_ids::WorkspaceId;
 use sottomano_system_readings::desktop_windows_apps::workspace_window_snapshot;
 use sottomano_toml_config::screen_edges::Position;
 
@@ -10,7 +11,7 @@ use crate::{background_runtime::clock::Clock, desktop_panels::panel_slot_drag::P
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) struct ShownWorkspace {
-    pub(super) workspace_id: u64,
+    pub(super) workspace_id: WorkspaceId,
     pub(super) workspace_index: u8,
 }
 
@@ -70,7 +71,7 @@ pub(super) fn panel_slide_band(slot_context: PanelSlotContext<'_>) -> SlideBand 
 pub(super) fn workspace_index(
     compositor: &workspace_window_snapshot::Snapshot,
     output: &str,
-    workspace: u64,
+    workspace: WorkspaceId,
 ) -> u8 {
     compositor
         .workspaces_for_output(output)
@@ -158,7 +159,7 @@ impl WindowList {
     pub(super) fn departing_workspace(
         &self,
         output: &str,
-        arriving_workspace: u64,
+        arriving_workspace: WorkspaceId,
         now: Instant,
     ) -> DepartingWorkspace {
         match self.output_workspaces.get(output) {

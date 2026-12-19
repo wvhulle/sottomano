@@ -2,7 +2,8 @@ use std::{borrow::Cow, cmp::Reverse, collections::HashMap};
 
 use freedesktop_desktop_entry::DesktopEntry;
 use sottomano_compositor_model::{
-    compositor_window_facts::WindowAppId, compositor_window_state::CompositorWindow,
+    compositor_ids::WindowId, compositor_window_facts::WindowAppId,
+    compositor_window_state::CompositorWindow,
 };
 
 use super::desktop_entries::DesktopEntries;
@@ -174,7 +175,7 @@ impl LaunchableApp {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct OpenAppWindows {
-    pub latest_focused_window: u64,
+    pub latest_focused_window: WindowId,
     pub window_count: usize,
 }
 

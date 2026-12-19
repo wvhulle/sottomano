@@ -1,3 +1,4 @@
+use sottomano_compositor_model::compositor_ids::WindowId;
 use sottomano_surfaces::{
     background_runtime::clock::Clock, hover_cards::hover_card_body::SectionBody,
 };
@@ -44,7 +45,7 @@ pub enum InspectedApp {
 pub enum AppLauncherMessage {
     InspectApp(String),
     Launch(String),
-    JumpToWindow(u64),
+    JumpToWindow(WindowId),
     ToggleHideOpenApps,
     ToggleSortByUsage,
     HideOpenAppsLoaded(OpenAppListing),

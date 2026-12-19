@@ -1,13 +1,15 @@
 use std::{collections::BTreeSet, error::Error, fmt};
 
+use crate::compositor_ids::{WindowId, WorkspaceId};
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum CompositorRequest {
-    FocusWindow(u64),
-    CloseWindow(u64),
+    FocusWindow(WindowId),
+    CloseWindow(WindowId),
     CloseFocusedWindow,
-    FocusWorkspace(u64),
+    FocusWorkspace(WorkspaceId),
     MoveWorkspaceToIndex {
-        workspace: u64,
+        workspace: WorkspaceId,
         index: usize,
     },
     MoveNamedWorkspaceToIndex {
@@ -15,8 +17,8 @@ pub enum CompositorRequest {
         index: usize,
     },
     MoveWindowToWorkspace {
-        window: u64,
-        workspace: u64,
+        window: WindowId,
+        workspace: WorkspaceId,
         focus_follow: FocusFollow,
     },
     MoveFocusedColumnToIndex(usize),
@@ -39,7 +41,7 @@ pub enum CompositorRequest {
     Quit,
     ReloadConfig,
     RetagWindow {
-        window: u64,
+        window: WindowId,
         untagged_names: BTreeSet<String>,
         tagged_names: BTreeSet<String>,
     },

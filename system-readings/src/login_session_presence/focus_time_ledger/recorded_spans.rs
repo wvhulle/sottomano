@@ -1,4 +1,5 @@
 use chrono::{DateTime, Utc};
+use sottomano_compositor_model::compositor_ids::WindowId;
 
 use super::{
     focus_units::{FocusUnit, Presence},
@@ -7,7 +8,7 @@ use super::{
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct FocusSpan {
-    pub window: u64,
+    pub window: WindowId,
     pub units: Vec<FocusUnit>,
     pub started_at: DateTime<Utc>,
     pub ended_at: DateTime<Utc>,
@@ -37,7 +38,7 @@ impl FocusSpan {
 #[derive(Debug, Clone, Copy)]
 pub(super) struct FocusPiece<'units> {
     pub interval: Interval,
-    pub window: u64,
+    pub window: WindowId,
     pub units: &'units [FocusUnit],
 }
 

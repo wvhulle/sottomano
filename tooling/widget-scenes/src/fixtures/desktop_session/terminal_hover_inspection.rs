@@ -1,6 +1,7 @@
 use std::{path::PathBuf, sync::Arc, time::Duration};
 
 use bytesize::ByteSize;
+use sottomano_compositor_model::compositor_ids::WindowId;
 use sottomano_ctl::system_ids::{ProcessId, ProcessParent};
 use sottomano_surfaces::{
     hover_cards::HoverTarget,
@@ -26,7 +27,7 @@ use crate::fixtures::{
 
 pub fn on_hover(target: &HoverTarget) -> Vec<OutputWindowsMessage> {
     match target {
-        HoverTarget::Window(TERMINAL_WINDOW) => vec![
+        HoverTarget::Window(window) if *window == WindowId::from(TERMINAL_WINDOW) => vec![
             OutputWindowsMessage::WindowList(WindowListMessage::ProcessTreeScanned(Ok(Arc::new(
                 terminal_processes(),
             )))),

@@ -1,6 +1,7 @@
 use iced::Task;
 use sottomano_compositor_model::{
     compositor_backend::CompositorFeatureSupport,
+    compositor_ids::WindowId,
     compositor_requests::CompositorRequest,
     compositor_styling_model::{
         CompositorStyling, EdgeShadowLook, HeatLevelBorder, SwitchHeat, WindowHeat,
@@ -105,7 +106,7 @@ impl SwitchHeatBorders {
     pub(super) fn retag_windows<Message>(
         &self,
         compositor: &CompositorWindowState,
-        window_heat: impl Fn(u64) -> WindowHeat,
+        window_heat: impl Fn(WindowId) -> WindowHeat,
     ) -> NodeAction<Message> {
         NodeAction::Batch(
             compositor

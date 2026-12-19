@@ -3,6 +3,7 @@ use std::collections::HashMap;
 use iced::{Task, widget::image};
 use sottomano_compositor_model::{
     compositor_backend::{CompositorBackend, CompositorFeatureSupport},
+    compositor_ids::{WindowId, WorkspaceId},
     compositor_window_state::CompositorWindow,
 };
 use sottomano_system_readings::desktop_windows_apps::{
@@ -18,13 +19,13 @@ use crate::{
 pub fn workspace_window_capture(
     compositor: &impl CompositorBackend,
     snapshot: &workspace_window_snapshot::Snapshot,
-    workspace: u64,
+    workspace: WorkspaceId,
     preview_scale: f32,
 ) -> Task<WorkspaceSwitcherMessage> {
     if compositor.window_thumbnail_support() == CompositorFeatureSupport::Missing {
         return Task::none();
     }
-    let windows: Vec<u64> = snapshot
+    let windows: Vec<WindowId> = snapshot
         .windows_on_workspace(workspace)
         .iter()
         .map(|window| window.id)
@@ -40,7 +41,7 @@ pub fn workspace_window_capture(
 
 #[derive(Debug, Default)]
 pub struct CapturedWindowImages {
-    pub window_images: HashMap<u64, image::Handle>,
+    pub window_images: HashMap<WindowId, image::Handle>,
 }
 
 impl CapturedWindowImages {
@@ -53,13 +54,13 @@ impl CapturedWindowImages {
         );
     }
 
-    pub fn forget_closed_windows(&mut self, open_windows: &HashMap<u64, CompositorWindow>) {
+    pub fn forget_closed_windows(&mut self, open_windows: &HashMap<WindowId, CompositorWindow>) {
         self.window_images
             .retain(|window, _| open_windows.contains_key(window));
     }
 
     #[must_use]
-    pub fn tile_thumbnail(&self, window: u64) -> TileThumbnail {
+    pub fn tile_thumbnail(&self, window: WindowId) -> TileThumbnail {
         match self.window_images.get(&window) {
             Some(window_image) => TileThumbnail::Captured(window_image.clone()),
             None => TileThumbnail::Uncaptured,

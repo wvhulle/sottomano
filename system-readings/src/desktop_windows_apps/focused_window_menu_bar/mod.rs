@@ -5,6 +5,7 @@ use std::collections::HashMap;
 use futures::{Stream, StreamExt, TryStreamExt, stream, stream::BoxStream};
 use futures_rx::RxExt;
 use sottomano_compositor_model::{
+    compositor_ids::WindowId,
     compositor_window_facts::{WindowAppId, WindowPid},
     compositor_window_state::CompositorWindow,
 };
@@ -46,7 +47,7 @@ pub enum FocusedWindowOwner {
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub enum FocusedWindowIdentity {
     Window {
-        window_id: u64,
+        window_id: WindowId,
         owner: FocusedWindowOwner,
     },
     NoFocusedWindow,

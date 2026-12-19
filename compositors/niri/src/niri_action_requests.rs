@@ -14,31 +14,35 @@ fn niri_actions(request: &CompositorRequest) -> Vec<Action> {
             return untagged_names
                 .iter()
                 .map(|label_name| Action::UnsetWindowLabel {
-                    id: *window,
+                    id: u64::from(*window),
                     name: label_name.clone(),
                 })
                 .chain(
                     tagged_names
                         .iter()
                         .map(|label_name| Action::SetWindowLabel {
-                            id: *window,
+                            id: u64::from(*window),
                             name: label_name.clone(),
                             value: None,
                         }),
                 )
                 .collect();
         }
-        CompositorRequest::FocusWindow(window) => Action::FocusWindow { id: *window },
-        CompositorRequest::CloseWindow(window) => Action::CloseWindow { id: Some(*window) },
+        CompositorRequest::FocusWindow(window) => Action::FocusWindow {
+            id: u64::from(*window),
+        },
+        CompositorRequest::CloseWindow(window) => Action::CloseWindow {
+            id: Some(u64::from(*window)),
+        },
         CompositorRequest::CloseFocusedWindow => Action::CloseWindow { id: None },
         CompositorRequest::FocusWorkspace(workspace) => Action::FocusWorkspace {
-            reference: WorkspaceReferenceArg::Id(*workspace),
+            reference: WorkspaceReferenceArg::Id(u64::from(*workspace)),
             skip_animation: false,
         },
         CompositorRequest::MoveWorkspaceToIndex { workspace, index } => {
             Action::MoveWorkspaceToIndex {
                 index: *index,
-                reference: Some(WorkspaceReferenceArg::Id(*workspace)),
+                reference: Some(WorkspaceReferenceArg::Id(u64::from(*workspace))),
             }
         }
         CompositorRequest::MoveNamedWorkspaceToIndex { name, index } => {
@@ -52,8 +56,8 @@ fn niri_actions(request: &CompositorRequest) -> Vec<Action> {
             workspace,
             focus_follow,
         } => Action::MoveWindowToWorkspace {
-            window_id: Some(*window),
-            reference: WorkspaceReferenceArg::Id(*workspace),
+            window_id: Some(u64::from(*window)),
+            reference: WorkspaceReferenceArg::Id(u64::from(*workspace)),
             focus: *focus_follow == FocusFollow::FollowWindow,
         },
         CompositorRequest::MoveFocusedColumnToIndex(index) => Action::MoveColumnToIndex {

@@ -6,6 +6,7 @@ use sottomano_app_integration::{
     window_caption::{IconCandidate, WindowCaption, WindowGroupKey},
 };
 use sottomano_compositor_model::{
+    compositor_ids::WindowId,
     compositor_window_facts::{
         ScrollingPosition, TileViewPosition, Urgency, WindowAppId, WindowFocus, WindowPid,
         WindowTiling,
@@ -107,7 +108,7 @@ impl WinLayout {
 
 #[derive(Debug, Clone)]
 pub struct WinEntry {
-    pub id: u64,
+    pub id: WindowId,
     pub app_id: WindowAppId,
     pub pid: WindowPid,
     pub focus: WindowFocus,

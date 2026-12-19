@@ -1,5 +1,6 @@
 use std::collections::HashMap;
 
+use sottomano_compositor_model::compositor_ids::WindowId;
 use sottomano_ctl::system_ids::ProcessId;
 use sottomano_toml_config::severity::Severity;
 use uom::si::{f64::Ratio, ratio::percent};
@@ -45,17 +46,18 @@ pub(super) fn hinted_window_text(hints: &HashMap<String, OwnedVariant>) -> Compo
     }
 }
 
-pub(super) fn hinted_window_id(hints: &HashMap<String, OwnedVariant>) -> Option<u64> {
+pub(super) fn hinted_window_id(hints: &HashMap<String, OwnedVariant>) -> Option<WindowId> {
     hint_window_id(hints, WINDOW_ID_HINT).or_else(|| hint_window_id(hints, NIRI_WINDOW_ID_HINT))
 }
 
-fn hint_window_id(hints: &HashMap<String, OwnedVariant>, key: &str) -> Option<u64> {
+fn hint_window_id(hints: &HashMap<String, OwnedVariant>, key: &str) -> Option<WindowId> {
     let signed_window_id = prop::<i32>(hints, key)?;
     u64::try_from(signed_window_id)
         .inspect_err(|_| {
             tracing::warn!("notifications: hint {key} has negative window id {signed_window_id}");
         })
         .ok()
+        .map(WindowId::from)
 }
 
 pub(super) fn hinted_terminal_shell(hints: &HashMap<String, OwnedVariant>) -> SenderWindowHint {

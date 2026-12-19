@@ -12,6 +12,7 @@ use sottomano_compositor_model::{
     compositor_backend::{
         CompositorBackend, CompositorFeatureSupport, followed_until_failure, logged_query,
     },
+    compositor_ids::WindowId,
     compositor_output_facts::OutputInfo,
     compositor_requests::{CompositorRequest, CompositorRequestFailure},
     compositor_styling_model::{
@@ -67,7 +68,7 @@ end
         EdgeShadowRendering::SelfDrawnFalloff
     }
 
-    fn notification_window_id(&self, hint_text: &str) -> Option<u64> {
+    fn notification_window_id(&self, hint_text: &str) -> Option<WindowId> {
         parsed_window_id(hint_text.trim())
     }
 

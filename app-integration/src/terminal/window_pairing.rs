@@ -1,6 +1,7 @@
 use std::collections::HashMap;
 
 use sottomano_compositor_model::{
+    compositor_ids::WindowId,
     compositor_window_facts::{WindowAppId, WindowPid, WindowTitle},
     compositor_window_state::CompositorWindowState,
 };
@@ -14,17 +15,17 @@ use super::{
 
 struct TerminalProcess {
     agent: TerminalAgent,
-    compositor_windows: Vec<u64>,
+    compositor_windows: Vec<WindowId>,
 }
 
 struct WindowMatch {
-    compositor_window: u64,
+    compositor_window: WindowId,
     terminal_window: TerminalWindowKey,
 }
 
 #[derive(Debug)]
 pub(super) struct Pairing {
-    paired: HashMap<u64, TerminalWindowKey>,
+    paired: HashMap<WindowId, TerminalWindowKey>,
     agents: WindowAgentsConfig,
 }
 
@@ -67,7 +68,7 @@ impl Pairing {
         terminal: &TerminalProcess,
         compositor: &CompositorWindowState,
         access: &mut impl TerminalAgentAccess,
-    ) -> HashMap<u64, PairedWindow> {
+    ) -> HashMap<WindowId, PairedWindow> {
         let terminal_windows = match access.list_terminal_windows(
             terminal.agent,
             process,
@@ -113,7 +114,7 @@ impl Pairing {
         terminal_windows: &[TerminalWindow],
         compositor: &CompositorWindowState,
     ) -> Option<WindowMatch> {
-        let unpaired_compositor_windows: Vec<u64> = terminal
+        let unpaired_compositor_windows: Vec<WindowId> = terminal
             .compositor_windows
             .iter()
             .copied()
@@ -192,7 +193,7 @@ impl Pairing {
             )
     }
 
-    fn compositor_windows_paired_with(&self, key: TerminalWindowKey) -> Vec<u64> {
+    fn compositor_windows_paired_with(&self, key: TerminalWindowKey) -> Vec<WindowId> {
         self.paired
             .iter()
             .filter(|(_, paired)| **paired == key)
@@ -201,7 +202,7 @@ impl Pairing {
     }
 }
 
-fn window_title(compositor: &CompositorWindowState, compositor_window: u64) -> Option<&str> {
+fn window_title(compositor: &CompositorWindowState, compositor_window: WindowId) -> Option<&str> {
     match &compositor.windows.get(&compositor_window)?.title {
         WindowTitle::Titled(title) => Some(title),
         WindowTitle::Untitled => None,

@@ -7,6 +7,7 @@ use std::io;
 use iced::Task;
 use sottomano_compositor_model::{
     compositor_backend::CompositorFeatureSupport,
+    compositor_ids::WindowId,
     compositor_requests::CompositorRequest,
     compositor_styling_model::{
         AppWindowLayout, CompositorStyling, EdgeShadowLook, HeatLevelBorder, ModifierBindSupport,
@@ -267,7 +268,7 @@ impl CompositorStylingGroup {
         edge_shadow_look: EdgeShadowLook,
         compositor: &CompositorWindowState,
         heat_level_borders: impl FnOnce() -> Vec<HeatLevelBorder>,
-        window_heat: impl Fn(u64) -> WindowHeat,
+        window_heat: impl Fn(WindowId) -> WindowHeat,
     ) -> NodeAction<CompositorStylingMessage> {
         let styling = self.requested_styling();
         let trigger_saved = self

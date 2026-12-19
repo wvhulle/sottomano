@@ -1,6 +1,6 @@
 pub(super) mod slide_band_geometry;
 
-use std::{collections::HashMap, iter, mem, slice};
+use std::{collections::HashMap, hash::Hash, iter, mem, slice};
 
 use iced::{
     Color, Element, Event, Length, Rectangle, Size, Vector,
@@ -19,22 +19,22 @@ use self::slide_band_geometry::{
 };
 use crate::{theming::FrameStyle, transitions::uniform_alpha_fade::fade_toward_color};
 
-pub struct SwapPane<'view, Message> {
-    pub identity: u64,
+pub struct SwapPane<'view, Message, Identity> {
+    pub identity: Identity,
     pub slide_order: u8,
     pub content: Element<'view, Message>,
 }
 
-pub enum DepartingPane<'view, Message> {
+pub enum DepartingPane<'view, Message, Identity> {
     Absent,
     Departing {
-        pane: SwapPane<'view, Message>,
+        pane: SwapPane<'view, Message, Identity>,
         slide_progress: f32,
     },
 }
 
-impl<'view, Message> DepartingPane<'view, Message> {
-    fn as_slice(&self) -> &[SwapPane<'view, Message>] {
+impl<'view, Message, Identity> DepartingPane<'view, Message, Identity> {
+    fn as_slice(&self) -> &[SwapPane<'view, Message, Identity>] {
         match self {
             Self::Departing { pane, .. } => slice::from_ref(pane),
             Self::Absent => &[],
@@ -47,14 +47,14 @@ struct FadeTarget {
     restored_fill: Color,
 }
 
-pub struct SlidingPaneSwap<'view, Message> {
-    arriving: SwapPane<'view, Message>,
-    departing: DepartingPane<'view, Message>,
+pub struct SlidingPaneSwap<'view, Message, Identity> {
+    arriving: SwapPane<'view, Message, Identity>,
+    departing: DepartingPane<'view, Message, Identity>,
     fade_frame: FrameStyle,
     slide_band: SlideBand,
 }
 
-impl<Message> SlidingPaneSwap<'_, Message> {
+impl<Message, Identity> SlidingPaneSwap<'_, Message, Identity> {
     #[must_use]
     pub fn faded_into(self, fade_frame: FrameStyle) -> Self {
         Self { fade_frame, ..self }
@@ -67,10 +67,10 @@ impl<Message> SlidingPaneSwap<'_, Message> {
 }
 
 #[must_use]
-pub fn sliding_pane_swap<'view, Message: 'view>(
-    arriving: SwapPane<'view, Message>,
-    departing: DepartingPane<'view, Message>,
-) -> SlidingPaneSwap<'view, Message> {
+pub fn sliding_pane_swap<'view, Message: 'view, Identity>(
+    arriving: SwapPane<'view, Message, Identity>,
+    departing: DepartingPane<'view, Message, Identity>,
+) -> SlidingPaneSwap<'view, Message, Identity> {
     SlidingPaneSwap {
         arriving,
         departing,
@@ -79,20 +79,22 @@ pub fn sliding_pane_swap<'view, Message: 'view>(
     }
 }
 
-struct SwapState {
+struct SwapState<Identity> {
     band_margins: BandMargins,
-    child_identities: Vec<u64>,
+    child_identities: Vec<Identity>,
 }
 
-impl<'view, Message> SlidingPaneSwap<'view, Message> {
-    fn panes(&self) -> impl Iterator<Item = &SwapPane<'view, Message>> {
+impl<'view, Message, Identity> SlidingPaneSwap<'view, Message, Identity> {
+    fn panes(&self) -> impl Iterator<Item = &SwapPane<'view, Message, Identity>> {
         iter::once(&self.arriving).chain(self.departing.as_slice())
     }
 }
 
-impl<Message> Widget<Message, iced::Theme, iced::Renderer> for SlidingPaneSwap<'_, Message> {
+impl<Message, Identity: Copy + Eq + Hash + 'static> Widget<Message, iced::Theme, iced::Renderer>
+    for SlidingPaneSwap<'_, Message, Identity>
+{
     fn tag(&self) -> tree::Tag {
-        tree::Tag::of::<SwapState>()
+        tree::Tag::of::<SwapState<Identity>>()
     }
 
     fn state(&self) -> tree::State {
@@ -110,11 +112,12 @@ impl<Message> Widget<Message, iced::Theme, iced::Renderer> for SlidingPaneSwap<'
         let Tree {
             state, children, ..
         } = tree;
-        let swap_state = state.downcast_mut::<SwapState>();
-        let mut previous_trees: HashMap<u64, Tree> = mem::take(&mut swap_state.child_identities)
-            .into_iter()
-            .zip(mem::take(children))
-            .collect();
+        let swap_state = state.downcast_mut::<SwapState<Identity>>();
+        let mut previous_trees: HashMap<Identity, Tree> =
+            mem::take(&mut swap_state.child_identities)
+                .into_iter()
+                .zip(mem::take(children))
+                .collect();
         *children = self
             .panes()
             .map(|pane| match previous_trees.remove(&pane.identity) {
@@ -133,7 +136,10 @@ impl<Message> Widget<Message, iced::Theme, iced::Renderer> for SlidingPaneSwap<'
     }
 
     fn layout(&mut self, tree: &mut Tree, renderer: &iced::Renderer, limits: &Limits) -> Node {
-        let band_margins = tree.state.downcast_ref::<SwapState>().band_margins;
+        let band_margins = tree
+            .state
+            .downcast_ref::<SwapState<Identity>>()
+            .band_margins;
         let arriving_node =
             self.arriving
                 .content
@@ -181,7 +187,7 @@ impl<Message> Widget<Message, iced::Theme, iced::Renderer> for SlidingPaneSwap<'
         viewport: &Rectangle,
     ) {
         if let Event::Window(window::Event::RedrawRequested(_)) = event {
-            let swap_state = tree.state.downcast_mut::<SwapState>();
+            let swap_state = tree.state.downcast_mut::<SwapState<Identity>>();
             let bounds = layout.bounds();
             let band = self.slide_band.regions(bounds, viewport).whole_band;
             let measured_margins = BandMargins {
@@ -352,8 +358,10 @@ impl<Message> Widget<Message, iced::Theme, iced::Renderer> for SlidingPaneSwap<'
     }
 }
 
-impl<'view, Message: 'view> From<SlidingPaneSwap<'view, Message>> for Element<'view, Message> {
-    fn from(sliding_pane_swap: SlidingPaneSwap<'view, Message>) -> Self {
+impl<'view, Message: 'view, Identity: Copy + Eq + Hash + 'static>
+    From<SlidingPaneSwap<'view, Message, Identity>> for Element<'view, Message>
+{
+    fn from(sliding_pane_swap: SlidingPaneSwap<'view, Message, Identity>) -> Self {
         Element::new(sliding_pane_swap)
     }
 }

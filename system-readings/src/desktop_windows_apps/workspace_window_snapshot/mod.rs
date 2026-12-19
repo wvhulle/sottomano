@@ -1,6 +1,7 @@
 use std::{cmp::Ordering, collections::HashMap};
 
 use sottomano_compositor_model::{
+    compositor_ids::{WindowId, WorkspaceId},
     compositor_window_facts::{
         Urgency, WindowAppId, WindowFocus, WindowWorkspace, WorkspaceActivity, WorkspaceName,
         WorkspaceOutput,
@@ -22,7 +23,7 @@ pub use window_entry_layout::{WinEntry, WinLayout, WorkspacePlacement};
 
 #[derive(Debug, Clone)]
 pub struct WorkspaceIndicator {
-    pub id: u64,
+    pub id: WorkspaceId,
     pub idx: u8,
     pub name: WorkspaceName,
     pub activity: WorkspaceActivity,
@@ -37,8 +38,8 @@ pub struct ActiveWorkspace<'snapshot> {
 #[derive(Debug, Clone, Default)]
 pub struct Snapshot {
     workspaces: HashMap<String, Vec<WorkspaceIndicator>>,
-    windows: HashMap<u64, Vec<WinEntry>>,
-    active: HashMap<String, u64>,
+    windows: HashMap<WorkspaceId, Vec<WinEntry>>,
+    active: HashMap<String, WorkspaceId>,
 }
 
 impl Snapshot {
@@ -74,7 +75,7 @@ impl Snapshot {
             indicators.sort_by_key(|indicator| indicator.idx);
         }
 
-        let mut windows: HashMap<u64, Vec<WinEntry>> = HashMap::new();
+        let mut windows: HashMap<WorkspaceId, Vec<WinEntry>> = HashMap::new();
         for compositor_window in state.windows.values() {
             let WindowWorkspace::OnWorkspace(workspace) = compositor_window.workspace else {
                 continue;
@@ -104,7 +105,7 @@ impl Snapshot {
         self.workspaces.get(output).map_or(&[], Vec::as_slice)
     }
 
-    pub fn windows_on_workspace(&self, workspace: u64) -> &[WinEntry] {
+    pub fn windows_on_workspace(&self, workspace: WorkspaceId) -> &[WinEntry] {
         self.windows.get(&workspace).map_or(&[], Vec::as_slice)
     }
 
@@ -113,11 +114,11 @@ impl Snapshot {
     }
 
     #[must_use]
-    pub fn active_workspace_id(&self, output: &str) -> Option<u64> {
+    pub fn active_workspace_id(&self, output: &str) -> Option<WorkspaceId> {
         self.active.get(output).copied()
     }
 
-    pub fn active_workspace_ids_by_output(&self) -> impl Iterator<Item = (&str, u64)> {
+    pub fn active_workspace_ids_by_output(&self) -> impl Iterator<Item = (&str, WorkspaceId)> {
         self.active
             .iter()
             .map(|(output, workspace_id)| (output.as_str(), *workspace_id))
@@ -154,7 +155,7 @@ impl Snapshot {
     }
 
     #[must_use]
-    pub fn with_workspace_moved(mut self, workspace: u64, to_idx: usize) -> Self {
+    pub fn with_workspace_moved(mut self, workspace: WorkspaceId, to_idx: usize) -> Self {
         let Some(indicators) = self
             .workspaces
             .values_mut()
@@ -181,7 +182,7 @@ impl Snapshot {
     }
 
     #[must_use]
-    pub fn with_column_moved(mut self, window: u64, to_column: usize) -> Self {
+    pub fn with_column_moved(mut self, window: WindowId, to_column: usize) -> Self {
         let Some(from_column) = self
             .windows
             .values()
@@ -214,7 +215,11 @@ impl Snapshot {
     }
 
     #[must_use]
-    pub fn with_window_moved_to_workspace(mut self, window: u64, workspace: u64) -> Self {
+    pub fn with_window_moved_to_workspace(
+        mut self,
+        window: WindowId,
+        workspace: WorkspaceId,
+    ) -> Self {
         let Some(moved) = self.windows.values_mut().find_map(|entries| {
             let index = entries.iter().position(|entry| entry.id == window)?;
             Some(entries.remove(index))

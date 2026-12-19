@@ -1,6 +1,7 @@
 use std::time::Duration;
 
 use sottomano_app_integration::terminal::shell_reports::ShellIntegrationEvent;
+use sottomano_compositor_model::compositor_ids::WindowId;
 use sottomano_ctl::system_ids::ProcessId;
 pub use sottomano_ctl::window_notifications::FocusedWindowPolicy;
 use sottomano_toml_config::{notification_categories::NotificationCategory, severity::Severity};
@@ -83,7 +84,7 @@ pub enum NotificationProgress {
 
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub enum SenderWindowHint {
-    Window(u64),
+    Window(WindowId),
     TerminalShell(ProcessId),
     TitledWindow {
         app_id: String,

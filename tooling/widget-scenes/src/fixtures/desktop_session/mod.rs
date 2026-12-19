@@ -11,6 +11,7 @@ use sottomano_app_integration::{
     },
 };
 use sottomano_compositor_model::{
+    compositor_ids::{WindowId, WorkspaceId},
     compositor_test_windows::{unnamed_compositor_workspace, unplaced_compositor_window},
     compositor_window_facts::{
         ScrollingPosition, WindowAppId, WindowFocus, WindowPid, WindowTitle, WindowWorkspace,
@@ -322,7 +323,7 @@ fn kitty_terminal_processes() -> WindowProcesses {
         .into_iter()
         .fold(WindowProcesses::default(), |processes, terminal| {
             processes.with_terminal_shells(
-                terminal.window,
+                WindowId::from(terminal.window),
                 vec![ProcessId::try_from(window_pid(terminal.window)).unwrap()],
             )
         })
@@ -406,7 +407,7 @@ fn workspace(named: &NamedWorkspace) -> CompositorWorkspace {
         } else {
             WorkspaceActivity::Inactive
         },
-        active_window: WorkspaceActiveWindow::Window(named.active_window),
+        active_window: WorkspaceActiveWindow::Window(WindowId::from(named.active_window)),
         ..unnamed_compositor_workspace(named.id)
     }
 }
@@ -417,7 +418,7 @@ fn window(placed: &PlacedWindow) -> CompositorWindow {
         title: WindowTitle::Titled(placed.title.to_owned()),
         app_id: WindowAppId::Reported(placed.app_id.to_owned()),
         pid: WindowPid::Reported(ProcessId::try_from(window_pid(placed.id)).unwrap()),
-        workspace: WindowWorkspace::OnWorkspace(placed.workspace),
+        workspace: WindowWorkspace::OnWorkspace(WorkspaceId::from(placed.workspace)),
         focus: if placed.id == TERMINAL_WINDOW {
             WindowFocus::Focused
         } else {

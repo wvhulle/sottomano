@@ -1,5 +1,8 @@
 use corredo::theming::FrameStyle;
-use sottomano_compositor_model::compositor_window_facts::WorkspaceActivity;
+use sottomano_compositor_model::{
+    compositor_ids::{WindowId, WorkspaceId},
+    compositor_window_facts::WorkspaceActivity,
+};
 use sottomano_toml_config::{Config, screen_edges::Position};
 
 use crate::{
@@ -13,10 +16,10 @@ use crate::{
 #[derive(Debug, Clone, Copy)]
 pub enum SlotClick {
     Workspace {
-        id: u64,
+        id: WorkspaceId,
         activity: WorkspaceActivity,
     },
-    FocusWindow(u64),
+    FocusWindow(WindowId),
     MaximizeColumn,
 }
 
@@ -42,7 +45,7 @@ pub enum DragMessage {
 }
 
 #[must_use]
-pub fn window_source_workspace(drag: &DragView) -> Option<u64> {
+pub fn window_source_workspace(drag: &DragView) -> Option<WorkspaceId> {
     let DragActivity::Dragging(active_drag) = drag.drag else {
         return None;
     };
@@ -53,7 +56,7 @@ pub fn window_source_workspace(drag: &DragView) -> Option<u64> {
 }
 
 #[must_use]
-pub fn window_arrival_on(drag: &DragView, workspace: u64) -> WindowArrival {
+pub fn window_arrival_on(drag: &DragView, workspace: WorkspaceId) -> WindowArrival {
     let DragActivity::Dragging(active_drag) = drag.drag else {
         return WindowArrival::NotAwaited;
     };
@@ -72,6 +75,6 @@ pub fn window_arrival_on(drag: &DragView, workspace: u64) -> WindowArrival {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum WindowArrival {
-    Awaited { window: u64 },
+    Awaited { window: WindowId },
     NotAwaited,
 }

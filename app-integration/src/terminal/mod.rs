@@ -15,6 +15,7 @@ use std::{
 };
 
 use sottomano_compositor_model::{
+    compositor_ids::WindowId,
     compositor_window_facts::WindowAppId,
     compositor_window_state::{CompositorWindow, CompositorWindowState},
 };
@@ -37,7 +38,7 @@ struct PairedWindow {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ShellHosting {
-    HostedIn(u64),
+    HostedIn(WindowId),
     Unhosted,
     AmbiguouslyHosted,
 }
@@ -50,13 +51,13 @@ pub enum TerminalPairing {
 
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct WindowProcesses {
-    by_window: HashMap<u64, PairedWindow>,
-    unpairable_windows: HashSet<u64>,
+    by_window: HashMap<WindowId, PairedWindow>,
+    unpairable_windows: HashSet<WindowId>,
 }
 
 impl WindowProcesses {
     #[must_use]
-    pub fn with_terminal_shells(mut self, window: u64, shell_pids: Vec<ProcessId>) -> Self {
+    pub fn with_terminal_shells(mut self, window: WindowId, shell_pids: Vec<ProcessId>) -> Self {
         let Some(&shown) = shell_pids.first() else {
             return self;
         };
@@ -72,7 +73,7 @@ impl WindowProcesses {
 
     #[must_use]
     pub fn shell_hosting(&self, shell_pid: ProcessId) -> ShellHosting {
-        let hosting_windows: Vec<u64> = self
+        let hosting_windows: Vec<WindowId> = self
             .by_window
             .iter()
             .filter(|(_, paired)| paired.pids.contains(&shell_pid))
@@ -86,14 +87,14 @@ impl WindowProcesses {
     }
 
     #[must_use]
-    pub fn window_terminal_pids(&self, window: u64) -> Option<&[ProcessId]> {
+    pub fn window_terminal_pids(&self, window: WindowId) -> Option<&[ProcessId]> {
         self.by_window
             .get(&window)
             .map(|paired| paired.pids.as_slice())
     }
 
     #[must_use]
-    pub fn shown_in(&self, window: u64) -> Option<ProcessId> {
+    pub fn shown_in(&self, window: WindowId) -> Option<ProcessId> {
         self.by_window.get(&window).map(|paired| paired.shown)
     }
 

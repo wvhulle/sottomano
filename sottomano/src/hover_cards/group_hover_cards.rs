@@ -1,4 +1,4 @@
-use sottomano_compositor_model::compositor_backend::CompositorBackend;
+use sottomano_compositor_model::{compositor_backend::CompositorBackend, compositor_ids::WindowId};
 use sottomano_panel_nodes::group_indicators::node_tree::hovered_card_key;
 use sottomano_surfaces::{
     hover_cards::{
@@ -43,7 +43,7 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
         })
     }
 
-    fn window_press_actions(&self, window: u64) -> Vec<PressAction> {
+    fn window_press_actions(&self, window: WindowId) -> Vec<PressAction> {
         self.panel_contents.output_windows.window_press_actions(
             &self.window_snapshot,
             self.panel_contents

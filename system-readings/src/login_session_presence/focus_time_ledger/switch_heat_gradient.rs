@@ -1,6 +1,6 @@
 use chrono::{DateTime, Utc};
 use color::{Oklab, OpaqueColor, Srgb};
-use sottomano_compositor_model::compositor_styling_model::WindowHeat;
+use sottomano_compositor_model::{compositor_ids::WindowId, compositor_styling_model::WindowHeat};
 use sottomano_toml_config::theme::palette::Palette;
 
 use super::{Accounting, time_intervals::TrailingPeriod};
@@ -15,7 +15,7 @@ pub struct HeatGradientStep {
 
 impl Accounting<'_> {
     #[must_use]
-    pub fn recent_switches_to(&self, window: u64, now: DateTime<Utc>) -> usize {
+    pub fn recent_switches_to(&self, window: WindowId, now: DateTime<Utc>) -> usize {
         let recent = TrailingPeriod {
             length: self.config.switch_heat_span,
         };
@@ -23,7 +23,7 @@ impl Accounting<'_> {
     }
 
     #[must_use]
-    pub fn window_heat(&self, window: u64, now: DateTime<Utc>) -> WindowHeat {
+    pub fn window_heat(&self, window: WindowId, now: DateTime<Utc>) -> WindowHeat {
         let recent_switches = self.recent_switches_to(window, now);
         if recent_switches < FIRST_HEATED_SWITCH {
             return WindowHeat::Cold;

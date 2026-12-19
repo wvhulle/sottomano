@@ -2,8 +2,8 @@ use iced::Element;
 use iced_controller_diagram::ControllerArtwork;
 use sottomano_app_integration::terminal::WindowProcesses;
 use sottomano_compositor_model::{
-    compositor_styling_model::AppWindowLayout, compositor_window_facts::WorkspaceName,
-    compositor_window_state::CompositorWindowState,
+    compositor_ids::WindowId, compositor_styling_model::AppWindowLayout,
+    compositor_window_facts::WorkspaceName, compositor_window_state::CompositorWindowState,
 };
 use sottomano_panel_menus::group_events::GroupEvent;
 use sottomano_surfaces::{
@@ -133,7 +133,7 @@ impl ShowcasedDesktopSession {
         config: &Config,
         clock: Clock,
     ) -> Option<HoverCard> {
-        let window_press_actions = |window: u64| {
+        let window_press_actions = |window: WindowId| {
             self.output_windows
                 .window_press_actions(&self.snapshot, None, window, config)
         };

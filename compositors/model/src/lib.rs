@@ -1,4 +1,5 @@
 pub mod compositor_backend;
+pub mod compositor_ids;
 pub mod compositor_output_facts;
 pub mod compositor_requests;
 pub mod compositor_styling_model;

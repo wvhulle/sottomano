@@ -1,6 +1,8 @@
 use iced::{Size, Vector};
 use sottomano_compositor_model::{
-    compositor_styling_model::AppWindowLayout, compositor_window_facts::WindowTiling,
+    compositor_ids::{WindowId, WorkspaceId},
+    compositor_styling_model::AppWindowLayout,
+    compositor_window_facts::WindowTiling,
 };
 use sottomano_system_readings::desktop_windows_apps::workspace_window_snapshot::{
     self, WorkspacePlacement,
@@ -28,7 +30,7 @@ pub fn hover_card(
     snapshot: &workspace_window_snapshot::Snapshot,
     icon_catalog: &IconCatalog,
     app_window_layout: AppWindowLayout,
-    workspace: u64,
+    workspace: WorkspaceId,
     captured_images: &CapturedWindowImages,
     config: &Config,
     clock: Clock,
@@ -58,7 +60,7 @@ pub fn hover_card(
 fn workspace_arrangement(
     icon_catalog: &IconCatalog,
     windows: &[workspace_window_snapshot::WinEntry],
-    window_thumbnail: impl Fn(u64) -> TileThumbnail,
+    window_thumbnail: impl Fn(WindowId) -> TileThumbnail,
 ) -> WorkspaceArrangement {
     let tile = |window: &workspace_window_snapshot::WinEntry| {
         preview_tile(icon_catalog, window, window_thumbnail(window.id))

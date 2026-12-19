@@ -9,6 +9,7 @@ use diesel::{
     ExpressionMethods, Insertable, QueryDsl, Queryable, RunQueryDsl, SqliteConnection,
     declare_sql_function, sql_types::Text, upsert::excluded,
 };
+use sottomano_compositor_model::compositor_ids::WindowId;
 use sottomano_system_readings::{
     login_session_presence::focus_time_ledger::{
         FocusSpan, FocusUnit, LoadedSpans, PresenceSpan, SpanWrite,
@@ -47,7 +48,7 @@ impl From<&FocusSpan> for StoredFocusSpan {
             Self {
                 started_at: sortable_instant(span.started_at),
                 ended_at: sortable_instant(span.ended_at),
-                window_id: span.window.cast_signed(),
+                window_id: u64::from(span.window).cast_signed(),
                 app_id: String::new(),
                 project_root: Vec::new(),
             },
@@ -73,7 +74,7 @@ impl TryFrom<StoredFocusSpan> for FocusSpan {
         let project_unit = (!stored.project_root.is_empty())
             .then(|| FocusUnit::Project(PathBuf::from(OsString::from_vec(stored.project_root))));
         Ok(Self {
-            window: stored.window_id.cast_unsigned(),
+            window: WindowId::from(stored.window_id.cast_unsigned()),
             units: app_unit.into_iter().chain(project_unit).collect(),
             started_at: stored.started_at.parse()?,
             ended_at: stored.ended_at.parse()?,

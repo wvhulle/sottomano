@@ -1,6 +1,7 @@
 use std::collections::HashMap;
 
 use corredo::popovers::NestedMenuAction;
+use sottomano_compositor_model::compositor_ids::WindowId;
 use sottomano_panel_menus::indicator_group_interaction::IndicatorGroupInteraction;
 use sottomano_panel_nodes::{
     app_launcher_menu::{
@@ -275,14 +276,14 @@ fn open_windows() -> HashMap<String, OpenAppWindows> {
         (
             "firefox".to_owned(),
             OpenAppWindows {
-                latest_focused_window: FIREFOX_WINDOW,
+                latest_focused_window: WindowId::from(FIREFOX_WINDOW),
                 window_count: 2,
             },
         ),
         (
             "kitty".to_owned(),
             OpenAppWindows {
-                latest_focused_window: KITTY_WINDOW,
+                latest_focused_window: WindowId::from(KITTY_WINDOW),
                 window_count: 1,
             },
         ),

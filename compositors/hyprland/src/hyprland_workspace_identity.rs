@@ -4,6 +4,7 @@ use std::{
 };
 
 use serde::Deserialize;
+use sottomano_compositor_model::compositor_ids::WorkspaceId;
 
 use crate::hyprland_socket_connection::hyprland_request;
 
@@ -76,18 +77,18 @@ fn hashed_workspace_address(address: &str) -> u64 {
 
 impl RegularHyprlandWorkspace {
     #[must_use]
-    pub fn workspace_key(&self) -> u64 {
-        match self {
+    pub fn workspace_key(&self) -> WorkspaceId {
+        WorkspaceId::from(match self {
             RegularHyprlandWorkspace::Numbered { id } => *id,
             RegularHyprlandWorkspace::Addressed { address } => {
                 ADDRESSED_WORKSPACE_KEY_BIT | hashed_workspace_address(address)
             }
-        }
+        })
     }
 }
 
 pub async fn hyprland_workspace_with_key(
-    workspace_key: u64,
+    workspace_key: WorkspaceId,
 ) -> io::Result<Option<RegularHyprlandWorkspace>> {
     let listed: Vec<HyprlandWorkspaceReference> =
         serde_json::from_str(&hyprland_request("j/workspaces").await?)?;

@@ -1,6 +1,7 @@
 use std::time::Duration;
 
 use sottomano_compositor_model::{
+    compositor_ids::{WindowId, WorkspaceId},
     compositor_test_windows::unplaced_compositor_window,
     compositor_window_facts::{
         ScrollingPosition, TileViewPosition, Urgency, WindowAppId, WindowFocus, WindowPid,
@@ -120,7 +121,7 @@ pub fn next_to_window() -> ShowcasedGroup {
         app_name: NotifyingAppName::Named("foot".to_owned()),
         summary: WINDOW_SUMMARY.to_owned(),
         body: NotificationBody::Text("cargo build finished in 42 s".to_owned()),
-        window_id_hint: SenderWindowHint::Window(EDITOR_WINDOW),
+        window_id_hint: SenderWindowHint::Window(WindowId::from(EDITOR_WINDOW)),
         expire_timeout: ExpireTimeout::Never,
         ..quiet_toast()
     })
@@ -180,13 +181,13 @@ fn desk(opening: NotificationData) -> ShowcasedGroup {
 
 fn desk_workspace() -> CompositorWorkspace {
     CompositorWorkspace {
-        id: DESK_WORKSPACE,
+        id: WorkspaceId::from(DESK_WORKSPACE),
         index: 1,
         name: WorkspaceName::Named("code".to_owned()),
         output: WorkspaceOutput::Assigned(SHOWCASE_OUTPUT.to_owned()),
         urgency: Urgency::NotUrgent,
         activity: WorkspaceActivity::Focused,
-        active_window: WorkspaceActiveWindow::Window(EDITOR_WINDOW),
+        active_window: WorkspaceActiveWindow::Window(WindowId::from(EDITOR_WINDOW)),
     }
 }
 
@@ -195,7 +196,7 @@ fn editor_window(editor_view: TileViewPosition) -> CompositorWindow {
         title: WindowTitle::Titled(PROJECT_DIRECTORY.to_owned()),
         app_id: WindowAppId::Reported("foot".to_owned()),
         pid: WindowPid::Reported(ProcessId::try_from(EDITOR_PID).unwrap()),
-        workspace: WindowWorkspace::OnWorkspace(DESK_WORKSPACE),
+        workspace: WindowWorkspace::OnWorkspace(WorkspaceId::from(DESK_WORKSPACE)),
         focus: WindowFocus::Focused,
         layout: CompositorWindowLayout {
             scrolling_position: ScrollingPosition::Tile { column: 1, tile: 1 },

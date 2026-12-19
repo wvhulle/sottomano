@@ -1,5 +1,6 @@
 use std::mem;
 
+use sottomano_compositor_model::compositor_ids::WindowId;
 use wayrs_client::{EventCtx, protocol::wl_shm};
 use wayrs_protocols::{
     ext_foreign_toplevel_list::{
@@ -15,7 +16,7 @@ use wayrs_protocols::{
 use super::frame_memory::{FrameExtent, FrameMemory};
 
 pub(super) struct ListedToplevel {
-    pub(super) window: u64,
+    pub(super) window: WindowId,
     pub(super) handle: ExtForeignToplevelHandleV1,
 }
 
@@ -43,7 +44,7 @@ pub(super) enum CaptureStage {
 }
 
 pub(super) struct PendingCapture {
-    pub(super) window: u64,
+    pub(super) window: WindowId,
     pub(super) session: ExtImageCopyCaptureSessionV1,
     pub(super) stage: CaptureStage,
 }
@@ -129,7 +130,7 @@ pub(super) fn session_constrained(
         ext_image_copy_capture_session_v1::Event::Done => {
             let BufferExtent::Announced(extent) = *buffer_extent else {
                 tracing::debug!(
-                    window = capture.window,
+                    window = %capture.window,
                     "capture session announced no buffer size"
                 );
                 capture.stage = CaptureStage::Abandoned;
@@ -140,7 +141,7 @@ pub(super) fn session_constrained(
                 .find(|preferred| shm_formats.contains(preferred))
             else {
                 tracing::debug!(
-                    window = capture.window,
+                    window = %capture.window,
                     "capture session offers no 8-bit rgb shm format"
                 );
                 capture.stage = CaptureStage::Abandoned;
@@ -149,7 +150,7 @@ pub(super) fn session_constrained(
             capture.stage = CaptureStage::Negotiated { extent, shm_format };
         }
         ext_image_copy_capture_session_v1::Event::Stopped => {
-            tracing::debug!(window = capture.window, "capture session stopped");
+            tracing::debug!(window = %capture.window, "capture session stopped");
             capture.stage = CaptureStage::Abandoned;
         }
         _ => {}
@@ -178,7 +179,7 @@ pub(super) fn frame_copied(
             }
         }
         ext_image_copy_capture_frame_v1::Event::Failed(failure_reason) => {
-            tracing::debug!(window = capture.window, reason = ?failure_reason, "frame capture failed");
+            tracing::debug!(window = %capture.window, reason = ?failure_reason, "frame capture failed");
             capture.stage = CaptureStage::Abandoned;
         }
         _ => {}

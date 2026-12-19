@@ -1,6 +1,8 @@
 use std::collections::HashMap;
 
-use sottomano_compositor_model::compositor_window_facts::WorkspaceActivity;
+use sottomano_compositor_model::{
+    compositor_ids::WorkspaceId, compositor_window_facts::WorkspaceActivity,
+};
 use sottomano_system_readings::desktop_windows_apps::workspace_window_snapshot;
 
 use super::WorkspacesMessage;
@@ -52,7 +54,7 @@ pub enum RevealFoldTimer {
 pub struct EmptyWorkspaceFolding {
     pub mode: EmptyWorkspaces,
     pub(super) reveal: EmptyWorkspaceReveal,
-    active_workspace_by_output: HashMap<String, u64>,
+    active_workspace_by_output: HashMap<String, WorkspaceId>,
 }
 
 impl EmptyWorkspaceFolding {
@@ -107,7 +109,7 @@ impl EmptyWorkspaceFolding {
         &mut self,
         compositor: &workspace_window_snapshot::Snapshot,
     ) -> RevealFoldTimer {
-        let active_workspace_by_output: HashMap<String, u64> = compositor
+        let active_workspace_by_output: HashMap<String, WorkspaceId> = compositor
             .active_workspace_ids_by_output()
             .map(|(output, workspace_id)| (output.to_owned(), workspace_id))
             .collect();
@@ -184,11 +186,11 @@ impl EmptyWorkspaceFolding {
 fn classify_switch(
     compositor: &workspace_window_snapshot::Snapshot,
     output: &str,
-    previous_workspace_id: Option<u64>,
-    workspace_id: u64,
+    previous_workspace_id: Option<WorkspaceId>,
+    workspace_id: WorkspaceId,
 ) -> WorkspaceSwitch {
     let workspaces = compositor.workspaces_for_output(output);
-    let position_of = |searched_id: u64| {
+    let position_of = |searched_id: WorkspaceId| {
         workspaces
             .iter()
             .position(|workspace| workspace.id == searched_id)

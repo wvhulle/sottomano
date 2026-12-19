@@ -1,3 +1,5 @@
+use sottomano_compositor_model::compositor_ids::WindowId;
+
 use crate::background_runtime::sqlite_singleton_flag::{SingletonFlag, SingletonFlagState};
 mod keyed_window_group_rows;
 pub mod process_tree;
@@ -87,7 +89,7 @@ impl WindowTitleLength {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum WindowInspection {
-    Inspecting(u64),
+    Inspecting(WindowId),
     Idle,
 }
 
@@ -128,7 +130,7 @@ impl OutputWindows {
         &self,
         compositor: &workspace_window_snapshot::Snapshot,
         sounds: Option<WindowSounds<'_>>,
-        window: u64,
+        window: WindowId,
         config: &Config,
     ) -> Vec<PressAction> {
         self.window_list
@@ -199,7 +201,7 @@ impl OutputWindows {
     }
 }
 
-fn watched(compositor: &CompositorWindowState, window: u64) -> Option<Watched> {
+fn watched(compositor: &CompositorWindowState, window: WindowId) -> Option<Watched> {
     let found = compositor.windows.get(&window)?;
     let WindowPid::Reported(pid) = found.pid else {
         return None;

@@ -5,6 +5,7 @@ use std::{
 
 use chrono::{DateTime, Utc};
 use sottomano_compositor_model::{
+    compositor_ids::{WindowId, WorkspaceId},
     compositor_window_facts::{WindowAppId, WindowWorkspace, WorkspaceName},
     compositor_window_state::{CompositorWindow, CompositorWindowState, CompositorWorkspace},
 };
@@ -56,7 +57,7 @@ pub enum LaunchScope<'workspace> {
 enum SeenWindows {
     #[default]
     Unseeded,
-    Seeded(HashSet<u64>),
+    Seeded(HashSet<WindowId>),
 }
 
 #[derive(Default)]
@@ -89,9 +90,9 @@ impl LaunchTracker {
 }
 
 fn first_launch(
-    seen: &mut HashSet<u64>,
+    seen: &mut HashSet<WindowId>,
     window: &CompositorWindow,
-    workspaces: &HashMap<u64, CompositorWorkspace>,
+    workspaces: &HashMap<WorkspaceId, CompositorWorkspace>,
 ) -> Option<Launch> {
     if seen.contains(&window.id) {
         return None;
