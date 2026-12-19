@@ -13,7 +13,7 @@ use zbus::{
 };
 
 use crate::{
-    desktop_windows_apps::application_menu_nodes::{MenuNode, visible_menu_node},
+    desktop_windows_apps::application_menu_nodes::{DbusMenuItemId, MenuNode, visible_menu_node},
     source_loops::ChangeTriggerStreams,
     system_protocol_clients::dbus_desktop_buses::OwnerProcess,
 };
@@ -21,7 +21,6 @@ use crate::{
 const DBUSMENU_INTERFACE: &str = "com.canonical.dbusmenu";
 const QT_MENU_BAR_ROOT: &str = "/MenuBar";
 const WHOLE_TREE_DEPTH: i32 = -1;
-const ROOT_MENU_ITEM: i32 = 0;
 const BUS_OWNER_QUERIES_IN_FLIGHT: usize = 16;
 
 struct NumberedMenuBar {
@@ -52,20 +51,20 @@ struct MenuLayoutRoot {
 pub trait DbusMenu {
     fn get_layout(
         &self,
-        parent_id: i32,
+        parent_id: DbusMenuItemId,
         recursion_depth: i32,
         property_names: &[&str],
     ) -> zbus::Result<MenuLayoutReply>;
 
     fn event(
         &self,
-        id: i32,
+        id: DbusMenuItemId,
         event_id: &str,
         data: &Variant<'_>,
         timestamp: u32,
     ) -> zbus::Result<()>;
 
-    fn about_to_show(&self, id: i32) -> zbus::Result<bool>;
+    fn about_to_show(&self, id: DbusMenuItemId) -> zbus::Result<bool>;
 
     #[zbus(signal)]
     fn layout_updated(&self, revision: u32, parent: i32) -> zbus::Result<()>;
@@ -93,7 +92,7 @@ pub async fn dbusmenu_proxy<'proxy>(
 async fn menu_bar_top_menus(menu_proxy: &DbusMenuProxy<'_>) -> zbus::Result<Vec<MenuNode>> {
     let reread_started = Instant::now();
     let layout = menu_proxy
-        .get_layout(ROOT_MENU_ITEM, WHOLE_TREE_DEPTH, &[])
+        .get_layout(DbusMenuItemId::ROOT, WHOLE_TREE_DEPTH, &[])
         .await?;
     tracing::debug!(
         layout_ms = Instant::now()

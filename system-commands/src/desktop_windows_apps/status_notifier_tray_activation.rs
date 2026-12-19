@@ -1,4 +1,6 @@
-use sottomano_system_readings::desktop_windows_apps::status_notifier_tray::TrayHost;
+use sottomano_system_readings::desktop_windows_apps::{
+    application_menu_nodes::DbusMenuItemId, status_notifier_tray::TrayHost,
+};
 use system_tray::{client::ActivateRequest, error::Error as TrayClientError};
 
 const STATUS_NOTIFIER_ITEM_PATH: &str = "/StatusNotifierItem";
@@ -103,7 +105,7 @@ fn activation_request(command: TrayCommand) -> ActivateRequest {
         } => ActivateRequest::MenuItem {
             address,
             menu_path,
-            submenu_id: id,
+            submenu_id: i32::from(id),
         },
     }
 }
@@ -115,7 +117,7 @@ pub enum TrayCommand {
     MenuClick {
         address: String,
         menu_path: String,
-        id: i32,
+        id: DbusMenuItemId,
     },
 }
 

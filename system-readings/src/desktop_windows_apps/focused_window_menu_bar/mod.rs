@@ -1,7 +1,5 @@
 mod menu_bar_candidate_discovery;
 
-use std::collections::HashMap;
-
 use futures::{Stream, StreamExt, TryStreamExt, stream, stream::BoxStream};
 use futures_rx::RxExt;
 use sottomano_compositor_model::{
@@ -21,8 +19,8 @@ use crate::{
         appmenu_registrar_server::RegisteredMenuBar,
         dbusmenu_menu_bar_layout::{DbusMenuLocation, menu_bar_layout_updates},
         gtk_menus_menu_bar::{
-            GtkActionGroups, GtkMenuActivation, GtkMenuBar, GtkMenuBarSource,
-            gtk_menu_bar_source_of_app, gtk_menu_bar_updates,
+            GtkActionGroups, GtkMenuBar, GtkMenuBarSource, gtk_menu_bar_source_of_app,
+            gtk_menu_bar_updates,
         },
         x11_window_menu_properties::{X11MenuLookupError, active_x11_window_changes},
     },
@@ -98,10 +96,7 @@ pub enum MenuBarMatch {
 #[derive(Debug, Clone, PartialEq)]
 pub enum MenuActivationRoute {
     DbusMenu(DbusMenuLocation),
-    GtkActions {
-        action_groups: GtkActionGroups,
-        activations: HashMap<i32, GtkMenuActivation>,
-    },
+    GtkActions { action_groups: GtkActionGroups },
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -124,7 +119,6 @@ fn shown_gtk_menu_bar(gtk_menu_bar: GtkMenuBar, menu_bar_match: MenuBarMatch) ->
         top_menus: gtk_menu_bar.top_menus,
         activation_route: MenuActivationRoute::GtkActions {
             action_groups: gtk_menu_bar.action_groups,
-            activations: gtk_menu_bar.activations,
         },
         menu_bar_match,
     }

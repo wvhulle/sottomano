@@ -1,10 +1,16 @@
-use std::sync::Arc;
+use std::{fmt, sync::Arc};
 
 use image::RgbaImage;
+use serde::{Deserialize, Serialize};
 use system_tray::menu::{MenuItem, MenuType, ToggleState, ToggleType, TrayMenu};
+use zbus::zvariant::Type;
 
 use crate::{
-    desktop_windows_apps::status_notifier_tray::capped_to_side_limit, non_empty_text::non_empty,
+    desktop_windows_apps::{
+        gtk_menus_menu_bar::{GtkMenuActivation, GtkMenuKey},
+        status_notifier_tray::capped_to_side_limit,
+    },
+    non_empty_text::non_empty,
 };
 
 #[derive(Debug, Clone, PartialEq)]
@@ -26,9 +32,57 @@ pub enum MenuItemSensitivity {
     Disabled,
 }
 
+#[derive(
+    Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize, Type,
+)]
+#[serde(transparent)]
+pub struct DbusMenuItemId(i32);
+
+impl DbusMenuItemId {
+    pub const ROOT: Self = DbusMenuItemId(0);
+
+    #[must_use]
+    pub const fn reported(protocol_item: i32) -> Self {
+        DbusMenuItemId(protocol_item)
+    }
+}
+
+impl From<i32> for DbusMenuItemId {
+    fn from(protocol_item: i32) -> Self {
+        DbusMenuItemId(protocol_item)
+    }
+}
+
+impl From<DbusMenuItemId> for i32 {
+    fn from(item: DbusMenuItemId) -> Self {
+        item.0
+    }
+}
+
+impl fmt::Display for DbusMenuItemId {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(formatter, "{}", self.0)
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum MenuItemId {
+    Dbusmenu(DbusMenuItemId),
+    GtkItem { menu: GtkMenuKey, position: usize },
+    GtkSectionBreak(GtkMenuKey),
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub enum MenuActivation {
+    Dbusmenu(DbusMenuItemId),
+    GtkAction(GtkMenuActivation),
+    Inert,
+}
+
 #[derive(Debug, Clone, PartialEq)]
 pub struct MenuNode {
-    pub id: i32,
+    pub id: MenuItemId,
+    pub activation: MenuActivation,
     pub label: MenuLabel,
     pub sensitivity: MenuItemSensitivity,
     pub kind: MenuKind,
@@ -126,8 +180,10 @@ pub fn visible_menu_node(menu_item: &MenuItem) -> Option<MenuNode> {
             ToggleType::CannotBeToggled => MenuKind::Standard,
         }
     };
+    let item = DbusMenuItemId::from(menu_item.id);
     Some(MenuNode {
-        id: menu_item.id,
+        id: MenuItemId::Dbusmenu(item),
+        activation: MenuActivation::Dbusmenu(item),
         label: menu_item
             .label
             .as_deref()

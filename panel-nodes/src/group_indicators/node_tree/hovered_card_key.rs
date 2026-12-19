@@ -15,7 +15,7 @@ pub fn hovered_card_key(target: &HoverTarget) -> Option<IndicatorKey> {
         }),
         NodeKey::Menu(_)
         | NodeKey::Section { .. }
-        | NodeKey::DbusMenuItem(_)
+        | NodeKey::MenuItem(_)
         | NodeKey::LauncherSubmenu(_) => None,
     }
 }

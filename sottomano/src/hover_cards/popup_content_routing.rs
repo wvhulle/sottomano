@@ -96,7 +96,7 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
 
     pub(crate) fn window_menu_bar_presence(&self) -> MenuTopicPresence {
         match self.hover_card.menu.target() {
-            Some(HoverTarget::Node(NodeKey::DbusMenuItem(_))) => MenuTopicPresence::RecentlyOpen,
+            Some(HoverTarget::Node(NodeKey::MenuItem(_))) => MenuTopicPresence::RecentlyOpen,
             _ => self
                 .panel_contents
                 .group_menus
@@ -110,7 +110,7 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
     ) -> Option<NestedMenuSurfaces<'_, ShellInteraction>> {
         let groups = &self.panel_contents;
         match target {
-            HoverTarget::Node(NodeKey::DbusMenuItem(top_menu_id)) => self.cascading_menu(
+            HoverTarget::Node(NodeKey::MenuItem(top_menu_id)) => self.cascading_menu(
                 groups.window_menu_bar.top_menu_entries(
                     *top_menu_id,
                     &self.config,

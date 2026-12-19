@@ -9,6 +9,7 @@ use zbus::{
     OwnedObjectPath, OwnedVariant, Type, names::OwnedBusName, proxy, proxy::CacheProperties,
 };
 
+pub use self::gtk_menu_item_tree::GtkMenuKey;
 use self::{
     gtk_actions_proxy::gtk_actions_proxy,
     gtk_menu_item_tree::{GtkActionDescriptions, gtk_menu_bar, loaded_menu_items},
@@ -87,7 +88,6 @@ pub struct GtkMenuActivation {
 #[derive(Debug, Clone, PartialEq)]
 pub struct GtkMenuBar {
     pub top_menus: Vec<MenuNode>,
-    pub activations: HashMap<i32, GtkMenuActivation>,
     pub action_groups: GtkActionGroups,
 }
 

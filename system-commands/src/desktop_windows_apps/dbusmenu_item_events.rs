@@ -1,7 +1,8 @@
 use std::time::{SystemTime, UNIX_EPOCH};
 
-use sottomano_system_readings::desktop_windows_apps::dbusmenu_menu_bar_layout::{
-    DbusMenuLocation, dbusmenu_proxy,
+use sottomano_system_readings::desktop_windows_apps::{
+    application_menu_nodes::DbusMenuItemId,
+    dbusmenu_menu_bar_layout::{DbusMenuLocation, dbusmenu_proxy},
 };
 use zbus::Variant;
 
@@ -24,7 +25,7 @@ fn event_timestamp() -> u32 {
 async fn send_menu_event(
     connection: &zbus::Connection,
     location: &DbusMenuLocation,
-    item_id: i32,
+    item_id: DbusMenuItemId,
     event_id: &str,
 ) -> zbus::Result<()> {
     dbusmenu_proxy(connection, location)
@@ -36,7 +37,7 @@ async fn send_menu_event(
 pub async fn click_dbusmenu_item(
     connection: zbus::Connection,
     location: DbusMenuLocation,
-    item_id: i32,
+    item_id: DbusMenuItemId,
 ) -> Result<(), BusWriteError> {
     Ok(send_menu_event(&connection, &location, item_id, CLICKED_EVENT).await?)
 }
@@ -44,7 +45,7 @@ pub async fn click_dbusmenu_item(
 pub async fn open_dbusmenu_submenu(
     connection: zbus::Connection,
     location: DbusMenuLocation,
-    item_id: i32,
+    item_id: DbusMenuItemId,
 ) {
     let opened = async {
         let menu_proxy = dbusmenu_proxy(&connection, &location).await?;
@@ -59,7 +60,7 @@ pub async fn open_dbusmenu_submenu(
 pub async fn prepare_dbusmenu_submenus(
     connection: zbus::Connection,
     location: DbusMenuLocation,
-    submenu_ids: Vec<i32>,
+    submenu_ids: Vec<DbusMenuItemId>,
 ) {
     let menu_proxy = match dbusmenu_proxy(&connection, &location).await {
         Ok(menu_proxy) => menu_proxy,

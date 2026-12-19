@@ -289,7 +289,7 @@ impl NodeStates {
                 NodeKey::Menu(_)
                 | NodeKey::Row(_)
                 | NodeKey::Section { .. }
-                | NodeKey::DbusMenuItem(_)
+                | NodeKey::MenuItem(_)
                 | NodeKey::LauncherSubmenu(_) => None,
             })
             .unwrap_or(MenuFocus::Menu(topic))
@@ -306,7 +306,7 @@ impl NodeStates {
                 self.inspection.inspected_indicator(topic) == Some(indicator)
             }
             NodeKey::Group(_)
-            | NodeKey::DbusMenuItem(_)
+            | NodeKey::MenuItem(_)
             | NodeKey::LauncherSubmenu(_)
             | NodeKey::Section { .. } => self.inspection.open_nodes(topic).contains(node),
         };

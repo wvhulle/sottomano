@@ -208,12 +208,12 @@ pub(super) const MENU_BAR_INLINE: Demo = Demo {
     name: "menu_bar_inline",
     scene: &menu_tour_scenes::OFFICE_MENU_BAR,
     script: &[
-        Step::Press(HoverTarget::Node(NodeKey::DbusMenuItem(
+        Step::Press(HoverTarget::Node(NodeKey::MenuItem(
             menu_tour_scenes::FILE_MENU_ID,
         ))),
         Step::HoverText("Recent Documents"),
         Step::HoverText("budget-2027.ods"),
-        Step::Hover(HoverTarget::Node(NodeKey::DbusMenuItem(
+        Step::Hover(HoverTarget::Node(NodeKey::MenuItem(
             menu_tour_scenes::FORMAT_MENU_ID,
         ))),
         Step::HoverText("Text"),

@@ -1,7 +1,10 @@
 use std::sync::Arc;
 
 use sottomano_panel_nodes::group_indicators::node_tree::BusLink;
-use sottomano_system_readings::system_protocol_clients::dbus_desktop_buses::SessionBus;
+use sottomano_system_readings::{
+    desktop_windows_apps::application_menu_nodes::MenuItemId,
+    system_protocol_clients::dbus_desktop_buses::SessionBus,
+};
 mod tray_host_commands;
 mod tray_item;
 
@@ -82,7 +85,7 @@ pub enum TrayMessage {
     MenuItemClicked {
         address: String,
         menu_path: String,
-        id: i32,
+        id: MenuItemId,
     },
     State(NodeStateMessage),
 }
@@ -279,7 +282,7 @@ impl TrayGroup {
         &self,
         address: String,
         menu_path: String,
-        id: i32,
+        id: MenuItemId,
     ) -> NodeAction<TrayMessage> {
         let dismissal = self
             .items
@@ -290,10 +293,13 @@ impl TrayGroup {
             .map_or(PressDismissal::ClosesMenu, |item| {
                 press_dismissal(&item.menu, id)
             });
+        let MenuItemId::Dbusmenu(item) = id else {
+            return NodeAction::None;
+        };
         let command = NodeAction::Shell(ShellRequest::SendTrayCommand(TrayCommand::MenuClick {
             address,
             menu_path,
-            id,
+            id: item,
         }));
         match dismissal {
             PressDismissal::ClosesMenu => {

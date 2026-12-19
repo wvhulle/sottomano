@@ -13,7 +13,7 @@ use sottomano_surfaces::{
     shell_theme::{engaged_looks::label_looks, status_look::StatusLook},
 };
 use sottomano_system_readings::desktop_windows_apps::application_menu_nodes::{
-    MenuLabel, MenuNode,
+    MenuItemId, MenuLabel, MenuNode,
 };
 use sottomano_toml_config::{Config, screen_edges::Position};
 
@@ -47,7 +47,7 @@ impl WindowMenuBar {
     #[must_use]
     pub fn top_menu_entries(
         &self,
-        top_menu_id: i32,
+        top_menu_id: MenuItemId,
         config: &Config,
         icon_catalog: &IconCatalog,
     ) -> Vec<MenuEntry<'static, NodeKey, GroupEvent>> {
@@ -71,7 +71,7 @@ impl WindowMenuBar {
                 let MenuLabel::Labelled(top_menu_label) = &top_menu.label else {
                     return None;
                 };
-                let hover_target = HoverTarget::Node(NodeKey::DbusMenuItem(top_menu.id));
+                let hover_target = HoverTarget::Node(NodeKey::MenuItem(top_menu.id));
                 let opened = menu_expansion(&hover_target);
                 Some(hoverable(
                     open_trigger,

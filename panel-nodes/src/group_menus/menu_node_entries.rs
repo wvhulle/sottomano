@@ -17,7 +17,8 @@ use sottomano_surfaces::{
 };
 use sottomano_system_readings::{
     desktop_windows_apps::application_menu_nodes::{
-        MenuItemIcon, MenuItemSensitivity, MenuKind, MenuLabel, MenuNode, ToggleCheck, ToggleMark,
+        MenuItemIcon, MenuItemId, MenuItemSensitivity, MenuKind, MenuLabel, MenuNode, ToggleCheck,
+        ToggleMark,
     },
     theme_icons::icon_requests::{IconRequest, menu_row_icon_request},
 };
@@ -79,7 +80,7 @@ pub enum PressDismissal {
 }
 
 #[must_use]
-pub fn press_dismissal(nodes: &[MenuNode], item_id: i32) -> PressDismissal {
+pub fn press_dismissal(nodes: &[MenuNode], item_id: MenuItemId) -> PressDismissal {
     match pressed_node(nodes, item_id).map(|node| node.kind) {
         Some(MenuKind::Toggle { .. }) => PressDismissal::KeepsMenuOpen,
         Some(MenuKind::Standard | MenuKind::Submenu | MenuKind::Separator) | None => {
@@ -88,7 +89,8 @@ pub fn press_dismissal(nodes: &[MenuNode], item_id: i32) -> PressDismissal {
     }
 }
 
-fn pressed_node(nodes: &[MenuNode], item_id: i32) -> Option<&MenuNode> {
+#[must_use]
+pub fn pressed_node(nodes: &[MenuNode], item_id: MenuItemId) -> Option<&MenuNode> {
     nodes.iter().find_map(|node| {
         if node.id == item_id {
             Some(node)
@@ -102,7 +104,7 @@ pub fn menu_node_entries<Message: Clone + 'static>(
     nodes: &[MenuNode],
     config: &Config,
     icon_sources: DrawableIconSources<'_>,
-    on_activate: &dyn Fn(i32) -> Message,
+    on_activate: &dyn Fn(MenuItemId) -> Message,
 ) -> Vec<MenuEntry<'static, NodeKey, Message>> {
     let contents: Vec<_> = nodes
         .iter()
@@ -118,7 +120,7 @@ pub fn menu_node_entries<Message: Clone + 'static>(
         .map(|(node, content)| match node.kind {
             MenuKind::Separator => MenuEntry::Divider,
             MenuKind::Submenu => MenuSubmenu::new(
-                NodeKey::DbusMenuItem(node.id),
+                NodeKey::MenuItem(node.id),
                 MenuRow::new(content).view(row_layout, metrics),
                 menu_node_entries(&node.children, config, icon_sources, on_activate),
             )

@@ -9,6 +9,7 @@ use sottomano_panel_nodes::group_menus::{
     menu_rows::menu_row::{MenuAppearance, configured_nested_menu},
 };
 use sottomano_surfaces::hover_cards::hover_card_surfaces::CascadingMenu;
+use sottomano_system_readings::desktop_windows_apps::application_menu_nodes::MenuItemId;
 
 use super::ShowcaseState;
 use crate::{
@@ -38,7 +39,7 @@ impl ShowcaseState {
 
     pub(super) fn window_top_menu_cascade(
         &self,
-        top_menu_id: i32,
+        top_menu_id: MenuItemId,
     ) -> Option<CascadingMenu<'_, ShowcaseInteraction>> {
         let ShowcasedGroup::WindowMenuBar(menu_bar) = &self.group else {
             return None;

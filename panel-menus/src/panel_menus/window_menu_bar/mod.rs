@@ -22,6 +22,7 @@ use sottomano_panel_nodes::{
         group_menu_state::MenuTopicPresence,
         menu_node_entries::{
             PressDismissal, menu_icon_side_px, menu_node_icon_requests, press_dismissal,
+            pressed_node,
         },
     },
 };
@@ -39,7 +40,7 @@ use sottomano_system_commands::{
 };
 use sottomano_system_readings::{
     desktop_windows_apps::{
-        application_menu_nodes::{MenuLabel, MenuNode},
+        application_menu_nodes::{DbusMenuItemId, MenuActivation, MenuItemId, MenuLabel, MenuNode},
         appmenu_registrar_server::{self, RegisteredMenuBar},
         dbusmenu_menu_bar_layout::DbusMenuLocation,
         focused_window_menu_bar::{
@@ -91,7 +92,7 @@ pub enum WindowMenuBarMessage {
 
 #[derive(Debug, Clone)]
 pub enum WindowMenuBarInteraction {
-    ItemPressed(i32),
+    ItemPressed(MenuItemId),
     Switch(WindowMenuBarSwitchMessage),
 }
 
@@ -99,7 +100,7 @@ pub enum WindowMenuBarInteraction {
 pub enum WindowMenuBarRequest {
     ClickDbusMenuItem {
         location: DbusMenuLocation,
-        item_id: i32,
+        item_id: DbusMenuItemId,
     },
     ActivateGtkAction {
         action_groups: GtkActionGroups,
@@ -135,7 +136,7 @@ pub enum Action {
 struct SubmenuPreparation {
     session_bus: SessionBus,
     location: DbusMenuLocation,
-    top_menu_ids: Vec<i32>,
+    top_menu_ids: Vec<DbusMenuItemId>,
 }
 
 fn prepared_submenus(
@@ -227,7 +228,10 @@ impl WindowMenuBar {
                             top_menu_ids: shown_menu_bar
                                 .top_menus
                                 .iter()
-                                .map(|top_menu| top_menu.id)
+                                .filter_map(|top_menu| match top_menu.activation {
+                                    MenuActivation::Dbusmenu(item) => Some(item),
+                                    MenuActivation::GtkAction(_) | MenuActivation::Inert => None,
+                                })
                                 .collect(),
                         },
                         prepared_submenus,
@@ -327,31 +331,36 @@ impl WindowMenuBar {
         self.focused_menu_bar = focused_menu_bar;
     }
 
-    fn item_activation(&self, item_id: i32, dismissal: PressDismissal) -> Action {
+    fn item_activation(&self, item_id: MenuItemId, dismissal: PressDismissal) -> Action {
         let FocusedMenuBar::Shown(shown_menu_bar) = &self.focused_menu_bar else {
             return Action::None;
         };
-        match &shown_menu_bar.activation_route {
-            MenuActivationRoute::DbusMenu(location) => Action::Activate {
-                request: WindowMenuBarRequest::ClickDbusMenuItem {
-                    location: location.clone(),
-                    item_id,
+        let Some(pressed) = pressed_node(&shown_menu_bar.top_menus, item_id) else {
+            return Action::None;
+        };
+        match (&shown_menu_bar.activation_route, &pressed.activation) {
+            (MenuActivationRoute::DbusMenu(location), &MenuActivation::Dbusmenu(item)) => {
+                Action::Activate {
+                    request: WindowMenuBarRequest::ClickDbusMenuItem {
+                        location: location.clone(),
+                        item_id: item,
+                    },
+                    dismissal,
+                }
+            }
+            (
+                MenuActivationRoute::GtkActions { action_groups },
+                MenuActivation::GtkAction(activation),
+            ) => Action::Activate {
+                request: WindowMenuBarRequest::ActivateGtkAction {
+                    action_groups: action_groups.clone(),
+                    activation: activation.clone(),
                 },
                 dismissal,
             },
-            MenuActivationRoute::GtkActions {
-                action_groups,
-                activations,
-            } => match activations.get(&item_id) {
-                Some(activation) => Action::Activate {
-                    request: WindowMenuBarRequest::ActivateGtkAction {
-                        action_groups: action_groups.clone(),
-                        activation: activation.clone(),
-                    },
-                    dismissal,
-                },
-                None => Action::None,
-            },
+            (_, MenuActivation::Inert)
+            | (MenuActivationRoute::DbusMenu(_), MenuActivation::GtkAction(_))
+            | (MenuActivationRoute::GtkActions { .. }, MenuActivation::Dbusmenu(_)) => Action::None,
         }
     }
 
@@ -388,10 +397,7 @@ impl WindowMenuBar {
                     menu_metrics(config),
                 );
                 let child_entries = self.top_menu_children(top_menu, config, icon_catalog);
-                Some(
-                    MenuSubmenu::new(NodeKey::DbusMenuItem(top_menu.id), header, child_entries)
-                        .into(),
-                )
+                Some(MenuSubmenu::new(NodeKey::MenuItem(top_menu.id), header, child_entries).into())
             })
             .collect()
     }

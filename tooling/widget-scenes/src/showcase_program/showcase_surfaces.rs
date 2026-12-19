@@ -307,7 +307,7 @@ impl ShowcaseState {
     ) -> Option<CascadingMenu<'_, ShowcaseInteraction>> {
         match target {
             HoverTarget::Node(NodeKey::Menu(kind)) => self.menu_cascade(*kind),
-            HoverTarget::Node(NodeKey::DbusMenuItem(top_menu_id)) => {
+            HoverTarget::Node(NodeKey::MenuItem(top_menu_id)) => {
                 self.window_top_menu_cascade(*top_menu_id)
             }
             _ => None,

@@ -10,8 +10,8 @@ use super::{
     gtk_actions_proxy::GtkActionDescription,
 };
 use crate::desktop_windows_apps::application_menu_nodes::{
-    MenuItemIcon, MenuItemSensitivity, MenuKind, MenuLabel, MenuNode, ToggleCheck, ToggleMark,
-    label_without_mnemonics,
+    MenuActivation, MenuItemIcon, MenuItemId, MenuItemSensitivity, MenuKind, MenuLabel, MenuNode,
+    ToggleCheck, ToggleMark, label_without_mnemonics,
 };
 
 const ROOT_MENU_GROUP: u32 = 0;
@@ -47,7 +47,7 @@ impl TryFrom<&str> for ScopedActionName {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
-pub(super) struct GtkMenuKey {
+pub struct GtkMenuKey {
     pub(super) group_id: u32,
     pub(super) menu_id: u32,
 }
@@ -140,58 +140,59 @@ struct GtkMenuTreeBuilder<'menus> {
     menu_items: &'menus GtkMenuItems,
     application_actions: &'menus GtkActionDescriptions,
     window_actions: &'menus GtkActionDescriptions,
-    next_node_id: i32,
-    activations: HashMap<i32, GtkMenuActivation>,
+}
+
+fn separator_node(section_key: GtkMenuKey) -> MenuNode {
+    MenuNode {
+        id: MenuItemId::GtkSectionBreak(section_key),
+        activation: MenuActivation::Inert,
+        label: MenuLabel::Unlabelled,
+        sensitivity: MenuItemSensitivity::Enabled,
+        kind: MenuKind::Separator,
+        icon: MenuItemIcon::NoIcon,
+        children: Vec::new(),
+    }
 }
 
 impl GtkMenuTreeBuilder<'_> {
-    fn issue_node_id(&mut self) -> i32 {
-        self.next_node_id += 1;
-        self.next_node_id
-    }
-
-    fn menu_nodes(&mut self, menu_key: GtkMenuKey, depth_left: u8) -> Vec<MenuNode> {
+    fn menu_nodes(&self, menu_key: GtkMenuKey, depth_left: u8) -> Vec<MenuNode> {
         let Some(items) = self.menu_items.get(&menu_key) else {
             return Vec::new();
         };
         let mut menu_nodes = Vec::new();
-        for menu_item in items {
+        for (position, menu_item) in items.iter().enumerate() {
             if let Some(section_key) = menu_item.get(SECTION_LINK).and_then(linked_menu_key) {
                 let Some(section_depth_left) = depth_left.checked_sub(1) else {
                     continue;
                 };
                 let section_nodes = self.menu_nodes(section_key, section_depth_left);
                 if !menu_nodes.is_empty() && !section_nodes.is_empty() {
-                    menu_nodes.push(self.separator_node());
+                    menu_nodes.push(separator_node(section_key));
                 }
                 menu_nodes.extend(section_nodes);
                 continue;
             }
-            menu_nodes.extend(self.item_node(menu_item, depth_left));
+            menu_nodes.extend(self.item_node(
+                MenuItemId::GtkItem {
+                    menu: menu_key,
+                    position,
+                },
+                menu_item,
+                depth_left,
+            ));
         }
         menu_nodes
     }
 
-    fn separator_node(&mut self) -> MenuNode {
-        MenuNode {
-            id: self.issue_node_id(),
-            label: MenuLabel::Unlabelled,
-            sensitivity: MenuItemSensitivity::Enabled,
-            kind: MenuKind::Separator,
-            icon: MenuItemIcon::NoIcon,
-            children: Vec::new(),
-        }
-    }
-
     fn item_node(
-        &mut self,
+        &self,
+        node_id: MenuItemId,
         menu_item: &HashMap<String, OwnedVariant>,
         depth_left: u8,
     ) -> Option<MenuNode> {
         let label = text_property(menu_item, "label").map_or(MenuLabel::Unlabelled, |raw_label| {
             MenuLabel::Labelled(label_without_mnemonics(&raw_label))
         });
-        let node_id = self.issue_node_id();
         if let Some(submenu_key) = menu_item.get(SUBMENU_LINK).and_then(linked_menu_key) {
             let children = if depth_left == 0 {
                 Vec::new()
@@ -200,6 +201,7 @@ impl GtkMenuTreeBuilder<'_> {
             };
             return Some(MenuNode {
                 id: node_id,
+                activation: MenuActivation::Inert,
                 label,
                 sensitivity: MenuItemSensitivity::Enabled,
                 kind: MenuKind::Submenu,
@@ -243,16 +245,13 @@ impl GtkMenuTreeBuilder<'_> {
             .map_or(MenuKind::Standard, |action_state| {
                 toggle_kind(action_state, &action_target)
             });
-        self.activations.insert(
-            node_id,
-            GtkMenuActivation {
+        Some(MenuNode {
+            id: node_id,
+            activation: MenuActivation::GtkAction(GtkMenuActivation {
                 scope,
                 action_name,
                 action_target,
-            },
-        );
-        Some(MenuNode {
-            id: node_id,
+            }),
             label,
             sensitivity,
             kind,
@@ -300,12 +299,10 @@ pub(super) fn gtk_menu_bar(
     window_actions: &GtkActionDescriptions,
     action_groups: GtkActionGroups,
 ) -> GtkMenuBar {
-    let mut tree_builder = GtkMenuTreeBuilder {
+    let tree_builder = GtkMenuTreeBuilder {
         menu_items,
         application_actions,
         window_actions,
-        next_node_id: 0,
-        activations: HashMap::new(),
     };
     let top_menus = tree_builder.menu_nodes(
         GtkMenuKey {
@@ -316,7 +313,6 @@ pub(super) fn gtk_menu_bar(
     );
     GtkMenuBar {
         top_menus,
-        activations: tree_builder.activations,
         action_groups,
     }
 }

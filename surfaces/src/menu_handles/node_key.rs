@@ -1,6 +1,8 @@
 use std::borrow::Cow;
 
-use sottomano_system_readings::desktop_windows_apps::desktop_entry_app_catalog::AppCategory;
+use sottomano_system_readings::desktop_windows_apps::{
+    application_menu_nodes::MenuItemId, desktop_entry_app_catalog::AppCategory,
+};
 
 use crate::{
     hover_cards::IndicatorKey, indicator_group_identity::IndicatorGroupIdentity,
@@ -22,6 +24,6 @@ pub enum NodeKey {
         owner: Box<NodeKey>,
         name: Cow<'static, str>,
     },
-    DbusMenuItem(i32),
+    MenuItem(MenuItemId),
     LauncherSubmenu(AppLauncherSubmenu),
 }

@@ -92,7 +92,7 @@ impl HoverTarget {
                 NodeKey::Menu(_)
                 | NodeKey::Group(_)
                 | NodeKey::Section { .. }
-                | NodeKey::DbusMenuItem(_)
+                | NodeKey::MenuItem(_)
                 | NodeKey::LauncherSubmenu(_) => None,
             },
             HoverTarget::PinnedOnPanel(panel_pin) => match &panel_pin.entry {
@@ -114,7 +114,7 @@ impl HoverTarget {
                 NodeKey::Menu(_)
                 | NodeKey::Row(_)
                 | NodeKey::Section { .. }
-                | NodeKey::DbusMenuItem(_)
+                | NodeKey::MenuItem(_)
                 | NodeKey::LauncherSubmenu(_) => None,
             },
             HoverTarget::PinnedOnPanel(panel_pin) => match &panel_pin.entry {
