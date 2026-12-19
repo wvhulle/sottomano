@@ -22,8 +22,8 @@ use super::{
     },
     level_pods::{parse_props, parse_route},
     object_props::{
-        ClientProps, DefaultNodeTarget, DeviceApi, DeviceProps, GlobalId, MediaClass, MetadataName,
-        MetadataProps, NodePassivity, NodeProps, decoded_props,
+        ClientProps, DefaultNodeTarget, DeviceApi, DeviceProps, GlobalId, GlobalSerial, MediaClass,
+        MetadataName, MetadataProps, NodePassivity, NodeProps, decoded_props,
     },
     publish_change,
     session_driver::{LoopMessage, PipewireDriver, forward},
@@ -95,11 +95,19 @@ impl PipewireDriver {
             return;
         };
         match node_props.media_class {
-            MediaClass::AudioSink => self.track_audio_node(global, &node_props, Direction::Output),
-            MediaClass::AudioSource => self.track_audio_node(global, &node_props, Direction::Input),
-            MediaClass::StreamOutputAudio => self.track_stream(global, StreamFlow::Playback),
-            MediaClass::StreamInputAudio => self.track_stream(global, StreamFlow::AudioRecording),
-            MediaClass::StreamInputVideo => self.track_stream(global, StreamFlow::VideoRecording),
+            MediaClass::AudioSink => {
+                self.track_audio_node(global, props, &node_props, Direction::Output);
+            }
+            MediaClass::AudioSource => {
+                self.track_audio_node(global, props, &node_props, Direction::Input);
+            }
+            MediaClass::StreamOutputAudio => self.track_stream(global, props, StreamFlow::Playback),
+            MediaClass::StreamInputAudio => {
+                self.track_stream(global, props, StreamFlow::AudioRecording);
+            }
+            MediaClass::StreamInputVideo => {
+                self.track_stream(global, props, StreamFlow::VideoRecording);
+            }
             MediaClass::VideoSource | MediaClass::StreamOutputVideo => {
                 let producer = match node_props.device_api {
                     DeviceApi::V4l2 | DeviceApi::Libcamera => {
@@ -120,11 +128,15 @@ impl PipewireDriver {
     fn track_audio_node(
         &mut self,
         global: &GlobalObject<PropertiesBox>,
+        props: &DictRef,
         node_props: &NodeProps,
         direction: Direction,
     ) {
         let id = GlobalId(global.id);
         let Some(name) = node_props.node_name.clone() else {
+            return;
+        };
+        let Some(GlobalSerial { object_serial }) = decoded_props(props, "node serial") else {
             return;
         };
         let node = AudioNode {
@@ -137,7 +149,7 @@ impl PipewireDriver {
                     NodeDevice::Device(GlobalId(device_id))
                 }),
             props_kind: KindHint::Unhinted,
-            serial: node_props.object_serial,
+            serial: object_serial,
             placement: NodePlacement::Unrouted,
             levels: Levels::default(),
         };
@@ -168,8 +180,16 @@ impl PipewireDriver {
         self.bind_levelled_node(global, "node", on_info);
     }
 
-    fn track_stream(&mut self, global: &GlobalObject<PropertiesBox>, flow: StreamFlow) {
+    fn track_stream(
+        &mut self,
+        global: &GlobalObject<PropertiesBox>,
+        props: &DictRef,
+        flow: StreamFlow,
+    ) {
         let id = GlobalId(global.id);
+        let Some(GlobalSerial { object_serial }) = decoded_props(props, "stream serial") else {
+            return;
+        };
         let on_info = {
             let events = self.events.clone();
             move |info: &NodeInfoRef| {
@@ -187,7 +207,7 @@ impl PipewireDriver {
                     };
                     let stream = AppStream {
                         owner,
-                        serial: info_props.object_serial,
+                        serial: object_serial,
                         flow,
                         application: info_props.application(),
                         stream_activity: StreamActivity::Idle,

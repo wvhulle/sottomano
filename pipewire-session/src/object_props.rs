@@ -74,6 +74,14 @@ pub(crate) enum MetadataName {
 
 #[serde_as]
 #[derive(Debug, Deserialize)]
+pub(crate) struct GlobalSerial {
+    #[serde(rename = "object.serial")]
+    #[serde_as(as = "DisplayFromStr")]
+    pub(crate) object_serial: u64,
+}
+
+#[serde_as]
+#[derive(Debug, Deserialize)]
 pub(crate) struct NodeProps {
     #[serde(rename = "media.class", default)]
     pub(crate) media_class: MediaClass,
@@ -85,9 +93,6 @@ pub(crate) struct NodeProps {
     node_description: Option<String>,
     #[serde(rename = "node.passive", default)]
     pub(crate) passivity: NodePassivity,
-    #[serde(rename = "object.serial")]
-    #[serde_as(as = "DisplayFromStr")]
-    pub(crate) object_serial: u64,
     #[serde(rename = "device.id")]
     #[serde_as(as = "Option<DisplayFromStr>")]
     pub(crate) device_id: Option<u32>,
