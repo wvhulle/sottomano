@@ -65,7 +65,7 @@ fn stage_rows(activity: &PipelineActivity) -> impl Iterator<Item = LabeledValue>
     [
         Some(LabeledValue::new("Stage", stage_text(activity.stage))),
         decoded_tick
-            .map(|report| report.language.chosen_language.clone())
+            .map(|report| report.language.chosen_language.to_string())
             .map(|chosen_language| LabeledValue::new("Language", chosen_language)),
         decoded_tick
             .and_then(|report| seconds_cell(report.whisper_secs()))

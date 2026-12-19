@@ -180,6 +180,7 @@ fn microphone_open_error_rows(open_error: &MicrophoneOpenError) -> Vec<LabeledVa
         ],
         MicrophoneOpenError::NoDefaultMicrophoneAvailable
         | MicrophoneOpenError::InputDeviceListUnavailable
+        | MicrophoneOpenError::AudioServerUnreachable
         | MicrophoneOpenError::CaptureThreadStoppedEarly
         | MicrophoneOpenError::ReplayWavFileUnreadable
         | MicrophoneOpenError::ReplayPlaybackSpeedInvalid => Vec::new(),

@@ -139,28 +139,6 @@ pub fn model_load_error_rows(load_error: &ModelLoadError) -> Vec<LabeledValue> {
             LabeledValue::new("Expected SHA-256", expected.clone()),
             LabeledValue::new("Actual SHA-256", actual.clone()),
         ],
-        ModelLoadError::SpokenLanguagesNotUnderstoodByModel { model, languages } => vec![
-            LabeledValue::new("Model", model.clone()),
-            LabeledValue::new("Languages", languages.join(", ")),
-        ],
-        ModelLoadError::InferenceRuntimeNotCompiledIn {
-            model,
-            runtime,
-            cargo_feature,
-        } => vec![
-            LabeledValue::new("Model", model.clone()),
-            LabeledValue::new("Runtime", runtime.clone()),
-            LabeledValue::new("Cargo feature", cargo_feature.clone()),
-        ],
-        ModelLoadError::ConfigOptionUnsupportedByRuntime {
-            runtime,
-            option,
-            config_table,
-        } => vec![
-            LabeledValue::new("Runtime", runtime.clone()),
-            LabeledValue::new("Option", option.clone()),
-            LabeledValue::new("Config table", config_table.clone()),
-        ],
         ModelLoadError::ModelPathNotUtf8
         | ModelLoadError::ModelPathOrPromptContainsNulByte
         | ModelLoadError::WhisperRejectedModelFile
