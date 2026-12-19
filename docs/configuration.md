@@ -174,15 +174,6 @@ switch_heat_critical = 32
 [panel_menus.media.media.lyrics]
 lrclib_lookup = "enabled"
 
-[panel_menus.media.voice_dictation.sounds.listening]
-theme = "service-login"
-
-[panel_menus.media.voice_dictation.sounds.finished]
-theme = "service-logout"
-
-[panel_menus.media.voice_dictation.sounds.failed]
-theme = "dialog-error"
-
 [panel_menus.home.home_assistant]
 server_url = ""
 label = "sottomano"

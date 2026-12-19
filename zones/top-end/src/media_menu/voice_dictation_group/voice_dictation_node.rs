@@ -25,7 +25,6 @@ use sottomano_toml_config::Config;
 
 use super::{
     VoiceDictationGroup, VoiceDictationMessage,
-    dictation_notices::dictation_notices,
     dictation_phase::{DictationPhaseMessage, DictationPhaseSwitch},
     interface_mismatch::InterfaceMismatchMessage,
     output_problems::OutputProblemsMessage,
@@ -228,16 +227,11 @@ impl PanelNode for VoiceDictationGroup {
     ) -> NodeAction<VoiceDictationMessage> {
         match message {
             VoiceDictationMessage::Dictation(delivery) => {
-                let previous_phase = self
-                    .dictation
-                    .get()
-                    .map(|dictation| dictation.phase.clone());
                 self.dictation.receive_pushed(delivery);
                 let Some(current) = self.dictation.get() else {
                     return NodeAction::None;
                 };
-                let raised = self
-                    .dictation_phase
+                self.dictation_phase
                     .state
                     .raised(
                         &DictationPhaseSwitch::alert(current),
@@ -246,21 +240,7 @@ impl PanelNode for VoiceDictationGroup {
                         clock,
                         &self.state,
                     )
-                    .map(VoiceDictationMessage::DictationPhase);
-                let Some(previous) = previous_phase else {
-                    return raised;
-                };
-                NodeAction::Batch(
-                    dictation_notices(
-                        &previous,
-                        &current.phase,
-                        &config.panel_menus.media.voice_dictation.sounds,
-                    )
-                    .into_iter()
-                    .map(NodeAction::Notify)
-                    .chain([raised])
-                    .collect(),
-                )
+                    .map(VoiceDictationMessage::DictationPhase)
             }
             VoiceDictationMessage::Engine(delivery) => {
                 self.engine.receive_pushed(delivery);

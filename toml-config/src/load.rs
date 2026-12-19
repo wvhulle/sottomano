@@ -101,10 +101,6 @@ impl UserConfig {
                 menus.storage.mtp_device.sounds.named_sounds().to_vec(),
             ),
             (
-                "panel_menus.media.voice_dictation.sounds",
-                menus.media.voice_dictation.sounds.named_sounds().to_vec(),
-            ),
-            (
                 "panel_menus.hardware.power.sounds",
                 menus.hardware.power.sounds.named_sounds().to_vec(),
             ),

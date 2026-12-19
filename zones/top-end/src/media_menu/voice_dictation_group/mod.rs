@@ -5,7 +5,6 @@ use sottomano_surfaces::hover_cards::hover_card_body::{
     Caption, SectionBody, SectionContent, shown_hover_card::HoverCard,
 };
 use sottomano_system_readings::system_protocol_clients::dbus_desktop_buses::SessionBus;
-mod dictation_notices;
 mod dictation_phase;
 mod inference_hardware;
 mod interface_mismatch;

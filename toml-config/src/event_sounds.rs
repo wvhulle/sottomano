@@ -53,24 +53,6 @@ impl Default for PowerSounds {
     }
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Deserialize, Serialize)]
-#[serde(default, deny_unknown_fields)]
-pub struct DictationSounds {
-    pub listening: EventSound,
-    pub finished: EventSound,
-    pub failed: EventSound,
-}
-
-impl Default for DictationSounds {
-    fn default() -> Self {
-        Self {
-            listening: EventSound::theme("service-login"),
-            finished: EventSound::theme("service-logout"),
-            failed: EventSound::theme("dialog-error"),
-        }
-    }
-}
-
 impl PresenceSounds {
     #[must_use]
     pub fn named_sounds(&self) -> [(&'static str, &EventSound); 2] {
@@ -89,17 +71,6 @@ impl PowerSounds {
             ("unplugged", &self.unplugged),
             ("low", &self.low),
             ("critical", &self.critical),
-        ]
-    }
-}
-
-impl DictationSounds {
-    #[must_use]
-    pub fn named_sounds(&self) -> [(&'static str, &EventSound); 3] {
-        [
-            ("listening", &self.listening),
-            ("finished", &self.finished),
-            ("failed", &self.failed),
         ]
     }
 }
