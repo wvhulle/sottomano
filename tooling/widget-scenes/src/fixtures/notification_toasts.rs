@@ -11,6 +11,7 @@ use sottomano_compositor_model::{
         CompositorWindow, CompositorWindowLayout, CompositorWindowState, CompositorWorkspace,
     },
 };
+use sottomano_ctl::system_ids::ProcessId;
 use sottomano_surfaces::{
     background_runtime::clock::Clock, notification_toasts::toast_messages::NotificationMessage,
 };
@@ -193,7 +194,7 @@ fn editor_window(editor_view: TileViewPosition) -> CompositorWindow {
     CompositorWindow {
         title: WindowTitle::Titled(PROJECT_DIRECTORY.to_owned()),
         app_id: WindowAppId::Reported("foot".to_owned()),
-        pid: WindowPid::Reported(EDITOR_PID),
+        pid: WindowPid::Reported(ProcessId::try_from(EDITOR_PID).unwrap()),
         workspace: WindowWorkspace::OnWorkspace(DESK_WORKSPACE),
         focus: WindowFocus::Focused,
         layout: CompositorWindowLayout {

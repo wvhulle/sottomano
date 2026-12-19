@@ -2,6 +2,7 @@ use std::{sync::Arc, time::Duration};
 
 use chrono::{DateTime, Utc};
 use futures::{Stream, StreamExt, TryFutureExt, future::ready, stream};
+use sottomano_ctl::system_ids::ProcessId;
 use zbus::fdo::PropertiesProxy;
 
 use crate::{
@@ -103,7 +104,7 @@ pub enum KernelHibernation {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SecretMemoryHolder {
     pub name: String,
-    pub pid: u32,
+    pub pid: ProcessId,
     pub window_ownership: WindowOwnership,
 }
 
@@ -214,7 +215,7 @@ impl SleepObstacles {
 struct ObstacleReaders {
     manager: ManagerProxy<'static>,
     app_names: Arc<InhibitorAppNames>,
-    window_pids: Arc<[u32]>,
+    window_pids: Arc<[ProcessId]>,
 }
 
 impl Source for SleepObstacles {
@@ -235,7 +236,7 @@ impl PushedSource for SleepObstacles {
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub struct SleepObstacleWatch {
     pub idle_onset_after: Duration,
-    pub window_pids: Vec<u32>,
+    pub window_pids: Vec<ProcessId>,
 }
 
 async fn obstacle_changes(
@@ -282,7 +283,10 @@ async fn obstacle_changes(
         .triggered_rereads(move || read_obstacles(readers.clone())))
 }
 
-async fn prepare_readers(manager: ManagerProxy<'static>, window_pids: Vec<u32>) -> ObstacleReaders {
+async fn prepare_readers(
+    manager: ManagerProxy<'static>,
+    window_pids: Vec<ProcessId>,
+) -> ObstacleReaders {
     ObstacleReaders {
         window_pids: Arc::from(window_pids),
         manager,
@@ -356,7 +360,13 @@ fn blocking_inhibitors(
     rows.into_iter()
         .filter(|row| matches!(row.mode.as_str(), "block" | "block-weak"))
         .flat_map(|row| {
-            let holder = app_names.lock_holder_app_name(&row.who, row.pid);
+            let holder = match ProcessId::try_from(row.pid) {
+                Ok(pid) => app_names.lock_holder_app_name(&row.who, pid),
+                Err(not_a_process) => {
+                    tracing::debug!(holder = %row.who, error = %not_a_process, "inhibitor names no process");
+                    row.who.clone()
+                }
+            };
             let reason = InhibitReason::from(row.why);
             row.what
                 .split(':')

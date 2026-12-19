@@ -8,6 +8,7 @@ use sottomano_bottom_end_zone::{
         menu_routing::VirtualizationMenuMessage,
     },
 };
+use sottomano_ctl::system_ids::ProcessId;
 use sottomano_panel_menus::panel_menus::menu_routing::PanelMenusMessage;
 use sottomano_panel_nodes::group_menus::group_menu_state::GroupMenuTopic;
 use sottomano_surfaces::{
@@ -36,7 +37,7 @@ pub fn seed(clock: Clock) -> MenuSeed {
             FamilyDetails {
                 details: vec![ApptainerContainer {
                     listing: ApptainerContainerListing {
-                        runtime_pid: HOVERED_RUNTIME_PID,
+                        runtime_pid: ProcessId::try_from(HOVERED_RUNTIME_PID).unwrap(),
                         container_name: "pytorch_24.08".to_owned(),
                     },
                     runtime_title: "Apptainer runtime parent".to_owned(),

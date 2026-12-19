@@ -118,7 +118,7 @@ impl AudioSession {
         }
     }
 
-    pub fn toggle_window_mute(&self, pid: i32) {
-        self.toggle_mute(LevelTarget::AppStreams(ProcessId(pid)));
+    pub fn toggle_window_mute(&self, pid: ProcessId) {
+        self.toggle_mute(LevelTarget::AppStreams(pid));
     }
 }

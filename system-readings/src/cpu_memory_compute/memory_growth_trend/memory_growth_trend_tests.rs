@@ -1,3 +1,4 @@
+use sottomano_ctl::system_ids::ProcessId;
 use uom::si::information_rate::mebibyte_per_second;
 
 use super::*;
@@ -18,7 +19,10 @@ fn assert_rate_near(actual: InformationRate, expected: InformationRate) {
 }
 
 fn process_incarnation(pid: i32, started: u64) -> ProcessIncarnation {
-    ProcessIncarnation { pid, started }
+    ProcessIncarnation {
+        pid: ProcessId::try_from(pid).unwrap(),
+        started,
+    }
 }
 
 fn resident_sample(pid: i32, started: u64, mebibytes: u64) -> ProcessResident {
@@ -102,7 +106,7 @@ fn a_growing_process_is_listed() {
     let [only_grown] = growing.as_slice() else {
         panic!("expected one growing process: {growing:?}");
     };
-    assert_eq!(only_grown.pid, 7);
+    assert_eq!(only_grown.pid, ProcessId::try_from(7).unwrap());
     assert_eq!(only_grown.resident, ByteSize::mib(160));
     assert_rate_near(only_grown.growth_rate, mebibytes_per_minute(60.0));
 }

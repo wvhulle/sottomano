@@ -1,6 +1,7 @@
 use std::{sync::Arc, time::Duration};
 
 use bytesize::ByteSize;
+use sottomano_ctl::system_ids::ProcessId;
 use sottomano_panel_menus::panel_menus::menu_routing::PanelMenusMessage;
 use sottomano_panel_nodes::group_menus::group_menu_state::GroupMenuTopic;
 use sottomano_surfaces::{
@@ -177,7 +178,7 @@ fn growing_process(
     growth_mebibytes_per_minute: f64,
 ) -> GrowingMemoryProcess {
     GrowingMemoryProcess {
-        pid,
+        pid: ProcessId::try_from(pid).unwrap(),
         name: name.to_owned(),
         resident,
         growth_rate: mebibytes_per_minute(growth_mebibytes_per_minute),
@@ -210,7 +211,7 @@ fn hover_fetched_snapshot_messages(tick: u32) -> Vec<MemoryBoardMessage> {
                 .into_iter()
                 .zip(1000..)
                 .map(|((name, mebibytes), pid)| MemoryProcess {
-                    pid,
+                    pid: ProcessId::try_from(pid).unwrap(),
                     name: name.to_owned(),
                     resident: ByteSize::mib(mebibytes),
                 })
@@ -227,7 +228,7 @@ fn hover_fetched_snapshot_messages(tick: u32) -> Vec<MemoryBoardMessage> {
                 .into_iter()
                 .zip(3000..)
                 .map(|((name, mebibytes), pid)| SwappedProcess {
-                    pid,
+                    pid: ProcessId::try_from(pid).unwrap(),
                     name: name.to_owned(),
                     swapped: ByteSize::mib(mebibytes),
                 })

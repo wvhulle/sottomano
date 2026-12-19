@@ -1,6 +1,7 @@
 use std::{collections::HashMap, thread, time::Duration};
 
 use procfs::{CurrentSI, KernelStats, process::all_processes};
+use sottomano_ctl::system_ids::ProcessId;
 use uom::si::f64::Ratio;
 
 use crate::{
@@ -18,7 +19,7 @@ const SAMPLE_GAP: Duration = Duration::from_millis(500);
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct CpuBusyProcess {
-    pub pid: i32,
+    pub pid: ProcessId,
     pub name: String,
     pub busy_threads: Ratio,
     pub machine_share: Ratio,
@@ -51,7 +52,7 @@ impl PolledSource for CpuBusyProcesses {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub(crate) struct ProcessIncarnation {
-    pub(crate) pid: i32,
+    pub(crate) pid: ProcessId,
     pub(crate) started: u64,
 }
 
@@ -81,7 +82,7 @@ fn spent_ticks_by_process() -> Result<HashMap<ProcessIncarnation, u64>, FileRead
         .map(|stat| {
             (
                 ProcessIncarnation {
-                    pid: stat.pid,
+                    pid: ProcessId::from(&stat),
                     started: stat.starttime,
                 },
                 stat.utime + stat.stime,
@@ -121,14 +122,14 @@ fn read_cpu_busy_processes() -> Result<CpuBusyProcesses, FileReadError> {
                 })
                 .ok()?;
             let incarnation = ProcessIncarnation {
-                pid: stat.pid,
+                pid: ProcessId::from(&stat),
                 started: stat.starttime,
             };
             let spent = (stat.utime + stat.stime)
                 .checked_sub(*earlier.get(&incarnation)?)
                 .expect("the cpu time of one process incarnation never decreases");
             (spent > 0).then(|| CpuBusyProcess {
-                pid: stat.pid,
+                pid: ProcessId::from(&stat),
                 name: binary_name(&process).unwrap_or(stat.comm),
                 busy_threads: one_thread_capacity.busy_fraction(spent, SAMPLE_GAP),
                 machine_share: all_cpus_capacity.busy_fraction(spent, SAMPLE_GAP),

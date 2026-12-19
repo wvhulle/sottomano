@@ -7,6 +7,7 @@ use sottomano_bottom_end_zone::{
         menu_routing::VirtualizationMenuMessage, vmware_machines_group::VmwareMachinesMessage,
     },
 };
+use sottomano_ctl::system_ids::ProcessId;
 use sottomano_panel_menus::panel_menus::menu_routing::PanelMenusMessage;
 use sottomano_panel_nodes::group_menus::group_menu_state::GroupMenuTopic;
 use sottomano_surfaces::{
@@ -32,7 +33,7 @@ pub fn seed(clock: Clock) -> MenuSeed {
         messages: [VmwareMachinesMessage::Detail(Ok(Arc::new(FamilyDetails {
             details: vec![VmwareMachine {
                 listing: VmwareMachineListing {
-                    pid: HOVERED_MACHINE_PID,
+                    pid: ProcessId::try_from(HOVERED_MACHINE_PID).unwrap(),
                     machine_name: "Ubuntu 26.04".to_owned(),
                     configuration_file: PathBuf::from("/home/user/vmware/Ubuntu/Ubuntu.vmx"),
                 },

@@ -5,6 +5,7 @@ use sottomano_app_integration::terminal::shell_reports::{
 };
 use sottomano_ctl::{
     bus_contract::ControlCallRefusal,
+    system_ids::ProcessId,
     terminal_command_reports::{FinishedCommand, ShellPlace},
 };
 use tokio::sync::{OnceCell, mpsc};
@@ -29,7 +30,7 @@ impl TerminalCommandReports {
     async fn deliver_from_local_shell(
         &self,
         header: &Header<'_>,
-        event_for_shell: impl FnOnce(i32) -> ShellIntegrationEvent,
+        event_for_shell: impl FnOnce(ProcessId) -> ShellIntegrationEvent,
     ) -> Result<(), ControlCallRefusal> {
         let reporter = sender_process(&self.bus_proxy, &self.connection, header).await;
         if self.login_sessions.sender_login_origin(reporter).await == SenderLoginOrigin::RemoteLogin
@@ -43,7 +44,7 @@ impl TerminalCommandReports {
             return Err(ControlCallRefusal::CallerHasNoParentShell);
         };
         self.events
-            .send(event_for_shell(shell_pid.cast_signed()))
+            .send(event_for_shell(shell_pid))
             .await
             .map_err(|_| ControlCallRefusal::ShellStopped)
     }

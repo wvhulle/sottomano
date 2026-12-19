@@ -20,6 +20,7 @@ use sottomano_compositor_model::{
         CompositorWindow, CompositorWindowLayout, CompositorWindowState, CompositorWorkspace,
     },
 };
+use sottomano_ctl::system_ids::ProcessId;
 use sottomano_surfaces::{
     icon_catalog::favicons::Favicons,
     window_list::{OutputWindows, WindowRowLayout, window_preferences::WindowPreferenceMessage},
@@ -320,7 +321,10 @@ fn kitty_terminal_processes() -> WindowProcesses {
     kitty_terminal_shells()
         .into_iter()
         .fold(WindowProcesses::default(), |processes, terminal| {
-            processes.with_terminal_shells(terminal.window, vec![window_pid(terminal.window)])
+            processes.with_terminal_shells(
+                terminal.window,
+                vec![ProcessId::try_from(window_pid(terminal.window)).unwrap()],
+            )
         })
 }
 
@@ -329,7 +333,7 @@ fn kitty_terminal_reports() -> ShellReports {
         ShellReports::default(),
         |mut shell_reports, terminal| {
             shell_reports.by_shell.insert(
-                window_pid(terminal.window),
+                ProcessId::try_from(window_pid(terminal.window)).unwrap(),
                 ReportedShell {
                     cwd: PathBuf::from(PROJECT_DIRECTORY),
                     label: terminal.label,
@@ -412,7 +416,7 @@ fn window(placed: &PlacedWindow) -> CompositorWindow {
     CompositorWindow {
         title: WindowTitle::Titled(placed.title.to_owned()),
         app_id: WindowAppId::Reported(placed.app_id.to_owned()),
-        pid: WindowPid::Reported(window_pid(placed.id)),
+        pid: WindowPid::Reported(ProcessId::try_from(window_pid(placed.id)).unwrap()),
         workspace: WindowWorkspace::OnWorkspace(placed.workspace),
         focus: if placed.id == TERMINAL_WINDOW {
             WindowFocus::Focused

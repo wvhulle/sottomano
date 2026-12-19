@@ -74,10 +74,16 @@ impl ScreenShare {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
 #[serde(transparent)]
-pub struct ZoomPercent(pub u16);
+pub struct ZoomPercent(u16);
 
 impl ZoomPercent {
     pub const ACTUAL_SIZE: Self = ZoomPercent(100);
+}
+
+impl fmt::Display for ZoomPercent {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(formatter, "{} %", self.0)
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
@@ -144,7 +150,7 @@ impl From<ReportedCaptures> for DeviceCaptures {
 impl From<ReportedDownloads> for PageDownloads {
     fn from(reported_downloads: ReportedDownloads) -> Self {
         let received = reported_downloads.received;
-        if reported_downloads.active == DownloadCount(0) {
+        if reported_downloads.active == DownloadCount::from(0) {
             return PageDownloads::Idle;
         }
         if reported_downloads.total == ByteSize::b(0) {
@@ -191,7 +197,7 @@ mod tests {
 
     fn downloading_page(active: u32, received: ByteSize, total: ByteSize) -> ReportedDownloads {
         ReportedDownloads {
-            active: DownloadCount(active),
+            active: DownloadCount::from(active),
             received,
             total,
         }

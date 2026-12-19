@@ -4,25 +4,71 @@ use bytesize::ByteSize;
 use serde::{Deserialize, Serialize};
 use zbus::Type;
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, Type)]
-#[serde(transparent)]
-pub struct BrowserProcessId(pub i32);
+use crate::system_ids::ProcessId;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, Type)]
 #[serde(transparent)]
-pub struct BrowserTabId(pub i32);
+pub struct BrowserTabId(i32);
+
+impl From<i32> for BrowserTabId {
+    fn from(extension_number: i32) -> Self {
+        BrowserTabId(extension_number)
+    }
+}
+
+impl From<BrowserTabId> for i32 {
+    fn from(extension_id: BrowserTabId) -> Self {
+        extension_id.0
+    }
+}
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, Type)]
 #[serde(transparent)]
-pub struct BrowserWindowId(pub i32);
+pub struct BrowserWindowId(i32);
+
+impl From<i32> for BrowserWindowId {
+    fn from(extension_number: i32) -> Self {
+        BrowserWindowId(extension_number)
+    }
+}
+
+impl From<BrowserWindowId> for i32 {
+    fn from(extension_id: BrowserWindowId) -> Self {
+        extension_id.0
+    }
+}
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, Type)]
 #[serde(transparent)]
-pub struct BrowserDownloadId(pub u32);
+pub struct BrowserDownloadId(u32);
+
+impl From<u32> for BrowserDownloadId {
+    fn from(extension_number: u32) -> Self {
+        BrowserDownloadId(extension_number)
+    }
+}
+
+impl From<BrowserDownloadId> for u32 {
+    fn from(extension_id: BrowserDownloadId) -> Self {
+        extension_id.0
+    }
+}
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, Type)]
 #[serde(transparent)]
-pub struct DownloadCount(pub u32);
+pub struct DownloadCount(u32);
+
+impl From<u32> for DownloadCount {
+    fn from(extension_number: u32) -> Self {
+        DownloadCount(extension_number)
+    }
+}
+
+impl From<DownloadCount> for u32 {
+    fn from(extension_id: DownloadCount) -> Self {
+        extension_id.0
+    }
+}
 
 impl fmt::Display for BrowserDownloadId {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
@@ -125,7 +171,7 @@ pub trait BrowserPageReports {
     #[zbus(signal)]
     fn tab_command_requested(
         &self,
-        browser_pid: BrowserProcessId,
+        browser_pid: ProcessId,
         tab_id: BrowserTabId,
         command: TabCommand,
     ) -> zbus::Result<()>;

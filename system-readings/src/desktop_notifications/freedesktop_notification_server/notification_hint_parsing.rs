@@ -1,5 +1,6 @@
 use std::collections::HashMap;
 
+use sottomano_ctl::system_ids::ProcessId;
 use sottomano_toml_config::severity::Severity;
 use uom::si::{f64::Ratio, ratio::percent};
 use zbus::OwnedVariant;
@@ -59,8 +60,14 @@ fn hint_window_id(hints: &HashMap<String, OwnedVariant>, key: &str) -> Option<u6
 
 pub(super) fn hinted_terminal_shell(hints: &HashMap<String, OwnedVariant>) -> SenderWindowHint {
     match prop::<i32>(hints, TERMINAL_SHELL_PID_HINT) {
-        Some(shell_pid) if shell_pid > 0 => SenderWindowHint::TerminalShell(shell_pid),
-        _ => SenderWindowHint::Unhinted,
+        Some(shell_pid) => match ProcessId::try_from(shell_pid) {
+            Ok(shell_pid) => SenderWindowHint::TerminalShell(shell_pid),
+            Err(not_a_process) => {
+                tracing::debug!(error = %not_a_process, "notification hints no terminal shell");
+                SenderWindowHint::Unhinted
+            }
+        },
+        None => SenderWindowHint::Unhinted,
     }
 }
 

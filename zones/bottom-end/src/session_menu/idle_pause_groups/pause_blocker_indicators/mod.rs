@@ -1,3 +1,4 @@
+use sottomano_ctl::system_ids::ProcessId;
 use sottomano_surfaces::hover_cards::{
     hover_card_body::{Caption, SectionBody, SectionContent},
     latest_source_value::LatestSourceValue,
@@ -112,7 +113,7 @@ pub enum HolderProcessIdentity {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct HolderProcess {
-    pub pid: u32,
+    pub pid: ProcessId,
     pub window_ownership: WindowOwnership,
 }
 

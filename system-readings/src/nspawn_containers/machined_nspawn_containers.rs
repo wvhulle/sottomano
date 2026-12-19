@@ -6,6 +6,7 @@ use std::{
 };
 
 use futures::{Stream, StreamExt};
+use sottomano_ctl::system_ids::ProcessId;
 
 use crate::{
     PushPolledSource, Source,
@@ -33,7 +34,7 @@ const IPV6_ADDRESS_FAMILY: i32 = 10;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct RegisteredContainerMachine {
-    pub leader_pid: u32,
+    pub leader_pid: ProcessId,
     pub started_at: ContainerStartTime,
     pub ip_addresses: Vec<IpAddr>,
     pub root_directory: PathBuf,
@@ -170,10 +171,17 @@ async fn registered_container_status(
             ip_address_from(address_family, &address_bytes)
         })
         .collect();
-    let leader_pid = machine_proxy.leader().await.unwrap_or_else(|leader_error| {
-        tracing::debug!("machined {} leader: {leader_error}", listing.machine_name);
-        0
-    });
+    let leader_pid = match machine_proxy.leader().await.map(ProcessId::try_from) {
+        Ok(Ok(leader_pid)) => leader_pid,
+        Ok(Err(not_a_process)) => {
+            tracing::debug!(machine = %listing.machine_name, error = %not_a_process, "machined leader is no process");
+            return None;
+        }
+        Err(leader_error) => {
+            tracing::debug!(machine = %listing.machine_name, error = %leader_error, "machined leader unreadable");
+            return None;
+        }
+    };
     Some(RegisteredContainerStatus {
         unit_name: machine_proxy.unit().await.unwrap_or_else(|unit_error| {
             tracing::debug!("machined {} unit: {unit_error}", listing.machine_name);

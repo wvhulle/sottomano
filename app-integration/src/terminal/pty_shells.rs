@@ -2,6 +2,7 @@ use std::{ops::RangeInclusive, path::PathBuf};
 
 use procfs::process::Process as Proc;
 use rustix::{fs::stat as file_status, process::getuid};
+use sottomano_ctl::system_ids::{ProcessId, ProcessParent, UserId};
 
 use super::{ListedTitle, TerminalWindow, TerminalWindowKey};
 
@@ -10,26 +11,9 @@ const PTY_MINOR_COUNT: i32 = 256;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ShellSession {
-    pub shell_pid: i32,
+    pub shell_pid: ProcessId,
     pub pty_path: PathBuf,
     pub pty_number: u32,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-struct ProcessSessionFacts {
-    pid: i32,
-    parent_pid: i32,
-    session_id: i32,
-}
-
-impl ProcessSessionFacts {
-    fn session_role_under(self, terminal_pid: i32) -> SessionRole {
-        if self.parent_pid == terminal_pid && self.session_id == self.pid {
-            SessionRole::SessionLeader
-        } else {
-            SessionRole::Member
-        }
-    }
 }
 
 fn pseudo_terminal_number(tty_major: i32, tty_minor: i32) -> Option<u32> {
@@ -42,8 +26,8 @@ fn pseudo_terminal_number(tty_major: i32, tty_minor: i32) -> Option<u32> {
     )
 }
 
-pub fn child_pids(process: i32) -> Vec<i32> {
-    let tasks = match Proc::new(process).and_then(|parent| parent.tasks()) {
+pub fn child_pids(process: ProcessId) -> Vec<ProcessId> {
+    let tasks = match Proc::try_from(process).and_then(|parent| parent.tasks()) {
         Ok(tasks) => tasks,
         Err(tasks_failure) => {
             tracing::debug!("terminal {process}: cannot list threads: {tasks_failure}");
@@ -69,32 +53,33 @@ pub fn child_pids(process: i32) -> Vec<i32> {
                 .ok()
         })
         .flatten()
-        .map(|child| i32::try_from(child).expect("kernel pids fit in i32"))
+        .map(|child| ProcessId::try_from(child).expect("the kernel lists positive child ids"))
         .collect()
 }
 
-pub fn shell_sessions(terminal_pid: i32) -> Vec<ShellSession> {
-    let our_uid = getuid().as_raw();
+pub fn shell_sessions(terminal_pid: ProcessId) -> Vec<ShellSession> {
+    let our_uid = UserId::from(getuid());
     child_pids(terminal_pid)
         .into_iter()
         .filter_map(|child| read_shell_session(child, terminal_pid, our_uid))
         .collect()
 }
 
-fn read_shell_session(pid: i32, terminal_pid: i32, our_uid: u32) -> Option<ShellSession> {
-    let process = Proc::new(pid)
+fn read_shell_session(
+    pid: ProcessId,
+    terminal_pid: ProcessId,
+    our_uid: UserId,
+) -> Option<ShellSession> {
+    let process = Proc::try_from(pid)
         .inspect_err(|open_failure| tracing::debug!("shell session {pid}: {open_failure}"))
         .ok()?;
     let stat = process
         .stat()
         .inspect_err(|stat_failure| tracing::debug!("shell session {pid}: stat: {stat_failure}"))
         .ok()?;
-    let session_facts = ProcessSessionFacts {
-        pid,
-        parent_pid: stat.ppid,
-        session_id: stat.session,
-    };
-    if session_facts.session_role_under(terminal_pid) == SessionRole::Member {
+    if ProcessParent::from(&stat) != ProcessParent::Spawned(terminal_pid)
+        || ProcessId::try_from(stat.session) != Ok(pid)
+    {
         return None;
     }
     let (tty_major, tty_minor) = stat.tty_nr();
@@ -108,7 +93,7 @@ fn read_shell_session(pid: i32, terminal_pid: i32, our_uid: u32) -> Option<Shell
             );
         })
         .ok()?;
-    if pty_status.st_uid != our_uid {
+    if UserId::try_from(pty_status.st_uid) != Ok(our_uid) {
         return None;
     }
     Some(ShellSession {
@@ -118,7 +103,10 @@ fn read_shell_session(pid: i32, terminal_pid: i32, our_uid: u32) -> Option<Shell
     })
 }
 
-pub fn terminal_windows(terminal_pid: i32, compositor_window_count: usize) -> Vec<TerminalWindow> {
+pub fn terminal_windows(
+    terminal_pid: ProcessId,
+    compositor_window_count: usize,
+) -> Vec<TerminalWindow> {
     let sessions = shell_sessions(terminal_pid);
     if sessions.len() != compositor_window_count {
         tracing::debug!(
@@ -140,10 +128,4 @@ pub fn terminal_windows(terminal_pid: i32, compositor_window_count: usize) -> Ve
             pids: vec![session.shell_pid],
         })
         .collect()
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum SessionRole {
-    SessionLeader,
-    Member,
 }

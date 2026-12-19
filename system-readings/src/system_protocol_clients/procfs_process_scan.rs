@@ -5,14 +5,21 @@ use std::{
 };
 
 use procfs::{CurrentSI, KernelStats, process::all_processes, ticks_per_second};
+use sottomano_ctl::system_ids::{ProcessId, ProcessParent, UserId};
 
 use crate::system_protocol_clients::procfs_process_tree::{ProcessSample, ProcessTable};
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ProcessOwner {
+    User(UserId),
+    Unreadable,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ScannedProcess {
-    pub pid: i32,
-    pub parent_pid: i32,
-    pub owner_uid: u32,
+    pub pid: ProcessId,
+    pub parent: ProcessParent,
+    pub owner: ProcessOwner,
     pub command_name: String,
     pub command_line: Vec<String>,
     pub started_at: SystemTime,
@@ -82,15 +89,19 @@ pub(crate) fn scan_processes(matches: impl Fn(&ScannedProcess) -> bool) -> Optio
         };
         process_samples.push(ProcessSample::from(&stat));
         let scanned = ScannedProcess {
-            pid: stat.pid,
-            parent_pid: stat.ppid,
-            owner_uid: process.uid().unwrap_or_else(|uid_failure| {
-                tracing::debug!(
-                    "process scan: owner of {} unreadable: {uid_failure}",
-                    stat.pid
-                );
-                u32::MAX
-            }),
+            pid: ProcessId::from(&stat),
+            parent: ProcessParent::from(&stat),
+            owner: match process.uid().map(UserId::try_from) {
+                Ok(Ok(owner)) => ProcessOwner::User(owner),
+                Ok(Err(not_a_user)) => {
+                    tracing::debug!(process = stat.pid, error = %not_a_user, "process scan: owner is no user");
+                    ProcessOwner::Unreadable
+                }
+                Err(uid_failure) => {
+                    tracing::debug!(process = stat.pid, error = %uid_failure, "process scan: owner unreadable");
+                    ProcessOwner::Unreadable
+                }
+            },
             command_name: stat.comm.clone(),
             command_line: process.cmdline().unwrap_or_else(|cmdline_failure| {
                 tracing::debug!(

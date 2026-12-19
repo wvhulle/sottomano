@@ -4,13 +4,13 @@ use std::{
     time::{Duration, Instant, UNIX_EPOCH},
 };
 
-use bytesize::ByteSize;
 use serde::Deserialize;
+use sottomano_ctl::system_ids::ProcessId;
 
 use super::{DOCKER_API_ROOT, ListedDockerContainer};
 use crate::{
     blocking_background_work::blocking_poll,
-    container_runtime_facts::ContainerStartTime,
+    container_runtime_facts::{ContainerInitProcess, ContainerStartTime},
     podman_container_engine::libpod_running_containers::{
         ContainerCiIdentity, EngineContainers, EngineListing, EngineReadError, RunningContainer,
         classified_engine_failure, parsed_engine_timestamp, phased_containers,
@@ -25,7 +25,7 @@ use crate::{
 #[derive(Deserialize)]
 struct InspectedContainerState {
     #[serde(rename = "Pid", default)]
-    pid: i32,
+    init_process: ContainerInitProcess,
     #[serde(rename = "StartedAt", default)]
     started_at: String,
 }
@@ -38,7 +38,7 @@ struct InspectedDockerContainer {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 struct ContainerProcessStart {
-    pid: i32,
+    pid: ProcessId,
     started_at: ContainerStartTime,
 }
 
@@ -84,12 +84,12 @@ impl DockerEngineSampler {
                 .get_json(&format!("{DOCKER_API_ROOT}/containers/{container_id}/json"))
                 .await;
             if let Ok(inspected) = inspected
-                && inspected.state.pid > 0
+                && let ContainerInitProcess::Running(init_pid) = inspected.state.init_process
             {
                 self.process_starts_by_id.insert(
                     container_id,
                     ContainerProcessStart {
-                        pid: inspected.state.pid,
+                        pid: init_pid,
                         started_at: parsed_engine_timestamp(&inspected.state.started_at).into(),
                     },
                 );
@@ -171,15 +171,8 @@ impl DockerEngineSampler {
             ci_identity: ContainerCiIdentity::NotWoodpecker,
             cpu_load,
             resident_memory: process_start
-                .and_then(|process_start| {
-                    u32::try_from(process_start.pid)
-                        .inspect_err(|conversion_failure| {
-                            tracing::debug!(pid = process_start.pid, %conversion_failure, "container pid is not a process id");
-                        })
-                        .ok()
-                })
-                .and_then(unit_working_set_of_process)
-                .unwrap_or(ByteSize::b(totals.resident_bytes)),
+                .and_then(|process_start| unit_working_set_of_process(process_start.pid))
+                .unwrap_or(totals.resident),
         }
     }
 }

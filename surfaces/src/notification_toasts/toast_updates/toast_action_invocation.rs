@@ -128,7 +128,7 @@ impl<Routed: ToastLayerHost> NotificationLayer<Routed> {
             .data
             .sender_ancestry
             .iter()
-            .map(|ancestor_pid| ancestor_pid.cast_signed())
+            .copied()
             .find(|&ancestor_pid| {
                 desktop_windows.window_processes.shell_hosting(ancestor_pid)
                     == ShellHosting::HostedIn(window)

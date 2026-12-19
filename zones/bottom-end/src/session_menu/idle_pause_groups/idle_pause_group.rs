@@ -1,6 +1,7 @@
 use std::sync::Arc;
 
 use iced::{Element, Task};
+use sottomano_ctl::system_ids::ProcessId;
 use sottomano_panel_nodes::{
     group_indicators::{
         node_tree::{BusLink, GroupState, IndicatorState, NodeStateMessage, RestoredStates},
@@ -61,12 +62,12 @@ pub struct IdlePauseGroups {
     pub state: GroupState,
     pub session_bus: BusLink<SessionBus>,
     pub system_bus: BusLink<SystemBus>,
-    pub compositor_window_pids: Vec<u32>,
+    pub compositor_window_pids: Vec<ProcessId>,
 }
 
 #[derive(Debug, Clone)]
 pub enum IdlePauseMessage {
-    CompositorWindowPids(Vec<u32>),
+    CompositorWindowPids(Vec<ProcessId>),
     IdleActionDue(SessionAction),
     Loaded(Timeouts),
     ExternalPowerStandbyLoaded(ExternalPowerStandby),

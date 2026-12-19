@@ -11,7 +11,10 @@ use super::{
     WOODPECKER_STEP_LABEL, classified_engine_failure, created_by_ci_runner, engine_unix_time,
     parsed_engine_timestamp,
 };
-use crate::system_protocol_clients::http_json_client::{self, UnixSocketJsonClient};
+use crate::{
+    container_runtime_facts::ContainerInitProcess,
+    system_protocol_clients::http_json_client::{self, UnixSocketJsonClient},
+};
 
 const RUNNING_STATE: &str = "running";
 const STOPPED_STATES: [&str; 4] = ["created", "configured", "exited", "stopped"];
@@ -27,7 +30,7 @@ pub(super) struct ListedContainer {
     #[serde(rename = "State", default)]
     state: String,
     #[serde(rename = "Pid", default)]
-    pub(super) pid: i32,
+    pub(super) init_process: ContainerInitProcess,
     #[serde(rename = "StartedAt", default)]
     started_at_unix_seconds: i64,
     #[serde(rename = "ExitedAt", default)]
@@ -54,7 +57,9 @@ impl ListedContainer {
     }
 
     pub(super) fn phase(&self) -> ContainerPhase {
-        if self.state == RUNNING_STATE && self.pid > 0 {
+        if self.state == RUNNING_STATE
+            && let ContainerInitProcess::Running(_) = self.init_process
+        {
             ContainerPhase::Running
         } else if STOPPED_STATES.contains(&self.state.as_str()) {
             if created_by_ci_runner(

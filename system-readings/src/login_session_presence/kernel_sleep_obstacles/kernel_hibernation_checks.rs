@@ -1,5 +1,6 @@
 use std::{ffi::OsStr, fs, io, os::unix::ffi::OsStrExt};
 
+use sottomano_ctl::system_ids::ProcessId;
 use tokio::{process::Command, task::spawn_blocking};
 
 use super::{KernelHibernation, SecretMemoryHolder, WindowOwnership};
@@ -30,7 +31,7 @@ pub(super) fn read_kernel_text(path: &str) -> String {
 
 pub(super) async fn read_kernel_hibernation(
     app_names: &InhibitorAppNames,
-    window_pids: &[u32],
+    window_pids: &[ProcessId],
 ) -> KernelHibernation {
     if HibernationModes::from(read_kernel_text(HIBERNATION_MODES_PATH).as_str())
         == HibernationModes::Offered
@@ -55,7 +56,7 @@ pub(super) async fn read_kernel_hibernation(
 }
 
 enum SecretMemoryScan {
-    Scanned(Vec<u32>),
+    Scanned(Vec<ProcessId>),
     Unavailable,
 }
 
@@ -93,7 +94,7 @@ async fn secret_memory_scan() -> SecretMemoryScan {
 }
 
 fn secret_memory_holders(
-    pids: &[u32],
+    pids: &[ProcessId],
     app_names: &InhibitorAppNames,
     window_owners: &CompositorWindows,
 ) -> Vec<SecretMemoryHolder> {
@@ -120,7 +121,7 @@ enum CompositorWindows {
 }
 
 impl CompositorWindows {
-    fn window_ownership(&self, pid: u32) -> WindowOwnership {
+    fn window_ownership(&self, pid: ProcessId) -> WindowOwnership {
         match self {
             Self::Listed(owners) => owners.window_ownership(pid, process_scope(pid).as_deref()),
             Self::Unavailable => WindowOwnership::OwnsWindow,
@@ -130,12 +131,12 @@ impl CompositorWindows {
 
 #[derive(Debug, Default, Clone, PartialEq, Eq)]
 struct WindowOwners {
-    window_pids: Vec<u32>,
+    window_pids: Vec<ProcessId>,
     window_scopes: Vec<String>,
 }
 
 impl WindowOwners {
-    fn window_ownership(&self, pid: u32, scope: Option<&str>) -> WindowOwnership {
+    fn window_ownership(&self, pid: ProcessId, scope: Option<&str>) -> WindowOwnership {
         let owns = self.window_pids.contains(&pid)
             || scope.is_some_and(|scope| self.window_scopes.iter().any(|owned| owned == scope));
         if owns {
@@ -146,19 +147,14 @@ impl WindowOwners {
     }
 }
 
-fn process_scope(pid: u32) -> Option<String> {
-    let process_id = i32::try_from(pid)
-        .inspect_err(|range_failure| {
-            tracing::warn!("sleep obstacles: pid {pid} out of range: {range_failure}");
-        })
-        .ok()?;
-    match launch(process_id)?.scope {
+fn process_scope(pid: ProcessId) -> Option<String> {
+    match launch(pid)?.scope {
         CgroupScope::Unit(unit) => Some(unit),
         CgroupScope::Unreported => None,
     }
 }
 
-async fn window_owners(window_pids: Vec<u32>) -> CompositorWindows {
+async fn window_owners(window_pids: Vec<ProcessId>) -> CompositorWindows {
     spawn_blocking(move || listed_window_owners(window_pids))
         .await
         .unwrap_or_else(|join_failure| {
@@ -167,7 +163,7 @@ async fn window_owners(window_pids: Vec<u32>) -> CompositorWindows {
         })
 }
 
-fn listed_window_owners(window_pids: Vec<u32>) -> CompositorWindows {
+fn listed_window_owners(window_pids: Vec<ProcessId>) -> CompositorWindows {
     let window_scopes = window_pids
         .iter()
         .filter_map(|pid| process_scope(*pid))
@@ -210,7 +206,7 @@ fn active_lockdown_level(lockdown_levels: &str) -> Option<String> {
         .and_then(|level| non_empty(level.to_owned()))
 }
 
-fn pids_in_helper_output(helper_output: &str) -> Vec<u32> {
+fn pids_in_helper_output(helper_output: &str) -> Vec<ProcessId> {
     helper_output
         .lines()
         .map(str::trim)

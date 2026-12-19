@@ -13,6 +13,7 @@ use iced::{
     mouse::Interaction,
     widget::{Row, Space, container, mouse_area, text},
 };
+use sottomano_ctl::system_ids::ProcessId;
 use sottomano_system_readings::desktop_windows_apps::process_tree_inspection::Process;
 use sottomano_toml_config::{Config, severity::Severity};
 use uom::{
@@ -39,11 +40,11 @@ const CRITICAL_CPU_PERCENT: f64 = 10.0;
 
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Folding {
-    toggled: BTreeSet<i32>,
+    toggled: BTreeSet<ProcessId>,
 }
 
 impl Folding {
-    pub fn toggle(&mut self, pid: i32) {
+    pub fn toggle(&mut self, pid: ProcessId) {
         if !self.toggled.remove(&pid) {
             self.toggled.insert(pid);
         }
@@ -88,7 +89,7 @@ enum Entry {
 struct Listing {
     name: String,
     fold: Fold,
-    pid: i32,
+    pid: ProcessId,
     cpu: Ratio,
     memory: ByteSize,
     threads: u64,
@@ -311,7 +312,7 @@ fn caret(
 
 fn fold_toggle(
     icon: Phosphor,
-    pid: i32,
+    pid: ProcessId,
     size: f32,
     color: impl Fn(&Theme) -> Color + 'static,
 ) -> Element<'static, PopupMessage> {

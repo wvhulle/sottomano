@@ -2,6 +2,7 @@ use corredo::transitions::MotionState;
 use iced::{Element, Rectangle};
 use sottomano_app_integration::terminal::{ShellHosting, WindowProcesses};
 use sottomano_compositor_model::compositor_window_facts::WorkspaceOutput;
+use sottomano_ctl::system_ids::ProcessId;
 use sottomano_system_readings::{
     desktop_notifications::notification_data::{
         DesktopEntryHint, NotificationData, SenderWindowHint,
@@ -165,14 +166,11 @@ fn hosting_window(shell_hosting: ShellHosting) -> Option<u64> {
 }
 
 fn ancestor_anchor(
-    ancestor_pid: u32,
+    ancestor_pid: ProcessId,
     placement: &Placement,
     window_processes: &WindowProcesses,
 ) -> AncestorAnchor {
-    let shell_hosting = i32::try_from(ancestor_pid).map_or(ShellHosting::Unhosted, |shell_pid| {
-        window_processes.shell_hosting(shell_pid)
-    });
-    match shell_hosting {
+    match window_processes.shell_hosting(ancestor_pid) {
         ShellHosting::HostedIn(window) => AncestorAnchor::Anchors(window),
         ShellHosting::AmbiguouslyHosted => AncestorAnchor::Blocks,
         ShellHosting::Unhosted => match placement.process_windows(ancestor_pid) {
@@ -184,7 +182,7 @@ fn ancestor_anchor(
 }
 
 fn window_of_sender_ancestry(
-    ancestry: &[u32],
+    ancestry: &[ProcessId],
     placement: &Placement,
     window_processes: &WindowProcesses,
 ) -> Option<u64> {

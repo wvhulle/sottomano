@@ -65,10 +65,7 @@ pub fn browser_page_section(firefox_tab: &FirefoxTab) -> SectionBody {
         page_rows.push(LabeledValue::new("Memory", "unloaded"));
     }
     if firefox_tab.zoom != ZoomPercent::ACTUAL_SIZE {
-        page_rows.push(LabeledValue::new(
-            "Zoom",
-            format!("{} %", firefox_tab.zoom.0),
-        ));
+        page_rows.push(LabeledValue::new("Zoom", firefox_tab.zoom.to_string()));
     }
     match firefox_tab.reader_mode {
         ReaderMode::On => page_rows.push(LabeledValue::new("Reader view", "on")),

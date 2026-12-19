@@ -8,8 +8,8 @@ use futures::{Stream, TryStreamExt, stream};
 use sottomano_compositor_model::{
     compositor_output_facts::{OutputInfo, OutputMode, OutputModeReport, product_field},
     compositor_window_facts::{
-        FocusTimestamp, ScrollingPosition, TileViewPosition, Urgency, WindowAppId, WindowFocus,
-        WindowPid, WindowTiling, WindowTitle, WindowWorkspace, WorkspaceActiveWindow,
+        FocusTimestamp, ProcessId, ScrollingPosition, TileViewPosition, Urgency, WindowAppId,
+        WindowFocus, WindowPid, WindowTiling, WindowTitle, WindowWorkspace, WorkspaceActiveWindow,
         WorkspaceActivity, WorkspaceName, WorkspaceOutput,
     },
     compositor_window_state::{
@@ -140,7 +140,16 @@ fn compositor_window(
         id: sway_id(node.id)?,
         title: WindowTitle::from(node.name.clone()),
         app_id: window_app_id(node),
-        pid: WindowPid::from(node.pid),
+        pid: match node.pid {
+            Some(raw_pid) => match ProcessId::try_from(raw_pid) {
+                Ok(pid) => WindowPid::Reported(pid),
+                Err(not_a_process) => {
+                    tracing::debug!(error = %not_a_process, "sway: window reports no process");
+                    WindowPid::Unreported
+                }
+            },
+            None => WindowPid::Unreported,
+        },
         workspace: WindowWorkspace::OnWorkspace(workspace_id),
         focus: if node.focused {
             WindowFocus::Focused

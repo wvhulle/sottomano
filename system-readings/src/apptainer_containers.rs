@@ -6,6 +6,7 @@ use std::{
 };
 
 use bytesize::ByteSize;
+use sottomano_ctl::system_ids::{ProcessId, ProcessParent, UserId};
 
 use crate::{
     PolledSource, Source,
@@ -13,7 +14,7 @@ use crate::{
     container_family_snapshots::{FamilyDetails, FamilyListings},
     qemu_virtual_machines::procfs_qemu_processes::account_names_by_uid,
     system_protocol_clients::{
-        procfs_process_scan::{ScannedProcess, scan_processes},
+        procfs_process_scan::{ProcessOwner, ScannedProcess, scan_processes},
         sysfs_attribute_reads::FileReadError,
     },
 };
@@ -62,7 +63,7 @@ fn counted_runtime_parents() -> usize {
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ApptainerContainerListing {
-    pub runtime_pid: i32,
+    pub runtime_pid: ProcessId,
     pub container_name: String,
 }
 
@@ -96,7 +97,7 @@ fn named_runtime_parents() -> Result<FamilyListings<ApptainerContainerListing>, 
             let container_process = process_scan
                 .all_processes
                 .iter()
-                .find(|scanned| scanned.parent_pid == runtime_parent.pid);
+                .find(|scanned| scanned.parent == ProcessParent::Spawned(runtime_parent.pid));
             let image_file = container_process
                 .map_or(ApptainerImage::NotLoopMounted, |container| {
                     loop_mounted_image(container.pid)
@@ -110,7 +111,7 @@ fn named_runtime_parents() -> Result<FamilyListings<ApptainerContainerListing>, 
     Ok(FamilyListings { listings })
 }
 
-fn named_after_image(runtime_pid: i32, image_file: &ApptainerImage) -> String {
+fn named_after_image(runtime_pid: ProcessId, image_file: &ApptainerImage) -> String {
     match image_file {
         ApptainerImage::LoopMounted(image_path) => image_path.file_stem().map_or_else(
             || format!("container {runtime_pid}"),
@@ -135,7 +136,8 @@ pub enum ContainedCommand {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum ContainerOwner {
     Account(String),
-    UnnamedUid(u32),
+    UnnamedUid(UserId),
+    Unreadable,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -189,12 +191,12 @@ fn loop_device_backing_files(mountinfo_text: &str) -> impl Iterator<Item = &str>
     })
 }
 
-fn loop_mounted_image(container_pid: i32) -> ApptainerImage {
+fn loop_mounted_image(container_pid: ProcessId) -> ApptainerImage {
     loop_backing_file(container_pid)
         .map_or(ApptainerImage::NotLoopMounted, ApptainerImage::LoopMounted)
 }
 
-fn loop_backing_file(container_pid: i32) -> Option<PathBuf> {
+fn loop_backing_file(container_pid: ProcessId) -> Option<PathBuf> {
     let mountinfo_text = fs::read_to_string(format!("/proc/{container_pid}/mountinfo"))
         .inspect_err(|read_failure| {
             tracing::debug!(
@@ -229,7 +231,7 @@ fn scanned_containers() -> Result<FamilyDetails<ApptainerContainer>, FileReadErr
             let container_process = process_scan
                 .all_processes
                 .iter()
-                .find(|scanned| scanned.parent_pid == runtime_parent.pid);
+                .find(|scanned| scanned.parent == ProcessParent::Spawned(runtime_parent.pid));
             let image_file = container_process
                 .map_or(ApptainerImage::NotLoopMounted, |container| {
                     loop_mounted_image(container.pid)
@@ -249,20 +251,18 @@ fn scanned_containers() -> Result<FamilyDetails<ApptainerContainer>, FileReadErr
                     .map(|container| container.command_line.join(" "))
                     .filter(|running_command| !running_command.is_empty())
                     .map_or(ContainedCommand::Unobserved, ContainedCommand::Running),
-                owner: account_names
-                    .get(&runtime_parent.owner_uid)
-                    .cloned()
-                    .map_or(
-                        ContainerOwner::UnnamedUid(runtime_parent.owner_uid),
+                owner: match runtime_parent.owner {
+                    ProcessOwner::User(owner_uid) => account_names.get(&owner_uid).cloned().map_or(
+                        ContainerOwner::UnnamedUid(owner_uid),
                         ContainerOwner::Account,
                     ),
+                    ProcessOwner::Unreadable => ContainerOwner::Unreadable,
+                },
                 started_at: runtime_parent.started_at,
-                memory_in_use: ByteSize::b(
-                    process_scan
-                        .process_table
-                        .tree_totals(runtime_parent.pid)
-                        .resident_bytes,
-                ),
+                memory_in_use: process_scan
+                    .process_table
+                    .tree_totals(runtime_parent.pid)
+                    .resident,
             }
         })
         .collect();

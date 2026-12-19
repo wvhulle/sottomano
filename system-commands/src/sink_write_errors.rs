@@ -1,6 +1,7 @@
 use std::{io, path::PathBuf};
 
 use rustix::io::Errno;
+use sottomano_ctl::system_ids::ProcessId;
 use sottomano_system_readings::system_protocol_clients::{http_json_client, shell_command_output};
 use tokio::task::JoinError;
 #[cfg(feature = "libvirt-domains")]
@@ -25,10 +26,11 @@ pub enum GuestPowerError {
         target: String,
         source: http_json_client::Error,
     },
-    #[error("no process {0}")]
-    NoSuchProcess(i32),
     #[error("signalling process {runtime_pid}: {errno}")]
-    Signal { runtime_pid: i32, errno: Errno },
+    Signal {
+        runtime_pid: ProcessId,
+        errno: Errno,
+    },
     #[error("{0} has no power button this shell can press")]
     NoPowerButton(&'static str),
     #[error("QMP monitor {}: {failure_kind}", socket_path.display())]

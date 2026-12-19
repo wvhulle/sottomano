@@ -7,6 +7,7 @@ use std::{
 
 use procfs::process::Process as Proc;
 use serde::{Deserialize, Serialize};
+use sottomano_ctl::system_ids::ProcessId;
 
 use super::{ListedTitle, TerminalWindow, TerminalWindowKey, pty_shells::child_pids};
 
@@ -17,11 +18,11 @@ const LISTEN_ON_VARIABLE: &str = "KITTY_LISTEN_ON";
 const KITTY_PID_VARIABLE: &str = "KITTY_PID";
 const UNIX_SCHEME: &[u8] = b"unix:";
 
-pub fn kitty_socket_path(kitty_pid: i32) -> Option<PathBuf> {
+pub fn kitty_socket_path(kitty_pid: ProcessId) -> Option<PathBuf> {
     child_pids(kitty_pid)
         .into_iter()
         .filter_map(|child| {
-            Proc::new(child)
+            Proc::try_from(child)
                 .and_then(|child_process| child_process.environ())
                 .inspect_err(|environ_failure| {
                     tracing::debug!(
@@ -41,7 +42,7 @@ pub fn kitty_socket_path(kitty_pid: i32) -> Option<PathBuf> {
         })
 }
 
-pub fn list(socket: &Path, kitty_pid: i32) -> io::Result<Vec<TerminalWindow>> {
+pub fn list(socket: &Path, kitty_pid: ProcessId) -> io::Result<Vec<TerminalWindow>> {
     let reply = exchange(socket, "ls", NoPayload {})?;
     let listing = reply
         .data
@@ -65,7 +66,7 @@ pub fn launch_os_window(socket: &Path, cwd: &Path) -> io::Result<()> {
     .map(drop)
 }
 
-pub fn focus_window_running(socket: &Path, shell_pid: i32) -> io::Result<()> {
+pub fn focus_window_running(socket: &Path, shell_pid: ProcessId) -> io::Result<()> {
     exchange(
         socket,
         "focus-window",
@@ -152,13 +153,13 @@ struct Tab {
 
 #[derive(Deserialize)]
 struct KittyWindow {
-    pid: i32,
+    pid: ProcessId,
     title: String,
     is_active: bool,
 }
 
 impl OsWindow {
-    fn terminal_window(self, kitty_pid: i32) -> Option<TerminalWindow> {
+    fn terminal_window(self, kitty_pid: ProcessId) -> Option<TerminalWindow> {
         let shown = self
             .tabs
             .iter()

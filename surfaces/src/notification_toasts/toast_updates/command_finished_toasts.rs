@@ -4,6 +4,7 @@ use maud::html;
 use sottomano_app_integration::{
     program_icons::theme_icon_name, terminal::shell_reports::FinishedCommand,
 };
+use sottomano_ctl::system_ids::ProcessId;
 use sottomano_system_readings::desktop_notifications::{
     notification_data::{
         NotifAction, NotificationBody, NotificationData, SenderWindowHint, action_key_severity,
@@ -33,7 +34,7 @@ impl<Routed: ToastLayerHost> NotificationLayer<Routed> {
     #[must_use]
     pub fn command_finished_toast(
         &self,
-        shell_pid: i32,
+        shell_pid: ProcessId,
         program: &str,
         finished: &FinishedCommand,
         raised_at: SystemTime,

@@ -1,6 +1,7 @@
 use std::{path::PathBuf, sync::Arc, time::Duration};
 
 use bytesize::ByteSize;
+use sottomano_ctl::system_ids::{ProcessId, ProcessParent};
 use sottomano_surfaces::{
     hover_cards::HoverTarget,
     window_list::{OutputWindowsMessage, workspace_window_rows::WindowListMessage},
@@ -42,8 +43,8 @@ pub fn on_hover(target: &HoverTarget) -> Vec<OutputWindowsMessage> {
 
 fn process(pid: i32, parent: i32, name: &str, mebibytes: u64, children: Vec<Process>) -> Process {
     Process {
-        pid,
-        parent,
+        pid: ProcessId::try_from(pid).unwrap(),
+        parent: ProcessParent::Spawned(ProcessId::try_from(parent).unwrap()),
         name: name.to_owned(),
         memory: ByteSize::mib(mebibytes),
         cpu: Ratio::new::<percent>(0.4),
@@ -86,7 +87,7 @@ fn foot_store_package() -> StorePackage {
 fn terminal_inspection() -> Inspection {
     let foot = foot_store_package();
     Inspection {
-        pid: TERMINAL_PID,
+        pid: ProcessId::try_from(TERMINAL_PID).unwrap(),
         launch: Launch {
             binary: LaunchBinary::Resolved(foot.root.join("bin/foot")),
             arguments: Vec::new(),

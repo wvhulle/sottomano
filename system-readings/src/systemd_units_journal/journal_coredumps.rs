@@ -11,6 +11,7 @@ use futures::Stream;
 use rustix::process::Signal;
 use serde::Deserialize;
 use serde_with::{DisplayFromStr, serde_as};
+use sottomano_ctl::system_ids::ProcessId;
 use sottomano_toml_config::severity::Severity;
 use systemd::journal::{Journal, OpenOptions};
 
@@ -132,7 +133,7 @@ pub struct CoredumpRecord {
     signal: CoreDumpingSignal,
     #[serde(rename = "COREDUMP_PID")]
     #[serde_as(as = "DisplayFromStr")]
-    pid: i32,
+    pid: ProcessId,
     #[serde(flatten)]
     unit: CoredumpUnit,
     #[serde(rename = "COREDUMP_FILENAME")]
@@ -148,7 +149,7 @@ pub struct CoredumpEntry {
     pub command: String,
     pub executable: PathBuf,
     pub signal: CoreDumpingSignal,
-    pub pid: i32,
+    pub pid: ProcessId,
     pub unit: CoredumpOwner,
     pub core_file: CoreFileStorage,
     pub severity: Severity,

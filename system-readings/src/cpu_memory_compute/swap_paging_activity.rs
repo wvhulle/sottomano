@@ -5,6 +5,7 @@ use std::{
 
 use bytesize::ByteSize;
 use procfs::{Current, Meminfo, page_size, process::all_processes, vmstat};
+use sottomano_ctl::system_ids::ProcessId;
 
 use crate::{
     PolledSource, Source,
@@ -134,7 +135,7 @@ fn paging_rates(
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SwappedProcess {
-    pub pid: i32,
+    pub pid: ProcessId,
     pub name: String,
     pub swapped: ByteSize,
 }
@@ -188,7 +189,7 @@ fn read_swapped_processes() -> Result<SwappedProcesses, FileReadError> {
                 .ok()?;
             let swapped = ByteSize::kib(status.vmswap.filter(|kibibytes| *kibibytes > 0)?);
             Some(SwappedProcess {
-                pid: status.pid,
+                pid: ProcessId::from(&status),
                 name: binary_name(&process).unwrap_or(status.name),
                 swapped,
             })

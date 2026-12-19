@@ -1,3 +1,5 @@
+use sottomano_ctl::system_ids::ProcessId;
+
 use crate::{PolledSource, blocking_background_work::blocking_poll};
 pub mod hypervisor_command_lines;
 
@@ -122,7 +124,7 @@ fn counted_hypervisor_processes(proc_root: &Path) -> usize {
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct MicrovmGuestListing {
-    pub pid: i32,
+    pub pid: ProcessId,
     pub machine_name: String,
 }
 
@@ -149,7 +151,7 @@ impl PolledSource for FamilyListings<MicrovmGuestListing> {
 fn displayed_machine_name(
     named_machine: HypervisorMachineName,
     hypervisor: MicrovmHypervisor,
-    pid: i32,
+    pid: ProcessId,
 ) -> String {
     match named_machine {
         HypervisorMachineName::Named(machine_name) => machine_name,
@@ -216,12 +218,12 @@ impl PolledSource for FamilyDetails<MicrovmGuest> {
     }
 }
 
-fn enclosing_unit(pid: i32) -> EnclosingUnit {
+fn enclosing_unit(pid: ProcessId) -> EnclosingUnit {
     enclosing_unit_name(pid).map_or(EnclosingUnit::Unscoped, EnclosingUnit::Service)
 }
 
-fn enclosing_unit_name(pid: i32) -> Option<String> {
-    let process_cgroup = cgroup_directory_of_process(pid.unsigned_abs())?;
+fn enclosing_unit_name(pid: ProcessId) -> Option<String> {
+    let process_cgroup = cgroup_directory_of_process(pid)?;
     let unit_cgroup = unit_cgroup_enclosing(&process_cgroup)?;
     let unit_directory_name = unit_cgroup.file_name()?;
     Some(
@@ -239,7 +241,7 @@ fn microvm_instance_name(unit_name: &str) -> Option<&str> {
 }
 
 struct HypervisorProcess {
-    pid: i32,
+    pid: ProcessId,
     hypervisor: MicrovmHypervisor,
     launch: HypervisorLaunch,
     started_at: SystemTime,
@@ -255,17 +257,11 @@ fn shown_machine(
         EnclosingUnit::Unscoped => None,
     };
     let memory_in_use = microvm_name
-        .and_then(|_| cgroup_directory_of_process(hypervisor_process.pid.unsigned_abs()))
+        .and_then(|_| cgroup_directory_of_process(hypervisor_process.pid))
         .and_then(|process_cgroup| {
             read_cgroup_memory(unit_cgroup_enclosing(&process_cgroup)?).map(|sample| sample.current)
         })
-        .unwrap_or_else(|| {
-            ByteSize::b(
-                process_table
-                    .tree_totals(hypervisor_process.pid)
-                    .resident_bytes,
-            )
-        });
+        .unwrap_or_else(|| process_table.tree_totals(hypervisor_process.pid).resident);
     let machine_name = match microvm_name {
         Some(microvm_name) => microvm_name.to_owned(),
         None => displayed_machine_name(

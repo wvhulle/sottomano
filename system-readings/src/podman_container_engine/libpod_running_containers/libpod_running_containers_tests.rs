@@ -1,6 +1,7 @@
 use std::{path::PathBuf, time::Instant};
 
 use serde_json::json;
+use sottomano_ctl::system_ids::{ProcessId, ProcessParent};
 use uom::si::{f64::Ratio, ratio::percent};
 
 use super::{libpod_engine_sampler::HostProcesses, libpod_listed_containers::ListedContainer, *};
@@ -33,11 +34,11 @@ fn listed_step_container() -> ListedContainer {
 #[test]
 fn exec_sessions_count_toward_their_container_only() {
     let mut sampler = EngineSampler::new(PathBuf::from("/nonexistent"));
-    let process = |pid, parent_pid, resident_bytes| ProcessSample {
-        pid,
-        parent_pid,
+    let process = |pid: i32, parent_pid: i32, resident_bytes: u64| ProcessSample {
+        pid: ProcessId::try_from(pid).unwrap(),
+        parent: ProcessParent::Spawned(ProcessId::try_from(parent_pid).unwrap()),
         spent_ticks: 0,
-        resident_bytes,
+        resident: ByteSize::b(resident_bytes),
     };
     let host_processes = HostProcesses {
         cgroup_memory_of: |_| None,
@@ -51,11 +52,11 @@ fn exec_sessions_count_toward_their_container_only() {
         ]),
         conmon_sessions: ConmonSessions::from_iter([
             (
-                9,
+                ProcessId::try_from(9).unwrap(),
                 vec!["conmon".to_owned(), "-c".to_owned(), "abc".to_owned()],
             ),
             (
-                20,
+                ProcessId::try_from(20).unwrap(),
                 vec![
                     "conmon".to_owned(),
                     "-c".to_owned(),
@@ -64,7 +65,7 @@ fn exec_sessions_count_toward_their_container_only() {
                 ],
             ),
             (
-                30,
+                ProcessId::try_from(30).unwrap(),
                 vec!["conmon".to_owned(), "-c".to_owned(), "other".to_owned()],
             ),
         ]),
@@ -82,10 +83,10 @@ fn a_shrinking_tree_never_reports_negative_load() {
     let started = Instant::now();
     let sample_with_ticks = |spent_ticks| {
         processes_without_conmon([ProcessSample {
-            pid: 10,
-            parent_pid: 1,
+            pid: ProcessId::try_from(10).unwrap(),
+            parent: ProcessParent::Spawned(ProcessId::try_from(1).unwrap()),
             spent_ticks,
-            resident_bytes: 0,
+            resident: ByteSize::b(0),
         }])
     };
     sampler.measured(&[listed_step_container()], &sample_with_ticks(500), started);

@@ -6,6 +6,7 @@ use std::{
 };
 
 use futures::{Stream, StreamExt, TryFutureExt, stream};
+use sottomano_ctl::system_ids::{NotAProcessId, NotAUserId, ProcessId};
 use zbus::{
     ObjectPath, OwnedVariant,
     fdo::{self, DBusProxy},
@@ -54,6 +55,10 @@ pub enum BusReadError {
     ChangeWatch(#[from] ChangeWatchFailure),
     #[error("unexpected reply: {0}")]
     UnexpectedReply(String),
+    #[error(transparent)]
+    NotAProcess(#[from] NotAProcessId),
+    #[error(transparent)]
+    NotAUser(#[from] NotAUserId),
 }
 
 impl From<zbus::Error> for BusReadError {
@@ -145,7 +150,7 @@ pub struct OnBus<Bus, BusInputs> {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
 pub enum OwnerProcess {
-    Identified(u32),
+    Identified(ProcessId),
     #[default]
     Unidentified,
 }
@@ -155,7 +160,13 @@ impl OwnerProcess {
         let described = bus.to_string();
         match dbus.get_connection_credentials(bus).await {
             Ok(credentials) => match credentials.process_id() {
-                Some(pid) => Self::Identified(pid),
+                Some(raw_pid) => match ProcessId::try_from(raw_pid) {
+                    Ok(pid) => Self::Identified(pid),
+                    Err(not_a_process) => {
+                        tracing::debug!(bus = %described, error = %not_a_process, "bus owner reports no process");
+                        Self::Unidentified
+                    }
+                },
                 None => Self::Unidentified,
             },
             Err(query_failure) => {

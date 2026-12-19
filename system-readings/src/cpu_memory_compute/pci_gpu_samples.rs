@@ -6,6 +6,7 @@ use std::{
 
 use bytesize::ByteSize;
 use futures::future::join;
+use sottomano_ctl::system_ids::ProcessId;
 use uom::si::{
     f64::{Power, Ratio},
     ratio::ratio,
@@ -212,7 +213,7 @@ impl From<nvml_gpu_samples::Error> for Error {
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct GpuProcess {
-    pub pid: u32,
+    pub pid: ProcessId,
     pub name: GpuProcessName,
     pub resident_memory: GpuProcessMemory,
 }

@@ -1,5 +1,6 @@
 use std::{sync::Arc, time::Duration};
 
+use sottomano_ctl::system_ids::ProcessId;
 use sottomano_panel_menus::panel_menus::menu_routing::PanelMenusMessage;
 use sottomano_panel_nodes::{
     group_indicators::toggle_control::ToggleMessage, group_menus::group_menu_state::GroupMenuTopic,
@@ -173,7 +174,7 @@ fn hover_fetched_snapshot_messages(tick: u32) -> Vec<ComputeMessage> {
                     .into_iter()
                     .zip(1000..)
                     .map(|((name, share), pid)| CpuBusyProcess {
-                        pid,
+                        pid: ProcessId::try_from(pid).unwrap(),
                         name: name.to_owned(),
                         busy_threads: Ratio::new::<percent>(busy * share * FIXTURE_LOGICAL_CPUS),
                         machine_share: Ratio::new::<percent>(busy * share),

@@ -1,15 +1,19 @@
 use std::collections::HashMap;
 
 use procfs::process::Process;
+use sottomano_ctl::system_ids::ProcessId;
 
-use crate::system_protocol_clients::procfs_process_tree::ProcessTable;
+use crate::{
+    container_runtime_facts::ContainerInitProcess,
+    system_protocol_clients::procfs_process_tree::ProcessTable,
+};
 
 const CONMON_COMMAND_NAME: &str = "conmon";
 const CONTAINER_ID_FLAGS: [&str; 2] = ["-c", "--cid"];
 
 #[derive(Debug, Default)]
 pub(crate) struct ConmonSessions {
-    conmon_pids_by_container_id: HashMap<String, Vec<i32>>,
+    conmon_pids_by_container_id: HashMap<String, Vec<ProcessId>>,
 }
 
 fn attached_container_id(arguments: &[String]) -> Option<&str> {
@@ -19,12 +23,12 @@ fn attached_container_id(arguments: &[String]) -> Option<&str> {
         .map(|flag_and_value| flag_and_value[1].as_str())
 }
 
-impl FromIterator<(i32, Vec<String>)> for ConmonSessions {
-    fn from_iter<CommandLines: IntoIterator<Item = (i32, Vec<String>)>>(
+impl FromIterator<(ProcessId, Vec<String>)> for ConmonSessions {
+    fn from_iter<CommandLines: IntoIterator<Item = (ProcessId, Vec<String>)>>(
         command_lines: CommandLines,
     ) -> Self {
         let conmon_pids_by_container_id = command_lines.into_iter().fold(
-            HashMap::<String, Vec<i32>>::new(),
+            HashMap::<String, Vec<ProcessId>>::new(),
             |mut conmon_pids_by_container_id, (conmon_pid, arguments)| {
                 if let Some(container_id) = attached_container_id(&arguments) {
                     conmon_pids_by_container_id
@@ -47,7 +51,7 @@ impl ConmonSessions {
             .pids_named(CONMON_COMMAND_NAME)
             .iter()
             .filter_map(|&conmon_pid| {
-                let arguments = Process::new(conmon_pid)
+                let arguments = Process::try_from(conmon_pid)
                     .and_then(|conmon_process| conmon_process.cmdline())
                     .inspect_err(|read_failure| {
                         tracing::debug!(
@@ -61,12 +65,20 @@ impl ConmonSessions {
             .collect()
     }
 
-    pub(crate) fn measured_roots(&self, container_id: &str, init_process_pid: i32) -> Vec<i32> {
-        self.conmon_pids_by_container_id
+    pub(crate) fn measured_roots(
+        &self,
+        container_id: &str,
+        init_process: ContainerInitProcess,
+    ) -> Vec<ProcessId> {
+        let conmon_pids = self
+            .conmon_pids_by_container_id
             .get(container_id)
-            .map_or_else(Vec::new, Clone::clone)
-            .into_iter()
-            .chain([init_process_pid])
-            .collect()
+            .map_or_else(Vec::new, Clone::clone);
+        match init_process {
+            ContainerInitProcess::Running(init_pid) => {
+                conmon_pids.into_iter().chain([init_pid]).collect()
+            }
+            ContainerInitProcess::Absent => conmon_pids,
+        }
     }
 }

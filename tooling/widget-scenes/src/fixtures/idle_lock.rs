@@ -7,6 +7,7 @@ use sottomano_bottom_end_zone::{
         menu_routing::SessionMenuMessage,
     },
 };
+use sottomano_ctl::system_ids::ProcessId;
 use sottomano_panel_menus::panel_menus::menu_routing::PanelMenusMessage;
 use sottomano_panel_nodes::group_menus::group_menu_state::GroupMenuTopic;
 use sottomano_surfaces::{
@@ -73,7 +74,7 @@ fn hibernation_held_by_secret_memory() -> SleepObstacles {
         ],
         kernel_hibernation: KernelHibernation::DisabledBySecretMemory(vec![SecretMemoryHolder {
             name: "Bitwarden".to_owned(),
-            pid: 6627,
+            pid: ProcessId::try_from(6627).unwrap(),
             window_ownership: WindowOwnership::Windowless,
         }]),
         resume_device: ResumeDevice::Configured,

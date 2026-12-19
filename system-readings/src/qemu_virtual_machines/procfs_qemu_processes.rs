@@ -6,6 +6,7 @@ use std::{
 };
 
 use procfs::{CurrentSI, KernelStats, process::all_processes, ticks_per_second};
+use sottomano_ctl::system_ids::{ProcessId, UserId};
 
 use crate::{
     qemu_virtual_machines::qemu_command_line_arguments::LaunchedProgram,
@@ -23,8 +24,8 @@ pub(crate) enum ProcessWorkingDirectory {
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct QemuProcess {
-    pub pid: i32,
-    pub owner_uid: u32,
+    pub pid: ProcessId,
+    pub owner_uid: UserId,
     pub command_line: Vec<String>,
     pub started_at: SystemTime,
     pub working_directory: ProcessWorkingDirectory,
@@ -95,8 +96,12 @@ pub(crate) fn scanned_qemu_processes() -> QemuProcessScan {
         if LaunchedProgram::from(command_line.as_slice()) != LaunchedProgram::QemuEmulator {
             continue;
         }
-        let owner_uid = match process.uid() {
-            Ok(owner_uid) => owner_uid,
+        let owner_uid = match process.uid().map(UserId::try_from) {
+            Ok(Ok(owner_uid)) => owner_uid,
+            Ok(Err(not_a_user)) => {
+                tracing::debug!(process = %ProcessId::from(&stat), error = %not_a_user, "qemu processes: owner is no user");
+                continue;
+            }
             Err(uid_failure) => {
                 tracing::debug!(
                     "qemu processes: cannot read owner of process {}: {uid_failure}",
@@ -106,7 +111,7 @@ pub(crate) fn scanned_qemu_processes() -> QemuProcessScan {
             }
         };
         qemu_processes.push(QemuProcess {
-            pid: stat.pid,
+            pid: ProcessId::from(&stat),
             owner_uid,
             command_line,
             started_at: started_after_boot(boot_time, stat.starttime),
@@ -122,7 +127,7 @@ pub(crate) fn scanned_qemu_processes() -> QemuProcessScan {
     }
 }
 
-fn account_names_in(account_database: &str) -> HashMap<u32, String> {
+fn account_names_in(account_database: &str) -> HashMap<UserId, String> {
     account_database
         .lines()
         .filter_map(|account_line| {
@@ -144,7 +149,7 @@ fn account_names_in(account_database: &str) -> HashMap<u32, String> {
 }
 
 #[must_use]
-pub(crate) fn account_names_by_uid() -> HashMap<u32, String> {
+pub(crate) fn account_names_by_uid() -> HashMap<UserId, String> {
     fs::read_to_string(ACCOUNT_DATABASE_PATH).map_or_else(
         |read_failure| {
             tracing::warn!("qemu processes: cannot read {ACCOUNT_DATABASE_PATH}: {read_failure}");
@@ -162,7 +167,8 @@ pub(crate) struct SubordinateUidRange {
 }
 
 impl SubordinateUidRange {
-    pub(crate) fn contains(&self, uid: u32) -> bool {
+    pub(crate) fn contains(&self, user: UserId) -> bool {
+        let uid = u32::from(user);
         uid >= self.first_uid && uid - self.first_uid < self.uid_count
     }
 }

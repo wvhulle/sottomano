@@ -7,6 +7,7 @@ use sottomano_compositor_model::{
     compositor_window_facts::{WindowAppId, WindowPid},
     compositor_window_state::{CompositorWindow, CompositorWindowState},
 };
+use sottomano_ctl::system_ids::ProcessId;
 use sottomano_toml_config::output_windows::{TerminalAgentUse, WindowAgentsConfig};
 
 use super::Snapshot;
@@ -17,7 +18,7 @@ const FIREFOX_WINDOW: u64 = 2;
 fn app_window(id: u64, app_id: &str) -> CompositorWindow {
     CompositorWindow {
         app_id: WindowAppId::Reported(app_id.to_owned()),
-        pid: WindowPid::Reported(500),
+        pid: WindowPid::Reported(ProcessId::try_from(500).unwrap()),
         ..unplaced_compositor_window(id)
     }
 }

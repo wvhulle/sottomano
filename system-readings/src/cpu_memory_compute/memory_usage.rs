@@ -2,6 +2,7 @@ use std::{cmp::Reverse, time::Duration};
 
 use bytesize::ByteSize;
 use procfs::{Current, Meminfo, WithCurrentSystemInfo, process::all_processes};
+use sottomano_ctl::system_ids::ProcessId;
 
 use crate::{
     PolledSource, Source, blocking_background_work::blocking_poll,
@@ -65,7 +66,7 @@ pub(super) fn read_meminfo() -> Result<Memory, FileReadError> {
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct MemoryProcess {
-    pub pid: i32,
+    pub pid: ProcessId,
     pub name: String,
     pub resident: ByteSize,
 }
@@ -117,7 +118,7 @@ fn read_memory_processes() -> Result<MemoryProcesses, FileReadError> {
                 .ok()?;
             let resident = ByteSize::b(stat.rss_bytes().get());
             (resident.as_u64() > 0).then(|| MemoryProcess {
-                pid: stat.pid,
+                pid: ProcessId::from(&stat),
                 name: binary_name(&process).unwrap_or(stat.comm),
                 resident,
             })

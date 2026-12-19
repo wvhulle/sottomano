@@ -2,6 +2,7 @@ use std::{collections::HashMap, time::Instant};
 
 use futures::{Stream, StreamExt, future, stream};
 use serde::{Deserialize, Serialize};
+use sottomano_ctl::system_ids::ProcessId;
 use system_tray::menu::MenuItem;
 use zbus::{
     OwnedObjectPath, OwnedVariant, Type, Variant,
@@ -140,7 +141,7 @@ pub async fn menu_bar_layout_updates(
 
 pub async fn exported_menu_bars_of_process(
     connection: &zbus::Connection,
-    process_id: u32,
+    process_id: ProcessId,
 ) -> zbus::Result<Vec<DbusMenuLocation>> {
     let dbus = DBusProxy::new(connection).await?;
     let unique_names: Vec<OwnedUniqueName> = dbus

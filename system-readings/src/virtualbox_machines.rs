@@ -5,6 +5,7 @@ use std::{
 };
 
 use bytesize::ByteSize;
+use sottomano_ctl::system_ids::ProcessId;
 
 use crate::{
     PolledSource, Source,
@@ -66,7 +67,7 @@ fn probed_machines() -> Result<VirtualBoxMachineProbe, FileReadError> {
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct VirtualBoxMachineListing {
-    pub pid: i32,
+    pub pid: ProcessId,
     pub machine_name: String,
     pub machine_reference: String,
 }
@@ -330,12 +331,7 @@ fn scanned_machines() -> Result<FamilyDetails<VirtualBoxMachine>, FileReadError>
                 guest_cores: settings.guest_cores,
                 settings_file,
                 started_at: scanned.started_at,
-                memory_in_use: ByteSize::b(
-                    process_scan
-                        .process_table
-                        .tree_totals(scanned.pid)
-                        .resident_bytes,
-                ),
+                memory_in_use: process_scan.process_table.tree_totals(scanned.pid).resident,
             })
         })
         .collect();

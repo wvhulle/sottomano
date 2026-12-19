@@ -4,6 +4,7 @@ use std::{
 
 use procfs::process::Process as Proc;
 use serde::Deserialize;
+use sottomano_ctl::system_ids::ProcessId;
 
 use super::{
     ListedTitle, TerminalWindow, TerminalWindowKey,
@@ -63,9 +64,9 @@ fn shown_panes(panes: Vec<WeztermPane>) -> Vec<ShownWeztermPane> {
         .collect()
 }
 
-fn wezterm_socket_path(wezterm_pid: i32) -> Option<PathBuf> {
+fn wezterm_socket_path(wezterm_pid: ProcessId) -> Option<PathBuf> {
     child_pids(wezterm_pid).into_iter().find_map(|child| {
-        let environment = Proc::new(child)
+        let environment = Proc::try_from(child)
             .and_then(|child_process| child_process.environ())
             .inspect_err(|environ_failure| {
                 tracing::debug!(
@@ -78,8 +79,8 @@ fn wezterm_socket_path(wezterm_pid: i32) -> Option<PathBuf> {
     })
 }
 
-fn wezterm_cli_output(wezterm_pid: i32, cli_arguments: &[&str]) -> io::Result<Vec<u8>> {
-    let gui_binary = Proc::new(wezterm_pid)
+fn wezterm_cli_output(wezterm_pid: ProcessId, cli_arguments: &[&str]) -> io::Result<Vec<u8>> {
+    let gui_binary = Proc::try_from(wezterm_pid)
         .map_err(io::Error::other)?
         .exe()
         .map_err(io::Error::other)?;
@@ -99,12 +100,12 @@ fn wezterm_cli_output(wezterm_pid: i32, cli_arguments: &[&str]) -> io::Result<Ve
     Ok(finished.stdout)
 }
 
-fn list_panes(wezterm_pid: i32) -> io::Result<Vec<WeztermPane>> {
+fn list_panes(wezterm_pid: ProcessId) -> io::Result<Vec<WeztermPane>> {
     let listing = wezterm_cli_output(wezterm_pid, &["list", "--format", "json"])?;
     Ok(serde_json::from_slice(&listing)?)
 }
 
-pub fn activate_pane_running(wezterm_pid: i32, shell_pid: i32) -> io::Result<()> {
+pub fn activate_pane_running(wezterm_pid: ProcessId, shell_pid: ProcessId) -> io::Result<()> {
     let shell_pty = shell_sessions(wezterm_pid)
         .into_iter()
         .find(|session| session.shell_pid == shell_pid)
@@ -123,7 +124,7 @@ pub fn activate_pane_running(wezterm_pid: i32, shell_pid: i32) -> io::Result<()>
     .map(drop)
 }
 
-pub fn terminal_windows(wezterm_pid: i32) -> io::Result<Vec<TerminalWindow>> {
+pub fn terminal_windows(wezterm_pid: ProcessId) -> io::Result<Vec<TerminalWindow>> {
     let panes = list_panes(wezterm_pid)?;
     let sessions = shell_sessions(wezterm_pid);
     Ok(shown_panes(panes)

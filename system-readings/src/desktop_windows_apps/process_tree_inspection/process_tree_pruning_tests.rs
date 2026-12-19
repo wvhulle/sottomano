@@ -1,14 +1,15 @@
 use std::time::Duration;
 
 use bytesize::ByteSize;
+use sottomano_ctl::system_ids::{ProcessId, ProcessParent};
 use uom::si::{f64::Ratio, ratio::ratio};
 
 use super::Process;
 
 fn process_named(pid: i32, name: &str, children: Vec<Process>) -> Process {
     Process {
-        pid,
-        parent: 1,
+        pid: ProcessId::try_from(pid).unwrap(),
+        parent: ProcessParent::Spawned(ProcessId::try_from(1).unwrap()),
         name: name.to_owned(),
         memory: ByteSize::mib(10),
         cpu: Ratio::new::<ratio>(0.0),

@@ -8,8 +8,9 @@ use sottomano_compositor_model::{
 };
 pub use sottomano_ctl::browser_page_reports::{BrowsingPrivacy, TabSound};
 use sottomano_ctl::{
-    browser_page_reports::{BrowserProcessId, BrowserTabId, BrowserWindowId},
+    browser_page_reports::{BrowserTabId, BrowserWindowId},
     browser_window_marker::MarkedTitle,
+    system_ids::ProcessId,
 };
 
 use super::tab_details::{
@@ -108,21 +109,21 @@ impl FirefoxTab {
 
 #[derive(Debug, Clone, Default)]
 pub struct FirefoxTabs {
-    pub by_browser: HashMap<BrowserProcessId, Vec<FirefoxTab>>,
+    pub by_browser: HashMap<ProcessId, Vec<FirefoxTab>>,
 }
 
 impl FirefoxTabs {
-    pub fn record(&mut self, browser_pid: BrowserProcessId, tabs: Vec<FirefoxTab>) {
+    pub fn record(&mut self, browser_pid: ProcessId, tabs: Vec<FirefoxTab>) {
         self.by_browser.insert(browser_pid, tabs);
     }
 
     pub fn forget_exited_browsers(&mut self) {
         self.by_browser
-            .retain(|browser_pid, _| match Process::new(browser_pid.0) {
+            .retain(|browser_pid, _| match Process::try_from(*browser_pid) {
                 Ok(_) => true,
                 Err(ProcError::NotFound(_)) => false,
                 Err(lookup_failure) => {
-                    tracing::debug!(browser_pid = browser_pid.0, error = %lookup_failure, "reporting browser is unreadable");
+                    tracing::debug!(browser_pid = %browser_pid, error = %lookup_failure, "reporting browser is unreadable");
                     true
                 }
             });
@@ -141,7 +142,7 @@ impl FirefoxTabs {
             return None;
         };
         self.by_browser
-            .get(&BrowserProcessId(browser_pid))?
+            .get(&browser_pid)?
             .iter()
             .find(|tab| tab.window_id == browser_window)
     }
@@ -183,19 +184,22 @@ mod tests {
     fn firefox_window(browser_pid: i32, title: &str) -> CompositorWindow {
         CompositorWindow {
             app_id: WindowAppId::Reported("firefox".to_owned()),
-            pid: WindowPid::Reported(browser_pid),
+            pid: WindowPid::Reported(ProcessId::try_from(browser_pid).unwrap()),
             title: WindowTitle::Titled(title.to_owned()),
             ..unplaced_compositor_window(1)
         }
     }
 
     fn marked(window_number: i32, title: &str) -> String {
-        format!("{}{title}", window_marker(BrowserWindowId(window_number)))
+        format!(
+            "{}{title}",
+            window_marker(BrowserWindowId::from(window_number))
+        )
     }
 
     fn tabs_of(browser_pid: i32, tabs: Vec<FirefoxTab>) -> FirefoxTabs {
         let mut firefox_tabs = FirefoxTabs::default();
-        firefox_tabs.record(BrowserProcessId(browser_pid), tabs);
+        firefox_tabs.record(ProcessId::try_from(browser_pid).unwrap(), tabs);
         firefox_tabs
     }
 
@@ -205,7 +209,7 @@ mod tests {
             r#"{"tab_id":7,"window_id":3,"window_title":"Call","host":"meet.example.com","url":"https://meet.example.com/","favicon_url":"","sound":"audible","container_name":"Work","privacy":"regular","captures":{"camera":true,"microphone":false,"screen":true},"load":"loading","downloads":{"active":0,"received":0,"total":0},"attention":"requested","residence":"unloaded","screen_share":"window","zoom_percent":133,"reader_mode":"off"}"#,
         )
         .unwrap();
-        assert_eq!(decoded.window_id, BrowserWindowId(3));
+        assert_eq!(decoded.window_id, BrowserWindowId::from(3));
         assert_eq!(
             decoded.site,
             PageSite::Hosted("meet.example.com".to_owned())
@@ -218,7 +222,7 @@ mod tests {
         assert_eq!(decoded.attention, TabAttention::Requested);
         assert_eq!(decoded.residence, TabResidence::Unloaded);
         assert_eq!(decoded.screen_share, ScreenShare::Window);
-        assert_eq!(decoded.zoom, ZoomPercent(133));
+        assert_eq!(decoded.zoom.to_string(), "133 %");
         assert_eq!(decoded.reader_mode, ReaderMode::Off);
     }
 
@@ -234,7 +238,7 @@ mod tests {
         let shown = firefox_tabs
             .shown_in(&firefox_window(40, &marked(2, "New Tab — Mozilla Firefox")))
             .unwrap();
-        assert_eq!(shown.tab_id, BrowserTabId(2));
+        assert_eq!(shown.tab_id, BrowserTabId::from(2));
     }
 
     #[test]

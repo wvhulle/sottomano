@@ -8,6 +8,7 @@ use sottomano_bottom_end_zone::{
         virtualbox_machines_group::VirtualBoxMachinesMessage,
     },
 };
+use sottomano_ctl::system_ids::ProcessId;
 use sottomano_panel_menus::panel_menus::menu_routing::PanelMenusMessage;
 use sottomano_panel_nodes::group_menus::group_menu_state::GroupMenuTopic;
 use sottomano_surfaces::{
@@ -36,7 +37,7 @@ pub fn seed(clock: Clock) -> MenuSeed {
             FamilyDetails {
                 details: vec![VirtualBoxMachine {
                     listing: VirtualBoxMachineListing {
-                        pid: HOVERED_MACHINE_PID,
+                        pid: ProcessId::try_from(HOVERED_MACHINE_PID).unwrap(),
                         machine_name: "windows11".to_owned(),
                         machine_reference: "6c1f1d2e-4b7a-4e8f-9a3b-0d5c2e7f8a91".to_owned(),
                     },

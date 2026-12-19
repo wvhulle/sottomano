@@ -4,6 +4,7 @@ use std::{
 };
 
 use bytesize::ByteSize;
+use sottomano_ctl::system_ids::ProcessId;
 
 pub const CGROUP_ROOT: &str = "/sys/fs/cgroup";
 
@@ -199,7 +200,7 @@ fn unified_cgroup_path(proc_cgroup_text: &str) -> Option<&str> {
 }
 
 #[must_use]
-pub fn cgroup_directory_of_process(pid: u32) -> Option<PathBuf> {
+pub fn cgroup_directory_of_process(pid: ProcessId) -> Option<PathBuf> {
     let proc_cgroup_text = fs::read_to_string(format!("/proc/{pid}/cgroup"))
         .inspect_err(|read_failure| {
             tracing::debug!("cgroup of process {pid} unreadable: {read_failure}");
@@ -222,14 +223,14 @@ pub fn unit_cgroup_enclosing(cgroup_directory: &Path) -> Option<&Path> {
 }
 
 #[must_use]
-pub fn unit_memory_of_process(pid: u32) -> Option<ByteSize> {
+pub fn unit_memory_of_process(pid: ProcessId) -> Option<ByteSize> {
     let process_cgroup = cgroup_directory_of_process(pid)?;
     let unit_cgroup = unit_cgroup_enclosing(&process_cgroup)?;
     read_cgroup_memory(unit_cgroup).map(|sample| sample.current)
 }
 
 #[must_use]
-pub fn unit_working_set_of_process(pid: u32) -> Option<ByteSize> {
+pub fn unit_working_set_of_process(pid: ProcessId) -> Option<ByteSize> {
     let process_cgroup = cgroup_directory_of_process(pid)?;
     let unit_cgroup = unit_cgroup_enclosing(&process_cgroup)?;
     let current = read_cgroup_memory(unit_cgroup)?.current;

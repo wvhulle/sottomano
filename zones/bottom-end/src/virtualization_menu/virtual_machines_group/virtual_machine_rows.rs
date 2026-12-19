@@ -5,6 +5,7 @@ use corredo::{
     press_actions::MouseGesture,
 };
 use iced::{Element, Task};
+use sottomano_ctl::system_ids::ProcessId;
 use sottomano_panel_nodes::{
     group_indicators::{
         app_window_focus::AppWindowFocus,
@@ -59,8 +60,8 @@ pub struct VirtualMachineRow {
 #[derive(Debug, Clone)]
 pub enum VirtualMachineMessage {
     Pressed,
-    FocusWindow(i32),
-    WindowNotFound(i32),
+    FocusWindow(ProcessId),
+    WindowNotFound(ProcessId),
     PowerRefused(GuestPowerError),
     State(NodeStateMessage),
 }
@@ -193,12 +194,12 @@ impl PanelNode for VirtualMachineRow {
             },
             VirtualMachineMessage::FocusWindow(pid) => {
                 NodeAction::Shell(ShellRequest::FocusAppWindow(AppWindowFocus {
-                    owner: WindowOwner::Process(pid.unsigned_abs()),
+                    owner: WindowOwner::Process(pid),
                     unmatched: VirtualMachineMessage::WindowNotFound(pid),
                 }))
             }
             VirtualMachineMessage::WindowNotFound(pid) => {
-                tracing::debug!(pid, "virtual machine has no window");
+                tracing::debug!(pid = %pid, "virtual machine has no window");
                 NodeAction::None
             }
             VirtualMachineMessage::PowerRefused(refusal) => {

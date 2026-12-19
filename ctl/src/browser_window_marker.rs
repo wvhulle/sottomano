@@ -42,7 +42,7 @@ fn decoded_window(digits: &str) -> Option<BrowserWindowId> {
             .checked_mul(MARKER_BASE)?
             .checked_add(marker_digit_value(digit)?)
     })?;
-    i32::try_from(window_number).ok().map(BrowserWindowId)
+    i32::try_from(window_number).ok().map(BrowserWindowId::from)
 }
 
 impl<'title> From<&'title str> for MarkedTitle<'title> {
@@ -65,7 +65,7 @@ impl<'title> From<&'title str> for MarkedTitle<'title> {
 
 #[must_use]
 pub fn window_marker(browser_window: BrowserWindowId) -> String {
-    let window_number = browser_window.0.unsigned_abs();
+    let window_number = i32::from(browser_window).unsigned_abs();
     let digits: String = base_four_digits(window_number)
         .into_iter()
         .rev()
@@ -95,12 +95,12 @@ mod tests {
             .for_each(|window_number| {
                 let raw_title = format!(
                     "{}Issues — Mozilla Firefox",
-                    window_marker(BrowserWindowId(window_number))
+                    window_marker(BrowserWindowId::from(window_number))
                 );
                 assert_eq!(
                     MarkedTitle::from(raw_title.as_str()),
                     MarkedTitle::Marked {
-                        browser_window: BrowserWindowId(window_number),
+                        browser_window: BrowserWindowId::from(window_number),
                         title: "Issues — Mozilla Firefox",
                     }
                 );
@@ -112,7 +112,7 @@ mod tests {
         assert_eq!(
             MarkedTitle::from("\u{2063}\u{200C}\u{200B}\u{200C}\u{2063}Issues"),
             MarkedTitle::Marked {
-                browser_window: BrowserWindowId(17),
+                browser_window: BrowserWindowId::from(17),
                 title: "Issues",
             }
         );

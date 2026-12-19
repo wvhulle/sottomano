@@ -4,8 +4,9 @@ use sottomano_app_integration::{
     browser::firefox::firefox_tabs::FirefoxTab, terminal::shell_reports::ShellIntegrationEvent,
 };
 use sottomano_ctl::{
-    browser_page_reports::{BrowserProcessId, BrowserTabId, TabCommand},
+    browser_page_reports::{BrowserTabId, TabCommand},
     bus_contract::{BROWSER_PAGE_REPORTS_PATH, ControlCallRefusal},
+    system_ids::ProcessId,
 };
 use tokio::sync::{OnceCell, mpsc};
 use zbus::{Connection, fdo::DBusProxy, message::Header, object_server::SignalEmitter};
@@ -48,10 +49,7 @@ impl BrowserPageReports {
             return Err(ControlCallRefusal::CallerHasNoParentBrowser);
         };
         self.events
-            .send(ShellIntegrationEvent::FirefoxTabsReported {
-                browser_pid: BrowserProcessId(browser_pid.cast_signed()),
-                tabs,
-            })
+            .send(ShellIntegrationEvent::FirefoxTabsReported { browser_pid, tabs })
             .await
             .map_err(|_| ControlCallRefusal::ShellStopped)
     }
@@ -59,7 +57,7 @@ impl BrowserPageReports {
     #[zbus(signal)]
     async fn tab_command_requested(
         emitter: &SignalEmitter<'_>,
-        browser_pid: BrowserProcessId,
+        browser_pid: ProcessId,
         tab_id: BrowserTabId,
         command: TabCommand,
     ) -> zbus::Result<()>;
@@ -67,7 +65,7 @@ impl BrowserPageReports {
 
 pub async fn request_browser_tab_command(
     connection: Connection,
-    browser_pid: BrowserProcessId,
+    browser_pid: ProcessId,
     tab_id: BrowserTabId,
     command: TabCommand,
 ) -> zbus::Result<()> {

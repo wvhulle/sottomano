@@ -6,6 +6,7 @@ use sottomano_compositor_model::{
     compositor_window_facts::{WindowAppId, WindowPid, WindowTitle},
     compositor_window_state::CompositorWindowState,
 };
+use sottomano_ctl::system_ids::ProcessId;
 
 use super::focus_units::FocusUnit;
 
@@ -19,7 +20,7 @@ pub struct FocusIdentity {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ProjectProbeTarget {
-    Process(i32),
+    Process(ProcessId),
     Unreported,
 }
 
@@ -83,11 +84,11 @@ impl Focused {
     }
 }
 
-fn probe_project(pid: i32) -> FocusProject {
+fn probe_project(pid: ProcessId) -> FocusProject {
     leaf_repository(pid).map_or(FocusProject::OutsideRepository, FocusProject::Repository)
 }
 
-fn leaf_repository(pid: i32) -> Option<PathBuf> {
+fn leaf_repository(pid: ProcessId) -> Option<PathBuf> {
     let leaf = successors(readable_process(pid), |process| {
         readable_process(only_child(process)?)
     })
@@ -104,15 +105,15 @@ fn leaf_repository(pid: i32) -> Option<PathBuf> {
     repository_root(&leaf_directory)
 }
 
-fn readable_process(pid: i32) -> Option<Proc> {
-    Proc::new(pid)
+fn readable_process(pid: ProcessId) -> Option<Proc> {
+    Proc::try_from(pid)
         .inspect_err(|proc_failure| {
             tracing::debug!("focus project: process {pid} unreadable: {proc_failure}");
         })
         .ok()
 }
 
-fn only_child(process: &Proc) -> Option<i32> {
+fn only_child(process: &Proc) -> Option<ProcessId> {
     let children = process
         .task_main_thread()
         .and_then(|main_thread| main_thread.children())
@@ -124,11 +125,7 @@ fn only_child(process: &Proc) -> Option<i32> {
         })
         .ok()?;
     match children.as_slice() {
-        [child] => i32::try_from(*child)
-            .inspect_err(|range_failure| {
-                tracing::warn!("focus project: child pid {child} out of range: {range_failure}");
-            })
-            .ok(),
+        [child] => Some(ProcessId::try_from(*child).expect("the kernel lists positive child ids")),
         _ => None,
     }
 }

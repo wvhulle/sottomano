@@ -4,6 +4,7 @@ use sottomano_compositor_model::{
     compositor_window_facts::{WindowAppId, WindowPid, WindowTitle},
     compositor_window_state::CompositorWindowState,
 };
+use sottomano_ctl::system_ids::ProcessId;
 use sottomano_toml_config::output_windows::WindowAgentsConfig;
 
 use super::{
@@ -62,7 +63,7 @@ impl Pairing {
 
     fn pair_process(
         &mut self,
-        process: i32,
+        process: ProcessId,
         terminal: &TerminalProcess,
         compositor: &CompositorWindowState,
         access: &mut impl TerminalAgentAccess,
@@ -74,7 +75,7 @@ impl Pairing {
         ) {
             Ok(terminal_windows) => terminal_windows,
             Err(listing_error) => {
-                tracing::debug!(process, error = %listing_error, "terminal unreachable");
+                tracing::debug!(process = %process, error = %listing_error, "terminal unreachable");
                 return HashMap::new();
             }
         };
@@ -161,7 +162,7 @@ impl Pairing {
     fn terminal_processes(
         &self,
         compositor: &CompositorWindowState,
-    ) -> HashMap<i32, TerminalProcess> {
+    ) -> HashMap<ProcessId, TerminalProcess> {
         compositor
             .windows
             .values()

@@ -1,6 +1,5 @@
 use std::{
     collections::{HashMap, HashSet},
-    iter,
     ops::Add,
     time::{Duration, Instant},
 };
@@ -11,6 +10,7 @@ use procfs::{
     process::{Process as Proc, Stat, all_processes},
     ticks_per_second,
 };
+use sottomano_ctl::system_ids::{ProcessId, ProcessParent};
 use tokio::{task::spawn_blocking, time::sleep};
 use uom::si::{f64::Ratio, ratio::ratio};
 
@@ -35,13 +35,13 @@ pub enum Error {
     #[error("{0}")]
     Panicked(Panicked),
     #[error("process {pid} exited")]
-    Exited { pid: i32 },
+    Exited { pid: ProcessId },
 }
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct Process {
-    pub pid: i32,
-    pub parent: i32,
+    pub pid: ProcessId,
+    pub parent: ProcessParent,
     pub name: String,
     pub memory: ByteSize,
     pub cpu: Ratio,
@@ -63,7 +63,7 @@ impl Process {
     }
 
     #[must_use]
-    pub fn pruned_to(&self, kept: &[i32]) -> Self {
+    pub fn pruned_to(&self, kept: &[ProcessId]) -> Self {
         Self {
             pid: self.pid,
             parent: self.parent,
@@ -75,7 +75,7 @@ impl Process {
             children: self
                 .children
                 .iter()
-                .filter(|child| child.subtree_pids().any(|pid| kept.contains(&pid)))
+                .filter(|child| child.keeps_any(kept))
                 .map(|child| {
                     if kept.contains(&child.pid) {
                         child.clone()
@@ -106,8 +106,8 @@ impl Process {
         }
     }
 
-    fn subtree_pids(&self) -> Box<dyn Iterator<Item = i32> + '_> {
-        Box::new(iter::once(self.pid).chain(self.children.iter().flat_map(Self::subtree_pids)))
+    fn keeps_any(&self, kept: &[ProcessId]) -> bool {
+        kept.contains(&self.pid) || self.children.iter().any(|child| child.keeps_any(kept))
     }
 
     fn born(stat: &Stat, booted: f64) -> Duration {
@@ -129,12 +129,12 @@ pub struct Forest {
 
 impl Forest {
     #[must_use]
-    pub fn subtree(&self, pid: i32) -> Option<&Process> {
+    pub fn subtree(&self, pid: ProcessId) -> Option<&Process> {
         self.roots.iter().find_map(|root| descend(root, pid))
     }
 }
 
-fn descend(node: &Process, pid: i32) -> Option<&Process> {
+fn descend(node: &Process, pid: ProcessId) -> Option<&Process> {
     if node.pid == pid {
         return Some(node);
     }
@@ -143,14 +143,14 @@ fn descend(node: &Process, pid: i32) -> Option<&Process> {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 struct Incarnation {
-    pid: i32,
+    pid: ProcessId,
     started: u64,
 }
 
 impl From<&Stat> for Incarnation {
     fn from(stat: &Stat) -> Self {
         Self {
-            pid: stat.pid,
+            pid: ProcessId::from(stat),
             started: stat.starttime,
         }
     }
@@ -272,8 +272,8 @@ fn forest(window: &CpuWindow, samples: &mut CpuSamples) -> Forest {
             let uptime = Process::born(&stat, booted);
             let cpu = window.busy_fraction(incarnation, ticks, uptime);
             Some(Process {
-                pid: stat.pid,
-                parent: stat.ppid,
+                pid: ProcessId::from(&stat),
+                parent: ProcessParent::from(&stat),
                 memory: ByteSize::b(stat.rss_bytes().get()),
                 cpu,
                 threads: u64::try_from(stat.num_threads)
@@ -284,12 +284,15 @@ fn forest(window: &CpuWindow, samples: &mut CpuSamples) -> Forest {
             })
         })
         .collect();
-    let live: HashSet<i32> = running.iter().map(|node| node.pid).collect();
+    let live: HashSet<ProcessId> = running.iter().map(|node| node.pid).collect();
     let mut brood = by_parent(running);
-    let orphaned: Vec<i32> = brood
+    let orphaned: Vec<ProcessParent> = brood
         .keys()
         .copied()
-        .filter(|parent| !live.contains(parent))
+        .filter(|parent| match parent {
+            ProcessParent::Spawned(parent_pid) => !live.contains(parent_pid),
+            ProcessParent::Kernel => true,
+        })
         .collect();
     let mut roots = Vec::new();
     for parent in orphaned {
@@ -340,9 +343,12 @@ impl Process {
     }
 }
 
-fn by_parent(nodes: impl IntoIterator<Item = Process>) -> HashMap<i32, Vec<Process>> {
-    let mut brood: HashMap<i32, Vec<Process>> = HashMap::new();
-    for node in nodes.into_iter().filter(|node| node.parent != node.pid) {
+fn by_parent(nodes: impl IntoIterator<Item = Process>) -> HashMap<ProcessParent, Vec<Process>> {
+    let mut brood: HashMap<ProcessParent, Vec<Process>> = HashMap::new();
+    for node in nodes
+        .into_iter()
+        .filter(|node| node.parent != ProcessParent::Spawned(node.pid))
+    {
         brood.entry(node.parent).or_default().push(node);
     }
     for siblings in brood.values_mut() {
@@ -351,9 +357,9 @@ fn by_parent(nodes: impl IntoIterator<Item = Process>) -> HashMap<i32, Vec<Proce
     brood
 }
 
-fn graft(mut node: Process, brood: &mut HashMap<i32, Vec<Process>>) -> Process {
+fn graft(mut node: Process, brood: &mut HashMap<ProcessParent, Vec<Process>>) -> Process {
     node.children = brood
-        .remove(&node.pid)
+        .remove(&ProcessParent::Spawned(node.pid))
         .unwrap_or_default()
         .into_iter()
         .map(|child| graft(child, brood))

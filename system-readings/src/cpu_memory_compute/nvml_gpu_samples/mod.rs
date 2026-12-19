@@ -14,6 +14,7 @@ use nvml_wrapper::{
     error::NvmlError,
 };
 use procfs::process::Process;
+use sottomano_ctl::system_ids::ProcessId;
 use tokio::task::spawn_blocking;
 use uom::si::{
     f64::{Frequency, Power, Ratio, ThermodynamicTemperature},
@@ -328,33 +329,32 @@ fn gpu_processes(device: &Device) -> Vec<GpuProcess> {
     .into_iter()
     .flatten()
     .flatten()
-    .map(|info| GpuProcess {
-        pid: info.pid,
-        name: i32::try_from(info.pid)
-            .inspect_err(|conversion_failure| {
-                tracing::warn!(
-                    "nvml: process id {} out of range: {conversion_failure}",
-                    info.pid
-                );
+    .filter_map(|info| {
+        let pid = ProcessId::try_from(info.pid)
+            .inspect_err(|not_a_process| {
+                tracing::debug!(error = %not_a_process, "nvml: gpu client names no process");
             })
-            .ok()
-            .and_then(|pid| {
-                Process::new(pid)
-                    .and_then(|process| process.stat())
-                    .inspect_err(|stat_failure| {
-                        tracing::debug!(
-                            "nvml: cannot read stat of gpu process {pid}: {stat_failure}"
-                        );
-                    })
-                    .ok()
-            })
-            .map_or(GpuProcessName::Unreadable, |stat| {
-                GpuProcessName::Command(stat.comm)
-            }),
-        resident_memory: match info.used_gpu_memory {
-            UsedGpuMemory::Used(bytes) => GpuProcessMemory::Resident(ByteSize::b(bytes)),
-            UsedGpuMemory::Unavailable => GpuProcessMemory::NotReported,
-        },
+            .ok()?;
+        Some(GpuProcess {
+            pid,
+            name: Process::try_from(pid)
+                .and_then(|process| process.stat())
+                .inspect_err(|stat_failure| {
+                    tracing::debug!(
+                        process = %pid,
+                        error = %stat_failure,
+                        "nvml: cannot read stat of gpu process"
+                    );
+                })
+                .ok()
+                .map_or(GpuProcessName::Unreadable, |stat| {
+                    GpuProcessName::Command(stat.comm)
+                }),
+            resident_memory: match info.used_gpu_memory {
+                UsedGpuMemory::Used(bytes) => GpuProcessMemory::Resident(ByteSize::b(bytes)),
+                UsedGpuMemory::Unavailable => GpuProcessMemory::NotReported,
+            },
+        })
     })
     .collect();
     processes.sort_by_key(|process| process.pid);

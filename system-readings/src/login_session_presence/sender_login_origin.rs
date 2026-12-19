@@ -1,3 +1,4 @@
+use sottomano_ctl::system_ids::ProcessId;
 use tokio::sync::OnceCell;
 use zbus::proxy::CacheProperties;
 
@@ -32,7 +33,7 @@ impl LoginSessionLookup {
         }
     }
 
-    async fn session_origin(&self, sender_pid: u32) -> zbus::Result<SenderLoginOrigin> {
+    async fn session_origin(&self, sender_pid: ProcessId) -> zbus::Result<SenderLoginOrigin> {
         let system_bus = self
             .system_bus
             .get_or_try_init(zbus::Connection::system)
@@ -41,7 +42,7 @@ impl LoginSessionLookup {
             .cache_properties(CacheProperties::No)
             .build()
             .await?;
-        let session_path = manager.get_session_by_pid(sender_pid).await?;
+        let session_path = manager.get_session_by_pid(u32::from(sender_pid)).await?;
         let session = SessionProxy::builder(system_bus)
             .cache_properties(CacheProperties::No)
             .path(session_path)

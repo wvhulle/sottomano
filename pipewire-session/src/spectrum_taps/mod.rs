@@ -153,7 +153,7 @@ impl SpectrumTaps {
                         Err(open_failure) => {
                             tracing::debug!(
                                 stream = stream_id.0,
-                                process = target.process.0,
+                                process = %target.process,
                                 error = %open_failure,
                                 "audio: no spectrum capture"
                             );

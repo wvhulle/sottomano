@@ -10,6 +10,7 @@ use std::{
 
 use futures::Stream;
 use serde::Deserialize;
+use sottomano_ctl::system_ids::ProcessId;
 
 use crate::{
     PolledSource, PushedSource, Source,
@@ -148,7 +149,7 @@ pub struct FlatpakSandbox {
     pub listing: FlatpakSandboxListing,
     pub runtime_reference: FlatpakRuntime,
     pub branch: FlatpakBranch,
-    pub sandbox_pid: u32,
+    pub sandbox_pid: ProcessId,
     pub started_at: ContainerStartTime,
     pub memory_in_use: ContainerMemoryUse,
 }
@@ -233,7 +234,7 @@ fn parsed_instance_info(info_text: &str) -> Option<InstanceInfo> {
 #[derive(Deserialize)]
 struct BubblewrapInfo {
     #[serde(rename = "child-pid")]
-    child_pid: u32,
+    child_pid: ProcessId,
 }
 
 fn instance_info_text(instance_directory: &Path) -> Option<String> {
@@ -248,7 +249,7 @@ fn instance_info_text(instance_directory: &Path) -> Option<String> {
         .ok()
 }
 
-fn sandbox_pid_in(instance_directory: &Path) -> Option<u32> {
+fn sandbox_pid_in(instance_directory: &Path) -> Option<ProcessId> {
     let pid_path = instance_directory.join(PID_FILE_NAME);
     let bwrap_info_path = instance_directory.join(BWRAP_INFO_FILE_NAME);
     let recorded_pid = match fs::read_to_string(&pid_path) {

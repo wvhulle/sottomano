@@ -1,24 +1,14 @@
-use std::{num::ParseIntError, path::PathBuf, str::FromStr};
+use std::path::PathBuf;
 
 use pipewire::spa::utils::dict::DictRef;
 use serde::{Deserialize, de::DeserializeOwned};
 use serde_with::{DisplayFromStr, serde_as};
+pub use sottomano_ctl::system_ids::ProcessId;
 
 use super::{DeviceDescription, OutputKind, audio_graph::CameraDevice};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub(crate) struct GlobalId(pub(crate) u32);
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
-pub struct ProcessId(pub i32);
-
-impl FromStr for ProcessId {
-    type Err = ParseIntError;
-
-    fn from_str(process_text: &str) -> Result<Self, ParseIntError> {
-        process_text.parse().map(ProcessId)
-    }
-}
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Deserialize)]
 pub(crate) enum MediaClass {

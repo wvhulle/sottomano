@@ -7,7 +7,7 @@ use sottomano_app_integration::{
 use sottomano_compositor_model::compositor_window_facts::{
     Urgency, WindowFocus, WindowPid, WindowTiling,
 };
-use sottomano_ctl::browser_page_reports::{BrowserProcessId, TabCommand};
+use sottomano_ctl::browser_page_reports::TabCommand;
 use sottomano_system_readings::{
     desktop_windows_apps::{
         unity_launcher_badges::{LauncherCount, LauncherProgress},
@@ -69,7 +69,7 @@ pub(super) fn audio_toggle_target(
     } = &window_entry.caption
     {
         return Some(AudioToggleTarget::BrowserTab(TabCommandTarget {
-            browser_pid: BrowserProcessId(pid),
+            browser_pid: pid,
             tab_id: firefox_tab.tab_id,
             command: match firefox_tab.sound {
                 TabSound::Muted => TabCommand::Unmute,
@@ -129,7 +129,7 @@ pub(super) fn tab_gestures(
         MouseGesture::RightClick,
         "reload the tab",
         WindowListInteraction::CommandTab(TabCommandTarget {
-            browser_pid: BrowserProcessId(pid),
+            browser_pid: pid,
             tab_id: firefox_tab.tab_id,
             command: TabCommand::Reload,
         }),

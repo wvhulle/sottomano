@@ -7,6 +7,7 @@ use sottomano_compositor_model::{
     },
     compositor_window_state::{CompositorWindow, CompositorWindowLayout, CompositorWindowState},
 };
+use sottomano_ctl::system_ids::ProcessId;
 use sottomano_toml_config::screen_edges::{HEdge, VEdge};
 
 #[derive(Debug, Clone)]
@@ -42,7 +43,7 @@ struct WindowIdentity {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct WindowProgram {
     pub app_id: String,
-    pub pid: i32,
+    pub pid: ProcessId,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -55,7 +56,7 @@ pub enum ProcessWindows {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum WindowOwner {
     App(String),
-    Process(u32),
+    Process(ProcessId),
     TitledApp { app_id: String, title_part: String },
 }
 
@@ -232,14 +233,14 @@ impl Placement {
     }
 
     #[must_use]
-    pub fn process_owns_window(&self, pid: u32) -> bool {
+    pub fn process_owns_window(&self, pid: ProcessId) -> bool {
         self.windows
             .iter()
             .any(|window| window_pid_matches(window.pid, pid))
     }
 
     #[must_use]
-    pub fn process_windows(&self, pid: u32) -> ProcessWindows {
+    pub fn process_windows(&self, pid: ProcessId) -> ProcessWindows {
         let owned: Vec<u64> = self
             .windows
             .iter()
@@ -254,7 +255,7 @@ impl Placement {
     }
 
     #[must_use]
-    pub fn window_of_process_ancestry(&self, ancestry: &[u32]) -> Option<u64> {
+    pub fn window_of_process_ancestry(&self, ancestry: &[ProcessId]) -> Option<u64> {
         ancestry
             .iter()
             .find_map(|&ancestor_pid| match self.process_windows(ancestor_pid) {
@@ -274,9 +275,9 @@ impl Placement {
     }
 }
 
-fn window_pid_matches(window_pid: WindowPid, process_id: u32) -> bool {
+fn window_pid_matches(window_pid: WindowPid, process_id: ProcessId) -> bool {
     match window_pid {
-        WindowPid::Reported(window_pid) => u32::try_from(window_pid) == Ok(process_id),
+        WindowPid::Reported(window_pid) => window_pid == process_id,
         WindowPid::Unreported => false,
     }
 }

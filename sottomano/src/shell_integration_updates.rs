@@ -11,6 +11,7 @@ use sottomano_compositor_model::{
     compositor_window_facts::{WindowAppId, WindowPid},
     compositor_window_state::CompositorWindow,
 };
+use sottomano_ctl::system_ids::ProcessId;
 use sottomano_surfaces::background_runtime::background_work::compositor_request;
 use sottomano_system_readings::desktop_windows_apps::window_edge_placement::FocusedWindow;
 use sottomano_toml_config::output_windows::TerminalAgentUse;
@@ -68,7 +69,7 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
 
     fn toast_finished_command(
         &mut self,
-        shell_pid: i32,
+        shell_pid: ProcessId,
         finished: &FinishedCommand,
     ) -> Task<Message> {
         let settings = &self.config.shell_integration;

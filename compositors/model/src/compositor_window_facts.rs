@@ -1,5 +1,7 @@
 use std::time::Duration;
 
+pub use sottomano_ctl::system_ids::ProcessId;
+
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub enum WindowTitle {
     Untitled,
@@ -33,16 +35,7 @@ impl From<Option<String>> for WindowAppId {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum WindowPid {
     Unreported,
-    Reported(i32),
-}
-
-impl From<Option<i32>> for WindowPid {
-    fn from(reported_pid: Option<i32>) -> Self {
-        match reported_pid {
-            Some(pid) if pid > 0 => WindowPid::Reported(pid),
-            _ => WindowPid::Unreported,
-        }
-    }
+    Reported(ProcessId),
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]

@@ -221,7 +221,7 @@ fn scanned_holds() -> Vec<ScannedHold> {
 
 fn held_devices(process: ProcessId, devices: &[PathBuf]) -> Vec<PathBuf> {
     let descriptor_directory = Path::new(PROCESS_DIRECTORY)
-        .join(process.0.to_string())
+        .join(process.to_string())
         .join("fd");
     let descriptors = match fs::read_dir(&descriptor_directory) {
         Ok(descriptors) => descriptors,
@@ -234,7 +234,7 @@ fn held_devices(process: ProcessId, devices: &[PathBuf]) -> Vec<PathBuf> {
             return Vec::new();
         }
         Err(error) => {
-            tracing::debug!(process = process.0, error = %error, "camera: descriptors unreadable");
+            tracing::debug!(process = %process, error = %error, "camera: descriptors unreadable");
             return Vec::new();
         }
     };
@@ -252,8 +252,7 @@ fn process_of_entry(name: &OsStr) -> Option<ProcessId> {
     if !name.bytes().all(|byte| byte.is_ascii_digit()) {
         return None;
     }
-    name.parse()
-        .map(ProcessId)
+    name.parse::<ProcessId>()
         .inspect_err(|error| tracing::debug!(name, error = %error, "camera: pid out of range"))
         .ok()
 }
@@ -272,11 +271,11 @@ fn descriptor_target(descriptor: io::Result<fs::DirEntry>) -> Option<PathBuf> {
 
 fn process_program(process: ProcessId) -> ApplicationName {
     let command_line_path = Path::new(PROCESS_DIRECTORY)
-        .join(process.0.to_string())
+        .join(process.to_string())
         .join("cmdline");
     let Some(command_line) = fs::read(&command_line_path)
         .inspect_err(
-            |error| tracing::debug!(process = process.0, error = %error, "camera: no command line"),
+            |error| tracing::debug!(process = %process, error = %error, "camera: no command line"),
         )
         .ok()
     else {
@@ -372,7 +371,7 @@ mod tests {
 
     fn scanned(process: i32) -> ScannedHold {
         ScannedHold {
-            process: ProcessId(process),
+            process: ProcessId::try_from(process).unwrap(),
             device: "/dev/video0".into(),
             program: ApplicationName::Named("guvcview".to_owned()),
         }
@@ -388,7 +387,7 @@ mod tests {
         let start_of = |holds: &[CameraHold], process: i32| {
             holds
                 .iter()
-                .find(|hold| hold.process == ProcessId(process))
+                .find(|hold| hold.process == ProcessId::try_from(process).unwrap())
                 .map(|hold| hold.since)
         };
         assert_eq!(start_of(&second, 7), Some(opened_at));

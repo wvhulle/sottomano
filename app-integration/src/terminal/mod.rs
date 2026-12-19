@@ -18,6 +18,7 @@ use sottomano_compositor_model::{
     compositor_window_facts::WindowAppId,
     compositor_window_state::{CompositorWindow, CompositorWindowState},
 };
+use sottomano_ctl::system_ids::ProcessId;
 use sottomano_toml_config::output_windows::{TerminalAgentUse, WindowAgentsConfig};
 use tokio::task::spawn_blocking;
 use window_pairing::Pairing;
@@ -30,8 +31,8 @@ const PTY_SHELL_APP_IDS: [&str; 3] = ["foot", "Alacritty", "com.mitchellh.ghostt
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 struct PairedWindow {
-    shown: i32,
-    pids: Vec<i32>,
+    shown: ProcessId,
+    pids: Vec<ProcessId>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -55,11 +56,14 @@ pub struct WindowProcesses {
 
 impl WindowProcesses {
     #[must_use]
-    pub fn with_terminal_shells(mut self, window: u64, shell_pids: Vec<i32>) -> Self {
+    pub fn with_terminal_shells(mut self, window: u64, shell_pids: Vec<ProcessId>) -> Self {
+        let Some(&shown) = shell_pids.first() else {
+            return self;
+        };
         self.by_window.insert(
             window,
             PairedWindow {
-                shown: shell_pids.first().copied().unwrap_or_default(),
+                shown,
                 pids: shell_pids,
             },
         );
@@ -67,7 +71,7 @@ impl WindowProcesses {
     }
 
     #[must_use]
-    pub fn shell_hosting(&self, shell_pid: i32) -> ShellHosting {
+    pub fn shell_hosting(&self, shell_pid: ProcessId) -> ShellHosting {
         let hosting_windows: Vec<u64> = self
             .by_window
             .iter()
@@ -82,14 +86,14 @@ impl WindowProcesses {
     }
 
     #[must_use]
-    pub fn window_terminal_pids(&self, window: u64) -> Option<&[i32]> {
+    pub fn window_terminal_pids(&self, window: u64) -> Option<&[ProcessId]> {
         self.by_window
             .get(&window)
             .map(|paired| paired.pids.as_slice())
     }
 
     #[must_use]
-    pub fn shown_in(&self, window: u64) -> Option<i32> {
+    pub fn shown_in(&self, window: u64) -> Option<ProcessId> {
         self.by_window.get(&window).map(|paired| paired.shown)
     }
 
@@ -115,7 +119,7 @@ impl WindowProcesses {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 struct TerminalWindowKey {
-    process: i32,
+    process: ProcessId,
     terminal_window: u64,
 }
 
@@ -129,8 +133,8 @@ enum ListedTitle {
 struct TerminalWindow {
     key: TerminalWindowKey,
     listed_title: ListedTitle,
-    shown_pid: i32,
-    pids: Vec<i32>,
+    shown_pid: ProcessId,
+    pids: Vec<ProcessId>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -159,13 +163,17 @@ impl TerminalAgent {
     }
 }
 
-pub fn open_kitty_window(kitty_pid: i32, cwd: &Path) -> io::Result<()> {
+pub fn open_kitty_window(kitty_pid: ProcessId, cwd: &Path) -> io::Result<()> {
     let socket = kitty::kitty_socket_path(kitty_pid)
         .ok_or_else(|| io::Error::other("kitty exposes no remote control socket"))?;
     kitty::launch_os_window(&socket, cwd)
 }
 
-pub fn focus_terminal_pane(app_id: &str, terminal_pid: i32, shell_pid: i32) -> io::Result<()> {
+pub fn focus_terminal_pane(
+    app_id: &str,
+    terminal_pid: ProcessId,
+    shell_pid: ProcessId,
+) -> io::Result<()> {
     match app_id {
         KITTY_APP_ID => {
             let socket = kitty::kitty_socket_path(terminal_pid)
@@ -181,7 +189,7 @@ trait TerminalAgentAccess {
     fn list_terminal_windows(
         &mut self,
         agent: TerminalAgent,
-        process: i32,
+        process: ProcessId,
         compositor_window_count: usize,
     ) -> io::Result<Vec<TerminalWindow>>;
 }
@@ -193,7 +201,7 @@ impl TerminalAgentAccess for LiveTerminalAgents {
     fn list_terminal_windows(
         &mut self,
         agent: TerminalAgent,
-        process: i32,
+        process: ProcessId,
         compositor_window_count: usize,
     ) -> io::Result<Vec<TerminalWindow>> {
         match agent {

@@ -7,6 +7,7 @@ use sottomano_bottom_end_zone::{
         menu_routing::VirtualizationMenuMessage, microvm_guests_group::MicrovmGuestsMessage,
     },
 };
+use sottomano_ctl::system_ids::ProcessId;
 use sottomano_panel_menus::panel_menus::menu_routing::PanelMenusMessage;
 use sottomano_panel_nodes::group_menus::group_menu_state::GroupMenuTopic;
 use sottomano_surfaces::{
@@ -32,7 +33,7 @@ pub const HOVERED_MICROVM_PID: i32 = 48_213;
 fn ci_builder_microvm(clock: Clock) -> MicrovmGuest {
     MicrovmGuest {
         listing: MicrovmGuestListing {
-            pid: HOVERED_MICROVM_PID,
+            pid: ProcessId::try_from(HOVERED_MICROVM_PID).unwrap(),
             machine_name: "ci-builder".to_owned(),
         },
         hypervisor: MicrovmHypervisor::CloudHypervisor,
@@ -57,7 +58,7 @@ fn ci_builder_microvm(clock: Clock) -> MicrovmGuest {
 fn sandbox_firecracker(clock: Clock) -> MicrovmGuest {
     MicrovmGuest {
         listing: MicrovmGuestListing {
-            pid: 51_007,
+            pid: ProcessId::try_from(51_007).unwrap(),
             machine_name: "sandbox".to_owned(),
         },
         hypervisor: MicrovmHypervisor::Firecracker,

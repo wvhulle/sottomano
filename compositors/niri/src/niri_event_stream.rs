@@ -8,8 +8,8 @@ use niri_ipc::{
 };
 use sottomano_compositor_model::{
     compositor_window_facts::{
-        FocusTimestamp, OverviewVisibility, ScrollingPosition, TileViewPosition, Urgency,
-        WindowAppId, WindowFocus, WindowPid, WindowTiling, WindowTitle, WindowWorkspace,
+        FocusTimestamp, OverviewVisibility, ProcessId, ScrollingPosition, TileViewPosition,
+        Urgency, WindowAppId, WindowFocus, WindowPid, WindowTiling, WindowTitle, WindowWorkspace,
         WorkspaceActiveWindow, WorkspaceActivity, WorkspaceName, WorkspaceOutput,
     },
     compositor_window_state::{
@@ -219,7 +219,16 @@ pub fn compositor_window(window: &Window) -> CompositorWindow {
         id: window.id,
         title: WindowTitle::from(window.title.clone()),
         app_id: WindowAppId::from(window.app_id.clone()),
-        pid: WindowPid::from(window.pid),
+        pid: match window.pid {
+            Some(raw_pid) => match ProcessId::try_from(raw_pid) {
+                Ok(pid) => WindowPid::Reported(pid),
+                Err(not_a_process) => {
+                    tracing::debug!(error = %not_a_process, "niri: window reports no process");
+                    WindowPid::Unreported
+                }
+            },
+            None => WindowPid::Unreported,
+        },
         workspace: window
             .workspace_id
             .map_or(WindowWorkspace::Unplaced, WindowWorkspace::OnWorkspace),

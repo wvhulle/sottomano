@@ -1,5 +1,6 @@
 use std::collections::HashSet;
 
+use sottomano_ctl::system_ids::ProcessId;
 use zbus::OwnedObjectPath;
 
 use crate::systemd_units_journal::machined_machine_registry::{
@@ -24,7 +25,7 @@ fn libvirt_virtual_machine_paths(listings: Vec<RegisteredMachineListing>) -> Vec
 async fn machine_leader_pid(
     system_bus: &zbus::Connection,
     machine_path: OwnedObjectPath,
-) -> Option<i32> {
+) -> Option<ProcessId> {
     let machine = registered_machine_at(system_bus, machine_path.clone())
         .await
         .inspect_err(|machine_failure| {
@@ -44,17 +45,14 @@ async fn machine_leader_pid(
             );
         })
         .ok()?;
-    i32::try_from(leader_pid)
-        .inspect_err(|conversion_failure| {
-            tracing::warn!(
-                "machined leader pid {leader_pid} of {} out of range: {conversion_failure}",
-                machine_path.as_str()
-            );
+    ProcessId::try_from(leader_pid)
+        .inspect_err(|not_a_process| {
+            tracing::debug!(machine = machine_path.as_str(), error = %not_a_process, "machined leader is no process");
         })
         .ok()
 }
 
-pub(crate) async fn libvirt_leader_pids(system_bus: &zbus::Connection) -> HashSet<i32> {
+pub(crate) async fn libvirt_leader_pids(system_bus: &zbus::Connection) -> HashSet<ProcessId> {
     let listings = match registered_machine_listings(system_bus).await {
         Ok(listings) => listings,
         Err(listing_error) => {

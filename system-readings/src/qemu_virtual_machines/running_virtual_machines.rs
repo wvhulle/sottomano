@@ -8,6 +8,7 @@ use std::{
 use bytesize::ByteSize;
 use futures::{Stream, StreamExt, stream};
 use rustix::process::getuid;
+use sottomano_ctl::system_ids::{ProcessId, UserId};
 
 use crate::{
     PushPolledSource, Source,
@@ -62,7 +63,7 @@ pub enum LaunchContext {
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct RunningVirtualMachine {
-    pub pid: i32,
+    pub pid: ProcessId,
     pub origin: VirtualMachineOrigin,
     pub launch_context: LaunchContext,
     pub launch: QemuLaunchArguments,
@@ -81,8 +82,8 @@ pub struct VirtualMachinesReadout {
 
 fn virtual_machine_origin(
     qemu_process: &QemuProcess,
-    libvirt_pids: &HashSet<i32>,
-    session_uid: u32,
+    libvirt_pids: &HashSet<ProcessId>,
+    session_uid: UserId,
     known_accounts: &KnownAccounts,
 ) -> VirtualMachineOrigin {
     if libvirt_pids.contains(&qemu_process.pid) {
@@ -97,7 +98,7 @@ fn virtual_machine_origin(
             VirtualMachineOrigin::NixosTestBuild
         }
         Some(account_name) => VirtualMachineOrigin::OtherAccount(account_name.clone()),
-        None if AUTO_ALLOCATED_BUILD_UIDS.contains(&owner_uid) => {
+        None if AUTO_ALLOCATED_BUILD_UIDS.contains(&u32::from(owner_uid)) => {
             VirtualMachineOrigin::NixosTestBuild
         }
         None => VirtualMachineOrigin::OtherAccount(
@@ -115,7 +116,7 @@ fn virtual_machine_origin(
 
 #[derive(Default)]
 struct KnownAccounts {
-    names_by_uid: HashMap<u32, String>,
+    names_by_uid: HashMap<UserId, String>,
     subordinate_ranges: Vec<SubordinateUidRange>,
 }
 
@@ -197,15 +198,15 @@ fn guest_power_control(
 
 pub struct VirtualMachineSampler {
     system_bus: zbus::Connection,
-    session_uid: u32,
-    checkpoints_by_pid: CpuTickCheckpoints<i32>,
+    session_uid: UserId,
+    checkpoints_by_pid: CpuTickCheckpoints<ProcessId>,
 }
 
 impl VirtualMachineSampler {
     fn new(system_bus: zbus::Connection) -> Self {
         Self {
             system_bus,
-            session_uid: getuid().as_raw(),
+            session_uid: UserId::from(getuid()),
             checkpoints_by_pid: CpuTickCheckpoints::default(),
         }
     }
@@ -258,7 +259,7 @@ impl VirtualMachineSampler {
             })
             .await
         };
-        let live_pids: HashSet<i32> = identified_processes
+        let live_pids: HashSet<ProcessId> = identified_processes
             .iter()
             .map(|identified| identified.qemu_process.pid)
             .collect();
@@ -296,7 +297,7 @@ impl VirtualMachineSampler {
                         totals.spent_ticks,
                         taken_at,
                     ),
-                    resident_memory: ByteSize::b(totals.resident_bytes),
+                    resident_memory: totals.resident,
                     started_at: identified.qemu_process.started_at,
                     run_state,
                     origin: identified.origin,

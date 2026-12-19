@@ -2,6 +2,7 @@ use std::{fs, path::Path};
 
 use procfs::process::Process as Proc;
 use serde::Deserialize;
+use sottomano_ctl::system_ids::{ProcessId, ProcessParent};
 
 const GREETD_DEFAULT_CONFIG: &str = "/etc/greetd/config.toml";
 
@@ -15,23 +16,15 @@ struct GreeterSession {
     command: String,
 }
 
-pub fn greeter_program(session_worker_pid: u32) -> Option<String> {
-    let worker_process_id = i32::try_from(session_worker_pid)
-        .inspect_err(|range_failure| {
-            tracing::warn!(
-                "greeter program: session worker pid {session_worker_pid} out of range: \
-                 {range_failure}"
-            );
-        })
-        .ok()?;
-    let worker = Proc::new(worker_process_id)
+pub fn greeter_program(session_worker_pid: ProcessId) -> Option<String> {
+    let worker = Proc::try_from(session_worker_pid)
         .inspect_err(|proc_failure| {
             tracing::debug!(
                 "greeter program: session worker {session_worker_pid} unreadable: {proc_failure}"
             );
         })
         .ok()?;
-    let worker_parent_id = worker
+    let worker_stat = worker
         .stat()
         .inspect_err(|stat_failure| {
             tracing::debug!(
@@ -39,9 +32,11 @@ pub fn greeter_program(session_worker_pid: u32) -> Option<String> {
                  {stat_failure}"
             );
         })
-        .ok()?
-        .ppid;
-    let greetd = Proc::new(worker_parent_id)
+        .ok()?;
+    let ProcessParent::Spawned(worker_parent_id) = ProcessParent::from(&worker_stat) else {
+        return None;
+    };
+    let greetd = Proc::try_from(worker_parent_id)
         .inspect_err(|proc_failure| {
             tracing::debug!(
                 "greeter program: parent {worker_parent_id} unreadable: {proc_failure}"

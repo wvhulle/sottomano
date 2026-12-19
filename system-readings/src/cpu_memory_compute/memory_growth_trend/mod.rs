@@ -8,6 +8,7 @@ use procfs::{
     Current, Meminfo, WithCurrentSystemInfo,
     process::{Process, all_processes},
 };
+use sottomano_ctl::system_ids::ProcessId;
 use sottomano_toml_config::{
     panel_menus::hardware_menu::memory_growth_trend::MemoryGrowthTrendConfig,
     severity::{Crossing, Severity, SeverityLimits},
@@ -72,7 +73,7 @@ pub enum ExhaustionProjection {
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct GrowingMemoryProcess {
-    pub pid: i32,
+    pub pid: ProcessId,
     pub name: String,
     pub resident: ByteSize,
     pub growth_rate: InformationRate,
@@ -335,7 +336,7 @@ fn fastest_growing_processes(
 }
 
 fn with_binary_name(process: GrowingMemoryProcess) -> GrowingMemoryProcess {
-    let name = Process::new(process.pid)
+    let name = Process::try_from(process.pid)
         .inspect_err(|open_failure| {
             tracing::debug!(
                 "memory growth: cannot open process {}: {open_failure}",
@@ -372,7 +373,7 @@ fn resident_by_process() -> Result<Vec<ProcessResident>, FileReadError> {
                 .ok()?;
             Some(ProcessResident {
                 incarnation: ProcessIncarnation {
-                    pid: stat.pid,
+                    pid: ProcessId::from(&stat),
                     started: stat.starttime,
                 },
                 resident: ByteSize::b(stat.rss_bytes().get()),

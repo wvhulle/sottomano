@@ -8,8 +8,8 @@ use serde::{Deserialize, de::DeserializeOwned};
 use sottomano_compositor_model::{
     compositor_output_facts::{OutputInfo, OutputMode, OutputModeReport, product_field},
     compositor_window_facts::{
-        FocusTimestamp, ScrollingPosition, TileViewPosition, Urgency, WindowAppId, WindowFocus,
-        WindowPid, WindowTiling, WindowTitle, WindowWorkspace, WorkspaceActiveWindow,
+        FocusTimestamp, ProcessId, ScrollingPosition, TileViewPosition, Urgency, WindowAppId,
+        WindowFocus, WindowPid, WindowTiling, WindowTitle, WindowWorkspace, WorkspaceActiveWindow,
         WorkspaceActivity, WorkspaceName, WorkspaceOutput,
     },
     compositor_window_state::{
@@ -208,7 +208,13 @@ fn compositor_state(
                 id: parsed_window_id(&client.address)?,
                 title: WindowTitle::from(Some(client.title.clone())),
                 app_id: WindowAppId::from(Some(client.class.clone())),
-                pid: WindowPid::from(Some(client.pid)),
+                pid: match ProcessId::try_from(client.pid) {
+                    Ok(pid) => WindowPid::Reported(pid),
+                    Err(not_a_process) => {
+                        tracing::debug!(error = %not_a_process, "hyprland: window reports no process");
+                        WindowPid::Unreported
+                    }
+                },
                 workspace: regular_workspace_key(&client.workspace)
                     .map_or(WindowWorkspace::Unplaced, WindowWorkspace::OnWorkspace),
                 focus: if client.focus_history_id == 0 {

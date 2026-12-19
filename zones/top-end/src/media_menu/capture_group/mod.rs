@@ -78,7 +78,7 @@ impl Default for CaptureGroup {
 fn application_label(process: ProcessId, window_capture: &WindowCapture) -> String {
     match &window_capture.application {
         ApplicationName::Named(name) => name.clone(),
-        ApplicationName::Unnamed => format!("Process {}", process.0),
+        ApplicationName::Unnamed => format!("Process {process}"),
     }
 }
 
@@ -340,12 +340,12 @@ impl PanelNode for CaptureGroup {
         match message {
             CaptureMessage::App(process, CapturingAppMessage::FocusWindow) => {
                 NodeAction::Shell(ShellRequest::FocusAppWindow(AppWindowFocus {
-                    owner: WindowOwner::Process(process.0.unsigned_abs()),
+                    owner: WindowOwner::Process(process),
                     unmatched: CaptureMessage::App(process, CapturingAppMessage::WindowNotFound),
                 }))
             }
             CaptureMessage::App(process, CapturingAppMessage::WindowNotFound) => {
-                tracing::debug!(process = process.0, "capture: capturing app has no window");
+                tracing::debug!(process = %process, "capture: capturing app has no window");
                 NodeAction::None
             }
             CaptureMessage::App(process, CapturingAppMessage::ToggleRecordingMute) => {

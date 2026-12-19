@@ -1,3 +1,4 @@
+use sottomano_ctl::system_ids::ProcessId;
 use winnow::{
     Parser, Result,
     ascii::dec_uint,
@@ -9,9 +10,17 @@ use super::{SteamAppId, app_id};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum GameProcessLogLine {
-    TrackingStarted { app_id: SteamAppId, process_id: u32 },
-    TrackingStopped { app_id: SteamAppId, process_id: u32 },
-    RemovedFromRunning { app_id: SteamAppId },
+    TrackingStarted {
+        app_id: SteamAppId,
+        process_id: ProcessId,
+    },
+    TrackingStopped {
+        app_id: SteamAppId,
+        process_id: ProcessId,
+    },
+    RemovedFromRunning {
+        app_id: SteamAppId,
+    },
     ClientStarted,
     Unrecognised,
 }
@@ -19,7 +28,7 @@ pub enum GameProcessLogLine {
 fn tracking_started(input: &mut &str) -> Result<GameProcessLogLine> {
     (
         delimited("AppID ", app_id, " adding PID "),
-        dec_uint,
+        dec_uint.try_map(|raw_pid: u32| ProcessId::try_from(raw_pid)),
         " as a tracked process",
     )
         .map(|(app_id, process_id, _)| GameProcessLogLine::TrackingStarted { app_id, process_id })
@@ -30,7 +39,7 @@ fn tracking_stopped(input: &mut &str) -> Result<GameProcessLogLine> {
     separated_pair(
         preceded("AppID ", app_id),
         " no longer tracking PID ",
-        dec_uint,
+        dec_uint.try_map(|raw_pid: u32| ProcessId::try_from(raw_pid)),
     )
     .map(|(app_id, process_id)| GameProcessLogLine::TrackingStopped { app_id, process_id })
     .parse_next(input)

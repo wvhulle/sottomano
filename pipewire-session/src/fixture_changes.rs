@@ -90,7 +90,7 @@ pub enum FixtureCaptureSource<'fixture> {
 }
 
 pub struct FixtureCapture<'fixture> {
-    pub process: i32,
+    pub process: ProcessId,
     pub application: &'fixture str,
     pub stream_node_id: u32,
     pub link_id: u32,
@@ -130,7 +130,7 @@ pub fn running_capture(fixture_capture: &FixtureCapture<'_>) -> Vec<GraphChange>
             Change::StreamAdded {
                 id: stream_id,
                 stream: AppStream {
-                    owner: StreamOwner::Process(ProcessId(fixture_capture.process)),
+                    owner: StreamOwner::Process(fixture_capture.process),
                     serial: u64::from(fixture_capture.stream_node_id),
                     flow,
                     application: ApplicationName::Named(fixture_capture.application.to_owned()),

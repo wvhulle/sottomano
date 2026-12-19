@@ -6,6 +6,7 @@ use std::{
 
 use chrono::NaiveDateTime;
 use futures::{Stream, StreamExt, stream};
+use sottomano_ctl::system_ids::ProcessId;
 
 use super::{
     appended_log_follow::appended_log_lines,
@@ -30,11 +31,11 @@ pub struct RunningSteamGame {
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct TrackedGameProcess {
-    pub process_id: u32,
+    pub process_id: ProcessId,
     pub command_name: String,
 }
 
-fn live_tracked_processes(process_ids: &BTreeSet<u32>) -> Vec<TrackedGameProcess> {
+fn live_tracked_processes(process_ids: &BTreeSet<ProcessId>) -> Vec<TrackedGameProcess> {
     process_ids
         .iter()
         .filter_map(|process_id| {
@@ -56,7 +57,7 @@ pub struct RunningSteamGames {
 #[derive(Debug, Clone, PartialEq, Eq)]
 struct TrackedApp {
     launched_at: NaiveDateTime,
-    tracked_process_ids: BTreeSet<u32>,
+    tracked_process_ids: BTreeSet<ProcessId>,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq)]

@@ -14,6 +14,7 @@ use qmlib::{
     drm_clients::DrmClientMemInfo,
     drm_devices::{DrmDeviceInfo, DrmDeviceThrottleReasons, DrmDevices},
 };
+use sottomano_ctl::system_ids::ProcessId;
 use tokio::sync::oneshot;
 use uom::si::{
     f64::{Frequency, Power, Ratio, ThermodynamicTemperature},
@@ -158,7 +159,7 @@ enum DeviceRefresh {
 }
 
 struct ClientSample {
-    pid: u32,
+    pid: ProcessId,
     name: String,
     memory: DrmClientMemInfo,
 }
@@ -232,7 +233,8 @@ impl GpuSampleWorker {
             .map(|client| {
                 let process = client.proc.borrow();
                 ClientSample {
-                    pid: process.pid,
+                    pid: ProcessId::try_from(process.pid)
+                        .expect("qmlib reads clients of positive procfs pids"),
                     name: process.comm.clone(),
                     memory: client.mem_info(),
                 }
@@ -327,7 +329,7 @@ impl GpuSampleWorker {
 
     fn processes(&self) -> Result<GpuProcesses, Error> {
         let device = self.device()?;
-        let mut processes_by_pid: BTreeMap<u32, GpuProcess> = BTreeMap::new();
+        let mut processes_by_pid: BTreeMap<ProcessId, GpuProcess> = BTreeMap::new();
         for client in Self::client_samples(device) {
             let resident = ByteSize::b(client.memory.smem_used + client.memory.vram_used);
             let process = processes_by_pid

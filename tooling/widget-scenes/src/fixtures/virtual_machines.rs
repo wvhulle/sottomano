@@ -7,6 +7,7 @@ use sottomano_bottom_end_zone::{
         menu_routing::VirtualizationMenuMessage, virtual_machines_group::VirtualMachinesMessage,
     },
 };
+use sottomano_ctl::system_ids::ProcessId;
 use sottomano_panel_menus::panel_menus::menu_routing::PanelMenusMessage;
 use sottomano_panel_nodes::group_menus::group_menu_state::GroupMenuTopic;
 use sottomano_surfaces::{
@@ -36,7 +37,7 @@ pub const INTERACTIVE_VM_PID: i32 = 4100;
 fn interactive_sample_vm(clock: Clock) -> RunningVirtualMachine {
     let qmp_socket = PathBuf::from("/run/user/1000/bootvine-sample-vm-slow-services.qmp");
     RunningVirtualMachine {
-        pid: INTERACTIVE_VM_PID,
+        pid: ProcessId::try_from(INTERACTIVE_VM_PID).unwrap(),
         origin: VirtualMachineOrigin::SessionUser,
         launch_context: LaunchContext::Named("bootvine".to_owned()),
         launch: QemuLaunchArguments {
@@ -65,7 +66,7 @@ fn interactive_sample_vm(clock: Clock) -> RunningVirtualMachine {
 
 fn nixos_test_vm(clock: Clock) -> RunningVirtualMachine {
     RunningVirtualMachine {
-        pid: 4200,
+        pid: ProcessId::try_from(4200).unwrap(),
         origin: VirtualMachineOrigin::NixosTestBuild,
         launch_context: LaunchContext::Named("bootvine-encrypted-volume".to_owned()),
         launch: QemuLaunchArguments {
@@ -88,7 +89,7 @@ fn nixos_test_vm(clock: Clock) -> RunningVirtualMachine {
 
 fn paused_libvirt_domain(clock: Clock) -> RunningVirtualMachine {
     RunningVirtualMachine {
-        pid: 4300,
+        pid: ProcessId::try_from(4300).unwrap(),
         origin: VirtualMachineOrigin::LibvirtDomain,
         launch_context: LaunchContext::Unidentified,
         launch: QemuLaunchArguments {

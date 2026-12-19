@@ -8,6 +8,7 @@ use sottomano_compositor_model::{
     compositor_window_facts::{WindowAppId, WindowPid},
     compositor_window_state::CompositorWindow,
 };
+use sottomano_ctl::system_ids::ProcessId;
 
 use self::menu_bar_candidate_discovery::{
     MenuBarCandidate, WindowProtocol, native_menu_bar_candidate, window_protocol_of_owner,
@@ -29,9 +30,16 @@ use crate::{
 
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub enum FocusedWindowOwner {
-    ProcessAndApp { process_id: u32, app_id: String },
-    ProcessOnly { process_id: u32 },
-    AppOnly { app_id: String },
+    ProcessAndApp {
+        process_id: ProcessId,
+        app_id: String,
+    },
+    ProcessOnly {
+        process_id: ProcessId,
+    },
+    AppOnly {
+        app_id: String,
+    },
     Unidentified,
 }
 
@@ -46,21 +54,13 @@ pub enum FocusedWindowIdentity {
 
 impl From<&CompositorWindow> for FocusedWindowOwner {
     fn from(compositor_window: &CompositorWindow) -> Self {
-        let process_id = match compositor_window.pid {
-            WindowPid::Reported(window_pid) => u32::try_from(window_pid)
-                .inspect_err(|pid_failure| {
-                    tracing::warn!("global menu: invalid window pid {window_pid}: {pid_failure}");
-                })
-                .ok(),
-            WindowPid::Unreported => None,
-        };
         let window_app_id = compositor_window.app_id.clone();
-        match process_id {
-            Some(process_id) => match window_app_id {
+        match compositor_window.pid {
+            WindowPid::Reported(process_id) => match window_app_id {
                 WindowAppId::Reported(app_id) => Self::ProcessAndApp { process_id, app_id },
                 WindowAppId::Unreported => Self::ProcessOnly { process_id },
             },
-            None => match window_app_id {
+            WindowPid::Unreported => match window_app_id {
                 WindowAppId::Reported(app_id) => Self::AppOnly { app_id },
                 WindowAppId::Unreported => Self::Unidentified,
             },

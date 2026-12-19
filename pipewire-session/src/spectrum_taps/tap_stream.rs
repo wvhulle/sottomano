@@ -135,7 +135,7 @@ pub(crate) fn open_spectrum_stream(
         .state_changed(|_, analysis, _, state| {
             if let StreamState::Error(message) = &state {
                 tracing::debug!(
-                    process = analysis.target.process.0,
+                    process = %analysis.target.process,
                     error = %message,
                     "audio: spectrum capture stopped"
                 );

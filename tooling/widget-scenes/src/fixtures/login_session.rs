@@ -9,6 +9,7 @@ use sottomano_bottom_end_zone::{
         menu_routing::SessionMenuMessage,
     },
 };
+use sottomano_ctl::system_ids::UserId;
 use sottomano_panel_menus::panel_menus::menu_routing::PanelMenusMessage;
 use sottomano_panel_nodes::group_menus::group_menu_state::GroupMenuTopic;
 use sottomano_surfaces::{
@@ -59,7 +60,7 @@ fn session_indicators() -> [LoginSessionMessage; 2] {
         )))),
         LoginSessionMessage::Identity(Ok(Arc::new(SessionIdentity {
             user: "demo".to_owned(),
-            uid: 1000,
+            uid: UserId::try_from(1000_u32).unwrap(),
             seat: "seat0".to_owned(),
             virtual_terminal: VirtualTerminal::Console(
                 NonZeroU32::new(2).expect("the showcase console number is not zero"),

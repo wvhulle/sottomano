@@ -1,3 +1,4 @@
+use sottomano_ctl::system_ids::ProcessId;
 use tokio::fs;
 
 use super::{FocusedWindowOwner, MenuBarMatch};
@@ -82,7 +83,7 @@ pub(super) fn newest_dbusmenu_candidate(
 
 async fn dbusmenu_candidate_of_process(
     connection: &zbus::Connection,
-    process_id: u32,
+    process_id: ProcessId,
     registered_menu_bars: &[RegisteredMenuBar],
 ) -> DbusMenuCandidate {
     let registered_locations = registered_menu_bars
@@ -110,7 +111,7 @@ pub(super) fn window_protocol_of_executable(executable_name: &str) -> WindowProt
     }
 }
 
-async fn window_protocol_of_process(process_id: u32) -> WindowProtocol {
+async fn window_protocol_of_process(process_id: ProcessId) -> WindowProtocol {
     let Ok(executable_path) = fs::read_link(format!("/proc/{process_id}/exe")).await else {
         return WindowProtocol::Native;
     };

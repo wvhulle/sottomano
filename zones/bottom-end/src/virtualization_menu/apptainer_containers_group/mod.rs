@@ -4,6 +4,7 @@ use std::{
 };
 
 use iced::Subscription;
+use sottomano_ctl::system_ids::ProcessId;
 use sottomano_panel_nodes::group_indicators::process_usage_cells::{
     approximate_memory_text, uptime_entry,
 };
@@ -86,14 +87,16 @@ fn detailed_sections<Detail: Source>(
             approximate_memory_text(container.memory_in_use),
         )])
         .chain(uptime_entry(clock, container.started_at))
+        .chain(match &container.owner {
+            ContainerOwner::Account(account_name) => {
+                vec![LabeledValue::new("Owner", account_name.clone())]
+            }
+            ContainerOwner::UnnamedUid(owner_uid) => {
+                vec![LabeledValue::new("Owner", owner_uid.to_string())]
+            }
+            ContainerOwner::Unreadable => Vec::new(),
+        })
         .chain([
-            LabeledValue::new(
-                "Owner",
-                match &container.owner {
-                    ContainerOwner::Account(account_name) => account_name.clone(),
-                    ContainerOwner::UnnamedUid(owner_uid) => owner_uid.to_string(),
-                },
-            ),
             LabeledValue::new("Runtime", container.runtime_title.clone()),
             LabeledValue::new("PID", container.listing.runtime_pid.to_string()),
         ]);
@@ -107,7 +110,7 @@ impl ContainerFamily for ApptainerFamily {
     type Listings = FamilyListings<ApptainerContainerListing>;
     type Detail = FamilyDetails<ApptainerContainer>;
     type Member = ApptainerMember;
-    type PowerRequest = i32;
+    type PowerRequest = ProcessId;
 
     const FAMILY: IndicatorGroupFamily = IndicatorGroupFamily::ApptainerContainers;
     const POWER_HINTS: PowerHints = PowerHints {
@@ -186,12 +189,12 @@ impl ContainerFamily for ApptainerFamily {
         }
     }
 
-    fn member_power(member: &ApptainerMember) -> RowPower<i32> {
+    fn member_power(member: &ApptainerMember) -> RowPower<ProcessId> {
         RowPower::Stoppable(member.listing().runtime_pid)
     }
 
     fn stop(
-        runtime_pid: i32,
+        runtime_pid: ProcessId,
     ) -> impl Future<Output = Result<(), GuestPowerError>> + Send + 'static {
         ready(stop_apptainer_container(runtime_pid))
     }

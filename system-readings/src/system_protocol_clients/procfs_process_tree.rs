@@ -4,20 +4,22 @@ use std::{
     time::Instant,
 };
 
+use bytesize::ByteSize;
 use procfs::{
     WithCurrentSystemInfo,
     process::{Stat, all_processes},
 };
+use sottomano_ctl::system_ids::{ProcessId, ProcessParent};
 use uom::si::f64::Ratio;
 
 use crate::desktop_windows_apps::process_tree_inspection::CpuCapacity;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) struct ProcessSample {
-    pub pid: i32,
-    pub parent_pid: i32,
+    pub pid: ProcessId,
+    pub parent: ProcessParent,
     pub spent_ticks: u64,
-    pub resident_bytes: u64,
+    pub resident: ByteSize,
 }
 
 impl From<&Stat> for ProcessSample {
@@ -25,10 +27,10 @@ impl From<&Stat> for ProcessSample {
         let reaped_children_ticks =
             stat.cutime.max(0).unsigned_abs() + stat.cstime.max(0).unsigned_abs();
         Self {
-            pid: stat.pid,
-            parent_pid: stat.ppid,
+            pid: ProcessId::from(stat),
+            parent: ProcessParent::from(stat),
             spent_ticks: stat.utime + stat.stime + reaped_children_ticks,
-            resident_bytes: stat.rss_bytes().get(),
+            resident: ByteSize::b(stat.rss_bytes().get()),
         }
     }
 }
@@ -36,29 +38,31 @@ impl From<&Stat> for ProcessSample {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub(crate) struct ProcessTreeTotals {
     pub spent_ticks: u64,
-    pub resident_bytes: u64,
+    pub resident: ByteSize,
 }
 
 #[derive(Default)]
 pub(crate) struct ProcessTable {
-    samples_by_pid: HashMap<i32, ProcessSample>,
-    children_by_pid: HashMap<i32, Vec<i32>>,
-    pids_by_command_name: HashMap<String, Vec<i32>>,
+    samples_by_pid: HashMap<ProcessId, ProcessSample>,
+    children_by_pid: HashMap<ProcessId, Vec<ProcessId>>,
+    pids_by_command_name: HashMap<String, Vec<ProcessId>>,
 }
 
 impl FromIterator<ProcessSample> for ProcessTable {
     fn from_iter<Samples: IntoIterator<Item = ProcessSample>>(samples: Samples) -> Self {
-        let samples_by_pid: HashMap<i32, ProcessSample> = samples
+        let samples_by_pid: HashMap<ProcessId, ProcessSample> = samples
             .into_iter()
             .map(|sample| (sample.pid, sample))
             .collect();
         let children_by_pid = samples_by_pid.values().fold(
-            HashMap::<i32, Vec<i32>>::new(),
+            HashMap::<ProcessId, Vec<ProcessId>>::new(),
             |mut children_by_pid, sample| {
-                children_by_pid
-                    .entry(sample.parent_pid)
-                    .or_default()
-                    .push(sample.pid);
+                if let ProcessParent::Spawned(parent_pid) = sample.parent {
+                    children_by_pid
+                        .entry(parent_pid)
+                        .or_default()
+                        .push(sample.pid);
+                }
                 children_by_pid
             },
         );
@@ -87,12 +91,12 @@ impl ProcessTable {
             })
             .collect();
         let pids_by_command_name = stats.iter().fold(
-            HashMap::<String, Vec<i32>>::new(),
+            HashMap::<String, Vec<ProcessId>>::new(),
             |mut pids_by_command_name, stat| {
                 pids_by_command_name
                     .entry(stat.comm.clone())
                     .or_default()
-                    .push(stat.pid);
+                    .push(ProcessId::from(stat));
                 pids_by_command_name
             },
         );
@@ -102,19 +106,22 @@ impl ProcessTable {
         })
     }
 
-    pub fn pids_named(&self, command_name: &str) -> &[i32] {
+    pub fn pids_named(&self, command_name: &str) -> &[ProcessId] {
         self.pids_by_command_name
             .get(command_name)
             .map_or(&[], Vec::as_slice)
     }
 
-    pub fn tree_totals(&self, root_pid: i32) -> ProcessTreeTotals {
+    pub fn tree_totals(&self, root_pid: ProcessId) -> ProcessTreeTotals {
         self.forest_totals([root_pid])
     }
 
-    pub fn forest_totals(&self, root_pids: impl IntoIterator<Item = i32>) -> ProcessTreeTotals {
+    pub fn forest_totals(
+        &self,
+        root_pids: impl IntoIterator<Item = ProcessId>,
+    ) -> ProcessTreeTotals {
         let mut visited_pids = HashSet::new();
-        let mut pending_pids: Vec<i32> = root_pids.into_iter().collect();
+        let mut pending_pids: Vec<ProcessId> = root_pids.into_iter().collect();
         let mut totals = ProcessTreeTotals::default();
         while let Some(pid) = pending_pids.pop() {
             if !visited_pids.insert(pid) {
@@ -122,7 +129,7 @@ impl ProcessTable {
             }
             if let Some(sample) = self.samples_by_pid.get(&pid) {
                 totals.spent_ticks += sample.spent_ticks;
-                totals.resident_bytes += sample.resident_bytes;
+                totals.resident += sample.resident;
             }
             if let Some(children) = self.children_by_pid.get(&pid) {
                 pending_pids.extend(children);
@@ -231,10 +238,10 @@ mod tests {
 
     fn sample(pid: i32, parent_pid: i32, spent_ticks: u64, resident_bytes: u64) -> ProcessSample {
         ProcessSample {
-            pid,
-            parent_pid,
+            pid: ProcessId::try_from(pid).unwrap(),
+            parent: ProcessParent::Spawned(ProcessId::try_from(parent_pid).unwrap()),
             spent_ticks,
-            resident_bytes,
+            resident: ByteSize::b(resident_bytes),
         }
     }
 
@@ -242,7 +249,14 @@ mod tests {
     fn a_reaped_child_keeps_its_ticks_through_the_parent() {
         let before = ProcessTable::from_iter([sample(10, 1, 5, 100), sample(11, 10, 40, 200)]);
         let after = ProcessTable::from_iter([sample(10, 1, 5 + 40, 100)]);
-        assert!(after.tree_totals(10).spent_ticks >= before.tree_totals(10).spent_ticks);
+        assert!(
+            after
+                .tree_totals(ProcessId::try_from(10).unwrap())
+                .spent_ticks
+                >= before
+                    .tree_totals(ProcessId::try_from(10).unwrap())
+                    .spent_ticks
+        );
     }
 
     #[test]
@@ -253,10 +267,10 @@ mod tests {
             sample(30, 1, 3, 1000),
         ]);
         assert_eq!(
-            table.forest_totals([10, 11, 30]),
+            table.forest_totals([10, 11, 30].map(|pid| ProcessId::try_from(pid).unwrap())),
             ProcessTreeTotals {
                 spent_ticks: 15,
-                resident_bytes: 1300,
+                resident: ByteSize::b(1300),
             }
         );
     }

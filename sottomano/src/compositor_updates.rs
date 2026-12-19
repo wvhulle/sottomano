@@ -26,6 +26,7 @@ use sottomano_compositor_model::{
     compositor_window_facts::WindowPid,
     compositor_window_state::{CompositorChange, CompositorUpdate},
 };
+use sottomano_ctl::system_ids::ProcessId;
 use sottomano_panel_menus::{
     indicator_group_interaction::IndicatorGroupInteraction,
     panel_menus::menu_routing::PanelMenusMessage,
@@ -355,16 +356,12 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
     }
 
     fn report_window_pids_to_idle_group(&mut self) -> Task<Message> {
-        let window_pids: BTreeSet<u32> = self
+        let window_pids: BTreeSet<ProcessId> = self
             .compositor
             .windows
             .values()
             .filter_map(|window| match window.pid {
-                WindowPid::Reported(pid) => u32::try_from(pid)
-                    .inspect_err(|range_failure| {
-                        tracing::warn!(pid, error = %range_failure, "compositor window pid is negative");
-                    })
-                    .ok(),
+                WindowPid::Reported(pid) => Some(pid),
                 WindowPid::Unreported => None,
             })
             .collect();

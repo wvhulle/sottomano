@@ -3,6 +3,7 @@ use std::num::NonZeroU32;
 use chrono::{DateTime, Utc};
 use futures::{Stream, StreamExt, TryFutureExt, stream};
 use procfs::process::Process as Proc;
+use sottomano_ctl::system_ids::{ProcessId, UserId};
 use zbus::{OwnedObjectPath, proxy, proxy::CacheProperties};
 
 use crate::{
@@ -60,7 +61,7 @@ pub(crate) trait Session {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SessionIdentity {
     pub user: String,
-    pub uid: u32,
+    pub uid: UserId,
     pub seat: String,
     pub virtual_terminal: VirtualTerminal,
     pub login_manager: String,
@@ -141,7 +142,7 @@ async fn identity_changes(
         user: non_empty(session.name().await?).ok_or_else(|| {
             BusReadError::UnexpectedReply("logind session has no user name".to_owned())
         })?,
-        uid: session.user().await?.0,
+        uid: UserId::try_from(session.user().await?.0)?,
         seat: non_empty(session.seat().await?.0).ok_or_else(|| {
             BusReadError::UnexpectedReply("logind session has no seat".to_owned())
         })?,
@@ -189,7 +190,7 @@ async fn own_session(system: &zbus::Connection) -> Result<SessionProxy<'static>,
 pub struct SessionInfo {
     pub id: String,
     pub scope: String,
-    pub leader: u32,
+    pub leader: ProcessId,
     pub leader_name: LeaderName,
     pub greeter: GreeterProgram,
     pub state: String,
@@ -212,7 +213,7 @@ impl From<&SessionInfo> for SessionGreeter {
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SessionProcesses {
-    pub leader: u32,
+    pub leader: ProcessId,
     pub leader_name: LeaderName,
     pub scope: String,
 }
@@ -246,7 +247,7 @@ async fn session_changes(
     system_bus: SystemBus,
 ) -> Result<impl Stream<Item = Result<SessionInfo, BusReadError>> + Send, BusReadError> {
     let session = own_session(&system_bus.connection).await?;
-    let leader = session.leader().await?;
+    let leader = ProcessId::try_from(session.leader().await?)?;
     let info = SessionInfo {
         id: session.id().await?,
         scope: session.scope().await?,
@@ -289,13 +290,8 @@ async fn session_changes(
     }))
 }
 
-fn process_name(pid: u32) -> Option<String> {
-    let process_id = i32::try_from(pid)
-        .inspect_err(|range_failure| {
-            tracing::warn!("logind session leader pid {pid} out of range: {range_failure}");
-        })
-        .ok()?;
-    let process = Proc::new(process_id)
+fn process_name(pid: ProcessId) -> Option<String> {
+    let process = Proc::try_from(pid)
         .inspect_err(|proc_failure| {
             tracing::debug!("logind session leader {pid} unreadable: {proc_failure}");
         })

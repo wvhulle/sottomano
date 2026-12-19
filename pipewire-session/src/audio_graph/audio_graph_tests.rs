@@ -190,7 +190,7 @@ fn a_running_stream_linked_to_a_source_records_the_microphone() {
     graph.apply(GraphChange::from(Change::ClientKnown {
         id: GlobalId(80),
         client: KnownClient {
-            process: ProcessId(4242),
+            process: ProcessId::try_from(4242).unwrap(),
             application: ApplicationName::Named("Recorder".to_owned()),
         },
     }));
@@ -209,7 +209,7 @@ fn a_running_stream_linked_to_a_source_records_the_microphone() {
         },
     }));
 
-    assert!(captured_media(&graph, ProcessId(4242)).is_empty());
+    assert!(captured_media(&graph, ProcessId::try_from(4242).unwrap()).is_empty());
 
     graph.apply(GraphChange::from(Change::StreamActivityChanged {
         id: GlobalId(119),
@@ -217,17 +217,19 @@ fn a_running_stream_linked_to_a_source_records_the_microphone() {
     }));
 
     assert_eq!(
-        captured_media(&graph, ProcessId(4242)),
+        captured_media(&graph, ProcessId::try_from(4242).unwrap()),
         vec![CapturedMedium::Microphone]
     );
     assert_eq!(
-        graph.process_captures(ProcessId(4242)).application,
+        graph
+            .process_captures(ProcessId::try_from(4242).unwrap())
+            .application,
         ApplicationName::Named("Recorder".to_owned())
     );
 
     graph.apply(GraphChange::from(Change::ObjectRemoved(GlobalId(143))));
 
-    assert!(captured_media(&graph, ProcessId(4242)).is_empty());
+    assert!(captured_media(&graph, ProcessId::try_from(4242).unwrap()).is_empty());
 }
 
 #[test]
@@ -240,7 +242,7 @@ fn a_stream_recording_a_sink_monitor_is_no_microphone() {
     graph.apply(GraphChange::from(Change::StreamAdded {
         id: GlobalId(149),
         stream: recording_stream(
-            StreamOwner::Process(ProcessId(7)),
+            StreamOwner::Process(ProcessId::try_from(7).unwrap()),
             StreamFlow::AudioRecording,
         ),
     }));
@@ -256,7 +258,7 @@ fn a_stream_recording_a_sink_monitor_is_no_microphone() {
         stream_activity: running(),
     }));
 
-    assert!(captured_media(&graph, ProcessId(7)).is_empty());
+    assert!(captured_media(&graph, ProcessId::try_from(7).unwrap()).is_empty());
 }
 
 #[test]
@@ -285,7 +287,7 @@ fn video_producers_decide_between_camera_and_screen() {
         graph.apply(GraphChange::from(Change::StreamAdded {
             id: stream_id,
             stream: recording_stream(
-                StreamOwner::Process(ProcessId(9)),
+                StreamOwner::Process(ProcessId::try_from(9).unwrap()),
                 StreamFlow::VideoRecording,
             ),
         }));
@@ -303,7 +305,7 @@ fn video_producers_decide_between_camera_and_screen() {
     });
 
     assert_eq!(
-        captured_media(&graph, ProcessId(9)),
+        captured_media(&graph, ProcessId::try_from(9).unwrap()),
         vec![CapturedMedium::Camera, CapturedMedium::Screen]
     );
 }
@@ -314,7 +316,7 @@ fn a_running_stream_keeps_its_start_time() {
     graph.apply(GraphChange::from(Change::StreamAdded {
         id: GlobalId(1),
         stream: recording_stream(
-            StreamOwner::Process(ProcessId(3)),
+            StreamOwner::Process(ProcessId::try_from(3).unwrap()),
             StreamFlow::AudioRecording,
         ),
     }));

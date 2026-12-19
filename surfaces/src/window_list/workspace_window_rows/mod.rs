@@ -21,7 +21,7 @@ use sottomano_app_integration::{
     window_caption::WindowCaption,
 };
 use sottomano_compositor_model::compositor_window_facts::{Urgency, WindowAppId, WindowPid};
-use sottomano_ctl::browser_page_reports::{BrowserProcessId, BrowserTabId, TabCommand};
+use sottomano_ctl::browser_page_reports::{BrowserTabId, TabCommand};
 use sottomano_system_readings::{
     desktop_windows_apps::{
         kde_job_view_progress::{self, JobProgress},
@@ -114,13 +114,13 @@ pub enum WindowListMessage {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum AudioToggleTarget {
-    WindowProcess(i32),
+    WindowProcess(ProcessId),
     BrowserTab(TabCommandTarget),
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct TabCommandTarget {
-    pub browser_pid: BrowserProcessId,
+    pub browser_pid: ProcessId,
     pub tab_id: BrowserTabId,
     pub command: TabCommand,
 }
@@ -130,7 +130,7 @@ pub enum WindowListInteraction {
     ToggleAudio(AudioToggleTarget),
     CommandTab(TabCommandTarget),
     HoverCard(HoverCardMessage),
-    ProcessFoldToggled(i32),
+    ProcessFoldToggled(ProcessId),
     Drag(DragMessage),
 }
 
@@ -290,14 +290,12 @@ impl WindowList {
         let job_percent = app_id.and_then(|app_id| self.jobs.get(app_id));
         let process_audio = match window_entry.pid {
             WindowPid::Reported(pid) => sounds
-                .and_then(|sounds| sounds.graph.process_audio(ProcessId(pid)))
+                .and_then(|sounds| sounds.graph.process_audio(pid))
                 .map_or(WindowSound::Untracked, WindowSound::Tracked),
             WindowPid::Unreported => WindowSound::Untracked,
         };
         let process_spectra = match window_entry.pid {
-            WindowPid::Reported(pid) => {
-                sounds.and_then(|sounds| sounds.graph.process_spectra(ProcessId(pid)))
-            }
+            WindowPid::Reported(pid) => sounds.and_then(|sounds| sounds.graph.process_spectra(pid)),
             WindowPid::Unreported => None,
         };
         let process_spectrum = process_spectra.map_or(WaveformSpectrum::Uncaptured, |spectra| {
@@ -315,12 +313,10 @@ impl WindowList {
             | WindowCaption::Untitled => match window_entry.pid {
                 WindowPid::Reported(pid) => sounds.map_or_else(DeviceCaptures::default, |sounds| {
                     device_captures(&match sounds.camera_holders.get() {
-                        Some(camera_holders) => v4l2_camera_holders::process_captures(
-                            sounds.graph,
-                            camera_holders,
-                            ProcessId(pid),
-                        ),
-                        None => sounds.graph.process_captures(ProcessId(pid)),
+                        Some(camera_holders) => {
+                            v4l2_camera_holders::process_captures(sounds.graph, camera_holders, pid)
+                        }
+                        None => sounds.graph.process_captures(pid),
                     })
                 }),
                 WindowPid::Unreported => DeviceCaptures::default(),

@@ -1,6 +1,7 @@
 use std::{collections::HashMap, path::PathBuf};
 
 use procfs::{ProcError, process::Process};
+use sottomano_ctl::system_ids::ProcessId;
 
 use crate::{
     project_directory::project_relative_directory,
@@ -39,7 +40,7 @@ pub struct ReportedShell {
 #[derive(Debug, Clone, Default)]
 pub struct ShellReports {
     pub home: PathBuf,
-    pub by_shell: HashMap<i32, ReportedShell>,
+    pub by_shell: HashMap<ProcessId, ReportedShell>,
 }
 
 impl WorkingLocation {
@@ -75,22 +76,22 @@ impl ForegroundActivity {
 impl ShellReports {
     pub fn forget_exited_shells(&mut self) {
         self.by_shell
-            .retain(|&shell_pid, _| match Process::new(shell_pid) {
+            .retain(|&shell_pid, _| match Process::try_from(shell_pid) {
                 Ok(_) => true,
                 Err(ProcError::NotFound(_)) => false,
                 Err(lookup_failure) => {
-                    tracing::debug!(shell_pid, error = %lookup_failure, "reported shell is unreadable");
+                    tracing::debug!(shell_pid = %shell_pid, error = %lookup_failure, "reported shell is unreadable");
                     true
                 }
             });
     }
 
     #[must_use]
-    pub fn terminal_label(&self, shell_pid: i32) -> Option<TerminalShellLabel> {
+    pub fn terminal_label(&self, shell_pid: ProcessId) -> Option<TerminalShellLabel> {
         Some(self.by_shell.get(&shell_pid)?.label.clone())
     }
 
-    pub fn record(&mut self, shell_pid: i32, report: ShellReport) {
+    pub fn record(&mut self, shell_pid: ProcessId, report: ShellReport) {
         let foreground_activity = match &report.activity {
             ShellActivity::AtPrompt => ForegroundActivity::ShellPrompt {
                 shell_name: report.shell.clone(),
@@ -148,6 +149,8 @@ fn destination_host(arguments: &[&str]) -> Option<String> {
 mod tests {
     use std::path::PathBuf;
 
+    use sottomano_ctl::system_ids::ProcessId;
+
     use super::{ForegroundActivity, ShellReports, WorkingLocation};
     use crate::terminal::shell_reports::{ShellActivity, ShellReport};
 
@@ -159,7 +162,7 @@ mod tests {
             ..ShellReports::default()
         };
         shell_reports.record(
-            SHELL_PID,
+            ProcessId::try_from(SHELL_PID).unwrap(),
             ShellReport {
                 shell: "nu".to_owned(),
                 cwd: PathBuf::from("/home/user/project"),
@@ -172,7 +175,7 @@ mod tests {
     #[test]
     fn a_shell_at_its_prompt_is_labelled_with_the_shell() {
         let label = reports_with(ShellActivity::AtPrompt)
-            .terminal_label(SHELL_PID)
+            .terminal_label(ProcessId::try_from(SHELL_PID).unwrap())
             .unwrap();
         assert_eq!(label.foreground_activity.program_name(), Some("nu"));
         assert!(matches!(
@@ -186,7 +189,7 @@ mod tests {
         let label = reports_with(ShellActivity::Running {
             command_line: "cargo test --workspace".to_owned(),
         })
-        .terminal_label(SHELL_PID)
+        .terminal_label(ProcessId::try_from(SHELL_PID).unwrap())
         .unwrap();
         assert_eq!(
             label.foreground_activity,
@@ -202,7 +205,7 @@ mod tests {
         let label = reports_with(ShellActivity::Running {
             command_line: "ssh -p 2222 admin@build-box".to_owned(),
         })
-        .terminal_label(SHELL_PID)
+        .terminal_label(ProcessId::try_from(SHELL_PID).unwrap())
         .unwrap();
         assert_eq!(
             label.working_location,
@@ -213,7 +216,7 @@ mod tests {
     #[test]
     fn an_unreported_shell_has_no_label() {
         assert_eq!(
-            reports_with(ShellActivity::AtPrompt).terminal_label(7),
+            reports_with(ShellActivity::AtPrompt).terminal_label(ProcessId::try_from(7).unwrap()),
             None
         );
     }

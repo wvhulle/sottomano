@@ -1,4 +1,5 @@
 use procfs::process::{Process as Proc, Stat};
+use sottomano_ctl::system_ids::{ProcessId, ProcessParent};
 use tokio::task::spawn_blocking;
 
 use crate::{
@@ -28,14 +29,14 @@ impl InhibitorAppNames {
     }
 
     #[must_use]
-    pub fn process_app_name(&self, pid: u32) -> Option<String> {
+    pub fn process_app_name(&self, pid: ProcessId) -> Option<String> {
         let process = readable_process(pid)?;
-        self.scope_app_name(process.pid, &process)
+        self.scope_app_name(ProcessId::from(&process), &process)
             .or_else(|| own_process_name(&process))
     }
 
     #[must_use]
-    pub fn lock_holder_app_name(&self, stated_name: &str, pid: u32) -> String {
+    pub fn lock_holder_app_name(&self, stated_name: &str, pid: ProcessId) -> String {
         match stated_name_kind(stated_name, pid) {
             StatedNameKind::RuntimeOnly => self
                 .process_app_name(pid)
@@ -44,13 +45,14 @@ impl InhibitorAppNames {
         }
     }
 
-    fn scope_app_name(&self, process_id: i32, process: &Proc) -> Option<String> {
+    fn scope_app_name(&self, process_id: ProcessId, process: &Proc) -> Option<String> {
         let CgroupScope::Unit(own_scope) = launch(process_id)?.scope else {
             return None;
         };
-        let parent_id = logged_process_stat(process)?.ppid;
-        if launch(parent_id)
-            .is_some_and(|parent| parent.scope == CgroupScope::Unit(own_scope.clone()))
+        if let ProcessParent::Spawned(parent_id) =
+            ProcessParent::from(&logged_process_stat(process)?)
+            && launch(parent_id)
+                .is_some_and(|parent| parent.scope == CgroupScope::Unit(own_scope.clone()))
         {
             return None;
         }
@@ -72,13 +74,8 @@ fn own_process_name(process: &Proc) -> Option<String> {
     binary_name(process).or_else(|| non_empty(logged_process_stat(process)?.comm))
 }
 
-fn readable_process(pid: u32) -> Option<Proc> {
-    let process_id = i32::try_from(pid)
-        .inspect_err(|range_failure| {
-            tracing::warn!("inhibitor app names: pid {pid} out of range: {range_failure}");
-        })
-        .ok()?;
-    Proc::new(process_id)
+fn readable_process(pid: ProcessId) -> Option<Proc> {
+    Proc::try_from(pid)
         .inspect_err(|proc_failure| {
             tracing::debug!("inhibitor app names: process {pid} unreadable: {proc_failure}");
         })
@@ -103,7 +100,7 @@ enum StatedNameKind {
     AppName,
 }
 
-fn stated_name_kind(stated_name: &str, pid: u32) -> StatedNameKind {
+fn stated_name_kind(stated_name: &str, pid: ProcessId) -> StatedNameKind {
     let runtime_only = stated_name.is_empty()
         || readable_process(pid).is_some_and(|process| {
             let comm = logged_process_stat(&process).map(|stat| stat.comm);

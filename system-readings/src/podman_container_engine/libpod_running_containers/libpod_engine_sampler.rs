@@ -5,6 +5,7 @@ use std::{
 };
 
 use bytesize::ByteSize;
+use sottomano_ctl::system_ids::ProcessId;
 
 use super::{
     ContainerCiIdentity, ContainerPhase, ContainerSelection, EngineContainers, EngineListing,
@@ -14,6 +15,7 @@ use super::{
 };
 use crate::{
     blocking_background_work::blocking_poll,
+    container_runtime_facts::ContainerInitProcess,
     podman_container_engine::{
         libpod_inspect_ci_identity::{WoodpeckerStepIdentity, fetch_woodpecker_step_identity},
         procfs_conmon_sessions::ConmonSessions,
@@ -28,7 +30,7 @@ use crate::{
 pub(crate) struct HostProcesses {
     pub(super) process_table: ProcessTable,
     pub(super) conmon_sessions: ConmonSessions,
-    pub(super) cgroup_memory_of: fn(u32) -> Option<ByteSize>,
+    pub(super) cgroup_memory_of: fn(ProcessId) -> Option<ByteSize>,
 }
 
 impl HostProcesses {
@@ -43,19 +45,17 @@ impl HostProcesses {
     }
 
     fn container_memory(&self, container: &ListedContainer, totals: ProcessTreeTotals) -> ByteSize {
-        u32::try_from(container.pid)
-            .inspect_err(|conversion_failure| {
-                tracing::debug!(pid = container.pid, %conversion_failure, "container pid is not a process id");
-            })
-            .ok()
-            .and_then(self.cgroup_memory_of)
-            .unwrap_or(ByteSize::b(totals.resident_bytes))
+        match container.init_process {
+            ContainerInitProcess::Running(init_pid) => (self.cgroup_memory_of)(init_pid),
+            ContainerInitProcess::Absent => None,
+        }
+        .unwrap_or(totals.resident)
     }
 
     fn container_totals(&self, container: &ListedContainer) -> ProcessTreeTotals {
         self.process_table.forest_totals(
             self.conmon_sessions
-                .measured_roots(&container.id, container.pid),
+                .measured_roots(&container.id, container.init_process),
         )
     }
 }

@@ -1,7 +1,7 @@
 use std::path::PathBuf;
 
 pub use sottomano_ctl::terminal_command_reports::FinishedCommand;
-use sottomano_ctl::{browser_page_reports::BrowserProcessId, terminal_command_reports::ShellPlace};
+use sottomano_ctl::{system_ids::ProcessId, terminal_command_reports::ShellPlace};
 
 use crate::browser::firefox::firefox_tabs::FirefoxTab;
 
@@ -21,18 +21,18 @@ pub struct ShellReport {
 #[derive(Debug, Clone)]
 pub enum ShellIntegrationEvent {
     Reported {
-        shell_pid: i32,
+        shell_pid: ProcessId,
         report: ShellReport,
     },
     CommandFinished {
-        shell_pid: i32,
+        shell_pid: ProcessId,
         report: ShellReport,
         finished: FinishedCommand,
     },
     TerminalRequested,
     BrowserRequested,
     FirefoxTabsReported {
-        browser_pid: BrowserProcessId,
+        browser_pid: ProcessId,
         tabs: Vec<FirefoxTab>,
     },
     MenuHints(MenuHintRequest),

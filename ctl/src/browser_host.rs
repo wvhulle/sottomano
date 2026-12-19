@@ -1,15 +1,16 @@
 use std::{
     io::{self, ErrorKind},
-    os::unix::process::parent_id,
     pin::pin,
 };
 
 use futures::StreamExt;
+use rustix::process::getppid;
 use sottomano_ctl::{
     browser_page_reports::{
-        BrowserDownloadId, BrowserPageReportsProxy, BrowserProcessId, DownloadStage,
-        ExtensionFrame, HostFrame, TabCommandRequestedStream,
+        BrowserDownloadId, BrowserPageReportsProxy, DownloadStage, ExtensionFrame, HostFrame,
+        TabCommandRequestedStream,
     },
+    system_ids::ProcessId,
     window_notifications::{
         BodyFormat, FocusedWindowPolicy, NotificationSeverity, NotifyRequest, SenderBinding,
         ToastCategory, ToastProgress, ToastReply, ToastSound, ToastTag, ToastWindowTarget,
@@ -31,6 +32,8 @@ enum BrowserHostFailure {
     Frame(#[from] serde_json::Error),
     #[error("native messaging frame of {0} bytes does not fit in memory")]
     OversizedFrame(u32),
+    #[error("started without a parent browser")]
+    Orphaned,
 }
 
 enum ExtensionInput {
@@ -164,7 +167,7 @@ async fn forward_extension_frames(
 
 async fn relay_tab_commands(
     tab_commands: TabCommandRequestedStream,
-    browser_pid: BrowserProcessId,
+    browser_pid: ProcessId,
 ) -> Result<(), BrowserHostFailure> {
     let mut output = stdout();
     let mut tab_commands = pin!(tab_commands);
@@ -196,7 +199,9 @@ async fn main() -> Result<(), BrowserHostFailure> {
         .cache_properties(CacheProperties::No)
         .build()
         .await?;
-    let browser_pid = BrowserProcessId(parent_id().cast_signed());
+    let Some(browser_pid) = getppid().map(ProcessId::from) else {
+        return Err(BrowserHostFailure::Orphaned);
+    };
     let tab_commands = page_reports.receive_tab_command_requested().await?;
     tokio::select! {
         forwarded = forward_extension_frames(&page_reports, &notifications) => forwarded,
@@ -249,7 +254,7 @@ mod tests {
         assert_eq!(
             frame,
             ExtensionFrame::Download {
-                download_id: BrowserDownloadId(3),
+                download_id: BrowserDownloadId::from(3),
                 file_name: "a.iso".to_owned(),
                 stage: DownloadStage::Failed {
                     failure_reason: "NETWORK_FAILED".to_owned(),
@@ -273,7 +278,7 @@ mod tests {
         write_host_frame(
             &mut written,
             &HostFrame::TabCommand {
-                tab_id: BrowserTabId(4),
+                tab_id: BrowserTabId::from(4),
                 command: TabCommand::Mute,
             },
         )
@@ -287,8 +292,12 @@ mod tests {
 
     #[test]
     fn download_toasts_share_one_tag_per_download() {
-        let started = download_toast(BrowserDownloadId(9), "a.iso", &DownloadStage::Started);
-        let finished = download_toast(BrowserDownloadId(9), "a.iso", &DownloadStage::Finished);
+        let started = download_toast(BrowserDownloadId::from(9), "a.iso", &DownloadStage::Started);
+        let finished = download_toast(
+            BrowserDownloadId::from(9),
+            "a.iso",
+            &DownloadStage::Finished,
+        );
         assert_eq!(started.tag, finished.tag);
     }
 }
