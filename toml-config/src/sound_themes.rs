@@ -359,13 +359,17 @@ impl error::Error for SoundThemeError {}
 
 #[cfg(test)]
 mod tests {
-    use std::{env, fs, path::PathBuf, process};
+    use std::{env, fs, path::PathBuf};
+
+    use sottomano_ctl::system_ids::ProcessId;
 
     use super::{SoundThemeError, SoundThemeSearch};
 
     fn theme_tree(test_name: &str) -> PathBuf {
-        let data_dir =
-            env::temp_dir().join(format!("sottomano-sounds-{test_name}-{}", process::id()));
+        let data_dir = env::temp_dir().join(format!(
+            "sottomano-sounds-{test_name}-{}",
+            ProcessId::current()
+        ));
         let _ = fs::remove_dir_all(&data_dir);
         let themes = [
             (

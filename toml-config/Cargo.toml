@@ -17,3 +17,6 @@ serde.workspace = true
 toml.workspace = true
 tracing.workspace = true
 ttf-parser = "0.25.1"
+
+[dev-dependencies]
+sottomano-ctl = { path = "../ctl" }

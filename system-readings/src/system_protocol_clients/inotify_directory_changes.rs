@@ -306,15 +306,16 @@ fn symlink_steps(path: &Path, steps: &mut Vec<NamedEntry>) {
 
 #[cfg(test)]
 mod tests {
-    use std::{env, fs, os::unix::fs::symlink, path::PathBuf, pin::pin, process, time::Duration};
+    use std::{env, fs, os::unix::fs::symlink, path::PathBuf, pin::pin, time::Duration};
 
     use futures::StreamExt;
+    use sottomano_ctl::system_ids::ProcessId;
     use tokio::time::timeout;
 
     use super::{WatchTarget, armed_watch};
 
     fn scratch_directory(test: &str) -> PathBuf {
-        let directory = env::temp_dir().join(format!("sottomano-{test}-{}", process::id()));
+        let directory = env::temp_dir().join(format!("sottomano-{test}-{}", ProcessId::current()));
         fs::create_dir_all(&directory).unwrap();
         directory
     }

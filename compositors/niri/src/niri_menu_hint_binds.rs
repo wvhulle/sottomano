@@ -1,7 +1,10 @@
-use std::{env::temp_dir, process};
+use std::env::temp_dir;
 
-use sottomano_compositor_model::compositor_styling_model::{
-    MENU_HINTS_HIDE, MENU_HINTS_SHOW, MenuHintTrigger, ModifierBindSupport,
+use sottomano_compositor_model::{
+    compositor_styling_model::{
+        MENU_HINTS_HIDE, MENU_HINTS_SHOW, MenuHintTrigger, ModifierBindSupport,
+    },
+    compositor_window_facts::ProcessId,
 };
 use tokio::{fs, process::Command};
 
@@ -37,7 +40,7 @@ pub(crate) fn menu_hint_binds(
 pub(crate) async fn niri_modifier_bind_support() -> ModifierBindSupport {
     let probe_path = temp_dir().join(format!(
         "sottomano-modifier-hold-probe-{}.kdl",
-        process::id()
+        ProcessId::current()
     ));
     if let Err(write_error) = fs::write(
         &probe_path,

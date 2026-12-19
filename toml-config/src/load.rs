@@ -265,12 +265,14 @@ pub fn config_home() -> PathBuf {
 
 #[cfg(test)]
 mod tests {
-    use std::{env, fs, process};
+    use std::{env, fs};
+
+    use sottomano_ctl::system_ids::ProcessId;
 
     use super::{ConfigFile, LoadError, UserConfig, default_config_toml};
 
     fn file_containing(test: &str, toml: &str) -> ConfigFile {
-        let directory = env::temp_dir().join(format!("sottomano-{test}-{}", process::id()));
+        let directory = env::temp_dir().join(format!("sottomano-{test}-{}", ProcessId::current()));
         fs::create_dir_all(&directory).unwrap();
         fs::write(directory.join("sottomano.toml"), toml).unwrap();
         ConfigFile::in_config_home(&directory)

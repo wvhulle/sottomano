@@ -1,4 +1,10 @@
 disallowed-methods = [
+  { path = "procfs::process::Process::new", reason = "a raw integer can name any process; build the handle from a ProcessId with Process::try_from" },
+  { path = "std::process::id", reason = "the current process id comes typed from ProcessId::current" },
+  { path = "std::os::unix::process::parent_id", reason = "the parent process id comes typed from ProcessParent, read through rustix getppid" },
+  { path = "rustix::process::Pid::from_raw", reason = "process ids enter through ProcessId's From and TryFrom conversions in sottomano-ctl" },
+  { path = "rustix::process::Pid::as_raw_pid", reason = "a raw pid loses its meaning; convert a ProcessId with From only where an external API needs the integer" },
+  { path = "rustix::process::Uid::as_raw", reason = "a raw uid loses its meaning; convert a UserId with From only where an external API needs the integer" },
   { path = "iced_core::renderer::Renderer::with_translation", reason = "shifting content only while drawing leaves its layout bounds, and so anchors, at the unshifted position; move the child node in layout instead" },
   { path = "iced_widget::helpers::scrollable", reason = "scrollable translates content only while drawing, so anchors inside it are off by the scroll offset" },
   { path = "std::time::Instant::now", reason = "widgets receive the time as an argument from the program that renders them" },

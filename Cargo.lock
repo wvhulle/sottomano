@@ -6492,6 +6492,7 @@ dependencies = [
  "jiff",
  "rust_decimal",
  "serde",
+ "sottomano-ctl",
  "toml",
  "tracing",
  "ttf-parser",

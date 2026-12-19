@@ -190,14 +190,16 @@ impl Base16Schemes {
 
 #[cfg(test)]
 mod tests {
-    use std::{env, fmt::Write, fs, process};
+    use std::{env, fmt::Write, fs};
+
+    use sottomano_ctl::system_ids::ProcessId;
 
     use super::Base16Schemes;
     use crate::theme::palette::Palette;
 
     #[test]
     fn a_base16_scheme_pair_gives_a_dark_and_a_light_palette() {
-        let scheme_dir = env::temp_dir().join(format!("sottomano-base16-{}", process::id()));
+        let scheme_dir = env::temp_dir().join(format!("sottomano-base16-{}", ProcessId::current()));
         fs::create_dir_all(&scheme_dir).unwrap();
         let slot_lines = |background: &str| {
             [

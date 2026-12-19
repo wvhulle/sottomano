@@ -98,8 +98,9 @@ pub fn sound_choice(
 
 #[cfg(test)]
 mod tests {
-    use std::{collections::BTreeMap, env, fs, path::PathBuf, process};
+    use std::{collections::BTreeMap, env, fs, path::PathBuf};
 
+    use sottomano_ctl::system_ids::ProcessId;
     use sottomano_toml_config::{
         event_sounds::EventSound, sound_themes::SoundThemeSearch,
         toast_sound_palette::built_in_sound_names,
@@ -108,8 +109,10 @@ mod tests {
     use super::*;
 
     fn installed_theme(test_name: &str) -> PathBuf {
-        let data_dir =
-            env::temp_dir().join(format!("sottomano-policy-{test_name}-{}", process::id()));
+        let data_dir = env::temp_dir().join(format!(
+            "sottomano-policy-{test_name}-{}",
+            ProcessId::current()
+        ));
         let stereo_dir = data_dir.join("sounds/fixture/stereo");
         fs::create_dir_all(&stereo_dir).unwrap();
         fs::write(

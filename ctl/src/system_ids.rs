@@ -4,7 +4,7 @@ use procfs::{
     ProcError,
     process::{Process, Stat, Status},
 };
-use rustix::process::{Pid, Uid};
+use rustix::process::{Pid, Uid, getpid};
 use serde::{Deserialize, Deserializer, Serialize, Serializer, de};
 use zbus::{Signature, zvariant::Type};
 
@@ -13,6 +13,15 @@ pub struct ProcessId(Pid);
 
 impl ProcessId {
     #[must_use]
+    pub fn current() -> Self {
+        ProcessId(getpid())
+    }
+
+    #[must_use]
+    #[expect(
+        clippy::disallowed_methods,
+        reason = "ProcessId and UserId own the conversion between typed and raw kernel ids"
+    )]
     pub const fn known(kernel_pid: i32) -> Self {
         match Pid::from_raw(kernel_pid) {
             Some(process) => ProcessId(process),
@@ -42,6 +51,10 @@ pub enum ProcessParent {
 impl TryFrom<i32> for ProcessId {
     type Error = NotAProcessId;
 
+    #[expect(
+        clippy::disallowed_methods,
+        reason = "ProcessId and UserId own the conversion between typed and raw kernel ids"
+    )]
     fn try_from(raw_pid: i32) -> Result<Self, NotAProcessId> {
         if raw_pid < 0 {
             return Err(NotAProcessId(raw_pid.into()));
@@ -103,12 +116,20 @@ impl From<ProcessId> for Pid {
 }
 
 impl From<ProcessId> for i32 {
+    #[expect(
+        clippy::disallowed_methods,
+        reason = "ProcessId and UserId own the conversion between typed and raw kernel ids"
+    )]
     fn from(process: ProcessId) -> Self {
         process.0.as_raw_pid()
     }
 }
 
 impl From<ProcessId> for u32 {
+    #[expect(
+        clippy::disallowed_methods,
+        reason = "ProcessId and UserId own the conversion between typed and raw kernel ids"
+    )]
     fn from(process: ProcessId) -> Self {
         process.0.as_raw_pid().cast_unsigned()
     }
@@ -117,12 +138,20 @@ impl From<ProcessId> for u32 {
 impl TryFrom<ProcessId> for Process {
     type Error = ProcError;
 
+    #[expect(
+        clippy::disallowed_methods,
+        reason = "ProcessId and UserId own the conversion between typed and raw kernel ids"
+    )]
     fn try_from(process: ProcessId) -> Result<Self, ProcError> {
         Process::new(process.0.as_raw_pid())
     }
 }
 
 impl Ord for ProcessId {
+    #[expect(
+        clippy::disallowed_methods,
+        reason = "ProcessId and UserId own the conversion between typed and raw kernel ids"
+    )]
     fn cmp(&self, other: &Self) -> Ordering {
         self.0.as_raw_pid().cmp(&other.0.as_raw_pid())
     }
@@ -149,6 +178,10 @@ impl fmt::Display for ProcessId {
 }
 
 impl Serialize for ProcessId {
+    #[expect(
+        clippy::disallowed_methods,
+        reason = "ProcessId and UserId own the conversion between typed and raw kernel ids"
+    )]
     fn serialize<Wire: Serializer>(&self, serializer: Wire) -> Result<Wire::Ok, Wire::Error> {
         serializer.serialize_i32(self.0.as_raw_pid())
     }
@@ -222,12 +255,20 @@ impl From<UserId> for Uid {
 }
 
 impl From<UserId> for u32 {
+    #[expect(
+        clippy::disallowed_methods,
+        reason = "ProcessId and UserId own the conversion between typed and raw kernel ids"
+    )]
     fn from(user: UserId) -> Self {
         user.0.as_raw()
     }
 }
 
 impl Ord for UserId {
+    #[expect(
+        clippy::disallowed_methods,
+        reason = "ProcessId and UserId own the conversion between typed and raw kernel ids"
+    )]
     fn cmp(&self, other: &Self) -> Ordering {
         self.0.as_raw().cmp(&other.0.as_raw())
     }
