@@ -58,6 +58,29 @@ impl<S: PushedSource> LatestSourceValue<S> {
     }
 }
 
+impl<S: PushedSource + Clone + Default> LatestSourceValue<S> {
+    pub fn receive_pushed_change<Outcome>(
+        &mut self,
+        change: impl FnOnce(&mut S) -> Outcome,
+    ) -> Outcome {
+        let mut value = match take(self) {
+            LatestSourceValue::Current { value, .. } | LatestSourceValue::Stale { value, .. } => {
+                value
+            }
+            LatestSourceValue::Awaiting
+            | LatestSourceValue::InputsMissing
+            | LatestSourceValue::Absent(_)
+            | LatestSourceValue::Failed(_) => Arc::default(),
+        };
+        let outcome = change(Arc::make_mut(&mut value));
+        *self = LatestSourceValue::Current {
+            value,
+            badge: SectionBadge::Push,
+        };
+        outcome
+    }
+}
+
 impl<S: PushPolledSource> LatestSourceValue<S> {
     pub fn receive_push_polled(&mut self, outcome: Result<Arc<S>, S::SourceError>, clock: Clock) {
         *self = take(self).received(outcome, |value| match value.sampling_need() {

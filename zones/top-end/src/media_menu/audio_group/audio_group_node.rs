@@ -1,4 +1,4 @@
-use std::{borrow::Cow, rc::Rc, sync::Arc};
+use std::{borrow::Cow, rc::Rc};
 
 use corredo::popovers::{MenuRow, MenuRowContent};
 use iced::{
@@ -13,41 +13,39 @@ use sottomano_panel_nodes::group_indicators::{
     slider_control::ControlMessage,
 };
 use sottomano_surfaces::{
-    background_runtime::clock::Clock, hover_cards::MouseGesture,
+    background_runtime::clock::Clock,
+    hover_cards::{MouseGesture, latest_source_value::LatestSourceValue},
     notification_toasts::announced_change::ControlKind,
     shell_theme::menu_row_metrics::menu_metrics,
 };
-use sottomano_system_readings::media_playback_audio::pipewire_audio::{
-    self, AudioConnectError, AudioEvent, Peaks, WindowSpectrumCapture,
-};
-use sottomano_toml_config::{Config, element_visibility::ElementVisibility};
+use sottomano_system_readings::media_playback_audio::pipewire_audio::AudioGraph;
+use sottomano_toml_config::Config;
 
 use super::{
-    AudioGroup, AudioMessage, ChannelVolumeMessage, PipewireCommandLink,
-    channel_level_control::{audio_output_icon, feed},
-    channel_message,
+    AudioGroup, AudioMessage, ChannelVolumeMessage, channel_message, presence_of_audio_connection,
 };
+use crate::media_menu::audio_session::AudioSession;
 
 impl PanelNode for AudioGroup {
     type Message = AudioMessage;
-    type FromParent<'parent> = ();
-    type ParentState<'parent> = ();
+    type FromParent<'parent> = &'parent LatestSourceValue<AudioGraph>;
+    type ParentState<'parent> = &'parent AudioSession;
 
     fn view<'node>(
         &'node self,
         config: &'node Config,
         clock: Clock,
         placement: DrawPlacement,
-        _from_parent: Self::FromParent<'node>,
+        audio: Self::FromParent<'node>,
         _parent_state: Self::ParentState<'node>,
     ) -> Element<'node, AudioMessage> {
         match placement {
             DrawPlacement::MenuHeader(layout) | DrawPlacement::MenuRow(layout) => self
-                .gestures(config, ())
+                .gestures(config, audio)
                 .menu_row(MenuRow::new(
                     MenuRowContent::new(self.name().to_string())
-                        .icon(move |_engagement| self.icon_view(config))
-                        .value(self.headline_view(config))
+                        .icon(move |_engagement| self.icon_view(config, audio))
+                        .value(self.headline_view(config, audio))
                         .toggles(self.state.toggles(config)),
                 ))
                 .view(layout, menu_metrics(config)),
@@ -56,36 +54,36 @@ impl PanelNode for AudioGroup {
                     pin == PinState::Pinned && presence == Presence::Listed
                 };
                 let headline = (self.state.pin == PinState::Pinned).then(|| {
-                    PanelItem::new(self.icon_view(config))
-                        .value(self.headline_view(config))
-                        .pressed_by(self.gestures(config, ()))
+                    PanelItem::new(self.icon_view(config, audio))
+                        .value(self.headline_view(config, audio))
+                        .pressed_by(self.gestures(config, audio))
                         .group_view(&self.state, config)
                 });
                 let connection = pinned_and_listed(
                     self.audio_connection.state.effective_pin(&self.state),
-                    self.presence_of_audio_connection(),
+                    presence_of_audio_connection(audio),
                 )
                 .then(|| {
                     self.audio_connection
-                        .view(config, clock, placement, &self.audio, &self.state)
+                        .view(config, clock, placement, audio, &self.state)
                         .map(AudioMessage::AudioConnection)
                 });
                 let speaker = pinned_and_listed(
                     self.speaker.state.effective_pin(&self.state),
-                    self.speaker.presence(&self.audio),
+                    self.speaker.presence(audio),
                 )
                 .then(|| {
                     self.speaker
-                        .view(config, clock, placement, &self.audio, &self.state)
+                        .view(config, clock, placement, audio, &self.state)
                         .map(AudioMessage::Speaker)
                 });
                 let microphone = pinned_and_listed(
                     self.microphone.state.effective_pin(&self.state),
-                    self.microphone.presence(&self.audio),
+                    self.microphone.presence(audio),
                 )
                 .then(|| {
                     self.microphone
-                        .view(config, clock, placement, &self.audio, &self.state)
+                        .view(config, clock, placement, audio, &self.state)
                         .map(AudioMessage::Microphone)
                 });
                 Row::with_children(
@@ -98,19 +96,22 @@ impl PanelNode for AudioGroup {
                 .align_y(Alignment::Center)
                 .into()
             }
-            DrawPlacement::Handle(_) => row![self.icon_view(config), self.headline_view(config)]
-                .spacing(config.theme.spacing.item_gap)
-                .align_y(Alignment::Center)
-                .into(),
+            DrawPlacement::Handle(_) => row![
+                self.icon_view(config, audio),
+                self.headline_view(config, audio)
+            ]
+            .spacing(config.theme.spacing.item_gap)
+            .align_y(Alignment::Center)
+            .into(),
         }
     }
 
     fn gestures<'node>(
         &'node self,
         _config: &'node Config,
-        _from_parent: Self::FromParent<'node>,
+        audio: Self::FromParent<'node>,
     ) -> NodeGestures<'node, AudioMessage> {
-        match self.speaker.presence(&self.audio) {
+        match self.speaker.presence(audio) {
             Presence::Listed => NodeGestures {
                 gestures: vec![NodeGesture {
                     gesture: MouseGesture::Scroll,
@@ -129,52 +130,18 @@ impl PanelNode for AudioGroup {
         message: AudioMessage,
         config: &Config,
         clock: Clock,
-        _parent_state: Self::ParentState<'_>,
+        audio_session: Self::ParentState<'_>,
     ) -> NodeAction<AudioMessage> {
         match message {
-            AudioMessage::Connected(commands) => {
-                self.command_link = PipewireCommandLink::Connected(commands);
-                self.meter(Peaks::default());
-                NodeAction::None
-            }
-            AudioMessage::Sampled(audio_state) => {
-                feed(&mut self.speaker.slider, &audio_state.sink);
-                feed(&mut self.microphone.slider, &audio_state.source);
-                self.speaker
-                    .slider
-                    .set_icon(audio_output_icon(&audio_state));
-                self.audio.receive_pushed(Ok(Arc::new(audio_state)));
-                self.raised_levels(config, clock)
-            }
-            AudioMessage::Peaks(peaks) => {
-                self.meter(peaks);
-                NodeAction::None
-            }
-            AudioMessage::WindowSpectra(window_spectra) => {
-                self.window_spectra = window_spectra;
-                NodeAction::None
-            }
-            AudioMessage::Disconnected => {
-                self.command_link = PipewireCommandLink::Disconnected;
-                self.window_spectra = Arc::default();
-                self.audio
-                    .receive_pushed(Err(AudioConnectError::Disconnected));
-                NodeAction::None
-            }
-            AudioMessage::ConnectFailed(connect_failure) => {
-                self.command_link = PipewireCommandLink::Disconnected;
-                self.audio.receive_pushed(Err(connect_failure));
-                NodeAction::None
-            }
             AudioMessage::AudioConnection(message) => self
                 .audio_connection
                 .update(message, config, clock, &self.state)
                 .map(AudioMessage::AudioConnection),
             AudioMessage::Speaker(ChannelVolumeMessage::Control(control_message)) => {
-                self.channel_control(ControlKind::Sink, control_message)
+                self.channel_control(ControlKind::Sink, control_message, audio_session)
             }
             AudioMessage::Microphone(ChannelVolumeMessage::Control(control_message)) => {
-                self.channel_control(ControlKind::Source, control_message)
+                self.channel_control(ControlKind::Source, control_message, audio_session)
             }
             AudioMessage::Speaker(message) => self
                 .speaker
@@ -213,24 +180,9 @@ impl PanelNode for AudioGroup {
 
     fn subscription(
         &self,
-        config: &Config,
-        _parent_state: Self::ParentState<'_>,
+        _config: &Config,
+        _audio_session: Self::ParentState<'_>,
     ) -> Subscription<AudioMessage> {
-        let spectrum_capture = match config.output_windows.audio_waveform {
-            ElementVisibility::Shown => WindowSpectrumCapture::Captured,
-            ElementVisibility::Hidden => WindowSpectrumCapture::Uncaptured,
-        };
-        Subscription::run_with(spectrum_capture, pipewire_audio::connection_events).map(|event| {
-            match event {
-                Some(Ok(AudioEvent::Connected(commands))) => AudioMessage::Connected(commands),
-                Some(Ok(AudioEvent::State(audio_state))) => AudioMessage::Sampled(audio_state),
-                Some(Ok(AudioEvent::Peaks(peaks))) => AudioMessage::Peaks(peaks),
-                Some(Ok(AudioEvent::WindowSpectra(window_spectra))) => {
-                    AudioMessage::WindowSpectra(window_spectra)
-                }
-                Some(Err(connect_failure)) => AudioMessage::ConnectFailed(connect_failure),
-                None => AudioMessage::Disconnected,
-            }
-        })
+        Subscription::none()
     }
 }

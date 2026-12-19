@@ -268,7 +268,7 @@ mod tests {
     use super::*;
     use crate::{
         browser::firefox::{
-            page_details::{CaptureActivity, PageAddress, PageDownloads, PageLoad, TabCaptures},
+            page_details::{CaptureActivity, DeviceCaptures, PageAddress, PageDownloads, PageLoad},
             page_reports::{BrowsingPrivacy, PageContainer, PageFavicon, TabSound},
         },
         terminal::shell_label::ForegroundActivity,
@@ -285,7 +285,7 @@ mod tests {
             container: PageContainer::Default,
             privacy: BrowsingPrivacy::Regular,
             address: PageAddress::Linked(format!("https://{host}/")),
-            captures: TabCaptures {
+            captures: DeviceCaptures {
                 camera: CaptureActivity::Idle,
                 microphone: CaptureActivity::Idle,
                 screen: CaptureActivity::Idle,

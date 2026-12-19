@@ -14,6 +14,7 @@ members = [
   "compositors/connection",
   "ctl",
   "app-integration",
+  "pipewire-session",
   "system-readings",
   "system-commands",
   "surfaces",

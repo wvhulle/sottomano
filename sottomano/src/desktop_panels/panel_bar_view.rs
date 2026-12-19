@@ -428,7 +428,7 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
                     .panel_menus
                     .top_end
                     .media
-                    .audio_group
+                    .audio_session
                     .window_sounds(),
                 output,
                 self.panel_slot_context(position),
@@ -450,7 +450,7 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
                     .panel_menus
                     .top_end
                     .media
-                    .audio_group
+                    .audio_session
                     .window_sounds(),
                 output,
                 self.panel_slot_context(position),

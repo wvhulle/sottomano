@@ -1,0 +1,218 @@
+use std::{num::ParseIntError, str::FromStr};
+
+use pipewire::spa::utils::dict::DictRef;
+use serde::{Deserialize, de::DeserializeOwned};
+use serde_with::{DisplayFromStr, serde_as};
+
+use super::{DeviceDescription, OutputKind};
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+pub(crate) struct GlobalId(pub(crate) u32);
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+pub struct ProcessId(pub i32);
+
+impl FromStr for ProcessId {
+    type Err = ParseIntError;
+
+    fn from_str(process_text: &str) -> Result<Self, ParseIntError> {
+        process_text.parse().map(ProcessId)
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Deserialize)]
+pub(crate) enum MediaClass {
+    #[serde(rename = "Audio/Sink")]
+    AudioSink,
+    #[serde(rename = "Audio/Source")]
+    AudioSource,
+    #[serde(rename = "Audio/Device")]
+    AudioDevice,
+    #[serde(rename = "Stream/Output/Audio")]
+    StreamOutputAudio,
+    #[serde(rename = "Stream/Input/Audio")]
+    StreamInputAudio,
+    #[serde(rename = "Stream/Input/Video")]
+    StreamInputVideo,
+    #[serde(rename = "Video/Source")]
+    VideoSource,
+    #[serde(rename = "Stream/Output/Video")]
+    StreamOutputVideo,
+    #[default]
+    #[serde(other)]
+    Unhandled,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Deserialize)]
+pub(crate) enum DeviceApi {
+    #[serde(rename = "v4l2")]
+    V4l2,
+    #[serde(rename = "libcamera")]
+    Libcamera,
+    #[default]
+    #[serde(other)]
+    Other,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Deserialize)]
+pub(crate) enum NodePassivity {
+    #[serde(rename = "true")]
+    Passive,
+    #[default]
+    #[serde(other)]
+    Driving,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Deserialize)]
+pub(crate) enum MetadataName {
+    #[serde(rename = "default")]
+    Defaults,
+    #[default]
+    #[serde(other)]
+    Other,
+}
+
+#[serde_as]
+#[derive(Debug, Deserialize)]
+pub(crate) struct NodeProps {
+    #[serde(rename = "media.class", default)]
+    pub(crate) media_class: MediaClass,
+    #[serde(rename = "node.name")]
+    pub(crate) node_name: Option<String>,
+    #[serde(rename = "node.nick")]
+    node_nick: Option<String>,
+    #[serde(rename = "node.description")]
+    node_description: Option<String>,
+    #[serde(rename = "node.passive", default)]
+    pub(crate) passivity: NodePassivity,
+    #[serde(rename = "object.serial")]
+    #[serde_as(as = "DisplayFromStr")]
+    pub(crate) object_serial: u64,
+    #[serde(rename = "device.id")]
+    #[serde_as(as = "Option<DisplayFromStr>")]
+    pub(crate) device_id: Option<u32>,
+    #[serde(rename = "device.api", default)]
+    pub(crate) device_api: DeviceApi,
+    #[serde(rename = "card.profile.device")]
+    #[serde_as(as = "Option<DisplayFromStr>")]
+    pub(crate) card_profile_device: Option<u32>,
+    #[serde(rename = "device.form-factor")]
+    form_factor: Option<String>,
+    #[serde(rename = "device.icon_name")]
+    icon_name: Option<String>,
+    #[serde(rename = "application.process.id")]
+    #[serde_as(as = "Option<DisplayFromStr>")]
+    pub(crate) process_id: Option<ProcessId>,
+    #[serde(rename = "client.id")]
+    #[serde_as(as = "Option<DisplayFromStr>")]
+    pub(crate) client_id: Option<u32>,
+    #[serde(rename = "application.name")]
+    application_name: Option<String>,
+}
+
+#[derive(Debug, Deserialize)]
+pub(crate) struct DeviceProps {
+    #[serde(rename = "media.class", default)]
+    pub(crate) media_class: MediaClass,
+    #[serde(rename = "device.form-factor")]
+    form_factor: Option<String>,
+    #[serde(rename = "device.icon-name")]
+    icon_name: Option<String>,
+}
+
+#[serde_as]
+#[derive(Debug, Deserialize)]
+pub(crate) struct ClientProps {
+    #[serde(rename = "application.process.id")]
+    #[serde_as(as = "Option<DisplayFromStr>")]
+    pub(crate) process_id: Option<ProcessId>,
+    #[serde(rename = "application.name")]
+    application_name: Option<String>,
+}
+
+impl ClientProps {
+    pub(crate) fn application(&self) -> ApplicationName {
+        application_name(self.application_name.as_deref())
+    }
+}
+
+fn application_name(name: Option<&str>) -> ApplicationName {
+    name.filter(|name| !name.is_empty())
+        .map_or(ApplicationName::Unnamed, |name| {
+            ApplicationName::Named(name.to_owned())
+        })
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub enum ApplicationName {
+    Named(String),
+    #[default]
+    Unnamed,
+}
+
+#[derive(Debug, Deserialize)]
+pub(crate) struct MetadataProps {
+    #[serde(rename = "metadata.name", default)]
+    pub(crate) metadata_name: MetadataName,
+}
+
+#[derive(Debug, Deserialize)]
+pub(crate) struct DefaultNodeTarget {
+    pub(crate) name: String,
+}
+
+impl NodeProps {
+    pub(crate) fn application(&self) -> ApplicationName {
+        application_name(self.application_name.as_deref())
+    }
+
+    pub(crate) fn output_kind(&self) -> Option<OutputKind> {
+        self.form_factor
+            .as_deref()
+            .and_then(OutputKind::form_factor_kind)
+            .or_else(|| {
+                self.icon_name
+                    .as_deref()
+                    .and_then(OutputKind::icon_name_kind)
+            })
+    }
+
+    pub(crate) fn description(&self) -> DeviceDescription {
+        self.node_nick
+            .as_deref()
+            .or(self.node_description.as_deref())
+            .filter(|description| !description.is_empty())
+            .map_or(DeviceDescription::Undescribed, |description| {
+                DeviceDescription::Described(description.to_owned())
+            })
+    }
+}
+
+impl DeviceProps {
+    pub(crate) fn output_kind(&self) -> Option<OutputKind> {
+        self.form_factor
+            .as_deref()
+            .and_then(OutputKind::form_factor_kind)
+            .or_else(|| {
+                self.icon_name
+                    .as_deref()
+                    .and_then(OutputKind::icon_name_kind)
+            })
+    }
+}
+
+pub(crate) fn decoded_props<Props: DeserializeOwned>(
+    props: &DictRef,
+    object: &str,
+) -> Option<Props> {
+    serde_json::from_value(serde_json::Value::Object(
+        props
+            .iter()
+            .map(|(key, value)| (key.to_owned(), serde_json::Value::String(value.to_owned())))
+            .collect(),
+    ))
+    .inspect_err(|error| {
+        tracing::warn!(object, error = %error, "audio: undecodable pipewire properties");
+    })
+    .ok()
+}

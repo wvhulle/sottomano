@@ -1,17 +1,16 @@
-use std::{collections::HashMap, sync::Arc};
-
 use sottomano_panel_menus::panel_menus::menu_routing::PanelMenusMessage;
 use sottomano_panel_nodes::group_menus::group_menu_state::GroupMenuTopic;
+use sottomano_pipewire_session::{
+    GraphChange, OutputKind,
+    fixture_changes::{FixtureChannel, FixtureDevice, default_device, measured_peaks},
+};
 use sottomano_surfaces::{
     background_runtime::clock::Clock, indicator_group_identity::IndicatorGroupFamily,
-};
-use sottomano_system_readings::media_playback_audio::pipewire_audio::{
-    AudioState, ChannelLevels, DefaultChannel, DeviceDescription, MuteState, OutputKind, Peaks,
 };
 use sottomano_toml_config::{Config, screen_edges::Position};
 use sottomano_top_end_zone::{
     TopEndMessage,
-    media_menu::{audio_group::AudioMessage, menu_routing::MediaMenuMessage},
+    media_menu::{audio_session::AudioSessionMessage, menu_routing::MediaMenuMessage},
 };
 
 use crate::{
@@ -22,9 +21,22 @@ use crate::{
 
 const OUTPUT_PEAKS: &[f32] = &[0.55, 0.72, 0.4, 0.63, 0.5];
 const INPUT_PEAKS: &[f32] = &[0.2, 0.05, 0.3, 0.1];
+pub(crate) const MICROPHONE_NODE: u32 = 58;
 
-fn media_message(message: AudioMessage) -> PanelMenusMessage {
-    PanelMenusMessage::TopEnd(TopEndMessage::Media(MediaMenuMessage::Audio(message)))
+pub(crate) fn session_message(graph_change: GraphChange) -> PanelMenusMessage {
+    PanelMenusMessage::TopEnd(TopEndMessage::Media(MediaMenuMessage::AudioSession(
+        AudioSessionMessage::Changed(graph_change),
+    )))
+}
+
+pub(crate) fn microphone_device() -> Vec<GraphChange> {
+    default_device(&FixtureDevice {
+        channel: FixtureChannel::Microphone,
+        node_id: MICROPHONE_NODE,
+        description: "Blue Yeti",
+        percent: 38,
+        output_kind: OutputKind::Speaker,
+    })
 }
 
 #[must_use]
@@ -33,25 +45,17 @@ pub fn seed(_clock: Clock) -> MenuSeed {
         topic: GroupMenuTopic::Media,
         position: Position::Top,
         families: vec![IndicatorGroupFamily::Audio],
-        messages: [
-            AudioMessage::Sampled(AudioState {
-                sink: DefaultChannel::Resolved(ChannelLevels {
-                    percent: 64,
-                    mute_state: MuteState::Audible,
-                    device: DeviceDescription::Described("Built-in Audio Analog Stereo".to_owned()),
-                }),
-                source: DefaultChannel::Resolved(ChannelLevels {
-                    percent: 38,
-                    mute_state: MuteState::Audible,
-                    device: DeviceDescription::Described("Blue Yeti".to_owned()),
-                }),
-                output_kind: OutputKind::Headphones,
-                windows: Arc::new(HashMap::new()),
-            }),
-            peaks(0),
-        ]
+        messages: default_device(&FixtureDevice {
+            channel: FixtureChannel::Speaker,
+            node_id: 56,
+            description: "Built-in Audio Analog Stereo",
+            percent: 64,
+            output_kind: OutputKind::Headphones,
+        })
         .into_iter()
-        .map(media_message)
+        .chain(microphone_device())
+        .chain(peaks(0))
+        .map(session_message)
         .collect(),
     }
 }
@@ -62,12 +66,12 @@ pub fn group(config: &Config, clock: Clock) -> ShowcasedGroup {
 
 pub fn live(clock: Clock) -> Vec<ShowcaseMessage> {
     let tick = sample(clock);
-    vec![ShowcaseMessage::PanelMenus(media_message(peaks(tick)))]
+    peaks(tick)
+        .into_iter()
+        .map(|graph_change| ShowcaseMessage::PanelMenus(session_message(graph_change)))
+        .collect()
 }
 
-fn peaks(tick: u32) -> AudioMessage {
-    AudioMessage::Peaks(Peaks {
-        output: cycled(OUTPUT_PEAKS, tick),
-        input: cycled(INPUT_PEAKS, tick),
-    })
+fn peaks(tick: u32) -> Vec<GraphChange> {
+    measured_peaks(cycled(OUTPUT_PEAKS, tick), cycled(INPUT_PEAKS, tick))
 }

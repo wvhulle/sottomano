@@ -15,6 +15,7 @@ sottomano-ctl = { path = "../ctl" }
 sottomano-toml-config = { path = "../toml-config" }
 sottomano-compositor-model = { path = "../compositors/model" }
 sottomano-compositors = { path = "../compositors/connection" }
+sottomano-pipewire-session = { path = "../pipewire-session" }
 adskalman = "0.18.0"
 base64 = "0.22.1"
 bytesize.workspace = true
@@ -44,7 +45,6 @@ nalgebra = "0.35"
 nvml-wrapper = "0.13.0"
 perf-event2 = "0.7.4"
 pin-project-lite = "0.2.17"
-pipewire = "0.10.1"
 procfs = { version = "0.18.0", default-features = false }
 qmlib = { version = "2.3.0", default-features = false }
 rustix = { workspace = true, features = ["fs", "net", "process", "time"] }

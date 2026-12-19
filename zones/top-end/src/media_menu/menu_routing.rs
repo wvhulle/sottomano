@@ -13,13 +13,17 @@ use sottomano_system_readings::desktop_windows_apps::desktop_entries::DesktopEnt
 use sottomano_toml_config::Config;
 
 use super::{
-    MediaMenu, audio_group::AudioMessage, media_group::MediaPlayersMessage,
+    MediaMenu,
+    audio_group::AudioMessage,
+    audio_session::{AudioSession, AudioSessionMessage},
+    media_group::MediaPlayersMessage,
     voice_dictation_group::VoiceDictationMessage,
 };
 
 #[derive(Debug, Clone)]
 pub enum MediaMenuMessage {
     MediaPlayers(MediaPlayersMessage),
+    AudioSession(AudioSessionMessage),
     Audio(AudioMessage),
     VoiceDictation(VoiceDictationMessage),
     Shared(NodeStateMessage),
@@ -49,7 +53,13 @@ impl PanelNode for MediaMenu {
                 .view(config, clock, placement, from_parent, ())
                 .map(MediaMenuMessage::MediaPlayers),
             self.audio_group
-                .view(config, clock, group_place, (), ())
+                .view(
+                    config,
+                    clock,
+                    group_place,
+                    &self.audio_session.graph,
+                    &self.audio_session,
+                )
                 .map(MediaMenuMessage::Audio),
             self.voice_dictation_group
                 .view(config, clock, group_place, (), ())
@@ -77,9 +87,17 @@ impl PanelNode for MediaMenu {
                 .media_players
                 .update(message, config, clock, ())
                 .map(MediaMenuMessage::MediaPlayers),
+            MediaMenuMessage::AudioSession(message) => {
+                let applied_change = self.audio_session.update(message, config);
+                NodeAction::Batch(vec![
+                    self.audio_group
+                        .follow_graph(applied_change, &self.audio_session.graph, config, clock)
+                        .map(MediaMenuMessage::Audio),
+                ])
+            }
             MediaMenuMessage::Audio(message) => self
                 .audio_group
-                .update(message, config, clock, ())
+                .update(message, config, clock, &self.audio_session)
                 .map(MediaMenuMessage::Audio),
             MediaMenuMessage::VoiceDictation(message) => self
                 .voice_dictation_group
@@ -95,7 +113,12 @@ impl PanelNode for MediaMenu {
                     )
                     .map(MediaMenuMessage::MediaPlayers),
                 self.audio_group
-                    .update(AudioMessage::State(shared.clone()), config, clock, ())
+                    .update(
+                        AudioMessage::State(shared.clone()),
+                        config,
+                        clock,
+                        &self.audio_session,
+                    )
                     .map(MediaMenuMessage::Audio),
                 self.voice_dictation_group
                     .update(VoiceDictationMessage::State(shared), config, clock, ())
@@ -113,9 +136,7 @@ impl PanelNode for MediaMenu {
             self.media_players
                 .subscription(config, ())
                 .map(MediaMenuMessage::MediaPlayers),
-            self.audio_group
-                .subscription(config, ())
-                .map(MediaMenuMessage::Audio),
+            AudioSession::subscription().map(MediaMenuMessage::AudioSession),
             self.voice_dictation_group
                 .subscription(config, ())
                 .map(MediaMenuMessage::VoiceDictation),
@@ -142,10 +163,15 @@ impl MediaMenu {
                         config,
                         clock,
                         DrawPlacement::MenuHeader(layout),
-                        (),
-                        (),
+                        &self.audio_session.graph,
+                        &self.audio_session,
                     ),
-                    rows: self.audio_group.rows_view(config, clock, layout),
+                    rows: self.audio_group.rows_view(
+                        config,
+                        clock,
+                        layout,
+                        &self.audio_session.graph,
+                    ),
                 }
                 .map(MediaMenuMessage::Audio),
             ))

@@ -6,13 +6,13 @@ mod channel_level_control;
 mod channel_volume;
 mod pipewire_volume_writes;
 
-use std::{collections::HashMap, ops::RangeInclusive, sync::Arc};
+use std::ops::RangeInclusive;
 
 use corredo::{
     popovers::{MenuItem, MenuRowLayout},
     theming::text_color,
 };
-use iced::{Element, Task, widget::Space};
+use iced::{Element, widget::Space};
 use sottomano_panel_nodes::group_indicators::{
     indicator_drawing::readout_view,
     node_tree::{
@@ -21,6 +21,7 @@ use sottomano_panel_nodes::group_indicators::{
     },
     slider_control::{Action, ControlMessage, SeverityDirection, SliderControl, as_percent},
 };
+pub use sottomano_surfaces::notification_toasts::announced_change::ControlKind;
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
     glyph_icons::{
@@ -31,24 +32,23 @@ use sottomano_surfaces::{
     indicator_group_identity::{IndicatorGroupFamily, IndicatorGroupIdentity, NodeName},
     shell_theme::engaged_looks::status_glyph,
 };
-pub use sottomano_surfaces::{
-    notification_toasts::announced_change::ControlKind, window_list::window_sounds::WindowSounds,
-};
 use sottomano_system_readings::{
     Source,
     media_playback_audio::pipewire_audio::{
-        AudioConnectError, AudioState, ChannelLevels, Commands, DefaultChannel, Peaks, Target,
-        WindowSpectrum,
+        AppliedChange, AudioGraph, ChannelLevels, DefaultChannel, Peaks,
     },
 };
 use sottomano_toml_config::Config;
 
-use self::channel_level_control::input_glyph;
 pub use self::{
     audio_connection::AudioConnection,
     channel_volume::{ChannelVolume, ChannelVolumeMessage},
-    pipewire_volume_writes::PipewireCommandLink,
 };
+use self::{
+    channel_level_control::{audio_output_icon, feed, input_glyph},
+    pipewire_volume_writes::{nudge_volume, write_volume},
+};
+use super::audio_session::AudioSession;
 
 const RANGE: RangeInclusive<f32> = 0.0..=100.0;
 const SCROLL_STEP: f32 = 5.0;
@@ -56,9 +56,6 @@ const SPEAKER_VOLUME_NAME: &str = "Speaker volume";
 const MICROPHONE_VOLUME_NAME: &str = "Microphone volume";
 
 pub struct AudioGroup {
-    pub audio: LatestSourceValue<AudioState>,
-    pub window_spectra: Arc<HashMap<i32, WindowSpectrum>>,
-    pub command_link: PipewireCommandLink,
     pub audio_connection: AudioConnection,
     pub speaker: ChannelVolume,
     pub microphone: ChannelVolume,
@@ -67,12 +64,6 @@ pub struct AudioGroup {
 
 #[derive(Debug, Clone)]
 pub enum AudioMessage {
-    Connected(Commands),
-    Sampled(AudioState),
-    Peaks(Peaks),
-    WindowSpectra(Arc<HashMap<i32, WindowSpectrum>>),
-    Disconnected,
-    ConnectFailed(AudioConnectError),
     AudioConnection(NodeStateMessage),
     Speaker(ChannelVolumeMessage),
     Microphone(ChannelVolumeMessage),
@@ -109,11 +100,8 @@ impl Default for AudioGroup {
         };
         let row_state = |name| IndicatorState::from(state.row_key(&NodeName::fixed(name)));
         Self {
-            audio: LatestSourceValue::default(),
-            window_spectra: Arc::default(),
-            command_link: PipewireCommandLink::Disconnected,
             audio_connection: AudioConnection {
-                state: row_state(AudioState::NAME),
+                state: row_state(AudioGraph::NAME),
             },
             speaker: ChannelVolume {
                 kind: ControlKind::Sink,
@@ -158,22 +146,37 @@ impl Default for AudioGroup {
 }
 
 impl AudioGroup {
-    #[must_use]
-    pub fn window_sounds(&self) -> Option<WindowSounds<'_>> {
-        self.audio.get().map(|audio_state| WindowSounds {
-            states: audio_state.windows.as_ref(),
-            spectra: self.window_spectra.as_ref(),
-        })
+    pub fn follow_graph(
+        &mut self,
+        applied_change: AppliedChange,
+        audio: &LatestSourceValue<AudioGraph>,
+        config: &Config,
+        clock: Clock,
+    ) -> NodeAction<AudioMessage> {
+        let Some(graph) = audio.get() else {
+            self.meter(Peaks::default());
+            return NodeAction::None;
+        };
+        self.meter(graph.peaks());
+        match applied_change {
+            AppliedChange::Measured => NodeAction::None,
+            AppliedChange::Restructured => {
+                feed(&mut self.speaker.slider, &graph.sink());
+                feed(&mut self.microphone.slider, &graph.source());
+                self.speaker.slider.set_icon(audio_output_icon(graph));
+                self.raised_levels(config, clock)
+            }
+        }
     }
 
-    pub fn toggle_window_mute(&self, pid: i32) -> Task<AudioMessage> {
-        self.command_link.toggle_mute(Target::AppStreams(pid))
-    }
-
-    fn icon_view<'node>(&self, config: &Config) -> Element<'node, AudioMessage> {
+    fn icon_view<'node>(
+        &self,
+        config: &Config,
+        audio: &LatestSourceValue<AudioGraph>,
+    ) -> Element<'node, AudioMessage> {
         let glyph = IconGlyph::from(Phosphor::Equalizer(Weight::Regular));
         let size = config.theme.font.icon_size_px;
-        match self.speaker.presence(&self.audio) {
+        match self.speaker.presence(audio) {
             Presence::Listed => glyph.view(size, text_color),
             Presence::Unlisted => {
                 status_glyph(glyph, self.speaker.slider.shown_status_look(), size)
@@ -181,9 +184,13 @@ impl AudioGroup {
         }
     }
 
-    fn headline_view<'node>(&'node self, config: &'node Config) -> Element<'node, AudioMessage> {
-        NodeValue::from(&self.audio).view(config, |audio_state| {
-            let Some(_) = resolved_levels(&audio_state.sink) else {
+    fn headline_view<'node>(
+        &'node self,
+        config: &'node Config,
+        audio: &'node LatestSourceValue<AudioGraph>,
+    ) -> Element<'node, AudioMessage> {
+        NodeValue::from(audio).view(config, |audio_state| {
+            let Some(_) = resolved_levels(&audio_state.sink()) else {
                 return Space::new().into();
             };
             let slider = &self.speaker.slider;
@@ -204,28 +211,29 @@ impl AudioGroup {
         config: &'node Config,
         clock: Clock,
         layout: MenuRowLayout,
+        audio: &'node LatestSourceValue<AudioGraph>,
     ) -> Vec<MenuItem<'node, AudioMessage>> {
         let place = DrawPlacement::MenuRow(layout);
-        let connection = (self.presence_of_audio_connection() == Presence::Listed).then(|| {
+        let connection = (presence_of_audio_connection(audio) == Presence::Listed).then(|| {
             self.audio_connection.state.menu_item(
                 self.audio_connection
-                    .view(config, clock, place, &self.audio, &self.state)
+                    .view(config, clock, place, audio, &self.state)
                     .map(AudioMessage::AudioConnection),
                 &self.state,
             )
         });
-        let speaker = (self.speaker.presence(&self.audio) == Presence::Listed).then(|| {
+        let speaker = (self.speaker.presence(audio) == Presence::Listed).then(|| {
             self.speaker.state.menu_item(
                 self.speaker
-                    .view(config, clock, place, &self.audio, &self.state)
+                    .view(config, clock, place, audio, &self.state)
                     .map(AudioMessage::Speaker),
                 &self.state,
             )
         });
-        let microphone = (self.microphone.presence(&self.audio) == Presence::Listed).then(|| {
+        let microphone = (self.microphone.presence(audio) == Presence::Listed).then(|| {
             self.microphone.state.menu_item(
                 self.microphone
-                    .view(config, clock, place, &self.audio, &self.state)
+                    .view(config, clock, place, audio, &self.state)
                     .map(AudioMessage::Microphone),
                 &self.state,
             )
@@ -250,21 +258,28 @@ impl AudioGroup {
         &mut self,
         kind: ControlKind,
         control_message: ControlMessage,
+        audio_session: &AudioSession,
     ) -> NodeAction<AudioMessage> {
-        let (changed, other) = match kind {
-            ControlKind::Sink => (&mut self.speaker, &mut self.microphone),
-            ControlKind::Source => (&mut self.microphone, &mut self.speaker),
+        let action = match kind {
+            ControlKind::Sink => self.speaker.slider.update(control_message),
+            ControlKind::Source => self.microphone.slider.update(control_message),
         };
-        let target = kind.target();
-        match changed.slider.update(control_message) {
-            Action::Opened => {
-                other.slider.close();
+        if let Action::Opened = action {
+            match kind {
+                ControlKind::Sink => self.microphone.slider.close(),
+                ControlKind::Source => self.speaker.slider.close(),
+            }
+            return NodeAction::None;
+        }
+        let level_target = kind.target();
+        match action {
+            Action::Commit(value) => write_volume(audio_session, kind, level_target, value).into(),
+            Action::Adjust(delta) => nudge_volume(audio_session, kind, level_target, delta).into(),
+            Action::Right => {
+                audio_session.toggle_mute(level_target);
                 NodeAction::None
             }
-            Action::Commit(value) => self.command_link.write_volume(kind, target, value).into(),
-            Action::Adjust(delta) => self.command_link.nudge_volume(kind, target, delta).into(),
-            Action::Right => self.command_link.toggle_mute(target).into(),
-            Action::None => NodeAction::None,
+            Action::Opened | Action::None => NodeAction::None,
         }
     }
 
@@ -321,14 +336,13 @@ impl AudioGroup {
                 .map(AudioMessage::Microphone),
         ])
     }
+}
 
-    #[must_use]
-    pub fn presence_of_audio_connection(&self) -> Presence {
-        let audio = &self.audio;
-        match NodeValue::from(audio) {
-            NodeValue::Missing(cause) => cause.presence(),
-            NodeValue::Fresh(_) | NodeValue::Stale(_) | NodeValue::Valueless => Presence::Unlisted,
-        }
+#[must_use]
+pub fn presence_of_audio_connection(audio: &LatestSourceValue<AudioGraph>) -> Presence {
+    match NodeValue::from(audio) {
+        NodeValue::Missing(cause) => cause.presence(),
+        NodeValue::Fresh(_) | NodeValue::Stale(_) | NodeValue::Valueless => Presence::Unlisted,
     }
 }
 
@@ -339,25 +353,28 @@ impl AudioGroup {
     }
 
     #[must_use]
-    pub fn card(&self, config: &Config, clock: Clock, row: &NodeName) -> Option<HoverCard> {
+    pub fn card(
+        &self,
+        config: &Config,
+        clock: Clock,
+        row: &NodeName,
+        audio: &LatestSourceValue<AudioGraph>,
+    ) -> Option<HoverCard> {
         match row {
             name if *name == self.audio_connection.name() => Some(
                 self.audio_connection
-                    .hover_card(config, clock, &self.audio, &self.state),
+                    .hover_card(config, clock, audio, &self.state),
             ),
             name if *name == self.speaker.name() => {
-                Some(
-                    self.speaker
-                        .hover_card(config, clock, &self.audio, &self.state),
-                )
+                Some(self.speaker.hover_card(config, clock, audio, &self.state))
             }
             name if *name == self.microphone.name() => {
                 Some(
                     self.microphone
-                        .hover_card(config, clock, &self.audio, &self.state),
+                        .hover_card(config, clock, audio, &self.state),
                 )
             }
-            _ => Some(self.gestures(config, ()).hover_card(Vec::new())),
+            _ => Some(self.gestures(config, audio).hover_card(Vec::new())),
         }
     }
 }

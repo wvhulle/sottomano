@@ -4,7 +4,7 @@ use procfs::{ProcError, process::Process};
 use sottomano_ctl::browser_page_reports::{BrowserProcessId, BrowserTabId, OpenBrowserPage};
 pub use sottomano_ctl::browser_page_reports::{BrowsingPrivacy, TabSound};
 
-use super::page_details::{PageAddress, PageDownloads, PageLoad, TabCaptures};
+use super::page_details::{DeviceCaptures, PageAddress, PageDownloads, PageLoad};
 use crate::split_app_title::title_without_brand;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -36,14 +36,14 @@ pub struct ReportedBrowserPage {
     pub container: PageContainer,
     pub privacy: BrowsingPrivacy,
     pub address: PageAddress,
-    pub captures: TabCaptures,
+    pub captures: DeviceCaptures,
     pub load_state: PageLoad,
     pub downloads: PageDownloads,
 }
 
 impl ReportedBrowserPage {
     fn from_open_page(browser_pid: BrowserProcessId, open_page: OpenBrowserPage) -> Self {
-        let captures = TabCaptures::from(open_page.captures);
+        let captures = DeviceCaptures::from(open_page.captures);
         let downloads = PageDownloads::from(open_page.downloads);
         Self {
             captures,

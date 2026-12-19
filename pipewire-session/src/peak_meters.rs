@@ -22,9 +22,8 @@ use pipewire::{
     },
     stream::{Stream, StreamFlags, StreamListener, StreamRc, StreamState},
 };
-use tokio::sync::watch;
 
-use super::Direction;
+use crate::{Direction, SessionEvents, audio_graph::Change, publish_change};
 
 const PUBLISH_INTERVAL: Duration = Duration::from_millis(66);
 const RELEASE: Duration = Duration::from_millis(300);
@@ -36,10 +35,18 @@ pub struct Peaks {
     pub input: f32,
 }
 
-fn channel(peaks: &mut Peaks, direction: Direction) -> &mut f32 {
-    match direction {
-        Direction::Output => &mut peaks.output,
-        Direction::Input => &mut peaks.input,
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(crate) struct PeakLevel {
+    pub(crate) direction: Direction,
+    pub(crate) level: f32,
+}
+
+impl Peaks {
+    pub(crate) fn apply(&mut self, peak_level: PeakLevel) {
+        match peak_level.direction {
+            Direction::Output => self.output = peak_level.level,
+            Direction::Input => self.input = peak_level.level,
+        }
     }
 }
 
@@ -70,16 +77,16 @@ pub enum MeterError {
     Stream(#[from] pipewire::Error),
 }
 
-pub struct Meter {
+pub(crate) struct Meter {
     _stream: StreamRc,
     _listener: StreamListener<Capture>,
 }
 
-pub fn attach(core: &CoreRc, peaks: &watch::Sender<Peaks>) -> Vec<Meter> {
+pub(crate) fn attach(core: &CoreRc, events: &SessionEvents) -> Vec<Meter> {
     [Direction::Output, Direction::Input]
         .into_iter()
         .filter_map(|direction| {
-            capture(core, direction, peaks)
+            capture(core, direction, events)
                 .inspect_err(|error| {
                     tracing::debug!("audio: no {} level meter: {error}", stream_name(direction));
                 })
@@ -99,17 +106,19 @@ struct Capture {
     envelope: Envelope,
     published_at: Instant,
     error_report: StreamErrorReport,
-    peaks: watch::Sender<Peaks>,
+    published: f32,
+    events: SessionEvents,
 }
 
 impl Capture {
-    fn new(direction: Direction, peaks: watch::Sender<Peaks>, created_at: Instant) -> Self {
+    fn new(direction: Direction, events: SessionEvents, created_at: Instant) -> Self {
         Self {
             direction,
             envelope: Envelope::silent(created_at),
             published_at: created_at,
             error_report: StreamErrorReport::Pending,
-            peaks,
+            published: 0.0,
+            events,
         }
     }
 
@@ -126,23 +135,23 @@ impl Capture {
     #[allow(clippy::float_cmp)]
     fn publish(&mut self, now: Instant) {
         let next = quantize(self.envelope.value);
-        let direction = self.direction;
         let due = now
             .checked_duration_since(self.published_at)
             .expect("the last publish happened at an earlier observation")
             >= PUBLISH_INTERVAL;
-        let published = self.peaks.send_if_modified(|peaks| {
-            let current = channel(peaks, direction);
-            let sustained = next != 0.0 && *current != 0.0;
-            if *current == next || (sustained && !due) {
-                return false;
-            }
-            *current = next;
-            true
-        });
-        if published {
-            self.published_at = now;
+        let sustained = next != 0.0 && self.published != 0.0;
+        if self.published == next || (sustained && !due) {
+            return;
         }
+        self.published = next;
+        self.published_at = now;
+        publish_change(
+            &self.events,
+            Change::PeakMeasured(PeakLevel {
+                direction: self.direction,
+                level: next,
+            }),
+        );
     }
 
     fn report(&mut self, state: &StreamState) {
@@ -164,7 +173,7 @@ impl Capture {
 fn capture(
     core: &CoreRc,
     direction: Direction,
-    peaks: &watch::Sender<Peaks>,
+    events: &SessionEvents,
 ) -> Result<Meter, MeterError> {
     let mut props = properties! {
         *keys::MEDIA_TYPE => "Audio",
@@ -177,7 +186,7 @@ fn capture(
 
     let stream = StreamRc::new(core.clone(), stream_name(direction), props)?;
     let listener = stream
-        .add_local_listener_with_user_data(Capture::new(direction, peaks.clone(), Instant::now()))
+        .add_local_listener_with_user_data(Capture::new(direction, events.clone(), Instant::now()))
         .state_changed(|_, capture, _, state| {
             capture.report(&state);
             if !matches!(state, StreamState::Streaming) {

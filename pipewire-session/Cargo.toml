@@ -1,0 +1,24 @@
+[package]
+name = "sottomano-pipewire-session"
+description = "A PipeWire client session on its own thread: typed object events out, level writes and spectrum taps in."
+publish.workspace = true
+edition.workspace = true
+version.workspace = true
+license.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+futures.workspace = true
+pipewire = "0.10.1"
+serde.workspace = true
+serde_json.workspace = true
+serde_with.workspace = true
+thiserror.workspace = true
+tokio = { workspace = true, features = ["sync"] }
+tokio-stream = { version = "0.1.19", default-features = false, features = ["sync"] }
+tracing.workspace = true
+
+[features]
+fixtures = []

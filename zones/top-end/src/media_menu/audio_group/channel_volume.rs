@@ -26,7 +26,7 @@ use sottomano_surfaces::{
     shell_theme::{engaged_looks::status_glyph, menu_row_metrics::menu_metrics},
 };
 use sottomano_system_readings::media_playback_audio::pipewire_audio::{
-    AudioState, DeviceDescription,
+    AudioGraph, DeviceDescription,
 };
 use sottomano_toml_config::Config;
 
@@ -52,28 +52,28 @@ impl From<NodeStateMessage> for ChannelVolumeMessage {
 
 impl ChannelVolume {
     #[must_use]
-    pub fn presence(&self, audio: &LatestSourceValue<AudioState>) -> Presence {
+    pub fn presence(&self, audio: &LatestSourceValue<AudioGraph>) -> Presence {
         let Some(audio_state) = audio.get() else {
             return Presence::Unlisted;
         };
         let channel = match self.kind {
-            ControlKind::Sink => &audio_state.sink,
-            ControlKind::Source => &audio_state.source,
+            ControlKind::Sink => audio_state.sink(),
+            ControlKind::Source => audio_state.source(),
         };
-        match resolved_levels(channel) {
+        match resolved_levels(&channel) {
             Some(_) => Presence::Listed,
             None => Presence::Unlisted,
         }
     }
 
     #[must_use]
-    pub fn section(&self, audio: &LatestSourceValue<AudioState>) -> Section {
+    pub fn section(&self, audio: &LatestSourceValue<AudioGraph>) -> Section {
         audio.section(|audio_state| {
             let channel = match self.kind {
-                ControlKind::Sink => &audio_state.sink,
-                ControlKind::Source => &audio_state.source,
+                ControlKind::Sink => audio_state.sink(),
+                ControlKind::Source => audio_state.source(),
             };
-            let Some(levels) = resolved_levels(channel) else {
+            let Some(levels) = resolved_levels(&channel) else {
                 return SectionBody {
                     caption: Caption::Uncaptioned,
                     content: SectionContent::Paragraph("no default device".into()),
@@ -114,7 +114,7 @@ impl ChannelVolume {
 
 impl PanelNode for ChannelVolume {
     type Message = ChannelVolumeMessage;
-    type FromParent<'parent> = &'parent LatestSourceValue<AudioState>;
+    type FromParent<'parent> = &'parent LatestSourceValue<AudioGraph>;
     type ParentState<'parent> = &'parent GroupState;
 
     fn view<'node>(

@@ -12,7 +12,7 @@ use corredo::{
 };
 use iced::{
     Alignment, Element,
-    widget::{Row, container, progress_bar, right, stack, text, text::Wrapping},
+    widget::{Row, Stack, container, progress_bar, right, stack, text, text::Wrapping},
 };
 use sottomano_app_integration::{
     program_icons::{ProgramIcon, program_icon},
@@ -178,10 +178,11 @@ impl WindowSlot<'_> {
             HoverTarget::Window(window),
             WindowListInteraction::HoverCard,
         );
-        match self.waveform_strip() {
-            Some(waveform_strip) => stack([window_slot]).push_under(waveform_strip).into(),
-            None => window_slot,
-        }
+        self.waveform_strip()
+            .into_iter()
+            .chain(self.recording_strip())
+            .fold(stack([window_slot]), Stack::push_under)
+            .into()
     }
 
     fn slot_backdrop(&self) -> SlotBackdrop {

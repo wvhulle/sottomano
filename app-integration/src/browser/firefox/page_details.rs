@@ -10,14 +10,15 @@ pub enum PageAddress {
     Missing,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum CaptureActivity {
+    #[default]
     Idle,
     Capturing,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct TabCaptures {
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct DeviceCaptures {
     pub camera: CaptureActivity,
     pub microphone: CaptureActivity,
     pub screen: CaptureActivity,
@@ -36,7 +37,7 @@ pub enum PageDownloads {
     Sized(SizedDownloads),
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum CaptureDevice {
     Camera,
     Microphone,
@@ -65,7 +66,7 @@ fn capture_activity(capturing: bool) -> CaptureActivity {
     }
 }
 
-impl From<ReportedCaptures> for TabCaptures {
+impl From<ReportedCaptures> for DeviceCaptures {
     fn from(reported_captures: ReportedCaptures) -> Self {
         Self {
             camera: capture_activity(reported_captures.camera),
@@ -91,7 +92,7 @@ impl From<ReportedDownloads> for PageDownloads {
     }
 }
 
-impl TabCaptures {
+impl DeviceCaptures {
     #[must_use]
     pub fn activity(self, device: CaptureDevice) -> CaptureActivity {
         match device {
@@ -167,7 +168,7 @@ mod tests {
             ..ReportedCaptures::default()
         };
         assert_eq!(
-            TabCaptures::from(reported_captures).capturing_devices(),
+            DeviceCaptures::from(reported_captures).capturing_devices(),
             vec![CaptureDevice::Camera, CaptureDevice::Screen]
         );
     }

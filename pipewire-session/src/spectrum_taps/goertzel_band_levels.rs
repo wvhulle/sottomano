@@ -2,22 +2,22 @@ use std::{array, f32::consts::TAU};
 
 use super::{SPECTRUM_BANDS, WindowSpectrum};
 
-pub(super) const SAMPLE_RATE: u32 = 48_000;
-pub(super) const ANALYSIS_SAMPLES: usize = 1024;
+pub(crate) const SAMPLE_RATE: u32 = 48_000;
+pub(crate) const ANALYSIS_SAMPLES: usize = 1024;
 const LOWEST_BAND_HZ: f32 = 60.0;
 const HIGHEST_BAND_HZ: f32 = 12_000.0;
 const QUIETEST_DECIBELS: f32 = -66.0;
 const LOUDEST_DECIBELS: f32 = -6.0;
 const LEVEL_STEPS: f32 = 24.0;
 
-pub(super) struct RecentSamples {
+pub(crate) struct RecentSamples {
     samples: [f32; ANALYSIS_SAMPLES],
     hann_weights: [f32; ANALYSIS_SAMPLES],
     next_write: usize,
 }
 
 impl RecentSamples {
-    pub(super) fn silent() -> Self {
+    pub(crate) fn silent() -> Self {
         Self {
             samples: [0.0; ANALYSIS_SAMPLES],
             hann_weights: array::from_fn(|sample_index| {
@@ -27,14 +27,14 @@ impl RecentSamples {
         }
     }
 
-    pub(super) fn extend(&mut self, incoming_samples: impl IntoIterator<Item = f32>) {
+    pub(crate) fn extend(&mut self, incoming_samples: impl IntoIterator<Item = f32>) {
         for sample in incoming_samples {
             self.samples[self.next_write] = sample;
             self.next_write = (self.next_write + 1) % ANALYSIS_SAMPLES;
         }
     }
 
-    pub(super) fn spectrum(&self) -> WindowSpectrum {
+    pub(crate) fn spectrum(&self) -> WindowSpectrum {
         let chronological_samples = self.samples[self.next_write..]
             .iter()
             .chain(&self.samples[..self.next_write]);
@@ -53,7 +53,7 @@ impl RecentSamples {
     }
 }
 
-pub(super) fn band_frequency(band_index: usize) -> f32 {
+pub(crate) fn band_frequency(band_index: usize) -> f32 {
     let band_position = band_index as f32 / (SPECTRUM_BANDS - 1) as f32;
     LOWEST_BAND_HZ * (HIGHEST_BAND_HZ / LOWEST_BAND_HZ).powf(band_position)
 }

@@ -3,15 +3,15 @@ use sottomano_panel_nodes::group_indicators::slider_control::{
 };
 use sottomano_surfaces::glyph_icons::phosphor::{Phosphor, Weight};
 use sottomano_system_readings::media_playback_audio::pipewire_audio::{
-    AudioState, DefaultChannel, MuteState, OutputKind,
+    AudioGraph, DefaultChannel, MuteState, OutputKind,
 };
 
-pub(super) fn audio_output_icon(state: &AudioState) -> Phosphor {
-    let sink_mute_state = match &state.sink {
+pub(super) fn audio_output_icon(graph: &AudioGraph) -> Phosphor {
+    let sink_mute_state = match graph.sink() {
         DefaultChannel::Resolved(sink) => sink.mute_state,
         DefaultChannel::Unresolved => MuteState::Audible,
     };
-    match state.output_kind {
+    match graph.output_kind() {
         OutputKind::Speaker => match sink_mute_state {
             MuteState::Muted => Phosphor::SpeakerX(Weight::Regular),
             MuteState::Audible => Phosphor::SpeakerHigh(Weight::Regular),

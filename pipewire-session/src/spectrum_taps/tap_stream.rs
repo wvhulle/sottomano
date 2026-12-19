@@ -23,18 +23,18 @@ use pipewire::{
     },
     stream::{Stream, StreamFlags, StreamListener, StreamRc, StreamState},
 };
-use tokio::sync::watch;
 
 use super::{
-    CapturedStream, StreamSpectra, StreamSpectrum, WindowSpectrum,
+    CapturedStream, GlobalId, StreamSpectrum, WindowSpectrum,
     goertzel_band_levels::{RecentSamples, SAMPLE_RATE},
 };
+use crate::{SessionEvents, audio_graph::Change, publish_change};
 
 const PUBLISH_INTERVAL: Duration = Duration::from_millis(66);
 const STREAM_NAME: &str = "sottomano-window-spectrum";
 
 #[derive(Debug, thiserror::Error)]
-pub(super) enum SpectrumStreamError {
+pub(crate) enum SpectrumStreamError {
     #[error("encoding the capture format failed: {0}")]
     Format(GenError),
     #[error("the encoded capture format is not a valid pod")]
@@ -43,17 +43,18 @@ pub(super) enum SpectrumStreamError {
     Stream(#[from] pipewire::Error),
 }
 
-pub(super) struct SpectrumStream {
+pub(crate) struct SpectrumStream {
     _stream: StreamRc,
     _listener: StreamListener<SpectrumAnalysis>,
 }
 
 struct SpectrumAnalysis {
-    stream_id: u32,
-    pid: i32,
+    stream_id: GlobalId,
+    target: CapturedStream,
     recent_samples: RecentSamples,
     published_at: Instant,
-    stream_spectra: watch::Sender<StreamSpectra>,
+    published: WindowSpectrum,
+    events: SessionEvents,
 }
 
 impl SpectrumAnalysis {
@@ -74,29 +75,41 @@ impl SpectrumAnalysis {
         self.publish(WindowSpectrum::default());
     }
 
-    fn publish(&self, spectrum: WindowSpectrum) {
-        let next = StreamSpectrum {
-            pid: self.pid,
-            spectrum,
-        };
-        self.stream_spectra.send_if_modified(|stream_spectra| {
-            stream_spectra.insert(self.stream_id, next) != Some(next)
-        });
+    fn publish(&mut self, spectrum: WindowSpectrum) {
+        if spectrum == self.published {
+            return;
+        }
+        self.published = spectrum;
+        publish_change(
+            &self.events,
+            Change::SpectrumMeasured {
+                stream: self.stream_id,
+                spectrum: StreamSpectrum {
+                    process: self.target.process,
+                    direction: self.target.direction,
+                    spectrum,
+                },
+            },
+        );
     }
 }
 
 impl Drop for SpectrumAnalysis {
     fn drop(&mut self) {
-        self.stream_spectra
-            .send_if_modified(|stream_spectra| stream_spectra.remove(&self.stream_id).is_some());
+        publish_change(
+            &self.events,
+            Change::SpectrumClosed {
+                stream: self.stream_id,
+            },
+        );
     }
 }
 
-pub(super) fn open_spectrum_stream(
+pub(crate) fn open_spectrum_stream(
     core: &CoreRc,
-    stream_id: u32,
+    stream_id: GlobalId,
     target: CapturedStream,
-    stream_spectra: &watch::Sender<StreamSpectra>,
+    events: &SessionEvents,
 ) -> Result<SpectrumStream, SpectrumStreamError> {
     let mut props = properties! {
         *keys::MEDIA_TYPE => "Audio",
@@ -111,18 +124,20 @@ pub(super) fn open_spectrum_stream(
     let stream = StreamRc::new(core.clone(), STREAM_NAME, props)?;
     let analysis = SpectrumAnalysis {
         stream_id,
-        pid: target.pid,
+        target,
         recent_samples: RecentSamples::silent(),
         published_at: Instant::now(),
-        stream_spectra: stream_spectra.clone(),
+        published: WindowSpectrum::default(),
+        events: events.clone(),
     };
     let listener = stream
         .add_local_listener_with_user_data(analysis)
         .state_changed(|_, analysis, _, state| {
             if let StreamState::Error(message) = &state {
                 tracing::debug!(
-                    "audio: spectrum capture of process {} stopped: {message}",
-                    analysis.pid
+                    process = analysis.target.process.0,
+                    error = %message,
+                    "audio: spectrum capture stopped"
                 );
             }
             if !matches!(state, StreamState::Streaming) {

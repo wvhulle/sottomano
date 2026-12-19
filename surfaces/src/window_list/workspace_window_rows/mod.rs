@@ -14,7 +14,10 @@ use corredo::transitions::{DepartingPane, SwapPane, sliding_pane_swap};
 use iced::{Element, Subscription, widget::container};
 use slot_extras::{Extras, WaveformSpectrum, WindowSound, slot_press_actions};
 use sottomano_app_integration::{
-    browser::firefox::{page_details::PageDownloads, page_reports::TabSound},
+    browser::firefox::{
+        page_details::{CaptureActivity, DeviceCaptures, PageDownloads},
+        page_reports::TabSound,
+    },
     window_caption::{WindowCaption, WindowLabel},
 };
 use sottomano_compositor_model::compositor_window_facts::{Urgency, WindowAppId, WindowPid};
@@ -27,7 +30,7 @@ use sottomano_system_readings::{
         unity_launcher_badges::{self, LauncherCount, LauncherEntries, LauncherProgress},
         workspace_window_snapshot,
     },
-    media_playback_audio::pipewire_audio::WindowAudio,
+    media_playback_audio::pipewire_audio::{CapturedMedium, ProcessId, WindowAudio, WindowCapture},
 };
 use sottomano_toml_config::{Config, element_visibility::ElementVisibility};
 use window_process_hover::ProcessHover;
@@ -280,19 +283,38 @@ impl WindowList {
         let job_percent = app_id.and_then(|app_id| self.jobs.get(app_id));
         let process_audio = match window_entry.pid {
             WindowPid::Reported(pid) => sounds
-                .and_then(|sounds| sounds.states.get(&pid))
-                .map_or(WindowSound::Untracked, |window_audio| {
-                    WindowSound::Tracked(*window_audio)
-                }),
+                .and_then(|sounds| sounds.graph.process_audio(ProcessId(pid)))
+                .map_or(WindowSound::Untracked, WindowSound::Tracked),
             WindowPid::Unreported => WindowSound::Untracked,
         };
-        let process_spectrum = match window_entry.pid {
-            WindowPid::Reported(pid) => sounds
-                .and_then(|sounds| sounds.spectra.get(&pid))
-                .map_or(WaveformSpectrum::Uncaptured, |window_spectrum| {
-                    WaveformSpectrum::Captured(*window_spectrum)
+        let process_spectra = match window_entry.pid {
+            WindowPid::Reported(pid) => {
+                sounds.and_then(|sounds| sounds.graph.process_spectra(ProcessId(pid)))
+            }
+            WindowPid::Unreported => None,
+        };
+        let process_spectrum = process_spectra.map_or(WaveformSpectrum::Uncaptured, |spectra| {
+            WaveformSpectrum::Captured(spectra.playback)
+        });
+        let captures = match &window_entry.caption {
+            WindowCaption::Labelled(WindowLabel::FirefoxTab {
+                page: reported_page,
+                ..
+            }) => reported_page.captures,
+            WindowCaption::Labelled(_) | WindowCaption::Unlabelled => match window_entry.pid {
+                WindowPid::Reported(pid) => sounds.map_or_else(DeviceCaptures::default, |sounds| {
+                    device_captures(&sounds.graph.process_captures(ProcessId(pid)))
                 }),
-            WindowPid::Unreported => WaveformSpectrum::Uncaptured,
+                WindowPid::Unreported => DeviceCaptures::default(),
+            },
+        };
+        let recording_spectrum = if window_config.audio_waveform == ElementVisibility::Shown
+            && captures.microphone == CaptureActivity::Capturing
+            && let Some(spectra) = process_spectra
+        {
+            WaveformSpectrum::Captured(spectra.recording)
+        } else {
+            WaveformSpectrum::Uncaptured
         };
         let audio = match window_config.audio_indicator {
             ElementVisibility::Hidden => WindowSound::Untracked,
@@ -339,9 +361,30 @@ impl WindowList {
         Extras {
             audio,
             spectrum,
+            recording_spectrum,
+            captures,
             progress,
             count,
             launcher_urgency: launcher.map_or(Urgency::NotUrgent, |entry| entry.urgency),
         }
+    }
+}
+
+fn device_captures(window_capture: &WindowCapture) -> DeviceCaptures {
+    let activity = |captured_medium| {
+        if window_capture
+            .captures
+            .iter()
+            .any(|app_capture| app_capture.medium == captured_medium)
+        {
+            CaptureActivity::Capturing
+        } else {
+            CaptureActivity::Idle
+        }
+    };
+    DeviceCaptures {
+        camera: activity(CapturedMedium::Camera),
+        microphone: activity(CapturedMedium::Microphone),
+        screen: activity(CapturedMedium::Screen),
     }
 }

@@ -1,7 +1,7 @@
 use std::iter::once;
 
 use sottomano_app_integration::{
-    browser::firefox::page_reports::TabSound,
+    browser::firefox::{page_details::DeviceCaptures, page_reports::TabSound},
     window_caption::{WindowCaption, WindowLabel},
 };
 use sottomano_compositor_model::compositor_window_facts::{
@@ -38,6 +38,8 @@ pub(super) enum WaveformSpectrum {
 pub(super) struct Extras {
     pub(super) audio: WindowSound,
     pub(super) spectrum: WaveformSpectrum,
+    pub(super) recording_spectrum: WaveformSpectrum,
+    pub(super) captures: DeviceCaptures,
     pub(super) progress: LauncherProgress,
     pub(super) count: LauncherCount,
     pub(super) launcher_urgency: Urgency,

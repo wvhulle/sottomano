@@ -1,4 +1,7 @@
-use corredo::{gauges::audio_waveform_strip, theming::primary_weak_color};
+use corredo::{
+    gauges::audio_waveform_strip,
+    theming::{primary_weak_color, warning_color},
+};
 use iced::{Element, alignment::Vertical};
 use sottomano_system_readings::media_playback_audio::pipewire_audio::WindowAudio;
 use sottomano_toml_config::screen_edges::Position;
@@ -27,6 +30,25 @@ impl WindowSlot<'_> {
                 window_spectrum.bands,
                 move |theme| primary_weak_color(theme).scale_alpha(opacity),
                 screen_edge,
+            )
+            .into(),
+        )
+    }
+
+    pub(super) fn recording_strip<'view>(&self) -> Option<Element<'view, WindowListInteraction>> {
+        let WaveformSpectrum::Captured(recording_spectrum) = self.extras.recording_spectrum else {
+            return None;
+        };
+        let opacity = self.opacity;
+        let away_from_screen_edge = match self.slot_context.edge {
+            Position::Top => Vertical::Bottom,
+            Position::Bottom | Position::Left => Vertical::Top,
+        };
+        Some(
+            audio_waveform_strip(
+                recording_spectrum.bands,
+                move |theme| warning_color(theme).scale_alpha(opacity),
+                away_from_screen_edge,
             )
             .into(),
         )

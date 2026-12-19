@@ -17,6 +17,7 @@ sottomano-toml-config = { path = "../../toml-config" }
 sottomano-compositor-model = { path = "../../compositors/model" }
 sottomano-compositors = { path = "../../compositors/connection", features = ["niri"] }
 sottomano-system-readings = { path = "../../system-readings", features = ["test-support"] }
+sottomano-pipewire-session = { path = "../../pipewire-session", features = ["fixtures"] }
 sottomano-system-commands = { path = "../../system-commands" }
 corredo = { path = "../../corredo" }
 sottomano-panel-menus = { path = "../../panel-menus" }

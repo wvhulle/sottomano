@@ -1,0 +1,333 @@
+use super::*;
+use crate::{
+    level_resolution::{LevelChange, cubic},
+    object_listeners::default_node_change,
+};
+
+fn resolved_percent(channel: &DefaultChannel) -> i64 {
+    let DefaultChannel::Resolved(levels) = channel else {
+        panic!("the default channel resolves to a node");
+    };
+    levels.percent
+}
+
+fn node(direction: Direction, name: &str, volumes: &[f32]) -> AudioNode {
+    AudioNode {
+        direction,
+        name: name.to_owned(),
+        description: DeviceDescription::Described(name.to_owned()),
+        device: NodeDevice::Deviceless,
+        props_kind: KindHint::Unhinted,
+        serial: 0,
+        placement: NodePlacement::Unrouted,
+        levels: Levels {
+            channel_volumes: volumes.to_vec(),
+            mute_state: MuteState::Audible,
+        },
+    }
+}
+
+#[test]
+fn a_headset_connect_then_disconnect_round_trips() {
+    let mut graph = AudioGraph::default();
+    graph.apply(GraphChange::from(Change::NodeAdded {
+        id: GlobalId(58),
+        node: AudioNode {
+            serial: 58,
+            ..node(Direction::Input, "mic1", &[cubic(60)])
+        },
+    }));
+    graph.apply(GraphChange::from(Change::DefaultChanged(
+        DefaultNodeChange::Named {
+            direction: Direction::Input,
+            name: "mic1".to_owned(),
+        },
+    )));
+
+    assert_eq!(resolved_percent(&graph.source()), 60);
+
+    graph.apply(GraphChange::from(Change::NodeAdded {
+        id: GlobalId(97),
+        node: AudioNode {
+            serial: 1593,
+            ..node(Direction::Input, "bluez_in", &[])
+        },
+    }));
+    graph.apply(GraphChange::from(Change::NodePlaced {
+        id: GlobalId(97),
+        placement: RoutePlacement {
+            device: GlobalId(93),
+            route_device: 0,
+        },
+    }));
+    graph.apply(GraphChange::from(Change::RouteLevelsChanged {
+        device: GlobalId(93),
+        route: RouteLevels {
+            index: 0,
+            route_device: 0,
+            port_kind: KindHint::Unhinted,
+            update: LevelsUpdate {
+                changes: vec![
+                    LevelChange::Volumes(vec![cubic(35)]),
+                    LevelChange::Mute(MuteState::Audible),
+                ],
+            },
+        },
+    }));
+    graph.apply(GraphChange::from(Change::DefaultChanged(
+        DefaultNodeChange::Named {
+            direction: Direction::Input,
+            name: "bluez_in".to_owned(),
+        },
+    )));
+
+    assert_eq!(resolved_percent(&graph.source()), 35);
+
+    graph.apply(GraphChange::from(Change::ObjectRemoved(GlobalId(97))));
+
+    graph.apply(GraphChange::from(Change::ObjectRemoved(GlobalId(93))));
+
+    assert_eq!(graph.source(), DefaultChannel::Unresolved);
+
+    graph.apply(GraphChange::from(Change::DefaultChanged(
+        DefaultNodeChange::Named {
+            direction: Direction::Input,
+            name: "mic1".to_owned(),
+        },
+    )));
+
+    assert_eq!(resolved_percent(&graph.source()), 60);
+}
+
+#[test]
+fn a_bluez_profile_switch_recovers_the_sample() {
+    let mut graph = AudioGraph::default();
+    graph.apply(GraphChange::from(Change::NodeAdded {
+        id: GlobalId(97),
+        node: AudioNode {
+            serial: 1593,
+            ..node(Direction::Input, "bluez_in", &[cubic(35)])
+        },
+    }));
+    graph.apply(GraphChange::from(Change::DefaultChanged(
+        DefaultNodeChange::Named {
+            direction: Direction::Input,
+            name: "bluez_in".to_owned(),
+        },
+    )));
+
+    assert_eq!(resolved_percent(&graph.source()), 35);
+
+    graph.apply(GraphChange::from(Change::ObjectRemoved(GlobalId(97))));
+
+    assert_eq!(graph.source(), DefaultChannel::Unresolved);
+
+    graph.apply(GraphChange::from(Change::NodeAdded {
+        id: GlobalId(101),
+        node: AudioNode {
+            serial: 29349,
+            ..node(Direction::Input, "bluez_in", &[cubic(35)])
+        },
+    }));
+
+    assert_eq!(resolved_percent(&graph.source()), 35);
+}
+
+#[test]
+fn a_metadata_clear_never_forgets_the_default() {
+    let mut graph = AudioGraph::default();
+    graph.apply(GraphChange::from(Change::NodeAdded {
+        id: GlobalId(56),
+        node: node(Direction::Output, "speaker", &[cubic(54)]),
+    }));
+    graph.apply(GraphChange::from(Change::DefaultChanged(
+        DefaultNodeChange::Named {
+            direction: Direction::Output,
+            name: "speaker".to_owned(),
+        },
+    )));
+
+    assert!(default_node_change(None, None).is_none());
+    assert_eq!(resolved_percent(&graph.sink()), 54);
+    graph.apply(GraphChange::from(Change::ObjectRemoved(GlobalId(56))));
+
+    assert_eq!(graph.sink(), DefaultChannel::Unresolved);
+}
+
+fn recording_stream(owner: StreamOwner, flow: StreamFlow) -> AppStream {
+    AppStream {
+        owner,
+        serial: 0,
+        flow,
+        application: ApplicationName::Unnamed,
+        stream_activity: StreamActivity::Idle,
+        levels: Levels::default(),
+    }
+}
+
+fn running() -> StreamActivity {
+    StreamActivity::Running {
+        since: SystemTime::UNIX_EPOCH,
+    }
+}
+
+fn captured_media(graph: &AudioGraph, process: ProcessId) -> Vec<CapturedMedium> {
+    graph
+        .process_captures(process)
+        .captures
+        .iter()
+        .map(|app_capture| app_capture.medium)
+        .collect()
+}
+
+#[test]
+fn a_running_stream_linked_to_a_source_records_the_microphone() {
+    let mut graph = AudioGraph::default();
+    graph.apply(GraphChange::from(Change::NodeAdded {
+        id: GlobalId(49),
+        node: node(Direction::Input, "mic", &[]),
+    }));
+    graph.apply(GraphChange::from(Change::ClientKnown {
+        id: GlobalId(80),
+        client: KnownClient {
+            process: ProcessId(4242),
+            application: ApplicationName::Named("Recorder".to_owned()),
+        },
+    }));
+    graph.apply(GraphChange::from(Change::StreamAdded {
+        id: GlobalId(119),
+        stream: recording_stream(
+            StreamOwner::Client(GlobalId(80)),
+            StreamFlow::AudioRecording,
+        ),
+    }));
+    graph.apply(GraphChange::from(Change::LinkAdded {
+        id: GlobalId(143),
+        link_ends: LinkEnds {
+            output_node: GlobalId(49),
+            input_node: GlobalId(119),
+        },
+    }));
+
+    assert!(captured_media(&graph, ProcessId(4242)).is_empty());
+
+    graph.apply(GraphChange::from(Change::StreamActivityChanged {
+        id: GlobalId(119),
+        stream_activity: running(),
+    }));
+
+    assert_eq!(
+        captured_media(&graph, ProcessId(4242)),
+        vec![CapturedMedium::Microphone]
+    );
+    assert_eq!(
+        graph.process_captures(ProcessId(4242)).application,
+        ApplicationName::Named("Recorder".to_owned())
+    );
+
+    graph.apply(GraphChange::from(Change::ObjectRemoved(GlobalId(143))));
+
+    assert!(captured_media(&graph, ProcessId(4242)).is_empty());
+}
+
+#[test]
+fn a_stream_recording_a_sink_monitor_is_no_microphone() {
+    let mut graph = AudioGraph::default();
+    graph.apply(GraphChange::from(Change::NodeAdded {
+        id: GlobalId(48),
+        node: node(Direction::Output, "speaker", &[]),
+    }));
+    graph.apply(GraphChange::from(Change::StreamAdded {
+        id: GlobalId(149),
+        stream: recording_stream(
+            StreamOwner::Process(ProcessId(7)),
+            StreamFlow::AudioRecording,
+        ),
+    }));
+    graph.apply(GraphChange::from(Change::LinkAdded {
+        id: GlobalId(108),
+        link_ends: LinkEnds {
+            output_node: GlobalId(48),
+            input_node: GlobalId(149),
+        },
+    }));
+    graph.apply(GraphChange::from(Change::StreamActivityChanged {
+        id: GlobalId(149),
+        stream_activity: running(),
+    }));
+
+    assert!(captured_media(&graph, ProcessId(7)).is_empty());
+}
+
+#[test]
+fn video_producers_decide_between_camera_and_screen() {
+    let mut graph = AudioGraph::default();
+    graph.apply(GraphChange::from(Change::VideoSourceAdded {
+        id: GlobalId(400),
+        video_source: VideoSourceNode {
+            producer: VideoProducer::Camera,
+            description: DeviceDescription::Described("webcam".to_owned()),
+        },
+    }));
+    graph.apply(GraphChange::from(Change::VideoSourceAdded {
+        id: GlobalId(500),
+        video_source: VideoSourceNode {
+            producer: VideoProducer::Screen,
+            description: DeviceDescription::Undescribed,
+        },
+    }));
+    [
+        (GlobalId(410), GlobalId(400)),
+        (GlobalId(510), GlobalId(500)),
+    ]
+    .into_iter()
+    .for_each(|(stream_id, producer_id)| {
+        graph.apply(GraphChange::from(Change::StreamAdded {
+            id: stream_id,
+            stream: recording_stream(
+                StreamOwner::Process(ProcessId(9)),
+                StreamFlow::VideoRecording,
+            ),
+        }));
+        graph.apply(GraphChange::from(Change::LinkAdded {
+            id: GlobalId(stream_id.0 + 1),
+            link_ends: LinkEnds {
+                output_node: producer_id,
+                input_node: stream_id,
+            },
+        }));
+        graph.apply(GraphChange::from(Change::StreamActivityChanged {
+            id: stream_id,
+            stream_activity: running(),
+        }));
+    });
+
+    assert_eq!(
+        captured_media(&graph, ProcessId(9)),
+        vec![CapturedMedium::Camera, CapturedMedium::Screen]
+    );
+}
+
+#[test]
+fn a_running_stream_keeps_its_start_time() {
+    let mut graph = AudioGraph::default();
+    graph.apply(GraphChange::from(Change::StreamAdded {
+        id: GlobalId(1),
+        stream: recording_stream(
+            StreamOwner::Process(ProcessId(3)),
+            StreamFlow::AudioRecording,
+        ),
+    }));
+    graph.apply(GraphChange::from(Change::StreamActivityChanged {
+        id: GlobalId(1),
+        stream_activity: running(),
+    }));
+    graph.apply(GraphChange::from(Change::StreamActivityChanged {
+        id: GlobalId(1),
+        stream_activity: StreamActivity::Running {
+            since: SystemTime::now(),
+        },
+    }));
+
+    assert_eq!(graph.streams[&GlobalId(1)].stream_activity, running());
+}

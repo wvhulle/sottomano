@@ -1,4 +1,4 @@
-use std::{fmt::Display, io, str::FromStr};
+use std::io;
 
 use pipewire::spa::{
     pod::{
@@ -10,102 +10,21 @@ use pipewire::spa::{
         SPA_PARAM_ROUTE_props, SPA_PARAM_ROUTE_save, SPA_PARAM_Route, SPA_PROP_channelVolumes,
         SPA_PROP_mute, SPA_TYPE_OBJECT_ParamRoute, SPA_TYPE_OBJECT_Props,
     },
-    utils::dict::DictRef,
 };
 
 use super::{
-    DeviceDescription, Direction, OutputKind,
-    audio_graph_state::{
-        AppStream, AudioNode, KindHint, Levels, LevelsUpdate, NodeDevice, NodePlacement,
-        RouteLevels, RoutePlacement, StreamProcess, StreamSerial,
-    },
-    level_command_writes::LevelChange,
+    MuteState, OutputKind,
+    audio_graph::{KindHint, LevelsUpdate, RouteLevels},
+    level_resolution::LevelChange,
 };
-use crate::media_playback_audio::pipewire_audio::{MuteState, audio_graph_state::StreamActivity};
 
-pub(super) fn node_direction(props: &DictRef) -> Option<Direction> {
-    match props.get("media.class")? {
-        "Audio/Sink" => Some(Direction::Output),
-        "Audio/Source" => Some(Direction::Input),
-        _ => None,
-    }
-}
-
-pub(super) fn stream_process(props: &DictRef) -> StreamProcess {
-    parsed_prop(props, "application.process.id")
-        .map_or(StreamProcess::Unidentified, StreamProcess::Process)
-}
-
-fn parsed_prop<Parsed: FromStr>(props: &DictRef, key: &str) -> Option<Parsed>
-where
-    Parsed::Err: Display,
-{
-    let raw_value = props.get(key)?;
-    raw_value
-        .parse()
-        .inspect_err(|parse_failure| {
-            tracing::warn!(
-                "audio: pipewire property {key} has invalid value {raw_value:?}: {parse_failure}"
-            );
-        })
-        .ok()
-}
-
-pub(super) fn stream_from_props(props: &DictRef) -> AppStream {
-    AppStream {
-        process: stream_process(props),
-        serial: parsed_prop(props, "object.serial")
-            .map_or(StreamSerial::Unserialized, StreamSerial::Serial),
-        stream_activity: StreamActivity::Idle,
-        levels: Levels::default(),
-    }
-}
-
-pub(super) fn node_from_props(props: &DictRef, direction: Direction) -> Option<AudioNode> {
-    let name = props.get("node.name")?;
-    Some(AudioNode {
-        direction,
-        name: name.to_owned(),
-        description: props
-            .get("node.nick")
-            .or_else(|| props.get("node.description"))
-            .filter(|description| !description.is_empty())
-            .map_or(DeviceDescription::Undescribed, |description| {
-                DeviceDescription::Described(description.to_owned())
-            }),
-        device: parsed_prop(props, "device.id").map_or(NodeDevice::Deviceless, NodeDevice::Device),
-        props_kind: KindHint::Unhinted,
-        serial: parsed_prop(props, "object.serial").unwrap_or_default(),
-        placement: NodePlacement::Unrouted,
-        levels: Levels::default(),
-    })
-}
-
-pub(super) fn route_placement(props: &DictRef) -> Option<RoutePlacement> {
-    Some(RoutePlacement {
-        device: parsed_prop(props, "device.id")?,
-        route_device: parsed_prop(props, "card.profile.device")?,
-    })
-}
-
-pub(super) fn default_node_name(value: &str) -> Option<String> {
-    serde_json::from_str::<serde_json::Value>(value)
-        .inspect_err(|parse_failure| {
-            tracing::warn!("audio: invalid default node metadata {value:?}: {parse_failure}");
-        })
-        .ok()?
-        .get("name")?
-        .as_str()
-        .map(str::to_owned)
-}
-
-pub(super) fn parse_props(pod: &Pod) -> Option<LevelsUpdate> {
+pub(crate) fn parse_props(pod: &Pod) -> Option<LevelsUpdate> {
     parse_object(pod, SPA_TYPE_OBJECT_Props)
         .as_ref()
         .map(levels_update)
 }
 
-pub(super) fn parse_route(pod: &Pod) -> Option<RouteLevels> {
+pub(crate) fn parse_route(pod: &Pod) -> Option<RouteLevels> {
     let object = parse_object(pod, SPA_TYPE_OBJECT_ParamRoute)?;
     Some(RouteLevels {
         index: route_number(&object, SPA_PARAM_ROUTE_index, "index")?,
@@ -204,7 +123,7 @@ fn property_value(object: &Object, key: u32) -> Option<&Value> {
         .map(|property| &property.value)
 }
 
-pub(super) fn level_property(change: &LevelChange) -> Property {
+pub(crate) fn level_property(change: &LevelChange) -> Property {
     let (key, value) = match change {
         LevelChange::Volumes(volumes) => (
             SPA_PROP_channelVolumes,
@@ -221,7 +140,7 @@ pub(super) fn level_property(change: &LevelChange) -> Property {
     }
 }
 
-pub(super) fn props_object(properties: Vec<Property>) -> Value {
+pub(crate) fn props_object(properties: Vec<Property>) -> Value {
     Value::Object(Object {
         type_: SPA_TYPE_OBJECT_Props,
         id: SPA_PARAM_Props,
@@ -230,7 +149,7 @@ pub(super) fn props_object(properties: Vec<Property>) -> Value {
 }
 
 #[allow(clippy::cast_possible_wrap)]
-pub(super) fn route_object(index: u32, route_device: u32, change: &LevelChange) -> Value {
+pub(crate) fn route_object(index: u32, route_device: u32, change: &LevelChange) -> Value {
     let field = |key, value| Property {
         key,
         flags: PropertyFlags::empty(),
@@ -251,7 +170,7 @@ pub(super) fn route_object(index: u32, route_device: u32, change: &LevelChange) 
     })
 }
 
-pub(super) fn pod_bytes(value: &Value) -> Option<Vec<u8>> {
+pub(crate) fn pod_bytes(value: &Value) -> Option<Vec<u8>> {
     let (cursor, _) = PodSerializer::serialize(io::Cursor::new(Vec::new()), value)
         .inspect_err(|serialize_failure| {
             tracing::warn!("audio: cannot serialize pipewire pod: {serialize_failure:?}");

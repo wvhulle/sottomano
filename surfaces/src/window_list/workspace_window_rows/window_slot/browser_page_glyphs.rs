@@ -50,14 +50,11 @@ impl WindowSlot<'_> {
     }
 
     pub(super) fn capture_glyphs<'view>(&self) -> Vec<Element<'view, WindowListInteraction>> {
-        let Some(reported_page) = self.reported_browser_page() else {
-            return Vec::new();
-        };
         let warning_look = StatusLook {
             severity: Severity::Warning,
             ..StatusLook::default()
         };
-        reported_page
+        self.extras
             .captures
             .capturing_devices()
             .into_iter()

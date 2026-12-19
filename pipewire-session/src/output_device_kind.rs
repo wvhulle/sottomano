@@ -1,5 +1,3 @@
-use pipewire::spa::utils::dict::DictRef;
-
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub enum OutputKind {
     #[default]
@@ -10,14 +8,7 @@ pub enum OutputKind {
 }
 
 impl OutputKind {
-    pub(super) fn described_props_kind(props: &DictRef, icon_key: &str) -> Option<Self> {
-        props
-            .get("device.form-factor")
-            .and_then(Self::form_factor_kind)
-            .or_else(|| props.get(icon_key).and_then(Self::icon_name_kind))
-    }
-
-    fn icon_name_kind(icon_name: &str) -> Option<Self> {
+    pub(crate) fn icon_name_kind(icon_name: &str) -> Option<Self> {
         if icon_name.contains("headset") {
             Some(Self::Headset)
         } else if icon_name.contains("headphone") {
@@ -31,7 +22,7 @@ impl OutputKind {
         }
     }
 
-    pub(super) fn port_type_kind(port_type: &str) -> Option<Self> {
+    pub(crate) fn port_type_kind(port_type: &str) -> Option<Self> {
         match port_type {
             "headphones" => Some(Self::Headphones),
             "headset" | "handset" | "handsfree" => Some(Self::Headset),
@@ -40,7 +31,7 @@ impl OutputKind {
         }
     }
 
-    fn form_factor_kind(form_factor: &str) -> Option<Self> {
+    pub(crate) fn form_factor_kind(form_factor: &str) -> Option<Self> {
         match form_factor {
             "headphone" => Some(Self::Headphones),
             "headset" | "hands-free" | "handset" => Some(Self::Headset),

@@ -14,7 +14,6 @@ use sottomano_surfaces::{
 };
 use sottomano_system_readings::desktop_notifications::request_browser_tab_mute;
 use sottomano_top_center_zone::agenda_menu::menu_routing::AgendaMenuMessage;
-use sottomano_top_end_zone::media_menu::menu_routing::MediaMenuMessage;
 
 use crate::{desktop_shell::DesktopShell, shell_message::Message};
 
@@ -64,16 +63,15 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
             )) => self.request_browser_tab_mute(browser_pid, tab_id, muting),
             window_list::Action::WindowList(workspace_window_rows::Action::ToggleAudio(
                 AudioToggleTarget::WindowProcess(pid),
-            )) => self
-                .panel_contents
-                .panel_menus
-                .top_end
-                .media
-                .audio_group
-                .toggle_window_mute(pid)
-                .map(MediaMenuMessage::Audio)
-                .map(PanelMenusMessage::from)
-                .map(Message::PanelMenus),
+            )) => {
+                self.panel_contents
+                    .panel_menus
+                    .top_end
+                    .media
+                    .audio_session
+                    .toggle_window_mute(pid);
+                Task::none()
+            }
             window_list::Action::WindowList(workspace_window_rows::Action::None) => Task::none(),
             window_list::Action::WindowList(workspace_window_rows::Action::Drag(drag)) => {
                 self.update_pointer_drag(drag)

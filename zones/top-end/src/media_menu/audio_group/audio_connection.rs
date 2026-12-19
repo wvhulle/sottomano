@@ -23,7 +23,7 @@ use sottomano_surfaces::{
 };
 use sottomano_system_readings::{
     Source,
-    media_playback_audio::pipewire_audio::{AudioState, DeviceDescription},
+    media_playback_audio::pipewire_audio::{AudioGraph, DeviceDescription},
 };
 use sottomano_toml_config::Config;
 
@@ -37,7 +37,7 @@ pub struct AudioConnection {
 
 impl PanelNode for AudioConnection {
     type Message = NodeStateMessage;
-    type FromParent<'parent> = &'parent LatestSourceValue<AudioState>;
+    type FromParent<'parent> = &'parent LatestSourceValue<AudioGraph>;
     type ParentState<'parent> = &'parent GroupState;
 
     fn view<'node>(
@@ -50,14 +50,14 @@ impl PanelNode for AudioConnection {
     ) -> Element<'node, NodeStateMessage> {
         fn value_view<'node>(
             config: &'node Config,
-            audio: &'node LatestSourceValue<AudioState>,
+            audio: &'node LatestSourceValue<AudioGraph>,
         ) -> Element<'node, NodeStateMessage> {
             NodeValue::from(audio).view(config, |_| Space::new().into())
         }
 
         fn icon_view<'node>(
             config: &Config,
-            audio: &LatestSourceValue<AudioState>,
+            audio: &LatestSourceValue<AudioGraph>,
         ) -> Element<'node, NodeStateMessage> {
             match audio.failure() {
                 Some(_read_failure) => status_glyph(
@@ -98,7 +98,7 @@ impl PanelNode for AudioConnection {
 
 impl CardedNode for AudioConnection {
     fn name(&self) -> NodeName {
-        NodeName::fixed(AudioState::NAME)
+        NodeName::fixed(AudioGraph::NAME)
     }
 
     fn hover_card<'node>(
@@ -119,8 +119,8 @@ impl CardedNode for AudioConnection {
         self.gestures(config, from_parent)
             .hover_card([audio.section(|audio_state| {
                 SectionBody::from(dictionary_table([
-                    LabeledValue::new("Output", device_text(&audio_state.sink)),
-                    LabeledValue::new("Input", device_text(&audio_state.source)),
+                    LabeledValue::new("Output", device_text(&audio_state.sink())),
+                    LabeledValue::new("Input", device_text(&audio_state.source())),
                 ]))
             })])
     }

@@ -28,6 +28,7 @@ notulist-client.workspace = true
 reqwest.workspace = true
 situo-client.workspace = true
 tokio.workspace = true
+thiserror.workspace = true
 tracing.workspace = true
 uom.workspace = true
 zbus.workspace = true

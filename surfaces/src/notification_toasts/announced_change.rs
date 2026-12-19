@@ -9,7 +9,7 @@ use sottomano_system_readings::{
         },
         spec_hints::SoundRequest,
     },
-    media_playback_audio::pipewire_audio::Target,
+    media_playback_audio::pipewire_audio::LevelTarget,
 };
 use sottomano_toml_config::severity::Severity;
 use uom::si::f64::Ratio;
@@ -149,10 +149,10 @@ pub enum ControlKind {
 
 impl ControlKind {
     #[must_use]
-    pub fn target(self) -> Target {
+    pub fn target(self) -> LevelTarget {
         match self {
-            ControlKind::Sink => Target::DefaultSink,
-            ControlKind::Source => Target::DefaultSource,
+            ControlKind::Sink => LevelTarget::DefaultSink,
+            ControlKind::Source => LevelTarget::DefaultSource,
         }
     }
 

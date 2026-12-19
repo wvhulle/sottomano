@@ -6311,6 +6311,21 @@ name = "sottomano-phosphor-icons"
 version = "0.1.0"
 
 [[package]]
+name = "sottomano-pipewire-session"
+version = "0.1.0"
+dependencies = [
+ "futures",
+ "pipewire",
+ "serde",
+ "serde_json",
+ "serde_with",
+ "thiserror 2.0.21",
+ "tokio",
+ "tokio-stream",
+ "tracing",
+]
+
+[[package]]
 name = "sottomano-simple-icons"
 version = "0.1.0"
 dependencies = [
@@ -6421,7 +6436,6 @@ dependencies = [
  "nvml-wrapper",
  "perf-event2",
  "pin-project-lite",
- "pipewire",
  "procfs",
  "qmlib",
  "reqwest",
@@ -6437,6 +6451,7 @@ dependencies = [
  "sottomano-compositor-model",
  "sottomano-compositors",
  "sottomano-ctl",
+ "sottomano-pipewire-session",
  "sottomano-toml-config",
  "sunrise",
  "system-tray",
@@ -6521,6 +6536,7 @@ dependencies = [
  "sottomano-system-commands",
  "sottomano-system-readings",
  "sottomano-toml-config",
+ "thiserror 2.0.21",
  "tokio",
  "tracing",
  "uom",
@@ -6595,6 +6611,7 @@ dependencies = [
  "sottomano-compositors",
  "sottomano-panel-menus",
  "sottomano-panel-nodes",
+ "sottomano-pipewire-session",
  "sottomano-surfaces",
  "sottomano-system-commands",
  "sottomano-system-readings",
