@@ -5,11 +5,10 @@ use serde::Deserialize;
 pub use sottomano_ctl::browser_page_reports::PageLoad;
 use sottomano_ctl::browser_page_reports::{DownloadCount, ReportedCaptures, ReportedDownloads};
 
-#[derive(Debug, Clone, Default, PartialEq, Eq, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
 #[serde(from = "String")]
 pub enum PageAddress {
     Linked(String),
-    #[default]
     Missing,
 }
 
@@ -38,26 +37,23 @@ pub struct DeviceCaptures {
     pub screen: CaptureActivity,
 }
 
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
 #[serde(rename_all = "kebab-case")]
 pub enum TabAttention {
     Requested,
-    #[default]
     Calm,
 }
 
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
 #[serde(rename_all = "kebab-case")]
 pub enum TabResidence {
-    #[default]
     Loaded,
     Unloaded,
 }
 
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
 #[serde(rename_all = "kebab-case")]
 pub enum ScreenShare {
-    #[default]
     Off,
     Screen,
     Window,
@@ -84,18 +80,11 @@ impl ZoomPercent {
     pub const ACTUAL_SIZE: Self = ZoomPercent(100);
 }
 
-impl Default for ZoomPercent {
-    fn default() -> Self {
-        Self::ACTUAL_SIZE
-    }
-}
-
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
 #[serde(rename_all = "kebab-case")]
 pub enum ReaderMode {
     On,
     Off,
-    #[default]
     Unavailable,
 }
 
@@ -105,14 +94,11 @@ pub struct SizedDownloads {
     pub total: ByteSize,
 }
 
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
 #[serde(from = "ReportedDownloads")]
 pub enum PageDownloads {
-    #[default]
     Idle,
-    Unsized {
-        received: ByteSize,
-    },
+    Unsized { received: ByteSize },
     Sized(SizedDownloads),
 }
 

@@ -16,16 +16,6 @@ pub struct BrowserTabId(pub i32);
 #[serde(transparent)]
 pub struct BrowserWindowId(pub i32);
 
-impl BrowserWindowId {
-    pub const WINDOW_ID_NONE: Self = BrowserWindowId(-1);
-}
-
-impl Default for BrowserWindowId {
-    fn default() -> Self {
-        Self::WINDOW_ID_NONE
-    }
-}
-
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, Type)]
 #[serde(transparent)]
 pub struct BrowserDownloadId(pub u32);

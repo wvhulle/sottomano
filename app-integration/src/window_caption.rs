@@ -220,12 +220,22 @@ mod tests {
             app_id: app_id.to_owned(),
             tab: serde_json::from_value(serde_json::json!({
                 "tab_id": 1,
+                "window_id": 1,
                 "window_title": "Issues",
                 "host": host,
+                "url": format!("https://{host}/"),
                 "favicon_url": "",
                 "sound": "silent",
                 "container_name": "",
                 "privacy": "regular",
+                "captures": {"camera": false, "microphone": false, "screen": false},
+                "load": "loaded",
+                "downloads": {"active": 0, "received": 0, "total": 0},
+                "attention": "calm",
+                "residence": "loaded",
+                "screen_share": "off",
+                "zoom_percent": 100,
+                "reader_mode": "unavailable",
             }))
             .unwrap(),
         }
