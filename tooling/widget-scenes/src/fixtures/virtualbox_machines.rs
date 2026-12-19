@@ -25,7 +25,7 @@ use sottomano_toml_config::screen_edges::Position;
 
 use crate::showcased_group::{MenuSeed, ShowcasedGroup};
 
-pub const HOVERED_MACHINE_PID: i32 = 61_402;
+pub const HOVERED_MACHINE_PID: ProcessId = ProcessId::known(61_402);
 
 #[must_use]
 pub fn seed(clock: Clock) -> MenuSeed {
@@ -37,7 +37,7 @@ pub fn seed(clock: Clock) -> MenuSeed {
             FamilyDetails {
                 details: vec![VirtualBoxMachine {
                     listing: VirtualBoxMachineListing {
-                        pid: ProcessId::try_from(HOVERED_MACHINE_PID).unwrap(),
+                        pid: HOVERED_MACHINE_PID,
                         machine_name: "windows11".to_owned(),
                         machine_reference: "6c1f1d2e-4b7a-4e8f-9a3b-0d5c2e7f8a91".to_owned(),
                     },

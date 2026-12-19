@@ -21,7 +21,7 @@ pub const FORMAT_MENU_ID: MenuItemId = top_menu_id(5);
 const CHILD_POSITIONS_PER_MENU: i32 = 100;
 
 const fn top_menu_id(position: i32) -> MenuItemId {
-    MenuItemId::Dbusmenu(DbusMenuItemId::reported(position))
+    MenuItemId::Dbusmenu(DbusMenuItemId::known(position))
 }
 
 enum FixtureEntry {

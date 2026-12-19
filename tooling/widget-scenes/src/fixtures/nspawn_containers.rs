@@ -43,7 +43,7 @@ fn running_media_container(clock: Clock) -> NspawnContainer {
         unit_name: "container@arr-proton.service".to_owned(),
         activity: UnitActivity::Running,
         registration: ContainerRegistration::Registered(RegisteredContainerMachine {
-            leader_pid: ProcessId::try_from(31_104).unwrap(),
+            leader_pid: ProcessId::known(31_104),
             started_at: ContainerStartTime::StartedAt(clock.wall - Duration::from_hours(26)),
             ip_addresses: vec![
                 IpAddr::V4(Ipv4Addr::new(10, 200, 0, 2)),
@@ -61,7 +61,7 @@ fn running_build_container(clock: Clock) -> NspawnContainer {
         unit_name: "systemd-nspawn@debian-build.service".to_owned(),
         activity: UnitActivity::Running,
         registration: ContainerRegistration::Registered(RegisteredContainerMachine {
-            leader_pid: ProcessId::try_from(48_211).unwrap(),
+            leader_pid: ProcessId::known(48_211),
             started_at: ContainerStartTime::StartedAt(clock.wall - Duration::from_mins(7)),
             ip_addresses: vec![IpAddr::V4(Ipv4Addr::new(192, 168, 77, 14))],
             root_directory: PathBuf::from("/var/lib/machines/debian-build"),

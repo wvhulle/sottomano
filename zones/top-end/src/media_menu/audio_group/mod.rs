@@ -157,7 +157,7 @@ impl AudioGroup {
             self.meter(Peaks::default());
             return NodeAction::None;
         };
-        self.meter(graph.peaks());
+        self.meter(graph.peaks);
         match applied_change {
             AppliedChange::Measured => NodeAction::None,
             AppliedChange::Restructured => {

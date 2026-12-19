@@ -10,13 +10,13 @@ use crate::{
 };
 
 #[must_use]
-pub fn unplaced_compositor_window(id: u64) -> CompositorWindow {
+pub fn unplaced_compositor_window(id: WindowId) -> CompositorWindow {
     CompositorWindow {
-        id: WindowId::from(id),
+        id,
         title: WindowTitle::Untitled,
         app_id: WindowAppId::Unreported,
         pid: WindowPid::Unreported,
-        workspace: WindowWorkspace::OnWorkspace(WorkspaceId::from(1)),
+        workspace: WindowWorkspace::OnWorkspace(WorkspaceId::known(1)),
         focus: WindowFocus::Unfocused,
         tiling: WindowTiling::Tiled,
         urgency: Urgency::NotUrgent,
@@ -27,9 +27,9 @@ pub fn unplaced_compositor_window(id: u64) -> CompositorWindow {
 }
 
 #[must_use]
-pub fn unnamed_compositor_workspace(id: u64) -> CompositorWorkspace {
+pub fn unnamed_compositor_workspace(id: WorkspaceId) -> CompositorWorkspace {
     CompositorWorkspace {
-        id: WorkspaceId::from(id),
+        id,
         index: 1,
         name: WorkspaceName::Unnamed,
         output: WorkspaceOutput::Unassigned,

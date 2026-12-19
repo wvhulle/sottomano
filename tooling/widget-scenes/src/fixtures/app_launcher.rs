@@ -23,8 +23,8 @@ use crate::{
     showcased_group::{SHOWCASE_OUTPUT, ShowcasedAppLauncher, ShowcasedGroup},
 };
 
-const FIREFOX_WINDOW: u64 = 11;
-const KITTY_WINDOW: u64 = 12;
+const FIREFOX_WINDOW: WindowId = WindowId::known(11);
+const KITTY_WINDOW: WindowId = WindowId::known(12);
 
 struct CatalogApp {
     app_id: &'static str,
@@ -276,14 +276,14 @@ fn open_windows() -> HashMap<String, OpenAppWindows> {
         (
             "firefox".to_owned(),
             OpenAppWindows {
-                latest_focused_window: WindowId::from(FIREFOX_WINDOW),
+                latest_focused_window: FIREFOX_WINDOW,
                 window_count: 2,
             },
         ),
         (
             "kitty".to_owned(),
             OpenAppWindows {
-                latest_focused_window: WindowId::from(KITTY_WINDOW),
+                latest_focused_window: KITTY_WINDOW,
                 window_count: 1,
             },
         ),

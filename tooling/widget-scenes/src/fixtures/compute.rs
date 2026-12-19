@@ -172,9 +172,9 @@ fn hover_fetched_snapshot_messages(tick: u32) -> Vec<ComputeMessage> {
             CpuBusyProcesses {
                 processes: [("cargo", 0.5), ("rust-analyzer", 0.3), ("firefox", 0.15)]
                     .into_iter()
-                    .zip(1000..)
+                    .zip([1000, 1001, 1002].map(ProcessId::known))
                     .map(|((name, share), pid)| CpuBusyProcess {
-                        pid: ProcessId::try_from(pid).unwrap(),
+                        pid,
                         name: name.to_owned(),
                         busy_threads: Ratio::new::<percent>(busy * share * FIXTURE_LOGICAL_CPUS),
                         machine_share: Ratio::new::<percent>(busy * share),

@@ -136,8 +136,13 @@ fn steady_memory_growth() -> MemoryGrowth {
         },
         filling_limits: SeverityLimits::from(&MemoryGrowthTrendConfig::default()),
         growing_processes: vec![
-            growing_process(2001, "firefox", ByteSize::mib(1_840), 6.5),
-            growing_process(2002, "rust-analyzer", ByteSize::mib(3_150), 2.0),
+            growing_process(ProcessId::known(2001), "firefox", ByteSize::mib(1_840), 6.5),
+            growing_process(
+                ProcessId::known(2002),
+                "rust-analyzer",
+                ByteSize::mib(3_150),
+                2.0,
+            ),
         ],
     }
 }
@@ -164,21 +169,36 @@ fn rising_memory_growth(used_mebibytes_per_minute: f64, full_within: Duration) -
         },
         filling_limits: SeverityLimits::from(&MemoryGrowthTrendConfig::default()),
         growing_processes: vec![
-            growing_process(2000, "cargo", ByteSize::mib(3_300), 1_100.0),
-            growing_process(2001, "firefox", ByteSize::mib(1_840), 420.0),
-            growing_process(2002, "rust-analyzer", ByteSize::mib(3_150), 180.0),
+            growing_process(
+                ProcessId::known(2000),
+                "cargo",
+                ByteSize::mib(3_300),
+                1_100.0,
+            ),
+            growing_process(
+                ProcessId::known(2001),
+                "firefox",
+                ByteSize::mib(1_840),
+                420.0,
+            ),
+            growing_process(
+                ProcessId::known(2002),
+                "rust-analyzer",
+                ByteSize::mib(3_150),
+                180.0,
+            ),
         ],
     }
 }
 
 fn growing_process(
-    pid: i32,
+    pid: ProcessId,
     name: &str,
     resident: ByteSize,
     growth_mebibytes_per_minute: f64,
 ) -> GrowingMemoryProcess {
     GrowingMemoryProcess {
-        pid: ProcessId::try_from(pid).unwrap(),
+        pid,
         name: name.to_owned(),
         resident,
         growth_rate: mebibytes_per_minute(growth_mebibytes_per_minute),
@@ -209,9 +229,9 @@ fn hover_fetched_snapshot_messages(tick: u32) -> Vec<MemoryBoardMessage> {
                     ("sottomano", 180),
                 ]
                 .into_iter()
-                .zip(1000..)
+                .zip([1000, 1001, 1002].map(ProcessId::known))
                 .map(|((name, mebibytes), pid)| MemoryProcess {
-                    pid: ProcessId::try_from(pid).unwrap(),
+                    pid,
                     name: name.to_owned(),
                     resident: ByteSize::mib(mebibytes),
                 })
@@ -226,9 +246,9 @@ fn hover_fetched_snapshot_messages(tick: u32) -> Vec<MemoryBoardMessage> {
                     ("Xwayland", 85),
                 ]
                 .into_iter()
-                .zip(3000..)
+                .zip([3000, 3001, 3002].map(ProcessId::known))
                 .map(|((name, mebibytes), pid)| SwappedProcess {
-                    pid: ProcessId::try_from(pid).unwrap(),
+                    pid,
                     name: name.to_owned(),
                     swapped: ByteSize::mib(mebibytes),
                 })

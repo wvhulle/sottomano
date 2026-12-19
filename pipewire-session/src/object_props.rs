@@ -8,7 +8,14 @@ pub use sottomano_ctl::system_ids::ProcessId;
 use super::{DeviceDescription, OutputKind, audio_graph::CameraDevice};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
-pub(crate) struct GlobalId(u32);
+pub struct GlobalId(u32);
+
+impl GlobalId {
+    #[must_use]
+    pub const fn known(registry_id: u32) -> Self {
+        GlobalId(registry_id)
+    }
+}
 
 impl From<u32> for GlobalId {
     fn from(registry_id: u32) -> Self {
@@ -31,11 +38,12 @@ impl fmt::Display for GlobalId {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
-pub(crate) struct ObjectSerial(u64);
+pub struct ObjectSerial(u64);
 
-impl From<u32> for ObjectSerial {
-    fn from(fixture_serial: u32) -> Self {
-        ObjectSerial(u64::from(fixture_serial))
+impl ObjectSerial {
+    #[must_use]
+    pub const fn known(object_serial: u64) -> Self {
+        ObjectSerial(object_serial)
     }
 }
 

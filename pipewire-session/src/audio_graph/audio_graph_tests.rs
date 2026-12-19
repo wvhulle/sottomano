@@ -18,7 +18,7 @@ fn node(direction: Direction, name: &str, volumes: &[f32]) -> AudioNode {
         description: DeviceDescription::Described(name.to_owned()),
         device: NodeDevice::Deviceless,
         props_kind: KindHint::Unhinted,
-        serial: ObjectSerial::from(0_u32),
+        serial: ObjectSerial::known(0),
         placement: NodePlacement::Unrouted,
         levels: Levels {
             channel_volumes: volumes.to_vec(),
@@ -33,7 +33,7 @@ fn a_headset_connect_then_disconnect_round_trips() {
     graph.apply(GraphChange::from(Change::NodeAdded {
         id: GlobalId::from(58),
         node: AudioNode {
-            serial: ObjectSerial::from(58_u32),
+            serial: ObjectSerial::known(58),
             ..node(Direction::Input, "mic1", &[cubic(60)])
         },
     }));
@@ -49,7 +49,7 @@ fn a_headset_connect_then_disconnect_round_trips() {
     graph.apply(GraphChange::from(Change::NodeAdded {
         id: GlobalId::from(97),
         node: AudioNode {
-            serial: ObjectSerial::from(1593_u32),
+            serial: ObjectSerial::known(1593),
             ..node(Direction::Input, "bluez_in", &[])
         },
     }));
@@ -105,7 +105,7 @@ fn a_bluez_profile_switch_recovers_the_sample() {
     graph.apply(GraphChange::from(Change::NodeAdded {
         id: GlobalId::from(97),
         node: AudioNode {
-            serial: ObjectSerial::from(1593_u32),
+            serial: ObjectSerial::known(1593),
             ..node(Direction::Input, "bluez_in", &[cubic(35)])
         },
     }));
@@ -125,7 +125,7 @@ fn a_bluez_profile_switch_recovers_the_sample() {
     graph.apply(GraphChange::from(Change::NodeAdded {
         id: GlobalId::from(101),
         node: AudioNode {
-            serial: ObjectSerial::from(29349_u32),
+            serial: ObjectSerial::known(29349),
             ..node(Direction::Input, "bluez_in", &[cubic(35)])
         },
     }));
@@ -157,7 +157,7 @@ fn a_metadata_clear_never_forgets_the_default() {
 fn recording_stream(owner: StreamOwner, flow: StreamFlow) -> AppStream {
     AppStream {
         owner,
-        serial: ObjectSerial::from(0_u32),
+        serial: ObjectSerial::known(0),
         flow,
         application: ApplicationName::Unnamed,
         stream_activity: StreamActivity::Idle,
@@ -190,7 +190,7 @@ fn a_running_stream_linked_to_a_source_records_the_microphone() {
     graph.apply(GraphChange::from(Change::ClientKnown {
         id: GlobalId::from(80),
         client: KnownClient {
-            process: ProcessId::try_from(4242).unwrap(),
+            process: ProcessId::known(4242),
             application: ApplicationName::Named("Recorder".to_owned()),
         },
     }));
@@ -209,7 +209,7 @@ fn a_running_stream_linked_to_a_source_records_the_microphone() {
         },
     }));
 
-    assert!(captured_media(&graph, ProcessId::try_from(4242).unwrap()).is_empty());
+    assert!(captured_media(&graph, ProcessId::known(4242)).is_empty());
 
     graph.apply(GraphChange::from(Change::StreamActivityChanged {
         id: GlobalId::from(119),
@@ -217,13 +217,11 @@ fn a_running_stream_linked_to_a_source_records_the_microphone() {
     }));
 
     assert_eq!(
-        captured_media(&graph, ProcessId::try_from(4242).unwrap()),
+        captured_media(&graph, ProcessId::known(4242)),
         vec![CapturedMedium::Microphone]
     );
     assert_eq!(
-        graph
-            .process_captures(ProcessId::try_from(4242).unwrap())
-            .application,
+        graph.process_captures(ProcessId::known(4242)).application,
         ApplicationName::Named("Recorder".to_owned())
     );
 
@@ -231,7 +229,7 @@ fn a_running_stream_linked_to_a_source_records_the_microphone() {
         143,
     ))));
 
-    assert!(captured_media(&graph, ProcessId::try_from(4242).unwrap()).is_empty());
+    assert!(captured_media(&graph, ProcessId::known(4242)).is_empty());
 }
 
 #[test]
@@ -244,7 +242,7 @@ fn a_stream_recording_a_sink_monitor_is_no_microphone() {
     graph.apply(GraphChange::from(Change::StreamAdded {
         id: GlobalId::from(149),
         stream: recording_stream(
-            StreamOwner::Process(ProcessId::try_from(7).unwrap()),
+            StreamOwner::Process(ProcessId::known(7)),
             StreamFlow::AudioRecording,
         ),
     }));
@@ -260,7 +258,7 @@ fn a_stream_recording_a_sink_monitor_is_no_microphone() {
         stream_activity: running(),
     }));
 
-    assert!(captured_media(&graph, ProcessId::try_from(7).unwrap()).is_empty());
+    assert!(captured_media(&graph, ProcessId::known(7)).is_empty());
 }
 
 struct RecordingLink {
@@ -308,7 +306,7 @@ fn video_producers_decide_between_camera_and_screen() {
             graph.apply(GraphChange::from(Change::StreamAdded {
                 id: stream_id,
                 stream: recording_stream(
-                    StreamOwner::Process(ProcessId::try_from(9).unwrap()),
+                    StreamOwner::Process(ProcessId::known(9)),
                     StreamFlow::VideoRecording,
                 ),
             }));
@@ -327,7 +325,7 @@ fn video_producers_decide_between_camera_and_screen() {
     );
 
     assert_eq!(
-        captured_media(&graph, ProcessId::try_from(9).unwrap()),
+        captured_media(&graph, ProcessId::known(9)),
         vec![CapturedMedium::Camera, CapturedMedium::Screen]
     );
 }
@@ -338,7 +336,7 @@ fn a_running_stream_keeps_its_start_time() {
     graph.apply(GraphChange::from(Change::StreamAdded {
         id: GlobalId::from(1),
         stream: recording_stream(
-            StreamOwner::Process(ProcessId::try_from(3).unwrap()),
+            StreamOwner::Process(ProcessId::known(3)),
             StreamFlow::AudioRecording,
         ),
     }));

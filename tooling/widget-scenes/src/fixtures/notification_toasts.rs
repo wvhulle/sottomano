@@ -35,9 +35,9 @@ use crate::{
     },
 };
 
-const DESK_WORKSPACE: u64 = 1;
-const EDITOR_WINDOW: u64 = 1;
-const EDITOR_PID: i32 = 5100;
+const DESK_WORKSPACE: WorkspaceId = WorkspaceId::known(1);
+const EDITOR_WINDOW: WindowId = WindowId::known(1);
+const EDITOR_PID: ProcessId = ProcessId::known(5100);
 const EDITOR_POSITION_IN_VIEW: TileViewPosition = TileViewPosition::InView {
     horizontal: 24.0,
     vertical: 120.0,
@@ -74,10 +74,10 @@ const BUILD_SCROLLBACK: &[TerminalLine] = &[
         command: " $",
     },
 ];
-const ARRIVAL_TOAST: u32 = 1;
-const PROGRESS_TOAST: u32 = 2;
-const ACTIONS_TOAST: u32 = 3;
-const WINDOW_TOAST: u32 = 5;
+const ARRIVAL_TOAST: NotificationId = NotificationId::known(1);
+const PROGRESS_TOAST: NotificationId = NotificationId::known(2);
+const ACTIONS_TOAST: NotificationId = NotificationId::known(3);
+const WINDOW_TOAST: NotificationId = NotificationId::known(5);
 const PROGRESS_STEP_PERCENT: f64 = 15.0;
 
 pub const ARRIVAL_SUMMARY: &str = "Standup in 5 minutes";
@@ -126,7 +126,7 @@ pub fn next_to_window() -> ShowcasedGroup {
             app_name: NotifyingAppName::Named("foot".to_owned()),
             summary: WINDOW_SUMMARY.to_owned(),
             body: NotificationBody::Text("cargo build finished in 42 s".to_owned()),
-            window_id_hint: SenderWindowHint::Window(WindowId::from(EDITOR_WINDOW)),
+            window_id_hint: SenderWindowHint::Window(EDITOR_WINDOW),
             expire_timeout: ExpireTimeout::Never,
             ..quiet_toast()
         },
@@ -136,7 +136,7 @@ pub fn next_to_window() -> ShowcasedGroup {
 pub fn downloading(clock: Clock) -> Vec<ShowcaseMessage> {
     let tick = sample(clock);
     vec![ShowcaseMessage::Notification(NotificationMessage::Served {
-        id: NotificationId::try_from(PROGRESS_TOAST).unwrap(),
+        id: PROGRESS_TOAST,
         data: Box::new(download(tick)),
     })]
 }
@@ -169,7 +169,7 @@ fn action(key: &str, label: &str) -> NotifAction {
     }
 }
 
-fn desk(id: u32, opening: NotificationData) -> ShowcasedGroup {
+fn desk(id: NotificationId, opening: NotificationData) -> ShowcasedGroup {
     let editor_view = match opening.window_id_hint {
         SenderWindowHint::Window(_) => EDITOR_POSITION_IN_VIEW,
         SenderWindowHint::TerminalShell(_)
@@ -180,23 +180,20 @@ fn desk(id: u32, opening: NotificationData) -> ShowcasedGroup {
         CompositorWindowState::indexed_by_id([desk_workspace()], [editor_window(editor_view)]);
     ShowcasedGroup::Toasts(Box::new(ShowcasedToasts {
         compositor,
-        opening: vec![OpeningToast {
-            id: NotificationId::try_from(id).unwrap(),
-            data: opening,
-        }],
+        opening: vec![OpeningToast { id, data: opening }],
         terminal_scrollback: BUILD_SCROLLBACK,
     }))
 }
 
 fn desk_workspace() -> CompositorWorkspace {
     CompositorWorkspace {
-        id: WorkspaceId::from(DESK_WORKSPACE),
+        id: DESK_WORKSPACE,
         index: 1,
         name: WorkspaceName::Named("code".to_owned()),
         output: WorkspaceOutput::Assigned(SHOWCASE_OUTPUT.to_owned()),
         urgency: Urgency::NotUrgent,
         activity: WorkspaceActivity::Focused,
-        active_window: WorkspaceActiveWindow::Window(WindowId::from(EDITOR_WINDOW)),
+        active_window: WorkspaceActiveWindow::Window(EDITOR_WINDOW),
     }
 }
 
@@ -204,8 +201,8 @@ fn editor_window(editor_view: TileViewPosition) -> CompositorWindow {
     CompositorWindow {
         title: WindowTitle::Titled(PROJECT_DIRECTORY.to_owned()),
         app_id: WindowAppId::Reported("foot".to_owned()),
-        pid: WindowPid::Reported(ProcessId::try_from(EDITOR_PID).unwrap()),
-        workspace: WindowWorkspace::OnWorkspace(WorkspaceId::from(DESK_WORKSPACE)),
+        pid: WindowPid::Reported(EDITOR_PID),
+        workspace: WindowWorkspace::OnWorkspace(DESK_WORKSPACE),
         focus: WindowFocus::Focused,
         layout: CompositorWindowLayout {
             scrolling_position: ScrollingPosition::Tile { column: 1, tile: 1 },

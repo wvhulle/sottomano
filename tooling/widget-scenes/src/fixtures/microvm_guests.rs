@@ -28,12 +28,12 @@ use sottomano_toml_config::screen_edges::Position;
 
 use crate::showcased_group::{MenuSeed, ShowcasedGroup};
 
-pub const HOVERED_MICROVM_PID: i32 = 48_213;
+pub const HOVERED_MICROVM_PID: ProcessId = ProcessId::known(48_213);
 
 fn ci_builder_microvm(clock: Clock) -> MicrovmGuest {
     MicrovmGuest {
         listing: MicrovmGuestListing {
-            pid: ProcessId::try_from(HOVERED_MICROVM_PID).unwrap(),
+            pid: HOVERED_MICROVM_PID,
             machine_name: "ci-builder".to_owned(),
         },
         hypervisor: MicrovmHypervisor::CloudHypervisor,
@@ -58,7 +58,7 @@ fn ci_builder_microvm(clock: Clock) -> MicrovmGuest {
 fn sandbox_firecracker(clock: Clock) -> MicrovmGuest {
     MicrovmGuest {
         listing: MicrovmGuestListing {
-            pid: ProcessId::try_from(51_007).unwrap(),
+            pid: ProcessId::known(51_007),
             machine_name: "sandbox".to_owned(),
         },
         hypervisor: MicrovmHypervisor::Firecracker,

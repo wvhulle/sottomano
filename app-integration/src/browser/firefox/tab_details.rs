@@ -1,9 +1,9 @@
 use std::fmt;
 
 use bytesize::ByteSize;
-use serde::Deserialize;
+use serde::{Deserialize, Deserializer};
 pub use sottomano_ctl::browser_page_reports::PageLoad;
-use sottomano_ctl::browser_page_reports::{DownloadCount, ReportedCaptures, ReportedDownloads};
+use sottomano_ctl::browser_page_reports::{DownloadCount, ReportedDownloads};
 
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
 #[serde(from = "String")]
@@ -29,8 +29,17 @@ pub enum CaptureActivity {
     Capturing,
 }
 
+impl<'de> Deserialize<'de> for CaptureActivity {
+    fn deserialize<Wire: Deserializer<'de>>(deserializer: Wire) -> Result<Self, Wire::Error> {
+        Ok(if bool::deserialize(deserializer)? {
+            CaptureActivity::Capturing
+        } else {
+            CaptureActivity::Idle
+        })
+    }
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Deserialize)]
-#[serde(from = "ReportedCaptures")]
 pub struct DeviceCaptures {
     pub camera: CaptureActivity,
     pub microphone: CaptureActivity,
@@ -129,24 +138,6 @@ impl fmt::Display for CaptureDevice {
     }
 }
 
-fn capture_activity(capturing: bool) -> CaptureActivity {
-    if capturing {
-        CaptureActivity::Capturing
-    } else {
-        CaptureActivity::Idle
-    }
-}
-
-impl From<ReportedCaptures> for DeviceCaptures {
-    fn from(reported_captures: ReportedCaptures) -> Self {
-        Self {
-            camera: capture_activity(reported_captures.camera),
-            microphone: capture_activity(reported_captures.microphone),
-            screen: capture_activity(reported_captures.screen),
-        }
-    }
-}
-
 impl From<ReportedDownloads> for PageDownloads {
     fn from(reported_downloads: ReportedDownloads) -> Self {
         let received = reported_downloads.received;
@@ -233,13 +224,10 @@ mod tests {
 
     #[test]
     fn capturing_devices_are_named_in_order() {
-        let reported_captures = ReportedCaptures {
-            camera: true,
-            screen: true,
-            ..ReportedCaptures::default()
-        };
+        let reported_captures: DeviceCaptures =
+            serde_json::from_str(r#"{"camera":true,"microphone":false,"screen":true}"#).unwrap();
         assert_eq!(
-            DeviceCaptures::from(reported_captures).capturing_devices(),
+            reported_captures.capturing_devices(),
             vec![CaptureDevice::Camera, CaptureDevice::Screen]
         );
     }

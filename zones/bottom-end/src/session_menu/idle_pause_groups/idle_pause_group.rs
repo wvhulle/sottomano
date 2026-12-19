@@ -118,7 +118,7 @@ impl Default for IdlePauseGroups {
             timeline: IdleTimelineRow {
                 state: row_state(TIMELINE_NAME),
             },
-            timer_rows: IdleStages::from_fn(|stage| StageTimerRow {
+            timer_rows: IdleStages::per_stage(|stage| StageTimerRow {
                 stage,
                 state: row_state(pause_title(stage)),
             }),

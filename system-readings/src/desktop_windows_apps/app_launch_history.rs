@@ -189,6 +189,7 @@ impl RankedApp<'_> {
 mod tests {
     use chrono::{Duration, Utc};
     use sottomano_compositor_model::{
+        compositor_ids::{WindowId, WorkspaceId},
         compositor_test_windows::{unnamed_compositor_workspace, unplaced_compositor_window},
         compositor_window_facts::{WindowAppId, WorkspaceName, WorkspaceOutput},
         compositor_window_state::{CompositorWindow, CompositorWindowState, CompositorWorkspace},
@@ -196,7 +197,7 @@ mod tests {
 
     use super::{Launch, LaunchScope, LaunchTracker, LaunchWorkspace};
 
-    fn workspace(id: u64, name: &str) -> CompositorWorkspace {
+    fn workspace(id: WorkspaceId, name: &str) -> CompositorWorkspace {
         CompositorWorkspace {
             name: WorkspaceName::Named(name.to_owned()),
             output: WorkspaceOutput::Assigned("DP-1".to_owned()),
@@ -204,7 +205,7 @@ mod tests {
         }
     }
 
-    fn window(id: u64, app_id: WindowAppId) -> CompositorWindow {
+    fn window(id: WindowId, app_id: WindowAppId) -> CompositorWindow {
         CompositorWindow {
             app_id,
             ..unplaced_compositor_window(id)
@@ -228,7 +229,11 @@ mod tests {
     }
 
     fn opened(tracker: &mut LaunchTracker, window: CompositorWindow) -> Option<Launch> {
-        opened_among(tracker, vec![workspace(1, "web")], window)
+        opened_among(
+            tracker,
+            vec![workspace(WorkspaceId::known(1), "web")],
+            window,
+        )
     }
 
     fn launch(app_id: &str, days_ago: i64) -> Launch {
@@ -243,18 +248,24 @@ mod tests {
     fn a_window_that_gains_its_app_id_later_is_recorded_once() {
         let mut tracker = seeded_tracker();
 
-        assert!(opened(&mut tracker, window(7, WindowAppId::Unreported)).is_none());
         assert!(
             opened(
                 &mut tracker,
-                window(7, WindowAppId::Reported("code".to_owned()))
+                window(WindowId::known(7), WindowAppId::Unreported)
+            )
+            .is_none()
+        );
+        assert!(
+            opened(
+                &mut tracker,
+                window(WindowId::known(7), WindowAppId::Reported("code".to_owned()))
             )
             .is_some()
         );
         assert!(
             opened(
                 &mut tracker,
-                window(7, WindowAppId::Reported("code".to_owned()))
+                window(WindowId::known(7), WindowAppId::Reported("code".to_owned()))
             )
             .is_none()
         );

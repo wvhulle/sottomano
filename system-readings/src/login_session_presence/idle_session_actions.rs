@@ -77,7 +77,7 @@ pub struct StagedValue<Value> {
 }
 
 impl<Value> IdleStages<Value> {
-    pub fn from_fn(mut value_for: impl FnMut(IdleAction) -> Value) -> Self {
+    pub fn per_stage(mut value_for: impl FnMut(IdleAction) -> Value) -> Self {
         IdleStages {
             lock: value_for(IdleAction::Lock),
             screen_off: value_for(IdleAction::ScreenOff),

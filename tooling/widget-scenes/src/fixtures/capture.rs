@@ -2,8 +2,9 @@ use std::time::Duration;
 
 use sottomano_ctl::system_ids::ProcessId;
 use sottomano_panel_nodes::group_menus::group_menu_state::GroupMenuTopic;
-use sottomano_pipewire_session::fixture_changes::{
-    FixtureCapture, FixtureCaptureSource, running_capture,
+use sottomano_pipewire_session::{
+    GlobalId, ObjectSerial,
+    fixture_changes::{FixtureCapture, FixtureCaptureSource, running_capture},
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock, indicator_group_identity::IndicatorGroupFamily,
@@ -26,33 +27,36 @@ pub fn seed(clock: Clock) -> MenuSeed {
         messages: microphone_device()
             .into_iter()
             .chain(running_capture(&FixtureCapture {
-                process: ProcessId::try_from(4120).unwrap(),
+                process: ProcessId::known(4120),
                 application: "Firefox",
-                stream_node_id: 210,
-                link_id: 211,
+                stream_node: GlobalId::known(210),
+                stream_serial: ObjectSerial::known(210),
+                link: GlobalId::known(211),
                 source: FixtureCaptureSource::Microphone {
-                    source_node_id: MICROPHONE_NODE,
+                    source_node: MICROPHONE_NODE,
                 },
                 since: call_started,
             }))
             .chain(running_capture(&FixtureCapture {
-                process: ProcessId::try_from(4120).unwrap(),
+                process: ProcessId::known(4120),
                 application: "Firefox",
-                stream_node_id: 220,
-                link_id: 221,
+                stream_node: GlobalId::known(220),
+                stream_serial: ObjectSerial::known(220),
+                link: GlobalId::known(221),
                 source: FixtureCaptureSource::Screen {
-                    producer_node_id: 230,
+                    producer_node: GlobalId::known(230),
                     producer_description: "niri screencast",
                 },
                 since: share_started,
             }))
             .chain(running_capture(&FixtureCapture {
-                process: ProcessId::try_from(5310).unwrap(),
+                process: ProcessId::known(5310),
                 application: "OBS Studio",
-                stream_node_id: 240,
-                link_id: 241,
+                stream_node: GlobalId::known(240),
+                stream_serial: ObjectSerial::known(240),
+                link: GlobalId::known(241),
                 source: FixtureCaptureSource::Microphone {
-                    source_node_id: MICROPHONE_NODE,
+                    source_node: MICROPHONE_NODE,
                 },
                 since: share_started,
             }))

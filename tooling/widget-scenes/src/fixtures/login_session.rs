@@ -60,7 +60,7 @@ fn session_indicators() -> [LoginSessionMessage; 2] {
         )))),
         LoginSessionMessage::Identity(Ok(Arc::new(SessionIdentity {
             user: "demo".to_owned(),
-            uid: UserId::try_from(1000_u32).unwrap(),
+            uid: UserId::known(1000),
             seat: "seat0".to_owned(),
             virtual_terminal: VirtualTerminal::Console(
                 NonZeroU32::new(2).expect("the showcase console number is not zero"),

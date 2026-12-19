@@ -66,7 +66,7 @@ impl BusLink<ScopeBus> {
     }
 
     #[must_use]
-    pub fn for_scope(
+    pub fn serving_scope(
         scope: SystemdUnitScope,
         session_bus: &BusLink<SessionBus>,
         system_bus: &BusLink<SystemBus>,

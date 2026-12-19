@@ -236,10 +236,15 @@ mod tests {
 
     use super::*;
 
-    fn sample(pid: i32, parent_pid: i32, spent_ticks: u64, resident_bytes: u64) -> ProcessSample {
+    fn sample(
+        pid: ProcessId,
+        parent_pid: ProcessId,
+        spent_ticks: u64,
+        resident_bytes: u64,
+    ) -> ProcessSample {
         ProcessSample {
-            pid: ProcessId::try_from(pid).unwrap(),
-            parent: ProcessParent::Spawned(ProcessId::try_from(parent_pid).unwrap()),
+            pid,
+            parent: ProcessParent::Spawned(parent_pid),
             spent_ticks,
             resident: ByteSize::b(resident_bytes),
         }
@@ -247,27 +252,31 @@ mod tests {
 
     #[test]
     fn a_reaped_child_keeps_its_ticks_through_the_parent() {
-        let before = ProcessTable::from_iter([sample(10, 1, 5, 100), sample(11, 10, 40, 200)]);
-        let after = ProcessTable::from_iter([sample(10, 1, 5 + 40, 100)]);
+        let before = ProcessTable::from_iter([
+            sample(ProcessId::known(10), ProcessId::known(1), 5, 100),
+            sample(ProcessId::known(11), ProcessId::known(10), 40, 200),
+        ]);
+        let after = ProcessTable::from_iter([sample(
+            ProcessId::known(10),
+            ProcessId::known(1),
+            5 + 40,
+            100,
+        )]);
         assert!(
-            after
-                .tree_totals(ProcessId::try_from(10).unwrap())
-                .spent_ticks
-                >= before
-                    .tree_totals(ProcessId::try_from(10).unwrap())
-                    .spent_ticks
+            after.tree_totals(ProcessId::known(10)).spent_ticks
+                >= before.tree_totals(ProcessId::known(10)).spent_ticks
         );
     }
 
     #[test]
     fn overlapping_roots_count_each_process_once() {
         let table = ProcessTable::from_iter([
-            sample(10, 1, 5, 100),
-            sample(11, 10, 7, 200),
-            sample(30, 1, 3, 1000),
+            sample(ProcessId::known(10), ProcessId::known(1), 5, 100),
+            sample(ProcessId::known(11), ProcessId::known(10), 7, 200),
+            sample(ProcessId::known(30), ProcessId::known(1), 3, 1000),
         ]);
         assert_eq!(
-            table.forest_totals([10, 11, 30].map(|pid| ProcessId::try_from(pid).unwrap())),
+            table.forest_totals([10, 11, 30].map(ProcessId::known)),
             ProcessTreeTotals {
                 spent_ticks: 15,
                 resident: ByteSize::b(1300),

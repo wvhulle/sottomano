@@ -59,7 +59,7 @@ pub fn seed(clock: Clock) -> MenuSeed {
                     flatpak_sandbox(
                         HOVERED_INSTANCE_ID,
                         "com.spotify.Client",
-                        ProcessId::try_from(72_310).unwrap(),
+                        ProcessId::known(72_310),
                         ByteSize::mib(712),
                         Duration::from_hours(3),
                         clock,
@@ -67,7 +67,7 @@ pub fn seed(clock: Clock) -> MenuSeed {
                     flatpak_sandbox(
                         "2210043981",
                         "org.gnome.Calculator",
-                        ProcessId::try_from(80_455).unwrap(),
+                        ProcessId::known(80_455),
                         ByteSize::mib(96),
                         Duration::from_mins(12),
                         clock,

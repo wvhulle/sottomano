@@ -8,14 +8,14 @@ pub struct WorkspaceId(u64);
 
 impl WindowId {
     #[must_use]
-    pub const fn reported(compositor_window: u64) -> Self {
+    pub const fn known(compositor_window: u64) -> Self {
         WindowId(compositor_window)
     }
 }
 
 impl WorkspaceId {
     #[must_use]
-    pub const fn reported(compositor_workspace: u64) -> Self {
+    pub const fn known(compositor_workspace: u64) -> Self {
         WorkspaceId(compositor_workspace)
     }
 }

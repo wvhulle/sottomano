@@ -9,9 +9,7 @@ use crate::demo_script::Demo;
 pub(super) const BOTTOM_WORKSPACES: Demo = Demo {
     name: "bottom_workspaces",
     scene: &desktop_session_scenes::BOTTOM_BAR,
-    script: &[Step::Hover(HoverTarget::Workspace(WorkspaceId::reported(
-        2,
-    )))],
+    script: &[Step::Hover(HoverTarget::Workspace(WorkspaceId::known(2)))],
 };
 
 pub(super) const TOAST_ARRIVAL: Demo = Demo {

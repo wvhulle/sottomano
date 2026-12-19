@@ -32,7 +32,7 @@ use self::{
     audio_graph::Change,
     level_resolution::ResolvedLevelChange,
     object_listeners::Proxies,
-    object_props::{ClientProps, GlobalId, decoded_props},
+    object_props::{ClientProps, decoded_props},
     session_driver::{GraphEnumeration, LoopFlow, LoopMessage, PipewireDriver, forward},
     spectrum_taps::{SpectrumTaps, SpectrumTargets},
 };
@@ -41,7 +41,7 @@ pub use self::{
         AppCapture, AppliedChange, AudioGraph, CapturedMedium, GraphChange, WindowCapture,
     },
     channel_values::{ChannelLevels, DefaultChannel, DeviceDescription, MuteState, WindowAudio},
-    object_props::{ApplicationName, ProcessId},
+    object_props::{ApplicationName, GlobalId, ObjectSerial, ProcessId},
     output_device_kind::OutputKind,
     peak_meters::Peaks,
     spectrum_taps::{SPECTRUM_BANDS, WindowSpectra, WindowSpectrum},

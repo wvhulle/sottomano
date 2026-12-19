@@ -114,13 +114,6 @@ pub enum PageLoad {
 }
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, Type)]
-pub struct ReportedCaptures {
-    pub camera: bool,
-    pub microphone: bool,
-    pub screen: bool,
-}
-
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, Type)]
 #[zvariant(signature = "(utt)")]
 pub struct ReportedDownloads {
     pub active: DownloadCount,

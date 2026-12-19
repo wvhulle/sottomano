@@ -151,17 +151,22 @@ impl FirefoxTabs {
 #[cfg(test)]
 mod tests {
     use sottomano_compositor_model::{
-        compositor_test_windows::unplaced_compositor_window, compositor_window_facts::WindowAppId,
+        compositor_ids::WindowId, compositor_test_windows::unplaced_compositor_window,
+        compositor_window_facts::WindowAppId,
     };
     use sottomano_ctl::browser_window_marker::window_marker;
 
     use super::*;
     use crate::browser::firefox::tab_details::CaptureActivity;
 
-    fn tab(tab_id: i32, title: &str, host: &str) -> FirefoxTab {
+    const BROWSER: ProcessId = ProcessId::known(40);
+    const OTHER_BROWSER: ProcessId = ProcessId::known(41);
+    const FIREFOX_WINDOW: WindowId = WindowId::known(1);
+
+    fn tab_in(window: BrowserWindowId, title: &str, host: &str) -> FirefoxTab {
         serde_json::from_value(serde_json::json!({
-            "tab_id": tab_id,
-            "window_id": tab_id,
+            "tab_id": i32::from(window),
+            "window_id": i32::from(window),
             "window_title": title,
             "host": host,
             "url": format!("https://{host}/"),
@@ -181,25 +186,22 @@ mod tests {
         .unwrap()
     }
 
-    fn firefox_window(browser_pid: i32, title: &str) -> CompositorWindow {
+    fn firefox_window(browser: ProcessId, title: &str) -> CompositorWindow {
         CompositorWindow {
             app_id: WindowAppId::Reported("firefox".to_owned()),
-            pid: WindowPid::Reported(ProcessId::try_from(browser_pid).unwrap()),
+            pid: WindowPid::Reported(browser),
             title: WindowTitle::Titled(title.to_owned()),
-            ..unplaced_compositor_window(1)
+            ..unplaced_compositor_window(FIREFOX_WINDOW)
         }
     }
 
-    fn marked(window_number: i32, title: &str) -> String {
-        format!(
-            "{}{title}",
-            window_marker(BrowserWindowId::from(window_number))
-        )
+    fn marked(window: BrowserWindowId, title: &str) -> String {
+        format!("{}{title}", window_marker(window))
     }
 
-    fn tabs_of(browser_pid: i32, tabs: Vec<FirefoxTab>) -> FirefoxTabs {
+    fn recorded_tabs(browser: ProcessId, tabs: Vec<FirefoxTab>) -> FirefoxTabs {
         let mut firefox_tabs = FirefoxTabs::default();
-        firefox_tabs.record(ProcessId::try_from(browser_pid).unwrap(), tabs);
+        firefox_tabs.record(browser, tabs);
         firefox_tabs
     }
 
@@ -228,33 +230,45 @@ mod tests {
 
     #[test]
     fn a_marked_window_shows_its_tab_even_when_titles_repeat() {
-        let firefox_tabs = tabs_of(
-            40,
+        let first_window = BrowserWindowId::from(1);
+        let second_window = BrowserWindowId::from(2);
+        let firefox_tabs = recorded_tabs(
+            BROWSER,
             vec![
-                tab(1, "New Tab", "github.com"),
-                tab(2, "New Tab", "mail.example.com"),
+                tab_in(first_window, "New Tab", "github.com"),
+                tab_in(second_window, "New Tab", "mail.example.com"),
             ],
         );
         let shown = firefox_tabs
-            .shown_in(&firefox_window(40, &marked(2, "New Tab — Mozilla Firefox")))
+            .shown_in(&firefox_window(
+                BROWSER,
+                &marked(second_window, "New Tab — Mozilla Firefox"),
+            ))
             .unwrap();
         assert_eq!(shown.tab_id, BrowserTabId::from(2));
     }
 
     #[test]
     fn an_unmarked_window_shows_no_tab() {
-        let firefox_tabs = tabs_of(40, vec![tab(1, "Issues", "github.com")]);
+        let firefox_tabs = recorded_tabs(
+            BROWSER,
+            vec![tab_in(BrowserWindowId::from(1), "Issues", "github.com")],
+        );
         assert_eq!(
-            firefox_tabs.shown_in(&firefox_window(40, "Issues — Mozilla Firefox")),
+            firefox_tabs.shown_in(&firefox_window(BROWSER, "Issues — Mozilla Firefox")),
             None
         );
     }
 
     #[test]
     fn a_window_of_another_browser_shows_no_tab() {
-        let firefox_tabs = tabs_of(40, vec![tab(1, "Issues", "github.com")]);
+        let window = BrowserWindowId::from(1);
+        let firefox_tabs = recorded_tabs(BROWSER, vec![tab_in(window, "Issues", "github.com")]);
         assert_eq!(
-            firefox_tabs.shown_in(&firefox_window(41, &marked(1, "Issues — Mozilla Firefox"))),
+            firefox_tabs.shown_in(&firefox_window(
+                OTHER_BROWSER,
+                &marked(window, "Issues — Mozilla Firefox")
+            )),
             None
         );
     }

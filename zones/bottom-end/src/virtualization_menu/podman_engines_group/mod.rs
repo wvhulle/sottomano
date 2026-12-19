@@ -343,7 +343,7 @@ impl PanelNode for PodmanEnginesGroup {
                 .any(|container| container.state.liveness(&self.state) != Liveness::Closed);
         let engine_feeds = if listed {
             Subscription::batch(self.engines.iter().map(|engine| {
-                BusLink::<ScopeBus>::for_scope(
+                BusLink::<ScopeBus>::serving_scope(
                     engine.unit.scope,
                     &self.session_bus,
                     &self.system_bus,

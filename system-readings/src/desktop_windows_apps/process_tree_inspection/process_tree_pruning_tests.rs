@@ -6,10 +6,10 @@ use uom::si::{f64::Ratio, ratio::ratio};
 
 use super::Process;
 
-fn process_named(pid: i32, name: &str, children: Vec<Process>) -> Process {
+fn process_named(pid: ProcessId, name: &str, children: Vec<Process>) -> Process {
     Process {
-        pid: ProcessId::try_from(pid).unwrap(),
-        parent: ProcessParent::Spawned(ProcessId::try_from(1).unwrap()),
+        pid,
+        parent: ProcessParent::Spawned(ProcessId::known(1)),
         name: name.to_owned(),
         memory: ByteSize::mib(10),
         cpu: Ratio::new::<ratio>(0.0),
@@ -30,14 +30,18 @@ fn child_names(process: &Process) -> Vec<&str> {
 #[test]
 fn named_helper_drops_out_with_its_subtree() {
     let browser = process_named(
-        10,
+        ProcessId::known(10),
         "firefox",
         vec![
-            process_named(11, "firefox", Vec::new()),
+            process_named(ProcessId::known(11), "firefox", Vec::new()),
             process_named(
-                12,
+                ProcessId::known(12),
                 "sottomano-browser-host",
-                vec![process_named(13, "helper-child", Vec::new())],
+                vec![process_named(
+                    ProcessId::known(13),
+                    "helper-child",
+                    Vec::new(),
+                )],
             ),
         ],
     );

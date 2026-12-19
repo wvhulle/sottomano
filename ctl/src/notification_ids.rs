@@ -32,6 +32,12 @@ impl NotificationId {
     pub const fn first() -> Self {
         NotificationId(1)
     }
+
+    #[must_use]
+    pub const fn known(issued_id: u32) -> Self {
+        assert!(issued_id != 0, "a known notification id is positive");
+        NotificationId(issued_id)
+    }
 }
 
 impl fmt::Display for NotificationId {

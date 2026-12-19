@@ -36,7 +36,7 @@ impl DiscoveredSystemdServices {
         system_bus: &BusLink<SystemBus>,
     ) -> Subscription<ScopedServiceCommands> {
         Subscription::batch(DISCOVERED_SCOPES.map(|scope| {
-            BusLink::<ScopeBus>::for_scope(scope, session_bus, system_bus)
+            BusLink::<ScopeBus>::serving_scope(scope, session_bus, system_bus)
                 .subscription(|scope_bus| {
                     pushed_subscription::<ServiceCommands>(OnBus {
                         bus: scope_bus,

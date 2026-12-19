@@ -40,70 +40,80 @@ use crate::{
 
 pub mod terminal_hover_inspection;
 
-const CODING_WORKSPACE: u64 = 1;
-const BROWSING_WORKSPACE: u64 = 2;
-const CHAT_WORKSPACE: u64 = 3;
-const MAIL_WORKSPACE: u64 = 4;
-const NOTES_WORKSPACE: u64 = 5;
-const DESIGN_WORKSPACE: u64 = 6;
-const WRITING_WORKSPACE: u64 = 7;
-const VIDEO_WORKSPACE: u64 = 8;
-const GAMES_WORKSPACE: u64 = 9;
+const CODING_WORKSPACE: WorkspaceId = WorkspaceId::known(1);
+const BROWSING_WORKSPACE: WorkspaceId = WorkspaceId::known(2);
+const CHAT_WORKSPACE: WorkspaceId = WorkspaceId::known(3);
+const MAIL_WORKSPACE: WorkspaceId = WorkspaceId::known(4);
+const NOTES_WORKSPACE: WorkspaceId = WorkspaceId::known(5);
+const DESIGN_WORKSPACE: WorkspaceId = WorkspaceId::known(6);
+const WRITING_WORKSPACE: WorkspaceId = WorkspaceId::known(7);
+const VIDEO_WORKSPACE: WorkspaceId = WorkspaceId::known(8);
+const GAMES_WORKSPACE: WorkspaceId = WorkspaceId::known(9);
 const BOTTOM_BAR_WORKSPACE_COUNT: usize = 3;
-const TERMINAL_WINDOW: u64 = 2;
-const TERMINAL_PID: i32 = 4200;
+const TERMINAL_WINDOW: WindowId = WindowId::known(2);
+const TERMINAL_PID: ProcessId = ProcessId::known(4200);
 
 const NAMED_WORKSPACES: &[NamedWorkspace] = &[
     NamedWorkspace {
         id: CODING_WORKSPACE,
+        index: 1,
         name: "code",
         active_window: TERMINAL_WINDOW,
     },
     NamedWorkspace {
         id: BROWSING_WORKSPACE,
+        index: 2,
         name: "web",
-        active_window: 4,
+        active_window: WindowId::known(4),
     },
     NamedWorkspace {
         id: CHAT_WORKSPACE,
+        index: 3,
         name: "chat",
-        active_window: 5,
+        active_window: WindowId::known(5),
     },
     NamedWorkspace {
         id: MAIL_WORKSPACE,
+        index: 4,
         name: "mail",
-        active_window: 6,
+        active_window: WindowId::known(6),
     },
     NamedWorkspace {
         id: NOTES_WORKSPACE,
+        index: 5,
         name: "notes",
-        active_window: 7,
+        active_window: WindowId::known(7),
     },
     NamedWorkspace {
         id: DESIGN_WORKSPACE,
+        index: 6,
         name: "design",
-        active_window: 8,
+        active_window: WindowId::known(8),
     },
     NamedWorkspace {
         id: WRITING_WORKSPACE,
+        index: 7,
         name: "docs",
-        active_window: 10,
+        active_window: WindowId::known(10),
     },
     NamedWorkspace {
         id: VIDEO_WORKSPACE,
+        index: 8,
         name: "video",
-        active_window: 11,
+        active_window: WindowId::known(11),
     },
     NamedWorkspace {
         id: GAMES_WORKSPACE,
+        index: 9,
         name: "games",
-        active_window: 12,
+        active_window: WindowId::known(12),
     },
 ];
 
 const PLACED_WINDOWS: &[PlacedWindow] = &[
     PlacedWindow {
-        id: 1,
+        id: WindowId::known(1),
+        pid: ProcessId::known(4199),
         app_id: "org.gnome.Nautilus",
         title: "Pictures",
         workspace: CODING_WORKSPACE,
@@ -111,76 +121,87 @@ const PLACED_WINDOWS: &[PlacedWindow] = &[
     },
     PlacedWindow {
         id: TERMINAL_WINDOW,
+        pid: TERMINAL_PID,
         app_id: "foot",
         title: "~/projects/weather-station",
         workspace: CODING_WORKSPACE,
         column: 2,
     },
     PlacedWindow {
-        id: 3,
+        id: WindowId::known(3),
+        pid: ProcessId::known(4201),
         app_id: "firefox",
         title: "weather-station — Codeberg",
         workspace: BROWSING_WORKSPACE,
         column: 1,
     },
     PlacedWindow {
-        id: 4,
+        id: WindowId::known(4),
+        pid: ProcessId::known(4202),
         app_id: "firefox",
         title: "iced — docs.rs",
         workspace: BROWSING_WORKSPACE,
         column: 2,
     },
     PlacedWindow {
-        id: 5,
+        id: WindowId::known(5),
+        pid: ProcessId::known(4203),
         app_id: "org.telegram.desktop",
         title: "Telegram",
         workspace: CHAT_WORKSPACE,
         column: 1,
     },
     PlacedWindow {
-        id: 6,
+        id: WindowId::known(6),
+        pid: ProcessId::known(4204),
         app_id: "thunderbird",
         title: "Inbox — Thunderbird",
         workspace: MAIL_WORKSPACE,
         column: 1,
     },
     PlacedWindow {
-        id: 7,
+        id: WindowId::known(7),
+        pid: ProcessId::known(4205),
         app_id: "obsidian",
         title: "Reading list — Obsidian",
         workspace: NOTES_WORKSPACE,
         column: 1,
     },
     PlacedWindow {
-        id: 8,
+        id: WindowId::known(8),
+        pid: ProcessId::known(4206),
         app_id: "org.inkscape.Inkscape",
         title: "logo.svg — Inkscape",
         workspace: DESIGN_WORKSPACE,
         column: 1,
     },
     PlacedWindow {
-        id: 9,
+        id: WindowId::known(9),
+        pid: ProcessId::known(4207),
         app_id: "gimp",
         title: "poster.xcf — GIMP",
         workspace: DESIGN_WORKSPACE,
         column: 2,
     },
     PlacedWindow {
-        id: 10,
+        id: WindowId::known(10),
+        pid: ProcessId::known(4208),
         app_id: "libreoffice-writer",
         title: "report.odt — LibreOffice Writer",
         workspace: WRITING_WORKSPACE,
         column: 1,
     },
     PlacedWindow {
-        id: 11,
+        id: WindowId::known(11),
+        pid: ProcessId::known(4209),
         app_id: "vlc",
         title: "VLC media player",
         workspace: VIDEO_WORKSPACE,
         column: 1,
     },
     PlacedWindow {
-        id: 12,
+        id: WindowId::known(12),
+        pid: ProcessId::known(4210),
         app_id: "steam",
         title: "Steam",
         workspace: GAMES_WORKSPACE,
@@ -191,13 +212,14 @@ const PLACED_WINDOWS: &[PlacedWindow] = &[
 const KITTY_APP_ID: &str = "kitty";
 const PROJECT_DIRECTORY: &str = "weather-station";
 const NOTES_DIRECTORY: &str = "~/notes";
-const SECOND_PROJECT_TERMINAL: u64 = 21;
-const IDLE_PROJECT_TERMINAL: u64 = 22;
-const NOTES_TERMINAL: u64 = 23;
+const SECOND_PROJECT_TERMINAL: WindowId = WindowId::known(21);
+const IDLE_PROJECT_TERMINAL: WindowId = WindowId::known(22);
+const NOTES_TERMINAL: WindowId = WindowId::known(23);
 
 const KITTY_TERMINALS: &[PlacedWindow] = &[
     PlacedWindow {
         id: SECOND_PROJECT_TERMINAL,
+        pid: ProcessId::known(4219),
         app_id: KITTY_APP_ID,
         title: "hx src/main.rs",
         workspace: CODING_WORKSPACE,
@@ -205,6 +227,7 @@ const KITTY_TERMINALS: &[PlacedWindow] = &[
     },
     PlacedWindow {
         id: TERMINAL_WINDOW,
+        pid: TERMINAL_PID,
         app_id: KITTY_APP_ID,
         title: "cargo test",
         workspace: CODING_WORKSPACE,
@@ -212,6 +235,7 @@ const KITTY_TERMINALS: &[PlacedWindow] = &[
     },
     PlacedWindow {
         id: IDLE_PROJECT_TERMINAL,
+        pid: ProcessId::known(4220),
         app_id: KITTY_APP_ID,
         title: "weather-station",
         workspace: CODING_WORKSPACE,
@@ -219,13 +243,15 @@ const KITTY_TERMINALS: &[PlacedWindow] = &[
     },
     PlacedWindow {
         id: NOTES_TERMINAL,
+        pid: ProcessId::known(4221),
         app_id: KITTY_APP_ID,
         title: "jj log",
         workspace: CODING_WORKSPACE,
         column: 4,
     },
     PlacedWindow {
-        id: 24,
+        id: WindowId::known(24),
+        pid: ProcessId::known(4222),
         app_id: "org.gnome.Nautilus",
         title: "Pictures",
         workspace: CODING_WORKSPACE,
@@ -234,16 +260,18 @@ const KITTY_TERMINALS: &[PlacedWindow] = &[
 ];
 
 struct NamedWorkspace {
-    id: u64,
+    id: WorkspaceId,
+    index: u8,
     name: &'static str,
-    active_window: u64,
+    active_window: WindowId,
 }
 
 struct PlacedWindow {
-    id: u64,
+    id: WindowId,
+    pid: ProcessId,
     app_id: &'static str,
     title: &'static str,
-    workspace: u64,
+    workspace: WorkspaceId,
     column: usize,
 }
 
@@ -291,14 +319,17 @@ fn kitty_terminal_shells() -> [LabelledTerminal; 4] {
     [
         LabelledTerminal {
             window: SECOND_PROJECT_TERMINAL,
+            shell: ProcessId::known(4219),
             label: terminal_label_in(PROJECT_DIRECTORY, typed_command("hx src/main.rs")),
         },
         LabelledTerminal {
             window: TERMINAL_WINDOW,
+            shell: ProcessId::known(4200),
             label: terminal_label_in(PROJECT_DIRECTORY, typed_command("cargo test")),
         },
         LabelledTerminal {
             window: IDLE_PROJECT_TERMINAL,
+            shell: ProcessId::known(4220),
             label: terminal_label_in(
                 PROJECT_DIRECTORY,
                 ForegroundActivity::ShellPrompt {
@@ -308,13 +339,15 @@ fn kitty_terminal_shells() -> [LabelledTerminal; 4] {
         },
         LabelledTerminal {
             window: NOTES_TERMINAL,
+            shell: ProcessId::known(4221),
             label: terminal_label_in(NOTES_DIRECTORY, typed_command("jj log")),
         },
     ]
 }
 
 struct LabelledTerminal {
-    window: u64,
+    window: WindowId,
+    shell: ProcessId,
     label: TerminalShellLabel,
 }
 
@@ -322,10 +355,7 @@ fn kitty_terminal_processes() -> WindowProcesses {
     kitty_terminal_shells()
         .into_iter()
         .fold(WindowProcesses::default(), |processes, terminal| {
-            processes.with_terminal_shells(
-                WindowId::from(terminal.window),
-                vec![ProcessId::try_from(window_pid(terminal.window)).unwrap()],
-            )
+            processes.with_terminal_shells(terminal.window, vec![terminal.shell])
         })
 }
 
@@ -334,7 +364,7 @@ fn kitty_terminal_reports() -> ShellReports {
         ShellReports::default(),
         |mut shell_reports, terminal| {
             shell_reports.by_shell.insert(
-                ProcessId::try_from(window_pid(terminal.window)).unwrap(),
+                terminal.shell,
                 ReportedShell {
                     cwd: PathBuf::from(PROJECT_DIRECTORY),
                     label: terminal.label,
@@ -343,10 +373,6 @@ fn kitty_terminal_reports() -> ShellReports {
             shell_reports
         },
     )
-}
-
-fn window_pid(window: u64) -> i32 {
-    TERMINAL_PID + i32::try_from(window).expect("few fixture windows") - 2
 }
 
 fn session(
@@ -399,7 +425,7 @@ fn session(
 
 fn workspace(named: &NamedWorkspace) -> CompositorWorkspace {
     CompositorWorkspace {
-        index: u8::try_from(named.id).expect("few fixture workspaces"),
+        index: named.index,
         name: WorkspaceName::Named(named.name.to_owned()),
         output: WorkspaceOutput::Assigned(SHOWCASE_OUTPUT.to_owned()),
         activity: if named.id == CODING_WORKSPACE {
@@ -407,7 +433,7 @@ fn workspace(named: &NamedWorkspace) -> CompositorWorkspace {
         } else {
             WorkspaceActivity::Inactive
         },
-        active_window: WorkspaceActiveWindow::Window(WindowId::from(named.active_window)),
+        active_window: WorkspaceActiveWindow::Window(named.active_window),
         ..unnamed_compositor_workspace(named.id)
     }
 }
@@ -417,8 +443,8 @@ fn window(placed: &PlacedWindow) -> CompositorWindow {
     CompositorWindow {
         title: WindowTitle::Titled(placed.title.to_owned()),
         app_id: WindowAppId::Reported(placed.app_id.to_owned()),
-        pid: WindowPid::Reported(ProcessId::try_from(window_pid(placed.id)).unwrap()),
-        workspace: WindowWorkspace::OnWorkspace(WorkspaceId::from(placed.workspace)),
+        pid: WindowPid::Reported(placed.pid),
+        workspace: WindowWorkspace::OnWorkspace(placed.workspace),
         focus: if placed.id == TERMINAL_WINDOW {
             WindowFocus::Focused
         } else {

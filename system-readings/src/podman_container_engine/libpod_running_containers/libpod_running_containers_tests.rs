@@ -34,29 +34,29 @@ fn listed_step_container() -> ListedContainer {
 #[test]
 fn exec_sessions_count_toward_their_container_only() {
     let mut sampler = EngineSampler::new(PathBuf::from("/nonexistent"));
-    let process = |pid: i32, parent_pid: i32, resident_bytes: u64| ProcessSample {
-        pid: ProcessId::try_from(pid).unwrap(),
-        parent: ProcessParent::Spawned(ProcessId::try_from(parent_pid).unwrap()),
+    let process = |pid: ProcessId, parent_pid: ProcessId, resident_bytes: u64| ProcessSample {
+        pid,
+        parent: ProcessParent::Spawned(parent_pid),
         spent_ticks: 0,
         resident: ByteSize::b(resident_bytes),
     };
     let host_processes = HostProcesses {
         cgroup_memory_of: |_| None,
         process_table: ProcessTable::from_iter([
-            process(9, 1, 100),
-            process(10, 9, 140),
-            process(20, 1, 100),
-            process(21, 20, 1_000_000),
-            process(30, 1, 100),
-            process(31, 30, 5_000_000),
+            process(ProcessId::known(9), ProcessId::known(1), 100),
+            process(ProcessId::known(10), ProcessId::known(9), 140),
+            process(ProcessId::known(20), ProcessId::known(1), 100),
+            process(ProcessId::known(21), ProcessId::known(20), 1_000_000),
+            process(ProcessId::known(30), ProcessId::known(1), 100),
+            process(ProcessId::known(31), ProcessId::known(30), 5_000_000),
         ]),
         conmon_sessions: ConmonSessions::from_iter([
             (
-                ProcessId::try_from(9).unwrap(),
+                ProcessId::known(9),
                 vec!["conmon".to_owned(), "-c".to_owned(), "abc".to_owned()],
             ),
             (
-                ProcessId::try_from(20).unwrap(),
+                ProcessId::known(20),
                 vec![
                     "conmon".to_owned(),
                     "-c".to_owned(),
@@ -65,7 +65,7 @@ fn exec_sessions_count_toward_their_container_only() {
                 ],
             ),
             (
-                ProcessId::try_from(30).unwrap(),
+                ProcessId::known(30),
                 vec!["conmon".to_owned(), "-c".to_owned(), "other".to_owned()],
             ),
         ]),
@@ -83,8 +83,8 @@ fn a_shrinking_tree_never_reports_negative_load() {
     let started = Instant::now();
     let sample_with_ticks = |spent_ticks| {
         processes_without_conmon([ProcessSample {
-            pid: ProcessId::try_from(10).unwrap(),
-            parent: ProcessParent::Spawned(ProcessId::try_from(1).unwrap()),
+            pid: ProcessId::known(10),
+            parent: ProcessParent::Spawned(ProcessId::known(1)),
             spent_ticks,
             resident: ByteSize::b(0),
         }])

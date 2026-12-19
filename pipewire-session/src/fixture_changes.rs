@@ -30,7 +30,8 @@ impl From<FixtureChannel> for Direction {
 
 pub struct FixtureDevice<'fixture> {
     pub channel: FixtureChannel,
-    pub node_id: u32,
+    pub node: GlobalId,
+    pub serial: ObjectSerial,
     pub description: &'fixture str,
     pub percent: i64,
     pub output_kind: OutputKind,
@@ -46,7 +47,7 @@ pub fn default_device(fixture_device: &FixtureDevice<'_>) -> Vec<GraphChange> {
         description: DeviceDescription::Described(fixture_device.description.to_owned()),
         device: NodeDevice::Deviceless,
         props_kind: KindHint::Hinted(fixture_device.output_kind),
-        serial: ObjectSerial::from(fixture_device.node_id),
+        serial: fixture_device.serial,
         placement: NodePlacement::Unrouted,
         levels: Levels {
             channel_volumes: vec![cubic(fixture_device.percent); 2],
@@ -55,7 +56,7 @@ pub fn default_device(fixture_device: &FixtureDevice<'_>) -> Vec<GraphChange> {
     };
     vec![
         GraphChange::from(Change::NodeAdded {
-            id: GlobalId::from(fixture_device.node_id),
+            id: fixture_device.node,
             node,
         }),
         GraphChange::from(Change::DefaultChanged(DefaultNodeChange::Named {
@@ -81,10 +82,10 @@ pub fn measured_peaks(output_level: f32, input_level: f32) -> Vec<GraphChange> {
 
 pub enum FixtureCaptureSource<'fixture> {
     Microphone {
-        source_node_id: u32,
+        source_node: GlobalId,
     },
     Screen {
-        producer_node_id: u32,
+        producer_node: GlobalId,
         producer_description: &'fixture str,
     },
 }
@@ -92,20 +93,19 @@ pub enum FixtureCaptureSource<'fixture> {
 pub struct FixtureCapture<'fixture> {
     pub process: ProcessId,
     pub application: &'fixture str,
-    pub stream_node_id: u32,
-    pub link_id: u32,
+    pub stream_node: GlobalId,
+    pub stream_serial: ObjectSerial,
+    pub link: GlobalId,
     pub source: FixtureCaptureSource<'fixture>,
     pub since: SystemTime,
 }
 
 #[must_use]
 pub fn running_capture(fixture_capture: &FixtureCapture<'_>) -> Vec<GraphChange> {
-    let stream_id = GlobalId::from(fixture_capture.stream_node_id);
+    let stream_id = fixture_capture.stream_node;
     let producer = match &fixture_capture.source {
-        FixtureCaptureSource::Microphone { source_node_id } => GlobalId::from(*source_node_id),
-        FixtureCaptureSource::Screen {
-            producer_node_id, ..
-        } => GlobalId::from(*producer_node_id),
+        FixtureCaptureSource::Microphone { source_node } => *source_node,
+        FixtureCaptureSource::Screen { producer_node, .. } => *producer_node,
     };
     let flow = match &fixture_capture.source {
         FixtureCaptureSource::Microphone { .. } => StreamFlow::AudioRecording,
@@ -114,10 +114,10 @@ pub fn running_capture(fixture_capture: &FixtureCapture<'_>) -> Vec<GraphChange>
     let producer_change = match &fixture_capture.source {
         FixtureCaptureSource::Microphone { .. } => None,
         FixtureCaptureSource::Screen {
-            producer_node_id,
+            producer_node,
             producer_description,
         } => Some(Change::VideoSourceAdded {
-            id: GlobalId::from(*producer_node_id),
+            id: *producer_node,
             video_source: VideoSourceNode {
                 producer: VideoProducer::Screen,
                 description: DeviceDescription::Described((*producer_description).to_owned()),
@@ -131,7 +131,7 @@ pub fn running_capture(fixture_capture: &FixtureCapture<'_>) -> Vec<GraphChange>
                 id: stream_id,
                 stream: AppStream {
                     owner: StreamOwner::Process(fixture_capture.process),
-                    serial: ObjectSerial::from(fixture_capture.stream_node_id),
+                    serial: fixture_capture.stream_serial,
                     flow,
                     application: ApplicationName::Named(fixture_capture.application.to_owned()),
                     stream_activity: StreamActivity::Idle,
@@ -139,7 +139,7 @@ pub fn running_capture(fixture_capture: &FixtureCapture<'_>) -> Vec<GraphChange>
                 },
             },
             Change::LinkAdded {
-                id: GlobalId::from(fixture_capture.link_id),
+                id: fixture_capture.link,
                 link_ends: LinkEnds {
                     output_node: producer,
                     input_node: stream_id,

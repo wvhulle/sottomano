@@ -11,6 +11,16 @@ use zbus::{Signature, zvariant::Type};
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct ProcessId(Pid);
 
+impl ProcessId {
+    #[must_use]
+    pub const fn known(kernel_pid: i32) -> Self {
+        match Pid::from_raw(kernel_pid) {
+            Some(process) => ProcessId(process),
+            None => panic!("a known process id is positive"),
+        }
+    }
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
 #[error("{0} is not a process id")]
 pub struct NotAProcessId(i64);
@@ -160,6 +170,17 @@ pub struct UserId(Uid);
 #[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
 #[error("{0} is not a user id")]
 pub struct NotAUserId(u32);
+
+impl UserId {
+    #[must_use]
+    pub const fn known(kernel_uid: u32) -> Self {
+        assert!(
+            kernel_uid != u32::MAX,
+            "a known user id is not the invalid -1"
+        );
+        UserId(Uid::from_raw_unchecked(kernel_uid))
+    }
+}
 
 impl From<Uid> for UserId {
     fn from(user: Uid) -> Self {

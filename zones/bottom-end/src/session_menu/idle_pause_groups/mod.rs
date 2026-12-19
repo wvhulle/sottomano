@@ -103,7 +103,7 @@ pub struct IdleChainState {
 impl Default for IdleChainState {
     fn default() -> Self {
         Self {
-            pauses: IdleStages::from_fn(IdlePause::new),
+            pauses: IdleStages::per_stage(IdlePause::new),
             screen_off_override: ScreenOffOverride::FollowsSlider,
             external_power_standby: ExternalPowerStandby::Skipped,
             idle_watch: IdleWatch::Disarmed,

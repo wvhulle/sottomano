@@ -1,7 +1,7 @@
 use sottomano_panel_menus::panel_menus::menu_routing::PanelMenusMessage;
 use sottomano_panel_nodes::group_menus::group_menu_state::GroupMenuTopic;
 use sottomano_pipewire_session::{
-    GraphChange, OutputKind,
+    GlobalId, GraphChange, ObjectSerial, OutputKind,
     fixture_changes::{FixtureChannel, FixtureDevice, default_device, measured_peaks},
 };
 use sottomano_surfaces::{
@@ -21,7 +21,7 @@ use crate::{
 
 const OUTPUT_PEAKS: &[f32] = &[0.55, 0.72, 0.4, 0.63, 0.5];
 const INPUT_PEAKS: &[f32] = &[0.2, 0.05, 0.3, 0.1];
-pub(crate) const MICROPHONE_NODE: u32 = 58;
+pub(crate) const MICROPHONE_NODE: GlobalId = GlobalId::known(58);
 
 pub(crate) fn session_message(graph_change: GraphChange) -> PanelMenusMessage {
     PanelMenusMessage::TopEnd(TopEndMessage::Media(MediaMenuMessage::AudioSession(
@@ -32,7 +32,8 @@ pub(crate) fn session_message(graph_change: GraphChange) -> PanelMenusMessage {
 pub(crate) fn microphone_device() -> Vec<GraphChange> {
     default_device(&FixtureDevice {
         channel: FixtureChannel::Microphone,
-        node_id: MICROPHONE_NODE,
+        node: MICROPHONE_NODE,
+        serial: ObjectSerial::known(58),
         description: "Blue Yeti",
         percent: 38,
         output_kind: OutputKind::Speaker,
@@ -47,7 +48,8 @@ pub fn seed(_clock: Clock) -> MenuSeed {
         families: vec![IndicatorGroupFamily::Audio],
         messages: default_device(&FixtureDevice {
             channel: FixtureChannel::Speaker,
-            node_id: 56,
+            node: GlobalId::known(56),
+            serial: ObjectSerial::known(56),
             description: "Built-in Audio Analog Stereo",
             percent: 64,
             output_kind: OutputKind::Headphones,

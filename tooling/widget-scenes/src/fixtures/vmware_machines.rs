@@ -22,7 +22,7 @@ use sottomano_toml_config::screen_edges::Position;
 
 use crate::showcased_group::{MenuSeed, ShowcasedGroup};
 
-pub const HOVERED_MACHINE_PID: i32 = 63_118;
+pub const HOVERED_MACHINE_PID: ProcessId = ProcessId::known(63_118);
 
 #[must_use]
 pub fn seed(clock: Clock) -> MenuSeed {
@@ -33,7 +33,7 @@ pub fn seed(clock: Clock) -> MenuSeed {
         messages: [VmwareMachinesMessage::Detail(Ok(Arc::new(FamilyDetails {
             details: vec![VmwareMachine {
                 listing: VmwareMachineListing {
-                    pid: ProcessId::try_from(HOVERED_MACHINE_PID).unwrap(),
+                    pid: HOVERED_MACHINE_PID,
                     machine_name: "Ubuntu 26.04".to_owned(),
                     configuration_file: PathBuf::from("/home/user/vmware/Ubuntu/Ubuntu.vmx"),
                 },

@@ -154,7 +154,7 @@ mod tests {
     use super::{ForegroundActivity, ShellReports, WorkingLocation};
     use crate::terminal::shell_reports::{ShellActivity, ShellReport};
 
-    const SHELL_PID: i32 = 4100;
+    const SHELL: ProcessId = ProcessId::known(4100);
 
     fn reports_with(activity: ShellActivity) -> ShellReports {
         let mut shell_reports = ShellReports {
@@ -162,7 +162,7 @@ mod tests {
             ..ShellReports::default()
         };
         shell_reports.record(
-            ProcessId::try_from(SHELL_PID).unwrap(),
+            SHELL,
             ShellReport {
                 shell: "nu".to_owned(),
                 cwd: PathBuf::from("/home/user/project"),
@@ -175,7 +175,7 @@ mod tests {
     #[test]
     fn a_shell_at_its_prompt_is_labelled_with_the_shell() {
         let label = reports_with(ShellActivity::AtPrompt)
-            .terminal_label(ProcessId::try_from(SHELL_PID).unwrap())
+            .terminal_label(SHELL)
             .unwrap();
         assert_eq!(label.foreground_activity.program_name(), Some("nu"));
         assert!(matches!(
@@ -189,7 +189,7 @@ mod tests {
         let label = reports_with(ShellActivity::Running {
             command_line: "cargo test --workspace".to_owned(),
         })
-        .terminal_label(ProcessId::try_from(SHELL_PID).unwrap())
+        .terminal_label(SHELL)
         .unwrap();
         assert_eq!(
             label.foreground_activity,
@@ -205,7 +205,7 @@ mod tests {
         let label = reports_with(ShellActivity::Running {
             command_line: "ssh -p 2222 admin@build-box".to_owned(),
         })
-        .terminal_label(ProcessId::try_from(SHELL_PID).unwrap())
+        .terminal_label(SHELL)
         .unwrap();
         assert_eq!(
             label.working_location,
@@ -216,7 +216,7 @@ mod tests {
     #[test]
     fn an_unreported_shell_has_no_label() {
         assert_eq!(
-            reports_with(ShellActivity::AtPrompt).terminal_label(ProcessId::try_from(7).unwrap()),
+            reports_with(ShellActivity::AtPrompt).terminal_label(ProcessId::known(7)),
             None
         );
     }

@@ -32,12 +32,12 @@ use uom::si::{f64::Ratio, ratio::percent};
 
 use crate::showcased_group::MenuSeed;
 
-pub const INTERACTIVE_VM_PID: i32 = 4100;
+pub const INTERACTIVE_VM_PID: ProcessId = ProcessId::known(4100);
 
 fn interactive_sample_vm(clock: Clock) -> RunningVirtualMachine {
     let qmp_socket = PathBuf::from("/run/user/1000/bootvine-sample-vm-slow-services.qmp");
     RunningVirtualMachine {
-        pid: ProcessId::try_from(INTERACTIVE_VM_PID).unwrap(),
+        pid: INTERACTIVE_VM_PID,
         origin: VirtualMachineOrigin::SessionUser,
         launch_context: LaunchContext::Named("bootvine".to_owned()),
         launch: QemuLaunchArguments {
@@ -66,7 +66,7 @@ fn interactive_sample_vm(clock: Clock) -> RunningVirtualMachine {
 
 fn nixos_test_vm(clock: Clock) -> RunningVirtualMachine {
     RunningVirtualMachine {
-        pid: ProcessId::try_from(4200).unwrap(),
+        pid: ProcessId::known(4200),
         origin: VirtualMachineOrigin::NixosTestBuild,
         launch_context: LaunchContext::Named("bootvine-encrypted-volume".to_owned()),
         launch: QemuLaunchArguments {
@@ -89,7 +89,7 @@ fn nixos_test_vm(clock: Clock) -> RunningVirtualMachine {
 
 fn paused_libvirt_domain(clock: Clock) -> RunningVirtualMachine {
     RunningVirtualMachine {
-        pid: ProcessId::try_from(4300).unwrap(),
+        pid: ProcessId::known(4300),
         origin: VirtualMachineOrigin::LibvirtDomain,
         launch_context: LaunchContext::Unidentified,
         launch: QemuLaunchArguments {

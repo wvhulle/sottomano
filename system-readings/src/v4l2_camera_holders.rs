@@ -369,9 +369,9 @@ mod tests {
 
     use super::{CameraHold, ScannedHold, holds_since};
 
-    fn scanned(process: i32) -> ScannedHold {
+    fn scanned(process: ProcessId) -> ScannedHold {
         ScannedHold {
-            process: ProcessId::try_from(process).unwrap(),
+            process,
             device: "/dev/video0".into(),
             program: ApplicationName::Named("guvcview".to_owned()),
         }
@@ -381,16 +381,20 @@ mod tests {
     fn a_continuing_hold_keeps_its_start_and_a_new_hold_starts_now() {
         let opened_at = SystemTime::UNIX_EPOCH + Duration::from_secs(100);
         let rescanned_at = opened_at + Duration::from_secs(60);
-        let first = holds_since(&[], vec![scanned(7)], opened_at);
-        let second = holds_since(&first, vec![scanned(7), scanned(8)], rescanned_at);
+        let first = holds_since(&[], vec![scanned(ProcessId::known(7))], opened_at);
+        let second = holds_since(
+            &first,
+            vec![scanned(ProcessId::known(7)), scanned(ProcessId::known(8))],
+            rescanned_at,
+        );
 
-        let start_of = |holds: &[CameraHold], process: i32| {
+        let start_of = |holds: &[CameraHold], process: ProcessId| {
             holds
                 .iter()
-                .find(|hold| hold.process == ProcessId::try_from(process).unwrap())
+                .find(|hold| hold.process == process)
                 .map(|hold| hold.since)
         };
-        assert_eq!(start_of(&second, 7), Some(opened_at));
-        assert_eq!(start_of(&second, 8), Some(rescanned_at));
+        assert_eq!(start_of(&second, ProcessId::known(7)), Some(opened_at));
+        assert_eq!(start_of(&second, ProcessId::known(8)), Some(rescanned_at));
     }
 }

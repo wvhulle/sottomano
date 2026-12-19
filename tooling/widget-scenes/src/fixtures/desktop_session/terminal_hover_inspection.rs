@@ -1,7 +1,6 @@
 use std::{path::PathBuf, sync::Arc, time::Duration};
 
 use bytesize::ByteSize;
-use sottomano_compositor_model::compositor_ids::WindowId;
 use sottomano_ctl::system_ids::{ProcessId, ProcessParent};
 use sottomano_surfaces::{
     hover_cards::HoverTarget,
@@ -27,7 +26,7 @@ use crate::fixtures::{
 
 pub fn on_hover(target: &HoverTarget) -> Vec<OutputWindowsMessage> {
     match target {
-        HoverTarget::Window(window) if *window == WindowId::from(TERMINAL_WINDOW) => vec![
+        HoverTarget::Window(window) if *window == TERMINAL_WINDOW => vec![
             OutputWindowsMessage::WindowList(WindowListMessage::ProcessTreeScanned(Ok(Arc::new(
                 terminal_processes(),
             )))),
@@ -42,10 +41,20 @@ pub fn on_hover(target: &HoverTarget) -> Vec<OutputWindowsMessage> {
     }
 }
 
-fn process(pid: i32, parent: i32, name: &str, mebibytes: u64, children: Vec<Process>) -> Process {
+const INIT_PROCESS: ProcessId = ProcessId::known(1);
+const TERMINAL_SHELL: ProcessId = ProcessId::known(4210);
+const SHELL_COMMAND: ProcessId = ProcessId::known(4211);
+
+fn process(
+    pid: ProcessId,
+    parent: ProcessId,
+    name: &str,
+    mebibytes: u64,
+    children: Vec<Process>,
+) -> Process {
     Process {
-        pid: ProcessId::try_from(pid).unwrap(),
-        parent: ProcessParent::Spawned(ProcessId::try_from(parent).unwrap()),
+        pid,
+        parent: ProcessParent::Spawned(parent),
         name: name.to_owned(),
         memory: ByteSize::mib(mebibytes),
         cpu: Ratio::new::<percent>(0.4),
@@ -58,21 +67,15 @@ fn process(pid: i32, parent: i32, name: &str, mebibytes: u64, children: Vec<Proc
 fn terminal_processes() -> Process {
     process(
         TERMINAL_PID,
-        1,
+        INIT_PROCESS,
         "foot",
         42,
         vec![process(
-            TERMINAL_PID + 10,
+            TERMINAL_SHELL,
             TERMINAL_PID,
             "nu",
             64,
-            vec![process(
-                TERMINAL_PID + 11,
-                TERMINAL_PID + 10,
-                "cargo",
-                380,
-                vec![],
-            )],
+            vec![process(SHELL_COMMAND, TERMINAL_SHELL, "cargo", 380, vec![])],
         )],
     )
 }
@@ -88,7 +91,7 @@ fn foot_store_package() -> StorePackage {
 fn terminal_inspection() -> Inspection {
     let foot = foot_store_package();
     Inspection {
-        pid: ProcessId::try_from(TERMINAL_PID).unwrap(),
+        pid: TERMINAL_PID,
         launch: Launch {
             binary: LaunchBinary::Resolved(foot.root.join("bin/foot")),
             arguments: Vec::new(),

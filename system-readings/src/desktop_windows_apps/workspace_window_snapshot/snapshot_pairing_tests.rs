@@ -13,13 +13,14 @@ use sottomano_toml_config::output_windows::{TerminalAgentUse, WindowAgentsConfig
 
 use super::Snapshot;
 
-const KITTY_WINDOW: u64 = 1;
-const FIREFOX_WINDOW: u64 = 2;
+const KITTY_WINDOW: WindowId = WindowId::known(1);
+const FIREFOX_WINDOW: WindowId = WindowId::known(2);
+const APP_PROCESS: ProcessId = ProcessId::known(500);
 
-fn app_window(id: u64, app_id: &str) -> CompositorWindow {
+fn app_window(id: WindowId, app_id: &str) -> CompositorWindow {
     CompositorWindow {
         app_id: WindowAppId::Reported(app_id.to_owned()),
-        pid: WindowPid::Reported(ProcessId::try_from(500).unwrap()),
+        pid: WindowPid::Reported(APP_PROCESS),
         ..unplaced_compositor_window(id)
     }
 }
@@ -40,7 +41,7 @@ fn listed_window_ids(agents: &WindowAgentsConfig) -> Vec<WindowId> {
         agents,
     );
     snapshot
-        .windows_on_workspace(WorkspaceId::from(1))
+        .windows_on_workspace(WorkspaceId::known(1))
         .iter()
         .map(|window_entry| window_entry.id)
         .collect()
@@ -50,7 +51,7 @@ fn listed_window_ids(agents: &WindowAgentsConfig) -> Vec<WindowId> {
 fn a_terminal_waits_for_pairing_while_other_windows_are_listed() {
     assert_eq!(
         listed_window_ids(&WindowAgentsConfig::default()),
-        [WindowId::from(FIREFOX_WINDOW)]
+        [FIREFOX_WINDOW]
     );
 }
 
@@ -62,5 +63,5 @@ fn a_terminal_without_an_agent_is_listed_at_once() {
     };
     let mut listed = listed_window_ids(&kitty_unserved);
     listed.sort_unstable();
-    assert_eq!(listed, [KITTY_WINDOW, FIREFOX_WINDOW].map(WindowId::from));
+    assert_eq!(listed, [KITTY_WINDOW, FIREFOX_WINDOW]);
 }

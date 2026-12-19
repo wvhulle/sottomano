@@ -1,8 +1,10 @@
 use std::collections::HashMap;
 
 use data_url::DataUrl;
-use futures::future::join_all;
+use futures::{StreamExt, stream};
 use sottomano_app_integration::browser::firefox::favicons::RawFavicon;
+
+const FAVICON_FETCHES_IN_FLIGHT: usize = 8;
 
 #[derive(Debug, thiserror::Error)]
 enum FaviconFetchFailure {
@@ -45,22 +47,23 @@ async fn fetch_favicon_bytes(
 
 pub async fn fetch_favicons(favicon_urls: Vec<String>) -> HashMap<String, RawFavicon> {
     let http_client = reqwest::Client::new();
-    join_all(favicon_urls.into_iter().map(|favicon_url| {
-        let http_client = &http_client;
-        async move {
-            match fetch_favicon_bytes(http_client, &favicon_url).await {
-                Ok(favicon_bytes) => Some((favicon_url, RawFavicon::from(favicon_bytes))),
-                Err(fetch_failure) => {
-                    tracing::debug!(favicon_url, error = %fetch_failure, "favicon unavailable");
-                    None
+    stream::iter(favicon_urls)
+        .map(|favicon_url| {
+            let http_client = &http_client;
+            async move {
+                match fetch_favicon_bytes(http_client, &favicon_url).await {
+                    Ok(favicon_bytes) => Some((favicon_url, RawFavicon::from(favicon_bytes))),
+                    Err(fetch_failure) => {
+                        tracing::debug!(favicon_url, error = %fetch_failure, "favicon unavailable");
+                        None
+                    }
                 }
             }
-        }
-    }))
-    .await
-    .into_iter()
-    .flatten()
-    .collect()
+        })
+        .buffer_unordered(FAVICON_FETCHES_IN_FLIGHT)
+        .filter_map(|fetched| async move { fetched })
+        .collect()
+        .await
 }
 
 #[cfg(test)]

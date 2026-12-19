@@ -137,7 +137,7 @@ pub struct AudioGraph {
     links: HashMap<GlobalId, LinkEnds>,
     video_sources: HashMap<GlobalId, VideoSourceNode>,
     pub(crate) stream_spectra: HashMap<GlobalId, StreamSpectrum>,
-    peaks: Peaks,
+    pub peaks: Peaks,
     daemon_process: DaemonProcess,
 }
 
@@ -264,11 +264,6 @@ impl AudioGraph {
             DaemonProcess::Known(process) => Some(process),
             DaemonProcess::Unknown => None,
         }
-    }
-
-    #[must_use]
-    pub fn peaks(&self) -> Peaks {
-        self.peaks
     }
 
     #[must_use]

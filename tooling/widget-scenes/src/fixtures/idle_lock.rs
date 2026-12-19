@@ -74,7 +74,7 @@ fn hibernation_held_by_secret_memory() -> SleepObstacles {
         ],
         kernel_hibernation: KernelHibernation::DisabledBySecretMemory(vec![SecretMemoryHolder {
             name: "Bitwarden".to_owned(),
-            pid: ProcessId::try_from(6627).unwrap(),
+            pid: ProcessId::known(6627),
             window_ownership: WindowOwnership::Windowless,
         }]),
         resume_device: ResumeDevice::Configured,

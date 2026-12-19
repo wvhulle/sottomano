@@ -42,7 +42,7 @@ impl DbusMenuItemId {
     pub const ROOT: Self = DbusMenuItemId(0);
 
     #[must_use]
-    pub const fn reported(protocol_item: i32) -> Self {
+    pub const fn known(protocol_item: i32) -> Self {
         DbusMenuItemId(protocol_item)
     }
 }

@@ -25,7 +25,7 @@ use sottomano_toml_config::screen_edges::Position;
 
 use crate::showcased_group::{MenuSeed, ShowcasedGroup};
 
-pub const HOVERED_RUNTIME_PID: i32 = 70_215;
+pub const HOVERED_RUNTIME_PID: ProcessId = ProcessId::known(70_215);
 
 #[must_use]
 pub fn seed(clock: Clock) -> MenuSeed {
@@ -37,7 +37,7 @@ pub fn seed(clock: Clock) -> MenuSeed {
             FamilyDetails {
                 details: vec![ApptainerContainer {
                     listing: ApptainerContainerListing {
-                        runtime_pid: ProcessId::try_from(HOVERED_RUNTIME_PID).unwrap(),
+                        runtime_pid: HOVERED_RUNTIME_PID,
                         container_name: "pytorch_24.08".to_owned(),
                     },
                     runtime_title: "Apptainer runtime parent".to_owned(),
