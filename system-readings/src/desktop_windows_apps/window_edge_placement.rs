@@ -127,13 +127,24 @@ impl Placement {
                 let active_ws = output
                     .as_ref()
                     .and_then(|workspace_output| active_ws_by_output.get(workspace_output));
-                let vertical =
-                    vertical_edge(ws_idx.get(&ws).copied(), active_ws.map(|active| active.idx));
+                let vertical = ws_idx
+                    .get(&ws)
+                    .and_then(|window_workspace| {
+                        active_ws.map(|active| vertical_edge(*window_workspace, active.idx))
+                    })
+                    .unwrap_or(VEdge::Center);
                 let horizontal = if active_ws.is_some_and(|active| active.id == ws) {
                     let ws_focused_col = ws_active_window
                         .get(&ws)
                         .and_then(|win| column_by_window.get(win).copied());
-                    horizontal_edge(column_by_window.get(&id).copied(), ws_focused_col)
+                    column_by_window
+                        .get(&id)
+                        .and_then(|window_column| {
+                            ws_focused_col.map(|focused_column| {
+                                horizontal_edge(*window_column, focused_column)
+                            })
+                        })
+                        .unwrap_or(HEdge::Center)
                 } else {
                     HEdge::Center
                 };
@@ -313,13 +324,7 @@ fn workspace_viewing(
     }
 }
 
-fn vertical_edge(window_ws_idx: Option<u8>, active_ws_idx: Option<u8>) -> VEdge {
-    let Some(window_workspace) = window_ws_idx else {
-        return VEdge::Center;
-    };
-    let Some(active_workspace) = active_ws_idx else {
-        return VEdge::Center;
-    };
+fn vertical_edge(window_workspace: u8, active_workspace: u8) -> VEdge {
     match window_workspace.cmp(&active_workspace) {
         Ordering::Less => VEdge::Top,
         Ordering::Greater => VEdge::Bottom,
@@ -327,13 +332,7 @@ fn vertical_edge(window_ws_idx: Option<u8>, active_ws_idx: Option<u8>) -> VEdge 
     }
 }
 
-fn horizontal_edge(window_col: Option<usize>, ws_focused_col: Option<usize>) -> HEdge {
-    let Some(window_column) = window_col else {
-        return HEdge::Center;
-    };
-    let Some(focused_column) = ws_focused_col else {
-        return HEdge::Center;
-    };
+fn horizontal_edge(window_column: usize, focused_column: usize) -> HEdge {
     match window_column.cmp(&focused_column) {
         Ordering::Less => HEdge::Left,
         Ordering::Greater => HEdge::Right,

@@ -47,7 +47,7 @@ pub fn face(backlight: &Backlight) -> Phosphor {
 fn backlight_section(
     backlight: &Backlight,
     brightness: ValueCell,
-    output: Option<&ConnectedOutput>,
+    output_entries: impl IntoIterator<Item = LabeledValue>,
 ) -> SectionBody {
     let kind = match backlight.kind {
         BacklightKind::Internal => "Internal",
@@ -58,7 +58,6 @@ fn backlight_section(
         LabeledValue::new("Type", kind),
         LabeledValue::new("Brightness", brightness),
     ];
-    let output_entries = output.into_iter().flat_map(ConnectedOutput::entries);
     SectionBody::from(dictionary_table(
         display_entries.into_iter().chain(output_entries),
     ))
@@ -102,7 +101,9 @@ impl BacklightSlider {
                 Some(backlight) => backlight_section(
                     backlight,
                     self.slider.readout_cell(),
-                    ConnectedOutput::driving(backlight, outputs).as_ref(),
+                    ConnectedOutput::driving(backlight, outputs)
+                        .iter()
+                        .flat_map(ConnectedOutput::entries),
                 ),
                 None => SectionBody {
                     caption: Caption::Uncaptioned,

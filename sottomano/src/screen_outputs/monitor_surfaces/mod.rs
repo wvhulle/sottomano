@@ -70,7 +70,7 @@ fn panel_settings(output: &str, layer: Layer) -> NewLayerShellSettings {
         exclusive_zone: Some(-1),
         anchor: Anchor::Top | Anchor::Bottom | Anchor::Left | Anchor::Right,
         layer,
-        ..base_settings(Some(output), StyledSurface::Panel.namespace())
+        ..base_settings(output, StyledSurface::Panel.namespace())
     }
 }
 
@@ -115,7 +115,7 @@ fn notification_toasts_settings(output: &str, layer: Layer) -> NewLayerShellSett
         exclusive_zone: Some(-1),
         anchor: Anchor::Top | Anchor::Bottom | Anchor::Left | Anchor::Right,
         layer,
-        ..base_settings(Some(output), StyledSurface::NotificationToasts.namespace())
+        ..base_settings(output, StyledSurface::NotificationToasts.namespace())
     }
 }
 
@@ -131,7 +131,7 @@ fn reservation_settings(
         anchor: panel_edge_anchor(position),
         layer,
         events_transparent: true,
-        ..base_settings(Some(output), "sottomano-reservation")
+        ..base_settings(output, "sottomano-reservation")
     }
 }
 

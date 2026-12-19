@@ -193,11 +193,14 @@ impl ExpandingSlider {
                     WriteOutcome::Accepted => Ok(()),
                     WriteOutcome::Rejected => Err(()),
                 };
-                written(self.synced_value.absolute_write_finished(value, &outcome))
+                self.synced_value
+                    .absolute_write_finished(value, &outcome)
+                    .map_or(SliderEffect::Unchanged, SliderEffect::Write)
             }
-            SliderMessage::RelativeWritten(value) => {
-                written(self.synced_value.relative_write_resolved(value))
-            }
+            SliderMessage::RelativeWritten(value) => self
+                .synced_value
+                .relative_write_resolved(value)
+                .map_or(SliderEffect::Unchanged, SliderEffect::Write),
             SliderMessage::RelativeFailed => {
                 self.synced_value.relative_write_failed();
                 SliderEffect::Unchanged
@@ -222,8 +225,14 @@ impl ExpandingSlider {
                 }
             },
             SliderGesture::Scroll(delta) => self.scrolled(delta),
-            SliderGesture::Drag(value) => written(self.synced_value.drag_moved_to(value)),
-            SliderGesture::Release => written(self.synced_value.drag_ended(self.slider_step)),
+            SliderGesture::Drag(value) => self
+                .synced_value
+                .drag_moved_to(value)
+                .map_or(SliderEffect::Unchanged, SliderEffect::Write),
+            SliderGesture::Release => self
+                .synced_value
+                .drag_ended(self.slider_step)
+                .map_or(SliderEffect::Unchanged, SliderEffect::Write),
             SliderGesture::SecondaryPress => match self.secondary_press {
                 SecondaryPress::Reported { .. } => SliderEffect::SecondaryPressed,
                 SecondaryPress::Ignored => SliderEffect::Unchanged,
@@ -242,19 +251,13 @@ impl ExpandingSlider {
         )]
         let target =
             (shown + steps as f32 * self.scroll_step).clamp(*self.range.start(), *self.range.end());
-        written(match self.scroll_writes {
+        match self.scroll_writes {
             ScrollWrites::Absolute => self.synced_value.scrolled_to(target),
             ScrollWrites::Relative => self.synced_value.nudged_by(Nudge {
                 step_delta: target - shown,
                 resulting_value: target,
             }),
-        })
-    }
-}
-
-fn written(value_write: Option<ValueWrite>) -> SliderEffect {
-    match value_write {
-        Some(value_write) => SliderEffect::Write(value_write),
-        None => SliderEffect::Unchanged,
+        }
+        .map_or(SliderEffect::Unchanged, SliderEffect::Write)
     }
 }

@@ -27,7 +27,7 @@ use sottomano_panel_menus::panel_menus::{
 use sottomano_panel_nodes::{
     app_launcher_menu::AppLauncherMenu,
     group_indicators::node_tree::{BusLink, NodeStateMessage},
-    group_menus::group_menu_state::{GroupMenuMessage, OpenGroupMenu},
+    group_menus::group_menu_state::{GroupMenuMessage, GroupMenuOpening, OpenGroupMenu},
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
@@ -235,20 +235,24 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
         } else {
             self.retarget_hover_indicators()
         };
-        let open_menu = self.open_group_menu().map(|topic| OpenGroupMenu {
-            topic,
-            families: self
-                .topic_cascade_groups(topic, MenuRowLayout::in_panel(IconColumn::Reserved))
-                .iter()
-                .map(|group| group.identity.family)
-                .collect(),
-        });
+        let opening = self
+            .open_group_menu()
+            .map_or(GroupMenuOpening::Closed, |topic| {
+                GroupMenuOpening::Open(OpenGroupMenu {
+                    topic,
+                    families: self
+                        .topic_cascade_groups(topic, MenuRowLayout::in_panel(IconColumn::Reserved))
+                        .iter()
+                        .map(|group| group.identity.family)
+                        .collect(),
+                })
+            });
         let widget_toasts = match alert_rescan {
-            AlertRescanNeed::Rescans => self.rescan_group_alerts(open_menu),
+            AlertRescanNeed::Rescans => self.rescan_group_alerts(opening),
             AlertRescanNeed::Skips => {
                 self.panel_contents
                     .group_menus
-                    .track_open_menu(open_menu, self.clock.instant);
+                    .track_open_menu(opening, self.clock.instant);
                 Task::none()
             }
         };
@@ -270,11 +274,11 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
         ])
     }
 
-    fn rescan_group_alerts(&mut self, open_menu: Option<OpenGroupMenu>) -> Task<Message> {
+    fn rescan_group_alerts(&mut self, opening: GroupMenuOpening) -> Task<Message> {
         let toast_requests = self.panel_alerts.toasts();
         self.panel_contents
             .group_menus
-            .track_open_menu(open_menu, self.clock.instant);
+            .track_open_menu(opening, self.clock.instant);
         self.notifications
             .show_widget_toasts(
                 toast_requests,

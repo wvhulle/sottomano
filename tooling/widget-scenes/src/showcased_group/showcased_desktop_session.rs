@@ -13,20 +13,29 @@ use sottomano_surfaces::{
         panel_slot_drag::PanelSlotContext,
         pointer_drag::{DragActivity, DragView},
     },
-    hover_cards::{HoverTarget, hover_card_body::shown_hover_card::HoverCard},
+    hover_cards::{
+        HoverTarget, hover_card_body::shown_hover_card::HoverCard,
+        latest_source_value::LatestSourceValue,
+    },
     icon_catalog::{
         drawable_icon_catalog::IconCatalog, favicons::Favicons, window_icons::WindowAssets,
     },
-    window_list::OutputWindows,
+    window_list::{OutputWindows, window_sounds::WindowSounds},
     workspace_switcher::{
         captured_window_images::CapturedWindowImages,
         empty_workspace_folding::{EmptyWorkspaceFolding, EmptyWorkspaces},
-        inline_strip, sidebar_column, workspace_hover_card,
+        inline_strip, sidebar_column,
+        switcher_state::ConfiguredWorkspaceOrder,
+        workspace_hover_card,
     },
 };
-use sottomano_system_readings::desktop_windows_apps::{
-    configured_workspace_order::ConfiguredWorkspaces, desktop_entries::DesktopEntries,
-    workspace_window_snapshot::Snapshot,
+use sottomano_system_readings::{
+    desktop_windows_apps::{
+        configured_workspace_order::ConfiguredWorkspaces, desktop_entries::DesktopEntries,
+        workspace_window_snapshot::Snapshot,
+    },
+    media_playback_audio::pipewire_audio::AudioGraph,
+    v4l2_camera_holders::CameraHolders,
 };
 use sottomano_toml_config::{Config, screen_edges::Position};
 
@@ -72,9 +81,18 @@ pub struct ShowcasedDesktopSession {
     pub desktop_entries: DesktopEntries,
     pub favicons: Favicons,
     pub controller_artwork: ControllerArtwork,
+    pub audio_graph: LatestSourceValue<AudioGraph>,
+    pub camera_holders: LatestSourceValue<CameraHolders>,
 }
 
 impl ShowcasedDesktopSession {
+    fn window_sounds(&self) -> WindowSounds<'_> {
+        WindowSounds {
+            graph: &self.audio_graph,
+            camera_holders: &self.camera_holders,
+        }
+    }
+
     pub(super) fn sidebar_groups<'view>(
         &'view self,
         config: &'view Config,
@@ -83,7 +101,7 @@ impl ShowcasedDesktopSession {
         sidebar_column::vertical_view(
             &self.snapshot,
             SHOWCASE_OUTPUT,
-            Some(&configured_in_fixture_order(&self.snapshot)),
+            &ConfiguredWorkspaceOrder::Read(configured_in_fixture_order(&self.snapshot)),
             &EmptyWorkspaceFolding::new(EmptyWorkspaces::Shown),
             recorded_look().sidebar.frame.drawn_corners(
                 inward_outlined_sides(Position::Left).all_when_floating(SHOWCASE_FLOAT_OFFSET_PX),
@@ -104,7 +122,7 @@ impl ShowcasedDesktopSession {
         let workspaces = inline_strip::inline_view(
             snapshot,
             SHOWCASE_OUTPUT,
-            Some(&configured_in_fixture_order(snapshot)),
+            &ConfiguredWorkspaceOrder::Read(configured_in_fixture_order(snapshot)),
             &EmptyWorkspaceFolding::new(EmptyWorkspaces::Shown),
             undragged_slot_context(config, Position::Bottom, clock),
         )
@@ -119,7 +137,7 @@ impl ShowcasedDesktopSession {
                     favicons: &self.favicons,
                     controller_artwork: &self.controller_artwork,
                 },
-                None,
+                self.window_sounds(),
                 SHOWCASE_OUTPUT,
                 undragged_slot_context(config, Position::Bottom, clock),
             )
@@ -134,8 +152,12 @@ impl ShowcasedDesktopSession {
         clock: Clock,
     ) -> Option<HoverCard> {
         let window_press_actions = |window: WindowId| {
-            self.output_windows
-                .window_press_actions(&self.snapshot, None, window, config)
+            self.output_windows.window_press_actions(
+                &self.snapshot,
+                self.window_sounds(),
+                window,
+                config,
+            )
         };
         match target {
             HoverTarget::Window(window) => Some(HoverCard::new(

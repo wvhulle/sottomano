@@ -160,7 +160,10 @@ impl CardedNode for CpuFrequency {
                         ),
                         content: SectionContent::Table(per_core_clock_table(
                             &per_core.clock,
-                            from_parent.core_loads.get(),
+                            from_parent
+                                .core_loads
+                                .get()
+                                .map_or(&[], |loads| loads.cores.as_slice()),
                             |group| live.title(group),
                         )),
                     }

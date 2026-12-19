@@ -18,6 +18,12 @@ use uom::si::{f64::Ratio, ratio::percent};
 pub use self::{tcp_json_client::HttpJsonClient, unix_socket_json_client::UnixSocketJsonClient};
 use crate::SourcePresence;
 
+#[derive(Debug, Clone, Copy)]
+pub enum RequestBody<'body> {
+    Empty,
+    Json(&'body Value),
+}
+
 pub const CONNECT_TIMEOUT: Duration = Duration::from_secs(5);
 pub const REQUEST_TIMEOUT: Duration = Duration::from_secs(20);
 pub const TOO_MANY_REQUESTS_STATUS: u16 = 429;

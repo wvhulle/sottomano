@@ -1,5 +1,7 @@
 use iced::Task;
-use sottomano_panel_nodes::group_menus::group_menu_state::{GroupMenuMessage, OpenGroupMenu};
+use sottomano_panel_nodes::group_menus::group_menu_state::{
+    GroupMenuMessage, GroupMenuOpening, OpenGroupMenu,
+};
 use sottomano_surfaces::{
     hover_cards::{
         AnchorEvent, HoverCardMessage, HoverTarget, PointerPresence, PopupKind,
@@ -112,15 +114,17 @@ impl ShowcaseState {
     }
 
     pub(super) fn track_open_menu(&mut self) {
-        let open_menu = match self.hover_card.menu.target() {
-            Some(HoverTarget::Node(NodeKey::Menu(topic))) => Some(OpenGroupMenu {
-                topic: *topic,
-                families: self.group.shown_families(),
-            }),
-            _ => None,
+        let opening = match self.hover_card.menu.target() {
+            Some(HoverTarget::Node(NodeKey::Menu(topic))) => {
+                GroupMenuOpening::Open(OpenGroupMenu {
+                    topic: *topic,
+                    families: self.group.shown_families(),
+                })
+            }
+            _ => GroupMenuOpening::Closed,
         };
         let now = self.clock.instant;
-        self.group_menus.track_open_menu(open_menu, now);
+        self.group_menus.track_open_menu(opening, now);
     }
 
     pub(super) fn close_held_open_menu(&mut self) {

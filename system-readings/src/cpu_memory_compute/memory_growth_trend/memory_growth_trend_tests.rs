@@ -125,11 +125,12 @@ fn falling_usage_has_a_negative_rate_and_no_exhaustion() {
             window.record_used(start + Duration::from_mins(1) * tick, ByteSize::mib(*used))
         })
         .last()
-        .flatten();
+        .flatten()
+        .expect("four samples measure a rate");
     let MemoryUsageTrend::Measured {
         used_rate,
         exhaustion: ExhaustionProjection::BeyondProjection,
-    } = usage_trend(falling_rate, ByteSize::gib(8))
+    } = measured_usage_trend(falling_rate, ByteSize::gib(8))
     else {
         panic!("falling usage projects exhaustion: {falling_rate:?}");
     };
@@ -138,8 +139,6 @@ fn falling_usage_has_a_negative_rate_and_no_exhaustion() {
 
 #[test]
 fn too_few_samples_are_still_measuring() {
-    assert_eq!(
-        usage_trend(None, ByteSize::gib(8)),
-        MemoryUsageTrend::Measuring
-    );
+    let mut window = MemoryTrendWindow::spanning(MemoryGrowthTrendConfig::default().trend_window);
+    assert_eq!(window.record_used(Instant::now(), ByteSize::gib(2)), None);
 }

@@ -180,15 +180,20 @@ pub(crate) struct ClientProps {
 
 impl ClientProps {
     pub(crate) fn application(&self) -> ApplicationName {
-        application_name(self.application_name.as_deref())
+        self.application_name
+            .as_deref()
+            .map_or(ApplicationName::Unnamed, ApplicationName::from)
     }
 }
 
-fn application_name(name: Option<&str>) -> ApplicationName {
-    name.filter(|name| !name.is_empty())
-        .map_or(ApplicationName::Unnamed, |name| {
+impl From<&str> for ApplicationName {
+    fn from(name: &str) -> Self {
+        if name.is_empty() {
+            ApplicationName::Unnamed
+        } else {
             ApplicationName::Named(name.to_owned())
-        })
+        }
+    }
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -217,7 +222,9 @@ impl NodeProps {
     }
 
     pub(crate) fn application(&self) -> ApplicationName {
-        application_name(self.application_name.as_deref())
+        self.application_name
+            .as_deref()
+            .map_or(ApplicationName::Unnamed, ApplicationName::from)
     }
 
     pub(crate) fn output_kind(&self) -> Option<OutputKind> {

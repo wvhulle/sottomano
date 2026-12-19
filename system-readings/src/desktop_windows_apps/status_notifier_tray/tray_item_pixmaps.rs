@@ -63,22 +63,22 @@ pub(crate) fn capped_to_side_limit(image: RgbaImage) -> RgbaImage {
 }
 
 pub(super) fn tray_item_icon(
-    icon_name: Option<&str>,
-    icon_pixmap: Option<&[IconPixmap]>,
-    icon_theme_path: Option<&str>,
+    icon_name: &str,
+    icon_pixmaps: &[IconPixmap],
+    icon_theme_path: &str,
 ) -> TrayItemIcon {
-    if let Some(pixmap) = icon_pixmap.and_then(best_pixmap) {
+    if let Some(pixmap) = best_pixmap(icon_pixmaps) {
         return TrayItemIcon::Pixmap(Arc::new(pixmap));
     }
-    let Some(icon_name) = icon_name.filter(|icon_name| !icon_name.is_empty()) else {
+    if icon_name.is_empty() {
         return TrayItemIcon::NoIcon;
-    };
+    }
     TrayItemIcon::Named {
         icon_name: icon_name.to_owned(),
-        item_theme_path: icon_theme_path
-            .filter(|theme_path| !theme_path.is_empty())
-            .map_or(ItemThemePath::Unset, |theme_path| {
-                ItemThemePath::Directory(PathBuf::from(theme_path))
-            }),
+        item_theme_path: if icon_theme_path.is_empty() {
+            ItemThemePath::Unset
+        } else {
+            ItemThemePath::Directory(PathBuf::from(icon_theme_path))
+        },
     }
 }

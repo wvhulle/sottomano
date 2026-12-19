@@ -85,12 +85,9 @@ fn clamped_progress(percent_value: i32) -> Ratio {
 }
 
 pub(super) fn reply_prompt(
-    action: Option<&NotifAction>,
+    action: &NotifAction,
     hints: &HashMap<String, OwnedVariant>,
 ) -> ReplyPrompt {
-    let Some(action) = action else {
-        return ReplyPrompt::NotOffered;
-    };
     ReplyPrompt::Offered {
         placeholder: hint_str(hints, "x-kde-reply-placeholder-text")
             .unwrap_or_else(|| action.label.clone()),

@@ -47,7 +47,7 @@ impl WindowList {
         &'view self,
         compositor: &workspace_window_snapshot::Snapshot,
         icons: WindowAssets<'view>,
-        sounds: Option<WindowSounds<'_>>,
+        sounds: WindowSounds<'_>,
         workspace: WorkspaceId,
         slot_context: PanelSlotContext<'_>,
     ) -> Element<'view, WindowListInteraction> {
@@ -97,7 +97,7 @@ impl WindowList {
         &self,
         order: &[&'snapshot workspace_window_snapshot::WinEntry],
         presentations: &[WindowSlotPresentation],
-        sounds: Option<WindowSounds<'_>>,
+        sounds: WindowSounds<'_>,
         workspace: WorkspaceId,
         slot_context: PanelSlotContext<'snapshot>,
     ) -> Vec<WindowSlot<'snapshot>> {
@@ -133,7 +133,7 @@ impl WindowList {
         &'view self,
         compositor: &workspace_window_snapshot::Snapshot,
         icons: WindowAssets<'view>,
-        sounds: Option<WindowSounds<'_>>,
+        sounds: WindowSounds<'_>,
         workspace: WorkspaceId,
         slot_context: PanelSlotContext<'_>,
     ) -> PanelGroupViews<'view, WindowListInteraction> {
@@ -186,7 +186,7 @@ impl WindowList {
         &'view self,
         compositor: &workspace_window_snapshot::Snapshot,
         icons: WindowAssets<'view>,
-        sounds: Option<WindowSounds<'_>>,
+        sounds: WindowSounds<'_>,
         window: WindowId,
         slot_context: PanelSlotContext<'_>,
     ) -> Option<Element<'view, WindowListInteraction>> {

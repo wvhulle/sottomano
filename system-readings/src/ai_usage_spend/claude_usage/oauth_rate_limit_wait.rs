@@ -69,10 +69,14 @@ pub async fn reset() {
 }
 
 fn wait_seconds_from_headers(resp: &http_json_client::Response) -> Option<i64> {
-    let seconds = seconds_from_header(resp.header("retry-after")).or_else(|| {
-        seconds_from_header(resp.header("anthropic-ratelimit-unified-reset"))
-            .map(|reset| reset - write_rate_limit::now_unix())
-    })?;
+    let seconds = resp
+        .header("retry-after")
+        .and_then(seconds_from_header)
+        .or_else(|| {
+            resp.header("anthropic-ratelimit-unified-reset")
+                .and_then(seconds_from_header)
+                .map(|reset| reset - write_rate_limit::now_unix())
+        })?;
     if seconds > 0 {
         Some(seconds)
     } else {
@@ -81,8 +85,7 @@ fn wait_seconds_from_headers(resp: &http_json_client::Response) -> Option<i64> {
     }
 }
 
-fn seconds_from_header(header: Option<&str>) -> Option<i64> {
-    let header_text = header?;
+fn seconds_from_header(header_text: &str) -> Option<i64> {
     header_text
         .trim()
         .parse()

@@ -1,5 +1,3 @@
-use std::path::PathBuf;
-
 use chrono::{DateTime, TimeDelta, Utc};
 use sottomano_compositor_model::compositor_ids::WindowId;
 use sottomano_toml_config::panel_menus::agenda_menu::session_focus::SessionFocusConfig;
@@ -23,17 +21,18 @@ pub(super) fn config() -> SessionFocusConfig {
     }
 }
 
-pub(super) fn focused(app_id: &str, project: Option<&str>) -> FocusSignal {
-    focused_in(1, app_id, project)
+pub(super) const TERMINAL_WINDOW: WindowId = WindowId::known(1);
+pub(super) const BROWSER_WINDOW: WindowId = WindowId::known(2);
+
+pub(super) fn focused(app_id: &str) -> FocusSignal {
+    focused_in(TERMINAL_WINDOW, app_id)
 }
 
-pub(super) fn focused_in(window: u64, app_id: &str, project: Option<&str>) -> FocusSignal {
+pub(super) fn focused_in(window: WindowId, app_id: &str) -> FocusSignal {
     FocusSignal::WindowFocused(Focused {
-        window: WindowId::from(window),
+        window,
         app_id: app_id.to_owned(),
-        project: project.map_or(FocusProject::OutsideRepository, |root| {
-            FocusProject::Repository(PathBuf::from(root))
-        }),
+        project: FocusProject::OutsideRepository,
     })
 }
 

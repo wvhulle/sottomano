@@ -13,7 +13,7 @@ use crate::{
     hover_cards::{
         HoverCardMessage, HoverTarget, PopupKind, WidgetAnchor,
         hover_card_body::shown_hover_card::ShownHoverCard,
-        hover_card_transition::{CardRetention, Departed},
+        hover_card_transition::{CardRetention, Departure},
         laid_out_anchors::{AnchorVisibility, LaidOutAnchors, WidgetLiveness},
         menu_key_hints::MenuHints,
     },
@@ -223,11 +223,11 @@ impl HoverCardHost {
         ]
     }
 
-    pub fn dismiss_tooltip(&mut self, departing: Option<Departed<ShownHoverCard>>, now: Instant) {
+    pub fn dismiss_tooltip(&mut self, departing: Departure<ShownHoverCard>, now: Instant) {
         self.tooltip.dismiss(departing, now);
     }
 
-    pub fn dismiss_menu(&mut self, departing: Option<Departed<()>>, now: Instant) {
+    pub fn dismiss_menu(&mut self, departing: Departure<()>, now: Instant) {
         self.menu.dismiss(departing, now);
     }
 

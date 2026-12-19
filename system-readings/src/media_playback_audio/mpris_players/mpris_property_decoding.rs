@@ -66,13 +66,12 @@ impl Progress {
 
 pub(super) fn controllable_setting<Setting>(
     player: &Properties,
-    declared: Option<Setting>,
+    setting: Setting,
 ) -> PlayerSetting<Setting> {
-    match declared {
-        Some(setting) if prop(player, "CanControl").unwrap_or(false) => {
-            PlayerSetting::Controllable(setting)
-        }
-        Some(_) | None => PlayerSetting::Uncontrollable,
+    if prop(player, "CanControl").unwrap_or(false) {
+        PlayerSetting::Controllable(setting)
+    } else {
+        PlayerSetting::Uncontrollable
     }
 }
 

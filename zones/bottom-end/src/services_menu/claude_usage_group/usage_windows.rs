@@ -71,18 +71,28 @@ fn window_sections(windows: &LatestSourceValue<ClaudeUsageWindows>, clock: Clock
         windows.section(plan_section),
         windows.titled_section("Session window", |windows_value| {
             let session = &ClaudeSessionWindow::from(windows_value);
-            window_section(&session.window, session.quota(now).as_ref(), now)
+            window_section(
+                &session.window,
+                session.quota(now).as_ref().and_then(Quota::pace),
+                now,
+            )
         }),
         windows.titled_section("Weekly window", |windows_value| {
             let weekly = &ClaudeWeeklyWindow::from(windows_value);
-            window_section(&weekly.window, weekly.quota(now).as_ref(), now)
+            window_section(
+                &weekly.window,
+                weekly.quota(now).as_ref().and_then(Quota::pace),
+                now,
+            )
         }),
         windows.titled_section("Weekly Sonnet window", |windows_value| {
             let sonnet = &ClaudeSonnetWindow::from(windows_value);
             match &sonnet.window {
-                SonnetWindow::Tracked(window) => {
-                    window_section(window, sonnet.quota(now).as_ref(), now)
-                }
+                SonnetWindow::Tracked(window) => window_section(
+                    window,
+                    sonnet.quota(now).as_ref().and_then(Quota::pace),
+                    now,
+                ),
                 SonnetWindow::Untracked => SectionBody {
                     caption: Caption::Uncaptioned,
                     content: SectionContent::Paragraph("no separate Sonnet limit".into()),
@@ -102,9 +112,13 @@ fn window_sections(windows: &LatestSourceValue<ClaudeUsageWindows>, clock: Clock
     ]
 }
 
-fn window_section(window: &WindowUsage, quota: Option<&Quota>, now: DateTime<Utc>) -> SectionBody {
+fn window_section(
+    window: &WindowUsage,
+    paces: impl IntoIterator<Item = Pace>,
+    now: DateTime<Utc>,
+) -> SectionBody {
     let used = LabeledValue::new("Used", Quantity::share(window.utilization).decimals(2));
-    let pace_entry = quota.and_then(Quota::pace).map(|pace| match pace {
+    let pace_entries = paces.into_iter().map(|pace| match pace {
         Pace::Lasts { at_reset } => {
             LabeledValue::new("Projected At Reset", Quantity::share(at_reset).decimals(2))
         }
@@ -114,7 +128,9 @@ fn window_section(window: &WindowUsage, quota: Option<&Quota>, now: DateTime<Utc
     let resets = window
         .resets_at
         .map(|at| LabeledValue::new("Resets In", ValueCell::duration(at - now)));
-    SectionBody::from(dictionary_table(once(used).chain(pace_entry).chain(resets)))
+    SectionBody::from(dictionary_table(
+        once(used).chain(pace_entries).chain(resets),
+    ))
 }
 
 fn extra_section(extra: &ExtraUsage) -> SectionBody {

@@ -65,7 +65,7 @@ pub fn spend_alert(spend: &OpenRouterSpend, clock: Clock) -> NodeAlert<NodeState
 fn span_section(
     spent: &SpanSpend,
     now: DateTime<Local>,
-    threshold: Option<LabeledValue>,
+    threshold_rows: impl IntoIterator<Item = LabeledValue>,
 ) -> SectionBody {
     let projected = spent
         .projected_cost(now)
@@ -76,7 +76,7 @@ fn span_section(
             Quantity::spend(spent.models.total()),
         ))
         .chain(projected)
-        .chain(threshold),
+        .chain(threshold_rows),
     ))
 }
 
@@ -92,10 +92,10 @@ pub fn spend_sections(spend: &LatestSourceValue<OpenRouterSpend>, clock: Clock) 
                 ..span_section(
                     &today.spend,
                     now,
-                    Some(
+                    [
                         LabeledValue::new("Daily Warning", Quantity::spend(today.daily_warning))
                             .level(today.daily_severity),
-                    ),
+                    ],
                 )
             }
         }),
@@ -109,7 +109,7 @@ pub fn spend_sections(spend: &LatestSourceValue<OpenRouterSpend>, clock: Clock) 
                         .format(WEEK_HEADING_FORMAT)
                         .to_string(),
                 ),
-                ..span_section(&week.spend, now, None)
+                ..span_section(&week.spend, now, [])
             }
         }),
         spend.titled_section("Spend this month", |spend_value| {
@@ -126,11 +126,10 @@ pub fn spend_sections(spend: &LatestSourceValue<OpenRouterSpend>, clock: Clock) 
                 ..span_section(
                     &month.spend,
                     now,
-                    Some(monthly_budget_entry(
+                    [monthly_budget_entry(
                         &month.budget,
-                        &month.spend.models.total(),
-                        month.spend.projected_cost(now),
-                    )),
+                        once(month.spend.models.total()).chain(month.spend.projected_cost(now)),
+                    )],
                 )
             }
         }),

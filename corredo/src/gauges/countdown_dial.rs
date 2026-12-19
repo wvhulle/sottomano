@@ -65,10 +65,13 @@ impl CountdownDial {
         reason = "the redraw frame instant comes from iced, not from the clock that viewed the \
                   dial, so a frame may precede the view"
     )]
-    fn elapsed_fraction(&self, frame: Option<Instant>) -> f32 {
-        let since_view = frame.map_or(Duration::ZERO, |frame| {
-            frame.saturating_duration_since(self.viewed_at)
-        });
+    fn elapsed_fraction(&self, frame: DialFrame) -> f32 {
+        let since_view = match frame {
+            DialFrame::Unframed => Duration::ZERO,
+            DialFrame::RedrawnAt(redrawn_at) => {
+                redrawn_at.saturating_duration_since(self.viewed_at)
+            }
+        };
         let elapsed = self.elapsed + since_view;
         (elapsed.as_secs_f32() / self.period.as_secs_f32().max(f32::EPSILON)).min(1.0)
     }
@@ -92,8 +95,15 @@ fn arc_path(center: Point, radius: f32, swept: f32) -> canvas::Path {
     })
 }
 
+#[derive(Debug, Clone, Copy, Default)]
+pub enum DialFrame {
+    #[default]
+    Unframed,
+    RedrawnAt(Instant),
+}
+
 impl<Message> canvas::Program<Message> for CountdownDial {
-    type State = Option<Instant>;
+    type State = DialFrame;
 
     fn update(
         &self,
@@ -105,7 +115,7 @@ impl<Message> canvas::Program<Message> for CountdownDial {
         let Event::Window(window::Event::RedrawRequested(now)) = event else {
             return None;
         };
-        *frame = Some(*now);
+        *frame = DialFrame::RedrawnAt(*now);
         (self.elapsed_fraction(*frame) < 1.0).then(Action::request_redraw)
     }
 

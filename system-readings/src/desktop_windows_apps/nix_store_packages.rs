@@ -101,7 +101,7 @@ pub fn launch_packaging(
     let identified = match app_id {
         WindowAppId::Reported(app_id) => {
             let slug = app_slug(app_id);
-            candidates(executing.clone(), arguments)
+            candidates(executing.iter().cloned(), arguments)
                 .into_iter()
                 .find(|found| {
                     let lowered_name = found.name.to_lowercase();
@@ -145,9 +145,15 @@ pub fn referenced_packages(
         .collect()
 }
 
-fn candidates(executing: Option<StorePackage>, arguments: &[String]) -> Vec<StorePackage> {
-    let mut found: Vec<StorePackage> = executing.into_iter().collect();
-    for candidate in arguments.iter().flat_map(|argument| store_paths(argument)) {
+fn candidates(
+    executing: impl IntoIterator<Item = StorePackage>,
+    arguments: &[String],
+) -> Vec<StorePackage> {
+    let mut found: Vec<StorePackage> = Vec::new();
+    for candidate in executing
+        .into_iter()
+        .chain(arguments.iter().flat_map(|argument| store_paths(argument)))
+    {
         if !found.iter().any(|seen| seen.name == candidate.name) {
             found.push(candidate);
         }

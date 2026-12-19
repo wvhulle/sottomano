@@ -1,7 +1,5 @@
 use iced::{Alignment, Element, Length, widget::Row};
-use sottomano_system_readings::desktop_windows_apps::{
-    configured_workspace_order::ConfiguredWorkspaces, workspace_window_snapshot,
-};
+use sottomano_system_readings::desktop_windows_apps::workspace_window_snapshot;
 
 use super::{
     WorkspacesMessage, dragged,
@@ -11,15 +9,18 @@ use super::{
         WorkspaceSlot, active_highlight_color, active_workspace_key, workspace_slot_key,
     },
 };
-use crate::desktop_panels::{
-    panel_slot_drag::PanelSlotContext,
-    pointer_drag::{PanelSlotList, reorderable_list::reorderable_list},
+use crate::{
+    desktop_panels::{
+        panel_slot_drag::PanelSlotContext,
+        pointer_drag::{PanelSlotList, reorderable_list::reorderable_list},
+    },
+    workspace_switcher::switcher_state::ConfiguredWorkspaceOrder,
 };
 
 pub fn inline_view<'view>(
     compositor: &workspace_window_snapshot::Snapshot,
     output: &str,
-    configured: Option<&ConfiguredWorkspaces>,
+    configured_order: &ConfiguredWorkspaceOrder,
     empty_workspace_folding: &EmptyWorkspaceFolding,
     slot_context: PanelSlotContext<'_>,
 ) -> Option<Element<'view, WorkspacesMessage>> {
@@ -61,7 +62,13 @@ pub fn inline_view<'view>(
                 config,
                 edge,
             ))
-            .extend(order_restore(configured, workspaces, output, config, edge))
+            .extend(order_restore(
+                configured_order,
+                workspaces,
+                output,
+                config,
+                edge,
+            ))
             .spacing(config.theme.spacing.item_gap)
             .height(Length::Fill)
             .align_y(Alignment::Center)

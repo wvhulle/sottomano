@@ -10,7 +10,6 @@ pub use system_tray::item::Status;
 use system_tray::{
     client::{Client, Event, UpdateEvent},
     item::StatusNotifierItem,
-    menu::TrayMenu,
 };
 use tokio_stream::wrappers::{BroadcastStream, errors::BroadcastStreamRecvError};
 use zbus::{fdo::DBusProxy, names::BusName};
@@ -111,34 +110,37 @@ fn adapt_tooltip(item: &StatusNotifierItem) -> TrayTooltip {
     }
 }
 
-fn item_name(id: &str, title: Option<String>) -> String {
-    title.and_then(non_empty).unwrap_or_else(|| id.to_owned())
-}
-
-fn exported_menu_path(menu_path: Option<String>) -> TrayMenuPath {
-    menu_path.map_or(TrayMenuPath::NotExported, TrayMenuPath::Exported)
+fn item_name(id: &str, title: &str) -> String {
+    if title.is_empty() {
+        id.to_owned()
+    } else {
+        title.to_owned()
+    }
 }
 
 fn build_item(
     address: &str,
     owner: OwnerProcess,
     item: &StatusNotifierItem,
-    menu: Option<&TrayMenu>,
+    menu: Vec<MenuNode>,
 ) -> TrayItem {
     TrayItem {
         address: address.to_string(),
         owner,
         id: item.id.clone(),
-        name: item_name(&item.id, item.title.clone()),
+        name: item_name(&item.id, item.title.as_deref().unwrap_or_default()),
         status: item.status,
         tooltip: adapt_tooltip(item),
-        menu_path: exported_menu_path(item.menu.clone()),
+        menu_path: item
+            .menu
+            .clone()
+            .map_or(TrayMenuPath::NotExported, TrayMenuPath::Exported),
         icon: tray_item_icon(
-            item.icon_name.as_deref(),
-            item.icon_pixmap.as_deref(),
-            item.icon_theme_path.as_deref(),
+            item.icon_name.as_deref().unwrap_or_default(),
+            item.icon_pixmap.as_deref().unwrap_or_default(),
+            item.icon_theme_path.as_deref().unwrap_or_default(),
         ),
-        menu: menu.map(tray_menu_nodes).unwrap_or_default(),
+        menu,
     }
 }
 
@@ -283,7 +285,12 @@ fn listed_items(client: &Client, known_owner: &dyn Fn(&str) -> OwnerProcess) -> 
         |map| {
             map.iter()
                 .map(|(address, (item, menu))| {
-                    build_item(address, known_owner(address), item, menu.as_ref())
+                    build_item(
+                        address,
+                        known_owner(address),
+                        item,
+                        menu.as_ref().map(tray_menu_nodes).unwrap_or_default(),
+                    )
                 })
                 .collect()
         },
@@ -315,7 +322,7 @@ fn menu_from_map(client: &Client, address: &str) -> Vec<MenuNode> {
 fn apply(items: &mut Vec<TrayItem>, event: Event, added_owner: OwnerProcess, client: &Client) {
     match event {
         Event::Add(address, item) => {
-            let built = build_item(&address, added_owner, &item, None);
+            let built = build_item(&address, added_owner, &item, Vec::new());
             match find_mut(items, &address) {
                 Some(existing) => *existing = built,
                 None => items.push(built),
@@ -333,10 +340,16 @@ fn apply(items: &mut Vec<TrayItem>, event: Event, added_owner: OwnerProcess, cli
                     icon_name,
                     icon_pixmap,
                 } => {
-                    item.icon = tray_item_icon(icon_name.as_deref(), icon_pixmap.as_deref(), None);
+                    item.icon = tray_item_icon(
+                        icon_name.as_deref().unwrap_or_default(),
+                        icon_pixmap.as_deref().unwrap_or_default(),
+                        "",
+                    );
                 }
                 UpdateEvent::Status(status) => item.status = status,
-                UpdateEvent::Title(title) => item.name = item_name(&item.id, title),
+                UpdateEvent::Title(title) => {
+                    item.name = item_name(&item.id, title.as_deref().unwrap_or_default());
+                }
                 UpdateEvent::Tooltip(tooltip) => {
                     item.tooltip = match tooltip {
                         Some(tip) => tray_tooltip(tip.title, tip.description),

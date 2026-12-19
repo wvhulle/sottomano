@@ -30,7 +30,9 @@ use sottomano_toml_config::{Config, severity::Severity};
 
 use super::{BatteryTime, BatteryTimeIndicator, TIME_LEFT_INDICATOR_NAME};
 use crate::hardware_menu::power_group::{
-    PowerRowFromParent, power_profile::power_profile_control::PowerProfileControl,
+    PowerRowFromParent,
+    estimate_columns::{Forecast, Unforecastable},
+    power_profile::power_profile_control::PowerProfileControl,
 };
 
 pub fn battery_time(
@@ -38,7 +40,11 @@ pub fn battery_time(
     charge_curve: &BatteryTimeIndicator,
     profile: &PowerProfileControl,
 ) -> Option<BatteryTime> {
-    charge_curve.time_for(battery.get()?, profile.active_estimate(battery))
+    let drain = profile.active_estimate(battery).map_or(
+        Forecast::Unavailable(Unforecastable::NoDrainHistory),
+        Forecast::Estimated,
+    );
+    charge_curve.time_for(battery.get()?, drain)
 }
 
 #[derive(Debug, Clone)]

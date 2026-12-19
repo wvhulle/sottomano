@@ -149,14 +149,14 @@ fn pci_database_names(bus: &PciBusId) -> Option<GpuNames> {
     Some(GpuNames::split_database_name(&database_name))
 }
 
-fn combined_gpu_names(database_names: Option<GpuNames>, nvml_product: String) -> GpuNames {
+fn combined_gpu_names(database_names: GpuNames, nvml_product: String) -> GpuNames {
     match database_names {
-        Some(names @ GpuNames::ChipWithProduct { .. }) => names,
-        Some(GpuNames::Chip(chip)) => GpuNames::ChipWithProduct {
+        names @ GpuNames::ChipWithProduct { .. } => names,
+        GpuNames::Chip(chip) => GpuNames::ChipWithProduct {
             chip,
             product: nvml_product,
         },
-        Some(GpuNames::Product(_)) | None => GpuNames::Product(nvml_product),
+        GpuNames::Product(_) => GpuNames::Product(nvml_product),
     }
 }
 
@@ -176,7 +176,10 @@ fn read_model(nvml: &Nvml, bus: &PciBusId) -> Result<GpuModel, NvmlError> {
     let product = device.name()?;
     Ok(GpuModel {
         vendor: GpuVendor::Nvidia,
-        names: combined_gpu_names(pci_database_names(bus), product),
+        names: match pci_database_names(bus) {
+            Some(database_names) => combined_gpu_names(database_names, product),
+            None => GpuNames::Product(product),
+        },
         driver: nvml.sys_driver_version()?,
         temperature_limits: GpuTemperatureLimits {
             target_max: optional_sample(

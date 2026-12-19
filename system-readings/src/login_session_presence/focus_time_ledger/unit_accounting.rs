@@ -234,7 +234,7 @@ mod tests {
         config
             .app_daily_budget_minutes
             .insert("kitty".to_owned(), 60);
-        let ledger = folded([step(focused("kitty", None), 0)]);
+        let ledger = folded([step(focused("kitty"), 0)]);
         let accounted = ledger.accounted(&config);
         let severity_at = |now| {
             accounted

@@ -178,12 +178,13 @@ impl AppLauncherMenu {
     }
 
     fn rebuild_category_groups(&mut self) {
-        let usage_order = match self.category_app_order {
-            CategoryAppOrder::ByUsage => Some(self.usage.most_used_app_ids.as_slice()),
-            CategoryAppOrder::Alphabetical => None,
-        };
         for group in &mut self.category_groups {
-            group.shown_apps = apps_shown_in_category(&self.catalog, group.category, usage_order);
+            group.shown_apps = apps_shown_in_category(
+                &self.catalog,
+                group.category,
+                self.category_app_order,
+                &self.usage.most_used_app_ids,
+            );
         }
     }
 

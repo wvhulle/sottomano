@@ -106,11 +106,11 @@ impl IdleChainState {
             section_title,
             &self.sleep_obstacles,
             &self.hibernate_delay,
-            |_sleep_obstacles, _hibernate_delay| {
+            |_sleep_obstacles, hibernate_delay| {
                 schedule_body(
                     self.resolved_chain_with(IdleTimer::shown_setting).stages[kind],
                     self.screen_off_override(kind),
-                    self.hibernate_delay.get().copied(),
+                    *hibernate_delay,
                     clock,
                 )
             },

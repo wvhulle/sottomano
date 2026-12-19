@@ -14,11 +14,10 @@ use sottomano_system_readings::{
 };
 
 use crate::{
-    glyph_icons::simple_icons::SimpleIcon,
     hover_cards::{
         hover_card_body::{SectionBody, dictionary_table},
         value_cells::{LabeledValue, ValueCell},
-        vendor_logo::{PciVendorId, VendorLogo},
+        vendor_logo::{PciVendorId, VendorBrand, VendorLogo},
     },
     localized_text::localized_quantities::Quantity,
 };
@@ -98,23 +97,23 @@ fn reported_entry(key: &'static str, value: &HardwareText) -> Option<LabeledValu
 
 fn device_identity_entries(
     identity: &DeviceIdentity,
-    vendor_logo: Option<SimpleIcon>,
+    vendor_brand: VendorBrand,
 ) -> impl Iterator<Item = LabeledValue> + '_ {
-    let (named_vendor, model_logo) = match &identity.vendor {
+    let (named_vendor, model_brand) = match &identity.vendor {
         HardwareText::Reported(vendor) => (
             Some(LabeledValue::logo_prefixed(
                 "Vendor",
-                vendor_logo,
+                vendor_brand,
                 vendor.as_str(),
             )),
-            None,
+            VendorBrand::Unbranded,
         ),
-        HardwareText::Unreported => (None, vendor_logo),
+        HardwareText::Unreported => (None, vendor_brand),
     };
     let named_model = match &identity.model {
         HardwareText::Reported(model) => Some(LabeledValue::logo_prefixed(
             "Model",
-            model_logo,
+            model_brand,
             model.as_str(),
         )),
         HardwareText::Unreported => None,
@@ -135,7 +134,7 @@ impl From<&DriveHealth> for HardwareIdentity {
             ParentPciVendor::Identified { vendor_code } => {
                 PciVendorId { vendor_code }.vendor_logo()
             }
-            ParentPciVendor::Unidentified => None,
+            ParentPciVendor::Unidentified => VendorBrand::Unbranded,
         };
         Self {
             identity_rows: device_identity_entries(&drive.identity, vendor_logo).collect(),
@@ -147,7 +146,7 @@ impl From<&Battery> for HardwareIdentity {
     fn from(battery: &Battery) -> Self {
         let technology = reported_entry("Technology", &battery.technology);
         Self {
-            identity_rows: device_identity_entries(&battery.identity, None)
+            identity_rows: device_identity_entries(&battery.identity, VendorBrand::Unbranded)
                 .chain(technology)
                 .collect(),
         }
@@ -161,7 +160,7 @@ impl From<&Mobile> for HardwareIdentity {
             AdapterIdentity::Virtual => Vec::new(),
         };
         Self {
-            identity_rows: device_identity_entries(&modem.identity, None)
+            identity_rows: device_identity_entries(&modem.identity, VendorBrand::Unbranded)
                 .chain(bus_entries)
                 .collect(),
         }

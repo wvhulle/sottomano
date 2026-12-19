@@ -406,7 +406,7 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
             WorkspacesPlacement::BottomPanel => inline_strip::inline_view(
                 &self.window_snapshot,
                 output,
-                self.workspace_switcher.configured_order.read_order(),
+                &self.workspace_switcher.configured_order,
                 &self.workspace_switcher.empty_workspace_folding,
                 self.panel_slot_context(position),
             )

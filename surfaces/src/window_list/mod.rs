@@ -116,9 +116,13 @@ impl OutputWindows {
         config: &Config,
         _clock: Clock,
     ) -> Task<OutputWindowsMessage> {
-        let watched = match inspection {
-            WindowInspection::Inspecting(window) => watched(compositor, window),
-            WindowInspection::Idle => None,
+        let WindowInspection::Inspecting(window) = inspection else {
+            self.window_list.stop_hovering_process();
+            return Task::none();
+        };
+        let Some(watched) = watched(compositor, window) else {
+            self.window_list.stop_hovering_process();
+            return Task::none();
         };
         self.window_list
             .hover_process(watched, config)
@@ -129,7 +133,7 @@ impl OutputWindows {
     pub fn window_press_actions(
         &self,
         compositor: &workspace_window_snapshot::Snapshot,
-        sounds: Option<WindowSounds<'_>>,
+        sounds: WindowSounds<'_>,
         window: WindowId,
         config: &Config,
     ) -> Vec<PressAction> {
@@ -166,7 +170,7 @@ impl OutputWindows {
         &'view self,
         compositor: &workspace_window_snapshot::Snapshot,
         icons: WindowAssets<'view>,
-        sounds: Option<WindowSounds<'_>>,
+        sounds: WindowSounds<'_>,
         output: &str,
         slot_context: PanelSlotContext<'view>,
     ) -> Option<Element<'view, Event>> {
@@ -188,7 +192,7 @@ impl OutputWindows {
         &'view self,
         compositor: &workspace_window_snapshot::Snapshot,
         icons: WindowAssets<'view>,
-        sounds: Option<WindowSounds<'_>>,
+        sounds: WindowSounds<'_>,
         output: &str,
         slot_context: PanelSlotContext<'view>,
     ) -> PanelGroupViews<'view, Event> {

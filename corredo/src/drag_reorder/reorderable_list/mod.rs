@@ -308,7 +308,10 @@ impl<'view, Message: Clone + 'view, SlotKey: Copy + Eq + Hash + 'static>
         }
         .painted_under(sliding_row);
         let departing_row = exiting_with(painted_row, list_exit);
-        wheel_selecting(departing_row, wheel_select, keys, highlighted_position)
+        match highlighted_position {
+            Some(position) => wheel_selecting(departing_row, wheel_select, keys, position),
+            None => departing_row,
+        }
     }
 }
 
@@ -336,16 +339,15 @@ fn wheel_selecting<'view, Message: 'view, SlotKey: Copy + 'static>(
     row: Element<'view, Message>,
     wheel_select: WheelSelect<'view, SlotKey, Message>,
     keys: Vec<SlotKey>,
-    highlighted_position: Option<usize>,
+    highlighted_position: usize,
 ) -> Element<'view, Message> {
     let WheelSelect::Selects(select) = wheel_select else {
         return row;
     };
     WheelStepper::new(row, move |step| {
-        let position = highlighted_position?;
         let neighbour = match step {
-            WheelStep::Backward => position.checked_sub(1)?,
-            WheelStep::Forward => position.checked_add(1)?,
+            WheelStep::Backward => highlighted_position.checked_sub(1)?,
+            WheelStep::Forward => highlighted_position.checked_add(1)?,
         };
         keys.get(neighbour).map(|key| select(*key))
     })

@@ -163,7 +163,7 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
                 layer: Layer::Bottom,
                 margin: Some(offscreen_margin(position, strip.offscreen_depth)),
                 events_transparent: true,
-                ..base_settings(Some(output), StyledSurface::Backdrop(position).namespace())
+                ..base_settings(output, StyledSurface::Backdrop(position).namespace())
             },
             id,
         })

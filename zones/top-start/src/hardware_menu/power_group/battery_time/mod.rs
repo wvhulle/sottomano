@@ -23,9 +23,7 @@ use sottomano_surfaces::{
     shell_theme::status_look::StatusLook,
 };
 use sottomano_system_readings::battery_power_profiles::{
-    battery_time_forecast::{
-        ChargeCurve, CurveHistory, Estimate, charge_bin_index, time_until_full,
-    },
+    battery_time_forecast::{ChargeCurve, CurveHistory, charge_bin_index, time_until_full},
     upower_battery_state::{Battery, ChargeStatus, IdleReason},
 };
 use sottomano_toml_config::{
@@ -101,11 +99,7 @@ impl BatteryTimeIndicator {
         Task::future(sqlite_battery_charge_bins::load(serial.to_string()))
     }
 
-    pub(super) fn time_for(
-        &self,
-        battery: &Battery,
-        drain: Option<Estimate>,
-    ) -> Option<BatteryTime> {
+    pub(super) fn time_for(&self, battery: &Battery, drain: Forecast) -> Option<BatteryTime> {
         let idle = battery.idle_reason().map(|reason| IdleBattery {
             reason,
             capacity: battery.capacity,
@@ -115,12 +109,9 @@ impl BatteryTimeIndicator {
             .or_else(|| self.countdown(battery, drain).map(BatteryTime::Countdown))
     }
 
-    fn countdown(&self, battery: &Battery, drain: Option<Estimate>) -> Option<Countdown> {
+    fn countdown(&self, battery: &Battery, drain: Forecast) -> Option<Countdown> {
         match battery.status {
-            ChargeStatus::Discharging => Some(Countdown::UntilEmpty(Forecast::estimated_or(
-                drain,
-                Unforecastable::NoDrainHistory,
-            ))),
+            ChargeStatus::Discharging => Some(Countdown::UntilEmpty(drain)),
             ChargeStatus::Charging => Some(Countdown::UntilFull {
                 charge_limit: battery.charge_limit,
                 forecast: self.charge_forecast(battery),
@@ -136,9 +127,9 @@ impl BatteryTimeIndicator {
         if curve.history() == CurveHistory::Empty {
             return Forecast::Unavailable(Unforecastable::NoChargeHistory);
         }
-        Forecast::estimated_or(
-            time_until_full(battery, curve),
-            Unforecastable::ChargerNotKeepingUp,
+        time_until_full(battery, curve).map_or(
+            Forecast::Unavailable(Unforecastable::ChargerNotKeepingUp),
+            Forecast::Estimated,
         )
     }
 }

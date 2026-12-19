@@ -6,6 +6,6 @@ use crate::hover_cards::latest_source_value::LatestSourceValue;
 
 #[derive(Clone, Copy)]
 pub struct WindowSounds<'audio> {
-    pub graph: &'audio AudioGraph,
+    pub graph: &'audio LatestSourceValue<AudioGraph>,
     pub camera_holders: &'audio LatestSourceValue<CameraHolders>,
 }

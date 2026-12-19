@@ -383,7 +383,7 @@ impl WindowSlot<'_> {
     ) -> Element<'view, WindowListInteraction> {
         window_icon(
             icons.favicons,
-            self.window_entry.caption.favicon_key(),
+            &self.window_entry.caption,
             icons.icon_for(self.window_entry),
             self.slot_context.config.theme.font.icon_size_px,
             self.slot_context.config,

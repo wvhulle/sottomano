@@ -66,10 +66,8 @@ pub enum ExtraStatus {
 }
 
 impl ExtraStatus {
-    pub(crate) fn disabled(disabled_reason: Option<&str>) -> Self {
-        disabled_reason.map_or(ExtraStatus::Disabled, |reason| {
-            ExtraStatus::DisabledBecause(reason.replace('_', " "))
-        })
+    pub(crate) fn disabled_because(disabled_reason: &str) -> Self {
+        ExtraStatus::DisabledBecause(disabled_reason.replace('_', " "))
     }
 }
 
@@ -256,7 +254,9 @@ impl Overage {
             status: if self.is_enabled {
                 ExtraStatus::Enabled
             } else {
-                ExtraStatus::disabled(self.disabled_reason.as_deref())
+                self.disabled_reason
+                    .as_deref()
+                    .map_or(ExtraStatus::Disabled, ExtraStatus::disabled_because)
             },
             spent: self
                 .used_credits

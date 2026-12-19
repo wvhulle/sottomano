@@ -4,7 +4,7 @@ use sottomano_system_readings::desktop_windows_apps::desktop_entry_app_catalog::
     AppCategory, LaunchableApp, OpenAppWindows,
 };
 
-use super::launcher_options::OpenAppListing;
+use super::launcher_options::{CategoryAppOrder, OpenAppListing};
 
 pub(super) const MAX_FREQUENT_APPS: usize = 8;
 
@@ -52,14 +52,15 @@ pub struct AppLaunchUsage {
 pub(super) fn apps_shown_in_category(
     catalog: &[LaunchableApp],
     category: AppCategory,
-    usage_order: Option<&[String]>,
+    app_order: CategoryAppOrder,
+    most_used_app_ids: &[String],
 ) -> Vec<LaunchableApp> {
     let mut shown_apps: Vec<LaunchableApp> = catalog
         .iter()
         .filter(|app| app.category == category)
         .cloned()
         .collect();
-    if let Some(most_used_app_ids) = usage_order {
+    if app_order == CategoryAppOrder::ByUsage {
         shown_apps.sort_by_cached_key(|app| {
             Reverse(
                 most_used_app_ids

@@ -47,10 +47,6 @@ impl Unforecastable {
 }
 
 impl Forecast {
-    pub fn estimated_or(estimate: Option<Estimate>, otherwise: Unforecastable) -> Self {
-        estimate.map_or(Forecast::Unavailable(otherwise), Forecast::Estimated)
-    }
-
     pub fn label(self, locale: Locale) -> String {
         match self {
             Forecast::Estimated(estimate) => duration_text(estimate.time, locale),

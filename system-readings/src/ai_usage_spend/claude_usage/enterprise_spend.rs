@@ -202,7 +202,10 @@ impl TryFrom<Spend> for ClaudeEnterpriseSpend {
             status: if spend.enabled {
                 ExtraStatus::Enabled
             } else {
-                ExtraStatus::disabled(spend.disabled_reason.as_deref())
+                spend
+                    .disabled_reason
+                    .as_deref()
+                    .map_or(ExtraStatus::Disabled, ExtraStatus::disabled_because)
             },
             used: Money::try_from(spend.used)?,
             limit,

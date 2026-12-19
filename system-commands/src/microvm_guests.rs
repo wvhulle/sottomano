@@ -3,7 +3,7 @@ use std::path::Path;
 use serde_json::json;
 use sottomano_system_readings::{
     microvm_guests::hypervisor_command_lines::MicrovmHypervisor,
-    system_protocol_clients::http_json_client::UnixSocketJsonClient,
+    system_protocol_clients::http_json_client::{RequestBody, UnixSocketJsonClient},
 };
 
 use crate::sink_write_errors::GuestPowerError;
@@ -18,14 +18,14 @@ pub async fn press_guest_power_button(
     let pressed = match hypervisor {
         MicrovmHypervisor::CloudHypervisor => {
             UnixSocketJsonClient::new(api_socket)
-                .put(CLOUD_HYPERVISOR_POWER_BUTTON_URL, None)
+                .put(CLOUD_HYPERVISOR_POWER_BUTTON_URL, RequestBody::Empty)
                 .await
         }
         MicrovmHypervisor::Firecracker => {
             UnixSocketJsonClient::new(api_socket)
                 .put(
                     FIRECRACKER_ACTIONS_URL,
-                    Some(&json!({"action_type": "SendCtrlAltDel"})),
+                    RequestBody::Json(&json!({"action_type": "SendCtrlAltDel"})),
                 )
                 .await
         }

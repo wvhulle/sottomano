@@ -23,6 +23,7 @@ use sottomano_compositor_model::{
 };
 use sottomano_ctl::system_ids::ProcessId;
 use sottomano_surfaces::{
+    hover_cards::latest_source_value::LatestSourceValue,
     icon_catalog::favicons::Favicons,
     window_list::{OutputWindows, WindowRowLayout, window_preferences::WindowPreferenceMessage},
 };
@@ -420,6 +421,8 @@ fn session(
         desktop_entries: DesktopEntries::default(),
         favicons: Favicons::default(),
         controller_artwork: ControllerArtwork::decoded(),
+        audio_graph: LatestSourceValue::default(),
+        camera_holders: LatestSourceValue::default(),
     }
 }
 

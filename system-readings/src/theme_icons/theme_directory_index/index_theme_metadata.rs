@@ -50,7 +50,9 @@ pub(super) fn parsed_theme_metadata(
             .and_then(|group| group.entry(key))
             .map(str::to_owned)
     };
-    let directory_declarations = listed_values(theme_entry(ICON_THEME_SECTION, "Directories"))
+    let directory_declarations = theme_entry(ICON_THEME_SECTION, "Directories")
+        .as_deref()
+        .map_or_else(Vec::new, listed_values)
         .into_iter()
         .filter(|relative_path| {
             theme_entry(relative_path, "Scale").is_none_or(|scale| scale == "1")
@@ -74,20 +76,20 @@ pub(super) fn parsed_theme_metadata(
         })
         .collect();
     Ok(ThemeMetadata {
-        inherited_themes: listed_values(theme_entry(ICON_THEME_SECTION, "Inherits")),
+        inherited_themes: theme_entry(ICON_THEME_SECTION, "Inherits")
+            .as_deref()
+            .map_or_else(Vec::new, listed_values),
         directory_declarations,
     })
 }
 
-fn listed_values(declared_list: Option<String>) -> Vec<String> {
-    declared_list.map_or_else(Vec::new, |list_text| {
-        list_text
-            .split(',')
-            .map(str::trim)
-            .filter(|item| !item.is_empty())
-            .map(str::to_owned)
-            .collect()
-    })
+fn listed_values(list_text: &str) -> Vec<String> {
+    list_text
+        .split(',')
+        .map(str::trim)
+        .filter(|item| !item.is_empty())
+        .map(str::to_owned)
+        .collect()
 }
 
 fn declared_pixels(

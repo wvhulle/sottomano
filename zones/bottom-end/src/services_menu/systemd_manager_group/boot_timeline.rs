@@ -16,26 +16,35 @@ use sottomano_system_readings::systemd_units_journal::boot_timeline::{
 };
 use sottomano_toml_config::severity::Severity;
 
-fn timeline_record(
+fn compared_timeline_record(
     stage: &str,
     took: Duration,
-    comparison: Option<&DurationComparison>,
+    comparison: &DurationComparison,
     meaning: &str,
 ) -> TableRecord<4> {
     TableRecord::with_cells(
         stage.to_owned(),
         [
             ValueCell::duration(took),
-            comparison.map_or(ValueCell::Blank, |comparison| {
-                ValueCell::duration(comparison.previous)
-            }),
-            comparison.map_or(ValueCell::Blank, |comparison| {
-                Quantity::signed_share(comparison.change).into()
-            }),
+            ValueCell::duration(comparison.previous),
+            Quantity::signed_share(comparison.change).into(),
             ValueCell::Hint(meaning.to_owned()),
         ],
     )
-    .level(comparison.map_or(Severity::Normal, |comparison| comparison.severity))
+    .level(comparison.severity)
+}
+
+fn uncompared_timeline_record(stage: &str, took: Duration, meaning: &str) -> TableRecord<4> {
+    TableRecord::with_cells(
+        stage.to_owned(),
+        [
+            ValueCell::duration(took),
+            ValueCell::Blank,
+            ValueCell::Blank,
+            ValueCell::Hint(meaning.to_owned()),
+        ],
+    )
+    .level(Severity::Normal)
 }
 
 fn login_record(stage: &str, took: Duration, meaning: &str) -> TableRecord<2> {
@@ -54,19 +63,34 @@ pub(super) fn boot_timeline_section(timeline: &BootTimeline) -> SectionBody {
         PreviousBootComparison::NoPreviousBoot => None,
     };
     let stage_records = timeline.phases.present().into_iter().map(|phase| {
-        timeline_record(
-            phase.stage.name(),
-            phase.duration,
-            comparison.and_then(|comparison| comparison.stage(phase.stage)),
-            phase.stage.meaning(),
-        )
+        match comparison.and_then(|comparison| comparison.stage(phase.stage)) {
+            Some(stage_comparison) => compared_timeline_record(
+                phase.stage.name(),
+                phase.duration,
+                stage_comparison,
+                phase.stage.meaning(),
+            ),
+            None => uncompared_timeline_record(
+                phase.stage.name(),
+                phase.duration,
+                phase.stage.meaning(),
+            ),
+        }
     });
-    let os_startup_total = timeline_record(
-        "OS startup",
-        timeline.phases.os_startup.total(),
-        comparison.map(|comparison| &comparison.os_startup),
-        "kernel, initrd and userspace together, shown on the bar",
-    );
+    let os_startup_meaning = "kernel, initrd and userspace together, shown on the bar";
+    let os_startup_total = match comparison {
+        Some(comparison) => compared_timeline_record(
+            "OS startup",
+            timeline.phases.os_startup.total(),
+            &comparison.os_startup,
+            os_startup_meaning,
+        ),
+        None => uncompared_timeline_record(
+            "OS startup",
+            timeline.phases.os_startup.total(),
+            os_startup_meaning,
+        ),
+    };
     let caption = match comparison {
         Some(_) => {
             "Difference is this boot against the previous one in the journal. Firmware and loader \

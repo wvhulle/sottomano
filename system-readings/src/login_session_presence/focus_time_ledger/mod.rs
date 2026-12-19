@@ -153,7 +153,9 @@ mod tests {
     use chrono::TimeDelta;
 
     use super::{
-        test_steps::{at, config, focused_in, no_window_focused, whole_day},
+        test_steps::{
+            BROWSER_WINDOW, TERMINAL_WINDOW, at, config, focused_in, no_window_focused, whole_day,
+        },
         *,
     };
 
@@ -173,9 +175,17 @@ mod tests {
         let flicker_started_at = at(10);
         let flicker_ended_at = flicker_started_at + TimeDelta::milliseconds(400);
         let mut ledger = FocusLedger::started_at(at(0));
-        ledger.fold(focused_in(1, "kitty", None), at(0), &config);
-        ledger.fold(focused_in(2, "firefox", None), flicker_started_at, &config);
-        let span_writes = ledger.fold(focused_in(1, "kitty", None), flicker_ended_at, &config);
+        ledger.fold(focused_in(TERMINAL_WINDOW, "kitty"), at(0), &config);
+        ledger.fold(
+            focused_in(BROWSER_WINDOW, "firefox"),
+            flicker_started_at,
+            &config,
+        );
+        let span_writes = ledger.fold(
+            focused_in(TERMINAL_WINDOW, "kitty"),
+            flicker_ended_at,
+            &config,
+        );
         assert!(recorded_window_focus_spans(&span_writes).is_empty());
         assert!(ledger.finished_window_focus_spans.is_empty());
         assert_eq!(ledger.focused_window_span().unwrap().started_at, at(0));
@@ -191,9 +201,9 @@ mod tests {
     fn forgetting_keeps_only_spans_that_end_after_the_cutoff() {
         let config = config();
         let mut ledger = FocusLedger::started_at(at(0));
-        ledger.fold(focused_in(1, "kitty", None), at(0), &config);
-        ledger.fold(focused_in(2, "firefox", None), at(10), &config);
-        ledger.fold(focused_in(1, "kitty", None), at(20), &config);
+        ledger.fold(focused_in(TERMINAL_WINDOW, "kitty"), at(0), &config);
+        ledger.fold(focused_in(BROWSER_WINDOW, "firefox"), at(10), &config);
+        ledger.fold(focused_in(TERMINAL_WINDOW, "kitty"), at(20), &config);
         ledger.fold(no_window_focused(), at(30), &config);
         ledger.forget_ended_before(at(15));
         assert_eq!(

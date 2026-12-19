@@ -9,7 +9,7 @@ use sottomano_surfaces::{
 };
 use sottomano_system_readings::cpu_memory_compute::{
     cpu_clock_frequency::{CoreFreq, CpuClock},
-    cpu_core_loads::CpuCoreLoads,
+    cpu_core_loads::CoreLoad,
     cpu_topology::{CoreGroup, PhysicalCore},
     kernel_frequency_limit_causes::FrequencyLimitCause,
 };
@@ -40,7 +40,7 @@ impl PhysicalCoreClock {
     fn fastest_thread_clock(
         core: &PhysicalCore,
         clock: &CpuClock,
-        loads: Option<&CpuCoreLoads>,
+        core_loads: &[CoreLoad],
     ) -> Option<Self> {
         let threads: Vec<&CoreFreq> = clock
             .cores
@@ -70,14 +70,12 @@ impl PhysicalCoreClock {
                 .iter()
                 .map(|thread| thread.frequency)
                 .reduce(Frequency::max)?,
-            busy: match loads.and_then(|loads| {
-                loads
-                    .cores
-                    .iter()
-                    .filter(|load| core.threads.contains(&load.core))
-                    .map(|load| load.busy)
-                    .reduce(Ratio::max)
-            }) {
+            busy: match core_loads
+                .iter()
+                .filter(|load| core.threads.contains(&load.core))
+                .map(|load| load.busy)
+                .reduce(Ratio::max)
+            {
                 Some(busiest_thread) => CoreBusyShare::Sampled(busiest_thread),
                 None => CoreBusyShare::NotSampled,
             },
@@ -132,7 +130,7 @@ impl From<ChipletCoreClock> for TableRecord<5> {
 
 pub fn per_core_clock_table(
     clock: &CpuClock,
-    loads: Option<&CpuCoreLoads>,
+    core_loads: &[CoreLoad],
     chiplet_title: impl Fn(&CoreGroup) -> String,
 ) -> SectionTable {
     let mut rows: Vec<ChipletCoreClock> = clock
@@ -142,7 +140,7 @@ pub fn per_core_clock_table(
         .flat_map(|group| {
             let chiplet = chiplet_title(group);
             group.physical_cores.iter().filter_map(move |core| {
-                PhysicalCoreClock::fastest_thread_clock(core, clock, loads).map(|core| {
+                PhysicalCoreClock::fastest_thread_clock(core, clock, core_loads).map(|core| {
                     ChipletCoreClock {
                         chiplet: chiplet.clone(),
                         core,

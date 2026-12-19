@@ -18,7 +18,8 @@ use sottomano_surfaces::{
         },
     },
     workspace_switcher::{
-        empty_workspace_folding::shown_workspaces, switcher_state::WorkspacesPlacement,
+        empty_workspace_folding::shown_workspaces,
+        switcher_state::{ConfiguredWorkspaceOrder, WorkspacesPlacement},
     },
 };
 use sottomano_system_readings::desktop_windows_apps::workspace_window_snapshot;
@@ -214,7 +215,8 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
     }
 
     pub fn restore_workspace_order(&self, output: &str) -> Task<Message> {
-        let Some(configured) = self.workspace_switcher.configured_order.read_order() else {
+        let ConfiguredWorkspaceOrder::Read(configured) = &self.workspace_switcher.configured_order
+        else {
             return Task::none();
         };
         let snapshot = &self.window_snapshot;

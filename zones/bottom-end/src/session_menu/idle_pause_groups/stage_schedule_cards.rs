@@ -54,7 +54,7 @@ fn hibernate_delay_cell(system_delay: HibernateDelay) -> ValueCell {
 pub(super) fn schedule_body(
     resolved: ResolvedStage,
     screen_off_override: ScreenOffOverride,
-    system_delay: Option<HibernateDelay>,
+    system_delay: HibernateDelay,
     clock: Clock,
 ) -> SectionBody {
     let counted_from = LabeledValue::new("Counted from", counted_from_text(resolved.counted_from));
@@ -93,16 +93,12 @@ pub(super) fn schedule_body(
             ]
         }
         StageSchedule::AsleepAfterStandby { asleep_for } => {
-            let system_row = system_delay
-                .map(|delay| LabeledValue::new("System delay", hibernate_delay_cell(delay)));
-            [
+            vec![
                 LabeledValue::new("Asleep for", ValueCell::duration(asleep_for)),
                 LabeledValue::new("Via", "systemd HibernateDelaySec"),
                 LabeledValue::new("Applies to", "every suspend-then-hibernate, lid close too"),
+                LabeledValue::new("System delay", hibernate_delay_cell(system_delay)),
             ]
-            .into_iter()
-            .chain(system_row)
-            .collect()
         }
     };
     let quiet_hours_row = match screen_off_override {

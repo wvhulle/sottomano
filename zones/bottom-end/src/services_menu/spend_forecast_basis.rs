@@ -27,13 +27,14 @@ pub fn spend_forecast_basis_section(
 #[must_use]
 pub fn monthly_budget_entry(
     budget: &SpendBudget,
-    spent: &Money,
-    projected: Option<Money>,
+    spent_and_projected: impl IntoIterator<Item = Money>,
 ) -> LabeledValue {
     let limit = usd(Decimal::from(budget.monthly_limit_usd));
     let entry = LabeledValue::new("Monthly Budget", Quantity::spend(limit));
-    let exceeds_limit = |cost: &Money| cost.amount() > limit.amount();
-    if exceeds_limit(spent) || projected.as_ref().is_some_and(exceeds_limit) {
+    if spent_and_projected
+        .into_iter()
+        .any(|cost| cost.amount() > limit.amount())
+    {
         entry.level(Severity::Warning)
     } else {
         entry

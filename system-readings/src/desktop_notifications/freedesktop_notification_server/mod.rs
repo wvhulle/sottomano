@@ -27,7 +27,7 @@ use super::{
     notification_data::{
         CloseReason, DesktopEntryHint, ExpireTimeout, IssuedNotificationIds, NotifAction,
         NotificationBody, NotificationData, NotificationId, NotificationReplacement,
-        NotifyingAppName, Outbound, SenderBusBinding, SenderWindowHint, ServerEvent,
+        NotifyingAppName, Outbound, ReplyPrompt, SenderBusBinding, SenderWindowHint, ServerEvent,
     },
     notification_image_policy::image_role,
     spec_hints::{
@@ -112,7 +112,11 @@ impl NotificationServer {
                 Some(text) => NotificationBody::Text(text),
                 None => NotificationBody::Bodiless,
             },
-            reply: reply_prompt(reply_actions.first(), &hints),
+            reply: reply_actions
+                .first()
+                .map_or(ReplyPrompt::NotOffered, |action| {
+                    reply_prompt(action, &hints)
+                }),
             actions,
             severity: parse_urgency(&hints),
             expire_timeout: ExpireTimeout::client_requested_millis(expire_timeout),

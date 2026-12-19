@@ -1,6 +1,6 @@
 use iced::Element;
 use iced_controller_diagram::ControllerArtwork;
-use sottomano_app_integration::window_caption::IconCandidate;
+use sottomano_app_integration::window_caption::{IconCandidate, WindowCaption};
 use sottomano_system_readings::{
     desktop_windows_apps::{desktop_entries::DesktopEntries, workspace_window_snapshot},
     theme_icons::icon_requests::{app_icon_request, window_theme_icon_request},
@@ -33,12 +33,15 @@ impl<'assets> WindowAssets<'assets> {
 #[must_use]
 pub fn window_icon<'view, Message: 'view>(
     favicons: &Favicons,
-    favicon_key: Option<&str>,
+    caption: &WindowCaption,
     icon: IconLookup<'_>,
     side: f32,
     config: &Config,
 ) -> Element<'view, Message> {
-    if let Some(favicon) = favicon_key.and_then(|key| favicons.cached.get(key)) {
+    if let Some(favicon) = caption
+        .favicon_key()
+        .and_then(|key| favicons.cached.get(key))
+    {
         return favicon.view(side);
     }
     icon.view(side, config)

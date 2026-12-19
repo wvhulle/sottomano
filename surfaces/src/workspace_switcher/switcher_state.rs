@@ -50,16 +50,6 @@ pub enum ConfiguredWorkspaceOrder {
     Read(ConfiguredWorkspaces),
 }
 
-impl ConfiguredWorkspaceOrder {
-    #[must_use]
-    pub fn read_order(&self) -> Option<&ConfiguredWorkspaces> {
-        match self {
-            Self::Read(configured) => Some(configured),
-            Self::Unread => None,
-        }
-    }
-}
-
 #[derive(Debug)]
 pub enum WorkspaceSwitcherMessage {
     PlacementLoaded(WorkspacesPlacement),

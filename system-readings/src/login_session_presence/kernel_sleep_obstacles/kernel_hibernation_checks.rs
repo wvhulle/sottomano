@@ -123,7 +123,7 @@ enum CompositorWindows {
 impl CompositorWindows {
     fn window_ownership(&self, pid: ProcessId) -> WindowOwnership {
         match self {
-            Self::Listed(owners) => owners.window_ownership(pid, process_scope(pid).as_deref()),
+            Self::Listed(owners) => owners.window_ownership(pid, &process_scope(pid)),
             Self::Unavailable => WindowOwnership::OwnsWindow,
         }
     }
@@ -136,9 +136,9 @@ struct WindowOwners {
 }
 
 impl WindowOwners {
-    fn window_ownership(&self, pid: ProcessId, scope: Option<&str>) -> WindowOwnership {
+    fn window_ownership(&self, pid: ProcessId, scope: &CgroupScope) -> WindowOwnership {
         let owns = self.window_pids.contains(&pid)
-            || scope.is_some_and(|scope| self.window_scopes.iter().any(|owned| owned == scope));
+            || matches!(scope, CgroupScope::Unit(unit) if self.window_scopes.contains(unit));
         if owns {
             WindowOwnership::OwnsWindow
         } else {
@@ -147,11 +147,8 @@ impl WindowOwners {
     }
 }
 
-fn process_scope(pid: ProcessId) -> Option<String> {
-    match launch(pid)?.scope {
-        CgroupScope::Unit(unit) => Some(unit),
-        CgroupScope::Unreported => None,
-    }
+fn process_scope(pid: ProcessId) -> CgroupScope {
+    launch(pid).map_or(CgroupScope::Unreported, |launched| launched.scope)
 }
 
 async fn window_owners(window_pids: Vec<ProcessId>) -> CompositorWindows {
@@ -166,7 +163,10 @@ async fn window_owners(window_pids: Vec<ProcessId>) -> CompositorWindows {
 fn listed_window_owners(window_pids: Vec<ProcessId>) -> CompositorWindows {
     let window_scopes = window_pids
         .iter()
-        .filter_map(|pid| process_scope(*pid))
+        .filter_map(|pid| match process_scope(*pid) {
+            CgroupScope::Unit(unit) => Some(unit),
+            CgroupScope::Unreported => None,
+        })
         .filter(|scope| scope.starts_with("app-"))
         .collect();
     CompositorWindows::Listed(WindowOwners {

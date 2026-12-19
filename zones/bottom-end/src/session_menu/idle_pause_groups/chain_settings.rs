@@ -22,12 +22,12 @@ use sottomano_system_readings::{
 use super::{IdleChainState, IdlePauseMessage};
 use crate::session_menu::idle_pause_groups::HibernateDelayApply;
 
-pub(super) fn capability_availability(capability: Option<LogindCapability>) -> ActionAvailability {
+pub(super) fn capability_availability(capability: LogindCapability) -> ActionAvailability {
     match capability {
-        Some(LogindCapability::NotPermitted | LogindCapability::Unsupported) => {
+        LogindCapability::NotPermitted | LogindCapability::Unsupported => {
             ActionAvailability::Unavailable
         }
-        Some(LogindCapability::Allowed | LogindCapability::AfterAuthorisation) | None => {
+        LogindCapability::Allowed | LogindCapability::AfterAuthorisation => {
             ActionAvailability::Available
         }
     }
@@ -57,11 +57,15 @@ impl IdleChainState {
     }
 
     fn suspend_then_hibernate_support(&self) -> SuspendThenHibernateSupport {
-        let capability = self
-            .sleep_obstacles
-            .get()
-            .map(|obstacles| obstacles.sleep_state_capability(SleepState::SuspendThenHibernate));
-        match capability_availability(capability) {
+        let availability =
+            self.sleep_obstacles
+                .get()
+                .map_or(ActionAvailability::Available, |obstacles| {
+                    capability_availability(
+                        obstacles.sleep_state_capability(SleepState::SuspendThenHibernate),
+                    )
+                });
+        match availability {
             ActionAvailability::Available => SuspendThenHibernateSupport::Permitted,
             ActionAvailability::Unavailable => SuspendThenHibernateSupport::Refused,
         }

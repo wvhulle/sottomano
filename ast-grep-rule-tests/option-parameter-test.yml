@@ -1,0 +1,10 @@
+id: option-parameter
+valid:
+  - "fn send(message: Message) {}"
+  - "fn lookup(key: u8) -> Option<u8> { None }"
+  - "impl Widget for Switch { fn hover(&self, target: Option<Point>) {} }"
+  - "#[proxy(interface = \"org.example\")]\ntrait Example { fn call(&self, hint: Option<u32>) -> zbus::Result<()>; }"
+  - "mod tests { fn fixture(label: Option<String>) {} }"
+invalid:
+  - "fn send(message: Message, attachment: Option<Attachment>) {}"
+  - "impl Mailer { fn send(&self, attachment: Option<&Attachment>) {} }"

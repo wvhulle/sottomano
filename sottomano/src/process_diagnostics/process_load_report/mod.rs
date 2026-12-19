@@ -110,8 +110,11 @@ struct ThreadCpuShare {
     spent_ticks: u64,
 }
 
-fn stat_field(field_text: Option<&str>, field: &'static str) -> Result<u64, StatParseError> {
-    let Some(field_text) = field_text else {
+fn next_stat_field<'stat>(
+    fields: &mut impl Iterator<Item = &'stat str>,
+    field: &'static str,
+) -> Result<u64, StatParseError> {
+    let Some(field_text) = fields.next() else {
         return Err(StatParseError::MissingField(field));
     };
     field_text
@@ -127,8 +130,8 @@ fn cpu_ticks_in_stat(stat_text: &str) -> Result<u64, StatParseError> {
         return Err(StatParseError::MissingCommandEnd);
     };
     let mut fields = after_command.split_whitespace().skip(11);
-    let user_ticks = stat_field(fields.next(), "utime")?;
-    let system_ticks = stat_field(fields.next(), "stime")?;
+    let user_ticks = next_stat_field(&mut fields, "utime")?;
+    let system_ticks = next_stat_field(&mut fields, "stime")?;
     Ok(user_ticks + system_ticks)
 }
 
@@ -179,10 +182,7 @@ fn read_thread_cpu_ticks() -> Result<HashMap<KernelThreadId, ThreadCpuTicks>, Th
         .collect()
 }
 
-fn spent_ticks(current: &ThreadCpuTicks, earlier: Option<&ThreadCpuTicks>) -> u64 {
-    let Some(earlier) = earlier else {
-        return current.cpu_ticks;
-    };
+fn spent_ticks_since(current: &ThreadCpuTicks, earlier: &ThreadCpuTicks) -> u64 {
     match current.cpu_ticks.checked_sub(earlier.cpu_ticks) {
         Some(spent_since_earlier) => spent_since_earlier,
         None => current.cpu_ticks,
@@ -198,7 +198,9 @@ fn busiest_threads(
         |mut ticks_by_name, (thread_id, thread)| {
             *ticks_by_name
                 .entry(thread.thread_name.as_str())
-                .or_default() += spent_ticks(thread, previous.get(thread_id));
+                .or_default() += previous.get(thread_id).map_or(thread.cpu_ticks, |earlier| {
+                spent_ticks_since(thread, earlier)
+            });
             ticks_by_name
         },
     );

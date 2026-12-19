@@ -47,11 +47,11 @@ impl MediaMenu {
     }
 
     #[must_use]
-    pub fn window_sounds(&self) -> Option<WindowSounds<'_>> {
-        self.audio_session.graph.get().map(|graph| WindowSounds {
-            graph,
+    pub fn window_sounds(&self) -> WindowSounds<'_> {
+        WindowSounds {
+            graph: &self.audio_session.graph,
             camera_holders: &self.camera_holders,
-        })
+        }
     }
 
     #[must_use]

@@ -196,7 +196,7 @@ impl WindowList {
         &'view self,
         compositor: &workspace_window_snapshot::Snapshot,
         icons: WindowAssets<'view>,
-        sounds: Option<WindowSounds<'_>>,
+        sounds: WindowSounds<'_>,
         output: &str,
         slot_context: PanelSlotContext<'_>,
     ) -> Option<Element<'view, WindowListInteraction>> {
@@ -249,7 +249,7 @@ impl WindowList {
         &'view self,
         compositor: &workspace_window_snapshot::Snapshot,
         icons: WindowAssets<'view>,
-        sounds: Option<WindowSounds<'_>>,
+        sounds: WindowSounds<'_>,
         output: &str,
         slot_context: PanelSlotContext<'_>,
     ) -> PanelGroupViews<'view, WindowListInteraction> {
@@ -263,7 +263,7 @@ impl WindowList {
     pub fn window_press_actions(
         &self,
         compositor: &workspace_window_snapshot::Snapshot,
-        sounds: Option<WindowSounds<'_>>,
+        sounds: WindowSounds<'_>,
         window: WindowId,
         config: &Config,
     ) -> Vec<PressAction> {
@@ -279,7 +279,7 @@ impl WindowList {
     fn extras(
         &self,
         window_entry: &workspace_window_snapshot::WinEntry,
-        sounds: Option<WindowSounds<'_>>,
+        sounds: WindowSounds<'_>,
         config: &Config,
     ) -> Extras {
         let window_config = &config.output_windows;
@@ -291,12 +291,17 @@ impl WindowList {
         let job_percent = app_id.and_then(|app_id| self.jobs.get(app_id));
         let process_audio = match window_entry.pid {
             WindowPid::Reported(pid) => sounds
-                .and_then(|sounds| sounds.graph.process_audio(pid))
+                .graph
+                .get()
+                .and_then(|graph| graph.process_audio(pid))
                 .map_or(WindowSound::Untracked, WindowSound::Tracked),
             WindowPid::Unreported => WindowSound::Untracked,
         };
         let process_spectra = match window_entry.pid {
-            WindowPid::Reported(pid) => sounds.and_then(|sounds| sounds.graph.process_spectra(pid)),
+            WindowPid::Reported(pid) => sounds
+                .graph
+                .get()
+                .and_then(|graph| graph.process_spectra(pid)),
             WindowPid::Unreported => None,
         };
         let process_spectrum = process_spectra.map_or(WaveformSpectrum::Uncaptured, |spectra| {
@@ -312,14 +317,21 @@ impl WindowList {
             | WindowCaption::MailFolder(_)
             | WindowCaption::Titled(_)
             | WindowCaption::Untitled => match window_entry.pid {
-                WindowPid::Reported(pid) => sounds.map_or_else(DeviceCaptures::default, |sounds| {
-                    device_captures(&match sounds.camera_holders.get() {
-                        Some(camera_holders) => {
-                            v4l2_camera_holders::process_captures(sounds.graph, camera_holders, pid)
-                        }
-                        None => sounds.graph.process_captures(pid),
-                    })
-                }),
+                WindowPid::Reported(pid) => {
+                    sounds
+                        .graph
+                        .get()
+                        .map_or_else(DeviceCaptures::default, |graph| {
+                            device_captures(&match sounds.camera_holders.get() {
+                                Some(camera_holders) => v4l2_camera_holders::process_captures(
+                                    graph,
+                                    camera_holders,
+                                    pid,
+                                ),
+                                None => graph.process_captures(pid),
+                            })
+                        })
+                }
                 WindowPid::Unreported => DeviceCaptures::default(),
             },
         };

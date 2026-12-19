@@ -14,7 +14,7 @@ use crate::{
     hover_cards::{
         HoverCardMessage, HoverTarget, PointerPresence, PopupKind,
         hover_card_transition::{
-            CardRetention, Departed, HoverCardTransition, LeaveIntent, Occupant,
+            CardRetention, Departed, Departure, HoverCardTransition, LeaveIntent, Occupant,
         },
         laid_out_anchors::{LaidOutAnchors, WidgetLiveness},
     },
@@ -143,7 +143,7 @@ impl<Snapshot> PopupSlot<Snapshot> {
         due
     }
 
-    pub fn leave_elapsed(&mut self, now: Instant, departing: Option<Departed<Snapshot>>) {
+    pub fn leave_elapsed(&mut self, now: Instant, departing: Departure<Snapshot>) {
         if self.transition.leave_intent() == LeaveIntent::Leaving
             && self.hide_schedule.elapsed_by(now)
         {
@@ -153,7 +153,7 @@ impl<Snapshot> PopupSlot<Snapshot> {
         }
     }
 
-    pub fn dismiss(&mut self, departing: Option<Departed<Snapshot>>, now: Instant) {
+    pub fn dismiss(&mut self, departing: Departure<Snapshot>, now: Instant) {
         self.popup_pointing = PointerPresence::NotPointedAt;
         if self.transition.current().is_some() {
             self.transition.hide(departing, now);
@@ -164,10 +164,15 @@ impl<Snapshot> PopupSlot<Snapshot> {
     pub fn departure(
         &self,
         snapshot_of: impl FnOnce(&HoverTarget) -> Option<Snapshot>,
-    ) -> Option<Departed<Snapshot>> {
-        let current = self.transition.current()?;
-        Some(Departed {
-            snapshot: snapshot_of(&current.target)?,
+    ) -> Departure<Snapshot> {
+        let Some(current) = self.transition.current() else {
+            return Departure::Vanishes;
+        };
+        let Some(snapshot) = snapshot_of(&current.target) else {
+            return Departure::Vanishes;
+        };
+        Departure::FadesOut(Departed {
+            snapshot,
             target: current.target.clone(),
             placement: current.placement.clone(),
         })

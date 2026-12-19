@@ -85,6 +85,12 @@ pub struct OpenGroupMenu {
     pub families: Vec<IndicatorGroupFamily>,
 }
 
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum GroupMenuOpening {
+    Open(OpenGroupMenu),
+    Closed,
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum PanelItems {
     Present,
@@ -159,24 +165,23 @@ impl NodeStates {
         ])
     }
 
-    pub fn track_open_menu(&mut self, open_menu: Option<OpenGroupMenu>, now: Instant) {
-        let open_topic = open_menu.as_ref().map(|menu| menu.topic);
+    pub fn track_open_menu(&mut self, opening: GroupMenuOpening, now: Instant) {
         self.recently_open_menus.retain(|recent| {
-            Some(recent.menu.topic) != open_topic
+            !matches!(&opening, GroupMenuOpening::Open(menu) if menu.topic == recent.menu.topic)
                 && now
                     .checked_duration_since(recent.last_open_at)
                     .expect("a menu was last open at an earlier shell clock reading")
                     < MENU_SOURCE_LINGER
         });
-        self.shown_menu = match &open_menu {
-            Some(menu) => ShownMenu::Open(menu.topic),
-            None => ShownMenu::Closed,
-        };
-        if let Some(menu) = open_menu {
-            self.recently_open_menus.push(RecentlyOpenMenu {
-                menu,
-                last_open_at: now,
-            });
+        match opening {
+            GroupMenuOpening::Open(menu) => {
+                self.shown_menu = ShownMenu::Open(menu.topic);
+                self.recently_open_menus.push(RecentlyOpenMenu {
+                    menu,
+                    last_open_at: now,
+                });
+            }
+            GroupMenuOpening::Closed => self.shown_menu = ShownMenu::Closed,
         }
     }
 

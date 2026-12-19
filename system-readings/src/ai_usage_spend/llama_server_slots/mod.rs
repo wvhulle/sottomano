@@ -185,8 +185,8 @@ impl LlamaServer {
             .filter(|slot| slot.work == SlotWork::Processing)
     }
 
-    fn rated_since(self, previous: Option<&Self>) -> Self {
-        let measured_rate = previous.and_then(|previous| {
+    fn rated_since(self, previous: &Self) -> Self {
+        let measured_rate = {
             let elapsed = self
                 .sampled_at
                 .checked_duration_since(previous.sampled_at)
@@ -222,7 +222,7 @@ impl LlamaServer {
                 .collect();
             (!elapsed.is_zero() && !decoded.is_empty())
                 .then(|| decoded.into_iter().sum::<TokenCount>().per_second(elapsed))
-        });
+        };
         Self {
             generation_rate: measured_rate.map_or(DecodeRate::Unmeasured, DecodeRate::Measured),
             ..self
@@ -310,8 +310,11 @@ impl PolledSource for LlamaServer {
     ) -> Result<Self, Self::SourceError> {
         let fetched = fetch_server(&sampler.http_client, &watch.inputs.endpoint).await?;
         let rated_server = match &sampler.previous {
-            ServerSampleHistory::Unsampled => fetched.rated_since(None),
-            ServerSampleHistory::Sampled(previous) => fetched.rated_since(Some(previous)),
+            ServerSampleHistory::Unsampled => LlamaServer {
+                generation_rate: DecodeRate::Unmeasured,
+                ..fetched
+            },
+            ServerSampleHistory::Sampled(previous) => fetched.rated_since(previous),
         };
         sampler.previous = ServerSampleHistory::Sampled(rated_server.clone());
         Ok(rated_server)

@@ -13,7 +13,11 @@ pub(in crate::session_menu::idle_pause_groups) fn sleep_state_section(
 ) -> SectionBody {
     let state_that_runs = obstacles.sleep_state_that_runs();
     let rows = SleepState::ALL.into_iter().map(|state| {
-        let answer = sleep_state_answer(obstacles, state, state_that_runs);
+        let answer = if state_that_runs == Some(state) {
+            "will run".to_owned()
+        } else {
+            sleep_state_answer(obstacles, state)
+        };
         let row = LabeledValue::new(state.title(), answer);
         match obstacles.sleep_state_capability(state) {
             LogindCapability::Allowed | LogindCapability::AfterAuthorisation => row,
@@ -30,14 +34,7 @@ pub(in crate::session_menu::idle_pause_groups) fn sleep_state_section(
     }
 }
 
-pub(super) fn sleep_state_answer(
-    obstacles: &SleepObstacles,
-    state: SleepState,
-    state_that_runs: Option<SleepState>,
-) -> String {
-    if state_that_runs == Some(state) {
-        return "will run".to_owned();
-    }
+pub(super) fn sleep_state_answer(obstacles: &SleepObstacles, state: SleepState) -> String {
     let sleep_lock_holders: Vec<&str> = obstacles
         .inhibitors_blocking(InhibitedOperation::Sleep)
         .map(|inhibitor| inhibitor.holder.as_str())

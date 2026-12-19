@@ -242,7 +242,9 @@ pub struct LoggingUnit {
 impl LoggingUnit {
     #[must_use]
     pub fn owning_unit(self) -> Option<OwningUnit> {
-        OwningUnit::innermost_owning_unit(self.system, self.user)
+        self.user
+            .map(OwningUnit::User)
+            .or_else(|| self.system.map(OwningUnit::System))
     }
 }
 
@@ -257,7 +259,9 @@ pub struct SubjectUnit {
 impl SubjectUnit {
     #[must_use]
     pub fn owning_unit(self) -> Option<OwningUnit> {
-        OwningUnit::innermost_owning_unit(self.system, self.user)
+        self.user
+            .map(OwningUnit::User)
+            .or_else(|| self.system.map(OwningUnit::System))
     }
 }
 
@@ -272,17 +276,14 @@ pub struct CoredumpUnit {
 impl CoredumpUnit {
     #[must_use]
     pub fn coredump_owner(self) -> CoredumpOwner {
-        OwningUnit::innermost_owning_unit(self.system, self.user)
+        self.user
+            .map(OwningUnit::User)
+            .or_else(|| self.system.map(OwningUnit::System))
             .map_or(CoredumpOwner::OutsideUnits, CoredumpOwner::Unit)
     }
 }
 
 impl OwningUnit {
-    fn innermost_owning_unit(system: Option<String>, user: Option<String>) -> Option<Self> {
-        user.map(OwningUnit::User)
-            .or_else(|| system.map(OwningUnit::System))
-    }
-
     #[must_use]
     pub fn name(&self) -> &str {
         match self {

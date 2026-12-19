@@ -19,8 +19,8 @@ use tokio::{
 };
 
 use super::{
-    CONNECT_TIMEOUT, Error, HostResolutionFailure, REQUEST_TIMEOUT, Response, ResponseBody, decode,
-    innermost_cause,
+    CONNECT_TIMEOUT, Error, HostResolutionFailure, REQUEST_TIMEOUT, RequestBody, Response,
+    ResponseBody, decode, innermost_cause,
 };
 
 const RESOLVE_TIMEOUT: Duration = Duration::from_secs(5);
@@ -167,14 +167,14 @@ impl HttpJsonClient {
         method: Method,
         url: &str,
         header_map: HeaderMap,
-        json_body: Option<&Value>,
+        request_body: RequestBody<'_>,
     ) -> Result<FetchedBytes, Error> {
         let target = RequestTarget::parsed(url)?;
         let mut request_builder = self
             .reused_client()?
             .request(method, target.url.clone())
             .headers(header_map);
-        if let Some(body) = json_body {
+        if let RequestBody::Json(body) = request_body {
             request_builder = request_builder
                 .header(CONTENT_TYPE, "application/json")
                 .body(serde_json::to_vec(body).map_err(|error| Error::Body(error.to_string()))?);
@@ -210,10 +210,10 @@ impl HttpJsonClient {
         method: Method,
         url: &str,
         headers: &[(&str, &str)],
-        json_body: Option<&Value>,
+        request_body: RequestBody<'_>,
     ) -> Result<Response, Error> {
         let fetched = self
-            .fetched(method, url, header_map(headers)?, json_body)
+            .fetched(method, url, header_map(headers)?, request_body)
             .await?;
         Ok(Response {
             status: fetched.status,
@@ -227,7 +227,8 @@ impl HttpJsonClient {
     }
 
     pub async fn get(&self, url: &str, headers: &[(&str, &str)]) -> Result<Response, Error> {
-        self.request(Method::GET, url, headers, None).await
+        self.request(Method::GET, url, headers, RequestBody::Empty)
+            .await
     }
 
     pub async fn post_json(
@@ -236,7 +237,8 @@ impl HttpJsonClient {
         headers: &[(&str, &str)],
         body: &Value,
     ) -> Result<Response, Error> {
-        self.request(Method::POST, url, headers, Some(body)).await
+        self.request(Method::POST, url, headers, RequestBody::Json(body))
+            .await
     }
 
     pub async fn get_json<T: DeserializeOwned>(
@@ -253,7 +255,7 @@ impl HttpJsonClient {
 
     pub async fn get_text(&self, url: &str) -> Result<String, Error> {
         let fetched = self
-            .fetched(Method::GET, url, HeaderMap::new(), None)
+            .fetched(Method::GET, url, HeaderMap::new(), RequestBody::Empty)
             .await?;
         let body = String::from_utf8(fetched.body_bytes)
             .map_err(|error| Error::Body(error.to_string()))?;

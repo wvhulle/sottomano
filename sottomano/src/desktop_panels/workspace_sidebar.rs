@@ -44,7 +44,7 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
                 sidebar_column::vertical_view(
                     snapshot,
                     output,
-                    self.workspace_switcher.configured_order.read_order(),
+                    &self.workspace_switcher.configured_order,
                     &self.workspace_switcher.empty_workspace_folding,
                     frame_style.drawn_corners(outlined_sides),
                     self.panel_slot_context(Position::Left),

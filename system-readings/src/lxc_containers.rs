@@ -132,7 +132,11 @@ fn named_lxc_containers(
         .collect::<BTreeSet<String>>()
         .into_iter()
         .map(|container_name| LxcContainerListing {
-            run_state: payload_run_state(running_cgroups.get(&container_name)),
+            run_state: if running_cgroups.contains_key(&container_name) {
+                ContainerRunState::Running
+            } else {
+                ContainerRunState::Stopped
+            },
             container_name,
         })
         .collect();
@@ -235,7 +239,10 @@ fn listed_containers(lxc_path: &Path, cgroup_root: &Path) -> FamilyDetails<LxcCo
             let config_path = config_paths.remove(&container_name);
             LxcContainer {
                 listing: LxcContainerListing {
-                    run_state: payload_run_state(payload_cgroup.as_ref()),
+                    run_state: match &payload_cgroup {
+                        Some(_) => ContainerRunState::Running,
+                        None => ContainerRunState::Stopped,
+                    },
                     container_name,
                 },
                 memory_in_use: payload_cgroup
@@ -266,13 +273,6 @@ fn listed_containers(lxc_path: &Path, cgroup_root: &Path) -> FamilyDetails<LxcCo
         })
         .collect();
     FamilyDetails { details }
-}
-
-fn payload_run_state(payload_cgroup: Option<&PathBuf>) -> ContainerRunState {
-    match payload_cgroup {
-        Some(_) => ContainerRunState::Running,
-        None => ContainerRunState::Stopped,
-    }
 }
 
 fn utf8_directory_name(entry: &DirEntry) -> Option<String> {

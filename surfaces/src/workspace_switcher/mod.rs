@@ -2,7 +2,10 @@ use corredo::{engagement::Engagement, popovers::NestedMenuOpenTrigger};
 use sottomano_compositor_model::compositor_ids::WorkspaceId;
 use sottomano_toml_config::severity::Severity;
 
-use crate::shell_theme::engaged_looks::{glyph_looks, label_looks};
+use crate::{
+    shell_theme::engaged_looks::{glyph_looks, label_looks},
+    workspace_switcher::switcher_state::ConfiguredWorkspaceOrder,
+};
 pub mod captured_window_images;
 pub mod empty_workspace_folding;
 pub mod inline_strip;
@@ -15,8 +18,7 @@ mod workspace_slot;
 use corredo::panel_button::panel_button;
 use iced::Element;
 use sottomano_system_readings::desktop_windows_apps::{
-    configured_workspace_order::{ConfiguredOrderStatus, ConfiguredWorkspaces},
-    workspace_window_snapshot,
+    configured_workspace_order::ConfiguredOrderStatus, workspace_window_snapshot,
 };
 use sottomano_toml_config::{Config, screen_edges::Position};
 
@@ -161,15 +163,18 @@ pub fn workspace_order_press_actions() -> Vec<PressAction> {
 }
 
 fn order_restore<'view>(
-    configured: Option<&ConfiguredWorkspaces>,
+    configured_order: &ConfiguredWorkspaceOrder,
     workspaces: &[workspace_window_snapshot::WorkspaceIndicator],
     output: &str,
     config: &Config,
     edge: Position,
 ) -> Option<Element<'view, WorkspacesMessage>> {
-    configured.filter(|configured| {
-        configured.order_status_on(workspaces) == ConfiguredOrderStatus::Diverged
-    })?;
+    let ConfiguredWorkspaceOrder::Read(configured) = configured_order else {
+        return None;
+    };
+    if configured.order_status_on(workspaces) != ConfiguredOrderStatus::Diverged {
+        return None;
+    }
     Some(glyph_slot(
         glyph_looks(
             Phosphor::ArrowCounterClockwise(Weight::Regular).into(),

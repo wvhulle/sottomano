@@ -3,11 +3,7 @@ use std::{iter, time::Duration};
 use super::{LONGEST_ESTIMATED_LINE, TimedLyricLine, WordStart, WordTiming};
 
 impl TimedLyricLine {
-    fn with_completed_word_timing(self, next_line_start: Option<Duration>) -> Self {
-        let longest_line_end = self.starts_at + LONGEST_ESTIMATED_LINE;
-        let line_window_end = next_line_start.map_or(longest_line_end, |next_start| {
-            next_start.min(longest_line_end)
-        });
+    fn with_completed_word_timing(self, line_window_end: Duration) -> Self {
         match self.word_timing {
             WordTiming::Sung => Self {
                 ends_at: self
@@ -111,16 +107,22 @@ fn strip_word_tags(tagged_text: &str) -> WordTaggedText {
 pub(super) fn parse_lrc_lines(lrc_text: &str) -> Vec<TimedLyricLine> {
     let mut timed_lines: Vec<_> = lrc_text.lines().flat_map(timed_lines_of_row).collect();
     timed_lines.sort_by_key(|timed_line| timed_line.starts_at);
-    let next_line_starts: Vec<Option<Duration>> = timed_lines
+    let line_window_ends: Vec<Duration> = timed_lines
         .iter()
-        .skip(1)
-        .map(|timed_line| Some(timed_line.starts_at))
-        .chain(iter::once(None))
+        .enumerate()
+        .map(|(position, timed_line)| {
+            let longest_line_end = timed_line.starts_at + LONGEST_ESTIMATED_LINE;
+            timed_lines
+                .get(position + 1)
+                .map_or(longest_line_end, |next_line| {
+                    next_line.starts_at.min(longest_line_end)
+                })
+        })
         .collect();
     timed_lines
         .into_iter()
-        .zip(next_line_starts)
-        .map(|(timed_line, next_line_start)| timed_line.with_completed_word_timing(next_line_start))
+        .zip(line_window_ends)
+        .map(|(timed_line, line_window_end)| timed_line.with_completed_word_timing(line_window_end))
         .collect()
 }
 

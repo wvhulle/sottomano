@@ -79,12 +79,10 @@ pub fn input_regions(surface: Id, regions: Vec<Rectangle>) -> SurfaceRequest {
 }
 
 #[must_use]
-pub fn base_settings(output: Option<&str>, namespace: &str) -> NewLayerShellSettings {
+pub fn base_settings(output: &str, namespace: &str) -> NewLayerShellSettings {
     NewLayerShellSettings {
         keyboard_interactivity: KeyboardInteractivity::None,
-        output_option: output.map_or(OutputOption::Active, |name| {
-            OutputOption::OutputName(name.to_string())
-        }),
+        output_option: OutputOption::OutputName(output.to_string()),
         namespace: Some(namespace.to_string()),
         ..Default::default()
     }

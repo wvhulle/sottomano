@@ -15,7 +15,7 @@ use crate::login_session_presence::{
 fn a_short_pause_is_not_spent_but_only_a_long_one_is_a_break() {
     let config = config();
     let paused = folded([
-        step(focused("kitty", None), 0),
+        step(focused("kitty"), 0),
         step(idle_edge(IdleEdge::Idled), 10),
         step(idle_edge(IdleEdge::Resumed), 11),
     ]);
@@ -27,7 +27,7 @@ fn a_short_pause_is_not_spent_but_only_a_long_one_is_a_break() {
     assert_eq!(paused.screen_run(at(20)), Some(ScreenRun { since: at(0) }));
 
     let rested = folded([
-        step(focused("kitty", None), 0),
+        step(focused("kitty"), 0),
         step(idle_edge(IdleEdge::Idled), 20),
         step(idle_edge(IdleEdge::Resumed), 30),
     ]);
@@ -51,7 +51,7 @@ fn a_short_pause_is_not_spent_but_only_a_long_one_is_a_break() {
 fn a_lock_screen_taking_focus_during_suspend_does_not_end_the_sleep() {
     let config = config();
     let ledger = folded([
-        step(focused("kitty", None), 0),
+        step(focused("kitty"), 0),
         step(screen_power_edge(ScreenEdge::Off), 10),
         step(sleep_edge(SleepEdge::Suspending), 50),
         step(no_window_focused(), 50),
@@ -70,7 +70,7 @@ fn a_lock_screen_taking_focus_during_suspend_does_not_end_the_sleep() {
 fn the_longest_session_spans_short_pauses_and_ends_at_a_break() {
     let config = config();
     let ledger = folded([
-        step(focused("kitty", None), 0),
+        step(focused("kitty"), 0),
         step(idle_edge(IdleEdge::Idled), 10),
         step(idle_edge(IdleEdge::Resumed), 11),
         step(idle_edge(IdleEdge::Idled), 25),

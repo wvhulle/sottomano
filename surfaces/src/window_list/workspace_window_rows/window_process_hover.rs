@@ -40,18 +40,14 @@ pub(super) enum ProcessHover {
 }
 
 impl WindowList {
-    pub fn hover_process(
-        &mut self,
-        watched: Option<Watched>,
-        config: &Config,
-    ) -> Task<WindowListMessage> {
-        let Some(watched) = watched else {
-            self.hovered_window = ProcessHover::Idle;
-            self.process_tree.stop();
-            self.inspection.stop();
-            self.package_facts.stop();
-            return Task::none();
-        };
+    pub fn stop_hovering_process(&mut self) {
+        self.hovered_window = ProcessHover::Idle;
+        self.process_tree.stop();
+        self.inspection.stop();
+        self.package_facts.stop();
+    }
+
+    pub fn hover_process(&mut self, watched: Watched, config: &Config) -> Task<WindowListMessage> {
         self.hovered_window = ProcessHover::Watching(watched.window);
         Task::batch([
             self.process_tree.start_hover_poll(

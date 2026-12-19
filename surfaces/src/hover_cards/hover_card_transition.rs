@@ -22,6 +22,11 @@ pub struct Departed<Snapshot> {
     pub placement: PanelEdge,
 }
 
+pub enum Departure<Snapshot> {
+    FadesOut(Departed<Snapshot>),
+    Vanishes,
+}
+
 #[derive(Debug, Clone, PartialEq)]
 pub enum ShownTarget {
     Nothing,
@@ -69,13 +74,13 @@ impl<Snapshot> HoverCardTransition<Snapshot> {
         };
     }
 
-    pub fn hide(&mut self, previous: Option<Departed<Snapshot>>, now: Instant) {
-        self.stage = match previous {
-            Some(previous) => Stage::Hiding {
+    pub fn hide(&mut self, departure: Departure<Snapshot>, now: Instant) {
+        self.stage = match departure {
+            Departure::FadesOut(previous) => Stage::Hiding {
                 previous,
                 since: now,
             },
-            None => Stage::Idle,
+            Departure::Vanishes => Stage::Idle,
         };
     }
 

@@ -105,21 +105,16 @@ pub struct ConnectedController<'view> {
     pub marking: ControllerMarking<'view>,
 }
 
-fn axis_label(
-    first: Option<CompositorAction>,
-    second: Option<CompositorAction>,
-    axis_arrow: &str,
-) -> Option<String> {
+fn axis_label(bound_actions: &[CompositorAction], axis_arrow: &str) -> Option<String> {
     let stem = |action: CompositorAction| action.short_label().trim_end_matches(DIRECTION_ARROWS);
-    if let Some(first_action) = first
-        && let Some(second_action) = second
-        && stem(first_action) == stem(second_action)
+    if let [first_action, second_action] = bound_actions
+        && stem(*first_action) == stem(*second_action)
     {
-        return Some(format!("{} {axis_arrow}", stem(first_action)));
+        return Some(format!("{} {axis_arrow}", stem(*first_action)));
     }
-    let labels: Vec<&str> = first
-        .into_iter()
-        .chain(second)
+    let labels: Vec<&str> = bound_actions
+        .iter()
+        .copied()
         .map(CompositorAction::short_label)
         .collect();
     (!labels.is_empty()).then(|| labels.join(" / "))
@@ -240,13 +235,19 @@ impl ConnectedController<'_> {
         let navigation = &self.bindings.navigation;
         let axis_labels = [
             axis_label(
-                navigation.action(StickDirection::Left),
-                navigation.action(StickDirection::Right),
+                &navigation
+                    .action(StickDirection::Left)
+                    .into_iter()
+                    .chain(navigation.action(StickDirection::Right))
+                    .collect::<Vec<_>>(),
                 "↔",
             ),
             axis_label(
-                navigation.action(StickDirection::Up),
-                navigation.action(StickDirection::Down),
+                &navigation
+                    .action(StickDirection::Up)
+                    .into_iter()
+                    .chain(navigation.action(StickDirection::Down))
+                    .collect::<Vec<_>>(),
                 "↕",
             ),
         ];

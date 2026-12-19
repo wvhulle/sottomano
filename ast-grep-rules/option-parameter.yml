@@ -1,0 +1,44 @@
+id: option-parameter
+language: rust
+severity: error
+message: "Parameter `$NAME` of `$FUNCTION` is an Option, so the function body re-decides what the caller already knew."
+labels:
+  NAME:
+    style: primary
+    message: split the function or let the caller branch
+  FUNCTION:
+    style: secondary
+    message: callers pass Some or None here
+note: |
+  Split into one function per case, or let the caller branch once and call the function that needs the value (rs-no-option-fields skill).
+  Parameters fixed by a trait implementation, D-Bus proxies and interfaces, and test modules are exempt.
+rule:
+  kind: parameter
+  all:
+    - has:
+        field: type
+        pattern:
+          context: "fn probe(value: Option<$INNER>) {}"
+          selector: generic_type
+    - has:
+        field: pattern
+        pattern: $NAME
+    - inside:
+        kind: parameters
+        inside:
+          any:
+            - kind: function_item
+            - kind: function_signature_item
+          has:
+            field: name
+            pattern: $FUNCTION
+  not:
+    any:
+      - inside:
+          matches: rust-test-module
+          stopBy: end
+      - inside:
+          matches: rust-dbus-protocol-mirror
+          stopBy: end
+      - inside:
+          matches: rust-trait-fixed-parameters

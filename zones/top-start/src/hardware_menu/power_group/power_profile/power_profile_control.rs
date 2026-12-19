@@ -298,9 +298,9 @@ impl PowerProfileControl {
             } else {
                 ProfileActivity::Inactive
             },
-            forecast: Forecast::estimated_or(
-                estimates.get(&profile).copied().flatten(),
-                Unforecastable::NoDrainHistory,
+            forecast: estimates.get(&profile).copied().flatten().map_or(
+                Forecast::Unavailable(Unforecastable::NoDrainHistory),
+                Forecast::Estimated,
             ),
         });
         SectionBody {

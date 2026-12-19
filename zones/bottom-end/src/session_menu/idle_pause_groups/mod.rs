@@ -27,7 +27,7 @@ use sottomano_panel_nodes::{
     idle_chain::{
         idle_notify_ladder::{
             ArmedIdleChain, IdleTimeout, performed_idle_action_edges,
-            timer::{IdleTimer, TimerChange},
+            timer::{ActionAvailability, IdleTimer, TimerChange},
         },
         relative_idle_chain::StageSetting,
     },
@@ -166,14 +166,16 @@ impl IdleChainState {
         delivery: Result<Arc<SleepObstacles>, <SleepObstacles as Source>::SourceError>,
     ) -> Task<IdlePauseMessage> {
         self.sleep_obstacles.receive_pushed(delivery);
-        let hibernate_capability = self
-            .sleep_obstacles
-            .get()
-            .map(|obstacles| obstacles.sleep_state_capability(SleepState::Hibernate));
+        let hibernate_availability =
+            self.sleep_obstacles
+                .get()
+                .map_or(ActionAvailability::Available, |obstacles| {
+                    capability_availability(obstacles.sleep_state_capability(SleepState::Hibernate))
+                });
         self.pauses
             .hibernate
             .timer
-            .set_availability(capability_availability(hibernate_capability));
+            .set_availability(hibernate_availability);
         self.rearm()
     }
 

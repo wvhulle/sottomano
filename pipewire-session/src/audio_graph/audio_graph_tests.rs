@@ -1,7 +1,7 @@
 use super::*;
 use crate::{
     level_resolution::{LevelChange, cubic},
-    object_listeners::default_node_change,
+    object_listeners::default_node_direction,
 };
 
 fn resolved_percent(channel: &DefaultChannel) -> i64 {
@@ -147,7 +147,7 @@ fn a_metadata_clear_never_forgets_the_default() {
         },
     )));
 
-    assert!(default_node_change(None, None).is_none());
+    assert!(default_node_direction("default.configured.audio.sink").is_none());
     assert_eq!(resolved_percent(&graph.sink()), 54);
     graph.apply(GraphChange::from(Change::ObjectRemoved(GlobalId::from(56))));
 

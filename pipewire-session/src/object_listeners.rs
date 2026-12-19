@@ -388,9 +388,13 @@ impl PipewireDriver {
             .property({
                 let events = self.events.clone();
                 move |_, key, _, value| {
-                    if let Some(change) = default_node_change(key, value) {
-                        publish_change(&events, Change::DefaultChanged(change));
-                    }
+                    let Some(direction) = key.and_then(default_node_direction) else {
+                        return 0;
+                    };
+                    let change = value.map_or(DefaultNodeChange::Cleared { direction }, |value| {
+                        default_node_change(direction, value)
+                    });
+                    publish_change(&events, Change::DefaultChanged(change));
                     0
                 }
             })
@@ -402,24 +406,20 @@ impl PipewireDriver {
     }
 }
 
-pub(crate) fn default_node_change(
-    key: Option<&str>,
-    value: Option<&str>,
-) -> Option<DefaultNodeChange> {
-    let direction = match key? {
-        "default.audio.sink" => Direction::Output,
-        "default.audio.source" => Direction::Input,
-        _ => return None,
-    };
-    let target = value.and_then(|value| {
-        serde_json::from_str::<DefaultNodeTarget>(value)
-            .inspect_err(|error| {
-                tracing::warn!(value, error = %error, "audio: invalid default node metadata");
-            })
-            .ok()
-    });
-    Some(match target {
-        Some(DefaultNodeTarget { name }) => DefaultNodeChange::Named { direction, name },
-        None => DefaultNodeChange::Cleared { direction },
-    })
+pub(crate) fn default_node_direction(key: &str) -> Option<Direction> {
+    match key {
+        "default.audio.sink" => Some(Direction::Output),
+        "default.audio.source" => Some(Direction::Input),
+        _ => None,
+    }
+}
+
+fn default_node_change(direction: Direction, value: &str) -> DefaultNodeChange {
+    match serde_json::from_str::<DefaultNodeTarget>(value) {
+        Ok(DefaultNodeTarget { name }) => DefaultNodeChange::Named { direction, name },
+        Err(error) => {
+            tracing::warn!(value, error = %error, "audio: invalid default node metadata");
+            DefaultNodeChange::Cleared { direction }
+        }
+    }
 }

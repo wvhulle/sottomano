@@ -39,8 +39,7 @@ use sottomano_surfaces::{
 use sottomano_system_readings::{
     Source,
     cpu_memory_compute::memory_growth_trend::{
-        ExhaustionProjection, GrowingProcesses, MemoryGrowth,
-        MemoryUsageTrend,
+        ExhaustionProjection, GrowingProcesses, MemoryGrowth, MemoryUsageTrend,
     },
 };
 use sottomano_toml_config::{

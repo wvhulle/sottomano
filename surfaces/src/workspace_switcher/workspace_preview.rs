@@ -126,7 +126,7 @@ impl<'view> WorkspaceSchematic<'view> {
         };
         let icon = window_icon(
             self.favicons,
-            tile.caption.favicon_key(),
+            &tile.caption,
             resolved_icon,
             side,
             self.config,

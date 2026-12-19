@@ -56,14 +56,17 @@ impl CpuIdentity {
         hardware: &LatestSourceValue<HostHardware>,
         config: &Config,
     ) -> Element<'node, CpuIdentityMessage> {
-        let vendor_logo = hardware
+        let unbranded_glyph = IconGlyph::from(Phosphor::IdentificationCard(Weight::Regular));
+        hardware
             .get()
-            .and_then(|hardware| hardware.cpu.identity.vendor.vendor_logo());
-        vendor_logo
-            .map_or_else(
-                || IconGlyph::from(Phosphor::IdentificationCard(Weight::Regular)),
-                IconGlyph::from,
-            )
+            .map_or(unbranded_glyph, |hardware| {
+                hardware
+                    .cpu
+                    .identity
+                    .vendor
+                    .vendor_logo()
+                    .glyph_or(unbranded_glyph)
+            })
             .view(config.theme.font.icon_size_px, text_color)
     }
 

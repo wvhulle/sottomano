@@ -102,10 +102,7 @@ impl KernelRow {
                 distribution_names: &system.distribution_ids,
             }
             .vendor_logo()
-            .map_or_else(
-                || IconGlyph::from(Phosphor::LinuxLogo(Weight::Regular)),
-                IconGlyph::from,
-            ),
+            .glyph_or(IconGlyph::from(Phosphor::LinuxLogo(Weight::Regular))),
             None => IconGlyph::from(Phosphor::LinuxLogo(Weight::Regular)),
         };
         glyph.view(config.theme.font.icon_size_px, text_color)

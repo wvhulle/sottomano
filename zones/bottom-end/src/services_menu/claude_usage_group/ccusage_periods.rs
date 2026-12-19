@@ -1,4 +1,4 @@
-use std::sync::Arc;
+use std::{iter::once, sync::Arc};
 
 use chrono::{DateTime, Local};
 use corredo::popovers::{MenuRow, MenuRowContent};
@@ -55,22 +55,18 @@ fn periods_severity(periods: &ClaudeCcusagePeriods, clock: Clock) -> Severity {
 fn period_section(
     period: &Period,
     now: DateTime<Local>,
-    threshold: Option<LabeledValue>,
+    threshold_rows: impl IntoIterator<Item = LabeledValue>,
 ) -> SectionBody {
     let projected = period
         .projected_cost(now)
         .map(|cost| LabeledValue::new("Projected Cost", Quantity::spend(cost)));
     SectionBody::from(dictionary_table(
-        [
-            Some(LabeledValue::new(
-                "Cost",
-                Quantity::spend(period.usage.cost),
-            )),
-            projected,
-            threshold,
-        ]
-        .into_iter()
-        .flatten()
+        once(LabeledValue::new(
+            "Cost",
+            Quantity::spend(period.usage.cost),
+        ))
+        .chain(projected)
+        .chain(threshold_rows)
         .chain(token_breakdown_rows(period.usage.tokens))
         .chain([LabeledValue::new("Models", period.usage.models.to_string())]),
     ))
@@ -87,7 +83,7 @@ fn spend_sections(periods: &LatestSourceValue<ClaudeCcusagePeriods>, clock: Cloc
                      projected at the cost per hour so far."
                         .into(),
                 ),
-                ..period_section(&today.period, now, None)
+                ..period_section(&today.period, now, [])
             }
         }),
         periods.titled_section("Spend this week", |periods_value| {
@@ -100,7 +96,7 @@ fn spend_sections(periods: &LatestSourceValue<ClaudeCcusagePeriods>, clock: Cloc
                         .format(WEEK_HEADING_FORMAT)
                         .to_string(),
                 ),
-                ..period_section(&week.period, now, None)
+                ..period_section(&week.period, now, [])
             }
         }),
         periods.titled_section("Spend this month", |periods_value| {
@@ -117,11 +113,10 @@ fn spend_sections(periods: &LatestSourceValue<ClaudeCcusagePeriods>, clock: Cloc
                 ..period_section(
                     &month.period,
                     now,
-                    Some(monthly_budget_entry(
+                    [monthly_budget_entry(
                         &month.budget,
-                        &month.period.usage.cost,
-                        month.period.projected_cost(now),
-                    )),
+                        once(month.period.usage.cost).chain(month.period.projected_cost(now)),
+                    )],
                 )
             }
         }),

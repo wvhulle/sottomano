@@ -39,7 +39,12 @@ impl From<&PlaceIndicator<'_>> for SectionBody {
     fn from(place_indicator: &PlaceIndicator<'_>) -> Self {
         let position = place_indicator.location.fix.position;
         SectionBody::from(dictionary_table(
-            place_rows(place_indicator.location.fix.place.as_ref())
+            place_indicator
+                .location
+                .fix
+                .place
+                .iter()
+                .flat_map(place_rows)
                 .chain([
                     LabeledValue::new("Latitude", Quantity::angle(position.latitude).decimals(4)),
                     LabeledValue::new("Longitude", Quantity::angle(position.longitude).decimals(4)),
@@ -97,17 +102,15 @@ const fn origin_label(origin: &FixOrigin) -> &'static str {
     }
 }
 
-fn place_rows(place: Option<&NearestPlace>) -> impl Iterator<Item = LabeledValue> {
-    place.into_iter().flat_map(|place| {
-        [
-            LabeledValue::new("Nearest place", place.name.as_str()),
-            LabeledValue::new("Country", place.country.as_str()),
-            LabeledValue::new(
-                "Distance",
-                Quantity::measured(place.distance.get::<kilometer>(), DisplayUnit::Kilometer, 2),
-            ),
-        ]
-    })
+fn place_rows(place: &NearestPlace) -> [LabeledValue; 3] {
+    [
+        LabeledValue::new("Nearest place", place.name.as_str()),
+        LabeledValue::new("Country", place.country.as_str()),
+        LabeledValue::new(
+            "Distance",
+            Quantity::measured(place.distance.get::<kilometer>(), DisplayUnit::Kilometer, 2),
+        ),
+    ]
 }
 
 fn map_rows(position: GeoCoordinates) -> [LabeledValue; 2] {

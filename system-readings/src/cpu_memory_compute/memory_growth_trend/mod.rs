@@ -127,7 +127,11 @@ fn read_memory_growth(
     now: Instant,
 ) -> Result<MemoryGrowth, FileReadError> {
     let usage = read_used_and_headroom()?;
-    let trend = usage_trend(window.record_used(now, usage.used), usage.headroom);
+    let trend = window
+        .record_used(now, usage.used)
+        .map_or(MemoryUsageTrend::Measuring, |used_rate| {
+            measured_usage_trend(used_rate, usage.headroom)
+        });
     let growing_processes = window
         .record_residents(now, resident_by_process()?)
         .into_iter()
@@ -140,13 +144,10 @@ fn read_memory_growth(
     })
 }
 
-fn usage_trend(used_rate: Option<InformationRate>, headroom: ByteSize) -> MemoryUsageTrend {
-    match used_rate {
-        None => MemoryUsageTrend::Measuring,
-        Some(used_rate) => MemoryUsageTrend::Measured {
-            used_rate,
-            exhaustion: projected_exhaustion(headroom, used_rate),
-        },
+fn measured_usage_trend(used_rate: InformationRate, headroom: ByteSize) -> MemoryUsageTrend {
+    MemoryUsageTrend::Measured {
+        used_rate,
+        exhaustion: projected_exhaustion(headroom, used_rate),
     }
 }
 

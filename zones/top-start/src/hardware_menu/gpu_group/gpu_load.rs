@@ -50,8 +50,12 @@ pub fn gpu_icon_view<'node, Message: 'node>(
 ) -> Element<'node, Message> {
     device
         .latest_snapshot()
-        .and_then(|snapshot| snapshot.vendor.vendor_logo())
-        .map_or(GPU_SNAPSHOT_FALLBACK_GLYPH, IconGlyph::from)
+        .map_or(GPU_SNAPSHOT_FALLBACK_GLYPH, |snapshot| {
+            snapshot
+                .vendor
+                .vendor_logo()
+                .glyph_or(GPU_SNAPSHOT_FALLBACK_GLYPH)
+        })
         .view(config.theme.font.icon_size_px, text_color)
 }
 

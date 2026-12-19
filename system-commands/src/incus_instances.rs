@@ -2,7 +2,7 @@ use serde_json::json;
 use sottomano_system_readings::{
     container_run_state::RunChange,
     incus_instances::{INCUS_API_ROOT, InstanceDaemon},
-    system_protocol_clients::http_json_client::UnixSocketJsonClient,
+    system_protocol_clients::http_json_client::{RequestBody, UnixSocketJsonClient},
 };
 
 use crate::sink_write_errors::GuestPowerError;
@@ -27,7 +27,7 @@ pub async fn change_instance_state(
     UnixSocketJsonClient::new(&instance_daemon.socket_path())
         .put(
             &state_url,
-            Some(&json!({
+            RequestBody::Json(&json!({
                 "action": incus_state_action(run_change),
                 "timeout": STATE_CHANGE_TIMEOUT_SECONDS,
             })),

@@ -8,8 +8,8 @@ use zbus::{
 };
 
 use super::{
-    Capabilities, CoverArtUrl, Media, PREFIX, PlayerBusOwner, PlayerBusOwners, Progress, SeekMode,
-    TrackAlbum, TrackSource, TrackTitle,
+    Capabilities, CoverArtUrl, Media, PREFIX, PlayerBusOwner, PlayerBusOwners, PlayerSetting,
+    Progress, SeekMode, TrackAlbum, TrackSource, TrackTitle,
     mpris_property_decoding::{artists, controllable_setting, declared_queue_order, parsed},
 };
 use crate::{
@@ -79,8 +79,14 @@ async fn read_media(
         art_url: text_prop(&metadata, "mpris:artUrl")
             .map_or(CoverArtUrl::NotAdvertised, CoverArtUrl::Advertised),
         capabilities: Capabilities::declared(&player, &root),
-        queue_order: controllable_setting(&player, declared_queue_order(&player)),
-        loop_mode: controllable_setting(&player, parsed(&player, "LoopStatus")),
+        queue_order: declared_queue_order(&player)
+            .map_or(PlayerSetting::Uncontrollable, |queue_order| {
+                controllable_setting(&player, queue_order)
+            }),
+        loop_mode: parsed(&player, "LoopStatus")
+            .map_or(PlayerSetting::Uncontrollable, |loop_mode| {
+                controllable_setting(&player, loop_mode)
+            }),
         seek_mode: SeekMode::declared(&metadata),
     })
 }

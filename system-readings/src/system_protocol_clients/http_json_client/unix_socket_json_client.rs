@@ -2,10 +2,11 @@ use std::path::Path;
 
 use reqwest::{Client, ClientBuilder, Method, header::CONTENT_TYPE};
 use serde::de::DeserializeOwned;
-use serde_json::Value;
 use tokio::time::{error::Elapsed, timeout};
 
-use super::{CONNECT_TIMEOUT, Error, REQUEST_TIMEOUT, ResponseBody, decode, innermost_cause};
+use super::{
+    CONNECT_TIMEOUT, Error, REQUEST_TIMEOUT, RequestBody, ResponseBody, decode, innermost_cause,
+};
 
 #[derive(Debug, Clone)]
 enum ClientBuild {
@@ -59,18 +60,20 @@ impl UnixSocketJsonClient {
         &self,
         method: Method,
         url: &str,
-        json_body: Option<&Value>,
+        request_body: RequestBody<'_>,
     ) -> Result<UnixSocketReply, Error> {
         let socket_label = &self.socket_label;
         let reused_client = self.reused_client()?;
         let answered = async {
             let request = reused_client.request(method, url);
-            let request = match json_body {
-                Some(json_body) => request.header(CONTENT_TYPE, "application/json").body(
-                    serde_json::to_vec(json_body)
-                        .map_err(|error| Error::Body(error.to_string()))?,
-                ),
-                None => request,
+            let request = match request_body {
+                RequestBody::Json(json_body) => {
+                    request.header(CONTENT_TYPE, "application/json").body(
+                        serde_json::to_vec(json_body)
+                            .map_err(|error| Error::Body(error.to_string()))?,
+                    )
+                }
+                RequestBody::Empty => request,
             };
             let response = request.send().await.map_err(|failure| Error::Unreachable {
                 host: socket_label.clone(),
@@ -104,7 +107,7 @@ impl UnixSocketJsonClient {
     }
 
     pub async fn get_json<T: DeserializeOwned>(&self, url: &str) -> Result<T, Error> {
-        let reply = self.exchanged(Method::GET, url, None).await?;
+        let reply = self.exchanged(Method::GET, url, RequestBody::Empty).await?;
         if reply.status != 200 {
             return Err(Error::status(reply.status, reply.body));
         }
@@ -112,15 +115,17 @@ impl UnixSocketJsonClient {
     }
 
     pub async fn post(&self, url: &str) -> Result<u16, Error> {
-        let reply = self.exchanged(Method::POST, url, None).await?;
+        let reply = self
+            .exchanged(Method::POST, url, RequestBody::Empty)
+            .await?;
         if reply.status >= 400 {
             return Err(Error::status(reply.status, reply.body));
         }
         Ok(reply.status)
     }
 
-    pub async fn put(&self, url: &str, json_body: Option<&Value>) -> Result<u16, Error> {
-        let reply = self.exchanged(Method::PUT, url, json_body).await?;
+    pub async fn put(&self, url: &str, request_body: RequestBody<'_>) -> Result<u16, Error> {
+        let reply = self.exchanged(Method::PUT, url, request_body).await?;
         if reply.status >= 400 {
             return Err(Error::status(reply.status, reply.body));
         }

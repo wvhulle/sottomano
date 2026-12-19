@@ -1,8 +1,6 @@
 use corredo::drag_reorder::ListEndCorners;
 use iced::{Alignment, Element, border::Radius, widget::Column};
-use sottomano_system_readings::desktop_windows_apps::{
-    configured_workspace_order::ConfiguredWorkspaces, workspace_window_snapshot,
-};
+use sottomano_system_readings::desktop_windows_apps::workspace_window_snapshot;
 use sottomano_toml_config::screen_edges::Position;
 
 use super::{
@@ -13,15 +11,18 @@ use super::{
         WorkspaceSlot, active_highlight_color, active_workspace_key, workspace_slot_key,
     },
 };
-use crate::desktop_panels::{
-    panel_slot_drag::PanelSlotContext,
-    pointer_drag::{PanelSlotList, reorderable_list::reorderable_list},
+use crate::{
+    desktop_panels::{
+        panel_slot_drag::PanelSlotContext,
+        pointer_drag::{PanelSlotList, reorderable_list::reorderable_list},
+    },
+    workspace_switcher::switcher_state::ConfiguredWorkspaceOrder,
 };
 
 pub fn vertical_view<'view>(
     compositor: &workspace_window_snapshot::Snapshot,
     output: &str,
-    configured: Option<&ConfiguredWorkspaces>,
+    configured_order: &ConfiguredWorkspaceOrder,
     empty_workspace_folding: &EmptyWorkspaceFolding,
     frame_corners: Radius,
     slot_context: PanelSlotContext<'_>,
@@ -63,7 +64,7 @@ pub fn vertical_view<'view>(
     };
     let workspace_column = Column::new()
         .extend(order_restore(
-            configured,
+            configured_order,
             workspaces,
             output,
             config,

@@ -78,8 +78,12 @@ impl<PlaybackSession: Clone + PartialEq> SeekBar<PlaybackSession> {
                 None
             }
             SeekMessage::Release => {
-                let release_write = self.synced_position.drag_ended(ARRIVAL_STEP_SECONDS);
-                self.seek_with(release_write, timeline)
+                let Some(ValueWrite::Absolute(seconds)) =
+                    self.synced_position.drag_ended(ARRIVAL_STEP_SECONDS)
+                else {
+                    return None;
+                };
+                self.seek_to(seconds, timeline)
             }
             SeekMessage::Scroll(delta) => self.scrolled(delta, timeline),
             SeekMessage::Rejected => {
@@ -112,18 +116,19 @@ impl<PlaybackSession: Clone + PartialEq> SeekBar<PlaybackSession> {
             return None;
         };
         let target = scrolled_position(self.shown_position(played), steps, length);
-        let scroll_write = self.synced_position.scrolled_to(target.as_secs_f32());
-        self.seek_with(scroll_write, timeline)
-    }
-
-    fn seek_with(
-        &mut self,
-        position_write: Option<ValueWrite>,
-        timeline: &PlaybackTimeline<PlaybackSession>,
-    ) -> Option<Duration> {
-        let Some(ValueWrite::Absolute(seconds)) = position_write else {
+        let Some(ValueWrite::Absolute(seconds)) =
+            self.synced_position.scrolled_to(target.as_secs_f32())
+        else {
             return None;
         };
+        self.seek_to(seconds, timeline)
+    }
+
+    fn seek_to(
+        &mut self,
+        seconds: f32,
+        timeline: &PlaybackTimeline<PlaybackSession>,
+    ) -> Option<Duration> {
         if timeline.seek_acceptance == SeekAcceptance::Refused {
             self.follow_player();
             return None;

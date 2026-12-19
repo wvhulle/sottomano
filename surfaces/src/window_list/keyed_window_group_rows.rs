@@ -191,7 +191,7 @@ pub(super) fn keyed_group_heading<'view>(
         .map(|_| {
             window_icon(
                 icons.favicons,
-                window_entry.caption.favicon_key(),
+                &window_entry.caption,
                 icons.icon_for(window_entry),
                 config.theme.font.icon_size_px,
                 config,
