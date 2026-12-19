@@ -1,20 +1,24 @@
 use std::{
     fmt::{Display, Formatter, Result as FmtResult},
     io,
+    num::ParseIntError,
     path::PathBuf,
+    str::FromStr,
     time::SystemTime,
 };
 
 use futures::Stream;
 use rustix::process::Signal;
 use serde::Deserialize;
+use serde_with::{DisplayFromStr, serde_as};
 use sottomano_toml_config::severity::Severity;
 use systemd::journal::{Journal, OpenOptions};
 
 use crate::{
     PushedSource, Source,
-    system_protocol_clients::journal_follow::{
-        JournalEvent, JournalFollowError, decode_record, journal_windows,
+    system_protocol_clients::{
+        journal_follow::{JournalEvent, JournalFollowError, journal_windows},
+        text_field_records::decode_text_fields,
     },
     systemd_units_journal::{
         SystemdUnitScope,
@@ -37,8 +41,7 @@ impl PushedSource for Vec<CoredumpEntry> {
     }
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
-#[serde(try_from = "i32")]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum CoreDumpingSignal {
     Quit,
     Illegal,
@@ -75,26 +78,33 @@ impl Display for CoreDumpingSignal {
     }
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct NotACoreDumpingSignal {
-    signal_number: i32,
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum NotACoreDumpingSignal {
+    NotANumber(ParseIntError),
+    NoCoreDump { signal_number: i32 },
 }
 
 impl Display for NotACoreDumpingSignal {
     fn fmt(&self, formatter: &mut Formatter<'_>) -> FmtResult {
-        write!(
-            formatter,
-            "signal {} does not dump core",
-            self.signal_number
-        )
+        match self {
+            NotACoreDumpingSignal::NotANumber(parse_error) => {
+                write!(formatter, "signal is not a number: {parse_error}")
+            }
+            NotACoreDumpingSignal::NoCoreDump { signal_number } => {
+                write!(formatter, "signal {signal_number} does not dump core")
+            }
+        }
     }
 }
 
-impl TryFrom<i32> for CoreDumpingSignal {
-    type Error = NotACoreDumpingSignal;
+impl FromStr for CoreDumpingSignal {
+    type Err = NotACoreDumpingSignal;
 
-    fn try_from(number: i32) -> Result<Self, Self::Error> {
-        match Signal::from_named_raw(number) {
+    fn from_str(signal_text: &str) -> Result<Self, Self::Err> {
+        let signal_number: i32 = signal_text
+            .parse()
+            .map_err(NotACoreDumpingSignal::NotANumber)?;
+        match Signal::from_named_raw(signal_number) {
             Some(Signal::QUIT) => Ok(CoreDumpingSignal::Quit),
             Some(Signal::ILL) => Ok(CoreDumpingSignal::Illegal),
             Some(Signal::TRAP) => Ok(CoreDumpingSignal::Trap),
@@ -105,13 +115,12 @@ impl TryFrom<i32> for CoreDumpingSignal {
             Some(Signal::SYS) => Ok(CoreDumpingSignal::BadSyscall),
             Some(Signal::XCPU) => Ok(CoreDumpingSignal::CpuLimit),
             Some(Signal::XFSZ) => Ok(CoreDumpingSignal::FileSizeLimit),
-            Some(_) | None => Err(NotACoreDumpingSignal {
-                signal_number: number,
-            }),
+            Some(_) | None => Err(NotACoreDumpingSignal::NoCoreDump { signal_number }),
         }
     }
 }
 
+#[serde_as]
 #[derive(Debug, Deserialize)]
 pub struct CoredumpRecord {
     #[serde(rename = "COREDUMP_COMM")]
@@ -119,14 +128,17 @@ pub struct CoredumpRecord {
     #[serde(rename = "COREDUMP_EXE")]
     executable: PathBuf,
     #[serde(rename = "COREDUMP_SIGNAL")]
+    #[serde_as(as = "DisplayFromStr")]
     signal: CoreDumpingSignal,
     #[serde(rename = "COREDUMP_PID")]
+    #[serde_as(as = "DisplayFromStr")]
     pid: i32,
     #[serde(flatten)]
     unit: CoredumpUnit,
     #[serde(rename = "COREDUMP_FILENAME")]
     stored_file: Option<PathBuf>,
     #[serde(rename = "PRIORITY")]
+    #[serde_as(as = "DisplayFromStr")]
     priority: JournalPriority,
 }
 
@@ -229,7 +241,7 @@ impl CoredumpEntry {
                 tracing::warn!("coredump of {unit_name}: journal read failed: {error}");
             })
             .ok()??;
-        let record = decode_record(record)
+        let record = decode_text_fields(record)
             .inspect_err(|error| {
                 tracing::warn!("coredump of {unit_name}: malformed record: {error}");
             })

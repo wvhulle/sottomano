@@ -115,6 +115,7 @@ rust_decimal = { version = "1.43.0", features = ["serde-float"] }
 rusty-money = "0.5.1"
 serde = { version = "1.0.229", features = ["derive"] }
 serde_json = "1.0.154"
+serde_with = { version = "3.25.0", default-features = false, features = ["macros"] }
 situo-client = { git = "https://codeberg.org/wvhulle/situo", branch = "main" }
 system-tray = "0.8.9"
 thiserror = "2.0.17"

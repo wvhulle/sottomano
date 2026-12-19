@@ -8,13 +8,14 @@ use std::{
 
 use futures::{Stream, stream};
 use serde::Deserialize;
+use serde_with::{DisplayFromStr, serde_as};
 use sottomano_toml_config::severity::Severity;
 use systemd::{id128::Id128, journal::OpenOptions};
 
 use crate::{
     PushedSource, Source, SourcePresence,
     blocking_background_work::{Panicked, blocking_poll},
-    system_protocol_clients::journal_follow::decode_record,
+    system_protocol_clients::text_field_records::decode_text_fields,
     systemd_units_journal::journal_record_fields::{
         MessageId, OwningUnit, SubjectUnit, disjunctive_journal_matches,
     },
@@ -198,6 +199,7 @@ struct StopJob {
     job_id: u32,
 }
 
+#[serde_as]
 #[derive(Debug, Deserialize)]
 struct ShutdownRecord {
     #[serde(rename = "MESSAGE_ID")]
@@ -205,6 +207,7 @@ struct ShutdownRecord {
     #[serde(flatten)]
     unit: SubjectUnit,
     #[serde(rename = "JOB_ID")]
+    #[serde_as(as = "Option<DisplayFromStr>")]
     job_id: Option<u32>,
     #[serde(rename = "JOB_RESULT")]
     job_result: Option<JobResult>,
@@ -334,7 +337,7 @@ fn read_last_shutdown(slow_stop: Duration) -> Result<LastShutdown, ShutdownReadE
         .ok_or(ShutdownReadError::NoPreviousBoot)?;
     let ended_at = journal.timestamp()?;
     let previous_boot: BootRecord =
-        decode_record(last_of_previous_boot).map_err(|_| ShutdownReadError::NoPreviousBoot)?;
+        decode_text_fields(last_of_previous_boot).map_err(|_| ShutdownReadError::NoPreviousBoot)?;
     journal.match_add("_BOOT_ID", previous_boot.boot_id)?;
     for message_id in ShutdownEvent::MESSAGE_IDS {
         message_id.add_match(&mut journal)?;
@@ -343,7 +346,7 @@ fn read_last_shutdown(slow_stop: Duration) -> Result<LastShutdown, ShutdownReadE
     let mut events = Vec::new();
     while let Some(record) = journal.next_entry()? {
         let at = journal.timestamp()?;
-        let decoded = decode_record(record)
+        let decoded = decode_text_fields(record)
             .inspect_err(|error| {
                 tracing::debug!("systemd last shutdown: malformed record: {error}");
             })

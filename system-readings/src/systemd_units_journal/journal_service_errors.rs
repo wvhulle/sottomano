@@ -2,6 +2,7 @@ use std::{collections::HashMap, io, time::SystemTime};
 
 use futures::Stream;
 use serde::Deserialize;
+use serde_with::{DisplayFromStr, serde_as};
 use sottomano_toml_config::severity::Severity;
 use systemd::journal::Journal;
 
@@ -31,11 +32,13 @@ impl PushedSource for Vec<ServiceErrorEntry> {
 
 const SERVICE_UNIT_SUFFIX: &str = ".service";
 
+#[serde_as]
 #[derive(Debug, Deserialize)]
 pub struct ServiceErrorRecord {
     #[serde(rename = "MESSAGE")]
     message: String,
     #[serde(rename = "PRIORITY")]
+    #[serde_as(as = "DisplayFromStr")]
     priority: JournalPriority,
     #[serde(rename = "_TRANSPORT")]
     transport: JournalTransport,

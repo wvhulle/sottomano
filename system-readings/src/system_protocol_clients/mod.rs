@@ -12,5 +12,6 @@ pub mod procfs_process_tree;
 pub mod shell_command_output;
 pub mod sysfs_attribute_reads;
 pub mod sysfs_cgroup_memory;
+pub mod text_field_records;
 pub mod wayland_protocol_errors;
 pub mod websocket_link_failures;

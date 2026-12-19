@@ -2,6 +2,7 @@ use std::{collections::HashMap, io, time::SystemTime};
 
 use futures::{Stream, TryStreamExt};
 use serde::Deserialize;
+use serde_with::{DisplayFromStr, serde_as};
 use sottomano_toml_config::severity::Severity;
 use systemd::journal::Journal;
 
@@ -35,11 +36,13 @@ pub struct KernelEntry {
     pub severity: Severity,
 }
 
+#[serde_as]
 #[derive(Debug, Deserialize)]
 pub struct KernelRecord {
     #[serde(rename = "MESSAGE")]
     message: String,
     #[serde(rename = "PRIORITY")]
+    #[serde_as(as = "DisplayFromStr")]
     priority: JournalPriority,
 }
 

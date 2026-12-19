@@ -2,20 +2,12 @@ use std::{
     collections::VecDeque,
     io,
     os::fd::RawFd,
-    str::FromStr,
     thread,
     time::{Duration, SystemTime, UNIX_EPOCH},
 };
 
 use futures::{Stream, TryStreamExt, future::ready, stream};
-use serde::{
-    Deserializer,
-    de::{
-        DeserializeOwned, Error as _, IntoDeserializer, Unexpected, Visitor,
-        value::{Error as RecordDecodeError, MapDeserializer},
-    },
-    forward_to_deserialize_any,
-};
+use serde::de::DeserializeOwned;
 use systemd::journal::{Journal, JournalRecord, JournalWaitResult, OpenOptions};
 use tokio::{
     io::{Interest, unix::AsyncFd},
@@ -24,7 +16,9 @@ use tokio::{
 };
 use tokio_stream::wrappers::ReceiverStream;
 
-use crate::{SourcePresence, StateChange};
+use crate::{
+    SourcePresence, StateChange, system_protocol_clients::text_field_records::decode_text_fields,
+};
 
 pub const EVENT_HORIZON: Duration = Duration::from_secs(3600);
 
@@ -201,7 +195,7 @@ impl<E: JournalEvent> WindowedJournal<E> {
 }
 
 fn admitted_event<E: JournalEvent>(record: JournalRecord, at: SystemTime) -> Option<E> {
-    decode_record(record)
+    decode_text_fields(record)
         .inspect_err(|error| tracing::debug!("journal: malformed {} record: {error}", E::NAME))
         .ok()
         .and_then(|record| E::admit(record, at))
@@ -245,83 +239,6 @@ fn horizon_cutoff_usec() -> Option<u64> {
             tracing::warn!("journal: horizon {since_epoch:?} out of range: {range_failure}");
         })
         .ok()
-}
-
-pub fn decode_record<Record: DeserializeOwned>(
-    record: JournalRecord,
-) -> Result<Record, RecordDecodeError> {
-    Record::deserialize(MapDeserializer::<_, RecordDecodeError>::new(
-        record
-            .into_iter()
-            .map(|(name, value)| (name, JournalFieldValue { field_text: value })),
-    ))
-}
-
-struct JournalFieldValue {
-    field_text: String,
-}
-
-impl JournalFieldValue {
-    fn parsed<Number: FromStr>(self) -> Result<Number, RecordDecodeError> {
-        self.field_text.parse().map_err(|_| {
-            RecordDecodeError::invalid_value(Unexpected::Str(&self.field_text), &"a number")
-        })
-    }
-}
-
-impl IntoDeserializer<'_, RecordDecodeError> for JournalFieldValue {
-    type Deserializer = Self;
-
-    fn into_deserializer(self) -> Self {
-        self
-    }
-}
-
-macro_rules! deserialize_parsed_numbers {
-    ($($deserialize:ident => $visit:ident),* $(,)?) => {
-        $(
-            fn $deserialize<V: Visitor<'de>>(self, visitor: V) -> Result<V::Value, Self::Error> {
-                visitor.$visit(self.parsed()?)
-            }
-        )*
-    };
-}
-
-impl<'de> Deserializer<'de> for JournalFieldValue {
-    type Error = RecordDecodeError;
-
-    fn deserialize_any<V: Visitor<'de>>(self, visitor: V) -> Result<V::Value, Self::Error> {
-        visitor.visit_string(self.field_text)
-    }
-
-    fn deserialize_option<V: Visitor<'de>>(self, visitor: V) -> Result<V::Value, Self::Error> {
-        visitor.visit_some(self)
-    }
-
-    fn deserialize_enum<V: Visitor<'de>>(
-        self,
-        _name: &'static str,
-        _variants: &'static [&'static str],
-        visitor: V,
-    ) -> Result<V::Value, Self::Error> {
-        visitor.visit_enum(self.field_text.into_deserializer())
-    }
-
-    deserialize_parsed_numbers! {
-        deserialize_u8 => visit_u8,
-        deserialize_u16 => visit_u16,
-        deserialize_u32 => visit_u32,
-        deserialize_u64 => visit_u64,
-        deserialize_i8 => visit_i8,
-        deserialize_i16 => visit_i16,
-        deserialize_i32 => visit_i32,
-        deserialize_i64 => visit_i64,
-    }
-
-    forward_to_deserialize_any! {
-        bool i128 u128 f32 f64 char str string bytes byte_buf unit unit_struct
-        newtype_struct seq tuple tuple_struct map struct identifier ignored_any
-    }
 }
 
 #[cfg(test)]

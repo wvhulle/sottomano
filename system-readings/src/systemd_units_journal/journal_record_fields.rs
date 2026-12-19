@@ -1,6 +1,7 @@
 use std::{
     fmt::{Display, Formatter, Result as FmtResult},
     io,
+    num::ParseIntError,
     str::FromStr,
 };
 
@@ -146,8 +147,7 @@ pub fn disjunctive_journal_matches(
         })
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Deserialize)]
-#[serde(try_from = "u8")]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub enum JournalPriority {
     Emergency,
     Alert,
@@ -194,31 +194,34 @@ impl JournalPriority {
     }
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct UnknownSyslogLevel {
-    level_number: u8,
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum UnknownSyslogLevel {
+    NotANumber(ParseIntError),
+    BeyondDebug { level_number: u8 },
 }
 
 impl Display for UnknownSyslogLevel {
     fn fmt(&self, formatter: &mut Formatter<'_>) -> FmtResult {
-        write!(
-            formatter,
-            "syslog level {} is beyond debug",
-            self.level_number
-        )
+        match self {
+            UnknownSyslogLevel::NotANumber(parse_error) => {
+                write!(formatter, "syslog level is not a number: {parse_error}")
+            }
+            UnknownSyslogLevel::BeyondDebug { level_number } => {
+                write!(formatter, "syslog level {level_number} is beyond debug")
+            }
+        }
     }
 }
 
-impl TryFrom<u8> for JournalPriority {
-    type Error = UnknownSyslogLevel;
+impl FromStr for JournalPriority {
+    type Err = UnknownSyslogLevel;
 
-    fn try_from(level: u8) -> Result<Self, UnknownSyslogLevel> {
+    fn from_str(level_text: &str) -> Result<Self, UnknownSyslogLevel> {
+        let level_number: u8 = level_text.parse().map_err(UnknownSyslogLevel::NotANumber)?;
         Self::MOST_URGENT_FIRST
-            .get(usize::from(level))
+            .get(usize::from(level_number))
             .copied()
-            .ok_or(UnknownSyslogLevel {
-                level_number: level,
-            })
+            .ok_or(UnknownSyslogLevel::BeyondDebug { level_number })
     }
 }
 

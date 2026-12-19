@@ -7,6 +7,7 @@ use std::{
 
 use futures::{Stream, StreamExt};
 use serde::Deserialize;
+use serde_with::{DisplayFromStr, serde_as};
 use sottomano_toml_config::severity::Severity;
 use systemd::journal::Journal;
 
@@ -78,6 +79,7 @@ impl TryFrom<MessageId> for OomKiller {
     }
 }
 
+#[serde_as]
 #[derive(Debug, Deserialize)]
 pub struct OomKillRecord {
     #[serde(rename = "MESSAGE_ID")]
@@ -87,6 +89,7 @@ pub struct OomKillRecord {
     #[serde(rename = "_SYSTEMD_UNIT")]
     reporting_manager_unit: String,
     #[serde(rename = "PRIORITY")]
+    #[serde_as(as = "DisplayFromStr")]
     priority: JournalPriority,
 }
 
@@ -156,12 +159,14 @@ impl OomKillEntry {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::system_protocol_clients::journal_follow::{decode_record, journal_record};
+    use crate::system_protocol_clients::{
+        journal_follow::journal_record, text_field_records::decode_text_fields,
+    };
 
     const KERNEL_OOM_KILL: &str = "fe6faa94e7774663a0da52717891d8ef";
 
     fn kill_record(fields: [(&str, &str); 3]) -> OomKillEntry {
-        let record = decode_record(journal_record(
+        let record = decode_text_fields(journal_record(
             fields.into_iter().chain([("PRIORITY", "5")]),
         ))
         .expect("a well-formed oom kill record");

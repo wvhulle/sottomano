@@ -1,10 +1,11 @@
 use std::{io, time::Duration};
 
 use serde::Deserialize;
+use serde_with::{DisplayFromStr, serde_as};
 use systemd::{id128::Id128, journal::OpenOptions};
 
 use crate::{
-    system_protocol_clients::journal_follow::decode_record,
+    system_protocol_clients::text_field_records::decode_text_fields,
     systemd_units_journal::{
         boot_timeline::{InitrdPhase, OsStartupPhases},
         journal_record_fields::MessageId,
@@ -13,15 +14,19 @@ use crate::{
 
 const SERVICE_MANAGER_PID: &str = "1";
 
+#[serde_as]
 #[derive(Debug, Deserialize)]
 struct StartupFinishedRecord {
     #[serde(rename = "_BOOT_ID")]
     boot_id: String,
     #[serde(rename = "KERNEL_USEC")]
+    #[serde_as(as = "DisplayFromStr")]
     kernel_usec: u64,
     #[serde(rename = "INITRD_USEC")]
+    #[serde_as(as = "Option<DisplayFromStr>")]
     initrd_usec: Option<u64>,
     #[serde(rename = "USERSPACE_USEC")]
+    #[serde_as(as = "DisplayFromStr")]
     userspace_usec: u64,
 }
 
@@ -46,7 +51,7 @@ pub fn read_previous_os_startup() -> io::Result<Option<OsStartupPhases>> {
     journal.match_add("_PID", SERVICE_MANAGER_PID)?;
     journal.seek_tail()?;
     while let Some(entry) = journal.previous_entry()? {
-        let decoded = decode_record::<StartupFinishedRecord>(entry)
+        let decoded = decode_text_fields::<StartupFinishedRecord, _, _>(entry)
             .inspect_err(|error| {
                 tracing::debug!("systemd startup history: malformed record: {error}");
             })
