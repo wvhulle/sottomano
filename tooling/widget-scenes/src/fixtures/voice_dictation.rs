@@ -2,11 +2,11 @@ use std::sync::Arc;
 
 use chrono::{TimeZone, Utc};
 use notulist_client::{
-    BoundKey, BufferStageReport, CleanupStageReport, DecodeStageReport, DictationEngine,
-    DictationPhase, DictationShortcut, EngineState, FilterStageReport, GateStageReport,
-    InferenceTickReport, KeyCombination, KeyGesture, KeyModifier, LanguageStageReport,
-    OutputProblem, PipelineActivity, PipelineStage, ReconcileStageReport, ShortcutAction,
-    ShortcutBinding, ShortcutHint,
+    BoundKey, BufferStageReport, ChosenLanguage, CleanupStageReport, DecodeStageReport,
+    DictationEngine, DictationPhase, DictationShortcut, EngineState, FilterStageReport,
+    GateStageReport, InferenceTickReport, KeyCombination, KeyGesture, KeyModifier,
+    LanguageStageReport, OutputProblem, PipelineActivity, PipelineStage, ReconcileStageReport,
+    ShortcutAction, ShortcutBinding, ShortcutHint,
 };
 use sottomano_panel_menus::panel_menus::menu_routing::PanelMenusMessage;
 use sottomano_panel_nodes::{
@@ -132,7 +132,9 @@ fn latest_decoded_pass() -> InferenceTickReport {
         language: LanguageStageReport {
             ran: true,
             elapsed_secs: 0.09,
-            chosen_language: "en".to_owned(),
+            chosen_language: ChosenLanguage::Fixed {
+                language_code: "en".to_owned(),
+            },
             decided: true,
         },
         decode: DecodeStageReport {
