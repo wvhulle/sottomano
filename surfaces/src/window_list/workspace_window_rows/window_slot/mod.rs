@@ -7,7 +7,8 @@ use corredo::{
     orientation::Axis,
     popovers::NestedMenuOpenTrigger,
     theming::{
-        background_color, background_strong_color, danger_color, pill_corners, warning_color,
+        background_color, background_strong_color, danger_color, pill_corners,
+        secondary_text_color, text_color, warning_color,
     },
 };
 use iced::{
@@ -15,6 +16,7 @@ use iced::{
     widget::{Row, Stack, container, progress_bar, right, stack, text, text::Wrapping},
 };
 use sottomano_app_integration::{
+    browser::firefox::tab_details::{TabAttention, TabResidence},
     program_icons::{ProgramIcon, program_icon},
     window_caption::{GroupIconPlacement, WindowCaption},
 };
@@ -94,8 +96,12 @@ fn glyph_color(
 
 impl WindowSlot<'_> {
     fn attention(&self) -> WindowAttention {
+        let tab_attention = self
+            .shown_firefox_tab()
+            .map_or(TabAttention::Calm, |firefox_tab| firefox_tab.attention);
         if self.window_entry.urgency == Urgency::Urgent
             || self.extras.launcher_urgency == Urgency::Urgent
+            || tab_attention == TabAttention::Requested
         {
             WindowAttention::Urgent
         } else {
@@ -111,6 +117,16 @@ impl WindowSlot<'_> {
                 WindowAttention::Urgent,
                 WindowSlotPresentation::InKeyedGroup | WindowSlotPresentation::OutsideKeyedGroups,
             ) => UrgencyMarking::Tile,
+        }
+    }
+
+    fn title_color(&self) -> fn(&iced::Theme) -> iced::Color {
+        match self
+            .shown_firefox_tab()
+            .map_or(TabResidence::Loaded, |firefox_tab| firefox_tab.residence)
+        {
+            TabResidence::Loaded => text_color,
+            TabResidence::Unloaded => secondary_text_color,
         }
     }
 
@@ -201,7 +217,8 @@ impl WindowSlot<'_> {
                 self.presentation.styled_title(
                     WindowTitle::new(caption, config)
                         .opacity(self.opacity)
-                        .wrapping(Wrapping::None),
+                        .wrapping(Wrapping::None)
+                        .color(self.title_color()),
                     self.tile_marking(),
                 ),
                 config,

@@ -1,6 +1,9 @@
 use sottomano_app_integration::browser::firefox::{
     firefox_tabs::{BrowsingPrivacy, FirefoxTab, PageContainer, PageSite},
-    tab_details::{PageAddress, PageDownloads, PageLoad},
+    tab_details::{
+        PageAddress, PageDownloads, PageLoad, ReaderMode, ScreenShare, TabAttention, TabResidence,
+        ZoomPercent,
+    },
 };
 use sottomano_system_readings::desktop_windows_apps::{
     nix_flake_pin::FlakePin,
@@ -48,6 +51,29 @@ pub fn browser_page_section(firefox_tab: &FirefoxTab) -> SectionBody {
                 .collect::<Vec<_>>()
                 .join(", "),
         ));
+    }
+    if firefox_tab.screen_share != ScreenShare::Off {
+        page_rows.push(LabeledValue::new(
+            "Sharing",
+            firefox_tab.screen_share.label(),
+        ));
+    }
+    if firefox_tab.attention == TabAttention::Requested {
+        page_rows.push(LabeledValue::new("Attention", "requested"));
+    }
+    if firefox_tab.residence == TabResidence::Unloaded {
+        page_rows.push(LabeledValue::new("Memory", "unloaded"));
+    }
+    if firefox_tab.zoom != ZoomPercent::ACTUAL_SIZE {
+        page_rows.push(LabeledValue::new(
+            "Zoom",
+            format!("{} %", firefox_tab.zoom.0),
+        ));
+    }
+    match firefox_tab.reader_mode {
+        ReaderMode::On => page_rows.push(LabeledValue::new("Reader view", "on")),
+        ReaderMode::Off => page_rows.push(LabeledValue::new("Reader view", "available")),
+        ReaderMode::Unavailable => {}
     }
     if firefox_tab.load_state == PageLoad::Loading {
         page_rows.push(LabeledValue::new("Loading", "in progress"));

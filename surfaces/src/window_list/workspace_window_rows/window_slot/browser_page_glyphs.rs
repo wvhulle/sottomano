@@ -2,7 +2,7 @@ use iced::Element;
 use sottomano_app_integration::{
     browser::firefox::{
         firefox_tabs::{BrowsingPrivacy, FirefoxTab},
-        tab_details::CaptureDevice,
+        tab_details::{CaptureDevice, ScreenShare},
     },
     window_caption::WindowCaption,
 };
@@ -18,16 +18,21 @@ use crate::{
     window_list::workspace_window_rows::WindowListInteraction,
 };
 
-fn capture_icon(device: CaptureDevice) -> Phosphor {
-    match device {
-        CaptureDevice::Camera => Phosphor::VideoCamera(Weight::Regular),
-        CaptureDevice::Microphone => Phosphor::Microphone(Weight::Regular),
-        CaptureDevice::Screen => Phosphor::Monitor(Weight::Regular),
+fn capture_icon(device: CaptureDevice, screen_share: ScreenShare) -> Phosphor {
+    match (device, screen_share) {
+        (CaptureDevice::Camera, _) => Phosphor::VideoCamera(Weight::Regular),
+        (CaptureDevice::Microphone, _) => Phosphor::Microphone(Weight::Regular),
+        (CaptureDevice::Screen, ScreenShare::Window | ScreenShare::Application) => {
+            Phosphor::AppWindow(Weight::Regular)
+        }
+        (CaptureDevice::Screen, ScreenShare::Screen | ScreenShare::Off) => {
+            Phosphor::Monitor(Weight::Regular)
+        }
     }
 }
 
 impl WindowSlot<'_> {
-    fn shown_firefox_tab(&self) -> Option<&FirefoxTab> {
+    pub(super) fn shown_firefox_tab(&self) -> Option<&FirefoxTab> {
         let WindowCaption::FirefoxTab { tab: page, .. } = &self.window_entry.caption else {
             return None;
         };
@@ -52,12 +57,15 @@ impl WindowSlot<'_> {
             severity: Severity::Warning,
             ..StatusLook::default()
         };
+        let screen_share = self
+            .shown_firefox_tab()
+            .map_or(ScreenShare::Screen, |firefox_tab| firefox_tab.screen_share);
         self.extras
             .captures
             .capturing_devices()
             .into_iter()
             .map(|device| {
-                IconGlyph::from(capture_icon(device)).view(
+                IconGlyph::from(capture_icon(device, screen_share)).view(
                     self.slot_context.config.theme.font.icon_size_px,
                     glyph_color(warning_look, self.opacity, self.slot_backdrop()),
                 )

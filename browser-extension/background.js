@@ -10,6 +10,9 @@ const REPORTED_TAB_PROPERTIES = [
   "mutedInfo",
   "status",
   "sharingState",
+  "attention",
+  "discarded",
+  "isArticle",
 ];
 
 let nativePort = null;
@@ -101,6 +104,34 @@ function tabSound(reportedTab) {
   return reportedTab.audible ? "audible" : "silent";
 }
 
+function screenShare(sharingState) {
+  switch (sharingState?.screen) {
+    case "Screen":
+      return "screen";
+    case "Window":
+      return "window";
+    case "Application":
+      return "application";
+    default:
+      return "off";
+  }
+}
+
+function readerMode(reportedTab) {
+  if (reportedTab.isInReaderMode) {
+    return "on";
+  }
+  return reportedTab.isArticle ? "off" : "unavailable";
+}
+
+async function zoomPercent(tabId) {
+  try {
+    return Math.round((await browser.tabs.getZoom(tabId)) * 100);
+  } catch {
+    return 100;
+  }
+}
+
 function emptyWindowDownloads() {
   return { active: 0, receivedBytes: 0, totalBytes: 0 };
 }
@@ -138,9 +169,10 @@ async function reportOpenPages() {
   ]);
   followDownloadProgress(runningDownloads);
   const windowDownloads = downloadsByWindow(runningDownloads);
+  const zoomPercents = await Promise.all(activeTabs.map((activeTab) => zoomPercent(activeTab.id)));
   const openPagesFrame = {
     kind: "open-pages",
-    pages: activeTabs.map((activeTab) => {
+    pages: activeTabs.map((activeTab, tabIndex) => {
       const pageDownloads = windowDownloads.get(activeTab.windowId) ?? emptyWindowDownloads();
       return {
         tab_id: activeTab.id,
@@ -158,6 +190,11 @@ async function reportOpenPages() {
           screen: activeTab.sharingState?.screen !== undefined,
         },
         load: activeTab.status === "loading" ? "loading" : "loaded",
+        attention: activeTab.attention ? "requested" : "calm",
+        residence: activeTab.discarded ? "unloaded" : "loaded",
+        screen_share: screenShare(activeTab.sharingState),
+        zoom_percent: zoomPercents[tabIndex],
+        reader_mode: readerMode(activeTab),
         downloads: {
           active: pageDownloads.active,
           received: pageDownloads.receivedBytes,
@@ -218,6 +255,7 @@ async function reportDownloadChange(downloadDelta) {
 
 browser.tabs.onUpdated.addListener(requestPageReport, { properties: REPORTED_TAB_PROPERTIES });
 browser.tabs.onActivated.addListener(requestPageReport);
+browser.tabs.onZoomChange.addListener(requestPageReport);
 browser.tabs.onRemoved.addListener(requestPageReport);
 browser.tabs.onAttached.addListener(requestPageReport);
 browser.windows.onCreated.addListener((createdWindow) => {

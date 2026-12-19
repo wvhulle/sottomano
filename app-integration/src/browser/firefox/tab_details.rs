@@ -38,6 +38,67 @@ pub struct DeviceCaptures {
     pub screen: CaptureActivity,
 }
 
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum TabAttention {
+    Requested,
+    #[default]
+    Calm,
+}
+
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum TabResidence {
+    #[default]
+    Loaded,
+    Unloaded,
+}
+
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum ScreenShare {
+    #[default]
+    Off,
+    Screen,
+    Window,
+    Application,
+}
+
+impl ScreenShare {
+    #[must_use]
+    pub const fn label(self) -> &'static str {
+        match self {
+            ScreenShare::Off => "nothing",
+            ScreenShare::Screen => "the screen",
+            ScreenShare::Window => "a window",
+            ScreenShare::Application => "an application",
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[serde(transparent)]
+pub struct ZoomPercent(pub u16);
+
+impl ZoomPercent {
+    pub const ACTUAL_SIZE: Self = ZoomPercent(100);
+}
+
+impl Default for ZoomPercent {
+    fn default() -> Self {
+        Self::ACTUAL_SIZE
+    }
+}
+
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum ReaderMode {
+    On,
+    Off,
+    #[default]
+    Unavailable,
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct SizedDownloads {
     pub received: ByteSize,

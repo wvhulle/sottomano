@@ -14,7 +14,10 @@ use sottomano_ctl::{
 
 use super::{
     firefox_title_brands,
-    tab_details::{DeviceCaptures, PageAddress, PageDownloads, PageLoad},
+    tab_details::{
+        DeviceCaptures, PageAddress, PageDownloads, PageLoad, ReaderMode, ScreenShare,
+        TabAttention, TabResidence, ZoomPercent,
+    },
 };
 use crate::split_app_title::title_without_brand;
 
@@ -92,6 +95,16 @@ pub struct FirefoxTab {
     pub load_state: PageLoad,
     #[serde(default)]
     pub downloads: PageDownloads,
+    #[serde(default)]
+    pub attention: TabAttention,
+    #[serde(default)]
+    pub residence: TabResidence,
+    #[serde(default)]
+    pub screen_share: ScreenShare,
+    #[serde(rename = "zoom_percent", default)]
+    pub zoom: ZoomPercent,
+    #[serde(default)]
+    pub reader_mode: ReaderMode,
 }
 
 impl FirefoxTab {
@@ -235,6 +248,24 @@ mod tests {
         assert_eq!(decoded.address, PageAddress::Missing);
         assert_eq!(decoded.load_state, PageLoad::Loaded);
         assert_eq!(decoded.downloads, PageDownloads::Idle);
+        assert_eq!(decoded.attention, TabAttention::Calm);
+        assert_eq!(decoded.residence, TabResidence::Loaded);
+        assert_eq!(decoded.screen_share, ScreenShare::Off);
+        assert_eq!(decoded.zoom, ZoomPercent::ACTUAL_SIZE);
+        assert_eq!(decoded.reader_mode, ReaderMode::Unavailable);
+    }
+
+    #[test]
+    fn the_newer_tab_facts_decode() {
+        let decoded: FirefoxTab = serde_json::from_str(
+            r#"{"tab_id":7,"window_title":"Call","host":"meet.example.com","favicon_url":"","sound":"silent","container_name":"","privacy":"regular","attention":"requested","residence":"unloaded","screen_share":"window","zoom_percent":133,"reader_mode":"off"}"#,
+        )
+        .unwrap();
+        assert_eq!(decoded.attention, TabAttention::Requested);
+        assert_eq!(decoded.residence, TabResidence::Unloaded);
+        assert_eq!(decoded.screen_share, ScreenShare::Window);
+        assert_eq!(decoded.zoom, ZoomPercent(133));
+        assert_eq!(decoded.reader_mode, ReaderMode::Off);
     }
 
     #[test]
