@@ -1,0 +1,9 @@
+id: public-newtype-field
+valid:
+  - "pub struct WindowId(u64);"
+  - "pub struct Endpoint { pub address: String }"
+  - "enum Change { Added(pub_value::Value) }"
+invalid:
+  - "pub struct WindowId(pub u64);"
+  - "pub struct GraphChange(pub(crate) Change);"
+  - "struct Pair(pub u8, u8);"

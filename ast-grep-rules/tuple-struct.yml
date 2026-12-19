@@ -6,7 +6,7 @@ labels:
   FIELDS:
     style: primary
     message: give each field a name
-note: "Name the field, as in struct Name { descriptive_field: Type }. If the struct only wraps a value to hang methods on it, pass the inner value and make the methods functions instead."
+note: "Name the fields, as in struct Name { descriptive_field: Type }. A single private field is allowed as a newtype that keeps ids or quantities from being mixed up; construct it through From or TryFrom at the protocol boundary."
 rule:
   kind: struct_item
   all:
@@ -17,3 +17,14 @@ rule:
         field: body
         kind: ordered_field_declaration_list
         pattern: $FIELDS
+  not:
+    has:
+      field: body
+      kind: ordered_field_declaration_list
+      all:
+        - not:
+            has:
+              regex: "^,$"
+        - not:
+            has:
+              kind: visibility_modifier

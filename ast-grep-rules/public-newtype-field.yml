@@ -1,0 +1,21 @@
+id: public-newtype-field
+language: rust
+severity: error
+message: "The value inside `$NAME` is public, so any code can fabricate or read the raw value."
+labels:
+  FIELD:
+    style: primary
+    message: make this field private
+note: "Keep the field private. Construct the newtype through From or TryFrom where the value enters from its protocol, through a const known() for fixed values, and convert out only where an external API needs the raw value."
+rule:
+  kind: struct_item
+  all:
+    - has:
+        field: name
+        pattern: $NAME
+    - has:
+        field: body
+        kind: ordered_field_declaration_list
+        has:
+          kind: visibility_modifier
+          pattern: $FIELD

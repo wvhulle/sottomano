@@ -11,7 +11,7 @@ use crate::{
 };
 
 #[derive(Debug, Clone)]
-pub struct GraphChange(pub(crate) Change);
+pub struct GraphChange(Change);
 
 #[derive(Debug, Clone)]
 pub(crate) enum Change {
