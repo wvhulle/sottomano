@@ -34,11 +34,20 @@ fn arm_part(part: &str, capacity: u32) -> CoreDesign {
     }
 }
 
-fn roles(topology: &CpuTopology) -> Vec<(CoreRole, Vec<u32>)> {
+#[derive(Debug, PartialEq)]
+struct RoleCpus {
+    role: CoreRole,
+    logical_cpus: Vec<u32>,
+}
+
+fn roles(topology: &CpuTopology) -> Vec<RoleCpus> {
     topology
         .core_groups
         .iter()
-        .map(|group| (group.role, group.logical_cpus().collect()))
+        .map(|group| RoleCpus {
+            role: group.role,
+            logical_cpus: group.logical_cpus().collect(),
+        })
         .collect()
 }
 
@@ -65,8 +74,14 @@ fn intel_efficient_cores_outside_the_l3_form_a_low_power_island() {
     assert_eq!(
         roles(&topology),
         [
-            (CoreRole::PerformanceCores, vec![0, 1, 2, 3]),
-            (CoreRole::LowPowerIslandCores, vec![4, 5, 6, 7]),
+            RoleCpus {
+                role: CoreRole::PerformanceCores,
+                logical_cpus: vec![0, 1, 2, 3],
+            },
+            RoleCpus {
+                role: CoreRole::LowPowerIslandCores,
+                logical_cpus: vec![4, 5, 6, 7],
+            },
         ]
     );
 }
@@ -94,8 +109,14 @@ fn ryzen_x3d_separates_the_stacked_cache_chiplet_from_the_high_clock_one() {
     assert_eq!(
         roles(&topology),
         [
-            (CoreRole::StackedCacheCores, vec![0, 1, 2, 3]),
-            (CoreRole::HighClockCores, vec![4, 5, 6, 7]),
+            RoleCpus {
+                role: CoreRole::StackedCacheCores,
+                logical_cpus: vec![0, 1, 2, 3],
+            },
+            RoleCpus {
+                role: CoreRole::HighClockCores,
+                logical_cpus: vec![4, 5, 6, 7],
+            },
         ]
     );
 }
@@ -123,8 +144,14 @@ fn ryzen_ai_separates_full_cores_from_compact_ones() {
     assert_eq!(
         roles(&topology),
         [
-            (CoreRole::PerformanceCores, vec![0, 1, 2, 3]),
-            (CoreRole::CompactCores, (4..=11).collect()),
+            RoleCpus {
+                role: CoreRole::PerformanceCores,
+                logical_cpus: vec![0, 1, 2, 3],
+            },
+            RoleCpus {
+                role: CoreRole::CompactCores,
+                logical_cpus: (4..=11).collect(),
+            },
         ]
     );
 }
@@ -144,9 +171,18 @@ fn three_arm_parts_put_the_middle_one_in_mid_capacity() {
     assert_eq!(
         roles(&topology),
         [
-            (CoreRole::PerformanceCores, vec![2]),
-            (CoreRole::MidCapacityCores, vec![1]),
-            (CoreRole::EfficientCores, vec![0]),
+            RoleCpus {
+                role: CoreRole::PerformanceCores,
+                logical_cpus: vec![2],
+            },
+            RoleCpus {
+                role: CoreRole::MidCapacityCores,
+                logical_cpus: vec![1],
+            },
+            RoleCpus {
+                role: CoreRole::EfficientCores,
+                logical_cpus: vec![0],
+            },
         ]
     );
 }

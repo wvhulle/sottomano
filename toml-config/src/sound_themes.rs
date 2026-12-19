@@ -50,6 +50,11 @@ struct ThemeIndex {
     directories: Vec<String>,
 }
 
+struct InstalledThemeIndex {
+    roots: Vec<PathBuf>,
+    index: ThemeIndex,
+}
+
 fn readable_text(file: &Path) -> Option<String> {
     match fs::read_to_string(file) {
         Ok(text) => Some(text),
@@ -159,12 +164,15 @@ impl SoundThemeSearch {
             .collect()
     }
 
-    fn theme_index(&self, theme_name: &str) -> Option<(Vec<PathBuf>, ThemeIndex)> {
-        let theme_roots = self.theme_roots(theme_name);
-        let index_text = theme_roots
+    fn theme_index(&self, theme_name: &str) -> Option<InstalledThemeIndex> {
+        let roots = self.theme_roots(theme_name);
+        let index_text = roots
             .iter()
             .find_map(|theme_root| readable_text(&theme_root.join("index.theme")))?;
-        Some((theme_roots, parsed_theme_index(&index_text)))
+        Some(InstalledThemeIndex {
+            roots,
+            index: parsed_theme_index(&index_text),
+        })
     }
 
     #[must_use]
@@ -182,9 +190,12 @@ impl SoundThemeSearch {
         let mut visited = BTreeSet::new();
         self.collect_sound_dirs(theme_name, theme_name, &mut visited, &mut sound_dirs)?;
         if !visited.contains(SPEC_FALLBACK_THEME)
-            && let Some((fallback_roots, fallback_index)) = self.theme_index(SPEC_FALLBACK_THEME)
+            && let Some(fallback_theme) = self.theme_index(SPEC_FALLBACK_THEME)
         {
-            sound_dirs.extend(theme_sound_dirs(&fallback_roots, &fallback_index));
+            sound_dirs.extend(theme_sound_dirs(
+                &fallback_theme.roots,
+                &fallback_theme.index,
+            ));
         }
         Ok(SoundTheme {
             name: theme_name.to_owned(),
@@ -202,7 +213,7 @@ impl SoundThemeSearch {
         if !visited.insert(theme_name.to_owned()) {
             return Ok(());
         }
-        let Some((theme_roots, theme_index)) = self.theme_index(theme_name) else {
+        let Some(installed_theme) = self.theme_index(theme_name) else {
             return Err(if theme_name == configured_name {
                 SoundThemeError::ThemeMissing {
                     theme_name: theme_name.to_owned(),
@@ -216,8 +227,11 @@ impl SoundThemeSearch {
                 }
             });
         };
-        sound_dirs.extend(theme_sound_dirs(&theme_roots, &theme_index));
-        for inherited_name in &theme_index.inherits {
+        sound_dirs.extend(theme_sound_dirs(
+            &installed_theme.roots,
+            &installed_theme.index,
+        ));
+        for inherited_name in &installed_theme.index.inherits {
             self.collect_sound_dirs(configured_name, inherited_name, visited, sound_dirs)?;
         }
         Ok(())

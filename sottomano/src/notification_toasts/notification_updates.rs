@@ -103,7 +103,7 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
     ) -> Task<Message> {
         let toast_surfaces: HashMap<String, Id> = self
             .notification_toast_surfaces()
-            .map(|(id, output)| (output.to_owned(), id))
+            .map(|toast_surface| (toast_surface.output.to_owned(), toast_surface.surface))
             .collect();
         let notification_message = match notification_message {
             NotificationMessage::Served { id, mut data } => {

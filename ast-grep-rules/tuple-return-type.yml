@@ -1,0 +1,60 @@
+id: tuple-return-type
+language: rust
+severity: error
+message: "`$FUNCTION` returns an anonymous tuple, so callers read its parts by position."
+labels:
+  TUPLE:
+    style: primary
+    message: return a struct with named fields
+note: "Return a struct whose fields say what each part is (rs-no-anonymous-tuples). Shapes an outside API dictates are exempt: trait implementations, D-Bus proxies, (Self, ..) state pairs for iced boot, and (item, state) pairs whose state is the parameter type, as stream::unfold steps return."
+rule:
+  kind: tuple_type
+  pattern: $TUPLE
+  inside:
+    stopBy: end
+    any:
+      - kind: function_item
+      - kind: function_signature_item
+    has:
+      field: name
+      pattern: $FUNCTION
+  not:
+    any:
+      - inside:
+          kind: parameters
+          stopBy: end
+      - inside:
+          kind: block
+          stopBy: end
+      - inside:
+          kind: where_clause
+          stopBy: end
+      - inside:
+          kind: declaration_list
+          inside:
+            matches: rust-trait-implementation
+          stopBy: end
+      - inside:
+          matches: rust-dbus-protocol-mirror
+          stopBy: end
+      - has:
+          pattern:
+            context: "fn probe() -> Self {}"
+            selector: type_identifier
+      - all:
+          - pattern:
+              context: "type Probe = ($ITEM, $STATE);"
+              selector: tuple_type
+          - inside:
+              stopBy: end
+              kind: function_item
+              has:
+                field: parameters
+                not:
+                  has:
+                    nthChild: 2
+                has:
+                  kind: parameter
+                  has:
+                    field: type
+                    pattern: $STATE

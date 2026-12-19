@@ -72,14 +72,19 @@ pub async fn ip(connection: &Connection, device: &DeviceInfo) -> zbus::Result<Ip
     })
 }
 
-fn first_address(entries: &[HashMap<String, OwnedVariant>]) -> Option<(String, u32)> {
+struct PrefixedAddress {
+    address: String,
+    prefix: u32,
+}
+
+fn first_address(entries: &[HashMap<String, OwnedVariant>]) -> Option<PrefixedAddress> {
     let global = entries.iter().find(|entry| {
         prop::<String>(entry, "address").is_some_and(|address| !address.starts_with("fe80"))
     });
     let entry = global.or_else(|| entries.first())?;
     let address = prop::<String>(entry, "address")?;
     let prefix = prop::<u32>(entry, "prefix")?;
-    Some((address, prefix))
+    Some(PrefixedAddress { address, prefix })
 }
 
 pub(super) async fn ip4_config(
@@ -98,7 +103,7 @@ pub(super) async fn ip4_config(
     Ok(FamilyConfig {
         block: first_address(&addresses).map_or(
             AddressAssignment::Unassigned,
-            |(address, prefix)| {
+            |PrefixedAddress { address, prefix }| {
                 AddressAssignment::Assigned(AddressBlock {
                     address,
                     mask: prefix_to_netmask(prefix),
@@ -129,7 +134,7 @@ pub(super) async fn ip6_config(
     Ok(FamilyConfig {
         block: first_address(&addresses).map_or(
             AddressAssignment::Unassigned,
-            |(address, prefix)| {
+            |PrefixedAddress { address, prefix }| {
                 AddressAssignment::Assigned(AddressBlock {
                     address,
                     mask: format!("/{prefix}"),

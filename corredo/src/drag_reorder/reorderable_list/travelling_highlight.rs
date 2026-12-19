@@ -40,6 +40,11 @@ pub(super) struct HighlightedSlot {
     pub(super) color: fn(&Theme) -> Color,
 }
 
+struct TravelledSlot<'highlight> {
+    highlighted_slot: &'highlight HighlightedSlot,
+    travelled: Rectangle,
+}
+
 pub(super) struct TravellingHighlight {
     pub(super) pager_axis: Axis,
     pub(super) row_arrangement: RowArrangement,
@@ -149,7 +154,7 @@ impl TravellingHighlight {
     fn travelled_slot(
         &self,
         painted_row: &PaintedRow<'_, HighlightTravelState>,
-    ) -> Option<(&HighlightedSlot, Rectangle)> {
+    ) -> Option<TravelledSlot<'_>> {
         let HighlightTarget::Slot(highlighted_slot) = &self.highlight_target else {
             return None;
         };
@@ -161,7 +166,10 @@ impl TravellingHighlight {
             painted_row.row_bounds,
             painted_row.painter_state,
         );
-        Some((highlighted_slot, travelled))
+        Some(TravelledSlot {
+            highlighted_slot,
+            travelled,
+        })
     }
 
     fn slot_along_travel(
@@ -250,7 +258,11 @@ impl SlotPainter for TravellingHighlight {
         renderer: &mut iced::Renderer,
         theme: &Theme,
     ) {
-        let Some((highlighted_slot, travelled)) = self.travelled_slot(&painted_row) else {
+        let Some(TravelledSlot {
+            highlighted_slot,
+            travelled,
+        }) = self.travelled_slot(&painted_row)
+        else {
             return;
         };
         fill_slot_mark(
@@ -269,7 +281,11 @@ impl SlotPainter for TravellingHighlight {
         renderer: &mut iced::Renderer,
         theme: &Theme,
     ) {
-        let Some((highlighted_slot, travelled)) = self.travelled_slot(&painted_row) else {
+        let Some(TravelledSlot {
+            highlighted_slot,
+            travelled,
+        }) = self.travelled_slot(&painted_row)
+        else {
             return;
         };
         let HighlightMark::EdgeBand {

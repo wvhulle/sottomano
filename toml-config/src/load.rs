@@ -84,8 +84,13 @@ struct UserConfig {
     secrets: SecretsConfig,
 }
 
+struct ConfiguredEventSound<'config> {
+    setting: String,
+    sound: &'config EventSound,
+}
+
 impl UserConfig {
-    fn configured_event_sounds(&self) -> Vec<(String, &EventSound)> {
+    fn configured_event_sounds(&self) -> Vec<ConfiguredEventSound<'_>> {
         let menus = &self.panel_menus;
         let sound_groups = [
             (
@@ -110,8 +115,9 @@ impl UserConfig {
             .flat_map(|(group_setting, named_sounds)| {
                 named_sounds
                     .into_iter()
-                    .map(move |(sound_key, event_sound)| {
-                        (format!("{group_setting}.{sound_key}"), event_sound)
+                    .map(move |named_sound| ConfiguredEventSound {
+                        setting: format!("{group_setting}.{}", named_sound.key),
+                        sound: named_sound.sound,
                     })
             })
             .collect()
@@ -123,9 +129,16 @@ impl UserConfig {
             &self.notification_toasts.category_sounds,
             &SoundThemeSearch::in_xdg_data_dirs(),
         )?;
-        for (setting, event_sound) in self.configured_event_sounds() {
-            resolve_event_sound(&toast_sounds.theme, &setting, event_sound)?;
-        }
+        self.configured_event_sounds()
+            .into_iter()
+            .try_for_each(|configured_sound| {
+                resolve_event_sound(
+                    &toast_sounds.theme,
+                    &configured_sound.setting,
+                    configured_sound.sound,
+                )
+                .map(drop)
+            })?;
         Ok(toast_sounds)
     }
 

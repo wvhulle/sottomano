@@ -343,9 +343,9 @@ fn sway_current_mode(output: &Output) -> OutputModeReport {
     })
 }
 
-fn sway_output_facts(output: Output) -> (String, OutputInfo) {
+fn sway_output_facts(output: Output) -> OutputInfo {
     let mode = sway_current_mode(&output);
-    let facts = OutputInfo {
+    OutputInfo {
         make: product_field(output.make),
         model: product_field(output.model),
         serial: product_field(output.serial),
@@ -353,8 +353,7 @@ fn sway_output_facts(output: Output) -> (String, OutputInfo) {
         scale: output.scale.unwrap_or(1.0),
         logical_width: output_side(&output.name, output.rect.width),
         logical_height: output_side(&output.name, output.rect.height),
-    };
-    (output.name, facts)
+    }
 }
 
 pub async fn sway_outputs() -> Fallible<HashMap<String, OutputInfo>> {
@@ -365,7 +364,7 @@ pub async fn sway_outputs() -> Fallible<HashMap<String, OutputInfo>> {
     Ok(outputs
         .into_iter()
         .filter(|output| output.active)
-        .map(sway_output_facts)
+        .map(|output| (output.name.clone(), sway_output_facts(output)))
         .collect())
 }
 

@@ -111,7 +111,7 @@ impl EmptyWorkspaceFolding {
     ) -> RevealFoldTimer {
         let active_workspace_by_output: HashMap<String, WorkspaceId> = compositor
             .active_workspace_ids_by_output()
-            .map(|(output, workspace_id)| (output.to_owned(), workspace_id))
+            .map(|active| (active.output.to_owned(), active.workspace_id))
             .collect();
         let workspace_switch = active_workspace_by_output
             .iter()

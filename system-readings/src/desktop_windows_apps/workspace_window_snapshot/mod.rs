@@ -30,6 +30,12 @@ pub struct WorkspaceIndicator {
     pub urgency: Urgency,
 }
 
+#[derive(Debug, Clone, Copy)]
+pub struct OutputActiveWorkspace<'snapshot> {
+    pub output: &'snapshot str,
+    pub workspace_id: WorkspaceId,
+}
+
 pub struct ActiveWorkspace<'snapshot> {
     pub output: &'snapshot str,
     pub name: &'snapshot WorkspaceName,
@@ -118,10 +124,15 @@ impl Snapshot {
         self.active.get(output).copied()
     }
 
-    pub fn active_workspace_ids_by_output(&self) -> impl Iterator<Item = (&str, WorkspaceId)> {
+    pub fn active_workspace_ids_by_output(
+        &self,
+    ) -> impl Iterator<Item = OutputActiveWorkspace<'_>> {
         self.active
             .iter()
-            .map(|(output, workspace_id)| (output.as_str(), *workspace_id))
+            .map(|(output, workspace_id)| OutputActiveWorkspace {
+                output: output.as_str(),
+                workspace_id: *workspace_id,
+            })
     }
 
     pub fn active_workspaces(&self) -> impl Iterator<Item = ActiveWorkspace<'_>> {

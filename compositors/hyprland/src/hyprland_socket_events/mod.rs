@@ -311,11 +311,11 @@ pub fn hyprland_compositor_updates() -> impl Stream<Item = io::Result<Compositor
     .try_flatten()
 }
 
-fn hyprland_output_facts(monitor: HyprlandMonitor) -> (String, OutputInfo) {
+fn hyprland_output_facts(monitor: HyprlandMonitor) -> OutputInfo {
     #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
     let logical_size =
         |pixels: u16| (f64::from(pixels) / monitor.scale.max(f64::EPSILON)).round() as u32;
-    let facts = OutputInfo {
+    OutputInfo {
         make: product_field(monitor.make),
         model: product_field(monitor.model),
         serial: product_field(monitor.serial),
@@ -327,13 +327,15 @@ fn hyprland_output_facts(monitor: HyprlandMonitor) -> (String, OutputInfo) {
         scale: monitor.scale,
         logical_width: logical_size(monitor.width),
         logical_height: logical_size(monitor.height),
-    };
-    (monitor.name, facts)
+    }
 }
 
 pub async fn hyprland_outputs() -> io::Result<HashMap<String, OutputInfo>> {
     let monitors: Vec<HyprlandMonitor> = queried("j/monitors").await?;
-    Ok(monitors.into_iter().map(hyprland_output_facts).collect())
+    Ok(monitors
+        .into_iter()
+        .map(|monitor| (monitor.name.clone(), hyprland_output_facts(monitor)))
+        .collect())
 }
 
 pub async fn hyprland_version() -> io::Result<Option<String>> {

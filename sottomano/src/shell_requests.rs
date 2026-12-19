@@ -158,16 +158,13 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
         command: TrayCommand,
     ) -> Task<Message> {
         let menu_output = self.menu_output();
-        let Some((panel_surface, _)) = self
-            .panels()
-            .find(|(_, panel_output)| *panel_output == menu_output)
-        else {
+        let Some(menu_panel) = self.panels().find(|panel| panel.output == menu_output) else {
             return Task::done(tray_send_message(
                 command,
                 ActivationTokenOutcome::Unavailable,
             ));
         };
-        let token_request = activation_token_request(panel_surface);
+        let token_request = activation_token_request(menu_panel.surface);
         Task::batch([
             Task::done(Message::from(token_request.surface_request)),
             Task::future(token_request.token_arrival)

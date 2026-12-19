@@ -40,51 +40,53 @@ pub enum BlockerCause {
 }
 
 impl BlockerCause {
-    fn section_heading(self) -> (&'static str, &'static str) {
+    fn section_heading(self) -> &'static str {
         match self {
-            BlockerCause::KernelSecretMemory => (
-                "Kernel",
-                "The kernel disables hibernation while these apps hold secret memory.",
-            ),
-            BlockerCause::KernelBootFlag => (
-                "Kernel",
-                "The kernel disables hibernation because of how it was booted.",
-            ),
-            BlockerCause::KernelLockdown => (
-                "Kernel",
-                "The kernel disables hibernation while lockdown is active.",
-            ),
-            BlockerCause::KernelUnidentified => (
-                "Kernel",
-                "Disabled by the kernel. No boot flag, lockdown or secret memory was found.",
-            ),
-            BlockerCause::KernelUninspected => (
-                "Kernel",
-                "Disabled by the kernel. Enable the NixOS module to see which app caused it.",
-            ),
-            BlockerCause::LogindRefusal => ("Sleep state", "As answered by logind."),
-            BlockerCause::SleepLock => {
-                ("Sleep", "These apps hold a logind lock that blocks sleep.")
+            BlockerCause::KernelSecretMemory
+            | BlockerCause::KernelBootFlag
+            | BlockerCause::KernelLockdown
+            | BlockerCause::KernelUnidentified
+            | BlockerCause::KernelUninspected => "Kernel",
+            BlockerCause::LogindRefusal => "Sleep state",
+            BlockerCause::SleepLock => "Sleep",
+            BlockerCause::ShutdownLock => "Power-down",
+            BlockerCause::LogindIdleLock => "logind idle action",
+            BlockerCause::ScreenSaverHold | BlockerCause::UnnamedIdleHold => "Idle timers",
+        }
+    }
+
+    fn section_caption(self) -> &'static str {
+        match self {
+            BlockerCause::KernelSecretMemory => {
+                "The kernel disables hibernation while these apps hold secret memory."
             }
-            BlockerCause::ShutdownLock => (
-                "Power-down",
-                "These apps hold a logind lock that blocks shutdown.",
-            ),
-            BlockerCause::LogindIdleLock => (
-                "logind idle action",
-                "These apps hold a logind lock that stops logind's own idle action.",
-            ),
-            BlockerCause::ScreenSaverHold => (
-                "Idle timers",
+            BlockerCause::KernelBootFlag => {
+                "The kernel disables hibernation because of how it was booted."
+            }
+            BlockerCause::KernelLockdown => {
+                "The kernel disables hibernation while lockdown is active."
+            }
+            BlockerCause::KernelUnidentified => {
+                "Disabled by the kernel. No boot flag, lockdown or secret memory was found."
+            }
+            BlockerCause::KernelUninspected => {
+                "Disabled by the kernel. Enable the NixOS module to see which app caused it."
+            }
+            BlockerCause::LogindRefusal => "As answered by logind.",
+            BlockerCause::SleepLock => "These apps hold a logind lock that blocks sleep.",
+            BlockerCause::ShutdownLock => "These apps hold a logind lock that blocks shutdown.",
+            BlockerCause::LogindIdleLock => {
+                "These apps hold a logind lock that stops logind's own idle action."
+            }
+            BlockerCause::ScreenSaverHold => {
                 "These apps asked the compositor to hold idle timers, as seen since sottomano \
-                 started. Apps using Wayland's idle-inhibit protocol can't be listed.",
-            ),
-            BlockerCause::UnnamedIdleHold => (
-                "Idle timers",
-                "The compositor held idle timers the last time you were idle, but no app asked \
-                 for that over the ScreenSaver bus since sottomano started. The holder uses \
-                 Wayland's idle-inhibit protocol or asked before sottomano started.",
-            ),
+                 started. Apps using Wayland's idle-inhibit protocol can't be listed."
+            }
+            BlockerCause::UnnamedIdleHold => {
+                "The compositor held idle timers the last time you were idle, but no app asked for \
+                 that over the ScreenSaver bus since sottomano started. The holder uses Wayland's \
+                 idle-inhibit protocol or asked before sottomano started."
+            }
         }
     }
 }
@@ -212,7 +214,8 @@ pub(super) fn blocker_sections<'view>(
                     rows,
                 )
             };
-            let (heading, caption) = cause.section_heading();
+            let heading = cause.section_heading();
+            let caption = cause.section_caption();
             let blocker_body = SectionBody {
                 caption: Caption::Captioned(caption.into()),
                 content: SectionContent::Table(blocker_table),

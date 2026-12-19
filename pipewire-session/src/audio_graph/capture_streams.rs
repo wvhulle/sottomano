@@ -65,6 +65,7 @@ pub(crate) struct VideoSourceNode {
 }
 
 pub(crate) struct MicrophoneRecording<'graph> {
+    pub(crate) stream_node: GlobalId,
     pub(crate) process: ProcessId,
     pub(crate) source_serial: ObjectSerial,
     pub(crate) stream: &'graph AppStream,
@@ -161,9 +162,7 @@ impl AudioGraph {
             })
     }
 
-    pub(crate) fn microphone_recordings(
-        &self,
-    ) -> impl Iterator<Item = (GlobalId, MicrophoneRecording<'_>)> {
+    pub(crate) fn microphone_recordings(&self) -> impl Iterator<Item = MicrophoneRecording<'_>> {
         self.process_streams(StreamFlow::AudioRecording)
             .filter(|process_stream| {
                 matches!(
@@ -173,14 +172,12 @@ impl AudioGraph {
             })
             .filter_map(|process_stream| {
                 let source_node = self.nodes.get(&self.linked_producer(process_stream.id)?)?;
-                (source_node.direction == Direction::Input).then_some((
-                    process_stream.id,
-                    MicrophoneRecording {
-                        process: process_stream.process,
-                        source_serial: source_node.serial,
-                        stream: process_stream.stream,
-                    },
-                ))
+                (source_node.direction == Direction::Input).then_some(MicrophoneRecording {
+                    stream_node: process_stream.id,
+                    process: process_stream.process,
+                    source_serial: source_node.serial,
+                    stream: process_stream.stream,
+                })
             })
     }
 }

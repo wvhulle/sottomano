@@ -28,7 +28,8 @@ impl SwayIpcConnection {
         payload: &str,
     ) -> Fallible<Reply> {
         self.stream.write_all(&command.encode_with(payload)).await?;
-        command.decode(self.read_message().await?)
+        let message = self.read_message().await?;
+        command.decode((message.message_type, message.payload))
     }
 
     pub async fn subscribe(mut self, events: &[EventType]) -> Fallible<SwayEventSubscription> {
@@ -40,7 +41,7 @@ impl SwayIpcConnection {
         Ok(SwayEventSubscription { connection: self })
     }
 
-    async fn read_message(&mut self) -> Fallible<(u32, Vec<u8>)> {
+    async fn read_message(&mut self) -> Fallible<SwayMessage> {
         let mut header = [0; SWAY_HEADER_LENGTH];
         self.stream.read_exact(&mut header).await?;
         let [
@@ -71,8 +72,16 @@ impl SwayIpcConnection {
                 .expect("usize holds every u32 on supported platforms")
         ];
         self.stream.read_exact(&mut payload).await?;
-        Ok((message_type, payload))
+        Ok(SwayMessage {
+            message_type,
+            payload,
+        })
     }
+}
+
+struct SwayMessage {
+    message_type: u32,
+    payload: Vec<u8>,
 }
 
 pub struct SwayEventSubscription {
@@ -81,6 +90,7 @@ pub struct SwayEventSubscription {
 
 impl SwayEventSubscription {
     pub async fn next_event(&mut self) -> Fallible<Event> {
-        Event::decode(self.connection.read_message().await?)
+        let message = self.connection.read_message().await?;
+        Event::decode((message.message_type, message.payload))
     }
 }

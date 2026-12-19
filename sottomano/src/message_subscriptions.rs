@@ -185,12 +185,12 @@ async fn served_desktop_bus(
     connection: zbus::Connection,
 ) -> zbus::Result<impl Stream<Item = zbus::Result<Message>>> {
     use iced::futures::{StreamExt, stream};
-    let (bus_events, signals) = freedesktop_notification_server::serve(connection).await?;
+    let served_bus = freedesktop_notification_server::serve(connection).await?;
     Ok(
         stream::iter([Message::Notification(NotificationMessage::Connected(
-            signals,
+            served_bus.signals,
         ))])
-        .chain(bus_events.map(|bus_event| match bus_event {
+        .chain(served_bus.events.map(|bus_event| match bus_event {
             ServedBusEvent::Notification(server_event) => {
                 Message::Notification(NotificationMessage::from(server_event))
             }

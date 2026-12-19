@@ -130,7 +130,7 @@ impl Measurement {
     fn localized_text(self, locale: Locale) -> String {
         match self.unit {
             DisplayUnit::BytesPerSecond => {
-                let (scaled, prefix) = iec_scaled(self.magnitude());
+                let IecScaled { scaled, prefix } = iec_scaled(self.magnitude());
                 let decimals = if prefix.is_empty() { 0 } else { self.decimals };
                 format!(
                     "{} {prefix}B/s",
@@ -138,7 +138,7 @@ impl Measurement {
                 )
             }
             DisplayUnit::SignedBytesPerMinute => {
-                let (scaled, prefix) = iec_scaled(self.magnitude().abs());
+                let IecScaled { scaled, prefix } = iec_scaled(self.magnitude().abs());
                 let decimals = if prefix.is_empty() { 0 } else { self.decimals };
                 format!(
                     "{}{} {prefix}{}",
@@ -375,7 +375,7 @@ impl Quantity {
             Quantity::CompactCount(count) => compact_count_text(count),
             Quantity::InformationSize(size) => {
                 #[allow(clippy::cast_precision_loss)]
-                let (scaled, prefix) = iec_scaled(size.as_u64() as f64);
+                let IecScaled { scaled, prefix } = iec_scaled(size.as_u64() as f64);
                 let decimals = u8::from(!prefix.is_empty());
                 format!("{} {prefix}B", localized_decimal(scaled, decimals, locale))
             }
@@ -384,17 +384,29 @@ impl Quantity {
     }
 }
 
-fn iec_scaled(magnitude: f64) -> (f64, &'static str) {
+#[derive(Clone, Copy)]
+struct IecScaled {
+    scaled: f64,
+    prefix: &'static str,
+}
+
+fn iec_scaled(magnitude: f64) -> IecScaled {
     IEC_PREFIXES
         .iter()
         .scan(magnitude, |remaining, prefix| {
             let current = *remaining;
             *remaining /= IEC_STEP;
-            Some((current, *prefix))
+            Some(IecScaled {
+                scaled: current,
+                prefix,
+            })
         })
-        .take_while(|(scaled, prefix)| prefix.is_empty() || *scaled >= 1.0)
+        .take_while(|step| step.prefix.is_empty() || step.scaled >= 1.0)
         .last()
-        .unwrap_or((magnitude, ""))
+        .unwrap_or(IecScaled {
+            scaled: magnitude,
+            prefix: "",
+        })
 }
 
 thread_local! {

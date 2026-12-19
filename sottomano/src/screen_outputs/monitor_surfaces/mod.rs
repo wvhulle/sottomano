@@ -80,18 +80,10 @@ struct ToastSurfaceChanges {
     missing_outputs: Vec<String>,
 }
 
-fn output_surfaces<'outputs>(
-    surfaces: impl Iterator<Item = (Id, &'outputs str)>,
-) -> Vec<OutputSurface<'outputs>> {
-    surfaces
-        .map(|(surface, output)| OutputSurface { surface, output })
-        .collect()
-}
-
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-struct OutputSurface<'outputs> {
-    surface: Id,
-    output: &'outputs str,
+pub struct OutputSurface<'outputs> {
+    pub surface: Id,
+    pub output: &'outputs str,
 }
 
 fn toast_surface_changes(
@@ -192,18 +184,24 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
         self.reserve()
     }
 
-    pub fn panels(&self) -> impl Iterator<Item = (Id, &str)> {
+    pub fn panels(&self) -> impl Iterator<Item = OutputSurface<'_>> {
         self.surfaces
             .iter()
             .filter(|(_, surface)| surface.role == SurfaceRole::Panel)
-            .map(|(&id, surface)| (id, surface.output.as_str()))
+            .map(|(&id, surface)| OutputSurface {
+                surface: id,
+                output: surface.output.as_str(),
+            })
     }
 
-    pub fn notification_toast_surfaces(&self) -> impl Iterator<Item = (Id, &str)> {
+    pub fn notification_toast_surfaces(&self) -> impl Iterator<Item = OutputSurface<'_>> {
         self.surfaces
             .iter()
             .filter(|(_, surface)| surface.role == SurfaceRole::NotificationToasts)
-            .map(|(&id, surface)| (id, surface.output.as_str()))
+            .map(|(&id, surface)| OutputSurface {
+                surface: id,
+                output: surface.output.as_str(),
+            })
     }
 
     #[must_use]
@@ -219,8 +217,8 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
             Position::Top | Position::Bottom => self.config.desktop_panels.height,
             Position::Left => self
                 .panels()
-                .find(|(_, panel_output)| *panel_output == output)
-                .and_then(|(panel, _)| self.sidebar_widths.get(&panel).copied())
+                .find(|panel| panel.output == output)
+                .and_then(|panel| self.sidebar_widths.get(&panel.surface).copied())
                 .unwrap_or_default(),
         };
         if thickness <= 0.0 {
@@ -303,7 +301,7 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
     pub fn reconcile_overlay_surfaces(&mut self) -> Task<Message> {
         let panel_surfaces: BTreeMap<String, Id> = self
             .panels()
-            .map(|(surface, output)| (output.to_owned(), surface))
+            .map(|panel| (panel.output.to_owned(), panel.surface))
             .collect();
         let hover_card_surfaces = self
             .hover_card
@@ -329,8 +327,8 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
             orphaned_surfaces,
             missing_outputs,
         } = toast_surface_changes(
-            &output_surfaces(self.panels()),
-            &output_surfaces(self.notification_toast_surfaces()),
+            &self.panels().collect::<Vec<_>>(),
+            &self.notification_toast_surfaces().collect::<Vec<_>>(),
         );
         let closes: Vec<Task<Message>> = orphaned_surfaces
             .into_iter()

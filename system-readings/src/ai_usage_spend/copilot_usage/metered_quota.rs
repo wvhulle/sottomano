@@ -72,7 +72,7 @@ impl CopilotMetered {
         key: OnBus<SystemBus, PathBuf>,
     ) -> Result<Self, Error> {
         let info = user_info(&http_client, &key.inputs).await?;
-        let (snapshot, label) = info.metered_quota().ok_or(Error::NoQuota)?;
+        let MeteredQuota { snapshot, label } = info.metered_quota().ok_or(Error::NoQuota)?;
         Ok(CopilotMetered {
             plan: info.plan(),
             quota: label.to_owned(),
@@ -85,26 +85,42 @@ impl CopilotMetered {
     }
 }
 
+struct MeteredQuota<'snapshot> {
+    snapshot: &'snapshot QuotaSnapshot,
+    label: &'static str,
+}
+
 impl UserInfo {
-    fn metered_quota(&self) -> Option<(&QuotaSnapshot, &'static str)> {
+    fn metered_quota(&self) -> Option<MeteredQuota<'_>> {
         let snapshots = self.quota_snapshots.as_ref()?;
-        usable(snapshots.premium_interactions.as_ref(), "Premium requests")
-            .or_else(|| usable(snapshots.chat.as_ref(), "Chat"))
+        snapshots
+            .premium_interactions
+            .as_ref()
+            .filter(|snapshot| snapshot.has_usable_quota())
+            .map(|snapshot| MeteredQuota {
+                snapshot,
+                label: "Premium requests",
+            })
+            .or_else(|| {
+                snapshots
+                    .chat
+                    .as_ref()
+                    .filter(|snapshot| snapshot.has_usable_quota())
+                    .map(|snapshot| MeteredQuota {
+                        snapshot,
+                        label: "Chat",
+                    })
+            })
     }
 }
 
 impl QuotaSnapshot {
+    fn has_usable_quota(&self) -> bool {
+        self.has_quota && self.entitlement > 0
+    }
+
     #[allow(clippy::cast_precision_loss)]
     fn used(&self) -> f64 {
         self.entitlement as f64 - self.quota_remaining
     }
-}
-
-fn usable<'snapshot>(
-    snapshot: Option<&'snapshot QuotaSnapshot>,
-    label: &'static str,
-) -> Option<(&'snapshot QuotaSnapshot, &'static str)> {
-    snapshot
-        .filter(|snap| snap.has_quota && snap.entitlement > 0)
-        .map(|snap| (snap, label))
 }

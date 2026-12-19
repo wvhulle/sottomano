@@ -95,30 +95,35 @@ fn read_swap_activity(
         pages_in: page_counter("pswpin")?,
         pages_out: page_counter("pswpout")?,
     };
-    let (paged_in_per_second, paged_out_per_second) = previous
-        .map_or((ByteSize::b(0), ByteSize::b(0)), |earlier| {
-            paging_rates(earlier, current, page_size())
-        });
+    let rates = previous.map_or(PagingRates::default(), |earlier| {
+        paging_rates(earlier, current, page_size())
+    });
     *previous = Some(current);
     Ok(SwapActivity {
         swap,
-        paged_in_per_second,
-        paged_out_per_second,
+        paged_in_per_second: rates.paged_in_per_second,
+        paged_out_per_second: rates.paged_out_per_second,
     })
+}
+
+#[derive(Default)]
+struct PagingRates {
+    paged_in_per_second: ByteSize,
+    paged_out_per_second: ByteSize,
 }
 
 fn paging_rates(
     earlier: SwappedPageCounters,
     later: SwappedPageCounters,
     page_bytes: u64,
-) -> (ByteSize, ByteSize) {
+) -> PagingRates {
     let elapsed_seconds = later
         .sampled_at
         .checked_duration_since(earlier.sampled_at)
         .expect("the earlier paging counters were sampled first")
         .as_secs_f64();
     if elapsed_seconds <= 0.0 {
-        return (ByteSize::b(0), ByteSize::b(0));
+        return PagingRates::default();
     }
     let bytes_per_second = |pages_before: u64, pages_after: u64| {
         let swapped_bytes = pages_after
@@ -127,10 +132,10 @@ fn paging_rates(
             * page_bytes;
         ByteSize::b((swapped_bytes as f64 / elapsed_seconds) as u64)
     };
-    (
-        bytes_per_second(earlier.pages_in, later.pages_in),
-        bytes_per_second(earlier.pages_out, later.pages_out),
-    )
+    PagingRates {
+        paged_in_per_second: bytes_per_second(earlier.pages_in, later.pages_in),
+        paged_out_per_second: bytes_per_second(earlier.pages_out, later.pages_out),
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]

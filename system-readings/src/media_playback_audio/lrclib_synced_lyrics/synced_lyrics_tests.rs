@@ -1,15 +1,5 @@
 use super::*;
 
-fn line_texts(track_lyrics: &TrackLyrics) -> Vec<(f64, &str)> {
-    let TrackLyrics::Synced(timed_lines) = track_lyrics else {
-        return Vec::new();
-    };
-    timed_lines
-        .iter()
-        .map(|timed_line| (timed_line.starts_at.as_secs_f64(), timed_line.text.as_str()))
-        .collect()
-}
-
 #[test]
 fn current_line_is_the_last_one_that_has_started() {
     let track_lyrics = TrackLyrics::synced_from_lrc("[00:10.00]first\n[00:20.00]second");
@@ -44,10 +34,14 @@ fn search_fallback_picks_the_synced_version_closest_in_length() {
         ]"#,
     )
     .expect("the search results parse");
-    assert_eq!(
-        line_texts(&closest_search_match(candidate_records, &query)),
-        [(1.0, "grace version")]
-    );
+    let TrackLyrics::Synced(timed_lines) = closest_search_match(candidate_records, &query) else {
+        panic!("the closest match has synced lyrics");
+    };
+    let [only_line] = timed_lines.as_slice() else {
+        panic!("the closest match has one line");
+    };
+    assert_eq!(only_line.starts_at, Duration::from_secs(1));
+    assert_eq!(only_line.text, "grace version");
     assert_eq!(
         closest_search_match(Vec::new(), &query),
         TrackLyrics::Missing

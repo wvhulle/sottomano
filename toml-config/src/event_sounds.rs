@@ -53,24 +53,48 @@ impl Default for PowerSounds {
     }
 }
 
+#[derive(Debug, Clone, Copy)]
+pub struct NamedEventSound<'sounds> {
+    pub key: &'static str,
+    pub sound: &'sounds EventSound,
+}
+
 impl PresenceSounds {
     #[must_use]
-    pub fn named_sounds(&self) -> [(&'static str, &EventSound); 2] {
+    pub fn named_sounds(&self) -> [NamedEventSound<'_>; 2] {
         [
-            ("appeared", &self.appeared),
-            ("disappeared", &self.disappeared),
+            NamedEventSound {
+                key: "appeared",
+                sound: &self.appeared,
+            },
+            NamedEventSound {
+                key: "disappeared",
+                sound: &self.disappeared,
+            },
         ]
     }
 }
 
 impl PowerSounds {
     #[must_use]
-    pub fn named_sounds(&self) -> [(&'static str, &EventSound); 4] {
+    pub fn named_sounds(&self) -> [NamedEventSound<'_>; 4] {
         [
-            ("plugged", &self.plugged),
-            ("unplugged", &self.unplugged),
-            ("low", &self.low),
-            ("critical", &self.critical),
+            NamedEventSound {
+                key: "plugged",
+                sound: &self.plugged,
+            },
+            NamedEventSound {
+                key: "unplugged",
+                sound: &self.unplugged,
+            },
+            NamedEventSound {
+                key: "low",
+                sound: &self.low,
+            },
+            NamedEventSound {
+                key: "critical",
+                sound: &self.critical,
+            },
         ]
     }
 }

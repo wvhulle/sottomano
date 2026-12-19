@@ -116,7 +116,12 @@ impl DeferredArm {
     }
 }
 
-fn nearest_existing_ancestor(path: &Path) -> Option<(PathBuf, OsString)> {
+struct MissingBelowAncestor {
+    existing_ancestor: PathBuf,
+    first_missing: OsString,
+}
+
+fn nearest_existing_ancestor(path: &Path) -> Option<MissingBelowAncestor> {
     let components: Vec<_> = path.components().collect();
     for missing_prefix in (1..=components.len()).rev() {
         let existing_ancestor: PathBuf = components[..missing_prefix].iter().copied().collect();
@@ -125,7 +130,10 @@ fn nearest_existing_ancestor(path: &Path) -> Option<(PathBuf, OsString)> {
         }
         return components
             .get(missing_prefix)
-            .map(|component| (existing_ancestor, component.as_os_str().to_os_string()));
+            .map(|component| MissingBelowAncestor {
+                existing_ancestor,
+                first_missing: component.as_os_str().to_os_string(),
+            });
     }
     None
 }
@@ -239,12 +247,12 @@ fn arm(
             descriptor,
             entry_filter: target.entry_filter(),
         });
-    } else if let Some((existing_ancestor, first_missing)) = nearest_existing_ancestor(&directory)
-        && let Ok(descriptor) = watches.add(&existing_ancestor, relinking_events())
+    } else if let Some(missing_below) = nearest_existing_ancestor(&directory)
+        && let Ok(descriptor) = watches.add(&missing_below.existing_ancestor, relinking_events())
     {
         deferred.push(DeferredArm {
             descriptor,
-            name: first_missing,
+            name: missing_below.first_missing,
             arms_target: target.clone(),
         });
     }

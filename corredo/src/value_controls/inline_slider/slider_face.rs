@@ -198,7 +198,7 @@ impl<Message> Widget<Message, Theme, iced::Renderer> for SliderFace {
         .into_iter()
         .flat_map(|(segment_start, segment_end, color)| {
             without_gap(segment_start, segment_end, lagging_gap.clone())
-                .map(move |(piece_start, piece_end)| (piece_start, piece_end, color))
+                .map(move |piece| (piece.start, piece.end, color))
         })
         .for_each(|(piece_start, piece_end, color)| {
             HorizontalCapsuleQuad {
@@ -232,11 +232,11 @@ fn without_gap(
     segment_start: f32,
     segment_end: f32,
     gap: Range<f32>,
-) -> impl Iterator<Item = (f32, f32)> {
+) -> impl Iterator<Item = Range<f32>> {
     [
-        (segment_start, segment_end.min(gap.start)),
-        (segment_start.max(gap.end), segment_end),
+        segment_start..segment_end.min(gap.start),
+        segment_start.max(gap.end)..segment_end,
     ]
     .into_iter()
-    .filter(|(piece_start, piece_end)| piece_end > piece_start)
+    .filter(|piece| !piece.is_empty())
 }

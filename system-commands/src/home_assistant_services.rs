@@ -15,48 +15,65 @@ pub enum EntityServiceCall {
     SetLevel { kind: LevelKind, value: f32 },
 }
 
-fn service_request(
-    entity_id: &str,
-    service_call: EntityServiceCall,
-) -> (&str, &'static str, Value) {
+struct ServiceRequest<'entity> {
+    domain: &'entity str,
+    service: &'static str,
+    data: Value,
+}
+
+fn service_request(entity_id: &str, service_call: EntityServiceCall) -> ServiceRequest<'_> {
     match service_call {
-        EntityServiceCall::Toggle => ("homeassistant", "toggle", json!({})),
-        EntityServiceCall::Trigger(TriggerKind::Scene) => ("scene", "turn_on", json!({})),
-        EntityServiceCall::Trigger(TriggerKind::Script) => ("script", "turn_on", json!({})),
-        EntityServiceCall::Trigger(TriggerKind::Button) => {
-            (entity_domain(entity_id), "press", json!({}))
-        }
+        EntityServiceCall::Toggle => ServiceRequest {
+            domain: "homeassistant",
+            service: "toggle",
+            data: json!({}),
+        },
+        EntityServiceCall::Trigger(TriggerKind::Scene) => ServiceRequest {
+            domain: "scene",
+            service: "turn_on",
+            data: json!({}),
+        },
+        EntityServiceCall::Trigger(TriggerKind::Script) => ServiceRequest {
+            domain: "script",
+            service: "turn_on",
+            data: json!({}),
+        },
+        EntityServiceCall::Trigger(TriggerKind::Button) => ServiceRequest {
+            domain: entity_domain(entity_id),
+            service: "press",
+            data: json!({}),
+        },
         EntityServiceCall::SetLevel { kind, value } => match kind {
-            LevelKind::LightBrightness => (
-                "light",
-                "turn_on",
-                json!({ "brightness_pct": value.round() }),
-            ),
-            LevelKind::FanSpeed => (
-                "fan",
-                "set_percentage",
-                json!({ "percentage": value.round() }),
-            ),
-            LevelKind::CoverPosition => (
-                "cover",
-                "set_cover_position",
-                json!({ "position": value.round() }),
-            ),
-            LevelKind::TargetTemperature => (
-                "climate",
-                "set_temperature",
-                json!({ "temperature": value }),
-            ),
-            LevelKind::MediaVolume => (
-                "media_player",
-                "volume_set",
-                json!({ "volume_level": value / 100.0 }),
-            ),
-            LevelKind::NumberValue => (
-                entity_domain(entity_id),
-                "set_value",
-                json!({ "value": value }),
-            ),
+            LevelKind::LightBrightness => ServiceRequest {
+                domain: "light",
+                service: "turn_on",
+                data: json!({ "brightness_pct": value.round() }),
+            },
+            LevelKind::FanSpeed => ServiceRequest {
+                domain: "fan",
+                service: "set_percentage",
+                data: json!({ "percentage": value.round() }),
+            },
+            LevelKind::CoverPosition => ServiceRequest {
+                domain: "cover",
+                service: "set_cover_position",
+                data: json!({ "position": value.round() }),
+            },
+            LevelKind::TargetTemperature => ServiceRequest {
+                domain: "climate",
+                service: "set_temperature",
+                data: json!({ "temperature": value }),
+            },
+            LevelKind::MediaVolume => ServiceRequest {
+                domain: "media_player",
+                service: "volume_set",
+                data: json!({ "volume_level": value / 100.0 }),
+            },
+            LevelKind::NumberValue => ServiceRequest {
+                domain: entity_domain(entity_id),
+                service: "set_value",
+                data: json!({ "value": value }),
+            },
         },
     }
 }
@@ -67,7 +84,11 @@ pub async fn call_entity_service(
     service_call: EntityServiceCall,
 ) -> Result<(), AuthenticatedFetchError> {
     let access_token = read_secret(&login.access_token)?;
-    let (domain, service, mut service_data) = service_request(&entity_id, service_call);
+    let ServiceRequest {
+        domain,
+        service,
+        data: mut service_data,
+    } = service_request(&entity_id, service_call);
     let service_url = format!(
         "{}/api/services/{domain}/{service}",
         login.server_url.trim_end_matches('/')

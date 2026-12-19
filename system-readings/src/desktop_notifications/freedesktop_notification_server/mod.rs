@@ -219,12 +219,14 @@ impl NotificationServer {
     ) -> zbus::Result<()>;
 }
 
+pub struct ServedNotificationBus<BusEvents> {
+    pub events: BusEvents,
+    pub signals: NotificationSignals,
+}
+
 pub async fn serve(
     connection: Connection,
-) -> zbus::Result<(
-    impl Stream<Item = ServedBusEvent> + Send,
-    NotificationSignals,
-)> {
+) -> zbus::Result<ServedNotificationBus<impl Stream<Item = ServedBusEvent> + Send>> {
     let (event_sender, event_receiver) = mpsc::channel(256);
     let (shell_event_sender, shell_event_receiver) = mpsc::channel(256);
     let bus_proxy = Arc::new(OnceCell::new());
@@ -342,7 +344,7 @@ pub async fn serve(
             peers_left,
         ),
     ));
-    Ok((events, signals))
+    Ok(ServedNotificationBus { events, signals })
 }
 
 async fn departed_bus_peers(

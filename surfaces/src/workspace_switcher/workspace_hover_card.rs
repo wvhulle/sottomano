@@ -84,17 +84,20 @@ fn workspace_arrangement(
     WorkspaceArrangement::ScreenGeometry {
         tiles: screen_offsets(windows)
             .into_iter()
-            .map(|(window, offset)| PlacedPreviewTile {
-                tile: tile(window),
-                offset,
+            .map(|screen_offset| PlacedPreviewTile {
+                tile: tile(screen_offset.window),
+                offset: screen_offset.offset,
             })
             .collect(),
     }
 }
 
-fn screen_offsets(
-    windows: &[workspace_window_snapshot::WinEntry],
-) -> Vec<(&workspace_window_snapshot::WinEntry, Vector)> {
+struct ScreenOffset<'windows> {
+    window: &'windows workspace_window_snapshot::WinEntry,
+    offset: Vector,
+}
+
+fn screen_offsets(windows: &[workspace_window_snapshot::WinEntry]) -> Vec<ScreenOffset<'_>> {
     let positioned: Vec<_> = windows
         .iter()
         .filter_map(|window| match window.layout.placement {
@@ -115,12 +118,12 @@ fn screen_offsets(
         .fold(f64::INFINITY, f64::min);
     positioned
         .into_iter()
-        .map(|(window, horizontal, vertical)| {
-            let offset = Vector::new(
+        .map(|(window, horizontal, vertical)| ScreenOffset {
+            window,
+            offset: Vector::new(
                 (horizontal - leftmost_edge) as f32,
                 (vertical - topmost_edge) as f32,
-            );
-            (window, offset)
+            ),
         })
         .collect()
 }

@@ -50,6 +50,11 @@ pub struct HoverCardTransition<Snapshot> {
     stage: Stage<Snapshot>,
 }
 
+pub struct ShownTargetOnOutput<'transition> {
+    pub target: &'transition HoverTarget,
+    pub output: &'transition str,
+}
+
 impl<Snapshot> Default for HoverCardTransition<Snapshot> {
     fn default() -> Self {
         Self { stage: Stage::Idle }
@@ -144,14 +149,16 @@ impl<Snapshot> HoverCardTransition<Snapshot> {
     }
 
     #[must_use]
-    pub fn shown_target_on_output(&self) -> Option<(&HoverTarget, &str)> {
+    pub fn shown_target_on_output(&self) -> Option<ShownTargetOnOutput<'_>> {
         match &self.stage {
-            Stage::Showing { current, .. } => {
-                Some((&current.target, current.placement.output.as_str()))
-            }
-            Stage::Hiding { previous, .. } => {
-                Some((&previous.target, previous.placement.output.as_str()))
-            }
+            Stage::Showing { current, .. } => Some(ShownTargetOnOutput {
+                target: &current.target,
+                output: current.placement.output.as_str(),
+            }),
+            Stage::Hiding { previous, .. } => Some(ShownTargetOnOutput {
+                target: &previous.target,
+                output: previous.placement.output.as_str(),
+            }),
             Stage::Idle => None,
         }
     }

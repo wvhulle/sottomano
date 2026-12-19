@@ -89,12 +89,16 @@ impl WindowList {
     ) {
         compositor
             .active_workspace_ids_by_output()
-            .for_each(|(output, workspace_id)| {
+            .for_each(|active| {
                 let arrived = ShownWorkspace {
-                    workspace_id,
-                    workspace_index: workspace_index(compositor, output, workspace_id),
+                    workspace_id: active.workspace_id,
+                    workspace_index: workspace_index(
+                        compositor,
+                        active.output,
+                        active.workspace_id,
+                    ),
                 };
-                self.observe_output(output, arrived, clock.instant, slide_duration);
+                self.observe_output(active.output, arrived, clock.instant, slide_duration);
             });
     }
 

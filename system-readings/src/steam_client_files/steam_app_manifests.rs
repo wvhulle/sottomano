@@ -110,7 +110,7 @@ pub fn library_folder_paths(steam_root: &SteamRoot) -> Result<Vec<PathBuf>, Stea
     let folders = required_block(&document, &library_file, "libraryfolders")?;
     Ok(folders
         .blocks()
-        .filter_map(|(_, folder)| folder.text("path").map(PathBuf::from))
+        .filter_map(|folder| folder.text("path").map(PathBuf::from))
         .collect())
 }
 

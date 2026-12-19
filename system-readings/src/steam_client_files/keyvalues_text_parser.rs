@@ -16,7 +16,13 @@ pub enum KeyValuesValue {
 
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct KeyValuesBlock {
-    pub entries: Vec<(String, KeyValuesValue)>,
+    pub entries: Vec<KeyValuesEntry>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct KeyValuesEntry {
+    pub key: String,
+    pub value: KeyValuesValue,
 }
 
 #[derive(Debug, Clone, thiserror::Error)]
@@ -42,8 +48,8 @@ impl KeyValuesBlock {
     ) -> impl Iterator<Item = &'block KeyValuesValue> + use<'block, 'key> {
         self.entries
             .iter()
-            .filter(move |(entry_key, _)| entry_key.eq_ignore_ascii_case(key))
-            .map(|(_, value)| value)
+            .filter(move |entry| entry.key.eq_ignore_ascii_case(key))
+            .map(|entry| &entry.value)
     }
 
     #[must_use]
@@ -76,17 +82,10 @@ impl KeyValuesBlock {
             .ok()
     }
 
-    pub fn blocks(&self) -> impl Iterator<Item = (&str, &KeyValuesBlock)> {
-        self.entries.iter().filter_map(|(key, value)| match value {
-            KeyValuesValue::Block(block) => Some((key.as_str(), block)),
+    pub fn blocks(&self) -> impl Iterator<Item = &KeyValuesBlock> {
+        self.entries.iter().filter_map(|entry| match &entry.value {
+            KeyValuesValue::Block(block) => Some(block),
             KeyValuesValue::Text(_) => None,
-        })
-    }
-
-    pub fn texts(&self) -> impl Iterator<Item = (&str, &str)> {
-        self.entries.iter().filter_map(|(key, value)| match value {
-            KeyValuesValue::Text(text) => Some((key.as_str(), text.as_str())),
-            KeyValuesValue::Block(_) => None,
         })
     }
 }
@@ -151,11 +150,12 @@ fn entry_value(input: &mut &str) -> ModalResult<KeyValuesValue> {
     .parse_next(input)
 }
 
-fn block_entry(input: &mut &str) -> ModalResult<(String, KeyValuesValue)> {
+fn block_entry(input: &mut &str) -> ModalResult<KeyValuesEntry> {
     (
         preceded(insignificant, token_text),
         preceded(insignificant, entry_value),
     )
+        .map(|(key, value)| KeyValuesEntry { key, value })
         .parse_next(input)
 }
 

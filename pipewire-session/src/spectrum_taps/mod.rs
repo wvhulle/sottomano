@@ -71,10 +71,10 @@ impl AudioGraph {
             });
         let recording_targets = graph
             .microphone_recordings()
-            .filter(|(_, recording)| recording.stream.levels.mute_state == MuteState::Audible)
-            .map(|(id, recording)| {
+            .filter(|recording| recording.stream.levels.mute_state == MuteState::Audible)
+            .map(|recording| {
                 (
-                    id,
+                    recording.stream_node,
                     CapturedStream {
                         serial: recording.source_serial,
                         process: recording.process,

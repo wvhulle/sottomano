@@ -46,12 +46,17 @@ pub(crate) struct CalloutLayout {
     pub leaders: Vec<LeaderLine>,
 }
 
+struct StackedCallout {
+    anchor_index: usize,
+    top: f32,
+}
+
 fn stacked_tops(
     model: ControllerModel,
     anchors: &[DiagramAnchor],
     side: CalloutSide,
     metrics: DiagramMetrics,
-) -> Vec<(usize, f32)> {
+) -> Vec<StackedCallout> {
     let desired_top = |anchor: DiagramAnchor| {
         anchor_point(model, anchor).y * metrics.scale - metrics.row_height / 2.0
     };
@@ -89,7 +94,10 @@ fn stacked_tops(
             block
                 .into_iter()
                 .enumerate()
-                .map(move |(offset, index)| (index, top + offset as f32 * pitch))
+                .map(move |(offset, anchor_index)| StackedCallout {
+                    anchor_index,
+                    top: top + offset as f32 * pitch,
+                })
         })
         .collect()
 }
@@ -105,8 +113,8 @@ pub(crate) fn callout_layout(
     );
     let mut tops = vec![0.0; anchors.len()];
     for side in [CalloutSide::Left, CalloutSide::Right] {
-        for (index, top) in stacked_tops(model, anchors, side, metrics) {
-            tops[index] = top;
+        for stacked in stacked_tops(model, anchors, side, metrics) {
+            tops[stacked.anchor_index] = stacked.top;
         }
     }
     let art_width = body.width + 2.0 * metrics.gutter;

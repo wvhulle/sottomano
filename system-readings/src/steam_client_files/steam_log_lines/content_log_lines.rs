@@ -105,10 +105,16 @@ fn state_changed(input: &mut &str) -> Result<ContentLogLine> {
         .parse_next(input)
 }
 
+struct ByteFraction {
+    done: u64,
+    total: u64,
+}
+
 fn byte_fraction<'input>(
     label: &'static str,
-) -> impl Parser<&'input str, (u64, u64), ContextError> {
+) -> impl Parser<&'input str, ByteFraction, ContextError> {
     preceded((label, ' '), separated_pair(dec_uint, '/', dec_uint))
+        .map(|(done, total)| ByteFraction { done, total })
 }
 
 fn update_started(input: &mut &str) -> Result<ContentLogLine> {
@@ -123,11 +129,17 @@ fn update_started(input: &mut &str) -> Result<ContentLogLine> {
         .map(
             |(
                 app_id,
-                (downloaded_bytes, download_total_bytes),
+                ByteFraction {
+                    done: downloaded_bytes,
+                    total: download_total_bytes,
+                },
                 _,
                 _,
                 _,
-                (staged_bytes, stage_total_bytes),
+                ByteFraction {
+                    done: staged_bytes,
+                    total: stage_total_bytes,
+                },
             )| {
                 ContentLogLine::UpdateStarted {
                     app_id,

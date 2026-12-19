@@ -1,0 +1,16 @@
+id: tuple-return-type
+valid:
+  - "fn extent() -> Extent { todo!() }"
+  - "fn nothing() -> () {}"
+  - "impl Iterator for Pairs { type Item = (u8, u8); fn next(&mut self) -> Option<(u8, u8)> { None } }"
+  - "fn boot() -> (Self, Task<Message>) { todo!() }"
+  - "async fn next_update(self) -> Option<(Update, Self)> { None }"
+  - "#[proxy(interface = \"org.freedesktop.login1.Session\")]\ntrait Session { fn user(&self) -> zbus::Result<(u32, OwnedObjectPath)>; }"
+  - "async fn next_watched_home(step: WatchStep) -> Option<(Result<Home, Failure>, WatchStep)> { None }"
+invalid:
+  - "fn usable(snapshot: Snapshot, label: &'static str) -> Option<(Snapshot, &'static str)> { None }"
+  - "async fn next_home(step: WatchStep) -> Option<(Home, Failure)> { None }"
+  - "fn entry(input: &mut &str) -> ModalResult<(String, Value)> { todo!() }"
+  - "fn extent() -> (u32, u32) { (1, 2) }"
+  - "fn split(text: &str) -> Option<(String, String)> { None }"
+  - "fn pairs(&self) -> impl Iterator<Item = (u8, u8)> { todo!() }"

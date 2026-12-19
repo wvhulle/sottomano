@@ -39,7 +39,7 @@ use sottomano_surfaces::{
 use sottomano_system_readings::{
     Source,
     cpu_memory_compute::memory_growth_trend::{
-        ExhaustionProjection, GrowingMemoryProcess, GrowingProcesses, MemoryGrowth,
+        ExhaustionProjection, GrowingProcesses, MemoryGrowth,
         MemoryUsageTrend,
     },
 };
@@ -76,13 +76,6 @@ fn near_exhaustion(growth: &MemoryGrowth) -> Option<Duration> {
     }
 }
 
-fn growing_process_row(process: &GrowingMemoryProcess, locale: Locale) -> (String, String) {
-    (
-        process.name.clone(),
-        Quantity::size_change_per_minute(process.growth_rate).localized_text(locale),
-    )
-}
-
 fn memory_growth_alert<Message>(growth: &MemoryGrowth, locale: Locale) -> NodeAlert<Message> {
     NodeAlert::from(growth.filling_severity())
         .limited_by(Crossing::Below, &growth.filling_limits, |remaining| {
@@ -99,12 +92,12 @@ fn growth_toast_body(growth: &MemoryGrowth, locale: Locale) -> ToastBody {
         .map(|remaining| ("Full in".to_owned(), duration_text(remaining, locale)));
     let body_rows: Vec<(String, String)> = exhaustion_indicator
         .into_iter()
-        .chain(
-            growth
-                .growing_processes
-                .iter()
-                .map(|process| growing_process_row(process, locale)),
-        )
+        .chain(growth.growing_processes.iter().map(|process| {
+            (
+                process.name.clone(),
+                Quantity::size_change_per_minute(process.growth_rate).localized_text(locale),
+            )
+        }))
         .collect();
     if body_rows.is_empty() {
         return ToastBody::Bodiless;

@@ -55,17 +55,37 @@ fn balanced_span(length: Duration, smallest_unit: Unit) -> Result<Span, jiff::Er
     Span::try_from(length)?.round(rounding)
 }
 
-fn largest_unit_count(span: Span) -> (Unit, i64) {
+struct LargestUnitCount {
+    unit: Unit,
+    count: i64,
+}
+
+fn largest_unit_count(span: Span) -> LargestUnitCount {
     if span.get_days() != 0 {
-        (Unit::Day, i64::from(span.get_days()))
+        LargestUnitCount {
+            unit: Unit::Day,
+            count: i64::from(span.get_days()),
+        }
     } else if span.get_hours() != 0 {
-        (Unit::Hour, i64::from(span.get_hours()))
+        LargestUnitCount {
+            unit: Unit::Hour,
+            count: i64::from(span.get_hours()),
+        }
     } else if span.get_minutes() != 0 {
-        (Unit::Minute, span.get_minutes())
+        LargestUnitCount {
+            unit: Unit::Minute,
+            count: span.get_minutes(),
+        }
     } else if span.get_seconds() != 0 {
-        (Unit::Second, span.get_seconds())
+        LargestUnitCount {
+            unit: Unit::Second,
+            count: span.get_seconds(),
+        }
     } else {
-        (Unit::Millisecond, span.get_milliseconds())
+        LargestUnitCount {
+            unit: Unit::Millisecond,
+            count: span.get_milliseconds(),
+        }
     }
 }
 
@@ -81,10 +101,8 @@ fn next_smaller_unit(unit: Unit) -> Unit {
 #[must_use]
 pub fn duration_text(length: impl LengthOfTime, locale: Locale) -> String {
     let length = length.elapsed_length();
-    let two_largest_units = balanced_span(length, Unit::Millisecond).and_then(|span| {
-        let (largest_unit, _) = largest_unit_count(span);
-        balanced_span(length, next_smaller_unit(largest_unit))
-    });
+    let two_largest_units = balanced_span(length, Unit::Millisecond)
+        .and_then(|span| balanced_span(length, next_smaller_unit(largest_unit_count(span).unit)));
     match two_largest_units {
         Ok(span) => formatted_span(span, locale),
         Err(error) => error.to_string(),
@@ -199,11 +217,11 @@ fn relative_text(locale: Locale, unit: Unit, numeric: Numeric, value: Decimal) -
 #[must_use]
 pub fn relative_moment_text(at: DateTime<Utc>, now: DateTime<Utc>, locale: Locale) -> String {
     let offset = at - now;
-    let (unit, unit_count) = match balanced_span(offset.abs().elapsed_length(), Unit::Second) {
+    let largest = match balanced_span(offset.abs().elapsed_length(), Unit::Second) {
         Ok(span) => largest_unit_count(span),
         Err(error) => return error.to_string(),
     };
-    let numeric = if unit_count == 0 {
+    let numeric = if largest.count == 0 {
         Numeric::Auto
     } else {
         Numeric::Always
@@ -215,9 +233,9 @@ pub fn relative_moment_text(at: DateTime<Utc>, now: DateTime<Utc>, locale: Local
     };
     relative_text(
         locale,
-        unit,
+        largest.unit,
         numeric,
-        Decimal::from(unit_count).with_sign(direction),
+        Decimal::from(largest.count).with_sign(direction),
     )
 }
 

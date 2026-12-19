@@ -195,15 +195,13 @@ impl<Snapshot> PopupSlot<Snapshot> {
     pub fn shows_target_on(&self, output: &str, target: &HoverTarget) -> bool {
         self.transition
             .shown_target_on_output()
-            .is_some_and(|(shown_target, shown_output)| {
-                shown_output == output && shown_target == target
-            })
+            .is_some_and(|shown| shown.output == output && shown.target == target)
     }
 
     #[must_use]
     pub fn shown_anchor(&self, anchors: &LaidOutAnchors) -> Option<Rectangle> {
-        let (target, output) = self.transition.shown_target_on_output()?;
-        anchors.anchor_bounds(output, target)
+        let shown = self.transition.shown_target_on_output()?;
+        anchors.anchor_bounds(shown.output, shown.target)
     }
 
     #[must_use]
