@@ -1,5 +1,7 @@
 [workspace]
 publish = false
+release = false
+git_tag_name = "{{ package }}-v{{ version }}"
 git_only = true
 semver_check = false
 git_release_type = "prod"
@@ -20,73 +22,38 @@ Merging this pull request into `main` will:
 
 [[package]]
 name = "sottomano"
+release = true
 changelog_path = "CHANGELOG.md"
 git_tag_name = "v{{ version }}"
 git_release_name = "v{{ version }}"
 changelog_include = [
   "corredo",
   "iced_controller_diagram",
-  "sottomano-system-commands",
-  "sottomano-system-readings",
+  "sottomano-app-integration",
+  "sottomano-bottom-end-zone",
+  "sottomano-bottom-start-zone",
+  "sottomano-compositor-model",
+  "sottomano-compositors",
+  "sottomano-ctl",
+  "sottomano-hyprland",
+  "sottomano-niri",
+  "sottomano-panel-menus",
+  "sottomano-panel-nodes",
+  "sottomano-panel-proxy",
   "sottomano-phosphor-icons",
+  "sottomano-pipewire-session",
   "sottomano-simple-icons",
-  "sottomano-toml-config",
-  "sottomano-weather-icons",
-  "sottomano-menus",
   "sottomano-surfaces",
+  "sottomano-sway",
+  "sottomano-system-commands",
+  "sottomano-system-ids",
+  "sottomano-system-readings",
+  "sottomano-toml-config",
+  "sottomano-top-center-zone",
+  "sottomano-top-end-zone",
+  "sottomano-top-start-zone",
+  "sottomano-weather-icons",
 ]
-
-[[package]]
-name = "corredo"
-release = false
-
-[[package]]
-name = "iced_controller_diagram"
-release = false
-
-[[package]]
-name = "sottomano-system-commands"
-release = false
-
-[[package]]
-name = "sottomano-system-readings"
-release = false
-
-[[package]]
-name = "sottomano-phosphor-icons"
-release = false
-
-[[package]]
-name = "sottomano-simple-icons"
-release = false
-
-[[package]]
-name = "sottomano-toml-config"
-release = false
-
-[[package]]
-name = "sottomano-weather-icons"
-release = false
-
-[[package]]
-name = "sottomano-menus"
-release = false
-
-[[package]]
-name = "sottomano-surfaces"
-release = false
-
-[[package]]
-name = "sottomano-widget-scenes"
-release = false
-
-[[package]]
-name = "sottomano-tour-recordings"
-release = false
-
-[[package]]
-name = "xtask"
-release = false
 
 [changelog]
 tag_pattern = "v[0-9].*"
