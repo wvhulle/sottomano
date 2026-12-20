@@ -7,6 +7,10 @@
     {
       pre-commit.settings = {
         package = pkgs.prek;
+        default_stages = [
+          "pre-commit"
+          "pre-push"
+        ];
         hooks = {
           treefmt = {
             enable = true;
