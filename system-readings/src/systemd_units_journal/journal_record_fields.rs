@@ -160,17 +160,6 @@ pub enum JournalPriority {
 }
 
 impl JournalPriority {
-    const MOST_URGENT_FIRST: [Self; 8] = [
-        JournalPriority::Emergency,
-        JournalPriority::Alert,
-        JournalPriority::Critical,
-        JournalPriority::Error,
-        JournalPriority::Warning,
-        JournalPriority::Notice,
-        JournalPriority::Info,
-        JournalPriority::Debug,
-    ];
-
     #[must_use]
     pub fn severity(self) -> Severity {
         match self {
@@ -184,13 +173,26 @@ impl JournalPriority {
     }
 
     pub fn match_this_urgent_or_more(self, journal: &mut Journal) -> io::Result<()> {
-        for (number, priority) in Self::MOST_URGENT_FIRST.into_iter().enumerate() {
-            if priority > self {
-                break;
-            }
-            journal.match_add("PRIORITY", number.to_string())?;
+        (0..=u8::from(self)).try_for_each(|level_number| {
+            journal
+                .match_add("PRIORITY", level_number.to_string())
+                .map(drop)
+        })
+    }
+}
+
+impl From<JournalPriority> for u8 {
+    fn from(priority: JournalPriority) -> Self {
+        match priority {
+            JournalPriority::Emergency => 0,
+            JournalPriority::Alert => 1,
+            JournalPriority::Critical => 2,
+            JournalPriority::Error => 3,
+            JournalPriority::Warning => 4,
+            JournalPriority::Notice => 5,
+            JournalPriority::Info => 6,
+            JournalPriority::Debug => 7,
         }
-        Ok(())
     }
 }
 
@@ -218,10 +220,17 @@ impl FromStr for JournalPriority {
 
     fn from_str(level_text: &str) -> Result<Self, UnknownSyslogLevel> {
         let level_number: u8 = level_text.parse().map_err(UnknownSyslogLevel::NotANumber)?;
-        Self::MOST_URGENT_FIRST
-            .get(usize::from(level_number))
-            .copied()
-            .ok_or(UnknownSyslogLevel::BeyondDebug { level_number })
+        match level_number {
+            0 => Ok(JournalPriority::Emergency),
+            1 => Ok(JournalPriority::Alert),
+            2 => Ok(JournalPriority::Critical),
+            3 => Ok(JournalPriority::Error),
+            4 => Ok(JournalPriority::Warning),
+            5 => Ok(JournalPriority::Notice),
+            6 => Ok(JournalPriority::Info),
+            7 => Ok(JournalPriority::Debug),
+            _ => Err(UnknownSyslogLevel::BeyondDebug { level_number }),
+        }
     }
 }
 

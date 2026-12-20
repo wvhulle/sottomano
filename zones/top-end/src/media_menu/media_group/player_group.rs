@@ -175,13 +175,19 @@ impl PlayerGroup {
             seek_position: SeekPosition {
                 state: unpinnable_state(SEEK_POSITION_NAME),
             },
-            transport_controls: TransportKind::ALL
-                .into_iter()
-                .map(|kind| TransportControl {
-                    kind,
-                    state: row_state(kind.name()),
-                })
-                .collect(),
+            transport_controls: [
+                TransportKind::Shuffle,
+                TransportKind::Previous,
+                TransportKind::PlayOrPause,
+                TransportKind::Next,
+                TransportKind::Loop,
+            ]
+            .into_iter()
+            .map(|kind| TransportControl {
+                kind,
+                state: row_state(kind.name()),
+            })
+            .collect(),
             stop: StopButton {
                 state: row_state(STOP_NAME),
             },

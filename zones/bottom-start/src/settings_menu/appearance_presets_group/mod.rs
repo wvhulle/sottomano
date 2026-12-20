@@ -186,16 +186,21 @@ impl Default for AppearancePresetsGroup {
             IndicatorGroupFamily::AppearancePresets,
         ));
         Self {
-            presets: AppearancePreset::ALL
-                .into_iter()
-                .map(|preset| AppearancePresetRow {
-                    preset,
-                    state: IndicatorState {
-                        pinning: IndicatorPinning::Unpinnable,
-                        ..IndicatorState::from(state.row_key(&NodeName::fixed(preset.name())))
-                    },
-                })
-                .collect(),
+            presets: [
+                AppearancePreset::ClearDark,
+                AppearancePreset::FrostedDark,
+                AppearancePreset::FloatingGlass,
+                AppearancePreset::BrightOffice,
+            ]
+            .into_iter()
+            .map(|preset| AppearancePresetRow {
+                preset,
+                state: IndicatorState {
+                    pinning: IndicatorPinning::Unpinnable,
+                    ..IndicatorState::from(state.row_key(&NodeName::fixed(preset.name())))
+                },
+            })
+            .collect(),
             state,
         }
     }

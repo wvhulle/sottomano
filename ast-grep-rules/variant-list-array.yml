@@ -1,0 +1,37 @@
+id: variant-list-array
+language: rust
+severity: error
+message: "`$NAME` lists the type's own variants by hand."
+labels:
+  NAME:
+    style: primary
+    message: drop the variant list
+note: A hand-kept list of variants drifts from the enum. Iterate what upstream reports, or spell the set out where the value that holds it is built.
+rule:
+  kind: const_item
+  inside:
+    kind: impl_item
+    stopBy: end
+  all:
+    - has:
+        field: name
+        pattern: $NAME
+    - has:
+        field: type
+        kind: array_type
+    - has:
+        field: value
+        kind: array_expression
+        has:
+          regex: ::[A-Z][a-z0-9]
+        not:
+          has:
+            regex: \w
+            not:
+              any:
+                - kind: scoped_identifier
+                  regex: ::[A-Z][a-z0-9]\w*$
+                - kind: call_expression
+                  has:
+                    field: function
+                    regex: ::[A-Z][a-z0-9]\w*$

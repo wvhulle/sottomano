@@ -187,7 +187,13 @@ impl PanelNode for SessionPowerMenu {
                 let permissions_read = match (&shared, &self.system_bus) {
                     (NodeStateMessage::BusConnectionChanged(_), BusLink::Connected(system_bus)) => {
                         NodeAction::Run(Task::perform(
-                            logind_action_permissions::read(system_bus.clone()),
+                            logind_action_permissions::read(
+                                system_bus.clone(),
+                                self.family_groups
+                                    .iter()
+                                    .flat_map(|group| group.family.actions().iter().copied())
+                                    .collect(),
+                            ),
                             SessionPowerMenuMessage::PermissionsLoaded,
                         ))
                     }

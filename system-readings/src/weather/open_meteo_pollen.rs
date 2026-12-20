@@ -37,19 +37,6 @@ pub struct PollenSamples {
     ragweed: Option<f64>,
 }
 
-impl PollenSamples {
-    fn grains_per_cubic_metre(&self, allergen: Allergen) -> Option<f64> {
-        match allergen {
-            Allergen::Alder => self.alder,
-            Allergen::Birch => self.birch,
-            Allergen::Grass => self.grass,
-            Allergen::Mugwort => self.mugwort,
-            Allergen::Olive => self.olive,
-            Allergen::Ragweed => self.ragweed,
-        }
-    }
-}
-
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Allergen {
     Alder,
@@ -61,15 +48,6 @@ pub enum Allergen {
 }
 
 impl Allergen {
-    pub const ALL: [Allergen; 6] = [
-        Allergen::Alder,
-        Allergen::Birch,
-        Allergen::Grass,
-        Allergen::Mugwort,
-        Allergen::Olive,
-        Allergen::Ragweed,
-    ];
-
     #[must_use]
     pub const fn name(self) -> &'static str {
         match self {
@@ -97,15 +75,22 @@ pub struct Pollen {
 impl From<&PollenSamples> for Pollen {
     fn from(samples: &PollenSamples) -> Self {
         Self {
-            concentrations: Allergen::ALL
-                .into_iter()
-                .filter_map(|allergen| {
-                    Some(AllergenConcentration {
-                        allergen,
-                        grains_per_cubic_metre: samples.grains_per_cubic_metre(allergen)?,
-                    })
+            concentrations: [
+                (Allergen::Alder, samples.alder),
+                (Allergen::Birch, samples.birch),
+                (Allergen::Grass, samples.grass),
+                (Allergen::Mugwort, samples.mugwort),
+                (Allergen::Olive, samples.olive),
+                (Allergen::Ragweed, samples.ragweed),
+            ]
+            .into_iter()
+            .filter_map(|(allergen, sample)| {
+                Some(AllergenConcentration {
+                    allergen,
+                    grains_per_cubic_metre: sample?,
                 })
-                .collect(),
+            })
+            .collect(),
         }
     }
 }

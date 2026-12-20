@@ -3,8 +3,7 @@ use std::{collections::BTreeSet, ops::RangeInclusive};
 use sottomano_panel_proxy::bus_contract::{
     BUS_NAME, PANEL_MENU_HINTS_INTERFACE, PANEL_MENU_HINTS_PATH,
 };
-pub use sottomano_toml_config::group_menus::MenuHintTrigger;
-use sottomano_toml_config::screen_edges::Position;
+pub use sottomano_toml_config::{group_menus::MenuHintTrigger, screen_edges::Position};
 
 use crate::compositor_backend::{CompositorBackend, CompositorFeatureSupport};
 
@@ -54,13 +53,6 @@ pub enum StyledSurface {
 }
 
 impl StyledSurface {
-    pub const ALL: [Self; 4] = [
-        Self::Panel,
-        Self::NotificationToasts,
-        Self::Backdrop(Position::Top),
-        Self::Backdrop(Position::Bottom),
-    ];
-
     #[must_use]
     pub fn namespace(self) -> &'static str {
         match self {

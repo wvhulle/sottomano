@@ -25,21 +25,6 @@ pub enum AppCategory {
 }
 
 impl AppCategory {
-    pub const ALL: [AppCategory; 12] = [
-        AppCategory::Development,
-        AppCategory::Education,
-        AppCategory::Game,
-        AppCategory::Graphics,
-        AppCategory::Multimedia,
-        AppCategory::Network,
-        AppCategory::Office,
-        AppCategory::Science,
-        AppCategory::Settings,
-        AppCategory::System,
-        AppCategory::Utility,
-        AppCategory::Other,
-    ];
-
     #[must_use]
     pub const fn title(self) -> &'static str {
         match self {

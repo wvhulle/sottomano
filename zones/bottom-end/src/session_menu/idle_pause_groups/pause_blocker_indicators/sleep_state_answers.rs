@@ -12,14 +12,14 @@ pub(in crate::session_menu::idle_pause_groups) fn sleep_state_section(
     obstacles: &SleepObstacles,
 ) -> SectionBody {
     let state_that_runs = obstacles.sleep_state_that_runs();
-    let rows = SleepState::ALL.into_iter().map(|state| {
-        let answer = if state_that_runs == Some(state) {
+    let rows = obstacles.sleep_states.iter().map(|support| {
+        let answer = if state_that_runs == Some(support.state) {
             "will run".to_owned()
         } else {
-            sleep_state_answer(obstacles, state)
+            sleep_state_answer(obstacles, support.state)
         };
-        let row = LabeledValue::new(state.title(), answer);
-        match obstacles.sleep_state_capability(state) {
+        let row = LabeledValue::new(support.state.title(), answer);
+        match support.capability {
             LogindCapability::Allowed | LogindCapability::AfterAuthorisation => row,
             LogindCapability::NotPermitted | LogindCapability::Unsupported => {
                 row.level(Severity::Warning)

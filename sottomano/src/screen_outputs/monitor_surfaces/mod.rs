@@ -1,4 +1,7 @@
-use std::collections::{BTreeMap, BTreeSet};
+use std::{
+    collections::{BTreeMap, BTreeSet},
+    iter::once,
+};
 
 use iced::{Padding, Task, window::Id};
 use iced_exwlshell::reexport::{Anchor, Layer, LayerSize, NewLayerShellSettings};
@@ -268,22 +271,27 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
 
     fn open_panel_and_reservations(&mut self, output: &str) -> Task<Message> {
         let panel = self.track_new_surface(output, SurfaceRole::Panel);
-        let mut opens = vec![
+        let panel_opens = [
             Task::done(Message::NewLayerShell {
                 settings: panel_settings(output, panel.layer),
                 id: panel.id,
             }),
             Task::done(input_regions(panel.id, Vec::new()).into()),
         ];
-        for position in Position::ALL {
-            let zone = self.reserved_zone(output, position);
-            let reservation = self.track_new_surface(output, SurfaceRole::Reservation(position));
-            opens.push(Task::done(Message::NewLayerShell {
-                settings: reservation_settings(output, position, zone, reservation.layer),
-                id: reservation.id,
-            }));
-        }
-        Task::batch(opens)
+        let reservation_opens: Vec<Task<Message>> =
+            [Position::Top, Position::Bottom, Position::Left]
+                .into_iter()
+                .map(|position| {
+                    let zone = self.reserved_zone(output, position);
+                    let reservation =
+                        self.track_new_surface(output, SurfaceRole::Reservation(position));
+                    Task::done(Message::NewLayerShell {
+                        settings: reservation_settings(output, position, zone, reservation.layer),
+                        id: reservation.id,
+                    })
+                })
+                .collect();
+        Task::batch(panel_opens.into_iter().chain(reservation_opens))
     }
 
     fn open_notification_toasts_surface(&mut self, output: &str) -> Task<Message> {
@@ -355,13 +363,12 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
         {
             return Task::none();
         }
-        let mut opens = vec![self.open_panel_and_reservations(output)];
-        opens.extend(
-            Position::BARS
-                .into_iter()
-                .map(|position| self.open_backdrop(output, position)),
-        );
-        Task::batch(opens)
+        let panel_and_reservations = self.open_panel_and_reservations(output);
+        let backdrops: Vec<Task<Message>> = [Position::Top, Position::Bottom]
+            .into_iter()
+            .map(|position| self.open_backdrop(output, position))
+            .collect();
+        Task::batch(once(panel_and_reservations).chain(backdrops))
     }
 }
 

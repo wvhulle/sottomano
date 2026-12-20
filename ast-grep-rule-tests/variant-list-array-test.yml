@@ -1,0 +1,11 @@
+id: variant-list-array
+valid:
+  - "impl ColorWrites { pub const ALL: Self = Self::from_bits_truncate(15); }"
+  - "impl OutlinedSides { pub const ALL: Self = Self { top: Outline::Drawn, bottom: Outline::Drawn }; }"
+  - "impl Digits { const SEPARATORS: [char; 2] = ['.', ',']; }"
+  - "impl ShutdownEvent { const MESSAGE_IDS: [MessageId; 2] = [MessageId::SHUTDOWN, MessageId::UNIT_STOPPED]; }"
+  - "const OOM_KILL_MESSAGES: [MessageId; 2] = [MessageId::KERNEL_OOM_KILL, MessageId::OOMD_KILL];"
+invalid:
+  - "impl GamepadButton { pub const ALL: [Self; 2] = [Self::South, Self::East]; }"
+  - "impl Position { pub const BARS: [Position; 2] = [Position::Top, Position::Bottom]; }"
+  - "impl StyledSurface { const ALL: [Self; 2] = [Self::Panel, Self::Backdrop(Position::Top)]; }"

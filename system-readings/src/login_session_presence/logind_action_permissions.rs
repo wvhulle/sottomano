@@ -100,7 +100,7 @@ async fn allowed(proxy: &ManagerProxy<'static>, action: SessionAction) -> Option
     }
 }
 
-pub async fn read(system_bus: SystemBus) -> Permissions {
+pub async fn read(system_bus: SystemBus, shown_actions: Vec<SessionAction>) -> Permissions {
     let Ok(proxy) = ManagerProxy::builder(&system_bus.connection)
         .cache_properties(CacheProperties::No)
         .build()
@@ -109,7 +109,7 @@ pub async fn read(system_bus: SystemBus) -> Permissions {
         return Permissions::default();
     };
     Permissions {
-        allowed: stream::iter(SessionAction::ALL)
+        allowed: stream::iter(shown_actions)
             .map(|action| allowed(&proxy, action))
             .buffered(LOGIND_CAPABILITY_QUERIES_IN_FLIGHT)
             .filter_map(future::ready)

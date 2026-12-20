@@ -28,8 +28,36 @@ pub enum ActionFamily {
 }
 
 impl ActionFamily {
-    pub const ALL: [ActionFamily; 4] =
-        [Self::Locking, Self::Sleeping, Self::Shutdown, Self::Session];
+    #[must_use]
+    pub const fn actions(self) -> &'static [SessionAction] {
+        match self {
+            ActionFamily::Locking => &[
+                SessionAction::Lock,
+                SessionAction::LockAllSessions,
+                SessionAction::ScreenOff,
+            ],
+            ActionFamily::Sleeping => &[
+                SessionAction::Sleep,
+                SessionAction::Suspend,
+                SessionAction::Hibernate,
+                SessionAction::HybridSleep,
+                SessionAction::SuspendThenHibernate,
+            ],
+            ActionFamily::Shutdown => &[
+                SessionAction::Reboot,
+                SessionAction::RebootToFirmwareSetup,
+                SessionAction::RebootToBootLoaderMenu,
+                SessionAction::Halt,
+                SessionAction::PowerOff,
+                SessionAction::CancelScheduledShutdown,
+            ],
+            ActionFamily::Session => &[
+                SessionAction::LogOut,
+                SessionAction::TerminateSession,
+                SessionAction::RestartShell,
+            ],
+        }
+    }
 
     #[must_use]
     pub const fn title(self) -> &'static str {
@@ -43,49 +71,6 @@ impl ActionFamily {
 }
 
 impl SessionAction {
-    pub const ALL: [SessionAction; 17] = [
-        Self::Lock,
-        Self::LockAllSessions,
-        Self::ScreenOff,
-        Self::Sleep,
-        Self::Suspend,
-        Self::Hibernate,
-        Self::HybridSleep,
-        Self::SuspendThenHibernate,
-        Self::Reboot,
-        Self::RebootToFirmwareSetup,
-        Self::RebootToBootLoaderMenu,
-        Self::Halt,
-        Self::PowerOff,
-        Self::CancelScheduledShutdown,
-        Self::LogOut,
-        Self::TerminateSession,
-        Self::RestartShell,
-    ];
-
-    #[must_use]
-    pub fn family(self) -> ActionFamily {
-        match self {
-            SessionAction::Lock | SessionAction::LockAllSessions | SessionAction::ScreenOff => {
-                ActionFamily::Locking
-            }
-            SessionAction::Sleep
-            | SessionAction::Suspend
-            | SessionAction::Hibernate
-            | SessionAction::HybridSleep
-            | SessionAction::SuspendThenHibernate => ActionFamily::Sleeping,
-            SessionAction::Reboot
-            | SessionAction::RebootToFirmwareSetup
-            | SessionAction::RebootToBootLoaderMenu
-            | SessionAction::Halt
-            | SessionAction::PowerOff
-            | SessionAction::CancelScheduledShutdown => ActionFamily::Shutdown,
-            SessionAction::LogOut
-            | SessionAction::TerminateSession
-            | SessionAction::RestartShell => ActionFamily::Session,
-        }
-    }
-
     #[must_use]
     pub fn verb(self) -> &'static str {
         match self {

@@ -1,7 +1,7 @@
 use club_kdl::{KdlDeserialize, KdlSerialize};
 use sottomano_compositor_model::compositor_styling_model::{
-    CompositorStyling, EdgeShadowLook, EdgeShadowVisibility, HeatLevelBorder, ShellBlurDepth,
-    StyledSurface, SwitchHeat,
+    CompositorStyling, EdgeShadowLook, EdgeShadowVisibility, HeatLevelBorder, Position,
+    ShellBlurDepth, StyledSurface, SwitchHeat,
 };
 
 #[derive(Debug, PartialEq, KdlDeserialize, KdlSerialize)]
@@ -259,10 +259,15 @@ impl SottomanoRules {
             border: UniformBorder::neutral_while_heat_shown(switch_heat),
         };
         Self {
-            layer_rules: StyledSurface::ALL
-                .into_iter()
-                .map(|surface| LayerRule::styled(surface, styling, edge_shadow_look))
-                .collect(),
+            layer_rules: [
+                StyledSurface::Panel,
+                StyledSurface::NotificationToasts,
+                StyledSurface::Backdrop(Position::Top),
+                StyledSurface::Backdrop(Position::Bottom),
+            ]
+            .into_iter()
+            .map(|surface| LayerRule::styled(surface, styling, edge_shadow_look))
+            .collect(),
             layout: LayoutSection {
                 gaps: styling.layout.gaps_px,
             },

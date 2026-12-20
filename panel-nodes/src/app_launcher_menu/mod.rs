@@ -80,13 +80,26 @@ impl Default for AppLauncherMenu {
             usage: AppLaunchUsage::default(),
             open_app_listing: OpenAppListing::Listed,
             category_app_order: CategoryAppOrder::Alphabetical,
-            category_groups: AppCategory::ALL
-                .into_iter()
-                .map(|category| AppCategoryGroup {
-                    category,
-                    shown_apps: Vec::new(),
-                })
-                .collect(),
+            category_groups: [
+                AppCategory::Development,
+                AppCategory::Education,
+                AppCategory::Game,
+                AppCategory::Graphics,
+                AppCategory::Multimedia,
+                AppCategory::Network,
+                AppCategory::Office,
+                AppCategory::Science,
+                AppCategory::Settings,
+                AppCategory::System,
+                AppCategory::Utility,
+                AppCategory::Other,
+            ]
+            .into_iter()
+            .map(|category| AppCategoryGroup {
+                category,
+                shown_apps: Vec::new(),
+            })
+            .collect(),
             inspected_app: InspectedApp::Nothing,
         }
     }

@@ -66,15 +66,33 @@ mod tests {
 
     const COMPOSITOR_CTRL_SUPER_LETTERS: [char; 9] = ['C', 'F', 'H', 'I', 'J', 'K', 'L', 'R', 'U'];
 
+    const HINTED_TOPICS: [GroupMenuTopic; 15] = [
+        GroupMenuTopic::Hardware,
+        GroupMenuTopic::Storage,
+        GroupMenuTopic::Network,
+        GroupMenuTopic::Agenda,
+        GroupMenuTopic::Media,
+        GroupMenuTopic::Gaming,
+        GroupMenuTopic::Home,
+        GroupMenuTopic::Display,
+        GroupMenuTopic::Virtualization,
+        GroupMenuTopic::Services,
+        GroupMenuTopic::Session,
+        GroupMenuTopic::Settings,
+        GroupMenuTopic::Applications,
+        GroupMenuTopic::WindowMenuBar,
+        GroupMenuTopic::SessionPower,
+    ];
+
     fn pressed(letter: &str, code: Code) -> Option<GroupMenuTopic> {
         hinted_topic(&Key::Character(letter.into()), Physical::Code(code))
     }
 
     #[test]
     fn hint_letters_are_unique() {
-        GroupMenuTopic::ALL.into_iter().for_each(|topic| {
+        HINTED_TOPICS.into_iter().for_each(|topic| {
             assert_eq!(
-                GroupMenuTopic::ALL
+                HINTED_TOPICS
                     .into_iter()
                     .filter(|other| other.hint_letter() == topic.hint_letter())
                     .count(),
@@ -86,7 +104,7 @@ mod tests {
 
     #[test]
     fn hint_letters_avoid_compositor_binds() {
-        GroupMenuTopic::ALL.into_iter().for_each(|topic| {
+        HINTED_TOPICS.into_iter().for_each(|topic| {
             assert!(!COMPOSITOR_CTRL_SUPER_LETTERS.contains(&topic.hint_letter()));
         });
     }

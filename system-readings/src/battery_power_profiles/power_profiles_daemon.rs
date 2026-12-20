@@ -29,8 +29,6 @@ pub enum Profile {
 }
 
 impl Profile {
-    pub const ALL: [Profile; 3] = [Profile::PowerSaver, Profile::Balanced, Profile::Performance];
-
     #[must_use]
     pub fn name(self) -> &'static str {
         match self {
@@ -109,6 +107,8 @@ pub trait PowerProfiles {
     fn active_profile(&self) -> zbus::Result<String>;
     #[zbus(property)]
     fn set_active_profile(&self, value: &str) -> zbus::Result<()>;
+    #[zbus(property)]
+    fn profiles(&self) -> zbus::Result<Vec<Properties>>;
     #[zbus(property)]
     fn active_profile_holds(&self) -> zbus::Result<Vec<Properties>>;
     #[zbus(property)]
@@ -229,6 +229,7 @@ pub enum PerformanceDegradation {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ProfileStatus {
     pub active: Profile,
+    pub offered: Vec<Profile>,
     pub holds: Vec<ProfileHold>,
     pub degraded: PerformanceDegradation,
 }
@@ -285,6 +286,7 @@ async fn status_changes(
             .await
             .map(drop)
             .boxed(),
+        daemon.receive_profiles_changed().await.map(drop).boxed(),
         daemon
             .receive_active_profile_holds_changed()
             .await
@@ -303,17 +305,36 @@ async fn status_changes(
     }))
 }
 
+fn known_profile(profile_name: &str) -> Result<Profile, BusReadError> {
+    profile_name
+        .parse::<Profile>()
+        .map_err(|UnknownProfile { profile_name }| {
+            BusReadError::UnexpectedReply(format!("unknown power profile {profile_name:?}"))
+        })
+}
+
+fn offered_profile(properties: &Properties) -> Result<Profile, BusReadError> {
+    let Some(profile_name) = text_prop(properties, "Profile") else {
+        return Err(BusReadError::UnexpectedReply(
+            "offered power profile has no name".to_owned(),
+        ));
+    };
+    known_profile(&profile_name)
+}
+
 async fn read_status(daemon: &PowerProfilesProxy<'_>) -> Result<ProfileStatus, BusReadError> {
-    let active = daemon.active_profile().await?;
-    let active = active.parse::<Profile>().map_err(
-        |UnknownProfile {
-             profile_name: active,
-         }| { BusReadError::UnexpectedReply(format!("unknown power profile {active:?}")) },
-    )?;
+    let active = known_profile(&daemon.active_profile().await?)?;
+    let offered = daemon
+        .profiles()
+        .await?
+        .iter()
+        .map(offered_profile)
+        .collect::<Result<_, _>>()?;
     let holds = daemon.active_profile_holds().await?;
     let degraded = daemon.performance_degraded().await?;
     Ok(ProfileStatus {
         active,
+        offered,
         holds: holds
             .iter()
             .filter_map(|properties| {

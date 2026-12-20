@@ -52,7 +52,7 @@ impl PowerMenuReadings<'_> {
         self.permissions
             .allowed
             .iter()
-            .filter(move |allowed| allowed.action.family() == family)
+            .filter(move |allowed| family.actions().contains(&allowed.action))
             .map(move |allowed| ActionAvailability {
                 action: allowed.action,
                 authorisation: allowed.authorisation,
@@ -101,10 +101,10 @@ impl From<ActionFamily> for ActionFamilyGroup {
             IndicatorGroupFamily::SessionPower,
             family.title(),
         ));
-        let indicators = SessionAction::ALL
-            .into_iter()
-            .filter(|action| action.family() == family)
-            .map(|action| SessionActionIndicator {
+        let indicators = family
+            .actions()
+            .iter()
+            .map(|&action| SessionActionIndicator {
                 action,
                 state: IndicatorState::from(state.row_key(&NodeName::fixed(action.verb()))),
             })

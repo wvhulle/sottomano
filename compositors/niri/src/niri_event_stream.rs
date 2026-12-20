@@ -119,7 +119,13 @@ impl NiriStreamProgress {
         match (receipt_before, self.initial_state) {
             (InitialStateReceipt::Received, _) => Some(update),
             (_, InitialStateReceipt::Received) => Some(CompositorUpdate {
-                changes: CompositorChange::ALL.into(),
+                changes: [
+                    CompositorChange::Windows,
+                    CompositorChange::Workspaces,
+                    CompositorChange::Focus,
+                    CompositorChange::ConfigReload,
+                ]
+                .into(),
                 ..update
             }),
             _ => None,

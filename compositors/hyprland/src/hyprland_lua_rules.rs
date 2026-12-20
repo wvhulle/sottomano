@@ -1,5 +1,6 @@
 use sottomano_compositor_model::compositor_styling_model::{
-    CompositorStyling, HeatLevelBorder, MENU_HINTS_SHOW, ShellBlurDepth, StyledSurface, SwitchHeat,
+    CompositorStyling, HeatLevelBorder, MENU_HINTS_SHOW, Position, ShellBlurDepth, StyledSurface,
+    SwitchHeat,
 };
 
 use crate::hyprland_lua_syntax::{LuaCall, LuaField, LuaValue};
@@ -124,9 +125,14 @@ pub(crate) fn hyprland_rule_calls(
     [config_call(styling, switch_heat), menu_hint_bind_call()]
         .into_iter()
         .chain(
-            StyledSurface::ALL
-                .into_iter()
-                .filter_map(|surface| layer_rule_call(surface, styling)),
+            [
+                StyledSurface::Panel,
+                StyledSurface::NotificationToasts,
+                StyledSurface::Backdrop(Position::Top),
+                StyledSurface::Backdrop(Position::Bottom),
+            ]
+            .into_iter()
+            .filter_map(|surface| layer_rule_call(surface, styling)),
         )
         .chain(heat_level_rules)
         .collect()

@@ -19,7 +19,17 @@ pub fn print(config_home: &Path) {
          against {}",
         config_home.display()
     );
-    for secret in SecretFile::ALL {
+    [
+        SecretFile::OpenrouterManagement,
+        SecretFile::ClaudeCodeOauth,
+        SecretFile::GhAuthToken,
+        SecretFile::UnsplashAccessKey,
+        SecretFile::CaldavPassword,
+        SecretFile::TailscaleApiToken,
+        SecretFile::HomeAssistantToken,
+    ]
+    .into_iter()
+    .for_each(|secret| {
         let configured = config
             .secrets
             .configured_path(secret)
@@ -33,5 +43,5 @@ pub fn print(config_home: &Path) {
             secret.config_key(),
             secret.purpose()
         );
-    }
+    });
 }

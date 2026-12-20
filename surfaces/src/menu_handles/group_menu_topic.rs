@@ -20,24 +20,6 @@ pub enum GroupMenuTopic {
 }
 
 impl GroupMenuTopic {
-    pub const ALL: [GroupMenuTopic; 15] = [
-        GroupMenuTopic::Hardware,
-        GroupMenuTopic::Storage,
-        GroupMenuTopic::Network,
-        GroupMenuTopic::Agenda,
-        GroupMenuTopic::Media,
-        GroupMenuTopic::Gaming,
-        GroupMenuTopic::Home,
-        GroupMenuTopic::Display,
-        GroupMenuTopic::Virtualization,
-        GroupMenuTopic::Services,
-        GroupMenuTopic::Session,
-        GroupMenuTopic::Settings,
-        GroupMenuTopic::Applications,
-        GroupMenuTopic::WindowMenuBar,
-        GroupMenuTopic::SessionPower,
-    ];
-
     #[must_use]
     pub const fn title(self) -> &'static str {
         match self {

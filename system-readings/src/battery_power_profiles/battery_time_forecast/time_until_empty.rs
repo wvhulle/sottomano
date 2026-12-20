@@ -68,6 +68,7 @@ impl Draining<'_> {
 #[must_use]
 pub fn time_until_empty(
     battery: &Battery,
+    offered_profiles: &[Profile],
     active_profile: Profile,
     conditions: Conditions,
     profile_models: &HashMap<Profile, RegressionState>,
@@ -83,9 +84,9 @@ pub fn time_until_empty(
         profile_models,
     };
     let has_energy = battery.energy > Energy::default();
-    Profile::ALL
-        .into_iter()
-        .map(|profile| {
+    offered_profiles
+        .iter()
+        .map(|&profile| {
             let life = has_energy
                 .then(|| {
                     estimate(|scenario| {
@@ -153,6 +154,7 @@ mod tests {
     ) -> Estimate {
         time_until_empty(
             battery,
+            &[Profile::Balanced],
             Profile::Balanced,
             conditions,
             &HashMap::from([(Profile::Balanced, model)]),

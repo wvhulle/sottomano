@@ -48,16 +48,6 @@ pub enum SecretFile {
 }
 
 impl SecretFile {
-    pub const ALL: [SecretFile; 7] = [
-        SecretFile::OpenrouterManagement,
-        SecretFile::ClaudeCodeOauth,
-        SecretFile::GhAuthToken,
-        SecretFile::UnsplashAccessKey,
-        SecretFile::CaldavPassword,
-        SecretFile::TailscaleApiToken,
-        SecretFile::HomeAssistantToken,
-    ];
-
     #[must_use]
     pub fn config_key(self) -> &'static str {
         match self {

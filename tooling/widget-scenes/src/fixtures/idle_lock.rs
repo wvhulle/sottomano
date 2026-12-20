@@ -57,16 +57,21 @@ pub fn group(config: &Config, clock: Clock) -> ShowcasedGroup {
 
 fn hibernation_held_by_secret_memory() -> SleepObstacles {
     SleepObstacles {
-        sleep_states: SleepState::ALL
-            .map(|state| SleepStateSupport {
-                state,
-                capability: if state == SleepState::Suspend {
-                    LogindCapability::Allowed
-                } else {
-                    LogindCapability::Unsupported
-                },
-            })
-            .to_vec(),
+        sleep_states: [
+            SleepState::Suspend,
+            SleepState::Hibernate,
+            SleepState::HybridSleep,
+            SleepState::SuspendThenHibernate,
+        ]
+        .map(|state| SleepStateSupport {
+            state,
+            capability: if state == SleepState::Suspend {
+                LogindCapability::Allowed
+            } else {
+                LogindCapability::Unsupported
+            },
+        })
+        .to_vec(),
         sleep_order: vec![
             SleepState::SuspendThenHibernate,
             SleepState::Suspend,

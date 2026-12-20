@@ -28,10 +28,15 @@ impl Default for SessionPowerMenu {
         Self {
             permissions: Permissions::default(),
             system_bus: BusLink::Connecting,
-            family_groups: ActionFamily::ALL
-                .into_iter()
-                .map(ActionFamilyGroup::from)
-                .collect(),
+            family_groups: [
+                ActionFamily::Locking,
+                ActionFamily::Sleeping,
+                ActionFamily::Shutdown,
+                ActionFamily::Session,
+            ]
+            .into_iter()
+            .map(ActionFamilyGroup::from)
+            .collect(),
         }
     }
 }

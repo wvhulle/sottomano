@@ -62,8 +62,6 @@ enum MapService {
 }
 
 impl MapService {
-    const ALL: [Self; 2] = [Self::GoogleMaps, Self::OpenStreetMap];
-
     const fn name(self) -> &'static str {
         match self {
             Self::GoogleMaps => "Google Maps",
@@ -116,7 +114,7 @@ fn place_rows(place: &NearestPlace) -> [LabeledValue; 3] {
 fn map_rows(position: GeoCoordinates) -> [LabeledValue; 2] {
     let latitude = position.latitude_degrees();
     let longitude = position.longitude_degrees();
-    MapService::ALL.map(|service| {
+    [MapService::GoogleMaps, MapService::OpenStreetMap].map(|service| {
         LabeledValue::new(
             service.name(),
             ValueCell::BrandedLink {

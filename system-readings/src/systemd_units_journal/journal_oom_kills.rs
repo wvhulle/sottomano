@@ -41,16 +41,7 @@ pub enum OomKiller {
     Oomd,
 }
 
-impl OomKiller {
-    const ALL: [Self; 2] = [OomKiller::Kernel, OomKiller::Oomd];
-
-    fn message_id(self) -> MessageId {
-        match self {
-            OomKiller::Kernel => MessageId::KERNEL_OOM_KILL,
-            OomKiller::Oomd => MessageId::OOMD_KILL,
-        }
-    }
-}
+const OOM_KILL_MESSAGES: [MessageId; 2] = [MessageId::KERNEL_OOM_KILL, MessageId::OOMD_KILL];
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct NotAnOomKill {
@@ -110,9 +101,9 @@ impl JournalEvent for OomKillEntry {
     const OPENS_USER_JOURNALS: bool = true;
 
     fn add_matches(journal: &mut Journal, (): &()) -> io::Result<()> {
-        OomKiller::ALL
+        OOM_KILL_MESSAGES
             .into_iter()
-            .try_for_each(|killer| killer.message_id().add_match(journal))
+            .try_for_each(|message_id| message_id.add_match(journal))
     }
 
     fn admit(record: OomKillRecord, at: SystemTime) -> Option<Self> {
@@ -151,7 +142,7 @@ impl OomKillEntry {
         ["-b", "-f", "-n", "all"]
             .map(String::from)
             .into_iter()
-            .chain(OomKiller::ALL.map(|killer| killer.message_id().follow_match()))
+            .chain(OOM_KILL_MESSAGES.map(MessageId::follow_match))
             .collect()
     }
 }

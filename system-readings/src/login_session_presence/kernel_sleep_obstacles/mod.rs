@@ -39,13 +39,6 @@ pub enum SleepState {
 }
 
 impl SleepState {
-    pub const ALL: [SleepState; 4] = [
-        Self::Suspend,
-        Self::Hibernate,
-        Self::HybridSleep,
-        Self::SuspendThenHibernate,
-    ];
-
     #[must_use]
     pub fn title(self) -> &'static str {
         match self {

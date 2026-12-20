@@ -169,9 +169,12 @@ impl PowerProfileControl {
     }
 
     pub fn profiles_saving_more_power(&self) -> impl Iterator<Item = Profile> {
-        let active_profile = self.active_profile();
-        Profile::ALL.into_iter().filter(move |profile| {
-            active_profile.is_some_and(|active| profile.scale() < active.scale())
+        self.status.get().into_iter().flat_map(|status| {
+            status
+                .offered
+                .iter()
+                .copied()
+                .filter(|profile| profile.scale() < status.active.scale())
         })
     }
 
@@ -233,9 +236,11 @@ impl PowerProfileControl {
         if battery.status != ChargeStatus::Discharging {
             return None;
         }
+        let status = self.status.get()?;
         Some(time_until_empty(
             battery,
-            self.active_profile()?,
+            &status.offered,
+            status.active,
             conditions,
             models,
         ))
@@ -291,7 +296,12 @@ impl PowerProfileControl {
         let active_profile = Profile::nearest_position_profile(
             self.control.expanding_slider.synced_value.shown_value(),
         );
-        let lives = Profile::ALL.map(|profile| ProfileLife {
+        let offered_profiles = self
+            .status
+            .get()
+            .into_iter()
+            .flat_map(|status| status.offered.iter().copied());
+        let lives = offered_profiles.map(|profile| ProfileLife {
             profile,
             activity: if profile == active_profile {
                 ProfileActivity::Active

@@ -83,13 +83,6 @@ pub enum AppearancePreset {
 }
 
 impl AppearancePreset {
-    pub const ALL: [Self; 4] = [
-        Self::ClearDark,
-        Self::FrostedDark,
-        Self::FloatingGlass,
-        Self::BrightOffice,
-    ];
-
     #[must_use]
     pub fn name(self) -> &'static str {
         match self {

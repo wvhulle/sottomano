@@ -115,15 +115,6 @@ pub enum CompositorChange {
     ConfigReload,
 }
 
-impl CompositorChange {
-    pub const ALL: [CompositorChange; 4] = [
-        CompositorChange::Windows,
-        CompositorChange::Workspaces,
-        CompositorChange::Focus,
-        CompositorChange::ConfigReload,
-    ];
-}
-
 #[derive(Debug, Clone)]
 pub struct CompositorUpdate {
     pub state: CompositorWindowState,

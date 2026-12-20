@@ -124,10 +124,6 @@ pub enum CaptureDevice {
     Screen,
 }
 
-impl CaptureDevice {
-    pub const ALL: [Self; 3] = [Self::Camera, Self::Microphone, Self::Screen];
-}
-
 impl fmt::Display for CaptureDevice {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         formatter.write_str(match self {
@@ -166,10 +162,14 @@ impl DeviceCaptures {
 
     #[must_use]
     pub fn capturing_devices(self) -> Vec<CaptureDevice> {
-        CaptureDevice::ALL
-            .into_iter()
-            .filter(|device| self.activity(*device) == CaptureActivity::Capturing)
-            .collect()
+        [
+            (self.camera == CaptureActivity::Capturing).then_some(CaptureDevice::Camera),
+            (self.microphone == CaptureActivity::Capturing).then_some(CaptureDevice::Microphone),
+            (self.screen == CaptureActivity::Capturing).then_some(CaptureDevice::Screen),
+        ]
+        .into_iter()
+        .flatten()
+        .collect()
     }
 }
 

@@ -5,11 +5,16 @@ use super::{
 
 fn obstacles_with(capabilities: [LogindCapability; 4]) -> SleepObstacles {
     SleepObstacles {
-        sleep_states: SleepState::ALL
-            .into_iter()
-            .zip(capabilities)
-            .map(|(state, capability)| SleepStateSupport { state, capability })
-            .collect(),
+        sleep_states: [
+            SleepState::Suspend,
+            SleepState::Hibernate,
+            SleepState::HybridSleep,
+            SleepState::SuspendThenHibernate,
+        ]
+        .into_iter()
+        .zip(capabilities)
+        .map(|(state, capability)| SleepStateSupport { state, capability })
+        .collect(),
         sleep_order: vec![
             SleepState::SuspendThenHibernate,
             SleepState::Suspend,

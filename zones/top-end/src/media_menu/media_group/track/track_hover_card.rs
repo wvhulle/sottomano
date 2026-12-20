@@ -23,8 +23,6 @@ enum SearchPlatform {
 }
 
 impl SearchPlatform {
-    const ALL: [Self; 3] = [Self::YouTubeMusic, Self::Spotify, Self::Bandcamp];
-
     const fn name(self) -> &'static str {
         match self {
             Self::YouTubeMusic => "YouTube Music",
@@ -184,20 +182,24 @@ fn search_section(title: &str, media: &Media, desktop_entries: &DesktopEntries) 
         TrackSource::Located(url) => SearchPlatform::hosting(url),
         TrackSource::Unlocated => None,
     };
-    let links: Vec<LabeledValue> = SearchPlatform::ALL
-        .into_iter()
-        .filter(move |platform| Some(*platform) != playing_on)
-        .map(move |platform| {
-            LabeledValue::new(
-                platform.name(),
-                ValueCell::BrandedLink {
-                    label: query.clone(),
-                    url: platform.url(&query, desktop_entries),
-                    glyph: platform.glyph(),
-                },
-            )
-        })
-        .collect();
+    let links: Vec<LabeledValue> = [
+        SearchPlatform::YouTubeMusic,
+        SearchPlatform::Spotify,
+        SearchPlatform::Bandcamp,
+    ]
+    .into_iter()
+    .filter(move |platform| Some(*platform) != playing_on)
+    .map(move |platform| {
+        LabeledValue::new(
+            platform.name(),
+            ValueCell::BrandedLink {
+                label: query.clone(),
+                url: platform.url(&query, desktop_entries),
+                glyph: platform.glyph(),
+            },
+        )
+    })
+    .collect();
     SectionBody::from(dictionary_table(links))
 }
 

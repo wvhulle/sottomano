@@ -282,7 +282,13 @@ impl HyprlandFollower {
         Ok(Self {
             events: HyprlandEventSubscription::connect().await?,
             previous: CompositorWindowState::default(),
-            pending_changes: CompositorChange::ALL.into(),
+            pending_changes: [
+                CompositorChange::Windows,
+                CompositorChange::Workspaces,
+                CompositorChange::Focus,
+                CompositorChange::ConfigReload,
+            ]
+            .into(),
         })
     }
 

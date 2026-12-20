@@ -35,14 +35,6 @@ pub enum TransportKind {
 }
 
 impl TransportKind {
-    pub const ALL: [Self; 5] = [
-        Self::Shuffle,
-        Self::Previous,
-        Self::PlayOrPause,
-        Self::Next,
-        Self::Loop,
-    ];
-
     pub const fn name(self) -> &'static str {
         match self {
             Self::Shuffle => "Shuffle",

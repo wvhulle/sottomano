@@ -18,8 +18,3 @@ pub enum Position {
     Bottom,
     Left,
 }
-
-impl Position {
-    pub const BARS: [Position; 2] = [Position::Top, Position::Bottom];
-    pub const ALL: [Position; 3] = [Position::Top, Position::Bottom, Position::Left];
-}
