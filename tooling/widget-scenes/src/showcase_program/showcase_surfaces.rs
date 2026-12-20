@@ -207,7 +207,6 @@ impl ShowcaseState {
             icon_catalog: &self.icon_catalog,
             desktop_entries: &self.desktop_entries,
             favicons: &self.favicons,
-            controller_artwork: &self.controller_artwork,
         }
     }
 

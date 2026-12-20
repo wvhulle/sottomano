@@ -1,16 +1,19 @@
 use std::{collections::BTreeMap, sync::Arc, time::Duration};
 
+use gamepad_steer_playstation::SONY_USB_VENDOR;
 use gamepad_steer_proxy::{
     connected_gamepads::{
-        ConnectedGamepad, ControllerIdentity, GamepadOrigin, GamepadPower, GamepadTransport,
-        InputRoute, PhysicalGamepadLink, STEAM_CONTROLLER_NAME, STEAM_VIRTUAL_PAD_PRODUCT,
-        UsbCableState, VALVE_USB_VENDOR,
+        BatteryCharge, CapacityLevel, ChargePercent, ConnectedGamepad, ControllerIdentity,
+        GamepadOrigin, GamepadPower, GamepadTransport, InputRoute, PhysicalGamepadLink,
+        STEAM_CONTROLLER_NAME, STEAM_VIRTUAL_PAD_PRODUCT, UsbCableState, VALVE_USB_VENDOR,
     },
     gamepad_roster::GamepadRoster,
     player_indicators::{LitPlayer, PlayerIndicator},
     report_timing::{DeviceClock, ReportTiming, SentReports},
+    usb_device_ids::UsbProductId,
     steam_input_facts::{
-        FirmwareStatus, PairingEvidence, RadioReading, RadioSignalSample, SteamInputFacts,
+        FirmwareStatus, PairingEvidence, RadioReading, RadioSignalSample, SignalPower,
+        SteamInputFacts,
     },
 };
 use sottomano_panel_menus::panel_menus::menu_routing::PanelMenusMessage;
@@ -36,6 +39,13 @@ const SECOND_DUALSENSE_SLOT: usize = 258;
 const STEAM_VIRTUAL_SLOT: usize = 261;
 const STEAM_CONTROLLER_SLOT: usize = 18;
 
+fn battery_charge(level_percent: u8, capacity_level: CapacityLevel) -> BatteryCharge {
+    BatteryCharge {
+        percent: ChargePercent::from(level_percent),
+        capacity_level,
+    }
+}
+
 fn dualsense(
     slot: usize,
     hardware_address: &str,
@@ -46,8 +56,8 @@ fn dualsense(
     ConnectedGamepad {
         slot,
         name: "DualSense Wireless Controller".to_owned(),
-        vendor_id: 0x054c,
-        product_id: 0x0ce6,
+        vendor_id: SONY_USB_VENDOR,
+        product_id: UsbProductId::known(0x0ce6),
         power,
         origin: GamepadOrigin::Physical(PhysicalGamepadLink {
             kernel_device: format!("+hid:0005:054C:0CE6.{slot:04X}"),
@@ -78,7 +88,7 @@ fn steam_controller_through_steam_input() -> ConnectedGamepad {
         name: STEAM_CONTROLLER_NAME.to_owned(),
         vendor_id: VALVE_USB_VENDOR,
         product_id: STEAM_VIRTUAL_PAD_PRODUCT,
-        power: GamepadPower::Discharging(63),
+        power: GamepadPower::Discharging(battery_charge(63, CapacityLevel::Unreported)),
         origin: GamepadOrigin::Physical(PhysicalGamepadLink {
             kernel_device: "+hid:0003:28DE:1304.000B".to_owned(),
             transport: GamepadTransport::SteamDongle,
@@ -90,7 +100,7 @@ fn steam_controller_through_steam_input() -> ConnectedGamepad {
             input_route: InputRoute::SteamInput(SteamInputFacts {
                 pairing: PairingEvidence::SteamControllerLog,
                 radio: RadioReading::Measured(RadioSignalSample {
-                    rssi_dbm: -52,
+                    signal_power: SignalPower::from(-52),
                     channel: 76,
                 }),
                 controller_firmware: FirmwareStatus::Current,
@@ -108,14 +118,14 @@ pub fn seed(_clock: Clock) -> MenuSeed {
             "d4:2f:4b:69:6b:2f",
             "Blue DualSense Wireless Controller",
             1,
-            GamepadPower::Discharging(72),
+            GamepadPower::Discharging(battery_charge(72, CapacityLevel::Normal)),
         ),
         dualsense(
             SECOND_DUALSENSE_SLOT,
             "d4:2f:4b:ae:2f:50",
             "Red DualSense Wireless Controller",
             2,
-            GamepadPower::Charging(40),
+            GamepadPower::Charging(battery_charge(40, CapacityLevel::Normal)),
         ),
         steam_controller_through_steam_input(),
         ConnectedGamepad {

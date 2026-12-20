@@ -24,7 +24,7 @@ allow = [
   "Zlib",
 ]
 exceptions = [
-  { crate = "iced_controller_diagram", allow = ["CC-BY-NC-SA-4.0"] },
+  { crate = "gamepad-steer-steam", allow = ["CC-BY-NC-SA-4.0"] },
   { crate = "libsystemd-sys", allow = ["LGPL-2.1-or-later WITH GCC-exception-2.0"] },
   { crate = "systemd", allow = ["LGPL-2.1-or-later WITH GCC-exception-2.0"] },
   { crate = "virt", allow = ["LGPL-2.1"] },

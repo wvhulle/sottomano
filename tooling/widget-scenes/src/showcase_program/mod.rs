@@ -15,7 +15,6 @@ use iced::{
     widget::{container, stack},
     window,
 };
-use iced_controller_diagram::ControllerArtwork;
 use iced_exwlshell::SurfaceRegionsCollector;
 use iced_test::program::{Preset, Program};
 use sottomano_panel_nodes::{
@@ -135,7 +134,6 @@ pub struct ShowcaseState {
     icon_catalog: IconCatalog,
     desktop_entries: DesktopEntries,
     favicons: Favicons,
-    controller_artwork: ControllerArtwork,
     group: ShowcasedGroup,
     group_menus: NodeStates,
     hover_card: HoverCardHost,
@@ -211,7 +209,6 @@ impl ShowcaseState {
             icon_catalog: IconCatalog::default(),
             desktop_entries: DesktopEntries::default(),
             favicons: Favicons::default(),
-            controller_artwork: ControllerArtwork::decoded(),
             group,
             group_menus,
             hover_card,

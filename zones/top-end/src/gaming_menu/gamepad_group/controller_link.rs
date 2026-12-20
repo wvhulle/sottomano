@@ -3,6 +3,7 @@ use std::time::{Duration, SystemTime};
 use corredo::popovers::{MenuRow, MenuRowContent};
 use gamepad_steer_proxy::{
     connected_gamepads::{GamepadTransport, PhysicalGamepadLink},
+    radio_band_sharing::two_point_four_gigahertz_channel,
     report_timing::DeviceClock,
 };
 use iced::{Element, widget::Space};
@@ -37,15 +38,13 @@ use sottomano_system_readings::{
     systemd_units_journal::journal_device_kernel_errors::DeviceKernelError,
 };
 use sottomano_toml_config::{Config, severity::Severity};
-use uom::si::{f64::Frequency, frequency::megahertz, ratio::percent};
+use uom::si::{f64::Frequency, ratio::percent};
 
 use super::{
     ControllerRowFromParent, GamepadState, NetworkLinkReadings, wifi_band_use::WifiBandUse,
 };
 
 pub(super) const CONTROLLER_LINK_NAME: &str = "Controller lag";
-
-const LOWEST_FIVE_GIGAHERTZ_MEGAHERTZ: f64 = 4900.0;
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub enum WiredFallback {
@@ -71,21 +70,6 @@ pub enum BandSharing<'snapshot> {
         frequency: Frequency,
         wired_fallback: WiredFallback,
     },
-}
-
-#[must_use]
-pub fn wifi_band(frequency: Frequency) -> WifiBand {
-    if frequency.get::<megahertz>() < LOWEST_FIVE_GIGAHERTZ_MEGAHERTZ {
-        WifiBand::SharedWithBluetooth
-    } else {
-        WifiBand::ClearOfBluetooth
-    }
-}
-
-fn two_point_four_gigahertz_channel(frequency: Frequency) -> u32 {
-    ((frequency.get::<megahertz>() - 2407.0) / 5.0)
-        .round()
-        .max(0.0) as u32
 }
 
 fn gap_label(longest_gap: Duration) -> String {
@@ -223,12 +207,6 @@ impl ControllerLink<'_> {
         .chain(self.interference_sections())
         .collect()
     }
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum WifiBand {
-    SharedWithBluetooth,
-    ClearOfBluetooth,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

@@ -1,6 +1,7 @@
 use corredo::gauges::{DurationTimeline, TimelineDensity};
+use gamepad_steer_proxy::front_artwork_geometry::ArtworkPoint;
 use iced::{Size, Vector, widget::image};
-use iced_controller_diagram::{ControllerModel, DiagramAnchor};
+use iced_controller_diagram::ControllerArtwork;
 use sottomano_app_integration::window_caption::WindowCaption;
 use sottomano_compositor_model::{
     compositor_ids::WindowId,
@@ -17,13 +18,13 @@ use crate::{
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct ControllerCallouts {
-    pub model: ControllerModel,
+    pub artwork: ControllerArtwork,
     pub callouts: Vec<DiagramCallout>,
 }
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct DiagramCallout {
-    pub anchor: DiagramAnchor,
+    pub position: ArtworkPoint,
     pub label: String,
     pub level: Severity,
 }
@@ -114,11 +115,11 @@ pub fn core_grid_widget(chiplets: impl IntoIterator<Item = ChipletCells>) -> Sec
 }
 
 pub fn controller_diagram_widget(
-    model: ControllerModel,
+    artwork: ControllerArtwork,
     callouts: impl IntoIterator<Item = DiagramCallout>,
 ) -> SectionWidget {
     SectionWidget::from(ControllerCallouts {
-        model,
+        artwork,
         callouts: callouts.into_iter().collect(),
     })
 }

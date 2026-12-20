@@ -1,5 +1,4 @@
 use iced::Element;
-use iced_controller_diagram::ControllerArtwork;
 use sottomano_app_integration::terminal::WindowProcesses;
 use sottomano_compositor_model::{
     compositor_ids::WindowId, compositor_styling_model::AppWindowLayout,
@@ -80,7 +79,6 @@ pub struct ShowcasedDesktopSession {
     pub icon_catalog: IconCatalog,
     pub desktop_entries: DesktopEntries,
     pub favicons: Favicons,
-    pub controller_artwork: ControllerArtwork,
     pub audio_graph: LatestSourceValue<AudioGraph>,
     pub camera_holders: LatestSourceValue<CameraHolders>,
 }
@@ -135,7 +133,6 @@ impl ShowcasedDesktopSession {
                     icon_catalog: &self.icon_catalog,
                     desktop_entries: &self.desktop_entries,
                     favicons: &self.favicons,
-                    controller_artwork: &self.controller_artwork,
                 },
                 self.window_sounds(),
                 SHOWCASE_OUTPUT,

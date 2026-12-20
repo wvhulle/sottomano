@@ -39,12 +39,6 @@ pub struct SteamFirmware {
 }
 
 impl SteamFirmware {
-    #[must_use]
-    pub fn has_pending_update(facts: &SteamInputFacts) -> bool {
-        facts.controller_firmware == FirmwareStatus::UpdatePending
-            || facts.dongle_firmware == FirmwareStatus::UpdatePending
-    }
-
     fn glyph() -> Phosphor {
         Phosphor::ArrowCircleUp(Weight::Regular)
     }
@@ -88,7 +82,9 @@ impl SteamFirmware {
         let InputRoute::SteamInput(facts) = link.input_route else {
             return None;
         };
-        SteamFirmware::has_pending_update(&facts).then_some(SteamFirmware { facts })
+        facts
+            .has_pending_update()
+            .then_some(SteamFirmware { facts })
     }
 }
 

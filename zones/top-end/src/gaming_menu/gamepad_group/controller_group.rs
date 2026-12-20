@@ -2,11 +2,15 @@ use corredo::{
     popovers::{MenuItem, MenuRow, MenuRowContent, MenuRowLayout},
     theming::text_color,
 };
-use gamepad_steer_proxy::connected_gamepads::{GamepadTransport, InputRoute};
+use gamepad_steer_proxy::{
+    connected_gamepads::{GamepadTransport, InputRoute},
+    controller_family::ControllerFamily,
+};
 use iced::{
     Alignment, Element,
     widget::{Row, row},
 };
+use iced_controller_diagram::ControllerArtwork;
 use sottomano_panel_nodes::group_indicators::{
     node_tree::{
         AlertDeclaration, DrawPlacement, GroupState, IndicatorState, NodeAction, NodeStateMessage,
@@ -33,12 +37,12 @@ use super::{
     controller_link::{CONTROLLER_LINK_NAME, ControllerLinkRow},
     steam_firmware::{STEAM_FIRMWARE_NAME, SteamFirmware, SteamFirmwareRow},
     steam_radio::{STEAM_RADIO_NAME, SteamRadio, SteamRadioRow},
-    usb_cable::{USB_CABLE_NAME, UsbCableMessage, UsbCableRow, usb_cable_role},
+    usb_cable::{USB_CABLE_NAME, UsbCableMessage, UsbCableRow},
 };
 
-pub struct ControllerGroup {
+pub struct ControllerGroup<Family> {
     pub name: NodeName,
-    pub connected: ConnectedControllerRow,
+    pub connected: ConnectedControllerRow<Family>,
     pub compositor_driving: CompositorDrivingRow,
     pub link: ControllerLinkRow,
     pub radio: SteamRadioRow,
@@ -71,9 +75,9 @@ fn kernel_link_shown(input: ControllerRowFromParent<'_>) -> bool {
         && input.link.input_route == InputRoute::Kernel
 }
 
-impl ControllerGroup {
+impl<Family: ControllerFamily> ControllerGroup<Family> {
     #[must_use]
-    pub fn new(custody_key: String, name: NodeName) -> Self {
+    pub fn new(custody_key: String, name: NodeName, family: Family) -> Self {
         let state = GroupState {
             alerting: AlertDeclaration::Declared,
             ..GroupState::from(IndicatorGroupIdentity::durable(
@@ -86,6 +90,8 @@ impl ControllerGroup {
             name,
             connected: ConnectedControllerRow {
                 state: row_state(CONNECTED_CONTROLLER_NAME),
+                artwork: ControllerArtwork::loaded(family.front_artwork_path()),
+                family,
             },
             compositor_driving: CompositorDrivingRow {
                 state: row_state(COMPOSITOR_DRIVING_NAME),
@@ -199,7 +205,10 @@ impl ControllerGroup {
                         .map(ControllerMessage::Firmware),
                 )
             });
-        let usb_cable = usb_cable_role(row_input.link.transport)
+        let usb_cable = row_input
+            .link
+            .transport
+            .usb_cable_role()
             .filter(|_| selection.admits(self.usb_cable.state.effective_pin(&self.state)))
             .map(|_| {
                 placed(
@@ -262,7 +271,7 @@ impl ControllerGroup {
     }
 }
 
-impl PanelNode for ControllerGroup {
+impl<Family: ControllerFamily> PanelNode for ControllerGroup<Family> {
     type Message = ControllerMessage;
     type FromParent<'parent> = ControllerRowFromParent<'parent>;
     type ParentState<'parent> = ();
@@ -280,11 +289,15 @@ impl PanelNode for ControllerGroup {
                 .view(config.theme.font.icon_size_px, text_color)
         }
 
-        let connected = from_parent.connected_controller();
+        let connected = self.connected.connected_controller(from_parent);
         let headline: Element<'node, ControllerMessage> = row![
-            ConnectedControllerRow::icon_view(config, &connected, connected.status_look())
-                .map(ControllerMessage::Connected),
-            ConnectedControllerRow::value_view(config, &connected)
+            ConnectedControllerRow::<Family>::icon_view(
+                config,
+                &connected,
+                connected.status_look()
+            )
+            .map(ControllerMessage::Connected),
+            ConnectedControllerRow::<Family>::value_view(config, &connected)
                 .map(ControllerMessage::Connected),
         ]
         .spacing(config.theme.spacing.item_gap)

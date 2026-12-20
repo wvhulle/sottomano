@@ -129,7 +129,7 @@ impl HoverCardContent<'_> {
             .callouts
             .iter()
             .fold(
-                ControllerDiagram::new(self.assets.controller_artwork.clone(), diagram.model)
+                ControllerDiagram::new(diagram.artwork.clone())
                     .body_width(CONTROLLER_DIAGRAM_WIDTH_PX)
                     .row_height(row_height)
                     .style(|theme| DiagramStyle {
@@ -138,7 +138,7 @@ impl HoverCardContent<'_> {
                     }),
                 |drawn, callout| {
                     drawn.callout(
-                        callout.anchor,
+                        callout.position,
                         panel_text(font, callout.label.clone()).style(
                             StatusLook {
                                 severity: callout.level,

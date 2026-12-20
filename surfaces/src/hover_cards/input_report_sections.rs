@@ -4,7 +4,6 @@ use chrono::{DateTime, Utc};
 use gamepad_steer_proxy::report_timing::{DeviceClock, ReportTiming};
 use sottomano_system_readings::systemd_units_journal::journal_device_kernel_errors::DeviceKernelError;
 use sottomano_toml_config::severity::Severity;
-use uom::si::{f64::Ratio, ratio::percent};
 
 use crate::{
     hover_cards::{
@@ -14,7 +13,6 @@ use crate::{
     localized_text::localized_quantities::Quantity,
 };
 
-const NOTICEABLE_LOSS_PERCENT: f64 = 5.0;
 const LISTED_KERNEL_ERRORS: NonZeroUsize = NonZeroUsize::new(5).unwrap();
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -27,15 +25,6 @@ pub struct KernelErrorListing<'errors> {
     pub kernel_errors: &'errors [&'errors DeviceKernelError],
 }
 
-#[must_use]
-pub fn loss_severity(lost_share: Ratio) -> Severity {
-    if lost_share.get::<percent>() >= NOTICEABLE_LOSS_PERCENT {
-        Severity::Warning
-    } else {
-        Severity::Normal
-    }
-}
-
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ReportHealth {
     Degraded,
@@ -46,15 +35,7 @@ impl MeasuredReportTiming {
     #[must_use]
     pub fn report_health(self) -> ReportHealth {
         match self {
-            MeasuredReportTiming::Measured(timing)
-                if timing.stalls > 0
-                    || matches!(
-                        timing.device_clock,
-                        DeviceClock::Present(sent) if loss_severity(sent.lost_share) == Severity::Warning
-                    ) =>
-            {
-                ReportHealth::Degraded
-            }
+            MeasuredReportTiming::Measured(timing) if timing.stalls > 0 => ReportHealth::Degraded,
             MeasuredReportTiming::Measured(_) | MeasuredReportTiming::Pending => {
                 ReportHealth::Healthy
             }
@@ -72,8 +53,7 @@ impl MeasuredReportTiming {
                     DeviceClock::Present(sent) => vec![
                         LabeledValue::new("Sent", Quantity::refresh_hertz(sent.sent_rate)),
                         arriving,
-                        LabeledValue::new("Lost", Quantity::share(sent.lost_share))
-                            .level(loss_severity(sent.lost_share)),
+                        LabeledValue::new("Lost", Quantity::share(sent.lost_share)),
                         LabeledValue::new("Most delayed", ValueCell::duration(sent.most_delayed)),
                     ],
                     DeviceClock::Absent => vec![arriving],

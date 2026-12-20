@@ -32,22 +32,13 @@ use super::ControllerRowFromParent;
 
 pub(super) const STEAM_RADIO_NAME: &str = "Controller radio";
 
-const STRONG_SIGNAL_DBM: i16 = -60;
-const MEDIUM_SIGNAL_DBM: i16 = -75;
-
 pub struct SteamRadio {
     pub signal: RadioSignalSample,
 }
 
 impl SteamRadio {
-    fn glyph(&self) -> Phosphor {
-        if self.signal.rssi_dbm >= STRONG_SIGNAL_DBM {
-            Phosphor::CellSignalHigh(Weight::Regular)
-        } else if self.signal.rssi_dbm >= MEDIUM_SIGNAL_DBM {
-            Phosphor::CellSignalMedium(Weight::Regular)
-        } else {
-            Phosphor::CellSignalLow(Weight::Regular)
-        }
+    fn glyph() -> Phosphor {
+        Phosphor::CellSignalHigh(Weight::Regular)
     }
 
     fn status_look() -> StatusLook {
@@ -55,7 +46,7 @@ impl SteamRadio {
     }
 
     fn label(&self) -> String {
-        format!("{} dBm", self.signal.rssi_dbm)
+        self.signal.signal_power.to_string()
     }
 }
 
@@ -66,7 +57,7 @@ impl From<&SteamRadio> for SectionBody {
                 "Read from the link reports in Steam's controller log.".into(),
             ),
             content: SectionContent::Table(dictionary_table([
-                LabeledValue::new("Signal", format!("{} dBm", steam_radio.signal.rssi_dbm)),
+                LabeledValue::new("Signal", steam_radio.signal.signal_power.to_string()),
                 LabeledValue::new("Channel", steam_radio.signal.channel.to_string()),
             ])),
         }
@@ -109,7 +100,7 @@ impl PanelNode for SteamRadioRow {
         let Some(shown) = SteamRadio::measured(from_parent.link) else {
             return Space::new().into();
         };
-        let glyph = shown.glyph();
+        let glyph = SteamRadio::glyph();
         let look = SteamRadio::status_look();
         let label = shown.label();
         let icon_size_px = config.theme.font.icon_size_px;

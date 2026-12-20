@@ -2,7 +2,7 @@ use corredo::{
     popovers::{MenuRow, MenuRowContent},
     press_actions::MouseGesture,
 };
-use gamepad_steer_proxy::connected_gamepads::{GamepadTransport, UsbCableState};
+use gamepad_steer_proxy::connected_gamepads::UsbCableRole;
 use iced::{Element, widget::Space};
 use sottomano_panel_nodes::group_indicators::node_tree::{
     CardedNode, DrawPlacement, GestureResponse, GroupState, IndicatorState, NodeAction,
@@ -31,12 +31,6 @@ use sottomano_surfaces::{
 use sottomano_toml_config::{Config, severity::Severity};
 
 use super::ControllerRowFromParent;
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum UsbCableRole {
-    InputAndCharging,
-    ChargingOnly,
-}
 
 pub(super) const USB_CABLE_NAME: &str = "USB cable";
 
@@ -93,20 +87,6 @@ impl From<&UsbCable> for SectionBody {
     }
 }
 
-pub(super) fn usb_cable_role(transport: GamepadTransport) -> Option<UsbCableRole> {
-    match transport {
-        GamepadTransport::Usb => Some(UsbCableRole::InputAndCharging),
-        GamepadTransport::Bluetooth {
-            usb_cable: UsbCableState::IgnoredByKernel,
-        } => Some(UsbCableRole::ChargingOnly),
-        GamepadTransport::Bluetooth {
-            usb_cable: UsbCableState::Absent,
-        }
-        | GamepadTransport::SteamDongle
-        | GamepadTransport::Other => None,
-    }
-}
-
 #[derive(Debug, Clone)]
 pub enum UsbCableMessage {
     DisconnectBluetooth,
@@ -136,7 +116,11 @@ impl PanelNode for UsbCableRow {
         from_parent: Self::FromParent<'node>,
         parent_state: Self::ParentState<'node>,
     ) -> Element<'node, UsbCableMessage> {
-        let Some(shown) = usb_cable_role(from_parent.link.transport).map(|role| UsbCable { role })
+        let Some(shown) = from_parent
+            .link
+            .transport
+            .usb_cable_role()
+            .map(|role| UsbCable { role })
         else {
             return Space::new().into();
         };
@@ -185,7 +169,7 @@ impl PanelNode for UsbCableRow {
         _config: &'node Config,
         from_parent: Self::FromParent<'node>,
     ) -> NodeGestures<'node, UsbCableMessage> {
-        match usb_cable_role(from_parent.link.transport) {
+        match from_parent.link.transport.usb_cable_role() {
             Some(UsbCableRole::ChargingOnly) => NodeGestures {
                 gestures: vec![NodeGesture {
                     gesture: MouseGesture::LeftClick,
@@ -224,7 +208,7 @@ impl CardedNode for UsbCableRow {
         _parent_state: Self::ParentState<'node>,
     ) -> HoverCard {
         let sections = {
-            usb_cable_role(from_parent.link.transport).map(|role| {
+            from_parent.link.transport.usb_cable_role().map(|role| {
                 from_parent
                     .gamepad_state
                     .roster

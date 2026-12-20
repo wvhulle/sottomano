@@ -1,5 +1,7 @@
 use corredo::popovers::{MenuRow, MenuRowContent};
+use gamepad_steer_proxy::controller_family::ControllerFamily;
 use iced::{Element, widget::Space};
+use iced_controller_diagram::{ArtworkLoadError, ControllerArtwork};
 use sottomano_panel_nodes::group_indicators::{
     indicator_drawing::superscripted,
     node_tree::{
@@ -13,7 +15,7 @@ use sottomano_surfaces::{
         icon_glyph::IconGlyph,
         phosphor::{Phosphor, Weight},
     },
-    hover_cards::hover_card_body::{Section, shown_hover_card::HoverCard},
+    hover_cards::hover_card_body::shown_hover_card::HoverCard,
     indicator_group_identity::NodeName,
     shell_theme::{
         engaged_looks::status_glyph,
@@ -24,26 +26,40 @@ use sottomano_surfaces::{
 };
 use sottomano_toml_config::Config;
 
-use super::{super::ControllerRowFromParent, ConnectedController};
+use super::{
+    super::{ControllerRowFromParent, controller_marking_labels::ControllerMarkingLabels},
+    ConnectedController,
+};
 
 pub const CONNECTED_CONTROLLER_NAME: &str = "Game controller";
 
-pub struct ConnectedControllerRow {
+pub struct ConnectedControllerRow<Family> {
     pub state: IndicatorState,
+    pub family: Family,
+    pub artwork: Result<ControllerArtwork, ArtworkLoadError>,
 }
 
-impl ConnectedControllerRow {
-    pub fn sections(
-        connected: &ConnectedController<'_>,
-        config: &Config,
-        clock: Clock,
-    ) -> Vec<Section> {
-        connected.sections(config, clock)
+impl<Family: ControllerFamily> ConnectedControllerRow<Family> {
+    pub fn connected_controller<'node>(
+        &'node self,
+        from_parent: ControllerRowFromParent<'node>,
+    ) -> ConnectedController<'node, Family> {
+        ConnectedController {
+            roster: &from_parent.gamepad_state.roster,
+            gamepad: from_parent.gamepad,
+            bindings: from_parent.bindings,
+            custody: from_parent
+                .gamepad_state
+                .controller_custody(from_parent.gamepad.slot),
+            marking: from_parent.marking,
+            family: &self.family,
+            artwork: &self.artwork,
+        }
     }
 
     pub fn icon_view<'node>(
         config: &Config,
-        connected: &ConnectedController<'_>,
+        connected: &ConnectedController<'_, Family>,
         look: StatusLook,
     ) -> Element<'node, NodeStateMessage> {
         let glyph = status_glyph(
@@ -67,7 +83,7 @@ impl ConnectedControllerRow {
 
     pub fn value_view<'node>(
         config: &Config,
-        connected: &ConnectedController<'_>,
+        connected: &ConnectedController<'_, Family>,
     ) -> Element<'node, NodeStateMessage> {
         match connected.alias_text() {
             Some(alias) => panel_text(&config.theme.font, alias).into(),
@@ -76,7 +92,7 @@ impl ConnectedControllerRow {
     }
 }
 
-impl PanelNode for ConnectedControllerRow {
+impl<Family: ControllerFamily> PanelNode for ConnectedControllerRow<Family> {
     type Message = NodeStateMessage;
     type FromParent<'parent> = ControllerRowFromParent<'parent>;
     type ParentState<'parent> = &'parent GroupState;
@@ -89,7 +105,7 @@ impl PanelNode for ConnectedControllerRow {
         from_parent: Self::FromParent<'node>,
         parent_state: Self::ParentState<'node>,
     ) -> Element<'node, NodeStateMessage> {
-        let connected = from_parent.connected_controller();
+        let connected = self.connected_controller(from_parent);
         let look = connected.status_look();
         match placement {
             DrawPlacement::MenuRow(layout) | DrawPlacement::MenuHeader(layout) => MenuRow::new(
@@ -97,7 +113,7 @@ impl PanelNode for ConnectedControllerRow {
                     .icon(move |engagement| {
                         Self::icon_view(
                             config,
-                            &from_parent.connected_controller(),
+                            &self.connected_controller(from_parent),
                             look.engaged_as(engagement),
                         )
                     })
@@ -123,7 +139,7 @@ impl PanelNode for ConnectedControllerRow {
     }
 }
 
-impl CardedNode for ConnectedControllerRow {
+impl<Family: ControllerFamily> CardedNode for ConnectedControllerRow<Family> {
     fn name(&self) -> NodeName {
         NodeName::fixed(CONNECTED_CONTROLLER_NAME)
     }
@@ -135,11 +151,9 @@ impl CardedNode for ConnectedControllerRow {
         from_parent: Self::FromParent<'node>,
         _parent_state: Self::ParentState<'node>,
     ) -> HoverCard {
-        self.gestures(config, from_parent)
-            .hover_card(ConnectedControllerRow::sections(
-                &from_parent.connected_controller(),
-                config,
-                clock,
-            ))
+        self.gestures(config, from_parent).hover_card(
+            self.connected_controller(from_parent)
+                .sections(config, clock),
+        )
     }
 }

@@ -1,3 +1,4 @@
+use gamepad_steer_proxy::controller_family::ControllerFamily;
 use sottomano_panel_nodes::group_indicators::node_tree::CardedNode;
 use sottomano_surfaces::{
     background_runtime::clock::Clock, hover_cards::hover_card_body::shown_hover_card::HoverCard,
@@ -7,7 +8,7 @@ use sottomano_toml_config::Config;
 
 use super::{ControllerRowFromParent, controller_group::ControllerGroup};
 
-impl ControllerGroup {
+impl<Family: ControllerFamily> ControllerGroup<Family> {
     #[must_use]
     pub fn card(
         &self,

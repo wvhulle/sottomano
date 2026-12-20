@@ -1,5 +1,4 @@
 use iced::Element;
-use iced_controller_diagram::ControllerArtwork;
 use sottomano_app_integration::window_caption::{IconCandidate, WindowCaption};
 use sottomano_system_readings::{
     desktop_windows_apps::{desktop_entries::DesktopEntries, workspace_window_snapshot},
@@ -17,7 +16,6 @@ pub struct WindowAssets<'assets> {
     pub icon_catalog: &'assets IconCatalog,
     pub desktop_entries: &'assets DesktopEntries,
     pub favicons: &'assets Favicons,
-    pub controller_artwork: &'assets ControllerArtwork,
 }
 
 impl<'assets> WindowAssets<'assets> {

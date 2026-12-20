@@ -1,6 +1,5 @@
 use std::path::PathBuf;
 
-use iced_controller_diagram::ControllerArtwork;
 use sottomano_app_integration::{
     browser::firefox::firefox_tabs::FirefoxTabs,
     terminal::{
@@ -420,7 +419,6 @@ fn session(
             .collect(),
         desktop_entries: DesktopEntries::default(),
         favicons: Favicons::default(),
-        controller_artwork: ControllerArtwork::decoded(),
         audio_graph: LatestSourceValue::default(),
         camera_holders: LatestSourceValue::default(),
     }

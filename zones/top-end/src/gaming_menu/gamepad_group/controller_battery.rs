@@ -1,6 +1,7 @@
 use corredo::popovers::{MenuRow, MenuRowContent};
 use gamepad_steer_proxy::connected_gamepads::{
-    ConnectedGamepad, GamepadPower, GamepadTransport, PhysicalGamepadLink,
+    BatteryCharge, CapacityLevel, ConnectedGamepad, GamepadPower, GamepadTransport,
+    PhysicalGamepadLink,
 };
 use iced::{Element, widget::Space};
 use sottomano_panel_nodes::group_indicators::{
@@ -30,27 +31,29 @@ use sottomano_toml_config::{Config, severity::Severity};
 
 use super::ControllerRowFromParent;
 
-const LOW_BATTERY_PERCENT: u8 = 15;
-
 pub struct ControllerBattery {
     pub power: GamepadPower,
 }
 
 impl ControllerBattery {
-    pub(super) fn battery_level(&self) -> BatteryLevel {
-        if matches!(self.power, GamepadPower::Discharging(percent) if percent <= LOW_BATTERY_PERCENT)
-        {
-            BatteryLevel::Low
-        } else {
-            BatteryLevel::Comfortable
+    fn charge_severity(&self) -> Severity {
+        match self.power {
+            GamepadPower::Discharging(BatteryCharge {
+                capacity_level: CapacityLevel::Critical | CapacityLevel::Low,
+                ..
+            }) => Severity::Warning,
+            GamepadPower::Discharging(_)
+            | GamepadPower::Charging(_)
+            | GamepadPower::Full
+            | GamepadPower::NoBattery => Severity::Normal,
         }
     }
 
     fn charge_description(&self) -> String {
         match self.power {
             GamepadPower::NoBattery => "no battery reported".to_owned(),
-            GamepadPower::Discharging(percent) => format!("{percent}%"),
-            GamepadPower::Charging(percent) => format!("{percent}%, charging"),
+            GamepadPower::Discharging(charge) => charge.percent.to_string(),
+            GamepadPower::Charging(charge) => format!("{}, charging", charge.percent),
             GamepadPower::Full => "full".to_owned(),
         }
     }
@@ -59,25 +62,24 @@ impl ControllerBattery {
 impl ControllerBattery {
     #[must_use]
     pub fn alert<Message>(&self) -> NodeAlert<Message> {
-        NodeAlert::from(match self.battery_level() {
-            BatteryLevel::Low => Severity::Warning,
-            BatteryLevel::Comfortable => Severity::Normal,
-        })
+        NodeAlert::from(self.charge_severity())
     }
 
     fn glyph(&self) -> Phosphor {
         match self.power {
             GamepadPower::Charging(_) => Phosphor::BatteryCharging(Weight::Regular),
             GamepadPower::Full => Phosphor::BatteryFull(Weight::Regular),
-            GamepadPower::Discharging(percent) if percent <= LOW_BATTERY_PERCENT => {
-                Phosphor::BatteryWarning(Weight::Regular)
-            }
-            GamepadPower::Discharging(percent) if percent <= 50 => {
-                Phosphor::BatteryMedium(Weight::Regular)
-            }
-            GamepadPower::Discharging(_) | GamepadPower::NoBattery => {
-                Phosphor::BatteryHigh(Weight::Regular)
-            }
+            GamepadPower::Discharging(charge) => match charge.capacity_level {
+                CapacityLevel::Critical | CapacityLevel::Low => {
+                    Phosphor::BatteryWarning(Weight::Regular)
+                }
+                CapacityLevel::Normal => Phosphor::BatteryMedium(Weight::Regular),
+                CapacityLevel::Full => Phosphor::BatteryFull(Weight::Regular),
+                CapacityLevel::High | CapacityLevel::Unknown | CapacityLevel::Unreported => {
+                    Phosphor::BatteryHigh(Weight::Regular)
+                }
+            },
+            GamepadPower::NoBattery => Phosphor::BatteryHigh(Weight::Regular),
         }
     }
 
@@ -87,8 +89,8 @@ impl ControllerBattery {
 
     fn label(&self) -> Option<String> {
         match self.power {
-            GamepadPower::Discharging(percent) | GamepadPower::Charging(percent) => {
-                Some(format!("{percent}%"))
+            GamepadPower::Discharging(charge) | GamepadPower::Charging(charge) => {
+                Some(charge.percent.to_string())
             }
             GamepadPower::Full => Some("full".to_owned()),
             GamepadPower::NoBattery => None,
@@ -102,21 +104,11 @@ impl From<&ControllerBattery> for SectionBody {
             "Battery",
             controller_battery.charge_description(),
         )
-        .level(if controller_battery.battery_level() == BatteryLevel::Low {
-            Severity::Warning
-        } else {
-            Severity::Normal
-        })]))
+        .level(controller_battery.charge_severity())]))
     }
 }
 
 pub(super) const CONTROLLER_BATTERY_NAME: &str = "Controller battery";
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum BatteryLevel {
-    Low,
-    Comfortable,
-}
 
 impl ControllerBattery {
     pub(super) fn shown_battery(

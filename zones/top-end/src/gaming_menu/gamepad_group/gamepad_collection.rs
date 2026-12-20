@@ -1,8 +1,11 @@
 use corredo::popovers::MenuRowLayout;
+use gamepad_steer_nintendo::NINTENDO_USB_VENDOR;
+use gamepad_steer_playstation::SONY_USB_VENDOR;
 use gamepad_steer_proxy::{
     gamepad_roster::{ControllerCustody, DeviceDiscovery},
     steer_bus::hand_over_controller,
 };
+use gamepad_steer_steam::STEAM_USB_VENDOR;
 use iced::{
     Alignment, Element, Subscription,
     widget::{Column, Row},
@@ -10,8 +13,7 @@ use iced::{
 use sottomano_panel_nodes::{
     gamepad_roster::GamepadRoster,
     group_indicators::node_tree::{
-        BusLink, CardedNode, CascadeGroup, DrawPlacement, NodeAction, NodeStateMessage, PanelNode,
-        RestoredStates,
+        BusLink, CardedNode, CascadeGroup, DrawPlacement, NodeAction, PanelNode,
     },
 };
 use sottomano_surfaces::{
@@ -26,9 +28,9 @@ use sottomano_system_commands::network_connectivity::bluez_bluetooth_commands::d
 use sottomano_toml_config::Config;
 
 use super::{
-    ControllerGroup, ControllerMessage, ControllerRowFromParent, DiscoveryMessage, GamepadGroup,
-    GamepadMessage, NetworkLinkReadings, compositor_driving::CompositorDrivingMessage,
-    controller_battery::ControllerBattery, usb_cable::UsbCableMessage,
+    ControllerMessage, ControllerRowFromParent, DiscoveryMessage, GamepadGroup, GamepadMessage,
+    NetworkLinkReadings, RosterController, compositor_driving::CompositorDrivingMessage,
+    usb_cable::UsbCableMessage,
 };
 
 impl GamepadGroup {
@@ -65,30 +67,36 @@ impl GamepadGroup {
             .controllers_in_player_order()
             .into_iter()
             .filter_map(|controller| {
-                let custody_key = controller.link.custody_key().to_owned();
-                let group = self.controller_groups.get(&custody_key)?;
-                let input = ControllerRowFromParent::controller_row_input(
-                    network_links,
-                    &self.gamepad_state,
-                    controller,
-                );
-                Some(
-                    CascadeGroup {
-                        identity: group.state.identity.clone(),
-                        header: group.view(
-                            config,
-                            clock,
-                            DrawPlacement::MenuHeader(layout),
-                            input,
-                            (),
-                        ),
-                        rows: group.rows_view(config, clock, input, layout),
-                    }
-                    .map(move |message| GamepadMessage::Controller(custody_key.clone(), message)),
-                )
+                let input = self.controller_input(network_links, controller);
+                self.playstation_controllers
+                    .cascade_group(input, config, clock, layout)
+                    .or_else(|| {
+                        self.nintendo_controllers
+                            .cascade_group(input, config, clock, layout)
+                    })
+                    .or_else(|| {
+                        self.steam_controllers
+                            .cascade_group(input, config, clock, layout)
+                    })
+                    .or_else(|| {
+                        self.xbox_layout_controllers
+                            .cascade_group(input, config, clock, layout)
+                    })
             })
             .chain(discovery)
             .collect()
+    }
+
+    fn controller_input<'node>(
+        &'node self,
+        network_links: NetworkLinkReadings<'node>,
+        controller: RosterController<'node>,
+    ) -> ControllerRowFromParent<'node> {
+        ControllerRowFromParent::controller_row_input(
+            network_links,
+            &self.gamepad_state,
+            controller,
+        )
     }
 
     fn reconciled_groups(&mut self, config: &Config, clock: Clock) -> NodeAction<GamepadMessage> {
@@ -102,55 +110,46 @@ impl GamepadGroup {
                 .iter()
                 .map(|controller| controller.gamepad.name.clone()),
         );
-        self.controller_groups
-            .retain(|custody_key, _| custody_keys.contains(custody_key));
-        let actions = ordered
-            .into_iter()
-            .zip(names)
-            .map(|(controller, name)| {
-                let custody_key = controller.link.custody_key().to_owned();
-                let created = if let Some(group) = self.controller_groups.get_mut(&custody_key) {
-                    group.name = name;
-                    NodeAction::None
-                } else {
-                    let mut group = ControllerGroup::new(custody_key.clone(), name);
-                    let restored = match &self.stored {
-                        RestoredStates::Restored(stored) => group.update(
-                            ControllerMessage::State(NodeStateMessage::Restore(stored.clone())),
-                            config,
-                            clock,
-                            (),
-                        ),
-                        RestoredStates::Unrestored => NodeAction::None,
-                    };
-                    self.controller_groups.insert(custody_key.clone(), group);
-                    restored
-                };
-                let raised =
-                    match ControllerBattery::shown_battery(controller.gamepad, controller.link) {
-                        Some(battery) => self.controller_groups.get(&custody_key).map_or(
-                            NodeAction::None,
-                            |group| {
-                                group
-                                    .battery
-                                    .state
-                                    .raised(
-                                        &battery.alert(),
-                                        &group.battery.name(),
-                                        config,
-                                        clock,
-                                        &group.state,
-                                    )
-                                    .map(ControllerMessage::Battery)
-                            },
-                        ),
-                        None => NodeAction::None,
-                    };
-                NodeAction::Batch(vec![created, raised])
-                    .map(move |message| GamepadMessage::Controller(custody_key.clone(), message))
-            })
-            .collect();
-        NodeAction::Batch(actions)
+        self.playstation_controllers.retain_connected(&custody_keys);
+        self.nintendo_controllers.retain_connected(&custody_keys);
+        self.steam_controllers.retain_connected(&custody_keys);
+        self.xbox_layout_controllers.retain_connected(&custody_keys);
+        NodeAction::Batch(
+            ordered
+                .into_iter()
+                .zip(names)
+                .map(|(controller, name)| match controller.gamepad.vendor_id {
+                    SONY_USB_VENDOR => self.playstation_controllers.reconciled_group(
+                        controller,
+                        name,
+                        &self.stored,
+                        config,
+                        clock,
+                    ),
+                    NINTENDO_USB_VENDOR => self.nintendo_controllers.reconciled_group(
+                        controller,
+                        name,
+                        &self.stored,
+                        config,
+                        clock,
+                    ),
+                    STEAM_USB_VENDOR => self.steam_controllers.reconciled_group(
+                        controller,
+                        name,
+                        &self.stored,
+                        config,
+                        clock,
+                    ),
+                    _ => self.xbox_layout_controllers.reconciled_group(
+                        controller,
+                        name,
+                        &self.stored,
+                        config,
+                        clock,
+                    ),
+                })
+                .collect(),
+        )
     }
 
     #[must_use]
@@ -161,7 +160,6 @@ impl GamepadGroup {
         config: &Config,
         clock: Clock,
     ) -> Option<HoverCard> {
-        let row = NodeName::Named(key.name.clone());
         if self.gamepad_state.device_discovery() == DeviceDiscovery::Stopped
             && key.group == self.discovery.state.identity
         {
@@ -176,21 +174,19 @@ impl GamepadGroup {
             .controllers_in_player_order()
             .into_iter()
             .find_map(|controller| {
-                let group = self.controller_groups.get(controller.link.custody_key())?;
-                (group.state.identity == key.group).then(|| {
-                    group.card(
-                        config,
-                        clock,
-                        ControllerRowFromParent::controller_row_input(
-                            network_links,
-                            &self.gamepad_state,
-                            controller,
-                        ),
-                        &row,
-                    )
-                })
+                let input = self.controller_input(network_links, controller);
+                self.playstation_controllers
+                    .group_card(input, key, config, clock)
+                    .or_else(|| {
+                        self.nintendo_controllers
+                            .group_card(input, key, config, clock)
+                    })
+                    .or_else(|| self.steam_controllers.group_card(input, key, config, clock))
+                    .or_else(|| {
+                        self.xbox_layout_controllers
+                            .group_card(input, key, config, clock)
+                    })
             })
-            .unwrap_or_default()
     }
 }
 
@@ -220,25 +216,21 @@ impl PanelNode for GamepadGroup {
             .controllers_in_player_order()
             .into_iter()
             .filter_map(|controller| {
-                let custody_key = controller.link.custody_key().to_owned();
-                let group = self.controller_groups.get(&custody_key)?;
-                Some(
-                    group
-                        .view(
-                            config,
-                            clock,
-                            placement,
-                            ControllerRowFromParent::controller_row_input(
-                                network_links,
-                                &self.gamepad_state,
-                                controller,
-                            ),
-                            (),
-                        )
-                        .map(move |message| {
-                            GamepadMessage::Controller(custody_key.clone(), message)
-                        }),
-                )
+                let input = self.controller_input(network_links, controller);
+                self.playstation_controllers
+                    .group_view(input, config, clock, placement)
+                    .or_else(|| {
+                        self.nintendo_controllers
+                            .group_view(input, config, clock, placement)
+                    })
+                    .or_else(|| {
+                        self.steam_controllers
+                            .group_view(input, config, clock, placement)
+                    })
+                    .or_else(|| {
+                        self.xbox_layout_controllers
+                            .group_view(input, config, clock, placement)
+                    })
             })
             .chain(discovery)
             .collect();
@@ -302,8 +294,8 @@ impl PanelNode for GamepadGroup {
                     .and_then(|roster| {
                         roster
                             .physical_controllers()
-                            .find(|(_, link)| link.custody_key() == custody_key)
-                            .and_then(|(gamepad, _)| roster.bluetooth_address(gamepad.slot))
+                            .find(|physical| physical.link.custody_key() == custody_key)
+                            .and_then(|physical| roster.bluetooth_address(physical.gamepad.slot))
                     })
                     .map(str::to_owned)
                 else {
@@ -318,14 +310,28 @@ impl PanelNode for GamepadGroup {
                 )
                 .into()
             }
-            GamepadMessage::Controller(custody_key, message) => {
-                let Some(group) = self.controller_groups.get_mut(&custody_key) else {
-                    return NodeAction::None;
-                };
-                group
-                    .update(message, config, clock, ())
-                    .map(move |message| GamepadMessage::Controller(custody_key.clone(), message))
-            }
+            GamepadMessage::Controller(custody_key, message) => NodeAction::Batch(vec![
+                self.playstation_controllers.routed_update(
+                    custody_key.clone(),
+                    message.clone(),
+                    config,
+                    clock,
+                ),
+                self.nintendo_controllers.routed_update(
+                    custody_key.clone(),
+                    message.clone(),
+                    config,
+                    clock,
+                ),
+                self.steam_controllers.routed_update(
+                    custody_key.clone(),
+                    message.clone(),
+                    config,
+                    clock,
+                ),
+                self.xbox_layout_controllers
+                    .routed_update(custody_key, message, config, clock),
+            ]),
             GamepadMessage::Discovery(message) => self
                 .discovery
                 .update(message, config, clock, ())
@@ -339,19 +345,16 @@ impl PanelNode for GamepadGroup {
                     .discovery
                     .update(DiscoveryMessage::State(shared.clone()), config, clock, ())
                     .map(GamepadMessage::Discovery);
-                let groups = self
-                    .controller_groups
-                    .iter_mut()
-                    .map(|(custody_key, group)| {
-                        let custody_key = custody_key.clone();
-                        group
-                            .update(ControllerMessage::State(shared.clone()), config, clock, ())
-                            .map(move |message| {
-                                GamepadMessage::Controller(custody_key.clone(), message)
-                            })
-                    })
-                    .collect();
-                NodeAction::Batch(vec![discovery, NodeAction::Batch(groups)])
+                NodeAction::Batch(vec![
+                    discovery,
+                    self.playstation_controllers
+                        .shared_update(&shared, config, clock),
+                    self.nintendo_controllers
+                        .shared_update(&shared, config, clock),
+                    self.steam_controllers.shared_update(&shared, config, clock),
+                    self.xbox_layout_controllers
+                        .shared_update(&shared, config, clock),
+                ])
             }
         }
     }

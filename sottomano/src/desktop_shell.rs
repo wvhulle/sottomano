@@ -10,7 +10,6 @@ use corredo::{
     theming::text_color,
 };
 use iced::{Color, Element, Length, Task, task::Handle, theme::Style, widget::Space, window::Id};
-use iced_controller_diagram::ControllerArtwork;
 use sottomano_app_integration::{
     browser::firefox::firefox_tabs::FirefoxTabs,
     terminal::{WindowProcesses, pairing_worker_runs::WindowPairing, shell_label::ShellReports},
@@ -108,7 +107,6 @@ pub struct DesktopShell<Backend> {
     pub desktop_entries: Arc<DesktopEntries>,
     pub icon_catalog: IconCatalog,
     pub favicons: Favicons,
-    pub controller_artwork: ControllerArtwork,
     pub pointer_drag: ShellDrag,
     pub typing_under_cards: TypingUnderCards,
     pub spring_load: SpringLoad,
@@ -157,7 +155,6 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
             desktop_entries: Arc::new(DesktopEntries::default()),
             icon_catalog: IconCatalog::default(),
             favicons: Favicons::default(),
-            controller_artwork: ControllerArtwork::decoded(),
             pointer_drag: ShellDrag::Idle,
             typing_under_cards: TypingUnderCards::new(clock.instant, &config.overlay_surfaces),
             spring_load: SpringLoad::Idle,

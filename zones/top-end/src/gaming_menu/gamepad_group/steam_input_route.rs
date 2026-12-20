@@ -1,16 +1,5 @@
-use gamepad_steer_proxy::{
-    connected_gamepads::{GamepadTransport, InputRoute, PhysicalGamepadLink},
-    steam_input_facts::PairingEvidence,
-};
+use gamepad_steer_proxy::connected_gamepads::{GamepadTransport, InputRoute, PhysicalGamepadLink};
 use sottomano_surfaces::hover_cards::{hover_card_body::Section, value_cells::LabeledValue};
-
-const fn pairing_description(evidence: PairingEvidence) -> &'static str {
-    match evidence {
-        PairingEvidence::SteamControllerLog => "Steam's controller log",
-        PairingEvidence::InputTimingCorrelation => "guessed from matching button timing",
-        PairingEvidence::SoleRemainingCandidate => "guessed: the only unpaired dongle slot",
-    }
-}
 
 pub fn connection_rows(link: &PhysicalGamepadLink) -> Vec<LabeledValue> {
     let mut rows = Vec::new();
@@ -19,10 +8,7 @@ pub fn connection_rows(link: &PhysicalGamepadLink) -> Vec<LabeledValue> {
     }
     if let InputRoute::SteamInput(facts) = link.input_route {
         rows.push(LabeledValue::new("Input", "Steam Input virtual pad"));
-        rows.push(LabeledValue::new(
-            "Paired by",
-            pairing_description(facts.pairing),
-        ));
+        rows.push(LabeledValue::new("Paired by", facts.pairing.description()));
     }
     rows
 }

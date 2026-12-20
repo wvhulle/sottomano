@@ -24,6 +24,10 @@ sottomano-panel-proxy = { path = "../../panel-proxy" }
 diesel.workspace = true
 iced.workspace = true
 iced_controller_diagram.workspace = true
+gamepad-steer-playstation.workspace = true
+gamepad-steer-nintendo.workspace = true
+gamepad-steer-xbox.workspace = true
+gamepad-steer-steam.workspace = true
 notulist-dictation-proxy.workspace = true
 reqwest.workspace = true
 situo-location-proxy.workspace = true

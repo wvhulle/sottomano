@@ -1,10 +1,9 @@
+use gamepad_steer_proxy::radio_band_sharing::WifiBand;
 use sottomano_system_readings::network_connectivity::{
     network_manager_proxies::NetworkName,
     wifi_connection::{AccessPointAssociation, Wifi},
 };
 use uom::si::f64::Frequency;
-
-use crate::gaming_menu::gamepad_group::controller_link::{WifiBand, wifi_band};
 
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum WifiBandUse<'wifi> {
@@ -24,7 +23,7 @@ impl<'wifi> From<&'wifi Wifi> for WifiBandUse<'wifi> {
                 AccessPointAssociation::Unassociated => None,
             })
             .fold(WifiBandUse::ClearOfBluetooth, |band_use, link| {
-                match (band_use, wifi_band(link.frequency)) {
+                match (band_use, WifiBand::from(link.frequency)) {
                     (WifiBandUse::ClearOfBluetooth, WifiBand::SharedWithBluetooth) => {
                         WifiBandUse::SharingBluetoothBand {
                             network_name: match &link.ssid {
