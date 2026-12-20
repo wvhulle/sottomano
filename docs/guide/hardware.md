@@ -32,7 +32,7 @@ Top panel, left.
 | Indicator | Press | Popup |
 |---|---|---|
 | RAM | | use and the largest processes |
-| RAM growth | | trend and fastest-growing processes |
+| RAM growth | | trend and fastest-changing processes |
 | RAM pressure | | averages |
 | Swap | | swap use |
 | Memory bank | | board, modules and slots |

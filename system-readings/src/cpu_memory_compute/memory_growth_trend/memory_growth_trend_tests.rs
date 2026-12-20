@@ -30,28 +30,28 @@ fn resident_sample(pid: ProcessId, started: u64, mebibytes: u64) -> ProcessResid
     }
 }
 
-fn projection_after(used_mebibytes: &[u64], headroom_mebibytes: u64) -> Option<Duration> {
+fn trend_window() -> Duration {
+    MemoryGrowthTrendConfig::default().trend_window
+}
+
+fn used_rate_after(used_mebibytes: &[u64], poll_period: Duration) -> InformationRate {
     let start = Instant::now();
-    let mut window = MemoryTrendWindow::spanning(MemoryGrowthTrendConfig::default().trend_window);
-    used_mebibytes
-        .iter()
-        .zip(0u64..)
-        .map(|(used, tick)| {
-            window
-                .record_used(
-                    start
-                        + GROWTH_POLL_PERIOD * u32::try_from(tick).expect("test series are short"),
-                    ByteSize::mib(*used),
-                )
-                .and_then(|used_rate| {
-                    match projected_exhaustion(ByteSize::mib(headroom_mebibytes), used_rate) {
-                        ExhaustionProjection::FullWithin(remaining) => Some(remaining),
-                        ExhaustionProjection::BeyondProjection => None,
-                    }
-                })
-        })
-        .last()
-        .flatten()
+    let (first_used, later_used) = used_mebibytes
+        .split_first()
+        .expect("test series have a first sample");
+    let mut smoothed_trend =
+        SmoothedMemoryTrend::started(trend_window(), start, ByteSize::mib(*first_used), &[]);
+    later_used.iter().zip(1u32..).for_each(|(used, tick)| {
+        smoothed_trend.advanced(start + poll_period * tick, ByteSize::mib(*used), Vec::new());
+    });
+    smoothed_trend.used.rate()
+}
+
+fn projection_after(used_mebibytes: &[u64], headroom_mebibytes: u64) -> ExhaustionProjection {
+    projected_exhaustion(
+        ByteSize::mib(headroom_mebibytes),
+        used_rate_after(used_mebibytes, GROWTH_POLL_PERIOD),
+    )
 }
 
 fn steadily_rising_mebibytes(start: u64, step: u64, sample_count: u64) -> Vec<u64> {
@@ -60,9 +60,12 @@ fn steadily_rising_mebibytes(start: u64, step: u64, sample_count: u64) -> Vec<u6
 
 #[test]
 fn rising_usage_projects_when_memory_runs_out() {
-    let projection = projection_after(&steadily_rising_mebibytes(5_000, 100, 31), 3_000)
-        .expect("rising usage projects exhaustion");
-    assert_eq!(projection.as_secs(), 60);
+    let ExhaustionProjection::FullWithin(remaining) =
+        projection_after(&steadily_rising_mebibytes(5_000, 100, 31), 3_000)
+    else {
+        panic!("rising usage projects exhaustion");
+    };
+    assert_eq!(remaining.as_secs(), 60);
 }
 
 #[test]
@@ -71,62 +74,17 @@ fn a_short_compile_burst_does_not_project_near_exhaustion() {
         [vec![5_000; 50], steadily_rising_mebibytes(5_200, 200, 10)].concat();
     let projection = projection_after(&flat_then_burst, 8_000);
     assert!(
-        projection.is_none_or(|remaining| remaining > Duration::from_secs(300)),
+        match projection {
+            ExhaustionProjection::FullWithin(remaining) => remaining > Duration::from_secs(300),
+            ExhaustionProjection::BeyondProjection => true,
+        },
         "{projection:?}"
     );
 }
 
 #[test]
-fn a_reused_pid_is_not_growth() {
-    let start = Instant::now();
-    let mut window = MemoryTrendWindow::spanning(MemoryGrowthTrendConfig::default().trend_window);
-    window.record_residents(start, vec![resident_sample(ProcessId::known(7), 100, 100)]);
-    let growing = window.record_residents(
-        start + Duration::from_secs(10),
-        vec![resident_sample(ProcessId::known(7), 200, 4_000)],
-    );
-    assert!(growing.is_empty());
-}
-
-#[test]
-fn a_growing_process_is_listed() {
-    let start = Instant::now();
-    let mut window = MemoryTrendWindow::spanning(MemoryGrowthTrendConfig::default().trend_window);
-    window.record_residents(
-        start,
-        vec![
-            resident_sample(ProcessId::known(7), 100, 100),
-            resident_sample(ProcessId::known(8), 100, 500),
-        ],
-    );
-    let growing = window.record_residents(
-        start + Duration::from_mins(1),
-        vec![
-            resident_sample(ProcessId::known(7), 100, 160),
-            resident_sample(ProcessId::known(8), 100, 400),
-        ],
-    );
-    let [only_grown] = growing.as_slice() else {
-        panic!("expected one growing process: {growing:?}");
-    };
-    assert_eq!(only_grown.pid, ProcessId::known(7));
-    assert_eq!(only_grown.resident, ByteSize::mib(160));
-    assert_rate_near(only_grown.growth_rate, mebibytes_per_minute(60.0));
-}
-
-#[test]
 fn falling_usage_has_a_negative_rate_and_no_exhaustion() {
-    let start = Instant::now();
-    let mut window = MemoryTrendWindow::spanning(MemoryGrowthTrendConfig::default().trend_window);
-    let falling_rate = [6_000u64, 5_900, 5_800, 5_700]
-        .iter()
-        .zip(0u32..)
-        .map(|(used, tick)| {
-            window.record_used(start + Duration::from_mins(1) * tick, ByteSize::mib(*used))
-        })
-        .last()
-        .flatten()
-        .expect("four samples measure a rate");
+    let falling_rate = used_rate_after(&[6_000, 5_900, 5_800, 5_700], Duration::from_mins(1));
     let MemoryUsageTrend::Measured {
         used_rate,
         exhaustion: ExhaustionProjection::BeyondProjection,
@@ -137,8 +95,101 @@ fn falling_usage_has_a_negative_rate_and_no_exhaustion() {
     assert_rate_near(used_rate, mebibytes_per_minute(-100.0));
 }
 
+fn changing_after(
+    first_residents: &[ProcessResident],
+    later_residents: Vec<ProcessResident>,
+    elapsed: Duration,
+) -> Vec<ChangingMemoryProcess> {
+    let start = Instant::now();
+    let mut smoothed_trend =
+        SmoothedMemoryTrend::started(trend_window(), start, ByteSize::gib(2), first_residents);
+    smoothed_trend.advanced(start + elapsed, ByteSize::gib(2), later_residents)
+}
+
 #[test]
-fn too_few_samples_are_still_measuring() {
-    let mut window = MemoryTrendWindow::spanning(MemoryGrowthTrendConfig::default().trend_window);
-    assert_eq!(window.record_used(Instant::now(), ByteSize::gib(2)), None);
+fn a_reused_pid_is_not_growth() {
+    let changing = changing_after(
+        &[resident_sample(ProcessId::known(7), 100, 100)],
+        vec![resident_sample(ProcessId::known(7), 200, 4_000)],
+        Duration::from_secs(10),
+    );
+    assert!(changing.is_empty(), "{changing:?}");
+}
+
+#[test]
+fn changing_processes_are_listed_by_magnitude() {
+    let changing = changing_after(
+        &[
+            resident_sample(ProcessId::known(7), 100, 100),
+            resident_sample(ProcessId::known(8), 100, 500),
+        ],
+        vec![
+            resident_sample(ProcessId::known(7), 100, 160),
+            resident_sample(ProcessId::known(8), 100, 400),
+        ],
+        Duration::from_mins(1),
+    );
+    let [shrinking, growing] = changing.as_slice() else {
+        panic!("expected two changing processes: {changing:?}");
+    };
+    assert_eq!(shrinking.pid, ProcessId::known(8));
+    assert_eq!(shrinking.resident, ByteSize::mib(400));
+    assert_rate_near(shrinking.change_rate, mebibytes_per_minute(-100.0));
+    assert_eq!(growing.pid, ProcessId::known(7));
+    assert_rate_near(growing.change_rate, mebibytes_per_minute(60.0));
+}
+
+#[test]
+fn an_unchanged_process_is_not_listed() {
+    let changing = changing_after(
+        &[resident_sample(ProcessId::known(7), 100, 100)],
+        vec![resident_sample(ProcessId::known(7), 100, 100)],
+        Duration::from_secs(2),
+    );
+    assert!(changing.is_empty(), "{changing:?}");
+}
+
+#[test]
+fn a_new_process_is_listed_after_two_samples() {
+    let start = Instant::now();
+    let mut smoothed_trend = SmoothedMemoryTrend::started(
+        trend_window(),
+        start,
+        ByteSize::gib(2),
+        &[resident_sample(ProcessId::known(7), 100, 100)],
+    );
+    let first_seen = smoothed_trend.advanced(
+        start + GROWTH_POLL_PERIOD,
+        ByteSize::gib(2),
+        vec![
+            resident_sample(ProcessId::known(7), 100, 100),
+            resident_sample(ProcessId::known(9), 300, 200),
+        ],
+    );
+    assert!(first_seen.is_empty(), "{first_seen:?}");
+    let second_seen = smoothed_trend.advanced(
+        start + GROWTH_POLL_PERIOD * 2,
+        ByteSize::gib(2),
+        vec![
+            resident_sample(ProcessId::known(7), 100, 100),
+            resident_sample(ProcessId::known(9), 300, 220),
+        ],
+    );
+    let [new_process] = second_seen.as_slice() else {
+        panic!("expected the new process: {second_seen:?}");
+    };
+    assert_eq!(new_process.pid, ProcessId::known(9));
+    assert_rate_near(new_process.change_rate, mebibytes_per_minute(600.0));
+}
+
+#[test]
+fn the_first_poll_is_still_measuring() {
+    let mut trend_state = PreparedOnce::Unprepared;
+    let growth = read_memory_growth(
+        &mut trend_state,
+        &MemoryGrowthTrendConfig::default(),
+        Instant::now(),
+    )
+    .expect("this machine has /proc");
+    assert_eq!(growth.trend, MemoryUsageTrend::Measuring);
 }

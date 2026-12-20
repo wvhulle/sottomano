@@ -1,5 +1,6 @@
 use std::{
-    collections::{HashMap, VecDeque},
+    collections::HashMap,
+    mem::take,
     time::{Duration, Instant},
 };
 
@@ -31,16 +32,14 @@ use crate::{
     system_protocol_clients::sysfs_attribute_reads::FileReadError,
 };
 
-const MEMORY_GROWTH_POLLING: Duration = GROWTH_POLL_PERIOD;
-
-const SHOWN_GROWING_PROCESSES: usize = 3;
+const SHOWN_CHANGING_PROCESSES: usize = 3;
 const GROWTH_POLL_PERIOD: Duration = Duration::from_secs(2);
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct MemoryGrowth {
     pub trend: MemoryUsageTrend,
     pub filling_limits: SeverityLimits<Duration>,
-    pub growing_processes: Vec<GrowingMemoryProcess>,
+    pub changing_processes: Vec<ChangingMemoryProcess>,
 }
 
 impl MemoryGrowth {
@@ -72,24 +71,11 @@ pub enum ExhaustionProjection {
 }
 
 #[derive(Debug, Clone, PartialEq)]
-pub struct GrowingMemoryProcess {
+pub struct ChangingMemoryProcess {
     pub pid: ProcessId,
     pub name: String,
     pub resident: ByteSize,
-    pub growth_rate: InformationRate,
-}
-
-#[derive(Debug, Clone, PartialEq)]
-pub struct GrowingProcesses {
-    pub processes: Vec<GrowingMemoryProcess>,
-}
-
-impl From<&MemoryGrowth> for GrowingProcesses {
-    fn from(growth: &MemoryGrowth) -> Self {
-        GrowingProcesses {
-            processes: growth.growing_processes.clone(),
-        }
-    }
+    pub change_rate: InformationRate,
 }
 
 impl Source for MemoryGrowth {
@@ -100,47 +86,52 @@ impl Source for MemoryGrowth {
 }
 
 impl PolledSource for MemoryGrowth {
-    const POLL_PERIOD: Duration = MEMORY_GROWTH_POLLING;
+    const POLL_PERIOD: Duration = GROWTH_POLL_PERIOD;
 
-    type PollState = PreparedOnce<MemoryTrendWindow>;
+    type PollState = PreparedOnce<SmoothedMemoryTrend>;
 
     async fn poll(
         trend_config: &Self::SourceInputs,
-        trend_window: &mut PreparedOnce<MemoryTrendWindow>,
+        trend_state: &mut PreparedOnce<SmoothedMemoryTrend>,
     ) -> Result<Self, Self::SourceError> {
         let trend_config = trend_config.clone();
-        blocking_poll_carrying(trend_window, move |trend_window| {
-            read_memory_growth(
-                trend_window
-                    .prepared_with(|| MemoryTrendWindow::spanning(trend_config.trend_window)),
-                &trend_config,
-                Instant::now(),
-            )
+        blocking_poll_carrying(trend_state, move |trend_state| {
+            read_memory_growth(trend_state, &trend_config, Instant::now())
         })
         .await
     }
 }
 
 fn read_memory_growth(
-    window: &mut MemoryTrendWindow,
+    trend_state: &mut PreparedOnce<SmoothedMemoryTrend>,
     trend_config: &MemoryGrowthTrendConfig,
     now: Instant,
 ) -> Result<MemoryGrowth, FileReadError> {
     let usage = read_used_and_headroom()?;
-    let trend = window
-        .record_used(now, usage.used)
-        .map_or(MemoryUsageTrend::Measuring, |used_rate| {
-            measured_usage_trend(used_rate, usage.headroom)
+    let residents = resident_by_process()?;
+    let filling_limits = SeverityLimits::from(trend_config);
+    let PreparedOnce::Prepared(smoothed_trend) = trend_state else {
+        *trend_state = PreparedOnce::Prepared(SmoothedMemoryTrend::started(
+            trend_config.trend_window,
+            now,
+            usage.used,
+            &residents,
+        ));
+        return Ok(MemoryGrowth {
+            trend: MemoryUsageTrend::Measuring,
+            filling_limits,
+            changing_processes: Vec::new(),
         });
-    let growing_processes = window
-        .record_residents(now, resident_by_process()?)
+    };
+    let changing_processes = smoothed_trend
+        .advanced(now, usage.used, residents)
         .into_iter()
         .map(with_binary_name)
         .collect();
     Ok(MemoryGrowth {
-        trend,
-        filling_limits: SeverityLimits::from(trend_config),
-        growing_processes,
+        trend: measured_usage_trend(smoothed_trend.used.rate(), usage.headroom),
+        filling_limits,
+        changing_processes,
     })
 }
 
@@ -195,144 +186,120 @@ struct ProcessResident {
     resident: ByteSize,
 }
 
-#[derive(Debug)]
-pub struct MemoryTrendWindow {
-    window_length: Duration,
-    used_samples: VecDeque<(Instant, ByteSize)>,
-    resident_snapshots: VecDeque<(Instant, HashMap<ProcessIncarnation, ByteSize>)>,
+#[derive(Debug, Clone, Copy, PartialEq)]
+struct SmoothedGrowth {
+    sampled: ByteSize,
+    weighted_rate: InformationRate,
+    weight: f64,
 }
 
-impl MemoryTrendWindow {
-    fn spanning(window_length: Duration) -> Self {
+impl SmoothedGrowth {
+    fn first_sample(sampled: ByteSize) -> Self {
         Self {
-            window_length,
-            used_samples: VecDeque::new(),
-            resident_snapshots: VecDeque::new(),
+            sampled,
+            weighted_rate: InformationRate::new::<byte_per_second>(0.0),
+            weight: 0.0,
         }
     }
 
-    fn record_used(&mut self, now: Instant, used: ByteSize) -> Option<InformationRate> {
-        self.used_samples.push_back((now, used));
-        drop_samples_outside_window(&mut self.used_samples, self.window_length, now);
-        used_growth_rate(&self.used_samples, self.window_length / 2)
+    fn advanced(self, sampled: ByteSize, elapsed: Duration, trend_window: Duration) -> Self {
+        let change =
+            Information::new::<byte>(sampled.as_u64() as f64 - self.sampled.as_u64() as f64);
+        let interval_rate: InformationRate =
+            (change / Time::new::<second>(elapsed.as_secs_f64())).into();
+        let decay = (-elapsed.as_secs_f64() / trend_window.as_secs_f64()).exp();
+        Self {
+            sampled,
+            weighted_rate: self.weighted_rate * decay + interval_rate * (1.0 - decay),
+            weight: self.weight * decay + (1.0 - decay),
+        }
     }
 
-    fn record_residents(
+    fn rate(self) -> InformationRate {
+        self.weighted_rate / self.weight
+    }
+}
+
+#[derive(Debug)]
+pub struct SmoothedMemoryTrend {
+    trend_window: Duration,
+    polled_at: Instant,
+    used: SmoothedGrowth,
+    residents: HashMap<ProcessIncarnation, SmoothedGrowth>,
+}
+
+impl SmoothedMemoryTrend {
+    fn started(
+        trend_window: Duration,
+        now: Instant,
+        used: ByteSize,
+        residents: &[ProcessResident],
+    ) -> Self {
+        Self {
+            trend_window,
+            polled_at: now,
+            used: SmoothedGrowth::first_sample(used),
+            residents: residents
+                .iter()
+                .map(|sample| {
+                    (
+                        sample.incarnation,
+                        SmoothedGrowth::first_sample(sample.resident),
+                    )
+                })
+                .collect(),
+        }
+    }
+
+    fn advanced(
         &mut self,
         now: Instant,
+        used: ByteSize,
         residents: Vec<ProcessResident>,
-    ) -> Vec<GrowingMemoryProcess> {
-        drop_samples_outside_window(&mut self.resident_snapshots, self.window_length, now);
-        let growing = self
-            .resident_snapshots
-            .front()
-            .map(|(baseline_at, baseline)| {
-                fastest_growing_processes(
-                    &residents,
-                    baseline,
-                    now.checked_duration_since(*baseline_at)
-                        .expect("the resident baseline was sampled before now"),
-                )
+    ) -> Vec<ChangingMemoryProcess> {
+        let elapsed = now
+            .checked_duration_since(self.polled_at)
+            .expect("memory polls are taken in order");
+        let trend_window = self.trend_window;
+        self.polled_at = now;
+        self.used = self.used.advanced(used, elapsed, trend_window);
+        let mut earlier_residents = take(&mut self.residents);
+        self.residents = residents
+            .iter()
+            .map(|sample| {
+                let smoothed = earlier_residents.remove(&sample.incarnation).map_or_else(
+                    || SmoothedGrowth::first_sample(sample.resident),
+                    |earlier| earlier.advanced(sample.resident, elapsed, trend_window),
+                );
+                (sample.incarnation, smoothed)
             })
-            .unwrap_or_default();
-        self.resident_snapshots.push_back((
-            now,
-            residents
-                .into_iter()
-                .map(|sample| (sample.incarnation, sample.resident))
-                .collect(),
-        ));
-        growing
-    }
-}
-
-fn drop_samples_outside_window<Sample>(
-    samples: &mut VecDeque<(Instant, Sample)>,
-    window_length: Duration,
-    now: Instant,
-) {
-    while samples.front().is_some_and(|(sampled_at, _)| {
-        now.checked_duration_since(*sampled_at)
-            .expect("memory samples are taken before now")
-            > window_length
-    }) {
-        samples.pop_front();
-    }
-}
-
-fn used_growth_rate(
-    samples: &VecDeque<(Instant, ByteSize)>,
-    minimum_span: Duration,
-) -> Option<InformationRate> {
-    let (first_at, _) = *samples.front()?;
-    let (last_at, _) = *samples.back()?;
-    if last_at
-        .checked_duration_since(first_at)
-        .expect("memory samples are queued in sampling order")
-        < minimum_span
-    {
-        return None;
-    }
-    let points: Vec<(f64, f64)> = samples
-        .iter()
-        .map(|(sampled_at, used)| {
-            (
-                sampled_at
-                    .checked_duration_since(first_at)
-                    .expect("memory samples are queued in sampling order")
-                    .as_secs_f64(),
-                used.as_u64() as f64,
-            )
-        })
-        .collect();
-    let point_count = points.len() as f64;
-    let mean_seconds = points.iter().map(|(seconds, _)| seconds).sum::<f64>() / point_count;
-    let mean_bytes = points.iter().map(|(_, bytes)| bytes).sum::<f64>() / point_count;
-    let covariance: f64 = points
-        .iter()
-        .map(|(seconds, bytes)| (seconds - mean_seconds) * (bytes - mean_bytes))
-        .sum();
-    let variance: f64 = points
-        .iter()
-        .map(|(seconds, _)| (seconds - mean_seconds).powi(2))
-        .sum();
-    (variance > 0.0).then(|| InformationRate::new::<byte_per_second>(covariance / variance))
-}
-
-fn fastest_growing_processes(
-    residents: &[ProcessResident],
-    baseline: &HashMap<ProcessIncarnation, ByteSize>,
-    elapsed: Duration,
-) -> Vec<GrowingMemoryProcess> {
-    if elapsed.is_zero() {
-        return Vec::new();
-    }
-    let elapsed_time = Time::new::<second>(elapsed.as_secs_f64());
-    let mut growing: Vec<GrowingMemoryProcess> = residents
-        .iter()
-        .filter_map(|sample| {
-            let earlier = *baseline.get(&sample.incarnation)?;
-            (sample.resident > earlier).then(|| GrowingMemoryProcess {
-                pid: sample.incarnation.pid,
-                name: sample.command_name.clone(),
-                resident: sample.resident,
-                growth_rate: (Information::new::<byte>((sample.resident - earlier).as_u64() as f64)
-                    / elapsed_time)
-                    .into(),
+            .collect();
+        let mut changing: Vec<ChangingMemoryProcess> = residents
+            .into_iter()
+            .filter_map(|sample| {
+                let smoothed = self.residents[&sample.incarnation];
+                (smoothed.weight > 0.0 && smoothed.weighted_rate.get::<byte_per_second>() != 0.0)
+                    .then(|| ChangingMemoryProcess {
+                        pid: sample.incarnation.pid,
+                        name: sample.command_name,
+                        resident: sample.resident,
+                        change_rate: smoothed.rate(),
+                    })
             })
-        })
-        .collect();
-    growing.sort_by(|faster, slower| {
-        slower
-            .growth_rate
-            .get::<byte_per_second>()
-            .total_cmp(&faster.growth_rate.get::<byte_per_second>())
-    });
-    growing.truncate(SHOWN_GROWING_PROCESSES);
-    growing
+            .collect();
+        changing.sort_by(|faster, slower| {
+            slower
+                .change_rate
+                .get::<byte_per_second>()
+                .abs()
+                .total_cmp(&faster.change_rate.get::<byte_per_second>().abs())
+        });
+        changing.truncate(SHOWN_CHANGING_PROCESSES);
+        changing
+    }
 }
 
-fn with_binary_name(process: GrowingMemoryProcess) -> GrowingMemoryProcess {
+fn with_binary_name(process: ChangingMemoryProcess) -> ChangingMemoryProcess {
     let name = Process::try_from(process.pid)
         .inspect_err(|open_failure| {
             tracing::debug!(pid = %process.pid, error = %open_failure, "memory growth: cannot open process");
@@ -340,7 +307,7 @@ fn with_binary_name(process: GrowingMemoryProcess) -> GrowingMemoryProcess {
         .ok()
         .and_then(|handle| binary_name(&handle))
         .unwrap_or(process.name);
-    GrowingMemoryProcess { name, ..process }
+    ChangingMemoryProcess { name, ..process }
 }
 
 fn resident_by_process() -> Result<Vec<ProcessResident>, FileReadError> {

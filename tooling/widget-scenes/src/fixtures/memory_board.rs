@@ -11,7 +11,7 @@ use sottomano_system_readings::{
     self,
     cpu_memory_compute::{
         memory_growth_trend::{
-            ExhaustionProjection, GrowingMemoryProcess, MemoryGrowth, MemoryUsageTrend,
+            ChangingMemoryProcess, ExhaustionProjection, MemoryGrowth, MemoryUsageTrend,
         },
         memory_module_temperatures::{MemoryModuleTemperature, MemoryModuleTemperatures},
         memory_stall_pressure::{MemoryStallPressure, StallAverages},
@@ -135,9 +135,15 @@ fn steady_memory_growth() -> MemoryGrowth {
             exhaustion: ExhaustionProjection::BeyondProjection,
         },
         filling_limits: SeverityLimits::from(&MemoryGrowthTrendConfig::default()),
-        growing_processes: vec![
-            growing_process(ProcessId::known(2001), "firefox", ByteSize::mib(1_840), 6.5),
-            growing_process(
+        changing_processes: vec![
+            changing_process(
+                ProcessId::known(2003),
+                "thunderbird",
+                ByteSize::mib(620),
+                -9.0,
+            ),
+            changing_process(ProcessId::known(2001), "firefox", ByteSize::mib(1_840), 6.5),
+            changing_process(
                 ProcessId::known(2002),
                 "rust-analyzer",
                 ByteSize::mib(3_150),
@@ -168,20 +174,20 @@ fn rising_memory_growth(used_mebibytes_per_minute: f64, full_within: Duration) -
             exhaustion: ExhaustionProjection::FullWithin(full_within),
         },
         filling_limits: SeverityLimits::from(&MemoryGrowthTrendConfig::default()),
-        growing_processes: vec![
-            growing_process(
+        changing_processes: vec![
+            changing_process(
                 ProcessId::known(2000),
                 "cargo",
                 ByteSize::mib(3_300),
                 1_100.0,
             ),
-            growing_process(
+            changing_process(
                 ProcessId::known(2001),
                 "firefox",
                 ByteSize::mib(1_840),
                 420.0,
             ),
-            growing_process(
+            changing_process(
                 ProcessId::known(2002),
                 "rust-analyzer",
                 ByteSize::mib(3_150),
@@ -191,17 +197,17 @@ fn rising_memory_growth(used_mebibytes_per_minute: f64, full_within: Duration) -
     }
 }
 
-fn growing_process(
+fn changing_process(
     pid: ProcessId,
     name: &str,
     resident: ByteSize,
-    growth_mebibytes_per_minute: f64,
-) -> GrowingMemoryProcess {
-    GrowingMemoryProcess {
+    change_mebibytes_per_minute: f64,
+) -> ChangingMemoryProcess {
+    ChangingMemoryProcess {
         pid,
         name: name.to_owned(),
         resident,
-        growth_rate: mebibytes_per_minute(growth_mebibytes_per_minute),
+        change_rate: mebibytes_per_minute(change_mebibytes_per_minute),
     }
 }
 

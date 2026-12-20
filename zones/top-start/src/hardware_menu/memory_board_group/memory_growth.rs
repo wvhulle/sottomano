@@ -39,7 +39,7 @@ use sottomano_surfaces::{
 use sottomano_system_readings::{
     Source,
     cpu_memory_compute::memory_growth_trend::{
-        ExhaustionProjection, GrowingProcesses, MemoryGrowth, MemoryUsageTrend,
+        ExhaustionProjection, MemoryGrowth, MemoryUsageTrend,
     },
 };
 use sottomano_toml_config::{
@@ -91,12 +91,19 @@ fn growth_toast_body(growth: &MemoryGrowth, locale: Locale) -> ToastBody {
         .map(|remaining| ("Full in".to_owned(), duration_text(remaining, locale)));
     let body_rows: Vec<(String, String)> = exhaustion_indicator
         .into_iter()
-        .chain(growth.growing_processes.iter().map(|process| {
-            (
-                process.name.clone(),
-                Quantity::size_change_per_minute(process.growth_rate).localized_text(locale),
-            )
-        }))
+        .chain(
+            growth
+                .changing_processes
+                .iter()
+                .filter(|process| process.change_rate.is_sign_positive())
+                .map(|process| {
+                    (
+                        process.name.clone(),
+                        Quantity::size_change_per_minute(process.change_rate)
+                            .localized_text(locale),
+                    )
+                }),
+        )
         .collect();
     if body_rows.is_empty() {
         return ToastBody::Bodiless;
@@ -119,40 +126,6 @@ fn memory_growth_section(
                 .map(|remaining| LabeledValue::new("Full in", ValueCell::duration(remaining))),
         ),
     ))
-}
-
-fn growing_processes_section(
-    growing: &GrowingProcesses,
-    trend_window: Duration,
-    locale: Locale,
-) -> SectionBody {
-    if growing.processes.is_empty() {
-        return SectionBody {
-            caption: Caption::Uncaptioned,
-            content: SectionContent::Paragraph("no process is growing".into()),
-        };
-    }
-    SectionBody {
-        caption: Caption::Captioned(format!(
-            "Over the last {}.",
-            duration_text(trend_window, locale)
-        )),
-        content: SectionContent::Table(headed_table(
-            [
-                ColumnHeading::titled("Resident"),
-                ColumnHeading::titled("Growth"),
-            ],
-            growing.processes.iter().map(|process| {
-                TableRecord::with_cells(
-                    process.name.clone(),
-                    [
-                        Quantity::size(process.resident).into(),
-                        Quantity::size_change_per_minute(process.growth_rate).into(),
-                    ],
-                )
-            }),
-        )),
-    }
 }
 
 pub struct MemoryGrowthTrend {
@@ -287,8 +260,34 @@ impl CardedNode for MemoryGrowthTrend {
         self.gestures(config, from_parent).hover_card([
             self.growth
                 .section(|growth| memory_growth_section(growth, trend_window, locale)),
-            self.growth.titled_section("Growing fastest", |growth| {
-                growing_processes_section(&GrowingProcesses::from(growth), trend_window, locale)
+            self.growth.titled_section("Changing fastest", |growth| {
+                if growth.changing_processes.is_empty() {
+                    return SectionBody {
+                        caption: Caption::Uncaptioned,
+                        content: SectionContent::Paragraph("no process is changing".into()),
+                    };
+                }
+                SectionBody {
+                    caption: Caption::Captioned(format!(
+                        "Over the last {}.",
+                        duration_text(trend_window, locale)
+                    )),
+                    content: SectionContent::Table(headed_table(
+                        [
+                            ColumnHeading::titled("Resident"),
+                            ColumnHeading::titled("Change"),
+                        ],
+                        growth.changing_processes.iter().map(|process| {
+                            TableRecord::with_cells(
+                                process.name.clone(),
+                                [
+                                    Quantity::size(process.resident).into(),
+                                    Quantity::size_change_per_minute(process.change_rate).into(),
+                                ],
+                            )
+                        }),
+                    )),
+                }
             }),
         ])
     }
