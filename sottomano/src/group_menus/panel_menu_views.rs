@@ -1,4 +1,4 @@
-use corredo::{engagement::Engagement, popovers::MenuRowLayout, transitions::ExpansionState};
+use corredo::{popovers::MenuRowLayout, transitions::ExpansionState};
 use sottomano_bottom_start_zone::settings_menu::SettingsMenuFromParent;
 use sottomano_compositor_model::compositor_backend::CompositorBackend;
 use sottomano_panel_menus::{
@@ -82,7 +82,6 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
             handle_badge,
             alerts: self.panel_alerts.summaries.topic(topic),
             handle_expansion: ExpansionState::Collapsed,
-            handle_engagement: Engagement::AtRest,
             hint_letters: HintLetters::Hidden,
         }
     }

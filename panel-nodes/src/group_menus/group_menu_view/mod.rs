@@ -44,7 +44,6 @@ pub struct TopicMenuNode<'model> {
     pub handle_badge: MenuHandleBadge,
     pub alerts: TopicAlerts,
     pub handle_expansion: ExpansionState,
-    pub handle_engagement: Engagement,
     pub hint_letters: HintLetters,
 }
 
@@ -111,7 +110,10 @@ impl<'model> TopicMenuNode<'model> {
             severity: self.alerts.severity,
             ..StatusLook::default()
         }
-        .engaged_as(self.handle_engagement);
+        .engaged_as(match self.handle_expansion {
+            ExpansionState::Expanded => Engagement::Engaged,
+            ExpansionState::Collapsed => Engagement::AtRest,
+        });
         let topic_glyph = status_glyph(IconGlyph::from(self.topic.glyph()), state, icon_size);
         let handle_look = match &self.handle_badge {
             MenuHandleBadge::Unbadged => topic_glyph,

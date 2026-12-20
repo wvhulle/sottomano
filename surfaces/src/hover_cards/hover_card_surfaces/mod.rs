@@ -1,6 +1,6 @@
 use std::collections::BTreeMap;
 
-use corredo::{engagement::Engagement, transitions::ExpansionState};
+use corredo::transitions::ExpansionState;
 use iced::{
     Rectangle, Task,
     time::{Duration, Instant},
@@ -194,17 +194,6 @@ impl HoverCardHost {
             ExpansionState::Expanded
         } else {
             ExpansionState::Collapsed
-        }
-    }
-
-    #[must_use]
-    pub fn handle_engagement(&self, target: &HoverTarget, output: &str) -> Engagement {
-        if self.menu_expansion(target, output) == ExpansionState::Expanded
-            || self.tooltip.shows_target_on(output, target)
-        {
-            Engagement::Engaged
-        } else {
-            Engagement::AtRest
         }
     }
 

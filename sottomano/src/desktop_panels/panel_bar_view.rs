@@ -253,9 +253,6 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
                     handle_expansion: self
                         .hover_card
                         .menu_expansion(&HoverTarget::Node(NodeKey::Menu(topic)), output),
-                    handle_engagement: self
-                        .hover_card
-                        .handle_engagement(&HoverTarget::Node(NodeKey::Menu(topic)), output),
                     hint_letters: self.hover_card.menu_hints.letters_on(output),
                     ..self.topic_menu(topic)
                 };
