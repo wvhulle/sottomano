@@ -3,7 +3,7 @@ use std::{fmt, num::ParseIntError, path::PathBuf, str::FromStr};
 use pipewire::spa::utils::dict::DictRef;
 use serde::{Deserialize, de::DeserializeOwned};
 use serde_with::{DisplayFromStr, serde_as};
-pub use sottomano_ctl::system_ids::ProcessId;
+pub use sottomano_system_ids::ProcessId;
 
 use super::{DeviceDescription, OutputKind, audio_graph::CameraDevice};
 

@@ -20,7 +20,9 @@ One diagram per flow. Building and testing is in [Development](development.md).
 | `zones/` | the menus with their groups, one crate per panel zone |
 | `panel-menus/` | the zone crates combined into one set of menus |
 | `sottomano/` | the running shell |
-| `ctl/` | `sottomanoctl` |
+| `system-ids/` | typed process, user and session ids |
+| `panel-proxy/` | the session bus interfaces the shell serves, their proxies and wire types |
+| `ctl/` | `sottomanoctl` and the browser's native messaging host |
 | `tooling/` | scenes and fixtures, tour recordings, xtask |
 
 Only the shell crate depends on a compositor backend.

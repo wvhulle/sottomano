@@ -1,5 +1,5 @@
 use iced::Subscription;
-use situo_client::LocationUpdate;
+use situo_location_proxy::LocationUpdate;
 use sottomano_panel_nodes::group_indicators::node_tree::Liveness;
 use sottomano_surfaces::{
     background_runtime::background_work::polled_subscription,

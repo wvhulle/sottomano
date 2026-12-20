@@ -8,7 +8,7 @@ use sottomano_compositor_model::{
     },
     compositor_window_state::{CompositorWindow, CompositorWindowLayout, CompositorWindowState},
 };
-use sottomano_ctl::system_ids::ProcessId;
+use sottomano_system_ids::ProcessId;
 use sottomano_toml_config::screen_edges::{HEdge, VEdge};
 
 #[derive(Debug, Clone)]

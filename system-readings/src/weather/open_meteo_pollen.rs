@@ -2,7 +2,7 @@ use std::time::Duration;
 
 use futures::{Stream, StreamExt};
 use serde::Deserialize;
-use situo_client::GeoCoordinates;
+use situo_location_proxy::GeoCoordinates;
 
 use super::Error;
 use crate::{

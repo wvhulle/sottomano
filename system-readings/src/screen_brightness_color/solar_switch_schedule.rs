@@ -1,5 +1,5 @@
 use chrono::{DateTime, NaiveDate, TimeDelta, Utc};
-use situo_client::GeoCoordinates;
+use situo_location_proxy::GeoCoordinates;
 use sunrise::{Coordinates, SolarDay, SolarEvent};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

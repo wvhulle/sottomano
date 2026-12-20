@@ -3,7 +3,7 @@ use std::{
     path::{Path, PathBuf},
 };
 
-use sottomano_ctl::system_ids::ProcessId;
+use sottomano_system_ids::ProcessId;
 
 use crate::qemu_virtual_machines::running_virtual_machines::LaunchContext;
 

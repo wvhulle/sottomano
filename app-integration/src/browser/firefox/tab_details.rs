@@ -2,8 +2,8 @@ use std::fmt;
 
 use bytesize::ByteSize;
 use serde::{Deserialize, Deserializer};
-pub use sottomano_ctl::browser_page_reports::PageLoad;
-use sottomano_ctl::browser_page_reports::{DownloadCount, ReportedDownloads};
+pub use sottomano_panel_proxy::browser_page_reports::PageLoad;
+use sottomano_panel_proxy::browser_page_reports::{DownloadCount, ReportedDownloads};
 
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
 #[serde(from = "String")]

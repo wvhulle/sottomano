@@ -2,7 +2,7 @@ use std::time::SystemTime;
 
 use bytesize::ByteSize;
 use serde::Deserialize;
-use sottomano_ctl::system_ids::ProcessId;
+use sottomano_system_ids::ProcessId;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ContainerMemoryUse {

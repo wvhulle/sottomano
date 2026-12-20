@@ -4,7 +4,7 @@ use std::{
 };
 
 use bytesize::ByteSize;
-use sottomano_ctl::system_ids::ProcessId;
+use sottomano_system_ids::ProcessId;
 
 pub const CGROUP_ROOT: &str = "/sys/fs/cgroup";
 

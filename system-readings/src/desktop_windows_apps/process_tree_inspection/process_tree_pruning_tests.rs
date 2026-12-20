@@ -1,7 +1,7 @@
 use std::time::Duration;
 
 use bytesize::ByteSize;
-use sottomano_ctl::system_ids::{ProcessId, ProcessParent};
+use sottomano_system_ids::{ProcessId, ProcessParent};
 use uom::si::{f64::Ratio, ratio::ratio};
 
 use super::Process;

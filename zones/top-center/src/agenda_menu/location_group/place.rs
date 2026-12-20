@@ -3,7 +3,7 @@ use corredo::{
     theming::text_color,
 };
 use iced::{Element, widget::Space};
-use situo_client::{FixOrigin, GeoCoordinates, LocationUpdate, NearestPlace};
+use situo_location_proxy::{FixOrigin, GeoCoordinates, LocationUpdate, NearestPlace};
 use sottomano_panel_nodes::group_indicators::node_tree::{
     CardedNode, DrawPlacement, GroupState, IndicatorState, NodeAction, NodeStateMessage, NodeValue,
     PanelItem, PanelNode,

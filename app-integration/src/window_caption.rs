@@ -1,5 +1,5 @@
 use sottomano_compositor_model::compositor_window_facts::{WindowAppId, WindowTitle};
-use sottomano_ctl::browser_window_marker::MarkedTitle;
+use sottomano_panel_proxy::browser_window_marker::MarkedTitle;
 
 use crate::{
     browser::firefox::{

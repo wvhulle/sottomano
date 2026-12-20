@@ -1,5 +1,5 @@
 use corredo::popovers::MenuRowLayout;
-use gamepad_steer_client::{
+use gamepad_steer_proxy::{
     gamepad_roster::{ControllerCustody, DeviceDiscovery},
     steer_bus::hand_over_controller,
 };

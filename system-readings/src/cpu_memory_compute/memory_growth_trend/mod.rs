@@ -8,7 +8,7 @@ use procfs::{
     Current, Meminfo, WithCurrentSystemInfo,
     process::{Process, all_processes},
 };
-use sottomano_ctl::system_ids::ProcessId;
+use sottomano_system_ids::ProcessId;
 use sottomano_toml_config::{
     panel_menus::hardware_menu::memory_growth_trend::MemoryGrowthTrendConfig,
     severity::{Crossing, Severity, SeverityLimits},

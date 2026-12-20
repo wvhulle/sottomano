@@ -5,18 +5,19 @@ use std::{
 
 use futures::StreamExt;
 use rustix::process::getppid;
-use sottomano_ctl::{
+use sottomano_panel_proxy::{
     browser_page_reports::{
-        BrowserDownloadId, BrowserPageReportsProxy, DownloadStage, ExtensionFrame, HostFrame,
+        BrowserDownloadId, BrowserPageReports1Proxy, DownloadStage, ExtensionFrame, HostFrame,
         TabCommandRequestedStream,
     },
-    system_ids::ProcessId,
+    bus_contract::ControlCallRefusal,
     window_notifications::{
         BodyFormat, FocusedWindowPolicy, NotificationSeverity, NotifyRequest, SenderBinding,
         ToastCategory, ToastProgress, ToastReply, ToastSound, ToastTag, ToastWindowTarget,
-        WindowNotification, WindowNotificationsProxy,
+        WindowNotification, WindowNotifications1Proxy,
     },
 };
+use sottomano_system_ids::ProcessId;
 use tokio::io::{AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt, stdin, stdout};
 use zbus::{Connection, proxy::CacheProperties};
 
@@ -120,9 +121,9 @@ fn download_toast(
 
 async fn deliver_extension_frame(
     frame: ExtensionFrame,
-    page_reports: &BrowserPageReportsProxy<'_>,
-    notifications: &WindowNotificationsProxy<'_>,
-) -> zbus::Result<()> {
+    page_reports: &BrowserPageReports1Proxy<'_>,
+    notifications: &WindowNotifications1Proxy<'_>,
+) -> Result<(), ControlCallRefusal> {
     match frame {
         ExtensionFrame::OpenPages { pages } => {
             page_reports.report_open_tabs(&pages.to_string()).await
@@ -149,8 +150,8 @@ async fn deliver_extension_frame(
 }
 
 async fn forward_extension_frames(
-    page_reports: &BrowserPageReportsProxy<'_>,
-    notifications: &WindowNotificationsProxy<'_>,
+    page_reports: &BrowserPageReports1Proxy<'_>,
+    notifications: &WindowNotifications1Proxy<'_>,
 ) -> Result<(), BrowserHostFailure> {
     let mut input = stdin();
     loop {
@@ -191,11 +192,11 @@ async fn relay_tab_commands(
 #[tokio::main(flavor = "current_thread")]
 async fn main() -> Result<(), BrowserHostFailure> {
     let connection = Connection::session().await?;
-    let page_reports = BrowserPageReportsProxy::builder(&connection)
+    let page_reports = BrowserPageReports1Proxy::builder(&connection)
         .cache_properties(CacheProperties::No)
         .build()
         .await?;
-    let notifications = WindowNotificationsProxy::builder(&connection)
+    let notifications = WindowNotifications1Proxy::builder(&connection)
         .cache_properties(CacheProperties::No)
         .build()
         .await?;
@@ -211,7 +212,7 @@ async fn main() -> Result<(), BrowserHostFailure> {
 
 #[cfg(test)]
 mod tests {
-    use sottomano_ctl::browser_page_reports::{BrowserTabId, TabCommand};
+    use sottomano_panel_proxy::browser_page_reports::{BrowserTabId, TabCommand};
 
     use super::*;
 

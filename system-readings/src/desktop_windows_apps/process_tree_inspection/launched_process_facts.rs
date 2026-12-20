@@ -2,7 +2,7 @@ use std::path::PathBuf;
 
 use procfs::process::Process as Proc;
 use sottomano_compositor_model::{compositor_ids::WindowId, compositor_window_facts::WindowAppId};
-use sottomano_ctl::system_ids::ProcessId;
+use sottomano_system_ids::ProcessId;
 use tokio::task::spawn_blocking;
 
 use crate::{

@@ -1,5 +1,5 @@
 use corredo::popovers::{MenuItem, MenuRowLayout};
-use situo_client::LocationUpdate;
+use situo_location_proxy::LocationUpdate;
 use sottomano_panel_nodes::group_indicators::node_tree::{
     CardedNode, DrawPlacement, PanelNode, Presence,
 };

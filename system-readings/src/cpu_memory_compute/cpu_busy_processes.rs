@@ -1,7 +1,7 @@
 use std::{collections::HashMap, thread, time::Duration};
 
 use procfs::{CurrentSI, KernelStats, process::all_processes};
-use sottomano_ctl::system_ids::ProcessId;
+use sottomano_system_ids::ProcessId;
 use uom::si::f64::Ratio;
 
 use crate::{

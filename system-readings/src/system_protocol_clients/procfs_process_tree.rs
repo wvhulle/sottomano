@@ -9,7 +9,7 @@ use procfs::{
     WithCurrentSystemInfo,
     process::{Stat, all_processes},
 };
-use sottomano_ctl::system_ids::{ProcessId, ProcessParent};
+use sottomano_system_ids::{ProcessId, ProcessParent};
 use uom::si::f64::Ratio;
 
 use crate::desktop_windows_apps::process_tree_inspection::CpuCapacity;

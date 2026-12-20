@@ -9,7 +9,7 @@ license.workspace = true
 workspace = true
 
 [dependencies]
-gamepad-steer-client.workspace = true
+gamepad-steer-proxy.workspace = true
 sottomano-panel-nodes = { path = "../../panel-nodes" }
 sottomano-surfaces = { path = "../../surfaces" }
 corredo = { path = "../../corredo", features = ["chrono", "karaoke", "markup"] }
@@ -20,13 +20,13 @@ sottomano-system-readings = { path = "../../system-readings" }
 sottomano-system-commands = { path = "../../system-commands" }
 bytesize.workspace = true
 chrono.workspace = true
-sottomano-ctl = { path = "../../ctl" }
+sottomano-panel-proxy = { path = "../../panel-proxy" }
 diesel.workspace = true
 iced.workspace = true
 iced_controller_diagram.workspace = true
-notulist-client.workspace = true
+notulist-dictation-proxy.workspace = true
 reqwest.workspace = true
-situo-client.workspace = true
+situo-location-proxy.workspace = true
 tokio.workspace = true
 maud.workspace = true
 thiserror.workspace = true

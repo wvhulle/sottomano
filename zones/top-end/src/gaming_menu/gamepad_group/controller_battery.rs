@@ -1,5 +1,5 @@
 use corredo::popovers::{MenuRow, MenuRowContent};
-use gamepad_steer_client::connected_gamepads::{
+use gamepad_steer_proxy::connected_gamepads::{
     ConnectedGamepad, GamepadPower, GamepadTransport, PhysicalGamepadLink,
 };
 use iced::{Element, widget::Space};

@@ -20,7 +20,7 @@ use corredo::{
     theming::text_color,
 };
 use iced::Element;
-use notulist_client::{DictationEngine, EngineState, ModelOrigin};
+use notulist_dictation_proxy::{DictationEngine, EngineState, ModelOrigin};
 use sottomano_panel_nodes::group_indicators::{
     node_tree::{
         AlertDeclaration, DrawPlacement, GroupState, IndicatorState, NodeStateMessage, PanelNode,

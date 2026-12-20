@@ -2,7 +2,7 @@ use std::{collections::BTreeSet, time::Duration};
 
 use chrono::{DateTime, Local, TimeDelta};
 use iced::{Task, task};
-use sottomano_ctl::notification_quiet_mode::{QuietControlSource, QuietState};
+use sottomano_panel_proxy::notification_quiet_mode::{QuietControlSource, QuietState};
 use sottomano_system_readings::desktop_notifications::quiet_requests::{
     QuietRequest, QuietRequestEnd, QuietStatus, QuietStatusEnd,
 };

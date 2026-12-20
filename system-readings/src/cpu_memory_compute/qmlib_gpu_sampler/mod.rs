@@ -14,7 +14,7 @@ use qmlib::{
     drm_clients::DrmClientMemInfo,
     drm_devices::{DrmDeviceInfo, DrmDeviceThrottleReasons, DrmDevices},
 };
-use sottomano_ctl::system_ids::ProcessId;
+use sottomano_system_ids::ProcessId;
 use tokio::sync::oneshot;
 use uom::si::{
     f64::{Frequency, Power, Ratio, ThermodynamicTemperature},

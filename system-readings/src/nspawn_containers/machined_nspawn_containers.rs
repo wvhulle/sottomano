@@ -6,7 +6,7 @@ use std::{
 };
 
 use futures::{Stream, StreamExt};
-use sottomano_ctl::system_ids::ProcessId;
+use sottomano_system_ids::ProcessId;
 
 use crate::{
     PushPolledSource, Source,

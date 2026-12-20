@@ -7,7 +7,7 @@ use sottomano_compositor_model::{
     compositor_window_facts::{WindowAppId, WindowPid, WindowTitle},
     compositor_window_state::CompositorWindowState,
 };
-use sottomano_ctl::system_ids::ProcessId;
+use sottomano_system_ids::ProcessId;
 
 use super::focus_units::FocusUnit;
 

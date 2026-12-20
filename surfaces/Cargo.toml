@@ -9,9 +9,10 @@ license.workspace = true
 workspace = true
 
 [dependencies]
-gamepad-steer-client.workspace = true
+gamepad-steer-proxy.workspace = true
 sottomano-app-integration = { path = "../app-integration" }
-sottomano-ctl = { path = "../ctl" }
+sottomano-panel-proxy = { path = "../panel-proxy" }
+sottomano-system-ids = { path = "../system-ids" }
 corredo = { path = "../corredo", features = ["chrono", "karaoke", "markup"] }
 sottomano-toml-config = { path = "../toml-config" }
 sottomano-phosphor-icons = { path = "../icons/phosphor" }

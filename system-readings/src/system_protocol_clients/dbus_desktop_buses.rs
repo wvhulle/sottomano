@@ -6,7 +6,7 @@ use std::{
 };
 
 use futures::{Stream, StreamExt, TryFutureExt, stream};
-use sottomano_ctl::system_ids::{NotAProcessId, NotAUserId, ProcessId};
+use sottomano_system_ids::{NotAProcessId, NotAUserId, ProcessId};
 use zbus::{
     ObjectPath, OwnedVariant,
     fdo::{self, DBusProxy},

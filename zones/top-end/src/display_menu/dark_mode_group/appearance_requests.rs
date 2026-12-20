@@ -1,6 +1,6 @@
 use chrono::Local;
-use sottomano_ctl::color_scheme_switch::{AutoSwitchState, ColorScheme};
 use sottomano_panel_nodes::group_indicators::node_tree::NodeAction;
+use sottomano_panel_proxy::color_scheme_switch::{AutoSwitchState, ColorScheme};
 use sottomano_surfaces::background_runtime::{background_work::logged_failure_task, clock::Clock};
 use sottomano_system_readings::{
     desktop_notifications::appearance_requests::{

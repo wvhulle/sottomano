@@ -22,7 +22,7 @@ use sottomano_app_integration::{
     window_caption::WindowCaption,
 };
 use sottomano_compositor_model::compositor_window_facts::{Urgency, WindowAppId, WindowPid};
-use sottomano_ctl::browser_page_reports::{BrowserTabId, TabCommand};
+use sottomano_panel_proxy::browser_page_reports::{BrowserTabId, TabCommand};
 use sottomano_system_readings::{
     desktop_windows_apps::{
         kde_job_view_progress::{self, JobProgress},

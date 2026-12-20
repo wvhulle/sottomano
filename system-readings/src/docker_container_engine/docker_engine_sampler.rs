@@ -5,7 +5,7 @@ use std::{
 };
 
 use serde::Deserialize;
-use sottomano_ctl::system_ids::ProcessId;
+use sottomano_system_ids::ProcessId;
 
 use super::{DOCKER_API_ROOT, ListedDockerContainer};
 use crate::{

@@ -1,8 +1,8 @@
-use sottomano_ctl::system_ids::ProcessId;
 use sottomano_surfaces::hover_cards::{
     hover_card_body::{Caption, SectionBody, SectionContent},
     latest_source_value::LatestSourceValue,
 };
+use sottomano_system_ids::ProcessId;
 use sottomano_system_readings::login_session_presence::{
     compositor_idle_inhibition::CompositorIdleInhibition, kernel_sleep_obstacles::SleepObstacles,
     screensaver_bus_idle_inhibitors::ScreenSaverInhibitors,

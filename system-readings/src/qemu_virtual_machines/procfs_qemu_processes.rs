@@ -6,7 +6,7 @@ use std::{
 };
 
 use procfs::{CurrentSI, KernelStats, process::all_processes, ticks_per_second};
-use sottomano_ctl::system_ids::{ProcessId, UserId};
+use sottomano_system_ids::{ProcessId, UserId};
 
 use crate::{
     qemu_virtual_machines::qemu_command_line_arguments::LaunchedProgram,

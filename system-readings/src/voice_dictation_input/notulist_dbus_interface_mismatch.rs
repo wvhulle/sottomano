@@ -1,5 +1,5 @@
 use futures::{Stream, StreamExt};
-use notulist_client::{DICTATION_INTERFACE, DictationInterfaceOffer};
+use notulist_dictation_proxy::{DICTATION_INTERFACE, DictationInterfaceOffer};
 
 use crate::{
     PushedSource, Source,

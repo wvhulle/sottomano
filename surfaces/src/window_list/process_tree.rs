@@ -13,7 +13,7 @@ use iced::{
     mouse::Interaction,
     widget::{Row, Space, container, mouse_area, text},
 };
-use sottomano_ctl::system_ids::ProcessId;
+use sottomano_system_ids::ProcessId;
 use sottomano_system_readings::desktop_windows_apps::process_tree_inspection::Process;
 use sottomano_toml_config::{Config, severity::Severity};
 use uom::{

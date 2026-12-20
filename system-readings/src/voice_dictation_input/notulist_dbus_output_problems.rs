@@ -1,5 +1,5 @@
 use futures::Stream;
-use notulist_client::{OutputProblem, followed_output_problems};
+use notulist_dictation_proxy::{OutputProblem, followed_output_problems};
 
 use crate::{
     PushedSource, Source,

@@ -1,7 +1,7 @@
 use std::{path::PathBuf, time::Instant};
 
 use serde_json::json;
-use sottomano_ctl::system_ids::{ProcessId, ProcessParent};
+use sottomano_system_ids::{ProcessId, ProcessParent};
 use uom::si::{f64::Ratio, ratio::percent};
 
 use super::{libpod_engine_sampler::HostProcesses, libpod_listed_containers::ListedContainer, *};

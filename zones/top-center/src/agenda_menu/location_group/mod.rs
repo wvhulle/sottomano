@@ -1,4 +1,4 @@
-use situo_client::{FixOrigin, LocationUpdate};
+use situo_location_proxy::{FixOrigin, LocationUpdate};
 use sottomano_panel_nodes::group_indicators::node_tree::{CardedNode, NodeValue};
 use sottomano_surfaces::hover_cards::hover_card_body::shown_hover_card::HoverCard;
 mod estimate_accuracy;

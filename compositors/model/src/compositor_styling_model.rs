@@ -1,6 +1,8 @@
 use std::{collections::BTreeSet, ops::RangeInclusive};
 
-use sottomano_ctl::bus_contract::{BUS_NAME, PANEL_MENU_HINTS_INTERFACE, PANEL_MENU_HINTS_PATH};
+use sottomano_panel_proxy::bus_contract::{
+    BUS_NAME, PANEL_MENU_HINTS_INTERFACE, PANEL_MENU_HINTS_PATH,
+};
 pub use sottomano_toml_config::group_menus::MenuHintTrigger;
 use sottomano_toml_config::screen_edges::Position;
 

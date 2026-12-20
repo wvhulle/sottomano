@@ -1,4 +1,4 @@
-use notulist_client::DictationPhase;
+use notulist_dictation_proxy::DictationPhase;
 use sottomano_compositor_model::compositor_styling_model::{EdgeShadowVisibility, ShellBlurDepth};
 use sottomano_surfaces::{
     notification_toasts::toast_preferences::{AlertSound, QuietPhase, ToastArrangement},

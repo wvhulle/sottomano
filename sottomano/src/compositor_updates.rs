@@ -26,7 +26,6 @@ use sottomano_compositor_model::{
     compositor_window_facts::WindowPid,
     compositor_window_state::{CompositorChange, CompositorUpdate},
 };
-use sottomano_ctl::system_ids::ProcessId;
 use sottomano_panel_menus::{
     indicator_group_interaction::IndicatorGroupInteraction,
     panel_menus::menu_routing::PanelMenusMessage,
@@ -35,6 +34,7 @@ use sottomano_panel_nodes::group_menus::group_menu_state::GroupMenuTopic;
 use sottomano_surfaces::workspace_switcher::{
     captured_window_images::workspace_window_capture, switcher_state::WorkspaceSwitcherMessage,
 };
+use sottomano_system_ids::ProcessId;
 use sottomano_system_readings::{
     desktop_windows_apps::{
         configured_workspace_order::ConfiguredWorkspaces,

@@ -11,7 +11,7 @@ use futures::Stream;
 use rustix::process::Signal;
 use serde::Deserialize;
 use serde_with::{DisplayFromStr, serde_as};
-use sottomano_ctl::system_ids::ProcessId;
+use sottomano_system_ids::ProcessId;
 use sottomano_toml_config::severity::Severity;
 use systemd::journal::{Journal, OpenOptions};
 

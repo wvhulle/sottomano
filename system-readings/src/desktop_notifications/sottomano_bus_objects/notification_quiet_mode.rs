@@ -1,7 +1,7 @@
 use std::sync::Arc;
 
 use chrono::{Local, TimeZone};
-use sottomano_ctl::{
+use sottomano_panel_proxy::{
     bus_contract::ControlCallRefusal,
     notification_quiet_mode::{QuietControlSource, QuietState, UNBOUNDED_END},
 };

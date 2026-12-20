@@ -1,7 +1,7 @@
 use std::{io, path::PathBuf};
 
 use rustix::io::Errno;
-use sottomano_ctl::system_ids::ProcessId;
+use sottomano_system_ids::ProcessId;
 use sottomano_system_readings::system_protocol_clients::{http_json_client, shell_command_output};
 use tokio::task::JoinError;
 #[cfg(feature = "libvirt-domains")]

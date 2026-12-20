@@ -1,6 +1,6 @@
 use std::{collections::BTreeMap, sync::Arc, time::Duration};
 
-use gamepad_steer_client::{
+use gamepad_steer_proxy::{
     connected_gamepads::{
         ConnectedGamepad, ControllerIdentity, GamepadOrigin, GamepadPower, GamepadTransport,
         InputRoute, PhysicalGamepadLink, STEAM_CONTROLLER_NAME, STEAM_VIRTUAL_PAD_PRODUCT,

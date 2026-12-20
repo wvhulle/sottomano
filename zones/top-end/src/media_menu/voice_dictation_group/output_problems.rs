@@ -5,7 +5,7 @@ use corredo::{
     theming::text_color,
 };
 use iced::{Element, Subscription, widget::Space};
-use notulist_client::OutputProblem;
+use notulist_dictation_proxy::OutputProblem;
 use sottomano_panel_nodes::group_indicators::{
     indicator_alert::NodeAlert,
     indicator_drawing::{ReadoutBadge, badged},

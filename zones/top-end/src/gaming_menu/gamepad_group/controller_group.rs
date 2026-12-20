@@ -2,7 +2,7 @@ use corredo::{
     popovers::{MenuItem, MenuRow, MenuRowContent, MenuRowLayout},
     theming::text_color,
 };
-use gamepad_steer_client::connected_gamepads::{GamepadTransport, InputRoute};
+use gamepad_steer_proxy::connected_gamepads::{GamepadTransport, InputRoute};
 use iced::{
     Alignment, Element,
     widget::{Row, row},

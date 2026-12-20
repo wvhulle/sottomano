@@ -1,7 +1,6 @@
 use std::sync::Arc;
 
 use iced::{Element, Task};
-use sottomano_ctl::system_ids::ProcessId;
 use sottomano_panel_nodes::{
     group_indicators::{
         node_tree::{BusLink, GroupState, IndicatorState, NodeStateMessage, RestoredStates},
@@ -17,6 +16,7 @@ use sottomano_surfaces::{
     indicator_group_identity::{IndicatorGroupFamily, IndicatorGroupIdentity, NodeName},
     shell_theme::{engaged_looks::status_glyph, status_look::StatusLook},
 };
+use sottomano_system_ids::ProcessId;
 use sottomano_system_readings::{
     Source,
     login_session_presence::{

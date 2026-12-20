@@ -1,6 +1,6 @@
 use std::{ffi::OsStr, fs, io, os::unix::ffi::OsStrExt};
 
-use sottomano_ctl::system_ids::ProcessId;
+use sottomano_system_ids::ProcessId;
 use tokio::{process::Command, task::spawn_blocking};
 
 use super::{KernelHibernation, SecretMemoryHolder, WindowOwnership};

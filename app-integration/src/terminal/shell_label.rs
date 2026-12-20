@@ -1,7 +1,7 @@
 use std::{collections::HashMap, path::PathBuf};
 
 use procfs::{ProcError, process::Process};
-use sottomano_ctl::system_ids::ProcessId;
+use sottomano_system_ids::ProcessId;
 
 use crate::{
     project_directory::project_relative_directory,
@@ -149,7 +149,7 @@ fn destination_host(arguments: &[&str]) -> Option<String> {
 mod tests {
     use std::path::PathBuf;
 
-    use sottomano_ctl::system_ids::ProcessId;
+    use sottomano_system_ids::ProcessId;
 
     use super::{ForegroundActivity, ShellReports, WorkingLocation};
     use crate::terminal::shell_reports::{ShellActivity, ShellReport};

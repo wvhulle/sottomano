@@ -2,7 +2,7 @@ use std::{fs, path::Path};
 
 use procfs::process::Process as Proc;
 use serde::Deserialize;
-use sottomano_ctl::system_ids::{ProcessId, ProcessParent};
+use sottomano_system_ids::{ProcessId, ProcessParent};
 
 const GREETD_DEFAULT_CONFIG: &str = "/etc/greetd/config.toml";
 

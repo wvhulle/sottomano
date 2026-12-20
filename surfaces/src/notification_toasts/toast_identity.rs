@@ -1,7 +1,5 @@
-use sottomano_ctl::{
-    notification_ids::{CloseReason, NotificationId},
-    system_ids::ProcessId,
-};
+use sottomano_panel_proxy::notification_ids::{CloseReason, NotificationId};
+use sottomano_system_ids::ProcessId;
 use sottomano_system_readings::desktop_notifications::notification_data::Outbound;
 
 use super::{ongoing_toast::OngoingKey, toast_updates::StoppedChangeWatch};

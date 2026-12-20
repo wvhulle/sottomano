@@ -39,7 +39,7 @@ const MISMATCH_LOOK: StatusLook = StatusLook {
 };
 
 const MISMATCH_REMEDY: &str =
-    "build sottomano and notulist against the same notulist-client revision";
+    "build sottomano and notulist against the same notulist-dictation-proxy revision";
 
 pub fn notulist_interface_mismatch_section(mismatch: &NotulistInterfaceMismatch) -> SectionBody {
     SectionBody::from(dictionary_table(interface_mismatch_rows(mismatch)))

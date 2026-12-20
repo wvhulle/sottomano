@@ -12,7 +12,7 @@ use crate::{SourcePresence, system_protocol_clients::http_json_client};
 #[derive(Debug, Clone, thiserror::Error)]
 pub enum Error {
     #[error("geolocation: {0}")]
-    Situo(#[from] situo_client::ClientError),
+    Situo(#[from] situo_location_proxy::ClientError),
     #[error("{0}")]
     Fetch(#[from] http_json_client::Error),
     #[error("unexpected response shape")]
@@ -26,7 +26,7 @@ pub enum Error {
 impl From<Error> for SourcePresence {
     fn from(failure: Error) -> Self {
         match failure {
-            Error::OutsideRainRadar | Error::Situo(situo_client::ClientError::NoDaemon) => {
+            Error::OutsideRainRadar | Error::Situo(situo_location_proxy::ClientError::NoDaemon) => {
                 SourcePresence::Absent
             }
             _ => SourcePresence::Present,

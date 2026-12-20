@@ -1,0 +1,21 @@
+[package]
+name = "sottomano-system-ids"
+description = "Process, user and session ids shared by the sottomano desktop shell crates."
+publish.workspace = true
+edition.workspace = true
+version.workspace = true
+license.workspace = true
+
+[lints]
+workspace = true
+
+[lib]
+name = "sottomano_system_ids"
+path = "src/lib.rs"
+
+[dependencies]
+procfs = { version = "0.18.0", default-features = false }
+rustix = { workspace = true, features = ["process"] }
+serde.workspace = true
+thiserror.workspace = true
+zbus.workspace = true

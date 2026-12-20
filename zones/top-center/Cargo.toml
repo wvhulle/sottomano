@@ -15,7 +15,7 @@ sottomano-surfaces = { path = "../../surfaces" }
 corredo = { path = "../../corredo", features = ["chrono", "karaoke", "markup"] }
 sottomano-toml-config = { path = "../../toml-config" }
 sottomano-compositor-model = { path = "../../compositors/model" }
-sottomano-ctl = { path = "../../ctl" }
+sottomano-panel-proxy = { path = "../../panel-proxy" }
 sottomano-system-readings = { path = "../../system-readings" }
 sottomano-system-commands = { path = "../../system-commands" }
 chrono.workspace = true
@@ -23,7 +23,7 @@ chrono-tz.workspace = true
 diesel.workspace = true
 maud.workspace = true
 iced.workspace = true
-situo-client.workspace = true
+situo-location-proxy.workspace = true
 tokio.workspace = true
 tracing.workspace = true
 uom.workspace = true

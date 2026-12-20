@@ -5,7 +5,7 @@ use std::{
 
 use bytesize::ByteSize;
 use procfs::{Current, Meminfo, page_size, process::all_processes, vmstat};
-use sottomano_ctl::system_ids::ProcessId;
+use sottomano_system_ids::ProcessId;
 
 use crate::{
     PolledSource, Source,

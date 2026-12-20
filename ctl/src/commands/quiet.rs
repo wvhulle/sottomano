@@ -2,19 +2,17 @@ use std::{io, process::ExitCode};
 
 use clap::{Args, Subcommand};
 use jiff::{SignedDuration, ToSpan, Zoned, civil::Time};
-use sottomano_ctl::{
-    bus_contract::NOTIFICATION_QUIET_MODE_PATH,
+use sottomano_panel_proxy::{
+    bus_contract::{ControlCallRefusal, NOTIFICATION_QUIET_MODE_PATH},
     notification_quiet_mode::{
-        NotificationQuietModeProxy, QuietControlSource, QuietState, UNBOUNDED_END,
+        NotificationQuietMode1Proxy, QuietControlSource, QuietState, UNBOUNDED_END,
     },
+    session_bus_reach::panel_delivery,
 };
 use tokio::{process::Command, signal::ctrl_c};
 use zbus::{Connection, proxy::CacheProperties};
 
-use crate::{
-    commands::status_follow::{RenderedStatus, StatusFlags, StatusFormat, local_time},
-    session_bus_reach::panel_delivery,
-};
+use crate::commands::status_follow::{RenderedStatus, StatusFlags, StatusFormat, local_time};
 
 #[derive(Debug, Args)]
 pub struct QuietArguments {
@@ -79,6 +77,8 @@ enum RequestedEnd {
 pub enum QuietFailure {
     #[error("session bus: {0}")]
     Bus(#[from] zbus::Error),
+    #[error("panel refused: {0}")]
+    Refused(#[from] ControlCallRefusal),
     #[error("time: {0}")]
     Time(#[from] jiff::Error),
     #[error("command: {0}")]
@@ -107,7 +107,7 @@ impl QuietSpan {
 }
 
 async fn set_quiet(
-    quiet_mode: &NotificationQuietModeProxy<'_>,
+    quiet_mode: &NotificationQuietMode1Proxy<'_>,
     state: QuietState,
     span: &QuietSpan,
 ) -> Result<(), QuietFailure> {
@@ -120,7 +120,7 @@ async fn set_quiet(
 }
 
 async fn hold_quiet(
-    quiet_mode: &NotificationQuietModeProxy<'_>,
+    quiet_mode: &NotificationQuietMode1Proxy<'_>,
     command: &[String],
 ) -> Result<ExitCode, QuietFailure> {
     if let Err(hold_failure) = panel_delivery(quiet_mode.hold().await) {
@@ -153,7 +153,7 @@ struct PrintedStatus {
 }
 
 impl PrintedStatus {
-    async fn read(quiet_mode: &NotificationQuietModeProxy<'_>) -> zbus::Result<Self> {
+    async fn read(quiet_mode: &NotificationQuietMode1Proxy<'_>) -> zbus::Result<Self> {
         Ok(Self {
             state: quiet_mode.quiet_state().await?,
             control: quiet_mode.control_source().await?,
@@ -187,7 +187,7 @@ impl RenderedStatus for PrintedStatus {
 
 impl QuietArguments {
     pub async fn send(self, connection: &Connection) -> Result<ExitCode, QuietFailure> {
-        let quiet_mode = NotificationQuietModeProxy::builder(connection)
+        let quiet_mode = NotificationQuietMode1Proxy::builder(connection)
             .cache_properties(CacheProperties::No)
             .build()
             .await?;

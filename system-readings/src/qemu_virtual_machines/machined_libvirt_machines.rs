@@ -1,6 +1,6 @@
 use std::collections::HashSet;
 
-use sottomano_ctl::system_ids::ProcessId;
+use sottomano_system_ids::ProcessId;
 use zbus::OwnedObjectPath;
 
 use crate::systemd_units_journal::machined_machine_registry::{

@@ -1,6 +1,6 @@
 use std::{iter::once, path::Path};
 
-use gamepad_steer_client::{
+use gamepad_steer_proxy::{
     connected_gamepads::{
         ConnectedGamepad, ControllerIdentity, GamepadOrigin, PhysicalGamepadLink,
     },

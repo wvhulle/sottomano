@@ -2,6 +2,8 @@ use std::io;
 
 use zbus::{Connection, fdo};
 
+use crate::bus_contract::ControlCallRefusal;
+
 pub enum SessionBusReach {
     Reached(Connection),
     Absent,
@@ -28,9 +30,11 @@ pub enum PanelDelivery<Reply> {
     PanelAbsent,
 }
 
-pub fn panel_delivery<Reply>(call: zbus::Result<Reply>) -> zbus::Result<PanelDelivery<Reply>> {
+pub fn panel_delivery<Reply>(
+    call: Result<Reply, ControlCallRefusal>,
+) -> Result<PanelDelivery<Reply>, ControlCallRefusal> {
     match call {
-        Err(zbus::Error::FDO(standard_error))
+        Err(ControlCallRefusal::ZBus(zbus::Error::FDO(standard_error)))
             if matches!(*standard_error, fdo::Error::ServiceUnknown(_)) =>
         {
             Ok(PanelDelivery::PanelAbsent)

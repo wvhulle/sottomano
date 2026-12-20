@@ -5,7 +5,7 @@ use corredo::{
     theming::text_color,
 };
 use iced::{Element, Subscription, widget::Space};
-use notulist_client::{DictationPhase, GateVerdict, PipelineActivity, PipelineStage};
+use notulist_dictation_proxy::{DictationPhase, GateVerdict, PipelineActivity, PipelineStage};
 use sottomano_panel_nodes::group_indicators::node_tree::{
     BusLink, CardedNode, DrawPlacement, GroupState, IndicatorState, Liveness, NodeAction,
     NodeStateMessage, NodeValue, PanelItem, PanelNode, Presence,

@@ -12,10 +12,10 @@ use sottomano_compositor_model::{
         CompositorWindow, CompositorWindowLayout, CompositorWindowState, CompositorWorkspace,
     },
 };
-use sottomano_ctl::system_ids::ProcessId;
 use sottomano_surfaces::{
     background_runtime::clock::Clock, notification_toasts::toast_messages::NotificationMessage,
 };
+use sottomano_system_ids::ProcessId;
 use sottomano_system_readings::desktop_notifications::{
     notification_data::{
         ExpireTimeout, NotifAction, NotificationBody, NotificationData, NotificationId,

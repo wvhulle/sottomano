@@ -5,7 +5,9 @@ use corredo::{
     theming::text_color,
 };
 use iced::{Element, widget::Space};
-use notulist_client::{DictationEngine, EngineState, ModelLoadError, ModelOrigin, SpokenLanguages};
+use notulist_dictation_proxy::{
+    DictationEngine, EngineState, ModelLoadError, ModelOrigin, SpokenLanguages,
+};
 use sottomano_panel_nodes::{
     group_indicators::{
         indicator_alert::NodeAlert,

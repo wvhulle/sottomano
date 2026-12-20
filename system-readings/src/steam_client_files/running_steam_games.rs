@@ -6,7 +6,7 @@ use std::{
 
 use chrono::NaiveDateTime;
 use futures::{Stream, StreamExt, stream};
-use sottomano_ctl::system_ids::ProcessId;
+use sottomano_system_ids::ProcessId;
 
 use super::{
     appended_log_follow::appended_log_lines,

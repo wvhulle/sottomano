@@ -1,22 +1,22 @@
 mod commands;
-mod session_bus_reach;
 
 use std::process::ExitCode;
 
 use clap::{Parser, Subcommand};
-
-use self::{
-    commands::{
-        appearance::AppearanceArguments,
-        browser_open::open_browser_beside_focus,
-        close::CloseArguments,
-        menu_hints::MenuHintsArguments,
-        notify::{NotifyArguments, NotifyFailure},
-        quiet::{QuietArguments, QuietFailure},
-        shell_report::{ShellReportArguments, ShellReportFailure},
-        terminal_open::open_terminal_beside_focus,
-    },
+use sottomano_panel_proxy::{
+    bus_contract::ControlCallRefusal,
     session_bus_reach::{SessionBusReach, reach_session_bus},
+};
+
+use self::commands::{
+    appearance::AppearanceArguments,
+    browser_open::open_browser_beside_focus,
+    close::CloseArguments,
+    menu_hints::MenuHintsArguments,
+    notify::{NotifyArguments, NotifyFailure},
+    quiet::{QuietArguments, QuietFailure},
+    shell_report::{ShellReportArguments, ShellReportFailure},
+    terminal_open::open_terminal_beside_focus,
 };
 
 #[derive(Debug, Parser)]
@@ -92,6 +92,8 @@ enum BrowserAction {
 enum ControlFailure {
     #[error("session bus: {0}")]
     Bus(#[from] zbus::Error),
+    #[error("panel refused: {0}")]
+    Refused(#[from] ControlCallRefusal),
     #[error("{0}")]
     ShellReport(#[from] ShellReportFailure),
     #[error("{0}")]

@@ -1,7 +1,7 @@
 use std::time::{Duration, SystemTime};
 
 use corredo::popovers::{MenuRow, MenuRowContent};
-use gamepad_steer_client::{
+use gamepad_steer_proxy::{
     connected_gamepads::{GamepadTransport, PhysicalGamepadLink},
     report_timing::DeviceClock,
 };

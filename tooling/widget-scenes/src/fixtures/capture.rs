@@ -1,6 +1,5 @@
 use std::time::Duration;
 
-use sottomano_ctl::system_ids::ProcessId;
 use sottomano_panel_nodes::group_menus::group_menu_state::GroupMenuTopic;
 use sottomano_pipewire_session::{
     GlobalId, ObjectSerial,
@@ -9,6 +8,7 @@ use sottomano_pipewire_session::{
 use sottomano_surfaces::{
     background_runtime::clock::Clock, indicator_group_identity::IndicatorGroupFamily,
 };
+use sottomano_system_ids::ProcessId;
 use sottomano_toml_config::{Config, screen_edges::Position};
 
 use crate::{

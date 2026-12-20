@@ -1,7 +1,7 @@
 use std::iter;
 
 use procfs::{ProcError, process::Process};
-use sottomano_ctl::system_ids::{ProcessId, ProcessParent};
+use sottomano_system_ids::{ProcessId, ProcessParent};
 
 #[must_use]
 pub fn process_ancestry(pid: ProcessId) -> Vec<ProcessId> {

@@ -267,7 +267,7 @@ pub fn config_home() -> PathBuf {
 mod tests {
     use std::{env, fs};
 
-    use sottomano_ctl::system_ids::ProcessId;
+    use sottomano_system_ids::ProcessId;
 
     use super::{ConfigFile, LoadError, UserConfig, default_config_toml};
 

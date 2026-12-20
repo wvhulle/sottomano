@@ -21,12 +21,12 @@ use sottomano_compositor_model::{
         CompositorWindow, CompositorWindowLayout, CompositorWindowState, CompositorWorkspace,
     },
 };
-use sottomano_ctl::system_ids::ProcessId;
 use sottomano_surfaces::{
     hover_cards::latest_source_value::LatestSourceValue,
     icon_catalog::favicons::Favicons,
     window_list::{OutputWindows, WindowRowLayout, window_preferences::WindowPreferenceMessage},
 };
+use sottomano_system_ids::ProcessId;
 use sottomano_system_readings::desktop_windows_apps::{
     desktop_entries::DesktopEntries, workspace_window_snapshot::Snapshot,
 };

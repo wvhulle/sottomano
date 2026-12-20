@@ -192,7 +192,7 @@ impl Base16Schemes {
 mod tests {
     use std::{env, fmt::Write, fs};
 
-    use sottomano_ctl::system_ids::ProcessId;
+    use sottomano_system_ids::ProcessId;
 
     use super::Base16Schemes;
     use crate::theme::palette::Palette;

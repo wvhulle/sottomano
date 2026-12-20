@@ -2,7 +2,7 @@ use std::time::Duration;
 
 use corredo::popovers::{MenuRow, MenuRowContent};
 use iced::Element;
-use situo_client::{LocationUpdate, UpdateStatus, UpdateTrigger};
+use situo_location_proxy::{LocationUpdate, UpdateStatus, UpdateTrigger};
 use sottomano_panel_nodes::group_indicators::node_tree::{
     CardedNode, DrawPlacement, GroupState, IndicatorState, NodeAction, NodeStateMessage, NodeValue,
     PanelItem, PanelNode,

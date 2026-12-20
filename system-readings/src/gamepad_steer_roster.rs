@@ -1,5 +1,5 @@
 use futures::{Stream, StreamExt, TryFutureExt};
-use gamepad_steer_client::{
+use gamepad_steer_proxy::{
     gamepad_roster::GamepadRoster,
     steer_bus::{RosterFollowError, STEER_BUS_NAME, followed_rosters},
 };

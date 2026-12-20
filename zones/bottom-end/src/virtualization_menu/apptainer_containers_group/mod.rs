@@ -4,7 +4,6 @@ use std::{
 };
 
 use iced::Subscription;
-use sottomano_ctl::system_ids::ProcessId;
 use sottomano_panel_nodes::group_indicators::process_usage_cells::{
     approximate_memory_text, uptime_entry,
 };
@@ -24,6 +23,7 @@ use sottomano_surfaces::{
 use sottomano_system_commands::{
     apptainer_containers::stop_apptainer_container, sink_write_errors::GuestPowerError,
 };
+use sottomano_system_ids::ProcessId;
 use sottomano_system_readings::{
     Source,
     apptainer_containers::{

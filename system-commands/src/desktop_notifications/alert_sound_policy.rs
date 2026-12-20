@@ -100,7 +100,7 @@ pub fn sound_choice(
 mod tests {
     use std::{collections::BTreeMap, env, fs, path::PathBuf};
 
-    use sottomano_ctl::system_ids::ProcessId;
+    use sottomano_system_ids::ProcessId;
     use sottomano_toml_config::{
         event_sounds::EventSound, sound_themes::SoundThemeSearch,
         toast_sound_palette::built_in_sound_names,

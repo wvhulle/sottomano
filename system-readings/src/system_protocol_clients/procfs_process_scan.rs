@@ -5,7 +5,7 @@ use std::{
 };
 
 use procfs::{CurrentSI, KernelStats, process::all_processes, ticks_per_second};
-use sottomano_ctl::system_ids::{ProcessId, ProcessParent, UserId};
+use sottomano_system_ids::{ProcessId, ProcessParent, UserId};
 
 use crate::system_protocol_clients::procfs_process_tree::{ProcessSample, ProcessTable};
 

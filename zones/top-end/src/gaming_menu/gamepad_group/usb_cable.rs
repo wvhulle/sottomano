@@ -2,7 +2,7 @@ use corredo::{
     popovers::{MenuRow, MenuRowContent},
     press_actions::MouseGesture,
 };
-use gamepad_steer_client::connected_gamepads::{GamepadTransport, UsbCableState};
+use gamepad_steer_proxy::connected_gamepads::{GamepadTransport, UsbCableState};
 use iced::{Element, widget::Space};
 use sottomano_panel_nodes::group_indicators::node_tree::{
     CardedNode, DrawPlacement, GestureResponse, GroupState, IndicatorState, NodeAction,

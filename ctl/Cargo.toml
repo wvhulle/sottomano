@@ -1,6 +1,6 @@
 [package]
 name = "sottomano-ctl"
-description = "Control client for the sottomano desktop shell: shell integration, window notifications and terminal launching over the session bus."
+description = "Command line control client and browser native messaging host of the sottomano desktop shell."
 publish.workspace = true
 edition.workspace = true
 version.workspace = true
@@ -8,10 +8,6 @@ license.workspace = true
 
 [lints]
 workspace = true
-
-[lib]
-name = "sottomano_ctl"
-path = "src/lib.rs"
 
 [[bin]]
 name = "sottomanoctl"
@@ -22,15 +18,13 @@ name = "sottomano-browser-host"
 path = "src/browser_host.rs"
 
 [dependencies]
-bytesize = { workspace = true, features = ["serde"] }
+sottomano-panel-proxy = { path = "../panel-proxy" }
+sottomano-system-ids = { path = "../system-ids" }
 clap.workspace = true
 futures.workspace = true
-pulldown-cmark.workspace = true
 jiff.workspace = true
-serde.workspace = true
 serde_json.workspace = true
 thiserror.workspace = true
 tokio = { workspace = true, features = ["rt", "macros", "process", "signal", "io-std", "io-util"] }
-procfs = { version = "0.18.0", default-features = false }
 rustix = { workspace = true, features = ["process"] }
 zbus.workspace = true

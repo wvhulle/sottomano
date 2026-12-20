@@ -3,7 +3,7 @@ use corredo::{
     theming::text_color,
 };
 use iced::{Element, alignment::Horizontal, widget::Space};
-use situo_client::{
+use situo_location_proxy::{
     DecidingSource, FixOrigin, GeoCoordinates, LocationUpdate, RadioSource, SourceLookup,
     SourceLookupOutcome,
 };

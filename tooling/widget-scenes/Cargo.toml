@@ -9,11 +9,11 @@ publish = false
 workspace = true
 
 [dependencies]
-gamepad-steer-client.workspace = true
+gamepad-steer-proxy.workspace = true
 thiserror.workspace = true
 sottomano-app-integration = { path = "../../app-integration" }
 sottomano-surfaces = { path = "../../surfaces" }
-sottomano-ctl = { path = "../../ctl" }
+sottomano-system-ids = { path = "../../system-ids" }
 sottomano-toml-config = { path = "../../toml-config" }
 sottomano-compositor-model = { path = "../../compositors/model" }
 sottomano-compositors = { path = "../../compositors/connection", features = ["niri"] }
@@ -38,11 +38,11 @@ iced_controller_diagram.workspace = true
 iced_test.workspace = true
 iced_tester = "0.14.0"
 iced_winit = "0.14.0"
-notulist-client.workspace = true
+notulist-dictation-proxy.workspace = true
 reqwest.workspace = true
 rust_decimal.workspace = true
 rusty-money.workspace = true
-situo-client.workspace = true
+situo-location-proxy.workspace = true
 uom.workspace = true
 zbus.workspace = true
 

@@ -4,7 +4,7 @@ pub mod menu_routing;
 pub mod panel_alerts;
 pub mod window_menu_bar;
 
-use situo_client::LocationUpdate;
+use situo_location_proxy::LocationUpdate;
 use sottomano_bottom_end_zone::{
     BottomEndZone, services_menu::ServicesMenu, session_menu::SessionMenu,
     virtualization_menu::VirtualizationMenu,

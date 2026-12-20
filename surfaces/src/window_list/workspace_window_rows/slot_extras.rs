@@ -7,7 +7,7 @@ use sottomano_app_integration::{
 use sottomano_compositor_model::compositor_window_facts::{
     Urgency, WindowFocus, WindowPid, WindowTiling,
 };
-use sottomano_ctl::browser_page_reports::TabCommand;
+use sottomano_panel_proxy::browser_page_reports::TabCommand;
 use sottomano_system_readings::{
     desktop_windows_apps::{
         unity_launcher_badges::{LauncherCount, LauncherProgress},

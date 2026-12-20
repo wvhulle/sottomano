@@ -1,12 +1,16 @@
 use std::process::ExitCode;
 
-use sottomano_ctl::terminal_launcher::TerminalLauncherProxy;
+use sottomano_panel_proxy::{
+    bus_contract::ControlCallRefusal,
+    session_bus_reach::{PanelDelivery, panel_delivery},
+    terminal_launcher::TerminalLauncher1Proxy,
+};
 use zbus::{Connection, proxy::CacheProperties};
 
-use crate::session_bus_reach::{PanelDelivery, panel_delivery};
-
-pub async fn open_terminal_beside_focus(connection: &Connection) -> zbus::Result<ExitCode> {
-    let terminal_launcher = TerminalLauncherProxy::builder(connection)
+pub async fn open_terminal_beside_focus(
+    connection: &Connection,
+) -> Result<ExitCode, ControlCallRefusal> {
+    let terminal_launcher = TerminalLauncher1Proxy::builder(connection)
         .cache_properties(CacheProperties::No)
         .build()
         .await?;

@@ -15,7 +15,7 @@ pipewire = "0.10.1"
 serde.workspace = true
 serde_json.workspace = true
 serde_with.workspace = true
-sottomano-ctl = { path = "../ctl" }
+sottomano-system-ids = { path = "../system-ids" }
 thiserror.workspace = true
 tokio = { workspace = true, features = ["sync"] }
 tokio-stream = { version = "0.1.19", default-features = false, features = ["sync"] }

@@ -3,11 +3,11 @@ use std::{sync::Arc, time::Duration};
 use sottomano_app_integration::terminal::shell_reports::{
     ShellActivity, ShellIntegrationEvent, ShellReport,
 };
-use sottomano_ctl::{
+use sottomano_panel_proxy::{
     bus_contract::ControlCallRefusal,
-    system_ids::ProcessId,
     terminal_command_reports::{FinishedCommand, ShellPlace},
 };
+use sottomano_system_ids::ProcessId;
 use tokio::sync::{OnceCell, mpsc};
 use zbus::{Connection, fdo::DBusProxy, message::Header};
 

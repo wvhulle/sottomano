@@ -361,7 +361,7 @@ impl error::Error for SoundThemeError {}
 mod tests {
     use std::{env, fs, path::PathBuf};
 
-    use sottomano_ctl::system_ids::ProcessId;
+    use sottomano_system_ids::ProcessId;
 
     use super::{SoundThemeError, SoundThemeSearch};
 

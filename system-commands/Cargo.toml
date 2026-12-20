@@ -11,10 +11,10 @@ workspace = true
 [dependencies]
 sottomano-system-readings = { path = "../system-readings" }
 sottomano-compositor-model = { path = "../compositors/model" }
-sottomano-ctl = { path = "../ctl" }
+sottomano-system-ids = { path = "../system-ids" }
 sottomano-toml-config = { path = "../toml-config" }
 futures.workspace = true
-notulist-client.workspace = true
+notulist-dictation-proxy.workspace = true
 rustix = { workspace = true, features = ["process"] }
 serde_json.workspace = true
 system-tray.workspace = true

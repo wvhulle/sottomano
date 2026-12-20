@@ -1946,9 +1946,9 @@ dependencies = [
 ]
 
 [[package]]
-name = "gamepad-steer-client"
+name = "gamepad-steer-proxy"
 version = "0.1.0"
-source = "git+https://codeberg.org/wvhulle/gamepad-steer?branch=main#b8ef2c18ebe75d2e71b1a49d8bd496db028e856f"
+source = "git+https://codeberg.org/wvhulle/gamepad-steer?branch=main#32c40901a394c3e7173de264da06a0d051ee905f"
 dependencies = [
  "futures",
  "serde",
@@ -4122,9 +4122,9 @@ dependencies = [
 ]
 
 [[package]]
-name = "notulist-client"
+name = "notulist-dictation-proxy"
 version = "0.0.1"
-source = "git+https://codeberg.org/wvhulle/notulist?branch=main#2c8b342be2da79a898bbbaaf6a7b2c9b65b04b03"
+source = "git+https://codeberg.org/wvhulle/notulist?branch=main#861479381f5440d6e2f21e2c0d021a697b084a86"
 dependencies = [
  "futures-util",
  "serde",
@@ -5901,9 +5901,9 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "33f4fe9184a62d842c9ef383018f3306d8ba224fd9d836f56d7288308847c256"
 
 [[package]]
-name = "situo-client"
+name = "situo-location-proxy"
 version = "0.1.0"
-source = "git+https://codeberg.org/wvhulle/situo?branch=main#db0332b72501498d9937aa144c651afc984b4d33"
+source = "git+https://codeberg.org/wvhulle/situo?branch=main#bf40538c511a6199a5d9e1fc7429ce2125177a90"
 dependencies = [
  "futures",
  "geographiclib-rs",
@@ -6124,11 +6124,12 @@ dependencies = [
  "sottomano-bottom-start-zone",
  "sottomano-compositor-model",
  "sottomano-compositors",
- "sottomano-ctl",
  "sottomano-panel-menus",
  "sottomano-panel-nodes",
+ "sottomano-panel-proxy",
  "sottomano-surfaces",
  "sottomano-system-commands",
+ "sottomano-system-ids",
  "sottomano-system-readings",
  "sottomano-toml-config",
  "sottomano-top-center-zone",
@@ -6154,8 +6155,9 @@ dependencies = [
  "serde",
  "serde_json",
  "sottomano-compositor-model",
- "sottomano-ctl",
+ "sottomano-panel-proxy",
  "sottomano-simple-icons",
+ "sottomano-system-ids",
  "sottomano-toml-config",
  "thiserror 2.0.21",
  "tokio",
@@ -6173,10 +6175,10 @@ dependencies = [
  "iced",
  "maud",
  "rust_decimal",
- "sottomano-ctl",
  "sottomano-panel-nodes",
  "sottomano-surfaces",
  "sottomano-system-commands",
+ "sottomano-system-ids",
  "sottomano-system-readings",
  "sottomano-toml-config",
  "tokio",
@@ -6206,7 +6208,8 @@ version = "0.1.0"
 dependencies = [
  "futures",
  "rustix 1.1.5",
- "sottomano-ctl",
+ "sottomano-panel-proxy",
+ "sottomano-system-ids",
  "sottomano-toml-config",
  "tokio",
  "tracing",
@@ -6226,15 +6229,13 @@ dependencies = [
 name = "sottomano-ctl"
 version = "0.1.0"
 dependencies = [
- "bytesize",
  "clap",
  "futures",
  "jiff",
- "procfs",
- "pulldown-cmark",
  "rustix 1.1.5",
- "serde",
  "serde_json",
+ "sottomano-panel-proxy",
+ "sottomano-system-ids",
  "thiserror 2.0.21",
  "tokio",
  "zbus 6.6.0",
@@ -6275,7 +6276,7 @@ version = "0.1.0"
 dependencies = [
  "corredo",
  "iced",
- "situo-client",
+ "situo-location-proxy",
  "sottomano-bottom-end-zone",
  "sottomano-bottom-start-zone",
  "sottomano-panel-nodes",
@@ -6297,9 +6298,9 @@ dependencies = [
  "chrono",
  "corredo",
  "diesel",
- "gamepad-steer-client",
+ "gamepad-steer-proxy",
  "iced",
- "notulist-client",
+ "notulist-dictation-proxy",
  "sottomano-compositor-model",
  "sottomano-surfaces",
  "sottomano-system-commands",
@@ -6309,6 +6310,19 @@ dependencies = [
  "tokio",
  "tracing",
  "uom",
+]
+
+[[package]]
+name = "sottomano-panel-proxy"
+version = "0.1.0"
+dependencies = [
+ "bytesize",
+ "pulldown-cmark",
+ "serde",
+ "serde_json",
+ "sottomano-system-ids",
+ "thiserror 2.0.21",
+ "zbus 6.6.0",
 ]
 
 [[package]]
@@ -6324,7 +6338,7 @@ dependencies = [
  "serde",
  "serde_json",
  "serde_with",
- "sottomano-ctl",
+ "sottomano-system-ids",
  "thiserror 2.0.21",
  "tokio",
  "tokio-stream",
@@ -6347,7 +6361,7 @@ dependencies = [
  "corredo",
  "diesel",
  "fixed_decimal",
- "gamepad-steer-client",
+ "gamepad-steer-proxy",
  "iced",
  "iced_controller_diagram",
  "iced_exwlshell",
@@ -6362,10 +6376,11 @@ dependencies = [
  "rusty-money",
  "sottomano-app-integration",
  "sottomano-compositor-model",
- "sottomano-ctl",
+ "sottomano-panel-proxy",
  "sottomano-phosphor-icons",
  "sottomano-simple-icons",
  "sottomano-system-commands",
+ "sottomano-system-ids",
  "sottomano-system-readings",
  "sottomano-toml-config",
  "sottomano-weather-icons",
@@ -6394,11 +6409,11 @@ name = "sottomano-system-commands"
 version = "0.1.0"
 dependencies = [
  "futures",
- "notulist-client",
+ "notulist-dictation-proxy",
  "rustix 1.1.5",
  "serde_json",
  "sottomano-compositor-model",
- "sottomano-ctl",
+ "sottomano-system-ids",
  "sottomano-system-readings",
  "sottomano-toml-config",
  "system-tray",
@@ -6406,6 +6421,17 @@ dependencies = [
  "tokio",
  "tracing",
  "virt",
+ "zbus 6.6.0",
+]
+
+[[package]]
+name = "sottomano-system-ids"
+version = "0.1.0"
+dependencies = [
+ "procfs",
+ "rustix 1.1.5",
+ "serde",
+ "thiserror 2.0.21",
  "zbus 6.6.0",
 ]
 
@@ -6426,7 +6452,7 @@ dependencies = [
  "freedesktop-desktop-entry",
  "futures",
  "futures-rx",
- "gamepad-steer-client",
+ "gamepad-steer-proxy",
  "http",
  "hyper-tls",
  "hyper-util",
@@ -6439,7 +6465,7 @@ dependencies = [
  "libsqlite3-sys",
  "mtp-rs",
  "nalgebra",
- "notulist-client",
+ "notulist-dictation-proxy",
  "nvml-wrapper",
  "perf-event2",
  "pin-project-lite",
@@ -6453,12 +6479,13 @@ dependencies = [
  "serde",
  "serde_json",
  "serde_with",
- "situo-client",
+ "situo-location-proxy",
  "sottomano-app-integration",
  "sottomano-compositor-model",
  "sottomano-compositors",
- "sottomano-ctl",
+ "sottomano-panel-proxy",
  "sottomano-pipewire-session",
+ "sottomano-system-ids",
  "sottomano-toml-config",
  "sunrise",
  "system-tray",
@@ -6492,7 +6519,7 @@ dependencies = [
  "jiff",
  "rust_decimal",
  "serde",
- "sottomano-ctl",
+ "sottomano-system-ids",
  "toml",
  "tracing",
  "ttf-parser",
@@ -6508,11 +6535,11 @@ dependencies = [
  "diesel",
  "iced",
  "maud",
- "situo-client",
+ "situo-location-proxy",
  "sottomano-app-integration",
  "sottomano-compositor-model",
- "sottomano-ctl",
  "sottomano-panel-nodes",
+ "sottomano-panel-proxy",
  "sottomano-surfaces",
  "sottomano-system-commands",
  "sottomano-system-readings",
@@ -6531,16 +6558,16 @@ dependencies = [
  "corredo",
  "diesel",
  "futures-rx",
- "gamepad-steer-client",
+ "gamepad-steer-proxy",
  "iced",
  "iced_controller_diagram",
  "maud",
- "notulist-client",
+ "notulist-dictation-proxy",
  "reqwest",
- "situo-client",
+ "situo-location-proxy",
  "sottomano-compositor-model",
- "sottomano-ctl",
  "sottomano-panel-nodes",
+ "sottomano-panel-proxy",
  "sottomano-surfaces",
  "sottomano-system-commands",
  "sottomano-system-readings",
@@ -6599,7 +6626,7 @@ dependencies = [
  "bytesize",
  "chrono",
  "corredo",
- "gamepad-steer-client",
+ "gamepad-steer-proxy",
  "iced",
  "iced_controller_diagram",
  "iced_exwlshell",
@@ -6608,23 +6635,23 @@ dependencies = [
  "iced_winit",
  "image",
  "jiff",
- "notulist-client",
+ "notulist-dictation-proxy",
  "reqwest",
  "rust_decimal",
  "rusty-money",
  "sha2",
- "situo-client",
+ "situo-location-proxy",
  "sottomano-app-integration",
  "sottomano-bottom-end-zone",
  "sottomano-bottom-start-zone",
  "sottomano-compositor-model",
  "sottomano-compositors",
- "sottomano-ctl",
  "sottomano-panel-menus",
  "sottomano-panel-nodes",
  "sottomano-pipewire-session",
  "sottomano-surfaces",
  "sottomano-system-commands",
+ "sottomano-system-ids",
  "sottomano-system-readings",
  "sottomano-toml-config",
  "sottomano-top-center-zone",
@@ -7539,6 +7566,7 @@ version = "1.28.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "7cc1186384beb7dd8eedea376413fd654937285ea6c9cfbb928dc3043ea4b606"
 dependencies = [
+ "getrandom 0.4.3",
  "js-sys",
  "serde_core",
  "sha1_smol",

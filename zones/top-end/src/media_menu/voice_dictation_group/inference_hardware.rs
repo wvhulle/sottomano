@@ -3,7 +3,7 @@ use corredo::{
     theming::text_color,
 };
 use iced::{Element, widget::Space};
-use notulist_client::{DictationEngine, InferenceDevice};
+use notulist_dictation_proxy::{DictationEngine, InferenceDevice};
 use sottomano_panel_nodes::group_indicators::node_tree::{
     CardedNode, DrawPlacement, GroupState, IndicatorState, NodeAction, NodeStateMessage, NodeValue,
     PanelItem, PanelNode,

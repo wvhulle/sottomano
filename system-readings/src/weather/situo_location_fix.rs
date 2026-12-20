@@ -1,5 +1,5 @@
 use futures::{Stream, TryStreamExt};
-use situo_client::{GeoCoordinates, LocationUpdate, location_updates};
+use situo_location_proxy::{GeoCoordinates, LocationUpdate, location_updates};
 
 use super::Error;
 use crate::{PushedSource, Source, system_protocol_clients::dbus_desktop_buses::SystemBus};

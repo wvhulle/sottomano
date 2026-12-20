@@ -1,4 +1,4 @@
-use gamepad_steer_client::gamepad_bindings::{GamepadButton, GamepadStick};
+use gamepad_steer_proxy::gamepad_bindings::{GamepadButton, GamepadStick};
 use iced_controller_diagram::{DiagramAnchor, DiagramButton, DiagramStick};
 
 pub(super) const fn button_anchor(button: GamepadButton) -> DiagramAnchor {

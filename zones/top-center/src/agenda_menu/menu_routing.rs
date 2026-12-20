@@ -5,7 +5,7 @@ use iced::{
     Alignment, Element, Subscription, Task,
     widget::{Column, Space, row},
 };
-use situo_client::LocationUpdate;
+use situo_location_proxy::LocationUpdate;
 use sottomano_panel_nodes::group_indicators::node_tree::{
     CascadeGroup, DrawPlacement, NodeAction, NodeStateMessage, PanelNode,
 };

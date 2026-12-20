@@ -4,7 +4,7 @@ use maud::html;
 use sottomano_app_integration::{
     program_icons::theme_icon_name, terminal::shell_reports::FinishedCommand,
 };
-use sottomano_ctl::system_ids::ProcessId;
+use sottomano_system_ids::ProcessId;
 use sottomano_system_readings::desktop_notifications::{
     notification_data::{
         NotifAction, NotificationBody, NotificationData, SenderWindowHint, action_key_severity,

@@ -2,7 +2,7 @@ use std::{cmp::Reverse, time::Duration};
 
 use bytesize::ByteSize;
 use procfs::{Current, Meminfo, WithCurrentSystemInfo, process::all_processes};
-use sottomano_ctl::system_ids::ProcessId;
+use sottomano_system_ids::ProcessId;
 
 use crate::{
     PolledSource, Source, blocking_background_work::blocking_poll,

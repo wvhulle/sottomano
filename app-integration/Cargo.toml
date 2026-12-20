@@ -11,7 +11,8 @@ workspace = true
 
 [dependencies]
 sottomano-compositor-model = { path = "../compositors/model" }
-sottomano-ctl = { path = "../ctl" }
+sottomano-panel-proxy = { path = "../panel-proxy" }
+sottomano-system-ids = { path = "../system-ids" }
 sottomano-simple-icons = { path = "../icons/simple" }
 sottomano-toml-config = { path = "../toml-config" }
 bytesize.workspace = true

@@ -1,7 +1,7 @@
 use std::sync::Arc;
 
 use iced::{Subscription, Task};
-use situo_client::LocationUpdate;
+use situo_location_proxy::LocationUpdate;
 use sottomano_bottom_end_zone::{
     BottomEndMessage,
     services_menu::menu_routing::ServicesMenuMessage,

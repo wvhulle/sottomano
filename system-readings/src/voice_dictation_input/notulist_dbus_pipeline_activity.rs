@@ -1,5 +1,5 @@
 use futures::Stream;
-use notulist_client::{PipelineActivity, followed_pipeline_activity};
+use notulist_dictation_proxy::{PipelineActivity, followed_pipeline_activity};
 
 use crate::{
     PushedSource, Source,

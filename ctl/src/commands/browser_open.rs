@@ -1,12 +1,16 @@
 use std::process::ExitCode;
 
-use sottomano_ctl::browser_launcher::BrowserLauncherProxy;
+use sottomano_panel_proxy::{
+    browser_launcher::BrowserLauncher1Proxy,
+    bus_contract::ControlCallRefusal,
+    session_bus_reach::{PanelDelivery, panel_delivery},
+};
 use zbus::{Connection, proxy::CacheProperties};
 
-use crate::session_bus_reach::{PanelDelivery, panel_delivery};
-
-pub async fn open_browser_beside_focus(connection: &Connection) -> zbus::Result<ExitCode> {
-    let browser_launcher = BrowserLauncherProxy::builder(connection)
+pub async fn open_browser_beside_focus(
+    connection: &Connection,
+) -> Result<ExitCode, ControlCallRefusal> {
+    let browser_launcher = BrowserLauncher1Proxy::builder(connection)
         .cache_properties(CacheProperties::No)
         .build()
         .await?;

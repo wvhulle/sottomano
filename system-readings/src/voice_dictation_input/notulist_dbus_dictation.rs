@@ -1,8 +1,8 @@
 use std::{convert::identity, future::ready};
 
 use futures::{Stream, StreamExt, TryStreamExt, stream};
-use notulist_client::{
-    BoundShortcuts, DictationPhase, DictationProxy, ShortcutHint, followed_bound_shortcuts,
+use notulist_dictation_proxy::{
+    BoundShortcuts, Dictation6Proxy, DictationPhase, ShortcutHint, followed_bound_shortcuts,
     followed_dictation_phases, followed_shortcut_hints,
 };
 
@@ -39,7 +39,7 @@ impl NotulistDictation {
 }
 
 async fn followed_dictation(
-    proxy: DictationProxy<'static>,
+    proxy: Dictation6Proxy<'static>,
 ) -> zbus::Result<impl Stream<Item = zbus::Result<NotulistDictation>> + Send> {
     let current = NotulistDictation {
         phase: proxy.phase().await?,

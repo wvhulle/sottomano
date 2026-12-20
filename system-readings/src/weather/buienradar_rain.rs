@@ -3,7 +3,7 @@ use std::time::Duration;
 use chrono::{DateTime, Local, NaiveDateTime};
 use futures::{Stream, StreamExt};
 use serde::Deserialize;
-use situo_client::GeoCoordinates;
+use situo_location_proxy::GeoCoordinates;
 use uom::si::f64::Velocity;
 
 use super::Error;

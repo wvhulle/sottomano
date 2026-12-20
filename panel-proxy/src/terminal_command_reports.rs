@@ -1,5 +1,7 @@
 use std::time::Duration;
 
+use crate::bus_contract::ControlCallRefusal;
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ShellPlace {
     pub shell: String,
@@ -18,15 +20,15 @@ pub struct FinishedCommand {
     default_service = "work.sottomano",
     default_path = "/work/sottomano/TerminalCommandReports"
 )]
-pub trait TerminalCommandReports {
-    fn report_prompt(&self, shell: &str, cwd: &str) -> zbus::Result<()>;
+pub trait TerminalCommandReports1 {
+    fn report_prompt(&self, shell: &str, cwd: &str) -> Result<(), ControlCallRefusal>;
 
     fn report_command_started(
         &self,
         shell: &str,
         cwd: &str,
         command_line: &str,
-    ) -> zbus::Result<()>;
+    ) -> Result<(), ControlCallRefusal>;
 
     fn report_command_finished(
         &self,
@@ -35,5 +37,5 @@ pub trait TerminalCommandReports {
         command_line: &str,
         exit_code: i32,
         duration: Duration,
-    ) -> zbus::Result<()>;
+    ) -> Result<(), ControlCallRefusal>;
 }

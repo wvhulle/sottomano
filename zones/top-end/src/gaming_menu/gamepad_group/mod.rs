@@ -1,6 +1,6 @@
 use std::{collections::BTreeMap, sync::Arc};
 
-use gamepad_steer_client::{
+use gamepad_steer_proxy::{
     connected_gamepads::{ConnectedGamepad, PhysicalGamepadLink},
     gamepad_bindings::GamepadBindingsConfig,
     gamepad_roster::{ControllerCustody, DeviceDiscovery},

@@ -1,7 +1,7 @@
 use std::{collections::HashMap, sync::Arc};
 
 use sottomano_app_integration::program_icons::theme_icon_name;
-use sottomano_ctl::{
+use sottomano_panel_proxy::{
     bus_contract::ControlCallRefusal,
     window_notifications::{FocusedWindowPolicy, NotificationActionChoice, toast_hint_names},
 };

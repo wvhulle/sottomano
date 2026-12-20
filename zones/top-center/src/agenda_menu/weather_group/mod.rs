@@ -1,7 +1,7 @@
 use std::sync::Arc;
 
 use corredo::engagement::Engagement;
-use situo_client::LocationUpdate;
+use situo_location_proxy::LocationUpdate;
 use sottomano_panel_nodes::group_indicators::node_tree::{BusLink, NodeValue};
 use sottomano_system_readings::system_protocol_clients::dbus_desktop_buses::SystemBus;
 mod allergen_levels;

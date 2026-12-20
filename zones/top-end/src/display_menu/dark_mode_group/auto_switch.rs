@@ -9,7 +9,7 @@ use iced::{
     Alignment, Element,
     widget::{Space, row},
 };
-use situo_client::GeoCoordinates;
+use situo_location_proxy::GeoCoordinates;
 use sottomano_panel_nodes::group_indicators::node_tree::{
     CardedNode, DrawPlacement, GestureResponse, GroupState, IndicatorState, NodeAction,
     NodeGesture, NodeGestures, NodeStateMessage, PanelItem, PanelNode,

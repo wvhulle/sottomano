@@ -1,6 +1,6 @@
 use std::time::Duration;
 
-pub use sottomano_ctl::system_ids::ProcessId;
+pub use sottomano_system_ids::ProcessId;
 
 use crate::compositor_ids::{WindowId, WorkspaceId};
 

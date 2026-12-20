@@ -3,7 +3,7 @@ use std::num::NonZeroU32;
 use chrono::{DateTime, Utc};
 use futures::{Stream, StreamExt, TryFutureExt, stream};
 use procfs::process::Process as Proc;
-use sottomano_ctl::system_ids::{ProcessId, UserId};
+use sottomano_system_ids::{ProcessId, UserId};
 use zbus::{OwnedObjectPath, proxy, proxy::CacheProperties};
 
 use crate::{

@@ -9,7 +9,7 @@ license.workspace = true
 workspace = true
 
 [dependencies]
-gamepad-steer-client.workspace = true
+gamepad-steer-proxy.workspace = true
 thiserror.workspace = true
 sottomano-surfaces = { path = "../surfaces" }
 corredo = { path = "../corredo", features = ["chrono", "karaoke", "markup"] }
@@ -22,6 +22,6 @@ chrono.workspace = true
 diesel.workspace = true
 iced.workspace = true
 tokio.workspace = true
-notulist-client.workspace = true
+notulist-dictation-proxy.workspace = true
 tracing.workspace = true
 uom.workspace = true

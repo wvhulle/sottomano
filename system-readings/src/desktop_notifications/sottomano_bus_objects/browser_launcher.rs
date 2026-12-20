@@ -1,5 +1,5 @@
 use sottomano_app_integration::terminal::shell_reports::ShellIntegrationEvent;
-use sottomano_ctl::bus_contract::ControlCallRefusal;
+use sottomano_panel_proxy::bus_contract::ControlCallRefusal;
 use tokio::sync::mpsc;
 
 pub(crate) struct BrowserLauncher {

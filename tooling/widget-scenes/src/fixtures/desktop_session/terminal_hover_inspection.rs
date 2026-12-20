@@ -1,11 +1,11 @@
 use std::{path::PathBuf, sync::Arc, time::Duration};
 
 use bytesize::ByteSize;
-use sottomano_ctl::system_ids::{ProcessId, ProcessParent};
 use sottomano_surfaces::{
     hover_cards::HoverTarget,
     window_list::{OutputWindowsMessage, workspace_window_rows::WindowListMessage},
 };
+use sottomano_system_ids::{ProcessId, ProcessParent};
 use sottomano_system_readings::desktop_windows_apps::{
     nix_flake_pin::FlakePin,
     nix_package_facts::{

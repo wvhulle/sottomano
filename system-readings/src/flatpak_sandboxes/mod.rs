@@ -10,7 +10,7 @@ use std::{
 
 use futures::Stream;
 use serde::Deserialize;
-use sottomano_ctl::system_ids::ProcessId;
+use sottomano_system_ids::ProcessId;
 
 use crate::{
     PolledSource, PushedSource, Source,

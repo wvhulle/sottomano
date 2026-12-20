@@ -1,4 +1,4 @@
-use sottomano_ctl::system_ids::ProcessId;
+use sottomano_system_ids::ProcessId;
 use uom::si::information_rate::mebibyte_per_second;
 
 use super::*;

@@ -4,10 +4,12 @@ use std::{future::ready, pin::pin};
 
 use clap::{Args, ValueEnum};
 use futures::TryStreamExt;
-use sottomano_ctl::{
+use sottomano_panel_proxy::{
+    bus_contract::ControlCallRefusal,
     notification_ids::NotificationId,
     notification_outcome_signals::{ActionInvoked, NotificationClosed, NotificationReplied},
-    window_notifications::{NotifyRequest, SenderBinding, WindowNotificationsProxy},
+    session_bus_reach::{PanelDelivery, panel_delivery},
+    window_notifications::{NotifyRequest, SenderBinding, WindowNotifications1Proxy},
 };
 use zbus::{
     Connection, MatchRule, Message, MessageStream, message::Type as MessageKind,
@@ -15,7 +17,6 @@ use zbus::{
 };
 
 use self::flags::NotifyFlags;
-use crate::session_bus_reach::{PanelDelivery, panel_delivery};
 
 #[derive(Debug, Args)]
 pub struct NotifyArguments {
@@ -47,6 +48,8 @@ enum ChoiceReporting {
 pub enum NotifyFailure {
     #[error("session bus: {0}")]
     Bus(#[from] zbus::Error),
+    #[error("panel refused: {0}")]
+    Refused(#[from] ControlCallRefusal),
 }
 
 enum NotificationOutcome {
@@ -118,10 +121,10 @@ async fn ordered_notification_outcomes(connection: &Connection) -> zbus::Result<
 }
 
 async fn show_request(
-    notifications: &WindowNotificationsProxy<'_>,
+    notifications: &WindowNotifications1Proxy<'_>,
     request: &NotifyRequest,
     sender_binding: SenderBinding,
-) -> zbus::Result<NotificationId> {
+) -> Result<NotificationId, ControlCallRefusal> {
     let notification = &request.notification;
     notifications
         .notify(
@@ -142,7 +145,7 @@ impl NotifyArguments {
         };
         request.notification.body = request.format.markup(&request.notification.body);
         let outcome_signals = ordered_notification_outcomes(connection).await?;
-        let notifications = WindowNotificationsProxy::builder(connection)
+        let notifications = WindowNotifications1Proxy::builder(connection)
             .cache_properties(CacheProperties::No)
             .build()
             .await?;

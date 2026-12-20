@@ -5,7 +5,6 @@ use corredo::{
     press_actions::MouseGesture,
 };
 use iced::{Element, Task};
-use sottomano_ctl::system_ids::ProcessId;
 use sottomano_panel_nodes::{
     group_indicators::{
         app_window_focus::AppWindowFocus,
@@ -38,6 +37,7 @@ use sottomano_system_commands::{
     },
     sink_write_errors::GuestPowerError,
 };
+use sottomano_system_ids::ProcessId;
 use sottomano_system_readings::{
     desktop_windows_apps::window_edge_placement::WindowOwner,
     qemu_virtual_machines::{

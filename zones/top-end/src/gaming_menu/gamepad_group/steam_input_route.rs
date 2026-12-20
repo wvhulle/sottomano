@@ -1,4 +1,4 @@
-use gamepad_steer_client::{
+use gamepad_steer_proxy::{
     connected_gamepads::{GamepadTransport, InputRoute, PhysicalGamepadLink},
     steam_input_facts::PairingEvidence,
 };

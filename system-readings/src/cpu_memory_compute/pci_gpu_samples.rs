@@ -6,7 +6,7 @@ use std::{
 
 use bytesize::ByteSize;
 use futures::future::join;
-use sottomano_ctl::system_ids::ProcessId;
+use sottomano_system_ids::ProcessId;
 use uom::si::{
     f64::{Power, Ratio},
     ratio::ratio,

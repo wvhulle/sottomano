@@ -4,7 +4,7 @@ use std::{
 
 use procfs::process::Process as Proc;
 use serde::Deserialize;
-use sottomano_ctl::system_ids::ProcessId;
+use sottomano_system_ids::ProcessId;
 
 use super::{
     ListedTitle, TerminalWindow, TerminalWindowHandle, TerminalWindowKey, WeztermWindowId,

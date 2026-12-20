@@ -5,7 +5,7 @@ use corredo::{
     theming::text_color,
 };
 use iced::{Element, widget::Space};
-use notulist_client::DictationEngine;
+use notulist_dictation_proxy::DictationEngine;
 use sottomano_panel_nodes::group_indicators::node_tree::{
     CardedNode, DrawPlacement, GroupState, IndicatorState, NodeAction, NodeStateMessage, NodeValue,
     PanelItem, PanelNode,

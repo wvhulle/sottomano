@@ -1,4 +1,4 @@
-use gamepad_steer_client::{
+use gamepad_steer_proxy::{
     connected_gamepads::{ConnectedGamepad, ControllerIdentity, PhysicalGamepadLink},
     gamepad_roster::GamepadRoster,
     player_indicators::PlayerIndicator,

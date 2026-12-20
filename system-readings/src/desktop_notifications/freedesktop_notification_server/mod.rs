@@ -3,7 +3,7 @@ pub(crate) mod notification_hint_parsing;
 use std::{collections::HashMap, sync::Arc};
 
 use futures::{Stream, StreamExt, future, stream};
-use sottomano_ctl::bus_contract::{
+use sottomano_panel_proxy::bus_contract::{
     BROWSER_LAUNCHER_PATH, BROWSER_PAGE_REPORTS_PATH, BUS_NAME, COLOR_SCHEME_SWITCH_PATH,
     NOTIFICATION_QUIET_MODE_PATH, PANEL_MENU_HINTS_PATH, TERMINAL_COMMAND_REPORTS_PATH,
     TERMINAL_LAUNCHER_PATH, WINDOW_NOTIFICATIONS_PATH,

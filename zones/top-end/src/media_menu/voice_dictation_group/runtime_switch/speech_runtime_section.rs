@@ -1,4 +1,4 @@
-use notulist_client::DictationEngine;
+use notulist_dictation_proxy::DictationEngine;
 use sottomano_surfaces::{
     glyph_icons::{
         icon_glyph::IconGlyph,

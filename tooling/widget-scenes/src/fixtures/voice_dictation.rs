@@ -1,7 +1,7 @@
 use std::sync::Arc;
 
 use chrono::{TimeZone, Utc};
-use notulist_client::{
+use notulist_dictation_proxy::{
     BoundKey, BufferStageReport, ChosenLanguage, CleanupStageReport, DecodeStageReport,
     DictationEngine, DictationPhase, DictationShortcut, EngineState, FilterStageReport,
     GateStageReport, InferenceTickReport, KeyCombination, KeyGesture, KeyModifier,

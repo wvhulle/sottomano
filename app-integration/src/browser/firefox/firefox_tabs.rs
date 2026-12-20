@@ -6,12 +6,12 @@ use sottomano_compositor_model::{
     compositor_window_facts::{WindowPid, WindowTitle},
     compositor_window_state::CompositorWindow,
 };
-pub use sottomano_ctl::browser_page_reports::{BrowsingPrivacy, TabSound};
-use sottomano_ctl::{
+pub use sottomano_panel_proxy::browser_page_reports::{BrowsingPrivacy, TabSound};
+use sottomano_panel_proxy::{
     browser_page_reports::{BrowserTabId, BrowserWindowId},
     browser_window_marker::MarkedTitle,
-    system_ids::ProcessId,
 };
+use sottomano_system_ids::ProcessId;
 
 use super::tab_details::{
     DeviceCaptures, PageAddress, PageDownloads, PageLoad, ReaderMode, ScreenShare, TabAttention,
@@ -154,7 +154,7 @@ mod tests {
         compositor_ids::WindowId, compositor_test_windows::unplaced_compositor_window,
         compositor_window_facts::WindowAppId,
     };
-    use sottomano_ctl::browser_window_marker::window_marker;
+    use sottomano_panel_proxy::browser_window_marker::window_marker;
 
     use super::*;
     use crate::browser::firefox::tab_details::CaptureActivity;

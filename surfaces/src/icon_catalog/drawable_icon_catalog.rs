@@ -1,7 +1,4 @@
-use std::{
-    collections::HashMap,
-    sync::Arc,
-};
+use std::{collections::HashMap, sync::Arc};
 
 use corredo::{
     changing_text::{TextEffects, TextPresence, TransitionStyle, TransitioningText},

@@ -1,17 +1,15 @@
 use clap::{Args, Subcommand, ValueEnum};
-use sottomano_ctl::{
-    bus_contract::COLOR_SCHEME_SWITCH_PATH,
+use sottomano_panel_proxy::{
+    bus_contract::{COLOR_SCHEME_SWITCH_PATH, ControlCallRefusal},
     color_scheme_switch::{
-        AutoSwitchState, ColorScheme, ColorSchemeReading, ColorSchemeSwitchProxy,
+        AutoSwitchState, ColorScheme, ColorSchemeReading, ColorSchemeSwitch1Proxy,
         UNSCHEDULED_SWITCH,
     },
+    session_bus_reach::panel_delivery,
 };
 use zbus::{Connection, proxy::CacheProperties};
 
-use crate::{
-    commands::status_follow::{RenderedStatus, StatusFlags, StatusFormat, local_time},
-    session_bus_reach::panel_delivery,
-};
+use crate::commands::status_follow::{RenderedStatus, StatusFlags, StatusFormat, local_time};
 
 #[derive(Debug, Args)]
 pub struct AppearanceArguments {
@@ -60,7 +58,7 @@ struct PrintedAppearance {
 }
 
 impl PrintedAppearance {
-    async fn read(color_scheme_switch: &ColorSchemeSwitchProxy<'_>) -> zbus::Result<Self> {
+    async fn read(color_scheme_switch: &ColorSchemeSwitch1Proxy<'_>) -> zbus::Result<Self> {
         Ok(Self {
             scheme: color_scheme_switch.scheme().await?,
             auto_switch: color_scheme_switch.auto_switch().await?,
@@ -97,8 +95,8 @@ impl RenderedStatus for PrintedAppearance {
 }
 
 impl AppearanceArguments {
-    pub async fn send(self, connection: &Connection) -> zbus::Result<()> {
-        let color_scheme_switch = ColorSchemeSwitchProxy::builder(connection)
+    pub async fn send(self, connection: &Connection) -> Result<(), ControlCallRefusal> {
+        let color_scheme_switch = ColorSchemeSwitch1Proxy::builder(connection)
             .cache_properties(CacheProperties::No)
             .build()
             .await?;

@@ -5,8 +5,8 @@ use corredo::{
     theming::text_color,
 };
 use iced::Element;
-use notulist_client::{
-    BoundKey, DictationError, DictationPhase, DictationProxy, KeyGesture, MicrophoneOpenError,
+use notulist_dictation_proxy::{
+    BoundKey, Dictation6Proxy, DictationError, DictationPhase, KeyGesture, MicrophoneOpenError,
     MicrophoneSilence,
 };
 use sottomano_panel_nodes::group_indicators::{
@@ -335,7 +335,7 @@ impl PanelNode for DictationPhaseSwitch {
                 };
                 let session_bus = session_bus.connection.clone();
                 logged_failure_task("notulist toggle recording".to_owned(), async move {
-                    DictationProxy::new(&session_bus).await?.toggle().await
+                    Dictation6Proxy::new(&session_bus).await?.toggle().await
                 })
                 .into()
             }

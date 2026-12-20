@@ -12,6 +12,8 @@ members = [
   "compositors/hyprland",
   "compositors/sway",
   "compositors/connection",
+  "system-ids",
+  "panel-proxy",
   "ctl",
   "app-integration",
   "pipewire-session",
@@ -98,7 +100,7 @@ iced = { version = "0.14.0", default-features = false, features = [
 ] }
 iced_test = "0.14.0"
 iced_controller_diagram = { path = "iced_controller_diagram", version = "0.1.0" }
-gamepad-steer-client = { git = "https://codeberg.org/wvhulle/gamepad-steer", branch = "main" }
+gamepad-steer-proxy = { git = "https://codeberg.org/wvhulle/gamepad-steer", branch = "main" }
 iced_exwlshell = { git = "https://github.com/wvhulle/exwlshelleventloop.git", branch = "master" }
 image = { version = "0.25.10", default-features = false, features = [
   "png",
@@ -107,7 +109,7 @@ image = { version = "0.25.10", default-features = false, features = [
   "ico",
   "gif",
 ] }
-notulist-client = { git = "https://codeberg.org/wvhulle/notulist", branch = "main" }
+notulist-dictation-proxy = { git = "https://codeberg.org/wvhulle/notulist", branch = "main" }
 reqwest = { version = "0.13.5", default-features = false, features = [
   "native-tls",
 ] }
@@ -117,7 +119,7 @@ rusty-money = "0.5.1"
 serde = { version = "1.0.229", features = ["derive"] }
 serde_json = "1.0.154"
 serde_with = { version = "3.25.0", default-features = false, features = ["macros"] }
-situo-client = { git = "https://codeberg.org/wvhulle/situo", branch = "main" }
+situo-location-proxy = { git = "https://codeberg.org/wvhulle/situo", branch = "main" }
 system-tray = "0.8.9"
 thiserror = "2.0.17"
 tokio = { version = "1.53.3", features = [

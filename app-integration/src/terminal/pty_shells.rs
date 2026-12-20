@@ -2,7 +2,7 @@ use std::{fmt, ops::RangeInclusive, path::PathBuf};
 
 use procfs::process::Process as Proc;
 use rustix::{fs::stat as file_status, process::getuid};
-use sottomano_ctl::system_ids::{ProcessId, ProcessParent, UserId};
+use sottomano_system_ids::{ProcessId, ProcessParent, UserId};
 
 use super::{ListedTitle, TerminalWindow, TerminalWindowHandle, TerminalWindowKey};
 

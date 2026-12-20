@@ -1,5 +1,5 @@
 use rustix::process::{Signal, kill_process};
-use sottomano_ctl::system_ids::ProcessId;
+use sottomano_system_ids::ProcessId;
 
 use crate::sink_write_errors::GuestPowerError;
 

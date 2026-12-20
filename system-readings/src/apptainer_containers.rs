@@ -6,7 +6,7 @@ use std::{
 };
 
 use bytesize::ByteSize;
-use sottomano_ctl::system_ids::{ProcessId, ProcessParent, UserId};
+use sottomano_system_ids::{ProcessId, ProcessParent, UserId};
 
 use crate::{
     PolledSource, Source,

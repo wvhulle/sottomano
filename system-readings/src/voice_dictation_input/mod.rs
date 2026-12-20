@@ -7,8 +7,8 @@ pub mod notulist_dbus_pipeline_activity;
 
 use futures::{Stream, StreamExt, TryFutureExt, stream};
 use futures_rx::RxExt;
-use notulist_client::{
-    DICTATION_BUS_NAME, DictationInterfaceOffer, DictationIntrospectionError, DictationProxy,
+use notulist_dictation_proxy::{
+    DICTATION_BUS_NAME, Dictation6Proxy, DictationInterfaceOffer, DictationIntrospectionError,
     dictation_interface_offer,
 };
 
@@ -61,7 +61,7 @@ fn notulist_interface_offers(
 
 fn notulist_followed_deliveries<S, Value, Followed, FollowedValues>(
     session_bus: SessionBus,
-    follow: impl Fn(DictationProxy<'static>) -> Followed + Clone + Send + Sync + 'static,
+    follow: impl Fn(Dictation6Proxy<'static>) -> Followed + Clone + Send + Sync + 'static,
     snapshot_of: fn(Value) -> S,
 ) -> impl Stream<Item = Result<S, S::SourceError>> + Send
 where
@@ -85,7 +85,7 @@ where
                 let session = session.clone();
                 let follow = follow.clone();
                 async move {
-                    let proxy = DictationProxy::new(&session).await?;
+                    let proxy = Dictation6Proxy::new(&session).await?;
                     follow(proxy).await
                 }
                 .err_into::<BusReadError>()

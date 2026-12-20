@@ -3,7 +3,7 @@ use corredo::{
     theming::text_color,
 };
 use iced::{Element, widget::Space};
-use situo_client::{BeaconDbEstimate, CellRadio, FixOrigin, LocationUpdate, ServingCell};
+use situo_location_proxy::{BeaconDbEstimate, CellRadio, FixOrigin, LocationUpdate, ServingCell};
 use sottomano_panel_nodes::group_indicators::node_tree::{
     CardedNode, DrawPlacement, GroupState, IndicatorState, NodeAction, NodeStateMessage, NodeValue,
     PanelItem, PanelNode,

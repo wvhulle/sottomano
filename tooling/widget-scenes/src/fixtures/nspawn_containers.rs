@@ -16,7 +16,6 @@ use sottomano_bottom_end_zone::{
         },
     },
 };
-use sottomano_ctl::system_ids::ProcessId;
 use sottomano_panel_menus::panel_menus::menu_routing::PanelMenusMessage;
 use sottomano_panel_nodes::{
     group_indicators::unit_switch::UnitSwitchMessage, group_menus::group_menu_state::GroupMenuTopic,
@@ -24,6 +23,7 @@ use sottomano_panel_nodes::{
 use sottomano_surfaces::{
     background_runtime::clock::Clock, indicator_group_identity::IndicatorGroupFamily,
 };
+use sottomano_system_ids::ProcessId;
 use sottomano_system_readings::{
     container_runtime_facts::{ContainerMemoryUse, ContainerStartTime},
     nspawn_containers::machined_nspawn_containers::{

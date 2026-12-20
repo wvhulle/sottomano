@@ -3,11 +3,11 @@ use std::sync::Arc;
 use sottomano_app_integration::{
     browser::firefox::firefox_tabs::FirefoxTab, terminal::shell_reports::ShellIntegrationEvent,
 };
-use sottomano_ctl::{
+use sottomano_panel_proxy::{
     browser_page_reports::{BrowserTabId, TabCommand},
     bus_contract::{BROWSER_PAGE_REPORTS_PATH, ControlCallRefusal},
-    system_ids::ProcessId,
 };
+use sottomano_system_ids::ProcessId;
 use tokio::sync::{OnceCell, mpsc};
 use zbus::{Connection, fdo::DBusProxy, message::Header, object_server::SignalEmitter};
 

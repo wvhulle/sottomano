@@ -3,6 +3,8 @@ use std::fmt::{Display, Formatter, Result as FmtResult};
 use serde::{Deserialize, Serialize};
 use zbus::Type;
 
+use crate::bus_contract::ControlCallRefusal;
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Type)]
 #[zbus(signature = "s")]
 pub enum ColorScheme {
@@ -69,12 +71,12 @@ pub const UNSCHEDULED_SWITCH: i64 = 0;
     default_service = "work.sottomano",
     default_path = "/work/sottomano/ColorSchemeSwitch"
 )]
-pub trait ColorSchemeSwitch {
-    fn set_scheme(&self, scheme: ColorScheme) -> zbus::Result<()>;
+pub trait ColorSchemeSwitch1 {
+    fn set_scheme(&self, scheme: ColorScheme) -> Result<(), ControlCallRefusal>;
 
-    fn toggle_scheme(&self) -> zbus::Result<()>;
+    fn toggle_scheme(&self) -> Result<(), ControlCallRefusal>;
 
-    fn set_auto_switch(&self, state: AutoSwitchState) -> zbus::Result<()>;
+    fn set_auto_switch(&self, state: AutoSwitchState) -> Result<(), ControlCallRefusal>;
 
     #[zbus(property)]
     fn scheme(&self) -> zbus::Result<ColorSchemeReading>;

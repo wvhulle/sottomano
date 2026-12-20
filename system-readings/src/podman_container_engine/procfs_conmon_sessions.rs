@@ -1,7 +1,7 @@
 use std::collections::HashMap;
 
 use procfs::process::Process;
-use sottomano_ctl::system_ids::ProcessId;
+use sottomano_system_ids::ProcessId;
 
 use crate::{
     container_runtime_facts::ContainerInitProcess,

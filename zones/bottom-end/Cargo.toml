@@ -12,7 +12,7 @@ workspace = true
 sottomano-panel-nodes = { path = "../../panel-nodes" }
 sottomano-surfaces = { path = "../../surfaces" }
 corredo = { path = "../../corredo", features = ["chrono", "karaoke", "markup"] }
-sottomano-ctl = { path = "../../ctl" }
+sottomano-system-ids = { path = "../../system-ids" }
 sottomano-toml-config = { path = "../../toml-config" }
 sottomano-system-readings = { path = "../../system-readings" }
 sottomano-system-commands = { path = "../../system-commands" }

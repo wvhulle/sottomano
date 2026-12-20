@@ -10,7 +10,8 @@ workspace = true
 
 [dependencies]
 sottomano-toml-config = { path = "../../toml-config" }
-sottomano-ctl = { path = "../../ctl" }
+sottomano-panel-proxy = { path = "../../panel-proxy" }
+sottomano-system-ids = { path = "../../system-ids" }
 futures.workspace = true
 rustix = { workspace = true, features = ["time"] }
 tokio = { workspace = true, features = ["process", "rt"] }

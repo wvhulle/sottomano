@@ -1,5 +1,5 @@
 use procfs::process::{Process as Proc, Stat};
-use sottomano_ctl::system_ids::{ProcessId, ProcessParent};
+use sottomano_system_ids::{ProcessId, ProcessParent};
 use tokio::task::spawn_blocking;
 
 use crate::{

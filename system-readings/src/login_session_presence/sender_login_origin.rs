@@ -1,4 +1,4 @@
-use sottomano_ctl::system_ids::ProcessId;
+use sottomano_system_ids::ProcessId;
 use tokio::sync::OnceCell;
 use zbus::proxy::CacheProperties;
 

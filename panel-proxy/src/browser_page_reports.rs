@@ -2,9 +2,10 @@ use std::fmt;
 
 use bytesize::ByteSize;
 use serde::{Deserialize, Serialize};
+use sottomano_system_ids::ProcessId;
 use zbus::Type;
 
-use crate::system_ids::ProcessId;
+use crate::bus_contract::ControlCallRefusal;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, Type)]
 #[serde(transparent)]
@@ -158,8 +159,8 @@ pub enum HostFrame {
     default_service = "work.sottomano",
     default_path = "/work/sottomano/BrowserPageReports"
 )]
-pub trait BrowserPageReports {
-    fn report_open_tabs(&self, tabs_json: &str) -> zbus::Result<()>;
+pub trait BrowserPageReports1 {
+    fn report_open_tabs(&self, tabs_json: &str) -> Result<(), ControlCallRefusal>;
 
     #[zbus(signal)]
     fn tab_command_requested(

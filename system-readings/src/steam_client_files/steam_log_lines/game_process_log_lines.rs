@@ -1,4 +1,4 @@
-use sottomano_ctl::system_ids::ProcessId;
+use sottomano_system_ids::ProcessId;
 use winnow::{
     Parser, Result,
     ascii::dec_uint,

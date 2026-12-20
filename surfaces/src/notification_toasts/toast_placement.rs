@@ -4,7 +4,7 @@ use sottomano_app_integration::terminal::{ShellHosting, WindowProcesses};
 use sottomano_compositor_model::{
     compositor_ids::WindowId, compositor_window_facts::WorkspaceOutput,
 };
-use sottomano_ctl::system_ids::ProcessId;
+use sottomano_system_ids::ProcessId;
 use sottomano_system_readings::{
     desktop_notifications::notification_data::{
         DesktopEntryHint, NotificationData, SenderWindowHint,

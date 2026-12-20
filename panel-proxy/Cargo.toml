@@ -1,0 +1,23 @@
+[package]
+name = "sottomano-panel-proxy"
+description = "Session bus proxies and wire types of the work.sottomano interfaces served by the sottomano desktop shell."
+publish.workspace = true
+edition.workspace = true
+version.workspace = true
+license.workspace = true
+
+[lints]
+workspace = true
+
+[lib]
+name = "sottomano_panel_proxy"
+path = "src/lib.rs"
+
+[dependencies]
+sottomano-system-ids = { path = "../system-ids" }
+bytesize = { workspace = true, features = ["serde"] }
+pulldown-cmark.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+zbus.workspace = true

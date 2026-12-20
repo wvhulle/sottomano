@@ -1,7 +1,7 @@
 use std::sync::Arc;
 
 use jiff::Timestamp;
-use situo_client::{
+use situo_location_proxy::{
     AccessPointExclusions, BeaconDbEstimate, CellRadio, DecidingSource, FixOrigin, GeoCoordinates,
     LocationFix, LocationUpdate, NearestPlace, ObservationCounts, PositionEstimate, RadioSource,
     ServingCell, SourceLookup, SourceLookupOutcome, UpdateSchedule, UpdateStatus, UpdateTrigger,

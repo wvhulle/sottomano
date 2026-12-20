@@ -1,7 +1,7 @@
 use std::collections::HashMap;
 
 use sottomano_compositor_model::compositor_ids::WindowId;
-use sottomano_ctl::system_ids::ProcessId;
+use sottomano_system_ids::ProcessId;
 use sottomano_toml_config::severity::Severity;
 use uom::si::{f64::Ratio, ratio::percent};
 use zbus::OwnedVariant;

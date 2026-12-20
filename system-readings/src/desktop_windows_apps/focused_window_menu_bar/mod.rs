@@ -7,7 +7,7 @@ use sottomano_compositor_model::{
     compositor_window_facts::{WindowAppId, WindowPid},
     compositor_window_state::CompositorWindow,
 };
-use sottomano_ctl::system_ids::ProcessId;
+use sottomano_system_ids::ProcessId;
 
 use self::menu_bar_candidate_discovery::{
     MenuBarCandidate, WindowProtocol, native_menu_bar_candidate, window_protocol_of_owner,

@@ -2,10 +2,11 @@ use std::{path::PathBuf, time::Duration};
 
 use clap::{Args, Subcommand};
 use jiff::SignedDuration;
-use sottomano_ctl::terminal_command_reports::TerminalCommandReportsProxy;
+use sottomano_panel_proxy::{
+    bus_contract::ControlCallRefusal, session_bus_reach::panel_delivery,
+    terminal_command_reports::TerminalCommandReports1Proxy,
+};
 use zbus::{Connection, proxy::CacheProperties};
-
-use crate::session_bus_reach::panel_delivery;
 
 #[derive(Debug, Args)]
 pub struct ShellReportArguments {
@@ -40,13 +41,15 @@ enum ShellPhase {
 pub enum ShellReportFailure {
     #[error("session bus: {0}")]
     Bus(#[from] zbus::Error),
+    #[error("panel refused: {0}")]
+    Refused(#[from] ControlCallRefusal),
     #[error("command duration: {0}")]
     Duration(#[from] jiff::Error),
 }
 
 impl ShellReportArguments {
     pub async fn send(self, connection: &Connection) -> Result<(), ShellReportFailure> {
-        let command_reports = TerminalCommandReportsProxy::builder(connection)
+        let command_reports = TerminalCommandReports1Proxy::builder(connection)
             .cache_properties(CacheProperties::No)
             .build()
             .await?;

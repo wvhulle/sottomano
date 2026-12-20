@@ -2,7 +2,7 @@ use std::{collections::HashMap, time::Instant};
 
 use futures::{Stream, StreamExt, future, stream};
 use serde::{Deserialize, Serialize};
-use sottomano_ctl::system_ids::ProcessId;
+use sottomano_system_ids::ProcessId;
 use system_tray::menu::MenuItem;
 use zbus::{
     OwnedObjectPath, OwnedVariant, Type, Variant,

@@ -4,7 +4,7 @@ use pulldown_cmark::{Event, Parser, html::push_html};
 use serde::{Deserialize, Serialize};
 use zbus::{Type, Variant};
 
-use crate::notification_ids::NotificationId;
+use crate::{bus_contract::ControlCallRefusal, notification_ids::NotificationId};
 
 pub mod toast_hint_names {
     pub const STACK_TAG: &str = "x-dunst-stack-tag";
@@ -21,7 +21,7 @@ pub mod toast_hint_names {
     pub const FOCUSED_WINDOW: &str = "x-sottomano-focused-window";
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize, clap::ValueEnum)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
 pub enum BodyFormat {
     #[default]
@@ -277,7 +277,7 @@ impl FromStr for NotifyRequest {
     default_service = "work.sottomano",
     default_path = "/work/sottomano/WindowNotifications"
 )]
-pub trait WindowNotifications {
+pub trait WindowNotifications1 {
     fn notify(
         &self,
         program: &str,
@@ -285,9 +285,9 @@ pub trait WindowNotifications {
         body: &str,
         actions: &[NotificationActionChoice],
         hints: HashMap<&str, Variant<'_>>,
-    ) -> zbus::Result<NotificationId>;
+    ) -> Result<NotificationId, ControlCallRefusal>;
 
-    fn close_tagged(&self, program: &str, tag: &str) -> zbus::Result<()>;
+    fn close_tagged(&self, program: &str, tag: &str) -> Result<(), ControlCallRefusal>;
 }
 
 #[cfg(test)]

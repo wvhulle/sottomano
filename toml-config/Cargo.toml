@@ -19,4 +19,4 @@ tracing.workspace = true
 ttf-parser = "0.25.1"
 
 [dev-dependencies]
-sottomano-ctl = { path = "../ctl" }
+sottomano-system-ids = { path = "../system-ids" }

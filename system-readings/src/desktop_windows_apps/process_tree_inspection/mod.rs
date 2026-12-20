@@ -10,7 +10,7 @@ use procfs::{
     process::{Process as Proc, Stat, all_processes},
     ticks_per_second,
 };
-use sottomano_ctl::system_ids::{ProcessId, ProcessParent};
+use sottomano_system_ids::{ProcessId, ProcessParent};
 use tokio::{task::spawn_blocking, time::sleep};
 use uom::si::{f64::Ratio, ratio::ratio};
 

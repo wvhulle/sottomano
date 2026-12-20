@@ -8,7 +8,7 @@ use std::{
 use bytesize::ByteSize;
 use futures::{Stream, StreamExt, stream};
 use rustix::process::getuid;
-use sottomano_ctl::system_ids::{ProcessId, UserId};
+use sottomano_system_ids::{ProcessId, UserId};
 
 use crate::{
     PushPolledSource, Source,

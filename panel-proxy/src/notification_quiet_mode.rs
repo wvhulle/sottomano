@@ -3,6 +3,8 @@ use std::fmt::{Display, Formatter, Result as FmtResult};
 use serde::{Deserialize, Serialize};
 use zbus::Type;
 
+use crate::bus_contract::ControlCallRefusal;
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Type)]
 #[zbus(signature = "s")]
 pub enum QuietState {
@@ -44,14 +46,18 @@ pub const UNBOUNDED_END: i64 = 0;
     default_service = "work.sottomano",
     default_path = "/work/sottomano/NotificationQuietMode"
 )]
-pub trait NotificationQuietMode {
-    fn set_until_schedule_edge(&self, state: QuietState) -> zbus::Result<()>;
+pub trait NotificationQuietMode1 {
+    fn set_until_schedule_edge(&self, state: QuietState) -> Result<(), ControlCallRefusal>;
 
-    fn set_until(&self, state: QuietState, until_unix_seconds: i64) -> zbus::Result<()>;
+    fn set_until(
+        &self,
+        state: QuietState,
+        until_unix_seconds: i64,
+    ) -> Result<(), ControlCallRefusal>;
 
-    fn follow_schedule(&self) -> zbus::Result<()>;
+    fn follow_schedule(&self) -> Result<(), ControlCallRefusal>;
 
-    fn hold(&self) -> zbus::Result<()>;
+    fn hold(&self) -> Result<(), ControlCallRefusal>;
 
     #[zbus(property)]
     fn quiet_state(&self) -> zbus::Result<QuietState>;

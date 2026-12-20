@@ -1,4 +1,4 @@
-use gamepad_steer_client::{connected_gamepads::VALVE_USB_VENDOR, gamepad_bindings::GamepadButton};
+use gamepad_steer_proxy::{connected_gamepads::VALVE_USB_VENDOR, gamepad_bindings::GamepadButton};
 use iced_controller_diagram::ControllerModel;
 use sottomano_surfaces::glyph_icons::{
     icon_glyph::IconGlyph,

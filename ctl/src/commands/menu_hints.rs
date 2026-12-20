@@ -1,8 +1,9 @@
 use clap::{Args, Subcommand};
-use sottomano_ctl::panel_menu_hints::PanelMenuHintsProxy;
+use sottomano_panel_proxy::{
+    bus_contract::ControlCallRefusal, panel_menu_hints::PanelMenuHints1Proxy,
+    session_bus_reach::panel_delivery,
+};
 use zbus::{Connection, proxy::CacheProperties};
-
-use crate::session_bus_reach::panel_delivery;
 
 #[derive(Debug, Args)]
 pub struct MenuHintsArguments {
@@ -28,8 +29,8 @@ enum HintAction {
 }
 
 impl MenuHintsArguments {
-    pub async fn send(self, connection: &Connection) -> zbus::Result<()> {
-        let panel_menu_hints = PanelMenuHintsProxy::builder(connection)
+    pub async fn send(self, connection: &Connection) -> Result<(), ControlCallRefusal> {
+        let panel_menu_hints = PanelMenuHints1Proxy::builder(connection)
             .cache_properties(CacheProperties::No)
             .build()
             .await?;

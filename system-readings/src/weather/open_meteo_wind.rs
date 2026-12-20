@@ -2,7 +2,7 @@ use std::time::Duration;
 
 use futures::{Stream, StreamExt};
 use serde::{Deserialize, Deserializer};
-use situo_client::GeoCoordinates;
+use situo_location_proxy::GeoCoordinates;
 use uom::si::{
     angle::degree,
     f64::{Angle, Velocity},

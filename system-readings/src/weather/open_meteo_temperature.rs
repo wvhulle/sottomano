@@ -3,7 +3,7 @@ use std::time::Duration;
 use chrono::{DateTime, Utc};
 use futures::{Stream, StreamExt};
 use serde::{Deserialize, Deserializer, de::Error as DeserializeError};
-use situo_client::GeoCoordinates;
+use situo_location_proxy::GeoCoordinates;
 use uom::si::{
     f64::{Ratio, ThermodynamicTemperature},
     thermodynamic_temperature::degree_celsius,

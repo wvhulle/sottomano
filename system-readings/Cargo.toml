@@ -9,9 +9,10 @@ license.workspace = true
 workspace = true
 
 [dependencies]
-gamepad-steer-client.workspace = true
+gamepad-steer-proxy.workspace = true
 sottomano-app-integration = { path = "../app-integration" }
-sottomano-ctl = { path = "../ctl" }
+sottomano-panel-proxy = { path = "../panel-proxy" }
+sottomano-system-ids = { path = "../system-ids" }
 sottomano-toml-config = { path = "../toml-config" }
 sottomano-compositor-model = { path = "../compositors/model" }
 sottomano-compositors = { path = "../compositors/connection" }
@@ -48,7 +49,7 @@ pin-project-lite = "0.2.17"
 procfs = { version = "0.18.0", default-features = false }
 qmlib = { version = "2.3.0", default-features = false }
 rustix = { workspace = true, features = ["fs", "net", "process", "time"] }
-notulist-client.workspace = true
+notulist-dictation-proxy.workspace = true
 reqwest = { workspace = true, features = ["stream"] }
 roxmltree = "0.21.2"
 rust_decimal.workspace = true
@@ -57,7 +58,7 @@ serde.workspace = true
 serde_json.workspace = true
 serde_with.workspace = true
 x11rb = "0.13.2"
-situo-client.workspace = true
+situo-location-proxy.workspace = true
 sunrise = "3.0.0"
 system-tray.workspace = true
 systemd = "0.10.1"
@@ -93,6 +94,7 @@ test-support = ["sottomano-compositor-model/test-support"]
 
 [dev-dependencies]
 tokio = { workspace = true, features = ["test-util"] }
+zbus = { workspace = true, features = ["p2p"] }
 
 [package.metadata.cargo-machete]
 ignored = ["perf-event2", "libsqlite3-sys"]

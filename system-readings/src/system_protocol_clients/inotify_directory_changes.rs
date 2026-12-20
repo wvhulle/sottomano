@@ -309,7 +309,7 @@ mod tests {
     use std::{env, fs, os::unix::fs::symlink, path::PathBuf, pin::pin, time::Duration};
 
     use futures::StreamExt;
-    use sottomano_ctl::system_ids::ProcessId;
+    use sottomano_system_ids::ProcessId;
     use tokio::time::timeout;
 
     use super::{WatchTarget, armed_watch};

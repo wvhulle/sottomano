@@ -1,5 +1,5 @@
 use clap::{Args, ValueEnum};
-use sottomano_ctl::window_notifications::{
+use sottomano_panel_proxy::window_notifications::{
     BodyFormat, FocusedWindowPolicy, NotificationActionChoice, NotificationSeverity, NotifyRequest,
     TitledWindow, ToastCategory, ToastProgress, ToastReply, ToastSound, ToastTag,
     ToastWindowTarget, WindowNotification,
@@ -26,11 +26,11 @@ pub struct NotifyFlags {
         short,
         long,
         value_enum,
-        default_value_t = BodyFormat::Literal,
+        default_value_t = BodyFormatChoice::Literal,
         requires = "body",
         help = "How to read the body: literal text, toast HTML markup, or Markdown."
     )]
-    format: BodyFormat,
+    format: BodyFormatChoice,
     #[arg(long, value_enum, default_value_t = SeverityChoice::Normal)]
     severity: SeverityChoice,
     #[arg(
@@ -103,6 +103,13 @@ pub struct NotifyFlags {
 }
 
 #[derive(Debug, Clone, Copy, ValueEnum)]
+enum BodyFormatChoice {
+    Literal,
+    Html,
+    Markdown,
+}
+
+#[derive(Debug, Clone, Copy, ValueEnum)]
 enum SeverityChoice {
     Quiet,
     Normal,
@@ -165,7 +172,11 @@ impl From<NotifyFlags> for NotifyRequest {
                     WhenFocused::Skip => FocusedWindowPolicy::Skip,
                 },
             },
-            format: flags.format,
+            format: match flags.format {
+                BodyFormatChoice::Literal => BodyFormat::Literal,
+                BodyFormatChoice::Html => BodyFormat::Html,
+                BodyFormatChoice::Markdown => BodyFormat::Markdown,
+            },
             window,
             tag: flags.tag.map_or(ToastTag::Untagged, ToastTag::Tagged),
             progress: flags
