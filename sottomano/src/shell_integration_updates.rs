@@ -32,7 +32,7 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
             ShellIntegrationEvent::Reported { shell_pid, report } => {
                 self.shell_reports.record(shell_pid, report);
                 self.derive_window_snapshot();
-                self.request_icons()
+                Task::none()
             }
             ShellIntegrationEvent::CommandFinished {
                 shell_pid,
@@ -41,10 +41,7 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
             } => {
                 self.shell_reports.record(shell_pid, report);
                 self.derive_window_snapshot();
-                Task::batch([
-                    self.request_icons(),
-                    self.toast_finished_command(shell_pid, &finished),
-                ])
+                self.toast_finished_command(shell_pid, &finished)
             }
             ShellIntegrationEvent::TerminalRequested => self.open_terminal_beside_focus(),
             ShellIntegrationEvent::BrowserRequested => compositor_request(

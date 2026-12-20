@@ -1,5 +1,5 @@
 use std::{
-    collections::{HashMap, hash_map::Entry},
+    collections::HashMap,
     sync::Arc,
 };
 
@@ -300,19 +300,22 @@ impl IconCatalog {
     ) -> Task<CatalogMessage> {
         let unseen_requests: Vec<IconRequest> = requests
             .into_iter()
-            .filter(|request| match self.catalog_icons.entry(request.clone()) {
-                Entry::Vacant(vacant_entry) => {
-                    vacant_entry.insert(match self.theme_index {
+            .filter(|request| {
+                if self.catalog_icons.contains_key(request) {
+                    return false;
+                }
+                self.catalog_icons.insert(
+                    request.clone(),
+                    match self.theme_index {
                         ThemeIndexing::SettingFailed | ThemeIndexing::IndexFailed { .. } => {
                             CatalogIcon::Missing
                         }
                         ThemeIndexing::Unnamed
                         | ThemeIndexing::Indexing { .. }
                         | ThemeIndexing::Indexed { .. } => CatalogIcon::Pending,
-                    });
-                    true
-                }
-                Entry::Occupied(_) => false,
+                    },
+                );
+                true
             })
             .collect();
         self.resolve(unseen_requests, desktop_entries)

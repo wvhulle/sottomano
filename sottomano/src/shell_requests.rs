@@ -100,7 +100,6 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
             ShellRequest::RenderCompositorRules(rendering) => {
                 self.render_compositor_rules(&rendering)
             }
-            ShellRequest::RequestIcons => self.request_icons(),
             ShellRequest::ReservePanelSpace => self.reserve(),
             ShellRequest::DismissMenu => self.dismiss_menu(),
             ShellRequest::SendTrayCommand(command) => {

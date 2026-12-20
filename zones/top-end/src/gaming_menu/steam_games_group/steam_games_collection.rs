@@ -3,11 +3,8 @@ use iced::{
     Alignment, Element, Subscription,
     widget::{Column, Row},
 };
-use sottomano_panel_nodes::{
-    group_indicators::node_tree::{
-        CascadeGroup, DrawPlacement, NodeAction, NodeStateMessage, PanelNode, RestoredStates,
-    },
-    menu_update::ShellRequest,
+use sottomano_panel_nodes::group_indicators::node_tree::{
+    CascadeGroup, DrawPlacement, NodeAction, NodeStateMessage, PanelNode, RestoredStates,
 };
 use sottomano_surfaces::{
     background_runtime::{background_work::pushed_subscription, clock::Clock},
@@ -117,10 +114,7 @@ impl SteamGamesGroup {
                 }
             })
             .collect();
-        NodeAction::Batch(vec![
-            NodeAction::Shell(ShellRequest::RequestIcons),
-            NodeAction::Batch(game_actions),
-        ])
+        NodeAction::Batch(game_actions)
     }
 
     #[must_use]

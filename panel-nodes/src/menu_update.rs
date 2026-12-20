@@ -36,7 +36,6 @@ pub enum ShellRequest<Message> {
     SystemServiceAction(SystemServiceAction),
     ReconnectBus(MessageBus),
     RenderCompositorRules(CompositorRulesRendering),
-    RequestIcons,
     ReservePanelSpace,
     DismissMenu,
     Notification(NotificationMessage),
@@ -72,7 +71,6 @@ impl<Message> ShellRequest<Message> {
             ShellRequest::RenderCompositorRules(rendering) => {
                 ShellRequest::RenderCompositorRules(rendering)
             }
-            ShellRequest::RequestIcons => ShellRequest::RequestIcons,
             ShellRequest::ReservePanelSpace => ShellRequest::ReservePanelSpace,
             ShellRequest::DismissMenu => ShellRequest::DismissMenu,
             ShellRequest::Notification(notification) => ShellRequest::Notification(notification),

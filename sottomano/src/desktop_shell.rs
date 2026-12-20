@@ -257,6 +257,7 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
             }
         };
         let overlay_surfaces = self.reconcile_overlay_surfaces();
+        let requested_icons = self.request_icons();
         let focus = self.menu_focus();
         let refocused = if focus == focus_before {
             Task::none()
@@ -271,6 +272,7 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
             hover_indicators,
             widget_toasts,
             overlay_surfaces,
+            requested_icons,
         ])
     }
 

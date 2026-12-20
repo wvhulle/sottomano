@@ -20,11 +20,6 @@ use crate::{
     shell_message::{Message, ShellInteraction},
 };
 
-enum ToastIconNeed {
-    Requests,
-    Skips,
-}
-
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum AlertRescanNeed {
     Rescans,
@@ -117,17 +112,7 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
             }
             other_message => other_message,
         };
-        let toast_icon_need = match &notification_message {
-            NotificationMessage::Served { .. } | NotificationMessage::QuietPhaseChanged(_) => {
-                ToastIconNeed::Requests
-            }
-            NotificationMessage::Connected(_)
-            | NotificationMessage::Activation(_)
-            | NotificationMessage::Lifecycle(_)
-            | NotificationMessage::Preference(_) => ToastIconNeed::Skips,
-        };
-        let toast_update = self
-            .notifications
+        self.notifications
             .update(
                 notification_message,
                 &self.window_placement,
@@ -136,10 +121,6 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
                 self.clock,
                 &|output| toast_surfaces.get(output).copied(),
             )
-            .map(Message::from);
-        match toast_icon_need {
-            ToastIconNeed::Requests => Task::batch([toast_update, self.request_icons()]),
-            ToastIconNeed::Skips => toast_update,
-        }
+            .map(Message::from)
     }
 }

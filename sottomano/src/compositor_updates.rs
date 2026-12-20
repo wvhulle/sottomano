@@ -70,7 +70,7 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
         self.shell_reports.forget_exited_shells();
         self.firefox_tabs.forget_exited_browsers();
         self.derive_window_snapshot();
-        Task::batch([self.request_icons(), self.refocus_session()])
+        self.refocus_session()
     }
 
     #[tracing::instrument(level = "trace", skip_all)]
@@ -182,7 +182,7 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
             );
         }
         if windows_changed || workspaces_changed || focus_changed {
-            tasks.push(self.refresh_app_launcher());
+            self.refresh_app_launcher();
         }
         if !self.notifications.live.is_empty() {
             tasks.push(self.reflow_toasts());

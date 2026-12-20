@@ -16,7 +16,8 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
         self.panel_contents
             .app_launcher_menu
             .adopt_launches(launches);
-        self.refresh_app_launcher()
+        self.refresh_app_launcher();
+        Task::none()
     }
 
     #[tracing::instrument(level = "trace", skip_all)]
@@ -25,23 +26,17 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
             .app_launcher_menu
             .adopt_catalog(entries.launchable_apps());
         self.desktop_entries = entries;
-        let reindexed_icons = self.icon_catalog.refresh().map(Message::IconCatalog);
-        let requested_icons = self.request_icons();
-        Task::batch([
-            self.refresh_app_launcher(),
-            reindexed_icons,
-            requested_icons,
-        ])
+        self.refresh_app_launcher();
+        self.icon_catalog.refresh().map(Message::IconCatalog)
     }
 
-    pub(crate) fn refresh_app_launcher(&mut self) -> Task<Message> {
+    pub(crate) fn refresh_app_launcher(&mut self) {
         self.panel_contents.app_launcher_menu.rank_launches(
             &self.compositor,
             &self.window_snapshot,
             &self.desktop_entries,
             self.clock.utc(),
         );
-        self.request_icons()
     }
 
     #[tracing::instrument(level = "trace", skip_all)]
