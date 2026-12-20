@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.2.1](https://codeberg.org/wvhulle/sottomano/compare/v0.2.0...v0.2.1) - 2026-12-20
+
+### Changed
+
+- remove unnecessary engagement handling
+
+### Fixed
+
+- icons and tooltip anchor on same height
+
 ## [0.2.0](https://codeberg.org/wvhulle/sottomano/releases/tag/v0.2.0) - 2026-12-20
 
 ### Added
