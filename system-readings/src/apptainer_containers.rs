@@ -1,13 +1,14 @@
 use std::{
     collections::HashMap,
-    fs,
     path::PathBuf,
     time::{Duration, SystemTime},
 };
 
 use bytesize::ByteSize;
 use procfs::process::Process;
+use rustix::fs::makedev;
 use sottomano_system_ids::{ProcessId, ProcessParent, UserId};
+use udev::{Device, DeviceType};
 
 use crate::{
     PolledSource, Source,
@@ -17,6 +18,7 @@ use crate::{
     system_protocol_clients::{
         procfs_process_scan::{ProcessOwner, ScannedProcess, scan_processes},
         sysfs_attribute_reads::FileReadError,
+        udev_device_attributes::DeviceAttributes,
     },
 };
 
@@ -26,7 +28,7 @@ const CONTAINER_POLL_PERIOD: Duration = Duration::from_secs(5);
 const PROBE_POLL_PERIOD: Duration = Duration::from_secs(30);
 const RUNTIME_PARENT_TITLES: [&str; 2] = ["Apptainer runtime parent", "Singularity runtime parent"];
 const RUNTIME_PARENT_COMMAND_NAMES: [&str; 2] = ["Apptainer runti", "Singularity run"];
-const LOOP_DEVICE_PREFIX: &str = "/dev/loop";
+const LOOP_DEVICE_PREFIX: &str = "loop";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct ApptainerProbe {
@@ -191,17 +193,25 @@ fn loop_backing_file(container_pid: ProcessId) -> Option<PathBuf> {
             tracing::debug!(%container_pid, error = %mountinfo_failure, "apptainer: reading mounts of pid failed");
         })
         .ok()?;
-    mounts
-        .into_iter()
-        .filter_map(|mount| mount.mount_source?.strip_prefix(LOOP_DEVICE_PREFIX).map(str::to_owned))
-        .find_map(|loop_number| {
-            fs::read_to_string(format!("/sys/block/loop{loop_number}/loop/backing_file"))
-                .inspect_err(|read_failure| {
-                    tracing::debug!(%loop_number, error = %read_failure, "apptainer: backing file of loop unreadable");
-                })
-                .ok()
-                .map(|backing_file| PathBuf::from(backing_file.trim()))
-        })
+    mounts.into_iter().find_map(|mount| {
+        let (major, minor) = mount.majmin.split_once(':')?;
+        let device_number = makedev(
+            major.parse().expect("mountinfo majors are decimal"),
+            minor.parse().expect("mountinfo minors are decimal"),
+        );
+        let block_device = Device::from_devnum(DeviceType::Block, device_number)
+            .inspect_err(|lookup_failure| {
+                tracing::debug!(majmin = %mount.majmin, error = %lookup_failure, "apptainer: mount device not found");
+            })
+            .ok()?;
+        block_device
+            .sysname()
+            .to_str()?
+            .starts_with(LOOP_DEVICE_PREFIX)
+            .then(|| block_device.attribute_text("loop/backing_file"))
+            .flatten()
+            .map(PathBuf::from)
+    })
 }
 
 fn scanned_containers() -> Result<FamilyDetails<ApptainerContainer>, FileReadError> {

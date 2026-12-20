@@ -6,11 +6,12 @@ use crate::{
     PushedSource, Source,
     battery_power_profiles::power_profiles_daemon::active_profile_changes,
     blocking_background_work::blocking_poll,
-    cpu_memory_compute::CPU_FREQ,
+    cpu_memory_compute::{core_device, cpu_root_device},
     source_loops::{ChangeTriggerStreams, ChangeWatchFailure},
     system_protocol_clients::{
         dbus_desktop_buses::SystemBus,
-        sysfs_attribute_reads::{FileReadError, read_field, read_trimmed},
+        sysfs_attribute_reads::{FileReadError, KernelReportError, read_trimmed},
+        udev_device_attributes::DeviceAttributes,
     },
 };
 
@@ -41,43 +42,46 @@ pub struct CpuTuning {
     pub platform_profile_choices: Vec<String>,
 }
 
-fn read_setting(path: impl AsRef<Path>) -> KernelSetting {
-    read_trimmed(path).map_or(KernelSetting::NotExposed, KernelSetting::Exposed)
-}
-
-fn read_boost(path: impl AsRef<Path>) -> BoostSetting {
-    match read_trimmed(path).as_deref() {
-        Some("1") => BoostSetting::On,
-        Some(_) => BoostSetting::Off,
-        None => BoostSetting::NotExposed,
-    }
-}
-
-fn read_words(path: impl AsRef<Path>) -> Vec<String> {
-    read_trimmed(path)
-        .map(|words| words.split_whitespace().map(str::to_owned).collect())
-        .unwrap_or_default()
+fn listed_words(word_list: &str) -> Vec<String> {
+    word_list.split_whitespace().map(str::to_owned).collect()
 }
 
 fn read_cpu_tuning() -> Result<CpuTuning, FileReadError> {
-    let cpu = Path::new(CPU_FREQ);
-    let policy = cpu.join("cpu0/cpufreq");
+    let policy = core_device(0).ok_or(KernelReportError::CpuFrequenciesAbsent)?;
+    let policy_text = |attribute: &str| policy.attribute_text(&format!("cpufreq/{attribute}"));
+    let cpu_root = cpu_root_device();
+    let root_text = |attribute: &str| {
+        cpu_root
+            .as_ref()
+            .and_then(|root| root.attribute_text(attribute))
+    };
+    let platform_profile_text =
+        |attribute: &str| read_trimmed(Path::new(PLATFORM_PROFILE).join(attribute));
     Ok(CpuTuning {
-        driver: read_field(&policy.join("scaling_driver"))?,
+        driver: policy_text("scaling_driver").ok_or(KernelReportError::CpuFrequenciesAbsent)?,
         driver_mode: ["amd_pstate/status", "intel_pstate/status"]
             .into_iter()
-            .find_map(|status| read_trimmed(cpu.join(status)))
+            .find_map(root_text)
             .map_or(KernelSetting::NotExposed, KernelSetting::Exposed),
-        governor: read_setting(policy.join("scaling_governor")),
-        energy_preference: read_setting(policy.join("energy_performance_preference")),
-        available_energy_preferences: read_words(
-            policy.join("energy_performance_available_preferences"),
-        ),
-        boost: read_boost(cpu.join("cpufreq/boost")),
-        platform_profile: read_setting(Path::new(PLATFORM_PROFILE).join("platform_profile")),
-        platform_profile_choices: read_words(
-            Path::new(PLATFORM_PROFILE).join("platform_profile_choices"),
-        ),
+        governor: policy_text("scaling_governor")
+            .map_or(KernelSetting::NotExposed, KernelSetting::Exposed),
+        energy_preference: policy_text("energy_performance_preference")
+            .map_or(KernelSetting::NotExposed, KernelSetting::Exposed),
+        available_energy_preferences: policy_text("energy_performance_available_preferences")
+            .as_deref()
+            .map(listed_words)
+            .unwrap_or_default(),
+        boost: match root_text("cpufreq/boost").as_deref() {
+            Some("1") => BoostSetting::On,
+            Some(_) => BoostSetting::Off,
+            None => BoostSetting::NotExposed,
+        },
+        platform_profile: platform_profile_text("platform_profile")
+            .map_or(KernelSetting::NotExposed, KernelSetting::Exposed),
+        platform_profile_choices: platform_profile_text("platform_profile_choices")
+            .as_deref()
+            .map(listed_words)
+            .unwrap_or_default(),
     })
 }
 

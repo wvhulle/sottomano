@@ -1,7 +1,6 @@
 use std::{
     collections::{BTreeMap, HashMap},
     ffi::OsStr,
-    fs,
     iter::successors,
     os::unix::ffi::OsStrExt,
     path::{Path, PathBuf},
@@ -9,12 +8,17 @@ use std::{
 };
 
 use procfs::process::{MountInfo, Process};
+use rustix::fs::{FileType, stat};
+use udev::{Device, DeviceType};
 
 use crate::{
     PolledSource, Source,
     blocking_background_work::blocking_poll,
-    host_machine_identity::udev_hardware_identity::{HardwareText, sysfs_attribute},
-    system_protocol_clients::sysfs_attribute_reads::{FileReadError, list_dir},
+    host_machine_identity::udev_hardware_identity::HardwareText,
+    system_protocol_clients::{
+        sysfs_attribute_reads::{FileReadError, list_dir},
+        udev_device_attributes::DeviceAttributes,
+    },
 };
 
 pub mod mount_compression_options;
@@ -23,7 +27,7 @@ use mount_compression_options::Compression;
 
 const BLOCK_FILESYSTEM_DISCOVERY_POLLING: Duration = Duration::from_secs(60);
 
-const SYS_CLASS_BLOCK: &str = "/sys/class/block";
+const BLOCK_SUBSYSTEM: &str = "block";
 const MULTI_DEVICE_SEPARATOR: char = ':';
 const VIRTUAL_BLOCK_PREFIXES: [&str; 3] = ["loop", "ram", "zram"];
 const ROOT_MOUNT_POINT: &str = "/";
@@ -276,31 +280,42 @@ pub struct KernelDevice {
 
 impl KernelDevice {
     fn backing(mount_source: &str) -> Option<Self> {
-        if !mount_source.starts_with("/dev/") {
+        if !Path::new(mount_source).is_absolute() {
             return None;
         }
-        let node = fs::canonicalize(mount_source)
-            .inspect_err(|resolve_failure| {
-                tracing::debug!(%mount_source, error = %resolve_failure, "mounts: resolving failed");
+        let source_status = stat(mount_source)
+            .inspect_err(|stat_failure| {
+                tracing::debug!(%mount_source, error = %stat_failure, "mounts: cannot stat mount source");
             })
             .ok()?;
-        let device = KernelDevice {
-            name: file_name(&node)?,
-        };
-        device.sysfs_dir().exists().then_some(device)
+        if FileType::from_raw_mode(source_status.st_mode) != FileType::BlockDevice {
+            return None;
+        }
+        let device = Device::from_devnum(DeviceType::Block, source_status.st_rdev)
+            .inspect_err(|lookup_failure| {
+                tracing::debug!(%mount_source, error = %lookup_failure, "mounts: block device not found");
+            })
+            .ok()?;
+        Some(KernelDevice {
+            name: device.sysname().to_str()?.to_owned(),
+        })
     }
 
     #[must_use]
-    pub fn sysfs_dir(&self) -> PathBuf {
-        Path::new(SYS_CLASS_BLOCK).join(&self.name)
+    pub fn device(&self) -> Option<Device> {
+        Device::from_subsystem_sysname(BLOCK_SUBSYSTEM.to_owned(), self.name.clone())
+            .inspect_err(|lookup_failure| {
+                tracing::debug!(device = %self.name, error = %lookup_failure, "mounts: block device not found");
+            })
+            .ok()
     }
 
     fn drive_model(&self) -> Option<String> {
-        let device_dir = self.sysfs_dir().join("device");
-        let HardwareText::Reported(model) = sysfs_attribute(device_dir.join("model")) else {
+        let controller = self.device()?.parent()?;
+        let HardwareText::Reported(model) = controller.hardware_text("model") else {
             return None;
         };
-        match sysfs_attribute(device_dir.join("vendor")) {
+        match controller.hardware_text("vendor") {
             HardwareText::Reported(vendor) if vendor != SATA_TRANSLATION_VENDOR => {
                 Some(format!("{vendor} {model}"))
             }
@@ -317,31 +332,25 @@ impl KernelDevice {
     }
 
     fn first_slave(&self) -> Option<Self> {
-        let mut slaves = list_dir(self.sysfs_dir().join("slaves"));
+        let mut slaves = list_dir(self.device()?.syspath().join("slaves"));
         slaves.sort();
         Some(KernelDevice {
-            name: file_name(slaves.first()?)?,
+            name: slaves.first()?.file_name()?.to_str()?.to_owned(),
         })
     }
 
     fn partition_parent(&self) -> Option<Self> {
-        let dir = self.sysfs_dir();
-        if !dir.join("partition").exists() {
+        let device = self.device()?;
+        if device
+            .devtype()
+            .is_none_or(|devtype| devtype != "partition")
+        {
             return None;
         }
-        let resolved = fs::canonicalize(&dir)
-            .inspect_err(|resolve_failure| {
-                tracing::debug!(dir = %dir.display(), error = %resolve_failure, "mounts: resolving failed");
-            })
-            .ok()?;
         Some(KernelDevice {
-            name: file_name(resolved.parent()?)?,
+            name: device.parent()?.sysname().to_str()?.to_owned(),
         })
     }
-}
-
-fn file_name(path: &Path) -> Option<String> {
-    Some(path.file_name()?.to_str()?.to_owned())
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

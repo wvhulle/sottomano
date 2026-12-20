@@ -1,3 +1,7 @@
+use std::path::Path;
+
+use udev::Device;
+
 use crate::host_machine_identity::udev_hardware_identity::{Adapter, BusId};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -28,7 +32,13 @@ impl AdapterIdentity {
     }
 
     #[must_use]
-    pub fn sysfs_device(device: &str) -> Self {
-        Adapter::read_sysfs_device(device).map_or(Self::Virtual, Self::Identified)
+    pub fn sysfs_device(device_path: &str) -> Self {
+        Device::from_syspath(Path::new(device_path))
+            .inspect_err(|lookup_failure| {
+                tracing::debug!(%device_path, error = %lookup_failure, "adapter identity: device not found");
+            })
+            .ok()
+            .and_then(|device| Adapter::read_device(&device))
+            .map_or(Self::Virtual, Self::Identified)
     }
 }

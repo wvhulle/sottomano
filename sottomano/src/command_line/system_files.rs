@@ -7,7 +7,8 @@ use clap::{Args, ValueEnum};
 use sottomano_bottom_end_zone::virtualization_menu::waydroid_container_group::WAYDROID_CONTAINER_UNIT;
 use sottomano_system_commands::login_session_presence::hibernate_delay_writes::HIBERNATE_DELAY_UNIT_PREFIX;
 use sottomano_system_readings::{
-    cpu_memory_compute::amd_x3d_cache_preference::MODE_FILE, microvm_guests::MICROVM_UNIT_PREFIX,
+    cpu_memory_compute::amd_x3d_cache_preference::MODE_ATTRIBUTE,
+    microvm_guests::MICROVM_UNIT_PREFIX,
 };
 
 const EVERY_DEVICE: &str = "*";
@@ -208,16 +209,16 @@ pub fn feature_files(feature: SystemFeature, grant: &FeatureGrant<'_>) -> Vec<Sy
                 "90-sottomano-x3d.rules",
                 format!(
                     "ACTION==\"add|bind\", SUBSYSTEM==\"platform\", DRIVER==\"amd_x3d_vcache\", \
-                     RUN+=\"{coreutils_bin}/chgrp {group} /sys%p/{MODE_FILE}\", \
-                     RUN+=\"{coreutils_bin}/chmod 0664 /sys%p/{MODE_FILE}\"\n"
+                     RUN+=\"{coreutils_bin}/chgrp {group} /sys%p/{MODE_ATTRIBUTE}\", \
+                     RUN+=\"{coreutils_bin}/chmod 0664 /sys%p/{MODE_ATTRIBUTE}\"\n"
                 ),
             ),
             system_file(
                 SystemFileKind::Tmpfiles,
                 "sottomano-x3d.conf",
                 format!(
-                    "z /sys/bus/platform/drivers/amd_x3d_vcache/{EVERY_DEVICE}/{MODE_FILE} 0664 \
-                     root {group} - -\n"
+                    "z /sys/bus/platform/drivers/amd_x3d_vcache/{EVERY_DEVICE}/{MODE_ATTRIBUTE} \
+                     0664 root {group} - -\n"
                 ),
             ),
         ],

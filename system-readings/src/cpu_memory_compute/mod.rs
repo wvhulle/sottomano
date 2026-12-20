@@ -25,52 +25,71 @@ pub mod qmlib_gpu_sampler;
 pub mod swap_paging_activity;
 pub mod temperature_thresholds;
 
-use std::path::{Path, PathBuf};
+use udev::Device;
 
 use self::cpu_clock_frequency::{CoreFreq, FrequencyBand, PreferredCoreRank};
-use crate::system_protocol_clients::sysfs_attribute_reads::{
-    list_dir, read_kilohertz, read_trimmed,
+use crate::system_protocol_clients::{
+    udev_device_attributes::DeviceAttributes, udev_device_events::subsystem_devices,
 };
 
-pub(crate) const CPU_FREQ: &str = "/sys/devices/system/cpu";
+const CPU_SUBSYSTEM: &str = "cpu";
 
-fn cpu_dir(core: u32) -> PathBuf {
-    Path::new(CPU_FREQ).join(format!("cpu{core}"))
+pub(crate) struct CoreDevice {
+    pub(crate) core: u32,
+    pub(crate) device: Device,
+}
+
+pub(crate) fn core_devices() -> Vec<CoreDevice> {
+    subsystem_devices(CPU_SUBSYSTEM)
+        .inspect_err(|enumeration_failure| {
+            tracing::warn!(error = %enumeration_failure, "cpu: cannot enumerate cores");
+        })
+        .ok()
+        .unwrap_or_default()
+        .into_iter()
+        .filter_map(|device| {
+            Some(CoreDevice {
+                core: cpu_core_index(device.sysname().to_str()?)?,
+                device,
+            })
+        })
+        .collect()
+}
+
+pub(crate) fn core_device(core: u32) -> Option<Device> {
+    Device::from_subsystem_sysname(CPU_SUBSYSTEM.to_owned(), format!("cpu{core}"))
+        .inspect_err(|lookup_failure| {
+            tracing::debug!(%core, error = %lookup_failure, "cpu: core device not found");
+        })
+        .ok()
+}
+
+pub(crate) fn cpu_root_device() -> Option<Device> {
+    core_device(0)?.parent()
 }
 
 pub(super) fn core_freqs() -> Vec<CoreFreq> {
-    let mut cores: Vec<CoreFreq> = list_dir(CPU_FREQ)
+    let mut cores: Vec<CoreFreq> = core_devices()
         .iter()
-        .filter_map(|dir| {
-            let name = dir.file_name()?.to_str()?;
-            let core: u32 = cpu_core_index(name)?;
+        .filter_map(|CoreDevice { core, device }| {
             Some(CoreFreq {
-                core,
-                frequency: read_kilohertz(dir.join("cpufreq/cpuinfo_avg_freq"))
-                    .or_else(|| read_kilohertz(dir.join("cpufreq/scaling_cur_freq")))?,
-                band: core_frequency_band(dir)?,
-                preference_rank: read_trimmed(dir.join("cpufreq/amd_pstate_prefcore_ranking"))
-                    .and_then(|rank| {
-                        rank.parse()
-                            .inspect_err(|parse_failure| {
-                                tracing::warn!(?rank, dir = %dir.display(), error = %parse_failure, "cpu frequency: invalid preferred core rank");
-                            })
-                            .ok()
-                    })
+                core: *core,
+                frequency: device
+                    .kilohertz_attribute("cpufreq/cpuinfo_avg_freq")
+                    .or_else(|| device.kilohertz_attribute("cpufreq/scaling_cur_freq"))?,
+                band: FrequencyBand {
+                    floor: device.kilohertz_attribute("cpufreq/scaling_min_freq")?,
+                    policy_ceiling: device.kilohertz_attribute("cpufreq/scaling_max_freq")?,
+                    hardware_ceiling: device.kilohertz_attribute("cpufreq/cpuinfo_max_freq")?,
+                },
+                preference_rank: device
+                    .parsed_attribute("cpufreq/amd_pstate_prefcore_ranking")
                     .map_or(PreferredCoreRank::NotRanked, PreferredCoreRank::Ranked),
             })
         })
         .collect();
     cores.sort_by_key(|core_frequency| core_frequency.core);
     cores
-}
-
-fn core_frequency_band(dir: &Path) -> Option<FrequencyBand> {
-    Some(FrequencyBand {
-        floor: read_kilohertz(dir.join("cpufreq/scaling_min_freq"))?,
-        policy_ceiling: read_kilohertz(dir.join("cpufreq/scaling_max_freq"))?,
-        hardware_ceiling: read_kilohertz(dir.join("cpufreq/cpuinfo_max_freq"))?,
-    })
 }
 
 pub(super) fn cpu_core_index(name: &str) -> Option<u32> {

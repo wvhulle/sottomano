@@ -1,7 +1,8 @@
-use std::{collections::HashSet, fs, path::PathBuf, time::Duration};
+use std::{collections::HashSet, time::Duration};
 
 use futures::{Stream, StreamExt, TryStreamExt, stream};
 use serde::{Deserialize, Serialize};
+use udev::Device;
 use zbus::{Type, proxy, proxy::CacheProperties};
 
 use crate::{
@@ -10,11 +11,13 @@ use crate::{
     blocking_background_work::PreparedOnce,
     system_protocol_clients::{
         dbus_desktop_buses::{BusReadError, SystemBus, name_owned},
-        sysfs_attribute_reads::{list_dir, read_i64},
+        udev_device_attributes::DeviceAttributes,
+        udev_device_events::subsystem_devices,
     },
 };
 
 const CLIGHTD_SERVICE: &str = "org.clightd.clightd";
+const BACKLIGHT_SUBSYSTEM: &str = "backlight";
 
 #[proxy(
     interface = "org.clightd.clightd.Backlight",
@@ -167,39 +170,34 @@ fn backlights(samples: Vec<BacklightSample>) -> Vec<Backlight> {
     list
 }
 
-fn internal_names() -> HashSet<String> {
-    fs::read_dir("/sys/class/backlight")
-        .into_iter()
-        .flatten()
-        .filter_map(|listed_entry| {
-            listed_entry
-                .inspect_err(|list_failure| {
-                    tracing::debug!(error = %list_failure, "backlight: listing /sys/class/backlight failed");
-                })
-                .ok()
+fn backlight_devices() -> Vec<Device> {
+    subsystem_devices(BACKLIGHT_SUBSYSTEM)
+        .inspect_err(|enumeration_failure| {
+            tracing::warn!(error = %enumeration_failure, "backlight: cannot enumerate panels");
         })
-        .filter_map(|entry| {
-            entry
-                .file_name()
-                .into_string()
-                .inspect_err(|unicode_failure| {
-                    tracing::warn!(error = ?unicode_failure, "backlight: device name is not utf-8");
-                })
-                .ok()
+        .ok()
+        .unwrap_or_default()
+}
+
+fn internal_names() -> HashSet<String> {
+    backlight_devices()
+        .iter()
+        .filter_map(|panel| {
+            let Some(panel_name) = panel.sysname().to_str() else {
+                tracing::warn!(panel = %panel.syspath().display(), "backlight: device name is not utf-8");
+                return None;
+            };
+            Some(panel_name.to_owned())
         })
         .collect()
 }
 
 #[must_use]
 pub fn internal_brightness_frac() -> Option<f64> {
-    let panel = first_backlight()?;
-    let current = read_i64(panel.join("brightness"))?;
-    let max = read_i64(panel.join("max_brightness")).filter(|max_level| *max_level > 0)?;
-    Some((current as f64 / max as f64).clamp(0.0, 1.0))
-}
-
-fn first_backlight() -> Option<PathBuf> {
-    let mut panels = list_dir("/sys/class/backlight");
-    panels.sort();
-    panels.into_iter().next()
+    let panel = backlight_devices().into_iter().next()?;
+    let current: f64 = panel.parsed_attribute("brightness")?;
+    let max: f64 = panel
+        .parsed_attribute("max_brightness")
+        .filter(|max_level| *max_level > 0.0)?;
+    Some((current / max).clamp(0.0, 1.0))
 }

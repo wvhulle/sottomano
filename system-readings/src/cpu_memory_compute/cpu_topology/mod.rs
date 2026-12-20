@@ -2,15 +2,14 @@ use std::{
     cmp::Reverse,
     collections::{BTreeMap, HashMap},
     ops::RangeInclusive,
-    path::Path,
 };
 
 use cache_domain_roles::roles_by_cache_domain;
 use sysfs_shared_caches::{LastLevelCache, SharedCache};
 use uom::si::f64::{Frequency, Information};
 
-use super::{CPU_FREQ, arm_cpuinfo_core_parts, intel_hybrid_core_designs};
-use crate::system_protocol_clients::sysfs_attribute_reads::{read_kilohertz, read_trimmed};
+use super::{arm_cpuinfo_core_parts, core_device, cpu_root_device, intel_hybrid_core_designs};
+use crate::system_protocol_clients::udev_device_attributes::DeviceAttributes;
 
 mod cache_domain_roles;
 mod sysfs_shared_caches;
@@ -95,7 +94,9 @@ impl CpuTopology {
     #[must_use]
     pub fn detect() -> Self {
         let designs = CoreDesign::read_all();
-        let online = read_trimmed(format!("{CPU_FREQ}/online")).unwrap_or_default();
+        let online = cpu_root_device()
+            .and_then(|root| root.attribute_text("online"))
+            .unwrap_or_default();
         let cpus: Vec<LogicalCpu> = cpulist(&online)
             .map(|index| LogicalCpu::read(index, &designs))
             .collect();
@@ -181,19 +182,26 @@ struct LogicalCpu {
 
 impl LogicalCpu {
     fn read(index: u32, designs: &HashMap<u32, CoreDesign>) -> Self {
-        let directory = format!("{CPU_FREQ}/cpu{index}");
+        let core = core_device(index);
         LogicalCpu {
             index,
             design: designs
                 .get(&index)
                 .cloned()
                 .unwrap_or(CoreDesign::NotExposed),
-            last_level_cache: SharedCache::read_last_level(Path::new(&directory)),
-            peak_clock: match read_kilohertz(format!("{directory}/cpufreq/cpuinfo_max_freq")) {
+            last_level_cache: core
+                .as_ref()
+                .map_or(LastLevelCache::NotExposed, SharedCache::read_last_level),
+            peak_clock: match core
+                .as_ref()
+                .and_then(|core| core.kilohertz_attribute("cpufreq/cpuinfo_max_freq"))
+            {
                 Some(frequency) => PeakClock::Reported(frequency),
                 None => PeakClock::NotExposed,
             },
-            thread_siblings: read_trimmed(format!("{directory}/topology/thread_siblings_list"))
+            thread_siblings: core
+                .as_ref()
+                .and_then(|core| core.attribute_text("topology/thread_siblings_list"))
                 .map_or_else(|| vec![index], |list| cpulist(&list).collect()),
         }
     }

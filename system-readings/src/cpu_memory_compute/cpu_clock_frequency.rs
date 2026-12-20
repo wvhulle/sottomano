@@ -5,7 +5,7 @@ use tokio::task::spawn_blocking;
 use uom::si::f64::Frequency;
 
 use super::{
-    CPU_FREQ, core_freqs,
+    core_freqs,
     cpu_topology::CpuTopology,
     intel_thermal_throttle_counters::{ThermalThrottleActivity, ThrottleBaseline},
     kernel_frequency_limit_causes::{CoreLimitCauses, FrequencyLimitCause, core_limit_causes},
@@ -13,7 +13,7 @@ use super::{
 use crate::{
     PolledSource, Source,
     blocking_background_work::{PreparedOnce, blocking_poll_carrying},
-    system_protocol_clients::sysfs_attribute_reads::FileReadError,
+    system_protocol_clients::sysfs_attribute_reads::{FileReadError, KernelReportError},
 };
 
 const CPU_CLOCK_POLLING: Duration = CLOCK_POLLING_PERIOD;
@@ -196,7 +196,7 @@ impl PolledSource for CpuClock {
 fn read_cpu_clock(probe: &mut ClockProbe) -> Result<CpuClock, FileReadError> {
     let cores = core_freqs();
     if cores.is_empty() {
-        return Err(FileReadError::Unreadable(CPU_FREQ.to_owned()));
+        return Err(KernelReportError::CpuFrequenciesAbsent.into());
     }
     Ok(CpuClock {
         limit_causes: core_limit_causes(&cores),

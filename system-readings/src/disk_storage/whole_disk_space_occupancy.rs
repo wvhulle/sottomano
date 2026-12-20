@@ -10,7 +10,10 @@ use super::{
 use crate::{
     PolledSource, Source,
     blocking_background_work::blocking_poll,
-    system_protocol_clients::sysfs_attribute_reads::{FileReadError, parse_field},
+    system_protocol_clients::{
+        sysfs_attribute_reads::{FileReadError, KernelReportError},
+        udev_device_attributes::DeviceAttributes,
+    },
 };
 
 const DISK_SPACE_OCCUPANCY_POLLING: Duration = Duration::from_secs(60);
@@ -193,7 +196,11 @@ fn proportional_used_on_disk(
 }
 
 fn block_device_size(device: &KernelDevice) -> Result<ByteSize, FileReadError> {
-    let sectors: u64 = parse_field(&device.sysfs_dir().join("size"))?;
+    let sectors: u64 = device
+        .device()
+        .ok_or(KernelReportError::BlockDeviceAbsent)?
+        .parsed_attribute("size")
+        .ok_or(KernelReportError::BlockSizeUnreported)?;
     Ok(ByteSize::b(sectors * SECTOR_BYTES))
 }
 

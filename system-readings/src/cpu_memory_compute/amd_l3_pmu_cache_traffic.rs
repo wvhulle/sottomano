@@ -3,6 +3,7 @@ use std::{io, thread, time::Duration};
 use futures::{Stream, StreamExt, stream};
 use perf_event::{Builder, Counter, events::Dynamic};
 use tokio::task::spawn_blocking;
+use udev::Device;
 use uom::si::{f64::Ratio, ratio::ratio};
 
 use super::cpu_topology::cpulist;
@@ -10,13 +11,15 @@ use crate::{
     PolledSource, Source,
     backing_service_availability::Availability,
     blocking_background_work::blocking_poll,
-    system_protocol_clients::sysfs_attribute_reads::{FileReadError, read_trimmed},
+    system_protocol_clients::{
+        sysfs_attribute_reads::{FileReadError, KernelReportError},
+        udev_device_attributes::DeviceAttributes,
+    },
 };
 
 const L3_CACHE_TRAFFIC_POLLING: Duration = Duration::from_secs(3);
 
 const L3_PMU: &str = "amd_l3";
-const L3_PMU_CPUMASK: &str = "/sys/bus/event_source/devices/amd_l3/cpumask";
 const L3_LOOKUP_STATE_EVENT: u64 = 0x04;
 const ALL_L3_LOOKUPS_UMASK: u64 = 0xff;
 const L3_MISS_UMASK: u64 = 0x01;
@@ -116,8 +119,14 @@ impl LookupCounters {
 }
 
 fn read_l3_cache_traffic() -> Result<L3CacheTraffic, FileReadError> {
-    let counting_cpus = read_trimmed(L3_PMU_CPUMASK)
-        .ok_or_else(|| FileReadError::Unreadable(L3_PMU_CPUMASK.to_owned()))?;
+    let counting_cpus =
+        Device::from_subsystem_sysname("event_source".to_owned(), L3_PMU.to_owned())
+            .inspect_err(|lookup_failure| {
+                tracing::debug!(error = %lookup_failure, "l3 cache traffic: amd_l3 pmu not found");
+            })
+            .ok()
+            .and_then(|pmu| pmu.attribute_text("cpumask"))
+            .ok_or(KernelReportError::L3PmuAbsent)?;
     let counters = cpulist(&counting_cpus)
         .map(LookupCounters::open)
         .collect::<io::Result<Vec<_>>>()

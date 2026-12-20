@@ -1,8 +1,6 @@
 use std::{
     cmp::Reverse,
-    fs,
     hash::{Hash, Hasher},
-    path::Path,
     sync::Arc,
 };
 
@@ -16,6 +14,7 @@ use nvml_wrapper::{
 use procfs::process::Process;
 use sottomano_system_ids::ProcessId;
 use tokio::task::spawn_blocking;
+use udev::Enumerator;
 use uom::si::{
     f64::{Frequency, Power, Ratio, ThermodynamicTemperature},
     frequency::megahertz,
@@ -33,38 +32,28 @@ use super::pci_gpu_samples::{
 use crate::{
     blocking_background_work::{Panicked, blocking_poll},
     host_machine_identity::udev_hardware_identity::{Adapter, HardwareText},
+    system_protocol_clients::udev_device_attributes::DeviceAttributes,
 };
-
-const NVIDIA_PCI_DRIVER: &str = "/sys/bus/pci/drivers/nvidia";
-const PCI_DEVICES: &str = "/sys/bus/pci/devices";
-const NVIDIA_MODULE_VERSION: &str = "/sys/module/nvidia/version";
 
 pub(super) async fn discover_nvidia_gpus() -> Vec<DiscoveredGpu> {
     spawn_blocking(|| {
-        let mut buses: Vec<PciBusId> = fs::read_dir(NVIDIA_PCI_DRIVER)
-            .inspect_err(|listing_failure| {
-                tracing::debug!(%NVIDIA_PCI_DRIVER, error = %listing_failure, "nvml: cannot list");
+        let nvidia_functions = Enumerator::new().and_then(|mut enumerator| {
+            enumerator.match_subsystem("pci")?;
+            enumerator.match_property("DRIVER", "nvidia")?;
+            Ok(enumerator.scan_devices()?.collect::<Vec<udev::Device>>())
+        });
+        let mut buses: Vec<PciBusId> = nvidia_functions
+            .inspect_err(|enumeration_failure| {
+                tracing::debug!(error = %enumeration_failure, "nvml: cannot enumerate nvidia pci functions");
             })
-            .into_iter()
-            .flatten()
-            .filter_map(|driver_entry| {
-                driver_entry
-                    .inspect_err(|entry_failure| {
-                        tracing::debug!(%NVIDIA_PCI_DRIVER, error = %entry_failure, "nvml: skipping unreadable entry");
-                    })
-                    .ok()
+            .ok()
+            .unwrap_or_default()
+            .iter()
+            .filter_map(|function| {
+                Some(PciBusId {
+                    bus_address: function.sysname().to_str()?.to_owned(),
+                })
             })
-            .filter(|entry| entry.path().join("vendor").exists())
-            .filter_map(|entry| {
-                entry
-                    .file_name()
-                    .into_string()
-                    .inspect_err(|non_unicode_name| {
-                        tracing::warn!(?non_unicode_name, "nvml: non-unicode pci bus id");
-                    })
-                    .ok()
-            })
-            .map(|bus_address| PciBusId { bus_address })
             .collect();
         if buses.is_empty() {
             return Vec::new();
@@ -133,10 +122,12 @@ fn celsius(degrees: u32) -> ThermodynamicTemperature {
 }
 
 fn pci_database_names(bus: &PciBusId) -> Option<GpuNames> {
-    let HardwareText::Reported(database_name) =
-        Adapter::read_sysfs_device(Path::new(PCI_DEVICES).join(&bus.bus_address))?
-            .identity
-            .model
+    let function = udev::Device::from_subsystem_sysname("pci".to_owned(), bus.bus_address.clone())
+        .inspect_err(|lookup_failure| {
+            tracing::debug!(bus = %bus.bus_address, error = %lookup_failure, "nvml: pci function not found");
+        })
+        .ok()?;
+    let HardwareText::Reported(database_name) = Adapter::read_device(&function)?.identity.model
     else {
         return None;
     };
@@ -242,11 +233,15 @@ impl From<Panicked> for Error {
 impl From<NvmlError> for Error {
     fn from(error: NvmlError) -> Self {
         if let NvmlError::LibRmVersionMismatch = error
-            && let Ok(version) = fs::read_to_string(NVIDIA_MODULE_VERSION)
+            && let Some(loaded_module) =
+                udev::Device::from_subsystem_sysname("module".to_owned(), "nvidia".to_owned())
+                    .inspect_err(|lookup_failure| {
+                        tracing::debug!(error = %lookup_failure, "nvml: nvidia module not found");
+                    })
+                    .ok()
+                    .and_then(|module| module.attribute_text("version"))
         {
-            return Error::DriverMismatch {
-                loaded_module: version.trim().to_owned(),
-            };
+            return Error::DriverMismatch { loaded_module };
         }
         Error::Management(error.to_string())
     }

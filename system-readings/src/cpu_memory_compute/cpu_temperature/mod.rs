@@ -19,7 +19,7 @@ use uom::si::{
 };
 
 use super::{
-    CPU_FREQ, cpu_core_index,
+    CoreDevice, core_devices,
     cpu_topology::CpuTopology,
     hwmon_temperature_sensors::{ChosenSensors, HwmonChip, LimitKind, TemperatureSensor},
 };
@@ -27,7 +27,9 @@ use crate::{
     PolledSource, Source, SourcePresence,
     blocking_background_work::{Panicked, PreparedOnce, blocking_poll_carrying},
     cpu_memory_compute::temperature_thresholds::{TemperatureThresholds, ThresholdBasis, celsius},
-    system_protocol_clients::sysfs_attribute_reads::{FileReadError, list_dir, read_trimmed},
+    system_protocol_clients::{
+        sysfs_attribute_reads::FileReadError, udev_device_attributes::DeviceAttributes,
+    },
 };
 
 const WARNING_MARGIN_CELSIUS: f64 = 20.0;
@@ -333,19 +335,13 @@ fn throttle_limit(samples: &[TemperatureSample]) -> ThrottleLimit {
 
 fn core_temperatures(overrides: ThresholdOverrides) -> Vec<CoreTemperature> {
     let by_physical_core = physical_core_temperatures();
-    let mut cores: Vec<CoreTemperature> = list_dir(CPU_FREQ)
+    let mut cores: Vec<CoreTemperature> = core_devices()
         .iter()
-        .filter_map(|dir| {
-            let core = cpu_core_index(dir.file_name()?.to_str()?)?;
-            let physical_core: u32 = read_trimmed(dir.join("topology/core_id"))?
-                .parse()
-                .inspect_err(|parse_failure| {
-                    tracing::warn!(dir = %dir.display(), error = %parse_failure, "cpu temperature: invalid core id");
-                })
-                .ok()?;
+        .filter_map(|CoreDevice { core, device }| {
+            let physical_core: u32 = device.parsed_attribute("topology/core_id")?;
             let sample = by_physical_core.get(&physical_core)?;
             Some(CoreTemperature {
-                core,
+                core: *core,
                 temperature: sample.temperature,
                 limit: sample.limit,
                 overrides,

@@ -1,22 +1,23 @@
-use std::{
-    path::{Path, PathBuf},
-    thread,
-    time::Duration,
-};
+use std::{path::PathBuf, thread, time::Duration};
 
-use uom::si::{f64::Power, power::watt};
+use uom::si::{
+    energy::microjoule,
+    f64::{Energy, Power, Time},
+    time::second,
+};
 
 use crate::{
     PolledSource, Source,
     blocking_background_work::blocking_poll,
-    system_protocol_clients::sysfs_attribute_reads::{
-        FileReadError, list_dir, read_i64, read_trimmed,
+    system_protocol_clients::{
+        sysfs_attribute_reads::FileReadError, udev_device_attributes::DeviceAttributes,
+        udev_device_events::subsystem_devices,
     },
 };
 
 const CPU_POWER_POLLING: Duration = Duration::from_secs(3);
 
-const POWERCAP: &str = "/sys/class/powercap";
+const POWERCAP_SUBSYSTEM: &str = "powercap";
 const SAMPLE_GAP: Duration = Duration::from_millis(250);
 
 #[derive(Debug, Clone, PartialEq)]
@@ -53,35 +54,45 @@ impl PolledSource for CpuPower {
 pub(super) struct EnergyCounter {
     pub(super) zone: PathBuf,
     pub(super) name: String,
-    microjoules: i64,
-    wraps_at: i64,
+    consumed: Energy,
+    counter_range: Energy,
 }
 
 impl EnergyCounter {
     pub(super) fn read_all() -> Vec<Self> {
-        list_dir(POWERCAP)
+        subsystem_devices(POWERCAP_SUBSYSTEM)
+            .inspect_err(|enumeration_failure| {
+                tracing::warn!(error = %enumeration_failure, "cpu power: cannot enumerate powercap zones");
+            })
+            .ok()
+            .unwrap_or_default()
             .into_iter()
             .filter(|zone| {
-                zone.file_name()
-                    .and_then(|name| name.to_str())
+                zone.sysname()
+                    .to_str()
                     .is_some_and(|name| name.starts_with("intel-rapl:"))
             })
-            .filter_map(|zone| Self::read(&zone))
+            .filter_map(|zone| {
+                Some(EnergyCounter {
+                    name: zone.attribute_text("name")?,
+                    consumed: Energy::new::<microjoule>(zone.parsed_attribute("energy_uj")?),
+                    counter_range: Energy::new::<microjoule>(
+                        zone.parsed_attribute::<f64>("max_energy_range_uj")? + 1.0,
+                    ),
+                    zone: zone.syspath().to_path_buf(),
+                })
+            })
             .collect()
     }
 
-    pub(super) fn read(zone: &Path) -> Option<Self> {
-        Some(EnergyCounter {
-            zone: zone.to_path_buf(),
-            name: read_trimmed(zone.join("name"))?,
-            microjoules: read_i64(zone.join("energy_uj"))?,
-            wraps_at: read_i64(zone.join("max_energy_range_uj"))?,
-        })
-    }
-
     pub(super) fn draw_since(&self, earlier: &EnergyCounter, gap: Duration) -> Power {
-        let spent = (self.microjoules - earlier.microjoules).rem_euclid(self.wraps_at + 1);
-        Power::new::<watt>(spent as f64 / 1_000_000.0 / gap.as_secs_f64())
+        let counted = self.consumed - earlier.consumed;
+        let spent = if counted < Energy::new::<microjoule>(0.0) {
+            counted + self.counter_range
+        } else {
+            counted
+        };
+        spent / Time::new::<second>(gap.as_secs_f64())
     }
 }
 
@@ -99,6 +110,6 @@ fn read_cpu_power() -> CpuPower {
             })
         })
         .collect();
-    zones.sort_by(|first, second| first.name.cmp(&second.name));
+    zones.sort_by(|earlier_zone, later_zone| earlier_zone.name.cmp(&later_zone.name));
     CpuPower { zones }
 }

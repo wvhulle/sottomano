@@ -9,7 +9,7 @@ use crate::{
     blocking_background_work::blocking_poll,
     system_protocol_clients::{
         sysfs_attribute_reads::FileReadError,
-        sysfs_cgroup_memory::{CGROUP_ROOT, CgroupMemorySample, read_cgroup_memory},
+        sysfs_cgroup_memory::{CgroupMemorySample, cgroup2_root, read_cgroup_memory},
     },
 };
 
@@ -46,16 +46,11 @@ impl PolledSource for LimitedCgroups {
         (): &Self::SourceInputs,
         _poll_state: &mut (),
     ) -> Result<Self, Self::SourceError> {
-        blocking_poll(|| limited_cgroups_under(Path::new(CGROUP_ROOT)))
-            .await
-            .map_err(|read_failure| match read_failure {
-                FileReadError::Unreadable(_)
-                    if !Path::new(CGROUP_ROOT).join("cgroup.controllers").exists() =>
-                {
-                    FileReadError::Missing("cgroup v2 controllers")
-                }
-                read_failure => read_failure,
-            })
+        blocking_poll(|| {
+            let cgroup_root = cgroup2_root().ok_or(FileReadError::NoCgroup2Mount)?;
+            Ok(limited_cgroups_under(&cgroup_root))
+        })
+        .await
     }
 }
 
@@ -113,10 +108,7 @@ fn collect_limited_cgroups(
     }
 }
 
-fn limited_cgroups_under(cgroup_root: &Path) -> Result<LimitedCgroups, FileReadError> {
-    if !cgroup_root.join("cgroup.controllers").exists() {
-        return Err(FileReadError::Unreadable(cgroup_root.display().to_string()));
-    }
+fn limited_cgroups_under(cgroup_root: &Path) -> LimitedCgroups {
     let mut cgroups = Vec::new();
     collect_limited_cgroups(cgroup_root, cgroup_root, CGROUP_SEARCH_DEPTH, &mut cgroups);
     cgroups.sort_by(|first, second| {
@@ -126,5 +118,5 @@ fn limited_cgroups_under(cgroup_root: &Path) -> Result<LimitedCgroups, FileReadE
             .cmp(&first.memory.current)
             .then_with(|| first.cgroup_path.cmp(&second.cgroup_path))
     });
-    Ok(LimitedCgroups { cgroups })
+    LimitedCgroups { cgroups }
 }

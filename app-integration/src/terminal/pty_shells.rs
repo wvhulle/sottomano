@@ -1,7 +1,10 @@
 use std::{fmt, ops::RangeInclusive, path::PathBuf};
 
-use procfs::process::Process as Proc;
-use rustix::{fs::stat as file_status, process::getuid};
+use procfs::process::{FDInfo, FDTarget, Process as Proc};
+use rustix::{
+    fs::{makedev, stat as file_status},
+    process::getuid,
+};
 use sottomano_system_ids::{ProcessId, ProcessParent, UserId};
 
 use super::{ListedTitle, TerminalWindow, TerminalWindowHandle, TerminalWindowKey};
@@ -92,13 +95,28 @@ fn read_shell_session(
     }
     let (tty_major, tty_minor) = stat.tty_nr();
     let pty_number = pseudo_terminal_number(tty_major, tty_minor)?;
-    let pty_path = PathBuf::from(format!("/dev/pts/{pty_number}"));
+    let pty_path = match process.fd_from_fd(0) {
+        Ok(FDInfo {
+            target: FDTarget::Path(standard_input),
+            ..
+        }) => standard_input,
+        Ok(_) => return None,
+        Err(descriptor_failure) => {
+            tracing::debug!(%pid, error = %descriptor_failure, "shell session: standard input unreadable");
+            return None;
+        }
+    };
     let pty_status = file_status(&pty_path)
         .inspect_err(|status_failure| {
             tracing::debug!(%pid, pty_path = %pty_path.display(), error = %status_failure, "shell session");
         })
         .ok()?;
-    if UserId::try_from(pty_status.st_uid) != Ok(our_uid) {
+    let session_terminal = makedev(
+        u32::try_from(tty_major).expect("pty majors are positive"),
+        u32::try_from(tty_minor).expect("tty minors are non-negative"),
+    );
+    if pty_status.st_rdev != session_terminal || UserId::try_from(pty_status.st_uid) != Ok(our_uid)
+    {
         return None;
     }
     Some(ShellSession {

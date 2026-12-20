@@ -1,19 +1,19 @@
 use futures::TryFutureExt;
 
-use crate::{PushPolledSource, PushedSource};
+use crate::{
+    PushPolledSource, PushedSource,
+    system_protocol_clients::udev_device_attributes::DeviceAttributes,
+};
 #[cfg(test)]
 mod upower_battery_reading_tests;
 
-use std::{
-    future::ready,
-    path::{Path, PathBuf},
-    time::Duration,
-};
+use std::{future::ready, time::Duration};
 
 use futures::{
     Stream, StreamExt, TryStreamExt,
     stream::{self, select},
 };
+use udev::Device;
 use uom::si::{
     electric_charge::microampere_hour,
     electric_current::microampere,
@@ -29,15 +29,13 @@ use crate::{
     Source,
     backing_service_availability::Availability,
     blocking_background_work::blocking_poll,
-    host_machine_identity::udev_hardware_identity::{
-        DeviceIdentity, HardwareText, sysfs_attribute,
-    },
+    host_machine_identity::udev_hardware_identity::{DeviceIdentity, HardwareText},
     source_loops::{ChangeTriggerStreams, ChangeWatchFailure},
     system_protocol_clients::{
         dbus_change_signals::{change_triggers, properties_changed_rule},
         dbus_desktop_buses::SystemBus,
-        sysfs_attribute_reads::{FileReadError, parse_field, read_field, read_i64, read_trimmed},
-        udev_device_events::{device_events, subsystem_device_paths},
+        sysfs_attribute_reads::{BatteryAttribute, FileReadError, KernelReportError},
+        udev_device_events::{device_events, subsystem_devices},
     },
 };
 
@@ -140,10 +138,10 @@ impl PushedSource for ChargerSupply {
     ) -> impl Stream<Item = Result<Self, Self::SourceError>> + Send + 'static {
         device_events(POWER_SUPPLY_SUBSYSTEM).triggered_rereads(|| {
             blocking_poll(|| {
-                Ok(subsystem_device_paths(POWER_SUPPLY_SUBSYSTEM)
+                Ok(subsystem_devices(POWER_SUPPLY_SUBSYSTEM)
                     .map_err(|enumeration_failure| FileReadError::Udev(enumeration_failure.kind()))?
                     .iter()
-                    .find_map(|supply| ChargerLimit::read_online_supply(supply))
+                    .find_map(ChargerLimit::read_online_supply)
                     .map_or(ChargerSupply::NoChargerOnline, ChargerSupply::Online))
             })
         })
@@ -162,11 +160,13 @@ impl ChargerLimit {
         self.voltage * self.current
     }
 
-    fn read_online_supply(dir: &Path) -> Option<Self> {
-        let online = read_trimmed(dir.join("online")).is_some_and(|online| online == "1");
+    fn read_online_supply(supply: &Device) -> Option<Self> {
+        let online = supply
+            .attribute_text("online")
+            .is_some_and(|online| online == "1");
         let limit = ChargerLimit {
-            voltage: ElectricPotential::new::<microvolt>(read_i64(dir.join("voltage_max"))? as f64),
-            current: ElectricCurrent::new::<microampere>(read_i64(dir.join("current_max"))? as f64),
+            voltage: ElectricPotential::new::<microvolt>(supply.parsed_attribute("voltage_max")?),
+            current: ElectricCurrent::new::<microampere>(supply.parsed_attribute("current_max")?),
         };
         (online && limit.power() > Power::new::<watt>(0.0)).then_some(limit)
     }
@@ -313,72 +313,80 @@ fn supply_state_changes(system: Connection) -> impl Stream<Item = zbus::Result<(
 }
 
 fn read_battery() -> Result<Battery, FileReadError> {
-    let dir = first_power_supply("BAT").ok_or(FileReadError::NoBattery)?;
+    let battery = first_power_supply("BAT").ok_or(FileReadError::NoBattery)?;
+    let missing = KernelReportError::BatteryAttributeMissing;
     Ok(Battery {
-        status: ChargeStatus::from(read_field(&dir.join("status"))?.as_str()),
-        capacity: Ratio::new::<percent>(parse_field(&dir.join("capacity"))?),
-        energy: energy(&dir, "energy_now", "charge_now")?,
-        energy_full: energy(&dir, "energy_full", "charge_full")?,
-        power: power(&dir)?,
-        charge_limit: read_i64(dir.join("charge_control_end_threshold"))
-            .map_or(Ratio::new::<ratio>(1.0), |limit| {
-                Ratio::new::<percent>(limit as f64)
-            }),
-        charge_behaviour: read_trimmed(dir.join("charge_behaviour"))
+        status: ChargeStatus::from(
+            battery
+                .attribute_text("status")
+                .ok_or(missing(BatteryAttribute::Status))?
+                .as_str(),
+        ),
+        capacity: Ratio::new::<percent>(
+            battery
+                .parsed_attribute("capacity")
+                .ok_or(missing(BatteryAttribute::Capacity))?,
+        ),
+        energy: energy(&battery, "energy_now", "charge_now")
+            .ok_or(missing(BatteryAttribute::Energy))?,
+        energy_full: energy(&battery, "energy_full", "charge_full")
+            .ok_or(missing(BatteryAttribute::EnergyFull))?,
+        power: power(&battery).ok_or(missing(BatteryAttribute::Power))?,
+        charge_limit: battery
+            .parsed_attribute::<f64>("charge_control_end_threshold")
+            .map_or(Ratio::new::<ratio>(1.0), Ratio::new::<percent>),
+        charge_behaviour: battery
+            .attribute_text("charge_behaviour")
             .and_then(|choices| ChargeBehaviour::selected_in(&choices))
             .unwrap_or(ChargeBehaviour::Auto),
-        serial: read_trimmed(dir.join("serial_number")).unwrap_or_default(),
-        identity: DeviceIdentity::read_power_supply(&dir),
-        technology: sysfs_attribute(dir.join("technology")),
+        serial: battery.attribute_text("serial_number").unwrap_or_default(),
+        identity: DeviceIdentity::read_power_supply(&battery),
+        technology: battery.hardware_text("technology"),
     })
 }
 
-fn voltage(dir: &Path) -> Option<ElectricPotential> {
-    Some(ElectricPotential::new::<microvolt>(
-        read_i64(dir.join("voltage_now"))? as f64,
-    ))
+fn voltage(supply: &Device) -> Option<ElectricPotential> {
+    supply
+        .parsed_attribute("voltage_now")
+        .map(ElectricPotential::new::<microvolt>)
 }
 
-fn unreadable(dir: &Path, file: &str) -> FileReadError {
-    FileReadError::Unreadable(dir.join(file).display().to_string())
-}
-
-fn energy(dir: &Path, energy_file: &str, charge_file: &str) -> Result<Energy, FileReadError> {
-    read_i64(dir.join(energy_file))
-        .map(|uwh| Energy::new::<microwatt_hour>(uwh as f64))
+fn energy(supply: &Device, energy_attribute: &str, charge_attribute: &str) -> Option<Energy> {
+    supply
+        .parsed_attribute(energy_attribute)
+        .map(Energy::new::<microwatt_hour>)
         .or_else(|| {
             let charge =
-                ElectricCharge::new::<microampere_hour>(read_i64(dir.join(charge_file))? as f64);
-            Some(charge * voltage(dir)?)
+                ElectricCharge::new::<microampere_hour>(supply.parsed_attribute(charge_attribute)?);
+            Some(charge * voltage(supply)?)
         })
-        .ok_or_else(|| unreadable(dir, energy_file))
 }
 
-fn power(dir: &Path) -> Result<Power, FileReadError> {
-    read_i64(dir.join("power_now"))
-        .map(|uw| Power::new::<microwatt>(uw as f64))
+fn power(supply: &Device) -> Option<Power> {
+    supply
+        .parsed_attribute("power_now")
+        .map(Power::new::<microwatt>)
         .or_else(|| {
             let current =
-                ElectricCurrent::new::<microampere>(read_i64(dir.join("current_now"))? as f64);
-            Some(current * voltage(dir)?)
+                ElectricCurrent::new::<microampere>(supply.parsed_attribute("current_now")?);
+            Some(current * voltage(supply)?)
         })
         .map(Power::abs)
-        .ok_or_else(|| unreadable(dir, "power_now"))
 }
 
 const POWER_SUPPLY_SUBSYSTEM: &str = "power_supply";
 
-fn first_power_supply(prefix: &str) -> Option<PathBuf> {
-    subsystem_device_paths(POWER_SUPPLY_SUBSYSTEM)
+fn first_power_supply(prefix: &str) -> Option<Device> {
+    subsystem_devices(POWER_SUPPLY_SUBSYSTEM)
         .inspect_err(|enumeration_failure| {
             tracing::warn!(error = %enumeration_failure, "power supplies: udev enumeration failed");
         })
         .ok()?
         .into_iter()
-        .find(|supply_path| {
-            supply_path
-                .file_name()
-                .and_then(|file_name| file_name.to_str())
-                .is_some_and(|file_name| file_name.starts_with(prefix))
+        .find(|supply| {
+            supply
+                .sysname()
+                .to_str()
+                .is_some_and(|supply_name| supply_name.starts_with(prefix))
         })
 }

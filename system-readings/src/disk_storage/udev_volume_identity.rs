@@ -30,7 +30,8 @@ impl VolumeIdentity {
     pub fn read_first_identified(devices: &[KernelDevice]) -> Self {
         devices
             .iter()
-            .map(|device| Self::from(&UdevProperties::from(device.sysfs_dir().as_path())))
+            .filter_map(KernelDevice::device)
+            .map(|device| Self::from(&UdevProperties::from(&device)))
             .find(|identity| !identity.properties.is_empty())
             .unwrap_or_default()
     }

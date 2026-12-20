@@ -1,6 +1,7 @@
-use std::{collections::HashMap, path::Path, time::Duration};
+use std::{collections::HashMap, time::Duration};
 
 use futures::{Stream, StreamExt, TryFutureExt};
+use udev::Device;
 use zbus::{
     Connection, OwnedObjectPath,
     fdo::{ManagedObjects, ObjectManagerProxy},
@@ -19,7 +20,7 @@ use crate::{
     system_protocol_clients::{
         dbus_change_signals::object_manager_changes,
         dbus_desktop_buses::{BusReadError, Properties, SystemBus, name_owned, prop},
-        sysfs_attribute_reads::read_trimmed,
+        udev_device_attributes::DeviceAttributes,
     },
 };
 
@@ -30,7 +31,6 @@ const ROOT: &str = "/";
 const ADAPTER: &str = "org.bluez.Adapter1";
 const DEVICE: &str = "org.bluez.Device1";
 const BATTERY: &str = "org.bluez.Battery1";
-const BLUETOOTH_CLASS_DIRECTORY: &str = "/sys/class/bluetooth";
 const PERIPHERAL_BATTERY_RECHECK: Duration = Duration::from_secs(60);
 
 #[proxy(interface = "org.bluez.Adapter1", default_service = "org.bluez")]
@@ -112,13 +112,23 @@ impl AdapterPlacement {
 
 impl From<&str> for AdapterPlacement {
     fn from(controller_name: &str) -> Self {
-        let device = Path::new(BLUETOOTH_CLASS_DIRECTORY)
-            .join(controller_name)
-            .join("device");
-        match read_trimmed(device.join("../removable")).as_deref() {
+        let Some(device) =
+            Device::from_subsystem_sysname("bluetooth".to_owned(), controller_name.to_owned())
+                .inspect_err(|lookup_failure| {
+                    tracing::debug!(%controller_name, error = %lookup_failure, "bluetooth: controller device not found");
+                })
+                .ok()
+                .and_then(|controller| controller.parent())
+        else {
+            return AdapterPlacement::Unknown;
+        };
+        let removable = device
+            .parent()
+            .and_then(|bus_device| bus_device.attribute_text("removable"));
+        match removable.as_deref() {
             Some("fixed") => AdapterPlacement::BuiltIn,
             Some("removable") => AdapterPlacement::PluggedIn,
-            _ if device.join("vendor").exists() => AdapterPlacement::BuiltIn,
+            _ if device.attribute_value("vendor").is_some() => AdapterPlacement::BuiltIn,
             _ => AdapterPlacement::Unknown,
         }
     }

@@ -1,8 +1,8 @@
-use std::path::Path;
-
-use super::CPU_FREQ;
-use crate::system_protocol_clients::sysfs_attribute_reads::read_trimmed;
+use super::cpu_root_device;
+use crate::system_protocol_clients::udev_device_attributes::DeviceAttributes;
 
 pub(super) fn turbo_enabled() -> Option<bool> {
-    read_trimmed(Path::new(CPU_FREQ).join("intel_pstate/no_turbo")).map(|no_turbo| no_turbo != "1")
+    cpu_root_device()?
+        .attribute_text("intel_pstate/no_turbo")
+        .map(|no_turbo| no_turbo != "1")
 }

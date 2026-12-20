@@ -18,7 +18,7 @@ use crate::{
     system_protocol_clients::{
         inotify_directory_changes::{WatchTarget, changes},
         sysfs_attribute_reads::FileReadError,
-        sysfs_cgroup_memory::{CGROUP_ROOT, read_cgroup_memory},
+        sysfs_cgroup_memory::{cgroup2_root, read_cgroup_memory},
     },
 };
 
@@ -60,22 +60,20 @@ impl PushedSource for LxcProbe {
     fn pushed_values(
         (): Self::SourceInputs,
     ) -> impl Stream<Item = Result<Self, Self::SourceError>> + Send + 'static {
-        changes(vec![
-            WatchTarget::EntriesOf(Path::new(DEFAULT_LXC_PATH).to_path_buf()),
-            WatchTarget::EntriesOf(Path::new(CGROUP_ROOT).to_path_buf()),
-        ])
-        .triggered_rereads(|| {
-            ready(Ok(counted_lxc_containers(
-                Path::new(DEFAULT_LXC_PATH),
-                Path::new(CGROUP_ROOT),
-            )))
-        })
+        changes(
+            [Path::new(DEFAULT_LXC_PATH).to_path_buf()]
+                .into_iter()
+                .chain(cgroup2_root())
+                .map(WatchTarget::EntriesOf)
+                .collect(),
+        )
+        .triggered_rereads(|| ready(Ok(counted_lxc_containers(Path::new(DEFAULT_LXC_PATH)))))
     }
 }
 
-fn counted_lxc_containers(lxc_path: &Path, cgroup_root: &Path) -> LxcProbe {
+fn counted_lxc_containers(lxc_path: &Path) -> LxcProbe {
     LxcProbe {
-        running_count: running_payload_cgroups(cgroup_root)
+        running_count: running_payload_cgroups()
             .keys()
             .filter(|container_name| !EXCLUDED_CONTAINERS.contains(&container_name.as_str()))
             .count(),
@@ -108,21 +106,12 @@ impl PolledSource for FamilyListings<LxcContainerListing> {
         (): &Self::SourceInputs,
         _poll_state: &mut (),
     ) -> Result<Self, Self::SourceError> {
-        blocking_poll(move || {
-            Ok(named_lxc_containers(
-                Path::new(DEFAULT_LXC_PATH),
-                Path::new(CGROUP_ROOT),
-            ))
-        })
-        .await
+        blocking_poll(move || Ok(named_lxc_containers(Path::new(DEFAULT_LXC_PATH)))).await
     }
 }
 
-fn named_lxc_containers(
-    lxc_path: &Path,
-    cgroup_root: &Path,
-) -> FamilyListings<LxcContainerListing> {
-    let running_cgroups = running_payload_cgroups(cgroup_root);
+fn named_lxc_containers(lxc_path: &Path) -> FamilyListings<LxcContainerListing> {
+    let running_cgroups = running_payload_cgroups();
     let config_paths = configured_container_directories(lxc_path);
     let listings = running_cgroups
         .keys()
@@ -159,13 +148,7 @@ impl PolledSource for FamilyDetails<LxcContainer> {
         (): &Self::SourceInputs,
         _poll_state: &mut (),
     ) -> Result<Self, Self::SourceError> {
-        blocking_poll(move || {
-            Ok(listed_containers(
-                Path::new(DEFAULT_LXC_PATH),
-                Path::new(CGROUP_ROOT),
-            ))
-        })
-        .await
+        blocking_poll(move || Ok(listed_containers(Path::new(DEFAULT_LXC_PATH)))).await
     }
 }
 
@@ -178,8 +161,11 @@ fn configured_addresses_in(config_text: &str) -> Vec<String> {
         .collect()
 }
 
-fn running_payload_cgroups(cgroup_root: &Path) -> BTreeMap<String, PathBuf> {
-    fs::read_dir(cgroup_root)
+fn running_payload_cgroups() -> BTreeMap<String, PathBuf> {
+    let Some(cgroup_root) = cgroup2_root() else {
+        return BTreeMap::new();
+    };
+    fs::read_dir(&cgroup_root)
         .into_iter()
         .flatten()
         .filter_map(|listed_entry| {
@@ -218,8 +204,8 @@ fn configured_container_directories(lxc_path: &Path) -> BTreeMap<String, PathBuf
         .collect()
 }
 
-fn listed_containers(lxc_path: &Path, cgroup_root: &Path) -> FamilyDetails<LxcContainer> {
-    let mut running_cgroups = running_payload_cgroups(cgroup_root);
+fn listed_containers(lxc_path: &Path) -> FamilyDetails<LxcContainer> {
+    let mut running_cgroups = running_payload_cgroups();
     let mut config_paths = configured_container_directories(lxc_path);
     let container_names: Vec<String> = running_cgroups
         .keys()

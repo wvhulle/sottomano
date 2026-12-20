@@ -2,6 +2,7 @@ use std::{path::Path, time::Duration};
 
 use bytesize::ByteSize;
 use futures::{Stream, StreamExt, TryFutureExt, TryStreamExt, stream};
+use udev::Device;
 use zbus::{Connection, OwnedObjectPath, proxy, proxy::CacheProperties};
 
 use super::{
@@ -9,8 +10,11 @@ use super::{
     PortableMediaDevices,
 };
 use crate::{
-    host_machine_identity::udev_hardware_identity::{HardwareText, sysfs_attribute},
-    system_protocol_clients::dbus_change_signals::{change_triggers, properties_changed_rule},
+    host_machine_identity::udev_hardware_identity::HardwareText,
+    system_protocol_clients::{
+        dbus_change_signals::{change_triggers, properties_changed_rule},
+        udev_device_attributes::DeviceAttributes,
+    },
 };
 
 const KMTP_STORAGE_INTERFACE: &str = "org.kde.kmtp.Storage";
@@ -119,10 +123,16 @@ async fn read_daemon_device(
         .buffered(BUS_READS_IN_FLIGHT)
         .try_collect()
         .await?;
-    let instance_key = match udi
-        .strip_prefix(SOLID_UDEV_PREFIX)
-        .map(|sysfs_device| sysfs_attribute(Path::new(sysfs_device).join("serial")))
-    {
+    let instance_key = match udi.strip_prefix(SOLID_UDEV_PREFIX).map(|sysfs_device| {
+        Device::from_syspath(Path::new(sysfs_device))
+            .inspect_err(|lookup_failure| {
+                tracing::debug!(%sysfs_device, error = %lookup_failure, "mtp: usb device not found");
+            })
+            .ok()
+            .map_or(HardwareText::Unreported, |device| {
+                device.hardware_text("serial")
+            })
+    }) {
         Some(HardwareText::Reported(usb_serial)) => usb_serial,
         Some(HardwareText::Unreported) | None => name.clone(),
     };

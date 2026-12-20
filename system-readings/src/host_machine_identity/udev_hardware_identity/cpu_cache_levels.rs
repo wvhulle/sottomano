@@ -1,14 +1,16 @@
 use std::{
     collections::HashSet,
     fmt::{Display, Formatter, Result as FmtResult},
-    fs,
-    path::Path,
     str::FromStr,
 };
 
 use bytesize::ByteSize;
+use udev::Device;
 
-const CPU_DEVICES: &str = "/sys/devices/system/cpu";
+use crate::{
+    cpu_memory_compute::{CoreDevice, core_devices},
+    system_protocol_clients::udev_device_attributes::DeviceAttributes,
+};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum CacheKind {
@@ -58,30 +60,15 @@ pub(super) struct CacheInstance {
 }
 
 impl CacheInstance {
-    fn read(index: &Path) -> Option<Self> {
-        let text = |name: &str| {
-            let attribute_path = index.join(name);
-            let raw = fs::read_to_string(&attribute_path)
-                .inspect_err(|read_failure| {
-                    tracing::debug!(attribute_path = %attribute_path.display(), error = %read_failure, "cpu caches: cannot read");
-                })
-                .ok()?;
-            Some(raw.trim().to_owned())
-        };
-        let number = |name: &str| {
-            let number_text = text(name)?;
-            number_text
-                .parse::<u64>()
-                .inspect_err(|parse_failure| {
-                    tracing::warn!(%name, ?number_text, index = %index.display(), error = %parse_failure, "cpu caches: invalid");
-                })
-                .ok()
-        };
+    fn read(core: &Device, index: u32) -> Option<Self> {
+        let attribute = |name: &str| format!("cache/index{index}/{name}");
+        let text = |name: &str| core.attribute_text(&attribute(name));
+        let number = |name: &str| core.parsed_attribute::<u64>(&attribute(name));
         Some(CacheInstance {
             position: CachePosition {
                 level: u8::try_from(number("level")?)
                     .inspect_err(|conversion_failure| {
-                        tracing::warn!(index = %index.display(), error = %conversion_failure, "cpu caches: cache level out of range");
+                        tracing::warn!(core = %core.syspath().display(), %index, error = %conversion_failure, "cpu caches: cache level out of range");
                     })
                     .ok()?,
                 kind: text("type")?
@@ -132,36 +119,18 @@ impl From<&[CacheInstance]> for CacheLevel {
 }
 
 pub(super) fn cache_levels() -> Vec<CacheLevel> {
-    let instances = fs::read_dir(CPU_DEVICES)
-        .inspect_err(|listing_failure| {
-            tracing::warn!(%CPU_DEVICES, error = %listing_failure, "cpu caches: cannot list");
-        })
+    let instances = core_devices()
         .into_iter()
-        .flatten()
-        .filter_map(|cpu_entry| {
-            cpu_entry
-                .inspect_err(|entry_failure| {
-                    tracing::debug!(%CPU_DEVICES, error = %entry_failure, "cpu caches: skipping unreadable entry");
+        .flat_map(|CoreDevice { device, .. }| {
+            (0u32..)
+                .map_while(|index| {
+                    device
+                        .attribute_text(&format!("cache/index{index}/level"))
+                        .map(|_| CacheInstance::read(&device, index))
                 })
-                .ok()
-        })
-        .filter_map(|cpu| {
-            let cache_directory = cpu.path().join("cache");
-            fs::read_dir(&cache_directory)
-                .inspect_err(|listing_failure| {
-                    tracing::debug!(cache_directory = %cache_directory.display(), error = %listing_failure, "cpu caches: cannot list");
-                })
-                .ok()
-        })
-        .flatten()
-        .filter_map(|index_entry| {
-            index_entry
-                .inspect_err(|entry_failure| {
-                    tracing::debug!(error = %entry_failure, "cpu caches: skipping unreadable cache entry");
-                })
-                .ok()
-        })
-        .filter_map(|index| CacheInstance::read(&index.path()));
+                .flatten()
+                .collect::<Vec<CacheInstance>>()
+        });
     grouped_cache_levels(instances)
 }
 

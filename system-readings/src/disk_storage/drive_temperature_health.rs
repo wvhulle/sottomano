@@ -1,4 +1,4 @@
-use std::{path::Path, time::Duration};
+use std::time::Duration;
 
 use sottomano_toml_config::{
     panel_menus::hardware_menu::temperature_sensors::{
@@ -6,6 +6,7 @@ use sottomano_toml_config::{
     },
     severity::Severity,
 };
+use udev::Device;
 use uom::si::f64::ThermodynamicTemperature;
 
 use super::{
@@ -30,7 +31,6 @@ use crate::{
 const DRIVE_HEALTH_POLLING: Duration = Duration::from_secs(60);
 
 const COMPOSITE_LABEL: &str = "Composite";
-const DRIVETEMP_MODULE: &str = "/sys/module/drivetemp";
 const UNREPORTED_WARNING_CELSIUS: f64 = 60.0;
 const UNREPORTED_CRITICAL_CELSIUS: f64 = 70.0;
 
@@ -145,7 +145,7 @@ impl PolledSource for DriveHealth {
 
 fn read_drive_health(inputs: &DriveHealthInputs) -> Result<DriveHealth, FileReadError> {
     let disk = &inputs.disk;
-    let controller = disk.sysfs_dir().join("device");
+    let controller = disk.device().and_then(|device| device.parent());
     let discovery = BlockFilesystemDiscovery::read_mountinfo()?;
     let sensor_choice = if discovery.root_disks().contains(disk) {
         inputs.sensor.sensor.clone()
@@ -163,9 +163,21 @@ fn read_drive_health(inputs: &DriveHealthInputs) -> Result<DriveHealth, FileRead
         .collect();
     Ok(DriveHealth {
         device_name: disk.name.clone(),
-        identity: DeviceIdentity::read_drive_controller(&controller),
-        pci_vendor: pci_parent_vendor(&controller),
-        temperature: DriveTemperature::read(&sensor_choice, disk, &controller),
+        identity: controller
+            .as_ref()
+            .map(DeviceIdentity::read_drive_controller)
+            .unwrap_or_default(),
+        pci_vendor: controller
+            .as_ref()
+            .map_or(ParentPciVendor::Unidentified, pci_parent_vendor),
+        temperature: DriveTemperature::read(
+            &sensor_choice,
+            disk,
+            controller
+                .as_ref()
+                .map(HwmonChip::device_chips)
+                .unwrap_or_default(),
+        ),
         overrides: inputs.sensor.overrides(),
         errors,
     })
@@ -193,9 +205,9 @@ fn errors_on_disk(
 }
 
 impl DriveTemperature {
-    fn read(choice: &SensorChoice, disk: &KernelDevice, controller: &Path) -> Self {
+    fn read(choice: &SensorChoice, disk: &KernelDevice, controller_chips: Vec<HwmonChip>) -> Self {
         let candidates = match choice {
-            SensorChoice::Automatic => HwmonChip::device_chips(controller)
+            SensorChoice::Automatic => controller_chips
                 .into_iter()
                 .map(|chip| ChosenSensors {
                     sensors: chip.temperature_sensors(),
@@ -233,7 +245,9 @@ impl DriveTemperature {
 impl MissingSensor {
     fn diagnose_disk(disk: &KernelDevice) -> Self {
         let is_scsi_disk = disk.name.starts_with("sd");
-        if is_scsi_disk && !Path::new(DRIVETEMP_MODULE).exists() {
+        if is_scsi_disk
+            && Device::from_subsystem_sysname("module".to_owned(), "drivetemp".to_owned()).is_err()
+        {
             MissingSensor::DrivetempNotLoaded
         } else {
             MissingSensor::NotExposed

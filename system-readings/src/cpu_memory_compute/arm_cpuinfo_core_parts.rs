@@ -2,8 +2,8 @@ use std::collections::HashMap;
 
 use procfs::{CpuInfo, Current};
 
-use super::{CPU_FREQ, cpu_topology::CoreDesign};
-use crate::system_protocol_clients::sysfs_attribute_reads::read_trimmed;
+use super::{core_device, cpu_topology::CoreDesign};
+use crate::system_protocol_clients::udev_device_attributes::DeviceAttributes;
 
 pub(super) fn read() -> Option<HashMap<u32, CoreDesign>> {
     let cpuinfo = CpuInfo::current()
@@ -39,15 +39,9 @@ struct CorePart {
 
 impl CorePart {
     fn design_with_capacity(&self) -> Option<CoreDesign> {
-        let capacity = read_trimmed(format!("{CPU_FREQ}/cpu{}/cpu_capacity", self.core))?;
         Some(CoreDesign::ArmCorePart {
             part: self.part.clone(),
-            capacity: capacity
-                .parse()
-                .inspect_err(|parse_failure| {
-                    tracing::warn!(?capacity, core = %self.core, error = %parse_failure, "arm core parts: invalid capacity of cpu");
-                })
-                .ok()?,
+            capacity: core_device(self.core)?.parsed_attribute("cpu_capacity")?,
         })
     }
 }

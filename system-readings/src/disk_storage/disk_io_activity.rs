@@ -12,7 +12,10 @@ use super::block_filesystem_mounts::KernelDevice;
 use crate::{
     PolledSource, Source,
     restarting_counters::count_since_counter_restart,
-    system_protocol_clients::sysfs_attribute_reads::{FileReadError, read_field, unparsable_file},
+    system_protocol_clients::{
+        sysfs_attribute_reads::{FileReadError, KernelReportError},
+        udev_device_attributes::DeviceAttributes,
+    },
 };
 
 const DISK_ACTIVITY_POLLING: Duration = SAMPLE_INTERVAL;
@@ -85,10 +88,14 @@ struct CounterSample {
 
 impl CounterSample {
     fn take(disk: &KernelDevice) -> Result<Self, FileReadError> {
-        let stat = disk.sysfs_dir().join("stat");
-        let line = read_field(&stat)?;
+        let line = disk
+            .device()
+            .ok_or(KernelReportError::BlockDeviceAbsent)?
+            .attribute_text("stat")
+            .ok_or(KernelReportError::BlockCountersUnreadable)?;
         Ok(CounterSample {
-            counters: BlockCounters::parse(&line).ok_or_else(|| unparsable_file(&stat))?,
+            counters: BlockCounters::parse(&line)
+                .ok_or(KernelReportError::BlockCountersUnreadable)?,
             disk: disk.name.clone(),
             at: Instant::now(),
         })

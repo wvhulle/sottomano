@@ -1,4 +1,4 @@
-use std::{path::Path, time::Instant};
+use std::time::Instant;
 
 use uom::si::{
     f64::{Ratio, Time},
@@ -6,8 +6,8 @@ use uom::si::{
     time::{microsecond, second},
 };
 
-use super::{CPU_FREQ, cpu_core_index};
-use crate::system_protocol_clients::sysfs_attribute_reads::{list_dir, read_i64};
+use super::{CoreDevice, core_devices};
+use crate::system_protocol_clients::udev_device_attributes::DeviceAttributes;
 
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct CoreDeepIdle {
@@ -62,28 +62,18 @@ impl IdleSnapshot {
 }
 
 fn deepest_idle_times() -> Vec<CoreIdleTime> {
-    list_dir(CPU_FREQ)
+    core_devices()
         .iter()
-        .filter_map(|dir| {
-            let core = cpu_core_index(dir.file_name()?.to_str()?)?;
-            let deepest = list_dir(dir.join("cpuidle"))
-                .into_iter()
-                .max_by_key(|state| idle_state_index(state))?;
-            let microseconds = read_i64(deepest.join("time"))?;
+        .filter_map(|CoreDevice { core, device }| {
+            let deepest_microseconds = (0u32..)
+                .map_while(|state| {
+                    device.parsed_attribute::<f64>(&format!("cpuidle/state{state}/time"))
+                })
+                .last()?;
             Some(CoreIdleTime {
-                core,
-                time: Time::new::<microsecond>(microseconds as f64),
+                core: *core,
+                time: Time::new::<microsecond>(deepest_microseconds),
             })
         })
         .collect()
-}
-
-fn idle_state_index(state: &Path) -> Option<u32> {
-    let index_digits = state.file_name()?.to_str()?.strip_prefix("state")?;
-    index_digits
-        .parse()
-        .inspect_err(|parse_failure| {
-            tracing::warn!(state = %state.display(), error = %parse_failure, "cpu idle: invalid idle state index");
-        })
-        .ok()
 }

@@ -1,16 +1,20 @@
-use std::{fmt, path::PathBuf, str::FromStr};
+use std::{fmt, str::FromStr};
 
 use futures::{Stream, StreamExt, stream};
+use udev::{Device, Enumerator};
 
 use crate::{
     ReadOnceSource, Source,
     backing_service_availability::Availability,
     blocking_background_work::blocking_poll,
-    system_protocol_clients::sysfs_attribute_reads::{FileReadError, list_dir, read_trimmed},
+    system_protocol_clients::{
+        sysfs_attribute_reads::{FileReadError, KernelReportError},
+        udev_device_attributes::DeviceAttributes,
+    },
 };
 
-pub const X3D_VCACHE_DRIVER: &str = "/sys/bus/platform/drivers/amd_x3d_vcache";
-pub const MODE_FILE: &str = "amd_x3d_mode";
+const X3D_VCACHE_DRIVER: &str = "amd_x3d_vcache";
+pub const MODE_ATTRIBUTE: &str = "amd_x3d_mode";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum X3dCachePreference {
@@ -61,19 +65,29 @@ impl X3dCachePreference {
     }
 
     #[must_use]
-    pub fn mode_file() -> Option<PathBuf> {
-        list_dir(X3D_VCACHE_DRIVER)
+    pub fn mode_device() -> Option<Device> {
+        let vcache_devices = Enumerator::new().and_then(|mut enumerator| {
+            enumerator.match_subsystem("platform")?;
+            enumerator.match_property("DRIVER", X3D_VCACHE_DRIVER)?;
+            Ok(enumerator.scan_devices()?.collect::<Vec<Device>>())
+        });
+        vcache_devices
+            .inspect_err(|enumeration_failure| {
+                tracing::debug!(error = %enumeration_failure, "x3d: cannot enumerate vcache devices");
+            })
+            .ok()?
             .into_iter()
-            .map(|device| device.join(MODE_FILE))
-            .find(|mode| mode.exists())
+            .find(|device| device.attribute_value(MODE_ATTRIBUTE).is_some())
     }
 
     fn read() -> Result<Self, FileReadError> {
-        let mode_file = Self::mode_file()
-            .ok_or_else(|| FileReadError::Unreadable(X3D_VCACHE_DRIVER.to_owned()))?;
-        let mode = read_trimmed(&mode_file)
-            .ok_or_else(|| FileReadError::Unreadable(mode_file.display().to_string()))?;
-        mode.parse().map_err(|_| FileReadError::Unparsable(mode))
+        let mode_device = Self::mode_device().ok_or(KernelReportError::X3dCacheModeAbsent)?;
+        let mode = mode_device
+            .attribute_text(MODE_ATTRIBUTE)
+            .ok_or(KernelReportError::X3dCacheModeAbsent)?;
+        Ok(mode
+            .parse()
+            .map_err(|_| KernelReportError::X3dCacheModeUnknown)?)
     }
 }
 
@@ -87,7 +101,7 @@ impl Source for X3dCachePreference {
         (): &Self::SourceInputs,
     ) -> impl Stream<Item = Result<(), Self::SourceError>> + Send + 'static + use<> {
         let exposed = async {
-            match Self::mode_file() {
+            match Self::mode_device() {
                 Some(_) => Availability::Available,
                 None => Availability::Unavailable,
             }

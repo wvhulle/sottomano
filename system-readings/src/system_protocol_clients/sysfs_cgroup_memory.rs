@@ -7,7 +7,24 @@ use bytesize::ByteSize;
 use procfs::process::Process;
 use sottomano_system_ids::ProcessId;
 
-pub const CGROUP_ROOT: &str = "/sys/fs/cgroup";
+const CGROUP2_FILESYSTEM: &str = "cgroup2";
+
+#[must_use]
+pub fn cgroup2_root() -> Option<PathBuf> {
+    let mounts = Process::myself()
+        .and_then(|process| process.mountinfo())
+        .inspect_err(|mountinfo_failure| {
+            tracing::warn!(error = %mountinfo_failure, "cgroups: cannot read own mounts");
+        })
+        .ok()?;
+    let cgroup2_mount = mounts
+        .into_iter()
+        .find(|mount| mount.fs_type == CGROUP2_FILESYSTEM);
+    if cgroup2_mount.is_none() {
+        tracing::debug!("cgroups: no cgroup2 filesystem is mounted");
+    }
+    cgroup2_mount.map(|mount| mount.mount_point)
+}
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum MemoryBound {
@@ -196,7 +213,7 @@ pub fn cgroup_directory_of_process(pid: ProcessId) -> Option<PathBuf> {
     let unified_cgroup = cgroups
         .into_iter()
         .find(|cgroup| cgroup.hierarchy == 0 && cgroup.controllers.is_empty())?;
-    Some(Path::new(CGROUP_ROOT).join(unified_cgroup.pathname.trim_start_matches('/')))
+    Some(cgroup2_root()?.join(unified_cgroup.pathname.trim_start_matches('/')))
 }
 
 #[must_use]

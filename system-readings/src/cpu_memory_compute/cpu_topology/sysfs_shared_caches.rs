@@ -1,12 +1,11 @@
-use std::{fs, path::Path};
-
+use udev::Device;
 use uom::si::{
     f64::Information,
     information::{kibibyte, mebibyte},
 };
 
 use super::cpulist;
-use crate::system_protocol_clients::sysfs_attribute_reads::read_trimmed;
+use crate::system_protocol_clients::udev_device_attributes::DeviceAttributes;
 
 #[derive(Debug, Clone, PartialEq)]
 pub(super) enum LastLevelCache {
@@ -22,39 +21,25 @@ pub(super) struct SharedCache {
 }
 
 impl SharedCache {
-    pub(super) fn read_last_level(cpu_directory: &Path) -> LastLevelCache {
-        let Ok(cache_entries) =
-            fs::read_dir(cpu_directory.join("cache")).inspect_err(|listing_failure| {
-                tracing::debug!(cpu_directory = %cpu_directory.display(), error = %listing_failure, "cpu topology: cannot list caches");
+    pub(super) fn read_last_level(core: &Device) -> LastLevelCache {
+        (0u32..)
+            .map_while(|index| {
+                let attribute = |name: &str| format!("cache/index{index}/{name}");
+                let level = core.parsed_attribute(&attribute("level"))?;
+                Some(
+                    core.attribute_text(&attribute("size"))
+                        .and_then(|size_text| parse_cache_size(&size_text))
+                        .zip(core.attribute_text(&attribute("shared_cpu_list")))
+                        .map(|(size, sharing_list)| SharedCache {
+                            level,
+                            size,
+                            sharing_cpus: cpulist(&sharing_list).collect(),
+                        }),
+                )
             })
-        else {
-            return LastLevelCache::NotExposed;
-        };
-        cache_entries
-            .filter_map(|cache_entry| {
-                cache_entry
-                    .inspect_err(|entry_failure| {
-                        tracing::debug!(cpu_directory = %cpu_directory.display(), error = %entry_failure, "cpu topology: skipping unreadable cache entry");
-                    })
-                    .ok()
-            })
-            .filter_map(|index| Self::read(&index.path()))
+            .flatten()
             .max_by_key(|cache| cache.level)
             .map_or(LastLevelCache::NotExposed, LastLevelCache::Shared)
-    }
-
-    fn read(index_directory: &Path) -> Option<Self> {
-        Some(SharedCache {
-            level: read_trimmed(index_directory.join("level"))?
-                .parse()
-                .inspect_err(|parse_failure| {
-                    tracing::warn!(index_directory = %index_directory.display(), error = %parse_failure, "cpu topology: invalid cache level");
-                })
-                .ok()?,
-            size: parse_cache_size(&read_trimmed(index_directory.join("size"))?)?,
-            sharing_cpus: cpulist(&read_trimmed(index_directory.join("shared_cpu_list"))?)
-                .collect(),
-        })
     }
 }
 

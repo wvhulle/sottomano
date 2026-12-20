@@ -43,6 +43,8 @@ pub enum FileReadError {
     Udev(io::ErrorKind),
     #[error("no battery power supply")]
     NoBattery,
+    #[error("no cgroup2 filesystem is mounted")]
+    NoCgroup2Mount,
     #[error("read panicked")]
     Panicked,
 }
@@ -86,6 +88,43 @@ pub enum KernelReportError {
         stat_cpus: usize,
         cpuinfo_cpus: usize,
     },
+    #[error("no amd_l3 performance monitoring unit")]
+    L3PmuAbsent,
+    #[error("no cpu frequency reported")]
+    CpuFrequenciesAbsent,
+    #[error("block device is gone")]
+    BlockDeviceAbsent,
+    #[error("block device reports no size")]
+    BlockSizeUnreported,
+    #[error("block device reports no readable io counters")]
+    BlockCountersUnreadable,
+    #[error("battery reports no {0}")]
+    BatteryAttributeMissing(BatteryAttribute),
+    #[error("no amd_x3d_vcache device exposes a cache mode")]
+    X3dCacheModeAbsent,
+    #[error("amd_x3d_vcache reports an unknown cache mode")]
+    X3dCacheModeUnknown,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum BatteryAttribute {
+    Status,
+    Capacity,
+    Energy,
+    EnergyFull,
+    Power,
+}
+
+impl Display for BatteryAttribute {
+    fn fmt(&self, formatter: &mut Formatter<'_>) -> FmtResult {
+        formatter.write_str(match self {
+            BatteryAttribute::Status => "status",
+            BatteryAttribute::Capacity => "capacity",
+            BatteryAttribute::Energy => "energy",
+            BatteryAttribute::EnergyFull => "full energy",
+            BatteryAttribute::Power => "power",
+        })
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -233,7 +272,7 @@ pub fn uevent_field(uevent: &Path, field: &str) -> Option<String> {
 impl From<FileReadError> for SourcePresence {
     fn from(failure: FileReadError) -> Self {
         match failure {
-            FileReadError::Missing(_) => SourcePresence::Absent,
+            FileReadError::Missing(_) | FileReadError::NoCgroup2Mount => SourcePresence::Absent,
             _ => SourcePresence::Present,
         }
     }

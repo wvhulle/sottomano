@@ -1,6 +1,5 @@
 use std::{
     fmt::{Display, Formatter, Result as FmtResult},
-    path::Path,
     time::Duration,
 };
 
@@ -24,12 +23,10 @@ use super::{
 use crate::{
     PolledSource, ReadOnceSource, Source, SourcePresence,
     blocking_background_work::{Panicked, blocking_poll},
-    system_protocol_clients::sysfs_attribute_reads::{self, read_trimmed},
+    system_protocol_clients::{sysfs_attribute_reads, udev_device_attributes::DeviceAttributes},
 };
 
 const GPU_RUNTIME_POWER_POLLING: Duration = Duration::from_secs(3);
-
-const PCI_DEVICES: &str = "/sys/bus/pci/devices";
 
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct PciBusId {
@@ -164,10 +161,14 @@ impl PolledSource for GpuRuntimePower {
     ) -> Result<Self, Self::SourceError> {
         let inputs: Self::SourceInputs = inputs.clone();
         blocking_poll(move || {
-            let status = Path::new(PCI_DEVICES)
-                .join(&inputs.bus_address)
-                .join("power/runtime_status");
-            Ok(match read_trimmed(status).as_deref() {
+            let runtime_status =
+                udev::Device::from_subsystem_sysname("pci".to_owned(), inputs.bus_address.clone())
+                    .inspect_err(|lookup_failure| {
+                        tracing::debug!(bus = %inputs.bus_address, error = %lookup_failure, "gpu runtime power: pci function not found");
+                    })
+                    .ok()
+                    .and_then(|function| function.attribute_text("power/runtime_status"));
+            Ok(match runtime_status.as_deref() {
                 Some("suspended" | "suspending") => GpuRuntimePower::Asleep,
                 _ => GpuRuntimePower::Awake,
             })

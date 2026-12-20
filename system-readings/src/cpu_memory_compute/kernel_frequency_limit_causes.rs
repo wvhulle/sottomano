@@ -1,12 +1,12 @@
-use std::path::{Path, PathBuf};
+use udev::Device;
 
 use super::{
-    CPU_FREQ,
     acpi_processor_cooling::ProcessorCoolingDevices,
+    core_device,
     cpu_clock_frequency::{CoreFreq, PolicyRestriction},
-    cpu_dir, intel_pstate_no_turbo,
+    cpu_root_device, intel_pstate_no_turbo,
 };
-use crate::system_protocol_clients::sysfs_attribute_reads::read_trimmed;
+use crate::system_protocol_clients::udev_device_attributes::DeviceAttributes;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum FrequencyLimitCause {
@@ -21,10 +21,14 @@ pub struct CoreLimitCauses {
     pub causes: Vec<FrequencyLimitCause>,
 }
 
-fn cpufreq_boost_enabled(cpu_dir: &Path) -> Option<bool> {
-    let enabled = |path: PathBuf| read_trimmed(path).map(|flag| flag == "1");
-    enabled(cpu_dir.join("cpufreq/boost"))
-        .or_else(|| enabled(Path::new(CPU_FREQ).join("cpufreq/boost")))
+fn cpufreq_boost_enabled(core: &Device) -> Option<bool> {
+    let enabled = |device: &Device| {
+        device
+            .attribute_text("cpufreq/boost")
+            .map(|flag| flag == "1")
+    };
+    enabled(core)
+        .or_else(|| enabled(&cpu_root_device()?))
         .or_else(intel_pstate_no_turbo::turbo_enabled)
 }
 
@@ -32,16 +36,16 @@ pub(super) fn core_limit_causes(cores: &[CoreFreq]) -> Vec<CoreLimitCauses> {
     let cooling = ProcessorCoolingDevices::detect();
     cores
         .iter()
-        .map(|core| {
-            let dir = cpu_dir(core.core);
-            CoreLimitCauses {
+        .filter_map(|core| {
+            let device = core_device(core.core)?;
+            Some(CoreLimitCauses {
                 core: core.core,
                 causes: [
-                    (cpufreq_boost_enabled(&dir) == Some(false))
+                    (cpufreq_boost_enabled(&device) == Some(false))
                         .then_some(FrequencyLimitCause::BoostDisabled),
                     (core.band.policy_restriction() == PolicyRestriction::Capped)
                         .then_some(FrequencyLimitCause::PolicyCap),
-                    cooling.engaged_on(&dir).map(|cooling| {
+                    cooling.engaged_on(&device).map(|cooling| {
                         FrequencyLimitCause::KernelThermalCooling {
                             level: cooling.level,
                             deepest: cooling.deepest,
@@ -51,7 +55,7 @@ pub(super) fn core_limit_causes(cores: &[CoreFreq]) -> Vec<CoreLimitCauses> {
                 .into_iter()
                 .flatten()
                 .collect(),
-            }
+            })
         })
         .collect()
 }

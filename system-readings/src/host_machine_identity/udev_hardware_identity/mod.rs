@@ -6,8 +6,8 @@ mod memory_slot_modules;
 use std::{
     collections::HashMap,
     fmt::{Display, Formatter, Result as FmtResult},
-    fs, io,
-    path::Path,
+    io,
+    iter::successors,
 };
 
 pub use cpu_cache_levels::{
@@ -17,6 +17,8 @@ pub use cpu_model_identity::{CpuArchitecture, CpuCoreCounts, CpuIdentity, CpuMod
 pub use host_hardware_snapshot::{HostHardware, HostHardwareError};
 pub use memory_slot_modules::{MemoryModule, MemorySlotModule, MemoryTransferRate};
 use udev::Device;
+
+use crate::system_protocol_clients::udev_device_attributes::DeviceAttributes;
 
 const FIRMWARE_PLACEHOLDERS: [&str; 9] = [
     "",
@@ -51,17 +53,6 @@ pub fn reported(raw: &str) -> HardwareText {
     } else {
         HardwareText::Reported(trimmed.to_owned())
     }
-}
-
-pub fn sysfs_attribute(path: impl AsRef<Path>) -> HardwareText {
-    let path = path.as_ref();
-    fs::read_to_string(path).map_or_else(
-        |read_failure| {
-            tracing::debug!(path = %path.display(), error = %read_failure, "hardware identity: cannot read");
-            HardwareText::Unreported
-        },
-        |raw| reported(&raw),
-    )
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -111,19 +102,10 @@ impl UdevProperties {
     }
 }
 
-impl From<&Path> for UdevProperties {
-    fn from(device_path: &Path) -> Self {
-        Self::looked_up(Device::from_syspath(device_path))
+impl From<&Device> for UdevProperties {
+    fn from(device: &Device) -> Self {
+        Self::looked_up(Ok(device.clone()))
     }
-}
-
-fn link_target_name(link: &Path) -> Option<String> {
-    let target = fs::read_link(link)
-        .inspect_err(|link_failure| {
-            tracing::debug!(link = %link.display(), error = %link_failure, "hardware identity: cannot read link");
-        })
-        .ok()?;
-    Some(target.file_name()?.to_str()?.to_owned())
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -133,15 +115,15 @@ pub enum BusId {
 }
 
 impl BusId {
-    fn read_sysfs_device(device: &Path) -> Option<Self> {
-        match link_target_name(&device.join("subsystem"))?.as_str() {
+    fn read(device: &Device) -> Option<Self> {
+        match device.subsystem()?.to_str()? {
             "pci" => Some(BusId::Pci {
-                vendor: hex_attribute(&device.join("vendor"))?,
-                device: hex_attribute(&device.join("device"))?,
+                vendor: device.hexadecimal_id("vendor")?,
+                device: device.hexadecimal_id("device")?,
             }),
             "usb" => Some(BusId::Usb {
-                vendor: hex_attribute(&device.join("idVendor"))?,
-                product: hex_attribute(&device.join("idProduct"))?,
+                vendor: device.hexadecimal_id("idVendor")?,
+                product: device.hexadecimal_id("idProduct")?,
             }),
             _ => None,
         }
@@ -183,28 +165,19 @@ pub enum ParentPciVendor {
     Unidentified,
 }
 
-pub(crate) fn pci_parent_vendor(device: &Path) -> ParentPciVendor {
-    let parent = device.join("device");
-    if link_target_name(&parent.join("subsystem")).as_deref() != Some("pci") {
+pub(crate) fn pci_parent_vendor(device: &Device) -> ParentPciVendor {
+    let Some(parent) = device.parent().filter(|parent| {
+        parent
+            .subsystem()
+            .is_some_and(|subsystem| subsystem == "pci")
+    }) else {
         return ParentPciVendor::Unidentified;
-    }
-    hex_attribute(&parent.join("vendor")).map_or(ParentPciVendor::Unidentified, |vendor_code| {
-        ParentPciVendor::Identified { vendor_code }
-    })
-}
-
-fn hex_attribute(path: &Path) -> Option<u16> {
-    let raw = fs::read_to_string(path)
-        .inspect_err(|read_failure| {
-            tracing::debug!(path = %path.display(), error = %read_failure, "hardware identity: cannot read");
+    };
+    parent
+        .hexadecimal_id("vendor")
+        .map_or(ParentPciVendor::Unidentified, |vendor_code| {
+            ParentPciVendor::Identified { vendor_code }
         })
-        .ok()?;
-    let digits = raw.trim();
-    u16::from_str_radix(digits.strip_prefix("0x").unwrap_or(digits), 16)
-        .inspect_err(|parse_failure| {
-            tracing::warn!(?digits, path = %path.display(), error = %parse_failure, "hardware identity: invalid hexadecimal id");
-        })
-        .ok()
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -217,24 +190,24 @@ pub struct DeviceIdentity {
 
 impl DeviceIdentity {
     #[must_use]
-    pub fn read_drive_controller(controller: &Path) -> Self {
+    pub fn read_drive_controller(controller: &Device) -> Self {
         DeviceIdentity {
             vendor: HardwareText::Unreported,
-            model: sysfs_attribute(controller.join("model")),
-            serial: sysfs_attribute(controller.join("serial")),
-            revision: match sysfs_attribute(controller.join("firmware_rev")) {
-                HardwareText::Unreported => sysfs_attribute(controller.join("rev")),
+            model: controller.hardware_text("model"),
+            serial: controller.hardware_text("serial"),
+            revision: match controller.hardware_text("firmware_rev") {
+                HardwareText::Unreported => controller.hardware_text("rev"),
                 firmware_revision @ HardwareText::Reported(_) => firmware_revision,
             },
         }
     }
 
     #[must_use]
-    pub fn read_power_supply(supply: &Path) -> Self {
+    pub fn read_power_supply(supply: &Device) -> Self {
         DeviceIdentity {
-            vendor: sysfs_attribute(supply.join("manufacturer")),
-            model: sysfs_attribute(supply.join("model_name")),
-            serial: sysfs_attribute(supply.join("serial_number")),
+            vendor: supply.hardware_text("manufacturer"),
+            model: supply.hardware_text("model_name"),
+            serial: supply.hardware_text("serial_number"),
             revision: HardwareText::Unreported,
         }
     }
@@ -254,21 +227,12 @@ pub enum KernelDriver {
 }
 
 impl Adapter {
-    pub fn read_class_device(class_device: impl AsRef<Path>) -> Option<Self> {
-        Self::read_sysfs_device(class_device.as_ref().join("device"))
-    }
-
-    pub fn read_sysfs_device(device: impl AsRef<Path>) -> Option<Self> {
-        let device = device.as_ref();
-        let function = fs::canonicalize(device)
-            .inspect_err(|resolve_failure| {
-                tracing::debug!(device = %device.display(), error = %resolve_failure, "hardware identity: cannot resolve device");
-            })
-            .ok()?;
-        let (bus_device, bus_id) = function
-            .ancestors()
-            .find_map(|device| Some((device.to_path_buf(), BusId::read_sysfs_device(device)?)))?;
-        let properties = UdevProperties::from(bus_device.as_path());
+    #[must_use]
+    pub fn read_device(function: &Device) -> Option<Self> {
+        let bus_device = successors(Some(function.clone()), Device::parent)
+            .find(|ancestor| BusId::read(ancestor).is_some())?;
+        let bus_id = BusId::read(&bus_device)?;
+        let properties = UdevProperties::from(&bus_device);
         Some(Adapter {
             identity: DeviceIdentity {
                 vendor: properties.text("ID_VENDOR_FROM_DATABASE"),
@@ -277,8 +241,12 @@ impl Adapter {
                 revision: HardwareText::Unreported,
             },
             bus_id,
-            driver: link_target_name(&function.join("driver"))
-                .map_or(KernelDriver::Unbound, KernelDriver::Bound),
+            driver: function
+                .driver()
+                .and_then(|driver| driver.to_str())
+                .map_or(KernelDriver::Unbound, |driver| {
+                    KernelDriver::Bound(driver.to_owned())
+                }),
         })
     }
 
@@ -289,6 +257,6 @@ impl Adapter {
                 tracing::debug!(%interface, error = %lookup_failure, "hardware identity: interface not found");
             })
             .ok()?;
-        Self::read_class_device(net_device.syspath())
+        Self::read_device(&net_device.parent()?)
     }
 }

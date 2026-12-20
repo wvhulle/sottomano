@@ -1,11 +1,6 @@
-use std::{
-    collections::HashMap,
-    convert::Infallible,
-    path::{Path, PathBuf},
-    time::Duration,
-};
+use std::{collections::HashMap, convert::Infallible, path::PathBuf, time::Duration};
 
-use futures::{Stream, StreamExt};
+use futures::{Stream, StreamExt, future::ready, stream};
 use tokio::fs;
 use zbus::{proxy, proxy::CacheProperties};
 
@@ -17,7 +12,7 @@ use crate::{
     system_protocol_clients::{
         dbus_desktop_buses::SystemBus,
         inotify_file_presence::path_present,
-        sysfs_cgroup_memory::{CGROUP_ROOT, read_cgroup_memory},
+        sysfs_cgroup_memory::{cgroup2_root, read_cgroup_memory},
     },
 };
 
@@ -88,16 +83,24 @@ impl PushedSource for WaydroidProbe {
     fn pushed_values(
         (): Self::SourceInputs,
     ) -> impl Stream<Item = Result<Self, Self::SourceError>> + Send + 'static {
-        path_present(waydroid_payload_cgroup()).map(|presence| {
-            Ok(WaydroidProbe {
-                container_availability: presence,
+        let Some(payload_cgroup) = waydroid_payload_cgroup() else {
+            return stream::once(ready(Ok(WaydroidProbe {
+                container_availability: Availability::Unavailable,
+            })))
+            .boxed();
+        };
+        path_present(payload_cgroup)
+            .map(|presence| {
+                Ok(WaydroidProbe {
+                    container_availability: presence,
+                })
             })
-        })
+            .boxed()
     }
 }
 
-fn waydroid_payload_cgroup() -> PathBuf {
-    Path::new(CGROUP_ROOT).join(WAYDROID_PAYLOAD_CGROUP)
+fn waydroid_payload_cgroup() -> Option<PathBuf> {
+    Some(cgroup2_root()?.join(WAYDROID_PAYLOAD_CGROUP))
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -146,18 +149,20 @@ async fn waydroid_session(system_bus: &zbus::Connection) -> HashMap<String, Stri
 }
 
 async fn read_waydroid_listing(system_bus: &zbus::Connection) -> WaydroidListing {
-    let payload_cgroup = waydroid_payload_cgroup();
-    let container = match fs::try_exists(&payload_cgroup).await {
-        Ok(true) => ContainerRunState::Running,
-        Ok(false) => ContainerRunState::Stopped,
-        Err(probe_failure) => {
-            tracing::warn!(
-                payload_cgroup = %payload_cgroup.display(),
-                %probe_failure,
-                "waydroid: cannot probe the payload cgroup"
-            );
-            ContainerRunState::Stopped
-        }
+    let container = match waydroid_payload_cgroup() {
+        None => ContainerRunState::Stopped,
+        Some(payload_cgroup) => match fs::try_exists(&payload_cgroup).await {
+            Ok(true) => ContainerRunState::Running,
+            Ok(false) => ContainerRunState::Stopped,
+            Err(probe_failure) => {
+                tracing::warn!(
+                    payload_cgroup = %payload_cgroup.display(),
+                    %probe_failure,
+                    "waydroid: cannot probe the payload cgroup"
+                );
+                ContainerRunState::Stopped
+            }
+        },
     };
     let session = waydroid_session(system_bus).await;
     WaydroidListing {
@@ -198,8 +203,8 @@ fn state_of_session(
 }
 
 async fn read_waydroid(system_bus: &zbus::Connection) -> WaydroidReadout {
-    let payload_cgroup = waydroid_payload_cgroup();
-    let container_memory = read_cgroup_memory(&payload_cgroup);
+    let container_memory =
+        waydroid_payload_cgroup().and_then(|payload_cgroup| read_cgroup_memory(&payload_cgroup));
     let container = match container_memory {
         Some(_) => ContainerRunState::Running,
         None => ContainerRunState::Stopped,

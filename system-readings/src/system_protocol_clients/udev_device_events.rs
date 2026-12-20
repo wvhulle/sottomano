@@ -6,7 +6,7 @@ use std::{
 
 use futures::{Stream, TryFutureExt, stream};
 use tokio::io::{Interest, unix::AsyncFd};
-use udev::{Enumerator, MonitorBuilder, MonitorSocket};
+use udev::{Device, Enumerator, MonitorBuilder, MonitorSocket};
 
 use crate::source_loops::ChangeWatchFailure;
 
@@ -49,17 +49,6 @@ async fn drained_events(
     Some((drained, monitor))
 }
 
-pub fn subsystem_device_paths(subsystem: &str) -> io::Result<Vec<PathBuf>> {
-    let mut enumerator = Enumerator::new()?;
-    enumerator.match_subsystem(subsystem)?;
-    let mut device_paths: Vec<PathBuf> = enumerator
-        .scan_devices()?
-        .map(|device| device.syspath().to_path_buf())
-        .collect();
-    device_paths.sort();
-    Ok(device_paths)
-}
-
 pub fn subsystem_device_nodes(subsystem: &str) -> io::Result<Vec<PathBuf>> {
     let mut enumerator = Enumerator::new()?;
     enumerator.match_subsystem(subsystem)?;
@@ -69,4 +58,12 @@ pub fn subsystem_device_nodes(subsystem: &str) -> io::Result<Vec<PathBuf>> {
         .collect();
     device_nodes.sort();
     Ok(device_nodes)
+}
+
+pub fn subsystem_devices(subsystem: &str) -> io::Result<Vec<Device>> {
+    let mut enumerator = Enumerator::new()?;
+    enumerator.match_subsystem(subsystem)?;
+    let mut devices: Vec<Device> = enumerator.scan_devices()?.collect();
+    devices.sort_by(|first, second| first.syspath().cmp(second.syspath()));
+    Ok(devices)
 }

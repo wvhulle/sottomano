@@ -6,10 +6,10 @@ use std::{
 
 use uom::si::{f64::Ratio, ratio::ratio};
 
-use super::cpu_dir;
+use super::core_device;
 use crate::{
     restarting_counters::time_since_counter_restart,
-    system_protocol_clients::sysfs_attribute_reads::read_i64,
+    system_protocol_clients::udev_device_attributes::DeviceAttributes,
 };
 
 const THROTTLE_WINDOW_POLLS: u32 = 10;
@@ -29,21 +29,9 @@ struct ThrottleTimes {
 
 impl ThrottleTimes {
     fn read(cpu: u32) -> Option<Self> {
-        let total_milliseconds = |name: &str| {
-            read_i64(cpu_dir(cpu).join("thermal_throttle").join(name)).and_then(|milliseconds| {
-                u64::try_from(milliseconds)
-                    .inspect_err(|conversion_failure| {
-                        tracing::warn!(
-                            cpu,
-                            counter = name,
-                            milliseconds,
-                            error = %conversion_failure,
-                            "negative thermal throttle time"
-                        );
-                    })
-                    .ok()
-            })
-        };
+        let core = core_device(cpu)?;
+        let total_milliseconds =
+            |name: &str| core.parsed_attribute::<u64>(&format!("thermal_throttle/{name}"));
         let core_milliseconds = total_milliseconds("core_throttle_total_time_ms")?;
         let package = match total_milliseconds("package_throttle_total_time_ms") {
             Some(milliseconds) => PackageThrottleTime::Measured {

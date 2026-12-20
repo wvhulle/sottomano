@@ -1,6 +1,8 @@
 id: kernel-interface-path-literal
 valid:
-  - "const HWMON: &str = \"/sys/class/hwmon\";"
+  - "const RESUME_DEVICE_PATH: &str = \"/sys/power/resume\";"
+  - "const SYS_FS_BTRFS: &str = \"/sys/fs/btrfs\";"
+  - "const RULE: &str = \"z /sys/bus/platform/drivers/amd_x3d_vcache\";"
   - "const PROCEDURE: &str = \"/procedures\";"
   - "mod tests { const MOUNTINFO: &str = \"/proc/self/mountinfo\"; }"
 invalid:
@@ -11,3 +13,10 @@ invalid:
   - "const POWER_SUPPLY: &str = \"/sys/class/power_supply\";"
   - "fn counter(interface: &str) -> String { format!(\"/sys/class/net/{interface}/statistics/rx_bytes\") }"
   - "fn index_path() -> &'static str { \"/sys/class/net\" }"
+  - "const HWMON: &str = \"/sys/class/hwmon\";"
+  - "const PCI_DEVICES: &str = \"/sys/bus/pci/devices\";"
+  - "const CPU_DEVICES: &str = \"/sys/devices/system/cpu\";"
+  - "const NVIDIA_VERSION: &str = \"/sys/module/nvidia/version\";"
+  - "fn loop_backing(number: u32) -> String { format!(\"/sys/block/loop{number}/loop/backing_file\") }"
+  - "const CGROUP_ROOT: &str = \"/sys/fs/cgroup\";"
+  - "fn pty(number: u32) -> String { format!(\"/dev/pts/{number}\") }"
