@@ -56,10 +56,6 @@ in
                 $out/libexec/sottomano include-snippet "$compositor" > "$out/share/sottomano/include/$compositor.include"
               done
               $out/libexec/sottomano user-unit --executable $out/bin/sottomano > $out/share/systemd/user/sottomano.service
-              mkdir -p $out/share/dbus-1/services
-              for bus_name in work.sottomano org.freedesktop.Notifications; do
-                $out/libexec/sottomano dbus-service --bus-name "$bus_name" > "$out/share/dbus-1/services/$bus_name.service"
-              done
             '';
             passthru = { inherit compositors; };
             meta = {

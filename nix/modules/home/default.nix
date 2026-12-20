@@ -149,20 +149,6 @@ in
                 };
               };
 
-            xdg.dataFile = lib.mkIf cfg.systemdUnit (
-              lib.listToAttrs (
-                map
-                  (busName: {
-                    name = "dbus-1/services/${busName}.service";
-                    value.source = "${cfg.package}/share/dbus-1/services/${busName}.service";
-                  })
-                  [
-                    "work.sottomano"
-                    "org.freedesktop.Notifications"
-                  ]
-              )
-            );
-
             xdg.configFile = {
               "sottomano.toml" = lib.mkIf (cfg.settings != { }) {
                 source = tomlFormat.generate "sottomano.toml" cfg.settings;

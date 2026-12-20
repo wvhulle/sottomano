@@ -7,7 +7,6 @@ use sottomano_compositors::compositor_connection::{
 };
 use toml::ser;
 
-mod dbus_service;
 mod default_config;
 mod hibernate_delay_write;
 mod runtime_tool_listing;
@@ -72,18 +71,6 @@ pub enum SetupCommand {
             help = "The target that starts the unit."
         )]
         wanted_by: String,
-    },
-    #[command(
-        about = "Print the D-Bus activation file that starts the bar's user unit when a client \
-                 calls one of its bus names."
-    )]
-    DbusService {
-        #[arg(
-            long,
-            value_name = "NAME",
-            help = "The well-known bus name the file activates."
-        )]
-        bus_name: String,
     },
     #[command(
         about = "List the commands the widgets run, whether each is on PATH, and the background \
@@ -156,10 +143,6 @@ impl SetupCommand {
                 wanted_by,
             } => {
                 user_unit::print(executable, wanted_by);
-                Ok(())
-            }
-            SetupCommand::DbusService { bus_name } => {
-                dbus_service::print(bus_name);
                 Ok(())
             }
             SetupCommand::RuntimeTools { missing } => {
