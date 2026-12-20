@@ -164,6 +164,7 @@ pub struct PanelSurfaceOrigin {
     pub surface: Id,
     pub position: Position,
     pub origin_in_overlay: Vector,
+    pub band_height: f32,
 }
 
 #[derive(Debug, Clone)]

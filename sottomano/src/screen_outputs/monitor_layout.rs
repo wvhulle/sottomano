@@ -1,6 +1,6 @@
 use corredo::drag_reorder::{GhostPlacement, drag_ghost};
 use iced::{
-    Element, Length, Vector,
+    Element, Length, Rectangle, Vector,
     widget::{column, container, stack},
     window::Id,
 };
@@ -25,13 +25,24 @@ use crate::{
 };
 
 impl PanelSurfaceOrigin {
+    fn docked_on_band(&self, anchor: Rectangle) -> Rectangle {
+        match self.position {
+            Position::Top | Position::Bottom => Rectangle {
+                y: anchor.center_y() - self.band_height / 2.0,
+                height: self.band_height,
+                ..anchor
+            },
+            Position::Left => anchor,
+        }
+    }
+
     fn anchored(&self, event: AnchorEvent) -> HoverCardMessage {
         HoverCardMessage::OnSurface {
             surface: self.surface,
             position: self.position,
             event: Box::new(match event {
                 AnchorEvent::LaidOut(widget_anchor) => AnchorEvent::LaidOut(WidgetAnchor {
-                    anchor: widget_anchor.anchor + self.origin_in_overlay,
+                    anchor: self.docked_on_band(widget_anchor.anchor + self.origin_in_overlay),
                     ..widget_anchor
                 }),
                 pointer_event => pointer_event,
@@ -96,6 +107,7 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
                     surface: window,
                     position,
                     origin_in_overlay: origin,
+                    band_height: self.config.desktop_panels.height,
                 },
                 content,
             )

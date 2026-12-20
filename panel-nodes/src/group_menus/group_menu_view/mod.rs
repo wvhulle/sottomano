@@ -1,8 +1,8 @@
 use std::borrow::Cow;
 
 use corredo::{
-    engagement::Engagement, panel_button::panel_button, popovers::NestedMenuOpenTrigger,
-    theming::primary_weak_color, transitions::ExpansionState,
+    engagement::Engagement, popovers::NestedMenuOpenTrigger, theming::primary_weak_color,
+    transitions::ExpansionState,
 };
 use iced::{
     Alignment, Background, Border, Element, Length,
@@ -10,7 +10,6 @@ use iced::{
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
-    desktop_panels::panel_screen_edge::panel_edge,
     glyph_icons::{icon_glyph::IconGlyph, phosphor::Phosphor},
     hover_cards::{
         Gesture, HoverCardMessage, HoverTarget, MouseGesture, PopupMessage, PressAction,
@@ -28,9 +27,7 @@ use sottomano_surfaces::{
         themed_text::{BADGE_SCALE, hint_letter_text},
     },
 };
-use sottomano_toml_config::{
-    Config, group_menus::MenuHintTrigger, screen_edges::Position, severity::Severity,
-};
+use sottomano_toml_config::{Config, group_menus::MenuHintTrigger, severity::Severity};
 
 use crate::group_menus::group_menu_state::{GroupMenuTopic, NodeStates};
 
@@ -47,6 +44,7 @@ pub struct TopicMenuNode<'model> {
     pub handle_badge: MenuHandleBadge,
     pub alerts: TopicAlerts,
     pub handle_expansion: ExpansionState,
+    pub handle_engagement: Engagement,
     pub hint_letters: HintLetters,
 }
 
@@ -106,57 +104,48 @@ impl<'model> TopicMenuNode<'model> {
 
     fn handle_view<Message: Clone + 'model>(
         &self,
-        panel_position: Position,
         on_hover: impl Fn(HoverCardMessage) -> Message + 'model,
     ) -> Element<'model, Message> {
-        let highest_alert_severity = self.alerts.severity;
         let icon_size = self.config.theme.font.icon_size_px;
-        let topic = self.topic;
-        let handle_badge = self.handle_badge.clone();
-        let handle_look = move |engagement: Engagement| -> Element<'model, Message> {
-            let state = StatusLook {
-                severity: highest_alert_severity,
-                ..StatusLook::default()
+        let state = StatusLook {
+            severity: self.alerts.severity,
+            ..StatusLook::default()
+        }
+        .engaged_as(self.handle_engagement);
+        let topic_glyph = status_glyph(IconGlyph::from(self.topic.glyph()), state, icon_size);
+        let handle_look = match &self.handle_badge {
+            MenuHandleBadge::Unbadged => topic_glyph,
+            MenuHandleBadge::ImageBadged(badge_image) => {
+                row![topic_glyph, badge_image.view(icon_size)]
+                    .spacing(icon_size * 0.25)
+                    .align_y(Alignment::Center)
+                    .into()
             }
-            .engaged_as(engagement);
-            let topic_glyph = status_glyph(IconGlyph::from(topic.glyph()), state, icon_size);
-            match &handle_badge {
-                MenuHandleBadge::Unbadged => topic_glyph,
-                MenuHandleBadge::ImageBadged(badge_image) => {
-                    row![topic_glyph, badge_image.view(icon_size)]
-                        .spacing(icon_size * 0.25)
-                        .align_y(Alignment::Center)
-                        .into()
-                }
-                MenuHandleBadge::Badged(badge_glyph) => row![
-                    topic_glyph,
-                    status_glyph(
-                        IconGlyph::from(*badge_glyph),
-                        state,
-                        icon_size * BADGE_SCALE
-                    )
-                ]
-                .align_y(Alignment::End)
-                .into(),
-            }
+            MenuHandleBadge::Badged(badge_glyph) => row![
+                topic_glyph,
+                status_glyph(
+                    IconGlyph::from(*badge_glyph),
+                    state,
+                    icon_size * BADGE_SCALE
+                )
+            ]
+            .align_y(Alignment::End)
+            .into(),
         };
         hoverable(
             self.group_menus.presentation.open_trigger,
-            panel_button(handle_look, panel_edge(panel_position))
-                .opened(self.handle_expansion)
-                .into(),
-            HoverTarget::Node(NodeKey::Menu(topic)),
+            handle_look,
+            HoverTarget::Node(NodeKey::Menu(self.topic)),
             on_hover,
         )
     }
 
     pub fn panel_view<Message: Clone + 'model>(
         &self,
-        panel_position: Position,
         pinned_items: Element<'model, Message>,
         on_hover: impl Fn(HoverCardMessage) -> Message + 'model,
     ) -> Element<'model, Message> {
-        let handle = self.handle_view(panel_position, on_hover);
+        let handle = self.handle_view(on_hover);
         let hinted_handle = match self.hint_letters {
             HintLetters::Hidden => handle,
             HintLetters::Shown => stack![
