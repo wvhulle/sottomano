@@ -84,6 +84,8 @@ pub const SCENES: &[&Scene] = &[
     &guest_machine_scenes::CI_RUNNER_TASKS,
     &indicator_group_scenes::CALDAV_AGENDA,
     &indicator_group_scenes::AI_USAGE_WINDOWS,
+    &indicator_group_scenes::CLAMAV_PROTECTION_DETECTION,
+    &indicator_group_scenes::CLAMAV_PROTECTION_CLEAR,
     &indicator_group_scenes::IDLE_SCREEN_OFF,
     &indicator_group_scenes::APPEARANCE_LOOKS,
     &indicator_group_scenes::GAMEPAD_CONTROLLER,

@@ -17,6 +17,7 @@ sottomano-toml-config = { path = "../../toml-config" }
 sottomano-system-readings = { path = "../../system-readings" }
 sottomano-system-commands = { path = "../../system-commands" }
 chrono.workspace = true
+lazaret-protection-status-proxy.workspace = true
 diesel.workspace = true
 maud.workspace = true
 iced.workspace = true

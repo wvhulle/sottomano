@@ -2,8 +2,9 @@ use sottomano_panel_nodes::group_menus::group_menu_state::GroupMenuTopic;
 
 use crate::{
     fixtures::{
-        app_launcher, appearance_presets, audio, caldav, capture, claude_usage, gamepad, idle_lock,
-        location, login_session, tailnet, unchanging, voice_dictation, wallpaper,
+        app_launcher, appearance_presets, audio, caldav, capture, clamav_protection, claude_usage,
+        gamepad, idle_lock, location, login_session, tailnet, unchanging, voice_dictation,
+        wallpaper,
     },
     scenes::{GroupShown, Scene, SceneBackdrop},
 };
@@ -52,6 +53,22 @@ pub static AI_USAGE_WINDOWS: Scene = Scene {
     name: "ai_usage_windows",
     group: claude_usage::group,
     live: claude_usage::live,
+    backdrop: SceneBackdrop::Transparent,
+    shown: GroupShown::InMenu(GroupMenuTopic::Services),
+};
+
+pub static CLAMAV_PROTECTION_DETECTION: Scene = Scene {
+    name: "clamav_protection_detection",
+    group: clamav_protection::group,
+    live: |_| unchanging(),
+    backdrop: SceneBackdrop::Transparent,
+    shown: GroupShown::InMenu(GroupMenuTopic::Services),
+};
+
+pub static CLAMAV_PROTECTION_CLEAR: Scene = Scene {
+    name: "clamav_protection_clear",
+    group: clamav_protection::clear_group,
+    live: |_| unchanging(),
     backdrop: SceneBackdrop::Transparent,
     shown: GroupShown::InMenu(GroupMenuTopic::Services),
 };

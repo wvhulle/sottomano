@@ -6,7 +6,7 @@ use iced::{
     widget::{Column, Row, Space},
 };
 use sottomano_panel_nodes::group_indicators::node_tree::{
-    CascadeGroup, DrawPlacement, NodeAction, NodeStateMessage, PanelNode,
+    CascadeGroup, DrawPlacement, NodeAction, NodeStateMessage, PanelNode, Presence,
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
@@ -16,10 +16,10 @@ use sottomano_surfaces::{
 use sottomano_toml_config::Config;
 
 use super::{
-    ServicesMenu, ci_runs_group::CiRunsMessage, claude_usage_group::ClaudeUsageMessage,
-    copilot_usage_group::CopilotUsageMessage, journal_events_group::JournalScopeMessage,
-    llama_server_group::LlamaServerMessage, message_buses_group::MessageBusesMessage,
-    openrouter_credit_group::OpenRouterCreditMessage,
+    ServicesMenu, ci_runs_group::CiRunsMessage, clamav_protection_group::ClamavProtectionMessage,
+    claude_usage_group::ClaudeUsageMessage, copilot_usage_group::CopilotUsageMessage,
+    journal_events_group::JournalScopeMessage, llama_server_group::LlamaServerMessage,
+    message_buses_group::MessageBusesMessage, openrouter_credit_group::OpenRouterCreditMessage,
     pending_upgrades_group::PendingUpgradesMessage, systemd_manager_group::SystemdManagerMessage,
 };
 
@@ -33,6 +33,7 @@ pub enum ServicesMenuMessage {
     SystemdManager(SystemdManagerMessage),
     SystemJournal(JournalScopeMessage),
     UserJournal(JournalScopeMessage),
+    ClamavProtection(ClamavProtectionMessage),
     PendingUpgrades(PendingUpgradesMessage),
     MessageBuses(MessageBusesMessage),
     Shared(NodeStateMessage),
@@ -78,6 +79,9 @@ impl PanelNode for ServicesMenu {
                     self.user_journal
                         .view(config, clock, DrawPlacement::MenuHeader(layout), (), ())
                         .map(ServicesMenuMessage::UserJournal),
+                    self.clamav_protection
+                        .view(config, clock, DrawPlacement::MenuHeader(layout), (), ())
+                        .map(ServicesMenuMessage::ClamavProtection),
                     self.pending_upgrades
                         .view(config, clock, DrawPlacement::MenuHeader(layout), (), ())
                         .map(ServicesMenuMessage::PendingUpgrades),
@@ -112,6 +116,9 @@ impl PanelNode for ServicesMenu {
                 self.user_journal
                     .view(config, clock, DrawPlacement::PanelItem, (), ())
                     .map(ServicesMenuMessage::UserJournal),
+                self.clamav_protection
+                    .view(config, clock, DrawPlacement::PanelItem, (), ())
+                    .map(ServicesMenuMessage::ClamavProtection),
                 self.pending_upgrades
                     .view(config, clock, DrawPlacement::PanelItem, (), ())
                     .map(ServicesMenuMessage::PendingUpgrades),
@@ -165,6 +172,10 @@ impl PanelNode for ServicesMenu {
                 .user_journal
                 .update(message, config, clock, ())
                 .map(ServicesMenuMessage::UserJournal),
+            ServicesMenuMessage::ClamavProtection(message) => self
+                .clamav_protection
+                .update(message, config, clock, ())
+                .map(ServicesMenuMessage::ClamavProtection),
             ServicesMenuMessage::PendingUpgrades(message) => self
                 .pending_upgrades
                 .update(message, config, clock, ())
@@ -200,6 +211,9 @@ impl PanelNode for ServicesMenu {
                     self.user_journal
                         .update(JournalScopeMessage::State(restore()), config, clock, ())
                         .map(ServicesMenuMessage::UserJournal),
+                    self.clamav_protection
+                        .update(ClamavProtectionMessage::State(restore()), config, clock, ())
+                        .map(ServicesMenuMessage::ClamavProtection),
                     self.pending_upgrades
                         .update(PendingUpgradesMessage::State(restore()), config, clock, ())
                         .map(ServicesMenuMessage::PendingUpgrades),
@@ -241,6 +255,9 @@ impl PanelNode for ServicesMenu {
             self.user_journal
                 .subscription(config, ())
                 .map(ServicesMenuMessage::UserJournal),
+            self.clamav_protection
+                .subscription(config, ())
+                .map(ServicesMenuMessage::ClamavProtection),
             self.pending_upgrades
                 .subscription(config, ())
                 .map(ServicesMenuMessage::PendingUpgrades),
@@ -266,6 +283,9 @@ impl ServicesMenu {
             IndicatorGroupFamily::SystemdManager => self.systemd_manager.card(config, clock, &row),
             IndicatorGroupFamily::SystemJournal => self.system_journal.card(config, clock, &row),
             IndicatorGroupFamily::UserJournal => self.user_journal.card(config, clock, &row),
+            IndicatorGroupFamily::ClamavProtection => {
+                self.clamav_protection.card(config, clock, &row)
+            }
             IndicatorGroupFamily::PendingUpgrades => {
                 self.pending_upgrades.card(config, clock, &row)
             }
@@ -390,6 +410,22 @@ impl ServicesMenu {
             }
             .map(ServicesMenuMessage::UserJournal),
         ))
+        .chain(
+            (self.clamav_protection.presence() == Presence::Listed).then(|| {
+                CascadeGroup {
+                    identity: self.clamav_protection.state.identity.clone(),
+                    header: self.clamav_protection.view(
+                        config,
+                        clock,
+                        DrawPlacement::MenuHeader(layout),
+                        (),
+                        (),
+                    ),
+                    rows: self.clamav_protection.rows_view(config, clock, layout),
+                }
+                .map(ServicesMenuMessage::ClamavProtection)
+            }),
+        )
         .chain(iter::once(
             CascadeGroup {
                 identity: self.pending_upgrades.state.identity.clone(),

@@ -67,6 +67,7 @@ pub mod caldav;
 pub mod capture;
 pub mod cgroup_memory_limits;
 pub mod ci_runner_tasks;
+pub mod clamav_protection;
 pub mod claude_usage;
 pub mod compute;
 pub mod dark_mode;

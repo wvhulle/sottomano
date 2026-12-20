@@ -6,6 +6,7 @@ pub mod blocking_background_work;
 pub mod caldav_tasks_events;
 pub mod cgroup_memory_limits;
 pub mod ci_runner_tasks;
+pub mod clamav_protection;
 pub mod container_family_snapshots;
 pub mod container_run_state;
 pub mod container_runtime_facts;

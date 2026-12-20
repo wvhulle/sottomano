@@ -49,6 +49,7 @@ pin-project-lite = "0.2.17"
 procfs = { version = "0.18.0", default-features = false }
 qmlib = { version = "2.3.0", default-features = false }
 rustix = { workspace = true, features = ["fs", "net", "process", "time"] }
+lazaret-protection-status-proxy.workspace = true
 notulist-dictation-proxy.workspace = true
 reqwest = { workspace = true, features = ["stream"] }
 roxmltree = "0.21.2"

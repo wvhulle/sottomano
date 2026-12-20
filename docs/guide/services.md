@@ -68,6 +68,17 @@ A system and a user group. Pressing a group opens the journal in a terminal.
 |---|---|---|
 | Coredumps, Kernel log, OOM kills, Service errors | | the matching entries |
 
+## Malware protection
+
+Shown while `lazaret --background` runs.
+
+| Indicator | Press | Popup |
+|---|---|---|
+| Unresolved detections | | count and the latest detection |
+| Protection | | scanner daemon, on-access scanning and reduced settings with when they are restored |
+| Signature freshness | | database build time, age and updater |
+| Scan | | progress of a manual or scheduled scan |
+
 ## Pending upgrades
 
 | Indicator | Press | Popup |

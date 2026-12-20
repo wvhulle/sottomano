@@ -39,6 +39,7 @@ pub const fn family_topic(family: IndicatorGroupFamily) -> GroupMenuTopic {
         | IndicatorGroupFamily::VpnTunnels
         | IndicatorGroupFamily::WifiAdapters => GroupMenuTopic::Network,
         IndicatorGroupFamily::CiRuns
+        | IndicatorGroupFamily::ClamavProtection
         | IndicatorGroupFamily::ClaudeUsage
         | IndicatorGroupFamily::CopilotUsage
         | IndicatorGroupFamily::LlamaServer

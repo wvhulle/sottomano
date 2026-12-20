@@ -38,6 +38,7 @@ iced_controller_diagram.workspace = true
 iced_test.workspace = true
 iced_tester = "0.14.0"
 iced_winit = "0.14.0"
+lazaret-protection-status-proxy.workspace = true
 notulist-dictation-proxy.workspace = true
 reqwest.workspace = true
 rust_decimal.workspace = true

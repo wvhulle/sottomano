@@ -78,3 +78,57 @@ fn assert_pinned_card_matches(
     session.perform(&Step::HoverPinned(panel_pin.clone()));
     assert_matches_snapshot(&mut session, snapshot_name);
 }
+
+#[test]
+#[ignore = "slow screenshot snapshot; run with cargo test -- --ignored"]
+fn malware_protection_card_names_the_latest_detection() {
+    let mut session = ScriptedSession::start(
+        &indicator_group_scenes::CLAMAV_PROTECTION_DETECTION,
+        booting_clock(),
+    );
+    session.perform(&Step::Press(HoverTarget::Node(NodeKey::Menu(
+        GroupMenuTopic::Services,
+    ))));
+    session.perform(&Step::PressText("Malware protection"));
+    session.perform(&Step::Hover(indicator_row(
+        IndicatorGroupFamily::ClamavProtection,
+        "Unresolved detections",
+    )));
+    assert_matches_snapshot(&mut session, "hover_cards/malware_protection_detection");
+}
+
+#[test]
+#[ignore = "slow screenshot snapshot; run with cargo test -- --ignored"]
+fn malware_protection_card_shows_when_reductions_end() {
+    let mut session = ScriptedSession::start(
+        &indicator_group_scenes::CLAMAV_PROTECTION_DETECTION,
+        booting_clock(),
+    );
+    session.perform(&Step::Press(HoverTarget::Node(NodeKey::Menu(
+        GroupMenuTopic::Services,
+    ))));
+    session.perform(&Step::PressText("Malware protection"));
+    session.perform(&Step::Hover(indicator_row(
+        IndicatorGroupFamily::ClamavProtection,
+        "Protection",
+    )));
+    assert_matches_snapshot(&mut session, "hover_cards/malware_protection_reductions");
+}
+
+#[test]
+#[ignore = "slow screenshot snapshot; run with cargo test -- --ignored"]
+fn clear_malware_protection_card_reports_nothing_detected() {
+    let mut session = ScriptedSession::start(
+        &indicator_group_scenes::CLAMAV_PROTECTION_CLEAR,
+        booting_clock(),
+    );
+    session.perform(&Step::Press(HoverTarget::Node(NodeKey::Menu(
+        GroupMenuTopic::Services,
+    ))));
+    session.perform(&Step::PressText("Malware protection"));
+    session.perform(&Step::Hover(indicator_row(
+        IndicatorGroupFamily::ClamavProtection,
+        "Signature freshness",
+    )));
+    assert_matches_snapshot(&mut session, "hover_cards/malware_protection_clear");
+}
