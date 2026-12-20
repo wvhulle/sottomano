@@ -6126,6 +6126,7 @@ dependencies = [
  "iced_exwlshell",
  "iced_wayland_subscriber",
  "libm",
+ "procfs",
  "rustix 1.1.5",
  "serde",
  "signal-hook",
@@ -6433,6 +6434,7 @@ dependencies = [
  "tracing",
  "virt",
  "zbus 6.8.0",
+ "zbus_systemd",
 ]
 
 [[package]]
@@ -6509,6 +6511,7 @@ dependencies = [
  "toml",
  "tower-http",
  "tracing",
+ "udev",
  "uom",
  "url",
  "usvg 0.48.1",
@@ -6518,6 +6521,7 @@ dependencies = [
  "winnow 1.0.4",
  "x11rb",
  "zbus 6.8.0",
+ "zbus_systemd",
  "zbus_xml",
 ]
 
@@ -8180,7 +8184,7 @@ version = "0.1.11"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "c2a7b1c03c876122aa43f3020e6c3c3ee5c05081c9a00739faf7503aeba10d22"
 dependencies = [
- "windows-sys 0.48.0",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -8983,6 +8987,16 @@ dependencies = [
  "serde",
  "winnow 1.0.4",
  "zvariant",
+]
+
+[[package]]
+name = "zbus_systemd"
+version = "0.26201.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "670a53e453e8c9f29ed81e109cace34f4d9d30aedca4c40d5f1c83937c03a5fd"
+dependencies = [
+ "serde",
+ "zbus 6.8.0",
 ]
 
 [[package]]

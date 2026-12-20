@@ -1,11 +1,9 @@
 use sottomano_system_ids::ProcessId;
 use tokio::sync::OnceCell;
 use zbus::proxy::CacheProperties;
+use zbus_systemd::login1::{ManagerProxy, SessionProxy};
 
-use crate::{
-    login_session_presence::{logind_manager::ManagerProxy, logind_session_facts::SessionProxy},
-    system_protocol_clients::dbus_desktop_buses::OwnerProcess,
-};
+use crate::system_protocol_clients::dbus_desktop_buses::OwnerProcess;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
 pub enum SenderLoginOrigin {

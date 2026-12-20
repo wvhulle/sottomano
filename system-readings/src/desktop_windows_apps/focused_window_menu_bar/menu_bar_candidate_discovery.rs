@@ -1,5 +1,6 @@
+use procfs::{ProcError, process::Process};
 use sottomano_system_ids::ProcessId;
-use tokio::fs;
+use tokio::task::spawn_blocking;
 
 use super::{FocusedWindowOwner, MenuBarMatch};
 use crate::{
@@ -7,6 +8,7 @@ use crate::{
         appmenu_registrar_server::RegisteredMenuBar,
         dbusmenu_menu_bar_layout::{DbusMenuLocation, exported_menu_bars_of_process},
         gtk_menus_menu_bar::GtkMenuBarSource,
+        process_tree_inspection::binary_name,
         x11_window_menu_properties::{
             ActiveX11Window, X11WindowId, X11WindowMenu, x11_window_menu,
         },
@@ -114,13 +116,23 @@ pub(super) fn window_protocol_of_executable(executable_name: &str) -> WindowProt
 }
 
 async fn window_protocol_of_process(process_id: ProcessId) -> WindowProtocol {
-    let Ok(executable_path) = fs::read_link(format!("/proc/{process_id}/exe")).await else {
-        return WindowProtocol::Native;
-    };
-    executable_path
-        .file_name()
-        .and_then(|executable_name| executable_name.to_str())
-        .map_or(WindowProtocol::Native, window_protocol_of_executable)
+    spawn_blocking(move || {
+        let process = match Process::try_from(process_id) {
+            Ok(process) => process,
+            Err(ProcError::NotFound(_) | ProcError::PermissionDenied(_)) => {
+                return WindowProtocol::Native;
+            }
+            Err(open_failure) => {
+                tracing::debug!(%process_id, error = %open_failure, "menu bar: window process unreadable");
+                return WindowProtocol::Native;
+            }
+        };
+        binary_name(&process).map_or(WindowProtocol::Native, |executable_name| {
+            window_protocol_of_executable(&executable_name)
+        })
+    })
+    .await
+    .expect("reading a window process executable does not panic")
 }
 
 pub(super) fn registered_for_x11_window(

@@ -23,6 +23,7 @@ tokio.workspace = true
 tracing.workspace = true
 virt = { workspace = true, optional = true }
 zbus.workspace = true
+zbus_systemd.workspace = true
 
 [features]
 libvirt-domains = ["dep:virt", "sottomano-system-readings/libvirt-domains"]

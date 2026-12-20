@@ -4,59 +4,18 @@ use chrono::{DateTime, Utc};
 use futures::{Stream, StreamExt, TryFutureExt, stream};
 use procfs::process::Process as Proc;
 use sottomano_system_ids::{ProcessId, UserId};
-use zbus::{OwnedObjectPath, proxy, proxy::CacheProperties};
+use zbus::proxy::CacheProperties;
+use zbus_systemd::login1::{ManagerProxy, SessionProxy};
 
 use crate::{
     PushedSource, Source,
     host_machine_identity::hostname1_os_identity::at_micros,
-    login_session_presence::{
-        greetd_greeter_program::greeter_program,
-        logind_manager::{ManagerProxy, session_id},
-    },
+    login_session_presence::{greetd_greeter_program::greeter_program, logind_manager::session_id},
     non_empty_text::non_empty,
     source_loops::ChangeTriggerStreams,
     system_protocol_clients::dbus_desktop_buses::{BusReadError, SystemBus},
     systemd_units_journal::graphical_session_target::DesktopName,
 };
-
-#[proxy(
-    interface = "org.freedesktop.login1.Session",
-    default_service = "org.freedesktop.login1"
-)]
-pub(crate) trait Session {
-    #[zbus(property)]
-    fn id(&self) -> zbus::Result<String>;
-    #[zbus(property)]
-    fn name(&self) -> zbus::Result<String>;
-    #[zbus(property)]
-    fn user(&self) -> zbus::Result<(u32, OwnedObjectPath)>;
-    #[zbus(property)]
-    fn seat(&self) -> zbus::Result<(String, OwnedObjectPath)>;
-    #[zbus(property, name = "VTNr")]
-    fn vt_nr(&self) -> zbus::Result<u32>;
-    #[zbus(property, name = "Type")]
-    fn session_type(&self) -> zbus::Result<String>;
-    #[zbus(property)]
-    fn class(&self) -> zbus::Result<String>;
-    #[zbus(property)]
-    fn desktop(&self) -> zbus::Result<String>;
-    #[zbus(property)]
-    fn service(&self) -> zbus::Result<String>;
-    #[zbus(property)]
-    fn scope(&self) -> zbus::Result<String>;
-    #[zbus(property)]
-    fn leader(&self) -> zbus::Result<u32>;
-    #[zbus(property)]
-    fn state(&self) -> zbus::Result<String>;
-    #[zbus(property)]
-    fn timestamp(&self) -> zbus::Result<u64>;
-    #[zbus(property)]
-    fn idle_hint(&self) -> zbus::Result<bool>;
-    #[zbus(property)]
-    fn idle_since_hint(&self) -> zbus::Result<u64>;
-    #[zbus(property)]
-    fn remote(&self) -> zbus::Result<bool>;
-}
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SessionIdentity {
@@ -162,7 +121,7 @@ async fn identity_changes(
         session_type: String::new(),
     };
     let changes = session
-        .receive_session_type_changed()
+        .receive_type_property_changed()
         .await
         .map(|_| Ok::<_, BusReadError>(()));
     Ok(changes.triggered_rereads(move || {
@@ -170,7 +129,7 @@ async fn identity_changes(
         let identity = identity.clone();
         async move {
             Ok(SessionIdentity {
-                session_type: session.session_type().await?,
+                session_type: session.type_property().await?,
                 ..identity
             })
         }
@@ -182,7 +141,7 @@ async fn own_session(system: &zbus::Connection) -> Result<SessionProxy<'static>,
         .cache_properties(CacheProperties::No)
         .build()
         .await?;
-    let path = manager.get_session(&session_id()).await?;
+    let path = manager.get_session(session_id()).await?;
     Ok(SessionProxy::builder(system).path(path).build().await?)
 }
 

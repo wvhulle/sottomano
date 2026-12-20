@@ -13,8 +13,6 @@ use crate::{
 
 const CPU_BUSY_PROCESSES_POLLING: Duration = Duration::from_secs(3);
 
-const PROC: &str = "/proc";
-const PROC_STAT: &str = "/proc/stat";
 const SAMPLE_GAP: Duration = Duration::from_millis(500);
 
 #[derive(Debug, Clone, PartialEq)]
@@ -57,8 +55,7 @@ pub(crate) struct ProcessIncarnation {
 }
 
 fn spent_ticks_by_process() -> Result<HashMap<ProcessIncarnation, u64>, FileReadError> {
-    Ok(all_processes()
-        .map_err(|_| FileReadError::Unreadable(PROC.to_owned()))?
+    Ok(all_processes()?
         .filter_map(|process_entry| {
             process_entry
                 .inspect_err(|listing_failure| {
@@ -87,16 +84,12 @@ fn spent_ticks_by_process() -> Result<HashMap<ProcessIncarnation, u64>, FileRead
 }
 
 fn read_cpu_busy_processes() -> Result<CpuBusyProcesses, FileReadError> {
-    let logical_cpu_count = KernelStats::current()
-        .map_err(|stat_failure| FileReadError::Unreadable(format!("{PROC_STAT}: {stat_failure}")))?
-        .cpu_time
-        .len() as u64;
+    let logical_cpu_count = KernelStats::current()?.cpu_time.len() as u64;
     let one_thread_capacity = CpuCapacity::one_core();
     let all_cpus_capacity = CpuCapacity::from(logical_cpu_count);
     let earlier = spent_ticks_by_process()?;
     thread::sleep(SAMPLE_GAP);
-    let mut processes: Vec<CpuBusyProcess> = all_processes()
-        .map_err(|_| FileReadError::Unreadable(PROC.to_owned()))?
+    let mut processes: Vec<CpuBusyProcess> = all_processes()?
         .filter_map(|process_entry| {
             process_entry
                 .inspect_err(|listing_failure| {

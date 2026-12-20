@@ -1,5 +1,6 @@
-use std::fs;
+use std::collections::HashMap;
 
+use procfs::{CpuInfo, Current};
 use serde_json::Value;
 
 use crate::{
@@ -11,7 +12,6 @@ use crate::{
     system_protocol_clients::shell_command_output,
 };
 
-const CPU_INFO: &str = "/proc/cpuinfo";
 const INXI_PROGRAM: &str = "inxi";
 const INXI_CPU_REPORT_ARGS: [&str; 8] = [
     "--tty",
@@ -24,14 +24,14 @@ const INXI_CPU_REPORT_ARGS: [&str; 8] = [
     "print",
 ];
 
-fn cpuinfo_field<'cpuinfo>(core: &'cpuinfo str, name: &str) -> Option<&'cpuinfo str> {
-    core.lines().find_map(|line| {
-        let (key, value) = line.split_once(':')?;
-        (key.trim() == name).then(|| value.trim())
-    })
+fn cpuinfo_field<'cpuinfo>(
+    core: &HashMap<&str, &'cpuinfo str>,
+    name: &str,
+) -> Option<&'cpuinfo str> {
+    core.get(name).copied()
 }
 
-fn cpuinfo_text(core: &str, name: &str) -> HardwareText {
+fn cpuinfo_text(core: &HashMap<&str, &str>, name: &str) -> HardwareText {
     cpuinfo_field(core, name).map_or(HardwareText::Unreported, reported)
 }
 
@@ -46,15 +46,19 @@ pub struct CpuModel {
 impl CpuModel {
     #[must_use]
     pub fn current() -> Self {
-        let cpuinfo = fs::read_to_string(CPU_INFO).unwrap_or_else(|read_failure| {
-            tracing::warn!(%CPU_INFO, error = %read_failure, "cpu model: cannot read");
-            String::new()
-        });
-        let first_core = cpuinfo.split("\n\n").next().unwrap_or_default();
+        let cpuinfo = CpuInfo::current()
+            .inspect_err(|cpuinfo_failure| {
+                tracing::warn!(error = %cpuinfo_failure, "cpu model: cannot read cpuinfo");
+            })
+            .ok();
+        let first_core = cpuinfo
+            .as_ref()
+            .and_then(|cpuinfo| cpuinfo.get_info(0))
+            .unwrap_or_default();
         CpuModel {
-            identity: CpuIdentity::parse(first_core),
+            identity: CpuIdentity::parse(&first_core),
             architecture: CpuArchitecture::current(),
-            topology: CpuCoreCounts::parse(first_core),
+            topology: CpuCoreCounts::parse(&first_core),
             caches: cache_levels(),
         }
     }
@@ -68,7 +72,7 @@ pub struct CpuIdentity {
 }
 
 impl CpuIdentity {
-    fn parse(first_core: &str) -> Self {
+    fn parse(first_core: &HashMap<&str, &str>) -> Self {
         CpuIdentity {
             vendor: CpuVendor::reported_by_core(first_core),
             name: cpuinfo_text(first_core, "model name"),
@@ -90,7 +94,7 @@ pub enum CpuVendor {
 }
 
 impl CpuVendor {
-    fn reported_by_core(first_core: &str) -> Self {
+    fn reported_by_core(first_core: &HashMap<&str, &str>) -> Self {
         match cpuinfo_field(first_core, "vendor_id") {
             Some("AuthenticAMD") => return CpuVendor::Amd,
             Some("GenuineIntel") => return CpuVendor::Intel,
@@ -117,7 +121,7 @@ pub enum CpuCoreCounts {
 }
 
 impl CpuCoreCounts {
-    fn parse(first_core: &str) -> Self {
+    fn parse(first_core: &HashMap<&str, &str>) -> Self {
         let count = |name| {
             let count_text = cpuinfo_field(first_core, name)?;
             count_text

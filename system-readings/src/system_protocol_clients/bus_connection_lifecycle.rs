@@ -7,11 +7,9 @@ use zbus::{
     names::{BusName, OwnedUniqueName},
     proxy::CacheProperties,
 };
+use zbus_systemd::systemd1::{ManagerProxy, UnitProxy};
 
-use crate::{
-    system_protocol_clients::dbus_desktop_buses::{SessionBus, SystemBus},
-    systemd_units_journal::{ManagerProxy, UnitProxy},
-};
+use crate::system_protocol_clients::dbus_desktop_buses::{SessionBus, SystemBus};
 
 const BUS_DRIVER_NAME: &str = "org.freedesktop.DBus";
 const SYSTEMD_MANAGER_NAME: &str = "org.freedesktop.systemd1";

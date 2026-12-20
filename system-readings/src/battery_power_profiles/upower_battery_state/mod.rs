@@ -1,11 +1,11 @@
 use futures::TryFutureExt;
 
-use crate::{PolledSource, PushPolledSource};
+use crate::{PushPolledSource, PushedSource};
 #[cfg(test)]
 mod upower_battery_reading_tests;
 
 use std::{
-    future::{Future, ready},
+    future::ready,
     path::{Path, PathBuf},
     time::Duration,
 };
@@ -32,19 +32,16 @@ use crate::{
     host_machine_identity::udev_hardware_identity::{
         DeviceIdentity, HardwareText, sysfs_attribute,
     },
-    source_loops::ChangeWatchFailure,
+    source_loops::{ChangeTriggerStreams, ChangeWatchFailure},
     system_protocol_clients::{
         dbus_change_signals::{change_triggers, properties_changed_rule},
         dbus_desktop_buses::SystemBus,
-        sysfs_attribute_reads::{
-            FileReadError, list_dir, parse_field, read_field, read_i64, read_trimmed,
-        },
+        sysfs_attribute_reads::{FileReadError, parse_field, read_field, read_i64, read_trimmed},
+        udev_device_events::{device_events, subsystem_device_paths},
     },
 };
 
 const BATTERY_POLLING: Duration = BATTERY_POLL_INTERVAL;
-
-const CHARGER_SUPPLY_POLLING: Duration = Duration::from_secs(5);
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ChargeBehaviour {
@@ -137,28 +134,19 @@ impl Source for ChargerSupply {
     const NAME: &'static str = "Charger";
 }
 
-impl PolledSource for ChargerSupply {
-    const POLL_PERIOD: Duration = CHARGER_SUPPLY_POLLING;
-
-    type PollState = ();
-
-    async fn poll(
-        (): &Self::SourceInputs,
-        _poll_state: &mut (),
-    ) -> Result<Self, Self::SourceError> {
-        Self::poll(()).await
-    }
-}
-
-impl ChargerSupply {
-    fn poll(_key: ()) -> impl Future<Output = Result<Self, FileReadError>> + Send {
-        ready(Ok(list_dir(POWER_SUPPLY)
-            .iter()
-            .find_map(|supply| ChargerLimit::read_online_supply(supply))
-            .map_or(
-                ChargerSupply::NoChargerOnline,
-                ChargerSupply::Online,
-            )))
+impl PushedSource for ChargerSupply {
+    fn pushed_values(
+        (): Self::SourceInputs,
+    ) -> impl Stream<Item = Result<Self, Self::SourceError>> + Send + 'static {
+        device_events(POWER_SUPPLY_SUBSYSTEM).triggered_rereads(|| {
+            blocking_poll(|| {
+                Ok(subsystem_device_paths(POWER_SUPPLY_SUBSYSTEM)
+                    .map_err(|enumeration_failure| FileReadError::Udev(enumeration_failure.kind()))?
+                    .iter()
+                    .find_map(|supply| ChargerLimit::read_online_supply(supply))
+                    .map_or(ChargerSupply::NoChargerOnline, ChargerSupply::Online))
+            })
+        })
     }
 }
 
@@ -325,8 +313,7 @@ fn supply_state_changes(system: Connection) -> impl Stream<Item = zbus::Result<(
 }
 
 fn read_battery() -> Result<Battery, FileReadError> {
-    let dir = first_power_supply("BAT")
-        .ok_or_else(|| FileReadError::Unreadable(POWER_SUPPLY.to_owned()))?;
+    let dir = first_power_supply("BAT").ok_or(FileReadError::NoBattery)?;
     Ok(Battery {
         status: ChargeStatus::from(read_field(&dir.join("status"))?.as_str()),
         capacity: Ratio::new::<percent>(parse_field(&dir.join("capacity"))?),
@@ -379,18 +366,19 @@ fn power(dir: &Path) -> Result<Power, FileReadError> {
         .ok_or_else(|| unreadable(dir, "power_now"))
 }
 
-const POWER_SUPPLY: &str = "/sys/class/power_supply";
+const POWER_SUPPLY_SUBSYSTEM: &str = "power_supply";
 
 fn first_power_supply(prefix: &str) -> Option<PathBuf> {
-    let mut entries: Vec<PathBuf> = list_dir(POWER_SUPPLY)
+    subsystem_device_paths(POWER_SUPPLY_SUBSYSTEM)
+        .inspect_err(|enumeration_failure| {
+            tracing::warn!(error = %enumeration_failure, "power supplies: udev enumeration failed");
+        })
+        .ok()?
         .into_iter()
-        .filter(|entry_path| {
-            entry_path
+        .find(|supply_path| {
+            supply_path
                 .file_name()
                 .and_then(|file_name| file_name.to_str())
                 .is_some_and(|file_name| file_name.starts_with(prefix))
         })
-        .collect();
-    entries.sort();
-    entries.into_iter().next()
 }

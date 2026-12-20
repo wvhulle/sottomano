@@ -1,23 +1,20 @@
 use std::{
     collections::HashMap,
-    env,
-    fs::{self, DirEntry},
-    future::ready,
-    io,
+    env, fs, io,
     path::{Path, PathBuf},
-    time::Duration,
 };
 
 use futures::Stream;
+use procfs::{ProcError, process::Process};
 use serde::Deserialize;
 use sottomano_system_ids::ProcessId;
 
 use crate::{
-    PolledSource, PushedSource, Source,
+    PushedSource, Source,
     blocking_background_work::blocking_poll,
     container_family_snapshots::{FamilyDetails, FamilyListings},
     container_runtime_facts::{ContainerMemoryUse, ContainerStartTime},
-    source_loops::{ChangeTriggerStreams, ChangeWatchFailure},
+    source_loops::{ChangeTriggerStreams, ChangeWatchFailure, ExitWatchedReading},
     system_protocol_clients::{
         inotify_directory_changes::{WatchTarget, changes},
         sysfs_attribute_reads::FileReadError,
@@ -25,13 +22,11 @@ use crate::{
     },
 };
 
-const SANDBOX_POLL_PERIOD: Duration = Duration::from_secs(5);
 const RUNTIME_DIRECTORY_VARIABLE: &str = "XDG_RUNTIME_DIR";
 const INSTANCES_DIRECTORY: &str = ".flatpak";
 const INFO_FILE_NAME: &str = "info";
 const PID_FILE_NAME: &str = "pid";
 const BWRAP_INFO_FILE_NAME: &str = "bwrapinfo.json";
-const PROC_ROOT: &str = "/proc";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct FlatpakProbe {
@@ -49,7 +44,17 @@ impl PushedSource for FlatpakProbe {
     fn pushed_values(
         (): Self::SourceInputs,
     ) -> impl Stream<Item = Result<Self, Self::SourceError>> + Send + 'static {
-        flatpak_instance_changes().triggered_rereads(|| ready(counted_running_instances()))
+        flatpak_instance_changes().exit_or_triggered_rereads(|| {
+            blocking_poll(|| {
+                let sandboxes = live_sandboxes()?;
+                Ok(ExitWatchedReading {
+                    sample: FlatpakProbe {
+                        running_count: sandboxes.len(),
+                    },
+                    live_processes: sandbox_processes(&sandboxes),
+                })
+            })
+        })
     }
 }
 
@@ -67,14 +72,71 @@ fn flatpak_instances_directory() -> Option<PathBuf> {
         .map(|runtime_directory| PathBuf::from(runtime_directory).join(INSTANCES_DIRECTORY))
 }
 
-fn counted_running_instances() -> Result<FlatpakProbe, FileReadError> {
+struct LiveSandbox {
+    listing: FlatpakSandboxListing,
+    instance_info: InstanceInfo,
+    sandbox_pid: ProcessId,
+    sandbox_directory: PathBuf,
+}
+
+fn sandbox_processes(sandboxes: &[LiveSandbox]) -> Vec<ProcessId> {
+    sandboxes
+        .iter()
+        .map(|sandbox| sandbox.sandbox_pid)
+        .collect()
+}
+
+fn live_sandboxes() -> Result<Vec<LiveSandbox>, FileReadError> {
     let instances_directory = flatpak_instances_directory()
         .ok_or_else(|| FileReadError::Unreadable(RUNTIME_DIRECTORY_VARIABLE.to_owned()))?;
-    Ok(FlatpakProbe {
-        running_count: running_sandboxes_in(&instances_directory, Path::new(PROC_ROOT))
-            .details
-            .len(),
-    })
+    let mut sandboxes: Vec<LiveSandbox> = fs::read_dir(&instances_directory)
+        .into_iter()
+        .flatten()
+        .filter_map(|listed_entry| {
+            listed_entry
+                .inspect_err(|list_failure| {
+                    tracing::debug!(instances_directory = %instances_directory.display(), error = %list_failure, "flatpak sandboxes: listing failed");
+                })
+                .ok()
+        })
+        .filter_map(|entry| {
+            let sandbox_directory = entry.path();
+            let info_path = sandbox_directory.join(INFO_FILE_NAME);
+            let info_text = fs::read_to_string(&info_path)
+                .inspect_err(|read_failure| {
+                    tracing::debug!(info_path = %info_path.display(), error = %read_failure, "flatpak sandboxes: reading failed");
+                })
+                .ok()?;
+            let instance_info = parsed_instance_info(&info_text)?;
+            let sandbox_pid = sandbox_pid_in(&sandbox_directory)?;
+            match Process::try_from(sandbox_pid) {
+                Ok(_) => {}
+                Err(ProcError::NotFound(_)) => return None,
+                Err(open_failure) => {
+                    tracing::debug!(%sandbox_pid, error = %open_failure, "flatpak sandboxes: sandbox process unreadable");
+                    return None;
+                }
+            }
+            let instance_id = entry
+                .file_name()
+                .into_string()
+                .inspect_err(|non_utf8_name| {
+                    tracing::warn!(non_utf8_name = %non_utf8_name.display(), "flatpak: skipping instance directory with a non-utf-8 name");
+                })
+                .ok()?;
+            Some(LiveSandbox {
+                listing: FlatpakSandboxListing {
+                    instance_id,
+                    application_id: instance_info.application_id.clone(),
+                },
+                instance_info,
+                sandbox_pid,
+                sandbox_directory,
+            })
+        })
+        .collect();
+    sandboxes.sort_by(|first, second| first.listing.cmp(&second.listing));
+    Ok(sandboxes)
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
@@ -90,55 +152,25 @@ impl Source for FamilyListings<FlatpakSandboxListing> {
     const NAME: &'static str = "Flatpak app ids";
 }
 
-impl PolledSource for FamilyListings<FlatpakSandboxListing> {
-    const POLL_PERIOD: Duration = SANDBOX_POLL_PERIOD;
-
-    type PollState = ();
-
-    async fn poll(
-        (): &Self::SourceInputs,
-        _poll_state: &mut (),
-    ) -> Result<Self, Self::SourceError> {
-        blocking_poll(move || {
-            let instances_directory = flatpak_instances_directory()
-                .ok_or_else(|| FileReadError::Unreadable(RUNTIME_DIRECTORY_VARIABLE.to_owned()))?;
-            Ok(listed_sandboxes_in(
-                &instances_directory,
-                Path::new(PROC_ROOT),
-            ))
-        })
-        .await
-    }
-}
-
-fn listed_sandboxes_in(
-    instances_directory: &Path,
-    proc_root: &Path,
-) -> FamilyListings<FlatpakSandboxListing> {
-    let mut listings: Vec<FlatpakSandboxListing> = fs::read_dir(instances_directory)
-        .into_iter()
-        .flatten()
-        .filter_map(|listed_entry| {
-            listed_entry
-                .inspect_err(|list_failure| {
-                    tracing::debug!(instances_directory = %instances_directory.display(), error = %list_failure, "flatpak sandboxes: listing failed");
+impl PushedSource for FamilyListings<FlatpakSandboxListing> {
+    fn pushed_values(
+        (): Self::SourceInputs,
+    ) -> impl Stream<Item = Result<Self, Self::SourceError>> + Send + 'static {
+        flatpak_instance_changes().exit_or_triggered_rereads(|| {
+            blocking_poll(|| {
+                let sandboxes = live_sandboxes()?;
+                Ok(ExitWatchedReading {
+                    live_processes: sandbox_processes(&sandboxes),
+                    sample: FamilyListings {
+                        listings: sandboxes
+                            .into_iter()
+                            .map(|sandbox| sandbox.listing)
+                            .collect(),
+                    },
                 })
-                .ok()
-        })
-        .filter_map(|entry| {
-            let info_text = instance_info_text(&entry.path())?;
-            let instance_info = parsed_instance_info(&info_text)?;
-            let sandbox_pid = sandbox_pid_in(&entry.path())?;
-            let process_directory = proc_root.join(sandbox_pid.to_string());
-            let instance_id = instance_directory_name(&entry)?;
-            process_directory.exists().then_some(FlatpakSandboxListing {
-                instance_id,
-                application_id: instance_info.application_id,
             })
         })
-        .collect();
-    listings.sort();
-    FamilyListings { listings }
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -170,24 +202,46 @@ impl Source for FamilyDetails<FlatpakSandbox> {
     const NAME: &'static str = "Flatpak sandboxes";
 }
 
-impl PolledSource for FamilyDetails<FlatpakSandbox> {
-    const POLL_PERIOD: Duration = SANDBOX_POLL_PERIOD;
-
-    type PollState = ();
-
-    async fn poll(
-        (): &Self::SourceInputs,
-        _poll_state: &mut (),
-    ) -> Result<Self, Self::SourceError> {
-        blocking_poll(move || {
-            let instances_directory = flatpak_instances_directory()
-                .ok_or_else(|| FileReadError::Unreadable(RUNTIME_DIRECTORY_VARIABLE.to_owned()))?;
-            Ok(running_sandboxes_in(
-                &instances_directory,
-                Path::new(PROC_ROOT),
-            ))
+impl PushedSource for FamilyDetails<FlatpakSandbox> {
+    fn pushed_values(
+        (): Self::SourceInputs,
+    ) -> impl Stream<Item = Result<Self, Self::SourceError>> + Send + 'static {
+        flatpak_instance_changes().exit_or_triggered_rereads(|| {
+            blocking_poll(|| {
+                let sandboxes = live_sandboxes()?;
+                Ok(ExitWatchedReading {
+                    live_processes: sandbox_processes(&sandboxes),
+                    sample: FamilyDetails {
+                        details: sandboxes.into_iter().map(FlatpakSandbox::from).collect(),
+                    },
+                })
+            })
         })
-        .await
+    }
+}
+
+impl From<LiveSandbox> for FlatpakSandbox {
+    fn from(sandbox: LiveSandbox) -> Self {
+        FlatpakSandbox {
+            started_at: fs::metadata(&sandbox.sandbox_directory)
+                .and_then(|metadata| metadata.modified())
+                .inspect_err(|stat_failure| {
+                    tracing::debug!(sandbox_directory = %sandbox.sandbox_directory.display(), error = %stat_failure, "flatpak sandboxes: start time unknown");
+                })
+                .ok()
+                .map_or(
+                    ContainerStartTime::Unrecorded,
+                    ContainerStartTime::StartedAt,
+                ),
+            memory_in_use: unit_memory_of_process(sandbox.sandbox_pid).map_or(
+                ContainerMemoryUse::Unaccounted,
+                ContainerMemoryUse::Measured,
+            ),
+            listing: sandbox.listing,
+            runtime_reference: sandbox.instance_info.runtime_reference,
+            branch: sandbox.instance_info.branch,
+            sandbox_pid: sandbox.sandbox_pid,
+        }
     }
 }
 
@@ -234,15 +288,6 @@ struct BubblewrapInfo {
     child_pid: ProcessId,
 }
 
-fn instance_info_text(instance_directory: &Path) -> Option<String> {
-    let info_path = instance_directory.join(INFO_FILE_NAME);
-    fs::read_to_string(&info_path)
-        .inspect_err(|read_failure| {
-            tracing::debug!(info_path = %info_path.display(), error = %read_failure, "flatpak sandboxes: reading failed");
-        })
-        .ok()
-}
-
 fn sandbox_pid_in(instance_directory: &Path) -> Option<ProcessId> {
     let pid_path = instance_directory.join(PID_FILE_NAME);
     let bwrap_info_path = instance_directory.join(BWRAP_INFO_FILE_NAME);
@@ -273,66 +318,4 @@ fn sandbox_pid_in(instance_directory: &Path) -> Option<ProcessId> {
             .ok()
             .map(|bwrap_info| bwrap_info.child_pid)
     })
-}
-
-fn running_sandboxes_in(
-    instances_directory: &Path,
-    proc_root: &Path,
-) -> FamilyDetails<FlatpakSandbox> {
-    let mut details: Vec<FlatpakSandbox> = fs::read_dir(instances_directory)
-        .into_iter()
-        .flatten()
-        .filter_map(|listed_entry| {
-            listed_entry
-                .inspect_err(|list_failure| {
-                    tracing::debug!(instances_directory = %instances_directory.display(), error = %list_failure, "flatpak sandboxes: listing failed");
-                })
-                .ok()
-        })
-        .filter_map(|entry| {
-            let sandbox_directory = entry.path();
-            let info_text = instance_info_text(&sandbox_directory)?;
-            let instance_info = parsed_instance_info(&info_text)?;
-            let sandbox_pid = sandbox_pid_in(&sandbox_directory)?;
-            let process_directory = proc_root.join(sandbox_pid.to_string());
-            if !process_directory.exists() {
-                return None;
-            }
-            Some(FlatpakSandbox {
-                listing: FlatpakSandboxListing {
-                    instance_id: instance_directory_name(&entry)?,
-                    application_id: instance_info.application_id,
-                },
-                runtime_reference: instance_info.runtime_reference,
-                branch: instance_info.branch,
-                sandbox_pid,
-                started_at: fs::metadata(&sandbox_directory)
-                    .and_then(|metadata| metadata.modified())
-                    .inspect_err(|stat_failure| {
-                        tracing::debug!(sandbox_directory = %sandbox_directory.display(), error = %stat_failure, "flatpak sandboxes: start time unknown");
-                    })
-                    .ok()
-                    .map_or(
-                        ContainerStartTime::Unrecorded,
-                        ContainerStartTime::StartedAt,
-                    ),
-                memory_in_use: unit_memory_of_process(sandbox_pid).map_or(
-                    ContainerMemoryUse::Unaccounted,
-                    ContainerMemoryUse::Measured,
-                ),
-            })
-        })
-        .collect();
-    details.sort_by(|first, second| first.listing.cmp(&second.listing));
-    FamilyDetails { details }
-}
-
-fn instance_directory_name(entry: &DirEntry) -> Option<String> {
-    entry
-        .file_name()
-        .into_string()
-        .inspect_err(|non_utf8_name| {
-            tracing::warn!(non_utf8_name = %non_utf8_name.display(), "flatpak: skipping instance directory with a non-utf-8 name");
-        })
-        .ok()
 }

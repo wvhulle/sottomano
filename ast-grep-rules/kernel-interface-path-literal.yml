@@ -1,0 +1,17 @@
+id: kernel-interface-path-literal
+language: rust
+severity: error
+message: "`$PATH` hand-builds a path into a kernel or udev interface that a typed crate already reads."
+labels:
+  PATH:
+    style: primary
+    message: read this through procfs, udev or rustix
+note: Read process and kernel tables with the procfs crate (Process, all_processes, KernelStats, CpuInfo, cmdline), devices and their attributes with the udev crate (Device, Enumerator, MonitorBuilder), and interface indices with rustix::net::netdevice.
+rule:
+  kind: string_content
+  pattern: $PATH
+  regex: '^/(proc|run/udev|sys/class/(power_supply|video4linux|net))(/|$|\{)'
+  not:
+    inside:
+      matches: rust-test-module
+      stopBy: end

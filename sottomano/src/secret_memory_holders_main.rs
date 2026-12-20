@@ -1,82 +1,45 @@
-use std::{
-    fs,
-    io::{self, ErrorKind, Write},
-    path::Path,
-};
+use std::io::{self, Write};
 
-fn main() -> io::Result<()> {
-    let process_ids: Vec<u32> = fs::read_dir("/proc")?
-        .collect::<io::Result<Vec<_>>>()?
-        .into_iter()
-        .filter_map(|entry| {
-            let directory_name = entry.file_name();
-            let directory_text = directory_name.to_str()?;
-            directory_text
-                .bytes()
-                .all(|byte| byte.is_ascii_digit())
-                .then(|| {
-                    directory_text
-                        .parse()
-                        .expect("decimal /proc directory names are process ids")
-                })
-        })
-        .collect();
-    let mut holder_pids = Vec::new();
-    for process_id in process_ids {
-        if process_mapping_kind(&Path::new("/proc").join(process_id.to_string()))?
-            == MappingKind::SecretMemory
-        {
-            holder_pids.push(process_id);
-        }
-    }
+use procfs::{
+    ProcError, ProcResult,
+    process::{MMapPath, MemoryMap, Process, all_processes},
+};
+use sottomano_system_ids::ProcessId;
+
+const SECRET_MEMORY_MARKER: &str = "secretmem";
+
+fn main() -> ProcResult<()> {
+    let holder_pids = all_processes()?
+        .map(secret_memory_holder)
+        .filter_map(Result::transpose)
+        .collect::<ProcResult<Vec<ProcessId>>>()?;
     let mut standard_output = io::stdout().lock();
-    for holder_pid in holder_pids {
-        writeln!(standard_output, "{holder_pid}")?;
-    }
+    holder_pids
+        .iter()
+        .try_for_each(|holder_pid| writeln!(standard_output, "{holder_pid}"))?;
     Ok(())
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum MappingKind {
-    SecretMemory,
-    Ordinary,
+fn secret_memory_holder(listed_process: ProcResult<Process>) -> ProcResult<Option<ProcessId>> {
+    let process = match listed_process {
+        Err(ProcError::NotFound(_)) => return Ok(None),
+        listed => listed?,
+    };
+    let memory_maps = match process.maps() {
+        Err(ProcError::NotFound(_)) => return Ok(None),
+        read => read?,
+    };
+    Ok(memory_maps
+        .iter()
+        .any(maps_secret_memory)
+        .then(|| ProcessId::from(&process)))
 }
 
-fn process_mapping_kind(process_directory: &Path) -> io::Result<MappingKind> {
-    match fs::read(process_directory.join("maps")) {
-        Ok(memory_maps) => Ok(
-            if memory_maps
-                .split(|byte| *byte == b'\n')
-                .any(|map_line| mapping_kind(map_line) == MappingKind::SecretMemory)
-            {
-                MappingKind::SecretMemory
-            } else {
-                MappingKind::Ordinary
-            },
-        ),
-        Err(read_failure) if read_failure.kind() == ErrorKind::PermissionDenied => {
-            Err(read_failure)
-        }
-        Err(_) => Ok(MappingKind::Ordinary),
-    }
-}
-
-const SECRET_MEMORY_MARKER: &[u8] = b"secretmem";
-
-fn mapping_kind(map_line: &[u8]) -> MappingKind {
-    let mapped_path = map_line
-        .split(u8::is_ascii_whitespace)
-        .filter(|map_field| !map_field.is_empty())
-        .skip(5)
-        .collect::<Vec<_>>()
-        .join(&b' ');
-    let names_secret_memory = mapped_path
-        .windows(SECRET_MEMORY_MARKER.len())
-        .any(|path_window| path_window == SECRET_MEMORY_MARKER);
-    let slash_count = mapped_path.split(|path_byte| *path_byte == b'/').count() - 1;
-    if names_secret_memory && slash_count <= 1 {
-        MappingKind::SecretMemory
-    } else {
-        MappingKind::Ordinary
-    }
+fn maps_secret_memory(memory_map: &MemoryMap) -> bool {
+    let MMapPath::Path(mapped_path) = &memory_map.pathname else {
+        return false;
+    };
+    mapped_path.to_str().is_some_and(|mapped_text| {
+        mapped_text.contains(SECRET_MEMORY_MARKER) && mapped_text.matches('/').count() <= 1
+    })
 }

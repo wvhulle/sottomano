@@ -1,16 +1,14 @@
-use std::{
-    collections::HashMap,
-    fs,
-    path::PathBuf,
-    time::{Duration, SystemTime, UNIX_EPOCH},
-};
+use std::{collections::HashMap, fs, path::PathBuf, time::SystemTime};
 
-use procfs::{CurrentSI, KernelStats, process::all_processes, ticks_per_second};
+use procfs::process::all_processes;
 use sottomano_system_ids::{ProcessId, UserId};
 
 use crate::{
     qemu_virtual_machines::qemu_command_line_arguments::LaunchedProgram,
-    system_protocol_clients::procfs_process_tree::{ProcessSample, ProcessTable},
+    system_protocol_clients::{
+        procfs_process_scan::{boot_time, started_after_boot},
+        procfs_process_tree::{ProcessSample, ProcessTable},
+    },
 };
 
 const ACCOUNT_DATABASE_PATH: &str = "/etc/passwd";
@@ -37,21 +35,6 @@ pub(crate) struct QemuProcessScan {
     pub process_table: ProcessTable,
 }
 
-fn boot_time() -> SystemTime {
-    KernelStats::current().map_or_else(
-        |stats_failure| {
-            tracing::warn!(error = %stats_failure, "qemu processes: cannot read boot time");
-            UNIX_EPOCH
-        },
-        |kernel_stats| UNIX_EPOCH + Duration::from_secs(kernel_stats.btime),
-    )
-}
-
-#[allow(clippy::cast_precision_loss)]
-fn started_after_boot(boot_time: SystemTime, start_ticks: u64) -> SystemTime {
-    boot_time + Duration::from_secs_f64(start_ticks as f64 / ticks_per_second() as f64)
-}
-
 #[must_use]
 pub(crate) fn scanned_qemu_processes() -> QemuProcessScan {
     let processes = match all_processes() {
@@ -61,7 +44,13 @@ pub(crate) fn scanned_qemu_processes() -> QemuProcessScan {
             return QemuProcessScan::default();
         }
     };
-    let boot_time = boot_time();
+    let boot_time = match boot_time() {
+        Ok(boot_time) => boot_time,
+        Err(boot_time_failure) => {
+            tracing::warn!(error = %boot_time_failure, "qemu processes: cannot read boot time");
+            return QemuProcessScan::default();
+        }
+    };
     let mut process_samples = Vec::new();
     let mut qemu_processes = Vec::new();
     for process_entry in processes {
@@ -105,7 +94,7 @@ pub(crate) fn scanned_qemu_processes() -> QemuProcessScan {
             pid: ProcessId::from(&stat),
             owner_uid,
             command_line,
-            started_at: started_after_boot(boot_time, stat.starttime),
+            started_at: started_after_boot(boot_time, &stat),
             working_directory: process.cwd().map_or(
                 ProcessWorkingDirectory::Unreadable,
                 ProcessWorkingDirectory::Readable,

@@ -1,12 +1,10 @@
 use sottomano_compositor_model::compositor_requests::CompositorRequest;
 use sottomano_system_readings::{
-    login_session_presence::{
-        logind_manager::{self, ManagerProxy},
-        session_power_actions::SessionAction,
-    },
+    login_session_presence::{logind_manager, session_power_actions::SessionAction},
     system_protocol_clients::{dbus_desktop_buses::SystemBus, shell_command_output},
 };
 use zbus::proxy::CacheProperties;
+use zbus_systemd::login1::ManagerProxy;
 
 use crate::sink_write_errors::{BusWriteError, SessionActionError};
 
@@ -61,7 +59,7 @@ async fn perform_logind_action(
         .await?;
     match session_action {
         SessionAction::ScreenOff | SessionAction::LogOut | SessionAction::RestartShell => Ok(()),
-        SessionAction::Lock => manager.lock_session(&logind_manager::session_id()).await,
+        SessionAction::Lock => manager.lock_session(logind_manager::session_id()).await,
         SessionAction::LockAllSessions => manager.lock_sessions().await,
         SessionAction::Sleep => manager.sleep(0).await,
         SessionAction::Suspend => manager.suspend(true).await,
@@ -86,7 +84,7 @@ async fn perform_logind_action(
         }
         SessionAction::TerminateSession => {
             manager
-                .terminate_session(&logind_manager::session_id())
+                .terminate_session(logind_manager::session_id())
                 .await
         }
     }

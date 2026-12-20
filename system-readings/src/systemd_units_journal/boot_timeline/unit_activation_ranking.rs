@@ -2,9 +2,10 @@ use std::{cmp::Reverse, time::Duration};
 
 use futures::{StreamExt, stream};
 use sottomano_toml_config::severity::Severity;
+use zbus_systemd::systemd1::ManagerProxy;
 
 use super::MonotonicStamp;
-use crate::systemd_units_journal::{ManagerProxy, UnitRow, unit_proxy};
+use crate::systemd_units_journal::{UnitRow, unit_proxy};
 
 const SLOWEST_UNIT_COUNT: usize = 10;
 const UNIT_STAMP_READS_IN_FLIGHT: usize = 16;
@@ -45,7 +46,7 @@ pub(super) async fn slowest_activations(
     slow_unit: Duration,
 ) -> zbus::Result<RankedActivations> {
     let connection = manager.inner().connection();
-    let rows = manager.list_units().await?;
+    let rows = manager.list_units().await?.into_iter().map(UnitRow::from);
     let stamps: Vec<_> = stream::iter(
         rows.into_iter()
             .filter(|row| !row.name.ends_with(DEVICE_UNIT_SUFFIX)),

@@ -1,18 +1,31 @@
-use std::{collections::HashMap, fs};
+use std::collections::HashMap;
+
+use procfs::{CpuInfo, Current};
 
 use super::{CPU_FREQ, cpu_topology::CoreDesign};
 use crate::system_protocol_clients::sysfs_attribute_reads::read_trimmed;
 
-const CPU_INFO: &str = "/proc/cpuinfo";
-
 pub(super) fn read() -> Option<HashMap<u32, CoreDesign>> {
-    let cpuinfo = fs::read_to_string(CPU_INFO)
-        .inspect_err(|read_failure| {
-            tracing::warn!(%CPU_INFO, error = %read_failure, "arm core parts: cannot read");
+    let cpuinfo = CpuInfo::current()
+        .inspect_err(|cpuinfo_failure| {
+            tracing::warn!(error = %cpuinfo_failure, "arm core parts: cannot read cpuinfo");
         })
         .ok()?;
     Some(
-        CorePart::parse_all(&cpuinfo)
+        (0..cpuinfo.num_cores())
+            .filter_map(|position| cpuinfo.get_info(position))
+            .filter_map(|core_fields| {
+                let processor_text = core_fields.get("processor")?;
+                Some(CorePart {
+                    core: processor_text
+                        .parse()
+                        .inspect_err(|parse_failure| {
+                            tracing::warn!(?processor_text, error = %parse_failure, "arm core parts: invalid processor number");
+                        })
+                        .ok()?,
+                    part: (*core_fields.get("CPU part")?).to_owned(),
+                })
+            })
             .filter_map(|core_part| Some((core_part.core, core_part.design_with_capacity()?)))
             .collect(),
     )
@@ -25,22 +38,6 @@ struct CorePart {
 }
 
 impl CorePart {
-    fn parse_all(cpuinfo: &str) -> impl Iterator<Item = CorePart> + '_ {
-        cpuinfo.split("\n\n").filter_map(Self::parse)
-    }
-
-    fn parse(block: &str) -> Option<Self> {
-        Some(CorePart {
-            core: cpuinfo_field(block, "processor")?
-                .parse()
-                .inspect_err(|parse_failure| {
-                    tracing::warn!(%CPU_INFO, error = %parse_failure, "arm core parts: invalid processor number");
-                })
-                .ok()?,
-            part: cpuinfo_field(block, "CPU part")?.to_owned(),
-        })
-    }
-
     fn design_with_capacity(&self) -> Option<CoreDesign> {
         let capacity = read_trimmed(format!("{CPU_FREQ}/cpu{}/cpu_capacity", self.core))?;
         Some(CoreDesign::ArmCorePart {
@@ -53,11 +50,4 @@ impl CorePart {
                 .ok()?,
         })
     }
-}
-
-fn cpuinfo_field<'cpuinfo>(block: &'cpuinfo str, name: &str) -> Option<&'cpuinfo str> {
-    block.lines().find_map(|line| {
-        let (key, value) = line.split_once(':')?;
-        (key.trim() == name).then(|| value.trim())
-    })
 }

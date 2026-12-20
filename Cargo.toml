@@ -114,7 +114,9 @@ notulist-dictation-proxy = { git = "https://codeberg.org/wvhulle/notulist", bran
 reqwest = { version = "0.13.5", default-features = false, features = [
   "native-tls",
 ] }
+procfs = { version = "0.18.0", default-features = false }
 rustix = "1.1.5"
+udev = { version = "0.9.3", features = ["send"] }
 rust_decimal = { version = "1.43.0", features = ["serde-float"] }
 rusty-money = "0.5.1"
 serde = { version = "1.0.229", features = ["derive"] }
@@ -142,6 +144,12 @@ uom = { version = "0.38.0", default-features = false, features = [
 ] }
 virt = "0.4.3"
 usvg = "0.48.1"
+zbus_systemd = { version = "0.26201.0", default-features = false, features = [
+  "hostname1",
+  "login1",
+  "systemd1",
+  "zbus-async-tokio",
+] }
 zbus = { version = "6.6.0", default-features = false, features = [
   "tokio",
   "proxy",

@@ -12,8 +12,6 @@ use crate::{
 
 const HIBERNATION_MODES_PATH: &str = "/sys/power/disk";
 
-const KERNEL_COMMAND_LINE_PATH: &str = "/proc/cmdline";
-
 const KERNEL_LOCKDOWN_PATH: &str = "/sys/kernel/security/lockdown";
 
 const SECRET_MEMORY_HELPER: &str = "sottomano-secret-memory-holders";
@@ -38,7 +36,13 @@ pub(super) async fn read_kernel_hibernation(
     {
         return KernelHibernation::Allowed;
     }
-    if let Some(flag) = disabling_boot_flag(&read_kernel_text(KERNEL_COMMAND_LINE_PATH)) {
+    if let Some(flag) = procfs::cmdline()
+        .inspect_err(|cmdline_failure| {
+            tracing::warn!(error = %cmdline_failure, "sleep obstacles: kernel command line is unreadable");
+        })
+        .ok()
+        .and_then(|boot_arguments| disabling_boot_flag(&boot_arguments))
+    {
         return KernelHibernation::DisabledByBootFlag(flag);
     }
     if let Some(level) = active_lockdown_level(&read_kernel_text(KERNEL_LOCKDOWN_PATH)) {
@@ -186,11 +190,11 @@ impl From<&str> for HibernationModes {
     }
 }
 
-fn disabling_boot_flag(command_line: &str) -> Option<String> {
-    command_line
-        .split_whitespace()
-        .find(|argument| matches!(*argument, "nohibernate" | "hibernate=no"))
-        .map(str::to_owned)
+fn disabling_boot_flag(boot_arguments: &[String]) -> Option<String> {
+    boot_arguments
+        .iter()
+        .find(|argument| matches!(argument.as_str(), "nohibernate" | "hibernate=no"))
+        .cloned()
 }
 
 fn active_lockdown_level(lockdown_levels: &str) -> Option<String> {

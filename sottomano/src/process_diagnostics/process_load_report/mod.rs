@@ -1,17 +1,15 @@
 use std::{
     cmp::Reverse,
     collections::HashMap,
-    error,
-    fmt::{self, Display, Formatter},
-    fs, io,
-    num::ParseIntError,
-    path::Path,
-    str::FromStr,
-    thread,
+    io, thread,
     time::{Duration, Instant},
 };
 
-use rustix::{io::Errno, param::clock_ticks_per_second};
+use procfs::{
+    ProcError, ProcResult,
+    process::{Process, Task},
+};
+use rustix::param::clock_ticks_per_second;
 use signal_hook::{
     consts::{SIGINT, SIGTERM, SIGUSR1},
     iterator::Signals,
@@ -25,75 +23,12 @@ mod process_memory_status;
 
 const LISTED_ENTRIES: usize = 8;
 
-#[derive(Debug, PartialEq, Eq)]
-enum StatParseError {
-    MissingCommandEnd,
-    MissingField(&'static str),
-    InvalidField {
-        field: &'static str,
-        parse_failure: ParseIntError,
-    },
-}
-
-impl Display for StatParseError {
-    fn fmt(&self, formatter: &mut Formatter<'_>) -> fmt::Result {
-        match self {
-            StatParseError::MissingCommandEnd => write!(formatter, "no closing parenthesis"),
-            StatParseError::MissingField(field) => write!(formatter, "no {field} field"),
-            StatParseError::InvalidField {
-                field,
-                parse_failure,
-            } => write!(formatter, "{field} is not a number: {parse_failure}"),
-        }
-    }
-}
-
-#[derive(Debug)]
-enum ThreadReadError {
-    Unreadable(io::Error),
-    InvalidThreadId {
-        directory_name: String,
-        parse_failure: ParseIntError,
-    },
-    InvalidStat(StatParseError),
-}
-
-impl Display for ThreadReadError {
-    fn fmt(&self, formatter: &mut Formatter<'_>) -> fmt::Result {
-        match self {
-            ThreadReadError::Unreadable(read_failure) => write!(formatter, "{read_failure}"),
-            ThreadReadError::InvalidThreadId {
-                directory_name,
-                parse_failure,
-            } => write!(
-                formatter,
-                "{directory_name} is not a thread id: {parse_failure}"
-            ),
-            ThreadReadError::InvalidStat(parse_failure) => {
-                write!(formatter, "stat: {parse_failure}")
-            }
-        }
-    }
-}
-
-impl error::Error for StatParseError {}
-
-impl error::Error for ThreadReadError {}
-
-impl From<io::Error> for ThreadReadError {
-    fn from(read_failure: io::Error) -> Self {
-        ThreadReadError::Unreadable(read_failure)
-    }
-}
-
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-struct KernelThreadId(u64);
+struct KernelThreadId(i32);
 
-impl FromStr for KernelThreadId {
-    type Err = ParseIntError;
-
-    fn from_str(thread_text: &str) -> Result<Self, ParseIntError> {
-        thread_text.parse().map(KernelThreadId)
+impl From<&Task> for KernelThreadId {
+    fn from(task: &Task) -> Self {
+        KernelThreadId(task.tid)
     }
 }
 
@@ -110,73 +45,26 @@ struct ThreadCpuShare {
     spent_ticks: u64,
 }
 
-fn next_stat_field<'stat>(
-    fields: &mut impl Iterator<Item = &'stat str>,
-    field: &'static str,
-) -> Result<u64, StatParseError> {
-    let Some(field_text) = fields.next() else {
-        return Err(StatParseError::MissingField(field));
+fn read_thread(listed_task: ProcResult<Task>) -> ProcResult<Option<ThreadCpuTicks>> {
+    let task = match listed_task {
+        Err(ProcError::NotFound(_)) => return Ok(None),
+        listed => listed?,
     };
-    field_text
-        .parse()
-        .map_err(|parse_failure| StatParseError::InvalidField {
-            field,
-            parse_failure,
-        })
-}
-
-fn cpu_ticks_in_stat(stat_text: &str) -> Result<u64, StatParseError> {
-    let Some((_, after_command)) = stat_text.rsplit_once(')') else {
-        return Err(StatParseError::MissingCommandEnd);
+    let stat = match task.stat() {
+        Err(ProcError::NotFound(_)) => return Ok(None),
+        read => read?,
     };
-    let mut fields = after_command.split_whitespace().skip(11);
-    let user_ticks = next_stat_field(&mut fields, "utime")?;
-    let system_ticks = next_stat_field(&mut fields, "stime")?;
-    Ok(user_ticks + system_ticks)
-}
-
-fn read_exited_as_absent(path: &Path) -> io::Result<Option<String>> {
-    match fs::read_to_string(path) {
-        Err(read_failure)
-            if read_failure.kind() == io::ErrorKind::NotFound
-                || read_failure.raw_os_error() == Some(Errno::SRCH.raw_os_error()) =>
-        {
-            Ok(None)
-        }
-        read => read.map(Some),
-    }
-}
-
-fn read_thread(thread_directory: &Path) -> Result<Option<ThreadCpuTicks>, ThreadReadError> {
-    let directory_name = thread_directory
-        .file_name()
-        .expect("entries of /proc/self/task have a file name")
-        .to_str()
-        .expect("the kernel names thread directories with ASCII digits");
-    let thread_id =
-        directory_name
-            .parse()
-            .map_err(|parse_failure| ThreadReadError::InvalidThreadId {
-                directory_name: directory_name.to_string(),
-                parse_failure,
-            })?;
-    let Some(stat_text) = read_exited_as_absent(&thread_directory.join("stat"))? else {
-        return Ok(None);
-    };
-    let Some(thread_name) = read_exited_as_absent(&thread_directory.join("comm"))? else {
-        return Ok(None);
-    };
-    let cpu_ticks = cpu_ticks_in_stat(&stat_text).map_err(ThreadReadError::InvalidStat)?;
     Ok(Some(ThreadCpuTicks {
-        thread_id,
-        thread_name: thread_name.trim().to_owned(),
-        cpu_ticks,
+        thread_id: KernelThreadId::from(&task),
+        thread_name: stat.comm,
+        cpu_ticks: stat.utime + stat.stime,
     }))
 }
 
-fn read_thread_cpu_ticks() -> Result<HashMap<KernelThreadId, ThreadCpuTicks>, ThreadReadError> {
-    fs::read_dir("/proc/self/task")?
-        .map(|thread_entry| read_thread(&thread_entry?.path()))
+fn read_thread_cpu_ticks() -> ProcResult<HashMap<KernelThreadId, ThreadCpuTicks>> {
+    Process::myself()?
+        .tasks()?
+        .map(read_thread)
         .filter_map(Result::transpose)
         .map(|thread| thread.map(|thread_ticks| (thread_ticks.thread_id, thread_ticks)))
         .collect()
@@ -252,18 +140,18 @@ struct LoadWindow {
 }
 
 impl LoadWindow {
-    fn opened() -> Result<Self, ThreadReadError> {
+    fn opened() -> ProcResult<Self> {
         Ok(LoadWindow {
             started: Clock::real().instant,
             threads: read_thread_cpu_ticks()?,
         })
     }
 
-    fn report_and_reopen(&mut self) -> Result<(), ThreadReadError> {
-        match ProcessMemoryStatus::read_current() {
-            Ok(status) => status.report(),
+    fn report_and_reopen(&mut self) -> ProcResult<()> {
+        match Process::myself().and_then(|process| process.status()) {
+            Ok(status) => ProcessMemoryStatus::from(&status).report(),
             Err(read_failure) => {
-                tracing::warn!(error = %read_failure, "memory reports: reading /proc/self/status failed");
+                tracing::warn!(error = %read_failure, "memory reports: reading the process status failed");
             }
         }
         let reopened = LoadWindow::opened()?;
@@ -285,7 +173,7 @@ pub fn spawn_load_reports(mut after_each_report: impl FnMut() + Send + 'static) 
         .spawn(move || {
             signals.forever().for_each(|signal| {
                 if let Err(read_failure) = window.report_and_reopen() {
-                    tracing::warn!(error = %read_failure, "load reports: reading /proc/self/task failed");
+                    tracing::warn!(error = %read_failure, "load reports: reading the process threads failed");
                 }
                 after_each_report();
                 if signal != SIGUSR1 {

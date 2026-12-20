@@ -6,6 +6,7 @@ use std::{
 };
 
 use bytesize::ByteSize;
+use procfs::process::Process;
 use sottomano_system_ids::{ProcessId, ProcessParent, UserId};
 
 use crate::{
@@ -50,15 +51,11 @@ impl PolledSource for ApptainerProbe {
     ) -> Result<Self, Self::SourceError> {
         blocking_poll(move || {
             Ok(ApptainerProbe {
-                running_count: counted_runtime_parents(),
+                running_count: scan_processes(is_runtime_parent)?.matched_processes.len(),
             })
         })
         .await
     }
-}
-
-fn counted_runtime_parents() -> usize {
-    scan_processes(is_runtime_parent).map_or(0, |process_scan| process_scan.matched_processes.len())
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -88,8 +85,7 @@ impl PolledSource for FamilyListings<ApptainerContainerListing> {
 }
 
 fn named_runtime_parents() -> Result<FamilyListings<ApptainerContainerListing>, FileReadError> {
-    let process_scan = scan_processes(is_runtime_parent)
-        .ok_or_else(|| FileReadError::Unreadable("/proc".to_owned()))?;
+    let process_scan = scan_processes(is_runtime_parent)?;
     let listings = process_scan
         .matched_processes
         .iter()
@@ -183,38 +179,33 @@ fn is_runtime_parent(scanned: &ScannedProcess) -> bool {
             .any(|command_name| scanned.command_name.starts_with(command_name))
 }
 
-fn loop_device_backing_files(mountinfo_text: &str) -> impl Iterator<Item = &str> {
-    mountinfo_text.lines().filter_map(|mount_line| {
-        let (_, after_separator) = mount_line.split_once(" - ")?;
-        let mount_source = after_separator.split_whitespace().nth(1)?;
-        mount_source.strip_prefix(LOOP_DEVICE_PREFIX)
-    })
-}
-
 fn loop_mounted_image(container_pid: ProcessId) -> ApptainerImage {
     loop_backing_file(container_pid)
         .map_or(ApptainerImage::NotLoopMounted, ApptainerImage::LoopMounted)
 }
 
 fn loop_backing_file(container_pid: ProcessId) -> Option<PathBuf> {
-    let mountinfo_text = fs::read_to_string(format!("/proc/{container_pid}/mountinfo"))
-        .inspect_err(|read_failure| {
-            tracing::debug!(%container_pid, error = %read_failure, "apptainer: reading mounts of pid failed");
+    let mounts = Process::try_from(container_pid)
+        .and_then(|container| container.mountinfo())
+        .inspect_err(|mountinfo_failure| {
+            tracing::debug!(%container_pid, error = %mountinfo_failure, "apptainer: reading mounts of pid failed");
         })
         .ok()?;
-    loop_device_backing_files(&mountinfo_text).find_map(|loop_number| {
-        fs::read_to_string(format!("/sys/block/loop{loop_number}/loop/backing_file"))
-            .inspect_err(|read_failure| {
-                tracing::debug!(%loop_number, error = %read_failure, "apptainer: backing file of loop unreadable");
-            })
-            .ok()
-            .map(|backing_file| PathBuf::from(backing_file.trim()))
-    })
+    mounts
+        .into_iter()
+        .filter_map(|mount| mount.mount_source?.strip_prefix(LOOP_DEVICE_PREFIX).map(str::to_owned))
+        .find_map(|loop_number| {
+            fs::read_to_string(format!("/sys/block/loop{loop_number}/loop/backing_file"))
+                .inspect_err(|read_failure| {
+                    tracing::debug!(%loop_number, error = %read_failure, "apptainer: backing file of loop unreadable");
+                })
+                .ok()
+                .map(|backing_file| PathBuf::from(backing_file.trim()))
+        })
 }
 
 fn scanned_containers() -> Result<FamilyDetails<ApptainerContainer>, FileReadError> {
-    let process_scan = scan_processes(is_runtime_parent)
-        .ok_or_else(|| FileReadError::Unreadable("/proc".to_owned()))?;
+    let process_scan = scan_processes(is_runtime_parent)?;
     let account_names = if process_scan.matched_processes.is_empty() {
         HashMap::new()
     } else {

@@ -52,8 +52,7 @@ impl PolledSource for VmwareMachineProbe {
 
 fn probed_machines() -> Result<VmwareMachineProbe, FileReadError> {
     let process_scan =
-        scan_processes(|scanned| program_stem(&scanned.command_line) == Some(VMX_PROGRAM))
-            .ok_or_else(|| FileReadError::Unreadable("/proc".to_owned()))?;
+        scan_processes(|scanned| program_stem(&scanned.command_line) == Some(VMX_PROGRAM))?;
     Ok(VmwareMachineProbe {
         running_count: process_scan.matched_processes.len(),
     })
@@ -88,8 +87,7 @@ impl PolledSource for FamilyListings<VmwareMachineListing> {
 
 fn named_machines() -> Result<FamilyListings<VmwareMachineListing>, FileReadError> {
     let process_scan =
-        scan_processes(|scanned| program_stem(&scanned.command_line) == Some(VMX_PROGRAM))
-            .ok_or_else(|| FileReadError::Unreadable("/proc".to_owned()))?;
+        scan_processes(|scanned| program_stem(&scanned.command_line) == Some(VMX_PROGRAM))?;
     let mut listings: Vec<VmwareMachineListing> = process_scan
         .matched_processes
         .iter()
@@ -171,8 +169,7 @@ fn file_stem_text(configuration_file: &Path) -> String {
 
 fn scanned_machines() -> Result<FamilyDetails<VmwareMachine>, FileReadError> {
     let process_scan =
-        scan_processes(|scanned| program_stem(&scanned.command_line) == Some(VMX_PROGRAM))
-            .ok_or_else(|| FileReadError::Unreadable("/proc".to_owned()))?;
+        scan_processes(|scanned| program_stem(&scanned.command_line) == Some(VMX_PROGRAM))?;
     let mut details: Vec<VmwareMachine> = process_scan
         .matched_processes
         .iter()

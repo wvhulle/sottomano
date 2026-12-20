@@ -107,12 +107,36 @@ impl ContainerFamily for VmwareFamily {
         polled_subscription::<Self::Probe>(()).map(ContainerFamilyMessage::Probe)
     }
 
+    fn listings_subscription() -> Subscription<ContainerFamilyMessage<Self>> {
+        polled_subscription::<Self::Listings>(()).map(ContainerFamilyMessage::Listings)
+    }
+
+    fn detail_subscription() -> Subscription<ContainerFamilyMessage<Self>> {
+        polled_subscription::<Self::Detail>(()).map(ContainerFamilyMessage::Detail)
+    }
+
     fn receive_probe(
         probe: &mut LatestSourceValue<Self::Probe>,
         outcome: Result<Arc<Self::Probe>, <Self::Probe as Source>::SourceError>,
         clock: Clock,
     ) {
         probe.receive_polled(outcome, clock);
+    }
+
+    fn receive_listings(
+        listings: &mut LatestSourceValue<Self::Listings>,
+        outcome: Result<Arc<Self::Listings>, <Self::Listings as Source>::SourceError>,
+        clock: Clock,
+    ) {
+        listings.receive_polled(outcome, clock);
+    }
+
+    fn receive_detail(
+        detail: &mut LatestSourceValue<Self::Detail>,
+        outcome: Result<Arc<Self::Detail>, <Self::Detail as Source>::SourceError>,
+        clock: Clock,
+    ) {
+        detail.receive_polled(outcome, clock);
     }
 
     fn running_count(probe: &VmwareMachineProbe) -> usize {

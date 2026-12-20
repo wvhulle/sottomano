@@ -58,8 +58,7 @@ fn probed_machines() -> Result<VirtualBoxMachineProbe, FileReadError> {
     let process_scan = scan_processes(|scanned| {
         program_stem(&scanned.command_line)
             .is_some_and(|program| VIRTUALBOX_VM_PROGRAMS.contains(&program))
-    })
-    .ok_or_else(|| FileReadError::Unreadable("/proc".to_owned()))?;
+    })?;
     Ok(VirtualBoxMachineProbe {
         running_count: process_scan.matched_processes.len(),
     })
@@ -108,8 +107,7 @@ fn named_machines() -> Result<VirtualBoxMachineListings, FileReadError> {
     let process_scan = scan_processes(|scanned| {
         program_stem(&scanned.command_line)
             .is_some_and(|program| VIRTUALBOX_VM_PROGRAMS.contains(&program))
-    })
-    .ok_or_else(|| FileReadError::Unreadable("/proc".to_owned()))?;
+    })?;
     let mut listings: Vec<VirtualBoxMachineListing> = process_scan
         .matched_processes
         .iter()
@@ -296,8 +294,7 @@ fn scanned_machines() -> Result<FamilyDetails<VirtualBoxMachine>, FileReadError>
     let process_scan = scan_processes(|scanned| {
         program_stem(&scanned.command_line)
             .is_some_and(|program| VIRTUALBOX_VM_PROGRAMS.contains(&program))
-    })
-    .ok_or_else(|| FileReadError::Unreadable("/proc".to_owned()))?;
+    })?;
     let mut details: Vec<VirtualBoxMachine> = process_scan
         .matched_processes
         .iter()

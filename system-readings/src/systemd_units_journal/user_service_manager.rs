@@ -1,4 +1,5 @@
 use futures::{Stream, StreamExt, TryFutureExt, stream};
+use zbus_systemd::systemd1::ManagerProxy;
 
 use crate::{
     PushedSource, Source,
@@ -8,7 +9,8 @@ use crate::{
         dbus_desktop_buses::{BusReadError, SessionBus},
     },
     systemd_units_journal::{
-        ManagerProxy, SystemdTimestamp, UNIT_INTERFACE, realtime_usec_timestamp, systemd_signal,
+        SystemdTimestamp, UNIT_INTERFACE, ensure_subscribed, realtime_usec_timestamp,
+        systemd_signal,
     },
 };
 
@@ -38,7 +40,7 @@ async fn manager_state_changes(
     session_bus: SessionBus,
 ) -> Result<impl Stream<Item = Result<UserServiceManager, BusReadError>> + Send, BusReadError> {
     let manager = ManagerProxy::new(&session_bus.connection).await?;
-    manager.ensure_subscribed().await?;
+    ensure_subscribed(&manager).await?;
     let launched = UserServiceManager {
         version: manager.version().await?,
         state: manager.system_state().await?,

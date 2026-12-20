@@ -1,9 +1,12 @@
 use std::{
+    fmt::{Display, Formatter, Result as FmtResult},
     fs, io,
+    num::ParseIntError,
     path::{Path, PathBuf},
     str::FromStr,
 };
 
+use procfs::ProcError;
 use uom::si::{f64::Frequency, frequency::kilohertz};
 
 use crate::{
@@ -32,8 +35,114 @@ pub enum FileReadError {
     },
     #[error("{0}")]
     Command(#[from] shell_command_output::Error),
+    #[error("procfs: {0}")]
+    Procfs(ProcfsFailure),
+    #[error("kernel report: {0}")]
+    KernelReport(#[from] KernelReportError),
+    #[error("udev: {0}")]
+    Udev(io::ErrorKind),
+    #[error("no battery power supply")]
+    NoBattery,
     #[error("read panicked")]
     Panicked,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
+pub enum ProcfsFailure {
+    #[error("permission denied")]
+    PermissionDenied,
+    #[error("entry not found")]
+    NotFound,
+    #[error("entry incomplete")]
+    Incomplete,
+    #[error("read failed: {0}")]
+    Io(io::ErrorKind),
+    #[error("contents unparsable")]
+    Unparsable,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
+pub enum KernelReportError {
+    #[error("meminfo reports no MemAvailable")]
+    MemAvailableMissing,
+    #[error("meminfo reports more MemAvailable than MemTotal")]
+    AvailableAboveTotal,
+    #[error("meminfo reports more SwapFree than SwapTotal")]
+    SwapFreeAboveTotal,
+    #[error("vmstat reports no {0} counter")]
+    VmstatCounterMissing(VmstatCounter),
+    #[error("vmstat reports a negative {0} counter")]
+    VmstatCounterNegative(VmstatCounter),
+    #[error("stat reports no {0} ticks")]
+    CpuTicksMissing(CpuTickCounter),
+    #[error("stat cpu tick counters did not advance")]
+    CpuTicksStalled,
+    #[error("cpuinfo lists a cpu without a processor number")]
+    ProcessorNumberMissing,
+    #[error("cpuinfo processor number is invalid: {0}")]
+    ProcessorNumberInvalid(#[source] ParseIntError),
+    #[error("stat lists {stat_cpus} cpus but cpuinfo lists {cpuinfo_cpus}")]
+    OnlineCpusDiffer {
+        stat_cpus: usize,
+        cpuinfo_cpus: usize,
+    },
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum VmstatCounter {
+    PagesSwappedIn,
+    PagesSwappedOut,
+}
+
+impl VmstatCounter {
+    #[must_use]
+    pub const fn field_name(self) -> &'static str {
+        match self {
+            VmstatCounter::PagesSwappedIn => "pswpin",
+            VmstatCounter::PagesSwappedOut => "pswpout",
+        }
+    }
+}
+
+impl Display for VmstatCounter {
+    fn fmt(&self, formatter: &mut Formatter<'_>) -> FmtResult {
+        formatter.write_str(self.field_name())
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum CpuTickCounter {
+    Iowait,
+    Irq,
+    Softirq,
+    Steal,
+    Guest,
+    GuestNice,
+}
+
+impl Display for CpuTickCounter {
+    fn fmt(&self, formatter: &mut Formatter<'_>) -> FmtResult {
+        formatter.write_str(match self {
+            CpuTickCounter::Iowait => "iowait",
+            CpuTickCounter::Irq => "irq",
+            CpuTickCounter::Softirq => "softirq",
+            CpuTickCounter::Steal => "steal",
+            CpuTickCounter::Guest => "guest",
+            CpuTickCounter::GuestNice => "guest_nice",
+        })
+    }
+}
+
+impl From<ProcError> for FileReadError {
+    fn from(procfs_failure: ProcError) -> Self {
+        FileReadError::Procfs(match procfs_failure {
+            ProcError::PermissionDenied(_) => ProcfsFailure::PermissionDenied,
+            ProcError::NotFound(_) => ProcfsFailure::NotFound,
+            ProcError::Incomplete(_) => ProcfsFailure::Incomplete,
+            ProcError::Io(io_failure, _) => ProcfsFailure::Io(io_failure.kind()),
+            ProcError::Other(_) | ProcError::InternalError(_) => ProcfsFailure::Unparsable,
+        })
+    }
 }
 
 impl From<Panicked> for FileReadError {

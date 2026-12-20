@@ -2,8 +2,9 @@ use std::env;
 
 use futures::{StreamExt, future, stream};
 use zbus::proxy::CacheProperties;
+use zbus_systemd::login1::ManagerProxy;
 
-use super::{logind_manager::ManagerProxy, session_power_actions::SessionAction};
+use super::session_power_actions::SessionAction;
 use crate::system_protocol_clients::dbus_desktop_buses::SystemBus;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

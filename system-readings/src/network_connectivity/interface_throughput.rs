@@ -1,14 +1,13 @@
 use std::{
     collections::BTreeMap,
-    fs,
     future::ready,
     ops::Add,
-    path::Path,
     time::{Duration, Instant},
 };
 
 use bytesize::ByteSize;
 use futures::{Stream, StreamExt};
+use udev::Device;
 use uom::si::{
     f64::{Information, InformationRate, Time},
     information::byte,
@@ -26,6 +25,8 @@ use crate::{
 };
 
 const SAMPLE_POLLING: Duration = Duration::from_secs(2);
+const NET_SUBSYSTEM: &str = "net";
+const VIRTUAL_DEVICES_PREFIX: &[u8] = b"/devices/virtual/";
 const BACKGROUND_CHATTER_KB_PER_S: f64 = 10.0;
 const SCALE_START_KB_PER_S: f64 = 100.0;
 pub const SCALE_END_MB_PER_S: f64 = 125.0;
@@ -277,18 +278,24 @@ fn per_second(now: ByteSize, was: ByteSize, elapsed: Duration) -> Option<Informa
 }
 
 fn read_counters(interface: &str) -> InterfaceByteCounters {
+    let net_device = Device::from_subsystem_sysname(NET_SUBSYSTEM.to_owned(), interface.to_owned())
+        .inspect_err(|lookup_failure| {
+            tracing::debug!(%interface, error = %lookup_failure, "interface throughput: interface not found");
+        })
+        .ok();
     let counter = |file: &str| {
-        let counter_path = format!("/sys/class/net/{interface}/statistics/{file}");
-        match fs::read_to_string(&counter_path)
-            .map(|counter_text| counter_text.trim().parse::<u64>())
-        {
-            Ok(Ok(byte_count)) => ByteSize::b(byte_count),
-            Ok(Err(parse_failure)) => {
-                tracing::warn!(%counter_path, error = %parse_failure, "interface throughput: invalid counter");
-                ByteSize::default()
-            }
-            Err(read_failure) => {
-                tracing::debug!(%counter_path, error = %read_failure, "interface throughput: cannot read");
+        let Some(counter_text) = net_device.as_ref().and_then(|device| {
+            device
+                .attribute_value(format!("statistics/{file}"))
+                .and_then(|value| value.to_str())
+        }) else {
+            tracing::debug!(%interface, %file, "interface throughput: counter unreadable");
+            return ByteSize::default();
+        };
+        match counter_text.trim().parse::<u64>() {
+            Ok(byte_count) => ByteSize::b(byte_count),
+            Err(parse_failure) => {
+                tracing::warn!(%interface, %file, error = %parse_failure, "interface throughput: invalid counter");
                 ByteSize::default()
             }
         }
@@ -303,10 +310,13 @@ fn physical(interfaces: &[String]) -> Vec<String> {
     interfaces
         .iter()
         .filter(|interface| {
-            Path::new("/sys/class/net")
-                .join(interface)
-                .join("device")
-                .exists()
+            Device::from_subsystem_sysname(NET_SUBSYSTEM.to_owned(), (*interface).clone())
+                .is_ok_and(|device| {
+                    !device
+                        .devpath()
+                        .as_encoded_bytes()
+                        .starts_with(VIRTUAL_DEVICES_PREFIX)
+                })
         })
         .cloned()
         .collect()

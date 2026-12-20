@@ -4,10 +4,17 @@ use std::{
     time::{Duration, SystemTime, UNIX_EPOCH},
 };
 
-use procfs::{CurrentSI, KernelStats, process::all_processes, ticks_per_second};
+use procfs::{
+    ProcError, boot_time_secs,
+    process::{Stat, all_processes},
+    ticks_per_second,
+};
 use sottomano_system_ids::{ProcessId, ProcessParent, UserId};
 
-use crate::system_protocol_clients::procfs_process_tree::{ProcessSample, ProcessTable};
+use crate::system_protocol_clients::{
+    procfs_process_tree::{ProcessSample, ProcessTable},
+    sysfs_attribute_reads::FileReadError,
+};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ProcessOwner {
@@ -32,19 +39,12 @@ pub(crate) struct ProcessScan {
     pub process_table: ProcessTable,
 }
 
-fn boot_time() -> SystemTime {
-    KernelStats::current().map_or_else(
-        |stats_failure| {
-            tracing::warn!(error = %stats_failure, "process scan: boot time unreadable");
-            UNIX_EPOCH
-        },
-        |kernel_stats| UNIX_EPOCH + Duration::from_secs(kernel_stats.btime),
-    )
+pub(crate) fn boot_time() -> Result<SystemTime, ProcError> {
+    Ok(UNIX_EPOCH + Duration::from_secs(boot_time_secs()?))
 }
 
-#[allow(clippy::cast_precision_loss)]
-fn started_after_boot(boot_time: SystemTime, start_ticks: u64) -> SystemTime {
-    boot_time + Duration::from_secs_f64(start_ticks as f64 / ticks_per_second() as f64)
+pub(crate) fn started_after_boot(boot_time: SystemTime, stat: &Stat) -> SystemTime {
+    boot_time + Duration::from_secs_f64(stat.starttime as f64 / ticks_per_second() as f64)
 }
 
 #[must_use]
@@ -58,14 +58,11 @@ pub fn program_stem(command_line: &[String]) -> Option<&str> {
     Some(unwrapped.strip_suffix("-wrapped").unwrap_or(unwrapped))
 }
 
-#[must_use]
-pub(crate) fn scan_processes(matches: impl Fn(&ScannedProcess) -> bool) -> Option<ProcessScan> {
-    let processes = all_processes()
-        .inspect_err(|listing_failure| {
-            tracing::warn!(error = %listing_failure, "process scan: cannot list /proc");
-        })
-        .ok()?;
-    let boot_time = boot_time();
+pub(crate) fn scan_processes(
+    matches: impl Fn(&ScannedProcess) -> bool,
+) -> Result<ProcessScan, FileReadError> {
+    let processes = all_processes()?;
+    let boot_time = boot_time()?;
     let mut process_samples = Vec::new();
     let mut matched_processes = Vec::new();
     let mut scanned_processes = Vec::new();
@@ -73,7 +70,7 @@ pub(crate) fn scan_processes(matches: impl Fn(&ScannedProcess) -> bool) -> Optio
         let process = match listed_process {
             Ok(process) => process,
             Err(entry_failure) => {
-                tracing::debug!(error = %entry_failure, "process scan: unreadable /proc entry");
+                tracing::debug!(error = %entry_failure, "process scan: unreadable process entry");
                 continue;
             }
         };
@@ -104,14 +101,14 @@ pub(crate) fn scan_processes(matches: impl Fn(&ScannedProcess) -> bool) -> Optio
                 tracing::debug!(pid = %stat.pid, error = %cmdline_failure, "process scan: command line unreadable");
                 Vec::new()
             }),
-            started_at: started_after_boot(boot_time, stat.starttime),
+            started_at: started_after_boot(boot_time, &stat),
         };
         if matches(&scanned) {
             matched_processes.push(scanned.clone());
         }
         scanned_processes.push(scanned);
     }
-    Some(ProcessScan {
+    Ok(ProcessScan {
         matched_processes,
         all_processes: scanned_processes,
         process_table: ProcessTable::from_iter(process_samples),

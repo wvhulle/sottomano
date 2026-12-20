@@ -5,11 +5,12 @@ pub mod hypervisor_command_lines;
 
 use std::{
     fs,
-    path::{Path, PathBuf},
+    path::PathBuf,
     time::{Duration, SystemTime},
 };
 
 use bytesize::ByteSize;
+use procfs::process::all_processes;
 
 use crate::{
     Source,
@@ -39,8 +40,6 @@ const PRESENCE_POLL_PERIOD: Duration = Duration::from_secs(30);
 pub const MICROVM_UNIT_PREFIX: &str = "microvm@";
 const MICROVM_UNIT_TEMPLATES: [&str; 1] = ["microvm"];
 const SERVICE_UNIT_SUFFIX: &str = ".service";
-const PROC_ROOT: &str = "/proc";
-const COMM_FILE_NAME: &str = "comm";
 const CLOUD_HYPERVISOR_COMM_PREFIX: &str = "cloud-hypervis";
 const HYPERVISOR_COMM_NAMES: [&str; 4] = ["firecracker", "crosvm", "lkvm", "kvmtool"];
 
@@ -67,7 +66,7 @@ impl PolledSource for MicrovmProbe {
     ) -> Result<Self, Self::SourceError> {
         blocking_poll(move || {
             Ok(MicrovmProbe {
-                running_count: counted_hypervisor_processes(Path::new(PROC_ROOT)),
+                running_count: counted_hypervisor_processes()?,
             })
         })
         .await
@@ -81,36 +80,25 @@ fn hypervisor_comm_name_matches(comm_name: &str) -> bool {
         || unwrapped_name.starts_with(CLOUD_HYPERVISOR_COMM_PREFIX)
 }
 
-fn counted_hypervisor_processes(proc_root: &Path) -> usize {
-    fs::read_dir(proc_root)
-        .inspect_err(|listing_failure| {
-            tracing::warn!(proc_root = %proc_root.display(), error = %listing_failure, "microvm guests: cannot list");
-        })
-        .into_iter()
-        .flatten()
-        .filter_map(|process_entry| {
-            process_entry
-                .inspect_err(|entry_failure| {
-                    tracing::debug!(proc_root = %proc_root.display(), error = %entry_failure, "microvm guests: skipping unreadable entry");
+fn counted_hypervisor_processes() -> Result<usize, FileReadError> {
+    Ok(all_processes()?
+        .filter_map(|listed_process| {
+            listed_process
+                .inspect_err(|listing_failure| {
+                    tracing::debug!(error = %listing_failure, "microvm guests: skipping unlistable process");
                 })
                 .ok()
         })
-        .filter(|entry| {
-            entry
-                .file_name()
-                .to_str()
-                .is_some_and(|process_id| process_id.bytes().all(|digit| digit.is_ascii_digit()))
-        })
-        .filter_map(|entry| {
-            let comm_path = entry.path().join(COMM_FILE_NAME);
-            fs::read_to_string(&comm_path)
-                .inspect_err(|read_failure| {
-                    tracing::debug!(comm_path = %comm_path.display(), error = %read_failure, "microvm guests: cannot read");
+        .filter_map(|process| {
+            process
+                .stat()
+                .inspect_err(|stat_failure| {
+                    tracing::debug!(process = process.pid, error = %stat_failure, "microvm guests: cannot read stat");
                 })
                 .ok()
         })
-        .filter(|comm_name| hypervisor_comm_name_matches(comm_name))
-        .count()
+        .filter(|stat| hypervisor_comm_name_matches(&stat.comm))
+        .count())
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -152,8 +140,7 @@ fn displayed_machine_name(
 
 fn listed_machines() -> Result<FamilyListings<MicrovmGuestListing>, FileReadError> {
     let process_scan =
-        scan_processes(|scanned| launched_hypervisor(&scanned.command_line).is_some())
-            .ok_or_else(|| FileReadError::Unreadable(PROC_ROOT.to_owned()))?;
+        scan_processes(|scanned| launched_hypervisor(&scanned.command_line).is_some())?;
     let mut listings: Vec<MicrovmGuestListing> = process_scan
         .matched_processes
         .iter()
@@ -289,8 +276,7 @@ fn read_launch(hypervisor: MicrovmHypervisor, command_line: &[String]) -> Hyperv
 
 fn scanned_machines() -> Result<FamilyDetails<MicrovmGuest>, FileReadError> {
     let process_scan =
-        scan_processes(|scanned| launched_hypervisor(&scanned.command_line).is_some())
-            .ok_or_else(|| FileReadError::Unreadable("/proc".to_owned()))?;
+        scan_processes(|scanned| launched_hypervisor(&scanned.command_line).is_some())?;
     let mut details: Vec<MicrovmGuest> = process_scan
         .matched_processes
         .iter()

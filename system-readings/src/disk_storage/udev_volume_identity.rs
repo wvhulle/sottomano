@@ -1,5 +1,3 @@
-use std::fs;
-
 use super::block_filesystem_mounts::KernelDevice;
 use crate::host_machine_identity::udev_hardware_identity::UdevProperties;
 
@@ -32,15 +30,7 @@ impl VolumeIdentity {
     pub fn read_first_identified(devices: &[KernelDevice]) -> Self {
         devices
             .iter()
-            .filter_map(|device| {
-                let device_number_path = device.sysfs_dir().join("dev");
-                fs::read_to_string(&device_number_path)
-                    .inspect_err(|read_failure| {
-                        tracing::debug!(device_number_path = %device_number_path.display(), error = %read_failure, "volume identity: reading failed");
-                    })
-                    .ok()
-            })
-            .map(|major_minor| Self::from(&UdevProperties::block_device(major_minor.trim())))
+            .map(|device| Self::from(&UdevProperties::from(device.sysfs_dir().as_path())))
             .find(|identity| !identity.properties.is_empty())
             .unwrap_or_default()
     }

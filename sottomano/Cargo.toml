@@ -45,6 +45,7 @@ iced_exwlshell.workspace = true
 iced_wayland_subscriber = { git = "https://github.com/wvhulle/exwlshelleventloop.git", branch = "master" }
 wayland-client = "0.31.15"
 tracing.workspace = true
+procfs.workspace = true
 rustix = { workspace = true, features = ["param"] }
 signal-hook = "0.3.18"
 tracing-subscriber = { version = "0.3.23", features = ["env-filter"] }

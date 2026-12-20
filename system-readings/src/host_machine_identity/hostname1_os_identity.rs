@@ -2,7 +2,8 @@ use std::{fs, str::FromStr};
 
 use chrono::{DateTime, Utc};
 use futures::{Stream, StreamExt, TryFutureExt, stream};
-use zbus::{proxy, proxy::CacheProperties};
+use zbus::proxy::CacheProperties;
+use zbus_systemd::hostname1::HostnamedProxy;
 
 use crate::{
     PushedSource, Source,
@@ -15,32 +16,6 @@ use crate::{
 };
 
 const OS_RELEASE_PATHS: [&str; 2] = ["/etc/os-release", "/usr/lib/os-release"];
-
-#[proxy(
-    interface = "org.freedesktop.hostname1",
-    default_service = "org.freedesktop.hostname1",
-    default_path = "/org/freedesktop/hostname1"
-)]
-trait Hostname {
-    #[zbus(property)]
-    fn hostname(&self) -> zbus::Result<String>;
-    #[zbus(property)]
-    fn operating_system_pretty_name(&self) -> zbus::Result<String>;
-    #[zbus(property)]
-    fn kernel_release(&self) -> zbus::Result<String>;
-    #[zbus(property)]
-    fn chassis(&self) -> zbus::Result<String>;
-    #[zbus(property)]
-    fn hardware_vendor(&self) -> zbus::Result<String>;
-    #[zbus(property)]
-    fn hardware_model(&self) -> zbus::Result<String>;
-    #[zbus(property)]
-    fn firmware_vendor(&self) -> zbus::Result<String>;
-    #[zbus(property)]
-    fn firmware_version(&self) -> zbus::Result<String>;
-    #[zbus(property)]
-    fn firmware_date(&self) -> zbus::Result<u64>;
-}
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct OperatingSystemIdentity {
@@ -104,7 +79,7 @@ async fn identity_changes(
     system_bus: SystemBus,
 ) -> Result<impl Stream<Item = Result<OperatingSystemIdentity, BusReadError>> + Send, BusReadError>
 {
-    let hostname = HostnameProxy::new(&system_bus.connection).await?;
+    let hostname = HostnamedProxy::new(&system_bus.connection).await?;
     let kernel = hostname.kernel_release().await?;
     let operating_system = hostname.operating_system_pretty_name().await?;
     let distribution_ids = current_distribution_ids();
@@ -171,7 +146,7 @@ pub fn at_micros(usec: u64) -> Option<DateTime<Utc>> {
 
 impl MachineInfo {
     pub async fn read(system: &zbus::Connection) -> zbus::Result<Self> {
-        let hostname = HostnameProxy::builder(system)
+        let hostname = HostnamedProxy::builder(system)
             .cache_properties(CacheProperties::No)
             .build()
             .await?;

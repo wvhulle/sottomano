@@ -1,0 +1,13 @@
+id: kernel-interface-path-literal
+valid:
+  - "const HWMON: &str = \"/sys/class/hwmon\";"
+  - "const PROCEDURE: &str = \"/procedures\";"
+  - "mod tests { const MOUNTINFO: &str = \"/proc/self/mountinfo\"; }"
+invalid:
+  - "const MEMINFO: &str = \"/proc/meminfo\";"
+  - "const PROC: &str = \"/proc\";"
+  - "fn stat_path(pid: u32) -> String { format!(\"/proc/{pid}/stat\") }"
+  - "const UDEV_DATA: &str = \"/run/udev/data\";"
+  - "const POWER_SUPPLY: &str = \"/sys/class/power_supply\";"
+  - "fn counter(interface: &str) -> String { format!(\"/sys/class/net/{interface}/statistics/rx_bytes\") }"
+  - "fn index_path() -> &'static str { \"/sys/class/net\" }"

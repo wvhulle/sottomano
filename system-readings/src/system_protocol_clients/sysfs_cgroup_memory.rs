@@ -4,6 +4,7 @@ use std::{
 };
 
 use bytesize::ByteSize;
+use procfs::process::Process;
 use sottomano_system_ids::ProcessId;
 
 pub const CGROUP_ROOT: &str = "/sys/fs/cgroup";
@@ -184,21 +185,18 @@ pub fn read_cgroup_memory(cgroup_directory: &Path) -> Option<CgroupMemorySample>
     })
 }
 
-fn unified_cgroup_path(proc_cgroup_text: &str) -> Option<&str> {
-    proc_cgroup_text
-        .lines()
-        .find_map(|cgroup_line| cgroup_line.strip_prefix("0::"))
-}
-
 #[must_use]
 pub fn cgroup_directory_of_process(pid: ProcessId) -> Option<PathBuf> {
-    let proc_cgroup_text = fs::read_to_string(format!("/proc/{pid}/cgroup"))
-        .inspect_err(|read_failure| {
-            tracing::debug!(%pid, error = %read_failure, "cgroup of process unreadable");
+    let cgroups = Process::try_from(pid)
+        .and_then(|process| process.cgroups())
+        .inspect_err(|cgroups_failure| {
+            tracing::debug!(%pid, error = %cgroups_failure, "cgroup of process unreadable");
         })
         .ok()?;
-    let cgroup_path = unified_cgroup_path(&proc_cgroup_text)?;
-    Some(Path::new(CGROUP_ROOT).join(cgroup_path.trim_start_matches('/')))
+    let unified_cgroup = cgroups
+        .into_iter()
+        .find(|cgroup| cgroup.hierarchy == 0 && cgroup.controllers.is_empty())?;
+    Some(Path::new(CGROUP_ROOT).join(unified_cgroup.pathname.trim_start_matches('/')))
 }
 
 #[must_use]

@@ -1,10 +1,11 @@
 use futures::{Stream, StreamExt, TryFutureExt, stream};
 use tokio::task::spawn_blocking;
 use zbus::{OwnedObjectPath, proxy::CacheProperties};
+use zbus_systemd::systemd1::{ManagerProxy, ServiceProxy};
 
 use super::{
-    ManagerProxy, ServiceProxy, SystemdUnitScope, UNIT_INTERFACE, UNIT_PROPERTY_READS_IN_FLIGHT,
-    UnitRow, UnitStateChange, state_changed_at, systemd_signal,
+    SystemdUnitScope, UNIT_INTERFACE, UNIT_PROPERTY_READS_IN_FLIGHT, UnitRow, UnitStateChange,
+    ensure_subscribed, state_changed_at, systemd_signal,
 };
 use crate::{
     PushedSource, Source,
@@ -89,7 +90,7 @@ async fn watch_failed(
     unit_scope: SystemdUnitScope,
 ) -> zbus::Result<impl Stream<Item = zbus::Result<Vec<FailedUnitInfo>>>> {
     let manager = ManagerProxy::new(&connection).await?;
-    manager.ensure_subscribed().await?;
+    ensure_subscribed(&manager).await?;
     let unit_signals = change_triggers(
         &connection,
         [systemd_signal()
@@ -118,7 +119,11 @@ async fn failed_units(
     manager: &ManagerProxy<'static>,
     unit_scope: SystemdUnitScope,
 ) -> zbus::Result<Vec<FailedUnitInfo>> {
-    let rows = manager.list_units_filtered(&[FAILED_STATE]).await?;
+    let rows = manager
+        .list_units_filtered(vec![FAILED_STATE.to_owned()])
+        .await?
+        .into_iter()
+        .map(UnitRow::from);
     let connection = manager.inner().connection();
     Ok(stream::iter(rows)
         .map(|row| failed_unit(connection, unit_scope, row))

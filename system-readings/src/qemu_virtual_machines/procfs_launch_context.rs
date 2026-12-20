@@ -1,11 +1,15 @@
-use std::{
-    fs,
-    path::{Path, PathBuf},
-};
+use std::path::Path;
 
+use procfs::{
+    ProcError,
+    process::{MountInfo, Process},
+};
 use sottomano_system_ids::ProcessId;
 
-use crate::qemu_virtual_machines::running_virtual_machines::LaunchContext;
+use crate::{
+    qemu_virtual_machines::running_virtual_machines::LaunchContext,
+    system_protocol_clients::procfs_process_ancestry::parent_process,
+};
 
 const NIX_BUILD_DIRECTORY_PREFIX: &str = "nix-build-";
 const DERIVATION_SUFFIX_MARKER: &str = ".drv-";
@@ -36,40 +40,21 @@ fn checkout_repository_in(mount_point: &str) -> Option<&str> {
 }
 
 #[must_use]
-pub(crate) fn context_in_mountinfo(mountinfo_text: &str) -> Option<String> {
-    let mount_entries: Vec<Vec<&str>> = mountinfo_text
-        .lines()
-        .map(|mount_line| mount_line.split_whitespace().collect())
-        .collect();
-    let built_test = mount_entries
+pub(crate) fn context_in_mounts(mounts: &[MountInfo]) -> Option<String> {
+    let built_test = mounts
         .iter()
-        .flat_map(|mount_fields| mount_fields.iter().take(5))
-        .find_map(|mount_field| derivation_name_in(mount_field));
+        .flat_map(|mount| [Some(mount.root.as_str()), mount.mount_point.to_str()])
+        .flatten()
+        .find_map(derivation_name_in);
     let checked_out_repository = || {
-        mount_entries
+        mounts
             .iter()
-            .filter_map(|mount_fields| mount_fields.get(4))
-            .find_map(|mount_point| checkout_repository_in(mount_point))
+            .filter_map(|mount| mount.mount_point.to_str())
+            .find_map(checkout_repository_in)
     };
     built_test
         .or_else(checked_out_repository)
         .map(str::to_owned)
-}
-
-fn parent_process_pid(pid: ProcessId) -> Option<ProcessId> {
-    let stat_text = fs::read_to_string(format!("/proc/{pid}/stat"))
-        .inspect_err(|read_failure| {
-            tracing::debug!(%pid, error = %read_failure, "launch context: cannot read stat of process");
-        })
-        .ok()?;
-    let after_command = &stat_text[stat_text.rfind(')')? + 2..];
-    let parent_text = after_command.split_whitespace().nth(1)?;
-    parent_text
-        .parse()
-        .inspect_err(|parse_failure| {
-            tracing::warn!(?parent_text, %pid, error = %parse_failure, "launch context: invalid parent pid of process");
-        })
-        .ok()
 }
 
 fn informative_directory_name(working_directory: &Path) -> Option<String> {
@@ -118,65 +103,56 @@ fn installable_attribute(command_line: &[String]) -> Option<String> {
         .map(str::to_owned)
 }
 
-fn process_command_line(pid: ProcessId) -> Vec<String> {
-    fs::read(format!("/proc/{pid}/cmdline")).map_or_else(
-        |read_failure| {
-            tracing::debug!(%pid, error = %read_failure, "launch context: cannot read command line of process");
-            Vec::new()
-        },
-        |command_line_bytes| {
-            command_line_bytes
-                .split(|byte| *byte == 0)
-                .filter(|argument| !argument.is_empty())
-                .map(|argument| String::from_utf8(argument.to_vec()))
-                .collect::<Result<Vec<String>, _>>()
-                .unwrap_or_else(|non_utf8_argument| {
-                    tracing::debug!(%pid, %non_utf8_argument, "launch context: command line of process is not utf-8");
-                    Vec::new()
-                })
-        },
-    )
-}
-
 fn ancestor_context(pid: ProcessId) -> Option<String> {
     let mut current_pid = pid;
     loop {
-        let command_line = process_command_line(current_pid);
+        let process = match Process::try_from(current_pid) {
+            Ok(process) => process,
+            Err(ProcError::NotFound(_)) => return None,
+            Err(open_failure) => {
+                tracing::debug!(%current_pid, error = %open_failure, "launch context: cannot open process");
+                return None;
+            }
+        };
+        let command_line = process.cmdline().unwrap_or_else(|cmdline_failure| {
+            tracing::debug!(%current_pid, error = %cmdline_failure, "launch context: cannot read command line of process");
+            Vec::new()
+        });
         if let Some(attribute_name) = installable_attribute(&command_line) {
             return Some(attribute_name);
         }
-        let working_directory: Option<PathBuf> = fs::read_link(format!("/proc/{current_pid}/cwd"))
-            .inspect_err(|link_failure| {
-                tracing::debug!(%current_pid, error = %link_failure, "launch context: cannot read working directory of process");
-            })
-            .ok();
-        if let Some(directory_name) = working_directory
-            .as_deref()
-            .and_then(informative_directory_name)
-        {
-            return Some(directory_name);
+        match process.cwd() {
+            Ok(working_directory) => {
+                if let Some(directory_name) = informative_directory_name(&working_directory) {
+                    return Some(directory_name);
+                }
+            }
+            Err(cwd_failure) => {
+                tracing::debug!(%current_pid, error = %cwd_failure, "launch context: cannot read working directory of process");
+            }
         }
-        current_pid =
-            daemon_client_pid(&command_line).or_else(|| parent_process_pid(current_pid))?;
+        current_pid = daemon_client_pid(&command_line).or_else(|| parent_process(current_pid))?;
     }
 }
 
 #[must_use]
 pub(crate) fn traced_launch_context(pid: ProcessId) -> LaunchContext {
-    fs::read_to_string(format!("/proc/{pid}/mountinfo"))
-        .inspect_err(|read_failure| {
-            tracing::debug!(%pid, error = %read_failure, "launch context: cannot read mountinfo of process");
+    Process::try_from(pid)
+        .and_then(|process| process.mountinfo())
+        .inspect_err(|mountinfo_failure| {
+            tracing::debug!(%pid, error = %mountinfo_failure, "launch context: cannot read mountinfo of process");
         })
         .ok()
-        .and_then(|mountinfo_text| context_in_mountinfo(&mountinfo_text))
+        .and_then(|mounts| context_in_mounts(&mounts.0))
         .or_else(|| ancestor_context(pid))
         .map_or(LaunchContext::Unidentified, LaunchContext::Named)
 }
 
 #[cfg(test)]
 mod tests {
+    use procfs::{FromBufRead, process::MountInfos};
 
-    use super::context_in_mountinfo;
+    use super::context_in_mounts;
 
     #[test]
     fn a_vm_in_a_nix_build_is_named_after_its_test() {
@@ -184,8 +160,10 @@ mod tests {
             612 598 0:31 / / rw,relatime - tmpfs none rw\n640 612 259:2 \
                               /nix/var/nix/builds/nix-build-vm-test-run-bindrune-pairing.drv-0/\
                               build /build rw - ext4 /dev/nvme0n1p2 rw\n";
+        let mounts = MountInfos::from_buf_read(mountinfo_text.as_bytes())
+            .expect("the sample mountinfo parses");
         assert_eq!(
-            context_in_mountinfo(mountinfo_text).as_deref(),
+            context_in_mounts(&mounts.0).as_deref(),
             Some("bindrune-pairing")
         );
     }

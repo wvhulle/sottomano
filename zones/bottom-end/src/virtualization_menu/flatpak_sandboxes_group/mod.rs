@@ -116,12 +116,36 @@ impl ContainerFamily for FlatpakFamily {
         pushed_subscription::<Self::Probe>(()).map(ContainerFamilyMessage::Probe)
     }
 
+    fn listings_subscription() -> Subscription<ContainerFamilyMessage<Self>> {
+        pushed_subscription::<Self::Listings>(()).map(ContainerFamilyMessage::Listings)
+    }
+
+    fn detail_subscription() -> Subscription<ContainerFamilyMessage<Self>> {
+        pushed_subscription::<Self::Detail>(()).map(ContainerFamilyMessage::Detail)
+    }
+
     fn receive_probe(
         probe: &mut LatestSourceValue<Self::Probe>,
         outcome: Result<Arc<Self::Probe>, <Self::Probe as Source>::SourceError>,
         _clock: Clock,
     ) {
         probe.receive_pushed(outcome);
+    }
+
+    fn receive_listings(
+        listings: &mut LatestSourceValue<Self::Listings>,
+        outcome: Result<Arc<Self::Listings>, <Self::Listings as Source>::SourceError>,
+        _clock: Clock,
+    ) {
+        listings.receive_pushed(outcome);
+    }
+
+    fn receive_detail(
+        detail: &mut LatestSourceValue<Self::Detail>,
+        outcome: Result<Arc<Self::Detail>, <Self::Detail as Source>::SourceError>,
+        _clock: Clock,
+    ) {
+        detail.receive_pushed(outcome);
     }
 
     fn running_count(probe: &FlatpakProbe) -> usize {

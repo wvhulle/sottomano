@@ -4,6 +4,7 @@ use chrono::{DateTime, Utc};
 use futures::{Stream, StreamExt, TryFutureExt, future::ready, stream};
 use sottomano_system_ids::ProcessId;
 use zbus::fdo::PropertiesProxy;
+use zbus_systemd::login1::ManagerProxy;
 
 use crate::{
     PushedSource, Source,
@@ -11,7 +12,7 @@ use crate::{
     login_session_presence::{
         cgroup_inhibitor_app_names::InhibitorAppNames,
         inhibit_reason_text::InhibitReason,
-        logind_manager::{InhibitorRow, ManagerProxy},
+        logind_manager::{InhibitorProcess, InhibitorRow},
         wayland_idle_notify::{IdleEdge, input_idle_edges},
     },
     non_empty_text::non_empty,
@@ -331,7 +332,15 @@ async fn read_obstacles(readers: ObstacleReaders) -> Result<SleepObstacles, BusR
             .collect(),
         kernel_hibernation: read_kernel_hibernation(&app_names, &window_pids).await,
         resume_device: ResumeDevice::from(read_kernel_text(RESUME_DEVICE_PATH).as_str()),
-        blocking_inhibitors: blocking_inhibitors(manager.list_inhibitors().await?, &app_names),
+        blocking_inhibitors: blocking_inhibitors(
+            manager
+                .list_inhibitors()
+                .await?
+                .into_iter()
+                .map(InhibitorRow::from)
+                .collect(),
+            &app_names,
+        ),
         idle_action_setting: if manager.idle_action().await? == "ignore" {
             IdleActionSetting::Ignored
         } else {
@@ -360,12 +369,9 @@ fn blocking_inhibitors(
     rows.into_iter()
         .filter(|row| matches!(row.mode.as_str(), "block" | "block-weak"))
         .flat_map(|row| {
-            let holder = match ProcessId::try_from(row.pid) {
-                Ok(pid) => app_names.lock_holder_app_name(&row.who, pid),
-                Err(not_a_process) => {
-                    tracing::debug!(holder = %row.who, error = %not_a_process, "inhibitor names no process");
-                    row.who.clone()
-                }
+            let holder = match row.holder_process {
+                InhibitorProcess::Running(pid) => app_names.lock_holder_app_name(&row.who, pid),
+                InhibitorProcess::Unnumbered => row.who.clone(),
             };
             let reason = InhibitReason::from(row.why);
             row.what

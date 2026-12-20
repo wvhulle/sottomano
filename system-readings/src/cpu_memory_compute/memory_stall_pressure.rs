@@ -10,8 +10,6 @@ use crate::{
 
 const MEMORY_STALL_PRESSURE_POLLING: Duration = Duration::from_secs(2);
 
-const MEMORY_PRESSURE: &str = "/proc/pressure/memory";
-
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct StallAverages {
     pub last_10_seconds: Ratio,
@@ -56,8 +54,7 @@ impl PolledSource for MemoryStallPressure {
 }
 
 fn read_memory_stall_pressure() -> Result<MemoryStallPressure, FileReadError> {
-    let pressure = MemoryPressure::current()
-        .map_err(|_| FileReadError::Unreadable(MEMORY_PRESSURE.to_owned()))?;
+    let pressure = MemoryPressure::current()?;
     Ok(MemoryStallPressure {
         some: StallAverages::from(&pressure.some),
         full: StallAverages::from(&pressure.full),

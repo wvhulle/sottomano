@@ -1,13 +1,14 @@
 use std::{env, future::ready};
 
 use futures::{Stream, StreamExt, TryFutureExt, stream};
+use zbus_systemd::systemd1::{ManagerProxy, UnitProxy};
 
 use crate::{
     PushedSource, ReadOnceSource, Source,
     non_empty_text::non_empty,
     source_loops::ChangeTriggerStreams,
     system_protocol_clients::dbus_desktop_buses::{BusReadError, SessionBus},
-    systemd_units_journal::{ManagerProxy, SystemdTimestamp, UnitProxy, realtime_usec_timestamp},
+    systemd_units_journal::{SystemdTimestamp, ensure_subscribed, realtime_usec_timestamp},
 };
 
 const GRAPHICAL_TARGET: &str = "graphical-session.target";
@@ -98,9 +99,9 @@ async fn target_changes(
     session_bus: SessionBus,
 ) -> Result<impl Stream<Item = Result<GraphicalSessionTarget, BusReadError>> + Send, BusReadError> {
     let manager = ManagerProxy::new(&session_bus.connection).await?;
-    manager.ensure_subscribed().await?;
+    ensure_subscribed(&manager).await?;
     let unit = UnitProxy::builder(&session_bus.connection)
-        .path(manager.load_unit(GRAPHICAL_TARGET).await?)
+        .path(manager.load_unit(GRAPHICAL_TARGET.to_owned()).await?)
         .build()
         .await?;
     let changes = stream::select(

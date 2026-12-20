@@ -28,8 +28,9 @@ use std::{
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 use zbus::{
-    MatchRule, OwnedObjectPath, Type, match_rule::Builder, message, proxy, proxy::CacheProperties,
+    MatchRule, OwnedObjectPath, Type, match_rule::Builder, message, proxy::CacheProperties,
 };
+use zbus_systemd::systemd1::{ManagerProxy, UnitProxy};
 
 use crate::{
     host_machine_identity::hostname1_os_identity::at_micros,
@@ -127,153 +128,87 @@ impl SystemdUnitScope {
     }
 }
 
-#[proxy(
-    interface = "org.freedesktop.systemd1.Manager",
-    default_service = "org.freedesktop.systemd1",
-    default_path = "/org/freedesktop/systemd1"
-)]
-pub trait Manager {
-    fn list_units(&self) -> zbus::Result<Vec<UnitRow>>;
-    fn list_units_filtered(&self, states: &[&str]) -> zbus::Result<Vec<UnitRow>>;
-    fn list_units_by_patterns(
-        &self,
-        states: &[&str],
-        patterns: &[&str],
-    ) -> zbus::Result<Vec<UnitRow>>;
-    fn list_unit_files_by_patterns(
-        &self,
-        states: &[&str],
-        patterns: &[&str],
-    ) -> zbus::Result<Vec<(String, String)>>;
-    fn list_jobs(&self) -> zbus::Result<Vec<JobRow>>;
-    fn subscribe(&self) -> zbus::Result<()>;
-    fn restart_unit(&self, name: &str, mode: &str) -> zbus::Result<OwnedObjectPath>;
-    fn start_unit(&self, name: &str, mode: &str) -> zbus::Result<OwnedObjectPath>;
-    fn stop_unit(&self, name: &str, mode: &str) -> zbus::Result<OwnedObjectPath>;
-    fn get_unit(&self, name: &str) -> zbus::Result<OwnedObjectPath>;
-    fn load_unit(&self, name: &str) -> zbus::Result<OwnedObjectPath>;
-    #[zbus(name = "GetUnitByPID")]
-    fn get_unit_by_pid(&self, pid: u32) -> zbus::Result<OwnedObjectPath>;
-    #[zbus(signal)]
-    fn unit_new(&self, id: String, unit: OwnedObjectPath) -> zbus::Result<()>;
-    #[zbus(signal)]
-    fn unit_removed(&self, id: String, unit: OwnedObjectPath) -> zbus::Result<()>;
-    #[zbus(signal)]
-    fn reloading(&self, active: bool) -> zbus::Result<()>;
-    #[zbus(signal)]
-    fn job_new(&self, id: SystemdJobId, job: OwnedObjectPath, unit: String) -> zbus::Result<()>;
-    #[zbus(signal)]
-    fn startup_finished(
-        &self,
-        firmware: u64,
-        loader: u64,
-        kernel: u64,
-        initrd: u64,
-        userspace: u64,
-        total: u64,
-    ) -> zbus::Result<()>;
-    #[zbus(signal)]
-    fn job_removed(
-        &self,
-        id: SystemdJobId,
-        job: OwnedObjectPath,
-        unit: String,
-        result: String,
-    ) -> zbus::Result<()>;
-    #[zbus(property)]
-    fn firmware_timestamp_monotonic(&self) -> zbus::Result<u64>;
-    #[zbus(property)]
-    fn loader_timestamp_monotonic(&self) -> zbus::Result<u64>;
-    #[zbus(property, name = "InitRDTimestampMonotonic")]
-    fn initrd_timestamp_monotonic(&self) -> zbus::Result<u64>;
-    #[zbus(property)]
-    fn userspace_timestamp_monotonic(&self) -> zbus::Result<u64>;
-    #[zbus(property(emits_changed_signal = "false"))]
-    fn finish_timestamp_monotonic(&self) -> zbus::Result<u64>;
-    #[zbus(property)]
-    fn version(&self) -> zbus::Result<String>;
-    #[zbus(property(emits_changed_signal = "false"))]
-    fn system_state(&self) -> zbus::Result<String>;
-    #[zbus(property)]
-    fn userspace_timestamp(&self) -> zbus::Result<u64>;
-}
+type UnitListing = (
+    String,
+    String,
+    String,
+    String,
+    String,
+    String,
+    OwnedObjectPath,
+    u32,
+    String,
+    OwnedObjectPath,
+);
 
-type ExecCommandRow = (String, Vec<String>, bool, u64, u64, u64, u64, u32, i32, i32);
+type JobListing = (
+    u32,
+    String,
+    String,
+    String,
+    OwnedObjectPath,
+    OwnedObjectPath,
+);
 
-#[proxy(
-    interface = "org.freedesktop.systemd1.Service",
-    default_service = "org.freedesktop.systemd1"
-)]
-trait Service {
-    #[zbus(property)]
-    fn result(&self) -> zbus::Result<String>;
-    #[zbus(property)]
-    fn exec_main_status(&self) -> zbus::Result<i32>;
-    #[zbus(property)]
-    fn exec_start(&self) -> zbus::Result<Vec<ExecCommandRow>>;
-    #[zbus(property)]
-    fn environment(&self) -> zbus::Result<Vec<String>>;
-    #[zbus(property)]
-    fn user(&self) -> zbus::Result<String>;
-    #[zbus(property, name = "Type")]
-    fn service_startup_kind(&self) -> zbus::Result<String>;
-}
-
-#[proxy(
-    interface = "org.freedesktop.systemd1.Unit",
-    default_service = "org.freedesktop.systemd1"
-)]
-pub(crate) trait Unit {
-    #[zbus(property)]
-    fn id(&self) -> zbus::Result<String>;
-    #[zbus(property)]
-    fn active_state(&self) -> zbus::Result<String>;
-    #[zbus(property)]
-    fn triggered_by(&self) -> zbus::Result<Vec<String>>;
-    #[zbus(property)]
-    fn active_enter_timestamp(&self) -> zbus::Result<u64>;
-    #[zbus(property)]
-    fn state_change_timestamp(&self) -> zbus::Result<u64>;
-    #[zbus(property)]
-    fn inactive_exit_timestamp_monotonic(&self) -> zbus::Result<u64>;
-    #[zbus(property)]
-    fn active_enter_timestamp_monotonic(&self) -> zbus::Result<u64>;
-}
-
-#[derive(Debug, Deserialize, Type)]
-#[allow(dead_code)]
+#[derive(Debug)]
 struct UnitRow {
     name: String,
-    description: String,
     load_state: String,
     active_state: String,
-    sub_state: String,
-    following: String,
     unit_path: OwnedObjectPath,
-    job_id: SystemdJobId,
-    job_type: String,
-    job_path: OwnedObjectPath,
 }
 
-#[derive(Debug, Deserialize, Type)]
-#[allow(dead_code)]
+impl From<UnitListing> for UnitRow {
+    fn from(
+        (
+            name,
+            _description,
+            load_state,
+            active_state,
+            _sub_state,
+            _following,
+            unit_path,
+            _job_id,
+            _job_type,
+            _job_path,
+        ): UnitListing,
+    ) -> Self {
+        UnitRow {
+            name,
+            load_state,
+            active_state,
+            unit_path,
+        }
+    }
+}
+
+#[derive(Debug)]
 struct JobRow {
     id: SystemdJobId,
     unit: String,
     job_type: String,
     state: String,
-    job_path: OwnedObjectPath,
     unit_path: OwnedObjectPath,
+}
+
+impl From<JobListing> for JobRow {
+    fn from((id, unit, job_type, state, _job_path, unit_path): JobListing) -> Self {
+        JobRow {
+            id: SystemdJobId(id),
+            unit,
+            job_type,
+            state,
+            unit_path,
+        }
+    }
 }
 
 const ALREADY_SUBSCRIBED: &str = "org.freedesktop.systemd1.AlreadySubscribed";
 
-impl ManagerProxy<'_> {
-    async fn ensure_subscribed(&self) -> zbus::Result<()> {
-        match self.subscribe().await {
-            Err(zbus::Error::MethodError(name, _, _)) if name == ALREADY_SUBSCRIBED => Ok(()),
-            outcome => outcome,
-        }
+pub(crate) async fn ensure_subscribed(manager: &ManagerProxy<'_>) -> zbus::Result<()> {
+    match manager.subscribe().await {
+        Err(zbus::Error::MethodError(name, _, _)) if name == ALREADY_SUBSCRIBED => Ok(()),
+        outcome => outcome,
     }
 }
 

@@ -1,11 +1,7 @@
 use std::sync::Arc;
 
 use sottomano_panel_nodes::group_indicators::node_tree::CardedNode;
-use sottomano_surfaces::{
-    background_runtime::background_work::polled_subscription,
-    hover_cards::hover_card_body::shown_hover_card::HoverCard,
-};
-use sottomano_system_readings::PolledSource;
+use sottomano_surfaces::hover_cards::hover_card_body::shown_hover_card::HoverCard;
 mod family_member;
 
 use std::{
@@ -47,8 +43,8 @@ use super::{
 
 pub trait ContainerFamily: Debug + Clone + Send + Sized + 'static {
     type Probe: Source<SourceInputs = ()>;
-    type Listings: PolledSource<SourceInputs = ()>;
-    type Detail: PolledSource<SourceInputs = ()>;
+    type Listings: Source<SourceInputs = ()>;
+    type Detail: Source<SourceInputs = ()>;
     type Member: Clone;
     type PowerRequest: Debug + Clone + Send + 'static;
 
@@ -59,9 +55,25 @@ pub trait ContainerFamily: Debug + Clone + Send + Sized + 'static {
 
     fn probe_subscription() -> Subscription<ContainerFamilyMessage<Self>>;
 
+    fn listings_subscription() -> Subscription<ContainerFamilyMessage<Self>>;
+
+    fn detail_subscription() -> Subscription<ContainerFamilyMessage<Self>>;
+
     fn receive_probe(
         probe: &mut LatestSourceValue<Self::Probe>,
         outcome: Result<Arc<Self::Probe>, <Self::Probe as Source>::SourceError>,
+        clock: Clock,
+    );
+
+    fn receive_listings(
+        listings: &mut LatestSourceValue<Self::Listings>,
+        outcome: Result<Arc<Self::Listings>, <Self::Listings as Source>::SourceError>,
+        clock: Clock,
+    );
+
+    fn receive_detail(
+        detail: &mut LatestSourceValue<Self::Detail>,
+        outcome: Result<Arc<Self::Detail>, <Self::Detail as Source>::SourceError>,
         clock: Clock,
     );
 
@@ -334,11 +346,11 @@ impl<Family: ContainerFamily> PanelNode for ContainerFamilyGroup<Family> {
                 NodeAction::None
             }
             ContainerFamilyMessage::Listings(delivery) => {
-                self.listings.receive_polled(delivery, clock);
+                Family::receive_listings(&mut self.listings, delivery, clock);
                 self.reconcile_members()
             }
             ContainerFamilyMessage::Detail(delivery) => {
-                self.detail.receive_polled(delivery, clock);
+                Family::receive_detail(&mut self.detail, delivery, clock);
                 self.reconcile_members()
             }
             ContainerFamilyMessage::Member(name, message) => {
@@ -386,12 +398,12 @@ impl<Family: ContainerFamily> PanelNode for ContainerFamilyGroup<Family> {
         Subscription::batch([
             Family::probe_subscription(),
             if listed {
-                polled_subscription::<Family::Listings>(()).map(ContainerFamilyMessage::Listings)
+                Family::listings_subscription()
             } else {
                 Subscription::none()
             },
             if detailed {
-                polled_subscription::<Family::Detail>(()).map(ContainerFamilyMessage::Detail)
+                Family::detail_subscription()
             } else {
                 Subscription::none()
             },

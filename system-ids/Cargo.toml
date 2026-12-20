@@ -14,7 +14,7 @@ name = "sottomano_system_ids"
 path = "src/lib.rs"
 
 [dependencies]
-procfs = { version = "0.18.0", default-features = false }
+procfs.workspace = true
 rustix = { workspace = true, features = ["process"] }
 serde.workspace = true
 thiserror.workspace = true

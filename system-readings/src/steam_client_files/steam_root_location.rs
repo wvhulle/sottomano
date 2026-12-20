@@ -1,7 +1,7 @@
-use std::{
-    env,
-    path::{Path, PathBuf},
-};
+use std::{env, path::PathBuf};
+
+use procfs::{ProcError, process::Process};
+use sottomano_system_ids::ProcessId;
 
 use crate::system_protocol_clients::sysfs_attribute_reads;
 
@@ -63,13 +63,21 @@ impl SteamClientPresence {
         let Some(home) = home_directory() else {
             return SteamClientPresence::Stopped;
         };
-        let Some(process_id) = sysfs_attribute_reads::read_i64(home.join(STEAM_PID_FILE)) else {
+        let Some(pid_text) = sysfs_attribute_reads::read_trimmed(home.join(STEAM_PID_FILE)) else {
             return SteamClientPresence::Stopped;
         };
-        if Path::new(&format!("/proc/{process_id}")).exists() {
-            SteamClientPresence::Running
-        } else {
-            SteamClientPresence::Stopped
+        let Ok(process_id) = pid_text.parse::<ProcessId>().inspect_err(|parse_failure| {
+            tracing::debug!(pid_text, error = %parse_failure, "steam: pid file holds no process id");
+        }) else {
+            return SteamClientPresence::Stopped;
+        };
+        match Process::try_from(process_id) {
+            Ok(_) => SteamClientPresence::Running,
+            Err(ProcError::NotFound(_)) => SteamClientPresence::Stopped,
+            Err(open_failure) => {
+                tracing::debug!(%process_id, error = %open_failure, "steam: client process unreadable");
+                SteamClientPresence::Stopped
+            }
         }
     }
 }

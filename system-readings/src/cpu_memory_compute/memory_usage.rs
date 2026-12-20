@@ -5,17 +5,15 @@ use procfs::{Current, Meminfo, WithCurrentSystemInfo, process::all_processes};
 use sottomano_system_ids::ProcessId;
 
 use crate::{
-    PolledSource, Source, blocking_background_work::blocking_poll,
+    PolledSource, Source,
+    blocking_background_work::blocking_poll,
     desktop_windows_apps::process_tree_inspection::binary_name,
-    system_protocol_clients::sysfs_attribute_reads::FileReadError,
+    system_protocol_clients::sysfs_attribute_reads::{FileReadError, KernelReportError},
 };
 
 const MEMORY_PROCESSES_POLLING: Duration = Duration::from_secs(3);
 
 const MEMORY_POLLING: Duration = Duration::from_secs(5);
-
-pub(super) const MEMINFO: &str = "/proc/meminfo";
-pub(super) const PROC: &str = "/proc";
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct Memory {
@@ -51,13 +49,14 @@ impl PolledSource for Memory {
 }
 
 pub(super) fn read_meminfo() -> Result<Memory, FileReadError> {
-    let info = Meminfo::current().map_err(|_| FileReadError::Unreadable(MEMINFO.to_owned()))?;
+    let info = Meminfo::current()?;
     let available = info
         .mem_available
-        .ok_or_else(|| FileReadError::Unparsable(format!("{MEMINFO} field MemAvailable")))?;
-    let used = info.mem_total.checked_sub(available).ok_or_else(|| {
-        FileReadError::Unparsable(format!("{MEMINFO} MemAvailable above MemTotal"))
-    })?;
+        .ok_or(KernelReportError::MemAvailableMissing)?;
+    let used = info
+        .mem_total
+        .checked_sub(available)
+        .ok_or(KernelReportError::AvailableAboveTotal)?;
     Ok(Memory {
         used: ByteSize::b(used),
         total: ByteSize::b(info.mem_total),
@@ -97,8 +96,7 @@ impl PolledSource for MemoryProcesses {
 }
 
 fn read_memory_processes() -> Result<MemoryProcesses, FileReadError> {
-    let mut processes: Vec<MemoryProcess> = all_processes()
-        .map_err(|_| FileReadError::Unreadable(PROC.to_owned()))?
+    let mut processes: Vec<MemoryProcess> = all_processes()?
         .filter_map(|process_entry| {
             process_entry
                 .inspect_err(|listing_failure| {

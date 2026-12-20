@@ -3,7 +3,10 @@ use std::sync::Arc;
 use iced::Subscription;
 use sottomano_panel_nodes::group_indicators::process_usage_cells::approximate_memory_text;
 use sottomano_surfaces::{
-    background_runtime::{background_work::pushed_subscription, clock::Clock},
+    background_runtime::{
+        background_work::{polled_subscription, pushed_subscription},
+        clock::Clock,
+    },
     glyph_icons::{
         icon_glyph::IconGlyph,
         phosphor::{Phosphor, Weight},
@@ -112,12 +115,36 @@ impl ContainerFamily for LxcFamily {
         pushed_subscription::<Self::Probe>(()).map(ContainerFamilyMessage::Probe)
     }
 
+    fn listings_subscription() -> Subscription<ContainerFamilyMessage<Self>> {
+        polled_subscription::<Self::Listings>(()).map(ContainerFamilyMessage::Listings)
+    }
+
+    fn detail_subscription() -> Subscription<ContainerFamilyMessage<Self>> {
+        polled_subscription::<Self::Detail>(()).map(ContainerFamilyMessage::Detail)
+    }
+
     fn receive_probe(
         probe: &mut LatestSourceValue<Self::Probe>,
         outcome: Result<Arc<Self::Probe>, <Self::Probe as Source>::SourceError>,
         _clock: Clock,
     ) {
         probe.receive_pushed(outcome);
+    }
+
+    fn receive_listings(
+        listings: &mut LatestSourceValue<Self::Listings>,
+        outcome: Result<Arc<Self::Listings>, <Self::Listings as Source>::SourceError>,
+        clock: Clock,
+    ) {
+        listings.receive_polled(outcome, clock);
+    }
+
+    fn receive_detail(
+        detail: &mut LatestSourceValue<Self::Detail>,
+        outcome: Result<Arc<Self::Detail>, <Self::Detail as Source>::SourceError>,
+        clock: Clock,
+    ) {
+        detail.receive_polled(outcome, clock);
     }
 
     fn running_count(probe: &LxcProbe) -> usize {

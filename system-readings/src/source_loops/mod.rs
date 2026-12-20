@@ -23,13 +23,18 @@ use futures::{
 };
 use futures_rx::RxExt;
 use pin_project_lite::pin_project;
+use sottomano_system_ids::ProcessId;
 use tokio::{
+    sync::watch,
     task::yield_now,
     time::{Instant as TokioClockInstant, Sleep, sleep, sleep_until},
 };
 
 pub use self::{poll_loop::poll_loop, push_poll_loop::push_poll_loop};
-use crate::{PushedSource, ReadOnceSource, Source, SourcePresence};
+use crate::{
+    PushedSource, ReadOnceSource, Source, SourcePresence,
+    system_protocol_clients::pidfd_process_exits::exits_of_watched,
+};
 
 #[derive(Debug, Clone, PartialEq, thiserror::Error)]
 pub enum ChangeWatchFailure {
@@ -43,6 +48,11 @@ impl From<io::Error> for ChangeWatchFailure {
     fn from(watch_failure: io::Error) -> Self {
         Self::FileWatch(watch_failure.kind())
     }
+}
+
+pub struct ExitWatchedReading<Sample> {
+    pub sample: Sample,
+    pub live_processes: Vec<ProcessId>,
 }
 
 pub struct CarriedRead<State, Fetch> {
@@ -99,6 +109,35 @@ pub trait ChangeTriggerStreams<TriggerFailure>:
         ReadFuture: Future<Output = Result<Sample, Failure>> + Send + 'static,
     {
         self.paced_rereads(Duration::ZERO, read, |_| RereadSchedule::WaitForTrigger)
+    }
+
+    fn exit_or_triggered_rereads<Sample, Failure, ReadFuture>(
+        self,
+        mut read: impl FnMut() -> ReadFuture + Send + 'static,
+    ) -> impl Stream<Item = Result<Sample, Failure>> + Send
+    where
+        Sample: Send + 'static,
+        Failure: Send + 'static,
+        TriggerFailure: Into<Failure> + From<ChangeWatchFailure> + Send + 'static,
+        ReadFuture: Future<Output = Result<ExitWatchedReading<Sample>, Failure>> + Send + 'static,
+    {
+        let (watched_sender, watched_receiver) = watch::channel(Vec::new());
+        stream::select(
+            self,
+            exits_of_watched(watched_receiver).map(|exit| exit.map_err(TriggerFailure::from)),
+        )
+        .triggered_rereads(move || {
+            let reading = read();
+            let watched_sender = watched_sender.clone();
+            async move {
+                let ExitWatchedReading {
+                    sample,
+                    live_processes,
+                } = reading.await?;
+                watched_sender.send_replace(live_processes);
+                Ok(sample)
+            }
+        })
     }
 
     fn paced_rereads<Sample, Failure, ReadFuture>(

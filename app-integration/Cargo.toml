@@ -16,7 +16,7 @@ sottomano-system-ids = { path = "../system-ids" }
 sottomano-simple-icons = { path = "../icons/simple" }
 sottomano-toml-config = { path = "../toml-config" }
 bytesize.workspace = true
-procfs = { version = "0.18.0", default-features = false }
+procfs.workspace = true
 rustix = { workspace = true, features = ["fs", "process"] }
 serde.workspace = true
 serde_json.workspace = true

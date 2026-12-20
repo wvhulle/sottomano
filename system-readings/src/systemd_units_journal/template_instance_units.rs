@@ -1,8 +1,9 @@
 use std::{collections::BTreeMap, path::Path};
 
 use zbus::proxy::CacheProperties;
+use zbus_systemd::systemd1::ManagerProxy;
 
-use super::{ManagerProxy, UnitRow};
+use super::UnitRow;
 use crate::systemd_units_journal::unit_active_state::UnitActivity;
 
 const SERVICE_SUFFIX: &str = ".service";
@@ -94,9 +95,8 @@ pub(crate) async fn listed_template_instances(
         .iter()
         .map(|template_prefix| format!("{template_prefix}@*{SERVICE_SUFFIX}"))
         .collect();
-    let pattern_slices: Vec<&str> = unit_patterns.iter().map(String::as_str).collect();
     let installed_files = manager
-        .list_unit_files_by_patterns(&[], &pattern_slices)
+        .list_unit_files_by_patterns(Vec::new(), unit_patterns.clone())
         .await?
         .into_iter()
         .filter_map(|(unit_file_path, file_state)| {
@@ -107,9 +107,10 @@ pub(crate) async fn listed_template_instances(
             })
         });
     let loaded_units = manager
-        .list_units_by_patterns(&[], &pattern_slices)
+        .list_units_by_patterns(Vec::new(), unit_patterns)
         .await?
         .into_iter()
+        .map(UnitRow::from)
         .map(LoadedUnitActivity::from);
     Ok(merged_template_instances(
         template_prefixes,

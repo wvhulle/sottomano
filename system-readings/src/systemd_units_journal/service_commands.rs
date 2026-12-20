@@ -3,8 +3,9 @@ use std::{collections::BTreeMap, future::ready, path::PathBuf};
 use futures::{Stream, StreamExt, TryFutureExt, stream};
 use futures_rx::RxExt;
 use zbus::{OwnedObjectPath, proxy::CacheProperties};
+use zbus_systemd::systemd1::{ManagerProxy, ServiceProxy};
 
-use super::{ManagerProxy, ServiceProxy, SystemdUnitScope, UNIT_PROPERTY_READS_IN_FLIGHT};
+use super::{SystemdUnitScope, UNIT_PROPERTY_READS_IN_FLIGHT, UnitRow, ensure_subscribed};
 use crate::{
     PushedSource, Source,
     ai_usage_spend::llama_server_slots::LLAMA_SERVER_PROGRAM,
@@ -136,7 +137,7 @@ async fn watch_service_commands(
         .cache_properties(CacheProperties::No)
         .build()
         .await?;
-    manager.ensure_subscribed().await?;
+    ensure_subscribed(&manager).await?;
     let jobs_finished = manager
         .receive_job_removed()
         .await?
@@ -174,7 +175,7 @@ async fn watch_service_commands(
 async fn all_service_commands(
     manager: &ManagerProxy<'static>,
 ) -> zbus::Result<Vec<ServiceCommand>> {
-    let rows = manager.list_units().await?;
+    let rows = manager.list_units().await?.into_iter().map(UnitRow::from);
     let mut commands: Vec<ServiceCommand> = stream::iter(
         rows.into_iter()
             .filter(|row| row.name.ends_with(SERVICE_SUFFIX)),

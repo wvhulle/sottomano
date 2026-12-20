@@ -10,16 +10,15 @@ use sottomano_system_ids::ProcessId;
 use crate::{
     PolledSource, Source,
     blocking_background_work::{blocking_poll, blocking_poll_carrying},
-    cpu_memory_compute::memory_usage::{MEMINFO, PROC},
     desktop_windows_apps::process_tree_inspection::binary_name,
-    system_protocol_clients::sysfs_attribute_reads::FileReadError,
+    system_protocol_clients::sysfs_attribute_reads::{
+        FileReadError, KernelReportError, VmstatCounter,
+    },
 };
 
 const SWAPPED_PROCESSES_POLLING: Duration = Duration::from_secs(3);
 
 const SWAP_ACTIVITY_POLLING: Duration = Duration::from_secs(2);
-
-const VMSTAT: &str = "/proc/vmstat";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Swap {
@@ -68,32 +67,30 @@ fn read_swap_activity(
     previous: &mut Option<SwappedPageCounters>,
     now: Instant,
 ) -> Result<SwapActivity, FileReadError> {
-    let info = Meminfo::current().map_err(|_| FileReadError::Unreadable(MEMINFO.to_owned()))?;
+    let info = Meminfo::current()?;
     let swap = if info.swap_total == 0 {
         Swap::NotConfigured
     } else {
         Swap::Configured {
-            used: ByteSize::b(info.swap_total.checked_sub(info.swap_free).ok_or_else(|| {
-                FileReadError::Unparsable(format!("{MEMINFO} SwapFree above SwapTotal"))
-            })?),
+            used: ByteSize::b(
+                info.swap_total
+                    .checked_sub(info.swap_free)
+                    .ok_or(KernelReportError::SwapFreeAboveTotal)?,
+            ),
             total: ByteSize::b(info.swap_total),
         }
     };
-    let counters = vmstat().map_err(|_| FileReadError::Unreadable(VMSTAT.to_owned()))?;
-    let page_counter = |field: &str| {
+    let counters = vmstat()?;
+    let page_counter = |counter: VmstatCounter| {
         let pages = counters
-            .get(field)
-            .ok_or_else(|| FileReadError::Unparsable(format!("{VMSTAT} field {field}")))?;
-        u64::try_from(*pages).map_err(|conversion_failure| {
-            FileReadError::Unparsable(format!(
-                "{VMSTAT} field {field} = {pages}: {conversion_failure}"
-            ))
-        })
+            .get(counter.field_name())
+            .ok_or(KernelReportError::VmstatCounterMissing(counter))?;
+        u64::try_from(*pages).map_err(|_| KernelReportError::VmstatCounterNegative(counter))
     };
     let current = SwappedPageCounters {
         sampled_at: now,
-        pages_in: page_counter("pswpin")?,
-        pages_out: page_counter("pswpout")?,
+        pages_in: page_counter(VmstatCounter::PagesSwappedIn)?,
+        pages_out: page_counter(VmstatCounter::PagesSwappedOut)?,
     };
     let rates = previous.map_or(PagingRates::default(), |earlier| {
         paging_rates(earlier, current, page_size())
@@ -171,8 +168,7 @@ impl PolledSource for SwappedProcesses {
 }
 
 fn read_swapped_processes() -> Result<SwappedProcesses, FileReadError> {
-    let mut processes: Vec<SwappedProcess> = all_processes()
-        .map_err(|_| FileReadError::Unreadable(PROC.to_owned()))?
+    let mut processes: Vec<SwappedProcess> = all_processes()?
         .filter_map(|process_entry| {
             process_entry
                 .inspect_err(|listing_failure| {

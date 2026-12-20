@@ -1,6 +1,4 @@
-use std::path::Path;
-
-use crate::system_protocol_clients::sysfs_attribute_reads::parse_field;
+use udev::Device;
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct InterfaceFaultCounters {
@@ -12,16 +10,26 @@ pub struct InterfaceFaultCounters {
 
 impl From<&str> for InterfaceFaultCounters {
     fn from(interface: &str) -> Self {
-        let statistics_directory = Path::new("/sys/class/net")
-            .join(interface)
-            .join("statistics");
+        let net_device = Device::from_subsystem_sysname("net".to_owned(), interface.to_owned())
+            .inspect_err(|lookup_failure| {
+                tracing::debug!(%interface, error = %lookup_failure, "interface faults: interface not found");
+            })
+            .ok();
         let counter_named = |counter_file: &str| {
-            parse_field(&statistics_directory.join(counter_file)).unwrap_or_else(
-                |counter_failure| {
-                    tracing::debug!(%interface, %counter_file, error = %counter_failure, "interface faults");
-                    0
-                },
-            )
+            net_device
+                .as_ref()
+                .and_then(|device| device.attribute_value(format!("statistics/{counter_file}")))
+                .and_then(|value| value.to_str())
+                .and_then(|counter_text| {
+                    counter_text
+                        .trim()
+                        .parse()
+                        .inspect_err(|parse_failure| {
+                            tracing::debug!(%interface, %counter_file, error = %parse_failure, "interface faults: invalid counter");
+                        })
+                        .ok()
+                })
+                .unwrap_or_default()
         };
         Self {
             receive_errors: counter_named("rx_errors"),

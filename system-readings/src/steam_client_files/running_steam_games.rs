@@ -6,6 +6,7 @@ use std::{
 
 use chrono::NaiveDateTime;
 use futures::{Stream, StreamExt, stream};
+use procfs::{ProcError, process::Process};
 use sottomano_system_ids::ProcessId;
 
 use super::{
@@ -14,10 +15,7 @@ use super::{
     steam_log_lines::{LogLineShape, SteamAppId, game_process_log_lines::GameProcessLogLine},
     steam_root_location::{SteamClientPresence, SteamRoot},
 };
-use crate::{
-    PushedSource, Source, source_loops::ChangeWatchFailure,
-    system_protocol_clients::sysfs_attribute_reads,
-};
+use crate::{PushedSource, Source, source_loops::ChangeWatchFailure};
 
 const GAME_PROCESS_LOG_FILE: &str = "gameprocess_log.txt";
 
@@ -39,12 +37,17 @@ fn live_tracked_processes(process_ids: &BTreeSet<ProcessId>) -> Vec<TrackedGameP
     process_ids
         .iter()
         .filter_map(|process_id| {
-            Some(TrackedGameProcess {
-                process_id: *process_id,
-                command_name: sysfs_attribute_reads::read_trimmed(format!(
-                    "/proc/{process_id}/comm"
-                ))?,
-            })
+            match Process::try_from(*process_id).and_then(|process| process.stat()) {
+                Ok(stat) => Some(TrackedGameProcess {
+                    process_id: *process_id,
+                    command_name: stat.comm,
+                }),
+                Err(ProcError::NotFound(_)) => None,
+                Err(stat_failure) => {
+                    tracing::debug!(%process_id, error = %stat_failure, "steam: tracked game process unreadable");
+                    None
+                }
+            }
         })
         .collect()
 }

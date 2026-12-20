@@ -6,8 +6,8 @@ mod memory_slot_modules;
 use std::{
     collections::HashMap,
     fmt::{Display, Formatter, Result as FmtResult},
-    fs,
-    path::{Path, PathBuf},
+    fs, io,
+    path::Path,
 };
 
 pub use cpu_cache_levels::{
@@ -16,8 +16,8 @@ pub use cpu_cache_levels::{
 pub use cpu_model_identity::{CpuArchitecture, CpuCoreCounts, CpuIdentity, CpuModel, CpuVendor};
 pub use host_hardware_snapshot::{HostHardware, HostHardwareError};
 pub use memory_slot_modules::{MemoryModule, MemorySlotModule, MemoryTransferRate};
+use udev::Device;
 
-const UDEV_DATA: &str = "/run/udev/data";
 const FIRMWARE_PLACEHOLDERS: [&str; 9] = [
     "",
     "Not Specified",
@@ -70,34 +70,31 @@ pub struct UdevProperties {
 }
 
 impl UdevProperties {
-    fn parse(database_entry: &str) -> Self {
-        Self {
-            properties_by_key: database_entry
-                .lines()
-                .filter_map(|line| line.strip_prefix("E:")?.split_once('='))
-                .map(|(key, value)| (key.to_owned(), value.to_owned()))
-                .collect(),
-        }
-    }
-
-    fn read(entry: &str) -> Self {
-        fs::read_to_string(Path::new(UDEV_DATA).join(entry)).map_or_else(
-            |read_failure| {
-                tracing::debug!(%UDEV_DATA, %entry, error = %read_failure, "udev properties: cannot read entry");
-                Self::default()
-            },
-            |database_entry| Self::parse(&database_entry),
-        )
+    fn looked_up(device_lookup: io::Result<Device>) -> Self {
+        device_lookup
+            .inspect_err(|lookup_failure| {
+                tracing::debug!(error = %lookup_failure, "udev properties: device not found");
+            })
+            .ok()
+            .map_or_else(Self::default, |device| Self {
+                properties_by_key: device
+                    .properties()
+                    .filter_map(|property| {
+                        Some((
+                            property.name().to_str()?.to_owned(),
+                            property.value().to_str()?.to_owned(),
+                        ))
+                    })
+                    .collect(),
+            })
     }
 
     #[must_use]
     pub fn dmi() -> Self {
-        Self::read("+dmi:id")
-    }
-
-    #[must_use]
-    pub fn block_device(major_minor: &str) -> Self {
-        Self::read(&format!("b{major_minor}"))
+        Self::looked_up(Device::from_subsystem_sysname(
+            "dmi".to_owned(),
+            "id".to_owned(),
+        ))
     }
 
     #[must_use]
@@ -115,14 +112,8 @@ impl UdevProperties {
 }
 
 impl From<&Path> for UdevProperties {
-    fn from(device: &Path) -> Self {
-        let Some(sysname) = device.file_name().and_then(|name| name.to_str()) else {
-            return Self::default();
-        };
-        let Some(subsystem) = link_target_name(&device.join("subsystem")) else {
-            return Self::default();
-        };
-        Self::read(&format!("+{subsystem}:{sysname}"))
+    fn from(device_path: &Path) -> Self {
+        Self::looked_up(Device::from_syspath(device_path))
     }
 }
 
@@ -293,6 +284,11 @@ impl Adapter {
 
     #[must_use]
     pub fn read_net_interface(interface: &str) -> Option<Self> {
-        Self::read_class_device(PathBuf::from("/sys/class/net").join(interface))
+        let net_device = Device::from_subsystem_sysname("net".to_owned(), interface.to_owned())
+            .inspect_err(|lookup_failure| {
+                tracing::debug!(%interface, error = %lookup_failure, "hardware identity: interface not found");
+            })
+            .ok()?;
+        Self::read_class_device(net_device.syspath())
     }
 }

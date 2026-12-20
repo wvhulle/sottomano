@@ -2,10 +2,11 @@ use std::time::{Duration, Instant, SystemTime};
 
 use futures::{Stream, StreamExt, TryFutureExt, stream};
 use zbus::{OwnedObjectPath, proxy::CacheProperties};
+use zbus_systemd::systemd1::{ManagerProxy, ServiceProxy};
 
 use super::{
-    JobRow, ManagerProxy, ServiceProxy, SystemdUnitScope, UNIT_PROPERTY_READS_IN_FLIGHT,
-    UnitStateChange, state_changed_at,
+    JobRow, SystemdUnitScope, UNIT_PROPERTY_READS_IN_FLIGHT, UnitStateChange, ensure_subscribed,
+    state_changed_at,
 };
 use crate::{
     PushedSource, Source,
@@ -96,7 +97,7 @@ async fn watch_running_jobs(
     slow_after: Duration,
 ) -> zbus::Result<impl Stream<Item = zbus::Result<Vec<SlowJob>>>> {
     let manager = ManagerProxy::new(&connection).await?;
-    manager.ensure_subscribed().await?;
+    ensure_subscribed(&manager).await?;
     let job_signals = stream::select(
         manager.receive_job_new().await?.map(drop),
         manager.receive_job_removed().await?.map(drop),
@@ -160,7 +161,7 @@ fn slow_jobs(running: &[RunningJob], slow_after: Duration, now: SystemTime) -> V
 }
 
 async fn running_jobs(manager: &ManagerProxy<'static>) -> zbus::Result<Vec<RunningJob>> {
-    let rows = manager.list_jobs().await?;
+    let rows = manager.list_jobs().await?.into_iter().map(JobRow::from);
     let connection = manager.inner().connection();
     Ok(stream::iter(
         rows.into_iter()
@@ -194,7 +195,7 @@ async fn unit_startup_kind(
     else {
         return UnitStartupKind::NotOneshotService;
     };
-    match service.service_startup_kind().await {
+    match service.type_property().await {
         Ok(startup_kind) if startup_kind == ONESHOT_SERVICE_KIND => UnitStartupKind::OneshotService,
         Ok(_) | Err(_) => UnitStartupKind::NotOneshotService,
     }

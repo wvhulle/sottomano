@@ -23,7 +23,6 @@ use mount_compression_options::Compression;
 
 const BLOCK_FILESYSTEM_DISCOVERY_POLLING: Duration = Duration::from_secs(60);
 
-const MOUNTINFO: &str = "/proc/self/mountinfo";
 const SYS_CLASS_BLOCK: &str = "/sys/class/block";
 const MULTI_DEVICE_SEPARATOR: char = ':';
 const VIRTUAL_BLOCK_PREFIXES: [&str; 3] = ["loop", "ram", "zram"];
@@ -97,9 +96,7 @@ impl PolledSource for BlockFilesystemDiscovery {
 
 impl BlockFilesystemDiscovery {
     pub fn read_mountinfo() -> Result<Self, FileReadError> {
-        let mounts = Process::myself()
-            .and_then(|process| process.mountinfo())
-            .map_err(|_| FileReadError::Unreadable(MOUNTINFO.to_owned()))?;
+        let mounts = Process::myself().and_then(|process| process.mountinfo())?;
         let filesystems = group_block_mounts(
             mounts.into_iter().filter_map(MountEntry::sourced),
             KernelDevice::backing,

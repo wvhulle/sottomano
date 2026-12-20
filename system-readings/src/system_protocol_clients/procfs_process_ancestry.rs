@@ -8,7 +8,7 @@ pub fn process_ancestry(pid: ProcessId) -> Vec<ProcessId> {
     iter::successors(Some(pid), |&child_pid| parent_process(child_pid)).collect()
 }
 
-fn parent_process(child_pid: ProcessId) -> Option<ProcessId> {
+pub(crate) fn parent_process(child_pid: ProcessId) -> Option<ProcessId> {
     match Process::try_from(child_pid).and_then(|process| process.stat()) {
         Ok(stat) => match ProcessParent::from(&stat) {
             ProcessParent::Spawned(parent_pid) => Some(parent_pid),

@@ -1,3 +1,5 @@
+use zbus_systemd::systemd1::ManagerProxy;
+
 use crate::PushedSource;
 mod boot_stage_phases;
 mod startup_comparison;
@@ -14,7 +16,7 @@ pub use self::{
     },
     unit_activation_ranking::{RankedActivations, UnitActivation},
 };
-use super::ManagerProxy;
+use super::ensure_subscribed;
 use crate::{
     Source,
     blocking_background_work::blocking,
@@ -235,7 +237,7 @@ impl ManagerTimestamps {
         Ok(Self {
             firmware: manager.firmware_timestamp_monotonic().await?.into(),
             loader: manager.loader_timestamp_monotonic().await?.into(),
-            initrd: manager.initrd_timestamp_monotonic().await?.into(),
+            initrd: manager.init_rd_timestamp_monotonic().await?.into(),
             userspace: manager.userspace_timestamp_monotonic().await?.into(),
             finish: manager.finish_timestamp_monotonic().await?.into(),
         })
@@ -257,7 +259,7 @@ async fn finished_startup(
         .receive_startup_finished()
         .await?
         .map(|_| Ok::<_, zbus::Error>(()));
-    manager.ensure_subscribed().await?;
+    ensure_subscribed(&manager).await?;
     let mut timestamps = ManagerTimestamps::read(&manager).await?;
     let finish = loop {
         if let MonotonicStamp::SinceBoot(finish) = timestamps.finish {

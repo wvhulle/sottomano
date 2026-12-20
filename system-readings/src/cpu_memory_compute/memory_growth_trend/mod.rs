@@ -24,12 +24,9 @@ use uom::si::{
 use crate::{
     PolledSource, Source,
     blocking_background_work::{PreparedOnce, blocking_poll_carrying},
-    cpu_memory_compute::{
-        cpu_busy_processes::ProcessIncarnation,
-        memory_usage::{MEMINFO, PROC},
-    },
+    cpu_memory_compute::cpu_busy_processes::ProcessIncarnation,
     desktop_windows_apps::process_tree_inspection::binary_name,
-    system_protocol_clients::sysfs_attribute_reads::FileReadError,
+    system_protocol_clients::sysfs_attribute_reads::{FileReadError, KernelReportError},
 };
 
 const SHOWN_CHANGING_PROCESSES: usize = 3;
@@ -148,13 +145,14 @@ struct UsedAndHeadroom {
 }
 
 fn read_used_and_headroom() -> Result<UsedAndHeadroom, FileReadError> {
-    let info = Meminfo::current().map_err(|_| FileReadError::Unreadable(MEMINFO.to_owned()))?;
+    let info = Meminfo::current()?;
     let available = info
         .mem_available
-        .ok_or_else(|| FileReadError::Unparsable(format!("{MEMINFO} field MemAvailable")))?;
-    let used = info.mem_total.checked_sub(available).ok_or_else(|| {
-        FileReadError::Unparsable(format!("{MEMINFO} MemAvailable above MemTotal"))
-    })?;
+        .ok_or(KernelReportError::MemAvailableMissing)?;
+    let used = info
+        .mem_total
+        .checked_sub(available)
+        .ok_or(KernelReportError::AvailableAboveTotal)?;
     Ok(UsedAndHeadroom {
         used: ByteSize::b(used),
         headroom: ByteSize::b(
@@ -311,8 +309,7 @@ fn with_binary_name(process: ChangingMemoryProcess) -> ChangingMemoryProcess {
 }
 
 fn resident_by_process() -> Result<Vec<ProcessResident>, FileReadError> {
-    Ok(all_processes()
-        .map_err(|_| FileReadError::Unreadable(PROC.to_owned()))?
+    Ok(all_processes()?
         .filter_map(|process_entry| {
             process_entry
                 .inspect_err(|listing_failure| {

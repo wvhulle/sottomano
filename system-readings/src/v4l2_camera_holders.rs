@@ -1,13 +1,16 @@
 use std::{
     collections::BTreeMap,
-    ffi::OsStr,
-    fs, io,
-    path::{Path, PathBuf},
+    io,
+    path::PathBuf,
     time::{Duration, SystemTime},
 };
 
 use futures::{Stream, StreamExt, future::ready, stream};
-use inotify::{EventMask, Inotify, WatchMask};
+use inotify::{Inotify, WatchMask};
+use procfs::{
+    ProcError,
+    process::{FDInfo, FDTarget, Process, all_processes},
+};
 use sottomano_pipewire_session::{
     AppCapture, ApplicationName, AudioGraph, CapturedMedium, ProcessId, WindowCapture,
 };
@@ -16,11 +19,13 @@ use crate::{
     PushedSource, Source, SourcePresence,
     blocking_background_work::blocking,
     source_loops::{CarriedRead, ChangeTriggerStreams, RereadSchedule},
-    system_protocol_clients::procfs_process_scan::program_stem,
+    system_protocol_clients::{
+        procfs_process_scan::program_stem,
+        udev_device_events::{device_events, subsystem_device_nodes},
+    },
 };
 
-const DEVICE_DIRECTORY: &str = "/dev";
-const PROCESS_DIRECTORY: &str = "/proc";
+const VIDEO_SUBSYSTEM: &str = "video4linux";
 const CAMERA_DEVICE_PREFIX: &str = "video";
 const EVENT_BUFFER_BYTES: usize = 4096;
 
@@ -113,26 +118,19 @@ fn holds_since(
         .collect()
 }
 
-fn is_camera_device(name: &OsStr) -> bool {
-    name.to_str()
-        .is_some_and(|name| name.starts_with(CAMERA_DEVICE_PREFIX))
-}
-
 fn camera_devices() -> Vec<PathBuf> {
-    match fs::read_dir(DEVICE_DIRECTORY) {
-        Ok(entries) => entries
-            .filter_map(|entry| {
-                entry
-                    .inspect_err(
-                        |error| tracing::debug!(error = %error, "camera: unreadable /dev entry"),
-                    )
-                    .ok()
+    match subsystem_device_nodes(VIDEO_SUBSYSTEM) {
+        Ok(device_nodes) => device_nodes
+            .into_iter()
+            .filter(|device_node| {
+                device_node
+                    .file_name()
+                    .and_then(|node_name| node_name.to_str())
+                    .is_some_and(|node_name| node_name.starts_with(CAMERA_DEVICE_PREFIX))
             })
-            .filter(|entry| is_camera_device(&entry.file_name()))
-            .map(|entry| entry.path())
             .collect(),
         Err(error) => {
-            tracing::warn!(error = %error, "camera: cannot list /dev");
+            tracing::warn!(error = %error, "camera: cannot enumerate video devices");
             Vec::new()
         }
     }
@@ -141,43 +139,43 @@ fn camera_devices() -> Vec<PathBuf> {
 fn armed_device_events() -> io::Result<impl Stream<Item = ()> + Send + 'static> {
     let inotify = Inotify::init()?;
     let mut watches = inotify.watches();
-    let device_directory = watches.add(DEVICE_DIRECTORY, WatchMask::CREATE | WatchMask::DELETE)?;
     let held_events = WatchMask::OPEN | WatchMask::CLOSE_WRITE | WatchMask::CLOSE_NOWRITE;
-    camera_devices().iter().for_each(|device| {
-        watches
-            .add(device, held_events)
-            .inspect_err(|error| {
-                tracing::debug!(device = %device.display(), error = %error, "camera: device not watched");
-            })
-            .ok();
-    });
-    Ok(inotify
+    let mut watch_current_devices = move || {
+        camera_devices().iter().for_each(|device| {
+            watches
+                .add(device, held_events)
+                .inspect_err(|error| {
+                    tracing::debug!(device = %device.display(), error = %error, "camera: device not watched");
+                })
+                .ok();
+        });
+    };
+    watch_current_devices();
+    let device_holds = inotify
         .into_event_stream([0u8; EVENT_BUFFER_BYTES])?
-        .filter_map(move |event| {
-            let event = match event {
-                Ok(event) => event,
-                Err(error) => {
-                    tracing::warn!(error = %error, "camera: inotify read failed");
-                    return ready(None);
-                }
-            };
-            if event.wd != device_directory {
-                return ready(Some(()));
+        .filter_map(|event| {
+            ready(
+                event
+                    .inspect_err(
+                        |error| tracing::warn!(error = %error, "camera: inotify read failed"),
+                    )
+                    .ok()
+                    .map(drop),
+            )
+        });
+    let device_arrivals = device_events(VIDEO_SUBSYSTEM).filter_map(move |device_event| {
+        ready(match device_event {
+            Ok(()) => {
+                watch_current_devices();
+                Some(())
             }
-            let Some(name) = event.name.filter(|name| is_camera_device(name)) else {
-                return ready(None);
-            };
-            if event.mask.contains(EventMask::CREATE) {
-                let device = Path::new(DEVICE_DIRECTORY).join(&name);
-                watches
-                    .add(&device, held_events)
-                    .inspect_err(|error| {
-                        tracing::debug!(device = %device.display(), error = %error, "camera: new device not watched");
-                    })
-                    .ok();
+            Err(error) => {
+                tracing::warn!(error = %error, "camera: device events stopped");
+                None
             }
-            ready(Some(()))
-        }))
+        })
+    });
+    Ok(stream::select(device_holds, device_arrivals))
 }
 
 struct ScannedHold {
@@ -191,110 +189,70 @@ fn scanned_holds() -> Vec<ScannedHold> {
     if devices.is_empty() {
         return Vec::new();
     }
-    let processes = match fs::read_dir(PROCESS_DIRECTORY) {
+    let processes = match all_processes() {
         Ok(processes) => processes,
         Err(error) => {
-            tracing::warn!(error = %error, "camera: cannot list /proc");
+            tracing::warn!(error = %error, "camera: cannot list processes");
             return Vec::new();
         }
     };
     processes
-        .filter_map(|entry| {
-            entry
-                .inspect_err(
-                    |error| tracing::debug!(error = %error, "camera: unreadable /proc entry"),
-                )
+        .filter_map(|listed_process| {
+            listed_process
+                .inspect_err(|error| tracing::debug!(error = %error, "camera: unlistable process"))
                 .ok()
         })
-        .filter_map(|entry| process_of_entry(&entry.file_name()))
         .flat_map(|process| {
-            held_devices(process, &devices)
-                .into_iter()
-                .map(move |device| ScannedHold {
-                    process,
-                    device,
-                    program: process_program(process),
-                })
+            let process_id = ProcessId::from(&process);
+            let held = held_devices(&process, &devices);
+            let program = match held.as_slice() {
+                [] => ApplicationName::Unnamed,
+                [_, ..] => match process.cmdline() {
+                    Ok(arguments) => program_stem(&arguments)
+                        .map_or(ApplicationName::Unnamed, |stem| {
+                            ApplicationName::Named(stem.to_owned())
+                        }),
+                    Err(error) => {
+                        tracing::debug!(process = process.pid, error = %error, "camera: no command line");
+                        ApplicationName::Unnamed
+                    }
+                },
+            };
+            held.into_iter().map(move |device| ScannedHold {
+                process: process_id,
+                device,
+                program: program.clone(),
+            })
         })
         .collect()
 }
 
-fn held_devices(process: ProcessId, devices: &[PathBuf]) -> Vec<PathBuf> {
-    let descriptor_directory = Path::new(PROCESS_DIRECTORY)
-        .join(process.to_string())
-        .join("fd");
-    let descriptors = match fs::read_dir(&descriptor_directory) {
+fn held_devices(process: &Process, devices: &[PathBuf]) -> Vec<PathBuf> {
+    let descriptors = match process.fd() {
         Ok(descriptors) => descriptors,
-        Err(error)
-            if matches!(
-                error.kind(),
-                io::ErrorKind::PermissionDenied | io::ErrorKind::NotFound
-            ) =>
-        {
-            return Vec::new();
-        }
+        Err(ProcError::PermissionDenied(_) | ProcError::NotFound(_)) => return Vec::new(),
         Err(error) => {
-            tracing::debug!(process = %process, error = %error, "camera: descriptors unreadable");
+            tracing::debug!(process = process.pid, error = %error, "camera: descriptors unreadable");
             return Vec::new();
         }
     };
     let mut held: Vec<PathBuf> = descriptors
-        .filter_map(descriptor_target)
+        .filter_map(|descriptor| match descriptor {
+            Ok(FDInfo {
+                target: FDTarget::Path(target),
+                ..
+            }) => Some(target),
+            Ok(_) | Err(ProcError::NotFound(_)) => None,
+            Err(error) => {
+                tracing::debug!(error = %error, "camera: descriptor unreadable");
+                None
+            }
+        })
         .filter(|target| devices.contains(target))
         .collect();
     held.sort();
     held.dedup();
     held
-}
-
-fn process_of_entry(name: &OsStr) -> Option<ProcessId> {
-    let name = name.to_str()?;
-    if !name.bytes().all(|byte| byte.is_ascii_digit()) {
-        return None;
-    }
-    name.parse::<ProcessId>()
-        .inspect_err(|error| tracing::debug!(name, error = %error, "camera: pid out of range"))
-        .ok()
-}
-
-fn descriptor_target(descriptor: io::Result<fs::DirEntry>) -> Option<PathBuf> {
-    let read_target = descriptor.and_then(|descriptor| fs::read_link(descriptor.path()));
-    match read_target {
-        Ok(target) => Some(target),
-        Err(error) if error.kind() == io::ErrorKind::NotFound => None,
-        Err(error) => {
-            tracing::debug!(error = %error, "camera: descriptor unreadable");
-            None
-        }
-    }
-}
-
-fn process_program(process: ProcessId) -> ApplicationName {
-    let command_line_path = Path::new(PROCESS_DIRECTORY)
-        .join(process.to_string())
-        .join("cmdline");
-    let Some(command_line) = fs::read(&command_line_path)
-        .inspect_err(
-            |error| tracing::debug!(process = %process, error = %error, "camera: no command line"),
-        )
-        .ok()
-    else {
-        return ApplicationName::Unnamed;
-    };
-    let arguments: Vec<String> = command_line
-        .split(|byte| *byte == 0)
-        .filter(|argument| !argument.is_empty())
-        .filter_map(|argument| {
-            String::from_utf8(argument.to_vec())
-                .inspect_err(
-                    |error| tracing::debug!(error = %error, "camera: argument is not UTF-8"),
-                )
-                .ok()
-        })
-        .collect();
-    program_stem(&arguments).map_or(ApplicationName::Unnamed, |stem| {
-        ApplicationName::Named(stem.to_owned())
-    })
 }
 
 fn direct_camera_holds<'holders>(

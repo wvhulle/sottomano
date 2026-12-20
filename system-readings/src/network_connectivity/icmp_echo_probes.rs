@@ -1,13 +1,14 @@
 use std::{
     collections::VecDeque,
     fmt::{Display, Formatter, Result as FmtResult},
-    fs, io,
+    io,
     net::{IpAddr, SocketAddr, SocketAddrV6, UdpSocket as StdUdpSocket},
-    path::Path,
     time::{Duration, Instant},
 };
 
-use rustix::net::{AddressFamily, SocketFlags, SocketType, ipproto, socket_with};
+use rustix::net::{
+    AddressFamily, SocketFlags, SocketType, ipproto, netdevice::name_to_index, socket_with,
+};
 use tokio::{net::UdpSocket, time::timeout};
 use uom::si::{f64::Ratio, ratio::ratio};
 
@@ -135,16 +136,15 @@ pub fn scoped_probe_address(host: IpAddr, interface_index: u32) -> SocketAddr {
 }
 
 fn interface_index(interface: &str) -> u32 {
-    let index_path = Path::new("/sys/class/net").join(interface).join("ifindex");
-    let index_text = match fs::read_to_string(&index_path) {
-        Ok(index_text) => index_text,
-        Err(read_failure) => {
-            tracing::debug!(index_path = %index_path.display(), error = %read_failure, "latency probe: cannot read");
-            return 0;
-        }
-    };
-    index_text.trim().parse().unwrap_or_else(|parse_failure| {
-        tracing::warn!(?index_text, %interface, error = %parse_failure, "latency probe: invalid interface index");
+    socket_with(
+        AddressFamily::INET6,
+        SocketType::DGRAM,
+        SocketFlags::CLOEXEC,
+        None,
+    )
+    .and_then(|lookup_socket| name_to_index(&lookup_socket, interface))
+    .unwrap_or_else(|lookup_failure| {
+        tracing::debug!(%interface, error = %lookup_failure, "latency probe: interface index unknown");
         0
     })
 }

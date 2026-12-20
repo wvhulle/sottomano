@@ -1,21 +1,22 @@
-use std::{fs, thread, time::Duration};
+use std::{thread, time::Duration};
 
+use procfs::{CpuInfo, CpuTime, Current, CurrentSI, KernelStats};
 use uom::si::{f64::Ratio, ratio::ratio};
 
 use super::{
     cpu_core_deep_idle::{CoreDeepIdle, IdleSnapshot},
-    cpu_core_index,
     cpu_topology::CpuTopology,
 };
 use crate::{
     PolledSource, Source,
     blocking_background_work::{PreparedOnce, blocking_poll, blocking_poll_carrying},
-    system_protocol_clients::sysfs_attribute_reads::FileReadError,
+    system_protocol_clients::sysfs_attribute_reads::{
+        CpuTickCounter, FileReadError, KernelReportError,
+    },
 };
 
 const CPU_USAGE_POLLING: Duration = Duration::from_secs(3);
 
-const CPU_STAT: &str = "/proc/stat";
 const SAMPLE_GAP: Duration = Duration::from_millis(200);
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -80,14 +81,12 @@ impl PolledSource for CpuCoreLoads {
     }
 }
 
-fn unreadable() -> FileReadError {
-    FileReadError::Unreadable(CPU_STAT.to_owned())
-}
-
 fn read_cpu_usage() -> Result<CpuUsage, FileReadError> {
     let sample = CpuStatSample::take()?;
     Ok(CpuUsage {
-        busy: sample.busy_fraction().ok_or_else(unreadable)?,
+        busy: sample
+            .busy_fraction()
+            .ok_or(KernelReportError::CpuTicksStalled)?,
     })
 }
 
@@ -120,54 +119,74 @@ pub struct LoadSplit {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 struct Jiffies {
-    user: i64,
-    system: i64,
-    idle: i64,
-    iowait: i64,
-    irq: i64,
-    total: i64,
+    user: u64,
+    system: u64,
+    idle: u64,
+    iowait: u64,
+    irq: u64,
+    total: u64,
+}
+
+impl TryFrom<&CpuTime> for Jiffies {
+    type Error = KernelReportError;
+
+    fn try_from(cpu_time: &CpuTime) -> Result<Self, KernelReportError> {
+        let reported = |ticks: Option<u64>, counter: CpuTickCounter| {
+            ticks.ok_or(KernelReportError::CpuTicksMissing(counter))
+        };
+        let iowait = reported(cpu_time.iowait, CpuTickCounter::Iowait)?;
+        let irq = reported(cpu_time.irq, CpuTickCounter::Irq)?;
+        let softirq = reported(cpu_time.softirq, CpuTickCounter::Softirq)?;
+        let steal = reported(cpu_time.steal, CpuTickCounter::Steal)?;
+        let guest = reported(cpu_time.guest, CpuTickCounter::Guest)?;
+        let guest_nice = reported(cpu_time.guest_nice, CpuTickCounter::GuestNice)?;
+        Ok(Jiffies {
+            user: cpu_time.user + cpu_time.nice,
+            system: cpu_time.system,
+            idle: cpu_time.idle,
+            iowait,
+            irq: irq + softirq,
+            total: [
+                cpu_time.user,
+                cpu_time.nice,
+                cpu_time.system,
+                cpu_time.idle,
+                iowait,
+                irq,
+                softirq,
+                steal,
+                guest,
+                guest_nice,
+            ]
+            .iter()
+            .sum(),
+        })
+    }
 }
 
 impl Jiffies {
-    fn parsed_counters<'stat_line>(
-        counters: impl Iterator<Item = &'stat_line str>,
-    ) -> Option<Self> {
-        let counters: Vec<i64> = counters
-            .map(str::parse)
-            .collect::<Result<_, _>>()
-            .inspect_err(|parse_failure| {
-                tracing::warn!(%CPU_STAT, error = %parse_failure, "cpu load: invalid jiffies counter");
-            })
-            .ok()?;
-        let counter = |position: usize| counters.get(position).copied();
-        Some(Jiffies {
-            user: counter(0)? + counter(1)?,
-            system: counter(2)?,
-            idle: counter(3)?,
-            iowait: counter(4)?,
-            irq: counter(5)? + counter(6)?,
-            total: counters.iter().sum(),
-        })
-    }
-
     fn elapsed_since(&self, earlier: &Jiffies) -> Option<Jiffies> {
         let elapsed = Jiffies {
-            user: self.user - earlier.user,
-            system: self.system - earlier.system,
-            idle: self.idle - earlier.idle,
-            iowait: self.iowait - earlier.iowait,
-            irq: self.irq - earlier.irq,
-            total: self.total - earlier.total,
+            user: self.user.checked_sub(earlier.user)?,
+            system: self.system.checked_sub(earlier.system)?,
+            idle: self.idle.checked_sub(earlier.idle)?,
+            iowait: self.iowait.checked_sub(earlier.iowait)?,
+            irq: self.irq.checked_sub(earlier.irq)?,
+            total: self.total.checked_sub(earlier.total)?,
         };
         (elapsed.total > 0).then_some(elapsed)
     }
 
-    fn share(&self, part: i64) -> Ratio {
+    fn share(&self, part: u64) -> Ratio {
         Ratio::new::<ratio>((part as f64 / self.total as f64).clamp(0.0, 1.0))
     }
 
     fn busy(&self) -> Ratio {
-        self.share(self.total - self.idle)
+        self.share(
+            self.total
+                .checked_sub(self.idle)
+                .expect("idle ticks are part of all ticks"),
+        )
     }
 
     fn split(&self) -> LoadSplit {
@@ -191,15 +210,6 @@ struct CoreJiffies {
 }
 
 impl CoreJiffies {
-    fn parse(line: &str) -> Option<Self> {
-        let mut tokens = line.split_whitespace();
-        let core = cpu_core_index(tokens.next()?)?;
-        Some(CoreJiffies {
-            core,
-            jiffies: Jiffies::parsed_counters(tokens)?,
-        })
-    }
-
     fn load_since(&self, earlier: &CpuStat) -> Option<CoreLoad> {
         let before = earlier
             .cores
@@ -214,6 +224,20 @@ impl CoreJiffies {
     }
 }
 
+fn online_cores() -> Result<Vec<u32>, FileReadError> {
+    let cpuinfo = CpuInfo::current()?;
+    (0..cpuinfo.num_cores())
+        .map(|position| {
+            let processor_text = cpuinfo
+                .get_field(position, "processor")
+                .ok_or(KernelReportError::ProcessorNumberMissing)?;
+            Ok(processor_text
+                .parse()
+                .map_err(KernelReportError::ProcessorNumberInvalid)?)
+        })
+        .collect()
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 struct CpuStat {
     overall: Jiffies,
@@ -221,19 +245,27 @@ struct CpuStat {
 }
 
 impl CpuStat {
-    fn read() -> Result<Self, FileReadError> {
-        let content = fs::read_to_string(CPU_STAT).map_err(|read_failure| {
-            FileReadError::Unreadable(format!("{CPU_STAT}: {read_failure}"))
-        })?;
-        Self::parse(&content).ok_or_else(|| FileReadError::Unparsable(CPU_STAT.to_owned()))
-    }
-
-    fn parse(content: &str) -> Option<Self> {
-        let mut overall = content.lines().next()?.split_whitespace();
-        overall.next().filter(|label| *label == "cpu")?;
-        Some(CpuStat {
-            overall: Jiffies::parsed_counters(overall)?,
-            cores: content.lines().filter_map(CoreJiffies::parse).collect(),
+    fn read(online_cores: &[u32]) -> Result<Self, FileReadError> {
+        let kernel_stats = KernelStats::current()?;
+        if kernel_stats.cpu_time.len() != online_cores.len() {
+            return Err(KernelReportError::OnlineCpusDiffer {
+                stat_cpus: kernel_stats.cpu_time.len(),
+                cpuinfo_cpus: online_cores.len(),
+            }
+            .into());
+        }
+        Ok(CpuStat {
+            overall: Jiffies::try_from(&kernel_stats.total)?,
+            cores: online_cores
+                .iter()
+                .zip(&kernel_stats.cpu_time)
+                .map(|(core, cpu_time)| {
+                    Ok(CoreJiffies {
+                        core: *core,
+                        jiffies: Jiffies::try_from(cpu_time)?,
+                    })
+                })
+                .collect::<Result<_, FileReadError>>()?,
         })
     }
 }
@@ -245,9 +277,10 @@ struct CpuStatSample {
 
 impl CpuStatSample {
     fn take() -> Result<Self, FileReadError> {
-        let earlier = CpuStat::read()?;
+        let online_cores = online_cores()?;
+        let earlier = CpuStat::read(&online_cores)?;
         thread::sleep(SAMPLE_GAP);
-        let later = CpuStat::read()?;
+        let later = CpuStat::read(&online_cores)?;
         Ok(CpuStatSample { earlier, later })
     }
 

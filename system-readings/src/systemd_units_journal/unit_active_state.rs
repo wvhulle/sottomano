@@ -6,10 +6,9 @@ use zbus::{
     OwnedObjectPath,
     proxy::{CacheProperties, PropertyStream},
 };
+use zbus_systemd::systemd1::{ManagerProxy, UnitProxy};
 
-use super::{
-    ManagerProxy, ScopedSystemdUnit, UNIT_PROPERTY_READS_IN_FLIGHT, UnitProxy, unit_proxy,
-};
+use super::{ScopedSystemdUnit, UNIT_PROPERTY_READS_IN_FLIGHT, ensure_subscribed, unit_proxy};
 use crate::{
     PushedSource, Source,
     backing_service_availability::Availability,
@@ -111,14 +110,17 @@ async fn reachability_changes(
     unit: String,
 ) -> zbus::Result<impl Stream<Item = zbus::Result<Availability>> + Send> {
     let manager = ManagerProxy::new(&connection).await?;
-    manager.ensure_subscribed().await?;
-    let service_path = manager.load_unit(&unit).await?;
+    ensure_subscribed(&manager).await?;
+    let service_path = manager.load_unit(unit).await?;
     let trigger_names = unit_proxy(&connection, service_path.clone())
         .await?
         .triggered_by()
         .await?;
     let trigger_paths: Vec<_> = stream::iter(trigger_names)
-        .map(|trigger_name| loaded_unit_path(manager.clone(), trigger_name))
+        .map(|trigger_name| {
+            let manager = manager.clone();
+            async move { manager.load_unit(trigger_name).await }
+        })
         .buffered(UNIT_PROPERTY_READS_IN_FLIGHT)
         .try_collect()
         .await?;
@@ -157,13 +159,6 @@ async fn unit_active_state(unit: UnitProxy<'_>) -> zbus::Result<String> {
     unit.active_state().await
 }
 
-async fn loaded_unit_path(
-    manager: ManagerProxy<'static>,
-    unit_name: String,
-) -> zbus::Result<OwnedObjectPath> {
-    manager.load_unit(&unit_name).await
-}
-
 async fn reachability(watched_units: Vec<UnitProxy<'static>>) -> zbus::Result<Availability> {
     let active_states: Vec<String> = stream::iter(watched_units)
         .map(unit_active_state)
@@ -193,8 +188,8 @@ async fn activity_changes(
     unit: String,
 ) -> zbus::Result<impl Stream<Item = zbus::Result<UnitActivity>> + Send> {
     let manager = ManagerProxy::new(&connection).await?;
-    manager.ensure_subscribed().await?;
-    let unit_path = manager.load_unit(&unit).await?;
+    ensure_subscribed(&manager).await?;
+    let unit_path = manager.load_unit(unit).await?;
     let unit = UnitProxy::builder(&connection)
         .path(unit_path)
         .build()
@@ -242,13 +237,21 @@ impl UnitControl {
             .cache_properties(CacheProperties::No)
             .build()
             .await?;
-        manager.ensure_subscribed().await?;
+        ensure_subscribed(&manager).await?;
         let mut removed_jobs = manager.receive_job_removed().await?;
         let mut removed_meanwhile = Vec::new();
         let mut requested = pin!(async {
             match change {
-                RunChange::Start => manager.start_unit(&self.unit, "replace").await,
-                RunChange::Stop => manager.stop_unit(&self.unit, "replace").await,
+                RunChange::Start => {
+                    manager
+                        .start_unit(self.unit.clone(), "replace".to_owned())
+                        .await
+                }
+                RunChange::Stop => {
+                    manager
+                        .stop_unit(self.unit.clone(), "replace".to_owned())
+                        .await
+                }
             }
         });
         let job = loop {

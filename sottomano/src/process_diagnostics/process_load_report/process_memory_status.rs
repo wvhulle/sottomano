@@ -1,6 +1,6 @@
-use std::{convert::Infallible, fs, io, str::FromStr};
+use procfs::process::Status;
 
-#[derive(Debug, Default, PartialEq, Eq)]
+#[derive(Debug, PartialEq, Eq)]
 pub(super) struct ProcessMemoryStatus {
     resident_kb: u64,
     resident_anonymous_kb: u64,
@@ -10,68 +10,20 @@ pub(super) struct ProcessMemoryStatus {
     thread_count: u64,
 }
 
-impl FromStr for ProcessMemoryStatus {
-    type Err = Infallible;
-
-    fn from_str(status_text: &str) -> Result<Self, Self::Err> {
-        Ok(status_text
-            .lines()
-            .filter_map(|line| {
-                let (field_name, field_value) = line.split_once(':')?;
-                if !matches!(
-                    field_name,
-                    "VmRSS" | "RssAnon" | "RssFile" | "VmSwap" | "VmHWM" | "Threads"
-                ) {
-                    return None;
-                }
-                let number_text = field_value.split_whitespace().next()?;
-                let number = number_text
-                    .parse()
-                    .inspect_err(|parse_failure| {
-                        tracing::warn!(%field_name, %number_text, error = %parse_failure, "memory reports: value is not a number");
-                    })
-                    .ok()?;
-                Some((field_name, number))
-            })
-            .fold(
-                Self::default(),
-                |status, (field_name, number)| match field_name {
-                    "VmRSS" => Self {
-                        resident_kb: number,
-                        ..status
-                    },
-                    "RssAnon" => Self {
-                        resident_anonymous_kb: number,
-                        ..status
-                    },
-                    "RssFile" => Self {
-                        resident_file_kb: number,
-                        ..status
-                    },
-                    "VmSwap" => Self {
-                        swapped_kb: number,
-                        ..status
-                    },
-                    "VmHWM" => Self {
-                        peak_resident_kb: number,
-                        ..status
-                    },
-                    "Threads" => Self {
-                        thread_count: number,
-                        ..status
-                    },
-                    _ => status,
-                },
-            ))
+impl From<&Status> for ProcessMemoryStatus {
+    fn from(status: &Status) -> Self {
+        ProcessMemoryStatus {
+            resident_kb: status.vmrss.expect("a user process reports VmRSS"),
+            resident_anonymous_kb: status.rssanon.expect("a user process reports RssAnon"),
+            resident_file_kb: status.rssfile.expect("a user process reports RssFile"),
+            swapped_kb: status.vmswap.expect("a user process reports VmSwap"),
+            peak_resident_kb: status.vmhwm.expect("a user process reports VmHWM"),
+            thread_count: status.threads,
+        }
     }
 }
 
 impl ProcessMemoryStatus {
-    pub(super) fn read_current() -> io::Result<Self> {
-        let Ok(status) = fs::read_to_string("/proc/self/status")?.parse();
-        Ok(status)
-    }
-
     pub(super) fn report(&self) {
         tracing::debug!(
             resident_kb = self.resident_kb,
