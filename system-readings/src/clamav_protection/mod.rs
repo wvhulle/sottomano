@@ -1,8 +1,11 @@
-pub mod lazaret_dbus_latest_detection;
-pub mod lazaret_dbus_protection_state;
-pub mod lazaret_dbus_scan_progress;
-pub mod lazaret_dbus_signature_freshness;
-pub mod lazaret_dbus_unresolved_detections;
+pub mod lazaret_dbus_daemon_state;
+pub mod lazaret_dbus_manual_scan;
+pub mod lazaret_dbus_on_access_state;
+pub mod lazaret_dbus_open_detections;
+pub mod lazaret_dbus_protection_reductions;
+pub mod lazaret_dbus_scheduled_scan;
+pub mod lazaret_dbus_signature_database;
+pub mod lazaret_dbus_updater_state;
 
 use futures::{Stream, StreamExt};
 use protection_status_proxy::{BUS_NAME, StatusCallFailure};

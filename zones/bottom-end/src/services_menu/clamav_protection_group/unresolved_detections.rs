@@ -1,6 +1,8 @@
+use std::path::PathBuf;
+
+use chrono::{DateTime, Utc};
 use corredo::popovers::{MenuRow, MenuRowContent};
 use iced::Element;
-use protection_status_proxy::LatestDetection;
 use sottomano_panel_nodes::group_indicators::{
     indicator_drawing::{ReadoutBadge, badged},
     node_tree::{
@@ -26,29 +28,25 @@ use sottomano_surfaces::{
     },
 };
 use sottomano_system_readings::{
-    Source, clamav_protection::lazaret_dbus_unresolved_detections::UnresolvedDetections,
+    Source, clamav_protection::lazaret_dbus_open_detections::OpenDetections,
 };
 use sottomano_toml_config::{Config, severity::Severity};
-
-use super::protection_reading_row::UnixMoment;
-
-#[derive(Clone, Copy)]
-pub struct DetectionReadings<'parent> {
-    pub unresolved: &'parent LatestSourceValue<UnresolvedDetections>,
-    pub latest_detection: &'parent LatestSourceValue<LatestDetection>,
-}
 
 pub struct UnresolvedDetectionCount {
     pub state: IndicatorState,
 }
 
-fn detections_look(unresolved: &LatestSourceValue<UnresolvedDetections>) -> StatusLook {
-    match NodeValue::from(unresolved) {
+fn detections_severity(open_detections: &OpenDetections) -> Severity {
+    match open_detections.detections.len() {
+        0 => Severity::Good,
+        _ => Severity::Critical,
+    }
+}
+
+fn detections_look(open_detections: &LatestSourceValue<OpenDetections>) -> StatusLook {
+    match NodeValue::from(open_detections) {
         NodeValue::Fresh(detections) | NodeValue::Stale(detections) => StatusLook {
-            severity: match detections.detection_count {
-                0 => Severity::Good,
-                _ => Severity::Critical,
-            },
+            severity: detections_severity(detections),
             ..StatusLook::default()
         },
         NodeValue::Missing(cause) => cause.status_look(),
@@ -56,46 +54,47 @@ fn detections_look(unresolved: &LatestSourceValue<UnresolvedDetections>) -> Stat
     }
 }
 
-fn latest_detection_section(latest_detection: &LatestDetection) -> SectionBody {
-    match latest_detection {
-        LatestDetection::NoDetection => SectionBody {
+fn latest_detection_section(open_detections: &OpenDetections) -> SectionBody {
+    let Some(latest_detection) = open_detections
+        .detections
+        .iter()
+        .max_by_key(|open_detection| open_detection.last_seen)
+    else {
+        return SectionBody {
             caption: Caption::Uncaptioned,
             content: SectionContent::Paragraph("nothing detected".into()),
-        },
-        LatestDetection::Detected {
-            signature_name,
-            file_path,
-            last_seen_unix_seconds,
-        } => SectionBody::from(dictionary_table([
-            LabeledValue::new("Signature", signature_name.as_str()).level(Severity::Critical),
-            LabeledValue::new("File", ValueCell::Path(file_path.clone())),
-            LabeledValue::new("Last seen", UnixMoment::from(*last_seen_unix_seconds)),
-        ])),
-        LatestDetection::Unrecognised => SectionBody {
-            caption: Caption::Uncaptioned,
-            content: SectionContent::Paragraph("unrecognised detection".into()),
-        },
-    }
+        };
+    };
+    SectionBody::from(dictionary_table([
+        LabeledValue::new("Signature", latest_detection.signature.to_string())
+            .level(Severity::Critical),
+        LabeledValue::new(
+            "File",
+            ValueCell::Path(PathBuf::from(latest_detection.file.clone())),
+        ),
+        LabeledValue::new(
+            "Last seen",
+            ValueCell::RelativeMoment(DateTime::<Utc>::from(latest_detection.last_seen)),
+        ),
+    ]))
 }
 
 impl UnresolvedDetectionCount {
     #[must_use]
-    pub fn badge(unresolved: &LatestSourceValue<UnresolvedDetections>) -> ReadoutBadge {
-        match unresolved
+    pub fn badge(open_detections: &LatestSourceValue<OpenDetections>) -> ReadoutBadge {
+        match open_detections
             .get()
-            .map_or(0, |detections| detections.detection_count)
+            .map_or(0, |detections| detections.detections.len())
         {
             0 => ReadoutBadge::Unbadged,
-            detection_count => ReadoutBadge::Counted(
-                usize::try_from(detection_count).expect("a detection count fits usize"),
-            ),
+            detection_count => ReadoutBadge::Counted(detection_count),
         }
     }
 }
 
 impl PanelNode for UnresolvedDetectionCount {
     type Message = NodeStateMessage;
-    type FromParent<'parent> = DetectionReadings<'parent>;
+    type FromParent<'parent> = &'parent LatestSourceValue<OpenDetections>;
     type ParentState<'parent> = &'parent GroupState;
 
     fn view<'node>(
@@ -108,16 +107,16 @@ impl PanelNode for UnresolvedDetectionCount {
     ) -> Element<'node, NodeStateMessage> {
         fn value_view<'node>(
             config: &'node Config,
-            unresolved: &'node LatestSourceValue<UnresolvedDetections>,
+            open_detections: &'node LatestSourceValue<OpenDetections>,
         ) -> Element<'node, NodeStateMessage> {
-            NodeValue::from(unresolved).view(config, |detections| {
-                panel_figures(&config.theme.font, detections.detection_count.to_string())
-                    .style(detections_look(unresolved).text_style())
+            NodeValue::from(open_detections).view(config, |detections| {
+                panel_figures(&config.theme.font, detections.detections.len().to_string())
+                    .style(detections_look(open_detections).text_style())
                     .into()
             })
         }
 
-        let look = detections_look(from_parent.unresolved);
+        let look = detections_look(from_parent);
         let icon_view = move || {
             status_glyph(
                 Phosphor::Virus(Weight::Regular).into(),
@@ -129,18 +128,18 @@ impl PanelNode for UnresolvedDetectionCount {
             DrawPlacement::MenuRow(layout) | DrawPlacement::MenuHeader(layout) => MenuRow::new(
                 MenuRowContent::new(self.name().to_string())
                     .icon(move |_engagement| icon_view())
-                    .value(value_view(config, from_parent.unresolved))
+                    .value(value_view(config, from_parent))
                     .toggles(self.state.toggles(config, parent_state)),
             )
             .view(layout, menu_metrics(config)),
             DrawPlacement::PanelItem => PanelItem::new(badged(
                 config,
                 icon_view(),
-                UnresolvedDetectionCount::badge(from_parent.unresolved),
+                UnresolvedDetectionCount::badge(from_parent),
                 look,
             ))
             .view(&self.state, parent_state, config),
-            DrawPlacement::Handle(_) => value_view(config, from_parent.unresolved),
+            DrawPlacement::Handle(_) => value_view(config, from_parent),
         }
     }
 
@@ -157,7 +156,7 @@ impl PanelNode for UnresolvedDetectionCount {
 
 impl CardedNode for UnresolvedDetectionCount {
     fn name(&self) -> NodeName {
-        NodeName::fixed(UnresolvedDetections::NAME)
+        NodeName::fixed(OpenDetections::NAME)
     }
 
     fn hover_card<'node>(
@@ -168,19 +167,14 @@ impl CardedNode for UnresolvedDetectionCount {
         _parent_state: Self::ParentState<'node>,
     ) -> HoverCard {
         self.gestures(config, from_parent).hover_card([
-            from_parent.unresolved.section(|detections| {
+            from_parent.section(|detections| {
                 SectionBody::from(dictionary_table([LabeledValue::new(
                     "Unresolved",
-                    Quantity::count(detections.detection_count),
+                    Quantity::count(detections.detections.len()),
                 )
-                .level(match detections.detection_count {
-                    0 => Severity::Good,
-                    _ => Severity::Critical,
-                })]))
+                .level(detections_severity(detections))]))
             }),
-            from_parent
-                .latest_detection
-                .section(latest_detection_section),
+            from_parent.titled_section("Latest detection", latest_detection_section),
         ])
     }
 }

@@ -1,5 +1,5 @@
 use futures::{StreamExt, stream::FusedStream};
-use protection_status_proxy::unresolved_detection_changes;
+use protection_status_proxy::{OpenDetection, open_detection_changes};
 
 use crate::{
     PushedSource, Source,
@@ -7,27 +7,25 @@ use crate::{
     system_protocol_clients::dbus_desktop_buses::{BusReadError, SessionBus},
 };
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct UnresolvedDetections {
-    pub detection_count: u64,
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct OpenDetections {
+    pub detections: Vec<OpenDetection>,
 }
 
-impl Source for UnresolvedDetections {
+impl Source for OpenDetections {
     type SourceError = BusReadError;
     type SourceInputs = SessionBus;
 
     const NAME: &'static str = "Unresolved detections";
 }
 
-impl PushedSource for UnresolvedDetections {
+impl PushedSource for OpenDetections {
     fn pushed_values(
         session_bus: SessionBus,
     ) -> impl FusedStream<Item = Result<Self, Self::SourceError>> + Send + 'static {
-        lazaret_followed_deliveries(
-            session_bus,
-            unresolved_detection_changes,
-            |detection_count| UnresolvedDetections { detection_count },
-        )
+        lazaret_followed_deliveries(session_bus, open_detection_changes, |detections| {
+            OpenDetections { detections }
+        })
         .fuse()
     }
 }

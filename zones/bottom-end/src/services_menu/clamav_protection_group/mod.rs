@@ -1,10 +1,11 @@
-pub mod protection_reading_row;
+mod protection_cards;
+pub mod protection_feeds;
+#[cfg(test)]
+mod protection_group_tests;
 mod protection_state;
 mod scan_progress;
 mod signature_freshness;
 pub mod unresolved_detections;
-
-use std::sync::Arc;
 
 use corredo::{
     engagement::Engagement,
@@ -15,60 +16,64 @@ use iced::{
     Alignment, Element, Subscription,
     widget::{Row, row},
 };
-use protection_status_proxy::{LatestDetection, ProtectionState, ScanProgress, SignatureFreshness};
+use protection_status_proxy::{
+    DaemonState, DatabaseReading, ManualScan, OnAccessState, ReductionsReading, ScheduledScan,
+    UpdaterState,
+};
 use sottomano_panel_nodes::group_indicators::{
     indicator_drawing::badged,
     node_tree::{
-        BusLink, CardedNode, DrawPlacement, GroupState, IndicatorState, Liveness, NodeAction,
-        NodeStateMessage, PanelItem, PanelNode, PinState, Presence,
+        BusLink, DrawPlacement, GroupState, IndicatorState, NodeAction, NodeStateMessage,
+        PanelItem, PanelNode, PinState, Presence,
     },
 };
 use sottomano_surfaces::{
-    background_runtime::{background_work::pushed_subscription, clock::Clock},
+    background_runtime::clock::Clock,
     glyph_icons::{
         icon_glyph::IconGlyph,
         phosphor::{Phosphor, Weight},
     },
-    hover_cards::{
-        hover_card_body::shown_hover_card::HoverCard, latest_source_value::LatestSourceValue,
-    },
+    hover_cards::latest_source_value::LatestSourceValue,
     indicator_group_identity::{IndicatorGroupFamily, IndicatorGroupIdentity, NodeName},
     shell_theme::{menu_row_metrics::menu_metrics, status_look::StatusLook},
 };
 use sottomano_system_readings::{
-    Source,
-    clamav_protection::lazaret_dbus_unresolved_detections::UnresolvedDetections,
-    system_protocol_clients::dbus_desktop_buses::{BusReadError, SessionBus},
+    Source, clamav_protection::lazaret_dbus_open_detections::OpenDetections,
+    system_protocol_clients::dbus_desktop_buses::SessionBus,
 };
 use sottomano_toml_config::Config;
 
 use self::{
-    protection_reading_row::ProtectionReadingRow,
-    unresolved_detections::{DetectionReadings, UnresolvedDetectionCount},
+    protection_feeds::ProtectionDelivery,
+    protection_state::{PROTECTION_STATE_NAME, ProtectionReadings, ProtectionStateIndicator},
+    scan_progress::{SCAN_PROGRESS_NAME, ScanProgressIndicator, ScanReadings},
+    signature_freshness::{
+        FreshnessReadings, SIGNATURE_FRESHNESS_NAME, SignatureFreshnessIndicator,
+    },
+    unresolved_detections::UnresolvedDetectionCount,
 };
 use crate::services_menu::{row_shown, snapshot_presence};
 
 pub struct ClamavProtectionGroup {
-    pub unresolved: LatestSourceValue<UnresolvedDetections>,
-    pub latest_detection: LatestSourceValue<LatestDetection>,
-    pub protection: LatestSourceValue<ProtectionState>,
-    pub freshness: LatestSourceValue<SignatureFreshness>,
-    pub scan: LatestSourceValue<ScanProgress>,
+    pub detections: LatestSourceValue<OpenDetections>,
+    pub daemon: LatestSourceValue<DaemonState>,
+    pub on_access: LatestSourceValue<OnAccessState>,
+    pub reductions: LatestSourceValue<ReductionsReading>,
+    pub database: LatestSourceValue<DatabaseReading>,
+    pub updater: LatestSourceValue<UpdaterState>,
+    pub manual_scan: LatestSourceValue<ManualScan>,
+    pub scheduled_scan: LatestSourceValue<ScheduledScan>,
     pub unresolved_detections: UnresolvedDetectionCount,
-    pub protection_state: ProtectionReadingRow<ProtectionState>,
-    pub signature_freshness: ProtectionReadingRow<SignatureFreshness>,
-    pub scan_progress: ProtectionReadingRow<ScanProgress>,
+    pub protection_state: ProtectionStateIndicator,
+    pub signature_freshness: SignatureFreshnessIndicator,
+    pub scan_progress: ScanProgressIndicator,
     pub state: GroupState,
     pub session_bus: BusLink<SessionBus>,
 }
 
 #[derive(Debug, Clone)]
 pub enum ClamavProtectionMessage {
-    Unresolved(Result<Arc<UnresolvedDetections>, BusReadError>),
-    LatestDetection(Result<Arc<LatestDetection>, BusReadError>),
-    Protection(Result<Arc<ProtectionState>, BusReadError>),
-    Freshness(Result<Arc<SignatureFreshness>, BusReadError>),
-    Scan(Result<Arc<ScanProgress>, BusReadError>),
+    Delivered(ProtectionDelivery),
     UnresolvedDetections(NodeStateMessage),
     ProtectionState(NodeStateMessage),
     SignatureFreshness(NodeStateMessage),
@@ -90,33 +95,57 @@ impl Default for ClamavProtectionGroup {
         let row_state = |name| IndicatorState::from(state.row_key(&NodeName::fixed(name)));
         Self {
             session_bus: BusLink::Connecting,
-            unresolved: LatestSourceValue::default(),
-            latest_detection: LatestSourceValue::default(),
-            protection: LatestSourceValue::default(),
-            freshness: LatestSourceValue::default(),
-            scan: LatestSourceValue::default(),
+            detections: LatestSourceValue::default(),
+            daemon: LatestSourceValue::default(),
+            on_access: LatestSourceValue::default(),
+            reductions: LatestSourceValue::default(),
+            database: LatestSourceValue::default(),
+            updater: LatestSourceValue::default(),
+            manual_scan: LatestSourceValue::default(),
+            scheduled_scan: LatestSourceValue::default(),
             unresolved_detections: UnresolvedDetectionCount {
-                state: row_state(UnresolvedDetections::NAME),
+                state: row_state(OpenDetections::NAME),
             },
-            protection_state: ProtectionReadingRow::from(row_state(ProtectionState::NAME)),
-            signature_freshness: ProtectionReadingRow::from(row_state(SignatureFreshness::NAME)),
-            scan_progress: ProtectionReadingRow::from(row_state(ScanProgress::NAME)),
+            protection_state: ProtectionStateIndicator {
+                state: row_state(PROTECTION_STATE_NAME),
+            },
+            signature_freshness: SignatureFreshnessIndicator {
+                state: row_state(SIGNATURE_FRESHNESS_NAME),
+            },
+            scan_progress: ScanProgressIndicator {
+                state: row_state(SCAN_PROGRESS_NAME),
+            },
             state,
         }
     }
 }
 
 impl ClamavProtectionGroup {
-    fn detection_readings(&self) -> DetectionReadings<'_> {
-        DetectionReadings {
-            unresolved: &self.unresolved,
-            latest_detection: &self.latest_detection,
+    fn protection_readings(&self) -> ProtectionReadings<'_> {
+        ProtectionReadings {
+            daemon: &self.daemon,
+            on_access: &self.on_access,
+            reductions: &self.reductions,
+        }
+    }
+
+    fn freshness_readings(&self) -> FreshnessReadings<'_> {
+        FreshnessReadings {
+            database: &self.database,
+            updater: &self.updater,
+        }
+    }
+
+    fn scan_readings(&self) -> ScanReadings<'_> {
+        ScanReadings {
+            manual_scan: &self.manual_scan,
+            scheduled_scan: &self.scheduled_scan,
         }
     }
 
     #[must_use]
     pub fn presence(&self) -> Presence {
-        snapshot_presence(&self.unresolved, |_detections| Presence::Listed)
+        snapshot_presence(&self.detections, |_detections| Presence::Listed)
     }
 
     fn icon_view<'node>(config: &Config) -> Element<'node, ClamavProtectionMessage> {
@@ -131,7 +160,7 @@ impl ClamavProtectionGroup {
         place: DrawPlacement,
     ) -> Element<'node, ClamavProtectionMessage> {
         self.unresolved_detections
-            .view(config, clock, place, self.detection_readings(), &self.state)
+            .view(config, clock, place, &self.detections, &self.state)
             .map(ClamavProtectionMessage::UnresolvedDetections)
     }
 
@@ -172,7 +201,13 @@ impl ClamavProtectionGroup {
                 placed(
                     &self.protection_state.state,
                     self.protection_state
-                        .view(config, clock, place, &self.protection, &self.state)
+                        .view(
+                            config,
+                            clock,
+                            place,
+                            self.protection_readings(),
+                            &self.state,
+                        )
                         .map(ClamavProtectionMessage::ProtectionState),
                 )
             }),
@@ -180,7 +215,7 @@ impl ClamavProtectionGroup {
                 placed(
                     &self.signature_freshness.state,
                     self.signature_freshness
-                        .view(config, clock, place, &self.freshness, &self.state)
+                        .view(config, clock, place, self.freshness_readings(), &self.state)
                         .map(ClamavProtectionMessage::SignatureFreshness),
                 )
             }),
@@ -188,7 +223,7 @@ impl ClamavProtectionGroup {
                 placed(
                     &self.scan_progress.state,
                     self.scan_progress
-                        .view(config, clock, place, &self.scan, &self.state)
+                        .view(config, clock, place, self.scan_readings(), &self.state)
                         .map(ClamavProtectionMessage::ScanProgress),
                 )
             }),
@@ -218,12 +253,6 @@ impl ClamavProtectionGroup {
                 .update(message.clone(), config, clock, &self.state)
                 .map(ClamavProtectionMessage::ScanProgress),
         ])
-    }
-
-    fn readers_live(&self, row_state: &IndicatorState) -> bool {
-        [self.state.liveness(), row_state.liveness(&self.state)]
-            .iter()
-            .any(|liveness| *liveness != Liveness::Closed)
     }
 }
 
@@ -283,7 +312,7 @@ impl PanelNode for ClamavProtectionGroup {
                 .spacing(config.theme.spacing.item_gap)
                 .align_y(Alignment::Center)
                 .into(),
-                UnresolvedDetectionCount::badge(&self.unresolved),
+                UnresolvedDetectionCount::badge(&self.detections),
                 StatusLook::default(),
             ),
         }
@@ -297,24 +326,8 @@ impl PanelNode for ClamavProtectionGroup {
         _parent_state: Self::ParentState<'_>,
     ) -> NodeAction<ClamavProtectionMessage> {
         match message {
-            ClamavProtectionMessage::Unresolved(delivery) => {
-                self.unresolved.receive_pushed(delivery);
-                NodeAction::None
-            }
-            ClamavProtectionMessage::LatestDetection(delivery) => {
-                self.latest_detection.receive_pushed(delivery);
-                NodeAction::None
-            }
-            ClamavProtectionMessage::Protection(delivery) => {
-                self.protection.receive_pushed(delivery);
-                NodeAction::None
-            }
-            ClamavProtectionMessage::Freshness(delivery) => {
-                self.freshness.receive_pushed(delivery);
-                NodeAction::None
-            }
-            ClamavProtectionMessage::Scan(delivery) => {
-                self.scan.receive_pushed(delivery);
+            ClamavProtectionMessage::Delivered(delivery) => {
+                self.receive_delivery(delivery);
                 NodeAction::None
             }
             ClamavProtectionMessage::UnresolvedDetections(message) => self
@@ -360,106 +373,7 @@ impl PanelNode for ClamavProtectionGroup {
         _config: &Config,
         _parent_state: Self::ParentState<'_>,
     ) -> Subscription<ClamavProtectionMessage> {
-        let latest_detection_feed = if self.readers_live(&self.unresolved_detections.state) {
-            self.session_bus
-                .subscription(pushed_subscription::<LatestDetection>)
-                .map(ClamavProtectionMessage::LatestDetection)
-        } else {
-            Subscription::none()
-        };
-        let protection_feed = if self.readers_live(&self.protection_state.state) {
-            self.session_bus
-                .subscription(pushed_subscription::<ProtectionState>)
-                .map(ClamavProtectionMessage::Protection)
-        } else {
-            Subscription::none()
-        };
-        let freshness_feed = if self.readers_live(&self.signature_freshness.state) {
-            self.session_bus
-                .subscription(pushed_subscription::<SignatureFreshness>)
-                .map(ClamavProtectionMessage::Freshness)
-        } else {
-            Subscription::none()
-        };
-        let scan_feed = if self.readers_live(&self.scan_progress.state) {
-            self.session_bus
-                .subscription(pushed_subscription::<ScanProgress>)
-                .map(ClamavProtectionMessage::Scan)
-        } else {
-            Subscription::none()
-        };
-        Subscription::batch([
-            self.session_bus
-                .subscription(pushed_subscription::<UnresolvedDetections>)
-                .map(ClamavProtectionMessage::Unresolved),
-            latest_detection_feed,
-            protection_feed,
-            freshness_feed,
-            scan_feed,
-        ])
-    }
-}
-
-impl ClamavProtectionGroup {
-    #[must_use]
-    pub fn name(&self) -> NodeName {
-        NodeName::fixed(IndicatorGroupFamily::ClamavProtection.title())
-    }
-
-    #[must_use]
-    pub fn card(&self, config: &Config, clock: Clock, row: &NodeName) -> Option<HoverCard> {
-        let headline_name = self.unresolved_detections.name();
-        let row = self.state.headline_row(row, &headline_name);
-        match row {
-            name if *name == self.unresolved_detections.name() => {
-                Some(self.unresolved_detections.hover_card(
-                    config,
-                    clock,
-                    self.detection_readings(),
-                    &self.state,
-                ))
-            }
-            name if *name == self.protection_state.name() => Some(
-                self.protection_state
-                    .hover_card(config, clock, &self.protection, &self.state),
-            ),
-            name if *name == self.signature_freshness.name() => Some(
-                self.signature_freshness
-                    .hover_card(config, clock, &self.freshness, &self.state),
-            ),
-            name if *name == self.scan_progress.name() => {
-                Some(
-                    self.scan_progress
-                        .hover_card(config, clock, &self.scan, &self.state),
-                )
-            }
-            _ => None,
-        }
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use std::sync::Arc;
-
-    use sottomano_panel_nodes::group_indicators::node_tree::Presence;
-    use sottomano_system_readings::{
-        clamav_protection::lazaret_dbus_unresolved_detections::UnresolvedDetections,
-        system_protocol_clients::dbus_desktop_buses::BusReadError,
-    };
-
-    use super::ClamavProtectionGroup;
-
-    #[test]
-    fn the_group_is_unlisted_while_lazaret_is_absent() {
-        let mut protection_group = ClamavProtectionGroup::default();
-        protection_group
-            .unresolved
-            .receive_pushed(Err(BusReadError::Absent));
-        assert_eq!(protection_group.presence(), Presence::Unlisted);
-        protection_group
-            .unresolved
-            .receive_pushed(Ok(Arc::new(UnresolvedDetections { detection_count: 1 })));
-        assert_eq!(protection_group.presence(), Presence::Listed);
+        self.protection_feeds()
+            .map(ClamavProtectionMessage::Delivered)
     }
 }
