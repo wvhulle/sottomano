@@ -2,7 +2,7 @@ pub mod settings_menu;
 use iced::{Element, Subscription};
 use sottomano_panel_nodes::{
     group_indicators::node_tree::{DrawPlacement, NodeAction, NodeStateMessage, PanelNode},
-    group_menus::{group_menu_state::GroupMenuTopic, group_menu_view::MenuHandleBadge},
+    group_menus::{group_menu_state::GroupMenuTopic, group_menu_view::MenuHandleLook},
     menu_update::ShellRequest,
     panel_zones::ZoneHandles,
 };
@@ -49,7 +49,7 @@ impl PanelNode for BottomStartZone {
             [handles.menu_pill(
                 config,
                 GroupMenuTopic::Settings,
-                MenuHandleBadge::Unbadged,
+                MenuHandleLook::default(),
                 BottomStartMessage::Handle,
                 self.settings
                     .view(config, clock, placement, from_parent.settings, ())

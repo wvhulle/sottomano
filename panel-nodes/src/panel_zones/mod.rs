@@ -9,7 +9,7 @@ use sottomano_toml_config::{Config, screen_edges::Position};
 
 use crate::group_menus::{
     group_menu_state::{GroupMenuTopic, NodeStates},
-    group_menu_view::{MenuHandleBadge, TopicMenuNode},
+    group_menu_view::{MenuHandleLook, TopicMenuNode},
 };
 
 pub mod row_alert_summaries;
@@ -32,7 +32,7 @@ impl<'parent> ZoneHandles<'parent> {
         self,
         config: &'parent Config,
         topic: GroupMenuTopic,
-        handle_badge: MenuHandleBadge,
+        handle_look: MenuHandleLook,
         on_handle_hover: impl Fn(HoverCardMessage) -> Message + 'parent,
         pinned_items: Element<'parent, Message>,
     ) -> Element<'parent, Message> {
@@ -42,7 +42,7 @@ impl<'parent> ZoneHandles<'parent> {
                 group_menus: self.group_menus,
                 config,
                 assets: self.assets,
-                handle_badge,
+                handle_look,
                 alerts: self.alerts.topic(topic),
                 handle_expansion: self
                     .hover_card

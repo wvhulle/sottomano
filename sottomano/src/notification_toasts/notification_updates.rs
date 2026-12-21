@@ -33,7 +33,8 @@ pub(crate) fn alert_rescan_need(message: &Message) -> AlertRescanNeed {
             menu_message,
         ))) => menu_rescan_need(menu_message),
         Message::Interaction(
-            ShellInteraction::Popup(PopupMessage::HoverCard(_)) | ShellInteraction::PointerLeftSurface,
+            ShellInteraction::Popup(PopupMessage::HoverCard(_))
+            | ShellInteraction::PointerLeftSurface,
         )
         | Message::Redraw
         | Message::HoverCardFadeElapsed

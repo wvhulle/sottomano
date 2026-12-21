@@ -59,7 +59,7 @@ impl ShowcaseState {
             group_menus: &self.group_menus,
             config: &self.config,
             assets: self.window_assets(),
-            handle_badge: self.group.menu_handle_badge(),
+            handle_look: self.group.menu_handle_look(),
             alerts: TopicAlerts {
                 severity: Severity::Normal,
                 lines: Vec::new(),

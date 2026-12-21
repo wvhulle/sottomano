@@ -10,7 +10,7 @@ use sottomano_panel_menus::{
 use sottomano_panel_nodes::{
     app_launcher_menu::AppLauncherMenu,
     appearance_presets::{AppearancePreset, ShellAppearance},
-    group_menus::{group_menu_state::NodeStates, group_menu_view::MenuHandleBadge},
+    group_menus::{group_menu_state::NodeStates, group_menu_view::MenuHandleLook},
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
@@ -239,12 +239,12 @@ impl ShowcasedGroup {
         }
     }
 
-    pub fn menu_handle_badge(&self) -> MenuHandleBadge {
+    pub fn menu_handle_look(&self) -> MenuHandleLook {
         match self {
             ShowcasedGroup::Menus(menus) => {
-                menus.menus.top_end.gaming.handle_badge(&menus.icon_catalog)
+                menus.menus.top_end.gaming.handle_look(&menus.icon_catalog)
             }
-            _ => MenuHandleBadge::Unbadged,
+            _ => MenuHandleLook::default(),
         }
     }
 

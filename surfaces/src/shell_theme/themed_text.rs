@@ -84,15 +84,13 @@ pub fn superscript_figures<'view>(
         .style(look.text_style())
 }
 
-pub const BADGE_SCALE: f32 = 0.6;
-
 #[must_use]
 pub fn hint_letter_text<'view>(
-    font: &ResolvedFont,
     letter: char,
+    size_px: f32,
 ) -> Text<'view, iced::Theme, iced::Renderer> {
     text(letter.to_string())
-        .size(font.small_text_size_px * BADGE_SCALE)
+        .size(size_px)
         .style(|theme| text::Style {
             color: Some(primary_weak_text_color(theme)),
         })

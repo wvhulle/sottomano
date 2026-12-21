@@ -6,7 +6,7 @@ use iced::{Element, Subscription};
 use sottomano_panel_nodes::{
     gamepad_steer_properties::ConnectedControllers,
     group_indicators::node_tree::{DrawPlacement, NodeAction, NodeStateMessage, PanelNode},
-    group_menus::{group_menu_state::GroupMenuTopic, group_menu_view::MenuHandleBadge},
+    group_menus::{group_menu_state::GroupMenuTopic, group_menu_view::MenuHandleLook},
     menu_update::ShellRequest,
     panel_zones::ZoneHandles,
 };
@@ -60,7 +60,7 @@ impl PanelNode for TopStartZone {
                 handles.menu_pill(
                     config,
                     GroupMenuTopic::Hardware,
-                    MenuHandleBadge::Unbadged,
+                    MenuHandleLook::default(),
                     TopStartMessage::Handle,
                     self.hardware
                         .view(config, clock, DrawPlacement::PanelItem, (), ())
@@ -69,7 +69,7 @@ impl PanelNode for TopStartZone {
                 handles.menu_pill(
                     config,
                     GroupMenuTopic::Storage,
-                    MenuHandleBadge::Unbadged,
+                    MenuHandleLook::default(),
                     TopStartMessage::Handle,
                     self.storage
                         .view(config, clock, DrawPlacement::PanelItem, (), ())
@@ -78,7 +78,7 @@ impl PanelNode for TopStartZone {
                 handles.menu_pill(
                     config,
                     GroupMenuTopic::Network,
-                    MenuHandleBadge::Unbadged,
+                    MenuHandleLook::default(),
                     TopStartMessage::Handle,
                     self.network
                         .view(

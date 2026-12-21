@@ -10,7 +10,7 @@ use sottomano_panel_nodes::{
     group_menus::{
         group_menu_settings::GroupMenuSettingsPanel,
         group_menu_state::{GroupMenuTopic, family_topic},
-        group_menu_view::{MenuHandleBadge, TopicMenuNode},
+        group_menu_view::{MenuHandleLook, TopicMenuNode},
     },
 };
 use sottomano_surfaces::hover_cards::{
@@ -52,13 +52,13 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
     }
 
     pub(crate) fn topic_menu(&self, topic: GroupMenuTopic) -> TopicMenuNode<'_> {
-        let handle_badge = match topic {
+        let handle_look = match topic {
             GroupMenuTopic::Gaming => self
                 .panel_contents
                 .panel_menus
                 .top_end
                 .gaming
-                .handle_badge(&self.icon_catalog),
+                .handle_look(&self.icon_catalog),
             GroupMenuTopic::Hardware
             | GroupMenuTopic::Storage
             | GroupMenuTopic::Network
@@ -72,14 +72,14 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
             | GroupMenuTopic::Settings
             | GroupMenuTopic::Applications
             | GroupMenuTopic::WindowMenuBar
-            | GroupMenuTopic::SessionPower => MenuHandleBadge::Unbadged,
+            | GroupMenuTopic::SessionPower => MenuHandleLook::default(),
         };
         TopicMenuNode {
             topic,
             group_menus: &self.panel_contents.group_menus,
             config: &self.config,
             assets: self.window_assets(),
-            handle_badge,
+            handle_look,
             alerts: self.panel_alerts.summaries.topic(topic),
             handle_expansion: ExpansionState::Collapsed,
             hint_letters: HintLetters::Hidden,

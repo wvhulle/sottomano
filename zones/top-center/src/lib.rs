@@ -3,7 +3,7 @@ use iced::{Element, Subscription};
 use situo_location_proxy::LocationUpdate;
 use sottomano_panel_nodes::{
     group_indicators::node_tree::{DrawPlacement, NodeAction, NodeStateMessage, PanelNode},
-    group_menus::{group_menu_state::GroupMenuTopic, group_menu_view::MenuHandleBadge},
+    group_menus::{group_menu_state::GroupMenuTopic, group_menu_view::MenuHandleLook},
     menu_update::ShellRequest,
     panel_zones::ZoneHandles,
 };
@@ -57,7 +57,7 @@ impl PanelNode for TopCenterZone {
             [handles.menu_pill(
                 config,
                 GroupMenuTopic::Agenda,
-                MenuHandleBadge::Unbadged,
+                MenuHandleLook::default(),
                 TopCenterMessage::Handle,
                 self.agenda
                     .view(

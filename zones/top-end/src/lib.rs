@@ -9,7 +9,7 @@ use iced::{Element, Subscription};
 use sottomano_compositor_model::compositor_output_facts::OutputInfo;
 use sottomano_panel_nodes::{
     group_indicators::node_tree::{DrawPlacement, NodeAction, NodeStateMessage, PanelNode},
-    group_menus::{group_menu_state::GroupMenuTopic, group_menu_view::MenuHandleBadge},
+    group_menus::{group_menu_state::GroupMenuTopic, group_menu_view::MenuHandleLook},
     idle_chain::relative_idle_chain::ResolvedIdleChain,
     menu_update::ShellRequest,
     panel_zones::ZoneHandles,
@@ -80,7 +80,7 @@ impl PanelNode for TopEndZone {
                 handles.menu_pill(
                     config,
                     GroupMenuTopic::SessionPower,
-                    MenuHandleBadge::Unbadged,
+                    MenuHandleLook::default(),
                     TopEndMessage::Handle,
                     self.session_power
                         .view(
@@ -101,7 +101,7 @@ impl PanelNode for TopEndZone {
                 handles.menu_pill(
                     config,
                     GroupMenuTopic::Display,
-                    MenuHandleBadge::Unbadged,
+                    MenuHandleLook::default(),
                     TopEndMessage::Handle,
                     self.display
                         .view(
@@ -118,7 +118,7 @@ impl PanelNode for TopEndZone {
                 handles.menu_pill(
                     config,
                     GroupMenuTopic::Media,
-                    MenuHandleBadge::Unbadged,
+                    MenuHandleLook::default(),
                     TopEndMessage::Handle,
                     self.media
                         .view(
@@ -133,7 +133,7 @@ impl PanelNode for TopEndZone {
                 handles.menu_pill(
                     config,
                     GroupMenuTopic::Gaming,
-                    self.gaming.handle_badge(handles.assets.icon_catalog),
+                    self.gaming.handle_look(handles.assets.icon_catalog),
                     TopEndMessage::Handle,
                     self.gaming
                         .view(
@@ -150,7 +150,7 @@ impl PanelNode for TopEndZone {
                 handles.menu_pill(
                     config,
                     GroupMenuTopic::Home,
-                    MenuHandleBadge::Unbadged,
+                    MenuHandleLook::default(),
                     TopEndMessage::Handle,
                     self.home
                         .view(config, clock, DrawPlacement::PanelItem, (), ())

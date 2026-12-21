@@ -3,7 +3,9 @@ pub mod menu_routing;
 pub mod steam_downloads_group;
 pub mod steam_games_group;
 
-use sottomano_panel_nodes::group_menus::group_menu_view::MenuHandleBadge;
+use sottomano_panel_nodes::group_menus::group_menu_view::{
+    MenuHandleBadge, MenuHandleIcon, MenuHandleLook,
+};
 use sottomano_surfaces::{
     glyph_icons::phosphor::{Phosphor, Weight},
     icon_catalog::drawable_icon_catalog::{IconCatalog, IconLookup},
@@ -24,20 +26,22 @@ pub struct GamingMenu {
 
 impl GamingMenu {
     #[must_use]
-    pub fn handle_badge(&self, icon_catalog: &IconCatalog) -> MenuHandleBadge {
-        if let Some(running_game_icon) = self.steam_games_group.running_game_icon_request() {
-            return match icon_catalog.drawable_icon(&running_game_icon) {
+    pub fn handle_look(&self, icon_catalog: &IconCatalog) -> MenuHandleLook {
+        let icon = match self.steam_games_group.running_game_icon_request() {
+            Some(running_game_icon) => match icon_catalog.drawable_icon(&running_game_icon) {
                 IconLookup::Drawable(drawable_icon) => {
-                    MenuHandleBadge::ImageBadged(drawable_icon.handle.clone())
+                    MenuHandleIcon::Image(drawable_icon.handle.clone())
                 }
-                IconLookup::Pending | IconLookup::Missing => MenuHandleBadge::Unbadged,
-            };
-        }
-        match self.steam_downloads_group.download_activity() {
+                IconLookup::Pending | IconLookup::Missing => MenuHandleIcon::TopicGlyph,
+            },
+            None => MenuHandleIcon::TopicGlyph,
+        };
+        let badge = match self.steam_downloads_group.download_activity() {
             SteamDownloadActivity::Downloading => {
                 MenuHandleBadge::Badged(Phosphor::ArrowDown(Weight::Bold))
             }
             SteamDownloadActivity::Quiet => MenuHandleBadge::Unbadged,
-        }
+        };
+        MenuHandleLook { icon, badge }
     }
 }

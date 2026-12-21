@@ -4,7 +4,7 @@ pub mod virtualization_menu;
 use iced::{Element, Subscription};
 use sottomano_panel_nodes::{
     group_indicators::node_tree::{DrawPlacement, NodeAction, NodeStateMessage, PanelNode},
-    group_menus::{group_menu_state::GroupMenuTopic, group_menu_view::MenuHandleBadge},
+    group_menus::{group_menu_state::GroupMenuTopic, group_menu_view::MenuHandleLook},
     menu_update::ShellRequest,
     panel_zones::ZoneHandles,
 };
@@ -62,7 +62,7 @@ impl PanelNode for BottomEndZone {
                 handles.menu_pill(
                     config,
                     GroupMenuTopic::Virtualization,
-                    MenuHandleBadge::Unbadged,
+                    MenuHandleLook::default(),
                     BottomEndMessage::Handle,
                     self.virtualization
                         .view(config, clock, DrawPlacement::PanelItem, (), ())
@@ -71,7 +71,7 @@ impl PanelNode for BottomEndZone {
                 handles.menu_pill(
                     config,
                     GroupMenuTopic::Services,
-                    MenuHandleBadge::Unbadged,
+                    MenuHandleLook::default(),
                     BottomEndMessage::Handle,
                     self.services
                         .view(config, clock, DrawPlacement::PanelItem, (), ())
@@ -80,7 +80,7 @@ impl PanelNode for BottomEndZone {
                 handles.menu_pill(
                     config,
                     GroupMenuTopic::Session,
-                    MenuHandleBadge::Unbadged,
+                    MenuHandleLook::default(),
                     BottomEndMessage::Handle,
                     self.session
                         .view(

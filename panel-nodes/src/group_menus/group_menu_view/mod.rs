@@ -1,7 +1,9 @@
 use std::borrow::Cow;
 
 use corredo::{
-    engagement::Engagement, popovers::NestedMenuOpenTrigger, theming::primary_weak_color,
+    engagement::Engagement,
+    popovers::NestedMenuOpenTrigger,
+    theming::{primary_weak_color, primary_weak_text_color},
     transitions::ExpansionState,
 };
 use iced::{
@@ -21,10 +23,8 @@ use sottomano_surfaces::{
     icon_catalog::{icon_handle::IconHandle, window_icons::WindowAssets},
     menu_handles::node_key::NodeKey,
     shell_theme::{
-        engaged_looks::status_glyph,
-        shell_layer_appearance::LayerAppearance,
-        status_look::StatusLook,
-        themed_text::{BADGE_SCALE, hint_letter_text},
+        engaged_looks::status_glyph, shell_layer_appearance::LayerAppearance,
+        status_look::StatusLook, themed_text::hint_letter_text,
     },
 };
 use sottomano_toml_config::{Config, group_menus::MenuHintTrigger, severity::Severity};
@@ -41,18 +41,34 @@ pub struct TopicMenuNode<'model> {
     pub group_menus: &'model NodeStates,
     pub config: &'model Config,
     pub assets: WindowAssets<'model>,
-    pub handle_badge: MenuHandleBadge,
+    pub handle_look: MenuHandleLook,
     pub alerts: TopicAlerts,
     pub handle_expansion: ExpansionState,
     pub hint_letters: HintLetters,
 }
 
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct MenuHandleLook {
+    pub icon: MenuHandleIcon,
+    pub badge: MenuHandleBadge,
+}
+
+#[derive(Debug, Clone, PartialEq, Default)]
+pub enum MenuHandleIcon {
+    #[default]
+    TopicGlyph,
+    Image(IconHandle),
+}
+
+#[derive(Debug, Clone, PartialEq, Default)]
 pub enum MenuHandleBadge {
+    #[default]
     Unbadged,
     Badged(Phosphor),
-    ImageBadged(IconHandle),
 }
+
+const CORNER_BADGE_SCALE: f32 = 0.75;
+const CORNER_BADGE_CONTENT_SCALE: f32 = 0.7;
 
 pub struct InspectionCard<'card, 'assets> {
     pub hover_card: &'card HoverCard,
@@ -106,37 +122,24 @@ impl<'model> TopicMenuNode<'model> {
         on_hover: impl Fn(HoverCardMessage) -> Message + 'model,
     ) -> Element<'model, Message> {
         let icon_size = self.config.theme.font.icon_size_px;
-        let state = StatusLook {
-            severity: self.alerts.severity,
-            ..StatusLook::default()
-        }
-        .engaged_as(match self.handle_expansion {
-            ExpansionState::Expanded => Engagement::Engaged,
-            ExpansionState::Collapsed => Engagement::AtRest,
-        });
-        let topic_glyph = status_glyph(IconGlyph::from(self.topic.glyph()), state, icon_size);
-        let handle_look = match &self.handle_badge {
-            MenuHandleBadge::Unbadged => topic_glyph,
-            MenuHandleBadge::ImageBadged(badge_image) => {
-                row![topic_glyph, badge_image.view(icon_size)]
-                    .spacing(icon_size * 0.25)
-                    .align_y(Alignment::Center)
-                    .into()
-            }
-            MenuHandleBadge::Badged(badge_glyph) => row![
-                topic_glyph,
-                status_glyph(
-                    IconGlyph::from(*badge_glyph),
-                    state,
-                    icon_size * BADGE_SCALE
-                )
-            ]
-            .align_y(Alignment::End)
-            .into(),
+        let handle_icon = match &self.handle_look.icon {
+            MenuHandleIcon::TopicGlyph => status_glyph(
+                IconGlyph::from(self.topic.glyph()),
+                StatusLook {
+                    severity: self.alerts.severity,
+                    ..StatusLook::default()
+                }
+                .engaged_as(match self.handle_expansion {
+                    ExpansionState::Expanded => Engagement::Engaged,
+                    ExpansionState::Collapsed => Engagement::AtRest,
+                }),
+                icon_size,
+            ),
+            MenuHandleIcon::Image(icon_image) => icon_image.view(icon_size),
         };
         hoverable(
             self.group_menus.presentation.open_trigger,
-            handle_look,
+            handle_icon,
             HoverTarget::Node(NodeKey::Menu(self.topic)),
             on_hover,
         )
@@ -148,17 +151,28 @@ impl<'model> TopicMenuNode<'model> {
         on_hover: impl Fn(HoverCardMessage) -> Message + 'model,
     ) -> Element<'model, Message> {
         let handle = self.handle_view(on_hover);
-        let hinted_handle = match self.hint_letters {
-            HintLetters::Hidden => handle,
-            HintLetters::Shown => stack![
-                handle,
-                container(hint_letter_badge(self.topic.hint_letter(), self.config))
-                    .align_right(Length::Fill)
-                    .align_bottom(Length::Fill)
-            ]
-            .into(),
+        let diameter_px = self.config.theme.font.icon_size_px * CORNER_BADGE_SCALE;
+        let content_size_px = diameter_px * CORNER_BADGE_CONTENT_SCALE;
+        let badge_content = match self.hint_letters {
+            HintLetters::Shown => {
+                hint_letter_text(self.topic.hint_letter(), content_size_px).into()
+            }
+            HintLetters::Hidden => match &self.handle_look.badge {
+                MenuHandleBadge::Badged(badge_glyph) => {
+                    IconGlyph::from(*badge_glyph).view(content_size_px, primary_weak_text_color)
+                }
+                MenuHandleBadge::Unbadged => {
+                    return row![handle, pinned_items].align_y(Alignment::Center).into();
+                }
+            },
         };
-        row![hinted_handle, pinned_items]
+        let badged_handle = stack![
+            handle,
+            container(corner_badge(badge_content, diameter_px))
+                .align_right(Length::Fill)
+                .align_bottom(Length::Fill)
+        ];
+        row![badged_handle, pinned_items]
             .align_y(Alignment::Center)
             .into()
     }
@@ -184,12 +198,11 @@ impl<'model> TopicMenuNode<'model> {
     }
 }
 
-fn hint_letter_badge<'model, Message: 'model>(
-    letter: char,
-    config: &Config,
+fn corner_badge<'model, Message: 'model>(
+    badge_content: Element<'model, Message>,
+    diameter_px: f32,
 ) -> Element<'model, Message> {
-    let diameter_px = config.theme.font.small_text_size_px;
-    container(hint_letter_text(&config.theme.font, letter))
+    container(badge_content)
         .center_x(diameter_px)
         .center_y(diameter_px)
         .style(move |theme| container::Style {
