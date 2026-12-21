@@ -1,6 +1,6 @@
 use std::{collections::HashSet, future::ready, io};
 
-use futures::{Stream, StreamExt, stream};
+use futures::{StreamExt, TryStreamExt, stream, stream::FusedStream};
 use rustix::fs::statvfs;
 
 use super::{
@@ -41,6 +41,8 @@ pub struct SteamLibraryUsage {
 
 #[derive(Debug, Clone, thiserror::Error)]
 pub enum SteamLibraryReadFailure {
+    #[error("no Steam installation in the home directory")]
+    NotInstalled,
     #[error(transparent)]
     Watch(#[from] ChangeWatchFailure),
     #[error(transparent)]
@@ -94,8 +96,11 @@ impl Source for SteamLibraryUsage {
 impl PushedSource for SteamLibraryUsage {
     fn pushed_values(
         (): Self::SourceInputs,
-    ) -> impl Stream<Item = Result<Self, Self::SourceError>> + Send + 'static {
-        let watched = SteamRoot::located().map(|steam_root| {
+    ) -> impl FusedStream<Item = Result<Self, Self::SourceError>> + Send + 'static {
+        stream::once(ready(
+            SteamRoot::located().ok_or(SteamLibraryReadFailure::NotInstalled),
+        ))
+        .map_ok(|steam_root| {
             let library_watches = library_folder_paths(&steam_root)
                 .unwrap_or_else(|manifest_failure| {
                     tracing::debug!(error = %manifest_failure, "steam: manifest unreadable");
@@ -110,13 +115,21 @@ impl PushedSource for SteamLibraryUsage {
                 .collect();
             inotify_directory_changes::changes(library_watches)
                 .triggered_rereads(move || ready(read_library_usage(&steam_root)))
-        });
-        stream::iter(watched).flatten()
+        })
+        .try_flatten()
+        .fuse()
     }
 }
 
 impl From<SteamLibraryReadFailure> for SourcePresence {
-    fn from(_failure: SteamLibraryReadFailure) -> Self {
-        SourcePresence::Present
+    fn from(library_failure: SteamLibraryReadFailure) -> Self {
+        match library_failure {
+            SteamLibraryReadFailure::NotInstalled => SourcePresence::Absent,
+            SteamLibraryReadFailure::Watch(_)
+            | SteamLibraryReadFailure::Manifest(_)
+            | SteamLibraryReadFailure::AppInfo(_)
+            | SteamLibraryReadFailure::FreeSpace(_)
+            | SteamLibraryReadFailure::FreeSpaceOverflow => SourcePresence::Present,
+        }
     }
 }

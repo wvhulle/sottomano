@@ -1,7 +1,7 @@
 use std::fmt::{Display, Formatter, Result as FormatResult};
 
 use chrono::{DateTime, Utc};
-use futures::{Stream, StreamExt, TryFutureExt, stream};
+use futures::{Stream, StreamExt, TryFutureExt, stream, stream::FusedStream};
 use sottomano_toml_config::severity::{Crossing, Severity, SeverityLimits};
 use zbus::{proxy, proxy::CacheProperties};
 
@@ -134,8 +134,8 @@ impl Source for Vec<FirmwareUpgrade> {
 impl PushedSource for Vec<FirmwareUpgrade> {
     fn pushed_values(
         system_bus: SystemBus,
-    ) -> impl Stream<Item = Result<Self, Self::SourceError>> + Send + 'static {
-        signalled_upgrades(system_bus.connection)
+    ) -> impl FusedStream<Item = Result<Self, Self::SourceError>> + Send + 'static {
+        signalled_upgrades(system_bus.connection).fuse()
     }
 }
 

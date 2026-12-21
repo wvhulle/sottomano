@@ -1,6 +1,6 @@
 use std::convert::identity;
 
-use futures::Stream;
+use futures::{StreamExt, stream::FusedStream};
 use protection_status_proxy::{ProtectionState, protection_state_changes};
 
 use crate::{
@@ -19,7 +19,7 @@ impl Source for ProtectionState {
 impl PushedSource for ProtectionState {
     fn pushed_values(
         session_bus: SessionBus,
-    ) -> impl Stream<Item = Result<Self, Self::SourceError>> + Send + 'static {
-        lazaret_followed_deliveries(session_bus, protection_state_changes, identity)
+    ) -> impl FusedStream<Item = Result<Self, Self::SourceError>> + Send + 'static {
+        lazaret_followed_deliveries(session_bus, protection_state_changes, identity).fuse()
     }
 }

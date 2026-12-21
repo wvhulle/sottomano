@@ -1,7 +1,7 @@
 use std::time::Duration;
 
 use chrono::{DateTime, Local};
-use futures::Stream;
+use futures::{Stream, StreamExt, stream::FusedStream};
 
 use super::caldav_agenda::{AgendaSnapshotPolling, account_change_triggers, online_account_gate};
 use crate::{
@@ -90,8 +90,8 @@ impl PushPolledSource for OpenTaskList {
 
     fn change_triggers(
         account: &Self::SourceInputs,
-    ) -> impl Stream<Item = Result<(), Self::SourceError>> + Send + 'static + use<> {
-        account_change_triggers(&account.inputs)
+    ) -> impl FusedStream<Item = Result<(), Self::SourceError>> + Send + 'static + use<> {
+        account_change_triggers(&account.inputs).fuse()
     }
 
     async fn poll(

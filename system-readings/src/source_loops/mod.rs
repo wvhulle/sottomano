@@ -5,6 +5,8 @@
 )]
 
 mod poll_loop;
+#[cfg(test)]
+mod push_loop_tests;
 mod push_poll_loop;
 
 use std::{
@@ -26,7 +28,6 @@ use pin_project_lite::pin_project;
 use sottomano_system_ids::ProcessId;
 use tokio::{
     sync::watch,
-    task::yield_now,
     time::{Instant as TokioClockInstant, Sleep, sleep, sleep_until},
 };
 
@@ -352,25 +353,6 @@ where
     })
 }
 
-pub fn restarted_after_end<StartInputs, Inner>(
-    inputs: StartInputs,
-    mut start: impl FnMut(StartInputs) -> Inner + Send + 'static,
-) -> impl Stream<Item = Inner::Item> + Send + 'static
-where
-    StartInputs: Clone + Send + 'static,
-    Inner: Stream + Send + 'static,
-    Inner::Item: Send,
-{
-    stream::iter(0_u64..)
-        .then(move |finished_runs| async move {
-            if finished_runs > 0 {
-                tracing::debug!(finished_runs, "source restarted after its stream ended");
-                yield_now().await;
-            }
-        })
-        .flat_map(move |()| start(inputs.clone()))
-}
-
 pub fn debounced<TriggerFailure: Send + 'static>(
     triggers: impl Stream<Item = Result<(), TriggerFailure>> + Send + 'static,
     burst_gap: Duration,
@@ -407,9 +389,7 @@ pub fn debounced<TriggerFailure: Send + 'static>(
 pub fn push_loop<Pushed: PushedSource>(
     inputs: Pushed::SourceInputs,
 ) -> impl Stream<Item = Result<Pushed, Pushed::SourceError>> + Send + 'static {
-    restarted_after_end(inputs, |inputs| {
-        gated::<Pushed, _>(inputs, Pushed::pushed_values)
-    })
+    gated::<Pushed, _>(inputs, Pushed::pushed_values)
 }
 
 pub fn read_once_loop<ReadOnce: ReadOnceSource>(

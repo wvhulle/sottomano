@@ -1,6 +1,6 @@
 use std::time::{Duration, Instant, SystemTime};
 
-use futures::{Stream, StreamExt, TryFutureExt, stream};
+use futures::{Stream, StreamExt, TryFutureExt, stream, stream::FusedStream};
 use zbus::{OwnedObjectPath, proxy::CacheProperties};
 use zbus_systemd::systemd1::{ManagerProxy, ServiceProxy};
 
@@ -56,12 +56,13 @@ impl Source for SlowJobs {
 impl PushedSource for SlowJobs {
     fn pushed_values(
         watch: SlowJobsWatch,
-    ) -> impl Stream<Item = Result<Self, Self::SourceError>> + Send + 'static {
+    ) -> impl FusedStream<Item = Result<Self, Self::SourceError>> + Send + 'static {
         let scope = watch.systemd.inputs;
         let slow_after = watch.slow_after;
         watch_running_jobs(watch.systemd.connection(), slow_after)
             .try_flatten_stream()
             .map(move |listed| listed.map(|jobs| SlowJobs { jobs, scope }))
+            .fuse()
     }
 }
 

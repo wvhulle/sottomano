@@ -1,6 +1,6 @@
 use std::{env, path::PathBuf};
 
-use futures::{Stream, StreamExt, TryFutureExt};
+use futures::{Stream, StreamExt, TryFutureExt, stream::FusedStream};
 use zbus::{proxy, proxy::CacheProperties};
 
 use crate::{
@@ -79,10 +79,10 @@ impl Source for AutoBrightness {
 impl PushedSource for AutoBrightness {
     fn pushed_values(
         inputs: Self::SourceInputs,
-    ) -> impl Stream<Item = Result<Self, Self::SourceError>> + Send + 'static {
+    ) -> impl FusedStream<Item = Result<Self, Self::SourceError>> + Send + 'static {
         let session_bus: SessionBus = inputs;
         let session_bus = session_bus.clone();
-        calibration_changes(session_bus).try_flatten_stream()
+        calibration_changes(session_bus).try_flatten_stream().fuse()
     }
 }
 

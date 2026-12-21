@@ -5,7 +5,7 @@ use std::{
 };
 
 use chrono::NaiveDateTime;
-use futures::{Stream, StreamExt, stream};
+use futures::{StreamExt, TryStreamExt, stream, stream::FusedStream};
 use procfs::{ProcError, process::Process};
 use sottomano_system_ids::ProcessId;
 
@@ -13,9 +13,9 @@ use super::{
     appended_log_follow::appended_log_lines,
     steam_app_manifests::{InstalledSteamApp, installed_app_in_libraries, library_folder_paths},
     steam_log_lines::{LogLineShape, SteamAppId, game_process_log_lines::GameProcessLogLine},
-    steam_root_location::{SteamClientPresence, SteamRoot},
+    steam_root_location::{SteamClientPresence, SteamFollowFailure, SteamRoot},
 };
-use crate::{PushedSource, Source, source_loops::ChangeWatchFailure};
+use crate::{PushedSource, Source};
 
 const GAME_PROCESS_LOG_FILE: &str = "gameprocess_log.txt";
 
@@ -125,7 +125,7 @@ impl GameProcessLogState {
 }
 
 impl Source for RunningSteamGames {
-    type SourceError = ChangeWatchFailure;
+    type SourceError = SteamFollowFailure;
     type SourceInputs = ();
 
     const NAME: &'static str = "running Steam games";
@@ -134,23 +134,29 @@ impl Source for RunningSteamGames {
 impl PushedSource for RunningSteamGames {
     fn pushed_values(
         (): Self::SourceInputs,
-    ) -> impl Stream<Item = Result<Self, Self::SourceError>> + Send + 'static {
-        let followed = SteamRoot::located().map(|steam_root| {
+    ) -> impl FusedStream<Item = Result<Self, Self::SourceError>> + Send + 'static {
+        stream::once(ready(
+            SteamRoot::located().ok_or(SteamFollowFailure::NotInstalled),
+        ))
+        .map_ok(|steam_root| {
             let library_folders =
                 library_folder_paths(&steam_root).unwrap_or_else(|manifest_failure| {
                     tracing::debug!(error = %manifest_failure, "steam: manifest unreadable");
                     Vec::new()
                 });
-            appended_log_lines(steam_root.log_file(GAME_PROCESS_LOG_FILE)).scan(
-                GameProcessLogState::default(),
-                move |log_state, appended| {
-                    ready(Some(appended.map(|lines| {
-                        log_state.absorb_lines(&lines);
-                        log_state.running_games(&library_folders)
-                    })))
-                },
-            )
-        });
-        stream::iter(followed).flatten()
+            appended_log_lines(steam_root.log_file(GAME_PROCESS_LOG_FILE))
+                .scan(
+                    GameProcessLogState::default(),
+                    move |log_state, appended| {
+                        ready(Some(appended.map(|lines| {
+                            log_state.absorb_lines(&lines);
+                            log_state.running_games(&library_folders)
+                        })))
+                    },
+                )
+                .map_err(SteamFollowFailure::from)
+        })
+        .try_flatten()
+        .fuse()
     }
 }

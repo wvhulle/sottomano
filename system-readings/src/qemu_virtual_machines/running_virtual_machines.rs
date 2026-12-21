@@ -6,7 +6,7 @@ use std::{
 };
 
 use bytesize::ByteSize;
-use futures::{Stream, StreamExt, stream};
+use futures::{StreamExt, stream, stream::FusedStream};
 use rustix::process::getuid;
 use sottomano_system_ids::{ProcessId, UserId};
 
@@ -325,12 +325,13 @@ impl PushPolledSource for VirtualMachinesReadout {
 
     fn change_triggers(
         system_bus: &Self::SourceInputs,
-    ) -> impl Stream<Item = Result<(), Self::SourceError>> + Send + 'static + use<> {
+    ) -> impl FusedStream<Item = Result<(), Self::SourceError>> + Send + 'static + use<> {
         debounced(
             machine_set_changes(system_bus.connection.clone()),
             TRIGGER_BURST_GAP,
         )
         .map(|trigger| trigger.map_err(ChangeWatchFailure::from))
+        .fuse()
     }
 
     async fn poll(

@@ -1,4 +1,4 @@
-use futures::{Stream, StreamExt, try_join};
+use futures::{Stream, StreamExt, stream::FusedStream, try_join};
 use zbus::{Connection, OwnedObjectPath};
 
 use crate::{
@@ -239,9 +239,9 @@ impl Source for NetworkManagerVpns {
 impl PushedSource for NetworkManagerVpns {
     fn pushed_values(
         inputs: Self::SourceInputs,
-    ) -> impl Stream<Item = Result<Self, Self::SourceError>> + Send + 'static {
+    ) -> impl FusedStream<Item = Result<Self, Self::SourceError>> + Send + 'static {
         let system_bus: SystemBus = inputs;
         let system = system_bus.connection;
-        nm_samples(system.clone(), WATCHED_VPN_PROPERTIES, read)
+        nm_samples(system.clone(), WATCHED_VPN_PROPERTIES, read).fuse()
     }
 }

@@ -1,6 +1,6 @@
 use std::path::Path;
 
-use futures::{Stream, TryStreamExt};
+use futures::{StreamExt, TryStreamExt, stream::FusedStream};
 
 use crate::{
     PushedSource, Source,
@@ -95,9 +95,10 @@ impl Source for CpuTuning {
 impl PushedSource for CpuTuning {
     fn pushed_values(
         system_bus: SystemBus,
-    ) -> impl Stream<Item = Result<Self, Self::SourceError>> + Send + 'static {
+    ) -> impl FusedStream<Item = Result<Self, Self::SourceError>> + Send + 'static {
         active_profile_changes(system_bus.connection)
             .map_err(ChangeWatchFailure::from)
             .triggered_rereads(|| blocking_poll(read_cpu_tuning))
+            .fuse()
     }
 }

@@ -1,3 +1,5 @@
+use futures::stream::FusedStream;
+
 use crate::PushedSource;
 pub mod entity_controls;
 mod entity_state_diffs;
@@ -189,12 +191,14 @@ impl Source for LabelledHome {
 impl PushedSource for LabelledHome {
     fn pushed_values(
         server: OnBus<SystemBus, HomeAssistantLogin>,
-    ) -> impl Stream<Item = Result<Self, Self::SourceError>> + Send + 'static {
-        stream::once(watched_home(server.inputs)).flat_map(|connected| match connected {
-            Ok(session_updates) => Either::Left(session_updates),
-            Err(connect_failure) => {
-                Either::Right(stream::once(ready(Err(connect_failure))).chain(stream::pending()))
-            }
-        })
+    ) -> impl FusedStream<Item = Result<Self, Self::SourceError>> + Send + 'static {
+        stream::once(watched_home(server.inputs))
+            .flat_map(|connected| match connected {
+                Ok(session_updates) => Either::Left(session_updates),
+                Err(connect_failure) => Either::Right(
+                    stream::once(ready(Err(connect_failure))).chain(stream::pending()),
+                ),
+            })
+            .fuse()
     }
 }

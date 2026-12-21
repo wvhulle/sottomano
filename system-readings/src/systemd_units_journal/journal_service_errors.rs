@@ -1,6 +1,6 @@
 use std::{collections::HashMap, io, time::SystemTime};
 
-use futures::Stream;
+use futures::{StreamExt, stream::FusedStream};
 use serde::Deserialize;
 use serde_with::{DisplayFromStr, serde_as};
 use sottomano_toml_config::severity::Severity;
@@ -25,8 +25,8 @@ impl Source for Vec<ServiceErrorEntry> {
 impl PushedSource for Vec<ServiceErrorEntry> {
     fn pushed_values(
         _key: (),
-    ) -> impl Stream<Item = Result<Self, Self::SourceError>> + Send + 'static {
-        journal_windows::<ServiceErrorEntry>(())
+    ) -> impl FusedStream<Item = Result<Self, Self::SourceError>> + Send + 'static {
+        journal_windows::<ServiceErrorEntry>(()).fuse()
     }
 }
 

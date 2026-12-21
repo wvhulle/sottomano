@@ -1,6 +1,6 @@
 use std::{env, future::ready};
 
-use futures::{Stream, StreamExt, TryFutureExt, stream};
+use futures::{Stream, StreamExt, TryFutureExt, stream, stream::FusedStream};
 use zbus_systemd::systemd1::{ManagerProxy, UnitProxy};
 
 use crate::{
@@ -90,8 +90,8 @@ impl Source for GraphicalSessionTarget {
 impl PushedSource for GraphicalSessionTarget {
     fn pushed_values(
         session_bus: SessionBus,
-    ) -> impl Stream<Item = Result<Self, Self::SourceError>> + Send + 'static {
-        target_changes(session_bus).try_flatten_stream()
+    ) -> impl FusedStream<Item = Result<Self, Self::SourceError>> + Send + 'static {
+        target_changes(session_bus).try_flatten_stream().fuse()
     }
 }
 

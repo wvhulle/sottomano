@@ -1,4 +1,4 @@
-use futures::{Stream, TryStreamExt};
+use futures::{StreamExt, TryStreamExt, stream::FusedStream};
 use situo_location_proxy::{GeoCoordinates, LocationUpdate, location_updates};
 
 use super::Error;
@@ -40,8 +40,10 @@ impl Source for LocationUpdate {
 impl PushedSource for LocationUpdate {
     fn pushed_values(
         system_bus: SystemBus,
-    ) -> impl Stream<Item = Result<Self, Self::SourceError>> + Send + 'static {
-        location_updates(system_bus.connection).map_err(Error::from)
+    ) -> impl FusedStream<Item = Result<Self, Self::SourceError>> + Send + 'static {
+        location_updates(system_bus.connection)
+            .map_err(Error::from)
+            .fuse()
     }
 }
 

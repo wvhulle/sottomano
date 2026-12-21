@@ -1,4 +1,4 @@
-use futures::Stream;
+use futures::{StreamExt, stream::FusedStream};
 use protection_status_proxy::unresolved_detection_changes;
 
 use crate::{
@@ -22,11 +22,12 @@ impl Source for UnresolvedDetections {
 impl PushedSource for UnresolvedDetections {
     fn pushed_values(
         session_bus: SessionBus,
-    ) -> impl Stream<Item = Result<Self, Self::SourceError>> + Send + 'static {
+    ) -> impl FusedStream<Item = Result<Self, Self::SourceError>> + Send + 'static {
         lazaret_followed_deliveries(
             session_bus,
             unresolved_detection_changes,
             |detection_count| UnresolvedDetections { detection_count },
         )
+        .fuse()
     }
 }

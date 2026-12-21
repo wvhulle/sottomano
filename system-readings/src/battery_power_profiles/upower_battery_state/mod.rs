@@ -1,4 +1,4 @@
-use futures::TryFutureExt;
+use futures::{TryFutureExt, stream::FusedStream};
 
 use crate::{
     PushPolledSource, PushedSource,
@@ -135,16 +135,20 @@ impl Source for ChargerSupply {
 impl PushedSource for ChargerSupply {
     fn pushed_values(
         (): Self::SourceInputs,
-    ) -> impl Stream<Item = Result<Self, Self::SourceError>> + Send + 'static {
-        device_events(POWER_SUPPLY_SUBSYSTEM).triggered_rereads(|| {
-            blocking_poll(|| {
-                Ok(subsystem_devices(POWER_SUPPLY_SUBSYSTEM)
-                    .map_err(|enumeration_failure| FileReadError::Udev(enumeration_failure.kind()))?
-                    .iter()
-                    .find_map(ChargerLimit::read_online_supply)
-                    .map_or(ChargerSupply::NoChargerOnline, ChargerSupply::Online))
+    ) -> impl FusedStream<Item = Result<Self, Self::SourceError>> + Send + 'static {
+        device_events(POWER_SUPPLY_SUBSYSTEM)
+            .triggered_rereads(|| {
+                blocking_poll(|| {
+                    Ok(subsystem_devices(POWER_SUPPLY_SUBSYSTEM)
+                        .map_err(|enumeration_failure| {
+                            FileReadError::Udev(enumeration_failure.kind())
+                        })?
+                        .iter()
+                        .find_map(ChargerLimit::read_online_supply)
+                        .map_or(ChargerSupply::NoChargerOnline, ChargerSupply::Online))
+                })
             })
-        })
+            .fuse()
     }
 }
 
@@ -233,12 +237,13 @@ impl PushPolledSource for Battery {
 
     fn change_triggers(
         inputs: &Self::SourceInputs,
-    ) -> impl Stream<Item = Result<(), Self::SourceError>> + Send + 'static + use<> {
+    ) -> impl FusedStream<Item = Result<(), Self::SourceError>> + Send + 'static + use<> {
         let system_bus: SystemBus = inputs.clone();
         let system = system_bus.connection;
         supply_state_changes(system.clone())
             .map_err(ChangeWatchFailure::from)
             .map(|trigger| trigger.map_err(Self::SourceError::from))
+            .fuse()
     }
 
     async fn poll(

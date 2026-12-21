@@ -1,6 +1,6 @@
 use std::pin::pin;
 
-use futures::{Stream, StreamExt, TryFutureExt, TryStreamExt, stream};
+use futures::{Stream, StreamExt, TryFutureExt, TryStreamExt, stream, stream::FusedStream};
 use tokio::select;
 use zbus::{
     OwnedObjectPath,
@@ -81,8 +81,10 @@ impl Source for UnitActiveState {
 impl PushedSource for UnitActiveState {
     fn pushed_values(
         unit: OnBus<ScopeBus, ScopedSystemdUnit>,
-    ) -> impl Stream<Item = Result<Self, Self::SourceError>> + Send + 'static {
-        unit_activity(unit).map(|activity| activity.map(|activity| UnitActiveState { activity }))
+    ) -> impl FusedStream<Item = Result<Self, Self::SourceError>> + Send + 'static {
+        unit_activity(unit)
+            .map(|activity| activity.map(|activity| UnitActiveState { activity }))
+            .fuse()
     }
 }
 

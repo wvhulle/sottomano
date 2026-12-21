@@ -1,4 +1,4 @@
-use futures::{Stream, StreamExt};
+use futures::{StreamExt, stream::FusedStream};
 
 use crate::{
     PushedSource, Source,
@@ -24,12 +24,13 @@ impl Source for UplinkConnectivity {
 impl PushedSource for UplinkConnectivity {
     fn pushed_values(
         system_bus: SystemBus,
-    ) -> impl Stream<Item = Result<Self, Self::SourceError>> + Send + 'static {
+    ) -> impl FusedStream<Item = Result<Self, Self::SourceError>> + Send + 'static {
         nm_samples(
             system_bus.connection,
             network_manager_proxies::CONNECTIVITY_PROPERTIES,
             network_manager_proxies::manager_connectivity,
         )
         .map(|sample| sample.map(|connectivity| Self { connectivity }))
+        .fuse()
     }
 }

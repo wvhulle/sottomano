@@ -1,7 +1,7 @@
 use std::future::ready;
 
 use chrono::{DateTime, Local, Utc};
-use futures::{Stream, StreamExt, TryFutureExt, stream};
+use futures::{Stream, StreamExt, TryFutureExt, stream, stream::FusedStream};
 
 use super::Error;
 use crate::{
@@ -61,7 +61,7 @@ impl Source for CopilotCcusage {
 impl PushedSource for CopilotCcusage {
     fn pushed_values(
         inputs: Self::SourceInputs,
-    ) -> impl Stream<Item = Result<Self, Self::SourceError>> + Send + 'static {
+    ) -> impl FusedStream<Item = Result<Self, Self::SourceError>> + Send + 'static {
         let budget: SpendBudget = inputs;
         ready(Ok(ccusage_cli_reports::transcript_changes(
             Agent::CopilotCli,
@@ -72,6 +72,7 @@ impl PushedSource for CopilotCcusage {
             |_| ccusage_cli_reports::next_local_midnight(),
         )))
         .try_flatten_stream()
+        .fuse()
     }
 }
 

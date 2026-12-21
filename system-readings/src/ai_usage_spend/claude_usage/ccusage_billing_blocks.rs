@@ -1,7 +1,7 @@
 use std::future::ready;
 
 use chrono::{DateTime, Local, Utc};
-use futures::{Stream, TryFutureExt};
+use futures::{StreamExt, TryFutureExt, stream::FusedStream};
 use sottomano_toml_config::secrets::StoredSecret;
 
 use super::{Error, local_log_samples};
@@ -52,7 +52,7 @@ impl Source for ClaudeCcusagePeriods {
 impl PushedSource for ClaudeCcusagePeriods {
     fn pushed_values(
         logs: ClaudeLocalLogs,
-    ) -> impl Stream<Item = Result<Self, Self::SourceError>> + Send + 'static {
+    ) -> impl FusedStream<Item = Result<Self, Self::SourceError>> + Send + 'static {
         local_log_samples(logs, SubscriptionCoverage::Uncovered, |logs| {
             ready(Ok(ccusage_cli_reports::transcript_changes(
                 Agent::ClaudeCode,
@@ -64,6 +64,7 @@ impl PushedSource for ClaudeCcusagePeriods {
             )))
             .try_flatten_stream()
         })
+        .fuse()
     }
 }
 
@@ -92,7 +93,7 @@ impl Source for ClaudeCcusageBlock {
 impl PushedSource for ClaudeCcusageBlock {
     fn pushed_values(
         logs: ClaudeLocalLogs,
-    ) -> impl Stream<Item = Result<Self, Self::SourceError>> + Send + 'static {
+    ) -> impl FusedStream<Item = Result<Self, Self::SourceError>> + Send + 'static {
         local_log_samples(logs, SubscriptionCoverage::Uncovered, |_| {
             ccusage_cli_reports::transcript_changes(Agent::ClaudeCode).paced_rereads(
                 TRANSCRIPT_REREAD_MINIMUM_GAP,
@@ -107,6 +108,7 @@ impl PushedSource for ClaudeCcusageBlock {
                 },
             )
         })
+        .fuse()
     }
 }
 

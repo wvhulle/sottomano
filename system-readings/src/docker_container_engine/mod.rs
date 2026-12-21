@@ -7,7 +7,7 @@ use std::{
 };
 
 use docker_engine_sampler::DockerEngineSampler;
-use futures::{Stream, StreamExt};
+use futures::{Stream, StreamExt, stream::FusedStream};
 use serde::Deserialize;
 
 use crate::{
@@ -145,12 +145,14 @@ impl Source for DockerEngineProbe {
 impl PushedSource for DockerEngineProbe {
     fn pushed_values(
         socket_path: PathBuf,
-    ) -> impl Stream<Item = Result<Self, Self::SourceError>> + Send + 'static {
-        path_present(socket_path).map(|presence| {
-            Ok(DockerEngineProbe {
-                engine_availability: presence,
+    ) -> impl FusedStream<Item = Result<Self, Self::SourceError>> + Send + 'static {
+        path_present(socket_path)
+            .map(|presence| {
+                Ok(DockerEngineProbe {
+                    engine_availability: presence,
+                })
             })
-        })
+            .fuse()
     }
 }
 
@@ -196,17 +198,19 @@ impl Source for DockerEngineListing {
 impl PushedSource for DockerEngineListing {
     fn pushed_values(
         inputs: Self::SourceInputs,
-    ) -> impl Stream<Item = Result<Self, Self::SourceError>> + Send + 'static {
+    ) -> impl FusedStream<Item = Result<Self, Self::SourceError>> + Send + 'static {
         let socket_path: PathBuf = inputs;
         let listed_socket = socket_path.clone();
-        docker_events::docker_container_event_triggers(socket_path).paced_rereads(
-            docker_events::TRIGGER_BURST_GAP,
-            move || {
-                let listed_socket = listed_socket.clone();
-                async move { listed_docker_names(&listed_socket).await }
-            },
-            |_: &Result<Self, EngineReadError>| RereadSchedule::WaitForTrigger,
-        )
+        docker_events::docker_container_event_triggers(socket_path)
+            .paced_rereads(
+                docker_events::TRIGGER_BURST_GAP,
+                move || {
+                    let listed_socket = listed_socket.clone();
+                    async move { listed_docker_names(&listed_socket).await }
+                },
+                |_: &Result<Self, EngineReadError>| RereadSchedule::WaitForTrigger,
+            )
+            .fuse()
     }
 }
 
@@ -262,12 +266,13 @@ impl PushPolledSource for DockerEngineReadout {
 
     fn change_triggers(
         socket_path: &Self::SourceInputs,
-    ) -> impl Stream<Item = Result<(), Self::SourceError>> + Send + 'static + use<> {
+    ) -> impl FusedStream<Item = Result<(), Self::SourceError>> + Send + 'static + use<> {
         debounced(
             docker_events::docker_container_event_triggers(socket_path.clone()),
             docker_events::TRIGGER_BURST_GAP,
         )
         .map(|trigger| trigger.map_err(EngineReadError::from))
+        .fuse()
     }
 
     async fn poll(

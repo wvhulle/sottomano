@@ -5,7 +5,7 @@ use std::{
     time::{Duration, SystemTime},
 };
 
-use futures::{Stream, StreamExt, future::ready, stream};
+use futures::{Stream, StreamExt, future::ready, stream, stream::FusedStream};
 use inotify::{Inotify, WatchMask};
 use procfs::{
     ProcError,
@@ -64,14 +64,15 @@ impl Source for CameraHolders {
 impl PushedSource for CameraHolders {
     fn pushed_values(
         (): Self::SourceInputs,
-    ) -> impl Stream<Item = Result<Self, Self::SourceError>> + Send + 'static {
+    ) -> impl FusedStream<Item = Result<Self, Self::SourceError>> + Send + 'static {
         let device_events = match armed_device_events() {
             Ok(device_events) => device_events.boxed(),
             Err(watch_failure) => {
                 return stream::once(ready(Err(CameraWatchFailure::Unwatchable(
                     watch_failure.kind(),
                 ))))
-                .boxed();
+                .boxed()
+                .fuse();
             }
         };
         device_events
@@ -90,6 +91,7 @@ impl PushedSource for CameraHolders {
                 |_| RereadSchedule::WaitForTrigger,
             )
             .boxed()
+            .fuse()
     }
 }
 

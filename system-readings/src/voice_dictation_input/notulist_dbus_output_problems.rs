@@ -1,4 +1,4 @@
-use futures::Stream;
+use futures::{StreamExt, stream::FusedStream};
 use notulist_dictation_proxy::{OutputProblem, followed_output_problems};
 
 use crate::{
@@ -22,11 +22,12 @@ impl Source for NotulistOutputProblems {
 impl PushedSource for NotulistOutputProblems {
     fn pushed_values(
         session_bus: SessionBus,
-    ) -> impl Stream<Item = Result<Self, Self::SourceError>> + Send + 'static {
+    ) -> impl FusedStream<Item = Result<Self, Self::SourceError>> + Send + 'static {
         notulist_followed_deliveries(
             session_bus,
             |proxy| async move { Ok(followed_output_problems(&proxy).await) },
             |problems| NotulistOutputProblems { problems },
         )
+        .fuse()
     }
 }

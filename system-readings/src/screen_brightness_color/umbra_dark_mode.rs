@@ -1,6 +1,6 @@
 use std::{env, path::PathBuf};
 
-use futures::{Stream, StreamExt, stream};
+use futures::{Stream, StreamExt, stream, stream::FusedStream};
 
 use crate::{
     PushedSource, Source,
@@ -46,9 +46,10 @@ impl Source for DarkMode {
 impl PushedSource for DarkMode {
     fn pushed_values(
         (): Self::SourceInputs,
-    ) -> impl Stream<Item = Result<Self, Self::SourceError>> + Send + 'static {
+    ) -> impl FusedStream<Item = Result<Self, Self::SourceError>> + Send + 'static {
         changes(mode_file().map(WatchTarget::File).into_iter().collect())
             .triggered_rereads(Self::read)
+            .fuse()
     }
 }
 

@@ -1,4 +1,4 @@
-use futures::{Stream, StreamExt, TryFutureExt};
+use futures::{Stream, StreamExt, TryFutureExt, stream::FusedStream};
 use gamepad_steer_proxy::{
     compositor_custody::CompositorControllers,
     connected_controllers::{ConnectedControllers, DeviceDiscovery},
@@ -66,10 +66,11 @@ impl Source for ConnectedControllers {
 impl PushedSource for ConnectedControllers {
     fn pushed_values(
         session_bus: SessionBus,
-    ) -> impl Stream<Item = Result<Self, Self::SourceError>> + Send + 'static {
+    ) -> impl FusedStream<Item = Result<Self, Self::SourceError>> + Send + 'static {
         steer_property_values(session_bus, |proxy| async move {
             followed_controllers(&proxy).await
         })
+        .fuse()
     }
 }
 
@@ -83,10 +84,11 @@ impl Source for GamepadBindingsConfig {
 impl PushedSource for GamepadBindingsConfig {
     fn pushed_values(
         session_bus: SessionBus,
-    ) -> impl Stream<Item = Result<Self, Self::SourceError>> + Send + 'static {
+    ) -> impl FusedStream<Item = Result<Self, Self::SourceError>> + Send + 'static {
         steer_property_values(session_bus, |proxy| async move {
             followed_bindings(&proxy).await
         })
+        .fuse()
     }
 }
 
@@ -100,10 +102,11 @@ impl Source for CompositorControllers {
 impl PushedSource for CompositorControllers {
     fn pushed_values(
         session_bus: SessionBus,
-    ) -> impl Stream<Item = Result<Self, Self::SourceError>> + Send + 'static {
+    ) -> impl FusedStream<Item = Result<Self, Self::SourceError>> + Send + 'static {
         steer_property_values(session_bus, |proxy| async move {
             followed_compositor_controllers(&proxy).await
         })
+        .fuse()
     }
 }
 
@@ -117,10 +120,11 @@ impl Source for DeviceDiscovery {
 impl PushedSource for DeviceDiscovery {
     fn pushed_values(
         session_bus: SessionBus,
-    ) -> impl Stream<Item = Result<Self, Self::SourceError>> + Send + 'static {
+    ) -> impl FusedStream<Item = Result<Self, Self::SourceError>> + Send + 'static {
         steer_property_values(session_bus, |proxy| async move {
             followed_discovery(&proxy).await
         })
+        .fuse()
     }
 }
 
@@ -134,9 +138,10 @@ impl Source for RadioSurroundings {
 impl PushedSource for RadioSurroundings {
     fn pushed_values(
         session_bus: SessionBus,
-    ) -> impl Stream<Item = Result<Self, Self::SourceError>> + Send + 'static {
+    ) -> impl FusedStream<Item = Result<Self, Self::SourceError>> + Send + 'static {
         steer_property_values(session_bus, |proxy| async move {
             followed_radio_surroundings(&proxy).await
         })
+        .fuse()
     }
 }

@@ -1,6 +1,6 @@
 use std::{collections::HashSet, time::Duration};
 
-use futures::{Stream, StreamExt, TryStreamExt, stream};
+use futures::{Stream, StreamExt, TryStreamExt, stream, stream::FusedStream};
 use serde::{Deserialize, Serialize};
 use udev::Device;
 use zbus::{Type, proxy, proxy::CacheProperties};
@@ -82,10 +82,11 @@ impl PushPolledSource for Vec<Backlight> {
 
     fn change_triggers(
         system_bus: &Self::SourceInputs,
-    ) -> impl Stream<Item = Result<(), Self::SourceError>> + Send + 'static + use<> {
+    ) -> impl FusedStream<Item = Result<(), Self::SourceError>> + Send + 'static + use<> {
         stream::once(watched_backlight_changes(system_bus.connection.clone()))
             .try_flatten()
             .map_err(BusReadError::from)
+            .fuse()
     }
 
     async fn poll(

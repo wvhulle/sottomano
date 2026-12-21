@@ -1,6 +1,6 @@
 use std::{future::ready, num::NonZeroU32, sync::Arc};
 
-use futures::{Stream, StreamExt, TryFutureExt, stream};
+use futures::{Stream, StreamExt, TryFutureExt, stream, stream::FusedStream};
 use futures_rx::RxExt;
 use zbus::{
     Connection, MatchRule, Message, MessageStream,
@@ -46,8 +46,8 @@ impl Source for ScreenSaverInhibitors {
 impl PushedSource for ScreenSaverInhibitors {
     fn pushed_values(
         session_bus: SessionBus,
-    ) -> impl Stream<Item = Result<Self, Self::SourceError>> + Send + 'static {
-        inhibitor_changes(session_bus).try_flatten_stream()
+    ) -> impl FusedStream<Item = Result<Self, Self::SourceError>> + Send + 'static {
+        inhibitor_changes(session_bus).try_flatten_stream().fuse()
     }
 }
 

@@ -1,4 +1,4 @@
-use futures::StreamExt;
+use futures::{StreamExt, stream::FusedStream};
 
 use crate::{
     PushedSource, backing_service_availability::Availability,
@@ -277,9 +277,9 @@ impl Source for MobileModems {
 impl PushedSource for MobileModems {
     fn pushed_values(
         inputs: Self::SourceInputs,
-    ) -> impl Stream<Item = Result<Self, Self::SourceError>> + Send + 'static {
+    ) -> impl FusedStream<Item = Result<Self, Self::SourceError>> + Send + 'static {
         let system_bus: SystemBus = inputs;
         let system = system_bus.connection;
-        managed_objects_samples(system.clone(), SERVICE, ROOT, sample)
+        managed_objects_samples(system.clone(), SERVICE, ROOT, sample).fuse()
     }
 }

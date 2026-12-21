@@ -1,6 +1,6 @@
 use std::{collections::HashMap, time::Duration};
 
-use futures::{Stream, StreamExt, TryFutureExt, stream, try_join};
+use futures::{StreamExt, TryFutureExt, stream, stream::FusedStream, try_join};
 use zbus::{Connection, fdo};
 
 use super::{
@@ -102,13 +102,14 @@ impl PushPolledSource for Wireguard {
 
     fn change_triggers(
         inputs: &Self::SourceInputs,
-    ) -> impl Stream<Item = Result<(), Self::SourceError>> + Send + 'static + use<> {
+    ) -> impl FusedStream<Item = Result<(), Self::SourceError>> + Send + 'static + use<> {
         let system_bus: SystemBus = inputs.clone();
         let signal_connection = system_bus.connection.clone();
         async move {
             network_manager_proxies::changes(&signal_connection, WATCHED_WIREGUARD_PROPERTIES).await
         }
         .try_flatten_stream()
+        .fuse()
     }
 
     async fn poll(

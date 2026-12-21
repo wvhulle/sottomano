@@ -1,6 +1,6 @@
 use std::{collections::BTreeMap, future::ready, path::PathBuf};
 
-use futures::{Stream, StreamExt, TryFutureExt, stream};
+use futures::{Stream, StreamExt, TryFutureExt, stream, stream::FusedStream};
 use futures_rx::RxExt;
 use zbus::{OwnedObjectPath, proxy::CacheProperties};
 use zbus_systemd::systemd1::{ManagerProxy, ServiceProxy};
@@ -123,10 +123,11 @@ impl Source for ServiceCommands {
 impl PushedSource for ServiceCommands {
     fn pushed_values(
         systemd: OnBus<ScopeBus, SystemdUnitScope>,
-    ) -> impl Stream<Item = Result<Self, Self::SourceError>> + Send + 'static {
+    ) -> impl FusedStream<Item = Result<Self, Self::SourceError>> + Send + 'static {
         watch_service_commands(systemd.connection())
             .try_flatten_stream()
             .map(|listed| listed.map(|services| Self { services }))
+            .fuse()
     }
 }
 

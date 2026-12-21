@@ -5,7 +5,7 @@ use std::{
 };
 
 use chrono::{DateTime, Local};
-use futures::{Stream, future::join_all};
+use futures::{Stream, StreamExt, future::join_all, stream::FusedStream};
 
 use super::caldav_agenda::{AgendaSnapshotPolling, account_change_triggers, online_account_gate};
 use crate::{
@@ -251,8 +251,8 @@ impl PushPolledSource for UpcomingEventList {
 
     fn change_triggers(
         account: &Self::SourceInputs,
-    ) -> impl Stream<Item = Result<(), Self::SourceError>> + Send + 'static + use<> {
-        account_change_triggers(&account.inputs)
+    ) -> impl FusedStream<Item = Result<(), Self::SourceError>> + Send + 'static + use<> {
+        account_change_triggers(&account.inputs).fuse()
     }
 
     async fn poll(

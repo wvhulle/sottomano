@@ -1,6 +1,6 @@
 use std::{collections::HashMap, time::Duration};
 
-use futures::{Stream, StreamExt, TryFutureExt};
+use futures::{Stream, StreamExt, TryFutureExt, stream::FusedStream};
 use udev::Device;
 use zbus::{
     Connection, OwnedObjectPath,
@@ -313,13 +313,14 @@ impl PushPolledSource for Bluetooth {
 
     fn change_triggers(
         inputs: &Self::SourceInputs,
-    ) -> impl Stream<Item = Result<(), Self::SourceError>> + Send + 'static + use<> {
+    ) -> impl FusedStream<Item = Result<(), Self::SourceError>> + Send + 'static + use<> {
         let system_bus: SystemBus = inputs.clone();
         let system = system_bus.connection;
         let signal_connection = system.clone();
         async move { bluez_object_signals(signal_connection).await }
             .try_flatten_stream()
             .map(|trigger| trigger.map_err(Self::SourceError::from))
+            .fuse()
     }
 
     async fn poll(

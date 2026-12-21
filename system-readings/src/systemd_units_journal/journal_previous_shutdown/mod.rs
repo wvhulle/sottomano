@@ -6,7 +6,7 @@ use std::{
     time::{Duration, SystemTime},
 };
 
-use futures::{Stream, stream};
+use futures::{StreamExt, stream, stream::FusedStream};
 use serde::Deserialize;
 use serde_with::{DisplayFromStr, serde_as};
 use sottomano_toml_config::severity::Severity;
@@ -313,8 +313,8 @@ impl Source for LastShutdown {
 impl PushedSource for LastShutdown {
     fn pushed_values(
         slow_stop: Duration,
-    ) -> impl Stream<Item = Result<Self, Self::SourceError>> + Send + 'static {
-        stream::once(blocking_poll(move || read_last_shutdown(slow_stop)))
+    ) -> impl FusedStream<Item = Result<Self, Self::SourceError>> + Send + 'static {
+        stream::once(blocking_poll(move || read_last_shutdown(slow_stop))).fuse()
     }
 }
 

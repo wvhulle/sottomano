@@ -4,7 +4,7 @@ use std::{
     time::{Duration, SystemTime},
 };
 
-use futures::Stream;
+use futures::{StreamExt, stream::FusedStream};
 
 use crate::{
     PushPolledSource, Source,
@@ -178,8 +178,8 @@ impl PushPolledSource for WoodpeckerAgentTasks {
 
     fn change_triggers(
         _watch: &Self::SourceInputs,
-    ) -> impl Stream<Item = Result<(), Self::SourceError>> + Send + 'static + use<> {
-        running_set_triggers()
+    ) -> impl FusedStream<Item = Result<(), Self::SourceError>> + Send + 'static + use<> {
+        running_set_triggers().fuse()
     }
 
     async fn poll(

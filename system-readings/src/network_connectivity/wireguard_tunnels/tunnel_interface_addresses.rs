@@ -1,4 +1,4 @@
-use futures::{Stream, TryFutureExt, TryStreamExt};
+use futures::{Stream, StreamExt, TryFutureExt, TryStreamExt, stream::FusedStream};
 use serde_json::Value as Json;
 
 use super::TunnelAddress;
@@ -22,8 +22,8 @@ impl Source for TunnelAddress {
 impl PushedSource for TunnelAddress {
     fn pushed_values(
         watched: OnBus<SystemBus, String>,
-    ) -> impl Stream<Item = Result<Self, Self::SourceError>> + Send + 'static {
-        address_changes(watched).try_flatten_stream()
+    ) -> impl FusedStream<Item = Result<Self, Self::SourceError>> + Send + 'static {
+        address_changes(watched).try_flatten_stream().fuse()
     }
 }
 

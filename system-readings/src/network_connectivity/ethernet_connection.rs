@@ -1,4 +1,4 @@
-use futures::{Stream, StreamExt, TryStreamExt, stream, try_join};
+use futures::{Stream, StreamExt, TryStreamExt, stream, stream::FusedStream, try_join};
 use uom::si::f64::InformationRate;
 use zbus::Connection;
 
@@ -174,7 +174,7 @@ impl Source for Ethernet {
 impl PushedSource for Ethernet {
     fn pushed_values(
         inputs: Self::SourceInputs,
-    ) -> impl Stream<Item = Result<Self, Self::SourceError>> + Send + 'static {
+    ) -> impl FusedStream<Item = Result<Self, Self::SourceError>> + Send + 'static {
         let system_bus: SystemBus = inputs;
         let system = system_bus.connection;
         nm_samples(
@@ -182,6 +182,7 @@ impl PushedSource for Ethernet {
             network_manager_proxies::UPLINK_PROPERTIES,
             read,
         )
+        .fuse()
     }
 }
 
@@ -208,7 +209,7 @@ impl Source for EthernetDetails {
 impl PushedSource for EthernetDetails {
     fn pushed_values(
         inputs: Self::SourceInputs,
-    ) -> impl Stream<Item = Result<Self, Self::SourceError>> + Send + 'static {
+    ) -> impl FusedStream<Item = Result<Self, Self::SourceError>> + Send + 'static {
         let system_bus: SystemBus = inputs;
         let system = system_bus.connection;
         nm_samples(
@@ -222,5 +223,6 @@ impl PushedSource for EthernetDetails {
             ],
             read_details,
         )
+        .fuse()
     }
 }

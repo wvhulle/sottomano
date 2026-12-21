@@ -1,4 +1,4 @@
-use futures::{Stream, StreamExt, TryFutureExt, stream};
+use futures::{Stream, StreamExt, TryFutureExt, stream, stream::FusedStream};
 use zbus_systemd::systemd1::ManagerProxy;
 
 use crate::{
@@ -31,8 +31,10 @@ impl Source for UserServiceManager {
 impl PushedSource for UserServiceManager {
     fn pushed_values(
         session_bus: SessionBus,
-    ) -> impl Stream<Item = Result<Self, Self::SourceError>> + Send + 'static {
-        manager_state_changes(session_bus).try_flatten_stream()
+    ) -> impl FusedStream<Item = Result<Self, Self::SourceError>> + Send + 'static {
+        manager_state_changes(session_bus)
+            .try_flatten_stream()
+            .fuse()
     }
 }
 

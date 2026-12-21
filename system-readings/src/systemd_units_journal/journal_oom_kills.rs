@@ -5,7 +5,7 @@ use std::{
     time::SystemTime,
 };
 
-use futures::{Stream, StreamExt};
+use futures::{StreamExt, stream::FusedStream};
 use serde::Deserialize;
 use serde_with::{DisplayFromStr, serde_as};
 use sottomano_toml_config::severity::Severity;
@@ -29,8 +29,10 @@ impl Source for Vec<OomKillEntry> {
 impl PushedSource for Vec<OomKillEntry> {
     fn pushed_values(
         _key: (),
-    ) -> impl Stream<Item = Result<Self, Self::SourceError>> + Send + 'static {
-        journal_windows::<OomKillEntry>(()).map(|entries| entries.map(OomKillEntry::innermost))
+    ) -> impl FusedStream<Item = Result<Self, Self::SourceError>> + Send + 'static {
+        journal_windows::<OomKillEntry>(())
+            .map(|entries| entries.map(OomKillEntry::innermost))
+            .fuse()
     }
 }
 

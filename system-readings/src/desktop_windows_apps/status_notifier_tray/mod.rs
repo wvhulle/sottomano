@@ -4,7 +4,7 @@ use std::{
     sync::{Arc, PoisonError},
 };
 
-use futures::{Stream, StreamExt, TryStreamExt, stream};
+use futures::{Stream, StreamExt, TryStreamExt, stream, stream::FusedStream};
 use image::RgbaImage;
 pub use system_tray::item::Status;
 use system_tray::{
@@ -268,14 +268,16 @@ impl Source for Vec<TrayItem> {
 impl PushedSource for Vec<TrayItem> {
     fn pushed_values(
         session_bus: SessionBus,
-    ) -> impl Stream<Item = Result<Self, Self::SourceError>> + Send + 'static {
-        updates(&session_bus).filter_map(|update| {
-            ready(match update {
-                TrayUpdate::Items(items) => Some(Ok(items)),
-                TrayUpdate::HostFailed(failure) => Some(Err(failure)),
-                TrayUpdate::Connected(_) => None,
+    ) -> impl FusedStream<Item = Result<Self, Self::SourceError>> + Send + 'static {
+        updates(&session_bus)
+            .filter_map(|update| {
+                ready(match update {
+                    TrayUpdate::Items(items) => Some(Ok(items)),
+                    TrayUpdate::HostFailed(failure) => Some(Err(failure)),
+                    TrayUpdate::Connected(_) => None,
+                })
             })
-        })
+            .fuse()
     }
 }
 

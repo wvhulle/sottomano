@@ -6,7 +6,7 @@ use std::{
     time::Duration,
 };
 
-use futures::{Stream, future::ready};
+use futures::{StreamExt, future::ready, stream::FusedStream};
 
 use crate::{
     PushedSource, Source, SourcePresence,
@@ -54,7 +54,7 @@ impl Source for HibernateDelay {
 impl PushedSource for HibernateDelay {
     fn pushed_values(
         (): Self::SourceInputs,
-    ) -> impl Stream<Item = Result<Self, Self::SourceError>> + Send + 'static {
+    ) -> impl FusedStream<Item = Result<Self, Self::SourceError>> + Send + 'static {
         changes(
             DROP_IN_DIRECTORIES_BY_PRECEDENCE
                 .into_iter()
@@ -63,6 +63,7 @@ impl PushedSource for HibernateDelay {
                 .collect(),
         )
         .triggered_rereads(|| ready(read_hibernate_delay()))
+        .fuse()
     }
 }
 

@@ -1,4 +1,4 @@
-use futures::{Stream, StreamExt, TryFutureExt, stream};
+use futures::{Stream, StreamExt, TryFutureExt, stream, stream::FusedStream};
 use tokio::task::spawn_blocking;
 use zbus::{OwnedObjectPath, proxy::CacheProperties};
 use zbus_systemd::systemd1::{ManagerProxy, ServiceProxy};
@@ -77,11 +77,12 @@ impl Source for FailedUnits {
 impl PushedSource for FailedUnits {
     fn pushed_values(
         systemd: OnBus<ScopeBus, SystemdUnitScope>,
-    ) -> impl Stream<Item = Result<Self, Self::SourceError>> + Send + 'static {
+    ) -> impl FusedStream<Item = Result<Self, Self::SourceError>> + Send + 'static {
         let scope = systemd.inputs;
         watch_failed(systemd.connection(), scope)
             .try_flatten_stream()
             .map(move |listed| listed.map(|units| FailedUnits { units, scope }))
+            .fuse()
     }
 }
 

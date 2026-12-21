@@ -1,7 +1,7 @@
 use std::{fs, str::FromStr};
 
 use chrono::{DateTime, Utc};
-use futures::{Stream, StreamExt, TryFutureExt, stream};
+use futures::{Stream, StreamExt, TryFutureExt, stream, stream::FusedStream};
 use zbus::proxy::CacheProperties;
 use zbus_systemd::hostname1::HostnamedProxy;
 
@@ -70,8 +70,8 @@ impl Source for OperatingSystemIdentity {
 impl PushedSource for OperatingSystemIdentity {
     fn pushed_values(
         system_bus: SystemBus,
-    ) -> impl Stream<Item = Result<Self, Self::SourceError>> + Send + 'static {
-        identity_changes(system_bus).try_flatten_stream()
+    ) -> impl FusedStream<Item = Result<Self, Self::SourceError>> + Send + 'static {
+        identity_changes(system_bus).try_flatten_stream().fuse()
     }
 }
 

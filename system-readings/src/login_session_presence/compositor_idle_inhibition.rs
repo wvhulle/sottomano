@@ -1,6 +1,6 @@
 use std::{future::ready, sync::Arc, time::Duration};
 
-use futures::{Stream, StreamExt, TryFutureExt, TryStreamExt, stream};
+use futures::{Stream, StreamExt, TryFutureExt, TryStreamExt, stream, stream::FusedStream};
 
 use crate::{
     PushedSource, Source, SourcePresence,
@@ -53,8 +53,10 @@ impl Source for CompositorIdleInhibition {
 impl PushedSource for CompositorIdleInhibition {
     fn pushed_values(
         observed_after: Duration,
-    ) -> impl Stream<Item = Result<Self, Self::SourceError>> + Send + 'static {
-        inhibition_changes(observed_after).try_flatten_stream()
+    ) -> impl FusedStream<Item = Result<Self, Self::SourceError>> + Send + 'static {
+        inhibition_changes(observed_after)
+            .try_flatten_stream()
+            .fuse()
     }
 }
 

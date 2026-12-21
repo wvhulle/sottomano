@@ -6,7 +6,7 @@ use std::{
 };
 
 use bytesize::ByteSize;
-use futures::{Stream, StreamExt};
+use futures::{StreamExt, stream::FusedStream};
 use udev::Device;
 use uom::si::{
     f64::{Information, InformationRate, Time},
@@ -112,7 +112,7 @@ impl Source for ThroughputUplink {
 impl PushedSource for ThroughputUplink {
     fn pushed_values(
         system_bus: SystemBus,
-    ) -> impl Stream<Item = Result<Self, Self::SourceError>> + Send + 'static {
+    ) -> impl FusedStream<Item = Result<Self, Self::SourceError>> + Send + 'static {
         nm_samples(
             system_bus.connection,
             network_manager_proxies::UPLINK_PROPERTIES,
@@ -126,6 +126,7 @@ impl PushedSource for ThroughputUplink {
             Err(BusReadError::Absent) => Ok(ThroughputUplink::default()),
             Err(read_failure) => Err(read_failure),
         })
+        .fuse()
     }
 }
 

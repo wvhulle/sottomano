@@ -1,6 +1,6 @@
 use std::future::ready;
 
-use futures::{Stream, StreamExt, TryFutureExt, stream};
+use futures::{Stream, StreamExt, TryFutureExt, stream, stream::FusedStream};
 use futures_rx::RxExt;
 use sottomano_toml_config::secrets::StoredSecret;
 
@@ -53,7 +53,7 @@ impl Source for ClaudeCcusageModels {
 impl PushedSource for ClaudeCcusageModels {
     fn pushed_values(
         inputs: Self::SourceInputs,
-    ) -> impl Stream<Item = Result<Self, Self::SourceError>> + Send + 'static {
+    ) -> impl FusedStream<Item = Result<Self, Self::SourceError>> + Send + 'static {
         let credentials: StoredSecret = inputs;
         let subscription_logins = stream::iter(logged_out_kinds(&credentials))
             .chain(stream::iter(credential_paths(&credentials)).flat_map(logins))
@@ -71,6 +71,7 @@ impl PushedSource for ClaudeCcusageModels {
                 )))
                 .try_flatten_stream()
             })
+            .fuse()
     }
 }
 

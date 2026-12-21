@@ -1,7 +1,7 @@
 use std::{sync::Arc, time::Duration};
 
 use chrono::{DateTime, Utc};
-use futures::{Stream, StreamExt, TryFutureExt, future::ready, stream};
+use futures::{Stream, StreamExt, TryFutureExt, future::ready, stream, stream::FusedStream};
 use sottomano_system_ids::ProcessId;
 use zbus::fdo::PropertiesProxy;
 use zbus_systemd::login1::ManagerProxy;
@@ -222,8 +222,8 @@ impl Source for SleepObstacles {
 impl PushedSource for SleepObstacles {
     fn pushed_values(
         watch: OnBus<SystemBus, SleepObstacleWatch>,
-    ) -> impl Stream<Item = Result<Self, Self::SourceError>> + Send + 'static {
-        obstacle_changes(watch).try_flatten_stream()
+    ) -> impl FusedStream<Item = Result<Self, Self::SourceError>> + Send + 'static {
+        obstacle_changes(watch).try_flatten_stream().fuse()
     }
 }
 

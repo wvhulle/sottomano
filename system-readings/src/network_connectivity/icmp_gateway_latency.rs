@@ -1,8 +1,10 @@
 use std::{collections::BTreeMap, mem, net::SocketAddr, time::Duration};
 
 use futures::{
-    Stream, StreamExt,
-    stream::{self},
+    StreamExt,
+    stream::{
+        FusedStream, {self},
+    },
 };
 
 use crate::{
@@ -46,13 +48,14 @@ impl Source for RoutedGateways {
 impl PushedSource for RoutedGateways {
     fn pushed_values(
         system_bus: SystemBus,
-    ) -> impl Stream<Item = Result<Self, Self::SourceError>> + Send + 'static {
+    ) -> impl FusedStream<Item = Result<Self, Self::SourceError>> + Send + 'static {
         nm_samples(
             system_bus.connection,
             network_manager_proxies::GATEWAY_PROPERTIES,
             network_manager_proxies::device_gateways,
         )
         .map(|listed_gateways| listed_gateways.map(|gateways| RoutedGateways { gateways }))
+        .fuse()
     }
 }
 

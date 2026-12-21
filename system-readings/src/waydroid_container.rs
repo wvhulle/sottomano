@@ -1,6 +1,6 @@
 use std::{collections::HashMap, convert::Infallible, path::PathBuf, time::Duration};
 
-use futures::{Stream, StreamExt, future::ready, stream};
+use futures::{StreamExt, future::ready, stream, stream::FusedStream};
 use tokio::fs;
 use zbus::{proxy, proxy::CacheProperties};
 
@@ -82,12 +82,13 @@ impl Source for WaydroidProbe {
 impl PushedSource for WaydroidProbe {
     fn pushed_values(
         (): Self::SourceInputs,
-    ) -> impl Stream<Item = Result<Self, Self::SourceError>> + Send + 'static {
+    ) -> impl FusedStream<Item = Result<Self, Self::SourceError>> + Send + 'static {
         let Some(payload_cgroup) = waydroid_payload_cgroup() else {
             return stream::once(ready(Ok(WaydroidProbe {
                 container_availability: Availability::Unavailable,
             })))
-            .boxed();
+            .boxed()
+            .fuse();
         };
         path_present(payload_cgroup)
             .map(|presence| {
@@ -96,6 +97,7 @@ impl PushedSource for WaydroidProbe {
                 })
             })
             .boxed()
+            .fuse()
     }
 }
 

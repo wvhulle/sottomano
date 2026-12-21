@@ -6,7 +6,7 @@ use std::{
 };
 
 use bytesize::ByteSize;
-use futures::{Stream, StreamExt};
+use futures::{Stream, StreamExt, stream::FusedStream};
 use serde::Deserialize;
 
 use crate::{
@@ -44,12 +44,14 @@ impl Source for InstanceDaemonProbe {
 impl PushedSource for InstanceDaemonProbe {
     fn pushed_values(
         instance_daemon: InstanceDaemon,
-    ) -> impl Stream<Item = Result<Self, Self::SourceError>> + Send + 'static {
-        path_present(instance_daemon.socket_path()).map(|presence| {
-            Ok(InstanceDaemonProbe {
-                daemon_availability: presence,
+    ) -> impl FusedStream<Item = Result<Self, Self::SourceError>> + Send + 'static {
+        path_present(instance_daemon.socket_path())
+            .map(|presence| {
+                Ok(InstanceDaemonProbe {
+                    daemon_availability: presence,
+                })
             })
-        })
+            .fuse()
     }
 }
 

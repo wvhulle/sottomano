@@ -1,4 +1,4 @@
-use futures::Stream;
+use futures::{StreamExt, stream::FusedStream};
 use notulist_dictation_proxy::{PipelineActivity, followed_pipeline_activity};
 
 use crate::{
@@ -22,11 +22,12 @@ impl Source for NotulistPipeline {
 impl PushedSource for NotulistPipeline {
     fn pushed_values(
         session_bus: SessionBus,
-    ) -> impl Stream<Item = Result<Self, Self::SourceError>> + Send + 'static {
+    ) -> impl FusedStream<Item = Result<Self, Self::SourceError>> + Send + 'static {
         notulist_followed_deliveries(
             session_bus,
             |proxy| async move { followed_pipeline_activity(&proxy).await },
             |activity| NotulistPipeline { activity },
         )
+        .fuse()
     }
 }

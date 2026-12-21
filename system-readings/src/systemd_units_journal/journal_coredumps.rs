@@ -7,7 +7,7 @@ use std::{
     time::SystemTime,
 };
 
-use futures::Stream;
+use futures::{StreamExt, stream::FusedStream};
 use rustix::process::Signal;
 use serde::Deserialize;
 use serde_with::{DisplayFromStr, serde_as};
@@ -37,8 +37,8 @@ impl Source for Vec<CoredumpEntry> {
 impl PushedSource for Vec<CoredumpEntry> {
     fn pushed_values(
         _key: (),
-    ) -> impl Stream<Item = Result<Self, Self::SourceError>> + Send + 'static {
-        journal_windows::<CoredumpEntry>(())
+    ) -> impl FusedStream<Item = Result<Self, Self::SourceError>> + Send + 'static {
+        journal_windows::<CoredumpEntry>(()).fuse()
     }
 }
 

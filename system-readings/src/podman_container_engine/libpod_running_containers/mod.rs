@@ -1,4 +1,4 @@
-use futures::StreamExt;
+use futures::{StreamExt, stream::FusedStream};
 use futures_rx::RxExt;
 
 use crate::{
@@ -289,8 +289,10 @@ impl PushPolledSource for EngineListing {
 
     fn change_triggers(
         _engine: &Self::SourceInputs,
-    ) -> impl Stream<Item = Result<(), Self::SourceError>> + Send + 'static + use<> {
-        running_set_triggers().map(|trigger| trigger.map_err(EngineReadError::from))
+    ) -> impl FusedStream<Item = Result<(), Self::SourceError>> + Send + 'static + use<> {
+        running_set_triggers()
+            .map(|trigger| trigger.map_err(EngineReadError::from))
+            .fuse()
     }
 
     async fn poll(

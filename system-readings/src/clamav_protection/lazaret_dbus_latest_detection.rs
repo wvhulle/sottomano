@@ -1,6 +1,6 @@
 use std::convert::identity;
 
-use futures::Stream;
+use futures::{StreamExt, stream::FusedStream};
 use protection_status_proxy::{LatestDetection, latest_detection_changes};
 
 use crate::{
@@ -19,7 +19,7 @@ impl Source for LatestDetection {
 impl PushedSource for LatestDetection {
     fn pushed_values(
         session_bus: SessionBus,
-    ) -> impl Stream<Item = Result<Self, Self::SourceError>> + Send + 'static {
-        lazaret_followed_deliveries(session_bus, latest_detection_changes, identity)
+    ) -> impl FusedStream<Item = Result<Self, Self::SourceError>> + Send + 'static {
+        lazaret_followed_deliveries(session_bus, latest_detection_changes, identity).fuse()
     }
 }

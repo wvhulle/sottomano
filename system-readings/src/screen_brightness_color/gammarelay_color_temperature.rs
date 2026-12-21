@@ -1,6 +1,6 @@
 use std::ops::RangeInclusive;
 
-use futures::{Stream, StreamExt, TryFutureExt, stream};
+use futures::{Stream, StreamExt, TryFutureExt, stream, stream::FusedStream};
 use uom::si::{f64::ThermodynamicTemperature, thermodynamic_temperature};
 use zbus::{proxy, proxy::CacheProperties};
 
@@ -59,10 +59,10 @@ impl Source for ColorTemperature {
 impl PushedSource for ColorTemperature {
     fn pushed_values(
         inputs: Self::SourceInputs,
-    ) -> impl Stream<Item = Result<Self, Self::SourceError>> + Send + 'static {
+    ) -> impl FusedStream<Item = Result<Self, Self::SourceError>> + Send + 'static {
         let session_bus: SessionBus = inputs;
         let session_bus = session_bus.clone();
-        relay_changes(session_bus).try_flatten_stream()
+        relay_changes(session_bus).try_flatten_stream().fuse()
     }
 }
 

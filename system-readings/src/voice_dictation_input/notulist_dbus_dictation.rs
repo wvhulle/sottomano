@@ -1,6 +1,6 @@
 use std::{convert::identity, future::ready};
 
-use futures::{Stream, StreamExt, TryStreamExt, stream};
+use futures::{Stream, StreamExt, TryStreamExt, stream, stream::FusedStream};
 use notulist_dictation_proxy::{
     BoundShortcuts, Dictation6Proxy, DictationPhase, ShortcutHint, followed_bound_shortcuts,
     followed_dictation_phases, followed_shortcut_hints,
@@ -78,7 +78,7 @@ impl Source for NotulistDictation {
 impl PushedSource for NotulistDictation {
     fn pushed_values(
         session_bus: SessionBus,
-    ) -> impl Stream<Item = Result<Self, Self::SourceError>> + Send + 'static {
-        notulist_followed_deliveries(session_bus, followed_dictation, identity)
+    ) -> impl FusedStream<Item = Result<Self, Self::SourceError>> + Send + 'static {
+        notulist_followed_deliveries(session_bus, followed_dictation, identity).fuse()
     }
 }

@@ -6,7 +6,7 @@ use std::{
     time::Duration,
 };
 
-use futures::Stream;
+use futures::{StreamExt, stream::FusedStream};
 
 use crate::{
     PolledSource, PushedSource, Source,
@@ -59,7 +59,7 @@ impl Source for LxcProbe {
 impl PushedSource for LxcProbe {
     fn pushed_values(
         (): Self::SourceInputs,
-    ) -> impl Stream<Item = Result<Self, Self::SourceError>> + Send + 'static {
+    ) -> impl FusedStream<Item = Result<Self, Self::SourceError>> + Send + 'static {
         changes(
             [Path::new(DEFAULT_LXC_PATH).to_path_buf()]
                 .into_iter()
@@ -68,6 +68,7 @@ impl PushedSource for LxcProbe {
                 .collect(),
         )
         .triggered_rereads(|| ready(Ok(counted_lxc_containers(Path::new(DEFAULT_LXC_PATH)))))
+        .fuse()
     }
 }
 

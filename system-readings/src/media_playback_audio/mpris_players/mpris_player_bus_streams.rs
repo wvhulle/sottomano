@@ -1,4 +1,8 @@
-use futures::{Stream, StreamExt, TryFutureExt, future::ready, stream::select};
+use futures::{
+    Stream, StreamExt, TryFutureExt,
+    future::ready,
+    stream::{FusedStream, select},
+};
 use zbus::{
     Connection, MatchRule, MessageStream,
     fdo::{DBusProxy, PropertiesProxy},
@@ -124,8 +128,10 @@ impl Source for PlayerBusOwners {
 impl PushedSource for PlayerBusOwners {
     fn pushed_values(
         session_bus: SessionBus,
-    ) -> impl Stream<Item = Result<Self, Self::SourceError>> + Send + 'static {
-        connect_player_owners(session_bus.connection).try_flatten_stream()
+    ) -> impl FusedStream<Item = Result<Self, Self::SourceError>> + Send + 'static {
+        connect_player_owners(session_bus.connection)
+            .try_flatten_stream()
+            .fuse()
     }
 }
 
@@ -163,8 +169,10 @@ impl PushedSource for Media {
             bus: session_bus,
             inputs: player,
         }: Self::SourceInputs,
-    ) -> impl Stream<Item = Result<Self, Self::SourceError>> + Send + 'static {
-        connect_player(session_bus.connection, player.clone()).try_flatten_stream()
+    ) -> impl FusedStream<Item = Result<Self, Self::SourceError>> + Send + 'static {
+        connect_player(session_bus.connection, player.clone())
+            .try_flatten_stream()
+            .fuse()
     }
 }
 

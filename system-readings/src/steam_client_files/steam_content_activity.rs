@@ -1,7 +1,7 @@
 use std::{collections::BTreeMap, future::ready, path::PathBuf};
 
 use chrono::{NaiveDateTime, TimeDelta};
-use futures::{Stream, StreamExt, stream};
+use futures::{StreamExt, TryStreamExt, stream, stream::FusedStream};
 use uom::si::{f64::InformationRate, information_rate::megabit_per_second};
 
 use super::{
@@ -11,11 +11,10 @@ use super::{
         LogLineShape, SteamAppId,
         content_log_lines::{ContentLogLine, ContentStateFlag, UpdateHold},
     },
-    steam_root_location::SteamRoot,
+    steam_root_location::{SteamFollowFailure, SteamRoot},
 };
 use crate::{
     PushedSource, Source,
-    source_loops::ChangeWatchFailure,
     system_protocol_clients::inotify_directory_changes::{self, WatchTarget},
 };
 
@@ -175,7 +174,7 @@ enum ContentChange {
 }
 
 impl Source for SteamContentActivity {
-    type SourceError = ChangeWatchFailure;
+    type SourceError = SteamFollowFailure;
     type SourceInputs = ();
 
     const NAME: &'static str = "Steam downloads";
@@ -184,8 +183,11 @@ impl Source for SteamContentActivity {
 impl PushedSource for SteamContentActivity {
     fn pushed_values(
         (): Self::SourceInputs,
-    ) -> impl Stream<Item = Result<Self, Self::SourceError>> + Send + 'static {
-        let followed = SteamRoot::located().map(|steam_root| {
+    ) -> impl FusedStream<Item = Result<Self, Self::SourceError>> + Send + 'static {
+        stream::once(ready(
+            SteamRoot::located().ok_or(SteamFollowFailure::NotInstalled),
+        ))
+        .map_ok(|steam_root| {
             let library_folders =
                 library_folder_paths(&steam_root).unwrap_or_else(|manifest_failure| {
                     tracing::debug!(error = %manifest_failure, "steam: manifest unreadable");
@@ -199,18 +201,18 @@ impl PushedSource for SteamContentActivity {
                 .map(|appended| appended.map(ContentChange::LogLines));
             let manifest_changes = inotify_directory_changes::changes(manifest_watches)
                 .map(|written| written.map(|()| ContentChange::ManifestsWritten));
-            stream::select(log_changes, manifest_changes).scan(
-                ContentLogState::default(),
-                move |log_state, change| {
+            stream::select(log_changes, manifest_changes)
+                .scan(ContentLogState::default(), move |log_state, change| {
                     ready(Some(change.map(|change| {
                         if let ContentChange::LogLines(lines) = change {
                             log_state.absorb_lines(&lines);
                         }
                         log_state.activity(&library_folders)
                     })))
-                },
-            )
-        });
-        stream::iter(followed).flatten()
+                })
+                .map_err(SteamFollowFailure::from)
+        })
+        .try_flatten()
+        .fuse()
     }
 }

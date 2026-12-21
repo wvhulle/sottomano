@@ -1,6 +1,6 @@
 use std::collections::HashMap;
 
-use futures::{Stream, StreamExt, TryStreamExt, stream, try_join};
+use futures::{Stream, StreamExt, TryStreamExt, stream, stream::FusedStream, try_join};
 use zbus::{Connection, OwnedObjectPath};
 
 use crate::{
@@ -161,7 +161,7 @@ impl Source for NearbyWifiNetworks {
 impl PushedSource for NearbyWifiNetworks {
     fn pushed_values(
         inputs: Self::SourceInputs,
-    ) -> impl Stream<Item = Result<Self, Self::SourceError>> + Send + 'static {
+    ) -> impl FusedStream<Item = Result<Self, Self::SourceError>> + Send + 'static {
         let system_bus: SystemBus = inputs;
         let system = system_bus.connection;
         nm_samples(
@@ -173,5 +173,6 @@ impl PushedSource for NearbyWifiNetworks {
             ],
             read_nearby_networks,
         )
+        .fuse()
     }
 }

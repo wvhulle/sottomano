@@ -4,7 +4,7 @@ use std::{
     path::{Path, PathBuf},
 };
 
-use futures::Stream;
+use futures::{Stream, StreamExt, stream::FusedStream};
 use procfs::{ProcError, process::Process};
 use serde::Deserialize;
 use sottomano_system_ids::ProcessId;
@@ -43,18 +43,20 @@ impl Source for FlatpakProbe {
 impl PushedSource for FlatpakProbe {
     fn pushed_values(
         (): Self::SourceInputs,
-    ) -> impl Stream<Item = Result<Self, Self::SourceError>> + Send + 'static {
-        flatpak_instance_changes().exit_or_triggered_rereads(|| {
-            blocking_poll(|| {
-                let sandboxes = live_sandboxes()?;
-                Ok(ExitWatchedReading {
-                    sample: FlatpakProbe {
-                        running_count: sandboxes.len(),
-                    },
-                    live_processes: sandbox_processes(&sandboxes),
+    ) -> impl FusedStream<Item = Result<Self, Self::SourceError>> + Send + 'static {
+        flatpak_instance_changes()
+            .exit_or_triggered_rereads(|| {
+                blocking_poll(|| {
+                    let sandboxes = live_sandboxes()?;
+                    Ok(ExitWatchedReading {
+                        sample: FlatpakProbe {
+                            running_count: sandboxes.len(),
+                        },
+                        live_processes: sandbox_processes(&sandboxes),
+                    })
                 })
             })
-        })
+            .fuse()
     }
 }
 
@@ -155,21 +157,23 @@ impl Source for FamilyListings<FlatpakSandboxListing> {
 impl PushedSource for FamilyListings<FlatpakSandboxListing> {
     fn pushed_values(
         (): Self::SourceInputs,
-    ) -> impl Stream<Item = Result<Self, Self::SourceError>> + Send + 'static {
-        flatpak_instance_changes().exit_or_triggered_rereads(|| {
-            blocking_poll(|| {
-                let sandboxes = live_sandboxes()?;
-                Ok(ExitWatchedReading {
-                    live_processes: sandbox_processes(&sandboxes),
-                    sample: FamilyListings {
-                        listings: sandboxes
-                            .into_iter()
-                            .map(|sandbox| sandbox.listing)
-                            .collect(),
-                    },
+    ) -> impl FusedStream<Item = Result<Self, Self::SourceError>> + Send + 'static {
+        flatpak_instance_changes()
+            .exit_or_triggered_rereads(|| {
+                blocking_poll(|| {
+                    let sandboxes = live_sandboxes()?;
+                    Ok(ExitWatchedReading {
+                        live_processes: sandbox_processes(&sandboxes),
+                        sample: FamilyListings {
+                            listings: sandboxes
+                                .into_iter()
+                                .map(|sandbox| sandbox.listing)
+                                .collect(),
+                        },
+                    })
                 })
             })
-        })
+            .fuse()
     }
 }
 
@@ -205,18 +209,20 @@ impl Source for FamilyDetails<FlatpakSandbox> {
 impl PushedSource for FamilyDetails<FlatpakSandbox> {
     fn pushed_values(
         (): Self::SourceInputs,
-    ) -> impl Stream<Item = Result<Self, Self::SourceError>> + Send + 'static {
-        flatpak_instance_changes().exit_or_triggered_rereads(|| {
-            blocking_poll(|| {
-                let sandboxes = live_sandboxes()?;
-                Ok(ExitWatchedReading {
-                    live_processes: sandbox_processes(&sandboxes),
-                    sample: FamilyDetails {
-                        details: sandboxes.into_iter().map(FlatpakSandbox::from).collect(),
-                    },
+    ) -> impl FusedStream<Item = Result<Self, Self::SourceError>> + Send + 'static {
+        flatpak_instance_changes()
+            .exit_or_triggered_rereads(|| {
+                blocking_poll(|| {
+                    let sandboxes = live_sandboxes()?;
+                    Ok(ExitWatchedReading {
+                        live_processes: sandbox_processes(&sandboxes),
+                        sample: FamilyDetails {
+                            details: sandboxes.into_iter().map(FlatpakSandbox::from).collect(),
+                        },
+                    })
                 })
             })
-        })
+            .fuse()
     }
 }
 

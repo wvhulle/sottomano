@@ -3,7 +3,7 @@ use std::{
     time::{Duration, SystemTime},
 };
 
-use futures::{Stream, StreamExt};
+use futures::{StreamExt, stream::FusedStream};
 use serde::Deserialize;
 use systemd::journal::Journal;
 
@@ -82,8 +82,9 @@ impl Source for DeviceKernelErrors {
 impl PushedSource for DeviceKernelErrors {
     fn pushed_values(
         (): Self::SourceInputs,
-    ) -> impl Stream<Item = Result<Self, Self::SourceError>> + Send + 'static {
+    ) -> impl FusedStream<Item = Result<Self, Self::SourceError>> + Send + 'static {
         journal_windows::<DeviceKernelError>(())
             .map(|window| window.map(|errors| DeviceKernelErrors { errors }))
+            .fuse()
     }
 }

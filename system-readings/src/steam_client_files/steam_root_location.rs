@@ -3,7 +3,10 @@ use std::{env, path::PathBuf};
 use procfs::{ProcError, process::Process};
 use sottomano_system_ids::ProcessId;
 
-use crate::system_protocol_clients::sysfs_attribute_reads;
+use crate::{
+    SourcePresence, source_loops::ChangeWatchFailure,
+    system_protocol_clients::sysfs_attribute_reads,
+};
 
 const STEAM_ROOT_CANDIDATES: [&str; 2] = [".local/share/Steam", ".steam/steam"];
 const STEAM_PID_FILE: &str = ".steam/steam.pid";
@@ -11,6 +14,23 @@ const STEAM_PID_FILE: &str = ".steam/steam.pid";
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub struct SteamRoot {
     pub root_directory: PathBuf,
+}
+
+#[derive(Debug, Clone, thiserror::Error)]
+pub enum SteamFollowFailure {
+    #[error("no Steam installation in the home directory")]
+    NotInstalled,
+    #[error(transparent)]
+    Watch(#[from] ChangeWatchFailure),
+}
+
+impl From<SteamFollowFailure> for SourcePresence {
+    fn from(follow_failure: SteamFollowFailure) -> Self {
+        match follow_failure {
+            SteamFollowFailure::NotInstalled => SourcePresence::Absent,
+            SteamFollowFailure::Watch(_) => SourcePresence::Present,
+        }
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

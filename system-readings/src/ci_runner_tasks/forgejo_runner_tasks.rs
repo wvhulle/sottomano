@@ -5,7 +5,7 @@ use std::{
     time::{Duration, SystemTime},
 };
 
-use futures::{FutureExt, Stream, StreamExt};
+use futures::{FutureExt, Stream, StreamExt, stream::FusedStream};
 
 use super::forgejo_runner_container_names::ForgejoTaskId;
 use crate::{
@@ -113,8 +113,8 @@ impl PushPolledSource for ForgejoRunnerTasks {
 
     fn change_triggers(
         _watch: &Self::SourceInputs,
-    ) -> impl Stream<Item = Result<(), Self::SourceError>> + Send + 'static + use<> {
-        running_set_triggers()
+    ) -> impl FusedStream<Item = Result<(), Self::SourceError>> + Send + 'static + use<> {
+        running_set_triggers().fuse()
     }
 
     async fn poll(

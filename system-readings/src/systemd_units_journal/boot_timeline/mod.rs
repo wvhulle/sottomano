@@ -1,3 +1,4 @@
+use futures::stream::FusedStream;
 use zbus_systemd::systemd1::ManagerProxy;
 
 use crate::PushedSource;
@@ -7,7 +8,7 @@ mod unit_activation_ranking;
 
 use std::time::Duration;
 
-use futures::{Stream, StreamExt, TryStreamExt, future::ready, stream};
+use futures::{StreamExt, TryStreamExt, future::ready, stream};
 
 pub use self::{
     boot_stage_phases::{BootPhase, BootPhases, BootStage, InitrdPhase, OsStartupPhases},
@@ -119,7 +120,7 @@ impl Source for BootTimeline {
 impl PushedSource for BootTimeline {
     fn pushed_values(
         watch: BootTimelineWatch,
-    ) -> impl Stream<Item = Result<Self, Self::SourceError>> + Send + 'static {
+    ) -> impl FusedStream<Item = Result<Self, Self::SourceError>> + Send + 'static {
         let BootTimelineWatch {
             session_bus,
             system_bus,
@@ -156,6 +157,7 @@ impl PushedSource for BootTimeline {
                 .map(Ok::<_, zbus::Error>)
         })
         .try_flatten()
+        .fuse()
     }
 }
 

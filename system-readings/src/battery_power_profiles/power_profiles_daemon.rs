@@ -1,6 +1,6 @@
 use std::{str::FromStr, time::Duration};
 
-use futures::{Stream, StreamExt, TryFutureExt, stream};
+use futures::{Stream, StreamExt, TryFutureExt, stream, stream::FusedStream};
 use zbus::{proxy, proxy::CacheProperties};
 
 use crate::{
@@ -255,13 +255,14 @@ impl Source for ProfileStatus {
 impl PushedSource for ProfileStatus {
     fn pushed_values(
         inputs: Self::SourceInputs,
-    ) -> impl Stream<Item = Result<Self, Self::SourceError>> + Send + 'static {
+    ) -> impl FusedStream<Item = Result<Self, Self::SourceError>> + Send + 'static {
         let system_bus: SystemBus = inputs;
         let system = system_bus.connection;
         let system = system.clone();
         status_changes(system)
             .try_flatten_stream()
             .map(|status| status)
+            .fuse()
     }
 }
 

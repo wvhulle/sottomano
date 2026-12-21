@@ -1,7 +1,7 @@
 use std::num::NonZeroU32;
 
 use chrono::{DateTime, Utc};
-use futures::{Stream, StreamExt, TryFutureExt, stream};
+use futures::{Stream, StreamExt, TryFutureExt, stream, stream::FusedStream};
 use procfs::process::Process as Proc;
 use sottomano_system_ids::{ProcessId, UserId};
 use zbus::proxy::CacheProperties;
@@ -88,8 +88,8 @@ impl Source for SessionIdentity {
 impl PushedSource for SessionIdentity {
     fn pushed_values(
         system_bus: SystemBus,
-    ) -> impl Stream<Item = Result<Self, Self::SourceError>> + Send + 'static {
-        identity_changes(system_bus).try_flatten_stream()
+    ) -> impl FusedStream<Item = Result<Self, Self::SourceError>> + Send + 'static {
+        identity_changes(system_bus).try_flatten_stream().fuse()
     }
 }
 
@@ -197,8 +197,8 @@ impl Source for SessionInfo {
 impl PushedSource for SessionInfo {
     fn pushed_values(
         system_bus: SystemBus,
-    ) -> impl Stream<Item = Result<Self, Self::SourceError>> + Send + 'static {
-        session_changes(system_bus).try_flatten_stream()
+    ) -> impl FusedStream<Item = Result<Self, Self::SourceError>> + Send + 'static {
+        session_changes(system_bus).try_flatten_stream().fuse()
     }
 }
 

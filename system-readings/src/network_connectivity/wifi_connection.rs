@@ -1,4 +1,4 @@
-use futures::{Stream, StreamExt, TryStreamExt, stream, try_join};
+use futures::{Stream, StreamExt, TryStreamExt, stream, stream::FusedStream, try_join};
 use uom::si::f64::{Frequency, InformationRate};
 use zbus::Connection;
 
@@ -190,7 +190,7 @@ impl Source for Wifi {
 impl PushedSource for Wifi {
     fn pushed_values(
         inputs: Self::SourceInputs,
-    ) -> impl Stream<Item = Result<Self, Self::SourceError>> + Send + 'static {
+    ) -> impl FusedStream<Item = Result<Self, Self::SourceError>> + Send + 'static {
         let system_bus: SystemBus = inputs;
         let system = system_bus.connection;
         nm_samples(
@@ -203,6 +203,7 @@ impl PushedSource for Wifi {
             ],
             read,
         )
+        .fuse()
     }
 }
 
@@ -229,7 +230,7 @@ impl Source for WifiDetails {
 impl PushedSource for WifiDetails {
     fn pushed_values(
         inputs: Self::SourceInputs,
-    ) -> impl Stream<Item = Result<Self, Self::SourceError>> + Send + 'static {
+    ) -> impl FusedStream<Item = Result<Self, Self::SourceError>> + Send + 'static {
         let system_bus: SystemBus = inputs;
         let system = system_bus.connection;
         nm_samples(
@@ -243,5 +244,6 @@ impl PushedSource for WifiDetails {
             ],
             read_details,
         )
+        .fuse()
     }
 }

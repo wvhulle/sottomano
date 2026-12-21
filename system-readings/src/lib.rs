@@ -56,7 +56,7 @@ use std::{
     time::Duration,
 };
 
-use futures::{Stream, stream};
+use futures::{Stream, stream, stream::FusedStream};
 use sottomano_toml_config::{Config, secrets::StoredSecret};
 
 use crate::source_loops::{FailureReread, SamplingNeed};
@@ -101,7 +101,7 @@ pub trait PolledSource: Source {
 pub trait PushedSource: Source {
     fn pushed_values(
         inputs: Self::SourceInputs,
-    ) -> impl Stream<Item = Result<Self, Self::SourceError>> + Send + 'static;
+    ) -> impl FusedStream<Item = Result<Self, Self::SourceError>> + Send + 'static;
 }
 
 pub trait PushPolledSource: Source {
@@ -109,7 +109,7 @@ pub trait PushPolledSource: Source {
 
     fn change_triggers(
         inputs: &Self::SourceInputs,
-    ) -> impl Stream<Item = Result<(), Self::SourceError>> + Send + 'static + use<Self>;
+    ) -> impl FusedStream<Item = Result<(), Self::SourceError>> + Send + 'static + use<Self>;
 
     fn poll(
         inputs: &Self::SourceInputs,

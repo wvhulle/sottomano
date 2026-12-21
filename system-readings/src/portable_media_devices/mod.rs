@@ -1,6 +1,6 @@
 use std::time::Duration;
 
-use futures::future::Either;
+use futures::{future::Either, stream::FusedStream};
 
 use crate::{PushPolledSource, SourcePresence};
 mod direct_usb_devices;
@@ -8,7 +8,7 @@ mod kmtpd_daemon_devices;
 mod mtp_device_failures;
 
 use bytesize::ByteSize;
-use futures::{Stream, StreamExt};
+use futures::StreamExt;
 use futures_rx::RxExt;
 
 pub use self::mtp_device_failures::MtpDeviceFailure;
@@ -113,7 +113,7 @@ impl PushPolledSource for PortableMediaDevices {
 
     fn change_triggers(
         session_bus: &Self::SourceInputs,
-    ) -> impl Stream<Item = Result<(), Self::SourceError>> + Send + 'static + use<> {
+    ) -> impl FusedStream<Item = Result<(), Self::SourceError>> + Send + 'static + use<> {
         let session = session_bus.connection.clone();
         name_owned(session.clone(), KIO_DAEMON_SERVICE)
             .distinct_until_changed()
@@ -123,6 +123,7 @@ impl PushPolledSource for PortableMediaDevices {
                 }
                 Availability::Unavailable => Either::Right(direct_usb_devices::hotplug_triggers()),
             })
+            .fuse()
     }
 
     async fn poll(

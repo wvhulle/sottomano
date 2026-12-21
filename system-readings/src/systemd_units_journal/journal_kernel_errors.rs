@@ -1,6 +1,6 @@
 use std::{collections::HashMap, io, time::SystemTime};
 
-use futures::{Stream, TryStreamExt};
+use futures::{StreamExt, TryStreamExt, stream::FusedStream};
 use serde::Deserialize;
 use serde_with::{DisplayFromStr, serde_as};
 use sottomano_toml_config::severity::Severity;
@@ -24,8 +24,10 @@ impl Source for Vec<RepeatedKernelMessage> {
 impl PushedSource for Vec<RepeatedKernelMessage> {
     fn pushed_values(
         _key: (),
-    ) -> impl Stream<Item = Result<Self, Self::SourceError>> + Send + 'static {
-        journal_windows::<KernelEntry>(()).map_ok(repeated_kernel_messages)
+    ) -> impl FusedStream<Item = Result<Self, Self::SourceError>> + Send + 'static {
+        journal_windows::<KernelEntry>(())
+            .map_ok(repeated_kernel_messages)
+            .fuse()
     }
 }
 

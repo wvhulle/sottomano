@@ -1,3 +1,4 @@
+use futures::stream::FusedStream;
 mod audio_connect_failures;
 
 use futures::{Stream, StreamExt, TryFutureExt, future::ready, stream};
@@ -60,7 +61,7 @@ impl Source for AudioGraph {
 impl PushedSource for AudioGraph {
     fn pushed_values(
         (): Self::SourceInputs,
-    ) -> impl Stream<Item = Result<Self, Self::SourceError>> + Send + 'static {
+    ) -> impl FusedStream<Item = Result<Self, Self::SourceError>> + Send + 'static {
         connect()
             .try_flatten_stream()
             .scan(AudioGraph::default(), |graph, event| {
@@ -75,5 +76,6 @@ impl PushedSource for AudioGraph {
                 ready(Some(next))
             })
             .filter_map(ready)
+            .fuse()
     }
 }
