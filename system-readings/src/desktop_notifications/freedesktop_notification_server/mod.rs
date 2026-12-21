@@ -308,14 +308,18 @@ pub async fn serve(
     }
 
     match connection
-        .request_name_with_flags(BUS_NAME, RequestNameFlags::DO_NOT_QUEUE)
+        .request_name_with_flags(
+            BUS_NAME,
+            RequestNameFlags::REPLACE_EXISTING | RequestNameFlags::ALLOW_REPLACEMENT,
+        )
         .await?
     {
         RequestNameReply::PrimaryOwner | RequestNameReply::AlreadyOwner => {}
         RequestNameReply::InQueue | RequestNameReply::Exists => {
             tracing::error!(
                 name = BUS_NAME,
-                "another sottomano owns the control bus name; sottomanoctl reaches that one"
+                "another sottomano owns the control bus name and disallowed replacement; queued \
+                 to take it over when that one exits"
             );
         }
     }
