@@ -161,7 +161,7 @@ impl CardedNode for SteamRadioRow {
             SteamRadio::measured(from_parent.link).map(|radio| {
                 from_parent
                     .gamepad_state
-                    .roster
+                    .controllers
                     .titled_section("Radio link to the Puck", |_| SectionBody::from(&radio))
             })
         };

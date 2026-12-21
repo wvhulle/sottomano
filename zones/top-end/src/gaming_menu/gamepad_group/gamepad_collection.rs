@@ -2,7 +2,7 @@ use corredo::popovers::MenuRowLayout;
 use gamepad_steer_nintendo::NINTENDO_USB_VENDOR;
 use gamepad_steer_playstation::SONY_USB_VENDOR;
 use gamepad_steer_proxy::{
-    gamepad_roster::{ControllerCustody, DeviceDiscovery},
+    compositor_custody::ControllerCustody, connected_controllers::DeviceDiscovery,
     steer_bus::hand_over_controller,
 };
 use gamepad_steer_steam::STEAM_USB_VENDOR;
@@ -11,7 +11,9 @@ use iced::{
     widget::{Column, Row},
 };
 use sottomano_panel_nodes::{
-    gamepad_roster::GamepadRoster,
+    gamepad_steer_properties::{
+        CompositorControllers, ConnectedControllers, GamepadBindingsConfig, RadioSurroundings,
+    },
     group_indicators::node_tree::{
         BusLink, CardedNode, CascadeGroup, DrawPlacement, NodeAction, PanelNode,
     },
@@ -29,14 +31,13 @@ use sottomano_toml_config::Config;
 
 use super::{
     ControllerMessage, ControllerRowFromParent, DiscoveryMessage, GamepadGroup, GamepadMessage,
-    NetworkLinkReadings, RosterController, compositor_driving::CompositorDrivingMessage,
+    GroupReconciling, SteerPropertyReading, compositor_driving::CompositorDrivingMessage,
     usb_cable::UsbCableMessage,
 };
 
 impl GamepadGroup {
     pub fn cascade_groups<'node>(
         &'node self,
-        network_links: NetworkLinkReadings<'node>,
         config: &'node Config,
         clock: Clock,
         layout: MenuRowLayout,
@@ -49,13 +50,13 @@ impl GamepadGroup {
                         config,
                         clock,
                         DrawPlacement::MenuHeader(layout),
-                        &self.gamepad_state.roster,
+                        &self.gamepad_state.discovery,
                         (),
                     ),
                     rows: self.discovery.rows_view(
                         config,
                         clock,
-                        &self.gamepad_state.roster,
+                        &self.gamepad_state.discovery,
                         layout,
                     ),
                 }
@@ -67,7 +68,8 @@ impl GamepadGroup {
             .controllers_in_player_order()
             .into_iter()
             .filter_map(|controller| {
-                let input = self.controller_input(network_links, controller);
+                let input =
+                    ControllerRowFromParent::controller_row_input(&self.gamepad_state, controller);
                 self.playstation_controllers
                     .cascade_group(input, config, clock, layout)
                     .or_else(|| {
@@ -85,18 +87,6 @@ impl GamepadGroup {
             })
             .chain(discovery)
             .collect()
-    }
-
-    fn controller_input<'node>(
-        &'node self,
-        network_links: NetworkLinkReadings<'node>,
-        controller: RosterController<'node>,
-    ) -> ControllerRowFromParent<'node> {
-        ControllerRowFromParent::controller_row_input(
-            network_links,
-            &self.gamepad_state,
-            controller,
-        )
     }
 
     fn reconciled_groups(&mut self, config: &Config, clock: Clock) -> NodeAction<GamepadMessage> {
@@ -153,20 +143,14 @@ impl GamepadGroup {
     }
 
     #[must_use]
-    pub fn card(
-        &self,
-        network_links: NetworkLinkReadings<'_>,
-        key: &IndicatorKey,
-        config: &Config,
-        clock: Clock,
-    ) -> Option<HoverCard> {
+    pub fn card(&self, key: &IndicatorKey, config: &Config, clock: Clock) -> Option<HoverCard> {
         if self.gamepad_state.device_discovery() == DeviceDiscovery::Stopped
             && key.group == self.discovery.state.identity
         {
             return Some(self.discovery.failure_row.hover_card(
                 config,
                 clock,
-                &self.gamepad_state.roster,
+                &self.gamepad_state.discovery,
                 &self.discovery.state,
             ));
         }
@@ -174,7 +158,8 @@ impl GamepadGroup {
             .controllers_in_player_order()
             .into_iter()
             .find_map(|controller| {
-                let input = self.controller_input(network_links, controller);
+                let input =
+                    ControllerRowFromParent::controller_row_input(&self.gamepad_state, controller);
                 self.playstation_controllers
                     .group_card(input, key, config, clock)
                     .or_else(|| {
@@ -192,7 +177,7 @@ impl GamepadGroup {
 
 impl PanelNode for GamepadGroup {
     type Message = GamepadMessage;
-    type FromParent<'parent> = NetworkLinkReadings<'parent>;
+    type FromParent<'parent> = ();
     type ParentState<'parent> = ();
 
     fn view<'node>(
@@ -200,13 +185,13 @@ impl PanelNode for GamepadGroup {
         config: &'node Config,
         clock: Clock,
         placement: DrawPlacement,
-        network_links: Self::FromParent<'node>,
+        _from_parent: Self::FromParent<'node>,
         _parent_state: Self::ParentState<'node>,
     ) -> Element<'node, GamepadMessage> {
         let discovery = match self.gamepad_state.device_discovery() {
             DeviceDiscovery::Stopped => vec![
                 self.discovery
-                    .view(config, clock, placement, &self.gamepad_state.roster, ())
+                    .view(config, clock, placement, &self.gamepad_state.discovery, ())
                     .map(GamepadMessage::Discovery),
             ],
             DeviceDiscovery::Watching => Vec::new(),
@@ -216,7 +201,8 @@ impl PanelNode for GamepadGroup {
             .controllers_in_player_order()
             .into_iter()
             .filter_map(|controller| {
-                let input = self.controller_input(network_links, controller);
+                let input =
+                    ControllerRowFromParent::controller_row_input(&self.gamepad_state, controller);
                 self.playstation_controllers
                     .group_view(input, config, clock, placement)
                     .or_else(|| {
@@ -254,11 +240,10 @@ impl PanelNode for GamepadGroup {
         _parent_state: Self::ParentState<'_>,
     ) -> NodeAction<GamepadMessage> {
         match message {
-            GamepadMessage::Roster(outcome) => {
-                self.gamepad_state.roster.receive_pushed((*outcome).clone());
-                match *outcome {
-                    Ok(_) => self.reconciled_groups(config, clock),
-                    Err(_) => NodeAction::None,
+            GamepadMessage::SteerProperty(reading) => {
+                match self.gamepad_state.receive_property(reading) {
+                    GroupReconciling::Needed => self.reconciled_groups(config, clock),
+                    GroupReconciling::Unneeded => NodeAction::None,
                 }
             }
             GamepadMessage::Controller(
@@ -268,14 +253,11 @@ impl PanelNode for GamepadGroup {
                 let BusLink::Connected(session_bus) = &self.session_bus else {
                     return NodeAction::None;
                 };
-                let custody = match self
-                    .gamepad_state
-                    .roster
-                    .get()
-                    .map(|roster| roster.compositor_driving_controllers.contains(&custody_key))
-                {
-                    Some(true) => ControllerCustody::HandedOver,
-                    Some(false) | None => ControllerCustody::Compositor,
+                let custody = match self.gamepad_state.compositor_controllers.get() {
+                    Some(driving) if driving.custody_keys.contains(&custody_key) => {
+                        ControllerCustody::HandedOver
+                    }
+                    Some(_) | None => ControllerCustody::Compositor,
                 };
                 let session = session_bus.connection.clone();
                 logged_failure_task("hand over gamepad".to_owned(), async move {
@@ -289,14 +271,10 @@ impl PanelNode for GamepadGroup {
             ) => {
                 let Some(hardware_address) = self
                     .gamepad_state
-                    .roster
+                    .controllers
                     .get()
-                    .and_then(|roster| {
-                        roster
-                            .physical_controllers()
-                            .find(|physical| physical.link.custody_key() == custody_key)
-                            .and_then(|physical| roster.bluetooth_address(physical.gamepad.slot))
-                    })
+                    .and_then(|controllers| controllers.with_custody_key(&custody_key))
+                    .and_then(|physical| physical.link.bluetooth_address())
                     .map(str::to_owned)
                 else {
                     return NodeAction::None;
@@ -364,8 +342,40 @@ impl PanelNode for GamepadGroup {
         _config: &Config,
         _parent_state: Self::ParentState<'_>,
     ) -> Subscription<GamepadMessage> {
-        self.session_bus
-            .subscription(pushed_subscription::<GamepadRoster>)
-            .map(|outcome| GamepadMessage::Roster(Box::new(outcome)))
+        Subscription::batch([
+            self.session_bus
+                .subscription(pushed_subscription::<ConnectedControllers>)
+                .map(|outcome| {
+                    GamepadMessage::SteerProperty(SteerPropertyReading::Controllers(Box::new(
+                        outcome,
+                    )))
+                }),
+            self.session_bus
+                .subscription(pushed_subscription::<GamepadBindingsConfig>)
+                .map(|outcome| {
+                    GamepadMessage::SteerProperty(SteerPropertyReading::Bindings(Box::new(outcome)))
+                }),
+            self.session_bus
+                .subscription(pushed_subscription::<CompositorControllers>)
+                .map(|outcome| {
+                    GamepadMessage::SteerProperty(SteerPropertyReading::CompositorControllers(
+                        Box::new(outcome),
+                    ))
+                }),
+            self.session_bus
+                .subscription(pushed_subscription::<DeviceDiscovery>)
+                .map(|outcome| {
+                    GamepadMessage::SteerProperty(SteerPropertyReading::Discovery(Box::new(
+                        outcome,
+                    )))
+                }),
+            self.session_bus
+                .subscription(pushed_subscription::<RadioSurroundings>)
+                .map(|outcome| {
+                    GamepadMessage::SteerProperty(SteerPropertyReading::RadioSurroundings(
+                        Box::new(outcome),
+                    ))
+                }),
+        ])
     }
 }

@@ -12,9 +12,8 @@ attributes, and the module writes them to that file verbatim.
 ## Compositors
 
 The same file works on [niri](compositors/niri.md),
-[sway](compositors/sway.md) and [Hyprland](compositors/hyprland.md). A gamepad
-`compositor_actions` entry the running compositor has no equivalent for shows a
-toast saying so.
+[sway](compositors/sway.md) and [Hyprland](compositors/hyprland.md). Gamepad bindings live in
+[gamepad-steer's own config](https://codeberg.org/wvhulle/gamepad-steer#bindings).
 
 ## Full default
 

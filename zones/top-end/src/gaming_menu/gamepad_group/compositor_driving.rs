@@ -2,6 +2,7 @@ use corredo::{
     popovers::{MenuRow, MenuRowContent},
     press_actions::MouseGesture,
 };
+use gamepad_steer_proxy::connected_gamepads::PhysicalGamepadLink;
 use iced::{Element, widget::Space};
 use sottomano_panel_nodes::group_indicators::node_tree::{
     CardedNode, DrawPlacement, GestureResponse, GroupState, IndicatorState, NodeAction,
@@ -21,27 +22,13 @@ use sottomano_surfaces::{
 };
 use sottomano_toml_config::Config;
 
-use super::{ControllerCustody, ControllerRowFromParent, GamepadState, custody_switch_position};
+use super::{ControllerRowFromParent, GamepadState, custody_switch_position};
 
 pub(super) const COMPOSITOR_DRIVING_NAME: &str = "Compositor control";
 
 impl GamepadState {
-    pub(super) fn compositor_driving_section(&self, slot: usize) -> Section {
-        let (note_title, note_body) = match self.controller_custody(slot) {
-            ControllerCustody::Compositor => (
-                "Driving the compositor",
-                "Buttons and sticks focus and move windows, whatever window has focus. Turn this \
-                 off before playing a game: the controller then belongs to the focused window \
-                 again.",
-            ),
-            ControllerCustody::HandedOver => (
-                "Handed to the focused window",
-                "Controllers start out belonging to the focused window, so games keep their \
-                 input. Turn this on to focus and move windows with this controller; the choice \
-                 is remembered for this controller.",
-            ),
-        };
-        Section::note(note_title, note_body)
+    pub(super) fn compositor_driving_section(&self, link: &PhysicalGamepadLink) -> Section {
+        Section::from(self.controller_custody(link).note())
     }
 }
 
@@ -87,7 +74,7 @@ impl PanelNode for CompositorDrivingRow {
 
         let custody = from_parent
             .gamepad_state
-            .controller_custody(from_parent.gamepad.slot);
+            .controller_custody(from_parent.link);
         let look = StatusLook::from(custody_switch_position(custody));
         let gestures = self.gestures(config, from_parent);
         match placement {
@@ -116,18 +103,12 @@ impl PanelNode for CompositorDrivingRow {
     ) -> NodeGestures<'node, CompositorDrivingMessage> {
         let custody = from_parent
             .gamepad_state
-            .controller_custody(from_parent.gamepad.slot);
+            .controller_custody(from_parent.link);
         let position = custody_switch_position(custody);
         NodeGestures {
             gestures: vec![NodeGesture {
                 gesture: MouseGesture::LeftClick,
-                does: match custody {
-                    ControllerCustody::Compositor => "hand this controller to the focused window",
-                    ControllerCustody::HandedOver => {
-                        "let this controller drive the compositor again"
-                    }
-                }
-                .into(),
+                does: custody.switch_action().into(),
                 response: GestureResponse::Switches {
                     position,
                     message: CompositorDrivingMessage::Toggle,
@@ -164,7 +145,7 @@ impl CardedNode for CompositorDrivingRow {
     ) -> HoverCard {
         let sections = [from_parent
             .gamepad_state
-            .compositor_driving_section(from_parent.gamepad.slot)];
+            .compositor_driving_section(from_parent.link)];
         self.gestures(config, from_parent).hover_card(sections)
     }
 }

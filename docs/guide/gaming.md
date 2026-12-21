@@ -6,7 +6,7 @@ Top panel, right. The menu icon shows the running game, or an arrow while Steam 
 
 ## Game controller
 
-One group per controller, read from [gamepad-steer](../installation/companion-programs.md), which also holds the button mappings.
+One group per controller, read from [gamepad-steer](https://codeberg.org/wvhulle/gamepad-steer), which also holds the button mappings.
 
 | Indicator | Press | Popup |
 |---|---|---|

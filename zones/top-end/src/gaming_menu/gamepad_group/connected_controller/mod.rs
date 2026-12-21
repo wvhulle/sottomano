@@ -9,7 +9,7 @@ use gamepad_steer_proxy::{
     player_indicators::ControllerMarking,
 };
 use iced_controller_diagram::{ArtworkLoadError, ControllerArtwork};
-use sottomano_panel_nodes::gamepad_roster::GamepadRoster;
+use sottomano_panel_nodes::gamepad_steer_properties::ConnectedControllers;
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
     hover_cards::{
@@ -26,9 +26,8 @@ use sottomano_system_readings::ShellSource;
 use sottomano_toml_config::{Config, severity::Severity};
 
 use super::{
-    ControllerCustody,
-    controller_marking_labels::ControllerMarkingLabels,
-    steam_input_route::{connection_rows, steam_input_note},
+    ControllerCustody, controller_marking_labels::ControllerMarkingLabels,
+    steam_input_route::connection_rows,
 };
 
 mod connected_controller_row;
@@ -38,7 +37,7 @@ pub use self::connected_controller_row::{CONNECTED_CONTROLLER_NAME, ConnectedCon
 impl<Family> ShellSource for ConnectedController<'_, Family> {}
 
 pub struct ConnectedController<'view, Family> {
-    pub roster: &'view LatestSourceValue<GamepadRoster>,
+    pub controllers: &'view LatestSourceValue<ConnectedControllers>,
     pub gamepad: &'view ConnectedGamepad,
     pub bindings: &'view GamepadBindingsConfig,
     pub custody: ControllerCustody,
@@ -197,11 +196,16 @@ impl<Family: ControllerFamily> ConnectedController<'_, Family> {
 
     pub fn sections(&self, config: &Config, clock: Clock) -> Vec<Section> {
         once(
-            self.roster
+            self.controllers
                 .titled_section("Identity", |_| self.identity_section()),
         )
-        .chain(self.marking.numbering_note())
-        .chain(self.gamepad.physical_link().and_then(steam_input_note))
+        .chain(self.marking.numbering_note().map(Section::from))
+        .chain(
+            self.gamepad
+                .physical_link()
+                .and_then(|link| link.input_route.note())
+                .map(Section::from),
+        )
         .chain([
             Section::shell(
                 "Bindings",

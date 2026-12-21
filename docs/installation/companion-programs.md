@@ -58,15 +58,7 @@ xdg.configFile."systemd/user/niri.service.d/priority.conf".text = ''
 
 ## gamepad-steer
 
-Fills the game controller groups of the gaming menu and switches compositor
-control. It runs as a systemd user service, holds the button mappings in
-`~/.config/gamepad-steer/config.toml`, and needs write access to `/dev/uinput`.
-
-home-manager, with the `gamepad-steer` flake's module imported:
-
-```nix
-services.gamepad-steer.enable = true;
-```
+Fills the game controller groups of the gaming menu. Install and configure it as its [README](https://codeberg.org/wvhulle/gamepad-steer#install) describes.
 
 ## Firmware, power and power profiles
 

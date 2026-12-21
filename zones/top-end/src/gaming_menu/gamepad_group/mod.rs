@@ -3,15 +3,17 @@ use std::sync::Arc;
 use gamepad_steer_nintendo::Nintendo;
 use gamepad_steer_playstation::PlayStation;
 use gamepad_steer_proxy::{
+    compositor_custody::ControllerCustody,
     connected_gamepads::{ConnectedGamepad, PhysicalGamepadLink},
-    gamepad_bindings::GamepadBindingsConfig,
-    gamepad_roster::{ControllerCustody, DeviceDiscovery},
     player_indicators::ControllerMarking,
 };
 use gamepad_steer_steam::SteamController;
 use gamepad_steer_xbox::Xbox;
 use sottomano_panel_nodes::{
-    gamepad_roster::GamepadRoster,
+    gamepad_steer_properties::{
+        CompositorControllers, ConnectedControllers, DeviceDiscovery, GamepadBindingsConfig,
+        RadioSurroundings,
+    },
     group_indicators::{
         node_tree::{BusLink, NodeStateMessage, RestoredStates},
         toggle_control::SwitchPosition,
@@ -20,9 +22,7 @@ use sottomano_panel_nodes::{
 use sottomano_surfaces::hover_cards::latest_source_value::LatestSourceValue;
 use sottomano_system_readings::{
     Source,
-    network_connectivity::{ethernet_connection::Ethernet, wifi_connection::Wifi},
     system_protocol_clients::dbus_desktop_buses::{SessionBus, SystemBus},
-    systemd_units_journal::journal_device_kernel_errors::DeviceKernelErrors,
 };
 
 mod compositor_driving;
@@ -39,7 +39,6 @@ mod steam_firmware;
 mod steam_input_route;
 mod steam_radio;
 mod usb_cable;
-mod wifi_band_use;
 
 pub use self::{
     controller_discovery_failure::{DiscoveryGroup, DiscoveryMessage},
@@ -47,32 +46,41 @@ pub use self::{
     family_controllers::FamilyControllers,
 };
 
+type SteerReading<Property> = Box<Result<Arc<Property>, <Property as Source>::SourceError>>;
+
+#[derive(Debug, Clone)]
+pub enum SteerPropertyReading {
+    Controllers(SteerReading<ConnectedControllers>),
+    Bindings(SteerReading<GamepadBindingsConfig>),
+    CompositorControllers(SteerReading<CompositorControllers>),
+    Discovery(SteerReading<DeviceDiscovery>),
+    RadioSurroundings(SteerReading<RadioSurroundings>),
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum GroupReconciling {
+    Needed,
+    Unneeded,
+}
+
 #[derive(Debug, Clone)]
 pub enum GamepadMessage {
-    Roster(Box<Result<Arc<GamepadRoster>, <GamepadRoster as Source>::SourceError>>),
+    SteerProperty(SteerPropertyReading),
     Controller(String, ControllerMessage),
     Discovery(DiscoveryMessage),
     Shared(NodeStateMessage),
 }
 
 #[derive(Clone, Copy)]
-pub struct NetworkLinkReadings<'parent> {
-    pub wifi: &'parent LatestSourceValue<Wifi>,
-    pub ethernet: &'parent LatestSourceValue<Ethernet>,
-    pub kernel_errors: &'parent LatestSourceValue<DeviceKernelErrors>,
-}
-
-#[derive(Clone, Copy)]
-pub struct RosterController<'roster> {
-    pub bindings: &'roster GamepadBindingsConfig,
-    pub gamepad: &'roster ConnectedGamepad,
-    pub link: &'roster PhysicalGamepadLink,
-    pub marking: ControllerMarking<'roster>,
+pub struct ShownController<'state> {
+    pub bindings: &'state GamepadBindingsConfig,
+    pub gamepad: &'state ConnectedGamepad,
+    pub link: &'state PhysicalGamepadLink,
+    pub marking: ControllerMarking<'state>,
 }
 
 #[derive(Clone, Copy)]
 pub struct ControllerRowFromParent<'parent> {
-    pub network_links: NetworkLinkReadings<'parent>,
     pub gamepad_state: &'parent GamepadState,
     pub bindings: &'parent GamepadBindingsConfig,
     pub gamepad: &'parent ConnectedGamepad,
@@ -83,12 +91,10 @@ pub struct ControllerRowFromParent<'parent> {
 impl<'parent> ControllerRowFromParent<'parent> {
     #[must_use]
     pub fn controller_row_input(
-        network_links: NetworkLinkReadings<'parent>,
         gamepad_state: &'parent GamepadState,
-        controller: RosterController<'parent>,
+        controller: ShownController<'parent>,
     ) -> Self {
         ControllerRowFromParent {
-            network_links,
             gamepad_state,
             bindings: controller.bindings,
             gamepad: controller.gamepad,
@@ -100,7 +106,11 @@ impl<'parent> ControllerRowFromParent<'parent> {
 
 #[derive(Default)]
 pub struct GamepadState {
-    pub roster: LatestSourceValue<GamepadRoster>,
+    pub controllers: LatestSourceValue<ConnectedControllers>,
+    pub bindings: LatestSourceValue<GamepadBindingsConfig>,
+    pub compositor_controllers: LatestSourceValue<CompositorControllers>,
+    pub discovery: LatestSourceValue<DeviceDiscovery>,
+    pub radio_surroundings: LatestSourceValue<RadioSurroundings>,
 }
 
 const fn custody_switch_position(controller_custody: ControllerCustody) -> SwitchPosition {
@@ -111,36 +121,63 @@ const fn custody_switch_position(controller_custody: ControllerCustody) -> Switc
 }
 
 impl GamepadState {
-    pub(super) fn controllers_in_player_order(&self) -> Vec<RosterController<'_>> {
-        self.roster
-            .get()
+    pub(super) fn receive_property(&mut self, reading: SteerPropertyReading) -> GroupReconciling {
+        match reading {
+            SteerPropertyReading::Controllers(outcome) => {
+                self.controllers.receive_pushed(*outcome);
+                GroupReconciling::Needed
+            }
+            SteerPropertyReading::Bindings(outcome) => {
+                self.bindings.receive_pushed(*outcome);
+                GroupReconciling::Needed
+            }
+            SteerPropertyReading::CompositorControllers(outcome) => {
+                self.compositor_controllers.receive_pushed(*outcome);
+                GroupReconciling::Unneeded
+            }
+            SteerPropertyReading::Discovery(outcome) => {
+                self.discovery.receive_pushed(*outcome);
+                GroupReconciling::Unneeded
+            }
+            SteerPropertyReading::RadioSurroundings(outcome) => {
+                self.radio_surroundings.receive_pushed(*outcome);
+                GroupReconciling::Unneeded
+            }
+        }
+    }
+
+    pub(super) fn controllers_in_player_order(&self) -> Vec<ShownController<'_>> {
+        let Some(controllers) = self.controllers.get() else {
+            return Vec::new();
+        };
+        let Some(bindings) = self.bindings.get() else {
+            return Vec::new();
+        };
+        controllers
+            .physical_controllers_in_player_order()
             .into_iter()
-            .flat_map(|roster| {
-                roster
-                    .physical_controllers_in_player_order()
-                    .into_iter()
-                    .map(|physical| RosterController {
-                        bindings: &roster.bindings,
-                        gamepad: physical.gamepad,
-                        link: physical.link,
-                        marking: roster.controller_marking(physical.gamepad, physical.link),
-                    })
+            .map(|physical| ShownController {
+                bindings,
+                gamepad: physical.gamepad,
+                link: physical.link,
+                marking: controllers.controller_marking(physical.gamepad, physical.link),
             })
             .collect()
     }
 
-    pub(super) fn controller_custody(&self, slot: usize) -> ControllerCustody {
-        self.roster
+    pub(super) fn controller_custody(&self, link: &PhysicalGamepadLink) -> ControllerCustody {
+        self.compositor_controllers
             .get()
-            .map_or(ControllerCustody::HandedOver, |roster| {
-                roster.controller_custody(slot)
+            .map_or(ControllerCustody::HandedOver, |compositor_controllers| {
+                compositor_controllers.custody(link)
             })
     }
 
     pub(super) fn device_discovery(&self) -> DeviceDiscovery {
-        self.roster
+        self.discovery
             .get()
-            .map_or(DeviceDiscovery::Watching, |roster| roster.discovery)
+            .copied()
+            .unwrap_or(DeviceDiscovery::Watching)
     }
 }
 

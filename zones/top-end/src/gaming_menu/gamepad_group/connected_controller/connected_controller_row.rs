@@ -45,12 +45,12 @@ impl<Family: ControllerFamily> ConnectedControllerRow<Family> {
         from_parent: ControllerRowFromParent<'node>,
     ) -> ConnectedController<'node, Family> {
         ConnectedController {
-            roster: &from_parent.gamepad_state.roster,
+            controllers: &from_parent.gamepad_state.controllers,
             gamepad: from_parent.gamepad,
             bindings: from_parent.bindings,
             custody: from_parent
                 .gamepad_state
-                .controller_custody(from_parent.gamepad.slot),
+                .controller_custody(from_parent.link),
             marking: from_parent.marking,
             family: &self.family,
             artwork: &self.artwork,

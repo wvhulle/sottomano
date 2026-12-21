@@ -1,8 +1,11 @@
-use std::num::NonZeroUsize;
+use std::{num::NonZeroUsize, time::SystemTime};
 
 use chrono::{DateTime, Utc};
-use gamepad_steer_proxy::report_timing::{DeviceClock, ReportTiming};
-use sottomano_system_readings::systemd_units_journal::journal_device_kernel_errors::DeviceKernelError;
+use gamepad_steer_proxy::{
+    link_health::{self, MeasuredReportTiming},
+    report_timing::DeviceClock,
+};
+use sottomano_system_readings::systemd_units_journal::journal_device_kernel_errors;
 use sottomano_toml_config::severity::Severity;
 
 use crate::{
@@ -15,36 +18,67 @@ use crate::{
 
 const LISTED_KERNEL_ERRORS: NonZeroUsize = NonZeroUsize::new(5).unwrap();
 
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub enum MeasuredReportTiming {
-    Pending,
-    Measured(ReportTiming),
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ListedKernelError<'errors> {
+    pub at: SystemTime,
+    pub message: &'errors str,
 }
 
-pub struct KernelErrorListing<'errors> {
-    pub kernel_errors: &'errors [&'errors DeviceKernelError],
+impl<'errors> From<&'errors journal_device_kernel_errors::DeviceKernelError>
+    for ListedKernelError<'errors>
+{
+    fn from(kernel_error: &'errors journal_device_kernel_errors::DeviceKernelError) -> Self {
+        ListedKernelError {
+            at: kernel_error.at,
+            message: &kernel_error.message,
+        }
+    }
+}
+
+impl<'errors> From<&'errors link_health::DeviceKernelError> for ListedKernelError<'errors> {
+    fn from(kernel_error: &'errors link_health::DeviceKernelError) -> Self {
+        ListedKernelError {
+            at: kernel_error.at,
+            message: &kernel_error.message,
+        }
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum ReportHealth {
-    Degraded,
-    Healthy,
+pub enum KernelErrorSpan {
+    LastTenMinutes,
+    SinceConnected,
 }
 
-impl MeasuredReportTiming {
-    #[must_use]
-    pub fn report_health(self) -> ReportHealth {
+impl KernelErrorSpan {
+    const fn count_label(self) -> &'static str {
         match self {
-            MeasuredReportTiming::Measured(timing) if timing.stalls > 0 => ReportHealth::Degraded,
-            MeasuredReportTiming::Measured(_) | MeasuredReportTiming::Pending => {
-                ReportHealth::Healthy
-            }
+            KernelErrorSpan::LastTenMinutes => "Errors in the last 10 minutes",
+            KernelErrorSpan::SinceConnected => "Errors since it connected",
         }
     }
 
+    const fn empty_text(self) -> &'static str {
+        match self {
+            KernelErrorSpan::LastTenMinutes => "no kernel errors in the last 10 minutes",
+            KernelErrorSpan::SinceConnected => "no kernel errors since it connected",
+        }
+    }
+}
+
+pub struct KernelErrorListing<'errors> {
+    pub span: KernelErrorSpan,
+    pub kernel_errors: Vec<ListedKernelError<'errors>>,
+}
+
+pub struct ReportTimingListing {
+    pub report_timing: MeasuredReportTiming,
+}
+
+impl ReportTimingListing {
     #[must_use]
-    pub fn report_body(self) -> SectionBody {
-        let entries = match self {
+    pub fn body(&self) -> SectionBody {
+        let entries = match self.report_timing {
             MeasuredReportTiming::Pending => vec![LabeledValue::new("Reports", "measuring")],
             MeasuredReportTiming::Measured(timing) => {
                 let arriving =
@@ -84,23 +118,21 @@ impl KernelErrorListing<'_> {
         if self.kernel_errors.is_empty() {
             return SectionBody {
                 caption: Caption::Uncaptioned,
-                content: SectionContent::Paragraph(
-                    "no kernel errors in the last 10 minutes".to_owned(),
-                ),
+                content: SectionContent::Paragraph(self.span.empty_text().to_owned()),
             };
         }
         {
             let listed = self.kernel_errors.iter().rev().map(|error| {
                 LabeledValue::new(
                     ValueCell::RelativeMoment(DateTime::<Utc>::from(error.at)),
-                    error.message.clone(),
+                    error.message.to_owned(),
                 )
                 .level(Severity::Warning)
             });
             SectionBody::from(
                 dictionary_table(
                     [LabeledValue::new(
-                        "Errors in the last 10 minutes",
+                        self.span.count_label(),
                         Quantity::count(self.kernel_errors.len()),
                     )
                     .level(Severity::Warning)]

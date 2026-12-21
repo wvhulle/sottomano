@@ -128,7 +128,7 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
                     config,
                     clock,
                     layout,
-                    &menus.top_end.gaming.gamepad_group.gamepad_state.roster,
+                    &menus.top_end.gaming.gamepad_group.gamepad_state.controllers,
                 ),
                 PanelMenusMessage::from,
             ),
@@ -157,7 +157,6 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
                     layout,
                     GamingMenuFromParent {
                         icon_catalog: &self.icon_catalog,
-                        network_links: menus.network_links(),
                     },
                 ),
                 PanelMenusMessage::from,
@@ -255,7 +254,7 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
                 key,
                 config,
                 clock,
-                &menus.top_end.gaming.gamepad_group.gamepad_state.roster,
+                &menus.top_end.gaming.gamepad_group.gamepad_state.controllers,
             ),
             GroupMenuTopic::Agenda => menus.top_center.agenda.card(
                 &menus.location,
@@ -271,12 +270,7 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
                     .media
                     .card(key, config, clock, &self.desktop_entries)
             }
-            GroupMenuTopic::Gaming => {
-                menus
-                    .top_end
-                    .gaming
-                    .card(menus.network_links(), key, config, clock)
-            }
+            GroupMenuTopic::Gaming => menus.top_end.gaming.card(key, config, clock),
             GroupMenuTopic::Home => menus
                 .top_end
                 .home

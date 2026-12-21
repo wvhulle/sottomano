@@ -1948,6 +1948,7 @@ dependencies = [
 [[package]]
 name = "gamepad-steer-nintendo"
 version = "0.1.0"
+source = "git+https://codeberg.org/wvhulle/gamepad-steer?branch=main#9a2f7bcd20addd95c2f45b37b2c4fedcf919abe7"
 dependencies = [
  "gamepad-steer-proxy",
 ]
@@ -1955,6 +1956,7 @@ dependencies = [
 [[package]]
 name = "gamepad-steer-playstation"
 version = "0.1.0"
+source = "git+https://codeberg.org/wvhulle/gamepad-steer?branch=main#9a2f7bcd20addd95c2f45b37b2c4fedcf919abe7"
 dependencies = [
  "gamepad-steer-proxy",
 ]
@@ -1962,11 +1964,13 @@ dependencies = [
 [[package]]
 name = "gamepad-steer-proxy"
 version = "0.1.0"
+source = "git+https://codeberg.org/wvhulle/gamepad-steer?branch=main#9a2f7bcd20addd95c2f45b37b2c4fedcf919abe7"
 dependencies = [
  "futures",
+ "futures-rx",
  "serde",
- "serde_json",
  "thiserror 2.0.21",
+ "tracing",
  "uom",
  "zbus 6.8.0",
 ]
@@ -1974,6 +1978,7 @@ dependencies = [
 [[package]]
 name = "gamepad-steer-steam"
 version = "0.1.0"
+source = "git+https://codeberg.org/wvhulle/gamepad-steer?branch=main#9a2f7bcd20addd95c2f45b37b2c4fedcf919abe7"
 dependencies = [
  "gamepad-steer-proxy",
  "gamepad-steer-xbox",
@@ -1982,6 +1987,7 @@ dependencies = [
 [[package]]
 name = "gamepad-steer-xbox"
 version = "0.1.0"
+source = "git+https://codeberg.org/wvhulle/gamepad-steer?branch=main#9a2f7bcd20addd95c2f45b37b2c4fedcf919abe7"
 dependencies = [
  "gamepad-steer-proxy",
 ]
@@ -2508,6 +2514,7 @@ dependencies = [
 [[package]]
 name = "iced_controller_diagram"
 version = "0.1.0"
+source = "git+https://codeberg.org/wvhulle/gamepad-steer?branch=main#9a2f7bcd20addd95c2f45b37b2c4fedcf919abe7"
 dependencies = [
  "gamepad-steer-proxy",
  "iced_widget",

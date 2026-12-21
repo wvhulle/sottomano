@@ -169,7 +169,7 @@ impl CardedNode for SteamFirmwareRow {
             SteamFirmware::pending(from_parent.link).map(|firmware| {
                 from_parent
                     .gamepad_state
-                    .roster
+                    .controllers
                     .titled_section("Firmware", |_| SectionBody::from(&firmware))
             })
         };

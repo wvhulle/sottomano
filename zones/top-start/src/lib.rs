@@ -4,7 +4,7 @@ pub mod network_menu;
 pub mod storage_menu;
 use iced::{Element, Subscription};
 use sottomano_panel_nodes::{
-    gamepad_roster::GamepadRoster,
+    gamepad_steer_properties::ConnectedControllers,
     group_indicators::node_tree::{DrawPlacement, NodeAction, NodeStateMessage, PanelNode},
     group_menus::{group_menu_state::GroupMenuTopic, group_menu_view::MenuHandleBadge},
     menu_update::ShellRequest,
@@ -37,7 +37,7 @@ pub enum TopStartMessage {
 #[derive(Clone, Copy)]
 pub struct TopStartFromParent<'parent> {
     pub handles: ZoneHandles<'parent>,
-    pub gamepad_roster: &'parent LatestSourceValue<GamepadRoster>,
+    pub connected_controllers: &'parent LatestSourceValue<ConnectedControllers>,
 }
 
 impl PanelNode for TopStartZone {
@@ -85,7 +85,7 @@ impl PanelNode for TopStartZone {
                             config,
                             clock,
                             DrawPlacement::PanelItem,
-                            from_parent.gamepad_roster,
+                            from_parent.connected_controllers,
                             (),
                         )
                         .map(TopStartMessage::Network),

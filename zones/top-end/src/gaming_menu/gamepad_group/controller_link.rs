@@ -1,10 +1,9 @@
-use std::time::{Duration, SystemTime};
-
 use corredo::popovers::{MenuRow, MenuRowContent};
 use gamepad_steer_proxy::{
-    connected_gamepads::{GamepadTransport, PhysicalGamepadLink},
-    radio_band_sharing::two_point_four_gigahertz_channel,
-    report_timing::DeviceClock,
+    connected_controllers::PhysicalController,
+    connected_gamepads::PhysicalGamepadLink,
+    link_health::{BandSharing, DeviceKernelError, LinkStability, MeasuredReportTiming},
+    radio_band_sharing::{WiredFallback, two_point_four_gigahertz_channel},
 };
 use iced::{Element, widget::Space};
 use sottomano_panel_nodes::group_indicators::node_tree::{
@@ -19,8 +18,9 @@ use sottomano_surfaces::{
     },
     hover_cards::{
         hover_card_body::{Section, SectionBody, dictionary_table, shown_hover_card::HoverCard},
-        input_report_sections::{KernelErrorListing, MeasuredReportTiming, ReportHealth},
-        latest_source_value::{LatestSourceValue, combined_section},
+        input_report_sections::{
+            KernelErrorListing, KernelErrorSpan, ListedKernelError, ReportTimingListing,
+        },
         value_cells::LabeledValue,
     },
     indicator_group_identity::NodeName,
@@ -32,140 +32,30 @@ use sottomano_surfaces::{
         themed_text::panel_text,
     },
 };
-use sottomano_system_readings::{
-    network_connectivity::ethernet_connection::Ethernet,
-    system_protocol_clients::journal_follow::unexpired_events,
-    systemd_units_journal::journal_device_kernel_errors::DeviceKernelError,
-};
 use sottomano_toml_config::{Config, severity::Severity};
-use uom::si::{f64::Frequency, ratio::percent};
 
-use super::{
-    ControllerRowFromParent, GamepadState, NetworkLinkReadings, wifi_band_use::WifiBandUse,
-};
+use super::{ControllerRowFromParent, GamepadState};
 
 pub(super) const CONTROLLER_LINK_NAME: &str = "Controller lag";
 
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
-pub enum WiredFallback {
-    Connected,
-    #[default]
-    Absent,
-}
-
-impl From<&LatestSourceValue<Ethernet>> for WiredFallback {
-    fn from(ethernet: &LatestSourceValue<Ethernet>) -> Self {
-        match ethernet.get() {
-            Some(ethernet) if ethernet.connected_count() > 0 => WiredFallback::Connected,
-            Some(_) | None => WiredFallback::Absent,
-        }
-    }
-}
-
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub enum BandSharing<'snapshot> {
-    NoConflict,
-    SharedWithWifi {
-        network_name: &'snapshot str,
-        frequency: Frequency,
-        wired_fallback: WiredFallback,
-    },
-}
-
-fn gap_label(longest_gap: Duration) -> String {
-    format!("{} ms", longest_gap.as_millis().max(1))
-}
-
 pub struct ControllerLink<'view> {
     pub gamepad_state: &'view GamepadState,
-    pub network_links: NetworkLinkReadings<'view>,
-    pub transport: GamepadTransport,
     pub report_timing: MeasuredReportTiming,
-    pub kernel_errors: Vec<&'view DeviceKernelError>,
+    pub kernel_errors: &'view [DeviceKernelError],
+    pub stability: LinkStability,
     pub band_sharing: BandSharing<'view>,
 }
 
 impl ControllerLink<'_> {
-    fn link_stability(&self) -> LinkStability {
-        if self.report_timing.report_health() == ReportHealth::Degraded
-            || !self.kernel_errors.is_empty()
-        {
-            LinkStability::Unstable
-        } else {
-            LinkStability::Stable
-        }
-    }
-
-    fn interference_sections(&self) -> Vec<Section> {
-        match self.band_sharing {
-            BandSharing::SharedWithWifi {
-                network_name,
-                frequency,
-                wired_fallback,
-            } if matches!(self.transport, GamepadTransport::Bluetooth { .. }) => {
-                let ethernet = match wired_fallback {
-                    WiredFallback::Connected => Some(LabeledValue::new("Ethernet", "connected")),
-                    WiredFallback::Absent => None,
-                };
-                let remedy = match wired_fallback {
-                    WiredFallback::Connected => {
-                        "Wi-Fi and Bluetooth share the 2.4 GHz band. Ethernet is connected, so \
-                         turning Wi-Fi off frees the band for the controller."
-                    }
-                    WiredFallback::Absent => {
-                        "Wi-Fi and Bluetooth share the 2.4 GHz band. Moving Wi-Fi to a 5 GHz \
-                         network frees it for the controller."
-                    }
-                };
-                vec![
-                    combined_section(
-                        "Interference",
-                        self.network_links.wifi,
-                        self.network_links.ethernet,
-                        |_, _| {
-                            SectionBody::from(dictionary_table(
-                                [
-                                    LabeledValue::new("Wi-Fi network", network_name),
-                                    LabeledValue::new(
-                                        "Frequency",
-                                        Quantity::clock_megahertz(frequency),
-                                    ),
-                                    LabeledValue::new(
-                                        "Channel",
-                                        two_point_four_gigahertz_channel(frequency).to_string(),
-                                    ),
-                                ]
-                                .into_iter()
-                                .chain(ethernet),
-                            ))
-                        },
-                    ),
-                    Section::note("Shared radio band", remedy),
-                ]
-            }
-            _ if matches!(self.transport, GamepadTransport::Bluetooth { .. })
-                && self.link_stability() == LinkStability::Unstable =>
-            {
-                vec![Section::note(
-                    "Unstable Bluetooth link",
-                    "Move the controller closer to the Bluetooth adapter, or connect it by cable.",
-                )]
-            }
-            _ => Vec::new(),
-        }
-    }
-}
-
-impl ControllerLink<'_> {
     fn glyph(&self) -> Phosphor {
-        match self.link_stability() {
+        match self.stability {
             LinkStability::Unstable => Phosphor::LinkBreak(Weight::Regular),
             LinkStability::Stable => Phosphor::Link(Weight::Regular),
         }
     }
 
     fn status_look(&self) -> StatusLook {
-        match self.link_stability() {
+        match self.stability {
             LinkStability::Unstable => StatusLook {
                 activity: Activity::On,
                 severity: Severity::Warning,
@@ -177,84 +67,105 @@ impl ControllerLink<'_> {
     fn label(&self) -> Option<String> {
         match self.report_timing {
             MeasuredReportTiming::Pending => None,
-            MeasuredReportTiming::Measured(timing) => Some(match timing.device_clock {
-                DeviceClock::Present(sent) => {
-                    format!("{:.0}% lost", sent.lost_share.get::<percent>())
-                }
-                DeviceClock::Absent if timing.stalls > 0 => format!("{} stalls", timing.stalls),
-                DeviceClock::Absent => gap_label(timing.longest_gap),
-            }),
+            MeasuredReportTiming::Measured(timing) => Some(timing.to_string()),
         }
     }
 
-    pub fn sections(&self) -> Vec<Section> {
+    fn interference_section(&self) -> Option<Section> {
+        let BandSharing::SharedWithWifi {
+            network_name,
+            frequency,
+            wired_fallback,
+        } = self.band_sharing
+        else {
+            return None;
+        };
+        let ethernet = match wired_fallback {
+            WiredFallback::Connected => Some(LabeledValue::new("Ethernet", "connected")),
+            WiredFallback::Absent => None,
+        };
+        Some(
+            self.gamepad_state
+                .radio_surroundings
+                .titled_section("Interference", |_| {
+                    SectionBody::from(dictionary_table(
+                        [
+                            LabeledValue::new("Wi-Fi network", network_name.to_string()),
+                            LabeledValue::new("Frequency", Quantity::clock_megahertz(frequency)),
+                            LabeledValue::new(
+                                "Channel",
+                                two_point_four_gigahertz_channel(frequency).to_string(),
+                            ),
+                        ]
+                        .into_iter()
+                        .chain(ethernet),
+                    ))
+                }),
+        )
+    }
+
+    pub fn sections(&self, physical: PhysicalController<'_>) -> Vec<Section> {
         [
             self.gamepad_state
-                .roster
+                .controllers
                 .titled_section("Controller reports, last 2 s", |_| {
-                    self.report_timing.report_body()
+                    ReportTimingListing {
+                        report_timing: self.report_timing,
+                    }
+                    .body()
                 }),
-            self.network_links
-                .kernel_errors
+            self.gamepad_state
+                .controllers
                 .titled_section("Kernel messages", |_| {
                     KernelErrorListing {
-                        kernel_errors: &self.kernel_errors,
+                        span: KernelErrorSpan::SinceConnected,
+                        kernel_errors: self
+                            .kernel_errors
+                            .iter()
+                            .map(ListedKernelError::from)
+                            .collect(),
                     }
                     .body()
                 }),
         ]
         .into_iter()
-        .chain(self.interference_sections())
+        .chain(self.interference_section())
+        .chain(self.link_note(physical))
         .collect()
     }
-}
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum LinkStability {
-    Unstable,
-    Stable,
+    fn link_note(&self, physical: PhysicalController<'_>) -> Option<Section> {
+        let radio_surroundings = self.gamepad_state.radio_surroundings.get()?;
+        let controllers = self.gamepad_state.controllers.get()?;
+        radio_surroundings
+            .link_note(controllers, physical)
+            .map(Section::from)
+    }
 }
 
 impl GamepadState {
     pub(super) fn controller_link<'view>(
         &'view self,
-        network_links: NetworkLinkReadings<'view>,
         slot: usize,
         link: &'view PhysicalGamepadLink,
-        now: SystemTime,
     ) -> ControllerLink<'view> {
+        let controllers = self.controllers.get();
         ControllerLink {
             gamepad_state: self,
-            network_links,
-            transport: link.transport,
-            report_timing: self
-                .roster
+            report_timing: controllers.map_or(MeasuredReportTiming::Pending, |controllers| {
+                controllers.report_timing(slot)
+            }),
+            kernel_errors: controllers
+                .map_or(&[][..], |controllers| controllers.link_kernel_errors(slot)),
+            stability: controllers.map_or(LinkStability::Stable, |controllers| {
+                controllers.link_stability(slot)
+            }),
+            band_sharing: self
+                .radio_surroundings
                 .get()
-                .and_then(|roster| roster.report_timings.get(&slot).copied())
-                .map_or(
-                    MeasuredReportTiming::Pending,
-                    MeasuredReportTiming::Measured,
-                ),
-            kernel_errors: unexpired_events(
-                network_links
-                    .kernel_errors
-                    .get()
-                    .map_or(&[][..], |kernel_errors| kernel_errors.errors.as_slice()),
-                now,
-            )
-            .filter(|error| error.kernel_device == link.kernel_device)
-            .collect(),
-            band_sharing: match network_links.wifi.get().map(WifiBandUse::from) {
-                Some(WifiBandUse::SharingBluetoothBand {
-                    network_name,
-                    frequency,
-                }) => BandSharing::SharedWithWifi {
-                    network_name,
-                    frequency,
-                    wired_fallback: WiredFallback::from(network_links.ethernet),
-                },
-                Some(WifiBandUse::ClearOfBluetooth) | None => BandSharing::NoConflict,
-            },
+                .map_or(BandSharing::NoConflict, |radio_surroundings| {
+                    radio_surroundings.band_sharing(link)
+                }),
         }
     }
 }
@@ -271,19 +182,14 @@ impl PanelNode for ControllerLinkRow {
     fn view<'node>(
         &'node self,
         config: &'node Config,
-        clock: Clock,
+        _clock: Clock,
         placement: DrawPlacement,
         from_parent: Self::FromParent<'node>,
         parent_state: Self::ParentState<'node>,
     ) -> Element<'node, NodeStateMessage> {
-        let Some(shown) = Some(from_parent.gamepad_state.controller_link(
-            from_parent.network_links,
-            from_parent.gamepad.slot,
-            from_parent.link,
-            clock.wall,
-        )) else {
-            return Space::new().into();
-        };
+        let shown = from_parent
+            .gamepad_state
+            .controller_link(from_parent.gamepad.slot, from_parent.link);
         let glyph = shown.glyph();
         let look = shown.status_look();
         let label = shown.label();
@@ -340,21 +246,17 @@ impl CardedNode for ControllerLinkRow {
     fn hover_card<'node>(
         &'node self,
         config: &'node Config,
-        clock: Clock,
+        _clock: Clock,
         from_parent: Self::FromParent<'node>,
         _parent_state: Self::ParentState<'node>,
     ) -> HoverCard {
-        let sections = {
-            from_parent
-                .gamepad_state
-                .controller_link(
-                    from_parent.network_links,
-                    from_parent.gamepad.slot,
-                    from_parent.link,
-                    clock.wall,
-                )
-                .sections()
-        };
+        let sections = from_parent
+            .gamepad_state
+            .controller_link(from_parent.gamepad.slot, from_parent.link)
+            .sections(PhysicalController {
+                gamepad: from_parent.gamepad,
+                link: from_parent.link,
+            });
         self.gestures(config, from_parent).hover_card(sections)
     }
 }

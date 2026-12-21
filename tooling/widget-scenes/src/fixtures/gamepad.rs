@@ -2,19 +2,20 @@ use std::{collections::BTreeMap, sync::Arc, time::Duration};
 
 use gamepad_steer_playstation::SONY_USB_VENDOR;
 use gamepad_steer_proxy::{
+    connected_controllers::ConnectedControllers,
     connected_gamepads::{
         BatteryCharge, CapacityLevel, ChargePercent, ConnectedGamepad, ControllerIdentity,
         GamepadOrigin, GamepadPower, GamepadTransport, InputRoute, PhysicalGamepadLink,
         STEAM_CONTROLLER_NAME, STEAM_VIRTUAL_PAD_PRODUCT, UsbCableState, VALVE_USB_VENDOR,
     },
-    gamepad_roster::GamepadRoster,
+    gamepad_bindings::GamepadBindingsConfig,
     player_indicators::{LitPlayer, PlayerIndicator},
     report_timing::{DeviceClock, ReportTiming, SentReports},
-    usb_device_ids::UsbProductId,
     steam_input_facts::{
         FirmwareStatus, PairingEvidence, RadioReading, RadioSignalSample, SignalPower,
         SteamInputFacts,
     },
+    usb_device_ids::UsbProductId,
 };
 use sottomano_panel_menus::panel_menus::menu_routing::PanelMenusMessage;
 use sottomano_panel_nodes::group_menus::group_menu_state::GroupMenuTopic;
@@ -24,7 +25,10 @@ use sottomano_surfaces::{
 use sottomano_toml_config::{Config, screen_edges::Position};
 use sottomano_top_end_zone::{
     TopEndMessage,
-    gaming_menu::{gamepad_group::GamepadMessage, menu_routing::GamingMenuMessage},
+    gaming_menu::{
+        gamepad_group::{GamepadMessage, SteerPropertyReading},
+        menu_routing::GamingMenuMessage,
+    },
 };
 use uom::si::{
     f64::{Frequency, Ratio},
@@ -112,7 +116,7 @@ fn steam_controller_through_steam_input() -> ConnectedGamepad {
 
 #[must_use]
 pub fn seed(_clock: Clock) -> MenuSeed {
-    let controllers = vec![
+    let gamepads = vec![
         dualsense(
             DUALSENSE_SLOT,
             "d4:2f:4b:69:6b:2f",
@@ -137,8 +141,8 @@ pub fn seed(_clock: Clock) -> MenuSeed {
             origin: GamepadOrigin::Virtual,
         },
     ];
-    let roster = GamepadRoster {
-        controllers,
+    let controllers = ConnectedControllers {
+        gamepads,
         report_timings: BTreeMap::from([
             (
                 DUALSENSE_SLOT,
@@ -167,9 +171,16 @@ pub fn seed(_clock: Clock) -> MenuSeed {
                 },
             ),
         ]),
-        ..GamepadRoster::default()
+        ..ConnectedControllers::default()
     };
-    let messages = [GamepadMessage::Roster(Box::new(Ok(Arc::new(roster))))];
+    let messages = [
+        GamepadMessage::SteerProperty(SteerPropertyReading::Bindings(Box::new(Ok(Arc::new(
+            GamepadBindingsConfig::default(),
+        ))))),
+        GamepadMessage::SteerProperty(SteerPropertyReading::Controllers(Box::new(Ok(Arc::new(
+            controllers,
+        ))))),
+    ];
     MenuSeed {
         topic: GroupMenuTopic::Gaming,
         position: Position::Top,

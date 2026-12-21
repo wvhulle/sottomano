@@ -211,7 +211,7 @@ impl CardedNode for ControllerBatteryRow {
             ControllerBattery::shown_battery(from_parent.gamepad, from_parent.link).map(|battery| {
                 from_parent
                     .gamepad_state
-                    .roster
+                    .controllers
                     .titled_section("Charge", |_| SectionBody::from(&battery))
             })
         };

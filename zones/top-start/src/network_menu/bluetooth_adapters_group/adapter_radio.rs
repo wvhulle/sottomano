@@ -12,7 +12,7 @@ use sottomano_surfaces::{
     glyph_icons::phosphor::{Phosphor, Weight},
     hover_cards::{
         hover_card_body::{Section, SectionBody, dictionary_table, shown_hover_card::HoverCard},
-        input_report_sections::KernelErrorListing,
+        input_report_sections::{KernelErrorListing, KernelErrorSpan, ListedKernelError},
         value_cells::LabeledValue,
     },
     indicator_group_identity::NodeName,
@@ -213,7 +213,12 @@ impl CardedNode for AdapterRadio {
                     .kernel_errors
                     .titled_section("Kernel messages", |_| {
                         KernelErrorListing {
-                            kernel_errors: &kernel_errors,
+                            span: KernelErrorSpan::LastTenMinutes,
+                            kernel_errors: kernel_errors
+                                .iter()
+                                .copied()
+                                .map(ListedKernelError::from)
+                                .collect(),
                         }
                         .body()
                     }),

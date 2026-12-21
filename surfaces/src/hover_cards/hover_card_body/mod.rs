@@ -8,6 +8,7 @@ use std::{
 };
 
 use corredo::data_tables::GroupedTable;
+use gamepad_steer_proxy::controller_notes::ControllerNote;
 use iced::{Element, alignment::Horizontal};
 use sottomano_system_readings::ShellSource;
 use sottomano_toml_config::{Config, severity::Severity};
@@ -200,4 +201,10 @@ pub fn headed_grouped_table<const COLUMNS: usize>(
     groups: impl IntoIterator<Item: IntoIterator<Item: Into<TableRecord<COLUMNS>>>>,
 ) -> SectionTable {
     grouped_record_table(TableColumns::Headed(headings.into()), groups)
+}
+
+impl From<ControllerNote> for Section {
+    fn from(note: ControllerNote) -> Self {
+        Section::note(note.title, note.body)
+    }
 }

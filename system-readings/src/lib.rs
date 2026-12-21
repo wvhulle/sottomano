@@ -16,7 +16,7 @@ pub mod desktop_windows_apps;
 pub mod disk_storage;
 pub mod docker_container_engine;
 pub mod flatpak_sandboxes;
-pub mod gamepad_steer_roster;
+pub mod gamepad_steer_properties;
 pub mod guest_machine_sizing;
 pub mod home_assistant_entities;
 pub mod host_machine_identity;

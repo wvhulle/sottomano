@@ -7,7 +7,7 @@ use iced::{
     widget::{Row, row},
 };
 use sottomano_panel_nodes::{
-    gamepad_roster::GamepadRoster,
+    gamepad_steer_properties::DeviceDiscovery,
     group_indicators::{
         indicator_drawing::failure_marker,
         node_tree::{
@@ -50,26 +50,27 @@ pub struct DiscoveryFailureRow {
 }
 
 impl DiscoveryFailureRow {
-    pub fn sections(roster: &LatestSourceValue<GamepadRoster>) -> Vec<Section> {
-        vec![
-            roster.titled_section("Error", |_| SectionBody {
-                caption: Caption::Uncaptioned,
-                content: SectionContent::Paragraph(
-                    "gamepad-steer stopped watching for controllers after the last roster"
-                        .to_owned(),
-                ),
-            }),
-            Section::note(
-                "Hotplug",
-                "New or removed controllers are not noticed until gamepad-steer restarts.",
+    pub fn sections(discovery: &LatestSourceValue<DeviceDiscovery>) -> Vec<Section> {
+        [discovery.titled_section("Error", |_| SectionBody {
+            caption: Caption::Uncaptioned,
+            content: SectionContent::Paragraph(
+                "gamepad-steer stopped watching for controllers".to_owned(),
             ),
-        ]
+        })]
+        .into_iter()
+        .chain(
+            discovery
+                .get()
+                .and_then(|discovery| discovery.note())
+                .map(Section::from),
+        )
+        .collect()
     }
 }
 
 impl PanelNode for DiscoveryFailureRow {
     type Message = NodeStateMessage;
-    type FromParent<'parent> = &'parent LatestSourceValue<GamepadRoster>;
+    type FromParent<'parent> = &'parent LatestSourceValue<DeviceDiscovery>;
     type ParentState<'parent> = &'parent GroupState;
 
     fn view<'node>(
@@ -177,7 +178,7 @@ impl DiscoveryGroup {
         &'node self,
         config: &'node Config,
         clock: Clock,
-        roster: &'node LatestSourceValue<GamepadRoster>,
+        discovery: &'node LatestSourceValue<DeviceDiscovery>,
         layout: MenuRowLayout,
     ) -> Vec<MenuItem<'node, DiscoveryMessage>> {
         vec![
@@ -187,7 +188,7 @@ impl DiscoveryGroup {
                         config,
                         clock,
                         DrawPlacement::MenuRow(layout),
-                        roster,
+                        discovery,
                         &self.state,
                     )
                     .map(DiscoveryMessage::FailureRow),
@@ -199,7 +200,7 @@ impl DiscoveryGroup {
 
 impl PanelNode for DiscoveryGroup {
     type Message = DiscoveryMessage;
-    type FromParent<'parent> = &'parent LatestSourceValue<GamepadRoster>;
+    type FromParent<'parent> = &'parent LatestSourceValue<DeviceDiscovery>;
     type ParentState<'parent> = ();
 
     fn view<'node>(

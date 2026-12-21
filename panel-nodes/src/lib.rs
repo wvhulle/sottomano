@@ -1,6 +1,6 @@
 pub mod app_launcher_menu;
 pub mod appearance_presets;
-pub mod gamepad_roster;
+pub mod gamepad_steer_properties;
 pub mod group_indicators;
 pub mod group_menus;
 pub mod huggingface_hub_sections;

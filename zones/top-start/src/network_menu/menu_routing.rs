@@ -6,7 +6,7 @@ use iced::{
     widget::{Column, Row},
 };
 use sottomano_panel_nodes::{
-    gamepad_roster::GamepadRoster,
+    gamepad_steer_properties::ConnectedControllers,
     group_indicators::node_tree::{
         CascadeGroup, DrawPlacement, Liveness, NodeAction, NodeStateMessage, PanelNode,
     },
@@ -52,7 +52,7 @@ pub enum NetworkMenuMessage {
 
 impl PanelNode for NetworkMenu {
     type Message = NetworkMenuMessage;
-    type FromParent<'parent> = &'parent LatestSourceValue<GamepadRoster>;
+    type FromParent<'parent> = &'parent LatestSourceValue<ConnectedControllers>;
     type ParentState<'parent> = ();
 
     fn view<'node>(
@@ -291,7 +291,7 @@ impl NetworkMenu {
         config: &'node Config,
         clock: Clock,
         layout: MenuRowLayout,
-        gamepad_roster: &'node LatestSourceValue<GamepadRoster>,
+        connected_controllers: &'node LatestSourceValue<ConnectedControllers>,
     ) -> Vec<CascadeGroup<'node, NetworkMenuMessage>> {
         self.wifi_adapters
             .cascade_groups(self.gateway_readings(), config, clock, layout)
@@ -311,7 +311,7 @@ impl NetworkMenu {
             )
             .chain(
                 self.bluetooth_adapters
-                    .cascade_groups(config, clock, layout, gamepad_roster)
+                    .cascade_groups(config, clock, layout, connected_controllers)
                     .into_iter()
                     .map(|group| group.map(NetworkMenuMessage::BluetoothAdapters)),
             )

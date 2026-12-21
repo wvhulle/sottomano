@@ -4,8 +4,7 @@ use corredo::popovers::MenuRowLayout;
 use gamepad_steer_proxy::controller_family::ControllerFamily;
 use iced::Element;
 use sottomano_panel_nodes::group_indicators::node_tree::{
-    CardedNode, CascadeGroup, DrawPlacement, NodeAction, NodeStateMessage, PanelNode,
-    RestoredStates,
+    CascadeGroup, DrawPlacement, NodeAction, NodeStateMessage, PanelNode, RestoredStates,
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
@@ -15,8 +14,7 @@ use sottomano_surfaces::{
 use sottomano_toml_config::Config;
 
 use super::{
-    ControllerGroup, ControllerMessage, ControllerRowFromParent, GamepadMessage, RosterController,
-    controller_battery::ControllerBattery,
+    ControllerGroup, ControllerMessage, ControllerRowFromParent, GamepadMessage, ShownController,
 };
 
 pub struct FamilyControllers<Family> {
@@ -89,7 +87,7 @@ impl<Family: ControllerFamily + Copy> FamilyControllers<Family> {
 
     pub fn reconciled_group(
         &mut self,
-        controller: RosterController<'_>,
+        controller: ShownController<'_>,
         name: NodeName,
         stored: &RestoredStates,
         config: &Config,
@@ -113,36 +111,7 @@ impl<Family: ControllerFamily + Copy> FamilyControllers<Family> {
             self.groups.insert(custody_key.clone(), group);
             restored
         };
-        let raised = self.raised_battery_alert(controller, &custody_key, config, clock);
-        NodeAction::Batch(vec![created, raised])
-            .map(move |message| GamepadMessage::Controller(custody_key.clone(), message))
-    }
-
-    fn raised_battery_alert(
-        &self,
-        controller: RosterController<'_>,
-        custody_key: &str,
-        config: &Config,
-        clock: Clock,
-    ) -> NodeAction<ControllerMessage> {
-        let Some(battery) = ControllerBattery::shown_battery(controller.gamepad, controller.link)
-        else {
-            return NodeAction::None;
-        };
-        let Some(group) = self.groups.get(custody_key) else {
-            return NodeAction::None;
-        };
-        group
-            .battery
-            .state
-            .raised(
-                &battery.alert(),
-                &group.battery.name(),
-                config,
-                clock,
-                &group.state,
-            )
-            .map(ControllerMessage::Battery)
+        created.map(move |message| GamepadMessage::Controller(custody_key.clone(), message))
     }
 
     pub fn routed_update(

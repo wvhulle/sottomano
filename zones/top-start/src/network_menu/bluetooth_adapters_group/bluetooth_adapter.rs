@@ -10,7 +10,7 @@ use iced::{
     widget::{Row, row},
 };
 use sottomano_panel_nodes::{
-    gamepad_roster::GamepadRoster,
+    gamepad_steer_properties::ConnectedControllers,
     group_indicators::node_tree::{
         BusLink, CardedNode, DrawPlacement, GroupState, IndicatorState, NodeAction,
         NodeStateMessage, PanelItem, PanelNode, PinState, RestoredStates,
@@ -52,7 +52,7 @@ pub struct BluetoothAdapterRowFromParent<'parent> {
 
 #[derive(Clone, Copy)]
 pub struct BluetoothAdapterFromParent<'parent> {
-    pub gamepad_roster: &'parent LatestSourceValue<GamepadRoster>,
+    pub connected_controllers: &'parent LatestSourceValue<ConnectedControllers>,
     pub reconnects: &'parent ReconnectHistory,
     pub kernel_errors: &'parent LatestSourceValue<DeviceKernelErrors>,
     pub discovery: &'parent LatestSourceValue<Bluetooth>,
@@ -207,7 +207,7 @@ impl BluetoothAdapterGroup {
         let row_input = self.row_input(input);
         let peripheral_input = PeripheralRowFromParent {
             row_input,
-            gamepad_roster: input.gamepad_roster,
+            connected_controllers: input.connected_controllers,
             reconnects: input.reconnects,
         };
         let radio_row = shown(&self.radio.state).then(|| {
@@ -290,7 +290,7 @@ impl BluetoothAdapterGroup {
                 .map(|peripheral| {
                     let peripheral_input = PeripheralRowFromParent {
                         row_input: input,
-                        gamepad_roster: from_parent.gamepad_roster,
+                        connected_controllers: from_parent.connected_controllers,
                         reconnects: from_parent.reconnects,
                     };
                     peripheral.hover_card(config, clock, peripheral_input, &self.state)

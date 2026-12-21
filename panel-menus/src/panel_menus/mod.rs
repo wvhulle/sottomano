@@ -17,12 +17,8 @@ use sottomano_system_commands::compositor_rule_files::CompositorRulesFile;
 use sottomano_toml_config::{Config, SecretPaths};
 use sottomano_top_center_zone::{TopCenterZone, agenda_menu::AgendaMenu};
 use sottomano_top_end_zone::{
-    TopEndZone,
-    display_menu::DisplayMenu,
-    gaming_menu::{GamingMenu, gamepad_group::NetworkLinkReadings},
-    home_menu::HomeMenu,
-    media_menu::MediaMenu,
-    session_power_menu::SessionPowerMenu,
+    TopEndZone, display_menu::DisplayMenu, gaming_menu::GamingMenu, home_menu::HomeMenu,
+    media_menu::MediaMenu, session_power_menu::SessionPowerMenu,
 };
 use sottomano_top_start_zone::{
     TopStartZone, hardware_menu::HardwareMenu, network_menu::NetworkMenu, storage_menu::StorageMenu,
@@ -38,15 +34,6 @@ pub struct PanelMenus {
 }
 
 impl PanelMenus {
-    #[must_use]
-    pub fn network_links(&self) -> NetworkLinkReadings<'_> {
-        NetworkLinkReadings {
-            wifi: &self.top_start.network.wifi_adapters.discovery,
-            ethernet: &self.top_start.network.ethernet_ports.discovery,
-            kernel_errors: &self.top_start.network.bluetooth_adapters.kernel_errors,
-        }
-    }
-
     #[must_use]
     pub fn new(
         config: &Config,

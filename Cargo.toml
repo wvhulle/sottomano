@@ -194,11 +194,3 @@ opt-level = 2
 [profile.debugging]
 inherits = "dev"
 debug = 2
-
-[patch."https://codeberg.org/wvhulle/gamepad-steer"]
-iced_controller_diagram = { path = "../gamepad-steer/iced_controller_diagram" }
-gamepad-steer-proxy = { path = "../gamepad-steer/gamepad-steer-proxy" }
-gamepad-steer-playstation = { path = "../gamepad-steer/gamepad-steer-playstation" }
-gamepad-steer-nintendo = { path = "../gamepad-steer/gamepad-steer-nintendo" }
-gamepad-steer-xbox = { path = "../gamepad-steer/gamepad-steer-xbox" }
-gamepad-steer-steam = { path = "../gamepad-steer/gamepad-steer-steam" }

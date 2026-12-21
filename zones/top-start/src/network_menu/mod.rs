@@ -1,4 +1,6 @@
-use sottomano_panel_nodes::{gamepad_roster::GamepadRoster, group_indicators::node_tree::BusLink};
+use sottomano_panel_nodes::{
+    gamepad_steer_properties::ConnectedControllers, group_indicators::node_tree::BusLink,
+};
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
     hover_cards::{
@@ -79,7 +81,7 @@ impl NetworkMenu {
         key: &IndicatorKey,
         config: &Config,
         clock: Clock,
-        gamepad_roster: &LatestSourceValue<GamepadRoster>,
+        connected_controllers: &LatestSourceValue<ConnectedControllers>,
     ) -> Option<HoverCard> {
         let identity = &key.group;
         let row = NodeName::Named(key.name.clone());
@@ -97,7 +99,7 @@ impl NetworkMenu {
             }
             IndicatorGroupFamily::BluetoothAdapters => {
                 self.bluetooth_adapters
-                    .card(config, clock, identity, &row, gamepad_roster)
+                    .card(config, clock, identity, &row, connected_controllers)
             }
             IndicatorGroupFamily::Reachability => self.reachability.card(config, clock, &row),
             IndicatorGroupFamily::Tailnet => self.tailnet.card(config, clock, &row),

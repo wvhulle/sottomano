@@ -25,7 +25,6 @@ use crate::{
     },
     gaming_menu::{
         GamingMenu,
-        gamepad_group::NetworkLinkReadings,
         menu_routing::{GamingMenuFromParent, GamingMenuMessage},
     },
     home_menu::{HomeMenu, menu_routing::HomeMenuMessage},
@@ -57,7 +56,6 @@ pub enum TopEndMessage {
 #[derive(Clone, Copy)]
 pub struct TopEndFromParent<'parent> {
     pub handles: ZoneHandles<'parent>,
-    pub network_links: NetworkLinkReadings<'parent>,
     pub outputs: &'parent HashMap<String, OutputInfo>,
     pub desktop_entries: &'parent DesktopEntries,
     pub idle_chain: ResolvedIdleChain,
@@ -144,7 +142,6 @@ impl PanelNode for TopEndZone {
                             DrawPlacement::PanelItem,
                             GamingMenuFromParent {
                                 icon_catalog: handles.assets.icon_catalog,
-                                network_links: from_parent.network_links,
                             },
                             (),
                         )

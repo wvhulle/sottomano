@@ -1,13 +1,12 @@
 use gamepad_steer_proxy::{
     connected_gamepads::distinguishing_name, player_indicators::ControllerMarking,
 };
-use sottomano_surfaces::hover_cards::{hover_card_body::Section, value_cells::LabeledValue};
+use sottomano_surfaces::hover_cards::value_cells::LabeledValue;
 
 pub trait ControllerMarkingLabels {
     fn identity_ordinal(self) -> Option<u8>;
     fn alias_label(self, model_name: &str) -> Option<String>;
     fn player_indicators(self) -> impl Iterator<Item = LabeledValue>;
-    fn numbering_note(self) -> Option<Section>;
 }
 
 impl ControllerMarkingLabels for ControllerMarking<'_> {
@@ -43,17 +42,5 @@ impl ControllerMarkingLabels for ControllerMarking<'_> {
                 ),
             ]
         })
-    }
-
-    fn numbering_note(self) -> Option<Section> {
-        match self {
-            ControllerMarking::PlayerLights(_) => Some(Section::note(
-                "Player numbered by the kernel",
-                "Assigned in the order the controllers connected, and shown on the controller's \
-                 lights. Games may number players differently, for example by who presses a \
-                 button first.",
-            )),
-            ControllerMarking::PairedAlias(_) | ControllerMarking::IconOnly => None,
-        }
     }
 }

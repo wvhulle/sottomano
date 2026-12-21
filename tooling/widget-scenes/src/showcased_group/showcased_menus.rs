@@ -253,7 +253,7 @@ impl ShowcasedMenus {
                     config,
                     clock,
                     place,
-                    &menus.top_end.gaming.gamepad_group.gamepad_state.roster,
+                    &menus.top_end.gaming.gamepad_group.gamepad_state.controllers,
                     (),
                 )
                 .map(|message| {
@@ -293,7 +293,6 @@ impl ShowcasedMenus {
                     place,
                     GamingMenuFromParent {
                         icon_catalog: &self.icon_catalog,
-                        network_links: menus.network_links(),
                     },
                     (),
                 )
@@ -414,7 +413,7 @@ impl ShowcasedMenus {
                     config,
                     clock,
                     layout,
-                    &menus.top_end.gaming.gamepad_group.gamepad_state.roster,
+                    &menus.top_end.gaming.gamepad_group.gamepad_state.controllers,
                 ),
                 PanelMenusMessage::from,
             ),
@@ -443,7 +442,6 @@ impl ShowcasedMenus {
                     layout,
                     GamingMenuFromParent {
                         icon_catalog: &self.icon_catalog,
-                        network_links: menus.network_links(),
                     },
                 ),
                 PanelMenusMessage::from,
@@ -543,7 +541,7 @@ impl ShowcasedMenus {
                 key,
                 config,
                 clock,
-                &menus.top_end.gaming.gamepad_group.gamepad_state.roster,
+                &menus.top_end.gaming.gamepad_group.gamepad_state.controllers,
             ),
             GroupMenuTopic::Agenda => menus.top_center.agenda.card(
                 &menus.location,
@@ -559,12 +557,7 @@ impl ShowcasedMenus {
                     .media
                     .card(key, config, clock, &self.desktop_entries)
             }
-            GroupMenuTopic::Gaming => {
-                menus
-                    .top_end
-                    .gaming
-                    .card(menus.network_links(), key, config, clock)
-            }
+            GroupMenuTopic::Gaming => menus.top_end.gaming.card(key, config, clock),
             GroupMenuTopic::Home => menus
                 .top_end
                 .home

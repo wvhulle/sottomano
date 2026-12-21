@@ -211,7 +211,7 @@ impl CardedNode for UsbCableRow {
             from_parent.link.transport.usb_cable_role().map(|role| {
                 from_parent
                     .gamepad_state
-                    .roster
+                    .controllers
                     .titled_section("Connection", |_| SectionBody::from(&UsbCable { role }))
             })
         };

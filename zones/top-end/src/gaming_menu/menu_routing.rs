@@ -15,16 +15,13 @@ use sottomano_surfaces::{
 use sottomano_toml_config::Config;
 
 use super::{
-    GamingMenu,
-    gamepad_group::{GamepadMessage, NetworkLinkReadings},
-    steam_downloads_group::SteamDownloadsMessage,
+    GamingMenu, gamepad_group::GamepadMessage, steam_downloads_group::SteamDownloadsMessage,
     steam_games_group::SteamGamesMessage,
 };
 
 #[derive(Clone, Copy)]
 pub struct GamingMenuFromParent<'parent> {
     pub icon_catalog: &'parent IconCatalog,
-    pub network_links: NetworkLinkReadings<'parent>,
 }
 
 #[derive(Debug, Clone)]
@@ -37,17 +34,9 @@ pub enum GamingMenuMessage {
 
 impl GamingMenu {
     #[must_use]
-    pub fn card(
-        &self,
-        network_links: NetworkLinkReadings<'_>,
-        key: &IndicatorKey,
-        config: &Config,
-        clock: Clock,
-    ) -> Option<HoverCard> {
+    pub fn card(&self, key: &IndicatorKey, config: &Config, clock: Clock) -> Option<HoverCard> {
         match key.group.family {
-            IndicatorGroupFamily::Gamepad => {
-                self.gamepad_group.card(network_links, key, config, clock)
-            }
+            IndicatorGroupFamily::Gamepad => self.gamepad_group.card(key, config, clock),
             IndicatorGroupFamily::SteamDownloads => {
                 self.steam_downloads_group
                     .card(config, clock, &NodeName::Named(key.name.clone()))
@@ -87,7 +76,7 @@ impl PanelNode for GamingMenu {
         };
         let groups: Vec<Element<'node, GamingMenuMessage>> = [self
             .gamepad_group
-            .view(config, clock, place, from_parent.network_links, ())
+            .view(config, clock, place, (), ())
             .map(GamingMenuMessage::Gamepad)]
         .into_iter()
         .chain(downloads)
@@ -190,7 +179,7 @@ impl GamingMenu {
             Presence::Unlisted => Vec::new(),
         };
         self.gamepad_group
-            .cascade_groups(from_parent.network_links, config, clock, layout)
+            .cascade_groups(config, clock, layout)
             .into_iter()
             .map(|group| group.map(GamingMenuMessage::Gamepad))
             .chain(downloads)

@@ -10,7 +10,7 @@ use iced::{
     widget::{Column, Row},
 };
 use sottomano_panel_nodes::{
-    gamepad_roster::GamepadRoster,
+    gamepad_steer_properties::ConnectedControllers,
     group_indicators::node_tree::{
         BusLink, CascadeGroup, DrawPlacement, NodeAction, NodeStateMessage, PanelNode,
         RestoredStates,
@@ -188,10 +188,10 @@ impl BluetoothAdapters {
 
     fn adapter_input<'node>(
         &'node self,
-        gamepad_roster: &'node LatestSourceValue<GamepadRoster>,
+        connected_controllers: &'node LatestSourceValue<ConnectedControllers>,
     ) -> BluetoothAdapterFromParent<'node> {
         BluetoothAdapterFromParent {
-            gamepad_roster,
+            connected_controllers,
             reconnects: &self.reconnects,
             kernel_errors: &self.kernel_errors,
             discovery: &self.discovery,
@@ -204,7 +204,7 @@ impl BluetoothAdapters {
         config: &'node Config,
         clock: Clock,
         layout: MenuRowLayout,
-        gamepad_roster: &'node LatestSourceValue<GamepadRoster>,
+        connected_controllers: &'node LatestSourceValue<ConnectedControllers>,
     ) -> Vec<CascadeGroup<'node, BluetoothAdaptersMessage>> {
         self.adapters
             .iter()
@@ -216,14 +216,14 @@ impl BluetoothAdapters {
                         config,
                         clock,
                         DrawPlacement::MenuHeader(layout),
-                        self.adapter_input(gamepad_roster),
+                        self.adapter_input(connected_controllers),
                         (),
                     ),
                     rows: instance.rows_view(
                         config,
                         clock,
                         layout,
-                        self.adapter_input(gamepad_roster),
+                        self.adapter_input(connected_controllers),
                     ),
                 }
                 .map(move |message| {
@@ -240,20 +240,25 @@ impl BluetoothAdapters {
         clock: Clock,
         identity: &IndicatorGroupIdentity,
         row: &NodeName,
-        gamepad_roster: &LatestSourceValue<GamepadRoster>,
+        connected_controllers: &LatestSourceValue<ConnectedControllers>,
     ) -> Option<HoverCard> {
         self.adapters
             .values()
             .find(|adapter| adapter.state.identity == *identity)
             .and_then(|adapter| {
-                adapter.card(config, clock, row, self.adapter_input(gamepad_roster))
+                adapter.card(
+                    config,
+                    clock,
+                    row,
+                    self.adapter_input(connected_controllers),
+                )
             })
     }
 }
 
 impl PanelNode for BluetoothAdapters {
     type Message = BluetoothAdaptersMessage;
-    type FromParent<'parent> = &'parent LatestSourceValue<GamepadRoster>;
+    type FromParent<'parent> = &'parent LatestSourceValue<ConnectedControllers>;
     type ParentState<'parent> = ();
 
     fn view<'node>(
