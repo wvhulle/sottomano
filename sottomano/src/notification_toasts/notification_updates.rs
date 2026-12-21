@@ -32,11 +32,12 @@ pub(crate) fn alert_rescan_need(message: &Message) -> AlertRescanNeed {
         | Message::Interaction(ShellInteraction::Group(IndicatorGroupInteraction::GroupMenus(
             menu_message,
         ))) => menu_rescan_need(menu_message),
-        Message::Interaction(ShellInteraction::Popup(PopupMessage::HoverCard(_)))
+        Message::Interaction(
+            ShellInteraction::Popup(PopupMessage::HoverCard(_)) | ShellInteraction::PointerLeftSurface,
+        )
         | Message::Redraw
         | Message::HoverCardFadeElapsed
         | Message::HoverCardHideElapsed(_)
-        | Message::PointerLeft
         | Message::SurfacePressed(_)
         | Message::TypingUnderCards(_) => AlertRescanNeed::Skips,
         _ => AlertRescanNeed::Rescans,

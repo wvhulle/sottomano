@@ -8,8 +8,8 @@ use sottomano_surfaces::{
 use sottomano_system_readings::desktop_windows_apps::desktop_entry_changes;
 
 use crate::{
-    desktop_panels::panel_slot_drag::ShellDrag, desktop_shell::DesktopShell,
-    screen_outputs::monitor_surfaces::SurfaceRole, shell_message::Message,
+    desktop_shell::DesktopShell, screen_outputs::monitor_surfaces::SurfaceRole,
+    shell_message::Message,
 };
 
 impl<Backend: CompositorBackend> DesktopShell<Backend> {
@@ -76,10 +76,6 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
             }
             Message::BusPeerLeft(peer_name) => self.forget_bus_peer(peer_name),
             Message::WindowClosed(window) => self.forget_window(window),
-            Message::PointerLeft => {
-                self.pointer_drag = ShellDrag::Idle;
-                self.leave_popups()
-            }
             Message::SurfacePressed(surface) => {
                 let on_toast = self
                     .surfaces

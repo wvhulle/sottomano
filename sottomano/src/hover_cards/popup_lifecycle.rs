@@ -79,6 +79,13 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
                 tracing::trace!(target: HOVER_LOG_TARGET, message = ?unanchored, "dropped: reached the shell without its surface and screen edge");
                 Task::none()
             }
+            pointer_crossing @ (HoverCardMessage::EnterPopup(_)
+            | HoverCardMessage::ExitPopup(_)) => {
+                tracing::trace!(target: HOVER_LOG_TARGET, message = ?pointer_crossing, "pointer crossed a popup edge");
+                self.hover_card
+                    .update(pointer_crossing, self.clock.instant)
+                    .map_or_else(Task::none, hide_popup_at)
+            }
             other => self
                 .hover_card
                 .update(other, self.clock.instant)
@@ -266,6 +273,7 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
 
     #[tracing::instrument(level = "trace", skip_all)]
     pub fn leave_popups(&mut self) -> Task<Message> {
+        tracing::trace!(target: HOVER_LOG_TARGET, "pointer left the surface");
         Task::batch(
             self.hover_card
                 .leave_after_grace(self.clock.instant)
@@ -307,6 +315,7 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
     #[tracing::instrument(level = "trace", skip_all)]
     pub fn leave_popup_after_grace(&mut self, kind: PopupKind) -> Task<Message> {
         let now = self.clock.instant;
+        tracing::trace!(target: HOVER_LOG_TARGET, ?kind, "hide grace elapsed");
         match kind {
             PopupKind::Tooltip => {
                 let departing = self

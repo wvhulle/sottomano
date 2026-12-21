@@ -9,7 +9,13 @@ use corredo::{
     popovers::{IconColumn, MenuRowLayout},
     theming::text_color,
 };
-use iced::{Color, Element, Length, Task, task::Handle, theme::Style, widget::Space, window::Id};
+use iced::{
+    Color, Element, Length, Task,
+    task::Handle,
+    theme::Style,
+    widget::{Space, mouse_area},
+    window::Id,
+};
 use sottomano_app_integration::{
     browser::firefox::firefox_tabs::FirefoxTabs,
     terminal::{WindowProcesses, pairing_worker_runs::WindowPairing, shell_label::ShellReports},
@@ -317,7 +323,9 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
                 output,
                 role: SurfaceRole::Panel,
                 ..
-            }) => self.monitor_layout(window, output),
+            }) => mouse_area(self.monitor_layout(window, output))
+                .on_exit(ShellInteraction::PointerLeftSurface)
+                .into(),
             Some(Surface {
                 output,
                 role: SurfaceRole::NotificationToasts,

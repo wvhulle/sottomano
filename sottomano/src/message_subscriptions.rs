@@ -93,7 +93,6 @@ pub fn subscription<Backend: CompositorBackend>(
         bus_subscriptions(state),
         close_events().map(Message::WindowClosed),
         listen_with(|event, _status, window| match event {
-            iced::Event::Mouse(Event::CursorLeft) => Some(Message::PointerLeft),
             iced::Event::Mouse(Event::ButtonPressed(_)) => Some(Message::SurfacePressed(window)),
             iced::Event::Keyboard(KeyboardEvent::KeyPressed {
                 key: Key::Named(Named::Escape),

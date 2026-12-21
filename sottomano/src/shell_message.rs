@@ -74,7 +74,6 @@ pub enum Message {
     ShellIntegration(ShellIntegrationEvent),
     Redraw,
     WindowClosed(Id),
-    PointerLeft,
     SurfacePressed(Id),
     MenuHintModifiers(HintModifiers),
     HintLetterPressed(HintLetterPress),
@@ -177,6 +176,7 @@ pub enum ShellInteraction {
     Popup(PopupMessage),
     Notification(NotificationMessage),
     DismissPressed,
+    PointerLeftSurface,
     SidebarWidthChanged {
         window: Id,
         width: f32,

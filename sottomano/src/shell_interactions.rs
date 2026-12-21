@@ -18,6 +18,7 @@ use sottomano_surfaces::{
 };
 
 use crate::{
+    desktop_panels::panel_slot_drag::ShellDrag,
     desktop_shell::DesktopShell,
     shell_message::{Message, ShellInteraction},
 };
@@ -37,6 +38,10 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
             ShellInteraction::Popup(popup_message) => self.update_popup(popup_message),
             ShellInteraction::Notification(notification) => self.update_notification(notification),
             ShellInteraction::DismissPressed => self.collapse_groups_when_auto_collapsing(),
+            ShellInteraction::PointerLeftSurface => {
+                self.pointer_drag = ShellDrag::Idle;
+                self.leave_popups()
+            }
             ShellInteraction::SidebarWidthChanged { window, width } => {
                 self.update_sidebar_width(window, width)
             }
