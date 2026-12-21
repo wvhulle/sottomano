@@ -17,7 +17,7 @@ use super::{MenuRowLook, RowHoverReaction, SatelliteReach};
 use crate::popovers::CascadeDirection;
 
 const TRAIL_STEP_PX: f32 = 4.0;
-const AIM_SLOPE: f32 = 2.0;
+const AIM_SLOPE: f32 = 4.0;
 
 pub(super) struct PointerTrackedRow<'view, Message> {
     pub(super) body: Element<'view, Message>,

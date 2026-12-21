@@ -10,8 +10,8 @@ use super::{
 use crate::{
     drag_reorder::ListEndCorners,
     popovers::{
-        CascadeDirection, NotchRowAnchor, NotchedPanel, NotchedPanelRegions, PublishedRegions,
-        SatelliteRole,
+        CascadeDirection, NestedMenuAction, NotchRowAnchor, NotchedPanel, NotchedPanelRegions,
+        PublishedRegions, SatelliteRole,
         menu_row::{IconColumn, RowHoverReaction, SatelliteReach},
     },
     transitions::ExpansionState,
@@ -63,6 +63,21 @@ where
         }
     }
 
+    fn item_hover_reaction(
+        &self,
+        satellite_reach: SatelliteReach,
+        ancestors: &[SubmenuKey],
+    ) -> RowHoverReaction<Message> {
+        match satellite_reach {
+            SatelliteReach::Open(_) => RowHoverReaction::Reveals {
+                reveal: (self.on_action)(NestedMenuAction::Opened(ancestors.to_vec())),
+                satellite_reach,
+                reveal_delay: self.chrome.style.reveal_delay,
+            },
+            SatelliteReach::Closed => RowHoverReaction::Highlights,
+        }
+    }
+
     pub(super) fn cascading_panel(
         &self,
         entries: Vec<MenuEntry<'view, SubmenuKey, Message>>,
@@ -71,6 +86,7 @@ where
         let entries = without_redundant_dividers(entries);
         let corners = ListEndCorners::new(entries.len(), self.chrome.style.frame_corners());
         let satellite_reach = self.satellite_reach(&entries);
+        let item_hover_reaction = self.item_hover_reaction(satellite_reach, ancestors);
         let caret_column = match self.chrome.orientation.direction {
             CascadeDirection::Leftward
                 if entries
@@ -122,7 +138,7 @@ where
                                 emphasis,
                                 leading,
                                 trailing: Vec::new(),
-                                hover_reaction: RowHoverReaction::Highlights,
+                                hover_reaction: item_hover_reaction.clone(),
                             },
                             row_corners,
                         ))

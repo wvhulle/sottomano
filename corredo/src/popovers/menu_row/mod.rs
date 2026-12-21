@@ -364,6 +364,7 @@ pub(crate) enum SatelliteReach {
     Closed,
 }
 
+#[derive(Clone)]
 pub(crate) enum RowHoverReaction<Message> {
     Highlights,
     Reveals {
