@@ -28,6 +28,15 @@
         (inputs.rust-overlay.lib.mkRustBin { } toolchainPkgs).fromRustupToolchainFile ../rust-toolchain.toml
       );
 
+      dylintToolkit = inputs.dylint-nix.lib.mkDylintToolkit pkgs;
+
+      kannaLintLibrary = dylintToolkit.buildDylintLibrary {
+        src = inputs.kanna;
+        pattern = "lints";
+      };
+
+      cargoDylint = dylintToolkit.cargoDylint { libraries = [ kannaLintLibrary ]; };
+
       workspaceMemberDirectories =
         map (member: ../. + "/${member}")
           (lib.importTOML ../Cargo.toml).workspace.members;
@@ -185,6 +194,8 @@
           inherit
             rustToolchain
             craneLib
+            dylintToolkit
+            cargoDylint
             commonArgs
             shellArgs
             showcaseArgs

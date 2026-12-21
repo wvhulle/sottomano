@@ -39,6 +39,12 @@ edition = "2024"
 license = "GPL-3.0-or-later"
 version = "0.2.1"
 
+[workspace.metadata.dylint]
+libraries = [{ git = "https://codeberg.org/wvhulle/kanna", pattern = "lints" }]
+
+[workspace.lints.rust]
+unexpected_cfgs = { level = "warn", check-cfg = ["cfg(dylint_lib, values(any()))"] }
+
 [workspace.lints.clippy]
 absolute_paths = "warn"
 disallowed_methods = "deny"

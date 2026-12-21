@@ -32,6 +32,18 @@
       url = "git+https://codeberg.org/wvhulle/niri-hm?ref=main";
       inputs.nixpkgs.follows = "nixpkgs";
     };
+    kanna = {
+      url = "git+https://codeberg.org/wvhulle/kanna";
+      flake = false;
+    };
+    dylint-nix = {
+      url = "git+https://codeberg.org/wvhulle/dylint-nix";
+      inputs = {
+        nixpkgs.follows = "nixpkgs";
+        crane.follows = "crane";
+        rust-overlay.follows = "rust-overlay";
+      };
+    };
     umbra = {
       url = "git+https://codeberg.org/wvhulle/umbra";
       inputs.nixpkgs.follows = "nixpkgs";

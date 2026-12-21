@@ -98,6 +98,50 @@
         "type": "github"
       }
     },
+    "dylint": {
+      "flake": false,
+      "locked": {
+        "lastModified": 1797937668,
+        "narHash": "sha256-R2QVC2rTACMipLFSHX8WGzPvGPeMRlo2G1cOEf7RF8I=",
+        "owner": "wvhulle",
+        "repo": "dylint",
+        "rev": "8c9d7ed5530f9549631016096cf8ef0ad8a24c03",
+        "type": "github"
+      },
+      "original": {
+        "owner": "wvhulle",
+        "ref": "nix-packaging",
+        "repo": "dylint",
+        "type": "github"
+      }
+    },
+    "dylint-nix": {
+      "inputs": {
+        "crane": [
+          "crane"
+        ],
+        "dylint": "dylint",
+        "nixpkgs": [
+          "nixpkgs"
+        ],
+        "rust-overlay": [
+          "rust-overlay"
+        ]
+      },
+      "locked": {
+        "lastModified": 1797937833,
+        "narHash": "sha256-J/gVgqkuV1pvN+NsJLWicuicsH9pljq/nAIL8qfTz3U=",
+        "ref": "refs/heads/main",
+        "rev": "99d5242ddaabd4d7177bc9c29654cfb55def6566",
+        "revCount": 4,
+        "type": "git",
+        "url": "https://codeberg.org/wvhulle/dylint-nix"
+      },
+      "original": {
+        "type": "git",
+        "url": "https://codeberg.org/wvhulle/dylint-nix"
+      }
+    },
     "firefox-gnome-theme": {
       "flake": false,
       "locked": {
@@ -275,6 +319,22 @@
         "type": "github"
       }
     },
+    "kanna": {
+      "flake": false,
+      "locked": {
+        "lastModified": 1797888711,
+        "narHash": "sha256-Mxkbkf6/i6JEYcjiFg5nN4i454INfaWC8Z3bUisK2Ng=",
+        "ref": "refs/heads/main",
+        "rev": "58eb9ea676950fcf15060490cfd6a6734ddf6fc4",
+        "revCount": 28,
+        "type": "git",
+        "url": "https://codeberg.org/wvhulle/kanna"
+      },
+      "original": {
+        "type": "git",
+        "url": "https://codeberg.org/wvhulle/kanna"
+      }
+    },
     "niri-hm": {
       "inputs": {
         "nixpkgs": [
@@ -358,9 +418,11 @@
     "root": {
       "inputs": {
         "crane": "crane",
+        "dylint-nix": "dylint-nix",
         "flake-parts": "flake-parts",
         "git-hooks": "git-hooks",
         "import-tree": "import-tree",
+        "kanna": "kanna",
         "niri-hm": "niri-hm",
         "nixpkgs": "nixpkgs",
         "rust-overlay": "rust-overlay",
