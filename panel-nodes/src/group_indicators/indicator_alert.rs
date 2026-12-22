@@ -15,8 +15,9 @@ use sottomano_surfaces::{
     },
     shell_theme::status_look::StatusLook,
 };
-use sottomano_system_readings::ai_usage_spend::usage_quota::{
-    CRITICAL_USED_PERCENT, FULL_PERCENT, Quota,
+use sottomano_system_readings::{
+    ai_usage_spend::usage_quota::{CRITICAL_USED_PERCENT, FULL_PERCENT, Quota},
+    desktop_notifications::spec_hints::SoundRequest,
 };
 use sottomano_toml_config::severity::{Crossing, Severity, SeverityLimits};
 
@@ -53,9 +54,14 @@ impl<Message: Clone> DeclaredToasts<Message> {
             StateToast::NeverNotify if !self.limit_lines.is_empty() => name.to_owned(),
             StateToast::NeverNotify => return Vec::new(),
         };
+        let sound_request = match &self.alerts.state_toast {
+            StateToast::NotifyFromSeverity(severity_toast) => severity_toast.sound.clone(),
+            StateToast::NeverNotify => SoundRequest::Unspecified,
+        };
         vec![AlertLine {
             title,
             limits: self.limit_lines.clone(),
+            sound_request,
             watch,
             indicator,
         }]

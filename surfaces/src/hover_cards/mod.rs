@@ -20,6 +20,7 @@ pub mod vendor_logo;
 use std::borrow::Cow;
 
 use iced::{Rectangle, window::Id};
+use sottomano_system_commands::desktop_notifications::alert_sound_policy::SoundChoice;
 use sottomano_toml_config::screen_edges::Position;
 
 pub use crate::hover_cards::{
@@ -220,4 +221,5 @@ pub enum PopupMessage {
         current: AlertWatch,
     },
     TogglePanelPin(IndicatorKey),
+    PreviewSound(SoundChoice),
 }

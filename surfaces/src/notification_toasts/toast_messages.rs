@@ -1,4 +1,5 @@
 use iced::Rectangle;
+use sottomano_system_commands::desktop_notifications::alert_sound_policy::SoundChoice;
 use sottomano_system_readings::desktop_notifications::{
     freedesktop_notification_server::NotificationSignals,
     notification_data::{NotificationData, NotificationId, ServerEvent},
@@ -32,6 +33,7 @@ pub enum NotificationMessage {
     Lifecycle(ToastLifecycleMessage),
     Preference(ToastPreferenceMessage),
     QuietPhaseChanged(QuietPhase),
+    PreviewSound(SoundChoice),
 }
 
 #[derive(Debug, Clone, Copy)]

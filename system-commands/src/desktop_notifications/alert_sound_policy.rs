@@ -1,4 +1,4 @@
-use std::path::PathBuf;
+use std::{fmt, path::PathBuf};
 
 use sottomano_system_readings::desktop_notifications::{
     notification_data::NotificationData, spec_hints::SoundRequest,
@@ -25,19 +25,53 @@ pub enum SoundChoice {
     Unplayable(UnplayableSound),
 }
 
+impl fmt::Display for UnplayableSound {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            UnplayableSound::ThemeSoundMissing {
+                sound_name,
+                theme_name,
+            } => write!(formatter, "{sound_name} missing from {theme_name}"),
+            UnplayableSound::SoundFileMissing(sound_file) => {
+                write!(formatter, "{} missing", sound_file.display())
+            }
+        }
+    }
+}
+
+impl fmt::Display for SoundChoice {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            SoundChoice::Silent => formatter.write_str("silent"),
+            SoundChoice::Play(sound_file) => match sound_file.file_stem() {
+                Some(sound_stem) => write!(formatter, "{}", sound_stem.display()),
+                None => write!(formatter, "{}", sound_file.display()),
+            },
+            SoundChoice::Unplayable(unplayable) => write!(formatter, "{unplayable}"),
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ToastActions {
+    Actionless,
+    Actionable,
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ToastSlot {
     Vacant,
     Occupied { shown_severity: Severity },
 }
 
-fn urgency_chime(data: &NotificationData) -> UrgencyChime {
-    match data.severity {
-        Severity::Critical => UrgencyChime::Critical,
-        Severity::Warning => UrgencyChime::Warning,
-        Severity::Normal if !data.actions.is_empty() => UrgencyChime::Question,
-        Severity::Normal | Severity::Good => UrgencyChime::Plain,
-        Severity::Quiet => UrgencyChime::Quiet,
+#[must_use]
+pub fn urgency_chime(severity: Severity, actions: ToastActions) -> UrgencyChime {
+    match (severity, actions) {
+        (Severity::Critical, _) => UrgencyChime::Critical,
+        (Severity::Warning, _) => UrgencyChime::Warning,
+        (Severity::Normal, ToastActions::Actionable) => UrgencyChime::Question,
+        (Severity::Normal, ToastActions::Actionless) | (Severity::Good, _) => UrgencyChime::Plain,
+        (Severity::Quiet, _) => UrgencyChime::Quiet,
     }
 }
 
@@ -89,11 +123,29 @@ pub fn sound_choice(
     {
         return SoundChoice::Silent;
     }
-    requested_sound(&data.sound_request, palette)
-        .or_else(|| category_sound(&data.category, palette))
-        .unwrap_or_else(|| {
-            SoundChoice::Play(palette.urgency_file(urgency_chime(data)).to_path_buf())
-        })
+    let actions = if data.actions.is_empty() {
+        ToastActions::Actionless
+    } else {
+        ToastActions::Actionable
+    };
+    unshown_sound_choice(
+        &data.sound_request,
+        &data.category,
+        urgency_chime(data.severity, actions),
+        palette,
+    )
+}
+
+#[must_use]
+pub fn unshown_sound_choice(
+    sound_request: &SoundRequest,
+    category: &NotificationCategory,
+    chime: UrgencyChime,
+    palette: &ToastSoundPalette,
+) -> SoundChoice {
+    requested_sound(sound_request, palette)
+        .or_else(|| category_sound(category, palette))
+        .unwrap_or_else(|| SoundChoice::Play(palette.urgency_file(chime).to_path_buf()))
 }
 
 #[cfg(test)]
@@ -188,6 +240,22 @@ mod tests {
             &palette,
         );
         assert_eq!(played_sound_name(&finished).as_deref(), Some("bell"));
+    }
+
+    #[test]
+    fn a_critical_state_alert_and_a_warning_one_ring_their_urgency_chimes() {
+        let palette = palette("state-alert", &BTreeMap::new());
+        let chime_for = |severity| {
+            unshown_sound_choice(
+                &SoundRequest::Unspecified,
+                &NotificationCategory::Unspecified,
+                urgency_chime(severity, ToastActions::Actionless),
+                &palette,
+            )
+        };
+        assert_eq!(chime_for(Severity::Critical).to_string(), "dialog-warning");
+        assert_eq!(chime_for(Severity::Warning).to_string(), "dialog-warning");
+        assert_eq!(chime_for(Severity::Quiet).to_string(), "dialog-information");
     }
 
     #[test]

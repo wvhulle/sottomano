@@ -42,6 +42,14 @@ pub fn arrival_chime(
     }
 }
 
+pub(super) fn preview_sound<Routed: ToastLayerHost>(sound_choice: SoundChoice) -> Task<Routed> {
+    Task::future(alert_sound_player::play(
+        sound_choice,
+        "sound preview".to_owned(),
+    ))
+    .discard()
+}
+
 pub(super) fn ring_chime<Routed: ToastLayerHost>(chime: Chime) -> Task<Routed> {
     match chime {
         Chime::Awaiting {

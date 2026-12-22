@@ -14,6 +14,7 @@ use sottomano_panel_nodes::{
 use sottomano_surfaces::{
     background_runtime::background_work::{compositor_request, copy_to_clipboard},
     hover_cards::PopupMessage,
+    notification_toasts::toast_messages::NotificationMessage,
     workspace_switcher::{WorkspacesMessage, switcher_state::WorkspaceSwitcherMessage},
 };
 
@@ -82,6 +83,9 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
                     NodeTarget::Row(indicator),
                     NodeStateChange::SetWatch(current.toggled()),
                 )))
+            }
+            PopupMessage::PreviewSound(sound_choice) => {
+                self.update_notification(NotificationMessage::PreviewSound(sound_choice))
             }
             PopupMessage::TogglePanelPin(indicator) => {
                 self.update_panel_menus(PanelMenusMessage::Shared(NodeStateMessage::Addressed(

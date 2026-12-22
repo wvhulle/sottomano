@@ -32,7 +32,7 @@ use toast_action_invocation::DesktopWindows;
 use super::{
     DEFAULT_ACTION, HoveredToast, NotificationLayer, SignalConnection, ToastAdmission,
     toast_card::toast_card_icons::{self, CardIcons},
-    toast_chimes::{Chime, arrival_chime, ring_chime},
+    toast_chimes::{Chime, arrival_chime, preview_sound, ring_chime},
     toast_lifecycle::{
         BodyClick, CardStart, EventSource, ExitPace, Notification, ToastContent, ToastKind,
         ToastPresence,
@@ -112,6 +112,7 @@ impl<Routed: ToastLayerHost> NotificationLayer<Routed> {
             NotificationMessage::QuietPhaseChanged(quiet_phase) => {
                 self.change_quiet_phase(quiet_phase, placement, window_processes, config, clock)
             }
+            NotificationMessage::PreviewSound(sound_choice) => preview_sound(sound_choice),
         };
         Task::batch([handled, self.release_orphaned_keyboard()])
     }

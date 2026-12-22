@@ -19,6 +19,7 @@ use super::{
     notification_settings_group::{
         NotificationSettingsFromParent, NotificationSettingsGroup, NotificationSettingsMessage,
     },
+    notification_sounds_group::NotificationSoundsMessage,
     panel_settings_group::{PanelSettingsGroup, PanelSettingsMessage},
     screen_edge_group::{ScreenEdgeGroup, ScreenEdgeMessage},
     sidebar_settings_group::{SidebarSettingsGroup, SidebarSettingsMessage},
@@ -33,6 +34,7 @@ pub enum SettingsMenuMessage {
     WindowListSettings(WindowListSettingsMessage),
     SidebarSettings(SidebarSettingsMessage),
     NotificationSettings(NotificationSettingsMessage),
+    NotificationSounds(NotificationSoundsMessage),
     TooltipSettings(TooltipSettingsMessage),
     CompositorStyling(CompositorStylingMessage),
     ScreenEdge(ScreenEdgeMessage),
@@ -102,6 +104,10 @@ impl PanelNode for SettingsMenu {
                 .notification_settings_group
                 .update(message, config, clock, ())
                 .map(SettingsMenuMessage::NotificationSettings),
+            SettingsMenuMessage::NotificationSounds(message) => self
+                .notification_sounds_group
+                .update(message, config, clock, ())
+                .map(SettingsMenuMessage::NotificationSounds),
             SettingsMenuMessage::TooltipSettings(message) => self
                 .tooltip_settings_group
                 .update(message, config, clock, ())
@@ -135,6 +141,9 @@ impl PanelNode for SettingsMenu {
                         SettingsMenuMessage::NotificationSettings(
                             NotificationSettingsMessage::State(restore()),
                         ),
+                        SettingsMenuMessage::NotificationSounds(NotificationSoundsMessage::State(
+                            restore(),
+                        )),
                         SettingsMenuMessage::TooltipSettings(TooltipSettingsMessage::State(
                             restore(),
                         )),
@@ -175,6 +184,9 @@ impl PanelNode for SettingsMenu {
             self.notification_settings_group
                 .subscription(config, ())
                 .map(SettingsMenuMessage::NotificationSettings),
+            self.notification_sounds_group
+                .subscription(config, ())
+                .map(SettingsMenuMessage::NotificationSounds),
             self.tooltip_settings_group
                 .subscription(config, ())
                 .map(SettingsMenuMessage::TooltipSettings),
@@ -307,6 +319,22 @@ impl SettingsMenu {
                 ),
             }
             .map(SettingsMenuMessage::NotificationSettings),
+        ))
+        .chain(iter::once(
+            CascadeGroup {
+                identity: self.notification_sounds_group.state.identity.clone(),
+                header: self.notification_sounds_group.view(
+                    config,
+                    clock,
+                    DrawPlacement::MenuHeader(layout),
+                    (),
+                    (),
+                ),
+                rows: self
+                    .notification_sounds_group
+                    .rows_view(config, clock, layout),
+            }
+            .map(SettingsMenuMessage::NotificationSounds),
         ))
         .chain(iter::once(
             CascadeGroup {

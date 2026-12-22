@@ -1,5 +1,6 @@
 use std::{
     collections::BTreeMap,
+    fmt,
     path::{Path, PathBuf},
 };
 
@@ -16,6 +17,42 @@ pub enum UrgencyChime {
     Question,
     Plain,
     Quiet,
+}
+
+impl fmt::Display for UrgencyChime {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter.write_str(urgency_setting(*self))
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum SoundVariant {
+    Urgency(UrgencyChime),
+    Category(NotificationCategory),
+}
+
+impl SoundVariant {
+    pub fn all_variants() -> impl Iterator<Item = SoundVariant> {
+        [
+            UrgencyChime::Critical,
+            UrgencyChime::Warning,
+            UrgencyChime::Question,
+            UrgencyChime::Plain,
+            UrgencyChime::Quiet,
+        ]
+        .into_iter()
+        .map(SoundVariant::Urgency)
+        .chain(NotificationCategory::all_named().map(SoundVariant::Category))
+    }
+}
+
+impl fmt::Display for SoundVariant {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            SoundVariant::Urgency(urgency) => write!(formatter, "{urgency}"),
+            SoundVariant::Category(category) => write!(formatter, "{category}"),
+        }
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]

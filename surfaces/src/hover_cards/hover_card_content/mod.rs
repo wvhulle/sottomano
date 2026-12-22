@@ -17,11 +17,11 @@ use iced::{
     Color, Element, Length, Padding, Pixels,
     alignment::Vertical,
     border::Radius,
-    widget::{Column, Space, Text, column, container, row, text, text::Wrapping},
+    widget::{Column, Space, Text, container, row, text, text::Wrapping},
 };
 use sottomano_toml_config::{Config, screen_edges::Position};
 
-use self::attached_panel::recessed_block;
+use self::attached_panel::SunkenJoin;
 use crate::{
     background_runtime::clock::Clock,
     glyph_icons::icon_glyph::IconGlyph,
@@ -172,15 +172,19 @@ impl<'card> HoverCardContent<'card> {
             return equal_width_column(framed_blocks).into();
         }
         if framed_blocks.is_empty() {
-            return recessed_block(self.attached_content(), frame, frame.corner_radius());
+            return self.sunken_stack(SunkenJoin::Alone, frame);
         }
         let framed_column = equal_width_column(framed_blocks);
-        let attached_panel = self.attached_panel(self.attached_content(), frame);
         match self.block_order {
-            CardBlockOrder::TitleOnTop => column![framed_column, attached_panel],
-            CardBlockOrder::GesturesOnTop => column![attached_panel, framed_column],
+            CardBlockOrder::TitleOnTop => equal_width_column([
+                framed_column.into(),
+                self.sunken_stack(SunkenJoin::BelowContent, frame),
+            ]),
+            CardBlockOrder::GesturesOnTop => equal_width_column([
+                self.sunken_stack(SunkenJoin::AboveContent, frame),
+                framed_column.into(),
+            ]),
         }
-        .width(Length::Shrink)
         .into()
     }
 

@@ -58,6 +58,7 @@ pub const fn family_topic(family: IndicatorGroupFamily) -> GroupMenuTopic {
         | IndicatorGroupFamily::LauncherSettings
         | IndicatorGroupFamily::CompositorStyling
         | IndicatorGroupFamily::NotificationSettings
+        | IndicatorGroupFamily::NotificationSounds
         | IndicatorGroupFamily::PanelSettings
         | IndicatorGroupFamily::ScreenEdge
         | IndicatorGroupFamily::TooltipSettings

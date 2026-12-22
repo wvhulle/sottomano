@@ -1,6 +1,7 @@
 use std::borrow::Cow;
 
 use diesel::{deserialize::FromSqlRow, expression::AsExpression, sql_types::Text};
+use sottomano_system_readings::desktop_notifications::spec_hints::SoundRequest;
 use sottomano_toml_config::severity::Severity;
 
 use super::Section;
@@ -111,6 +112,7 @@ pub struct LimitLine {
 pub struct AlertLine {
     pub title: String,
     pub limits: Vec<LimitLine>,
+    pub sound_request: SoundRequest,
     pub watch: AlertWatch,
     pub indicator: IndicatorKey,
 }
