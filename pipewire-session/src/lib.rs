@@ -25,8 +25,10 @@ use pipewire::{
     channel::{Receiver as CommandReceiver, Sender as CommandSender, channel as command_channel},
     context::ContextRc,
     core::{CoreRc, Info as CoreInfo, PW_ID_CORE},
+    keys,
     loop_::Timeout,
     main_loop::MainLoopRc,
+    properties::properties,
     registry::RegistryRc,
 };
 use tokio::sync::{
@@ -56,6 +58,7 @@ pub use self::{
 };
 
 const DEFAULT_REMOTE: &str = "pipewire-0";
+const APPLICATION_ID: &str = "sottomano";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 enum Direction {
@@ -299,7 +302,12 @@ struct PipewireConnection {
 impl PipewireConnection {
     fn open() -> Result<Self, pipewire::Error> {
         let main_loop = MainLoopRc::new(None)?;
-        let core = ContextRc::new(&main_loop, None)?.connect_rc(None)?;
+        let client_identity = properties! {
+            *keys::APP_NAME => "Sottomano",
+            *keys::APP_ID => APPLICATION_ID,
+            *keys::APP_ICON_NAME => APPLICATION_ID,
+        };
+        let core = ContextRc::new(&main_loop, Some(client_identity))?.connect_rc(None)?;
         let registry = core.get_registry_rc()?;
         Ok(Self {
             main_loop,

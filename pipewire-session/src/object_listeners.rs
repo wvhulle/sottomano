@@ -30,8 +30,8 @@ use super::{
 };
 
 pub(crate) struct Bound<Proxy, Listener> {
-    pub(crate) proxy: Proxy,
     _listener: Listener,
+    pub(crate) proxy: Proxy,
 }
 
 #[derive(Default)]

@@ -44,6 +44,7 @@ in
             postInstall = ''
               mkdir -p $out/libexec
               mv $out/bin/sottomano $out/libexec/sottomano
+              install -Dm644 ${../../logo.svg} $out/share/icons/hicolor/scalable/apps/sottomano.svg
               makeWrapper $out/libexec/sottomano $out/bin/sottomano \
                 ${allocatorWrapperFlags} \
                 --prefix PATH : ${gsettingsRuntime.binPath} \

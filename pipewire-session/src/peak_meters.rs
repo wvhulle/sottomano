@@ -57,6 +57,13 @@ fn stream_name(direction: Direction) -> &'static str {
     }
 }
 
+fn stream_description(direction: Direction) -> &'static str {
+    match direction {
+        Direction::Output => "Sottomano output level meter",
+        Direction::Input => "Sottomano input level meter",
+    }
+}
+
 fn remedy(direction: Direction) -> &'static str {
     match direction {
         Direction::Output => {
@@ -78,8 +85,8 @@ pub enum MeterError {
 }
 
 pub(crate) struct Meter {
-    _stream: StreamRc,
     _listener: StreamListener<Capture>,
+    _stream: StreamRc,
 }
 
 pub(crate) fn attach(core: &CoreRc, events: &SessionEvents) -> Vec<Meter> {
@@ -175,6 +182,8 @@ fn capture(
         *keys::MEDIA_TYPE => "Audio",
         *keys::MEDIA_CATEGORY => "Capture",
         *keys::NODE_PASSIVE => "true",
+        *keys::NODE_NAME => stream_name(direction),
+        *keys::NODE_DESCRIPTION => stream_description(direction),
     };
     if direction == Direction::Output {
         props.insert(*keys::STREAM_CAPTURE_SINK, "true");

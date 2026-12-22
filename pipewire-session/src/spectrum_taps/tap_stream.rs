@@ -44,8 +44,8 @@ pub(crate) enum SpectrumStreamError {
 }
 
 pub(crate) struct SpectrumStream {
-    _stream: StreamRc,
     _listener: StreamListener<SpectrumAnalysis>,
+    _stream: StreamRc,
 }
 
 struct SpectrumAnalysis {
@@ -118,7 +118,12 @@ pub(crate) fn open_spectrum_stream(
         *keys::NODE_DONT_RECONNECT => "true",
         "node.dont-fallback" => "true",
         "node.dont-move" => "true",
+        *keys::NODE_NAME => STREAM_NAME,
     };
+    props.insert(
+        *keys::NODE_DESCRIPTION,
+        format!("Sottomano spectrum of process {}", target.process),
+    );
     props.insert("target.object", target.serial.to_string());
 
     let stream = StreamRc::new(core.clone(), STREAM_NAME, props)?;
