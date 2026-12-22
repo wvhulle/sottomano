@@ -53,6 +53,7 @@ pub(crate) enum LoopMessage {
     SyncDone(AsyncSeq),
     DeviceParamsChanged(GlobalId),
     Commanded(Command),
+    DaemonGone,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -108,7 +109,9 @@ impl PipewireDriver {
             LoopMessage::Commanded(Command::TapSpectra(spectrum_targets)) => {
                 self.spectrum_taps.reconcile(spectrum_targets);
             }
-            LoopMessage::Commanded(Command::Stop) => return LoopFlow::Stop,
+            LoopMessage::Commanded(Command::Stop) | LoopMessage::DaemonGone => {
+                return LoopFlow::Stop;
+            }
         }
         LoopFlow::Continue
     }

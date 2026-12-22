@@ -11,13 +11,20 @@ mod peak_meters;
 mod session_driver;
 mod spectrum_taps;
 
-use std::{env, fmt, io, path::PathBuf, sync::mpsc::channel as loop_channel, thread};
+use std::{
+    env, fmt, io,
+    path::PathBuf,
+    pin::Pin,
+    sync::mpsc::channel as loop_channel,
+    task::{Context, Poll},
+    thread,
+};
 
-use futures::{Stream, StreamExt};
+use futures::{Stream, StreamExt, stream};
 use pipewire::{
     channel::{Receiver as CommandReceiver, Sender as CommandSender, channel as command_channel},
     context::ContextRc,
-    core::{CoreRc, Info as CoreInfo},
+    core::{CoreRc, Info as CoreInfo, PW_ID_CORE},
     loop_::Timeout,
     main_loop::MainLoopRc,
     registry::RegistryRc,
@@ -38,7 +45,8 @@ use self::{
 };
 pub use self::{
     audio_graph::{
-        AppCapture, AppliedChange, AudioGraph, CapturedMedium, GraphChange, WindowCapture,
+        AppCapture, AppliedChange, AudioGraph, CapturedMedium, DaemonProcess, GraphChange,
+        WindowCapture,
     },
     channel_values::{ChannelLevels, DefaultChannel, DeviceDescription, MuteState, WindowAudio},
     object_props::{ApplicationName, GlobalId, ObjectSerial, ProcessId},
@@ -145,11 +153,20 @@ impl Commands {
     }
 }
 
-struct StopLoopOnDrop {
+struct SessionChanges {
+    received: UnboundedReceiverStream<GraphChange>,
     commands: Commands,
 }
 
-impl Drop for StopLoopOnDrop {
+impl Stream for SessionChanges {
+    type Item = GraphChange;
+
+    fn poll_next(self: Pin<&mut Self>, context: &mut Context<'_>) -> Poll<Option<GraphChange>> {
+        self.get_mut().received.poll_next_unpin(context)
+    }
+}
+
+impl Drop for SessionChanges {
     fn drop(&mut self) {
         self.commands
             .send(Command::Stop)
@@ -191,9 +208,9 @@ pub enum SessionConnectError {
     Refused(PipewireRefusal),
 }
 
-pub struct ConnectedSession<Changes> {
-    pub commands: Commands,
-    pub changes: Changes,
+struct ConnectedSession {
+    commands: Commands,
+    changes: SessionChanges,
 }
 
 pub fn socket_path() -> io::Result<PathBuf> {
@@ -209,8 +226,7 @@ pub fn socket_path() -> io::Result<PathBuf> {
     Ok(PathBuf::from(directory).join(remote))
 }
 
-pub async fn connect()
--> Result<ConnectedSession<impl Stream<Item = GraphChange> + Send + 'static>, SessionConnectError> {
+async fn connect() -> Result<ConnectedSession, SessionConnectError> {
     let (events, received_events) = unbounded_channel();
     let (command_sender, requests) = command_channel::<Command>();
     let (connected, pipewire_connected) = oneshot::channel();
@@ -227,15 +243,50 @@ pub async fn connect()
     let commands = Commands {
         sender: command_sender,
     };
-    let stop_guard = StopLoopOnDrop {
-        commands: commands.clone(),
-    };
     Ok(ConnectedSession {
-        commands,
-        changes: UnboundedReceiverStream::new(received_events).map(move |graph_change| {
-            let StopLoopOnDrop { .. } = &stop_guard;
-            graph_change
-        }),
+        commands: commands.clone(),
+        changes: SessionChanges {
+            received: UnboundedReceiverStream::new(received_events),
+            commands,
+        },
+    })
+}
+
+pub enum SessionEvent {
+    Connected(Commands),
+    Changed(GraphChange),
+    Ended,
+    ConnectFailed(SessionConnectError),
+}
+
+enum SessionPhase {
+    Connecting,
+    Following(SessionChanges),
+    Failed,
+}
+
+pub fn session_events() -> impl Stream<Item = SessionEvent> + Send + 'static {
+    stream::unfold(SessionPhase::Connecting, |session_phase| async move {
+        match session_phase {
+            SessionPhase::Connecting => match connect().await {
+                Ok(ConnectedSession { commands, changes }) => Some((
+                    SessionEvent::Connected(commands),
+                    SessionPhase::Following(changes),
+                )),
+                Err(connect_failure) => Some((
+                    SessionEvent::ConnectFailed(connect_failure),
+                    SessionPhase::Failed,
+                )),
+            },
+            SessionPhase::Following(mut changes) => match changes.next().await {
+                Some(graph_change) => Some((
+                    SessionEvent::Changed(graph_change),
+                    SessionPhase::Following(changes),
+                )),
+                None => Some((SessionEvent::Ended, SessionPhase::Connecting)),
+            },
+            SessionPhase::Failed => None,
+        }
     })
 }
 
@@ -300,13 +351,24 @@ fn run(
                 }
             }
         })
-        .error(|id, _, result_code, message| {
-            tracing::debug!(
-                id,
-                result_code,
-                message,
-                "pipewire: object reported an error"
-            );
+        .error({
+            let loop_messages = loop_messages.clone();
+            move |id, _, result_code, message| {
+                if id == PW_ID_CORE
+                    && io::Error::from_raw_os_error(-result_code).kind()
+                        == io::ErrorKind::BrokenPipe
+                {
+                    tracing::info!(message, "pipewire: daemon went away");
+                    forward(&loop_messages, LoopMessage::DaemonGone);
+                    return;
+                }
+                tracing::debug!(
+                    id,
+                    result_code,
+                    message,
+                    "pipewire: object reported an error"
+                );
+            }
         })
         .done({
             let loop_messages = loop_messages.clone();

@@ -76,12 +76,10 @@ impl AudioSession {
 
     pub fn subscription() -> Subscription<AudioSessionMessage> {
         Subscription::run(pipewire_audio::connection_events).map(|event| match event {
-            Some(Ok(AudioEvent::Connected(commands))) => AudioSessionMessage::Connected(commands),
-            Some(Ok(AudioEvent::Changed(graph_change))) => {
-                AudioSessionMessage::Changed(graph_change)
-            }
-            Some(Err(connect_failure)) => AudioSessionMessage::ConnectFailed(connect_failure),
-            None => AudioSessionMessage::Disconnected,
+            Ok(AudioEvent::Connected(commands)) => AudioSessionMessage::Connected(commands),
+            Ok(AudioEvent::Changed(graph_change)) => AudioSessionMessage::Changed(graph_change),
+            Ok(AudioEvent::Disconnected) => AudioSessionMessage::Disconnected,
+            Err(connect_failure) => AudioSessionMessage::ConnectFailed(connect_failure),
         })
     }
 

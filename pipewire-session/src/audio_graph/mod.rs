@@ -138,11 +138,11 @@ pub struct AudioGraph {
     video_sources: HashMap<GlobalId, VideoSourceNode>,
     pub(crate) stream_spectra: HashMap<GlobalId, StreamSpectrum>,
     pub peaks: Peaks,
-    daemon_process: DaemonProcess,
+    pub daemon_process: DaemonProcess,
 }
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
-pub(crate) enum DaemonProcess {
+pub enum DaemonProcess {
     Known(ProcessId),
     #[default]
     Unknown,
@@ -256,14 +256,6 @@ impl AudioGraph {
             return *device_kind;
         }
         OutputKind::from(node.name.as_str())
-    }
-
-    #[must_use]
-    pub fn pipewire_daemon(&self) -> Option<ProcessId> {
-        match self.daemon_process {
-            DaemonProcess::Known(process) => Some(process),
-            DaemonProcess::Unknown => None,
-        }
     }
 
     #[must_use]

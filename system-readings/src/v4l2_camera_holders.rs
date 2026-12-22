@@ -12,7 +12,8 @@ use procfs::{
     process::{FDInfo, FDTarget, Process, all_processes},
 };
 use sottomano_pipewire_session::{
-    AppCapture, ApplicationName, AudioGraph, CapturedMedium, ProcessId, WindowCapture,
+    AppCapture, ApplicationName, AudioGraph, CapturedMedium, DaemonProcess, ProcessId,
+    WindowCapture,
 };
 
 use crate::{
@@ -260,12 +261,15 @@ fn held_devices(process: &Process, devices: &[PathBuf]) -> Vec<PathBuf> {
 fn direct_camera_holds<'holders>(
     graph: &AudioGraph,
     holders: &'holders CameraHolders,
-) -> impl Iterator<Item = &'holders CameraHold> {
-    let daemon = graph.pipewire_daemon();
-    holders
-        .holds
-        .iter()
-        .filter(move |hold| Some(hold.process) != daemon)
+) -> Vec<&'holders CameraHold> {
+    match graph.daemon_process {
+        DaemonProcess::Known(daemon) => holders
+            .holds
+            .iter()
+            .filter(|hold| hold.process != daemon)
+            .collect(),
+        DaemonProcess::Unknown => Vec::new(),
+    }
 }
 
 fn camera_capture(graph: &AudioGraph, hold: &CameraHold) -> AppCapture {
@@ -291,7 +295,7 @@ pub fn capturing_processes(
     graph: &AudioGraph,
     holders: &CameraHolders,
 ) -> BTreeMap<ProcessId, WindowCapture> {
-    direct_camera_holds(graph, holders).fold(
+    direct_camera_holds(graph, holders).into_iter().fold(
         graph.capturing_processes(),
         |mut captures_by_process, hold| {
             add_hold(
@@ -311,6 +315,7 @@ pub fn process_captures(
     process: ProcessId,
 ) -> WindowCapture {
     direct_camera_holds(graph, holders)
+        .into_iter()
         .filter(|hold| hold.process == process)
         .fold(
             graph.process_captures(process),
@@ -325,9 +330,45 @@ pub fn process_captures(
 mod tests {
     use std::time::{Duration, SystemTime};
 
-    use sottomano_pipewire_session::{ApplicationName, ProcessId};
+    use sottomano_pipewire_session::{
+        ApplicationName, AudioGraph, ProcessId, fixture_changes::daemon_known,
+    };
 
-    use super::{CameraHold, ScannedHold, holds_since};
+    use super::{CameraHold, CameraHolders, ScannedHold, capturing_processes, holds_since};
+
+    const PIPEWIRE_DAEMON: ProcessId = ProcessId::known(900);
+    const CAMERA_APP: ProcessId = ProcessId::known(4100);
+
+    fn held_by(process: ProcessId) -> CameraHold {
+        CameraHold {
+            process,
+            device: "/dev/video0".into(),
+            program: ApplicationName::Named("guvcview".to_owned()),
+            since: SystemTime::UNIX_EPOCH,
+        }
+    }
+
+    fn both_holding() -> CameraHolders {
+        CameraHolders {
+            holds: vec![held_by(PIPEWIRE_DAEMON), held_by(CAMERA_APP)],
+        }
+    }
+
+    #[test]
+    fn holds_wait_until_the_daemon_is_known() {
+        let fresh_graph = AudioGraph::default();
+        assert!(capturing_processes(&fresh_graph, &both_holding()).is_empty());
+    }
+
+    #[test]
+    fn a_known_daemon_drops_only_its_own_hold() {
+        let mut graph = AudioGraph::default();
+        graph.apply(daemon_known(PIPEWIRE_DAEMON));
+        let capturing: Vec<ProcessId> = capturing_processes(&graph, &both_holding())
+            .into_keys()
+            .collect();
+        assert_eq!(capturing, vec![CAMERA_APP]);
+    }
 
     fn scanned(process: ProcessId) -> ScannedHold {
         ScannedHold {

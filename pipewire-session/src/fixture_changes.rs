@@ -67,6 +67,11 @@ pub fn default_device(fixture_device: &FixtureDevice<'_>) -> Vec<GraphChange> {
 }
 
 #[must_use]
+pub fn daemon_known(daemon: ProcessId) -> GraphChange {
+    GraphChange::from(Change::DaemonKnown(daemon))
+}
+
+#[must_use]
 pub fn measured_peaks(output_level: f32, input_level: f32) -> Vec<GraphChange> {
     vec![
         GraphChange::from(Change::PeakMeasured(PeakLevel {

@@ -97,6 +97,7 @@ libvirt-domains = ["dep:virt"]
 test-support = ["sottomano-compositor-model/test-support"]
 
 [dev-dependencies]
+sottomano-pipewire-session = { path = "../pipewire-session", features = ["fixtures"] }
 tokio = { workspace = true, features = ["test-util"] }
 zbus = { workspace = true, features = ["p2p"] }
 

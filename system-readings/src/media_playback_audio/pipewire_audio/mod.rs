@@ -1,13 +1,14 @@
 use futures::stream::FusedStream;
 mod audio_connect_failures;
 
-use futures::{Stream, StreamExt, TryFutureExt, future::ready, stream};
+use futures::{Stream, StreamExt, future::ready, stream};
 pub use sottomano_pipewire_session::{
     AppCapture, ApplicationName, AppliedChange, AudioGraph, CapturedMedium, ChannelLevels,
-    Commands, DefaultChannel, DeviceDescription, GraphChange, LevelChangeFailure, LevelRequest,
-    LevelTarget, MuteState, OutputKind, Peaks, PipewireLoopGone, ProcessId, SPECTRUM_BANDS,
-    WindowAudio, WindowCapture, WindowSpectra, WindowSpectrum,
+    Commands, DaemonProcess, DefaultChannel, DeviceDescription, GraphChange, LevelChangeFailure,
+    LevelRequest, LevelTarget, MuteState, OutputKind, Peaks, PipewireLoopGone, ProcessId,
+    SPECTRUM_BANDS, WindowAudio, WindowCapture, WindowSpectra, WindowSpectrum,
 };
+use sottomano_pipewire_session::{SessionEvent, session_events};
 
 pub use self::audio_connect_failures::AudioConnectError;
 use crate::{
@@ -20,11 +21,23 @@ use crate::{
 pub enum AudioEvent {
     Connected(Commands),
     Changed(GraphChange),
+    Disconnected,
 }
 
-pub fn connection_events()
--> impl Stream<Item = Option<Result<AudioEvent, AudioConnectError>>> + Send {
-    socket_present().while_available(|| connect().try_flatten_stream().map(Some), || None)
+pub fn connection_events() -> impl Stream<Item = Result<AudioEvent, AudioConnectError>> + Send {
+    socket_present().while_available(
+        || {
+            session_events().map(|session_event| match session_event {
+                SessionEvent::Connected(commands) => Ok(AudioEvent::Connected(commands)),
+                SessionEvent::Changed(graph_change) => Ok(AudioEvent::Changed(graph_change)),
+                SessionEvent::Ended => Ok(AudioEvent::Disconnected),
+                SessionEvent::ConnectFailed(connect_failure) => {
+                    Err(AudioConnectError::from(connect_failure))
+                }
+            })
+        },
+        || Ok(AudioEvent::Disconnected),
+    )
 }
 
 fn socket_present() -> impl Stream<Item = Availability> + Send {
@@ -32,14 +45,6 @@ fn socket_present() -> impl Stream<Item = Availability> + Send {
         .inspect_err(|error| tracing::warn!(error = %error, "audio: no pipewire socket path"))
         .ok();
     stream::iter(socket).flat_map(path_present)
-}
-
-async fn connect()
--> Result<impl Stream<Item = Result<AudioEvent, AudioConnectError>>, AudioConnectError> {
-    let session = sottomano_pipewire_session::connect().await?;
-    Ok(stream::iter([AudioEvent::Connected(session.commands)])
-        .chain(session.changes.map(AudioEvent::Changed))
-        .map(Ok))
 }
 
 impl Source for AudioGraph {
@@ -62,16 +67,21 @@ impl PushedSource for AudioGraph {
     fn pushed_values(
         (): Self::SourceInputs,
     ) -> impl FusedStream<Item = Result<Self, Self::SourceError>> + Send + 'static {
-        connect()
-            .try_flatten_stream()
-            .scan(AudioGraph::default(), |graph, event| {
-                let next = match event {
-                    Ok(AudioEvent::Changed(graph_change)) => {
+        session_events()
+            .scan(AudioGraph::default(), |graph, session_event| {
+                let next = match session_event {
+                    SessionEvent::Connected(_) => None,
+                    SessionEvent::Changed(graph_change) => {
                         graph.apply(graph_change);
                         Some(Ok(graph.clone()))
                     }
-                    Ok(AudioEvent::Connected(_)) => None,
-                    Err(connect_failure) => Some(Err(connect_failure)),
+                    SessionEvent::Ended => {
+                        *graph = AudioGraph::default();
+                        Some(Err(AudioConnectError::Disconnected))
+                    }
+                    SessionEvent::ConnectFailed(connect_failure) => {
+                        Some(Err(AudioConnectError::from(connect_failure)))
+                    }
                 };
                 ready(Some(next))
             })
