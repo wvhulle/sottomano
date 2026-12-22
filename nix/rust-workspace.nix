@@ -30,12 +30,14 @@
 
       dylintToolkit = inputs.dylint-nix.lib.mkDylintToolkit pkgs;
 
-      kannaLintLibrary = dylintToolkit.buildDylintLibrary {
-        src = inputs.kanna;
-        pattern = "lints";
+      cargoDylint = dylintToolkit.cargoDylint {
+        libraries = [
+          {
+            src = inputs.kanna;
+            pattern = "lints";
+          }
+        ];
       };
-
-      cargoDylint = dylintToolkit.cargoDylint { libraries = [ kannaLintLibrary ]; };
 
       workspaceMemberDirectories =
         map (member: ../. + "/${member}")
