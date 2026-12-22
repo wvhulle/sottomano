@@ -7,6 +7,26 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.2.2](https://codeberg.org/wvhulle/sottomano/compare/v0.2.1...v0.2.2) - 2026-12-22
+
+### Build
+
+- make libvirt-domains an opt-in feature
+- align the flake package with nixpkgs packaging
+
+### Changed
+
+- move controller domain logic and the diagram crate to gamepad-steer
+- drop hand-kept variant lists
+- render gamepad-steer's typed controller properties and drop the link decisions
+
+### Fixed
+
+- hover menus no longer close while the pointer is on them
+- make overlays over panel menus slightly larger
+- queue for the control bus name instead of failing the notification server when another sottomano holds it
+- formatting alert table
+
 ## [0.2.1](https://codeberg.org/wvhulle/sottomano/compare/v0.2.0...v0.2.1) - 2026-12-20
 
 ### Changed

@@ -6154,7 +6154,7 @@ dependencies = [
 
 [[package]]
 name = "sottomano"
-version = "0.2.1"
+version = "0.2.2"
 dependencies = [
  "clap",
  "corredo",
@@ -6194,7 +6194,7 @@ dependencies = [
 
 [[package]]
 name = "sottomano-app-integration"
-version = "0.2.1"
+version = "0.2.2"
 dependencies = [
  "bytesize",
  "procfs",
@@ -6214,7 +6214,7 @@ dependencies = [
 
 [[package]]
 name = "sottomano-bottom-end-zone"
-version = "0.2.1"
+version = "0.2.2"
 dependencies = [
  "chrono",
  "corredo",
@@ -6236,7 +6236,7 @@ dependencies = [
 
 [[package]]
 name = "sottomano-bottom-start-zone"
-version = "0.2.1"
+version = "0.2.2"
 dependencies = [
  "corredo",
  "diesel",
@@ -6252,7 +6252,7 @@ dependencies = [
 
 [[package]]
 name = "sottomano-compositor-model"
-version = "0.2.1"
+version = "0.2.2"
 dependencies = [
  "futures",
  "rustix 1.1.5",
@@ -6265,7 +6265,7 @@ dependencies = [
 
 [[package]]
 name = "sottomano-compositors"
-version = "0.2.1"
+version = "0.2.2"
 dependencies = [
  "sottomano-compositor-model",
  "sottomano-hyprland",
@@ -6275,7 +6275,7 @@ dependencies = [
 
 [[package]]
 name = "sottomano-ctl"
-version = "0.2.1"
+version = "0.2.2"
 dependencies = [
  "clap",
  "futures",
@@ -6291,7 +6291,7 @@ dependencies = [
 
 [[package]]
 name = "sottomano-hyprland"
-version = "0.2.1"
+version = "0.2.2"
 dependencies = [
  "full_moon",
  "futures",
@@ -6304,7 +6304,7 @@ dependencies = [
 
 [[package]]
 name = "sottomano-niri"
-version = "0.2.1"
+version = "0.2.2"
 dependencies = [
  "club-kdl",
  "futures",
@@ -6320,7 +6320,7 @@ dependencies = [
 
 [[package]]
 name = "sottomano-panel-menus"
-version = "0.2.1"
+version = "0.2.2"
 dependencies = [
  "corredo",
  "iced",
@@ -6340,7 +6340,7 @@ dependencies = [
 
 [[package]]
 name = "sottomano-panel-nodes"
-version = "0.2.1"
+version = "0.2.2"
 dependencies = [
  "bytesize",
  "chrono",
@@ -6362,7 +6362,7 @@ dependencies = [
 
 [[package]]
 name = "sottomano-panel-proxy"
-version = "0.2.1"
+version = "0.2.2"
 dependencies = [
  "bytesize",
  "pulldown-cmark",
@@ -6375,11 +6375,11 @@ dependencies = [
 
 [[package]]
 name = "sottomano-phosphor-icons"
-version = "0.2.1"
+version = "0.2.2"
 
 [[package]]
 name = "sottomano-pipewire-session"
-version = "0.2.1"
+version = "0.2.2"
 dependencies = [
  "futures",
  "pipewire",
@@ -6395,14 +6395,14 @@ dependencies = [
 
 [[package]]
 name = "sottomano-simple-icons"
-version = "0.2.1"
+version = "0.2.2"
 dependencies = [
  "serde_json",
 ]
 
 [[package]]
 name = "sottomano-surfaces"
-version = "0.2.1"
+version = "0.2.2"
 dependencies = [
  "bytesize",
  "chrono",
@@ -6441,7 +6441,7 @@ dependencies = [
 
 [[package]]
 name = "sottomano-sway"
-version = "0.2.1"
+version = "0.2.2"
 dependencies = [
  "futures",
  "serde",
@@ -6454,7 +6454,7 @@ dependencies = [
 
 [[package]]
 name = "sottomano-system-commands"
-version = "0.2.1"
+version = "0.2.2"
 dependencies = [
  "futures",
  "notulist-dictation-proxy",
@@ -6475,7 +6475,7 @@ dependencies = [
 
 [[package]]
 name = "sottomano-system-ids"
-version = "0.2.1"
+version = "0.2.2"
 dependencies = [
  "procfs",
  "rustix 1.1.5",
@@ -6486,7 +6486,7 @@ dependencies = [
 
 [[package]]
 name = "sottomano-system-readings"
-version = "0.2.1"
+version = "0.2.2"
 dependencies = [
  "adskalman",
  "base64 0.22.1",
@@ -6564,7 +6564,7 @@ dependencies = [
 
 [[package]]
 name = "sottomano-toml-config"
-version = "0.2.1"
+version = "0.2.2"
 dependencies = [
  "chrono",
  "chrono-tz",
@@ -6580,7 +6580,7 @@ dependencies = [
 
 [[package]]
 name = "sottomano-top-center-zone"
-version = "0.2.1"
+version = "0.2.2"
 dependencies = [
  "chrono",
  "chrono-tz",
@@ -6604,7 +6604,7 @@ dependencies = [
 
 [[package]]
 name = "sottomano-top-end-zone"
-version = "0.2.1"
+version = "0.2.2"
 dependencies = [
  "bytesize",
  "chrono",
@@ -6638,7 +6638,7 @@ dependencies = [
 
 [[package]]
 name = "sottomano-top-start-zone"
-version = "0.2.1"
+version = "0.2.2"
 dependencies = [
  "bytesize",
  "chrono",
@@ -6658,7 +6658,7 @@ dependencies = [
 
 [[package]]
 name = "sottomano-tour-recordings"
-version = "0.2.1"
+version = "0.2.2"
 dependencies = [
  "clap",
  "iced",
@@ -6674,11 +6674,11 @@ dependencies = [
 
 [[package]]
 name = "sottomano-weather-icons"
-version = "0.2.1"
+version = "0.2.2"
 
 [[package]]
 name = "sottomano-widget-scenes"
-version = "0.2.1"
+version = "0.2.2"
 dependencies = [
  "bytesize",
  "chrono",
@@ -8886,7 +8886,7 @@ checksum = "ec7a2a501ed189703dba8b08142f057e887dfc4b2cc4db2d343ac6376ba3e0b9"
 
 [[package]]
 name = "xtask"
-version = "0.2.1"
+version = "0.2.2"
 dependencies = [
  "clap",
  "flate2",
