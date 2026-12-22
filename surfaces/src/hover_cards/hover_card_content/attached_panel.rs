@@ -49,19 +49,19 @@ enum StackPosition {
     Trailing,
 }
 
-impl StackPosition {
-    fn of_block(block_index: usize, block_count: usize) -> Self {
-        if block_count == 1 {
-            StackPosition::Sole
-        } else if block_index == 0 {
-            StackPosition::Leading
-        } else if block_index + 1 == block_count {
-            StackPosition::Trailing
-        } else {
-            StackPosition::Inner
-        }
+fn stack_position(block_index: usize, block_count: usize) -> StackPosition {
+    if block_count == 1 {
+        StackPosition::Sole
+    } else if block_index == 0 {
+        StackPosition::Leading
+    } else if block_index + 1 == block_count {
+        StackPosition::Trailing
+    } else {
+        StackPosition::Inner
     }
+}
 
+impl StackPosition {
     fn corners(self, join: SunkenJoin, frame: FrameStyle) -> Radius {
         let square_corners = Radius::from(0.0);
         let rounded_top = square_corners.top(frame.corner_radius_px);
@@ -129,7 +129,7 @@ impl HoverCardContent<'_> {
             .into_iter()
             .enumerate()
             .flat_map(|(block_index, content)| {
-                let stack_position = StackPosition::of_block(block_index, block_count);
+                let stack_position = stack_position(block_index, block_count);
                 let leading_edge = match stack_position {
                     StackPosition::Sole | StackPosition::Leading => match join {
                         SunkenJoin::BelowContent => vec![self.recessed_edge()],

@@ -32,11 +32,11 @@ pub fn column_heading<'view>(
         .style(text::secondary)
 }
 
-pub fn row_key_label<'view>(
+pub fn secondary_panel_text<'view>(
     font: &ResolvedFont,
-    title: impl IntoFragment<'view>,
+    content: impl IntoFragment<'view>,
 ) -> Text<'view, iced::Theme, iced::Renderer> {
-    panel_text(font, title).style(text::secondary)
+    panel_text(font, content).style(text::secondary)
 }
 
 pub fn panel_text<'view>(

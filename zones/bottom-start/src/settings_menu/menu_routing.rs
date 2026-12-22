@@ -34,7 +34,8 @@ pub enum SettingsMenuMessage {
     WindowListSettings(WindowListSettingsMessage),
     SidebarSettings(SidebarSettingsMessage),
     NotificationSettings(NotificationSettingsMessage),
-    NotificationSounds(NotificationSoundsMessage),
+    UrgencySounds(NotificationSoundsMessage),
+    CategorySounds(NotificationSoundsMessage),
     TooltipSettings(TooltipSettingsMessage),
     CompositorStyling(CompositorStylingMessage),
     ScreenEdge(ScreenEdgeMessage),
@@ -104,10 +105,14 @@ impl PanelNode for SettingsMenu {
                 .notification_settings_group
                 .update(message, config, clock, ())
                 .map(SettingsMenuMessage::NotificationSettings),
-            SettingsMenuMessage::NotificationSounds(message) => self
-                .notification_sounds_group
+            SettingsMenuMessage::UrgencySounds(message) => self
+                .urgency_sounds_group
                 .update(message, config, clock, ())
-                .map(SettingsMenuMessage::NotificationSounds),
+                .map(SettingsMenuMessage::UrgencySounds),
+            SettingsMenuMessage::CategorySounds(message) => self
+                .category_sounds_group
+                .update(message, config, clock, ())
+                .map(SettingsMenuMessage::CategorySounds),
             SettingsMenuMessage::TooltipSettings(message) => self
                 .tooltip_settings_group
                 .update(message, config, clock, ())
@@ -141,7 +146,10 @@ impl PanelNode for SettingsMenu {
                         SettingsMenuMessage::NotificationSettings(
                             NotificationSettingsMessage::State(restore()),
                         ),
-                        SettingsMenuMessage::NotificationSounds(NotificationSoundsMessage::State(
+                        SettingsMenuMessage::UrgencySounds(NotificationSoundsMessage::State(
+                            restore(),
+                        )),
+                        SettingsMenuMessage::CategorySounds(NotificationSoundsMessage::State(
                             restore(),
                         )),
                         SettingsMenuMessage::TooltipSettings(TooltipSettingsMessage::State(
@@ -184,9 +192,12 @@ impl PanelNode for SettingsMenu {
             self.notification_settings_group
                 .subscription(config, ())
                 .map(SettingsMenuMessage::NotificationSettings),
-            self.notification_sounds_group
+            self.urgency_sounds_group
                 .subscription(config, ())
-                .map(SettingsMenuMessage::NotificationSounds),
+                .map(SettingsMenuMessage::UrgencySounds),
+            self.category_sounds_group
+                .subscription(config, ())
+                .map(SettingsMenuMessage::CategorySounds),
             self.tooltip_settings_group
                 .subscription(config, ())
                 .map(SettingsMenuMessage::TooltipSettings),
@@ -322,19 +333,31 @@ impl SettingsMenu {
         ))
         .chain(iter::once(
             CascadeGroup {
-                identity: self.notification_sounds_group.state.identity.clone(),
-                header: self.notification_sounds_group.view(
+                identity: self.urgency_sounds_group.state.identity.clone(),
+                header: self.urgency_sounds_group.view(
                     config,
                     clock,
                     DrawPlacement::MenuHeader(layout),
                     (),
                     (),
                 ),
-                rows: self
-                    .notification_sounds_group
-                    .rows_view(config, clock, layout),
+                rows: self.urgency_sounds_group.rows_view(config, clock, layout),
             }
-            .map(SettingsMenuMessage::NotificationSounds),
+            .map(SettingsMenuMessage::UrgencySounds),
+        ))
+        .chain(iter::once(
+            CascadeGroup {
+                identity: self.category_sounds_group.state.identity.clone(),
+                header: self.category_sounds_group.view(
+                    config,
+                    clock,
+                    DrawPlacement::MenuHeader(layout),
+                    (),
+                    (),
+                ),
+                rows: self.category_sounds_group.rows_view(config, clock, layout),
+            }
+            .map(SettingsMenuMessage::CategorySounds),
         ))
         .chain(iter::once(
             CascadeGroup {

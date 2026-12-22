@@ -51,7 +51,8 @@ pub struct SettingsMenu {
     pub window_list_settings_group: WindowListSettingsGroup,
     pub sidebar_settings_group: SidebarSettingsGroup,
     pub notification_settings_group: NotificationSettingsGroup,
-    pub notification_sounds_group: NotificationSoundsGroup,
+    pub urgency_sounds_group: NotificationSoundsGroup,
+    pub category_sounds_group: NotificationSoundsGroup,
     pub tooltip_settings_group: TooltipSettingsGroup,
     pub compositor_styling_group: CompositorStylingGroup,
     pub screen_edge_group: ScreenEdgeGroup,
@@ -67,7 +68,8 @@ impl SettingsMenu {
             window_list_settings_group: WindowListSettingsGroup::default(),
             sidebar_settings_group: SidebarSettingsGroup::default(),
             notification_settings_group: NotificationSettingsGroup::default(),
-            notification_sounds_group: NotificationSoundsGroup::default(),
+            urgency_sounds_group: NotificationSoundsGroup::urgency_chimes(),
+            category_sounds_group: NotificationSoundsGroup::categories(),
             tooltip_settings_group: TooltipSettingsGroup::default(),
             compositor_styling_group: CompositorStylingGroup::new(compositor_rules),
             screen_edge_group: ScreenEdgeGroup::default(),
@@ -114,9 +116,12 @@ impl SettingsMenu {
                     (),
                 )
                 .map(SettingsMenuMessage::NotificationSettings),
-            self.notification_sounds_group
+            self.urgency_sounds_group
                 .view(config, clock, place, (), ())
-                .map(SettingsMenuMessage::NotificationSounds),
+                .map(SettingsMenuMessage::UrgencySounds),
+            self.category_sounds_group
+                .view(config, clock, place, (), ())
+                .map(SettingsMenuMessage::CategorySounds),
             self.compositor_styling_group
                 .view(config, clock, place, (), ())
                 .map(SettingsMenuMessage::CompositorStyling),
@@ -161,8 +166,11 @@ impl SettingsMenu {
                 self.notification_settings_group
                     .card(row, config, input.toast_arrangement, clock)
             }
-            IndicatorGroupFamily::NotificationSounds => {
-                self.notification_sounds_group.card(row, config, clock)
+            IndicatorGroupFamily::UrgencySounds => {
+                self.urgency_sounds_group.card(row, config, clock)
+            }
+            IndicatorGroupFamily::CategorySounds => {
+                self.category_sounds_group.card(row, config, clock)
             }
             IndicatorGroupFamily::TooltipSettings => {
                 self.tooltip_settings_group.card(config, clock, row)

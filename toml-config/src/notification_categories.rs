@@ -244,6 +244,56 @@ impl fmt::Display for NotificationCategory {
     }
 }
 
+pub struct CategoryEvent<'category>(&'category NotificationCategory);
+
+impl<'category> From<&'category NotificationCategory> for CategoryEvent<'category> {
+    fn from(category: &'category NotificationCategory) -> Self {
+        CategoryEvent(category)
+    }
+}
+
+impl fmt::Display for CategoryEvent<'_> {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let event_name = match self.0 {
+            NotificationCategory::Call => "Call",
+            NotificationCategory::CallEnded => "Call ended",
+            NotificationCategory::CallIncoming => "Incoming call",
+            NotificationCategory::CallUnanswered => "Unanswered call",
+            NotificationCategory::Device => "Device",
+            NotificationCategory::DeviceAdded => "Device added",
+            NotificationCategory::DeviceError => "Device error",
+            NotificationCategory::DeviceRemoved => "Device removed",
+            NotificationCategory::Email => "Email",
+            NotificationCategory::EmailArrived => "Email arrived",
+            NotificationCategory::EmailBounced => "Email bounced",
+            NotificationCategory::InstantMessage => "Instant message",
+            NotificationCategory::InstantMessageError => "Message error",
+            NotificationCategory::InstantMessageReceived => "Message received",
+            NotificationCategory::Network => "Network",
+            NotificationCategory::NetworkConnected => "Network connected",
+            NotificationCategory::NetworkDisconnected => "Network disconnected",
+            NotificationCategory::NetworkError => "Network error",
+            NotificationCategory::Presence => "Presence",
+            NotificationCategory::PresenceOffline => "Went offline",
+            NotificationCategory::PresenceOnline => "Came online",
+            NotificationCategory::Transfer => "Transfer",
+            NotificationCategory::TransferComplete => "Transfer complete",
+            NotificationCategory::TransferError => "Transfer failed",
+            NotificationCategory::AgentApproval => "Agent needs approval",
+            NotificationCategory::AgentWaiting => "Agent waiting",
+            NotificationCategory::AgentFinished => "Agent finished",
+            NotificationCategory::AgentFailed => "Agent failed",
+            NotificationCategory::AgentPlan => "Agent plan ready",
+            NotificationCategory::CiPassed => "CI passed",
+            NotificationCategory::CiFailed => "CI failed",
+            NotificationCategory::AuthFailed => "Authentication failed",
+            NotificationCategory::Vendor(vendor_name) => vendor_name,
+            NotificationCategory::Unspecified => "Unspecified",
+        };
+        formatter.write_str(event_name)
+    }
+}
+
 impl Serialize for NotificationCategory {
     fn serialize<Output: Serializer>(
         &self,

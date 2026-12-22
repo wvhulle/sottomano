@@ -6,7 +6,7 @@ use std::{
 
 use crate::{
     event_sounds::EventSound,
-    notification_categories::NotificationCategory,
+    notification_categories::{CategoryEvent, NotificationCategory},
     sound_themes::{SoundTheme, SoundThemeError, SoundThemeSearch},
 };
 
@@ -21,7 +21,13 @@ pub enum UrgencyChime {
 
 impl fmt::Display for UrgencyChime {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        formatter.write_str(urgency_setting(*self))
+        formatter.write_str(match self {
+            UrgencyChime::Critical => "Critical toasts",
+            UrgencyChime::Warning => "Warning toasts",
+            UrgencyChime::Question => "Toasts with actions",
+            UrgencyChime::Plain => "Plain toasts",
+            UrgencyChime::Quiet => "Quiet toasts",
+        })
     }
 }
 
@@ -31,26 +37,13 @@ pub enum SoundVariant {
     Category(NotificationCategory),
 }
 
-impl SoundVariant {
-    pub fn all_variants() -> impl Iterator<Item = SoundVariant> {
-        [
-            UrgencyChime::Critical,
-            UrgencyChime::Warning,
-            UrgencyChime::Question,
-            UrgencyChime::Plain,
-            UrgencyChime::Quiet,
-        ]
-        .into_iter()
-        .map(SoundVariant::Urgency)
-        .chain(NotificationCategory::all_named().map(SoundVariant::Category))
-    }
-}
-
 impl fmt::Display for SoundVariant {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             SoundVariant::Urgency(urgency) => write!(formatter, "{urgency}"),
-            SoundVariant::Category(category) => write!(formatter, "{category}"),
+            SoundVariant::Category(category) => {
+                write!(formatter, "{}", CategoryEvent::from(category))
+            }
         }
     }
 }

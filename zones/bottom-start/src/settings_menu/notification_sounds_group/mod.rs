@@ -23,7 +23,11 @@ use sottomano_surfaces::{
     hover_cards::hover_card_body::shown_hover_card::HoverCard,
     indicator_group_identity::{IndicatorGroupFamily, IndicatorGroupIdentity, NodeName},
 };
-use sottomano_toml_config::{Config, toast_sound_palette::SoundVariant};
+use sottomano_toml_config::{
+    Config,
+    notification_categories::NotificationCategory,
+    toast_sound_palette::{SoundVariant, UrgencyChime},
+};
 
 use self::variant_sound::{VariantSound, VariantSoundMessage};
 use crate::settings_menu::settings_group_header::{settings_group_header, settings_panel_strip};
@@ -45,15 +49,45 @@ impl From<NodeStateMessage> for NotificationSoundsMessage {
 
 pub struct NotificationSoundsGroup {
     pub variant_sounds: Vec<VariantSound>,
+    pub group_glyph: Phosphor,
     pub state: GroupState,
 }
 
-impl Default for NotificationSoundsGroup {
-    fn default() -> Self {
-        let state = GroupState::from(IndicatorGroupIdentity::sole(
-            IndicatorGroupFamily::NotificationSounds,
-        ));
-        let variant_sounds = SoundVariant::all_variants()
+impl NotificationSoundsGroup {
+    #[must_use]
+    pub fn urgency_chimes() -> Self {
+        Self::listing(
+            IndicatorGroupFamily::UrgencySounds,
+            Phosphor::Bell(Weight::Regular),
+            [
+                UrgencyChime::Critical,
+                UrgencyChime::Warning,
+                UrgencyChime::Question,
+                UrgencyChime::Plain,
+                UrgencyChime::Quiet,
+            ]
+            .into_iter()
+            .map(SoundVariant::Urgency),
+        )
+    }
+
+    #[must_use]
+    pub fn categories() -> Self {
+        Self::listing(
+            IndicatorGroupFamily::CategorySounds,
+            Phosphor::Tag(Weight::Regular),
+            NotificationCategory::all_named().map(SoundVariant::Category),
+        )
+    }
+
+    fn listing(
+        family: IndicatorGroupFamily,
+        group_glyph: Phosphor,
+        variants: impl IntoIterator<Item = SoundVariant>,
+    ) -> Self {
+        let state = GroupState::from(IndicatorGroupIdentity::sole(family));
+        let variant_sounds = variants
+            .into_iter()
             .map(|variant| VariantSound {
                 state: IndicatorState::from(
                     state.row_key(&NodeName::Named(Cow::Owned(variant.to_string()))),
@@ -63,6 +97,7 @@ impl Default for NotificationSoundsGroup {
             .collect();
         Self {
             variant_sounds,
+            group_glyph,
             state,
         }
     }
@@ -81,7 +116,7 @@ fn variant_message(
 impl NotificationSoundsGroup {
     #[must_use]
     pub fn name(&self) -> NodeName {
-        NodeName::fixed(IndicatorGroupFamily::NotificationSounds.title())
+        NodeName::fixed(self.state.identity.family.title())
     }
 
     #[must_use]
@@ -175,7 +210,7 @@ impl PanelNode for NotificationSoundsGroup {
         _from_parent: Self::FromParent<'node>,
         _parent_state: Self::ParentState<'node>,
     ) -> Element<'node, NotificationSoundsMessage> {
-        let group_glyph = Phosphor::SpeakerHigh(Weight::Regular);
+        let group_glyph = self.group_glyph;
         match placement {
             DrawPlacement::MenuHeader(layout) | DrawPlacement::MenuRow(layout) => {
                 settings_group_header(

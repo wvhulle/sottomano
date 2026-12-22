@@ -5,7 +5,7 @@ use corredo::{
     press_actions::MouseGesture,
     theming::{secondary_text_color, text_color},
 };
-use iced::{Color, Element, Theme};
+use iced::{Alignment, Color, Element, Theme, widget::row};
 use sottomano_panel_nodes::{
     group_indicators::node_tree::{
         CardedNode, DrawPlacement, GestureResponse, GroupState, IndicatorState, NodeAction,
@@ -25,7 +25,7 @@ use sottomano_surfaces::{
     },
     indicator_group_identity::NodeName,
     notification_toasts::toast_messages::NotificationMessage,
-    shell_theme::{menu_row_metrics::menu_metrics, themed_text::panel_text},
+    shell_theme::{menu_row_metrics::menu_metrics, themed_text::secondary_panel_text},
 };
 use sottomano_system_commands::desktop_notifications::alert_sound_policy::SoundChoice;
 use sottomano_system_readings::ShellSource;
@@ -62,6 +62,35 @@ fn playback_text(playback: &VariantPlayback) -> String {
     }
 }
 
+fn sound_value_view<'node>(
+    playback: &VariantPlayback,
+    config: &'node Config,
+) -> Element<'node, VariantSoundMessage> {
+    let font = &config.theme.font;
+    let speaker_view = |speaker_glyph: Phosphor| {
+        IconGlyph::from(speaker_glyph).view(font.small_text_size_px, secondary_text_color)
+    };
+    match playback {
+        VariantPlayback::Plays(SoundChoice::Silent) => row![
+            speaker_view(Phosphor::SpeakerX(Weight::Regular)),
+            secondary_panel_text(font, "silent"),
+        ]
+        .spacing(config.theme.spacing.item_gap)
+        .align_y(Alignment::Center)
+        .into(),
+        VariantPlayback::Plays(
+            sound_choice @ (SoundChoice::Play(_) | SoundChoice::Unplayable(_)),
+        ) => row![
+            speaker_view(Phosphor::SpeakerHigh(Weight::Regular)),
+            secondary_panel_text(&config.theme.monospace_font, sound_choice.to_string()),
+        ]
+        .spacing(config.theme.spacing.item_gap)
+        .align_y(Alignment::Center)
+        .into(),
+        VariantPlayback::ByUrgency => secondary_panel_text(font, "by urgency").into(),
+    }
+}
+
 fn configuring_setting(variant: &SoundVariant) -> String {
     match variant {
         SoundVariant::Urgency(_) => "notification_toasts.sound_theme".to_owned(),
@@ -95,14 +124,28 @@ fn configured_sound_body(
     config: &Config,
     _clock: Clock,
 ) -> SectionBody {
-    SectionBody::from(dictionary_table([
-        LabeledValue::new(
-            "Sound",
-            playback_text(&variant_playback(&variant_sound.variant, config)),
-        ),
-        LabeledValue::new("Sound theme", config.toast_sounds.theme.name.clone()),
-        LabeledValue::new("Setting", configuring_setting(&variant_sound.variant)),
-    ]))
+    let category_hint = match &variant_sound.variant {
+        SoundVariant::Urgency(_) => Vec::new(),
+        SoundVariant::Category(category) => {
+            vec![LabeledValue::new("Category hint", category.to_string())]
+        }
+    };
+    SectionBody::from(dictionary_table(
+        [LabeledValue::new(
+            "Event",
+            variant_sound.variant.to_string(),
+        )]
+        .into_iter()
+        .chain(category_hint)
+        .chain([
+            LabeledValue::new(
+                "Sound name",
+                playback_text(&variant_playback(&variant_sound.variant, config)),
+            ),
+            LabeledValue::new("Sound theme", config.toast_sounds.theme.name.clone()),
+            LabeledValue::new("Setting", configuring_setting(&variant_sound.variant)),
+        ]),
+    ))
 }
 
 impl PanelNode for VariantSound {
@@ -119,19 +162,17 @@ impl PanelNode for VariantSound {
         parent_state: Self::ParentState<'node>,
     ) -> Element<'node, VariantSoundMessage> {
         let playback = variant_playback(&self.variant, config);
-        let speaker_glyph = match &playback {
-            VariantPlayback::Plays(SoundChoice::Silent) => Phosphor::SpeakerX(Weight::Regular),
-            VariantPlayback::Plays(SoundChoice::Play(_) | SoundChoice::Unplayable(_))
-            | VariantPlayback::ByUrgency => Phosphor::SpeakerHigh(Weight::Regular),
+        let event_glyph = match &self.variant {
+            SoundVariant::Urgency(_) => Phosphor::Bell(Weight::Regular),
+            SoundVariant::Category(_) => Phosphor::Tag(Weight::Regular),
         };
-        let speaker_color: fn(&Theme) -> Color = match &playback {
+        let event_color: fn(&Theme) -> Color = match &playback {
             VariantPlayback::Plays(_) => text_color,
             VariantPlayback::ByUrgency => secondary_text_color,
         };
         let icon_size_px = config.theme.font.icon_size_px;
-        let icon_view = move || IconGlyph::from(speaker_glyph).view(icon_size_px, speaker_color);
-        let sound_text = playback_text(&playback);
-        let value_view = || panel_text(&config.theme.font, sound_text.clone()).into();
+        let icon_view = move || IconGlyph::from(event_glyph).view(icon_size_px, event_color);
+        let value_view = || sound_value_view(&playback, config);
         let gestures = self.gestures(config, from_parent);
         match placement {
             DrawPlacement::MenuRow(layout) | DrawPlacement::MenuHeader(layout) => gestures

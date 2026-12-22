@@ -81,7 +81,8 @@ impl ShowcaseState {
             PopupMessage::CopyText(_)
             | PopupMessage::OpenUrl(_)
             | PopupMessage::FocusWindow(_)
-            | PopupMessage::RefreshHoveredIndicator => Task::none(),
+            | PopupMessage::RefreshHoveredIndicator
+            | PopupMessage::PreviewSound(_) => Task::none(),
         }
     }
 

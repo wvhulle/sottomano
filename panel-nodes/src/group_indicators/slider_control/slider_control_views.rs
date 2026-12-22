@@ -9,7 +9,7 @@ use iced::{
 };
 use sottomano_surfaces::shell_theme::{
     status_look::StatusLook,
-    themed_text::{panel_text, resolved_text_face, row_key_label},
+    themed_text::{panel_text, resolved_text_face, secondary_panel_text},
 };
 use sottomano_toml_config::Config;
 
@@ -59,7 +59,7 @@ impl SliderControl {
         match &self.caption {
             SliderCaption::Uncaptioned => open_row,
             SliderCaption::Captioned(caption_text) => Row::with_children([
-                row_key_label(&config.theme.font, caption_text.clone().into_owned())
+                secondary_panel_text(&config.theme.font, caption_text.clone().into_owned())
                     .wrapping(Wrapping::None)
                     .width(Length::Fixed(
                         config.theme.font.text_size_px * CAPTION_WIDTH_IN_TEXT_SIZES,
