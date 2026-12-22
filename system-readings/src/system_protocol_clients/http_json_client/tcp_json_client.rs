@@ -11,8 +11,7 @@ use reqwest::{
     dns::{Addrs, Name, Resolve, Resolving},
     header::{CONTENT_TYPE, HeaderMap, HeaderName, HeaderValue},
 };
-use serde::de::DeserializeOwned;
-use serde_json::Value;
+use serde::{Serialize, de::DeserializeOwned};
 use tokio::{
     net::lookup_host,
     time::{error::Elapsed, timeout},
@@ -235,9 +234,11 @@ impl HttpJsonClient {
         &self,
         url: &str,
         headers: &[(&str, &str)],
-        body: &Value,
+        body: &impl Serialize,
     ) -> Result<Response, Error> {
-        self.request(Method::POST, url, headers, RequestBody::Json(body))
+        let json_body =
+            serde_json::to_value(body).map_err(|error| Error::Body(error.to_string()))?;
+        self.request(Method::POST, url, headers, RequestBody::Json(&json_body))
             .await
     }
 

@@ -1,14 +1,21 @@
 use std::collections::{BTreeMap, HashMap};
 
 use serde::Deserialize;
-use serde_json::Value;
 
 use super::{
     AreaPlacement, EntityIcon, HomeArea, HomeEntity, LabelledHome,
     entity_controls::EntityControl,
     entity_state_diffs::EntityStates,
+    session_commands::SessionCommand,
     websocket_session::{HomeAssistantFailure, HomeAssistantSession},
 };
+
+#[derive(Debug, Deserialize)]
+struct NamingAttributes {
+    friendly_name: Option<String>,
+    #[serde(default)]
+    icon: EntityIcon,
+}
 
 #[derive(Debug, Clone, Deserialize)]
 pub struct LabelRecord {
@@ -38,7 +45,7 @@ pub struct EntityRecord {
     pub disabled_by: Option<String>,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct LabelledRegistry {
     pub entity_placements: BTreeMap<String, AreaPlacement>,
 }
@@ -49,16 +56,16 @@ impl LabelledRegistry {
         label: &str,
     ) -> Result<Self, HomeAssistantFailure> {
         let labels: Vec<LabelRecord> = session
-            .command_reply(serde_json::json!({ "type": "config/label_registry/list" }))
+            .command_reply(SessionCommand::LabelRegistryList)
             .await?;
         let areas: Vec<AreaRecord> = session
-            .command_reply(serde_json::json!({ "type": "config/area_registry/list" }))
+            .command_reply(SessionCommand::AreaRegistryList)
             .await?;
         let devices: Vec<DeviceRecord> = session
-            .command_reply(serde_json::json!({ "type": "config/device_registry/list" }))
+            .command_reply(SessionCommand::DeviceRegistryList)
             .await?;
         let entities: Vec<EntityRecord> = session
-            .command_reply(serde_json::json!({ "type": "config/entity_registry/list" }))
+            .command_reply(SessionCommand::EntityRegistryList)
             .await?;
         Self::matching(label, &labels, &areas, &devices, entities)
     }
@@ -116,29 +123,32 @@ impl LabelledRegistry {
         self.entity_placements.keys().map(String::as_str).collect()
     }
 
-    #[must_use]
-    pub fn labelled_home(&self, states: &EntityStates) -> LabelledHome {
+    pub fn labelled_home(
+        &self,
+        states: &EntityStates,
+    ) -> Result<LabelledHome, HomeAssistantFailure> {
         let mut areas: BTreeMap<&AreaPlacement, Vec<HomeEntity>> = BTreeMap::new();
-        for (entity_id, placement) in &self.entity_placements {
-            let Some(entity_state) = states.entities.get(entity_id) else {
-                continue;
-            };
-            areas.entry(placement).or_default().push(HomeEntity {
-                entity_id: entity_id.clone(),
-                friendly_name: entity_state.friendly_name(entity_id),
-                state_text: entity_state.state.clone(),
-                icon: match entity_state.attributes.get("icon").and_then(Value::as_str) {
-                    Some(icon_name) => EntityIcon::Named(icon_name.to_owned()),
-                    None => EntityIcon::DomainDefault,
-                },
-                control: EntityControl::decoded(
-                    entity_id,
-                    &entity_state.state,
-                    &entity_state.attributes,
-                ),
-            });
-        }
-        LabelledHome {
+        self.entity_placements
+            .iter()
+            .try_for_each(|(entity_id, placement)| {
+                let Some(entity_state) = states.entities.get(entity_id) else {
+                    return Ok(());
+                };
+                let naming = NamingAttributes::deserialize(&entity_state.attributes)?;
+                areas.entry(placement).or_default().push(HomeEntity {
+                    entity_id: entity_id.clone(),
+                    friendly_name: naming.friendly_name.unwrap_or_else(|| entity_id.clone()),
+                    state_text: entity_state.state.clone(),
+                    icon: naming.icon,
+                    control: EntityControl::decoded(
+                        entity_id,
+                        &entity_state.state,
+                        &entity_state.attributes,
+                    )?,
+                });
+                Ok::<(), HomeAssistantFailure>(())
+            })?;
+        Ok(LabelledHome {
             areas: areas
                 .into_iter()
                 .map(|(placement, mut entities)| {
@@ -149,6 +159,6 @@ impl LabelledRegistry {
                     }
                 })
                 .collect(),
-        }
+        })
     }
 }

@@ -11,16 +11,6 @@ pub struct EntityState {
     pub attributes: Map<String, Value>,
 }
 
-impl EntityState {
-    #[must_use]
-    pub fn friendly_name(&self, entity_id: &str) -> String {
-        match self.attributes.get("friendly_name").and_then(Value::as_str) {
-            Some(friendly_name) => friendly_name.to_owned(),
-            None => entity_id.to_owned(),
-        }
-    }
-}
-
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct EntityStates {
     pub entities: HashMap<String, EntityState>,

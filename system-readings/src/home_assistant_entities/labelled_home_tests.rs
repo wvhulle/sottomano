@@ -81,7 +81,7 @@ fn state_diffs_add_change_and_remove_entities() {
             "light.reading_lamp": { "+": { "s": "off" }, "-": { "a": ["brightness"] } },
         } }))
         .expect("changes decode");
-    let home = living_room_registry().labelled_home(&states);
+    let home = living_room_registry().labelled_home(&states).unwrap();
     assert_eq!(home.areas.len(), 2);
     let lamp = &home.areas[0].entities[0];
     assert_eq!(lamp.friendly_name, "Reading lamp");
@@ -99,11 +99,18 @@ fn state_diffs_add_change_and_remove_entities() {
     states
         .apply_event(json!({ "r": ["scene.movie_night"] }))
         .expect("removals decode");
-    assert_eq!(living_room_registry().labelled_home(&states).areas.len(), 1);
+    assert_eq!(
+        living_room_registry()
+            .labelled_home(&states)
+            .unwrap()
+            .areas
+            .len(),
+        1
+    );
 }
 
 fn reading_lamp_icon(states: &EntityStates) -> EntityIcon {
-    living_room_registry().labelled_home(states).areas[0].entities[0]
+    living_room_registry().labelled_home(states).unwrap().areas[0].entities[0]
         .icon
         .clone()
 }
@@ -112,7 +119,8 @@ fn reading_lamp_icon(states: &EntityStates) -> EntityIcon {
 fn icon_follows_attribute_additions_changes_and_removals() {
     let mut states = EntityStates::default();
     states
-        .apply_event(json!({ "a": { "light.reading_lamp": { "s": "on", "a": {} } } }))
+        .apply_event(json!({ "a": { "light.reading_lamp": { "s": "on", "a": {
+            "supported_color_modes": ["onoff"] } } } }))
         .expect("additions decode");
     assert_eq!(reading_lamp_icon(&states), EntityIcon::DomainDefault);
     states
@@ -149,7 +157,8 @@ fn climate_target_becomes_bounded_slider() {
         &attribute_map(json!({
             "temperature": 20.5, "min_temp": 7, "max_temp": 30, "target_temp_step": 0.5,
         })),
-    );
+    )
+    .unwrap();
     let EntityControl::Level { setting, power } = control else {
         panic!("climate with a target decodes to a level");
     };
@@ -165,7 +174,8 @@ fn onoff_light_and_unknown_domains_stay_simple() {
             "light.porch",
             "on",
             &attribute_map(json!({ "supported_color_modes": ["onoff"] })),
-        ),
+        )
+        .unwrap(),
         EntityControl::Switch(EntityPower::On)
     );
     assert!(matches!(
@@ -173,11 +183,12 @@ fn onoff_light_and_unknown_domains_stay_simple() {
             "sensor.outdoor_temperature",
             "12.4",
             &attribute_map(json!({ "unit_of_measurement": "°C" })),
-        ),
+        )
+        .unwrap(),
         EntityControl::Reading(_)
     ));
     assert_eq!(
-        EntityControl::decoded("switch.kettle", "unavailable", &Map::new()),
+        EntityControl::decoded("switch.kettle", "unavailable", &Map::new()).unwrap(),
         EntityControl::Unavailable
     );
 }

@@ -1,4 +1,4 @@
-use serde_json::{Value, json};
+use serde::Serialize;
 use sottomano_system_readings::{
     home_assistant_entities::{
         HomeAssistantLogin,
@@ -15,10 +15,29 @@ pub enum EntityServiceCall {
     SetLevel { kind: LevelKind, value: f32 },
 }
 
+#[derive(Debug, Serialize)]
+#[serde(untagged)]
+enum ServiceData {
+    NoData {},
+    Brightness { brightness_pct: f32 },
+    FanPercentage { percentage: f32 },
+    CoverPosition { position: f32 },
+    Temperature { temperature: f32 },
+    Volume { volume_level: f32 },
+    NumberValue { value: f32 },
+}
+
+#[derive(Debug, Serialize)]
+struct ServiceCallBody<'entity> {
+    entity_id: &'entity str,
+    #[serde(flatten)]
+    data: ServiceData,
+}
+
 struct ServiceRequest<'entity> {
     domain: &'entity str,
     service: &'static str,
-    data: Value,
+    data: ServiceData,
 }
 
 fn service_request(entity_id: &str, service_call: EntityServiceCall) -> ServiceRequest<'_> {
@@ -26,53 +45,61 @@ fn service_request(entity_id: &str, service_call: EntityServiceCall) -> ServiceR
         EntityServiceCall::Toggle => ServiceRequest {
             domain: "homeassistant",
             service: "toggle",
-            data: json!({}),
+            data: ServiceData::NoData {},
         },
         EntityServiceCall::Trigger(TriggerKind::Scene) => ServiceRequest {
             domain: "scene",
             service: "turn_on",
-            data: json!({}),
+            data: ServiceData::NoData {},
         },
         EntityServiceCall::Trigger(TriggerKind::Script) => ServiceRequest {
             domain: "script",
             service: "turn_on",
-            data: json!({}),
+            data: ServiceData::NoData {},
         },
         EntityServiceCall::Trigger(TriggerKind::Button) => ServiceRequest {
             domain: entity_domain(entity_id),
             service: "press",
-            data: json!({}),
+            data: ServiceData::NoData {},
         },
         EntityServiceCall::SetLevel { kind, value } => match kind {
             LevelKind::LightBrightness => ServiceRequest {
                 domain: "light",
                 service: "turn_on",
-                data: json!({ "brightness_pct": value.round() }),
+                data: ServiceData::Brightness {
+                    brightness_pct: value.round(),
+                },
             },
             LevelKind::FanSpeed => ServiceRequest {
                 domain: "fan",
                 service: "set_percentage",
-                data: json!({ "percentage": value.round() }),
+                data: ServiceData::FanPercentage {
+                    percentage: value.round(),
+                },
             },
             LevelKind::CoverPosition => ServiceRequest {
                 domain: "cover",
                 service: "set_cover_position",
-                data: json!({ "position": value.round() }),
+                data: ServiceData::CoverPosition {
+                    position: value.round(),
+                },
             },
             LevelKind::TargetTemperature => ServiceRequest {
                 domain: "climate",
                 service: "set_temperature",
-                data: json!({ "temperature": value }),
+                data: ServiceData::Temperature { temperature: value },
             },
             LevelKind::MediaVolume => ServiceRequest {
                 domain: "media_player",
                 service: "volume_set",
-                data: json!({ "volume_level": value / 100.0 }),
+                data: ServiceData::Volume {
+                    volume_level: value / 100.0,
+                },
             },
             LevelKind::NumberValue => ServiceRequest {
                 domain: entity_domain(entity_id),
                 service: "set_value",
-                data: json!({ "value": value }),
+                data: ServiceData::NumberValue { value },
             },
         },
     }
@@ -87,19 +114,21 @@ pub async fn call_entity_service(
     let ServiceRequest {
         domain,
         service,
-        data: mut service_data,
+        data,
     } = service_request(&entity_id, service_call);
     let service_url = format!(
         "{}/api/services/{domain}/{service}",
         login.server_url.trim_end_matches('/')
     );
-    service_data["entity_id"] = Value::from(entity_id.as_str());
     let authorization = format!("Bearer {access_token}");
     let response = HttpJsonClient::default()
         .post_json(
             &service_url,
             &[("Authorization", authorization.as_str())],
-            &service_data,
+            &ServiceCallBody {
+                entity_id: &entity_id,
+                data,
+            },
         )
         .await?;
     if response.status >= 400 {

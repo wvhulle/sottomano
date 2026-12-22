@@ -1,7 +1,7 @@
-use std::time::Duration;
+use std::{num::ParseFloatError, time::Duration};
 
 use futures::{SinkExt, StreamExt};
-use serde::{Deserialize, de::DeserializeOwned};
+use serde::{Deserialize, Serialize, de::DeserializeOwned};
 use serde_json::Value;
 use tokio::{net::TcpStream, time::timeout};
 use tokio_tungstenite::{
@@ -9,7 +9,11 @@ use tokio_tungstenite::{
     tungstenite::{Error as WebSocketError, Message},
 };
 
-use super::HomeAssistantLogin;
+use super::{
+    HomeAssistantLogin,
+    entity_controls::LevelKind,
+    session_commands::{AuthMessage, NumberedCommand, SessionCommand},
+};
 use crate::{
     network_connectivity::internet_connectivity_gate::InternetUnreachable,
     secret_file_reads::{SecretUnreadable, read_secret},
@@ -45,6 +49,10 @@ pub enum HomeAssistantFailure {
     LabelUnknown(String),
     #[error("{0}")]
     Offline(#[from] InternetUnreachable),
+    #[error("an entity that is on reported no {0:?} level")]
+    LevelMissing(LevelKind),
+    #[error("number state: {0}")]
+    NumberState(#[from] ParseFloatError),
 }
 
 impl From<WebSocketError> for HomeAssistantFailure {
@@ -89,7 +97,7 @@ pub enum ServerMessage {
     Unhandled,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Deserialize, Serialize)]
 #[serde(transparent)]
 pub struct CommandId(u64);
 
@@ -98,12 +106,6 @@ impl CommandId {
 
     fn following(self) -> Self {
         CommandId(self.0 + 1)
-    }
-}
-
-impl From<CommandId> for Value {
-    fn from(command: CommandId) -> Self {
-        Value::from(command.0)
     }
 }
 
@@ -157,9 +159,9 @@ impl HomeAssistantSession {
             return Err(HomeAssistantFailure::NoAuthenticationReply);
         };
         socket
-            .send(Message::text(
-                serde_json::json!({ "type": "auth", "access_token": access_token }).to_string(),
-            ))
+            .send(Message::text(serde_json::to_string(&AuthMessage {
+                access_token: &access_token,
+            })?))
             .await?;
         match handshake_message(&mut socket).await? {
             ServerMessage::AuthOk => Ok(Self {
@@ -179,7 +181,7 @@ impl HomeAssistantSession {
 
     pub async fn command_reply<Reply: DeserializeOwned>(
         &mut self,
-        command: Value,
+        command: SessionCommand,
     ) -> Result<Reply, HomeAssistantFailure> {
         let command_id = self.sent_command(command).await?;
         let replied = timeout(COMMAND_TIMEOUT, async {
@@ -209,7 +211,7 @@ impl HomeAssistantSession {
 
     pub async fn subscription(
         &mut self,
-        command: Value,
+        command: SessionCommand,
     ) -> Result<CommandId, HomeAssistantFailure> {
         let subscription = self.next_command;
         self.command_reply::<Value>(command).await?;
@@ -218,12 +220,15 @@ impl HomeAssistantSession {
 
     async fn sent_command(
         &mut self,
-        mut command: Value,
+        command: SessionCommand,
     ) -> Result<CommandId, HomeAssistantFailure> {
         let issued = self.next_command;
         self.next_command = issued.following();
-        command["id"] = Value::from(issued);
-        self.socket.send(Message::text(command.to_string())).await?;
+        let numbered = serde_json::to_string(&NumberedCommand {
+            id: issued,
+            command,
+        })?;
+        self.socket.send(Message::text(numbered)).await?;
         Ok(issued)
     }
 }

@@ -1,4 +1,7 @@
+use serde::{Deserialize, Deserializer};
 use serde_json::{Map, Value};
+
+use super::websocket_session::HomeAssistantFailure;
 
 const FAN_SET_SPEED_FEATURE: u64 = 1;
 const COVER_SET_POSITION_FEATURE: u64 = 4;
@@ -43,10 +46,18 @@ pub enum TriggerKind {
     Button,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Default, Deserialize)]
+#[serde(from = "String")]
 pub enum ReadingUnit {
     Measured(String),
+    #[default]
     Unitless,
+}
+
+impl From<String> for ReadingUnit {
+    fn from(unit: String) -> Self {
+        ReadingUnit::Measured(unit)
+    }
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -68,27 +79,72 @@ pub fn entity_domain(entity_id: &str) -> &str {
         .map_or(entity_id, |(domain, _object_id)| domain)
 }
 
-fn numeric_attribute(attributes: &Map<String, Value>, attribute_name: &str) -> Option<f64> {
-    attributes.get(attribute_name).and_then(Value::as_f64)
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "snake_case")]
+enum ColorMode {
+    Onoff,
+    #[serde(other)]
+    Variable,
 }
 
-fn feature_supported(attributes: &Map<String, Value>, feature_bit: u64) -> bool {
-    attributes
-        .get("supported_features")
-        .and_then(Value::as_u64)
-        .is_some_and(|supported_features| supported_features & feature_bit != 0)
+#[derive(Debug, Deserialize)]
+struct UnitAttributes {
+    #[serde(default)]
+    unit_of_measurement: ReadingUnit,
 }
 
-fn dimmable_light(attributes: &Map<String, Value>) -> bool {
-    attributes
-        .get("supported_color_modes")
-        .and_then(Value::as_array)
-        .is_some_and(|color_modes| {
-            color_modes
-                .iter()
-                .filter_map(Value::as_str)
-                .any(|color_mode| color_mode != "onoff")
-        })
+#[derive(Debug, Deserialize)]
+struct FeatureAttributes {
+    #[serde(default)]
+    supported_features: u64,
+}
+
+#[derive(Debug, Deserialize)]
+struct LightAttributes {
+    #[serde(default)]
+    brightness: ReportedLevel,
+    supported_color_modes: Vec<ColorMode>,
+}
+
+#[derive(Debug, Deserialize)]
+struct FanSpeedAttributes {
+    #[serde(default)]
+    percentage: ReportedLevel,
+    percentage_step: f64,
+}
+
+#[derive(Debug, Deserialize)]
+struct CoverPositionAttributes {
+    #[serde(default)]
+    current_position: ReportedLevel,
+}
+
+#[derive(Debug, Deserialize)]
+struct MediaPlayerAttributes {
+    volume_level: Option<f64>,
+}
+
+#[derive(Debug, Deserialize)]
+struct ClimateAttributes {
+    temperature: Option<f64>,
+    min_temp: f64,
+    max_temp: f64,
+    target_temp_step: Option<f64>,
+}
+
+#[derive(Debug, Deserialize)]
+struct NumberAttributes {
+    min: f64,
+    max: f64,
+    step: f64,
+}
+
+#[derive(Debug, Clone, Copy)]
+struct BoundedValue {
+    value: f64,
+    lowest: f64,
+    highest: f64,
+    step: f64,
 }
 
 fn percent_level(kind: LevelKind, percent: f64, step: f64, power: EntityPower) -> EntityControl {
@@ -104,48 +160,179 @@ fn percent_level(kind: LevelKind, percent: f64, step: f64, power: EntityPower) -
     }
 }
 
-fn bounded_level(
-    kind: LevelKind,
-    value: f64,
-    attributes: &Map<String, Value>,
-    [lowest_name, highest_name, step_name]: [&str; 3],
-) -> EntityControl {
-    let Some(lowest) = numeric_attribute(attributes, lowest_name) else {
-        return EntityControl::Reading(reading_unit(attributes));
-    };
-    let Some(highest) = numeric_attribute(attributes, highest_name) else {
-        return EntityControl::Reading(reading_unit(attributes));
-    };
-    let Some(step) = numeric_attribute(attributes, step_name) else {
-        return EntityControl::Reading(reading_unit(attributes));
-    };
+fn bounded_level(kind: LevelKind, bounded: BoundedValue) -> EntityControl {
     EntityControl::Level {
         setting: LevelSetting {
             kind,
-            value: value as f32,
-            lowest: lowest as f32,
-            highest: highest as f32,
-            step: step as f32,
+            value: bounded.value as f32,
+            lowest: bounded.lowest as f32,
+            highest: bounded.highest as f32,
+            step: bounded.step as f32,
         },
         power: LevelPower::Fixed,
     }
 }
 
-fn reading_unit(attributes: &Map<String, Value>) -> ReadingUnit {
-    match attributes
-        .get("unit_of_measurement")
-        .and_then(Value::as_str)
-    {
-        Some(unit) => ReadingUnit::Measured(unit.to_owned()),
-        None => ReadingUnit::Unitless,
+#[derive(Debug, Clone, Copy, Default)]
+enum ReportedLevel {
+    Reported(f64),
+    #[default]
+    Absent,
+}
+
+impl<'de> Deserialize<'de> for ReportedLevel {
+    fn deserialize<LevelDeserializer: Deserializer<'de>>(
+        deserializer: LevelDeserializer,
+    ) -> Result<Self, LevelDeserializer::Error> {
+        Ok(match Option::<f64>::deserialize(deserializer)? {
+            Some(level) => ReportedLevel::Reported(level),
+            None => ReportedLevel::Absent,
+        })
     }
 }
 
+impl ReportedLevel {
+    fn level_while(self, power: EntityPower, kind: LevelKind) -> Result<f64, HomeAssistantFailure> {
+        match (self, power) {
+            (ReportedLevel::Reported(level), _) => Ok(level),
+            (ReportedLevel::Absent, EntityPower::Off) => Ok(0.0),
+            (ReportedLevel::Absent, EntityPower::On) => {
+                Err(HomeAssistantFailure::LevelMissing(kind))
+            }
+        }
+    }
+}
+
+fn supported_features(attributes: &Map<String, Value>) -> Result<u64, HomeAssistantFailure> {
+    Ok(FeatureAttributes::deserialize(attributes)?.supported_features)
+}
+
+fn light_control(
+    attributes: &Map<String, Value>,
+    power: EntityPower,
+) -> Result<EntityControl, HomeAssistantFailure> {
+    let light = LightAttributes::deserialize(attributes)?;
+    if light
+        .supported_color_modes
+        .iter()
+        .all(|color_mode| *color_mode == ColorMode::Onoff)
+    {
+        return Ok(EntityControl::Switch(power));
+    }
+    Ok(percent_level(
+        LevelKind::LightBrightness,
+        light
+            .brightness
+            .level_while(power, LevelKind::LightBrightness)?
+            * PERCENT_FULL_SCALE
+            / BRIGHTNESS_FULL_SCALE,
+        1.0,
+        power,
+    ))
+}
+
+fn fan_control(
+    attributes: &Map<String, Value>,
+    power: EntityPower,
+) -> Result<EntityControl, HomeAssistantFailure> {
+    if supported_features(attributes)? & FAN_SET_SPEED_FEATURE == 0 {
+        return Ok(EntityControl::Switch(power));
+    }
+    let fan = FanSpeedAttributes::deserialize(attributes)?;
+    Ok(percent_level(
+        LevelKind::FanSpeed,
+        fan.percentage.level_while(power, LevelKind::FanSpeed)?,
+        fan.percentage_step,
+        power,
+    ))
+}
+
+fn cover_control(
+    attributes: &Map<String, Value>,
+    power: EntityPower,
+) -> Result<EntityControl, HomeAssistantFailure> {
+    if supported_features(attributes)? & COVER_SET_POSITION_FEATURE == 0 {
+        return Ok(EntityControl::Switch(power));
+    }
+    let cover = CoverPositionAttributes::deserialize(attributes)?;
+    Ok(percent_level(
+        LevelKind::CoverPosition,
+        cover
+            .current_position
+            .level_while(power, LevelKind::CoverPosition)?,
+        1.0,
+        power,
+    ))
+}
+
+fn media_player_control(
+    attributes: &Map<String, Value>,
+    power: EntityPower,
+) -> Result<EntityControl, HomeAssistantFailure> {
+    Ok(
+        match MediaPlayerAttributes::deserialize(attributes)?.volume_level {
+            Some(volume_level) => percent_level(
+                LevelKind::MediaVolume,
+                volume_level * PERCENT_FULL_SCALE,
+                1.0,
+                power,
+            ),
+            None => EntityControl::Switch(power),
+        },
+    )
+}
+
+fn climate_control(
+    attributes: &Map<String, Value>,
+    reading: EntityControl,
+) -> Result<EntityControl, HomeAssistantFailure> {
+    let climate = ClimateAttributes::deserialize(attributes)?;
+    let Some(value) = climate.temperature else {
+        return Ok(reading);
+    };
+    let Some(step) = climate.target_temp_step else {
+        return Ok(reading);
+    };
+    Ok(bounded_level(
+        LevelKind::TargetTemperature,
+        BoundedValue {
+            value,
+            lowest: climate.min_temp,
+            highest: climate.max_temp,
+            step,
+        },
+    ))
+}
+
+fn number_control(
+    state: &str,
+    attributes: &Map<String, Value>,
+    reading: EntityControl,
+) -> Result<EntityControl, HomeAssistantFailure> {
+    if state == "unknown" {
+        return Ok(reading);
+    }
+    let value = state.parse::<f64>()?;
+    let number = NumberAttributes::deserialize(attributes)?;
+    Ok(bounded_level(
+        LevelKind::NumberValue,
+        BoundedValue {
+            value,
+            lowest: number.min,
+            highest: number.max,
+            step: number.step,
+        },
+    ))
+}
+
 impl EntityControl {
-    #[must_use]
-    pub fn decoded(entity_id: &str, state: &str, attributes: &Map<String, Value>) -> Self {
+    pub fn decoded(
+        entity_id: &str,
+        state: &str,
+        attributes: &Map<String, Value>,
+    ) -> Result<Self, HomeAssistantFailure> {
         if state == "unavailable" {
-            return EntityControl::Unavailable;
+            return Ok(EntityControl::Unavailable);
         }
         let power = match (entity_domain(entity_id), state) {
             ("cover", "closed") | ("media_player", "off" | "standby") | (_, "off") => {
@@ -154,56 +341,20 @@ impl EntityControl {
             ("cover" | "media_player", _) | (_, "on") => EntityPower::On,
             _ => EntityPower::Off,
         };
+        let reading =
+            EntityControl::Reading(UnitAttributes::deserialize(attributes)?.unit_of_measurement);
         match entity_domain(entity_id) {
-            "light" if dimmable_light(attributes) => percent_level(
-                LevelKind::LightBrightness,
-                numeric_attribute(attributes, "brightness").unwrap_or(0.0) * PERCENT_FULL_SCALE
-                    / BRIGHTNESS_FULL_SCALE,
-                1.0,
-                power,
-            ),
-            "fan" if feature_supported(attributes, FAN_SET_SPEED_FEATURE) => percent_level(
-                LevelKind::FanSpeed,
-                numeric_attribute(attributes, "percentage").unwrap_or(0.0),
-                numeric_attribute(attributes, "percentage_step").unwrap_or(1.0),
-                power,
-            ),
-            "cover" if feature_supported(attributes, COVER_SET_POSITION_FEATURE) => percent_level(
-                LevelKind::CoverPosition,
-                numeric_attribute(attributes, "current_position").unwrap_or(0.0),
-                1.0,
-                power,
-            ),
-            "media_player" if attributes.contains_key("volume_level") => percent_level(
-                LevelKind::MediaVolume,
-                numeric_attribute(attributes, "volume_level").unwrap_or(0.0) * PERCENT_FULL_SCALE,
-                1.0,
-                power,
-            ),
-            "climate" => match numeric_attribute(attributes, "temperature") {
-                Some(target_temperature) => bounded_level(
-                    LevelKind::TargetTemperature,
-                    target_temperature,
-                    attributes,
-                    ["min_temp", "max_temp", "target_temp_step"],
-                ),
-                None => EntityControl::Reading(reading_unit(attributes)),
-            },
-            "number" | "input_number" => match state.parse::<f64>() {
-                Ok(number_value) => bounded_level(
-                    LevelKind::NumberValue,
-                    number_value,
-                    attributes,
-                    ["min", "max", "step"],
-                ),
-                Err(_) => EntityControl::Reading(reading_unit(attributes)),
-            },
-            "light" | "fan" | "cover" | "media_player" | "switch" | "input_boolean"
-            | "automation" | "siren" => EntityControl::Switch(power),
-            "scene" => EntityControl::Trigger(TriggerKind::Scene),
-            "script" => EntityControl::Trigger(TriggerKind::Script),
-            "button" | "input_button" => EntityControl::Trigger(TriggerKind::Button),
-            _ => EntityControl::Reading(reading_unit(attributes)),
+            "light" => light_control(attributes, power),
+            "fan" => fan_control(attributes, power),
+            "cover" => cover_control(attributes, power),
+            "media_player" => media_player_control(attributes, power),
+            "climate" => climate_control(attributes, reading),
+            "number" | "input_number" => number_control(state, attributes, reading),
+            "switch" | "input_boolean" | "automation" | "siren" => Ok(EntityControl::Switch(power)),
+            "scene" => Ok(EntityControl::Trigger(TriggerKind::Scene)),
+            "script" => Ok(EntityControl::Trigger(TriggerKind::Script)),
+            "button" | "input_button" => Ok(EntityControl::Trigger(TriggerKind::Button)),
+            _ => Ok(reading),
         }
     }
 }

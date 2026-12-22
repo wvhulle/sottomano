@@ -16,6 +16,7 @@ sottomano-toml-config = { path = "../toml-config" }
 futures.workspace = true
 notulist-dictation-proxy.workspace = true
 rustix = { workspace = true, features = ["process"] }
+serde.workspace = true
 serde_json.workspace = true
 system-tray.workspace = true
 thiserror.workspace = true

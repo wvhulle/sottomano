@@ -4,6 +4,7 @@ use crate::PushedSource;
 pub mod entity_controls;
 mod entity_state_diffs;
 mod labelled_registry;
+mod session_commands;
 mod websocket_session;
 
 #[cfg(test)]
@@ -11,17 +12,16 @@ mod labelled_home_tests;
 
 use std::path::PathBuf;
 
-use futures::{
-    Stream, StreamExt,
-    future::{Either, ready},
-    stream,
-};
+use futures::{Stream, StreamExt, stream};
+use serde::Deserialize;
+use serde_json::Value;
 
 pub use self::websocket_session::HomeAssistantFailure;
 use self::{
     entity_controls::EntityControl,
     entity_state_diffs::EntityStates,
     labelled_registry::LabelledRegistry,
+    session_commands::{RegistryChange, SessionCommand},
     websocket_session::{CommandId, HomeAssistantSession, ServerMessage},
 };
 use crate::{
@@ -43,10 +43,18 @@ pub enum AreaPlacement {
     Unplaced,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Default, Deserialize)]
+#[serde(from = "String")]
 pub enum EntityIcon {
     Named(String),
+    #[default]
     DomainDefault,
+}
+
+impl From<String> for EntityIcon {
+    fn from(icon_name: String) -> Self {
+        EntityIcon::Named(icon_name)
+    }
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -82,6 +90,7 @@ enum EntitiesSubscription {
 }
 
 struct EntityWatch {
+    login: HomeAssistantLogin,
     session: HomeAssistantSession,
     registry: LabelledRegistry,
     states: EntityStates,
@@ -90,84 +99,117 @@ struct EntityWatch {
 }
 
 enum WatchStep {
+    Connecting(HomeAssistantLogin),
     Watching(Box<EntityWatch>),
     Ended,
 }
 
-const REGISTRY_CHANGE_EVENTS: [&str; 4] = [
-    "entity_registry_updated",
-    "device_registry_updated",
-    "area_registry_updated",
-    "label_registry_updated",
-];
+enum ResubscribedHome {
+    Known(Result<LabelledHome, HomeAssistantFailure>),
+    AwaitingStates,
+}
 
-async fn watched_home(
-    login: HomeAssistantLogin,
-) -> Result<
-    impl Stream<Item = Result<LabelledHome, HomeAssistantFailure>> + Send,
-    HomeAssistantFailure,
-> {
+async fn registry_subscription(
+    session: &mut HomeAssistantSession,
+    event_type: RegistryChange,
+) -> Result<CommandId, HomeAssistantFailure> {
+    session
+        .subscription(SessionCommand::SubscribeEvents { event_type })
+        .await
+}
+
+async fn connected_watch(login: HomeAssistantLogin) -> Result<EntityWatch, HomeAssistantFailure> {
     let mut session = HomeAssistantSession::authenticated(&login).await?;
-    let registry = LabelledRegistry::fetched(&mut session, &login.label).await?;
-    let mut registry_subscriptions = Vec::with_capacity(REGISTRY_CHANGE_EVENTS.len());
-    for event_type in REGISTRY_CHANGE_EVENTS {
-        registry_subscriptions.push(
-            session
-                .subscription(serde_json::json!({
-                    "type": "subscribe_events",
-                    "event_type": event_type,
-                }))
-                .await?,
-        );
-    }
-    let labelled_entity_ids = registry.labelled_entity_ids();
-    let (entities_subscription, unwatched_home) = if labelled_entity_ids.is_empty() {
-        (
-            EntitiesSubscription::Unsubscribed,
-            vec![Ok(LabelledHome::default())],
-        )
-    } else {
-        let subscription = session
-            .subscription(serde_json::json!({
-                "type": "subscribe_entities",
-                "entity_ids": labelled_entity_ids,
-            }))
-            .await?;
-        (EntitiesSubscription::Subscribed(subscription), Vec::new())
-    };
-    let watch = EntityWatch {
+    let registry_subscriptions = vec![
+        registry_subscription(&mut session, RegistryChange::Entity).await?,
+        registry_subscription(&mut session, RegistryChange::Device).await?,
+        registry_subscription(&mut session, RegistryChange::Area).await?,
+        registry_subscription(&mut session, RegistryChange::Label).await?,
+    ];
+    Ok(EntityWatch {
+        login,
         session,
-        registry,
+        registry: LabelledRegistry::default(),
         states: EntityStates::default(),
-        entities_subscription,
+        entities_subscription: EntitiesSubscription::Unsubscribed,
         registry_subscriptions,
-    };
-    Ok(stream::iter(unwatched_home).chain(stream::unfold(
-        WatchStep::Watching(Box::new(watch)),
-        next_watched_home,
-    )))
+    })
+}
+
+impl EntityWatch {
+    async fn resubscribed(&mut self) -> Result<(), HomeAssistantFailure> {
+        if let EntitiesSubscription::Subscribed(subscription) = self.entities_subscription {
+            self.entities_subscription = EntitiesSubscription::Unsubscribed;
+            self.session
+                .command_reply::<Value>(SessionCommand::UnsubscribeEvents { subscription })
+                .await?;
+        }
+        self.states = EntityStates::default();
+        self.registry = LabelledRegistry::fetched(&mut self.session, &self.login.label).await?;
+        let entity_ids: Vec<String> = self
+            .registry
+            .labelled_entity_ids()
+            .into_iter()
+            .map(str::to_owned)
+            .collect();
+        if !entity_ids.is_empty() {
+            self.entities_subscription = EntitiesSubscription::Subscribed(
+                self.session
+                    .subscription(SessionCommand::SubscribeEntities { entity_ids })
+                    .await?,
+            );
+        }
+        Ok(())
+    }
+
+    async fn resubscribed_home(&mut self) -> ResubscribedHome {
+        match self.resubscribed().await {
+            Err(failure) => ResubscribedHome::Known(Err(failure)),
+            Ok(()) => match self.entities_subscription {
+                EntitiesSubscription::Unsubscribed => {
+                    ResubscribedHome::Known(Ok(LabelledHome::default()))
+                }
+                EntitiesSubscription::Subscribed(_) => ResubscribedHome::AwaitingStates,
+            },
+        }
+    }
 }
 
 async fn next_watched_home(
     step: WatchStep,
 ) -> Option<(Result<LabelledHome, HomeAssistantFailure>, WatchStep)> {
-    let WatchStep::Watching(mut watch) = step else {
-        return None;
+    let mut watch = match step {
+        WatchStep::Ended => return None,
+        WatchStep::Watching(watch) => watch,
+        WatchStep::Connecting(login) => {
+            let mut watch = match connected_watch(login).await {
+                Ok(watch) => Box::new(watch),
+                Err(failure) => return Some((Err(failure), WatchStep::Ended)),
+            };
+            if let ResubscribedHome::Known(home) = watch.resubscribed_home().await {
+                return Some((home, WatchStep::Watching(watch)));
+            }
+            watch
+        }
     };
     loop {
         match watch.session.next_message().await {
-            Err(failure) => return Some((Err(failure), WatchStep::Ended)),
+            Err(failure) => return Some((Err(failure), WatchStep::Connecting(watch.login))),
             Ok(ServerMessage::Event { id, event })
                 if watch.entities_subscription == EntitiesSubscription::Subscribed(id) =>
             {
                 if let Err(failure) = watch.states.apply_event(event) {
                     return Some((Err(failure), WatchStep::Ended));
                 }
-                let home = watch.registry.labelled_home(&watch.states);
-                return Some((Ok(home), WatchStep::Watching(watch)));
+                return Some(match watch.registry.labelled_home(&watch.states) {
+                    Ok(home) => (Ok(home), WatchStep::Watching(watch)),
+                    Err(failure) => (Err(failure), WatchStep::Ended),
+                });
             }
             Ok(ServerMessage::Event { id, .. }) if watch.registry_subscriptions.contains(&id) => {
-                return None;
+                if let ResubscribedHome::Known(home) = watch.resubscribed_home().await {
+                    return Some((home, WatchStep::Watching(watch)));
+                }
             }
             Ok(_) => {}
         }
@@ -192,13 +234,8 @@ impl PushedSource for LabelledHome {
     fn pushed_values(
         server: OnBus<SystemBus, HomeAssistantLogin>,
     ) -> impl FusedStream<Item = Result<Self, Self::SourceError>> + Send + 'static {
-        stream::once(watched_home(server.inputs))
-            .flat_map(|connected| match connected {
-                Ok(session_updates) => Either::Left(session_updates),
-                Err(connect_failure) => Either::Right(
-                    stream::once(ready(Err(connect_failure))).chain(stream::pending()),
-                ),
-            })
+        stream::unfold(WatchStep::Connecting(server.inputs), next_watched_home)
+            .chain(stream::pending())
             .fuse()
     }
 }

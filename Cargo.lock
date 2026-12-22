@@ -6459,6 +6459,7 @@ dependencies = [
  "futures",
  "notulist-dictation-proxy",
  "rustix 1.1.5",
+ "serde",
  "serde_json",
  "sottomano-compositor-model",
  "sottomano-system-ids",
