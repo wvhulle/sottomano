@@ -1,4 +1,4 @@
-use std::{env, path::Path};
+use std::{env, fmt, path::Path};
 
 use serde::Deserialize;
 
@@ -12,11 +12,29 @@ pub enum DistroPackage {
 }
 
 #[derive(Debug, Clone, Deserialize)]
+#[serde(untagged, deny_unknown_fields)]
+pub enum NixSource {
+    Bundled(String),
+    NixosService { service: String },
+    UserInstalled { install: String },
+}
+
+impl fmt::Display for NixSource {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            NixSource::Bundled(package_name) => formatter.write_str(package_name),
+            NixSource::NixosService { service } => write!(formatter, "set {service}"),
+            NixSource::UserInstalled { install } => write!(formatter, "install {install}"),
+        }
+    }
+}
+
+#[derive(Debug, Clone, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct RuntimeTool {
     pub commands: Vec<String>,
     pub used_for: String,
-    pub nix: String,
+    pub nix: NixSource,
     pub apt: DistroPackage,
     pub dnf: DistroPackage,
 }

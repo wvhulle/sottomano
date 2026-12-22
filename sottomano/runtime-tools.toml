@@ -15,28 +15,28 @@ dnf = "iproute"
 [[tool]]
 commands = ["nmcli"]
 used_for = "Wi-Fi and ethernet connections"
-nix = "networkmanager"
+nix = { service = "networking.networkmanager.enable" }
 apt = "network-manager"
 dnf = "NetworkManager"
 
 [[tool]]
 commands = ["mmcli"]
 used_for = "mobile broadband modems"
-nix = "modemmanager"
+nix = { service = "networking.modemmanager.enable" }
 apt = "modemmanager"
 dnf = "ModemManager"
 
 [[tool]]
 commands = ["bluetoothctl"]
 used_for = "Bluetooth adapters and devices"
-nix = "bluez"
+nix = { service = "hardware.bluetooth.enable" }
 apt = "bluez"
 dnf = "bluez"
 
 [[tool]]
 commands = ["inxi"]
 used_for = "hardware identity in hover cards"
-nix = "inxi"
+nix = { install = "inxi" }
 apt = "inxi"
 dnf = "inxi"
 
@@ -64,7 +64,7 @@ dnf = "wireguard-tools"
 [[tool]]
 commands = ["tailscale"]
 used_for = "the tailnet group"
-nix = "tailscale"
+nix = { service = "services.tailscale.enable" }
 apt = { unpackaged = "install it from Tailscale's own apt repository" }
 dnf = { unpackaged = "install it from Tailscale's own dnf repository" }
 

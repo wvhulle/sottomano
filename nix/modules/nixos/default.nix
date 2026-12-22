@@ -221,6 +221,22 @@
         lib.mkMerge [
           {
             boot.kernelModules = [ "drivetemp" ];
+            warnings =
+              let
+                enabledCompositors = lib.filter (compositor: config.programs.${compositor}.enable) [
+                  "hyprland"
+                  "niri"
+                  "sway"
+                ];
+                servedCompositors = lib.intersectLists enabledCompositors sottomanoPackage.compositors;
+              in
+              lib.optional (servedCompositors == [ ]) ''
+                programs.sottomano is enabled, but none of programs.niri, programs.sway and
+                programs.hyprland is enabled with a compositor that sottomano supports
+                (${lib.concatStringsSep ", " sottomanoPackage.compositors}). The bar only runs
+                inside one of these compositors. Ignore this warning if you enable the
+                compositor outside NixOS, for example through home-manager.
+              '';
           }
 
           (lib.mkIf cfg.shellIntegration.enable (

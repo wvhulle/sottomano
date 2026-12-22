@@ -29,9 +29,9 @@
             };
             runtimeTools = (lib.importTOML ../sottomano/runtime-tools.toml).tool;
           in
-          map (
-            runtimeTool: lib.getAttrFromPath (lib.splitString "." runtimeTool.nix) packageSet
-          ) runtimeTools;
+          map (runtimeTool: lib.getAttrFromPath (lib.splitString "." runtimeTool.nix) packageSet) (
+            lib.filter (runtimeTool: lib.isString runtimeTool.nix) runtimeTools
+          );
 
         gsettingsRuntime = {
           binPath = "${pkgs.glib.bin}/bin";

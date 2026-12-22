@@ -170,10 +170,10 @@ in
                 source = tomlFormat.generate "sottomano.toml" cfg.settings;
               };
               "systemd/user/sottomano.service" = lib.mkIf cfg.systemdUnit {
-                source = "${cfg.package}/share/systemd/user/sottomano.service";
+                source = "${cfg.package}/lib/systemd/user/sottomano.service";
               };
               "systemd/user/${config.wayland.systemd.target}.wants/sottomano.service" = lib.mkIf cfg.systemdUnit {
-                source = "${cfg.package}/share/systemd/user/sottomano.service";
+                source = "${cfg.package}/lib/systemd/user/sottomano.service";
               };
             };
 

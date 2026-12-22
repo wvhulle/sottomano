@@ -97,6 +97,7 @@
           pkgs.pipewire
           pkgs.openssl
           pkgs.libvirt
+          pkgs.sqlite
         ];
       };
 

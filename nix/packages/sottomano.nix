@@ -47,18 +47,18 @@ in
               makeWrapper $out/libexec/sottomano $out/bin/sottomano \
                 ${allocatorWrapperFlags} \
                 --prefix PATH : ${gsettingsRuntime.binPath} \
-                --prefix PATH : ${lib.makeBinPath desktopRuntime.runtimeDeps} \
+                --suffix PATH : ${lib.makeBinPath desktopRuntime.runtimeDeps} \
                 --prefix XDG_DATA_DIRS : ${gsettingsRuntime.schemaDir} \
                 --prefix XDG_DATA_DIRS : ${desktopRuntime.soundThemeShare} \
                 --prefix GIO_EXTRA_MODULES : ${gsettingsRuntime.gioModules}
             '';
             postFixup = ''
               patchelf --add-rpath ${lib.makeLibraryPath desktopRuntime.runtimeDlopenLibraries} $out/libexec/sottomano
-              mkdir -p $out/share/sottomano/include $out/share/systemd/user
+              mkdir -p $out/share/sottomano/include $out/lib/systemd/user
               for compositor in ${lib.escapeShellArgs compositors}; do
                 $out/libexec/sottomano include-snippet "$compositor" > "$out/share/sottomano/include/$compositor.include"
               done
-              $out/libexec/sottomano user-unit --executable $out/bin/sottomano > $out/share/systemd/user/sottomano.service
+              $out/libexec/sottomano user-unit --executable $out/bin/sottomano > $out/lib/systemd/user/sottomano.service
             '';
             passthru = { inherit compositors withLibvirt; };
             meta = {
