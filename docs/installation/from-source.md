@@ -14,7 +14,8 @@ cargo install --locked --path sottomano
 ```
 
 To compile in only your compositor, add
-`--no-default-features --features niri,libvirt-domains` (or `sway`, `hyprland`)
-to `cargo install`.
+`--no-default-features --features niri` (or `sway`, `hyprland`) to
+`cargo install`. To list and switch libvirt domains, add
+`--features libvirt-domains`, which needs libvirt's headers.
 
 Then run the [system setup](system-setup.md).

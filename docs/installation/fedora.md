@@ -7,9 +7,10 @@ For building [from source](from-source.md):
 ```bash
 sudo dnf install gcc pkgconf-pkg-config clang clang-devel \
   wayland-devel libxkbcommon-devel mesa-libGL-devel vulkan-loader-devel \
-  systemd-devel pipewire-devel \
-  openssl-devel libvirt-devel
+  systemd-devel pipewire-devel openssl-devel
 ```
+
+Add `libvirt-devel` for the `libvirt-domains` feature.
 
 ## System setup
 

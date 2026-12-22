@@ -22,6 +22,7 @@ in
           options,
           lib,
           pkgs,
+          osConfig ? { },
           ...
         }:
         let
@@ -48,9 +49,12 @@ in
 
             package = lib.mkOption {
               type = lib.types.package;
-              default = flakePackage.override { inherit (cfg) compositors; };
-              defaultText = lib.literalExpression "sottomano.packages.\${system}.default.override { inherit (config.services.sottomano) compositors; }";
-              description = "The sottomano package to install. The default is built for {option}`services.sottomano.compositors`.";
+              default = flakePackage.override {
+                inherit (cfg) compositors;
+                withLibvirt = cfg.libvirtDomains.enable;
+              };
+              defaultText = lib.literalExpression "sottomano.packages.\${system}.default.override { inherit (config.services.sottomano) compositors; withLibvirt = config.services.sottomano.libvirtDomains.enable; }";
+              description = "The sottomano package to install. The default is built for {option}`services.sottomano.compositors` and {option}`services.sottomano.libvirtDomains.enable`.";
             };
 
             compositors = lib.mkOption {
@@ -62,6 +66,18 @@ in
                 finds the running one from its socket variable at startup, so listing
                 only the compositor you use makes a smaller build without changing
                 behaviour.
+              '';
+            };
+
+            libvirtDomains.enable = lib.mkOption {
+              type = lib.types.bool;
+              default = osConfig.virtualisation.libvirtd.enable or false;
+              defaultText = lib.literalExpression "osConfig.virtualisation.libvirtd.enable or false";
+              description = ''
+                Whether to compile in libvirt support, so the QEMU machines group lists
+                libvirt domains and switches them on and off. Links libvirt into the
+                bar. On by default when home-manager runs as a NixOS module on a host
+                with {option}`virtualisation.libvirtd.enable`.
               '';
             };
 

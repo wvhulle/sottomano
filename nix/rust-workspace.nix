@@ -169,7 +169,7 @@
 
       workspaceArgs = commonArgs // {
         pname = "sottomano-workspace";
-        cargoExtraArgs = "--locked --workspace";
+        cargoExtraArgs = "--locked --workspace --features sottomano/libvirt-domains";
         CARGO_PROFILE = "dev";
         CARGO_PROFILE_DEV_DEBUG = "0";
       };

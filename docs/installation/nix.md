@@ -116,6 +116,8 @@ programs are on the [companion programs](companion-programs.md) page.
   `{ inherit (config.services.umbra.schemeFiles) dark light; }`. See [palette
   from base16 schemes](../configuration.md#palette-from-base16-schemes).
 - `compositors` lists the compositors compiled in; all three by default.
+- `libvirtDomains.enable` compiles in libvirt domains for the QEMU machines
+  group; on when the NixOS host enables `virtualisation.libvirtd`.
 - `systemdUnit` adds the user service that starts the bar with the graphical
   session; on by default.
 

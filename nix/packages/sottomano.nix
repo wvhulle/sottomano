@@ -18,25 +18,28 @@ in
         ) desktopRuntime.allocatorEnv
       );
 
-      compositorCargoArgs =
-        compositors:
-        if lib.naturalSort compositors == lib.naturalSort supportedCompositors then
+      selectedFeatureCargoArgs =
+        { compositors, withLibvirt }:
+        if lib.naturalSort compositors == lib.naturalSort supportedCompositors && !withLibvirt then
           shellArgs.cargoExtraArgs
         else
           "${shellArgs.cargoExtraArgs} --no-default-features --features ${
-            lib.concatStringsSep "," (compositors ++ nonCompositorDefaultFeatures)
+            lib.concatStringsSep "," (
+              compositors ++ nonCompositorDefaultFeatures ++ lib.optional withLibvirt "libvirt-domains"
+            )
           }";
 
-      buildSottomanoForCompositors =
+      buildSottomanoWithFeatures =
         {
           compositors ? supportedCompositors,
+          withLibvirt ? false,
         }:
         craneLib.buildPackage (
           shellArgs
           // {
             cargoArtifacts = cargoBuild.shellArtifacts;
             doCheck = false;
-            cargoExtraArgs = compositorCargoArgs compositors;
+            cargoExtraArgs = selectedFeatureCargoArgs { inherit compositors withLibvirt; };
             nativeBuildInputs = cargoBuild.commonArgs.nativeBuildInputs ++ [ pkgs.makeBinaryWrapper ];
             postInstall = ''
               mkdir -p $out/libexec
@@ -57,7 +60,7 @@ in
               done
               $out/libexec/sottomano user-unit --executable $out/bin/sottomano > $out/share/systemd/user/sottomano.service
             '';
-            passthru = { inherit compositors; };
+            passthru = { inherit compositors withLibvirt; };
             meta = {
               mainProgram = "sottomano";
               platforms = lib.platforms.linux;
@@ -66,7 +69,7 @@ in
           }
         );
 
-      sottomano = lib.makeOverridable buildSottomanoForCompositors { };
+      sottomano = lib.makeOverridable buildSottomanoWithFeatures { };
     in
     {
       packages = {

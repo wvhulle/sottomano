@@ -54,7 +54,7 @@ zbus.workspace = true
 libm = "0.2.16"
 
 [features]
-default = ["compositors", "libvirt-domains"]
+default = ["compositors"]
 compositors = ["hyprland", "niri", "sway"]
 devtools = ["iced_exwlshell/debug"]
 hyprland = ["sottomano-compositors/hyprland"]
