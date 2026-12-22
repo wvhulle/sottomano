@@ -24,6 +24,7 @@
         env =
           desktopRuntime.allocatorEnv
           // config.sottomano.iconSets
+          // cargoBuild.wildLinkerEnv
           // {
             LD_LIBRARY_PATH = "${lib.makeLibraryPath desktopRuntime.runtimeDlopenLibraries}:${pkgs.addDriverRunpath.driverLink}/lib";
           };

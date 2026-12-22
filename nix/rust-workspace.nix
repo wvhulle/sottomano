@@ -76,7 +76,11 @@
             checkoutDrv;
       };
 
-      dependencyBuildArgs = {
+      wildLinkerEnv = {
+        CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_RUSTFLAGS = "-C link-arg=-fuse-ld=wild";
+      };
+
+      dependencyBuildArgs = wildLinkerEnv // {
         inherit src;
         cargoVendorDir = vendoredCargoDeps;
         version = (lib.importTOML ../Cargo.toml).workspace.package.version;
@@ -203,6 +207,7 @@
             showcaseArgs
             workspaceArgs
             showcaseFonts
+            wildLinkerEnv
             ;
           shellArtifacts = shellDependencyArtifacts;
           workspaceArtifacts = devDependencyArtifacts;
