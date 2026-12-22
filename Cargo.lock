@@ -6513,6 +6513,7 @@ dependencies = [
  "lazaret-protection-status-proxy",
  "libdav",
  "libsqlite3-sys",
+ "memmap2",
  "mtp-rs",
  "nalgebra",
  "notulist-dictation-proxy",

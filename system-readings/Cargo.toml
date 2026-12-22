@@ -41,6 +41,7 @@ image.workspace = true
 inotify = "0.11.5"
 ipnet = { version = "2.12.2", features = ["serde"] }
 
+memmap2 = "0.9.11"
 mtp-rs = "0.38.1"
 nalgebra = "0.35"
 nvml-wrapper = "0.13.0"

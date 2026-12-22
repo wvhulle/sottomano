@@ -1,10 +1,7 @@
-use std::{
-    fs::File,
-    io,
-    os::{fd::OwnedFd, unix::fs::FileExt},
-};
+use std::{fs::File, io, os::fd::OwnedFd};
 
-use image::{Pixel, Rgba, RgbaImage, imageops, math::Rect};
+use image::{ImageBuffer, Pixel, Rgba, RgbaImage, imageops, math::Rect};
+use memmap2::Mmap;
 use rustix::fs::{MemfdFlags, memfd_create};
 use wayrs_client::protocol::wl_shm;
 
@@ -23,6 +20,8 @@ impl FrameExtent {
         self.stride() * self.height
     }
 }
+
+type MappedWindowPixels = ImageBuffer<Rgba<u8>, Mmap>;
 
 #[derive(Debug)]
 pub(super) struct FrameMemory {
@@ -47,22 +46,22 @@ impl FrameMemory {
     }
 
     pub(super) fn downscaled_pixels(&self, preview_scale: f32) -> io::Result<RgbaImage> {
-        let mut shared_bytes = vec![0; self.extent.byte_length() as usize];
-        self.shared_file.read_exact_at(&mut shared_bytes, 0)?;
-        let mut window_pixels =
-            RgbaImage::from_raw(self.extent.width, self.extent.height, shared_bytes)
+        let mapped_bytes = unsafe { Mmap::map(&self.shared_file) }?;
+        let window_pixels =
+            MappedWindowPixels::from_raw(self.extent.width, self.extent.height, mapped_bytes)
                 .expect("the shared buffer holds width times height pixels");
-        if self.shm_format == wl_shm::Format::Xrgb8888 {
-            window_pixels
-                .pixels_mut()
-                .for_each(|pixel| pixel.0[3] = u8::MAX);
-        }
-        let drawn_region = drawn_pixel_region(&window_pixels).unwrap_or(Rect {
+        let window_opaque = self.shm_format == wl_shm::Format::Xrgb8888;
+        let full_region = Rect {
             x: 0,
             y: 0,
             width: self.extent.width,
             height: self.extent.height,
-        });
+        };
+        let drawn_region = if window_opaque {
+            full_region
+        } else {
+            drawn_pixel_region(&window_pixels).unwrap_or(full_region)
+        };
         let scaled_side =
             |captured_side: u32| ((captured_side as f32 * preview_scale).round() as u32).max(1);
         let mut downscaled = imageops::thumbnail(
@@ -77,7 +76,12 @@ impl FrameMemory {
             scaled_side(drawn_region.height),
         );
         downscaled.pixels_mut().for_each(|pixel| {
-            let [blue, green, red, alpha] = pixel.0;
+            let [blue, green, red, captured_alpha] = pixel.0;
+            let alpha = if window_opaque {
+                u8::MAX
+            } else {
+                captured_alpha
+            };
             let [red, green, blue] =
                 [red, green, blue].map(|channel| straight_alpha_channel(channel, alpha));
             *pixel = Rgba([red, green, blue, alpha]);
@@ -86,7 +90,7 @@ impl FrameMemory {
     }
 }
 
-fn drawn_pixel_region(window_pixels: &RgbaImage) -> Option<Rect> {
+fn drawn_pixel_region(window_pixels: &MappedWindowPixels) -> Option<Rect> {
     let (width, height) = window_pixels.dimensions();
     let pixel_drawn = |column, row| window_pixels.get_pixel(column, row).0[3] > 0;
     let row_drawn = |row: &u32| (0..width).any(|column| pixel_drawn(column, *row));
@@ -113,6 +117,8 @@ fn straight_alpha_channel(premultiplied_channel: u8, alpha: u8) -> u8 {
 
 #[cfg(test)]
 mod tests {
+    use std::os::unix::fs::FileExt;
+
     use super::*;
 
     fn captured_window(shm_format: wl_shm::Format) -> RgbaImage {
