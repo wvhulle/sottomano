@@ -6,7 +6,7 @@ pub use sottomano_pipewire_session::{
     AppCapture, ApplicationName, AppliedChange, AudioGraph, CapturedMedium, ChannelLevels,
     Commands, DaemonProcess, DefaultChannel, DeviceDescription, GraphChange, LevelChangeFailure,
     LevelRequest, LevelTarget, MuteState, OutputKind, Peaks, PipewireLoopGone, ProcessId,
-    SPECTRUM_BANDS, WindowAudio, WindowCapture, WindowSpectra, WindowSpectrum,
+    SPECTRUM_BANDS, UnchosenDefaults, WindowAudio, WindowCapture, WindowSpectra, WindowSpectrum,
 };
 use sottomano_pipewire_session::{SessionEvent, session_events};
 

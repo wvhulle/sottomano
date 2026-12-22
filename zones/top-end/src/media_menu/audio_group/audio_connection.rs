@@ -19,17 +19,35 @@ use sottomano_surfaces::{
         value_cells::LabeledValue,
     },
     indicator_group_identity::NodeName,
-    shell_theme::{engaged_looks::status_glyph, menu_row_metrics::menu_metrics},
+    shell_theme::{
+        engaged_looks::status_glyph, menu_row_metrics::menu_metrics, themed_text::panel_text,
+    },
 };
 use sottomano_system_readings::{
     Source,
-    media_playback_audio::pipewire_audio::{AudioGraph, DeviceDescription},
+    media_playback_audio::pipewire_audio::{AudioGraph, DeviceDescription, UnchosenDefaults},
 };
 use sottomano_toml_config::Config;
 
 use crate::media_menu::audio_group::DefaultChannel;
 
 const AUDIO_STATE_GLYPH: Phosphor = Phosphor::Waveform(Weight::Regular);
+
+#[must_use]
+pub fn unchosen_defaults(audio: &LatestSourceValue<AudioGraph>) -> UnchosenDefaults {
+    audio
+        .get()
+        .map_or(UnchosenDefaults::Neither, AudioGraph::unchosen_defaults)
+}
+
+fn unchosen_defaults_label(unchosen: UnchosenDefaults) -> &'static str {
+    match unchosen {
+        UnchosenDefaults::Neither => "defaults chosen",
+        UnchosenDefaults::Output => "no default output",
+        UnchosenDefaults::Input => "no default input",
+        UnchosenDefaults::Both => "no default output or input",
+    }
+}
 
 pub struct AudioConnection {
     pub state: IndicatorState,
@@ -52,21 +70,32 @@ impl PanelNode for AudioConnection {
             config: &'node Config,
             audio: &'node LatestSourceValue<AudioGraph>,
         ) -> Element<'node, NodeStateMessage> {
-            NodeValue::from(audio).view(config, |_| Space::new().into())
+            NodeValue::from(audio).view(config, |graph| match graph.unchosen_defaults() {
+                UnchosenDefaults::Neither => Space::new().into(),
+                unchosen => {
+                    panel_text(&config.theme.font, unchosen_defaults_label(unchosen)).into()
+                }
+            })
         }
 
         fn icon_view<'node>(
             config: &Config,
             audio: &LatestSourceValue<AudioGraph>,
         ) -> Element<'node, NodeStateMessage> {
-            match audio.failure() {
-                Some(_read_failure) => status_glyph(
-                    IconGlyph::from(AUDIO_STATE_GLYPH),
-                    MissingCause::Failed.status_look(),
-                    config.theme.font.icon_size_px,
-                ),
-                None => IconGlyph::from(AUDIO_STATE_GLYPH)
+            let failed = status_glyph(
+                IconGlyph::from(AUDIO_STATE_GLYPH),
+                MissingCause::Failed.status_look(),
+                config.theme.font.icon_size_px,
+            );
+            if audio.failure().is_some() {
+                return failed;
+            }
+            match unchosen_defaults(audio) {
+                UnchosenDefaults::Neither => IconGlyph::from(AUDIO_STATE_GLYPH)
                     .view(config.theme.font.icon_size_px, text_color),
+                UnchosenDefaults::Output | UnchosenDefaults::Input | UnchosenDefaults::Both => {
+                    failed
+                }
             }
         }
 
@@ -114,7 +143,9 @@ impl CardedNode for AudioConnection {
                 DeviceDescription::Described(device) => device.clone(),
                 DeviceDescription::Undescribed => "unnamed device".to_owned(),
             },
-            DefaultChannel::Unresolved => "none".to_owned(),
+            DefaultChannel::Listing => "listing devices".to_owned(),
+            DefaultChannel::NoDevice => "no device".to_owned(),
+            DefaultChannel::Unchosen => "none chosen by the session manager".to_owned(),
         };
         self.gestures(config, from_parent)
             .hover_card([audio.section(|audio_state| {

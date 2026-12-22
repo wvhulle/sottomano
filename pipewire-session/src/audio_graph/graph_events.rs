@@ -1,6 +1,6 @@
 use super::{
-    AppStream, AudioGraph, AudioNode, DaemonProcess, DefaultNodeChange, KindHint, KnownClient,
-    Levels, LevelsUpdate, LinkEnds, NodePlacement, Route, RouteLevels, RoutePlacement,
+    AppStream, AudioGraph, AudioNode, DaemonProcess, DefaultNodeChange, GraphListing, KindHint,
+    KnownClient, Levels, LevelsUpdate, LinkEnds, NodePlacement, Route, RouteLevels, RoutePlacement,
     StreamActivity, VideoSourceNode,
 };
 use crate::{
@@ -135,7 +135,10 @@ impl AudioGraph {
                 self.default_names.remove(&direction);
             }
             Change::ObjectRemoved(id) => self.remove_object(id),
-            Change::EnumerationSettled => self.report_missing_defaults(),
+            Change::EnumerationSettled => {
+                self.listing = GraphListing::Settled;
+                self.report_missing_defaults();
+            }
             Change::DaemonKnown(process) => self.daemon_process = DaemonProcess::Known(process),
             Change::SpectrumMeasured { stream, spectrum } => {
                 self.stream_spectra.insert(stream, spectrum);
@@ -218,7 +221,7 @@ impl AudioGraph {
                 self.default_node(*direction).is_none() && self.node_count(*direction) > 0
             })
             .for_each(|direction| {
-                tracing::debug!(
+                tracing::warn!(
                     direction = direction.label(),
                     default = self.default_name(direction),
                     present = self.node_count(direction),

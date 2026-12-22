@@ -50,7 +50,9 @@ pub use self::{
         AppCapture, AppliedChange, AudioGraph, CapturedMedium, DaemonProcess, GraphChange,
         WindowCapture,
     },
-    channel_values::{ChannelLevels, DefaultChannel, DeviceDescription, MuteState, WindowAudio},
+    channel_values::{
+        ChannelLevels, DefaultChannel, DeviceDescription, MuteState, UnchosenDefaults, WindowAudio,
+    },
     object_props::{ApplicationName, GlobalId, ObjectSerial, ProcessId},
     output_device_kind::OutputKind,
     peak_meters::Peaks,

@@ -87,7 +87,7 @@ fn a_headset_connect_then_disconnect_round_trips() {
 
     graph.apply(GraphChange::from(Change::ObjectRemoved(GlobalId::from(93))));
 
-    assert_eq!(graph.source(), DefaultChannel::Unresolved);
+    assert_eq!(graph.source(), DefaultChannel::Listing);
 
     graph.apply(GraphChange::from(Change::DefaultChanged(
         DefaultNodeChange::Named {
@@ -120,7 +120,7 @@ fn a_bluez_profile_switch_recovers_the_sample() {
 
     graph.apply(GraphChange::from(Change::ObjectRemoved(GlobalId::from(97))));
 
-    assert_eq!(graph.source(), DefaultChannel::Unresolved);
+    assert_eq!(graph.source(), DefaultChannel::Listing);
 
     graph.apply(GraphChange::from(Change::NodeAdded {
         id: GlobalId::from(101),
@@ -151,7 +151,35 @@ fn a_metadata_clear_never_forgets_the_default() {
     assert_eq!(resolved_percent(&graph.sink()), 54);
     graph.apply(GraphChange::from(Change::ObjectRemoved(GlobalId::from(56))));
 
-    assert_eq!(graph.sink(), DefaultChannel::Unresolved);
+    assert_eq!(graph.sink(), DefaultChannel::Listing);
+}
+
+#[test]
+fn a_settled_graph_tells_an_unchosen_default_from_a_missing_device() {
+    let mut graph = AudioGraph::default();
+    graph.apply(GraphChange::from(Change::NodeAdded {
+        id: GlobalId::from(56),
+        node: node(Direction::Output, "speaker", &[cubic(54)]),
+    }));
+
+    assert_eq!(graph.sink(), DefaultChannel::Listing);
+    assert_eq!(graph.unchosen_defaults(), UnchosenDefaults::Neither);
+
+    graph.apply(GraphChange::from(Change::EnumerationSettled));
+
+    assert_eq!(graph.sink(), DefaultChannel::Unchosen);
+    assert_eq!(graph.source(), DefaultChannel::NoDevice);
+    assert_eq!(graph.unchosen_defaults(), UnchosenDefaults::Output);
+
+    graph.apply(GraphChange::from(Change::DefaultChanged(
+        DefaultNodeChange::Named {
+            direction: Direction::Output,
+            name: "speaker".to_owned(),
+        },
+    )));
+
+    assert_eq!(resolved_percent(&graph.sink()), 54);
+    assert_eq!(graph.unchosen_defaults(), UnchosenDefaults::Neither);
 }
 
 fn recording_stream(owner: StreamOwner, flow: StreamFlow) -> AppStream {

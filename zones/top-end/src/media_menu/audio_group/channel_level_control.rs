@@ -9,7 +9,9 @@ use sottomano_system_readings::media_playback_audio::pipewire_audio::{
 pub(super) fn audio_output_icon(graph: &AudioGraph) -> Phosphor {
     let sink_mute_state = match graph.sink() {
         DefaultChannel::Resolved(sink) => sink.mute_state,
-        DefaultChannel::Unresolved => MuteState::Audible,
+        DefaultChannel::Listing | DefaultChannel::NoDevice | DefaultChannel::Unchosen => {
+            MuteState::Audible
+        }
     };
     match graph.output_kind() {
         OutputKind::Speaker => match sink_mute_state {

@@ -10,7 +10,7 @@ pub(crate) use self::{
 };
 use super::{
     ChannelLevels, DefaultChannel, DeviceDescription, Direction, MuteState, OutputKind,
-    WindowAudio,
+    UnchosenDefaults, WindowAudio,
     level_resolution::LevelChange,
     object_props::{ApplicationName, GlobalId, ObjectSerial, ProcessId},
     peak_meters::Peaks,
@@ -139,6 +139,14 @@ pub struct AudioGraph {
     pub(crate) stream_spectra: HashMap<GlobalId, StreamSpectrum>,
     pub peaks: Peaks,
     pub daemon_process: DaemonProcess,
+    listing: GraphListing,
+}
+
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub(crate) enum GraphListing {
+    #[default]
+    Listing,
+    Settled,
 }
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
@@ -226,7 +234,13 @@ impl AudioGraph {
 
     fn channel_levels(&self, direction: Direction) -> DefaultChannel {
         let Some(DefaultNode { node, .. }) = self.default_node(direction) else {
-            return DefaultChannel::Unresolved;
+            return match self.listing {
+                GraphListing::Listing => DefaultChannel::Listing,
+                GraphListing::Settled => match self.node_count(direction) {
+                    0 => DefaultChannel::NoDevice,
+                    _ => DefaultChannel::Unchosen,
+                },
+            };
         };
         let levels = self.effective_levels(node);
         let percent = levels.percent();
@@ -266,6 +280,16 @@ impl AudioGraph {
     #[must_use]
     pub fn source(&self) -> DefaultChannel {
         self.channel_levels(Direction::Input)
+    }
+
+    #[must_use]
+    pub fn unchosen_defaults(&self) -> UnchosenDefaults {
+        match (self.sink(), self.source()) {
+            (DefaultChannel::Unchosen, DefaultChannel::Unchosen) => UnchosenDefaults::Both,
+            (DefaultChannel::Unchosen, _) => UnchosenDefaults::Output,
+            (_, DefaultChannel::Unchosen) => UnchosenDefaults::Input,
+            _ => UnchosenDefaults::Neither,
+        }
     }
 
     #[must_use]

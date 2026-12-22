@@ -16,8 +16,8 @@ use iced::{Element, widget::Space};
 use sottomano_panel_nodes::group_indicators::{
     indicator_drawing::readout_view,
     node_tree::{
-        AlertDeclaration, DrawPlacement, GroupState, IndicatorState, NodeAction, NodeStateMessage,
-        PanelNode, Presence,
+        AlertDeclaration, DrawPlacement, GroupState, IndicatorState, MissingCause, NodeAction,
+        NodeStateMessage, PanelNode, Presence,
     },
     slider_control::{Action, ControlMessage, SeverityDirection, SliderControl, as_percent},
 };
@@ -35,13 +35,13 @@ use sottomano_surfaces::{
 use sottomano_system_readings::{
     Source,
     media_playback_audio::pipewire_audio::{
-        AppliedChange, AudioGraph, ChannelLevels, DefaultChannel, Peaks,
+        AppliedChange, AudioGraph, ChannelLevels, DefaultChannel, Peaks, UnchosenDefaults,
     },
 };
 use sottomano_toml_config::Config;
 
 pub use self::{
-    audio_connection::AudioConnection,
+    audio_connection::{AudioConnection, unchosen_defaults},
     channel_volume::{ChannelVolume, ChannelVolumeMessage},
 };
 use self::{
@@ -88,7 +88,7 @@ pub(super) fn channel_message(kind: ControlKind, control_message: ControlMessage
 pub(super) fn resolved_levels(channel: &DefaultChannel) -> Option<&ChannelLevels> {
     match channel {
         DefaultChannel::Resolved(levels) => Some(levels),
-        DefaultChannel::Unresolved => None,
+        DefaultChannel::Listing | DefaultChannel::NoDevice | DefaultChannel::Unchosen => None,
     }
 }
 
@@ -176,6 +176,9 @@ impl AudioGroup {
     ) -> Element<'node, AudioMessage> {
         let glyph = IconGlyph::from(Phosphor::Equalizer(Weight::Regular));
         let size = config.theme.font.icon_size_px;
+        if unchosen_defaults(audio) != UnchosenDefaults::Neither {
+            return status_glyph(glyph, MissingCause::Failed.status_look(), size);
+        }
         match self.speaker.presence(audio) {
             Presence::Listed => glyph.view(size, text_color),
             Presence::Unlisted => {
@@ -342,7 +345,13 @@ impl AudioGroup {
 pub fn presence_of_audio_connection(audio: &LatestSourceValue<AudioGraph>) -> Presence {
     match NodeValue::from(audio) {
         NodeValue::Missing(cause) => cause.presence(),
-        NodeValue::Fresh(_) | NodeValue::Stale(_) | NodeValue::Valueless => Presence::Unlisted,
+        NodeValue::Fresh(graph) | NodeValue::Stale(graph) => match graph.unchosen_defaults() {
+            UnchosenDefaults::Neither => Presence::Unlisted,
+            UnchosenDefaults::Output | UnchosenDefaults::Input | UnchosenDefaults::Both => {
+                Presence::Listed
+            }
+        },
+        NodeValue::Valueless => Presence::Unlisted,
     }
 }
 

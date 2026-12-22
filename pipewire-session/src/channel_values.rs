@@ -40,7 +40,17 @@ pub enum DeviceDescription {
 pub enum DefaultChannel {
     Resolved(ChannelLevels),
     #[default]
-    Unresolved,
+    Listing,
+    NoDevice,
+    Unchosen,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum UnchosenDefaults {
+    Neither,
+    Output,
+    Input,
+    Both,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
