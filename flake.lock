@@ -101,11 +101,11 @@
     "dylint": {
       "flake": false,
       "locked": {
-        "lastModified": 1797937668,
-        "narHash": "sha256-R2QVC2rTACMipLFSHX8WGzPvGPeMRlo2G1cOEf7RF8I=",
+        "lastModified": 1798039659,
+        "narHash": "sha256-pXmeHpB7s0Zdap3+7UKgOwufKYE1X+hRF2f5+YfV8a0=",
         "owner": "wvhulle",
         "repo": "dylint",
-        "rev": "8c9d7ed5530f9549631016096cf8ef0ad8a24c03",
+        "rev": "ef9a102b0aea0e72851ba4c58a48dc3cb121862a",
         "type": "github"
       },
       "original": {
@@ -129,11 +129,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1797948605,
-        "narHash": "sha256-zz4YsvV5lhC7LUixeXtL1ROzlaMw5c0OThfKXRi9P9A=",
+        "lastModified": 1798041135,
+        "narHash": "sha256-6PpoGqDRppbc9SGf4XUwCz5Jn80b2TLsAMKYNAnl/cQ=",
         "ref": "refs/heads/main",
-        "rev": "2687a416827e6146fef3c20b3ecd18adf76f860b",
-        "revCount": 5,
+        "rev": "a44114c05b07827de503804ac691f45099ec54ed",
+        "revCount": 6,
         "type": "git",
         "url": "https://codeberg.org/wvhulle/dylint-nix"
       },
