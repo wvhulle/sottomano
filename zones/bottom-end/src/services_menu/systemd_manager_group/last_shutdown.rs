@@ -1,4 +1,4 @@
-use std::{borrow::Cow, sync::Arc};
+use std::borrow::Cow;
 
 use corredo::{
     popovers::{MenuRow, MenuRowContent},
@@ -103,7 +103,7 @@ pub struct LastShutdownRow {
 
 #[derive(Debug, Clone)]
 pub enum LastShutdownMessage {
-    Shutdown(Result<Arc<LastShutdown>, <LastShutdownSource as Source>::SourceError>),
+    Shutdown(Result<LastShutdown, <LastShutdownSource as Source>::SourceError>),
     OpenLog(TerminalCommand),
     State(NodeStateMessage),
 }

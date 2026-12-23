@@ -1,5 +1,3 @@
-use std::sync::Arc;
-
 use corredo::engagement::Engagement;
 use sottomano_panel_nodes::group_indicators::node_tree::{BusLink, CardedNode};
 use sottomano_surfaces::hover_cards::hover_card_body::shown_hover_card::HoverCard;
@@ -71,11 +69,11 @@ pub enum CiRunsMessage {
     Services(ScopedServiceCommands),
     WoodpeckerRunner(
         String,
-        Result<Arc<WoodpeckerAgentTasks>, <WoodpeckerAgentTasksSource as Source>::SourceError>,
+        Result<WoodpeckerAgentTasks, <WoodpeckerAgentTasksSource as Source>::SourceError>,
     ),
     ForgejoRunner(
         String,
-        Result<Arc<ForgejoRunnerTasks>, <ForgejoRunnerTasksSource as Source>::SourceError>,
+        Result<ForgejoRunnerTasks, <ForgejoRunnerTasksSource as Source>::SourceError>,
     ),
     Task(String, CiTaskMessage),
     RunnerFailure(String, NodeStateMessage),

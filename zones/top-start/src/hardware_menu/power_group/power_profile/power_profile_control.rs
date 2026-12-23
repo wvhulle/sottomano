@@ -1,4 +1,4 @@
-use std::{collections::HashMap, iter::once, ops::RangeInclusive, sync::Arc, time::Instant};
+use std::{collections::HashMap, iter::once, ops::RangeInclusive, time::Instant};
 
 use iced::Task;
 use sottomano_panel_nodes::group_indicators::{
@@ -91,8 +91,8 @@ impl Default for PowerProfileControl {
 
 #[derive(Debug, Clone)]
 pub enum ProfileControlMessage {
-    Status(Result<Arc<ProfileStatus>, <ProfileStatusSource as Source>::SourceError>),
-    Conditions(Result<Arc<Conditions>, <ConditionsSource as Source>::SourceError>),
+    Status(Result<ProfileStatus, <ProfileStatusSource as Source>::SourceError>),
+    Conditions(Result<Conditions, <ConditionsSource as Source>::SourceError>),
     Loaded(HashMap<Profile, RegressionState>),
     ControlCommitted(ControlMessage),
 }

@@ -1,5 +1,3 @@
-use std::sync::Arc;
-
 use corredo::popovers::{MenuRow, MenuRowContent};
 use iced::{Element, Subscription};
 use sottomano_panel_nodes::group_indicators::{
@@ -86,7 +84,7 @@ pub struct CopilotFreeQuota {
 
 #[derive(Debug, Clone)]
 pub enum CopilotFreeMessage {
-    Free(Result<Arc<CopilotFree>, <CopilotFreeSource as Source>::SourceError>),
+    Free(Result<CopilotFree, <CopilotFreeSource as Source>::SourceError>),
     State(NodeStateMessage),
 }
 

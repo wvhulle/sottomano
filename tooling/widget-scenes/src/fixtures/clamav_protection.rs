@@ -1,6 +1,5 @@
 use std::{
     path::Path,
-    sync::Arc,
     time::{Duration, SystemTime},
 };
 
@@ -60,7 +59,7 @@ fn eicar_detection(file_path: &str, last_seen: SystemTime) -> OpenDetection {
 #[must_use]
 pub fn detection_deliveries(clock: Clock) -> Vec<ProtectionDelivery> {
     vec![
-        ProtectionDelivery::Detections(Ok(Arc::new(OpenDetections {
+        ProtectionDelivery::Detections(Ok(OpenDetections {
             detections: vec![
                 eicar_detection(
                     "/home/demo/Downloads/eicar.com",
@@ -71,56 +70,54 @@ pub fn detection_deliveries(clock: Clock) -> Vec<ProtectionDelivery> {
                     moment_before(clock, Duration::from_hours(3)),
                 ),
             ],
+        })),
+        ProtectionDelivery::Daemon(Ok(DaemonState::Answering)),
+        ProtectionDelivery::OnAccess(Ok(OnAccessState::Monitoring)),
+        ProtectionDelivery::Reductions(Ok(ReductionsReading::Read(ProtectionReductions {
+            permanent: vec![SettingKey::from("ScanArchive".to_owned())],
+            expiring: vec![ExpiringReduction {
+                setting: SettingKey::from("OnAccessPrevention".to_owned()),
+                restored_at: moment_after(clock, Duration::from_mins(45)),
+            }],
         }))),
-        ProtectionDelivery::Daemon(Ok(Arc::new(DaemonState::Answering))),
-        ProtectionDelivery::OnAccess(Ok(Arc::new(OnAccessState::Monitoring))),
-        ProtectionDelivery::Reductions(Ok(Arc::new(ReductionsReading::Read(
-            ProtectionReductions {
-                permanent: vec![SettingKey::from("ScanArchive".to_owned())],
-                expiring: vec![ExpiringReduction {
-                    setting: SettingKey::from("OnAccessPrevention".to_owned()),
-                    restored_at: moment_after(clock, Duration::from_mins(45)),
-                }],
-            },
-        )))),
-        ProtectionDelivery::Database(Ok(Arc::new(DatabaseReading::Built(DatabaseBuild {
+        ProtectionDelivery::Database(Ok(DatabaseReading::Built(DatabaseBuild {
             built_at: moment_before(clock, Duration::from_hours(52)),
             age: DatabaseAge::Aging,
-        })))),
-        ProtectionDelivery::Updater(Ok(Arc::new(UpdaterState::Failing))),
-        ProtectionDelivery::ManualScan(Ok(Arc::new(ManualScan {
+        }))),
+        ProtectionDelivery::Updater(Ok(UpdaterState::Failing)),
+        ProtectionDelivery::ManualScan(Ok(ManualScan {
             phase: ManualScanPhase::Scanning,
             inspected_files: FileCount::from(18_204),
             planned_files: FileCount::from(41_877),
             threats: ThreatCount::from(1),
-        }))),
-        ProtectionDelivery::ScheduledScan(Ok(Arc::new(ScheduledScan::Inactive))),
+        })),
+        ProtectionDelivery::ScheduledScan(Ok(ScheduledScan::Inactive)),
     ]
 }
 
 #[must_use]
 pub fn clear_deliveries(clock: Clock) -> Vec<ProtectionDelivery> {
     vec![
-        ProtectionDelivery::Detections(Ok(Arc::new(OpenDetections {
+        ProtectionDelivery::Detections(Ok(OpenDetections {
             detections: Vec::new(),
-        }))),
-        ProtectionDelivery::Daemon(Ok(Arc::new(DaemonState::Answering))),
-        ProtectionDelivery::OnAccess(Ok(Arc::new(OnAccessState::Monitoring))),
-        ProtectionDelivery::Reductions(Ok(Arc::new(ReductionsReading::Read(
-            ProtectionReductions::default(),
-        )))),
-        ProtectionDelivery::Database(Ok(Arc::new(DatabaseReading::Built(DatabaseBuild {
+        })),
+        ProtectionDelivery::Daemon(Ok(DaemonState::Answering)),
+        ProtectionDelivery::OnAccess(Ok(OnAccessState::Monitoring)),
+        ProtectionDelivery::Reductions(Ok(
+            ReductionsReading::Read(ProtectionReductions::default()),
+        )),
+        ProtectionDelivery::Database(Ok(DatabaseReading::Built(DatabaseBuild {
             built_at: moment_before(clock, Duration::from_hours(3)),
             age: DatabaseAge::Fresh,
-        })))),
-        ProtectionDelivery::Updater(Ok(Arc::new(UpdaterState::Healthy))),
-        ProtectionDelivery::ManualScan(Ok(Arc::new(ManualScan {
+        }))),
+        ProtectionDelivery::Updater(Ok(UpdaterState::Healthy)),
+        ProtectionDelivery::ManualScan(Ok(ManualScan {
             phase: ManualScanPhase::Idle,
             inspected_files: FileCount::default(),
             planned_files: FileCount::default(),
             threats: ThreatCount::default(),
-        }))),
-        ProtectionDelivery::ScheduledScan(Ok(Arc::new(ScheduledScan::Inactive))),
+        })),
+        ProtectionDelivery::ScheduledScan(Ok(ScheduledScan::Inactive)),
     ]
 }
 

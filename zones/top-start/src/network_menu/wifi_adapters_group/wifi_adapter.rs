@@ -1,5 +1,3 @@
-use std::sync::Arc;
-
 use corredo::{
     engagement::Engagement,
     popovers::{MenuRow, MenuRowContent},
@@ -100,7 +98,7 @@ pub struct WifiAdapterGroup {
 
 #[derive(Debug, Clone)]
 pub enum WifiAdapterMessage {
-    Details(Box<Result<Arc<WifiDetails>, <WifiDetailsSource as Source>::SourceError>>),
+    Details(Box<Result<WifiDetails, <WifiDetailsSource as Source>::SourceError>>),
     Signal(NodeStateMessage),
     Connection(AdapterConnectionMessage),
     Ipv4Address(NodeStateMessage),

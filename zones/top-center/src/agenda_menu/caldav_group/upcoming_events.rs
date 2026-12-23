@@ -1,4 +1,4 @@
-use std::{fmt::Write, num::NonZeroUsize, sync::Arc};
+use std::{fmt::Write, num::NonZeroUsize};
 
 use chrono::{DateTime, Local, Locale, NaiveDate};
 use corredo::popovers::{MenuRow, MenuRowContent};
@@ -257,7 +257,7 @@ pub struct UpcomingEvents {
 
 #[derive(Debug, Clone)]
 pub enum UpcomingEventsMessage {
-    Events(Box<Result<Arc<UpcomingEventList>, <UpcomingEventListSource as Source>::SourceError>>),
+    Events(Box<Result<UpcomingEventList, <UpcomingEventListSource as Source>::SourceError>>),
     State(NodeStateMessage),
 }
 

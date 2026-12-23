@@ -1,4 +1,4 @@
-use std::{path::PathBuf, sync::Arc, time::Duration};
+use std::{path::PathBuf, time::Duration};
 
 use bytesize::ByteSize;
 use sottomano_surfaces::{
@@ -27,14 +27,14 @@ use crate::fixtures::{
 pub fn on_hover(target: &HoverTarget) -> Vec<OutputWindowsMessage> {
     match target {
         HoverTarget::Window(window) if *window == TERMINAL_WINDOW => vec![
-            OutputWindowsMessage::WindowList(WindowListMessage::ProcessTreeScanned(Ok(Arc::new(
+            OutputWindowsMessage::WindowList(WindowListMessage::ProcessTreeScanned(Ok(
                 terminal_processes(),
-            )))),
+            ))),
             OutputWindowsMessage::WindowList(WindowListMessage::ProcessInspected(Box::new(Ok(
-                Arc::new(terminal_inspection()),
+                terminal_inspection(),
             )))),
             OutputWindowsMessage::WindowList(WindowListMessage::PackageFactsRead(Box::new(Ok(
-                Arc::new(terminal_package_facts()),
+                terminal_package_facts(),
             )))),
         ],
         _ => Vec::new(),

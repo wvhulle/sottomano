@@ -1,4 +1,4 @@
-use std::{path::PathBuf, sync::Arc, time::Duration};
+use std::{path::PathBuf, time::Duration};
 
 use bytesize::ByteSize;
 use sottomano_bottom_end_zone::{
@@ -32,7 +32,7 @@ pub fn seed(clock: Clock) -> MenuSeed {
         topic: GroupMenuTopic::Virtualization,
         position: Position::Top,
         families: vec![IndicatorGroupFamily::VirtualBoxMachines],
-        messages: [VirtualBoxMachinesMessage::Detail(Ok(Arc::new(vec![
+        messages: [VirtualBoxMachinesMessage::Detail(Ok(vec![
             VirtualBoxMachine {
                 listing: VirtualBoxMachineListing {
                     pid: HOVERED_MACHINE_PID,
@@ -48,7 +48,7 @@ pub fn seed(clock: Clock) -> MenuSeed {
                 started_at: clock.wall - Duration::from_mins(48),
                 memory_in_use: ByteSize::mib(8_420),
             },
-        ])))]
+        ]))]
         .into_iter()
         .map(|message| {
             PanelMenusMessage::BottomEnd(BottomEndMessage::Virtualization(

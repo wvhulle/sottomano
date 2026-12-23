@@ -1,4 +1,4 @@
-use std::{sync::Arc, time::Duration};
+use std::time::Duration;
 
 use bytesize::ByteSize;
 use sottomano_bottom_end_zone::{
@@ -167,12 +167,9 @@ pub fn seed(clock: Clock) -> MenuSeed {
             services,
             CiRunsMessage::WoodpeckerRunner(
                 SHOWN_RUNNER.to_owned(),
-                Ok(Arc::new(woodpecker_delivery(clock))),
+                Ok(woodpecker_delivery(clock)),
             ),
-            CiRunsMessage::ForgejoRunner(
-                SHOWN_RUNNER.to_owned(),
-                Ok(Arc::new(forgejo_delivery(clock))),
-            ),
+            CiRunsMessage::ForgejoRunner(SHOWN_RUNNER.to_owned(), Ok(forgejo_delivery(clock))),
         ]
         .into_iter()
         .map(|message| {

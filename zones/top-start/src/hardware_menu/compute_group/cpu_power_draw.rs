@@ -1,5 +1,3 @@
-use std::sync::Arc;
-
 use corredo::{
     popovers::{MenuRow, MenuRowContent},
     theming::text_color,
@@ -54,7 +52,7 @@ pub struct CpuPowerDraw {
 
 #[derive(Debug, Clone)]
 pub enum CpuPowerDrawMessage {
-    Power(Result<Arc<CpuPower>, <CpuPowerSource as Source>::SourceError>),
+    Power(Result<CpuPower, <CpuPowerSource as Source>::SourceError>),
     State(NodeStateMessage),
 }
 

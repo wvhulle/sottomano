@@ -1,4 +1,4 @@
-use std::{iter::once, sync::Arc};
+use std::iter::once;
 
 use corredo::popovers::{MenuRow, MenuRowContent};
 use iced::{Element, widget::Space};
@@ -40,9 +40,9 @@ pub struct RainOutlook {
 
 #[derive(Debug, Clone)]
 pub enum RainOutlookMessage {
-    Rain(Result<Arc<Rain>, <RainSource as Source>::SourceError>),
+    Rain(Result<Rain, <RainSource as Source>::SourceError>),
     PrecipitationModel(
-        Result<Arc<PrecipitationModel>, <PrecipitationModelSource as Source>::SourceError>,
+        Result<PrecipitationModel, <PrecipitationModelSource as Source>::SourceError>,
     ),
     State(NodeStateMessage),
 }

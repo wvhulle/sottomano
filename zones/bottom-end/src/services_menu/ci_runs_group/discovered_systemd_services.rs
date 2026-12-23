@@ -1,5 +1,3 @@
-use std::sync::Arc;
-
 use iced::Subscription;
 use sottomano_panel_nodes::group_indicators::node_tree::BusLink;
 use sottomano_surfaces::{
@@ -21,7 +19,7 @@ const DISCOVERED_SCOPES: [SystemdUnitScope; 2] =
 #[derive(Debug, Clone)]
 pub struct ScopedServiceCommands {
     pub scope: SystemdUnitScope,
-    pub delivery: Result<Arc<ServiceCommands>, <ServiceCommandsSource as Source>::SourceError>,
+    pub delivery: Result<ServiceCommands, <ServiceCommandsSource as Source>::SourceError>,
 }
 
 #[derive(Default)]

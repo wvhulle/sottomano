@@ -1,5 +1,3 @@
-use std::sync::Arc;
-
 use sottomano_panel_nodes::group_indicators::node_tree::BusLink;
 use sottomano_system_readings::{
     Source,
@@ -171,7 +169,7 @@ impl IdleChainState {
 
     pub fn receive_sleep_obstacles(
         &mut self,
-        delivery: Result<Arc<SleepObstacles>, <SleepObstaclesSource as Source>::SourceError>,
+        delivery: Result<SleepObstacles, <SleepObstaclesSource as Source>::SourceError>,
     ) -> Task<IdlePauseMessage> {
         self.sleep_obstacles.receive_pushed(delivery);
         let hibernate_availability =
@@ -190,7 +188,7 @@ impl IdleChainState {
     pub fn receive_idle_inhibitors(
         &mut self,
         delivery: Result<
-            Arc<ScreenSaverInhibitors>,
+            ScreenSaverInhibitors,
             <ScreenSaverInhibitorsSource as Source>::SourceError,
         >,
     ) {
@@ -201,7 +199,7 @@ impl IdleChainState {
     pub fn receive_idle_inhibition(
         &mut self,
         delivery: Result<
-            Arc<CompositorIdleInhibition>,
+            CompositorIdleInhibition,
             <CompositorIdleInhibitionSource as Source>::SourceError,
         >,
     ) {

@@ -1,5 +1,3 @@
-use std::sync::Arc;
-
 use corredo::{
     popovers::{MenuRow, MenuRowContent},
     theming::text_color,
@@ -108,7 +106,7 @@ pub struct GpuMemoryUse {
 
 #[derive(Debug, Clone)]
 pub enum GpuMemoryUseMessage {
-    Processes(Result<Arc<GpuProcesses>, <GpuProcessesSource as Source>::SourceError>),
+    Processes(Result<GpuProcesses, <GpuProcessesSource as Source>::SourceError>),
     State(NodeStateMessage),
 }
 

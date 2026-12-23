@@ -1,4 +1,4 @@
-use std::{collections::BTreeMap, sync::Arc, time::Duration};
+use std::{collections::BTreeMap, time::Duration};
 
 use gamepad_steer_playstation::SONY_USB_VENDOR;
 use gamepad_steer_proxy::{
@@ -174,12 +174,10 @@ pub fn seed(_clock: Clock) -> MenuSeed {
         ..ConnectedControllers::default()
     };
     let messages = [
-        GamepadMessage::SteerProperty(SteerPropertyReading::Bindings(Box::new(Ok(Arc::new(
+        GamepadMessage::SteerProperty(SteerPropertyReading::Bindings(Box::new(Ok(
             GamepadBindingsConfig::default(),
-        ))))),
-        GamepadMessage::SteerProperty(SteerPropertyReading::Controllers(Box::new(Ok(Arc::new(
-            controllers,
-        ))))),
+        )))),
+        GamepadMessage::SteerProperty(SteerPropertyReading::Controllers(Box::new(Ok(controllers)))),
     ];
     MenuSeed {
         topic: GroupMenuTopic::Gaming,

@@ -1,4 +1,4 @@
-use std::{iter::once, sync::Arc};
+use std::iter::once;
 
 use chrono::{DateTime, Utc};
 use corredo::popovers::{MenuRow, MenuRowContent};
@@ -170,9 +170,7 @@ pub struct UsageWindowsRow {
 
 #[derive(Debug, Clone)]
 pub enum UsageWindowsMessage {
-    Windows(
-        Box<Result<Arc<ClaudeUsageWindows>, <ClaudeUsageWindowsSource as Source>::SourceError>>,
-    ),
+    Windows(Box<Result<ClaudeUsageWindows, <ClaudeUsageWindowsSource as Source>::SourceError>>),
     State(NodeStateMessage),
 }
 

@@ -1,5 +1,3 @@
-use std::sync::Arc;
-
 use sottomano_panel_nodes::group_indicators::node_tree::{BusLink, CardedNode};
 use sottomano_surfaces::{
     background_runtime::background_work::polled_subscription,
@@ -63,12 +61,10 @@ pub struct MicrovmGuestsGroup {
 
 #[derive(Debug, Clone)]
 pub enum MicrovmGuestsMessage {
-    Probe(Result<Arc<MicrovmProbe>, <MicrovmProbeSource as Source>::SourceError>),
-    Listings(
-        Result<Arc<Vec<MicrovmGuestListing>>, <MicrovmGuestListingsSource as Source>::SourceError>,
-    ),
-    Machines(Result<Arc<Vec<MicrovmGuest>>, <MicrovmGuestsSource as Source>::SourceError>),
-    Units(Result<Arc<MicrovmUnits>, <MicrovmUnitsSource as Source>::SourceError>),
+    Probe(Result<MicrovmProbe, <MicrovmProbeSource as Source>::SourceError>),
+    Listings(Result<Vec<MicrovmGuestListing>, <MicrovmGuestListingsSource as Source>::SourceError>),
+    Machines(Result<Vec<MicrovmGuest>, <MicrovmGuestsSource as Source>::SourceError>),
+    Units(Result<MicrovmUnits, <MicrovmUnitsSource as Source>::SourceError>),
     Guest(String, MicrovmGuestMessage),
     State(NodeStateMessage),
 }

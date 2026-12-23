@@ -53,7 +53,7 @@ pub enum TrackLyricsLookup {
     Unqueried,
     Queried {
         query: LyricsQuery,
-        lyrics: LatestSourceValue<TrackLyricsSource>,
+        lyrics: Box<LatestSourceValue<TrackLyricsSource>>,
     },
 }
 

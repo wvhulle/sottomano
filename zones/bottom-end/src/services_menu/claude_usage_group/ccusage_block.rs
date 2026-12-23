@@ -1,4 +1,4 @@
-use std::{iter::once, sync::Arc};
+use std::iter::once;
 
 use corredo::popovers::{MenuRow, MenuRowContent};
 use iced::{Element, Subscription, widget::Space};
@@ -110,7 +110,7 @@ pub struct CcusageBlockRow {
 
 #[derive(Debug, Clone)]
 pub enum CcusageBlockMessage {
-    Delivered(Result<Arc<ClaudeCcusageBlock>, <ClaudeCcusageBlockSource as Source>::SourceError>),
+    Delivered(Result<ClaudeCcusageBlock, <ClaudeCcusageBlockSource as Source>::SourceError>),
     State(NodeStateMessage),
 }
 

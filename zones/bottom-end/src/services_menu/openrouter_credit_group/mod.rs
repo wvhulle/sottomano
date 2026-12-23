@@ -1,4 +1,4 @@
-use std::{marker::PhantomData, sync::Arc};
+use std::marker::PhantomData;
 
 use corredo::engagement::Engagement;
 use sottomano_panel_nodes::group_indicators::node_tree::{BusLink, CardedNode};
@@ -67,7 +67,7 @@ pub struct OpenRouterCreditGroup {
 
 #[derive(Debug, Clone)]
 pub enum OpenRouterCreditMessage {
-    Spend(Result<Arc<OpenRouterSpend>, <OpenRouterSpendSource as Source>::SourceError>),
+    Spend(Result<OpenRouterSpend, <OpenRouterSpendSource as Source>::SourceError>),
     CreditSpend(NodeStateMessage),
     StrictBudget(StrictBudgetMessage),
     BestModels(BestModelsMessage),

@@ -1,5 +1,3 @@
-use std::sync::Arc;
-
 use iced::Subscription;
 use protection_status_proxy::{
     DaemonState, DatabaseReading, ManualScan, OnAccessState, ReductionsReading, ScheduledScan,
@@ -25,14 +23,14 @@ use super::ClamavProtectionGroup;
 
 #[derive(Debug, Clone)]
 pub enum ProtectionDelivery {
-    Detections(Result<Arc<OpenDetections>, BusReadError>),
-    Daemon(Result<Arc<DaemonState>, BusReadError>),
-    OnAccess(Result<Arc<OnAccessState>, BusReadError>),
-    Reductions(Result<Arc<ReductionsReading>, BusReadError>),
-    Database(Result<Arc<DatabaseReading>, BusReadError>),
-    Updater(Result<Arc<UpdaterState>, BusReadError>),
-    ManualScan(Result<Arc<ManualScan>, BusReadError>),
-    ScheduledScan(Result<Arc<ScheduledScan>, BusReadError>),
+    Detections(Result<OpenDetections, BusReadError>),
+    Daemon(Result<DaemonState, BusReadError>),
+    OnAccess(Result<OnAccessState, BusReadError>),
+    Reductions(Result<ReductionsReading, BusReadError>),
+    Database(Result<DatabaseReading, BusReadError>),
+    Updater(Result<UpdaterState, BusReadError>),
+    ManualScan(Result<ManualScan, BusReadError>),
+    ScheduledScan(Result<ScheduledScan, BusReadError>),
 }
 
 impl ClamavProtectionGroup {

@@ -1,4 +1,4 @@
-use std::{collections::BTreeMap, mem::take, sync::Arc};
+use std::{collections::BTreeMap, mem::take};
 
 use corredo::{
     popovers::{MenuItem, MenuRow, MenuRowContent, MenuRowLayout},
@@ -58,9 +58,9 @@ pub struct VpnTunnelsGroup {
 
 #[derive(Debug, Clone)]
 pub enum VpnTunnelsMessage {
-    Wireguard(Result<Arc<Wireguard>, <WireguardSource as Source>::SourceError>),
+    Wireguard(Result<Wireguard, <WireguardSource as Source>::SourceError>),
     NetworkManagerVpns(
-        Result<Arc<NetworkManagerVpns>, <NetworkManagerVpnsSource as Source>::SourceError>,
+        Result<NetworkManagerVpns, <NetworkManagerVpnsSource as Source>::SourceError>,
     ),
     Tunnel(String, WireguardTunnelMessage),
     Connection(String, VpnConnectionMessage),

@@ -1,5 +1,3 @@
-use std::sync::Arc;
-
 use sottomano_panel_nodes::group_indicators::node_tree::CardedNode;
 use sottomano_surfaces::{
     background_runtime::background_work::polled_subscription,
@@ -47,7 +45,7 @@ pub struct CgroupMemoryLimitsGroup {
 
 #[derive(Debug, Clone)]
 pub enum CgroupMemoryLimitsMessage {
-    Cgroups(Result<Arc<LimitedCgroups>, <LimitedCgroupsSource as Source>::SourceError>),
+    Cgroups(Result<LimitedCgroups, <LimitedCgroupsSource as Source>::SourceError>),
     Cgroup(String, LimitedCgroupMessage),
     State(NodeStateMessage),
 }

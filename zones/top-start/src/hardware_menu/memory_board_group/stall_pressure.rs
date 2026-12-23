@@ -1,5 +1,3 @@
-use std::sync::Arc;
-
 use corredo::popovers::{MenuRow, MenuRowContent};
 use iced::{Element, Subscription};
 use sottomano_panel_nodes::group_indicators::{
@@ -93,7 +91,7 @@ pub struct StallPressure {
 
 #[derive(Debug, Clone)]
 pub enum StallPressureMessage {
-    Pressure(Result<Arc<MemoryStallPressure>, <MemoryStallPressureSource as Source>::SourceError>),
+    Pressure(Result<MemoryStallPressure, <MemoryStallPressureSource as Source>::SourceError>),
     State(NodeStateMessage),
 }
 

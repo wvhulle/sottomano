@@ -1,7 +1,6 @@
 use std::{
     collections::{BTreeMap, BTreeSet},
     mem::take,
-    sync::Arc,
 };
 
 use corredo::popovers::MenuRowLayout;
@@ -61,10 +60,8 @@ pub struct BluetoothAdapters {
 
 #[derive(Debug, Clone)]
 pub enum BluetoothAdaptersMessage {
-    Discovered(Box<Result<Arc<Bluetooth>, <BluetoothSource as Source>::SourceError>>),
-    KernelErrors(
-        Result<Arc<DeviceKernelErrors>, <DeviceKernelErrorsSource as Source>::SourceError>,
-    ),
+    Discovered(Box<Result<Bluetooth, <BluetoothSource as Source>::SourceError>>),
+    KernelErrors(Result<DeviceKernelErrors, <DeviceKernelErrorsSource as Source>::SourceError>),
     Instance(String, BluetoothAdapterMessage),
     Shared(NodeStateMessage),
 }

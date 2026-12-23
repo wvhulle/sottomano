@@ -1,4 +1,4 @@
-use std::{borrow::Cow, sync::Arc};
+use std::borrow::Cow;
 
 use chrono::{DateTime, Utc};
 use corredo::{
@@ -155,7 +155,7 @@ pub struct SlowJobsRow {
 
 #[derive(Debug, Clone)]
 pub enum SlowJobsMessage {
-    Jobs(Result<Arc<SlowJobs>, <SlowJobsSource as Source>::SourceError>),
+    Jobs(Result<SlowJobs, <SlowJobsSource as Source>::SourceError>),
     OpenLog(TerminalCommand),
     State(NodeStateMessage),
 }

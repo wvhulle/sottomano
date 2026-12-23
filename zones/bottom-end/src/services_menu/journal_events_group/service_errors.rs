@@ -1,4 +1,4 @@
-use std::{borrow::Cow, sync::Arc, time::SystemTime};
+use std::{borrow::Cow, time::SystemTime};
 
 use corredo::{
     popovers::{MenuRow, MenuRowContent},
@@ -146,9 +146,7 @@ pub struct ServiceErrorLog {
 
 #[derive(Debug, Clone)]
 pub enum ServiceErrorLogMessage {
-    Entries(
-        Result<Arc<Vec<ServiceErrorEntry>>, <ServiceErrorEntriesSource as Source>::SourceError>,
-    ),
+    Entries(Result<Vec<ServiceErrorEntry>, <ServiceErrorEntriesSource as Source>::SourceError>),
     OpenLog(TerminalCommand),
     State(NodeStateMessage),
 }

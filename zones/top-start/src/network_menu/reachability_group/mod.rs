@@ -1,5 +1,3 @@
-use std::sync::Arc;
-
 use corredo::{
     engagement::Engagement,
     popovers::{MenuItem, MenuRow, MenuRowContent, MenuRowLayout},
@@ -71,10 +69,8 @@ pub struct ReachabilityGroup {
 
 #[derive(Debug, Clone)]
 pub enum ReachabilityMessage {
-    Uplink(Result<Arc<ThroughputUplink>, <ThroughputUplinkSource as Source>::SourceError>),
-    Throughput(
-        Result<Arc<InterfaceThroughput>, <InterfaceThroughputSource as Source>::SourceError>,
-    ),
+    Uplink(Result<ThroughputUplink, <ThroughputUplinkSource as Source>::SourceError>),
+    Throughput(Result<InterfaceThroughput, <InterfaceThroughputSource as Source>::SourceError>),
     MeteredTotalsLoaded(MeteredVolumeTotals),
     UplinkState(UplinkStateMessage),
     Download(NodeStateMessage),

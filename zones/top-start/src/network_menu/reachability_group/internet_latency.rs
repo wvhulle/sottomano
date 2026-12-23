@@ -1,4 +1,4 @@
-use std::{sync::Arc, time::Duration};
+use std::time::Duration;
 
 use corredo::{
     popovers::{MenuRow, MenuRowContent},
@@ -51,7 +51,7 @@ pub struct InternetRoundTrip {
 
 #[derive(Debug, Clone)]
 pub enum InternetRoundTripMessage {
-    Latency(Result<Arc<InternetLatency>, <InternetLatencySource as Source>::SourceError>),
+    Latency(Result<InternetLatency, <InternetLatencySource as Source>::SourceError>),
     State(NodeStateMessage),
 }
 

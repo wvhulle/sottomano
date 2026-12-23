@@ -1,4 +1,4 @@
-use std::{borrow::Cow, iter::once, rc::Rc, sync::Arc};
+use std::{borrow::Cow, iter::once, rc::Rc};
 
 use corredo::{
     popovers::{MenuRow, MenuRowContent},
@@ -61,7 +61,7 @@ pub enum PowerProfileMessage {
     Control(ProfileControlMessage),
     Slider(ControlMessage),
     SwitchToProfile(Profile),
-    CpuTuning(Result<Arc<CpuTuning>, <CpuTuningSource as Source>::SourceError>),
+    CpuTuning(Result<CpuTuning, <CpuTuningSource as Source>::SourceError>),
     State(NodeStateMessage),
 }
 

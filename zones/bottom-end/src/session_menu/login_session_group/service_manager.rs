@@ -1,4 +1,4 @@
-use std::{iter::once, sync::Arc};
+use std::iter::once;
 
 use corredo::{
     popovers::{MenuRow, MenuRowContent},
@@ -90,9 +90,7 @@ pub struct ServiceManagerRow {
 
 #[derive(Debug, Clone)]
 pub enum ServiceManagerMessage {
-    ServiceManager(
-        Result<Arc<UserServiceManager>, <UserServiceManagerSource as Source>::SourceError>,
-    ),
+    ServiceManager(Result<UserServiceManager, <UserServiceManagerSource as Source>::SourceError>),
     State(NodeStateMessage),
 }
 

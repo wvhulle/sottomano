@@ -1,5 +1,3 @@
-use std::sync::Arc;
-
 use corredo::{
     popovers::{MenuRow, MenuRowContent},
     theming::text_color,
@@ -175,7 +173,7 @@ pub struct PolicyFile {
 
 #[derive(Debug, Clone)]
 pub enum PolicyFileMessage {
-    Fetched(Result<Arc<TailscalePolicyFile>, <TailscalePolicyFileSource as Source>::SourceError>),
+    Fetched(Result<TailscalePolicyFile, <TailscalePolicyFileSource as Source>::SourceError>),
     State(NodeStateMessage),
 }
 

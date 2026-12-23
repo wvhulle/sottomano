@@ -1,4 +1,4 @@
-use std::{num::NonZeroUsize, sync::Arc};
+use std::num::NonZeroUsize;
 
 use corredo::{
     popovers::{MenuRow, MenuRowContent},
@@ -164,10 +164,7 @@ pub struct BestModels {
 #[derive(Debug, Clone)]
 pub enum BestModelsMessage {
     Rankings(
-        Result<
-            Arc<OpenRouterModelRankings>,
-            <OpenRouterModelRankingsSource as Source>::SourceError,
-        >,
+        Result<OpenRouterModelRankings, <OpenRouterModelRankingsSource as Source>::SourceError>,
     ),
     State(NodeStateMessage),
 }

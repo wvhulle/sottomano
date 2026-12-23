@@ -1,4 +1,4 @@
-use std::{borrow::Cow, sync::Arc, time::SystemTime};
+use std::{borrow::Cow, time::SystemTime};
 
 use corredo::{
     popovers::{MenuRow, MenuRowContent},
@@ -124,7 +124,7 @@ pub struct OomKillLog {
 
 #[derive(Debug, Clone)]
 pub enum OomKillLogMessage {
-    Entries(Result<Arc<Vec<OomKillEntry>>, <OomKillEntriesSource as Source>::SourceError>),
+    Entries(Result<Vec<OomKillEntry>, <OomKillEntriesSource as Source>::SourceError>),
     OpenLog(TerminalCommand),
     State(NodeStateMessage),
 }

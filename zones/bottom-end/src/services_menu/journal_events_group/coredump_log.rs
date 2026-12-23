@@ -1,4 +1,4 @@
-use std::{borrow::Cow, sync::Arc, time::SystemTime};
+use std::{borrow::Cow, time::SystemTime};
 
 use corredo::{
     popovers::{MenuRow, MenuRowContent},
@@ -130,7 +130,7 @@ pub struct CoredumpLog {
 
 #[derive(Debug, Clone)]
 pub enum CoredumpLogMessage {
-    Entries(Result<Arc<Vec<CoredumpEntry>>, <CoredumpEntriesSource as Source>::SourceError>),
+    Entries(Result<Vec<CoredumpEntry>, <CoredumpEntriesSource as Source>::SourceError>),
     OpenLog(TerminalCommand),
     State(NodeStateMessage),
 }

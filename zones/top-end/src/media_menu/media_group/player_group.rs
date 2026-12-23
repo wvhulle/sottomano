@@ -1,4 +1,4 @@
-use std::{sync::Arc, time::Instant};
+use std::time::Instant;
 
 use corredo::{
     popovers::{MenuItem, MenuRowLayout},
@@ -14,7 +14,7 @@ use sottomano_panel_nodes::group_indicators::{
     },
 };
 use sottomano_surfaces::{
-    background_runtime::clock::Clock,
+    background_runtime::{background_work::SourceDelivery, clock::Clock},
     glyph_icons::{
         icon_glyph::IconGlyph,
         phosphor::{Phosphor, Weight},
@@ -33,7 +33,7 @@ use sottomano_system_readings::{
     Source,
     desktop_windows_apps::desktop_entries::DesktopEntries,
     media_playback_audio::{
-        lrclib_synced_lyrics::{LyricsQuery, TrackLyrics, TrackLyricsSource},
+        lrclib_synced_lyrics::{LyricsQuery, TrackLyricsSource},
         mpris_players::{Media, MediaSource, TrackTitle, mpris_player_name},
     },
     system_protocol_clients::dbus_desktop_buses::{SessionBus, SystemBus},
@@ -97,16 +97,10 @@ pub struct PlayerGroup {
 
 #[derive(Debug, Clone)]
 pub enum PlayerMessage {
-    Sampled(Result<Arc<Media>, <MediaSource as Source>::SourceError>),
-    Lyrics(
-        LyricsQuery,
-        Result<Arc<TrackLyrics>, <TrackLyricsSource as Source>::SourceError>,
-    ),
+    Sampled(Box<SourceDelivery<MediaSource>>),
+    Lyrics(LyricsQuery, Box<SourceDelivery<TrackLyricsSource>>),
     CommandRefused(<MediaSource as Source>::SourceError),
-    ArtLoaded {
-        url: String,
-        handle: IconHandle,
-    },
+    ArtLoaded { url: String, handle: IconHandle },
     RaiseByMpris,
     Track(PlayingTrackMessage),
     LyricsLine(NodeStateMessage),

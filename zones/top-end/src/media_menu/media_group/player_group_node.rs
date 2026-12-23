@@ -21,10 +21,7 @@ use sottomano_panel_nodes::{
 };
 use sottomano_surfaces::{
     background_runtime::{background_work::read_once_subscription, clock::Clock},
-    hover_cards::{
-        MouseGesture,
-        latest_source_value::{CommandOutcome, LatestSourceValue},
-    },
+    hover_cards::{MouseGesture, latest_source_value::CommandOutcome},
     shell_theme::menu_row_metrics::menu_metrics,
 };
 use sottomano_system_readings::{
@@ -67,7 +64,7 @@ impl PlayerGroup {
             self.lyrics = match wanted_query {
                 Some(query) => TrackLyricsLookup::Queried {
                     query,
-                    lyrics: LatestSourceValue::default(),
+                    lyrics: Box::default(),
                 },
                 None => TrackLyricsLookup::Unqueried,
             };
@@ -311,14 +308,14 @@ impl PanelNode for PlayerGroup {
     ) -> NodeAction<PlayerMessage> {
         match message {
             PlayerMessage::Sampled(delivery) => {
-                self.media.receive_pushed(delivery);
+                self.media.receive_pushed(*delivery);
                 self.follow_media(clock.instant).into()
             }
             PlayerMessage::Lyrics(delivered_query, delivery) => {
                 if let TrackLyricsLookup::Queried { query, lyrics } = &mut self.lyrics
                     && *query == delivered_query
                 {
-                    lyrics.receive_read_once(delivery);
+                    lyrics.receive_read_once(*delivery);
                 }
                 NodeAction::None
             }
@@ -448,7 +445,7 @@ impl PanelNode for PlayerGroup {
                         })
                         .with(query.clone())
                     })
-                    .map(|(key, fetch)| PlayerMessage::Lyrics(key, fetch))
+                    .map(|(key, fetch)| PlayerMessage::Lyrics(key, Box::new(fetch)))
             }
             TrackLyricsLookup::Queried { .. } | TrackLyricsLookup::Unqueried => {
                 Subscription::none()

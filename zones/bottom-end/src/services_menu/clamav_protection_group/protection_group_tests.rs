@@ -1,5 +1,3 @@
-use std::sync::Arc;
-
 use sottomano_panel_nodes::group_indicators::node_tree::Presence;
 use sottomano_system_readings::{
     clamav_protection::lazaret_dbus_open_detections::OpenDetections,
@@ -17,8 +15,8 @@ fn the_group_is_unlisted_while_lazaret_is_absent() {
     assert_eq!(protection_group.presence(), Presence::Unlisted);
     protection_group
         .detections
-        .receive_pushed(Ok(Arc::new(OpenDetections {
+        .receive_pushed(Ok(OpenDetections {
             detections: Vec::new(),
-        })));
+        }));
     assert_eq!(protection_group.presence(), Presence::Listed);
 }

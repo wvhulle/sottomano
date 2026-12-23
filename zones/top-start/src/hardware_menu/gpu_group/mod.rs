@@ -1,4 +1,4 @@
-use std::{collections::BTreeMap, iter::once, sync::Arc};
+use std::{collections::BTreeMap, iter::once};
 
 use corredo::popovers::MenuRowLayout;
 use iced::{
@@ -51,7 +51,7 @@ pub struct GpuGroup {
 
 #[derive(Debug, Clone)]
 pub enum GpuMessage {
-    Discovered(Result<Arc<GpuDiscovery>, <GpuDiscoverySource as Source>::SourceError>),
+    Discovered(Result<GpuDiscovery, <GpuDiscoverySource as Source>::SourceError>),
     Instance(PciBusId, GpuCardMessage),
     Shared(NodeStateMessage),
 }

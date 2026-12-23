@@ -1,4 +1,4 @@
-use std::{iter::once, num::NonZeroUsize, sync::Arc};
+use std::{iter::once, num::NonZeroUsize};
 
 use bytesize::ByteSize;
 use chrono::Locale;
@@ -129,10 +129,8 @@ pub struct SwapPaging {
 
 #[derive(Debug, Clone)]
 pub enum SwapPagingMessage {
-    Activity(Result<Arc<SwapActivity>, <SwapActivitySource as Source>::SourceError>),
-    SwappedProcesses(
-        Result<Arc<SwappedProcesses>, <SwappedProcessesSource as Source>::SourceError>,
-    ),
+    Activity(Result<SwapActivity, <SwapActivitySource as Source>::SourceError>),
+    SwappedProcesses(Result<SwappedProcesses, <SwappedProcessesSource as Source>::SourceError>),
     State(NodeStateMessage),
 }
 

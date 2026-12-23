@@ -1,4 +1,4 @@
-use std::{iter::once, sync::Arc};
+use std::iter::once;
 
 use corredo::{
     popovers::{MenuRow, MenuRowContent},
@@ -122,7 +122,7 @@ pub struct CompositorRow {
 
 #[derive(Debug, Clone)]
 pub enum CompositorMessage {
-    Graphical(Result<Arc<GraphicalSession>, <GraphicalSessionSource as Source>::SourceError>),
+    Graphical(Result<GraphicalSession, <GraphicalSessionSource as Source>::SourceError>),
     VersionReported(String),
     State(NodeStateMessage),
 }

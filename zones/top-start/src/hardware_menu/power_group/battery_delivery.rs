@@ -1,5 +1,3 @@
-use std::sync::Arc;
-
 use sottomano_panel_nodes::group_indicators::node_tree::{CardedNode, NodeAction};
 use sottomano_surfaces::background_runtime::clock::Clock;
 use sottomano_system_readings::{
@@ -22,7 +20,7 @@ use crate::hardware_menu::power_group::BatteryTimeLeft;
 impl PowerGroup {
     pub(super) fn receive_battery(
         &mut self,
-        delivery: Result<Arc<Battery>, <BatterySource as Source>::SourceError>,
+        delivery: Result<Battery, <BatterySource as Source>::SourceError>,
         config: &Config,
         clock: Clock,
     ) -> NodeAction<PowerMessage> {

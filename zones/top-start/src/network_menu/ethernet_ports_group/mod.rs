@@ -2,7 +2,6 @@ use std::{
     collections::{BTreeMap, BTreeSet},
     iter::once,
     mem::take,
-    sync::Arc,
 };
 
 use corredo::popovers::MenuRowLayout;
@@ -55,7 +54,7 @@ pub struct EthernetPorts {
 
 #[derive(Debug, Clone)]
 pub enum EthernetPortsMessage {
-    Discovered(Result<Arc<Ethernet>, <EthernetSource as Source>::SourceError>),
+    Discovered(Result<Ethernet, <EthernetSource as Source>::SourceError>),
     Instance(String, EthernetPortMessage),
     Shared(NodeStateMessage),
 }

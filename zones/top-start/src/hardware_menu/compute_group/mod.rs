@@ -1,5 +1,3 @@
-use std::sync::Arc;
-
 use corredo::{
     engagement::Engagement,
     popovers::{MenuItem, MenuRow, MenuRowContent, MenuRowLayout},
@@ -170,10 +168,10 @@ pub struct ComputeGroup {
 
 #[derive(Debug, Clone)]
 pub enum ComputeMessage {
-    CpuClock(Result<Arc<CpuClock>, <CpuClockSource as Source>::SourceError>),
-    CpuTemperature(Result<Arc<Temperature>, <CpuTemperatureSource as Source>::SourceError>),
-    CoreLoads(Result<Arc<CpuCoreLoads>, <CpuCoreLoadsSource as Source>::SourceError>),
-    CacheTraffic(Result<Arc<L3CacheTraffic>, <L3CacheTrafficSource as Source>::SourceError>),
+    CpuClock(Result<CpuClock, <CpuClockSource as Source>::SourceError>),
+    CpuTemperature(Result<Temperature, <CpuTemperatureSource as Source>::SourceError>),
+    CoreLoads(Result<CpuCoreLoads, <CpuCoreLoadsSource as Source>::SourceError>),
+    CacheTraffic(Result<L3CacheTraffic, <L3CacheTrafficSource as Source>::SourceError>),
     CpuLoad(CpuLoadMessage),
     CpuProcessLoad(CpuProcessLoadMessage),
     CpuChipletLoad(NodeStateMessage),

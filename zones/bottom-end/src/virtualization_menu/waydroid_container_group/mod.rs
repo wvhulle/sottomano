@@ -1,5 +1,3 @@
-use std::sync::Arc;
-
 use sottomano_panel_nodes::group_indicators::node_tree::{BusLink, CardedNode};
 use sottomano_surfaces::{
     background_runtime::background_work::{polled_subscription, pushed_subscription},
@@ -82,9 +80,9 @@ pub struct WaydroidContainerGroup {
 
 #[derive(Debug, Clone)]
 pub enum WaydroidGroupMessage {
-    Probe(Result<Arc<WaydroidProbe>, <WaydroidProbeSource as Source>::SourceError>),
-    Listing(Result<Arc<WaydroidListing>, <WaydroidListingSource as Source>::SourceError>),
-    Readout(Result<Arc<WaydroidReadout>, <WaydroidReadoutSource as Source>::SourceError>),
+    Probe(Result<WaydroidProbe, <WaydroidProbeSource as Source>::SourceError>),
+    Listing(Result<WaydroidListing, <WaydroidListingSource as Source>::SourceError>),
+    Readout(Result<WaydroidReadout, <WaydroidReadoutSource as Source>::SourceError>),
     Container(WaydroidContainerMessage),
     Session(WaydroidSessionMessage),
     State(NodeStateMessage),

@@ -1,4 +1,4 @@
-use std::{collections::BTreeMap, mem::take, path::PathBuf, sync::Arc};
+use std::{collections::BTreeMap, mem::take, path::PathBuf};
 
 use corredo::popovers::{MenuItem, MenuRow, MenuRowContent, MenuRowLayout};
 use iced::{
@@ -60,15 +60,15 @@ pub struct DockerEnginesGroup {
 pub enum DockerEnginesMessage {
     Probe(
         PathBuf,
-        Result<Arc<DockerEngineProbe>, <DockerEngineProbeSource as Source>::SourceError>,
+        Result<DockerEngineProbe, <DockerEngineProbeSource as Source>::SourceError>,
     ),
     Listing(
         PathBuf,
-        Result<Arc<DockerEngineListing>, <DockerEngineListingSource as Source>::SourceError>,
+        Result<DockerEngineListing, <DockerEngineListingSource as Source>::SourceError>,
     ),
     Readout(
         PathBuf,
-        Result<Arc<DockerEngineReadout>, <DockerEngineReadoutSource as Source>::SourceError>,
+        Result<DockerEngineReadout, <DockerEngineReadoutSource as Source>::SourceError>,
     ),
     Container(String, EngineContainerMessage),
     State(NodeStateMessage),

@@ -1,5 +1,3 @@
-use std::sync::Arc;
-
 use corredo::engagement::Engagement;
 use sottomano_panel_nodes::group_indicators::node_tree::{BusLink, CardedNode};
 use sottomano_surfaces::background_runtime::background_work::pushed_subscription;
@@ -87,7 +85,7 @@ pub struct SystemdManagerGroup {
 
 #[derive(Debug, Clone)]
 pub enum SystemdManagerMessage {
-    Boot(Result<Arc<BootTimeline>, <BootTimelineSource as Source>::SourceError>),
+    Boot(Result<BootTimeline, <BootTimelineSource as Source>::SourceError>),
     BootDuration(NodeStateMessage),
     StartupUnits(NodeStateMessage),
     SlowSystemJobs(SlowJobsMessage),

@@ -1,5 +1,3 @@
-use std::sync::Arc;
-
 use corredo::{
     engagement::Engagement,
     popovers::{MenuItem, MenuRow, MenuRowContent, MenuRowLayout},
@@ -57,8 +55,8 @@ pub struct GpuCard {
 
 #[derive(Debug, Clone)]
 pub enum GpuCardMessage {
-    RuntimePower(Result<Arc<GpuRuntimePower>, <GpuRuntimePowerSource as Source>::SourceError>),
-    Snapshot(Result<Arc<GpuSnapshot>, <GpuSnapshotSource as Source>::SourceError>),
+    RuntimePower(Result<GpuRuntimePower, <GpuRuntimePowerSource as Source>::SourceError>),
+    Snapshot(Result<GpuSnapshot, <GpuSnapshotSource as Source>::SourceError>),
     GpuLoad(NodeStateMessage),
     GpuCoreClock(GpuCoreClockMessage),
     GpuMemoryUse(GpuMemoryUseMessage),
@@ -337,7 +335,7 @@ impl PanelNode for GpuCard {
     ) -> NodeAction<GpuCardMessage> {
         match message {
             GpuCardMessage::RuntimePower(Ok(power)) => {
-                self.device.runtime_power = Arc::unwrap_or_clone(power);
+                self.device.runtime_power = power;
                 NodeAction::None
             }
             GpuCardMessage::RuntimePower(_) => NodeAction::None,

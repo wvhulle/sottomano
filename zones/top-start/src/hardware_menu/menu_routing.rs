@@ -1,4 +1,4 @@
-use std::{iter, sync::Arc};
+use std::iter;
 
 use corredo::popovers::MenuRowLayout;
 use iced::{
@@ -24,7 +24,7 @@ use super::{
 
 #[derive(Debug, Clone)]
 pub enum HardwareMenuMessage {
-    HostHardware(Box<Result<Arc<HostHardware>, <HostHardwareSource as Source>::SourceError>>),
+    HostHardware(Box<Result<HostHardware, <HostHardwareSource as Source>::SourceError>>),
     Compute(ComputeMessage),
     MemoryBoard(MemoryBoardMessage),
     Gpu(GpuMessage),

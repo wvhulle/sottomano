@@ -1,4 +1,4 @@
-use std::{iter::once, num::NonZeroUsize, sync::Arc};
+use std::{iter::once, num::NonZeroUsize};
 
 use bytesize::ByteSize;
 use chrono::Locale;
@@ -109,8 +109,8 @@ pub struct MemoryUsage {
 
 #[derive(Debug, Clone)]
 pub enum MemoryUsageMessage {
-    Memory(Result<Arc<Memory>, <MemorySource as Source>::SourceError>),
-    MemoryProcesses(Result<Arc<MemoryProcesses>, <MemoryProcessesSource as Source>::SourceError>),
+    Memory(Result<Memory, <MemorySource as Source>::SourceError>),
+    MemoryProcesses(Result<MemoryProcesses, <MemoryProcessesSource as Source>::SourceError>),
     State(NodeStateMessage),
 }
 

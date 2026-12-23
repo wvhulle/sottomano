@@ -1,4 +1,4 @@
-use std::{iter, sync::Arc, time::Duration};
+use std::{iter, time::Duration};
 
 use reqwest::Url;
 use sottomano_panel_menus::panel_menus::menu_routing::PanelMenusMessage;
@@ -47,19 +47,19 @@ pub fn seed(clock: Clock) -> MenuSeed {
             owner: format!(":1.{position}"),
         })
         .collect();
-    let discovered = MediaPlayersMessage::Discovered(Ok(Arc::new(PlayerBusOwners {
+    let discovered = MediaPlayersMessage::Discovered(Ok(PlayerBusOwners {
         listed_players: player_owners,
-    })));
+    }));
     let samples = showcased_players.into_iter().map(|media| {
         MediaPlayersMessage::Instance(
             media.bus.clone(),
-            PlayerMessage::Sampled(Ok(Arc::new(media))),
+            PlayerMessage::Sampled(Box::new(Ok(media))),
         )
     });
     let lyrics = now_playing(clock).lyrics_query().map(|query| {
         MediaPlayersMessage::Instance(
             SPOTIFY_BUS.to_owned(),
-            PlayerMessage::Lyrics(query, Ok(Arc::new(low_tide_lyrics()))),
+            PlayerMessage::Lyrics(query, Box::new(Ok(low_tide_lyrics()))),
         )
     });
     MenuSeed {

@@ -1,5 +1,3 @@
-use std::sync::Arc;
-
 use corredo::popovers::{MenuRow, MenuRowContent};
 use iced::{Element, Subscription, widget::Space};
 use sottomano_panel_nodes::group_indicators::{
@@ -54,9 +52,7 @@ pub struct UplinkState {
 
 #[derive(Debug, Clone)]
 pub enum UplinkStateMessage {
-    Connectivity(
-        Result<Arc<UplinkConnectivity>, <UplinkConnectivitySource as Source>::SourceError>,
-    ),
+    Connectivity(Result<UplinkConnectivity, <UplinkConnectivitySource as Source>::SourceError>),
     State(NodeStateMessage),
 }
 

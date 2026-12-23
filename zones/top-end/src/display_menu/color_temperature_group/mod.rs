@@ -1,5 +1,3 @@
-use std::sync::Arc;
-
 use sottomano_panel_nodes::group_indicators::node_tree::BusLink;
 use sottomano_surfaces::background_runtime::background_work::pushed_subscription;
 use sottomano_system_readings::{
@@ -67,7 +65,7 @@ pub struct ColorTemperatureGroup {
 
 #[derive(Debug, Clone)]
 pub enum ColorTemperatureMessage {
-    Gamma(Result<Arc<ColorTemperature>, <ColorTemperatureSource as Source>::SourceError>),
+    Gamma(Result<ColorTemperature, <ColorTemperatureSource as Source>::SourceError>),
     Warmth(GammaSliderMessage),
     Dimming(GammaSliderMessage),
     SunFollow(SunFollowMessage),

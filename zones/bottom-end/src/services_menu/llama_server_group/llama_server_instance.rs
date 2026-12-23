@@ -1,4 +1,4 @@
-use std::{borrow::Cow, sync::Arc};
+use std::borrow::Cow;
 
 use corredo::popovers::{MenuItem, MenuRowLayout};
 use iced::{Element, Subscription};
@@ -50,7 +50,7 @@ pub struct LlamaServerInstance {
 
 #[derive(Debug, Clone)]
 pub enum LlamaInstanceMessage {
-    Server(Result<Arc<LlamaServer>, <LlamaServerSource as Source>::SourceError>),
+    Server(Result<LlamaServer, <LlamaServerSource as Source>::SourceError>),
     ServedModel(NodeStateMessage),
     GenerationRate(NodeStateMessage),
     SlotOccupancy(NodeStateMessage),

@@ -1,4 +1,4 @@
-use std::{iter::once, sync::Arc, time::Duration};
+use std::{iter::once, time::Duration};
 
 use chrono::{DateTime, Utc};
 use corredo::popovers::{MenuRow, MenuRowContent};
@@ -202,7 +202,7 @@ pub struct CpuTemperature {
 #[derive(Debug, Clone)]
 pub enum CpuTemperatureMessage {
     CoreTemperatures(
-        Result<Arc<CpuCoreTemperatures>, <CpuCoreTemperaturesSource as Source>::SourceError>,
+        Result<CpuCoreTemperatures, <CpuCoreTemperaturesSource as Source>::SourceError>,
     ),
     State(NodeStateMessage),
 }

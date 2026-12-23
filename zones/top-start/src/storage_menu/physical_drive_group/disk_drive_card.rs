@@ -1,4 +1,4 @@
-use std::{collections::BTreeMap, mem, sync::Arc};
+use std::{collections::BTreeMap, mem};
 
 use corredo::{
     engagement::Engagement,
@@ -74,8 +74,8 @@ pub struct DiskDriveCard {
 
 #[derive(Debug, Clone)]
 pub enum DiskDriveMessage {
-    Space(Box<Result<Arc<DiskSpaceOccupancy>, <DiskSpaceOccupancySource as Source>::SourceError>>),
-    Activity(Result<Arc<DiskActivity>, <DiskActivitySource as Source>::SourceError>),
+    Space(Box<Result<DiskSpaceOccupancy, <DiskSpaceOccupancySource as Source>::SourceError>>),
+    Activity(Result<DiskActivity, <DiskActivitySource as Source>::SourceError>),
     DiskSpace(NodeStateMessage),
     BcachefsMember(String, NodeStateMessage),
     DriveHealth(DriveHealthMessage),

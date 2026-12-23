@@ -1,4 +1,4 @@
-use std::{sync::Arc, time::Duration};
+use std::time::Duration;
 
 use bytesize::ByteSize;
 use sottomano_bottom_end_zone::{
@@ -52,7 +52,7 @@ pub fn seed(clock: Clock) -> MenuSeed {
         topic: GroupMenuTopic::Virtualization,
         position: Position::Top,
         families: vec![IndicatorGroupFamily::FlatpakSandboxes],
-        messages: [FlatpakSandboxesMessage::Detail(Ok(Arc::new(vec![
+        messages: [FlatpakSandboxesMessage::Detail(Ok(vec![
             flatpak_sandbox(
                 HOVERED_INSTANCE_ID,
                 "com.spotify.Client",
@@ -69,7 +69,7 @@ pub fn seed(clock: Clock) -> MenuSeed {
                 Duration::from_mins(12),
                 clock,
             ),
-        ])))]
+        ]))]
         .into_iter()
         .map(|message| {
             PanelMenusMessage::BottomEnd(BottomEndMessage::Virtualization(

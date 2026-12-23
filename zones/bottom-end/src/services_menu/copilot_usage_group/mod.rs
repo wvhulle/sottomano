@@ -1,4 +1,4 @@
-use std::{marker::PhantomData, sync::Arc};
+use std::marker::PhantomData;
 
 use corredo::engagement::Engagement;
 use sottomano_panel_nodes::group_indicators::node_tree::{BusLink, CardedNode, NodeValue};
@@ -66,7 +66,7 @@ pub struct CopilotUsageGroup {
 
 #[derive(Debug, Clone)]
 pub enum CopilotUsageMessage {
-    Cli(Result<Arc<CopilotCcusage>, <CopilotCcusageSource as Source>::SourceError>),
+    Cli(Result<CopilotCcusage, <CopilotCcusageSource as Source>::SourceError>),
     MeteredQuota(CopilotMeteredMessage),
     FreeQuota(CopilotFreeMessage),
     CliSpend(NodeStateMessage),

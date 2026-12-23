@@ -1,5 +1,3 @@
-use std::sync::Arc;
-
 use sottomano_panel_nodes::group_indicators::node_tree::{BusLink, NodeValue};
 use sottomano_surfaces::background_runtime::background_work::pushed_subscription;
 use sottomano_system_readings::{
@@ -64,7 +62,7 @@ pub struct HomeAssistantGroup {
 
 #[derive(Debug, Clone)]
 pub enum HomeAssistantMessage {
-    Home(Result<Arc<LabelledHome>, <LabelledHomeSource as Source>::SourceError>),
+    Home(Result<LabelledHome, <LabelledHomeSource as Source>::SourceError>),
     Area(AreaPlacement, AreaMessage),
     State(NodeStateMessage),
 }

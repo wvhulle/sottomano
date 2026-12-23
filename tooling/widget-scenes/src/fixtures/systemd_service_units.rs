@@ -1,4 +1,4 @@
-use std::{collections::BTreeMap, path::PathBuf, sync::Arc};
+use std::{collections::BTreeMap, path::PathBuf};
 
 use sottomano_bottom_end_zone::services_menu::ci_runs_group::discovered_systemd_services::ScopedServiceCommands;
 use sottomano_system_readings::systemd_units_journal::{
@@ -40,11 +40,11 @@ pub fn services_delivered<'fixture>(
 ) -> ScopedServiceCommands {
     ScopedServiceCommands {
         scope,
-        delivery: Ok(Arc::new(ServiceCommands {
+        delivery: Ok(ServiceCommands {
             services: shown_services
                 .into_iter()
                 .map(|shown| shown.command())
                 .collect(),
-        })),
+        }),
     }
 }

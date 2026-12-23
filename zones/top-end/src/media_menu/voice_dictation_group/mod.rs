@@ -1,5 +1,3 @@
-use std::sync::Arc;
-
 use sottomano_panel_nodes::group_indicators::node_tree::{BusLink, CardedNode, NodeValue};
 use sottomano_surfaces::hover_cards::hover_card_body::{
     Caption, SectionBody, SectionContent, shown_hover_card::HoverCard,
@@ -40,7 +38,7 @@ use sottomano_panel_nodes::group_indicators::{
     unit_switch::{UnitSwitch, UnitSwitchFace},
 };
 use sottomano_surfaces::{
-    background_runtime::clock::Clock,
+    background_runtime::{background_work::SourceDelivery, clock::Clock},
     glyph_icons::{
         icon_glyph::IconGlyph,
         phosphor::{Phosphor, Weight},
@@ -132,11 +130,9 @@ pub struct VoiceDictationGroup {
 
 #[derive(Debug, Clone)]
 pub enum VoiceDictationMessage {
-    Dictation(Result<Arc<NotulistDictation>, <NotulistDictationSource as Source>::SourceError>),
-    Engine(Result<Arc<NotulistEngine>, <NotulistEngineSource as Source>::SourceError>),
-    ModelCard(
-        Result<Arc<HuggingFaceModelCard>, <HuggingFaceModelCardSource as Source>::SourceError>,
-    ),
+    Dictation(Result<NotulistDictation, <NotulistDictationSource as Source>::SourceError>),
+    Engine(Box<SourceDelivery<NotulistEngineSource>>),
+    ModelCard(Result<HuggingFaceModelCard, <HuggingFaceModelCardSource as Source>::SourceError>),
     DictationPhase(DictationPhaseMessage),
     InterfaceMismatch(InterfaceMismatchMessage),
     PipelineStage(PipelineStageMessage),

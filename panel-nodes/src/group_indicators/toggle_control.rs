@@ -1,4 +1,4 @@
-use std::{borrow::Cow, sync::Arc};
+use std::borrow::Cow;
 
 use iced::{Subscription, Task};
 use sottomano_surfaces::{
@@ -149,7 +149,7 @@ impl<S: ToggleableSource> Default for ToggleControl<S> {
 
 #[derive(Debug, Clone)]
 pub enum ToggleMessage<S: ToggleableSource> {
-    Sample(Result<Arc<S::Value>, <S as Source>::SourceError>),
+    Sample(Result<S::Value, <S as Source>::SourceError>),
     Applied,
     Refused(S::SourceError),
 }
@@ -211,7 +211,7 @@ impl<S: ToggleableSource> ToggleControl<S> {
         let Some(current) = self.sample.get() else {
             return Task::none();
         };
-        let expected_value = Arc::new(S::toggled_value(current));
+        let expected_value = S::toggled_value(current);
         let toggle_applied = source.apply_toggle(current);
         self.sample
             .apply_command(CommandOutcome::Applied { expected_value });

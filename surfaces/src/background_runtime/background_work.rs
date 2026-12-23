@@ -1,8 +1,8 @@
-use std::{convert::identity, fmt::Display, sync::Arc};
+use std::{convert::identity, fmt::Display};
 
 use iced::{
     Subscription, Task,
-    futures::{Stream, StreamExt, TryStreamExt, stream},
+    futures::{Stream, StreamExt, stream},
 };
 use sottomano_compositor_model::{
     compositor_backend::CompositorBackend,
@@ -16,7 +16,7 @@ use sottomano_system_readings::{
 };
 
 pub type SourceDelivery<Carrier> =
-    Result<Arc<<Carrier as Source>::Value>, <Carrier as Source>::SourceError>;
+    Result<<Carrier as Source>::Value, <Carrier as Source>::SourceError>;
 
 pub fn compositor_request<Routed: From<CompositorRequestFailure> + Send + 'static>(
     compositor: &impl CompositorBackend,
@@ -39,25 +39,25 @@ pub fn logged_compositor_request<Message: Send + 'static>(
 
 pub fn polled_subscription<S: PolledSource>(source: S) -> Subscription<SourceDelivery<S>> {
     Subscription::run_with(source, |source| {
-        source_spanned_stream(S::NAME, poll_loop(source.clone()).map_ok(Arc::new))
+        source_spanned_stream(S::NAME, poll_loop(source.clone()))
     })
 }
 
 pub fn pushed_subscription<S: PushedSource>(source: S) -> Subscription<SourceDelivery<S>> {
     Subscription::run_with(source, |source| {
-        source_spanned_stream(S::NAME, push_loop(source.clone()).map_ok(Arc::new))
+        source_spanned_stream(S::NAME, push_loop(source.clone()))
     })
 }
 
 pub fn push_polled_subscription<S: PushPolledSource>(source: S) -> Subscription<SourceDelivery<S>> {
     Subscription::run_with(source, |source| {
-        source_spanned_stream(S::NAME, push_poll_loop(source.clone()).map_ok(Arc::new))
+        source_spanned_stream(S::NAME, push_poll_loop(source.clone()))
     })
 }
 
 pub fn read_once_subscription<S: ReadOnceSource>(source: S) -> Subscription<SourceDelivery<S>> {
     Subscription::run_with(source, |source| {
-        source_spanned_stream(S::NAME, read_once_loop(source.clone()).map_ok(Arc::new))
+        source_spanned_stream(S::NAME, read_once_loop(source.clone()))
     })
 }
 
@@ -74,21 +74,21 @@ fn source_spanned_stream<SourceItem>(
 
 pub fn first_pushed_value<S: PushedSource>(source: S) -> Task<SourceDelivery<S>> {
     Task::run(
-        source_spanned_stream(S::NAME, push_loop(source).map_ok(Arc::new)).take(1),
+        source_spanned_stream(S::NAME, push_loop(source)).take(1),
         identity,
     )
 }
 
 pub fn first_read_once_value<S: ReadOnceSource>(source: S) -> Task<SourceDelivery<S>> {
     Task::run(
-        source_spanned_stream(S::NAME, read_once_loop(source).map_ok(Arc::new)).take(1),
+        source_spanned_stream(S::NAME, read_once_loop(source)).take(1),
         identity,
     )
 }
 
 pub fn first_polled_value<S: PolledSource>(source: S) -> Task<SourceDelivery<S>> {
     Task::run(
-        source_spanned_stream(S::NAME, poll_loop(source).map_ok(Arc::new)).take(1),
+        source_spanned_stream(S::NAME, poll_loop(source)).take(1),
         identity,
     )
 }

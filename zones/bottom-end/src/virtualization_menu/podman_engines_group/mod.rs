@@ -1,4 +1,4 @@
-use std::{collections::BTreeMap, mem::take, path::PathBuf, sync::Arc};
+use std::{collections::BTreeMap, mem::take, path::PathBuf};
 
 use corredo::{
     popovers::{MenuItem, MenuRow, MenuRowContent, MenuRowLayout},
@@ -64,7 +64,7 @@ pub enum PodmanEnginesMessage {
     Services(ScopedServiceCommands),
     Engine(
         PathBuf,
-        Result<Arc<EngineListing>, <EngineListingSource as Source>::SourceError>,
+        Result<EngineListing, <EngineListingSource as Source>::SourceError>,
     ),
     Container(String, EngineContainerMessage),
     State(NodeStateMessage),

@@ -2,7 +2,6 @@ use std::{
     cmp::Ordering,
     convert::Infallible,
     future::{Future, ready},
-    sync::Arc,
     time::Duration,
 };
 
@@ -135,7 +134,7 @@ pub struct ZoneClock {
 
 #[derive(Debug, Clone)]
 pub enum ZoneClockMessage {
-    Time(Result<Arc<ZoneTime>, <ZoneTimeSource as Source>::SourceError>),
+    Time(Result<ZoneTime, <ZoneTimeSource as Source>::SourceError>),
     State(NodeStateMessage),
 }
 

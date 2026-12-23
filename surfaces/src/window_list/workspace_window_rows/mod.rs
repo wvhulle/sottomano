@@ -1,5 +1,3 @@
-use std::sync::Arc;
-
 use sottomano_compositor_model::compositor_ids::{WindowId, WorkspaceId};
 use sottomano_system_readings::{
     desktop_windows_apps::{
@@ -114,9 +112,9 @@ fn shown_workspace(
 pub enum WindowListMessage {
     LauncherEntriesChanged(LauncherEntries),
     JobsChanged(JobProgress),
-    ProcessTreeScanned(Result<Arc<Process>, ProcessError>),
-    ProcessInspected(Box<Result<Arc<Inspection>, ProcessError>>),
-    PackageFactsRead(Box<Result<Arc<NixPackageFacts>, NixFactsError>>),
+    ProcessTreeScanned(Result<Process, ProcessError>),
+    ProcessInspected(Box<Result<Inspection, ProcessError>>),
+    PackageFactsRead(Box<Result<NixPackageFacts, NixFactsError>>),
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

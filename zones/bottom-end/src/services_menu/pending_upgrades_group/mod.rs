@@ -1,5 +1,3 @@
-use std::sync::Arc;
-
 use corredo::engagement::Engagement;
 use sottomano_panel_nodes::group_indicators::node_tree::{BusLink, CardedNode, NodeValue};
 use sottomano_surfaces::{
@@ -57,7 +55,7 @@ pub struct PendingUpgradesGroup {
 
 #[derive(Debug, Clone)]
 pub enum PendingUpgradesMessage {
-    Firmware(Result<Arc<Vec<FirmwareUpgrade>>, <FirmwareUpgradesSource as Source>::SourceError>),
+    Firmware(Result<Vec<FirmwareUpgrade>, <FirmwareUpgradesSource as Source>::SourceError>),
     AvailableUpgrades(NodeStateMessage),
     FirmwareUpgrades(FirmwareUpgradesMessage),
     State(NodeStateMessage),

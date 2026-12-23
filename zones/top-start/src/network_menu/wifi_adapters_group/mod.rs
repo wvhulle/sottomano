@@ -2,7 +2,6 @@ use std::{
     collections::{BTreeMap, BTreeSet},
     iter::once,
     mem::take,
-    sync::Arc,
 };
 
 use corredo::popovers::MenuRowLayout;
@@ -54,7 +53,7 @@ pub struct WifiAdapters {
 
 #[derive(Debug, Clone)]
 pub enum WifiAdaptersMessage {
-    Discovered(Result<Arc<Wifi>, <WifiSource as Source>::SourceError>),
+    Discovered(Result<Wifi, <WifiSource as Source>::SourceError>),
     Instance(String, WifiAdapterMessage),
     Shared(NodeStateMessage),
 }

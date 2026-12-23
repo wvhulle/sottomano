@@ -1,4 +1,4 @@
-use std::{num::NonZeroUsize, sync::Arc};
+use std::num::NonZeroUsize;
 
 use chrono::{DateTime, Local, NaiveDate};
 use corredo::popovers::{MenuRow, MenuRowContent};
@@ -188,7 +188,7 @@ pub struct OpenTasks {
 
 #[derive(Debug, Clone)]
 pub enum OpenTasksMessage {
-    Tasks(Box<Result<Arc<OpenTaskList>, <OpenTaskListSource as Source>::SourceError>>),
+    Tasks(Box<Result<OpenTaskList, <OpenTaskListSource as Source>::SourceError>>),
     State(NodeStateMessage),
 }
 

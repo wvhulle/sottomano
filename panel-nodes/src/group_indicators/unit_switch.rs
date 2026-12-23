@@ -1,4 +1,4 @@
-use std::{borrow::Cow, sync::Arc};
+use std::borrow::Cow;
 
 use iced::{Subscription, Task};
 use sottomano_surfaces::{
@@ -104,7 +104,7 @@ pub enum RecordedActivity {
 
 #[derive(Debug, Clone)]
 pub enum UnitSwitchMessage {
-    ActiveState(Result<Arc<UnitActiveState>, <UnitActiveStateSource as Source>::SourceError>),
+    ActiveState(Result<UnitActiveState, <UnitActiveStateSource as Source>::SourceError>),
     Requested {
         change: RunChange,
         before: RecordedActivity,
@@ -181,7 +181,7 @@ impl UnitSwitch {
                 };
                 if let RecordedActivity::Recorded(activity) = activity {
                     self.active_state.apply_command(CommandOutcome::Applied {
-                        expected_value: Arc::new(UnitActiveState { activity }),
+                        expected_value: UnitActiveState { activity },
                     });
                 }
                 Task::none()
@@ -199,9 +199,9 @@ impl UnitSwitch {
     pub fn request(&mut self, change: RunChange) -> Task<UnitSwitchMessage> {
         let before = self.recorded_activity();
         self.active_state.apply_command(CommandOutcome::Applied {
-            expected_value: Arc::new(UnitActiveState {
+            expected_value: UnitActiveState {
                 activity: change.pending_activity(),
-            }),
+            },
         });
         let BusLink::Connected(scope_bus) = &self.scope_bus else {
             return Task::none();

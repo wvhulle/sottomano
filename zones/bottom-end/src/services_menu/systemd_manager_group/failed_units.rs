@@ -1,4 +1,4 @@
-use std::{borrow::Cow, cmp::Reverse, sync::Arc};
+use std::{borrow::Cow, cmp::Reverse};
 
 use corredo::{
     popovers::{MenuRow, MenuRowContent},
@@ -125,7 +125,7 @@ pub struct FailedUnitsRow {
 
 #[derive(Debug, Clone)]
 pub enum FailedUnitsMessage {
-    Failed(Result<Arc<FailedUnits>, <FailedUnitsSource as Source>::SourceError>),
+    Failed(Result<FailedUnits, <FailedUnitsSource as Source>::SourceError>),
     OpenLog(TerminalCommand),
     RestartFailedUnit(FailedUnitRestart),
     InspectCoredump(TerminalCommand),

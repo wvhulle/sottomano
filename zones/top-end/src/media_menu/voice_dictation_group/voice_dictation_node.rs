@@ -243,7 +243,7 @@ impl PanelNode for VoiceDictationGroup {
                     .map(VoiceDictationMessage::DictationPhase)
             }
             VoiceDictationMessage::Engine(delivery) => {
-                self.engine.receive_pushed(delivery);
+                self.engine.receive_pushed(*delivery);
                 match self.row_input().model_repository() {
                     Some(_) => self.model_card.inputs_found(),
                     None => self.model_card.inputs_missing(),
@@ -340,7 +340,7 @@ impl PanelNode for VoiceDictationGroup {
                 .subscription(|session_bus| {
                     pushed_subscription(NotulistEngineSource { session_bus })
                 })
-                .map(VoiceDictationMessage::Engine)
+                .map(|delivery| VoiceDictationMessage::Engine(Box::new(delivery)))
         } else {
             Subscription::none()
         };

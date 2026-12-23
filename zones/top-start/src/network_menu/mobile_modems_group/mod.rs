@@ -2,7 +2,6 @@ use std::{
     collections::{BTreeMap, BTreeSet},
     iter::once,
     mem::take,
-    sync::Arc,
 };
 
 use corredo::popovers::MenuRowLayout;
@@ -47,7 +46,7 @@ pub struct MobileModems {
 pub enum MobileModemsMessage {
     Discovered(
         Result<
-            Arc<modem_manager_mobile::MobileModems>,
+            modem_manager_mobile::MobileModems,
             <modem_manager_mobile::MobileModemsSource as Source>::SourceError,
         >,
     ),

@@ -1,7 +1,6 @@
 use std::{
     convert::Infallible,
     future::{Future, ready},
-    sync::Arc,
     time::Duration,
 };
 
@@ -98,7 +97,7 @@ pub struct TimeOfDay {
 
 #[derive(Debug, Clone)]
 pub enum TimeOfDayMessage {
-    Time(Result<Arc<LocalTime>, <LocalTimeSource as Source>::SourceError>),
+    Time(Result<LocalTime, <LocalTimeSource as Source>::SourceError>),
     State(NodeStateMessage),
 }
 

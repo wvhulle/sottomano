@@ -1,4 +1,4 @@
-use std::{iter::once, sync::Arc, time::Duration};
+use std::{iter::once, time::Duration};
 
 use chrono::Locale;
 use corredo::{
@@ -135,7 +135,7 @@ pub struct MemoryGrowthTrend {
 
 #[derive(Debug, Clone)]
 pub enum MemoryGrowthMessage {
-    Growth(Result<Arc<MemoryGrowth>, <MemoryGrowthSource as Source>::SourceError>),
+    Growth(Result<MemoryGrowth, <MemoryGrowthSource as Source>::SourceError>),
     State(NodeStateMessage),
 }
 

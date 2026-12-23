@@ -1,4 +1,4 @@
-use std::{iter::once, sync::Arc};
+use std::iter::once;
 
 use chrono::{DateTime, Local};
 use corredo::popovers::{MenuRow, MenuRowContent};
@@ -135,9 +135,7 @@ pub struct CcusagePeriodsRow {
 
 #[derive(Debug, Clone)]
 pub enum CcusagePeriodsMessage {
-    Delivered(
-        Result<Arc<ClaudeCcusagePeriods>, <ClaudeCcusagePeriodsSource as Source>::SourceError>,
-    ),
+    Delivered(Result<ClaudeCcusagePeriods, <ClaudeCcusagePeriodsSource as Source>::SourceError>),
     State(NodeStateMessage),
 }
 

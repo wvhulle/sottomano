@@ -1,5 +1,3 @@
-use std::sync::Arc;
-
 use iced::Subscription;
 use sottomano_panel_nodes::group_indicators::process_usage_cells::{
     approximate_memory_text, uptime_entry,
@@ -130,7 +128,7 @@ impl ContainerFamily for VirtualBoxFamily {
 
     fn receive_probe(
         probe: &mut LatestSourceValue<Self::Probe>,
-        outcome: Result<Arc<<Self::Probe as Source>::Value>, <Self::Probe as Source>::SourceError>,
+        outcome: Result<<Self::Probe as Source>::Value, <Self::Probe as Source>::SourceError>,
         clock: Clock,
     ) {
         probe.receive_polled(outcome, clock);
@@ -138,10 +136,7 @@ impl ContainerFamily for VirtualBoxFamily {
 
     fn receive_listings(
         listings: &mut LatestSourceValue<Self::Listings>,
-        outcome: Result<
-            Arc<<Self::Listings as Source>::Value>,
-            <Self::Listings as Source>::SourceError,
-        >,
+        outcome: Result<<Self::Listings as Source>::Value, <Self::Listings as Source>::SourceError>,
         clock: Clock,
     ) {
         listings.receive_polled(outcome, clock);
@@ -149,10 +144,7 @@ impl ContainerFamily for VirtualBoxFamily {
 
     fn receive_detail(
         detail: &mut LatestSourceValue<Self::Detail>,
-        outcome: Result<
-            Arc<<Self::Detail as Source>::Value>,
-            <Self::Detail as Source>::SourceError,
-        >,
+        outcome: Result<<Self::Detail as Source>::Value, <Self::Detail as Source>::SourceError>,
         clock: Clock,
     ) {
         detail.receive_polled(outcome, clock);

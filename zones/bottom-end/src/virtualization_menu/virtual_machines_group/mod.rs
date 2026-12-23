@@ -1,5 +1,3 @@
-use std::sync::Arc;
-
 use sottomano_panel_nodes::group_indicators::node_tree::{BusLink, CardedNode};
 use sottomano_surfaces::{
     background_runtime::background_work::push_polled_subscription,
@@ -55,9 +53,7 @@ pub struct VirtualMachinesGroup {
 
 #[derive(Debug, Clone)]
 pub enum VirtualMachinesMessage {
-    Machines(
-        Result<Arc<VirtualMachinesReadout>, <VirtualMachinesReadoutSource as Source>::SourceError>,
-    ),
+    Machines(Result<VirtualMachinesReadout, <VirtualMachinesReadoutSource as Source>::SourceError>),
     Machine(String, VirtualMachineMessage),
     State(NodeStateMessage),
 }

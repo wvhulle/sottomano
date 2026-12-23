@@ -1,4 +1,4 @@
-use std::{path::PathBuf, sync::Arc};
+use std::path::PathBuf;
 
 use corredo::{
     popovers::{MenuRow, MenuRowContent},
@@ -69,8 +69,8 @@ pub struct TailnetGroup {
 
 #[derive(Debug, Clone)]
 pub enum TailnetMessage {
-    Tailscale(Result<Arc<Tailscale>, <TailscaleSource as Source>::SourceError>),
-    ExitNodes(Result<Arc<TailscaleExitNodes>, <TailscaleExitNodesSource as Source>::SourceError>),
+    Tailscale(Result<Tailscale, <TailscaleSource as Source>::SourceError>),
+    ExitNodes(Result<TailscaleExitNodes, <TailscaleExitNodesSource as Source>::SourceError>),
     Membership(TailnetRowMessage),
     OwnNode(NodeStateMessage),
     InboundAccess(InboundAccessMessage),

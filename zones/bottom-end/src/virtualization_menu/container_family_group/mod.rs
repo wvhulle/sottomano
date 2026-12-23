@@ -1,5 +1,3 @@
-use std::sync::Arc;
-
 use sottomano_panel_nodes::group_indicators::node_tree::CardedNode;
 use sottomano_surfaces::hover_cards::hover_card_body::shown_hover_card::HoverCard;
 mod family_member;
@@ -61,25 +59,19 @@ pub trait ContainerFamily: Debug + Clone + Send + Sized + 'static {
 
     fn receive_probe(
         probe: &mut LatestSourceValue<Self::Probe>,
-        outcome: Result<Arc<<Self::Probe as Source>::Value>, <Self::Probe as Source>::SourceError>,
+        outcome: Result<<Self::Probe as Source>::Value, <Self::Probe as Source>::SourceError>,
         clock: Clock,
     );
 
     fn receive_listings(
         listings: &mut LatestSourceValue<Self::Listings>,
-        outcome: Result<
-            Arc<<Self::Listings as Source>::Value>,
-            <Self::Listings as Source>::SourceError,
-        >,
+        outcome: Result<<Self::Listings as Source>::Value, <Self::Listings as Source>::SourceError>,
         clock: Clock,
     );
 
     fn receive_detail(
         detail: &mut LatestSourceValue<Self::Detail>,
-        outcome: Result<
-            Arc<<Self::Detail as Source>::Value>,
-            <Self::Detail as Source>::SourceError,
-        >,
+        outcome: Result<<Self::Detail as Source>::Value, <Self::Detail as Source>::SourceError>,
         clock: Clock,
     );
 
@@ -136,11 +128,11 @@ pub struct ContainerFamilyGroup<Family: ContainerFamily> {
 
 #[derive(Debug, Clone)]
 pub enum ContainerFamilyMessage<Family: ContainerFamily> {
-    Probe(Result<Arc<<Family::Probe as Source>::Value>, <Family::Probe as Source>::SourceError>),
+    Probe(Result<<Family::Probe as Source>::Value, <Family::Probe as Source>::SourceError>),
     Listings(
-        Result<Arc<<Family::Listings as Source>::Value>, <Family::Listings as Source>::SourceError>,
+        Result<<Family::Listings as Source>::Value, <Family::Listings as Source>::SourceError>,
     ),
-    Detail(Result<Arc<<Family::Detail as Source>::Value>, <Family::Detail as Source>::SourceError>),
+    Detail(Result<<Family::Detail as Source>::Value, <Family::Detail as Source>::SourceError>),
     Member(String, FamilyMemberMessage),
     State(NodeStateMessage),
 }

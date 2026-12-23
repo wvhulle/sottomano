@@ -1,5 +1,3 @@
-use std::sync::Arc;
-
 use corredo::popovers::MenuRowLayout;
 use iced::{
     Element, Subscription,
@@ -27,10 +25,7 @@ use super::{
 #[derive(Debug, Clone)]
 pub enum StorageMenuMessage {
     BlockDiscovery(
-        Result<
-            Arc<BlockFilesystemDiscovery>,
-            <BlockFilesystemDiscoverySource as Source>::SourceError,
-        >,
+        Result<BlockFilesystemDiscovery, <BlockFilesystemDiscoverySource as Source>::SourceError>,
     ),
     StorageSpace(StorageSpaceMessage),
     PhysicalDrive(PhysicalDriveMessage),

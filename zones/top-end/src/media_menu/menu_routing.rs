@@ -1,4 +1,4 @@
-use std::{iter, sync::Arc};
+use std::iter;
 
 use corredo::popovers::MenuRowLayout;
 use iced::{
@@ -32,7 +32,7 @@ pub enum MediaMenuMessage {
     AudioSession(AudioSessionMessage),
     Audio(AudioMessage),
     Capture(CaptureMessage),
-    CameraHolders(Result<Arc<CameraHolders>, <CameraHoldersSource as Source>::SourceError>),
+    CameraHolders(Result<CameraHolders, <CameraHoldersSource as Source>::SourceError>),
     VoiceDictation(VoiceDictationMessage),
     Shared(NodeStateMessage),
 }

@@ -1,7 +1,4 @@
-use std::{
-    collections::{BTreeMap, BTreeSet},
-    sync::Arc,
-};
+use std::collections::{BTreeMap, BTreeSet};
 
 use corredo::{
     popovers::{MenuRow, MenuRowContent},
@@ -275,9 +272,7 @@ pub struct InboundAccess {
 
 #[derive(Debug, Clone)]
 pub enum InboundAccessMessage {
-    Fetched(
-        Result<Arc<TailscaleInboundAccess>, <TailscaleInboundAccessSource as Source>::SourceError>,
-    ),
+    Fetched(Result<TailscaleInboundAccess, <TailscaleInboundAccessSource as Source>::SourceError>),
     State(NodeStateMessage),
 }
 

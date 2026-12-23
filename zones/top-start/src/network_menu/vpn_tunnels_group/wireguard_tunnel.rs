@@ -1,4 +1,4 @@
-use std::{iter::once, sync::Arc};
+use std::iter::once;
 
 use corredo::popovers::{MenuRow, MenuRowContent};
 use iced::{Alignment, Element, Subscription, widget::row};
@@ -49,7 +49,7 @@ pub struct WireguardTunnel {
 #[derive(Debug, Clone)]
 pub enum WireguardTunnelMessage {
     Switch(NmConnectionSwitch),
-    Address(Result<Arc<TunnelAddress>, <TunnelAddressSource as Source>::SourceError>),
+    Address(Result<TunnelAddress, <TunnelAddressSource as Source>::SourceError>),
     State(NodeStateMessage),
 }
 

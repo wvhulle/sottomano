@@ -1,5 +1,3 @@
-use std::sync::Arc;
-
 use corredo::engagement::Engagement;
 use sottomano_surfaces::{
     background_runtime::background_work::read_once_subscription,
@@ -85,10 +83,10 @@ pub struct LlamaServerGroup {
 pub enum LlamaServerMessage {
     User(ScopedServersMessage),
     System(ScopedServersMessage),
-    ModelProps(Result<Arc<LlamaModelProps>, <LlamaModelPropsSource as Source>::SourceError>),
-    GgufCard(Result<Arc<GgufModelCard>, <GgufModelCardSource as Source>::SourceError>),
+    ModelProps(Result<LlamaModelProps, <LlamaModelPropsSource as Source>::SourceError>),
+    GgufCard(Result<GgufModelCard, <GgufModelCardSource as Source>::SourceError>),
     BaseModelCard(
-        Result<Arc<HuggingFaceModelCard>, <HuggingFaceModelCardSource as Source>::SourceError>,
+        Result<HuggingFaceModelCard, <HuggingFaceModelCardSource as Source>::SourceError>,
     ),
     State(NodeStateMessage),
 }

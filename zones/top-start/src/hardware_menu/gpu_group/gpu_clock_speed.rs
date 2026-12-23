@@ -1,5 +1,3 @@
-use std::sync::Arc;
-
 use corredo::{
     popovers::{MenuRow, MenuRowContent},
     theming::text_color,
@@ -113,7 +111,7 @@ pub struct GpuCoreClock {
 
 #[derive(Debug, Clone)]
 pub enum GpuCoreClockMessage {
-    Clocks(Result<Arc<GpuClocks>, <GpuClocksSource as Source>::SourceError>),
+    Clocks(Result<GpuClocks, <GpuClocksSource as Source>::SourceError>),
     State(NodeStateMessage),
 }
 

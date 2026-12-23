@@ -1,5 +1,3 @@
-use std::sync::Arc;
-
 use sottomano_system_readings::{
     Source,
     steam_client_files::{
@@ -44,8 +42,8 @@ pub(super) fn steam_game_icon_request(app_id: SteamAppId) -> IconRequest {
 
 #[derive(Debug, Clone)]
 pub enum SteamGamesMessage {
-    RunningGames(Result<Arc<RunningSteamGames>, <RunningSteamGamesSource as Source>::SourceError>),
-    LibraryUsage(Result<Arc<SteamLibraryUsage>, <SteamLibraryUsageSource as Source>::SourceError>),
+    RunningGames(Result<RunningSteamGames, <RunningSteamGamesSource as Source>::SourceError>),
+    LibraryUsage(Result<SteamLibraryUsage, <SteamLibraryUsageSource as Source>::SourceError>),
     Game(SteamAppId, SteamGameMessage),
     Tools(SteamToolsMessage),
     Shared(NodeStateMessage),

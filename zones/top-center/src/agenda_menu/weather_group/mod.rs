@@ -1,5 +1,3 @@
-use std::sync::Arc;
-
 use corredo::engagement::Engagement;
 use sottomano_panel_nodes::group_indicators::node_tree::{BusLink, NodeValue};
 use sottomano_system_readings::{
@@ -64,7 +62,7 @@ pub struct WeatherGroup {
 #[derive(Debug, Clone)]
 pub enum WeatherMessage {
     LocationRenewed,
-    Pollen(Result<Arc<Pollen>, <PollenForecastSource as Source>::SourceError>),
+    Pollen(Result<Pollen, <PollenForecastSource as Source>::SourceError>),
     WeatherLocation(NodeStateMessage),
     OutsideTemperature(OutsideTemperatureMessage),
     RainOutlook(RainOutlookMessage),

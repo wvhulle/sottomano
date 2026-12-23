@@ -1,5 +1,3 @@
-use std::sync::Arc;
-
 use corredo::popovers::{MenuRow, MenuRowContent};
 use iced::{Element, Subscription};
 use sottomano_panel_nodes::group_indicators::{
@@ -96,7 +94,7 @@ pub struct CopilotMeteredQuota {
 
 #[derive(Debug, Clone)]
 pub enum CopilotMeteredMessage {
-    Metered(Result<Arc<CopilotMetered>, <CopilotMeteredSource as Source>::SourceError>),
+    Metered(Result<CopilotMetered, <CopilotMeteredSource as Source>::SourceError>),
     State(NodeStateMessage),
 }
 

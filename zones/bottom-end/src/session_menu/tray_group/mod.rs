@@ -1,5 +1,3 @@
-use std::sync::Arc;
-
 use sottomano_panel_nodes::group_indicators::node_tree::BusLink;
 use sottomano_system_readings::{
     desktop_windows_apps::{
@@ -372,7 +370,7 @@ impl PanelNode for TrayGroup {
                     .pixmap_handles
                     .refreshed(items.iter().flat_map(TrayItem::pixmaps));
                 self.reconcile_rows(&items);
-                self.items.receive_pushed(Ok(Arc::new(items)));
+                self.items.receive_pushed(Ok(items));
                 NodeAction::None
             }
             TrayMessage::Update(TrayUpdate::HostFailed(failure)) => {

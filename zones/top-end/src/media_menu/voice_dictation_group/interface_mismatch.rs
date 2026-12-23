@@ -1,5 +1,3 @@
-use std::sync::Arc;
-
 use corredo::popovers::{MenuRow, MenuRowContent};
 use iced::{Element, Subscription, widget::Space};
 use sottomano_panel_nodes::group_indicators::{
@@ -70,10 +68,7 @@ pub struct InterfaceMismatch {
 #[derive(Debug, Clone)]
 pub enum InterfaceMismatchMessage {
     Mismatch(
-        Result<
-            Arc<NotulistInterfaceMismatch>,
-            <NotulistInterfaceMismatchSource as Source>::SourceError,
-        >,
+        Result<NotulistInterfaceMismatch, <NotulistInterfaceMismatchSource as Source>::SourceError>,
     ),
     State(NodeStateMessage),
 }

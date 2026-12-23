@@ -1,4 +1,4 @@
-use std::{iter::once, sync::Arc};
+use std::iter::once;
 
 use corredo::{
     popovers::{MenuRow, MenuRowContent},
@@ -85,7 +85,7 @@ pub struct DesktopServicesRow {
 #[derive(Debug, Clone)]
 pub enum DesktopServicesMessage {
     GraphicalTarget(
-        Result<Arc<GraphicalSessionTarget>, <GraphicalSessionTargetSource as Source>::SourceError>,
+        Result<GraphicalSessionTarget, <GraphicalSessionTargetSource as Source>::SourceError>,
     ),
     State(NodeStateMessage),
 }

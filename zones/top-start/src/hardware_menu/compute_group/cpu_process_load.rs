@@ -1,4 +1,4 @@
-use std::{num::NonZeroUsize, sync::Arc};
+use std::num::NonZeroUsize;
 
 use corredo::popovers::{MenuRow, MenuRowContent};
 use iced::{Element, Subscription, widget::Space};
@@ -45,7 +45,7 @@ pub struct CpuProcessLoad {
 
 #[derive(Debug, Clone)]
 pub enum CpuProcessLoadMessage {
-    BusyProcesses(Result<Arc<CpuBusyProcesses>, <CpuBusyProcessesSource as Source>::SourceError>),
+    BusyProcesses(Result<CpuBusyProcesses, <CpuBusyProcessesSource as Source>::SourceError>),
     State(NodeStateMessage),
 }
 

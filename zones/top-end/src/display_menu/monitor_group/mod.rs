@@ -1,5 +1,3 @@
-use std::sync::Arc;
-
 use backlight::BacklightFromParent;
 use sottomano_panel_nodes::group_indicators::node_tree::{BusLink, CardedNode};
 use sottomano_surfaces::{
@@ -64,7 +62,7 @@ pub struct MonitorGroup {
 
 #[derive(Debug, Clone)]
 pub enum MonitorMessage {
-    Backlights(Result<Arc<Vec<Backlight>>, <BacklightsSource as Source>::SourceError>),
+    Backlights(Result<Vec<Backlight>, <BacklightsSource as Source>::SourceError>),
     BacklightSliders(BacklightSlidersMessage),
     AutoBrightness(AutoBrightnessMessage),
     State(NodeStateMessage),
@@ -350,7 +348,7 @@ impl PanelNode for MonitorGroup {
                 reread_backlights,
             )) => {
                 self.backlights.apply_command(CommandOutcome::Reread {
-                    reread_outcome: Ok(Arc::new(reread_backlights)),
+                    reread_outcome: Ok(reread_backlights),
                 });
                 self.synced(config, clock)
             }

@@ -1,5 +1,3 @@
-use std::sync::Arc;
-
 use corredo::engagement::Engagement;
 use sottomano_panel_nodes::group_indicators::node_tree::{BusLink, CardedNode, NodeValue};
 use sottomano_surfaces::{
@@ -55,7 +53,7 @@ pub struct WallpaperGroup {
 
 #[derive(Debug, Clone)]
 pub enum WallpaperMessage {
-    Lookup(Box<Result<Arc<Lookup>, <WallpaperLookupSource as Source>::SourceError>>),
+    Lookup(Box<Result<Lookup, <WallpaperLookupSource as Source>::SourceError>>),
     WallpaperLookup(NodeStateMessage),
     WallpaperPlace(NodeStateMessage),
     WallpaperArticle(NodeStateMessage),

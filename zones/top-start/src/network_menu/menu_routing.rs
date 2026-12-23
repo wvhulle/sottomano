@@ -1,4 +1,4 @@
-use std::{iter, sync::Arc};
+use std::iter;
 
 use corredo::popovers::MenuRowLayout;
 use iced::{
@@ -38,10 +38,8 @@ use super::{
 
 #[derive(Debug, Clone)]
 pub enum NetworkMenuMessage {
-    RoutedGateways(Result<Arc<RoutedGateways>, <RoutedGatewaysSource as Source>::SourceError>),
-    GatewayLatencies(
-        Result<Arc<GatewayLatencies>, <GatewayLatenciesSource as Source>::SourceError>,
-    ),
+    RoutedGateways(Result<RoutedGateways, <RoutedGatewaysSource as Source>::SourceError>),
+    GatewayLatencies(Result<GatewayLatencies, <GatewayLatenciesSource as Source>::SourceError>),
     WifiAdapters(WifiAdaptersMessage),
     MobileModems(MobileModemsMessage),
     EthernetPorts(EthernetPortsMessage),

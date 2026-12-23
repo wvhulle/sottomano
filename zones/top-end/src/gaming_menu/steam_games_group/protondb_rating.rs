@@ -1,5 +1,3 @@
-use std::sync::Arc;
-
 use corredo::{
     popovers::{MenuRow, MenuRowContent},
     theming::text_color,
@@ -103,7 +101,7 @@ pub struct ProtonDbRow {
 #[derive(Debug, Clone)]
 pub enum ProtonDbMessage {
     Compatibility(
-        Result<Arc<ProtonDbCompatibility>, <ProtonDbCompatibilitySource as Source>::SourceError>,
+        Result<ProtonDbCompatibility, <ProtonDbCompatibilitySource as Source>::SourceError>,
     ),
     State(NodeStateMessage),
 }

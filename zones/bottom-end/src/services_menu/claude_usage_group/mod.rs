@@ -1,4 +1,4 @@
-use std::{marker::PhantomData, sync::Arc};
+use std::marker::PhantomData;
 
 use corredo::engagement::Engagement;
 use sottomano_panel_nodes::group_indicators::node_tree::BusLink;
@@ -60,7 +60,7 @@ pub struct ClaudeUsageGroup {
 
 #[derive(Debug, Clone)]
 pub enum ClaudeUsageMessage {
-    Models(Result<Arc<ClaudeCcusageModels>, <ClaudeCcusageModelsSource as Source>::SourceError>),
+    Models(Result<ClaudeCcusageModels, <ClaudeCcusageModelsSource as Source>::SourceError>),
     UsageWindows(UsageWindowsMessage),
     EnterpriseSpend(EnterpriseSpendMessage),
     CcusagePeriods(CcusagePeriodsMessage),

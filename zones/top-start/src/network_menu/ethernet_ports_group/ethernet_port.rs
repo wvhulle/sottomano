@@ -1,5 +1,3 @@
-use std::sync::Arc;
-
 use corredo::{
     engagement::Engagement,
     popovers::{MenuItem, MenuRow, MenuRowContent, MenuRowLayout},
@@ -95,7 +93,7 @@ pub struct EthernetPortGroup {
 
 #[derive(Debug, Clone)]
 pub enum EthernetPortMessage {
-    Details(Result<Arc<EthernetDetails>, <EthernetDetailsSource as Source>::SourceError>),
+    Details(Result<EthernetDetails, <EthernetDetailsSource as Source>::SourceError>),
     Link(NodeStateMessage),
     Connection(PortConnectionMessage),
     Ipv4Address(NodeStateMessage),

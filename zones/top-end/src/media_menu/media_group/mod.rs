@@ -1,8 +1,6 @@
-use std::sync::Arc;
-
 use sottomano_panel_nodes::group_indicators::node_tree::BusLink;
 use sottomano_surfaces::{
-    background_runtime::background_work::pushed_subscription,
+    background_runtime::background_work::{SourceDelivery, pushed_subscription},
     hover_cards::hover_card_body::shown_hover_card::HoverCard,
 };
 use sottomano_system_readings::{
@@ -56,7 +54,7 @@ pub struct MediaPlayers {
 
 #[derive(Debug, Clone)]
 pub enum MediaPlayersMessage {
-    Discovered(Result<Arc<PlayerBusOwners>, <PlayerBusOwnersSource as Source>::SourceError>),
+    Discovered(Result<PlayerBusOwners, <PlayerBusOwnersSource as Source>::SourceError>),
     Instance(String, PlayerMessage),
     Shared(NodeStateMessage),
 }
@@ -99,14 +97,14 @@ impl MediaPlayers {
     fn discovered_player(
         &mut self,
         bus: String,
-        delivery: Result<Arc<Media>, <MediaSource as Source>::SourceError>,
+        delivery: Box<SourceDelivery<MediaSource>>,
         config: &Config,
         clock: Clock,
     ) -> NodeAction<MediaPlayersMessage> {
         if !self.listed_player_owners().any(|owner| owner.bus == bus) {
             return NodeAction::None;
         }
-        let durable = match &delivery {
+        let durable = match delivery.as_ref() {
             Ok(media) => media.identity.clone(),
             Err(_) => mpris_player_name(&bus).to_owned(),
         };
@@ -288,7 +286,10 @@ impl PanelNode for MediaPlayers {
                     .with(owner.clone())
                 })
                 .map(|(owner, delivery)| {
-                    MediaPlayersMessage::Instance(owner.bus, PlayerMessage::Sampled(delivery))
+                    MediaPlayersMessage::Instance(
+                        owner.bus,
+                        PlayerMessage::Sampled(Box::new(delivery)),
+                    )
                 })
         });
         let instance_feeds = self.players.iter().map(|(bus, player)| {

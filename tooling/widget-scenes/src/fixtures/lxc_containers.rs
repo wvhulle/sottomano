@@ -1,4 +1,4 @@
-use std::{path::PathBuf, sync::Arc};
+use std::path::PathBuf;
 
 use bytesize::ByteSize;
 use sottomano_bottom_end_zone::{
@@ -29,7 +29,7 @@ pub fn seed(_clock: Clock) -> MenuSeed {
         topic: GroupMenuTopic::Virtualization,
         position: Position::Top,
         families: vec![IndicatorGroupFamily::LxcContainers],
-        messages: [LxcContainersMessage::Detail(Ok(Arc::new(vec![
+        messages: [LxcContainersMessage::Detail(Ok(vec![
             LxcContainer {
                 listing: LxcContainerListing {
                     container_name: "backup".to_owned(),
@@ -48,7 +48,7 @@ pub fn seed(_clock: Clock) -> MenuSeed {
                 configured_addresses: vec!["10.0.3.15/24".to_owned()],
                 config_path: LxcConfigFile::InLxcPath(PathBuf::from("/var/lib/lxc/media/config")),
             },
-        ])))]
+        ]))]
         .into_iter()
         .map(|message| {
             PanelMenusMessage::BottomEnd(BottomEndMessage::Virtualization(

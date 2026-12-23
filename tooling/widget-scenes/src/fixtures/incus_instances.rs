@@ -1,5 +1,3 @@
-use std::sync::Arc;
-
 use bytesize::ByteSize;
 use sottomano_bottom_end_zone::{
     BottomEndMessage,
@@ -63,7 +61,7 @@ pub fn seed(_clock: Clock) -> MenuSeed {
         families: vec![IndicatorGroupFamily::IncusInstances],
         messages: [IncusInstancesMessage::Details(
             InstanceDaemon::Incus,
-            Ok(Arc::new(vec![
+            Ok(vec![
                 daemon_instance(
                     HOVERED_INSTANCE_NAME,
                     InstanceKind::Container,
@@ -80,7 +78,7 @@ pub fn seed(_clock: Clock) -> MenuSeed {
                     &[],
                     "Fedora 43 amd64",
                 ),
-            ])),
+            ]),
         )]
         .into_iter()
         .map(|message| {

@@ -1,4 +1,4 @@
-use std::{iter::once, sync::Arc};
+use std::iter::once;
 
 use corredo::popovers::{MenuRow, MenuRowContent};
 use iced::{Element, Subscription};
@@ -101,10 +101,8 @@ pub struct EnterpriseSpendRow {
 
 #[derive(Debug, Clone)]
 pub enum EnterpriseSpendMessage {
-    Spend(Result<Arc<ClaudeEnterpriseSpend>, <ClaudeEnterpriseSpendSource as Source>::SourceError>),
-    Organization(
-        Result<Arc<ClaudeOrganization>, <ClaudeOrganizationSource as Source>::SourceError>,
-    ),
+    Spend(Result<ClaudeEnterpriseSpend, <ClaudeEnterpriseSpendSource as Source>::SourceError>),
+    Organization(Result<ClaudeOrganization, <ClaudeOrganizationSource as Source>::SourceError>),
     State(NodeStateMessage),
 }
 

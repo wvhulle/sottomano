@@ -1,5 +1,3 @@
-use std::sync::Arc;
-
 use sottomano_panel_nodes::group_indicators::node_tree::{BusLink, CardedNode};
 use sottomano_surfaces::{
     background_runtime::background_work::push_polled_subscription,
@@ -54,10 +52,7 @@ pub struct NspawnContainersGroup {
 #[derive(Debug, Clone)]
 pub enum NspawnContainersMessage {
     Containers(
-        Result<
-            Arc<NspawnContainersReadout>,
-            <NspawnContainersReadoutSource as Source>::SourceError,
-        >,
+        Result<NspawnContainersReadout, <NspawnContainersReadoutSource as Source>::SourceError>,
     ),
     Container(String, NspawnContainerMessage),
     State(NodeStateMessage),

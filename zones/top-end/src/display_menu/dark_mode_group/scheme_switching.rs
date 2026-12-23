@@ -1,5 +1,3 @@
-use std::sync::Arc;
-
 use iced::Task;
 use sottomano_panel_nodes::group_indicators::slider_control::{Action, ControlMessage};
 use sottomano_surfaces::hover_cards::latest_source_value::CommandOutcome;
@@ -61,7 +59,7 @@ impl DarkModeGroup {
         self.color_mode
             .mode_toggle
             .apply_command(CommandOutcome::Applied {
-                expected_value: Arc::new(DarkMode { color_mode: mode }),
+                expected_value: DarkMode { color_mode: mode },
             });
         Task::future(blocking("umbra set", move || {
             if let Err(umbra_failure) = set_mode(mode) {

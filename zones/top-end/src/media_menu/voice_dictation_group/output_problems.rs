@@ -1,5 +1,3 @@
-use std::sync::Arc;
-
 use corredo::{
     popovers::{MenuRow, MenuRowContent},
     theming::text_color,
@@ -91,9 +89,7 @@ pub struct OutputProblems {
 
 #[derive(Debug, Clone)]
 pub enum OutputProblemsMessage {
-    Problems(
-        Result<Arc<NotulistOutputProblems>, <NotulistOutputProblemsSource as Source>::SourceError>,
-    ),
+    Problems(Result<NotulistOutputProblems, <NotulistOutputProblemsSource as Source>::SourceError>),
     State(NodeStateMessage),
 }
 

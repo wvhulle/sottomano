@@ -1,7 +1,6 @@
 use std::{
     convert::Infallible,
     future::{Future, ready},
-    sync::Arc,
     time::Duration,
 };
 
@@ -92,7 +91,7 @@ pub struct CalendarDate {
 
 #[derive(Debug, Clone)]
 pub enum CalendarDateMessage {
-    Date(Result<Arc<LocalDate>, <LocalDateSource as Source>::SourceError>),
+    Date(Result<LocalDate, <LocalDateSource as Source>::SourceError>),
     State(NodeStateMessage),
 }
 

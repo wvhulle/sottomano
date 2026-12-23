@@ -1,4 +1,4 @@
-use std::{borrow::Cow, sync::Arc, time::SystemTime};
+use std::{borrow::Cow, time::SystemTime};
 
 use corredo::{
     popovers::{MenuRow, MenuRowContent},
@@ -148,10 +148,7 @@ pub struct KernelLog {
 #[derive(Debug, Clone)]
 pub enum KernelLogMessage {
     Entries(
-        Result<
-            Arc<Vec<RepeatedKernelMessage>>,
-            <RepeatedKernelMessagesSource as Source>::SourceError,
-        >,
+        Result<Vec<RepeatedKernelMessage>, <RepeatedKernelMessagesSource as Source>::SourceError>,
     ),
     OpenLog(TerminalCommand),
     State(NodeStateMessage),

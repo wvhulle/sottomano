@@ -1,4 +1,4 @@
-use std::{collections::BTreeMap, iter, sync::Arc};
+use std::{collections::BTreeMap, iter};
 
 use corredo::{
     engagement::Engagement,
@@ -75,10 +75,7 @@ pub struct MemoryBoardGroup {
 pub enum MemoryBoardMessage {
     HardwareRenewed,
     ModuleTemperatures(
-        Result<
-            Arc<MemoryModuleTemperatures>,
-            <MemoryModuleTemperaturesSource as Source>::SourceError,
-        >,
+        Result<MemoryModuleTemperatures, <MemoryModuleTemperaturesSource as Source>::SourceError>,
     ),
     MemoryUsage(MemoryUsageMessage),
     MemoryGrowth(MemoryGrowthMessage),

@@ -1,5 +1,3 @@
-use std::sync::Arc;
-
 use corredo::popovers::{MenuRow, MenuRowContent};
 use iced::{Element, Subscription};
 use sottomano_panel_nodes::group_indicators::{
@@ -51,7 +49,7 @@ pub struct CpuLoad {
 
 #[derive(Debug, Clone)]
 pub enum CpuLoadMessage {
-    Usage(Result<Arc<CpuUsage>, <CpuUsageSource as Source>::SourceError>),
+    Usage(Result<CpuUsage, <CpuUsageSource as Source>::SourceError>),
     State(NodeStateMessage),
 }
 

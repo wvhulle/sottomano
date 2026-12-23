@@ -1,4 +1,4 @@
-use std::{sync::Arc, time::Duration};
+use std::time::Duration;
 
 use corredo::{
     popovers::{MenuRow, MenuRowContent},
@@ -135,7 +135,7 @@ pub struct PipelineStageNow {
 
 #[derive(Debug, Clone)]
 pub enum PipelineStageMessage {
-    Pipeline(Result<Arc<NotulistPipeline>, <NotulistPipelineSource as Source>::SourceError>),
+    Pipeline(Result<NotulistPipeline, <NotulistPipelineSource as Source>::SourceError>),
     State(NodeStateMessage),
 }
 

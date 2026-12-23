@@ -1,4 +1,4 @@
-use std::{iter::once, sync::Arc};
+use std::iter::once;
 
 use corredo::{
     popovers::{MenuRow, MenuRowContent},
@@ -135,7 +135,7 @@ pub struct LoginRow {
 
 #[derive(Debug, Clone)]
 pub enum LoginMessage {
-    Session(Box<Result<Arc<SessionInfo>, <SessionInfoSource as Source>::SourceError>>),
+    Session(Box<Result<SessionInfo, <SessionInfoSource as Source>::SourceError>>),
     State(NodeStateMessage),
 }
 

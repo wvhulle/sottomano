@@ -1,5 +1,3 @@
-use std::sync::Arc;
-
 use iced::{Element, Task};
 use sottomano_panel_nodes::{
     group_indicators::{
@@ -73,24 +71,19 @@ pub enum IdlePauseMessage {
     ExternalPowerStandbyLoaded(ExternalPowerStandby),
     ScreenPowerChangedByIdleAction(ScreenEdge),
     ScreenOffOverridden(ScreenOffOverride),
-    SleepObstacles(Box<Result<Arc<SleepObstacles>, <SleepObstaclesSource as Source>::SourceError>>),
+    SleepObstacles(Box<Result<SleepObstacles, <SleepObstaclesSource as Source>::SourceError>>),
     IdleInhibitors(
-        Box<
-            Result<
-                Arc<ScreenSaverInhibitors>,
-                <ScreenSaverInhibitorsSource as Source>::SourceError,
-            >,
-        >,
+        Box<Result<ScreenSaverInhibitors, <ScreenSaverInhibitorsSource as Source>::SourceError>>,
     ),
     IdleInhibition(
         Box<
             Result<
-                Arc<CompositorIdleInhibition>,
+                CompositorIdleInhibition,
                 <CompositorIdleInhibitionSource as Source>::SourceError,
             >,
         >,
     ),
-    HibernateDelay(Box<Result<Arc<HibernateDelay>, <HibernateDelaySource as Source>::SourceError>>),
+    HibernateDelay(Box<Result<HibernateDelay, <HibernateDelaySource as Source>::SourceError>>),
     HibernateDelayApplied(Result<(), UnitChangeFailure>),
     TimeoutPersisted(IdleAction, ControlMessage),
     Timeline(NodeStateMessage),

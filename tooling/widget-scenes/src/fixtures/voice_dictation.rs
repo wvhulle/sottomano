@@ -1,5 +1,3 @@
-use std::sync::Arc;
-
 use chrono::{TimeZone, Utc};
 use notulist_dictation_proxy::{
     BoundKey, BufferStageReport, ChosenLanguage, CleanupStageReport, DecodeStageReport,
@@ -65,11 +63,11 @@ pub fn group(config: &Config, clock: Clock) -> ShowcasedGroup {
 fn dictation_indicators() -> [VoiceDictationMessage; 5] {
     [
         VoiceDictationMessage::SpeechRuntime(SpeechRuntimeMessage::Unit(
-            UnitSwitchMessage::ActiveState(Ok(Arc::new(UnitActiveState {
+            UnitSwitchMessage::ActiveState(Ok(UnitActiveState {
                 activity: UnitActivity::Running,
-            }))),
+            })),
         )),
-        VoiceDictationMessage::Dictation(Ok(Arc::new(NotulistDictation {
+        VoiceDictationMessage::Dictation(Ok(NotulistDictation {
             phase: DictationPhase::Listening,
             shortcut_hints: vec![
                 ShortcutHint {
@@ -99,23 +97,23 @@ fn dictation_indicators() -> [VoiceDictationMessage; 5] {
                     }),
                 },
             ],
-        }))),
-        VoiceDictationMessage::Engine(Ok(Arc::new(NotulistEngine {
+        })),
+        VoiceDictationMessage::Engine(Box::new(Ok(NotulistEngine {
             engine: EngineState::SpeechModelReady(loaded_whisper_engine()),
         }))),
-        VoiceDictationMessage::PipelineStage(PipelineStageMessage::Pipeline(Ok(Arc::new(
+        VoiceDictationMessage::PipelineStage(PipelineStageMessage::Pipeline(Ok(
             NotulistPipeline {
                 activity: PipelineActivity {
                     stage: PipelineStage::Decoding,
                     last_tick: Some(latest_decoded_pass()),
                 },
             },
-        )))),
-        VoiceDictationMessage::OutputProblems(OutputProblemsMessage::Problems(Ok(Arc::new(
+        ))),
+        VoiceDictationMessage::OutputProblems(OutputProblemsMessage::Problems(Ok(
             NotulistOutputProblems {
                 problems: vec![OutputProblem::TranscriptDiscardedWithoutTarget],
             },
-        )))),
+        ))),
     ]
 }
 
@@ -185,7 +183,7 @@ fn loaded_whisper_engine() -> DictationEngine {
 
 pub fn on_hover() -> Vec<PanelMenusMessage> {
     vec![media_message(VoiceDictationMessage::ModelCard(Ok(
-        Arc::new(whisper_model_card()),
+        whisper_model_card(),
     )))]
 }
 

@@ -1,5 +1,3 @@
-use std::sync::Arc;
-
 use corredo::{
     popovers::{MenuRow, MenuRowContent},
     theming::text_color,
@@ -115,7 +113,7 @@ pub struct OutsideTemperature {
 
 #[derive(Debug, Clone)]
 pub enum OutsideTemperatureMessage {
-    Temperature(Result<Arc<Temperature>, <OutdoorTemperatureSource as Source>::SourceError>),
+    Temperature(Result<Temperature, <OutdoorTemperatureSource as Source>::SourceError>),
     State(NodeStateMessage),
 }
 

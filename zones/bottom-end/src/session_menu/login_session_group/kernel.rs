@@ -1,5 +1,3 @@
-use std::sync::Arc;
-
 use corredo::{
     popovers::{MenuRow, MenuRowContent},
     theming::text_color,
@@ -79,12 +77,7 @@ pub struct KernelRow {
 
 #[derive(Debug, Clone)]
 pub enum KernelMessage {
-    System(
-        Result<
-            Arc<OperatingSystemIdentity>,
-            <OperatingSystemIdentitySource as Source>::SourceError,
-        >,
-    ),
+    System(Result<OperatingSystemIdentity, <OperatingSystemIdentitySource as Source>::SourceError>),
     State(NodeStateMessage),
 }
 

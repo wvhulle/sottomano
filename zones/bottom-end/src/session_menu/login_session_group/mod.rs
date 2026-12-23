@@ -1,5 +1,3 @@
-use std::sync::Arc;
-
 use sottomano_panel_nodes::group_indicators::node_tree::BusLink;
 use sottomano_surfaces::background_runtime::background_work::pushed_subscription;
 use sottomano_system_readings::{
@@ -65,7 +63,7 @@ pub struct LoginSessionGroup {
 
 #[derive(Debug, Clone)]
 pub enum LoginSessionMessage {
-    Identity(Result<Arc<SessionIdentity>, <SessionIdentitySource as Source>::SourceError>),
+    Identity(Result<SessionIdentity, <SessionIdentitySource as Source>::SourceError>),
     Kernel(KernelMessage),
     Seat(NodeStateMessage),
     Login(LoginMessage),

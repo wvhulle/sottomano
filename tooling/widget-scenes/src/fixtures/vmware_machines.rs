@@ -1,4 +1,4 @@
-use std::{path::PathBuf, sync::Arc, time::Duration};
+use std::{path::PathBuf, time::Duration};
 
 use bytesize::ByteSize;
 use sottomano_bottom_end_zone::{
@@ -29,20 +29,18 @@ pub fn seed(clock: Clock) -> MenuSeed {
         topic: GroupMenuTopic::Virtualization,
         position: Position::Top,
         families: vec![IndicatorGroupFamily::VmwareMachines],
-        messages: [VmwareMachinesMessage::Detail(Ok(Arc::new(vec![
-            VmwareMachine {
-                listing: VmwareMachineListing {
-                    pid: HOVERED_MACHINE_PID,
-                    machine_name: "Ubuntu 26.04".to_owned(),
-                    configuration_file: PathBuf::from("/home/user/vmware/Ubuntu/Ubuntu.vmx"),
-                },
-                guest_os: VmwareGuestOs::Declared("ubuntu-64".to_owned()),
-                guest_memory: GuestMemorySize::Configured(ByteSize::gib(4)),
-                guest_cores: GuestCoreCount::Configured(2),
-                started_at: clock.wall - Duration::from_mins(22),
-                memory_in_use: ByteSize::mib(4_310),
+        messages: [VmwareMachinesMessage::Detail(Ok(vec![VmwareMachine {
+            listing: VmwareMachineListing {
+                pid: HOVERED_MACHINE_PID,
+                machine_name: "Ubuntu 26.04".to_owned(),
+                configuration_file: PathBuf::from("/home/user/vmware/Ubuntu/Ubuntu.vmx"),
             },
-        ])))]
+            guest_os: VmwareGuestOs::Declared("ubuntu-64".to_owned()),
+            guest_memory: GuestMemorySize::Configured(ByteSize::gib(4)),
+            guest_cores: GuestCoreCount::Configured(2),
+            started_at: clock.wall - Duration::from_mins(22),
+            memory_in_use: ByteSize::mib(4_310),
+        }]))]
         .into_iter()
         .map(|message| {
             PanelMenusMessage::BottomEnd(BottomEndMessage::Virtualization(

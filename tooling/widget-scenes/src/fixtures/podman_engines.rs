@@ -1,4 +1,4 @@
-use std::{path::PathBuf, sync::Arc, time::Duration};
+use std::{path::PathBuf, time::Duration};
 
 use bytesize::ByteSize;
 use sottomano_bottom_end_zone::{
@@ -111,7 +111,7 @@ fn delivered(
     socket_path: &str,
     engine_read: Result<EngineListing, EngineReadError>,
 ) -> PodmanEnginesMessage {
-    PodmanEnginesMessage::Engine(PathBuf::from(socket_path), engine_read.map(Arc::new))
+    PodmanEnginesMessage::Engine(PathBuf::from(socket_path), engine_read)
 }
 
 #[must_use]

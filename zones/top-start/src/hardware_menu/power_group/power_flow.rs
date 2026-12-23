@@ -1,5 +1,3 @@
-use std::sync::Arc;
-
 use chrono::Locale;
 use corredo::popovers::{MenuRow, MenuRowContent};
 use iced::{Element, Subscription, widget::Space};
@@ -176,7 +174,7 @@ pub struct PowerFlow {
 
 #[derive(Debug, Clone)]
 pub enum PowerFlowMessage {
-    Charger(Result<Arc<ChargerSupply>, <ChargerSupplySource as Source>::SourceError>),
+    Charger(Result<ChargerSupply, <ChargerSupplySource as Source>::SourceError>),
     State(NodeStateMessage),
 }
 

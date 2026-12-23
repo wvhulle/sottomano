@@ -47,7 +47,7 @@ use super::PanelMenus;
 
 #[derive(Debug, Clone)]
 pub enum PanelMenusMessage {
-    Location(Result<Arc<LocationUpdate>, <LocationUpdateSource as Source>::SourceError>),
+    Location(Result<LocationUpdate, <LocationUpdateSource as Source>::SourceError>),
     TopStart(TopStartMessage),
     TopCenter(TopCenterMessage),
     TopEnd(TopEndMessage),

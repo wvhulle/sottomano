@@ -1,5 +1,3 @@
-use std::sync::Arc;
-
 use corredo::popovers::{MenuRow, MenuRowContent};
 use iced::{Element, widget::Space};
 use maud::html;
@@ -139,7 +137,7 @@ pub struct DriveHealthState {
 
 #[derive(Debug, Clone)]
 pub enum DriveHealthMessage {
-    Health(Result<Arc<DriveHealth>, <DriveHealthSource as Source>::SourceError>),
+    Health(Result<DriveHealth, <DriveHealthSource as Source>::SourceError>),
     State(NodeStateMessage),
 }
 

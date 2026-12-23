@@ -1,5 +1,3 @@
-use std::sync::Arc;
-
 use corredo::{
     engagement::Engagement,
     popovers::{MenuItem, MenuRow, MenuRowContent, MenuRowLayout},
@@ -79,7 +77,7 @@ pub struct PowerGroup {
 
 #[derive(Debug, Clone)]
 pub enum PowerMessage {
-    Battery(Result<Arc<Battery>, <BatterySource as Source>::SourceError>),
+    Battery(Result<Battery, <BatterySource as Source>::SourceError>),
     ChargeCurveLoaded(Box<ChargeCurve>),
     PowerProfile(PowerProfileMessage),
     BatteryCharge(NodeStateMessage),

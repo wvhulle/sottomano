@@ -1,8 +1,8 @@
-use std::{collections::HashMap, sync::Arc};
+use std::collections::HashMap;
 
 use iced::{
     Task,
-    futures::{Stream, StreamExt, TryStreamExt, stream},
+    futures::{Stream, StreamExt, stream},
     task::Handle,
 };
 use sottomano_system_readings::{
@@ -104,7 +104,7 @@ where
         let debug_delay = config.hover_cards.loading.debug_delay;
         let delayed_values = stream::once(async move {
             sleep(debug_delay).await;
-            source_values().map_ok(Arc::new)
+            source_values()
         })
         .flatten();
         let (task, reading) = Task::run(delayed_values, received).abortable();

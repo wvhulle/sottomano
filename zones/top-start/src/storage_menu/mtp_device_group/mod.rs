@@ -1,4 +1,4 @@
-use std::{collections::BTreeMap, iter::once, sync::Arc};
+use std::{collections::BTreeMap, iter::once};
 
 use corredo::popovers::MenuRowLayout;
 use iced::{
@@ -78,9 +78,7 @@ pub struct MtpDeviceGroup {
 
 #[derive(Debug, Clone)]
 pub enum MtpDeviceMessage {
-    Discovered(
-        Result<Arc<PortableMediaDevices>, <PortableMediaDevicesSource as Source>::SourceError>,
-    ),
+    Discovered(Result<PortableMediaDevices, <PortableMediaDevicesSource as Source>::SourceError>),
     Instance(String, PortableDeviceMessage),
     Shared(NodeStateMessage),
 }

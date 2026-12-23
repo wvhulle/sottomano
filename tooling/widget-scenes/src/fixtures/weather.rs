@@ -1,4 +1,4 @@
-use std::{iter, sync::Arc};
+use std::iter;
 
 use chrono::{DurationRound, TimeDelta};
 use sottomano_panel_menus::panel_menus::menu_routing::PanelMenusMessage;
@@ -65,15 +65,13 @@ pub fn seed(clock: Clock) -> MenuSeed {
         topic: GroupMenuTopic::Agenda,
         position: Position::Top,
         families: vec![IndicatorGroupFamily::Weather],
-        messages: iter::once(PanelMenusMessage::Location(Ok(Arc::new(porto_location(
-            clock,
-        )))))
-        .chain(fixture_messages(clock).into_iter().map(|message| {
-            PanelMenusMessage::TopCenter(TopCenterMessage::Agenda(AgendaMenuMessage::Weather(
-                message,
-            )))
-        }))
-        .collect(),
+        messages: iter::once(PanelMenusMessage::Location(Ok(porto_location(clock))))
+            .chain(fixture_messages(clock).into_iter().map(|message| {
+                PanelMenusMessage::TopCenter(TopCenterMessage::Agenda(AgendaMenuMessage::Weather(
+                    message,
+                )))
+            }))
+            .collect(),
     }
 }
 
@@ -146,16 +144,16 @@ fn pollen_counts() -> Pollen {
 
 fn fixture_messages(clock: Clock) -> [WeatherMessage; 4] {
     [
-        WeatherMessage::WindForce(WindForceMessage::Wind(Ok(Arc::new(Wind {
+        WeatherMessage::WindForce(WindForceMessage::Wind(Ok(Wind {
             speed: Velocity::new::<kilometer_per_hour>(18.0),
             gusts: Velocity::new::<kilometer_per_hour>(31.0),
             direction: Angle::new::<degree>(320.0),
-        })))),
-        WeatherMessage::RainOutlook(RainOutlookMessage::PrecipitationModel(Ok(Arc::new(
+        }))),
+        WeatherMessage::RainOutlook(RainOutlookMessage::PrecipitationModel(Ok(
             precipitation_model(clock),
-        )))),
-        WeatherMessage::Pollen(Ok(Arc::new(pollen_counts()))),
-        WeatherMessage::OutsideTemperature(OutsideTemperatureMessage::Temperature(Ok(Arc::new(
+        ))),
+        WeatherMessage::Pollen(Ok(pollen_counts())),
+        WeatherMessage::OutsideTemperature(OutsideTemperatureMessage::Temperature(Ok(
             Temperature {
                 condition: SkyCondition::Recognized(WeatherCondition::PartlyCloudy),
                 daylight: Daylight::Day,
@@ -188,6 +186,6 @@ fn fixture_messages(clock: Clock) -> [WeatherMessage; 4] {
                     ],
                 },
             },
-        )))),
+        ))),
     ]
 }

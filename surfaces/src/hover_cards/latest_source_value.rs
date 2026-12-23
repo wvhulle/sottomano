@@ -1,4 +1,4 @@
-use std::{mem::take, sync::Arc, time::Duration};
+use std::{mem::take, time::Duration};
 
 use sottomano_system_readings::{
     PolledSource, PushPolledSource, PushedSource, ReadOnceSource, Source, SourcePresence,
@@ -12,7 +12,7 @@ use crate::{
 };
 
 pub enum CommandOutcome<S: Source> {
-    Applied { expected_value: Arc<S::Value> },
+    Applied { expected_value: S::Value },
     Refused { refusal: S::SourceError },
     Reread { reread_outcome: SourceDelivery<S> },
 }
@@ -26,12 +26,12 @@ pub enum LatestSourceValue<S: Source> {
     Failed(S::SourceError),
     #[non_exhaustive]
     Current {
-        value: Arc<S::Value>,
+        value: S::Value,
         badge: SectionBadge,
     },
     #[non_exhaustive]
     Stale {
-        value: Arc<S::Value>,
+        value: S::Value,
         badge: SectionBadge,
         error: S::SourceError,
     },
@@ -67,9 +67,9 @@ where
             LatestSourceValue::Awaiting
             | LatestSourceValue::InputsMissing
             | LatestSourceValue::Absent(_)
-            | LatestSourceValue::Failed(_) => Arc::default(),
+            | LatestSourceValue::Failed(_) => S::Value::default(),
         };
-        let outcome = change(Arc::make_mut(&mut value));
+        let outcome = change(&mut value);
         *self = LatestSourceValue::Current {
             value,
             badge: SectionBadge::Push,

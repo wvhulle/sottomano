@@ -1,5 +1,3 @@
-use std::sync::Arc;
-
 use sottomano_panel_nodes::group_indicators::node_tree::CardedNode;
 use sottomano_surfaces::{
     background_runtime::background_work::pushed_subscription,
@@ -99,7 +97,7 @@ pub struct SteamDownloadsGroup {
 #[derive(Debug, Clone)]
 pub enum SteamDownloadsMessage {
     ContentActivity(
-        Result<Arc<SteamContentActivity>, <SteamContentActivitySource as Source>::SourceError>,
+        Result<SteamContentActivity, <SteamContentActivitySource as Source>::SourceError>,
     ),
     Rate(DownloadRowMessage),
     Entry(String, DownloadRowMessage),

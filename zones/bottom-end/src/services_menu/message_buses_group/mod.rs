@@ -1,8 +1,6 @@
 mod bus_connection;
 mod bus_daemon_warnings;
 
-use std::sync::Arc;
-
 use corredo::{
     engagement::Engagement,
     popovers::{MenuItem, MenuRow, MenuRowContent, MenuRowLayout},
@@ -61,7 +59,7 @@ pub struct MessageBusesGroup {
 }
 
 type DaemonWarningsDelivery =
-    Result<Arc<Vec<BusDaemonWarning>>, <BusDaemonWarningsSource as Source>::SourceError>;
+    Result<Vec<BusDaemonWarning>, <BusDaemonWarningsSource as Source>::SourceError>;
 
 #[derive(Debug, Clone)]
 pub enum MessageBusesMessage {

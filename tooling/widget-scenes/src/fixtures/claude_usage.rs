@@ -1,5 +1,3 @@
-use std::sync::Arc;
-
 use chrono::TimeDelta;
 use rust_decimal::Decimal;
 use rusty_money::iso;
@@ -57,13 +55,13 @@ pub fn seed(clock: Clock) -> MenuSeed {
         families: vec![IndicatorGroupFamily::ClaudeUsage],
         messages: [
             usage_windows_delivered(0, clock),
-            ClaudeUsageMessage::CcusagePeriods(CcusagePeriodsMessage::Delivered(Ok(Arc::new(
+            ClaudeUsageMessage::CcusagePeriods(CcusagePeriodsMessage::Delivered(Ok(
                 local_log_periods(clock),
-            )))),
-            ClaudeUsageMessage::CcusageBlock(CcusageBlockMessage::Delivered(Ok(Arc::new(
+            ))),
+            ClaudeUsageMessage::CcusageBlock(CcusageBlockMessage::Delivered(Ok(
                 active_billing_block(clock),
-            )))),
-            ClaudeUsageMessage::Models(Ok(Arc::new(subscription_model_ranking()))),
+            ))),
+            ClaudeUsageMessage::Models(Ok(subscription_model_ranking())),
         ]
         .into_iter()
         .map(services_message)
@@ -83,8 +81,8 @@ pub fn live(clock: Clock) -> Vec<ShowcaseMessage> {
 }
 
 fn usage_windows_delivered(tick: u32, clock: Clock) -> ClaudeUsageMessage {
-    ClaudeUsageMessage::UsageWindows(UsageWindowsMessage::Windows(Box::new(Ok(Arc::new(
-        usage_windows(tick, clock),
+    ClaudeUsageMessage::UsageWindows(UsageWindowsMessage::Windows(Box::new(Ok(usage_windows(
+        tick, clock,
     )))))
 }
 

@@ -1,5 +1,3 @@
-use std::sync::Arc;
-
 use corredo::popovers::{MenuRow, MenuRowContent};
 use iced::Element;
 use sottomano_panel_nodes::group_indicators::{
@@ -56,7 +54,7 @@ pub struct WindForce {
 
 #[derive(Debug, Clone)]
 pub enum WindForceMessage {
-    Wind(Result<Arc<Wind>, <WindSource as Source>::SourceError>),
+    Wind(Result<Wind, <WindSource as Source>::SourceError>),
     State(NodeStateMessage),
 }
 

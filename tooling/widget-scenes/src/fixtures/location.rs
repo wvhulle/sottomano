@@ -1,5 +1,3 @@
-use std::sync::Arc;
-
 use jiff::Timestamp;
 use situo_location_proxy::{
     AccessPointExclusions, BeaconDbEstimate, CellRadio, DecidingSource, FixOrigin, GeoCoordinates,
@@ -26,9 +24,7 @@ pub fn seed(clock: Clock) -> MenuSeed {
         topic: GroupMenuTopic::Agenda,
         position: Position::Top,
         families: vec![IndicatorGroupFamily::Location],
-        messages: vec![PanelMenusMessage::Location(Ok(Arc::new(porto_location(
-            clock,
-        ))))],
+        messages: vec![PanelMenusMessage::Location(Ok(porto_location(clock)))],
     }
 }
 

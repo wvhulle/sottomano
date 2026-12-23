@@ -1,4 +1,4 @@
-use std::{sync::Arc, time::Duration};
+use std::time::Duration;
 
 use chrono::{NaiveDateTime, TimeDelta, Timelike};
 use sottomano_panel_menus::panel_menus::menu_routing::PanelMenusMessage;
@@ -37,11 +37,11 @@ pub fn seed(clock: Clock) -> MenuSeed {
         position: Position::Top,
         families: vec![IndicatorGroupFamily::Caldav],
         messages: [
-            CaldavMessage::UpcomingEvents(UpcomingEventsMessage::Events(Box::new(Ok(Arc::new(
+            CaldavMessage::UpcomingEvents(UpcomingEventsMessage::Events(Box::new(Ok(
                 nextcloud_events(clock),
-            ))))),
-            CaldavMessage::OpenTasks(OpenTasksMessage::Tasks(Box::new(Ok(Arc::new(
-                nextcloud_tasks(clock),
+            )))),
+            CaldavMessage::OpenTasks(OpenTasksMessage::Tasks(Box::new(Ok(nextcloud_tasks(
+                clock,
             ))))),
         ]
         .into_iter()

@@ -1,5 +1,3 @@
-use std::sync::Arc;
-
 use sottomano_panel_nodes::group_indicators::node_tree::CardedNode;
 use sottomano_surfaces::{
     background_runtime::background_work::{polled_subscription, pushed_subscription},
@@ -63,18 +61,15 @@ pub struct IncusInstancesGroup {
 pub enum IncusInstancesMessage {
     Probe(
         InstanceDaemon,
-        Result<Arc<InstanceDaemonProbe>, <InstanceDaemonProbeSource as Source>::SourceError>,
+        Result<InstanceDaemonProbe, <InstanceDaemonProbeSource as Source>::SourceError>,
     ),
     Listings(
         InstanceDaemon,
-        Result<
-            Arc<Vec<DaemonInstanceListing>>,
-            <DaemonInstanceListingsSource as Source>::SourceError,
-        >,
+        Result<Vec<DaemonInstanceListing>, <DaemonInstanceListingsSource as Source>::SourceError>,
     ),
     Details(
         InstanceDaemon,
-        Result<Arc<Vec<DaemonInstance>>, <DaemonInstancesSource as Source>::SourceError>,
+        Result<Vec<DaemonInstance>, <DaemonInstancesSource as Source>::SourceError>,
     ),
     Instance(String, IncusInstanceMessage),
     State(NodeStateMessage),

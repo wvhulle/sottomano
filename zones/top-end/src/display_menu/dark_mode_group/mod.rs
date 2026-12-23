@@ -1,5 +1,3 @@
-use std::sync::Arc;
-
 use situo_location_proxy::LocationUpdate;
 use sottomano_panel_nodes::group_indicators::node_tree::CardedNode;
 use sottomano_surfaces::hover_cards::hover_card_body::shown_hover_card::HoverCard;
@@ -80,7 +78,7 @@ pub struct DarkModeGroup {
 #[derive(Debug, Clone)]
 pub enum DarkModeMessage {
     ScheduleLoaded(DarkModeSchedule),
-    LocationFix(Result<Arc<LocationUpdate>, <LocationUpdateSource as Source>::SourceError>),
+    LocationFix(Result<LocationUpdate, <LocationUpdateSource as Source>::SourceError>),
     SwitchDue,
     SwitchScheme(ColorMode),
     Requested(AppearanceRequest),

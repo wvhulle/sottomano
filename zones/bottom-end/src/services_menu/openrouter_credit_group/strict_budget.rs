@@ -1,5 +1,3 @@
-use std::sync::Arc;
-
 use corredo::{
     data_tables::ColumnHeading,
     popovers::{MenuRow, MenuRowContent},
@@ -122,9 +120,7 @@ pub struct StrictBudget {
 
 #[derive(Debug, Clone)]
 pub enum StrictBudgetMessage {
-    Budget(
-        Result<Arc<OpenRouterStrictBudget>, <OpenRouterStrictBudgetSource as Source>::SourceError>,
-    ),
+    Budget(Result<OpenRouterStrictBudget, <OpenRouterStrictBudgetSource as Source>::SourceError>),
     State(NodeStateMessage),
 }
 

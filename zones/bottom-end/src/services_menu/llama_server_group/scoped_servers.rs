@@ -1,4 +1,4 @@
-use std::{collections::BTreeMap, mem::take, sync::Arc};
+use std::{collections::BTreeMap, mem::take};
 
 use iced::{
     Alignment, Element, Subscription,
@@ -42,7 +42,7 @@ pub struct ScopedLlamaServers {
 
 #[derive(Debug, Clone)]
 pub enum ScopedServersMessage {
-    Services(Result<Arc<ServiceCommands>, <ServiceCommandsSource as Source>::SourceError>),
+    Services(Result<ServiceCommands, <ServiceCommandsSource as Source>::SourceError>),
     Instance(String, LlamaInstanceMessage),
     State(NodeStateMessage),
 }

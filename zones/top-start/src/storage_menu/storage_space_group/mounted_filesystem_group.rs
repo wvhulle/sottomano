@@ -1,7 +1,6 @@
 use std::{
     collections::BTreeMap,
     path::{Path, PathBuf},
-    sync::Arc,
 };
 
 use corredo::{
@@ -68,14 +67,9 @@ pub struct FilesystemCard {
 
 #[derive(Debug, Clone)]
 pub enum FilesystemMessage {
-    Usage(Box<Result<Arc<FilesystemUsage>, <FilesystemUsageSource as Source>::SourceError>>),
+    Usage(Box<Result<FilesystemUsage, <FilesystemUsageSource as Source>::SourceError>>),
     SubvolumeUsage(
-        Box<
-            Result<
-                Arc<BcachefsSubvolumeUsage>,
-                <BcachefsSubvolumeUsageSource as Source>::SourceError,
-            >,
-        >,
+        Box<Result<BcachefsSubvolumeUsage, <BcachefsSubvolumeUsageSource as Source>::SourceError>>,
     ),
     FilesystemSpace(NodeStateMessage),
     Property(FilesystemProperty, NodeStateMessage),
